@@ -2,7 +2,7 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.libs.json.{JsArray, JsObject, Json, Reads}
+import play.api.libs.json.{Json, Reads}
 
 /**
  * A 2xx is not an answer until its body is the content the endpoint serves. These bodies
@@ -89,35 +89,39 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
     failedBody(HttpRead.jsonUnlessEmpty(answering("<html/>"), url, "nothing")((p: Probe) => Answered(p))) should include("not JSON")
   }
 
-  "jsonArray" should "hand a JSON array to the parser" in {
-    HttpRead.jsonArray(answering("""[1,2]"""), url)(a => Answered(a.value.size)) shouldBe Answered(2)
+  "jsonList" should "hand a JSON array's decoded elements to the parser" in {
+    HttpRead.jsonList(answering("""[1,2]"""), url)((a: Seq[Int]) => Answered(a.size)) shouldBe Answered(2)
   }
 
   it should "leave an empty array to the parser — which alone may call it 'none'" in {
-    HttpRead.jsonArray(answering("[]"), url)(a =>
-      if (a.value.isEmpty) ReadOutcome.none("no results") else Answered(a)) shouldBe ReadOutcome.none("no results")
+    HttpRead.jsonList(answering("[]"), url)((a: Seq[Int]) =>
+      if (a.isEmpty) ReadOutcome.none("no results") else Answered(a)) shouldBe ReadOutcome.none("no results")
   }
 
   it should "fail, not answer empty, when the 2xx body is an HTML page" in {
-    failedBody(HttpRead.jsonArray(answering("<html><body>Service unavailable</body></html>"), url)(_ => Answered(())))
+    failedBody(HttpRead.jsonList(answering("<html><body>Service unavailable</body></html>"), url)((_: Seq[Int]) => Answered(())))
       .should(include("not JSON"))
   }
 
   it should "fail on a challenge page served where JSON was expected" in {
-    failedBody(HttpRead.jsonArray(answering(CloudflareChallenge), url)(_ => Answered(()))) should include("Cloudflare")
+    failedBody(HttpRead.jsonList(answering(CloudflareChallenge), url)((_: Seq[Int]) => Answered(()))) should include("Cloudflare")
   }
 
   it should "fail when the root is an error object rather than the array" in {
-    failedBody(HttpRead.jsonArray(answering("""{"Error":"Request limit reached!"}"""), url)((_: JsArray) => Answered(())))
+    failedBody(HttpRead.jsonList(answering("""{"Error":"Request limit reached!"}"""), url)((_: Seq[Int]) => Answered(())))
       .should(include("not an array"))
   }
 
-  "jsonObject" should "fail when the root is an array" in {
-    failedBody(HttpRead.jsonObject(answering("[]"), url)((_: JsObject) => Answered(()))) should include("not an object")
+  it should "fail when an element is not the wire class" in {
+    failedBody(HttpRead.jsonList(answering("""[1,"two"]"""), url)((_: Seq[Int]) => Answered(()))) should include("expected shape")
+  }
+
+  "json" should "fail when the root is an array" in {
+    failedBody(HttpRead.json(answering("[]"), url)((_: Probe) => Answered(()))) should include("not an object")
   }
 
   it should "turn a parser that throws into an unexpected body, not an empty answer" in {
-    failedBody(HttpRead.jsonObject(answering("""{"a":1}"""), url)(o => Answered((o \ "missing").as[String])))
+    failedBody(HttpRead.json(answering("""{"name":"a"}"""), url)((p: Probe) => Answered(p.count.getOrElse(throw new IllegalStateException("no count")))))
       .should(include("parser threw"))
   }
 
@@ -192,11 +196,11 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
 
   "every helper" should "read a typed 404 as absent and a 503 as failed" in {
     HttpRead.text(throwing(new HttpStatusException(404, "GET", url, None)), url)(Answered(_)) shouldBe a[Absent]
-    HttpRead.jsonArray(throwing(new HttpStatusException(503, "GET", url, None)), url)(Answered(_)) shouldBe a[Failed]
+    HttpRead.jsonList(throwing(new HttpStatusException(503, "GET", url, None)), url)((a: Seq[Int]) => Answered(a)) shouldBe a[Failed]
   }
 
   it should "mask credentials in the explained failure" in {
-    HttpRead.jsonArray(answering("<html/>"), url)(Answered(_)).explain should not include "secret"
+    HttpRead.jsonList(answering("<html/>"), url)((a: Seq[Int]) => Answered(a)).explain should not include "secret"
   }
 
   "page" should "return a page, rethrow a 404 as the original status, and refuse a challenge" in {

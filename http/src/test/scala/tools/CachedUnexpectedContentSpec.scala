@@ -1,5 +1,6 @@
 package tools
 
+import play.api.libs.json.JsObject
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +19,7 @@ class CachedUnexpectedContentSpec extends AnyFlatSpec with Matchers {
       new Stopwatch(() => 0L))
 
   private def readTwice(fetch: HttpFetch): Unit =
-    (1 to 2).foreach(_ => HttpRead.jsonObject(fetch, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed])
+    (1 to 2).foreach(_ => HttpRead.json(fetch, ocineDetail)((o: JsObject) => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed])
 
   private val unexpectedTwice = List.fill(2)("proxy:" + HttpOutcome.UnexpectedContent)
 

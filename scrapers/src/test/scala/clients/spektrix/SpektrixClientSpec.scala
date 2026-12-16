@@ -5,9 +5,9 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import models.UkRoster
-import play.api.libs.json.{JsObject, Json}
+import play.api.libs.json.Json
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.uk.SpektrixClient
+import services.cinemas.uk.{SpektrixClient, SpektrixWire}
 
 import java.time.{LocalDate, LocalDateTime}
 
@@ -133,7 +133,7 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
                              {"id":"4","name":"Nosferatu","attribute_Genre1":"Screen"},
                              {"id":"5","name":"Tosca","attribute_EventCinema":true},
                              {"id":"6","name":"Stand-up","attribute_Comedy":true}]""")
-    SpektrixClient.filmsOf(events).map(e => (e \ "id").as[String]) shouldBe Seq("1", "4", "5")
+    SpektrixClient.filmsOf(events).flatMap(_.id) shouldBe Seq("1", "4", "5")
   }
 
   // Replays a 2026-10-16 capture of Leeds Heritage Theatres' Spektrix events and instances (`WriteSpektrix --record
@@ -171,7 +171,7 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
     films.values.flatMap(_.synopsis).filter(_.matches("""(?s)(?i)[\s ]*cast\s*:.*""")) shouldBe empty
   }
 
-  private def objects(json: String): Seq[JsObject] = Json.parse(json).as[Seq[JsObject]]
+  private def objects(json: String): Seq[SpektrixWire.Event] = Json.parse(json).as[Seq[SpektrixWire.Event]]
 
   // 2026-11-03 captures of `lighthousepoole` (`duration: 0` on every event, the film's running time as text in
   // `attribute_RunningTime`) and `dukeslancaster` (`attribute_AgeCertificate`).
@@ -241,8 +241,8 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
   "SpektrixClient.parse" should "read the production country a box office files as `attribute_Country`" in {
     // MAC Birmingham files `attribute_Country: "Switzerland"`.
     val events    = Json.arr(Json.obj("id" -> "1", "name" -> "A Talent For Murder", "duration" -> 121,
-      "attribute_Category" -> "Film", "attribute_Country" -> "Switzerland"))
-    val instances = Json.arr(Json.obj("start" -> "2026-11-04T18:00:00", "event" -> Json.obj("id" -> "1")))
+      "attribute_Category" -> "Film", "attribute_Country" -> "Switzerland")).as[Seq[SpektrixWire.Event]]
+    val instances = Json.arr(Json.obj("start" -> "2026-11-04T18:00:00", "event" -> Json.obj("id" -> "1"))).as[Seq[SpektrixWire.Instance]]
     SpektrixClient.parse(events, instances, UkRoster("LighthousePoole"), november).map(_.movie.countries) shouldBe Seq(Seq("Switzerland"))
   }
 

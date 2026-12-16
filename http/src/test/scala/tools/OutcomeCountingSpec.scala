@@ -1,5 +1,6 @@
 package tools
 
+import play.api.libs.json.JsObject
 import clients.tools.{AnyMethodByUrlHttpFetch, FakeHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -159,7 +160,7 @@ class OutcomeCountingSpec extends AnyFlatSpec with Matchers {
   "a JSON read answered with an HTML page" should "record unexpected_content beside the wire's success" in {
     val seen  = mutable.ListBuffer.empty[String]
     val fetch = new MemoizedHttpFetch(counted(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () }))
-    HttpRead.jsonObject(fetch, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
+    HttpRead.json(fetch, ocineDetail)((o: JsObject) => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }
 
@@ -173,7 +174,7 @@ class OutcomeCountingSpec extends AnyFlatSpec with Matchers {
       protected def next(url: String): HttpFetch = { require(url.nonEmpty); counter }
       protected def around[T](url: String)(call: HttpFetch => T): T = { hooks += url; call(next(url)) }
     }
-    HttpRead.jsonObject(pacer, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
+    HttpRead.json(pacer, ocineDetail)((o: JsObject) => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
     hooks.toList shouldBe List(ocineDetail)
   }
@@ -198,7 +199,7 @@ class OutcomeCountingSpec extends AnyFlatSpec with Matchers {
 
   private def jsonReadCounted(fetch: HttpFetch): List[String] = {
     val seen = mutable.ListBuffer.empty[String]
-    val _ = HttpRead.jsonObject(counted(fetch, (o: String) => { seen += o; () }), "u")(o => ReadOutcome.Answered(o))
+    val _ = HttpRead.json(counted(fetch, (o: String) => { seen += o; () }), "u")((o: JsObject) => ReadOutcome.Answered(o))
     seen.toList
   }
 

@@ -1543,6 +1543,7 @@ services.cinemas.uk.SjtScarboroughClient	collaborator
 services.cinemas.uk.SjtScarboroughParser	collaborator
 services.cinemas.uk.SpektrixClient	collaborator
 services.cinemas.uk.SpektrixPlanId$package	data
+services.cinemas.uk.SpektrixWire	data
 services.cinemas.uk.SquarespaceCinemaClient	collaborator
 services.cinemas.uk.SquarespaceCinemaParser	collaborator
 services.cinemas.uk.SquarespaceWire	data

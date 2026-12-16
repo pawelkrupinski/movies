@@ -1,5 +1,6 @@
 package tools
 
+import play.api.libs.json.JsObject
 import ch.qos.logback.classic.Level
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +15,7 @@ class UnexpectedContentLoggingSpec extends AnyFlatSpec with Matchers {
 
   private def logged(body: String): Seq[(Level, String)] =
     LogCapture.thisThread(classOf[OutcomeCounting].getName) {
-      val _ = HttpRead.jsonObject(new HttpTelemetry(answering(body), new OutcomeCounting((_: String) => ())), Url)(ReadOutcome.Answered(_))
+      val _ = HttpRead.json(new HttpTelemetry(answering(body), new OutcomeCounting((_: String) => ())), Url)((o: JsObject) => ReadOutcome.Answered(o))
     }.map(event => (event.getLevel, event.getFormattedMessage))
 
   "a JSON read answered with an HTML page" should "log one ERROR line naming the URL" in {

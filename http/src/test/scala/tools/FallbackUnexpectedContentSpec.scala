@@ -1,5 +1,6 @@
 package tools
 
+import play.api.libs.json.JsObject
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -27,7 +28,7 @@ class FallbackUnexpectedContentSpec extends AnyFlatSpec with Matchers {
   "a JSON read answered by the second leg with a page" should "record unexpected_content on that leg only" in {
     val seen  = mutable.ListBuffer.empty[String]
     val fetch = chain(seen, throw new java.io.IOException("proxy down"), new FakeHttpFetch("ocine-html-shell"))
-    HttpRead.jsonObject(fetch, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
+    HttpRead.json(fetch, ocineDetail)((o: JsObject) => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
     seen.toList shouldBe List("proxy:" + HttpOutcome.classify(new java.io.IOException("proxy down")), "direct:" + HttpOutcome.Success,
       "direct:" + HttpOutcome.UnexpectedContent)
   }
@@ -35,7 +36,7 @@ class FallbackUnexpectedContentSpec extends AnyFlatSpec with Matchers {
   it should "record it on the first leg when that one answered" in {
     val seen  = mutable.ListBuffer.empty[String]
     val fetch = chain(seen, new FakeHttpFetch("ocine-html-shell"), throw new IllegalStateException("never asked"))
-    HttpRead.jsonObject(fetch, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
+    HttpRead.json(fetch, ocineDetail)((o: JsObject) => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
     seen.toList shouldBe List("proxy:" + HttpOutcome.Success, "proxy:" + HttpOutcome.UnexpectedContent)
   }
 }

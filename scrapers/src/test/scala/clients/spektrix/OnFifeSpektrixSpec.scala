@@ -8,9 +8,9 @@ import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import play.api.libs.json.{JsArray, Json}
+import play.api.libs.json.Json
 import services.cinemas.UnreadLedger.unreadLedger
-import services.cinemas.uk.{SpektrixClient, SpektrixPlanId}
+import services.cinemas.uk.{SpektrixClient, SpektrixPlanId, SpektrixWire}
 
 import scala.jdk.CollectionConverters.*
 
@@ -75,9 +75,9 @@ class OnFifeSpektrixSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   "planIdsToPlace" should "name only the plans of film performances that carry no building attribute, and none for a client that names its buildings" in {
-    val events    = Json.parse("""[{"id":"e1","name":"A (12A)","attribute_Film":true},{"id":"e2","name":"B","attribute_Gig":true}]""").as[JsArray]
+    val events    = Json.parse("""[{"id":"e1","name":"A (12A)","attribute_Film":true},{"id":"e2","name":"B","attribute_Gig":true}]""").as[Seq[SpektrixWire.Event]]
     val instances = Json.parse("""[{"event":{"id":"e1"},"planId":"p1"},{"event":{"id":"e1"},"planId":"p1"},{"event":{"id":"e2"},"planId":"p2"},
-      {"event":{"id":"e1"},"planId":"p3","attribute_Venue":"Hall"}]""").as[JsArray]
+      {"event":{"id":"e1"},"planId":"p3","attribute_Venue":"Hall"}]""").as[Seq[SpektrixWire.Instance]]
     SpektrixClient.planIdsToPlace(events, instances, SpektrixClient.Programme.FilmsAmongOthers) shouldBe Seq(SpektrixPlanId("p1"))
   }
 }

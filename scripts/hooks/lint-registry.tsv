@@ -389,3 +389,4 @@ scrapers:services.cinemas.es.EsWireSpec	test/resources/fixtures/taquilla/www.taq
 scrapers:services.cinemas.de.ArsenalBerlinWireSpec	test/resources/fixtures/arsenal-berlin/www.arsenal-berlin.de/api/v1/search/calendar/*
 scrapers:services.cinemas.us.SquarespaceEventsWireSpec	test/resources/fixtures/squarespace/www.acmescreeningroom.org/*
 scrapers:services.cinemas.pl.MultikinoWireSpec	test/resources/fixtures/multikino/*
+scrapers:services.cinemas.uk.SpektrixWireSpec	test/resources/fixtures/spektrix/system.spektrix.com/onfife/api/v3/*

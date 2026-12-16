@@ -10,5 +10,3 @@
 # (a wire DTO, `Json.reads` or a `(__ \ "x")` Reads) and use that value. The two exceptions: the JSON-LD flattening and
 # TmdbStore's JSON-to-BSON conversion, named rows of scala-mixed-exceptions.tsv (the owner, 2026-12-14); every other source stays at limit 0.
 limit	hand-json	0
-hand-json	http/src/main/scala/tools/HttpRead.scala	3
-hand-json	scrapers/src/main/scala/services/cinemas/uk/SpektrixClient.scala	27
