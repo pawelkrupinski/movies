@@ -34,16 +34,21 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
    *  a record or credits for anything fetched again. */
   private final class Recorded(unreadable: Set[Int] = Set.empty) extends Tmdb {
     def answer(path: String, url: String): String =
-      if (path == "/3/movie/changes") { if (url.contains("page=1&") || url.endsWith("page=1")) changeList else """{"results":[],"total_pages":57}""" }
-      else if (path.endsWith("/changes")) path.split('/')(3).toInt match {
-        case id if unreadable(id) => throw new IllegalStateException("unparseable")
-        case 1782278              => fixture("movie_1782278_changes.json")
-        case 1744659              => fixture("movie_1744659_changes_status_only.json")
-        case _                    => """{"changes":[]}"""
-      }
+      if (path == "/3/movie/changes") changeListPage(url)
+      else if (path.endsWith("/changes")) editsOf(path.split('/')(3).toInt)
       else if (path.startsWith("/3/movie/")) """{"id":1,"title":"Nowy tytuł","credits":{"crew":[]},"alternative_titles":{"titles":[]}}"""
       else if (path.startsWith("/3/person/")) """{"crew":[{"id":1782278,"title":"A","department":"Directing","release_date":"2026-01-01"}]}"""
       else "{}"
+
+    private def changeListPage(url: String): String =
+      if (url.contains("page=1&") || url.endsWith("page=1")) changeList else """{"results":[],"total_pages":57}"""
+
+    private def editsOf(filmId: Int): String = filmId match {
+      case id if unreadable(id) => throw new IllegalStateException("unparseable")
+      case 1782278              => fixture("movie_1782278_changes.json")
+      case 1744659              => fixture("movie_1744659_changes_status_only.json")
+      case _                    => """{"changes":[]}"""
+    }
   }
 
   private final class World(val tmdb: Tmdb, start: Instant = Instant.parse("2026-09-28T20:00:00Z"),
