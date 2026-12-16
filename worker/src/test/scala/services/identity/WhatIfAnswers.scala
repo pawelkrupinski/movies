@@ -175,7 +175,7 @@ object WhatIfAnswers {
    *  answers one cluster at a time, and through the mirror's replay each read was a round trip (ES: 254 s of one apply).
    *  [[warm]] reads a kind's ids in batches up front; a write goes through to `inner` and is kept. */
   final class Memoised(inner: TmdbDocuments, pause: () => Unit) extends TmdbDocuments {
-    private val held = TmdbKind.values.map(_ -> new ConcurrentHashMap[String, Option[BsonDocument]]()).toMap
+    private val held = TmdbKind.perKind(new ConcurrentHashMap[String, Option[BsonDocument]]())
     private def through(kind: TmdbKind, ids: Seq[String])(read: Seq[String] => Map[String, BsonDocument]): Map[String, BsonDocument] = {
       val missing = ids.distinct.filterNot(held(kind).containsKey)
       if (missing.nonEmpty) {
@@ -203,7 +203,7 @@ object WhatIfAnswers {
     // helper of the checkout's compiles this file too
     private val codec  = new org.bson.codecs.BsonDocumentCodec
     private val appends = new tools.concurrent.SerialRunner // one batch at a time into the logs, whole
-    private val memory = TmdbKind.values.map(_ -> new ConcurrentHashMap[String, Array[Byte]]()).toMap
+    private val memory = TmdbKind.perKind(new ConcurrentHashMap[String, Array[Byte]]())
     private def bytesOf(d: BsonDocument): Array[Byte] = {
       val buffer = new RawBsonDocument(d, codec).getByteBuffer
       val bytes  = new Array[Byte](buffer.remaining())

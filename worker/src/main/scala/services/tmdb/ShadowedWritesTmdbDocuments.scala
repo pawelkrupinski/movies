@@ -12,7 +12,7 @@ import org.bson.BsonDocument
  * whole ([[unwritten]]) or as an answer ([[unwrittenAnswers]]).
  */
 abstract class ShadowedWritesTmdbDocuments extends TmdbDocuments {
-  private val written = TmdbKind.values.map(_ -> new ConcurrentHashMap[String, BsonDocument]()).toMap
+  private val written = TmdbKind.perKind(new ConcurrentHashMap[String, BsonDocument]())
 
   /** The whole documents of `ids`, none of them written here. */
   protected def unwritten(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument]

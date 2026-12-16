@@ -275,10 +275,10 @@ object StoredTmdbLookups {
    *  them and the hits of the films they name, by film id (`None` for a film holding none) -- and which of them an answer
    *  read. A fetch's own value; a prefetch's is held until the next one, or a release, takes its place. */
   private final class Holding {
-    val held  = TmdbKind.values.map(_ -> new ConcurrentHashMap[String, Held]()).toMap
+    val held  = TmdbKind.perKind(new ConcurrentHashMap[String, Held]())
     val films = new ConcurrentHashMap[TmdbId, Answer[Option[Film]]]()
     val hits  = new ConcurrentHashMap[String, Option[Hit]]()
-    private val read     = TmdbKind.values.map(_ -> ConcurrentHashMap.newKeySet[String]()).toMap
+    private val read     = TmdbKind.perKind(ConcurrentHashMap.newKeySet[String]())
     private val readHits = ConcurrentHashMap.newKeySet[String]()
 
     def document(kind: TmdbKind, id: String): Option[BsonDocument] = Option(held(kind).get(id)).flatMap(_.document)

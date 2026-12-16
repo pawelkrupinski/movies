@@ -124,7 +124,7 @@ object ProdLookupInputs {
   /** `inner`'s documents, each read once and kept as read — an answer apart from a whole document; a write is kept here
    *  and never reaches `inner` (the question memory marks what the refused live asks left unanswered). */
   final class Capturing(inner: TmdbDocuments) extends ShadowedWritesTmdbDocuments {
-    private def perKind[A]       = TmdbKind.values.map(_ -> new ConcurrentHashMap[String, A]()).toMap
+    private def perKind[A]       = TmdbKind.perKind(new ConcurrentHashMap[String, A]())
     private val answered         = perKind[Option[BsonDocument]]
     private val wholes           = perKind[Option[BsonDocument]]
 

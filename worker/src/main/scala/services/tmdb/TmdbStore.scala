@@ -37,6 +37,11 @@ enum TmdbKind(val collection: String, val answerFields: Option[Seq[String]]) {
   case Marker extends TmdbKind("identity_question_markers", None)
 }
 
+object TmdbKind {
+  /** One fresh `make` per kind: the per-kind table of a store's own state (a map of its documents, a set of what it read). */
+  def perKind[V](make: => V): Map[TmdbKind, V] = TmdbKind.values.map(_ -> make).toMap
+}
+
 /** Where the normalized documents live: the storage seam, and nothing else. Every rule — what a
  *  response becomes, when a document changed, what a question reads — is [[TmdbStore]]'s. */
 trait TmdbDocuments {
@@ -105,7 +110,7 @@ object TmdbDocuments {
  *  replay holds every answer its corpus asks for (Germany's ~70k films and their questions), which as `BsonDocument`
  *  trees would take several times the heap its 4 GB leaves. */
 final class InMemoryTmdbDocuments extends TmdbDocuments with TmdbDocumentRetention {
-  private val byKind = TmdbKind.values.map(_ -> new ConcurrentHashMap[String, RawBsonDocument]()).toMap
+  private val byKind = TmdbKind.perKind(new ConcurrentHashMap[String, RawBsonDocument]())
   def fetchedBefore(kind: TmdbKind, cutoff: Long): Seq[(String, Long)] =
     byKind(kind).asScala.toSeq.flatMap { case (id, d) => TmdbStore.fetchedAt(d).filter(_ < cutoff).map(id -> _) }
   def deleteIfStill(kind: TmdbKind, stamped: Seq[(String, Long)]): Int = stamped.count { case (id, at) =>
