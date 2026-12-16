@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """THE NO-synchronized RATCHET's tests (nosync_report.py): a new use or a rising file is refused, a fall must be recorded,
-a recorded fall passes, no trailer admits a rise, and an update never records one."""
+a recorded fall passes, no trailer admits a rise, and an update never records one; a lock, volatile or thread kept on
+purpose is a dated row of the concurrency exceptions (2026-12-16)."""
 from __future__ import annotations
 
 import contextlib
@@ -94,17 +95,37 @@ class NosyncReportTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("no trailer admits", said)
 
-    def test_a_lock_rise_in_the_range_needs_a_design_trailer(self) -> None:
-        for trailer, expected in (("", False), ("\nDesign: no atomic structure expresses the two-field invariant", True)):
-            with checkout({"a/A.scala": 1}) as root:
-                lock = baseline_ratchet.baseline_text(report.SPEC, rows({"a/A.scala": 1}) | {("lock-use", "a/A.scala"): 1.0})
+    def test_a_lock_volatile_or_thread_rise_is_refused_even_with_the_design_trailer(self) -> None:
+        """The owner, 2026-12-16 ("fix all or exempt with reason"): the `Design:` trailer that admitted a lock-use, volatile-use
+        or thread-new baseline row admits none any more."""
+        for kind in ("lock-use", "volatile-use", "thread-new"):
+            with self.subTest(kind=kind), checkout({"a/A.scala": 1}) as root:
+                current = rows({"a/A.scala": 1}) | {(kind, "a/A.scala"): 1.0}
                 with open(report.BASELINE, "w") as f:
-                    f.write(lock)
-                message = "lock\n\nwhy" + ("\n" if trailer else "") + trailer + "\nCo-Authored-By: x <x@x>"
-                cli_harness.commit_all(root, message)
-                current = rows({"a/A.scala": 1}) | {("lock-use", "a/A.scala"): 1.0}
+                    f.write(baseline_ratchet.baseline_text(report.SPEC, current))
+                cli_harness.commit_all(root, "lock\n\nwhy\n\nDesign: no atomic structure expresses the two-field invariant\n"
+                                             "Co-Authored-By: x <x@x>")
                 ok, said = run(lambda: report.check(current, ["HEAD~1..HEAD"]))
-            self.assertEqual(expected, ok, said)
+                self.assertFalse(ok, said)
+                self.assertIn("no trailer admits", said)
+
+    def test_a_new_lock_is_admitted_by_a_dated_specific_concurrency_exception_row_and_held_to_its_limit(self) -> None:
+        lock = {("lock-use", "a/L.scala"): 1.0}
+        specific = ("lock-use\ta/L.scala\t2026-12-16\ttwo-field invariant: the reader swaps the pair and its version together,"
+                    " which no single atomic reference over the store expresses\t1\n")
+        with checkout({"a/A.scala": 1}) as root:
+            with open(report.CONCURRENCY_EXCEPTIONS, "w") as f:
+                f.write(specific)
+            cli_harness.commit_all(root, "keep the lock\n\nDesign: the two-field invariant\nCo-Authored-By: x <x@x>")
+            ok, said = run(lambda: report.check(rows({"a/A.scala": 1}) | lock, ["HEAD~1..HEAD"]))
+            self.assertTrue(ok, said)
+            ok, said = run(lambda: report.update(rows({"a/A.scala": 1}) | lock))
+            self.assertTrue(ok, said)
+            with open(report.BASELINE) as f:
+                self.assertNotIn("a/L.scala", f.read())
+            ok, said = run(lambda: report.check(rows({"a/A.scala": 1}) | {("lock-use", "a/L.scala"): 2.0}, []))
+            self.assertFalse(ok)
+            self.assertIn("past its exemption's limit 1", said)
 
     def test_a_thread_local_rise_is_refused_whatever_the_design_trailer(self) -> None:
         with checkout({"a/A.scala": 1}) as root:

@@ -44,6 +44,17 @@ EXCEPTIONS = exemptions.Table(
               " row saying why"))
 
 
+CONCURRENCY_TABLE = "test/resources/concurrency-exceptions.tsv"
+CONCURRENCY_KINDS = (measure.LOCK_KIND, measure.VOLATILE_KIND, measure.THREAD_KIND)
+# THE CONCURRENCY EXCEPTIONS (the owner, 2026-12-16: "fix all or exempt with reason"): a lock, a `@volatile` or a `new Thread`
+# kept on purpose, a dated row with its specific why and its uses as its limit. The nosync ratchet
+# (scripts/ci/nosync_report.py) leaves its keys to this table and holds each to its limit, and no trailer adds a lock-use,
+# volatile-use or thread-new row to synchronized-baseline.tsv any more: a new one is replaced by an atomic structure, or kept
+# here under `Design: <why>`. This rule checks the rows themselves (concurrency_problems): date, specific why, trailer.
+CONCURRENCY = exemptions.Table(CONCURRENCY_TABLE, trailers={"Design": CONCURRENCY_KINDS},
+                               standing="Locks, volatiles and hand-made threads kept as exceptions")
+
+
 def problems(uses: Measured, ranges: List[str], root: str = ".") -> List[str]:
     """Why the rows refuse the tree (exemptions.refusals, the one exception check): a sleeping file with no row, one past
     or below its row, a stale row, a row that is not a sleep's, a row's date or why, and a row added or loosened in
@@ -51,10 +62,16 @@ def problems(uses: Measured, ranges: List[str], root: str = ".") -> List[str]:
     return exemptions.refusals(EXCEPTIONS, exemptions.text_of(root, TABLE), uses, ranges)
 
 
+def concurrency_problems(ranges: List[str], root: str = ".") -> List[str]:
+    """Why the concurrency exceptions' rows do not hold by themselves (their limits are the nosync ratchet's): a row's date or
+    why, a row of another kind, a row added or loosened in `ranges` without `Design:`."""
+    return exemptions.refusals(CONCURRENCY, exemptions.text_of(root, CONCURRENCY_TABLE), {}, ranges, lambda _: False)
+
+
 def check(uses: Measured, ranges: List[str]) -> bool:
-    found = problems(uses, ranges)
+    found = problems(uses, ranges) + concurrency_problems(ranges)
     if found:
-        print(f"THE SLEEP RULE ({TABLE}) refuses:")
+        print(f"THE SLEEP RULE ({TABLE}, and {CONCURRENCY_TABLE}'s rows) refuses:")
         print("\n".join(f"  - {p}" for p in found))
         return False
     print(f"sleep rule: every sleep has its row in {TABLE} ({len(uses)} files)")

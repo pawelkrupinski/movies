@@ -29,7 +29,10 @@ from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
 
 BASELINE = "test/resources/synchronized-baseline.tsv"
-FROZEN_KINDS = tuple(kind for kind in measure.DESIGN_KINDS if kind != measure.SLEEP_KIND)  # the baseline's `Design:` kinds
+# THE CONCURRENCY EXCEPTIONS (2026-12-16): a lock, volatile or thread kept on purpose, held to its row's limit here; the
+# rows' date, why and `Design:` trailer are scripts/design-rules/sleep_rule.py's CONCURRENCY check (scripts/nosync-report --check)
+CONCURRENCY_EXCEPTIONS = "test/resources/concurrency-exceptions.tsv"
+FROZEN_KINDS = tuple(kind for kind in measure.DESIGN_KINDS if kind != measure.SLEEP_KIND)  # the baseline's kinds once under `Design:`
 UPDATE = "scripts/nosync-report --update"
 HEADER = """# THE NO-synchronized BASELINE (scripts/nosync-report --update writes it; scripts/ci/nosync_report.py holds every push to it).
 # The owner, 2026-12-01: never `synchronized`; use java.util.concurrent structures (ConcurrentHashMap, queues, Atomic*
@@ -39,15 +42,18 @@ HEADER = """# THE NO-synchronized BASELINE (scripts/nosync-report --update write
 #   unexplained-suppression <file> <n>   an `@unused` / `@nowarn` in production Scala with no why comment beside it (2026-12-09; limit 0, no row, no trailer)
 #   volatile-use, thread-new (new Thread( or Thread.ofPlatform / ofVirtual / startVirtualThread), thread-local (ThreadLocal, InheritableThreadLocal, DynamicVariable: pass the value down)   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
 # The limit is 0, so every row is a use to migrate. A row only falls, and a fall is recorded in the push making it
-# (`scripts/nosync-report --update`). A sync-use or thread-local rise is refused whatever the commit says (no trailer
-# admits one; the thread-local rows reached 0 on 2026-12-07); a rise of any other kind needs `Design: <why>` (a lock: why no atomic structure fits) in the commit's final trailer block."""
+# (`scripts/nosync-report --update`). NO trailer adds or raises a row (sync-use and thread-local since 2026-12-07, the
+# rest since 2026-12-16: "fix all or exempt with reason"): a lock, a volatile or a hand-made thread kept on purpose is a
+# dated row of test/resources/concurrency-exceptions.tsv (`Design: <why no atomic structure fits>`), which holds its key instead."""
 HINT = ("Use an atomic contract (AtomicReference updateAndGet / compareAndSet over an immutable value, ConcurrentHashMap"
-        " compute / merge, a queue). No trailer admits a `synchronized` or a ThreadLocal (pass the value down); a lock needs `Design: <why no atomic structure"
-        " fits>` (CLAUDE.md, \"No `synchronized`\").")
+        " compute / merge, a queue). No trailer admits a `synchronized` or a ThreadLocal (pass the value down), nor a lock, a"
+        " volatile or a `new Thread`: one kept on purpose is a dated row of test/resources/concurrency-exceptions.tsv saying why no"
+        " atomic structure fits (`Design: <why>`; CLAUDE.md, \"No `synchronized`\").")
 SPEC = baseline_ratchet.Spec(
     title="NO-SYNCHRONIZED", tool="nosync", baseline=BASELINE, header=HEADER, hint=HINT, update_command=UPDATE,
-    held_rows="files still using a monitor", trailers={"Design": FROZEN_KINDS}, unadmitted=(measure.KIND, measure.THREAD_LOCAL_KIND, measure.UNEXPLAINED_KIND),  # no trailer admits a sync-use, a thread-local or an unexplained suppression
-    held=lambda part: True)
+    held_rows="files still using a monitor", trailers={"Design": FROZEN_KINDS},
+    unadmitted=(measure.KIND, measure.THREAD_LOCAL_KIND, measure.UNEXPLAINED_KIND, measure.LOCK_KIND, measure.VOLATILE_KIND, measure.THREAD_KIND),  # no trailer admits any rise (2026-12-16)
+    held=lambda part: True, exceptions=CONCURRENCY_EXCEPTIONS)
 LIMIT: Dict[str, float] = {kind: 0.0 for kind in measure.KINDS}
 
 
@@ -71,7 +77,7 @@ def check(current: baseline_ratchet.Rows, ranges: List[str]) -> bool:
 
 def update(current: baseline_ratchet.Rows) -> bool:
     """Record the measure unless it would raise the baseline's sync-use (a first recording writes freely)."""
-    return baseline_ratchet.update_saying_rises(SPEC, current)  # a lock-use rise is said: it needs `Design:`
+    return baseline_ratchet.update_saying_rises(SPEC, current)  # a rise is refused: a kept one is a concurrency-exceptions row
 
 
 def markdown(rows: Sequence[measure.Row]) -> str:

@@ -82,6 +82,22 @@ class SleepRuleTest(unittest.TestCase):
                 ok, said = run(lambda: rule.check(uses({"base/Sleep.scala": 1}), ["HEAD~1..HEAD"]))
             self.assertEqual(expected, ok, said)
 
+    def test_a_concurrency_exception_row_is_linted_and_added_only_under_a_design_trailer(self) -> None:
+        """THE CONCURRENCY EXCEPTIONS (2026-12-16): a kept lock's row carries a date and a specific why, and lands only with
+        `Design:` (its limit is the nosync ratchet's to hold)."""
+        specific = ("lock-use\ta/L.scala\t2026-12-16\ttwo-field invariant: the reader swaps the pair and its version together,"
+                    " which no single atomic reference over the store expresses\t1\n")
+        for row, trailer, expected in ((specific, "\nDesign: the two-field invariant", True), (specific, "", False),
+                                       ("lock-use\ta/L.scala\t2026-12-16\tneeded for now\t1\n", "\nDesign: kept", False)):
+            with checkout(ADAPTER) as root:
+                with open(rule.CONCURRENCY_TABLE, "w") as f:
+                    f.write(row)
+                cli_harness.commit_all(root, "lock\n\nwhy" + ("\n" if trailer else "") + trailer + "\nCo-Authored-By: x <x@x>")
+                ok, said = run(lambda: rule.check(uses({"base/Sleep.scala": 1}), ["HEAD~1..HEAD"]))
+            self.assertEqual(expected, ok, said)
+            if not expected:
+                self.assertRegex(said, "lock-use a/L.scala: `needed` is generic|concurrency-exceptions.tsv carries `Design:`")
+
     def test_the_measure_counts_a_sleep_in_every_tree(self) -> None:
         self.assertEqual({("sleep-use", "a/src/test/A.scala"): 2.0, ("sleep-use", "a/src/main/B.scala"): 1.0},
                          rule.measured({"a/src/test/A.scala": "Thread.sleep(1)\nval s: Long => Unit = Thread.sleep",

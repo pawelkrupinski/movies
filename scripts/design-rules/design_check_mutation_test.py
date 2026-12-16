@@ -50,8 +50,8 @@ MUTANTS: Dict[str, Tuple[str, str, str]] = {
     "a reference is an effect": ("python_facts.py", 'kind and (id(node) in called or kind == "env")', "kind"),
     "the main guard runs at import": ("python_facts.py", "if isinstance(stmt, DEFINITIONS) or is_main_guard(stmt):", "if isinstance(stmt, DEFINITIONS):"),
     "a local shadows nothing": ("python_facts.py", "visible = module - (local_names(fn) - declared)", "visible = module"),
-    "an exemption admits any rise": ("exemptions.py", "    if value > limit:", "    if False:"),
-    "an exemption's fall goes unrecorded": ("exemptions.py", "    if value < limit:", "    if False:"),
+    "an exemption admits any rise": ("../ci/coupling_reasons.py", "    if value > limit:", "    if False:"),
+    "an exemption's fall goes unrecorded": ("../ci/coupling_reasons.py", "    if value < limit:", "    if False:"),
     "a loosened limit needs no trailer": ("exemptions.py", "(after is None or after > before)", "False"),
     "no reason lint": ("exemptions.py", 'out += [f"{kind} {key}: {p}" for p in reason(key, why)]', "pass"),
     "js state not read": ("../js-quality/facts.js", "if (name) written.add(name);", ";"),
@@ -99,12 +99,13 @@ MUTANTS: Dict[str, Tuple[str, str, str]] = {
 
 
 def scratch_core(root: str) -> str:
-    """A copy of scripts/design-rules, scripts/lib and scripts/js-quality (the mutable ones) beside links to the rest."""
+    """A copy of scripts/design-rules, scripts/lib, scripts/js-quality and scripts/ci (the mutable ones: coupling_reasons.py
+    holds the exception limits) beside links to the rest."""
     scripts = os.path.join(root, "scripts")
     os.makedirs(scripts)
-    for name in ("design-rules", "lib", "js-quality"):
+    for name in ("design-rules", "lib", "js-quality", "ci"):
         shutil.copytree(os.path.join(SCRIPTS, name), os.path.join(scripts, name), ignore=shutil.ignore_patterns("node_modules", "__pycache__"))
-    for name in ("ci", "py-quality", "js-quality-report", "js_quality_report.py"):
+    for name in ("py-quality", "js-quality-report", "js_quality_report.py"):
         os.symlink(os.path.join(SCRIPTS, name), os.path.join(scripts, name))
     os.makedirs(os.path.join(root, "test", "resources"))  # the rules table report.js reads beside its checkout
     shutil.copy(os.path.join(os.path.dirname(SCRIPTS), TABLE), os.path.join(root, TABLE))

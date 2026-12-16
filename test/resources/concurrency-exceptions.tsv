@@ -1,0 +1,9 @@
+# THE CONCURRENCY EXCEPTIONS (scripts/nosync-report --check; scripts/design-rules/sleep_rule.py's CONCURRENCY, held by
+# scripts/ci/nosync_report.py): a lock constructed (lock-use), a `@volatile` (volatile-use) or a hand-made thread
+# (thread-new) kept on purpose (the owner, 2026-12-16: "fix all or exempt with reason"; CLAUDE.md, "No `synchronized`,
+# and few locks"). No trailer adds such a row to synchronized-baseline.tsv any more: new code uses an atomic structure, a
+# queue or an executor, or keeps its use here, each with the date it was admitted, a SPECIFIC why (`<role>: <why no atomic
+# structure fits>`, 40+ characters, no generic `needed` / `for now`: scripts/ci/coupling_reasons.py) and its uses as its
+# limit (a rise refused, a fall lowering it, a file within the rule striking its row). A row added or loosened needs
+# `Design: <why>` in its commit's final trailer block; the weekly list shows every row added.
+#   <lock-use|volatile-use|thread-new><TAB><file><TAB><added YYYY-MM-DD><TAB><role>: <why><TAB><uses>
