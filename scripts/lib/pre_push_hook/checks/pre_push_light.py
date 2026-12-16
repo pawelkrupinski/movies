@@ -293,7 +293,7 @@ def mobilequality(c: Check) -> int:
         c.say.warn("mobilequality: this tree has no scripts/mobile-quality-report: nothing to measure")
         return 0
     return worst([c.run(["scripts/mobile-quality-report", "--check", *c.range_args()], out=STDERR),
-                  c.run(["python3", "scripts/design-rules/quality_exception_rows.py", "check", *c.range_args()], out=STDERR)])
+                  design_rules(c, "swift,kotlin")])  # the general design rules over mobile_facts.py's Swift and Kotlin
 
 
 def python_report(c: Check, name: str, script: str) -> int:

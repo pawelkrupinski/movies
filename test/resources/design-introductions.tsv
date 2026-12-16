@@ -2,3 +2,5 @@
 # read, and how many of its findings the push introducing it froze as design-baseline.tsv rows (which only fall after).
 # scope<TAB><path prefix><TAB><added YYYY-MM-DD><TAB><role>: <what the rules now read there, and why its findings are frozen><TAB><limit: rows frozen>
 scope	web/src/main/twirl/	2026-12-16	Twirl inline scripts: the design lint now reads each template's inline <script> as the virtual file jsquality measures; the effects, state, import-time IO and mixed functions found there today are frozen and only fall	63
+scope	ios/Kinowo/	2026-12-16	Swift app: the design lint now reads the production Swift through mobile_facts.py; the effects outside an adapter row, import-time IO, mixed functions and fan-out found there today are frozen and only fall	40
+scope	android/	2026-12-16	Kotlin app: the design lint now reads the production Kotlin through mobile_facts.py; the effects outside an adapter row, import-time IO, mixed functions and fan-out found there today are frozen and only fall	24

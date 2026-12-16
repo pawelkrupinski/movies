@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""THE SWIFT AND KOTLIN EXTRACTOR (mobile_facts.py) through the general rules: for each rule the design lint holds over them
+-- effects outside an adapter, state, import-time IO, `mixed`, fan-out, names -- a shape that must count and its twin that
+must not (a false positive gets its pair here first)."""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+from typing import Dict, Tuple
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
+import collaborators  # noqa: E402
+import design_lint  # noqa: E402
+import mobile_facts  # noqa: E402
+import naming  # noqa: E402
+import rules_table  # noqa: E402
+from model import Module  # noqa: E402
+
+RULES = rules_table.parse("\n".join([
+    "limit\tfanout\t2\tswift kotlin", "limit\tmixed-cyclomatic\t3\tswift kotlin",
+    "adapter\tswift\tapp/Store.swift\tstorage", "adapter\tkotlin\tapp/Cache.kt\tfiles", "suffix\tManager"]))
+
+
+def swift(**texts: str) -> Dict[str, Module]:
+    return mobile_facts.modules("swift", {f"app/{name}.swift": text for name, text in texts.items()})
+
+
+def kotlin(**texts: str) -> Dict[str, Module]:
+    return mobile_facts.modules("kotlin", {f"app/{name}.kt": text for name, text in texts.items()})
+
+
+def lint(modules: Dict[str, Module]) -> Dict[Tuple[str, str], float]:
+    return {(kind, key): value for kind, key, value in design_lint.rows(modules.values(), RULES)}
+
+
+class EffectsTest(unittest.TestCase):
+    def test_a_platform_call_is_an_effect_and_a_declared_type_use_or_a_comment_is_not(self) -> None:
+        m = swift(Client="final class Client {\n  let session: URLSession\n  // URLSession.shared\n"
+                         "  init(session: URLSession) { self.session = session }\n"
+                         "  func fetch() async { _ = try? await URLSession.shared.data(from: url) }\n}\n")["app/Client.swift"]
+        self.assertEqual({"network": 1}, m.effects)
+        self.assertEqual({("effect", "app/Client.swift:network"): 1}, lint({"app/Client.swift": m}))
+
+    def test_a_kotlin_store_call_counts_and_a_parameter_named_like_one_does_not(self) -> None:
+        m = kotlin(Prefs="class Prefs(private val context: Context, cacheDir: File) {\n"
+                         "  private val store = context.getSharedPreferences(\"p\", 0)\n"
+                         "  fun dir() = context.cacheDir\n}\n")["app/Prefs.kt"]
+        self.assertEqual({"storage": 1, "files": 1}, m.effects)
+
+    def test_an_adapter_rows_effect_is_its_own(self) -> None:
+        found = swift(Store="final class Store {\n  func save() { UserDefaults.standard.set(1, forKey: \"k\") }\n}\n")
+        self.assertEqual({}, lint(found))
+
+
+class StateTest(unittest.TestCase):
+    def test_a_static_or_global_or_object_var_is_state_and_a_computed_or_instance_one_is_not(self) -> None:
+        stored = swift(Cache="var hits = 0\nenum Cache {\n  static var table = [String: Int]()\n"
+                             "  static var size: Int { table.count }\n}\nstruct Row { var name = \"\" }\n")
+        self.assertEqual(("hits", "table"), stored["app/Cache.swift"].state)
+        held = kotlin(Registry="object Registry {\n  var count = 0\n  val names = listOf(\"a\")\n}\n"
+                               "class Counter {\n  var n = 0\n  companion object { var made = 0 }\n}\n")
+        self.assertEqual(("count", "made"), held["app/Registry.kt"].state)
+
+
+class ImportIoTest(unittest.TestCase):
+    def test_a_top_level_initialiser_runs_at_load_and_a_default_argument_does_not(self) -> None:
+        m = kotlin(Clock="val started = System.currentTimeMillis()\n"
+                         "fun age(now: Long = System.currentTimeMillis()): Long = now - started\n")["app/Clock.kt"]
+        self.assertEqual(1, m.import_io)
+        self.assertEqual(["age"], [f.name for f in m.functions])
+
+
+class MixedTest(unittest.TestCase):
+    def test_an_effect_with_two_decisions_is_mixed_and_a_pure_decision_is_not(self) -> None:
+        found = swift(Gate="struct Gate {\n  func open(a: Bool, b: Bool) -> Bool {\n"
+                           "    if a && b { return ProcessInfo.processInfo.environment[\"X\"] != nil }\n    return false\n  }\n"
+                           "  func pure(a: Bool, b: Bool) -> Bool {\n    if a && b { return true }\n    return false\n  }\n}\n")
+        self.assertEqual(3, lint(found)[("mixed", "app/Gate.swift:Gate.open")])
+        self.assertNotIn(("mixed", "app/Gate.swift:Gate.pure"), lint(found))
+
+    def test_a_switch_dispatching_one_effect_an_arm_is_no_decision_and_one_deciding_in_an_arm_is(self) -> None:
+        def label(arm: str) -> str:
+            return ("enum Sort {\n  case a, b, c\n  var label: String {\n    switch self {\n"
+                    f"    case .a: {arm}\n    case .b: return text(\"b\")\n    default: return text(\"c\")\n    }}\n  }}\n}}\n"
+                    "func text(_ key: String) -> String { Bundle.main.localizedString(forKey: key, value: nil, table: nil) }\n")
+        self.assertNotIn(("mixed", "app/Sort.swift:Sort.label"), lint(swift(Sort=label("return text(\"a\")"))))
+        self.assertIn(("mixed", "app/Sort.swift:Sort.label"), lint(swift(Sort=label("return flag ? text(\"a\") : \"\""))))
+
+    def test_a_kotlin_when_and_a_call_into_an_adapter_count(self) -> None:
+        found = kotlin(Cache="class Cache(private val dir: File) {\n  fun read() = dir.readText()\n}\n",
+                       Repo="class Repo(private val cache: Cache) {\n  fun load(k: Int): String {\n"
+                            "    val c = Cache(File(\"x\"))\n    return when {\n      k > 1 -> c.read()\n      k > 0 -> \"\"\n"
+                            "      else -> \"none\"\n    }\n  }\n}\n")
+        self.assertEqual({("effect", "app/Repo.kt:files"): 1, ("mixed", "app/Repo.kt:Repo.load"): 3}, lint(found))
+
+
+class FanoutAndNamesTest(unittest.TestCase):
+    def test_fan_out_counts_collaborator_files_and_not_data_ones(self) -> None:
+        found = swift(A="final class A { func f() { print(1) } }\n", B="final class B { func f() { print(2) } }\n",
+                      C="final class C { func f() { print(3) } }\n", D="struct D { let x: Int }\n",
+                      View="struct View {\n  let a: A\n  let b: B\n  let d: D\n}\n",
+                      Wide="struct Wide {\n  let a: A\n  let b: B\n  let c: C\n}\n")
+        collaborating = collaborators.collaborators(found, RULES)
+        self.assertEqual(2, collaborators.fanout(found["app/View.swift"], collaborating))
+        self.assertEqual(3, collaborators.fanout(found["app/Wide.swift"], collaborating))
+
+    def test_top_level_types_carry_their_public_functions_and_an_extension_or_nested_type_is_none(self) -> None:
+        m = kotlin(SessionManager="class SessionManager {\n  fun open() {}\n  private fun close() {}\n"
+                                  "  class Inner { fun x() {} }\n}\n")["app/SessionManager.kt"]
+        self.assertEqual([("type", "SessionManager", 2)], [(n.kind, n.name, n.public_defs) for n in m.names if n.kind == "type"])
+        self.assertIn(("suffix", "app/SessionManager.kt:SessionManager", 1), naming.rows([m], RULES))
+        ext = swift(More="extension String {\n  func shout() -> String { uppercased() }\n}\n")["app/More.swift"]
+        self.assertEqual(["shout"], [n.name for n in ext.names])
+
+    def test_two_types_of_one_directory_named_with_the_same_words_in_another_order_are_a_permutation(self) -> None:
+        found = swift(PruneSweep="final class PruneSweep {}\n", SweepPrune="final class SweepPrune {}\n")
+        self.assertEqual({("swift", "app"): {"PruneSweep": "app/PruneSweep.swift", "SweepPrune": "app/SweepPrune.swift"}},
+                         naming.permutations(found.values()))
+
+
+if __name__ == "__main__":
+    unittest.main()

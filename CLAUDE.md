@@ -300,7 +300,7 @@ serialization or wire format -- a JSON or BSON field, a codec, an external API's
 the adapter edge. Good: `enum PosterLoadResult { case Succeeded, Failed, NotAttempted }`, a reader matches the three cases.
 Bad: `Option[Boolean]` where `Some(true)` is "succeeded", `Some(false)` "failed" and `None` "not attempted", which every reader
 must know by heart. Ratcheted (`scripts/design-rules/optional_booleans.py`; Scala by text, Python by `ast`, TS by
-`facts.js`; Swift and Kotlin are not measured yet): rows `optional-boolean <file>` of `design-baseline.tsv`, frozen and only
+`facts.js`, Swift and Kotlin by text): rows `optional-boolean <file>` of `design-baseline.tsv`, frozen and only
 falling; no trailer admits a new one (2026-12-16): a wire case, a codec or DTO file whose whole job is the wire shape, takes
 a dated row of `design-exemptions.tsv`. `scripts/ratchet-diff` shows them as `design optional-boolean`.
 
@@ -581,7 +581,11 @@ dated `scope <path prefix>` row (its limit the rows it freezes, `Design:`) to `t
 that push alone the design baseline takes up to that many new rows under it (`design_check.py`'s `fresh_under`); the row stays,
 so no later push re-freezes the scope. A wholly new measure freezes into its own new baseline file. Swift (`ios/Kinowo/`) and Kotlin (an `android/`
 module's `src/main|tuning|noTuning`) are held on the one limits table by `scripts/mobile-quality-report` (pinned lizard;
-`test/resources/{swift,kotlin}-quality-baseline.tsv`, kept keys in `quality-exceptions.tsv`). Bash is MEASURED, never ratcheted:
+`test/resources/{swift,kotlin}-quality-baseline.tsv`, kept keys in `quality-exceptions.tsv`), and the DESIGN rules hold
+them too (2026-12-16; `scripts/design-rules/mobile_facts.py`, read from the text: naming, effects outside an `adapter` row --
+the platform seams' rows: the disk caches, preferences and cookie stores --, state, import-time IO, `mixed` with `switch` /
+`when` dispatch, and fan-out; no data guard, packages or layers): 64 findings frozen by THE INTRODUCTION (40 Swift, 24 Kotlin:
+30 effects, 29 mixed functions, 4 fan-outs, 1 import-time IO). Bash is MEASURED, never ratcheted:
 `scripts/design-rules/shell_gate.py` (pre-push `shellgate`; design-rules.tsv's `shell-*` limits: 150 code lines, 10
 decisions a body, a 50-line function, nesting 4) refuses a new shell tool past a limit or a frozen one growing --
 migrate it to Python (`scripts/shell-py-progress/migrate-tools.tsv`, same path, CLI and output, plus a black-box

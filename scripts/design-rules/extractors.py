@@ -1,7 +1,7 @@
 """EVERY LANGUAGE'S MODULES, for the general rule core: the Python tools (python_facts.py over the quality report's
 own file list and import graph), the production JS/TS (scripts/js-quality-report's modules.json, facts.js) -- the Twirl templates' inline `<script>`s
-among it, each the virtual `<template>.scriptN.js` file jsquality measures (web_templates/twirl_scripts.py) -- and the
-production Scala sources (scala_names.py), plus the Scala test-support trees (fixtures, testkit, itkit) for the optional-boolean
+among it, each the virtual `<template>.scriptN.js` file jsquality measures (web_templates/twirl_scripts.py) --, the
+production Scala sources (scala_names.py) and the production Swift and Kotlin (mobile_facts.py), plus the Scala test-support trees (fixtures, testkit, itkit) for the optional-boolean
 rule alone. Self-tests are left out: they are reported, never held."""
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import imports  # noqa: E402
 import python_facts  # noqa: E402
 import report as py_quality  # noqa: E402  (scripts/py-quality/report.py: the measured files and their parse)
-import optional_booleans  # noqa: E402
+import mobile_facts  # noqa: E402
 import scala_names  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
@@ -116,7 +116,6 @@ def scala_modules(root: str, added: Set[str]) -> Modules:
     return production | support
 
 
-MOBILE_COUNTS = {"swift": optional_booleans.swift_count, "kotlin": optional_booleans.kotlin_count}
 # The production Swift and Kotlin: scripts/ci/mobile_quality_ratchet.py's `held` (design_check_test pins the two together).
 MOBILE_PRODUCTION = {"swift": ("ios/Kinowo/",), "kotlin": ("/src/main/", "/src/tuning/", "/src/noTuning/")}
 MOBILE_SUFFIX = {"swift": ".swift", "kotlin": ".kt"}
@@ -129,11 +128,9 @@ def mobile_held(language: str, path: str) -> bool:
 
 
 def mobile_modules(git: tool_git.Git, language: str, added: Set[str]) -> Modules:
-    """The production Swift or Kotlin files, each with only what the optional-boolean rule reads: the other general rules
-    measure no mobile code (the mobile quality ratchet holds its limits)."""
-    return {path: Module(language=language, path=path, package=os.path.dirname(path), new=path in added,
-                         optional_booleans=MOBILE_COUNTS[language](read_source(git.root, path)))
-            for path in git.lines("ls-files") if mobile_held(language, path)}
+    """The production Swift or Kotlin files, each read by mobile_facts.py against the types the language's files declare."""
+    texts = {path: read_source(git.root, path) for path in git.lines("ls-files") if mobile_held(language, path)}
+    return mobile_facts.modules(language, texts, frozenset(added))
 
 
 LANGUAGES = ("scala", "py", "js", "swift", "kotlin")

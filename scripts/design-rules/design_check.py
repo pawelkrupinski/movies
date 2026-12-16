@@ -97,8 +97,10 @@ Row = Tuple[str, str, float]
 
 def language_rows(language: str, modules: Dict[str, Module], rules: rules_table.Rules) -> List[Row]:
     out = naming.rows(modules.values(), rules) + optional_booleans.rows(modules.values()) + thread_locals.rows(modules.values())
-    if language in ("swift", "kotlin"):  # no other general rule measures mobile code (the mobile quality ratchet holds its limits)
-        return out
+    if language in ("swift", "kotlin"):  # mobile_facts.py's facts: the design lint and fan-out (no data types, packages or layers)
+        collaborating = collaborators.collaborators(modules, rules)
+        return out + design_lint.rows(modules.values(), rules) + [
+            ("fanout", p, n) for p, m in sorted(modules.items()) if (n := collaborators.fanout(m, collaborating)) > rules.limit("fanout")]
     if language == "scala":  # its coupling, data, mixed and other design measures are the build's (project/Coupling.scala,
         return out           # project/MixedEffects.scala with the quality module: scala-mixed-baseline.tsv)
     collaborating = collaborators.collaborators(modules, rules)
