@@ -9,7 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from typing import List
+from typing import List, MutableMapping, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from vcs import gh_download  # noqa: E402
@@ -40,7 +40,7 @@ class ConcurrentFetchTest(unittest.TestCase):
 
             def fetch() -> None:
                 try:
-                    results.append(gh_download.public_into(env, 30, "https://example.invalid/a", dest, "a"))
+                    results.append(gh_download.public_into(gh_download.Io(), env, 30, "https://example.invalid/a", dest, "a"))
                 except OSError as error:  # the shared temporary file renamed away by the other fetch
                     results.append(error)
 
@@ -85,10 +85,93 @@ class PureDecisionsTest(unittest.TestCase):
             open(os.path.join(directory, "sub", "f"), "w").close()
             open(os.path.join(directory, "a"), "w").close()
             os.symlink(target, os.path.join(directory, "link"))
-            gh_download.emptied(["run", "download", "1", "--dir", directory])
-            gh_download.emptied(["run", "download", "1", "--dir", os.path.join(tmp, "missing")])
+            io = gh_download.Io()
+            gh_download.emptied(io, ["run", "download", "1", "--dir", directory])
+            gh_download.emptied(io, ["run", "download", "1", "--dir", os.path.join(tmp, "missing")])
             self.assertEqual([], os.listdir(directory))
             self.assertTrue(os.path.isdir(target))
+
+
+class FakeIo(gh_download.Io):
+    """The download's effects in memory: gh answers from a script, the clock only counts, nothing touches a disk."""
+
+    def __init__(self, answers: List[Tuple[int, str]], limit: Tuple[int, str] = (1, "")) -> None:
+        self.answers, self.limit = list(answers), limit
+        self.asked: List[List[str]] = []
+        self.slept: List[int] = []
+        self.emptied: List[str] = []
+
+    def errors(self, env: MutableMapping[str, str], seconds: int, argv: Sequence[str]) -> Tuple[int, str]:
+        self.asked.append(list(argv))
+        return self.answers.pop(0)
+
+    def captured(self, env: MutableMapping[str, str], seconds: int, argv: Sequence[str], quiet: bool) -> Tuple[int, str]:
+        return self.limit
+
+    def sleep(self, seconds: int) -> None:
+        self.slept.append(seconds)
+
+    def wall(self) -> int:
+        return 1000
+
+    def jitter(self, ceiling: int) -> int:
+        return 0
+
+    def entries(self, directory: str) -> List["os.DirEntry[str]"]:
+        self.emptied.append(directory)
+        return []
+
+
+RUN = ["run", "download", "1", "--dir", "dl"]
+
+
+class RetryTest(unittest.TestCase):
+    """What a download answers, from gh's scripted answers: no process, no clock."""
+
+    def download(self, io: FakeIo, **env: str) -> int:
+        return gh_download.download(io, {"GH_DOWNLOAD_PUBLIC": "0", **env}, 10, RUN)
+
+    def test_a_download_that_works_is_asked_once(self) -> None:
+        io = FakeIo([(0, "")])
+        self.assertEqual(gh_download.OK, self.download(io))
+        self.assertEqual((1, []), (len(io.asked), io.slept))
+
+    def test_a_missing_asset_is_absent_at_once_never_asked_again(self) -> None:
+        io = FakeIo([(1, "no assets match the file pattern")])
+        self.assertEqual(gh_download.ABSENT, self.download(io))
+        self.assertEqual(1, len(io.asked))
+
+    def test_a_plain_failure_is_asked_three_times_the_wait_doubling_and_the_directory_emptied_between(self) -> None:
+        io = FakeIo([(1, "boom")] * 3)
+        self.assertEqual(gh_download.FAILED, self.download(io))
+        self.assertEqual(([5, 10], ["dl", "dl"]), (io.slept, io.emptied))
+
+    def test_a_throttled_read_is_asked_ten_times_and_succeeds_when_gh_does(self) -> None:
+        io = FakeIo([(1, "HTTP 502")] * 9 + [(0, "")])
+        self.assertEqual(gh_download.OK, self.download(io))
+        self.assertEqual([5, 10, 20, 40, 80, 120, 120, 120, 120], io.slept)
+
+    def test_a_release_that_must_exist_is_a_throttled_read_not_an_absent_one(self) -> None:
+        io = FakeIo([(1, "release not found"), (0, "")])
+        self.assertEqual(gh_download.OK, self.download(io, GH_DOWNLOAD_RELEASE_EXISTS="1"))
+        self.assertEqual(gh_download.ABSENT, self.download(FakeIo([(1, "release not found")])))
+
+    def test_a_spent_rate_limit_waits_for_its_reset_instead_of_backing_off(self) -> None:
+        io = FakeIo([(1, "API rate limit exceeded"), (0, "")], limit=(0, "1100\n"))
+        self.assertEqual(gh_download.OK, self.download(io))
+        self.assertEqual([105], io.slept)
+
+    def test_a_reset_too_far_away_is_an_ordinary_backoff(self) -> None:
+        io = FakeIo([(1, "API rate limit exceeded"), (0, "")], limit=(0, "9999\n"))
+        self.assertEqual(gh_download.OK, self.download(io))
+        self.assertEqual([5], io.slept)
+
+
+class ProdLatestTest(unittest.TestCase):
+    def test_a_run_id_is_printed_and_anything_else_said_and_failed(self) -> None:
+        self.assertEqual(gh_download.FAILED, gh_download.announced("", gh_download.FAILED, "pl", "rel"))
+        self.assertEqual(gh_download.FAILED, gh_download.announced("abc", gh_download.OK, "pl", "rel"))
+        self.assertEqual(gh_download.OK, gh_download.announced("573", gh_download.OK, "pl", "rel"))
 
 
 if __name__ == "__main__":

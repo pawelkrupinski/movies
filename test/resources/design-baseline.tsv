@@ -1018,14 +1018,6 @@ mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.claim	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.move_aside	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.restore	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.run_alone	7
-mixed	scripts/lib/vcs/gh_download.py:backoff	3
-mixed	scripts/lib/vcs/gh_download.py:bounded_command	3
-mixed	scripts/lib/vcs/gh_download.py:download	5
-mixed	scripts/lib/vcs/gh_download.py:emptied	3
-mixed	scripts/lib/vcs/gh_download.py:part_of	3
-mixed	scripts/lib/vcs/gh_download.py:prod_latest_run	4
-mixed	scripts/lib/vcs/gh_download.py:public_fetch	5
-mixed	scripts/lib/vcs/gh_download.py:public_into	9
 mixed	scripts/lib/vcs/tool_github.py:GitHub.asset_names	4
 mixed	scripts/lib/vcs/tool_github.py:GitHub.call	3
 mixed	scripts/lib/vcs/tool_github.py:GitHub.download	3

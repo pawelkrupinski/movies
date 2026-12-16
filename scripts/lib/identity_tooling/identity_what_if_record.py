@@ -64,7 +64,7 @@ class TakesDownloads:
             return
         files.make_directories(diag)
         with files.scratch(diag + ".dl.") as fetched:
-            got = gh_download.download(self.ctx.env, self.ctx.gh_download, [
+            got = gh_download.download(gh_download.Io(), self.ctx.env, self.ctx.gh_download, [
                 "run", "download", run, "-R", self.ctx.repository, "--name", f"convergence-diagnostics-{cc}-convergence",
                 "--dir", fetched]) == 0
             if not (got and files.is_file(os.path.join(fetched, f"{cc}-takes", f"{cc}.json.gz"))):
