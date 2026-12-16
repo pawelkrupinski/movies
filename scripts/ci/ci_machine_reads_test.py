@@ -151,7 +151,7 @@ class ReadsThroughTheMachine(unittest.TestCase):
     def test_python_floor_first_line_is_read_in_memory(self) -> None:
         machine = InMemoryMachine({os.path.join("root", "tool"): "#!/usr/bin/env python3\nprint(1)\n"})
         with machine.patched():
-            self.assertTrue(python_floor_lint._is_python_file("root", "tool"))  # pyright: ignore[reportPrivateUsage]
+            self.assertTrue(python_floor_lint.python_paths(["tool"], lambda path: python_floor_lint._first_line("root", path)) == ["tool"])  # pyright: ignore[reportPrivateUsage]
             self.assertEqual(b"", python_floor_lint._first_line("root", "absent"))  # pyright: ignore[reportPrivateUsage]
 
     def test_header_tsv_reads_and_writes_in_memory(self) -> None:
@@ -305,9 +305,9 @@ class ReadsThroughTheMachine(unittest.TestCase):
             self.assertEqual({("V", 't"x')}, set(drift_diff.flips("new.tsv", "8")))
         self.assertEqual("\t".join(drift_diff.NEW_COLUMNS) + '\nde\t8\tV\tt"x\t\t\ta\t\n', machine.files["new.tsv"])
         with machine.patched():
-            self.assertEqual([], drift_diff.allowed("de", None))
-            self.assertEqual([("V", 't"x')], drift_diff.allowed("de", "new.tsv"))
-            self.assertEqual({}, drift_diff.backlog("de", "missing.tsv"))
+            self.assertEqual([], drift_diff.rows_if_present(""))
+            self.assertEqual([("V", 't"x')], drift_diff.allowed("de", drift_diff.rows_if_present("new.tsv")))
+            self.assertEqual({}, drift_diff.backlog("de", drift_diff.rows_if_present("missing.tsv")))
 
     def test_the_family_costs_are_rewritten_from_the_walks_found_under_the_source(self) -> None:
         walk = "family\ttier\tsubsets\tseconds\nf1\tsampled\t3\t9\n"

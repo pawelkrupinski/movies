@@ -44,12 +44,13 @@ Tested by gating_checks_test.py.
 from __future__ import annotations
 
 import fnmatch
+import functools
 import json
 import os
 import re
 import subprocess
 import sys
-from typing import Any, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -142,15 +143,19 @@ def glob_of(template: str) -> str:
     return EXPR.sub("*", template)
 
 
-def workflow_globs(root: str, file: str, seen: frozenset[str] = frozenset()) -> list[str]:
-    """Every job-name glob a run of `file` shows: its own jobs and, for a reusable call, the called workflow's."""
-    text = ci_machine.read_text(os.path.join(root, ".github/workflows", file))
+def read_workflow(root: str, file: str) -> str:
+    return ci_machine.read_text(os.path.join(root, ".github/workflows", file))
+
+
+def workflow_globs(read: Callable[[str], str], file: str, seen: frozenset[str] = frozenset()) -> list[str]:
+    """Every job-name glob a run of `file` shows: its own jobs and, for a reusable call, the called workflow's (`read`
+    gives a workflow file's text by name)."""
     globs = []
-    for _key, name, body in yaml_jobs(text):
+    for _key, name, body in yaml_jobs(read(file)):
         globs.append(glob_of(name))
         call = CALL.search(body)
         if call and call.group(1) not in seen:
-            globs += workflow_globs(root, call.group(1), seen | {file})
+            globs += workflow_globs(read, call.group(1), seen | {file})
     return globs
 
 
@@ -202,9 +207,9 @@ def _gate_workflow_problems(files: list[str], rows: list[Row]) -> list[str]:
             if not any(r["kind"] == "workflow" and r["workflow"] == file and r["proven"] != "aggregate" for r in rows)]
 
 
-def _job_problems(root: str, rows: list[Row], file: str) -> list[str]:
+def _job_problems(read: Callable[[str], str], rows: list[Row], file: str) -> list[str]:
     try:
-        return job_row_problems(file, workflow_globs(root, file), rows)
+        return job_row_problems(file, workflow_globs(read, file), rows)
     except OSError as e:
         return [f"{file}: cannot read it ({e.strerror})"]
 
@@ -218,15 +223,20 @@ def job_row_problems(file: str, globs: list[str], rows: list[Row]) -> list[str]:
     return missing + stale
 
 
+def lint_problems(rows: list[Row], gate_files: list[str], read: Callable[[str], str]) -> list[str]:
+    """Everything the registry's rows and the gate workflows (read through `read`) get wrong."""
+    problems = _row_problems(rows) + _gate_workflow_problems(gate_files, rows)
+    for file in GATE_WORKFLOWS:
+        problems += _job_problems(read, rows, file)
+    return problems
+
+
 def lint(root: str) -> list[str]:
     try:
         rows = load(os.path.join(root, REGISTRY))
     except (OSError, ValueError) as e:
         return [str(e)]
-    problems = _row_problems(rows) + _gate_workflow_problems(hook_gate_files(root), rows)
-    for file in GATE_WORKFLOWS:
-        problems += _job_problems(root, rows, file)
-    return problems
+    return lint_problems(rows, hook_gate_files(root), functools.partial(read_workflow, root))
 
 
 def registry_name(name: str) -> str:
@@ -313,16 +323,22 @@ def _add_missing(rows: list[Row], named: list[Row], file: str, globs: list[str],
     return [f"+ {file}: {g}" for g in missing]
 
 
-def sync(root: str, owner: str) -> list[str]:
-    """Add an unproven row for every gate job with none, drop every row naming no job; the changes, as lines."""
-    path = os.path.join(root, REGISTRY)
-    rows = load(path)
+def sync_rows(rows: list[Row], read: Callable[[str], str], owner: str) -> list[str]:
+    """Add an unproven row for every gate job with none, drop every row naming no job (in place); the changes, as lines."""
     changed: list[str] = []
     for file in GATE_WORKFLOWS:
-        globs = workflow_globs(root, file)
+        globs = workflow_globs(read, file)
         named = [r for r in rows if r["kind"] == "job" and r["workflow"] == file]
         changed += _drop_stale(rows, named, file, globs)
         changed += _add_missing(rows, named, file, globs, owner)
+    return changed
+
+
+def sync(root: str, owner: str) -> list[str]:
+    """`sync_rows` over the registry file, saved when it changed."""
+    path = os.path.join(root, REGISTRY)
+    rows = load(path)
+    changed = sync_rows(rows, functools.partial(read_workflow, root), owner)
     if changed:
         save(path, rows)
     return changed
@@ -351,19 +367,21 @@ def _default_owner(root: str, env: Mapping[str, str]) -> str:
     return _git_user(root) or env.get("USER", "unknown")
 
 
+def _say_all(lines: list[str]) -> None:
+    for line in lines:
+        print(f"gating-checks: {line}", file=sys.stderr)
+
+
 def _sync_command(args: dict[str, str], env: Mapping[str, str]) -> int:
     root = args["--root"]
-    owner = args.get("--owner") or _default_owner(root, env)
-    for line in sync(root, owner):
-        print(f"gating-checks: {line}", file=sys.stderr)
+    _say_all(sync(root, args.get("--owner") or _default_owner(root, env)))
     return 0
 
 
 def _lint_command(args: dict[str, str]) -> int:
     problems = lint(args["--root"])
-    for p in problems:
-        print(f"gating-checks: {p}", file=sys.stderr)
-    return 1 if problems else 0
+    _say_all(problems)
+    return int(bool(problems))
 
 
 def _jobs_of(args: dict[str, str]) -> list[Row]:
@@ -373,14 +391,24 @@ def _jobs_of(args: dict[str, str]) -> list[Row]:
     return json.loads(ci_machine.read_text(args["--jobs-json"])).get("jobs", [])
 
 
+def number_of(args: dict[str, str]) -> Optional[str]:
+    """The run's number (`--number`, digits), None when it is missing or not one."""
+    number = args.get("--number") or ""
+    return number if number.isdigit() else None
+
+
+def proven_line(number: str, changed: list[str]) -> str:
+    return f"proven by #{number}: " + (", ".join(changed) or "nothing new")
+
+
 def _prove_command(rows: list[Row], file: str, jobs: list[Row], args: dict[str, str]) -> int:
-    number = args.get("--number")
-    if not number or not number.isdigit():
+    number = number_of(args)
+    if number is None:
         print("gating-checks: prove needs --number <the run's #n>", file=sys.stderr)
         return 2
     changed = prove(rows, file, jobs, number)
     save(os.path.join(args["--root"], REGISTRY), rows)
-    print(f"proven by #{number}: " + (", ".join(changed) or "nothing new"))
+    print(proven_line(number, changed))
     return 0
 
 

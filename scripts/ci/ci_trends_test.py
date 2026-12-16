@@ -465,5 +465,52 @@ class CliTest(unittest.TestCase):
         self.assertEqual(2, raised.exception.code)
 
 
+class ExportDecisionsTest(unittest.TestCase):
+    """What the collector decides, over values and a dict of state files: no file, no clock."""
+
+    def test_pending_runs_are_the_completed_ones_the_state_lacks(self):
+        import trend_export
+        runs = [{"id": 1, "status": "completed"}, {"id": 2, "status": "completed"}, {"id": 3, "status": "in_progress"}]
+        self.assertEqual([2], [r["id"] for r in trend_export.pending_runs(runs, {"done": {"1/1": 5}})])
+
+    def test_the_state_keeps_the_runs_from_the_horizon_on(self):
+        import trend_export
+        self.assertEqual({"b": 10, "c": 20}, trend_export.kept_since({"done": {"a": 9, "b": 10, "c": 20}}, 10))
+
+    def test_the_collector_saves_through_its_state_files_unless_dry(self):
+        import argparse
+        import trend_export
+
+        class Files:
+            saved = []
+
+            def save(self, path, state):
+                self.saved.append((path, state))
+        for args, expected in ((argparse.Namespace(state="s.json", dry_run=False), [("s.json", {"done": {}})]),
+                               (argparse.Namespace(state="s.json", dry_run=True), []),
+                               (argparse.Namespace(state="", dry_run=False), [])):
+            files = Files()
+            files.saved = []
+            trend_export._Collector(args, None, {"done": {}}, lambda url, events: None, io.StringIO(), files).save()  # pyright: ignore
+            self.assertEqual(expected, files.saved)
+
+    def test_a_commit_range_selects_the_kept_runs_of_its_commits_only(self):
+        import trend_source
+        runs = [{"id": 1, "head_sha": "a", "status": "completed", "conclusion": "success"},
+                {"id": 2, "head_sha": "b", "status": "completed", "conclusion": "success"},
+                {"id": 3, "head_sha": "a", "status": "completed", "conclusion": "cancelled"}]
+        fetched = []
+
+        class Github:
+            repo = "o/r"
+
+            def runs(self, **query):
+                return runs
+        source = trend_source.Source(Github(), commits=lambda spec: {"a"})  # pyright: ignore
+        source.fetch = lambda chosen: fetched.extend(chosen) or []  # type: ignore
+        source._by_commits("x..y", None)
+        self.assertEqual([1], [r["id"] for r in fetched])
+
+
 if __name__ == "__main__":
     unittest.main()

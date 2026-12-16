@@ -36,6 +36,10 @@ import ci_machine  # noqa: E402
 import header_tsv  # noqa: E402
 
 
+Key = tuple[str, str]   # (venue, raw title)
+Row = dict[str, str]
+
+
 def flips(path: str, seed: str) -> dict[tuple[str, str], dict]:
     """The flips of one seed, by listing (venue, raw title): the first row of each."""
     out = {}
@@ -48,28 +52,27 @@ def flips(path: str, seed: str) -> dict[tuple[str, str], dict]:
     return out
 
 
-def allowed(cc: str, path: str | None) -> list[tuple[str, str]]:
-    if not path or not ci_machine.is_file(path):
-        return []
-    return [(r["venue"], r["rawTitle"]) for r in header_tsv.read(path) if r.get("country") == cc]
+def rows_if_present(path: str) -> list[Row]:
+    """The rows of a header TSV, none when the file is not there (an option left out names no path)."""
+    return header_tsv.read(path) if ci_machine.is_file(path) else []
 
 
-def backlog(cc: str, path: str | None) -> dict[tuple[str, str], dict]:
-    if not path or not ci_machine.is_file(path):
-        return {}
-    return {(r["venue"], r["rawTitle"]): r for r in header_tsv.read(path)
-            if r.get("country") == cc and r.get("kind", "drift") == "drift"}
+def allowed(cc: str, rows: list[Row]) -> list[tuple[str, str]]:
+    return [(r["venue"], r["rawTitle"]) for r in rows if r.get("country") == cc]
 
 
-def struck(cc: str, backlog_path: str | None) -> dict[tuple[str, str], dict]:
-    """The struck flips beside the backlog (identity-flips-struck.tsv): listings whose flips the owner struck as an input
-    artefact -- said so, not "not in the backlog yet" (the explorer never files them)."""
-    if not backlog_path:
-        return {}
-    path = os.path.join(os.path.dirname(os.path.abspath(backlog_path)), "identity-flips-struck.tsv")
-    if not ci_machine.is_file(path):
-        return {}
-    return {(r["venue"], r["rawTitle"]): r for r in header_tsv.read(path) if r.get("country") == cc}
+def backlog(cc: str, rows: list[Row]) -> dict[Key, Row]:
+    return {(r["venue"], r["rawTitle"]): r for r in rows if r.get("country") == cc and r.get("kind", "drift") == "drift"}
+
+
+def struck_path(backlog_path: str) -> str:
+    """The struck flips (identity-flips-struck.tsv) sit beside the backlog: listings whose flips the owner struck as an
+    input artefact -- said so, not "not in the backlog yet" (the explorer never files them). "" without a backlog."""
+    return os.path.join(os.path.dirname(os.path.abspath(backlog_path)), "identity-flips-struck.tsv") if backlog_path else ""
+
+
+def struck(cc: str, rows: list[Row]) -> dict[Key, Row]:
+    return {(r["venue"], r["rawTitle"]): r for r in rows if r.get("country") == cc}
 
 
 def covered(key: tuple[str, str], allow: list[tuple[str, str]]) -> bool:
@@ -89,8 +92,6 @@ def options(argv):
     return opts
 
 
-Key = tuple[str, str]   # (venue, raw title)
-Row = dict[str, str]
 NEW_COLUMNS = ["country", "seed", "venue", "rawTitle", "films", "reasons", "takes", "cause"]
 
 
@@ -124,7 +125,9 @@ def _load(o: dict[str, str]) -> tuple[dict[Key, Row], dict[Key, Row], list[Key],
     cc, seed = o["cc"], o["seed"]
     head = flips(o["head"], seed)
     base = dict(head) if o.get("same-code") else flips(o["base"], seed)
-    return head, base, allowed(cc, o.get("allow")), backlog(cc, o.get("backlog")), struck(cc, o.get("backlog"))
+    backlog_path = o.get("backlog", "")
+    return (head, base, allowed(cc, rows_if_present(o.get("allow", ""))), backlog(cc, rows_if_present(backlog_path)),
+            struck(cc, rows_if_present(struck_path(backlog_path))))
 
 
 def _print_flips(o: dict[str, str], head: dict[Key, Row], new: list[Key], temporary: list[Key], pre: list[Key],

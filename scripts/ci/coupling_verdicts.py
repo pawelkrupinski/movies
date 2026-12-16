@@ -7,12 +7,13 @@ way the file lags the measure (a type new, gone, or turned collaborator) is refu
 trailer: the file never lags, so an update writes only the rows its own change moved."""
 from __future__ import annotations
 
-from typing import Callable, Dict, List, Mapping, Sequence, Set, Tuple
+import functools
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 import baseline_ratchet
 import ci_machine
 from coupling_growth import rises_recorded
-from coupling_rows import read_fanouts, update
+from coupling_rows import Fanouts, read_fanouts, update
 from trailers import text_at as file_at
 
 VERDICTS_PATH = "test/resources/coupling-collaborators.tsv"
@@ -116,13 +117,13 @@ def unrecorded(recorded: Verdicts, measured: Verdicts) -> List[str]:
     return out + [f"{t}: recorded {DATA}, measured {COLLABORATOR}" for t in flips(recorded, measured)[1]]
 
 
-def say_unrecorded(behind: List[str]) -> bool:
-    """THE CLASSIFICATION'S RECORD (the fall lock's model): whether the file lags the measure, said with the command."""
-    if behind:
-        print(f"THE CLASSIFICATION IS NOT RECORDED ({VERDICTS_PATH} is behind the code, {len(behind)} types): run"
-              " `scripts/coupling-report --update` and commit it with the change (no trailer), so no later update rewrites them:")
-        print("\n".join(f"  - {b}" for b in behind[:20]) + (f"\n  - ... and {len(behind) - 20} more" if len(behind) > 20 else ""))
-    return bool(behind)
+def unrecorded_lines(behind: List[str]) -> List[str]:
+    """THE CLASSIFICATION'S RECORD (the fall lock's model): what is said when the file lags the measure, with the command."""
+    if not behind:
+        return []
+    return [f"THE CLASSIFICATION IS NOT RECORDED ({VERDICTS_PATH} is behind the code, {len(behind)} types): run"
+            " `scripts/coupling-report --update` and commit it with the change (no trailer), so no later update rewrites them:",
+            *(f"  - {b}" for b in behind[:20]), *([f"  - ... and {len(behind) - 20} more"] if len(behind) > 20 else [])]
 
 
 def verdict_file(measured: Verdicts) -> str:
@@ -144,35 +145,65 @@ def data_bucket_notice(to_data: Sequence[str]) -> List[str]:
             *(f"  - {t} was a collaborator, is data" for t in to_data)]
 
 
+def comparable(collaborators_path: str, fanouts: Optional[Fanouts], verdicts_text: Optional[str]) -> Optional[Tuple[Fanouts, str]]:
+    """The measure's fanouts and the recorded verdicts when all the files are there to be compared, else None."""
+    return (fanouts, verdicts_text) if collaborators_path and fanouts is not None and verdicts_text is not None else None
+
+
+def verdict_report(recorded_text: str, collaborators_text: str, fanouts: Fanouts, risen: Sequence[str]) -> Tuple[List[str], bool]:
+    """The lines THE CLASSIFICATION says of the recorded file against the measure, and whether any is refused: a type
+    flipped to a collaborator (said), a collaborator that is data now or a file behind the measure (refused)."""
+    recorded = parse_verdicts(recorded_text)
+    types = sorted(fanouts[0])
+    measured = measured_verdicts(collaborators_text, types)
+    to_data, to_collaborator = flips(recorded, measured)
+    notes = flip_notes(to_collaborator, logic_whys(collaborators_text, types), risen, fanouts[1])
+    behind = unrecorded(recorded, measured)
+    return ([f"coupling: {note}" for note in notes] + data_bucket_notice(to_data) + unrecorded_lines(behind),
+            bool(behind) or bool(to_data))
+
+
+def rendered(lines: List[str]) -> str:
+    return "".join(f"{line}\n" for line in lines)
+
+
+def read_verdicts() -> Optional[str]:
+    """The recorded verdict file's text, None without one."""
+    return ci_machine.read_text(VERDICTS_PATH) if ci_machine.exists(VERDICTS_PATH) else None
+
+
 def check_verdicts(rise_refused: RiseRefused, ranges: List[str], collaborators_path: str, fanouts_path: str,
                    risen: Sequence[str] = ()) -> bool:
     """THE CLASSIFICATION: the types whose measured verdict flipped from the recorded one (test/resources/
     coupling-collaborators.tsv) are said; a collaborator that is data now is refused until the file records it, and a
     commit of a range recording it without its own `Coupling:` trailer is refused too. Whether any is refused."""
-    fanouts = read_fanouts(fanouts_path)
-    if not collaborators_path or fanouts is None or not ci_machine.exists(VERDICTS_PATH):
+    found = comparable(collaborators_path, read_fanouts(fanouts_path), read_verdicts())
+    if found is None:
         return False
-    recorded = parse_verdicts(ci_machine.read_text(VERDICTS_PATH))
-    collaborators_text = ci_machine.read_text(collaborators_path)
-    measured = measured_verdicts(collaborators_text, sorted(fanouts[0]))
-    to_data, to_collaborator = flips(recorded, measured)
-    for note in flip_notes(to_collaborator, logic_whys(collaborators_text, sorted(fanouts[0])), risen, fanouts[1]):
-        print(f"coupling: {note}")
-    print("".join(f"{line}\n" for line in data_bucket_notice(to_data)), end="")
-    failed = say_unrecorded(unrecorded(recorded, measured)) | bool(to_data)
-    for rng in ranges:
-        base = rng.split("..")[0]
-        failed |= rise_refused(rng, VERDICTS_PATH, f"A TYPE MOVED INTO THE DATA BUCKET in {rng} with no `Coupling: <why>` trailer"
-                               " on the commit recording it:", verdict_rises(file_at(base, VERDICTS_PATH), ci_machine.read_text(VERDICTS_PATH)),
-                               verdict_rises)
-    return failed
+    fanouts, recorded = found
+    lines, failed = verdict_report(recorded, ci_machine.read_text(collaborators_path), fanouts, risen)
+    print(rendered(lines), end="")
+
+    return any([failed, *map(functools.partial(range_refused, rise_refused, recorded), ranges)])
+
+
+def range_refused(rise_refused: RiseRefused, recorded: str, rng: str) -> bool:
+    """Whether the range moved a type into the data bucket without a `Coupling:` trailer on the commit recording it."""
+    return rise_refused(rng, VERDICTS_PATH, f"A TYPE MOVED INTO THE DATA BUCKET in {rng} with no `Coupling: <why>` trailer"
+                        " on the commit recording it:", verdict_rises(file_at(rng.split("..")[0], VERDICTS_PATH), recorded),
+                        verdict_rises)
 
 
 def update_all(current_path: str, baseline_path: str, fanouts_path: str, collaborators_path: str) -> int:
     """`update` (the module docstring): the baseline and, given the measured verdicts, the classification file."""
     sides, written = update(current_path, baseline_path)
-    code = 1 if baseline_ratchet.say_rises("coupling_ratchet", baseline_path, rises_recorded(sides, written)) else 0  # files written all the same
-    fanouts = read_fanouts(fanouts_path)
-    if collaborators_path and fanouts is not None:
+    code = int(baseline_ratchet.say_rises("coupling_ratchet", baseline_path, rises_recorded(sides, written)))  # files written all the same
+    fanouts = recordable(collaborators_path, read_fanouts(fanouts_path))
+    if fanouts is not None:
         ci_machine.write_text(VERDICTS_PATH, verdict_file(measured_verdicts(ci_machine.read_text(collaborators_path), sorted(fanouts[0]))))
     return code
+
+
+def recordable(collaborators_path: str, fanouts: Optional[Fanouts]) -> Optional[Fanouts]:
+    """The fanouts when the measured verdicts can be recorded (the collaborators file named and the fanouts read), else None."""
+    return fanouts if collaborators_path else None

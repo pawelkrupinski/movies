@@ -11,7 +11,7 @@ import argparse
 import json
 import os
 import sys
-from typing import Callable, Dict, List, Sequence, Tuple, TextIO
+from typing import Callable, Dict, List, Protocol, Sequence, Tuple, TextIO
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import atomic  # noqa: E402
@@ -38,6 +38,22 @@ def save_state(path: str, state: State) -> None:
     atomic.write_json(path, state)
 
 
+class StateFiles(Protocol):
+    """Where the exported runs are remembered: the file the collector keeps, or a unit test's dict."""
+
+    def load(self, path: str) -> State: ...
+
+    def save(self, path: str, state: State) -> None: ...
+
+
+class FileStateFiles:
+    def load(self, path: str) -> State:
+        return load_state(path)
+
+    def save(self, path: str, state: State) -> None:
+        save_state(path, state)
+
+
 def _key(run: Record) -> str:
     return "%s/%s" % (run["id"], run.get("run_attempt") or 1)
 
@@ -49,12 +65,14 @@ def _log(message: str) -> None:
 class _Collector:
     """One pass: every job's window first (for each run's slot saturation), then each run read, sent and recorded."""
 
-    def __init__(self, args: argparse.Namespace, github: GitHub, state: State, post: Post, out: TextIO) -> None:
+    def __init__(self, args: argparse.Namespace, github: GitHub, state: State, post: Post, out: TextIO,
+                 state_files: StateFiles) -> None:
         self.args = args
         self.github = github
         self.state = state
         self.post = post
         self.out = out
+        self.state_files = state_files
         self.windows: List[Tuple[float, float]] = []
 
     def read_windows(self, runs: Sequence[Record]) -> None:
@@ -84,7 +102,7 @@ class _Collector:
 
     def save(self) -> None:
         if self.args.state and not self.args.dry_run:
-            save_state(self.args.state, self.state)
+            self.state_files.save(self.args.state, self.state)
 
     def send_all(self, pending: Sequence[Record]) -> Tuple[int, int]:
         """Each pending run sent and recorded in the state ON ITS OWN, so a pass cut short (a budget floor, a
@@ -109,20 +127,31 @@ class _Collector:
         return sent, failed
 
 
-def command_export(args: argparse.Namespace, source: Source, out: TextIO, post: Post = post_events) -> None:
+def pending_runs(runs: Sequence[Record], state: State) -> List[Record]:
+    """The completed runs the state does not hold yet."""
+    return [run for run in runs if run.get("status") == "completed" and _key(run) not in state["done"]]
+
+
+def kept_since(state: State, horizon: float) -> Dict[str, int]:
+    """The state's runs from the horizon on (older ones are no longer in any window the collector reads)."""
+    return {k: v for k, v in state["done"].items() if v >= horizon}
+
+
+def command_export(args: argparse.Namespace, source: Source, out: TextIO, post: Post = post_events,
+                   state_files: StateFiles = FileStateFiles()) -> None:
     """The collector: every completed run of the repository (every workflow) created since --since and not yet in the
     state file, as events, POSTed to VictoriaLogs (or printed with --dry-run)."""
     until = parse_when(args.until or "now")
     since = parse_when(args.since or "2d")
     github = source.github
-    state: State = load_state(args.state) if args.state else {"done": {}}
+    state: State = state_files.load(args.state) if args.state else {"done": {}}
     runs = github.runs(created="%s..%s" % (iso(since)[:10], iso(until)[:10]))
-    pending = [run for run in runs if run.get("status") == "completed" and _key(run) not in state["done"]]
+    pending = pending_runs(runs, state)
     _log("%d runs in the window, %d to send, %d already in" % (len(runs), len(pending), len(runs) - len(pending)))
-    collector = _Collector(args, github, state, post, out)
+    collector = _Collector(args, github, state, post, out, state_files)
     collector.read_windows(runs)
     sent, failed = collector.send_all(pending)
     horizon = parse_when("100d")
-    state["done"] = {k: v for k, v in state["done"].items() if v >= horizon}
+    state["done"] = kept_since(state, horizon)
     collector.save()
     _log("%d runs sent, %d failed, %d already in, %d API calls" % (sent, failed, len(runs) - len(pending), github.calls))

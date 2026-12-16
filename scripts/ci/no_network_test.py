@@ -99,5 +99,45 @@ class QuietThroughTheMachine(unittest.TestCase):
             self.assertEqual([True, False, False], [no_network.quiet(["probe"]) for _ in range(3)])
 
 
+class DecisionsOverValues(unittest.TestCase):
+    """What the mode and the launch decide, over values handed in: no probe, no process."""
+
+    def test_a_namespace_is_lifted_only_on_github_hosted_linux_and_then_must_work(self) -> None:
+        lifted: list = []
+
+        def lift() -> bool:
+            lifted.append(1)
+            return True
+        self.assertTrue(no_network.netns_allowed(False, lambda: True, lift))
+        self.assertEqual([], lifted)
+        self.assertFalse(no_network.netns_allowed(False, lambda: False, lift))
+        self.assertEqual([], lifted)
+        answers = iter([False, True])
+        self.assertTrue(no_network.netns_allowed(True, lambda: next(answers), lift))
+        self.assertEqual([1], lifted)
+        self.assertFalse(no_network.netns_allowed(True, lambda: False, lambda: False))
+
+    def test_github_hosted_linux_needs_both(self) -> None:
+        self.assertTrue(no_network.on_github_hosted_linux({"RUNNER_ENVIRONMENT": "github-hosted"}, "Linux"))
+        self.assertFalse(no_network.on_github_hosted_linux({"RUNNER_ENVIRONMENT": "github-hosted"}, "Darwin"))
+        self.assertFalse(no_network.on_github_hosted_linux({}, "Linux"))
+
+    def test_the_launch_wraps_the_command_per_mode_and_the_proxy_wraps_nothing(self) -> None:
+        self.assertEqual(["unshare"], no_network.launch_argv("netns", ["x"])[:1])
+        self.assertEqual(["sandbox-exec", "-p", no_network.SANDBOX_PROFILE, "x", "y"], no_network.launch_argv("sandbox", ["x", "y"]))
+        self.assertIsNone(no_network.launch_argv("proxy", ["x"]))
+
+    def test_the_proxy_environment_keeps_the_javas_own_options(self) -> None:
+        env = no_network.proxied_environment({"JAVA_TOOL_OPTIONS": "-Xmx1g"})
+        self.assertTrue(env["JAVA_TOOL_OPTIONS"].startswith("-Xmx1g -Dhttp.proxyHost=127.0.0.1"))
+        self.assertEqual("http://127.0.0.1:9", env["https_proxy"])
+        self.assertEqual(env["no_proxy"], env["NO_PROXY"])
+        self.assertTrue(no_network.proxied_environment({})["JAVA_TOOL_OPTIONS"].startswith("-Dhttp.proxyHost"))
+
+    def test_exec_failures_say_126_or_127(self) -> None:
+        self.assertEqual(("no-network: x: command not found", 127), no_network.exec_failure("x", FileNotFoundError()))
+        self.assertEqual(("no-network: x: Permission denied", 126), no_network.exec_failure("x", PermissionError(13, "Permission denied")))
+
+
 if __name__ == "__main__":
     unittest.main()

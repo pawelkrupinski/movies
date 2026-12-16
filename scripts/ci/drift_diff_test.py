@@ -11,6 +11,9 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import drift_diff  # noqa: E402
+
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "drift_diff.py")
 HEADER = "country\tseed\tvenue\trawTitle\tfilms\treasons\ttakes\tcause\n"
 
@@ -100,6 +103,30 @@ class NewTableTest(unittest.TestCase):
         self.assertEqual(drift_diff.new_table([("v", "T")], head),
                          [drift_diff.NEW_COLUMNS, ["de", "8", "v", "T", "", "", "x", ""]])
         self.assertEqual(drift_diff.new_table([], head), [drift_diff.NEW_COLUMNS])
+
+
+class RowsOfACountryTest(unittest.TestCase):
+    """The lists are read over rows already read: the country's, the backlog's drift kind alone."""
+    ROWS = [{"country": "de", "venue": "v", "rawTitle": "A", "kind": "drift"},
+            {"country": "pl", "venue": "v", "rawTitle": "B"},
+            {"country": "de", "venue": "w", "rawTitle": "C", "kind": "other"},
+            {"country": "de", "venue": "*", "rawTitle": "D"}]
+
+    def test_allowed_is_the_countrys_listings(self):
+        self.assertEqual(drift_diff.allowed("de", self.ROWS), [("v", "A"), ("w", "C"), ("*", "D")])
+
+    def test_the_backlog_is_the_countrys_drift_rows_keyed_by_listing(self):
+        self.assertEqual(set(drift_diff.backlog("de", self.ROWS)), {("v", "A"), ("*", "D")})
+
+    def test_struck_is_the_countrys_rows_and_sits_beside_the_backlog(self):
+        self.assertEqual(set(drift_diff.struck("pl", self.ROWS)), {("v", "B")})
+        self.assertEqual(drift_diff.struck_path("/x/identity-flip-backlog.tsv"), "/x/identity-flips-struck.tsv")
+        self.assertEqual(drift_diff.struck_path(""), "")
+
+    def test_a_missing_file_has_no_rows(self):
+        self.assertEqual(drift_diff.rows_if_present(""), [])
+        self.assertEqual(drift_diff.rows_if_present(os.path.join(tempfile.mkdtemp(), "none.tsv")), [])
+        self.assertEqual(len(drift_diff.rows_if_present(tsv([flip("v", "T")]))), 1)
 
 
 if __name__ == "__main__":

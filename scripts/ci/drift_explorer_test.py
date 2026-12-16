@@ -114,5 +114,32 @@ class FlipRowsTest(unittest.TestCase):
             explorer.flip_rows("f.tsv", "a\tb\n")
 
 
+class FilingTest(unittest.TestCase):
+    """What filing an asset does, decided over its rows and the listings the backlog names: nothing is read or written."""
+
+    ROWS = [{"country": "de", "venue": "v", "rawTitle": "A", "seed": "5", "firstSeen": "2026-12-01", "takes": "t", "slice": "r1"},
+            {"country": "de", "venue": "v", "rawTitle": "A", "seed": "9"},
+            {"country": "de", "venue": "w", "rawTitle": "B", "seed": "x"},
+            {"country": "pl", "venue": "v", "rawTitle": "A", "seed": "7"}]
+
+    def test_a_listing_is_filed_once_by_its_first_row_and_a_known_or_seedless_one_not_at_all(self):
+        done = explorer.filing(self.ROWS, {("pl", "v", "A")}, "me")
+        self.assertEqual(["filed de 5 v | A"], done.said)
+        self.assertEqual([("de", 5, 'explorer: v "A"', "2026-12-01")], done.seeds)
+        self.assertEqual(["drift", "de", "5", "", "v", "A", "t", "2026-12-01", "me"], done.rows[0][:9])
+        self.assertIn("found on seed 5 (r1)", done.rows[0][9])
+
+    def test_nothing_new_files_nothing(self):
+        done = explorer.filing(self.ROWS[:1], {("de", "v", "A")}, "me")
+        self.assertEqual(([], [], []), (done.rows, done.seeds, done.said))
+
+    def test_a_backlog_row_is_tabbed_with_its_cells_cleaned(self):
+        self.assertEqual("a\tb c\n", explorer.backlog_text([["a", "b\tc"]]))
+
+    def test_an_empty_option_takes_its_default(self):
+        self.assertEqual("d", explorer.opt({"x": ""}, "x", "d"))
+        self.assertEqual("v", explorer.opt({"x": "v"}, "x", "d"))
+
+
 if __name__ == "__main__":
     unittest.main()

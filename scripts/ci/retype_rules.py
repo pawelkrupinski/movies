@@ -6,6 +6,7 @@ that provably name the same types, with their imports. Used by the gauges-before
 from __future__ import annotations
 
 import re
+from typing import Callable
 
 import ci_machine
 import tool_git
@@ -82,9 +83,13 @@ def explicit_import_of(line: str, names: set[str]) -> bool:
 
 def defines(rev: str, name: str) -> list[str]:
     """The Scala lines at `rev` defining type `name` (a class, trait, object, enum or type), as `git grep` prints them."""
-    done = ci_machine.run(["git", "grep", "-hwF", "-e", name, rev, "--", "*.scala"], capture_output=True)
+    return defining_lines(ci_machine.run(["git", "grep", "-hwF", "-e", name, rev, "--", "*.scala"], capture_output=True).stdout, name)
+
+
+def defining_lines(grepped: str, name: str) -> list[str]:
+    """The lines of `git grep`'s output that define type `name`."""
     definition = re.compile(rf"\b(class|trait|object|enum|type)\s+{re.escape(name)}\b")
-    return [line for line in done.stdout.splitlines() if definition.search(line)]
+    return [line for line in grepped.splitlines() if definition.search(line)]
 
 
 def aliases_type(definitions: list[str], old: str, new: str) -> bool:
@@ -102,13 +107,16 @@ def only_defined(present: list[str], absent: list[str]) -> bool:
     return bool(present) and not absent
 
 
-def same_type(c: Commit, old: str, new: str) -> bool:
+Definitions = Callable[[str, str], list[str]]  # (rev, type name) -> the Scala lines at rev defining it
+
+
+def same_type(defines_at: Definitions, c: Commit, old: str, new: str) -> bool:
     """`new` provably names the type `old` named: an alias of it at `c` (`type New = Old` or `type Old = New`, never an
     opaque type), or the type renamed by `c` (defined as `old` and not `new` before, as `new` and not `old` after)."""
-    at_new, at_old = defines(c.sha, new), defines(c.sha, old)
+    at_new, at_old = defines_at(c.sha, new), defines_at(c.sha, old)
     if aliases_type(at_new + at_old, old, new):
         return True
-    return only_defined(at_new, at_old) and only_defined(defines(c.parent, old), defines(c.parent, new))
+    return only_defined(at_new, at_old) and only_defined(defines_at(c.parent, old), defines_at(c.parent, new))
 
 
 def split_imports(lines: list[str]) -> tuple[list[str], list[str]]:
@@ -116,11 +124,22 @@ def split_imports(lines: list[str]) -> tuple[list[str], list[str]]:
     return [line for line in lines if line.startswith("import ")], [line for line in lines if not line.startswith("import ")]
 
 
-def names_provable(c: Commit, imports: list[str], renamed: dict[str, str]) -> bool:
+def names_provable(defines_at: Definitions, c: Commit, imports: list[str], renamed: dict[str, str]) -> bool:
     """Whether the imports name only the renamed types and each rename provably names the same type."""
     names = set(renamed) | set(renamed.values())
     return all(explicit_import_of(line, names) for line in imports) \
-        and all(same_type(c, old, new) for old, new in renamed.items())
+        and all(same_type(defines_at, c, old, new) for old, new in renamed.items())
+
+
+def retyped(removed: list[str], added: list[str], provable: Callable[[list[str], dict[str, str]], bool]) -> bool:
+    """Whether the removed and added code lines differ only by renamed types (and their imports) that `provable` -- given
+    the import lines and the renames -- calls the same types."""
+    imports_removed, code_removed = split_imports(removed)
+    imports_added, code_added = split_imports(added)
+    if any(RETYPE_UNSAFE.search(line) for line in code_removed + code_added):
+        return False
+    renamed = renamed_types(code_removed, code_added)
+    return renamed is not None and provable(imports_removed + imports_added, renamed)
 
 
 def retypes_only(c: Commit, path: str) -> bool:
@@ -132,9 +151,4 @@ def retypes_only(c: Commit, path: str) -> bool:
     so it is behaviour (the owner, 2026-11-18; the narrowed VenuePageWait queue of 2026-11-17 was exempted as "a
     retype" before)."""
     removed, added = code_lines(c, path)
-    imports_removed, code_removed = split_imports(removed)
-    imports_added, code_added = split_imports(added)
-    if any(RETYPE_UNSAFE.search(line) for line in code_removed + code_added):
-        return False
-    renamed = renamed_types(code_removed, code_added)
-    return renamed is not None and names_provable(c, imports_removed + imports_added, renamed)
+    return retyped(removed, added, lambda imports, renamed: names_provable(defines, c, imports, renamed))

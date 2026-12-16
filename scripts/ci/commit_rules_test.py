@@ -519,7 +519,7 @@ class RatchetTest(ScratchRepositoryCase):
     # MUTATION: each guard of retypes_only is load-bearing -- with it removed, a change one of the cases above refuses
     # is let through (so that case would catch the regression).
     RETYPE_MUTATIONS = (
-        ("        and all(same_type(c, old, new) for old, new in renamed.items())", "        and True",
+        ("        and all(same_type(defines_at, c, old, new) for old, new in renamed.items())", "        and True",
          "test_int_to_long_needs_its_gauges", lambda t: t.replace("limit: Int", "limit: Long"), None),
         ("    if any(RETYPE_UNSAFE.search(line) for line in code_removed + code_added):\n        return False\n", "",
          "using clause", lambda t: t.replace("using clock: Clock", "using clock: Clocks"), "using"),

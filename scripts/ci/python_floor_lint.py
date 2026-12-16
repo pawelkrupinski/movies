@@ -19,6 +19,7 @@ Exit 0 when every tracked Python file -- *.py, and extension-less scripts with a
 
 import ast
 import enum
+import functools
 import io
 import json
 import os
@@ -26,7 +27,7 @@ import re
 import subprocess
 import sys
 import tokenize
-from typing import Any, Iterator, List, Optional, Set, Tuple
+from typing import Any, Callable, Iterable, Iterator, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import ci_machine  # noqa: E402
@@ -64,20 +65,26 @@ def _first_line(root: str, path: str) -> bytes:
         return b""
 
 
-def _is_python_file(root: str, path: str) -> bool:
-    """A tracked `.py` file, or an extension-less one whose first line is a python shebang."""
+def _is_python_file(path: str, first_line_of: Callable[[str], bytes]) -> bool:
+    """A tracked `.py` file, or an extension-less one whose first line (read only then) is a python shebang."""
     by_name = _python_by_name(os.path.basename(path))
     if by_name is not ByName.UNNAMED:
         return by_name is ByName.PYTHON
-    first = _first_line(root, path)
+    first = first_line_of(path)
     return first.startswith(b"#!") and b"python" in first
 
 
-def python_files(root):
-    tracked = tool_git.Git.here(root).text("ls-files", "-z")
-    for path in sorted(p for p in tracked.split("\0") if p):
-        if _is_python_file(root, path):
-            yield path
+def tracked_paths(root: str) -> List[str]:
+    """Every path git tracks under `root`, sorted."""
+    return sorted(filter(None, tool_git.Git.here(root).text("ls-files", "-z").split("\0")))
+
+
+def python_paths(paths: Iterable[str], first_line_of: Callable[[str], bytes]) -> List[str]:
+    return [path for path in paths if _is_python_file(path, first_line_of)]
+
+
+def python_files(root: str) -> List[str]:
+    return python_paths(tracked_paths(root), functools.partial(_first_line, root))
 
 
 def _def_annotations(node: Any) -> Iterator[Tuple[int, ast.expr]]:
@@ -115,12 +122,21 @@ def is_floor(interpreter, floor):
     return out == f"{floor[0]}.{floor[1]}"
 
 
+def floor_candidates(configured: Optional[str], found_on_path: Optional[str]) -> List[str]:
+    """The interpreters to try for the floor, in order: $PYTHON_FLOOR_INTERPRETER, python<M.N> on the PATH, /usr/bin/python3."""
+    return [c for c in (configured, found_on_path, "/usr/bin/python3") if c]
+
+
+def first_at_floor(candidates: List[str], at_floor: Callable[[str], bool]) -> Optional[str]:
+    return next((c for c in candidates if at_floor(c)), None)
+
+
 def floor_interpreter(floor):
-    """An interpreter at the floor, or None: this one, $PYTHON_FLOOR_INTERPRETER, python<M.N> on the PATH, /usr/bin/python3."""
+    """An interpreter at the floor, or None: this one, else the first of floor_candidates that runs at it."""
     if tuple(sys.version_info[:2]) == tuple(floor):
         return sys.executable
-    candidates = [ci_machine.environment().get("PYTHON_FLOOR_INTERPRETER"), ci_machine.which(f"python{floor[0]}.{floor[1]}"), "/usr/bin/python3"]
-    return next((c for c in candidates if c and is_floor(c, floor)), None)
+    candidates = floor_candidates(ci_machine.environment().get("PYTHON_FLOOR_INTERPRETER"), ci_machine.which(f"python{floor[0]}.{floor[1]}"))
+    return first_at_floor(candidates, lambda c: is_floor(c, floor))
 
 
 # Run by the floor's interpreter: each file compiled as that Python compiles it.
@@ -140,11 +156,20 @@ json.dump(found, sys.stdout)
 """
 
 
+def floor_request(root: str, paths: List[str]) -> str:
+    """The stdin FLOOR_COMPILE reads: the absolute paths of `paths`, as JSON."""
+    return json.dumps([os.path.join(root, p) for p in paths])
+
+
+def floor_findings(root: str, answer: str) -> List[Tuple[str, int, str]]:
+    """[(path, line, message)] of FLOOR_COMPILE's JSON answer, the paths relative to `root`."""
+    return [(os.path.relpath(path, root), line, msg) for path, line, msg in json.loads(answer)]
+
+
 def floor_syntax(interpreter, root, paths):
     """[(path, line, message)] for each of `paths` (relative to `root`) the floor's interpreter cannot compile."""
-    done = ci_machine.run([interpreter, "-c", FLOOR_COMPILE], input_text=json.dumps([os.path.join(root, p) for p in paths]),
-                          capture_output=True, timeout=600, check=True)
-    return [(os.path.relpath(path, root), line, msg) for path, line, msg in json.loads(done.stdout)]
+    done = ci_machine.run([interpreter, "-c", FLOOR_COMPILE], input_text=floor_request(root, paths), capture_output=True, timeout=600, check=True)
+    return floor_findings(root, done.stdout)
 
 
 def _bare_quote(token_string: str) -> str:

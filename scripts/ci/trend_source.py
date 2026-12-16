@@ -9,7 +9,7 @@ import ci_machine
 import concurrent.futures
 import re
 import sys
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Set
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set
 
 from trend_events import records_from_events, vl_query
 from trend_github import GitHub, latest_attempts, record_of
@@ -40,11 +40,12 @@ class Source:
     """Records for a selection: VictoriaLogs' events first (with a URL), then the API's for what it lacks."""
 
     def __init__(self, github: GitHub, vl_url: Optional[str] = None, include_red: bool = False,
-                 with_metrics: bool = True) -> None:
+                 with_metrics: bool = True, commits: Callable[[str], Set[str]] = commits_in) -> None:
         self.github = github
         self.vl_url = vl_url
         self.include_red = include_red
         self.with_metrics = with_metrics
+        self.commits = commits  # a range spec -> the shas in it (git, or a test's table)
 
     def _keep(self, run: Record) -> bool:
         if run.get("status") != "completed" or run.get("conclusion") in ("cancelled", "skipped"):
@@ -92,7 +93,7 @@ class Source:
         return [held.get(i) or fetched[i] for i in ids]
 
     def _by_commits(self, spec: str, workflow: Optional[str]) -> List[Record]:
-        shas = commits_in(spec)
+        shas = self.commits(spec)
         return self.fetch([r for r in self.github.runs(workflow=workflow) if r.get("head_sha") in shas and self._keep(r)])
 
     def _kept_runs(self, workflow: Optional[str], **query: Any) -> List[Record]:

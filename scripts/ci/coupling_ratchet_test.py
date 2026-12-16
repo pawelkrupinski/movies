@@ -1239,5 +1239,44 @@ class UpdateSaysRisesTest(RatchetHarness):
         self.assert_fails(ROWS + "module-edge\tcommon->worker\t1\n", "a new cross-module edge kind: common->worker")
 
 
+class VerdictReportTest(unittest.TestCase):
+    """THE CLASSIFICATION's report, decided over the recorded text and the measure: no file, no git."""
+    COLLABORATORS = "a.B\tcollaborator\twhy\na.C\tdata\n"
+    FANOUTS = ({"a.B": 1, "a.C": 1}, {})
+
+    def report(self, recorded):
+        sys.path.insert(0, HERE)
+        import coupling_verdicts
+        return coupling_verdicts.verdict_report(recorded, self.COLLABORATORS, self.FANOUTS, [])
+
+    def test_a_recorded_file_that_matches_the_measure_says_nothing(self):
+        self.assertEqual(([], False), self.report("a.B\tcollaborator\na.C\tdata\n"))
+
+    def test_a_collaborator_that_is_data_now_is_refused_and_named(self):
+        lines, failed = self.report("a.B\tdata\na.C\tcollaborator\n")
+        self.assertTrue(failed)
+        self.assertIn("coupling: a.B is a collaborator now, was data: it counts in fan-out and abstractness", lines)
+        self.assertTrue(any("A TYPE MOVED INTO THE DATA BUCKET" in line for line in lines))
+
+    def test_a_file_behind_the_measure_is_refused_with_the_command(self):
+        lines, failed = self.report("a.B\tcollaborator\n")
+        self.assertTrue(failed)
+        self.assertIn("a.C: new, measured data", "\n".join(lines))
+        self.assertTrue(lines[0].startswith("THE CLASSIFICATION IS NOT RECORDED"))
+
+    def test_the_files_must_all_be_there_to_compare(self):
+        import coupling_verdicts
+        self.assertEqual((self.FANOUTS, "t"), coupling_verdicts.comparable("c", self.FANOUTS, "t"))
+        for missing in (("", self.FANOUTS, "t"), ("c", None, "t"), ("c", self.FANOUTS, None)):
+            self.assertIsNone(coupling_verdicts.comparable(*missing))
+
+    def test_the_unrecorded_lines_stop_at_twenty_with_a_count(self):
+        import coupling_verdicts
+        lines = coupling_verdicts.unrecorded_lines([f"t{i}" for i in range(25)])
+        self.assertEqual(22, len(lines))
+        self.assertEqual("  - ... and 5 more", lines[-1])
+        self.assertEqual([], coupling_verdicts.unrecorded_lines([]))
+
+
 if __name__ == "__main__":
     unittest.main()

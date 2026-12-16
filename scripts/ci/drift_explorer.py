@@ -34,7 +34,7 @@ import os
 import random
 import sys
 from itertools import chain
-from typing import Iterable
+from typing import Iterable, NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -132,9 +132,18 @@ def merge(backlog: str, paths: list[str]) -> list[list[str]]:
     return [out[k] for k in sorted(out)]
 
 
-def file(asset: str, backlog: str, seeds: str, owner: str) -> list[str]:
-    have, filed, rows = known(backlog), [], []
-    for r in header_tsv.read(asset, missing_ok=True):
+class Filing(NamedTuple):
+    """What filing an asset does: the backlog rows to append, the gate seeds to add (country, seed, why, first seen), and
+    the line printed for each filed flip."""
+    rows: list[list[str]]
+    seeds: list[tuple[str, int, str, str]]
+    said: list[str]
+
+
+def filing(asset_rows: list[dict[str, str]], have: set[tuple[str, str, str]], owner: str) -> Filing:
+    """The asset rows whose listing the backlog lacks (a listing once, its first row), as backlog rows, gate seeds and lines."""
+    have, rows, seeds, said = set(have), [], [], []
+    for r in asset_rows:
         key = _explore_key(r)
         if not _is_new_listing(r, key, have):
             continue
@@ -142,11 +151,22 @@ def file(asset: str, backlog: str, seeds: str, owner: str) -> list[str]:
         rows.append(["drift", key[0], r["seed"], "", key[1], key[2], r.get("takes", ""), r.get("firstSeen", ""), owner,
                      f"explorer: found on seed {r['seed']} ({r.get('slice', '')}); cut its slice with scripts/identity-slice "
                      f"{key[0]} --venue V --title T --emit-drift-slice"])
-        drift_seeds.add(key[0], int(r["seed"]), f"explorer: {key[1]} \"{key[2]}\"", r.get("firstSeen", ""), path=seeds)
-        filed.append(f"filed {key[0]} {r['seed']} {key[1]} | {key[2]}")
-    if rows:
-        ci_machine.append_text(backlog, "".join("\t".join(clean(c) for c in row) + "\n" for row in rows), encoding="utf-8")
-    return filed
+        seeds.append((key[0], int(r["seed"]), f"explorer: {key[1]} \"{key[2]}\"", r.get("firstSeen", "")))
+        said.append(f"filed {key[0]} {r['seed']} {key[1]} | {key[2]}")
+    return Filing(rows, seeds, said)
+
+
+def backlog_text(rows: list[list[str]]) -> str:
+    return "".join("\t".join(clean(c) for c in row) + "\n" for row in rows)
+
+
+def file(asset: str, backlog: str, seeds: str, owner: str) -> list[str]:
+    done = filing(header_tsv.read(asset, missing_ok=True), known(backlog), owner)
+    for cc, seed, why, first_seen in done.seeds:
+        drift_seeds.add(cc, seed, why, first_seen, path=seeds)
+    if done.rows:
+        ci_machine.append_text(backlog, backlog_text(done.rows), encoding="utf-8")
+    return done.said
 
 
 def _parse(argv: list[str]) -> tuple[list[str], dict[str, str]]:
@@ -165,26 +185,39 @@ def _write_rows(rows: list[list[str]]) -> None:
     sys.stdout.write("\t".join(NEW_HEADER) + "\n" + "".join("\t".join(r) + "\n" for r in rows))
 
 
-def _run(command: str, rest: list[str], opts: dict[str, str]) -> None:
-    backlog = opts.get("backlog") or BACKLOG
-    if command == "pick":
-        print(" ".join(map(str, pick(opts["cc"], opts.get("count", "auto"), opts.get("salt", ""), opts.get("file") or None))))
-    elif command == "new-flips":
-        _write_rows(new_flips(backlog, opts["date"], opts.get("ref", ""), rest))
-    elif command == "merge":
-        _write_rows(merge(backlog, rest))
-    else:
-        for line in file(opts["asset"], backlog, opts.get("seeds") or drift_seeds.SEEDS_FILE, opts.get("owner") or "convergence-fixer"):
-            print(line)
+def opt(opts: dict[str, str], name: str, default: str) -> str:
+    """An option's value, `default` when it is absent or empty."""
+    return opts.get(name) or default
+
+
+def _pick(rest: list[str], opts: dict[str, str]) -> None:
+    print(" ".join(map(str, pick(opts["cc"], opt(opts, "count", "auto"), opt(opts, "salt", ""), opt(opts, "file", "") or None))))
+
+
+def _new_flips(rest: list[str], opts: dict[str, str]) -> None:
+    _write_rows(new_flips(opt(opts, "backlog", BACKLOG), opts["date"], opt(opts, "ref", ""), rest))
+
+
+def _merge(rest: list[str], opts: dict[str, str]) -> None:
+    _write_rows(merge(opt(opts, "backlog", BACKLOG), rest))
+
+
+def _file(rest: list[str], opts: dict[str, str]) -> None:
+    for line in file(opts["asset"], opt(opts, "backlog", BACKLOG), opt(opts, "seeds", drift_seeds.SEEDS_FILE),
+                     opt(opts, "owner", "convergence-fixer")):
+        print(line)
+
+
+COMMANDS = {"pick": _pick, "new-flips": _new_flips, "merge": _merge, "file": _file}
 
 
 def main(argv: list[str]) -> int:
-    if not argv or argv[0] not in ("pick", "new-flips", "merge", "file"):
+    if not argv or argv[0] not in COMMANDS:
         print(__doc__ or "usage: drift_explorer.py pick|new-flips|file ...", file=sys.stderr)
         return 2
     rest, opts = _parse(argv[1:])
     try:
-        _run(argv[0], rest, opts)
+        COMMANDS[argv[0]](rest, opts)
     except (KeyError, OSError, ValueError) as e:
         print(f"drift_explorer: {e}", file=sys.stderr)
         return 2

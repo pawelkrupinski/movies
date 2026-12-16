@@ -20,7 +20,7 @@ from __future__ import annotations
 import os
 import platform
 import sys
-from typing import Callable, List, NoReturn, Optional
+from typing import Callable, Dict, List, Mapping, NoReturn, Optional, Tuple
 import ci_machine  # noqa: E402
 
 SANDBOX_PROFILE = ('(version 1)(allow default)(deny network-outbound (remote ip "*:*"))'
@@ -57,15 +57,18 @@ def netns_works() -> bool:
     return quiet([*NETNS, "sh", "-c", LOOPBACK_UP])
 
 
-def netns_allowed() -> bool:
-    if netns_works():
-        return True
-    # GitHub's Ubuntu VMs restrict unprivileged user namespaces (AppArmor); the VM is the job's alone, so lift it there
-    if ci_machine.environment().get("RUNNER_ENVIRONMENT") != "github-hosted" or platform.system() != "Linux":
-        return False
-    if not quiet(["sudo", "-n", "sysctl", "-qw", "kernel.apparmor_restrict_unprivileged_userns=0"]):
-        return False
-    return netns_works()
+def lift_userns_restriction() -> bool:
+    return quiet(["sudo", "-n", "sysctl", "-qw", "kernel.apparmor_restrict_unprivileged_userns=0"])
+
+
+def netns_allowed(github_hosted_linux: bool, works: Callable[[], bool], lift: Callable[[], bool]) -> bool:
+    """Whether a network namespace can be had: it works, or -- GitHub's Ubuntu VMs restrict unprivileged user namespaces
+    (AppArmor); the VM is the job's alone, so lift it there -- it works once lifted."""
+    return works() or (github_hosted_linux and lift() and works())
+
+
+def on_github_hosted_linux(env: Mapping[str, str], system: str) -> bool:
+    return env.get("RUNNER_ENVIRONMENT") == "github-hosted" and system == "Linux"
 
 
 def sandbox_works() -> bool:
@@ -73,7 +76,10 @@ def sandbox_works() -> bool:
 
 
 def mode() -> str:
-    return mode_for(ci_machine.environment().get("NO_NETWORK_MODE", ""), netns_allowed, sandbox_works)
+    env = ci_machine.environment()
+    hosted = on_github_hosted_linux(env, platform.system())
+    return mode_for(env.get("NO_NETWORK_MODE", ""), lambda: netns_allowed(hosted, netns_works, lift_userns_restriction),
+                    sandbox_works)
 
 
 def mode_for(forced: str, netns_ok: Callable[[], bool], sandbox_ok: Callable[[], bool]) -> str:
@@ -90,36 +96,52 @@ def mode_for(forced: str, netns_ok: Callable[[], bool], sandbox_ok: Callable[[],
     return "netns" if netns_ok() else "sandbox" if sandbox_ok() else "proxy"
 
 
+def proxied_environment(env: Mapping[str, str]) -> Dict[str, str]:
+    """The variables that send HTTP(S) clients to a closed port, over `env`'s JAVA_TOOL_OPTIONS."""
+    out = {name: f"http://{CLOSED}" for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY")}
+    out["no_proxy"] = out["NO_PROXY"] = "localhost,127.0.0.1,::1"
+    java = env.get("JAVA_TOOL_OPTIONS", "")
+    out["JAVA_TOOL_OPTIONS"] = (f"{java} " if java else "") + (
+        "-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9 "
+        "-Dhttp.nonProxyHosts=localhost|127.*|[::1]")
+    return out
+
+
 def exec_proxied(command: List[str]) -> NoReturn:
     print("::warning title=no-network::this runner allows no network namespace: HTTP(S) clients go to a closed port, "
           "raw sockets are not stopped", file=sys.stderr, flush=True)
-    for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
-        ci_machine.environment()[name] = f"http://{CLOSED}"
-    ci_machine.environment()["no_proxy"] = ci_machine.environment()["NO_PROXY"] = "localhost,127.0.0.1,::1"
-    java = ci_machine.environment().get("JAVA_TOOL_OPTIONS", "")
-    ci_machine.environment()["JAVA_TOOL_OPTIONS"] = (f"{java} " if java else "") + (
-        "-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=9 -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=9 "
-        "-Dhttp.nonProxyHosts=localhost|127.*|[::1]")
+    env = ci_machine.environment()
+    env.update(proxied_environment(env))
     exec_command(command)
+
+
+def exec_failure(program: str, error: OSError) -> Tuple[str, int]:
+    """What exec's failure says and exits with: 127 for a command not found, 126 for any other."""
+    if isinstance(error, FileNotFoundError):
+        return f"no-network: {program}: command not found", 127
+    return f"no-network: {program}: {error.strerror}", 126
 
 
 def exec_command(argv: List[str]) -> NoReturn:
     try:
         os.execvp(argv[0], argv)
-    except FileNotFoundError:
-        print(f"no-network: {argv[0]}: command not found", file=sys.stderr)
-        sys.exit(127)
     except OSError as error:
-        print(f"no-network: {argv[0]}: {error.strerror}", file=sys.stderr)
-        sys.exit(126)
+        message, code = exec_failure(argv[0], error)
+        print(message, file=sys.stderr)
+        sys.exit(code)
+
+
+def launch_argv(chosen: str, command: List[str]) -> Optional[List[str]]:
+    """The command wrapped for the chosen mode; None for the proxy, which wraps nothing (it sets the environment)."""
+    if chosen == "netns":
+        return [*NETNS, "sh", "-c", LOOPBACK_UP + ' || exit 70; exec "$@"', "no-network", *command]
+    return ["sandbox-exec", "-p", SANDBOX_PROFILE, *command] if chosen == "sandbox" else None
 
 
 def run(command: List[str]) -> NoReturn:
-    chosen = mode()
-    if chosen == "netns":
-        exec_command([*NETNS, "sh", "-c", LOOPBACK_UP + ' || exit 70; exec "$@"', "no-network", *command])
-    if chosen == "sandbox":
-        exec_command(["sandbox-exec", "-p", SANDBOX_PROFILE, *command])
+    argv = launch_argv(mode(), command)
+    if argv:
+        exec_command(argv)
     exec_proxied(command)
 
 

@@ -328,5 +328,40 @@ class ParseRows(unittest.TestCase):
             g.parse_rows("job\ta\tb\tc\njob\ta\tb\n", "t.tsv")
 
 
+class OverWorkflowTexts(unittest.TestCase):
+    """The lint and the sync decide over workflow texts handed in by name: no checkout, no file."""
+    MAIN = "jobs:\n    build:\n        name: build\n        runs-on: x\n    leg:\n        uses: ./.github/workflows/leg.yml\n"
+    LEG = "jobs:\n    inner:\n        name: inner (${{ matrix.c }})\n        runs-on: x\n"
+
+    def read(self, file):
+        if file not in ("main.yml", "leg.yml"):
+            raise FileNotFoundError(2, "No such file", file)
+        return {"main.yml": self.MAIN, "leg.yml": self.LEG}[file]
+
+    def test_a_called_workflows_jobs_are_the_callers_globs_too(self):
+        self.assertEqual(["build", "leg", "inner (*)"], g.workflow_globs(self.read, "main.yml"))
+
+    def test_sync_adds_an_unproven_row_per_missing_job_and_drops_a_stale_one(self):
+        rows = [{"kind": "job", "workflow": "main.yml", "name": "gone", "proven": "proven", "note": ""}]
+        saved = g.GATE_WORKFLOWS
+        g.GATE_WORKFLOWS = ("main.yml",)
+        try:
+            changed = g.sync_rows(rows, self.read, "me")
+        finally:
+            g.GATE_WORKFLOWS = saved
+        self.assertEqual(["- main.yml: gone", "+ main.yml: build", "+ main.yml: leg", "+ main.yml: inner (*)"], changed)
+        self.assertEqual(["build", "leg", "inner (*)"], [r["name"] for r in rows])
+
+    def test_an_unreadable_gate_workflow_is_a_problem_naming_it(self):
+        self.assertEqual(["identity-takes.yml: cannot read it (No such file)"], g._job_problems(self.read, [], "identity-takes.yml"))
+
+    def test_the_run_number_is_digits_or_none(self):
+        self.assertEqual("12", g.number_of({"--number": "12"}))
+        self.assertIsNone(g.number_of({"--number": "x1"}))
+        self.assertIsNone(g.number_of({}))
+        self.assertEqual("proven by #3: nothing new", g.proven_line("3", []))
+        self.assertEqual("proven by #3: a, b", g.proven_line("3", ["a", "b"]))
+
+
 if __name__ == "__main__":
     unittest.main()
