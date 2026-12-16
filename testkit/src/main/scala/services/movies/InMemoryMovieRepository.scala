@@ -281,40 +281,24 @@ class InMemoryMovieRepository(
     store.get(id) match {
       case None => false
       case Some(stored) =>
-        // Mirror production's `$set`/`$unset` semantics: only the fields where
-        // `before` and `after` differ get overwritten; everything else keeps
-        // whatever the current store has. Tests for the audit-clobber race
-        // depend on this.
-        // Under the split the deltas are routed exactly as `MongoMovieRepository` routes
-        // them: showtime changes to `screenings`, slot changes to `movie_slots`, and the
-        // `movies` patch carries NEITHER. Patching `sourceData` here would resurrect the
-        // embedded map field by field and undo the shrink the split exists for — and,
-        // because `upsert` leaves that map empty, would patch onto emptiness and store a
-        // record holding only the slots this one call happened to touch.
-        val showtimeOps = if (screenings.isDefined) ScreeningsSplit.writesFor(before.data, after.data)
-                          else ScreeningsWrites.none
-        val slotOps     = if (slots.isDefined) SlotsRepository.slotOps(before.data, after.data)
-                          else Map.empty[String, Option[SourceData]]
-        val rawPatch = MovieRecordPatch.diff(before.copy(data = stripFor(before.data)),
-                                             after.copy(data = stripFor(after.data)))
-        val patch    = if (slots.isDefined) rawPatch.copy(data = Map.empty) else rawPatch
-        // Nothing changed — skip the write + change notification, exactly as
-        // MongoMovieRepository does (no pure-`updatedAt` no-op event).
-        if (patch.isEmpty && showtimeOps.isEmpty && slotOps.isEmpty) true
+        // The SAME plan production writes: slot changes to `movie_slots`, showtime changes to `screenings`, and a
+        // `movies` patch carrying neither (`UpdatePlan.between`); only the fields where `before` and `after` differ
+        // overwrite the stored row, which the audit-clobber race specs depend on.
+        val plan = UpdatePlan.between(screenings, slots, slotsForStorage, before, after)
+        // Nothing changed — skip the write + change notification, exactly as MongoMovieRepository does.
+        if (plan.isEmpty) true
         else {
-          val now = clock.instant()
-          val sideWrites =
-            screenings.toSeq.flatMap(showtimeOps.applyTo(_, film, now)) ++
-            slots.toSeq.flatMap(sl => slotOps.map {
-              case (k, Some(sd)) => sl.upsertSlot(film, k, sd, now)
-              case (k, None)     => sl.deleteSlot(film, k)
-            })
-          val merged = patch.applyTo(stored.record)
-          put(id, StoredMovieRecord(t, y, merged, film, Some(StoredMovieRecord.keyFor(key))))
-          upserts.append((t, y, merged))
-          notifyWatcher(id, t, y, merged)
+          // Side rows first: the watcher is told of the row as a reader would see it, slots and showtimes stitched in.
           // As production: a side write that failed means the store does not hold `after`.
-          WriteOutcome.all(sideWrites) == WriteOutcome.Written
+          val sideOutcome = plan.applySideWrites(film, screenings, slots, clock.instant())
+          // A side-collection-only change leaves `movies` alone, row and `updatedAt` and change event, as production's does.
+          if (!plan.patch.isEmpty) {
+            val merged = plan.patch.applyTo(stored.record)
+            put(id, StoredMovieRecord(t, y, merged, film, Some(StoredMovieRecord.keyFor(key))))
+            upserts.append((t, y, merged))
+            notifyWatcher(id, t, y, merged)
+          }
+          sideOutcome == WriteOutcome.Written
         }
     }
   }

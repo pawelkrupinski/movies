@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{FilmId, MovieRecord, SourceData}
+import models.{FilmId, MovieRecord, Source, SourceData}
 
 /** What an update of a stored film writes: the `movies` patch, the showtimes deltas and the slot deltas ([[InPlaceMovieUpdate]]),
  *  decided from the two records ([[UpdatePlan.between]]) and applied to the side collections once the row is known present. */
@@ -14,10 +14,11 @@ private[movies] final case class UpdatePlan(patch: MovieRecordPatch, screenings:
 
   /** The side-collection deltas of an update whose row is present, every row stamped `at`: the update's one reading
    *  of the clock. */
-  def applySideWrites(id: FilmId, sides: WholeRecordUpsert, at: java.time.Instant): WriteOutcome =
+  def applySideWrites(id: FilmId, sideScreenings: Option[ScreeningsRepository], sideSlots: Option[SlotsRepository],
+                      at: java.time.Instant): WriteOutcome =
     WriteOutcome.all(
-      sides.screenings.toSeq.flatMap(screenings.applyTo(_, id, at)) ++
-      sides.slots.toSeq.flatMap(s => s.upsertSlots(id, slotUpserts, at) +: slotDeletions.map(s.deleteSlot(id, _))))
+      sideScreenings.toSeq.flatMap(screenings.applyTo(_, id, at)) ++
+      sideSlots.toSeq.flatMap(s => s.upsertSlots(id, slotUpserts, at) +: slotDeletions.map(s.deleteSlot(id, _))))
 }
 
 private[movies] object UpdatePlan {
@@ -37,8 +38,9 @@ private[movies] object UpdatePlan {
    *  the shrink this split exists for. Dropping it here means the embedded map simply goes stale —
    *  reads prefer `movie_slots` whenever a film has rows there, and fall back to that stale copy
    *  only for a film with none, which is the same already-correct value it had before. */
-  def between(sides: WholeRecordUpsert, before: MovieRecord, after: MovieRecord): UpdatePlan = {
-    import sides.{screenings, slots, slotsForStorage}
+  def between(screenings: Option[ScreeningsRepository], slots: Option[SlotsRepository],
+              slotsForStorage: Map[Source, SourceData] => Map[Source, SourceData],
+              before: MovieRecord, after: MovieRecord): UpdatePlan = {
     val ops        = if (screenings.isDefined) ScreeningsSplit.writesFor(before.data, after.data) else ScreeningsWrites.none
     val slotWrites = if (slots.isDefined) SlotsRepository.slotOps(before.data, after.data) else Map.empty[String, Option[SourceData]]
     val rawPatch   = MovieRecordPatch.diff(before.copy(data = slotsForStorage(before.data)), after.copy(data = slotsForStorage(after.data)))

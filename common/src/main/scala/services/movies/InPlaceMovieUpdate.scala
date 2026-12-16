@@ -2,7 +2,7 @@ package services.movies
 
 import scala.concurrent.Await
 
-import com.mongodb.client.model.UpdateOptions
+import com.mongodb.client.model.{CountOptions, UpdateOptions}
 import models.{CacheKey, FilmId, StoredMovieRecord}
 import models.MovieRecord
 import org.mongodb.scala.model.Filters
@@ -25,7 +25,7 @@ final class InPlaceMovieUpdate(
 
   /** Update the stored row of `film` from `before` to `after` — see [[MovieRepository.updateIfPresent]]. */
   def updateIfPresent(film: FilmId, cacheKey: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = {
-    val update = UpdatePlan.between(sides, before, after)
+    val update = UpdatePlan.between(sides.screenings, sides.slots, sides.slotsForStorage, before, after)
     val at     = sides.clock.instant()
     // `false` for an absent row AND for a failed write — both mean the store does not hold
     // `after`, and `MovieCache.putIfPresent` rolls its copy back on either. A side-collection
@@ -35,29 +35,25 @@ final class InPlaceMovieUpdate(
       writeUpdate(film, StoredMovieRecord.keyFor(cacheKey), update, at)) == WriteOutcome.Written
   }
 
-  /** The movies patch, then — once the row is known present — its side-collection deltas. Present when the movies
-   *  write matched, OR a side-collection-only change (no movies write, None); false only on Some(0) — the row is
-   *  absent, so the side-collection deltas are not applied (no orphan rows) and the row reports not-present. */
+  /** The movies patch, then — once the row is known present — its side-collection deltas. A row absent from `movies`
+   *  reports not-present and its side deltas are not applied (no orphan rows): the patch's matched count says so when
+   *  there is a patch, and a one-document existence check says so for a side-collection-only change. */
   private def writeUpdate(film: FilmId, key: String, update: UpdatePlan, at: java.time.Instant): WriteOutcome =
-    if (!patchMovies(film.value, key, update.patch, at).forall(_ > 0)) WriteOutcome.Declined("absent")
-    else update.applySideWrites(film, sides, at)
+    if (matchedMovies(film.value, key, update.patch, at) == 0L) WriteOutcome.Declined("absent")
+    else update.applySideWrites(film, sides.screenings, sides.slots, at)
 
-  /** Write the movies half of an update: the documents it matched, or None for a side-collection-only
-   *  change, which leaves `movies` alone — `screenings` and `movie_slots` each have a cursor of their
-   *  own on the same fan-out (see `MovieChangeStream`). A slots-only change used to TOUCH `movies`
-   *  anyway — a one-field `updatedAt` bump standing in for the watcher `movie_slots` did not have —
-   *  and once it had one that bump fanned the same change out twice, which is the double projection
-   *  the old arrangement existed to avoid.
+  /** The `movies` documents the update matched: its patch's, or — for a side-collection-only change, which leaves
+   *  `movies` alone (`screenings` and `movie_slots` each have a cursor of their own on the same fan-out, see
+   *  `MovieChangeStream`; a `movies` write here once fanned the same change out twice) — whether the row exists.
    *
    *  MongoDB update-operator paths treat '.' as a nesting separator, so a per-source `$set` on
    *  `sourceData.<displayName>` is rejected when a source's displayName has a dot ("Helios Ostrów
    *  Wlkp."); that patch falls back to [[dottedReplace]]. */
-  private def patchMovies(id: String, key: String, patch: MovieRecordPatch, at: java.time.Instant): Option[Long] =
-    Option.when(!patch.isEmpty) {
-      if (patch.data.keysIterator.exists(_.displayName.contains('.'))) dottedReplace(id, key, patch, at)
-      else Await.result(movies.updateOne(Filters.eq("_id", id), MovieUpdates.of(patch, stamps.nextAt(at)), new UpdateOptions().upsert(false)).toFuture(), MovieRepository.WriteTimeout)
-        .getMatchedCount
-    }
+  private def matchedMovies(id: String, key: String, patch: MovieRecordPatch, at: java.time.Instant): Long =
+    if (patch.isEmpty) Await.result(movies.countDocuments(Filters.eq("_id", id), new CountOptions().limit(1)).toFuture(), MovieRepository.WriteTimeout)
+    else if (patch.data.keysIterator.exists(_.displayName.contains('.'))) dottedReplace(id, key, patch, at)
+    else Await.result(movies.updateOne(Filters.eq("_id", id), MovieUpdates.of(patch, stamps.nextAt(at)), new UpdateOptions().upsert(false)).toFuture(), MovieRepository.WriteTimeout)
+      .getMatchedCount
 
   /** The dotted-name fallback: the documents a guarded whole-document replace matched.
    *
