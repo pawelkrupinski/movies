@@ -329,7 +329,7 @@ dependencies {
     // Cache-Control headers (Coil 3's own default ignores them).
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
-    implementation("io.coil-kt.coil3:coil-network-cache-control:3.6.3")
+    implementation("io.coil-kt.coil3:coil-network-cache-control:3.7.0")
 
     // Backdrop blur for the floating search pill — real frosted-glass that
     // distorts the grid scrolling under it (RenderEffect on API 31+, plain
