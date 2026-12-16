@@ -8,11 +8,12 @@ import os
 import tempfile
 import unittest
 import sys
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sbt_warm.sbt_warm_servers import (STOPS_CUT, STOPS_KEPT, Mark, Procs, Servers, kept_lines, reaped,  # noqa: E402
                                        stale, stop_said, vanished_why)
+from seams.tool_files import Files  # noqa: E402
 
 PS = """\
   100     1 java -jar /x/sbt-launch.jar --detach-stdio
@@ -43,7 +44,8 @@ class ServersTest(unittest.TestCase):
         machine = Machine(cwds)
         state = tempfile.mkdtemp()
         self.addCleanup(os.rmdir, state)
-        return Servers(Procs(machine), state, lambda line: None, lambda seconds: None, datetime.datetime.now), machine
+        return Servers(Procs(machine), state, lambda line: None, lambda seconds: None, datetime.datetime.now,
+                       Files.here(), lambda path: False, "/home"), machine
 
     def test_the_servers_of_a_checkout_are_the_detached_sbt_jvms_working_there_oldest_first(self) -> None:
         root = os.path.realpath(tempfile.gettempdir())
@@ -66,9 +68,100 @@ class ServersTest(unittest.TestCase):
             return "  7     1 sleep 1\n"
         state = tempfile.mkdtemp()
         self.addCleanup(os.rmdir, state)
-        servers = Servers(Procs(only_sleep), state, lambda line: None, lambda seconds: None, datetime.datetime.now)
+        servers = Servers(Procs(only_sleep), state, lambda line: None, lambda seconds: None, datetime.datetime.now,
+                          Files.here(), lambda path: False, "/home")
         self.assertEqual([], servers.pids("/anywhere"))
         self.assertEqual(["ps"], [argv[0] for argv in ran])
+
+
+class InMemoryServers:
+    """A Servers over an in-memory disk, canned processes and a lock probe: what its records and stops do, no process, no file."""
+
+    def __init__(self, cwds: Dict[int, str], busy: bool = False) -> None:
+        self.files = Files.in_memory("/", now=lambda: 1000.0)
+        self.said: List[str] = []
+        self.slept: List[float] = []
+        self.signals: List[Tuple[int, int, bool]] = []
+        self.live = dict(cwds)
+        self.busy = busy
+
+        def capture(argv: List[str]) -> str:
+            if argv[0] == "ps":
+                return "".join(f"  {pid}     1 java -jar /x/sbt-launch.jar --detach-stdio\n" for pid in self.live)
+            return "".join(f"p{pid}\nfcwd\nn{cwd}\n" for pid, cwd in self.live.items())
+        procs = Procs(capture)
+        procs.signal = self.signal  # type: ignore[method-assign]
+        self.servers = Servers(procs, "/state", self.said.append, self.slept.append,
+                               lambda: datetime.datetime(2026, 12, 16, 10, 0, 0), self.files, lambda path: self.busy, "/home")
+
+    def signal(self, pid: int, signum: int, group: bool = False) -> bool:
+        self.signals.append((pid, signum, group))
+        self.live.pop(pid, None)
+        return True
+
+
+class RecordsTest(unittest.TestCase):
+    def test_a_stop_is_logged_with_its_why_and_said(self) -> None:
+        m = InMemoryServers({7: "/r"})
+        m.files.make_directories("/r")
+        self.assertTrue(m.servers.stop(7, "/r", "idle"))
+        self.assertEqual([(7, 15, False)], m.signals)
+        self.assertIn('2026-12-16 10:00:00 server pid=7 checkout=/r why="idle (SIGTERM)" by=', m.files.read_text("/state/stops.log"))
+        self.assertEqual(["stopped the server of /r (pid 7): idle (SIGTERM)"], m.said)
+
+    def test_several_servers_in_one_checkout_are_all_stopped_and_active_json_removed(self) -> None:
+        m = InMemoryServers({7: "/r", 8: "/r"})
+        m.files.write_text("/r/project/target/active.json", "{}")
+        m.servers.dedupe("/r")
+        self.assertEqual([7, 8], [pid for pid, _, _ in m.signals])
+        self.assertFalse(m.files.exists("/r/project/target/active.json"))
+
+    def test_a_reaped_gone_checkout_loses_its_records_and_its_server(self) -> None:
+        m = InMemoryServers({9: "/gone"})
+        for suffix, text in ((".root", "/gone"), (".pid", "9"), (".used", ""), (".keep.flock", "")):
+            m.files.write_text("/state/k1" + suffix, text)
+        m.files.write_text("/state/k2.root", "/r")
+        m.files.make_directories("/r")
+        m.servers.reap(None)
+        self.assertEqual(["k2.root", "stops.log"], m.files.list("/state", ""))
+        self.assertEqual([9], [pid for pid, _, _ in m.signals])
+
+    def test_an_idle_checkout_is_reaped_past_the_limit_and_a_used_one_is_not(self) -> None:
+        m = InMemoryServers({})
+        m.files.make_directories("/idle")
+        m.files.make_directories("/busy")
+        m.files.write_text("/state/old.root", "/idle")
+        m.files.write_text("/state/old.used", "")
+        m.files.write_text("/state/new.root", "/busy")
+        m.files.write_text("/state/new.used", "")
+        m.files.disk.stamps[m.files.path("/state/old.used")] = 0.0  # type: ignore[attr-defined]
+        m.files.disk.stamps[m.files.path("/state/new.used")] = datetime.datetime(2026, 12, 16, 10, 0, 0).timestamp() - 5  # type: ignore[attr-defined]
+        m.servers.reap(10)
+        self.assertEqual(["new.root", "new.used"], m.files.list("/state", ""))
+
+    def test_a_keeper_whose_lock_is_free_is_none_and_one_held_by_no_keeper_is_left_alone(self) -> None:
+        free = InMemoryServers({})
+        self.assertIsNone(free.servers.keeper_pid("/state/k.keep.flock"))
+        held = InMemoryServers({}, busy=True)
+        held.files.write_text("/state/k.keep.flock", "123")
+        self.assertIsNone(held.servers.keeper_pid("/state/k.keep.flock"))
+        self.assertEqual(100, len(held.slept))
+        self.assertIn("held, but by no keeper in 10 s (pid 123)", held.said[0])
+
+    def test_a_vanished_server_is_recorded_with_the_crash_files_found(self) -> None:
+        m = InMemoryServers({})
+        m.files.write_text("/r/hs_err_pid7.log", "x")
+        m.files.write_text("/r/target/oom-1.hprof", "x")
+        m.servers.vanished(7, "/r", [])
+        log = m.files.read_text("/state/stops.log")
+        self.assertIn("vanished pid=7 checkout=/r", log)
+        self.assertIn("/r/hs_err_pid7.log /r/target/oom-1.hprof", log)
+
+    def test_the_stops_log_is_cut_once_past_its_limit(self) -> None:
+        m = InMemoryServers({})
+        m.files.write_text("/state/stops.log", "x\n" * STOPS_KEPT)
+        m.servers.append_kept("one more\n")
+        self.assertEqual(STOPS_CUT, len(m.files.read_text("/state/stops.log").splitlines()))
 
 
 class DecisionsTest(unittest.TestCase):

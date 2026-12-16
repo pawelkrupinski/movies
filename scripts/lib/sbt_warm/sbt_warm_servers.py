@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import contextlib
 import datetime
-import glob
 import os
 import re
 import signal
@@ -13,11 +12,9 @@ import sys
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Protocol, Tuple
 
-import atomic
-
 from processes import machine
 import ps_table
-from governor.jvm_gate import lock_busy
+from seams.tool_files import Files
 
 STOPS_KEPT, STOPS_CUT = 5000, 2000
 
@@ -142,28 +139,6 @@ def touch(path: str) -> None:
     os.utime(path)
 
 
-def read_lines(paths: List[str]) -> List[str]:
-    return [line for path in paths for line in read(path).splitlines()]
-
-
-def records(prefix: str) -> List[str]:
-    """Every record of a checkout: <state>/<key>.*"""
-    return glob.glob(glob.escape(prefix) + ".*")
-
-
-def existing(paths: List[str]) -> List[str]:
-    return list(filter(os.path.exists, paths))
-
-
-def append_kept(path: str, line: str) -> None:
-    """`line` appended to the log `path`, cut to its last STOPS_CUT lines once past STOPS_KEPT."""
-    with open(path, "a") as f:
-        f.write(line)
-    cut = kept_lines(read(path).splitlines())
-    if cut is not None:
-        atomic.write_text(path, "\n".join(cut) + "\n")
-
-
 def kept_lines(lines: List[str]) -> Optional[List[str]]:
     """The stops log's lines once cut (its last STOPS_CUT, past STOPS_KEPT); None when it is kept whole."""
     return lines[-STOPS_CUT:] if len(lines) > STOPS_KEPT else None
@@ -184,10 +159,24 @@ def vanished_why(pid: int, root: str, stops: List[str], reaper: List[str], crash
     return "ended without sbt-warm stopping it; " + (found or "no reaper kill, crash file or heap dump names it")
 
 
-def crash_files(pid: int, root: str) -> List[str]:
-    """What a crashed server `pid` of `root` leaves: its hs_err files and the heap dumps under target/."""
-    return existing([os.path.join(root, f"hs_err_pid{pid}.log"), *sorted(glob.glob(os.path.join(root, "target/oom-*"))),
-                     os.path.join(os.path.expanduser("~"), f"hs_err_pid{pid}.log")])
+def crash_candidates(pid: int, root: str, heap_dumps: List[str], home: str) -> List[str]:
+    """Where a crashed server `pid` of `root` may leave its hs_err file and heap dumps (`heap_dumps`: target/oom-*)."""
+    return [os.path.join(root, f"hs_err_pid{pid}.log"), *sorted(os.path.join(root, "target", n) for n in heap_dumps),
+            os.path.join(home, f"hs_err_pid{pid}.log")]
+
+
+def is_heap_dump(name: str) -> bool:
+    return name.startswith("oom-")
+
+
+def record_names(names: List[str], key: str) -> List[str]:
+    """The files of a checkout among a state directory's names: <key>.*"""
+    return [n for n in names if n.startswith(key + ".")]
+
+
+def root_keys(names: List[str]) -> List[str]:
+    """The checkout keys a state directory registers: <key>.root, sorted."""
+    return sorted(n[: -len(".root")] for n in names if n.endswith(".root"))
 
 
 @dataclass(frozen=True)
@@ -210,14 +199,32 @@ def reaped(marks: List[Mark], idle_minutes: Optional[float]) -> Tuple[List[Mark]
 
 class Servers:
     def __init__(self, procs: ProcessTable, state: str, say: Callable[[str], None], sleep: Callable[[float], None],
-                 now: Callable[[], datetime.datetime]) -> None:
+                 now: Callable[[], datetime.datetime], files: Files, lock_busy: Callable[[str], bool], home: str) -> None:
         self.procs, self.state, self.say, self.sleep, self.now = procs, state, say, sleep, now
+        self.files, self.lock_busy, self.home = files, lock_busy, home  # the disk, the kernel-lock probe, where hs_err lands
         self.stops_log = os.path.join(state, "stops.log")
+
+    def text(self, path: str) -> str:
+        """A record's text, stripped; "" when it cannot be read."""
+        try:
+            return self.files.read_text(path).strip()
+        except OSError:
+            return ""
+
+    def physical(self, path: str) -> str:
+        return self.files.physical(path)
+
+    def append_kept(self, line: str) -> None:
+        """`line` appended to the stops log, which is cut to its last STOPS_CUT lines once past STOPS_KEPT."""
+        self.files.append_text(self.stops_log, line)
+        cut = kept_lines(self.text(self.stops_log).splitlines())
+        if cut is not None:
+            self.files.replace_text(self.stops_log, "\n".join(cut) + "\n")
 
     def pids(self, root: str) -> List[int]:
         """Every sbt server (sbt --client's: --detach-stdio) whose working directory is `root`, oldest first."""
         servers = [pid for pid, args in self.procs.matching(r"xsbt\.boot\.Boot|sbt-launch").items() if "--detach-stdio" in args]
-        return sorted(pid for pid, cwd in self.procs.cwds(servers).items() if physical(cwd) == root)
+        return sorted(pid for pid, cwd in self.procs.cwds(servers).items() if self.physical(cwd) == root)
 
     def pid(self, root: str) -> Optional[int]:
         pids = self.pids(root)
@@ -236,7 +243,7 @@ class Servers:
 
     def record(self, what: str, pid: int, checkout: str, why: str) -> None:
         stamp = self.now().strftime("%Y-%m-%d %H:%M:%S")
-        append_kept(self.stops_log, f'{stamp} {what} pid={pid} checkout={checkout} why="{why}" by={self.stopper()}\n')
+        self.append_kept(f'{stamp} {what} pid={pid} checkout={checkout} why="{why}" by={self.stopper()}\n')
         self.say(stop_said(what, pid, checkout, why))
 
     def stop(self, pid: int, checkout: str, why: str, kill: bool = False) -> bool:
@@ -272,7 +279,7 @@ class Servers:
         self.await_none(root, 10)
         for pid in self.pids(root):
             self.stop(pid, root, "one of several servers in one checkout, alive 10 s after SIGTERM", kill=True)
-        remove(os.path.join(root, "project/target/active.json"))
+        self.files.remove(os.path.join(root, "project/target/active.json"))
 
     def stop_servers_of(self, root: str, why: str) -> bool:
         stopped = False
@@ -284,21 +291,21 @@ class Servers:
         """The keeper `keep` names while its lock is held, once that pid is a keeper (up to 10 s: one just forked
         carries the call's command line until it has exec'd, Main #1259); None when the lock is free."""
         for _ in range(100):
-            if not lock_busy(keep):
+            if not self.lock_busy(keep):
                 return None
-            pid = read(keep)
+            pid = self.text(keep)
             if pid.isdigit() and "sbt-warm --keep" in self.procs.args(int(pid)):
                 return int(pid)
             self.sleep(0.1)
-        self.say(f"{keep} is held, but by no keeper in 10 s (pid {read(keep)}): left alone")
+        self.say(f"{keep} is held, but by no keeper in 10 s (pid {self.text(keep)}): left alone")
         return None
 
     def await_free(self, keep: str, tenths: int) -> bool:
         for _ in range(tenths):
-            if not lock_busy(keep):
+            if not self.lock_busy(keep):
                 return True
             self.sleep(0.1)
-        return not lock_busy(keep)
+        return not self.lock_busy(keep)
 
     def stop_keeper(self, checkout: Checkout, why: str) -> None:
         """The checkout's keeper stopped with its process group, waiting for its lock: its JVM slot free on return."""
@@ -308,7 +315,7 @@ class Servers:
             return
         if not self.procs.signal(pid, signal.SIGTERM, group=True):
             self.procs.signal(pid, signal.SIGTERM)
-        where = read(checkout.file(".root")) or "?"
+        where = self.text(checkout.file(".root")) or "?"
         if self.await_free(keep, 100):
             self.record("keeper", pid, where, why)
             return
@@ -321,14 +328,19 @@ class Servers:
         """The checkout forgotten: its keeper and servers stopped, its records removed -- never its lock files."""
         self.stop_keeper(checkout, why)
         stopped = self.stop_servers_of(root, why)
-        remove(*(checkout.file(s) for s in (".root", ".pid", ".used", ".env", ".build", ".serving")))
+        self.remove(*(checkout.file(s) for s in (".root", ".pid", ".used", ".env", ".build", ".serving")))
         return stopped
+
+    def remove(self, *paths: str) -> None:
+        for path in paths:
+            with contextlib.suppress(OSError):
+                self.files.remove(path)
 
     def of_removed_checkout(self, pid: int) -> bool:
         """Whether `pid` is an sbt server whose checkout directory is gone (a pid file outlives its process)."""
         if "--detach-stdio" not in self.procs.args(pid):
             return False
-        return not physical(self.procs.cwds([pid]).get(pid, ""))
+        return not self.physical(self.procs.cwds([pid]).get(pid, ""))
 
     def reap(self, idle_minutes: Optional[float]) -> None:
         """The server of every registered checkout that is gone stopped (with `idle_minutes`, every one unused that
@@ -341,32 +353,41 @@ class Servers:
             self.stop_checkout(checkout, checkout.root, f"idle past {idle_minutes:g} minutes (--reap)")
 
     def marks(self) -> List[Mark]:
-        return [self.mark(path[: -len(".root")]) for path in sorted(glob.glob(os.path.join(self.state, "*.root")))]
+        return [self.mark(os.path.join(self.state, key)) for key in root_keys(self.files.list(self.state))]
 
     def mark(self, prefix: str) -> Mark:
-        root, pid = read(prefix + ".root"), read(prefix + ".pid")
-        return Mark(prefix, root, physical(root), int(pid) if pid.isdigit() else None, unused(prefix + ".used", self.now))
+        root, pid = self.text(prefix + ".root"), self.text(prefix + ".pid")
+        return Mark(prefix, root, self.physical(root), int(pid) if pid.isdigit() else None, self.unused(prefix + ".used"))
 
     def forget(self, mark: Mark) -> None:
         """A gone checkout's records removed, its server stopped first when one still runs there."""
         if mark.pid is not None and self.of_removed_checkout(mark.pid):
             self.stop(mark.pid, mark.root, "its checkout was removed (reap)")
-        remove(*records(mark.prefix))
+        self.remove(*(os.path.join(self.state, n) for n in record_names(self.files.list(self.state), os.path.basename(mark.prefix))))
 
     def vanished(self, pid: int, root: str, reaper_logs: List[str]) -> None:
         """The server `pid` its keeper watched has ended: unless the stops log names its stop, a "vanished" line with
         what else might know (the JVM reaper's kill, a crash file, a heap dump)."""
-        why = vanished_why(pid, root, read(self.stops_log).splitlines(), read_lines(reaper_logs), crash_files(pid, root))
+        reaper = [line for path in reaper_logs for line in self.text(path).splitlines()]
+        why = vanished_why(pid, root, self.text(self.stops_log).splitlines(), reaper, self.crashes(pid, root))
         if why is not None:
             self.record("vanished", pid, root, why)
 
 
-def unused(path: str, now: Callable[[], datetime.datetime]) -> Optional[float]:
-    """Seconds since `path` was last modified; None when it cannot be read."""
-    try:
-        return now().timestamp() - os.stat(path).st_mtime
-    except OSError:
-        return None
+    def crashes(self, pid: int, root: str) -> List[str]:
+        """What a crashed server `pid` of `root` left: its hs_err files and the heap dumps under target/."""
+        try:
+            dumps = list(filter(is_heap_dump, self.files.list(os.path.join(root, "target"))))
+        except OSError:
+            dumps = []
+        return list(filter(self.files.exists, crash_candidates(pid, root, dumps, self.home)))
+
+    def unused(self, path: str) -> Optional[float]:
+        """Seconds since `path` was last modified; None when it cannot be read."""
+        try:
+            return self.now().timestamp() - self.files.mtime(path)
+        except OSError:
+            return None
 
 
 def stale(age: Optional[float], minutes: float) -> bool:
@@ -376,4 +397,7 @@ def stale(age: Optional[float], minutes: float) -> bool:
 
 def older_than(path: str, minutes: float, now: Callable[[], datetime.datetime]) -> bool:
     """Whether `path` was last modified more than `minutes` ago."""
-    return stale(unused(path, now), minutes)
+    try:
+        return stale(now().timestamp() - os.stat(path).st_mtime, minutes)
+    except OSError:
+        return False

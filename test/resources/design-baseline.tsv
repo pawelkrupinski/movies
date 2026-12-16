@@ -233,7 +233,7 @@ effect	scripts/lib/rules_table.py:files	1
 effect	scripts/lib/sbt_warm/sbt_warm_cache.py:files	20
 effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	3
 effect	scripts/lib/sbt_warm/sbt_warm_client.py:files	3
-effect	scripts/lib/sbt_warm/sbt_warm_servers.py:files	12
+effect	scripts/lib/sbt_warm/sbt_warm_servers.py:files	7
 effect	scripts/lib/script_tests/script_tests_linux.py:files	9
 effect	scripts/lib/script_tests/script_tests_pool.py:files	4
 effect	scripts/lib/script_tests/select/script_tests_tree.py:files	4
@@ -1012,16 +1012,6 @@ mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.progressed	4
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.run	3
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.tick	6
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:tree_running	4
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:Servers.await_none	3
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:Servers.dedupe	4
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:Servers.forget	3
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:Servers.keeper_pid	5
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:Servers.pids	5
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:Servers.reap	3
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:Servers.stop	3
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:Servers.stop_keeper	5
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:Servers.stop_servers_of	3
-mixed	scripts/lib/sbt_warm/sbt_warm_servers.py:read_lines	3
 mixed	scripts/lib/script_tests/script_tests_linux.py:Slot.first_free	4
 mixed	scripts/lib/script_tests/script_tests_linux.py:Slot.take	6
 mixed	scripts/lib/script_tests/script_tests_linux.py:Slot.try_slot	3

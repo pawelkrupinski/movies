@@ -63,6 +63,8 @@ class Disk(Protocol):
 
     def names(self, directory: str) -> List[str]: ...                      # FileNotFoundError; any order
 
+    def real_path(self, path: str) -> str: ...                             # links resolved; the disk's own names, so a path as is
+
     def remove(self, path: str) -> None: ...                               # FileNotFoundError
 
     def mtime(self, path: str) -> float: ...                               # FileNotFoundError
@@ -118,6 +120,9 @@ class LocalDisk:
 
     def names(self, directory: str) -> List[str]:
         return os.listdir(directory)
+
+    def real_path(self, path: str) -> str:
+        return os.path.realpath(path)
 
     def remove(self, path: str) -> None:
         os.remove(path)
@@ -201,6 +206,9 @@ class InMemoryDisk:
 
     def is_link(self, path: str) -> bool:
         return path in self.links
+
+    def real_path(self, path: str) -> str:
+        return path
 
     def names(self, directory: str) -> List[str]:
         if directory not in self.directories:
@@ -402,6 +410,10 @@ class Files:
 
     def is_dir(self, path: str) -> bool:
         return self.disk.kind(self.path(path)) == "directory"
+
+    def physical(self, path: str) -> str:
+        """The directory's real path (links resolved); "" when `path` is no directory (gone, or never one)."""
+        return self.disk.real_path(self.path(path)) if self.is_dir(path) else ""
 
     def list(self, directory: str, suffix: str = "") -> List[str]:
         return sorted(n for n in self.disk.names(self.path(directory)) if n.endswith(suffix))

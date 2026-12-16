@@ -35,6 +35,11 @@ class Contract:
         def setUp(self) -> None:
             self.f = self.files()
 
+        def test_physical_names_a_directory_and_nothing_else(self) -> None:
+            self.f.write_text("d/a.txt", "x")
+            self.assertEqual(
+                (os.path.realpath(self.f.path("d")), "", ""), (self.f.physical("d"), self.f.physical("d/a.txt"), self.f.physical("gone")))
+
         def test_text_round_trips_as_utf8_and_a_relative_path_is_against_the_base(self) -> None:
             self.f.write_text("a.txt", "Łódź\n")
             self.assertEqual("Łódź\n", self.f.read_text("a.txt"))

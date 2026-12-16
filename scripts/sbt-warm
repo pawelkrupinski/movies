@@ -185,11 +185,12 @@ def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     now = datetime.datetime.now
     log = say_to_stderr(keeper, now)
     gate = compose_gate(env, lambda: root, raw_stderr, env["KINOWO_IDENTITY_CACHE"])
-    servers = Servers(Procs(), state, log, time.sleep, now)
+    files = Files(LocalDisk(), "/")
+    servers = Servers(Procs(), state, log, time.sleep, now, files, lock_busy, home)
     runner = tool_git.shared_runner()
     places = Places(root, os.path.join(env["KINOWO_IDENTITY_CACHE"], "refs"),
                     env.get("KINOWO_SBT_CACHE") or os.path.join(home, ".cache/sbt-movies-cache"))
-    builds = Builds(places, lambda where: tool_git.Git(runner, env, where), env, log, os.getpid(), Files(LocalDisk(), "/"))
+    builds = Builds(places, lambda where: tool_git.Git(runner, env, where), env, log, os.getpid(), files)
     return Tools(checkout, env, servers, builds, gate, log, SELF, time.sleep)
 
 
