@@ -5,7 +5,7 @@ package tools
  * `IOException` names no URL, and the identity questions' memory releases a failed ask by the host it failed against
  * (`HostRecovery`). The host breaker, in every fetch chain, marks each failure it sees with the host it was asked of
  * ([[mark]]), as a suppressed exception -- so the mark travels with the failure, whichever thread made the request, up
- * to the ask that reads it ([[of]]; `AgreementQuestions.hostOf`).
+ * to the ask that reads it ([[of]]; `FailedAskHost.of`).
  */
 final class RequestedHost private (val host: String)
     extends RuntimeException(s"requested host $host", null, false, false)

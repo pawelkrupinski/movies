@@ -3,7 +3,7 @@ package services.lookupfill
 import models.TmdbId
 import java.time.Instant
 
-import services.agreementasks.AgreementQuestions
+import services.agreementasks.FailedAskHost
 import services.tmdb.{QuestionMemory, QuestionPolicies}
 import play.api.Logging
 import services.identity.vocabulary.{Answer, AnswersChanged, Question}
@@ -28,7 +28,7 @@ final class LookupFillLedger(memory: QuestionMemory, fileAbsent: TmdbId => Unit)
     // A read that failed wins over the deferrals its back-off then caused within the same question.
     if (answer.isAnswered) (LookupFill.Asked.Answered, None)
     else if (budget.failed.get() != failed)
-      (LookupFill.Asked.Failed, budget.lastFailure.flatMap(read => AgreementQuestions.hostOf(read.failure, Some(read.host))))
+      (LookupFill.Asked.Failed, budget.lastFailure.flatMap(read => FailedAskHost.of(read.failure, Some(read.host))))
     else if (budget.deferred.get() != deferred) (LookupFill.Asked.Settled, None)
     else (LookupFill.Asked.Unanswered, None)
   }

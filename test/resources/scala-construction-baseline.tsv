@@ -6,6 +6,6 @@
 #          output, project/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
 #          environment, a process, a thread pool, a warning or error logged -- directly or through any production
 #          method, a forced lazy val included; the adapters and composition roots left out)
-# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
-# `Design: <why>`; a type kept on purpose is a `construction-io` row of scala-mixed-exceptions.tsv instead.
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one (the owner, 2026-12-16): a type kept on
+# purpose is a dated `construction-io` row of scala-mixed-exceptions.tsv.
 limit	construction-io	0

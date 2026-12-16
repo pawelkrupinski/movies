@@ -1,7 +1,7 @@
 package services.lookupfill
 
 import models.TmdbId
-import services.agreementasks.AgreementQuestions
+import services.agreementasks.FailedAskHost
 import services.tmdb.QuestionMemory
 import services.identity.*
 import services.identity.measures.Film
@@ -149,8 +149,8 @@ object LiveAsks {
    *  tells a live ask's failure from TMDB's durable non-answer --, the latest failure, and the host last requested. */
   final case class Requested(failures: Int, lastFailure: Option[Throwable], lastHost: Option[String]) {
     /** The host the ask's failure went to: the one its latest failure names, else the host it last requested (a timeout
-     *  names none) -- [[AgreementQuestions.hostOf]], as the agreement's asks and the fill's read theirs. */
-    def failedHost: Option[String] = lastFailure.flatMap(AgreementQuestions.hostOf(_, lastHost))
+     *  names none) -- [[FailedAskHost.of]], as the agreement's asks and the fill's read theirs. */
+    def failedHost: Option[String] = lastFailure.flatMap(FailedAskHost.of(_, lastHost))
   }
 
   object Requested {

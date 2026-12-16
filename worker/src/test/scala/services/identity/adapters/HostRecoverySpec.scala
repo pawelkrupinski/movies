@@ -2,7 +2,7 @@ package services.identity
 package adapters
 
 import java.util.concurrent.atomic.AtomicReference
-import services.agreementasks.{AgreementQuestions, FamilySource}
+import services.agreementasks.{AgreementQuestions, FailedAskHost, FamilySource}
 import services.tmdb.{FamilyAnswerStore, HostRecovery, InMemoryTmdbDocuments, QuestionMemory}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -38,7 +38,7 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     def queued: Long = queue.monitor().counts.values.sum
     /** Each open question asked and failed against its host, as the asker records it. */
     def failedAgainstHosts(): Unit = {
-      memory.failed(Seq(imdb), clock.instant(), AgreementQuestions.hostOf(new HttpStatusException(503, "GET", imdbUrl, None)))
+      memory.failed(Seq(imdb), clock.instant(), FailedAskHost.of(new HttpStatusException(503, "GET", imdbUrl, None)))
       memory.failed(Seq(wiki), clock.instant(), Some(wikiHost))
     }
   }
@@ -175,10 +175,10 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
   }
 
   "the host of a failed ask" should "be the one its failure names, through any wrapping, else the one it requested" in {
-    AgreementQuestions.hostOf(new java.util.concurrent.CompletionException(new HttpStatusException(503, "GET", imdbUrl, None)),
+    FailedAskHost.of(new java.util.concurrent.CompletionException(new HttpStatusException(503, "GET", imdbUrl, None)),
       Some(wikiHost)) shouldBe Some(imdbHost)
-    AgreementQuestions.hostOf(new CircuitOpenException("Query.Wikidata.org", 1000L), None) shouldBe Some(wikiHost)
-    AgreementQuestions.hostOf(new java.net.ConnectException("refused"), Some(wikiHost)) shouldBe Some(wikiHost)
-    AgreementQuestions.hostOf(new java.net.ConnectException("refused"), None) shouldBe None
+    FailedAskHost.of(new CircuitOpenException("Query.Wikidata.org", 1000L), None) shouldBe Some(wikiHost)
+    FailedAskHost.of(new java.net.ConnectException("refused"), Some(wikiHost)) shouldBe Some(wikiHost)
+    FailedAskHost.of(new java.net.ConnectException("refused"), None) shouldBe None
   }
 }

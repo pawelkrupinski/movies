@@ -92,10 +92,10 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
     if (!families.wanted(FamilyAnswerStore.questionId(family, asked))) fresh(family.label)
     else sources.get(family) match {
       case Some(source) =>
-        asking(Seq(question), family.label, s"${family.label} '$asked'", filed, now)(AgreementQuestions.file(families, family, source, asked))
+        asking(Seq(question), family.label, s"${family.label} '$asked'", filed, now)(FamilyAnswerFiling.file(families, family, source, asked))
       case None =>
         asking(Seq(question), family.label, s"${family.label} '$asked' (no source)", filed, now) {
-          AgreementQuestions.file(families, family, FamilySource.answeringNothing(family), asked)
+          FamilyAnswerFiling.file(families, family, FamilySource.answeringNothing(family), asked)
           AgreementQuestionMetrics.Nothing
         }
     }
@@ -117,7 +117,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
     asking(Seq(question), label, what, filed, now) { ask; Answered }
 
   /** `questions` asked as one at `now` (read once by [[ask]]: the task's one instant, due check and markers alike): `ask` run — it says how it came out — then a projection asked for (`filed`). A failure is
-   *  remembered against the host it went to ([[AgreementQuestions.hostOf]]: the one its failure names or carries); an ask a host's open breaker or its fleet pace turned away is remembered as a WAIT, no failure counted
+   *  remembered against the host it went to ([[FailedAskHost.of]]: the one its failure names or carries); an ask a host's open breaker or its fleet pace turned away is remembered as a WAIT, no failure counted
    *  ([[QuestionMemory.turnedAway]]) until it has been turned away for [[QuestionPolicies.TurnAwayGiveUp]]. A poster
    *  reaching its give-up count is given up on, and a projection asked for too: the questions were attempted. Counted
    *  under `label` as the ask said, [[AgreementQuestionMetrics.Deferred]] or [[AgreementQuestionMetrics.Failed]]. */
@@ -130,7 +130,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
     }
     catch {
       case scala.util.control.NonFatal(e) =>
-        val failures = remembered(questions, label, e, AgreementQuestions.hostOf(e), now)
+        val failures = remembered(questions, label, e, FailedAskHost.of(e), now)
         logger.debug(s"agreement: $what failed (${e.getMessage}), asked again once its wait ends")
         givenUpPosters(failures, now)
         // attempted, though nothing was filed: a cluster waiting on it may settle now (AgreementStage.settles)

@@ -109,7 +109,7 @@ agreement answers still vote, veto or correct a take. Steps, each landed on its 
    marks it recovered (`recovered(host)`, every failure marked against it before due), the stage's open questions that
    failed against it are queued again at once (the stage hands a question over once per answers' version), and the fill
    is asked for a round; one log line each, `<host> back: N questions asked again`. Nothing is sent outside the
-   queue's and the fill's own pace. Every failed agreement ask is marked against its host (`AgreementQuestions.hostOf`):
+   queue's and the fill's own pace. Every failed agreement ask is marked against its host (`FailedAskHost.of`):
    the one its failure names (a status, an open breaker, an unreadable body), else the host the breaker marked it with
    as it passed (`tools.RequestedHost`, carried by the failure whatever thread made the request) — a timeout or refused
    connection names none of its own.

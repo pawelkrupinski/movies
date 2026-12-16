@@ -174,7 +174,7 @@ databag	models.CityPickerGroups	10
 databag	models.SpanishRoster	12
 databag	models.UsRoster	12
 databag	modules.webwiring.MovieControllerWiring	10
-databag	services.agreementasks.AgreementQuestions	29
+databag	services.agreementasks.AgreementQuestions	19
 databag	services.cinemas.pl.HeliosVenues	54
 databag	services.cinemas.pl.MsiScraper	10
 databag	services.cinemas.pl.venues.DolnoslaskieVenues	52

@@ -984,6 +984,8 @@ services.agreementasks.AgreementReadiness	collaborator
 services.agreementasks.CatalogueAnswerStore	collaborator
 services.agreementasks.CatalogueLinkReader	collaborator
 services.agreementasks.CatalogueMapping	collaborator
+services.agreementasks.FailedAskHost	data
+services.agreementasks.FamilyAnswerFiling	collaborator
 services.agreementasks.FamilySource	collaborator
 services.agreementasks.FamilySources	data
 services.agreementasks.FilmwebFamily	collaborator
