@@ -32,6 +32,9 @@ class ClassCyclesTest(cli_harness.ToolCase):
             source = os.path.join(cli_harness.ROOT, "scripts", name)
             if os.path.exists(source):
                 shutil.copy2(source, scripts)
+        lib = os.path.join(cli_harness.ROOT, "scripts", "lib")   # the seams the tool reads files through
+        shutil.copytree(os.path.join(lib, "seams"), self.path("root", "scripts", "lib", "seams"))
+        shutil.copy2(os.path.join(lib, "atomic.py"), self.path("root", "scripts", "lib"))
         self.write("root/scripts/sbt-warm", STUB)
         os.chmod(self.path("root", "scripts", "sbt-warm"), 0o755)
         self.TOOL = self.path("root", "scripts", "class-cycles")

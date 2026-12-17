@@ -19,12 +19,13 @@ Quote an inline order: `<` is the shell's redirection. Exit 0 with the report on
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass
 from typing import List, Optional
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from seams.tool_files import Files  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USAGE = "usage: scripts/class-cycles <package> [--order 'a<b<c' | --order FILE] [--out FILE]"
@@ -67,7 +68,7 @@ def read_word(o: Options, argv: List[str], i: int) -> int:
     return i
 
 
-def read_options(argv: List[str]) -> Optional[Options]:
+def read_options(argv: List[str], files: Files) -> Optional[Options]:
     """The options, None when --help asked for the header (printed)."""
     if any(word in ("-h", "--help") for word in argv):
         print(HELP)
@@ -80,7 +81,7 @@ def read_options(argv: List[str]) -> Optional[Options]:
         raise Usage(USAGE)
     if " " in o.order:
         raise Usage("class-cycles: an order has no spaces (groups split by <, classes by ,)")
-    if o.order and os.path.isfile(o.order):
+    if o.order and files.is_file(o.order):
         o.order = os.path.abspath(o.order)  # the sbt server runs in the checkout's root
     return o
 
@@ -91,34 +92,33 @@ def sbt_failure(log: str, why: str) -> int:
     return 2
 
 
-def report(o: Options) -> int:
-    with tempfile.TemporaryDirectory(prefix="class-cycles-") as tmp:
+def report(o: Options, files: Files) -> int:
+    with files.scratch("class-cycles-") as tmp:
         cycles = os.path.join(tmp, "cycles.md")
         task = f"couplingClassCycles {o.package} {cycles}" + (f" {o.order}" if o.order else "")
         done = subprocess.run([os.path.join(ROOT, "scripts", "sbt-warm"), task], cwd=ROOT, text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if done.returncode != 0:
             return sbt_failure(done.stdout, "sbt couplingClassCycles failed")
-        if not os.path.exists(cycles) or os.path.getsize(cycles) == 0:
+        if not files.exists(cycles) or files.size(cycles) == 0:
             return sbt_failure(done.stdout, "sbt couplingClassCycles wrote no report")
         if o.out:
-            shutil.copyfile(cycles, o.out)  # it measures its own checkout: the copy is made while the file exists
-        with open(cycles) as f:
-            sys.stdout.write(f.read())
+            files.copy_file(cycles, o.out)  # it measures its own checkout: the copy is made while the file exists
+        sys.stdout.write(files.read_text(cycles))
     return 0
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], files: Files) -> int:
     own = subprocess.run([os.path.join(ROOT, "scripts", "own-checkout"), os.path.join(ROOT, "scripts", "class-cycles")])
     if own.returncode != 0:
         return 2  # it measures its own checkout: never another one's
     try:
-        o = read_options(argv)
+        o = read_options(argv, files)
     except Usage as e:
         print(e, file=sys.stderr)
         return 2
-    return 0 if o is None else report(o)
+    return 0 if o is None else report(o, files)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

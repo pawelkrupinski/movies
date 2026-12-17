@@ -14,18 +14,17 @@ A figure outside its budget's band is a red check, which a regression is too: it
 from __future__ import annotations
 
 import argparse
-import glob
 import math
 import os
 import re
 import statistics
 import sys
-import tempfile
 from collections.abc import Iterable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "ci"))
+sys.path[:0] = [os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
 import gh_bounded  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 SOURCE = os.path.join(ROOT, "testkit/src/main/scala/tools/costs/PerformanceBudgets.scala")
@@ -50,12 +49,11 @@ class Figure:
         return self.floor <= self.median <= self.limit
 
 
-def read_figures(paths: list[str]) -> dict[str, Figure]:
+def read_figures(files: Files, paths: list[str]) -> dict[str, Figure]:
     """Every ratchet's figures across the TSV files, by name. A malformed line is skipped, as the report writes best effort."""
     figures: dict[str, Figure] = {}
     for path in paths:
-        with open(path, encoding="utf-8") as f:
-            add_figures(figures, f)
+        add_figures(figures, files.lines(path))
     return figures
 
 
@@ -79,10 +77,10 @@ def figure_row(line: str) -> tuple[str, int, int, int, int] | None:
     return (cells[0], actual, measured, floor, limit) if floor > 0 else None
 
 
-def tsv_files(where: str) -> list[str]:
-    if os.path.isfile(where):
+def tsv_files(files: Files, where: str) -> list[str]:
+    if files.is_file(where):
         return [where]
-    return sorted(glob.glob(os.path.join(where, "**", "performance-budgets.tsv"), recursive=True))
+    return [path for path in files.under(where) if os.path.basename(path) == "performance-budgets.tsv"]
 
 
 def download(run: str, repo: str | None, into: str) -> None:
@@ -146,7 +144,7 @@ def adopt_one(source: str, m: re.Match[str], fig: Figure, out_of_band: bool) -> 
     return source[:m.start(2)] + new + source[m.end(2):], f"{tag} {name}: {change} ({moved:+.1f}%; run figures {figs})"
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], files: Files) -> int:
     p = argparse.ArgumentParser(prog="adopt-ci-budgets", add_help=False)
     p.add_argument("run")
     p.add_argument("--repo")
@@ -155,31 +153,29 @@ def main(argv: list[str]) -> int:
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args(argv)
 
-    with tempfile.TemporaryDirectory() as tmp:
-        if os.path.exists(args.run):
-            paths = tsv_files(args.run)
+    with files.scratch() as tmp:
+        if files.exists(args.run):
+            paths = tsv_files(files, args.run)
         else:
             if not re.fullmatch(r"\d+", args.run):
                 print(f"adopt-ci-budgets: {args.run} is neither a run id nor a file or directory", file=sys.stderr)
                 return 2
             download(args.run, args.repo, tmp)
-            paths = tsv_files(tmp)
-        figures = read_figures(paths)
+            paths = tsv_files(files, tmp)
+        figures = read_figures(files, paths)
         if not figures:
             print(f"adopt-ci-budgets: no allocation figure in {args.run} ({len(paths)} file(s))", file=sys.stderr)
             return 1
 
-    with open(args.file, encoding="utf-8") as f:
-        source = f.read()
+    source = files.read_text(args.file)
     adopted, report = adopt(source, figures, args.out_of_band)
     print("\n".join(report))
     if adopted != source and not args.dry_run:
-        with open(args.file, "w", encoding="utf-8") as f:
-            f.write(adopted)
+        files.write_text(args.file, adopted)
         print(f"\nwrote {os.path.relpath(args.file, ROOT)}: say in the commit which run the figures are from, and each "
               "move; the dated notes beside the budgets are yours to update")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

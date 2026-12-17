@@ -16,8 +16,9 @@ from contextlib import redirect_stdout
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import adopt_ci_budgets as adopt  # noqa: E402
-sys.path.insert(0, os.path.join(HERE, "ci"))
+sys.path[:0] = [os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
 from gh_bounded_test import hung_gh  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 MB, KB = 1024 * 1024, 1024
 
@@ -58,7 +59,7 @@ class AdoptTest(unittest.TestCase):
     def run_main(self, *args):
         out = io.StringIO()
         with redirect_stdout(out):
-            code = adopt.main([*args, "--file", self.file])
+            code = adopt.main([*args, "--file", self.file], Files.here())
         with open(self.file) as f:
             return code, out.getvalue(), f.read()
 

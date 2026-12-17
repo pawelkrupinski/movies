@@ -23,9 +23,7 @@ import io
 import json
 import os
 import re
-import shutil
 import sys
-import tempfile
 from collections import Counter
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, Optional, Set
@@ -174,14 +172,14 @@ class Sources:
     def download(self, run: str, folder: str, cached: str) -> tool_process.Captured:
         """The artifact downloaded beside the cache's copy and moved in whole: a download cut short is never read back
         as the findings."""
-        part = tempfile.mkdtemp(prefix="dl.", dir=folder)
+        part = self.files.new_directory(folder, "dl.")
         try:
             done = self.gh("run", "download", run, "-R", self.repo, "--name", "identity-ratchet", "--dir", part)
-            if done.code == 0 and os.path.exists(os.path.join(part, "ratchet-takes.tsv")):
-                os.replace(os.path.join(part, "ratchet-takes.tsv"), cached)
+            if done.code == 0 and self.files.exists(os.path.join(part, "ratchet-takes.tsv")):
+                self.files.move(os.path.join(part, "ratchet-takes.tsv"), cached)
             return done
         finally:
-            shutil.rmtree(part, ignore_errors=True)
+            self.files.remove_tree(part)
 
     def of_log(self, run: str) -> List[Row]:
         print(f"[identity-ratchet-report] run {run} has no identity-ratchet artifact: reading its pull-request job's log",

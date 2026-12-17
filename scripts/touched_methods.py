@@ -24,9 +24,12 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ElementTree
-from typing import Any, Dict, Iterable, Iterator, List, Match, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, Iterator, List, Match, Optional, Sequence, Set, Tuple
 
 Span = Tuple[str, str, int, int]
+Lines = Dict[str, Set[int]]   # {path: new-side lines a diff changes}
+Counts = Dict[str, List[int]]  # {method key: [statements, invoked]}
+MutantRow = Dict[str, Any]     # one method's mutants: the four tallies and its survivors
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import tool_git  # noqa: E402
@@ -36,16 +39,17 @@ from code_tools.production_scala import is_production  # noqa: E402
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
-def changed_paths(repo, base, head):
+def changed_paths(repo: str, base: str, head: str) -> List[str]:
     """The production sources the head has and the range changed (added, modified or renamed to)."""
     out = tool_git.Git.here(repo).text("diff", "--name-only", "--diff-filter=AMR", "-M", base, head)
     return [p for p in out.splitlines() if is_production(p)]
 
 
-def changed_lines(diff_text):
+def changed_lines(diff_text: str) -> Lines:
     """{path: set of new-side lines} from `git diff -U0` text: each added or changed line, and for a hunk that only
     deletes, the lines either side of where the deleted ones were."""
-    lines, path = {}, None
+    lines: Lines = {}
+    path: Optional[str] = None
     for line in diff_text.splitlines():
         if line.startswith("+++ "):
             path = line[6:] if line[4:].startswith("b/") else None
@@ -59,7 +63,7 @@ def _hunk_lines(match: Match[str]) -> Iterable[int]:
     return range(start, start + count) if count else (start, start + 1)
 
 
-def range_lines(repo, base, head):
+def range_lines(repo: str, base: str, head: str) -> Lines:
     paths = changed_paths(repo, base, head)
     if not paths:
         return {}
@@ -80,9 +84,10 @@ def read_spans(files: Files, path: str) -> List[Span]:
     return spans_of(files.read_text(path).splitlines())
 
 
-def touched(spans, lines):
+def touched(spans: List[Span], lines: Lines) -> Tuple[List[Span], Dict[str, List[int]]]:
     """The spans a changed line falls in, in source order; and {path: lines in no method}."""
-    hit, loose = [], {}
+    hit: List[Span] = []
+    loose: Dict[str, List[int]] = {}
     for path, changed in sorted(lines.items()):
         own = [s for s in spans if s[0] == path]
         hit.extend(_touching(own, changed))
@@ -100,7 +105,7 @@ def _holds(span: Span, line: int) -> bool:
     return span[2] <= line <= span[3]
 
 
-def method_of(spans, path, line):
+def method_of(spans: Sequence[Span], path: str, line: int) -> Optional[Span]:
     """The touched method holding `line` of `path`, or None."""
     for span in spans:
         if span[0] == path and span[2] <= line <= span[3]:
@@ -117,10 +122,10 @@ def repo_relative(source: str, roots: Sequence[str]) -> str:
     return source
 
 
-def coverage_rows(spans, xml_paths, roots):
+def coverage_rows(spans: List[Span], xml_paths: Sequence[str], roots: Sequence[str]) -> Counts:
     """Each touched method's (statements, invoked) from scoverage XML reports: a statement counts once (several reports
     can carry one module's statements), invoked when any report saw it run."""
-    seen = {}
+    seen: Dict[Tuple[str, Optional[str], Optional[str]], bool] = {}
     for xml_path in xml_paths:
         for key, invoked in _statements(spans, xml_path, roots):
             seen[key] = seen.get(key, False) or invoked
@@ -154,11 +159,11 @@ def _coverage_section(title: str, part: List[Tuple[Span, List[int]]]) -> List[st
     return out
 
 
-def coverage_report(spans, counts, below):
+def coverage_report(spans: List[Span], counts: Counts, below: float) -> List[str]:
     """The report's lines: each touched method under the bar (or with no statement on record), least covered first,
     then the rest."""
     rows = [(s, counts.get(s[1], [0, 0])) for s in spans]
-    low = sorted((r for r in rows if r[1][0] == 0 or _percent(r[1]) < below), key=lambda r: (_percent(r[1]) or 0.0, r[0][1]))
+    low = sorted((r for r in rows if r[1][0] == 0 or (_percent(r[1]) or 0.0) < below), key=lambda r: (_percent(r[1]) or 0.0, r[0][1]))
     ok = [r for r in rows if r not in low]
     out = [f"# coverage-touched: {len(spans)} touched method(s), {len(low)} below {below:g}% statement coverage"]
     out.append("")
@@ -191,7 +196,7 @@ def read_reports(files: Files, paths: Sequence[str]) -> List[Dict[str, Any]]:
     return [json.loads(files.read_text(path)) for path in paths]
 
 
-def mutation_rows(spans, reports, roots):
+def mutation_rows(spans: List[Span], reports: Sequence[Dict[str, Any]], roots: Sequence[str]) -> Tuple[Dict[str, MutantRow], int]:
     """Each touched method's mutants, and the mutants of touched files outside every touched method (a count), over the
     parsed Stryker `reports`."""
     by_method: Dict[str, Dict[str, Any]] = {s[1]: {"Killed": 0, "Survived": 0, "NoCoverage": 0, "Other": 0, "survivors": []} for s in spans}
@@ -210,7 +215,7 @@ def mutation_rows(spans, reports, roots):
     return by_method, outside
 
 
-def mutation_report(spans, by_method, outside):
+def mutation_report(spans: List[Span], by_method: Dict[str, MutantRow], outside: int) -> List[str]:
     total = {k: sum(r[k] for r in by_method.values()) for k in ("Killed", "Survived", "NoCoverage", "Other")}
     out = [_mutation_header(len(spans), total, outside), "", "| method | killed | survived | no coverage |", "|---|---|---|---|"]
     order = sorted(spans, key=lambda s: (-(by_method[s[1]]["Survived"] + by_method[s[1]]["NoCoverage"]), s[1]))
@@ -239,7 +244,7 @@ def _mutation_header(touched_methods: int, total: Dict[str, int], outside: int) 
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv, files: Files):
+def main(argv: Optional[Sequence[str]], files: Files) -> int:
     parser = argparse.ArgumentParser(prog="touched_methods.py", description=DOCSTRING.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     paths = sub.add_parser("paths")
