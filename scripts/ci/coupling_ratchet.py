@@ -18,7 +18,7 @@
 # THE NEW-CODE RULE (the owner, 2026-12-16: "fix all or exempt with reason"): a package's Ce raised, a new cross-module edge
 # kind or the new-package Ce limit raised is admitted by NO trailer: a package or edge kept on purpose is a dated `ce <package>`
 # / `module-edge <a->b>` row of test/resources/quality-exceptions.tsv, its limit the value kept, held here to it
-# (coupling_growth.edge_refusals, kept_edge_verdicts); the `Coupling:` trailer still admits the rest (a limit re-taken, a split).
+# (coupling_growth.edge_refusals, kept_verdicts); the `Coupling:` trailer still admits the rest (a limit re-taken, a split).
 #
 # THE LIMITS: a class's fan-out (`limit fanout`, its collaborators) and a package's distance D
 # (`limit distance` in hundredths, packages of `limit distance-min-types` types or more) are FROZEN where they were past
@@ -97,7 +97,9 @@
 # collaborator, measured, so no row. (2) `databag` <type>: the other types (any kind) a data type references past the
 # `limit databag`; (3) `datafanout` <class>: the DATA types a collaborator class uses past the `limit datafanout`. Both are
 # FROZEN kinds, like `fanout`: a row only falls, a new type or class past the limit fails, and -- unlike a fan-out --
-# no exemption admits one (cut it: split the type, or hand its shapes on as one value).
+# no exemption admits one (cut it: split the type, or hand its shapes on as one value). The one keep (2026-12-17, "fix all
+# or exempt with reason"): a data type whose width is its job -- a venue roster, a wire codec -- is a dated `databag <type>`
+# row of the quality exceptions, held to its limit there and never a baseline row (coupling_rows.KEPT_KINDS).
 #
 # THE CLASSIFICATION (same date): test/resources/coupling-collaborators.tsv records every top-level type's verdict, `data` or
 # `collaborator` (`update` writes it from couplingReport's collaborators and fanouts). A type measured as data that the
@@ -123,8 +125,8 @@ import trailers  # noqa: E402
 import coupling_reasons  # noqa: E402
 from coupling_growth import DISTANCE_CUT, EDGE_KINDS, EDGE_LINES, edge_refusals, falls, frozen_growth, growth, loosening  # noqa: E402
 from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
-from coupling_rows import (QUALITY_EXCEPTIONS, BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, LAYERS_PATH,  # noqa: E402
-                           REFS_PATH, Edges, Fanouts, Rows, ceilings, layer_units, of_kind, package_of, parse,
+from coupling_rows import (QUALITY_EXCEPTIONS, BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, KEPT_KINDS, LAYERS_PATH,  # noqa: E402
+                           REFS_PATH, kept_keys, Edges, Fanouts, Rows, ceilings, layer_units, of_kind, package_of, parse,
                            parse_layers, read_edges, read_fanouts, with_ceilings)
 from coupling_splits import SPLIT_RULE, SplitExplanation, default_base, resolve, snapshot, split_claims, split_credit  # noqa: E402
 from coupling_verdicts import check_verdicts, risen_fanouts, update_all  # noqa: E402
@@ -208,10 +210,12 @@ def kept_edges(table: str) -> Dict[Tuple[str, str], Optional[float]]:
     return {k: v for k, v in coupling_reasons.table_limits(table).items() if k[0] in EDGE_KINDS}
 
 
-def kept_edge_verdicts(current: Rows, table: str) -> List[str]:
-    """Each kept `ce` / `module-edge` row against the measure (a module edge counted present, 1, whatever its weight)."""
-    measured = {(k, key): (1 if k == "module-edge" else v) for (k, key), v in current.items() if k in EDGE_KINDS}
-    return coupling_reasons.kept_split(measured, table, lambda kind, _key: kind in EDGE_KINDS)[1]
+def kept_verdicts(current: Rows, table: str) -> List[str]:
+    """Each kept `ce` / `module-edge` / `databag` row against the measure (a module edge counted present, 1, whatever
+    its weight)."""
+    kinds = EDGE_KINDS + KEPT_KINDS
+    measured = {(k, key): (1 if k == "module-edge" else v) for (k, key), v in current.items() if k in kinds}
+    return coupling_reasons.kept_split(measured, table, lambda kind, _key: kind in kinds)[1]
 
 
 def recorded_cycles(baseline: Rows, baseline_path: str) -> bool:
@@ -292,12 +296,14 @@ def check(current_path: str, baseline_path: str, ranges: List[str], layers_path:
     edges: Edges = read_edges(ci_machine.read_text(edges_path)) if edges_path else {}
     failed = recorded_cycles(baseline, baseline_path)
     table = quality_exceptions_text()
+    failed |= baseline_ratchet.say_lines(f"THE KEPT CE, MODULE EDGES AND DATA BAGS ({QUALITY_EXCEPTIONS}) do not hold:",
+                                         kept_verdicts(current, table), "A kept row stays at its limit: lower it with a fall.")
+    kept = kept_keys(table)
+    current = {k: v for k, v in current.items() if k not in kept}
     renamed, rename_notes, rename_refused = renames_of(ranges, current, baseline)
     for note in rename_notes:
         print(f"coupling: {note}")
     failed |= say_violations(violations(current, baseline, ranks, edges, renamed), baseline_path)
-    failed |= baseline_ratchet.say_lines(f"THE KEPT CE AND MODULE EDGES ({QUALITY_EXCEPTIONS}) do not hold:",
-                                         kept_edge_verdicts(current, table), "A kept row stays at its limit: lower it with a fall.")
     for r in rename_refused:
         print(f"  no rename credit: {r}")
     for rng in ranges:

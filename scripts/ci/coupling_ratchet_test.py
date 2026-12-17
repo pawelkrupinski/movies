@@ -1055,14 +1055,36 @@ class DataGuardTest(RatchetHarness):
     def frozen(self, kind, key, value):
         self.commit({BASELINE: rows(f"{kind}\t{key}\t{value}")}, "freeze")
 
-    def test_a_data_bag_newly_past_the_limit_fails_and_no_exemption_admits_it(self):
+    def test_a_data_bag_newly_past_the_limit_fails_and_only_a_kept_row_admits_it(self):
         self.assert_fails(rows("databag\tmodels.Bag\t10"), "type models.Bag: data references 10 past the limit 9",
-                          "no exemption admits it")
+                          "a dated `databag <type>` row of test/resources/quality-exceptions.tsv")
 
     def test_a_frozen_bag_may_fall_but_not_rise(self):
         self.frozen("databag", "models.Bag", 12)
         self.assert_only_unrecorded(rows("databag\tmodels.Bag\t11"))
         self.assert_fails(rows("databag\tmodels.Bag\t13"), "type models.Bag: data references 13 past its frozen row 12")
+
+    def test_a_kept_bag_is_held_by_its_quality_exception_row_and_never_reaches_the_baseline(self):
+        """A data type whose width is its job (a registry, a wire codec) is a dated `databag` row of the quality
+        exceptions (2026-12-17): the check measures without it, holds it to the row's limit, and `update` leaves it out."""
+        self.frozen("databag", "models.Roster", 12)
+        kept = "databag\tmodels.Roster\t2026-12-17\tvenue registry: one entry a venue, naming its scraper and config types\t12\n"
+        self.commit({"test/resources/quality-exceptions.tsv": kept}, "keep it\n\nCoupling: a venue registry")
+        self.assert_only_unrecorded(rows("databag\tmodels.Roster\t12"))
+        self.assertNotIn("databag\tmodels.Roster", self.update(rows("databag\tmodels.Roster\t12")))
+        self.commit({BASELINE: rows()}, "the kept bag leaves the baseline")
+        self.assert_passes(rows("databag\tmodels.Roster\t12"))
+        self.assert_fails(rows("databag\tmodels.Roster\t13"), "databag models.Roster: 13, past its exemption's limit 12")
+        self.assert_fails(rows("databag\tmodels.Roster\t11"), "databag models.Roster: fell to 11, below its exemption's limit 12")
+
+    def update(self, measured):
+        path = os.path.join(self.dir.name, "measured.tsv")
+        with open(path, "w") as f:
+            f.write(measured)
+        done = self.run_python(TOOL, "update", "--current", path, "--baseline", BASELINE)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        with open(os.path.join(self.repo, BASELINE)) as f:
+            return f.read()
 
     def test_a_class_newly_past_the_data_fan_out_limit_fails(self):
         self.assert_fails(rows("datafanout\tservices.a.Wide\t16"), "class services.a.Wide: data fan-out 16 past the limit 15")

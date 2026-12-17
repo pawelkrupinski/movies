@@ -7,6 +7,7 @@ from typing import AbstractSet, Dict, List, Mapping, Optional, Set, Tuple, TypeV
 
 import baseline_ratchet
 import ci_machine
+import coupling_reasons
 
 BASELINE_PATH = "test/resources/coupling-baseline.tsv"
 LAYERS_PATH = "test/resources/coupling-layers.tsv"
@@ -14,6 +15,10 @@ EXEMPTIONS_PATH = "test/resources/coupling-exemptions.tsv"
 # THE QUALITY EXCEPTIONS (2026-12-16): a key past a quality limit kept on purpose in any language, a `ce` or `module-edge`
 # row among them (coupling_growth.edge_refusals); quality_ratchet.py names the table for every quality ratchet
 QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
+# A KEPT DATA BAG (2026-12-17): a data type past the databag limit on purpose -- a venue roster, a wire codec -- is a dated
+# `databag <type>` row of the quality exceptions, its limit the value kept, held there (coupling_ratchet.kept_verdicts) and
+# never a baseline row: `update` leaves it out and the check measures without it (without_kept).
+KEPT_KINDS = ("databag",)
 REFS_PATH = "test/resources/coupling-fanout-refs.tsv"
 DISTANCE_SPLIT_TOLERANCE = 2  # hundredths a valid split may raise the distance of a package holding X, a piece, or a use
 DISTANCE_CAP = "distance-cap"  # a frozen distance row's ceiling (THE CEILING): it only falls
@@ -222,9 +227,21 @@ def sides_of(path: str) -> List[Rows]:
     return sides_from(_text_if_present(path), [_stage_text(path, stage) for stage in (1, 2, 3)])
 
 
+def kept_keys(table: str) -> Set[Tuple[str, str]]:
+    """The keys the quality exceptions' `table` text keeps out of the baseline (KEPT_KINDS)."""
+    return {k for k in coupling_reasons.table_limits(table) if k[0] in KEPT_KINDS}
+
+
+def without_kept(measured: str, table: str) -> str:
+    """The measured rows' text without the keys the quality exceptions' `table` text keeps (KEPT_KINDS)."""
+    kept = kept_keys(table)
+    return "".join(line for line in measured.splitlines(keepends=True) if tuple(line.split("\t")[:2]) not in kept)
+
+
 def update(current_path: str, baseline_path: str) -> Tuple[List[Rows], Rows]:
-    """Write the baseline from the measured rows: the baselines it replaced (`sides_of`) and the rows it wrote."""
-    measured = ci_machine.read_text(current_path)
+    """Write the baseline from the measured rows, the kept data bags left out: the baselines it replaced (`sides_of`)
+    and the rows it wrote."""
+    measured = without_kept(ci_machine.read_text(current_path), baseline_ratchet.file_text(QUALITY_EXCEPTIONS) or "")
     sides = sides_of(baseline_path)
     text = with_ceilings(measured, sides)
     ci_machine.write_text(baseline_path, text)

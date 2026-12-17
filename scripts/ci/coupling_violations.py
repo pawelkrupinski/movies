@@ -7,7 +7,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import baseline_ratchet
 
-from coupling_rows import EXEMPTIONS_PATH, FROZEN, Edges, Rows, limits, moved, of_kind
+from coupling_rows import EXEMPTIONS_PATH, FROZEN, QUALITY_EXCEPTIONS, Edges, Rows, limits, moved, of_kind
 
 Renamed = Dict[Tuple[str, str], str]
 
@@ -67,10 +67,14 @@ def ce_rows(current: Rows, baseline: Rows) -> List[str]:
 
 
 def admits(kind: str) -> str:
-    """What may admit a row newly past its limit: an exemption row for a fan-out or a distance; for the data limits
-    (a data type's references, a class's data types) nothing -- cut it: a type moved into the data bucket is no way out."""
-    if kind in ("datafanout", "databag"):
+    """What may admit a row newly past its limit: an exemption row for a fan-out or a distance; a dated `databag` row of
+    the quality exceptions for a data type whose width is its job (a registry, a wire codec); for a class's data types
+    nothing -- cut it: a type moved into the data bucket is no way out."""
+    if kind == "datafanout":
         return "no exemption admits it: split the type or hand its shapes on as one value, never --update"
+    if kind == "databag":
+        return (f"split the type or hand its shapes on as one value; one whose width is its job (a registry, a wire codec)"
+                f" is a dated `databag <type>` row of {QUALITY_EXCEPTIONS} (`Coupling: <why>`), never --update")
     return f"only an exemption row admits it ({EXEMPTIONS_PATH}, with `Coupling: <why>`), never --update"
 
 
