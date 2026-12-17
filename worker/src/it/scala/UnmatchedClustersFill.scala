@@ -67,94 +67,58 @@ object UnmatchedClustersFill {
   private def fill(configuration: settings.ProcessConfiguration, country: models.Country, path: java.nio.file.Path, agreementCache: java.nio.file.Path,
                    posterCache: Option[java.nio.file.Path], recording: Option[java.nio.file.Path], listingWords: Boolean): Unit = {
     val harness = new settings.HarnessConfiguration(configuration.env)
-    var capture  = UnmatchedClusters.read(path)
+    val original = UnmatchedClusters.read(path)
     // what the capture's replay already left unanswered: only a live fill answers those, and only it is held to
-    val unansweredBefore = if (harness.identityLiveGaps.isDefined) Set.empty[String] else UnmatchedClusters.replay(capture).unanswered
+    val unansweredBefore = if (harness.identityLiveGaps.isDefined) Set.empty[String] else UnmatchedClusters.replay(original).unanswered
     val recorded = recording.map(dir => RecordedCorpus.open(country, dir.resolve("corpus").resolve(s"cinema-scrapes-${country.code}.json.gz"),
       settings.FixtureRoot(dir)))
-    if (listingWords) recorded.foreach { opened =>
-      val normalizer = services.titles.TitleNormalizer.forCountry(country)
-      val words = opened.rows.flatMap(row => row.films.map(Listing.of(row.cinema, _, normalizer))).map(l => l.key -> l.words).toMap
-      val read  = capture.listings.count(l => words.get(l.key).exists(_.nonEmpty))
-      capture = capture.copy(listings = capture.listings.map(l => words.get(l.key).fold(l)(w => l.copy(words = w))))
-      println(s"[${country.code}] fill: $read of ${capture.listings.size} listing(s) given their synopsis words from ${recording.get}")
-    }
+    val withWords = if (listingWords) recorded.fold(original)(withListingWords(original, country, _, recording)) else original
     // the overviews the synopsis evidence asks, off the recording's TMDB tree
     val overviewsOf = recorded.map { opened =>
       val client = new clients.HttpTmdbClient(opened.fetch, apiKey = Some(settings.TmdbApiKey(IdentityShadow.StubTmdbKey)),
         language = country.language)
       new TmdbIdentityLookups(client, new services.enrichment.ImdbClient(opened.fetch), Nil, opened.gaps)
     }
-    // the casts, original languages and genres a capture taken without them lacks, off the same tree
-    def recordedOf(tree: TmdbIdentityLookups, asked: Iterable[Int]): Unit = {
-      val before = capture
-      capture = UnmatchedClusters.withRecorded(capture, asked.map(TmdbId(_)), id => tree.cast(id).answered.flatten, id => tree.film(id).answered.flatten)
-      def held(c: UnmatchedClusters.Capture)(has: Film => Boolean) = c.films.count(_._2.exists(has))
-      println(s"[${country.code}] fill: ${capture.casts.count(_._2.isDefined) - before.casts.count(_._2.isDefined)} cast(s), " +
-        s"${held(capture)(_.originalLanguage.isDefined) - held(before)(_.originalLanguage.isDefined)} original language(s) and " +
-        s"${held(capture)(_.genreBits != 0) - held(before)(_.genreBits != 0)} record(s)' genres read from the recording")
-    }
-    overviewsOf.foreach(recordedOf(_, Nil))
     val clock    = new MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z"))
     val docs     = new InMemoryTmdbDocuments
-    docs.put(TmdbKind.Family, capture.families.toSeq)
-    val store    = new FamilyAnswerStore(docs, clock)
     val cache    = new ExperimentCacheFetch(agreementCache)
-    val families = UnmatchedClusters.familiesOf(country)
-    val sources  = LiveFamilySources.of(cache, country, families)
     val tmdb  = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
       language = country.language))
-    val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]](capture.finds.asJava)
+    val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]](original.finds.asJava)
     val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Option(finds.get(imdb)).map(Answer.Known(_)).getOrElse {
       tmdb.flatMap(client => Try(client.findByImdbId(imdb).map(_.id)).toOption)
         .fold[Answer[Option[TmdbId]]](Answer.Unknown) { found => finds.put(imdb, found); Answer.Known(found) }
     }
-    val posterStore = new PosterAnswerStore(store, clock)
-    val posters     = CachedPosters.of(harness, country, posterCache)
-    // TMDB's own answers to what the stage's resolves ask beyond the capture (a fill rule's resolve of a cluster alone)
-    val live        = tmdb.map(client => new TmdbIdentityLookups(client, new services.enrichment.ImdbClient(new RealHttpFetch()), Nil))
-    var lookups     = new UnmatchedClusters.Replay(capture)
-    val catalogue   = new CatalogueFill(store, clock, cache)
-    def agree() = UnmatchedClusters.agree(capture.decisions, capture.listings, { lookups = new UnmatchedClusters.Replay(capture); lookups }, families.map(f => f -> store.answers(f)).toMap,
-      store.version, tmdbOf, services.titles.TitleNormalizer.forCountry(country), posterStore,
-      modules.wiring.AgreementWiring.identities(country.code), catalogue.answers,
-        modules.wiring.AgreementWiring.listedOn(country.code))
+    val filling = new Filling(country, withWords, overviewsOf, new FamilyAnswerStore(docs, clock), tmdbOf, CachedPosters.of(harness, country, posterCache), cache, clock,
+      // TMDB's own answers to what the stage's resolves ask beyond the capture (a fill rule's resolve of a cluster alone)
+      tmdb.map(client => new TmdbIdentityLookups(client, new services.enrichment.ImdbClient(new RealHttpFetch()), Nil)))
+    overviewsOf.foreach(filling.recordedOf(_, Nil))
+    docs.put(TmdbKind.Family, filling.capture.families.toSeq)
+    val families = UnmatchedClusters.familiesOf(country)
+    val sources  = LiveFamilySources.of(cache, country, families)
     // a question its host never answers is given up on, kept in the fixture as unreachable, and asked again next time
-    val asked = new AgreementQuestionRounds(store, sources, s"${country.code} fill").run(() => agree())(o => Question.families(o.stage.wanted),
-      pending = o => PicturesAndPages.wanted(o.stage.wanted, catalogue) || o.stage.wanted.exists { case Question.Find(_) => true; case _ => false } ||
-        (live.isDefined && (!lookups.queries.isEmpty || !lookups.films.isEmpty)) ||
-        (overviewsOf.isDefined && lookups.overviews.asScala.exists(id => !capture.overviews.contains(id))) ||
-        (overviewsOf.isDefined && lookups.casts.asScala.exists(id => !capture.casts.contains(id))),
-      beside = { o =>
-        val (wantedPosters, wantedCatalogue, wantedFinds) = (o.stage.wanted.toSeq.collect { case Question.Poster(q) => q },
-          o.stage.wanted.collect { case Question.Catalogue(q) => q }, o.stage.wanted.collect { case Question.Find(imdb) => imdb })
-        println(s"[${country.code}] fill: ${wantedPosters.size} poster(s), ${wantedCatalogue.size} catalogue question(s), ${wantedFinds.size} find(s)")
-        posters.file(posterStore, wantedPosters)
-        catalogue.file(wantedCatalogue)
-        wantedFinds.foreach(tmdbOf)
-        live.foreach { tmdbLookups =>
-          val queries = lookups.queries.asScala.toSeq.flatMap(query => tmdbLookups.candidates(query).answered.map(query -> _))
-          val films   = lookups.films.asScala.toSeq.flatMap(id => tmdbLookups.film(id).answered.map(id -> _))
-          println(s"[${country.code}] fill: ${queries.size} TMDB search(es), ${films.size} TMDB record(s) answered live")
-          capture = capture.copy(queries = capture.queries ++ queries, films = capture.films ++ films)
-        }
-        overviewsOf.foreach { tree =>
-          // an overview the tree does not hold is none: asked again, it would be no more known
-          val read = lookups.overviews.asScala.toSeq.filterNot(capture.overviews.contains).map(id => id -> tree.overview(id).answered.flatten)
-          println(s"[${country.code}] fill: ${read.size} TMDB overview(s) read from the recording, ${read.count(_._2.isDefined)} held")
-          capture = capture.copy(overviews = capture.overviews ++ read)
-          // and the cast of each film the evidence reads, where the capture holds none: a synopsis naming a film's cast
-          // names it ([[agreement.SynopsisEvidence]]), as the cast evidence reads it; a cast the tree holds none of is
-          // filed unknown, asked again it would be no more known
-          val asked = lookups.casts.asScala.toSeq ++ read.map(_._1)
-          recordedOf(tree, asked.map(_.value))
-          capture = capture.copy(casts = asked.filterNot(capture.casts.contains).map(_ -> Option.empty[Seq[String]]).toMap ++ capture.casts)
-        }
-      })
-    val (outcome, rounds) = (asked.outcome, asked.rounds)
-    check(outcome.model.unknownQueries == 0, s"the model's replay left ${outcome.model.unknownQueries} search(es) unanswered")
+    val asked = new AgreementQuestionRounds(filling.store, sources, s"${country.code} fill").run(() => filling.agree(families))(o => Question.families(o.stage.wanted),
+      pending = filling.pending, beside = filling.beside)
+    check(asked.outcome.model.unknownQueries == 0, s"the model's replay left ${asked.outcome.model.unknownQueries} search(es) unanswered")
     val filed = docs.get(TmdbKind.Family, docs.fetchedBefore(TmdbKind.Family, Long.MaxValue).map(_._1))
-    UnmatchedClusters.write(path, capture.copy(families = filed, finds = finds.asScala.toMap, unreachable = asked.unreachable, unreachableCatalogue = catalogue.unreachable))
+    UnmatchedClusters.write(path, filling.capture.copy(families = filed, finds = finds.asScala.toMap, unreachable = asked.unreachable, unreachableCatalogue = filling.catalogue.unreachable))
+    checkFilledReplay(path, unansweredBefore)
+    println(s"[${country.code}] filled after ${asked.rounds} round(s): ${filed.size} family answers, ${finds.size} finds, ${asked.unreachable.size} unreachable")
+  }
+
+  /** The listings given their synopsis words off the recording's corpus: only the recording the capture was taken from. */
+  private def withListingWords(capture: UnmatchedClusters.Capture, country: models.Country, opened: RecordedCorpus.Opened,
+                               recording: Option[java.nio.file.Path]): UnmatchedClusters.Capture = {
+    val normalizer = services.titles.TitleNormalizer.forCountry(country)
+    val words = opened.rows.flatMap(row => row.films.map(Listing.of(row.cinema, _, normalizer))).map(l => l.key -> l.words).toMap
+    val read  = capture.listings.count(l => words.get(l.key).exists(_.nonEmpty))
+    val filled = capture.copy(listings = capture.listings.map(l => words.get(l.key).fold(l)(w => l.copy(words = w))))
+    println(s"[${country.code}] fill: $read of ${filled.listings.size} listing(s) given their synopsis words from ${recording.get}")
+    filled
+  }
+
+  /** The filled capture, read back, must replay asking and wanting nothing it holds no answer to, and leave no TMDB question open that the capture did not. */
+  private def checkFilledReplay(path: java.nio.file.Path, unansweredBefore: Set[String]): Unit = {
     val reread   = UnmatchedClusters.read(path)
     val replayed = UnmatchedClusters.replay(reread)
     val unasked  = UnmatchedClusters.unasked(reread, Question.families(replayed.stage.wanted))
@@ -169,6 +133,65 @@ object UnmatchedClustersFill {
     check(wantedCatalogue.isEmpty, s"the filled capture replays wanting catalogue answers: ${wantedCatalogue.take(5).mkString("; ")}")
     val unanswered = replayed.unanswered -- unansweredBefore
     check(unanswered.isEmpty, s"the filled capture replays leaving TMDB questions unanswered: ${unanswered.take(5).mkString("; ")}")
-    println(s"[${country.code}] filled after $rounds round(s): ${filed.size} family answers, ${finds.size} finds, ${asked.unreachable.size} unreachable")
+  }
+
+  /** The capture being filled and what answers it: each round's agreement over the capture as it stands, the questions it
+   *  leaves, and the answers a round files beside the families' (posters, catalogue, finds, live TMDB, the recording's tree). */
+  private final class Filling(country: models.Country, var capture: UnmatchedClusters.Capture, overviewsOf: Option[TmdbIdentityLookups],
+                              val store: FamilyAnswerStore, tmdbOf: ImdbId => Answer[Option[TmdbId]], posters: CachedPosters,
+                              cache: ExperimentCacheFetch, clock: MutableClock, live: Option[TmdbIdentityLookups]) {
+    private val posterStore = new PosterAnswerStore(store, clock)
+    val catalogue = new CatalogueFill(store, clock, cache)
+    private var lookups = new UnmatchedClusters.Replay(capture)
+
+    def agree(families: Seq[services.identity.vocabulary.VoterFamily]) = UnmatchedClusters.agree(capture.decisions, capture.listings,
+      { lookups = new UnmatchedClusters.Replay(capture); lookups }, families.map(f => f -> store.answers(f)).toMap,
+      store.version, tmdbOf, services.titles.TitleNormalizer.forCountry(country), posterStore,
+      modules.wiring.AgreementWiring.identities(country.code), catalogue.answers,
+      modules.wiring.AgreementWiring.listedOn(country.code))
+
+    /** What a round still owes beyond the families': posters and catalogue answers, finds, live searches, the recording's overviews and casts. */
+    def pending(o: UnmatchedClusters.Outcome): Boolean =
+      PicturesAndPages.wanted(o.stage.wanted, catalogue) || o.stage.wanted.exists { case Question.Find(_) => true; case _ => false } ||
+        (live.isDefined && (!lookups.queries.isEmpty || !lookups.films.isEmpty)) ||
+        (overviewsOf.isDefined && lookups.overviews.asScala.exists(id => !capture.overviews.contains(id))) ||
+        (overviewsOf.isDefined && lookups.casts.asScala.exists(id => !capture.casts.contains(id)))
+
+    def beside(o: UnmatchedClusters.Outcome): Unit = {
+      val (wantedPosters, wantedCatalogue, wantedFinds) = (o.stage.wanted.toSeq.collect { case Question.Poster(q) => q },
+        o.stage.wanted.collect { case Question.Catalogue(q) => q }, o.stage.wanted.collect { case Question.Find(imdb) => imdb })
+      println(s"[${country.code}] fill: ${wantedPosters.size} poster(s), ${wantedCatalogue.size} catalogue question(s), ${wantedFinds.size} find(s)")
+      posters.file(posterStore, wantedPosters)
+      catalogue.file(wantedCatalogue)
+      wantedFinds.foreach(tmdbOf)
+      live.foreach { tmdbLookups =>
+        val queries = lookups.queries.asScala.toSeq.flatMap(query => tmdbLookups.candidates(query).answered.map(query -> _))
+        val films   = lookups.films.asScala.toSeq.flatMap(id => tmdbLookups.film(id).answered.map(id -> _))
+        println(s"[${country.code}] fill: ${queries.size} TMDB search(es), ${films.size} TMDB record(s) answered live")
+        capture = capture.copy(queries = capture.queries ++ queries, films = capture.films ++ films)
+      }
+      overviewsOf.foreach { tree =>
+        // an overview the tree does not hold is none: asked again, it would be no more known
+        val read = lookups.overviews.asScala.toSeq.filterNot(capture.overviews.contains).map(id => id -> tree.overview(id).answered.flatten)
+        println(s"[${country.code}] fill: ${read.size} TMDB overview(s) read from the recording, ${read.count(_._2.isDefined)} held")
+        capture = capture.copy(overviews = capture.overviews ++ read)
+        // and the cast of each film the evidence reads, where the capture holds none: a synopsis naming a film's cast
+        // names it ([[agreement.SynopsisEvidence]]), as the cast evidence reads it; a cast the tree holds none of is
+        // filed unknown, asked again it would be no more known
+        val asked = lookups.casts.asScala.toSeq ++ read.map(_._1)
+        recordedOf(tree, asked.map(_.value))
+        capture = capture.copy(casts = asked.filterNot(capture.casts.contains).map(_ -> Option.empty[Seq[String]]).toMap ++ capture.casts)
+      }
+    }
+
+    /** The casts, original languages and genres a capture taken without them lacks, off the recording's tree. */
+    def recordedOf(tree: TmdbIdentityLookups, asked: Iterable[Int]): Unit = {
+      val before = capture
+      capture = UnmatchedClusters.withRecorded(capture, asked.map(TmdbId(_)), id => tree.cast(id).answered.flatten, id => tree.film(id).answered.flatten)
+      def held(c: UnmatchedClusters.Capture)(has: Film => Boolean) = c.films.count(_._2.exists(has))
+      println(s"[${country.code}] fill: ${capture.casts.count(_._2.isDefined) - before.casts.count(_._2.isDefined)} cast(s), " +
+        s"${held(capture)(_.originalLanguage.isDefined) - held(before)(_.originalLanguage.isDefined)} original language(s) and " +
+        s"${held(capture)(_.genreBits != 0) - held(before)(_.genreBits != 0)} record(s)' genres read from the recording")
+    }
   }
 }
