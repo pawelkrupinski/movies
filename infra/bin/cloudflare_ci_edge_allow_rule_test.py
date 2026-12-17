@@ -68,5 +68,46 @@ class ZonesApiTest(unittest.TestCase):
         self.assertEqual("Cloudflare GET /p: HTTP 403 ['denied']", stopped.exception.code)
 
 
+class ScriptedCommands:
+    """Commands answering from a table by their first words, recording every call."""
+
+    def __init__(self, answers: Dict[str, Any]) -> None:
+        self.answers, self.calls = answers, []
+
+    def captured(self, argv: List[str], stdin: Any) -> Any:
+        self.calls.append((argv[:3], stdin))
+        return self.answers.get(" ".join(argv[:2]), (0, ""))
+
+    def passed_through(self, argv: List[str], stdin: Any) -> int:
+        self.calls.append((argv[:3], stdin))
+        return self.answers.get(" ".join(argv[:2]), (0, ""))[0]
+
+    def run_with(self, argv: List[str], env: Dict[str, str]) -> int:
+        self.calls.append((argv[:3], env.get("DRY_RUN")))
+        return 0
+
+
+class ApplyTest(unittest.TestCase):
+    def apply(self, answers: Dict[str, Any], dry: bool) -> ScriptedCommands:
+        commands = ScriptedCommands(answers)
+        edge.Apply(commands, {}, "/x/tool.py", "python3").apply(dry)
+        return commands
+
+    def test_a_key_already_in_the_vault_is_not_minted_again(self) -> None:
+        commands = self.apply({"secrets list": (0, "OTHER  d\nEDGE_CHECK_KEY  d\n")}, dry=False)
+        self.assertFalse([c for c, _ in commands.calls if c[:2] == ["secrets", "set"]])
+        self.assertIn((["secrets", "run", "movies"], "0"), commands.calls)
+
+    def test_a_dry_run_mints_nothing_and_runs_the_zones_step_dry(self) -> None:
+        commands = self.apply({"secrets list": (0, "")}, dry=True)
+        self.assertFalse([c for c, _ in commands.calls if c[:2] == ["secrets", "set"]])
+        self.assertIn((["secrets", "run", "movies"], "1"), commands.calls)
+
+    def test_a_failed_command_stops_the_run_with_its_status(self) -> None:
+        with self.assertRaises(edge.Failed) as raised:
+            self.apply({"secrets unlock": (7, "")}, dry=False)
+        self.assertEqual(7, raised.exception.code)
+
+
 if __name__ == "__main__":
     unittest.main()

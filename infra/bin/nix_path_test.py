@@ -100,6 +100,39 @@ class FindNix(unittest.TestCase):
         self.assertIn("nix not found", missing.stderr)
 
 
+class FakeReads:
+    """A machine of a PATH, an environment and the executables it holds: no disk."""
+
+    def __init__(self, on_path=None, executables=(), environ=None):
+        self.on_path, self.executables, self.env = on_path, set(executables), dict(environ or {})
+
+    def environment(self):
+        return self.env
+
+    def which(self, path):
+        return self.on_path if path else None
+
+    def is_executable(self, path):
+        return path in self.executables
+
+
+class FindNixOverReads(unittest.TestCase):
+    def test_the_home_profile_is_expanded_against_home(self):
+        reads = FakeReads(executables={"/h/.nix-profile/bin/nix"}, environ={"PATH": "/bin"})
+        self.assertEqual("/h/.nix-profile/bin/nix",
+                         nix_path.find_nix(home="/h", candidates=("/x/nix", "~/.nix-profile/bin/nix"), reads=reads))
+
+    def test_the_environment_names_the_install_locations(self):
+        reads = FakeReads(executables={"/o/nix"}, environ={"PATH": "/bin", "NIX_PATH_CANDIDATES": "/n/nix:/o/nix"})
+        self.assertEqual("/o/nix", nix_path.find_nix(home="/h", reads=reads))
+
+    def test_put_on_path_prepends_the_found_directory_to_the_environment_it_reads(self):
+        reads = FakeReads(executables={"/n/bin/nix"}, environ={"PATH": "/bin", "HOME": "/h"})
+        reads.which = lambda path: None
+        self.assertEqual("/n/bin/nix", nix_path.put_nix_on_path(candidates=("/n/bin/nix",), reads=reads))
+        self.assertEqual("/n/bin:/bin", reads.env["PATH"])
+
+
 class DeployReportsTheFix(unittest.TestCase):
     def test_deploy_without_nix_says_how_to_fix_it(self):
         path = os.path.join(HERE, "deploy")

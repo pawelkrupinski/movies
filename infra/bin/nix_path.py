@@ -17,6 +17,7 @@ NIX_PATH_CANDIDATES (colon-separated) overrides the install locations; the tests
 import os
 import shutil
 import sys
+from typing import MutableMapping, Optional, Protocol, Sequence
 
 # Determinate's and the upstream multi-user installer's default profile; a single-user install's profile; NixOS.
 CANDIDATES = ("/nix/var/nix/profiles/default/bin/nix", "~/.nix-profile/bin/nix", "/run/current-system/sw/bin/nix")
@@ -26,36 +27,75 @@ class NixNotFound(Exception):
     """nix is on neither PATH nor any install location."""
 
 
-def _candidates():
-    override = os.environ.get("NIX_PATH_CANDIDATES")
+class Reads(Protocol):
+    """What the search reads of the machine: the environment, PATH's lookup, an executable file."""
+
+    def environment(self) -> MutableMapping[str, str]: ...
+
+    def which(self, path: str) -> Optional[str]: ...
+
+    def is_executable(self, path: str) -> bool: ...
+
+
+class LiveReads:
+    """The real machine: one effect a method."""
+
+    def environment(self) -> MutableMapping[str, str]:
+        return os.environ
+
+    def which(self, path: str) -> Optional[str]:
+        return shutil.which("nix", path=path)
+
+    def is_executable(self, path: str) -> bool:
+        return os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+LIVE = LiveReads()
+
+
+def install_locations(override: Optional[str]) -> Sequence[str]:
     return tuple(override.split(":")) if override else CANDIDATES
 
 
-def find_nix(path=None, home=None, candidates=None):
+def resolved(candidate: str, home: str) -> str:
+    return home + candidate[1:] if candidate.startswith("~/") else candidate
+
+
+def not_found_message(candidates: Sequence[str]) -> str:
+    return ("nix not found on PATH or at " + ", ".join(candidates) + "; install it "
+            "(curl -fsSL https://install.determinate.systems/nix | sh -s -- install) or add its bin directory to "
+            "PATH (export PATH=/nix/var/nix/profiles/default/bin:$PATH)")
+
+
+def path_with(nix: str, path: str) -> str:
+    return os.path.dirname(nix) + (":" + path if path else "")
+
+
+def find_nix(path: Optional[str] = None, home: Optional[str] = None, candidates: Optional[Sequence[str]] = None,
+             reads: Reads = LIVE) -> str:
     """nix's absolute path: the one PATH finds, else the first executable install location."""
-    found = shutil.which("nix", path=os.environ.get("PATH", os.defpath) if path is None else path)
+    environ = reads.environment()
+    found = reads.which(environ.get("PATH", os.defpath) if path is None else path)
     if found:
         return os.path.abspath(found)
     home = os.path.expanduser("~") if home is None else home
-    candidates = _candidates() if candidates is None else candidates
+    candidates = install_locations(environ.get("NIX_PATH_CANDIDATES")) if candidates is None else candidates
     for candidate in candidates:
-        resolved = home + candidate[1:] if candidate.startswith("~/") else candidate
-        if os.path.isfile(resolved) and os.access(resolved, os.X_OK):
-            return resolved
-    raise NixNotFound(
-        "nix not found on PATH or at " + ", ".join(candidates) + "; install it "
-        "(curl -fsSL https://install.determinate.systems/nix | sh -s -- install) or add its bin directory to "
-        "PATH (export PATH=/nix/var/nix/profiles/default/bin:$PATH)")
+        resolved_path = resolved(candidate, home)
+        if reads.is_executable(resolved_path):
+            return resolved_path
+    raise NixNotFound(not_found_message(candidates))
 
 
-def put_nix_on_path(environ=None, candidates=None):
+def put_nix_on_path(environ: Optional[MutableMapping[str, str]] = None, candidates: Optional[Sequence[str]] = None,
+                    reads: Reads = LIVE) -> str:
     """Find nix and make sure `environ`'s PATH (the process's own by default) reaches it, so a bare `nix` in an
     argv -- and every nix-* tool beside it -- runs. Returns nix's path; raises NixNotFound."""
-    environ = os.environ if environ is None else environ
+    environ = reads.environment() if environ is None else environ
     path = environ.get("PATH", os.defpath)
-    nix = find_nix(path=path, home=environ.get("HOME"), candidates=candidates)
-    if not shutil.which("nix", path=path):
-        environ["PATH"] = os.path.dirname(nix) + (":" + path if path else "")
+    nix = find_nix(path=path, home=environ.get("HOME"), candidates=candidates, reads=reads)
+    if not reads.which(path):
+        environ["PATH"] = path_with(nix, path)
     return nix
 
 

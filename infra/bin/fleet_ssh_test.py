@@ -37,22 +37,22 @@ class InstallSshConfig(unittest.TestCase):
     def test_rerun_keeps_the_stanza_after_the_block_on_its_own_line(self) -> None:
         block = fleet_ssh.ssh_config({"a": "1.1.1.1"}, "me")
         self.write("Host before\n    User x\n" + block + "Host zed\n    User z\n")
-        fleet_ssh.install_ssh_config(block, self.path)
+        fleet_ssh.install_ssh_config(block, fleet_ssh.SshConfigFile(self.path))
         self.assertIn("# END fleet-ssh\nHost zed\n", self.read())
 
     def test_rerun_is_idempotent(self) -> None:
         block = fleet_ssh.ssh_config({"a": "1.1.1.1"}, "me")
         self.write("Host before\n" + block + "Host zed\n")
-        fleet_ssh.install_ssh_config(block, self.path)
+        fleet_ssh.install_ssh_config(block, fleet_ssh.SshConfigFile(self.path))
         once = self.read()
-        fleet_ssh.install_ssh_config(block, self.path)
-        fleet_ssh.install_ssh_config(block, self.path)
+        fleet_ssh.install_ssh_config(block, fleet_ssh.SshConfigFile(self.path))
+        fleet_ssh.install_ssh_config(block, fleet_ssh.SshConfigFile(self.path))
         self.assertEqual(once, self.read())
         self.assertEqual(1, once.count(fleet_ssh.SSH_CONFIG_BEGIN))
 
     def test_new_block_replaces_the_old_one(self) -> None:
         self.write(fleet_ssh.ssh_config({"a": "1.1.1.1"}, "me") + "Host zed\n")
-        fleet_ssh.install_ssh_config(fleet_ssh.ssh_config({"b": "2.2.2.2"}, "me"), self.path)
+        fleet_ssh.install_ssh_config(fleet_ssh.ssh_config({"b": "2.2.2.2"}, "me"), fleet_ssh.SshConfigFile(self.path))
         text = self.read()
         self.assertIn("2.2.2.2", text)
         self.assertNotIn("1.1.1.1", text)
@@ -69,6 +69,49 @@ class WithBlock(unittest.TestCase):
     def test_the_block_a_past_run_wrote_is_replaced_and_nothing_else_moves(self) -> None:
         old = fleet_ssh.SSH_CONFIG_BEGIN + "\nHost old\n" + fleet_ssh.SSH_CONFIG_END + "\n"
         self.assertEqual("Host x\n" + self.BLOCK + "Host z\n", fleet_ssh.with_block("Host x\n" + old + "Host z\n", self.BLOCK))
+
+
+class InMemoryConfig:
+    path = "/home/me/.ssh/config"
+
+    def __init__(self, text: str = "") -> None:
+        self.text = text
+
+    def read(self) -> str:
+        return self.text
+
+    def write(self, text: str) -> None:
+        self.text = text
+
+
+class FakeFlake:
+    def __init__(self, addresses: dict) -> None:
+        self.addresses = addresses
+
+    def hosts(self):
+        return sorted(self.addresses), None
+
+    def address_of(self, name: str):
+        return self.addresses[name], None
+
+
+class WriteSshConfig(unittest.TestCase):
+    def test_every_host_is_written_as_the_login_and_the_humans_lines_stay(self) -> None:
+        config = InMemoryConfig("Host mine\n")
+        code = fleet_ssh.write_ssh_config(FakeFlake({"a": "1.1.1.1", "b": "2.2.2.2"}), {"SSH_USER": "me"}, config)
+        self.assertEqual(0, code)
+        self.assertTrue(config.text.startswith("Host mine\n" + fleet_ssh.SSH_CONFIG_BEGIN))
+        self.assertIn("Host b\n    HostName 2.2.2.2\n    User me\n", config.text)
+
+    def test_no_login_writes_nothing(self) -> None:
+        config = InMemoryConfig("Host mine\n")
+        self.assertEqual(2, fleet_ssh.write_ssh_config(FakeFlake({"a": "1.1.1.1"}), {}, config))
+        self.assertEqual("Host mine\n", config.text)
+
+    def test_no_address_writes_nothing(self) -> None:
+        config = InMemoryConfig()
+        self.assertEqual(1, fleet_ssh.write_ssh_config(FakeFlake({"a": ""}), {"USER": "me"}, config))
+        self.assertEqual("", config.text)
 
 
 if __name__ == "__main__":

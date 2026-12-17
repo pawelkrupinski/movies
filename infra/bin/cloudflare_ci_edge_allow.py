@@ -54,45 +54,73 @@ class Failed(Exception):
         self.code = code
 
 
-def run(argv: List[str], stdin: Optional[str] = None, capture: bool = False) -> str:
-    done = subprocess.run(argv, input=stdin, text=True, stdout=subprocess.PIPE if capture else None)
-    if done.returncode != 0:
-        raise Failed(done.returncode)
-    return done.stdout or ""
+class Commands:
+    """The commands of the steps, one effect a method: the real machine's."""
+
+    def captured(self, argv: List[str], stdin: Optional[str]) -> Tuple[int, str]:
+        """(status, stdout) of a command."""
+        done = subprocess.run(argv, input=stdin, text=True, stdout=subprocess.PIPE)
+        return done.returncode, done.stdout
+
+    def passed_through(self, argv: List[str], stdin: Optional[str]) -> int:
+        """A command's status, its stdout this process's."""
+        return subprocess.run(argv, input=stdin, text=True).returncode
+
+    def run_with(self, argv: List[str], env: Dict[str, str]) -> int:
+        """A command's status, run with exactly `env`."""
+        return subprocess.run(argv, env=env).returncode
 
 
-def vault_has_key() -> bool:
-    listing = run(["secrets", "list", "movies"], capture=True)
-    return "EDGE_CHECK_KEY" in [line.split()[0] for line in listing.splitlines() if line.split()]
+def secret_names(listing: str) -> List[str]:
+    """The name each line of `secrets list` starts with."""
+    return [line.split()[0] for line in listing.splitlines() if line.split()]
 
 
-def mint_key(dry: bool) -> None:
-    if vault_has_key():
-        return
-    if dry:
-        print("WOULD create vault key movies/EDGE_CHECK_KEY", flush=True)
-        return
-    run(["secrets", "set", "movies", "EDGE_CHECK_KEY"], stdin=run(["openssl", "rand", "-hex", "32"], capture=True))
-    run(["secrets", "describe", "movies", "EDGE_CHECK_KEY"],
-        stdin="X-Kinowo-Edge-Check value: lets ci-runner's Security headers check past Cloudflare "
-              "(infra/bin/cloudflare-ci-edge-allow)\n")
-    print("vault: movies/EDGE_CHECK_KEY created", flush=True)
+class Apply:
+    """Steps 1, 2 and 4, and the run of step 3 under `secrets run`, over the commands and environment it is handed."""
 
+    def __init__(self, commands: Commands, environ: Mapping[str, str], script: str, python: str) -> None:
+        self.commands, self.environ, self.script, self.python = commands, environ, script, python
 
-def apply(dry: bool) -> None:
-    run(["secrets", "unlock", "movies"], capture=True)
-    mint_key(dry)
-    run([os.path.join(HERE, "push-gh-secrets"), *(["--dry-run"] if dry else []), "EDGE_CHECK_KEY"])
-    keys, env = zones_run_env(dry, vault_has_key(), os.environ)
-    sys.stdout.flush()
-    done = subprocess.run(["secrets", "run", "movies", *keys, "--",
-                           *isolated(os.path.realpath(__file__), ZONES_STEP, python=sys.executable)], env=env)
-    if done.returncode != 0:
-        raise Failed(done.returncode)
-    if dry:
-        return
-    print("verify from ci-runner (expect 403 without the key, not a challenge; 401 with it):", flush=True)
-    run(["ssh", "ci-runner", VERIFY], stdin=run(["secrets", "get", "movies", "EDGE_CHECK_KEY"], capture=True))
+    def run(self, argv: List[str], stdin: Optional[str] = None, capture: bool = False) -> str:
+        if capture:
+            code, out = self.commands.captured(argv, stdin)
+        else:
+            code, out = self.commands.passed_through(argv, stdin), ""
+        if code != 0:
+            raise Failed(code)
+        return out
+
+    def vault_has_key(self) -> bool:
+        return "EDGE_CHECK_KEY" in secret_names(self.run(["secrets", "list", "movies"], capture=True))
+
+    def mint_key(self, dry: bool) -> None:
+        if self.vault_has_key():
+            return
+        if dry:
+            print("WOULD create vault key movies/EDGE_CHECK_KEY", flush=True)
+            return
+        self.run(["secrets", "set", "movies", "EDGE_CHECK_KEY"],
+                 stdin=self.run(["openssl", "rand", "-hex", "32"], capture=True))
+        self.run(["secrets", "describe", "movies", "EDGE_CHECK_KEY"],
+                 stdin="X-Kinowo-Edge-Check value: lets ci-runner's Security headers check past Cloudflare "
+                       "(infra/bin/cloudflare-ci-edge-allow)\n")
+        print("vault: movies/EDGE_CHECK_KEY created", flush=True)
+
+    def apply(self, dry: bool) -> None:
+        self.run(["secrets", "unlock", "movies"], capture=True)
+        self.mint_key(dry)
+        self.run([os.path.join(HERE, "push-gh-secrets"), *(["--dry-run"] if dry else []), "EDGE_CHECK_KEY"])
+        keys, env = zones_run_env(dry, self.vault_has_key(), self.environ)
+        sys.stdout.flush()
+        code = self.commands.run_with(["secrets", "run", "movies", *keys, "--",
+                                       *isolated(self.script, ZONES_STEP, python=self.python)], env)
+        if code != 0:
+            raise Failed(code)
+        if dry:
+            return
+        print("verify from ci-runner (expect 403 without the key, not a challenge; 401 with it):", flush=True)
+        self.run(["ssh", "ci-runner", VERIFY], stdin=self.run(["secrets", "get", "movies", "EDGE_CHECK_KEY"], capture=True))
 
 
 def zones_run_env(dry: bool, key_in_vault: bool, environ: Mapping[str, str]) -> Tuple[List[str], Dict[str, str]]:
@@ -184,7 +212,7 @@ def main(argv: List[str]) -> int:
         Zones(dict(os.environ), Http.here()).apply()
         return 0
     try:
-        apply(dry=argv[:1] == ["--dry-run"])
+        Apply(Commands(), os.environ, os.path.realpath(__file__), sys.executable).apply(dry=argv[:1] == ["--dry-run"])
     except Failed as failed:
         return failed.code
     return 0

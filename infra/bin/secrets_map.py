@@ -18,6 +18,11 @@ def map_rows(text: str) -> List[List[str]]:
     return [words for words in rows if len(words) >= 3]
 
 
+def key_names(listing: str) -> List[str]:
+    """The key of each line of `secrets list`."""
+    return [line.split()[0] for line in listing.splitlines() if line.split()]
+
+
 class Vault:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
         self.runner, self.env = runner, env
@@ -30,7 +35,7 @@ class Vault:
         return self.call("unlock", namespace).code
 
     def keys(self, namespace: str) -> List[str]:
-        return [line.split()[0] for line in self.call("list", namespace).stdout.splitlines() if line.split()]
+        return key_names(self.call("list", namespace).stdout)
 
     def value(self, namespace: str, key: str) -> Optional[str]:
         """The value of a key without its trailing newlines (`$(secrets get ...)`); None when the vault refuses."""

@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass
-from typing import List, Mapping, NamedTuple, Optional, Sequence, Set
+from typing import Callable, List, Mapping, NamedTuple, Optional, Sequence, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 from processes import machine  # noqa: E402
@@ -66,8 +66,7 @@ def say(row: Row, what: str) -> None:
     print(f"  {row.repo} {row.name}: {what}")
 
 
-def push_rows(options: Options, rows: List[Row], present: Set[str], send: "tool_process.Runner",
-              env: Mapping[str, str], vault: secrets_map.Vault) -> int:
+def push_rows(options: Options, rows: List[Row], present: Set[str], push_one: Callable[[Row], int]) -> int:
     for row in rows:
         if not (options.every or row.name in options.names):
             continue
@@ -75,7 +74,7 @@ def push_rows(options: Options, rows: List[Row], present: Set[str], send: "tool_
             say(row, f"vault key {row.vault_key} not set yet -- skipped")
         elif options.dry:
             say(row, f"WOULD push from {row.vault_key}")
-        elif (code := push(send, env, vault, row)) != 0:
+        elif (code := push_one(row)) != 0:
             return code
         else:
             say(row, f"pushed from {row.vault_key}")
@@ -96,7 +95,7 @@ def main(argv: Sequence[str], runner: tool_process.Runner, env: Mapping[str, str
     if missing:
         print(f"{missing[0]} is not in {MAP}", file=sys.stderr)
         return 2
-    return push_rows(options, rows, set(vault.keys("movies")), runner, env, vault)
+    return push_rows(options, rows, set(vault.keys("movies")), lambda row: push(runner, env, vault, row))
 
 
 if __name__ == "__main__":

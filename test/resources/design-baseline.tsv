@@ -69,7 +69,7 @@ effect	infra/bin/fleet-ssh	2
 effect	infra/bin/fleet-ssh:files	5
 effect	infra/bin/flux_rotate_deploy_keys.py	3
 effect	infra/bin/nix_path.py	1
-effect	infra/bin/nix_path.py:files	3
+effect	infra/bin/nix_path.py:files	2
 effect	infra/bin/nix_stage_steps.py:files	2
 effect	infra/bin/nix_update_mongodb.py	1
 effect	infra/bin/nix_update_mongodb.py:network	4
@@ -388,10 +388,6 @@ mixed	infra/bin/backtest_run.py:_save	3
 mixed	infra/bin/backtest_run.py:_selection	6
 mixed	infra/bin/backtest_run.py:run_backtest	6
 mixed	infra/bin/check_steps.py:dashboard	3
-mixed	infra/bin/cloudflare_ci_edge_allow.py:apply	4
-mixed	infra/bin/cloudflare_ci_edge_allow.py:mint_key	3
-mixed	infra/bin/cloudflare_ci_edge_allow.py:run	4
-mixed	infra/bin/cloudflare_ci_edge_allow.py:vault_has_key	3
 mixed	infra/bin/deploy:_apply	5
 mixed	infra/bin/deploy:_closure_on_host	4
 mixed	infra/bin/deploy:_deploy_address	4
@@ -408,8 +404,6 @@ mixed	infra/bin/deploy:remote	3
 mixed	infra/bin/deploy:run	9
 mixed	infra/bin/deploy:same_flake_tree	5
 mixed	infra/bin/deploy:ssh_g_hostname	3
-mixed	infra/bin/fleet-ssh:install_ssh_config	4
-mixed	infra/bin/fleet-ssh:write_ssh_config	7
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.host_keys	4
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.list_old_keys	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.preflight	4
@@ -419,16 +413,12 @@ mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.remove_old_keys	4
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.secrets	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:Rotation.sources_are_on_github	3
 mixed	infra/bin/flux_rotate_deploy_keys.py:run	4
-mixed	infra/bin/nix_path.py:find_nix	9
-mixed	infra/bin/nix_path.py:put_nix_on_path	4
 mixed	infra/bin/nix_stage_steps.py:Steps.evaluate	4
 mixed	infra/bin/nix_stage_steps.py:Steps.stage	3
 mixed	infra/bin/nix_update_mongodb.py:_newest_on_docker_hub	3
 mixed	infra/bin/nix_update_mongodb.py:_tag_digest	4
 mixed	infra/bin/nix_update_mongodb.py:_verified_hash	3
 mixed	infra/bin/nix_update_mongodb.py:bump_mongodb	6
-mixed	infra/bin/push_gh_secrets.py:push_rows	7
-mixed	infra/bin/secrets_map.py:Vault.keys	3
 mixed	infra/bin/stage-nixos-closures:address_of	3
 mixed	infra/bin/stage-nixos-closures:configurations	5
 mixed	infra/bin/stage-nixos-closures:preflight	3
