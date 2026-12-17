@@ -95,11 +95,7 @@ object UnmatchedClustersCapture {
     val store     = new FamilyAnswerStore(docs, new MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z")))
     val families  = UnmatchedClusters.familiesOf(c.country)
     val sources   = LiveFamilySources.of(cache, c.country, families)
-    val tmdb  = new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)), language = c.country.language)
-    val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]]()
-    // a find answered once is that answer in every later round, as the file holds it: never asked anew and then failed
-    val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Option(finds.get(imdb)).fold(Try(tmdb.findByImdbId(imdb).map(_.id)).toOption
-      .fold[Answer[Option[TmdbId]]](Answer.Unknown) { found => finds.put(imdb, found); Answer.Known(found) })(Answer.Known(_))
+    val finds = new RecordedFinds(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)), language = c.country.language))
     val answers: Map[VoterFamily, FamilyAnswers] = families.map(f => f -> store.answers(f)).toMap
     val posterStore = new PosterAnswerStore(store, new MutableClock(java.time.Instant.parse("2026-10-04T00:00:00Z")))
     val posters     = CachedPosters.of(harness, c.country, posterCache)
@@ -107,7 +103,7 @@ object UnmatchedClustersCapture {
 
     // the records of the films the model leaned to and weighed best: what a take names, and what pooled facts read
     (decisions.flatMap(_.leaning.map(_.film)) ++ decisions.flatMap(_.trace.nodes.values.flatMap(_.candidate))).distinct.foreach(recording.film)
-    def agree() = UnmatchedClusters.agree(decisions, subset, recording, answers, store.version, tmdbOf, c.normalizer, posterStore,
+    def agree() = UnmatchedClusters.agree(decisions, subset, recording, answers, store.version, finds.answer, c.normalizer, posterStore,
       modules.wiring.AgreementWiring.identities(c.country.code), catalogue.answers,
         modules.wiring.AgreementWiring.listedOn(c.country.code))
     // a question its host never answers is given up on, kept in the fixture as unreachable, and asked again next capture
@@ -116,18 +112,39 @@ object UnmatchedClustersCapture {
     val (outcome, rounds) = (asked.outcome, asked.rounds)
     val filed = docs.get(TmdbKind.Family, docs.fetchedBefore(TmdbKind.Family, Long.MaxValue).map(_._1))
     val capture = UnmatchedClusters.Capture(c.country, subset, decisions, recording.queries.asScala.toMap, recording.films.asScala.toMap,
-      recording.details.asScala.toMap, recording.withDetail.asScala.toSet, filed, finds.asScala.toMap, recording.casts.asScala.toMap, asked.unreachable,
+      recording.details.asScala.toMap, recording.withDetail.asScala.toSet, filed, finds.found.asScala.toMap, recording.casts.asScala.toMap, asked.unreachable,
       // what the whole resolve read LIVE (an IMDb suggestion its recording lacked): the captured model decisions stand on
       // it, and a slice re-deciding them without it decides otherwise (identity-slice --faithfulness capture)
       c.liveAnswers(), recording.overviews.asScala.toMap, catalogue.unreachable)
+    val written = writeCapture(out, c, capture)
+
+    checkReplays(capture, written, outcome)
+    println(s"[${c.label}] captured ${subset.size} listings in ${decisions.size} clusters; ${capture.queries.size} queries, ${capture.films.size} films, " +
+      s"${filed.size} family answers after $rounds round(s), ${asked.unreachable.size} unreachable; takes ${UnmatchedClusters.takes(capture, outcome).size}")
+    readVenuePagesAhead(c, harness, lookups, whole, unmatched, listings)
+  }
+
+  /** Writes `capture` as the country's fixture, unless its recording's detail reads were refused: never such a capture, so the
+   *  run's PR keeps the checked-in one. The path written. */
+  private def writeCapture(out: Path, c: Corpus, capture: UnmatchedClusters.Capture): Path = {
     val written = out.resolve(s"${c.country.code}.json.gz")
-    // never a capture its recording's detail reads were refused for: unwritten, the run's PR keeps the checked-in one
     val refused = UnmatchedClusters.hostsMissingDetail(capture)
     check(refused.isEmpty, s"listings marked as having venue detail, none of their host's stored — the recording's detail reads " +
       s"were refused; re-record the corpus once the host answers (host -> listings): $refused")
     UnmatchedClusters.write(written, capture)
+    written
+  }
 
-    // the capture must replay to exactly what was captured
+  /** The TMDB finds of IMDb ids a capture asked: a find answered once is that answer in every later round, as the file holds it —
+   *  never asked anew and then failed. */
+  private final class RecordedFinds(tmdb: clients.TmdbClient) {
+    val found = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]]()
+    def answer(imdb: ImdbId): Answer[Option[TmdbId]] = Option(found.get(imdb)).fold(Try(tmdb.findByImdbId(imdb).map(_.id)).toOption
+      .fold[Answer[Option[TmdbId]]](Answer.Unknown) { result => found.put(imdb, result); Answer.Known(result) })(Answer.Known(_))
+  }
+
+  /** The capture must replay to exactly what was captured: no question asked it never answered, none still wanted, the same takes. */
+  private def checkReplays(capture: UnmatchedClusters.Capture, written: Path, outcome: UnmatchedClusters.Outcome): Unit = {
     val reread   = UnmatchedClusters.read(written)
     val replayed = UnmatchedClusters.replay(reread)
     val unasked  = UnmatchedClusters.unasked(reread, Question.families(replayed.stage.wanted))
@@ -150,11 +167,13 @@ object UnmatchedClustersCapture {
         s"unanswered on replay${moved.take(20).map(k => s"\n  captured ${was.get(k)}\n    decided ${decided(outcome, k)}" +
           s"\n  replayed ${now.get(k)}\n    decided ${decided(replayed, k)}").mkString}"
     })
-    println(s"[${c.label}] captured ${subset.size} listings in ${decisions.size} clusters; ${capture.queries.size} queries, ${capture.films.size} films, " +
-      s"${filed.size} family answers after $rounds round(s), ${asked.unreachable.size} unreachable; takes ${UnmatchedClusters.takes(capture, outcome).size}")
-    // the venue pages the recorded tree lacks of the captured listings and the model's pooled takes (`LiveGapLeaf.readAhead`)
-    // — the page, and every gap met that holds its detail beside it (`LiveGapLeaf.gapsOf`: by its page's slug or its
-    // catalogue id) — read live and kept, for the next run to answer; what reading every unread page would cost beside it
+  }
+
+  /** The venue pages the recorded tree lacks of the captured listings and the model's pooled takes (`LiveGapLeaf.readAhead`)
+   *  — the page, and every gap met that holds its detail beside it (`LiveGapLeaf.gapsOf`: by its page's slug or its
+   *  catalogue id) — read live and kept, for the next run to answer; what reading every unread page would cost beside it. */
+  private def readVenuePagesAhead(c: Corpus, harness: settings.HarnessConfiguration, lookups: Memo, whole: services.identity.measures.Resolution,
+                                  unmatched: Set[models.ListingKey], listings: Seq[Listing]): Unit = {
     val missed = c.missedKeys().collect { case key if key.startsWith("GET ") => key.drop(4) }
     def reads(ls: Seq[Listing]) = (ls.flatMap(_.page) ++ LiveGapLeaf.gapsOf(ls, missed)).distinct
     val unreadDetail = (l: Listing) => lookups.hasDetail(l) && lookups.unreadDetail(l)

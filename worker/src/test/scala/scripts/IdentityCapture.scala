@@ -434,30 +434,60 @@ object IdentityCapture {
   def capture(options: Options, env: Map[String, String], layout: Layout, effects: Effects, classpath: String,
               jvmopts: Seq[String], code: String, memoryGb: Long, out: String => Unit): Boolean = {
     val started = tools.Stopwatch.start()
-    val phases  = new tools.Collected[Phase]
-    def timed[A](name: String)(body: => A)(amount: A => Option[(Double, String)]): A = {
+    val run     = new CaptureRun(options, env, layout, effects, code, out)
+    out(s"[identity-capture] countries ${options.countries.mkString(" ")}; work in ${layout.work}${if (options.dryRun) "; DRY RUN" else ""}")
+    val plans    = run.plan()
+    val captures = plans.collect { case (Choice(cc, Mode.Capture, _), recorded, _) => cc -> recorded }
+    run.fetchRecordings(captures)
+    run.exportFamilies(captures)
+
+    // one JVM per country, the largest first, as many side by side as the budget holds
+    val budgeted = budget(options.parallel, plans.size, options.heap, memoryGb)
+    out(s"[identity-capture] ${budgeted.parallel} side by side (${options.heap} heap each, $memoryGb GB here); " +
+      s"${budgeted.perHost} live read(s) at once per host each")
+    val jvm = Seq("java") ++ jvmOptions(jvmopts, options.heap) ++ Seq("-cp", classpath)
+    val countriesStarted = tools.Stopwatch.start()
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(budgeted.parallel)
+    val results = try plans.map { case (choice, _, recording) => pool.submit(() => run.country(choice, recording, jvm, budgeted.perHost)) }.map(_.get) finally pool.shutdown()
+    val failed  = plans.zip(results).collect { case ((choice, _, _), (false, _)) => choice.cc }
+    val countriesWall = countriesStarted.seconds
+
+    if (!options.dryRun) {
+      out(report(run.phases.toSeq, started.seconds))
+      val summed = results.map(_._2).sum
+      out("  %s of country time in %s, %d side by side: %.1fx".formatLocal(java.util.Locale.ROOT, duration(summed), duration(countriesWall),
+        budgeted.parallel, summed / math.max(1e-9, countriesWall)))
+    }
+    if (failed.nonEmpty) out(s"[identity-capture] FAILED: ${failed.sorted.mkString(", ")} — the run exits non-zero")
+    failed.isEmpty
+  }
+
+  /** One run's countries over its effects: the phases it timed, and each step that reaches the layout, the recording or a JVM. */
+  private final class CaptureRun(options: Options, env: Map[String, String], layout: Layout, effects: Effects, code: String, out: String => Unit) {
+    val phases = new tools.Collected[Phase]
+    private val fixtures = Path.of(env.getOrElse("KINOWO_IDENTITY_UNMATCHED_CAPTURE", layout.fixtures.toString))
+
+    private def timed[A](name: String)(body: => A)(amount: A => Option[(Double, String)]): A = {
       val t0 = tools.Stopwatch.start(); val a = body
       phases += Phase(name, t0.seconds, amount(a)); a
     }
-    val cs = options.countries
-    out(s"[identity-capture] countries ${cs.mkString(" ")}; work in ${layout.work}${if (options.dryRun) "; DRY RUN" else ""}")
 
-    // 1. which recording each country's corpus would be, and with it capture or fill
-    val newest = if (managedCorpus(env) || managedTree(env)) timed("look up the newest recording")(effects.newestRecording())(_ => None) else None
-    val fixtures = Path.of(env.getOrElse("KINOWO_IDENTITY_UNMATCHED_CAPTURE", layout.fixtures.toString))
-    val plans = cs.map { cc =>
-      val present  = Some(layout.recorded(cc)).filter(Files.exists(_)).map(Files.readString(_).trim).filter(_.nonEmpty)
-      val recorded = if (managedCorpus(env)) currency(present, newest) else Keep(ownCorpus(env, cc).getOrElse(""), "the caller's own corpus")
-      val run      = recorded match { case Fetch(r, _) => Some(r); case Keep(r, _) => Some(r).filter(_.nonEmpty); case Missing(_) => None }
-      val stamped  = Some(fixtures.resolve(s"$cc.inputs")).filter(Files.exists(_)).flatMap(p => Inputs.parse(Files.readString(p)))
-      val choice   = choose(cc, Files.exists(fixtures.resolve(s"$cc.json.gz")), stamped, run.map(Inputs(_, code)), options.forced)
-      out(s"[identity-capture] $cc: ${choice.mode.toString.toUpperCase(java.util.Locale.ROOT)} — ${choice.why}")
-      (choice, recorded, run)
+    /** Which recording each country's corpus would be, and with it capture or fill. */
+    def plan(): Seq[(Choice, Currency, Option[String])] = {
+      val newest = if (managedCorpus(env) || managedTree(env)) timed("look up the newest recording")(effects.newestRecording())(_ => None) else None
+      options.countries.map { cc =>
+        val present  = Some(layout.recorded(cc)).filter(Files.exists(_)).map(Files.readString(_).trim).filter(_.nonEmpty)
+        val recorded = if (managedCorpus(env)) currency(present, newest) else Keep(ownCorpus(env, cc).getOrElse(""), "the caller's own corpus")
+        val run      = recorded match { case Fetch(r, _) => Some(r); case Keep(r, _) => Some(r).filter(_.nonEmpty); case Missing(_) => None }
+        val stamped  = Some(fixtures.resolve(s"$cc.inputs")).filter(Files.exists(_)).flatMap(p => Inputs.parse(Files.readString(p)))
+        val choice   = choose(cc, Files.exists(fixtures.resolve(s"$cc.json.gz")), stamped, run.map(Inputs(_, code)), options.forced)
+        out(s"[identity-capture] $cc: ${choice.mode.toString.toUpperCase(java.util.Locale.ROOT)} — ${choice.why}")
+        (choice, recorded, run)
+      }
     }
-    val captures = plans.collect { case (Choice(cc, Mode.Capture, _), recorded, _) => cc -> recorded }
 
-    // 2. the recording, for the captures: corpus and tree, fetched only when not already the newest
-    captures.foreach {
+    /** The recording, for the captures: corpus and tree, fetched only when not already the newest. */
+    def fetchRecordings(captures: Seq[(String, Currency)]): Unit = captures.foreach {
       case (cc, Keep(run, why)) if run.nonEmpty => out(s"[identity-capture] $cc: keeping recording $run — $why")
       case (cc, Keep(_, why))                   => out(s"[identity-capture] $cc: $why")
       case (cc, Missing(why))                   => out(s"[identity-capture] $cc: $why")
@@ -468,24 +498,21 @@ object IdentityCapture {
         if (!options.dryRun) { Files.createDirectories(layout.work); Files.writeString(layout.recorded(cc), run) }
     }
 
-    // 3. prod's family answers, read-only, for the captures, unless the caller handed a seed of their own
-    if (!env.contains("KINOWO_IDENTITY_FAMILY_SEED"))
-      captures.map((cc, _) => database(cc)).distinct.foreach { db =>
-        timed(s"export $db family answers")(effects.exportFamilies(db, layout.families))(n => Some(n.toDouble -> "docs"))
-      }
+    /** Prod's family answers, read-only, for the captures, unless the caller handed a seed of their own. */
+    def exportFamilies(captures: Seq[(String, Currency)]): Unit =
+      if (!env.contains("KINOWO_IDENTITY_FAMILY_SEED"))
+        captures.map((cc, _) => database(cc)).distinct.foreach { db =>
+          timed(s"export $db family answers")(effects.exportFamilies(db, layout.families))(n => Some(n.toDouble -> "docs"))
+        }
 
-    // 4. one JVM per country, the largest first, as many side by side as the budget holds
-    val plan = budget(options.parallel, plans.size, options.heap, memoryGb)
-    out(s"[identity-capture] ${plan.parallel} side by side (${options.heap} heap each, $memoryGb GB here); " +
-      s"${plan.perHost} live read(s) at once per host each")
-    val jvm = Seq("java") ++ jvmOptions(jvmopts, options.heap) ++ Seq("-cp", classpath)
-    def one(choice: Choice, run: Option[String]): (Boolean, Double) = {
+    /** One country's JVM, again while a capture reads venue pages: whether it did its job, and how long it took. */
+    def country(choice: Choice, recording: Option[String], jvm: Seq[String], perHost: Int): (Boolean, Double) = {
       val Choice(cc, mode, _) = choice
       val verb = mode.toString.toLowerCase(java.util.Locale.ROOT)
       def job(again: Boolean, n: Int) = mode match {
-        case Mode.Capture => Job(cc, (jvm :+ CaptureTool) ++ captureArguments(cc, env, layout), environment(cc, mode, env, plan.perHost),
+        case Mode.Capture => Job(cc, (jvm :+ CaptureTool) ++ captureArguments(cc, env, layout), environment(cc, mode, env, perHost),
           layout.logs.resolve(if (!again) s"$cc-capture.log" else if (n == 1) s"$cc-capture-again.log" else s"$cc-capture-again-$n.log"))
-        case Mode.Fill    => Job(cc, (jvm :+ FillTool) ++ fillArguments(cc, env, layout), environment(cc, mode, env, plan.perHost),
+        case Mode.Fill    => Job(cc, (jvm :+ FillTool) ++ fillArguments(cc, env, layout), environment(cc, mode, env, perHost),
           layout.logs.resolve(s"$cc-fill.log"))
       }
       def attempt(again: Boolean, n: Int): (Job, Ran) = {
@@ -512,24 +539,10 @@ object IdentityCapture {
       if (failed.isEmpty) {
         ran.log.filter(l => l.contains(s"[full-$cc]") || l.contains(s"[$cc]")).foreach(l => out(s"  $l"))
         // a capture's decisions are now those of this recording under this code: what the next run compares with
-        if (mode == Mode.Capture && !options.dryRun) run.foreach(r => Files.writeString(fixtures.resolve(s"$cc.inputs"), Inputs(r, code).render))
+        if (mode == Mode.Capture && !options.dryRun) recording.foreach(r => Files.writeString(fixtures.resolve(s"$cc.inputs"), Inputs(r, code).render))
       }
       (failed.isEmpty, t0.seconds)
     }
-    val countriesStarted = tools.Stopwatch.start()
-    val pool = java.util.concurrent.Executors.newFixedThreadPool(plan.parallel)
-    val results = try plans.map { case (choice, _, run) => pool.submit(() => one(choice, run)) }.map(_.get) finally pool.shutdown()
-    val failed  = plans.zip(results).collect { case ((choice, _, _), (false, _)) => choice.cc }
-    val countriesWall = countriesStarted.seconds
-
-    if (!options.dryRun) {
-      out(report(phases.toSeq, started.seconds))
-      val summed = results.map(_._2).sum
-      out("  %s of country time in %s, %d side by side: %.1fx".formatLocal(java.util.Locale.ROOT, duration(summed), duration(countriesWall),
-        plan.parallel, summed / math.max(1e-9, countriesWall)))
-    }
-    if (failed.nonEmpty) out(s"[identity-capture] FAILED: ${failed.sorted.mkString(", ")} — the run exits non-zero")
-    failed.isEmpty
   }
 
   /** The caller's own corpus (`KINOWO_IDENTITY_CORPUS_DIR`), named by its content's hash for the fixture's stamp. */
