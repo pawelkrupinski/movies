@@ -187,16 +187,19 @@ class QualityMetricsTest(unittest.TestCase):
                          {a["key"]: a["value"]["stringValue"] for a in metrics[qm.ROWS][0]["attributes"]})
 
     def test_this_checkouts_baselines_read_back_row_for_row(self) -> None:
-        totals = qm.snapshot(qm.MOVIES, qm.shell_py_progress.Tree(ROOT, "HEAD"))
+        tree = qm.shell_py_progress.Tree(ROOT, "HEAD")
+        totals = qm.snapshot(qm.MOVIES, tree)
+        paths = [baseline.path for baseline in qm.MOVIES.baselines]
+        texts = tree.texts(paths)
+        # Every baseline is there and was read (each opens with its header or limits): the rows themselves may fall to 0.
+        self.assertEqual([], [path for path in paths if not texts.get(path, "").strip()], "baselines missing or empty")
         oracle: Dict[tuple, int] = {}
         for baseline in (b for b in qm.MOVIES.baselines if b.language):
-            text = qm.shell_py_progress.Tree(ROOT, "HEAD").texts([baseline.path]).get(baseline.path, "")
-            for line in text.splitlines():
+            for line in texts[baseline.path].splitlines():
                 kind = line.split("\t")[0]
                 if not line.startswith("#") and line.count("\t") == 2 and kind not in qm.SKIPPED_KINDS:
                     key = (baseline.family, baseline.language, kind)
                     oracle[key] = oracle.get(key, 0) + 1
-        self.assertGreater(sum(oracle.values()), 100)
         for key, count in oracle.items():
             self.assertEqual(count, totals[key][0], key)
 
