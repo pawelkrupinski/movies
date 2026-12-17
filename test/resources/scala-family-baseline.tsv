@@ -37,7 +37,6 @@ family	services.identity.CorpusContext	0
 family	services.identity.FilmDatabase	0
 family	services.identity.IdentityTraceSink	0
 family	services.identity.ListingReadiness	0
-family	services.identity.VenuePages	2
 family	services.identity.agreement.AgreementVerdicts	0
 family	services.identity.agreement.FamilyAnswers	0
 family	services.identity.agreement.FamilyResolveKeys.ResolveKey	0
@@ -66,7 +65,6 @@ family	services.tasks.TaskWork	0
 family	services.titles.TitleForms	0
 family	services.tmdb.IdentityHistory	0
 family	services.tmdb.TmdbDocumentRetention	0
-family	services.tmdb.TmdbDocuments	8
 family	services.users.UserLookup	0
 family	services.users.UserStateRepository	0
 family	services.venuepages.VenuePageStore	0
@@ -77,5 +75,3 @@ family	tools.ServedPageSuite	0
 family	tools.StampedRows	0
 family	tools.Stoppable	0
 family	tools.TickRecorder	0
-family-bypass	services.identity.VenuePages	2
-family-bypass	services.tmdb.TmdbDocuments	2
