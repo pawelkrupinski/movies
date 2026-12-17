@@ -217,9 +217,8 @@ effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:files	9
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
 effect	scripts/lib/identity_tooling/identity_measure_refs.py:files	2
 effect	scripts/lib/identity_tooling/identity_what_if_record.py	1
-effect	scripts/lib/mobile/store_screenshots_common.py	2
-effect	scripts/lib/mobile/store_screenshots_common.py:files	13
-effect	scripts/lib/mobile/store_screenshots_common.py:network	1
+effect	scripts/lib/mobile/store_screenshots_common.py	1
+effect	scripts/lib/mobile/store_screenshots_common.py:files	9
 effect	scripts/lib/mobile/store_screenshots_fixture.py:files	4
 effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
@@ -738,15 +737,6 @@ mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.files
 mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.lines	4
 mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:changes_between	6
 mixed	scripts/lib/identity_tooling/identity_what_if_record.py:record_verdict	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:Store.destination	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:city_area_count	5
-mixed	scripts/lib/mobile/store_screenshots_common.py:city_slug	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:get	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:open_preview	3
-mixed	scripts/lib/mobile/store_screenshots_common.py:preview_all	4
-mixed	scripts/lib/mobile/store_screenshots_common.py:rank_cities	3
-mixed	scripts/lib/mobile/store_screenshots_common.py:rank_cities.count	3
-mixed	scripts/lib/mobile/store_screenshots_common.py:run_worker	6
 mixed	scripts/lib/mobile/store_screenshots_fixture.py:copy_layout	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.answers	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.ensure	5

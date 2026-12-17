@@ -151,6 +151,8 @@ adapter	py	scripts/tool_conventions_cli.py	files env
 adapter	py	scripts/identity_tools_cli.py	process env files
 adapter	py	scripts/lib/harness/cli_harness.py	process env clock
 adapter	py	scripts/lib/processes/machine.py	process env clock files
+# the store-screenshot drivers' edge: the network, the disk, the clock and macOS's `open` their shared engine decides over
+adapter	py	scripts/lib/mobile/store_edge.py	process env clock files network
 adapter	js	web/src/main/assets/js/shared/clock.js	clock
 adapter	js	web/src/main/assets/js/shared/local-store.js	storage
 adapter	js	web/src/main/assets/js/shared/network.js	network

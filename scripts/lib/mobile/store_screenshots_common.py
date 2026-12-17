@@ -9,21 +9,20 @@ pause (a wait loop counts its nominal seconds, so it stays bounded without them)
 from __future__ import annotations
 
 import concurrent.futures
-import json
 import math
 import os
 import re
 import shutil
 import signal
-import subprocess
 import sys
 import tempfile
-import time
 import unicodedata
-import urllib.request
 from dataclasses import dataclass, field
 from types import FrameType
-from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, TextIO, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, TextIO, Tuple
+
+from mobile.store_edge import Edge as Edge, after_highest as after_highest, existing as existing  # noqa: F401
+from mobile.store_edge import make_directory as make_directory, naps as naps, next_shot_number as next_shot_number
 
 # ── countries ─────────────────────────────────────────────────────────────────
 # Every country the apps carry: the one place a new country is added. A country is one deployment + one store locale
@@ -121,16 +120,6 @@ def noise_tail(path: str) -> str:
         return ""
 
 
-def make_directory(path: str) -> str:
-    os.makedirs(path, exist_ok=True)
-    return path
-
-
-def naps(env: Mapping[str, str], seconds: float) -> None:
-    if env.get("STORE_NAPS", "1") != "0":
-        time.sleep(seconds)
-
-
 def positive(text: str) -> Optional[int]:
     """`text` as a whole number of at least 1, else None (the shell's `[ "$n" -ge 1 ] 2>/dev/null`)."""
     return int(text) if re.fullmatch(r"\s*[+-]?[0-9]+\s*", text) and int(text) >= 1 else None
@@ -213,6 +202,7 @@ class Store:
     env: Mapping[str, str]
     output: Output
     listings: str
+    edge: Edge
     shot_class: str = "phone-screenshots"
     shots_per_city: int = 4
     countries: List[str] = field(default_factory=lambda: list(ALL_COUNTRIES))
@@ -232,27 +222,12 @@ class Store:
         country = LOCALE_COUNTRY.get(locale)
         if not country:
             raise self.output.die(f"unknown locale '{locale}' (use en-GB | pl-PL | de-DE)")
-        dest = make_directory(outdir or self.candidates_dir(locale))
-        return country, dest, first or next_shot_number(dest)
+        dest = self.edge.make_directory(outdir or self.candidates_dir(locale))
+        return country, dest, first or self.edge.next_shot_number(dest)
 
     def baselines(self) -> Dict[str, int]:
         """Where each locale's candidates dir ENDS before a run, so the closing Preview shows only this run's."""
         return {COUNTRY[c].locale: next_shot_number(self.candidates_dir(COUNTRY[c].locale)) for c in self.countries}
-
-
-def next_shot_number(directory: str) -> int:
-    """One past the highest N.png in `directory` (numerically: 10 after 9, 008 as eight), or 1: runs APPEND."""
-    try:
-        names = os.listdir(directory)
-    except OSError:
-        return 1
-    return after_highest(names)
-
-
-def after_highest(names: Sequence[str]) -> int:
-    """One past the highest N.png among `names`, or 1."""
-    numbers = [int(n[:-4]) for n in names if n.endswith(".png") and re.fullmatch(r"[0-9]+", n[:-4])]
-    return max(numbers, default=0) + 1
 
 
 # ── work splitting ────────────────────────────────────────────────────────────
@@ -268,24 +243,19 @@ def effective_k(requested: str, most: int) -> int:
 
 
 # ── the backend ───────────────────────────────────────────────────────────────
-def fetch_json(url: str, timeout: float) -> object:
-    with urllib.request.urlopen(url, timeout=timeout) as response:
-        return json.loads(response.read())
-
-
-def get(env: Mapping[str, str], url: str, timeout: float = 30, tries: int = 1) -> object:
+def get(edge: Edge, url: str, timeout: float = 30, tries: int = 1) -> object:
     for attempt in range(tries):
         try:
-            return fetch_json(url, timeout)
+            return edge.fetch_json(url, timeout)
         except Exception:
             if attempt == tries - 1:
                 raise
-            naps(env, 1.5)
+            edge.nap(1.5)
     raise AssertionError("unreachable")
 
 
-def catalog(env: Mapping[str, str], base: str, tries: int = 1) -> List[Dict[str, str]]:
-    answer = get(env, f"{base}/api/catalog", tries=tries)
+def catalog(edge: Edge, base: str, tries: int = 1) -> List[Dict[str, str]]:
+    answer = get(edge, f"{base}/api/catalog", tries=tries)
     assert isinstance(answer, dict)
     return list(answer["cities"])  # type: ignore[arg-type]
 
@@ -296,11 +266,11 @@ def rank_cities(store: Store, country: str, n: int, offset: int = 1) -> Tuple[in
     base = country_base(store.env, country)
     if not base:
         raise store.output.die(f"unknown country '{country}' (use pl | uk | de | us | es)")
-    cities = [c for c in catalog(store.env, base, tries=3) if c.get("country") == country]
+    cities = [c for c in catalog(store.edge, base, tries=3) if c.get("country") == country]
 
     def count(city: Dict[str, str]) -> Tuple[int, str, str]:
         try:
-            films = get(store.env, f"{base}/{city['slug']}/api/repertoire", tries=3)
+            films = get(store.edge, f"{base}/{city['slug']}/api/repertoire", tries=3)
             total = len(films) if isinstance(films, list) else len(films.get("films", []))  # type: ignore[union-attr]
             return (total, city["slug"], city["name"])
         except Exception:
@@ -311,23 +281,23 @@ def rank_cities(store: Store, country: str, n: int, offset: int = 1) -> Tuple[in
     return len(cities), rows[offset - 1:offset - 1 + n]
 
 
-def city_slug(env: Mapping[str, str], country: str, city: str) -> str:
+def city_slug(edge: Edge, country: str, city: str) -> str:
     """The slug of whatever the caller typed (name or slug, diacritics or not), or "" when it is not in the catalog
     or the catalog is unreachable."""
     want = fold(city)
     try:
-        cities = catalog(env, country_base(env, country))
+        cities = catalog(edge, country_base(edge.env, country))
     except Exception:
         return ""
     return next((c["slug"] for c in cities if want in (fold(c["name"]), fold(c["slug"]))), "")
 
 
-def city_area_count(env: Mapping[str, str], country: str, city: str) -> int:
+def city_area_count(edge: Edge, country: str, city: str) -> int:
     """How many AREAS the app offers for this city (non-zero: a SPLIT city, which opens a first-visit area picker),
     from `/<slug>/api/cinemas`; -1 when the lookup fails, which callers read as "might be split"."""
-    slug = city_slug(env, country, city)
+    slug = city_slug(edge, country, city)
     try:
-        answer = get(env, f"{country_base(env, country)}/{slug}/api/cinemas") if slug else None
+        answer = get(edge, f"{country_base(edge.env, country)}/{slug}/api/cinemas") if slug else None
     except Exception:
         return -1
     if not isinstance(answer, dict):
@@ -380,13 +350,10 @@ def preview_all(store: Store, before: Mapping[str, int], open_preview: Callable[
     for country in store.countries:
         locale = COUNTRY[country].locale
         dest = store.candidates_dir(locale)
-        shots += existing(f"{dest}/{number:03d}.png" for number in range(before.get(locale, 1), next_shot_number(dest)))
+        shots += store.edge.existing(f"{dest}/{number:03d}.png"
+                                    for number in range(before.get(locale, 1), store.edge.next_shot_number(dest)))
     if shots:
         open_preview(shots)
-
-
-def existing(paths: Iterable[str]) -> List[str]:
-    return list(filter(os.path.isfile, paths))
 
 
 def country_top(store: Store, args: Sequence[str], all_top: Callable[[Sequence[str]], None]) -> None:
@@ -416,7 +383,7 @@ def run_worker(store: Store, w: int, k: int, n: int, offset: int, capture: Calla
         locale = COUNTRY[country].locale
         dest = store.candidates_dir(locale)
         names = [name for _, _, name in ranked(store, country, n, offset) if name]
-        make_directory(dest)
+        store.edge.make_directory(dest)
         failed: List[str] = []
         for name in names:
             try:
@@ -455,19 +422,10 @@ def capture_args(args: Sequence[str]) -> Tuple[str, str, str, int]:
     return locale, term, outdir, int(first) if first.isdigit() else 0
 
 
-def open_preview(env: Mapping[str, str], noise: str, shots: Sequence[str]) -> None:
+def open_preview(edge: Edge, noise: str, shots: Sequence[str]) -> None:
     """The shots opened in Preview (macOS), when there is an `open` to do it."""
-    if shots and has_opener(env):
-        run_opener(env, noise, shots)
-
-
-def has_opener(env: Mapping[str, str]) -> bool:
-    return shutil.which("open", path=env.get("PATH")) is not None
-
-
-def run_opener(env: Mapping[str, str], noise: str, shots: Sequence[str]) -> None:
-    with open(noise, "ab") as out:
-        subprocess.call(["open", "-a", "Preview", *shots], stdout=out, stderr=out, stdin=subprocess.DEVNULL, env=dict(env))
+    if shots and edge.has_opener():
+        edge.run_opener(noise, shots)
 
 
 def _ended_by(signum: int, _frame: Optional[FrameType]) -> None:
