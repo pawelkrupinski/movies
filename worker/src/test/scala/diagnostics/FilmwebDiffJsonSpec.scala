@@ -6,6 +6,7 @@ import play.api.libs.json._
 
 import java.time.LocalDateTime
 import services.cinemas.pl.FilmwebCinemaId
+import tools.ThePoint.thePoint
 
 /** Pins the deterministic JSON `FilmwebDiff` writes as its third output: cinemas
  *  sorted by (city, cinema), per-film discrepancies sorted by title with SORTED
@@ -55,25 +56,31 @@ class FilmwebDiffJsonSpec extends AnyFlatSpec with Matchers {
 
   "render" should "produce valid JSON with the documented top-level shape" in {
     val js = render(results, meta)
-    (js \ "meta" \ "date").as[String]        shouldBe "2026-06-06"
-    (js \ "meta" \ "generatedAt").as[String] shouldBe "2026-06-06T19:12:00Z"
-    (js \ "meta" \ "windowDays").as[Int]     shouldBe 3
-    (js \ "meta" \ "commit").as[String]      shouldBe "abc123"
-    // round-trips through a parser → it really is valid JSON
-    Json.parse(Json.stringify(js)) shouldBe js
+    thePoint {
+      (js \ "meta" \ "date").as[String]        shouldBe "2026-06-06"
+      (js \ "meta" \ "generatedAt").as[String] shouldBe "2026-06-06T19:12:00Z"
+      (js \ "meta" \ "windowDays").as[Int]     shouldBe 3
+      (js \ "meta" \ "commit").as[String]      shouldBe "abc123"
+      // round-trips through a parser → it really is valid JSON
+      Json.parse(Json.stringify(js)) shouldBe js
+    }
   }
 
   it should "sort cinemas by (city, cinema)" in {
     val cinemas = (render(results, meta) \ "cinemas").as[JsArray].value
-    cinemas.map(c => (c \ "city").as[String] -> (c \ "cinema").as[String]) shouldBe Seq(
-      "krakow"   -> "Cinema City Kazimierz",
-      "krakow"   -> "Kino Muzeum",
-      "warszawa" -> "Kino Luna"
-    )
+    thePoint {
+      cinemas.map(c => (c \ "city").as[String] -> (c \ "cinema").as[String]) shouldBe Seq(
+        "krakow"   -> "Cinema City Kazimierz",
+        "krakow"   -> "Kino Muzeum",
+        "warszawa" -> "Kino Luna"
+      )
+    }
   }
 
   it should "write a null windowDays for a run with no window end" in {
-    (render(results, meta.copy(windowDays = None)) \ "meta" \ "windowDays").get shouldBe JsNull
+    thePoint {
+      (render(results, meta.copy(windowDays = None)) \ "meta" \ "windowDays").get shouldBe JsNull
+    }
   }
 
   it should "list a differing film in discrepancies with SORTED ISO times, and omit exact-match films" in {
@@ -83,40 +90,50 @@ class FilmwebDiffJsonSpec extends AnyFlatSpec with Matchers {
     disc.map(d => (d \ "film").as[String]) shouldBe Seq("diabel ubiera sie u prady 2")
 
     val d = disc.head
-    (d \ "ours").as[Int]   shouldBe 3
-    (d \ "fw").as[Int]     shouldBe 3
-    (d \ "shared").as[Int] shouldBe 1 // only 14:00 is shared
-    (d \ "oursOnly").as[Seq[String]] shouldBe Seq("2026-06-06T21:50", "2026-06-07T21:50")
-    (d \ "fwOnly").as[Seq[String]]   shouldBe Seq("2026-06-06T18:30", "2026-06-06T21:30")
+    thePoint {
+      (d \ "ours").as[Int]   shouldBe 3
+      (d \ "fw").as[Int]     shouldBe 3
+      (d \ "shared").as[Int] shouldBe 1 // only 14:00 is shared
+      (d \ "oursOnly").as[Seq[String]] shouldBe Seq("2026-06-06T21:50", "2026-06-07T21:50")
+      (d \ "fwOnly").as[Seq[String]]   shouldBe Seq("2026-06-06T18:30", "2026-06-06T21:30")
+    }
   }
 
   it should "give an all-identical cinema an empty discrepancies array" in {
-    (cinemaNamed("Kino Luna") \ "discrepancies").as[JsArray].value shouldBe empty
+    thePoint {
+      (cinemaNamed("Kino Luna") \ "discrepancies").as[JsArray].value shouldBe empty
+    }
   }
 
   it should "include a NO_FILMWEB_ID cinema with null id, zero counts, empty discrepancies" in {
     val m = cinemaNamed("Kino Muzeum")
-    (m \ "filmwebId").asOpt[Int]   shouldBe None
-    (m \ "filmwebId").get          shouldBe JsNull
-    (m \ "ours").as[Int]           shouldBe 0
-    (m \ "fw").as[Int]             shouldBe 0
-    (m \ "verdict").as[String]     shouldBe "NO_FILMWEB_ID"
-    (m \ "discrepancies").as[JsArray].value shouldBe empty
+    thePoint {
+      (m \ "filmwebId").asOpt[Int]   shouldBe None
+      (m \ "filmwebId").get          shouldBe JsNull
+      (m \ "ours").as[Int]           shouldBe 0
+      (m \ "fw").as[Int]             shouldBe 0
+      (m \ "verdict").as[String]     shouldBe "NO_FILMWEB_ID"
+      (m \ "discrepancies").as[JsArray].value shouldBe empty
+    }
   }
 
   it should "derive summary counts from the per-cinema verdicts" in {
     val s = render(results, meta) \ "summary"
-    (s \ "cinemas").as[Int]     shouldBe 3
-    (s \ "same").as[Int]        shouldBe 1
-    (s \ "bothDiffer").as[Int]  shouldBe 1
-    (s \ "noFilmwebId").as[Int] shouldBe 1
-    (s \ "oursExtra").as[Int]   shouldBe 0
-    (s \ "fwExtra").as[Int]     shouldBe 0
-    (s \ "fetchFailed").as[Int] shouldBe 0
+    thePoint {
+      (s \ "cinemas").as[Int]     shouldBe 3
+      (s \ "same").as[Int]        shouldBe 1
+      (s \ "bothDiffer").as[Int]  shouldBe 1
+      (s \ "noFilmwebId").as[Int] shouldBe 1
+      (s \ "oursExtra").as[Int]   shouldBe 0
+      (s \ "fwExtra").as[Int]     shouldBe 0
+      (s \ "fetchFailed").as[Int] shouldBe 0
+    }
   }
 
   it should "be deterministic — identical input renders byte-identical output regardless of cinema order" in {
-    Json.stringify(render(results, meta)) shouldBe Json.stringify(render(results.reverse, meta))
+    thePoint {
+      Json.stringify(render(results, meta)) shouldBe Json.stringify(render(results.reverse, meta))
+    }
   }
 
   private def cinemaNamed(name: String): JsValue =

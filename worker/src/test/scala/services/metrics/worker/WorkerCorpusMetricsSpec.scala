@@ -10,6 +10,7 @@ import org.scalatest.prop.TableDrivenPropertyChecks.*
 
 import java.time.{Clock, LocalDateTime, ZoneId, ZoneOffset}
 import services.metrics.worker.WorkerCorpusMetrics.Subset
+import tools.ThePoint.thePoint
 
 /**
  * Locks the corpus census the worker exposes for the Grafana "corpus coverage"
@@ -64,20 +65,24 @@ class WorkerCorpusMetricsSpec extends AnyFlatSpec with Matchers {
         models.KinoApollo -> models.SourceData(title = Some("Lalka"), runtimeMinutes = Some(147))))
 
     val c = counts(Seq(misresolved, corroborated))
-    c(Subset.Misresolved) shouldBe 1
-    c(Subset.Total) shouldBe 2
+    thePoint {
+      c(Subset.Misresolved) shouldBe 1
+      c(Subset.Total) shouldBe 2
+    }
   }
 
   it should "tally each subset independently" in {
     val c = counts(corpus)
-    c(Subset.Total)         shouldBe 5
-    c(Subset.WithTmdbId)    shouldBe 3
-    c(Subset.WithImdbId)    shouldBe 2
-    c(Subset.ImdbRating)    shouldBe 1
-    c(Subset.RtRating)      shouldBe 1
-    c(Subset.McRating)      shouldBe 1
-    c(Subset.FwRating)      shouldBe 1
-    c(Subset.WithAnyRating) shouldBe 3 // three records carry at least one of imdb/rt/mc/fw
+    thePoint {
+      c(Subset.Total)         shouldBe 5
+      c(Subset.WithTmdbId)    shouldBe 3
+      c(Subset.WithImdbId)    shouldBe 2
+      c(Subset.ImdbRating)    shouldBe 1
+      c(Subset.RtRating)      shouldBe 1
+      c(Subset.McRating)      shouldBe 1
+      c(Subset.FwRating)      shouldBe 1
+      c(Subset.WithAnyRating) shouldBe 3 // three records carry at least one of imdb/rt/mc/fw
+    }
   }
 
   // The OUTCOME half of `misresolved`, and the half that used to be silent: the sweep
@@ -93,8 +98,10 @@ class WorkerCorpusMetricsSpec extends AnyFlatSpec with Matchers {
     val playedOut  = MovieRecord(data = Map[models.Source, models.SourceData](models.KinoApollo -> slot(past)))
 
     val c = counts(Seq(invisible, resolved, playedOut))
-    c(Subset.UnresolvedWithShowtimes) shouldBe 1
-    c(Subset.Total) shouldBe 3
+    thePoint {
+      c(Subset.UnresolvedWithShowtimes) shouldBe 1
+      c(Subset.Total) shouldBe 3
+    }
   }
 
   // A showtime is the venue's wall clock. Judged in the pod's zone (UTC) a Los Angeles
@@ -125,11 +132,13 @@ class WorkerCorpusMetricsSpec extends AnyFlatSpec with Matchers {
   )
 
   it should "judge each slot's showtimes in its own venue's zone, across DST changes" in {
-    forAll(venueLocal) { (zone, nowUtc, showtime, screening) =>
-      val at      = Clock.fixed(java.time.Instant.parse(nowUtc), ZoneOffset.UTC)
-      val record  = MovieRecord(data = Map[models.Source, models.SourceData](cinemaIn(zone) -> slot(LocalDateTime.parse(showtime))))
-      withClue(s"$zone at $nowUtc, show $showtime: ") {
-        counts(Seq(record), at)(Subset.UnresolvedWithShowtimes) shouldBe (if (screening) 1 else 0)
+    thePoint {
+      forAll(venueLocal) { (zone, nowUtc, showtime, screening) =>
+        val at      = Clock.fixed(java.time.Instant.parse(nowUtc), ZoneOffset.UTC)
+        val record  = MovieRecord(data = Map[models.Source, models.SourceData](cinemaIn(zone) -> slot(LocalDateTime.parse(showtime))))
+        withClue(s"$zone at $nowUtc, show $showtime: ") {
+          counts(Seq(record), at)(Subset.UnresolvedWithShowtimes) shouldBe (if (screening) 1 else 0)
+        }
       }
     }
   }
@@ -138,13 +147,17 @@ class WorkerCorpusMetricsSpec extends AnyFlatSpec with Matchers {
     val registry = new PrometheusRegistry()
     val invisible = MovieRecord(data = Map[models.Source, models.SourceData](models.KinoApollo -> slot(tomorrow)))
 
-    publish(registry, Seq(invisible, ready(models.KinoApollo, 1, tomorrow)))
+    thePoint {
+      publish(registry, Seq(invisible, ready(models.KinoApollo, 1, tomorrow)))
 
-    gauge(render(registry), Subset.UnresolvedWithShowtimes) shouldBe Some(1.0)
+      gauge(render(registry), Subset.UnresolvedWithShowtimes) shouldBe Some(1.0)
+    }
   }
 
   "an empty corpus" should "count zero everywhere" in {
-    counts(Nil).values.toSet shouldBe Set(0)
+    thePoint {
+      counts(Nil).values.toSet shouldBe Set(0)
+    }
   }
 
   "The corpus census's publish" should "publish every subset onto the shared registry" in {
@@ -153,14 +166,16 @@ class WorkerCorpusMetricsSpec extends AnyFlatSpec with Matchers {
     publish(registry, corpus)
     val text = render(registry)
 
-    gauge(text, Subset.Total)         shouldBe Some(5.0)
-    gauge(text, Subset.WithTmdbId)    shouldBe Some(3.0)
-    gauge(text, Subset.WithImdbId)    shouldBe Some(2.0)
-    gauge(text, Subset.WithAnyRating) shouldBe Some(3.0)
-    gauge(text, Subset.ImdbRating)    shouldBe Some(1.0)
-    gauge(text, Subset.RtRating)      shouldBe Some(1.0)
-    gauge(text, Subset.McRating)      shouldBe Some(1.0)
-    gauge(text, Subset.FwRating)      shouldBe Some(1.0)
+    thePoint {
+      gauge(text, Subset.Total)         shouldBe Some(5.0)
+      gauge(text, Subset.WithTmdbId)    shouldBe Some(3.0)
+      gauge(text, Subset.WithImdbId)    shouldBe Some(2.0)
+      gauge(text, Subset.WithAnyRating) shouldBe Some(3.0)
+      gauge(text, Subset.ImdbRating)    shouldBe Some(1.0)
+      gauge(text, Subset.RtRating)      shouldBe Some(1.0)
+      gauge(text, Subset.McRating)      shouldBe Some(1.0)
+      gauge(text, Subset.FwRating)      shouldBe Some(1.0)
+    }
   }
 
   // A 0 here is not "no data yet", it is "the corpus is empty": every worker restart on
@@ -172,6 +187,8 @@ class WorkerCorpusMetricsSpec extends AnyFlatSpec with Matchers {
     censusOver(cacheOver(repositoryOf(rows(corpus)*)), registry) // constructed, not yet published
     val text = render(registry)
 
-    Subset.all.foreach(s => gauge(text, s) shouldBe None)
+    thePoint {
+      Subset.all.foreach(s => gauge(text, s) shouldBe None)
+    }
   }
 }

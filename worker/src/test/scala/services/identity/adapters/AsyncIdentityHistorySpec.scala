@@ -15,6 +15,8 @@ import java.util.concurrent.atomic.AtomicLong
 import scala.concurrent.duration._
 import services.identity.vocabulary.ObservationReads
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 /** The history never holds its callers ([[AsyncIdentityHistory]]): with its store blocked outright — Mongo stalled — the
  *  model's drains and the TMDB store's filings go on and finish all the same, a full queue drops and counts, and
@@ -46,7 +48,9 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     store.written.all shouldBe empty
     store.open.countDown()
     history.stopWithin(10.seconds)
-    store.written.all.map(_.id) shouldBe (1 to 11).map(i => s"u$i")
+    thePoint {
+      store.written.all.map(_.id) shouldBe (1 to 11).map(i => s"u$i")
+    }
   }
 
   /** A history whose writer is inside its first insert on `store`, which never answers. */
@@ -65,7 +69,9 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     }
     val (history, _) = historyStuckInAnInsert(store)
     history.stopWithin(1.milli)                                          // the store never answers: the budget runs out
-    interrupted.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    thePoint {
+      interrupted.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    }
   }
 
   "a stop that interrupts the writer" should "log INFO when nothing was queued and ERROR when entries are dropped" in {
@@ -75,8 +81,10 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
       val events = tools.LogCapture.capture(classOf[AsyncIdentityHistory].getName, Some(ch.qos.logback.classic.Level.INFO))(history.stopWithin(1.milli))
       events.map(_.getLevel.toString).mkString(",")
     }
-    stopLevel(queuedBehind = 0) shouldBe "INFO"
-    stopLevel(queuedBehind = 1) shouldBe "ERROR"
+    thePoint {
+      stopLevel(queuedBehind = 0) shouldBe "INFO"
+      stopLevel(queuedBehind = 1) shouldBe "ERROR"
+    }
   }
 
   "a backlog of one listing's changes" should "hold only its latest, from what the first one replaced, and drop none" in {
@@ -95,9 +103,11 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     dropped.get shouldBe 0L
     store.open.countDown()
     history.stopWithin(10.seconds)
-    (1 to 5).foreach { listing =>
-      val written = store.written.of(HistoryEntry.Listing, Seq(s"L$listing"))
-      written.map(e => (e.at, e.before, e.after)) shouldBe Seq((3000L + listing, Some(doc(1)), Some(doc(31))))
+    thePoint {
+      (1 to 5).foreach { listing =>
+        val written = store.written.of(HistoryEntry.Listing, Seq(s"L$listing"))
+        written.map(e => (e.at, e.before, e.after)) shouldBe Seq((3000L + listing, Some(doc(1)), Some(doc(31))))
+      }
     }
   }
 
@@ -109,7 +119,9 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     (1 to 4).foreach(i => history.append(Seq(takeEntry(1).copy(at = 1000L + i))))   // the first fails, the rest queue
     writerOpen.countDown()
     history.stopWithin(10.seconds)
-    store.written.of(HistoryEntry.Take, Seq("N|Kino|page|Film 1")).map(_.at) shouldBe (1001L to 1004L)
+    thePoint {
+      store.written.of(HistoryEntry.Take, Seq("N|Kino|page|Film 1")).map(_.at) shouldBe (1001L to 1004L)
+    }
   }
 
   "a take change" should "be in the store when append returns, so a worker killed with a backlog queued loses no take" in {
@@ -129,8 +141,11 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     dying.append((1 to 3).map(i => HistoryEntry(HistoryEntry.Listing, s"N|Kino|page|Film $i", i.toLong, None, None, "b1")))
     dying.append((1 to 150).map(take))   // more than one small batch
     // killed here: `dying` is abandoned, never stopped; a fresh worker reads the same store at boot
-    try durable.since(Seq(HistoryEntry.Take), 0L).map(_.id) shouldBe (1 to 150).map(i => s"N|Kino|page|Film $i")
-    finally stalled.countDown()
+    afterwards(stalled.countDown()) {
+      thePoint {
+        durable.since(Seq(HistoryEntry.Take), 0L).map(_.id) shouldBe (1 to 150).map(i => s"N|Kino|page|Film $i")
+      }
+    }
   }
 
   /** A store counting the inserts made on a caller's thread (not the history's writer), failing those while `down`; the
@@ -152,7 +167,9 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     history.append((1 to 20000).map(takeEntry))
     store.onCaller.get shouldBe (AsyncIdentityHistory.DurableLimit / AsyncIdentityHistory.DurableBatch).toLong
     history.stopWithin(10.seconds)
-    store.written.since(Seq(HistoryEntry.Take), 0L).size shouldBe 20000
+    thePoint {
+      store.written.since(Seq(HistoryEntry.Take), 0L).size shouldBe 20000
+    }
   }
 
   "a take insert that fails" should "send the projection's takes to the queue until the writer reaches the store again" in {
@@ -172,7 +189,9 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     history.append((401 to 450).map(takeEntry))                      // the writer wrote: the takes are the caller's again
     store.onCaller.get shouldBe 2L
     history.stopWithin(10.seconds)
-    store.written.since(Seq(HistoryEntry.Take), 0L).size shouldBe 450
+    thePoint {
+      store.written.since(Seq(HistoryEntry.Take), 0L).size shouldBe 450
+    }
   }
 
   "the model's drains and the TMDB store's filings" should "finish with the history's store blocked outright" in {
@@ -202,7 +221,9 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     store.written.all shouldBe empty   // nothing written yet: the store never answered, and nothing waited on it
     store.open.countDown()
     history.stopWithin(10.seconds)
-    (store.written.all.size.toLong + dropped.get) should be > 50L
-    store.written.all.map(_.kind).toSet should contain allOf (HistoryEntry.Listing, HistoryEntry.answer(TmdbKind.Query))
+    thePoint {
+      (store.written.all.size.toLong + dropped.get) should be > 50L
+      store.written.all.map(_.kind).toSet should contain allOf (HistoryEntry.Listing, HistoryEntry.answer(TmdbKind.Query))
+    }
   }
 }

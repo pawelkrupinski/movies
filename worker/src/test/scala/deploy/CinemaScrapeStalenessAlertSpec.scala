@@ -3,6 +3,7 @@ package deploy
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.tasks.ScrapeCadence
+import tools.ThePoint.thePoint
 
 /**
  * Guards the alerting over ROSTER FRESHNESS — whether every cinema is still
@@ -74,17 +75,21 @@ class CinemaScrapeStalenessAlertSpec extends AnyFlatSpec with Matchers {
   "the fleet" should "deploy at least one worker to watch" in {
     // Guards the guard: an empty overlay directory would make every per-country
     // assertion below vacuously true.
-    deployedCountries should not be empty
+    thePoint {
+      deployedCountries should not be empty
+    }
   }
 
   "the cinema-scrape alert rules" should "watch the oldest-scrape gauge for every deployed country" in {
-    deployedCountries.foreach { cc =>
-      withClue(
-        s"no alert clause for country=\"$cc\" in $Rules. Its roster is UNWATCHED: the scrape " +
-          "counters cannot see a cinema that stopped being scraped, because a cinema nobody " +
-          "scrapes increments nothing. Add a clause to CinemaScrapeOldestAgeHigh. "
-      ) {
-        thresholds.keySet should contain(cc)
+    thePoint {
+      deployedCountries.foreach { cc =>
+        withClue(
+          s"no alert clause for country=\"$cc\" in $Rules. Its roster is UNWATCHED: the scrape " +
+            "counters cannot see a cinema that stopped being scraped, because a cinema nobody " +
+            "scrapes increments nothing. Add a clause to CinemaScrapeOldestAgeHigh. "
+        ) {
+          thresholds.keySet should contain(cc)
+        }
       }
     }
   }
@@ -96,20 +101,22 @@ class CinemaScrapeStalenessAlertSpec extends AnyFlatSpec with Matchers {
     // would either page PL eleven hours late or page the US every cycle. Each
     // country is compared to ITS OWN window, and PromQL cannot read a ConfigMap,
     // so the literals are generated here from the same overlays the workers read.
-    deployedCountries.foreach { cc =>
-      val window = RepoFile
-        .deployedFreshnessMinutes(cc)
-        .getOrElse(fail(s"$OverlayDir/$cc/patch.yaml has no KINOWO_SCRAPE_FRESHNESS_MINUTES"))
-      val expected = (window * 60 * WiggleRoom).toLong
+    thePoint {
+      deployedCountries.foreach { cc =>
+        val window = RepoFile
+          .deployedFreshnessMinutes(cc)
+          .getOrElse(fail(s"$OverlayDir/$cc/patch.yaml has no KINOWO_SCRAPE_FRESHNESS_MINUTES"))
+        val expected = (window * 60 * WiggleRoom).toLong
 
-      withClue(
-        s"$cc deploys a ${window}min sweep window, so its clause in $Rules must read " +
-          s"`> $expected` (${WiggleRoom}x, in seconds) and reads `> ${thresholds.getOrElse(cc, 0L)}`. " +
-          "A threshold that no longer matches the cadence it was derived from is worse than none: " +
-          "too low it pages on the healthy sawtooth until it is muted, too high it stays quiet " +
-          "through the overrun it exists for. "
-      ) {
-        thresholds.get(cc) shouldBe Some(expected)
+        withClue(
+          s"$cc deploys a ${window}min sweep window, so its clause in $Rules must read " +
+            s"`> $expected` (${WiggleRoom}x, in seconds) and reads `> ${thresholds.getOrElse(cc, 0L)}`. " +
+            "A threshold that no longer matches the cadence it was derived from is worse than none: " +
+            "too low it pages on the healthy sawtooth until it is muted, too high it stays quiet " +
+            "through the overrun it exists for. "
+        ) {
+          thresholds.get(cc) shouldBe Some(expected)
+        }
       }
     }
   }
@@ -121,8 +128,10 @@ class CinemaScrapeStalenessAlertSpec extends AnyFlatSpec with Matchers {
     // asserts the arithmetic for that — not this threshold.
     val ratios = RepoFile.thresholdMultipliers(thresholds)
 
-    withClue(s"the per-country thresholds in $Rules imply different multipliers: ${ratios.distinct}. ") {
-      ratios.distinct should have size 1
+    thePoint {
+      withClue(s"the per-country thresholds in $Rules imply different multipliers: ${ratios.distinct}. ") {
+        ratios.distinct should have size 1
+      }
     }
   }
 
@@ -131,12 +140,14 @@ class CinemaScrapeStalenessAlertSpec extends AnyFlatSpec with Matchers {
     // scrape carries NO age — the census counts it separately rather than folding
     // an unknown age in as a zero one — so the venue that has been dark LONGEST
     // moves `oldest_age_seconds` not at all.
-    withClue(
-      s"$Rules has no rule reading kinowo_worker_cinema_scrape_never_scraped. Without it the " +
-        "staleness alerting is silent on exactly the worst case: a venue added to the roster and " +
-        "never once fetched. "
-    ) {
-      rules should include("kinowo_worker_cinema_scrape_never_scraped")
+    thePoint {
+      withClue(
+        s"$Rules has no rule reading kinowo_worker_cinema_scrape_never_scraped. Without it the " +
+          "staleness alerting is silent on exactly the worst case: a venue added to the roster and " +
+          "never once fetched. "
+      ) {
+        rules should include("kinowo_worker_cinema_scrape_never_scraped")
+      }
     }
   }
 
@@ -156,11 +167,13 @@ class CinemaScrapeStalenessAlertSpec extends AnyFlatSpec with Matchers {
     val slowestHorizonHours =
       deployedCountries.flatMap(RepoFile.deployedFreshnessMinutes).max * ScrapeCadence.Counting.longestGapPeriods / 60
 
-    withClue(
-      s"CinemaScrapeNeverScraped waits ${grace}h, but the slowest country's first sweep can take " +
-        f"$slowestHorizonHours%.1fh. A shorter wait pages on every rollout of that country's worker. "
-    ) {
-      grace.toDouble should be >= slowestHorizonHours
+    thePoint {
+      withClue(
+        s"CinemaScrapeNeverScraped waits ${grace}h, but the slowest country's first sweep can take " +
+          f"$slowestHorizonHours%.1fh. A shorter wait pages on every rollout of that country's worker. "
+      ) {
+        grace.toDouble should be >= slowestHorizonHours
+      }
     }
   }
 
@@ -170,7 +183,9 @@ class CinemaScrapeStalenessAlertSpec extends AnyFlatSpec with Matchers {
     // Both rules above are the quiet kind — a worker that stopped publishing its
     // census gauges would leave them permanently Normal, which looks exactly like
     // health.
-    rules should include("absent(kinowo_worker_cinema_scrape_oldest_age_seconds)")
+    thePoint {
+      rules should include("absent(kinowo_worker_cinema_scrape_oldest_age_seconds)")
+    }
   }
 
   "the cinema-scrape rule file" should "be both INSTALLED and LOADED" in {
@@ -181,11 +196,13 @@ class CinemaScrapeStalenessAlertSpec extends AnyFlatSpec with Matchers {
     // which case it REFUSES TO START and takes the fleet's monitoring with it.
     // That comment asks for a check script this repository does not have; for this
     // file, this is it.
-    withClue(s"$RuleNames's `ruleNames` does not install cinema-scrape, so the rules never reach /etc: ") {
-      RepoFile.read(RuleNames) should include("\"cinema-scrape\"")
-    }
-    withClue(s"$RuleFiles's `rule_files` does not load cinema-scrape, so Prometheus never reads it: ") {
-      RepoFile.read(RuleFiles) should include("/etc/prometheus/rules/cinema-scrape.rules")
+    thePoint {
+      withClue(s"$RuleNames's `ruleNames` does not install cinema-scrape, so the rules never reach /etc: ") {
+        RepoFile.read(RuleNames) should include("\"cinema-scrape\"")
+      }
+      withClue(s"$RuleFiles's `rule_files` does not load cinema-scrape, so Prometheus never reads it: ") {
+        RepoFile.read(RuleFiles) should include("/etc/prometheus/rules/cinema-scrape.rules")
+      }
     }
   }
 }

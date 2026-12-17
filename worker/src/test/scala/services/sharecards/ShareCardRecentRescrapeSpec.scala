@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import ShareCardTestKit.*
 
 import java.time.Instant
+import tools.ThePoint.thePoint
 
 /** A film in its first week is the one people are sharing, so when its card's picture changes (a
  *  new poster, title or details) Facebook is asked to fetch its pages again — through the fleet's re-scrape
@@ -37,8 +38,10 @@ class ShareCardRecentRescrapeSpec extends AnyFlatSpec with Matchers {
 
   "A film in its first week" should "have Facebook re-scrape its pages when its card changes" in {
     val (rig, movie) = rigWith(now = T0, published = Some(T0.minusSeconds(3 * 86400)))
-    retitle(rig, movie)
-    rescrapes(rig).map(_._1) shouldBe Seq(movie._id)
+    thePoint {
+      retitle(rig, movie)
+      rescrapes(rig).map(_._1) shouldBe Seq(movie._id)
+    }
   }
 
   // Facebook allows the app 45-105 re-scrapes before an hour's refusal (2026-10-11/12), and a new
@@ -47,40 +50,52 @@ class ShareCardRecentRescrapeSpec extends AnyFlatSpec with Matchers {
   // until Germany's 2,900 new films grew it past 2,500 pages.
   it should "not have them re-scraped for its rating badges alone" in {
     val (rig, movie) = rigWith(now = T0, published = Some(T0.minusSeconds(3 * 86400)))
-    rerate(rig, movie)
-    rig.service.onDisk(movie._id) should not be empty
-    rescrapes(rig) shouldBe empty
+    thePoint {
+      rerate(rig, movie)
+      rig.service.onDisk(movie._id) should not be empty
+      rescrapes(rig) shouldBe empty
+    }
   }
 
   it should "be asked only after the new card can be on web_movies" in {
     val (rig, movie) = rigWith(now = T0, published = Some(T0.minusSeconds(86400)))
-    retitle(rig, movie)
-    rescrapes(rig) shouldBe Seq(movie._id -> T0.plusMillis(ShareCardService.RescrapeDelay.toMillis))
+    thePoint {
+      retitle(rig, movie)
+      rescrapes(rig) shouldBe Seq(movie._id -> T0.plusMillis(ShareCardService.RescrapeDelay.toMillis))
+    }
   }
 
   it should "leave nothing on the task queue: the card renders never wait behind re-scrapes" in {
     val (rig, movie) = rigWith(now = T0, published = Some(T0.minusSeconds(86400)))
-    retitle(rig, movie)
-    drain(rig.queue) shouldBe empty
+    thePoint {
+      retitle(rig, movie)
+      drain(rig.queue) shouldBe empty
+    }
   }
 
   "The landing of a pending film's card" should "queue each film once in the fleet's queue" in {
     val rig = new Rig
     rig.service.onPendingCardLanded(CardId("fa")); rig.service.onPendingCardLanded(CardId("fb")); rig.service.onPendingCardLanded(CardId("fa"))
-    rescrapes(rig).map(_._1) shouldBe Seq("fa", "fb")
-    drain(rig.queue) shouldBe empty
+    thePoint {
+      rescrapes(rig).map(_._1) shouldBe Seq("fa", "fb")
+      drain(rig.queue) shouldBe empty
+    }
   }
 
   "A film past its first week" should "not be re-scraped" in {
     val (rig, movie) = rigWith(now = T0, published = Some(T0.minusSeconds(8 * 86400)))
-    retitle(rig, movie)
-    rescrapes(rig) shouldBe empty
+    thePoint {
+      retitle(rig, movie)
+      rescrapes(rig) shouldBe empty
+    }
   }
 
   "A film published before first-publish times were kept" should "not be re-scraped" in {
     val (rig, movie) = rigWith(now = T0, published = None)
-    retitle(rig, movie)
-    rescrapes(rig) shouldBe empty
+    thePoint {
+      retitle(rig, movie)
+      rescrapes(rig) shouldBe empty
+    }
   }
 
   "A film's first card" should "not be a change: nothing was cached before it" in {
@@ -90,6 +105,8 @@ class ShareCardRecentRescrapeSpec extends AnyFlatSpec with Matchers {
     rig.store.published(rig.store.cardPath(film()._id)) shouldBe Some(T0)
     // …and every later card of the film carries the date forward.
     rig.service.render(rig.service.inputs(film().copy(title = "Diuna 2")), Seq(ShareCardReason.Title))
-    rig.store.published(rig.store.cardPath(film()._id)) shouldBe Some(T0)
+    thePoint {
+      rig.store.published(rig.store.cardPath(film()._id)) shouldBe Some(T0)
+    }
   }
 }

@@ -3,6 +3,7 @@ package tools
 import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 /**
  * The per-film diff a convergence leg prints when its coverage drifts from production's: the band says
@@ -56,28 +57,34 @@ class FilmCoverageDiffSpec extends AnyFlatSpec with Matchers {
 
   "the per-film diff" should "name each film production identified that the run did not, with the cause the identity decision gives" in {
     val lacking = diff.gaps.filter(gap => gap.axis == "tmdbId" && gap.side == FilmGap.Side.RunLacks)
-    lacking.map(gap => gap.run.map(_.id).getOrElse(gap.prod.map(_.id).mkString) -> gap.cause) should contain theSameElementsAs Seq(
-      "dune"        -> "no TMDB search hit",
-      "macbeth"     -> "vetoed",
-      "wicked-sing" -> "split — a sibling run film holds it",
-      "p-conclave"  -> "prod-only listing — no run film carries its slots")
-    lacking.find(_.run.exists(_.id == "dune")).flatMap(_.verdict) shouldBe Some(noHit)
-    lacking.find(_.run.exists(_.id == "dune")).map(_.prod.flatMap(_.tmdbId)) shouldBe Some(Seq(438631))
+    thePoint {
+      lacking.map(gap => gap.run.map(_.id).getOrElse(gap.prod.map(_.id).mkString) -> gap.cause) should contain theSameElementsAs Seq(
+        "dune"        -> "no TMDB search hit",
+        "macbeth"     -> "vetoed",
+        "wicked-sing" -> "split — a sibling run film holds it",
+        "p-conclave"  -> "prod-only listing — no run film carries its slots")
+      lacking.find(_.run.exists(_.id == "dune")).flatMap(_.verdict) shouldBe Some(noHit)
+      lacking.find(_.run.exists(_.id == "dune")).map(_.prod.flatMap(_.tmdbId)) shouldBe Some(Seq(438631))
+    }
   }
 
   it should "name the films the run identified that production did not, and those it took a different film for" in {
-    diff.gaps.filter(gap => gap.axis == "tmdbId" && gap.side == FilmGap.Side.RunOnly).map(gap => gap.run.map(_.id) -> gap.cause) should
-      contain theSameElementsAs Seq(Some("flow") -> "prod lacks it")
-    diff.gaps.filter(gap => gap.axis == "tmdbId" && gap.side == FilmGap.Side.Differs).flatMap(_.run.map(_.id)) shouldBe empty
+    thePoint {
+      diff.gaps.filter(gap => gap.axis == "tmdbId" && gap.side == FilmGap.Side.RunOnly).map(gap => gap.run.map(_.id) -> gap.cause) should
+        contain theSameElementsAs Seq(Some("flow") -> "prod lacks it")
+      diff.gaps.filter(gap => gap.axis == "tmdbId" && gap.side == FilmGap.Side.Differs).flatMap(_.run.map(_.id)) shouldBe empty
+    }
   }
 
   it should "account for the film-count gap as run-only, prod-only, split and merged films" in {
-    diff.runOnly.map(_.id) shouldBe Seq("run-only")
-    diff.prodOnly.map(_.id) shouldBe Seq("p-conclave")
-    diff.splits.map { case (prods, runs) => prods.map(_.id) -> runs.map(_.id) } shouldBe Seq(Seq("p-wicked") -> Seq("wicked", "wicked-sing"))
-    diff.merges.map { case (prods, runs) => prods.map(_.id) -> runs.map(_.id) } shouldBe Seq(Seq("p-kill-bill-1", "p-kill-bill-2") -> Seq("kill-bill"))
-    // 8 run films against 8 prod films: +1 run-only −1 prod-only +1 split −1 merged.
-    diff.summary.head should include ("films run=8 prod=8: +1 run-only, -1 prod-only, +1 from 1 split(s), -1 from 1 merge(s)")
+    thePoint {
+      diff.runOnly.map(_.id) shouldBe Seq("run-only")
+      diff.prodOnly.map(_.id) shouldBe Seq("p-conclave")
+      diff.splits.map { case (prods, runs) => prods.map(_.id) -> runs.map(_.id) } shouldBe Seq(Seq("p-wicked") -> Seq("wicked", "wicked-sing"))
+      diff.merges.map { case (prods, runs) => prods.map(_.id) -> runs.map(_.id) } shouldBe Seq(Seq("p-kill-bill-1", "p-kill-bill-2") -> Seq("kill-bill"))
+      // 8 run films against 8 prod films: +1 run-only −1 prod-only +1 split −1 merged.
+      diff.summary.head should include ("films run=8 prod=8: +1 run-only, -1 prod-only, +1 from 1 split(s), -1 from 1 merge(s)")
+    }
   }
 
   it should "lead with the gap grouped by cause, then list the films behind it, capped" in {
@@ -87,23 +94,29 @@ class FilmCoverageDiffSpec extends AnyFlatSpec with Matchers {
     summary should include ("run has, prod lacks 1 (prod lacks it 1)")
 
     val details = diff.details(Set("tmdbId"), limit = 2)
-    details.size shouldBe 3
-    details.last should include ("…and 3 more")
-    diff.details(Set("tmdbId"), limit = 40).mkString("\n") should (include ("Rio: 'Dune Sing-Along'") and include ("prod tmdb 438631"))
+    thePoint {
+      details.size shouldBe 3
+      details.last should include ("…and 3 more")
+      diff.details(Set("tmdbId"), limit = 40).mkString("\n") should (include ("Rio: 'Dune Sing-Along'") and include ("prod tmdb 438631"))
+    }
   }
 
   it should "write every film with its whole identity decision to the full report" in {
     val full = diff.full.mkString("\n")
-    full should include ("searched 'Dune Sing-Along'")
-    full should include ("1004 denied: year 1984 vs 2021")
-    full should include ("Odeon: 'Wicked (Sing-Along)'")
-    full should include ("Rio: 'conclave'")
+    thePoint {
+      full should include ("searched 'Dune Sing-Along'")
+      full should include ("1004 denied: year 1984 vs 2021")
+      full should include ("Odeon: 'Wicked (Sing-Along)'")
+      full should include ("Rio: 'conclave'")
+    }
   }
 
   it should "pair a run film with a different film production took as a difference, not as agreement" in {
     val differing = FilmCoverageDiff(Seq(run("dune", Seq(duneRio), tmdb = Some(1))), Seq(prod("p-dune", Seq(duneRio.slotKey), tmdb = Some(438631))),
       _ => None)
-    differing.gaps.map(gap => (gap.axis, gap.side)) shouldBe Seq("tmdbId" -> FilmGap.Side.Differs)
+    thePoint {
+      differing.gaps.map(gap => (gap.axis, gap.side)) shouldBe Seq("tmdbId" -> FilmGap.Side.Differs)
+    }
   }
 
   it should "say a rating is missing because the run never identified the film, not because the rating was not fetched" in {
@@ -112,8 +125,10 @@ class FilmCoverageDiffSpec extends AnyFlatSpec with Matchers {
       Seq(prod("p-dune", Seq(duneRio.slotKey), tmdb = Some(438631), covered = Set("imdbRating")),
           prod("p-anora", Seq(sameRio.slotKey), tmdb = Some(1064213), covered = Set("imdbRating"))),
       _ => None)
-    ratings.gaps.filter(_.axis == "imdbRating").map(gap => gap.run.map(_.id) -> gap.cause) should contain theSameElementsAs Seq(
-      Some("dune") -> "run did not identify the film", Some("anora") -> "identified, not rated")
+    thePoint {
+      ratings.gaps.filter(_.axis == "imdbRating").map(gap => gap.run.map(_.id) -> gap.cause) should contain theSameElementsAs Seq(
+        Some("dune") -> "run did not identify the film", Some("anora") -> "identified, not rated")
+    }
   }
 
   // Production serves its worker's judgements, the ones it was last deployed with; the replay withdraws every take
@@ -133,8 +148,10 @@ class FilmCoverageDiffSpec extends AnyFlatSpec with Matchers {
       Judgement("pl", "*", "Przemytnicy", "tmdb:581674", right = false),
       Judgement("pl", "*", "PRZEMYTNICY", "tmdb:581674", right = false),
       Judgement("pl", "Kino Fenomen (WDK)", "Dyrygent", "tmdb:95269", right = false)))
-    ProdFilms.judgedWrong(films, replay, judgements).map(_.id) shouldBe Seq("p-przemytnicy")
-    ProdFilms.judgedWrong(films, replay, Index.Empty) shouldBe empty
+    thePoint {
+      ProdFilms.judgedWrong(films, replay, judgements).map(_.id) shouldBe Seq("p-przemytnicy")
+      ProdFilms.judgedWrong(films, replay, Index.Empty) shouldBe empty
+    }
   }
 
   "a take a hand judgement withdrew" should "be told apart from the correction stage's withdrawal" in {
@@ -144,7 +161,9 @@ class FilmCoverageDiffSpec extends AnyFlatSpec with Matchers {
     val taken    = ResolverDecision(Seq(sława), Some(TmdbId(581674)), 0.99, ResolverDecision.Basis.OwnMatch, Nil)()
     val resolved = Resolution(Seq(taken), 1, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
     val judged   = new TakeJudgements.Index(Seq(TakeJudgements.Judgement("pl", "*", "Przemytnicy", "tmdb:581674", right = false)))
-    IdentityVerdict.of(TakeJudgements.withdraw(resolved, judged).decisions.head).cause shouldBe "withdrawn: a hand judgement calls it wrong"
-    IdentityVerdict.of(taken.copy(film = None, basis = ResolverDecision.Basis.Withdrawn)(taken.trace)).cause shouldBe "withdrawn by the correction stage"
+    thePoint {
+      IdentityVerdict.of(TakeJudgements.withdraw(resolved, judged).decisions.head).cause shouldBe "withdrawn: a hand judgement calls it wrong"
+      IdentityVerdict.of(taken.copy(film = None, basis = ResolverDecision.Basis.Withdrawn)(taken.trace)).cause shouldBe "withdrawn by the correction stage"
+    }
   }
 }

@@ -13,6 +13,7 @@ import services.tasks.{BulkRefreshResult, HandlerOutcome, InMemoryBulkTaskResult
 import models.TaskType
 
 import scala.collection.mutable
+import tools.ThePoint.thePoint
 
 /** An operator's refresh of one stored source for given keys (`RefreshSource` task): the task names the source and its
  *  keys, the handler runs exactly that source over exactly those keys and records what it came to; a source the worker
@@ -35,11 +36,13 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
 
   "a RefreshSource task" should "carry its source and keys, a repeat of the same request collapsing into one" in {
     val t = task("tmdb-films", "2", "1", "2")
-    RefreshableSources.sourceOf(t) shouldBe "tmdb-films"
-    RefreshableSources.keysOf(t) shouldBe Seq("1", "2")
-    RefreshableSources.dedupKey("imdb", Seq("2", "1")) shouldBe RefreshableSources.dedupKey("imdb", Seq("1", "2"))
-    RefreshableSources.dedupKey("imdb", Seq("1")) should not be RefreshableSources.dedupKey("rt", Seq("1"))
-    TaskType.byName("RefreshSource") shouldBe Some(TaskType.RefreshSource)
+    thePoint {
+      RefreshableSources.sourceOf(t) shouldBe "tmdb-films"
+      RefreshableSources.keysOf(t) shouldBe Seq("1", "2")
+      RefreshableSources.dedupKey("imdb", Seq("2", "1")) shouldBe RefreshableSources.dedupKey("imdb", Seq("1", "2"))
+      RefreshableSources.dedupKey("imdb", Seq("1")) should not be RefreshableSources.dedupKey("rt", Seq("1"))
+      TaskType.byName("RefreshSource") shouldBe Some(TaskType.RefreshSource)
+    }
   }
 
   "the handler" should "run the named source over the task's keys, and only that source, recording what it did" in {
@@ -50,26 +53,34 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     tmdb.asked shouldBe Seq(Seq("7", "8"))
     rt.asked shouldBe empty
     val recorded = results.latest()(TaskType.RefreshSource)
-    (recorded.succeeded, recorded.message) shouldBe (true, "tmdb-films: 2 refreshed")
+    thePoint {
+      (recorded.succeeded, recorded.message) shouldBe (true, "tmdb-films: 2 refreshed")
+    }
   }
 
   it should "fail a source this worker does not wire, done rather than retried" in {
     val results = new InMemoryBulkTaskResultStore
-    new RefreshSourceWork(new RefreshableSources(Seq(new Recording("imdb"))), results, tools.SpecClock.Pinned).handle(task("filmweb", "1")) shouldBe
-      HandlerOutcome.Done
-    results.latest()(TaskType.RefreshSource).succeeded shouldBe false
-    results.latest()(TaskType.RefreshSource).message should include("no such source")
+    thePoint {
+      new RefreshSourceWork(new RefreshableSources(Seq(new Recording("imdb"))), results, tools.SpecClock.Pinned).handle(task("filmweb", "1")) shouldBe
+        HandlerOutcome.Done
+      results.latest()(TaskType.RefreshSource).succeeded shouldBe false
+      results.latest()(TaskType.RefreshSource).message should include("no such source")
+    }
   }
 
   it should "record a refresh that threw and hand it back to the queue's retry" in {
     val results = new InMemoryBulkTaskResultStore
-    an[IllegalStateException] should be thrownBy
-      new RefreshSourceWork(new RefreshableSources(Seq(new Recording("imdb", fails = true))), results, tools.SpecClock.Pinned).handle(task("imdb", "1"))
-    results.latest()(TaskType.RefreshSource).message shouldBe "imdb: failed: TMDB down"
+    thePoint {
+      an[IllegalStateException] should be thrownBy
+        new RefreshSourceWork(new RefreshableSources(Seq(new Recording("imdb", fails = true))), results, tools.SpecClock.Pinned).handle(task("imdb", "1"))
+      results.latest()(TaskType.RefreshSource).message shouldBe "imdb: failed: TMDB down"
+    }
   }
 
   "the registry" should "refuse two sources under one name" in {
-    an[IllegalArgumentException] should be thrownBy new RefreshableSources(Seq(new Recording("imdb"), new Recording("imdb")))
+    thePoint {
+      an[IllegalArgumentException] should be thrownBy new RefreshableSources(Seq(new Recording("imdb"), new Recording("imdb")))
+    }
   }
 
   private val normalizer = TitleNormalizer.forCountry(models.Country.Poland)
@@ -103,10 +114,12 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     val (refresher, links) = (new Refresher(cache), new Links)
     val result = new RatingRefreshSource("rt", refresher, cache, links).refresh(Seq("1525208", "1658185", "999"))
     // the rows as the cache keys them: the two films', never Lalka's
-    refresher.refreshed.map(_.toLowerCase(java.util.Locale.ROOT)).sorted shouldBe Seq("oczyghany", "zar")
-    links.forgotten shouldBe refresher.refreshed
-    (result.walked, result.changed) shouldBe (Some(2), Some(2))
-    result.message should include("no row holds 999")
+    thePoint {
+      refresher.refreshed.map(_.toLowerCase(java.util.Locale.ROOT)).sorted shouldBe Seq("oczyghany", "zar")
+      links.forgotten shouldBe refresher.refreshed
+      (result.walked, result.changed) shouldBe (Some(2), Some(2))
+      result.message should include("no row holds 999")
+    }
   }
 
   // The queue's RatingWork tells the adaptive cadence of every badge it moves; an operator's refresh runs no task, so
@@ -116,8 +129,10 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.holding(zar)
     val cadence = mutable.Buffer.empty[(String, Option[Int], Option[String])]
     new RatingRefreshSource("rt", new Refresher(cache, cadence), cache, new Links).refresh(Seq("1658185"))
-    cadence.map { case (title, tmdbId, value) => (title.toLowerCase(java.util.Locale.ROOT), tmdbId, value) } shouldBe
-      Seq(("zar", Some(1658185), Some("91%")))
+    thePoint {
+      cadence.map { case (title, tmdbId, value) => (title.toLowerCase(java.util.Locale.ROOT), tmdbId, value) } shouldBe
+        Seq(("zar", Some(1658185), Some("91%")))
+    }
   }
 
   // One row's failure ended the task: the rows after it went unasked, the ratings already moved went unreported, and the
@@ -126,9 +141,11 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.holding(oczyGhany, zar)
     val refresher = new Refresher(cache, failing = Set("oczyghany"))
     val result    = new RatingRefreshSource("rt", refresher, cache, new Links).refresh(Seq("1525208", "1658185"))
-    refresher.refreshed.map(_.toLowerCase(java.util.Locale.ROOT)).sorted shouldBe Seq("oczyghany", "zar")
-    (result.walked, result.changed, result.failed) shouldBe (Some(2), Some(1), Some(1))
-    result.message should include("1 failed")
+    thePoint {
+      refresher.refreshed.map(_.toLowerCase(java.util.Locale.ROOT)).sorted shouldBe Seq("oczyghany", "zar")
+      (result.walked, result.changed, result.failed) shouldBe (Some(2), Some(1), Some(1))
+      result.message should include("1 failed")
+    }
   }
 
   // The operator's refresh of given films exists to correct them, as the /tasks button corrects the whole corpus. It
@@ -143,15 +160,19 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     val rt = services.enrichment.SiteRatingsOf.rottenTomatoes(cache, new clients.HttpTmdbClient(clients.tools.FailingHttpFetch.Unexpected, apiKey = None),
       new services.enrichment.RottenTomatoesClient(http = new clients.tools.ScriptedByUrlHttpFetch(url => { asked += url; tools.UpstreamNotFound(url) })))
     new RatingRefreshSource("rt", rt, cache, new Links).refresh(Seq("1368337"))
-    asked should contain("https://www.rottentomatoes.com/m/theodyssey")   // the link derived again
-    asked should contain(stored)                                           // and the score still read off the row's URL
+    thePoint {
+      asked should contain("https://www.rottentomatoes.com/m/theodyssey")   // the link derived again
+      asked should contain(stored)                                           // and the score still read off the row's URL
+    }
   }
 
   it should "report the rows walked, the ratings moved, the failures and the films no row holds" in {
     val result = BulkRefreshResult.counts(walked = 2, changed = 1, discovered = 0, failed = 1, message = "")
     val report = RatingRefreshSource.report(Set(TmdbId(1), TmdbId(2), TmdbId(999), TmdbId(7)), held = Set(TmdbId(1), TmdbId(2), TmdbId(3)), rows = 2, result)
-    (report.walked, report.changed, report.failed) shouldBe (Some(2), Some(1), Some(1))
-    report.message shouldBe "2 rows of 4 films refreshed, 1 ratings moved, 1 failed; no row holds 7,999"
-    RatingRefreshSource.report(Set(TmdbId(1)), Set(TmdbId(1)), 1, BulkRefreshResult.counts(1, 0, 0, 0, "")).message shouldBe "1 rows of 1 films refreshed, 0 ratings moved"
+    thePoint {
+      (report.walked, report.changed, report.failed) shouldBe (Some(2), Some(1), Some(1))
+      report.message shouldBe "2 rows of 4 films refreshed, 1 ratings moved, 1 failed; no row holds 7,999"
+      RatingRefreshSource.report(Set(TmdbId(1)), Set(TmdbId(1)), 1, BulkRefreshResult.counts(1, 0, 0, 0, "")).message shouldBe "1 rows of 1 films refreshed, 0 ratings moved"
+    }
   }
 }

@@ -5,25 +5,32 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 class ResolutionKeysSpec extends AnyFlatSpec with Matchers {
 
   "ResolutionKeys.tmdb" should "be independent of director order and duplication" in {
     val a = ResolutionKeys.tmdb("Dune", Some(2021), Seq("Denis Villeneuve", "Greig Fraser"), None, titleNormalizer)
     val b = ResolutionKeys.tmdb("Dune", Some(2021), Seq("Greig Fraser", "Denis Villeneuve", "Denis Villeneuve"), None, titleNormalizer)
-    a shouldBe b
+    thePoint {
+      a shouldBe b
+    }
   }
 
   it should "be independent of title casing/diacritics/punctuation (sanitize)" in {
-    ResolutionKeys.tmdb("Diabeł!", Some(2020), Nil, None, titleNormalizer) shouldBe
-      ResolutionKeys.tmdb("diabel", Some(2020), Nil, None, titleNormalizer)
+    thePoint {
+      ResolutionKeys.tmdb("Diabeł!", Some(2020), Nil, None, titleNormalizer) shouldBe
+        ResolutionKeys.tmdb("diabel", Some(2020), Nil, None, titleNormalizer)
+    }
   }
 
   it should "differ when a hint differs (year, director, original title)" in {
     val base = ResolutionKeys.tmdb("Dune", Some(2021), Seq("Villeneuve"), None, titleNormalizer)
-    base should not be ResolutionKeys.tmdb("Dune", Some(1984), Seq("Villeneuve"), None, titleNormalizer)
-    base should not be ResolutionKeys.tmdb("Dune", Some(2021), Seq("Lynch"), None, titleNormalizer)
-    base should not be ResolutionKeys.tmdb("Dune", Some(2021), Seq("Villeneuve"), Some("Dune Part One"), titleNormalizer)
+    thePoint {
+      base should not be ResolutionKeys.tmdb("Dune", Some(1984), Seq("Villeneuve"), None, titleNormalizer)
+      base should not be ResolutionKeys.tmdb("Dune", Some(2021), Seq("Lynch"), None, titleNormalizer)
+      base should not be ResolutionKeys.tmdb("Dune", Some(2021), Seq("Villeneuve"), Some("Dune Part One"), titleNormalizer)
+    }
   }
 
   it should "not collide across sources for the same title+year" in {
@@ -34,7 +41,9 @@ class ResolutionKeysSpec extends AnyFlatSpec with Matchers {
       ResolutionKeys.rt(title, None, year, titleNormalizer),
       ResolutionKeys.mc(title, None, year, titleNormalizer)
     )
-    keys.size shouldBe 4
+    thePoint {
+      keys.size shouldBe 4
+    }
   }
 
   // An operator's refresh must forget a film's memoised resolutions, or it replays
@@ -50,27 +59,37 @@ class ResolutionKeysSpec extends AnyFlatSpec with Matchers {
       "rt|theodyssey|odyseja|2026",
       "mc|theodyssey|odyseja|2026"
     )
-    all(keys.map(ResolutionKeys.belongsTo(_, "Odyseja", titleNormalizer))) shouldBe true
+    thePoint {
+      all(keys.map(ResolutionKeys.belongsTo(_, "Odyseja", titleNormalizer))) shouldBe true
+    }
   }
 
   it should "match regardless of the year in the key — the resolver's year can differ from the row's" in {
-    ResolutionKeys.belongsTo("mc|theodyssey|odyseja|2025", "Odyseja", titleNormalizer) shouldBe true
-    ResolutionKeys.belongsTo("imdb|odyseja|",             "Odyseja", titleNormalizer) shouldBe true
+    thePoint {
+      ResolutionKeys.belongsTo("mc|theodyssey|odyseja|2025", "Odyseja", titleNormalizer) shouldBe true
+      ResolutionKeys.belongsTo("imdb|odyseja|",             "Odyseja", titleNormalizer) shouldBe true
+    }
   }
 
   it should "not match another film" in {
-    ResolutionKeys.belongsTo("mc|thenorth|polnoc|2026", "Odyseja", titleNormalizer) shouldBe false
-    ResolutionKeys.belongsTo("imdb|odysejakosmiczna|1968", "Odyseja", titleNormalizer) shouldBe false
+    thePoint {
+      ResolutionKeys.belongsTo("mc|thenorth|polnoc|2026", "Odyseja", titleNormalizer) shouldBe false
+      ResolutionKeys.belongsTo("imdb|odysejakosmiczna|1968", "Odyseja", titleNormalizer) shouldBe false
+    }
   }
 
   // Whole-field, never substring: "odyseja" must not match inside a longer
   // field, or a re-enrich of one film would wipe an unrelated one's entry.
   it should "match whole fields only, not substrings" in {
-    ResolutionKeys.belongsTo("mc|2001odysejakosmiczna||1968", "Odyseja", titleNormalizer) shouldBe false
+    thePoint {
+      ResolutionKeys.belongsTo("mc|2001odysejakosmiczna||1968", "Odyseja", titleNormalizer) shouldBe false
+    }
   }
 
   it should "never match on an empty title" in {
-    ResolutionKeys.belongsTo("mc|theodyssey||2026", "", titleNormalizer) shouldBe false
+    thePoint {
+      ResolutionKeys.belongsTo("mc|theodyssey||2026", "", titleNormalizer) shouldBe false
+    }
   }
 
   // A rating link is keyed by the title the site is ASKED for -- the cinema title with its programme decoration
@@ -81,9 +100,11 @@ class ResolutionKeysSpec extends AnyFlatSpec with Matchers {
     val title  = "Kino bez barier: Arco (AD)"
     val row    = models.MovieRecord(tmdbId = Some(TmdbId(1)))
     val titles = services.enrichment.RatingSiteTitles.derive(models.CacheKey(title, Some(2025), titleNormalizer).cleanTitle, row, None, titleNormalizer)
-    titles.linkTitle shouldBe "Arco"
-    ResolutionKeys.belongsTo(ResolutionKeys.rt(titles.linkTitle, titles.fallback, titles.year, titleNormalizer), title, titleNormalizer) shouldBe true
-    ResolutionKeys.belongsTo(ResolutionKeys.mc(titles.linkTitle, titles.fallback, titles.year, titleNormalizer), title, titleNormalizer) shouldBe true
-    ResolutionKeys.belongsTo(ResolutionKeys.filmweb(titleNormalizer.searchQuery(title), Some(2025), None, Nil, titleNormalizer), title, titleNormalizer) shouldBe true
+    thePoint {
+      titles.linkTitle shouldBe "Arco"
+      ResolutionKeys.belongsTo(ResolutionKeys.rt(titles.linkTitle, titles.fallback, titles.year, titleNormalizer), title, titleNormalizer) shouldBe true
+      ResolutionKeys.belongsTo(ResolutionKeys.mc(titles.linkTitle, titles.fallback, titles.year, titleNormalizer), title, titleNormalizer) shouldBe true
+      ResolutionKeys.belongsTo(ResolutionKeys.filmweb(titleNormalizer.searchQuery(title), Some(2025), None, Nil, titleNormalizer), title, titleNormalizer) shouldBe true
+    }
   }
 }

@@ -15,6 +15,7 @@ import tools.{CircuitOpenException, HostCircuitBreakerHttpFetch, HttpStatusExcep
 import java.time.{Duration, Instant}
 import scala.concurrent.duration._
 import services.identity.vocabulary.Question
+import tools.ThePoint.thePoint
 
 /** A host that is back has the identity questions that failed against it asked again at once, not after their failure
  *  wait (the owner, 2026-10-24): an open breaker closing, or an answer after a run of failures that never opened it. */
@@ -71,11 +72,13 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     world.failedAgainstHosts()
     world.memory.due(world.open, world.clock.instant()) shouldBe empty                            // inside their failure wait
     world.clock.advance(Duration.ofSeconds(90))
-    world.recovery.recovered(imdbHost) shouldBe Set(imdb)
-    world.queued shouldBe 1
-    world.memory.due(world.open, world.clock.instant()) shouldBe Set(imdb)                        // Wikidata's failure still waits
-    world.fills shouldBe 1
-    world.said.toSeq shouldBe Seq(s"$imdbHost back: 1 questions asked again")
+    thePoint {
+      world.recovery.recovered(imdbHost) shouldBe Set(imdb)
+      world.queued shouldBe 1
+      world.memory.due(world.open, world.clock.instant()) shouldBe Set(imdb)                        // Wikidata's failure still waits
+      world.fills shouldBe 1
+      world.said.toSeq shouldBe Seq(s"$imdbHost back: 1 questions asked again")
+    }
   }
 
   // Read once (CLAUDE.md): the recovery reads the clock once; the questions asked again and the fill round both get that instant.
@@ -88,16 +91,20 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     val askedAt = scala.collection.mutable.Buffer.empty[Instant]
     val recovery = new HostRecovery(world.memory, () => world.open, (_, at) => askedAt += at, at => world.filledAt += at, moving, _ => ())
     recovery.recovered(imdbHost)
-    moving.readCount - before shouldBe 1
-    world.filledAt.toSeq shouldBe askedAt.toSeq
+    thePoint {
+      moving.readCount - before shouldBe 1
+      world.filledAt.toSeq shouldBe askedAt.toSeq
+    }
   }
 
   it should "queue nothing a host other than the one back failed, nor a question no longer open" in {
     val world = new World
     world.failedAgainstHosts()
     world.open = Set(wiki)
-    world.recovery.recovered(imdbHost) shouldBe empty
-    world.queued shouldBe 0
+    thePoint {
+      world.recovery.recovered(imdbHost) shouldBe empty
+      world.queued shouldBe 0
+    }
   }
 
   "the enrichment breaker" should "release a host's questions when it closes after an outage, and on an answer after failures that never opened it" in {
@@ -118,14 +125,18 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     delegate.respond.set(url => throw new HttpStatusException(503, "GET", url, None))
     (1 to QuestionMemory.MinOutageReads).foreach(page => a[HttpStatusException] should be thrownBy breaker.get(s"$wikiUrl?page=$page"))
     delegate.respond.set(_ => "{}")
-    breaker.get(wikiUrl) shouldBe "{}"
-    world.queued shouldBe 2
+    thePoint {
+      breaker.get(wikiUrl) shouldBe "{}"
+      world.queued shouldBe 2
+    }
   }
 
   it should "hold a question's backoff when its host answers after fewer failures than an outage takes" in {
-    HostRecovery.recovers(Transition.Answered(QuestionMemory.MinOutageReads - 1)) shouldBe false
-    HostRecovery.recovers(Transition.Opened) shouldBe false
-    HostRecovery.recovers(Transition.Closed) shouldBe true
+    thePoint {
+      HostRecovery.recovers(Transition.Answered(QuestionMemory.MinOutageReads - 1)) shouldBe false
+      HostRecovery.recovers(Transition.Opened) shouldBe false
+      HostRecovery.recovers(Transition.Closed) shouldBe true
+    }
   }
 
   // A timeout, a refused connection, names no host: the ask's failure is marked against the host it requested, which the
@@ -141,9 +152,11 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     world.open = Set(imdb)
     (1 to 2).foreach(_ => a[java.net.http.HttpTimeoutException] should be thrownBy breaker.get(imdbUrl))
     timeout.respond.set(_ => "{}")
-    breaker.get(imdbUrl) shouldBe "{}"                                     // answered after 3 failures in a row: back
-    world.queued shouldBe 1
-    world.memory.due(Set[Question](imdb), world.clock.instant()) shouldBe Set(imdb)
+    thePoint {
+      breaker.get(imdbUrl) shouldBe "{}"                                     // answered after 3 failures in a row: back
+      world.queued shouldBe 1
+      world.memory.due(Set[Question](imdb), world.clock.instant()) shouldBe Set(imdb)
+    }
   }
 
   // The host rides on the failure, not on the asking thread: a source whose request runs on a pool thread of its own
@@ -158,7 +171,9 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
       catch { case e: java.util.concurrent.ExecutionException => throw e.getCause })
     try asker.handle(AgreementAskers.task(imdb)()) shouldBe HandlerOutcome.Done
     finally { pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
-    world.memory.outcome(imdb).collect { case QuestionMemory.Outcome.Failed(1, _, host) => host } shouldBe Some(Some(imdbHost))
+    thePoint {
+      world.memory.outcome(imdb).collect { case QuestionMemory.Outcome.Failed(1, _, host) => host } shouldBe Some(Some(imdbHost))
+    }
   }
 
   // Read once (CLAUDE.md): a recovery is one unit of work, the marker it writes and the questions it queues one instant.
@@ -167,16 +182,20 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     world.failedAgainstHosts()
     world.clock.movingEachReadBy(Duration.ofDays(1))
     val before = world.clock.readCount
-    world.recovery.recovered(imdbHost) shouldBe Set(imdb)
-    world.clock.readCount - before shouldBe 1
-    world.queued shouldBe 1
+    thePoint {
+      world.recovery.recovered(imdbHost) shouldBe Set(imdb)
+      world.clock.readCount - before shouldBe 1
+      world.queued shouldBe 1
+    }
   }
 
   "the host of a failed ask" should "be the one its failure names, through any wrapping, else the one it requested" in {
-    FailedAskHost.of(new java.util.concurrent.CompletionException(new HttpStatusException(503, "GET", imdbUrl, None)),
-      Some(wikiHost)) shouldBe Some(imdbHost)
-    FailedAskHost.of(new CircuitOpenException("Query.Wikidata.org", 1000L), None) shouldBe Some(wikiHost)
-    FailedAskHost.of(new java.net.ConnectException("refused"), Some(wikiHost)) shouldBe Some(wikiHost)
-    FailedAskHost.of(new java.net.ConnectException("refused"), None) shouldBe None
+    thePoint {
+      FailedAskHost.of(new java.util.concurrent.CompletionException(new HttpStatusException(503, "GET", imdbUrl, None)),
+        Some(wikiHost)) shouldBe Some(imdbHost)
+      FailedAskHost.of(new CircuitOpenException("Query.Wikidata.org", 1000L), None) shouldBe Some(wikiHost)
+      FailedAskHost.of(new java.net.ConnectException("refused"), Some(wikiHost)) shouldBe Some(wikiHost)
+      FailedAskHost.of(new java.net.ConnectException("refused"), None) shouldBe None
+    }
   }
 }

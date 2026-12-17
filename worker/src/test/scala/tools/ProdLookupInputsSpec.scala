@@ -10,6 +10,7 @@ import services.tmdb.{InMemoryTmdbDocuments, QuestionMemory, TmdbKind, TmdbStore
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import scala.jdk.CollectionConverters._
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, Question}
+import tools.ThePoint.thePoint
 
 /** The live drift check's whole resolve answers its questions as the worker answers its model — prod's TMDB store, venue
  *  pages and question memory first, the recording only where the worker would ask live — over what a recording captured
@@ -32,17 +33,21 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   "the worker's lookups over a capture" should "answer from prod's store ahead of the recording's live answer, and the recording's on a gap" in {
     val live    = new KnownSearchesLookups(Map(CandidateQuery.Title("Der kleine Prinz") -> Seq(prinz2015), CandidateQuery.Title("Neu") -> Seq(Hit(TmdbId(5), "Neu", None, None, 1.0))))
     val lookups = lookupsOver(new ProdLookupInputs.Held(prod), live)
-    lookups.candidates(CandidateQuery.Title("Der kleine Prinz")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1001))
-    live.asked.get shouldBe 0
-    lookups.candidates(CandidateQuery.Title("Neu")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(5))
+    thePoint {
+      lookups.candidates(CandidateQuery.Title("Der kleine Prinz")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1001))
+      live.asked.get shouldBe 0
+      lookups.candidates(CandidateQuery.Title("Neu")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(5))
+    }
   }
 
   it should "leave a gap prod's question memory holds back a gap, never asking the recording" in {
     val held = new ProdLookupInputs.Held(prod)
     new QuestionMemory(held, language).unanswered(Seq(Question.Candidate(CandidateQuery.Title("Neu"))), clock.instant())
     val live = new KnownSearchesLookups(Map(CandidateQuery.Title("Neu") -> Seq(Hit(TmdbId(5), "Neu", None, None, 1.0))))
-    lookupsOver(held, live).candidates(CandidateQuery.Title("Neu")) shouldBe Answer.Unknown
-    live.asked.get shouldBe 0
+    thePoint {
+      lookupsOver(held, live).candidates(CandidateQuery.Title("Neu")) shouldBe Answer.Unknown
+      live.asked.get shouldBe 0
+    }
   }
 
   it should "read a listing's venue detail from prod's venue pages, as the model does" in {
@@ -56,7 +61,9 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
       .append("releaseYear", new BsonInt32(2026))
     val lookups = ProdLookupInputs.lookups(new ProdLookupInputs.Held(prod.copy(pages = Seq(read))), Seq(read), enrichers, new KnownSearchesLookups(Map.empty), poland, clock)
     val facts   = lookups.detail(listing).answered.flatten.getOrElse(fail(s"no detail for $listing"))
-    (facts.directors, facts.year) shouldBe (Seq("Na Hong-jin"), Some(2026))
+    thePoint {
+      (facts.directors, facts.year) shouldBe (Seq("Na Hong-jin"), Some(2026))
+    }
   }
 
   "a capture" should "keep what a resolve read of prod's store, answers apart from whole documents, and write nothing to prod" in {
@@ -66,10 +73,12 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val listings = ModelRead.corpus(Seq(models.Helios -> Seq(film(models.Helios, "Der kleine Prinz", None))),
       services.titles.TitleNormalizer.forCountry(poland))
     val captured = ProdLookupInputs.capture(store, Nil, listings, Nil, poland, clock)
-    captured.answers(TmdbKind.Query).keySet should contain(prinzSearch)
-    captured.answers(TmdbKind.Film).keySet shouldBe Set("1001")
-    captured.answers.values.flatMap(_.keys) should not contain TmdbStore.titleSearchId(language, "Unasked")
-    store.size(TmdbKind.Marker) shouldBe 0
+    thePoint {
+      captured.answers(TmdbKind.Query).keySet should contain(prinzSearch)
+      captured.answers(TmdbKind.Film).keySet shouldBe Set("1001")
+      captured.answers.values.flatMap(_.keys) should not contain TmdbStore.titleSearchId(language, "Unasked")
+      store.size(TmdbKind.Marker) shouldBe 0
+    }
   }
 
   it should "read back as written, and be none for a recording made before it" in {
@@ -77,15 +86,19 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     ProdLookupInputs.readFrom(root, "de") shouldBe None
     val whole = ProdLookupInputs.Captured(prod.answers, Map(TmdbKind.Marker -> Map("unanswered|x" -> new BsonDocument("fetchedAt", new org.bson.BsonInt64(5L)))),
       Seq(new BsonDocument("_id", new BsonString("g|p"))))
-    ProdLookupInputs.write(root, "de", whole) shouldBe ProdLookupInputs.path(root, "de")
-    ProdLookupInputs.readFrom(root, "de") shouldBe Some(whole)
+    thePoint {
+      ProdLookupInputs.write(root, "de", whole) shouldBe ProdLookupInputs.path(root, "de")
+      ProdLookupInputs.readFrom(root, "de") shouldBe Some(whole)
+    }
   }
 
   "the listings prod's model read" should "be each venue's accepted listing, the recording's scrape only where it accepted none" in {
     val scraped  = Seq(venue(models.Helios, "Nowy, wstrzymany"), venue(models.Multikino, "Film Multikina"))
     val accepted = Seq(venue(models.Helios, "Stary, przyjęty"), venue(models.KinoMuza, "Film Muzy"), venue(models.Rialto))
-    ProdListings.merged(scraped, accepted).map(row => row.cinema -> row.films.map(_.movie.title)) shouldBe
-      Seq(models.Helios -> Seq("Stary, przyjęty"), models.Multikino -> Seq("Film Multikina"), models.KinoMuza -> Seq("Film Muzy"))
+    thePoint {
+      ProdListings.merged(scraped, accepted).map(row => row.cinema -> row.films.map(_.movie.title)) shouldBe
+        Seq(models.Helios -> Seq("Stary, przyjęty"), models.Multikino -> Seq("Film Multikina"), models.KinoMuza -> Seq("Film Muzy"))
+    }
   }
 
   // 2026-11-15, PL "NT Live: Mizantrop": prod took its film at sixteen venues through two departed listings it kept
@@ -98,8 +111,10 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val kept = ModelRead.corpus(Seq(models.KinoMuza -> Seq(film(models.KinoMuza, "Mizantrop", Some(nh))),
       models.Multikino -> Seq(film(models.Multikino, "Matilda", Some("https://example.org/matilda")))), normalizer)
     val read = ProdLookupInputs.modelInput(Seq(models.Helios -> Seq(film(models.Helios, "NT Live: Mizantrop", None))), kept, poland)
-    read.flatMap(_.page) shouldBe Seq(nh)
-    read.map(_.key) should contain(kept.head.key)
+    thePoint {
+      read.flatMap(_.page) shouldBe Seq(nh)
+      read.map(_.key) should contain(kept.head.key)
+    }
   }
 
   private def film(cinema: models.Cinema, title: String, page: Option[String]) =

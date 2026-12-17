@@ -3,6 +3,7 @@ package deploy
 import testsupport.SourceTrees
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 /**
  * ci.yml spreads the unit and integration specs over several rows, because one runner running a whole layer's
@@ -39,9 +40,11 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     rows.map(_("cmd")).toSet shouldBe WorkerCommands + "testUnitRest"
     WorkerCommands.foreach(alias => withClue(alias)(tasks(alias) should contain("worker/Test/test")))
     val others = WorkerCommands.toSeq.map(tasks(_) - "worker/Test/test") :+ tasks("testUnitRest")
-    others.flatten should contain theSameElementsAs others.flatten.distinct  // no module on two rows
-    others.flatten.toSet + "worker/Test/test" shouldBe tasks("testUnitNoE2e")
-    RepoFile.withoutComments(testJob) should include("run: sbt ${{ matrix.cmd }}")
+    thePoint {
+      others.flatten should contain theSameElementsAs others.flatten.distinct  // no module on two rows
+      others.flatten.toSet + "worker/Test/test" shouldBe tasks("testUnitNoE2e")
+      RepoFile.withoutComments(testJob) should include("run: sbt ${{ matrix.cmd }}")
+    }
   }
 
   they should "give every worker row a filter build.sbt knows, each exactly once, the catch-all among them" in {
@@ -53,7 +56,9 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     """\.settings\([^)]*workerRowSettings""".r.findAllIn(buildSbt).size shouldBe 1
     // …and on the worker project: on another, the worker rows would each run every worker suite.
     val worker = buildSbt.substring(buildSbt.indexOf("lazy val worker = "))
-    worker.take(worker.indexOf("\nlazy val ", 1)) should include("workerRowSettings)")
+    thePoint {
+      worker.take(worker.indexOf("\nlazy val ", 1)) should include("workerRowSettings)")
+    }
   }
 
   /** A run with no row selected (a local `worker/test`, ci-sbt's whole `testUnit`) used to put every worker suite in ONE
@@ -64,7 +69,9 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     val worker = buildSbt.substring(buildSbt.indexOf("lazy val workerRowSettings"))
     worker.take(worker.indexOf("\n\n")) should include("rowForks(\"WORKER_ROW\", Test, workerRows)")
     val forks = buildSbt.substring(buildSbt.indexOf("def rowForks"))
-    forks.take(forks.indexOf("\n\n")) should (include("testGrouping") and include("Tests.SubProcess((config / forkOptions).value)"))
+    thePoint {
+      forks.take(forks.indexOf("\n\n")) should (include("testGrouping") and include("Tests.SubProcess((config / forkOptions).value)"))
+    }
   }
 
   /** The deploy specs that read the gitops manifests are worker specs in the catch-all row; checking them out on
@@ -72,8 +79,10 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
   they should "check the gitops manifests out on the row that runs the worker's deploy specs" in {
     val lines = testJob.linesIterator.toVector
     val at    = lines.indexWhere(_.contains("/pawelkrupinski/movies-gitops"))
-    lines.slice(at - 3, at).mkString("\n") should include("if: matrix.shard == 'worker'")
-    RepoFile.matrixRows(testJob).find(_("shard") == "worker").map(_("suites")) shouldBe Some("rest")
+    thePoint {
+      lines.slice(at - 3, at).mkString("\n") should include("if: matrix.shard == 'worker'")
+      RepoFile.matrixRows(testJob).find(_("shard") == "worker").map(_("suites")) shouldBe Some("rest")
+    }
   }
 
   /** The heavy rows select their suites by name: a renamed or moved suite would leave its row running nothing while the
@@ -81,13 +90,15 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
   they should "name heavy suites that exist, each on one heavy row" in {
     val block  = buildSbt.substring(buildSbt.indexOf("lazy val HeavyRows"), buildSbt.indexOf("lazy val HeavySuites"))
     val names  = """"([a-z]+(?:\.[a-z]+)*\.[A-Z]\w+Spec)"""".r.findAllMatchIn(block).map(_.group(1)).toSeq
-    names should not be empty
-    names shouldBe names.distinct
-    names.foreach { name =>
-      withClue(name)(RepoFile.exists(s"worker/src/test/scala/${name.replace('.', '/')}.scala") shouldBe true)
+    thePoint {
+      names should not be empty
+      names shouldBe names.distinct
+      names.foreach { name =>
+        withClue(name)(RepoFile.exists(s"worker/src/test/scala/${name.replace('.', '/')}.scala") shouldBe true)
+      }
+      """"(heavy\d)"\s*->\s*Set\(""".r.findAllMatchIn(block).map(_.group(1)).toSet shouldBe
+        RepoFile.matrixRows(testJob).flatMap(_.get("suites")).filter(_.startsWith("heavy")).toSet
     }
-    """"(heavy\d)"\s*->\s*Set\(""".r.findAllMatchIn(block).map(_.group(1)).toSet shouldBe
-      RepoFile.matrixRows(testJob).flatMap(_.get("suites")).filter(_.startsWith("heavy")).toSet
   }
 
   /** The drift slices run as IdentityDriftSlicesSpec.ShardCount suites, one a row: a shard no row selects runs its
@@ -101,9 +112,11 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
       val at = heavy.indexOf(s""""$row"""")
       heavy.substring(at, heavy.indexOf(")", at)).contains(s""""$name"""")
     }.orElse(Option.when(rest.contains(s""""$name""""))("rest"))).toMap
-    rowOf.values.toSeq.foreach(_ should not be empty)
-    // shard 0 rides the identity row by its `scripts.` prefix; the others each on a row of their own
-    (rowOf.values.flatten.toSeq :+ "identity") shouldBe (rowOf.values.flatten.toSeq :+ "identity").distinct
+    thePoint {
+      rowOf.values.toSeq.foreach(_ should not be empty)
+      // shard 0 rides the identity row by its `scripts.` prefix; the others each on a row of their own
+      (rowOf.values.flatten.toSeq :+ "identity") shouldBe (rowOf.values.flatten.toSeq :+ "identity").distinct
+    }
   }
 
   /** The identity row runs in two (2026-11-17, `test (worker-identity)` the last job of 83 of 94 Main runs): `identity2`
@@ -111,31 +124,37 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
    *  silently and the long pole would grow back. Every part the specs define is named, and each name is a suite. */
   they should "run every real-family spec part on identity2, by the parts SliceParts defines" in {
     val block = buildSbt.substring(buildSbt.indexOf("lazy val IdentitySecondRowSuites"), buildSbt.indexOf("lazy val workerRowSettings"))
-    block should include(s"(1 to ${services.identity.SliceParts.Count})")
-    block should include("PopulationMonotonicityPart${k}Spec")
-    block should include("ReadSetClosurePart${k}Spec")
-    (1 to services.identity.SliceParts.Count).flatMap(k =>
-      Seq(s"services.identity.PopulationMonotonicityPart${k}Spec", s"services.identity.ReadSetClosurePart${k}Spec"))
-      .foreach(name => withClue(name)(Class.forName(name).getName shouldBe name))
-    RepoFile.matrixRows(testJob).find(_("shard") == "worker-identity-2").map(_("suites")) shouldBe Some("identity2")
+    thePoint {
+      block should include(s"(1 to ${services.identity.SliceParts.Count})")
+      block should include("PopulationMonotonicityPart${k}Spec")
+      block should include("ReadSetClosurePart${k}Spec")
+      (1 to services.identity.SliceParts.Count).flatMap(k =>
+        Seq(s"services.identity.PopulationMonotonicityPart${k}Spec", s"services.identity.ReadSetClosurePart${k}Spec"))
+        .foreach(name => withClue(name)(Class.forName(name).getName shouldBe name))
+      RepoFile.matrixRows(testJob).find(_("shard") == "worker-identity-2").map(_("suites")) shouldBe Some("identity2")
+    }
   }
 
   "ci.yml's integration rows" should "be build.sbt's IT_ROW filters, each running all of itAll" in {
-    RepoFile.matrixRows(itJob).map(_("row")) should contain theSameElementsAs rowsOf("IT_ROW").toSeq
-    itJob should include("IT_ROW: ${{ matrix.row }}")
-    RepoFile.withoutComments(itJob) should include("run: sbt itAll")
-    // Every integration module carries the filter: a module without it would run its suites on both rows.
-    """\.settings\(itReportSettings, itRowSettings[,)]""".r.findAllIn(buildSbt).size shouldBe
-      """\.settings\(itReportSettings""".r.findAllIn(buildSbt).size
+    thePoint {
+      RepoFile.matrixRows(itJob).map(_("row")) should contain theSameElementsAs rowsOf("IT_ROW").toSeq
+      itJob should include("IT_ROW: ${{ matrix.row }}")
+      RepoFile.withoutComments(itJob) should include("run: sbt itAll")
+      // Every integration module carries the filter: a module without it would run its suites on both rows.
+      """\.settings\(itReportSettings, itRowSettings[,)]""".r.findAllIn(buildSbt).size shouldBe
+        """\.settings\(itReportSettings""".r.findAllIn(buildSbt).size
+    }
   }
 
   they should "name integration suites that exist, so the identity row cannot run nothing" in {
     val Named = """"(integration\.\w+)"""".r
     val block = buildSbt.substring(buildSbt.indexOf("lazy val IdentityIntegrationSuites"))
     val names = Named.findAllMatchIn(block.takeWhile(_ != ')')).map(_.group(1)).toSeq
-    names should not be empty
-    names.foreach { name =>
-      withClue(name)(SourceTrees("worker/src/it/scala").file(s"${name.stripPrefix("integration.")}.scala").toFile.exists shouldBe true)
+    thePoint {
+      names should not be empty
+      names.foreach { name =>
+        withClue(name)(SourceTrees("worker/src/it/scala").file(s"${name.stripPrefix("integration.")}.scala").toFile.exists shouldBe true)
+      }
     }
   }
 }

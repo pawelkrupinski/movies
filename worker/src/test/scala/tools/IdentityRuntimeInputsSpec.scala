@@ -8,6 +8,7 @@ import services.{MongoCollections, ResolveRole}
 import java.nio.file.{Path, Paths}
 
 import ScalaSourceScan.{argumentsAt, codeOf, scalaFiles, topLevelParts}
+import tools.ThePoint.thePoint
 
 /**
  * Every input the identity path reads at run time is in the dependency key of what read it, or compiled into a rules
@@ -74,35 +75,43 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
   private lazy val opened: Set[String] = CollectionNames.openedIn(identityCode)
 
   "The identity path's collections" should "be found by the scan, the stores the wiring hands it included" in {
-    opened should contain allOf ("identity_listings", "cinema_scrapes", "identity_pins", "tmdb_films", "identity_family_answers",
-      "identity_agreements", "identity_model_families")
+    thePoint {
+      opened should contain allOf ("identity_listings", "cinema_scrapes", "identity_pins", "tmdb_films", "identity_family_answers",
+        "identity_agreements", "identity_model_families")
+    }
   }
 
   they should "each be registered as an input with the key it is in, or as the path's own state with why it decides nothing" in {
     val registered   = MongoCollections.all.map(c => c.name -> c).toMap
     val unregistered = opened.filterNot(registered.contains)
     val unkeyed      = opened.filter(registered.contains).filter(name => registered(name).resolve.isEmpty)
-    withClue(s"Opened by the identity path but not in services.MongoCollections: ${unregistered.toSeq.sorted.mkString(", ")}\n") {
-      unregistered shouldBe empty
-    }
-    withClue(
-      "Opened by the identity path with no ResolveRole. Give its entry `.resolveInput(key)` — the receipt, slice digest or " +
-        "rules version its content is in, so a filing of it reopens what read it (make it so if it is in none) — or " +
-        s"`.resolveState(why)`, why it decides nothing a whole resolve would not: ${unkeyed.toSeq.sorted.mkString(", ")}\n") {
-      unkeyed shouldBe empty
+    thePoint {
+      withClue(s"Opened by the identity path but not in services.MongoCollections: ${unregistered.toSeq.sorted.mkString(", ")}\n") {
+        unregistered shouldBe empty
+      }
+      withClue(
+        "Opened by the identity path with no ResolveRole. Give its entry `.resolveInput(key)` — the receipt, slice digest or " +
+          "rules version its content is in, so a filing of it reopens what read it (make it so if it is in none) — or " +
+          s"`.resolveState(why)`, why it decides nothing a whole resolve would not: ${unkeyed.toSeq.sorted.mkString(", ")}\n") {
+        unkeyed shouldBe empty
+      }
     }
   }
 
   they should "be the only collections with a ResolveRole, so none is kept for a collection the path no longer opens" in {
     val stale = MongoCollections.all.filter(_.resolve.isDefined).map(_.name).filterNot(opened)
-    withClue(s"A ResolveRole on a collection the identity path does not open: drop it: ${stale.sorted.mkString(", ")}\n") {
-      stale shouldBe empty
+    thePoint {
+      withClue(s"A ResolveRole on a collection the identity path does not open: drop it: ${stale.sorted.mkString(", ")}\n") {
+        stale shouldBe empty
+      }
     }
   }
 
   "The registry's resolve inputs" should "each name the key they are in" in {
-    MongoCollections.all.flatMap(c => c.resolve.collect { case ResolveRole.Input(key, _) if key.trim.isEmpty => c.name }) shouldBe empty
-    MongoCollections.all.flatMap(c => c.resolve.collect { case ResolveRole.State(why) if why.trim.isEmpty => c.name }) shouldBe empty
+    thePoint {
+      MongoCollections.all.flatMap(c => c.resolve.collect { case ResolveRole.Input(key, _) if key.trim.isEmpty => c.name }) shouldBe empty
+      MongoCollections.all.flatMap(c => c.resolve.collect { case ResolveRole.State(why) if why.trim.isEmpty => c.name }) shouldBe empty
+    }
   }
 
   // ── 2. resources ───────────────────────────────────────────────────────────
@@ -122,9 +131,11 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
     val stamps = Seq("identity-rules", "agreement-rules", "venue-slot").flatMap(name => Seq(s"$name-version.txt", s"$name-sources.txt"))
       .map(stamp => s"${services.identity.vocabulary.ClasspathResource.Stamps}/$stamp")
     val twice  = stamps.map(stamp => stamp -> copies(stamp)).filter(_._2.size != 1)
-    withClue(s"Not exactly one copy on the classpath (a stale build output? clean that module):\n${twice.map { case (stamp, urls) =>
-      s"$stamp: ${urls.mkString(", ")}" }.mkString("\n")}\n") {
-      twice shouldBe empty
+    thePoint {
+      withClue(s"Not exactly one copy on the classpath (a stale build output? clean that module):\n${twice.map { case (stamp, urls) =>
+        s"$stamp: ${urls.mkString(", ")}" }.mkString("\n")}\n") {
+        twice shouldBe empty
+      }
     }
   }
 
@@ -150,11 +161,13 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
           .map(name => s"$closure: $source names $name")
       }
     }.distinct
-    withClue(
-      "A source the rules version digests names a resource the version does not digest: the resolver reads it at run " +
-        "time and no stored family or verdict reopens when it changes. Move it under identity/, common/ or geodata/'s " +
-        s"src/main/resources:\n${undigested.mkString("\n")}\n") {
-      undigested shouldBe empty
+    thePoint {
+      withClue(
+        "A source the rules version digests names a resource the version does not digest: the resolver reads it at run " +
+          "time and no stored family or verdict reopens when it changes. Move it under identity/, common/ or geodata/'s " +
+          s"src/main/resources:\n${undigested.mkString("\n")}\n") {
+        undigested shouldBe empty
+      }
     }
   }
 
@@ -223,14 +236,16 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
   }
 
   "The agreement stage's parameters" should "each say how they can move a verdict" in {
-    Seq(("final class AgreementStage", parameters(Stage, "final class AgreementStage"), StageParameters),
-        ("final class AgreementPipeline", pipelineInputs, PipelineParameters))
-      .foreach { case (header, taken, classified) =>
-        withClue(s"$header takes a parameter this spec does not classify (or no longer takes one it does): say whether " +
-          "it is in decidedUnder (Versioned), read into the receipt or listings' digest (Read), or decides nothing (Inert)\n") {
-          taken.toSet shouldBe classified.keySet
+    thePoint {
+      Seq(("final class AgreementStage", parameters(Stage, "final class AgreementStage"), StageParameters),
+          ("final class AgreementPipeline", pipelineInputs, PipelineParameters))
+        .foreach { case (header, taken, classified) =>
+          withClue(s"$header takes a parameter this spec does not classify (or no longer takes one it does): say whether " +
+            "it is in decidedUnder (Versioned), read into the receipt or listings' digest (Read), or decides nothing (Inert)\n") {
+            taken.toSet shouldBe classified.keySet
+          }
         }
-      }
+    }
   }
 
   // each named, or read through what holds it under its name (`evidence.calibrationVersion`: the calibration's version,
@@ -238,7 +253,9 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
   they should "be named where decidedUnder is built, each one versioned" in {
     val version   = definitionOf(Pipeline, "decidedUnder")
     val unnamed   = PipelineParameters.collect { case (name, StageParameter.Versioned) if !s"\\b$name(?:Version)?\\b".r.findFirstIn(version).isDefined => name }
-    withClue(s"Versioned, yet decidedUnder does not read: ${unnamed.toSeq.sorted.mkString(", ")}\n") { unnamed shouldBe empty }
+    thePoint {
+      withClue(s"Versioned, yet decidedUnder does not read: ${unnamed.toSeq.sorted.mkString(", ")}\n") { unnamed shouldBe empty }
+    }
   }
 
   private val Inputs = "identity/src/main/scala/services/identity/ResolveInputs.scala"
@@ -246,8 +263,10 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
   "The model's resolve inputs" should "each be in the rules version its families are kept under, which the inputs build themselves" in {
     val fields  = parameters(Inputs, "final case class ResolveInputs")
     val version = definitionOf(Inputs, "rulesVersion")
-    fields.filterNot(field => s"\\b$field\\b".r.findFirstIn(version).isDefined) shouldBe empty
-    definitionOf(Inputs, "incremental") should include ("rules = rulesVersion(code)")
+    thePoint {
+      fields.filterNot(field => s"\\b$field\\b".r.findFirstIn(version).isDefined) shouldBe empty
+      definitionOf(Inputs, "incremental") should include ("rules = rulesVersion(code)")
+    }
   }
 }
 
