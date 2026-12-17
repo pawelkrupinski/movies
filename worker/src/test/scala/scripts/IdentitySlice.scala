@@ -769,7 +769,16 @@ object IdentitySlice {
       s"${slice.http.size} answers (${slice.http.values.count(_ == SliceHttp.Outcome.Gap)} recording gaps); decided in " +
       f"${started.seconds}%.1fs at ${slice.recordedAt}")
     report(slice, wanted, decided, takes, labels)
-    // what prod's stored state takes for each listing now, and why: beside the slice's take, from the mirror
+    printProdState(prod, wanted, takes)
+    printReplayNotices(slice, decided, replaying)
+    if (modes > 0) printProjectionModes(slice, decided, wanted, takes, modes)
+    out.foreach(w => takes.foreach(t => w.println(t.tsv)))
+    if (orders > 0) printArrivalOrders(slice, reads, wanted, takes, orders)
+    replaying.lacking.asScala.map(_.render).toSeq.sorted
+  }
+
+  /** What prod's stored state takes for each listing now, and why: beside the slice's take, from the mirror. */
+  private def printProdState(prod: tools.ProdState, wanted: Seq[ListingKey], takes: Seq[TakeRow]): Unit =
     if (prod.name.nonEmpty) {
       val sides = prod.sides(wanted)
       println(s"\n-- prod's stored state (local mirror ${prod.name}; the stage started from its ${prod.verdicts.size} stored verdicts, ${prod.pins.size} pin(s)):")
@@ -778,6 +787,9 @@ object IdentitySlice {
       if (differ.nonEmpty) println(s"PROD TAKES OTHERWISE for ${differ.size} of ${takes.size}: " +
         differ.map(t => s"${t.key.venue} | ${t.key.rawTitle}: slice ${t.film}, prod ${sides(t.key).take._1}").take(8).mkString("; "))
     }
+
+  /** What the replay could not answer from the slice, and what it read that the recording does not hold. */
+  private def printReplayNotices(slice: Slice, decided: Decided, replaying: SliceHttp.Replaying): Unit = {
     if (!replaying.gapsMet.isEmpty)
       println(s"UNANSWERED by the recording (read as unknown, as the leg reads them): ${replaying.gapsMet.asScala.map(_.render).toSeq.sorted.take(12).mkString("; ")}" +
         (if (replaying.gapsMet.size > 12) s" … ${replaying.gapsMet.size - 12} more" else ""))
@@ -788,36 +800,36 @@ object IdentitySlice {
     if (slice.filed.isEmpty && decided.open.nonEmpty)
       println("NO FILED FAMILY ANSWERS: the agreement read only the recording, which holds none of prod's — its families agree on nothing " +
         "(pass --families <an unmatched-cluster capture> to read prod's)")
-    // the projection modes: a periodic projection, then CHANGED ones on the same stage after scrapes of a random half of
-    // the slice's venues — every listing still read, the re-scraped venues' read again
-    if (modes > 0) {
-      val periodic = takes.map(t => t.key -> t.film).toMap
-      val venues   = slice.core.map(_.venue).distinct.sorted
-      val moved = (1 to modes).flatMap { seed =>
-        val subset  = tools.ReplayOrder.of(venues, seed)(identity).take(math.max(1, venues.size / 2)).toSet
-        val changed = decided.changed(subset)
-        wanted.flatMap(k => changed.decisionOf.get(k).map(filmOf).filter(f => !periodic.get(k).contains(f)).map(f => (seed, k, f, subset(k.venue))))
-      }
-      if (moved.isEmpty) println(s"PROJECTION MODES: $modes changed projections take what the periodic one takes")
-      else moved.groupBy(m => (m._2, m._3)).toSeq.sortBy(_._1._1.venue).foreach { case ((k, film), at) =>
-        println(s"PROJECTION MODE FLIP ${k.venue} | ${k.rawTitle}: ${periodic.getOrElse(k, "none")} periodic, $film changed in ${at.size} of $modes " +
-          s"(its venue ${if (at.forall(_._4)) "re-scraped" else if (at.forall(!_._4)) "not re-scraped" else "re-scraped or not"})")
-      }
+  }
+
+  // the projection modes: a periodic projection, then CHANGED ones on the same stage after scrapes of a random half of
+  // the slice's venues — every listing still read, the re-scraped venues' read again
+  private def printProjectionModes(slice: Slice, decided: Decided, wanted: Seq[ListingKey], takes: Seq[TakeRow], modes: Int): Unit = {
+    val periodic = takes.map(t => t.key -> t.film).toMap
+    val venues   = slice.core.map(_.venue).distinct.sorted
+    val moved = (1 to modes).flatMap { seed =>
+      val subset  = tools.ReplayOrder.of(venues, seed)(identity).take(math.max(1, venues.size / 2)).toSet
+      val changed = decided.changed(subset)
+      wanted.flatMap(k => changed.decisionOf.get(k).map(filmOf).filter(f => !periodic.get(k).contains(f)).map(f => (seed, k, f, subset(k.venue))))
     }
-    out.foreach(w => takes.foreach(t => w.println(t.tsv)))
-    // arrival order: the incremental model fed the slice shuffled, model and agreement, against the whole resolve's takes
-    if (orders > 0) {
-      val whole = takes.map(t => t.key -> t.film).toMap
-      val moved = (1 to orders).flatMap { seed =>
-        val ordered = agree(incrementally(slice.core, slice.context, reads, seed), slice.core, reads, s"${slice.selector} order $seed")
-        wanted.flatMap(k => ordered.agreed.decisionOf.get(k).map(filmOf).filter(f => !whole.get(k).contains(f)).map(f => (seed, k, f)))
-      }
-      if (moved.isEmpty) println(s"ARRIVAL ORDER: $orders shuffled orders through the incremental model take what the whole resolve takes")
-      else moved.groupBy(m => (m._2, m._3)).foreach { case ((k, film), at) =>
-        println(s"ARRIVAL ORDER MOVES ${k.venue} | ${k.rawTitle}: ${whole.getOrElse(k, "none")} whole, $film in ${at.size} of $orders order(s) (seeds ${at.map(_._1).mkString(",")})")
-      }
+    if (moved.isEmpty) println(s"PROJECTION MODES: $modes changed projections take what the periodic one takes")
+    else moved.groupBy(m => (m._2, m._3)).toSeq.sortBy(_._1._1.venue).foreach { case ((k, film), at) =>
+      println(s"PROJECTION MODE FLIP ${k.venue} | ${k.rawTitle}: ${periodic.getOrElse(k, "none")} periodic, $film changed in ${at.size} of $modes " +
+        s"(its venue ${if (at.forall(_._4)) "re-scraped" else if (at.forall(!_._4)) "not re-scraped" else "re-scraped or not"})")
     }
-    replaying.lacking.asScala.map(_.render).toSeq.sorted
+  }
+
+  // arrival order: the incremental model fed the slice shuffled, model and agreement, against the whole resolve's takes
+  private def printArrivalOrders(slice: Slice, reads: Reads, wanted: Seq[ListingKey], takes: Seq[TakeRow], orders: Int): Unit = {
+    val whole = takes.map(t => t.key -> t.film).toMap
+    val moved = (1 to orders).flatMap { seed =>
+      val ordered = agree(incrementally(slice.core, slice.context, reads, seed), slice.core, reads, s"${slice.selector} order $seed")
+      wanted.flatMap(k => ordered.agreed.decisionOf.get(k).map(filmOf).filter(f => !whole.get(k).contains(f)).map(f => (seed, k, f)))
+    }
+    if (moved.isEmpty) println(s"ARRIVAL ORDER: $orders shuffled orders through the incremental model take what the whole resolve takes")
+    else moved.groupBy(m => (m._2, m._3)).foreach { case ((k, film), at) =>
+      println(s"ARRIVAL ORDER MOVES ${k.venue} | ${k.rawTitle}: ${whole.getOrElse(k, "none")} whole, $film in ${at.size} of $orders order(s) (seeds ${at.map(_._1).mkString(",")})")
+    }
   }
 
   // ── a slice pinned as a test case ────────────────────────────────────────────────────────
@@ -945,92 +957,131 @@ object IdentitySlice {
   /** The bases the agreement stage takes or moves a film by. */
   val AgreementTakes: Set[ResolverDecision.Basis] = { import ResolverDecision.Basis._; Set(Agreed, Poster, Broadcast, Filled, Catalogue, Withdrawn, Corrected) }
 
-  def faithfulness(recording: Recording, opened: RecordedCorpus.Opened, index: IdentitySlicing.Index, takesPath: Path, o: Options,
-                   filed: tools.FiledAnswers, out: Option[java.io.PrintWriter], prod: tools.ProdState = tools.ProdState.none): Unit = {
-    val leg     = UnmatchedClusters.read(takesPath)
-    // a convergence leg's takes as it took them; an unmatched-cluster capture's (it holds prod's filed family answers) as
-    // this code's agreement stage takes them over its captured model decisions — the agreement-taken listings no hermetic
-    // leg has, and only those
-    val ofCapture = leg.families.nonEmpty
-    val legDecisions = if (ofCapture) UnmatchedClusters.replay(leg).agreed.decisions else leg.decisions
-    val legOf   = legDecisions.flatMap(d => d.members.map(_ -> d)).toMap
-    val ours    = index.byKey
+  /** The leg a faithfulness check compares slices with: a convergence leg's takes as it took them, or an unmatched-cluster
+   *  capture's (it holds prod's filed family answers) as this code's agreement stage takes them over its captured model
+   *  decisions -- the agreement-taken listings no hermetic leg has, and only those. */
+  private final case class LegTakes(capture: UnmatchedClusters.Capture, ofCapture: Boolean) {
+    val decisions: Seq[ResolverDecision] = if (ofCapture) UnmatchedClusters.replay(capture).agreed.decisions else capture.decisions
+    val byKey: Map[ListingKey, ResolverDecision] = decisions.flatMap(d => d.members.map(_ -> d)).toMap
+    def basisOf(key: ListingKey, none: String): String = byKey.get(key).map(_.basis.toString).getOrElse(none)
+    def filmOfKey(key: ListingKey): String = byKey.get(key).map(filmOf).getOrElse("missing")
+  }
+
+  /** The listings of the leg this recording holds, `o.sample` of them: every basis the leg decided by -- model, agreement
+   *  and no-match alike -- an equal share, the rest topped up at random. Also how many the recording holds. */
+  private def faithfulnessSample(leg: LegTakes, ours: Map[ListingKey, Listing], o: Options): (Int, Seq[ListingKey]) = {
     val rnd     = new scala.util.Random(o.seed)
-    val inBoth  = leg.listings.map(_.key).filter(ours.contains)
-      .filter(k => !ofCapture || legOf.get(k).exists(d => AgreementTakes(d.basis)))
-    // every basis the leg decided by — model, agreement and no-match alike — an equal share, the rest topped up at random
-    val byKind  = inBoth.groupBy(k => legOf.get(k).map(_.basis.toString).getOrElse("missing")).toSeq.sortBy(_._1)
+    val inBoth  = leg.capture.listings.map(_.key).filter(ours.contains)
+      .filter(k => !leg.ofCapture || leg.byKey.get(k).exists(d => AgreementTakes(d.basis)))
+    val byKind  = inBoth.groupBy(k => leg.basisOf(k, "missing")).toSeq.sortBy(_._1)
       .map { case (kind, keys) => kind -> rnd.shuffle(keys.sortBy(ListingKey.serialised)) }
     val share   = math.max(1, o.sample / math.max(1, byKind.size))
     val even    = byKind.flatMap(_._2.take(share))
-    val sample  = (even ++ rnd.shuffle(byKind.flatMap(_._2.drop(share))).take(math.max(0, o.sample - even.size))).take(o.sample)
-    println(s"# faithfulness: ${sample.size} listing(s) of ${takesPath} (${leg.listings.size} listings; ${inBoth.size} in this recording) by the leg's basis: " +
-      sample.groupBy(k => legOf.get(k).map(_.basis.toString).getOrElse("-")).map { case (b, ks) => s"$b ${ks.size}" }.toSeq.sorted.mkString(", "))
-    var alike = 0
-    var agreeWider = 0
-    var agreeStage = 0
-    // with the prod mirror: the slice's take against what prod's stored state takes for the listing NOW
-    var agreeProd  = 0
-    // (c) prod's stored state was written by the DEPLOYED build: a take this code decides otherwise may be the code's move
-    val otherBuild = o.deployed.filterNot(d => o.ref.startsWith(d) || d.startsWith(o.ref))
+    (inBoth.size, (even ++ rnd.shuffle(byKind.flatMap(_._2.drop(share))).take(math.max(0, o.sample - even.size))).take(o.sample))
+  }
+
+  /** What one sampled listing's slice took against the leg, as its report line and which comparisons agreed. */
+  private final case class FaithfulSlice(line: String, same: Boolean, stageSame: Boolean, widerSame: Boolean, prodKnown: Boolean, prodSame: Boolean)
+
+  /** The prod build whose state the mirror holds, when it is not this slice's code: a take decided otherwise may be the code's move. */
+  private def otherBuildNote(o: Options): Option[String] =
+    o.deployed.filterNot(d => o.ref.startsWith(d) || d.startsWith(o.ref))
       .map(d => s"prod's state is the deployed build ${d.take(9)}'s, this slice's code is ${if (o.ref.startsWith("worktree")) s"this checkout's (${o.ref})" else o.ref.take(9) + "'s"}")
-    var prodKnown  = 0
-    val misses = scala.collection.mutable.ListBuffer.empty[String]
-    sample.zipWithIndex.foreach { case (key, i) =>
+
+  /** Each sampled listing's slice decided afresh from the recording and held against the leg (and, with the mirror, prod's stored state now). */
+  private final class FaithfulnessCheck(index: IdentitySlicing.Index, o: Options, leg: LegTakes, prod: tools.ProdState, filed: tools.FiledAnswers,
+                                        freshReads: () => Reads) {
+    private val ours       = index.byKey
+    private val otherBuild = otherBuildNote(o)
+
+    private def slicesOf(key: ListingKey, widen: Int): (Seq[Listing], Seq[Listing]) = {
+      val selection = IdentitySlicing.select(index, Set(key), widen)
+      (selection.core.flatMap(ours.get).toSeq.sortBy(_.sortKey), selection.context.flatMap(ours.get).toSeq.sortBy(_.sortKey))
+    }
+
+    def check(key: ListingKey, i: Int): FaithfulSlice = {
       val started   = tools.Stopwatch.start()
-      val selection = IdentitySlicing.select(index, Set(key), o.widen)
-      val core      = selection.core.flatMap(ours.get).toSeq.sortBy(_.sortKey)
-      val context   = selection.context.flatMap(ours.get).toSeq.sortBy(_.sortKey)
-      val reads     = readsOf(opened, opened.fetch, opened.gaps, recording.recordedAt, Some(filed), prod)
+      val (core, context) = slicesOf(key, o.widen)
+      val reads     = freshReads()
       val decided   = decide(core, context, reads, s"faithfulness $i")
       val asked     = reads.settling.unanswered.asScala.toSeq
       val mine      = decided.agreed.decisionOf.get(key).map(filmOf).getOrElse("missing")
-      val theirs    = legOf.get(key).map(filmOf).getOrElse("missing")
+      val theirs    = leg.byKey.get(key).map(filmOf).getOrElse("missing")
       val same      = mine == theirs
+      // with the prod mirror: the slice's take against what prod's stored state takes for the listing NOW
       val prodTake  = if (prod.name.isEmpty) None else prod.sides(Seq(key)).get(key).map(_.take).filterNot(_._1 == "missing")
-      prodTake.foreach { case (film, _) => prodKnown += 1; if (film == mine) agreeProd += 1 }
       val prodLine  = prodTake.fold("")(t => s"\tprod ${t._1} (${t._2}): ${if (t._1 == mine) "SAME" else s"DIFF${otherBuild.fold("")(b => s" [c: $b]")}"}")
-      if (same) alike += 1
-      val legMembers = legOf.get(key).toSeq.flatMap(_.members).toSet
-      val outside    = legMembers -- core.map(_.key)
-      // a capture's: the agreement stage alone, over the CAPTURED model decisions of the slice's core — what the capture's
-      // replay hands it — and whether this code's model decides the listing as the captured one did
-      val (stageLine, modelMoved) = if (!ofCapture) ("", "") else {
-        val coreKeys = core.map(_.key).toSet
-        val captured = leg.decisions.filter(_.members.exists(coreKeys))
-        val staged   = agree(captured, core, readsOf(opened, opened.fetch, opened.gaps, recording.recordedAt, Some(filed), prod), s"faithfulness $i stage")
-        val film     = staged.agreed.decisionOf.get(key).map(filmOf).getOrElse("missing")
-        if (film == theirs) agreeStage += 1
-        val was = leg.decisions.find(_.members.contains(key))
-        val now = UnmatchedClusters.resolutionOf(decided.model).decisionOf.get(key)
-        (s"\tstage over the captured model: ${if (film == theirs) "SAME" else s"DIFF $film"}",
-          if (was.map(d => (filmOf(d), d.unanswered)) == now.map(d => (filmOf(d), d.unanswered))) ""
-          else s"this code's model decides it otherwise than the captured one (${now.fold("-")(d => s"${d.basis}, ${d.unanswered} unanswered")} against " +
-            s"${was.fold("-")(d => s"${d.basis}, ${d.unanswered} unanswered")}): ${modelMovedWhy(asked, filed)}")
-      }
-      // a slice that differs is decided again one ring wider: what the next investigation of it should ask for
-      def widened = {
-        val wider = IdentitySlicing.select(index, Set(key), o.widen + 1)
-        val again = decide(wider.core.flatMap(ours.get).toSeq.sortBy(_.sortKey), wider.context.flatMap(ours.get).toSeq.sortBy(_.sortKey),
-          readsOf(opened, opened.fetch, opened.gaps, recording.recordedAt, Some(filed), prod), s"faithfulness $i wider")
-        val film = again.agreed.decisionOf.get(key).map(filmOf).getOrElse("missing")
-        if (film == theirs) agreeWider += 1
-        s"; --widen ${o.widen + 1} (core ${wider.core.size}): ${if (film == theirs) "SAME as the leg" else s"still $film"}"
-      }
-      val why = if (same) "" else if (modelMoved.nonEmpty) modelMoved else (if (outside.nonEmpty) s"the leg's cluster holds ${outside.size} listing(s) outside the slice's core (e.g. ${outside.take(2).map(k => s"${k.venue} | ${k.rawTitle}").mkString("; ")})"
-                else "same members — the slice lacks context the whole corpus gave it (a neighbouring family's facts or agreement)") + widened
+      val outside    = leg.byKey.get(key).toSeq.flatMap(_.members).toSet -- core.map(_.key)
+      val (stageLine, stageSame, modelMoved) = if (!leg.ofCapture) ("", false, "") else capturedStage(key, i, core, decided, asked, theirs)
+      val (why, widerSame) =
+        if (same) ("", false)
+        else if (modelMoved.nonEmpty) (modelMoved, false)
+        else {
+          val (wider, agrees) = widenedRing(key, i, theirs)
+          ((if (outside.nonEmpty) s"the leg's cluster holds ${outside.size} listing(s) outside the slice's core (e.g. ${outside.take(2).map(k => s"${k.venue} | ${k.rawTitle}").mkString("; ")})"
+            else "same members — the slice lacks context the whole corpus gave it (a neighbouring family's facts or agreement)") + wider, agrees)
+        }
       val line = f"${if (same) "SAME" else "DIFF"}\t${key.venue}\t${key.rawTitle}\tslice $mine (${decided.agreed.decisionOf.get(key).map(_.basis.toString).getOrElse("-")})\t" +
-        f"leg $theirs (${legOf.get(key).map(_.basis.toString).getOrElse("-")})\tcore ${core.size} context ${context.size}\t${started.seconds}%.1fs\t$why$stageLine$prodLine"
-      println(line)
-      out.foreach(_.println(line))
-      if (!same) misses += line
+        f"leg $theirs (${leg.basisOf(key, "-")})\tcore ${core.size} context ${context.size}\t${started.seconds}%.1fs\t$why$stageLine$prodLine"
+      FaithfulSlice(line, same, stageSame, widerSame, prodTake.isDefined, prodTake.exists(_._1 == mine))
     }
-    println(f"\n# faithfulness: $alike of ${sample.size} listings take what the whole leg took (${100.0 * alike / math.max(1, sample.size)}%.1f%%)")
-    if (misses.nonEmpty) println(s"# slice ≠ whole corpus for ${misses.size}: one ring wider, $agreeWider of them take what the leg took (the DIFF lines above)")
-    if (ofCapture) println(f"# the agreement stage alone, over the captured model decisions: $agreeStage of ${sample.size} take what the capture's replay took " +
-      f"(${100.0 * agreeStage / math.max(1, sample.size)}%.1f%%)")
+
+    // a capture's: the agreement stage alone, over the CAPTURED model decisions of the slice's core — what the capture's
+    // replay hands it — and whether this code's model decides the listing as the captured one did
+    private def capturedStage(key: ListingKey, i: Int, core: Seq[Listing], decided: Decided, asked: Seq[String], theirs: String): (String, Boolean, String) = {
+      val coreKeys = core.map(_.key).toSet
+      val captured = leg.capture.decisions.filter(_.members.exists(coreKeys))
+      val staged   = agree(captured, core, freshReads(), s"faithfulness $i stage")
+      val film     = staged.agreed.decisionOf.get(key).map(filmOf).getOrElse("missing")
+      val was = leg.capture.decisions.find(_.members.contains(key))
+      val now = UnmatchedClusters.resolutionOf(decided.model).decisionOf.get(key)
+      (s"\tstage over the captured model: ${if (film == theirs) "SAME" else s"DIFF $film"}", film == theirs,
+        if (was.map(d => (filmOf(d), d.unanswered)) == now.map(d => (filmOf(d), d.unanswered))) ""
+        else s"this code's model decides it otherwise than the captured one (${now.fold("-")(d => s"${d.basis}, ${d.unanswered} unanswered")} against " +
+          s"${was.fold("-")(d => s"${d.basis}, ${d.unanswered} unanswered")}): ${modelMovedWhy(asked, filed)}")
+    }
+
+    // a slice that differs is decided again one ring wider: what the next investigation of it should ask for
+    private def widenedRing(key: ListingKey, i: Int, theirs: String): (String, Boolean) = {
+      val (core, context) = slicesOf(key, o.widen + 1)
+      val again = decide(core, context, freshReads(), s"faithfulness $i wider")
+      val film = again.agreed.decisionOf.get(key).map(filmOf).getOrElse("missing")
+      (s"; --widen ${o.widen + 1} (core ${core.size}): ${if (film == theirs) "SAME as the leg" else s"still $film"}", film == theirs)
+    }
+  }
+
+  def faithfulness(recording: Recording, opened: RecordedCorpus.Opened, index: IdentitySlicing.Index, takesPath: Path, o: Options,
+                   filed: tools.FiledAnswers, out: Option[java.io.PrintWriter], prod: tools.ProdState = tools.ProdState.none): Unit = {
+    val capture = UnmatchedClusters.read(takesPath)
+    val leg     = LegTakes(capture, ofCapture = capture.families.nonEmpty)
+    val (inBoth, sample) = faithfulnessSample(leg, index.byKey, o)
+    println(s"# faithfulness: ${sample.size} listing(s) of ${takesPath} (${capture.listings.size} listings; ${inBoth} in this recording) by the leg's basis: " +
+      sample.groupBy(k => leg.basisOf(k, "-")).map { case (b, ks) => s"$b ${ks.size}" }.toSeq.sorted.mkString(", "))
+    val checking = new FaithfulnessCheck(index, o, leg, prod, filed, () => readsOf(opened, opened.fetch, opened.gaps, recording.recordedAt, Some(filed), prod))
+    val results = sample.zipWithIndex.map { case (key, i) =>
+      val result = checking.check(key, i)
+      println(result.line)
+      out.foreach(_.println(result.line))
+      result
+    }
+    printFaithfulnessSummary(results, leg.ofCapture, prod, o)
+  }
+
+  private def printFaithfulnessSummary(results: Seq[FaithfulSlice], ofCapture: Boolean, prod: tools.ProdState, o: Options): Unit = {
+    val otherBuild = otherBuildNote(o)
+    val total      = results.size
+    val alike      = results.count(_.same)
+    val misses     = total - alike
+    val agreeWider = results.count(_.widerSame)
+    val agreeStage = results.count(_.stageSame)
+    val prodKnown  = results.count(_.prodKnown)
+    val agreeProd  = results.count(_.prodSame)
+    println(f"\n# faithfulness: $alike of $total listings take what the whole leg took (${100.0 * alike / math.max(1, total)}%.1f%%)")
+    if (misses > 0) println(s"# slice ≠ whole corpus for $misses: one ring wider, $agreeWider of them take what the leg took (the DIFF lines above)")
+    if (ofCapture) println(f"# the agreement stage alone, over the captured model decisions: $agreeStage of $total take what the capture's replay took " +
+      f"(${100.0 * agreeStage / math.max(1, total)}%.1f%%)")
     if (prod.name.nonEmpty) println(f"# against prod's stored state now (local mirror ${prod.name}): $agreeProd of $prodKnown the mirror holds take what prod " +
-      f"takes (${100.0 * agreeProd / math.max(1, prodKnown)}%.1f%%); ${sample.size - prodKnown} not in prod's model now" +
+      f"takes (${100.0 * agreeProd / math.max(1, prodKnown)}%.1f%%); ${total - prodKnown} not in prod's model now" +
       otherBuild.fold("")(b => s"\n#   $b — slice at the deployed build (--ref ${o.deployed.get.take(9)}) to compare like for like"))
   }
 }

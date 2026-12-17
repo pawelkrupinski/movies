@@ -116,30 +116,59 @@ object FamilyConvergence {
                           inputs: ResolveInputs, rules: String, docs: scripts.IdentityDrift.FiledDocs = scripts.IdentityDrift.Noted,
                           lacking: () => Seq[String] = () => Nil)
 
-  def check(corpus: Corpus, cache: Map[Long, Verdict], options: Options = Options()): Run = {
+  def check(corpus: Corpus, cache: Map[Long, Verdict], options: Options = Options()): Run = new Check(corpus, options).run(cache)
+
+  /** A family's two takes in one population of it: the model's, then the final one (the agreement stage settled). */
+  private type Takes = Map[ListingKey, Option[String]]
+
+  /** One check of a corpus: its family index, its whole final stage, and the walk of each family the cache does not serve. */
+  private final class Check(corpus: Corpus, options: Options) {
     import corpus.{inputs, lookups, reads}
-    val all        = corpus.listings.sorted.distinctBy(_.key)
-    val built      = FamilyIndex.build(all, lookups, reads.normalizer, inputs, threads = options.threads)
-    val generation = CandidateGeneration.gathered(all, lookups, reads.normalizer, inputs.pins, inputs.decorations)
-    val without    = new PopulationMonotonicity.Without.Index(generation)
-    val whole      = FamilyFinalReads.settle(reads, all, built.whole, lookups, corpus.at, corpus.docs)
-    val oracle     = new FamilyFinalReads.AnswerOracle(reads, lookups, corpus.at, corpus.docs)
-    val byKey      = all.map(l => l.key -> l).toMap
+    private val all        = corpus.listings.sorted.distinctBy(_.key)
+    private val built      = FamilyIndex.build(all, lookups, reads.normalizer, inputs, threads = options.threads)
+    private val generation = CandidateGeneration.gathered(all, lookups, reads.normalizer, inputs.pins, inputs.decorations)
+    private val without    = new PopulationMonotonicity.Without.Index(generation)
+    private val whole      = FamilyFinalReads.settle(reads, all, built.whole, lookups, corpus.at, corpus.docs)
+    private val oracle     = new FamilyFinalReads.AnswerOracle(reads, lookups, corpus.at, corpus.docs)
+    private val byKey      = all.map(l => l.key -> l).toMap
+    private val walked     = new java.util.concurrent.atomic.AtomicInteger
+
+    def run(cache: Map[Long, Verdict]): Run = {
+      val multi    = built.index.entries.filter(_.members.sizeIs >= 2)
+      val entries  = options.shard.fold(multi) { case (i, n) =>
+        val bins = balance(multi.map(_.name).zip(costOf(multi, options.costs)), n)
+        multi.indices.filter(bins(_) == i).map(multi)
+      }
+      // at most `threads` resolves at once: the small families side by side, each walked on one thread; a large one (a
+      // whole corpus's 375-listing family holds GBs per resolve) alone, its subsets side by side
+      val (small, large) = entries.indices.partition(entries(_).members.sizeIs <= options.exhaustive)
+      val walkedSmall =
+        if (options.threads <= 1) small.map(i => i -> verdictOf(cache, entries(i), 1))
+        else {
+          val pool = tools.DaemonExecutors.boundedEC("family-convergence", options.threads)
+          try small.map(i => i -> pool.submit(() => verdictOf(cache, entries(i), 1))).map((i, f) => i -> f.get)
+          finally { val _ = pool.shutdownNow() }
+        }
+      val byIndex  = (walkedSmall ++ large.map(i => i -> verdictOf(cache, entries(i), options.threads))).toMap
+      val verdicts = entries.indices.map(byIndex)
+      Run(verdicts, walked.get, verdicts.size - walked.get, corpus.lacking())
+    }
 
     /** What a closure read digests to now: the context and lookups of this corpus, its whole stage's receipts. */
-    def now(read: Read): Option[Long] = read.kind match {
+    private def now(read: Read): Option[Long] = read.kind match {
       case "context" => FamilyIndex.ContextRead.parse(read.id).map(_.digestIn(generation.context))
       case "lookup"  => FamilyIndex.Lookups.digestIn(Dependency.parse(read.id), lookups, byKey.get)
       case "receipt" => FamilyFinalReads.digestNow(Dependency.parse(read.id), whole)
       case "answer"  => oracle.digest(Dependency.parse(read.id))
       case _         => None
     }
-    def keyOf(entry: FamilyIndex.Entry, family: FamilyFinalReads.Settled): Long =
+
+    private def keyOf(entry: FamilyIndex.Entry, family: FamilyFinalReads.Settled): Long =
       ContentHash.of((corpus.rules, entry.digest, family.receipts.map { case (d, v) => Dependency.encode(d) -> v },
         family.lookups.map { case (d, v) => Dependency.encode(d) -> v }))
 
-    val walked = new java.util.concurrent.atomic.AtomicInteger
-    def verdictOf(entry: FamilyIndex.Entry, inner: Int): Verdict = {
+    /** The cached verdict while it stands (its closure digests as recorded, no rule of the change's reach fired in it), else the walk. */
+    private def verdictOf(cache: Map[Long, Verdict], entry: FamilyIndex.Entry, inner: Int): Verdict = {
       val members = all.filter(l => entry.members.contains(l.key))
       val family  = FamilyFinalReads.settle(reads, members, built.whole, lookups, corpus.at, corpus.docs)
       val key     = keyOf(entry, family)
@@ -150,23 +179,59 @@ object FamilyConvergence {
       }
     }
 
-    def walk(entry: FamilyIndex.Entry, members: Seq[Listing], family: FamilyFinalReads.Settled, key: Long, inner: Int): Verdict = {
-      val n       = members.size
-      val keys    = members.map(_.key).toSet
-      val started = tools.Stopwatch.start()
-      val closure = TrieMap.empty[Read, Unit]
-      val fired   = TrieMap.empty[ListingKey, Set[String]]
-      def note(kind: String, id: String, digest: Long): Unit = closure.update(Read(kind, id, digest), ())
-      type Takes = Map[ListingKey, Option[String]]
-      val memo = TrieMap.empty[(Subset, Subset), (Takes, Takes)]
+    private def walk(entry: FamilyIndex.Entry, members: Seq[Listing], family: FamilyFinalReads.Settled, key: Long, inner: Int): Verdict = {
+      val started         = tools.Stopwatch.start()
+      val lattice         = new Lattice(members)
+      val (tier, subsets) = subsetsOf(members, options)
+      lattice.takesOfAll(subsets, inner)
+      val flips = flipsOf(members, subsets, lattice)
+      // the closure: what the walk read beyond the family's own entry and settle, which the key already holds
+      val own = entry.context.keySet.map(_.id) ++ entry.answers.keySet.map(Dependency.encode) ++
+        family.receipts.keySet.map(Dependency.encode) ++ family.lookups.keySet.map(Dependency.encode)
+      Verdict(entry.name, key, tier, lattice.populations, flips, lattice.closureBeyond(own), lattice.rulesFired, started.seconds)
+    }
+
+    /** Every flip of a family's members, in either take, over the populations `lattice` resolved. */
+    private def flipsOf(members: Seq[Listing], subsets: Seq[Subset], lattice: Lattice): Seq[Flip] = {
+      def label(subset: Subset) = subset.toSeq.map(members(_).venue).mkString("{", ", ", "}")
+      for {
+        (stage, pick) <- Seq[(String, ((Takes, Takes)) => Takes)]("model" -> (_._1), "final" -> (_._2))
+        own           <- members.indices
+        flip          <- flipOf(own, everyone(members), subsets, subset => pick(lattice.takes(subset)).get(members(own).key).flatten,
+                           (subset, gone) => pick(lattice.takesWith(subset, Subset(gone))).get(members(own).key).flatten, label)
+      } yield Flip(stage, s"${members(own).venue} | ${members(own).rawTitle}", flip._1, flip._2, lattice.rulesOf(members(own).key))
+    }
+
+    /** One family's populations resolved, each once: its two takes, what the walk read (the closure) and the rules that fired. */
+    private final class Lattice(members: Seq[Listing]) {
+      private val keys    = members.map(_.key).toSet
+      private val closure = TrieMap.empty[Read, Unit]
+      private val fired   = TrieMap.empty[ListingKey, Set[String]]
+      private val memo    = TrieMap.empty[(Subset, Subset), (Takes, Takes)]
+      private def note(kind: String, id: String, digest: Long): Unit = closure.update(Read(kind, id, digest), ())
+
+      def populations: Int = memo.size
+      def rulesOf(key: ListingKey): Seq[String] = fired.getOrElse(key, Set.empty).toSeq.sorted
+      def rulesFired: Seq[String] = fired.values.flatten.toSeq.distinct.sorted
+      def closureBeyond(own: String => Boolean): Seq[Read] = closure.keys.filterNot(read => own(read.id)).toSeq.sortBy(r => (r.kind, r.id))
+
       def takes(subset: Subset): (Takes, Takes) = takesWith(subset, Subset.empty)
+
+      /** Every one of `subsets` resolved, on `inner` threads when it is more than one. */
+      def takesOfAll(subsets: Seq[Subset], inner: Int): Unit =
+        if (inner <= 1) subsets.foreach(takes)
+        else SpecPool.using(inner) { pool => subsets.map(s => pool.submit(() => takes(s))).foreach(_.get) }
+
       // `subset` billed, and `gone` of the family departed: kept beside it as the worker keeps a departed listing
       // ([[ListingRetention.retained]], a billed listing relating to it by title), else absent
       def takesWith(subset: Subset, gone: Subset): (Takes, Takes) = {
         val billed = subset.toSeq.map(members)
         val kept   = if (gone.isEmpty) Nil else ListingRetention.retained(gone.toSeq.map(members), billed, reads.normalizer)
-        if (gone.nonEmpty && kept.isEmpty) takes(subset) else memo.getOrElseUpdate((subset, Subset(kept.map(l => members.indexWhere(_.key == l.key))*)), {
-        val present  = billed ++ kept
+        if (gone.nonEmpty && kept.isEmpty) takes(subset)
+        else memo.getOrElseUpdate((subset, Subset(kept.map(l => members.indexWhere(_.key == l.key))*)), resolvePresent(billed ++ kept))
+      }
+
+      private def resolvePresent(present: Seq[Listing]): (Takes, Takes) = {
         val context  = new FamilyIndex.RecordingContext(without(generation.context, keys -- present.map(_.key)))
         val ledger   = new LookupLedger
         val recorded = new RecordingLookups(lookups, ledger.record)
@@ -183,66 +248,34 @@ object FamilyConvergence {
         // whole family files it, so it is read again alone (the oracle's own store) -- by that digest; the ask memory's
         // attempts are each settle's own path state
         settled.receipts.foreach {
-          case (read @ Dependency.Year, d)                         => note("receipt", Dependency.encode(read), d)
-          case (read @ Dependency.Answer(_), _)                 => oracle.digest(read).foreach(d => note("answer", Dependency.encode(read), d))
-          case _                                                   =>
+          case (read @ Dependency.Year, d)      => note("receipt", Dependency.encode(read), d)
+          case (read @ Dependency.Answer(_), _) => oracle.digest(read).foreach(d => note("answer", Dependency.encode(read), d))
+          case _                                =>
         }
         val model = decided.flatMap(d => d.members.map(_ -> PopulationMonotonicity.takeOf(d))).toMap
         (model, settled.takes)
-      })
       }
-      def label(subset: Subset) = subset.toSeq.map(members(_).venue).mkString("{", ", ", "}")
-      val everyone = Subset(members.indices*)
-      val (tier, subsets) =
-        if (n <= options.exhaustive) (s"lattice 2^$n", (0 until (1 << n)).map(mask => Subset(members.indices.filter(i => (mask & (1 << i)) != 0)*)))
-        else if (n <= 63) {
-          def choose(k: Int) = members.indices.combinations(k).map(Subset(_*)).toSeq
-          (s"levels 0-${options.levels}", (0 to options.levels).flatMap(k => choose(k) ++ choose(k).map(everyone -- _)).distinct)
-        } else {
-          val rng = new Random(MurmurHashOf(members.head.sortKey) + options.orderSalt)
-          (s"${options.orders} orders x ${options.steps} steps", (0 until options.orders).flatMap { _ =>
-            val order = rng.shuffle(members.indices.toVector)
-            val size  = math.max(1, math.ceil(n.toDouble / options.steps).toInt)
-            ((size until n by size).map(order.take) :+ order).map(Subset(_*))
-          }.distinct)
-        }
-      if (inner <= 1) subsets.foreach(takes)
-      else {
-        SpecPool.using(inner) { pool =>
-          subsets.map(s => pool.submit(() => takes(s))).foreach(_.get)
-        }
-      }
-      val flips = for {
-        (stage, pick) <- Seq[(String, ((Takes, Takes)) => Takes)]("model" -> (_._1), "final" -> (_._2))
-        own           <- members.indices
-        flip          <- flipOf(own, everyone, subsets, subset => pick(takes(subset)).get(members(own).key).flatten,
-                           (subset, gone) => pick(takesWith(subset, Subset(gone))).get(members(own).key).flatten, label)
-      } yield Flip(stage, s"${members(own).venue} | ${members(own).rawTitle}", flip._1, flip._2, fired.getOrElse(members(own).key, Set.empty).toSeq.sorted)
-      // the closure: what the walk read beyond the family's own entry and settle, which the key already holds
-      val own = entry.context.keySet.map(_.id) ++ entry.answers.keySet.map(Dependency.encode) ++
-        family.receipts.keySet.map(Dependency.encode) ++ family.lookups.keySet.map(Dependency.encode)
-      Verdict(entry.name, key, tier, memo.size, flips, closure.keys.filterNot(read => own(read.id)).toSeq.sortBy(r => (r.kind, r.id)),
-        fired.values.flatten.toSeq.distinct.sorted, started.seconds)
     }
+  }
 
-    val multi    = built.index.entries.filter(_.members.sizeIs >= 2)
-    val entries  = options.shard.fold(multi) { case (i, n) =>
-      val bins = balance(multi.map(_.name).zip(costOf(multi, options.costs)), n)
-      multi.indices.filter(bins(_) == i).map(multi)
+  private def everyone(members: Seq[Listing]): Subset = Subset(members.indices*)
+
+  /** The populations of a family a walk resolves, and the tier saying how it chose them: every subset of a small family, the
+   *  levels 0..k and n-k..n of a middling one, seeded arrival orders of a larger one. */
+  private def subsetsOf(members: Seq[Listing], options: Options): (String, Seq[Subset]) = {
+    val n = members.size
+    if (n <= options.exhaustive) (s"lattice 2^$n", (0 until (1 << n)).map(mask => Subset(members.indices.filter(i => (mask & (1 << i)) != 0)*)))
+    else if (n <= 63) {
+      def choose(k: Int) = members.indices.combinations(k).map(Subset(_*)).toSeq
+      (s"levels 0-${options.levels}", (0 to options.levels).flatMap(k => choose(k) ++ choose(k).map(everyone(members) -- _)).distinct)
+    } else {
+      val rng = new Random(MurmurHashOf(members.head.sortKey) + options.orderSalt)
+      (s"${options.orders} orders x ${options.steps} steps", (0 until options.orders).flatMap { _ =>
+        val order = rng.shuffle(members.indices.toVector)
+        val size  = math.max(1, math.ceil(n.toDouble / options.steps).toInt)
+        ((size until n by size).map(order.take) :+ order).map(Subset(_*))
+      }.distinct)
     }
-    // at most `threads` resolves at once: the small families side by side, each walked on one thread; a large one (a
-    // whole corpus's 375-listing family holds GBs per resolve) alone, its subsets side by side
-    val (small, large) = entries.indices.partition(entries(_).members.sizeIs <= options.exhaustive)
-    val walkedSmall =
-      if (options.threads <= 1) small.map(i => i -> verdictOf(entries(i), 1))
-      else {
-        val pool = tools.DaemonExecutors.boundedEC("family-convergence", options.threads)
-        try small.map(i => i -> pool.submit(() => verdictOf(entries(i), 1))).map((i, f) => i -> f.get)
-        finally { val _ = pool.shutdownNow() }
-      }
-    val byIndex  = (walkedSmall ++ large.map(i => i -> verdictOf(entries(i), options.threads))).toMap
-    val verdicts = entries.indices.map(byIndex)
-    Run(verdicts, walked.get, verdicts.size - walked.get, corpus.lacking())
   }
 
   /** A family's subset: the indices of the listings present. */
@@ -282,64 +315,79 @@ object FamilyConvergence {
   final case class CorpusArgs(country: String = "", recording: Option[Path] = None, families: Option[Path] = None, out: Path = Path.of("target/family-check"),
                               costs: Option[Path] = None)
 
+  private type Parsed = (Options, Option[Path], String, Seq[Path], CorpusArgs)
+
+  private def parse(rest: List[String], o: Options, cache: Option[Path], rules: String, dirs: Seq[Path], c: CorpusArgs): Parsed =
+    rest match {
+      case Nil                          => (o, cache, rules, dirs, c)
+      case "--cache" :: v :: more       => parse(more, o, Some(Path.of(v)), rules, dirs, c)
+      case "--rules" :: v :: more       => parse(more, o, cache, v, dirs, c)
+      case "--exhaustive" :: v :: more  => parse(more, o.copy(exhaustive = v.toInt), cache, rules, dirs, c)
+      case "--levels" :: v :: more      => parse(more, o.copy(levels = v.toInt), cache, rules, dirs, c)
+      case "--orders" :: v :: more      => parse(more, o.copy(orders = v.toInt), cache, rules, dirs, c)
+      case "--order-salt" :: v :: more  => parse(more, o.copy(orderSalt = v.toInt), cache, rules, dirs, c)
+      case "--costs" :: v :: more       => parse(more, o, cache, rules, dirs, c.copy(costs = Some(Path.of(v))))
+      case "--threads" :: v :: more     => parse(more, o.copy(threads = v.toInt), cache, rules, dirs, c)
+      case "--shard" :: v :: more       =>
+        val (i, n) = v.split('/') match { case Array(i, n) => (i.toInt, n.toInt); case _ => sys.error(s"--shard $v: i/n") }
+        require(i >= 1 && i <= n, s"--shard $v: i in 1..n")
+        parse(more, o.copy(shard = Some(i -> n)), cache, rules, dirs, c)
+      // a file of the change's rule patterns (scripts/identity_what_if.py select's), one a line; `*` every rule: walk ALL
+      case "--reach" :: v :: more       =>
+        val patterns = Files.readAllLines(Path.of(v)).asScala.map(_.trim).filter(_.nonEmpty).toSeq
+        parse(more, o.copy(reach = Some(patterns)), cache, rules, dirs, c)
+      case "--corpus" :: v :: more      => parse(more, o, cache, rules, dirs, c.copy(country = v))
+      case "--recording" :: v :: more   => parse(more, o, cache, rules, dirs, c.copy(recording = Some(Path.of(v))))
+      case "--families" :: v :: more    => parse(more, o, cache, rules, dirs, c.copy(families = Option.when(v != "none")(Path.of(v))))
+      case "--out" :: v :: more         => parse(more, o, cache, rules, dirs, c.copy(out = Path.of(v)))
+      case dir :: more                  => parse(more, o, cache, rules, dirs :+ Path.of(dir), c)
+    }
+
   def main(args: Array[String]): Unit = {
-    def parse(rest: List[String], o: Options, cache: Option[Path], rules: String, dirs: Seq[Path], c: CorpusArgs): (Options, Option[Path], String, Seq[Path], CorpusArgs) =
-      rest match {
-        case Nil                          => (o, cache, rules, dirs, c)
-        case "--cache" :: v :: more       => parse(more, o, Some(Path.of(v)), rules, dirs, c)
-        case "--rules" :: v :: more       => parse(more, o, cache, v, dirs, c)
-        case "--exhaustive" :: v :: more  => parse(more, o.copy(exhaustive = v.toInt), cache, rules, dirs, c)
-        case "--levels" :: v :: more      => parse(more, o.copy(levels = v.toInt), cache, rules, dirs, c)
-        case "--orders" :: v :: more      => parse(more, o.copy(orders = v.toInt), cache, rules, dirs, c)
-        case "--order-salt" :: v :: more  => parse(more, o.copy(orderSalt = v.toInt), cache, rules, dirs, c)
-        case "--costs" :: v :: more       => parse(more, o, cache, rules, dirs, c.copy(costs = Some(Path.of(v))))
-        case "--threads" :: v :: more     => parse(more, o.copy(threads = v.toInt), cache, rules, dirs, c)
-        case "--shard" :: v :: more       =>
-          val (i, n) = v.split('/') match { case Array(i, n) => (i.toInt, n.toInt); case _ => sys.error(s"--shard $v: i/n") }
-          require(i >= 1 && i <= n, s"--shard $v: i in 1..n")
-          parse(more, o.copy(shard = Some(i -> n)), cache, rules, dirs, c)
-        // a file of the change's rule patterns (scripts/identity_what_if.py select's), one a line; `*` every rule: walk ALL
-        case "--reach" :: v :: more       =>
-          val patterns = Files.readAllLines(Path.of(v)).asScala.map(_.trim).filter(_.nonEmpty).toSeq
-          parse(more, o.copy(reach = Some(patterns)), cache, rules, dirs, c)
-        case "--corpus" :: v :: more      => parse(more, o, cache, rules, dirs, c.copy(country = v))
-        case "--recording" :: v :: more   => parse(more, o, cache, rules, dirs, c.copy(recording = Some(Path.of(v))))
-        case "--families" :: v :: more    => parse(more, o, cache, rules, dirs, c.copy(families = Option.when(v != "none")(Path.of(v))))
-        case "--out" :: v :: more         => parse(more, o, cache, rules, dirs, c.copy(out = Path.of(v)))
-        case dir :: more                  => parse(more, o, cache, rules, dirs :+ Path.of(dir), c)
-      }
     // the rules version a cached verdict stands under: the caller's (a code digest), `head` when it names none
     val (parsed, cachePath, rules, dirs, corpusArgs) = parse(args.toList, Options(), None, "head", Nil, CorpusArgs())
     val options = corpusArgs.costs.fold(parsed)(file => parsed.copy(costs = loadCosts(file, parsed.orders)))
-    var cache = cachePath.fold(Map.empty[Long, Verdict])(load)
-    if (corpusArgs.country.nonEmpty) {
-      val country = models.Country.all.find(_.code == corpusArgs.country).getOrElse(sys.error(s"no country '${corpusArgs.country}'"))
-      val started = tools.Stopwatch.start()
-      val run     = check(recordingCorpus(country, corpusArgs.recording.getOrElse(sys.error("--corpus reads --recording DIR")), corpusArgs.families, rules),
-        cache, options)
-      cache ++= run.verdicts.map(v => v.key -> v)
-      cachePath.foreach(save(_, cache.values.toSeq))
-      java.nio.file.Files.createDirectories(corpusArgs.out)
-      java.nio.file.Files.writeString(corpusArgs.out.resolve(s"family-flips-${country.code}.tsv"), flipsTsv(country.code, run))
-      // each family's walk: what a change reaching its rules costs (scripts/ci/family_reach.py prices a commit by it)
-      java.nio.file.Files.writeString(corpusArgs.out.resolve(s"family-walks-${country.code}.tsv"),
-        ("family\ttier\tsubsets\tseconds\tflips\trules" +: run.verdicts.map(v => Seq(v.family, v.tier, v.subsets, "%.2f".formatLocal(java.util.Locale.ROOT, v.seconds), v.flips.size,
-          v.rules.mkString(" ")).map(_.toString.replace('\t', ' ').replace('\n', ' ')).mkString("\t"))).mkString("", "\n", "\n"))
-      val shard = options.shard.fold("")({ case (i, n) => s", shard $i/$n" })
-      val reach = options.reach.fold("")(p => s", reach ${if (p.contains("*")) "ALL" else p.size.toString + " rule pattern(s)"}")
-      println(f"## ${country.code} family check: ${run.verdicts.size} families$shard$reach, ${run.walked} walked, ${run.reused} reused, " +
-        f"${run.flips.size} flip(s) over ${run.flips.map(_._2.listing).distinct.size} listing(s), levels ${options.levels}, ${started.seconds}%.0fs")
-      run.verdicts.groupBy(_.tier.takeWhile(_ != ' ')).toSeq.sortBy(_._1).foreach { case (tier, vs) =>
-        println(s"## ${country.code} tier $tier: ${vs.size} families, ${vs.map(_.subsets).sum} subsets") }
-      printFlips(run)
-      if (run.lacking.nonEmpty) println(s"## ${country.code} the recording lacks ${run.lacking.size} answer(s), read as unknown")
-      return
-    }
+    val cache   = cachePath.fold(Map.empty[Long, Verdict])(load)
+    if (corpusArgs.country.nonEmpty) checkRecording(corpusArgs, rules, cachePath, cache, options)
+    else checkSlices(dirs, corpusArgs.out, rules, cachePath, cache, options)
+  }
+
+  /** `--corpus CC --recording DIR`: the whole recording's families checked, its flips and walks written to `--out`, a summary printed. */
+  private def checkRecording(args: CorpusArgs, rules: String, cachePath: Option[Path], cache: Map[Long, Verdict], options: Options): Unit = {
+    val country = models.Country.all.find(_.code == args.country).getOrElse(sys.error(s"no country '${args.country}'"))
+    val started = tools.Stopwatch.start()
+    val run     = check(recordingCorpus(country, args.recording.getOrElse(sys.error("--corpus reads --recording DIR")), args.families, rules),
+      cache, options)
+    cachePath.foreach(save(_, (cache ++ run.verdicts.map(v => v.key -> v)).values.toSeq))
+    Files.createDirectories(args.out)
+    Files.writeString(args.out.resolve(s"family-flips-${country.code}.tsv"), flipsTsv(country.code, run))
+    Files.writeString(args.out.resolve(s"family-walks-${country.code}.tsv"), walksTsv(run))
+    println(f"## ${country.code} family check: ${run.verdicts.size} families${shardNote(options)}${reachNote(options)}, ${run.walked} walked, ${run.reused} reused, " +
+      f"${run.flips.size} flip(s) over ${run.flips.map(_._2.listing).distinct.size} listing(s), levels ${options.levels}, ${started.seconds}%.0fs")
+    run.verdicts.groupBy(_.tier.takeWhile(_ != ' ')).toSeq.sortBy(_._1).foreach { case (tier, vs) =>
+      println(s"## ${country.code} tier $tier: ${vs.size} families, ${vs.map(_.subsets).sum} subsets") }
+    printFlips(run)
+    if (run.lacking.nonEmpty) println(s"## ${country.code} the recording lacks ${run.lacking.size} answer(s), read as unknown")
+  }
+
+  private def shardNote(options: Options): String = options.shard.fold("")({ case (i, n) => s", shard $i/$n" })
+  private def reachNote(options: Options): String =
+    options.reach.fold("")(p => s", reach ${if (p.contains("*")) "ALL" else p.size.toString + " rule pattern(s)"}")
+
+  /** Each family's walk: what a change reaching its rules costs (scripts/ci/family_reach.py prices a commit by it). */
+  private def walksTsv(run: Run): String =
+    ("family\ttier\tsubsets\tseconds\tflips\trules" +: run.verdicts.map(v => Seq(v.family, v.tier, v.subsets, "%.2f".formatLocal(java.util.Locale.ROOT, v.seconds), v.flips.size,
+      v.rules.mkString(" ")).map(_.toString.replace('\t', ' ').replace('\n', ' ')).mkString("\t"))).mkString("", "\n", "\n")
+
+  /** Each committed slice's families checked in turn (a verdict cached for the next), the slices' flips written as
+   *  identity-flip-backlog.tsv rows (kind `family`): what a check's birth files, generated. */
+  private def checkSlices(dirs: Seq[Path], out: Path, rules: String, cachePath: Option[Path], cache: Map[Long, Verdict], options: Options): Unit = {
+    var cached = cache
     val slices = Seq.newBuilder[String]
     dirs.foreach { dir =>
       val started = tools.Stopwatch.start()
-      val run     = check(sliceCorpus(dir, rules), cache, options)
-      cache ++= run.verdicts.map(v => v.key -> v)
+      val run     = check(sliceCorpus(dir, rules), cached, options)
+      cached ++= run.verdicts.map(v => v.key -> v)
       if (run.lacking.nonEmpty) println(s"# ${dir.getFileName}: LACKS ${run.lacking.size} answer(s), cut it again: ${run.lacking.take(5).mkString("; ")}")
       println(f"# ${dir.getFileName}: ${run.verdicts.size} families, ${run.walked} walked, ${run.reused} reused, ${run.flips.size} flip(s), " +
         f"${started.seconds}%.1fs")
@@ -347,10 +395,9 @@ object FamilyConvergence {
       slices += flipsTsv(dir.getParent.getFileName.toString, run,
         slice = s"drift-slices/${dir.getParent.getFileName}/${dir.getFileName}", header = false)
     }
-    cachePath.foreach(save(_, cache.values.toSeq))
-    // the slices' flips as identity-flip-backlog.tsv rows (kind `family`): what a check's birth files, generated
-    java.nio.file.Files.createDirectories(corpusArgs.out)
-    java.nio.file.Files.writeString(corpusArgs.out.resolve("family-flips-slices.tsv"), header + "\n" + slices.result().mkString)
+    cachePath.foreach(save(_, cached.values.toSeq))
+    Files.createDirectories(out)
+    Files.writeString(out.resolve("family-flips-slices.tsv"), header + "\n" + slices.result().mkString)
   }
 
   val header = "kind\tcountry\tseed\tslice\tvenue\trawTitle\ttakes\tfirstSeen\towner\tnote"

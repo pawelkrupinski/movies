@@ -306,113 +306,134 @@ object PopulationMonotonicitySpec {
     (r, scripts.IdentityDrift.pendingOf(r.decisions))
   }
 
+  /** A listing's take in each population of a family, in the model and in the final stage. */
+  private type Takes = Map[ListingKey, Decided]
+  private type BothTakes = (Takes, Takes)
+
+  /** The two takes a walk compares, each picked from a population's [[BothTakes]]. */
+  private val Stages = Seq[(String, BothTakes => Takes)]("model" -> (_._1), "final" -> (_._2))
+
+  /** A small family's population: its index among the small families and its mask of present members. */
+  private type LatticeJob = (Int, Int)
+  /** A large family's population along one chain: the family's index, the chain's, and the prefix's size. */
+  private type ChainJob = (Int, Int, Int)
+
   def walked(dir: Path, threads: Int = 1): Walked = {
     val replayed  = ReplayedSlice(dir)
-    import replayed.{slice, reads, readsAt, lookups}
+    import replayed.{slice, reads, lookups}
     val all       = replayed.listings
     val inputs    = ResolveInputs.Unpinned
     val (_, families) = coreFamilies(all, slice.core.map(_.key).toSet, lookups, reads.normalizer, inputs)
     val (small, large) = families.partition(_.sizeIs <= PopulationMonotonicity.ExhaustiveMax)
-    val subsets   = PopulationMonotonicity.Subsets.of(all, lookups, reads.normalizer, inputs)
-    type Takes    = Map[ListingKey, Decided]
-    // a population's namesake-ambiguous listings a kind (iii) rule decided ([[RuleContract.namesakeBreaches]]), by take
-    val namesakes = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    def namesakeBreaches(r: Resolution, stage: String): Unit =
+    val resolving = new PopulationResolving(replayed, all, inputs, threads)
+    val latticeTakes = resolving.lattices(small)
+    // the large families: seeded arrival chains (the report's: its seed, its cut), both takes along each
+    val chains     = large.indices.map(f => PopulationMonotonicity.chains(large(f), MurmurHash3.stringHash(large(f).head.sortKey).toLong, Chains, Steps))
+    val chainTakes = resolving.chains(large, chains)
+    Walked((latticeRows(small, latticeTakes) ++ chainRows(large, chains, chainTakes)).distinctBy(r => (r.venue, r.rawTitle)).sortBy(r => (r.rawTitle, r.venue)),
+      (latticeContract(small, latticeTakes) ++ chainContract(large, chains, chainTakes) ++ resolving.namesakeBreaches).distinct.sorted)
+  }
+
+  /** The populations a walk resolves, each family's subsets and chains, both takes of each ([[PopulationMonotonicity.Subsets]]:
+   *  the rest of the slice fixed), and the namesake-ambiguous listings a kind (iii) rule decided in any of them
+   *  ([[RuleContract.namesakeBreaches]]). */
+  private final class PopulationResolving(replayed: ReplayedSlice, all: Seq[Listing], inputs: ResolveInputs, threads: Int) {
+    import replayed.{lookups, reads, readsAt}
+    private val subsets   = PopulationMonotonicity.Subsets.of(all, lookups, reads.normalizer, inputs)
+    private val namesakes = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+
+    def namesakeBreaches: Seq[String] = namesakes.asScala.toSeq
+
+    private def noteNamesakes(r: Resolution, stage: String): Unit =
       RuleContract.namesakeBreaches(r).foreach { case (key, rule) => namesakes.add(s"${key.venue} | ${key.rawTitle}: namesake-ambiguous, decided by kind (iii) rule $rule [$stage]") }
 
-    // both takes of `present` of `family`'s listings, the rest of the slice fixed ([[PopulationMonotonicity.Subsets]]): the
-    // model's, and the final one -- the model's resolve, then a fresh stage settled over it (Pending: None) -- each with
-    // the rule that decided it
-    def bothTakes(family: Seq[Listing], present: Seq[Listing]): (Takes, Takes) = {
+    // both takes of `present` of `family`'s listings: the model's, and the final one -- the model's resolve, then a fresh
+    // stage settled over it (Pending: None) -- each with the rule that decided it
+    private def bothTakes(family: Seq[Listing], present: Seq[Listing]): BothTakes = {
       val model = subsets.resolve(family.map(_.key).toSet, present)
       val (r, pend) = settled(replayed.slice.recordedAt, readsAt, lookups, present, model)
-      namesakeBreaches(model, "model")
-      namesakeBreaches(r, "final")
+      noteNamesakes(model, "model")
+      noteNamesakes(r, "final")
       (present.flatMap(l => model.decisionOf.get(l.key).map(d => l.key -> Decided(PopulationMonotonicity.takeOf(d), DecidedBy.of(d, l.key)))).toMap,
         scripts.IdentityDrift.takesOf(r).map { case (k, t) => k -> Decided(Option.when(!pend(k))(t.film), r.decisionOf.get(k).fold("")(DecidedBy.of(_, k))) })
     }
+
     // every family's subsets resolved, side by side on `threads` (each resolve builds its own scope and stage)
-    def resolved[A](jobs: Seq[A])(run: A => (Takes, Takes)): Map[A, (Takes, Takes)] =
+    private def resolved[A](jobs: Seq[A])(run: A => BothTakes): Map[A, BothTakes] =
       if (threads <= 1) jobs.map(j => j -> run(j)).toMap
       else {
         SpecPool.usingContext(threads) { ec =>
           jobs.zip(scripts.ParallelTasks.all(jobs)(run)(using ec)).toMap
         }
       }
-    val stages = Seq[(String, ((Takes, Takes)) => Takes)]("model" -> (_._1), "final" -> (_._2))
 
-    // the small families: every subset
-    val latticeTakes = {
+    /** The small families: every subset of each, by (family, mask). */
+    def lattices(small: Seq[Seq[Listing]]): Map[LatticeJob, BothTakes] = {
       val jobs = small.indices.flatMap(f => PopulationMonotonicity.subsets(small(f).size).filter(_ != 0).map(f -> _))
       resolved(jobs) { case (f, mask) => bothTakes(small(f), small(f).indices.filter(i => (mask & (1 << i)) != 0).map(small(f))) }
     }
-    val lattice: Seq[Row] = {
-      val takes = latticeTakes
-      small.zipWithIndex.flatMap { case (members, f) =>
-        def label(mask: Int) = members.indices.filter(i => (mask & (1 << i)) != 0).map(members(_).venue).mkString("{", ", ", "}")
-        for {
-          (stage, pick) <- stages
-          (member, own) <- members.zipWithIndex
-          witness       <- PopulationMonotonicity.latticeFlip(members.size, own, mask => pick(takes((f, mask))).get(member.key).flatMap(_.take))
-        } yield {
-          val flip = PopulationMonotonicity.Flip(member.key, -1, witness.map { case (m, t) => Integer.bitCount(m) -> Some(t) })
-          Row(member.venue, member.rawTitle, flip.shape, witness.map { case (m, t) => s"$t@${label(m)}" }.mkString(" -> "), stage,
-            s"lattice 2^${members.size}")
-        }
-      }
-    }
 
-    // the large families: seeded arrival chains (the report's: its seed, its cut), both takes along each
-    val chains     = large.indices.map(f => PopulationMonotonicity.chains(large(f), MurmurHash3.stringHash(large(f).head.sortKey).toLong, Chains, Steps))
-    val chainTakes = {
+    /** The large families: the prefixes of each chain, by (family, chain, size). */
+    def chains(large: Seq[Seq[Listing]], chains: Seq[Seq[Seq[Seq[Listing]]]]): Map[ChainJob, BothTakes] = {
       // a chain's prefix of a size is one subset per chain: keyed by family, chain and size
       val keyed = chains.indices.flatMap(f => chains(f).zipWithIndex.flatMap { case (chain, c) => chain.map(prefix => (f, c, prefix.size) -> prefix) }).toMap
       // and resolved once per POPULATION, the family's listings present in whatever order a chain brought them (a resolve
       // sorts its listings): every chain's last prefix is the whole family, one resolve for all [[Chains]] of them
-      def population(job: (Int, Int, Int)) = (job._1, keyed(job).map(_.key).toSet)
+      def population(job: ChainJob) = (job._1, keyed(job).map(_.key).toSet)
       val jobs  = keyed.keys.toSeq.sorted
       val takes = resolved(jobs.distinctBy(population)) { case job @ (f, _, _) => bothTakes(large(f), keyed(job)) }
         .map { case (job, both) => population(job) -> both }
       jobs.map(job => job -> takes(population(job))).toMap
     }
-    val chained: Seq[Row] = {
-      val takes = chainTakes
+  }
+
+  private def latticeRows(small: Seq[Seq[Listing]], takes: Map[LatticeJob, BothTakes]): Seq[Row] =
+    small.zipWithIndex.flatMap { case (members, f) =>
+      def label(mask: Int) = members.indices.filter(i => (mask & (1 << i)) != 0).map(members(_).venue).mkString("{", ", ", "}")
       for {
-        (stage, pick)  <- stages
-        f              <- large.indices
-        (chain, c)     <- chains(f).zipWithIndex
-        member         <- large(f)
-        sequence        = chain.flatMap(prefix => pick(takes((f, c, prefix.size))).get(member.key).map(prefix.size -> _.take))
-        if PopulationMonotonicity.returns(sequence.map(_._2))
+        (stage, pick) <- Stages
+        (member, own) <- members.zipWithIndex
+        witness       <- PopulationMonotonicity.latticeFlip(members.size, own, mask => pick(takes((f, mask))).get(member.key).flatMap(_.take))
       } yield {
-        val flip = PopulationMonotonicity.Flip(member.key, c, sequence)
-        Row(member.venue, member.rawTitle, flip.shape, flip.path, stage, s"chain $c")
+        val flip = PopulationMonotonicity.Flip(member.key, -1, witness.map { case (m, t) => Integer.bitCount(m) -> Some(t) })
+        Row(member.venue, member.rawTitle, flip.shape, witness.map { case (m, t) => s"$t@${label(m)}" }.mkString(" -> "), stage,
+          s"lattice 2^${members.size}")
       }
     }
 
-    // the rule contract, over the same populations: every subset of a small family, every chain of a large one
-    val latticeContract: Seq[String] = for {
-      (stage, pick) <- stages
-      (members, f)  <- small.zipWithIndex
-      (member, own) <- members.zipWithIndex
-      masks          = PopulationMonotonicity.subsets(members.size).filter(m => (m & (1 << own)) != 0)
-      breach        <- contractBreaches(s"${member.venue} | ${member.rawTitle}", stage, masks.flatMap(m => pick(latticeTakes((f, m))).get(member.key).map(m -> _)), held => {
-                         val byMask = held.toMap
-                         PopulationMonotonicity.latticeFlip(members.size, own, byMask.get).isDefined
-                       })
-    } yield breach
-    val chainContract: Seq[String] = for {
-      (stage, pick) <- stages
-      f             <- large.indices
-      (chain, c)    <- chains(f).zipWithIndex
-      member        <- large(f)
-      breach        <- contractBreaches(s"${member.venue} | ${member.rawTitle}", stage, chain.flatMap(prefix => pick(chainTakes((f, c, prefix.size))).get(member.key).map(prefix.size -> _)),
-                         held => PopulationMonotonicity.returns(held.map(h => Some(h._2))))
-    } yield breach
+  private def chainRows(large: Seq[Seq[Listing]], chains: Seq[Seq[Seq[Seq[Listing]]]], takes: Map[ChainJob, BothTakes]): Seq[Row] =
+    for {
+      (stage, pick)  <- Stages
+      f              <- large.indices
+      (chain, c)     <- chains(f).zipWithIndex
+      member         <- large(f)
+      sequence        = chain.flatMap(prefix => pick(takes((f, c, prefix.size))).get(member.key).map(prefix.size -> _.take))
+      if PopulationMonotonicity.returns(sequence.map(_._2))
+    } yield {
+      val flip = PopulationMonotonicity.Flip(member.key, c, sequence)
+      Row(member.venue, member.rawTitle, flip.shape, flip.path, stage, s"chain $c")
+    }
 
-    Walked((lattice ++ chained).distinctBy(r => (r.venue, r.rawTitle)).sortBy(r => (r.rawTitle, r.venue)),
-      (latticeContract ++ chainContract ++ namesakes.asScala).distinct.sorted)
-  }
+  // the rule contract, over the same populations: every subset of a small family, every chain of a large one
+  private def latticeContract(small: Seq[Seq[Listing]], takes: Map[LatticeJob, BothTakes]): Seq[String] = for {
+    (stage, pick) <- Stages
+    (members, f)  <- small.zipWithIndex
+    (member, own) <- members.zipWithIndex
+    masks          = PopulationMonotonicity.subsets(members.size).filter(m => (m & (1 << own)) != 0)
+    breach        <- contractBreaches(s"${member.venue} | ${member.rawTitle}", stage, masks.flatMap(m => pick(takes((f, m))).get(member.key).map(m -> _)), held => {
+                       val byMask = held.toMap
+                       PopulationMonotonicity.latticeFlip(members.size, own, byMask.get).isDefined
+                     })
+  } yield breach
+
+  private def chainContract(large: Seq[Seq[Listing]], chains: Seq[Seq[Seq[Seq[Listing]]]], takes: Map[ChainJob, BothTakes]): Seq[String] = for {
+    (stage, pick) <- Stages
+    f             <- large.indices
+    (chain, c)    <- chains(f).zipWithIndex
+    member        <- large(f)
+    breach        <- contractBreaches(s"${member.venue} | ${member.rawTitle}", stage, chain.flatMap(prefix => pick(takes((f, c, prefix.size))).get(member.key).map(prefix.size -> _)),
+                       held => PopulationMonotonicity.returns(held.map(h => Some(h._2))))
+  } yield breach
 
   /** `PopulationMonotonicitySpec [--cache <dir>] [slice dir...]`: each slice's flips as TSV rows of the known file (every
    *  slice without arguments) -- what a known row is written from. `--cache` is the walk's row cache ([[Cached]], the

@@ -93,55 +93,72 @@ object FamilyIndexCompletenessSpec {
   private final case class Corpus(listings: Seq[Listing], lookups: IdentityLookups, built: FamilyIndex.Built,
                                   whole: FamilyFinalReads.Settled, alone: Seq[FamilyFinalReads.Settled])
 
-  def check(dir: Path): Outcome = {
-    val run      = new scripts.IdentityDrift.SliceRun(dir)
-    val reads    = run.readsAt(new tools.MutableClock(run.slice.recordedAt))
-    val recorded = scripts.IdentityDrift.memo(reads)
-    val inputs   = ResolveInputs.Unpinned
-    val all      = run.listings
-    def corpus(listings: Seq[Listing], lookups: IdentityLookups, kept: FamilyIndex.Kept = FamilyIndex.Kept.Digests, at: java.time.Instant = run.slice.recordedAt,
-               reads: scripts.IdentitySlice.Reads = reads): Corpus = {
-      val built = FamilyIndex.build(listings, lookups, reads.normalizer, inputs, kept = kept)
-      def settled(members: Seq[Listing]) = FamilyFinalReads.settle(reads, members, built.whole, lookups, at)
+  /** A slice replayed from its own answers, and the corpora its listings make under other populations, answers and clocks. */
+  private final class SliceCorpora(dir: Path) {
+    private val run    = new scripts.IdentityDrift.SliceRun(dir)
+    private val inputs = ResolveInputs.Unpinned
+    val reads: scripts.IdentitySlice.Reads = run.readsAt(new tools.MutableClock(run.slice.recordedAt))
+    val recorded: IdentityLookups          = scripts.IdentityDrift.memo(reads)
+    val all: Seq[Listing]                  = run.listings
+    val normalizer: services.titles.TitleNormalizer = reads.normalizer
+
+    def corpus(listings: Seq[Listing], lookups: IdentityLookups, kept: FamilyIndex.Kept = FamilyIndex.Kept.Digests,
+               at: java.time.Instant = run.slice.recordedAt, readsAt: scripts.IdentitySlice.Reads = reads): Corpus = {
+      val built = FamilyIndex.build(listings, lookups, readsAt.normalizer, inputs, kept = kept)
+      def settled(members: Seq[Listing]) = FamilyFinalReads.settle(readsAt, members, built.whole, lookups, at)
       Corpus(listings, lookups, built, settled(listings), built.index.entries.map(e => settled(listings.filter(l => e.members.contains(l.key)))))
     }
-    def nowOf(c: Corpus) = FamilyIndex.now(c.listings, c.lookups, reads.normalizer, inputs, c.built)
-    val full     = corpus(all, recorded, kept = FamilyIndex.Kept.Values)
-    // the family replayed ALONE from its recorded reads -- no corpus, no lookups beyond them -- takes what the corpus took
-    val alone    = full.built.index.entries.zip(full.built.recorded).flatMap { case (entry, kept) =>
-      Try(FamilyIndex.replayAlone(kept, reads.normalizer, inputs)).fold(e => Seq(s"${entry.name}: $e"),
-        takes => entry.takes.collect { case (key, take) if takes.get(key).flatten != take =>
-          s"${key.venue} | ${key.rawTitle}: corpus ${take.getOrElse("pending")}, alone ${takes.get(key).flatten.getOrElse("pending")}" })
+
+    /** The slice's listings and answers read by a clock past the year's turn (what a `Year` receipt reads). */
+    def yearOn(): Corpus = {
+      val later      = run.slice.recordedAt.plus(java.time.Duration.ofDays(366))
+      val laterReads = run.readsAt(new tools.MutableClock(later))
+      corpus(all, scripts.IdentityDrift.memo(laterReads), at = later, readsAt = laterReads)
     }
-    val selfStale = full.built.index.stale(nowOf(full)).map { case (entry, why) => s"${entry.name}: ${why.take(5).mkString(", ")}" }
-    // the final take: each family settled alone takes what the whole corpus's stage took, and reads what it reads
-    def line(key: ListingKey, a: Option[String], b: Option[String]) = s"${key.venue} | ${key.rawTitle}: ${a.getOrElse("pending")} -> ${b.getOrElse("pending")}"
-    val finalApart = full.alone.flatMap(f => f.takes.collect { case (key, take) if full.whole.takes.get(key).flatten != take =>
-      line(key, full.whole.takes.get(key).flatten, take) })
-    val finalSelfStale = full.built.index.entries.zip(full.alone).flatMap { case (entry, f) =>
-      Option(FamilyFinalReads.moved(f, full.whole)).filter(_.nonEmpty).map(why => s"${entry.name}: ${why.take(5).mkString(", ")}") }
-    // corpora a population apart -- one other family, one listing, a quarter, a half -- and corpora one read apart: a
-    // lookup some family's stage read withheld (seeded per slice)
-    val rng      = new Random(scala.util.hashing.MurmurHash3.stringHash(dir.getFileName.toString))
-    val families = full.built.index.entries
-    val dropped: Seq[Set[ListingKey]] = (0 until Perturbations).map {
+
+    def nowOf(c: Corpus) = FamilyIndex.now(c.listings, c.lookups, normalizer, inputs, c.built)
+
+    /** Each family replayed ALONE from its recorded reads -- no corpus, no lookups beyond them -- against what the corpus took: where it differs. */
+    def replayedAlone(full: Corpus): Seq[String] =
+      full.built.index.entries.zip(full.built.recorded).flatMap { case (entry, kept) =>
+        Try(FamilyIndex.replayAlone(kept, normalizer, inputs)).fold(e => Seq(s"${entry.name}: $e"),
+          takes => entry.takes.collect { case (key, take) if takes.get(key).flatten != take =>
+            s"${key.venue} | ${key.rawTitle}: corpus ${take.getOrElse("pending")}, alone ${takes.get(key).flatten.getOrElse("pending")}" })
+      }
+  }
+
+  private def line(key: ListingKey, a: Option[String], b: Option[String]) = s"${key.venue} | ${key.rawTitle}: ${a.getOrElse("pending")} -> ${b.getOrElse("pending")}"
+
+  /** The corpora a population apart -- one other family, one listing, a quarter, a half -- the listings each takes out. */
+  private def droppedSets(rng: Random, families: Seq[FamilyIndex.Entry], all: Seq[Listing]): Seq[Set[ListingKey]] =
+    (0 until Perturbations).map {
       case 0 if families.sizeIs >= 2 => families(rng.nextInt(families.size)).members.keySet
       case 1 | 2                     => Set(all(rng.nextInt(all.size)).key)
       case k                         => rng.shuffle(all.map(_.key)).take(math.max(1, all.size / (if (k <= 4) 4 else 2))).toSet
     }.filter(s => s.nonEmpty && s.size < all.size).distinct
-    // the stage's own lookups first (a cast, a release, a namesake's record the model never read), then any
-    // (a record's own answer the model reads too, off the corpus's context: withheld, the model's entry moves first)
+
+  /** The reads to withhold, one corpus each: the stage's own lookups first (a cast, a release, a namesake's record the
+   *  model never read), then any (a record's own answer the model reads too, off the corpus's context: withheld, the
+   *  model's entry moves first). Also the stage-only lookups, counted in the report. */
+  private def withheldReads(rng: Random, full: Corpus): (Seq[Dependency], Int) = {
+    val families     = full.built.index.entries
     val modelRecords = families.flatMap(_.context.keys).collect { case FamilyIndex.ContextRead.Record(film) => film }.toSet
     val stageOnly = full.alone.flatMap(_.lookups.keys).distinct.filterNot(d => families.exists(_.answers.contains(d))).filter {
       case Dependency.Lookup(_, Dependency.Aspect.Answer, Question.FilmRecord(film)) => !modelRecords(film)
       case _                                                                       => true
     }.sortBy(Dependency.encode)
-    val anyRead   = families.flatMap(_.answers.keys).distinct.sortBy(Dependency.encode)
-    val withheld  = (rng.shuffle(stageOnly).take(Withheld) ++ rng.shuffle(anyRead).take(1)).distinct
+    val anyRead = families.flatMap(_.answers.keys).distinct.sortBy(Dependency.encode)
+    ((rng.shuffle(stageOnly).take(Withheld) ++ rng.shuffle(anyRead).take(1)).distinct, stageOnly.size)
+  }
+
+  /** What the corpora compared so far showed: families compared, standing and stale, and where a standing family decided otherwise. */
+  private final class Comparisons(corpora: SliceCorpora) {
     var comparisons, standing, stale, finalComparisons, finalStanding = 0
     val violations, finalViolations = Seq.newBuilder[String]
+
+    /** Each family of `from` whose members are all in `to`: stale there, or standing and deciding as it decided. */
     def compare(from: Corpus, to: Corpus, label: String): Unit = {
-      val now = nowOf(to)
+      val now = corpora.nowOf(to)
       val present = to.listings.map(_.key).toSet
       from.built.index.entries.zip(from.alone).filter(_._1.members.keySet.subsetOf(present)).foreach { case (entry, settled) =>
         comparisons += 1
@@ -164,29 +181,48 @@ object FamilyIndexCompletenessSpec {
         }
       }
     }
-    dropped.foreach { gone =>
-      val rest    = corpus(all.filterNot(l => gone(l.key)), recorded)
-      compare(full, rest, s"removing ${gone.size}")
-      compare(rest, full, s"adding ${gone.size}")
-    }
-    // a year on: the same listings and answers read by a clock past the year's turn (what a `Year` receipt reads)
-    locally {
-      val later      = run.slice.recordedAt.plus(java.time.Duration.ofDays(366))
-      val laterReads = run.readsAt(new tools.MutableClock(later))
-      val yearOn     = corpus(all, scripts.IdentityDrift.memo(laterReads), at = later, reads = laterReads)
+
+    /** `full` against each corpus a population, a year and a read apart, both ways. */
+    def perturbed(full: Corpus, dropped: Seq[Set[ListingKey]], withheld: Seq[Dependency]): Unit = {
+      dropped.foreach { gone =>
+        val rest = corpora.corpus(corpora.all.filterNot(l => gone(l.key)), corpora.recorded)
+        compare(full, rest, s"removing ${gone.size}")
+        compare(rest, full, s"adding ${gone.size}")
+      }
+      val yearOn = corpora.yearOn()
       compare(full, yearOn, "a year on")
       compare(yearOn, full, "a year back")
+      withheld.foreach { read =>
+        val without = corpora.corpus(corpora.all, new Withholding(corpora.recorded, read))
+        compare(full, without, s"withholding ${Dependency.encode(read)}")
+        compare(without, full, s"filing ${Dependency.encode(read)}")
+      }
     }
-    withheld.foreach { read =>
-      val without = corpus(all, new Withholding(recorded, read))
-      compare(full, without, s"withholding ${Dependency.encode(read)}")
-      compare(without, full, s"filing ${Dependency.encode(read)}")
-    }
+  }
+
+  def check(dir: Path): Outcome = {
+    val corpora  = new SliceCorpora(dir)
+    val all      = corpora.all
+    val full     = corpora.corpus(all, corpora.recorded, kept = FamilyIndex.Kept.Values)
+    val alone    = corpora.replayedAlone(full)
+    val selfStale = full.built.index.stale(corpora.nowOf(full)).map { case (entry, why) => s"${entry.name}: ${why.take(5).mkString(", ")}" }
+    // the final take: each family settled alone takes what the whole corpus's stage took, and reads what it reads
+    val finalApart = full.alone.flatMap(f => f.takes.collect { case (key, take) if full.whole.takes.get(key).flatten != take =>
+      line(key, full.whole.takes.get(key).flatten, take) })
+    val finalSelfStale = full.built.index.entries.zip(full.alone).flatMap { case (entry, f) =>
+      Option(FamilyFinalReads.moved(f, full.whole)).filter(_.nonEmpty).map(why => s"${entry.name}: ${why.take(5).mkString(", ")}") }
+    // corpora a population apart and corpora one read apart: a lookup some family's stage read withheld (seeded per slice)
+    val rng      = new Random(scala.util.hashing.MurmurHash3.stringHash(dir.getFileName.toString))
+    val families = full.built.index.entries
+    val dropped  = droppedSets(rng, families, all)
+    val (withheld, stageOnly) = withheldReads(rng, full)
+    val compared = new Comparisons(corpora)
+    compared.perturbed(full, dropped, withheld)
     val sizes = families.map(e => e.context.size + e.answers.size).sorted
-    Outcome(families.size, comparisons, standing, stale, sizes.lift(sizes.size / 2).getOrElse(0),
-      full.built.apart.map(k => s"${k.venue} | ${k.rawTitle}"), selfStale, alone, violations.result().distinct, finalComparisons,
-      finalStanding, finalApart, finalSelfStale, finalViolations.result().distinct,
-      s"receipts ${full.alone.map(_.receipts.size).sum}, stage lookups ${full.alone.map(_.lookups.size).sum}, stage-only ${stageOnly.size}, " +
+    Outcome(families.size, compared.comparisons, compared.standing, compared.stale, sizes.lift(sizes.size / 2).getOrElse(0),
+      full.built.apart.map(k => s"${k.venue} | ${k.rawTitle}"), selfStale, alone, compared.violations.result().distinct, compared.finalComparisons,
+      compared.finalStanding, finalApart, finalSelfStale, compared.finalViolations.result().distinct,
+      s"receipts ${full.alone.map(_.receipts.size).sum}, stage lookups ${full.alone.map(_.lookups.size).sum}, stage-only $stageOnly, " +
         s"withheld ${withheld.map(Dependency.encode).mkString(" ")}, final takes moved by the stage ${full.whole.takes.count { case (k, t) =>
           full.built.whole.decisionOf.get(k).flatMap(PopulationMonotonicity.takeOf) != t }}")
   }

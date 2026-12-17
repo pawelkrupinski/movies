@@ -423,25 +423,9 @@ abstract class CountryConvergenceBehaviour(
   private lazy val dayOneAsks = new NextDayReask.Recorder(using services.evidence.LatestTitleYear.of(clock))
 
   private lazy val shared: (ArchiveReplayWiring, ScrapeArchiveRepository) = {
-    // In-memory archive: the leg no longer needs a Mongo at all.
-    //
-    // The corpus used to be READ from `cinema_scrapes`, so routing it back through a
-    // real collection put the archive's BSON round-trip on the path for free. The
-    // corpus now comes from a fixture file, so that round-trip tests
-    // `MongoScrapeArchiveRepository`'s codecs rather than anything about the corpus —
-    // and `ScrapeArchiveIntegrationSpec` already owns exactly that, plus the keyset
-    // page-boundary case. The "content is never replaced by nothing" rule lives in
-    // `ScrapeArchiveRepository.record` ABOVE the storage seam, so the in-memory
-    // implementation still exercises it.
-    //
     val archive = storage.archive
-    val seeded   = seedArchive(archive)
-    val w = new ArchiveReplayWiring(country, archive, Some(enrichmentCache), storage, fixtureDirectory, fixtureRoot, missingFixtures, configuration.env, sharedLive) {
-      override lazy val clock: java.time.Clock = CountryConvergenceBehaviour.this.clock
-      override lazy val freshnessStore = dayOneAsks.asking(storage.freshness)
-      override def recordedRetained: Seq[services.identity.measures.Listing] = CountryConvergenceBehaviour.this.recordedRetained
-      override def recordedTmdbAnswers: Option[tools.ProdLookupInputs.Captured] = CountryConvergenceBehaviour.this.recordedTmdbAnswers
-    }
+    val seeded  = seedArchive(archive)
+    val w       = replayWiring(archive)
     // Before the boot: the next-day leg names, for an unchanged film it finds rewritten, the day-one write no re-ask followed.
     w.movieCache.onResident(dayOneAsks.resident)
     withClue(s"the archive round-trip lost cinemas: seeded $seeded, replayed ${w.cinemaScrapers.size}\n") {
@@ -450,21 +434,7 @@ abstract class CountryConvergenceBehaviour(
     info(s"${country.displayName}: storage — ${storage.describe}")
     info(s"${country.displayName}: $seeded cinemas replayed from cinema_scrapes, " +
          s"${w.archivedListings.values.map(_.size).sum} film listings")
-    // The identity resolver's per-listing query set (docs/design/identity-resolver.md §9), only when
-    // asked for (`KINOWO_IDENTITY_LOOKUPS`): a RECORDING leg files every answer into the tree it then
-    // pins; a hermetic leg asked for it names each gap below. A hermetic verdict leg is not asked: the
-    // gaps it could name are lookups no claim of the leg rests on, and the boot and the replays still
-    // have every request THEY make refused by name.
-    //
-    // BESIDE the boot, not after it: the sweep reads the corpus's listings and asks the lookups,
-    // never a row the boot writes, so nothing it does waits on the boot or moves it — and after the
-    // boot it was 35 s of the US recording's critical path (run 37111868620), on the cores the
-    // boot's Mongo-bound drains leave idle. Joined before the boot is declared complete.
-    val sweep = Option.when(IdentityLookupSweep.enabledIn(harness)) {
-      // Timed like every other phase: in a recording leg it is minutes of live lookups.
-      Alongside.start(s"identity-sweep-${country.code}")(
-        step("identityLookupSweep")(IdentityLookupSweep.over(w, threads = IdentityLookupSweep.LookupThreads)))
-    }
+    val sweep = startIdentityLookupSweep(w)
     bootSettled(w)
     // Every replayed venue must LAND: the claims below are all "nothing changed", which a
     // venue that threw satisfies by never arriving.
@@ -480,23 +450,59 @@ abstract class CountryConvergenceBehaviour(
     // once every request of the boot was answered or remembered. `println`, not `info`, so
     // it is in the log even when the suite is killed later.
     println(s"[${country.code}] ${CountryConvergenceBehaviour.BootComplete}")
-    // ONE read of the corpus for all four of these, not one each.
-    //
-    // They describe the SAME post-boot state — coverage, coverage conditioned on a
-    // tmdbId, the films that resolved to nothing, and the floor that refuses a run
-    // which resolved none — so four reads could only ever agree, and they arrive at
-    // the moment the leg holds the most: the replayed corpus, the enrichment cache,
-    // and the read model this boot has just reloaded. `findAll` here is every film
-    // WITH its slots and showtimes, which on the United States is the whole 5,031-venue
-    // programme; materialising it four times over is what turned that peak into 45
-    // seconds above 70% GC and an OOM before the first assertion.
+    reportBootedCorpus(w)
+    (w, archive)
+  }
+
+  /** The shared boot's wiring over `archive`, which is in memory: the leg no longer needs a Mongo at all.
+   *
+   *  The corpus used to be READ from `cinema_scrapes`, so routing it back through a real collection put the archive's
+   *  BSON round-trip on the path for free. The corpus now comes from a fixture file, so that round-trip tests
+   *  `MongoScrapeArchiveRepository`'s codecs rather than anything about the corpus — and `ScrapeArchiveIntegrationSpec`
+   *  already owns exactly that, plus the keyset page-boundary case. The "content is never replaced by nothing" rule
+   *  lives in `ScrapeArchiveRepository.record` ABOVE the storage seam, so the in-memory implementation still exercises it. */
+  private def replayWiring(archive: ScrapeArchiveRepository): ArchiveReplayWiring =
+    new ArchiveReplayWiring(country, archive, Some(enrichmentCache), storage, fixtureDirectory, fixtureRoot, missingFixtures, configuration.env, sharedLive) {
+      override lazy val clock: java.time.Clock = CountryConvergenceBehaviour.this.clock
+      override lazy val freshnessStore = dayOneAsks.asking(storage.freshness)
+      override def recordedRetained: Seq[services.identity.measures.Listing] = CountryConvergenceBehaviour.this.recordedRetained
+      override def recordedTmdbAnswers: Option[tools.ProdLookupInputs.Captured] = CountryConvergenceBehaviour.this.recordedTmdbAnswers
+    }
+
+  /** The identity resolver's per-listing query set (docs/design/identity-resolver.md §9), only when
+   *  asked for (`KINOWO_IDENTITY_LOOKUPS`): a RECORDING leg files every answer into the tree it then
+   *  pins; a hermetic leg asked for it names each gap below. A hermetic verdict leg is not asked: the
+   *  gaps it could name are lookups no claim of the leg rests on, and the boot and the replays still
+   *  have every request THEY make refused by name.
+   *
+   *  BESIDE the boot, not after it: the sweep reads the corpus's listings and asks the lookups,
+   *  never a row the boot writes, so nothing it does waits on the boot or moves it — and after the
+   *  boot it was 35 s of the US recording's critical path (run 37111868620), on the cores the
+   *  boot's Mongo-bound drains leave idle. Joined before the boot is declared complete. */
+  private def startIdentityLookupSweep(w: ArchiveReplayWiring) =
+    Option.when(IdentityLookupSweep.enabledIn(harness)) {
+      // Timed like every other phase: in a recording leg it is minutes of live lookups.
+      Alongside.start(s"identity-sweep-${country.code}")(
+        step("identityLookupSweep")(IdentityLookupSweep.over(w, threads = IdentityLookupSweep.LookupThreads)))
+    }
+
+  /** ONE read of the corpus for all four of these, not one each.
+   *
+   *  They describe the SAME post-boot state — coverage, coverage conditioned on a
+   *  tmdbId, the films that resolved to nothing, and the floor that refuses a run
+   *  which resolved none — so four reads could only ever agree, and they arrive at
+   *  the moment the leg holds the most: the replayed corpus, the enrichment cache,
+   *  and the read model this boot has just reloaded. `findAll` here is every film
+   *  WITH its slots and showtimes, which on the United States is the whole 5,031-venue
+   *  programme; materialising it four times over is what turned that peak into 45
+   *  seconds above 70% GC and an OOM before the first assertion. */
+  private def reportBootedCorpus(w: ArchiveReplayWiring): Unit = {
     val booted = w.movieRepository.findAll()
     info(s"${country.displayName}: enrichment cache after boot — ${enrichmentCache.statistics}")
     info(s"${country.displayName}: enrichment coverage — ${enrichmentCoverage(booted)}")
     info(s"${country.displayName}: ratings given a tmdbId — ${ratingsGivenTmdbId(booted)}")
     info(s"${country.displayName}: unresolved — ${unresolvedFilms(booted)}")
     requireEnrichmentReached(booted)
-    (w, archive)
   }
 
   /**

@@ -5,7 +5,7 @@ import services.movies.ProjectedRows
 import models.{CacheKey, FilmId, TmdbId}
 
 import tools.SpecPool
-import services.identityprojection.IdentityProjection
+import services.identityprojection.{IdentityProjection, ProjectionTick}
 import tools.SpecClock.given
 
 import models.{Cinema, CinemaCityChain, CinemaCityKinepolis, CinemaMovie, CinemaShowing, Helios, KinoApollo, KinoMuza, KinoPalacowe, Movie, MovieRecord, Multikino, Rialto, Showtime, Source, SourceData, Tmdb, ListingKey}
@@ -228,144 +228,54 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
   /** `declines`: the store refuses some TMDB films' writes for a while — the two worlds then write differently (a patch
    *  where the whole world writes whole), so only each world's change list is held against its own store. `fresh`: no
    *  other writer, no TMDB failure and no emptied venue, and a world from scratch after every tick (the class doc). */
-  private def run(seed: Int, ticks: Int, declines: Boolean = false, fresh: Boolean = false): Int = {
-    var declined = 0
-    val rng = new Random(seed)
-    val s   = new Scenario(rng)
+  private def run(seed: Int, ticks: Int, declines: Boolean = false, fresh: Boolean = false): Int =
+    new Run(seed, declines, fresh).through(ticks)
+
+  /** One seeded run: the scenario's two worlds fed the same scrapes, decisions, details and outside writes, and held
+   *  to each other (or to a projection from scratch) after every tick. Its draws come off one `rng` in the order the
+   *  tick takes them. */
+  private final class Run(seed: Int, declines: Boolean, fresh: Boolean) {
+    private val rng = new Random(seed)
+    private val s   = new Scenario(rng)
     s.linked = fresh
     s.fullRows = fresh
     if (fresh) s.failing = false
     // Each tick a minute on: a record must not hold when it was first drafted.
-    val ticking = new _root_.tools.MutableClock(clock.instant())
-    var scoped = world(s, IdentityProjection.ScopedBetweenWhole, ticking)
-    var whole  = world(s, 0, ticking)
+    private val ticking = new _root_.tools.MutableClock(clock.instant())
+    private var scoped = world(s, IdentityProjection.ScopedBetweenWhole, ticking)
+    private var whole  = world(s, 0, ticking)
     // The whole world reads each venue's rows in another order: what a projection makes of a venue's programme is a
     // function of the rows it prints, never of the order it prints them in.
-    val order = new Random(seed * 7919L)
-    def scrape(cinemas: Iterable[Cinema]): Unit = {
+    private val order = new Random(seed * 7919L)
+    private var declined = 0
+
+    private def scrape(cinemas: Iterable[Cinema]): Unit = {
       val programmes = cinemas.map(c => c -> s.programme.getOrElse(c, Vector.empty)).toMap
       scoped.scrape(programmes); whole.scrape(programmes.map { case (c, rows) => c -> order.shuffle(rows) })
     }
-    venues.foreach(c => s.programme(c) = Vector.fill(1 + rng.nextInt(4))(s.listing(c)))
-    scrape(venues)
-    (1 to ticks).foreach { t =>
+
+    /** The ticks run, the number of them in which a store declined a write. */
+    def through(ticks: Int): Int = {
+      venues.foreach(c => s.programme(c) = Vector.fill(1 + rng.nextInt(4))(s.listing(c)))
+      scrape(venues)
+      (1 to ticks).foreach(tick)
+      declined
+    }
+
+    private def tick(t: Int): Unit = {
       s.tick = t
       ticking.advanceSeconds(60)
       val touched = scala.collection.mutable.Set.empty[Cinema]
       val events  = scala.collection.mutable.ListBuffer.empty[String]
-      (0 until 1 + rng.nextInt(3)).foreach { _ =>
-        val cinema = venues(rng.nextInt(venues.size))
-        val shown  = s.programme.getOrElse(cinema, Vector.empty)
-        val op = rng.nextInt(11)
-        events += s"op $op at ${cinema.pillName}"
-        op match {
-          case 0 | 1 =>
-            s.programme(cinema) = shown :+ (if (shown.nonEmpty && rng.nextInt(4) == 0) s.twin(shown(rng.nextInt(shown.size))) else s.listing(cinema))
-            touched += cinema
-          case 2 if shown.nonEmpty => s.programme(cinema) = shown.patch(rng.nextInt(shown.size), Nil, 1); touched += cinema
-          case 3 if shown.nonEmpty =>
-            val i = rng.nextInt(shown.size)
-            s.programme(cinema) = shown.updated(i, shown(i).copy(showtimes = s.listing(cinema).showtimes)); touched += cinema
-          case 4 if shown.nonEmpty =>
-            // The resolver moves one listing: into another group (a merge) or a group of its own (a split).
-            val key = Listing.of(cinema, shown(rng.nextInt(shown.size)), normalizer).key
-            s.groupOf(key) = if (rng.nextBoolean() && s.filmOf.nonEmpty) s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size)) else s.newGroup()
-          case 5 if s.filmOf.nonEmpty =>
-            // The resolver matches a group to another film, or to none.
-            val g = s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size)); s.filmOf(g) = s.pickFilm()
-            // ... its take awaiting an answer, or decided (step 6: a film marked provisional while it awaits one)
-            s.pending = if (rng.nextBoolean()) s.pending + g else s.pending - g
-            if (s.linked) s.linkOf(g) = s.pickLinks()
-          case 6 if !fresh =>
-            // Another writer changes a stored film — each change drawn once, so both worlds take the same write: one a whole
-            // projection keeps (a rating, a chain's network slot), or one it puts back (detail pending again, a venue slot's
-            // year or director — which can move a same-title listing to the other film — TMDB's title, TMDB's details gone).
-            val films = scoped.repository.findAll().sortBy(_.id.value)
-            if (films.nonEmpty) {
-              val film   = films(rng.nextInt(films.size))
-              val key    = CacheKey.stored(film.title, film.key(normalizer))
-              val rating = 5.0 + rng.nextInt(40) / 10.0
-              val (other, otherYear, otherDirector) = titles(rng.nextInt(titles.size))
-              val change: MovieRecord => MovieRecord = rng.nextInt(6) match {
-                case 0 => _.copy(imdbRating = Some(rating))
-                case 1 => r => r.copy(data = r.data + (CinemaCityChain -> SourceData(synopsis = Some(s"Network $t"))))
-                case 2 => _.copy(rottenTomatoes = Some((rating * 10).toInt))
-                case 3 => r => r.copy(data = r.data.map {
-                  case (venue: CinemaShowing, slot) => venue -> slot.copy(releaseYear = otherYear, director = otherDirector.toSeq)
-                  case other => other
-                })
-                case 4 => r => r.copy(data = r.data.updatedWith(Tmdb)(_.map(_.copy(title = Some(other)))))
-                case _ => r => r.copy(data = r.data - Tmdb)
-              }
-              scoped.cache.putIfPresent(key, change); whole.cache.putIfPresent(key, change)
-            }
-          case 9 if !fresh =>
-            // Another writer stores a film of its own — over a listing a projected film holds, or over none — or deletes one.
-            val films = scoped.repository.findAll().sortBy(_.id.value)
-            rng.nextInt(3) match {
-              case 0 if films.nonEmpty =>
-                val gone = films(rng.nextInt(films.size)).id
-                scoped.cache.retireProjected(gone); whole.cache.retireProjected(gone)
-              case n =>
-                val shown = s.programme.getOrElse(cinema, Vector.empty)
-                val row   = if (n == 1 && shown.nonEmpty) shown(rng.nextInt(shown.size)) else s.listing(cinema)
-                val title = row.movie.title
-                val stray = MovieRecord(data = Map(normalizer.slotKey(cinema, title) ->
-                  SourceData(title = Some(title), rawTitle = Some(title), releaseYear = row.movie.releaseYear, director = row.director,
-                    filmUrl = row.filmUrl, showtimes = row.showtimes)))
-                val key = CacheKey(s"$title stray $t", row.movie.releaseYear, normalizer)
-                ProjectedRows.write(scoped.cache, key, stray); ProjectedRows.write(whole.cache, key, stray)
-            }
-          case 7 if rng.nextInt(3) == 0 => scoped = scoped.restarted; whole = whole.restarted
-          case 10 if declines && rng.nextInt(3) == 0 =>
-            // The store refuses one TMDB film's writes for a while, or takes them again.
-            val film = 1 + rng.nextInt(6)
-            s.declining = if (s.declining(TmdbId(film))) s.declining - TmdbId(film) else s.declining + TmdbId(film)
-          case 10 if s.linked && s.filmOf.nonEmpty =>
-            // The resolver decides a group matched to no film on other answers: another fallback, lean, or gap.
-            s.linkOf(s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size))) = s.pickLinks()
-          case 8 if !fresh && rng.nextInt(4) == 0 => s.programme(cinema) = Vector.empty; touched += cinema
-          case _ => ()
-        }
-      }
+      (0 until 1 + rng.nextInt(3)).foreach(_ => edit(t, touched, events))
       scrape(touched)
       scoped.announced.clear(); whole.announced.clear()
       scoped.takes.clear(); whole.takes.clear()
       val (scopedBefore, wholeBefore) = (placed(scoped, s)._1, placed(whole, s)._1)
-      // The scoped world projects as the model takes its scrapes in about half the time (`tickChanged`), on the period
-      // otherwise — and on the period whenever none has run yet.
-      def held(w: ProjectionWorld) = w.repository.findAll().map(r => r.id -> (r.key(normalizer), r.record)).toMap
-      val (scopedHeld, wholeHeld) = (held(scoped), held(whole))
-      val a = Option.when(rng.nextBoolean())(scoped.projection.tickChanged()).flatten.getOrElse(scoped.projection.tick())
-      val b = whole.projection.tick()
-      // a film a projection writes is one it moves: its key, or its record as written
-      Seq("scoped" -> (a, scopedHeld), "whole" -> (b, wholeHeld)).foreach { case (name, (projected, before)) =>
-        withClue(s"seed $seed, tick $t: the $name world wrote films as they were: ")(projected.changed.filter(f => before.get(f.id).exists {
-          case (key, record) => key == f.key && models.ShowtimesDigest.leanEqual(record, f.record) }).map(_.id) shouldBe empty)
-      }
+      val (a, b) = projectBoth(t)
       if (a.declined > 0 || b.declined > 0) declined += 1
-      def storesAlike(): Unit = {
-        a.refused shouldBe b.refused
-        val (mine, theirs) = (stored(scoped), stored(whole))
-        if (mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty) fail(s"the stores differ —\n  scoped only: ${mine.diff(theirs).map(render).mkString("\n    ")}\n  whole only: " +
-          theirs.diff(mine).map(render).mkString("\n    "))
-        scoped.filmIds.allChecked().required.sortBy(_.counter) shouldBe whole.filmIds.allChecked().required.sortBy(_.counter)
-        scoped.announced.map(_.toString).sorted shouldBe whole.announced.map(_.toString).sorted
-        scoped.reported shouldBe whole.reported   // the films they report
-        if (a.refused.isEmpty) indexAsBuilt(scoped, s)
-        whole.drifts.filter(_ != 0) shouldBe empty
-        scoped.drifts.filter(_ != 0) shouldBe empty
-      }
-      def asFromScratch(): Unit = {
-        val anew = world(s, 0, ticking)
-        anew.scrape(scoped.intake.rowsOf(venues.toSet))
-        anew.projection.tick()
-        val (mine, theirs) = (records(scoped), records(anew))
-        if (mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty) fail(s"the records differ from a projection from scratch —\n  incremental only: " +
-          mine.diff(theirs).map(shown).mkString("\n    ") + "\n  from scratch only: " + theirs.diff(mine).map(shown).mkString("\n    "))
-      }
       withClue(s"seed $seed, tick $t (scoped: ${a.scoped}, refused: ${a.refused}; ${events.mkString(", ")}): ") {
-        if (!declines) storesAlike()
+        if (!declines) storesAlike(a, b)
         // A refused projection leaves the store as it was, which a projection from scratch has nothing of.
         if (fresh && a.refused.isEmpty) asFromScratch()
         // every listing's take transition in the change list exactly once: nothing dropped, nothing doubled — across a
@@ -376,7 +286,126 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
         }
       }
     }
-    declined
+
+    /** One edit of the tick: a venue's programme moves, the resolver decides otherwise, another writer writes, or the worker restarts. */
+    private def edit(t: Int, touched: scala.collection.mutable.Set[Cinema], events: scala.collection.mutable.ListBuffer[String]): Unit = {
+      val cinema = venues(rng.nextInt(venues.size))
+      val shown  = s.programme.getOrElse(cinema, Vector.empty)
+      val op = rng.nextInt(11)
+      events += s"op $op at ${cinema.pillName}"
+      op match {
+        case 0 | 1 =>
+          s.programme(cinema) = shown :+ (if (shown.nonEmpty && rng.nextInt(4) == 0) s.twin(shown(rng.nextInt(shown.size))) else s.listing(cinema))
+          touched += cinema
+        case 2 if shown.nonEmpty => s.programme(cinema) = shown.patch(rng.nextInt(shown.size), Nil, 1); touched += cinema
+        case 3 if shown.nonEmpty =>
+          val i = rng.nextInt(shown.size)
+          s.programme(cinema) = shown.updated(i, shown(i).copy(showtimes = s.listing(cinema).showtimes)); touched += cinema
+        case 4 if shown.nonEmpty =>
+          // The resolver moves one listing: into another group (a merge) or a group of its own (a split).
+          val key = Listing.of(cinema, shown(rng.nextInt(shown.size)), normalizer).key
+          s.groupOf(key) = if (rng.nextBoolean() && s.filmOf.nonEmpty) s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size)) else s.newGroup()
+        case 5 if s.filmOf.nonEmpty =>
+          // The resolver matches a group to another film, or to none.
+          val g = s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size)); s.filmOf(g) = s.pickFilm()
+          // ... its take awaiting an answer, or decided (step 6: a film marked provisional while it awaits one)
+          s.pending = if (rng.nextBoolean()) s.pending + g else s.pending - g
+          if (s.linked) s.linkOf(g) = s.pickLinks()
+        case 6 if !fresh => otherWriterChangesAFilm(t)
+        case 9 if !fresh => otherWriterStoresOrDeletesAFilm(cinema, t)
+        case 7 if rng.nextInt(3) == 0 => scoped = scoped.restarted; whole = whole.restarted
+        case 10 if declines && rng.nextInt(3) == 0 =>
+          // The store refuses one TMDB film's writes for a while, or takes them again.
+          val film = 1 + rng.nextInt(6)
+          s.declining = if (s.declining(TmdbId(film))) s.declining - TmdbId(film) else s.declining + TmdbId(film)
+        case 10 if s.linked && s.filmOf.nonEmpty =>
+          // The resolver decides a group matched to no film on other answers: another fallback, lean, or gap.
+          s.linkOf(s.filmOf.keys.toSeq.sorted.apply(rng.nextInt(s.filmOf.size))) = s.pickLinks()
+        case 8 if !fresh && rng.nextInt(4) == 0 => s.programme(cinema) = Vector.empty; touched += cinema
+        case _ => ()
+      }
+    }
+
+    /** Another writer changes a stored film — each change drawn once, so both worlds take the same write: one a whole
+     *  projection keeps (a rating, a chain's network slot), or one it puts back (detail pending again, a venue slot's
+     *  year or director — which can move a same-title listing to the other film — TMDB's title, TMDB's details gone). */
+    private def otherWriterChangesAFilm(t: Int): Unit = {
+      val films = scoped.repository.findAll().sortBy(_.id.value)
+      if (films.nonEmpty) {
+        val film   = films(rng.nextInt(films.size))
+        val key    = CacheKey.stored(film.title, film.key(normalizer))
+        val rating = 5.0 + rng.nextInt(40) / 10.0
+        val (other, otherYear, otherDirector) = titles(rng.nextInt(titles.size))
+        val change: MovieRecord => MovieRecord = rng.nextInt(6) match {
+          case 0 => _.copy(imdbRating = Some(rating))
+          case 1 => r => r.copy(data = r.data + (CinemaCityChain -> SourceData(synopsis = Some(s"Network $t"))))
+          case 2 => _.copy(rottenTomatoes = Some((rating * 10).toInt))
+          case 3 => r => r.copy(data = r.data.map {
+            case (venue: CinemaShowing, slot) => venue -> slot.copy(releaseYear = otherYear, director = otherDirector.toSeq)
+            case other => other
+          })
+          case 4 => r => r.copy(data = r.data.updatedWith(Tmdb)(_.map(_.copy(title = Some(other)))))
+          case _ => r => r.copy(data = r.data - Tmdb)
+        }
+        scoped.cache.putIfPresent(key, change); whole.cache.putIfPresent(key, change)
+      }
+    }
+
+    /** Another writer stores a film of its own — over a listing a projected film holds, or over none — or deletes one. */
+    private def otherWriterStoresOrDeletesAFilm(cinema: Cinema, t: Int): Unit = {
+      val films = scoped.repository.findAll().sortBy(_.id.value)
+      rng.nextInt(3) match {
+        case 0 if films.nonEmpty =>
+          val gone = films(rng.nextInt(films.size)).id
+          scoped.cache.retireProjected(gone); whole.cache.retireProjected(gone)
+        case n =>
+          val shown = s.programme.getOrElse(cinema, Vector.empty)
+          val row   = if (n == 1 && shown.nonEmpty) shown(rng.nextInt(shown.size)) else s.listing(cinema)
+          val title = row.movie.title
+          val stray = MovieRecord(data = Map(normalizer.slotKey(cinema, title) ->
+            SourceData(title = Some(title), rawTitle = Some(title), releaseYear = row.movie.releaseYear, director = row.director,
+              filmUrl = row.filmUrl, showtimes = row.showtimes)))
+          val key = CacheKey(s"$title stray $t", row.movie.releaseYear, normalizer)
+          ProjectedRows.write(scoped.cache, key, stray); ProjectedRows.write(whole.cache, key, stray)
+      }
+    }
+
+    /** The scoped world projects as the model takes its scrapes in about half the time (`tickChanged`), on the period
+     *  otherwise — and on the period whenever none has run yet; the whole world on the period. Neither writes a film as it was. */
+    private def projectBoth(t: Int): (ProjectionTick, ProjectionTick) = {
+      def held(w: ProjectionWorld) = w.repository.findAll().map(r => r.id -> (r.key(normalizer), r.record)).toMap
+      val (scopedHeld, wholeHeld) = (held(scoped), held(whole))
+      val a = Option.when(rng.nextBoolean())(scoped.projection.tickChanged()).flatten.getOrElse(scoped.projection.tick())
+      val b = whole.projection.tick()
+      // a film a projection writes is one it moves: its key, or its record as written
+      Seq("scoped" -> (a, scopedHeld), "whole" -> (b, wholeHeld)).foreach { case (name, (projected, before)) =>
+        withClue(s"seed $seed, tick $t: the $name world wrote films as they were: ")(projected.changed.filter(f => before.get(f.id).exists {
+          case (key, record) => key == f.key && models.ShowtimesDigest.leanEqual(record, f.record) }).map(_.id) shouldBe empty)
+      }
+      (a, b)
+    }
+
+    private def storesAlike(a: ProjectionTick, b: ProjectionTick): Unit = {
+      a.refused shouldBe b.refused
+      val (mine, theirs) = (stored(scoped), stored(whole))
+      if (mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty) fail(s"the stores differ —\n  scoped only: ${mine.diff(theirs).map(render).mkString("\n    ")}\n  whole only: " +
+        theirs.diff(mine).map(render).mkString("\n    "))
+      scoped.filmIds.allChecked().required.sortBy(_.counter) shouldBe whole.filmIds.allChecked().required.sortBy(_.counter)
+      scoped.announced.map(_.toString).sorted shouldBe whole.announced.map(_.toString).sorted
+      scoped.reported shouldBe whole.reported   // the films they report
+      if (a.refused.isEmpty) indexAsBuilt(scoped, s)
+      whole.drifts.filter(_ != 0) shouldBe empty
+      scoped.drifts.filter(_ != 0) shouldBe empty
+    }
+
+    private def asFromScratch(): Unit = {
+      val anew = world(s, 0, ticking)
+      anew.scrape(scoped.intake.rowsOf(venues.toSet))
+      anew.projection.tick()
+      val (mine, theirs) = (records(scoped), records(anew))
+      if (mine.diff(theirs).nonEmpty || theirs.diff(mine).nonEmpty) fail(s"the records differ from a projection from scratch —\n  incremental only: " +
+        mine.diff(theirs).map(shown).mkString("\n    ") + "\n  from scratch only: " + theirs.diff(mine).map(shown).mkString("\n    "))
+    }
   }
 
   /** `run` over every seed, the seeds side by side: each builds its own worlds and shares nothing with another. One

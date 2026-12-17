@@ -6,15 +6,5 @@
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: split the test (a fixture builder, a shared
 # spec base, one `it` per behaviour) or keep it as a dated, specific row of test/resources/quality-exceptions.tsv (`Length:`).
 limit	test-method-lines	50
-test-method-lines	e2e/src/test/scala/services/movies/CountryConvergenceBehaviour.scala:CountryConvergenceBehaviour.shared	76
 test-method-lines	worker/src/test/scala/scripts/IdentityDrift.scala:IdentityDrift.Worker.project	65
 test-method-lines	worker/src/test/scala/scripts/IdentityDrift.scala:IdentityDrift.main	109
-test-method-lines	worker/src/test/scala/scripts/IdentitySlice.scala:IdentitySlice.faithfulness	88
-test-method-lines	worker/src/test/scala/scripts/IdentitySlice.scala:IdentitySlice.replaySlice	65
-test-method-lines	worker/src/test/scala/services/identity/FamilyConvergence.scala:FamilyConvergence.check	128
-test-method-lines	worker/src/test/scala/services/identity/FamilyConvergence.scala:FamilyConvergence.main	70
-test-method-lines	worker/src/test/scala/services/identity/FamilyIndexCompletenessSpec.scala:FamilyIndexCompletenessSpec.check	97
-test-method-lines	worker/src/test/scala/services/identity/PopulationMonotonicitySpec.scala:PopulationMonotonicitySpec.walked	107
-test-method-lines	worker/src/test/scala/services/identity/ScopedProjectionEquivalenceSpec.scala:ScopedProjectionEquivalenceSpec.run	150
-test-method-lines	worker/src/test/scala/services/identity/TitleTrace.scala:TitleTrace.trace	105
-test-method-lines	worker/src/test/scala/services/identity/WhatIfResolve.scala:WhatIfResolve.run	94

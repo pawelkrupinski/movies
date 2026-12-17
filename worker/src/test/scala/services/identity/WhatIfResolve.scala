@@ -256,6 +256,97 @@ object WhatIfResolve {
     } finally kept.close()
   }
 
+  /** The seconds each phase of a side took, kept for `timings.tsv` and told on stderr as each ends. */
+  private final class Timings(country: Country) {
+    private val phases = scala.collection.mutable.ArrayBuffer.empty[Seq[String]]
+    def timed[A](phase: String)(body: => A): A = {
+      val started = tools.Stopwatch.start()
+      val result  = body
+      phases += Seq(phase, f"${started.seconds}%.1f")
+      System.err.println(f"[what-if] ${country.code} $phase: ${started.seconds}%.1fs")
+      result
+    }
+    def rows: Seq[Seq[String]] = phases.toSeq
+  }
+
+  /** The corpus of the side's `--at` moment and its context, loaded by `kept` unless it already holds them; whether it did. */
+  private def loadedCorpus(kept: Kept, opt: String => Option[String], args: Seq[String], country: Country, at: Instant, db: MongoDatabase,
+                           normalizer: TitleNormalizer, clock: Clock, timings: Timings): (Loaded, Boolean) = {
+    // the mirror's seed generation (identity-what-if passes it): a corpus loaded off one copy is never served against
+    // another, whose listings the same moment replays otherwise
+    val loadKey = Seq(country.code, at.toString, opt("--answers").getOrElse("offline"), opt("--answers-dir").getOrElse(""),
+      opt("--mirror-generation").getOrElse("")).mkString("|")
+    kept.loaded(loadKey) { WhatIfAnswers.patient(Pause) {
+      val inputs  = ResolveInputs.of(new MongoPinStore(Some(db)).all())
+      val corpus  = timings.timed("corpus")(corpusAt(db, country, at, normalizer, answering(args, country, clock)))
+      val context = timings.timed("context")(OlderRefs.generation(corpus.listings, corpus.lookups, normalizer, inputs.pins, inputs.decorations).context)
+      Loaded(corpus, context, inputs)
+    } }
+  }
+
+  /** One side's resolves of a loaded corpus, its files written to `out`; with `--final`, each beside its settled final take. */
+  private final class SideResolve(loaded: Loaded, normalizer: TitleNormalizer, out: Path, withFinal: Boolean, timings: Timings) {
+    private val Loaded(corpus, context, inputs) = loaded
+    val byKey: Map[ListingKey, Listing] = corpus.listings.map(l => l.key -> l).toMap
+
+    def region(listings: Iterable[Listing]): Seq[IdentityResolver.RegionFamily] = IdentityResolver.resolveRegion(listings, corpus.lookups, normalizer, inputs.calibration,
+      inputs.pins, inputs.decorations, context)
+    def all(): Seq[IdentityResolver.RegionFamily] = region(corpus.listings)
+
+    def finalOf(families: Seq[IdentityResolver.RegionFamily], file: String, phase: String): Unit = if (withFinal) {
+      val members = families.flatMap(_.listings).toSet
+      val listed  = corpus.listings.filter(l => members(l.key))
+      val applies = new TakeFlips
+      val agreed  = timings.timed(phase)(settled(families.flatMap(_.decisions), listed, corpus, applies))
+      tsv(out.resolve(file), "key\tfinal\tbasis", finalRows(agreed, listed.map(_.key)))
+      val (none, unsteady) = transientRows(applies, agreed, listed.map(_.key))
+      val suffix = file.stripPrefix("final").stripSuffix(".tsv")
+      tsv(out.resolve(s"transient$suffix.tsv"), "apply\tservedNone", none)
+      tsv(out.resolve(s"unsteady$suffix.tsv"), "key\tfilms\ttakes", unsteady)
+    }
+
+    /** The BASE side: every family resolved, with prod's served take beside them (`prod.tsv`, from the mirror at `uri`). */
+    def base(uri: String, country: Country): Unit = {
+      val families = timings.timed("resolve-all")(all())
+      tsv(out.resolve("takes.tsv"), "key\tvenue\trawTitle\tfamily\ttake\trules", takeRows(families, byKey))
+      tsv(out.resolve("families.tsv"), "family\tblockKeys", families.map(f => Seq(keyOf(f.listings.minBy(keyOf)), list(f.blockKeys))))
+      finalOf(families, "final.tsv", "settle-all")
+      val prod  = tools.ProdMirror.open(uri, country)
+      val sides = timings.timed("prod")(try WhatIfAnswers.patient(Pause)(prod.sides(corpus.listings.map(_.key))) finally prod.close())
+      tsv(out.resolve("prod.tsv"), "key\tprod\tbasis", corpus.listings.map { l =>
+        val (film, basis) = sides.get(l.key).fold(("missing", "-"))(_.take)
+        Seq(keyOf(l.key), film, clean(basis))
+      })
+    }
+
+    /** The HEAD side: the base families `select` names re-resolved, widened as [[affected]] says (`--whole`: every family too). */
+    def head(select: Path, opt: String => Option[String], threads: Int, whole: Boolean): Unit = {
+      val bySerial = corpus.listings.map(l => keyOf(l.key) -> l).toMap
+      val selected = selection(Files.readAllLines(select, StandardCharsets.UTF_8).asScala.toSeq)
+      val familiesFile = Path.of(opt("--families").getOrElse(sys.error("--families FILE: the base's families.tsv")))
+      val baseTakes    = Path.of(opt("--base-takes").getOrElse(familiesFile.resolveSibling("takes.tsv").toString))
+      val blockKeys    = Files.readAllLines(familiesFile, StandardCharsets.UTF_8).asScala.drop(1).map(_.split("\t", -1))
+        .map(cols => cols(0) -> items(cols(1))).toMap
+      val members      = Files.readAllLines(baseTakes, StandardCharsets.UTF_8).asScala.drop(1).map(_.split("\t", -1))
+        .map(cols => cols(3) -> cols(0)).groupMap(_._1)(_._2)
+      val base = blockKeys.toSeq.map { case (id, keys) => Family(id, members.getOrElse(id, Nil).toSet, keys) }
+      val pool = tools.DaemonExecutors.boundedEC("what-if", threads)
+      val decided = new java.util.concurrent.ConcurrentHashMap[Set[String], Seq[IdentityResolver.RegionFamily]]()
+      val result = try timings.timed("resolve-selected")(affected(selected.filter(bySerial.contains), base, groups =>
+        groups.map(g => pool.submit(() => { val r = region(g.toSeq.flatMap(bySerial.get)); decided.put(g, r); r })).map(_.get)
+          .map(_.map(f => Resolved(f.listings.map(keyOf), f.blockKeys))))) finally { val _ = pool.shutdownNow() }
+      tsv(out.resolve("takes.tsv"), "key\tvenue\trawTitle\tfamily\ttake\trules", result.groups.flatMap(g => takeRows(decided.get(g), byKey)))
+      tsv(out.resolve("region.tsv"), "selected\tre-resolved\tgroups\trounds",
+        Seq(Seq(selected.size.toString, result.listings.size.toString, result.groups.size.toString, result.rounds.toString)))
+      finalOf(result.groups.flatMap(g => decided.get(g)), "final.tsv", "settle-selected")
+      if (whole) {
+        val families = timings.timed("resolve-all")(all())
+        tsv(out.resolve("takes-whole.tsv"), "key\tvenue\trawTitle\tfamily\ttake\trules", takeRows(families, byKey))
+        finalOf(families, "final-whole.tsv", "settle-all")
+      }
+    }
+  }
+
   /** One side of a what-if (the arguments above), over `kept`'s corpus when it holds this one. */
   def run(args: Array[String], kept: Kept, clock: Clock): Unit = {
     val mirrorArgs = new MirrorToolArgs(args.toSeq)
@@ -265,90 +356,19 @@ object WhatIfResolve {
     val out     = Path.of(opt("--out").getOrElse(sys.error("--out DIR")))
     val threads = opt("--threads").fold(6)(_.toInt)
     val select  = opt("--select").map(Path.of(_))
-    val whole   = args.contains("--whole")
-    val withFinal = args.contains("--final")
-    val uri     = kept.uri
     Files.createDirectories(out)
-    val timings = scala.collection.mutable.ArrayBuffer.empty[Seq[String]]
-    def timed[A](phase: String)(body: => A): A = {
-      val started = tools.Stopwatch.start()
-      val result  = body
-      timings += Seq(phase, f"${started.seconds}%.1f")
-      System.err.println(f"[what-if] ${country.code} $phase: ${started.seconds}%.1fs")
-      result
-    }
-    {
-      val db         = kept.client.getDatabase(_root_.settings.MongoMirror.databaseFor(country.mongoDb))
-      val normalizer = TitleNormalizer.forCountry(country)
-      // the mirror's seed generation (identity-what-if passes it): a corpus loaded off one copy is never served against
-      // another, whose listings the same moment replays otherwise
-      val loadKey    = Seq(country.code, at.toString, opt("--answers").getOrElse("offline"), opt("--answers-dir").getOrElse(""),
-        opt("--mirror-generation").getOrElse("")).mkString("|")
-      val (loaded, warm) = kept.loaded(loadKey) { WhatIfAnswers.patient(Pause) {
-        val inputs  = ResolveInputs.of(new MongoPinStore(Some(db)).all())
-        val corpus  = timed("corpus")(corpusAt(db, country, at, normalizer, answering(args.toSeq, country, clock)))
-        val context = timed("context")(OlderRefs.generation(corpus.listings, corpus.lookups, normalizer, inputs.pins, inputs.decorations).context)
-        Loaded(corpus, context, inputs)
-      } }
-      if (warm) System.err.println(s"[what-if] ${country.code}: the corpus and its context kept from an earlier request")
-      val Loaded(corpus, context, inputs) = loaded
-      val byKey      = corpus.listings.map(l => l.key -> l).toMap
-      val bySerial   = corpus.listings.map(l => keyOf(l.key) -> l).toMap
-      def region(listings: Iterable[Listing]) = IdentityResolver.resolveRegion(listings, corpus.lookups, normalizer, inputs.calibration,
-        inputs.pins, inputs.decorations, context)
-      def all() = region(corpus.listings)
-      def finalOf(families: Seq[IdentityResolver.RegionFamily], file: String, phase: String): Unit = if (withFinal) {
-        val members = families.flatMap(_.listings).toSet
-        val listed  = corpus.listings.filter(l => members(l.key))
-        val applies = new TakeFlips
-        val agreed  = timed(phase)(settled(families.flatMap(_.decisions), listed, corpus, applies))
-        tsv(out.resolve(file), "key\tfinal\tbasis", finalRows(agreed, listed.map(_.key)))
-        val (none, unsteady) = transientRows(applies, agreed, listed.map(_.key))
-        val suffix = file.stripPrefix("final").stripSuffix(".tsv")
-        tsv(out.resolve(s"transient$suffix.tsv"), "apply\tservedNone", none)
-        tsv(out.resolve(s"unsteady$suffix.tsv"), "key\tfilms\ttakes", unsteady)
-      }
-      select match {
-        case None =>
-          val families = timed("resolve-all")(all())
-          tsv(out.resolve("takes.tsv"), "key\tvenue\trawTitle\tfamily\ttake\trules", takeRows(families, byKey))
-          tsv(out.resolve("families.tsv"), "family\tblockKeys", families.map(f => Seq(keyOf(f.listings.minBy(keyOf)), list(f.blockKeys))))
-          finalOf(families, "final.tsv", "settle-all")
-          val prod  = tools.ProdMirror.open(uri, country)
-          val sides = timed("prod")(try WhatIfAnswers.patient(Pause)(prod.sides(corpus.listings.map(_.key))) finally prod.close())
-          tsv(out.resolve("prod.tsv"), "key\tprod\tbasis", corpus.listings.map { l =>
-            val (film, basis) = sides.get(l.key).fold(("missing", "-"))(_.take)
-            Seq(keyOf(l.key), film, clean(basis))
-          })
-        case Some(file) =>
-          val selected = selection(Files.readAllLines(file, StandardCharsets.UTF_8).asScala.toSeq)
-          val familiesFile = Path.of(opt("--families").getOrElse(sys.error("--families FILE: the base's families.tsv")))
-          val baseTakes    = Path.of(opt("--base-takes").getOrElse(familiesFile.resolveSibling("takes.tsv").toString))
-          val blockKeys    = Files.readAllLines(familiesFile, StandardCharsets.UTF_8).asScala.drop(1).map(_.split("\t", -1))
-            .map(cols => cols(0) -> items(cols(1))).toMap
-          val members      = Files.readAllLines(baseTakes, StandardCharsets.UTF_8).asScala.drop(1).map(_.split("\t", -1))
-            .map(cols => cols(3) -> cols(0)).groupMap(_._1)(_._2)
-          val base = blockKeys.toSeq.map { case (id, keys) => Family(id, members.getOrElse(id, Nil).toSet, keys) }
-          val pool = tools.DaemonExecutors.boundedEC("what-if", threads)
-          val decided = new java.util.concurrent.ConcurrentHashMap[Set[String], Seq[IdentityResolver.RegionFamily]]()
-          val result = try timed("resolve-selected")(affected(selected.filter(bySerial.contains), base, groups =>
-            groups.map(g => pool.submit(() => { val r = region(g.toSeq.flatMap(bySerial.get)); decided.put(g, r); r })).map(_.get)
-              .map(_.map(f => Resolved(f.listings.map(keyOf), f.blockKeys))))) finally { val _ = pool.shutdownNow() }
-          tsv(out.resolve("takes.tsv"), "key\tvenue\trawTitle\tfamily\ttake\trules", result.groups.flatMap(g => takeRows(decided.get(g), byKey)))
-          tsv(out.resolve("region.tsv"), "selected\tre-resolved\tgroups\trounds",
-            Seq(Seq(selected.size.toString, result.listings.size.toString, result.groups.size.toString, result.rounds.toString)))
-          finalOf(result.groups.flatMap(g => decided.get(g)), "final.tsv", "settle-selected")
-          if (whole) {
-            val families = timed("resolve-all")(all())
-            tsv(out.resolve("takes-whole.tsv"), "key\tvenue\trawTitle\tfamily\ttake\trules", takeRows(families, byKey))
-            finalOf(families, "final-whole.tsv", "settle-all")
-          }
-      }
-      val asked = corpus.answers.report()
-      if (asked.nonEmpty) System.err.println(s"[what-if] ${country.code} answers: $asked")
-      Files.writeString(out.resolve("answers.txt"), asked + "\n", StandardCharsets.UTF_8)
-      tsv(out.resolve("timings.tsv"), "phase\tseconds", timings.toSeq :+ Seq("listings", corpus.listings.size.toString) :+
-        Seq("warm", if (warm) "1" else "0"))
-    }
+    val timings    = new Timings(country)
+    val db         = kept.client.getDatabase(_root_.settings.MongoMirror.databaseFor(country.mongoDb))
+    val normalizer = TitleNormalizer.forCountry(country)
+    val (loaded, warm) = loadedCorpus(kept, opt, args.toSeq, country, at, db, normalizer, clock, timings)
+    if (warm) System.err.println(s"[what-if] ${country.code}: the corpus and its context kept from an earlier request")
+    val side = new SideResolve(loaded, normalizer, out, args.contains("--final"), timings)
+    select.fold(side.base(kept.uri, country))(file => side.head(file, opt, threads, args.contains("--whole")))
+    val corpus = loaded.corpus
+    val asked  = corpus.answers.report()
+    if (asked.nonEmpty) System.err.println(s"[what-if] ${country.code} answers: $asked")
+    Files.writeString(out.resolve("answers.txt"), asked + "\n", StandardCharsets.UTF_8)
+    tsv(out.resolve("timings.tsv"), "phase\tseconds", timings.rows :+ Seq("listings", corpus.listings.size.toString) :+
+      Seq("warm", if (warm) "1" else "0"))
   }
 }

@@ -136,17 +136,28 @@ object TitleTrace {
 
   def trace(raw: String, country: Country, cinema: Cinema): Seq[String] = {
     val normalizer = TitleNormalizer.forCountry(country)
-    val out = Vector.newBuilder[String]
-    val ruleKey = TitleRuleKey.of(cinema.displayName)
+    val ruleKey    = TitleRuleKey.of(cinema.displayName)
+    val (ingestLines, clean)  = ingestSection(raw, country, cinema, normalizer, ruleKey)
+    val canonicalLines        = canonicalSection(normalizer, clean)
+    val (searchLines, query)  = searchStripSection(normalizer, clean)
+    val listing    = Listing.of(cinema, CinemaMovie(Movie(title = raw), cinema, None, None, None, Nil, Nil, Nil), normalizer)
+    val candidates = SearchTitles.candidates(listing.title, None, Seq(clean))
+    headerLines(raw, country, cinema, normalizer, ruleKey) ++ ingestLines ++ canonicalLines ++ searchLines ++
+      shapeSection(raw, listing, candidates) ++ searchesSection(listing, candidates) ++ findingsSection(country, raw, clean, query)
+  }
+
+  private def headerLines(raw: String, country: Country, cinema: Cinema, normalizer: TitleNormalizer, ruleKey: TitleRuleKey): Seq[String] = {
     val ownRules = normalizer.rules.effectiveRules.count(r => r.cinemaId.contains(ruleKey))
     val venueLabel =
       if (cinema.displayName == AnyVenue) "no venue (no venue rules)"
       else if (Cinema.byDisplayName.contains(cinema.displayName)) s"venue '${cinema.displayName}' (rules key $ruleKey: $ownRules rule(s) of its own)"
       else s"venue '${cinema.displayName}', not in the roster (no venue rules)"
-    out += s"title-trace ${country.code.toUpperCase(Locale.ROOT)} · $venueLabel"
-    out += s"raw ${q(raw)}"
+    Seq(s"title-trace ${country.code.toUpperCase(Locale.ROOT)} · $venueLabel", s"raw ${q(raw)}")
+  }
 
-    // 1. ingest: what the slot carries (ScrapeListing.cleanTitle = TitleNormalizer.listingTitle)
+  /** 1. ingest: what the slot carries (ScrapeListing.cleanTitle = TitleNormalizer.listingTitle); also the slot's title. */
+  private def ingestSection(raw: String, country: Country, cinema: Cinema, normalizer: TitleNormalizer, ruleKey: TitleRuleKey): (Seq[String], String) = {
+    val out = Vector.newBuilder[String]
     out += "1. ingest — the slot's title (ScrapeListing.cleanTitle)"
     val tidied = TitleText.tidy(raw)
     out += s"  tidy (entities, sentence marks, filed article): ${moved(raw, tidied)}"
@@ -168,20 +179,23 @@ object TitleTrace {
     out += s"  = slot title ${q(clean)}"
     val listingFacts = OlderRefs.call(normalizer, "titleFacts", cinema, raw).collect { case f: Product => factsOf(f) }.getOrElse("")
     out += s"  = listing facts${listingFacts.stripPrefix(",").ifEmpty(" none")}"
+    (out.result(), clean)
+  }
 
-    // 2. identity key
-    out += "2. canonical tier — the slot key (TitleNormalizer.sanitize)"
-    val canonicalFired = normalizer.rules.firedCanonical(clean)
-    val (canonicalLines, _) = steps(normalizer, canonicalFired, clean.trim)
-    if (canonicalLines.isEmpty) out += "    none fired" else out ++= canonicalLines
-    out += s"  = slot key ${q(normalizer.sanitize(clean))}"
+  /** 2. identity key: the canonical tier, the slot key. */
+  private def canonicalSection(normalizer: TitleNormalizer, clean: String): Seq[String] = {
+    val (canonicalLines, _) = steps(normalizer, normalizer.rules.firedCanonical(clean), clean.trim)
+    "2. canonical tier — the slot key (TitleNormalizer.sanitize)" +:
+      ((if (canonicalLines.isEmpty) Seq("    none fired") else canonicalLines) :+ s"  = slot key ${q(normalizer.sanitize(clean))}")
+  }
 
-    // 3. the search strip
+  /** 3. the search strip; also the lookup query it ends in. */
+  private def searchStripSection(normalizer: TitleNormalizer, clean: String): (Seq[String], String) = {
+    val out = Vector.newBuilder[String]
     out += "3. search strip — the lookup query (TitleNormalizer.searchQuery)"
     val recased = normalizer.recase(clean)
     out += s"  recase (banner-aware): ${moved(clean, recased)}"
-    val searchFired = normalizer.rules.firedSearch(recased)
-    val (searchLines, folded) = steps(normalizer, searchFired, recased)
+    val (searchLines, folded) = steps(normalizer, normalizer.rules.firedSearch(recased), recased)
     if (searchLines.isEmpty) out += "    no strip fired" else out ++= searchLines
     val apiQuery = normalizer.apiQuery(recased)
     // The fold reads the billing's work once the rules have folded (TitleRuleSet.query): a piece cut, they fold the rest again.
@@ -195,49 +209,53 @@ object TitleTrace {
     val query = normalizer.searchQuery(clean)
     out += s"  format re-peel: ${moved(apiQuery, query)}"
     out += s"  = search query ${q(query)}"
+    (out.result(), query)
+  }
 
-    // 4. the listing's shape
-    val cm = CinemaMovie(Movie(title = raw), cinema, None, None, None, Nil, Nil, Nil)
-    val listing = Listing.of(cinema, cm, normalizer)
-    val lower = raw.toLowerCase(Locale.ROOT)
-    out += "4. listing shape — as the identity model reads it"
-    out += s"  identity title ${q(listing.title)}, search title ${listing.searchTitle.fold("(the title)")(q)}"
-    out += s"  NonMovieEventClassifier: mystery screening (blind / sneak preview / isBareSneak) ${yesNo(NonMovieEventClassifier.isMysteryScreening(raw))}" +
-      s", non-screening ${yesNo(NonMovieEventClassifier.isNonScreening(raw))}, live event ${yesNo(NonMovieEventClassifier.isLiveEvent(raw))}" +
-      s", screened broadcast ${yesNo(NonMovieEventClassifier.isScreenedBroadcast(lower))}"
+  /** 4. the listing's shape, as the identity model reads it. */
+  private def shapeSection(raw: String, listing: Listing, candidates: Seq[String]): Seq[String] = {
+    val lower  = raw.toLowerCase(Locale.ROOT)
     val titles = Seq(listing.rawTitle, listing.title).distinct
-    out += s"  MultiFilmBill: marker ${MultiFilmBill.marker(titles).fold("none")(q)}, billed one ${MultiFilmBill.billedOne(titles).fold("none")(q)}"
-    out += s"  ListingShape: billsSeveral ${yesNo(ListingShape.billsSeveral(listing))}, quotesSeveral ${yesNo(billingReader[Boolean]("quotesSeveral", "ListingShape", "quotesSeveral")(raw))}" +
-      s", quotesTwoJoined ${yesNo(billingReader[Boolean]("quotesTwoJoined", "ListingShape", "quotesTwoJoined")(raw))}, stagesAWork ${yesNo(ListingShape.stagesAWork(listing))}" +
-      s", billsAHouse ${yesNo(ListingShape.billsAHouse(listing))}, relays ${yesNo(ListingShape.relays(listing, lower))}" +
-      s", billsASilentFilm ${yesNo(ListingShape.billsASilentFilm(listing))}, programme slot ${billingReader[Option[String]]("programmeSlot", "ListingShape", "programmeSlotOf")(raw).fold("none")(q)}"
-    out += s"  pieces ${IdentityMeasures.pieces(raw).map(q).mkString("[", ", ", "]")}"
-    val candidates = SearchTitles.candidates(listing.title, None, Seq(clean))
     val beside = candidates.flatMap(c => ListingShape.billedBeside(listing, Seq(OlderRefTypes.tmdbFilm(c))).map(c -> _))
-    out += s"  billedBeside a film titled as each search candidate: ${if (beside.isEmpty) "none" else ""}"
-    beside.foreach { case (c, why) => out += s"    ${q(c)}: $why" }
+    Seq(
+      "4. listing shape — as the identity model reads it",
+      s"  identity title ${q(listing.title)}, search title ${listing.searchTitle.fold("(the title)")(q)}",
+      s"  NonMovieEventClassifier: mystery screening (blind / sneak preview / isBareSneak) ${yesNo(NonMovieEventClassifier.isMysteryScreening(raw))}" +
+        s", non-screening ${yesNo(NonMovieEventClassifier.isNonScreening(raw))}, live event ${yesNo(NonMovieEventClassifier.isLiveEvent(raw))}" +
+        s", screened broadcast ${yesNo(NonMovieEventClassifier.isScreenedBroadcast(lower))}",
+      s"  MultiFilmBill: marker ${MultiFilmBill.marker(titles).fold("none")(q)}, billed one ${MultiFilmBill.billedOne(titles).fold("none")(q)}",
+      s"  ListingShape: billsSeveral ${yesNo(ListingShape.billsSeveral(listing))}, quotesSeveral ${yesNo(billingReader[Boolean]("quotesSeveral", "ListingShape", "quotesSeveral")(raw))}" +
+        s", quotesTwoJoined ${yesNo(billingReader[Boolean]("quotesTwoJoined", "ListingShape", "quotesTwoJoined")(raw))}, stagesAWork ${yesNo(ListingShape.stagesAWork(listing))}" +
+        s", billsAHouse ${yesNo(ListingShape.billsAHouse(listing))}, relays ${yesNo(ListingShape.relays(listing, lower))}" +
+        s", billsASilentFilm ${yesNo(ListingShape.billsASilentFilm(listing))}, programme slot ${billingReader[Option[String]]("programmeSlot", "ListingShape", "programmeSlotOf")(raw).fold("none")(q)}",
+      s"  pieces ${IdentityMeasures.pieces(raw).map(q).mkString("[", ", ", "]")}",
+      s"  billedBeside a film titled as each search candidate: ${if (beside.isEmpty) "none" else ""}") ++
+      beside.map { case (c, why) => s"    ${q(c)}: $why" }
+  }
 
-    // 5. the searches
-    out += "5. searches"
+  /** 5. the searches the listing issues. */
+  private def searchesSection(listing: Listing, candidates: Seq[String]): Seq[String] = {
     val queries = CandidateQueries.of(Evidence.of(listing, None))
-    def of(kind: String)(pick: PartialFunction[CandidateQuery, String]): Unit = {
+    def of(kind: String)(pick: PartialFunction[CandidateQuery, String]): String = {
       val texts = queries.collect(pick)
-      out += s"  $kind ${if (texts.isEmpty) "none" else texts.map(q).mkString(", ")}"
+      s"  $kind ${if (texts.isEmpty) "none" else texts.map(q).mkString(", ")}"
     }
-    of("identity title searches (IdentityMeasures.searchQueries):") { case CandidateQuery.Title(t) => t }
-    of("identity IMDb title paths:") { case CandidateQuery.Imdb(t) => t }
-    out += s"  SearchTitles.candidates(identity title, slot title): ${candidates.map(q).mkString(", ")}"
+    Seq("5. searches",
+      of("identity title searches (IdentityMeasures.searchQueries):") { case CandidateQuery.Title(t) => t },
+      of("identity IMDb title paths:") { case CandidateQuery.Imdb(t) => t },
+      s"  SearchTitles.candidates(identity title, slot title): ${candidates.map(q).mkString(", ")}")
+  }
 
-    // 6. findings
-    out += "6. corpus-shape findings (before any allowlist)"
-    val markers = SearchQueryMarkers.markersIn(country, query)
-    out += "  SearchQueryMarkersSpec: " + (
-      if (SearchQueryMarkers.billsSeveralFilms(raw)) "exempt (bills several films)"
-      else if (markers.isEmpty) "none"
-      else s"searches ${q(query)} (${markers.map(m => s"$m → ${SearchQueryMarkers.strippedBy(m)}").mkString(", ")})")
+  /** 6. the corpus-shape findings the billing would raise. */
+  private def findingsSection(country: Country, raw: String, clean: String, query: String): Seq[String] = {
+    val markers    = SearchQueryMarkers.markersIn(country, query)
     val violations = CinemaSlotInvariants.violations(SourceData(title = Some(clean)))
-    out += s"  CinemaSlotInvariantsSpec (title): ${if (violations.isEmpty) "none" else violations.mkString(", ")}"
-    out.result()
+    Seq("6. corpus-shape findings (before any allowlist)",
+      "  SearchQueryMarkersSpec: " + (
+        if (SearchQueryMarkers.billsSeveralFilms(raw)) "exempt (bills several films)"
+        else if (markers.isEmpty) "none"
+        else s"searches ${q(query)} (${markers.map(m => s"$m → ${SearchQueryMarkers.strippedBy(m)}").mkString(", ")})"),
+      s"  CinemaSlotInvariantsSpec (title): ${if (violations.isEmpty) "none" else violations.mkString(", ")}")
   }
 
   private val FiledArticle = """(?i)^(the|a|an|der|die|das|ein|eine|le|la|les|el|los|las|il|lo)\s""".r
