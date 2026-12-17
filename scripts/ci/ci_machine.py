@@ -404,6 +404,14 @@ def http_request(url: str, data: Optional[bytes] = None, method: Optional[str] =
     return urllib.request.Request(url, data=data, method=method, headers=dict(headers or {}))
 
 
+def no_redirect_opener(proxy: Optional[str] = None) -> Any:
+    """An opener that follows no redirect, sending through `proxy` (an http URL, credentials in it) when one is given."""
+    handlers: List[Any] = [NoRedirect()]
+    if proxy:
+        handlers.append(urllib.request.ProxyHandler({"https": proxy, "http": proxy}))
+    return urllib.request.build_opener(*handlers)
+
+
 def open_no_redirect(request: urllib.request.Request, timeout: Optional[float] = None) -> Any:
     """The request sent, a redirect left as the HTTPError it is; the response (a context manager)."""
     return urllib.request.build_opener(NoRedirect).open(request, timeout=timeout)

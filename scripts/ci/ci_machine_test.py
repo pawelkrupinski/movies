@@ -225,6 +225,15 @@ class Http(unittest.TestCase):
         with ci_machine.open_following(ci_machine.http_request(self.near_url + "/go"), timeout=5) as response:
             self.assertEqual(b"auth=none", response.read())
 
+    def test_a_no_redirect_opener_raises_the_3xx_and_carries_its_proxy_handler_when_given_one(self) -> None:
+        Answers.redirect_to = self.far_url + "/hello"
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            ci_machine.no_redirect_opener().open(ci_machine.http_request(self.near_url + "/go"), timeout=5)
+        self.assertEqual(302, raised.exception.code)
+        raised.exception.close()
+        proxies = [h.proxies for h in ci_machine.no_redirect_opener("http://u:p@proxy:1").handlers if hasattr(h, "proxies")]
+        self.assertEqual([{"https": "http://u:p@proxy:1", "http": "http://u:p@proxy:1"}], proxies)
+
     def test_the_authorization_follows_a_redirect_on_the_same_host_only(self) -> None:
         headers = {"Authorization": "Bearer t"}
         Answers.redirect_to = self.near_url + "/hello"

@@ -57,30 +57,30 @@ from report_fields import cell  # noqa: E402
 from seams.tool_files import Files  # noqa: E402  (identity_judgements put scripts/lib on the path)
 
 
-def load(files: Files, path):
+def load(files: Files, path: str) -> List[Dict[str, Any]]:
     return [json.loads(line) for line in files.read_text(path).splitlines() if line.strip()]
 
 
-def take(row):
+def take(row: Dict[str, Any]) -> Optional[int]:
     film = row.get("film")
     return None if film is None else int(film)
 
 
-def ref(film):
+def ref(film: Optional[int]) -> str:
     return "none" if film is None else f"tmdb:{film}"
 
 
-def ratchet_ran(files: Files, path):
+def ratchet_ran(files: Files, path: str) -> bool:
     """Whether a ratchet wrote this ratchet-takes.tsv: it writes its header whole with every row at once, so the header
     alone is a ratchet that ran and took nothing -- a row scoped to Spain, whose capture takes none -- and an empty file
     one that never wrote it."""
     return files.read_text(path).startswith("status\t")
 
 
-def ratchet_rows(files: Files, path, cc):
+def ratchet_rows(files: Files, path: str, cc: str) -> Dict[Tuple[str, str], Dict[str, Any]]:
     """{(venue, rawTitle): row} of the takes a ratchet-takes.tsv holds for `cc` -- every status but LOST (an expected take
     now taking none) carries the film the listing takes; a TMDB id only, as the model's decisions carry."""
-    out = {}
+    out: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for cols in table(files, path):
         if cols.get("country") != cc or cols.get("status") == "LOST" or not cols.get("film", "").startswith("tmdb:"):
             continue
@@ -91,10 +91,10 @@ def ratchet_rows(files: Files, path, cc):
     return out
 
 
-def final_sides(files: Files, base_path, head_path, cc):
+def final_sides(files: Files, base_path: str, head_path: str, cc: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """The base's and the head's final takes, each listing on both sides: absent from one took no film there."""
     base, head = ratchet_rows(files, base_path, cc), ratchet_rows(files, head_path, cc)
-    def side(rows, k):
+    def side(rows: Dict[Tuple[str, str], Dict[str, Any]], k: Tuple[str, str]) -> Dict[str, Any]:
         return rows.get(k) or {"key": f"{k[0]}|{k[1]}", "venue": k[0], "rawTitle": k[1], "film": None, "filmTitle": None,
                                "basis": "none", "explanation": ["takes no film"], "blocker": "no film"}
     keys = sorted(set(base) | set(head))
@@ -107,7 +107,8 @@ TakeRow = Dict[str, Any]
 def _pair_by_key(base: List[TakeRow], head: List[TakeRow]) -> Tuple[List[Tuple[TakeRow, TakeRow]], List[TakeRow], Dict[str, TakeRow]]:
     """(pairs of rows with one key on both sides, the base rows with no head row of their key, the head rows with no base one)."""
     head_by_key = {r["key"]: r for r in head}
-    pairs, base_left = [], []
+    pairs: List[Tuple[TakeRow, TakeRow]] = []
+    base_left: List[TakeRow] = []
     for b in base:
         h = head_by_key.pop(b["key"], None)
         if h is None:
@@ -119,20 +120,21 @@ def _pair_by_key(base: List[TakeRow], head: List[TakeRow]) -> Tuple[List[Tuple[T
 
 def _group_by_title(rows: Iterable[TakeRow]) -> Dict[Tuple[str, str], List[TakeRow]]:
     """{(venue, raw title): [the rows billed under it]}."""
-    out = {}
+    out: Dict[Tuple[str, str], List[TakeRow]] = {}
     for r in rows:
         out.setdefault((r["venue"], r["rawTitle"]), []).append(r)
     return out
 
 
-def pair(base, head):
+def pair(base: List[TakeRow], head: List[TakeRow]) -> Tuple[List[Tuple[TakeRow, TakeRow]], int, List[TakeRow]]:
     """(base row, head row) per listing, the count of listings on one side only, and the head's rows among those -- by
     key, then by venue + raw title for keys the change re-spelled -- only where
     that title is billed ONCE at the venue on each side: two same-titled listings (Belle 2013 and Belle 2021) are never
     paired by guess, which could read as a swap or hide a move; they count as on one side only."""
     pairs, base_left, head_by_key = _pair_by_key(base, head)
     head_by_title, base_by_title = _group_by_title(head_by_key.values()), _group_by_title(base_left)
-    unpaired, heads_alone = 0, []
+    unpaired = 0
+    heads_alone: List[TakeRow] = []
     for title, bs in base_by_title.items():
         hs = head_by_title.pop(title, [])
         if len(bs) == 1 and len(hs) == 1:
@@ -146,14 +148,14 @@ def pair(base, head):
     return pairs, unpaired, heads_alone
 
 
-def accepted_move(move, accepted):
+def accepted_move(move: Dict[str, Any], accepted: Any) -> bool:
     """Whether an accepted loss accepts the listing's move from `before` to `after`."""
     venue, title, before, after = move["venue"], move["rawTitle"], ref(move["before"]), ref(move["after"])
     return any(a_venue in ("*", venue) and normalise(a_title) == normalise(title) and a_before in ("*", before)
                and a_after in ("*", after) for a_venue, a_title, a_before, a_after in accepted)
 
 
-def verdict(cc, move, labels, accepted):
+def verdict(cc: str, move: Dict[str, Any], labels: Any, accepted: Any) -> Tuple[bool, str]:
     """(accepted?, why) for one move."""
     venue, title, before, after = move["venue"], move["rawTitle"], ref(move["before"]), ref(move["after"])
     if accepted_move(move, accepted):
@@ -175,19 +177,19 @@ def verdict(cc, move, labels, accepted):
     return False, "not accepted"
 
 
-def why(row):
+def why(row: TakeRow) -> str:
     parts = [row.get("basis") or "?"] + list(row.get("explanation") or [])[:2]
     if row.get("film") is None and row.get("blocker"):
         parts.append(f"blocker {row['blocker']}")
     return ": ".join(str(p) for p in parts)
 
 
-def film_name(row):
+def film_name(row: TakeRow) -> str:
     return ref(take(row)) + (f" {row['filmTitle']}" if row.get("filmTitle") else "")
 
 
-def moves_of(cc, pairs, labels, accepted):
-    moves = []
+def moves_of(cc: str, pairs: List[Tuple[TakeRow, TakeRow]], labels: Any, accepted: Any) -> List[Dict[str, Any]]:
+    moves: List[Dict[str, Any]] = []
     for b, h in pairs:
         kind = moved(take(b), take(h))
         if kind is None:
@@ -201,7 +203,7 @@ def moves_of(cc, pairs, labels, accepted):
     return moves
 
 
-def unjudged_suspect(row, labels, baseline):
+def unjudged_suspect(row: TakeRow, labels: Any, baseline: Any) -> bool:
     """Whether `row` takes a film a suspect-take signal flags that no judgement judges nor tolerates."""
     film = take(row)
     if film is None or not row.get("suspect"):
@@ -224,10 +226,11 @@ def _suspect_kind(b: TakeRow, h: TakeRow, accepted: Any) -> str:
     return "accepted" if accepted_move(move, accepted) else "new"
 
 
-def suspects_of(pairs, heads_alone, labels, baseline, accepted):
+def suspects_of(pairs: List[Tuple[TakeRow, TakeRow]], heads_alone: List[TakeRow], labels: Any, baseline: Any,
+                accepted: Any) -> Dict[str, List[TakeRow]]:
     """{"new", "standing", "accepted", "cured"}: the unjudged suspect takes, each classified against the base's row for its listing
     (the module doc). A head row on one side only (its key re-spelled ambiguously) has no base to stand on: new."""
-    out = {"new": [], "standing": [], "accepted": [], "cured": []}
+    out: Dict[str, List[TakeRow]] = {"new": [], "standing": [], "accepted": [], "cured": []}
     for b, h in pairs:
         if unjudged_suspect(h, labels, baseline):
             out[_suspect_kind(b, h, accepted)].append(_suspect_entry(b, h, h))
@@ -239,18 +242,18 @@ def suspects_of(pairs, heads_alone, labels, baseline, accepted):
     return out
 
 
-def mark(move, failed, judge, ok):
+def mark(move: Dict[str, Any], failed: str, judge: str, ok: str) -> str:
     """The move's status: failed, accepted but needing judgement (an unjudged gain), or accepted."""
     return failed if not move["accepted"] else judge if move["judge"] else ok
 
 
-def render_suspects(cc, suspects):
+def render_suspects(cc: str, suspects: Dict[str, List[TakeRow]]) -> Tuple[List[str], List[str]]:
     """(log lines, summary lines) of the suspect classification: every new one, then the standing ones as a report."""
     new, standing, cured = suspects["new"], suspects["standing"], suspects["cured"]
     line = (f"suspect takes ({cc}): {len(new)} new (the code's: fail until judged), {len(standing)} standing at base and "
             f"head (reported, never failed), {len(cured)} cured" +
             (f", {len(suspects['accepted'])} moved onto by an accepted loss" if suspects["accepted"] else ""))
-    def text(e, status):
+    def text(e: TakeRow, status: str) -> str:
         return (f"  {status} suspect {e['venue']} | {e['rawTitle']}: {e['film']} (base {e['base']})\n"
                 f"        {'; '.join(e['reasons'])}")
     log = [line] + [text(e, "FAIL") for e in new] + [text(e, "cured") for e in cured]
@@ -293,7 +296,9 @@ def _moves_table(moves: List[Dict[str, Any]]) -> List[str]:
     return md + ([f"\n... and {len(moves) - 300} more (the job log has them all)"] if len(moves) > 300 else [])
 
 
-def render(cc, moves, unpaired, base_name, head_name, listings, what="identity takes", where="one recording", suspects=None):
+def render(cc: str, moves: List[Dict[str, Any]], unpaired: int, base_name: str, head_name: str, listings: int,
+           what: str = "identity takes", where: str = "one recording",
+           suspects: Optional[Dict[str, Any]] = None) -> Tuple[str, str, List[Dict[str, Any]]]:
     failing = [m for m in moves if not m["accepted"]]
     judge = any(m["judge"] for m in moves)
     head_line = _head_line(cc, moves, failing, unpaired, base_name, head_name, listings, what, where, suspects)
@@ -315,7 +320,7 @@ def render(cc, moves, unpaired, base_name, head_name, listings, what="identity t
     return "\n".join(text), "\n".join(md) + "\n", failing
 
 
-def _parse(argv: List[str]) -> argparse.Namespace:
+def _parse(argv: Optional[List[str]]) -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("cc")
     p.add_argument("base")
@@ -354,7 +359,7 @@ def judgement_warnings(cc: str, moves: List[Dict[str, Any]]) -> List[str]:
             for m in moves if m["judge"] and m["accepted"]]
 
 
-def main(argv, files: Files):
+def main(argv: Optional[List[str]], files: Files) -> int:
     a = _parse(argv)
     # Exit 2 for anything that is not a verdict -- an unreadable file, a row without its fields -- so it can never read as
     # exit 1's "the code moved a take".
@@ -364,7 +369,7 @@ def main(argv, files: Files):
         print(f"identity takes ({a.cc}): could not read the inputs: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
     if analysed is None:
-        return early
+        return early or 0
     moves, unpaired, listings, suspects = analysed
     text, md, failing = render(a.cc, moves, unpaired, a.base_name, a.head_name, listings,
                                *(("identity final takes", "one capture") if a.final else ()), suspects=suspects)

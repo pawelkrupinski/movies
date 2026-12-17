@@ -59,7 +59,6 @@ import re
 import sys
 import urllib.error
 import urllib.parse
-import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import ci_machine  # noqa: E402
@@ -146,11 +145,6 @@ def evaluate_session_cookie(what, status, headers, require_secure):
     return (failures + [message], []) if require_secure else (failures, [message])
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-
 def _proxy_credentials():
     return ci_machine.environment().get("DECODO_PROXY_USER", "").strip(), ci_machine.environment().get("DECODO_PROXY_PASS", "").strip()
 
@@ -221,7 +215,7 @@ class DirectThenProxy:
 
 
 def _opener():
-    direct = urllib.request.build_opener(_NoRedirect())
+    direct = ci_machine.no_redirect_opener()
     user, password = _proxy_credentials()
     if not (user and password):
         return direct
@@ -231,7 +225,7 @@ def _opener():
     def open_via(port, request, timeout):
         if port not in openers:
             proxy = "http://%s:%s@%s:%s" % (urllib.parse.quote(user, safe=""), urllib.parse.quote(password, safe=""), host, port)
-            openers[port] = urllib.request.build_opener(_NoRedirect(), urllib.request.ProxyHandler({"https": proxy, "http": proxy}))
+            openers[port] = ci_machine.no_redirect_opener(proxy)
         return openers[port].open(request, timeout=timeout)
     return DirectThenProxy(direct, ProxyPool(host, ports, open_via))
 
@@ -254,7 +248,7 @@ def _describe(error):
 
 def fetch(opener, method, url, headers):
     key = _edge_check_key()
-    request = urllib.request.Request(url, method=method, headers={
+    request = ci_machine.http_request(url, method=method, headers={
         "User-Agent": "kinowo-security-headers-check", **({EDGE_CHECK_HEADER: key} if key else {}), **headers})
     try:
         with opener.open(request, timeout=30) as response:

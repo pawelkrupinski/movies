@@ -47,7 +47,7 @@ import re
 import sys
 import unicodedata
 from collections import defaultdict
-from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import identity_judgements as j  # noqa: E402  (the one reader of the judgements, shared with the takes check)
@@ -67,21 +67,26 @@ SCATTERED_AT = 5
 
 RIGHT_LOST_NOTE = re.compile(r"\bright take(s)? lost\b", re.IGNORECASE)
 
+Finding = Tuple[Tuple[str, ...], str]
+Venues = Dict[Tuple[str, str, str], Set[str]]  # (cc, title key, film) -> venues ("*" for every)
+Served = Tuple[Tuple[str, ...], str, List[str]]  # a served finding: key, message, the venues serving it
+Replay = Callable[[str, List[Tuple[str, str]]], Dict[Tuple[str, str], str]]  # (cc, [(venue, title)]) -> {(venue, title): film}
 
-def key(title):
+
+def key(title: str) -> str:
     """A title as the hard-cluster files key a film: accents folded, lowercased, letters and digits only."""
     folded = unicodedata.normalize("NFKD", title.replace("ł", "l").replace("Ł", "L"))
     return "".join(ch for ch in folded.lower() if ch.isalnum() and not unicodedata.combining(ch))
 
 
-def store_findings(files: Files, root, judged):
+def store_findings(files: Files, root: str, judged: List[j.Row]) -> List[Finding]:
     blank = [(("store", "blank", str(n)), f"{JUDGEMENTS}:{n}: a blank line -- drop it (the file is rewritten byte for byte)")
              for n in j.blank_lines(files, files.path(root, JUDGEMENTS))]
     return blank + [(("store", r.country, r.venue, normalise(r.rawTitle), r.film), m) for r, m in j.problems(judged)]
 
 
-def accepted_findings(judged, labels):
-    out = []
+def accepted_findings(judged: List[j.Row], labels: Dict[str, j.Labels]) -> List[Finding]:
+    out: List[Finding] = []
     for r in judged:
         if r.state != "accepted-loss" or r.verdict == "right":  # a right verdict is the store's own finding
             continue
@@ -95,9 +100,9 @@ def accepted_findings(judged, labels):
     return out
 
 
-def scattered_findings(judged):
+def scattered_findings(judged: List[j.Row]) -> List[Finding]:
     every = {(r.country, normalise(r.rawTitle), r.film) for r in judged if r.venue == "*" and r.verdict == "wrong"}
-    venues = defaultdict(set)
+    venues: Venues = defaultdict(set)
     for r in judged:
         if r.venue != "*" and r.verdict == "wrong":
             venues[(r.country, normalise(r.rawTitle), r.film)].add(r.venue)
@@ -106,9 +111,9 @@ def scattered_findings(judged):
             for k, v in sorted(venues.items()) if len(v) >= SCATTERED_AT and k not in every]
 
 
-def repeated_findings(judged):
+def repeated_findings(judged: List[j.Row]) -> List[Finding]:
     every = {(r.country, normalise(r.rawTitle), r.film): r for r in judged if r.venue == "*"}
-    def same(r, s):
+    def same(r: j.Row, s: j.Row) -> bool:
         return (r.verdict, r.state, r.scopes) == (s.verdict, s.state, s.scopes)
     return [(("repeated", r.country, r.venue, normalise(r.rawTitle), r.film),
              f"{r.country} {r.venue} | {r.rawTitle}: {r.film} says what its '*' row says ({r.verdict}, {r.state}"
@@ -116,23 +121,19 @@ def repeated_findings(judged):
             for r in judged if r.venue != "*" and (k := (r.country, normalise(r.rawTitle), r.film)) in every and same(r, every[k])]
 
 
-def tolerated_right_findings(judged, labels):
+def tolerated_right_findings(judged: List[j.Row], labels: Dict[str, j.Labels]) -> List[Finding]:
     return [(("tolerated", r.country, r.venue, normalise(r.rawTitle), r.film),
              f"{r.country} {r.venue} | {r.rawTitle}: {r.film} is known-wrong here, but the judgements call it right at every venue")
             for r in judged if r.state == "known-wrong" and labels[r.country].get(("*", normalise(r.rawTitle), r.film)) == "right"]
 
 
-def expected_match_findings(expected, labels):
+def expected_match_findings(expected: Iterable[Tuple[Any, ...]], labels: Dict[str, j.Labels]) -> List[Finding]:
     return [(("expected", cc, venue, title, film), f"expected-matches.tsv expects {film} for {cc} {venue} | {title}, "
              f"which the judgements call wrong")
             for _, cc, venue, title, film, _ in expected if label_of(labels[cc], venue, title, film) == "wrong"]
 
 
 HARD_LINE = re.compile(r"^(?P<key>[^|\t]*)\|[^\t]*\t.*\btmdb=(?P<tmdb>\d+)\b.*\bcinemas=\[(?P<cinemas>[^\]]*)\]")
-
-
-Finding = Tuple[Tuple[str, ...], str]
-Venues = Dict[Tuple[str, str, str], Set[str]]  # (cc, title key, film) -> venues ("*" for every)
 
 
 def judged_venues(judged: Iterable[Any]) -> Tuple[Venues, Venues]:
@@ -220,12 +221,12 @@ def served_findings(files: Files, served_paths: Iterable[str], labels: Mapping[s
     return list(out.values())
 
 
-def at_head(found, replay):
+def at_head(found: List[Served], replay: Replay) -> List[Finding]:
     """The served findings `found` (key, message, venues) judged by the PUSHED code: each listing replayed by `replay`
     (cc, [(venue, title)]) -> {(venue, title): film}, a finding kept only where the head still serves its film; a
     country the replay cannot answer judged by the last leg's takes, said so."""
-    out = []
-    by_cc = defaultdict(list)
+    out: List[Finding] = []
+    by_cc: Dict[str, List[Served]] = defaultdict(list)
     for f in found:
         by_cc[f[0][1]].append(f)
     for cc, fs in sorted(by_cc.items()):
@@ -243,9 +244,9 @@ def at_head(found, replay):
     return out
 
 
-def slice_replay(files: Files, runner: tool_process.Runner, env: Mapping[str, str], command: str):
+def slice_replay(files: Files, runner: tool_process.Runner, env: Mapping[str, str], command: str) -> Replay:
     """A replay by scripts/identity-slice at the checked-out code: one --batch per country, its takes read off --out."""
-    def replay(cc, listings):
+    def replay(cc: str, listings: List[Tuple[str, str]]) -> Dict[Tuple[str, str], str]:
         with files.scratch("slice-replay-") as d:
             batch, takes = files.path(d, "batch.tsv"), files.path(d, "takes.tsv")
             files.write_text(batch, "".join(f"{venue}\t{title}\n" for venue, title in listings))
@@ -256,17 +257,18 @@ def slice_replay(files: Files, runner: tool_process.Runner, env: Mapping[str, st
     return replay
 
 
-def served(found, replay):
+def served(found: List[Served], replay: Optional[Replay]) -> List[Finding]:
     return at_head(found, replay) if replay else [(k, m) for k, m, _ in found]
 
 
-def notices(judged):
+def notices(judged: List[j.Row]) -> List[str]:
     """The policy's explicit exceptions, named on every run: each accepted-right-loss."""
     return [f"accepted-right-loss: {r.country} {r.venue} | {r.rawTitle}: losing {r.film} accepted -- {r.reason}"
             for r in judged if r.state == "accepted-right-loss"]
 
 
-def lint(files: Files, root, served_paths=(), before=None, replay=None):
+def lint(files: Files, root: str, served_paths: Sequence[str] = (), before: Optional[str] = None,
+         replay: Optional[Replay] = None) -> List[Finding]:
     """Every finding (key, message). `before`: the judgements file the push started from; `replay` (with it): the newly
     wrong served takes judged at the pushed code ([[at_head]])."""
     judged = j.read_at(files, root)
@@ -279,7 +281,7 @@ def lint(files: Files, root, served_paths=(), before=None, replay=None):
                      replay if before else None))
 
 
-def main(argv, files: Files):
+def main(argv: Optional[List[str]], files: Files) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=".")
     ap.add_argument("--served", nargs="*", default=[])

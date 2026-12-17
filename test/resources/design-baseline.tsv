@@ -125,7 +125,6 @@ effect	scripts/ci/allow_list_rules.py	1
 effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/build_image.py:files	4
 effect	scripts/ci/cgroup_sampler.py	1
-effect	scripts/ci/check-security-headers.py:network	4
 effect	scripts/ci/ci_trends.py	2
 effect	scripts/ci/close_mongo_tunnel.py:network	1
 effect	scripts/ci/coupling_splits.py:files	2
