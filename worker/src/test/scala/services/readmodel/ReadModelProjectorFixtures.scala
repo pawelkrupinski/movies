@@ -3,6 +3,7 @@ package services.readmodel
 import models._
 import services.movies.InMemoryMovieRepository
 import tools.SpecClock.given
+import tools.SpecCleanup.afterwards
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
@@ -74,6 +75,18 @@ trait ReadModelProjectorFixtures {
 
   /** The sweeper over `projector`'s projection. */
   protected def sweeperOf(projector: ReadModelProjector): ReadModelSweeper = ReadModelSweeper(projector.projection)
+
+  /** `body` over a boot of a projector over `repository` and `rm` (counted into `metrics`), started on its sweeper and stopped after. */
+  protected def whileBooted[A](repository: InMemoryMovieRepository, rm: InMemoryReadModelRepository, metrics: ReadModelProjectionMetrics)(
+      body: ReadModelSweeper => A): A = {
+    val projector = projectorOver(repository, rm, metrics)
+    val boot      = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
+    val sweeper   = sweeperOf(projector)
+    afterwards(boot.stop()) {
+      boot.start(sweeper)
+      body(sweeper)
+    }
+  }
 
   /** Foo (tmdbId 1) as each venue screens it, one showtime at the time given. */
   protected def fooAcross(venues: (Source, String)*): MovieRecord =

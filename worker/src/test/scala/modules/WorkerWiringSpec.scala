@@ -363,6 +363,14 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** `body` over `wiring` once its cache is hydrated and one rating sweep has run, the wiring stopped after. */
+  private def afterRatingSweep[A](wiring: RatingRefreshStubbedWiring)(body: => A): A =
+    afterwards(wiring.stop()) {
+      wiring.movieCache.rehydrate()
+      wiring.enrichRatingsSync()
+      body
+    }
+
   /** A wiring whose four rating sources do no work of their own: each `refreshOneSync` is `droveSource(<source>)`, so a spec sees
    *  which the sweep drove, hermetic and reaching the gate -- the real sources would go to the network on the first call and a
    *  swallowed throw would skip everything after it. */
@@ -433,11 +441,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
         new services.movies.InMemoryMovieRepository(Seq(("Brzezina", Some(1970), models.MovieRecord(
           imdbId = Some(ImdbId("tt0068321")), filmwebUrl = Some("https://www.filmweb.pl/film/Brzezina-1970-8085")))), normalizer = titleNormalizer)
     }
-    afterwards(wiring.stop()) {
-      wiring.movieCache.rehydrate()
-
-      wiring.enrichRatingsSync()
-
+    afterRatingSweep(wiring) {
       thePoint {
         withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
           wiring.sources should contain allOf ("imdb", "filmweb")   // eligible without a tmdbId
@@ -486,11 +490,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
    */
   "the harness rating drain" should "claim through as many workers as the background budget allows" in {
     val wiring = new ConcurrencyRecordingWiring(new SharedExecutionBudget(4))
-    afterwards(wiring.stop()) {
-      wiring.movieCache.rehydrate()
-
-      wiring.enrichRatingsSync()
-
+    afterRatingSweep(wiring) {
       thePoint {
         withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
           wiring.peakInFlight should be > 1
@@ -506,11 +506,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
    *  rather than fail. The budget is the one lever, so no spec has to restate it. */
   it should "stay strictly serial under a same-thread budget" in {
     val wiring = new ConcurrencyRecordingWiring(new tools.SameThreadExecutionBudget)
-    afterwards(wiring.stop()) {
-      wiring.movieCache.rehydrate()
-
-      wiring.enrichRatingsSync()
-
+    afterRatingSweep(wiring) {
       thePoint {
         withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
           wiring.peakInFlight shouldBe 1
@@ -521,11 +517,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
 
   "the harness rating sweep" should "not drive Filmweb for a country that has no Filmweb" in {
     val wiring = new RatingSourceRecordingWiring { override protected def filmwebEnabled: Boolean = false }
-    afterwards(wiring.stop()) {
-      wiring.movieCache.rehydrate()
-
-      wiring.enrichRatingsSync()
-
+    afterRatingSweep(wiring) {
       thePoint {
         withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
           wiring.sources should contain allOf ("imdb", "rt", "mc")   // the sweep DID run
@@ -544,11 +536,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       override lazy val rottenTomatoesRatings: services.enrichment.SiteRatings[Int] =
         stubbedRottenTomatoes(() => throw new RuntimeException("RT slug probe 404'd"))
     }
-    afterwards(wiring.stop()) {
-      wiring.movieCache.rehydrate()
-
-      wiring.enrichRatingsSync()
-
+    afterRatingSweep(wiring) {
       thePoint {
         withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
           wiring.sources should contain allOf ("imdb", "mc", "filmweb")
@@ -560,11 +548,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // …and still does for a country that HAS it, so the gate can't be "off everywhere".
   it should "still drive Filmweb for a country that has it" in {
     val wiring = new RatingSourceRecordingWiring
-    afterwards(wiring.stop()) {
-      wiring.movieCache.rehydrate()
-
-      wiring.enrichRatingsSync()
-
+    afterRatingSweep(wiring) {
       thePoint {
         wiring.sources should contain ("filmweb")
       }

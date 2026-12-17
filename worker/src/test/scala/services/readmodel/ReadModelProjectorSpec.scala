@@ -448,11 +448,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     streamed.metadataProjections.toSeq shouldBe Seq(ReadModelProjectionMetrics.ProjectTrigger.Stream -> false)
 
     val m       = new RecordingReadModelProjectionMetrics()
-    val checker = projectorOver(repository, rm, m)
-    val checkerBoot = new ReadModelBoot(checker, ReadModelProjectorFixtures.scheduler())
-    afterwards(checkerBoot.stop()) {
-      val checkerSweeper = sweeperOf(checker)
-      checkerBoot.start(checkerSweeper)
+    whileBooted(repository, rm, m) { checkerSweeper =>
       (1 to 48).foreach(_ => checkerSweeper.pruneOrphans())
       thePoint {
         withClue("each sweep projection is counted under the trigger its project call was: ") {
@@ -1570,11 +1566,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.upsert("Bar", Some(2024), record(Some(6.0), Seq(at("2026-06-14T20:00")), tmdbId = 2))
 
     val m       = new RecordingReadModelProjectionMetrics()
-    val checker = projectorOver(repository, rm, m)
-    val checkerBoot = new ReadModelBoot(checker, ReadModelProjectorFixtures.scheduler())
-    afterwards(checkerBoot.stop()) {
-      val checkerSweeper = sweeperOf(checker)
-      checkerBoot.start(checkerSweeper)          // seeds its memo from the stale read model, exactly as a restart does
+    whileBooted(repository, rm, m) { checkerSweeper =>   // seeds its memo from the stale read model, exactly as a restart does
       withClue("the boot heal must not see this: every card and venue id is present, only the CONTENT is wrong: ") {
         rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-06-12T20:00")
       }
