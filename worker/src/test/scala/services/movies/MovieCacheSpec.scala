@@ -11,6 +11,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.SpecClock.given
 import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
@@ -258,11 +259,13 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val repository  = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val (cache, key) = erupcjaRatedSevenOver(repository)
     cache.start()   // establishes the watch (the backstop interval won't fire in-test)
-    try {
+    afterwards(cache.stop()) {
       // Another process edits Mongo directly. Crucially: no rehydrate() call.
       repository.upsert(key.cleanTitle, key.year, mkEnrichment("tt1", rating = Some(9.5)))
-      cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
-    } finally cache.stop()
+      thePoint {
+        cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
+      }
+    }
   }
 
   /** An in-memory store whose change stream the spec drives by hand, the way the real one
@@ -291,12 +294,14 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
       val repository = new HandDeliveredRepository
       val (cache, key) = erupcjaRatedSevenOver(repository)
       cache.start()
-      try {
+      afterwards(cache.stop()) {
         val (staleRead, mark) = repository.reread(cache.idOf(key).get)
         write(cache, key)
         repository.deliver.get.apply(staleRead, mark)
-        cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
-      } finally cache.stop()
+        thePoint {
+          cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
+        }
+      }
     }
   }
 
@@ -306,25 +311,29 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val key        = cache.keyOf("Erupcja", Some(2024))
     ProjectedRows.write(cache, key, mkEnrichment("tt1").copy(data = Map(Multikino -> SourceData(title = Some("Erupcja")))))
     cache.start()
-    try {
+    afterwards(cache.stop()) {
       val (staleRead, mark) = repository.reread(cache.idOf(key).get)
       cache.putSlotsIfPresent(key, Seq(Helios))((_, _) => SourceData(title = Some("Erupcja")))
       repository.deliver.get.apply(staleRead, mark)
-      cache.get(key).map(_.data.keySet) shouldBe Some(Set(Multikino, Helios))
-    } finally cache.stop()
+      thePoint {
+        cache.get(key).map(_.data.keySet) shouldBe Some(Set(Multikino, Helios))
+      }
+    }
   }
 
   it should "still apply an out-of-band change-stream read taken after its own write" in {
     val repository = new HandDeliveredRepository
     val (cache, key) = erupcjaRatedSevenOver(repository)
     cache.start()
-    try {
+    afterwards(cache.stop()) {
       cache.putIfPresent(key, _.copy(imdbRating = Some(8.0)))
       repository.upsert(key.cleanTitle, key.year, mkEnrichment("tt1", rating = Some(9.5))) // another writer
       val (freshRead, mark) = repository.reread(cache.idOf(key).get)
       repository.deliver.get.apply(freshRead, mark)
-      cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
-    } finally cache.stop()
+      thePoint {
+        cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
+      }
+    }
   }
 
   /** An in-memory store whose `findAll` runs `afterRead` once the rows are read and before

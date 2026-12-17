@@ -14,6 +14,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.{InMemoryMovieRepository, InMemoryScreeningsRepository, InMemorySlotsRepository}
 import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 /**
  * The projector's minimal-write diff: the whole point of the read-model split
@@ -449,14 +450,17 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val m       = new RecordingReadModelProjectionMetrics()
     val checker = projectorOver(repository, rm, m)
     val checkerBoot = new ReadModelBoot(checker, ReadModelProjectorFixtures.scheduler())
-    val checkerSweeper = sweeperOf(checker)
-    checkerBoot.start(checkerSweeper)
-    (1 to 48).foreach(_ => checkerSweeper.pruneOrphans())
-    withClue("each sweep projection is counted under the trigger its project call was: ") {
-      m.metadataProjections.map(_._1).toSeq shouldBe m.projectTriggers.toSeq
+    afterwards(checkerBoot.stop()) {
+      val checkerSweeper = sweeperOf(checker)
+      checkerBoot.start(checkerSweeper)
+      (1 to 48).foreach(_ => checkerSweeper.pruneOrphans())
+      thePoint {
+        withClue("each sweep projection is counted under the trigger its project call was: ") {
+          m.metadataProjections.map(_._1).toSeq shouldBe m.projectTriggers.toSeq
+        }
+        m.metadataProjections.map(_._1) should contain (ReadModelProjectionMetrics.ProjectTrigger.Content)
+      }
     }
-    m.metadataProjections.map(_._1) should contain (ReadModelProjectionMetrics.ProjectTrigger.Content)
-    checkerBoot.stop()
   }
 
   // ── Venue reuse: a change at one venue rebuilds that venue's screenings row only ──
@@ -500,13 +504,16 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val m = new RecordingReadModelProjectionMetrics()
     val restarted = projectorOver(repository, rm, m)
     val restartedBoot = new ReadModelBoot(restarted, ReadModelProjectorFixtures.scheduler())
-    val restartedSweeper = sweeperOf(restarted)
-    restartedBoot.start(restartedSweeper)
-    restarted.onMovieUpsert(stored(record))
+    afterwards(restartedBoot.stop()) {
+      val restartedSweeper = sweeperOf(restarted)
+      restartedBoot.start(restartedSweeper)
+      restarted.onMovieUpsert(stored(record))
 
-    m.venuesRebuilt shouldBe 3
-    rm.screeningUpserts should have size 3   // rebuilt, but identical, so nothing rewritten
-    restartedBoot.stop()
+      thePoint {
+        m.venuesRebuilt shouldBe 3
+        rm.screeningUpserts should have size 3   // rebuilt, but identical, so nothing rewritten
+      }
+    }
   }
 
   // Read whole, US's read-model screenings were ~400 MB live at boot beside the identity
@@ -645,13 +652,16 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
 
     val (steady, repository2, rm2) = fixture()
     val steadyBoot = new ReadModelBoot(steady, ReadModelProjectorFixtures.scheduler())
-    val steadySweeper = sweeperOf(steady)
-    repository2.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
-    steadySweeper.reconcile()
-    val carded = rm2.movieUpserts.size
-    steadyBoot.start(steadySweeper)
-    rm2.movieUpserts should have size carded   // nothing missing → nothing projected at boot
-    steadyBoot.stop()
+    afterwards(steadyBoot.stop()) {
+      val steadySweeper = sweeperOf(steady)
+      repository2.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+      steadySweeper.reconcile()
+      val carded = rm2.movieUpserts.size
+      steadyBoot.start(steadySweeper)
+      thePoint {
+        rm2.movieUpserts should have size carded   // nothing missing → nothing projected at boot
+      }
+    }
   }
 
   "the prune" should "name the rows it healed, capped per line" in {
@@ -690,15 +700,18 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00"))
     val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
-    val sweeper = sweeperOf(projector)
-    projectorBoot.prepare(sweeper)
-    // A scrape lands Foo at a second venue after the boot reads, while the cache's hydrate runs.
-    repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
-    projectorBoot.watch()
+    afterwards(projectorBoot.stop()) {
+      val sweeper = sweeperOf(projector)
+      projectorBoot.prepare(sweeper)
+      // A scrape lands Foo at a second venue after the boot reads, while the cache's hydrate runs.
+      repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
+      projectorBoot.watch()
 
-    rm.findAllScreenings().map(_._id) should contain allElementsOf
-      ReadModelProjection.screeningIds(repository.findAll().head, titleNormalizer)
-    projectorBoot.stop()
+      thePoint {
+        rm.findAllScreenings().map(_._id) should contain allElementsOf
+          ReadModelProjection.screeningIds(repository.findAll().head, titleNormalizer)
+      }
+    }
   }
 
   it should "project what the stream delivered while they ran, once they finish" in {
@@ -709,13 +722,16 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     projectorOver(repository, rm).onMovieUpsert(repository.findAll().head) // the last process's card
     val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
-    val sweeper = sweeperOf(projector)
-    projectorBoot.prepare(sweeper)
+    afterwards(projectorBoot.stop()) {
+      val sweeper = sweeperOf(projector)
+      projectorBoot.prepare(sweeper)
 
-    landed.get shouldBe true
-    rm.findAllScreenings().map(_._id) should contain allElementsOf
-      ReadModelProjection.screeningIds(repository.findAll().head, titleNormalizer)
-    projectorBoot.stop()
+      thePoint {
+        landed.get shouldBe true
+        rm.findAllScreenings().map(_._id) should contain allElementsOf
+          ReadModelProjection.screeningIds(repository.findAll().head, titleNormalizer)
+      }
+    }
   }
 
   // The REMOVAL half of the same blind spot, which no sweep heals: a film deleted while the boot reads ran is held,
@@ -730,13 +746,16 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     rm.findAllScreenings() should not be empty
     val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
-    val sweeper = sweeperOf(projector)
-    projectorBoot.prepare(sweeper)
+    afterwards(projectorBoot.stop()) {
+      val sweeper = sweeperOf(projector)
+      projectorBoot.prepare(sweeper)
 
-    deleted.get shouldBe true
-    rm.findAllScreenings() shouldBe empty
-    rm.findAllMovies() shouldBe empty
-    projectorBoot.stop()
+      thePoint {
+        deleted.get shouldBe true
+        rm.findAllScreenings() shouldBe empty
+        rm.findAllMovies() shouldBe empty
+      }
+    }
   }
 
   /** A projector restarted over `repository` and `rm`, its boot studying the corpus the cache's boot read hands it. */
@@ -766,15 +785,18 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     scans.set(0)
 
     val (study, booted, bootedBoot, bootedSweeper) = studyingBoot(repository, rm)
-    study.bootPage(repository.findAll())
-    study.bootReadEnded(services.movies.BootReadEnd.Whole)
-    bootedBoot.prepare(bootedSweeper)
+    afterwards(bootedBoot.stop()) {
+      study.bootPage(repository.findAll())
+      study.bootReadEnded(services.movies.BootReadEnd.Whole)
+      bootedBoot.prepare(bootedSweeper)
 
-    scans.get() shouldBe 0
-    rm.movieUpserts.drop(before).map(_._id) shouldBe Seq("bar|2024")                     // the uncarded row healed
-    // Every row learned: a change at a film the projector does not know is re-read whole.
-    assertUnknownRowReReadWhole(booted)
-    bootedBoot.stop()
+      thePoint {
+        scans.get() shouldBe 0
+        rm.movieUpserts.drop(before).map(_._id) shouldBe Seq("bar|2024")                     // the uncarded row healed
+        // Every row learned: a change at a film the projector does not know is re-read whole.
+        assertUnknownRowReReadWhole(booted)
+      }
+    }
   }
 
   it should "read the corpus themselves when the hydrate had no complete read to hand over" in {
@@ -785,13 +807,16 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
     val (study, booted, bootedBoot, bootedSweeper) = studyingBoot(repository, rm)
-    study.bootReadEnded(services.movies.BootReadEnd.GaveUp)
-    bootedBoot.prepare(bootedSweeper)
-    scans.get() shouldBe 1
-    rm.movieUpserts.map(_._id) shouldBe Seq("bar|2024")
-    // No later pass teaches it a row: one it does not know is re-read whole at once, not waited for.
-    assertUnknownRowReReadWhole(booted)
-    bootedBoot.stop()
+    afterwards(bootedBoot.stop()) {
+      study.bootReadEnded(services.movies.BootReadEnd.GaveUp)
+      bootedBoot.prepare(bootedSweeper)
+      thePoint {
+        scans.get() shouldBe 1
+        rm.movieUpserts.map(_._id) shouldBe Seq("bar|2024")
+        // No later pass teaches it a row: one it does not know is re-read whole at once, not waited for.
+        assertUnknownRowReReadWhole(booted)
+      }
+    }
   }
 
   // The hydrate hands its read over a page at a time, as it reads it, and may read again after a read
@@ -834,18 +859,21 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val m  = new RecordingReadModelProjectionMetrics()
     val projector = projectorOver(repository, rm, m)
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
-    val sweeper = sweeperOf(projector)
-    seedFooAndBar(repository)
-    projectorBoot.start(sweeper)                                   // both uncarded → both healed at boot
-    m.heals.toSeq shouldBe Seq(ReadModelProjectionMetrics.HealTrigger.Boot -> 2)
+    afterwards(projectorBoot.stop()) {
+      val sweeper = sweeperOf(projector)
+      seedFooAndBar(repository)
+      projectorBoot.start(sweeper)                                   // both uncarded → both healed at boot
+      m.heals.toSeq shouldBe Seq(ReadModelProjectionMetrics.HealTrigger.Boot -> 2)
 
-    sweeper.pruneOrphans()                            // nothing missing → no heal to meter
-    m.heals.toSeq shouldBe Seq(ReadModelProjectionMetrics.HealTrigger.Boot -> 2)
+      sweeper.pruneOrphans()                            // nothing missing → no heal to meter
+      m.heals.toSeq shouldBe Seq(ReadModelProjectionMetrics.HealTrigger.Boot -> 2)
 
-    rm.deleteMovie(CardId("bar|2024"))                          // a card the stream lost
-    sweeper.pruneOrphans()
-    m.heals.last shouldBe (ReadModelProjectionMetrics.HealTrigger.Sweep -> 1)
-    projectorBoot.stop()
+      rm.deleteMovie(CardId("bar|2024"))                          // a card the stream lost
+      sweeper.pruneOrphans()
+      thePoint {
+        m.heals.last shouldBe (ReadModelProjectionMetrics.HealTrigger.Sweep -> 1)
+      }
+    }
   }
 
   "reconcile" should "prune derived documents whose source film vanished" in {
@@ -888,10 +916,12 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
     val sweeper = sweeperOf(projector)
     noException should be thrownBy projectorBoot.start(sweeper)
-    try {
+    afterwards(projectorBoot.stop()) {
       seedFoo(repository)
-      rm.movieUpserts.map(_.title) should contain ("Foo")   // projected off the stream
-    } finally projectorBoot.stop()
+      thePoint {
+        rm.movieUpserts.map(_.title) should contain ("Foo")   // projected off the stream
+      }
+    }
   }
 
   "the projector" should "meter the movie + screening upserts of a first projection" in {
@@ -1084,12 +1114,15 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val partial = new InMemoryReadModelRepository()
     val healer  = projectorOver(repository, partial)
     val healerBoot = new ReadModelBoot(healer, ReadModelProjectorFixtures.scheduler())
-    val healerSweeper = sweeperOf(healer)
-    partial.upsertMovie(rm.movieUpserts.find(_._id == ids.head).get)
-    healerBoot.start(healerSweeper)
-    partial.findAllMovieIds().toSet shouldBe ids.toSet
-    partial.findAllScreenings().map(_.filmId).toSet shouldBe ids.toSet
-    healerBoot.stop()
+    afterwards(healerBoot.stop()) {
+      val healerSweeper = sweeperOf(healer)
+      partial.upsertMovie(rm.movieUpserts.find(_._id == ids.head).get)
+      healerBoot.start(healerSweeper)
+      thePoint {
+        partial.findAllMovieIds().toSet shouldBe ids.toSet
+        partial.findAllScreenings().map(_.filmId).toSet shouldBe ids.toSet
+      }
+    }
   }
 
   // The same gap inside the scheduled sweep: the prune that removed a variant card as
@@ -1152,12 +1185,15 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     rm.findAllScreenings().filter(_._id == ids.head).foreach(partial.upsertScreening)   // one venue short
     val healer = projectorOver(repository, partial)
     val healerBoot = new ReadModelBoot(healer, ReadModelProjectorFixtures.scheduler())
-    val healerSweeper = sweeperOf(healer)
+    afterwards(healerBoot.stop()) {
+      val healerSweeper = sweeperOf(healer)
 
-    healerBoot.start(healerSweeper)
+      healerBoot.start(healerSweeper)
 
-    partial.findAllScreenings().map(_._id).toSet shouldBe ids.toSet
-    healerBoot.stop()
+      thePoint {
+        partial.findAllScreenings().map(_._id).toSet shouldBe ids.toSet
+      }
+    }
   }
 
   // THE HEAL MUST CONVERGE. Its venue check reads slots only, so a slot with no showtimes
@@ -1267,16 +1303,19 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val booted = ReadModelProjector(repository, rm, rm, m,
                                         stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clockSkippingSliceOf(repository.findAll().head.id))
     val bootedBoot = new ReadModelBoot(booted, new CapturingScheduler)
-    val bootedSweeper = sweeperOf(booted)
+    afterwards(bootedBoot.stop()) {
+      val bootedSweeper = sweeperOf(booted)
 
-    bootedBoot.start(bootedSweeper)                              // the boot check may legitimately look once
-    val looked = m.projectCalls
-    bootedSweeper.pruneOrphans()
+      bootedBoot.start(bootedSweeper)                              // the boot check may legitimately look once
+      val looked = m.projectCalls
+      bootedSweeper.pruneOrphans()
 
-    withClue(s"the first sweep re-projected a row the boot check had nothing to write for (${m.projectCalls - looked} times): ") {
-      m.projectCalls shouldBe looked
+      thePoint {
+        withClue(s"the first sweep re-projected a row the boot check had nothing to write for (${m.projectCalls - looked} times): ") {
+          m.projectCalls shouldBe looked
+        }
+      }
     }
-    bootedBoot.stop()
   }
 
   // The look itself is still a projection no change-stream event asked for, and
@@ -1292,13 +1331,16 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val m      = new RecordingReadModelProjectionMetrics()
     val booted = projectorOver(repository, rm, m)
     val bootedBoot = new ReadModelBoot(booted, new CapturingScheduler)
-    val bootedSweeper = sweeperOf(booted)
+    afterwards(bootedBoot.stop()) {
+      val bootedSweeper = sweeperOf(booted)
 
-    bootedBoot.start(bootedSweeper)
+      bootedBoot.start(bootedSweeper)
 
-    m.projectCalls(ReadModelProjectionMetrics.ProjectTrigger.Heal) shouldBe 2           // both looked at
-    m.heals.toSeq      shouldBe Seq(ReadModelProjectionMetrics.HealTrigger.Boot -> 1)   // one written for
-    bootedBoot.stop()
+      thePoint {
+        m.projectCalls(ReadModelProjectionMetrics.ProjectTrigger.Heal) shouldBe 2           // both looked at
+        m.heals.toSeq      shouldBe Seq(ReadModelProjectionMetrics.HealTrigger.Boot -> 1)   // one written for
+      }
+    }
   }
 
   // A deploy that files a venue under another city (2026-10-11: Germany's and the US's town pages) leaves
@@ -1367,13 +1409,16 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     seedFooAndBarShowingAtMultikino(repository)
     val booted = projectorOver(repository, rm, m)
     val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler())
-    val bootedSweeper = sweeperOf(booted)
+    afterwards(bootedBoot.stop()) {
+      val bootedSweeper = sweeperOf(booted)
 
-    bootedBoot.start(bootedSweeper)                                      // both uncarded; Bar vanishes before its read
+      bootedBoot.start(bootedSweeper)                                      // both uncarded; Bar vanishes before its read
 
-    m.projectCalls(ReadModelProjectionMetrics.ProjectTrigger.Heal) shouldBe 1
-    m.projectCalls shouldBe 1
-    bootedBoot.stop()
+      thePoint {
+        m.projectCalls(ReadModelProjectionMetrics.ProjectTrigger.Heal) shouldBe 1
+        m.projectCalls shouldBe 1
+      }
+    }
   }
 
   // A HEAL IS A REPAIR OF WHAT WAS MISSING, NOT ANY WRITE. The heal reads its row whole, so it
@@ -1527,22 +1572,25 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val m       = new RecordingReadModelProjectionMetrics()
     val checker = projectorOver(repository, rm, m)
     val checkerBoot = new ReadModelBoot(checker, ReadModelProjectorFixtures.scheduler())
-    val checkerSweeper = sweeperOf(checker)
-    checkerBoot.start(checkerSweeper)          // seeds its memo from the stale read model, exactly as a restart does
-    withClue("the boot heal must not see this: every card and venue id is present, only the CONTENT is wrong: ") {
-      rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-06-12T20:00")
-    }
+    afterwards(checkerBoot.stop()) {
+      val checkerSweeper = sweeperOf(checker)
+      checkerBoot.start(checkerSweeper)          // seeds its memo from the stale read model, exactly as a restart does
+      withClue("the boot heal must not see this: every card and venue id is present, only the CONTENT is wrong: ") {
+        rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-06-12T20:00")
+      }
 
-    (1 to 48).foreach(_ => checkerSweeper.pruneOrphans())   // one slice per sweep; 48 covers the corpus
+      (1 to 48).foreach(_ => checkerSweeper.pruneOrphans())   // one slice per sweep; 48 covers the corpus
 
-    withClue("the drifted screenings must be rewritten from the source: ") {
-      rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-07-20T18:00")
+      withClue("the drifted screenings must be rewritten from the source: ") {
+        rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-07-20T18:00")
+      }
+      thePoint {
+        rm.findAllMovies().find(_._id.value.startsWith("foo")).flatMap(_.ratings.imdb) shouldBe Some(9.9)
+        withClue("each rewrite is counted by what drifted — the stale rating on the card, the stale showtimes on the venue: ") {
+          m.drift.keySet should contain allOf (ReadModelProjectionMetrics.CardPart.Ratings, ReadModelProjectionMetrics.DriftCause.ScreeningUpsert)
+        }
+      }
     }
-    rm.findAllMovies().find(_._id.value.startsWith("foo")).flatMap(_.ratings.imdb) shouldBe Some(9.9)
-    withClue("each rewrite is counted by what drifted — the stale rating on the card, the stale showtimes on the venue: ") {
-      m.drift.keySet should contain allOf (ReadModelProjectionMetrics.CardPart.Ratings, ReadModelProjectionMetrics.DriftCause.ScreeningUpsert)
-    }
-    checkerBoot.stop()
   }
 
   // The slices must continue across restarts. A sweep counter that starts at zero in every
@@ -1607,16 +1655,19 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
     val projector = projectorOver(repository, blind)
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
-    val sweeper = sweeperOf(projector)
-    seedFoo(repository)
-    blind.upsertMovie(ReadModelProjection.project(repository.findAll().head, titleNormalizer)._1)
-    val before = blind.movieUpserts.size
+    afterwards(projectorBoot.stop()) {
+      val sweeper = sweeperOf(projector)
+      seedFoo(repository)
+      blind.upsertMovie(ReadModelProjection.project(repository.findAll().head, titleNormalizer)._1)
+      val before = blind.movieUpserts.size
 
-    projectorBoot.start(sweeper)                                // boot heal: cannot see the cards → nothing
-    sweeper.pruneOrphans()                         // sweep heal + prune: the same
-    blind.movieUpserts should have size before
-    blind.movieDeletes shouldBe empty
-    projectorBoot.stop()
+      projectorBoot.start(sweeper)                                // boot heal: cannot see the cards → nothing
+      sweeper.pruneOrphans()                         // sweep heal + prune: the same
+      thePoint {
+        blind.movieUpserts should have size before
+        blind.movieDeletes shouldBe empty
+      }
+    }
   }
 
   // …AND THE SAME FOR THE SCREENINGS. `findAllScreeningRefs` returns EMPTY when its keyset scan
@@ -1635,14 +1686,17 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val before = blind.screeningUpserts.size
     val projector = projectorOver(repository, blind, m)
     val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
-    val sweeper = sweeperOf(projector)
+    afterwards(projectorBoot.stop()) {
+      val sweeper = sweeperOf(projector)
 
-    projectorBoot.start(sweeper)                                // boot heal: cannot see the venues → nothing
-    sweeper.pruneOrphans()                         // sweep heal: the same
+      projectorBoot.start(sweeper)                                // boot heal: cannot see the venues → nothing
+      sweeper.pruneOrphans()                         // sweep heal: the same
 
-    blind.screeningUpserts should have size before
-    m.heals.filter(_._2 > 0) shouldBe empty
-    projectorBoot.stop()
+      thePoint {
+        blind.screeningUpserts should have size before
+        m.heals.filter(_._2 > 0) shouldBe empty
+      }
+    }
   }
 
   "a screenings write that throws" should "leave the card un-remembered so the next projection retries it" in {
@@ -1723,12 +1777,15 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val (_, repository, rm) = fixture()
     val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, fakeScheduler)
-    seedFoo(repository)
-    projectorBoot.start(ReadModelSweeper(projector.projection))
+    afterwards(projectorBoot.stop()) {
+      seedFoo(repository)
+      projectorBoot.start(ReadModelSweeper(projector.projection))
 
-    fakeScheduler.scheduled shouldBe empty
-    rm.findAllMovieIds() shouldBe Seq(fid)         // the sweeper's boot heal ran: Foo had no card
-    projectorBoot.stop()
+      thePoint {
+        fakeScheduler.scheduled shouldBe empty
+        rm.findAllMovieIds() shouldBe Seq(fid)         // the sweeper's boot heal ran: Foo had no card
+      }
+    }
   }
 
   "the sweeper's schedule" should "schedule the orphan prune and the derivation pass's tick but NOT a periodic reproject" in {
@@ -1737,16 +1794,19 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val rm = new InMemoryReadModelRepository()
     val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, fakeScheduler)
-    val sweeper   = ReadModelSweeper(projector.projection, derivationPass = Some(new ReadModelDerivationPass()))
-    seedFoo(repository)
-    projectorBoot.start(sweeper)
-    sweeper.schedule(fakeScheduler, tools.TickRecorder.Unrecorded)
-    val healedAtBoot = rm.movieUpserts.size       // Foo had no card, so the boot heal wrote it
+    afterwards(projectorBoot.stop()) {
+      val sweeper   = ReadModelSweeper(projector.projection, derivationPass = Some(new ReadModelDerivationPass()))
+      seedFoo(repository)
+      projectorBoot.start(sweeper)
+      sweeper.schedule(fakeScheduler, tools.TickRecorder.Unrecorded)
+      val healedAtBoot = rm.movieUpserts.size       // Foo had no card, so the boot heal wrote it
 
-    fakeScheduler.scheduled should have size 2   // the prune and the derivation tick, never the reproject
-    fakeScheduler.runAll()                        // a scheduled reproject WOULD rewrite Foo here
-    rm.movieUpserts     should have size healedAtBoot   // prune re-projects nothing
-    projectorBoot.stop()
+      fakeScheduler.scheduled should have size 2   // the prune and the derivation tick, never the reproject
+      fakeScheduler.runAll()                        // a scheduled reproject WOULD rewrite Foo here
+      thePoint {
+        rm.movieUpserts     should have size healedAtBoot   // prune re-projects nothing
+      }
+    }
   }
 
   // ── One display-title partition per row per sweep ─────────────────────────────

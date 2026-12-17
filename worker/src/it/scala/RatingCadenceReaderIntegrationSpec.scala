@@ -8,6 +8,7 @@ import services.cadence.{MongoRatingCadenceReader, MongoRatingCadenceStore, Rati
 
 import java.time.Instant
 import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 /**
  * The cadence page's whole-collection read against real MongoDB: an incomplete keyset scan must
@@ -26,9 +27,12 @@ class RatingCadenceReaderIntegrationSpec extends AnyFlatSpec with Matchers with 
 
   "MongoRatingCadenceReader.all" should "read every stored row" in {
     val store = new MongoRatingCadenceStore(Some(isolated.database))
-    store.record("imdb|tmdb:1", Some("7.1"), Instant.parse("2026-10-01T00:00:00Z"))
-    _root_.tools.Eventually.eventually(reader.all().map(_._1) shouldBe Seq("imdb|tmdb:1"))
-    store.close()
+    afterwards(store.close()) {
+      store.record("imdb|tmdb:1", Some("7.1"), Instant.parse("2026-10-01T00:00:00Z"))
+      thePoint {
+        _root_.tools.Eventually.eventually(reader.all().map(_._1) shouldBe Seq("imdb|tmdb:1"))
+      }
+    }
   }
 
   it should "throw, not answer part of the collection, when its scan stops short" in {

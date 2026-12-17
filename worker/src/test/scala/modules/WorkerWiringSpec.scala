@@ -20,6 +20,7 @@ import tools.{ExecutionBudget, HttpFetch, SharedExecutionBudget, TestWiring}
 
 import scala.concurrent.duration._
 import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 /** The worker composition root must boot BOTH halves of the pipeline: the scrape side
  *  (the queue-driven `scrapeReaper`) and the identity projection (the `settleReaper`'s
@@ -81,10 +82,12 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     def wiringOn(metrics: modules.wiring.WorkerMetrics) =
       new WorkerWiring(Country.default, injectedWorkerMetrics = Some(metrics)) with TestWiring
     val (first, second) = (wiringOn(shared), wiringOn(shared))
-    try {
-      first.movieCache.stringPool should be theSameInstanceAs shared.stringPool
-      second.movieCache.stringPool should be theSameInstanceAs shared.stringPool
-    } finally { first.stop(); second.stop() }
+    afterwards { first.stop(); second.stop() } {
+      thePoint {
+        first.movieCache.stringPool should be theSameInstanceAs shared.stringPool
+        second.movieCache.stringPool should be theSameInstanceAs shared.stringPool
+      }
+    }
   }
 
   it should "hand every country's poster shrinker the one gate it was given" in {
@@ -92,18 +95,23 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     def wiringWith(g: tools.PosterDecodeGate) =
       new WorkerWiring(Country.default, posterShrinkGate = g) with TestWiring
     val (first, second) = (wiringWith(gate), wiringWith(gate))
-    try {
-      first.posterShrinker.gate should be theSameInstanceAs gate
-      second.posterShrinker.gate should be theSameInstanceAs gate
-    } finally { first.stop(); second.stop() }
+    afterwards { first.stop(); second.stop() } {
+      thePoint {
+        first.posterShrinker.gate should be theSameInstanceAs gate
+        second.posterShrinker.gate should be theSameInstanceAs gate
+      }
+    }
   }
 
   "WorkerWiring.start()" should "boot both the scrape and the identity projection" in {
     val wiring = new SpyWiring
-    wiring.start()
-    wiring.scrapeStarted.get shouldBe true
-    wiring.projectionStarted.get shouldBe true
-    wiring.stop()
+    afterwards(wiring.stop()) {
+      wiring.start()
+      thePoint {
+        wiring.scrapeStarted.get shouldBe true
+        wiring.projectionStarted.get shouldBe true
+      }
+    }
   }
 
   // The k3s move left the alerters' chat ids behind and nothing said so for weeks: an
@@ -130,10 +138,13 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // enqueue — so publishing it on its own leaves the queue untouched.
   it should "not fan out rating tasks when a resolution event fires (only the reaper + the identity projection enqueue ratings)" in {
     val wiring = new SpyWiring
-    val before = wiring.taskQueue.countByState().values.sum
-    wiring.eventBus.publish(ImdbIdMissing("Dune", Some(2024), "Dune"))
-    wiring.taskQueue.countByState().values.sum shouldBe before
-    wiring.stop()
+    afterwards(wiring.stop()) {
+      val before = wiring.taskQueue.countByState().values.sum
+      wiring.eventBus.publish(ImdbIdMissing("Dune", Some(2024), "Dune"))
+      thePoint {
+        wiring.taskQueue.countByState().values.sum shouldBe before
+      }
+    }
   }
 
   // Smoothing lever: the reapers are wired with the finer (≤1min) tick interval,
@@ -143,9 +154,12 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // flippable knob), so this guards the wiring value the composition root supplies.
   it should "wire both reapers with a sub-5-minute tick interval so enqueues stay flat" in {
     val wiring = new SpyWiring
-    wiring.enrichmentTickInterval.value should be <= (1.minute: FiniteDuration)
-    wiring.detailTickInterval.value     should be <= (1.minute: FiniteDuration)
-    wiring.stop()
+    afterwards(wiring.stop()) {
+      thePoint {
+        wiring.enrichmentTickInterval.value should be <= (1.minute: FiniteDuration)
+        wiring.detailTickInterval.value     should be <= (1.minute: FiniteDuration)
+      }
+    }
   }
 
   // Smoothing default: scrape + enrichment + the rating refreshers share ONE
@@ -155,11 +169,14 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // scrape throughput. Guards the composition-root default against a silent bump.
   it should "cap the shared background concurrency budget at 4 by default" in {
     val wiring = new SpyWiring
-    wiring.backgroundBudget match {
-      case budget: SharedExecutionBudget => budget.maxConcurrent shouldBe 4
-      case other                         => fail(s"expected a SharedExecutionBudget, got $other")
+    afterwards(wiring.stop()) {
+      thePoint {
+        wiring.backgroundBudget match {
+          case budget: SharedExecutionBudget => budget.maxConcurrent shouldBe 4
+          case other                         => fail(s"expected a SharedExecutionBudget, got $other")
+        }
+      }
     }
-    wiring.stop()
   }
 
   // Per-country Filmweb gate: a Filmweb-enabled country (Poland) wires the Filmweb
@@ -172,12 +189,15 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     enabled.stop()
 
     val disabled = new NoFilmwebWiring
-    disabled.ratingHandlers.map(_.taskType)   should not contain (TaskType.FilmwebRating: TaskType)
-    disabled.operatorHandlers.map(_.taskType) should not contain (TaskType.RefreshAllFilmweb: TaskType)
-    // The other three rating sources are untouched by the gate.
-    disabled.ratingHandlers.map(_.taskType) should contain allOf
-      (TaskType.ImdbRating: TaskType, TaskType.RtRating: TaskType, TaskType.McRating: TaskType)
-    disabled.stop()
+    afterwards(disabled.stop()) {
+      thePoint {
+        disabled.ratingHandlers.map(_.taskType)   should not contain (TaskType.FilmwebRating: TaskType)
+        disabled.operatorHandlers.map(_.taskType) should not contain (TaskType.RefreshAllFilmweb: TaskType)
+        // The other three rating sources are untouched by the gate.
+        disabled.ratingHandlers.map(_.taskType) should contain allOf
+          (TaskType.ImdbRating: TaskType, TaskType.RtRating: TaskType, TaskType.McRating: TaskType)
+      }
+    }
   }
 
   // The whole point of hoisting the budget into WorkerMain: N country wirings draw
@@ -279,25 +299,31 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // outside the repository, so it is surfaced as `hasScreenings` / `hasSlots`.
   "The worker's movie repository" should "have both the screenings and the slots split wired" in {
     val wiring = new PhaseLeafProbe
-    wiring.movieRepository.hasScreenings shouldBe true
-    wiring.movieRepository.hasSlots      shouldBe true
-    wiring.stop()
+    afterwards(wiring.stop()) {
+      thePoint {
+        wiring.movieRepository.hasScreenings shouldBe true
+        wiring.movieRepository.hasSlots      shouldBe true
+      }
+    }
   }
 
   "The phase-split fetch chains" should "tally cinema-site calls under `scrape` and metadata calls under `enrich`, by service" in {
     val wiring = new PhaseLeafProbe
-    (wiring.enrichmentFetch eq wiring.httpFetch) shouldBe false
-    wiring.httpFetch.get("https://cinema.example/listing")
-    wiring.enrichmentFetch.get("https://api.themoviedb.org/3/movie/1")
+    afterwards(wiring.stop()) {
+      (wiring.enrichmentFetch eq wiring.httpFetch) shouldBe false
+      wiring.httpFetch.get("https://cinema.example/listing")
+      wiring.enrichmentFetch.get("https://api.themoviedb.org/3/movie/1")
 
-    val text = PrometheusExposition.render(wiring.workerMetrics.registry)
-    val scrape = WorkerHttpMetrics.Phase.Scrape
-    val enrich = WorkerHttpMetrics.Phase.Enrich
-    text should include (s"""kinowo_worker_http_total{country="pl",outcome="success",phase="$scrape",service="cinema"} 1""")
-    text should include (s"""kinowo_worker_http_total{country="pl",outcome="success",phase="$enrich",service="tmdb"} 1""")
-    // Not double-counted onto the other phase.
-    text should not include (s"""kinowo_worker_http_total{country="pl",outcome="success",phase="$enrich",service="cinema"} 1""")
-    wiring.stop()
+      val text = PrometheusExposition.render(wiring.workerMetrics.registry)
+      val scrape = WorkerHttpMetrics.Phase.Scrape
+      val enrich = WorkerHttpMetrics.Phase.Enrich
+      thePoint {
+        text should include (s"""kinowo_worker_http_total{country="pl",outcome="success",phase="$scrape",service="cinema"} 1""")
+        text should include (s"""kinowo_worker_http_total{country="pl",outcome="success",phase="$enrich",service="tmdb"} 1""")
+        // Not double-counted onto the other phase.
+        text should not include (s"""kinowo_worker_http_total{country="pl",outcome="success",phase="$enrich",service="cinema"} 1""")
+      }
+    }
   }
 
   /** A Spanish probe wiring whose TMDB answers every search with no results, and the count of the requests it was asked. */
@@ -325,13 +351,16 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
         new services.movies.InMemoryMovieRepository(Seq((unknownFilm, Some(2026), models.MovieRecord(tmdbId = Some(TmdbId(1702789))))),
           normalizer = titleNormalizer)
     }
-    wiring.movieCache.rehydrate()
+    afterwards(wiring.stop()) {
+      wiring.movieCache.rehydrate()
 
-    noException should be thrownBy wiring.imdbIdRecovery.resolve(unknownFilm, Some(2026), unknownFilm)
+      thePoint {
+        noException should be thrownBy wiring.imdbIdRecovery.resolve(unknownFilm, Some(2026), unknownFilm)
 
-    requests.gets.filter(_.contains("cinemeta")) should not be empty // the ladder was walked to its last rung
-    requests.gets.filter(_.contains("letterboxd.com")) shouldBe empty
-    wiring.stop()
+        requests.gets.filter(_.contains("cinemeta")) should not be empty // the ladder was walked to its last rung
+        requests.gets.filter(_.contains("letterboxd.com")) shouldBe empty
+      }
+    }
   }
 
   /** A wiring whose four rating sources do no work of their own: each `refreshOneSync` is `droveSource(<source>)`, so a spec sees
@@ -404,16 +433,19 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
         new services.movies.InMemoryMovieRepository(Seq(("Brzezina", Some(1970), models.MovieRecord(
           imdbId = Some(ImdbId("tt0068321")), filmwebUrl = Some("https://www.filmweb.pl/film/Brzezina-1970-8085")))), normalizer = titleNormalizer)
     }
-    wiring.movieCache.rehydrate()
+    afterwards(wiring.stop()) {
+      wiring.movieCache.rehydrate()
 
-    wiring.enrichRatingsSync()
+      wiring.enrichRatingsSync()
 
-    withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
-      wiring.sources should contain allOf ("imdb", "filmweb")   // eligible without a tmdbId
-      wiring.sources should not contain "rt"                     // RT/MC really are tmdbId-gated
-      wiring.sources should not contain "mc"
+      thePoint {
+        withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
+          wiring.sources should contain allOf ("imdb", "filmweb")   // eligible without a tmdbId
+          wiring.sources should not contain "rt"                     // RT/MC really are tmdbId-gated
+          wiring.sources should not contain "mc"
+        }
+      }
     }
-    wiring.stop()
   }
 
   /** A wiring whose rating sources report how many of them are in flight at once.
@@ -454,14 +486,17 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
    */
   "the harness rating drain" should "claim through as many workers as the background budget allows" in {
     val wiring = new ConcurrencyRecordingWiring(new SharedExecutionBudget(4))
-    wiring.movieCache.rehydrate()
+    afterwards(wiring.stop()) {
+      wiring.movieCache.rehydrate()
 
-    wiring.enrichRatingsSync()
+      wiring.enrichRatingsSync()
 
-    withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
-      wiring.peakInFlight should be > 1
+      thePoint {
+        withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
+          wiring.peakInFlight should be > 1
+        }
+      }
     }
-    wiring.stop()
   }
 
   /** …and follows that same budget DOWN. The convergence suite's order-independence
@@ -471,27 +506,33 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
    *  rather than fail. The budget is the one lever, so no spec has to restate it. */
   it should "stay strictly serial under a same-thread budget" in {
     val wiring = new ConcurrencyRecordingWiring(new tools.SameThreadExecutionBudget)
-    wiring.movieCache.rehydrate()
+    afterwards(wiring.stop()) {
+      wiring.movieCache.rehydrate()
 
-    wiring.enrichRatingsSync()
+      wiring.enrichRatingsSync()
 
-    withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
-      wiring.peakInFlight shouldBe 1
+      thePoint {
+        withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
+          wiring.peakInFlight shouldBe 1
+        }
+      }
     }
-    wiring.stop()
   }
 
   "the harness rating sweep" should "not drive Filmweb for a country that has no Filmweb" in {
     val wiring = new RatingSourceRecordingWiring { override protected def filmwebEnabled: Boolean = false }
-    wiring.movieCache.rehydrate()
+    afterwards(wiring.stop()) {
+      wiring.movieCache.rehydrate()
 
-    wiring.enrichRatingsSync()
+      wiring.enrichRatingsSync()
 
-    withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
-      wiring.sources should contain allOf ("imdb", "rt", "mc")   // the sweep DID run
-      wiring.sources should not contain "filmweb"                 // …and skipped only this
+      thePoint {
+        withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
+          wiring.sources should contain allOf ("imdb", "rt", "mc")   // the sweep DID run
+          wiring.sources should not contain "filmweb"                 // …and skipped only this
+        }
+      }
     }
-    wiring.stop()
   }
 
   /** Each source gets its own `try`, so one that throws cannot skip the ones after
@@ -503,25 +544,31 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       override lazy val rottenTomatoesRatings: services.enrichment.SiteRatings[Int] =
         stubbedRottenTomatoes(() => throw new RuntimeException("RT slug probe 404'd"))
     }
-    wiring.movieCache.rehydrate()
+    afterwards(wiring.stop()) {
+      wiring.movieCache.rehydrate()
 
-    wiring.enrichRatingsSync()
+      wiring.enrichRatingsSync()
 
-    withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
-      wiring.sources should contain allOf ("imdb", "mc", "filmweb")
+      thePoint {
+        withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
+          wiring.sources should contain allOf ("imdb", "mc", "filmweb")
+        }
+      }
     }
-    wiring.stop()
   }
 
   // …and still does for a country that HAS it, so the gate can't be "off everywhere".
   it should "still drive Filmweb for a country that has it" in {
     val wiring = new RatingSourceRecordingWiring
-    wiring.movieCache.rehydrate()
+    afterwards(wiring.stop()) {
+      wiring.movieCache.rehydrate()
 
-    wiring.enrichRatingsSync()
+      wiring.enrichRatingsSync()
 
-    wiring.sources should contain ("filmweb")
-    wiring.stop()
+      thePoint {
+        wiring.sources should contain ("filmweb")
+      }
+    }
   }
 
   // Confidence-gated ratings are a staged migration (identity phase 3), country by country: a
@@ -557,13 +604,16 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // after — never asked again per take-up.
   "the identity model's lookups" should "ask TMDB live only for what the model's store lacks, and file the answer there" in {
     val (wiring, requests) = spainWithEmptyTmdb()
-    val question = services.identity.vocabulary.CandidateQuery.Title("dune")
-    wiring.cutoverLookups().candidates(question) shouldBe services.identity.vocabulary.Answer.Known(Nil)
-    val asked = requests.get
-    asked should be > 0
-    wiring.cutoverLookups().candidates(question) shouldBe services.identity.vocabulary.Answer.Known(Nil)
-    requests.get shouldBe asked
-    wiring.stop()
+    afterwards(wiring.stop()) {
+      val question = services.identity.vocabulary.CandidateQuery.Title("dune")
+      wiring.cutoverLookups().candidates(question) shouldBe services.identity.vocabulary.Answer.Known(Nil)
+      val asked = requests.get
+      thePoint {
+        asked should be > 0
+        wiring.cutoverLookups().candidates(question) shouldBe services.identity.vocabulary.Answer.Known(Nil)
+        requests.get shouldBe asked
+      }
+    }
   }
 
   // The agreement's fill resolves a cluster alone, asking TMDB what the model's whole-corpus resolve never did: read from
@@ -571,31 +621,34 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   "the agreement stage's fill" should "read TMDB as the model does: what the store lacks asked live" in {
     import services.identity.vocabulary.VoterFamily
     val (wiring, requests) = spainWithEmptyTmdb()
-    val venues   = Seq(models.KinoMuza, models.Multikino, models.KinoPalacowe)
-    val listings = venues.map(venue => services.identity.measures.Listing(venue, models.ListingKey.Published(venue.displayName, "Dolly", None, Nil),
-      "Dolly", "Dolly", "Dolly", None, Nil, None, None, None))
-    val model = services.identity.ModelResolution.of(services.identity.measures.ResolverDecision(listings.map(_.key), None, 0.2,
-      services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)())
-    val byKey = listings.map(l => l.key -> l).toMap
-    def apply() = wiring.agreementStage.apply(model, byKey.get, wiring.familyAnswerStore.version)
-    apply()
-    // every family answers that it knows no such film, so the families agree on nothing and the fill reads the cluster
-    var rounds = 0
-    def asked = services.identity.vocabulary.Question.families(wiring.agreementStage.wanted)
-    while (asked.nonEmpty && rounds < 5) {
-      rounds += 1
-      asked.foreach { case (family: VoterFamily, question) => question.split("\\|", 2) match {
-        case Array("title", text)    => wiring.familyAnswerStore.fileTitled(family, text, Nil)
-        case Array("director", name) => wiring.familyAnswerStore.fileDirected(family, name, Nil)
-        case Array("record", id)     => wiring.familyAnswerStore.fileRecord(family, id, None)
-        case Array("showing", venue) => wiring.familyAnswerStore.fileShowing(family, venue, Nil)
-        case _                       => fail(s"unknown question $question")
-      } }
+    afterwards(wiring.stop()) {
+      val venues   = Seq(models.KinoMuza, models.Multikino, models.KinoPalacowe)
+      val listings = venues.map(venue => services.identity.measures.Listing(venue, models.ListingKey.Published(venue.displayName, "Dolly", None, Nil),
+        "Dolly", "Dolly", "Dolly", None, Nil, None, None, None))
+      val model = services.identity.ModelResolution.of(services.identity.measures.ResolverDecision(listings.map(_.key), None, 0.2,
+        services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)())
+      val byKey = listings.map(l => l.key -> l).toMap
+      def apply() = wiring.agreementStage.apply(model, byKey.get, wiring.familyAnswerStore.version)
       apply()
+      // every family answers that it knows no such film, so the families agree on nothing and the fill reads the cluster
+      var rounds = 0
+      def asked = services.identity.vocabulary.Question.families(wiring.agreementStage.wanted)
+      while (asked.nonEmpty && rounds < 5) {
+        rounds += 1
+        asked.foreach { case (family: VoterFamily, question) => question.split("\\|", 2) match {
+          case Array("title", text)    => wiring.familyAnswerStore.fileTitled(family, text, Nil)
+          case Array("director", name) => wiring.familyAnswerStore.fileDirected(family, name, Nil)
+          case Array("record", id)     => wiring.familyAnswerStore.fileRecord(family, id, None)
+          case Array("showing", venue) => wiring.familyAnswerStore.fileShowing(family, venue, Nil)
+          case _                       => fail(s"unknown question $question")
+        } }
+        apply()
+      }
+      thePoint {
+        asked shouldBe empty
+        requests.get should be > 0
+      }
     }
-    asked shouldBe empty
-    requests.get should be > 0
-    wiring.stop()
   }
 
   // The model asks live only what its store lacks: an answer it holds — a search that found nothing
@@ -721,16 +774,19 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       // This spec is the breakers' and asks again at once: its callers park, and parking costs no time.
       override protected def hostWaitFor(phase: String): tools.HostWait = tools.HostWait.parked(_ => ())
     }
-    val question = Question.Family(VoterFamily.Imdb, "title|Lalka")
-    // one read, asked again on the spot (RetryingHttpFetch): its tries are the host's failures in a row (a timeout is
-    // the host's; a server error would count once for the page)
-    tools.RetryingHttpFetch.Attempts should be >= services.tmdb.QuestionMemory.MinOutageReads
-    a[java.net.http.HttpTimeoutException] should be thrownBy wiring.enrichmentFetch.get(s"https://$host/lalka")
-    wiring.identityQuestionMemory.failed(Seq(question), wiring.clock.instant(), Some(host))
-    wiring.identityQuestionMemory.due(Set[Question](question), wiring.clock.instant()) shouldBe empty
-    down.set(false)
-    wiring.enrichmentFetch.get(s"https://$host/lalka") shouldBe "{}"
-    wiring.identityQuestionMemory.due(Set[Question](question), wiring.clock.instant()) shouldBe Set(question)
-    wiring.stop()
+    afterwards(wiring.stop()) {
+      val question = Question.Family(VoterFamily.Imdb, "title|Lalka")
+      // one read, asked again on the spot (RetryingHttpFetch): its tries are the host's failures in a row (a timeout is
+      // the host's; a server error would count once for the page)
+      tools.RetryingHttpFetch.Attempts should be >= services.tmdb.QuestionMemory.MinOutageReads
+      a[java.net.http.HttpTimeoutException] should be thrownBy wiring.enrichmentFetch.get(s"https://$host/lalka")
+      wiring.identityQuestionMemory.failed(Seq(question), wiring.clock.instant(), Some(host))
+      wiring.identityQuestionMemory.due(Set[Question](question), wiring.clock.instant()) shouldBe empty
+      down.set(false)
+      thePoint {
+        wiring.enrichmentFetch.get(s"https://$host/lalka") shouldBe "{}"
+        wiring.identityQuestionMemory.due(Set[Question](question), wiring.clock.instant()) shouldBe Set(question)
+      }
+    }
   }
 }

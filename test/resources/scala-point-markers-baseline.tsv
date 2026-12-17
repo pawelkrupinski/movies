@@ -1266,7 +1266,6 @@ unmarked-tests	worker/src/it/scala/PersistedCodecsRoundTripSpec.scala	3
 unmarked-tests	worker/src/it/scala/ProdCoverageIntegrationSpec.scala	3
 unmarked-tests	worker/src/it/scala/ProjectedPatchIntegrationSpec.scala	4
 unmarked-tests	worker/src/it/scala/QueryPlanIntegrationSpec.scala	11
-unmarked-tests	worker/src/it/scala/RatingCadenceReaderIntegrationSpec.scala	1
 unmarked-tests	worker/src/it/scala/ReadModelDerivationMarkerIntegrationSpec.scala	2
 unmarked-tests	worker/src/it/scala/ReadModelFindCardIntegrationSpec.scala	2
 unmarked-tests	worker/src/it/scala/ReadModelRepositoryIntegrationSpec.scala	9
@@ -1392,7 +1391,6 @@ unmarked-tests	worker/src/test/scala/modules/WorkerShutdownDrainSpec.scala	2
 unmarked-tests	worker/src/test/scala/modules/WorkerWiringChunkSpreadSpec.scala	1
 unmarked-tests	worker/src/test/scala/modules/WorkerWiringEagernessSpec.scala	1
 unmarked-tests	worker/src/test/scala/modules/WorkerWiringLifecycleSpec.scala	4
-unmarked-tests	worker/src/test/scala/modules/WorkerWiringSpec.scala	19
 unmarked-tests	worker/src/test/scala/modules/wiring/AlertingWiringSpec.scala	4
 unmarked-tests	worker/src/test/scala/modules/wiring/BootStepsSpec.scala	3
 unmarked-tests	worker/src/test/scala/modules/wiring/PacedWireFleetWaitSpec.scala	2
@@ -1575,7 +1573,6 @@ unmarked-tests	worker/src/test/scala/services/movies/InMemoryMovieRepositoryCont
 unmarked-tests	worker/src/test/scala/services/movies/ListingKeyCorpusSpec.scala	7
 unmarked-tests	worker/src/test/scala/services/movies/MongoResumeTokenStoreUnreachableSpec.scala	2
 unmarked-tests	worker/src/test/scala/services/movies/MovieCacheChangeListenerSpec.scala	11
-unmarked-tests	worker/src/test/scala/services/movies/MovieCacheSpec.scala	4
 unmarked-tests	worker/src/test/scala/services/movies/OrphanFilmStateSweepSpec.scala	7
 unmarked-tests	worker/src/test/scala/services/movies/ProjectedPatchSpec.scala	5
 unmarked-tests	worker/src/test/scala/services/movies/PutSlotsIfPresentSpec.scala	2
@@ -1601,7 +1598,6 @@ unmarked-tests	worker/src/test/scala/services/readmodel/ReadModelDerivationSpec.
 unmarked-tests	worker/src/test/scala/services/readmodel/ReadModelDerivationVersionSpec.scala	2
 unmarked-tests	worker/src/test/scala/services/readmodel/ReadModelProjectionCostSpec.scala	1
 unmarked-tests	worker/src/test/scala/services/readmodel/ReadModelProjectorShareCardSpec.scala	11
-unmarked-tests	worker/src/test/scala/services/readmodel/ReadModelProjectorSpec.scala	20
 unmarked-tests	worker/src/test/scala/services/readmodel/ReadModelSweeperSpec.scala	4
 unmarked-tests	worker/src/test/scala/services/readmodel/ScreeningMemoSpec.scala	9
 unmarked-tests	worker/src/test/scala/services/readmodel/ScreeningRowChangesSpec.scala	5
@@ -1674,12 +1670,10 @@ unmarked-tests	worker/src/test/scala/services/tasks/ReducedRunSpec.scala	3
 unmarked-tests	worker/src/test/scala/services/tasks/ScrapeCadenceSustainabilitySpec.scala	1
 unmarked-tests	worker/src/test/scala/services/tasks/ScrapeCostOpaqueSpec.scala	1
 unmarked-tests	worker/src/test/scala/services/tasks/ScrapeFreshnessPolicySpec.scala	4
-unmarked-tests	worker/src/test/scala/services/tasks/ScrapeTasksSpec.scala	4
 unmarked-tests	worker/src/test/scala/services/tasks/SettleReaperSpec.scala	3
 unmarked-tests	worker/src/test/scala/services/tasks/TaskPureDecisionsSpec.scala	7
 unmarked-tests	worker/src/test/scala/services/tasks/TaskRetryPropertiesSpec.scala	5
 unmarked-tests	worker/src/test/scala/services/tasks/TaskSettlementDecideSpec.scala	10
-unmarked-tests	worker/src/test/scala/services/tasks/TaskWorkerSpec.scala	3
 unmarked-tests	worker/src/test/scala/services/tasks/VenueScrapeCadenceSpec.scala	11
 unmarked-tests	worker/src/test/scala/services/tasks/WorkerHeartbeatSpec.scala	5
 unmarked-tests	worker/src/test/scala/services/tasks/WorkerTaskMetricsSpec.scala	1

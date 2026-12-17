@@ -17,6 +17,7 @@ import scala.concurrent.duration._
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.Eventually.eventually
 import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
 
@@ -967,12 +968,15 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val reaper = ScrapeReapers(Seq(new StubCinemaScraper(Multikino, movieAt(Multikino))),
                                   queue, new InMemoryFreshnessStore, initialDelay = settings.ScrapeInitialDelay(300.millis),
                                   clock = clock, scheduler = scheduler)
-    reaper.start()
-    scheduler.advance(java.time.Duration.ofMillis(299))
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L // still within the delay
-    scheduler.advance(java.time.Duration.ofMillis(1))
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L // delay elapsed → first tick ran
-    reaper.stop()
+    afterwards(reaper.stop()) {
+      reaper.start()
+      scheduler.advance(java.time.Duration.ofMillis(299))
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L // still within the delay
+      scheduler.advance(java.time.Duration.ofMillis(1))
+      thePoint {
+        queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L // delay elapsed → first tick ran
+      }
+    }
   }
 
   /** A freshness store whose scrape readiness waits on the returned promise, counting how often it is asked. */
@@ -1004,18 +1008,21 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val ticks  = new CountingRunStore
     val reaper = ScrapeReapers(scrapers, queue, fresh, initialDelay = settings.ScrapeInitialDelay(0.seconds),
       readyTimeout = services.tasks.ScrapeReaper.ReadyTimeout(20.millis), runStore = ticks, clock = specClock, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
-    reaper.start()
-    // Several readiness waits have run out with the gate closed → the reaper is holding, not ticking.
-    eventually(fresh.asked.get should be >= 3)
-    ticks.claims.get shouldBe 0
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
-    // Boot hydrate lands: stamps populate the mirror (fresh), then readiness fires.
-    scrapers.foreach(s => fresh.markFresh(ScrapeFreshnessPolicy.scrapeKey(s.cinema), FreshnessKind.CinemaScrape, specClock.instant()))
-    gate.success(())
-    eventually(ticks.claims.get should be >= 1)
-    // First tick ran post-hydrate and found every cinema fresh → no storm.
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
-    reaper.stop()
+    afterwards(reaper.stop()) {
+      reaper.start()
+      // Several readiness waits have run out with the gate closed → the reaper is holding, not ticking.
+      eventually(fresh.asked.get should be >= 3)
+      ticks.claims.get shouldBe 0
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
+      // Boot hydrate lands: stamps populate the mirror (fresh), then readiness fires.
+      scrapers.foreach(s => fresh.markFresh(ScrapeFreshnessPolicy.scrapeKey(s.cinema), FreshnessKind.CinemaScrape, specClock.instant()))
+      gate.success(())
+      eventually(ticks.claims.get should be >= 1)
+      // First tick ran post-hydrate and found every cinema fresh → no storm.
+      thePoint {
+        queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
+      }
+    }
   }
 
   // Boot-storm guard, the stacked-restart case: if the freshness mirror never
@@ -1035,14 +1042,17 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val queue  = new InMemoryTaskQueue
     val reaper = ScrapeReapers(scrapers, queue, fresh,
       initialDelay = settings.ScrapeInitialDelay(0.seconds), readyTimeout = services.tasks.ScrapeReaper.ReadyTimeout(20.millis), interval = services.tasks.ScrapeReaper.TickInterval(50.millis), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
-    reaper.start()
-    // Several ready timeouts pass with the mirror still cold: the reaper asks again each time.
-    // Before the fix it asked once, failed open, and enqueued both stale cinemas.
-    eventually(fresh.asked.get should be >= 5)
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
-    gate.success(()) // mirror reports ready → the legitimate cold-start scrape may now proceed
-    eventually(queue.countByState().getOrElse(TaskState.Waiting, 0L) should be > 0L)
-    reaper.stop()
+    afterwards(reaper.stop()) {
+      reaper.start()
+      // Several ready timeouts pass with the mirror still cold: the reaper asks again each time.
+      // Before the fix it asked once, failed open, and enqueued both stale cinemas.
+      eventually(fresh.asked.get should be >= 5)
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
+      gate.success(()) // mirror reports ready → the legitimate cold-start scrape may now proceed
+      thePoint {
+        eventually(queue.countByState().getOrElse(TaskState.Waiting, 0L) should be > 0L)
+      }
+    }
   }
 
   // ── WorkerHeartbeat: queue-depth diagnostic ─────────────────────────────────
@@ -1070,15 +1080,18 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val reaper    = ScrapeReapers(scrapers, new InMemoryTaskQueue, new InMemoryFreshnessStore,
       enqueueSpread = settings.ScrapeEnqueueSpreadSlices(3), initialDelay = settings.ScrapeInitialDelay(0.millis),
       clock = clock, scheduler = scheduler, ticks = ticks, scheduleSlice = Some((_, task) => { deferred += task; () }))
-    reaper.start()
-    scheduler.advance(java.time.Duration.ZERO)
-    deferred.size shouldBe 2
-    ticks.completedRuns shouldBe empty      // handed off, not done
-    deferred(0).run()
-    ticks.completedRuns shouldBe empty
-    deferred(1).run()
-    ticks.completedRuns.map(_._1) shouldBe Seq("scrape-reaper")
-    reaper.stop()
+    afterwards(reaper.stop()) {
+      reaper.start()
+      scheduler.advance(java.time.Duration.ZERO)
+      deferred.size shouldBe 2
+      ticks.completedRuns shouldBe empty      // handed off, not done
+      deferred(0).run()
+      ticks.completedRuns shouldBe empty
+      deferred(1).run()
+      thePoint {
+        ticks.completedRuns.map(_._1) shouldBe Seq("scrape-reaper")
+      }
+    }
   }
 
   it should "not complete when a spread slice could not enqueue" in {

@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration._
 import models.EnqueueResult
 import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
 
@@ -635,16 +636,18 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     // assertion window is the watchWaiting doorbell ringing the parked worker.
     val w = loneWorker(q, h, idleBackstop = 1.minute, specClock)
     w.start()
-    try {
+    afterwards(w.stop()) {
       // The lone worker found nothing and is parking: it read the doorbell's generation BEFORE that
       // claim, so the enqueue's ring wakes it however the park and the ring interleave.
       eventually(timeout(SpecTimeouts.Settle), interval(Span(5, Millis)))(emptyClaims.get should be >= 1)
       q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
-      eventually(timeout(SpecTimeouts.Settle), interval(Span(20, Millis))) {
-        q.countByState() shouldBe empty // picked up + completed (removed) via the doorbell
+      thePoint {
+        eventually(timeout(SpecTimeouts.Settle), interval(Span(20, Millis))) {
+          q.countByState() shouldBe empty // picked up + completed (removed) via the doorbell
+        }
+        h.seen.map(_.dedupKey) shouldBe List("scrape|x")
       }
-      h.seen.map(_.dedupKey) shouldBe List("scrape|x")
-    } finally w.stop()
+    }
   }
 
   // The root's stop shuts the loops' pool (registered as start() builds it, so closed BEFORE the worker's own stop, newest
@@ -659,11 +662,13 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       poolSize = settings.WorkerPoolSize(2), clock = specClock, threadPools = tools.ThreadPools.managedBy(resources),
       sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
     w.start()
-    try {
+    afterwards(w.stop()) {
       eventually(timeout(SpecTimeouts.Settle), interval(Span(5, Millis)))(emptyClaims.get should be >= 2) // both parked
       resources.closeAll()
-      resources.unterminated shouldBe empty // before: the pool still parked, past the whole grace
-    } finally w.stop()
+      thePoint {
+        resources.unterminated shouldBe empty // before: the pool still parked, past the whole grace
+      }
+    }
   }
 
   it should "pick up a task enqueued on hold the moment its hold ends, without waiting out the idle backstop" in {
@@ -686,17 +691,19 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     }
     val w = loneWorker(q, h, idleBackstop = 10.minutes, clock)
     w.start()
-    try {
+    afterwards(w.stop()) {
       eventually(timeout(SpecTimeouts.Settle), interval(Span(5, Millis)))(emptyClaims.get should be >= 1)
       // A hold that ends between two milliseconds: a wait cut to whole milliseconds rings before it ends.
       val heldUntil = clock.instant().plusMillis(500).plusNanos(950000)
       q.enqueue(ScrapeCinema, "scrape|held", submittedAt = clock.instant(), notBefore = Some(heldUntil))
-      eventually(timeout(SpecTimeouts.Settle), interval(Span(20, Millis))) {
-        q.countByState() shouldBe empty
+      thePoint {
+        eventually(timeout(SpecTimeouts.Settle), interval(Span(20, Millis))) {
+          q.countByState() shouldBe empty
+        }
+        h.seen.map(_.dedupKey) shouldBe List("scrape|held")
+        claimedAt.get.isBefore(heldUntil) shouldBe false // not claimed before its hold ended
       }
-      h.seen.map(_.dedupKey) shouldBe List("scrape|held")
-      claimedAt.get.isBefore(heldUntil) shouldBe false // not claimed before its hold ended
-    } finally w.stop()
+    }
   }
 
   "the TaskObserver" should "report a claim, then the mapped outcome for every handler result" in {
