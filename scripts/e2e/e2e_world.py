@@ -71,55 +71,69 @@ class StepFailed(AssertionError):
     """A step that could not be made (a setup git command, a step past its bound)."""
 
 
-def step_bound() -> float:
-    return float(machine.environment().get("TOOLS_E2E_STEP_BOUND") or 240)
+class Edge:
+    """The machine at the harness's edge, one effect a call: the environment around it, a process run bounded, the
+    executable bit and the temp root (World decides what to ask; this does)."""
+
+    def environment(self) -> Mapping[str, str]:
+        return machine.environment()
+
+    def isolated_env(self, around: Mapping[str, str], extra: Mapping[str, Optional[str]]) -> Dict[str, str]:
+        return cli_harness.isolated_env(around, extra)
+
+    def run(self, argv: Sequence[str], env: Mapping[str, str], cwd: str, stdin: Optional[str],
+            bound: float) -> cli_harness.Done:
+        return cli_harness.run_bounded(argv, env=env, cwd=cwd, stdin=stdin, bound=bound)
+
+    def is_executable(self, path: str) -> bool:
+        return os.access(path, os.X_OK)
+
+    def make_root(self) -> str:
+        return os.path.realpath(tempfile.mkdtemp(prefix="tools-e2e-"))
+
+    def remove_root(self, root: str) -> None:
+        shutil.rmtree(root, ignore_errors=True)
 
 
-def mutation() -> Optional[Dict[str, str]]:
-    raw = machine.environment().get("E2E_MUTATION")
+def step_bound(env: Mapping[str, str]) -> float:
+    return float(env.get("TOOLS_E2E_STEP_BOUND") or 240)
+
+
+def mutation_of(env: Mapping[str, str]) -> Optional[Dict[str, str]]:
+    raw = env.get("E2E_MUTATION")
     return json.loads(raw) if raw else None
 
 
-def mutate(files: tool_files.Files, tree: str, m: Mapping[str, str]) -> None:
-    path = os.path.join(tree, m["file"])
-    text = files.read_text(path)
+def mutated_text(m: Mapping[str, str], text: str) -> str:
+    """`text` with the mutation applied; StepFailed when its `old` does not match exactly once."""
     if text.count(m["old"]) != 1:
         raise StepFailed(f"the mutation of {m['file']} matches {text.count(m['old'])} times, not once "
                          "(scripts/e2e/mutations is stale)")
-    files.replace_text(path, text.replace(m["old"], m["new"]), mode_of(path))
+    return text.replace(m["old"], m["new"])
 
 
-def mode_of(path: str) -> int:
-    return 0o755 if os.access(path, os.X_OK) else 0o644
+def mode_for(executable: bool) -> int:
+    return 0o755 if executable else 0o644
 
 
-def working_files(files: tool_files.Files, source: str, prefixes: Sequence[str]) -> List[str]:
-    """The files of `prefixes` in `source`'s working tree, tracked or new (ignored ones left out)."""
-    done = cli_harness.run_bounded(["git", "-C", source, "ls-files", "-co", "--exclude-standard", "-z", "--", *prefixes],
-                                   env=cli_harness.isolated_env(machine.environment()), cwd=source, stdin=None, bound=120)
+def tracked_and_new(done: cli_harness.Done, source: str) -> List[str]:
+    """The paths of a `git ls-files -z` answer; StepFailed when git failed."""
     if done.code != 0:
         raise StepFailed(f"git ls-files in {source}: {done.output}")
-    return sorted(p for p in set(done.stdout.split("\0")) if p and files.is_file(os.path.join(source, p)))
-
-
-def copy_file(files: tool_files.Files, source: str, target: str) -> None:
-    """`source`'s bytes at `target` (its directory made), executable when `source` is."""
-    files.disk.make_directories(os.path.dirname(target))
-    files.disk.replace(target, files.disk.read(source), mode_of(source))
-
-
-def copy_files(files: tool_files.Files, source: str, target: str, paths: Sequence[str]) -> None:
-    for rel in paths:
-        copy_file(files, os.path.join(source, rel), os.path.join(target, rel))
+    return sorted(p for p in set(done.stdout.split("\0")) if p)
 
 
 class World:
     """One scenario's temp root and everything in it (the module's doc). `close()` (an addCleanup) ends the stub
     GitHub and removes the root."""
 
-    def __init__(self) -> None:
-        self.files = tool_files.Files(tool_files.LocalDisk(), "/")  # every path here is absolute
-        self.root = os.path.realpath(tempfile.mkdtemp(prefix="tools-e2e-"))
+    def __init__(self, edge: Edge, files: tool_files.Files) -> None:
+        self.edge = edge
+        self.around = edge.environment()  # read once: every step runs inside what the scenario started in
+        self.mutation = mutation_of(self.around)
+        self.bound = step_bound(self.around)
+        self.files = files  # every path here is absolute
+        self.root = edge.make_root()
         self.home, self.bin, self.tmp = (os.path.join(self.root, d) for d in ("home", "bin", "tmp"))
         for d in (self.home, self.bin, self.tmp, os.path.join(self.home, "bin")):
             self.files.disk.make_directories(d)
@@ -135,13 +149,13 @@ class World:
         for name in ("ssh", "nix", "kubectl", "sbt", "sbt-warm", "docker"):
             self.shim(name, REFUSING_SHIM)
         self.shim("agentctl", AGENTCTL_SHIM)
-        copy_file(self.files, os.path.join(self.bin, "agentctl"), os.path.join(self.home, "bin", "agentctl"))
+        self.copy_file(os.path.join(self.bin, "agentctl"), os.path.join(self.home, "bin", "agentctl"))
 
     def close(self) -> None:
         if self._gh_server is not None:
             self._gh_server.shutdown()
             self._gh_server.server_close()
-        shutil.rmtree(self.root, ignore_errors=True)
+        self.edge.remove_root(self.root)
 
     # --- the stubs
     def github(self):
@@ -172,8 +186,8 @@ class World:
         if self.gh is None:
             self.github()
         cache = os.path.join(self.home, ".cache")
-        around = machine.environment()
-        return cli_harness.isolated_env(around, {
+        around = self.around
+        return self.edge.isolated_env(around, {
             "HOME": self.home, "TMPDIR": self.tmp, "XDG_CACHE_HOME": cache, "E2E_CALLS": self.calls_file,
             "E2E_GH_URL": self.gh_url, "GH_TOKEN": "e2e-not-a-token", "PATH": self.bin + os.pathsep + around["PATH"],
             "KINOWO_FAIL_BEFORE_DIR": os.path.join(cache, "kinowo-fail-before"), "KINOWO_FAIL_BEFORE_ROUTE": "local",
@@ -185,8 +199,8 @@ class World:
     def run(self, argv: Sequence[str], cwd: str, env: Optional[Mapping[str, Optional[str]]] = None,
             stdin: str = "", bound: Optional[float] = None) -> cli_harness.Done:
         """`argv` in `cwd`, its own process group, ended (and the step failed) past `bound` seconds."""
-        limit = bound or step_bound()
-        done = cli_harness.run_bounded(argv, env=self.env(env), cwd=cwd, stdin=stdin, bound=limit)
+        limit = bound or self.bound
+        done = self.edge.run(argv, self.env(env), cwd, stdin, limit)
         if done.code == 124 and "ended past its" in done.stderr:
             raise StepFailed(f"{' '.join(argv)} still running after {limit:.0f} s (ended)\n{done.output[-6000:]}")
         return done
@@ -206,14 +220,33 @@ class World:
     # --- the tools under test
     def tool(self, rel: str) -> str:
         """The tool's path: this checkout's, or under $E2E_MUTATION its mutated copy's."""
-        m = mutation()
+        m = self.mutation
         if m is None:
             return os.path.join(ROOT, rel)
         if self._tools is None:
             self._tools = os.path.join(self.root, "tools")
-            copy_files(self.files, ROOT, self._tools, working_files(self.files, ROOT, TOOL_TREES))
-            mutate(self.files, self._tools, m)
+            self.copy_files(ROOT, self._tools, self.working_files(ROOT, TOOL_TREES))
+            self.mutate(self._tools, m)
         return os.path.join(self._tools, rel)
+
+    def mutate(self, tree: str, m: Mapping[str, str]) -> None:
+        path = os.path.join(tree, m["file"])
+        self.files.replace_text(path, mutated_text(m, self.files.read_text(path)), mode_for(self.edge.is_executable(path)))
+
+    def working_files(self, source: str, prefixes: Sequence[str]) -> List[str]:
+        """The files of `prefixes` in `source`'s working tree, tracked or new (ignored ones left out)."""
+        done = self.edge.run(["git", "-C", source, "ls-files", "-co", "--exclude-standard", "-z", "--", *prefixes],
+                             self.edge.isolated_env(self.around, {}), source, None, 120)
+        return [p for p in tracked_and_new(done, source) if self.files.is_file(os.path.join(source, p))]
+
+    def copy_file(self, source: str, target: str) -> None:
+        """`source`'s bytes at `target` (its directory made), executable when `source` is."""
+        self.files.disk.make_directories(os.path.dirname(target))
+        self.files.disk.replace(target, self.files.disk.read(source), mode_for(self.edge.is_executable(source)))
+
+    def copy_files(self, source: str, target: str, paths: Sequence[str]) -> None:
+        for rel in paths:
+            self.copy_file(os.path.join(source, rel), os.path.join(target, rel))
 
     # --- repositories
     def read(self, path: str) -> str:
@@ -250,13 +283,13 @@ class World:
         self.git(clone, "sparse-checkout", "set", "--no-cone", *SPARSE)
         self.git(clone, "checkout", "-q", "-B", "main", self.git(ROOT, "rev-parse", "HEAD"))
         source = ROOT
-        if mutation() is not None:
+        if self.mutation is not None:
             self.tool("scripts")  # the mutated copy of the tool trees
             source = self._tools or ROOT
         for rel in self.git(clone, "ls-files", "--", *TOOL_TREES).splitlines():
             if not self.files.exists(os.path.join(source, rel)):
                 self.files.remove(os.path.join(clone, rel))
-        copy_files(self.files, source, clone, working_files(self.files, source, TOOL_TREES))
+        self.copy_files(source, clone, self.working_files(source, TOOL_TREES))
         if self.git(clone, "status", "--porcelain", "--", *TOOL_TREES):
             self.commit(clone, "e2e: the tools under test, as the working tree has them", *TOOL_TREES)
         self.git(clone, "push", "-q", "-f", "--no-verify", "origin", "HEAD:main")  # the temp bare's main: this HEAD
@@ -284,9 +317,10 @@ class Scenario(unittest.TestCase):
     """A scenario's base: its World, closed at its end."""
 
     def setUp(self) -> None:
-        if machine.environment().get(INSIDE):
+        edge = Edge()
+        if edge.environment().get(INSIDE):
             self.skipTest("inside another scenario's world: its own run is the outer one's")
-        self.w = World()
+        self.w = World(edge, tool_files.Files(tool_files.LocalDisk(), "/"))
         self.addCleanup(self.w.close)
 
     def assertRan(self, done: cli_harness.Done, code: int, *lines: str) -> None:  # noqa: N802 (unittest's style)

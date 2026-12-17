@@ -28,7 +28,7 @@ import json
 import os
 import sys
 import tempfile
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
@@ -44,25 +44,36 @@ ADVICE = (
 )
 
 
-def git(runner: Runner, cwd: str, *args: str) -> Tuple[int, str]:
-    env = dict(machine.environment(), GIT_OPTIONAL_LOCKS="0")  # a status here must never take another agent's index lock
-    for k in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
-        env.pop(k, None)
-    r = runner.capture(Command(["git", "-C", cwd, *args], env, timeout=20))
-    return r.code, r.stdout
+class Host:
+    """What the guard asks of the machine, read once at its start: git (its one process), the working directory and the
+    temporary directory. The guard decides over the answers."""
+
+    def __init__(self, runner: Runner, env: Mapping[str, str], cwd: str, tmp: str) -> None:
+        self.runner = runner
+        # a status here must never take another agent's index lock
+        self.env = {**{k: v for k, v in env.items() if k not in GIT_VARIABLES}, "GIT_OPTIONAL_LOCKS": "0"}
+        self.cwd = cwd
+        self.tmp = tmp
+
+    def git(self, cwd: str, *args: str) -> Tuple[int, str]:
+        r = self.runner.capture(Command(["git", "-C", cwd, *args], self.env, timeout=20))
+        return r.code, r.stdout
+
+
+GIT_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
 
 
 def real(path: str) -> str:
     return os.path.realpath(path)
 
 
-def root_checkout(runner: Runner, repo: str) -> Optional[str]:
+def root_checkout(host: Host, repo: str) -> Optional[str]:
     """The main worktree of `repo`'s repository, or None when it has none we can find."""
-    code, out = git(runner, repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    code, out = host.git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
     if code != 0:
         return None
     common = real(out.strip())
-    code, out = git(runner, repo, "worktree", "list", "--porcelain")
+    code, out = host.git(repo, "worktree", "list", "--porcelain")
     if code != 0:
         return None
     first = out.splitlines()[0] if out else ""
@@ -78,17 +89,17 @@ def nearest_dir(files: Files, path: str) -> str:
     return d or "/"
 
 
-def guard_edit(event: Dict[str, Any], repo: str, runner: Runner, files: Files) -> int:
+def guard_edit(event: Dict[str, Any], repo: str, host: Host, files: Files) -> int:
     path = (event.get("tool_input") or {}).get("file_path") or (event.get("tool_input") or {}).get("notebook_path")
-    root = root_checkout(runner, repo)
+    root = root_checkout(host, repo)
     if not path or not root:
         return 0
     existing = nearest_dir(files, path)  # a new file (or directory) resolves through the part of its path that exists
     path = os.path.join(real(existing), os.path.relpath(path, existing))
-    code, top = git(runner, real(existing), "rev-parse", "--show-toplevel")
+    code, top = host.git(real(existing), "rev-parse", "--show-toplevel")
     if code != 0 or real(top.strip()) != root:
         return 0  # outside any checkout, or in another worktree (its own top level)
-    if git(runner, root, "check-ignore", "-q", "--", os.path.relpath(path, root))[0] == 0:
+    if host.git(root, "check-ignore", "-q", "--", os.path.relpath(path, root))[0] == 0:
         return 0  # ignored: never shows in `git status`, so never strands work
     sys.stderr.write(
         "BLOCKED: %s is in the shared ROOT checkout (%s), which must stay clean for every agent. %s\n"
@@ -97,28 +108,28 @@ def guard_edit(event: Dict[str, Any], repo: str, runner: Runner, files: Files) -
     return 2
 
 
-def root_state(runner: Runner, root: str) -> Tuple[str, Set[str]]:
-    _, branch = git(runner, root, "symbolic-ref", "-q", "--short", "HEAD")
-    _, status = git(runner, root, "status", "--porcelain", "--untracked-files=all")
+def root_state(host: Host, root: str) -> Tuple[str, Set[str]]:
+    _, branch = host.git(root, "symbolic-ref", "-q", "--short", "HEAD")
+    _, status = host.git(root, "status", "--porcelain", "--untracked-files=all")
     return branch.strip() or "(detached)", set(status.splitlines())
 
 
-def state_file(files: Files, event: Dict[str, Any]) -> str:
+def state_file(files: Files, event: Dict[str, Any], tmp: str) -> str:
     """Where a Bash call's pre hook leaves the root's state for its post: one file a tool call (`tool_use_id`), so two
     calls of one session overlapping -- parallel calls, its subagents -- never judge each other's; one a session when
     the event names no call."""
     call = event.get("tool_use_id") or ""
     key = "%s-%s%s" % (event.get("session_id") or "nosession", hashlib.sha1(HERE.encode()).hexdigest()[:8],
                        "-" + hashlib.sha1(call.encode()).hexdigest()[:12] if call else "")
-    d = os.path.join(tempfile.gettempdir(), "root-checkout-guard")
+    d = os.path.join(tmp, "root-checkout-guard")
     files.make_directories(d)
     return os.path.join(d, key + ".json")
 
 
-def guard_session_start(event: Dict[str, Any], repo: str, runner: Runner, files: Files) -> int:
-    root = root_checkout(runner, repo)
-    cwd = event.get("cwd") or os.getcwd()
-    code, top = git(runner, nearest_dir(files, cwd), "rev-parse", "--show-toplevel")
+def guard_session_start(event: Dict[str, Any], repo: str, host: Host, files: Files) -> int:
+    root = root_checkout(host, repo)
+    cwd = event.get("cwd") or host.cwd
+    code, top = host.git(nearest_dir(files, cwd), "rev-parse", "--show-toplevel")
     if root and code == 0 and real(top.strip()) == root:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": (
             "This session started in the shared ROOT checkout (%s). Edits to its files are denied and commits "
@@ -166,46 +177,46 @@ REVIEW_ADVICE = (
 )
 
 
-def launches_dev_server_in_root(event: Dict[str, Any], root: str, runner: Runner, files: Files) -> bool:
+def launches_dev_server_in_root(event: Dict[str, Any], root: str, host: Host, files: Files) -> bool:
     """True when the Bash command starts the dev server with the root checkout as its working directory (a command
     that `cd`s first is judged to know where it goes)."""
     command = (event.get("tool_input") or {}).get("command") or ""
-    cwd = event.get("cwd") or os.getcwd()
+    cwd = event.get("cwd") or host.cwd
     try:
         launches, changes = dev_server_commands(command)
     except ValueError:  # a command shlex cannot read is allowed
         return False
     if not launches or changes:
         return False
-    code, top = git(runner, nearest_dir(files, cwd), "rev-parse", "--show-toplevel")
+    code, top = host.git(nearest_dir(files, cwd), "rev-parse", "--show-toplevel")
     return code == 0 and real(top.strip()) == root
 
 
-def guard_bash_pre(event: Dict[str, Any], repo: str, runner: Runner, files: Files) -> int:
-    root = root_checkout(runner, repo)
-    if root and launches_dev_server_in_root(event, root, runner, files):
+def guard_bash_pre(event: Dict[str, Any], repo: str, host: Host, files: Files) -> int:
+    root = root_checkout(host, repo)
+    if root and launches_dev_server_in_root(event, root, host, files):
         sys.stderr.write("BLOCKED: that starts the dev server in the shared ROOT checkout (%s). %s\n" % (root, REVIEW_ADVICE))
         return 2
     if root:
-        branch, status = root_state(runner, root)
-        files.write_text(state_file(files, event), json.dumps({"branch": branch, "status": sorted(status)}))
+        branch, status = root_state(host, root)
+        files.write_text(state_file(files, event, host.tmp), json.dumps({"branch": branch, "status": sorted(status)}))
     return 0
 
 
-def guard_bash_post(event: Dict[str, Any], repo: str, runner: Runner, files: Files) -> int:
-    root = root_checkout(runner, repo)
+def guard_bash_post(event: Dict[str, Any], repo: str, host: Host, files: Files) -> int:
+    root = root_checkout(host, repo)
     try:
-        before = json.loads(files.read_text(state_file(files, event)))
+        before = json.loads(files.read_text(state_file(files, event, host.tmp)))
     except (OSError, ValueError):
         return 0
     if event.get("tool_use_id"):
         try:
-            files.remove(state_file(files, event))  # one call's state, read once: none left behind a call apiece
+            files.remove(state_file(files, event, host.tmp))  # one call's state, read once: none left behind a call apiece
         except OSError:
             pass
     if not root:
         return 0
-    branch, status = root_state(runner, root)
+    branch, status = root_state(host, root)
     lines = what_changed(before, branch, status, root)
     if not lines:
         return 0
@@ -236,7 +247,8 @@ def main(argv: List[str]) -> int:
     try:
         event = hook_event.read_event()
         return {"edit": guard_edit, "bash-pre": guard_bash_pre, "bash-post": guard_bash_post,
-                "session-start": guard_session_start}[argv[1]](event, repo, SubprocessRunner(), Files.here())
+                "session-start": guard_session_start}[argv[1]](
+            event, repo, Host(SubprocessRunner(), machine.environment(), os.getcwd(), tempfile.gettempdir()), Files.here())
     except Exception as e:  # the guard failing must never block a session
         sys.stderr.write("root_checkout_guard: %s (not blocking)\n" % e)
         return 0

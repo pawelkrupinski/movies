@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Dict, List, Tuple
+from typing import Callable, Dict, List, Tuple
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
@@ -98,9 +98,10 @@ def run(module: str, change: Dict[str, str]) -> cli_harness.Done:
                                    stdin=None, bound=900)
 
 
-def caught(module: str, rel: str, old: str, new: str, why: str) -> bool:
-    """The scenario run with this mutation: whether it failed (a stale entry is no catch)."""
-    done = run(module, {"file": rel, "old": old, "new": new})
+def caught(scenario: Callable[[str, Dict[str, str]], cli_harness.Done], module: str, rel: str, old: str, new: str,
+           why: str) -> bool:
+    """The scenario (`scenario` runs one) with this mutation: whether it failed (a stale entry is no catch)."""
+    done = scenario(module, {"file": rel, "old": old, "new": new})
     output = done.output
     stale = "is stale" in output
     ok = done.code != 0 and not stale
@@ -111,7 +112,7 @@ def caught(module: str, rel: str, old: str, new: str, why: str) -> bool:
 
 
 def main(argv: List[str]) -> int:
-    missed = [m[0] for m in MUTATIONS if (not argv or m[0] in argv) and not caught(*m)]
+    missed = [m[0] for m in MUTATIONS if (not argv or m[0] in argv) and not caught(run, *m)]
     print("every mutation caught" if not missed else f"NOT CAUGHT: {', '.join(missed)}")
     return 1 if missed else 0
 
