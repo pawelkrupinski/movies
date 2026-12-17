@@ -140,7 +140,7 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     w.lookups.prefetch(Nil, Seq(TmdbId(1018)), Nil)
     w.lookups.film(TmdbId(1018)).answered.flatten.map(_.title) shouldBe Some("Lalka")
     w.lookups.prefetchAnswered()
-    w.heldNoAnswer(TmdbKind.Film, "1018")
+    thePoint { w.heldNoAnswer(TmdbKind.Film, "1018") }
   }
 
   "a record asked alone" should "still be answered from the cache when asked again" in {

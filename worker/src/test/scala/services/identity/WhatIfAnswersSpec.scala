@@ -98,11 +98,13 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     posters.film(TmdbId(1)) shouldBe Answer.Unknown
     posters.fresh(PosterQuestion.Film(TmdbId(1))) shouldBe false
     posters.file(PosterQuestion.Film(TmdbId(1)), (1 to 6).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
-    posters.film(TmdbId(1)).answered.get should have size 6
     // film 2: fresh to this code, so the mirror's is read even over another side's re-ask in the shared local store
     posters.file(PosterQuestion.Film(TmdbId(2)), (1 to 16).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
-    posters.film(TmdbId(2)).answered.get should have size PosterEvidence.FilmPosters.toLong
-    mirror.get(TmdbKind.Family, Seq("poster|film|1"))("poster|film|1").getArray("hashes").size shouldBe 4
+    thePoint {
+      posters.film(TmdbId(1)).answered.get should have size 6
+      posters.film(TmdbId(2)).answered.get should have size PosterEvidence.FilmPosters.toLong
+      mirror.get(TmdbKind.Family, Seq("poster|film|1"))("poster|film|1").getArray("hashes").size shouldBe 4
+    }
   }
 
   "the mirror's own-fresh view" should "withhold an out-of-date film's posters from every answer read, forward the rest, and refuse a write" in {

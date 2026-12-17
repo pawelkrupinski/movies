@@ -126,7 +126,7 @@ class CoalescedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
       else throw new InterruptedException("shutting down")
     })
     val pool = Executors.newVirtualThreadPerTaskExecutor()
-    try {
+    val (answeredOthers, ran) = try {
       pool.submit((() => coalescer("first")): Callable[String])
       running.await()
       // Both queue behind the one slot the first batch holds, so the next batch takes them together.
@@ -137,8 +137,11 @@ class CoalescedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
       // only itself and the test would pass whether or not the interrupted batch answers the others.
       tools.Eventually.eventually(coalescer.waiting shouldBe 2, pollMs = 5)
       first.countDown()
-      others.map(_.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS).isLeft) shouldBe Seq(true, true)
-      batches.toArray.toSeq shouldBe Seq(Set("first"), Set("b", "c"))
+      (others.map(_.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS).isLeft), batches.toArray.toSeq)
     } finally { first.countDown(); pool.shutdownNow(); () }
+    thePoint {
+      answeredOthers shouldBe Seq(true, true)
+      ran shouldBe Seq(Set("first"), Set("b", "c"))
+    }
   }
 }

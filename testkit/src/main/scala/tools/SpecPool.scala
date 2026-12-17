@@ -18,6 +18,12 @@ object SpecPool {
     try body(pool) finally { pool.shutdownNow(); () }
   }
 
+  /** `body`, then `executor` -- a scheduler or pool a spec built by hand -- shut down, its running tasks interrupted, whether `body`
+   *  returns or throws. Called as `shuttingDown(scheduler) { ...; thePoint { ... } }` it leaves the marker the test's last statement,
+   *  which a `try ... finally` around it would not. */
+  def shuttingDown[A](executor: ExecutorService)(body: => A): A =
+    try body finally { executor.shutdownNow(); () }
+
   /** [[using]], the pool handed over as an `ExecutionContext` (`Future`s, `ParallelTasks.all`). */
   def usingContext[A](threads: Int, name: String = "spec-pool")(body: ExecutionContext => A): A =
     using(threads, name)(pool => body(ExecutionContext.fromExecutor(pool)))

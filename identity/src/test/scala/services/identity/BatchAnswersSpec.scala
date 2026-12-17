@@ -92,7 +92,7 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     }
     val lookups = new BatchAnswers(new TrackedLookups(store, reads))
     val regions = Executors.newFixedThreadPool(2)
-    try {
+    val answers = try {
       val first = regions.submit(() => lookups.candidates(query))
       entered.await()
       val asker  = new java.util.concurrent.atomic.AtomicReference[Thread]()
@@ -101,10 +101,13 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
       TrackedLookupsSpec.until(store.asks.size == 2 ||
         Option(asker.get).exists(_.getState == Thread.State.WAITING) || second.isDone)
       release.countDown()
-      Seq(first.get, second.get) shouldBe Seq.fill(2)(Answer.Known(Seq(Hit(TmdbId(1), "version 1", None, None, 1))))
+      Seq(first.get, second.get)
+    } finally { release.countDown(); val _ = regions.shutdownNow() }
+    thePoint {
+      answers shouldBe Seq.fill(2)(Answer.Known(Seq(Hit(TmdbId(1), "version 1", None, None, 1))))
       store.asks.size shouldBe 1
       reads.changedBy(Seq("early:" + query.sortKey)).queries shouldBe Set(query)
       reads.changedBy(Seq("q:" + query.sortKey)).queries shouldBe Set(query)
-    } finally { release.countDown(); val _ = regions.shutdownNow() }
+    }
   }
 }

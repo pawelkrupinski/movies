@@ -84,8 +84,9 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
 
   it should "equal it on the corpora whose families read each other's facts" in {
     val cases = for { corpus <- CrossFamilyCorpora.all(normalizer); seed <- Seeds } yield (corpus, seed)
-    IndependentCases.flatMap(cases) { case (corpus, seed) =>
-      divergence(s"${corpus.label} / $seed", corpus.listings, corpus.lookups, seed) } shouldBe empty
+    val divergences = IndependentCases.flatMap(cases) { case (corpus, seed) =>
+      divergence(s"${corpus.label} / $seed", corpus.listings, corpus.lookups, seed) }
+    thePoint { divergences shouldBe empty }
   }
 
   it should "prefetch in bounded slices, and equal the whole one however small they are" in {
@@ -112,7 +113,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   it should "hold its records LEAN: no reader leaves title forms on one, and a film with no venue titles has one candidate" in {
     val titleForm = classOf[services.identity.measures.TitleTextMeasures.TitleForm]
     val candidate = classOf[services.identity.measures.Candidate]
-    IndependentCases.flatMap(1L to 6L) { seed =>
+    val fatRecords = IndependentCases.flatMap(1L to 6L) { seed =>
       val (layout, live, lookups, films) = heldBesideEvidence(seed)
       val retitled = films.count(id => live.candidate(TmdbId(id)).map(_.film.alternativeTitles) !=
         lookups.film(TmdbId(id)).answered.flatten.map(_.alternativeTitles).orElse(live.candidate(TmdbId(id)).map(_ => Nil)))
@@ -121,7 +122,8 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
         Option.when(layout(candidate) > films.size + retitled)(
           s"seed $seed: ${layout(candidate)} candidates held of ${films.size} films, $retitled retitled")
       ).flatten
-    } shouldBe empty
+    }
+    thePoint { fatRecords shouldBe empty }
   }
 
   /** `inner` as a store's lookups read it: each hit and each record decoded afresh from the film's one stored record
@@ -142,19 +144,20 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "hold each node's reached films UNBOXED by title key: no Integer an id" in {
-    IndependentCases.flatMap(1L to 6L) { seed =>
+    val boxedIds = IndependentCases.flatMap(1L to 6L) { seed =>
       val (_, live, _, _) = heldBesideEvidence(seed)
       // a TMDB id is above the JVM's small-integer cache: a Set[Int] of them held one Integer an id
       val held = Footprint.of(heldField[AnyRef](live, "reachedByKey"))
       Option.when(held.getClassCounts.count(classOf[java.lang.Integer]) > 0)(
         s"seed $seed: ${held.getClassCounts.count(classOf[java.lang.Integer])} Integers in ${held.totalSize} B of reached sets")
-    } shouldBe empty
+    }
+    thePoint { boxedIds shouldBe empty }
   }
 
   it should "hold a recorded film's best HITS on its record's own title and year, no copy beside it" in {
     import services.identity.measures.Film
     import services.identity.vocabulary.{Answer, Hit}
-    IndependentCases.flatMap(1L to 6L) { seed =>
+    val sharedCopies = IndependentCases.flatMap(1L to 6L) { seed =>
       val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
       val live   = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
       live.seen(corpus.listings, new StoredRecords(corpus.lookups))
@@ -165,6 +168,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
       val beside   = (kind: Class[?]) => Footprint.instancesBeside(recorded, films, kind)
       Seq(classOf[String], classOf[Some[?]]).flatMap(kind => Option.when(beside(kind) > 0)(
         s"seed $seed: ${beside(kind)} ${kind.getSimpleName}s held by ${recorded.size} hits beside their records"))
-    } shouldBe empty
+    }
+    thePoint { sharedCopies shouldBe empty }
   }
 }

@@ -619,7 +619,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val bytes    = tools.costs.AllocationMeter.median() { version += 1; stage.apply(model, of, version) }
     stage.apply(model, of, version + 1).decisions shouldBe first.decisions
     info(tools.costs.PerformanceBudgets.AgreementStandingClusters.render(bytes))
-    tools.costs.PerformanceBudgets.AgreementStandingClusters.check(bytes)
+    thePoint { tools.costs.PerformanceBudgets.AgreementStandingClusters.check(bytes) }
   }
 
   it should "come to the same decisions without reading an answer, handed the same decisions while nothing was filed" in {
@@ -1202,11 +1202,13 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val taken = inline.apply(resolution, listingOf, version = 2).decisions.head
     taken.film shouldBe Some(TmdbId(913760))
     id = inline.keyOf(taken)
-    ofBare.map {
-      case StagingEvent.Waiting(_, at, qs) => ("waiting", at, qs.contains(Question.Family(VoterFamily.RottenTomatoes, "title|Klondike")))
-      case StagingEvent.Settled(_, at)     => ("settled", at, true)
-      case other                           => fail(s"unexpected $other")
-    } shouldBe Seq(("waiting", asked, true), ("settled", asked + 2000, true))
+    thePoint {
+      ofBare.map {
+        case StagingEvent.Waiting(_, at, qs) => ("waiting", at, qs.contains(Question.Family(VoterFamily.RottenTomatoes, "title|Klondike")))
+        case StagingEvent.Settled(_, at)     => ("settled", at, true)
+        case other                           => fail(s"unexpected $other")
+      } shouldBe Seq(("waiting", asked, true), ("settled", asked + 2000, true))
+    }
   }
 
   it should "ask nothing inline of a cluster met on its first pass, which meets every cluster" in {

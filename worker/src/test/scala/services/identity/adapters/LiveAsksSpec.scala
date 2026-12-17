@@ -88,7 +88,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val asked   = Set(lalka, CandidateQuery.Title("Faraon"))
     new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown).over, moving, LiveAsks.remembered(memory))
       .fetch(AnswerSource.Questions(searches = asked.toSeq.sorted))
-    shouldWaitADay(memory, asked, started)
+    thePoint { shouldWaitADay(memory, asked, started) }
   }
 
   // Read once (CLAUDE.md): a live ask is one unit of work, the wait it checks and the non-answer it marks one instant. With a
@@ -100,8 +100,10 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val lookups = new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown).over, moving, LiveAsks.remembered(memory))
     val before  = moving.readCount
     lookups.candidates(lalka) shouldBe Answer.Unknown
-    moving.readCount - before shouldBe 1
-    shouldWaitADay(memory, Set(lalka), started)
+    thePoint {
+      moving.readCount - before shouldBe 1
+      shouldWaitADay(memory, Set(lalka), started)
+    }
   }
 
   it should "remember a read that failed on the failure backoff, minutes not a day" in {
@@ -164,10 +166,12 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val other   = page.copy(key = models.ListingKey.Published(models.KinoMuza.displayName, "Faraon", None, Nil))
     val lookups = new StoredFirstLookups(RefusingLookups, _ => RefusingLookups, clock,
       LiveAsks.remembered(memory, _ == Question.VenuePage(page.key)))
-    lookups.detail(page) shouldBe Answer.Failed
-    lookups.detail(other) shouldBe Answer.Unknown
-    new StoredFirstLookups(UnansweredTmdbLookups, _ => RefusingLookups, clock, LiveAsks.remembered(memory, _ => true))
-      .detail(page) shouldBe Answer.Known(None)                                 // a page the store holds is never given up
+    thePoint {
+      lookups.detail(page) shouldBe Answer.Failed
+      lookups.detail(other) shouldBe Answer.Unknown
+      new StoredFirstLookups(UnansweredTmdbLookups, _ => RefusingLookups, clock, LiveAsks.remembered(memory, _ => true))
+        .detail(page) shouldBe Answer.Known(None)                                 // a page the store holds is never given up
+    }
   }
 
   // Production's memory keeps no venue page (its reader files gone pages itself), so a page gap stays a gap there: the

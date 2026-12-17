@@ -112,11 +112,13 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     // Named on the pool's threads, as they ask.
     val sideNames = java.util.concurrent.ConcurrentLinkedQueue[String]()
     val sideSummary = IdentityLookupSweep.run(listed, side, titleNormalizer, name => { sideNames.add(name); () }, pool = Some(pool))
-    serial.mostInFlight.get shouldBe 1
-    side.mostInFlight.get should be > 1
-    side.asked.sorted shouldBe serial.asked.sorted
-    scala.jdk.CollectionConverters.IterableHasAsScala(sideNames).asScala.toSeq.sorted shouldBe serialNames.sorted
-    sideSummary shouldBe serialSummary
+    thePoint {
+      serial.mostInFlight.get shouldBe 1
+      side.mostInFlight.get should be > 1
+      side.asked.sorted shouldBe serial.asked.sorted
+      scala.jdk.CollectionConverters.IterableHasAsScala(sideNames).asScala.toSeq.sorted shouldBe serialNames.sorted
+      sideSummary shouldBe serialSummary
+    }
   }
 
   it should "fetch a detail page several listings share once" in pooled { pool =>
@@ -124,6 +126,6 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     val shared = corpus.updated(Kinoteka, corpus(Kinoteka) :+ listing(Kinoteka, "Rozważna i romantyczna", page = page))
     val side   = new Recording
     IdentityLookupSweep.run(services.identity.measures.Listing.corpus(shared, titleNormalizer), side, titleNormalizer, pool = Some(pool))
-    side.asked.count(_ == s"detail ${page.get}") shouldBe 1
+    thePoint { side.asked.count(_ == s"detail ${page.get}") shouldBe 1 }
   }
 }

@@ -7,7 +7,7 @@ import services.identity.vocabulary.PosterQuestion
 import services.identitymodel.{IdentityModelMetrics, IdentityModelService, ListingRetainer, ModelBatch, ModelInputGate}
 import services.agreementasks.AgreementReadiness
 import services.tmdb.{InMemoryTmdbDocuments, PendingListingStore, QuestionMemory, QuestionPolicies, RetainedListingStore}
-import tools.SpecTimeouts
+import tools.{SpecPool, SpecTimeouts}
 
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -610,12 +610,12 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val service   = new IdentityModelService(
       () => throw new IllegalStateException("store unreachable"),
       world.reads, () => Nil, normalizer, 1.hour, scheduler, clock = _root_.tools.SpecClock.Pinned)
-    try {
+    SpecPool.shuttingDown(scheduler) {
       service.takeUpSettled shouldBe false
       service.start()
       scheduler.submit((() => ()): Runnable).get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)   // behind the take-up
-      service.takeUpSettled shouldBe true
-    } finally scheduler.shutdownNow()
+      thePoint { service.takeUpSettled shouldBe true }
+    }
   }
 
   // The boot's projection waits on this signal, not a timer: every projection on scrapes waits for that first one, so a
@@ -658,7 +658,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       },
       world.reads, () => Nil, normalizer, 1.hour, scheduler, clock = clock,
       metrics = new IdentityModelMetrics { def batch(batch: ModelBatch): Unit = (); def rebuilt(): Unit = (); def takeUpFailed(): Unit = failures += 1 })
-    try {
+    SpecPool.shuttingDown(scheduler) {
       service.current(10.seconds) shouldBe None                   // the take-up, failed: tried once
       attempts.toSeq shouldBe Seq(0L)
       (1 to 125).foreach { _ => clock.advanceSeconds(60); service.tick() }
@@ -668,9 +668,11 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
 
       failing = false
       (1 to 30).foreach { _ => clock.advanceSeconds(60); service.tick() }
-      service.peek(10.seconds) shouldBe defined
-      attempts.last shouldBe 151L
-    } finally scheduler.shutdownNow()
+      thePoint {
+        service.peek(10.seconds) shouldBe defined
+        attempts.last shouldBe 151L
+      }
+    }
   }
 
   // A reader that gave up (a projection's timeout behind a long take-up) must not leave its catch-up
@@ -684,13 +686,13 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       () => { built.incrementAndGet(); world.newResolver() },
       world.reads, () => Nil, normalizer, 1.hour, scheduler, clock = _root_.tools.SpecClock.Pinned)
     val release = new java.util.concurrent.CountDownLatch(1)
-    try {
+    SpecPool.shuttingDown(scheduler) {
       scheduler.execute(() => release.await())                  // the model's thread, busy (a take-up)
       service.current(50.millis) shouldBe None
       release.countDown()
       scheduler.submit((() => ()): Runnable).get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
-      built.get shouldBe 0
-    } finally scheduler.shutdownNow()
+      thePoint { built.get shouldBe 0 }
+    }
   }
 
   // A failed take-up is retried by the tick alone, on its backoff: a reader's take-up that failed used
@@ -703,12 +705,12 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val service   = new IdentityModelService(
       () => { built.incrementAndGet(); throw new IllegalStateException("store unreachable") },
       world.reads, () => Nil, normalizer, 1.hour, scheduler, clock = _root_.tools.SpecClock.Pinned)
-    try {
+    SpecPool.shuttingDown(scheduler) {
       service.current(10.seconds) shouldBe None
       built.get shouldBe 1
       service.current(10.seconds) shouldBe None
-      built.get shouldBe 1
-    } finally scheduler.shutdownNow()
+      thePoint { built.get shouldBe 1 }
+    }
   }
 
   // A settle of announced venue pages that fails (one page's read timing out) touches no engine state, and
@@ -722,14 +724,16 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       () => { built.incrementAndGet(); world.newResolver() },
       world.reads, () => listingsOf(world.scrapes), normalizer, 1.hour, scheduler,
       beforeDrain = () => { settles += 1; if (settles == 1) throw new IllegalStateException("venue_pages read timed out") }, clock = _root_.tools.SpecClock.Pinned)
-    try {
+    SpecPool.shuttingDown(scheduler) {
       service.takeUp()
       world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)), movie(Multikino, "Matilda")))
       service.tick()
-      built.get shouldBe 1
-      settles shouldBe 1
-      decided(service.peek(10.seconds).get.resolution.decisions) shouldBe world.expected
-    } finally scheduler.shutdownNow()
+      thePoint {
+        built.get shouldBe 1
+        settles shouldBe 1
+        decided(service.peek(10.seconds).get.resolution.decisions) shouldBe world.expected
+      }
+    }
   }
 
   // A drain that throws part-way leaves the engine half-updated: the model is rebuilt from its store, over the archive's
@@ -753,7 +757,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       world.reads, () => listingsOf(world.scrapes), normalizer, 1.hour, scheduler, pageWait = failingPages,
       metrics = new IdentityModelMetrics { def batch(batch: ModelBatch): Unit = (); def rebuilt(): Unit = rebuilds += 1; def takeUpFailed(): Unit = downs += 1 },
       clock = _root_.tools.SpecClock.Pinned)
-    try {
+    SpecPool.shuttingDown(scheduler) {
       service.takeUp()
       drainFail = true
       world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)), movie(Multikino, "Matilda")))
@@ -764,9 +768,11 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       brokenAt = Set(3); drainFail = true
       world.scrape(service, Helios, Seq(movie(Helios, "Lalka", Some(2025))))
       service.tick()
-      (built.get, rebuilds, downs) shouldBe ((3, 2, 1))
-      service.peek(10.seconds) shouldBe None
-    } finally scheduler.shutdownNow()
+      thePoint {
+        (built.get, rebuilds, downs) shouldBe ((3, 2, 1))
+        service.peek(10.seconds) shouldBe None
+      }
+    }
   }
 
   // ── a new listing's venue page is asked for, and the listing decided meanwhile (a cut-over country) ────────
@@ -1019,7 +1025,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
   }
 
   it should "take a listing in at once on a poster known gone or given up on: a broken link holds no re-publish" in {
-    for (outcome <- Seq("filed unread", "given up on")) withClue(outcome) {
+    Seq("filed unread", "given up on").foreach { outcome => withClue(outcome) {
       val poster = s"https://example.org/${outcome.replace(' ', '-')}.jpg"
       val (world, service, asks, _) = republishedWithPoster(poster)
       outcome match {
@@ -1029,10 +1035,12 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
         case _ => (1 to QuestionPolicies.PosterGiveUpAttempts).foreach(_ => asks.memory.failed(Seq(venuePoster(poster)), world.clock.instant()))
       }
       service.drain()
-      multikinoPoster(service) shouldBe Some(poster)
-      world.pendingStore.read() shouldBe empty
-      world.gate.bounds shouldBe empty
-    }
+      thePoint {
+        multikinoPoster(service) shouldBe Some(poster)
+        world.pendingStore.read() shouldBe empty
+        world.gate.bounds shouldBe empty
+      }
+    } }
   }
 
   it should "name a held listing in its log lines by venue and title, with no NUL a log reader takes for binary" in {
@@ -1062,7 +1070,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
   }
 
   it should "show a listing new to the model on its own, Pending on its questions, never joining another's decision -- or not at all" in {
-    for (choice <- IdentityModelService.NewWhilePending.values) {
+    IdentityModelService.NewWhilePending.values.foreach { choice =>
       val world   = new World
       world.newWhilePending = choice
       val service = world.takenUp()
@@ -1073,11 +1081,13 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       service.drain()
       val snapshot = service.peek(10.seconds).get
       val helios   = snapshot.resolution.decisions.filter(_.members.exists(_.venue == Helios.displayName))
-      if (choice == IdentityModelService.NewWhilePending.Shown) {
-        helios.loneElement.members.loneElement.venue shouldBe Helios.displayName
-        helios.loneElement.outcome shouldBe a[TakeOutcome.Pending]
-      } else helios shouldBe empty
-      snapshot.resolution.decisions.filter(_.members.exists(_.venue == Multikino.displayName)).loneElement.members should have size 1
+      thePoint {
+        if (choice == IdentityModelService.NewWhilePending.Shown) {
+          helios.loneElement.members.loneElement.venue shouldBe Helios.displayName
+          helios.loneElement.outcome shouldBe a[TakeOutcome.Pending]
+        } else helios shouldBe empty
+        snapshot.resolution.decisions.filter(_.members.exists(_.venue == Multikino.displayName)).loneElement.members should have size 1
+      }
     }
   }
 
@@ -1204,7 +1214,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     // it for new, and its film went off the site until it was taken in. Its old version is its stand-in now.
     def unpaged(cinema: Cinema, title: String, year: Int) = CinemaMovie(Movie(title, releaseYear = Some(year)), cinema, None, None, None, Nil, Nil,
       Seq(Showtime(LocalDateTime.of(2026, 10, 1, 18, 0), None)))
-    for (restart <- Seq(false, true)) {
+    Seq(false, true).foreach { restart =>
       val world   = new World
       val first   = world.service()
       first.takeUp()
@@ -1219,23 +1229,25 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       first.drain()
       val service = if (restart) { val again = world.service(); again.takeUp(); again } else first
       withClue(s"restart $restart") {
-        service.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).map(_.key) shouldBe Seq(paged)
-        film(service) shouldBe took
-        world.families.unanswered = Set.empty
-        service.drain()
-        // the old key is let go -- kept for its facts alone, as every listing that left while its title is billed is
-        // (ListingRetention), never billed
-        val now = service.peek(10.seconds).get.listings.filter(l => l.venue == Multikino.displayName && !l.kept).loneElement.key
-        now should not be paged
-        film(service) shouldBe took
-        world.pendingStore.read() shouldBe empty
+        thePoint {
+          service.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).map(_.key) shouldBe Seq(paged)
+          film(service) shouldBe took
+          world.families.unanswered = Set.empty
+          service.drain()
+          // the old key is let go -- kept for its facts alone, as every listing that left while its title is billed is
+          // (ListingRetention), never billed
+          val now = service.peek(10.seconds).get.listings.filter(l => l.venue == Multikino.displayName && !l.kept).loneElement.key
+          now should not be paged
+          film(service) shouldBe took
+          world.pendingStore.read() shouldBe empty
+        }
       }
     }
   }
 
   it should "take a listing held past its bound in at once, whatever it still waits on, and count it -- at boot too" in {
     // the backstop: a question the queue does not reach never holds a listing longer than MaxHold
-    for (atBoot <- Seq(false, true)) {
+    Seq(false, true).foreach { atBoot =>
       val world = handDrained(new World)
       val clock = world.clock.asInstanceOf[_root_.tools.MutableClock]
       val first = world.takenUp()
@@ -1243,9 +1255,11 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       clock.advance(ModelInputGate.MaxHold.plusSeconds(1))
       if (atBoot) world.service().takeUp() else first.drain()
       withClue(s"at boot $atBoot") {
-        world.gate.bounds.lastOption.map(_.size) shouldBe Some(1)
-        world.gate.heldReports.last shouldBe (0 -> 0.0)
-        world.pendingStore.read() shouldBe empty
+        thePoint {
+          world.gate.bounds.lastOption.map(_.size) shouldBe Some(1)
+          world.gate.heldReports.last shouldBe (0 -> 0.0)
+          world.pendingStore.read() shouldBe empty
+        }
       }
     }
   }

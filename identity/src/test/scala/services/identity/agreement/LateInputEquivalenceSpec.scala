@@ -48,7 +48,7 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
   /** `cases` held to the whole resolve — as a known failure when the incremental path does not cure them yet. */
   private def holds(title: String, behaviour: String, cases: Seq[LateInputs.Scenario], pending: Boolean): Unit =
     if (cases.nonEmpty) {
-      if (pending) title should behaviour in pendingUntilFixed { divergences(cases) shouldBe empty }
+      if (pending) title should behaviour in pendingUntilFixed { thePoint { divergences(cases) shouldBe empty } }
       else title should behaviour in { thePoint { divergences(cases) shouldBe empty } }
     }
 
@@ -69,8 +69,10 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
   "UK \"CBeebies Panto: Treasure Island\" ×11, a pantomime TMDB holds a record of" should
     "stay no film, whole or incremental: the model decided it apart, and the fill takes what the model refused no more" in {
     val s = cbeebies.head
-    LateInputs.takes(new LateInputs.Run(s).whole()).flatMap(_._2) shouldBe empty
-    Restart.values.foreach(restart => LateInputs.takes(new LateInputs.Run(s).incremental(restart)).flatMap(_._2) shouldBe empty)
+    thePoint {
+      LateInputs.takes(new LateInputs.Run(s).whole()).flatMap(_._2) shouldBe empty
+      Restart.values.foreach(restart => LateInputs.takes(new LateInputs.Run(s).incremental(restart)).flatMap(_._2) shouldBe empty)
+    }
   }
 
   it should "be an event whether or not TMDB's record has arrived: no late input moves it any more" in {
@@ -78,9 +80,11 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
     // the record's arrival moved its basis (none found -> vetoed), and the case had its teeth from that alone
     val s = cbeebies.head
     LateInputs.matters(s) shouldBe false
-    LateInputs.takes(new LateInputs.Run(s).whole()).map(_._4).distinct shouldBe Seq(services.identity.measures.ResolverDecision.Basis.Event)
-    Restart.values.foreach(restart =>
-      LateInputs.takes(new LateInputs.Run(s).incremental(restart)).map(_._4).distinct shouldBe Seq(services.identity.measures.ResolverDecision.Basis.Event))
+    thePoint {
+      LateInputs.takes(new LateInputs.Run(s).whole()).map(_._4).distinct shouldBe Seq(services.identity.measures.ResolverDecision.Basis.Event)
+      Restart.values.foreach(restart =>
+        LateInputs.takes(new LateInputs.Run(s).incremental(restart)).map(_._4).distinct shouldBe Seq(services.identity.measures.ResolverDecision.Basis.Event))
+    }
   }
 }
 

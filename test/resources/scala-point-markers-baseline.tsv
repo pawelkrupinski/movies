@@ -306,7 +306,6 @@ unmarked-tests	http/src/test/scala/tools/TlsTrustSpec.scala	11
 unmarked-tests	identity/src/test/scala/services/identity/AcceptanceSpec.scala	55
 unmarked-tests	identity/src/test/scala/services/identity/AnswerSnapshotMissSpec.scala	1
 unmarked-tests	identity/src/test/scala/services/identity/AnswerSpec.scala	6
-unmarked-tests	identity/src/test/scala/services/identity/BatchAnswersSpec.scala	1
 unmarked-tests	identity/src/test/scala/services/identity/BillingParseEquivalenceSpec.scala	1
 unmarked-tests	identity/src/test/scala/services/identity/BillingReversalsSpec.scala	4
 unmarked-tests	identity/src/test/scala/services/identity/BlankHoldsSpec.scala	4
@@ -367,7 +366,6 @@ unmarked-tests	identity/src/test/scala/services/identity/ListingRetentionSpec.sc
 unmarked-tests	identity/src/test/scala/services/identity/ListingScreeningsSpec.scala	5
 unmarked-tests	identity/src/test/scala/services/identity/ListingSearchTitleSpec.scala	7
 unmarked-tests	identity/src/test/scala/services/identity/ListingShapeSpec.scala	9
-unmarked-tests	identity/src/test/scala/services/identity/LiveCorpusSpec.scala	4
 unmarked-tests	identity/src/test/scala/services/identity/LiveProjectionIndexSpec.scala	11
 unmarked-tests	identity/src/test/scala/services/identity/MemoSpec.scala	6
 unmarked-tests	identity/src/test/scala/services/identity/MirroredStoresSpec.scala	2
@@ -412,13 +410,10 @@ unmarked-tests	identity/src/test/scala/services/identity/TitleWordsReadersSpec.s
 unmarked-tests	identity/src/test/scala/services/identity/TmdbFilmRecordSpec.scala	10
 unmarked-tests	identity/src/test/scala/services/identity/VenueRowsSpec.scala	2
 unmarked-tests	identity/src/test/scala/services/identity/VenueSlotVersionSpec.scala	5
-unmarked-tests	identity/src/test/scala/services/identity/agreement/AgreementBroadcastSpec.scala	4
 unmarked-tests	identity/src/test/scala/services/identity/agreement/AgreementCatalogueSpec.scala	13
-unmarked-tests	identity/src/test/scala/services/identity/agreement/AgreementCorrectionSpec.scala	5
 unmarked-tests	identity/src/test/scala/services/identity/agreement/AgreementKeyingSpec.scala	8
 unmarked-tests	identity/src/test/scala/services/identity/agreement/AgreementSpec.scala	46
 unmarked-tests	identity/src/test/scala/services/identity/agreement/AgreementStageDecisionsSpec.scala	3
-unmarked-tests	identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala	2
 unmarked-tests	identity/src/test/scala/services/identity/agreement/AgreementVerdictsSpec.scala	13
 unmarked-tests	identity/src/test/scala/services/identity/agreement/CatalogueSplitsSpec.scala	2
 unmarked-tests	identity/src/test/scala/services/identity/agreement/ClusterKeysSpec.scala	7
@@ -428,8 +423,6 @@ unmarked-tests	identity/src/test/scala/services/identity/agreement/DecisionRound
 unmarked-tests	identity/src/test/scala/services/identity/agreement/FamilyVerdictsSpec.scala	8
 unmarked-tests	identity/src/test/scala/services/identity/agreement/FillTakeTakenSpec.scala	2
 unmarked-tests	identity/src/test/scala/services/identity/agreement/HeldLookupsRoundSpec.scala	3
-unmarked-tests	identity/src/test/scala/services/identity/agreement/IncrementalWholeEquivalenceSpec.scala	3
-unmarked-tests	identity/src/test/scala/services/identity/agreement/LateInputEquivalenceSpec.scala	3
 unmarked-tests	identity/src/test/scala/services/identity/agreement/PipelineRouteSpec.scala	3
 unmarked-tests	identity/src/test/scala/services/identity/agreement/QuestionHandOverSpec.scala	4
 unmarked-tests	identity/src/test/scala/services/identity/agreement/RoundAllocationBudgetsSpec.scala	4
@@ -1603,7 +1596,6 @@ unmarked-tests	worker/src/test/scala/services/identity/TitleRelationSpec.scala	3
 unmarked-tests	worker/src/test/scala/services/identity/TitleTraceSpec.scala	9
 unmarked-tests	worker/src/test/scala/services/identity/UnifiedWeightsSpec.scala	2
 unmarked-tests	worker/src/test/scala/services/identity/UnmatchedClustersRatchetSpec.scala	1
-unmarked-tests	worker/src/test/scala/services/identity/WhatIfAnswersSpec.scala	1
 unmarked-tests	worker/src/test/scala/services/identity/WhatIfResolveSpec.scala	5
 unmarked-tests	worker/src/test/scala/services/identity/adapters/AgreementCatalogueStoreSpec.scala	10
 unmarked-tests	worker/src/test/scala/services/identity/adapters/AgreementHandlersSpec.scala	15
@@ -1611,8 +1603,6 @@ unmarked-tests	worker/src/test/scala/services/identity/adapters/AgreementPosters
 unmarked-tests	worker/src/test/scala/services/identity/adapters/AgreementReadinessSpec.scala	3
 unmarked-tests	worker/src/test/scala/services/identity/adapters/AnswerFeedSpec.scala	6
 unmarked-tests	worker/src/test/scala/services/identity/adapters/AsyncIdentityHistorySpec.scala	9
-unmarked-tests	worker/src/test/scala/services/identity/adapters/CachedTmdbDocumentsSpec.scala	1
-unmarked-tests	worker/src/test/scala/services/identity/adapters/CoalescedTmdbDocumentsSpec.scala	1
 unmarked-tests	worker/src/test/scala/services/identity/adapters/FamilyAnswerStoreSpec.scala	3
 unmarked-tests	worker/src/test/scala/services/identity/adapters/FamilySourcesSpec.scala	4
 unmarked-tests	worker/src/test/scala/services/identity/adapters/FilmHitSpec.scala	2
@@ -1624,13 +1614,11 @@ unmarked-tests	worker/src/test/scala/services/identity/adapters/IdentityHistoryC
 unmarked-tests	worker/src/test/scala/services/identity/adapters/IdentityHistoryReplaySpec.scala	2
 unmarked-tests	worker/src/test/scala/services/identity/adapters/IdentityListingIntakeRunnerSpec.scala	2
 unmarked-tests	worker/src/test/scala/services/identity/adapters/IdentityModelGaugesSpec.scala	1
-unmarked-tests	worker/src/test/scala/services/identity/adapters/IdentityModelServiceSpec.scala	10
 unmarked-tests	worker/src/test/scala/services/identity/adapters/IdentityProjectionGaugesSpec.scala	5
 unmarked-tests	worker/src/test/scala/services/identity/adapters/IdentityProjectionSpec.scala	39
 unmarked-tests	worker/src/test/scala/services/identity/adapters/IdentityReadSwallowsSpec.scala	4
 unmarked-tests	worker/src/test/scala/services/identity/adapters/IdentityStagingPublisherSpec.scala	24
 unmarked-tests	worker/src/test/scala/services/identity/adapters/InlineFamilyAsksSpec.scala	4
-unmarked-tests	worker/src/test/scala/services/identity/adapters/LiveAsksSpec.scala	3
 unmarked-tests	worker/src/test/scala/services/identity/adapters/LookupFillSpec.scala	22
 unmarked-tests	worker/src/test/scala/services/identity/adapters/ModelInputGateClockSpec.scala	1
 unmarked-tests	worker/src/test/scala/services/identity/adapters/OutstandingQuestionsSpec.scala	3
@@ -1855,7 +1843,6 @@ unmarked-tests	worker/src/test/scala/tools/HostPacingSpec.scala	6
 unmarked-tests	worker/src/test/scala/tools/HtmlScriptsSpec.scala	4
 unmarked-tests	worker/src/test/scala/tools/HttpFetchRoundTripSpec.scala	5
 unmarked-tests	worker/src/test/scala/tools/IdentityJudgementsSpec.scala	7
-unmarked-tests	worker/src/test/scala/tools/IdentityLookupSweepSpec.scala	2
 unmarked-tests	worker/src/test/scala/tools/IdentityQueryCoverageSpec.scala	4
 unmarked-tests	worker/src/test/scala/tools/IdentityRuntimeInputsSpec.scala	9
 unmarked-tests	worker/src/test/scala/tools/InMemoryStoreDocumentsSpec.scala	3

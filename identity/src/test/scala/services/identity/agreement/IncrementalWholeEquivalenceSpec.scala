@@ -139,12 +139,13 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
   // P2, P3 (identity-flips-structural-2026-10-30, property 2): the same filings in another order come to the same
   // outcomes -- each listing's, in every prefix, Pending or that one (property 1 per order, and the ends equal)
   it should "come to the same takes whatever order the same answers are filed in" in {
-    IndependentCases.flatMap(for { (label, make) <- cases; seed <- Seeds } yield (label, make, seed)) { case (label, make, seed) =>
+    val orderFlips = IndependentCases.flatMap(for { (label, make) <- cases; seed <- Seeds } yield (label, make, seed)) { case (label, make, seed) =>
       val ends = (0L to 2L).map(order => new History(make(seed), seed, Budget.Unlimited, order).filingOutcomes().view.mapValues(_.last).toMap)
       val orders = (0L to 2L).flatMap(order => new History(make(seed), seed, Budget.Unlimited, order).monotoneUnderFiling().map(v => s"order $order: $v"))
       orders.headOption.orElse(ends.head.collectFirst { case (key, end) if ends.tail.exists(_.get(key).exists(_ != end)) =>
         s"seed $seed, ${key.venue} | ${key.rawTitle}: ${ends.map(_.getOrElse(key, "-")).mkString(" / ")} in orders 0 / 1 / 2" }).map(s"$label: " + _)
-    } shouldBe empty
+    }
+    thePoint { orderFlips shouldBe empty }
   }
 
   // P4 (identity-flips-structural-2026-10-30, property 4): no decision turns on an id -- the same corpus with its films
@@ -159,13 +160,14 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
     // grouping tie the order of ids breaks shows there first (seed 7's Kino Apollo "Faust 2 (2026)", two listings of one
     // title, one joining the 2025 film's cluster by id order) -- the tie audit's (structural plan step 7), not this one's
     def state(outcome: String) = if (isPending(outcome)) "pending" else image(outcome)
-    IndependentCases.flatMap(Seeds) { seed =>
+    val relabelFlips = IndependentCases.flatMap(Seeds) { seed =>
       val plain = new History(Case.generated(seed), seed, Budget.Unlimited).filingOutcomes()
       val back  = (question: String) => "\\b10(0[1-9]|10)\\b".r.replaceAllIn(question, m => (2011 - m.matched.toInt).toString)
       val other = new History(Case.relabelled(seed, reversed), seed, Budget.Unlimited, canonical = back).filingOutcomes()
       plain.collectFirst { case (key, seq) if other.get(key).exists(o => o.map(o => if (isPending(o)) "pending" else o) != seq.map(state)) =>
         s"generated: seed $seed, ${key.venue} | ${key.rawTitle}: ${seq.mkString(" -> ")}, relabelled ${other(key).mkString(" -> ")}" }
-    } shouldBe empty
+    }
+    thePoint { relabelFlips shouldBe empty }
   }
 
   // P3 (identity-flips-structural-2026-10-30, property 3): a budget decides how soon, never what -- at every step of the
@@ -175,14 +177,15 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
     // production's budget binds over a country's corrections, never over these few clusters: one an apply, and none
     // (PL "Lalka" stood on its stored, unread correction past a restart, served 1001 as decided -- caught here)
     val histories = for { budget <- Seq(Budget.Tight, Budget.Spent); (label, make) <- cases; seed <- Seeds } yield (budget, label, make, seed)
-    IndependentCases.flatMap(histories) { case (budget, label, make, seed) =>
+    val exceedances = IndependentCases.flatMap(histories) { case (budget, label, make, seed) =>
       val (bounded, unbounded) = (new History(make(seed), seed, budget), new History(make(seed), seed, Budget.Unlimited))
       (0 to 30).iterator.map { step =>
         val ((event, b), (_, u)) = (bounded.outcomesAfter(step == 30), unbounded.outcomesAfter(step == 30))
         b.collectFirst { case (key, film) if !isPending(film) && u.get(key).exists(_ != film) =>
           s"$label ($budget): seed $seed, step $step ($event), ${key.venue} | ${key.rawTitle}: $film under the budget, ${u(key)} unbounded" }
       }.collectFirst { case Some(found) => found }
-    } shouldBe empty
+    }
+    thePoint { exceedances shouldBe empty }
   }
 
   "its cases" should "reach the stage's takes — agreed, filled, corrected — and the model's matches" in {

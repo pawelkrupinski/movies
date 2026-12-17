@@ -202,19 +202,23 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   it should "decide again once TMDB answers the take's record it could not read, though no family answer was filed" in {
     // UK Chichester's "The Ties That Bind Us" (identity-slice --drift, recording 573): read while the model's own record was
     // a gap, the correction found nothing, was kept as final and stood after the record was filed — until a deploy
-    assertCorrectedOnceAnswered(answered => services.identity.WithheldLookups.withholding(table()) {
-      case Question.FilmRecord(id) => id == TmdbId(1001) && !answered()
-      case _                       => false
-    })
+    thePoint {
+      assertCorrectedOnceAnswered(answered => services.identity.WithheldLookups.withholding(table()) {
+        case Question.FilmRecord(id) => id == TmdbId(1001) && !answered()
+        case _                       => false
+      })
+    }
   }
 
   it should "decide again once TMDB answers the title searches whose films a venue poster is read against" in {
     // the same, the record answered but the searches not: no candidate to read the venue poster against, so no veto —
     // the take stood as the model's, kept as final (the 2026-10-22 seed-2 replay of "The Ties That Bind Us")
-    assertCorrectedOnceAnswered(answered => services.identity.WithheldLookups.withholding(table()) {
-      case Question.Candidate(_) => !answered()
-      case _                     => false
-    })
+    thePoint {
+      assertCorrectedOnceAnswered(answered => services.identity.WithheldLookups.withholding(table()) {
+        case Question.Candidate(_) => !answered()
+        case _                     => false
+      })
+    }
   }
 
   it should "be trusted as stored after a restart, reading no answer, and read at its first apply whatever the budget" in {
@@ -248,9 +252,11 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val s = stageOf(takingHas, table(), verdicts, changes = since => Some(if (since < 1) searched.map(_.filing) else Set.empty), posters = hasPoster, tmdb = Some(now))
     decided(s, version = 1)
     val receipt = verdicts.all().flatMap(_.reads).toMap
-    searched.foreach { case read @ Dependency.Lookup(_, _, Question.Candidate(query)) =>
-      receipt.get(read) shouldBe Some(Dependency.digest(now.candidates(query)))
-    case _ => () }
+    thePoint {
+      searched.foreach { case read @ Dependency.Lookup(_, _, Question.Candidate(query)) =>
+        receipt.get(read) shouldBe Some(Dependency.digest(now.candidates(query)))
+      case _ => () }
+    }
   }
 
   /** A restart over `verdicts`: a new index of what each search read ([[SearchFilings]]), and a stage trusting the
@@ -603,9 +609,11 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
       alternatives = Seq("NT Live: Hamlet"), released = Some(java.time.LocalDate.parse("2015-10-15")))
     val abeysekera  = FilmTable.F(1507580, "National Theatre Live: Hamlet", 2026, "Robert Hastie", 178,
       alternatives = Seq("NT Live: Hamlet"), released = Some(java.time.LocalDate.parse("2026-01-22")))
-    relayTake(title = "NT Live: Hamlet", on = Seq("2026-11-24", "2026-11-28", "2026-12-02"), records = Seq(cumberbatch, abeysekera),
-      film = cumberbatch.id, director = None, year = Some(2015), page = Some("https://www.flicks.us/movie/nt-live-hamlet/")).basis shouldBe
-      ResolverDecision.Basis.Withdrawn
+    thePoint {
+      relayTake(title = "NT Live: Hamlet", on = Seq("2026-11-24", "2026-11-28", "2026-12-02"), records = Seq(cumberbatch, abeysekera),
+        film = cumberbatch.id, director = None, year = Some(2015), page = Some("https://www.flicks.us/movie/nt-live-hamlet/")).basis shouldBe
+        ResolverDecision.Basis.Withdrawn
+    }
   }
 
   it should "stand where the venue's own facts, not a listings site's catalogue entry, name the record's year or director" in {
@@ -621,9 +629,11 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   "a film whose title holds a house's word" should "never be read as a superseded relay" in {
     val hitchcock = FilmTable.F(1978, "Stage Fright", 1950, "Alfred Hitchcock", 110, released = Some(java.time.LocalDate.parse("1950-02-23")))
     val gofnung   = FilmTable.F(1673983, "Stage Fright", 2026, "Dean Gofnung", 90, released = Some(java.time.LocalDate.parse("2026-04-17")))
-    relayTake(title = "Stage Fright", on = Seq("2026-11-13"), records = Seq(hitchcock, gofnung), film = hitchcock.id,
-      director = Some("Alfred Hitchcock"), year = Some(1950), page = Some("https://www.flicks.us/movie/stage-fright/")).basis shouldBe
-      ResolverDecision.Basis.OwnMatch
+    thePoint {
+      relayTake(title = "Stage Fright", on = Seq("2026-11-13"), records = Seq(hitchcock, gofnung), film = hitchcock.id,
+        director = Some("Alfred Hitchcock"), year = Some(1950), page = Some("https://www.flicks.us/movie/stage-fright/")).basis shouldBe
+        ResolverDecision.Basis.OwnMatch
+    }
   }
 
   "Correction.decide" should "withdraw on the programme alone, switch only where two kinds name one film apart from the take" in {
