@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (337)
+## Landing and CI (338)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -78,7 +78,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci-status` | One line per workflow: where CI stands for main (or a commit) | `scripts/ci-status` | skill agent-ops; 2 tools | ci_status_test.py | KEEP |
 | `scripts/ci-wait` | Wait for GitHub Actions runs, bounded -- the one way a tool or an agent waits on CI. Never a hand-written `while gh run view ... | `scripts/ci-wait` | skill CLAUDE.md, agent-ops; 9 tools | ci_wait_test.py | KEEP |
 | `scripts/ci/alert-step.sh` | Alert, not red: run a check whose failure of a given kind is a third PARTY's or a BACKLOG's | `scripts/ci/alert-step.sh` | wf decodo-probe, discover-cinemas, identity-ci-staleness +3; 1 tool | alert-step-test.sh | KEEP |
-| `scripts/ci/allow_list_rules.py` | The drift gate's `allowlists` rule: an allow-list row lands only at a check's birth, a baseline only shrinks | `python3 scripts/ci/allow_list_rules.py` | 3 tools | - | Python |
+| `scripts/ci/allow_list_rules.py` | The drift gate's `allowlists` rule: an allow-list row lands only at a check's birth, a baseline only shrinks | `python3 scripts/ci/allow_list_rules.py` | 3 tools | allow_list_rules_test.py | Python |
 | `scripts/ci/baseline_ratchet.py` | THE BASELINE RATCHET ENGINE every quality ratchet shares (js_quality_ratchet.py, py_quality_ratchet.py, the Scala | `imported` | skill CLAUDE.md; 22 tools | baseline_ratchet_test.py | Python |
 | `scripts/ci/bounded-step.sh` | A step with its own `timeout-minutes` runs as a process group this script can end | `scripts/ci/bounded-step.sh` | wf ci, country-convergence-leg, decoration-discovery +13; agentctl; skill CLAUDE.md; 4 tools | bounded_step_test.py | KEEP |
 | `scripts/ci/bounded_step.py` | Runs a workflow step's own script as a process group it can end, and reaps what a timed-out step left (scripts/ci/bounded-step.sh's logic) | `scripts/ci/bounded_step.py` | 1 tool | bounded_step_test.py | Python |
@@ -162,7 +162,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/landing_check_for_tree.py` | THE LANDING CHECK THAT ALREADY RAN THIS TREE (tool-self-tests.yml's plan, the owner, 2026-11-18): a push to main | `scripts/ci/landing_check_for_tree.py` | wf tool-self-tests | landing_check_for_tree_test.py | Python |
 | `scripts/ci/leg-verdict.sh` | Post one leg's verdict the moment that leg ends: a line in the job summary and a commit status on the run's commit, named after the leg | `scripts/ci/leg-verdict.sh` | wf country-convergence-leg; 1 tool | leg-verdict-test.sh | KEEP |
 | `scripts/ci/lint_per_file_check.py` | Whether a lint spec JUDGES EACH FILE ALONE -- the proof behind a lint-registry row's `@per-file` mark | `python3 scripts/ci/lint_per_file_check.py` | by hand | lint_per_file_check_test.py | Python |
-| `scripts/ci/lint_reads_trace.py` | What each lint spec OPENS, observed: every tracked file (and directory) it reads while it runs, against what its | `python3 scripts/ci/lint_reads_trace.py` | hook pre-push; 3 tools | lint_reads_trace_test.py | Python |
+| `scripts/ci/lint_reads_suggest.py` | WHAT A SPEC'S ROW SHOULD READ, from its observed reads (split out of lint_reads_trace.py, `--suggest`): the reads each | `imported` | 2 tools | - | Python |
+| `scripts/ci/lint_reads_trace.py` | What each lint spec OPENS, observed: every tracked file (and directory) it reads while it runs, against what its | `python3 scripts/ci/lint_reads_trace.py` | hook pre-push; 4 tools | lint_reads_trace_test.py | Python |
 | `scripts/ci/lint_registry_reads.py` | What the specs READ, against the lint registry (scripts/hooks/lint-registry.tsv) that selects them. | `python3 scripts/ci/lint_registry_reads.py` | hook lint-registry-missing, pre-push; 4 tools | lint_registry_reads_test.py | Python |
 | `scripts/ci/machine-id.sh` | Which machine this job ran on, as a log line and a metrics line (a name for machine_id.py) | `scripts/ci/machine-id.sh` | 5 tools | machine_id_test.py | KEEP |
 | `scripts/ci/machine_id.py` | Which machine this job ran on, as a log line and a metrics line | `scripts/ci/machine_id.py` | 1 tool | machine_id_test.py | Python |
@@ -224,7 +225,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/admission.py` | The decision, pure: which runners a tick starts and stops (decide), over one tick's admission ledger -- what memory, | `imported` | skill agent-ops; 12 tools | - | Python |
 | `scripts/ci/runner_scheduling/charges.py` | What admission charges, pure: bitcashier's saturation and its reserve, the memory and cores free for a class, and | `imported` | skill CLAUDE.md; 7 tools | - | Python |
 | `scripts/ci/runner_scheduling/github.py` | GitHub's REST API for the scheduler: the repository's queued jobs, read with a GitHub App's installation token and | `imported` | wf alert-backtest, android, archive-recording +45; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 190 tools | - | Python |
-| `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-convergence-leg, country-fixture-artifact +11; hook pre-push; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 112 tools | - | Python |
+| `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-convergence-leg, country-fixture-artifact +11; hook pre-push; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 113 tools | - | Python |
 | `scripts/ci/runner_scheduling/jobs.py` | The queue, pure: the jobs-API's queued jobs as each class's demand and each lane's queued jobs (oldest first, with | `imported` | wf alert-backtest, android, archive-recording +45; skill CLAUDE.md, agent-ops; 100 tools | - | Python |
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 43 tools | - | Python |
 | `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 236 tools | - | Python |
@@ -993,7 +994,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/seams/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | wf main | - | Python |
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
 | `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md; 88 tools | tool_git_test.py | Python |
-| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 145 tools | tool_process_test.py | Python |
+| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 146 tools | tool_process_test.py | Python |
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 16 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/temp_trees.py` | TEMPORARY WORKTREES a killed tool leaves behind, and the sweep that removes them at the next start (the pre-push hook's | `imported` | 2 tools | temp_trees_test.py | Python |
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 12 tools | tool_dispatch_test.py | Python |
