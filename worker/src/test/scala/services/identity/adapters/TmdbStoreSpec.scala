@@ -172,7 +172,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  // What the rating schedule holds a still-unrated film's premiere week by (`PremiereRatingWatch`).
+  // What the rating schedule holds a film's premiere weeks by (`PremiereRatingWatch`).
   it should "answer each recorded film's release date, and none for a film it holds no record of" in {
     val w = new World
     w.filedFilm()

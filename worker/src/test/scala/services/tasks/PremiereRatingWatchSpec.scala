@@ -7,12 +7,12 @@ import services.cadence.InMemoryRatingCadenceStore
 import models.FreshnessKind
 import services.movies.{InMemoryMovieRepository, ListingSeed, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.ThePoint.thePoint
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import scala.concurrent.duration._
 
 class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
-
 
   // "Jak żyć, żeby nie zwariować": PL release 2026-10-23, no Filmweb rating yet.
   private val Zwariowac = TmdbId(1489938)
@@ -36,10 +36,11 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     cache
   }
 
-  "PremiereRatingWatch" should "flag a still-unrated source of a film the day before its release" in {
-    val w = watch(at("2026-10-22T09:00:00Z"))
-    w.awaitingFirstRating(FwKey) shouldBe true
-    w.awaitingFirstRating(RtKey) shouldBe true
+  private val Fast = Some(services.cadence.RatingCadence.PremiereInterval)
+
+  "PremiereRatingWatch" should "hold every source of a film ten days before its release to the premiere interval, rated or not" in {
+    val w = watch(at("2026-10-13T09:00:00Z"))
+    thePoint { Seq(FwKey, RtKey, ImdbKey).map(w.capFor) shouldBe Seq(Fast, Fast, Fast) }
   }
 
   // Every reaper tick and handler pickup asks: one rebuild (the release dates are a Mongo read) once the set is stale,
@@ -55,12 +56,12 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
       if (reads.incrementAndGet() > 1) { entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) }
       Map(Zwariowac -> Release).view.filterKeys(ids.toSet).toMap
     }, Country.default, clock)
-    w.awaitingFirstRating(FwKey) shouldBe true                           // the first build
+    w.capFor(FwKey) shouldBe Fast                                        // the first build
     clock.advance(java.time.Duration.ofDays(1))                          // stale, and a new day: the dates are read again
-    val rebuilding = java.util.concurrent.CompletableFuture.runAsync(() => { w.awaitingFirstRating(FwKey); () })
+    val rebuilding = java.util.concurrent.CompletableFuture.runAsync(() => { w.capFor(FwKey); () })
     try {
       entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
-      _root_.tools.Answered.at("an ask while another rebuilds")(w.awaitingFirstRating(FwKey)) shouldBe true
+      thePoint { _root_.tools.Answered.at("an ask while another rebuilds")(w.capFor(FwKey)) shouldBe Fast }
     } finally { opened.countDown(); rebuilding.get(bound, java.util.concurrent.TimeUnit.MILLISECONDS); () }
   }
 
@@ -72,50 +73,54 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
       if (reads.incrementAndGet() > 1) throw new java.io.IOException("mongo down")
       Map(Zwariowac -> Release).view.filterKeys(ids.toSet).toMap
     }, Country.default, clock)
-    w.awaitingFirstRating(FwKey) shouldBe true                            // the first build
+    w.capFor(FwKey) shouldBe Fast                                         // the first build
     clock.advance(java.time.Duration.ofDays(1))                           // stale, and a new day: the dates are read again, and fail
-    w.awaitingFirstRating(FwKey) shouldBe true                            // the last set stands
-    w.awaitingFirstRating(FwKey) shouldBe true
-    reads.get() shouldBe 2                                                // the failed rebuild was not retried at every ask
+    w.capFor(FwKey) shouldBe Fast                                         // the last set stands
+    w.capFor(FwKey) shouldBe Fast
+    thePoint { reads.get() shouldBe 2 }                                   // the failed rebuild was not retried at every ask
   }
 
-  it should "leave alone a source that already has a rating" in {
-    watch(at("2026-10-23T09:00:00Z")).awaitingFirstRating(ImdbKey) shouldBe false
+  // "Avengers: Doomsday": its RT score landed on its release day and the source left the watch at once, so a 51% stood
+  // for 64h while RT fell to 44% (the owner, 2026-12-17). A rated source is held like an unrated one.
+  it should "hold a source that already has a rating in the opening week" in {
+    thePoint { watch(at("2026-10-24T09:00:00Z")).capFor(ImdbKey) shouldBe Fast }
   }
 
-  it should "flag nothing two days before the release or eight days after it" in {
-    watch(at("2026-10-21T09:00:00Z")).awaitingFirstRating(FwKey) shouldBe false
-    watch(at("2026-10-30T20:00:00Z")).awaitingFirstRating(FwKey) shouldBe true
-    watch(at("2026-10-31T09:00:00Z")).awaitingFirstRating(FwKey) shouldBe false
+  it should "hold a film to the settling interval after its opening week, and leave it alone outside the window" in {
+    thePoint {
+      Seq("2026-10-08T09:00:00Z", "2026-10-09T09:00:00Z", "2026-10-30T20:00:00Z", "2026-10-31T09:00:00Z", "2026-11-13T09:00:00Z",
+        "2026-11-14T09:00:00Z").map(t => watch(at(t)).capFor(FwKey)) shouldBe
+        Seq(None, Fast, Fast, Some(services.cadence.RatingCadence.SettlingInterval), Some(services.cadence.RatingCadence.SettlingInterval), None)
+    }
   }
 
-  it should "flag nothing for a film with no known release date" in {
-    watch(at("2026-10-23T09:00:00Z"), releases = Map.empty).awaitingFirstRating(FwKey) shouldBe false
+  it should "hold nothing for a film with no known release date" in {
+    thePoint { watch(at("2026-10-23T09:00:00Z"), releases = Map.empty).capFor(FwKey) shouldBe None }
   }
 
-  it should "never flag a source the country does not refresh (Filmweb outside Poland)" in {
+  it should "never hold a source the country does not refresh (Filmweb outside Poland)" in {
     val uk = Country.all.find(!_.filmwebEnabled).get
-    watch(at("2026-10-23T09:00:00Z"), country = uk).awaitingFirstRating(FwKey) shouldBe false
+    thePoint { watch(at("2026-10-23T09:00:00Z"), country = uk).capFor(FwKey) shouldBe None }
   }
 
-  // The schedule the reaper and every rating handler share: a quiet unrated film had backed
-  // off to 32h, so a refresh early on its premiere day kept it waiting into the next.
-  "RatingSchedule.dueWindow" should "make a backed-off, still-unrated film due again within the premiere interval" in {
+  // The schedule the reaper and every rating handler share: a quiet film had backed off to 32h,
+  // so a refresh early on its premiere day kept it waiting into the next.
+  "RatingSchedule.dueWindow" should "make a backed-off film due again within the premiere interval, rated or not" in {
     val cadence = new InMemoryRatingCadenceStore
     val checked = Instant.parse("2026-10-17T04:00:00Z")
-    (0 until 12).foldLeft(checked)((t, _) => { cadence.record(FwKey, None, t); t.plusSeconds(8 * 3600) })
+    (0 until 12).foldLeft(checked)((t, _) => { cadence.record(ImdbKey, None, t); t.plusSeconds(8 * 3600) })
     val last = Instant.parse("2026-10-23T04:00:00Z")
-    services.cadence.RatingCadence.intervalFor(cadence.statsFor(FwKey)) shouldBe 32.hours
+    services.cadence.RatingCadence.intervalFor(cadence.statsFor(ImdbKey)) shouldBe 32.hours
 
     // Around the premiere: due again once the 4h premiere interval has run.
-    val premiere = RatingSchedule.dueWindow(cadence, watch(at("2026-10-23T09:00:00Z")).awaitingFirstRating)
-    premiere.isDue(FwKey, Some(last), last.plusSeconds(4 * 3600)) shouldBe true
+    val premiere = RatingSchedule.dueWindow(cadence, watch(at("2026-10-23T09:00:00Z")).capFor)
+    premiere.isDue(ImdbKey, Some(last), last.plusSeconds(4 * 3600)) shouldBe true
     // Past the window: the plain 32h cadence, boundary for boundary.
-    val after = RatingSchedule.dueWindow(cadence, watch(at("2026-10-31T09:00:00Z")).awaitingFirstRating)
+    val after = RatingSchedule.dueWindow(cadence, watch(at("2026-11-20T09:00:00Z")).capFor)
     val plain = new DueWindow(32.hours)
     (1 to 40).map(h => last.plusSeconds(h * 3600L)).foreach { t =>
-      after.isDue(FwKey, Some(last), t) shouldBe plain.isDue(FwKey, Some(last), t)
+      after.isDue(ImdbKey, Some(last), t) shouldBe plain.isDue(ImdbKey, Some(last), t)
     }
-    (1 to 40).exists(h => !after.isDue(FwKey, Some(last), last.plusSeconds(h * 3600L))) shouldBe true
+    thePoint { (1 to 40).exists(h => !after.isDue(ImdbKey, Some(last), last.plusSeconds(h * 3600L))) shouldBe true }
   }
 }

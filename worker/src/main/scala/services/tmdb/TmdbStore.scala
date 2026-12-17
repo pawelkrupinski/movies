@@ -295,7 +295,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
   /** What answers read, for a caller that keeps it decoded ([[TmdbDocuments.answersReadThrough]]). */
   def answersReadThrough(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = docs.answersReadThrough(kind, ids)
   /** The release date each of `ids`' records holds (TMDB's `release_date`), for those that hold one: the
-   *  day the rating schedule watches a still-unrated film around ([[services.tasks.PremiereRatingWatch]]). */
+   *  day the rating schedule holds a film's ratings near ([[services.tasks.PremiereRatingWatch]]). */
   def releasedOn(ids: Seq[TmdbId]): Map[TmdbId, java.time.LocalDate] =
     docs.answers(TmdbKind.Film, ids.map(_.toString)).flatMap { case (id, d) =>
       Option(d.get("record")).flatMap(IdentityAnswerBson.filmOf).flatMap(_.released).map(TmdbId(id.toInt) -> _)

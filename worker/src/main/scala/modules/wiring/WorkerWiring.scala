@@ -184,13 +184,13 @@ class WorkerWiring(
         "DetailEnrich must carry a TTL: it is the detail refresh window the reaper, the handler " +
           "and CachingDetailFetch's TTL are all defined against.")))
   // The rating DueWindow resolves each key's period from its cadence stats instead
-  // of a flat 4h (see RatingsWiring), capped while a film around its release still
-  // awaits a site's first rating (`PremiereRatingWatch`); the reaper + every handler
+  // of a flat 4h (see RatingsWiring), capped while a film is near its release
+  // (`PremiereRatingWatch`); the reaper + every handler
   // share this one instance so their due definitions agree.
   lazy val premiereRatingWatch = new services.tasks.PremiereRatingWatch(
     movieCache, ids => identityTmdbStore.releasedOn(ids), country, clock)
   val ratingDueWindow: DueWindow =
-    services.tasks.RatingSchedule.dueWindow(ratingCadenceStore, key => premiereRatingWatch.awaitingFirstRating(key))
+    services.tasks.RatingSchedule.dueWindow(ratingCadenceStore, key => premiereRatingWatch.capFor(key))
 
   // Subscribe BEFORE start() so the bus's first events reach their handlers. Ratings are
   // NOT enqueued off any event — the EnrichmentReaper is the sole rating-enqueue path
