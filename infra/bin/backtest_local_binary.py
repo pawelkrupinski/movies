@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import hashlib
 import os
+import pathlib
 import io
 import platform
 import sys
 import tarfile
 from typing import Dict, Optional
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http, HttpFailed  # noqa: E402

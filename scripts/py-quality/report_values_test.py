@@ -12,7 +12,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pyright  # noqa: E402
 import report  # noqa: E402
 import py_quality_ratchet  # noqa: E402
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from seams.tool_files import Files  # noqa: E402
 
 DEBT, OTHER = py_quality_ratchet.DEBT, py_quality_ratchet.OTHER

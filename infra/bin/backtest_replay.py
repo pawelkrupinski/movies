@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import subprocess
 import sys
 from types import TracebackType
 from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Set, Type
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from processes import machine  # noqa: E402
 from mongo.port_probe import free_port  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
