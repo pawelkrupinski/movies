@@ -23,7 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
-from typing import Dict, List, Mapping, Sequence, TextIO
+from typing import Dict, List, Mapping, Protocol, Sequence
 import ci_machine  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,15 +46,38 @@ IT = (
 SCOPES = {"unit": UNIT, "it": IT, "all": UNIT + IT}
 
 
-def missing(harnesses: Sequence[str]) -> List[str]:
+class Host(Protocol):
+    """What a stress run asks of the checkout and of sbt: `SbtHost` answers from the machine, a unit test's from a table."""
+
+    def declares(self, directory: str, pattern: str) -> bool: ...
+
+    def reset(self) -> None: ...
+
+    def run_sbt(self, command: str) -> bool: ...
+
+    def log_tail(self) -> str: ...
+
+    def failed_tests(self) -> List[str]: ...
+
+    def append_failures(self, rows: str) -> None: ...
+
+    def keep_reports(self, number: int) -> None: ...
+
+    def failures(self) -> List[str]: ...
+
+    def shutdown(self) -> None: ...
+
+    def append_summary(self, path: str, text: str) -> None: ...
+
+
+def missing(harnesses: Sequence[str], host: Host) -> List[str]:
     """An error for every listed class that is not where its line says."""
     errors: List[str] = []
     for line in harnesses:
         target, cls = line.split()
         module, config = target.split("/", 1)
         directory = f"{module}/src/it" if config == "IntegrationTest" else f"{module}/src/test"
-        pattern = "class " + cls.rsplit(".", 1)[-1]
-        if subprocess.run(["git", "grep", "-qw", "-e", pattern, "--", directory]).returncode != 0:
+        if not host.declares(directory, "class " + cls.rsplit(".", 1)[-1]):
             errors.append(f"::error::stress-races.sh lists {cls} under {target}, but no such class is in {directory}")
     return errors
 
@@ -68,28 +91,69 @@ def commands(harnesses: Sequence[str]) -> List[str]:
     return [f"{target}/testOnly {' '.join(by_target[target])}" for target in sorted(by_target)]
 
 
-def failed_tests() -> List[str]:
-    done = subprocess.run([sys.executable, os.path.join(HERE, "junit_failures.py"), *REPORTS], stdout=subprocess.PIPE,
-                          text=True)
-    return done.stdout.splitlines()
+class SbtHost:
+    """The checkout and `sbt --client` (the leaf: each call one effect, no decision beyond a status)."""
 
+    def declares(self, directory: str, pattern: str) -> bool:
+        return subprocess.run(["git", "grep", "-qw", "-e", pattern, "--", directory]).returncode == 0
 
-def iteration(number: int, total: int, runs: Sequence[str], failures: TextIO) -> bool:
-    """Every command once; on a failure its log's tail, the failed tests and the reports kept. True when it passed."""
-    passed = True
-    log = os.path.join(OUT, "iteration.log")
-    for command in runs:
-        with open(log, "w") as sink:
-            ok = subprocess.run(["sbt", "--client", command], stdout=sink, stderr=subprocess.STDOUT).returncode == 0
-        if not ok:
-            passed = False
-            with open(log, errors="replace") as f:
-                sys.stdout.write("".join(f.readlines()[-60:]))
-    if not passed:
-        failures.write("".join(f"{number}\t{test}\n" for test in failed_tests()))
-        failures.flush()
+    def reset(self) -> None:
+        for stale in (OUT, *REPORTS):
+            shutil.rmtree(stale, ignore_errors=True)
+        os.makedirs(OUT)
+        ci_machine.write_text(self.failures_path(), "")
+
+    def run_sbt(self, command: str) -> bool:
+        with open(self.log_path(), "w") as sink:
+            return subprocess.run(["sbt", "--client", command], stdout=sink, stderr=subprocess.STDOUT).returncode == 0
+
+    def log_path(self) -> str:
+        return os.path.join(OUT, "iteration.log")
+
+    def log_tail(self) -> str:
+        with open(self.log_path(), errors="replace") as f:
+            return "".join(f.readlines()[-60:])
+
+    def failed_tests(self) -> List[str]:
+        done = subprocess.run([sys.executable, os.path.join(HERE, "junit_failures.py"), *REPORTS],
+                              stdout=subprocess.PIPE, text=True)
+        return done.stdout.splitlines()
+
+    def append_failures(self, rows: str) -> None:
+        ci_machine.append_text(self.failures_path(), rows)
+
+    def keep_reports(self, number: int) -> None:
         if os.path.isdir("target/test-reports"):
             shutil.copytree("target/test-reports", os.path.join(OUT, f"iteration-{number}"), dirs_exist_ok=True)
+
+    def failures_path(self) -> str:
+        return os.path.join(OUT, "failures.tsv")
+
+    def failures(self) -> List[str]:
+        return ci_machine.read_text(self.failures_path()).splitlines()
+
+    def shutdown(self) -> None:
+        subprocess.run(["sbt", "--client", "shutdown"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def append_summary(self, path: str, text: str) -> None:
+        ci_machine.append_text(path, text)
+
+
+def failure_rows(number: int, tests: Sequence[str]) -> str:
+    """failures.tsv's lines for iteration `number`: its failed tests, a line each."""
+    return "".join(f"{number}\t{test}\n" for test in tests)
+
+
+def iteration(number: int, total: int, runs: Sequence[str], host: Host) -> bool:
+    """Every command once; on a failure its log's tail, the failed tests and the reports kept. True when it passed."""
+    passed = True
+    for command in runs:
+        if not host.run_sbt(command):
+            passed = False
+            sys.stdout.write(host.log_tail())
+    if not passed:
+        host.append_failures(failure_rows(number, host.failed_tests()))
+        host.keep_reports(number)
     print(f"iteration {number}/{total}: {'ok' if passed else 'FAILED'}", flush=True)
     return passed
 
@@ -105,27 +169,20 @@ def summary(iterations: int, scope: str, failed: int, failures: List[str]) -> st
     return "\n".join(lines) + "\n"
 
 
-def stress(iterations: int, scope: str, env: Mapping[str, str]) -> int:
+def stress(iterations: int, scope: str, env: Mapping[str, str], host: Host) -> int:
     harnesses = SCOPES[scope]
-    errors = missing(harnesses)
+    errors = missing(harnesses, host)
     if errors:
         print("\n".join(errors), flush=True)
         return 1
     runs = commands(harnesses)
-    for stale in (OUT, *REPORTS):
-        shutil.rmtree(stale, ignore_errors=True)
-    os.makedirs(OUT)
-    failed = 0
-    with open(os.path.join(OUT, "failures.tsv"), "w") as failures:
-        for number in range(1, iterations + 1):
-            failed += 0 if iteration(number, iterations, runs, failures) else 1
-    subprocess.run(["sbt", "--client", "shutdown"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    with open(os.path.join(OUT, "failures.tsv")) as f:
-        text = summary(iterations, scope, failed, f.read().splitlines())
+    host.reset()
+    failed = sum(0 if iteration(number, iterations, runs, host) else 1 for number in range(1, iterations + 1))
+    host.shutdown()
+    text = summary(iterations, scope, failed, host.failures())
     sys.stdout.write(text)
     if env.get("GITHUB_STEP_SUMMARY"):
-        with open(env["GITHUB_STEP_SUMMARY"], "a") as f:
-            f.write(text)
+        host.append_summary(env["GITHUB_STEP_SUMMARY"], text)
     return 0 if failed == 0 else 1
 
 
@@ -144,7 +201,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     if top.returncode != 0:
         return 1
     os.chdir(top.stdout.strip())
-    return stress(int(argv[0]), scope, env)
+    return stress(int(argv[0]), scope, env, SbtHost())
 
 
 if __name__ == "__main__":

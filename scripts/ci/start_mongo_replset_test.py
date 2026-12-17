@@ -237,7 +237,7 @@ class StarterLogTest(unittest.TestCase):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import start_mongo_replset  # noqa: E402
         env = {"MONGO_NATIVE_HOME": "/nonexistent", "PATH": os.environ.get("PATH", "")}
-        return start_mongo_replset.Starter(env, lambda: 0.0, lambda _seconds: None)
+        return start_mongo_replset.Starter(env, lambda: 0.0, lambda _seconds: None, start_mongo_replset.ShellHost())
 
     def test_the_default_log_is_in_a_private_directory_made_per_run(self) -> None:
         first, second = self.starter().log, self.starter().log  # type: ignore[attr-defined]
@@ -245,6 +245,108 @@ class StarterLogTest(unittest.TestCase):
         self.assertNotEqual("/tmp/mongod.log", first)
         self.assertNotEqual(os.path.dirname(first), os.path.dirname(second))
         self.assertEqual(0o700, os.stat(os.path.dirname(first)).st_mode & 0o777)
+
+class FakeHost:
+    """start_mongo_replset.Host over tables: the commands it was asked to run and the statuses it answers them with."""
+
+    def __init__(self, statuses: "Optional[dict[str, int]]" = None, inspect: str = "", pings: "tuple[bool, ...]" = (True,),
+                 made: bool = True, writable: bool = True) -> None:
+        self.statuses = statuses or {}
+        self.inspect = inspect
+        self.pings = list(pings)
+        self.made = made
+        self.is_writable = writable
+        self.ran: List[str] = []
+        self.written: "dict[str, str]" = {}
+        self.removed: List[str] = []
+        self.shown: List[str] = []
+
+    def pinned_image(self, env: "dict[str, str]", *args: str) -> Optional[str]:
+        return "sha-tag"
+
+    def output(self, argv: "List[str]", env: "dict[str, str]", stderr: Optional[int] = None) -> "subprocess.CompletedProcess[str]":
+        self.shown.append(" ".join(argv))
+        if argv[:2] == ["docker", "inspect"]:
+            return subprocess.CompletedProcess(argv, 0 if self.inspect else 1, self.inspect, "")
+        return subprocess.CompletedProcess(argv, 0, '{"s":"F","msg":"boom"}\n', "")
+
+    def mongosh(self, env: "dict[str, str]", script: str, stdout: Optional[int] = None, stderr: Optional[int] = None) -> "subprocess.CompletedProcess[str]":
+        self.ran.append("mongosh " + script)
+        if script.startswith("db.runCommand"):
+            up = self.pings.pop(0) if len(self.pings) > 1 else self.pings[0]
+            return subprocess.CompletedProcess([], 0 if up else 1, "", "")
+        return subprocess.CompletedProcess([], 0, "1\n", "")
+
+    def run(self, argv: "List[str]", env: "dict[str, str]", quiet: bool = False) -> int:
+        self.ran.append(" ".join(argv))
+        return self.statuses.get(argv[0] if argv[0] != "sudo" else argv[1], 0)
+
+    def default_log(self) -> str:
+        return "/log"
+
+    def executable(self, path: str) -> bool:
+        return False
+
+    def remove(self, path: str) -> None:
+        self.removed.append(path)
+
+    def write(self, path: str, text: str) -> None:
+        self.written[path] = text
+
+    def make_directory(self, path: str, env: "dict[str, str]") -> bool:
+        return self.made
+
+    def writable(self, path: str) -> bool:
+        return self.is_writable
+
+    def owner(self) -> "tuple[int, int]":
+        return 5, 6
+
+    def raise_open_files(self) -> None:
+        self.ran.append("raise-open-files")
+
+
+class StarterDecisions(unittest.TestCase):
+    def starter(self, host: FakeHost, ticks: "tuple[float, ...]" = (0.0,), **env: str) -> object:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import start_mongo_replset
+        times = list(ticks)
+        clock = lambda: times.pop(0) if len(times) > 1 else times[0]  # noqa: E731
+        return start_mongo_replset.Starter({"MONGO_NO_NATIVE": "1", "MONGO_START_TIMEOUT_SECONDS": "10", **env}, clock,
+                                           lambda _seconds: None, host)
+
+    def test_a_started_container_is_waited_for_initiated_once_and_waited_for_primary(self) -> None:
+        host = FakeHost(pings=(False, True))
+        self.assertEqual(0, self.starter(host, PINNED_IMAGE="img").start(["--x"]))  # type: ignore[attr-defined]
+        self.assertEqual("docker run -d --name mongo --network host img --replSet rs0 --x", host.ran[0])
+        self.assertEqual(1, len([c for c in host.ran if "rs.initiate" in c]))
+
+    def test_a_ping_that_never_answers_gives_up_at_the_deadline(self) -> None:
+        host = FakeHost(pings=(False,), inspect="true 0")
+        starter = self.starter(host, ticks=(0.0, 0.0, 11.0), PINNED_IMAGE="img")
+        self.assertEqual(1, starter.start([]))  # type: ignore[attr-defined]
+        self.assertEqual(0, len([c for c in host.ran if "rs.initiate" in c]))
+
+    def test_an_exited_container_stops_the_wait_before_the_deadline(self) -> None:
+        host = FakeHost(pings=(False,), inspect="false 14")
+        self.assertEqual(1, self.starter(host, PINNED_IMAGE="img").start([]))  # type: ignore[attr-defined]
+
+    def test_a_data_directory_not_ours_is_chowned_and_a_failed_chown_fails_the_start(self) -> None:
+        host = FakeHost(writable=False, statuses={"chown": 1})
+        self.assertFalse(self.starter(host).data_directory("/data/db"))  # type: ignore[attr-defined]
+        self.assertIn("sudo chown 5:6 /data/db", host.ran)
+
+    def test_a_tmpfs_that_will_not_mount_leaves_the_directory_usable(self) -> None:
+        host = FakeHost(statuses={"mount": 1})
+        self.assertTrue(self.starter(host, MONGO_TMPFS="2g").data_directory("/data/db"))  # type: ignore[attr-defined]
+        self.assertIn("sudo mount -t tmpfs -o size=2g,uid=5,gid=6,mode=0700 tmpfs /data/db", host.ran)
+        self.assertEqual("raise-open-files", host.ran[-1])
+
+    def test_starting_removes_the_old_marker_first(self) -> None:
+        host = FakeHost()
+        self.starter(host, PINNED_IMAGE="img", MONGO_NATIVE_MARKER="/m").start([])  # type: ignore[attr-defined]
+        self.assertEqual(["/m"], host.removed)
+
 
 if __name__ == "__main__":
     unittest.main()

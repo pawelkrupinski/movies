@@ -11,7 +11,7 @@ import os
 import stat
 import sys
 import unittest
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -154,17 +154,105 @@ class WaitForMongoTunnelTest(cli_harness.ToolCase):
 class TunnelLogTest(unittest.TestCase):
     """With no TUNNEL_LOG the log is made per run under a private (0700) directory, never a fixed /tmp name."""
 
-    def tunnel(self) -> object:
+    def tunnel(self) -> str:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
         import wait_for_mongo_tunnel  # noqa: E402
-        return wait_for_mongo_tunnel.Tunnel("27999", {"RUNNER_TEMP": "/nonexistent"})
+        return wait_for_mongo_tunnel.default_log({"RUNNER_TEMP": "/nonexistent"})
 
     def test_the_default_log_is_in_a_private_directory_made_per_run(self) -> None:
-        first, second = self.tunnel().log, self.tunnel().log  # type: ignore[attr-defined]
+        first, second = self.tunnel(), self.tunnel()
         self.addCleanup(lambda: [os.rmdir(os.path.dirname(p)) for p in (first, second)])
         self.assertNotEqual("/tmp/mongo-tunnel.log", first)
         self.assertNotEqual(os.path.dirname(first), os.path.dirname(second))
         self.assertEqual(0o700, os.stat(os.path.dirname(first)).st_mode & 0o777)
+
+class FakeHost:
+    """wait_for_mongo_tunnel.Host over tables: the credential's answer, whether socat is there, which probes answer."""
+
+    def __init__(self, credential: "tuple[int, str]" = (0, "reader:s3cret\n"), socat: "tuple[bool, ...]" = (True,),
+                 answers: "tuple[bool, ...]" = (True,)) -> None:
+        self.credential_answer = credential
+        self.socat = list(socat)
+        self.probe_answers = list(answers)
+        self.events: List[str] = []
+        self.files: Dict[str, str] = {}
+        self.appended: List[str] = []
+
+    def private_file(self, path: str, text: str) -> None:
+        self.files[path] = text
+
+    def credential(self, argv: "Sequence[str]") -> "tuple[int, str]":
+        self.events.append("credential")
+        return self.credential_answer
+
+    def has_socat(self) -> bool:
+        return self.socat.pop(0) if len(self.socat) > 1 else self.socat[0]
+
+    def wait_for_socat_install(self) -> None:
+        self.events.append("wait-install")
+
+    def install_socat(self) -> None:
+        self.events.append("install")
+
+    def write_script(self, path: str, text: str) -> None:
+        self.files[path] = text
+
+    def detach(self, script: str) -> None:
+        self.events.append("detach")
+
+    def answers(self, port: str) -> bool:
+        return self.probe_answers.pop(0) if len(self.probe_answers) > 1 else self.probe_answers[0]
+
+    def sleep(self, seconds: float) -> None:
+        self.events.append("sleep")
+
+    def append_line(self, path: str, line: str) -> None:
+        self.appended.append(line)
+
+    def tail(self, path: str) -> str:
+        return "the log tail\n"
+
+
+class TunnelDecisions(unittest.TestCase):
+    ENV = {"RUNNER_TEMP": "/t", "MONGO_CI_SSH_KEY": "KEY", "MONGO_CI_SSH_HOST_KEY": "HOST", "TUNNEL_ATTEMPTS": "1",
+           "TUNNEL_PROBE_TRIES": "3", "GITHUB_ENV": "/t/env"}
+
+    def tunnel(self, host: FakeHost, env: "Optional[Dict[str, str]]" = None) -> object:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import wait_for_mongo_tunnel
+        return wait_for_mongo_tunnel.Tunnel("27999", env or self.ENV, "/t/log", host)
+
+    def test_a_ready_tunnel_exports_the_uri_after_the_supervisor_is_detached(self) -> None:
+        host = FakeHost()
+        self.assertEqual(0, self.tunnel(host).open())  # type: ignore[attr-defined]
+        self.assertEqual(["credential", "detach"], host.events)
+        self.assertEqual({"/t/mongo-ci-read.key": "KEY", "/t/mongo-ci-read.known_hosts": "HOST"},
+                         {k: v for k, v in host.files.items() if k.endswith((".key", ".known_hosts"))})
+        self.assertTrue(host.files["/t/mongo-relay.sh"].rstrip().endswith("connect"))
+        self.assertEqual(1, len(host.appended))
+        self.assertTrue(host.appended[0].startswith("KINOWO_CONVERGENCE_SCRAPES_URI=mongodb://reader:s3cret@"))
+
+    def test_an_empty_credential_stops_before_socat_or_a_supervisor(self) -> None:
+        host = FakeHost(credential=(0, "\n"))
+        self.assertEqual(1, self.tunnel(host).open())  # type: ignore[attr-defined]
+        self.assertEqual(["credential"], host.events)
+
+    def test_a_missing_socat_waits_for_the_background_install_then_installs_it(self) -> None:
+        host = FakeHost(socat=(False, False, True))
+        self.tunnel(host).open()  # type: ignore[attr-defined]
+        self.assertEqual(["credential", "wait-install", "install", "detach"], host.events)
+
+    def test_socat_arriving_during_the_wait_is_not_installed_again(self) -> None:
+        host = FakeHost(socat=(False, True))
+        self.tunnel(host).open()  # type: ignore[attr-defined]
+        self.assertEqual(["credential", "wait-install", "detach"], host.events)
+
+    def test_a_probe_that_never_answers_sleeps_between_tries_and_exports_nothing(self) -> None:
+        host = FakeHost(answers=(False,))
+        self.assertEqual(1, self.tunnel(host).open())  # type: ignore[attr-defined]
+        self.assertEqual(["credential", "detach", "sleep", "sleep"], host.events)
+        self.assertEqual([], host.appended)
+
 
 if __name__ == "__main__":
     unittest.main()

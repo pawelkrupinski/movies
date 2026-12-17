@@ -156,5 +156,79 @@ class StressRacesTest(cli_harness.ToolCase):
         self.assertFalse(os.path.exists(self.path("checkout/target/stress-races/iteration-9")))
 
 
+class InMemoryHost:
+    """stress_races.Host over tables: which classes are declared, which sbt calls fail, what the reports say failed."""
+
+    def __init__(self, declared: bool = True, failing: "tuple[int, ...]" = (), failed_tests: "tuple[str, ...]" = ()) -> None:
+        self.declared = declared
+        self.failing = failing
+        self.failing_tests = failed_tests
+        self.kept: List[int] = []
+        self.calls: List[str] = []
+        self.recorded: List[str] = []
+        self.appended: List[str] = []
+        self.was_reset = False
+        self.was_shut_down = False
+
+    def declares(self, directory: str, pattern: str) -> bool:
+        return self.declared
+
+    def reset(self) -> None:
+        self.was_reset = True
+
+    def run_sbt(self, command: str) -> bool:
+        self.calls.append(command)
+        return len(self.calls) not in self.failing
+
+    def log_tail(self) -> str:
+        return "the tail\n"
+
+    def failed_tests(self) -> List[str]:
+        return list(self.failing_tests)
+
+    def append_failures(self, rows: str) -> None:
+        self.recorded += rows.splitlines()
+
+    def keep_reports(self, number: int) -> None:
+        self.kept.append(number)
+
+    def failures(self) -> List[str]:
+        return self.recorded
+
+    def shutdown(self) -> None:
+        self.was_shut_down = True
+
+    def append_summary(self, path: str, text: str) -> None:
+        self.appended.append(path)
+
+
+class StressDecisions(unittest.TestCase):
+    def stress(self, host: InMemoryHost, iterations: int = 2, scope: str = "unit", env: "dict[str, str] | None" = None) -> int:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import stress_races
+        return stress_races.stress(iterations, scope, env or {}, host)
+
+    def test_a_listed_class_that_is_gone_fails_before_anything_runs(self) -> None:
+        host = InMemoryHost(declared=False)
+        self.assertEqual(1, self.stress(host))
+        self.assertEqual([], host.calls)
+        self.assertFalse(host.was_reset)
+
+    def test_every_iteration_runs_after_a_failure_and_the_run_fails(self) -> None:
+        host = InMemoryHost(failing=(1,), failed_tests=("C\tt",))
+        self.assertEqual(1, self.stress(host, iterations=2))
+        self.assertEqual(["1\tC\tt"], host.recorded)
+        self.assertEqual([1], host.kept)
+        self.assertTrue(host.was_shut_down)
+
+    def test_a_clean_run_passes_and_appends_the_summary_only_when_asked(self) -> None:
+        quiet = InMemoryHost()
+        self.assertEqual(0, self.stress(quiet))
+        self.assertEqual([], quiet.appended)
+        asked = InMemoryHost()
+        self.assertEqual(0, self.stress(asked, env={"GITHUB_STEP_SUMMARY": "s.md"}))
+        self.assertEqual(["s.md"], asked.appended)
+
+
 if __name__ == "__main__":
     unittest.main()

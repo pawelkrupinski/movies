@@ -37,7 +37,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import List, Mapping, Optional
+from typing import List, Mapping, Optional, Protocol, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -106,36 +106,122 @@ def missing_secret(env: Mapping[str, str]) -> Optional[str]:
     return None
 
 
-def private_file(path: str, text: str) -> None:
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(text + "\n")
-    os.chmod(path, 0o600)
+def default_log(env: Mapping[str, str]) -> str:
+    """TUNNEL_LOG, else a log in a directory made for this run (0700, never a fixed /tmp name)."""
+    return env.get("TUNNEL_LOG") or os.path.join(tempfile.mkdtemp(prefix="mongo-tunnel-"), "tunnel.log")
 
 
-def ensure_socat(env: Mapping[str, str]) -> None:
+class Host(Protocol):
+    """What the tunnel asks of the runner: `RunnerHost` answers from the machine, a unit test's from a table."""
+
+    def private_file(self, path: str, text: str) -> None: ...
+
+    def credential(self, argv: Sequence[str]) -> Tuple[int, str]: ...
+
+    def has_socat(self) -> bool: ...
+
+    def wait_for_socat_install(self) -> None: ...
+
+    def install_socat(self) -> None: ...
+
+    def write_script(self, path: str, text: str) -> None: ...
+
+    def detach(self, script: str) -> None: ...
+
+    def answers(self, port: str) -> bool: ...
+
+    def sleep(self, seconds: float) -> None: ...
+
+    def append_line(self, path: str, line: str) -> None: ...
+
+    def tail(self, path: str) -> str: ...
+
+
+def ensure_socat(host: Host) -> None:
     """socat turns "one ssh session per connection" into a local port. The runner image lacks it, so convergence-setup
     starts installing it in the background at the top of the job (scripts/ci/in-background.sh) and this waits for
     whatever is left of that -- but it is still installed here rather than assumed: a chore that never started (`wait`
     exits 2 at once) or failed should cost the install's seconds, not a red nightly."""
-    if shutil.which("socat", path=env.get("PATH")):
+    if host.has_socat():
         return
-    wait = env.get("SOCAT_WAIT_SECONDS", "180")
-    subprocess.run([os.path.join(HERE, "in-background.sh"), "wait", "socat-install", wait], env=dict(env))
-    if shutil.which("socat", path=env.get("PATH")):
+    host.wait_for_socat_install()
+    if host.has_socat():
         return
     say("socat missing — installing")
-    subprocess.run([os.path.join(HERE, "drop-microsoft-apt-sources.sh")], env=dict(env), check=True)
-    subprocess.run([os.path.join(HERE, "install-apt-package.sh"), "socat"], env=dict(env), check=True)
+    host.install_socat()
+
+
+def relay_script(options: Sequence[str], target: str) -> str:
+    """ONE RELAY PER CONNECTION. `connect` is the verb; the endpoint decides what it means, and this side
+    deliberately cannot say more than that."""
+    quoted = "".join(f"  {shlex.quote(option)} \\\n" for option in options)
+    return f"#!/usr/bin/env bash\nexec ssh \\\n{quoted}  {shlex.quote(target)} connect\n"
+
+
+class RunnerHost:
+    """The runner's answers (the leaf: each method one effect, no decision beyond a status)."""
+
+    def __init__(self, env: Mapping[str, str]) -> None:
+        self.env = env
+
+    def private_file(self, path: str, text: str) -> None:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(text + "\n")
+        os.chmod(path, 0o600)
+
+    def credential(self, argv: Sequence[str]) -> Tuple[int, str]:
+        done = subprocess.run(list(argv), env=dict(self.env), stdout=subprocess.PIPE, text=True)
+        return done.returncode, done.stdout
+
+    def has_socat(self) -> bool:
+        return shutil.which("socat", path=self.env.get("PATH")) is not None
+
+    def wait_for_socat_install(self) -> None:
+        wait = self.env.get("SOCAT_WAIT_SECONDS", "180")
+        subprocess.run([os.path.join(HERE, "in-background.sh"), "wait", "socat-install", wait], env=dict(self.env))
+
+    def install_socat(self) -> None:
+        subprocess.run([os.path.join(HERE, "drop-microsoft-apt-sources.sh")], env=dict(self.env), check=True)
+        subprocess.run([os.path.join(HERE, "install-apt-package.sh"), "socat"], env=dict(self.env), check=True)
+
+    def write_script(self, path: str, text: str) -> None:
+        with open(path, "w") as f:
+            f.write(text)
+        os.chmod(path, 0o700)
+
+    def detach(self, script: str) -> None:
+        """`setsid` + `nohup`, never a child of this process: the supervisor has to outlive this tool and the step's
+        shell, because the reads it exists for happen several steps later."""
+        subprocess.Popen(["setsid", "nohup", script], env=dict(self.env), stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def answers(self, port: str) -> bool:
+        return subprocess.run(["python3", PROBE, port], env=dict(self.env), stderr=subprocess.DEVNULL).returncode == 0
+
+    def sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    def append_line(self, path: str, line: str) -> None:
+        with open(path, "a") as f:
+            f.write(line + "\n")
+
+    def tail(self, path: str) -> str:
+        try:
+            with open(path, errors="replace") as f:
+                return "".join(f.readlines()[-20:])
+        except OSError:
+            return ""
 
 
 class Tunnel:
-    def __init__(self, port: str, env: Mapping[str, str]) -> None:
+    def __init__(self, port: str, env: Mapping[str, str], log: str, host: Host) -> None:
         self.port = port
         self.env = env
+        self.host = host
         self.paths = TunnelPaths.of(env)
         self.target = env.get("MONGO_CI_SSH_TARGET") or TARGET
-        self.log = env.get("TUNNEL_LOG") or os.path.join(tempfile.mkdtemp(prefix="mongo-tunnel-"), "tunnel.log")  # 0700, per run
+        self.log = log
         self.tries = int(env.get("TUNNEL_ATTEMPTS", "3")) * int(env.get("TUNNEL_PROBE_TRIES", "30"))
 
     def ssh(self) -> List[str]:
@@ -148,40 +234,26 @@ class Tunnel:
         trace. Both halves masked before the URI exists: GitHub only redacts what it has been told about, and a driver
         logging its connection string on a retry would otherwise print a production password into a public log."""
         say(f"asking {self.target} for the read-only credential")
-        done = subprocess.run(["ssh", *self.ssh(), self.target, "credential"], env=dict(self.env),
-                              stdout=subprocess.PIPE, text=True)
-        if done.returncode != 0:
-            sys.exit(done.returncode)
-        userinfo = done.stdout.rstrip("\n")
+        code, stdout = self.host.credential(["ssh", *self.ssh(), self.target, "credential"])
+        if code != 0:
+            sys.exit(code)
+        userinfo = stdout.rstrip("\n")
         if userinfo:
             print(f"::add-mask::{userinfo.split(':', 1)[-1]}\n::add-mask::{userinfo}", flush=True)
         return userinfo or None
 
-    def write_relay(self) -> None:
-        """ONE RELAY PER CONNECTION. `connect` is the verb; the endpoint decides what it means, and this side
-        deliberately cannot say more than that."""
-        options = "".join(f"  {shlex.quote(option)} \\\n" for option in self.ssh())
-        with open(self.paths.relay, "w") as f:
-            f.write(f"#!/usr/bin/env bash\nexec ssh \\\n{options}  {shlex.quote(self.target)} connect\n")
-        os.chmod(self.paths.relay, 0o700)
-
     def detach_supervisor(self) -> None:
-        """`setsid` + `nohup`, never a child of this process: the supervisor has to outlive this tool and the step's
-        shell, because the reads it exists for happen several steps later."""
-        with open(self.paths.supervisor, "w") as f:
-            f.write(SUPERVISOR.format(port=self.port, relay=self.paths.relay, log=self.log, probe=PROBE))
-        os.chmod(self.paths.supervisor, 0o700)
-        subprocess.Popen(["setsid", "nohup", self.paths.supervisor], env=dict(self.env), stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.host.write_script(self.paths.supervisor,
+                               SUPERVISOR.format(port=self.port, relay=self.paths.relay, log=self.log, probe=PROBE))
+        self.host.detach(self.paths.supervisor)
         say(f"supervisor detached, log {self.log}")
 
     def ready(self) -> bool:
         for attempt in range(self.tries):
-            if subprocess.run(["python3", PROBE, self.port], env=dict(self.env),
-                              stderr=subprocess.DEVNULL).returncode == 0:
+            if self.host.answers(self.port):
                 return True
             if attempt + 1 < self.tries:
-                time.sleep(2)
+                self.host.sleep(2)
         return False
 
     def export(self, userinfo: str) -> None:
@@ -191,26 +263,21 @@ class Tunnel:
         if not github_env:
             print("[tunnel] no $GITHUB_ENV — export KINOWO_CONVERGENCE_SCRAPES_URI yourself", file=sys.stderr)
             return
-        with open(github_env, "a") as f:
-            f.write(f"KINOWO_CONVERGENCE_SCRAPES_URI={ci_read_uri(userinfo, self.port)}\n")
+        self.host.append_line(github_env, f"KINOWO_CONVERGENCE_SCRAPES_URI={ci_read_uri(userinfo, self.port)}")
 
     def never_answered(self) -> int:
         refuse(f"prod Mongo never answered a handshake on :{self.port} (via {self.target})")
-        try:
-            with open(self.log, errors="replace") as f:
-                sys.stderr.write("".join(f.readlines()[-20:]))
-        except OSError:
-            pass
+        sys.stderr.write(self.host.tail(self.log))
         return 1
 
     def open(self) -> int:
-        private_file(self.paths.key, self.env["MONGO_CI_SSH_KEY"])
-        private_file(self.paths.known_hosts, self.env["MONGO_CI_SSH_HOST_KEY"])
+        self.host.private_file(self.paths.key, self.env["MONGO_CI_SSH_KEY"])
+        self.host.private_file(self.paths.known_hosts, self.env["MONGO_CI_SSH_HOST_KEY"])
         userinfo = self.credential()
         if not userinfo:
             return refuse("the endpoint returned no credential")
-        ensure_socat(self.env)
-        self.write_relay()
+        ensure_socat(self.host)
+        self.host.write_script(self.paths.relay, relay_script(self.ssh(), self.target))
         self.detach_supervisor()
         if not self.ready():
             return self.never_answered()
@@ -224,7 +291,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     why = missing_secret(env)
     if why:
         return refuse(why)
-    return Tunnel(argv[0] if argv else DEFAULT_PORT, env).open()
+    return Tunnel(argv[0] if argv else DEFAULT_PORT, env, default_log(env), RunnerHost(env)).open()
 
 
 if __name__ == "__main__":

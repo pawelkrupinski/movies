@@ -26,6 +26,7 @@ P is actions/cache's `path` input: one pattern a line, `~` for $HOME, `!` to exc
 current directory). The host ages entries out (systemd-tmpfiles); a hit refreshes the entry's mtime.
 """
 import argparse
+import enum
 import glob
 import hashlib
 import os
@@ -34,18 +35,48 @@ import subprocess
 import sys
 import tempfile
 from fnmatch import fnmatchcase
-from typing import Callable, List, Optional, Set, Tuple
+from typing import IO, Callable, List, Mapping, Optional, Protocol, Set, Tuple
 import ci_machine  # noqa: E402
 
 ENTRY_SUFFIX = ".tar.zst"
 
 
-def mirror_dir():
+class Extraction(enum.Enum):
+    MISSING = "no entry"
+    FAILED = "unreadable or corrupt entry"
+    EXTRACTED = "restored"
+
+
+class Mirror(Protocol):
+    """What the cache asks of the disk and of tar | zstd: `Disk` answers from the machine, a unit test's from a table."""
+
+    def writable_directory(self, directory: str) -> bool: ...
+
+    def has_tool(self, name: str) -> bool: ...
+
+    def exists(self, path: str) -> bool: ...
+
+    def glob(self, pattern: str) -> List[str]: ...
+
+    def is_tree(self, path: str) -> bool: ...
+
+    def children(self, directory: str) -> List[Tuple[str, bool]]: ...
+
+    def write_archive(self, members: List[str], root: str, target: str) -> bool: ...
+
+    def extract(self, source: str, root: str) -> Extraction: ...
+
+    def remove(self, path: str) -> None: ...
+
+    def touch(self, path: str) -> None: ...
+
+
+def mirror_dir(env: Mapping[str, str], mirror: Mirror) -> Optional[str]:
     """The mirror directory from MOVIES_RUNNER_CACHE when it exists and this job may write it, else None."""
-    directory = ci_machine.environment().get("MOVIES_RUNNER_CACHE", "")
-    if not directory or not os.path.isdir(directory) or not os.access(directory, os.W_OK | os.X_OK):
+    directory = env.get("MOVIES_RUNNER_CACHE", "")
+    if not directory or not mirror.writable_directory(directory):
         return None
-    if shutil.which("zstd") is None or shutil.which("tar") is None:
+    if not (mirror.has_tool("zstd") and mirror.has_tool("tar")):
         return None
     return directory
 
@@ -82,19 +113,6 @@ def _excluded(path, excludes):
     return any(pattern.count("/") == depth and fnmatchcase(path, pattern) for pattern in excludes)
 
 
-def _scan(directory: str) -> List["os.DirEntry[str]"]:
-    """The entries of `directory`; none where it cannot be listed (os.walk's own way with an unreadable directory)."""
-    try:
-        return list(os.scandir(directory))
-    except OSError:
-        return []
-
-
-def _children(directory: str) -> List[Tuple[str, bool]]:
-    """(path, whether to descend: a directory, not a symlink to one) of every entry of `directory`."""
-    return [(entry.path, entry.is_dir(follow_symlinks=False)) for entry in _scan(directory)]
-
-
 def included_under(top: str, children: Callable[[str], List[Tuple[str, bool]]], excludes: List[str]) -> Set[str]:
     """Every entry under directory `top` that is not excluded, an excluded directory not entered; `children` lists one."""
     found: Set[str] = set()
@@ -109,101 +127,145 @@ def included_under(top: str, children: Callable[[str], List[Tuple[str, bool]]], 
     return found
 
 
-def _glob(pattern: str) -> List[str]:
-    return glob.glob(pattern)
-
-
-def _real_directory(path: str) -> bool:
-    return os.path.isdir(path) and not os.path.islink(path)
-
-
-def collect(paths_text):
+def collect(paths_text: str, mirror: Mirror) -> Tuple[List[str], List[str]]:
     """Every directory, file and symlink the patterns cover, excluded entries dropped, sorted."""
     includes, excludes = parse_patterns(paths_text)
-    found = set()
-    for top in (t for pattern in includes for t in _glob(pattern) if not _excluded(t, excludes)):
+    found: Set[str] = set()
+    for top in (t for pattern in includes for t in mirror.glob(pattern) if not _excluded(t, excludes)):
         found.add(top)
-        if _real_directory(top):
-            found |= included_under(top, _children, excludes)
+        if mirror.is_tree(top):
+            found |= included_under(top, mirror.children, excludes)
     return sorted(found), includes
 
 
-def save(directory, key, paths_text, root):
+def save(directory: str, key: str, paths_text: str, root: str, mirror: Mirror) -> str:
     target = entry_path(directory, key, paths_text)
-    if os.path.exists(target):
+    if mirror.exists(target):
         return "present"
-    members, _ = collect(paths_text)
+    members, _ = collect(paths_text, mirror)
     if not members:
         return "empty"
-    temporary = tempfile.NamedTemporaryFile(dir=directory, prefix=".writing-", suffix=ENTRY_SUFFIX, delete=False)
-    temporary.close()
-    listing = tempfile.NamedTemporaryFile("wb", delete=False)
-    try:
-        listing.write(b"\0".join(os.path.relpath(m, root).encode() for m in members) + b"\0")
-        listing.close()
-        with open(temporary.name, "wb") as out:
-            tar = subprocess.Popen(["tar", "-C", root, "--null", "--no-recursion", "-T", listing.name, "-cf", "-"],
-                                   stdout=subprocess.PIPE)
-            zstd = subprocess.run(["zstd", "-q", "-T0", "-3", "-c"], stdin=tar.stdout, stdout=out)
-            if tar.stdout is not None:
-                tar.stdout.close()
-            if tar.wait() != 0 or zstd.returncode != 0:
-                os.unlink(temporary.name)
-                return "failed"
-        os.chmod(temporary.name, 0o644)
-        os.replace(temporary.name, target)
-        return "saved"
-    finally:
-        os.unlink(listing.name)
-        if os.path.exists(temporary.name):
-            os.unlink(temporary.name)
+    return "saved" if mirror.write_archive(members, root, target) else "failed"
 
 
-def _is_tree(path: str) -> bool:
-    return os.path.isdir(path) and not os.path.islink(path)
-
-
-def _unlink(path: str) -> None:
-    try:
-        os.unlink(path)
-    except OSError:
-        pass
-
-
-def _remove_path(path: str) -> None:
-    """A restored path gone, whatever it is: a directory tree, or a file or link (one already gone is no matter)."""
-    if _is_tree(path):
-        shutil.rmtree(path, ignore_errors=True)
-    else:
-        _unlink(path)
-
-
-def _remove_restored(paths_text):
+def _remove_restored(paths_text: str, mirror: Mirror) -> None:
     includes, _ = parse_patterns(paths_text)
     for pattern in includes:
-        for path in glob.glob(pattern):
-            _remove_path(path)
+        for path in mirror.glob(pattern):
+            mirror.remove(path)
 
 
-def restore(directory, key, paths_text, root):
+def restore(directory: str, key: str, paths_text: str, root: str, mirror: Mirror) -> bool:
     source = entry_path(directory, key, paths_text)
-    try:
-        entry = open(source, "rb")
-    except OSError:
+    extraction = mirror.extract(source, root)
+    if extraction is Extraction.FAILED:
+        _remove_restored(paths_text, mirror)
+    if extraction is not Extraction.EXTRACTED:
         return False
-    with entry:
+    mirror.touch(source)  # the host ages entries out by mtime: a used one stays
+    return True
+
+
+class Disk:
+    """The machine's answers (the leaf: each method one effect, no decision beyond "it could not be read")."""
+
+    def writable_directory(self, directory: str) -> bool:
+        return os.path.isdir(directory) and os.access(directory, os.W_OK | os.X_OK)
+
+    def has_tool(self, name: str) -> bool:
+        return shutil.which(name) is not None
+
+    def exists(self, path: str) -> bool:
+        return os.path.exists(path)
+
+    def glob(self, pattern: str) -> List[str]:
+        return glob.glob(pattern)
+
+    def is_tree(self, path: str) -> bool:
+        return os.path.isdir(path) and not os.path.islink(path)
+
+    def scan(self, directory: str) -> List["os.DirEntry[str]"]:
+        """The entries of `directory`; none where it cannot be listed (os.walk's own way with an unreadable directory)."""
+        try:
+            return list(os.scandir(directory))
+        except OSError:
+            return []
+
+    def children(self, directory: str) -> List[Tuple[str, bool]]:
+        """(path, whether to descend: a directory, not a symlink to one) of every entry of `directory`."""
+        return [(entry.path, entry.is_dir(follow_symlinks=False)) for entry in self.scan(directory)]
+
+    def write_archive(self, members: List[str], root: str, target: str) -> bool:
+        """The members of `root` as a zstd tar written to a temporary name beside `target` and renamed into place."""
+        temporary = tempfile.NamedTemporaryFile(dir=os.path.dirname(target), prefix=".writing-", suffix=ENTRY_SUFFIX,
+                                                delete=False)
+        temporary.close()
+        try:
+            packed = self.pack(members, root, temporary.name)
+            if packed:
+                os.chmod(temporary.name, 0o644)
+                os.replace(temporary.name, target)
+            return packed
+        finally:
+            self.discard(temporary.name)
+
+    def pack(self, members: List[str], root: str, out_path: str) -> bool:
+        listing = tempfile.NamedTemporaryFile("wb", delete=False)
+        try:
+            listing.write(b"\0".join(os.path.relpath(m, root).encode() for m in members) + b"\0")
+            listing.close()
+            return self.pipe(root, listing.name, out_path)
+        finally:
+            os.unlink(listing.name)
+
+    def pipe(self, root: str, listing: str, out_path: str) -> bool:
+        with open(out_path, "wb") as out:
+            tar = subprocess.Popen(["tar", "-C", root, "--null", "--no-recursion", "-T", listing, "-cf", "-"],
+                                   stdout=subprocess.PIPE)
+            zstd = subprocess.run(["zstd", "-q", "-T0", "-3", "-c"], stdin=tar.stdout, stdout=out)
+            self.close(tar.stdout)
+            return (tar.wait(), zstd.returncode) == (0, 0)
+
+    def close(self, stream: Optional[IO[bytes]]) -> None:
+        if stream is not None:
+            stream.close()
+
+    def discard(self, path: str) -> None:
+        if os.path.exists(path):
+            os.unlink(path)
+
+    def extract(self, source: str, root: str) -> Extraction:
+        try:
+            entry = open(source, "rb")
+        except OSError:
+            return Extraction.MISSING
+        with entry:
+            return self.unpack(entry, root)
+
+    def unpack(self, entry: IO[bytes], root: str) -> Extraction:
         zstd = subprocess.Popen(["zstd", "-q", "-d", "-c"], stdin=entry, stdout=subprocess.PIPE)
         tar = subprocess.run(["tar", "-C", root, "-xf", "-"], stdin=zstd.stdout)
-        if zstd.stdout is not None:
-            zstd.stdout.close()
-        if zstd.wait() != 0 or tar.returncode != 0:
-            _remove_restored(paths_text)
-            return False
-    try:
-        os.utime(source)  # the host ages entries out by mtime: a used one stays
-    except OSError:
-        pass
-    return True
+        self.close(zstd.stdout)
+        return {True: Extraction.EXTRACTED, False: Extraction.FAILED}[(zstd.wait(), tar.returncode) == (0, 0)]
+
+    def remove(self, path: str) -> None:
+        """A restored path gone, whatever it is: a directory tree, or a file or link (one already gone is no matter)."""
+        if self.is_tree(path):
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            self.unlink(path)
+
+    def unlink(self, path: str) -> None:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+    def touch(self, path: str) -> None:
+        try:
+            os.utime(path)
+        except OSError:
+            pass
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
@@ -218,25 +280,26 @@ def _parse_args(argv: Optional[List[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _run(args: argparse.Namespace, directory: str) -> int:
+def _run(args: argparse.Namespace, directory: str, mirror: Mirror) -> int:
     """`restore` or `save` against the mirror at `directory`: the entry's state said, restore's exit 1 on a miss."""
     if args.command == "restore":
-        restored = restore(directory, args.key, args.paths, args.root)
+        restored = restore(directory, args.key, args.paths, args.root, mirror)
         print(f"runner-cache {'hit' if restored else 'miss'} {args.key}")
         return 0 if restored else 1
-    print(f"runner-cache {save(directory, args.key, args.paths, args.root)} {args.key}")
+    print(f"runner-cache {save(directory, args.key, args.paths, args.root, mirror)} {args.key}")
     return 0
 
 
-def main(argv=None):
+def main(argv: Optional[List[str]] = None) -> int:
     args = _parse_args(argv)
-    directory = mirror_dir()
+    mirror = Disk()
+    directory = mirror_dir(ci_machine.environment(), mirror)
     if args.command == "dir":
         print(directory or "")
         return 0
     if directory is None or not args.key or not args.paths.strip():
         return 1 if args.command == "restore" else 0
-    return _run(args, directory)
+    return _run(args, directory, mirror)
 
 
 if __name__ == "__main__":

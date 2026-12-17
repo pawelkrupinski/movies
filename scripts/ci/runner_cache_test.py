@@ -142,5 +142,92 @@ class IncludedUnderTest(unittest.TestCase):
         self.assertEqual(runner_cache.included_under("/t", tree.__getitem__, []), {"/t/link"})
 
 
+class FakeMirror:
+    """runner_cache.Mirror over tables: the entries present, the paths a glob finds, what extraction answers."""
+
+    def __init__(self, entries=(), globbed=None, extraction=runner_cache.Extraction.EXTRACTED, packs=True,
+                 tools=("zstd", "tar"), writable=True):
+        self.entries = set(entries)
+        self.globbed = globbed or {}
+        self.extraction = extraction
+        self.packs = packs
+        self.tools = tools
+        self.writable = writable
+        self.removed = []
+        self.touched = []
+        self.archived = []
+
+    def writable_directory(self, directory):
+        return self.writable
+
+    def has_tool(self, name):
+        return name in self.tools
+
+    def exists(self, path):
+        return path in self.entries
+
+    def glob(self, pattern):
+        return self.globbed.get(os.path.basename(pattern), [])
+
+    def is_tree(self, path):
+        return False
+
+    def children(self, directory):
+        return []
+
+    def write_archive(self, members, root, target):
+        self.archived.append((members, root, target))
+        return self.packs
+
+    def extract(self, source, root):
+        return self.extraction
+
+    def remove(self, path):
+        self.removed.append(path)
+
+    def touch(self, path):
+        self.touched.append(path)
+
+
+class CacheDecisionsTest(unittest.TestCase):
+    def setUp(self):
+        self.cwd = os.getcwd()
+        os.chdir(tempfile.gettempdir())
+
+    def tearDown(self):
+        os.chdir(self.cwd)
+
+    def test_the_mirror_needs_a_writable_directory_and_both_tools(self):
+        env = {"MOVIES_RUNNER_CACHE": "/m"}
+        self.assertEqual("/m", runner_cache.mirror_dir(env, FakeMirror()))
+        self.assertIsNone(runner_cache.mirror_dir(env, FakeMirror(writable=False)))
+        self.assertIsNone(runner_cache.mirror_dir(env, FakeMirror(tools=("tar",))))
+        self.assertIsNone(runner_cache.mirror_dir({}, FakeMirror()))
+
+    def test_a_hit_refreshes_the_entry_and_a_miss_touches_nothing(self):
+        hit = FakeMirror()
+        self.assertTrue(runner_cache.restore("/m", "K", "a", "/", hit))
+        self.assertEqual(1, len(hit.touched))
+        miss = FakeMirror(extraction=runner_cache.Extraction.MISSING)
+        self.assertFalse(runner_cache.restore("/m", "K", "a", "/", miss))
+        self.assertEqual(([], []), (miss.touched, miss.removed))
+
+    def test_a_corrupt_entry_removes_what_the_failed_extraction_left(self):
+        corrupt = FakeMirror(extraction=runner_cache.Extraction.FAILED, globbed={"a": ["/w/a"]})
+        self.assertFalse(runner_cache.restore("/m", "K", "a", "/", corrupt))
+        self.assertEqual(["/w/a"], corrupt.removed)
+        self.assertEqual([], corrupt.touched)
+
+    def test_save_says_present_empty_failed_or_saved(self):
+        target = runner_cache.entry_path("/m", "K", "a")
+        self.assertEqual("present", runner_cache.save("/m", "K", "a", "/", FakeMirror(entries=[target])))
+        self.assertEqual("empty", runner_cache.save("/m", "K", "a", "/", FakeMirror()))
+        found = {"a": [os.path.join(os.getcwd(), "a")]}
+        self.assertEqual("failed", runner_cache.save("/m", "K", "a", "/", FakeMirror(globbed=found, packs=False)))
+        saved = FakeMirror(globbed=found)
+        self.assertEqual("saved", runner_cache.save("/m", "K", "a", "/", saved))
+        self.assertEqual([([os.path.join(os.getcwd(), "a")], "/", target)], saved.archived)
+
+
 if __name__ == "__main__":
     unittest.main()

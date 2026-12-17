@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Callable, Dict, List, Mapping, Sequence, Tuple
+from typing import Callable, Dict, List, Mapping, Sequence, Tuple, Type
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
@@ -55,8 +55,9 @@ class Legs:
     """The control pass and the leg's verdict, over the injected runner, environment and step commands."""
 
     def __init__(self, root: str, env: Mapping[str, str], runner: tool_process.Runner,
-                 actions: tool_actions.Actions, files: Files) -> None:
+                 actions: tool_actions.Actions, files: Files, command: Type[tool_process.Command]) -> None:
         self.root = root
+        self.command = command  # builds the runner's commands: handed in, so no decision here touches the process seam
         self.files = files
         self.env = env
         self.runner = runner
@@ -73,7 +74,7 @@ class Legs:
         log = os.path.join(directory, f"{leg}.control.log")
         self.files.write_text(log, "")
         if self.env.get("ORDER_CONTROL_CMD"):
-            status = self.runner.run(tool_process.Command([*self.env["ORDER_CONTROL_CMD"].split(), leg, *tests],
+            status = self.runner.run(self.command([*self.env["ORDER_CONTROL_CMD"].split(), leg, *tests],
                                                           self.env, log=log, closed_stdin=True))
         elif leg == "android-instrumented":
             return self.each_alone(log, tests)
@@ -89,7 +90,7 @@ class Legs:
     def each_alone(self, log: str, tests: Sequence[str]) -> List[str]:
         """Each class alone, as the instrumented leg ran it (a fresh install each), in name order; those failing."""
         devtest = os.path.join(self.root, "android/scripts/devtest.sh")
-        return [t for t in tests if self.runner.run(tool_process.Command(
+        return [t for t in tests if self.runner.run(self.command(
             [devtest, "--skip-live-youtube", t], self.env, log=log, append=True, closed_stdin=True)) != 0]
 
     def default_order(self, leg: str, tests: Sequence[str], log: str) -> int:
@@ -97,7 +98,7 @@ class Legs:
             self.files.remove_tree(os.path.join(self.root, "build/alone/control.xcresult"))
         if leg == "android":
             self.files.remove_tree(self.android_results)
-        return self.runner.run(tool_process.Command(self.control_command(leg, tests), self.env, log=log,
+        return self.runner.run(self.command(self.control_command(leg, tests), self.env, log=log,
                                                     closed_stdin=True))
 
     def leg(self, leg: str, directory: str, command: Sequence[str]) -> int:
@@ -105,7 +106,7 @@ class Legs:
         record = os.path.join(directory, leg)
         self.files.write_text(f"{record}.txt", "")
         env = dict(self.env, ORDER_FAILED_FILE=f"{record}.txt")
-        status = self.runner.run(tool_process.Command(command, env, log=f"{record}.log", tee=True)) if command else 0
+        status = self.runner.run(self.command(command, env, log=f"{record}.log", tee=True)) if command else 0
         if status == 0:
             for suffix, text in ((".result", "success\n"), (".verdict", "pass\n"), (".txt", ""), (".control.txt", "")):
                 self.files.write_text(record + suffix, text)
@@ -205,7 +206,7 @@ def dispatch(legs: Legs, argv: List[str]) -> int:
 def main(argv: List[str]) -> int:
     """The composition point: the checkout, the environment, the real runner and step commands."""
     root = os.path.dirname(os.path.dirname(HERE))
-    legs = Legs(root, ci_machine.environment(), tool_process.SubprocessRunner(), tool_actions.Actions(ci_machine.environment(), sys.stdout, Files.here()), Files.here())
+    legs = Legs(root, ci_machine.environment(), tool_process.SubprocessRunner(), tool_actions.Actions(ci_machine.environment(), sys.stdout, Files.here()), Files.here(), tool_process.Command)
     return tool_cli.run_main(lambda: dispatch(legs, argv))
 
 

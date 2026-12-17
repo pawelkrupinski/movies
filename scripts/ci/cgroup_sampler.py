@@ -31,7 +31,7 @@ import glob
 import os
 import re
 import sys
-from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Protocol, Sequence, Set, Tuple
 import ci_machine  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,12 +52,73 @@ def number(text: str) -> int:
     return int(found.group(0)) if found else 0
 
 
-def read(path: str) -> Optional[str]:
-    try:
-        with open(path, errors="replace") as f:
-            return f.read()
-    except OSError:
-        return None
+class Host(Protocol):
+    """What the sampler asks of the machine: `DiskHost` answers from /proc, the cgroup and `df`, a unit test's from a table."""
+
+    def read(self, path: str) -> Optional[str]: ...
+
+    def glob(self, pattern: str) -> List[str]: ...
+
+    def size_of(self, path: str) -> Optional[int]: ...
+
+    def append(self, path: str, text: str) -> None: ...
+
+    def write(self, path: str, text: str) -> None: ...
+
+    def replace(self, path: str, text: str) -> None: ...
+
+    def df(self, target: str) -> str: ...
+
+    def wall(self) -> float: ...
+
+    def sleep(self, seconds: float) -> None: ...
+
+    def page_size(self) -> int: ...
+
+
+class DiskHost:
+    """The machine's answers (the leaf: each method one effect, no decision beyond "it could not be read")."""
+
+    def read(self, path: str) -> Optional[str]:
+        try:
+            with open(path, errors="replace") as f:
+                return f.read()
+        except OSError:
+            return None
+
+    def glob(self, pattern: str) -> List[str]:
+        return glob.glob(pattern)
+
+    def size_of(self, path: str) -> Optional[int]:
+        return os.path.getsize(path) if os.path.isfile(path) else None
+
+    def append(self, path: str, text: str) -> None:
+        with open(path, "a") as f:
+            f.write(text)
+
+    def write(self, path: str, text: str) -> None:
+        with open(path, "w") as f:
+            f.write(text)
+
+    def replace(self, path: str, text: str) -> None:
+        """`path` whole or not at all: written beside it, then renamed over it."""
+        self.write(path + ".tmp", text)
+        os.replace(path + ".tmp", path)
+
+    def df(self, target: str) -> str:
+        try:
+            return ci_machine.run(["df", "-kP", target], stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL).stdout
+        except OSError:
+            return ""
+
+    def wall(self) -> float:
+        return ci_machine.wall()
+
+    def sleep(self, seconds: float) -> None:
+        ci_machine.sleep(seconds)
+
+    def page_size(self) -> int:
+        return os.sysconf("SC_PAGESIZE")
 
 
 def gb(value: str) -> str:
@@ -109,12 +170,13 @@ def series_text(row: Row) -> str:
 class Machine:
     """The /proc files of one series row, each read into the row's columns."""
 
-    def __init__(self, proc: str, env: Mapping[str, str]) -> None:
+    def __init__(self, proc: str, env: Mapping[str, str], host: Host) -> None:
         self.proc = proc
         self.env = env
+        self.host = host
 
     def lines(self, name: str) -> List[List[str]]:
-        text = read(os.path.join(self.proc, name))
+        text = self.host.read(os.path.join(self.proc, name))
         return [line.split() for line in text.split("\n")] if text is not None else []
 
     def cpu(self, row: Row) -> None:
@@ -161,14 +223,10 @@ class Machine:
         row.update(net_totals(self.lines("net/dev")))
 
     def free_kb(self) -> str:
-        try:
-            done = ci_machine.run(["df", "-kP", df_target(self.env)], stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL)
-        except OSError:
-            return ""
-        return df_free_column(done.stdout)
+        return df_free_column(self.host.df(df_target(self.env)))
 
     def series_line(self) -> str:
-        row: Row = {"t": str(int(ci_machine.wall())), "disk_free_kb": self.free_kb()}
+        row: Row = {"t": str(int(self.host.wall())), "disk_free_kb": self.free_kb()}
         for read_into in (self.cpu, self.load, self.memory, self.pressure, self.disks, self.counters,
                           self.network):
             read_into(row)
@@ -183,14 +241,6 @@ class Command:
         self.ticks = 0
         self.threads = 0
         self.rss_kb = 0.0
-
-
-def stat_text(path: str) -> str:
-    return (read(path) or "").split("\n")[0]
-
-
-def stat_paths(proc: str) -> List[str]:
-    return glob.glob(os.path.join(glob.escape(proc), "[0-9]*", "stat"))
 
 
 def fold_processes(stats: Sequence[str], page: int) -> Tuple[Dict[str, Command], List[str]]:
@@ -215,8 +265,14 @@ def fold_processes(stats: Sequence[str], page: int) -> Tuple[Dict[str, Command],
     return commands, jvms
 
 
-def process_rows(proc: str, page: int) -> Tuple[Dict[str, Command], List[str]]:
-    return fold_processes([stat_text(stat) for stat in stat_paths(proc)], page)
+def first_line(text: Optional[str]) -> str:
+    """A /proc/<pid>/stat file's one line; "" for a process that was gone when it was read."""
+    return (text or "").split("\n")[0]
+
+
+def process_rows(proc: str, page: int, host: Host) -> Tuple[Dict[str, Command], List[str]]:
+    paths = host.glob(os.path.join(glob.escape(proc), "[0-9]*", "stat"))
+    return fold_processes([first_line(host.read(path)) for path in paths], page)
 
 
 def kept_commands(commands: Mapping[str, Command]) -> Dict[str, Command]:
@@ -246,10 +302,6 @@ def needs_header(size: Optional[int]) -> bool:
     return not size
 
 
-def size_of(path: str) -> Optional[int]:
-    return os.path.getsize(path) if os.path.isfile(path) else None
-
-
 def attempt(action: Callable[[], None]) -> None:
     """Nothing the sampler does can fail the job: an unreadable file or a bad number skips the step."""
     try:
@@ -259,8 +311,9 @@ def attempt(action: Callable[[], None]) -> None:
 
 
 class Sampler:
-    def __init__(self, env: Mapping[str, str]) -> None:
+    def __init__(self, env: Mapping[str, str], host: Host) -> None:
         self.env = env
+        self.host = host
         self.cg = env.get("CGROUP_ROOT") or "/sys/fs/cgroup"
         self.proc = env.get("PROC_ROOT") or "/proc"
         self.out = env.get("CGROUP_SAMPLER_OUT") or os.path.join(env.get("RUNNER_TEMP") or "/tmp",
@@ -269,30 +322,27 @@ class Sampler:
         self.seen: Set[str] = set()
 
     def stat_of(self, key: str) -> str:
-        for line in (read(os.path.join(self.cg, "memory.stat")) or "").split("\n"):
+        for line in (self.host.read(os.path.join(self.cg, "memory.stat")) or "").split("\n"):
             fields = line.split()
             if fields[:1] == [key] and len(fields) >= 2:
                 return fields[1]
         return ""
 
     def append(self, suffix: str, text: str) -> None:
-        with open(self.out + suffix, "a") as f:
-            f.write(text)
+        self.host.append(self.out + suffix, text)
 
     def headers(self) -> None:
         for suffix, header in ((".series", "\t".join(SERIES_HEADER) + "\n"), (".procs", PROCS_HEADER)):
             self.write_missing_header(self.out + suffix, header)
 
-    @staticmethod
-    def write_missing_header(path: str, header: str) -> None:
-        if needs_header(size_of(path)):
-            with open(path, "w") as f:
-                f.write(header)
+    def write_missing_header(self, path: str, header: str) -> None:
+        if needs_header(self.host.size_of(path)):
+            self.host.write(path, header)
 
     def sample(self, page: int) -> None:
-        self.append(".series", Machine(self.proc, self.env).series_line())
-        commands, jvms = process_rows(self.proc, page)
-        now = str(int(ci_machine.wall()))
+        self.append(".series", Machine(self.proc, self.env, self.host).series_line())
+        commands, jvms = process_rows(self.proc, page, self.host)
+        now = str(int(self.host.wall()))
         kept = kept_commands(commands)
         self.append(".procs", procs_text(now, kept))
         self.keep_jvms(jvms)
@@ -303,36 +353,34 @@ class Sampler:
         for pid in jvms:
             if pid not in self.seen:
                 self.seen.add(pid)
-                cmdline = (read(os.path.join(self.proc, pid, "cmdline")) or "").replace("\0", " ")[:4000]
+                cmdline = (self.host.read(os.path.join(self.proc, pid, "cmdline")) or "").replace("\0", " ")[:4000]
                 self.append(".jvms", f"{pid}\t{cmdline}\n")
 
     def keep_maxima(self, kept: Dict[str, Command]) -> None:
         self.maxima = maxima_after(self.maxima, number(self.stat_of("anon")), number(self.stat_of("shmem")), kept)
-        with open(self.out + ".tmp", "w") as f:
-            f.write("".join(f"{key} {value}\n" for key, value in self.maxima.items()))
-        os.replace(self.out + ".tmp", self.out)
+        self.host.replace(self.out, "".join(f"{key} {value}\n" for key, value in self.maxima.items()))
 
     def loop(self, every: float) -> None:
-        page = page_size(self.env.get("SAMPLER_PAGE_SIZE", ""), os.sysconf("SC_PAGESIZE"))
+        page = page_size(self.env.get("SAMPLER_PAGE_SIZE", ""), self.host.page_size())
         attempt(self.headers)
         while True:
             attempt(functools.partial(self.sample, page))
-            ci_machine.sleep(every)
+            self.host.sleep(every)
 
     def report(self) -> None:
         self.report_memory()
         self.report_io()
-        for log in gc_logs(self.env):
-            print(gc_summary(log))
+        for log in gc_logs(self.env, self.host):
+            print(gc_summary(log, self.host))
 
     def report_memory(self) -> None:
         stat = dict(anon=self.stat_of("anon"), shmem=self.stat_of("shmem"), file=self.stat_of("file"))
-        for line in memory_lines(read(os.path.join(self.cg, "memory.max")), read(os.path.join(self.cg, "memory.peak")),
-                                 read(self.out), read(os.path.join(self.cg, "memory.events")), stat):
+        for line in memory_lines(self.host.read(os.path.join(self.cg, "memory.max")), self.host.read(os.path.join(self.cg, "memory.peak")),
+                                 self.host.read(self.out), self.host.read(os.path.join(self.cg, "memory.events")), stat):
             print(line)
 
     def report_io(self) -> None:
-        for line in io_lines(read(os.path.join(self.cg, "io.stat"))):
+        for line in io_lines(self.host.read(os.path.join(self.cg, "io.stat"))):
             print(line)
 
 
@@ -362,16 +410,16 @@ def io_lines(text: Optional[str]) -> List[str]:
     return lines
 
 
-def gc_logs(env: Mapping[str, str]) -> List[str]:
-    return sorted(glob.glob("/tmp/gc-*.log")) + sorted(glob.glob(os.path.join(
+def gc_logs(env: Mapping[str, str], host: Host) -> List[str]:
+    return sorted(host.glob("/tmp/gc-*.log")) + sorted(host.glob(os.path.join(
         glob.escape(env.get("RUNNER_TEMP") or "/tmp"), "ci-gc", "gc-*.log")))
 
 
-def gc_summary(log: str) -> str:
+def gc_summary(log: str, host: Host) -> str:
     """"... Pause Young (Normal) (G1 Evacuation Pause) 8000M->3000M(10240M) 12.3ms": the after-GC heap is the live
     set's bound."""
     collections = full = after = committed = 0
-    for line in (read(log) or "").splitlines():
+    for line in (host.read(log) or "").splitlines():
         heap = GC_HEAP.search(line)
         if heap:
             after, committed = max(after, int(heap.group(1))), max(committed, int(heap.group(2)))
@@ -400,7 +448,7 @@ def start(sampler: Sampler, every: float) -> int:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    sampler = Sampler(env)
+    sampler = Sampler(env, DiskHost())
     if argv[:1] == ["start"]:
         return start(sampler, float(argv[1]) if len(argv) > 1 and argv[1] else 5.0)
     if argv[:1] == ["report"]:

@@ -6,8 +6,6 @@ from __future__ import annotations
 import os
 import sys
 import unittest
-from types import SimpleNamespace
-from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cgroup_sampler as cs  # noqa: E402
@@ -87,13 +85,86 @@ class Decisions(unittest.TestCase):
         self.assertEqual(4096, cs.page_size("", 4096))
         self.assertEqual(4096, cs.page_size("0", 4096))
 
-    def test_free_disk_is_the_machine_runners_df_and_empty_when_df_cannot_run(self) -> None:
-        machine = cs.Machine("/proc", {"GITHUB_WORKSPACE": "/data"})
-        with mock.patch.object(cs.ci_machine, "run", return_value=SimpleNamespace(stdout="Filesystem 1K used avail cap\n/dev/x 9 9 77 5% /\n")) as run:
-            self.assertEqual("77", machine.free_kb())
-        self.assertEqual(["df", "-kP", "/data"], run.call_args.args[0])
-        with mock.patch.object(cs.ci_machine, "run", side_effect=OSError):
-            self.assertEqual("", machine.free_kb())
+    def test_free_disk_is_the_hosts_df_of_the_workspace(self) -> None:
+        host = FakeHost(df="Filesystem 1K used avail cap\n/dev/x 9 9 77 5% /\n")
+        self.assertEqual("77", cs.Machine("/proc", {"GITHUB_WORKSPACE": "/data"}, host).free_kb())
+        self.assertEqual(["/data"], host.df_targets)
+        self.assertEqual("", cs.Machine("/proc", {}, FakeHost(df="")).free_kb())
+
+    def test_a_series_row_reads_the_hosts_proc_files_and_clock(self) -> None:
+        host = FakeHost(files={"/p/loadavg": "0.5 0.4 0.3 2/90 7\n", "/p/meminfo": "MemTotal: 10 kB\nMemAvailable: 4 kB\n"},
+                        now=42.0)
+        cells = cs.Machine("/p", {}, host).series_line().split("\t")
+        self.assertEqual(("42", "0.5", "2", "10", "4"), (cells[0], cells[cs.SERIES_HEADER.index("load1")],
+                         cells[cs.SERIES_HEADER.index("procs_running")], cells[cs.SERIES_HEADER.index("mem_total_kb")],
+                         cells[cs.SERIES_HEADER.index("mem_avail_kb")]))
+
+    def test_processes_are_read_from_every_pid_directory_of_the_host(self) -> None:
+        host = FakeHost(files={"/p/7/stat": stat(7, "java", 10, 4, 2560) + "\nsecond line", "/p/8/stat": stat(8, "sh", 1, 1, 1)})
+        commands, jvms = cs.process_rows("/p", 4096, host)
+        self.assertEqual((["7"], {"java", "sh"}), (jvms, set(commands)))
+
+    def test_headers_are_written_only_to_a_missing_or_empty_file(self) -> None:
+        host = FakeHost(files={"/o.series": "has rows\n", "/o.procs": ""})
+        cs.Sampler({"CGROUP_SAMPLER_OUT": "/o"}, host).headers()
+        self.assertEqual("has rows\n", host.files["/o.series"])
+        self.assertEqual(cs.PROCS_HEADER, host.files["/o.procs"])
+
+    def test_each_new_jvm_command_line_is_kept_once_and_maxima_replace_the_file(self) -> None:
+        host = FakeHost(files={"/p/7/cmdline": "java\0-Xmx1g", "/c/memory.stat": "anon 5\nshmem 3\n"})
+        sampler = cs.Sampler({"CGROUP_SAMPLER_OUT": "/o", "PROC_ROOT": "/p", "CGROUP_ROOT": "/c"}, host)
+        sampler.keep_jvms(["7"])
+        sampler.keep_jvms(["7"])
+        self.assertEqual("7\tjava -Xmx1g\n", host.files["/o.jvms"])
+        sampler.keep_maxima({})
+        self.assertEqual("anon 5\nshmem 3\nanon+shmem 8\njava-rss 0\nmongod-rss 0\n", host.files["/o"])
+
+    def test_the_gc_summary_reads_its_log_through_the_host(self) -> None:
+        log = "Pause Young 8000M->3000M(10240M) 1ms\nPause Full 9000M->2000M(10240M) 9ms\n"
+        self.assertIn("2 collections, max after-GC heap 3000 MB, max committed 10240 MB, 1 full",
+                      cs.gc_summary("/g", FakeHost(files={"/g": log})))
+
+
+class FakeHost:
+    """cgroup_sampler.Host over a dict of path -> text."""
+
+    def __init__(self, files: "dict[str, str] | None" = None, df: str = "", now: float = 0.0) -> None:
+        self.files = dict(files or {})
+        self.df_output = df
+        self.df_targets: "list[str]" = []
+        self.now = now
+
+    def read(self, path: str) -> "str | None":
+        return self.files.get(path)
+
+    def glob(self, pattern: str) -> "list[str]":
+        import fnmatch
+        return sorted(p for p in self.files if fnmatch.fnmatch(p, pattern))
+
+    def size_of(self, path: str) -> "int | None":
+        return len(self.files[path]) if path in self.files else None
+
+    def append(self, path: str, text: str) -> None:
+        self.files[path] = self.files.get(path, "") + text
+
+    def write(self, path: str, text: str) -> None:
+        self.files[path] = text
+
+    def replace(self, path: str, text: str) -> None:
+        self.files[path] = text
+
+    def df(self, target: str) -> str:
+        self.df_targets.append(target)
+        return self.df_output
+
+    def wall(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        pass
+
+    def page_size(self) -> int:
+        return 4096
 
 
 if __name__ == "__main__":
