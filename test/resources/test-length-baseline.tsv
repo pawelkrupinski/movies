@@ -6,23 +6,16 @@
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: split the test (a fixture builder, a shared
 # spec base, one `it` per behaviour) or keep it as a dated, specific row of test/resources/quality-exceptions.tsv (`Length:`).
 limit	test-method-lines	50
-test-method-lines	common/src/test/scala/models/UsRosterSpec.scala:UsRosterSpec.published	73
 test-method-lines	common/src/test/scala/services/titles/rules/TitleRulePipelineDiff.scala:TitleRulePipelineDiff.main	59
-test-method-lines	e2e/src/test/scala/services/movies/CinemaSlotInvariantsSpec.scala:CinemaSlotInvariantsSpec.recordedBeforeFix	56
 test-method-lines	e2e/src/test/scala/services/movies/CorpusDiff.scala:CorpusDiff.records	55
 test-method-lines	e2e/src/test/scala/services/movies/CountryConvergenceBehaviour.scala:CountryConvergenceBehaviour.replay	57
 test-method-lines	e2e/src/test/scala/services/movies/CountryConvergenceBehaviour.scala:CountryConvergenceBehaviour.shared	76
 test-method-lines	e2e/src/test/scala/services/movies/ScheduleCorpusText.scala:ScheduleCorpusText.renderOne	53
-test-method-lines	e2e/src/test/scala/services/movies/SearchQueryMarkersSpec.scala:SearchQueryMarkersSpec.allowlist	61
 test-method-lines	e2e/src/test/scala/services/movies/ServedOutputInvariants.scala:ServedOutputInvariants.perCard	53
 test-method-lines	http/src/test/scala/tools/RealHttpFetchSpec.scala:RealHttpFetchSpec.withServer	57
 test-method-lines	identity/src/test/scala/services/identity/IdentityDraftBench.scala:IdentityDraftBench.main	160
-test-method-lines	quality/src/test/scala/quality/MixedMethodsSpec.scala:MixedMethodsSpec.dispatchSource	151
-test-method-lines	scrapers/src/test/scala/clients/filmweb_showtimes/FilmwebCatchmentSpec.scala:FilmwebCatchmentSpec.venues	117
-test-method-lines	scrapers/src/test/scala/clients/msi/MsiClientSpec.scala:MsiClientSpec.venues	60
 test-method-lines	scrapers/src/test/scala/clients/tools/MeasureStartup.scala:MeasureStartup.main	146
 test-method-lines	scrapers/src/test/scala/clients/tools/RecordGapCinemas.scala:RecordGapCinemas.main	58
-test-method-lines	scrapers/src/test/scala/services/cinemas/NonMovieEventClassifierSpec.scala:NonMovieEventClassifierSpec.liveEvents	76
 test-method-lines	web/src/page/scala/tools/CdpDriver.scala:Chrome.openPage	63
 test-method-lines	web/src/page/scala/tools/CdpDriver.scala:Chrome.tryStart	77
 test-method-lines	web/src/page/scala/tools/FixtureServerMain.scala:FixtureServerMain.main	224
@@ -43,7 +36,6 @@ test-method-lines	worker/src/it/scala/ModelTakeCorrectionCost.scala:ModelTakeCor
 test-method-lines	worker/src/it/scala/UnmatchedClustersCapture.scala:UnmatchedClustersCapture.capture	91
 test-method-lines	worker/src/it/scala/UnmatchedClustersFill.scala:UnmatchedClustersFill.fill	107
 test-method-lines	worker/src/test/scala/clients/tools/RecordAllDataToFixture.scala:RecordAllDataToFixture.run	79
-test-method-lines	worker/src/test/scala/deploy/GrafanaMetricCoverageSpec.scala:GrafanaMetricCoverageSpec.WebExportedFamilies	71
 test-method-lines	worker/src/test/scala/scripts/DuplicateAudit.scala:DuplicateAudit.main	59
 test-method-lines	worker/src/test/scala/scripts/FilmwebUrlAudit.scala:FilmwebUrlAudit.main	78
 test-method-lines	worker/src/test/scala/scripts/GenreLanguageAudit.scala:GenreLanguageAudit.main	84
@@ -75,9 +67,4 @@ test-method-lines	worker/src/test/scala/services/identity/ScopedProjectionEquiva
 test-method-lines	worker/src/test/scala/services/identity/TitleTrace.scala:TitleTrace.trace	105
 test-method-lines	worker/src/test/scala/services/identity/WhatIfResolve.scala:WhatIfResolve.run	94
 test-method-lines	worker/src/test/scala/services/movies/ExtraTitleRulesSpec.scala:ExtraTitleRulesSpec.broadcastGroups	53
-test-method-lines	worker/src/test/scala/services/movies/ExtraTitleRulesSpec.scala:ExtraTitleRulesSpec.programmeCases	145
-test-method-lines	worker/src/test/scala/services/movies/ExtraTitleRulesSpec.scala:ExtraTitleRulesSpec.searchStripCases	389
 test-method-lines	worker/src/test/scala/tools/DefaultedMemberForwardingSpec.scala:DefaultedMemberForwardingSpec.httpFetch	60
-test-method-lines	worker/src/test/scala/tools/LoadIndependentTestsSpec.scala:LoadIndependentTestsSpec.Allowlist	51
-test-method-lines	worker/src/test/scala/tools/NoDecisionKeyedByMutableIdSpec.scala:NoDecisionKeyedByMutableIdSpec.Reviewed	161
-test-method-lines	worker/src/test/scala/tools/NoSwallowedFailureSpec.scala:NoSwallowedFailureSpec.Allowlist	140
