@@ -10,7 +10,7 @@ Run: python3 -I -B scripts/ml-identity/cross_country_experiment.py <repo root> <
 import collections
 import os
 import sys
-from typing import Optional
+from typing import Dict, List, Optional, Tuple
 
 ROOT, DATA = sys.argv[1], sys.argv[2]
 sys.path.insert(0, os.path.join(ROOT, "scripts/ci"))
@@ -28,7 +28,7 @@ films = X.read_films(DATA, COUNTRIES)
 listings = X.read_listings(DATA, COUNTRIES, films)  # one per trace, with the facts its billing states
 
 
-def verdict(l, film):
+def verdict(l: X.Listing, film: Optional[int]) -> Optional[str]:
     if film is None:
         return None
     return J.label_of(labels.get(l["cc"], {}), l["v"], l["r"], f"tmdb:{film}")
@@ -111,11 +111,12 @@ fired = collections.Counter()
 ambiguous = collections.Counter()
 
 
-def donors_of(l, director_only, raw_only=False):
-    found = {}
+def donors_of(l: X.Listing, director_only: bool, raw_only: bool = False) -> Dict[int, List[X.Listing]]:
+    found: Dict[int, List[X.Listing]] = {}
     for keys in ([title_key(l["r"])], [title_key(l["o"])] if l["o"] and not raw_only else []):
         for m in (m for k in keys for m in index.get(k, []) if eligible_donor(m, l, director_only)):
-            found.setdefault(m["f"], []).append(m)
+            if m["f"] is not None:  # eligible_donor holds it
+                found.setdefault(m["f"], []).append(m)
         if found:
             return found
     return found
@@ -127,12 +128,12 @@ def eligible_donor(m: X.Listing, l: X.Listing, director_only: bool) -> bool:
                 and overlap(l, m))
 
 
-def bucket(old, new, ov, nv):
+def bucket(old: Optional[int], new: Optional[int], ov: Optional[str], nv: Optional[str]) -> Tuple[str, str]:
     kind = "fill" if old is None else ("drop" if new is None else "switch")
     return kind, outcome(new, ov, nv)
 
 
-def outcome(new: Optional[str], ov: Optional[str], nv: Optional[str]) -> str:
+def outcome(new: Optional[int], ov: Optional[str], nv: Optional[str]) -> str:
     """What a moved take did, by the verdicts on the old film (ov) and the new one (nv)."""
     if ov == "wrong":
         return "cure" if nv == "right" or new is None else f"wrong->{nv or 'unjudged'}"
