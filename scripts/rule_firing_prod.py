@@ -18,6 +18,8 @@ later stages' rule ids (accept:, veto:, apart:, stage:, …) by their firings, t
 Exit 2 when Prometheus has counted no listing over the window (the counter not deployed yet, or the window too short).
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -25,12 +27,15 @@ import re
 import shlex
 import sys
 from functools import partial
-from typing import Any, Callable, List, Mapping, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib")]
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import TIMED_OUT, Command, Runner, SubprocessRunner  # noqa: E402
+
+Rule = Tuple[str, str]  # a title rule: its kind and its season
+Classified = Tuple[str, str, str, str, int, str]  # class, rule id, kind, season, prod firings, recordings column
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RULES_TSV = os.path.join(REPO, "common/src/main/resources/title-rules.tsv")
@@ -42,9 +47,9 @@ def monitoring_host(env: Mapping[str, str]) -> str:
     return env.get("RULE_FIRING_MONITORING_HOST", "monitoring-1")
 
 
-def title_rules(text):
+def title_rules(text: str) -> Dict[str, Rule]:
     """title-rules.tsv's rows: id -> (kind, season)."""
-    rows = {}
+    rows: Dict[str, Rule] = {}
     for line in text.splitlines():
         if not line.strip() or line.startswith("#"):
             continue
@@ -53,9 +58,9 @@ def title_rules(text):
     return rows
 
 
-def inventory(text):
+def inventory(text: str) -> Dict[str, str]:
     """The consolidation inventory's per-row table: id -> its recordings column ('pl:92, uk:3', '' for none)."""
-    recorded = {}
+    recorded: Dict[str, str] = {}
     for line in text.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) == 10 and re.fullmatch(r"`[^`]+`", cells[0]) and re.fullmatch(r"\d+", cells[5]):
@@ -63,22 +68,22 @@ def inventory(text):
     return recorded
 
 
-def fired_in_recordings(column):
+def fired_in_recordings(column: str) -> bool:
     """Whether a recordings column names any firing ('pl:92' yes, '' or 'pl:0' no)."""
     return any(int(n) > 0 for n in re.findall(r":\s*(\d+)", column))
 
 
-def selector(country):
+def selector(country: str) -> str:
     return f'{{country="{country}"}}' if country else ""
 
 
-def queries(window, country):
+def queries(window: str, country: str) -> Tuple[str, str]:
     sel = selector(country)
     return (f"sum by (rule) (increase(kinowo_worker_identity_rule_fires_total{sel}[{window}]))",
             f"sum(increase(kinowo_worker_identity_rule_counted_listings_total{sel}[{window}]))")
 
 
-def vector(response):
+def vector(response: str) -> Dict[str, float]:
     """A Prometheus instant vector as {rule (or ''): value}."""
     data = json.loads(response)
     if data.get("status") != "success":
@@ -86,9 +91,9 @@ def vector(response):
     return {r["metric"].get("rule", ""): float(r["value"][1]) for r in data["data"]["result"]}
 
 
-def classify(rules, recorded, prod):
+def classify(rules: Mapping[str, Rule], recorded: Mapping[str, str], prod: Mapping[str, float]) -> List[Classified]:
     """Each title rule's class, from its prod firings (`prod`: 'title:<id>' -> listings) and the inventory."""
-    out = []
+    out: List[Classified] = []
     for rule_id, (kind, season) in sorted(rules.items()):
         live_prod = prod.get(f"title:{rule_id}", 0) > 0
         if rule_id not in recorded:
@@ -105,7 +110,7 @@ ORDER = ["DEAD IN BOTH", "DEAD IN PROD ONLY", "DEAD IN RECORDINGS ONLY", "NOT IN
          "NOT IN INVENTORY (live in prod)", "LIVE IN BOTH"]
 
 
-def render(rows, counted, window, others=None):
+def render(rows: Sequence[Classified], counted: float, window: str, others: Optional[Mapping[str, float]] = None) -> str:
     lines = [f"rule-firing-prod: {len(rows)} title rules over {window}, {round(counted)} listings counted"]
     for cls in ORDER:
         lines += class_lines(cls, [r for r in rows if r[0] == cls])
@@ -115,7 +120,7 @@ def render(rows, counted, window, others=None):
     return "\n".join(lines)
 
 
-def class_lines(cls: str, members: List[Tuple[Any, ...]]) -> List[str]:
+def class_lines(cls: str, members: List[Classified]) -> List[str]:
     """The class's heading and, but for the rules live in both, a line per rule."""
     lines = [f"\n{cls} ({len(members)})"]
     if cls != "LIVE IN BOTH":
@@ -140,7 +145,7 @@ def ask(runner: Runner, host: str, query: str) -> str:
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv, ask: Callable[[str], str], files: Files):
+def main(argv: Optional[Sequence[str]], ask: Callable[[str], str], files: Files) -> int:
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("--window", default="7d")
     parser.add_argument("--country", default="")
