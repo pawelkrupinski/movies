@@ -45,6 +45,9 @@ files = [a for a in argv[1:] if a.endswith('.py')]  # like pyright: .py only
 diagnostics = [{'file': os.path.abspath(f), 'severity': 'error' if '# type-error' in line else 'warning',
                 'rule': 'reportArgumentType' if '# type-error-other' in line else 'reportMissingParameterType'}
                for f in files for line in open(f) if '# type-error' in line or '# type-warning' in line]
+# a staged copy written into the checkout (the cwd) while pyright runs is reported as an error of its own file
+diagnostics += [{'file': os.path.abspath(os.path.join(d, n)), 'severity': 'error', 'rule': 'reportArgumentType'}
+                for d, _, names in os.walk('.') for n in names if n.endswith('.extensionless.py')]
 out(json.dumps({'generalDiagnostics': diagnostics}))
 exit(1 if diagnostics else 0)
 """
@@ -161,6 +164,13 @@ class ReportTest(cli_harness.ToolCase):
         self.files({"scripts/ci/tool": "#!/usr/bin/env python3\nx = 1  # type-error\n"})
         self.assert_check_fails("pyright scripts/ci/tool: 1, past the limit 0")
         self.assertFalse(os.path.exists(os.path.join(self.root, "scripts/ci/tool.extensionless.py")))
+
+    def test_no_staged_copy_is_written_into_the_checkout_while_pyright_runs(self) -> None:
+        self.files({"scripts/ci/tool": "#!/usr/bin/env python3\nx = 1  # type-error\n"})
+        done = self.report("--check")
+        self.assertNotIn("extensionless", done.output)
+        self.assertNotIn("pyright-other scripts", done.output)
+        self.assertIn("pyright scripts/ci/tool: 1, past the limit 0", done.output)
 
     def test_a_raised_pyright_row_is_refused_even_with_a_typing_trailer(self) -> None:
         self.files({"scripts/ci/plain.py": SIMPLE + "y = 2  # type-error\n"})

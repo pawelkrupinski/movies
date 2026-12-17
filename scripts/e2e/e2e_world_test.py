@@ -46,10 +46,6 @@ class FilesTest(unittest.TestCase):
         done = cli_harness.Done(0, "b\0a\0b\0", "")
         self.assertEqual(["a", "b"], e2e_world.tracked_and_new(done, "/src"))
 
-    def test_pyrights_transient_copy_of_an_extensionless_tool_is_no_file_of_the_tree(self) -> None:
-        done = cli_harness.Done(0, "scripts/claude-hooks/owner-decisions\0scripts/claude-hooks/owner-decisions.extensionless.py\0", "")
-        self.assertEqual(["scripts/claude-hooks/owner-decisions"], e2e_world.tracked_and_new(done, "/src"))
-
     def test_a_failed_listing_is_a_failed_step(self) -> None:
         with self.assertRaisesRegex(e2e_world.StepFailed, "git ls-files in /src"):
             e2e_world.tracked_and_new(cli_harness.Done(128, "", "fatal"), "/src")

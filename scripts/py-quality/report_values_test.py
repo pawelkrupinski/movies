@@ -42,10 +42,10 @@ class ReportValuesTest(unittest.TestCase):
     def test_pyrights_errors_count_by_kind_and_file_and_a_staged_copy_counts_under_its_original(self) -> None:
         report_json = {"generalDiagnostics": [
             {"severity": "error", "file": "/r/a.py", "rule": "reportArgumentType"},
-            {"severity": "error", "file": "/r/tool.extensionless.py", "rule": "reportMissingParameterType"},
+            {"severity": "error", "file": "/scratch/tool.extensionless.py", "rule": "reportMissingParameterType"},
             {"severity": "warning", "file": "/r/a.py", "rule": "reportArgumentType"}]}
-        staged = pyright.staged_copies(["a.py", "tool"])
-        self.assertEqual({"tool" + pyright.STAGED: "tool"}, staged)
+        staged = pyright.staged_copies("/scratch", ["a.py", "tool"])
+        self.assertEqual({"/scratch/tool" + pyright.STAGED: "tool"}, staged)
         counts = pyright.error_counts(report_json, "/r", ["a.py", "tool"], ["d", "o"], staged,
                                       lambda rule: "d" if rule == "reportMissingParameterType" else "o")
         self.assertEqual({"d": {"a.py": 0, "tool": 1}, "o": {"a.py": 1, "tool": 0}}, counts)

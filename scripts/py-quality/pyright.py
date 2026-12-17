@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from typing import Any, Callable, Dict, Mapping, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,23 +60,36 @@ def ensure(env: Mapping[str, str]) -> str:
     return entry(installed)
 
 
-STAGED = ".extensionless.py"  # pyright reads only .py: an extension-less tool is checked as a sibling copy of this name
+STAGED = ".extensionless.py"  # pyright reads only .py: an extension-less tool is checked as a copy of this name, in a scratch directory
 
 
 def errors(root: str, files: Sequence[str], env: Mapping[str, str], kinds: Sequence[str],
            kind_of: Callable[[Optional[str]], str]) -> Dict[str, Dict[str, int]]:
     """kind (each of `kinds`, as `kind_of` names the kind of an error's rule) -> file (relative to `root`) -> its strict pyright errors of that kind, for each of `files` (none
-    asked: none run). A file with no .py extension is copied beside itself as `<file>.extensionless.py` for the run (its
-    imports resolve as the tool's do) and removed after; its errors count under its own name."""
+    asked: none run). A file with no .py extension is copied as `<file>.extensionless.py` into a temporary directory
+    for the run -- never into the checkout, which a parallel self-test may be listing -- with its own directory on the
+    extra paths, so its imports resolve as the tool's do; its errors count under its own name."""
     if not files:
         return error_counts({}, root, files, kinds, {}, kind_of)
-    staged = staged_copies(files)
-    return error_counts(run_staged(root, ensure(env), files, staged, env), root, files, kinds, staged, kind_of)
+    pyright = ensure(env)
+    with tempfile.TemporaryDirectory(prefix="pyright-staged-") as scratch:
+        scratch = os.path.realpath(scratch)
+        staged = staged_copies(scratch, files)
+        report = run_staged(root, pyright, scratch, files, staged, env)
+    return error_counts(report, root, files, kinds, staged, kind_of)
 
 
-def staged_copies(files: Sequence[str]) -> Dict[str, str]:
-    """copy -> original for each of `files` with no .py extension."""
-    return {f + STAGED: f for f in files if not f.endswith(".py")}
+def staged_copies(scratch: str, files: Sequence[str]) -> Dict[str, str]:
+    """copy (a path in `scratch`) -> original (relative to the root) for each of `files` with no .py extension."""
+    return {os.path.join(scratch, f.replace(os.sep, "__") + STAGED): f for f in files if not f.endswith(".py")}
+
+
+def staged_config(root: str, config: Mapping[str, Any], staged: Mapping[str, str]) -> Dict[str, Any]:
+    """The checkout's pyright config as one placed in the scratch directory: its extra paths made absolute, with each
+    staged original's directory and the checkout added, where the tool's own imports resolve."""
+    originals = sorted({os.path.dirname(os.path.join(root, original)) for original in staged.values()})
+    paths = [os.path.join(root, p) for p in config.get("extraPaths", [])]
+    return {**config, "extraPaths": paths + originals + [root]}
 
 
 def error_counts(report: Mapping[str, Any], root: str, files: Sequence[str], kinds: Sequence[str],
@@ -85,23 +99,29 @@ def error_counts(report: Mapping[str, Any], root: str, files: Sequence[str], kin
     counts: Dict[str, Dict[str, int]] = {kind: {f: 0 for f in files} for kind in kinds}
     for diagnostic in report.get("generalDiagnostics", []):
         if diagnostic.get("severity") == "error":
-            path = os.path.relpath(diagnostic["file"], root)
-            path = staged.get(path, path)
+            path = staged.get(diagnostic["file"]) or os.path.relpath(diagnostic["file"], root)
             of_kind = counts[kind_of(diagnostic.get("rule"))]
             of_kind[path] = of_kind.get(path, 0) + 1
     return counts
 
 
-def run_staged(root: str, pyright: str, files: Sequence[str], staged: Mapping[str, str],
+def run_staged(root: str, pyright: str, scratch: str, files: Sequence[str], staged: Mapping[str, str],
                env: Mapping[str, str]) -> Dict[str, Any]:
-    """pyright's report over `files`, each of `staged` (copy -> original) written beside its original for the run."""
-    for copy, original in staged.items():
-        shutil.copyfile(os.path.join(root, original), os.path.join(root, copy))
-    try:
-        return run(root, pyright, [f + STAGED if f + STAGED in staged else f for f in files], env)
-    finally:
-        for copy in staged:
-            os.remove(os.path.join(root, copy))
+    """pyright's report over `files`: the files with a .py extension under the checkout's own config, as ever, and the
+    `staged` ones (copy -> original) as copies written into `scratch` beside a config of their run (a config placed
+    elsewhere reads the checkout's files otherwise, so the two runs stay apart)."""
+    plain = [f for f in files if f.endswith(".py")]
+    reports = [run(root, pyright, plain, env, os.path.join(root, "pyrightconfig.json"))] if plain else []
+    if staged:
+        for copy, original in staged.items():
+            shutil.copyfile(os.path.join(root, original), copy)
+        with open(os.path.join(root, "pyrightconfig.json")) as f:
+            config = staged_config(root, json.load(f), staged)
+        project = os.path.join(scratch, "pyrightconfig.json")
+        with open(project, "w") as f:
+            json.dump(config, f)
+        reports.append(run(root, pyright, sorted(staged), env, project))
+    return {"generalDiagnostics": [d for report in reports for d in report.get("generalDiagnostics", [])]}
 
 
 NUMPY_REQUIREMENTS = "scripts/numpy-requirements.txt"
@@ -120,13 +140,13 @@ def python_directory(root: str, env: Mapping[str, str]) -> Optional[str]:
     return lines[-1] if done.returncode == 0 and lines else None
 
 
-def run(root: str, pyright: str, files: Sequence[str], env: Mapping[str, str]) -> Dict[str, Any]:
+def run(root: str, pyright: str, files: Sequence[str], env: Mapping[str, str], project: str) -> Dict[str, Any]:
     """pyright's --outputjson report over `files`, run under a python3 that has numpy."""
     environment = dict(env)
     directory = python_directory(root, environment)
     if directory:
         environment["PATH"] = directory + os.pathsep + environment.get("PATH", "")
-    done = subprocess.run(["node", pyright, "--outputjson", "--project", os.path.join(root, "pyrightconfig.json"),
+    done = subprocess.run(["node", pyright, "--outputjson", "--project", project,
                            *files], cwd=root, capture_output=True, text=True, env=environment)
     if done.returncode not in (0, 1):
         raise RuntimeError(f"pyright exited {done.returncode}: {done.stderr.strip()[-400:] or done.stdout[-400:]}")
