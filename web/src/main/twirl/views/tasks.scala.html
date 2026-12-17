@@ -113,13 +113,12 @@
   </table>
 
   <script src="@routes.Assets.versioned("js/adminText.js")"></script>
+  <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
+  <script src="@routes.Assets.versioned("js/shared/clock.js")"></script>
   <script>
     "use strict";
     var POLL_MS = 5000;
     var STATE_ORDER = ["waiting", "worked_on", "deleted"];
-    var timer = null;
-    var lastSnap = null;     // last payload from the server
-    var serverSkewMs = 0;    // (clientNow - serverNow) at last fetch, to tick ages locally
 
     var esc = escapeHtml;
 
@@ -131,9 +130,13 @@
       return "";
     }
 
-    function render() {
+    // `page`: the one object the page's state lives in, made by `init` — `timer` (the poll's interval, while it runs),
+    // `lastSnap` (the last payload from the server) and `serverSkewMs` ((clientNow - serverNow) at the last fetch, to
+    // tick ages locally).
+    function render(page) {
+      var lastSnap = page.lastSnap;
       if (!lastSnap) return;
-      var now = Date.now() - serverSkewMs; // server clock, ticking
+      var now = wallClockNow() - page.serverSkewMs; // server clock, ticking
       var counts = lastSnap.counts || {};
 
       var cEl = document.getElementById("counts");
@@ -171,17 +174,17 @@
       var more = shown >= limit ? (" (showing first " + limit + ")") : "";
       document.getElementById("status").textContent =
         "live · " + (rows.length) + " active shown" + more + " · refreshed " +
-        new Date().toLocaleTimeString();
+        new Date(wallClockNow()).toLocaleTimeString();
       document.getElementById("sub").classList.remove("stale");
 
-      renderLastResults(now);
+      renderLastResults(lastSnap, now);
     }
 
     // Each Run button's last outcome, from the shared `bulk_task_results` store —
     // it survives the task doc's instant deletion, so the operator sees what a
     // click actually did (counts + how long ago) instead of a vanished task.
-    function renderLastResults(now) {
-      var results = (lastSnap && lastSnap.lastResults) || {};
+    function renderLastResults(lastSnap, now) {
+      var results = lastSnap.lastResults || {};
       document.querySelectorAll(".runresult").forEach(function (el) {
         var r = results[el.dataset.tasktype];
         if (!r) { el.className = "runresult"; el.textContent = "not run yet"; el.title = ""; return; }
@@ -199,13 +202,13 @@
       });
     }
 
-    function poll() {
-      fetch("@routes.TasksController.data()", { headers: { "Accept": "application/json" } })
+    function poll(page) {
+      sendRequest("@routes.TasksController.data()", { headers: { "Accept": "application/json" } })
         .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .then(function (snap) {
-          lastSnap = snap;
-          serverSkewMs = Date.now() - snap.now;
-          render();
+          page.lastSnap = snap;
+          page.serverSkewMs = wallClockNow() - snap.now;
+          render(page);
         })
         .catch(function (e) {
           document.getElementById("status").textContent = "disconnected (" + e.message + ") — retrying…";
@@ -213,38 +216,44 @@
         });
     }
 
-    function start() { if (!timer) { poll(); timer = setInterval(poll, POLL_MS); } }
-    function stop()  { if (timer) { clearInterval(timer); timer = null; } }
+    function start(page) { if (!page.timer) { poll(page); page.timer = setInterval(function () { poll(page); }, POLL_MS); } }
+    function stop(page)  { if (page.timer) { clearInterval(page.timer); page.timer = null; } }
 
-    // Pause polling when the tab is hidden so a backgrounded page costs the web nothing.
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) stop(); else start();
-    });
-    // Tick ages locally between polls so the page feels live without extra requests.
-    setInterval(function () { if (!document.hidden) render(); }, 1000);
+    // Wires the page up around its one state object.
+    function init() {
+      var page = { timer: null, lastSnap: null, serverSkewMs: 0 };
 
-    // Run buttons: POST a corpus-wide refresh, report enqueued / already-running,
-    // then poll once so the new task shows up in the table immediately.
-    document.querySelectorAll(".runbtn").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var label = btn.textContent;
-        var st = document.getElementById("runstatus");
-        btn.disabled = true;
-        st.textContent = "enqueuing " + label + "…";
-        fetch(btn.dataset.url, { method: "POST", headers: { "Accept": "application/json" } })
-          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-          .then(function (res) {
-            if (!res.ok) st.textContent = label + " — error: " + (res.j.error || "HTTP error");
-            else if (res.j.duplicate) st.textContent = label + " — already running";
-            else st.textContent = label + " — enqueued ✓";
-            poll();
-          })
-          .catch(function (e) { st.textContent = label + " — error: " + e.message; })
-          .finally(function () { btn.disabled = false; });
+      // Pause polling when the tab is hidden so a backgrounded page costs the web nothing.
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) stop(page); else start(page);
       });
-    });
+      // Tick ages locally between polls so the page feels live without extra requests.
+      setInterval(function () { if (!document.hidden) render(page); }, 1000);
 
-    start();
+      // Run buttons: POST a corpus-wide refresh, report enqueued / already-running,
+      // then poll once so the new task shows up in the table immediately.
+      document.querySelectorAll(".runbtn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var label = btn.textContent;
+          var st = document.getElementById("runstatus");
+          btn.disabled = true;
+          st.textContent = "enqueuing " + label + "…";
+          sendRequest(btn.dataset.url, { method: "POST", headers: { "Accept": "application/json" } })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (res) {
+              if (!res.ok) st.textContent = label + " — error: " + (res.j.error || "HTTP error");
+              else if (res.j.duplicate) st.textContent = label + " — already running";
+              else st.textContent = label + " — enqueued ✓";
+              poll(page);
+            })
+            .catch(function (e) { st.textContent = label + " — error: " + e.message; })
+            .finally(function () { btn.disabled = false; });
+        });
+      });
+
+      start(page);
+    }
+    init();
   </script>
 </body>
 </html>

@@ -46,8 +46,10 @@
     <tbody id="rows"></tbody>
   </table>
 
+  <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
   <script>
-    let editing = null; // key currently being edited — pauses auto-refresh
+    // A row being edited — its editor input is in the table — pauses auto-refresh.
+    function isEditing() { return document.querySelector("#rows input.val") !== null; }
 
     function setStatus(msg, cls) {
       const s = document.getElementById("status");
@@ -66,7 +68,7 @@
 
     async function load() {
       try {
-        const r = await fetch("@routes.EnvConfigController.data()", { headers: { "Accept": "application/json" } });
+        const r = await sendRequest("@routes.EnvConfigController.data()", { headers: { "Accept": "application/json" } });
         if (!r.ok) { setStatus("load failed (" + r.status + ")", "err"); return; }
         const j = await r.json();
         render(j.rows);
@@ -132,31 +134,29 @@
     }
 
     function showEditor(oc, row, seed) {
-      editing = row.key;
       oc.innerHTML = "";
       const input = document.createElement("input");
       input.className = "val"; input.value = seed == null ? "" : seed;
       input.onkeydown = (e) => { if (e.key === "Enter") doSet(row.key, input.value);
-                                 if (e.key === "Escape") { editing = null; load(); } };
+                                 if (e.key === "Escape") load(); };
       const save = document.createElement("button");
       save.className = "save"; save.textContent = "Save"; save.style.marginLeft = "6px";
       save.onclick = () => doSet(row.key, input.value);
       const cancel = document.createElement("button");
       cancel.textContent = "Cancel"; cancel.style.marginLeft = "6px";
-      cancel.onclick = () => { editing = null; load(); };
+      cancel.onclick = load;
       oc.appendChild(input); oc.appendChild(save); oc.appendChild(cancel);
       input.focus(); input.select();
     }
 
     async function post(path, body) {
-      return fetch(path, { method: "POST",
+      return sendRequest(path, { method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json" },
         body: JSON.stringify(body) });
     }
 
     async function doSet(key, value) {
       const r = await post("/admin/config/set", { key: key, value: value });
-      editing = null;
       if (r.ok) { setStatus("set " + key + " = " + value, "ok"); load(); }
       else { const j = await r.json().catch(() => ({})); setStatus(j.error || "set failed", "err"); load(); }
     }
@@ -169,7 +169,7 @@
 
     document.getElementById("refresh").onclick = load;
     load();
-    setInterval(() => { if (!editing) load(); }, 10000);
+    setInterval(() => { if (!isEditing()) load(); }, 10000);
   </script>
 </body>
 </html>

@@ -127,6 +127,7 @@
   </tbody>
 </table>
 
+<script src="@routes.Assets.versioned("js/shared/network.js")"></script>
 <script>
   // `showDetails`/`hideDetails` (below) are what "expanding a row" means on
   // THIS page — an off-DOM Map + lazy fetch (see their own comments).
@@ -168,7 +169,7 @@
     d.dataset.loaded = '1';
     const cell = d.querySelector('td');
     if (cell) cell.textContent = 'loading…';
-    fetch(d.dataset.detailsUrl)
+    sendRequest(d.dataset.detailsUrl)
       .then(r => r.ok ? r.text() : Promise.reject(r.status))
       .then(html => { if (cell) cell.innerHTML = html; })
       .catch(() => { if (cell) cell.textContent = '(failed to load details)'; delete d.dataset.loaded; });
@@ -317,7 +318,7 @@
   }
 
   try {
-    const es = new EventSource("@routes.DebugStreamController.stream()");
+    const es = openEventStream("@routes.DebugStreamController.stream()");
     es.onmessage = function (ev) { applySse(ev.data); };
     // EventSource auto-reconnects on a dropped connection; nothing to do on error.
   } catch (e) { /* SSE unsupported — the static table still works */ }

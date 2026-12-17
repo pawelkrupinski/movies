@@ -180,6 +180,7 @@
   </tbody>
 </table>
 
+<script src="@routes.Assets.versioned("js/shared/network.js")"></script>
 <script>
   // "Expanding a row" here means unhiding its `tr.details` DOM SIBLING (found
   // by a `[data-row-id]` attribute selector) and filling its screenings slot.
@@ -198,7 +199,7 @@
     if (slot && !slot.dataset.loaded) {
       slot.dataset.loaded = '1';
       slot.textContent = 'loading screenings…';
-      fetch('@routes.DebugReadModelController.debugReadModelScreenings("")' + encodeURIComponent(slot.dataset.filmId) + '&country=@current.code')
+      sendRequest('@routes.DebugReadModelController.debugReadModelScreenings("")' + encodeURIComponent(slot.dataset.filmId) + '&country=@current.code')
         .then(r => r.ok ? r.text() : r.text().then(t => { throw new Error(t || r.status); }))
         .then(html => { slot.innerHTML = html; })
         .catch(e => { slot.textContent = 'could not load screenings: ' + e.message; delete slot.dataset.loaded; });

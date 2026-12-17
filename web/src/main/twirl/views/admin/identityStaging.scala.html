@@ -21,6 +21,8 @@
   <div id="countries"></div>
 
   <script src="@routes.Assets.versioned("js/adminText.js")"></script>
+  <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
+  <script src="@routes.Assets.versioned("js/shared/clock.js")"></script>
   <script>
     "use strict";
     var POLL_MS = @pollMillis;
@@ -76,10 +78,10 @@
 
     function esc(s) { return escapeHtml(s == null ? "" : s); }
     function dur(ms) { return ageText(ms, false); }
-    function serverNow() { return Date.now() - skew; }
+    function serverNow() { return wallClockNow() - skew; }
 
     function apply(data) {
-      skew = Date.now() - data.now;
+      skew = wallClockNow() - data.now;
       order = data.countries.map(function (c) { return c.code; });
       data.countries.forEach(function (c) {
         var held = state[c.code] || (state[c.code] = { clusters: {} });
@@ -478,13 +480,13 @@
 
     function poll() {
       var q = since();
-      fetch("@routes.IdentityStagingController.data(None)" + (q ? "?since=" + encodeURIComponent(q) : ""), { credentials: "same-origin" })
+      sendRequest("@routes.IdentityStagingController.data(None)" + (q ? "?since=" + encodeURIComponent(q) : ""), { credentials: "same-origin" })
         .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .then(function (data) {
           apply(data);
           render();
           document.getElementById("sub").className = "sub";
-          document.getElementById("status").textContent = "live · updated " + new Date().toLocaleTimeString();
+          document.getElementById("status").textContent = "live · updated " + new Date(wallClockNow()).toLocaleTimeString();
         })
         .catch(function (e) {
           document.getElementById("sub").className = "sub stale";

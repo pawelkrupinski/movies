@@ -148,6 +148,7 @@
     failing.map(_.row) ++ gone.map(_.row) ++ zero.map(_.row) ++ thin.map(_.row) ++ cinemasByCity.flatMap(_._2) ++ services ++ other))</script>
 
   <script src="@routes.Assets.versioned("js/adminText.js")"></script>
+  <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
   <script>
     var overlay = document.getElementById('overlay');
     var statusLabels = {green:'All OK',yellow:'Degraded',red:'Unavailable',zero:'No screenings',empty:'No data'};
@@ -348,7 +349,7 @@
     // ── SSE live updates ────────────────────────────────────────
     // Each frame is a BATCH of updates (the server coalesces a poll's changes
     // into one frame), so one parse + one pass applies them all.
-    var es = new EventSource('@routes.UptimeStreamController.stream()');
+    var es = openEventStream('@routes.UptimeStreamController.stream()');
     es.onmessage = function(ev) {
       var batch = JSON.parse(ev.data);
       batch.forEach(applyUpdate);
