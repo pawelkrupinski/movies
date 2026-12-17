@@ -216,7 +216,6 @@ state	web/src/main/twirl/views/_landingScript.scala.html.script1.js	4
 state	web/src/main/twirl/views/admin/identityStaging.scala.html.script1.js	10
 state	web/src/main/twirl/views/debug.scala.html.script1.js	3
 state	web/src/main/twirl/views/uptime.scala.html.script1.js	5
-import-io	android/app/src/main/java/pl/kinowo/data/UserPreferences.kt	1
 import-io	web/src/main/twirl/views/_analytics.scala.html.script1.js	1
 import-io	web/src/main/twirl/views/_repertoireView.scala.html.script1.js	1
 import-io	web/src/main/twirl/views/debug.scala.html.script1.js	1
