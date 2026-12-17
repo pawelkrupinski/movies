@@ -26,7 +26,7 @@ class SecretFromFiles(unittest.TestCase):
         files = Files.in_memory()
         files.write_bytes("/w/read", b"private\n")
         files.write_bytes("/w/read.pub", b"ssh-ed25519 KEY comment\n")
-        rotation = flux.Rotation({}, False, "/w", files)
+        rotation = flux.Rotation({}, False, "/w", files, flux.Shell())
         rotation.known_hosts = "github.com ssh-ed25519 AAAA\n"
         data = json.loads(rotation.secret("read"))["data"]
         self.assertEqual(
