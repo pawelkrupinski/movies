@@ -12,6 +12,7 @@ import java.nio.file.{Files, Path, Paths}
 import scala.concurrent.Await
 import scala.jdk.CollectionConverters._
 import scala.util.Success
+import tools.ThePoint.thePoint
 
 /**
  * A convergence replay keeps its TMDB and IMDb answers in memory (`ArchiveReplayWiring.identityTmdbLayer`), where it
@@ -55,13 +56,15 @@ class RecordedTmdbAnswersInMemoryIntegrationSpec extends AnyFlatSpec with Matche
         file(slice, memory)
         val filed = TmdbKind.values.toSeq.map(kind => kind -> idsInMongo(kind))
         filed.map(_._2.size).sum should be > 0
-        filed.foreach { case (kind, ids) =>
+        filed.foreach { (kind, ids) =>
           withClue(s"$kind: ") {
-            memory.size(kind) shouldBe ids.size
-            memory.get(kind, ids) shouldBe mongo.get(kind, ids)
-            memory.answers(kind, ids) shouldBe mongo.answers(kind, ids)
-            memory.answersReadThrough(kind, ids) shouldBe mongo.answersReadThrough(kind, ids)
-            if (kind == TmdbKind.Film) memory.filmHits(ids) shouldBe mongo.filmHits(ids)
+            thePoint {
+              memory.size(kind) shouldBe ids.size
+              memory.get(kind, ids) shouldBe mongo.get(kind, ids)
+              memory.answers(kind, ids) shouldBe mongo.answers(kind, ids)
+              memory.answersReadThrough(kind, ids) shouldBe mongo.answersReadThrough(kind, ids)
+              if (kind == TmdbKind.Film) memory.filmHits(ids) shouldBe mongo.filmHits(ids)
+            }
           }
         }
       }
@@ -72,13 +75,17 @@ class RecordedTmdbAnswersInMemoryIntegrationSpec extends AnyFlatSpec with Matche
     val country = models.Country.Germany
     val storage = tools.ConvergenceStorage.mongo(mongoTarget, "tmdbmem-wiring", services.titles.TitleNormalizer.forCountry(country),
       services.movies.MovieChangeStream.Debounce.forCountry(country))
-    try {
+    val (filed, inMongo) = try {
       val wiring = new tools.ArchiveReplayWiring(country, storage.archive, None, storage, s"enrichment-${country.code}",
         settings.FixtureRoot.RepositoryRelative)
       wiring.identityTmdbDocuments.put(TmdbKind.Film, Seq("1018" -> new BsonDocument("record", new BsonDocument("title", new org.bson.BsonString("Mulholland Drive")))))
-      wiring.identityTmdbDocuments.get(TmdbKind.Film, Seq("1018")).keySet shouldBe Set("1018")
       val database = storage.connection.database.getOrElse(fail("the storage holds no database"))
-      Await.result(database.getCollection(TmdbKind.Film.collection).countDocuments().toFuture(), SpecTimeouts.Io) shouldBe 0L
+      (wiring.identityTmdbDocuments.get(TmdbKind.Film, Seq("1018")).keySet,
+        Await.result(database.getCollection(TmdbKind.Film.collection).countDocuments().toFuture(), SpecTimeouts.Io))
     } finally storage.close()
+    thePoint {
+      filed shouldBe Set("1018")
+      inMongo shouldBe 0L
+    }
   }
 }

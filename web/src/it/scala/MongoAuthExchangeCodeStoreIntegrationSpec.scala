@@ -15,6 +15,7 @@ import tools.{DedicatedThreads, Eventually, MongoTtlSpecClock}
 import scala.concurrent.duration._
 import scala.concurrent.{Await, Promise}
 import scala.util.Try
+import tools.ThePoint.thePoint
 
 /** The handoff code's browser binding survives the real store: the kinowo.net
  *  pod mints, the showtimes.cc pod redeems, and all they share is this
@@ -34,12 +35,16 @@ class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matcher
 
   "MongoAuthExchangeCodeStore" should "hand back a code's binding" in {
     store.put(PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser")))
-    store.remove("bound-code").value shouldBe PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser"))
+    thePoint {
+      store.remove("bound-code").value shouldBe PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser"))
+    }
   }
 
   it should "hand back an unbound code as unbound" in {
     store.put(PendingExchangeCode("app-code", UserId("alice@example.com"), Now))
-    store.remove("app-code").value.binding shouldBe empty
+    thePoint {
+      store.remove("app-code").value.binding shouldBe empty
+    }
   }
 
   // The native apps' PKCE-style challenge rides the same collection from the
@@ -49,7 +54,9 @@ class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matcher
     store.put(challenged)
     store.remove("pkce-code").value shouldBe challenged
     store.put(PendingExchangeCode("legacy-code", UserId("alice@example.com"), Now))
-    store.remove("legacy-code").value.challenge shouldBe empty
+    thePoint {
+      store.remove("legacy-code").value.challenge shouldBe empty
+    }
   }
 
   // How this spec failed in a loaded parallel `itAll`: Mongo took 15s to answer
@@ -81,7 +88,9 @@ class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matcher
     try store.remove(slow.code).value shouldBe slow
     finally session.close()
     withClue("the redeem was never seen waiting on the held document past the budget: ") {
-      Await.result(release.future, SpecTimeouts.Io) shouldBe true
+      thePoint {
+        Await.result(release.future, SpecTimeouts.Io) shouldBe true
+      }
     }
   }
 

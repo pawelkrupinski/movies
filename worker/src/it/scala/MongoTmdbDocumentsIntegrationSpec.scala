@@ -9,6 +9,7 @@ import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 
 import scala.concurrent.Await
 import scala.jdk.CollectionConverters._
+import tools.ThePoint.thePoint
 
 /** The normalized TMDB store's storage contract over Mongo: the cases `TmdbDocumentsSpec` runs in memory. */
 class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbDocumentRetentionBehaviour with tools.IsolatedDatabaseSuite {
@@ -38,8 +39,10 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       val documents = new MongoTmdbDocuments(watched)
       documents.answers(TmdbKind.Film, Seq("1018"))
       val projection = finds.asScala.toSeq.map(_.getDocument("projection", new org.bson.BsonDocument()))
-      projection should have size 1
-      projection.head.keySet.asScala.toSet shouldBe Set("record", "hit", "local.imdb_id", "english.imdb_id", "local.runtime", "english.runtime")
+      thePoint {
+        projection should have size 1
+        projection.head.keySet.asScala.toSet shouldBe Set("record", "hit", "local.imdb_id", "english.imdb_id", "local.runtime", "english.runtime")
+      }
     }
   }
 
@@ -60,10 +63,12 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       stored.put(TmdbKind.Film, films)
       val documents = new MongoTmdbDocuments(watched)
       finds.clear()
-      documents.filmHits(films.map(_._1) :+ "9999") shouldBe
-        films.flatMap { case (id, d) => services.tmdb.TmdbStore.filmHit(TmdbId(id.toInt), d).map(id -> _) }.toMap
-      finds.asScala.toSeq.map(_.getDocument("projection", new org.bson.BsonDocument()).keySet.asScala.toSet) shouldBe
-        Seq(services.tmdb.TmdbStore.HitFields.toSet)
+      thePoint {
+        documents.filmHits(films.map(_._1) :+ "9999") shouldBe
+          films.flatMap { case (id, d) => services.tmdb.TmdbStore.filmHit(TmdbId(id.toInt), d).map(id -> _) }.toMap
+        finds.asScala.toSeq.map(_.getDocument("projection", new org.bson.BsonDocument()).keySet.asScala.toSet) shouldBe
+          Seq(services.tmdb.TmdbStore.HitFields.toSet)
+      }
     }
   }
 
@@ -72,7 +77,7 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
   "coalesced filings" should "land every caller's document in far fewer commands than callers" in {
     val commands = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event => commands.add(event.getCommandName)))
-    try {
+    scala.util.Using.resource(watched) { _ =>
       newDocuments()
       val documents = new services.tmdb.CoalescedTmdbDocuments(new MongoTmdbDocuments(watched.getDatabase(database.name)))
       // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
@@ -86,11 +91,13 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       start.countDown()
       try filed.foreach(_.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) finally pool.shutdown()
       val sent = commands.asScala.toSeq
-      sent.count(_ == "find") should be < 32
-      sent.count(_ == "update") should be < 32
-      documents.get(TmdbKind.Film, (0 until 64).map(_.toString)).view.mapValues(_.getInt32("n").getValue).toMap shouldBe
-        (0 until 64).map(i => i.toString -> i).toMap
-    } finally watched.close()
+      thePoint {
+        sent.count(_ == "find") should be < 32
+        sent.count(_ == "update") should be < 32
+        documents.get(TmdbKind.Film, (0 until 64).map(_.toString)).view.mapValues(_.getInt32("n").getValue).toMap shouldBe
+          (0 until 64).map(i => i.toString -> i).toMap
+      }
+    }
   }
 
   // Every projection tick re-read the same answers (worker-us: 237 `tmdb_films` finds in 90 s): kept
@@ -99,7 +106,7 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
       if (event.getCommandName == "find") finds.add(event.getCommand.getString("find").getValue)))
-    try {
+    scala.util.Using.resource(watched) { _ =>
       newDocuments()
       val documents = new services.tmdb.CoalescedTmdbDocuments(new services.tmdb.CachedTmdbDocuments(
         new MongoTmdbDocuments(watched.getDatabase(database.name))))
@@ -113,9 +120,11 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       finds.size shouldBe 0
       documents.put(TmdbKind.Film, Seq("5" -> film(TmdbId(-5)), "650" -> film(TmdbId(650))))
       val again = documents.answers(TmdbKind.Film, ids)
-      finds.asScala.toSeq shouldBe Seq("tmdb_films")
-      again("5") shouldBe film(TmdbId(-5))
-      again("650") shouldBe film(TmdbId(650))
-    } finally watched.close()
+      thePoint {
+        finds.asScala.toSeq shouldBe Seq("tmdb_films")
+        again("5") shouldBe film(TmdbId(-5))
+        again("650") shouldBe film(TmdbId(650))
+      }
+    }
   }
 }

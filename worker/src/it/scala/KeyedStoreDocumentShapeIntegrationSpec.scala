@@ -14,6 +14,7 @@ import tools.Eventually.eventually
 import tools.SpecTimeouts
 
 import scala.concurrent.Await
+import tools.ThePoint.thePoint
 
 /**
  * THE STORED SHAPE of the small keyed stores — each collection's name, every document's fields
@@ -53,14 +54,18 @@ class KeyedStoreDocumentShapeIntegrationSpec extends AnyFlatSpec with Matchers w
     store.record("imdb|tmdb:7", EnrichmentAttempt(at, 5L, AttemptOutcome.Unchanged))
     eventually(documents("enrichment_attempts").head shouldBe
       s"""{"_id": "imdb|tmdb:7", "at": $date, "detail": "", "durationMs": 5, "outcome": "unchanged"}""")
-    indexes("enrichment_attempts") shouldBe empty
+    thePoint {
+      indexes("enrichment_attempts") shouldBe empty
+    }
   }
 
   "omdb_attempts" should "hold {_id, at, level} documents under a 90-day TTL on at" in {
     val store = new MongoOmdbAttemptStore(Some(db))
     store.record("anora|2024", 3, at)
-    eventually(documents("omdb_attempts") shouldBe Seq(s"""{"_id": "anora|2024", "at": $date, "level": 3}"""))
-    eventually(indexes("omdb_attempts") shouldBe Set("""at_1 {"at": 1} 7776000"""))
+    thePoint {
+      eventually(documents("omdb_attempts") shouldBe Seq(s"""{"_id": "anora|2024", "at": $date, "level": 3}"""))
+      eventually(indexes("omdb_attempts") shouldBe Set("""at_1 {"at": 1} 7776000"""))
+    }
   }
 
   "bulk_task_results" should "hold {_id: taskType} beside ranAt, succeeded, message and the counts, by name, and drop a count a later run lacks" in {
@@ -70,9 +75,11 @@ class KeyedStoreDocumentShapeIntegrationSpec extends AnyFlatSpec with Matchers w
     documents("bulk_task_results") shouldBe Seq(
       s"""{"_id": "RefreshAllImdb", "changed": 4, "discovered": 0, "failed": 1, "message": "tick done", "ranAt": $date, "succeeded": true, "walked": 578}""")
     store.record(BulkTaskResult(TaskType.RefreshAllImdb, at, succeeded = false, "failed: boom"))
-    documents("bulk_task_results") shouldBe Seq(
-      s"""{"_id": "RefreshAllImdb", "message": "failed: boom", "ranAt": $date, "succeeded": false}""")
-    indexes("bulk_task_results") shouldBe empty
+    thePoint {
+      documents("bulk_task_results") shouldBe Seq(
+        s"""{"_id": "RefreshAllImdb", "message": "failed: boom", "ranAt": $date, "succeeded": false}""")
+      indexes("bulk_task_results") shouldBe empty
+    }
   }
 
   "venue_closures" should "hold {_id: cinema, confirmedAt, kind, evidence}, and lose a withdrawn venue" in {
@@ -83,15 +90,19 @@ class KeyedStoreDocumentShapeIntegrationSpec extends AnyFlatSpec with Matchers w
       s"""{"_id": "Kino Gone", "confirmedAt": $date, "kind": "source-dropped", "evidence": "page gone"}""",
       s"""{"_id": "Kino Shut", "confirmedAt": $date, "kind": "closed", "evidence": "closed sign"}""")
     ledger.withdraw("Kino Gone")
-    documents("venue_closures").map(_.take(21)) shouldBe Seq("""{"_id": "Kino Shut", """)
-    indexes("venue_closures") shouldBe empty
+    thePoint {
+      documents("venue_closures").map(_.take(21)) shouldBe Seq("""{"_id": "Kino Shut", """)
+      indexes("venue_closures") shouldBe empty
+    }
   }
 
   "scrape_chunk_pages" should "hold {_id: cinema|key, page, parser, slice, at} under a 7-day TTL on at" in {
     val memo = new MongoChunkPageMemo(Some(db), tools.MongoTtlSpecClock.Pinned)
     memo.remember("Odeon Norwich", "2026-10-02", ChunkPageMemo.Entry("12:34", "1", "[]"))
-    documents("scrape_chunk_pages") shouldBe Seq(
-      s"""{"_id": "Odeon Norwich|2026-10-02", "page": "12:34", "parser": "1", "slice": "[]", "at": $date}""")
-    eventually(indexes("scrape_chunk_pages") shouldBe Set("""at_1 {"at": 1} 604800"""))
+    thePoint {
+      documents("scrape_chunk_pages") shouldBe Seq(
+        s"""{"_id": "Odeon Norwich|2026-10-02", "page": "12:34", "parser": "1", "slice": "[]", "at": $date}""")
+      eventually(indexes("scrape_chunk_pages") shouldBe Set("""at_1 {"at": 1} 604800"""))
+    }
   }
 }

@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.{MongoUnrecoveredHosts, UnrecoveredHosts}
 
 import java.time.Instant
+import tools.ThePoint.thePoint
 
 /** The breaker's unrecovered hosts in Mongo, per chain: what `InMemoryUnrecoveredHosts` keeps in one process, here kept
  *  for the worker's next boot. */
@@ -26,7 +27,9 @@ class MongoUnrecoveredHostsIntegrationSpec extends AnyFlatSpec with Matchers wit
     enrich.load().map(_.host) shouldBe Seq("restapi.helios.pl")
 
     scrape.recovered("kinoikar.mok-jar.pl")
-    scrape.load().map(_.host) shouldBe Seq("bilety.kinoszczytno.pl")
-    enrich.load().map(_.host) shouldBe Seq("restapi.helios.pl")
+    thePoint {
+      scrape.load().map(_.host) shouldBe Seq("bilety.kinoszczytno.pl")
+      enrich.load().map(_.host) shouldBe Seq("restapi.helios.pl")
+    }
   }
 }

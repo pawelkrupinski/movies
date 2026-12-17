@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import services.enrichment.{MongoOmdbBudget, OmdbAsk, OmdbBudget}
 
 import java.time.Instant
+import tools.ThePoint.thePoint
 
 /** The fleet's OMDb budget in Mongo: two countries' workers draw on one day's count, each ask stopping at its own
  *  ceiling — what `InMemoryOmdbBudget` does in one process, here across processes. */
@@ -23,7 +24,9 @@ class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with tool
     de.take(OmdbAsk.NewFilm, noon) shouldBe OmdbBudget.Spent(reset)
     pl.take(OmdbAsk.NewFilm, reset) shouldBe OmdbBudget.Granted      // a new OMDb day
     de.markSpent(reset)
-    pl.take(OmdbAsk.NewFilm, reset) shouldBe OmdbBudget.Spent(Instant.parse("2026-10-28T05:00:00Z"))
+    thePoint {
+      pl.take(OmdbAsk.NewFilm, reset) shouldBe OmdbBudget.Spent(Instant.parse("2026-10-28T05:00:00Z"))
+    }
   }
 
   // The day's first permits race to create its document: the loser's upsert met the winner's id and was
@@ -32,7 +35,7 @@ class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with tool
     import java.util.concurrent.{CyclicBarrier, Executors, TimeUnit}
     val workers = 8
     val pool    = Executors.newFixedThreadPool(workers)
-    try {
+    tools.SpecPool.shuttingDown(pool) {
       val refused = (1 to 20).flatMap { dayOffset =>
         val day     = Instant.parse("2027-01-01T17:00:00Z").plus(java.time.Duration.ofDays(dayOffset.toLong))
         val barrier = new CyclicBarrier(workers)
@@ -42,8 +45,10 @@ class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with tool
         }
         takes.map(_.get(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)).filter(_ != OmdbBudget.Granted)
       }
-      refused shouldBe empty
-    } finally pool.shutdownNow()
+      thePoint {
+        refused shouldBe empty
+      }
+    }
   }
 
   // The days opened before the keyed store hold their count as an Int32 (`$inc` by 1, `$max` to an Int limit); the store
@@ -65,7 +70,9 @@ class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with tool
     budget.take(OmdbAsk.Routine, openDay) shouldBe OmdbBudget.Granted        // 7 of routine's 8
     budget.take(OmdbAsk.Routine, openDay) shouldBe OmdbBudget.Spent(Instant.parse("2027-03-04T06:00:00Z"))
     budget.markSpent(openDay)
-    budget.take(OmdbAsk.NewFilm, openDay) shouldBe OmdbBudget.Spent(Instant.parse("2027-03-04T06:00:00Z"))
+    thePoint {
+      budget.take(OmdbAsk.NewFilm, openDay) shouldBe OmdbBudget.Spent(Instant.parse("2027-03-04T06:00:00Z"))
+    }
   }
 
   it should "leave the day at the limit when every worker marks it spent at once" in {
@@ -73,7 +80,7 @@ class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with tool
     val workers = 8
     val pool    = Executors.newFixedThreadPool(workers)
     val day     = Instant.parse("2027-04-01T17:00:00Z")
-    try {
+    tools.SpecPool.shuttingDown(pool) {
       val reader  = new MongoOmdbBudget(isolated.database, limit = 1000)
       (1 to 3).foreach(_ => reader.take(OmdbAsk.NewFilm, day))
       val barrier = new CyclicBarrier(workers)
@@ -84,7 +91,9 @@ class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with tool
       import org.mongodb.scala.bson.collection.immutable.Document
       val stored = scala.concurrent.Await.result(isolated.database.getCollection[Document](MongoOmdbBudget.Collection)
         .find(org.mongodb.scala.model.Filters.eq("_id", OmdbBudget.dayOf(day).toString)).head(), tools.SpecTimeouts.Io)
-      stored.get("used").map(_.asNumber.longValue) shouldBe Some(1000L)
-    } finally pool.shutdownNow()
+      thePoint {
+        stored.get("used").map(_.asNumber.longValue) shouldBe Some(1000L)
+      }
+    }
   }
 }

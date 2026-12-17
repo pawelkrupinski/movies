@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import services.cadence.{MongoRatingCadenceReader, MongoRatingCadenceStore, RatingCadenceReader}
 
 import java.time.Instant
+import tools.ThePoint.thePoint
 
 /**
  * The cadence page's whole-collection read against real MongoDB: an incomplete keyset scan must
@@ -32,6 +33,8 @@ class RatingCadenceReaderIntegrationSpec extends AnyFlatSpec with Matchers with 
 
   it should "throw, not answer part of the collection, when its scan stops short" in {
     await(collection.insertOne(Document("_id" -> 42, "backoffLevel" -> 0)).toFuture())
-    an[Exception] should be thrownBy reader.all()
+    thePoint {
+      an[Exception] should be thrownBy reader.all()
+    }
   }
 }

@@ -10,6 +10,7 @@ import services.auth.{AuthExchangeCodeStore, InMemoryAuthExchangeCodeStore, Mong
 import tools.MongoTtlSpecClock
 
 import scala.concurrent.duration.*
+import tools.ThePoint.thePoint
 
 /** The handoff codes, as both stores keep them: a code is handed back whole, once (a second redeem and a code never
  *  minted find nothing), a code minted twice keeps its first, and a store without a database holds nothing. The slow-Mongo
@@ -34,23 +35,29 @@ class AuthExchangeCodeStoreContractSpec extends AnyFlatSpec with Matchers with t
       val store   = fresh()
       val pending = PendingExchangeCode("code", UserId("alice@example.com"), Now, Some("alices-browser"), Some("challenge"))
       store.put(pending)
-      store.remove("code") shouldBe Some(pending)
-      store.remove("code") shouldBe None
-      store.remove("never-minted") shouldBe None
+      thePoint {
+        store.remove("code") shouldBe Some(pending)
+        store.remove("code") shouldBe None
+        store.remove("never-minted") shouldBe None
+      }
     }
 
     it should "keep the first of a code minted twice" in {
       val store = fresh()
       store.put(PendingExchangeCode("code", UserId("alice@example.com"), Now))
       store.put(PendingExchangeCode("code", UserId("mallory@example.com"), Now))
-      store.remove("code").map(_.userId) shouldBe Some(UserId("alice@example.com"))
+      thePoint {
+        store.remove("code").map(_.userId) shouldBe Some(UserId("alice@example.com"))
+      }
     }
   }
 
   "a store without a database" should "hold nothing" in {
     val store = new MongoAuthExchangeCodeStore(None)
     store.put(PendingExchangeCode("code", UserId("alice@example.com"), Now))
-    store.remove("code") shouldBe None
+    thePoint {
+      store.remove("code") shouldBe None
+    }
   }
 
   "the in-memory store" should "let a code go a minute past its two, as the TTL index deletes it" in {
@@ -60,6 +67,8 @@ class AuthExchangeCodeStoreContractSpec extends AnyFlatSpec with Matchers with t
     moving.advance(java.time.Duration.ofSeconds(179))
     store.size shouldBe 1
     moving.advance(java.time.Duration.ofSeconds(1))
-    store.size shouldBe 0
+    thePoint {
+      store.size shouldBe 0
+    }
   }
 }

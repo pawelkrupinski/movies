@@ -13,6 +13,7 @@ import models.TaskType
 import java.time.Instant
 import scala.concurrent.Await
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 /**
  * Live test of `MongoTaskQueue` against real MongoDB. Requires MONGODB_URI;
@@ -33,13 +34,17 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
   private val t0 = Instant.parse("2026-06-07T12:00:00Z")
 
   "MongoTaskQueue" should "use a relaxed {w:1, j:false} write concern to keep journal-fsync waits off the shared Mongo" in {
-    queue.collectionWriteConcern shouldBe Some(com.mongodb.WriteConcern.W1.withJournal(false))
+    thePoint {
+      queue.collectionWriteConcern shouldBe Some(com.mongodb.WriteConcern.W1.withJournal(false))
+    }
   }
 
   it should "add a task then dedup a second with the same key while active" in {
     val key = s"scrape|it-dedup-${System.nanoTime()}"
-    queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0) shouldBe EnqueueResult.Added
-    queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0) shouldBe EnqueueResult.Duplicate
+    thePoint {
+      queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0) shouldBe EnqueueResult.Added
+      queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0) shouldBe EnqueueResult.Duplicate
+    }
   }
 
   it should "raise a waiting task forward in the claim order and make it claimable, never back" in {
@@ -53,11 +58,13 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
       .get("nextEligibleAt") shouldBe None                                     // eligible already: no eligibility set
     queue.raise(key, t0.minusSeconds(30 * 86400L)) shouldBe true
     val raised = Await.result(db.getCollection(collName).find(org.mongodb.scala.model.Filters.eq("dedupKey", key)).head(), SpecTimeouts.Io)
-    raised.get("submittedAt").map(_.asDateTime.getValue) shouldBe Some(t0.minusSeconds(30 * 86400L).toEpochMilli)
-    raised.get("nextEligibleAt").map(_.asDateTime.getValue) shouldBe Some(t0.minusSeconds(30 * 86400L).toEpochMilli)
-    queue.raise(key, t0) shouldBe true                                       // already further forward: kept
-    Await.result(db.getCollection(collName).find(org.mongodb.scala.model.Filters.eq("dedupKey", key)).head(), SpecTimeouts.Io)
-      .get("submittedAt").map(_.asDateTime.getValue) shouldBe Some(t0.minusSeconds(30 * 86400L).toEpochMilli)
+    thePoint {
+      raised.get("submittedAt").map(_.asDateTime.getValue) shouldBe Some(t0.minusSeconds(30 * 86400L).toEpochMilli)
+      raised.get("nextEligibleAt").map(_.asDateTime.getValue) shouldBe Some(t0.minusSeconds(30 * 86400L).toEpochMilli)
+      queue.raise(key, t0) shouldBe true                                       // already further forward: kept
+      Await.result(db.getCollection(collName).find(org.mongodb.scala.model.Filters.eq("dedupKey", key)).head(), SpecTimeouts.Io)
+        .get("submittedAt").map(_.asDateTime.getValue) shouldBe Some(t0.minusSeconds(30 * 86400L).toEpochMilli)
+    }
   }
 
   // `countByState` is a single `$group` rather than a `countDocuments` per state,
@@ -76,10 +83,11 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
     queue.enqueue(TaskType.ScrapeCinema, s"scrape|it-count-waiting-${System.nanoTime()}", submittedAt = t0)
 
     val counts = queue.countByState()
-    counts.getOrElse(services.tasks.TaskState.Waiting, 0L) should be >= 1L
-    counts.getOrElse(services.tasks.TaskState.WorkedOn, 0L) should be >= 1L
-
     queue.complete(claimed.id, WorkerId("counter"))
+    thePoint {
+      counts.getOrElse(services.tasks.TaskState.Waiting, 0L) should be >= 1L
+      counts.getOrElse(services.tasks.TaskState.WorkedOn, 0L) should be >= 1L
+    }
   }
 
   // The `$group` rewrite buckets whatever `state` value it finds, where the old
@@ -96,9 +104,11 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
       "active" -> false)
     Await.result(db.getCollection(collName).insertOne(doc).toFuture(), SpecTimeouts.Io)
 
-    queue.countByState().keySet should contain theSameElementsAs
-      queue.countByState().keySet.intersect(services.tasks.TaskState.all.toSet)
-    queue.countByState() should not contain key ("not_a_real_state")
+    thePoint {
+      queue.countByState().keySet should contain theSameElementsAs
+        queue.countByState().keySet.intersect(services.tasks.TaskState.all.toSet)
+      queue.countByState() should not contain key ("not_a_real_state")
+    }
   }
 
   // A row of a task type this build does not know is, almost always, one a NEWER image queued and this
@@ -121,12 +131,14 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
 
     val row = Await.result(db.getCollection(collName).find(
       org.mongodb.scala.model.Filters.eq("_id", unknown)).headOption(), SpecTimeouts.Io)
-    withClue("the unknown row is still there, waiting, never leased: ") {
-      row.map(_.getString("state")) shouldBe Some(services.tasks.TaskState.Waiting)
-      row.map(_.getInteger("attempts", -1)) shouldBe Some(0)
-      row.flatMap(r => Option(r.getString("workerId"))) shouldBe None
-    }
     Await.result(db.getCollection(collName).deleteOne(org.mongodb.scala.model.Filters.eq("_id", unknown)).toFuture(), SpecTimeouts.Io)
+    withClue("the unknown row is still there, waiting, never leased: ") {
+      thePoint {
+        row.map(_.getString("state")) shouldBe Some(services.tasks.TaskState.Waiting)
+        row.map(_.getInteger("attempts", -1)) shouldBe Some(0)
+        row.flatMap(r => Option(r.getString("workerId"))) shouldBe None
+      }
+    }
   }
 
   // ...but a type no image will ever know again (retired with its handler) would then sit there for good. The
@@ -154,19 +166,22 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
 
     def present(id: String) = Await.result(db.getCollection(collName).countDocuments(
       org.mongodb.scala.model.Filters.eq("_id", id)).toFuture(), SpecTimeouts.Io)
-    withClue("past the rollback window the row is dropped; within it, kept: ") {
-      (present(stale), present(young)) shouldBe ((0L, 1L))
-    }
+    val remaining = (present(stale), present(young))
     Await.result(db.getCollection(collName).deleteOne(org.mongodb.scala.model.Filters.eq("_id", young)).toFuture(), SpecTimeouts.Io)
+    withClue("past the rollback window the row is dropped; within it, kept: ") {
+      thePoint { remaining shouldBe ((0L, 1L)) }
+    }
   }
 
   it should "claim the task once, carry its payload, and not hand it out twice" in {
     val key = s"imdb|it-claim-${System.nanoTime()}"
     queue.enqueue(TaskType.ImdbRating, key, Map("title" -> "Dune"), submittedAt = t0)
     val claimed = drainUntil(_.dedupKey == key, "w1", Instant.now()) // now worked_on, owned by w1
-    claimed.payload shouldBe Map("title" -> "Dune")
-    // It's leased now, so a further claim can never hand the same task back out.
-    queue.claim(WorkerId("w2"), 5.minutes, t0).foreach(t => t.dedupKey should not be key)
+    thePoint {
+      claimed.payload shouldBe Map("title" -> "Dune")
+      // It's leased now, so a further claim can never hand the same task back out.
+      queue.claim(WorkerId("w2"), 5.minutes, t0).foreach(t => t.dedupKey should not be key)
+    }
   }
 
   it should "amend a WAITING task's payload, but leave a worked-on one as it was claimed" in {
@@ -174,9 +189,12 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
     queue.enqueue(TaskType.ResolveImdbId, key, Map("title" -> "Tosca"), submittedAt = t0)
     queue.amendWaiting(key, Map("retryMiss" -> "true")) shouldBe true
     val claimed = drainUntil(_.dedupKey == key, "w1", Instant.now())
-    claimed.payload shouldBe Map("title" -> "Tosca", "retryMiss" -> "true")
-    queue.amendWaiting(key, Map("force" -> "true")) shouldBe false
+    val amendedWhileWorkedOn = queue.amendWaiting(key, Map("force" -> "true"))
     queue.complete(claimed.id, WorkerId("w1"))
+    thePoint {
+      claimed.payload shouldBe Map("title" -> "Tosca", "retryMiss" -> "true")
+      amendedWhileWorkedOn shouldBe false
+    }
   }
 
   it should "remove on complete only for the holder, and allow re-enqueue after" in {
@@ -186,7 +204,9 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
     queue.complete(task.id, WorkerId("intruder")) // wrong owner — no-op
     queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0) shouldBe EnqueueResult.Duplicate
     queue.complete(task.id, WorkerId("w1")) // real owner — removes the task outright
-    queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0) shouldBe EnqueueResult.Added
+    thePoint {
+      queue.enqueue(TaskType.ScrapeCinema, key, submittedAt = t0) shouldBe EnqueueResult.Added
+    }
   }
 
   it should "time out a task stuck in processing past its lease" in {
@@ -195,9 +215,11 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
     // Leased at t0 for 1 ms, reaped at a second past it: the lease is judged on the instants
     // handed in, so no real time has to pass for it to run out.
     drainUntil(_.dedupKey == key, "w1", lease = 1.millis, now = t0)
-    queue.reapExpiredLeases(t0.plusSeconds(1)) should be >= 1
-    // Back to waiting → claimable again.
-    drainUntil(_.dedupKey == key, "w2", Instant.now()).dedupKey shouldBe key
+    thePoint {
+      queue.reapExpiredLeases(t0.plusSeconds(1)) should be >= 1
+      // Back to waiting → claimable again.
+      drainUntil(_.dedupKey == key, "w2", Instant.now()).dedupKey shouldBe key
+    }
   }
 
   it should "expose a monitor snapshot listing live active tasks with their state" in {
@@ -226,7 +248,9 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
 
     // A completed task is removed — gone from the active listing.
     queue.complete(worked.id, WorkerId("mon-w1"))
-    queue.monitor(500).active.map(_.dedupKey) should not contain workKey
+    thePoint {
+      queue.monitor(500).active.map(_.dedupKey) should not contain workKey
+    }
   }
 
   // The monitor's state priority is a per-state query in Mongo, not one sort, so
@@ -244,9 +268,11 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
     val listed = queue.monitor(500).active
       .map(t => (t.dedupKey, t.state))
       .filter { case (key, _) => key == oldWaitKey || key == workKey }
-    listed shouldBe Seq(
-      workKey    -> services.tasks.TaskState.WorkedOn,
-      oldWaitKey -> services.tasks.TaskState.Waiting)
+    thePoint {
+      listed shouldBe Seq(
+        workKey    -> services.tasks.TaskState.WorkedOn,
+        oldWaitKey -> services.tasks.TaskState.Waiting)
+    }
   }
 
   // The `notBefore` enqueue path — `setOnInsert("nextEligibleAt")` gated by the same
@@ -255,12 +281,14 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
   it should "hold a task back from claim until its notBefore, then hand it out" in {
     val key        = s"chunk|it-notbefore-${System.nanoTime()}"
     val eligibleAt = Instant.now().plusSeconds(3600) // an hour out, so "now" is before it
-    queue.enqueue(TaskType.ScrapeChunk, key, submittedAt = t0, notBefore = Some(eligibleAt)) shouldBe EnqueueResult.Added
-    // Before its window opens the queue never hands this task out, even though it's
-    // the oldest by submittedAt — the nextEligibleAt gate excludes it.
-    claimableKeysAt(eligibleAt.minusSeconds(60)) should not contain key
-    // Once `now` reaches notBefore it becomes claimable.
-    claimableKeysAt(eligibleAt) should contain (key)
+    thePoint {
+      queue.enqueue(TaskType.ScrapeChunk, key, submittedAt = t0, notBefore = Some(eligibleAt)) shouldBe EnqueueResult.Added
+      // Before its window opens the queue never hands this task out, even though it's
+      // the oldest by submittedAt — the nextEligibleAt gate excludes it.
+      claimableKeysAt(eligibleAt.minusSeconds(60)) should not contain key
+      // Once `now` reaches notBefore it becomes claimable.
+      claimableKeysAt(eligibleAt) should contain (key)
+    }
   }
 
   // The head-of-line gauge reads the gate off the monitor snapshot to tell a task held
@@ -269,8 +297,10 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
   it should "carry a waiting task's eligibility gate in the monitor snapshot" in {
     val key        = s"chunk|it-monitor-gate-${System.nanoTime()}"
     val eligibleAt = Instant.now().plusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.MILLIS)
-    queue.enqueue(TaskType.ScrapeChunk, key, submittedAt = t0, notBefore = Some(eligibleAt)) shouldBe EnqueueResult.Added
-    queue.monitor(5000).active.find(_.dedupKey == key).flatMap(_.nextEligibleAt) shouldBe Some(eligibleAt)
+    thePoint {
+      queue.enqueue(TaskType.ScrapeChunk, key, submittedAt = t0, notBefore = Some(eligibleAt)) shouldBe EnqueueResult.Added
+      queue.monitor(5000).active.find(_.dedupKey == key).flatMap(_.nextEligibleAt) shouldBe Some(eligibleAt)
+    }
   }
 
   // `claimAhead` writes two instants — the claim-order `submittedAt` and the real
@@ -279,8 +309,10 @@ class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools
     val key = s"share-card|it-claim-ahead-${System.nanoTime()}"
     queue.enqueue(TaskType.RenderShareCard, key, submittedAt = t0, claimAhead = 1.day) shouldBe EnqueueResult.Added
     val summary = queue.monitor(5000).active.find(_.dedupKey == key).get
-    summary.submittedAt shouldBe t0.minus(java.time.Duration.ofDays(1))
-    summary.claimableSince shouldBe t0
+    thePoint {
+      summary.submittedAt shouldBe t0.minus(java.time.Duration.ofDays(1))
+      summary.claimableSince shouldBe t0
+    }
   }
 
   /** Every dedupKey the queue will hand out at `now` (drains the eligible set,

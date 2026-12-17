@@ -8,6 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Pin, PinClaim, PinStore}
 import services.identity.{InMemoryPinStore, MongoPinStore}
+import tools.ThePoint.thePoint
 
 /** The pin store, as both stores keep it: a pin written is read back whole, a re-asserted pin stays one document, a
  *  removed one is gone, and one without a database holds nothing and refuses a write. Mongo's half runs on REAL Mongo. */
@@ -33,10 +34,12 @@ class PinStoreContractSpec extends AnyFlatSpec with Matchers with tools.Isolated
       store.insert(pin)
       store.all() shouldBe Seq(pin)
       store.insert(Pin(Seq(first, second).sorted, PinClaim.SameFilm, "admin@example.com", "again", At))
-      store.all() should have size 1
-      store.delete(pin.id) shouldBe true
-      store.delete(pin.id) shouldBe false
-      store.all() shouldBe empty
+      thePoint {
+        store.all() should have size 1
+        store.delete(pin.id) shouldBe true
+        store.delete(pin.id) shouldBe false
+        store.all() shouldBe empty
+      }
     }
 
     it should "keep every claim apart" in {
@@ -44,14 +47,18 @@ class PinStoreContractSpec extends AnyFlatSpec with Matchers with tools.Isolated
       val pins  = Seq(PinClaim.IsFilm(TmdbId(1)), PinClaim.NeverFilm(TmdbId(2)), PinClaim.SameFilm).zip(Seq(Seq(first), Seq(second), Seq(first, second).sorted))
         .map { case (claim, listings) => Pin(listings, claim, "admin@example.com", "why", At) }
       pins.foreach(store.insert)
-      store.all().toSet shouldBe pins.toSet
+      thePoint {
+        store.all().toSet shouldBe pins.toSet
+      }
     }
   }
 
   "a pin store without a database" should "hold nothing, delete nothing and refuse a pin" in {
     val store = new MongoPinStore(None)
-    store.all() shouldBe empty
-    store.delete("any") shouldBe false
-    an[IllegalStateException] should be thrownBy store.insert(Pin(Seq(first), PinClaim.SameFilm, "admin@example.com", "why", At))
+    thePoint {
+      store.all() shouldBe empty
+      store.delete("any") shouldBe false
+      an[IllegalStateException] should be thrownBy store.insert(Pin(Seq(first), PinClaim.SameFilm, "admin@example.com", "why", At))
+    }
   }
 }

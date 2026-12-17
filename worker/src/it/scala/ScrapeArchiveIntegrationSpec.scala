@@ -12,6 +12,7 @@ import services.scrapes.{MongoScrapeArchiveRepository, MongoScrapeGuardLedger, S
 
 import java.time.{Instant, LocalDateTime}
 import scala.concurrent.Await
+import tools.ThePoint.thePoint
 
 /**
  * The macro-derived BSON codecs for `cinema_scrapes` can only fail at RUNTIME —
@@ -40,6 +41,9 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   private def purge(): Unit =
     Await.result(db.getCollection(ScrapeArchiveRepository.Collection)
       .deleteOne(Filters.eq("_id", Multikino.displayName)).toFuture(), SpecTimeouts.Io)
+
+  /** `body`, then the archive row it wrote purged, however it ends: the test's last statement stays inside it, the marker's place. */
+  private def purging[A](body: => A): A = try body finally { purge(); () }
 
   private def rowCount(): Long =
     Await.result(db.getCollection(ScrapeArchiveRepository.Collection)
@@ -86,7 +90,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   "MongoScrapeArchiveRepository" should "round-trip a full scrape through real BSON" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
     repository.enabled shouldBe true
-    try {
+    purging {
       repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
 
       val stored = repository.find(Multikino).getOrElse(fail("nothing archived"))
@@ -98,21 +102,23 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
       stored.films should have size 2
 
       val diuna = stored.films.find(_.movie.title == "Diuna").getOrElse(fail("Diuna missing"))
-      diuna shouldBe fullyPopulated
-      // Spelled out, because each of these is a field a replay would silently
-      // lose if its codec were wrong rather than absent.
-      diuna.movie.originalTitle     shouldBe Some("Dune")
-      diuna.movie.countries         shouldBe Seq("USA", "Kanada")
-      diuna.externalIds             shouldBe Map("filmweb" -> "123456")
-      diuna.ageRating               shouldBe Some("15")
-      diuna.showtimes.head.room     shouldBe Some("Sala 4")
-      diuna.showtimes.head.format   shouldBe List("2D", "NAP")
-      diuna.showtimes(1).bookingUrl shouldBe None
-      diuna.showtimes(1).room       shouldBe None
-      diuna.showtimes(1).format     shouldBe Nil
+      thePoint {
+        diuna shouldBe fullyPopulated
+        // Spelled out, because each of these is a field a replay would silently
+        // lose if its codec were wrong rather than absent.
+        diuna.movie.originalTitle     shouldBe Some("Dune")
+        diuna.movie.countries         shouldBe Seq("USA", "Kanada")
+        diuna.externalIds             shouldBe Map("filmweb" -> "123456")
+        diuna.ageRating               shouldBe Some("15")
+        diuna.showtimes.head.room     shouldBe Some("Sala 4")
+        diuna.showtimes.head.format   shouldBe List("2D", "NAP")
+        diuna.showtimes(1).bookingUrl shouldBe None
+        diuna.showtimes(1).room       shouldBe None
+        diuna.showtimes(1).format     shouldBe Nil
 
-      stored.films.find(_.movie.title == "Anora").getOrElse(fail("Anora missing")) shouldBe minimal
-    } finally purge()
+        stored.films.find(_.movie.title == "Anora").getOrElse(fail("Anora missing")) shouldBe minimal
+      }
+    }
   }
 
   // The identity model's take-up and the projection's listing read keep no showtime: a US boot decoded every one in
@@ -121,15 +127,17 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   // none, DE "The Killer" and Pornfilmfestival's "The more the merrier" kept films every recording's whole read refused).
   it should "scan the listings without their showtimes, each film's digest and season read instead" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
       val lean = Seq.newBuilder[models.LeanListing]
-      repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
-      lean.result().map(l => (l.cinema, l.at, l.films)) shouldBe
-        Seq((Multikino, Noon, Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)))
-      lean.result().flatMap(_.films).map(_._1.showtimes) shouldBe
-        Seq(java.time.LocalDate.of(2026, 8, 1), java.time.LocalDate.of(2026, 8, 2)).map(models.LeanListing.seasonOnly)
-    } finally purge()
+      thePoint {
+        repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
+        lean.result().map(l => (l.cinema, l.at, l.films)) shouldBe
+          Seq((Multikino, Noon, Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)))
+        lean.result().flatMap(_.films).map(_._1.showtimes) shouldBe
+          Seq(java.time.LocalDate.of(2026, 8, 1), java.time.LocalDate.of(2026, 8, 2)).map(models.LeanListing.seasonOnly)
+      }
+    }
   }
 
   // prod 2026-10-06: the lean read left every showtime on the server, so no stage relay screened on any day and the
@@ -139,15 +147,17 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     val relay = minimal.copy(movie = Movie("OPERA-SAMSON I DALILA"), showtimes = Seq(
       Showtime(LocalDateTime.of(2026, 12, 5, 18, 0), Some("https://example.org/a")), Showtime(LocalDateTime.of(2026, 12, 5, 21, 0), None),
       Showtime(LocalDateTime.of(2026, 12, 26, 18, 0), None)))
-    try {
+    purging {
       repository.record(scraped(Noon, Seq(fullyPopulated, relay, minimal)))
       val leanFilms = leanFilmsOfMultikino(repository)
-      leanFilms shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
-      leanFilms.map(_._1.showtimes.map(_.dateTime.toLocalDate)) shouldBe
-        Seq(Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 1)),
-          Seq(java.time.LocalDate.of(2026, 12, 5), java.time.LocalDate.of(2026, 12, 26)),
-          Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 2)))
-    } finally purge()
+      thePoint {
+        leanFilms shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
+        leanFilms.map(_._1.showtimes.map(_.dateTime.toLocalDate)) shouldBe
+          Seq(Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 1)),
+            Seq(java.time.LocalDate.of(2026, 12, 5), java.time.LocalDate.of(2026, 12, 26)),
+            Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 2)))
+      }
+    }
   }
 
   it should "scan lean whole when the relays' days cannot be read, their days unknown and counted, then read them next" in {
@@ -159,25 +169,29 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     }
     val relay = minimal.copy(movie = Movie("OPERA-SAMSON I DALILA"), showtimes = Seq(Showtime(LocalDateTime.of(2026, 12, 5, 18, 0), None)))
     def scanned() = leanFilmsOfMultikino(repository).map(_._1)
-    try {
+    purging {
       repository.record(scraped(Noon, Seq(fullyPopulated, relay)))
       val august = models.LeanListing.seasonOnly(java.time.LocalDate.of(2026, 8, 1))
       scanned().map(_.showtimes) shouldBe Seq(august, models.LeanListing.unread)
       unread shouldBe 1
       failing = false
-      scanned().map(_.showtimes) shouldBe Seq(august, Seq(Showtime(LocalDateTime.of(2026, 12, 5, 0, 0), None)))
-      unread shouldBe 1
-    } finally purge()
+      thePoint {
+        scanned().map(_.showtimes) shouldBe Seq(august, Seq(Showtime(LocalDateTime.of(2026, 12, 5, 0, 0), None)))
+        unread shouldBe 1
+      }
+    }
   }
 
   it should "scan whole a listing stored before its films carried a showtimes digest" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
       Await.result(db.getCollection(ScrapeArchiveRepository.Collection).updateOne(Filters.eq("_id", Multikino.displayName),
         org.mongodb.scala.model.Updates.unset("films.$[].showtimesDigest")).toFuture(), SpecTimeouts.Io)
-      leanFilmsOfMultikino(repository) shouldBe Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
-    } finally purge()
+      thePoint {
+        leanFilmsOfMultikino(repository) shouldBe Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
+      }
+    }
   }
 
   // A success is `$set` field by field (the row carries the guard ledger's fields too), and an
@@ -185,11 +199,13 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   // on the row, where the replace it succeeded dropped it.
   it should "clear an optional field the latest scrape no longer carries" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Morning, Seq(minimal)))
       repository.record(scraped(Noon, Seq(minimal)).copy(city = None))
-      repository.find(Multikino).map(_.city) shouldBe Some(None)
-    } finally purge()
+      thePoint {
+        repository.find(Multikino).map(_.city) shouldBe Some(None)
+      }
+    }
   }
 
   // The barren census reads through this projection rather than `findAll`, because
@@ -199,63 +215,73 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   // "this cinema has never produced anything".
   it should "project the last content timestamp without decoding the archived films" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
-      repository.contentStamps().get(Multikino.displayName).flatMap(_.lastContentAt) shouldBe Some(Noon)
-    } finally purge()
+      thePoint {
+        repository.contentStamps().get(Multikino.displayName).flatMap(_.lastContentAt) shouldBe Some(Noon)
+      }
+    }
   }
 
   it should "keep reporting the last CONTENT timestamp after the cinema goes blank" in {
     // The whole point: a cinema that keeps scraping cleanly and returning nothing
     // must keep aging from its last real listing, not reset to the blank attempt.
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Morning, Seq(minimal)))
       repository.record(blank(Noon))
       repository.record(blank(Evening))
-      repository.contentStamps().get(Multikino.displayName).flatMap(_.lastContentAt) shouldBe Some(Morning)
-    } finally purge()
+      thePoint {
+        repository.contentStamps().get(Multikino.displayName).flatMap(_.lastContentAt) shouldBe Some(Morning)
+      }
+    }
   }
 
   it should "report None for a cinema that has only ever come back blank" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(blank(Noon))
-      repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(None))
-    } finally purge()
+      thePoint {
+        repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(None))
+      }
+    }
   }
 
   // Real BSON again: the flag is read through a NESTED projection, and a mis-spelled path would
   // decode as false — every closed-for-season venue back in the stale count.
   it should "project the no-schedule stamp of the newest barren attempt, and clear it on the next" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Morning, Seq(minimal)))
       repository.record(blank(Noon).copy(emptyListing = models.EmptyListing.NoScheduleListed))
       repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = true))
       repository.find(Multikino).flatMap(_.lastBarren).map(_.noScheduleListed) shouldBe Some(true)
 
       repository.record(blank(Evening))
-      repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = false))
-    } finally purge()
+      thePoint {
+        repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = false))
+      }
+    }
   }
 
   it should "replace the row on re-scrape rather than accumulate" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Morning, Seq(fullyPopulated, minimal)))
       repository.record(scraped(Noon, Seq(minimal)))
 
       val stored = repository.find(Multikino).getOrElse(fail("nothing archived"))
-      stored.films.map(_.movie.title) shouldBe Seq("Anora")
-      stored.contentAt                shouldBe Some(Noon)
-      rowCount()                      shouldBe 1L
-    } finally purge()
+      thePoint {
+        stored.films.map(_.movie.title) shouldBe Seq("Anora")
+        stored.contentAt                shouldBe Some(Noon)
+        rowCount()                      shouldBe 1L
+      }
+    }
   }
 
   it should "keep the stored listing when a later scrape comes back empty or throws" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Morning, Seq(fullyPopulated)))
       repository.record(blank(Noon))
 
@@ -268,44 +294,50 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
 
       repository.record(threw(Evening, "503 from multikino.pl"))
       val afterThrow = repository.find(Multikino).getOrElse(fail("nothing archived"))
-      afterThrow.films.map(_.movie.title)    shouldBe Seq("Diuna")
-      afterThrow.outcome                     shouldBe ScrapeOutcome.Failed
-      afterThrow.lastBarren.flatMap(_.error) shouldBe Some("503 from multikino.pl")
-      afterThrow.lastBarren.map(_.at)        shouldBe Some(Evening)
-      rowCount()                             shouldBe 1L
-    } finally purge()
+      thePoint {
+        afterThrow.films.map(_.movie.title)    shouldBe Seq("Diuna")
+        afterThrow.outcome                     shouldBe ScrapeOutcome.Failed
+        afterThrow.lastBarren.flatMap(_.error) shouldBe Some("503 from multikino.pl")
+        afterThrow.lastBarren.map(_.at)        shouldBe Some(Evening)
+        rowCount()                             shouldBe 1L
+      }
+    }
   }
 
   it should "clear the barren marker when the cinema recovers" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Morning, Seq(fullyPopulated)))
       repository.record(threw(Noon, "503"))
       repository.record(scraped(Evening, Seq(minimal)))
 
       val stored = repository.find(Multikino).getOrElse(fail("nothing archived"))
-      stored.lastBarren               shouldBe None
-      stored.outcome                  shouldBe ScrapeOutcome.Ok
-      stored.current                  shouldBe true
-      stored.films.map(_.movie.title) shouldBe Seq("Anora")
-    } finally purge()
+      thePoint {
+        stored.lastBarren               shouldBe None
+        stored.outcome                  shouldBe ScrapeOutcome.Ok
+        stored.current                  shouldBe true
+        stored.films.map(_.movie.title) shouldBe Seq("Anora")
+      }
+    }
   }
 
   it should "ignore a barren attempt older than the stored listing" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(scraped(Noon, Seq(fullyPopulated)))
       repository.record(blank(Morning))
 
       val stored = repository.find(Multikino).getOrElse(fail("nothing archived"))
-      stored.lastBarren shouldBe None
-      stored.current    shouldBe true
-    } finally purge()
+      thePoint {
+        stored.lastBarren shouldBe None
+        stored.current    shouldBe true
+      }
+    }
   }
 
   it should "record a cinema that has only ever failed as a listing-less row" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(threw(Noon, "DNS failure"))
 
       val stored = repository.find(Multikino).getOrElse(fail("nothing archived"))
@@ -315,9 +347,11 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
       stored.lastBarren.flatMap(_.error)     shouldBe Some("DNS failure")
       // …and a later real scrape fills it in without leaving a second row.
       repository.record(scraped(Evening, Seq(minimal)))
-      repository.find(Multikino).flatMap(_.contentAt) shouldBe Some(Evening)
-      rowCount()                                      shouldBe 1L
-    } finally purge()
+      thePoint {
+        repository.find(Multikino).flatMap(_.contentAt) shouldBe Some(Evening)
+        rowCount()                                      shouldBe 1L
+      }
+    }
   }
 
   // The field that decides whether a venue is BROKEN or GONE — and it only works
@@ -325,24 +359,28 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   // just now" on every attempt, and no venue would ever be quarantined.
   it should "persist how long a cinema has been failing, across attempts" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       repository.record(threw(Morning, "HttpStatusException: HTTP 404 for GET https://x/"))
       repository.record(threw(Evening, "HttpStatusException: HTTP 404 for GET https://x/"))
 
       val stored = repository.find(Multikino).getOrElse(fail("nothing archived")).lastBarren
         .getOrElse(fail("no barren marker"))
-      stored.at           shouldBe Evening
-      stored.runStartedAt shouldBe Morning
-      stored.failedRuns   shouldBe Some(2)
-    } finally purge()
+      thePoint {
+        stored.at           shouldBe Evening
+        stored.runStartedAt shouldBe Morning
+        stored.failedRuns   shouldBe Some(2)
+      }
+    }
   }
 
   it should "no-op without a database rather than fail the scrape that fed it" in {
     val repository = new MongoScrapeArchiveRepository(None)
     repository.enabled shouldBe false
     repository.record(scraped(Noon, Seq(minimal)))
-    repository.find(Multikino) shouldBe None
-    repository.findAll()       shouldBe empty
+    thePoint {
+      repository.find(Multikino) shouldBe None
+      repository.findAll()       shouldBe empty
+    }
   }
 
   // `read` tells a failed read from an absent row, and the identity intake leaves a scrape undecided on
@@ -350,7 +388,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   // every scrape for good, where read as absent the next scrape's write replaces it.
   it should "read a row the codec refuses as absent, not as a failed read" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
-    try {
+    purging {
       Await.result(db.getCollection[org.bson.BsonDocument](ScrapeArchiveRepository.Collection).insertOne(
         org.bson.BsonDocument.parse(s"""{"_id": "${Multikino.displayName}", "scrapedAt": {"$$date": "2026-07-28T12:00:00Z"}, "films": "not a list"}""")
       ).toFuture(), SpecTimeouts.Io)
@@ -359,22 +397,26 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
       repository.read(Multikino).get shouldBe None
 
       repository.record(scraped(Evening, Seq(minimal)))
-      repository.find(Multikino).flatMap(_.lastSuccess).map(_.films) shouldBe Some(Seq(minimal))
-    } finally purge()
+      thePoint {
+        repository.find(Multikino).flatMap(_.lastSuccess).map(_.films) shouldBe Some(Seq(minimal))
+      }
+    }
   }
 
   "MongoScrapeGuardLedger" should "round-trip a venue's guard state, and read Fresh for one it never saw" in {
     purge()
-    try {
+    purging {
       val ledger = new MongoScrapeGuardLedger(Some(db))
       ledger.get(Multikino) shouldBe Some(ScrapeGuardState.Fresh)
       new MongoScrapeArchiveRepository(Some(db)).record(scraped(Morning, Seq(minimal)))
       ledger.get(Multikino) shouldBe Some(ScrapeGuardState.Fresh)
       val state = ScrapeGuardState(Some("filmweb.pl/cinema/2352"), depthRejections = 2, breadthRejections = 1)
-      ledger.putIf(Multikino, 0L, state) shouldBe VersionedWrite.Landed
-      // A second instance: what a restarted worker would read.
-      new MongoScrapeGuardLedger(Some(db)).get(Multikino) shouldBe Some(state)
-    } finally purge()
+      thePoint {
+        ledger.putIf(Multikino, 0L, state) shouldBe VersionedWrite.Landed
+        // A second instance: what a restarted worker would read.
+        new MongoScrapeGuardLedger(Some(db)).get(Multikino) shouldBe Some(state)
+      }
+    }
   }
 
   // The runner hands a scrape to the intake FIRST and archives it after (CinemaScrapeRunner), so a venue's
@@ -382,7 +424,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   // guard state that scrape decided was silently dropped.
   it should "keep the guard state of a venue's first scrape, judged before its archive row exists" in {
     purge()
-    try {
+    purging {
       val state = ScrapeGuardState(Some("filmweb.pl/cinema/2352"), depthRejections = 1)
       new MongoScrapeGuardLedger(Some(db)).putIf(Multikino, 0L, state) shouldBe VersionedWrite.Landed
       val archive = new MongoScrapeArchiveRepository(Some(db))
@@ -391,17 +433,19 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
       noException should be thrownBy archive.findAll()
       archive.record(scraped(Morning, Seq(minimal)))
 
-      new MongoScrapeGuardLedger(Some(db)).get(Multikino) shouldBe Some(state)
-      archive.find(Multikino).map(_.films.map(_.movie.title)) shouldBe Some(Seq(minimal.movie.title))
-      rowCount() shouldBe 1
-    } finally purge()
+      thePoint {
+        new MongoScrapeGuardLedger(Some(db)).get(Multikino) shouldBe Some(state)
+        archive.find(Multikino).map(_.films.map(_.movie.title)) shouldBe Some(Seq(minimal.movie.title))
+        rowCount() shouldBe 1
+      }
+    }
   }
 
   it should "survive the archive recording each scrape into the same row" in {
     // The archive writes EVERY tick (right after the guards run), so a wholesale row
     // replace would wipe the guard state on every scrape and reset the grace again.
     purge()
-    try {
+    purging {
       val archive = new MongoScrapeArchiveRepository(Some(db))
       val ledger  = new MongoScrapeGuardLedger(Some(db))
       archive.record(scraped(Morning, Seq(minimal)))
@@ -413,11 +457,13 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
 
       ledger.get(Multikino) shouldBe Some(state)
       val row = archive.find(Multikino).get
-      row.films.map(_.movie.title) shouldBe Seq("Diuna")
-      row.outcome shouldBe ScrapeOutcome.Empty
-      archive.findAll().map(_.cinema) should contain(Multikino)
-      rowCount() shouldBe 1
-    } finally purge()
+      thePoint {
+        row.films.map(_.movie.title) shouldBe Seq("Diuna")
+        row.outcome shouldBe ScrapeOutcome.Empty
+        archive.findAll().map(_.cinema) should contain(Multikino)
+        rowCount() shouldBe 1
+      }
+    }
   }
 
   /** An archive where `other` lands once, between a blank scrape's read of its row and its write. */
@@ -437,22 +483,26 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
   // scrape had films read as blank since a scrape OLDER than its listing.
   it should "not mark barren a listing that landed between the blank scrape's read and its write" in {
     val repository = overtakenBy(scraped(Noon, Seq(minimal)))
-    try {
+    purging {
       repository.record(blank(Morning))
       val stored = repository.find(Multikino).getOrElse(fail("nothing archived"))
-      stored.lastBarren shouldBe None
-      stored.lastSuccess.map(_.at) shouldBe Some(Noon)
-    } finally purge()
+      thePoint {
+        stored.lastBarren shouldBe None
+        stored.lastSuccess.map(_.at) shouldBe Some(Noon)
+      }
+    }
   }
 
   it should "continue a blank run another blank scrape wrote in between, rather than overwrite it" in {
     val repository = overtakenBy(blank(Morning))
-    try {
+    purging {
       repository.record(scraped(Morning.minusSeconds(3600), Seq(minimal)))
       repository.record(blank(Noon))
       val run = repository.find(Multikino).flatMap(_.lastBarren).getOrElse(fail("no barren marker"))
-      run.at shouldBe Noon
-      run.since shouldBe Some(Morning)
-    } finally purge()
+      thePoint {
+        run.at shouldBe Noon
+        run.since shouldBe Some(Morning)
+      }
+    }
   }
 }

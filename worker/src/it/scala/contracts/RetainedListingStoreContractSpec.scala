@@ -9,6 +9,7 @@ import services.identity.ListingRetention
 import services.identity.vocabulary.ScreeningDays
 import services.tmdb.{MongoRetainedListingStore, RetainedListingStore}
 import tools.MutableClock
+import tools.ThePoint.thePoint
 
 /** The departed listings, as both stores keep them: nothing read until something was written, the rows in key order with
  *  the time they left, a released row no input until it departs again, a replace leaving exactly the listings it names,
@@ -37,13 +38,17 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
       val store = fresh()
       store.read() shouldBe None
       store.update(Nil, Nil)
-      store.read() shouldBe Some(Nil)
+      thePoint {
+        store.read() shouldBe Some(Nil)
+      }
     }
 
     it should "read what an update wrote in key order, each with the time it left" in {
       val store = fresh()
       store.update(Seq(second, first.copy(at = 5L)), Nil)
-      store.read().map(_.map(d => d.listing.key -> d.at)) shouldBe Some(Seq(first.listing.key -> 5L, second.listing.key -> t0.toEpochMilli))
+      thePoint {
+        store.read().map(_.map(d => d.listing.key -> d.at)) shouldBe Some(Seq(first.listing.key -> 5L, second.listing.key -> t0.toEpochMilli))
+      }
     }
 
     it should "stop reading a released listing, and read it again when it departs again, once" in {
@@ -53,7 +58,9 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
       keys(store) shouldBe Some(Seq(second.listing.key))
       store.update(Seq(first), Nil)
       store.update(Seq(first), Nil)
-      keys(store) shouldBe Some(Seq(first.listing.key, second.listing.key))
+      thePoint {
+        keys(store) shouldBe Some(Seq(first.listing.key, second.listing.key))
+      }
     }
 
     it should "keep exactly the listings a replace names, and nothing it does not" in {
@@ -62,7 +69,9 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
       store.replace(Seq(second, third))
       keys(store) shouldBe Some(Seq(second.listing.key, third.listing.key))
       store.replace(Nil)
-      store.read() shouldBe Some(Nil)
+      thePoint {
+        store.read() shouldBe Some(Nil)
+      }
     }
 
     it should "forget a deleted listing for good" in {
@@ -70,13 +79,17 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
       store.update(Seq(first, second), Nil)
       store.delete(Seq(first.listing.key))
       store.delete(Nil)
-      keys(store) shouldBe Some(Seq(second.listing.key))
+      thePoint {
+        keys(store) shouldBe Some(Seq(second.listing.key))
+      }
     }
 
     it should "read a listing written before departures were dated as Unknown" in {
       val store = fresh()
       store.update(RetainedListingStore.undated(Seq(first.listing)), Nil)
-      store.read().map(_.map(_.at)) shouldBe Some(Seq(ListingRetention.Unknown))
+      thePoint {
+        store.read().map(_.map(_.at)) shouldBe Some(Seq(ListingRetention.Unknown))
+      }
     }
   }
 }
