@@ -21,7 +21,7 @@ import datetime
 import json
 import os
 import sys
-from typing import Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -33,7 +33,7 @@ SHARDS = {"us": 11, "de": 11, "uk": 5, "pl": 2, "es": 1}
 ORDERS = 1
 
 
-def plan(requested):
+def plan(requested: Sequence[str]) -> Tuple[Dict[str, Any], str, str]:
     unknown = [c for c in requested if c not in SHARDS]
     if unknown:
         raise ValueError(f"unknown country code(s): {' '.join(unknown)} (known: {' '.join(SHARDS)})")
@@ -58,7 +58,7 @@ def cost_files(walks: Iterable[Tuple[str, List[Dict[str, str]]]]) -> Dict[str, s
             for code, families in rows.items()}
 
 
-def costs(source, out):
+def costs(source: str, out: str) -> List[str]:
     """The cost files: family, tier, subsets and seconds of every walked family of a country, from its shards' walks."""
     paths = ci_machine.glob(os.path.join(source, "**", "family-walks-??.tsv"), recursive=True)
     texts = cost_files(map(read_walk, paths))
@@ -82,7 +82,7 @@ def _is_costs_command(argv: list[str]) -> bool:
     return len(argv) == 5 and argv[0] == "costs" and argv[1] == "--from" and argv[3] == "--out"
 
 
-def main(argv):
+def main(argv: List[str]) -> int:
     if _is_costs_command(argv):
         print(" ".join(costs(argv[2], argv[4])))
         return 0

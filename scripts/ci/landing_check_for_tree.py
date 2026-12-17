@@ -19,6 +19,7 @@ import argparse
 import re
 import subprocess
 import sys
+from typing import Iterable, Sequence
 
 WORKFLOW = "precommit-check.yml"
 # agentctl's batch check (scripts/ci/precommit-share.sh: check/fast-<id>, a red fix's check/red-fast-<id>) runs the
@@ -26,7 +27,7 @@ WORKFLOW = "precommit-check.yml"
 FAST_ONLY = re.compile(r"^check/(red-)?fast-")
 
 
-def runs(repo):
+def runs(repo: str) -> "list[tuple[str, ...]]":
     """(run id, head branch, tree id, conclusion) of the workflow's newest completed successful runs."""
     out = ci_machine.run(
         ["gh", "api", f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?status=success&per_page=100",
@@ -42,7 +43,7 @@ def run_rows(code: int, stdout: str, stderr: str) -> "list[tuple[str, ...]]":
     return [tuple(line.split("\t")) for line in stdout.splitlines() if line.count("\t") == 3]
 
 
-def passed_for(tree, rows):
+def passed_for(tree: str, rows: "Iterable[Sequence[str]]") -> "str | None":
     """The first run that passed a full check of `tree`, or None."""
     for run_id, branch, tree_id, conclusion in rows:
         if tree_id == tree and conclusion == "success" and not FAST_ONLY.match(branch):
@@ -53,7 +54,7 @@ def passed_for(tree, rows):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv):
+def main(argv: "Sequence[str]") -> int:
     ap = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     ap.add_argument("tree")
     ap.add_argument("--repo", default="{owner}/{repo}")

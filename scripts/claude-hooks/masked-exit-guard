@@ -209,7 +209,7 @@ class RunnerScan:
         self.command_position = False
 
 
-def masked_runner(command):
+def masked_runner(command: str) -> Optional[str]:
     """The test runner whose exit status a pipe in `command` discards, or None."""
     words = words_of(command)
     if words is None:

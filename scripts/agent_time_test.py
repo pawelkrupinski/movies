@@ -14,7 +14,9 @@ import shutil
 from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import agent_time  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 T0 = 1_791_000_000  # an epoch second; every event below is T0 + its offset
 
@@ -101,7 +103,7 @@ class AgentTimeTest(unittest.TestCase):
             f.writelines(json.dumps(r) + "\n" for r in SESSION)
         with open(os.path.join(self.tasks, "bmeasure1.output"), "w") as f:
             f.write("identity-measure: LANDABLE\n")  # a background command's log: no transcript
-        self.agents = {a.id: a for a in agent_time.load(self.tasks)}
+        self.agents = {a.id: a for a in agent_time.load(Files.here(), self.tasks)}
 
     def test_only_transcripts_are_agents(self):
         self.assertEqual(sorted(self.agents), ["aone000000000001", "atwo000000000002"])
@@ -133,15 +135,15 @@ class AgentTimeTest(unittest.TestCase):
     def test_one_agents_slowest_steps_in_order(self):
         out = io.StringIO()
         with redirect_stdout(out):
-            self.assertEqual(agent_time.main([self.tasks, "--agent", "aone", "--top", "3"]), 0)
+            self.assertEqual(agent_time.main([self.tasks, "--agent", "aone", "--top", "3"], Files.here()), 0)
         steps = out.getvalue().splitlines()[2:]
         self.assertEqual([s.split()[3] if "poll" not in s else "poll" for s in steps], ["poll", "idle", "bg"])
         self.assertIn("10m", steps[0])
 
     def test_an_unknown_agent_and_a_missing_directory(self):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            self.assertEqual(agent_time.main([self.tasks, "--agent", "zzz"]), 2)
-            self.assertEqual(agent_time.main([os.path.join(self.root, "nowhere")]), 2)
+            self.assertEqual(agent_time.main([self.tasks, "--agent", "zzz"], Files.here()), 2)
+            self.assertEqual(agent_time.main([os.path.join(self.root, "nowhere")], Files.here()), 2)
 
 
 class SecondsTest(unittest.TestCase):
@@ -267,13 +269,13 @@ class LandAndWhatIfTest(unittest.TestCase):
         with open(path, "w") as f:
             f.writelines(json.dumps(r) + "\n" for r in AGENT_ONE)
         os.symlink(path, os.path.join(tasks, "aone000000000001.output"))
-        whole = agent_time.load(tasks)[0]
-        cut = agent_time.load(tasks, since=agent_time.timestamp(at(2114)))[0]
+        whole = agent_time.load(Files.here(), tasks)[0]
+        cut = agent_time.load(Files.here(), tasks, since=agent_time.timestamp(at(2114)))[0]
         self.assertEqual(sum(whole.buckets.values()), 2184)
         self.assertEqual(dict(cut.buckets), {"model": 20, "pre-push (git push)": 50})
         out = io.StringIO()
         with redirect_stdout(out):
-            self.assertEqual(agent_time.main([tasks, "--since", at(2114)]), 0)
+            self.assertEqual(agent_time.main([tasks, "--since", at(2114)], Files.here()), 0)
         self.assertIn("1 agents, 0.0 agent-hours", out.getvalue())
 
 

@@ -109,7 +109,7 @@ def as_bytes(expr: str) -> int:
     return int(math.floor(float(m.group(2)) * factor))
 
 
-def budget_pattern(name: str) -> re.Pattern:
+def budget_pattern(name: str) -> re.Pattern[str]:
     return re.compile(r'(bytes\(\s*"' + re.escape(name) + r'"\s*,\s*measured\s*=\s*)((?:mb|kb)\([\d.]+\)|[\d_]+L?)')
 
 

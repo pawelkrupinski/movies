@@ -14,10 +14,10 @@ import signal
 import socket
 import sys
 import time
-from typing import List, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 
-def ns_pid(status_text):
+def ns_pid(status_text: str) -> int:
     """The JVM's pid inside its own pid namespace: the last NSpid field (1 for a container's main process)."""
     for line in status_text.splitlines():
         if line.startswith("NSpid:"):
@@ -25,7 +25,7 @@ def ns_pid(status_text):
     return 1
 
 
-def request(command, *args):
+def request(command: str, *args: str) -> bytes:
     """An attach protocol v1 request: version, command, then exactly three arguments, each NUL-terminated."""
     padded = (list(args) + ["", "", ""])[:3]
     return b"".join(part.encode() + b"\0" for part in ["1", command, *padded])
@@ -115,7 +115,7 @@ def converse(sock_path: str, payload: bytes) -> str:
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv):
+def main(argv: Optional[Sequence[str]]) -> None:
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n\n")[0])
     parser.add_argument("pid", type=int, help="the JVM's pid on the node")
     target = parser.add_mutually_exclusive_group(required=True)

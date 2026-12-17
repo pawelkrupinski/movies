@@ -28,7 +28,7 @@ import io
 import os
 import re
 import sys
-from typing import List
+from typing import Iterator, List
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from seams.tool_files import Files  # noqa: E402
@@ -53,7 +53,7 @@ FILM_LABEL = re.compile(r"'([^']+)' \((?:\d{4}|—)\) \[[^\]|]*\|\d*\]")
 LISTING = re.compile(r"^\s*(?:\[info\]\s+)?'([^']+)' at ")
 
 
-def titles(line: str):
+def titles(line: str) -> Iterator[str]:
     line = ANSI.sub("", line)
     yield from SPLIT.findall(line)
     yield from SPLIT_AS.findall(line)
@@ -72,7 +72,7 @@ def titles(line: str):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv, files: Files):
+def main(argv: List[str], files: Files) -> int:
     if len(argv) < 3:
         sys.stderr.write(DOCSTRING)
         return 2

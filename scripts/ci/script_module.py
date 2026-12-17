@@ -10,9 +10,11 @@ import importlib.util
 import os
 import re
 import sys
+from types import ModuleType
+from typing import Optional, Union
 
 
-def load(path, name=None):
+def load(path: Union[str, "os.PathLike[str]"], name: Optional[str] = None) -> ModuleType:
     """The module at `path`, executed as an import (its `__main__` block does not run). `spec_from_file_location`
     alone infers a loader from the suffix, so an extension-less file gets none: the source loader is named here. The
     module is registered in sys.modules while it executes, as an import registers it (a @dataclass looks its module up

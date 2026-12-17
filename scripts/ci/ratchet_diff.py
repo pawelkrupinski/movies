@@ -57,6 +57,7 @@ METRICS: List[Tuple[str, str, str]] = ratchet_specs.metrics()
 SCALA = tuple(f.name for f in ratchet_specs.FAMILIES if f.scala)  # integer rows (scala_rows); the others' are the engine's (baseline_ratchet)
 
 Row = Tuple[str, str, Optional[float], Optional[float], str]  # metric, key, before, after, mark
+Total = Tuple[str, int, int, float, float, int, int, float, Dict[str, int]]  # label, rows and sum before and after, over the limit before and after, limit, marks
 
 
 def renames_in(fields: List[str]) -> Dict[str, str]:
@@ -114,7 +115,7 @@ class Untouched:
 MARKS = ("fell", "rose", "new", "measured", "removed (within the limit)", "moved")
 
 
-def limit_of(rows, metric: str, family: str) -> int:
+def limit_of(rows: Any, metric: str, family: str) -> int:
     """The limit of one family's kind: 0 where the family says so, else its baseline's own `limit` row -- never another
     family's (the design and coupling baselines both hold `fanout`, `distance`, `databag` and `datafanout`)."""
     if metric in ratchet_specs.family_named(family).zero_limit:
@@ -184,7 +185,7 @@ def files_named(files: Mapping[str, str]) -> Dict[str, str]:
 
 
 def _total(label: str, metric: str, family: str, before: Mapping[str, float], after: Mapping[str, float], old: Any, new: Any, rows: List[Row]
-           ) -> Tuple[str, int, int, float, float, int, int, float, Dict[str, int]]:
+           ) -> Total:
     """(metric, rows, sum, rows over the limit before and after, the limit, per-mark counts) of one family's kind."""
     def over(values: Mapping[str, float], lim: float) -> int:
         return sum(1 for v in values.values() if v > lim)
@@ -206,11 +207,11 @@ def head_rows(measured: Mapping[str, Dict[Tuple[str, str], Any]], family: str, h
     return measured[family] if family in measured else rows_at(head or "HEAD", baseline, family)
 
 
-def changes(sides: List[Tuple[str, str, str, Any, Any]], moves: RefRenames, untouched: Untouched) -> Tuple[List[Row], List[Any]]:
+def changes(sides: List[Tuple[str, str, str, Any, Any]], moves: RefRenames, untouched: Untouched) -> Tuple[List[Row], List[Total]]:
     """Every changed row, and per metric (rows, sum, over the limit) before and after, over each metric's
     (metric, baseline, family, old rows, new rows)."""
     changed: List[Row] = []
-    totals = []
+    totals: List[Total] = []
     for metric, _baseline, family, old, new in sides:
         before, after = coupling_ratchet.of_kind(old, metric), coupling_ratchet.of_kind(new, metric)
         rows = diff_metric(metric, family, before, after, moves, untouched)
@@ -233,13 +234,13 @@ def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, st
     return changes(sides, moves, untouched)
 
 
-def show(v) -> str:
+def show(v: Optional[float]) -> str:
     if v is None:
         return "-"
     return str(int(v)) if v == int(v) else f"{round(v, 2):g}"
 
 
-def markdown(base: str, head: str, changed: List[Row], totals) -> str:
+def markdown(base: str, head: str, changed: List[Row], totals: List[Total]) -> str:
     lines = [f"### Ratchet rows, {base} -> {head}", ""]
     if changed:
         lines += ["| metric | row | before | after | change |", "|---|---|---:|---:|---|"]
@@ -253,7 +254,7 @@ def markdown(base: str, head: str, changed: List[Row], totals) -> str:
     return "\n".join(lines) + "\n"
 
 
-def tsv(changed: List[Row], totals) -> str:
+def tsv(changed: List[Row], totals: List[Total]) -> str:
     lines = ["# metric\trow\tbefore\tafter\tchange"]
     lines += [f"{m}\t{k}\t{show(a)}\t{show(b)}\t{mark}" for m, k, a, b, mark in changed]
     lines.append("# total\tmetric\trows-before\trows-after\tsum-before\tsum-after\tover-before\tover-after\tlimit")

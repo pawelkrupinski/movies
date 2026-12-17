@@ -40,9 +40,9 @@ Key = tuple[str, str]   # (venue, raw title)
 Row = dict[str, str]
 
 
-def flips(path: str, seed: str) -> dict[tuple[str, str], dict]:
+def flips(path: str, seed: str) -> dict[tuple[str, str], Row]:
     """The flips of one seed, by listing (venue, raw title): the first row of each."""
-    out = {}
+    out: dict[tuple[str, str], Row] = {}
     for row in header_tsv.read(path):
         if row.get("venue") is None or row.get("rawTitle") is None:
             raise ValueError(f"{path}: no venue/rawTitle columns")
@@ -79,8 +79,8 @@ def covered(key: tuple[str, str], allow: list[tuple[str, str]]) -> bool:
     return any((venue == "*" or venue == key[0]) and title == key[1] for venue, title in allow)
 
 
-def options(argv):
-    opts = {}
+def options(argv: list[str]) -> dict[str, str]:
+    opts: dict[str, str] = {}
     it = iter(argv)
     for a in it:
         if a == "--same-code":

@@ -27,6 +27,7 @@ import os
 import pathlib
 import sys
 import zipfile
+from typing import Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from seams.tool_files import Files  # noqa: E402
@@ -167,7 +168,7 @@ def prune(files: Files, checkout: pathlib.Path, dry_run: bool) -> int:
     return sum(len(gone) for _, gone in doomed)
 
 
-def main(argv, files: Files) -> int:
+def main(argv: Sequence[str], files: Files) -> int:
     dry_run = "--dry-run" in argv
     checkouts = [a for a in argv if a != "--dry-run"]
     if not checkouts:

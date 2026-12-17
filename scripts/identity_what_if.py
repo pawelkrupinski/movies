@@ -37,6 +37,7 @@ diff exits 0, or 1 when --verify finds a take the selection missed.
 import argparse
 import os
 import sys
+from typing import Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
@@ -50,21 +51,21 @@ from identity_what_if_takes import diff as diff, read_takes, render as render, r
 ROOTS = os.path.join(HERE, "identity-what-if-roots.tsv")
 
 
-def reach(args, files: Files):
+def reach(args: argparse.Namespace, files: Files) -> Tuple[Optional[Set[str]], Optional[str]]:
     """The rule-id patterns the change can move (None: every family, with why; empty: none) -- the code alone decides
     them, never the base's takes."""
     changes = changes_between(files, args.repo, args.base, args.head)
     return attribute(changes, Sources(args.repo, args.base, args.head, files), read_roots(files, args.roots))
 
 
-def run_reaches(args, files: Files):
+def run_reaches(args: argparse.Namespace, files: Files) -> int:
     """`none` when no change reaches a take (the head need not be compiled or resolved), `all`, or `rules`."""
     patterns, _ = reach(args, files)
     print("all" if patterns is None else "rules" if patterns else "none")
     return 0
 
 
-def run_select(args, files: Files):
+def run_select(args: argparse.Namespace, files: Files) -> int:
     rows = read_takes(files, args.takes)
     patterns, why = reach(args, files)
     families = len({r["family"] for r in rows})
@@ -80,7 +81,7 @@ def run_select(args, files: Files):
     return 0
 
 
-def main(argv, files: Files):
+def main(argv: Optional[Sequence[str]], files: Files) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     s = sub.add_parser("select")

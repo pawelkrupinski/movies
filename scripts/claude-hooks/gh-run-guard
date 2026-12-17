@@ -16,6 +16,7 @@ command it cannot tokenize is allowed, and a broken guard never blocks.
 import json
 import os
 import sys
+from typing import List
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from cli import hook_event  # noqa: E402
@@ -36,10 +37,10 @@ ADVICE = {
 }
 
 
-def gh_run_verbs(command):
+def gh_run_verbs(command: str) -> List[str]:
     """The verbs of the `gh run <verb>` calls in `command` (list, view, ...), in order."""
     words = shell.tokens(shell.without_heredoc_bodies(command))
-    verbs = []
+    verbs: List[str] = []
     for i, word in enumerate(words[:-2]):
         if os.path.basename(word) == "gh" and words[i + 1] == "run" and not shell.is_punctuation(words[i + 2]):
             verbs.append(words[i + 2])

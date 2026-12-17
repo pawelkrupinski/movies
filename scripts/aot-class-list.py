@@ -79,7 +79,7 @@ def loaded_classes(path: str) -> Set[str]:
                 name_ids.append(struct.unpack(fmt, body[8 + id_size:8 + 2 * id_size])[0])
     return {strings[i] for i in name_ids if i in strings}
 
-def packaged_classes(jar, prefix):
+def packaged_classes(jar: str, prefix: str) -> Set[str]:
     path_prefix = prefix.replace('.', '/')
     with zipfile.ZipFile(jar) as z:
         return {n[:-len('.class')] for n in z.namelist()

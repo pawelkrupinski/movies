@@ -16,13 +16,15 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import glob
 import json
 import os
 import re
 import subprocess
 import sys
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set, Tuple, Union
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from seams.tool_files import Files  # noqa: E402
 
 IDLE_GAP_SECONDS = 180
 POLL = re.compile(r"\bsleep\s+\d|(?<!-)\buntil\b(?!-)|\bwhile\b|for \w+ in \$\(seq|\bgh run watch\b|\bci-wait\b"
@@ -227,10 +229,9 @@ def text_of(content: object) -> str:
     return ""
 
 
-def is_agent_transcript(path: str) -> bool:
+def is_agent_transcript(files: Files, path: str) -> bool:
     try:
-        with open(path, encoding="utf-8") as f:
-            return '"agentId"' in f.readline()
+        return '"agentId"' in next(files.lines(path), "")
     except (OSError, UnicodeDecodeError):
         return False
 
@@ -265,17 +266,16 @@ def record_events(record: Dict[str, Any]) -> List[Event]:
     return events
 
 
-def read_events(path: str) -> List[Event]:
+def read_events(files: Files, path: str) -> List[Event]:
     """(time, kind, payload) of one transcript: use (id, name, input), result (tool id, text), notify (task id),
     model, user."""
     events: List[Event] = []
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            try:
-                record = json.loads(line)
-            except ValueError:
-                continue
-            events += record_events(record)
+    for line in files.lines(path):
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        events += record_events(record)
     events.sort(key=lambda e: e[0])
     return events
 
@@ -369,22 +369,22 @@ class Agent:
         return "model"
 
 
-def load(tasks_dir: str, since: Optional[datetime.datetime] = None) -> List[Agent]:
+def load(files: Files, tasks_dir: str, since: Optional[datetime.datetime] = None) -> List[Agent]:
     transcripts = {}
     launches = Launches()
     sessions = set()
-    for path in sorted(glob.glob(os.path.join(tasks_dir, "*.output"))):
-        if is_agent_transcript(path):
+    for path in files.matching(tasks_dir, "*.output"):
+        if is_agent_transcript(files, path):
             # <project>/<session>/subagents/agent-<id>.jsonl: the session's own transcript, <project>/<session>.jsonl,
             # launched what its agents may wait on too
             sessions.add(os.path.dirname(os.path.dirname(os.path.realpath(path))) + ".jsonl")
-            events = read_events(path)
+            events = read_events(files, path)
             background_launches(events, launches)
             if len(events) >= 2:
                 transcripts[os.path.basename(path)[: -len(".output")]] = events
     for session in sessions:
-        if os.path.isfile(session):
-            background_launches(read_events(session), launches)
+        if files.is_file(session):
+            background_launches(read_events(files, session), launches)
     return timed_since([Agent(agent_id, events, launches, since) for agent_id, events in transcripts.items()], since)
 
 
@@ -442,7 +442,7 @@ def session_roots(forced: Optional[str], uid: int) -> List[str]:
     return [forced] if forced else [f"/private/tmp/claude-{uid}", f"/tmp/claude-{uid}"]
 
 
-def default_tasks_dir() -> str | None:
+def default_tasks_dir(files: Files) -> str | None:
     """The newest session's tasks directory of this checkout's Claude Code project (its main checkout's path)."""
     try:
         common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -451,8 +451,8 @@ def default_tasks_dir() -> str | None:
         common = ""
     slug = project_slug(common, os.getcwd)
     roots = session_roots(os.environ.get("AGENT_TIME_ROOT"), os.getuid())
-    found = [d for root in roots for d in glob.glob(os.path.join(root, slug, "*", "tasks")) if os.path.isdir(d)]
-    return max(found, key=os.path.getmtime) if found else None
+    found = [d for root in roots for d in files.matching(os.path.join(root, slug), "*/tasks") if files.is_dir(d)]
+    return max(found, key=files.mtime) if found else None
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
@@ -478,13 +478,13 @@ def one_agent(agents: List[Agent], args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], files: Files) -> int:
     args = parse_args(argv)
-    tasks_dir = args.tasks_dir or default_tasks_dir()
-    if not tasks_dir or not os.path.isdir(tasks_dir):
+    tasks_dir = args.tasks_dir or default_tasks_dir(files)
+    if not tasks_dir or not files.is_dir(tasks_dir):
         print(f"agent-time: no tasks directory ({tasks_dir or 'none found for this checkout'})", file=sys.stderr)
         return 2
-    agents = load(tasks_dir, timestamp(args.since) if args.since else None)
+    agents = load(files, tasks_dir, timestamp(args.since) if args.since else None)
     if args.agent:
         return one_agent(agents, args)
     if not agents:
@@ -495,4 +495,4 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

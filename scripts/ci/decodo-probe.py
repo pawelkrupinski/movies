@@ -12,6 +12,7 @@ import os
 import sys
 import urllib.error
 import urllib.parse
+from typing import Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -25,7 +26,7 @@ URL = "https://kinowo.net/"
 TIMEOUT = 20
 
 
-def probe(host, port, user, password, url=URL, timeout=TIMEOUT):
+def probe(host: str, port: int, user: str, password: str, url: str = URL, timeout: float = TIMEOUT) -> Tuple[bool, str]:
     """(passed, text) for one port."""
     proxy = "http://%s:%s@%s:%s" % (urllib.parse.quote(user, safe=""), urllib.parse.quote(password, safe=""), host, port)
     opener = ci_machine.no_redirect_opener(proxy)

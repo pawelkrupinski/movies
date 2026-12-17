@@ -10,10 +10,10 @@ scripts/ci/stress_races.py. Tested by scripts/ci/junit_failures_test.py.
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Iterable, Iterator, List, Tuple
+from typing import Iterable, Iterator, List, Sequence, Tuple
 
 
-def xml_files(paths):
+def xml_files(paths: Iterable[str]) -> Iterator[Path]:
     for p in map(Path, paths):
         if p.is_dir():
             yield from sorted(p.rglob("*.xml"))
@@ -42,7 +42,7 @@ def failed(paths: Iterable[str]) -> List[Tuple[str, str]]:
     return list(dict.fromkeys(case for root in _roots(paths) for case in _failed_cases(root)))
 
 
-def main(argv):
+def main(argv: Sequence[str]) -> int:
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
         return 2
