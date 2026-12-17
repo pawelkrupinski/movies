@@ -715,6 +715,38 @@ class JsFactsTest(unittest.TestCase):
         self.assertEqual({("effect", script): 1, ("effect", f"{script}:network"): 1, ("import-io", script): 1,
                           ("state", script): 1, ("mixed", f"{script}:load"): 3}, kinds(design_lint.rows(found.values(), RULES)))
 
+    def test_a_bare_call_to_a_classic_script_adapters_function_is_a_call_into_that_adapter(self) -> None:
+        """Pages load the shared adapters (network.js, clock.js, ...) as classic scripts, so their functions are globals: a bare
+        call to one is an effect for `mixed` (a dispatch head on it too) and for import-io, where a call to a pure helper of a
+        non-adapter file, or to a name a parameter or a local function shadows, is none."""
+        sources = {
+            "src/net.js": "function sendRequest(url) { return fetch(url); }\nfunction storedFlag(key) { return localStorage.getItem(key); }\n",
+            "src/util.js": "function pureHelper(x) { return x; }\n",
+            "src/page.js": (
+                "function mixedCall(a, b) { if (a && b) { return sendRequest('/x'); } return null; }\n"
+                "function pureCall(a, b) { if (a && b) { return pureHelper('/x'); } return null; }\n"
+                "function shadowedByParameter(sendRequest, a, b) { if (a && b) { return sendRequest('/x'); } return null; }\n"
+                "function shadowedByLocal(a, b) { function sendRequest() { return 1; } if (a && b) { return sendRequest(); } return null; }\n"
+                "function headOnAdapter(a, b) { if (storedFlag(a)) { return 1; } return b && a ? 2 : 3; }\n"
+                "function headOnPure(a, b) { if (pureHelper(a)) { return 1; } return b && a ? 2 : 3; }\n"
+                "sendRequest('/boot');\npureHelper(1);\n(function () { storedFlag('k'); })();\n"
+                "function late() { sendRequest('/late'); }\n"),
+            "src/shadow.js": "function sendRequest() { return 1; }\nsendRequest();\nfunction f(a, b) { if (a && b) { return sendRequest(); } return 0; }\n"}
+        rules = rules_table.parse("limit\tmixed-cyclomatic\t3\tjs\nadapter\tjs\tsrc/net.js\tnetwork storage")
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "src"))
+            for path, text in sources.items():
+                with open(os.path.join(root, path), "w") as f:
+                    f.write(text)
+            out = os.path.join(root, "out")
+            subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
+                            "--out", out], check=True, stdout=subprocess.DEVNULL)
+            found = extractors.read_js(os.path.join(out, "modules.json"), set())
+        rows = kinds(design_lint.rows(found.values(), rules))
+        self.assertEqual({("mixed", "src/page.js:mixedCall"): 3, ("mixed", "src/page.js:headOnAdapter"): 4,
+                          ("import-io", "src/page.js"): 2}, {k: v for k, v in rows.items() if k[0] in ("mixed", "import-io")})
+        self.assertEqual(("sendRequest", "storedFlag"), found["src/net.js"].globals)
+
     def test_the_js_extractor_counts_a_boolean_that_may_be_null_undefined_or_optional(self) -> None:
         source = ("export function a(x: boolean | null): boolean | undefined { return x ?? undefined; }\n"
                   "export interface Opts { flag?: boolean; on: boolean; name: string | null }\n"

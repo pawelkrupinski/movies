@@ -253,6 +253,72 @@ const isReference = (node, parent) => !parent || !(
   || (/Property|MethodDefinition/.test(parent.type) && parent.key === node && !parent.computed)
   || /^Import/.test(parent.type) || /^TS/.test(parent.type));
 
+// THE GLOBAL CALLS: pages load the shared adapters (network.js, clock.js, ...) as classic scripts, so what one defines at its
+// top level is a global every other script calls by its bare name. A bare call of a name nothing in scope declares may be one
+// (design_lint.py knows which names the adapters define: the facts only say where a free name is called). A name a function
+// declares -- a parameter, a variable, a nested function, a class, a caught error -- or the file's own top level declares
+// shadows it.
+function patternNames(id, out) {
+  if (!id) return out;
+  if (id.type === 'Identifier') out.add(id.name);
+  else if (id.type === 'ObjectPattern') id.properties.forEach((p) => patternNames(p.type === 'RestElement' ? p.argument : p.value, out));
+  else if (id.type === 'ArrayPattern') id.elements.forEach((e) => patternNames(e, out));
+  else if (id.type === 'RestElement') patternNames(id.argument, out);
+  else if (id.type === 'AssignmentPattern') patternNames(id.left, out);
+  return out;
+}
+
+// The names a function (or the program) declares itself: not those of the functions nested in it, but their own names.
+function declaredIn(scope) {
+  const out = new Set();
+  if (isFunction(scope)) {
+    scope.params.forEach((p) => patternNames(p, out));
+    if (scope.id && scope.type === 'FunctionExpression') out.add(scope.id.name);
+  }
+  const visit = (node) => {
+    if (node.type === 'VariableDeclaration') node.declarations.forEach((d) => patternNames(d.id, out));
+    else if (node.type === 'ClassDeclaration' && node.id) out.add(node.id.name);
+    else if (node.type === 'CatchClause') patternNames(node.param, out);
+    for (const child of children(node)) {
+      if (!isFunction(child)) visit(child);
+      else if (child.type === 'FunctionDeclaration' && child.id) out.add(child.id.name);
+    }
+  };
+  visit(scope.type === 'Program' ? scope : scope.body);
+  return out;
+}
+
+const isBareCall = (node, parent) => node.type === 'Identifier' && parent && parent.type === 'CallExpression' && parent.callee === node;
+const freeIn = (scopes, bindings, name) => !bindings.has(name) && !scopes.some((s) => s.has(name));
+
+// The top-level function names of a CLASSIC script (no import or export): what a page's other scripts call as globals.
+function classicGlobals(program) {
+  if (program.body.some((s) => /^(Import|Export)/.test(s.type))) return [];
+  return program.body.filter((s) => s.type === 'FunctionDeclaration' && s.id).map((s) => s.id.name);
+}
+
+// How often each free name is called as the module loads (outside any function but an immediately called one): design_lint.py
+// counts those of the adapters' globals as import-io.
+function globalCallsAtLoad(program, bindings) {
+  const found = {};
+  const visit = (node, parent, scopes) => {
+    let inner = scopes;
+    if (isFunction(node)) {
+      const iife = parent && parent.type === 'CallExpression' && parent.callee === node;
+      if (!iife) return;
+      inner = [...scopes, declaredIn(node)];
+    }
+    if (isBareCall(node, parent) && freeIn(inner, bindings, node.name)) found[node.name] = (found[node.name] || 0) + 1;
+    for (const child of children(node)) visit(child, node, inner);
+  };
+  const top = [declaredIn(program)];
+  for (const statement of program.body) {
+    const inner = /^Export/.test(statement.type) && statement.declaration ? statement.declaration : statement;
+    if (!Definitions.test(inner.type)) visit(inner, null, top);
+  }
+  return found;
+}
+
 // THE DISPATCH HEADS (CLAUDE.md, "Side effects live at the leaves", item 6; the Scala measure's quality.ThinDispatch, the
 // owner's rule of 2026-12-04): the top-level `if` / `switch` statements of a named function that dispatch on a DECIDED value
 // -- a call over values that is no effect itself (its root a measured local module's binding, or a local name), a const
@@ -293,7 +359,7 @@ function straight(statement) {
   }
 }
 
-function dispatchOf(fn, bindings) {
+function dispatchOf(fn, bindings, free) {
   const consts = new Map();
   const candidates = (nodes) => {
     const out = [];
@@ -302,6 +368,7 @@ function dispatchOf(fn, bindings) {
       const bound = node.type === 'Identifier' && isReference(node, parent) ? bindings.get(node.name) : null;
       if (kind || (bound && bound.effect)) out.push(`effect:${kind || bound.effect}`);
       else if (bound && bound.module) out.push(bound.module);
+      else if (isBareCall(node, parent) && free(node.name)) out.push(`global:${node.name}`);
       for (const child of children(node)) walk(child, node);
     };
     for (const node of nodes) walk(node, null);
@@ -315,7 +382,8 @@ function dispatchOf(fn, bindings) {
       if (root.type !== 'Identifier' || !plainValue(e) || effectAt(e.callee, e)) return null;
       const bound = bindings.get(root.name);
       const local = e.callee.type === 'MemberExpression' ? e.callee.property.name : root.name;
-      return bound && bound.effect ? null : { call: e, module: (bound && bound.module) || `local:${local}` };
+      const global = !bound && e.callee === root && free(root.name);
+      return bound && bound.effect ? null : { call: e, module: (bound && bound.module) || `${global ? 'global' : 'local'}:${local}` };
     }
     if (e.type === 'MemberExpression' || e.type === 'TSNonNullExpression') return decided(e.object || e.expression, depth + 1);
     if (e.type === 'Identifier') return consts.has(e.name) ? decided(consts.get(e.name), depth + 1) : null;
@@ -354,8 +422,9 @@ function dispatchOf(fn, bindings) {
 function functionFacts(file, program, known) {
   const bindings = importBindings(file, program, known);
   const records = new Map();
+  const topScope = declaredIn(program);
   const recordOf = (name, line) => {
-    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), local: [], cyclomatic: 1, dispatch: [] });
+    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), globalCalls: new Set(), local: [], cyclomatic: 1, dispatch: [] });
     return records.get(name);
   };
   // a call that may name a function of this module, as the qualified names it may resolve to, nearest first: a bare
@@ -367,12 +436,14 @@ function functionFacts(file, program, known) {
     const own = callee.type === 'MemberExpression' && !callee.computed && callee.object.type === 'ThisExpression' && callee.property.type === 'Identifier';
     return own && cls ? [`${cls}.${callee.property.name}`] : null;
   };
-  const visit = (node, parent, scope, current, fns, cls) => {
+  const visit = (node, parent, scope, current, fns, cls, scopes) => {
     let here = current;
     let inner = scope;
     let innerFns = fns;
     let innerCls = cls;
+    let innerScopes = scopes;
     if (isFunction(node)) {
+      innerScopes = [...scopes, declaredIn(node)];
       const name = nameOf(node, parent);
       if (name) {
         inner = [...scope, name];
@@ -381,7 +452,7 @@ function functionFacts(file, program, known) {
         here = recordOf(named, node.loc.start.line);
         innerFns = [...fns, named];
         // a name written twice is no one function: no dispatch to claim
-        here.dispatch = first ? dispatchOf(node, bindings) : [];
+        here.dispatch = first ? dispatchOf(node, bindings, (name) => freeIn(innerScopes, bindings, name)) : [];
       } else if (!here) here = recordOf('(anonymous)', node.loc.start.line);
     } else if (/^Class(Declaration|Expression)$/.test(node.type) && node.id) {
       inner = [...scope, node.id.name];
@@ -393,15 +464,16 @@ function functionFacts(file, program, known) {
       const effect = kind || (bound && bound.effect) || null;
       if (effect) here.effects[effect] = (here.effects[effect] || 0) + 1;
       if (bound && bound.module) here.calls.add(bound.module);
+      if (isBareCall(node, parent) && freeIn(innerScopes, bindings, node.name)) here.globalCalls.add(node.name);
       const local = localCandidates(node, fns, cls);
       if (local) here.local.push(local);
       here.cyclomatic += decisionsAt(node);
     }
-    for (const child of children(node)) visit(child, node, inner, here, innerFns, innerCls);
+    for (const child of children(node)) visit(child, node, inner, here, innerFns, innerCls, innerScopes);
   };
-  visit(program, null, [], null, [], null);
+  visit(program, null, [], null, [], null, [topScope]);
   const resolved = (r) => [...new Set(r.local.map((options) => options.find((o) => records.has(o))).filter(Boolean))].sort();
-  return [...records.values()].map((r) => ({ name: r.name, line: r.line, effects: r.effects, calls: [...r.calls].sort(), localCalls: resolved(r), cyclomatic: r.cyclomatic, dispatch: r.dispatch }));
+  return [...records.values()].map((r) => ({ name: r.name, line: r.line, effects: r.effects, calls: [...r.calls].sort(), globalCalls: [...r.globalCalls].sort(), localCalls: resolved(r), cyclomatic: r.cyclomatic, dispatch: r.dispatch }));
 }
 
 // [module, name] of every name read through an import of a measured local module (a whole module's by its members):
@@ -447,6 +519,8 @@ function factsOf(file, program, known = new Set()) {
     names: found,
     effects: countEffects(program, { intoFunctions: true }),
     importIo: importIo(program),
+    globals: classicGlobals(program),
+    globalCallsAtLoad: globalCallsAtLoad(program, importBindings(file, program, known)),
     optionalBooleans: optionalBooleans(program),
     state: moduleState(program),
     statefulTypes: classes.filter((c) => c.stateful).map((c) => c.name),

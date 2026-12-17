@@ -54,7 +54,7 @@ def js_function(f: Dict[str, Any]) -> Function:
                                   tuple(str(c) for c in h["before"])) for h in f.get("dispatch") or ())
     return Function(str(f["name"]), int(f["line"]), {str(k): int(v) for k, v in f["effects"].items()},
                     frozenset(str(c) for c in f["calls"]), int(f["cyclomatic"]), dispatch,
-                    frozenset(str(c) for c in f.get("localCalls") or ()))
+                    frozenset(str(c) for c in f.get("localCalls") or ()), frozenset(str(c) for c in f.get("globalCalls") or ()))
 
 
 def js_module(row: Dict[str, Any], known: FrozenSet[str], added: Set[str]) -> Module:
@@ -67,7 +67,9 @@ def js_module(row: Dict[str, Any], known: FrozenSet[str], added: Set[str]) -> Mo
         abstract_types=int(row["abstractTypes"]), optional_booleans=int(row.get("optionalBooleans", 0)),
         imports=frozenset(t for t in row["imports"] if t in known), new=path in added,
         functions=tuple(js_function(f) for f in row.get("functions", ())),
-        references=frozenset((str(m), str(n)) for m, n in row.get("references", ())))
+        references=frozenset((str(m), str(n)) for m, n in row.get("references", ())),
+        globals=tuple(str(g) for g in row.get("globals") or ()),
+        global_calls_at_load={str(k): int(v) for k, v in (row.get("globalCallsAtLoad") or {}).items()})
 
 
 def read_js(modules_json: str, added: Set[str]) -> Modules:
