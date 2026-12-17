@@ -20,6 +20,7 @@ def loaded(path: str) -> Any:
     loader = importlib.machinery.SourceFileLoader("rest3_pre_commit", os.path.join(HERE, path))
     module = types.ModuleType(loader.name)
     module.__file__ = loader.path
+    sys.modules[loader.name] = module  # a dataclass of the module looks itself up here
     loader.exec_module(module)
     return module
 
