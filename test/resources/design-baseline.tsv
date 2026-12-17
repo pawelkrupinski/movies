@@ -102,7 +102,6 @@ effect	scripts/agent_procs_watchers.py:files	3
 effect	scripts/agent_time.py	2
 effect	scripts/ci/allow_list_rules.py	1
 effect	scripts/ci/baseline_ratchet.py:files	5
-effect	scripts/ci/build_image.py:files	4
 effect	scripts/ci/cgroup_sampler.py	1
 effect	scripts/ci/ci_trends.py	2
 effect	scripts/ci/close_mongo_tunnel.py:network	1
@@ -110,7 +109,6 @@ effect	scripts/ci/coupling_splits.py:files	2
 effect	scripts/ci/gh_bounded.py	1
 effect	scripts/ci/identity_drift_check_replay.py	1
 effect	scripts/ci/identity_drift_check_replay.py:files	2
-effect	scripts/ci/identity_family_nightly.py:files	4
 effect	scripts/ci/identity_live_drift.py	1
 effect	scripts/ci/mirror_pinned_images.py	1
 effect	scripts/ci/mongo-ping.py:network	1
@@ -136,7 +134,6 @@ effect	scripts/design-rules/fanout_lint.py:files	3
 effect	scripts/design-rules/scala_names.py:files	1
 effect	scripts/fail_before.py	1
 effect	scripts/identity_capture.py:files	1
-effect	scripts/identity_impact_check_mutations.py:files	4
 effect	scripts/identity_measure_cli_fixture.py	1
 effect	scripts/identity_refit.py:files	1
 effect	scripts/identity_rule_ablation.py	2
@@ -158,7 +155,6 @@ effect	scripts/lib/code_tools/scalafix_tree.py:files	1
 effect	scripts/lib/code_tools/touched_tree.py	1
 effect	scripts/lib/code_tools/touched_tree.py:files	1
 effect	scripts/lib/identity_tooling/base/identity_context.py:files	2
-effect	scripts/lib/identity_tooling/cache/identity_classpath.py:files	7
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
 effect	scripts/lib/identity_tooling/identity_measure_refs.py:files	2
@@ -179,7 +175,7 @@ effect	scripts/lib/vcs/tool_github.py:files	5
 effect	scripts/linux-tree-sync.py	2
 effect	scripts/listing_history.py	1
 effect	scripts/local-mirror/mirror.py	2
-effect	scripts/local-mirror/mirror.py:files	4
+effect	scripts/local-mirror/mirror.py:files	1
 effect	scripts/local-mirror/mirror_settings.py	1
 effect	scripts/local-mirror/mirror_supervisor.py	1
 effect	scripts/local-mirror/mirror_supervisor.py:files	1
@@ -208,7 +204,6 @@ effect	scripts/sbt-warm:files	6
 effect	scripts/scalafix_move.py:files	3
 effect	scripts/scalafix_tree_fixture.py:files	2
 effect	scripts/stall_watch.py	2
-effect	scripts/stall_watch.py:files	6
 effect	scripts/tool_catalogue.py	1
 effect	scripts/touched_tree_fixture.py	1
 effect	web/src/main/twirl/views/_analytics.scala.html.script1.js	1
@@ -406,8 +401,6 @@ mixed	scripts/ci/identity_drift_check_judge.py:Judge.seed_diff	3
 mixed	scripts/ci/identity_drift_check_replay.py:Replayer.jvm_crash	6
 mixed	scripts/ci/identity_drift_check_store.py:Keys.code_of	4
 mixed	scripts/ci/identity_drift_check_store.py:Store.keep	6
-mixed	scripts/ci/identity_family_nightly.py:Cache.fetch	3
-mixed	scripts/ci/identity_family_nightly.py:Cache.keep	3
 mixed	scripts/ci/identity_family_nightly.py:Walk.reach_argument	5
 mixed	scripts/ci/identity_judgements_lint.py:slice_replay.replay	7
 mixed	scripts/ci/identity_takes_check_base.py:LocalHistory.base	3
@@ -520,7 +513,6 @@ mixed	scripts/identity_fetch_recording.py:Fetch.main	4
 mixed	scripts/identity_fetch_recording.py:Fetch.overlay	3
 mixed	scripts/identity_fetch_recording.py:Fetch.tree	7
 mixed	scripts/identity_impact_check_modes.py:hook_row	6
-mixed	scripts/identity_impact_check_mutations.py:judgement_pl	4
 mixed	scripts/identity_impact_check_tree.py:Checkout.run_classes	5
 mixed	scripts/identity_impact_check_tree.py:Checkout.select	3
 mixed	scripts/identity_judge_cards.py:cards	7
@@ -619,11 +611,8 @@ mixed	scripts/lib/code_tools/js_quality_tools.py:ready	4
 mixed	scripts/lib/code_tools/pinned_npm_tools.py:npm_ci	4
 mixed	scripts/lib/identity_tooling/base/identity_context.py:Context.__init__	10
 mixed	scripts/lib/identity_tooling/base/identity_lock.py:Locks.wait_for	5
-mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.compile	5
-mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.fresh	3
 mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.sbt	4
 mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.seed_checkout	3
-mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:newer_source	7
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.key	4
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.newest	6
 mixed	scripts/lib/identity_tooling/cache/identity_recordings.py:Recordings.run_named	3
@@ -709,7 +698,6 @@ mixed	scripts/listing_history.py:run_command	3
 mixed	scripts/local-mirror/mirror.py:Parent.databases	3
 mixed	scripts/local-mirror/mirror.py:Parent.mirror	4
 mixed	scripts/local-mirror/mirror.py:Parent.run	5
-mixed	scripts/local-mirror/mirror.py:Parent.stop	5
 mixed	scripts/local-mirror/mirror.py:Parent.watch_code	5
 mixed	scripts/local-mirror/mirror_supervisor.py:Supervisor.cycle	7
 mixed	scripts/local-mirror/mirror_supervisor.py:Supervisor.needs_reseed	3
@@ -777,8 +765,7 @@ mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.work_left	3
 mixed	scripts/stall_watch.py:declare_stalled	3
 mixed	scripts/stall_watch.py:end_all	3
 mixed	scripts/stall_watch.py:exists	3
-mixed	scripts/stall_watch.py:log_written	4
-mixed	scripts/stall_watch.py:watch	4
+mixed	scripts/stall_watch.py:watch	3
 mixed	scripts/stall_watch.py:watch_loop	3
 mixed	scripts/title_trace.py:Tracer.at_refs	6
 mixed	scripts/tool_catalogue.py:agentctl_callers	5

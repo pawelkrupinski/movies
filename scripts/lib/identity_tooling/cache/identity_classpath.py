@@ -13,6 +13,7 @@ import subprocess
 from typing import BinaryIO, Callable
 
 from processes import machine
+from seams.tool_files import Files
 from identity_tooling.base.identity_context import Context, Failed
 from identity_tooling.base.identity_lock import Locks
 from identity_tooling.base.identity_tree_seeds import classpath_lock
@@ -32,20 +33,20 @@ def classpath_line(text: str) -> str:
     return found[-1] if found else ""
 
 
-def newer_source(tree: str, kept: str) -> bool:
+def newer_source(files: Files, tree: str, kept: str) -> bool:
     """Whether a source of the tree is newer than the kept classpath (`find -newer`: a file, not a directory)."""
-    reference = os.stat(kept).st_mtime_ns
+    reference = files.mtime(kept)
     for name in SOURCES:
         root = os.path.join(tree, name)
-        paths = [root] if os.path.isfile(root) else [os.path.join(d, f) for d, _, fs in os.walk(root) for f in fs]
-        if any(is_newer(path, reference) for path in paths):
+        paths = [root] if files.is_file(root) else files.under(root) if files.is_dir(root) else []
+        if any(is_newer(files, path, reference) for path in paths):
             return True
     return False
 
 
-def is_newer(path: str, reference: int) -> bool:
+def is_newer(files: Files, path: str, reference: float) -> bool:
     try:
-        return os.stat(path).st_mtime_ns > reference
+        return files.mtime(path) > reference
     except OSError:
         return False
 
@@ -56,7 +57,10 @@ class Classpaths:
 
     def fresh(self, tree: str) -> bool:
         kept = os.path.join(tree, KEPT)
-        return os.path.isfile(kept) and os.path.getsize(kept) > 0 and not newer_source(tree, kept)
+        return self.kept_nonempty(kept) and not newer_source(self.ctx.files, tree, kept)
+
+    def kept_nonempty(self, kept: str) -> bool:
+        return self.ctx.files.is_file(kept) and self.ctx.files.size(kept) > 0
 
     def classpath(self, tree: str) -> str:
         if not self.fresh(tree):
@@ -77,7 +81,7 @@ class Classpaths:
             self.ctx.log(f"compile failed in {tree} (log: {log})")
             raise Failed(1)
         self.ctx.put(kept, self.keeping(log))
-        if not (os.path.isfile(kept) and os.path.getsize(kept) > 0):
+        if not self.kept_nonempty(kept):
             self.ctx.files.remove(kept)
             self.tail(log)
             self.ctx.log(f"no classpath in sbt's output ({log})")
@@ -97,7 +101,7 @@ class Classpaths:
             options = gate.cpu_options()
             argv = ["sbt", *([f"-J{options}"] if options else []), *SBT_COMMANDS]
             held = tuple(fd for fd in (SLOT_FD,) if descriptor_open(fd))
-            with open(log, "wb") as out:
+            with self.ctx.files.writer(log) as out:
                 # PWD named as a shell's `cd` names it: the classpath sbt prints is read back as paths of this tree
                 return machine.status(argv, cwd=tree, env={**self.ctx.env, "PWD": tree}, out=out, err=subprocess.STDOUT,
                                       pass_fds=held) == 0

@@ -48,6 +48,7 @@ from typing import Callable, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes.machine import any_runnable, children_flag, cpu_centis, environment, pid_list, ps, send, tree_pids  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 USAGE = ("usage: stall-watch.sh watch <root pid> <seconds> <label> <stalled file> [<progress file>] [<dir>]")
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stall-report.sh")
@@ -55,18 +56,18 @@ KILL_AFTER = 20  # half-second checks between TERM and KILL: ten seconds
 ENDING_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # what its caller ends it with
 
 
-def newer_than(path: str, mark_ns: int) -> bool:
+def newer_than(files: Files, path: str, mark: float) -> bool:
     try:
-        return os.stat(path).st_mtime_ns > mark_ns
+        return files.mtime(path) > mark
     except OSError:
         return False
 
 
-def log_written(directory: str, mark_ns: int) -> bool:
+def log_written(files: Files, directory: str, mark: float) -> bool:
     """Whether a file directly in `directory` was written since the mark (a symlink or a subdirectory is none)."""
     try:
-        with os.scandir(directory) as entries:
-            return any(e.is_file(follow_symlinks=False) and newer_than(e.path, mark_ns) for e in entries)
+        return any(files.is_file(path) and not files.is_link(path) and newer_than(files, path, mark)
+                   for path in (os.path.join(directory, name) for name in files.list(directory)))
     except OSError:
         return False
 
@@ -97,6 +98,7 @@ class Watch:
     need: int
     groups: bool
     tmpdir: str  # where the watcher keeps its progress mark, read once by main
+    files: Files
 
 
 def other_groups(root: int, pids: Sequence[int]) -> Tuple[List[int], List[int]]:
@@ -140,11 +142,6 @@ def end_all(pids: Sequence[int]) -> None:
         send_all(still_there(left), signal.SIGKILL)
 
 
-def append_line(path: str, line: str) -> None:
-    with open(path, "a") as f:
-        f.write(line + "\n")
-
-
 def report_groups(groups: Sequence[int]) -> None:
     """Each process group's report (stall-report.sh): what its processes were doing."""
     for group in groups:
@@ -153,7 +150,7 @@ def report_groups(groups: Sequence[int]) -> None:
 
 def declare_stalled(w: Watch, quiet: int, pids: List[int]) -> None:
     """Say it, and end the descendants (in groups of their own only, with KINOWO_STALL_GROUPS)."""
-    append_line(w.stalled, w.label)
+    w.files.append_text(w.stalled, w.label + "\n")
     print(f"STALLED: {w.label} (no progress for {quiet}s: no CPU in its processes, no output, no progress mark)",
           file=sys.stderr, flush=True)
     groups, ended = other_groups(w.root, pids) if w.groups and pids else ([], pids)
@@ -167,14 +164,15 @@ def progressed(last: int, now: int, need: int, runnable: bool, written: bool) ->
     return last < 0 or now - last >= need or runnable or written
 
 
-def written_since(path: str, mark_ns: int, written: Callable[[str, int], bool]) -> bool:
+def written_since(path: str, mark: float, written: Callable[[str, float], bool]) -> bool:
     """Whether the path, when one is named, was written since the mark."""
-    return bool(path) and written(path, mark_ns)
+    return bool(path) and written(path, mark)
 
 
-def made_progress(w: Watch, pids: Sequence[int], last: int, now: int, mark_ns: int) -> bool:
+def made_progress(w: Watch, pids: Sequence[int], last: int, now: int, mark: float) -> bool:
     """Whether the step moved since the last poll (the first poll, with no baseline yet, counts)."""
-    written = written_since(w.progress, mark_ns, newer_than) or written_since(w.directory, mark_ns, log_written)
+    written = (written_since(w.progress, mark, lambda path, at: newer_than(w.files, path, at))
+               or written_since(w.directory, mark, lambda path, at: log_written(w.files, path, at)))
     return progressed(last, now, w.need, any_runnable(pids), written)
 
 
@@ -200,10 +198,9 @@ def watch_loop(w: Watch, mark: str) -> None:
         time.sleep(w.poll)
         pids = watched_pids(tree_pids(w.root), set(tree_pids(os.getpid())))
         now = cpu_centis(pids, flag)
-        mark_ns = os.stat(mark).st_mtime_ns
-        moved = made_progress(w, pids, last, now, mark_ns)
+        moved = made_progress(w, pids, last, now, w.files.mtime(mark))
         quiet = quiet_after(quiet, w.poll, moved)
-        os.utime(mark, None)
+        w.files.touch(mark)
         last = now
         if stalled(moved, quiet, w.bound):
             declare_stalled(w, quiet, pids)
@@ -215,16 +212,12 @@ def watch(w: Watch) -> int:
         signal.signal(signum, stop)
     mark = os.path.join(w.tmpdir, f"stall-mark.{os.getpid()}")
     try:
-        with open(mark, "w"):
-            pass
+        w.files.write_text(mark, "")
         watch_loop(w, mark)
     except SystemExit:
         pass
     finally:
-        try:
-            os.unlink(mark)
-        except OSError:
-            pass
+        w.files.remove(mark)
     return 0
 
 
@@ -239,7 +232,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     args += [""] * (6 - len(args))
     return watch(Watch(int(args[0]), float(args[1]), args[2], args[3], args[4], args[5],
                        float(env.get("KINOWO_STALL_POLL_SECONDS", "30")), int(env.get("KINOWO_STALL_CPU_CENTIS", "100")),
-                       env.get("KINOWO_STALL_GROUPS", "") == "1", env.get("TMPDIR", "/tmp")))
+                       env.get("KINOWO_STALL_GROUPS", "") == "1", env.get("TMPDIR", "/tmp"), Files.here()))
 
 
 if __name__ == "__main__":

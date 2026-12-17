@@ -33,7 +33,6 @@ import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import threading
 from typing import Callable, Dict, List, Sequence
 
@@ -42,6 +41,7 @@ import mirror_supervisor
 import mirror_upkeep
 from mirror_settings import Pauses, Settings, Stopped, here, say, warn
 from mongo import port_probe
+from seams.tool_files import Files
 
 THREAD_JOIN = 10  # seconds a stop waits for each upkeep thread to reach its next pause
 
@@ -69,7 +69,8 @@ def stamp_output(env: Dict[str, str]) -> None:
 
 
 class Parent:
-    def __init__(self, settings: Settings, force: bool) -> None:
+    def __init__(self, settings: Settings, force: bool, files: Files) -> None:
+        self.files = files
         self.settings = settings
         self.force = force
         self.pause = Pauses()
@@ -93,10 +94,7 @@ class Parent:
         self.pause.stop()
         self.join_background()
         if self.settings.targets_file:
-            try:
-                os.remove(self.settings.targets_file)
-            except OSError:
-                pass
+            self.files.remove(self.settings.targets_file)
 
     def run(self) -> int:
         self.spawn("--keep-tunnel")
@@ -124,8 +122,7 @@ class Parent:
         return lines[-1].split() if lines else []
 
     def mirror(self, databases: List[str]) -> int:
-        handle, path = tempfile.mkstemp(prefix="kinowo-mirror-targets.", dir=os.environ.get("TMPDIR") or "/tmp")
-        os.close(handle)
+        path = self.files.temporary_file("kinowo-mirror-targets.", "", parent=self.settings.env.get("TMPDIR") or "/tmp")
         self.settings = Settings(self.settings.env, self.settings.source, self.settings.target, self.settings.parent,
                                  path, self.settings.probe, self.settings.locks)
         self.publish(mirror_upkeep.targets_fingerprint(self.settings))
@@ -164,8 +161,7 @@ class Parent:
 
     def publish(self, digest: str) -> None:
         if digest:
-            with open(self.settings.targets_file, "w") as f:
-                f.write(digest + "\n")
+            self.files.write_text(self.settings.targets_file, digest + "\n")
 
     def upkeep(self, log: str) -> None:
         while True:
@@ -197,7 +193,8 @@ def daemon(argv: List[str], env: Dict[str, str]) -> int:
     if not env.get("MONGODB_URI"):
         return under_the_vault(argv)
     stamp_output(env)
-    parent = Parent(Settings.for_parent(env, env["MONGODB_URI"], port_probe.SocketProbe()), argv[:1] == ["--reseed"])
+    parent = Parent(Settings.for_parent(env, env["MONGODB_URI"], port_probe.SocketProbe()), argv[:1] == ["--reseed"],
+                    Files.here())
     signal.signal(signal.SIGTERM, parent.pause.on_signal)  # it stops at its next pause, mirror_settings.Stopped
     signal.signal(signal.SIGINT, parent.pause.on_signal)
     try:

@@ -24,9 +24,7 @@ from __future__ import annotations
 import gzip
 import os
 import re
-import shutil
 import sys
-import tempfile
 from dataclasses import dataclass
 from typing import List, Mapping, Optional, Sequence
 
@@ -88,7 +86,7 @@ class Cache:
             return False
         if not self.gh.succeeds(["release", "download", store, "-p", asset, "-O", path + ".gz", "--clobber"], 300):
             return False
-        return gunzipped(path)
+        return gunzipped(self.files, path)
 
     def _quiet(self, argv: Sequence[str], timeout: float) -> bool:
         return self.runner.run(tool_process.Command(argv, self.env, log=os.devnull, timeout=timeout)) == 0
@@ -99,11 +97,11 @@ class Cache:
         if not storable(store, size_of(self.files, path)):
             return
         self._ensure_release(store)
-        packed = os.path.join(self.env.get("RUNNER_TEMP") or tempfile.gettempdir(), asset)
-        with gzip.open(packed, "wb") as target:  # the gzip file the upload takes: written by the archive library
-            target.write(self.files.read_bytes(path))
-        if not self._quiet([GH_RELEASE, "upload", store, packed, "--clobber"], 600):
-            print(self.night.say(f"could not store {asset} -- a later night walks it again"), flush=True)
+        with self.files.scratch("family-store-") as work:
+            packed = os.path.join(work, asset)  # the gzip file the upload takes
+            self.files.write_bytes(packed, gzip.compress(self.files.read_bytes(path)))
+            if not self._quiet([GH_RELEASE, "upload", store, packed, "--clobber"], 600):
+                print(self.night.say(f"could not store {asset} -- a later night walks it again"), flush=True)
 
     def _ensure_release(self, store: str) -> None:
         if not self.gh.succeeds(["release", "view", store], 120):
@@ -219,15 +217,14 @@ def verdict_lines(kept: Sequence[str], cc: str, flips_written: bool) -> Optional
     return [line for line in kept if line.startswith("## ")]
 
 
-def gunzipped(path: str) -> bool:
+def gunzipped(files: Files, path: str) -> bool:
     """`path`.gz gunzipped to `path` and removed; whether that left a non-empty file."""
     try:
-        with gzip.open(path + ".gz", "rb") as source, open(path, "wb") as target:
-            shutil.copyfileobj(source, target)
-        os.remove(path + ".gz")
-    except OSError:
+        files.write_bytes(path, gzip.decompress(files.read_bytes(path + ".gz")))
+        files.remove(path + ".gz", missing_ok=False)
+    except (OSError, EOFError, gzip.BadGzipFile):
         return False
-    return os.path.getsize(path) > 0
+    return files.size(path) > 0
 
 
 def fixtures_of(env: Mapping[str, str]) -> str:

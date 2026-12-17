@@ -3,14 +3,15 @@ working tree, that fails some identity test -- a title rule, a judgement, an exp
 word, the resolver, the capture reader, what the identity specs read by class alone, a spec reached only through a
 class of its own file.
 
-  MUTATIONS          [Mutation(name, what, apply)], `apply(tree)` raising RuntimeError when it changes nothing
+  MUTATIONS          [Mutation(name, what, apply)], `apply(tree, files)` raising RuntimeError when it changes nothing
   chosen(only)       those `only` names (none: all), in order"""
 from __future__ import annotations
 
-import glob
 import os
 import re
 from typing import Callable, List, NamedTuple, Set, Tuple
+
+from seams.tool_files import Files
 
 Cells = List[str]
 
@@ -18,18 +19,16 @@ Cells = List[str]
 class Mutation(NamedTuple):
     name: str
     what: str
-    apply: Callable[[str], None]
+    apply: Callable[[str, Files], None]
 
 
-def edit(tree: str, path: str, fn: Callable[[str], str]) -> None:
+def edit(files: Files, tree: str, path: str, fn: Callable[[str], str]) -> None:
     p = os.path.join(tree, path)
-    with open(p, encoding="utf-8") as fh:
-        text = fh.read()
+    text = files.read_text(p)
     new = fn(text)
     if new == text:
         raise RuntimeError(f"the mutation changed nothing in {path}")
-    with open(p, "w", encoding="utf-8") as fh:
-        fh.write(new)
+    files.write_text(p, new)
 
 
 def tsv_row(text: str, pred: Callable[[Cells], bool], change: Callable[[Cells], Cells]) -> str:
@@ -49,16 +48,16 @@ def appended(row: str) -> Callable[[str], str]:
     return lambda text: text.rstrip("\n") + "\n" + row + "\n"
 
 
-def rule_pattern(rule: str, old: str, new: str) -> Callable[[str], None]:
+def rule_pattern(rule: str, old: str, new: str) -> Callable[[str, Files], None]:
     """A title-rules.tsv row's pattern (its 8th column) with `old` made `new`."""
-    def apply(tree: str) -> None:
-        edit(tree, "common/src/main/resources/title-rules.tsv", lambda t: tsv_row(
+    def apply(tree: str, files: Files) -> None:
+        edit(files, tree, "common/src/main/resources/title-rules.tsv", lambda t: tsv_row(
             t, lambda c: c[0] == rule, lambda c: c[:7] + [c[7].replace(old, new)] + c[8:]))
     return apply
 
 
-def in_file(path: str, fn: Callable[[str], str]) -> Callable[[str], None]:
-    return lambda tree: edit(tree, path, fn)
+def in_file(path: str, fn: Callable[[str], str]) -> Callable[[str, Files], None]:
+    return lambda tree, files: edit(files, tree, path, fn)
 
 
 def pl_take_keys(expected_text: str) -> Set[Tuple[str, str, str, str]]:
@@ -67,20 +66,19 @@ def pl_take_keys(expected_text: str) -> Set[Tuple[str, str, str, str]]:
     return {(t[0], t[1], t[2], t[3]) for t in takes} | {(t[0], "*", t[2], t[3]) for t in takes}
 
 
-def judgement_pl(tree: str) -> None:
+def judgement_pl(tree: str, files: Files) -> None:
     """A Polish take the ratchet holds right, judged wrong."""
     expected = os.path.join(tree, "test/resources/fixtures/identity-unmatched/expected-matches.tsv")
-    with open(expected, encoding="utf-8") as fh:
-        keys = pl_take_keys(fh.read())
-    edit(tree, "test/resources/fixtures/identity-judgements.tsv", lambda t: tsv_row(
+    keys = pl_take_keys(files.read_text(expected))
+    edit(files, tree, "test/resources/fixtures/identity-judgements.tsv", lambda t: tsv_row(
         t, lambda c: len(c) > 5 and (c[0], c[1], c[2], c[3]) in keys and c[4] == "right" and c[5] == "open",
         lambda c: c[:4] + ["wrong"] + c[5:]))
 
 
-def slice_uk(tree: str) -> None:
-    d = sorted(glob.glob(os.path.join(tree, "test/resources/fixtures/identity-slices/uk-act-one-*")))[0]
+def slice_uk(tree: str, files: Files) -> None:
+    d = files.matching(tree, "test/resources/fixtures/identity-slices/uk-act-one-*")[0]
     path = os.path.relpath(os.path.join(d, "expected.tsv"), tree)
-    edit(tree, path, lambda t: re.sub(r"\ttmdb:1702778\t", "\ttmdb:1\t", t, count=1))
+    edit(files, tree, path, lambda t: re.sub(r"\ttmdb:1702778\t", "\ttmdb:1\t", t, count=1))
 
 
 MUTATIONS = [

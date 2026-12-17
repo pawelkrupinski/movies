@@ -60,7 +60,7 @@ def over_mutations(c: Checkout, only: Set[str], label: str, outcome: Outcome,
     for m in mutation_list.chosen(only):
         say(f"{label} {m.name}: {m.what}")
         c.prepare(head)
-        m.apply(c.tree)
+        m.apply(c.tree, c.files)
         outcome.add(*row_of(m.name))
     c.prepare(head)
     return outcome

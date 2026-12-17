@@ -26,12 +26,12 @@ from __future__ import annotations
 import os
 import re
 import sys
-import tempfile
 import time
 from typing import Callable, List, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 USAGE = "usage: build-image.sh <bin> <image repository> <commit sha>"
@@ -123,7 +123,8 @@ def docker_hub_bases(dockerfile: str) -> str:
 
 
 class ImageBuild:
-    def __init__(self, image: str, repository: str, sha: str, runner: Runner, env: Mapping[str, str]) -> None:
+    def __init__(self, image: str, repository: str, sha: str, runner: Runner, env: Mapping[str, str], files: Files) -> None:
+        self.files = files
         self.image = image
         self.repository = repository
         self.sha = sha
@@ -141,8 +142,7 @@ class ImageBuild:
         status = self.runner.run(Command(self.argv(cache), self.env, log=log, tee=True))
         if status == 0:
             return 0
-        with open(log, errors="replace") as f:
-            said = f.read()
+        said = self.files.read_text(log, errors="replace")
         registry = self.repository.split("/", 1)[0]
         lost = registry_lost(said, registry)
         if lost:
@@ -155,8 +155,7 @@ class ImageBuild:
         print(f"::warning::the {self.image} image's build {mirror}: building it again from Docker Hub", flush=True)
         # the context's .dockerignore still applies (there is no Dockerfile.dockerignore beside this copy)
         dockerfile = os.path.join(work, "Dockerfile")
-        with open("Dockerfile") as source, open(dockerfile, "w") as copy:
-            copy.write(docker_hub_bases(source.read()))
+        self.files.write_text(dockerfile, docker_hub_bases(self.files.read_text("Dockerfile")))
         return self.runner.run(Command(self.argv(["-f", dockerfile]), self.env))
 
 
@@ -165,8 +164,9 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     if not (image and repository and sha):
         print(USAGE, file=sys.stderr)
         return 1
-    with tempfile.TemporaryDirectory() as work:
-        return ImageBuild(image, repository, sha, SubprocessRunner(), env).run(work)
+    files = Files.here()
+    with files.scratch("build-image-") as work:
+        return ImageBuild(image, repository, sha, SubprocessRunner(), env, files).run(work)
 
 
 if __name__ == "__main__":
