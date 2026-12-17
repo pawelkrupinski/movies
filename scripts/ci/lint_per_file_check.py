@@ -28,19 +28,20 @@ Run from the root, after `scripts/sbt-warm "<module>/Test/compile"` for every mo
 """
 import os
 import sys
-from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lint_reads_trace as trace  # noqa: E402
 from lint_reads_suggest import extension  # noqa: E402
 
 REGISTRY = trace.REGISTRY
+T = TypeVar("T")
 LONE_AT = 3  # files of one kind a spec reads at most for each to be emptied in turn
 BY_NAME_MAX = 40  # files opened by name emptied one at a time, at most
 
 
-def marked_specs():
-    return [r[0] for r in trace.registry_rows() if len(r) > 1 and "@per-file" in r[1].split()]
+def marked_specs(host: trace.Host = trace.DISK) -> List[str]:
+    return [r[0] for r in trace.registry_rows(host) if len(r) > 1 and "@per-file" in r[1].split()]
 
 
 def _pick_pair(group: List[str], i: int) -> Tuple[str, str]:
@@ -81,26 +82,22 @@ def verdict_of(run, changed, reads):
     return None
 
 
-def mutated(texts, created, action):
+def mutated(texts: Dict[str, bytes], created: Dict[str, bytes], action: Callable[[], T],
+            host: trace.Host = trace.DISK) -> T:
     """action() with each path of texts holding its text and each of created written, all put back afterwards."""
-    saved = {}
+    saved: Dict[str, bytes] = {}
     try:
         for p, text in texts.items():
-            with open(p, "rb") as f:
-                saved[p] = f.read()
-            with open(p, "wb") as f:
-                f.write(text)
+            saved[p] = host.read_bytes(p)
+            host.write_bytes(p, text)
         for p, text in created.items():
-            with open(p, "wb") as f:
-                f.write(text)
+            host.write_bytes(p, text)
         return action()
     finally:
         for p, data in saved.items():
-            with open(p, "wb") as f:
-                f.write(data)
+            host.write_bytes(p, data)
         for p in created:
-            if os.path.exists(p):
-                os.remove(p)
+            host.remove_if_present(p)
 
 
 def twin(path):
@@ -109,9 +106,9 @@ def twin(path):
     return f"{stem}-perfiletwin{ext}"
 
 
-def check(spec, cp, watched, copies, n):
+def check(spec: str, cp: str, watched: List[str], copies: Dict[str, str], n: int, host: trace.Host = trace.DISK) -> Tuple[str, str]:
     module = spec.split(":", 1)[0]
-    return check_command(trace.spec_command(spec, cp), trace.SPEC_CWD.get(module), watched, copies, n)
+    return check_command(trace.spec_command(spec, cp), trace.SPEC_CWD.get(module), watched, copies, n, host)
 
 
 Trial = Tuple[str, Dict[str, bytes], Dict[str, bytes]]   # (name, files emptied or overwritten, files created)
@@ -143,14 +140,13 @@ def _trials(files: List[str], listed: Set[str], text: Callable[[str], bytes], n:
     return twins + _quarter_trials(files) + _by_name_trials(files, listed) + pair_trials
 
 
-def _reader() -> Callable[[str], bytes]:
+def _reader(host: trace.Host) -> Callable[[str], bytes]:
     """A file's bytes, read once."""
     content: Dict[str, bytes] = {}
 
     def text(p: str) -> bytes:
         if p not in content:
-            with open(p, "rb") as f:
-                content[p] = f.read()
+            content[p] = host.read_bytes(p)
         return content[p]
     return text
 
@@ -163,9 +159,9 @@ def _with_copies(texts: Dict[str, bytes], copies: Dict[str, str]) -> Dict[str, b
     return {q: x for p, x in texts.items() for q in [p, *copy_of.get(p, [])]}
 
 
-def _kinds(reads: Iterable[str]) -> List[Tuple[str, bool, bool]]:
+def _kinds(reads: Iterable[str], host: trace.Host = trace.DISK) -> List[Tuple[str, bool, bool]]:
     """(path, is a file, is a directory) of every path read."""
-    return [(p, os.path.isfile(p), os.path.isdir(p)) for p in reads]
+    return [(p, host.is_file(p), host.is_directory(p)) for p in reads]
 
 
 def split_reads(kinds: List[Tuple[str, bool, bool]]) -> Tuple[List[str], Set[str]]:
@@ -173,19 +169,20 @@ def split_reads(kinds: List[Tuple[str, bool, bool]]) -> Tuple[List[str], Set[str
     return sorted(p for p, is_file, _ in kinds if is_file), {p.rstrip("/") for p, _, is_directory in kinds if is_directory}
 
 
-def check_command(command, cwd, watched, copies, n):
+def check_command(command: List[str], cwd: Optional[str], watched: List[str], copies: Dict[str, str], n: int,
+                  host: trace.Host = trace.DISK) -> Tuple[str, str]:
     """(verdict, why) of the lint command (run from the root, or cwd) over the watched files: PER-FILE, CROSS-FILE or
     UNRUN (it fails unchanged)."""
-    reads, first = trace.observe(command, watched, copies, cwd)
+    reads, first = trace.observe(command, watched, copies, cwd, host)
     if not trace.green(first):
         return "UNRUN", "it does not run green unchanged"
-    files, directories = split_reads(_kinds(reads))
+    files, directories = split_reads(_kinds(reads, host))
     if len(files) < 2:
         return "CROSS-FILE", "it reads fewer than two files: nothing to prove"
-    trials = _trials(files, directories, _reader(), n)
-    run = lambda: trace.observe(command, watched, copies, cwd)[1]  # noqa: E731
+    trials = _trials(files, directories, _reader(host), n)
+    run = lambda: trace.observe(command, watched, copies, cwd, host)[1]  # noqa: E731
     for name, texts, created in trials:
-        why = verdict_of(mutated(_with_copies(texts, copies), created, run), set(texts) | set(created), files)
+        why = verdict_of(mutated(_with_copies(texts, copies), created, run, host), set(texts) | set(created), files)
         if why:
             return "CROSS-FILE", f"{name}: {why}"
     return "PER-FILE", f"{len(trials)} mutations (twins, quarters, files by name, pairs): no other file's verdict moved"
@@ -197,31 +194,31 @@ def _options(args: List[str]) -> Tuple[Optional[str], int, List[str]]:
     return options.get("--classpaths"), int(options.get("--pairs", 3)), rest
 
 
-def _check_all(specs: List[str], given: Optional[str], n: int) -> int:
+def _check_all(specs: List[str], given: Optional[str], n: int, host: trace.Host = trace.DISK) -> int:
     """Each spec's verdict printed; the worst exit code (0 per-file, 1 cross-file, 2 unrun)."""
-    cps = trace.classpaths(sorted({s.split(":", 1)[0] for s in specs}), given)
-    files, dirs = trace.tracked()
-    copies = trace.resource_copies(files)
+    cps = trace.classpaths(sorted({s.split(":", 1)[0] for s in specs}), given, host)
+    files, dirs = trace.tracked(host)
+    copies = trace.resource_copies(files, host)
     watched = files + dirs + list(copies)
     worst = 0
     for spec in specs:
-        verdict, why = check(spec, cps[spec.split(":", 1)[0]], watched, copies, n)
+        verdict, why = check(spec, cps[spec.split(":", 1)[0]], watched, copies, n, host)
         print(f"{spec}\t{verdict}\t{why}", flush=True)
         worst = max(worst, {"PER-FILE": 0, "CROSS-FILE": 1, "UNRUN": 2}[verdict])
     return worst
 
 
-def main(args: List[str]) -> int:
+def main(args: List[str], host: trace.Host = trace.DISK) -> int:
     given, n, args = _options(args)
-    specs = marked_specs() if args == ["--marked"] else args
+    specs = marked_specs(host) if args == ["--marked"] else args
     if not specs or any(":" not in s for s in specs):
         print(__doc__, file=sys.stderr)
         return 2
-    why = trace.blind(trace.atime_moves())
+    why = trace.blind(trace.atime_moves(".", host))
     if why:
         print(f"lint_per_file_check: cannot see reads here: {why}; run it on the laptop (APFS)", file=sys.stderr)
         return 2
-    return _check_all(specs, given, n)
+    return _check_all(specs, given, n, host)
 
 
 if __name__ == "__main__":

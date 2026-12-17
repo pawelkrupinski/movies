@@ -70,5 +70,37 @@ class SplitReadsTest(unittest.TestCase):
         self.assertEqual(T.split_reads(kinds), (["a", "b"], {"d"}))
 
 
+class BytesHost:
+    """The part of lint_reads_trace.Host `mutated` uses, over a dict of path -> bytes."""
+
+    def __init__(self, files):
+        self.files = dict(files)
+
+    def read_bytes(self, path):
+        return self.files[path]
+
+    def write_bytes(self, path, data):
+        self.files[path] = data
+
+    def remove_if_present(self, path):
+        self.files.pop(path, None)
+
+
+class MutationDecisions(unittest.TestCase):
+    def test_texts_are_written_created_files_added_and_everything_put_back_even_when_the_action_raises(self):
+        host = BytesHost({"a": b"A", "b": b"B"})
+        seen = []
+
+        def action():
+            seen.append(dict(host.files))
+            raise RuntimeError("boom")
+        with self.assertRaises(RuntimeError):
+            T.mutated({"a": b"", "b": b"A"}, {"new": b"N"}, action, host)
+        self.assertEqual([{"a": b"", "b": b"A", "new": b"N"}], seen)
+        self.assertEqual({"a": b"A", "b": b"B"}, host.files)
+
+    def test_the_actions_answer_is_returned(self):
+        self.assertEqual(7, T.mutated({}, {}, lambda: 7, BytesHost({})))
+
 if __name__ == "__main__":
     unittest.main()

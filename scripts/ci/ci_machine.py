@@ -197,6 +197,16 @@ def write_text(path: str, text: str, encoding: Optional[str] = None) -> None:
         f.write(text)
 
 
+def write_bytes(path: str, data: bytes) -> None:
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def remove_if_present(path: str) -> None:
+    if os.path.exists(path):
+        os.remove(path)
+
+
 def append_text(path: str, text: str, encoding: Optional[str] = None) -> None:
     with open(path, "a", encoding=encoding) as f:
         f.write(text)

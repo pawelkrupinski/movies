@@ -42,6 +42,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional, Protocol, Set, Tuple
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib")]
+import ci_machine  # noqa: E402
 from governor.tool_pool import governed_workers  # noqa: E402  (THE GOVERNED FAN-OUT: the hook runs under a governor ticket)
 from lint_reads_suggest import ancestors, suggest  # noqa: E402
 
@@ -74,6 +75,12 @@ class Host(Protocol):
     def read_lines(self, path: str) -> List[str]: ...
 
     def write_text(self, path: str, text: str) -> None: ...
+
+    def read_bytes(self, path: str) -> bytes: ...
+
+    def write_bytes(self, path: str, data: bytes) -> None: ...
+
+    def remove_if_present(self, path: str) -> None: ...
 
     def sbt_export(self, modules: List[str]) -> "subprocess.CompletedProcess[str]": ...
 
@@ -138,6 +145,15 @@ class DiskHost:
     def write_text(self, path: str, text: str) -> None:
         with open(path, "w") as f:
             f.write(text)
+
+    def read_bytes(self, path: str) -> bytes:
+        return ci_machine.read_bytes(path)
+
+    def write_bytes(self, path: str, data: bytes) -> None:
+        ci_machine.write_bytes(path, data)
+
+    def remove_if_present(self, path: str) -> None:
+        ci_machine.remove_if_present(path)
 
     def sbt_export(self, modules: List[str]) -> "subprocess.CompletedProcess[str]":
         return subprocess.run(["scripts/sbt-warm", *[f"export {m}/Test/fullClasspath" for m in modules]],
