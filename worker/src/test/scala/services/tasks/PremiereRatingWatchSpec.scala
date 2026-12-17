@@ -38,8 +38,8 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
 
   private val Fast = Some(services.cadence.RatingCadence.PremiereInterval)
 
-  "PremiereRatingWatch" should "hold every source of a film ten days before its release to the premiere interval, rated or not" in {
-    val w = watch(at("2026-10-13T09:00:00Z"))
+  "PremiereRatingWatch" should "hold every source of a film five days before its release to the premiere interval, rated or not" in {
+    val w = watch(at("2026-10-18T09:00:00Z"))
     thePoint { Seq(FwKey, RtKey, ImdbKey).map(w.capFor) shouldBe Seq(Fast, Fast, Fast) }
   }
 
@@ -88,11 +88,10 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     thePoint { watch(at("2026-10-24T09:00:00Z")).capFor(ImdbKey) shouldBe Fast }
   }
 
-  it should "hold a film to the settling interval after its opening week, and leave it alone outside the window" in {
+  it should "hold a film from a week before its release to a week after it, and leave it alone outside" in {
     thePoint {
-      Seq("2026-10-08T09:00:00Z", "2026-10-09T09:00:00Z", "2026-10-30T20:00:00Z", "2026-10-31T09:00:00Z", "2026-11-13T09:00:00Z",
-        "2026-11-14T09:00:00Z").map(t => watch(at(t)).capFor(FwKey)) shouldBe
-        Seq(None, Fast, Fast, Some(services.cadence.RatingCadence.SettlingInterval), Some(services.cadence.RatingCadence.SettlingInterval), None)
+      Seq("2026-10-15T09:00:00Z", "2026-10-16T09:00:00Z", "2026-10-30T20:00:00Z", "2026-10-31T09:00:00Z")
+        .map(t => watch(at(t)).capFor(FwKey)) shouldBe Seq(None, Fast, Fast, None)
     }
   }
 

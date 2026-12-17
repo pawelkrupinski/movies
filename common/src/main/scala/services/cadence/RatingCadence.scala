@@ -77,40 +77,27 @@ object RatingCadence {
   def intervalFor(stats: Option[RatingChangeStats]): FiniteDuration =
     stats.map(s => intervalForLevel(s.backoffLevel)).getOrElse(BaseInterval)
 
-  /** The slowest any source of a film is rechecked from [[PremiereLeadDays]] before its release through
-   *  [[PremiereTailDays]] after it ([[premiereCap]]): the weeks its scores move most. Critics' reviews arrive when the
-   *  review embargo lifts, days to about two weeks before release, and the Tomatometer and Metascore swing with every
-   *  batch until the opening weekend's reviews are in; audiences' IMDb and Filmweb votes pile in over the opening week.
-   *  Left to the adaptive backoff, a film quiet before its release had climbed to 4 days by its premiere, and a first
-   *  score dropped it one level only: "Avengers: Doomsday"'s RT (rt|tmdb:1003596) went 4 days -> 64h on its first
-   *  score, 51% on its 2026-12-16 release day, and kept that while RT fell to 44% over the next day (the owner,
-   *  2026-12-17). 4h is backoff level 1; a film whose value moves still tightens below it to the base. */
+  /** The slowest any source of a film is rechecked from [[PremiereLeadDays]] before its release to
+   *  [[PremiereTailDays]] after it ([[premiereCap]]): the days its scores move most. Critics' reviews arrive as the
+   *  review embargo lifts, in the days before release, and the Tomatometer and Metascore swing with every batch until the
+   *  opening weekend's reviews are in; audiences' IMDb and Filmweb votes pile in over the opening week. Left to the
+   *  adaptive backoff, a film quiet before its release had climbed to 4 days by its premiere, and a first score dropped
+   *  it one level only: "Avengers: Doomsday"'s RT (rt|tmdb:1003596) went 4 days -> 64h on its first score, 51% on its
+   *  2026-12-16 release day, and kept that while RT fell to 44% over the next day. The window and the interval are the
+   *  owner's (2026-12-17): "4h from 1 week before to 1 week after, otherwise normal rate algorithm". 4h is backoff
+   *  level 1; a film whose value moves still tightens below it to the base. */
   val PremiereInterval: FiniteDuration = 4.hours
 
-  /** The slowest a film is rechecked in the weeks after its opening week, up to [[SettlingTailDays]] after release:
-   *  late reviews still trickle in, so the cadence decays in a step before the film's own backoff takes over. */
-  val SettlingInterval: FiniteDuration = 12.hours
-
-  /** Days before its release that a film's sources are held to [[PremiereInterval]]: the review embargo of a wide
-   *  release lifts up to about two weeks ahead. On the prod mirror (2026-12-17) the first RT and Metacritic scores of
-   *  2026-08..12 releases were seen 1-15 days before their TMDB release date (Animol -1.4, Barbara Forever -4.6,
-   *  100 Sunset -13.1, Making Marie Antoinette -14.6), "Avengers: Doomsday"'s on its release day; scores first seen
-   *  3-5 weeks ahead are festival screenings, whose reviews trickle in over months, not in a burst. */
-  val PremiereLeadDays: Int = 14
-
-  /** Days after its release a film stays at [[PremiereInterval]] (its opening week), then at [[SettlingInterval]]
-   *  until [[SettlingTailDays]]. */
+  /** Days before and after its release that a film's sources are held to [[PremiereInterval]], inclusive. */
+  val PremiereLeadDays: Int = 7
   val PremiereTailDays: Int = 7
-  val SettlingTailDays: Int = 21
 
   /** The longest any source of a film released (or releasing) on `release` waits on `today`: [[PremiereInterval]] from
-   *  [[PremiereLeadDays]] before the release through [[PremiereTailDays]] after it, [[SettlingInterval]] until
-   *  [[SettlingTailDays]], and no cap outside (the film's own backoff), all inclusive. */
+   *  [[PremiereLeadDays]] before the release to [[PremiereTailDays]] after it, inclusive; outside, no cap (the film's
+   *  own backoff). */
   def premiereCap(release: LocalDate, today: LocalDate): Option[FiniteDuration] = {
     val days = ChronoUnit.DAYS.between(release, today)
-    if (days < -PremiereLeadDays || days > SettlingTailDays) None
-    else if (days <= PremiereTailDays) Some(PremiereInterval)
-    else Some(SettlingInterval)
+    Option.when(days >= -PremiereLeadDays && days <= PremiereTailDays)(PremiereInterval)
   }
 
   /** [[intervalFor]], capped at `cap` ([[premiereCap]]) when the film is near its release. A film already faster keeps

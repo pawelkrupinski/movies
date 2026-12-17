@@ -168,21 +168,21 @@ class RatingCadenceSpec extends AnyFlatSpec with Matchers {
   private val firstScored = RatingChangeStats(unchangedStreak = 0, windowChecks = 21, windowChanges = 1,
     windowStartedAt = t0, lastCheckedAt = t0, lastChange = Some(RatingChange(t0, "", "51%")), backoffLevel = 5)
 
-  "premiereCap" should "hold a film to the premiere interval from two weeks before its release through its opening week" in {
+  // The owner, 2026-12-17: "4h from 1 week before to 1 week after, otherwise normal rate algorithm".
+  "premiereCap" should "hold a film to the premiere interval from a week before its release to a week after it, inclusive" in {
     val release = doomsdayRelease
     thePoint {
-      Seq(-15, -14, -10, -3, 0, 7, 8, 21, 22).map(days => days -> RatingCadence.premiereCap(release, release.plusDays(days))) shouldBe
-        Seq(-15 -> None, -14 -> Some(4.hours), -10 -> Some(4.hours), -3 -> Some(4.hours), 0 -> Some(4.hours), 7 -> Some(4.hours),
-          8 -> Some(12.hours), 21 -> Some(12.hours), 22 -> None)
+      Seq(-8, -7, -3, 0, 7, 8, 14).map(days => days -> RatingCadence.premiereCap(release, release.plusDays(days))) shouldBe
+        Seq(-8 -> None, -7 -> Some(4.hours), -3 -> Some(4.hours), 0 -> Some(4.hours), 7 -> Some(4.hours), 8 -> None, 14 -> None)
     }
   }
 
-  "intervalNearPremiere" should "make a backed-off film ten days before its release due far sooner than one far from release" in {
+  "intervalNearPremiere" should "make a backed-off film five days before its release due far sooner than one far from release" in {
     RatingCadence.intervalFor(Some(firstScored)) shouldBe 64.hours
-    val tenDaysBefore = RatingCadence.premiereCap(doomsdayRelease, doomsdayRelease.minusDays(10))
-    val farFromIt     = RatingCadence.premiereCap(doomsdayRelease, doomsdayRelease.minusDays(60))
+    val fiveDaysBefore = RatingCadence.premiereCap(doomsdayRelease, doomsdayRelease.minusDays(5))
+    val farFromIt      = RatingCadence.premiereCap(doomsdayRelease, doomsdayRelease.minusDays(60))
     thePoint {
-      (RatingCadence.intervalNearPremiere(Some(firstScored), tenDaysBefore),
+      (RatingCadence.intervalNearPremiere(Some(firstScored), fiveDaysBefore),
         RatingCadence.intervalNearPremiere(Some(firstScored), farFromIt)) shouldBe (4.hours, 64.hours)
     }
   }
@@ -192,13 +192,9 @@ class RatingCadenceSpec extends AnyFlatSpec with Matchers {
     thePoint { RatingCadence.intervalNearPremiere(Some(firstScored), openingDay) shouldBe 4.hours }
   }
 
-  it should "decay to the settling interval after the opening week, then to the film's own cadence" in {
-    val settling = RatingCadence.premiereCap(doomsdayRelease, doomsdayRelease.plusDays(14))
-    val settled  = RatingCadence.premiereCap(doomsdayRelease, doomsdayRelease.plusDays(30))
-    thePoint {
-      (RatingCadence.intervalNearPremiere(Some(firstScored), settling),
-        RatingCadence.intervalNearPremiere(Some(firstScored), settled)) shouldBe (12.hours, 64.hours)
-    }
+  it should "go back to the film's own cadence the day after its opening week" in {
+    val dayAfter = RatingCadence.premiereCap(doomsdayRelease, doomsdayRelease.plusDays(8))
+    thePoint { RatingCadence.intervalNearPremiere(Some(firstScored), dayAfter) shouldBe 64.hours }
   }
 
   it should "never lengthen a film already faster than the cap" in {
