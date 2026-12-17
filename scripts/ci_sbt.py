@@ -28,9 +28,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import sys
-import tempfile
 import time
 from datetime import datetime
 from dataclasses import dataclass
@@ -42,6 +40,7 @@ from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 TOOL = "ci-sbt"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -174,35 +173,23 @@ def first_sbt_log(paths: List[str]) -> Optional[str]:
     return logs[0] if logs else None
 
 
-def files_under(directory: str) -> List[str]:
-    return sum((joined(d, files) for d, _, files in os.walk(directory)), [])
-
-
-def joined(directory: str, names: List[str]) -> List[str]:
-    return [os.path.join(directory, name) for name in names]
-
-
-def copy_index(own: str, index: str) -> None:
+def copy_index(files: Files, own: str, index: str) -> None:
     """The checkout's index copied to `index` (none there: nothing). copy2, keeping its mtime: git re-reads an entry
     changed in the tick the index was written only by comparing the two, and a fresh mtime would read it as clean
     (Tool self-tests #533)."""
-    if os.path.exists(own):
-        shutil.copy2(own, index)
+    if files.exists(own):
+        files.copy_entry(own, index)
 
 
-def copy_file(source: str, target: str) -> None:
-    shutil.copyfile(source, target)
-
-
-def print_file(path: str) -> None:
-    with open(path, errors="replace") as f:
-        sys.stdout.write(f.read())
+def print_file(files: Files, path: str) -> None:
+    sys.stdout.write(files.read_text(path, errors="replace"))
     sys.stdout.flush()
 
 
 class CiSbt:
-    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner) -> None:
+    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, files: Files) -> None:
         self.o = o
+        self.files = files
         self.env = env
         self.runner = runner
         self.git = tool_git.Git(runner, env, ".")
@@ -221,11 +208,8 @@ class CiSbt:
         self.say_left_out()
         return head if tree == self.read("rev-parse", f"{head}^{{tree}}") else self.throwaway_commit(head, tree)
 
-    def scratch_parent(self) -> Optional[str]:
-        return self.env.get("TMPDIR") or None
-
     def working_tree(self) -> str:
-        with tempfile.TemporaryDirectory(prefix=f"{TOOL}.", dir=self.scratch_parent()) as scratch:
+        with self.files.scratch(f"{TOOL}.") as scratch:
             return self.snapshot_tree(os.path.join(scratch, "index"))
 
     def say_left_out(self) -> None:
@@ -245,7 +229,7 @@ class CiSbt:
     def snapshot_tree(self, index: str) -> str:
         """The tree of HEAD's index plus every tracked change and every untracked file under */src/, written through
         a private index (the checkout's own never staged)."""
-        copy_index(self.read("rev-parse", "--git-path", "index"), index)
+        copy_index(self.files, self.read("rev-parse", "--git-path", "index"), index)
         env = {**self.env, "GIT_INDEX_FILE": os.path.abspath(index)}
         private = tool_git.Git(self.runner, env, ".")
         private.call("add", "-u", "--", ".", quiet=True)
@@ -294,7 +278,7 @@ class CiSbt:
 
     def sbt_log(self, run: str) -> None:
         """The run's sbt log: printed, into --log, or (--quiet) neither."""
-        with tempfile.TemporaryDirectory(prefix=f"{TOOL}.", dir=self.scratch_parent()) as jobs:
+        with self.files.scratch(f"{TOOL}.") as jobs:
             log = self.downloaded_log(run, jobs)
             if log:
                 self.hand_on(log)
@@ -304,13 +288,13 @@ class CiSbt:
         if not tool_shell.download_run(self.runner, self.env, GH_TIMEOUT, run, "identity-run*", jobs):
             say(f"could not download run {run}'s sbt log")
             return None
-        return first_sbt_log(files_under(jobs))
+        return first_sbt_log(self.files.under(jobs))
 
     def hand_on(self, log: str) -> None:
         if self.o.log:
-            copy_file(log, self.o.log)
+            self.files.copy_file(log, self.o.log)
         elif not self.o.quiet:
-            print_file(log)
+            print_file(self.files, log)
 
     def main(self) -> int:
         run = self.dispatch(self.commit())
@@ -331,7 +315,7 @@ def main() -> int:
     if o is None:
         return code or 0
     try:
-        return CiSbt(o, dict(machine.environment()), tool_process.SubprocessRunner()).main()
+        return CiSbt(o, dict(machine.environment()), tool_process.SubprocessRunner(), Files.here()).main()
     except NoVerdict as e:
         say(str(e))
         return 2
