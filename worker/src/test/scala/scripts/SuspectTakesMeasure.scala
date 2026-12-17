@@ -70,66 +70,83 @@ object SuspectTakesMeasure {
     graded.filter(g => !g.label.right && g.signals.isEmpty).map(g => s"${g.country}\t${g.label.venue}\t${g.label.rawTitle}\t${g.label.film}\t${g.label.note}"),
     graded.filter(g => g.label.right && g.signals.nonEmpty).map(g => s"${g.country}\t${g.label.rawTitle}\t${g.label.film}\t${g.reasons.mkString("; ")}"))
 
+  /** What every country's measure reads: the screening year, the labels, the tolerated billings, the `--why` titles. */
+  private final case class Measure(year: Int, labels: Seq[UnmatchedClusters.Label], tolerated: Set[(String, String, String)], why: Option[String])
+
+  /** One country's graded labels, its audit queue lines and its counts line. */
+  private final case class CountryResult(graded: Seq[Graded], queue: Seq[String], counts: String)
+
   def main(args: Array[String]): Unit = {
     val arguments = commandLine.parseOrExit(args)
     val dumps  = arguments.requiredPath("dumps")
-    val year   = arguments.requiredInt("year")
     val judged = IdentityJudgements.read()
-    val labels = IdentityJudgements.labels(judged)
-    val tolerated = IdentityJudgements.tolerated(judged, IdentityJudgements.Scope.Served).keySet
+    val measure = Measure(arguments.requiredInt("year"), IdentityJudgements.labels(judged),
+      IdentityJudgements.tolerated(judged, IdentityJudgements.Scope.Served).keySet, arguments.get("why"))
     val countries = models.Country.all.map(c => c.code -> dumps.resolve(s"${c.code}.json.gz")).filter(p => Files.exists(p._2))
+    val results = countries.map { case (cc, path) => countryResult(measure, cc, path) }
+    report(arguments, results)
+  }
 
-    val graded = Seq.newBuilder[Graded]
-    val queue  = Seq.newBuilder[String]
-    val counts = Seq.newBuilder[String]
+  private def countryResult(measure: Measure, cc: String, path: Path): CountryResult = {
+    val dump  = UnmatchedClusters.read(path)
+    val films  = dump.films.collect { case (id, Some(f)) => id -> f }
+    val venues = new UnmatchedClusters.Replay(dump)
+    val corpus = SuspectTakes.corpus(UnmatchedClusters.resolutionOf(dump.decisions), dump.listings, venues, films.get)
+    val graded = gradedLabels(measure, cc, dump, films, venues, corpus)
+    val verdict = SuspectTakesAudit.judge(cc, corpus, measure.year, measure.labels, measure.tolerated)
+    val cost = workerCountCost(dump, films, venues, measure.year)
+    CountryResult(graded, verdict.fresh.map(_.line) ++ verdict.wrong.map(SuspectTakesAudit.wrongLine(cc, _)),
+      f"$cc%-3s takes ${corpus.takes.size}%6d listings; suspects ${verdict.suspects.size}%5d billings; unjudged ${verdict.fresh.size}%5d; " +
+        s"labelled wrong still taken ${verdict.wrong.map(t => (t.listing.rawTitle, t.film)).distinct.size}; by signal " +
+        Signal.values.map(s => s"${s.label} ${verdict.fresh.count(_.signals.contains(s))}").mkString(", ") + cost)
+  }
 
-    countries.foreach { case (cc, path) =>
-      val dump  = UnmatchedClusters.read(path)
-      val films  = dump.films.collect { case (id, Some(f)) => id -> f }
-      val venues = new UnmatchedClusters.Replay(dump)
-      val corpus = SuspectTakes.corpus(UnmatchedClusters.resolutionOf(dump.decisions), dump.listings, venues, films.get)
-      val todayOf = corpus.takes.map(t => t.listing.key -> t).toMap
-      val stated  = (l: services.identity.measures.Listing) => if (venues.hasDetail(l)) venues.detail(l).answered.flatten.fold(l)(l.withPage) else l
-
-      // every labelled pair as a take
-      val byTitle = dump.listings.groupBy(l => UnmatchedClusters.singleSpaced(l.rawTitle))
-      labels.filter(_.country == cc).foreach { label =>
-        val listings = byTitle.getOrElse(UnmatchedClusters.singleSpaced(label.rawTitle), Nil).filter(l => label.venue == "*" || label.venue == l.venue)
-        recordOf(label.film, films).foreach { case (film, tmdb, f) =>
-          val asTakes = listings.map(stated).map { l =>
-            todayOf.get(l.key).filter(t => t.tmdb == tmdb).getOrElse(
-              Take(l, film, tmdb.map(TmdbId(_)), f, ResolverDecision(Seq(l.key), tmdb.map(TmdbId(_)), 0.0, ResolverDecision.Basis.OwnMatch, Nil)()))
-          }
-          if (asTakes.nonEmpty) {
-            val found = asTakes.flatMap(SuspectTakes.of(_, year, corpus.billings))
-            arguments.get("why").filter(_.split("~").exists(label.rawTitle.contains(_))).foreach { _ =>
-              asTakes.foreach(t => println(s"WHY ${t.listing.venue} | ${t.listing.rawTitle} | clean '${t.listing.cleanTitle}' year ${t.listing.year} " +
-                s"runtime ${t.listing.runtime} venues ${corpus.billings.venuesBilling(t.listing)} → ${t.film} ${t.record.title} " +
-                s"${(t.record.title +: (t.record.originalTitle.toSeq ++ t.record.alternativeTitles)).mkString("[", "; ", "]")} ${t.record.year} ${t.record.runtimes} ${t.decision.basis}: " +
-                SuspectTakes.of(t, year, corpus.billings).map(_.render).mkString("; ")))
-            }
-            graded += Graded(cc, label, found.map(_.signal).toSet, found.map(_.render).distinct,
-              asTakes.exists(t => todayOf.get(t.listing.key).exists(_.film == t.film)))
-          }
+  /** Every labelled pair as a take, with the signals the suspect measure raises on it. */
+  private def gradedLabels(measure: Measure, cc: String, dump: UnmatchedClusters.Capture, films: Map[TmdbId, Film],
+                           venues: UnmatchedClusters.Replay, corpus: SuspectTakes.Corpus): Seq[Graded] = {
+    val todayOf = corpus.takes.map(t => t.listing.key -> t).toMap
+    val stated  = (l: services.identity.measures.Listing) => if (venues.hasDetail(l)) venues.detail(l).answered.flatten.fold(l)(l.withPage) else l
+    val byTitle = dump.listings.groupBy(l => UnmatchedClusters.singleSpaced(l.rawTitle))
+    measure.labels.filter(_.country == cc).flatMap { label =>
+      val listings = byTitle.getOrElse(UnmatchedClusters.singleSpaced(label.rawTitle), Nil).filter(l => label.venue == "*" || label.venue == l.venue)
+      recordOf(label.film, films).toSeq.flatMap { case (film, tmdb, f) =>
+        val asTakes = listings.map(stated).map { l =>
+          todayOf.get(l.key).filter(t => t.tmdb == tmdb).getOrElse(
+            Take(l, film, tmdb.map(TmdbId(_)), f, ResolverDecision(Seq(l.key), tmdb.map(TmdbId(_)), 0.0, ResolverDecision.Basis.OwnMatch, Nil)()))
+        }
+        if (asTakes.isEmpty) Nil
+        else {
+          val found = asTakes.flatMap(SuspectTakes.of(_, measure.year, corpus.billings))
+          measure.why.filter(_.split("~").exists(label.rawTitle.contains(_))).foreach(_ => asTakes.foreach(printWhy(_, measure.year, corpus)))
+          Seq(Graded(cc, label, found.map(_.signal).toSet, found.map(_.render).distinct,
+            asTakes.exists(t => todayOf.get(t.listing.key).exists(_.film == t.film))))
         }
       }
-
-      val verdict = SuspectTakesAudit.judge(cc, corpus, year, labels, tolerated)
-      // what the worker's count of the same corpus costs, on its own thread, per written projection of the whole of it (`SuspectTakeCount`)
-      val counting = tools.Stopwatch.start()
-      val (_, allocated) = tools.ThreadAllocation.of(new services.identityprojection.SuspectTakeCount(venues, ids => ids.flatMap(id => films.get(id).map(id -> _)).toMap,
-        tools.SpecClock.Pinned, java.time.ZoneOffset.UTC, _ => (), _.run(), () => false, modules.wiring.BundledJudgements.index(cc))(UnmatchedClusters.resolutionOf(dump.decisions), dump.listings))
-      val (again, reading) = tools.ThreadAllocation.of(SuspectTakes.corpus(UnmatchedClusters.resolutionOf(dump.decisions), dump.listings, venues, films.get))
-      val (_, billing) = tools.ThreadAllocation.of(SuspectTakes.Billings.of(dump.listings, again.takes))
-      val (_, asking) = tools.ThreadAllocation.of(SuspectTakes.suspected(again.takes, year, again.billings))
-      val cost = f"; the worker's count: ${counting.seconds}%.1fs, ${allocated / 1000000} MB allocated (corpus ${reading / 1000000}, of it billings ${billing / 1000000}; suspicions ${asking / 1000000})"
-      queue ++= verdict.fresh.map(_.line) ++ verdict.wrong.map(SuspectTakesAudit.wrongLine(cc, _))
-      counts += f"$cc%-3s takes ${corpus.takes.size}%6d listings; suspects ${verdict.suspects.size}%5d billings; unjudged ${verdict.fresh.size}%5d; " +
-        s"labelled wrong still taken ${verdict.wrong.map(t => (t.listing.rawTitle, t.film)).distinct.size}; by signal " +
-        Signal.values.map(s => s"${s.label} ${verdict.fresh.count(_.signals.contains(s))}").mkString(", ") + cost
     }
+  }
 
-    val all = graded.result()
+  private def printWhy(t: Take, year: Int, corpus: SuspectTakes.Corpus): Unit =
+    println(s"WHY ${t.listing.venue} | ${t.listing.rawTitle} | clean '${t.listing.cleanTitle}' year ${t.listing.year} " +
+      s"runtime ${t.listing.runtime} venues ${corpus.billings.venuesBilling(t.listing)} → ${t.film} ${t.record.title} " +
+      s"${(t.record.title +: (t.record.originalTitle.toSeq ++ t.record.alternativeTitles)).mkString("[", "; ", "]")} ${t.record.year} ${t.record.runtimes} ${t.decision.basis}: " +
+      SuspectTakes.of(t, year, corpus.billings).map(_.render).mkString("; "))
+
+  /** What the worker's count of the same corpus costs, on its own thread, per written projection of the whole of it (`SuspectTakeCount`). */
+  private def workerCountCost(dump: UnmatchedClusters.Capture, films: Map[TmdbId, Film], venues: UnmatchedClusters.Replay, year: Int): String = {
+    val cc = dump.country.code
+    val counting = tools.Stopwatch.start()
+    val (_, allocated) = tools.ThreadAllocation.of(new services.identityprojection.SuspectTakeCount(venues, ids => ids.flatMap(id => films.get(id).map(id -> _)).toMap,
+      tools.SpecClock.Pinned, java.time.ZoneOffset.UTC, _ => (), _.run(), () => false, modules.wiring.BundledJudgements.index(cc))(UnmatchedClusters.resolutionOf(dump.decisions), dump.listings))
+    val (again, reading) = tools.ThreadAllocation.of(SuspectTakes.corpus(UnmatchedClusters.resolutionOf(dump.decisions), dump.listings, venues, films.get))
+    val (_, billing) = tools.ThreadAllocation.of(SuspectTakes.Billings.of(dump.listings, again.takes))
+    val (_, asking) = tools.ThreadAllocation.of(SuspectTakes.suspected(again.takes, year, again.billings))
+    f"; the worker's count: ${counting.seconds}%.1fs, ${allocated / 1000000} MB allocated (corpus ${reading / 1000000}, of it billings ${billing / 1000000}; suspicions ${asking / 1000000})"
+  }
+
+  private def report(arguments: CommandLine.Arguments, results: Seq[CountryResult]): Unit = {
+    val all    = results.flatMap(_.graded)
+    val queue  = results.flatMap(_.queue)
+    val counts = results.map(_.counts)
     val wrong = all.filter(!_.label.right)
     val right = all.filter(_.label.right)
     println(s"labelled pairs graded: ${wrong.size} wrong (${wrong.count(_.today)} taken today), ${right.size} right (${right.count(_.today)} taken today)")
@@ -139,7 +156,7 @@ object SuspectTakesMeasure {
       println(f"  $from%-20s ${gs.count(_.signals.nonEmpty)}%3d/${gs.size}%-3d ${pct(gs.count(_.signals.nonEmpty), gs.size)}")
     }
     println("\nqueue (today's suspect takes no label judges, beyond the baseline):")
-    counts.result().foreach(println)
+    counts.foreach(println)
     arguments.get("missed").foreach { file =>
       val (missed, flaggedRight) = missedLines(all)
       Files.write(Paths.get(file), missed.mkString("", "\n", "\n").getBytes(StandardCharsets.UTF_8))
@@ -148,7 +165,7 @@ object SuspectTakesMeasure {
     arguments.get("out").foreach { file =>
       val out: Path = Paths.get(file)
       Option(out.getParent).foreach(Files.createDirectories(_))
-      Files.write(out, (SuspectTakesAudit.QueueHeader +: queue.result().distinct.sorted).mkString("", "\n", "\n").getBytes(StandardCharsets.UTF_8))
+      Files.write(out, (SuspectTakesAudit.QueueHeader +: queue.distinct.sorted).mkString("", "\n", "\n").getBytes(StandardCharsets.UTF_8))
       println(s"wrote $out")
     }
   }

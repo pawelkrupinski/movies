@@ -903,38 +903,57 @@ object IdentityDrift {
     val w = new Worker(reads, seed, gatePercent, clock, filedDocs)
     val scenario = w.gate.scenario
     scenario.arrange("inputs", listings.map(l => ListingKey.serialised(l.key)).sorted)
+    val plan = arrangement(listings, rng, leaveOne, scenario)
+    w.probed = probe
+    val checkpoints = schedule(w, plan, new Rescraper(rng, plan.venues, listings, w, scenario))
+    Replay(checkpoints, w.flips, w.pendingServed.toSeq, w.pendingSpans.summary, w.causes.toMap, scenario)
+  }
+
+  /** The seed's arrangement: the venues, the 70% booted first and the rest arriving in three waves, and who leaves and returns. */
+  private final case class Arrangement(venues: Seq[String], initial: Seq[Listing], arrivals: Seq[Seq[Listing]], leaving: Seq[Listing])
+
+  private def arrangement(listings: Seq[Listing], rng: scala.util.Random, leaveOne: Boolean, scenario: Scenario): Arrangement = {
     val venues  = rng.shuffle(listings.map(_.venue).distinct.sorted)
     val (first, later) = venues.splitAt((venues.size * 0.7).toInt)
-    val arrivals = later.grouped(math.max(1, later.size / 3 + 1)).toSeq.padTo(3, Nil)
     val atVenue  = listings.groupBy(_.venue)
     def of(vs: Seq[String]) = vs.flatMap(atVenue.getOrElse(_, Nil)).sorted
+    val arrivalVenues = later.grouped(math.max(1, later.size / 3 + 1)).toSeq.padTo(3, Nil)
     val initial  = of(first)
     val drawn    = initial.filter(_ => rng.nextDouble() < Leave)
     val leaving  = if (drawn.isEmpty && leaveOne && initial.nonEmpty) Seq(initial(rng.nextInt(initial.size))) else drawn
     scenario.arrange("venues", venues); scenario.arrange("boot", first)
-    arrivals.zipWithIndex.foreach { case (vs, i) => scenario.arrange(s"arrival-${i + 1}", vs) }
+    arrivalVenues.zipWithIndex.foreach { case (vs, i) => scenario.arrange(s"arrival-${i + 1}", vs) }
     scenario.arrange("leaving", leaving.map(l => ListingKey.serialised(l.key)))
-    var halves = 0
-    def half     = { val vs = rng.shuffle(venues).take(venues.size / 2); halves += 1; scenario.arrange(s"half-$halves", vs); vs.toSet }
-    w.probed = probe
-    val checkpoints = Seq.newBuilder[(String, Resolution, Set[ListingKey])]
-    def rescrape(checkpoint: String = ""): Resolution = {
+    Arrangement(venues, initial, arrivalVenues.map(of), leaving)
+  }
+
+  /** A re-scrape of a random half of the venues, each drawing its half from the seed's stream. */
+  private final class Rescraper(rng: scala.util.Random, venues: Seq[String], listings: Seq[Listing], w: Worker, scenario: Scenario) {
+    private var halves = 0 // single-threaded: the sequence driver alone calls it
+    private def half = { val vs = rng.shuffle(venues).take(venues.size / 2); halves += 1; scenario.arrange(s"half-$halves", vs); vs.toSet }
+
+    def apply(checkpoint: String = ""): Resolution = {
       // a venue scraped again bills what it bills: never a listing it dropped, kept for its facts alone
       val vs = half; val again = listings.filter(l => vs(l.venue) && w.held.contains(l.key) && !w.retained(l.key)); w.scraped(again); w.project(again.map(_.key), checkpoint)
     }
-    w.boot(initial); w.project()
+  }
+
+  /** The worker's life under the arrangement: boot, fills, answers, arrivals, a leaver's return, deploys, then two ticks over a deploy. */
+  private def schedule(w: Worker, plan: Arrangement, rescrape: Rescraper): Seq[(String, Resolution, Set[ListingKey])] = {
+    val checkpoints = Seq.newBuilder[(String, Resolution, Set[ListingKey])]
+    w.boot(plan.initial); w.project()
     w.filled(0.5); w.project()
     w.answered(); w.project()
-    w.scraped(of(arrivals(0))); w.project()
+    w.scraped(plan.arrivals(0)); w.project()
     rescrape()
-    w.gone(leaving.map(_.key)); w.project()
+    w.gone(plan.leaving.map(_.key)); w.project()
     w.deploy(outrule = false); w.project()
     w.filled(1.0); w.answered(); w.project()
-    w.scraped(of(arrivals(1))); w.project()
-    w.scraped(leaving); w.project()
+    w.scraped(plan.arrivals(1)); w.project()
+    w.scraped(plan.leaving); w.project()
     w.deploy(outrule = true); w.project()
     w.filled(0.5); w.project()
-    w.scraped(of(arrivals(2))); w.project()
+    w.scraped(plan.arrivals(2)); w.project()
     checkpoints += { val r = w.settled(); ("settled", r, w.lastPending) }
     for (run <- 1 to 2) {
       checkpoints += { val r = rescrape(s"tick-$run"); (s"tick-$run", r, w.lastPending) }
@@ -942,7 +961,7 @@ object IdentityDrift {
       checkpoints += { val r = w.project(checkpoint = s"deploy-$run"); (s"deploy-$run", r, w.lastPending) }
       checkpoints += { val r = rescrape(s"after-deploy-$run"); (s"after-deploy-$run", r, w.lastPending) }
     }
-    Replay(checkpoints.result(), w.flips, w.pendingServed.toSeq, w.pendingSpans.summary, w.causes.toMap, scenario)
+    checkpoints.result()
   }
 
   /** What one replay found, over every seed: each divergence from the whole resolve, and each flip by its seed. */

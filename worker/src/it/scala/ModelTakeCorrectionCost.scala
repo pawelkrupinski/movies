@@ -1,9 +1,9 @@
 package integration
 
-import models.{ImdbId, TmdbId}
+import models.{ImdbId, ListingKey, TmdbId}
 import services.agreementasks.{CatalogueAnswerStore, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
-import services.identity.measures.ResolverDecision
+import services.identity.measures.{Listing, Resolution, ResolverDecision}
 
 import services.identity.agreement.{AgreementStage, AgreementVerdicts, InMemoryAgreementVerdicts}
 import tools.{CommandLine, ConvergenceStorage, SpecClock, UnmatchedClusters}
@@ -28,86 +28,109 @@ object ModelTakeCorrectionCost {
   val commandLine: CommandLine = CommandLine("ModelTakeCorrectionCost", "Measures what reading the model's takes against their corrections costs.",
     CommandLine.Value("answers", "dir", "the whole-corpus dump's answers-<cc>.jsonl (required)"))
 
+  /** One country's inputs: its loaded corpus, answer store, the resolution as it was and as a pin passes it, the id finds. */
+  private final case class CountryInput(loaded: DecorationCorpora.Loaded, store: FamilyAnswerStore, resolution: Resolution,
+                                        pinned: Resolution, tmdbOf: ImdbId => Answer[Option[TmdbId]], byKey: Map[ListingKey, Listing]) {
+    def resolutionOf(correcting: Boolean): Resolution = if (correcting) resolution else pinned
+  }
+
   def main(args: Array[String]): Unit = {
     val answers  = commandLine.parseOrExit(args).requiredPath("answers")
     val configuration = settings.ProcessConfiguration.resolve()
     val harness       = new settings.HarnessConfiguration(configuration.env)
     val storages = new tools.Collected[ConvergenceStorage]
     try {
-      val loaded = new DecorationCorpora(configuration, storages).loaded
-      val inputs = loaded.map { l =>
-        val code = l.c.country.code
-        val docs = new InMemoryTmdbDocuments
-        FamilyAnswerFile.fileInto(docs, answers.resolve(s"answers-$code.jsonl"))
-        val store = new FamilyAnswerStore(docs, SpecClock.Pinned)
-        val resolution = IdentityResolver.resolve(l.listings, l.lookups, l.c.normalizer, ResolveInputs.Unpinned)
-        // the stage as it was: every model take passed by, as a pin is
-        val pinned = resolution.copy(decisions = resolution.decisions.map(d =>
-          if (d.film.isDefined && (d.basis == ResolverDecision.Basis.OwnMatch || d.basis == ResolverDecision.Basis.PooledMatch))
-            d.copy(basis = ResolverDecision.Basis.Pinned)(d.trace) else d))
-        val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]]()
-        val tmdb  = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
-          language = l.c.country.language))
-        val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Answer.Known(finds.computeIfAbsent(imdb, id =>
-          tmdb.flatMap(client => scala.util.Try(client.findByImdbId(id).map(_.id)).toOption.flatten)))
-        val byKey = l.listings.map(x => x.key -> x).toMap
-        println(s"[$code] ${resolution.decisions.count(_.film.isDefined)} takes, ${docs.size(TmdbKind.Family)} answers")
-        (l, store, resolution, pinned, tmdbOf, byKey)
-      }
-      def stageOf(i: Int, verdicts: AgreementVerdicts, perApply: Int = AgreementStage.CorrectionsPerApply) = {
-        val (l, store, _, _, tmdbOf, _) = inputs(i)
-        services.identity.agreement.AgreementStageComposition(services.identity.agreement.AgreementStageComposition.Sources(
-          UnmatchedClusters.familiesOf(l.c.country).map(f => f -> store.answers(f)).toMap, venuePages = l.lookups, tmdb = l.lookups,
-          tmdbOf = tmdbOf, stored = verdicts, clock = SpecClock.Pinned, normalizer = l.c.normalizer,
-          identities = modules.wiring.AgreementWiring.identities(l.c.country.code),
-          listedOn = modules.wiring.AgreementWiring.listedOn(l.c.country.code), changes = store,
-          posters = new PosterAnswerStore(store, SpecClock.Pinned),
-          catalogue = new CatalogueAnswerStore(store, SpecClock.Pinned, UnmatchedClusters.CataloguePages), attempted = _ => false, givenUp = _ => true,
-          attemptsMarked = Some(() => 0L), keys = new services.identity.agreement.InMemoryAgreementKeys),
-          overrides = Set(services.identity.agreement.AgreementStageComposition.Override.CorrectionsPerApply(perApply)))
-      }
-      def resolutionOf(i: Int, correcting: Boolean) = if (correcting) inputs(i)._3 else inputs(i)._4
-      /** Each country's verdicts as a running worker keeps them, every take read once: what a restart loads. */
-      val kept = Seq(false, true).map { correcting =>
-        correcting -> inputs.indices.map { i =>
-          val verdicts = new InMemoryAgreementVerdicts
-          stageOf(i, verdicts, Int.MaxValue).apply(resolutionOf(i, correcting), inputs(i)._6.get, inputs(i)._2.version)
-          verdicts
-        }
-      }.toMap
-      /** Fresh stages over the kept verdicts — a restart — one apply each at the store's version. */
-      def cold(correcting: Boolean): Seq[AgreementStage] = inputs.indices.map { i =>
-        val stage = stageOf(i, kept(correcting)(i)); stage.apply(resolutionOf(i, correcting), inputs(i)._6.get, inputs(i)._2.version); stage }
-      /** The first apply of a worker that never kept a correction: every take read, none decided to stand meanwhile. */
-      def first(): Unit = inputs.indices.foreach { i =>
-        stageOf(i, new InMemoryAgreementVerdicts).apply(resolutionOf(i, true), inputs(i)._6.get, inputs(i)._2.version) }
-      val os  = java.lang.management.ManagementFactory.getOperatingSystemMXBean.asInstanceOf[com.sun.management.OperatingSystemMXBean]
-      def measured(run: => Unit): (Long, Long, Long) = {
-        System.gc()
-        var allocated = 0L
-        val (c0, w0) = (os.getProcessCpuTime, tools.Stopwatch.start())
-        tools.ThreadAllocation.measure(allocated = _)(run)   // the stages apply on this thread
-        (os.getProcessCpuTime - c0, allocated, w0.elapsed.toNanos)
-      }
-      def median(xs: Seq[Long]) = xs.sorted.apply(xs.size / 2)
-      (1 to 2).foreach(_ => { cold(true); cold(false); first() })   // warm up both, the finds asked
-      val firsts = (1 to 5).map(_ => measured(first()))
-      println(f"cost\tfirst deploy\tcpu ${median(firsts.map(_._1)) / 1e6}%.0f ms alloc ${median(firsts.map(_._2)) / 1e6}%.1f MB wall ${median(firsts.map(_._3)) / 1e6}%.0f ms")
-      Seq(false, true).foreach { correcting =>
-        val colds = (1 to 5).map(_ => measured(cold(correcting)))
-        val stages = cold(correcting)
-        // a warm apply: the same decisions, one answer filed elsewhere since (under an agreement id no verdict reads)
-        val warms = (1 to 5).map { n => measured(inputs.indices.foreach { i =>
-          inputs(i)._2.noteFiled(FamilyAnswerStore.questionId(services.identity.vocabulary.VoterFamily.values.head, s"cost|$n")); stages(i).apply(resolutionOf(i, correcting), inputs(i)._6.get, inputs(i)._2.version) }) }
-        val (held, heldBytes) = tools.costs.HeapMeter.retained(cold(correcting))
-        java.lang.ref.Reference.reachabilityFence(stages)
-        val taken = held.zipWithIndex.map { case (stage, i) => stage.apply(resolutionOf(i, correcting), inputs(i)._6.get, inputs(i)._2.version) }
-        def of(basis: ResolverDecision.Basis) = taken.map(_.decisions.count(_.basis == basis)).sum
-        println(f"cost\t${if (correcting) "correcting" else "as it was"}\tcold cpu ${median(colds.map(_._1)) / 1e6}%.0f ms alloc ${median(colds.map(_._2)) / 1e6}%.1f MB" +
-          f" wall ${median(colds.map(_._3)) / 1e6}%.0f ms\twarm cpu ${median(warms.map(_._1)) / 1e6}%.0f ms alloc ${median(warms.map(_._2)) / 1e6}%.1f MB" +
-          f" wall ${median(warms.map(_._3)) / 1e6}%.0f ms\theld by the stages ${heldBytes / 1e6}%.2f MB" +
-          s"\twithdrawn ${of(ResolverDecision.Basis.Withdrawn)} corrected ${of(ResolverDecision.Basis.Corrected)}")
-      }
+      val inputs = new DecorationCorpora(configuration, storages).loaded.map(countryInput(_, answers, harness))
+      measure(inputs)
     } finally storages.foreach(s => scala.util.Try(s.close()))
+  }
+
+  private def countryInput(l: DecorationCorpora.Loaded, answers: java.nio.file.Path, harness: settings.HarnessConfiguration): CountryInput = {
+    val code = l.c.country.code
+    val docs = new InMemoryTmdbDocuments
+    FamilyAnswerFile.fileInto(docs, answers.resolve(s"answers-$code.jsonl"))
+    val store = new FamilyAnswerStore(docs, SpecClock.Pinned)
+    val resolution = IdentityResolver.resolve(l.listings, l.lookups, l.c.normalizer, ResolveInputs.Unpinned)
+    // the stage as it was: every model take passed by, as a pin is
+    val pinned = resolution.copy(decisions = resolution.decisions.map(d =>
+      if (d.film.isDefined && (d.basis == ResolverDecision.Basis.OwnMatch || d.basis == ResolverDecision.Basis.PooledMatch))
+        d.copy(basis = ResolverDecision.Basis.Pinned)(d.trace) else d))
+    val finds = new java.util.concurrent.ConcurrentHashMap[ImdbId, Option[TmdbId]]()
+    val tmdb  = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
+      language = l.c.country.language))
+    val tmdbOf: ImdbId => Answer[Option[TmdbId]] = imdb => Answer.Known(finds.computeIfAbsent(imdb, id =>
+      tmdb.flatMap(client => scala.util.Try(client.findByImdbId(id).map(_.id)).toOption.flatten)))
+    println(s"[$code] ${resolution.decisions.count(_.film.isDefined)} takes, ${docs.size(TmdbKind.Family)} answers")
+    CountryInput(l, store, resolution, pinned, tmdbOf, l.listings.map(x => x.key -> x).toMap)
+  }
+
+  private def stageOf(input: CountryInput, verdicts: AgreementVerdicts, perApply: Int = AgreementStage.CorrectionsPerApply) = {
+    val l = input.loaded
+    services.identity.agreement.AgreementStageComposition(services.identity.agreement.AgreementStageComposition.Sources(
+      UnmatchedClusters.familiesOf(l.c.country).map(f => f -> input.store.answers(f)).toMap, venuePages = l.lookups, tmdb = l.lookups,
+      tmdbOf = input.tmdbOf, stored = verdicts, clock = SpecClock.Pinned, normalizer = l.c.normalizer,
+      identities = modules.wiring.AgreementWiring.identities(l.c.country.code),
+      listedOn = modules.wiring.AgreementWiring.listedOn(l.c.country.code), changes = input.store,
+      posters = new PosterAnswerStore(input.store, SpecClock.Pinned),
+      catalogue = new CatalogueAnswerStore(input.store, SpecClock.Pinned, UnmatchedClusters.CataloguePages), attempted = _ => false, givenUp = _ => true,
+      attemptsMarked = Some(() => 0L), keys = new services.identity.agreement.InMemoryAgreementKeys),
+      overrides = Set(services.identity.agreement.AgreementStageComposition.Override.CorrectionsPerApply(perApply)))
+  }
+
+  private def applied(stage: AgreementStage, input: CountryInput, correcting: Boolean) =
+    stage.apply(input.resolutionOf(correcting), input.byKey.get, input.store.version)
+
+  /** Each country's verdicts as a running worker keeps them, every take read once: what a restart loads. */
+  private def keptVerdicts(inputs: Seq[CountryInput]): Map[Boolean, Seq[InMemoryAgreementVerdicts]] =
+    Seq(false, true).map { correcting =>
+      correcting -> inputs.map { input =>
+        val verdicts = new InMemoryAgreementVerdicts
+        applied(stageOf(input, verdicts, Int.MaxValue), input, correcting)
+        verdicts
+      }
+    }.toMap
+
+  /** Fresh stages over the kept verdicts — a restart — one apply each at the store's version. */
+  private def cold(inputs: Seq[CountryInput], kept: Seq[InMemoryAgreementVerdicts], correcting: Boolean): Seq[AgreementStage] =
+    inputs.zip(kept).map { case (input, verdicts) => val stage = stageOf(input, verdicts); applied(stage, input, correcting); stage }
+
+  /** The first apply of a worker that never kept a correction: every take read, none decided to stand meanwhile. */
+  private def first(inputs: Seq[CountryInput]): Unit =
+    inputs.foreach(input => applied(stageOf(input, new InMemoryAgreementVerdicts), input, correcting = true))
+
+  /** CPU nanoseconds, bytes allocated and wall nanoseconds of `run`, after a full GC. */
+  private def measured(run: => Unit): (Long, Long, Long) = {
+    val os = java.lang.management.ManagementFactory.getOperatingSystemMXBean.asInstanceOf[com.sun.management.OperatingSystemMXBean]
+    System.gc()
+    var allocated = 0L
+    val (c0, w0) = (os.getProcessCpuTime, tools.Stopwatch.start())
+    tools.ThreadAllocation.measure(allocated = _)(run)   // the stages apply on this thread
+    (os.getProcessCpuTime - c0, allocated, w0.elapsed.toNanos)
+  }
+
+  private def median(xs: Seq[Long]) = xs.sorted.apply(xs.size / 2)
+
+  private def measure(inputs: Seq[CountryInput]): Unit = {
+    val kept = keptVerdicts(inputs)
+    (1 to 2).foreach(_ => { cold(inputs, kept(true), true); cold(inputs, kept(false), false); first(inputs) })   // warm up both, the finds asked
+    val firsts = (1 to 5).map(_ => measured(first(inputs)))
+    println(f"cost\tfirst deploy\tcpu ${median(firsts.map(_._1)) / 1e6}%.0f ms alloc ${median(firsts.map(_._2)) / 1e6}%.1f MB wall ${median(firsts.map(_._3)) / 1e6}%.0f ms")
+    Seq(false, true).foreach(correcting => printCost(inputs, kept(correcting), correcting))
+  }
+
+  private def printCost(inputs: Seq[CountryInput], kept: Seq[InMemoryAgreementVerdicts], correcting: Boolean): Unit = {
+    val colds = (1 to 5).map(_ => measured(cold(inputs, kept, correcting)))
+    val stages = cold(inputs, kept, correcting)
+    // a warm apply: the same decisions, one answer filed elsewhere since (under an agreement id no verdict reads)
+    val warms = (1 to 5).map { n => measured(inputs.zip(stages).foreach { case (input, stage) =>
+      input.store.noteFiled(FamilyAnswerStore.questionId(services.identity.vocabulary.VoterFamily.values.head, s"cost|$n")); applied(stage, input, correcting) }) }
+    val (held, heldBytes) = tools.costs.HeapMeter.retained(cold(inputs, kept, correcting))
+    java.lang.ref.Reference.reachabilityFence(stages)
+    val taken = held.zip(inputs).map { case (stage, input) => applied(stage, input, correcting) }
+    def of(basis: ResolverDecision.Basis) = taken.map(_.decisions.count(_.basis == basis)).sum
+    println(f"cost\t${if (correcting) "correcting" else "as it was"}\tcold cpu ${median(colds.map(_._1)) / 1e6}%.0f ms alloc ${median(colds.map(_._2)) / 1e6}%.1f MB" +
+      f" wall ${median(colds.map(_._3)) / 1e6}%.0f ms\twarm cpu ${median(warms.map(_._1)) / 1e6}%.0f ms alloc ${median(warms.map(_._2)) / 1e6}%.1f MB" +
+      f" wall ${median(warms.map(_._3)) / 1e6}%.0f ms\theld by the stages ${heldBytes / 1e6}%.2f MB" +
+      s"\twithdrawn ${of(ResolverDecision.Basis.Withdrawn)} corrected ${of(ResolverDecision.Basis.Corrected)}")
   }
 }

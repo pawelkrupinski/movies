@@ -147,15 +147,27 @@ object IdentityLiveDrift {
       "judgements" -> "this checkout's identity-judgements.tsv withdraws the takes it calls wrong, prod's worker its build's")
   }
 
+  /** What the whole resolve is run over: the recording's listings and slots, how prod's inputs differ, the reads and answers it makes. */
+  private final case class Input(country: Country, recording: Recording, out: Path, prodFilms: Path, listings: Seq[services.identity.measures.Listing],
+                                 slots: Seq[(ListingKey, Seq[String])], differences: Differences, clock: MutableClock,
+                                 reads: IdentitySlice.Reads, answering: IdentityDrift.WholeLookups)
+
   def main(args: Array[String]): Unit = {
-    val arguments = commandLine.parseOrExit(args)
+    val started = tools.Stopwatch.start()
+    val input   = inputOf(commandLine.parseOrExit(args))
+    val report  = driftOf(input)
+    write(input, report)
+    summarise(input.country, report, started.seconds)
+  }
+
+  /** The recording and prod's captured inputs, read once: the listings prod's model read, their slots, the whole resolve's reads. */
+  private def inputOf(arguments: CommandLine.Arguments): Input = {
     def usage(why: String): Nothing = arguments.fail(why)
     val country   = arguments.country("cc").getOrElse(usage("<cc> is required"))
     val recording = Recording(arguments.requiredPath("recording"), country)
     val out       = arguments.requiredPath("out")
     val prodFilms = recording.root.resolve("corpus").resolve(s"prod-films-${country.code}.json.gz")
     if (!Files.exists(prodFilms)) usage(s"no $prodFilms: the recording holds no prod films to compare with")
-    val started   = tools.Stopwatch.start()
     val capture   = filedOf(familiesAsked(arguments).getOrElse(usage("--families CAPTURE|none: the capture whose answers prod's do not hold")), country)
       .fold(usage, identity)
     val inputsDir = arguments.path("inputs").getOrElse(recording.root)
@@ -186,24 +198,36 @@ object IdentityLiveDrift {
     val held      = new ProdLookupInputs.Held(prodLookups)
     val answering = IdentityDrift.WholeLookups(
       ProdLookupInputs.lookups(held, prodLookups.pages, reads.enrichers, IdentityDrift.memo(reads), country, clock), new TmdbStore(held, clock).foundFirst)
+    Input(country, recording, out, prodFilms, listings, slots, differences, clock, reads, answering)
+  }
+
+  /** Each recorded slot's live take against a whole resolve's, the filed-answers-only resolve beside it. */
+  private def driftOf(input: Input): Report = {
     // prod's filed answers alone first: the asking resolve files what it asks, which this one must not read
     // both served as prod's projection serves a resolve: the takes a hand judgement calls wrong withdrawn
-    val judged    = modules.wiring.BundledJudgements.index(country.code)
-    val filedOnly = asServed(IdentityDrift.whole(reads, listings, clock, answering, ask = false), judged)
-    val whole     = IdentityDrift.wholeTakes(reads, listings, clock, answering)
-    val compared  = compare(slots, liveBySlot(ProdFilms.readFrom(prodFilms)), asServed(whole.resolution, judged), whole.waiting)
-    val report    = compared.copy(drifted = compared.drifted.map(d => d.copy(filedOnly = filedOnly.get(d.listing))))
-    Files.createDirectories(out)
-    Files.writeString(out.resolve(s"live-drift-${country.code}.tsv"),
-      ((differences.header :+ Header) ++ report.drifted.map(_.tsv(country.code))).mkString("", "\n", "\n"))
-    Files.writeString(out.resolve(s"live-drift-${country.code}.json"), Json.stringify(Json.obj(
-      "country" -> country.code, "recordedAt" -> recording.recordedAt.toString, "listings" -> report.listings, "compared" -> report.compared,
+    val judged    = modules.wiring.BundledJudgements.index(input.country.code)
+    val filedOnly = asServed(IdentityDrift.whole(input.reads, input.listings, input.clock, input.answering, ask = false), judged)
+    val whole     = IdentityDrift.wholeTakes(input.reads, input.listings, input.clock, input.answering)
+    val compared  = compare(input.slots, liveBySlot(ProdFilms.readFrom(input.prodFilms)), asServed(whole.resolution, judged), whole.waiting)
+    compared.copy(drifted = compared.drifted.map(d => d.copy(filedOnly = filedOnly.get(d.listing))))
+  }
+
+  private def write(input: Input, report: Report): Unit = {
+    val code = input.country.code
+    Files.createDirectories(input.out)
+    Files.writeString(input.out.resolve(s"live-drift-$code.tsv"),
+      ((input.differences.header :+ Header) ++ report.drifted.map(_.tsv(code))).mkString("", "\n", "\n"))
+    Files.writeString(input.out.resolve(s"live-drift-$code.json"), Json.stringify(Json.obj(
+      "country" -> code, "recordedAt" -> input.recording.recordedAt.toString, "listings" -> report.listings, "compared" -> report.compared,
       "unsettled" -> report.unsettled, "drifted" -> Json.toJson(Seq("lost", "gained", "changed").map(k => k -> report.byKind.getOrElse(k, 0)).toMap),
       "waitsOnAsks" -> report.drifted.count(_.waitsOnAsks),
-      "inputs" -> differences.json)))
+      "inputs" -> input.differences.json)))
+  }
+
+  private def summarise(country: Country, report: Report, seconds: Double): Unit = {
     println(f"## ${country.code}: ${report.drifted.size} of ${report.compared} compared listings drifted from a whole resolve " +
       f"(${report.listings} recorded, ${report.unsettled} unsettled; ${report.byKind.toSeq.sorted.map { case (k, n) => s"$k $n" }.mkString(", ")}) " +
-      f"in ${started.seconds}%.0fs; ${report.drifted.count(_.waitsOnAsks)} of them prod's filed answers alone take as prod does")
+      f"in $seconds%.0fs; ${report.drifted.count(_.waitsOnAsks)} of them prod's filed answers alone take as prod does")
     report.drifted.take(LinesPrinted).foreach { d =>
       println(s"      ${d.listing.venue} | ${d.listing.rawTitle}: ${d.kind}, live ${d.live.fold("none")(id => s"tmdb:$id")}, " +
         s"whole ${d.whole.film.fold("none")(id => s"tmdb:$id")} (${d.whole.basis})" + (if (d.waitsOnAsks) ", waits on asks" else ""))

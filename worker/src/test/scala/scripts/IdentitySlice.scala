@@ -516,46 +516,12 @@ object IdentitySlice {
     val labels  = o.labels.filter(Files.exists(_)).fold(Seq.empty[UnmatchedClusters.Label])(IdentityJudgements.labels)
     val started = tools.Stopwatch.start()
     val out     = takesWriter(o)
-    val lacked = scala.collection.mutable.ListBuffer.empty[String]
     // prod's filed family answers, from an unmatched-cluster capture: what no recording holds
     val captured = o.families.filter(Files.exists(_)).fold(tools.FiledAnswers.of(country))(tools.FiledAnswers.ofCapture)
     // and prod's own state, from the local prod mirror, in preference to the capture's — never prod itself
     val mirror = o.prodMirror.map(tools.ProdMirror.open(_, country))
-    val (filed, prod) = mirror.fold((captured, tools.ProdState.none)) { m =>
-      val started  = tools.Stopwatch.start()
-      val families = m.familyAnswers()
-      val state    = m.state()
-      System.err.println(f"[identity-slice] prod mirror ${m.database}: ${families.size} family answer(s), ${state.verdicts.size} stored verdict(s), " +
-        f"${state.pins.size} pin(s) read in ${started.seconds}%.1fs")
-      (tools.FiledAnswers.preferring(captured, families, s"prod mirror ${m.database}"), state)
-    }
-    try {
-      if (o.replay.nonEmpty) o.replay.foreach { dir =>
-        val slice = readSlice(dir)
-        val opened = o.recording.map(r => openRecording(Recording(r, country), filed))
-        lacked ++= replaySlice(slice, opened, labels, out, o.orders, o.modes, prod)
-      }
-      else {
-        val recording = Recording(o.recording.getOrElse(sys.error("--recording DIR, or --replay SLICE_DIR")), country)
-        val cache     = o.cache.getOrElse(sys.error("--cache DIR (the index of the recording's whole corpus is kept there)"))
-        val opened    = openRecording(recording, filed)
-        val listings  = listingsOf(recording, opened.rows)
-        // the index of a resolve that read a capture's live answers is that capture's own
-        val live      = if (filed.live.isEmpty) "" else s"-live${Integer.toHexString(filed.live.keySet.hashCode)}"
-        val index     = indexOf(cache.resolve(s"index-${country.code}-${o.indexKey.getOrElse(o.ref)}$live.json.gz"), listings, opened)
-        o.faithfulness match {
-          case Some(takes) => faithfulness(recording, opened, index, takes, o, filed, out, prod)
-          case None =>
-            val session = Session(recording, opened, listings, index, filed, cache)
-            o.serve match {
-              case Some(socket) => serve(socket, session, o)
-              case None =>
-                if (o.selectors.isEmpty) sys.error("no selector: --venue/--title, --key or --batch")
-                lacked ++= slices(session, o, labels, out, prod)
-            }
-        }
-      }
-    } finally { out.foreach(_.close()); mirror.foreach(_.close()) }
+    val (filed, prod) = mirror.fold((captured, tools.ProdState.none))(prodState(_, captured))
+    val lacked = try dispatch(o, country, labels, filed, out, prod) finally { out.foreach(_.close()); mirror.foreach(_.close()) }
     System.err.println(f"[identity-slice] ${started.seconds}%.1fs")
     if (lacked.nonEmpty) {
       System.err.println(s"[identity-slice] SLICE INCOMPLETE — the replay asked ${lacked.size} request(s) the slice does not hold (re-run with " +
@@ -563,6 +529,45 @@ object IdentitySlice {
       sys.exit(3)
     }
   }
+
+  /** The mirror's family answers over the capture's, and the mirror's own state (verdicts, pins). */
+  private def prodState(m: tools.ProdMirror, captured: tools.FiledAnswers): (tools.FiledAnswers, tools.ProdState) = {
+    val started  = tools.Stopwatch.start()
+    val families = m.familyAnswers()
+    val state    = m.state()
+    System.err.println(f"[identity-slice] prod mirror ${m.database}: ${families.size} family answer(s), ${state.verdicts.size} stored verdict(s), " +
+      f"${state.pins.size} pin(s) read in ${started.seconds}%.1fs")
+    (tools.FiledAnswers.preferring(captured, families, s"prod mirror ${m.database}"), state)
+  }
+
+  /** What the options ask: replay saved slices, the faithfulness check, a kept server, or slices of the recording. The requests a replay lacked. */
+  private def dispatch(o: Options, country: Country, labels: Seq[UnmatchedClusters.Label], filed: tools.FiledAnswers,
+                       out: Option[java.io.PrintWriter], prod: tools.ProdState): Seq[String] =
+    if (o.replay.nonEmpty) o.replay.flatMap { dir =>
+      val slice = readSlice(dir)
+      val opened = o.recording.map(r => openRecording(Recording(r, country), filed))
+      replaySlice(slice, opened, labels, out, o.orders, o.modes, prod)
+    }
+    else {
+      val recording = Recording(o.recording.getOrElse(sys.error("--recording DIR, or --replay SLICE_DIR")), country)
+      val cache     = o.cache.getOrElse(sys.error("--cache DIR (the index of the recording's whole corpus is kept there)"))
+      val opened    = openRecording(recording, filed)
+      val listings  = listingsOf(recording, opened.rows)
+      // the index of a resolve that read a capture's live answers is that capture's own
+      val live      = if (filed.live.isEmpty) "" else s"-live${Integer.toHexString(filed.live.keySet.hashCode)}"
+      val index     = indexOf(cache.resolve(s"index-${country.code}-${o.indexKey.getOrElse(o.ref)}$live.json.gz"), listings, opened)
+      o.faithfulness match {
+        case Some(takes) => faithfulness(recording, opened, index, takes, o, filed, out, prod); Nil
+        case None        =>
+          val session = Session(recording, opened, listings, index, filed, cache)
+          o.serve match {
+            case Some(socket) => serve(socket, session, o); Nil
+            case None =>
+              if (o.selectors.isEmpty) sys.error("no selector: --venue/--title, --key or --batch")
+              slices(session, o, labels, out, prod)
+          }
+      }
+    }
 
   // ── many slices: in parallel, each result kept per (recording, ref, slice) ───────────────────
 
