@@ -319,7 +319,7 @@ def run_in_container(o: Options, s: Settings, env: MutableMapping[str, str], scr
                         int(env.get("RUN_SCRIPT_TESTS_LINUX_SLOTS") or 4),
                         int(env.get("RUN_SCRIPT_TESTS_LINUX_WAIT") or 1800),
                         os.path.join(HERE, "linux-tree-slots.py"))
-    return linux.run(c, tests, say, time.sleep)
+    return linux.run(c, tests, say, time.sleep, o.files)
 
 
 def nothing_selected(o: Options, findings: Sequence[str]) -> int:

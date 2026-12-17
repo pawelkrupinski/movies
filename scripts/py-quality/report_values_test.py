@@ -3,6 +3,7 @@
 the rows its counts become, a --paths file's entries."""
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 import unittest
@@ -11,6 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pyright  # noqa: E402
 import report  # noqa: E402
 import py_quality_ratchet  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+from seams.tool_files import Files  # noqa: E402
 
 DEBT, OTHER = py_quality_ratchet.DEBT, py_quality_ratchet.OTHER
 
@@ -38,6 +41,20 @@ class ReportValuesTest(unittest.TestCase):
 
     def test_a_paths_file_lists_each_nonblank_line_stripped(self) -> None:
         self.assertEqual(["a.py", "b/c.py"], report.paths_in(" a.py \n\n b/c.py\n  \n"))
+
+    def test_the_rows_are_written_tab_separated_and_the_paths_file_read_from_the_disk(self) -> None:
+        disk = Files.in_memory()
+        report.write_rows("/o/over-limit.tsv", [("limit", "cognitive", 10.0), ("cyclomatic", "a.py:f", 12.0)], disk)
+        self.assertEqual("limit\tcognitive\t10\ncyclomatic\ta.py:f\t12\n", disk.read_text("/o/over-limit.tsv"))
+        disk.write_text("/p.txt", "a.py\n\nb.py\n")
+        self.assertEqual((["a.py", "b.py"], None), (report.read_paths("/p.txt", disk), report.read_paths(None, disk)))
+
+    def test_the_out_directory_is_the_one_asked_made_or_a_new_scratch_one(self) -> None:
+        disk = Files.in_memory()
+        self.assertEqual("/o/x", report.out_directory(argparse.Namespace(out="/o/x"), disk))
+        self.assertTrue(disk.is_dir("/o/x"))
+        scratch = report.out_directory(argparse.Namespace(out=None), disk)
+        self.assertTrue(disk.is_dir(scratch))
 
     def test_pyrights_errors_count_by_kind_and_file_and_a_staged_copy_counts_under_its_original(self) -> None:
         report_json = {"generalDiagnostics": [

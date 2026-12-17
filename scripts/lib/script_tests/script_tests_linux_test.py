@@ -9,8 +9,10 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from script_tests.script_tests_linux import (alternate_targets, answer, from_hub, git_mounts,  # noqa: E402
-                                             metadata_tar, mirror_lost)
+from script_tests.script_tests_linux import (Container, alternate_object_dirs, alternate_targets, answer,  # noqa: E402
+                                             from_hub, git_mounts, metadata_entries, metadata_tar,
+                                             mirror_lost, passwd_mount)
+from seams.tool_files import Files  # noqa: E402
 from script_tests.tree_slots import chosen_base, idle_slots, retired_bases  # noqa: E402
 
 
@@ -37,6 +39,37 @@ class AlternatesTest(unittest.TestCase):
                          alternate_targets("# a comment\n/other/objects\n\n../../shared/objects\n", "/repo/objects"))
 
 
+class OnTheDiskTest(unittest.TestCase):
+    """The files the container run reads and writes, over the in-memory disk."""
+
+    def setUp(self) -> None:
+        self.files = Files.in_memory()
+
+    def test_alternates_are_followed_transitively_and_only_the_directories_that_exist_count(self) -> None:
+        self.files.write_text("/o/objects/info/alternates", "/o/a\n/o/missing\n")
+        self.files.write_text("/o/a/info/alternates", "/o/b\n")
+        self.files.write_text("/o/b/x", "")
+        self.assertEqual(["/o/a", "/o/b"], alternate_object_dirs("/o/objects", self.files))
+        self.assertEqual([], alternate_object_dirs("/none", self.files))
+
+    def test_the_metadata_entries_are_those_the_checkout_has_the_worktrees_own_under_its_prefix(self) -> None:
+        self.files.write_text("/r/.git/HEAD", "")
+        self.files.write_text("/r/.git/config", "")
+        self.files.write_text("/r/.git/worktrees/w/HEAD", "")
+        self.assertEqual(["HEAD", "config"], sorted(metadata_entries("/r/.git", "/r/.git", self.files)))
+        self.assertEqual(["HEAD", "config", "worktrees/w/HEAD"],
+                         sorted(metadata_entries("/r/.git", "/r/.git/worktrees/w", self.files)))
+
+    def container(self) -> Container:
+        return Container("/r", "FROM x", "/logs", ["inner"], "/h", "sync", "/scratch", tree_base="/base")
+
+    def test_the_passwd_file_names_root_and_this_user_and_is_mounted_read_only(self) -> None:
+        mount = passwd_mount(self.container(), self.files)
+        path = mount[1].split(":")[0]
+        self.assertEqual((["-v"], True), (mount[:1], self.files.read_text(path).startswith("root:x:0:0:")))
+        self.assertTrue(mount[1].endswith(":/etc/passwd:ro"))
+
+
 class MountsTest(unittest.TestCase):
     def test_the_metadata_is_a_tmpfs_and_the_objects_and_their_alternates_read_only(self) -> None:
         self.assertEqual(["--mount", "type=tmpfs,destination=/r/.git,tmpfs-mode=1777",
@@ -45,7 +78,7 @@ class MountsTest(unittest.TestCase):
         self.assertEqual([], git_mounts("", ["/alt"]))
 
     def test_no_git_dir_streams_nothing(self) -> None:
-        self.assertEqual(["true"], metadata_tar("", ""))
+        self.assertEqual(["true"], metadata_tar("", "", Files.in_memory()))
 
     def test_a_failed_command_answers_nothing(self) -> None:
         self.assertEqual(("/r/.git", ""), (answer((0, "/r/.git\n")), answer((128, "fatal\n"))))

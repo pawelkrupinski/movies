@@ -30,7 +30,6 @@ import ast
 import os
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Set, Tuple
 
@@ -181,16 +180,17 @@ def parsed(sources: Dict[str, str]) -> Parsed:
                   {p: functions.functions(tree) for p, tree in trees.items()})
 
 
-def kept_families(root: str) -> str:
+def kept_families(root: str, files: Files) -> str:
     """The families kept on purpose (test/resources/family-exceptions.tsv), its text."""
-    return Files.here().read_text_or(os.path.join(root, family_rows.EXCEPTIONS), "")
+    return files.read_text_or(os.path.join(root, family_rows.EXCEPTIONS), "")
 
 
-def pyright_rows(root: str, files: List[str], typed: Optional[List[str]], baseline: baseline_ratchet.Rows) -> List[Row]:
+def pyright_rows(root: str, paths: List[str], typed: Optional[List[str]], baseline: baseline_ratchet.Rows,
+                 disk: Files) -> List[Row]:
     """Every file's strict errors -- or, with `typed` (the push's own files), those files' and the baseline's rows for
     the rest, which nothing in the push can have moved."""
-    counts = pyright.errors(root, asked_files(files, typed), machine.environment(),
-                            (py_quality_ratchet.DEBT, py_quality_ratchet.OTHER), py_quality_ratchet.kind_of, Files.here())
+    counts = pyright.errors(root, asked_files(paths, typed), machine.environment(),
+                            (py_quality_ratchet.DEBT, py_quality_ratchet.OTHER), py_quality_ratchet.kind_of, disk)
     return pyright_row_set(counts, typed, baseline)
 
 
@@ -215,53 +215,49 @@ def over_limit(rows: List[Row]) -> List[Row]:
     return [("limit", kind, value) for kind, value in LIMITS] + [r for r in rows if r[2] > limits[r[0]] or r[0] in family_rows.KINDS]
 
 
-def measure(root: str, typed: Optional[List[str]], checking: bool) -> Tuple[List[Row], Set[str], List[family_rows.Health]]:
+def measure(root: str, typed: Optional[List[str]], checking: bool, disk: Files) -> Tuple[List[Row], Set[str], List[family_rows.Health]]:
     """The rows, and, `checking`, the migrated tools' files (migrated.py: held with no row), and the families measured."""
     files = python_files(root)
     sources = read_sources(root, files)
     p = parsed(sources)
     healths = family_healths(p)
-    baseline = baseline_ratchet.parse(Files.here().read_text_or(os.path.join(root, py_quality_ratchet.BASELINE), ""))
+    baseline = baseline_ratchet.parse(disk.read_text_or(os.path.join(root, py_quality_ratchet.BASELINE), ""))
     migrated_files: Set[str] = migrated.files(migrated.Checkout(root), sources, p.edges) if checking else set()
     return (function_rows(p.measured) + file_rows(sources, p.tokens, p.edges)
-            + family_rows.held(healths, FAMILY_LIMITS, kept_families(root))
-            + pyright_rows(root, files, typed, baseline), migrated_files, healths)
+            + family_rows.held(healths, FAMILY_LIMITS, kept_families(root, disk))
+            + pyright_rows(root, files, typed, baseline, disk), migrated_files, healths)
 
 
-def said_families(out: str, healths: List[family_rows.Health]) -> family_rows.Said:
+def said_families(out: str, healths: List[family_rows.Health], disk: Files) -> family_rows.Said:
     """The families written into `out` (families.md, families-explain.tsv: scripts/family-report --language py, scripts/ratchet-explain
     read them), each past the limit said on stderr."""
     said = family_rows.said(healths, FAMILY_LIMITS, "py")
-    Files.here().write_text(os.path.join(out, "families.md"), said.report)
-    Files.here().write_text(os.path.join(out, "families-explain.tsv"), said.explained)
+    disk.write_text(os.path.join(out, "families.md"), said.report)
+    disk.write_text(os.path.join(out, "families-explain.tsv"), said.explained)
     sys.stderr.write("".join(f"py-quality-report: {line}\n" for line in said.lines))
     return said
 
 
-def out_directory(args: argparse.Namespace) -> str:
+def out_directory(args: argparse.Namespace, disk: Files) -> str:
     """--out, made, or a scratch directory."""
-    out = args.out or tempfile.mkdtemp(prefix="py-quality-")
-    os.makedirs(out, exist_ok=True)
+    out = args.out or disk.make_scratch("py-quality-")
+    disk.make_directories(out)
     return out
 
 
-def families_report(args: argparse.Namespace) -> int:
+def families_report(args: argparse.Namespace, disk: Files) -> int:
     """`--families`: the families alone (no pyright), ranked, into --out or a scratch directory."""
     p = parsed(read_sources(args.root, python_files(args.root)))
-    print(said_families(out_directory(args), family_healths(p)).report, end="")
+    print(said_families(out_directory(args, disk), family_healths(p), disk).report, end="")
     return 0
 
 
-def write_rows(path: str, rows: List[Row]) -> None:
-    with open(path, "w") as f:
-        f.write("".join(f"{k}\t{key}\t{baseline_ratchet.show(v)}\n" for k, key, v in rows))
+def write_rows(path: str, rows: List[Row], disk: Files) -> None:
+    disk.write_text(path, "".join(f"{k}\t{key}\t{baseline_ratchet.show(v)}\n" for k, key, v in rows))
 
 
-def read_paths(path: Optional[str]) -> Optional[List[str]]:
-    if path is None:
-        return None
-    with open(path) as f:
-        return paths_in(f.read())
+def read_paths(path: Optional[str], disk: Files) -> Optional[List[str]]:
+    return None if path is None else paths_in(disk.read_text(path))
 
 
 def paths_in(text: str) -> List[str]:
@@ -269,24 +265,24 @@ def paths_in(text: str) -> List[str]:
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
-def run(args: argparse.Namespace) -> int:
+def run(args: argparse.Namespace, disk: Files) -> int:
     if args.tools_dir:
-        print(pyright.tools_dir(machine.environment(), Files.here()))
+        print(pyright.tools_dir(machine.environment(), disk))
         return 0
     os.chdir(args.root)
     checking = args.ratchet == "check"
-    rows, migrated_files, healths = measure(args.root, read_paths(args.paths) if checking else None, checking)
-    out = out_directory(args)
+    rows, migrated_files, healths = measure(args.root, read_paths(args.paths, disk) if checking else None, checking, disk)
+    out = out_directory(args, disk)
     current = os.path.join(out, "over-limit.tsv")
-    write_rows(current, over_limit(rows))
-    said_families(out, healths)
+    write_rows(current, over_limit(rows), disk)
+    said_families(out, healths, disk)
     if args.ratchet:
         return baseline_ratchet.run(py_quality_ratchet.spec_for(migrated_files), args.ratchet, current, args.range)
     print(quality_report.markdown("Python quality report", rows, LIMITS))
     return 0
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], disk: Files) -> int:
     parser = argparse.ArgumentParser(prog="py-quality-report", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     quality_report.ratchet_arguments(parser)
@@ -296,7 +292,7 @@ def main(argv: List[str]) -> int:
     parser.add_argument("--families", action="store_true")
     try:
         args = parser.parse_args(argv)
-        return (families_report if args.families else run)(args)
+        return (families_report if args.families else run)(args, disk)
     except pyright.ToolMissing as e:
         print(f"py-quality-report: {e}", file=sys.stderr)
         return 2
@@ -306,4 +302,4 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))

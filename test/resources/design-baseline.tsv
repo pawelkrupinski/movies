@@ -171,7 +171,7 @@ effect	scripts/lib/rules_table.py:files	1
 effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	3
 effect	scripts/lib/sbt_warm/sbt_warm_client.py:files	3
 effect	scripts/lib/sbt_warm/sbt_warm_servers.py:files	7
-effect	scripts/lib/script_tests/script_tests_linux.py:files	9
+effect	scripts/lib/script_tests/script_tests_linux.py:files	1
 effect	scripts/lib/script_tests/script_tests_pool.py:files	4
 effect	scripts/lib/script_tests/select/script_tests_tree.py:files	4
 effect	scripts/lib/tool_process.py:files	2
@@ -201,7 +201,7 @@ effect	scripts/py-quality/migrated.py:files	2
 effect	scripts/py-quality/pyright.py	1
 effect	scripts/py-quality/pyright.py:files	1
 effect	scripts/py-quality/report.py	1
-effect	scripts/py-quality/report.py:files	8
+effect	scripts/py-quality/report.py:files	4
 effect	scripts/ratchet_diff_cli.py	1
 effect	scripts/ratchet_diff_cli.py:files	5
 effect	scripts/run-script-tests:files	6
@@ -694,7 +694,6 @@ mixed	scripts/lib/sbt_warm/sbt_warm_client.py:tree_running	4
 mixed	scripts/lib/script_tests/script_tests_linux.py:Slot.first_free	4
 mixed	scripts/lib/script_tests/script_tests_linux.py:Slot.take	6
 mixed	scripts/lib/script_tests/script_tests_linux.py:Slot.try_slot	3
-mixed	scripts/lib/script_tests/script_tests_linux.py:alternate_object_dirs	5
 mixed	scripts/lib/script_tests/script_tests_linux.py:build	5
 mixed	scripts/lib/script_tests/script_tests_linux.py:ready	5
 mixed	scripts/lib/script_tests/script_tests_pool.py:Pool.reap	4
