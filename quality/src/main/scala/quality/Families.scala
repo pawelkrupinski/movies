@@ -104,7 +104,7 @@ object Families {
   final case class TypeDef(id: String, name: String, scope: Seq[String], path: String, startLine: Int, endLine: Int, shape: Shape,
                            openness: Openness, production: Boolean, parents: Seq[String], wrapped: Seq[String], abstractMembers: Int,
                            declared: Set[String], helpers: Seq[Helper], overLimit: Seq[OverLimit], imports: Seq[String], defs: Int,
-                           logicLines: Seq[Int] = Nil) {
+                           logicLines: Seq[Int] = Nil, pointLines: Set[Int] = Set.empty) {
     def where: String = s"$path:$startLine"
 
     /** A test member holding no logic is SCENARIO DATA: canned answers, never a smell ([[logicLines]]). */
@@ -120,6 +120,8 @@ object Families {
   /** The type definitions of a parsed source. */
   def typesOf(source: Source, tree: Tree): Seq[TypeDef] = {
     val methods = MethodMeasures.methods(tree)
+    // a test's point (PointMarkers): the assertions inside `thePoint { }` of a TEST source are no logic and no clone
+    val points = if (source.production) Set.empty[Int] else PointMarkers.assertionLines(tree)
     val found = Seq.newBuilder[TypeDef]
     def visit(t: Tree, pkg: Seq[String], owners: Seq[String], imports: Seq[String]): Unit = t match {
       case p: Pkg =>
@@ -128,17 +130,17 @@ object Families {
       case c: Defn.Class =>
         val shape = if (c.mods.exists(_.is[Mod.Abstract])) Shape.AbstractClass else Shape.ConcreteClass
         val closed = c.mods.exists(m => m.is[Mod.Case] || m.is[Mod.Sealed])
-        found += typeDef(source, c.name.value, pkg, owners, c, shape, closed, c.templ, constructorTypes(c.ctor.paramClauses), imports, methods)
+        found += typeDef(source, c.name.value, pkg, owners, c, shape, closed, c.templ, constructorTypes(c.ctor.paramClauses), imports, methods, points)
         visitTemplate(c.templ, pkg, owners :+ c.name.value, imports)
       case tr: Defn.Trait =>
         found += typeDef(source, tr.name.value, pkg, owners, tr, Shape.Trait, tr.mods.exists(_.is[Mod.Sealed]), tr.templ,
-          constructorTypes(tr.ctor.paramClauses), imports, methods)
+          constructorTypes(tr.ctor.paramClauses), imports, methods, points)
         visitTemplate(tr.templ, pkg, owners :+ tr.name.value, imports)
       case o: Defn.Object =>
-        found += typeDef(source, o.name.value, pkg, owners, o, Shape.ObjectDef, o.mods.exists(_.is[Mod.Case]), o.templ, Nil, imports, methods)
+        found += typeDef(source, o.name.value, pkg, owners, o, Shape.ObjectDef, o.mods.exists(_.is[Mod.Case]), o.templ, Nil, imports, methods, points)
         visitTemplate(o.templ, pkg, owners :+ o.name.value, imports)
       case n: Term.NewAnonymous =>
-        found += typeDef(source, "", pkg, owners, n, Shape.Anonymous, false, n.templ, Nil, imports, methods)
+        found += typeDef(source, "", pkg, owners, n, Shape.Anonymous, false, n.templ, Nil, imports, methods, points)
         visitTemplate(n.templ, pkg, owners, imports)
       case e: Defn.Enum => e.templ.children.foreach(visit(_, pkg, owners :+ e.name.value, imports))
       case other        => other.children.foreach(visit(_, pkg, owners, imports))
@@ -150,7 +152,8 @@ object Families {
   }
 
   private def typeDef(source: Source, name: String, pkg: Seq[String], owners: Seq[String], at: Tree, shape: Shape, closed: Boolean,
-                      templ: Template, constructed: Seq[String], imports: Seq[String], methods: Seq[MethodMeasures.Method]): TypeDef = {
+                      templ: Template, constructed: Seq[String], imports: Seq[String], methods: Seq[MethodMeasures.Method],
+                      points: Set[Int]): TypeDef = {
     val start = at.pos.startLine + 1
     val end = at.pos.endLine + 1
     val stats = templ.body.stats
@@ -172,7 +175,7 @@ object Families {
     val id = if (name.isEmpty) s"${source.path}:$start" else (pkg ++ owners :+ name).mkString(".")
     TypeDef(id, name, pkg ++ owners, source.path, start, end, shape, if (closed) Openness.Closed else Openness.Open, source.production,
       templ.inits.map(i => typeName(i.tpe)), constructed ++ abstractDecls.map { case (_, t) => typeName(t) }, abstractDecls.size, declared,
-      helpers, over, imports, stats.count(_.is[Defn.Def]), logicLines(templ))
+      helpers, over, imports, stats.count(_.is[Defn.Def]), logicLines(templ).filterNot(points), points.filter(l => l >= start && l <= end))
   }
 
   /** The infix operators that build data rather than compute: a map entry's arrow, a list's cons. */
@@ -573,11 +576,16 @@ object Families {
   def measure(sources: Seq[Source], parse: Seq[Source] => Seq[(Source, Either[String, Seq[TypeDef]])]): (Seq[Health], Seq[String]) =
     measureWith(parse(sources))
 
+  /** A source's text with its test points' assertion lines blanked (their line breaks kept), for the family's CPD. */
+  private def blanked(text: String, lines: Set[Int]): String =
+    if (lines.isEmpty) text
+    else text.split("\n", -1).zipWithIndex.map { case (l, i) => if (lines(i + 1)) "" else l }.mkString("\n")
+
   /** Every family of the sources read, measured. */
   def measureWith(read: Seq[(Source, Either[String, Seq[TypeDef]])]*): (Seq[Health], Seq[String]) = {
     val all = read.flatten
     val types = all.flatMap(_._2.toOption.toSeq.flatten)
-    val texts = all.map { case (s, _) => s.path -> s.text }.toMap
+    val texts = all.map { case (s, read) => s.path -> blanked(s.text, read.toOption.toSeq.flatten.flatMap(_.pointLines).toSet) }.toMap
     (families(types).map(f => health(f, texts, Clones.of(_, CloneTokens))), all.collect { case (_, Left(error)) => error })
   }
 }
