@@ -13,7 +13,7 @@ object BiletynaWire {
 
   /** One schema.org event of the place's `events`: `types` is its `@type` (a string or an array of them). */
   final case class LdEvent(types: Seq[String], name: Option[String], startDate: Option[String], url: Option[String],
-                           image: Option[String], duration: Option[String])
+                           image: Option[String])
 
   /** A JSON-LD node: `events` is the array it lists, `None` when it has none. */
   final case class LdNode(events: Option[Seq[LdEvent]])
@@ -44,8 +44,7 @@ object BiletynaWire {
     (lenient[String]("@type") and lenient[Seq[String]]("@type"))((one, many) => one.map(Seq(_)).orElse(many).getOrElse(Nil))
 
   private given Reads[LdEvent] =
-    (types and trimmedText("name") and lenient[String]("startDate") and lenient[String]("url") and lenient[String]("image") and
-      lenient[String]("duration"))(LdEvent.apply)
+    (types and trimmedText("name") and lenient[String]("startDate") and lenient[String]("url") and lenient[String]("image"))(LdEvent.apply)
 
   given Reads[LdNode] = lenient[Seq[LdEvent]]("events").map(LdNode(_))
 

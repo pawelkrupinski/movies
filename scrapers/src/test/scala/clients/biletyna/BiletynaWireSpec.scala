@@ -51,8 +51,8 @@ class BiletynaWireSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read an array type, and a mistyped event field as absent" in {
-    Json.parse("""{"events":[{"@type":["MusicEvent","Event"],"name":4,"startDate":null,"duration":"PT1H"}, 7]}""").as[LdNode] shouldBe
-      LdNode(Some(Seq(LdEvent(Seq("MusicEvent", "Event"), None, None, None, None, Some("PT1H")), LdEvent(Nil, None, None, None, None, None))))
+    Json.parse("""{"events":[{"@type":["MusicEvent","Event"],"name":4,"startDate":null}, 7]}""").as[LdNode] shouldBe
+      LdNode(Some(Seq(LdEvent(Seq("MusicEvent", "Event"), None, None, None, None), LdEvent(Nil, None, None, None, None))))
   }
 
   "BiletynaWire.HallFilter" should "read the first entry's hall id, absent when it has none" in {

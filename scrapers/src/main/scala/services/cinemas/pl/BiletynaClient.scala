@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.Logging
 import play.api.libs.json.*
-import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeRuntime, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.JsonLdNodes
 import tools.{HttpFetch, HttpRead, TimeValue}
@@ -27,6 +27,11 @@ import tools.{HttpFetch, HttpRead, TimeValue}
  *   - `url`       → biletyna film page (`/film/<slug>?eid=N#opis`), reused as
  *                   both the film URL and the booking link
  *   - `image`     → poster (`biletyna.pl/file/get/id/N`)
+ *
+ * Its `duration` is left unread on purpose. The national feed, which serves every venue, states none, and
+ * the place page only stands in while the feed is being read or failed: read there, a film's running time
+ * came and went with the route that happened to answer (70 of 82 venues, about hourly, 600 times in two
+ * days), and a film's take with it (André Rieu's "Pada śnieg!", 12 to 22 listings at a time, December 2026).
  *
  * The place page stops at the venue's first 50 events (every busy venue shows
  * exactly 50: Kino Kameralne's run three weeks out of the 132 it sells). When
@@ -91,17 +96,7 @@ object BiletynaClient {
   private val IsoOffset = DateTimeFormatter.ISO_OFFSET_DATE_TIME
 
   private case class RawSlot(eventTypes: Seq[String], title: String, dateTime: java.time.LocalDateTime, url: String, poster: Option[String],
-                             runtimeMinutes: Option[Int] = None,
                              format: List[String] = Nil)
-
-  /** The ticketing default a venue leaves unedited: 53% of films' `duration`s are exactly this
-   *  ("Hot Spot", 130 minutes, among them), so it says nothing about the film. */
-  private val DefaultDurationMinutes = 90
-
-  /** A screening's JSON-LD `duration` ("PT1H41M") as the film's running time, unless it is the
-   *  default: the non-default ones matched TMDB within 5 minutes for 39 of 49 films checked. */
-  private def runtimeOf(duration: String): Option[Int] =
-    ScrapeRuntime.isoDurationMinutes(duration).filter(_ != DefaultDurationMinutes)
 
   /** schema.org `@type`s biletyna stamps on the venue's own LIVE stage/music
    *  programming, which shares the ticketing surface with its film screenings
@@ -147,10 +142,8 @@ object BiletynaClient {
       val parsed = parseTitle(rawName)
       CinemaMovie(
         movie     = Movie(
-          title          = parsed.title,
-          // The length most of its screenings state, when any states one.
-          runtimeMinutes = group.flatMap(_.runtimeMinutes).groupBy(identity).maxByOption { case (m, n) => (n.size, m) }.map(_._1),
-          releaseYear    = parsed.year,
+          title       = parsed.title,
+          releaseYear = parsed.year,
           countries   = parsed.countries,
           rawTitle    = parsed.rawTitle
         ),
@@ -232,8 +225,7 @@ object BiletynaClient {
       title     = title,
       dateTime  = dt,
       url       = url,
-      poster    = ev.image.filter(_.nonEmpty),
-      runtimeMinutes = ev.duration.flatMap(runtimeOf)
+      poster    = ev.image.filter(_.nonEmpty)
     )
 
   /** How many events the place page renders at most; a page holding exactly

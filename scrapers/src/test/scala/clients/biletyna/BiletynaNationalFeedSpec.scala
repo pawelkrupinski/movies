@@ -45,6 +45,18 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  // The route changes from one scrape to the next (the venue that asks as the TTL runs out is read off its place page), so
+  // a film fact only one of them states comes and goes: the place page's `duration` moved 70 venues' running times about
+  // hourly, and took "André Rieu. Pada śnieg!" from 22 listings each time (Alert backtest #105).
+  it should "state the same film facts as its own place page does, whichever of the two answered" in {
+    val http = new FakeHttpFetch("biletyna-national")
+    val feed = feedOver(http)
+    def facts(movies: Seq[CinemaMovie]) = movies.map(m => (m.movie, m.director)).toSet
+    for ((cinema, page) <- venues)
+      facts(new BiletynaClient(http, page, cinema, nationalFeed = Some(feed)).fetch()) shouldBe
+        facts(new BiletynaClient(http, page, cinema).fetch())
+  }
+
   it should "read the feed once for every venue scraped inside its TTL, and never a place page" in {
     val http = new RequestJournal(new FakeHttpFetch("biletyna-national"))
     val feed = feedOver(http)
