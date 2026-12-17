@@ -13,7 +13,6 @@ the failing classes go, one a line, for Order independence's control pass (scrip
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 from typing import List, Mapping, Sequence
 
@@ -30,25 +29,23 @@ REPORTS = (("build/reports/androidTests/connected", "reports"),
            ("build/outputs/androidTest-results/connected", "results"))
 
 
-def test_classes(sources: str) -> List[str]:
-    """Every Kotlin file with a JUnit @Test under `sources`, as a class name (one top-level test class per file)."""
-    found: List[str] = []
-    for directory, _, files in os.walk(sources):
-        for name in files:
-            path = os.path.join(directory, name)
-            if name.endswith(".kt") and _mentions_test(path):
-                found.append(os.path.relpath(path, sources)[:-len(".kt")].replace(os.sep, "."))
-    return sorted(found)
+def class_name(path: str, sources: str) -> str:
+    """The class a Kotlin file under `sources` declares (one top-level test class per file)."""
+    return os.path.relpath(path, sources)[:-len(".kt")].replace(os.sep, ".")
 
 
-def _mentions_test(path: str) -> bool:
-    with open(path, errors="replace") as f:
-        return "@Test" in f.read()
+def test_classes(files: Files, sources: str) -> List[str]:
+    """Every Kotlin file with a JUnit @Test under `sources`, as a class name (none when there is no such directory)."""
+    if not files.is_dir(sources):
+        return []
+    return sorted(class_name(path, sources) for path in files.under(sources)
+                  if path.endswith(".kt") and "@Test" in files.read_text(path, errors="replace"))
 
 
 class Shuffled:
-    def __init__(self, runner: Runner, env: Mapping[str, str], android: str, args: Sequence[str]) -> None:
+    def __init__(self, runner: Runner, files: Files, env: Mapping[str, str], android: str, args: Sequence[str]) -> None:
         self.runner = runner
+        self.files = files
         self.env = env
         self.android = android
         self.args = list(args)
@@ -67,33 +64,32 @@ class Shuffled:
     def keep_report(self, test_class: str) -> None:
         for source, name in REPORTS:
             report = os.path.join(self.android, "app", source)
-            if os.path.isdir(report):
-                shutil.copytree(report, os.path.join(self.kept, test_class, name))
-            os.makedirs(os.path.join(self.kept, test_class), exist_ok=True)
+            if self.files.is_dir(report):
+                self.files.copy_tree(report, os.path.join(self.kept, test_class, name))
+            self.files.make_directories(os.path.join(self.kept, test_class))
 
 
-
-def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner) -> int:
+def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, files: Files) -> int:
     if not argv or not argv[0]:
         print(f"usage: {NAME}.sh <seed> [--skip-live-youtube]", file=sys.stderr)
         return 1
     seed, args = argv[0], argv[1:]
     android = os.path.dirname(HERE)
     sources = os.path.join(android, "app", "src", "androidTest", "java")
-    ordered = seeded_order(seed, test_classes(sources))
+    ordered = seeded_order(seed, test_classes(files, sources))
     if not ordered:
         print(f"{NAME}: no androidTest classes under {sources}", file=sys.stderr)
         return 1
     print(f"{NAME}: seed {seed} — {len(ordered)} classes, each alone — reproduce with "
           f"android/scripts/{NAME}.sh {seed} {' '.join(args)}", flush=True)
-    shuffled = Shuffled(runner, env, android, args)
-    shutil.rmtree(shuffled.kept, ignore_errors=True)
+    shuffled = Shuffled(runner, files, env, android, args)
+    files.remove_tree(shuffled.kept)
     failed = [test_class for test_class in ordered if not shuffled.passes_alone(test_class)]
-    return shuffle_report(NAME, "classes", seed, len(ordered), failed, env, Files.here())
+    return shuffle_report(NAME, "classes", seed, len(ordered), failed, env, files)
 
 
 def main() -> int:
-    return run(sys.argv[1:], machine.environment(), SubprocessRunner())
+    return run(sys.argv[1:], machine.environment(), SubprocessRunner(), Files.here())
 
 
 if __name__ == "__main__":

@@ -27,13 +27,13 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import List, MutableMapping, NoReturn, Optional, Sequence, Tuple
+from typing import Callable, List, MutableMapping, NoReturn, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
-from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
+from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
 
 PYTHONS = ("3.14", "3.13", "3.12", "3.11", "3.10")  # gcloud's launcher dies on 3.9
 APP_APK = "app/build/outputs/apk/debug/app-debug.apk"
@@ -67,17 +67,26 @@ def run_command(env: MutableMapping[str, str]) -> List[str]:
             *([] if env.get("FULL") == "1" else ["--test-targets", DEEP_LINK_TEST])]
 
 
+class Gcloud:
+    """gcloud run from android/ (`base`): a leaf, one command a call."""
+
+    def __init__(self, runner: Runner, env: MutableMapping[str, str], base: str) -> None:
+        self.runner, self.env, self.base = runner, env, base
+
+    def capture(self, *args: str) -> Captured:
+        return self.runner.capture(Command(["gcloud", *args], self.env, cwd=self.base))
+
+    def run(self, *args: str) -> int:
+        return self.runner.run(Command(["gcloud", *args], self.env, cwd=self.base))
+
+
 class Lab:
     """The steps before the submission, run from android/ (`files` reads under it)."""
 
-    def __init__(self, runner: Runner, env: MutableMapping[str, str], files: Files, me: str) -> None:
-        self.runner, self.env, self.files, self.me = runner, env, files, me
-
-    def on_path(self, program: str) -> Optional[str]:
-        return machine.on_path(program, self.env.get("PATH", ""))
-
-    def gcloud(self, *args: str) -> Command:
-        return Command(["gcloud", *args], self.env, cwd=self.files.base)
+    def __init__(self, runner: Runner, env: MutableMapping[str, str], files: Files, me: str,
+                 on_path: Callable[[str], Optional[str]]) -> None:
+        self.runner, self.env, self.files, self.me, self.on_path = runner, env, files, me, on_path
+        self.gcloud = Gcloud(runner, env, files.base)
 
     def point_gcloud_at_a_python(self) -> None:
         if not self.env.get("CLOUDSDK_PYTHON"):
@@ -89,7 +98,7 @@ class Lab:
     def check_gcloud(self) -> None:
         if not self.on_path("gcloud"):
             raise Refused("gcloud not installed: https://cloud.google.com/sdk/docs/install")
-        if self.runner.capture(self.gcloud("config", "get-value", "project")).code != 0:
+        if self.gcloud.capture("config", "get-value", "project").code != 0:
             raise Refused("No project set: gcloud config set project <id>")
 
     def build(self) -> int:
@@ -105,14 +114,13 @@ class Lab:
     def resolve_device(self) -> None:
         if not self.env.get("MODEL"):
             print("==> Resolving a physical Xiaomi device from Test Lab", flush=True)
-            listing = self.runner.capture(self.gcloud(
-                "firebase", "test", "android", "models", "list", XIAOMI,
-                "--format=value(id, supportedVersionIds.list(separator=','))")).stdout
+            listing = self.gcloud.capture("firebase", "test", "android", "models", "list", XIAOMI,
+                                          "--format=value(id, supportedVersionIds.list(separator=','))").stdout
             self.env["MODEL"], self.env["VERSION"] = first_xiaomi(listing)
         if not (self.env.get("MODEL") and self.env.get("VERSION")):
             print("Could not auto-resolve a Xiaomi device. Available Xiaomi models:", flush=True)
-            self.runner.run(self.gcloud("firebase", "test", "android", "models", "list", XIAOMI,
-                                        "--format=table(id,name,supportedVersionIds)"))
+            self.gcloud.run("firebase", "test", "android", "models", "list", XIAOMI,
+                            "--format=table(id,name,supportedVersionIds)")
             raise Refused(f"Re-run with: MODEL=<id> VERSION=<api> {self.me}")
         print(f"==> Device: model={self.env['MODEL']} version={self.env['VERSION']}", flush=True)
 
@@ -136,7 +144,10 @@ def prepared(lab: Lab) -> int:
 def main(argv: Sequence[str]) -> int:
     android = os.path.dirname(HERE)  # gradlew and the APK paths gcloud is given are android/'s
     env = machine.environment()  # the composition root: this process's environment, handed on to gcloud
-    status = prepared(Lab(SubprocessRunner(), env, Files(LocalDisk(), android), argv[0]))
+    def on_path(program: str) -> Optional[str]:
+        return machine.on_path(program, env.get("PATH", ""))
+
+    status = prepared(Lab(SubprocessRunner(), env, Files(LocalDisk(), android), argv[0], on_path))
     return status if status else submit(run_command(env), android)
 
 

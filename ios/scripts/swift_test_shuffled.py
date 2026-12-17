@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from seams.tool_files import Files  # noqa: E402
 from processes import machine  # noqa: E402
 from mobile.seeded_order import seeded_order, shuffle_report  # noqa: E402
-from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
+from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
 
 NAME = "swift-test-shuffled"
 # The characters an extended regex reads as operators (the shell tool's `sed 's/[.[\*^$()+?{}|]/\\&/g'`)
@@ -44,36 +44,57 @@ def executed_count(log: str) -> Optional[str]:
     return counts[-1] if counts else None
 
 
-class Shuffled:
-    def __init__(self, runner: Runner, env: Mapping[str, str], files: Files, package: str, scratch: str) -> None:
+class Swift:
+    """`swift` runs over the package, one command a call (the leaf: the cases and their order are Shuffled's)."""
+
+    def __init__(self, runner: Runner, env: Mapping[str, str], package: str) -> None:
         self.runner = runner
-        self.files = files
         self.env = env
         self.package = package
-        self.log = os.path.join(scratch, "case.log")
 
-    def swift(self, subcommand: Sequence[str], *args: str) -> List[str]:
+    def argv(self, subcommand: Sequence[str], *args: str) -> List[str]:
         """`swift <subcommand> $SWIFTPM_FLAGS --package-path <package> <args>`, the shell tool's word order."""
         return ["swift", *subcommand, *self.env.get("SWIFTPM_FLAGS", "").split(), "--package-path", self.package,
                 *args]
 
+    def build_tests(self) -> int:
+        return self.runner.run(Command(self.argv(["build"], "--build-tests"), self.env))
+
+    def list_tests(self) -> Captured:
+        return self.runner.capture(Command(self.argv(["test", "list"], "--skip-build"), self.env))
+
+    def run_alone(self, test: str, log: str) -> int:
+        """`test` run alone, its output into `log` (closed stdin)."""
+        argv = self.argv(["test"], "--skip-build", "--filter", exact_pattern(test))
+        return self.runner.run(Command(argv, self.env, log=log, closed_stdin=True))
+
+
+def listed_tests(code: int, stdout: str) -> Optional[List[str]]:
+    """The cases `swift test list` printed, None when it failed."""
+    return stdout.splitlines() if code == 0 else None
+
+
+class Shuffled:
+    def __init__(self, swift: Swift, files: Files, scratch: str) -> None:
+        self.swift = swift
+        self.files = files
+        self.log = os.path.join(scratch, "case.log")
+
     def listed(self) -> Optional[List[str]]:
-        if self.runner.run(Command(self.swift(["build"], "--build-tests"), self.env)) != 0:
+        if self.swift.build_tests() != 0:
             return None
-        listing = self.runner.capture(Command(self.swift(["test", "list"], "--skip-build"), self.env))
+        listing = self.swift.list_tests()
         sys.stderr.write(listing.stderr)
-        return listing.stdout.splitlines() if listing.code == 0 else None
+        return listed_tests(listing.code, listing.stdout)
 
     def passes_alone(self, test: str) -> bool:
         """`test` run alone: a pass is exit 0 with exactly ONE test executed -- `swift test` exits 0 when the filter
         matches nothing ("No matching test cases were run"), so a case the pattern misses would pass unrun."""
-        argv = self.swift(["test"], "--skip-build", "--filter", exact_pattern(test))
-        status = self.runner.run(Command(argv, self.env, log=self.log, closed_stdin=True))
+        status = self.swift.run_alone(test, self.log)
         output = self.files.read_bytes(self.log).decode(errors="replace")
         passed, said = alone_outcome(status, executed_count(output), test, output)
         print(said, end="", flush=True)
         return passed
-
 
 
 def alone_outcome(status: int, executed: Optional[str], test: str, output: str) -> "tuple[bool, str]":
@@ -90,7 +111,7 @@ def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, files: File
         print(f"usage: {NAME}.sh <seed>", file=sys.stderr)
         return 1
     seed = argv[0]
-    shuffled = Shuffled(runner, env, files, os.path.dirname(HERE), scratch)
+    shuffled = Shuffled(Swift(runner, env, os.path.dirname(HERE)), files, scratch)
     tests = shuffled.listed()
     if tests is None:
         return 1

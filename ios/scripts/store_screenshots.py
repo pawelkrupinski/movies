@@ -72,14 +72,14 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 import urllib.parse
-from typing import Dict, List, Mapping, Optional, Sequence
+from typing import Dict, Iterator, List, Mapping, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from processes import machine  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from mobile.store_screenshots_common import (COUNTRY, Lock, Output, Store, all_top_counts,  # noqa: E402
                                       capture_args, city_slug, cmd_top, country_base, countries_of, country_top,
                                       exit_code, get, naps, noise_file, open_preview, preview_all,
@@ -124,32 +124,75 @@ def state_of(devices: Sequence[Mapping[str, str]], udid: str) -> str:
     return next((d["state"] for d in devices if d.get("udid") == udid), "")
 
 
+def sources_in(names: Sequence[str]) -> List[str]:
+    """`names` without the build outputs and the driver's own `store` directory."""
+    return [name for name in names if name not in NOT_SOURCES]
+
+
+def joined(folder: str, names: Sequence[str]) -> List[str]:
+    return [os.path.join(folder, name) for name in names]
+
+
+def parsed_devices(listing: str) -> List[Dict[str, str]]:
+    """Every simulator of a `simctl list devices -j` answer, [] when it is not that JSON."""
+    try:
+        return [d for runtime in json.loads(listing)["devices"].values() for d in runtime]
+    except (ValueError, KeyError, AttributeError):
+        return []
+
+
+class SimHost:
+    """The processes and files the simulators touch, one effect a call (Simulators decides, this does)."""
+
+    def __init__(self, runner: Runner, env: Mapping[str, str], noise: str) -> None:
+        self.runner = runner
+        self.env = env
+        self.noise = noise
+
+    def run(self, argv: Sequence[str], env: Optional[Mapping[str, str]] = None) -> int:
+        """`argv`, its output appended to the noise file, stdin closed."""
+        return self.runner.run(Command(list(argv), env or self.env, log=self.noise, append=True, closed_stdin=True))
+
+    def listing(self, *which: str) -> str:
+        """`simctl list devices` as JSON text."""
+        return self.runner.capture(Command(["xcrun", "simctl", "list", "devices", *which, "-j"], self.env)).stdout
+
+    def can_run(self, path: str) -> bool:
+        return os.access(path, os.X_OK)
+
+    def is_dir(self, path: str) -> bool:
+        return os.path.isdir(path)
+
+    def has_content(self, path: str) -> bool:
+        return os.path.isfile(path) and os.path.getsize(path) > 0
+
+    def mtime(self, path: str) -> float:
+        return os.path.getmtime(path)
+
+    def source_files(self, root: str) -> Iterator[str]:
+        """Every file under `root`, the build outputs pruned, as the walk reaches it."""
+        for folder, dirs, files in os.walk(root):
+            dirs[:] = sources_in(dirs)
+            yield from joined(folder, sources_in(files))
+
+
 class Simulators:
     """simctl, and the devices this run booted (shut down on exit; one already open is reused and left open)."""
 
-    def __init__(self, env: Mapping[str, str], output: Output, noise: str) -> None:
+    def __init__(self, env: Mapping[str, str], output: Output, noise: str, host: SimHost) -> None:
         self.env = env
         self.output = output
         self.noise = noise
+        self.host = host
         self.booted: List[str] = []
         self.derived = os.path.join(env.get("TMPDIR") or "/tmp", "kinowo-shots-dd")
         self.app = os.path.join(self.derived, "Build/Products/Debug-iphonesimulator/Kinowo.app")
 
-    def run(self, argv: Sequence[str], env: Optional[Mapping[str, str]] = None) -> int:
-        with open(self.noise, "ab") as noise:
-            return subprocess.call(list(argv), stdout=noise, stderr=noise, stdin=subprocess.DEVNULL,
-                                   env=dict(env or self.env))
-
     def simctl(self, *args: str) -> int:
-        return self.run(["xcrun", "simctl", *args])
+        return self.host.run(["xcrun", "simctl", *args])
 
     def devices(self, *which: str) -> List[Dict[str, str]]:
-        done = subprocess.run(["xcrun", "simctl", "list", "devices", *which, "-j"], capture_output=True, text=True,
-                              env=dict(self.env))
-        try:
-            return [d for runtime in json.loads(done.stdout)["devices"].values() for d in runtime]
-        except (ValueError, KeyError, AttributeError):
-            return []
+        return parsed_devices(self.host.listing(*which))
 
     def ensure_device(self, name: str) -> str:
         """The udid of an available simulator named `name`, a booted one preferred; booted if it is not."""
@@ -170,26 +213,22 @@ class Simulators:
         """Whether the cached app must be rebuilt: missing, BUILD=1, or a file under ios/ newer than its binary (a
         derived-data dir from before a change must not keep shooting the old app)."""
         binary = os.path.join(self.app, "Kinowo")
-        if self.env.get("BUILD") or not os.access(binary, os.X_OK):
+        if self.env.get("BUILD") or not self.host.can_run(binary):
             return True
-        built = os.path.getmtime(binary)
-        for folder, dirs, files in os.walk(os.path.join(REPO_ROOT, "ios")):
-            dirs[:] = [d for d in dirs if d not in NOT_SOURCES]
-            if any(os.path.getmtime(os.path.join(folder, f)) > built for f in files if f not in NOT_SOURCES):
-                return True
-        return False
+        built = self.host.mtime(binary)
+        return any(self.host.mtime(path) > built for path in self.host.source_files(os.path.join(REPO_ROOT, "ios")))
 
     def build(self) -> None:
         """Debug, not Release: the KINOWO_UITEST_DEEPLINK hook driving these screens is `#if DEBUG`."""
         if not self.stale():
             return
         self.output.step("building Kinowo (Debug, simulator)")
-        if self.run(["xcodebuild", "-project", os.path.join(REPO_ROOT, "ios/Kinowo.xcodeproj"), "-scheme", "Kinowo",
+        if self.host.run(["xcodebuild", "-project", os.path.join(REPO_ROOT, "ios/Kinowo.xcodeproj"), "-scheme", "Kinowo",
                      "-configuration", "Debug", "-sdk", "iphonesimulator", "-derivedDataPath", self.derived,
                      "CODE_SIGNING_ALLOWED=NO", "build"]) != 0:
             raise self.output.die("xcodebuild failed")
         self.output.done()
-        if not os.path.isdir(self.app):
+        if not self.host.is_dir(self.app):
             raise self.output.die(f"no app at {self.app} after a successful build")
 
     def install(self, udid: str) -> None:
@@ -208,14 +247,14 @@ class Simulators:
         hooks = {"SIMCTL_CHILD_KINOWO_UITEST_DEEPLINK": url}
         if filters:
             hooks["SIMCTL_CHILD_KINOWO_UITEST_OPEN_FILTERS"] = "1"
-        launched = self.run(["xcrun", "simctl", "launch", udid, BUNDLE, "-areaPickerSeenCities", f'("{slug}")',
+        launched = self.host.run(["xcrun", "simctl", "launch", udid, BUNDLE, "-areaPickerSeenCities", f'("{slug}")',
                              *language_args(country)], env={**self.env, **hooks})
         if launched != 0:
             return False
         naps(self.env, float(self.env.get("SETTLE") or "6"))
         if self.simctl("io", udid, "screenshot", out) != 0:
             return False
-        return os.path.isfile(out) and os.path.getsize(out) > 0
+        return self.host.has_content(out)
 
 
 def first_film(env: Mapping[str, str], country: str, slug: str) -> str:
@@ -317,7 +356,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     output = Output(noise)
     store = Store(env, output, os.path.join(REPO_ROOT, "ios/store/listings"), shots_per_city=5,
                   countries=countries_of(env))
-    simulators = Simulators(env, output, noise)
+    simulators = Simulators(env, output, noise, SimHost(SubprocessRunner(), env, noise))
     lock = Lock(env, output, "ios")
     return exit_code(lambda: dispatch(Driver(store, simulators), lock, argv), noise, simulators.shutdown,
                      lock.release)

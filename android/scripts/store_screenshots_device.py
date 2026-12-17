@@ -3,14 +3,18 @@ serial, booting the AVD (alone, or as a pool of read-only clones on ports 5554, 
 closed mid-run, installing the app, and shutting down exactly the emulators this run booted."""
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import glob
 import os
+import shutil
 import subprocess
+import tempfile
 from dataclasses import dataclass, field
-from typing import List, Mapping, Optional
+from typing import Generator, List, Mapping, Optional
 
 from mobile.store_screenshots_common import Died, Output, naps, png_size, play_safe_width
+from tool_process import Command, Runner
 
 PKG = "net.pawel.kinowo"
 ACT = "pl.kinowo.MainActivity"
@@ -19,11 +23,13 @@ ACT = "pl.kinowo.MainActivity"
 @dataclass
 class Rig:
     """What every device call needs: the SDK's tools, the AVD, where adb / gradle / emulator chatter goes (`noise`),
-    and the run's own record of the emulators it booted (shut down on exit; a reused one is never in it)."""
+    the runner every command goes through, and the run's own record of the emulators it booted (shut down on exit; a
+    reused one is never in it)."""
     env: Mapping[str, str]
     output: Output
     repo_root: str
     noise: str
+    runner: Runner
     sdk: str = ""
     avd: str = "kinowo_xl"
     booted: List[str] = field(default_factory=lambda: [])
@@ -43,13 +49,47 @@ class Rig:
         return dataclasses.replace(self, output=output, noise=noise, booted=self.booted)
 
     def run(self, argv: List[str], cwd: Optional[str] = None) -> int:
-        with open(self.noise, "ab") as noise:
-            return subprocess.call(argv, stdout=noise, stderr=noise, stdin=subprocess.DEVNULL, cwd=cwd,
-                                   env=dict(self.env))
+        return self.runner.run(Command(argv, self.env, log=self.noise, append=True, closed_stdin=True, cwd=cwd))
+
+    def note(self, text: str) -> None:
+        """`text` appended to the noise file (a command's stderr that is no answer)."""
+        with open(self.noise, "a") as noise:
+            noise.write(text)
+
+    def exists(self, path: str) -> bool:
+        return os.path.isfile(path)
+
+    def stdout_noisy(self, argv: List[str]) -> str:
+        """A command's stdout, its stderr to the noise file."""
+        done = self.runner.capture(Command(argv, self.env, closed_stdin=True))
+        self.note(done.stderr)
+        return done.stdout
+
+    def stdout_quiet(self, argv: List[str]) -> str:
+        return self.runner.capture(Command(argv, self.env, closed_stdin=True)).stdout
+
+    def screencap(self, argv: List[str], path: str) -> bool:
+        """A command's stdout (a PNG) into the file at `path`, its stderr dropped."""
+        return self.runner.run(Command(argv, self.env, log=path, stderr_log=os.devnull, closed_stdin=True)) == 0
+
+    @contextlib.contextmanager
+    def stage(self) -> Generator[str, None, None]:
+        """A scratch directory for one city's raw screens, removed when the capture ends."""
+        directory = tempfile.mkdtemp(dir=self.env.get("TMPDIR"))
+        try:
+            yield directory
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
+
+    def size_of(self, path: str) -> int:
+        return os.path.getsize(path)
+
+    def remove_if_present(self, path: str) -> None:
+        if os.path.exists(path):
+            os.remove(path)
 
     def avd_exists(self) -> bool:
-        listed = subprocess.run([self.emulator_path, "-list-avds"], capture_output=True, text=True,
-                                env=dict(self.env)).stdout
+        listed = self.runner.capture(Command([self.emulator_path, "-list-avds"], self.env)).stdout
         return self.avd in listed.splitlines()
 
     def require_avd(self) -> None:
@@ -73,6 +113,14 @@ class Rig:
             with open(os.path.join(android, "local.properties"), "w") as f:
                 f.write(f"sdk.dir={self.sdk}\n")
         return self.run(["./gradlew", task], cwd=android)
+
+    def end_qemu(self) -> None:
+        self.runner.run(Command(["pkill", "-f", f"qemu-system.*{self.avd}"], self.env, log=os.devnull))
+
+    def clear_locks(self) -> None:
+        """The AVD's stale locks removed (a read-write instance or a crashed one's lock makes the rest refuse)."""
+        for lock in glob.glob(os.path.join(self.env.get("HOME", ""), ".android", "avd", f"{self.avd}.avd", "*.lock")):
+            os.remove(lock)
 
     def stop_emulators(self) -> None:
         """Every emulator this run booted asked to exit; one the developer already had running survives."""
@@ -103,10 +151,7 @@ class Device:
 
     def read(self, *args: str) -> str:
         """adb's stdout, its stderr to the noise file."""
-        with open(self.rig.noise, "ab") as noise:
-            done = subprocess.run(self.argv(*args), stdout=subprocess.PIPE, stderr=noise, stdin=subprocess.DEVNULL,
-                                  env=dict(self.rig.env))
-        return done.stdout.decode(errors="replace")
+        return self.rig.stdout_noisy(self.argv(*args))
 
     def must(self, *args: str) -> None:
         """A device step whose failure ends the capture (the shell driver's `set -e`)."""
@@ -124,20 +169,20 @@ class Device:
         self.must("shell", "input", "keyevent", "4")
 
     def snap(self, path: str) -> bool:
-        with open(path, "wb") as out, open(os.devnull, "wb") as quiet:
-            return subprocess.call(self.argv("exec-out", "screencap", "-p"), stdout=out, stderr=quiet,
-                                   stdin=subprocess.DEVNULL, env=dict(self.rig.env)) == 0
+        return self.rig.screencap(self.argv("exec-out", "screencap", "-p"), path)
+
+    def frame_bigger(self, path: str, least: int) -> bool:
+        """A screencap taken to `path` that is bigger than `least` bytes (a blank frame compresses tiny)."""
+        return self.snap(path) and self.rig.size_of(path) > least
+
+    def forget(self, path: str) -> None:
+        self.rig.remove_if_present(path)
 
     def state(self) -> str:
-        with open(os.devnull, "wb") as quiet:
-            return subprocess.run(self.argv("get-state"), stdout=subprocess.PIPE, stderr=quiet,
-                                  stdin=subprocess.DEVNULL, env=dict(self.rig.env)).stdout.decode().strip()
+        return self.rig.stdout_quiet(self.argv("get-state")).strip()
 
     def boot_completed(self) -> bool:
-        with open(os.devnull, "wb") as quiet:
-            done = subprocess.run(self.argv("shell", "getprop", "sys.boot_completed"), stdout=subprocess.PIPE,
-                                  stderr=quiet, stdin=subprocess.DEVNULL, env=dict(self.rig.env))
-        return done.stdout.decode().replace("\r", "").strip() == "1"
+        return self.rig.stdout_quiet(self.argv("shell", "getprop", "sys.boot_completed")).replace("\r", "").strip() == "1"
 
     def booted(self) -> bool:
         return self.state() == "device" and self.boot_completed()
@@ -226,11 +271,9 @@ def boot_pool(rig: Rig, k: int) -> None:
     rig.require_avd()
     rig.output.step("clearing emulators + locks")
     rig.run([rig.adb_path, "kill-server"])
-    with open(os.devnull, "wb") as quiet:
-        subprocess.call(["pkill", "-f", f"qemu-system.*{rig.avd}"], stdout=quiet, stderr=quiet, env=dict(rig.env))
+    rig.end_qemu()
     naps(rig.env, 3)
-    for lock in glob.glob(os.path.join(rig.env.get("HOME", ""), ".android", "avd", f"{rig.avd}.avd", "*.lock")):
-        os.remove(lock)
+    rig.clear_locks()
     rig.run([rig.adb_path, "start-server"])
     rig.output.done()
     for w in range(k):
@@ -259,7 +302,7 @@ def build_apk(rig: Rig) -> str:
     if rig.gradle(":app:assembleDebug") != 0:
         raise rig.output.die("gradle assembleDebug failed")
     apk = os.path.join(rig.repo_root, "android/app/build/outputs/apk/debug/app-debug.apk")
-    if not os.path.isfile(apk):
+    if not rig.exists(apk):
         raise rig.output.die(f"APK not found at {apk}")
     rig.output.done(to_err=True)
     return apk

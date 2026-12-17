@@ -37,7 +37,7 @@ class LoggingRunner(RecordingRunner):
 class PassesAloneTest(unittest.TestCase):
     def alone(self, log_bytes: bytes, code: int) -> "tuple[bool, str]":
         files = Files.in_memory()
-        shuffled = sts.Shuffled(LoggingRunner(files, log_bytes, code), {}, files, "/pkg", "/scratch")
+        shuffled = sts.Shuffled(sts.Swift(LoggingRunner(files, log_bytes, code), {}, "/pkg"), files, "/scratch")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             return shuffled.passes_alone("T.a"), out.getvalue()

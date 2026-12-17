@@ -59,7 +59,6 @@ from __future__ import annotations
 
 import os
 import queue
-import shutil
 import sys
 import tempfile
 import threading
@@ -73,6 +72,7 @@ from mobile.store_screenshots_common import (COUNTRY, Lock, Output, Store, all_t
                                       capture_args, cmd_top, countries_of, country_top, effective_k, exit_code, naps,
                                       noise_file, open_preview, preview_all, run_worker, usage_of,
                                       worker_slice)
+from tool_process import SubprocessRunner  # noqa: E402
 from store_screenshots_device import ACT, PKG, Device, Rig, boot_pool, build_apk, pool_serial  # noqa: E402
 from store_screenshots_ui import Screen, search_term  # noqa: E402
 
@@ -114,14 +114,11 @@ class Driver:
         self.open_app()
         self.pick_country(country)
         self.load_city(country, term, wait)
-        stage = tempfile.mkdtemp(dir=self.rig.env.get("TMPDIR"))
-        try:
+        with self.rig.stage() as stage:
             self.shoot_screens(country, term, wait, stage)
             shots = self.store.shot_paths(dest, first)
             for n, out in enumerate(shots, start=1):
                 self.device.pad_playsafe(os.path.join(stage, f"{n}.png"), out)
-        finally:
-            shutil.rmtree(stage, ignore_errors=True)
         self.out.ok(f"wrote {dest}/{{{first:03d}..{first + 3:03d}}}.png")
         if not self.rig.env.get("NO_OPEN"):
             self.open_preview(shots)
@@ -228,6 +225,18 @@ class Driver:
             preview_all(self.store, before, self.open_preview)
 
 
+class WorkerLogs:
+    """One log file a worker, each shown on the console and removed the moment its worker ends."""
+
+    def __init__(self, directory: Optional[str], k: int) -> None:
+        self.paths = [tempfile.mkstemp(dir=directory)[1] for _ in range(k)]
+
+    def show(self, w: int, label: str) -> None:
+        with open(self.paths[w]) as log:
+            print(label + log.read(), end="", flush=True)
+        os.remove(self.paths[w])
+
+
 class Pool:
     """K workers, each on its own emulator and to its own log, each log flushed the moment its worker ends."""
 
@@ -237,12 +246,12 @@ class Pool:
         self.n = n
         self.offset = offset
         self.ended: "queue.Queue[tuple[int, int]]" = queue.Queue()
-        self.logs = [tempfile.mkstemp(dir=driver.rig.env.get("TMPDIR"))[1] for _ in range(k)]
+        self.logs = WorkerLogs(driver.rig.env.get("TMPDIR"), k)
 
     def work(self, w: int) -> None:
         main = self.driver
         code = 0
-        with open(self.logs[w], "w") as log, tempfile.NamedTemporaryFile(dir=main.rig.env.get("TMPDIR")) as noise:
+        with open(self.logs.paths[w], "w") as log, tempfile.NamedTemporaryFile(dir=main.rig.env.get("TMPDIR")) as noise:
             output = Output(noise.name, out=log, err=log)
             env = {**main.rig.env, "NO_OPEN": "1"}
             rig = main.rig.to(output, noise.name)
@@ -264,9 +273,7 @@ class Pool:
             out.say(f"worker {w} → {pool_serial(w)} → {slice_} ")
         for _ in range(self.k):
             w, code = self.ended.get()
-            with open(self.logs[w]) as log:
-                print(f"\n\033[36m▸ worker {w} ({pool_serial(w)})\033[0m\n" + log.read(), end="", flush=True)
-            os.remove(self.logs[w])
+            self.logs.show(w, f"\n\033[36m▸ worker {w} ({pool_serial(w)})\033[0m\n")
             if code:
                 out.warn(f"worker {w} exited {code}")
 
@@ -295,7 +302,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     output = Output(noise)
     store = Store(env, output, os.path.join(REPO_ROOT, "android/app/src/main/play/listings"),
                   countries=countries_of(env))
-    rig = Rig(env, output, REPO_ROOT, noise, sdk=sdk, avd=env.get("AVD") or "kinowo_xl")
+    rig = Rig(env, output, REPO_ROOT, noise, SubprocessRunner(), sdk=sdk, avd=env.get("AVD") or "kinowo_xl")
     lock = Lock(env, output, "android")
     return exit_code(lambda: dispatch(Driver(store, rig), lock, argv), noise, rig.stop_emulators, lock.release)
 

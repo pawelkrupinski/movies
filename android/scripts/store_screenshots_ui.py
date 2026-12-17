@@ -5,7 +5,6 @@ every later tap lands on the wrong screen (that is how `en-GB Liverpool` once pr
 a node with the expected text makes each step assert the state it thinks it is in."""
 from __future__ import annotations
 
-import os
 import re
 from typing import Optional, Tuple
 
@@ -162,14 +161,13 @@ class Screen:
         waited = 0
         try:
             while waited < limit:
-                if self.device.snap(frame) and os.path.getsize(frame) > least:
+                if self.device.frame_bigger(frame, least):
                     return True
                 self.nap(2)
                 waited += 2
             return False
         finally:
-            if os.path.exists(frame):
-                os.remove(frame)
+            self.device.forget(frame)
 
     def showing(self, text: str) -> bool:
         return node_center(self.ui_xml(), text) is not None

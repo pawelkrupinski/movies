@@ -137,50 +137,149 @@ $phone
 FILMWEB_PILL = '    <span class="pill fw"><span class="l">FW</span><span class="v">7.4</span></span>'
 
 
-def brand_of(locale: str) -> str:
+def brand_from(title: str) -> str:
     """Whatever the listing title says before the colon — "Kinowo" in Poland, "Showtimes" everywhere else (see
     Country.brandName). Deriving it beats a second copy of that rule here."""
-    with open(os.path.join(LISTINGS, locale, "title.txt"), encoding="utf-8") as f:
-        return f.read().split(":", 1)[0].replace("\n", "")
+    return title.split(":", 1)[0].replace("\n", "")
 
 
-def data_uri(png: str) -> str:
-    """A base64 data URI for an image, so the HTML is self-contained and Chrome needs no file-access flags."""
-    with open(png, "rb") as f:
-        return "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
-
-
-def feature_html(locale: str, icon: str, shot: str) -> str:
+def feature_html(locale: str, icon: str, shot: str, brand: str) -> str:
     """The card for `locale`: `icon` and `shot` are data URIs, `shot` empty for a card without a phone."""
-    return CARD.substitute(PALETTE, WIDTH=WIDTH, HEIGHT=HEIGHT, icon=icon, brand=brand_of(locale),
+    return CARD.substitute(PALETTE, WIDTH=WIDTH, HEIGHT=HEIGHT, icon=icon, brand=brand,
                            tagline=TAGLINES.get(locale, ENGLISH_TAGLINE),
                            filmweb=FILMWEB_PILL if locale == "pl-PL" else "",
                            phone=f'<div class="phone"><img src="{shot}"></div>' if shot else "")
 
 
-class Generator:
-    def __init__(self, env: Mapping[str, str], output: Output) -> None:
+def chrome_argv(chrome: str, html: str, out: str, profile: str) -> List[str]:
+    return [chrome, "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check",
+            "--disable-extensions", "--force-device-scale-factor=1", f"--window-size={WIDTH},{HEIGHT}",
+            f"--user-data-dir={profile}", f"--screenshot={out}", f"file://{html}"]
+
+
+def png_settled(size: Optional[int], last: Optional[int], ended: bool, parses: bool) -> bool:
+    """Whether the card is done: a file that has stopped growing (or whose Chrome has ended) and parses as a PNG."""
+    return size is not None and (size == last or ended) and parses
+
+
+def non_empty(size: int) -> Optional[int]:
+    return size if size > 0 else None
+
+
+def card_size_refusal(locale: str, size: Optional[Tuple[int, int]]) -> str:
+    """Why a rendered card is no Play slot ("" when it is the exact size)."""
+    width, height = size or ("", "")
+    if (width, height) != (WIDTH, HEIGHT):
+        return f"{locale} card is {width}×{height}; Play requires exactly {WIDTH}×{HEIGHT}"
+    return ""
+
+
+class Studio:
+    """The disk, the processes and the clock the generator touches, one effect a call: it decides, this does."""
+
+    def __init__(self, env: Mapping[str, str]) -> None:
         self.env = env
+
+    def read_text(self, path: str) -> str:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+
+    def data_uri(self, png: str) -> str:
+        """A base64 data URI for an image, so the HTML is self-contained and Chrome needs no file-access flags."""
+        with open(png, "rb") as f:
+            return "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
+
+    def is_file(self, path: str) -> bool:
+        return os.path.isfile(path)
+
+    def is_dir(self, path: str) -> bool:
+        return os.path.isdir(path)
+
+    def is_runnable(self, path: str) -> bool:
+        return os.path.isfile(path) and os.access(path, os.X_OK)
+
+    def size(self, path: str) -> Optional[int]:
+        """The bytes of the file at `path`; None when it is missing or empty."""
+        try:
+            return non_empty(os.path.getsize(path))
+        except OSError:
+            return None
+
+    def kilobytes(self, path: str) -> int:
+        return os.path.getsize(path) // 1024
+
+    def dimensions(self, path: str) -> Optional[Tuple[int, int]]:
+        """The PNG's width and height; None when there is no file or no header yet."""
+        return png_size(path) if os.path.isfile(path) else None
+
+    def place_icon(self, graphics: str) -> None:
+        """The one shared icon copied into the locale's graphics (derived, gitignored)."""
+        os.makedirs(os.path.join(graphics, "icon"), exist_ok=True)
+        shutil.copyfile(SHARED_ICON, os.path.join(graphics, "icon", "1.png"))
+
+    def write_page(self, html: str) -> str:
+        handle, page = tempfile.mkstemp(prefix="feature-", suffix=".html")
+        with os.fdopen(handle, "w", encoding="utf-8") as f:
+            f.write(html)
+        return page
+
+    def make_parent(self, path: str) -> None:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+
+    def remove(self, path: str) -> None:
+        os.remove(path)
+
+    def fresh_profile(self, out: str) -> str:
+        """A new Chrome profile directory, with any stale card at `out` removed."""
+        profile = tempfile.mkdtemp()
+        if os.path.exists(out):
+            os.remove(out)
+        return profile
+
+    def start_chrome(self, argv: List[str]) -> "subprocess.Popen[bytes]":
+        return subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def has_ended(self, chrome: "subprocess.Popen[bytes]") -> bool:
+        return chrome.poll() is not None
+
+    def end_chrome(self, chrome: "subprocess.Popen[bytes]", profile: str) -> None:
+        chrome.kill()
+        chrome.wait()
+        shutil.rmtree(profile, ignore_errors=True)
+
+    def downscaled_uri(self, source: str) -> Optional[str]:
+        """`source` downscaled (the card shows it 236px wide, and a 3MB PNG in the HTML made Chrome crawl) as a data
+        URI; None when sips could not."""
+        handle, small = tempfile.mkstemp(prefix="shot-", suffix=".png")
+        os.close(handle)
+        try:
+            subprocess.run(["sips", "-Z", "560", source, "--out", small], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, check=True)
+            return self.data_uri(small)
+        except subprocess.CalledProcessError:
+            return None
+        finally:
+            os.remove(small)
+
+    def pause(self) -> None:
+        pause(self.env)
+
+
+class Generator:
+    def __init__(self, env: Mapping[str, str], output: Output, studio: Studio) -> None:
         self.output = output
+        self.studio = studio
         self.chrome = env.get("CHROME") or DEFAULT_CHROME
 
     def render(self, html: str, out: str) -> None:
         """Chrome's new headless mode does not reliably EXIT after --screenshot: it writes the file and then sits at 0%
         CPU forever. So it runs in the background until the PNG has appeared, and is then ended — the artefact is the
         completion signal, not the process."""
-        profile = tempfile.mkdtemp()
-        if os.path.exists(out):
-            os.remove(out)
-        chrome = subprocess.Popen(
-            [self.chrome, "--headless", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
-             "--no-default-browser-check", "--disable-extensions", "--force-device-scale-factor=1",
-             f"--window-size={WIDTH},{HEIGHT}", f"--user-data-dir={profile}", f"--screenshot={out}", f"file://{html}"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        profile = self.studio.fresh_profile(out)
+        chrome = self.studio.start_chrome(chrome_argv(self.chrome, html, out, profile))
         waited = self.wait_for_png(out, chrome)
-        chrome.kill()
-        chrome.wait()
-        shutil.rmtree(profile, ignore_errors=True)
-        if not nonempty(out):
+        self.studio.end_chrome(chrome, profile)
+        if self.studio.size(out) is None:
             raise self.output.die(f"Chrome produced no image for {out} after {waited}s")
 
     def wait_for_png(self, out: str, chrome: "subprocess.Popen[bytes]") -> int:
@@ -189,57 +288,47 @@ class Generator:
         writes nothing more, so its last state is the answer."""
         last: Optional[int] = None
         for waited in range(RENDER_WAIT):
-            ended = chrome.poll() is not None
-            size = os.path.getsize(out) if nonempty(out) else None
-            if size is not None and (size == last or ended) and png_size(out):
-                return waited
-            if ended:
+            ended = self.studio.has_ended(chrome)
+            size = self.studio.size(out)
+            if png_settled(size, last, ended, bool(self.studio.dimensions(out))) or ended:
                 return waited
             last = size
-            pause(self.env)
+            self.studio.pause()
         return RENDER_WAIT
 
     def phone_shot(self, locale: str, graphics: str) -> str:
-        """This locale's own first published screenshot as a data URI, downscaled first (the card shows it 236px wide,
-        and a 3MB PNG in the HTML made Chrome crawl); "" with a warning when there is none yet."""
+        """This locale's own first published screenshot as a data URI, downscaled first; "" with a warning when there
+        is none yet."""
         source = os.path.join(graphics, "phone-screenshots", "001.png")
-        if not os.path.isfile(source):
+        if not self.studio.is_file(source):
             self.output.warn(f"{locale}: no 001.png yet — rendering the card without a phone")
             return ""
-        handle, small = tempfile.mkstemp(prefix="shot-", suffix=".png")
-        os.close(handle)
-        try:
-            subprocess.run(["sips", "-Z", "560", source, "--out", small], stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL, check=True)
-            return data_uri(small)
-        except subprocess.CalledProcessError:
-            raise self.output.die(f"{locale}: sips could not downscale {source}") from None
-        finally:
-            os.remove(small)
+        uri = self.studio.downscaled_uri(source)
+        if uri is None:
+            raise self.output.die(f"{locale}: sips could not downscale {source}")
+        return uri
 
     def generate(self, locale: str) -> None:
-        if not os.path.isdir(os.path.join(LISTINGS, locale)):
+        if not self.studio.is_dir(os.path.join(LISTINGS, locale)):
             raise self.output.die(f"no listing dir for '{locale}'")
         graphics = os.path.join(LISTINGS, locale, "graphics")
-        # The icon: one master, copied out. Derived, gitignored.
-        os.makedirs(os.path.join(graphics, "icon"), exist_ok=True)
-        shutil.copyfile(SHARED_ICON, os.path.join(graphics, "icon", "1.png"))
-        html = feature_html(locale, data_uri(SHARED_ICON), self.phone_shot(locale, graphics))
-        handle, page = tempfile.mkstemp(prefix="feature-", suffix=".html")
-        with os.fdopen(handle, "w", encoding="utf-8") as f:
-            f.write(html)
+        self.studio.place_icon(graphics)
+        brand = brand_from(self.studio.read_text(os.path.join(LISTINGS, locale, "title.txt")))
+        html = feature_html(locale, self.studio.data_uri(SHARED_ICON), self.phone_shot(locale, graphics), brand)
+        page = self.studio.write_page(html)
         out = os.path.join(graphics, "feature-graphic", "1.png")
-        os.makedirs(os.path.dirname(out), exist_ok=True)
+        self.studio.make_parent(out)
         self.output.step(f"{locale} feature graphic")
         try:
             self.render(page, out)
         finally:
-            os.remove(page)
-        width, height = png_size(out) or ("", "")
-        if (width, height) != (WIDTH, HEIGHT):
-            raise self.output.die(f"{locale} card is {width}×{height}; Play requires exactly {WIDTH}×{HEIGHT}")
+            self.studio.remove(page)
+        size = self.studio.dimensions(out)
+        refusal = card_size_refusal(locale, size)
+        if refusal:
+            raise self.output.die(refusal)
         self.output.done()
-        self.output.ok(f"{locale} → {out} ({width}×{height}, {os.path.getsize(out) // 1024}KB)")
+        self.output.ok(f"{locale} → {out} ({WIDTH}×{HEIGHT}, {self.studio.kilobytes(out)}KB)")
 
 
 def pause(env: Mapping[str, str]) -> None:
@@ -247,12 +336,8 @@ def pause(env: Mapping[str, str]) -> None:
     time.sleep(1 if env.get("STORE_NAPS", "1") != "0" else 0.05)
 
 
-def nonempty(path: str) -> bool:
-    return os.path.isfile(path) and os.path.getsize(path) > 0
-
-
 def run(generator: Generator, output: Output, locales: Sequence[str]) -> None:
-    refusal = startup_refusal(os.path.isfile(SHARED_ICON), generator.chrome, is_executable_file)
+    refusal = startup_refusal(generator.studio.is_file(SHARED_ICON), generator.chrome, generator.studio.is_runnable)
     if refusal:
         raise output.die(refusal)
     rendered, said = render_plan(locales)
@@ -260,10 +345,6 @@ def run(generator: Generator, output: Output, locales: Sequence[str]) -> None:
         output.say(said)
     for locale in rendered:
         generator.generate(locale)
-
-
-def is_executable_file(path: str) -> bool:
-    return os.path.isfile(path) and os.access(path, os.X_OK)
 
 
 def startup_refusal(icon_found: bool, chrome: str, runs: Callable[[str], bool]) -> str:
@@ -286,7 +367,7 @@ def render_plan(locales: Sequence[str]) -> Tuple[List[str], str]:
 def main(argv: List[str], env: Mapping[str, str]) -> int:
     output = Output("")
     try:
-        run(Generator(env, output), output, argv)
+        run(Generator(env, output, Studio(env)), output, argv)
     except Died:
         return 1
     return 0
