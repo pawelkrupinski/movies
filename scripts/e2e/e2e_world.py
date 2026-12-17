@@ -116,11 +116,16 @@ def mode_for(executable: bool) -> int:
     return 0o755 if executable else 0o644
 
 
+# pyright's transient sibling copy of an extensionless tool (scripts/py-quality/pyright.py STAGED), written into the real
+# tree for one run and removed after: another self-test running beside a scenario may hold one, and it is no tool
+TRANSIENT_SUFFIX = ".extensionless.py"
+
+
 def tracked_and_new(done: cli_harness.Done, source: str) -> List[str]:
     """The paths of a `git ls-files -z` answer; StepFailed when git failed."""
     if done.code != 0:
         raise StepFailed(f"git ls-files in {source}: {done.output}")
-    return sorted(p for p in set(done.stdout.split("\0")) if p)
+    return sorted(p for p in set(done.stdout.split("\0")) if p and not p.endswith(TRANSIENT_SUFFIX))
 
 
 class World:
@@ -246,7 +251,10 @@ class World:
 
     def copy_files(self, source: str, target: str, paths: Sequence[str]) -> None:
         for rel in paths:
-            self.copy_file(os.path.join(source, rel), os.path.join(target, rel))
+            try:
+                self.copy_file(os.path.join(source, rel), os.path.join(target, rel))
+            except FileNotFoundError:  # a file another self-test removed since the listing: it was transient
+                continue
 
     # --- repositories
     def read(self, path: str) -> str:
