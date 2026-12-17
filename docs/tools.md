@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (338)
+## Landing and CI (339)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -94,10 +94,11 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/ci-timings` | Where CI's time goes across runs: report, trend, compare, collect | `scripts/ci/ci-timings` | wf alert-backtest, android, archive-recording +43; 8 tools | ci_timings_test.py | KEEP |
 | `scripts/ci/ci_http_calls.py` | What a CI job asked the outside world: its outbound calls per external service and outcome, as a | `scripts/ci/ci_http_calls.py` | wf country-convergence-leg; 1 tool | ci_http_calls_test.py | Python |
 | `scripts/ci/ci_junit.py` | A job's JUnit reports as metrics lines: totals, the slowest suites and tests (job_metrics.py's `tests`, `suite` and | `imported` | 1 tool | - | Python |
-| `scripts/ci/ci_machine.py` | THE MACHINE, for the scripts/ci tools that run in a sparse checkout (scripts/ci alone, no scripts/lib, so no | `imported` | 91 tools | ci_machine_test.py | Python |
+| `scripts/ci/ci_machine.py` | THE MACHINE, for the scripts/ci tools that run in a sparse checkout (scripts/ci alone, no scripts/lib, so no | `imported` | 92 tools | ci_machine_test.py | Python |
 | `scripts/ci/ci_row_scope.py` | CAN THIS PUSH MOVE ci.yml's SLOW ROWS? Reads changed paths on stdin and prints `true` when one of them can change | `scripts/ci/ci_row_scope.py` | 1 tool | ci_row_scope_test.py | Python |
 | `scripts/ci/ci_timings.py` | Where a GitHub Actions run spent its time: every job and step, plus the `PhaseTimer` phases a | `python3 scripts/ci/ci_timings.py` | wf country-convergence-leg, identity-run; 8 tools | ci_timings_test.py | Python |
 | `scripts/ci/ci_trends.py` | Where CI's time goes, across many runs: per job and step, setup against work, the critical path, queueing, the | `scripts/ci/ci_trends.py` | 18 tools | ci_trends_test.py | Python |
+| `scripts/ci/cli_options.py` | The `--name value` options and positional arguments of a scripts/ci tool's command line, as the tools that take them | `imported` | 3 tools | cli_options_test.py | Python |
 | `scripts/ci/commit-rules-ci.sh` | The drift gate's commit rules, on CI (scripts/ci/commit_rules.py: `allowlists` and `driftguards`) | `scripts/ci/commit-rules-ci.sh` | wf ci, precommit-check; 3 tools | commit_rules_ci_test.py | KEEP |
 | `scripts/ci/commit_facts.py` | The commit the drift gate's rules read: its sha, subject, trailers and changed paths, and a file at a revision | `python3 scripts/ci/commit_facts.py` | 6 tools | commit_facts_test.py | Python |
 | `scripts/ci/commit_rules.py` | The commit rules of the drift gate: the pre-push hook's allowlists and driftguards checks | `scripts/ci/commit_rules.py` | wf ci, identity-drift-explorer; hook post-commit, pre-push; skill CLAUDE.md; 14 tools | commit_rules_test.py | Python |
@@ -929,7 +930,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/jvm_gate_cli.py` | THE JVM GATE as a command: the slots, locks and governor tickets of scripts/lib/governor/jvm_gate.py (why they | `scripts/jvm_gate_cli.py` | 3 tools | jvm_gate_cli_test.py | Python |
 | `scripts/lane-handback-check` | Refuses a lane's hand-back that lacks its evidence (fail-before, what-if, unit run, commit rules, sbt stopped) | `scripts/lane-handback-check` | 3 tools | lane_handback_check_test.py | - |
 | `scripts/lane_handback_check.py` | Refuses a lane's hand-back that lacks its evidence (fail-before, what-if, unit run, commit rules, sbt stopped) | `scripts/lane_handback_check.py` | 1 tool | lane_handback_check_test.py | Python |
-| `scripts/lib/atomic.py` | ATOMIC FILE WRITES, the one way the Python tools replace a file (scripts/lib): the new content goes into a uniquely | `imported` | wf main; skill CLAUDE.md; 11 tools | atomic_test.py | Python |
+| `scripts/lib/atomic.py` | ATOMIC FILE WRITES, the one way the Python tools replace a file (scripts/lib): the new content goes into a uniquely | `imported` | wf main; skill CLAUDE.md; 12 tools | atomic_test.py | Python |
 | `scripts/lib/cli/hook_event.py` | THE HOOK EVENT the claude-hooks read: the JSON Claude Code writes on a hook's stdin, read for a bounded time. | `imported` | 8 tools | hook_event_test.py | Python |
 | `scripts/lib/cli/shell_words.py` | THE SHELL READER the claude-hooks share: a Bash command as words and operators, the way the shell splits it. | `imported` | 5 tools | shell_words_test.py | Python |
 | `scripts/lib/cli/tool_actions.py` | GITHUB ACTIONS' WORKFLOW COMMANDS, the one way the Python tools speak to a step (scripts/lib): an annotation | `imported` | 7 tools | tool_actions_test.py | Python |
