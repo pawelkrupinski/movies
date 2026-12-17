@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import java.util.concurrent.atomic.AtomicInteger
 import scala.collection.concurrent.TrieMap
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
 
@@ -14,9 +15,11 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
 
   "AdaptiveParallel.map" should "answer every item, in order" in {
     val (results, stats) = AdaptiveParallel.map(1 to 50, workers = 6, sleep = noSleep)(_ => false)(_ * 2)
-    results.map(_._2.get) shouldBe (1 to 50).map(_ * 2)
-    stats.calls shouldBe 50
-    stats.endWorkers shouldBe 6
+    thePoint {
+      results.map(_._2.get) shouldBe (1 to 50).map(_ * 2)
+      stats.calls shouldBe 50
+      stats.endWorkers shouldBe 6
+    }
   }
 
   it should "halve the pool on each throttle, and retry the throttled item" in {
@@ -24,9 +27,11 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
     val (results, stats) = AdaptiveParallel.map(1 to 20, workers = 8, sleep = noSleep)(_ == Throttled) { i =>
       if (i <= 2 && throttledOnce.putIfAbsent(i, ()).isEmpty) throw Throttled else i
     }
-    results.map(_._2.get) shouldBe (1 to 20)
-    stats.calls shouldBe 22
-    stats.endWorkers shouldBe 2   // 8 → 4 → 2
+    thePoint {
+      results.map(_._2.get) shouldBe (1 to 20)
+      stats.calls shouldBe 22
+      stats.endWorkers shouldBe 2   // 8 → 4 → 2
+    }
   }
 
   it should "never shrink below one worker, and give up on an item after maxAttempts" in {
@@ -34,9 +39,11 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
     val (results, stats) = AdaptiveParallel.map(Seq("x"), workers = 4, maxAttempts = 3, sleep = noSleep)(_ == Throttled) { _ =>
       calls.incrementAndGet(); throw Throttled
     }
-    results.head._2.failed.get shouldBe Throttled
-    calls.get shouldBe 3
-    stats.endWorkers shouldBe 1
+    thePoint {
+      results.head._2.failed.get shouldBe Throttled
+      calls.get shouldBe 3
+      stats.endWorkers shouldBe 1
+    }
   }
 
   // Workers used to decide "all done" from two separate reads — nothing in
@@ -61,8 +68,10 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
       t
     }
     driving.foreach(_.join())
-    answers.size shouldBe runs
-    answers.forEach(answer => { answer.failed.get shouldBe Throttled; () })
+    thePoint {
+      answers.size shouldBe runs
+      answers.forEach(answer => { answer.failed.get shouldBe Throttled; () })
+    }
   }
 
   // `Try` does not catch a fatal error, so it killed its worker thread with the item
@@ -78,17 +87,21 @@ class AdaptiveParallelSpec extends AnyFlatSpec with Matchers {
     run.setDaemon(true)
     run.start()
     run.join(10.seconds.toMillis)
-    withClue("map still running after 10s: ") { run.isAlive shouldBe false }
-    thrown.get shouldBe a[LinkageError]
+    thePoint {
+      withClue("map still running after 10s: ") { run.isAlive shouldBe false }
+      thrown.get shouldBe a[LinkageError]
+    }
   }
 
   it should "keep a non-throttle failure as that item's answer, without retrying" in {
     val (results, stats) = AdaptiveParallel.map(Seq(1, 2), workers = 2, sleep = noSleep)(_ == Throttled) { i =>
       if (i == 1) throw new IllegalArgumentException("bad") else i
     }
-    results.head._2.isFailure shouldBe true
-    results(1)._2.get shouldBe 2
-    stats.calls shouldBe 2
-    stats.summary should include ("req/s")
+    thePoint {
+      results.head._2.isFailure shouldBe true
+      results(1)._2.get shouldBe 2
+      stats.calls shouldBe 2
+      stats.summary should include ("req/s")
+    }
   }
 }

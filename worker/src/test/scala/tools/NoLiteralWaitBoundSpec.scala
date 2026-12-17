@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.{Files, Path, Paths}
+import tools.ThePoint.thePoint
 
 /**
  * Every bound a test puts on a wait comes from [[SpecTimeouts]], never a literal.
@@ -134,59 +135,65 @@ class NoLiteralWaitBoundSpec extends AnyFlatSpec with Matchers {
     Allowlist.keys.exists { case (f, snippet) => f == file && line.contains(snippet) }
 
   "the literal-bound matcher" should "catch every bound shape with a literal in it" in {
-    literalBoundLines("Await.result(f, 10.seconds)") shouldBe Seq(1)
-    literalBoundLines("Await.ready(\n  f,\n  Duration(5, SECONDS))") shouldBe Seq(1)
-    literalBoundLines("f.pipe(scala.concurrent.Await.result(_, scala.concurrent.duration.Duration(10, \"s\")))") shouldBe Seq(1)
-    literalBoundLines("x\nAwait.result(store.find(id), 2.minutes).map(_.size)") shouldBe Seq(2)
-    literalBoundLines("latch.await(5, TimeUnit.SECONDS) shouldBe true") shouldBe Seq(1)
-    literalBoundLines("done.await(30, java.util.concurrent.TimeUnit.SECONDS)") shouldBe Seq(1)
-    literalBoundLines("futures.foreach(_.get(10, SECONDS))") shouldBe Seq(1)
-    literalBoundLines("queue.poll(5, TimeUnit.SECONDS)") shouldBe Seq(1)
-    literalBoundLines("pool.awaitTermination(1, TimeUnit.MINUTES)") shouldBe Seq(1)
-    literalBoundLines("lock.tryAcquire(1, 2, TimeUnit.SECONDS)") shouldBe Seq(1)
-    literalBoundLines("worker.join(5000)") shouldBe Seq(1)
-    literalBoundLines("eventually(seen shouldBe 2, timeoutMs = 5000)") shouldBe Seq(1)
-    literalBoundLines("eventually(seen shouldBe 2, 5000)") shouldBe Seq(1)
-    literalBoundLines("eventually(current shouldBe Some(0L), timeoutMs = 10.seconds.toMillis)") shouldBe Seq(1)
-    literalBoundLines("Eventually.poll(30000)(rows.nonEmpty) shouldBe true") shouldBe Seq(1)
-    literalBoundLines("poll(1000)(cache.lastChangeAt(warm).isDefined)") shouldBe Seq(1)
-    literalBoundLines("def settleUntil(target: Int, budgetMs: Long = 60000)(accounted: => Int)") shouldBe Seq(1)
-    literalBoundLines("race(ops, Some(round), joinTimeout = 2.minutes)") shouldBe Seq(1)
-    literalBoundLines("eventually(timeout(Span(5, Seconds)), interval(Span(150, Millis))) {") shouldBe Seq(1)
-    literalBoundLines("eventually(PatienceConfiguration.Timeout(Span(5, Seconds)))(x)") shouldBe Seq(1)
-    literalBoundLines("PatienceConfig(timeout = Span(30, Seconds), interval = Span(1, Seconds))") shouldBe Seq(1)
-    literalBoundLines("PatienceConfig(Span(40, Seconds), Span(1, Seconds))") shouldBe Seq(1)
-    literalBoundLines("private val Timeout = 30.seconds") shouldBe Seq(1)
-    literalBoundLines("HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5))") shouldBe Seq(1)
-    literalBoundLines("private val SpecBudget: FiniteDuration = 2.minutes") shouldBe Seq(1)
-    literalBoundLines("private val StreamBoundMs = 10000L") shouldBe Seq(1)
-    literalBoundLines("if (!process.waitFor(120, TimeUnit.SECONDS)) process.destroyForcibly()") shouldBe Seq(1)
+    thePoint {
+      literalBoundLines("Await.result(f, 10.seconds)") shouldBe Seq(1)
+      literalBoundLines("Await.ready(\n  f,\n  Duration(5, SECONDS))") shouldBe Seq(1)
+      literalBoundLines("f.pipe(scala.concurrent.Await.result(_, scala.concurrent.duration.Duration(10, \"s\")))") shouldBe Seq(1)
+      literalBoundLines("x\nAwait.result(store.find(id), 2.minutes).map(_.size)") shouldBe Seq(2)
+      literalBoundLines("latch.await(5, TimeUnit.SECONDS) shouldBe true") shouldBe Seq(1)
+      literalBoundLines("done.await(30, java.util.concurrent.TimeUnit.SECONDS)") shouldBe Seq(1)
+      literalBoundLines("futures.foreach(_.get(10, SECONDS))") shouldBe Seq(1)
+      literalBoundLines("queue.poll(5, TimeUnit.SECONDS)") shouldBe Seq(1)
+      literalBoundLines("pool.awaitTermination(1, TimeUnit.MINUTES)") shouldBe Seq(1)
+      literalBoundLines("lock.tryAcquire(1, 2, TimeUnit.SECONDS)") shouldBe Seq(1)
+      literalBoundLines("worker.join(5000)") shouldBe Seq(1)
+      literalBoundLines("eventually(seen shouldBe 2, timeoutMs = 5000)") shouldBe Seq(1)
+      literalBoundLines("eventually(seen shouldBe 2, 5000)") shouldBe Seq(1)
+      literalBoundLines("eventually(current shouldBe Some(0L), timeoutMs = 10.seconds.toMillis)") shouldBe Seq(1)
+      literalBoundLines("Eventually.poll(30000)(rows.nonEmpty) shouldBe true") shouldBe Seq(1)
+      literalBoundLines("poll(1000)(cache.lastChangeAt(warm).isDefined)") shouldBe Seq(1)
+      literalBoundLines("def settleUntil(target: Int, budgetMs: Long = 60000)(accounted: => Int)") shouldBe Seq(1)
+      literalBoundLines("race(ops, Some(round), joinTimeout = 2.minutes)") shouldBe Seq(1)
+      literalBoundLines("eventually(timeout(Span(5, Seconds)), interval(Span(150, Millis))) {") shouldBe Seq(1)
+      literalBoundLines("eventually(PatienceConfiguration.Timeout(Span(5, Seconds)))(x)") shouldBe Seq(1)
+      literalBoundLines("PatienceConfig(timeout = Span(30, Seconds), interval = Span(1, Seconds))") shouldBe Seq(1)
+      literalBoundLines("PatienceConfig(Span(40, Seconds), Span(1, Seconds))") shouldBe Seq(1)
+      literalBoundLines("private val Timeout = 30.seconds") shouldBe Seq(1)
+      literalBoundLines("HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5))") shouldBe Seq(1)
+      literalBoundLines("private val SpecBudget: FiniteDuration = 2.minutes") shouldBe Seq(1)
+      literalBoundLines("private val StreamBoundMs = 10000L") shouldBe Seq(1)
+      literalBoundLines("if (!process.waitFor(120, TimeUnit.SECONDS)) process.destroyForcibly()") shouldBe Seq(1)
+    }
   }
 
   it should "pass the policy's bounds, named quiet windows, waits with no bound, and non-wait durations" in {
-    literalBoundLines("Await.result(f, SpecTimeouts.Io)") shouldBe empty
-    literalBoundLines("Await.ready(Future.sequence(Seq(a, b)), Duration.Inf)") shouldBe empty
-    literalBoundLines("latch.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)") shouldBe empty
-    literalBoundLines("written.await(SpecTimeouts.quiet(1.second).toMillis, MILLISECONDS) shouldBe false") shouldBe empty
-    literalBoundLines("third.join(SpecTimeouts.quiet(200.millis).toMillis)") shouldBe empty
-    literalBoundLines("eventually(timeout(SpecTimeouts.Settle), interval(Span(150, Millis)))") shouldBe empty
-    literalBoundLines("latch.await()") shouldBe empty
-    literalBoundLines("map.get(5)") shouldBe empty                                    // a lookup, not a wait
-    literalBoundLines("clock.advance(5.seconds)") shouldBe empty
-    literalBoundLines("new UptimeMonitor(db, ttl = 30.seconds)") shouldBe empty
-    literalBoundLines("StreamApplyWait.await(l, grace = 0.seconds, timeout = 200.millis)") shouldBe empty
-    literalBoundLines("timeoutMs == 5000") shouldBe empty
-    literalBoundLines("sleepLines(\"latch.await(5, TimeUnit.SECONDS)\") shouldBe empty") shouldBe empty   // a string
-    literalBoundLines("val DefaultBudget = 200") shouldBe empty                        // a count, not a time
+    thePoint {
+      literalBoundLines("Await.result(f, SpecTimeouts.Io)") shouldBe empty
+      literalBoundLines("Await.ready(Future.sequence(Seq(a, b)), Duration.Inf)") shouldBe empty
+      literalBoundLines("latch.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)") shouldBe empty
+      literalBoundLines("written.await(SpecTimeouts.quiet(1.second).toMillis, MILLISECONDS) shouldBe false") shouldBe empty
+      literalBoundLines("third.join(SpecTimeouts.quiet(200.millis).toMillis)") shouldBe empty
+      literalBoundLines("eventually(timeout(SpecTimeouts.Settle), interval(Span(150, Millis)))") shouldBe empty
+      literalBoundLines("latch.await()") shouldBe empty
+      literalBoundLines("map.get(5)") shouldBe empty                                    // a lookup, not a wait
+      literalBoundLines("clock.advance(5.seconds)") shouldBe empty
+      literalBoundLines("new UptimeMonitor(db, ttl = 30.seconds)") shouldBe empty
+      literalBoundLines("StreamApplyWait.await(l, grace = 0.seconds, timeout = 200.millis)") shouldBe empty
+      literalBoundLines("timeoutMs == 5000") shouldBe empty
+      literalBoundLines("sleepLines(\"latch.await(5, TimeUnit.SECONDS)\") shouldBe empty") shouldBe empty   // a string
+      literalBoundLines("val DefaultBudget = 200") shouldBe empty                        // a count, not a time
+    }
   }
 
   "test sources" should "bound every wait by SpecTimeouts outside the allowlist" in {
     sources.size should be > 100
     val found = flagged.collect { case (file, line, label) if !allowed(file, line) => label }
-    withClue("These test waits are bounded by a literal, which a loaded runner outlasts. Use tools.SpecTimeouts " +
-      "(Io for one operation, Settle for eventual consistency, Run for a whole run, Pace for a re-trigger cadence, " +
-      "quiet(window) for an absence window) — or allowlist the line with why:\n" + found.mkString("\n") + "\n") {
-      found shouldBe empty
+    thePoint {
+      withClue("These test waits are bounded by a literal, which a loaded runner outlasts. Use tools.SpecTimeouts " +
+        "(Io for one operation, Settle for eventual consistency, Run for a whole run, Pace for a re-trigger cadence, " +
+        "quiet(window) for an absence window) — or allowlist the line with why:\n" + found.mkString("\n") + "\n") {
+        found shouldBe empty
+      }
     }
   }
 
@@ -214,18 +221,22 @@ class NoLiteralWaitBoundSpec extends AnyFlatSpec with Matchers {
   }
 
   "the default-patience matcher" should "flag a bare eventually in a suite keeping ScalaTest's default patience" in {
-    waitsOnDefaultPatience("class S extends AnyFlatSpec with org.scalatest.concurrent.Eventually {\n eventually(x shouldBe 1) }") shouldBe true
-    waitsOnDefaultPatience("class S extends AnyFlatSpec with Eventually {\n  eventually(timeout(SpecTimeouts.Settle), interval(i))(x shouldBe 1) }") shouldBe false
-    waitsOnDefaultPatience("class S extends AnyFlatSpec with Eventually {\n  override implicit val patienceConfig: PatienceConfig = p\n  eventually(x shouldBe 1) }") shouldBe false
-    waitsOnDefaultPatience("class S extends AnyFlatSpec with Eventually {\n  eventually(x shouldBe 1)(using patience, implicitly) }") shouldBe false
-    waitsOnDefaultPatience("class S extends AnyFlatSpec with Eventually {\n  eventually(x shouldBe 1)\n  f(y)(using g) }") shouldBe true
-    waitsOnDefaultPatience("class S extends AnyFlatSpec {\n  Eventually.poll(SpecTimeouts.Settle)(x) }") shouldBe false
+    thePoint {
+      waitsOnDefaultPatience("class S extends AnyFlatSpec with org.scalatest.concurrent.Eventually {\n eventually(x shouldBe 1) }") shouldBe true
+      waitsOnDefaultPatience("class S extends AnyFlatSpec with Eventually {\n  eventually(timeout(SpecTimeouts.Settle), interval(i))(x shouldBe 1) }") shouldBe false
+      waitsOnDefaultPatience("class S extends AnyFlatSpec with Eventually {\n  override implicit val patienceConfig: PatienceConfig = p\n  eventually(x shouldBe 1) }") shouldBe false
+      waitsOnDefaultPatience("class S extends AnyFlatSpec with Eventually {\n  eventually(x shouldBe 1)(using patience, implicitly) }") shouldBe false
+      waitsOnDefaultPatience("class S extends AnyFlatSpec with Eventually {\n  eventually(x shouldBe 1)\n  f(y)(using g) }") shouldBe true
+      waitsOnDefaultPatience("class S extends AnyFlatSpec {\n  Eventually.poll(SpecTimeouts.Settle)(x) }") shouldBe false
+    }
   }
 
   "test sources" should "give every ScalaTest Eventually suite a patience from SpecTimeouts, never the 150 ms default" in {
     val found = sources.collect { case (path, src) if waitsOnDefaultPatience(src) => path.toString }
-    withClue("These suites mix in ScalaTest's Eventually and wait its default 150 ms patience. Override " +
-      "`patienceConfig` with `timeout = SpecTimeouts.Settle`:\n" + found.mkString("\n") + "\n")(found shouldBe empty)
+    thePoint {
+      withClue("These suites mix in ScalaTest's Eventually and wait its default 150 ms patience. Override " +
+        "`patienceConfig` with `timeout = SpecTimeouts.Settle`:\n" + found.mkString("\n") + "\n")(found shouldBe empty)
+    }
   }
 
   "test sources" should "keep every allowlist entry pointing at a line that still bounds a wait by a literal" in {
@@ -233,6 +244,8 @@ class NoLiteralWaitBoundSpec extends AnyFlatSpec with Matchers {
       snippet.isEmpty && Files.exists(Paths.get(file)) ||
         flagged.exists { case (f, line, _) => f == file && line.contains(snippet) }
     }
-    withClue("Allowlisted but no longer flagged — drop the entry:\n" + stale.mkString("\n") + "\n")(stale shouldBe empty)
+    thePoint {
+      withClue("Allowlisted but no longer flagged — drop the entry:\n" + stale.mkString("\n") + "\n")(stale shouldBe empty)
+    }
   }
 }

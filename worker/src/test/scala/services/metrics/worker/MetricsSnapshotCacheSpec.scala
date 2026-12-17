@@ -7,6 +7,8 @@ import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import tools.SpecCleanup.afterwards
+import tools.ThePoint.thePoint
 
 /**
  * Locks the property that broke the worker's Grafana panels: the `/metrics` read
@@ -29,7 +31,9 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     // Repeated reads off the request path don't touch the renderer (so they can't
     // block on Mongo) — this is the whole point of the cache.
     cache.current(); cache.current()
-    renders.get() shouldBe 1
+    thePoint {
+      renders.get() shouldBe 1
+    }
   }
 
   it should "keep serving the last good snapshot when a refresh fails" in {
@@ -41,8 +45,10 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     new String(cache.current(), "UTF-8") shouldBe "good"
 
     fail.set(true)
-    noException should be thrownBy cache.refresh() // a transient blip must not propagate
-    new String(cache.current(), "UTF-8") shouldBe "good" // last good, not empty (no gap)
+    thePoint {
+      noException should be thrownBy cache.refresh() // a transient blip must not propagate
+      new String(cache.current(), "UTF-8") shouldBe "good" // last good, not empty (no gap)
+    }
   }
 
   it should "return immediately while a slow refresh is in flight, then publish the new value" in {
@@ -65,15 +71,19 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
 
     release.countDown()
     slow.join()
-    new String(cache.current(), "UTF-8") shouldBe "second"
+    thePoint {
+      new String(cache.current(), "UTF-8") shouldBe "second"
+    }
   }
 
   "a refresh" should "read the clock once, handing that instant to the render" in {
     val clock   = new tools.MutableClock(java.time.Instant.EPOCH).movingEachReadBy(java.time.Duration.ofSeconds(1))
     val cache   = new MetricsSnapshotCache(render = now => s"at ${now.getEpochSecond}", scheduler = new Inline, clock = clock)
     cache.start()
-    new String(cache.current(), "UTF-8") shouldBe "at 0"
-    clock.readCount shouldBe 1
+    thePoint {
+      new String(cache.current(), "UTF-8") shouldBe "at 0"
+      clock.readCount shouldBe 1
+    }
   }
 
   /** A scheduler that runs what it is handed on the calling thread. */
@@ -101,8 +111,10 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     new String(cache.serve(), "UTF-8") shouldBe "v1"        // served the last render, and asks for the next
     renders.get() shouldBe 2
     clock.advanceMillis(30000)
-    new String(cache.serve(), "UTF-8") shouldBe "v2"
-    renders.get() shouldBe 3
+    thePoint {
+      new String(cache.serve(), "UTF-8") shouldBe "v2"
+      renders.get() shouldBe 3
+    }
   }
 
   it should "not render again within its floor however often it is read" in {
@@ -110,7 +122,9 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     cache.start()
     clock.advanceMillis(10000)
     (1 to 5).foreach(_ => cache.serve())
-    renders.get() shouldBe 2
+    thePoint {
+      renders.get() shouldBe 2
+    }
   }
 
   it should "not start a second render while one is in flight" in {
@@ -121,12 +135,15 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     val cache    = new MetricsSnapshotCache(render = _ =>
       if (renders.incrementAndGet() == 1) "first" else { inRender.countDown(); release.await(); "slow" },
       minRefresh = scala.concurrent.duration.Duration.Zero, scheduler = java.util.concurrent.Executors.newScheduledThreadPool(2), clock = clock)
-    cache.start()
-    cache.serve()
-    inRender.await()
-    (1 to 5).foreach(_ => cache.serve())
-    renders.get() shouldBe 2
-    release.countDown()
-    cache.stop()
+    thePoint {
+      afterwards(cache.stop()) {
+        cache.start()
+        cache.serve()
+        inRender.await()
+        (1 to 5).foreach(_ => cache.serve())
+        renders.get() shouldBe 2
+        release.countDown()
+      }
+    }
   }
 }

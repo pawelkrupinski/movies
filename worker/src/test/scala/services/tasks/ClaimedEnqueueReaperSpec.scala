@@ -10,6 +10,8 @@ import tools.{LogCapture, ManualScheduler, MutableClock, RecordingTickRecorder, 
 import java.time.Instant
 import scala.concurrent.duration.*
 import models.Enqueued
+import tools.SpecCleanup.afterwards
+import tools.ThePoint.thePoint
 
 class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
 
@@ -30,20 +32,26 @@ class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
     rig.at("2026-09-26T00:09:00Z")
     rig.reaper.tickIfClaimed(rig.clock.millis()) shouldBe None
     rig.at("2026-09-26T03:00:01Z")
-    rig.reaper.tickIfClaimed(rig.clock.millis()) shouldBe Some(TickRun.Completed)
-    rig.enqueued shouldBe 2
+    thePoint {
+      rig.reaper.tickIfClaimed(rig.clock.millis()) shouldBe Some(TickRun.Completed)
+      rig.enqueued shouldBe 2
+    }
   }
 
   it should "schedule each tick after the boot tick just past the next window's start" in {
     val rig = new Rig(ClaimedEnqueueReaper.Timing.Aligned(3.hours), "2026-09-26T00:09:00Z")
     rig.reaper.nextDelay(rig.clock.millis(), 24.hours) shouldBe (2.hours + 51.minutes + ClaimedEnqueueReaper.Timing.Margin)
     rig.at("2026-09-26T03:00:01Z")
-    rig.reaper.nextDelay(rig.clock.millis(), 24.hours) shouldBe (24.hours - 1.second + ClaimedEnqueueReaper.Timing.Margin)
+    thePoint {
+      rig.reaper.nextDelay(rig.clock.millis(), 24.hours) shouldBe (24.hours - 1.second + ClaimedEnqueueReaper.Timing.Margin)
+    }
   }
 
   "A reaper timed from boot" should "tick every interval after the last" in {
     val rig = new Rig(ClaimedEnqueueReaper.Timing.FromBoot, "2026-09-26T00:09:00Z")
-    rig.reaper.nextDelay(rig.clock.millis(), 24.hours) shouldBe 24.hours
+    thePoint {
+      rig.reaper.nextDelay(rig.clock.millis(), 24.hours) shouldBe 24.hours
+    }
   }
 
   // MongoTaskQueue answers a write it could not make with EnqueueResult.Failed and logs it; the reaper dropped the
@@ -64,7 +72,9 @@ class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
       ticks.completedRuns should have size 1
       reaper.stop()
     }
-    reaper.tickIfClaimed(clock.millis()) shouldBe None   // the window already claimed: a no-op, which completes
+    thePoint {
+      reaper.tickIfClaimed(clock.millis()) shouldBe None   // the window already claimed: a no-op, which completes
+    }
   }
 
   // The enrichment and detail reapers recorded their runs under their own names before they rode this schedule, and
@@ -76,11 +86,14 @@ class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
     val windows   = new InMemoryScheduledRunStore
     val reaper    = new ClaimedEnqueueReaper("job", () => Enqueued(1, 0), 1.hour, 0.minutes, windows, clock, ticks = ticks,
       threadPools = SpecThreadPools.scheduling(scheduler), recordedAs = Some("job-loop"))
-    reaper.start()
-    scheduler.advance(java.time.Duration.ZERO)
-    ticks.completedRuns shouldBe Seq("job-loop" -> 1.hour)
-    windows.claim(services.schedule.OccurrenceKey.at("job", clock.millis(), 1.hour, 0.seconds)) shouldBe false
-    reaper.stop()
+    afterwards(reaper.stop()) {
+      reaper.start()
+      scheduler.advance(java.time.Duration.ZERO)
+      thePoint {
+        ticks.completedRuns shouldBe Seq("job-loop" -> 1.hour)
+        windows.claim(services.schedule.OccurrenceKey.at("job", clock.millis(), 1.hour, 0.seconds)) shouldBe false
+      }
+    }
   }
 
   "A reaper not ready yet" should "leave the window unclaimed for a replica that is" in {
@@ -92,7 +105,9 @@ class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
       threadPools = tools.ThreadPools.Unmanaged, ready = () => ready)
     reaper.tickIfClaimed(clock.millis()) shouldBe None
     ready = true
-    reaper.tickIfClaimed(clock.millis()) shouldBe Some(TickRun.Completed)
-    runs shouldBe 1
+    thePoint {
+      reaper.tickIfClaimed(clock.millis()) shouldBe Some(TickRun.Completed)
+      runs shouldBe 1
+    }
   }
 }

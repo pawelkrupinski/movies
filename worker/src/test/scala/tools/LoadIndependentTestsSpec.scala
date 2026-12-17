@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters._
 import scala.util.Using
+import tools.ThePoint.thePoint
 
 /**
  * A test's verdict does not depend on how busy the machine is.
@@ -107,20 +108,24 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
     UpperBound.findFirstIn(line).isDefined && TimeWord.findFirstIn(line).isDefined && WorkMeter.findFirstIn(line).isEmpty
 
   "the Scala matcher" should "see a wall-clock upper bound, and not a work bound, a lower bound or a count" in {
-    Seq("(System.nanoTime() - started).nanos should be < 1.second", "stopwatch.elapsed should be < 2.seconds",
-      "elapsed should be < 2000L", "(System.nanoTime() - began) / 1000000 should be < 100L", "elapsedMs should be < pacedMs",
-      "elapsed.compareTo(deadline.plusSeconds(3)) should be < 0", "assert(took <= budget.toMillis)")
-      .filterNot(wallClockAssertion) shouldBe empty
-    Seq("tools.costs.CpuMeter.fastest()(shapes(long)) should be < 100.millis", "elapsed.compareTo(requestBudget) should be >= 0",
-      "calls should be < 5", "stats.deadlineFor(host) shouldBe 120.millis", "AuthExchangeCodes.Ttl should be <= Duration.ofMinutes(5)")
-      .filter(wallClockAssertion) shouldBe empty
+    thePoint {
+      Seq("(System.nanoTime() - started).nanos should be < 1.second", "stopwatch.elapsed should be < 2.seconds",
+        "elapsed should be < 2000L", "(System.nanoTime() - began) / 1000000 should be < 100L", "elapsedMs should be < pacedMs",
+        "elapsed.compareTo(deadline.plusSeconds(3)) should be < 0", "assert(took <= budget.toMillis)")
+        .filterNot(wallClockAssertion) shouldBe empty
+      Seq("tools.costs.CpuMeter.fastest()(shapes(long)) should be < 100.millis", "elapsed.compareTo(requestBudget) should be >= 0",
+        "calls should be < 5", "stats.deadlineFor(host) shouldBe 120.millis", "AuthExchangeCodes.Ttl should be <= Duration.ofMinutes(5)")
+        .filter(wallClockAssertion) shouldBe empty
+    }
   }
 
   "Scala specs" should "assert no wall-clock duration from above" in {
     val offenders = scalaFiles(TestRoots).filterNot(isProgram).filterNot(_.endsWith("LoadIndependentTestsSpec.scala")).flatMap(path => hits(path, read(path).linesIterator.map(code).toSeq, wallClockAssertion))
-    withClue("These assert a wall-clock duration, which a loaded machine stretches. Bound the work (tools.costs.CpuMeter / " +
-      "AllocationMeter), assert the call answers at all (tools.Answered.at), or allowlist the line with why:\n" +
-      offenders.mkString("\n") + "\n")(offenders shouldBe empty)
+    thePoint {
+      withClue("These assert a wall-clock duration, which a loaded machine stretches. Bound the work (tools.costs.CpuMeter / " +
+        "AllocationMeter), assert the call answers at all (tools.Answered.at), or allowlist the line with why:\n" +
+        offenders.mkString("\n") + "\n")(offenders shouldBe empty)
+    }
   }
 
   // ── 2. shell ───────────────────────────────────────────────────────────────
@@ -148,13 +153,15 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
     Sleep.findAllMatchIn(line).exists(m => m.group(1).toDouble < 5) || Elapsed.findFirstIn(line).isDefined
 
   "the shell matcher" should "see a sleep that waits and an elapsed time, not a process kept alive" in {
-    Seq("sleep 0.3; touch \"$work/go\"", "for _ in $(seq 1 50); do [ -e f ] && break; sleep 0.1; done",
-      "  sleep 1", "kill \"$p\"; command sleep 0.2", "took=$(( SECONDS - start ))")
-      .filterNot(l => shellWait(shellCode(l).head)) shouldBe empty
-    Seq("sleep 300 &", "exec sleep 86400", "echo $$ >> \"$HUNG\"; exec sleep 86400", "sleep 30", "deadline=$((SECONDS + 5))",
-      "bash -c 'sleep 0.3; echo hi'", "# sleep 0.3 here", "wait_until \"it ran\" '[ -e f ]'")
-      .filter(l => shellWait(shellCode(l).head)) shouldBe empty
-    shellCode("cat > stub <<'EOF'\nsleep 0.5\nEOF\nsleep 0.5").map(shellWait) shouldBe Seq(false, false, false, true)
+    thePoint {
+      Seq("sleep 0.3; touch \"$work/go\"", "for _ in $(seq 1 50); do [ -e f ] && break; sleep 0.1; done",
+        "  sleep 1", "kill \"$p\"; command sleep 0.2", "took=$(( SECONDS - start ))")
+        .filterNot(l => shellWait(shellCode(l).head)) shouldBe empty
+      Seq("sleep 300 &", "exec sleep 86400", "echo $$ >> \"$HUNG\"; exec sleep 86400", "sleep 30", "deadline=$((SECONDS + 5))",
+        "bash -c 'sleep 0.3; echo hi'", "# sleep 0.3 here", "wait_until \"it ran\" '[ -e f ]'")
+        .filter(l => shellWait(shellCode(l).head)) shouldBe empty
+      shellCode("cat > stub <<'EOF'\nsleep 0.5\nEOF\nsleep 0.5").map(shellWait) shouldBe Seq(false, false, false, true)
+    }
   }
 
   private lazy val scriptTests: Seq[Path] = repoFiles(name => name.endsWith("-test.sh"))
@@ -163,9 +170,11 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
   "Shell script tests" should "wait for what they wait for, never a guessed interval, and time nothing" in {
     scriptTests.nonEmpty shouldBe true
     val offenders = scriptTests.flatMap(path => hits(path, shellCode(read(path)), shellWait))
-    withClue("These script-test lines sleep to wait, or time something. `wait_until \"<what>\" <condition>` " +
-      "(scripts/shell-spec.sh) waits for the condition itself and fails the case at a deadline; or allowlist the line " +
-      "with why:\n" + offenders.mkString("\n") + "\n")(offenders shouldBe empty)
+    thePoint {
+      withClue("These script-test lines sleep to wait, or time something. `wait_until \"<what>\" <condition>` " +
+        "(scripts/shell-spec.sh) waits for the condition itself and fails the case at a deadline; or allowlist the line " +
+        "with why:\n" + offenders.mkString("\n") + "\n")(offenders shouldBe empty)
+    }
   }
 
   // ── 3. python ──────────────────────────────────────────────────────────────
@@ -179,14 +188,18 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
     val offenders = pythonTests.flatMap { path =>
       hits(path, read(path).linesIterator.map(_.replaceAll("""(^|\s)#.*$""", "")).toSeq, l => PythonWait.findFirstIn(l).isDefined)
     }
-    withClue("These Python-test lines sleep to wait or time something: poll the condition to a deadline and fail with " +
-      "what was waited on, or allowlist the line with why:\n" + offenders.mkString("\n") + "\n")(offenders shouldBe empty)
+    thePoint {
+      withClue("These Python-test lines sleep to wait or time something: poll the condition to a deadline and fail with " +
+        "what was waited on, or allowlist the line with why:\n" + offenders.mkString("\n") + "\n")(offenders shouldBe empty)
+    }
   }
 
   it should "keep every allowlist entry pointing at a line still there" in {
     val lines = (scalaFiles(TestRoots) ++ scriptTests ++ pythonTests).iterator
       .flatMap(p => read(p).linesIterator.map(l => s"$p: ${l.trim}")).toSet
-    (Allowlist.keySet -- lines).toSeq.sorted shouldBe empty
+    thePoint {
+      (Allowlist.keySet -- lines).toSeq.sorted shouldBe empty
+    }
   }
 
   /** Each line of `path` the matcher hits and the allowlist does not hold, as `file:line: text`. */

@@ -11,6 +11,7 @@ import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Answer, CandidateQuery}
+import tools.ThePoint.thePoint
 
 /** The resolver's TMDB lookups over RECORDED answers: a film's identity record is read by the
  *  calibration's own parser from the two answers the client already asks for it, and a request
@@ -23,15 +24,19 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
 
   "a film's identity record" should "carry what the calibrated measures read: title, year, runtime, directors, countries" in {
     val film = lookups.film(TmdbId(1018)).answered.flatten.get
-    film.title should not be empty
-    film.year shouldBe defined
-    film.runtime shouldBe defined
-    film.directors.get should not be empty
-    film.countries.get.toSet shouldBe Set("FR", "US")   // production_countries, with origin_country folded in
+    thePoint {
+      film.title should not be empty
+      film.year shouldBe defined
+      film.runtime shouldBe defined
+      film.directors.get should not be empty
+      film.countries.get.toSet shouldBe Set("FR", "US")   // production_countries, with origin_country folded in
+    }
   }
 
   it should "be Unknown when the recording holds no answer for it" in {
-    lookups.film(TmdbId(999999999)) shouldBe Answer.Unknown
+    thePoint {
+      lookups.film(TmdbId(999999999)) shouldBe Answer.Unknown
+    }
   }
 
   "a title search" should "keep TMDB's own result order, the order the calibration fitted `search.rank` on" in {
@@ -41,8 +46,10 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
     val recorded = (play.api.libs.json.Json.parse(body) \ "results").as[Seq[play.api.libs.json.JsObject]].map(r => (r \ "id").as[Int])
     val client = new HttpTmdbClient(tools.RoutingHttpFetch.getOnly(Seq("/search/movie" -> body)), apiKey = Some(settings.TmdbApiKey("replay")))
     val hits = new TmdbIdentityLookups(client, new services.enrichment.ImdbClient(clients.tools.FailingHttpFetch.dead("imdb")), Nil).candidates(CandidateQuery.Title("anything")).answered.get
-    hits.map(_.tmdbId) shouldBe recorded
-    hits.head.tmdbId shouldBe TmdbId(946306)
+    thePoint {
+      hits.map(_.tmdbId) shouldBe recorded
+      hits.head.tmdbId shouldBe TmdbId(946306)
+    }
   }
 
   "the films IMDb suggests for a title" should "be the TMDB records of IMDb's movie suggestions, by their IMDb ids, in IMDb's order" in {
@@ -58,8 +65,10 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
     val client = new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("replay")))
     val hits = new TmdbIdentityLookups(client, new services.enrichment.ImdbClient(fetch), Nil)
       .candidates(CandidateQuery.Imdb("Caligula: The Ultimate Cut")).answered.get
-    hits.map(h => (h.tmdbId, h.title, h.year)) shouldBe Seq((1774981, "Caligula: The Ultimate Cut", Some(2024)), (9453, "Caligula", Some(1979)))
-    fetch.calls.map(_._2).filter(_.contains("/find/")) should have size 2
+    thePoint {
+      hits.map(h => (h.tmdbId, h.title, h.year)) shouldBe Seq((1774981, "Caligula: The Ultimate Cut", Some(2024)), (9453, "Caligula", Some(1979)))
+      fetch.calls.map(_._2).filter(_.contains("/find/")) should have size 2
+    }
   }
 
   "lookups over a live source" should "read side by side, so a prefetch's threads overlap their round-trips" in {
@@ -72,7 +81,9 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
     SpecPool.using(2) { pool =>
       Seq("one", "two").map(title => pool.submit(() => lookups.candidates(CandidateQuery.Title(title)))).foreach(_.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
     }
-    fetch.mostInFlight shouldBe 2
+    thePoint {
+      fetch.mostInFlight shouldBe 2
+    }
   }
 
   /** IMDb's suggestions for "Caligula: The Ultimate Cut" and TMDB's finds of the films they list, every read of the
@@ -97,9 +108,11 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
     // QuestionMemory remembers a question left unanswered; the lookups themselves keep no answer, nor its absence.
     val fetch   = new SuggestionReads(n => if (n == 1) throw new java.io.IOException("HTTP 503"))
     val lookups = fetch.lookups
-    lookups.candidates(CandidateQuery.Imdb(Caligula)) shouldBe Answer.Unknown
-    lookups.candidates(CandidateQuery.Imdb(Caligula)).answered.get.map(_.tmdbId) shouldBe Seq(1774981, 9453)
-    fetch.reads.get shouldBe 2
+    thePoint {
+      lookups.candidates(CandidateQuery.Imdb(Caligula)) shouldBe Answer.Unknown
+      lookups.candidates(CandidateQuery.Imdb(Caligula)).answered.get.map(_.tmdbId) shouldBe Seq(1774981, 9453)
+      fetch.reads.get shouldBe 2
+    }
   }
 
   it should "be read once for every question asking for them while the read runs" in {
@@ -120,6 +133,8 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
       first.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS).answered.get.map(_.tmdbId) shouldBe Seq(1774981, 9453)
       second.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe Answer.Known(Nil)
     }
-    fetch.reads.get shouldBe 1
+    thePoint {
+      fetch.reads.get shouldBe 1
+    }
   }
 }

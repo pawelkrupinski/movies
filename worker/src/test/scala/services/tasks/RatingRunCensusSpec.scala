@@ -16,6 +16,7 @@ import services.freshness.InMemoryFreshnessStore
 import services.movies.MovieCacheReader
 
 import java.time.Instant
+import tools.ThePoint.thePoint
 
 /**
  * Locks the "never run" rating backlog the worker exposes for the Grafana panel:
@@ -55,17 +56,19 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
     val stats = RatingRunCensus.census(entries, freshness().lastFetchedAt, now)
 
     // imdb: only resolvedRated is eligible, and it has already run → no backlog.
-    stats.get(FreshnessKind.ImdbRating.label) shouldBe None
+    thePoint {
+      stats.get(FreshnessKind.ImdbRating.label) shouldBe None
 
-    // rt/mc: both rows eligible, neither ran → count 2, oldest = resolvedRated's 3600s.
-    stats(FreshnessKind.RtRating.label).count            shouldBe 2
-    stats(FreshnessKind.RtRating.label).oldestAgeSeconds shouldBe 3600.0
-    stats(FreshnessKind.McRating.label).count            shouldBe 2
-    stats(FreshnessKind.McRating.label).oldestAgeSeconds shouldBe 3600.0
+      // rt/mc: both rows eligible, neither ran → count 2, oldest = resolvedRated's 3600s.
+      stats(FreshnessKind.RtRating.label).count            shouldBe 2
+      stats(FreshnessKind.RtRating.label).oldestAgeSeconds shouldBe 3600.0
+      stats(FreshnessKind.McRating.label).count            shouldBe 2
+      stats(FreshnessKind.McRating.label).oldestAgeSeconds shouldBe 3600.0
 
-    // fw: resolvedRated ran, only resolvedBare is outstanding → count 1, oldest = 100s.
-    stats(FreshnessKind.FilmwebRating.label).count            shouldBe 1
-    stats(FreshnessKind.FilmwebRating.label).oldestAgeSeconds shouldBe 100.0
+      // fw: resolvedRated ran, only resolvedBare is outstanding → count 1, oldest = 100s.
+      stats(FreshnessKind.FilmwebRating.label).count            shouldBe 1
+      stats(FreshnessKind.FilmwebRating.label).oldestAgeSeconds shouldBe 100.0
+    }
   }
 
   it should "report zero backlog when every eligible site has run" in {
@@ -73,7 +76,9 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
     f.markFresh(RatingTasks.dedupKey(FreshnessKind.RtRating, resolvedRated, Some(TmdbId(1))), FreshnessKind.RtRating, now)
     f.markFresh(RatingTasks.dedupKey(FreshnessKind.McRating, resolvedRated, Some(TmdbId(1))), FreshnessKind.McRating, now)
     val stats = RatingRunCensus.census(Seq(resolvedRated -> recordRated), f.lastFetchedAt, now)
-    stats shouldBe empty
+    thePoint {
+      stats shouldBe empty
+    }
   }
 
   "RatingRunCensus.sample" should "publish per-site backlog gauges onto the registry, seeded at 0" in {
@@ -88,11 +93,13 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
 
     census.sample()
     val text = PrometheusExposition.render(registry)
-    gauge(text, RatingRunCensus.NotRunName, "rt") shouldBe Some(2.0)
-    gauge(text, RatingRunCensus.NotRunName, "fw") shouldBe Some(1.0)
-    gauge(text, RatingRunCensus.NotRunName, "imdb") shouldBe Some(0.0)
-    gauge(text, RatingRunCensus.OldestAgeName, "rt") shouldBe Some(3600.0)
-    gauge(text, RatingRunCensus.OldestAgeName, "fw") shouldBe Some(100.0)
+    thePoint {
+      gauge(text, RatingRunCensus.NotRunName, "rt") shouldBe Some(2.0)
+      gauge(text, RatingRunCensus.NotRunName, "fw") shouldBe Some(1.0)
+      gauge(text, RatingRunCensus.NotRunName, "imdb") shouldBe Some(0.0)
+      gauge(text, RatingRunCensus.OldestAgeName, "rt") shouldBe Some(3600.0)
+      gauge(text, RatingRunCensus.OldestAgeName, "fw") shouldBe Some(100.0)
+    }
   }
 
   it should "NOT publish a Filmweb series at all for a non-Filmweb country (UK)" in {
@@ -103,11 +110,13 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
     census.sample()
     val text = PrometheusExposition.render(registry)
     // Global sites still reported for the UK deployment...
-    ukGauge(text, RatingRunCensus.NotRunName, "rt") shouldBe Some(2.0)
-    ukGauge(text, RatingRunCensus.NotRunName, "imdb") shouldBe Some(0.0)
-    // ...but Filmweb never runs in the UK, so its series is absent (not a stuck 0/backlog).
-    ukGauge(text, RatingRunCensus.NotRunName, "fw") shouldBe None
-    ukGauge(text, RatingRunCensus.OldestAgeName, "fw") shouldBe None
+    thePoint {
+      ukGauge(text, RatingRunCensus.NotRunName, "rt") shouldBe Some(2.0)
+      ukGauge(text, RatingRunCensus.NotRunName, "imdb") shouldBe Some(0.0)
+      // ...but Filmweb never runs in the UK, so its series is absent (not a stuck 0/backlog).
+      ukGauge(text, RatingRunCensus.NotRunName, "fw") shouldBe None
+      ukGauge(text, RatingRunCensus.OldestAgeName, "fw") shouldBe None
+    }
   }
 
   // The shape panel-56 was structurally blind to: IMDb eligibility is imdbId-based
@@ -135,9 +144,11 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
     clock.advanceSeconds(600)
     census.sample()
     val text = PrometheusExposition.render(registry)
-    gauge(text, RatingRunCensus.NotRunName, "imdb") shouldBe Some(1.0)
-    withClue("the age must climb with the wait, not sit at a flat 0: ")(
-      gauge(text, RatingRunCensus.OldestAgeName, "imdb") shouldBe Some(600.0))
+    thePoint {
+      gauge(text, RatingRunCensus.NotRunName, "imdb") shouldBe Some(1.0)
+      withClue("the age must climb with the wait, not sit at a flat 0: ")(
+        gauge(text, RatingRunCensus.OldestAgeName, "imdb") shouldBe Some(600.0))
+    }
   }
 
   it should "forget its sighting once the rating runs, so a relapse starts a fresh clock" in {
@@ -166,9 +177,11 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
     clock.advanceSeconds(30)
     census.sample()
     val relapsed = PrometheusExposition.render(registry)
-    gauge(relapsed, RatingRunCensus.NotRunName, "imdb") shouldBe Some(1.0)
-    withClue("the relapse must time from itself, not from the first sighting 690s ago: ")(
-      gauge(relapsed, RatingRunCensus.OldestAgeName, "imdb") shouldBe Some(30.0))
+    thePoint {
+      gauge(relapsed, RatingRunCensus.NotRunName, "imdb") shouldBe Some(1.0)
+      withClue("the relapse must time from itself, not from the first sighting 690s ago: ")(
+        gauge(relapsed, RatingRunCensus.OldestAgeName, "imdb") shouldBe Some(30.0))
+    }
   }
 
   // Two films TMDB could not match, dated only by their titles' "(2027)": a rating site is asked about one only once
@@ -192,8 +205,10 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
       gauge(PrometheusExposition.render(registry), RatingRunCensus.NotRunName, "fw") shouldBe Some(0.0))
 
     census.sample()
-    withClue("the next walk reads 2026, and both films are dated: ")(
-      gauge(PrometheusExposition.render(registry), RatingRunCensus.NotRunName, "fw") shouldBe Some(2.0))
+    thePoint {
+      withClue("the next walk reads 2026, and both films are dated: ")(
+        gauge(PrometheusExposition.render(registry), RatingRunCensus.NotRunName, "fw") shouldBe Some(2.0))
+    }
   }
 
   // ── helpers ────────────────────────────────────────────────────────────────

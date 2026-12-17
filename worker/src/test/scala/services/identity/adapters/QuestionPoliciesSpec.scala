@@ -17,13 +17,16 @@ import scala.concurrent.duration._
 import services.identity.vocabulary.{Question, QuestionKind}
 import services.identity.vocabulary.{AnswersChanged, CandidateQuery, CatalogueQuestion, PosterAnswers}
 import services.identity.vocabulary.{CatalogueId, QuestionSystem}
+import tools.ThePoint.thePoint
 
 /** Every identity question, the model's and the agreement's, is one [[Question]] of a [[QuestionKind]] with a policy, and
  *  the table holds today's values: a change to one of them is a change to docs/design/identity-questions.md too. */
 class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
 
   "QuestionPolicies" should "hold a policy for every kind of question" in {
-    QuestionPolicies.table.keySet shouldBe QuestionKind.values.toSet
+    thePoint {
+      QuestionPolicies.table.keySet shouldBe QuestionKind.values.toSet
+    }
   }
 
   it should "hold today's stores, renewals, non-answer memory and sweeps" in {
@@ -58,7 +61,9 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
       QuestionKind.CatalogueId -> QuestionPolicies.Policy("identity_family_answers",
         Seq(Renewal.After(365.days, "mapped to a film"), Renewal.After(30.days, "mapped to none")), failure, Sweep.Fetched(400.days))
     )
-    QuestionKind.values.foreach(kind => (kind -> QuestionPolicies.of(kind)) shouldBe (kind -> expected(kind)))
+    thePoint {
+      QuestionKind.values.foreach(kind => (kind -> QuestionPolicies.of(kind)) shouldBe (kind -> expected(kind)))
+    }
   }
 
   // C3: the table decides. Before it only described constants the stores, refreshers, memory and sweep kept for
@@ -92,19 +97,23 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
     clock.advanceMillis(keepUnread.toMillis - 1)
     new TmdbStoreSweep(docs, _ => Some(Set.empty), clock).sweep().deleted shouldBe 0
     clock.advanceMillis(2)
-    new TmdbStoreSweep(docs, _ => Some(Set.empty), clock).sweep().deleted shouldBe 1
+    thePoint {
+      new TmdbStoreSweep(docs, _ => Some(Set.empty), clock).sweep().deleted shouldBe 1
+    }
   }
 
   "Question" should "name each kind the way its store ages it" in {
-    Question.Candidate(CandidateQuery.Title("Lalka")).kind shouldBe QuestionKind.Title
-    Question.Candidate(CandidateQuery.TitleCredit("Es (Ulrich Schamoni)")).kind shouldBe QuestionKind.TitleCredit
-    Question.Family(VoterFamily.Imdb, "title|Lalka").kind shouldBe QuestionKind.FamilySearch
-    Question.Family(VoterFamily.Wiki, "director|Wojciech Has").kind shouldBe QuestionKind.FamilySearch
-    Question.Family(VoterFamily.Filmweb, "record|123").kind shouldBe QuestionKind.FamilyRecord
-    Question.Family(VoterFamily.Filmweb, "showing|kino-muranow").kind shouldBe QuestionKind.FamilyShowing
-    Question.Poster(PosterQuestion.Venue("https://example.org/p.jpg")).kind shouldBe QuestionKind.Poster
-    Question.Catalogue(CatalogueQuestion.Page("https://example.org/film")).kind shouldBe QuestionKind.CataloguePage
-    Question.Catalogue(CatalogueQuestion.Id(CatalogueId("letterboxd", "lalka"))).kind shouldBe QuestionKind.CatalogueId
+    thePoint {
+      Question.Candidate(CandidateQuery.Title("Lalka")).kind shouldBe QuestionKind.Title
+      Question.Candidate(CandidateQuery.TitleCredit("Es (Ulrich Schamoni)")).kind shouldBe QuestionKind.TitleCredit
+      Question.Family(VoterFamily.Imdb, "title|Lalka").kind shouldBe QuestionKind.FamilySearch
+      Question.Family(VoterFamily.Wiki, "director|Wojciech Has").kind shouldBe QuestionKind.FamilySearch
+      Question.Family(VoterFamily.Filmweb, "record|123").kind shouldBe QuestionKind.FamilyRecord
+      Question.Family(VoterFamily.Filmweb, "showing|kino-muranow").kind shouldBe QuestionKind.FamilyShowing
+      Question.Poster(PosterQuestion.Venue("https://example.org/p.jpg")).kind shouldBe QuestionKind.Poster
+      Question.Catalogue(CatalogueQuestion.Page("https://example.org/film")).kind shouldBe QuestionKind.CataloguePage
+      Question.Catalogue(CatalogueQuestion.Id(CatalogueId("letterboxd", "lalka"))).kind shouldBe QuestionKind.CatalogueId
+    }
   }
 
   it should "hand the agreement's open questions to the queue as the tasks a deployed worker reads: their types, keys and payloads" in {
@@ -118,11 +127,13 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
     AgreementQuestions.enqueue(queue, open, new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL"), clock.instant())
     val tasks = Iterator.continually(queue.claim(WorkerId("w"), 1.minute, clock.instant())).takeWhile(_.isDefined).flatten.toSeq
     def asking(id: String) = (TaskType.AskQuestion, s"agreement|$id", Map("questions" -> id))
-    tasks.map(task => (task.taskType, task.dedupKey, task.payload)).toSet shouldBe Set(
-      asking("imdb|title|Lalka"), asking("filmweb|showing|kino-muranow"), asking("find|tt0063208"), asking("tmdb|record|7"),
-      asking("poster|film|7"), asking("poster|venue|https://example.org/p.jpg"), asking("catalogue-page|https://example.org/film"),
-      asking("catalogue|letterboxd|lalka"))
-    tasks.flatMap(AgreementQuestions.questionsOf).toSet shouldBe open.filter(_.kind.system == QuestionSystem.Agreement)
+    thePoint {
+      tasks.map(task => (task.taskType, task.dedupKey, task.payload)).toSet shouldBe Set(
+        asking("imdb|title|Lalka"), asking("filmweb|showing|kino-muranow"), asking("find|tt0063208"), asking("tmdb|record|7"),
+        asking("poster|film|7"), asking("poster|venue|https://example.org/p.jpg"), asking("catalogue-page|https://example.org/film"),
+        asking("catalogue|letterboxd|lalka"))
+      tasks.flatMap(AgreementQuestions.questionsOf).toSet shouldBe open.filter(_.kind.system == QuestionSystem.Agreement)
+    }
   }
 
   it should "name each agreement question by the id its store files or names it by, read back as the same question" in {
@@ -138,14 +149,18 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
       Question.Catalogue(CatalogueQuestion.Page("https://example.org/film")) -> CatalogueAnswerStore.pageId("https://example.org/film"))
     ids.map { case (question, _) => question.id } shouldBe ids.map { case (_, id) => Some(id) }
     ids.map { case (question, id) => Question.parse(id) shouldBe Some(question) }
-    (Question.FilmRecord(TmdbId(7)).id, Question.Person(TmdbPersonId(7)).id, Question.parse("nobody|title|Lalka"), Question.parse("tmdb|record|x")) shouldBe
-      ((None, None, None, None))
+    thePoint {
+      (Question.FilmRecord(TmdbId(7)).id, Question.Person(TmdbPersonId(7)).id, Question.parse("nobody|title|Lalka"), Question.parse("tmdb|record|x")) shouldBe
+        ((None, None, None, None))
+    }
   }
 
   it should "name the model's gaps a change of answers names" in {
     val listing = ListingKey.Native("kino-muranow", "42", "Lalka")
     val gaps    = Question.ofAnswersChanged(AnswersChanged(Set(CandidateQuery.Title("Lalka")), Set(TmdbId(7)), Set(listing)))
-    gaps shouldBe Set(Question.Candidate(CandidateQuery.Title("Lalka")), Question.FilmRecord(TmdbId(7)), Question.VenuePage(listing))
-    gaps.map(_.kind.system) shouldBe Set(QuestionSystem.Model)
+    thePoint {
+      gaps shouldBe Set(Question.Candidate(CandidateQuery.Title("Lalka")), Question.FilmRecord(TmdbId(7)), Question.VenuePage(listing))
+      gaps.map(_.kind.system) shouldBe Set(QuestionSystem.Model)
+    }
   }
 }

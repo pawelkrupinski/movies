@@ -8,6 +8,7 @@ import java.awt.Color
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
+import tools.ThePoint.thePoint
 
 class CityCardRendererSpec extends AnyFlatSpec with Matchers {
 
@@ -35,18 +36,22 @@ class CityCardRendererSpec extends AnyFlatSpec with Matchers {
     val bytes = OgCardRenderer.encodeCard(CityCardRenderer.render(Poznan.heading, brandOf(Poznan), Seq(solid(Color.RED))))
     (bytes(0) & 0xff, bytes(1) & 0xff) shouldBe (0xff, 0xd8)
     val decoded = ImageIO.read(new ByteArrayInputStream(bytes))
-    (decoded.getWidth, decoded.getHeight) shouldBe (1200, 630)
+    thePoint {
+      (decoded.getWidth, decoded.getHeight) shouldBe (1200, 630)
+    }
   }
 
   it should "draw the city's first film at the top right, clear of the gradient, and darken the left" in {
     val card = CityCardRenderer.render(Poznan.heading, brandOf(Poznan), Seq(solid(Color.RED), solid(Color.GREEN)))
     val (x0, y0) = CityCardRenderer.tileAt(0)
     val (x1, y1) = CityCardRenderer.tileAt(1)
-    near(rgb(card, x0 + CityCardRenderer.TileWidth - 20, y0 + 150), Color.RED, 40) shouldBe true
-    near(rgb(card, x1 + CityCardRenderer.TileWidth - 20, y1 + 150), Color.GREEN, 40) shouldBe true
-    (y1 > y0, x1 == x0) shouldBe (true, true)
-    // The left edge is the gradient's near-opaque end over the background.
-    near(rgb(card, 5, 5), new Color(0x0d, 0x0d, 0x22), 6) shouldBe true
+    thePoint {
+      near(rgb(card, x0 + CityCardRenderer.TileWidth - 20, y0 + 150), Color.RED, 40) shouldBe true
+      near(rgb(card, x1 + CityCardRenderer.TileWidth - 20, y1 + 150), Color.GREEN, 40) shouldBe true
+      (y1 > y0, x1 == x0) shouldBe (true, true)
+      // The left edge is the gradient's near-opaque end over the background.
+      near(rgb(card, 5, 5), new Color(0x0d, 0x0d, 0x22), 6) shouldBe true
+    }
   }
 
   it should "draw at most PosterCount posters and leave the rest of the card to the background" in {
@@ -55,25 +60,33 @@ class CityCardRendererSpec extends AnyFlatSpec with Matchers {
     val (x, y) = CityCardRenderer.tileAt(CityCardRenderer.PosterCount - 1)
     x should be < 0 // the last column overflows the left edge, under the darkest gradient
     val empty = CityCardRenderer.render(London.heading, brandOf(London), Nil)
-    near(rgb(empty, 1150, 300), new Color(0x0d, 0x0d, 0x22), 6) shouldBe true
-    near(rgb(card, 1150, 300), Color.BLUE, 40) shouldBe true
-    y should be >= 0
+    thePoint {
+      near(rgb(empty, 1150, 300), new Color(0x0d, 0x0d, 0x22), 6) shouldBe true
+      near(rgb(card, 1150, 300), Color.BLUE, 40) shouldBe true
+      y should be >= 0
+    }
   }
 
   it should "draw the heading it is given, so each language's heading is a different picture" in {
     val cards = Seq(Poznan, London, Madrid, Berlin).map(city => textColumn(CityCardRenderer.render(city.heading, brandOf(city), Nil)).toSeq)
-    cards.distinct should have size 4
+    thePoint {
+      cards.distinct should have size 4
+    }
   }
 
   it should "show the Filmweb pill only for a country that has Filmweb" in {
-    CityCardRenderer.samplePills(Option.when(Country.Poland.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should contain ("FW")
-    CityCardRenderer.samplePills(Option.when(Country.UnitedKingdom.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should not contain ("FW")
+    thePoint {
+      CityCardRenderer.samplePills(Option.when(Country.Poland.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should contain ("FW")
+      CityCardRenderer.samplePills(Option.when(Country.UnitedKingdom.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should not contain ("FW")
+    }
   }
 
   "City.heading" should "read in the city's own language" in {
-    Poznan.heading shouldBe "Repertuar kin w Poznaniu"
-    London.heading shouldBe "Cinema listings in London"
-    Madrid.heading shouldBe "Cartelera de cine en Madrid"
-    Berlin.heading shouldBe "Kinoprogramm in Berlin"
+    thePoint {
+      Poznan.heading shouldBe "Repertuar kin w Poznaniu"
+      London.heading shouldBe "Cinema listings in London"
+      Madrid.heading shouldBe "Cartelera de cine en Madrid"
+      Berlin.heading shouldBe "Kinoprogramm in Berlin"
+    }
   }
 }

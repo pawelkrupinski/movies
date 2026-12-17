@@ -11,6 +11,7 @@ import tools.PersistedCodecs
 import services.movies.{JavaTimeCodecs, ShowtimeCodec}
 
 import scala.util.Try
+import tools.ThePoint.thePoint
 
 /** An archived listing's showtimes go through the movies' hand-written [[ShowtimeCodec]] — a venue's
  *  listing is read back as each of its scrapes lands — and the rest of it through the macro codecs, so
@@ -48,27 +49,33 @@ class ScrapeArchiveCodecsSpec extends AnyFlatSpec with Matchers {
     s"""{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka" }, "cast": [], "director": [], "externalIds": {} }] }""")
 
   "the archive's registry" should "read and write showtimes and films with the hand-written codecs" in {
-    ScrapeArchiveCodecs.registry.get(classOf[Showtime]) shouldBe ShowtimeCodec
-    ScrapeArchiveCodecs.registry.get(classOf[ArchivedFilmDto]).getClass.getName should include("StreamingArchivedFilmCodec")
+    thePoint {
+      ScrapeArchiveCodecs.registry.get(classOf[Showtime]) shouldBe ShowtimeCodec
+      ScrapeArchiveCodecs.registry.get(classOf[ArchivedFilmDto]).getClass.getName should include("StreamingArchivedFilmCodec")
+    }
   }
 
   "an archived listing" should "read every stored shape exactly as the macro codecs read it" in {
-    rows.foreach { json =>
-      val (viaMacro, streamed) = both(json)
-      withClue(json) {
-        streamed.isSuccess shouldBe viaMacro.isSuccess
-        streamed.toOption shouldBe viaMacro.toOption
+    thePoint {
+      rows.foreach { json =>
+        val (viaMacro, streamed) = both(json)
+        withClue(json) {
+          streamed.isSuccess shouldBe viaMacro.isSuccess
+          streamed.toOption shouldBe viaMacro.toOption
+        }
       }
+      both(rows.head)._2.get.films.get.head.showtimes should have size 3
     }
-    both(rows.head)._2.get.films.get.head.showtimes should have size 3
   }
 
   it should "be written exactly as the macro codecs write it" in {
-    rows.flatMap(both(_)._1.toOption).foreach { row =>
-      def written(codec: Codec[StoredScrapeDto]) = {
-        val out = new BsonDocument(); codec.encode(new BsonDocumentWriter(out), row, EncoderContext.builder().build()); out
+    thePoint {
+      rows.flatMap(both(_)._1.toOption).foreach { row =>
+        def written(codec: Codec[StoredScrapeDto]) = {
+          val out = new BsonDocument(); codec.encode(new BsonDocumentWriter(out), row, EncoderContext.builder().build()); out
+        }
+        written(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto])) shouldBe written(macroRegistry.get(classOf[StoredScrapeDto]))
       }
-      written(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto])) shouldBe written(macroRegistry.get(classOf[StoredScrapeDto]))
     }
   }
 
@@ -87,13 +94,17 @@ class ScrapeArchiveCodecsSpec extends AnyFlatSpec with Matchers {
     read.flatMap(_.lastSuccess).map(_.films) shouldBe Some(Seq(listing))
 
     val older = s"""{ "_id": "${listing.cinema.displayName}", "scrapedAt": $at, "films": [${film()}] }"""
-    StoredScrapeDto.toDomain(both(older)._2.get).flatMap(_.lastSuccess).map(_.films.map(_.synopsisExcerpt)) shouldBe Some(Seq(None))
+    thePoint {
+      StoredScrapeDto.toDomain(both(older)._2.get).flatMap(_.lastSuccess).map(_.films.map(_.synopsisExcerpt)) shouldBe Some(Seq(None))
+    }
   }
 
   it should "read a film's booking URLs split at the film's prefix, before or after its showtimes" in {
-    services.movies.SplitBookingUrlShapes.shouldReadWhole(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto]))(fields =>
-      s"""{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka" }, "cast": [], "director": [], $fields, "externalIds": {} }] }""")(
-      _.films.get.head.showtimes)
+    thePoint {
+      services.movies.SplitBookingUrlShapes.shouldReadWhole(ScrapeArchiveCodecs.registry.get(classOf[StoredScrapeDto]))(fields =>
+        s"""{ "_id": "Helios", "films": [{ "movie": { "title": "Lalka" }, "cast": [], "director": [], $fields, "externalIds": {} }] }""")(
+        _.films.get.head.showtimes)
+    }
   }
 
   it should "write a film's booking URLs split at the prefix they share, and read them back unchanged" in {
@@ -104,9 +115,11 @@ class ScrapeArchiveCodecsSpec extends AnyFlatSpec with Matchers {
     val codec = ScrapeArchiveCodecs.registry.get(classOf[ArchivedFilmDto])
     val out   = new BsonDocument()
     codec.encode(new BsonDocumentWriter(out), film, EncoderContext.builder().build())
-    out.toJson should include(""""bookingUrlPrefix": "https://kino.example/buy?show=", "showtimes": [""")
-    out.toJson should not include(""""bookingUrl":""")
-    codec.decode(new BsonDocumentReader(out), DecoderContext.builder().build()) shouldBe film
+    thePoint {
+      out.toJson should include(""""bookingUrlPrefix": "https://kino.example/buy?show=", "showtimes": [""")
+      out.toJson should not include(""""bookingUrl":""")
+      codec.decode(new BsonDocumentReader(out), DecoderContext.builder().build()) shouldBe film
+    }
   }
 
   // The gone-page back-off reads which source a 404 came from; a marker that lost it on the way through
@@ -114,7 +127,9 @@ class ScrapeArchiveCodecsSpec extends AnyFlatSpec with Matchers {
   "a barren marker" should "keep the source it was read from through storage" in {
     val marker = BarrenAttempt(java.time.Instant.parse("2026-10-11T00:00:00Z"), ScrapeOutcome.Failed, Some("HTTP 404"),
       sourceKey = Some("flicks.us/cinema/acme"))
-    BarrenAttemptDto.from(marker).toDomain shouldBe Some(marker)
-    BarrenAttemptDto.from(marker.copy(sourceKey = None)).toDomain.flatMap(_.sourceKey) shouldBe None
+    thePoint {
+      BarrenAttemptDto.from(marker).toDomain shouldBe Some(marker)
+      BarrenAttemptDto.from(marker.copy(sourceKey = None)).toDomain.flatMap(_.sourceKey) shouldBe None
+    }
   }
 }

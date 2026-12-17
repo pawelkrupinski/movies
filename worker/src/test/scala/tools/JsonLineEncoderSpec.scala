@@ -8,6 +8,7 @@ import org.slf4j.event.KeyValuePair
 import play.api.libs.json.{JsNumber, JsObject, JsString, Json}
 
 import java.nio.charset.StandardCharsets
+import tools.ThePoint.thePoint
 
 /** What a worker log line is on stdout: ONE JSON object per line, whose fields the fleet's Vector merges into the
  *  VictoriaLogs row (`infra/nix/modules/fleet/logs.nix`, `mergeJsonBodyVrl`) — so a key-value pair a log call adds,
@@ -42,24 +43,28 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
       e.setMDCPropertyMap(java.util.Map.of("projection_id", "2026-10-13T21:24:50.290Z"))
       e
     }
-    json("message") shouldBe JsString("identity take change: lost Kino \"Muza\" | Lalka\tnew")
-    json("level") shouldBe JsString("INFO")
-    json("logger") shouldBe JsString("services.identityprojection.IdentityProjection")
-    json("kind") shouldBe JsString("lost")
-    json("tmdb_before") shouldBe JsNumber(501)
-    json("confidence") shouldBe JsNumber(0.875)
-    json("projection_id") shouldBe JsString("2026-10-13T21:24:50.290Z")
-    json("build") shouldBe JsString("0e41a4812")
+    thePoint {
+      json("message") shouldBe JsString("identity take change: lost Kino \"Muza\" | Lalka\tnew")
+      json("level") shouldBe JsString("INFO")
+      json("logger") shouldBe JsString("services.identityprojection.IdentityProjection")
+      json("kind") shouldBe JsString("lost")
+      json("tmdb_before") shouldBe JsNumber(501)
+      json("confidence") shouldBe JsNumber(0.875)
+      json("projection_id") shouldBe JsString("2026-10-13T21:24:50.290Z")
+      json("build") shouldBe JsString("0e41a4812")
+    }
   }
 
   it should "keep a thrown exception in ONE line, its stack trace a field of its own AND in the message" in {
     val json = encoded() { context => event(context, "identity projection failed", Level.WARN, new IllegalStateException("bus down\nhard")) }
     json("level") shouldBe JsString("WARN")
     val trace = json("stack_trace").as[String]
-    trace should (include("java.lang.IllegalStateException: bus down") and include("JsonLineEncoderSpec"))
-    // `message` is `_msg`, the field a bare LogsQL word searches: an exception class or a frame is found there,
-    // as it was when each trace line was a text row of its own.
-    json("message") shouldBe JsString("identity projection failed\n" + trace)
+    thePoint {
+      trace should (include("java.lang.IllegalStateException: bus down") and include("JsonLineEncoderSpec"))
+      // `message` is `_msg`, the field a bare LogsQL word searches: an exception class or a frame is found there,
+      // as it was when each trace line was a text row of its own.
+      json("message") shouldBe JsString("identity projection failed\n" + trace)
+    }
   }
 
   it should "never write an empty message, which VictoriaLogs stores as its 'missing _msg field' placeholder" in {
@@ -68,7 +73,9 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
     val nothing = encoded() { context => event(context, null) }
     nothing("message") shouldBe JsString("(empty log message)")
     val blank = encoded() { context => event(context, "   ") }
-    blank("message") shouldBe JsString("(empty log message)")
+    thePoint {
+      blank("message") shouldBe JsString("(empty log message)")
+    }
   }
 
   it should "never let a pair rename the line's own fields" in {
@@ -78,13 +85,17 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
       e.addKeyValuePair(new KeyValuePair("level", "ERROR"))
       e
     }
-    json("message") shouldBe JsString("the text")
-    json("level") shouldBe JsString("INFO")
+    thePoint {
+      json("message") shouldBe JsString("the text")
+      json("level") shouldBe JsString("INFO")
+    }
   }
 
   it should "escape control characters and keep non-ASCII text as it is" in {
     val json = encoded() { context => event(context, "Łódź \u0001 \\ end") }
-    json("message") shouldBe JsString("Łódź \u0001 \\ end")
+    thePoint {
+      json("message") shouldBe JsString("Łódź \u0001 \\ end")
+    }
   }
 
   it should "leave out a pair whose value is null" in {
@@ -93,7 +104,9 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
       e.addKeyValuePair(new KeyValuePair("runner_up", null))
       e
     }
-    json.keys should not contain "runner_up"
+    thePoint {
+      json.keys should not contain "runner_up"
+    }
   }
 
   it should "write the line's own fields, then the context's, the MDC's and the pairs', leaving out logback's own context properties" in {
@@ -104,6 +117,8 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
       e.addKeyValuePair(new KeyValuePair("kind", "lost"))
       e
     }
-    json.fields.map(_._1) shouldBe Seq("level", "logger", "thread", "message", "build", "projection_id", "kind", "stack_trace")
+    thePoint {
+      json.fields.map(_._1) shouldBe Seq("level", "logger", "thread", "message", "build", "projection_id", "kind", "stack_trace")
+    }
   }
 }

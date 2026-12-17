@@ -3,6 +3,7 @@ package services.movies
 import models.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 /** The cache's write decisions, as values over rows: no cache, no repository. */
 class CacheWritesSpec extends AnyFlatSpec with Matchers {
@@ -14,28 +15,36 @@ class CacheWritesSpec extends AnyFlatSpec with Matchers {
     MovieRecord(imdbRating = rating, data = Map(Muza -> SourceData(title = Some(title), synopsis = slot)))
 
   "heldByAnother" should "name a holder that is another film, and none for the film itself or no holder" in {
-    CacheWrites.heldByAnother(Some(other), one) shouldBe Some(other)
-    CacheWrites.heldByAnother(Some(one), one) shouldBe None
-    CacheWrites.heldByAnother(None, one) shouldBe None
+    thePoint {
+      CacheWrites.heldByAnother(Some(other), one) shouldBe Some(other)
+      CacheWrites.heldByAnother(Some(one), one) shouldBe None
+      CacheWrites.heldByAnother(None, one) shouldBe None
+    }
   }
 
   "patchable" should "need an unchanged TMDB id" in {
     val same = row(); val moved = same.copy(tmdbId = Some(TmdbId(9)))
-    CacheWrites.patchable(same, same) shouldBe true
-    CacheWrites.patchable(same, moved) shouldBe false
+    thePoint {
+      CacheWrites.patchable(same, same) shouldBe true
+      CacheWrites.patchable(same, moved) shouldBe false
+    }
   }
 
   "guarded" should "skip a write that changes nothing and narrow one that moves a slot" in {
     val prior = row(slot = Some("a"))
     SlotWrites.guarded(prior, prior) shouldBe None
     val changed = prior.copy(data = Map(Muza -> SourceData(title = Some("Slot Film"), synopsis = Some("b"))))
-    SlotWrites.guarded(prior, changed).map(d => d.after.data(Muza).synopsis) shouldBe Some(Some("b"))
+    thePoint {
+      SlotWrites.guarded(prior, changed).map(d => d.after.data(Muza).synopsis) shouldBe Some(Some("b"))
+    }
   }
 
   "slotwise" should "need cinema slots only and a row with no zero rating" in {
-    SlotWrites.slotwise(Seq(Muza), Some(row(rating = Some(7.0)))) shouldBe true
-    SlotWrites.slotwise(Seq(Muza), Some(row(rating = Some(0.0)))) shouldBe false
-    SlotWrites.slotwise(Seq(Muza), None) shouldBe true
+    thePoint {
+      SlotWrites.slotwise(Seq(Muza), Some(row(rating = Some(7.0)))) shouldBe true
+      SlotWrites.slotwise(Seq(Muza), Some(row(rating = Some(0.0)))) shouldBe false
+      SlotWrites.slotwise(Seq(Muza), None) shouldBe true
+    }
   }
 
   "slotsWritten" should "keep only the slots whose showtimes digest moved, once each" in {
@@ -43,21 +52,27 @@ class CacheWritesSpec extends AnyFlatSpec with Matchers {
     val same    = SlotWrites.slotsWritten(current, Seq(Muza, Muza))((_, held) => held.get)
     same shouldBe Map.empty
     val changed = SlotWrites.slotsWritten(current, Seq(Muza, Muza))((_, held) => held.get.copy(showtimes = Seq(DepthGuardTime.showtimes(1).last)))
-    changed.keySet shouldBe Set(Muza)
+    thePoint {
+      changed.keySet shouldBe Set(Muza)
+    }
   }
 
   "slotDiff" should "pair the prior slots with the written ones, over the same top-level fields" in {
     val prior   = row(rating = Some(7.0), slot = Some("a"))
     val written = Map(Muza -> SourceData(title = Some("Slot Film"), synopsis = Some("b")))
     val diff    = SlotWrites.slotDiff(prior, written)
-    diff.before shouldBe prior
-    diff.after shouldBe prior.copy(data = written)
+    thePoint {
+      diff.before shouldBe prior
+      diff.after shouldBe prior.copy(data = written)
+    }
   }
 
   "update" should "make nothing of a row handed back untouched, and strip a zero rating from one that is not" in {
     val shape   = new ResidentRecords(() => true, new StringPool)
     val current = row()
-    SlotWrites.update(current, current, shape) shouldBe None
-    SlotWrites.update(current, current.copy(imdbRating = Some(0.0)), shape).map(_._2.imdbRating) shouldBe Some(None)
+    thePoint {
+      SlotWrites.update(current, current, shape) shouldBe None
+      SlotWrites.update(current, current.copy(imdbRating = Some(0.0)), shape).map(_._2.imdbRating) shouldBe Some(None)
+    }
   }
 }

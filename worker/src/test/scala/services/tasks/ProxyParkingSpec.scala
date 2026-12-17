@@ -13,6 +13,7 @@ import tools.{AllBackendsFailedException, HttpStatusException, MutableClock, Pro
 import java.time.{Instant, LocalDateTime}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 /**
  * Parking by cause (2026-10-27, Decodo answering every CONNECT with 503): a venue that failed on the residential-proxy
@@ -83,11 +84,13 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     // Decodo is back. Within one probe interval the recovery check runs and releases every venue parked on it…
     rig.probe.up.set(true)
     clock.advance(java.time.Duration.ofMillis(ProxyParking.ProbeInterval.toMillis))
-    rig.policy.releaseRecoveredProxy() shouldBe 3
+    thePoint {
+      rig.policy.releaseRecoveredProxy() shouldBe 3
 
-    // …so the very next reaper tick scrapes them, and they land. The venue failing on its own is not released.
-    rig.round() should contain theSameElementsAs Seq(Multikino, Helios, KinoApollo)
-    rig.policy.parkedByCause shouldBe Map(ProxyParking.Cause.ResidentialProxyDown -> 0, ProxyParking.Cause.OwnFailures -> 1)
+      // …so the very next reaper tick scrapes them, and they land. The venue failing on its own is not released.
+      rig.round() should contain theSameElementsAs Seq(Multikino, Helios, KinoApollo)
+      rig.policy.parkedByCause shouldBe Map(ProxyParking.Cause.ResidentialProxyDown -> 0, ProxyParking.Cause.OwnFailures -> 1)
+    }
   }
 
   it should "keep its own backoff when the probe says the proxy works — then the failure is the venue's own" in {
@@ -98,8 +101,10 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     val key     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
     (1 to 3).foreach(_ => failing.failed(key, clock.instant(), Some(scala.util.Try(proxyDown()).failed.get)))
 
-    failing.parkedByCause shouldBe Map(ProxyParking.Cause.ResidentialProxyDown -> 0, ProxyParking.Cause.OwnFailures -> 1)
-    failing.releaseRecoveredProxy() shouldBe 0
+    thePoint {
+      failing.parkedByCause shouldBe Map(ProxyParking.Cause.ResidentialProxyDown -> 0, ProxyParking.Cause.OwnFailures -> 1)
+      failing.releaseRecoveredProxy() shouldBe 0
+    }
   }
 
   "the recovery check" should "not probe at all while nothing is parked on the proxy" in {
@@ -107,7 +112,9 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     val rig   = new Rig(clock, proxied = Nil, own = Seq(KinoMuza))
     (1 to 4).foreach { _ => rig.round(); clock.advanceSeconds(60) }
     (1 to 10).foreach(_ => rig.policy.releaseRecoveredProxy())
-    rig.probe.asked.get shouldBe 0
+    thePoint {
+      rig.probe.asked.get shouldBe 0
+    }
   }
 
   "parking" should "ask the probe at most once per interval, however many venues fail inside it" in {
@@ -117,8 +124,10 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     (1 to 50).foreach(i => parking.parkIfProxyDown(s"scrape|venue-$i") shouldBe true)
     probe.asked.get shouldBe 1
     clock.advance(java.time.Duration.ofMillis(ProxyParking.ProbeInterval.toMillis + 1))
-    parking.parkIfProxyDown("scrape|one-more") shouldBe true
-    probe.asked.get shouldBe 2
+    thePoint {
+      parking.parkIfProxyDown("scrape|one-more") shouldBe true
+      probe.asked.get shouldBe 2
+    }
   }
 
   "AllBackendsFailedException.legFailed" should "find a failed leg however the scraper wrapped the failure" in {
@@ -126,20 +135,24 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     val wrapped   = new RuntimeException("Cineworld scrape failed", composite)
     val retried   = new RuntimeException("gave up after 3 attempts")
     retried.addSuppressed(wrapped)
-    AllBackendsFailedException.legFailed(retried, ProxyChain.ProxyLeg) shouldBe true
-    AllBackendsFailedException.legFailed(new RuntimeException("parse error"), ProxyChain.ProxyLeg) shouldBe false
-    AllBackendsFailedException.legFailed(new AllBackendsFailedException("x", Seq("zyte", "direct")), ProxyChain.ProxyLeg) shouldBe false
+    thePoint {
+      AllBackendsFailedException.legFailed(retried, ProxyChain.ProxyLeg) shouldBe true
+      AllBackendsFailedException.legFailed(new RuntimeException("parse error"), ProxyChain.ProxyLeg) shouldBe false
+      AllBackendsFailedException.legFailed(new AllBackendsFailedException("x", Seq("zyte", "direct")), ProxyChain.ProxyLeg) shouldBe false
+    }
   }
 
   "the probe's verdict" should "be reused while younger than its age, and warn only when a probe turns it" in {
     val at = java.time.Instant.parse("2026-11-30T12:00:00Z")
-    ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(60)) shouldBe true
-    ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(301)) shouldBe false
-    ProxyParking.fresh(Some(true -> at), scala.concurrent.duration.Duration.Zero, at) shouldBe false
-    ProxyParking.fresh(None, 5.minutes, at) shouldBe false
-    ProxyParking.changed(Some(true -> at), passes = true) shouldBe None
-    ProxyParking.changed(Some(true -> at), passes = false) shouldBe Some("residential proxy probe: FAILS (was passing)")
-    ProxyParking.changed(None, passes = true) shouldBe Some("residential proxy probe: PASSES (was unknown)")
+    thePoint {
+      ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(60)) shouldBe true
+      ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(301)) shouldBe false
+      ProxyParking.fresh(Some(true -> at), scala.concurrent.duration.Duration.Zero, at) shouldBe false
+      ProxyParking.fresh(None, 5.minutes, at) shouldBe false
+      ProxyParking.changed(Some(true -> at), passes = true) shouldBe None
+      ProxyParking.changed(Some(true -> at), passes = false) shouldBe Some("residential proxy probe: FAILS (was passing)")
+      ProxyParking.changed(None, passes = true) shouldBe Some("residential proxy probe: PASSES (was unknown)")
+    }
   }
 
   "a stale verdict" should "be refreshed by ONE probe: a venue failing meanwhile is answered from the last verdict" in {
@@ -160,6 +173,8 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     asked.get shouldBe 2
 
     release.countDown()
-    refresher.get(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe false
+    thePoint {
+      refresher.get(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe false
+    }
   }
 }

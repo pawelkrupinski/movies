@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import java.nio.file.attribute.FileTime
 import java.nio.file.{Files, Path}
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 /**
  * Ageing the RECORDED responses, which nothing used to age at all.
@@ -37,10 +38,12 @@ class EnrichmentFreshnessSpec extends AnyFlatSpec with Matchers with ScratchDire
       val stale = write(root, "www.rottentomatoes.com/m/old.content", ageInDays = 9)
       val fresh = write(root, "www.rottentomatoes.com/m/new.content", ageInDays = 1)
 
-      EnrichmentFreshness.prune(root) shouldBe 1
+      thePoint {
+        EnrichmentFreshness.prune(root) shouldBe 1
 
-      Files.exists(stale) shouldBe false
-      Files.exists(fresh) shouldBe true
+        Files.exists(stale) shouldBe false
+        Files.exists(fresh) shouldBe true
+      }
     }
   }
 
@@ -51,9 +54,11 @@ class EnrichmentFreshnessSpec extends AnyFlatSpec with Matchers with ScratchDire
     withTree { root =>
       val cached = write(root, s"${FileEnrichmentCacheStore.CacheDirectoryName}/ab/cd/old.entry", ageInDays = 30)
 
-      EnrichmentFreshness.prune(root) shouldBe 0
+      thePoint {
+        EnrichmentFreshness.prune(root) shouldBe 0
 
-      Files.exists(cached) shouldBe true
+        Files.exists(cached) shouldBe true
+      }
     }
   }
 
@@ -62,16 +67,18 @@ class EnrichmentFreshnessSpec extends AnyFlatSpec with Matchers with ScratchDire
   // load the floor moves past it and the file expires, which is how this test failed
   // once in a full run and passed on its own.
   it should "expire gradually, so a tree recorded over days doesn't go cold all at once" in {
-    withTree { root =>
-      // Within half the TTL nothing expires; past the TTL everything does.
-      val fresh = Seq(1, 2)
-      val stale = Seq(6, 7, 8)
-      (fresh ++ stale).foreach(day => write(root, s"host/day-$day.json", ageInDays = day))
+    thePoint {
+      withTree { root =>
+        // Within half the TTL nothing expires; past the TTL everything does.
+        val fresh = Seq(1, 2)
+        val stale = Seq(6, 7, 8)
+        (fresh ++ stale).foreach(day => write(root, s"host/day-$day.json", ageInDays = day))
 
-      EnrichmentFreshness.prune(root) shouldBe stale.size
+        EnrichmentFreshness.prune(root) shouldBe stale.size
 
-      fresh.foreach(day => Files.exists(root.resolve(s"host/day-$day.json")) shouldBe true)
-      stale.foreach(day => Files.exists(root.resolve(s"host/day-$day.json")) shouldBe false)
+        fresh.foreach(day => Files.exists(root.resolve(s"host/day-$day.json")) shouldBe true)
+        stale.foreach(day => Files.exists(root.resolve(s"host/day-$day.json")) shouldBe false)
+      }
     }
   }
 
@@ -87,29 +94,37 @@ class EnrichmentFreshnessSpec extends AnyFlatSpec with Matchers with ScratchDire
 
       val removed = EnrichmentFreshness.prune(root)
 
-      withClue(s"$removed of ${files.size} files recorded at the same instant expired together: ") {
-        removed should be > 0
-        removed should be < files.size
+      thePoint {
+        withClue(s"$removed of ${files.size} files recorded at the same instant expired together: ") {
+          removed should be > 0
+          removed should be < files.size
+        }
       }
     }
   }
 
   it should "give a file the same lifetime on every run, so a replay stays reproducible" in {
     val path = java.nio.file.Paths.get("host/film.json")
-    EnrichmentFreshness.lifetimeOf(path) shouldBe EnrichmentFreshness.lifetimeOf(java.nio.file.Paths.get("host/film.json"))
-    EnrichmentFreshness.lifetimeOf(path) should (be >= EnrichmentFreshness.Ttl / 2 and be <= EnrichmentFreshness.Ttl)
+    thePoint {
+      EnrichmentFreshness.lifetimeOf(path) shouldBe EnrichmentFreshness.lifetimeOf(java.nio.file.Paths.get("host/film.json"))
+      EnrichmentFreshness.lifetimeOf(path) should (be >= EnrichmentFreshness.Ttl / 2 and be <= EnrichmentFreshness.Ttl)
+    }
   }
 
   it should "do nothing at all when there is no tree yet" in {
     withTree { root =>
-      EnrichmentFreshness.prune(root.resolve("never-recorded")) shouldBe 0
+      thePoint {
+        EnrichmentFreshness.prune(root.resolve("never-recorded")) shouldBe 0
+      }
     }
   }
 
   it should "hold the TTL in one place for the cache and the recorded responses alike" in {
-    EnrichmentFreshness.Ttl shouldBe 5.days
-    withClue("the verdict cache must not age at a different rate from the responses: ") {
-      FileEnrichmentCacheStore.Ttl shouldBe EnrichmentFreshness.Ttl
+    thePoint {
+      EnrichmentFreshness.Ttl shouldBe 5.days
+      withClue("the verdict cache must not age at a different rate from the responses: ") {
+        FileEnrichmentCacheStore.Ttl shouldBe EnrichmentFreshness.Ttl
+      }
     }
   }
 }

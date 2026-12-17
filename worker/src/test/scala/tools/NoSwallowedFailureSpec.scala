@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import ScalaSourceScan.{MainRoots, read, scalaFiles}
 
 import scala.util.matching.Regex
+import tools.ThePoint.thePoint
 
 /**
  * A failure is never data.
@@ -413,21 +414,25 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
 
   "Main sources" should "not answer a failed fetch, read or decode with an empty value, outside the allowlist" in {
     val offenders = found.filterNot(s => Allowed.contains(s.key))
-    withClue(s"${offenders.size} site(s) turn a failure into data. Propagate it, or give the result a way to " +
-      s"say 'unknown': read HTTP through tools.HttpRead (a ReadOutcome), a venue detail page through " +
-      s"DetailFetchOutcome.page, Mongo through tools.MongoRead / a ScanOutcome. If empty really is right here, " +
-      s"allowlist the site as (file, enclosing method, trimmed line) -> WHY — Allowlist here for HTTP/parse, " +
-      s"RepositoryReadSwallows for a Mongo read (HttpReadBacklog only shrinks):\n  " +
-      offenders.mkString("\n  ") + "\n") {
-      offenders shouldBe empty
+    thePoint {
+      withClue(s"${offenders.size} site(s) turn a failure into data. Propagate it, or give the result a way to " +
+        s"say 'unknown': read HTTP through tools.HttpRead (a ReadOutcome), a venue detail page through " +
+        s"DetailFetchOutcome.page, Mongo through tools.MongoRead / a ScanOutcome. If empty really is right here, " +
+        s"allowlist the site as (file, enclosing method, trimmed line) -> WHY — Allowlist here for HTTP/parse, " +
+        s"RepositoryReadSwallows for a Mongo read (HttpReadBacklog only shrinks):\n  " +
+        offenders.mkString("\n  ") + "\n") {
+        offenders shouldBe empty
+      }
     }
   }
 
   "The allowlist" should "name only sites that still exist" in {
     val live  = found.map(_.key).toSet
     val stale = Allowed.keySet.filterNot(live)
-    withClue(s"stale entries (the site was fixed or moved — drop or re-key them): ${stale.mkString(", ")} — ") {
-      stale shouldBe empty
+    thePoint {
+      withClue(s"stale entries (the site was fixed or moved — drop or re-key them): ${stale.mkString(", ")} — ") {
+        stale shouldBe empty
+      }
     }
   }
 
@@ -444,7 +449,9 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
         |    local
         |  }
         |}""".stripMargin
-    swallows("A.scala", src).map(_.owner) shouldBe Seq("vars", "after")
+    thePoint {
+      swallows("A.scala", src).map(_.owner) shouldBe Seq("vars", "after")
+    }
   }
 
   "The lint" should "flag both shapes, and nothing in a comment" in {
@@ -472,7 +479,9 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
         |  val p = Try(pick()).getOrElse(Option.empty[String])
         |  val q = rows match { case row => row }
         |}""".stripMargin
-    swallows("A.scala", src).map(_.line) shouldBe Seq(2, 3, 4, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21)
+    thePoint {
+      swallows("A.scala", src).map(_.line) shouldBe Seq(2, 3, 4, 8, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21)
+    }
   }
 
   "Shape 4" should "flag an awaited Mongo read answered with anything but its failure, in repository code only" in {
@@ -487,9 +496,11 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
         |  val h = MongoRead.one("row", t)(c.find(f).headOption())
         |  val i = Try(Await.result(c.find[Document](f).first().toFuture(), t)).fold(_ => None, Option(_))
         |}""".stripMargin
-    swallows("common/src/main/scala/services/A.scala", src).map(_.line) shouldBe Seq(3, 4, 5, 9)
-    // Without a collection in the file only shape 1 (the `fold` to None) is left.
-    swallows("common/src/main/scala/services/A.scala", src.replace("MongoCollection", "Store")).map(_.line) shouldBe Seq(9)
+    thePoint {
+      swallows("common/src/main/scala/services/A.scala", src).map(_.line) shouldBe Seq(3, 4, 5, 9)
+      // Without a collection in the file only shape 1 (the `fold` to None) is left.
+      swallows("common/src/main/scala/services/A.scala", src.replace("MongoCollection", "Store")).map(_.line) shouldBe Seq(9)
+    }
   }
 
   "Shape 3" should "flag a read or parse inside a swallowing Try in client code, and only there" in {
@@ -506,8 +517,10 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
         |  val i = Try(http.get(url)).getOrElse("[]")
         |  val j = Try(Integer.parseInt(s)).getOrElse(fallback)
         |}""".stripMargin
-    swallows("scrapers/src/main/scala/services/cinemas/pl/A.scala", src).map(_.line) shouldBe Seq(2, 3, 4, 7, 8, 10)
-    // Outside client code only the empty-JSON-body answer (shape 1) is flagged.
-    swallows("worker/src/main/scala/services/movies/A.scala", src).map(_.line) shouldBe Seq(10)
+    thePoint {
+      swallows("scrapers/src/main/scala/services/cinemas/pl/A.scala", src).map(_.line) shouldBe Seq(2, 3, 4, 7, 8, 10)
+      // Outside client code only the empty-JSON-body answer (shape 1) is flagged.
+      swallows("worker/src/main/scala/services/movies/A.scala", src).map(_.line) shouldBe Seq(10)
+    }
   }
 }

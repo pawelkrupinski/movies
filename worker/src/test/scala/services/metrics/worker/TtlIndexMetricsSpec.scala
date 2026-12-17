@@ -6,6 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.TtlIndexMismatches
 import tools.TtlIndexMismatchesWrites.*
+import tools.ThePoint.thePoint
 
 /**
  * A TTL index whose expiry disagrees with the code was invisible for the whole life
@@ -33,7 +34,9 @@ class TtlIndexMetricsSpec extends AnyFlatSpec with Matchers {
   }
 
   "the TTL-index gauge" should "be exported" in {
-    ExpositionSamples.value(scrape(), "kinowo_worker_ttl_index_mismatches") should not be empty
+    thePoint {
+      ExpositionSamples.value(scrape(), "kinowo_worker_ttl_index_mismatches") should not be empty
+    }
   }
 
   /** THE POINT OF A COUNT RATHER THAN A LABELLED SERIES. An alerting expression fires
@@ -42,18 +45,24 @@ class TtlIndexMetricsSpec extends AnyFlatSpec with Matchers {
    *  scrape did — the mistake `MongodNoPrimary` was written as and paged on. Zero has
    *  to be a value this metric actually publishes. */
   it should "publish ZERO when every index agrees, rather than going absent" in {
-    ExpositionSamples.value(scrape(), "kinowo_worker_ttl_index_mismatches") shouldBe Some(0.0)
+    thePoint {
+      ExpositionSamples.value(scrape(), "kinowo_worker_ttl_index_mismatches") shouldBe Some(0.0)
+    }
   }
 
   it should "count an index the reconciler could not bring into line" in {
     val mismatches = new TtlIndexMismatches
     mismatches.recordForSpec(sentinel)
-    ExpositionSamples.value(scrape(mismatches), "kinowo_worker_ttl_index_mismatches") shouldBe Some(1.0)
+    thePoint {
+      ExpositionSamples.value(scrape(mismatches), "kinowo_worker_ttl_index_mismatches") shouldBe Some(1.0)
+    }
   }
 
   it should "count only the mismatches its own process recorded" in {
     new TtlIndexMismatches().recordForSpec(sentinel)
-    ExpositionSamples.value(scrape(), "kinowo_worker_ttl_index_mismatches") shouldBe Some(0.0)
+    thePoint {
+      ExpositionSamples.value(scrape(), "kinowo_worker_ttl_index_mismatches") shouldBe Some(0.0)
+    }
   }
 
   /** THE COLLISION THIS GAUGE WOULD OTHERWISE HIDE. A worker JVM builds one wiring per
@@ -68,15 +77,19 @@ class TtlIndexMetricsSpec extends AnyFlatSpec with Matchers {
     mismatches.recordForSpec("kinowo_de.uptimeBuckets")
     ExpositionSamples.value(scrape(mismatches), "kinowo_worker_ttl_index_mismatches") shouldBe Some(2.0)
     mismatches.resolvedForSpec("kinowo_de.uptimeBuckets")
-    withClue("Germany's healthy index cleared Poland's broken one: ")(
-      ExpositionSamples.value(scrape(mismatches), "kinowo_worker_ttl_index_mismatches") shouldBe Some(1.0))
+    thePoint {
+      withClue("Germany's healthy index cleared Poland's broken one: ")(
+        ExpositionSamples.value(scrape(mismatches), "kinowo_worker_ttl_index_mismatches") shouldBe Some(1.0))
+    }
   }
 
   it should "fall back to zero once that index is reconciled, so the alert clears itself" in {
     val mismatches = new TtlIndexMismatches
     mismatches.recordForSpec(sentinel)
     mismatches.resolvedForSpec(sentinel)
-    ExpositionSamples.value(scrape(mismatches), "kinowo_worker_ttl_index_mismatches") shouldBe Some(0.0)
+    thePoint {
+      ExpositionSamples.value(scrape(mismatches), "kinowo_worker_ttl_index_mismatches") shouldBe Some(0.0)
+    }
   }
 
   it should "add no country label of its own — one reconciler serves every country in the JVM" in {
@@ -87,6 +100,8 @@ class TtlIndexMetricsSpec extends AnyFlatSpec with Matchers {
     // is what `TtlIndexUnreconciled` groups by — this asserts the metric does not invent one,
     // not that the alert has none to group by.
     val line = scrape().linesIterator.find(l => l.startsWith("kinowo_worker_ttl_index_mismatches") && !l.startsWith("#"))
-    line.getOrElse(fail("gauge not exported")) should not include "country="
+    thePoint {
+      line.getOrElse(fail("gauge not exported")) should not include "country="
+    }
   }
 }

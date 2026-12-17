@@ -11,6 +11,8 @@ import java.nio.file.Files
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
 import scala.collection.immutable.ListSet
+import tools.SpecCleanup.afterwards
+import tools.ThePoint.thePoint
 
 /** The capture's and the fill's question rounds over a host that never answers one question — the US capture of
  *  2026-10-12 (run 38281127226): Wikidata's search for "SANGGEUN PARK" timed out from the GitHub runner on every one of
@@ -42,18 +44,22 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
   "the question rounds" should "give a question its host never answers up as unreachable after its attempts, and finish" in {
     val source         = new Source
     val (store, asked) = rounds(source)
-    asked.unreachable shouldBe Set(Blackholed)
-    asked.open shouldBe empty
-    source.blackholedAsks.get shouldBe AgreementQuestionRounds.Attempts
-    asked.rounds should be < AgreementQuestionRounds.MaxRounds
-    store.wanted(FamilyAnswerStore.questionId(Answering._1, Answering._2)) shouldBe false
+    thePoint {
+      asked.unreachable shouldBe Set(Blackholed)
+      asked.open shouldBe empty
+      source.blackholedAsks.get shouldBe AgreementQuestionRounds.Attempts
+      asked.rounds should be < AgreementQuestionRounds.MaxRounds
+      store.wanted(FamilyAnswerStore.questionId(Answering._1, Answering._2)) shouldBe false
+    }
   }
 
   it should "file a question that failed fewer times than its attempts, and give none of it up" in {
     val source         = new Source(failFirst = AgreementQuestionRounds.Attempts - 1)
     val (store, asked) = rounds(source)
-    store.wanted(FamilyAnswerStore.questionId(Answering._1, Answering._2)) shouldBe false
-    asked.unreachable shouldBe Set(Blackholed)
+    thePoint {
+      store.wanted(FamilyAnswerStore.questionId(Answering._1, Answering._2)) shouldBe false
+      asked.unreachable shouldBe Set(Blackholed)
+    }
   }
 
   it should "give up every unreachable question of a family, not one per family" in {
@@ -69,9 +75,11 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
     }
     val store = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
     val asked = new AgreementQuestionRounds(store, Map(VoterFamily.Filmweb -> source), "spec").run(openOf(store, blackholed))(identity)
-    asked.unreachable shouldBe blackholed
-    asked.rounds shouldBe AgreementQuestionRounds.Attempts
-    asks.get shouldBe blackholed.size * AgreementQuestionRounds.Attempts
+    thePoint {
+      asked.unreachable shouldBe blackholed
+      asked.rounds shouldBe AgreementQuestionRounds.Attempts
+      asks.get shouldBe blackholed.size * AgreementQuestionRounds.Attempts
+    }
   }
 
   private def openOf(store: FamilyAnswerStore, questions: Set[(VoterFamily, String)]) =
@@ -101,8 +109,10 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
     val store     = new FamilyAnswerStore(new InMemoryTmdbDocuments, SpecClock.Pinned)
     val sources   = families.map(f => f -> new Held(f, inFlight, counts = _ => true, holds = _ => true)).toMap
     val asked     = new AgreementQuestionRounds(store, sources, "spec", perFamily = perFamily).run(openOf(store, questions.toSet))(identity)
-    asked.unreachable shouldBe empty
-    asked.rounds shouldBe 1
+    thePoint {
+      asked.unreachable shouldBe empty
+      asked.rounds shouldBe 1
+    }
   }
 
   it should "start a family's next question as soon as one of its window is answered, not when the slowest of a batch is" in {
@@ -115,20 +125,24 @@ class AgreementQuestionRoundsSpec extends AnyFlatSpec with Matchers with Scratch
     val source        = new Held(VoterFamily.Wiki, quickAnswered, counts = name => !isSlow(name), holds = isSlow)
     val asked         = new AgreementQuestionRounds(store, Map(VoterFamily.Wiki -> source), "spec", perFamily = 2)
       .run(openOf(store, ListSet((slow +: quick)*)))(identity)
-    asked.unreachable shouldBe empty
-    asked.rounds shouldBe 1
+    thePoint {
+      asked.unreachable shouldBe empty
+      asked.rounds shouldBe 1
+    }
   }
 
   "an unreachable question" should "be kept in the fixture beside the answers, for the replay to leave open and the next capture to ask" in {
     val capture = UnmatchedClusters.Capture(models.Country.all.head, Nil, Nil, Map.empty, Map.empty, Map.empty, Set.empty, Map.empty, Map.empty,
       unreachable = Set(Blackholed))
     val file = tempFile("unmatched", ".json.gz")
-    try {
+    afterwards(Files.deleteIfExists(file)) {
       UnmatchedClusters.write(file, capture)
       val read = UnmatchedClusters.read(file)
-      read.unreachable shouldBe Set(Blackholed)
-      read.families shouldBe empty
-      UnmatchedClusters.unasked(read, Set(Blackholed, Answering)) shouldBe Set(Answering)
-    } finally Files.deleteIfExists(file)
+      thePoint {
+        read.unreachable shouldBe Set(Blackholed)
+        read.families shouldBe empty
+        UnmatchedClusters.unasked(read, Set(Blackholed, Answering)) shouldBe Set(Answering)
+      }
+    }
   }
 }

@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
+import tools.ThePoint.thePoint
 
 /** The per-host pacing of a capture's live reads: never more at once than the host's limit, the limit halved on every
  *  429 or 503, and a share of one budget per run when runs go side by side. */
@@ -26,8 +27,10 @@ class HostPacingSpec extends AnyFlatSpec with Matchers {
     // three reads are held inside; the other five wait at the host's door until the gate opens
     Eventually.eventually(inside.get shouldBe 3)
     gate.countDown(); pool.shutdown()
-    pool.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-    peak.get shouldBe 3
+    thePoint {
+      pool.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+      peak.get shouldBe 3
+    }
   }
 
   it should "halve the host's limit on a 429 or a 503, never below one, and retry after a growing back-off" in {
@@ -41,8 +44,10 @@ class HostPacingSpec extends AnyFlatSpec with Matchers {
       val n = new AtomicInteger
       pacing("https://www.imdb.com/b") { if (n.incrementAndGet() == 1) throw throttled(429) else "ok" }
     }
-    pacing.limitOf("www.imdb.com") shouldBe 1
-    pacing.limitOf("api.themoviedb.org") shouldBe 8
+    thePoint {
+      pacing.limitOf("www.imdb.com") shouldBe 1
+      pacing.limitOf("api.themoviedb.org") shouldBe 8
+    }
   }
 
   it should "give up after its retries, and pass any other failure straight on" in {
@@ -51,8 +56,10 @@ class HostPacingSpec extends AnyFlatSpec with Matchers {
     an[HttpStatusException] should be thrownBy pacing("https://x.org/") { calls.incrementAndGet(); throw throttled(429) }
     calls.get shouldBe 3
     val once = new AtomicInteger
-    an[IllegalStateException] should be thrownBy pacing("https://y.org/") { once.incrementAndGet(); throw new IllegalStateException("boom") }
-    once.get shouldBe 1
+    thePoint {
+      an[IllegalStateException] should be thrownBy pacing("https://y.org/") { once.incrementAndGet(); throw new IllegalStateException("boom") }
+      once.get shouldBe 1
+    }
   }
 
   it should "retry a read whose connection was never made after a growing back-off, the host's limit kept" in {
@@ -68,8 +75,10 @@ class HostPacingSpec extends AnyFlatSpec with Matchers {
     slept.get shouldBe 100 + 200
     pacing.limitOf("api.themoviedb.org") shouldBe 4
     val tries = new AtomicInteger
-    a[java.net.ConnectException] should be thrownBy pacing("https://api.themoviedb.org/3/x") { tries.incrementAndGet(); throw new java.net.ConnectException() }
-    tries.get shouldBe 7
+    thePoint {
+      a[java.net.ConnectException] should be thrownBy pacing("https://api.themoviedb.org/3/x") { tries.incrementAndGet(); throw new java.net.ConnectException() }
+      tries.get shouldBe 7
+    }
   }
 
   it should "fail a timed-out read at once, without the 429/503 retry, and free its slot" in {
@@ -84,13 +93,17 @@ class HostPacingSpec extends AnyFlatSpec with Matchers {
     pacing.limitOf("caching.graphql.imdb.com") shouldBe 1
     // The host's one slot is free again: a read on another thread gets in rather than waiting forever.
     val next = java.util.concurrent.CompletableFuture.supplyAsync(() => pacing("https://caching.graphql.imdb.com/")("ok"))
-    next.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe "ok"
+    thePoint {
+      next.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe "ok"
+    }
   }
 
   "Runs side by side" should "split one host budget between them, each keeping at least one" in {
-    HostPacing.share(4, runs = 1) shouldBe 4
-    HostPacing.share(4, runs = 2) shouldBe 2
-    HostPacing.share(4, runs = 3) shouldBe 1
-    HostPacing.share(4, runs = 8) shouldBe 1
+    thePoint {
+      HostPacing.share(4, runs = 1) shouldBe 4
+      HostPacing.share(4, runs = 2) shouldBe 2
+      HostPacing.share(4, runs = 3) shouldBe 1
+      HostPacing.share(4, runs = 8) shouldBe 1
+    }
   }
 }

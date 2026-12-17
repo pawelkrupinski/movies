@@ -5,6 +5,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.net.{HttpURLConnection, InetSocketAddress, URI}
+import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 /**
  * `/health` is up before the wiring is, so it must answer "alive" while the process
@@ -25,19 +27,25 @@ class HealthEndpointSpec extends AnyFlatSpec with Matchers {
   }
 
   "/health" should "answer alive while the process is still booting" in {
-    status(new BootLiveness) shouldBe 200
+    thePoint {
+      status(new BootLiveness) shouldBe 200
+    }
   }
 
   it should "report the real probe once it has been handed one" in {
     val liveness = new BootLiveness
     liveness.becomes(() => false)
-    status(liveness) shouldBe 503
+    thePoint {
+      status(liveness) shouldBe 503
+    }
   }
 
   "A boot's liveness" should "not be swapped by another boot's" in {
     val wedged = new BootLiveness
     wedged.becomes(() => false)
-    new BootLiveness().isAlive shouldBe true
+    thePoint {
+      new BootLiveness().isAlive shouldBe true
+    }
   }
 
   private def readyStatus(readiness: BootReadiness): Int = {
@@ -59,7 +67,9 @@ class HealthEndpointSpec extends AnyFlatSpec with Matchers {
     readiness.becomes(() => settled)
     readyStatus(readiness) shouldBe 503
     settled = true
-    readyStatus(readiness) shouldBe 200
+    thePoint {
+      readyStatus(readiness) shouldBe 200
+    }
   }
 
   it should "answer ready once its cap has passed, settled or not, so a stuck step cannot hold every rollout" in {
@@ -68,7 +78,9 @@ class HealthEndpointSpec extends AnyFlatSpec with Matchers {
     readiness.becomes(() => false)
     readyStatus(readiness) shouldBe 503
     now = scala.concurrent.duration.Duration(8, "minutes").toNanos
-    readyStatus(readiness) shouldBe 200
+    thePoint {
+      readyStatus(readiness) shouldBe 200
+    }
   }
 
   // The health server's dispatcher is no daemon: a boot step failing outside the guard (the shared
@@ -86,15 +98,20 @@ class HealthEndpointSpec extends AnyFlatSpec with Matchers {
         throw new LinkageError("stale class")
       }
     }
-    exited.code shouldBe 1
-    cleanedUp shouldBe true
-    an[java.io.IOException] should be thrownBy
-      URI.create(s"http://127.0.0.1:$port/health").toURL.openConnection().asInstanceOf[HttpURLConnection].getResponseCode
+    thePoint {
+      exited.code shouldBe 1
+      cleanedUp shouldBe true
+      an[java.io.IOException] should be thrownBy
+        URI.create(s"http://127.0.0.1:$port/health").toURL.openConnection().asInstanceOf[HttpURLConnection].getResponseCode
+    }
   }
 
   it should "hand back what the boot built when nothing failed" in {
     val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
-    try WorkerMain.bootedOrExited(server, exit = _ => fail("exited"))(42) shouldBe 42
-    finally server.stop(0)
+    afterwards(server.stop(0)) {
+      thePoint {
+        WorkerMain.bootedOrExited(server, exit = _ => fail("exited"))(42) shouldBe 42
+      }
+    }
   }
 }

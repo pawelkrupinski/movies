@@ -12,6 +12,7 @@ import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration.*
 import scala.util.Random
 import models.EnqueueResult
+import tools.ThePoint.thePoint
 
 /**
  * The sample-then-re-check scaffolding both runtime-invariant audits run on. What it must get
@@ -91,9 +92,11 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
   }
 
   "the re-check's enqueue" should "be noted as joined, refused while running, or as the queue answered" in {
-    RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = true) shouldBe "joined the waiting re-check"
-    RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = false) shouldBe "NOT queued: the re-check is running"
-    RecheckedAudit.queuedNote(EnqueueResult.Added, joined = false) shouldBe "Added"
-    RecheckedAudit.suspectsOf(Seq(CardId("a") -> Nil, CardId("b") -> Seq("title differs"))) shouldBe Seq(CardId("b"))
+    thePoint {
+      RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = true) shouldBe "joined the waiting re-check"
+      RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = false) shouldBe "NOT queued: the re-check is running"
+      RecheckedAudit.queuedNote(EnqueueResult.Added, joined = false) shouldBe "Added"
+      RecheckedAudit.suspectsOf(Seq(CardId("a") -> Nil, CardId("b") -> Seq("title differs"))) shouldBe Seq(CardId("b"))
+    }
   }
 }
