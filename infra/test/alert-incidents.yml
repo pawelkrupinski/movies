@@ -903,8 +903,8 @@ incidents:
       18:00Z snapshot's end; run 48780574473 (12-11 12:15Z) still found the 10, and runs 48911485428 (12-12 01:14Z)
       and 48974102537 (12-12 12:27Z) 12, and runs 49046584787 (12-13 00:36Z) and 49096904516 (12-13 10:12Z) 16, and
       runs 49185933649 (12-14 00:34Z) 13 and 49270162651 (12-14 10:56Z) 7, so it fired to the 12-14 20:00Z
-      snapshot's end, and on that last reading (no newer recording) to the 12-15 20:00Z one's, this end: set the end to
-      the recovery.
+      snapshot's end, and on that last reading (no newer recording) to the 12-15 20:00Z one's, this end. What is left
+      since is no move between sources: identity-uk-stage-takes-unserved-2026-12-15.
     source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57); ALERTS{alertname=~"IdentityIncrementalDrift|IdentitySuspectTakesRising",country="uk"} 12-05T20:11Z..12-06T18:00Z; live-drift-uk.tsv of Identity live drift run 47606934876 (12-06 04:11Z) (Alert backtest #61); ALERTS{alertname="IdentityFilmListingsLost",country="uk"} 12-06T19:01Z..12-07T06:25Z (builds 17b6e9f7dd, 33a4fc0cc3), ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-06T18:11Z..12-07T20:00Z; live-drift-uk.tsv of Identity live drift runs 47749534182 (12-07 04:28Z, 625 rows) and 47953410478 (12-08 00:24Z, 12 rows) (Alert backtest #65); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-08T01:41Z..12-08T20:00Z; live-drift-uk.tsv of run 48203417696 (12-09 01:16Z, 361 rows) (Alert backtest #69); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-09T01:44Z..12-09T20:00Z; run 48255387028 (12-09 07:50Z) compared the same recording (12-08 23:49Z), the same rows (Alert backtest #72); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-10T01:41Z..12-10T18:00Z; runs 48478334958 (12-10 05:16Z) and 48535751531 (12-10 11:28Z) compared the 12-08 23:49Z recording again (361 rows), runs 48683801732 (recording 12-10 20:25Z, 10 rows) and 48702601387 (12-11 02:02Z, 10 rows) (Alert backtest #81); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-10T18:11Z..12-11T20:00Z; run 48780574473 (12-11 12:15Z), 10 rows (Alert backtest #83); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-11T20:11Z..12-12T20:00Z; runs 48911485428 (12-12 01:14Z) and 48974102537 (12-12 12:27Z), 12 rows each (Alert backtest #87); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-12T20:11Z..12-13T18:00Z; runs 49046584787 (12-13 00:36Z) and 49096904516 (12-13 10:12Z), 16 rows each (Alert backtest #91); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-13T18:11Z..12-14T20:00Z; live-drift-uk.tsv of runs 49185933649 (12-14 00:34Z, 13 rows) and 49270162651 (12-14 10:56Z, 7 rows: 6 gained, 1 lost) (Alert backtest #97); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-14T20:11Z..12-15T20:00Z, the 12-14T10:56Z reading: no scrape recording succeeded after 49180713205 (12-13T23:46Z), so nothing newer was compared (Alert backtest #101)
     start: 2026-12-03T20:10:00Z
     end: 2026-12-15T20:00:00Z
@@ -924,12 +924,12 @@ incidents:
       to the 12-10 18:00Z snapshot's end; the 12-11 01:00Z recording was compared again at 12:15Z (22 rows), and the
       12-12 checks (01:14Z, 12:27Z) found 26 and 27 pl rows and the 12-13 checks (00:36Z, 10:12Z) 24 each, the
       12-14 ones (00:34Z, 10:56Z) 20 and 15, so it still fired at the 12-14 20:00Z snapshot's end, and on that last reading
-      (no newer recording) at the 12-15 20:00Z one's, this end: set the end to the recovery. The Szpony rows were the check's own fault, not prod's: the whole resolve's stage waited on an IMDb
+      (no newer recording) until run 106 compared the first newer recording at 12-16 02:46Z and found no pl row, this end. The Szpony rows were the check's own fault, not prod's: the whole resolve's stage waited on an IMDb
       find the recording does not hold and served no film meanwhile (IdentityDrift.WholeTakes.waiting leaves such a
       listing unsettled from this commit on).
-    source: ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-05T00:45Z..12-06T18:00Z; live-drift-pl.tsv of Identity live drift runs 47587118941 (12-06 00:19Z), 47606934876 (12-06 04:11Z) and 47749534182 (12-07 04:28Z), 10 "lost" rows each, liveFilm tmdb:27766, wholeFilm none (Alert backtest #61); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-06T18:11Z..12-07T20:00Z; live-drift-pl.tsv of run 47953410478 (12-08 00:24Z): the same 10 lost rows + 4 Bing gained + Kino Lot "Maiden" lost, 15 rows (Alert backtest #65); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-08T01:41Z..12-08T20:00Z; live-drift-pl.tsv of run 48203417696 (12-09 01:16Z, 21 rows) (Alert backtest #69); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-09T01:44Z..12-09T20:00Z; run 48255387028 (12-09 07:50Z) compared the same recording (12-08 23:49Z), the same rows (Alert backtest #72); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-10T01:41Z..12-10T18:00Z; runs 48478334958 (12-10 05:16Z) and 48535751531 (12-10 11:28Z) compared the 12-08 23:49Z recording again (21 rows), runs 48683801732 (recording 12-10 20:07Z, 27 rows) and 48702601387 (12-11 01:00Z, 22 rows) (Alert backtest #81); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-10T18:11Z..12-11T20:00Z; run 48780574473 (12-11 12:15Z) compared the 12-11 01:00Z recording again, 22 rows (Alert backtest #83); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-11T20:11Z..12-12T20:00Z; runs 48911485428 (12-12 01:14Z, 26 rows) and 48974102537 (12-12 12:27Z, 27 rows) (Alert backtest #87); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-12T20:11Z..12-13T18:00Z; runs 49046584787 (12-13 00:36Z) and 49096904516 (12-13 10:12Z), 24 rows each (Alert backtest #91); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-13T18:11Z..12-14T20:00Z; live-drift-pl.tsv of runs 49185933649 (12-14 00:34Z, 20 rows) and 49270162651 (12-14 10:56Z, 15 rows: 9 of them Szpony) (Alert backtest #97); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-14T20:11Z..12-15T20:00Z, the 12-14T10:56Z reading: no scrape recording succeeded after 49180713205 (12-13T23:46Z), so nothing newer was compared (Alert backtest #101)
+    source: ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-05T00:45Z..12-06T18:00Z; live-drift-pl.tsv of Identity live drift runs 47587118941 (12-06 00:19Z), 47606934876 (12-06 04:11Z) and 47749534182 (12-07 04:28Z), 10 "lost" rows each, liveFilm tmdb:27766, wholeFilm none (Alert backtest #61); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-06T18:11Z..12-07T20:00Z; live-drift-pl.tsv of run 47953410478 (12-08 00:24Z): the same 10 lost rows + 4 Bing gained + Kino Lot "Maiden" lost, 15 rows (Alert backtest #65); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-08T01:41Z..12-08T20:00Z; live-drift-pl.tsv of run 48203417696 (12-09 01:16Z, 21 rows) (Alert backtest #69); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-09T01:44Z..12-09T20:00Z; run 48255387028 (12-09 07:50Z) compared the same recording (12-08 23:49Z), the same rows (Alert backtest #72); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-10T01:41Z..12-10T18:00Z; runs 48478334958 (12-10 05:16Z) and 48535751531 (12-10 11:28Z) compared the 12-08 23:49Z recording again (21 rows), runs 48683801732 (recording 12-10 20:07Z, 27 rows) and 48702601387 (12-11 01:00Z, 22 rows) (Alert backtest #81); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-10T18:11Z..12-11T20:00Z; run 48780574473 (12-11 12:15Z) compared the 12-11 01:00Z recording again, 22 rows (Alert backtest #83); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-11T20:11Z..12-12T20:00Z; runs 48911485428 (12-12 01:14Z, 26 rows) and 48974102537 (12-12 12:27Z, 27 rows) (Alert backtest #87); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-12T20:11Z..12-13T18:00Z; runs 49046584787 (12-13 00:36Z) and 49096904516 (12-13 10:12Z), 24 rows each (Alert backtest #91); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-13T18:11Z..12-14T20:00Z; live-drift-pl.tsv of runs 49185933649 (12-14 00:34Z, 20 rows) and 49270162651 (12-14 10:56Z, 15 rows: 9 of them Szpony) (Alert backtest #97); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-14T20:11Z..12-15T20:00Z, the 12-14T10:56Z reading: no scrape recording succeeded after 49180713205 (12-13T23:46Z), so nothing newer was compared (Alert backtest #101); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-15T20:11Z..12-16T02:46Z; live-drift-pl.tsv of run 49716014249 (12-16 04:10Z): 0 rows (Alert backtest #105)
     start: 2026-12-05T00:45:00Z
-    end: 2026-12-15T20:00:00Z
+    end: 2026-12-16T02:46:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
 
@@ -1075,11 +1075,11 @@ incidents:
     description: >-
       From 12-09 23:25Z the us worker's copied-feed check found "Oasis Cinema 9 Nogales" listing all its showtimes
       through "Chisholm Trail Newton"'s own booking sessions (8 of 8, later 7 of 7; on some scrapes the other way
-      round): one venue's feed filed under a second venue's name. Still so at the 12-15 20:00Z snapshot's end, this
-      end: set the end to the fix.
-    source: worker-us WARN lines "copied feed (us)", Oasis Cinema 9 Nogales listing 8 of its 8 listings through Chisholm Trail Newton's own booking sessions, 12-09T23:25Z..12-12T05:04Z (VictoriaLogs); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-10T03:06Z..12-11T20:00Z (Alert backtest #83); 16 more such WARN lines 12-12T00:50Z..19:03Z, ALERTS{alertname="DuplicateVenueListing",country="us"} 12-11T20:11Z..12-12T20:00Z (Alert backtest #87); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-12T20:11Z..12-13T18:00Z, the same one episode since 12-10T03:06Z (Alert backtest #91); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-13T18:11Z..12-14T20:00Z, still firing 12-15T12:00Z (Alert backtest #97); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-14T20:11Z..12-15T20:00Z (Alert backtest #101)
+      round): one venue's feed filed under a second venue's name. Still so at the 12-17 13:31Z scrape, this end; the
+      commit recording this reads Oasis off its own site (oasiscinema9.com): set the end to its deploy.
+    source: worker-us WARN lines "copied feed (us)", Oasis Cinema 9 Nogales listing 8 of its 8 listings through Chisholm Trail Newton's own booking sessions, 12-09T23:25Z..12-12T05:04Z (VictoriaLogs); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-10T03:06Z..12-11T20:00Z (Alert backtest #83); 16 more such WARN lines 12-12T00:50Z..19:03Z, ALERTS{alertname="DuplicateVenueListing",country="us"} 12-11T20:11Z..12-12T20:00Z (Alert backtest #87); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-12T20:11Z..12-13T18:00Z, the same one episode since 12-10T03:06Z (Alert backtest #91); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-13T18:11Z..12-14T20:00Z, still firing 12-15T12:00Z (Alert backtest #97); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-14T20:11Z..12-15T20:00Z (Alert backtest #101); ALERTS{alertname="DuplicateVenueListing",country="us"} 12-15T20:11Z..12-16T20:00Z; cinema_scrapes "Oasis Cinema 9 Nogales" of 12-17T13:31Z, every showtime on tickets.chisholmtrail8.com (us prod mirror) (Alert backtest #105)
     start: 2026-12-09T23:25:00Z
-    end: 2026-12-15T20:00:00Z
+    end: 2026-12-17T13:31:00Z
     grace: 10m
     expect_firing: [DuplicateVenueListing]
 
@@ -1210,11 +1210,87 @@ incidents:
 
   - id: pl-bilety24-5xx-2026-12-15
     description: >-
-      The bilety24.pl ticket platform failed from ~19:10Z on 12-15: kino-apollo, kino-piast, kinoteatrrialto and
-      www.bilety24.pl, and Kino Rialto's own site beside them, answered 5xx, 247 ERROR lines by the 20:00Z snapshot's end,
-      this end: set the end to the recovery.
-    source: increase(kinowo_worker_source_http_total{outcome="http_5xx"}) kino-apollo.bilety24.pl 56, kino-piast.bilety24.pl 26, www.kinorialto.poznan.pl 19, www.bilety24.pl 16, 12-15T18:19Z..20:00Z; kinowo_worker_log_events_total{country="pl",level="error"} 24-81 per 10 min from 19:20Z; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-15T19:49Z..20:00Z (Alert backtest #101)
-    start: 2026-12-15T19:10:00Z
-    end: 2026-12-15T20:00:00Z
+      A day of pl ticket sites failing, each scrape round that ran out of retries logging ERROR. kdk.krapkowice.pl
+      answered 5xx in the morning (70 lines by 09:39Z), then the bilety24.pl platform failed twice: www.bilety24.pl 5xx
+      and its venue hosts timing out 12:30Z..17:10Z (851 lines), and from ~19:10Z kino-apollo, kino-piast, dcf,
+      kinoteatrrialto and Kino Rialto's own site beside them, 5xx until 22:05Z (511 lines), the end.
+    source: increase(kinowo_worker_source_http_total{outcome="http_5xx"}) kino-apollo.bilety24.pl 56, kino-piast.bilety24.pl 26, www.kinorialto.poznan.pl 19, www.bilety24.pl 16, 12-15T18:19Z..20:00Z; kinowo_worker_log_events_total{country="pl",level="error"} 24-81 per 10 min from 19:20Z; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-15T19:49Z..20:00Z (Alert backtest #101); kdk.krapkowice.pl http_5xx 45 over 07:33Z..09:39Z, www.bilety24.pl http_5xx 72 over 11:29Z..17:10Z, kino-apollo 72 / www.kinorialto.poznan.pl 73 / dcf 35 over 18:41Z..22:05Z; ALERTS{alertname="WorkerErrorLogRate",country="pl"} 12-15T09:03Z..09:39Z, 12:59Z..17:10Z, 20:11Z..22:05Z (Alert backtest #105)
+    start: 2026-12-15T07:33:00Z
+    end: 2026-12-15T22:05:00Z
     grace: 10m
     expect_firing: [WorkerErrorLogRate]
+
+  - id: identity-uk-stage-takes-unserved-2026-12-15
+    description: >-
+      The uk live drift check keeps finding the same few listings whose film the agreement stage takes on prod's own
+      filed answers while prod serves none: "Götterdämmerung" at Haverhill and Woodbridge (tmdb 178062, Agreed), "Jekyll &
+      Hyde + Live Score" at Storyhouse Chester (48747, Agreed) and "Reel Rock 20" at Falmouth and Tyneside (1806478,
+      Poster), with Kinema in the Woods' "Virginia Woolf" the other way round; 6 rows on 12-16, 8 on 12-17 with "An Eye
+      for an Eye" at two venues (Poster). IdentityIncrementalDrift reads the last check for 26 h, so it fires from night to
+      night. A live-state bug, open: this end is the last check read, set it to the fix.
+    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105)
+    start: 2026-12-15T20:00:00Z
+    end: 2026-12-17T03:27:00Z
+    grace: 10m
+    expect_firing: [IdentityIncrementalDrift]
+
+  - id: identity-pl-rieu-lost-on-biletyna-runtime-2026-12-15
+    description: >-
+      pl "André Rieu. Pada śnieg!" (tmdb 1707785) left its 12 listings at 12-15 20:57Z and came back at 21:57Z, and its 22
+      at 12-16 23:57Z and 12-17 06:57Z, an hour each time: two Biletyna venues' listings stated a running time (180, 170) only in
+      the scrape read off their own place page, the national feed being re-read, and the take fell with it. The commit
+      recording this reads no running time there. 22 of the 23 pl rows of the 12-17 live drift check are the same film.
+    source: identity_history kind:take tmdb 1707785 lost / gained 12-15T20:57Z / 21:57Z (build 36d7a2f10c), 12-16T23:57Z / 12-17T00:57Z (597fa0cfc9), 12-17T06:57Z / 07:57Z (d31d41b78a), and kind:listing of Teatr Elektryczny and Koneckie Centrum Kultury at the same seconds, runtime absent -> 180 / 170 -> absent (pl prod mirror); live-drift-pl.tsv of run 49967736086; ALERTS{alertname="IdentityFilmListingsLost",country="pl"} 12-15T21:14Z..21:58Z (Alert backtest #105)
+    start: 2026-12-15T20:57:00Z
+    end: 2026-12-17T07:57:00Z
+    grace: 10m
+    expect_firing: [IdentityFilmListingsLost]
+
+  - id: identity-de-legend-lost-2026-12-16
+    description: >-
+      de "Legend" lost its film (tmdb 276907, the 2015 one, judged right) from 69 listings at once at 12-16 06:53Z, and prod still
+      serves them none on 12-17: the model keeps the 72 bare "Legend" listings apart from the "Best of Cinema" ones that hold
+      the film (apart:kept-overruled-apart), the stage then agrees on 11976 (Ridley Scott's, the Cineamo feed's link), and the
+      judgement calling that wrong withdraws it. kinowo_identity_film_net_lost names it for its six hours. A slice of the
+      listing, which holds no kept listings, takes 276907. Open.
+    source: identity_history kind:take tmdb_before 276907, 69 lost at 12-16T06:53:52Z, build 7dfa396ad2, decided_by withdrawal:judged-wrong, none gained since (de prod mirror, 12-17T13Z); scripts/identity-slice de --key 'Admiral Filmpalast Nürnberg|Legend' --prod-mirror; ALERTS{alertname="IdentityFilmListingsLost",country="de"} 12-16T07:15Z..12:59Z (Alert backtest #105)
+    start: 2026-12-16T06:53:00Z
+    end: 2026-12-16T12:59:00Z
+    grace: 10m
+    expect_firing: [IdentityFilmListingsLost]
+
+  - id: identity-suspect-takes-uk-de-2026-12-15
+    description: >-
+      Two slow rises of the suspect takes past the rule's ten a day: uk's "fragment" signal stood at 56 instead of 46 twice over
+      the night of 12-15 (21:30Z..23:00Z, 23:30Z..01:45Z) with no take of ten listings changing, and de's grew from 80 to 92 over
+      the day before 12-16 08:00Z, a listing or two at a time (fragment 50 to 56, runtime 2 to 7). Which listings is not
+      known: the gauge names none, and no film's take moved with them.
+    source: kinowo_worker_identity_suspect_takes by signal, uk and de, 12-14T18:00Z..12-16T20:00Z; identity_history kind:take of uk 12-15T21:00Z..12-16T01:00Z, one gained (uk prod mirror); ALERTS{alertname="IdentitySuspectTakesRising"} uk 12-15T23:16Z..12-16T00:15Z, de 12-16T06:39Z..08:43Z (Alert backtest #105)
+    start: 2026-12-15T21:30:00Z
+    end: 2026-12-16T08:43:00Z
+    grace: 10m
+    expect_firing: [IdentitySuspectTakesRising]
+
+  - id: k3s-worker-1-reboot-2026-12-15
+    description: >-
+      k3s-worker-1 rebooted at 12-15 15:12Z for the reboots owed since 12-10, mongo-1 before it at 14:51Z. From 15:08Z every
+      worker's requests failed at once (TMDB, IMDb, Metacritic and the cinemas' sites, connection errors) until the pods came
+      back at 15:15Z..15:20Z: 40 to 52 ERROR lines a country, which the hour's rate held until 15:51Z.
+    source: changes(node_boot_time_seconds) k3s-worker-1 12-15T15:13Z, mongo-1 14:52Z; kube_pod_container_info, every worker pod replaced on the same image; kinowo_worker_http_total{country="de",outcome="connection_error"} 52 over 14:00Z..16:00Z; ALERTS{alertname="WorkerErrorLogRate"} de 12-15T15:08Z..15:36Z, uk ..15:47Z, us 15:09Z..15:51Z (Alert backtest #105)
+    start: 2026-12-15T15:08:00Z
+    end: 2026-12-15T15:51:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: de-imdb-id-tasks-exhausted-on-letterboxd-403-2026-12-15
+    description: >-
+      Letterboxd answered the IMDb-id ladder's /tmdb/ lookups 403 from 12-14 22Z, so a film no source names an id for failed
+      instead of ending as "no match", and its ResolveImdbId task ran out of its attempts: up to 8 of them in twelve hours in
+      de. 3fb999ae56 (deployed 12-15 15:56Z) took the rung out; the last failures were at 12-16 06:00Z and the last exhaustion before
+      02:00Z. What failed the tasks still retrying after that deploy was not read (no Letterboxd 403 is among them). The
+      alert held to 12:20Z, its 12-hour increase and keep_firing_for running out.
+    source: increase(kinowo_worker_http_total{country="de",service="letterboxd",outcome="http_403"}) 13-32 per 2 h to 12-15T16:00Z, none after; increase(kinowo_worker_tasks_finished_total{country="de",task_type="ResolveImdbId",outcome="exhausted"}[12h]) 5 at 12-15T14:00Z, 8 at 12-16T00:00Z, 1 at 12:00Z; commit 3fb999ae56; ALERTS{alertname="WorkerTaskTypeExhaustingRepeatedly",country="de"} replayed 12-15T23:46Z..12-16T12:20Z (Alert backtest #105)
+    start: 2026-12-15T04:00:00Z
+    end: 2026-12-16T06:20:00Z
+    grace: 6h
+    expect_firing: [WorkerTaskTypeExhaustingRepeatedly]
