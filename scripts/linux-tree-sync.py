@@ -20,13 +20,13 @@ import shutil
 import stat
 import subprocess
 import sys
-from typing import Callable, Dict, List, Set
+from typing import Callable, Dict, List, Sequence, Set
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from linux_tree_sync_values import Copy, Parent, Removal, copy_of, parent_of, removal_of  # noqa: E402
 
 
-def checkout_paths(root):
+def checkout_paths(root: str) -> Set[str]:
     listed = subprocess.run(["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                             capture_output=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
     if listed.returncode != 0:
@@ -95,7 +95,7 @@ PARENTS: Dict[Parent, Callable[[str], None]] = {Parent.KEEP: lambda _parent: Non
 REMOVALS: Dict[Removal, Callable[[str], None]] = {Removal.TREE: shutil.rmtree, Removal.ENTRY: os.unlink, Removal.NONE: lambda _path: None}
 
 
-def prune(dest, keep):
+def prune(dest: str, keep: Set[str]) -> int:
     """Every path under DEST the checkout lacks removed, then the directories left empty (DEST/.git kept)."""
     removed = 0
     for directory, subdirectories, names in os.walk(dest, topdown=False):
@@ -147,7 +147,7 @@ def drop_git_dir(git_target: str) -> None:
         shutil.rmtree(git_target)
 
 
-def main(argv):
+def main(argv: Sequence[str]) -> None:
     if len(argv) != 3:
         sys.exit("usage: linux-tree-sync.py <checkout> <dest>")
     root, dest = os.path.abspath(argv[1]), os.path.abspath(argv[2])
