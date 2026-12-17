@@ -10,12 +10,11 @@ each keys its own directory and says its own errors.
 from __future__ import annotations
 
 import os
-import shutil
 import sys
-import tempfile
 from typing import Mapping, Sequence
 
 import tool_process
+from seams.tool_files import Files
 
 
 class NpmFailed(Exception):
@@ -33,23 +32,19 @@ def cache_root(env: Mapping[str, str]) -> str:
 
 
 def npm_ci(sources: str, manifests: Sequence[str], installed: str, *, capture: bool, runner: tool_process.Runner,
-           env: Mapping[str, str]) -> None:
+           env: Mapping[str, str], files: Files) -> None:
     """`npm ci` of `sources`' `manifests` into a directory beside `installed`, renamed into place. `capture`: npm's
     output kept for NpmFailed; otherwise all of it goes to this process's stderr, as it runs. The `runner` runs npm, in
-    `env` (the caller's composition root hands both)."""
-    os.makedirs(os.path.dirname(installed), exist_ok=True)
-    build = tempfile.mkdtemp(prefix=os.path.basename(installed) + ".build.", dir=os.path.dirname(installed))
+    `env` and the files through `files` (the caller's composition root hands them)."""
+    build = files.new_directory(os.path.dirname(installed), os.path.basename(installed) + ".build.")
     try:
         for name in manifests:
-            shutil.copy(os.path.join(sources, name), build)
+            files.copy_file(os.path.join(sources, name), os.path.join(build, name))
         sys.stderr.flush()
         done = runner.capture(tool_process.Command(["npm", "ci", "--no-audit", "--no-fund", "--silent"], env, cwd=build,
                                                    stderr_through=not capture))
         if done.code != 0:
             raise NpmFailed(build, (done.stderr or "").strip()[-400:])
-        try:
-            os.rename(build, installed)
-        except OSError:
-            pass  # another install won the rename
+        files.rename(build, installed)  # False: another install won the rename
     finally:
-        shutil.rmtree(build, ignore_errors=True)
+        files.remove_tree(build)

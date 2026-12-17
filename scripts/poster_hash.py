@@ -12,7 +12,7 @@ This module runs the same vips command and the same arithmetic (numpy), so a has
 import os
 import struct
 import sys
-from typing import Mapping, Optional
+from typing import Any, Mapping, Optional
 
 import numpy as np
 
@@ -25,7 +25,7 @@ Side, Low = 32, 8
 Background = (0x14, 0x17, 0x1F)  # OgCardRenderer.Bg: what a transparent poster is composited over
 
 
-def _basis():
+def _basis() -> "np.ndarray[Any, Any]":
     k = np.arange(Side)[:, None]
     i = np.arange(Side)[None, :]
     c = np.cos(np.pi * k * (2 * i + 1) / (2.0 * Side)) * np.sqrt(2.0 / Side)
@@ -36,7 +36,7 @@ def _basis():
 Basis = _basis()
 
 
-def _spans(n):
+def _spans(n: int) -> "np.ndarray[Any, Any]":
     """The area-average matrix taking `n` samples to Side: each target cell the mean of the source span it covers."""
     weights = np.zeros((Side, n))
     for t in range(Side):
@@ -46,7 +46,7 @@ def _spans(n):
     return weights / weights.sum(1, keepdims=True)
 
 
-def of_grey(grey):
+def of_grey(grey: "np.ndarray[Any, Any]") -> int:
     """The hash of a grey image (h x w floats): production's `PosterHash.of` after its luma step."""
     h, w = grey.shape
     if w > h:  # a landscape image centre-cut to a 2:3 portrait (a slot never is one; kept for parity)
@@ -59,7 +59,7 @@ def of_grey(grey):
     return int(sum(1 << i for i, v in enumerate(low) if v > median))
 
 
-def parse_vips(data: bytes):
+def parse_vips(data: bytes) -> "np.ndarray[Any, Any]":
     """The pixels of a vips native (.v) file's bytes as an h x w x bands uint8/uint16 array."""
     endian = "<" if data[:4] == b"\xb6\xa6\xf2\x08" else ">"
     width, height, bands, _, band_format = struct.unpack(endian + "5i", data[4:24])
@@ -71,7 +71,7 @@ def parse_vips(data: bytes):
     return pixels.reshape(height, width, bands)
 
 
-def slot_rgb(pixels):
+def slot_rgb(pixels: "np.ndarray[Any, Any]") -> "np.ndarray[Any, Any]":
     """The slot as opaque 8-bit RGB floats, as the worker's `ImageIO.read` + `coverSlot` see it."""
     a = pixels.astype(np.float64)
     if pixels.dtype == np.uint16:
@@ -88,7 +88,7 @@ def slot_rgb(pixels):
     return a[..., :3]
 
 
-def hash_slot(pixels):
+def hash_slot(pixels: "np.ndarray[Any, Any]") -> int:
     rgb = slot_rgb(pixels)
     return of_grey(0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2])
 

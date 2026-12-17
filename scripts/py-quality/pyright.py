@@ -8,7 +8,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -16,6 +15,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from code_tools import pinned_npm_tools  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -26,12 +26,11 @@ class ToolMissing(Exception):
     """What the machine lacks to run the measure (node, npm), and how to get it: a missing tool blocks the push."""
 
 
-def tools_dir(env: Mapping[str, str]) -> str:
+def tools_dir(env: Mapping[str, str], disk: Files) -> str:
     """Where the pinned tools live, keyed by the manifest and its lock: a bump installs beside the old set."""
     digest = hashlib.sha256()
     for name in MANIFESTS:
-        with open(os.path.join(HERE, name), "rb") as f:
-            digest.update(f.read())
+        digest.update(disk.read_bytes(os.path.join(HERE, name)))
     return os.path.join(pinned_npm_tools.cache_root(env), "py-quality", digest.hexdigest()[:16])
 
 
@@ -39,24 +38,24 @@ def entry(installed: str) -> str:
     return os.path.join(installed, "node_modules", "pyright", "index.js")
 
 
-def install(installed: str, env: Mapping[str, str]) -> None:
+def install(installed: str, env: Mapping[str, str], disk: Files) -> None:
     """`npm ci` into a directory beside `installed`, renamed into place: two installs at once each finish, one wins."""
-    if shutil.which("npm") is None:
+    if machine.on_path("npm", env.get("PATH")) is None:
         raise ToolMissing("npm is not installed (needed once, to install pyright): brew install node")
     try:
-        pinned_npm_tools.npm_ci(HERE, MANIFESTS, installed, capture=True, runner=tool_process.SubprocessRunner(), env=env)
+        pinned_npm_tools.npm_ci(HERE, MANIFESTS, installed, capture=True, runner=tool_process.SubprocessRunner(), env=env, files=disk)
     except pinned_npm_tools.NpmFailed as e:
         raise ToolMissing(f"npm ci of pyright failed in {e.build}: {e.said}") from None
-    if not os.path.isfile(entry(installed)):
+    if not disk.is_file(entry(installed)):
         raise ToolMissing(f"pyright did not install in {installed}")
 
 
-def ensure(env: Mapping[str, str]) -> str:
-    if shutil.which("node") is None:
+def ensure(env: Mapping[str, str], disk: Files) -> str:
+    if machine.on_path("node", env.get("PATH")) is None:
         raise ToolMissing("node is not installed (pyright runs on it): brew install node")
-    installed = tools_dir(env)
-    if not os.path.isfile(entry(installed)):
-        install(installed, env)
+    installed = tools_dir(env, disk)
+    if not disk.is_file(entry(installed)):
+        install(installed, env, disk)
     return entry(installed)
 
 
@@ -71,7 +70,7 @@ def errors(root: str, files: Sequence[str], env: Mapping[str, str], kinds: Seque
     extra paths, so its imports resolve as the tool's do; its errors count under its own name."""
     if not files:
         return error_counts({}, root, files, kinds, {}, kind_of)
-    pyright = ensure(env)
+    pyright = ensure(env, disk)
     with disk.scratch("pyright-staged-") as made:
         scratch = os.path.realpath(made)
         staged = staged_copies(scratch, files)

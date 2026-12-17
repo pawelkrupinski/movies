@@ -139,7 +139,7 @@ def has_eslint(installed: str) -> bool:
     return os.access(os.path.join(installed, "node_modules", ".bin", "eslint"), os.X_OK)
 
 
-def ensure_tools(installed: str, env: Mapping[str, str]) -> None:
+def ensure_tools(installed: str, env: Mapping[str, str], files: Files) -> None:
     search = env.get("PATH", os.defpath)
     if machine.on_path("node", search) is None:
         raise Refused(2, "js-quality-report: node is not installed")
@@ -149,7 +149,7 @@ def ensure_tools(installed: str, env: Mapping[str, str]) -> None:
         raise Refused(2, "js-quality-report: npm is not installed (needed once, to install the tools)")
     print(f"js-quality-report: installing the tools (npm ci in {installed})", file=sys.stderr)
     try:
-        pinned_npm_tools.npm_ci(TOOLS, MANIFESTS, installed, capture=False, runner=tool_process.SubprocessRunner(), env=env)
+        pinned_npm_tools.npm_ci(TOOLS, MANIFESTS, installed, capture=False, runner=tool_process.SubprocessRunner(), env=env, files=files)
     except pinned_npm_tools.NpmFailed:
         raise Refused(2) from None  # npm said why, on stderr
     if not has_eslint(installed):
@@ -257,7 +257,7 @@ def run(argv: List[str], files: Files) -> int:
     if o.print_tools:
         print(installed)
         return 0
-    ensure_tools(installed, machine.environment())
+    ensure_tools(installed, machine.environment(), files)
     if o.out:
         return report(o, o.out, node_env(installed))
     signal.signal(signal.SIGTERM, ended)

@@ -271,7 +271,7 @@ def paths_in(text: str) -> List[str]:
 
 def run(args: argparse.Namespace) -> int:
     if args.tools_dir:
-        print(pyright.tools_dir(machine.environment()))
+        print(pyright.tools_dir(machine.environment(), Files.here()))
         return 0
     os.chdir(args.root)
     checking = args.ratchet == "check"
