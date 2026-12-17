@@ -1,6 +1,6 @@
 package tools
 
-import services.venuepages.{VenuePage, VenuePageKey, VenuePageStore}
+import services.venuepages.{ForwardingVenuePageStore, VenuePage, VenuePageKey, VenuePageStore}
 
 import java.util.concurrent.ConcurrentHashMap
 

@@ -2833,6 +2833,7 @@ services.venuepages.DetailSchedule	collaborator
 services.venuepages.DetailTargets	collaborator
 services.venuepages.EnrichDetailsTasks	data
 services.venuepages.EnrichDetailsWork	collaborator
+services.venuepages.ForwardingVenuePageStore	collaborator
 services.venuepages.InMemoryVenuePageStore	collaborator
 services.venuepages.LandedPages	collaborator
 services.venuepages.MongoVenuePageStore	collaborator

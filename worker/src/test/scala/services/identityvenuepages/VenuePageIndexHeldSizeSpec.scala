@@ -24,7 +24,7 @@ class VenuePageIndexHeldSizeSpec extends AnyFlatSpec with Matchers {
       ageRating = Some("15"), format = List(text("NAP", 8)))), now)
   }
 
-  private final class ScannedPages(count: Int) extends tools.ForwardingVenuePageStore(new InMemoryVenuePageStore) {
+  private final class ScannedPages(count: Int) extends services.venuepages.ForwardingVenuePageStore(new InMemoryVenuePageStore) {
     override def foreach(onPage: VenuePage => Unit): tools.ScanOutcome = { (0 until count).foreach(n => onPage(page(n))); tools.ScanOutcome.complete }
   }
 

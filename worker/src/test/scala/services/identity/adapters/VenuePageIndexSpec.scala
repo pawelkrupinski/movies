@@ -57,7 +57,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     pages.put(VenuePage(VenuePageKey(Group, "http://a"), VenuePage.Read(Full), clock.instant()))
     val reported = scala.collection.mutable.ArrayBuffer.empty[String]
     var index: VenuePageIndex = null
-    val scanning = new tools.ForwardingVenuePageStore(pages) {
+    val scanning = new services.venuepages.ForwardingVenuePageStore(pages) {
       override def foreach(onPage: VenuePage => Unit): tools.ScanOutcome = {
         pages.foreach(onPage).isComplete shouldBe true
         // The scan has passed every page it will see; a reader writes and announces a new one now.
@@ -81,7 +81,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     val pages    = new InMemoryVenuePageStore
     val reported = scala.collection.mutable.ArrayBuffer.empty[String]
     var failing  = true
-    val flaky = new tools.ForwardingVenuePageStore(pages) {
+    val flaky = new services.venuepages.ForwardingVenuePageStore(pages) {
       override def get(key: VenuePageKey) = if (failing) throw new IllegalStateException("timed out") else pages.get(key)
     }
     val index    = new VenuePageIndex(flaky, reported += _)
@@ -126,12 +126,12 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
   }
 
   /** Pages a and b read into venue_pages, whose first scan fails after a: b is read only by the next. */
-  private def firstScanStopsShort(): tools.ForwardingVenuePageStore = {
+  private def firstScanStopsShort(): services.venuepages.ForwardingVenuePageStore = {
     val pages = new InMemoryVenuePageStore
     pages.put(VenuePage(VenuePageKey(Group, "http://a"), VenuePage.Read(Full), clock.instant()))
     pages.put(VenuePage(VenuePageKey(Group, "http://b"), VenuePage.Read(Full), clock.instant()))
     var failNextScan = true
-    new tools.ForwardingVenuePageStore(pages) {
+    new services.venuepages.ForwardingVenuePageStore(pages) {
       override def foreach(onPage: VenuePage => Unit): tools.ScanOutcome =
         if (failNextScan) { failNextScan = false; pages.get(VenuePageKey(Group, "http://a")).foreach(onPage); tools.ScanOutcome.of(whole = false, "scan fails on purpose") }
         else pages.foreach(onPage)
