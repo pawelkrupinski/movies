@@ -92,7 +92,7 @@ class Disk(Protocol):
     def link(self, source: str, target: str) -> None: ...                  # `ln -f`: target made to hold source (a hard link, else a copy), FileNotFoundError
     def make_scratch(self, prefix: str) -> str: ...                        # a new empty directory, its absolute path
 
-    def make_temporary_file(self, prefix: str, suffix: str) -> str: ...    # a new empty file in the temporary directory, its path
+    def make_temporary_file(self, prefix: str, suffix: str, parent: Optional[str]) -> str: ...  # a new empty file in `parent` (the temporary directory when None), its path; OSError when it cannot be made
 
     def make_scratch_in(self, parent: str, prefix: str) -> str: ...        # a new empty directory of `parent`'s, its path
 
@@ -191,8 +191,8 @@ class LocalDisk:
     def make_scratch(self, prefix: str) -> str:
         return os.path.realpath(tempfile.mkdtemp(prefix=prefix))
 
-    def make_temporary_file(self, prefix: str, suffix: str) -> str:
-        handle, path = tempfile.mkstemp(prefix=prefix, suffix=suffix)
+    def make_temporary_file(self, prefix: str, suffix: str, parent: Optional[str]) -> str:
+        handle, path = tempfile.mkstemp(prefix=prefix, suffix=suffix, dir=parent)
         os.close(handle)
         return path
 
@@ -299,9 +299,10 @@ class Files:
         self.disk.make_directories(full)
         return self.disk.make_scratch_in(full, prefix)
 
-    def temporary_file(self, prefix: str, suffix: str, text: str = "") -> str:
-        """A new file under a name no other has, in the temporary directory, holding `text`: its path."""
-        path = self.disk.make_temporary_file(prefix, suffix)
+    def temporary_file(self, prefix: str, suffix: str, text: str = "", parent: Optional[str] = None) -> str:
+        """A new file under a name no other has, in `parent` (the temporary directory when None), holding `text`: its
+        path; OSError when it cannot be made."""
+        path = self.disk.make_temporary_file(prefix, suffix, None if parent is None else self.path(parent))
         self.disk.write(path, text.encode("utf-8"))
         return path
 

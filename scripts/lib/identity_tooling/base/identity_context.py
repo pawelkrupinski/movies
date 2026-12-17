@@ -57,7 +57,7 @@ class Context:
         sys.stderr.flush()
 
     def gh(self, seconds: int, *args: str) -> Tuple[int, str]:
-        return gh_download.Io().captured(self.env, seconds, [self.gh_binary, *args], quiet=False)
+        return gh_download.Io(self.files).captured(self.env, seconds, [self.gh_binary, *args], quiet=False)
 
     def git(self) -> tool_git.Git:
         return tool_git.Git(tool_git.shared_runner(), self.env, self.repo)

@@ -12,6 +12,7 @@ import unittest
 from typing import List, MutableMapping, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from seams.tool_files import Files  # noqa: E402
 from vcs import gh_download  # noqa: E402
 
 # A curl that writes its -o file, holds the transfer open a moment so two fetches overlap, and answers 200.
@@ -40,7 +41,7 @@ class ConcurrentFetchTest(unittest.TestCase):
 
             def fetch() -> None:
                 try:
-                    results.append(gh_download.public_into(gh_download.Io(), env, 30, "https://example.invalid/a", dest, "a"))
+                    results.append(gh_download.public_into(gh_download.Io(Files.here()), env, 30, "https://example.invalid/a", dest, "a"))
                 except OSError as error:  # the shared temporary file renamed away by the other fetch
                     results.append(error)
 
@@ -85,17 +86,52 @@ class PureDecisionsTest(unittest.TestCase):
             open(os.path.join(directory, "sub", "f"), "w").close()
             open(os.path.join(directory, "a"), "w").close()
             os.symlink(target, os.path.join(directory, "link"))
-            io = gh_download.Io()
+            io = gh_download.Io(Files.here())
             gh_download.emptied(io, ["run", "download", "1", "--dir", directory])
             gh_download.emptied(io, ["run", "download", "1", "--dir", os.path.join(tmp, "missing")])
             self.assertEqual([], os.listdir(directory))
             self.assertTrue(os.path.isdir(target))
 
 
+class InMemoryIoTest(unittest.TestCase):
+    """The leaf's file operations over the in-memory disk: no real file is touched."""
+
+    def setUp(self) -> None:
+        self.files = Files.in_memory()
+        self.io = gh_download.Io(self.files)
+
+    def test_a_part_is_made_beside_its_destination_and_lands_over_it_leaving_no_part(self) -> None:
+        self.files.write_text("out/a.tgz", "old")
+        part = gh_download.part_of(self.io, "out/a.tgz")
+        assert part is not None
+        self.files.write_text(part, "new")
+        self.io.land(part, "out/a.tgz")
+        self.assertEqual(("new", ["a.tgz"]), (self.files.read_text("out/a.tgz"), self.files.list("out")))
+
+    def test_a_destination_that_exists_is_seen_and_a_missing_one_is_not(self) -> None:
+        self.files.write_text("a", "x")
+        self.assertEqual((True, False), (self.io.lexists("a"), self.io.lexists("b")))
+
+    def test_the_first_word_of_a_scratch_file_is_read_and_its_scratch_removed(self) -> None:
+        scratch = self.io.make_scratch()
+        self.files.write_text(f"{scratch}/prod-latest-pl.txt", "123 extra\nmore\n")
+        self.assertEqual("123", self.io.first_word(scratch, "prod-latest-pl.txt"))
+        self.io.remove_tree(scratch)
+        self.assertFalse(self.files.exists(scratch))
+
+    def test_a_run_downloads_directory_is_emptied_of_files_and_directories(self) -> None:
+        self.files.write_text("dl/a", "x")
+        self.files.write_text("dl/sub/f", "x")
+        gh_download.emptied(self.io, ["run", "download", "1", "--dir", "dl"])
+        gh_download.emptied(self.io, ["run", "download", "1", "--dir", "missing"])
+        self.assertEqual([], self.files.list("dl"))
+
+
 class FakeIo(gh_download.Io):
     """The download's effects in memory: gh answers from a script, the clock only counts, nothing touches a disk."""
 
     def __init__(self, answers: List[Tuple[int, str]], limit: Tuple[int, str] = (1, "")) -> None:
+        super().__init__(Files.in_memory())
         self.answers, self.limit = list(answers), limit
         self.asked: List[List[str]] = []
         self.slept: List[int] = []
@@ -117,7 +153,7 @@ class FakeIo(gh_download.Io):
     def jitter(self, ceiling: int) -> int:
         return 0
 
-    def entries(self, directory: str) -> List["os.DirEntry[str]"]:
+    def entries(self, directory: str) -> List[str]:
         self.emptied.append(directory)
         return []
 

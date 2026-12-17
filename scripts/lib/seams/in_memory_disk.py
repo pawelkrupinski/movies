@@ -171,10 +171,13 @@ class InMemoryDisk:
     def make_scratch(self, prefix: str) -> str:
         return self.make_scratch_in("/scratch", prefix)
 
-    def make_temporary_file(self, prefix: str, suffix: str) -> str:
+    def make_temporary_file(self, prefix: str, suffix: str, parent: Optional[str]) -> str:
         self.scratches += 1
-        path = os.path.join("/tmp", f"{prefix}{self.scratches}{suffix}")
-        self.make_directories("/tmp")
+        place = "/tmp" if parent is None else parent
+        if parent is not None and self.kind(parent) != "directory":
+            raise FileNotFoundError(parent)
+        path = os.path.join(place, f"{prefix}{self.scratches}{suffix}")
+        self.make_directories(place)
         self.write(path, b"")
         return path
 

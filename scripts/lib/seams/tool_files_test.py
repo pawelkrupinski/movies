@@ -209,6 +209,15 @@ class Contract:
             self.assertEqual(("<p>é</p>", ""), (self.f.read_text(first), self.f.read_text(second)))
             self.assertTrue(os.path.basename(first).startswith("page-") and first.endswith(".html"))
 
+        def test_a_temporary_file_of_a_given_directory_is_new_there_and_none_is_made_in_a_missing_one(self) -> None:
+            self.f.make_directories("parts")
+            first, second = self.f.temporary_file("a.", ".part", parent="parts"), self.f.temporary_file("a.", ".part", parent="parts")
+            self.assertNotEqual(first, second)
+            self.assertEqual(2, len(self.f.list("parts", ".part")))
+            self.assertEqual(("", True), (self.f.read_text(first), os.path.basename(first).startswith("a.")))
+            with self.assertRaises(OSError):
+                self.f.temporary_file("a.", ".part", parent="missing")
+
         def test_a_made_scratch_directory_is_empty_and_removed_by_the_caller(self) -> None:
             path = self.f.make_scratch("work-")
             self.assertEqual(([], True), (self.f.list(path), self.f.is_dir(path)))

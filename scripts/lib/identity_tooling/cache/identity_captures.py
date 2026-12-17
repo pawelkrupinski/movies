@@ -91,7 +91,7 @@ class Captures:
         self.ctx.log(f"downloading identity-capture-{cc} of run {run}")
         self.ctx.files.make_directories(directory)
         with self.ctx.files.scratch(f"{directory}/dl-{cc}.") as fetched:
-            if gh_download.download(gh_download.Io(), self.ctx.env, self.ctx.gh_download, [
+            if gh_download.download(gh_download.Io(self.ctx.files), self.ctx.env, self.ctx.gh_download, [
                     "run", "download", run, "-R", self.ctx.repository, "--name", f"identity-capture-{cc}",
                     "--dir", fetched]) != 0:
                 self.ctx.log(f"could not download identity-capture-{cc} of run {run} (gh failed or timed out)")

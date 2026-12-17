@@ -58,15 +58,14 @@ from __future__ import annotations
 import os
 import random
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 from typing import Callable, List, Mapping, MutableMapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))  # run as `python3 -I`: scripts/lib is not there
 from processes import machine  # noqa: E402
 from processes import tool_python  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 BOUNDED = os.path.join(os.path.dirname(HERE), "processes", "tool_bounded.py")
@@ -104,6 +103,9 @@ class Io:
     """THE LEAF: every effect a download has -- the bounded commands it runs, its clock and jitter, the files it lands --
     behind the methods the decisions below call, so a unit test hands them an in-memory one (gh_download_test.py)."""
 
+    def __init__(self, files: Files) -> None:
+        self.files = files
+
     def captured(self, env: MutableMapping[str, str], seconds: int, argv: Sequence[str], quiet: bool) -> Tuple[int, str]:
         """A bounded command's status and stdout; its stderr this process's, or dropped when `quiet`."""
         return machine.run(bounded(seconds, argv), machine.Ran(env=env, out=subprocess.PIPE,
@@ -124,12 +126,12 @@ class Io:
         return random.randrange(ceiling)
 
     def lexists(self, path: str) -> bool:
-        return os.path.lexists(path)
+        return self.files.is_link(path) or self.files.exists(path)
 
     def make_directory(self, directory: str) -> bool:
         """Whether `directory` now exists (made when absent)."""
         try:
-            os.makedirs(directory, exist_ok=True)
+            self.files.make_directories(directory)
         except OSError:
             return False
         return True
@@ -138,49 +140,49 @@ class Io:
         """A new empty file of the caller's own in `directory` (the system's temporary one when None); None when it
         cannot be made."""
         try:
-            fd, part = tempfile.mkstemp(dir=directory, prefix=prefix, suffix=".part")
-            os.close(fd)
+            return self.files.temporary_file(prefix, ".part", parent=directory)
         except OSError:
             return None
-        return part
 
     def land(self, part: str, dest: str) -> None:
         """`part` become `dest` (a "-" is stdout), the part gone."""
         if dest == "-":
-            with open(part, "rb") as f:
-                shutil.copyfileobj(f, sys.stdout.buffer)
+            sys.stdout.buffer.write(self.files.read_bytes(part))
             sys.stdout.flush()
             self.remove(part)
         else:
-            os.replace(part, dest)
+            if not self.files.rename(part, dest):
+                raise OSError(f"cannot land {part} as {dest}")
 
     def remove(self, path: str) -> None:
         try:
-            os.remove(path)
+            self.files.remove(path)
         except OSError:
             pass
 
-    def entries(self, directory: str) -> List["os.DirEntry[str]"]:
-        """What `directory` holds; nothing when it is not there."""
+    def entries(self, directory: str) -> List[str]:
+        """The paths `directory` holds; nothing when it is not there."""
         try:
-            return list(os.scandir(directory))
+            return [os.path.join(directory, name) for name in self.files.list(directory)]
         except (FileNotFoundError, NotADirectoryError):
             return []
 
-    def remove_entry(self, entry: "os.DirEntry[str]") -> None:
+    def remove_entry(self, entry: str) -> None:
         """A file, link or directory tree removed (a link itself, never what it points at)."""
-        shutil.rmtree(entry.path) if entry.is_dir(follow_symlinks=False) else os.remove(entry.path)
+        if self.files.is_dir(entry) and not self.files.is_link(entry):
+            self.files.remove_tree(entry)
+        else:
+            self.files.remove(entry, missing_ok=False)
 
     def first_word(self, directory: str, name: str) -> str:
         """The first word of the first line of `name` in a scratch `directory`'s downloads."""
-        with open(os.path.join(directory, name)) as f:
-            return f.read().split("\n", 1)[0].split(" ", 1)[0]
+        return self.files.read_text(os.path.join(directory, name)).split("\n", 1)[0].split(" ", 1)[0]
 
     def make_scratch(self) -> str:
-        return tempfile.mkdtemp()
+        return self.files.make_scratch("gh-download-")
 
     def remove_tree(self, path: str) -> None:
-        shutil.rmtree(path, ignore_errors=True)
+        self.files.remove_tree(path)
 
 
 # ── the public asset URL ─────────────────────────────────────────────────────────────────────────────
@@ -412,7 +414,7 @@ def bounded_command(io: Io, env: MutableMapping[str, str], command: str, rest: L
 
 
 def main(argv: List[str]) -> int:
-    env, io = machine.environment(), Io()
+    env, io = machine.environment(), Io(Files.here())
     command, rest = (argv[0], argv[1:]) if argv else ("", [])
     if command in ("download", "public") and rest:
         return bounded_command(io, env, command, rest)
