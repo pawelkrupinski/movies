@@ -131,32 +131,53 @@ final class RecordAllDataToFixture(
     //    holds films only once it has run.
     bootCutover()
 
-    // 2. Safety-net pass: synchronously force every cache row through IMDb-id recovery
-    //    and the four ratings. Belt-and-braces against the async path dropping work —
-    //    a transient rate-limit blip during the first burst can leave a film's
-    //    enrichment unfinished. The sync pass re-runs IMDb / MC / RT / FW per row (no
-    //    scheduled retries), so every fixture file every client would ever touch ends
-    //    up on disk exactly once.
-    //
-    //    Wrapped in `Try` per row so a single bad upstream (HTTP timeout,
-    //    parse error, 5xx) skips that row instead of killing the whole
-    //    loop. `RealHttpFetch` has a 30-s per-request timeout so a hung
-    //    server can't pin the loop forever.
-    //    Parallelised across `SyncPassWorkers` threads. CLAUDE.md's
-    //    "5–10 workers for a single API" cap is the right rule of thumb,
-    //    but the per-row work fans out across multiple APIs (TMDB / IMDb /
-    //    MC / RT / FW). Five concurrent rows × ~10 HTTP calls each peaks
-    //    at ~50 simultaneous in-flight requests, well under TMDB's
-    //    documented 50 req/s and inside the empirical envelope for the
-    //    scrape-target sites. Bump or trim if a specific upstream starts
-    //    rate-limiting.
-    //
-    //    Cache writes (`cache.put`, `cache.putIfPresent`) are already
-    //    thread-safe via Caffeine + per-tmdbId locks; `RecordingHttpFetch`
-    //    serialises file writes per path through the filesystem. Output
-    //    interleaves at line granularity because `println` is synchronised
-    //    on `System.out` — each row prints one complete line on
-    //    completion, which keeps the log readable even at 5× concurrency.
+    // 2. Safety-net pass: see `syncPass`.
+    syncPass()
+
+    // 3. Daily cleanup pass — exercises the "rows with no current
+    //    screenings" code path so its (lack of) HTTP is captured too.
+    unscreenedCleanup.removeUnscreened()
+
+    // 4. Stamp the real capture date into the corpus. The directory name is `today`
+    //    (dateless), but Helios bakes the scrape day into its REST URLs, so a
+    //    replay must pin `venueClock` to this exact date or every Helios fixture
+    //    misses. Poland's day on it is the date this run actually used.
+    writeCaptureDate()
+
+    // 5. Close remaining schedulers + Mongo.
+    unscreenedCleanup.stop()
+    movieRepository.close()
+  }
+
+  /**
+   * Safety-net pass: synchronously force every cache row through IMDb-id recovery
+   * and the four ratings. Belt-and-braces against the async path dropping work —
+   * a transient rate-limit blip during the first burst can leave a film's
+   * enrichment unfinished. The sync pass re-runs IMDb / MC / RT / FW per row (no
+   * scheduled retries), so every fixture file every client would ever touch ends
+   * up on disk exactly once.
+   *
+   * Wrapped in `Try` per row so a single bad upstream (HTTP timeout,
+   * parse error, 5xx) skips that row instead of killing the whole
+   * loop. `RealHttpFetch` has a 30-s per-request timeout so a hung
+   * server can't pin the loop forever.
+   * Parallelised across `SyncPassWorkers` threads. CLAUDE.md's
+   * "5–10 workers for a single API" cap is the right rule of thumb,
+   * but the per-row work fans out across multiple APIs (TMDB / IMDb /
+   * MC / RT / FW). Five concurrent rows × ~10 HTTP calls each peaks
+   * at ~50 simultaneous in-flight requests, well under TMDB's
+   * documented 50 req/s and inside the empirical envelope for the
+   * scrape-target sites. Bump or trim if a specific upstream starts
+   * rate-limiting.
+   *
+   * Cache writes (`cache.put`, `cache.putIfPresent`) are already
+   * thread-safe via Caffeine + per-tmdbId locks; `RecordingHttpFetch`
+   * serialises file writes per path through the filesystem. Output
+   * interleaves at line granularity because `println` is synchronised
+   * on `System.out` — each row prints one complete line on
+   * completion, which keeps the log readable even at 5× concurrency.
+   */
+  private def syncPass(): Unit = {
     val SyncPassWorkers = 5
     val rows  = movieCache.snapshot()
     val total = rows.size
@@ -178,7 +199,7 @@ final class RecordAllDataToFixture(
           case scala.util.Failure(exception) => println(f"$label FAIL  in $elapsed%5d ms · $title — ${exception.getMessage}")
         }
       }
-  }
+    }
 
     // Block until every future has completed. `Duration.Inf` rather than a
     // fixed cap so a genuinely slow upstream doesn't truncate the recording
@@ -187,20 +208,6 @@ final class RecordAllDataToFixture(
     Await.result(Future.sequence(futures), Duration.Inf)
     syncPool.shutdown()
     println(f"Sync-pass: done in ${startedAt.seconds}%.1f s.")
-
-    // 3. Daily cleanup pass — exercises the "rows with no current
-    //    screenings" code path so its (lack of) HTTP is captured too.
-    unscreenedCleanup.removeUnscreened()
-
-    // 4. Stamp the real capture date into the corpus. The directory name is `today`
-    //    (dateless), but Helios bakes the scrape day into its REST URLs, so a
-    //    replay must pin `venueClock` to this exact date or every Helios fixture
-    //    misses. Poland's day on it is the date this run actually used.
-    writeCaptureDate()
-
-    // 5. Close remaining schedulers + Mongo.
-    unscreenedCleanup.stop()
-    movieRepository.close()
   }
 
   /** Write `test/resources/fixtures/$captureDate/CAPTURE_DATE` recording the

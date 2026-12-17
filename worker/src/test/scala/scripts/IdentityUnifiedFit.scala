@@ -208,50 +208,66 @@ object IdentityUnifiedFit {
 
   object Report {
     def of(rows: Seq[Row], weights: UnifiedWeights): String = {
-      val b = new StringBuilder
-      def line(s: String) = b ++= s ++= "\n"
-      val today   = rows.filter(_.today)
-      val scoredRows = passing(rows, weights.guards)
-      val inSample = scoredRows.map(row => row -> probability(weights.weights, row))
-      val held    = heldOut(scoredRows, keptOf(weights.guards))
-      val unified = Measure.takes(inSample, weights.cut)
+      val today       = rows.filter(_.today)
+      val scoredRows  = passing(rows, weights.guards)
+      val held        = heldOut(scoredRows, keptOf(weights.guards))
+      val unified     = Measure.takes(scoredRows.map(row => row -> probability(weights.weights, row)), weights.cut)
       val unifiedHeld = Measure.takes(held, weights.cut)
-      line(s"# ${if (weights.guards.isEmpty) "Unified" else "Hybrid"} evidence model ${weights.version}")
-      if (weights.guards.nonEmpty) line(s"\nHard guards (a contender tripping one is never scored): ${weights.guards.mkString(", ")}; " +
-        s"${rows.size - scoredRows.size} of ${rows.size} contenders vetoed.")
-      line(s"\n${rows.size} contender rows, ${rows.map(_.cluster).distinct.size} clusters; labelled ${weights.rows} " +
-        s"(${rows.count(_.hand)} hand, ${rows.count(_.source == "weak")} weak). Cut ${f"${weights.cut}%.4f"}.")
-      line("\n## Weights (sign-constrained; 0 = held at zero)\n\n| signal | group | direction | weight |\n|---|---|---|---|")
-      line(f"| intercept | | | ${weights.weights.head}%.3f |")
-      UnifiedEvidence.Signals.zip(weights.weights.drop(1)).filterNot(s => weights.guards.contains(s._1.name)).sortBy(s => -math.abs(s._2)).foreach { case (s, w) =>
-        line(f"| ${s.name} | ${s.group} | ${s.direction}%+d | $w%.3f |") }
-      line("\n## Held out (whole venues)\n")
-      weights.heldOut.toSeq.sortBy(_._1).foreach { case (k, v) => line(f"- $k: $v%.4f") }
+      val lines = overview(rows, scoredRows, weights) ++ heldOutTakes(rows, held) ++ inheritedWrong(today) ++
+        ablation(rows, weights, unifiedHeld) ++ outcomes(rows, today, unified, unifiedHeld) ++ movements(rows, unified)
+      lines.map(_ + "\n").mkString
+    }
+
+    private def overview(rows: Seq[Row], scoredRows: Seq[Row], weights: UnifiedWeights): Seq[String] =
+      Seq(s"# ${if (weights.guards.isEmpty) "Unified" else "Hybrid"} evidence model ${weights.version}") ++
+        Option.when(weights.guards.nonEmpty)(s"\nHard guards (a contender tripping one is never scored): ${weights.guards.mkString(", ")}; " +
+          s"${rows.size - scoredRows.size} of ${rows.size} contenders vetoed.") ++
+        Seq(s"\n${rows.size} contender rows, ${rows.map(_.cluster).distinct.size} clusters; labelled ${weights.rows} " +
+          s"(${rows.count(_.hand)} hand, ${rows.count(_.source == "weak")} weak). Cut ${f"${weights.cut}%.4f"}.",
+          "\n## Weights (sign-constrained; 0 = held at zero)\n\n| signal | group | direction | weight |\n|---|---|---|---|",
+          f"| intercept | | | ${weights.weights.head}%.3f |") ++
+        UnifiedEvidence.Signals.zip(weights.weights.drop(1)).filterNot(s => weights.guards.contains(s._1.name)).sortBy(s => -math.abs(s._2)).map { case (s, w) =>
+          f"| ${s.name} | ${s.group} | ${s.direction}%+d | $w%.3f |" } ++
+        Seq("\n## Held out (whole venues)\n") ++ weights.heldOut.toSeq.sortBy(_._1).map { case (k, v) => f"- $k: $v%.4f" }
+
+    private def heldOutTakes(rows: Seq[Row], held: Seq[(Row, Double)]): Seq[String] = {
       val todaysHeld = todaysOf(rows)
-      line("\n## Held-out takes the cut stands above (new wrong, or moving today's film), worst first\n")
-      best(held).filter { case (row, _) => bad(row, todaysHeld) }.sortBy(-_._2).take(15).foreach { case (r, p) =>
-        line(f"- $p%.4f ${r.country} ${r.rawTitle} ×${r.listings}: ${r.film} ${r.filmTitle}" +
-          todaysHeld.get(r.cluster).filter(_.film != r.film).fold(" (hand-wrong)")(t => s" (today ${t.film} ${t.filmTitle})")) }
-      line("\n## Wrong takes inherited from today (hand labels)\n")
-      today.filter(row => row.hand && row.label == PairLabel.Different).foreach(r => line(s"- ${r.country} ${r.rawTitle} ×${r.listings}: ${r.film} ${r.filmTitle}"))
-      line("\n## Ablation (group dropped, refitted, held out, at the full cut)\n\n| group | log-loss | hand log-loss | right | wrong |\n|---|---|---|---|---|")
+      "\n## Held-out takes the cut stands above (new wrong, or moving today's film), worst first\n" +:
+        best(held).filter { case (row, _) => bad(row, todaysHeld) }.sortBy(-_._2).take(15).map { case (r, p) =>
+          f"- $p%.4f ${r.country} ${r.rawTitle} ×${r.listings}: ${r.film} ${r.filmTitle}" +
+            todaysHeld.get(r.cluster).filter(_.film != r.film).fold(" (hand-wrong)")(t => s" (today ${t.film} ${t.filmTitle})") }
+    }
+
+    private def inheritedWrong(today: Seq[Row]): Seq[String] =
+      "\n## Wrong takes inherited from today (hand labels)\n" +:
+        today.filter(row => row.hand && row.label == PairLabel.Different).map(r => s"- ${r.country} ${r.rawTitle} ×${r.listings}: ${r.film} ${r.filmTitle}")
+
+    private def ablation(rows: Seq[Row], weights: UnifiedWeights, unifiedHeld: Seq[Row]): Seq[String] = {
       val fullHeld = Measure.outcome(rows, unifiedHeld)
-      line(f"| (none) | ${weights.heldOut("logLoss")}%.4f | ${weights.heldOut("handLogLoss")}%.4f | ${fullHeld.right} | ${fullHeld.wrong} |")
-      weights.ablation.foreach(a => line(f"| ${a.group} | ${a.logLoss}%.4f | ${a.handLogLoss}%.4f | ${a.right} | ${a.wrong} |"))
+      Seq("\n## Ablation (group dropped, refitted, held out, at the full cut)\n\n| group | log-loss | hand log-loss | right | wrong |\n|---|---|---|---|---|",
+        f"| (none) | ${weights.heldOut("logLoss")}%.4f | ${weights.heldOut("handLogLoss")}%.4f | ${fullHeld.right} | ${fullHeld.wrong} |") ++
+        weights.ablation.map(a => f"| ${a.group} | ${a.logLoss}%.4f | ${a.handLogLoss}%.4f | ${a.right} | ${a.wrong} |")
+    }
+
+    private def outcomes(rows: Seq[Row], today: Seq[Row], unified: Seq[Row], unifiedHeld: Seq[Row]): Seq[String] = {
       def outcomeRow(name: String, o: Measure.Outcome) =
-        line(s"| $name | ${o.right} | ${o.wrong} | ${o.unjudged} | ${o.switched} | ${o.lost} | ${o.gained} |")
-      line("\n## (a) The unmatched clusters' fixture (listings)\n\n| stack | right | wrong | unjudged | switched | lost | gained |\n|---|---|---|---|---|---|---|")
-      outcomeRow("today (model + agreement)", Measure.outcome(rows, today, Some("fixture")))
-      outcomeRow("unified (pinned weights)", Measure.outcome(rows, unified, Some("fixture")))
-      outcomeRow("unified (held out)", Measure.outcome(rows, unifiedHeld, Some("fixture")))
-      line("\n## (b) Whole corpus against today (listings)\n\n| country | stack | right | wrong | unjudged | switched | lost | gained |\n|---|---|---|---|---|---|---|---|")
-      rows.map(_.country).distinct.sorted.foreach { cc =>
-        val mine = rows.filter(_.country == cc)
-        Seq("today" -> today, "unified" -> unified, "unified held out" -> unifiedHeld).foreach { case (name, takes) =>
-          val o = Measure.outcome(mine, takes.filter(_.country == cc))
-          line(s"| $cc | $name | ${o.right} | ${o.wrong} | ${o.unjudged} | ${o.switched} | ${o.lost} | ${o.gained} |")
+        s"| $name | ${o.right} | ${o.wrong} | ${o.unjudged} | ${o.switched} | ${o.lost} | ${o.gained} |"
+      Seq("\n## (a) The unmatched clusters' fixture (listings)\n\n| stack | right | wrong | unjudged | switched | lost | gained |\n|---|---|---|---|---|---|---|",
+        outcomeRow("today (model + agreement)", Measure.outcome(rows, today, Some("fixture"))),
+        outcomeRow("unified (pinned weights)", Measure.outcome(rows, unified, Some("fixture"))),
+        outcomeRow("unified (held out)", Measure.outcome(rows, unifiedHeld, Some("fixture"))),
+        "\n## (b) Whole corpus against today (listings)\n\n| country | stack | right | wrong | unjudged | switched | lost | gained |\n|---|---|---|---|---|---|---|---|") ++
+        rows.map(_.country).distinct.sorted.flatMap { cc =>
+          val mine = rows.filter(_.country == cc)
+          Seq("today" -> today, "unified" -> unified, "unified held out" -> unifiedHeld).map { case (name, takes) =>
+            val o = Measure.outcome(mine, takes.filter(_.country == cc))
+            s"| $cc | $name | ${o.right} | ${o.wrong} | ${o.unjudged} | ${o.switched} | ${o.lost} | ${o.gained} |"
+          }
         }
-      }
+    }
+
+    /** The clusters whose film today's stack and the unified model take differently: what each takes, as listings and rows. */
+    private def movements(rows: Seq[Row], unified: Seq[Row]): Seq[String] = {
       val todays = todaysOf(rows)
       val taken  = unified.map(row => row.cluster -> row).toMap
       val moved  = rows.groupBy(_.cluster).toSeq.sortBy(_._1).flatMap { case (cluster, members) =>
@@ -259,16 +275,15 @@ object IdentityUnifiedFit {
         Option.when(was.map(_.film) != now.map(_.film))((members.head, was, now))
       }
       def film(row: Option[Row]) = row.fold("—")(r => s"${r.film} ${r.filmTitle}")
-      line("\n## Listings switched to another film (must be none)\n")
-      moved.filter { case (_, was, now) => was.isDefined && now.isDefined }.foreach { case (r, was, now) =>
-        line(s"- ${r.country} ${r.rawTitle} ×${r.listings}: ${film(was)} → ${film(now)}") }
-      line("\n## Matches lost (today takes a film, the unified model none)\n")
-      moved.filter { case (_, was, now) => was.isDefined && now.isEmpty }.foreach { case (r, was, _) =>
-        line(s"- ${r.country} [${r.origin}] ${r.rawTitle} ×${r.listings}: ${film(was)}") }
-      line("\n## Matches gained (today none, the unified model a film)\n")
-      moved.filter { case (_, was, now) => was.isEmpty && now.isDefined }.foreach { case (r, _, now) =>
-        line(s"- ${r.country} [${r.origin}] ${r.rawTitle} ×${r.listings}: ${film(now)} (right ${now.get.right}, wrong ${now.get.wrong})") }
-      b.toString
+      Seq("\n## Listings switched to another film (must be none)\n") ++
+        moved.filter { case (_, was, now) => was.isDefined && now.isDefined }.map { case (r, was, now) =>
+          s"- ${r.country} ${r.rawTitle} ×${r.listings}: ${film(was)} → ${film(now)}" } ++
+        Seq("\n## Matches lost (today takes a film, the unified model none)\n") ++
+        moved.filter { case (_, was, now) => was.isDefined && now.isEmpty }.map { case (r, was, _) =>
+          s"- ${r.country} [${r.origin}] ${r.rawTitle} ×${r.listings}: ${film(was)}" } ++
+        Seq("\n## Matches gained (today none, the unified model a film)\n") ++
+        moved.filter { case (_, was, now) => was.isEmpty && now.isDefined }.map { case (r, _, now) =>
+          s"- ${r.country} [${r.origin}] ${r.rawTitle} ×${r.listings}: ${film(now)} (right ${now.get.right}, wrong ${now.get.wrong})" }
     }
 
     /** The unified model's high-scoring held-out wrong takes: which guard trips each, and what the hybrid makes of it. */

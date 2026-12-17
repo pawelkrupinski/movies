@@ -1,7 +1,7 @@
 package integration
 
 import models.{ImdbId, TmdbId}
-import services.agreementasks.{FamilyAnswerFiling, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
+import services.agreementasks.{FamilyAnswerFiling, FamilySource, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
 import services.identity.measures.{Listing, PosterEvidence, ResolverDecision}
 
@@ -89,16 +89,33 @@ object ModelTakeAnswersFill {
     FamilyAnswerFile.fileInto(docs, out.resolve(FamilyAnswerFile.exportName(code)))
     val store    = new FamilyAnswerStore(docs, tools.SpecClock.Pinned)
     val families = UnmatchedClusters.familiesOf(c.country)
-    val fetch    = new ExperimentCacheFetch(cache)
-    val sources  = LiveFamilySources.of(fetch, c.country, families)
+    val sources  = LiveFamilySources.of(new ExperimentCacheFetch(cache), c.country, families)
+    val fill     = Fill(l, code, store, families, sources, asking, () => FamilyAnswerFile.write(docs, out.resolve(FamilyAnswerFile.exportName(code))))
 
-    def save(): Unit = FamilyAnswerFile.write(docs, out.resolve(FamilyAnswerFile.exportName(code)))
+    val rounded = askFamilyRounds(fill, rounds, threads)
+    fill.save()
+    println(s"[$code] families: ${asking.size} of ${clusters.size} model takes, ${rounded.asked} question(s) asked in ${rounded.rounds} round(s), ${rounded.stillOpen} still open")
 
+    val finds = findsOf(fill, harness, out, rounded.verdicts)
+    if (askPosters) askPosterQuestions(fill, harness, clusters, rounded.verdicts, finds)
+    println(f"[$code] done in ${started.seconds}%.0fs")
+  }
+
+  /** What a country's fill works with: its corpus, the family answers filed so far and where they are saved, the clusters families are asked of. */
+  private final case class Fill(l: DecorationCorpora.Loaded, code: String, store: FamilyAnswerStore, families: Seq[VoterFamily],
+                                sources: Map[VoterFamily, FamilySource], asking: Seq[Seq[Listing]], save: () => Unit)
+
+  /** What the family rounds ended with: each asked cluster's verdicts, the questions filed, the rounds run and the questions still open. */
+  private final case class FamilyRounds(verdicts: Seq[Seq[FamilyVerdict]], asked: Int, rounds: Int, stillOpen: Int)
+
+  /** Every asked cluster's verdicts, the questions they left open filed from the sources, round after round until none is open or `rounds` ran. */
+  private def askFamilyRounds(fill: Fill, rounds: Int, threads: Int): FamilyRounds = {
+    val (l, code, store) = (fill.l, fill.code, fill.store)
     val pool = java.util.concurrent.Executors.newFixedThreadPool(threads)
-    def verdictsOf(open: java.util.Set[(VoterFamily, String)]): Seq[Seq[FamilyVerdict]] = asking.map { listings =>
+    def verdictsOf(open: java.util.Set[(VoterFamily, String)]): Seq[Seq[FamilyVerdict]] = fill.asking.map { listings =>
       pool.submit(new java.util.concurrent.Callable[Seq[FamilyVerdict]] {
-        def call(): Seq[FamilyVerdict] = families.flatMap { family =>
-          Try(new FamilyIdentification(c.normalizer, IdentityCalibration.resolver.withPriorSpread(family.priorSpread)).verdict(listings, FamilyResolveKeys.Source(new OpenNoting(store.answers(family), open), l.lookups)).answered).toOption.flatten
+        def call(): Seq[FamilyVerdict] = fill.families.flatMap { family =>
+          Try(new FamilyIdentification(l.c.normalizer, IdentityCalibration.resolver.withPriorSpread(family.priorSpread)).verdict(listings, FamilyResolveKeys.Source(new OpenNoting(store.answers(family), open), l.lookups)).answered).toOption.flatten
         }
       })
     }.map(_.get())
@@ -114,50 +131,54 @@ object ModelTakeAnswersFill {
         val questions = open.asScala.toSeq
         println(s"[$code] round $round: ${questions.size} open question(s) ${questions.groupBy(_._1.label).view.mapValues(_.size).toMap}")
         tools.ConcurrentAsks.inLanes(questions.groupBy(_._1).values, atOnce = 4) { case (family, question) =>
-          Try(FamilyAnswerFiling.file(store, family, sources(family), question)); ()
+          Try(FamilyAnswerFiling.file(store, family, fill.sources(family), question)); ()
         }
         asked += questions.size
         val seconds = roundStart.seconds
         println(f"[$code] round $round filed ${questions.size} in $seconds%.0fs (${questions.size / math.max(seconds, 0.001)}%.1f/s)")
-        save()
+        fill.save()
         open = java.util.concurrent.ConcurrentHashMap.newKeySet[(VoterFamily, String)]()
         verdicts = verdictsOf(open)
       }
     } finally pool.shutdown()
-    save()
-    println(s"[$code] families: ${asking.size} of ${clusters.size} model takes, $asked question(s) asked in $round round(s), ${open.size} still open")
+    FamilyRounds(verdicts, asked, round, open.size)
+  }
 
-    // the IMDb ids a family took, on TMDB — what the dataset maps a pick by
+  /** The IMDb ids a family took, on TMDB — what the dataset maps a pick by; kept in `finds-<cc>.tsv` beside what earlier runs found. */
+  private def findsOf(fill: Fill, harness: settings.HarnessConfiguration, out: Path, verdicts: Seq[Seq[FamilyVerdict]]): java.util.concurrent.ConcurrentHashMap[String, String] = {
+    val c = fill.l.c
     val tmdb = harness.identityLiveGaps.map(key => new clients.HttpTmdbClient(new tools.RealHttpFetch(), apiKey = Some(settings.TmdbApiKey(key.tmdbKey)),
       language = c.country.language))
-    val findsFile = out.resolve(s"finds-$code.tsv")
+    val findsFile = out.resolve(s"finds-${fill.code}.tsv")
     val finds = new java.util.concurrent.ConcurrentHashMap[String, String]()
     if (Files.exists(findsFile)) Files.readAllLines(findsFile).asScala.map(_.split('\t')).foreach(a => finds.put(a(0), a.lift(1).getOrElse("")))
     val imdbs = verdicts.flatten.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(_.crossIds.get("imdb")).distinct.filterNot(finds.containsKey)
     tools.ConcurrentAsks.each(imdbs, atOnce = 8)(imdb =>
       tmdb.flatMap(client => Try(client.findByImdbId(ImdbId(imdb)).map(_.id)).toOption).foreach(found => finds.put(imdb, found.fold("")(_.toString))))
     Files.writeString(findsFile, finds.asScala.toSeq.sorted.map { case (k, v) => s"$k\t$v" }.mkString("", "\n", "\n"))
+    finds
+  }
 
-    // every venue poster and every film a poster is compared with, as the dataset compares them
-    if (askPosters) {
-      val verdictOf = asking.zip(verdicts).toMap
-      val questions = clusters.map(ls => ls -> verdictOf.getOrElse(ls, Nil)).flatMap { case (listings, vs) =>
-        val urls = PosterEvidence.urls(listings)
-        if (urls.isEmpty) Nil
-        else {
-          // a poster names another film against the take only where the evidence reaches two films or more
-          val films = scripts.PosterComparisons.filmsReached(listings.flatMap(x => l.nodeOf.get(x.key)).distinctBy(_.keys), vs,
-            listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined))(imdb => Option(finds.get(imdb.value)).flatMap(_.toIntOption).map(TmdbId(_)))
-          if (films.size < 2) Nil
-          else urls.map(services.identity.vocabulary.PosterQuestion.Venue(_)) ++ films.map(services.identity.vocabulary.PosterQuestion.Film(_))
-        }
-      }.distinct
-      val posterStart = tools.Stopwatch.start()
-      CachedPosters.of(harness, c.country).file(new PosterAnswerStore(store, tools.SpecClock.Pinned), questions)
-      val seconds = posterStart.seconds
-      save()
-      println(f"[$code] posters: ${questions.size} question(s) in $seconds%.0fs (${questions.size / math.max(seconds, 0.001)}%.1f/s)")
-    }
-    println(f"[$code] done in ${started.seconds}%.0fs")
+  /** Every venue poster and every film a poster is compared with, as the dataset compares them, asked and saved. */
+  private def askPosterQuestions(fill: Fill, harness: settings.HarnessConfiguration, clusters: Seq[Seq[Listing]], verdicts: Seq[Seq[FamilyVerdict]],
+                                 finds: java.util.concurrent.ConcurrentHashMap[String, String]): Unit = {
+    val (l, code) = (fill.l, fill.code)
+    val verdictOf = fill.asking.zip(verdicts).toMap
+    val questions = clusters.map(ls => ls -> verdictOf.getOrElse(ls, Nil)).flatMap { case (listings, vs) =>
+      val urls = PosterEvidence.urls(listings)
+      if (urls.isEmpty) Nil
+      else {
+        // a poster names another film against the take only where the evidence reaches two films or more
+        val films = scripts.PosterComparisons.filmsReached(listings.flatMap(x => l.nodeOf.get(x.key)).distinctBy(_.keys), vs,
+          listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined))(imdb => Option(finds.get(imdb.value)).flatMap(_.toIntOption).map(TmdbId(_)))
+        if (films.size < 2) Nil
+        else urls.map(services.identity.vocabulary.PosterQuestion.Venue(_)) ++ films.map(services.identity.vocabulary.PosterQuestion.Film(_))
+      }
+    }.distinct
+    val posterStart = tools.Stopwatch.start()
+    CachedPosters.of(harness, l.c.country).file(new PosterAnswerStore(fill.store, tools.SpecClock.Pinned), questions)
+    val seconds = posterStart.seconds
+    fill.save()
+    println(f"[$code] posters: ${questions.size} question(s) in $seconds%.0fs (${questions.size / math.max(seconds, 0.001)}%.1f/s)")
   }
 }
