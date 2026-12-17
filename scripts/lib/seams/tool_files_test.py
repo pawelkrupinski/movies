@@ -12,6 +12,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from typing import List
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -228,6 +229,19 @@ class Contract:
             self.assertEqual("kept", self.f.read_text("dst/keep.txt"))
             with self.assertRaises(FileNotFoundError):
                 self.f.copy_tree("none", "dst/none")
+
+        def test_a_tree_copy_leaves_out_what_ignore_names_in_each_source_directory(self) -> None:
+            for name in ("src/.git/HEAD", "src/a/.git/keep", "src/a/b.txt", "src/c.txt"):
+                self.f.write_text(name, name)
+            seen: List[str] = []
+
+            def ignore(directory: str, names: List[str]) -> List[str]:
+                seen.append(os.path.relpath(directory, self.f.path("src")))
+                return [".git"] if directory == self.f.path("src") else []
+
+            self.f.copy_tree("src", "dst", ignore)
+            self.assertEqual(["a/.git/keep", "a/b.txt", "c.txt"], [os.path.relpath(p, self.f.path("dst")) for p in self.f.under("dst")])
+            self.assertEqual(["."], seen[:1])
 
         def test_an_entry_is_copied_with_its_time_beside_what_is_there_and_the_source_stays(self) -> None:
             self.f.write_text("a/x.txt", "new")

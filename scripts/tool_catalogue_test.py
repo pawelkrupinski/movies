@@ -15,8 +15,14 @@ import tool_catalogue as tc  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+
+def on(root: str) -> Files:
+    """The real checkout or scratch repository at `root`, as tool_catalogue reads it."""
+    return Files(LocalDisk(), root)
 
 
 class Scratch:
@@ -44,7 +50,7 @@ class PurposeTest(cli_harness.ToolCase):
 
     def purpose(self, path: str, text: str) -> object:
         self.scratch.write(path, text)
-        return tc.purpose_of(self.scratch.root, path)
+        return tc.purpose_of(on(self.scratch.root), path)
 
     def test_a_purpose_line_in_the_header_is_the_purpose(self) -> None:
         self.assertEqual(self.purpose("scripts/a.sh", "#!/bin/bash\n# Purpose: Do the one thing.\nset -e\n"),
@@ -73,31 +79,31 @@ class CheckTest(cli_harness.ToolCase):
     def test_a_tool_without_a_purpose_fails_the_check_naming_it(self) -> None:
         self.scratch.write("scripts/bare.sh", "#!/bin/bash\necho\n")
         tc.main(["--root", self.scratch.root])
-        self.assertEqual([p.split(":")[0] for p in tc.problems(self.scratch.root)], ["scripts/bare.sh"])
+        self.assertEqual([p.split(":")[0] for p in tc.problems(on(self.scratch.root))], ["scripts/bare.sh"])
 
     def test_a_stale_catalogue_fails_the_check_until_it_is_regenerated(self) -> None:
         self.assertEqual(tc.main(["--root", self.scratch.root, "--check"]), 1)
         self.assertEqual(tc.main(["--root", self.scratch.root]), 0)
         self.assertEqual(tc.main(["--root", self.scratch.root, "--check"]), 0)
         self.scratch.write("scripts/new.sh", "#!/bin/bash\n# Purpose: A new tool.\n")
-        self.assertIn("docs/tools.md is stale", " ".join(tc.problems(self.scratch.root)))
+        self.assertIn("docs/tools.md is stale", " ".join(tc.problems(on(self.scratch.root))))
 
     def test_the_purpose_problems_leave_out_a_stale_page_a_land_regenerates(self) -> None:
         """A stale page is `agentctl land`'s to regenerate (scripts/land-before-queue), so a self-test over a tree must
         not refuse it; a tool without a purpose is nobody's to regenerate and stays."""
-        self.assertIn("docs/tools.md is stale", " ".join(tc.problems(self.scratch.root)))
-        self.assertEqual(tc.purpose_problems(self.scratch.root), [])
+        self.assertIn("docs/tools.md is stale", " ".join(tc.problems(on(self.scratch.root))))
+        self.assertEqual(tc.purpose_problems(on(self.scratch.root)), [])
         self.scratch.write("scripts/bare.sh", "#!/bin/bash\necho\n")
-        self.assertEqual([p.split(":")[0] for p in tc.purpose_problems(self.scratch.root)], ["scripts/bare.sh"])
+        self.assertEqual([p.split(":")[0] for p in tc.purpose_problems(on(self.scratch.root))], ["scripts/bare.sh"])
 
     def test_the_catalogue_names_a_tool_s_workflow_caller_how_it_runs_and_its_class(self) -> None:
         self.scratch.write(tc.MIGRATION_CLASSES, "# path\tclass\nscripts/tool.sh\tKEEP\n")
-        row = [t for t in tc.catalogue(self.scratch.root) if t.path == "scripts/tool.sh"][0]
+        row = [t for t in tc.catalogue(on(self.scratch.root)) if t.path == "scripts/tool.sh"][0]
         self.assertEqual((row.purpose, row.run_as, row.callers, row.migration),
                          ("The tool.", "scripts/tool.sh", "wf w", "KEEP"))
 
     def test_the_workflow_runs_on_its_triggers(self) -> None:
-        row = [t for t in tc.catalogue(self.scratch.root) if t.path == ".github/workflows/w.yml"][0]
+        row = [t for t in tc.catalogue(on(self.scratch.root)) if t.path == ".github/workflows/w.yml"][0]
         self.assertEqual(row.run_as, "workflow: push")
 
 
@@ -118,7 +124,7 @@ class ThisRepositoryTest(unittest.TestCase):
     def test_every_tool_here_has_a_purpose(self) -> None:
         # not the page's currency: `agentctl land` regenerates a stale docs/tools.md after its rebase, and the pre-push
         # `catalogue` check (scripts/tool_catalogue.py --check) holds it on a hand push and on land's own dry run
-        self.assertEqual(tc.purpose_problems(REPO), [])
+        self.assertEqual(tc.purpose_problems(on(REPO)), [])
 
 
 if __name__ == "__main__":

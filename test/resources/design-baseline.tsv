@@ -157,7 +157,6 @@ effect	scripts/design-rules/fanout_lint.py	1
 effect	scripts/design-rules/fanout_lint.py:files	3
 effect	scripts/design-rules/scala_names.py:files	1
 effect	scripts/fail_before.py	1
-effect	scripts/gitops_specs.py:files	7
 effect	scripts/identity_capture.py:files	1
 effect	scripts/identity_impact_check_mutations.py:files	4
 effect	scripts/identity_measure_cli_fixture.py	1
@@ -244,7 +243,6 @@ effect	scripts/scalafix_tree_fixture.py:files	2
 effect	scripts/stall_watch.py	2
 effect	scripts/stall_watch.py:files	6
 effect	scripts/tool_catalogue.py	1
-effect	scripts/tool_catalogue.py:files	11
 effect	scripts/touched_tree_fixture.py	1
 effect	scripts/touched_tree_fixture.py:files	12
 effect	web/src/main/twirl/views/_analytics.scala.html.script1.js	1
@@ -555,8 +553,8 @@ mixed	scripts/floor-bash:Build.run	4
 mixed	scripts/floor-bash:find	3
 mixed	scripts/floor-bash:install	6
 mixed	scripts/floor-bash:missing_tool	3
-mixed	scripts/gitops_specs.py:Check.worktree_at_main	4
-mixed	scripts/gitops_specs.py:manifests_run	4
+mixed	scripts/gitops_specs.py:Check.worktree_at_main	3
+mixed	scripts/gitops_specs.py:manifests_run	3
 mixed	scripts/identity_boot_cost_cli.py:BootCost.classpath	5
 mixed	scripts/identity_boot_cost_cli.py:BootCost.measure	4
 mixed	scripts/identity_calibrate.py:Calibration.main	8
@@ -839,20 +837,12 @@ mixed	scripts/stall_watch.py:log_written	4
 mixed	scripts/stall_watch.py:watch	4
 mixed	scripts/stall_watch.py:watch_loop	3
 mixed	scripts/title_trace.py:Tracer.at_refs	6
-mixed	scripts/tool_catalogue.py:CallerIndex.__init__	5
 mixed	scripts/tool_catalogue.py:agentctl_callers	5
-mixed	scripts/tool_catalogue.py:agentctl_sources	6
 mixed	scripts/tool_catalogue.py:catalogue	4
 mixed	scripts/tool_catalogue.py:discover	3
 mixed	scripts/tool_catalogue.py:git_files	4
-mixed	scripts/tool_catalogue.py:is_python	3
-mixed	scripts/tool_catalogue.py:migration_classes	4
-mixed	scripts/tool_catalogue.py:migration_of	4
 mixed	scripts/tool_catalogue.py:problems	3
-mixed	scripts/tool_catalogue.py:purpose_of	7
 mixed	scripts/tool_catalogue.py:purpose_problems	3
-mixed	scripts/tool_catalogue.py:read_lines	5
-mixed	scripts/tool_catalogue.py:run_as	7
 mixed	scripts/touched_methods.py:changed_paths	3
 mixed	scripts/touched_methods.py:range_lines	4
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.assert_signal_cleans_up	4

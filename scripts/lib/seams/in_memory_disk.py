@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import io
 import os
-from typing import BinaryIO, Callable, Dict, Iterator, List, Optional, Set
+from typing import BinaryIO, Callable, Dict, Iterable, Iterator, List, Optional, Set
+
+Ignore = Callable[[str, List[str]], Iterable[str]]
 
 
 class MemoryWriter(io.BytesIO):
@@ -127,16 +129,22 @@ class InMemoryDisk:
     def move(self, source: str, target: str) -> None:
         self.rename(source, target)
 
-    def copy_tree(self, source: str, target: str) -> None:
+    def copy_tree(self, source: str, target: str, ignore: Optional[Ignore]) -> None:
         if source not in self.directories:
             raise FileNotFoundError(source)
         self.make_directories(target)
-        below = source + os.sep
-        for directory in sorted(d for d in self.directories if d.startswith(below)):
-            self.directories.add(os.path.join(target, directory[len(below):]))
-        for path in [p for p in self.files if p.startswith(below)]:
-            copy = os.path.join(target, path[len(below):])
-            self.files[copy], self.stamps[copy] = self.files[path], self.stamps[path]
+        self.copy_below(source, target, ignore)
+
+    def copy_below(self, source: str, target: str, ignore: Optional[Ignore]) -> None:
+        names = self.names(source)
+        left_out: Set[str] = set(ignore(source, names)) if ignore else set()
+        for name in sorted(n for n in names if n not in left_out):
+            origin, copy = os.path.join(source, name), os.path.join(target, name)
+            if origin in self.directories:
+                self.make_directories(copy)
+                self.copy_below(origin, copy, ignore)
+            else:
+                self.files[copy], self.stamps[copy] = self.files[origin], self.stamps[origin]
 
     def copy_entry(self, source: str, target: str) -> None:
         self.write(target, self.read(source))

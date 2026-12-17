@@ -22,15 +22,14 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import sys
-import tempfile
 from typing import Dict, List, Mapping, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 USAGE = "\n".join(__doc__.split("\n")[:4]) if __doc__ else ""
 FAILURE = re.compile(r"\*\*\* FAILED \*\*\*|^\[error\]")
@@ -44,10 +43,9 @@ class CannotRun(Exception):
         self.code = code
 
 
-def plan(registry: str) -> List[str]:
+def plan(files: Files, registry: str) -> List[str]:
     """`plan_of` the lint registry file."""
-    with open(registry) as f:
-        return plan_of(f.read())
+    return plan_of(files.read_text(registry))
 
 
 def plan_of(registry_text: str) -> List[str]:
@@ -65,8 +63,8 @@ def plan_of(registry_text: str) -> List[str]:
 class Check:
     """The tree under test, run through main's specs in the check worktree."""
 
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], movies: str, check: str) -> None:
-        self.runner, self.env, self.movies, self.check = runner, dict(env), movies, check
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], movies: str, check: str, files: Files) -> None:
+        self.runner, self.env, self.movies, self.check, self.files = runner, dict(env), movies, check, files
 
     def git(self, *args: str) -> tool_process.Captured:
         return tool_process.capture_loudly(self.runner, tool_process.Command(["git", *args], self.env))
@@ -74,7 +72,7 @@ class Check:
     def worktree_at_main(self) -> None:
         if self.git("-C", self.movies, "fetch", "--quiet", "origin", "main").code != 0:
             raise CannotRun("gitops-specs: cannot fetch movies origin/main")
-        if not os.path.exists(os.path.join(self.check, ".git")):
+        if not self.files.exists(os.path.join(self.check, ".git")):
             done = self.git("-C", self.movies, "worktree", "add", "--quiet", "--detach", self.check, "origin/main")
         else:
             done = self.git("-C", self.check, "checkout", "--quiet", "--detach", "origin/main")
@@ -86,23 +84,20 @@ class Check:
     def lay_manifests(self, manifests: str) -> None:
         """The tree under test, where fetch-gitops would have put main's (a copy: the specs never see its .git)."""
         target = os.path.join(self.check, "infra", "kubernetes")
-        shutil.rmtree(target, ignore_errors=True)
-        shutil.copytree(manifests, target, symlinks=True,
-                        ignore=lambda directory, names: [".git"] if directory == manifests else [])
+        self.files.remove_tree(target)
+        self.files.copy_tree(manifests, target, lambda directory, names: [".git"] if directory == manifests else [])
 
     def run_specs(self) -> int:
-        commands = plan(os.path.join(self.check, "scripts", "hooks", "lint-registry.tsv"))
+        commands = plan(self.files, os.path.join(self.check, "scripts", "hooks", "lint-registry.tsv"))
         if not commands:
             raise CannotRun("gitops-specs: the lint registry names no @gitops spec")
-        handle, log = tempfile.mkstemp(prefix="gitops-specs.")
-        os.close(handle)
+        log = self.files.temporary_file("gitops-specs.", "")
         print(f"gitops-specs: {len(commands)} sbt line(s); log {log}", flush=True)
         sbt = os.path.join(self.check, "scripts", "sbt-warm")
         status = self.runner.run(tool_process.Command([sbt, *commands], self.env, log=log, cwd=self.check))
         # The server is stopped afterwards: a gitops push is rare, and a kept one would hold a JVM slot for nobody.
         self.runner.run(tool_process.Command([sbt, "--stop"], self.env, log=log, append=True, cwd=self.check))
-        with open(log, errors="replace") as f:
-            out, err, code = spec_verdict(status, f.read().split("\n"), log)
+        out, err, code = spec_verdict(status, self.files.read_text(log, errors="replace").split("\n"), log)
         sys.stderr.write(err)
         print(out, end="")
         return code
@@ -117,23 +112,24 @@ def spec_verdict(status: int, lines: List[str], log: str) -> tuple[str, str, int
     return "", shown + f"gitops-specs: RED -- this tree would turn movies main red; full log: {log}\n", 1
 
 
-def manifests_run(manifests: str, env: Mapping[str, str]) -> int:
-    if not os.path.isdir(manifests):
+def manifests_run(manifests: str, env: Mapping[str, str], files: Files) -> int:
+    if not files.is_dir(manifests):
         raise CannotRun(f"gitops-specs: no directory {manifests}")
     home = env.get("HOME", "")
     movies = env.get("KINOWO_MOVIES_REPO") or os.path.join(home, "projects", "movies")
     check = Check(tool_process.SubprocessRunner(), env, movies,
-                  env.get("KINOWO_GITOPS_CHECK_WORKTREE") or os.path.join(home, "projects", "movies-gitops-check"))
+                  env.get("KINOWO_GITOPS_CHECK_WORKTREE") or os.path.join(home, "projects", "movies-gitops-check"), files)
     check.worktree_at_main()
     check.lay_manifests(os.path.realpath(manifests))
     return check.run_specs()
 
 
 def main(argv: List[str], env: Dict[str, str]) -> int:
+    files = Files(LocalDisk(), os.sep)
     which: Optional[str] = argv[0] if argv else None
     if which == "--plan":
         # allow-fallback: this checkout's own registry; only the --manifests run (and the test) names another
-        print("".join(f"{line}\n" for line in plan(
+        print("".join(f"{line}\n" for line in plan(files,
             env.get("KINOWO_LINT_REGISTRY") or os.path.join(os.path.dirname(HERE), "scripts/hooks/lint-registry.tsv"))),
             end="")
         return 0
@@ -144,7 +140,7 @@ def main(argv: List[str], env: Dict[str, str]) -> int:
         print("gitops-specs: --manifests <dir>", file=sys.stderr)
         return 2
     try:
-        return manifests_run(argv[1], env)
+        return manifests_run(argv[1], env, files)
     except CannotRun as cannot:
         if str(cannot):
             print(cannot, file=sys.stderr)

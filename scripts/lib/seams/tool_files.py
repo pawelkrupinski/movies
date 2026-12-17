@@ -40,7 +40,7 @@ from types import TracebackType
 from typing import BinaryIO, Callable, Iterator, List, Optional, Protocol
 
 import atomic
-from seams.in_memory_disk import InMemoryDisk
+from seams.in_memory_disk import Ignore, InMemoryDisk
 
 
 class Disk(Protocol):
@@ -80,7 +80,7 @@ class Disk(Protocol):
     def rename(self, source: str, target: str) -> None: ...                # OSError; never onto a filled directory
 
     def move(self, source: str, target: str) -> None: ...                  # as `mv`: a rename, a copy then removal across devices; OSError
-    def copy_tree(self, source: str, target: str) -> None: ...             # whole, into `target` (merged), mtimes and links kept
+    def copy_tree(self, source: str, target: str, ignore: Optional[Ignore]) -> None: ...  # whole, into `target` (merged), mtimes and links kept; `ignore(directory, names)` the names left out
 
     def copy_entry(self, source: str, target: str) -> None: ...            # one file as `cp -a`: modification time kept, a symbolic link copied as a link; FileNotFoundError
 
@@ -159,8 +159,8 @@ class LocalDisk:
     def move(self, source: str, target: str) -> None:
         shutil.move(source, target)
 
-    def copy_tree(self, source: str, target: str) -> None:
-        shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
+    def copy_tree(self, source: str, target: str, ignore: Optional[Ignore]) -> None:
+        shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True, ignore=ignore)
 
     def copy_entry(self, source: str, target: str) -> None:
         shutil.copy2(source, target, follow_symlinks=False)
@@ -403,10 +403,11 @@ class Files:
     def make_directories(self, path: str) -> None:
         self.disk.make_directories(self.path(path))
 
-    def copy_tree(self, source: str, target: str) -> None:
+    def copy_tree(self, source: str, target: str, ignore: Optional[Ignore] = None) -> None:
         """A directory and all below it copied into `target` (made, empty directories too, merged into what is there),
-        as shutil.copytree does: modification times and symbolic links kept."""
-        self.disk.copy_tree(self.path(source), self.path(target))
+        as shutil.copytree does: modification times and symbolic links kept. `ignore(directory, names)` names the entries
+        of a source directory (its absolute path) left out, as copytree's `ignore` does."""
+        self.disk.copy_tree(self.path(source), self.path(target), ignore)
 
     def claim_directory(self, path: str) -> bool:
         """Make `path` (one level: its parent exists) and say whether this call made it: a lock other runs race for."""
