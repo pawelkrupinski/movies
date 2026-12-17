@@ -349,7 +349,8 @@ def deploy_android(ctx: Context) -> int:
 
 def deploy_ios(ctx: Context) -> int:
     """Build the Kinowo scheme for the cabled iPhone/iPad, install it, launch
-    it. Automatic signing may provision (-allowProvisioningUpdates); the device
+    it. Automatic signing may provision (-allowProvisioningUpdates) and register a
+    phone new to the team (-allowProvisioningDeviceRegistration); the device
     must be paired/trusted and a team set on the Kinowo target once."""
     udid = ios_pick_device(devicectl_json(ctx, ["list", "devices"]) or {})
     if udid is None:
@@ -362,7 +363,8 @@ def deploy_ios(ctx: Context) -> int:
     derived = ctx.repo_root / "ios/build/devpanel"
     rc = step(ctx, ["xcodebuild", "-project", str(ctx.repo_root / "ios/Kinowo.xcodeproj"),
                     "-scheme", "Kinowo", "-configuration", "Debug", "-destination", f"id={udid}",
-                    "-derivedDataPath", str(derived), "-allowProvisioningUpdates", "build"])
+                    "-derivedDataPath", str(derived), "-allowProvisioningUpdates",
+                    "-allowProvisioningDeviceRegistration", "build"])
     if rc != 0:
         return rc
 

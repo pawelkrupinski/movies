@@ -203,6 +203,9 @@ class DeployIosTest(unittest.TestCase):
         self.assertIn(f"id={IPHONE_17}", build)
         self.assertEqual(build[build.index("-scheme") + 1], "Kinowo")
         self.assertEqual(build[build.index("-project") + 1], str(self.root / "ios/Kinowo.xcodeproj"))
+        # A phone new to the team: the second flag registers it, and works only beside the first.
+        self.assertIn("-allowProvisioningUpdates", build)
+        self.assertIn("-allowProvisioningDeviceRegistration", build)
         install, launch = host.captured[-2:]
         self.assertEqual(install, ["xcrun", "devicectl", "device", "install", "app",
                                    "--device", IPHONE_17, str(app)])

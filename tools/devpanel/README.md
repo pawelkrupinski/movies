@@ -79,7 +79,8 @@ if you move the repo.**
 
 - **iOS** needs the device paired/trusted and your signing team set on the
   `Kinowo` target in Xcode once; the script passes `-allowProvisioningUpdates`
-  but can't invent a team. The bundle id is read from the freshly built `.app`,
+  and `-allowProvisioningDeviceRegistration` (a phone new to the team is
+  registered in the developer account by its first build) but can't invent a team. The bundle id is read from the freshly built `.app`,
   so a team-namespace change to it doesn't break the launch step.
 - **Android** signs with the release key from the Touch ID vault (the only
   source; there is no local keystore file): the panel runs `runOnDevice` through
