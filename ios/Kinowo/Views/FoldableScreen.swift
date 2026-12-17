@@ -5,6 +5,13 @@ import UIKit
 // wifi or battery, and none of the 84 pt column the iPhone Duo keeps them in.
 // Hiding the status bar alone leaves that column empty but reserved; only
 // turning the vertical bar off returns its width. Other phones are unchanged.
+//
+// The hinge, the vertical bar and the reserved regions are iOS 27.1 SDK API:
+// `#available` decides at run time, but a build against an older SDK (CI's
+// latest-stable Xcode, 26.6 with the iOS 26.5 SDK: iOS #580) must not name
+// them at all, so each use also sits under `#if compiler(>=6.4)`, the Swift of
+// the Xcode 27 SDKs. Built there, the app is unchanged on every phone but a
+// foldable, which then keeps its status bar column.
 
 extension EnvironmentValues {
     /// Whether the app runs on a foldable, whose status bar it hides.
@@ -50,11 +57,15 @@ private struct FoldableScreen: ViewModifier {
 
     @ViewBuilder
     private func horizontalBars(_ content: Content) -> some View {
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             content.toolbarVerticalBehavior(.disabled)
         } else {
             content
         }
+        #else
+        content
+        #endif
     }
 }
 
@@ -65,12 +76,14 @@ private struct HingeReader: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             view.addInteraction(UIHingeInteraction { _, update in
                 guard update.hinge != nil else { return }
                 DispatchQueue.main.async { onHinge() }
             })
         }
+        #endif
         return view
     }
 
@@ -93,9 +106,13 @@ private final class TopStripView: WindowReaderView<TopStrip> {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        #if compiler(>=6.4)
         guard #available(iOS 27.1, *) else { return }
         let strip = TopStrip.fitting(windowWidth: bounds.width, topInset: safeAreaInsets.top,
                                      occluded: reservedRegions(kind: .occlusion).map(\.frame))
+        #else
+        let strip = TopStrip.unused
+        #endif
         guard strip != reported else { return }
         reported = strip
         DispatchQueue.main.async { [weak self] in self?.onChange?(strip) }
