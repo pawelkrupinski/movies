@@ -73,7 +73,7 @@ trait NeverSent { self: Throwable => }
  * still surfaces to uptime as the genuine unavailability it is.
  */
 class HostCircuitBreakerHttpFetch(
-  delegate:         HttpFetch,
+  fetch:            HttpFetch,
   failureThreshold: Int            = 4,
   openDuration:     FiniteDuration = 60.seconds,
   // The longest a host is skipped between two probes: each probe that fails doubles the cooldown before the next,
@@ -92,7 +92,7 @@ class HostCircuitBreakerHttpFetch(
   // Where the hosts that failed and have not answered since are kept across a restart ([[UnrecoveredHosts]]):
   // read once as the breaker is built, each such host starting half-open. Nowhere by default.
   remembered:       UnrecoveredHosts = UnrecoveredHosts.none
-) extends ForwardingHttpFetch with Logging {
+) extends PerHostHttpFetch(fetch) with Logging {
   import HostCircuitBreakerHttpFetch.{Breaker, Opening, Transition}
 
   private val breakers = new ConcurrentHashMap[String, Breaker]()
@@ -132,7 +132,6 @@ class HostCircuitBreakerHttpFetch(
     breakers.asScala.collect { case (host, b) if b.openUntil.isDefined => host }.toSeq.sorted
   meter.watchHosts(() => unrecoveredHosts)
 
-  private def hostOf(url: String): Option[String] = UrlHost.of(url)
 
   /** Millis until this host's open breaker goes half-open, or 0 if it isn't open. */
   private[tools] def openRemainingMillis(host: String): Long =
@@ -245,18 +244,15 @@ class HostCircuitBreakerHttpFetch(
     }
   }
 
-  protected def next(url: String): HttpFetch = delegate
-  protected def around[T](url: String)(call: HttpFetch => T): T = hostOf(url) match {
-    case None => call(delegate) // unparseable host — nothing to key a breaker on
-    case Some(host) =>
-      admit(host).foreach(refusal => throw refusal)
-      // A fatal error (an OutOfMemoryError, a LinkageError) is this JVM's, never the host's answer: it goes through
-      // unrecorded, as an interrupt does.
-      try { val result = call(delegate); onSuccess(host); result }
-      catch { case NonFatal(e) => settle(host, url, Some(e)); throw e }
+  protected def aroundHost[T](host: String, url: String)(call: HttpFetch => T): T = {
+    admit(host).foreach(refusal => throw refusal)
+    // A fatal error (an OutOfMemoryError, a LinkageError) is this JVM's, never the host's answer: it goes through
+    // unrecorded, as an interrupt does.
+    try { val result = call(delegate); onSuccess(host); result }
+    catch { case NonFatal(e) => settle(host, url, Some(e)); throw e }
   }
 
-  override def getAsync(url: String): CompletableFuture[String] = hostOf(url) match {
+  override def getAsync(url: String): CompletableFuture[String] = UrlHost.of(url) match {
     case None => delegate.getAsync(url)
     case Some(host) =>
       admit(host) match {

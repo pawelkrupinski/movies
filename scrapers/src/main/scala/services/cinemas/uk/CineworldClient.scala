@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.util.Locale
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{BoxOfficeTheaterId, CinemaScraper, GatsbyBoxOfficeClient, ListingFeed, ListingLedger}
+import services.cinemas.common.{BoxOfficeTheaterId, CinemaScraper, DelegatingCinemaScraper, GatsbyBoxOfficeClient, ListingFeed, ListingLedger}
 import tools.HttpFetch
 
 /**
@@ -43,11 +43,7 @@ class CineworldClient(
   // The listing scrape, unchanged from how Showcase/Everyman already do it — see class doc. Built by
   // `CineworldClient.listing`.
   listing: CinemaScraper
-) extends CinemaScraper {
-
-  def cinema: Cinema = listing.cinema
-  def scrapeHosts: Set[String] = listing.scrapeHosts
-  override def sourceUrl: Option[String] = listing.sourceUrl
+) extends DelegatingCinemaScraper(listing) {
 
   /** A national chain fed by one central platform, so the Filmweb per-cinema
    *  fallback shouldn't shadow it (see `FallbackEligibility`). */

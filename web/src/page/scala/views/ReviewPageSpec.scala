@@ -142,27 +142,36 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite with
     result.exists(TestHttpServer.respondWith(exchange, _))
   }
 
+  /** The pages served at a fixed address, each rendered by its controller when asked. */
+  private lazy val fixedPages: Map[String, () => String] = Map(
+    "/debug/review?country=pl" -> (() => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
+    "/debug/review?country=pl&answered=true" -> (() => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, true)(FakeRequest()))),
+    "/debug/review/recent?country=pl" -> (() => contentAsString(controller.recent(Some("pl"), 48, ReviewView.DefaultLimit, false)(FakeRequest()))),
+    "/de/review"      -> (() => contentAsString(german.queue(Some("de"), ReviewView.DefaultLimit, false)(FakeRequest()))),
+    "/cast/review"    -> (() => contentAsString(cast.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
+    "/listed/review"  -> (() => contentAsString(listed.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
+    "/crowded/review" -> (() => contentAsString(crowded.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
+    "/digest/review"  -> (() => contentAsString(digest.agentJudged(None, None, 20, false)(FakeRequest()))),
+    "/odblask/review" -> (() => contentAsString(odblask.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
+    "/sample/listing" -> (() => {
+      val rise = ProdReviewSample.traces("kinowo_uk").find(_.listing.rawTitle == "Rise Fly Fishing Film Tour").get.listing
+      contentAsString(sample.listing("uk", Some(rise.venue), rise.rawTitle)(FakeRequest()))
+    }),
+    "/sample/review"           -> (() => contentAsString(sample.queue(Some("all"), 200, false)(FakeRequest()))),
+    "/sample/review/matchable" -> (() => contentAsString(sample.matchable(Some("all"), 0.0, None, 200, false)(FakeRequest()))),
+    "/sample/review/recent"    -> (() => contentAsString(sample.recent(Some("all"), 24 * 365, 200, false)(FakeRequest()))))
+
+  /** The why page of a cluster, its country and cluster read off the query. */
+  private def whyPage(why: String): String = {
+    val query = java.net.URI.create(why).getRawQuery.split("&").map(_.split("=", 2)).collect { case Array(k, v) =>
+      k -> java.net.URLDecoder.decode(v, StandardCharsets.UTF_8) }.toMap
+    contentAsString(sample.why(query("country"), query("cluster"))(FakeRequest()))
+  }
+
   protected def servePages(): TestHttpServer = new TestHttpServer(
     {
-      case "/debug/review?country=pl" => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-      case "/debug/review?country=pl&answered=true" => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, true)(FakeRequest()))
-      case "/debug/review/recent?country=pl" => contentAsString(controller.recent(Some("pl"), 48, ReviewView.DefaultLimit, false)(FakeRequest()))
-      case "/de/review"               => contentAsString(german.queue(Some("de"), ReviewView.DefaultLimit, false)(FakeRequest()))
-      case "/cast/review"             => contentAsString(cast.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-      case "/listed/review"           => contentAsString(listed.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-      case "/crowded/review"          => contentAsString(crowded.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-      case "/digest/review"           => contentAsString(digest.agentJudged(None, None, 20, false)(FakeRequest()))
-      case "/odblask/review"          => contentAsString(odblask.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-      case why if why.startsWith("/debug/review/why?") =>
-        val query = java.net.URI.create(why).getRawQuery.split("&").map(_.split("=", 2)).collect { case Array(k, v) =>
-          k -> java.net.URLDecoder.decode(v, StandardCharsets.UTF_8) }.toMap
-        contentAsString(sample.why(query("country"), query("cluster"))(FakeRequest()))
-      case "/sample/listing"        =>
-        val rise = ProdReviewSample.traces("kinowo_uk").find(_.listing.rawTitle == "Rise Fly Fishing Film Tour").get.listing
-        contentAsString(sample.listing("uk", Some(rise.venue), rise.rawTitle)(FakeRequest()))
-      case "/sample/review"         => contentAsString(sample.queue(Some("all"), 200, false)(FakeRequest()))
-      case "/sample/review/matchable" => contentAsString(sample.matchable(Some("all"), 0.0, None, 200, false)(FakeRequest()))
-      case "/sample/review/recent"    => contentAsString(sample.recent(Some("all"), 24 * 365, 200, false)(FakeRequest()))
+      case path if fixedPages.contains(path)  => fixedPages(path)()
+      case why if why.startsWith("/debug/review/why?") => whyPage(why)
     },
     dynamicRoute = dynamic)
 

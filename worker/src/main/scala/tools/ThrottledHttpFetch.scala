@@ -7,6 +7,7 @@ import scala.concurrent.duration.*
 import scala.util.control.NonFatal
 
 import play.api.Logging
+import scala.annotation.unused
 
 /**
  * A shared, per-host rate-limit gate wrapping any `HttpFetch`.
@@ -50,7 +51,7 @@ import play.api.Logging
  * rate-limited path. `clock`/`hostWait`/`jitterMillis` are injectable for tests.
  */
 class ThrottledHttpFetch(
-  delegate:     HttpFetch,
+  fetch:        HttpFetch,
   maxAttempts:  Int            = 4,
   defaultPause: FiniteDuration = 5.seconds,
   // The ceiling on how long a single 429 parks a host. This pause is SHARED per
@@ -76,7 +77,7 @@ class ThrottledHttpFetch(
   // The pace `PacedHttpFetch` holds each host to, quoted in the pace-report
   // (the wiring passes `PacedHttpFetch.configuredInterval(configuration.hostPace)`).
   paceFor:      String => Option[FiniteDuration] = _ => None
-) extends ForwardingHttpFetch with Logging {
+) extends PerHostHttpFetch(fetch) with Logging {
 
   private val pausedUntil = new ConcurrentHashMap[String, Instant]()
 
@@ -86,8 +87,6 @@ class ThrottledHttpFetch(
   // carried. Tuning a pace empirically needs the RATE, so accumulate both and
   // emit one summary per host per `summaryInterval`.
   private val stats = new ConcurrentHashMap[String, HostCallStats]()
-
-  private def hostOf(url: String): Option[String] = UrlHost.of(url)
 
   /** Count one call (whether it drew a 429/503/timeout, or failed otherwise) and, once per `summaryInterval`,
    *  log that host's clean-rate. Summarising on the request path rather than from
@@ -141,19 +140,18 @@ class ThrottledHttpFetch(
     val _ = pausedUntil.merge(host, until, (held, asked) => if (asked.isAfter(held)) asked else held)
   }
 
-  protected def around[T](url: String)(call: HttpFetch => T): T = hostOf(url) match {
-    case None       => call(delegate) // unparseable host — nothing to gate on
-    case Some(host) =>
-      def attempt(n: Int): T = {
-        awaitGate(host)
-        try {
-          val result = call(delegate)
-          record(host, throttled = false)
-          result
-        }
-        catch { case NonFatal(e) => afterFailure(host, n, e); attempt(n + 1) }
+  // the gate is keyed by host alone: the url is only the breaker's to log
+  protected def aroundHost[T](host: String, @unused url: String)(call: HttpFetch => T): T = {
+    def attempt(n: Int): T = {
+      awaitGate(host)
+      try {
+        val result = call(delegate)
+        record(host, throttled = false)
+        result
       }
-      attempt(1)
+      catch { case NonFatal(e) => afterFailure(host, n, e); attempt(n + 1) }
+    }
+    attempt(1)
   }
 
   /** What the `n`th attempt's failure `e` does to `host` ([[ThrottledHttpFetch.responseTo]]): returns only when the
@@ -193,9 +191,6 @@ class ThrottledHttpFetch(
 
   // Async = cinema-scrape fan-out, not a rate-limited TMDB path — bypass the gate.
   override def getAsync(url: String): java.util.concurrent.CompletableFuture[String] = delegate.getAsync(url)
-
-  /** Where a note about a reply goes: the delegate, never through the gate (it is no request). */
-  protected def next(url: String): HttpFetch = delegate
 }
 
 /** One host's call tally between summaries. Mutable and thread-safe by design —

@@ -39,9 +39,10 @@ final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests 
   override def film(tmdbId: TmdbId): Answer[Option[Film]] = alone(Question.FilmRecord(tmdbId), stored.film(tmdbId))(_.record(tmdbId))
   /** The store's day of a record it holds — `Unknown` for one it holds dated by its year alone, which the agreement
    *  stage asks TMDB to read again (`agreement.AgreementStage.wanted`, its `Question.Record`s) — else the day of the record asked live. */
-  override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = film(tmdbId) match {
-    case Answer.Known(_) if stored.film(tmdbId).isAnswered => stored.releaseDay(tmdbId)
-    case answer                                         => answer.map(_.flatMap(_.released))
+  override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = {
+    val asked = film(tmdbId)
+    if (asked.isAnswered && stored.film(tmdbId).isAnswered) stored.releaseDay(tmdbId)
+    else asked.map(_.flatMap(_.released))
   }
   // a film's facts, cast and overview are one record, one question: asked through its record, then read off the store
   override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] =

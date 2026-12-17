@@ -27,7 +27,7 @@ family	services.attempts.EnrichmentAttemptReader	0
 family	services.auth.OauthProvider	0
 family	services.cadence.RatingCadenceReader	0
 family	services.cinemas.common.BookedScreening	0
-family	services.cinemas.common.CinemaScraper	2
+family	services.cinemas.common.CinemaScraper	0
 family	services.cinemas.common.PageReader	0
 family	services.enrichment.CacheRefresher	0
 family	services.enrichment.OmdbAttemptStore	0
@@ -37,7 +37,7 @@ family	services.identity.CorpusContext	0
 family	services.identity.FilmDatabase	0
 family	services.identity.IdentityTraceSink	0
 family	services.identity.ListingReadiness	0
-family	services.identity.VenuePages	5
+family	services.identity.VenuePages	2
 family	services.identity.agreement.AgreementVerdicts	0
 family	services.identity.agreement.FamilyAnswers	0
 family	services.identity.agreement.FamilyResolveKeys.ResolveKey	0
@@ -71,15 +71,11 @@ family	services.users.UserLookup	0
 family	services.users.UserStateRepository	0
 family	services.venuepages.VenuePageStore	0
 family	tools.DocCodec	0
-family	tools.HttpFetch	6
+family	tools.HttpFetch	0
 family	tools.IsolatedDatabaseSuite	0
-family	tools.ServedPageSuite	10
+family	tools.ServedPageSuite	0
 family	tools.StampedRows	0
 family	tools.Stoppable	0
 family	tools.TickRecorder	0
-family-clones	services.identity.VenuePages	1
-family-clones	tools.HttpFetch	1
-family-bypass	services.cinemas.common.CinemaScraper	1
 family-bypass	services.identity.VenuePages	2
 family-bypass	services.tmdb.TmdbDocuments	2
-family-over-limit	tools.ServedPageSuite	1
