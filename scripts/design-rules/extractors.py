@@ -11,7 +11,7 @@ import json
 import os
 import sys
 import tempfile
-from typing import Any, Dict, FrozenSet, List, Set
+from typing import Any, Dict, FrozenSet, List, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "py-quality"))
@@ -49,12 +49,21 @@ def python_modules(root: str, added: Set[str]) -> Modules:
     return out
 
 
+def strings(row: Dict[str, Any], key: str) -> Tuple[str, ...]:
+    """The strings a facts row lists under `key` (none when the extractor wrote none)."""
+    return tuple(str(v) for v in row.get(key) or ())
+
+
+def counts(row: Dict[str, Any], key: str) -> Dict[str, int]:
+    """The name -> count map a facts row holds under `key` (empty when the extractor wrote none)."""
+    return {str(k): int(v) for k, v in (row.get(key) or {}).items()}
+
+
 def js_function(f: Dict[str, Any]) -> Function:
     dispatch = tuple(DispatchHead(str(h["call"]), int(h["branches"]), tuple(tuple(str(c) for c in arm) for arm in h["arms"]),
-                                  tuple(str(c) for c in h["before"])) for h in f.get("dispatch") or ())
-    return Function(str(f["name"]), int(f["line"]), {str(k): int(v) for k, v in f["effects"].items()},
-                    frozenset(str(c) for c in f["calls"]), int(f["cyclomatic"]), dispatch,
-                    frozenset(str(c) for c in f.get("localCalls") or ()), frozenset(str(c) for c in f.get("globalCalls") or ()))
+                                  strings(h, "before")) for h in f.get("dispatch") or ())
+    return Function(str(f["name"]), int(f["line"]), counts(f, "effects"), frozenset(strings(f, "calls")), int(f["cyclomatic"]),
+                    dispatch, frozenset(strings(f, "localCalls")), frozenset(strings(f, "globalCalls")))
 
 
 def js_module(row: Dict[str, Any], known: FrozenSet[str], added: Set[str]) -> Module:
@@ -62,14 +71,13 @@ def js_module(row: Dict[str, Any], known: FrozenSet[str], added: Set[str]) -> Mo
     return Module(
         language="js", path=path, package=os.path.dirname(path),
         names=tuple(Name(str(n["kind"]), str(n["name"]), int(n["publicDefs"]), int(n["line"])) for n in row["names"]),
-        effects={str(k): int(v) for k, v in row["effects"].items()}, import_io=int(row["importIo"]),
+        effects=counts(row, "effects"), import_io=int(row["importIo"]),
         state=tuple(row["state"]), stateful_types=tuple(row["statefulTypes"]),
         abstract_types=int(row["abstractTypes"]), optional_booleans=int(row.get("optionalBooleans", 0)),
         imports=frozenset(t for t in row["imports"] if t in known), new=path in added,
         functions=tuple(js_function(f) for f in row.get("functions", ())),
         references=frozenset((str(m), str(n)) for m, n in row.get("references", ())),
-        globals=tuple(str(g) for g in row.get("globals") or ()),
-        global_calls_at_load={str(k): int(v) for k, v in (row.get("globalCallsAtLoad") or {}).items()})
+        globals=strings(row, "globals"), global_calls_at_load=counts(row, "globalCallsAtLoad"))
 
 
 def read_js(modules_json: str, added: Set[str]) -> Modules:
