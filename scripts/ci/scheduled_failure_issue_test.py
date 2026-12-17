@@ -5,6 +5,8 @@ $STUB_OPEN_ISSUE under the exact title. Ported from scheduled-failure-issue-test
 and its Python rewrite (cli_harness.tool_path)."""
 from __future__ import annotations
 
+import json
+import subprocess
 import os
 import sys
 import unittest
@@ -137,6 +139,65 @@ class ScheduledFailureIssueTest(cli_harness.ToolCase):
         self.assertIn("::warning::", done.stdout)
         self.assertEqual([["issue", "list"]] * 3, [call[:2] for call in self.fakes.calls("gh")])
 
+
+class FakeGh:
+    """scheduled_failure_issue.GhCalls over a table: the open issues `issue list` answers, every call kept, the codes it exits."""
+
+    def __init__(self, issues=(), codes=()):
+        self.issues = list(issues)
+        self.codes = list(codes)
+        self.calls = []
+        self.slept = []
+
+    def run(self, args, capture):
+        self.calls.append(list(args))
+        code = self.codes.pop(0) if self.codes else 0
+        out = json.dumps(self.issues) if list(args[:2]) == ["issue", "list"] else ""
+        return subprocess.CompletedProcess(list(args), code, out, "")
+
+    def pause(self):
+        return 2.0
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+
+
+class ReportDecisions(unittest.TestCase):
+    def report(self, gh, **kwargs):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import scheduled_failure_issue as sfi
+        return sfi, sfi.Report("Nightly", "https://run/1", kwargs.get("assignee", "owner"), kwargs.get("found", ""), gh)
+
+    def test_only_an_issue_with_exactly_the_title_is_the_open_one(self):
+        gh = FakeGh(issues=[{"number": 4, "title": "Scheduled workflow failing: Nightly extra"},
+                            {"number": 9, "title": "Scheduled workflow failing: Nightly"}])
+        self.assertEqual("9", self.report(gh)[1].open_issue)
+
+    def test_a_failure_comments_on_the_open_issue_else_opens_one_assigned(self):
+        commenting = FakeGh(issues=[{"number": 9, "title": "Scheduled workflow failing: Nightly"}])
+        self.report(commenting)[1].failed()
+        self.assertEqual(["issue", "comment", "9"], commenting.calls[-1][:3])
+        opening = FakeGh()
+        self.report(opening)[1].failed()
+        self.assertEqual(["issue", "create"], opening.calls[-1][:2])
+        self.assertIn("--assignee", opening.calls[-1])
+
+    def test_an_alert_refreshes_the_open_issues_body_and_recovery_closes_it_retrying_a_failed_close(self):
+        open_issue = [{"number": 9, "title": "Scheduled workflow failing: Nightly"}]
+        alerting = FakeGh(issues=open_issue)
+        self.report(alerting, found="quota")[1].alert()
+        self.assertEqual(["issue", "edit", "9"], alerting.calls[-1][:3])
+        closing = FakeGh(issues=open_issue, codes=[0, 1, 0])
+        self.report(closing)[1].recovered()
+        self.assertEqual(["close", "close"], [c[1] for c in closing.calls if c[1] == "close"])
+        self.assertEqual([2.0], closing.slept)
+
+    def test_a_read_that_keeps_failing_raises_with_its_status_after_every_try(self):
+        sfi, _ = self.report(FakeGh())
+        failing = FakeGh(codes=[7, 7, 7])
+        with self.assertRaises(sfi.Failed) as raised:
+            sfi.gh(failing, "issue", "list", tries=3)
+        self.assertEqual((7, 3, [2.0, 2.0]), (raised.exception.code, len(failing.calls), failing.slept))
 
 if __name__ == "__main__":
     unittest.main()

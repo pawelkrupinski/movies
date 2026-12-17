@@ -3,6 +3,8 @@
 publish did) and a fake `curl` (the registry's /v2/ answers, one per probe, the last repeating)."""
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import sys
 import unittest
@@ -106,6 +108,57 @@ class WhyGoneTest(unittest.TestCase):
             with self.subTest(moment):
                 self.assertIn("down or restarting", self.reason(*moment))
 
+
+class FakeRegistry:
+    """wait_out_registry_outage.Registry over tables: what the command says each run, what the registry answers each probe."""
+
+    def __init__(self, runs, answers):
+        self.runs = list(runs)
+        self.answers = list(answers)
+        self.ran = 0
+        self.slept = []
+        self.now = 0.0
+
+    def execute(self, command):
+        self.ran += 1
+        return self.runs.pop(0)
+
+    def probe(self, host):
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+    def monotonic(self):
+        self.now += 5.0
+        return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+
+
+class OutageDecisions(unittest.TestCase):
+    def main(self, registry, argv=("reg.example", "--", "docker", "login")):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import wait_out_registry_outage
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = wait_out_registry_outage.main(list(argv), lambda: 0.0, registry)
+        return code, out.getvalue()
+
+    def test_a_command_that_passed_or_failed_for_another_reason_is_not_run_again(self):
+        passed = FakeRegistry([(0, "ok")], ["200"])
+        self.assertEqual((0, 1), (self.main(passed)[0], passed.ran))
+        other = FakeRegistry([(3, "denied: reg.example")], ["200"])
+        self.assertEqual((3, 1), (self.main(other)[0], other.ran))
+
+    def test_a_lost_registry_is_waited_for_and_the_command_run_once_more(self):
+        registry = FakeRegistry([(1, "dial reg.example: connection refused"), (0, "ok")], ["503", "000", "401"])
+        code, out = self.main(registry)
+        self.assertEqual((0, 2, [15.0, 15.0]), (code, registry.ran, registry.slept))
+        self.assertIn("running once more", out)
+
+    def test_a_registry_still_gone_at_the_deadline_fails_with_the_commands_status(self):
+        registry = FakeRegistry([(7, "reg.example: i/o timeout")], ["000"])
+        code, out = self.main(registry)
+        self.assertEqual((7, 1), (code, registry.ran))
+        self.assertIn("still answered 000", out)
 
 if __name__ == "__main__":
     unittest.main()

@@ -617,9 +617,6 @@ mixed	scripts/ci/run_convergence_bisect.py:bisect	7
 mixed	scripts/ci/run_drift_row.py:drift_row	5
 mixed	scripts/ci/run_fill_gaps.py:fill	6
 mixed	scripts/ci/run_metrics.py:metrics_record	3
-mixed	scripts/ci/scheduled_failure_issue.py:Report.alert	3
-mixed	scripts/ci/scheduled_failure_issue.py:Report.open_issue_titled	5
-mixed	scripts/ci/scheduled_failure_issue.py:gh	4
 mixed	scripts/ci/shard_tests.py:read_weights	4
 mixed	scripts/ci/shell_py_progress.py:Tree.__init__	3
 mixed	scripts/ci/shell_py_progress.py:cat_files	3
@@ -640,9 +637,6 @@ mixed	scripts/ci/trend_github.py:GitHub.jobs	3
 mixed	scripts/ci/trend_github.py:GitHub.jobs.fetch	4
 mixed	scripts/ci/trend_github.py:GitHub.metrics.fetch	3
 mixed	scripts/ci/trend_records.py:parse_when	5
-mixed	scripts/ci/wait_out_registry_outage.py:probe	3
-mixed	scripts/ci/wait_out_registry_outage.py:run	3
-mixed	scripts/ci/wait_out_registry_outage.py:wait_for	4
 mixed	scripts/ci/workflow_ceilings.py:workflow_ceilings	5
 mixed	scripts/ci/xcresult_junit.py:load_tree	4
 mixed	scripts/ci_sbt.py:CiSbt.completed	6
@@ -1104,4 +1098,4 @@ fanout	ios/Kinowo/ContentView.swift	14
 fanout	ios/Kinowo/KinowoApp.swift	15
 fanout	scripts/design-rules/design_check.py	10
 fanout	scripts/identity_ci_run.py	10
-distance	scripts/ci	0.33
+distance	scripts/ci	0.32

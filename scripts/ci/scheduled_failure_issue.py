@@ -39,7 +39,7 @@ import ci_machine
 import json
 import subprocess
 import sys
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Protocol, Sequence
 
 VERDICTS = "failed|overdue|alert|recovered"
 REQUIRED = (VERDICTS, "workflow name", "run url")
@@ -71,21 +71,46 @@ def retried(call: Callable[[], "subprocess.CompletedProcess[str]"], tries: int, 
     return done
 
 
-def gh(*args: str, capture: bool = False, tries: int = 1) -> str:
+class GhCalls(Protocol):
+    """What a gh call asks of the machine: `LiveGh` answers from it, a unit test's from a table."""
+
+    def run(self, args: Sequence[str], capture: bool) -> "subprocess.CompletedProcess[str]": ...
+
+    def pause(self) -> float: ...
+
+    def sleep(self, seconds: float) -> None: ...
+
+
+class LiveGh:
+    """The gh binary, the environment and sleep (the leaf: each method one effect)."""
+
+    def run(self, args: Sequence[str], capture: bool) -> "subprocess.CompletedProcess[str]":
+        sys.stdout.flush()
+        return ci_machine.run(["gh", *args], stdout=subprocess.PIPE if capture else None)
+
+    def pause(self) -> float:
+        return float(ci_machine.environment().get(RETRY_SECONDS, "10"))
+
+    def sleep(self, seconds: float) -> None:
+        ci_machine.sleep(seconds)
+
+
+LIVE: GhCalls = LiveGh()  # what each report uses unless handed another
+
+
+def gh(calls: GhCalls, *args: str, capture: bool = False, tries: int = 1) -> str:
     """One gh call, its stdout when `capture`. `tries` above 1: a call that changes nothing twice over (a read, a
     close) is made again, RETRY_SECONDS (10) apart: GitHub's API answers a 502/504 now and then, and one such answer
     must not turn a green scheduled run red (Alert backtest #41)."""
-    sys.stdout.flush()
-    pause = float(ci_machine.environment().get(RETRY_SECONDS, "10"))
-    done = retried(lambda: ci_machine.run(["gh", *args], stdout=subprocess.PIPE if capture else None), tries, pause,
-                   ci_machine.sleep)
+    done = retried(lambda: calls.run(args, capture), tries, calls.pause(), calls.sleep)
     if done.returncode != 0:
         raise Failed(done.returncode)
     return done.stdout or ""
 
 
 class Report:
-    def __init__(self, workflow: str, run_url: str, assignee: str, found: str) -> None:
+    def __init__(self, workflow: str, run_url: str, assignee: str, found: str, calls: GhCalls = LIVE) -> None:
+        self.calls = calls
         self.workflow = workflow
         self.run_url = run_url
         self.assignee = assignee
@@ -95,7 +120,7 @@ class Report:
 
     def open_issue_titled(self) -> Optional[str]:
         """The open issue's number under exactly this title, else None."""
-        listed = gh("issue", "list", "--state", "open", "--search", f'"{self.title}" in:title', "--json",
+        listed = gh(self.calls, "issue", "list", "--state", "open", "--search", f'"{self.title}" in:title', "--json",
                     "number,title", capture=True, tries=TRIES)
         try:
             issues: List[Dict[str, object]] = json.loads(listed) if listed.strip() else []
@@ -105,11 +130,11 @@ class Report:
 
     def create(self, body: str) -> None:
         assignee = ["--assignee", self.assignee] if self.assignee else []
-        gh("issue", "create", "--title", self.title, *assignee, "--body", body)
+        gh(self.calls, "issue", "create", "--title", self.title, *assignee, "--body", body)
 
     def comment_or_create(self, comment: str, body: str) -> None:
         if self.open_issue:
-            gh("issue", "comment", self.open_issue, "--body", comment)
+            gh(self.calls, "issue", "comment", self.open_issue, "--body", comment)
         else:
             self.create(body)
 
@@ -127,7 +152,7 @@ class Report:
                 "or can mend, so no red build and no fixer. This issue closes itself at the next run that finds "
                 f"nothing. {SIGNED}")
         if self.open_issue:
-            gh("issue", "edit", self.open_issue, "--body", body, tries=TRIES)
+            gh(self.calls, "issue", "edit", self.open_issue, "--body", body, tries=TRIES)
         else:
             self.create(body)
 
@@ -139,7 +164,7 @@ class Report:
 
     def recovered(self) -> None:
         if self.open_issue:
-            gh("issue", "close", self.open_issue, "--comment", f"Passed again: {self.run_url}", tries=TRIES)
+            gh(self.calls, "issue", "close", self.open_issue, "--comment", f"Passed again: {self.run_url}", tries=TRIES)
 
 
 ACTIONS: Dict[str, Callable[[Report], None]] = {
