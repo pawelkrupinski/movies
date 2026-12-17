@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from typing import Optional, Tuple
 
-from mobile.store_screenshots_common import ALL_COUNTRIES, COUNTRY, city_area_count, fold, naps
+from mobile.store_screenshots_common import ALL_COUNTRIES, COUNTRY, Edge, city_area_count, fold, naps
 from store_screenshots_device import Device
 
 Point = Tuple[int, int]
@@ -54,8 +54,9 @@ def search_term(city: str) -> str:
 
 
 class Screen:
-    def __init__(self, device: Device) -> None:
+    def __init__(self, device: Device, edge: Edge) -> None:
         self.device = device
+        self.edge = edge
         self.rig = device.rig
 
     def nap(self, seconds: float) -> None:
@@ -176,7 +177,7 @@ class Screen:
         """A SPLIT city's first-visit area picker confirmed (every area arrives pre-ticked: the flat default). The
         backend says which cities are split, so a flat city never waits; a split one whose picker never shows is
         on some other screen and fails; an unknown count (-1) carries on."""
-        areas = city_area_count(self.rig.env, country, term)
+        areas = city_area_count(self.edge, country, term)
         if areas == 0:
             return
         label = COUNTRY[country].showlist_label

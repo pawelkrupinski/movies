@@ -80,7 +80,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from processes import machine  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
-from mobile.store_screenshots_common import (COUNTRY, Lock, Output, Store, all_top_counts,  # noqa: E402
+from mobile.store_screenshots_common import (COUNTRY, Edge, Lock, Output, Store, all_top_counts,  # noqa: E402
                                       capture_args, city_slug, cmd_top, country_base, countries_of, country_top,
                                       exit_code, get, naps, noise_file, open_preview, preview_all,
                                       run_worker, usage_of)
@@ -257,10 +257,10 @@ class Simulators:
         return self.host.has_content(out)
 
 
-def first_film(env: Mapping[str, str], country: str, slug: str) -> str:
+def first_film(edge: Edge, country: str, slug: str) -> str:
     """The url-encoded title the live listing puts first (the film the user sees on top), or ""."""
     try:
-        films = get(env, f"{country_base(env, country)}/{slug}/api/repertoire", timeout=20)
+        films = get(edge, f"{country_base(edge.env, country)}/{slug}/api/repertoire", timeout=20)
         return urllib.parse.quote(films[0]["title"])  # type: ignore[index]
     except Exception:
         return ""
@@ -281,14 +281,14 @@ class Driver:
     def capture(self, locale: str, term: str, outdir: str = "", first: int = 0) -> None:
         """One city's five screens, by deep link, appended to `outdir` (its candidates dir by default)."""
         country, dest, first = self.store.destination(locale, outdir, first)
-        slug = city_slug(self.store.env, country, term)
+        slug = city_slug(self.store.edge, country, term)
         if not slug:
             raise self.out.die(f"'{term}' isn't in {country}'s catalog — check the spelling.")
         self.out.say(f"{locale} · {term} ({slug})")
         udid = self.sims.ensure_device(self.device())
         self.sims.build()
         self.sims.install(udid)
-        film = first_film(self.store.env, country, slug)
+        film = first_film(self.store.edge, country, slug)
         if not film:
             self.out.warn(f"{term}: no film from the API — repeating the listing for shot 3")
         shots = self.store.shot_paths(dest, first)
@@ -303,7 +303,7 @@ class Driver:
             self.open_preview(shots)
 
     def open_preview(self, shots: List[str]) -> None:
-        open_preview(self.store.env, self.sims.noise, shots)
+        open_preview(self.store.edge, self.sims.noise, shots)
 
     def all_top(self, args: Sequence[str], want_preview: bool) -> None:
         """N cities of every country from a start rank: one worker, since a device type boots only once."""
@@ -311,7 +311,7 @@ class Driver:
         before = self.store.baselines()
         self.out.say(f"{n} cities from rank {offset} × {len(self.store.countries)} countries")
         self.sims.build()
-        quiet = Driver(Store({**self.store.env, "NO_OPEN": "1"}, self.out, self.store.listings, self.store.shot_class,
+        quiet = Driver(Store({**self.store.env, "NO_OPEN": "1"}, self.out, self.store.listings, self.store.edge, self.store.shot_class,
                              self.store.shots_per_city, self.store.countries), self.sims)
         run_worker(quiet.store, 0, 1, n, offset, quiet.capture)
         if want_preview:
@@ -354,7 +354,7 @@ def dispatch(driver: Driver, lock: Lock, args: List[str]) -> None:
 def main(argv: List[str], env: Mapping[str, str]) -> int:
     noise = noise_file(env)
     output = Output(noise)
-    store = Store(env, output, os.path.join(REPO_ROOT, "ios/store/listings"), shots_per_city=5,
+    store = Store(env, output, os.path.join(REPO_ROOT, "ios/store/listings"), Edge(env), shots_per_city=5,
                   countries=countries_of(env))
     simulators = Simulators(env, output, noise, SimHost(SubprocessRunner(), env, noise))
     lock = Lock(env, output, "ios")

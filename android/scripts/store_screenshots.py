@@ -68,7 +68,7 @@ from typing import List, Mapping, Optional, Sequence
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from processes import machine  # noqa: E402
-from mobile.store_screenshots_common import (COUNTRY, Lock, Output, Store, all_top_counts,  # noqa: E402
+from mobile.store_screenshots_common import (COUNTRY, Edge, Lock, Output, Store, all_top_counts,  # noqa: E402
                                       capture_args, cmd_top, countries_of, country_top, effective_k, exit_code, naps,
                                       noise_file, open_preview, preview_all, run_worker, usage_of,
                                       worker_slice)
@@ -92,14 +92,14 @@ class Driver:
         self.store = store
         self.rig = rig
         self.device = Device(rig, serial)
-        self.screen = Screen(self.device)
+        self.screen = Screen(self.device, store.edge)
         self.out = store.output
 
     def nap(self, seconds: float) -> None:
         naps(self.rig.env, seconds)
 
     def open_preview(self, shots: List[str]) -> None:
-        open_preview(self.rig.env, self.rig.noise, shots)
+        open_preview(self.store.edge, self.rig.noise, shots)
 
     def capture(self, locale: str, term: str, outdir: str = "", first: int = 0) -> None:
         """One city's four store screens, padded Play-safe, appended to `outdir` (its candidates dir by default)."""
@@ -256,7 +256,7 @@ class Pool:
             env = {**main.rig.env, "NO_OPEN": "1"}
             rig = main.rig.to(output, noise.name)
             rig.env = env
-            store = Store(env, output, main.store.listings, countries=main.store.countries)
+            store = Store(env, output, main.store.listings, main.store.edge, countries=main.store.countries)
             worker = Driver(store, rig, pool_serial(w))
             try:
                 run_worker(store, w, self.k, self.n, self.offset, worker.capture)
@@ -300,7 +300,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     env = {**env, "ANDROID_HOME": sdk}
     noise = noise_file(env)
     output = Output(noise)
-    store = Store(env, output, os.path.join(REPO_ROOT, "android/app/src/main/play/listings"),
+    store = Store(env, output, os.path.join(REPO_ROOT, "android/app/src/main/play/listings"), Edge(env),
                   countries=countries_of(env))
     rig = Rig(env, output, REPO_ROOT, noise, SubprocessRunner(), sdk=sdk, avd=env.get("AVD") or "kinowo_xl")
     lock = Lock(env, output, "android")
