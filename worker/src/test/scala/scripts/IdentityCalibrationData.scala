@@ -168,13 +168,23 @@ object IdentityCalibrationData {
    */
   def listings(country: Country, corpora: Seq[(String, Path)], prod: ProdSnapshot, startIdx: Int,
                decorations: TitleDecorations = TitleDecorations.None): Seq[Obs] = {
+    val seen    = mutable.HashSet.empty[String]
+    val corpus  = corpusListings(country, corpora, prod, startIdx, decorations, seen)
+    val prodOnly = prodOnlyListings(country, prod, corpus.usedSlots, startIdx + corpus.obs.size, decorations, seen)
+    corpus.obs ++ prodOnly
+  }
+
+  private final case class CorpusListings(obs: Seq[Obs], usedSlots: Set[String])
+
+  /** The recorded corpora's listings, each joined to the production film its slot (or raw title) is filed under. */
+  private def corpusListings(country: Country, corpora: Seq[(String, Path)], prod: ProdSnapshot, startIdx: Int,
+                             decorations: TitleDecorations, seen: mutable.HashSet[String]): CorpusListings = {
     val normalizer = TitleNormalizer.forCountry(country)
     val bySlotKey  = prod.slots.map { case (film, slotKey, _) => slotKey -> film }.toMap
     val byRaw      = prod.slots.flatMap { case (film, slotKey, slot) =>
       val venue = slotKey.takeWhile(_ != Separator.head)
       Seq((slot \ "rawTitle").asOpt[String], (slot \ "title").asOpt[String]).flatten.map(t => (venue, t) -> film)
     }.toMap
-    val seen   = mutable.HashSet.empty[String]
     val used   = mutable.HashSet.empty[String]
     val out    = Seq.newBuilder[Obs]
     var idx    = startIdx
@@ -195,8 +205,16 @@ object IdentityCalibrationData {
         }
       }
     }
+    CorpusListings(out.result(), used.toSet)
+  }
+
+  /** Every production slot no corpus listing is filed under: production's current programme. */
+  private def prodOnlyListings(country: Country, prod: ProdSnapshot, usedSlots: Set[String], startIdx: Int,
+                               decorations: TitleDecorations, seen: mutable.HashSet[String]): Seq[Obs] = {
+    val out = Seq.newBuilder[Obs]
+    var idx = startIdx
     prod.slots.foreach { case (film, slotKey, slot) =>
-      if (!used.contains(slotKey)) {
+      if (!usedSlots.contains(slotKey)) {
         val venue = slotKey.takeWhile(_ != Separator.head)
         val title = (slot \ "title").asOpt[String].getOrElse("")
         val raw   = (slot \ "rawTitle").asOpt[String]

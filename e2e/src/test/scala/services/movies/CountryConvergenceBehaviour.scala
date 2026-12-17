@@ -1119,6 +1119,12 @@ abstract class CountryConvergenceBehaviour(
       override def recordedRetained: Seq[services.identity.measures.Listing] = CountryConvergenceBehaviour.this.recordedRetained
       override def recordedTmdbAnswers: Option[tools.ProdLookupInputs.Captured] = CountryConvergenceBehaviour.this.recordedTmdbAnswers
     }
+    landAndProject(w, rnd, scope)
+    comparison.submit((seed - OrderSeed).toInt) { () => reloadedCorpus(w, scope, seed) }
+  }
+
+  /** The pass's cut-over landing, settled to rest and projected: what a boot's worker does before the web reads it. */
+  private def landAndProject(w: ArchiveReplayWiring, rnd: Random, scope: String): Unit = {
     // A cut-over pass lands and projects through the identity model (see `rescrapeCutover`); a replayed
     // corpus has nothing that may legitimately fail to land, so a venue that throws fails the pass.
     {
@@ -1136,23 +1142,23 @@ abstract class CountryConvergenceBehaviour(
         // FilmRecord(263525), a TMDB 404, awaited in one pass of two)
         s"$question [memory: ${w.identityQuestionMemory.outcome(question).fold("none")(_.toString)}]"))).foreach(line => println(s"[$scope] pending: $line"))
     PhaseTimer.timed(scope, "replayProject")(tools.WholeReconcile(w.readModelSweeper))
-    // Reload AND materialise inside the comparison's lock: this is the step that
-    // allocates the corpus, so it is the step that has to be one-at-a-time.
-    comparison.submit((seed - OrderSeed).toInt) { () =>
-      PhaseTimer.timed(scope, "replayReloadReadModel")(w.webReadModel.reload())
-      // Compared on the film's stored key, never its id — the id follows arrival
-      // order by design (see [[OrderIndependentIds]]).
-      val ids = OrderIndependentIds(w.movieRepository.findAll(), w.titleNormalizer)
-      val records = ids.stableRecords
-      val screenings = ids.screenings(w.screeningsRepository.findAll())
-      val service = new MovieControllerService(w.webReadModel, w.clock)
-      val rows = country.cities.sortBy(_.slug).flatMap(c => service.toSchedules(c, renderAt)).map(ids.row)
-      val corpus = ReplayCorpus(records, screenings, rows)
-      // A one-pass row: the comparison job compares this pass with its partner (ReplayCorpusFile proves the copy equal).
-      harness.orderPassOut.foreach(out =>
-        PhaseTimer.timed(scope, "replayWriteCorpus")(ReplayCorpusFile.writeVerified(corpus, ReplayCorpusFile.of(out.value, (seed - OrderSeed).toInt))))
-      corpus
-    }
+  }
+
+  /** Reload AND materialise: the step that allocates the corpus, so the one the comparison runs one-at-a-time (inside its lock). */
+  private def reloadedCorpus(w: ArchiveReplayWiring, scope: String, seed: Long): ReplayCorpus = {
+    PhaseTimer.timed(scope, "replayReloadReadModel")(w.webReadModel.reload())
+    // Compared on the film's stored key, never its id — the id follows arrival
+    // order by design (see [[OrderIndependentIds]]).
+    val ids = OrderIndependentIds(w.movieRepository.findAll(), w.titleNormalizer)
+    val records = ids.stableRecords
+    val screenings = ids.screenings(w.screeningsRepository.findAll())
+    val service = new MovieControllerService(w.webReadModel, w.clock)
+    val rows = country.cities.sortBy(_.slug).flatMap(c => service.toSchedules(c, renderAt)).map(ids.row)
+    val corpus = ReplayCorpus(records, screenings, rows)
+    // A one-pass row: the comparison job compares this pass with its partner (ReplayCorpusFile proves the copy equal).
+    harness.orderPassOut.foreach(out =>
+      PhaseTimer.timed(scope, "replayWriteCorpus")(ReplayCorpusFile.writeVerified(corpus, ReplayCorpusFile.of(out.value, (seed - OrderSeed).toInt))))
+    corpus
   }
 
   private val OrderTest = "come out identical — films, screenings and rendered rows — whatever order it arrives in"

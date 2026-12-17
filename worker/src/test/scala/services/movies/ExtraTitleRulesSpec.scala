@@ -1005,7 +1005,9 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   private def countryRules(c: models.Country) = TitleRuleSet.forCountry(c)
   private def countrySeed(c: models.Country) = TitleRuleSet(TitleRules.all.filter(_.appliesTo(c)))
 
-  private val broadcastGroups: Seq[(models.Country, String, Seq[String])] = {
+  private type BroadcastGroup = (models.Country, String, Seq[String])
+
+  private val germanBroadcastGroups: Seq[BroadcastGroup] = {
     import models.Country._
     Seq(
       (Germany, "Royal Ballet & Opera: Romeo und Julia", Seq(
@@ -1022,7 +1024,13 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
         "RBO 2026/27: Der Nussknacker (The Royal Ballet)")),
       (Germany, "National Theatre Live: Audience", Seq(
         "NT Live: Audience",
-        "National Theatre Live: Audience")),
+        "National Theatre Live: Audience"))
+    )
+  }
+
+  private val britishBroadcastGroups: Seq[BroadcastGroup] = {
+    import models.Country._
+    Seq(
       (UnitedKingdom, "Royal Ballet & Opera: Swan Lake", Seq(
         "RBO Cinema Season 2026-27: Swan Lake",
         "Royal Ballet & Opera 2026/27: Swan Lake",
@@ -1035,7 +1043,13 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
         "NT Live: Golden Boy",
         "NTL: Golden Boy",
         "NTL Live: Golden Boy",
-        "National Theatre Live: Golden Boy")),
+        "National Theatre Live: Golden Boy"))
+    )
+  }
+
+  private val americanAndPolishBroadcastGroups: Seq[BroadcastGroup] = {
+    import models.Country._
+    Seq(
       (UnitedStates, "The Metropolitan Opera: Otello", Seq(
         "The Metropolitan Opera 2026/27: Otello",
         "Met Opera 2026-27: Otello",
@@ -1058,6 +1072,9 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
         "Samson i dalila | metropolitan opera: live in hd 2026/27"))
     )
   }
+
+  private val broadcastGroups: Seq[BroadcastGroup] =
+    germanBroadcastGroups ++ britishBroadcastGroups ++ americanAndPolishBroadcastGroups
 
   "the live-relay broadcast rules" should "give every spelling of one production one banner and one key" in {
     broadcastGroups.foreach { case (country, unified, spellings) =>

@@ -70,82 +70,104 @@ object IdentityGateImpact {
     CommandLine.Value("plan", "dir", "where the title-searches-<cc>.jsonl backfill plan is written"))
     .withPositionals(CommandLine.Positional("rows", "the rows-<cc>.jsonl exports", repeatable = true))
 
+  /** What every country's measure reads: the recorded-answer trees, the plan's directory, the artefact judged, the labelled set. */
+  private final case class Gate(trees: Option[Path], plan: Option[Path], calibration: IdentityCalibration,
+                                labelled: Map[(String, String, String), Seq[Label]])
+
+  /** A rated film the gate hides, with the listings, search and verdict it was judged on. */
+  private final case class Hidden(row: JsValue, venues: Seq[(String, services.identity.measures.MeasuredListing)], tmdbId: Int,
+                                  probability: Double, verdict: String, found: Seq[TitleSearch])
+
   def main(args: Array[String]): Unit = {
     val arguments = commandLine.parseOrExit(args)
-    val trees = arguments.path("trees"); val plan = arguments.path("plan")
     // The gate's pinned artefact, or a candidate one (`--weights <json>`) measured before any copy.
     val calibration = arguments.path("weights").fold(IdentityCalibration.ratingGate)(p =>
       Json.parse(Files.readAllBytes(p)).as[IdentityCalibration])
-    val labelled    = labels(Paths.get("test/resources/fixtures/identity/identity-labels.json.gz"))
+    val gate = Gate(arguments.path("trees"), arguments.path("plan"), calibration,
+      labels(Paths.get("test/resources/fixtures/identity/identity-labels.json.gz")))
     println(s"calibration ${calibration.version}; showRatings threshold " +
       calibration.scopes(IdentityMeasures.ListingFilm).thresholds("showRatings").probability)
     println("| country | listed films | rated | with a title search | hidden | hidden % of rated | labelled corroborated (false hides) | labelled contradicted (true hides) | unlabelled | unscored (tmdbId, no TMDB slot) |")
-    val examples = Seq.newBuilder[String]
-    arguments.positionals.foreach { file =>
-      val rows = Files.readAllLines(Paths.get(file), StandardCharsets.UTF_8).asScala.filter(_.trim.nonEmpty).map(Json.parse).toSeq
-      val country = rows.headOption.fold("?")(r => (r \ "country").as[String])
-      val answers = trees.map(t => new IdentityCalibrationData.TmdbAnswers(Seq(t.resolve(s"enrichment-$country")).filter(Files.isDirectory(_)),
-        Map.empty, IdentityCalibrationData.languageOf(models.Country.byCode(country).get)))
-      val listed  = rows.filter(r => (r \ "venues").as[Seq[JsValue]].nonEmpty)
-      val rated   = listed.filter(r => (r \ "rated").as[Boolean])
-      // What each row's TMDB slot stores, else what the recorded answers measure for it.
-      val measured: Map[String, Seq[TitleSearch]] = listed.flatMap { r =>
-        for {
-          tmdbId <- (r \ "tmdbId").asOpt[Int]
-          tmdb   <- (r \ "tmdb").asOpt[JsObject]
-        } yield (r \ "id").as[String] -> {
-          val stored = searches(tmdb)
-          if (stored.nonEmpty) stored
-          else answers.fold(Seq.empty[TitleSearch]) { a =>
-            val search = (q: String) => a.search(q).map(_.map(h => Hit(TmdbId(h.id), h.title, h.originalTitle, h.year, h.popularity)))
-            (r \ "venues").as[Seq[JsValue]].map(v => StoredIdentityConfidence.listing(slot(v))).filter(_.title.trim.nonEmpty)
-              .sortBy(l => (l.title, l.rawTitle.getOrElse(""))).distinctBy(l => IdentityMeasures.key(l.title))
-              .flatMap(PinnedGateMeasures.titleSearch(_, TmdbId(tmdbId), search)).sortBy(_.titleKey)
-          }
-        }
-      }.toMap
-      plan.foreach { dir =>
-        Files.createDirectories(dir)
-        val lines = listed.flatMap(r => measured.get((r \ "id").as[String]).filter(_.nonEmpty).filter(_ => searches((r \ "tmdb").get).isEmpty)
-          .map(ts => Json.stringify(Json.obj("filmId" -> (r \ "id").as[String], "tmdbId" -> (r \ "tmdbId").as[Int],
-            "titleSearches" -> ts.map(t => Json.obj("titleKey" -> t.titleKey, "rivals" -> t.rivals) ++
-              t.rank.fold(Json.obj())(k => Json.obj("rank" -> k)))))))
-        Files.write(dir.resolve(s"title-searches-$country.jsonl"), lines.asJava, StandardCharsets.UTF_8)
-      }
-      val hidden  = rated.flatMap { r =>
-        val venues = (r \ "venues").as[Seq[JsValue]].map(v => (v \ "venue").as[String] -> StoredIdentityConfidence.listing(slot(v)))
-        val found  = measured.getOrElse((r \ "id").as[String], Nil)
-        for {
-          tmdbId <- (r \ "tmdbId").asOpt[Int]
-          tmdb   <- (r \ "tmdb").asOpt[JsObject]
-          p      <- StoredIdentityConfidence.of(StoredIdentityConfidence.film(slot(tmdb)), venues, found, calibration)
-          if !calibration.showsRatings(p)
-        } yield {
-          val ls = venues.flatMap { case (venue, l) => labelled.getOrElse((country, venue, IdentityMeasures.key(l.title)), Nil) }
-            .filter(_.tmdbId.forall(_ == tmdbId))
-          val verdict =
-            if (ls.exists(_.status == "contradicted")) "contradicted"
-            else if (ls.exists(_.status == "corroborated")) "corroborated"
-            else "unlabelled"
-          (r, venues, tmdbId, p, verdict, found)
+    arguments.positionals.flatMap(countryReport(gate, _)).foreach(println)
+  }
+
+  /** One country's table row (printed) and its example lines (returned, printed after every row). */
+  private def countryReport(gate: Gate, file: String): Seq[String] = {
+    val rows = Files.readAllLines(Paths.get(file), StandardCharsets.UTF_8).asScala.filter(_.trim.nonEmpty).map(Json.parse).toSeq
+    val country = rows.headOption.fold("?")(r => (r \ "country").as[String])
+    val listed  = rows.filter(r => (r \ "venues").as[Seq[JsValue]].nonEmpty)
+    val rated   = listed.filter(r => (r \ "rated").as[Boolean])
+    val measured = measuredSearches(gate, country, listed)
+    gate.plan.foreach(writePlan(_, country, listed, measured))
+    val hidden = hiddenFilms(gate, country, rated, measured)
+    def count(v: String) = hidden.count(_.verdict == v)
+    val unscored = rated.count(r => (r \ "tmdbId").asOpt[Int].isDefined && (r \ "tmdb").asOpt[JsObject].isEmpty)
+    val searched = rated.count(r => measured.get((r \ "id").as[String]).exists(_.nonEmpty))
+    println(f"| $country | ${listed.size} | ${rated.size} | $searched | ${hidden.size} | ${100.0 * hidden.size / math.max(1, rated.size)}%.1f%% | " +
+      s"${count("corroborated")} | ${count("contradicted")} | ${count("unlabelled")} | $unscored |")
+    val heading = s"\n### $country — hidden: the labelled ones, then 30 unlabelled (title [venue +n] · year/runtime/director any venue states · TMDB film · search rank/rivals · p · labels)"
+    val (judged, unjudged) = hidden.partition(_.verdict != "unlabelled")
+    heading +: (judged ++ scala.util.Random(7).shuffle(unjudged).take(30)).map(example)
+  }
+
+  /** What each row's TMDB slot stores, else what the recorded answers measure for it. */
+  private def measuredSearches(gate: Gate, country: String, listed: Seq[JsValue]): Map[String, Seq[TitleSearch]] = {
+    val answers = gate.trees.map(t => new IdentityCalibrationData.TmdbAnswers(Seq(t.resolve(s"enrichment-$country")).filter(Files.isDirectory(_)),
+      Map.empty, IdentityCalibrationData.languageOf(models.Country.byCode(country).get)))
+    listed.flatMap { r =>
+      for {
+        tmdbId <- (r \ "tmdbId").asOpt[Int]
+        tmdb   <- (r \ "tmdb").asOpt[JsObject]
+      } yield (r \ "id").as[String] -> {
+        val stored = searches(tmdb)
+        if (stored.nonEmpty) stored
+        else answers.fold(Seq.empty[TitleSearch]) { a =>
+          val search = (q: String) => a.search(q).map(_.map(h => Hit(TmdbId(h.id), h.title, h.originalTitle, h.year, h.popularity)))
+          (r \ "venues").as[Seq[JsValue]].map(v => StoredIdentityConfidence.listing(slot(v))).filter(_.title.trim.nonEmpty)
+            .sortBy(l => (l.title, l.rawTitle.getOrElse(""))).distinctBy(l => IdentityMeasures.key(l.title))
+            .flatMap(PinnedGateMeasures.titleSearch(_, TmdbId(tmdbId), search)).sortBy(_.titleKey)
         }
       }
-      def count(v: String) = hidden.count(_._5 == v)
-      val unscored = rated.count(r => (r \ "tmdbId").asOpt[Int].isDefined && (r \ "tmdb").asOpt[JsObject].isEmpty)
-      val searched = rated.count(r => measured.get((r \ "id").as[String]).exists(_.nonEmpty))
-      println(f"| $country | ${listed.size} | ${rated.size} | $searched | ${hidden.size} | ${100.0 * hidden.size / math.max(1, rated.size)}%.1f%% | " +
-        s"${count("corroborated")} | ${count("contradicted")} | ${count("unlabelled")} | $unscored |")
-      examples += s"\n### $country — hidden: the labelled ones, then 30 unlabelled (title [venue +n] · year/runtime/director any venue states · TMDB film · search rank/rivals · p · labels)"
-      val (judged, unjudged) = hidden.partition(_._5 != "unlabelled")
-      (judged ++ scala.util.Random(7).shuffle(unjudged).take(30)).foreach { case (r, venues, tmdbId, p, verdict, found) =>
-        val (venue, l) = venues.head
-        val t = slot((r \ "tmdb").get)
-        val facts = Seq(venues.flatMap(_._2.year).distinct.mkString("/"), venues.flatMap(_._2.runtime).distinct.mkString("/"),
-          venues.flatMap(_._2.directors).distinct.take(2).mkString("/")).mkString(" · ")
-        val search = found.find(_.titleKey == IdentityMeasures.key(l.title)).fold("no search")(s => s"rank ${s.rank.getOrElse("-")} rivals ${s.rivals}")
-        examples += f"- ${l.title} [$venue${if (venues.size > 1) s" +${venues.size - 1}" else ""}] · $facts · $tmdbId ${t.title.getOrElse("")} (${t.originalTitle.getOrElse("")}) ${t.releaseYear.getOrElse("")} ${t.runtimeMinutes.getOrElse("")}m ${t.director.take(1).mkString} · $search · $p%.2f · $verdict"
+    }.toMap
+  }
+
+  /** The backfill plan: the measurements of rows whose slot stores none, as `title-searches-<cc>.jsonl`. */
+  private def writePlan(dir: Path, country: String, listed: Seq[JsValue], measured: Map[String, Seq[TitleSearch]]): Unit = {
+    Files.createDirectories(dir)
+    val lines = listed.flatMap(r => measured.get((r \ "id").as[String]).filter(_.nonEmpty).filter(_ => searches((r \ "tmdb").get).isEmpty)
+      .map(ts => Json.stringify(Json.obj("filmId" -> (r \ "id").as[String], "tmdbId" -> (r \ "tmdbId").as[Int],
+        "titleSearches" -> ts.map(t => Json.obj("titleKey" -> t.titleKey, "rivals" -> t.rivals) ++
+          t.rank.fold(Json.obj())(k => Json.obj("rank" -> k)))))))
+    Files.write(dir.resolve(s"title-searches-$country.jsonl"), lines.asJava, StandardCharsets.UTF_8)
+  }
+
+  private def hiddenFilms(gate: Gate, country: String, rated: Seq[JsValue], measured: Map[String, Seq[TitleSearch]]): Seq[Hidden] =
+    rated.flatMap { r =>
+      val venues = (r \ "venues").as[Seq[JsValue]].map(v => (v \ "venue").as[String] -> StoredIdentityConfidence.listing(slot(v)))
+      val found  = measured.getOrElse((r \ "id").as[String], Nil)
+      for {
+        tmdbId <- (r \ "tmdbId").asOpt[Int]
+        tmdb   <- (r \ "tmdb").asOpt[JsObject]
+        p      <- StoredIdentityConfidence.of(StoredIdentityConfidence.film(slot(tmdb)), venues, found, gate.calibration)
+        if !gate.calibration.showsRatings(p)
+      } yield {
+        val ls = venues.flatMap { case (venue, l) => gate.labelled.getOrElse((country, venue, IdentityMeasures.key(l.title)), Nil) }
+          .filter(_.tmdbId.forall(_ == tmdbId))
+        val verdict =
+          if (ls.exists(_.status == "contradicted")) "contradicted"
+          else if (ls.exists(_.status == "corroborated")) "corroborated"
+          else "unlabelled"
+        Hidden(r, venues, tmdbId, p, verdict, found)
       }
     }
-    examples.result().foreach(println)
+
+  private def example(hidden: Hidden): String = {
+    val venues = hidden.venues
+    val (venue, l) = venues.head
+    val t = slot((hidden.row \ "tmdb").get)
+    val facts = Seq(venues.flatMap(_._2.year).distinct.mkString("/"), venues.flatMap(_._2.runtime).distinct.mkString("/"),
+      venues.flatMap(_._2.directors).distinct.take(2).mkString("/")).mkString(" · ")
+    val search = hidden.found.find(_.titleKey == IdentityMeasures.key(l.title)).fold("no search")(s => s"rank ${s.rank.getOrElse("-")} rivals ${s.rivals}")
+    f"- ${l.title} [$venue${if (venues.size > 1) s" +${venues.size - 1}" else ""}] · $facts · ${hidden.tmdbId} ${t.title.getOrElse("")} (${t.originalTitle.getOrElse("")}) ${t.releaseYear.getOrElse("")} ${t.runtimeMinutes.getOrElse("")}m ${t.director.take(1).mkString} · $search · ${hidden.probability}%.2f · ${hidden.verdict}"
   }
 }
