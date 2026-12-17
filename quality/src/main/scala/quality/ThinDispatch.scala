@@ -25,7 +25,8 @@ import scala.meta.*
 object ThinDispatch {
 
   /** One head: the name of the call its scrutinee is (none for a parameter), the source lines (1-based) holding that
-   *  call, each arm's lines, the branches it adds to the cyclomatic complexity (MethodMeasures' count), and whether it is
+   *  call, each arm's lines, the branches it adds to the `mixed` count (MethodMeasures' cyclomatic count, a two-arm match's
+   *  else left out as MixedMethods.counted leaves it), and whether it is
    *  STRAIGHT (its scrutinee and every arm values and calls over values, above): only a straight head's branches leave the count. */
   final case class Head(call: Option[String], from: Int, to: Int, arms: Seq[(Int, Int)], branches: Int, straight: Boolean)
 
@@ -44,7 +45,7 @@ object ThinDispatch {
           .orElse(Option.when(ownTypes(m, parameters))((None, m.expr)))
         decision.filter(_ => !has(m.expr) && cases.forall(c => c.cond.isEmpty && !has(c.body))).map { case (name, at) =>
           val default = cases.lastOption.exists(_.pat.isInstanceOf[Pat.Wildcard])
-          Head(name, lines(at)._1, lines(at)._2, cases.map(c => lines(c.body)), cases.size - (if (default) 1 else 0),
+          Head(name, lines(at)._1, lines(at)._2, cases.map(c => lines(c.body)), cases.size - (if (default) 1 else 0) - (if (MixedDecisions.twoArms(cases)) 1 else 0),
             value(at) && cases.forall(c => straight(c.body)))
         }
       case i: Term.If =>

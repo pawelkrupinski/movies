@@ -3,7 +3,8 @@ package quality
 /**
  * THE SCALA `mixed` MEASURE (CLAUDE.md, "Side effects live at the leaves"; docs/design/compute-then-commit.md): a
  * production method that performs an effect AND decides -- its COUNTED decisions (its cyclomatic complexity, MethodMeasures,
- * less the branches that only dispatch on a pure decision's result: [[counted]]) at the design rules table's
+ * less its `for`s sequencing an effect, one arm of each two-arm match (MixedDecisions; the owner, 2026-12-17, "2B") and the
+ * branches that only dispatch on a pure decision's result: [[counted]]) at the design rules table's
  * `mixed-cyclomatic` limit or past it -- is a `mixed` row, `mixed<TAB><path>:<Owner.method><TAB><decisions>`.
  *
  * Its effects are the build's EFFECT SITES (`sbt effectSites`, project/MixedEffects.scala), read from the class files:
@@ -81,12 +82,20 @@ object MixedMethods {
       val m = held.head._2
       val path = key.takeWhile(_ != ':')
       val dispatched = dispatching(path, m.method, called)
-      val decisions = m.method.cyclomatic - dispatched.map(_.branches).sum
+      val decisions = counted(m.method) - dispatched.map(_.branches).sum
       if (decisions < threshold || m.method.name == "main") None
       else Some(Mixed(key, path, m.method.startLine, decisions, held.keys.minBy(_.line), held.keys.toSeq.sortBy(s => (s.line, s.reaches)),
         m.method.decisions, dispatched))
     }.sortBy(_.key)
   }
+
+  /** A method's decisions the measure counts: its cyclomatic complexity less its `for`s sequencing an effect and its
+   *  two-arm matches' else arms (MixedDecisions; the owner, 2026-12-17). */
+  private def counted(method: MethodMeasures.Method): Int =
+    method.cyclomatic - method.decisions.count(decision => Uncounted(decision.what))
+
+  /** The decisions MethodMeasures records that `mixed` does not count. */
+  private val Uncounted = Set(MixedDecisions.SequencingFor, MixedDecisions.TwoArmCase)
 
   /** The method a site's path starts with (`a.Stamps#now -> java.time.Clock#instant` is `now`). */
   private def calledName(reaches: String): String = {

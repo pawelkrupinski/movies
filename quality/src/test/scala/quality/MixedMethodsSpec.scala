@@ -3,6 +3,8 @@ package quality
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
+import tools.ThePoint.thePoint
+
 /** The Scala `mixed` rows: a method holding an effect site (`sbt effectSites`' lines) whose cyclomatic complexity
  *  reaches the design rules' limit is one; the split shape -- a pure decision and a thin orchestrator -- is none, nor is
  *  a composition root's `main`. */
@@ -568,5 +570,76 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     guarded should not be besideMethod
     mixedAfter(fattened) shouldBe Set("beside")
     mixedAfter(guarded) shouldBe Set("beside")
+  }
+
+  /** The owner's 2026-12-17 decision ("2B"): one method a shape, each holding one effect site on its first body line. */
+  private val countedPath = "worker/src/main/scala/a/Counted.scala"
+  private val countedSource =
+    """package a
+      |
+      |final class Counted(repo: Repo) {
+      |  def monadicFor(id: Int): Future[Int] =
+      |    for { a <- repo.find(id); b <- repo.find(a) } yield a + b
+      |  def collectionFor(ids: Seq[Int]): Seq[Int] =
+      |    for { id <- ids; b <- repo.all(id) } yield id + b
+      |  def loopFor(id: Int): Unit =
+      |    for (x <- repo.find(id)) println(x)
+      |  def guardedFor(id: Int): Option[Int] =
+      |    for { a <- repo.option(id); if a > 0 } yield a
+      |  def literalFor(id: Int): List[Int] =
+      |    for { x <- List(1, 2); y <- (1 to x).toList } yield repo.size(x + y)
+      |  def twoArms(id: Int): Int =
+      |    repo.option(id) match { case Some(a) => a + 1; case None => 0 }
+      |  def twoArmsDispatched(id: Int): Int =
+      |    repo.option(id) match { case Some(a) => a; case None => 0 }
+      |  def defaultDispatched(id: Int): Int =
+      |    repo.option(id) match { case Some(a) => a; case _ => 0 }
+      |  def twoArmsDefault(id: Int): Int =
+      |    repo.option(id) match { case Some(a) => a + 1; case _ => 0 }
+      |  def threeArms(id: Int): Int =
+      |    repo.size(id) match { case 1 => 1; case 2 => 4; case _ => id * id }
+      |  def threeArmsNoDefault(id: Int): Int =
+      |    repo.either(id) match { case Left(e) => 0; case Right(1) => 1; case Right(n) => n + 1 }
+      |}
+      |""".stripMargin
+
+  /** Each method's counted decisions (its row's value at threshold 1) and its cyclomatic complexity; each match but the
+   *  dispatched one has an arm computing, so it is no thin dispatch (ThinDispatch) and its count is its own. */
+  private lazy val countedByShape: Map[String, (Int, Int)] = {
+    val measured = QualityReport.measure(Seq(QualityReport.SourceFile(countedPath, countedSource)))
+    val bodies = countedSource.linesIterator.zipWithIndex.collect {
+      case (line, i) if line.startsWith("    ") && !line.startsWith("     ") => i + 1
+    }.toSeq
+    val rows = MixedMethods.of(measured, bodies.map(l => site(l).copy(path = countedPath)), threshold = 1)
+    val cyclomatic = measured(countedPath).map(m => m.method.name -> m.method.cyclomatic).toMap
+    rows.map(m => m.key.stripPrefix(s"$countedPath:Counted.") -> m.decisions).map { case (name, decisions) =>
+      name -> (decisions, cyclomatic(name))
+    }.toMap
+  }
+
+  "a for" should "count no decision when it sequences an effect, one when it loops over a collection" in {
+    thePoint {
+      countedByShape("monadicFor") shouldBe 1 -> 2
+      countedByShape("collectionFor") shouldBe 2 -> 2
+      countedByShape("literalFor") shouldBe 2 -> 2
+    }
+  }
+
+  it should "count one for a for without yield (a foreach over anything) and one for a guard in a sequencing for" in {
+    thePoint {
+      countedByShape("loopFor") shouldBe 2 -> 2
+      countedByShape("guardedFor") shouldBe 2 -> 3
+    }
+  }
+
+  "a match" should "count one decision for two arms, like an if/else, and as before for three arms or more" in {
+    thePoint {
+      countedByShape("twoArms") shouldBe 2 -> 3
+      countedByShape("twoArmsDefault") shouldBe 2 -> 2
+      countedByShape("twoArmsDispatched") shouldBe 1 -> 3 // a thin dispatch on a pure call: its one decision leaves, no more
+      countedByShape("defaultDispatched") shouldBe 1 -> 2 // its default arm was never a decision, so it leaves none
+      countedByShape("threeArms") shouldBe 3 -> 3
+      countedByShape("threeArmsNoDefault") shouldBe 4 -> 4
+    }
   }
 }

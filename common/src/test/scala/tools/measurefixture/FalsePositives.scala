@@ -257,3 +257,24 @@ object CognitiveDestructuring {
     found
   }
 }
+
+/** 2026-12-17 (the owner, "2B"): a `for ... yield` over an effect sequences it and decides nothing; a `for` over a
+ *  collection is a loop. Both hold a `for` and an `if` beside IO: 3 decisions before, the sequencing one 2 now. */
+final class Sequencing(root: Path) {
+  def sequenced(name: String): Option[Int] = // must not count: mixed
+    for { there <- Option(Files.exists(root)); size <- Option(name.length) } yield if (there) size else 0
+  def looped(names: Seq[String]): Seq[Int] = // must count: mixed
+    for { name <- names; size <- Option(name.length) } yield if (Files.exists(root)) size else 0
+}
+
+/** 2026-12-17 (the owner, "2B"): a two-arm match is one decision, as the if/else it is; three arms count as before. */
+final class TwoArms(root: Path) {
+  def twoArms(found: Option[Int]): Int = { // must not count: mixed
+    val there = Files.exists(root)
+    found match { case Some(n) => n; case None => there.hashCode }
+  }
+  def threeArms(found: Int): Int = { // must count: mixed
+    val there = Files.exists(root)
+    found match { case 1 => 1; case 2 => 4; case _ => there.hashCode }
+  }
+}

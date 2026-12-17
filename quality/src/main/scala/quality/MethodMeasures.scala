@@ -43,8 +43,10 @@ object MethodMeasures {
     def lines: Int = endLine - startLine + 1
   }
 
-  /** One cyclomatic decision of a method: its line and what it is (`if`, `case` -- a match's, a partial function's or a catch's --, `guard`, `loop`, `&&`, `||`) --
-   *  what scripts/ratchet-explain lists for a `mixed` row. A method's cyclomatic complexity is 1 plus their count. */
+  /** One cyclomatic decision of a method: its line and what it is (`if`, `case` -- a match's, a partial function's or a catch's --, `guard`, `loop`, `&&`, `||`,
+   *  `sequencing for`: a `for ... yield` over an effect, `second of two cases`: a two-arm match's else, MixedDecisions) -- what
+   *  scripts/ratchet-explain lists for a `mixed` row. A method's cyclomatic complexity is 1 plus their count (the last two
+   *  included, so the complexity ratchet's rows are as before; the `mixed` measure leaves them out, MixedMethods.counted). */
   final case class Decision(line: Int, what: String)
 
   /** A source's methods, or why it could not be parsed. */
@@ -89,7 +91,7 @@ object MethodMeasures {
   }
 
   private def measure(name: String, definition: Tree, body: Tree, owners: List[String]): Method = {
-    val score = new Score
+    val score = new Score(MixedDecisions.in(definition))
     score.walk(body, 0)
     Method(owners.reverse.mkString("."), name, definition.pos.startLine + 1, definition.pos.endLine + 1,
       score.cognitive, 1 + score.decisions.size, score.innerDefs, ThinDispatch.of(parameters(definition), body), score.decisions.toSeq,
@@ -107,7 +109,7 @@ object MethodMeasures {
   private val LogicalOperators = Set("&&", "||")
 
   /** The walk over one method's body: its three counts. */
-  private final class Score {
+  private final class Score(comprehensions: MixedDecisions.Reading) {
     var cognitive = 0
     val decisions = scala.collection.mutable.ArrayBuffer.empty[Decision]
     private def decide(at: Tree, what: String): Unit = decisions += Decision(at.pos.startLine + 1, what)
@@ -119,7 +121,7 @@ object MethodMeasures {
       case m: Term.Match =>
         structural(nesting)
         walk(m.expr, nesting)
-        cases(m.casesBlock.cases, nesting + 1)
+        cases(m.casesBlock.cases, nesting + 1, twoArms = MixedDecisions.twoArms(m.casesBlock.cases))
       case pf: Term.PartialFunction =>
         val destructuring = isDestructuring(pf.cases)
         if (!destructuring) structural(nesting)
@@ -146,7 +148,8 @@ object MethodMeasures {
         f.enumsBlock.enums.foreach(walk(_, nesting))
         walk(f.body, nesting + 1)
       case f: Term.ForYield =>
-        loop(f, nesting)
+        if (comprehensions.sequences(f)) { structural(nesting); decide(f, MixedDecisions.SequencingFor) }
+        else loop(f, nesting)
         f.enumsBlock.enums.foreach(walk(_, nesting))
         walk(f.body, nesting + 1)
       case g: Enumerator.Guard =>
@@ -201,12 +204,13 @@ object MethodMeasures {
       case _                            => false
     }
 
-    private def cases(all: Seq[Case], nesting: Int, destructuring: Boolean = false): Unit = all.zipWithIndex.foreach { case (c, index) =>
-      val isDefault = index == all.size - 1 && c.cond.isEmpty && c.pat.is[Pat.Wildcard]
-      if (!isDefault && !destructuring) decide(c, "case")
-      c.cond.foreach { guard => decide(guard, "guard"); walk(guard, nesting) }
-      walk(c.body, nesting)
-    }
+    private def cases(all: Seq[Case], nesting: Int, destructuring: Boolean = false, twoArms: Boolean = false): Unit =
+      all.zipWithIndex.foreach { case (c, index) =>
+        val isDefault = index == all.size - 1 && c.cond.isEmpty && c.pat.is[Pat.Wildcard]
+        if (!isDefault && !destructuring) decide(c, if (twoArms && index == 1) MixedDecisions.TwoArmCase else "case")
+        c.cond.foreach { guard => decide(guard, "guard"); walk(guard, nesting) }
+        walk(c.body, nesting)
+      }
 
     /** A boolean expression: +1 for each sequence of like operators, read left to right; its operands walked. */
     private def logical(root: Term.ApplyInfix, nesting: Int): Unit = {
