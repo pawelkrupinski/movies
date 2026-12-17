@@ -50,22 +50,18 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
   "connectFailed" should "say no address is left once every one has failed, so a host down everywhere is not asked again" in {
     val failover = new AddressFailover(new MutableClock(t0), FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
-    thePoint {
-      failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe true
-      failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe false
-      failover.connectFailed("one.example", t0) shouldBe false // never resolved here: nothing known to try next
-    }
+    failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe true
+    failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe false
+    failover.connectFailed("one.example", t0) shouldBe false // never resolved here: nothing known to try next
   }
 
   "retryNext" should "blame nothing and send nothing again for a failure the next address cannot cure" in {
     val failover = new AddressFailover(new MutableClock(t0), FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
-    thePoint {
-      failover.retryNext(ConnectCure.Incurable, "tickets.ocinegavarres.es", t0) shouldBe false
-      failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(dead, live)
-      failover.retryNext(ConnectCure.Curable, "tickets.ocinegavarres.es", t0) shouldBe true
-      failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
-    }
+    failover.retryNext(ConnectCure.Incurable, "tickets.ocinegavarres.es", t0) shouldBe false
+    failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(dead, live)
+    failover.retryNext(ConnectCure.Curable, "tickets.ocinegavarres.es", t0) shouldBe true
+    failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
   }
 
   // 2026-12-15 14:35: the reboot of the node the cluster's DNS ran on failed every lookup for a minute. Each failure blamed
@@ -92,26 +88,22 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
     val failover = new AddressFailover(clock, FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
     clock.setTo(t0.plusSeconds(2))
-    thePoint {
-      failover.connectFailed("tickets.ocinegavarres.es", t0.plusSeconds(1)) shouldBe true // a connect begun at +1 s
-      failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe true                 // one begun at 0, to the same dead address
-      failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
-    }
+    failover.connectFailed("tickets.ocinegavarres.es", t0.plusSeconds(1)) shouldBe true // a connect begun at +1 s
+    failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe true                 // one begun at 0, to the same dead address
+    failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
   }
 
   it should "blame each address once when two connects begun together fail together" in {
     val failers = java.util.concurrent.Executors.newFixedThreadPool(2)
     SpecPool.shuttingDown(failers) {
-      thePoint {
-        (1 to 2000).foreach { round =>
-          val failover = new AddressFailover(new MutableClock(t0.plusSeconds(1)), FailoverMode.Active)
-          failover.lookup("race.example", policy, both)
-          val barrier = new java.util.concurrent.CyclicBarrier(2)
-          val two = (1 to 2).map(_ => failers.submit(() => { barrier.await(); failover.connectFailed("race.example", t0) }))
-          two.foreach(_.get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
-          withClue(s"round $round: both began at t0 against the same dead address, so only it is unreachable: ") {
-            failover.lookup("race.example", policy, both) shouldBe Seq(live, dead)
-          }
+      (1 to 2000).foreach { round =>
+        val failover = new AddressFailover(new MutableClock(t0.plusSeconds(1)), FailoverMode.Active)
+        failover.lookup("race.example", policy, both)
+        val barrier = new java.util.concurrent.CyclicBarrier(2)
+        val two = (1 to 2).map(_ => failers.submit(() => { barrier.await(); failover.connectFailed("race.example", t0) }))
+        two.foreach(_.get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
+        withClue(s"round $round: both began at t0 against the same dead address, so only it is unreachable: ") {
+          failover.lookup("race.example", policy, both) shouldBe Seq(live, dead)
         }
       }
     }
@@ -120,10 +112,8 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
   it should "move nothing in a JVM that keeps lookups itself, where which address a connect went to is unknown" in {
     val failover = new AddressFailover(new MutableClock(t0), FailoverMode.OrderOnly)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
-    thePoint {
-      failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe false
-      failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(dead, live)
-    }
+    failover.connectFailed("tickets.ocinegavarres.es", t0) shouldBe false
+    failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(dead, live)
   }
 
   // Every host the JVM ever resolved was held for the process's life, expired lookups included: the worker's venue and
@@ -145,18 +135,14 @@ class AddressFailoverSpec extends AnyFlatSpec with Matchers {
     val failover = new AddressFailover(clock, FailoverMode.Active)
     failover.lookup("tickets.ocinegavarres.es", policy, both)
     clock.setTo(t0.plus(AddressFailover.CacheFor).plusSeconds(20)) // a slow connect, begun on the lookup's last second
-    thePoint {
-      failover.connectFailed("tickets.ocinegavarres.es", t0.plus(AddressFailover.CacheFor).minusSeconds(1)) shouldBe true
-      failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
-    }
+    failover.connectFailed("tickets.ocinegavarres.es", t0.plus(AddressFailover.CacheFor).minusSeconds(1)) shouldBe true
+    failover.lookup("tickets.ocinegavarres.es", policy, both) shouldBe Seq(live, dead)
   }
 
   "jvmCachesLookups" should "read the JDK's cache TTL as the JDK does: the security property, else the system one, else 30 s" in {
-    thePoint {
-      AddressFailover.jvmCachesLookups(_ => None, _ => None) shouldBe true
-      AddressFailover.jvmCachesLookups(Map("networkaddress.cache.ttl" -> "0").get, _ => None) shouldBe false
-      AddressFailover.jvmCachesLookups(_ => None, Map("sun.net.inetaddr.ttl" -> "0").get) shouldBe false
-      AddressFailover.jvmCachesLookups(Map("networkaddress.cache.ttl" -> "30").get, Map("sun.net.inetaddr.ttl" -> "0").get) shouldBe true
-    }
+    AddressFailover.jvmCachesLookups(_ => None, _ => None) shouldBe true
+    AddressFailover.jvmCachesLookups(Map("networkaddress.cache.ttl" -> "0").get, _ => None) shouldBe false
+    AddressFailover.jvmCachesLookups(_ => None, Map("sun.net.inetaddr.ttl" -> "0").get) shouldBe false
+    AddressFailover.jvmCachesLookups(Map("networkaddress.cache.ttl" -> "30").get, Map("sun.net.inetaddr.ttl" -> "0").get) shouldBe true
   }
 }

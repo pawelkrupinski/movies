@@ -37,7 +37,7 @@ class FamilyIndexCompletenessSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "the slices" should "be there" in { thePoint { Slices should not be empty } }
+  "the slices" should "be there" in { Slices should not be empty }
 
   Slices.foreach { dir =>
     "A family index" should s"stand against its own corpus, and a standing family decide as it decided, in ${Root.relativize(dir)}" in {

@@ -43,12 +43,10 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
   private def store() = new CatalogueAnswerStore(new FamilyAnswerStore(new InMemoryTmdbDocuments, clock), clock, pages)
 
   "a venue's film page" should "link the one film it names in each catalogue its client declares, none it links two of" in {
-    thePoint {
-      reader().links(empire) shouldBe Seq(CatalogueId("letterboxd", "empire-of-the-sun"), CatalogueId("rt", "empire_of_the_sun"))
-      reader().links(goldenBoy) shouldBe Nil
-      reader().links(wongKarWai) shouldBe Seq(CatalogueId("imdb", "tt0212712"))
-      CatalogueLinks.of("""<a href="https://www.imdb.com/title/tt1/">a</a> <a href="https://www.imdb.com/title/tt2/">b</a>""", Set("imdb")) shouldBe Nil
-    }
+    reader().links(empire) shouldBe Seq(CatalogueId("letterboxd", "empire-of-the-sun"), CatalogueId("rt", "empire_of_the_sun"))
+    reader().links(goldenBoy) shouldBe Nil
+    reader().links(wongKarWai) shouldBe Seq(CatalogueId("imdb", "tt0212712"))
+    CatalogueLinks.of("""<a href="https://www.imdb.com/title/tt1/">a</a> <a href="https://www.imdb.com/title/tt2/">b</a>""", Set("imdb")) shouldBe Nil
   }
 
   it should "read a Flicks page from the store as evidence, and answer one not stored with no links and no request" in {
@@ -66,11 +64,9 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "still fetch a page of a host that is not a stored-only one" in {
     val network = new RoutingHttpFetch(Seq("/film/2046/" -> recorded("kinoteka/kinoteka.pl/film/2046")))
-    thePoint {
-      new CatalogueLinkReader(Seq(FlicksFilmPages.CatalogueLinkPages -> tools.StoredOnlyFetch, KinotekaClient.CatalogueLinkPages -> network))
-        .links(wongKarWai) shouldBe Seq(CatalogueId("imdb", "tt0212712"))
-      network.calls shouldBe Seq("GET" -> wongKarWai)
-    }
+    new CatalogueLinkReader(Seq(FlicksFilmPages.CatalogueLinkPages -> tools.StoredOnlyFetch, KinotekaClient.CatalogueLinkPages -> network))
+      .links(wongKarWai) shouldBe Seq(CatalogueId("imdb", "tt0212712"))
+    network.calls shouldBe Seq("GET" -> wongKarWai)
   }
 
   it should "link none when gone for good, and be no question at all on a host no client declares" in {
@@ -127,9 +123,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     AgreementQuestions.enqueue(queue, questions.map(Question.Catalogue(_)), memory, clock.instant())
     AgreementQuestions.enqueue(queue, questions.map(Question.Catalogue(_)), memory, clock.instant())
-    thePoint {
-      queue.monitor().counts.values.sum shouldBe 4
-    }
+    queue.monitor().counts.values.sum shouldBe 4
   }
 
   it should "be mapped and read and filed, a projection asked for, and skipped once filed" in {
@@ -153,13 +147,11 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   "the hits of a mapped id" should "come from the items Wikidata states, else a Letterboxd page that carries an id" in {
-    thePoint {
-      WikidataCatalogueMapping.statedHits(Nil) shouldBe None
-      WikidataCatalogueMapping.statedHits(Seq(WikidataClient.StatingItem("Q1", "P6127", Some(TmdbId(42)), None))) shouldBe
-        Some(Seq(CatalogueHit(Some("Q1"), Some(TmdbId(42)), None, "Wikidata P6127")))
-      WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, None)) shouldBe None
-      WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, Some(ImdbId("tt1")))) shouldBe
-        Some(Seq(CatalogueHit(None, None, Some(ImdbId("tt1")), "Letterboxd")))
-    }
+    WikidataCatalogueMapping.statedHits(Nil) shouldBe None
+    WikidataCatalogueMapping.statedHits(Seq(WikidataClient.StatingItem("Q1", "P6127", Some(TmdbId(42)), None))) shouldBe
+      Some(Seq(CatalogueHit(Some("Q1"), Some(TmdbId(42)), None, "Wikidata P6127")))
+    WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, None)) shouldBe None
+    WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, Some(ImdbId("tt1")))) shouldBe
+      Some(Seq(CatalogueHit(None, None, Some(ImdbId("tt1")), "Letterboxd")))
   }
 }

@@ -34,16 +34,12 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       "a−b"                                -> "a-b",  // minus sign
       "Zażółć – Gęślą JAŹŃ"                -> "Zażółć - Gęślą JAŹŃ" // case + diacritics kept
     )
-    thePoint {
-      for ((in, out) <- cases) withClue(s"$in: ") { TitleMatch.foldDashes(in) shouldBe out }
-    }
+    for ((in, out) <- cases) withClue(s"$in: ") { TitleMatch.foldDashes(in) shouldBe out }
   }
 
   it should "return a dash-free string unchanged" in {
     val plain = "Top Gun: Maverick - Re-Release"
-    thePoint {
-      TitleMatch.foldDashes(plain) should be theSameInstanceAs plain
-    }
+    TitleMatch.foldDashes(plain) should be theSameInstanceAs plain
   }
 
   "fold" should "lower-case, trim and dash-fold while KEEPING diacritics" in {
@@ -53,11 +49,9 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       "Sirât"                                -> "sirât",
       "TOP GUN"                              -> "top gun"
     )
-    thePoint {
-      for ((in, out) <- cases) withClue(s"$in: ") {
-        TitleMatch.fold(in) shouldBe out
-        TitleMatch.fold(out) shouldBe out // idempotent: a pre-folded query folds to itself
-      }
+    for ((in, out) <- cases) withClue(s"$in: ") {
+      TitleMatch.fold(in) shouldBe out
+      TitleMatch.fold(out) shouldBe out // idempotent: a pre-folded query folds to itself
     }
   }
 
@@ -68,9 +62,7 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       "Spider–Man"                  -> "spider-man",
       " Łódź "                      -> "lodz"
     )
-    thePoint {
-      for ((in, out) <- cases) withClue(s"$in: ") { TitleMatch.deburredFold(in) shouldBe out }
-    }
+    for ((in, out) <- cases) withClue(s"$in: ") { TitleMatch.deburredFold(in) shouldBe out }
   }
 
   // ── exact ──────────────────────────────────────────────────────────────────
@@ -85,11 +77,9 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("Sirât", "Sirat", false),
       ("Faworyta", "Carska faworyta", false)
     )
-    thePoint {
-      for ((a, b, expected) <- cases) withClue(s"$a / $b: ") {
-        TitleMatch.exact(a, b) shouldBe expected
-        TitleMatch.exact(b, a) shouldBe expected
-      }
+    for ((a, b, expected) <- cases) withClue(s"$a / $b: ") {
+      TitleMatch.exact(a, b) shouldBe expected
+      TitleMatch.exact(b, a) shouldBe expected
     }
   }
 
@@ -111,10 +101,8 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("Top Gun", "top gun", false),                        // exact equals are the caller's
       ("Lalka", "lalka - restored", false)
     )
-    thePoint {
-      for ((title, query, expected) <- cases) withClue(s"$title / $query: ") {
-        TitleMatch.isModifierSuffix(title, query) shouldBe expected
-      }
+    for ((title, query, expected) <- cases) withClue(s"$title / $query: ") {
+      TitleMatch.isModifierSuffix(title, query) shouldBe expected
     }
   }
 
@@ -130,10 +118,8 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("", "alpha", false),
       ("alpha", "", false)
     )
-    thePoint {
-      for ((a, b, expected) <- cases) withClue(s"$a / $b: ") {
-        TitleMatch.oneStartsWithTheOther(a, b) shouldBe expected
-      }
+    for ((a, b, expected) <- cases) withClue(s"$a / $b: ") {
+      TitleMatch.oneStartsWithTheOther(a, b) shouldBe expected
     }
   }
 
@@ -153,11 +139,9 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("ab", "abc", true),                            // 1 edit, 1 * 3 <= 3
       ("a", "ab", false)                              // 1 edit, 1 * 3 > 2
     )
-    thePoint {
-      for ((a, b, expected) <- cases) withClue(s"$a / $b: ") {
-        TitleMatch.close(a, b) shouldBe expected
-        TitleMatch.close(b, a) shouldBe expected
-      }
+    for ((a, b, expected) <- cases) withClue(s"$a / $b: ") {
+      TitleMatch.close(a, b) shouldBe expected
+      TitleMatch.close(b, a) shouldBe expected
     }
   }
 
@@ -174,30 +158,24 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       ("the_odyssey", '-', None),       // wrong separator
       ("a", '-', None)
     )
-    thePoint {
-      for ((slug, sep, expected) <- cases) withClue(s"$slug / '$sep': ") {
-        TitleMatch.dropLeadingArticle(slug, sep) shouldBe expected
-      }
+    for ((slug, sep, expected) <- cases) withClue(s"$slug / '$sep': ") {
+      TitleMatch.dropLeadingArticle(slug, sep) shouldBe expected
     }
   }
 
   // ── yearSuffixedFirst ──────────────────────────────────────────────────────
 
   "yearSuffixedFirst" should "put each year-suffixed form immediately before its bare form" in {
-    thePoint {
-      TitleMatch.yearSuffixedFirst(Seq("the-odyssey", "odyssey"), Some(2026), '-') shouldBe
-        Seq("the-odyssey-2026", "the-odyssey", "odyssey-2026", "odyssey")
-      TitleMatch.yearSuffixedFirst(Seq("top_gun"), Some(1986), '_') shouldBe
-        Seq("top_gun_1986", "top_gun")
-    }
+    TitleMatch.yearSuffixedFirst(Seq("the-odyssey", "odyssey"), Some(2026), '-') shouldBe
+      Seq("the-odyssey-2026", "the-odyssey", "odyssey-2026", "odyssey")
+    TitleMatch.yearSuffixedFirst(Seq("top_gun"), Some(1986), '_') shouldBe
+      Seq("top_gun_1986", "top_gun")
   }
 
   it should "leave the ladder unchanged without a year and drop duplicate forms with one" in {
-    thePoint {
-      TitleMatch.yearSuffixedFirst(Seq("the-odyssey", "odyssey"), None, '-') shouldBe Seq("the-odyssey", "odyssey")
-      TitleMatch.yearSuffixedFirst(Seq.empty, Some(2026), '-') shouldBe Seq.empty
-      TitleMatch.yearSuffixedFirst(Seq("x", "x"), Some(2026), '-') shouldBe Seq("x-2026", "x")
-    }
+    TitleMatch.yearSuffixedFirst(Seq("the-odyssey", "odyssey"), None, '-') shouldBe Seq("the-odyssey", "odyssey")
+    TitleMatch.yearSuffixedFirst(Seq.empty, Some(2026), '-') shouldBe Seq.empty
+    TitleMatch.yearSuffixedFirst(Seq("x", "x"), Some(2026), '-') shouldBe Seq("x-2026", "x")
   }
 
   // ── latinise / distinctiveTokens ───────────────────────────────────────────
@@ -213,12 +191,10 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
   }
 
   "distinctiveTokens" should "keep only the words long enough to identify a film" in {
-    thePoint {
-      TitleMatch.distinctiveTokens("Giulietta i duchy", deburr) shouldBe Set("giulietta", "duchy")
-      TitleMatch.distinctiveTokens("Le città di pianura", deburr) shouldBe Set("citta", "pianura")
-      TitleMatch.distinctiveTokens("Maryja. Matka Papieża", deburr) shouldBe Set("maryja", "matka", "papieza")
-      TitleMatch.distinctiveTokens("The End", deburr) shouldBe Set.empty
-    }
+    TitleMatch.distinctiveTokens("Giulietta i duchy", deburr) shouldBe Set("giulietta", "duchy")
+    TitleMatch.distinctiveTokens("Le città di pianura", deburr) shouldBe Set("citta", "pianura")
+    TitleMatch.distinctiveTokens("Maryja. Matka Papieża", deburr) shouldBe Set("maryja", "matka", "papieza")
+    TitleMatch.distinctiveTokens("The End", deburr) shouldBe Set.empty
   }
 
   // ── sharesDistinctiveToken ─────────────────────────────────────────────────
@@ -239,10 +215,8 @@ class TitleMatchSpec extends AnyFlatSpec with Matchers {
       (Seq("Miasta na równinie"), Seq("Le città di pianura"), 1, false),
       (Seq.empty, Seq("Anything"), 1, false)
     )
-    thePoint {
-      for ((left, right, edits, expected) <- cases) withClue(s"$left / $right within $edits: ") {
-        TitleMatch.sharesDistinctiveToken(left, right, deburr, maxTokenEdits = edits) shouldBe expected
-      }
+    for ((left, right, edits, expected) <- cases) withClue(s"$left / $right within $edits: ") {
+      TitleMatch.sharesDistinctiveToken(left, right, deburr, maxTokenEdits = edits) shouldBe expected
     }
   }
 }

@@ -104,14 +104,12 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
   private val testFiles: Seq[Path] = scalaFiles(TestRoots).filterNot(isProgram)
 
   "the test-source matcher" should "refuse a wall-clock read even as a parameter's default" in {
-    thePoint {
-      wallClockReads("def f(now: () => Long = () => System.currentTimeMillis()) = now()") should have size 1
-      wallClockReads("def f(at: Instant = Instant.now()) = at") should have size 1
-      wallClockReads("class W(wallClock: Clock = Clock.systemUTC())") should have size 1
-      wallClockReads("val today = LocalDate.now(clock)") shouldBe empty
-      wallClockReads("Seq(Showtime(LocalDateTime.now.plusDays(1), bookingUrl = None))") should have size 1
-      wallClockReads("val t = Instant.now") should have size 1
-    }
+    wallClockReads("def f(now: () => Long = () => System.currentTimeMillis()) = now()") should have size 1
+    wallClockReads("def f(at: Instant = Instant.now()) = at") should have size 1
+    wallClockReads("class W(wallClock: Clock = Clock.systemUTC())") should have size 1
+    wallClockReads("val today = LocalDate.now(clock)") shouldBe empty
+    wallClockReads("Seq(Showtime(LocalDateTime.now.plusDays(1), bookingUrl = None))") should have size 1
+    wallClockReads("val t = Instant.now") should have size 1
   }
 
   "Test sources" should "not read the wall clock outside the allowlist" in {
@@ -136,10 +134,8 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
       val path = Paths.get(file)
       Files.exists(path) && read(path).linesIterator.exists(line => wallClockReads(code(line)).nonEmpty)
     }
-    thePoint {
-      withClue("Allowlisted but no longer reading the wall clock — drop the entry:\n" + stale.mkString("\n") + "\n") {
-        stale shouldBe empty
-      }
+    withClue("Allowlisted but no longer reading the wall clock — drop the entry:\n" + stale.mkString("\n") + "\n") {
+      stale shouldBe empty
     }
   }
 
@@ -166,16 +162,14 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
   }
 
   "the program matcher" should "keep one Clock.systemUTC() and refuse every other read" in {
-    thePoint {
-      programOffenders("A.scala", "val clock = Clock.systemUTC()\nval today = LocalDate.now(clock)") shouldBe empty
-      programOffenders("A.scala", "val clock = Clock.systemUTC()\nval t = Clock.systemUTC()") should have size 2
-      programOffenders("A.scala", "LocalDate.now(ZoneId.of(\"UTC\"))") shouldBe Seq("A.scala:1: LocalDate.now(ZoneId.of(\"UTC\"))")
-      programOffenders("A.scala", "val t0 = System.currentTimeMillis()\nval n = Instant.now()") should have size 2
-      programOffenders("A.scala", "def f(at: Instant = Instant.now()) = at") should have size 1
-      programOffenders("A.scala", "val clock = Clock.systemUTC()\nval zoned = Clock.system(zone)") should have size 1
-      programOffenders("A.scala", "val clock = Clock.systemUTC()\nval venues = VenueClock.system") should have size 2
-      programOffenders("A.scala", "val venues = VenueClock.system\nval today = venues.todayInPoland") shouldBe empty
-    }
+    programOffenders("A.scala", "val clock = Clock.systemUTC()\nval today = LocalDate.now(clock)") shouldBe empty
+    programOffenders("A.scala", "val clock = Clock.systemUTC()\nval t = Clock.systemUTC()") should have size 2
+    programOffenders("A.scala", "LocalDate.now(ZoneId.of(\"UTC\"))") shouldBe Seq("A.scala:1: LocalDate.now(ZoneId.of(\"UTC\"))")
+    programOffenders("A.scala", "val t0 = System.currentTimeMillis()\nval n = Instant.now()") should have size 2
+    programOffenders("A.scala", "def f(at: Instant = Instant.now()) = at") should have size 1
+    programOffenders("A.scala", "val clock = Clock.systemUTC()\nval zoned = Clock.system(zone)") should have size 1
+    programOffenders("A.scala", "val clock = Clock.systemUTC()\nval venues = VenueClock.system") should have size 2
+    programOffenders("A.scala", "val venues = VenueClock.system\nval today = venues.todayInPoland") shouldBe empty
   }
 
   "Programs under the test trees" should "read the wall clock only through one Clock.systemUTC(), handed down" in {
@@ -231,33 +225,27 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
     }
 
   "the main-source default matcher" should "refuse value and function defaults alike, on the wall clock or the monotonic one" in {
-    thePoint {
-      clockDefaultsIn("def f(at: Instant = Instant.now()) = at").map(_._1) shouldBe Seq("at")
-      clockDefaultsIn("class R(clock: () => java.time.Instant = () => java.time.Instant.now(),").map(_._1) shouldBe Seq("clock")
-      clockDefaultsIn("  now: () => Long = () => System.currentTimeMillis()").map(_._1) shouldBe Seq("now")
-      clockDefaultsIn("  nanoTime: () => Long = () => System.nanoTime(),").map(_._1) shouldBe Seq("nanoTime")
-      clockDefaultsIn("  now: () => Long = () => System.nanoTime() / 1_000_000L,").map(_._1) shouldBe Seq("now")
-      clockDefaultsIn("def f(at: Instant = Instant.now) = at").map(_._1) shouldBe Seq("at")
-      clockDefaultsIn("val at = Instant.now()") shouldBe empty
-    }
+    clockDefaultsIn("def f(at: Instant = Instant.now()) = at").map(_._1) shouldBe Seq("at")
+    clockDefaultsIn("class R(clock: () => java.time.Instant = () => java.time.Instant.now(),").map(_._1) shouldBe Seq("clock")
+    clockDefaultsIn("  now: () => Long = () => System.currentTimeMillis()").map(_._1) shouldBe Seq("now")
+    clockDefaultsIn("  nanoTime: () => Long = () => System.nanoTime(),").map(_._1) shouldBe Seq("nanoTime")
+    clockDefaultsIn("  now: () => Long = () => System.nanoTime() / 1_000_000L,").map(_._1) shouldBe Seq("now")
+    clockDefaultsIn("def f(at: Instant = Instant.now) = at").map(_._1) shouldBe Seq("at")
+    clockDefaultsIn("val at = Instant.now()") shouldBe empty
   }
 
   "Main sources" should "not default a parameter to a wall-clock READ — take the injected clock's instant instead" in {
     val offenders = mainClockDefaults.filterNot { case (key, _) => MainDefaultAllowlist.contains(key) }.map(_._2)
-    thePoint {
-      withClue("These parameters default to a time read, so a caller holding the wiring's clock or stopwatch can silently " +
-        "skip it. Drop the default and pass the wiring's `clock` / `stopwatch`, or allowlist the parameter with a reason:\n" +
-        offenders.mkString("\n") + "\n") {
-        offenders shouldBe empty
-      }
+    withClue("These parameters default to a time read, so a caller holding the wiring's clock or stopwatch can silently " +
+      "skip it. Drop the default and pass the wiring's `clock` / `stopwatch`, or allowlist the parameter with a reason:\n" +
+      offenders.mkString("\n") + "\n") {
+      offenders shouldBe empty
     }
   }
 
   it should "keep every allowlisted parameter still defaulting to the wall clock" in {
     val live = mainClockDefaults.map(_._1).toSet
-    thePoint {
-      (MainDefaultAllowlist.keySet -- live) shouldBe empty
-    }
+    (MainDefaultAllowlist.keySet -- live) shouldBe empty
   }
 
   // ── rule 5 ─────────────────────────────────────────────────────────────────
@@ -324,16 +312,14 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
     }.toSeq
 
   "the production time matcher" should "see every way of reading the process's time, and not a passed clock's" in {
-    thePoint {
-      Seq("val at = Instant.now()", "val t0 = System.nanoTime()", "if (System.currentTimeMillis() - last > 5000L)",
-        "new LogThrottle(interval, Stopwatch.System)", "val today = VenueClock.system.todayInPoland",
-        "val zoned = Clock.system(zone)", "val clock = Clock.systemUTC()", "val at = Instant.now")
-        .foreach(line => withClue(line)(processTimeReads(line) should have size 1))
-      Seq("val at = clock.instant()", "val started = stopwatch.start()", "LocalDate.now(clock)", "venueClock.todayInPoland")
-        .foreach(line => withClue(line)(processTimeReads(line) shouldBe empty))
-      SystemStopwatchHelper.findFirstIn("val handled = tools.Stopwatch.timed(Try(h.handle(task)))") shouldBe defined
-      SystemStopwatchHelper.findFirstIn("val handled = stopwatch.timed(Try(h.handle(task)))") shouldBe None
-    }
+    Seq("val at = Instant.now()", "val t0 = System.nanoTime()", "if (System.currentTimeMillis() - last > 5000L)",
+      "new LogThrottle(interval, Stopwatch.System)", "val today = VenueClock.system.todayInPoland",
+      "val zoned = Clock.system(zone)", "val clock = Clock.systemUTC()", "val at = Instant.now")
+      .foreach(line => withClue(line)(processTimeReads(line) should have size 1))
+    Seq("val at = clock.instant()", "val started = stopwatch.start()", "LocalDate.now(clock)", "venueClock.todayInPoland")
+      .foreach(line => withClue(line)(processTimeReads(line) shouldBe empty))
+    SystemStopwatchHelper.findFirstIn("val handled = tools.Stopwatch.timed(Try(h.handle(task)))") shouldBe defined
+    SystemStopwatchHelper.findFirstIn("val handled = stopwatch.timed(Try(h.handle(task)))") shouldBe None
   }
 
   "Main sources" should "read the process's time only at a composition root, which passes its clock and stopwatch down" in {
@@ -341,24 +327,20 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
       if (ScalaSourceScan.definesMain(read(path))) programOffenders(path.toString, read(path))
       else offendingLines(path, processTimeReads)
     }
-    thePoint {
-      withClue("These production lines read the process's time themselves. Take a `clock: java.time.Clock` or a " +
-        "`stopwatch: tools.Stopwatch` parameter, passed from the composition root (Wiring / WorkerWiring), or name the " +
-        "file in MainTimeSources with why it cannot:\n" + offenders.mkString("\n") + "\n") {
-        offenders shouldBe empty
-      }
+    withClue("These production lines read the process's time themselves. Take a `clock: java.time.Clock` or a " +
+      "`stopwatch: tools.Stopwatch` parameter, passed from the composition root (Wiring / WorkerWiring), or name the " +
+      "file in MainTimeSources with why it cannot:\n" + offenders.mkString("\n") + "\n") {
+      offenders shouldBe empty
     }
   }
 
   it should "time work on a passed stopwatch, not the companion's helpers (the backlog only shrinks)" in {
     val users = mainFiles.filter(p => offendingLines(p, line => SystemStopwatchHelper.findAllMatchIn(line).map(_.start).toSeq).nonEmpty)
       .map(_.toString).filterNot(_.endsWith("tools/Stopwatch.scala")).toSet
-    thePoint {
-      withClue("New users of Stopwatch.start()/timed/total() — take the wiring's `stopwatch` and call it instead:\n")(
-        (users -- SystemStopwatchBacklog).toSeq.sorted shouldBe empty)
-      withClue("No longer using the companion's helpers — drop from SystemStopwatchBacklog:\n")(
-        (SystemStopwatchBacklog -- users).toSeq.sorted shouldBe empty)
-    }
+    withClue("New users of Stopwatch.start()/timed/total() — take the wiring's `stopwatch` and call it instead:\n")(
+      (users -- SystemStopwatchBacklog).toSeq.sorted shouldBe empty)
+    withClue("No longer using the companion's helpers — drop from SystemStopwatchBacklog:\n")(
+      (SystemStopwatchBacklog -- users).toSeq.sorted shouldBe empty)
   }
 
   it should "keep every MainTimeSources entry pointing at a file that still reads the time" in {
@@ -366,9 +348,7 @@ class NoWallClockInTestsSpec extends AnyFlatSpec with Matchers {
       val path = Paths.get(file)
       Files.exists(path) && offendingLines(path, processTimeReads).nonEmpty
     }
-    thePoint {
-      withClue("Listed in MainTimeSources but no longer reading the time — drop the entry:\n" + stale.mkString("\n") + "\n")(stale shouldBe empty)
-    }
+    withClue("Listed in MainTimeSources but no longer reading the time — drop the entry:\n" + stale.mkString("\n") + "\n")(stale shouldBe empty)
   }
 
   // ── rule 2 ─────────────────────────────────────────────────────────────────

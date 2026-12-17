@@ -124,11 +124,9 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val first = plan(lalka ++ obcy, r)
     val withDetails = first.copy(films = first.films.map(f => if (f.record.tmdbId.isDefined) detailed(f, "Lalka", 2026) else f))
     val second = plan(lalka.reverse ++ obcy, r, storedOf(withDetails), counters(first))
-    thePoint {
-      second.films.map(f => (f.id, f.key, f.record)) should contain theSameElementsAs withDetails.films.map(f => (f.id, f.key, f.record))
-      second.regroupings.isEmpty shouldBe true
-      second.counterAdditions shouldBe empty
-    }
+    second.films.map(f => (f.id, f.key, f.record)) should contain theSameElementsAs withDetails.films.map(f => (f.id, f.key, f.record))
+    second.regroupings.isEmpty shouldBe true
+    second.counterAdditions shouldBe empty
   }
 
   // Prod PL 2026-11-11/12, Kino Luna "Narodzenie Króla. Zero A.D. | spotkanie …": a film retired by overlap and drafted
@@ -161,10 +159,8 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val stored = firstPlan.films.map(f => StoredMovieRecord(f.title, f.year, f.record, f.id, Some(f.key)))
     val again  = draftWhole(lalka ++ obcy, r, stored, counters(firstPlan), normalizer, slots, tokens, rowsOf(lalka ++ obcy), memo)
     val byId   = stored.map(s => s.id -> s.record).toMap
-    thePoint {
-      again.drafts.size shouldBe 2
-      again.drafts.foreach(d => assert(d.record.data eq byId(d.inherited.get).data, s"${d.inherited}: the stored map was copied"))
-    }
+    again.drafts.size shouldBe 2
+    again.drafts.foreach(d => assert(d.record.data eq byId(d.inherited.get).data, s"${d.inherited}: the stored map was copied"))
   }
 
   "A film drafted again whole with the listings it had" should "keep the shape's keys it held, not a sorted copy" in {
@@ -181,9 +177,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val firstPlan = FilmKeys.finish(first, normalizer, _ => false)
     val held      = first.drafts.map(d => d.counter -> shapes.get(d.counter).get.keys).toMap
     val stored    = firstPlan.films.map(f => StoredMovieRecord(f.title, f.year, f.record, f.id, Some(f.key)))
-    thePoint {
-      drafted(stored, counters(firstPlan)).drafts.foreach(d => assert(shapes.get(d.counter).get.keys eq held(d.counter), s"${d.counter}: keys copied"))
-    }
+    drafted(stored, counters(firstPlan)).drafts.foreach(d => assert(shapes.get(d.counter).get.keys eq held(d.counter), s"${d.counter}: keys copied"))
   }
 
   "A stored film" should "keep its legacy id, its ratings and its TMDB slot when the resolver keeps its listings on the same film" in {
@@ -191,13 +185,11 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       data = Map(Tmdb -> SourceData(title = Some("Lalka")), slotOf(lalka.head))),
       FilmId("lalka|2026"), Some("lalka|2026"))
     val p = plan(lalka, resolution(decision(Some(1), lalka*)), Seq(legacy))
-    thePoint {
-      p.films.map(_.id) shouldBe Seq(FilmId("lalka|2026"))
-      p.films.head.record.imdbRating shouldBe Some(7.1)
-      p.films.head.record.data.keySet should contain(Tmdb)
-      p.regroupings shouldBe Regroupings(0, 0, 0, 0, 0)
-      p.counterAdditions shouldBe Seq(FilmIdCounter(FilmId("lalka|2026"), 1))
-    }
+    p.films.map(_.id) shouldBe Seq(FilmId("lalka|2026"))
+    p.films.head.record.imdbRating shouldBe Some(7.1)
+    p.films.head.record.data.keySet should contain(Tmdb)
+    p.regroupings shouldBe Regroupings(0, 0, 0, 0, 0)
+    p.counterAdditions shouldBe Seq(FilmIdCounter(FilmId("lalka|2026"), 1))
   }
 
   it should "lose the old film's ratings and details when the resolver names another film" in {
@@ -206,11 +198,9 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       FilmId("lalka|1968"), Some("lalka|1968"))
     val d = draftWhole(lalka, resolution(decision(Some(1), lalka*)), Seq(stored), FilmIdCounters.empty,
       normalizer, slots, tokens, rowsOf(lalka))
-    thePoint {
-      d.drafts.map(_.inherited) shouldBe Seq(Some(FilmId("lalka|1968")))
-      d.drafts.head.record.imdbRating shouldBe None
-      d.drafts.head.needsDetails shouldBe Some(1)
-    }
+    d.drafts.map(_.inherited) shouldBe Seq(Some(FilmId("lalka|1968")))
+    d.drafts.head.record.imdbRating shouldBe None
+    d.drafts.head.needsDetails shouldBe Some(1)
   }
 
   /** "Łowca androidów: Final Cut" leans to Ridley Scott's 2026 film, below every rule's cut: a lean is no link, so its
@@ -249,23 +239,19 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       retainedSynopses = Map(normalizer.slotKey(Helios, "Obcy") -> "Statek Nostromo."), data = Map(slotOf(obcy.head)))
     val decisions = Seq(decision(None, obcy*), decision(None, obcy*).copy(unanswered = 1)(DecisionTrace.Empty), decision(Some(348), obcy*),
       decision(None, obcy*).copy(fallback = Some(ResolverDecision.Fallback("wikidata", "Q141180912", 1.0)))(DecisionTrace.Empty))
-    thePoint {
-      decisions.foreach { d =>
-        val record = if (d.film.isEmpty) written else written.copy(tmdbId = d.film, imdbId = None, wikidataId = None)
-        val stored = StoredMovieRecord("Obcy", Some(1979), record, FilmId("obcy|1979"), Some("obcy|1979"))
-        def drafted(stored: Seq[StoredMovieRecord]) =
-          draftWhole(obcy, resolution(d), stored, FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(obcy)).drafts.head.record
-        withClue(s"$d: ")(drafted(Seq(stored)).copy(searchTitle = None) shouldBe drafted(Nil).copy(searchTitle = None))
-      }
+    decisions.foreach { d =>
+      val record = if (d.film.isEmpty) written else written.copy(tmdbId = d.film, imdbId = None, wikidataId = None)
+      val stored = StoredMovieRecord("Obcy", Some(1979), record, FilmId("obcy|1979"), Some("obcy|1979"))
+      def drafted(stored: Seq[StoredMovieRecord]) =
+        draftWhole(obcy, resolution(d), stored, FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(obcy)).drafts.head.record
+      withClue(s"$d: ")(drafted(Seq(stored)).copy(searchTitle = None) shouldBe drafted(Nil).copy(searchTitle = None))
     }
   }
 
   it should "keep an unmatched film's record as it is when the resolver matched it to no film before" in {
     val first  = plan(obcy, resolution(decision(None, obcy*)))
     val second = plan(obcy, resolution(decision(None, obcy*)), storedOf(first), counters(first))
-    thePoint {
-      second.films.map(_.record) shouldBe first.films.map(_.record)
-    }
+    second.films.map(_.record) shouldBe first.films.map(_.record)
   }
 
   /** A chain's venue pages land on its network slot (`CinemaCityChain`), which no listing is
@@ -274,14 +260,12 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
    *  convergence, run 36756016590: 1,163 of Poland's readable pages unanswered). */
   it should "keep its chain network's detail slot, whether the resolver keeps its film or names another" in {
     val network = models.CinemaCityChain -> SourceData(synopsis = Some("Wokulski."), director = Seq("Maciej Kawalski"))
-    thePoint {
-      Seq(Some(1), Some(2)).foreach { film =>
-        val stored = StoredMovieRecord("Lalka", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1)), data = Map(slotOf(lalka.head), network)),
-          FilmId("lalka|2026"), Some("lalka|2026"))
-        val d = draftWhole(lalka, resolution(decision(film, lalka*)), Seq(stored), FilmIdCounters.empty,
-          normalizer, slots, tokens, rowsOf(lalka))
-        withClue(s"resolved to $film: ")(d.drafts.head.record.data.get(models.CinemaCityChain) shouldBe Some(network._2))
-      }
+    Seq(Some(1), Some(2)).foreach { film =>
+      val stored = StoredMovieRecord("Lalka", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1)), data = Map(slotOf(lalka.head), network)),
+        FilmId("lalka|2026"), Some("lalka|2026"))
+      val d = draftWhole(lalka, resolution(decision(film, lalka*)), Seq(stored), FilmIdCounters.empty,
+        normalizer, slots, tokens, rowsOf(lalka))
+      withClue(s"resolved to $film: ")(d.drafts.head.record.data.get(models.CinemaCityChain) shouldBe Some(network._2))
     }
   }
 
@@ -292,13 +276,11 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   it should "keep the year its venue page gave a yearless listing's slot, whatever film the resolver names" in {
     val bunkier  = row(KinoMuza, "Bunkier", page = Some("https://kinomuza.pl/film/bunkier"))
     val enriched = slotOf(bunkier) match { case (source, slot) => source -> slot.copy(releaseYear = Some(2021), director = Seq("Jenny Perlin")) }
-    thePoint {
-      Seq(None, Some(889389)).foreach { film =>
-        val stored = StoredMovieRecord("Bunkier", None, MovieRecord(data = Map(enriched)), FilmId("bunkier"), Some("bunkier"))
-        val d = draftWhole(Seq(bunkier), resolution(decision(film, bunkier)), Seq(stored), FilmIdCounters.empty,
-          normalizer, slots, tokens, rowsOf(Seq(bunkier)))
-        withClue(s"resolved to $film: ")(d.drafts.head.record.data.get(enriched._1).flatMap(_.releaseYear) shouldBe Some(2021))
-      }
+    Seq(None, Some(889389)).foreach { film =>
+      val stored = StoredMovieRecord("Bunkier", None, MovieRecord(data = Map(enriched)), FilmId("bunkier"), Some("bunkier"))
+      val d = draftWhole(Seq(bunkier), resolution(decision(film, bunkier)), Seq(stored), FilmIdCounters.empty,
+        normalizer, slots, tokens, rowsOf(Seq(bunkier)))
+      withClue(s"resolved to $film: ")(d.drafts.head.record.data.get(enriched._1).flatMap(_.releaseYear) shouldBe Some(2021))
     }
   }
 
@@ -358,13 +340,11 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       FilmId("f-newer"), Some("lalka2dpl|"))
     val map = FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f-older"), 1), FilmIdCounter(FilmId("f-newer"), 2))).toOption.get
     val p = plan(lalka, resolution(decision(Some(1), lalka*)), Seq(newer, older), map)
-    thePoint {
-      p.films.map(_.id) shouldBe Seq(FilmId("f-older"))
-      p.retired shouldBe Seq(FilmId("f-newer"))
-      p.regroupings.merges shouldBe 1
-      p.regroupings.retired shouldBe 1
-      p.regroupings.moves shouldBe 2
-    }
+    p.films.map(_.id) shouldBe Seq(FilmId("f-older"))
+    p.retired shouldBe Seq(FilmId("f-newer"))
+    p.regroupings.merges shouldBe 1
+    p.regroupings.retired shouldBe 1
+    p.regroupings.moves shouldBe 2
   }
 
   "A stored film the resolver splits" should "stay on the larger half, the smaller getting a fresh id" in {
@@ -374,30 +354,24 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       data = (star1954 ++ star2018).map(slotOf).toMap),
       FilmId("narodzinygwiazdy|2018"), Some("narodzinygwiazdy|2018"))
     val p = plan(star1954 ++ star2018, resolution(decision(Some(2018), star2018*), decision(Some(1954), star1954*)), Seq(mixed))
-    thePoint {
-      p.films.find(_.record.tmdbId.contains(2018)).get.id shouldBe FilmId("narodzinygwiazdy|2018")
-      p.films.find(_.record.tmdbId.contains(1954)).get.id.value should startWith("f")
-      p.regroupings.splits shouldBe 1
-      p.regroupings.fresh shouldBe 1
-      p.films.map(_.key).distinct.size shouldBe 2
-    }
+    p.films.find(_.record.tmdbId.contains(2018)).get.id shouldBe FilmId("narodzinygwiazdy|2018")
+    p.films.find(_.record.tmdbId.contains(1954)).get.id.value should startWith("f")
+    p.regroupings.splits shouldBe 1
+    p.regroupings.fresh shouldBe 1
+    p.films.map(_.key).distinct.size shouldBe 2
   }
 
   "Two clusters the resolver matched to ONE film" should "be stored as one film: `movies` holds one document per TMDB id" in {
     val p = plan(lalka, resolution(decision(Some(1), lalka.take(2)*), decision(Some(1), lalka.drop(2)*)))
-    thePoint {
-      p.films.map(_.members.toSet) shouldBe Seq(lalka.map(_.listing.key).toSet)
-    }
+    p.films.map(_.members.toSet) shouldBe Seq(lalka.map(_.listing.key).toSet)
   }
 
   "Two films one title and year name" should "be stored under two keys, the older plain" in {
     val a = Seq(row(Multikino, "Lalka", Some(2026), Some("Maciej Kawalski")), row(Helios, "Lalka", Some(2026), Some("Maciej Kawalski")))
     val b = Seq(row(Rialto, "Lalka", Some(2026), Some("Someone Else")))
     val p = plan(a ++ b, resolution(decision(None, a*), decision(None, b*)))
-    thePoint {
-      p.films.map(_.key).toSet shouldBe Set("lalka|2026", s"lalka~${p.films.map(_.counter).max}|2026")
-      p.films.find(_.key == "lalka|2026").get.members.toSet shouldBe a.map(_.listing.key).toSet
-    }
+    p.films.map(_.key).toSet shouldBe Set("lalka|2026", s"lalka~${p.films.map(_.counter).max}|2026")
+    p.films.find(_.key == "lalka|2026").get.members.toSet shouldBe a.map(_.listing.key).toSet
   }
 
   // Kino Iluzjon prints two "Lalka"s under two pages, one key's worth of title (Has 1968 at /2457, Kawalski 2026 at /7917).
@@ -421,10 +395,8 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val p = plan(Seq(has, kawalski), resolution(decision(Some(1968), has), decision(Some(2026), kawalski)), Seq(stored), pages = bothRead)
     def venueSlotsOf(film: Int) = p.films.find(_.record.tmdbId.contains(film)).get.record.data.collect {
       case (CinemaShowing(KinoApollo, _), slot) => detailOf(slot) }
-    thePoint {
-      venueSlotsOf(1968) shouldBe Seq((Some(hasPage), Some(1968), Seq("Wojciech Jerzy Has"), Some(159)))
-      venueSlotsOf(2026) shouldBe Seq((Some(kawalskiPage), Some(2026), Seq("Maciej Kawalski"), Some(162)))
-    }
+    venueSlotsOf(1968) shouldBe Seq((Some(hasPage), Some(1968), Seq("Wojciech Jerzy Has"), Some(159)))
+    venueSlotsOf(2026) shouldBe Seq((Some(kawalskiPage), Some(2026), Seq("Maciej Kawalski"), Some(162)))
   }
 
   // A venue that prints one film under a page per date (Kino Nowe Horyzonty's "Lalka" at op.s?id=22790 and id=23157)
@@ -453,9 +425,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val undated  = row(KinoApollo, "Lalka 2D", hours = Seq(3))
     val folded   = plan(Seq(dated, undated), resolution(decision(Some(2026), dated, undated)))
     val atVenue  = folded.films.head.record.data.toSeq.collect { case (CinemaShowing(KinoApollo, _), slot) => slot }
-    thePoint {
-      atVenue.map(slot => (slot.releaseYear, slot.showtimes.size)) shouldBe Seq((Some(2026), 3))
-    }
+    atVenue.map(slot => (slot.releaseYear, slot.showtimes.size)) shouldBe Seq((Some(2026), 3))
   }
 
   // A page read lands in venue_pages and the slot memo's key reads it: no listing moved, yet the slot is built anew.
@@ -515,11 +485,9 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val r = resolution(decision(Some(1), lalka*), decision(None, obcy*))
     val once = plan(lalka ++ obcy, r)
     val rng = new scala.util.Random(2026)
-    thePoint {
-      (1 to 10).foreach { _ =>
-        val shuffled = Resolution(rng.shuffle(r.decisions), r.nodes, r.familyOf, r.edges, r.queries, 0, 0, 0, 0, 0, Map.empty)
-        plan(rng.shuffle(lalka ++ obcy), shuffled) shouldBe once
-      }
+    (1 to 10).foreach { _ =>
+      val shuffled = Resolution(rng.shuffle(r.decisions), r.nodes, r.familyOf, r.edges, r.queries, 0, 0, 0, 0, 0, Map.empty)
+      plan(rng.shuffle(lalka ++ obcy), shuffled) shouldBe once
     }
   }
 

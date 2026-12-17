@@ -51,10 +51,8 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
       "proxy"  -> proxyServing("films-json-from-proxy"),
       "direct" -> recorderAsDirect), _root_.tools.SpecStopwatch.Frozen)
 
-    thePoint {
-      chain.get(MultikinoFilmsUrl) shouldBe "films-json-from-proxy"
-      filmsFixture("inner-direct").exists shouldBe false
-    }
+    chain.get(MultikinoFilmsUrl) shouldBe "films-json-from-proxy"
+    filmsFixture("inner-direct").exists shouldBe false
   }
 
   "Recording wrapped around the whole chain (the new wiring)" should
@@ -81,10 +79,8 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
     // proxy chain), not a bare FallbackHttpFetch with recording buried inside as
     // `direct`. Forcing these lazy vals builds the chains only — no Mongo, no
     // network, no `main()`.
-    thePoint {
-      recordingWiring.multikinoFetch shouldBe a[RecordingHttpFetch]
-      recordingWiring.biletynaFetch  shouldBe a[RecordingHttpFetch]
-    }
+    recordingWiring.multikinoFetch shouldBe a[RecordingHttpFetch]
+    recordingWiring.biletynaFetch  shouldBe a[RecordingHttpFetch]
   }
 
   it should "fetch the flicks / Cineworld and Vue routes through the residential proxy, recorded from the OUTSIDE" in {
@@ -95,12 +91,10 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
       new _root_.settings.ProcessConfiguration(_root_.tools.Env.of("KINOWO_FIXTURE_DIR" -> "proxied-routes")),
       (_, _) => Some(IndexedSeq(proxyServing("detail-json-from-proxy"))), fixtureRoot = root)
     val detailUrl = "https://cineworld.invalid/api/gatsby-source-boxofficeapi/movies?ids=HO00012345"
-    thePoint {
-      wiring.flicksFetch.get(detailUrl) shouldBe "detail-json-from-proxy"
-      wiring.vueFetch.get(detailUrl) shouldBe "detail-json-from-proxy"
-      wiring.flicksFetch shouldBe a[RecordingHttpFetch]
-      wiring.vueFetch shouldBe a[RecordingHttpFetch]
-    }
+    wiring.flicksFetch.get(detailUrl) shouldBe "detail-json-from-proxy"
+    wiring.vueFetch.get(detailUrl) shouldBe "detail-json-from-proxy"
+    wiring.flicksFetch shouldBe a[RecordingHttpFetch]
+    wiring.vueFetch shouldBe a[RecordingHttpFetch]
   }
 
   /** A leg that counts what reaches it and serves `body`, or fails like a dead tunnel. */
@@ -112,28 +106,22 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
 
   "The recorder's paid-egress chain" should "be `direct` alone when there is no residential proxy" in {
     val direct = new Leg(Some("from-direct"))
-    thePoint {
-      _root_.tools.ProxyChain.paidEgressChain(None, direct, _root_.tools.SpecClock.Pinned, _root_.tools.SpecStopwatch.Frozen) should be theSameInstanceAs direct
-    }
+    _root_.tools.ProxyChain.paidEgressChain(None, direct, _root_.tools.SpecClock.Pinned, _root_.tools.SpecStopwatch.Frozen) should be theSameInstanceAs direct
   }
 
   it should "ask the proxy first and leave `direct` unasked when the proxy answers" in {
     val proxy  = new Leg(Some("from-proxy"))
     val direct = new Leg(Some("from-direct"))
-    thePoint {
-      _root_.tools.ProxyChain.paidEgressChain(Some(IndexedSeq(proxy)), direct, _root_.tools.SpecClock.Pinned, _root_.tools.SpecStopwatch.Frozen)
-        .get(MultikinoFilmsUrl) shouldBe "from-proxy"
-      direct.calls.get shouldBe 0
-    }
+    _root_.tools.ProxyChain.paidEgressChain(Some(IndexedSeq(proxy)), direct, _root_.tools.SpecClock.Pinned, _root_.tools.SpecStopwatch.Frozen)
+      .get(MultikinoFilmsUrl) shouldBe "from-proxy"
+    direct.calls.get shouldBe 0
   }
 
   it should "fall straight back to `direct` behind a proxy that failed" in {
     val direct = new Leg(Some("from-direct"))
-    thePoint {
-      _root_.tools.ProxyChain.paidEgressChain(Some(IndexedSeq(new Leg(None))), direct, _root_.tools.SpecClock.Pinned, _root_.tools.SpecStopwatch.Frozen)
-        .get(MultikinoFilmsUrl) shouldBe "from-direct"
-      direct.calls.get shouldBe 1
-    }
+    _root_.tools.ProxyChain.paidEgressChain(Some(IndexedSeq(new Leg(None))), direct, _root_.tools.SpecClock.Pinned, _root_.tools.SpecStopwatch.Frozen)
+      .get(MultikinoFilmsUrl) shouldBe "from-direct"
+    direct.calls.get shouldBe 1
   }
 
   "The recorder's capture directory" should
@@ -142,9 +130,7 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
     // country-fixture job + local sync key off (refresh-fixtures.yml overrides
     // it to a dd-MM-yyyy directory). Pins that the recorder no longer hard-codes a
     // date literal a workflow must sed.
-    thePoint {
-      recordingWiring.captureDate shouldBe "today"
-    }
+    recordingWiring.captureDate shouldBe "today"
   }
 
   it should "build httpFetch's fixture tree under that directory (init-order safe)" in {
@@ -153,16 +139,12 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
     // `test/resources/fixtures/null` while only CAPTURE_DATE landed in `today`
     // (the 323-byte artifact). The lazy val caches that, so this asserts the
     // cached instance is keyed off the right directory.
-    thePoint {
-      recordingWiring.httpFetch
-        .asInstanceOf[RecordingHttpFetch].fixtureRoot shouldBe root.of("today")
-    }
+    recordingWiring.httpFetch
+      .asInstanceOf[RecordingHttpFetch].fixtureRoot shouldBe root.of("today")
   }
 
   "The captures" should "leave nothing under the repository's checked-in fixtures directory" in {
-    thePoint {
-      Files.exists(FixtureRoot.RepositoryRelative.value.resolve("recorder-chain-capture-spec")) shouldBe false
-    }
+    Files.exists(FixtureRoot.RepositoryRelative.value.resolve("recorder-chain-capture-spec")) shouldBe false
   }
 
   override def afterAll(): Unit = {

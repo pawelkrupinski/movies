@@ -7,7 +7,6 @@ import services.identity.FilmTable.F
 import services.movies.SingleCountryNormalizer
 import services.identity.vocabulary.{PinConstraints, TitleDecorations}
 import services.identity.measures.Listing
-import tools.ThePoint.thePoint
 
 /** The group vote ([[ClusterVoting.vote]]) over a cluster the test names, so the solver's split — which no recording
  *  reproduces — is given rather than hoped for. */
@@ -55,16 +54,12 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
   }
 
   "A cluster voting a film one member was withdrawn from" should "not vote it back on that member's evidence" in {
-    thePoint {
-      notreDameVotes() should not contain 11594
-    }
+    notreDameVotes() should not contain 11594
   }
 
   it should "not read a TMDB-keyed feed's link as keeping it where the films are a family's own numbers, which no TMDB id names" in {
     // the agreement's family resolves number their films themselves (FamilyLookups): a Cineamo id that happens to be
     // the Hunchback's number links nothing, and the withdrawal stands
-    thePoint {
-      notreDameVotes(tmdbNumbered = false, lanternIds = Map("cineamo" -> "11594m")) should not contain 11594
-    }
+    notreDameVotes(tmdbNumbered = false, lanternIds = Map("cineamo" -> "11594m")) should not contain 11594
   }
 }

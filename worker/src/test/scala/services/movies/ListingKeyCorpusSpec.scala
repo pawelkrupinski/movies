@@ -98,9 +98,7 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
     // Main's `e2e (recorded)` row runs this spec with the pinned recording's corpora (corpusShapeRecorded); a row with no
     // directory says so here rather than silently sweeping only the checked-in hard clusters.
     if (harness.identityCorpusDirectory.isEmpty) cancel("KINOWO_IDENTITY_CORPUS_DIR is unset: the full recorded corpora are not swept")
-    thePoint {
-      full.map(_.country.map(_.code)).sorted shouldBe Country.all.map(c => Some(c.code)).sorted
-    }
+    full.map(_.country.map(_.code)).sorted shouldBe Country.all.map(c => Some(c.code)).sorted
   }
 
   "ListingKey" should "give every distinct listing of a venue its own key, on every recorded corpus" in {
@@ -115,23 +113,19 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
   it should "tell apart the two films a page-less venue lists under one raw title" in {
     val de   = corpora.find(_.label == "listing-key-collisions-de.json.gz").get
     val keys = de.listings.map { case (cinema, cm) => ListingKey.of(cinema, cm) }
-    thePoint {
-      keys.distinct should have size 6
-      keys.collect { case k: ListingKey.Published => (k.venue, k.rawTitle, k.year) }.sorted shouldBe Seq(
-        ("Cinema-Arthouse", "Sinn und Sinnlichkeit", Some(1995)), ("Cinema-Arthouse", "Sinn und Sinnlichkeit", Some(2026)),
-        ("Club Manufaktur", "Bad Apples", Some(2018)), ("Club Manufaktur", "Bad Apples", Some(2025)),
-        ("Schauburg Karlsruhe", "Sinn und Sinnlichkeit", Some(1995)), ("Schauburg Karlsruhe", "Sinn und Sinnlichkeit", Some(2026)))
-    }
+    keys.distinct should have size 6
+    keys.collect { case k: ListingKey.Published => (k.venue, k.rawTitle, k.year) }.sorted shouldBe Seq(
+      ("Cinema-Arthouse", "Sinn und Sinnlichkeit", Some(1995)), ("Cinema-Arthouse", "Sinn und Sinnlichkeit", Some(2026)),
+      ("Club Manufaktur", "Bad Apples", Some(2018)), ("Club Manufaktur", "Bad Apples", Some(2025)),
+      ("Schauburg Karlsruhe", "Sinn und Sinnlichkeit", Some(1995)), ("Schauburg Karlsruhe", "Sinn und Sinnlichkeit", Some(2026)))
   }
 
   it should "tell apart the films a venue links to one shared programme page" in {
     val pl = corpora.find(_.label == "cinema-scrapes-hard-clusters-pl.json.gz").get
     val kinoPort = pl.listings.collect { case (cinema, cm) if cinema.displayName == "KinoPort" => ListingKey.of(cinema, cm) }
     val shared   = kinoPort.collect { case k: ListingKey.Native => k }.groupBy(_.page).filter(_._2.sizeIs > 1)
-    thePoint {
-      shared should not be empty
-      shared.values.foreach(ks => ks.distinct.size shouldBe ks.size)
-    }
+    shared should not be empty
+    shared.values.foreach(ks => ks.distinct.size shouldBe ks.size)
   }
 
   /** Two listings the venue itself published as DIFFERENT films: years a production-vs-release
@@ -199,20 +193,18 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
     // Measured, not a gate: the listings a read by listingKey cannot find until slots are one per
     // listing (phase 5). The claim is that each is the SAME film as its slot's representative (the
     // fold's own contract), so hiding it loses a key, never a film's showtimes.
-    thePoint {
-      corpora.filter(_.country.isDefined).foreach { c =>
-        val hidden = hiddenListings(c)
-        hidden.foreach { case (cinema, cm, slot, _) =>
-          withClue(s"${c.label}: ${cinema.displayName} hides '${cm.movie.title}' behind '${slot.movie.title}': ") {
-            publishedAsDifferentFilms(cm, slot) shouldBe false
-          }
+    corpora.filter(_.country.isDefined).foreach { c =>
+      val hidden = hiddenListings(c)
+      hidden.foreach { case (cinema, cm, slot, _) =>
+        withClue(s"${c.label}: ${cinema.displayName} hides '${cm.movie.title}' behind '${slot.movie.title}': ") {
+          publishedAsDifferentFilms(cm, slot) shouldBe false
         }
-        if (hidden.nonEmpty)
-          info(s"${c.label}: ${hidden.size} hidden listing(s) at ${hidden.map(_._1).distinct.size} venue(s) — " +
-            hidden.groupBy(_._4).toSeq.sortBy(-_._2.size).map { case (k, hs) => s"$k ${hs.size}" }.mkString(", ") +
-            "; e.g. " + hidden.take(3).map { case (cin, cm, slot, _) =>
-              s"${cin.displayName}: '${published(cm)._1}' ${cm.filmUrl.getOrElse("-")} behind '${published(slot)._1}' ${slot.filmUrl.getOrElse("-")}" }.mkString("; "))
       }
+      if (hidden.nonEmpty)
+        info(s"${c.label}: ${hidden.size} hidden listing(s) at ${hidden.map(_._1).distinct.size} venue(s) — " +
+          hidden.groupBy(_._4).toSeq.sortBy(-_._2.size).map { case (k, hs) => s"$k ${hs.size}" }.mkString(", ") +
+          "; e.g. " + hidden.take(3).map { case (cin, cm, slot, _) =>
+            s"${cin.displayName}: '${published(cm)._1}' ${cm.filmUrl.getOrElse("-")} behind '${published(slot)._1}' ${slot.filmUrl.getOrElse("-")}" }.mkString("; "))
     }
   }
 
@@ -222,8 +214,6 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
     // would be a candidate key and this proof would be incomplete.
     val labels = corpora.flatMap(naiveKeys).map(_._1).distinct
     val failing = labels.filter(label => corpora.exists(c => naiveKeys(c).find(_._1 == label).exists { case (_, k) => collisions(c, k).nonEmpty }))
-    thePoint {
-      failing shouldBe labels
-    }
+    failing shouldBe labels
   }
 }

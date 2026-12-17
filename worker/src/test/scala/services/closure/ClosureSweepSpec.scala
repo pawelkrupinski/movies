@@ -148,10 +148,8 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     h.clock = now.plus(RaisedClosures.RetirementOverdue)
     h.closed()
     h.sweep.sweep()
-    thePoint {
-      h.pages should have size 2
-      h.pages.last should (include ("still on the roster") and include ("retire by hand"))
-    }
+    h.pages should have size 2
+    h.pages.last should (include ("still on the roster") and include ("retire by hand"))
   }
 
   // ACME Screening Room, Lambertville: flicks.us 404'd it for weeks, nothing else listed it,
@@ -205,10 +203,8 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     h.goneDaily(hochland, days = 30)
     h.site(hochland, hochlandSite, Left(new HttpStatusException(404, "GET", hochlandSite, None)))
     h.sweep.sweep()
-    thePoint {
-      h.pages should have size 2
-      h.pages.last should (include ("looks closed") and include ("retirement PR requested"))
-    }
+    h.pages should have size 2
+    h.pages.last should (include ("looks closed") and include ("retirement PR requested"))
   }
 
   /** Hochland swept once: gone from its source for twenty days, its fallback empty for fifteen, nothing else known of it. */
@@ -221,11 +217,9 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
 
   "ClosureSweep" should "raise a dropped venue with nothing known about the venue itself as a coverage gap, never a closure" in {
     val h = hochlandSwept()
-    thePoint {
-      h.requested shouldBe empty
-      h.pages.head should (include ("coverage gap") and include ("no own website or second listing on record"))
-      h.ledger.entries()(hochland.displayName).kind shouldBe LedgerKind.SourceDropped
-    }
+    h.requested shouldBe empty
+    h.pages.head should (include ("coverage gap") and include ("no own website or second listing on record"))
+    h.ledger.entries()(hochland.displayName).kind shouldBe LedgerKind.SourceDropped
   }
 
   it should "retire a venue a second listing has dropped too, and hand the live re-check that listing's page" in {
@@ -233,20 +227,16 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     val listing = "https://www.kinoprogramm.com/kino/hochland/"
     h.gone(hochland, daysAgo(20)); h.droppedFallback(hochland, daysAgo(15), s"HttpStatusException: HTTP 404 for GET $listing")
     h.sweep.sweep()
-    thePoint {
-      h.requested.head._2.head.checks shouldBe Seq(LiveCheck("listing", listing))
-      h.pages.head should include ("CLOSED: second listing Kinoprogramm dropped the venue")
-    }
+    h.requested.head._2.head.checks shouldBe Seq(LiveCheck("listing", listing))
+    h.pages.head should include ("CLOSED: second listing Kinoprogramm dropped the venue")
   }
 
   // The workflow's live re-check reads these again; without them it keeps the venue.
   it should "hand the retirement workflow each venue's evidence line and venue-level checks" in {
     val request = RetirementRequest(RosterEntry(RosterDirectory("germany"), "A0609"), hochland.displayName, "evidence line",
       Seq(LiveCheck("website", hochlandSite)))
-    thePoint {
-      GitHubRetirementDispatch.venueJson(request) shouldBe play.api.libs.json.Json.obj("id" -> "A0609", "name" -> hochland.displayName,
-        "evidence" -> "evidence line", "checks" -> Seq(play.api.libs.json.Json.obj("kind" -> "website", "url" -> hochlandSite)))
-    }
+    GitHubRetirementDispatch.venueJson(request) shouldBe play.api.libs.json.Json.obj("id" -> "A0609", "name" -> hochland.displayName,
+      "evidence" -> "evidence line", "checks" -> Seq(play.api.libs.json.Json.obj("kind" -> "website", "url" -> hochlandSite)))
   }
 
   // The workflow re-checks the page the sweep names, so it must be the page whose 404 is
@@ -258,11 +248,9 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     h.closed()
     h.sweep.sweep()
     val request = h.requested.flatMap(_._2).loneElement
-    thePoint {
-      request.page shouldBe Some(page)
-      (GitHubRetirementDispatch.venueJson(request) \ "page").as[String] shouldBe page
-      (GitHubRetirementDispatch.venueJson(request.copy(page = None)) \ "page").toOption shouldBe None
-    }
+    request.page shouldBe Some(page)
+    (GitHubRetirementDispatch.venueJson(request) \ "page").as[String] shouldBe page
+    (GitHubRetirementDispatch.venueJson(request.copy(page = None)) \ "page").toOption shouldBe None
   }
 
   it should "not ask a venue's own site anything while its sources still list it" in {
@@ -270,19 +258,15 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     h.serving(griesbraeu)
     h.site(griesbraeu, "https://griesbraeu.example/", Right("<html/>"))
     h.sweep.sweep()
-    thePoint {
-      h.fetched shouldBe empty
-    }
+    h.fetched shouldBe empty
   }
 
   it should "say nothing for a venue whose sources have not yet dropped it" in {
     val h = new Harness(Seq(ClosureCandidate(hochland, cover = ListingCover.Fallback)))
     h.gone(hochland, daysAgo(20)); h.emptyFallback(hochland, daysAgo(10))
     h.sweep.sweep()
-    thePoint {
-      h.pages shouldBe empty
-      h.requested shouldBe empty
-    }
+    h.pages shouldBe empty
+    h.requested shouldBe empty
   }
 
   it should "withdraw a confirmed venue that serves again, and say so" in {
@@ -291,10 +275,8 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     h.sweep.sweep()
     h.serving(hochland)
     h.sweep.sweep()
-    thePoint {
-      h.ledger.entries() shouldBe empty
-      h.pages.last should (include (hochland.displayName) and include ("no longer"))
-    }
+    h.ledger.entries() shouldBe empty
+    h.pages.last should (include (hochland.displayName) and include ("no longer"))
   }
 
   it should "withdraw a closure whose own site comes back, keeping the venue as a coverage gap" in {
@@ -303,20 +285,16 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     h.sweep.sweep()
     h.sites(hochlandSite) = Right("<html><body>Programm diese Woche</body></html>")
     h.sweep.sweep()
-    thePoint {
-      h.ledger.entries()(hochland.displayName).kind shouldBe LedgerKind.SourceDropped
-      h.pages.last should (include ("no longer looks closed") and include ("coverage gap"))
-    }
+    h.ledger.entries()(hochland.displayName).kind shouldBe LedgerKind.SourceDropped
+    h.pages.last should (include ("no longer looks closed") and include ("coverage gap"))
   }
 
   it should "withdraw a coverage gap once the venue is listed again" in {
     val h = hochlandSwept()
     h.serving(hochland)
     h.sweep.sweep()
-    thePoint {
-      h.ledger.entries() shouldBe empty
-      h.pages.last should include ("listed again")
-    }
+    h.ledger.entries() shouldBe empty
+    h.pages.last should include ("listed again")
   }
 
   // Merged: the venue left the roster, so it is no longer a candidate. Nothing to say.
@@ -324,20 +302,16 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     val h = new Harness(Seq.empty)
     h.ledger.record(hochland.displayName, LedgerEntry(LedgerKind.Closed, daysAgo(2), ""))
     h.sweep.sweep()
-    thePoint {
-      h.ledger.entries() shouldBe empty
-      h.pages shouldBe empty
-    }
+    h.ledger.entries() shouldBe empty
+    h.pages shouldBe empty
   }
 
   it should "try again next sweep when the retirement request fails" in {
     val h = new Harness(Seq(ClosureCandidate(hochland, cover = ListingCover.Fallback)), dispatchFails = true)
     h.closed()
     h.sweep.sweep()
-    thePoint {
-      h.ledger.entries() shouldBe empty
-      h.pages.head should include ("HTTP 401")
-    }
+    h.ledger.entries() shouldBe empty
+    h.pages.head should include ("HTTP 401")
   }
 
   // The ledger was written before the page: a page that failed left the venue raised, and no later sweep paged it.
@@ -345,18 +319,14 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     val h = new Harness(Seq(ClosureCandidate(hochland, cover = ListingCover.Fallback)), withDispatch = false)
     h.closed()
     val swept = h.pageFailsThenSweeps()
-    thePoint {
-      swept.pages.loneElement should include ("retire by hand")
-    }
+    swept.pages.loneElement should include ("retire by hand")
   }
 
   it should "page a coverage gap on the next sweep when this sweep's page failed" in {
     val h = new Harness(Seq(ClosureCandidate(hochland, cover = ListingCover.Fallback)))
     h.gone(hochland, daysAgo(20)); h.emptyFallback(hochland, daysAgo(15))
     val swept = h.pageFailsThenSweeps()
-    thePoint {
-      swept.pages.loneElement should include ("coverage gap")
-    }
+    swept.pages.loneElement should include ("coverage gap")
   }
 
   // A page failing after the request was made was taken for the request failing, and the venue was on the ledger
@@ -379,10 +349,8 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     val h = new Harness(Seq(ClosureCandidate(hochland, cover = ListingCover.Fallback)), withDispatch = false)
     h.closed()
     h.sweep.sweep()
-    thePoint {
-      h.pages.head should include ("retire by hand")
-      h.ledger.entries().keySet shouldBe Set(hochland.displayName)
-    }
+    h.pages.head should include ("retire by hand")
+    h.ledger.entries().keySet shouldBe Set(hochland.displayName)
   }
 
   // Freiluftkino Kreuzberg's page answers 404 every winter: that is the season ending, not the venue.
@@ -393,11 +361,9 @@ class ClosureSweepSpec extends AnyFlatSpec with Matchers with org.scalatest.Lone
     h.gone(freiluftkino, h.clock.minus(60, DAYS)); h.emptyFallback(freiluftkino, h.clock.minus(60, DAYS))
     h.site(freiluftkino, "https://freiluftkino.example/", Left(new HttpStatusException(404, "GET", "https://freiluftkino.example/", None)))
     h.sweep.sweep()
-    thePoint {
-      h.requested shouldBe empty
-      h.pages shouldBe empty
-      h.ledger.entries() shouldBe empty
-    }
+    h.requested shouldBe empty
+    h.pages shouldBe empty
+    h.ledger.entries() shouldBe empty
   }
 
   // A failed read is not data: a partial archive would make every unread venue look

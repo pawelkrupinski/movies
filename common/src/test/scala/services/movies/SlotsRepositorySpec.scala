@@ -31,30 +31,22 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
   private def repo = new InMemorySlotsRepository()
 
   "slotsOf" should "key each slot by its wire form" in {
-    thePoint {
-      SlotsRepository.slotsOf(Map(slotA -> sd("A"), slotB -> sd("B"))).keySet shouldBe
-        Set(slotA.displayName, slotB.displayName)
-    }
+    SlotsRepository.slotsOf(Map(slotA -> sd("A"), slotB -> sd("B"))).keySet shouldBe
+      Set(slotA.displayName, slotB.displayName)
   }
 
   it should "drop showtimes — they stay authoritative in screenings" in {
     val withTimes = sd("A").copy(showtimes = Seq(Showtime(LocalDateTime.of(2026, 7, 27, 20, 0), None)))
-    thePoint {
-      SlotsRepository.slotsOf(Map(slotA -> withTimes))(slotA.displayName).showtimes shouldBe empty
-    }
+    SlotsRepository.slotsOf(Map(slotA -> withTimes))(slotA.displayName).showtimes shouldBe empty
   }
 
   "stitch" should "round-trip a slot back to the same Source it was stored under" in {
     val data = Map(slotB -> sd("B"))
-    thePoint {
-      SlotsRepository.stitch(SlotsRepository.slotsOf(data)) shouldBe data
-    }
+    SlotsRepository.stitch(SlotsRepository.slotsOf(data)) shouldBe data
   }
 
   it should "drop a wire key that no longer names a known Source" in {
-    thePoint {
-      SlotsRepository.stitch(Map("no-such-cinema-anywhere" -> sd("X"))) shouldBe empty
-    }
+    SlotsRepository.stitch(Map("no-such-cinema-anywhere" -> sd("X"))) shouldBe empty
   }
 
   it should "re-apply the superseded-cinema-slot rule, so a bare slot can't resurrect" in {
@@ -62,34 +54,26 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
     // exactly as the movies codec drops it on decode.
     val stitched = SlotsRepository.stitch(
       Map(slotA.displayName -> sd("bare"), slotB.displayName -> sd("dub")))
-    thePoint {
-      stitched.keySet shouldBe Set(slotB)
-    }
+    stitched.keySet shouldBe Set(slotB)
   }
 
   "slotOps" should "emit nothing when the slots are unchanged" in {
     val data = Map(slotA -> sd("A"))
-    thePoint {
-      SlotsRepository.slotOps(data, data) shouldBe empty
-    }
+    SlotsRepository.slotOps(data, data) shouldBe empty
   }
 
   it should "upsert a changed slot and delete a removed one" in {
     val before = Map(slotA -> sd("A"), slotB -> sd("B"))
     val after  = Map(slotA -> sd("A2"))
     val ops    = SlotsRepository.slotOps(before, after)
-    thePoint {
-      ops(slotA.displayName).map(_.title) shouldBe Some(Some("A2"))
-      ops(slotB.displayName)              shouldBe None
-    }
+    ops(slotA.displayName).map(_.title) shouldBe Some(Some("A2"))
+    ops(slotB.displayName)              shouldBe None
   }
 
   it should "ignore a showtimes-only change — those are the screenings collection's job" in {
     val before = Map(slotA -> sd("A").copy(showtimes = Seq(Showtime(LocalDateTime.of(2026, 7, 27, 18, 0), None))))
     val after  = Map(slotA -> sd("A").copy(showtimes = Seq(Showtime(LocalDateTime.of(2026, 7, 27, 20, 0), None))))
-    thePoint {
-      SlotsRepository.slotOps(before, after) shouldBe empty
-    }
+    SlotsRepository.slotOps(before, after) shouldBe empty
   }
 
   "the repository" should "store, read back and replace a film's slots" in {
@@ -106,9 +90,7 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
     val r = repo
     r.replaceFilm(FilmId("f1"), Map("a" -> sd("A")), _root_.tools.SpecClock.PinnedInstant)
     r.replaceFilm(FilmId("f1"), Map.empty, _root_.tools.SpecClock.PinnedInstant)
-    thePoint {
-      r.findForFilm(FilmId("f1")) shouldBe empty
-    }
+    r.findForFilm(FilmId("f1")) shouldBe empty
   }
 
   it should "upsert and delete one slot without touching the others" in {
@@ -141,40 +123,30 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
     // Two DISTINCT cinemas, so neither supersedes the other and the union is visible.
     val other: Source = Cinema.all(1)
     val merged = SlotsRepository.merge(Map(slotA -> sd("embedded-only")), Map(other.displayName -> sd("B")))
-    thePoint {
-      merged.keySet shouldBe Set(slotA, other)
-      merged(slotA).title shouldBe Some("embedded-only")
-    }
+    merged.keySet shouldBe Set(slotA, other)
+    merged(slotA).title shouldBe Some("embedded-only")
   }
 
   it should "let a stored row win a key both carry — it is the fresher write path" in {
-    thePoint {
-      SlotsRepository.merge(Map(slotA -> sd("stale")), Map(slotA.displayName -> sd("fresh")))(slotA).title shouldBe
-        Some("fresh")
-    }
+    SlotsRepository.merge(Map(slotA -> sd("stale")), Map(slotA.displayName -> sd("fresh")))(slotA).title shouldBe
+      Some("fresh")
   }
 
   it should "collapse to exactly the stored rows once the embedded copy is retired" in {
-    thePoint {
-      SlotsRepository.merge(Map.empty, Map(slotA.displayName -> sd("A"))) shouldBe
-        SlotsRepository.stitch(Map(slotA.displayName -> sd("A")))
-    }
+    SlotsRepository.merge(Map.empty, Map(slotA.displayName -> sd("A"))) shouldBe
+      SlotsRepository.stitch(Map(slotA.displayName -> sd("A")))
   }
 
   it should "leave an un-migrated film's embedded map alone, showtimes included" in {
     val withTimes = sd("A").copy(showtimes = Seq(Showtime(LocalDateTime.of(2026, 7, 27, 20, 0), None)))
-    thePoint {
-      SlotsRepository.merge(Map(slotA -> withTimes), Map.empty) shouldBe Map(slotA -> withTimes)
-    }
+    SlotsRepository.merge(Map(slotA -> withTimes), Map.empty) shouldBe Map(slotA -> withTimes)
   }
 
   it should "still drop a bare-cinema slot superseded by a per-title one across the union" in {
     // embedded carries the legacy bare-Cinema key, stored carries the per-title one that
     // supersedes it — the union must not resurrect the twin `stitch` exists to drop.
-    thePoint {
-      SlotsRepository.merge(Map(slotA -> sd("bare")), Map(slotB.displayName -> sd("per-title"))).keySet shouldBe
-        Set(slotB)
-    }
+    SlotsRepository.merge(Map(slotA -> sd("bare")), Map(slotB.displayName -> sd("per-title"))).keySet shouldBe
+      Set(slotB)
   }
 
   // THE CONTRACT `watch` OWES, in the same words as the screenings twin's: a genuine change
@@ -217,24 +189,18 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
   // The per-film read's failure signal. An in-memory read cannot fail, so this pins the
   // contract's shape; MovieRepositoryIntegrationSpec pins the Mongo side's `false`.
   "findForFilmChecked" should "report a genuinely slot-less film as a COMPLETE empty read" in {
-    thePoint {
-      repo.findForFilmChecked(FilmId("nobody")) shouldBe tools.ReadOutcome.Answered(Map.empty)
-    }
+    repo.findForFilmChecked(FilmId("nobody")) shouldBe tools.ReadOutcome.Answered(Map.empty)
   }
 
   "the composite id" should "survive a filmId that itself contains the separator" in {
     val weird = s"film${SlotKeyed.IdSep}odd"
-    thePoint {
-      SlotKeyed.filmIdOf(SlotKeyed.idOf(FilmId(weird), "slot")) shouldBe FilmId("film")   // documents the known limit
-      SlotKeyed.idOf(FilmId("f1"), "a") shouldBe SideRowId(s"f1${SlotKeyed.IdSep}a")
-    }
+    SlotKeyed.filmIdOf(SlotKeyed.idOf(FilmId(weird), "slot")) shouldBe FilmId("film")   // documents the known limit
+    SlotKeyed.idOf(FilmId("f1"), "a") shouldBe SideRowId(s"f1${SlotKeyed.IdSep}a")
   }
 
   it should "split back into the film id and slot key it was built from" in {
     val id = SlotKeyed.idOf(FilmId("film|2026"), s"Kino Muza\u241fDune")
-    thePoint {
-      (SlotKeyed.filmIdOf(id), SlotKeyed.slotKeyOf(id)) shouldBe (FilmId("film|2026"), s"Kino Muza\u241fDune")
-    }
+    (SlotKeyed.filmIdOf(id), SlotKeyed.slotKeyOf(id)) shouldBe (FilmId("film|2026"), s"Kino Muza\u241fDune")
   }
 
   // A partial update's `before` is the cache's record, whose slots may come from the `movies`
@@ -244,10 +210,8 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
   "slotOps" should "write a slot whose showtimes appear, even when the slot itself is unchanged" in {
     val slot   = sd("A")
     val listed = slot.copy(showtimes = Seq(Showtime(LocalDateTime.of(2026, 10, 3, 20, 0), None)))
-    thePoint {
-      SlotsRepository.slotOps(Map(slotA -> slot), Map(slotA -> listed)) shouldBe Map(slotA.displayName -> Some(slot))
-      SlotsRepository.slotOps(Map.empty, Map(slotA -> listed)) shouldBe Map(slotA.displayName -> Some(slot))
-    }
+    SlotsRepository.slotOps(Map(slotA -> slot), Map(slotA -> listed)) shouldBe Map(slotA.displayName -> Some(slot))
+    SlotsRepository.slotOps(Map.empty, Map(slotA -> listed)) shouldBe Map(slotA.displayName -> Some(slot))
   }
 
   // The cache keeps every slot stripped: its showtimes gone, their digest and starts kept. Read as "no showtimes", every
@@ -256,8 +220,6 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
   it should "not write a slot whose stripped copy held showtimes already, when only its showtimes move" in {
     val at     = (h: Int) => Seq(Showtime(LocalDateTime.of(2026, 10, 3, h, 0), None))
     val cached = ShowtimesDigest.stripSlot(sd("A").copy(showtimes = at(18)))
-    thePoint {
-      SlotsRepository.slotOps(Map(slotA -> cached), Map(slotA -> sd("A").copy(showtimes = at(20)))) shouldBe empty
-    }
+    SlotsRepository.slotOps(Map(slotA -> cached), Map(slotA -> sd("A").copy(showtimes = at(20)))) shouldBe empty
   }
 }

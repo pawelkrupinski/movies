@@ -11,7 +11,6 @@ import services.freshness.InMemoryFreshnessStore
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration._
-import tools.ThePoint.thePoint
 
 /**
  * Locks the roster-staleness signal the worker exposes for the Grafana panel:
@@ -66,10 +65,8 @@ class CinemaScrapeCensusSpec extends AnyFlatSpec with Matchers {
   "census" should "report the age of the least recently scraped cinema" in {
     val staleness = CinemaScrapeCensus.census(Seq(keyOf(fresh), keyOf(stale)), freshness().lastFetchedAt, now)
 
-    thePoint {
-      staleness.oldestAgeSeconds shouldBe 7200.0
-      staleness.neverScraped     shouldBe 0
-    }
+    staleness.oldestAgeSeconds shouldBe 7200.0
+    staleness.neverScraped     shouldBe 0
   }
 
   it should "count a never-scraped cinema instead of reading it as zero seconds old" in {
@@ -78,28 +75,22 @@ class CinemaScrapeCensusSpec extends AnyFlatSpec with Matchers {
 
     // The never-scraped cinema must NOT drag the maximum down to 0 — the whole
     // point of holding the two apart.
-    thePoint {
-      staleness.oldestAgeSeconds shouldBe 7200.0
-      staleness.neverScraped     shouldBe 1
-    }
+    staleness.oldestAgeSeconds shouldBe 7200.0
+    staleness.neverScraped     shouldBe 1
   }
 
   it should "report a zero age when nothing has ever scraped" in {
     val staleness = CinemaScrapeCensus.census(Seq(keyOf(nevers)), new InMemoryFreshnessStore().lastFetchedAt, now)
 
-    thePoint {
-      staleness.oldestAgeSeconds shouldBe 0.0
-      staleness.neverScraped     shouldBe 1
-    }
+    staleness.oldestAgeSeconds shouldBe 0.0
+    staleness.neverScraped     shouldBe 1
   }
 
   it should "clamp a future stamp to zero rather than going negative" in {
     val f = new InMemoryFreshnessStore
     f.markFresh(keyOf(fresh), FreshnessKind.CinemaScrape, now.plusSeconds(30))
 
-    thePoint {
-      CinemaScrapeCensus.census(Seq(keyOf(fresh)), f.lastFetchedAt, now).oldestAgeSeconds shouldBe 0.0
-    }
+    CinemaScrapeCensus.census(Seq(keyOf(fresh)), f.lastFetchedAt, now).oldestAgeSeconds shouldBe 0.0
   }
 
   it should "report the median and p90 age of the cinemas that have scraped, leaving never-scraped ones out" in {
@@ -111,24 +102,18 @@ class CinemaScrapeCensusSpec extends AnyFlatSpec with Matchers {
       .map { case (q, seconds) => q.label -> seconds }.toMap
 
     // Nearest rank over ten ages 100..1000 s: the fifth and the ninth.
-    thePoint {
-      quantiles shouldBe Map("0.5" -> 500.0, "0.9" -> 900.0)
-    }
+    quantiles shouldBe Map("0.5" -> 500.0, "0.9" -> 900.0)
   }
 
   it should "report zero quantiles when nothing has ever scraped" in {
-    thePoint {
-      CinemaScrapeCensus.census(Seq(keyOf(nevers)), new InMemoryFreshnessStore().lastFetchedAt, now)
-        .ageQuantiles.map(_._2) shouldBe Seq(0.0, 0.0)
-    }
+    CinemaScrapeCensus.census(Seq(keyOf(nevers)), new InMemoryFreshnessStore().lastFetchedAt, now)
+      .ageQuantiles.map(_._2) shouldBe Seq(0.0, 0.0)
   }
 
   "dueCount" should "split the due venues into direct and chunked" in {
     val due = CinemaScrapeCensus.dueCount(Seq("a", "b", "c", "d"), chunkedKeys = Set("b", "c"), isDue = Set("a", "b", "d"))
 
-    thePoint {
-      due shouldBe CinemaScrapeCensus.DueVenues(direct = 2, chunked = 1)
-    }
+    due shouldBe CinemaScrapeCensus.DueVenues(direct = 2, chunked = 1)
   }
 
   "sample" should "publish both gauges under this country's label" in {
@@ -137,10 +122,8 @@ class CinemaScrapeCensusSpec extends AnyFlatSpec with Matchers {
     census.sample()
 
     val exposition = PrometheusExposition.render(registry)
-    thePoint {
-      ExpositionSamples.sample(exposition, CinemaScrapeCensus.OldestAgeName, """country="pl"""")    shouldBe Some(7200.0)
-      ExpositionSamples.sample(exposition, CinemaScrapeCensus.NeverScrapedName, """country="pl"""") shouldBe Some(1.0)
-    }
+    ExpositionSamples.sample(exposition, CinemaScrapeCensus.OldestAgeName, """country="pl"""")    shouldBe Some(7200.0)
+    ExpositionSamples.sample(exposition, CinemaScrapeCensus.NeverScrapedName, """country="pl"""") shouldBe Some(1.0)
   }
 
   it should "publish the age quantiles and the due venues per mode from the reaper's due schedule" in {
@@ -149,12 +132,10 @@ class CinemaScrapeCensusSpec extends AnyFlatSpec with Matchers {
     censusOver(registry, Seq(fresh, stale, nevers), chunked = Set[Cinema](fresh, stale)).sample()
 
     val exposition = PrometheusExposition.render(registry)
-    thePoint {
-      ExpositionSamples.sample(exposition, CinemaScrapeCensus.AgeQuantileName, """country="pl",quantile="0.5"""") shouldBe Some(120.0)
-      ExpositionSamples.sample(exposition, CinemaScrapeCensus.AgeQuantileName, """country="pl",quantile="0.9"""") shouldBe Some(7200.0)
-      ExpositionSamples.sample(exposition, CinemaScrapeCensus.DueVenuesName, """country="pl",mode="direct"""")   shouldBe Some(1.0)
-      ExpositionSamples.sample(exposition, CinemaScrapeCensus.DueVenuesName, """country="pl",mode="chunked"""")  shouldBe Some(1.0)
-    }
+    ExpositionSamples.sample(exposition, CinemaScrapeCensus.AgeQuantileName, """country="pl",quantile="0.5"""") shouldBe Some(120.0)
+    ExpositionSamples.sample(exposition, CinemaScrapeCensus.AgeQuantileName, """country="pl",quantile="0.9"""") shouldBe Some(7200.0)
+    ExpositionSamples.sample(exposition, CinemaScrapeCensus.DueVenuesName, """country="pl",mode="direct"""")   shouldBe Some(1.0)
+    ExpositionSamples.sample(exposition, CinemaScrapeCensus.DueVenuesName, """country="pl",mode="chunked"""")  shouldBe Some(1.0)
   }
 
   it should "seed every series at zero from construction so the panel has no boot gap" in {
@@ -164,15 +145,13 @@ class CinemaScrapeCensusSpec extends AnyFlatSpec with Matchers {
     censusOver(registry, Seq(stale))
 
     val exposition = PrometheusExposition.render(registry)
-    thePoint {
-      ExpositionSamples.sample(exposition, CinemaScrapeCensus.OldestAgeName, """country="pl"""")    shouldBe Some(0.0)
-      ExpositionSamples.sample(exposition, CinemaScrapeCensus.NeverScrapedName, """country="pl"""") shouldBe Some(0.0)
-      Seq("0.5", "0.9").foreach { q =>
-        ExpositionSamples.sample(exposition, CinemaScrapeCensus.AgeQuantileName, s"""country="pl",quantile="$q"""") shouldBe Some(0.0)
-      }
-      Seq("direct", "chunked").foreach { mode =>
-        ExpositionSamples.sample(exposition, CinemaScrapeCensus.DueVenuesName, s"""country="pl",mode="$mode"""") shouldBe Some(0.0)
-      }
+    ExpositionSamples.sample(exposition, CinemaScrapeCensus.OldestAgeName, """country="pl"""")    shouldBe Some(0.0)
+    ExpositionSamples.sample(exposition, CinemaScrapeCensus.NeverScrapedName, """country="pl"""") shouldBe Some(0.0)
+    Seq("0.5", "0.9").foreach { q =>
+      ExpositionSamples.sample(exposition, CinemaScrapeCensus.AgeQuantileName, s"""country="pl",quantile="$q"""") shouldBe Some(0.0)
+    }
+    Seq("direct", "chunked").foreach { mode =>
+      ExpositionSamples.sample(exposition, CinemaScrapeCensus.DueVenuesName, s"""country="pl",mode="$mode"""") shouldBe Some(0.0)
     }
   }
 }

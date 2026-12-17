@@ -15,14 +15,12 @@ class ScreeningMemoSpec extends AnyFlatSpec with Matchers {
     val rows = Map(ScreeningId("lalka|2026|poznan|Kino Muza") -> written(1), ScreeningId("lalka|2026|warszawa|Kinoteka") -> written(2),
                    ScreeningId("legacy-row-id") -> written(3))
     memo.update(CardId("lalka|2026"), rows)
-    thePoint {
-      memo.of(CardId("lalka|2026")) shouldBe rows
-      memo.ids(CardId("lalka|2026")).toSet shouldBe rows.keySet
-      memo.holdsAny(CardId("lalka|2026")) shouldBe true
-      memo.holds(ScreeningId("lalka|2026|poznan|Kino Muza")) shouldBe true
-      memo.holds(ScreeningId("legacy-row-id")) shouldBe true
-      memo.holds(ScreeningId("other|2026|poznan|Kino Muza")) shouldBe false
-    }
+    memo.of(CardId("lalka|2026")) shouldBe rows
+    memo.ids(CardId("lalka|2026")).toSet shouldBe rows.keySet
+    memo.holdsAny(CardId("lalka|2026")) shouldBe true
+    memo.holds(ScreeningId("lalka|2026|poznan|Kino Muza")) shouldBe true
+    memo.holds(ScreeningId("legacy-row-id")) shouldBe true
+    memo.holds(ScreeningId("other|2026|poznan|Kino Muza")) shouldBe false
   }
 
   it should "hold one venue suffix string for every card screening at that venue" in {
@@ -34,10 +32,8 @@ class ScreeningMemoSpec extends AnyFlatSpec with Matchers {
     suffixes.setAccessible(true)
     val byCard = suffixes.get(memo).asInstanceOf[scala.collection.mutable.HashMap[String, Map[String, WrittenScreening]]]
     val (a, b) = (byCard("lalka|2026").keys.head, byCard("vincent|2026").keys.head)
-    thePoint {
-      a shouldBe "poznan|Kino Muza"
-      assert(a eq b)
-    }
+    a shouldBe "poznan|Kino Muza"
+    assert(a eq b)
   }
 
   it should "forget a row of a card, a row of whichever card holds it, and a card with its last row" in {
@@ -99,14 +95,12 @@ class ScreeningMemoSpec extends AnyFlatSpec with Matchers {
     val memo  = new ScreeningMemo
     (0 until 50_000).foreach(n => memo.update(CardId(s"film$n|2026"), Map(ScreeningId(s"film$n|2026|chicago|Venue $n") -> written(n))))
     val clock = tools.Stopwatch.start()
-    thePoint {
-      (0 until 2_000).foreach { n =>
-        memo.holds(ScreeningId(s"absent$n|2026|chicago|Venue")) shouldBe false
-        memo.forget(ScreeningId(s"absent$n|2026|chicago|Venue"))
-      }
-      memo.holds(ScreeningId("film7|2026|chicago|Venue 7")) shouldBe true
-      clock.millis should be < 1000L
+    (0 until 2_000).foreach { n =>
+      memo.holds(ScreeningId(s"absent$n|2026|chicago|Venue")) shouldBe false
+      memo.forget(ScreeningId(s"absent$n|2026|chicago|Venue"))
     }
+    memo.holds(ScreeningId("film7|2026|chicago|Venue 7")) shouldBe true
+    clock.millis should be < 1000L
   }
 
   it should "read and replace single rows of a card, the card's own and a legacy one, keeping the rest" in {
@@ -148,14 +142,12 @@ class ScreeningMemoSpec extends AnyFlatSpec with Matchers {
   }
 
   "a written row" should "keep its input hash unboxed, and read back what it was given" in {
-    thePoint {
-      classOf[WrittenScreening].getDeclaredFields.map(_.getType).filterNot(_.isPrimitive) shouldBe empty
-      WrittenScreening(7, Some(9)).input shouldBe Some(9)
-      WrittenScreening(7, Some(0)).input shouldBe Some(0)
-      WrittenScreening(7, None).input shouldBe None
-      WrittenScreening(7, None) should not be WrittenScreening(7, Some(0))
-      WrittenScreening(7, Some(9)) shouldBe WrittenScreening(7, Some(9))
-      WrittenScreening(7, Some(9)).output shouldBe 7
-    }
+    classOf[WrittenScreening].getDeclaredFields.map(_.getType).filterNot(_.isPrimitive) shouldBe empty
+    WrittenScreening(7, Some(9)).input shouldBe Some(9)
+    WrittenScreening(7, Some(0)).input shouldBe Some(0)
+    WrittenScreening(7, None).input shouldBe None
+    WrittenScreening(7, None) should not be WrittenScreening(7, Some(0))
+    WrittenScreening(7, Some(9)) shouldBe WrittenScreening(7, Some(9))
+    WrittenScreening(7, Some(9)).output shouldBe 7
   }
 }

@@ -76,9 +76,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
 
     serverA.getReply(url, Map.empty)
     awaitStored(url)
-    thePoint {
-      serverB.getReply(url, Map.empty) shouldBe tools.HttpReply("<html>page</html>", Some("text/html"), List("proxy"))
-    }
+    serverB.getReply(url, Map.empty) shouldBe tools.HttpReply("<html>page</html>", Some("text/html"), List("proxy"))
   }
 
   it should "re-fetch a different URL (cache is per-URL)" in {
@@ -86,9 +84,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val server = cachingFetchOver(under, db)
     server.get(s"https://chain/a/${System.nanoTime()}")
     server.get(s"https://chain/b/${System.nanoTime()}")
-    thePoint {
-      under.gets shouldBe 2
-    }
+    under.gets shouldBe 2
   }
 
   /** The point of the Mongo cache is that one server's knowledge spares the fleet, and
@@ -138,11 +134,9 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
       val d = storedDocument(id)
       (d("expireAt").asDateTime.getValue - d("fetchedAt").asDateTime.getValue) / 1000
     }
-    thePoint {
-      lifetime(s"helios|$h") shouldBe 2.hours.toSeconds
-      lifetime(s"cinema-city|$c") shouldBe 6.hours.toSeconds
-      awaitExpireAtIndex()
-    }
+    lifetime(s"helios|$h") shouldBe 2.hours.toSeconds
+    lifetime(s"cinema-city|$c") shouldBe 6.hours.toSeconds
+    awaitExpireAtIndex()
   }
 
   /** `url`'s page as the code from before compression stored it: its plain `body`. */
@@ -156,10 +150,8 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val url   = s"https://chain/film/stale-${System.nanoTime()}"
     val under = new CountingFetch
     storePlain(url, "<html>stale</html>", expireAt = java.time.Instant.EPOCH.plusSeconds(1))
-    thePoint {
-      new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url) shouldBe s"<html>$url</html>"
-      under.gets shouldBe 1
-    }
+    new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url) shouldBe s"<html>$url</html>"
+    under.gets shouldBe 1
   }
 
   "A cached detail page's expiry" should "be stamped from the injected clock, not the host's" in {
@@ -167,10 +159,8 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val now   = tools.MongoTtlSpecClock.Pinned
     new MongoCachingDetailFetch(new CountingFetch, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, now).get(url)
     val stored = storedDocument(s"${Chain.name}|$url")
-    thePoint {
-      stored.get("fetchedAt").map(_.asDateTime().getValue) shouldBe Some(now.millis())
-      stored.get("expireAt").map(_.asDateTime().getValue) shouldBe Some(now.millis() + 1.hour.toMillis)
-    }
+    stored.get("fetchedAt").map(_.asDateTime().getValue) shouldBe Some(now.millis())
+    stored.get("expireAt").map(_.asDateTime().getValue) shouldBe Some(now.millis() + 1.hour.toMillis)
   }
 
   it should "be judged against the injected clock, so a page past it is re-fetched" in {
@@ -181,9 +171,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val later = new CountingFetch
     new MongoCachingDetailFetch(later, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches,
       java.time.Clock.offset(now, java.time.Duration.ofHours(2))).get(url)
-    thePoint {
-      later.gets shouldBe 1
-    }
+    later.gets shouldBe 1
   }
 
   /** The index is built on a daemon thread, so poll for it rather than race a sleep. */
@@ -219,20 +207,16 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val reader = new CountingFetch
     new MongoCachingDetailFetch(writer, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url)
     awaitStored(url)
-    thePoint {
-      new MongoCachingDetailFetch(reader, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url) shouldBe page
-      reader.gets shouldBe 0
-    }
+    new MongoCachingDetailFetch(reader, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url) shouldBe page
+    reader.gets shouldBe 0
   }
 
   it should "still serve a document stored before compression, as its plain `body`" in {
     val url   = s"https://chain/film/legacy-${System.nanoTime()}"
     val under = new CountingFetch
     storePlain(url, "<html>legacy</html>", expireAt = tools.MongoTtlSpecClock.Pinned.instant().plusSeconds(3600))
-    thePoint {
-      new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url) shouldBe "<html>legacy</html>"
-      under.gets shouldBe 0
-    }
+    new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, new tools.TtlIndexMismatches, tools.MongoTtlSpecClock.Pinned).get(url) shouldBe "<html>legacy</html>"
+    under.gets shouldBe 0
   }
 
   /** A rollback runs the code from before compression beside this: it `$set`s a fresh `body` (or `goneStatus`) and
@@ -266,10 +250,8 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
       override def get(u: String): String = { counted(); throw new tools.HttpStatusException(503, "GET", u, None) }
     }
     val server = cachingFetchOver(under, db)
-    thePoint {
-      a [tools.HttpStatusException] should be thrownBy server.get(url)
-      a [tools.HttpStatusException] should be thrownBy server.get(url)
-      under.gets shouldBe 2
-    }
+    a [tools.HttpStatusException] should be thrownBy server.get(url)
+    a [tools.HttpStatusException] should be thrownBy server.get(url)
+    under.gets shouldBe 2
   }
 }

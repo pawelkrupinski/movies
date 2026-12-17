@@ -7,23 +7,17 @@ import tools.ThePoint.thePoint
 class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
 
   "firstMatch" should "return None for an empty candidate list" in {
-    thePoint {
-      ConcurrentCandidateProbe.firstMatch("t", Seq.empty[Int])(_ => Some("x")) shouldBe None
-    }
+    ConcurrentCandidateProbe.firstMatch("t", Seq.empty[Int])(_ => Some("x")) shouldBe None
   }
 
   it should "return the first candidate (by priority order) that matches" in {
-    thePoint {
-      ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
-        if (c == 2) Some(s"matched-$c") else None
-      } shouldBe Some("matched-2")
-    }
+    ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
+      if (c == 2) Some(s"matched-$c") else None
+    } shouldBe Some("matched-2")
   }
 
   it should "return None when no candidate matches" in {
-    thePoint {
-      ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3))(_ => None) shouldBe None
-    }
+    ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3))(_ => None) shouldBe None
   }
 
   // The whole point: N candidates run CONCURRENTLY. Each probe arrives at an
@@ -41,9 +35,7 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
       if (allInFlight.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) metAll.incrementAndGet()
       None
     }
-    thePoint {
-      metAll.get shouldBe candidates.size
-    }
+    metAll.get shouldBe candidates.size
   }
 
   // The correctness guarantee ConcurrentCandidateProbe exists for: a candidate
@@ -105,27 +97,21 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
       inFlight.decrementAndGet(); ran.incrementAndGet()
       None
     }
-    thePoint {
-      ran.get  shouldBe 4
-      peak.get shouldBe 2
-    }
+    ran.get  shouldBe 4
+    peak.get shouldBe 2
   }
 
   it should "still return the highest-priority match across round boundaries" in {
     val result = ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3, 4), maxConcurrent = 2) { c =>
       if (c == 3) Some(s"matched-$c") else None
     }
-    thePoint {
-      result shouldBe Some("matched-3")
-    }
+    result shouldBe Some("matched-3")
   }
 
   it should "treat an unspecified maxConcurrent exactly as before (one unbounded round)" in {
-    thePoint {
-      ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
-        if (c == 2) Some(s"matched-$c") else None
-      } shouldBe Some("matched-2")
-    }
+    ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
+      if (c == 2) Some(s"matched-$c") else None
+    } shouldBe Some("matched-2")
   }
 
   it should "interrupt the probes still running once it has its answer, not leave them to finish after it returns" in {
@@ -140,20 +126,16 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
         catch { case e: InterruptedException => interrupted.countDown(); throw e }
       }
     }
-    thePoint {
-      result shouldBe Some("first")
-      interrupted.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
-    }
+    result shouldBe Some("first")
+    interrupted.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
   }
 
   // A Scala Future completes on a NonFatal throw only: the probe's thread ended and the call waited for ever on it.
   it should "fail when a probe is cut short by an interrupt or a fatal error, never wait for it for ever" in {
-    thePoint {
-      Seq(new InterruptedException("stopped"), new LinkageError("stale class")).foreach { cut =>
-        val call = DedicatedThreads.future(ConcurrentCandidateProbe.firstMatch[Int, Int]("t", Seq(1))(_ => throw cut))
-        val thrown = intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(call, SpecTimeouts.Io))
-        thrown.getCause shouldBe cut
-      }
+    Seq(new InterruptedException("stopped"), new LinkageError("stale class")).foreach { cut =>
+      val call = DedicatedThreads.future(ConcurrentCandidateProbe.firstMatch[Int, Int]("t", Seq(1))(_ => throw cut))
+      val thrown = intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(call, SpecTimeouts.Io))
+      thrown.getCause shouldBe cut
     }
   }
 }

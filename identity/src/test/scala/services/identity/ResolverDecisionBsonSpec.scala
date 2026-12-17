@@ -30,19 +30,15 @@ class ResolverDecisionBsonSpec extends AnyFlatSpec with Matchers {
     val awaits = Set[Question](Question.Candidate(CandidateQuery.Title("Snow Leopard")), Question.FilmRecord(TmdbId(-181874839)),
       Question.VenuePage(snowLeopard), Question.Family(VoterFamily.values.head, "title|Snow Leopard"))
     val waiting = ResolverDecision(Seq(snowLeopard), None, 0.5, ResolverDecision.Basis.BelowThreshold, Nil, awaits = awaits)()
-    thePoint {
-      waiting.outcome shouldBe TakeOutcome.Pending(awaits)
-      ResolverDecisionBson.decode(ResolverDecisionBson.encode(waiting)) shouldBe waiting
-      waiting.copy(awaits = Set.empty)(DecisionTrace.Empty).outcome shouldBe TakeOutcome.NoFilm(ResolverDecision.Basis.BelowThreshold)
-    }
+    waiting.outcome shouldBe TakeOutcome.Pending(awaits)
+    ResolverDecisionBson.decode(ResolverDecisionBson.encode(waiting)) shouldBe waiting
+    waiting.copy(awaits = Set.empty)(DecisionTrace.Empty).outcome shouldBe TakeOutcome.NoFilm(ResolverDecision.Basis.BelowThreshold)
   }
 
   it should "read back with each agreeing family's own id of its film" in {
     val agreed = ResolverDecision(Seq(snowLeopard), Some(TmdbId(996584)), 1.0, ResolverDecision.Basis.Agreed, Seq("imdb, metacritic, rt agree on 'Snow Leopard'"),
       agreed = Map("imdb" -> "tt13920372", "metacritic" -> "snow-leopard", "rt" -> "snow_leopard_2023"))()
-    thePoint {
-      ResolverDecisionBson.decode(ResolverDecisionBson.encode(agreed)) shouldBe agreed
-    }
+    ResolverDecisionBson.decode(ResolverDecisionBson.encode(agreed)) shouldBe agreed
   }
 
   it should "read back with its members whose own searches found a film titled as their marathon, and store none without" in {
@@ -62,8 +58,6 @@ class ResolverDecisionBsonSpec extends AnyFlatSpec with Matchers {
     val stored = ResolverDecisionBson.encode(decided)
     stored.put("confidence", org.mongodb.scala.bson.BsonInt32(1))
     stored.getDocument("fallback").put("probability", org.mongodb.scala.bson.BsonInt32(1))
-    thePoint {
-      ResolverDecisionBson.decode(stored) shouldBe decided
-    }
+    ResolverDecisionBson.decode(stored) shouldBe decided
   }
 }

@@ -19,9 +19,7 @@ class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
   private val bintiTitles = ofWords(Seq("edukacja MH: Binti", "Binti"))
 
   "a venue's synopsis" should "refuse the agreed film when it names a namesake's description and nothing of its own" in {
-    thePoint {
-      SynopsisEvidence.veto(janosik, shamte, ofWords(Seq("Seko Shamte")), Seq(TmdbId(577285) -> migom), bintiTitles) shouldBe Some(577285 -> 2)
-    }
+    SynopsisEvidence.veto(janosik, shamte, ofWords(Seq("Seko Shamte")), Seq(TmdbId(577285) -> migom), bintiTitles) shouldBe Some(577285 -> 2)
   }
 
   it should "refuse nothing it names of the agreed film's own description or people, nor one word of a namesake's" in {

@@ -7,7 +7,6 @@ import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
 
 import java.nio.file.{Files, Paths}
-import tools.ThePoint.thePoint
 
 class CertificatesSpec extends AnyFlatSpec with Matchers {
 
@@ -27,58 +26,46 @@ class CertificatesSpec extends AnyFlatSpec with Matchers {
     val tiger = Film("The Tiger Who Came to Tea", year = Some(2019), certificates = Some("GB=U"))
     def certificate(title: String) =
       IdentityMeasures.listingFilm(MeasuredListing(title, certificate = Some("U")), tiger, Some(1), 0, 0, country = Some("GB"))("certificate")
-    thePoint {
-      certificate("The Tiger Who Came to Tea") shouldBe Measure.Category("match")
-      // UK Hyde Park Picture House bills two shorts under one U: the certificate rates the programme, not a film it names by a piece
-      certificate("The Tiger Who Came for Tea and We're Going on a Bear Hunt") shouldBe Measure.Missing("piece")
-    }
+    certificate("The Tiger Who Came to Tea") shouldBe Measure.Category("match")
+    // UK Hyde Park Picture House bills two shorts under one U: the certificate rates the programme, not a film it names by a piece
+    certificate("The Tiger Who Came for Tea and We're Going on a Bear Hunt") shouldBe Measure.Missing("piece")
   }
 
   it should "re-resolve a listing whose certificate moved: the model reads it" in {
-    thePoint {
-      listing(Country.UnitedKingdom, Some("PG")) should not equal listing(Country.UnitedKingdom, Some("18"))
-      listing(Country.UnitedKingdom, Some("PG")).## should not equal listing(Country.UnitedKingdom, Some("18")).##
-    }
+    listing(Country.UnitedKingdom, Some("PG")) should not equal listing(Country.UnitedKingdom, Some("18"))
+    listing(Country.UnitedKingdom, Some("PG")).## should not equal listing(Country.UnitedKingdom, Some("18")).##
   }
 
   "A film's record" should "keep the least restrictive certificate TMDB records in each country a rating scale is read for" in {
-    thePoint {
-      obsession.certificates shouldBe Some("DE=16,ES=18,GB=18,US=R")
-      Certificates.in(obsession.certificates, "GB") shouldBe Some("18")
-      Certificates.in(obsession.certificates, "PL") shouldBe None
-    }
+    obsession.certificates shouldBe Some("DE=16,ES=18,GB=18,US=R")
+    Certificates.in(obsession.certificates, "GB") shouldBe Some("18")
+    Certificates.in(obsession.certificates, "PL") shouldBe None
   }
 
   "A venue's certificate" should "deny a film rated three steps or more above it in the venue's country" in {
     // UK Quad Derby's "Obsession (PG)" at 96 minutes: PG is three steps below the 2026 film's BBFC 18
-    thePoint {
-      listing(Country.UnitedKingdom, Some("PG")).certifiedBelow(obsession) shouldBe
-        Some("the venue rates it PG, 3 steps below 'Obsession' (2026)'s GB certificate 18")
-      listing(Country.UnitedKingdom, Some("U")).certifiedBelow(obsession) shouldBe defined
-      // the scale's own spellings, as German venues bill them
-      listing(Country.Germany, Some("FSK 0")).certifiedBelow(obsession) shouldBe defined
-    }
+    listing(Country.UnitedKingdom, Some("PG")).certifiedBelow(obsession) shouldBe
+      Some("the venue rates it PG, 3 steps below 'Obsession' (2026)'s GB certificate 18")
+    listing(Country.UnitedKingdom, Some("U")).certifiedBelow(obsession) shouldBe defined
+    // the scale's own spellings, as German venues bill them
+    listing(Country.Germany, Some("FSK 0")).certifiedBelow(obsession) shouldBe defined
   }
 
   it should "deny nothing two steps or fewer below, nor a certificate its country's scale does not read" in {
-    thePoint {
-      listing(Country.UnitedKingdom, Some("12A")).certifiedBelow(obsession) shouldBe None
-      listing(Country.UnitedKingdom, Some("15")).certifiedBelow(obsession) shouldBe None
-      listing(Country.Germany, Some("FSK 6")).certifiedBelow(obsession) shouldBe None
-      // a US rating at a UK venue, a placeholder, or no certificate at all say nothing
-      listing(Country.UnitedKingdom, Some("G")).certifiedBelow(obsession) shouldBe None
-      listing(Country.UnitedKingdom, Some("CERT-TBC")).certifiedBelow(obsession) shouldBe None
-      listing(Country.UnitedKingdom, None).certifiedBelow(obsession) shouldBe None
-      // nor does a record with no certificate in the venue's country
-      listing(Country.UnitedKingdom, Some("PG")).certifiedBelow(obsession.copy(certificates = Some("US=R"))) shouldBe None
-    }
+    listing(Country.UnitedKingdom, Some("12A")).certifiedBelow(obsession) shouldBe None
+    listing(Country.UnitedKingdom, Some("15")).certifiedBelow(obsession) shouldBe None
+    listing(Country.Germany, Some("FSK 6")).certifiedBelow(obsession) shouldBe None
+    // a US rating at a UK venue, a placeholder, or no certificate at all say nothing
+    listing(Country.UnitedKingdom, Some("G")).certifiedBelow(obsession) shouldBe None
+    listing(Country.UnitedKingdom, Some("CERT-TBC")).certifiedBelow(obsession) shouldBe None
+    listing(Country.UnitedKingdom, None).certifiedBelow(obsession) shouldBe None
+    // nor does a record with no certificate in the venue's country
+    listing(Country.UnitedKingdom, Some("PG")).certifiedBelow(obsession.copy(certificates = Some("US=R"))) shouldBe None
   }
 
   "A listing" should "carry the certificate its venue bills it with" in {
     val cinema = venueIn(Country.UnitedKingdom)
     val scraped = CinemaMovie(Movie("Obsession"), cinema, None, None, None, Nil, Nil, Nil, ageRating = Some("PG"))
-    thePoint {
-      Listing.of(cinema, scraped, services.titles.TitleNormalizer.forCountry(Country.UnitedKingdom)).certificate shouldBe Some("PG")
-    }
+    Listing.of(cinema, scraped, services.titles.TitleNormalizer.forCountry(Country.UnitedKingdom)).certificate shouldBe Some("PG")
   }
 }

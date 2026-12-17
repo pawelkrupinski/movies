@@ -23,23 +23,19 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
       rule("b", PerCinema, " - powrót do kin$", "", cinemaId = Some("cc"), order = 20),
       rule("c", PerCinema, """\s*\|\s*""", ": ", reach = MatchReach.EveryMatch, cinemaId = Some("bok"), order = 10)
     ))
-    thePoint {
-      rs.perCinema(TitleRuleKey("cc"), "Ladies Night - Wicked - powrót do kin") shouldBe "Wicked"
-      rs.perCinema(TitleRuleKey("bok"), "Diuna | CZ.2") shouldBe "Diuna: CZ.2"
-      rs.perCinema(TitleRuleKey("unknown"), "Untouched Title") shouldBe "Untouched Title"
-    }
+    rs.perCinema(TitleRuleKey("cc"), "Ladies Night - Wicked - powrót do kin") shouldBe "Wicked"
+    rs.perCinema(TitleRuleKey("bok"), "Diuna | CZ.2") shouldBe "Diuna: CZ.2"
+    rs.perCinema(TitleRuleKey("unknown"), "Untouched Title") shouldBe "Untouched Title"
   }
 
   it should "memoise only the titles of cinemas that have rules of their own" in {
     // A venue without rules folds nothing; caching its titles held one entry per US listing (~8 MB).
     val rs = TitleRuleSet(Seq(rule("a", PerCinema, "^Ladies Night - ", "", cinemaId = Some("cc"))))
-    thePoint {
-      rs.perCinema(TitleRuleKey("unknown"), "Untouched Title") shouldBe "Untouched Title"
-      rs.perCinema(TitleRuleKey("other"), "Another Title") shouldBe "Another Title"
-      rs.perCinemaCached shouldBe 0
-      rs.perCinema(TitleRuleKey("cc"), "Ladies Night - Wicked") shouldBe "Wicked"
-      rs.perCinemaCached shouldBe 1
-    }
+    rs.perCinema(TitleRuleKey("unknown"), "Untouched Title") shouldBe "Untouched Title"
+    rs.perCinema(TitleRuleKey("other"), "Another Title") shouldBe "Another Title"
+    rs.perCinemaCached shouldBe 0
+    rs.perCinema(TitleRuleKey("cc"), "Ladies Night - Wicked") shouldBe "Wicked"
+    rs.perCinemaCached shouldBe 1
   }
 
   // Kino Wybrzeże appends its venue name to every listing, splitting a film off
@@ -64,44 +60,34 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
   // ── placeholders: a rule referencing {{SEP}} expands before it compiles ─────
   "a rule using {{SEP}}" should "match any banner separator with optional spaces" in {
     val rs = TitleRuleSet(Seq(rule("dkf", GlobalStructural, """(?i){{SEP}}DKF\b.*$""", "")))
-    thePoint {
-      rs.structural("Ojczyzna | DKF KOT")  shouldBe "Ojczyzna"   // pipe
-      rs.structural("Ojczyzna - DKF III W") shouldBe "Ojczyzna"  // hyphen
-      rs.structural("Ojczyzna_DKF")         shouldBe "Ojczyzna"  // underscore, no spaces
-      rs.structural("Ojczyzna : DKF")       shouldBe "Ojczyzna"  // colon
-    }
+    rs.structural("Ojczyzna | DKF KOT")  shouldBe "Ojczyzna"   // pipe
+    rs.structural("Ojczyzna - DKF III W") shouldBe "Ojczyzna"  // hyphen
+    rs.structural("Ojczyzna_DKF")         shouldBe "Ojczyzna"  // underscore, no spaces
+    rs.structural("Ojczyzna : DKF")       shouldBe "Ojczyzna"  // colon
   }
 
   it should "be valid (NOT surface in invalidRules) — the raw {{SEP}} expands to a real regex" in {
     val rs = TitleRuleSet(Seq(rule("dkf", GlobalStructural, """{{SEP}}DKF$""", "")))
-    thePoint {
-      rs.invalidRules shouldBe empty
-    }
+    rs.invalidRules shouldBe empty
   }
 
   "a rule referencing an UNKNOWN placeholder" should "surface in invalidRules with its RAW pattern" in {
     val rs = TitleRuleSet(Seq(rule("oops", GlobalStructural, """{{NOPE}}DKF$""", "")))
-    thePoint {
-      rs.invalidRules.map(_.id)      shouldBe Seq("oops")
-      rs.invalidRules.map(_.pattern) shouldBe Seq("""{{NOPE}}DKF$""")   // raw token, for the editor
-      rs.structural("x {{NOPE}}DKF") shouldBe "x {{NOPE}}DKF"           // no-op, didn't throw
-    }
+    rs.invalidRules.map(_.id)      shouldBe Seq("oops")
+    rs.invalidRules.map(_.pattern) shouldBe Seq("""{{NOPE}}DKF$""")   // raw token, for the editor
+    rs.structural("x {{NOPE}}DKF") shouldBe "x {{NOPE}}DKF"           // no-op, didn't throw
   }
 
   "a disabled rule" should "be a no-op" in {
     val rs = TitleRuleSet(Seq(rule("x", GlobalStructural, "^Strip ", "", state = RuleState.Disabled)))
-    thePoint {
-      rs.structural("Strip Me") shouldBe "Strip Me"
-    }
+    rs.structural("Strip Me") shouldBe "Strip Me"
   }
 
   "an invalid pattern" should "be a no-op and surface in invalidRules" in {
     val bad = rule("bad", GlobalStructural, "(unclosed", "")
     val rs = TitleRuleSet(Seq(bad))
-    thePoint {
-      rs.structural("(unclosed group title") shouldBe "(unclosed group title"
-      rs.invalidRules.map(_.id) shouldBe Seq("bad")
-    }
+    rs.structural("(unclosed group title") shouldBe "(unclosed group title"
+    rs.invalidRules.map(_.id) shouldBe Seq("bad")
   }
 
   // A replacement with a bare `$` (or trailing `\`) is, to Java's Matcher, an
@@ -110,25 +96,19 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
   // normalisation hot path and the admin "affected" preview. See Sentry KINOWO-Y.
   "an invalid replacement" should "be a no-op rather than throw (replaceFirstIn)" in {
     val rs = TitleRuleSet(Seq(rule("price", GlobalStructural, "Me", "$")))
-    thePoint {
-      noException should be thrownBy rs.structural("Strip Me")
-      rs.structural("Strip Me") shouldBe "Strip Me"
-    }
+    noException should be thrownBy rs.structural("Strip Me")
+    rs.structural("Strip Me") shouldBe "Strip Me"
   }
 
   it should "be a no-op rather than throw (replaceAllIn)" in {
     val rs = TitleRuleSet(Seq(rule("price", GlobalStructural, "x", "$9.99 $", reach = MatchReach.EveryMatch)))
-    thePoint {
-      noException should be thrownBy rs.structural("xx")
-      rs.structural("xx") shouldBe "xx"
-    }
+    noException should be thrownBy rs.structural("xx")
+    rs.structural("xx") shouldBe "xx"
   }
 
   it should "still honour valid group references" in {
     val rs = TitleRuleSet(Seq(rule("grp", GlobalStructural, """(\d+)D""", "$1 D", reach = MatchReach.EveryMatch)))
-    thePoint {
-      rs.structural("Avatar 3D") shouldBe "Avatar 3 D"
-    }
+    rs.structural("Avatar 3D") shouldBe "Avatar 3 D"
   }
 
   "ordering" should "respect the order field (lower runs first)" in {
@@ -138,9 +118,7 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
       rule("second", GlobalStructural, "B$", "", order = 20),
       rule("first", GlobalStructural, "^A", "", order = 10)
     ))
-    thePoint {
-      rs.structural("AB") shouldBe ""
-    }
+    rs.structural("AB") shouldBe ""
   }
 
   "programmePrefix" should "extract only tagged GlobalStructural rules' prefixes" in {
@@ -148,16 +126,12 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
       rule("prog", GlobalStructural, "(?i)^Klub: ", "", tag = Some("programmePrefix")),
       rule("other", GlobalStructural, """\s*\(AD\)$""", "")  // untagged, must not be extracted
     ))
-    thePoint {
-      rs.programmePrefix("Klub: Vertigo") shouldBe Some("Klub: ")
-      rs.programmePrefix("Vertigo (AD)") shouldBe None
-    }
+    rs.programmePrefix("Klub: Vertigo") shouldBe Some("Klub: ")
+    rs.programmePrefix("Vertigo (AD)") shouldBe None
   }
 
   "perCinema with no rules for a key" should "be an identity transform" in {
-    thePoint {
-      TitleRuleSet.empty.perCinema(TitleRuleKey("anything"), "Untouched - X") shouldBe "Untouched - X"
-    }
+    TitleRuleSet.empty.perCinema(TitleRuleKey("anything"), "Untouched - X") shouldBe "Untouched - X"
   }
 
   // The tier folds are memoised per-instance for the hot path. The one way that
@@ -169,34 +143,28 @@ class TitleRuleSetSpec extends AnyFlatSpec with Matchers {
       rule("a", PerCinema, "^Gala: ", "", cinemaId = Some("cc")),
       rule("b", PerCinema, " - wieczór$", "", cinemaId = Some("bok"))
     ))
-    thePoint {
-      rs.perCinema(TitleRuleKey("cc"),  "Gala: Wicked - wieczór") shouldBe "Wicked - wieczór" // only cc's strip
-      rs.perCinema(TitleRuleKey("bok"), "Gala: Wicked - wieczór") shouldBe "Gala: Wicked"     // only bok's strip
-      // Re-query in the opposite order — a collision would now serve the wrong cached value.
-      rs.perCinema(TitleRuleKey("bok"), "Gala: Wicked - wieczór") shouldBe "Gala: Wicked"
-      rs.perCinema(TitleRuleKey("cc"),  "Gala: Wicked - wieczór") shouldBe "Wicked - wieczór"
-    }
+    rs.perCinema(TitleRuleKey("cc"),  "Gala: Wicked - wieczór") shouldBe "Wicked - wieczór" // only cc's strip
+    rs.perCinema(TitleRuleKey("bok"), "Gala: Wicked - wieczór") shouldBe "Gala: Wicked"     // only bok's strip
+    // Re-query in the opposite order — a collision would now serve the wrong cached value.
+    rs.perCinema(TitleRuleKey("bok"), "Gala: Wicked - wieczór") shouldBe "Gala: Wicked"
+    rs.perCinema(TitleRuleKey("cc"),  "Gala: Wicked - wieczór") shouldBe "Wicked - wieczór"
   }
 
   it should "return a stable result on repeated calls (cache hit == cold value)" in {
     val rs = TitleRuleSet(Seq(rule("strip", GlobalStructural, "(?i)\\s*-\\s*restored$", "")))
     val cold = rs.structural("Top Gun - Restored")
-    thePoint {
-      cold shouldBe "Top Gun"
-      rs.structural("Top Gun - Restored") shouldBe cold   // second call served from cache
-      rs.structural("Top Gun - Restored") shouldBe cold
-    }
+    cold shouldBe "Top Gun"
+    rs.structural("Top Gun - Restored") shouldBe cold   // second call served from cache
+    rs.structural("Top Gun - Restored") shouldBe cold
   }
 
   // A preview-suffix strip searched the film "The Preview" as "The": a strip may take a decoration off a title, never
   // leave nothing of it but a function word.
   "A rule" should "never strip a title down to a function word" in {
     val rs = TitleRuleSet(Seq(rule("preview", GlobalStructural, """(?i)\s+\p{L}*preview$""", "")))
-    thePoint {
-      rs.structural("The Preview") shouldBe "The Preview"
-      rs.structural("A Preview") shouldBe "A Preview"
-      rs.structural("Der Fall Preview") shouldBe "Der Fall"
-      rs.firedSearch("The Preview") shouldBe empty
-    }
+    rs.structural("The Preview") shouldBe "The Preview"
+    rs.structural("A Preview") shouldBe "A Preview"
+    rs.structural("Der Fall Preview") shouldBe "Der Fall"
+    rs.firedSearch("The Preview") shouldBe empty
   }
 }

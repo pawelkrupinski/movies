@@ -73,10 +73,8 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00"))))
     projector.onMovieUpsert(repository.findAll().head)
     val card = cardOf(repository)
-    thePoint {
-      ReadModelContentAudit.differences(CardId(card), repository, rm, withholdAll) shouldBe Some(Nil)
-      audit(card, repository, rm).get should contain ("ratings")   // the ungated projection differs
-    }
+    ReadModelContentAudit.differences(CardId(card), repository, rm, withholdAll) shouldBe Some(Nil)
+    audit(card, repository, rm).get should contain ("ratings")   // the ungated projection differs
   }
 
   "a lost change event" should "leave a stale card the audit names field by field, until the content check repairs it" in {
@@ -88,19 +86,17 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     repository.upsert("Bar", Some(2024), record(6.0, Seq(at("2026-06-14T20:00"))))
     val checker = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
     val checkerBoot = new ReadModelBoot(checker, ReadModelProjectorFixtures.scheduler())
-    thePoint {
-      afterwards(checkerBoot.stop()) {
-        val checkerSweeper = ReadModelSweeper(checker.projection)
-        checkerBoot.start(checkerSweeper)
+    afterwards(checkerBoot.stop()) {
+      val checkerSweeper = ReadModelSweeper(checker.projection)
+      checkerBoot.start(checkerSweeper)
 
-        val card = cardOf(repository)
-        val found = audit(card, repository, rm).get
-        found should contain ("ratings")
-        found.exists(_.endsWith(".showtimes")) shouldBe true
+      val card = cardOf(repository)
+      val found = audit(card, repository, rm).get
+      found should contain ("ratings")
+      found.exists(_.endsWith(".showtimes")) shouldBe true
 
-        (1 to 48).foreach(_ => checkerSweeper.pruneOrphans())   // the rolling content check, whole corpus
-        audit(card, repository, rm) shouldBe Some(Nil)
-      }
+      (1 to 48).foreach(_ => checkerSweeper.pruneOrphans())   // the rolling content check, whole corpus
+      audit(card, repository, rm) shouldBe Some(Nil)
     }
   }
 
@@ -138,25 +134,19 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
   }
 
   "a read-model write that failed" should "be repaired by the content check once the failure is thrown (today)" in {
-    thePoint {
-      failedWriteThenSweeps(throwing = true) shouldBe Some(Nil)
-    }
+    failedWriteThenSweeps(throwing = true) shouldBe Some(Nil)
   }
 
   it should "be caught by the audit when it was swallowed (before dfaba5ba8) — the content check cannot see it" in {
     val found = failedWriteThenSweeps(throwing = false).get
-    thePoint {
-      found should contain ("ratings")
-      found.exists(_.endsWith(".showtimes")) shouldBe true
-    }
+    found should contain ("ratings")
+    found.exists(_.endsWith(".showtimes")) shouldBe true
   }
 
   "a card whose row no longer projects it" should "not be judged — the prune and the heal own that" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm         = new InMemoryReadModelRepository()
-    thePoint {
-      audit("gone|2024", repository, rm) shouldBe None
-    }
+    audit("gone|2024", repository, rm) shouldBe None
   }
 
   "a card whose stored read failed" should "not be judged — a failed read is not an empty card" in {
@@ -165,20 +155,16 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned).onMovieUpsert({
       repository.upsert("Foo", Some(2024), record(8.0, Seq(at("2026-06-12T20:00")))); repository.findAll().head })
     val blind = new InMemoryReadModelRepository { override def findCard(id: CardId): tools.ReadOutcome[StoredCard] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new RuntimeException("down"))) }
-    thePoint {
-      audit(cardOf(repository), repository, blind) shouldBe None
-    }
+    audit(cardOf(repository), repository, blind) shouldBe None
   }
 
   "the comparison" should "name a missing and an unexpected screenings row" in {
     val movie = BareResolvedMovie.of("f1", "Foo", Some(2024))
     val row   = CityScreening(ScreeningId("f1|poznan|Muza"), CardId("f1"), CitySlug("poznan"), "Muza", None, Seq(at("2026-06-12T20:00")))
     val other = row.copy(_id = ScreeningId("f1|krakow|Kijow"), city = CitySlug("krakow"), cinema = "Kijow")
-    thePoint {
-      ReadModelContentAudit.differences((movie, Seq(row)), (movie, Seq(other))) shouldBe
-        Seq("screenings[f1|poznan|Muza] missing", "screenings[f1|krakow|Kijow] unexpected")
-      ReadModelContentAudit.differences((movie, Seq(row)), (movie.copy(title = "Bar"), Seq(row.copy(filmUrl = Some("u"))))) shouldBe
-        Seq("title", "screenings[f1|poznan|Muza].filmUrl")
-    }
+    ReadModelContentAudit.differences((movie, Seq(row)), (movie, Seq(other))) shouldBe
+      Seq("screenings[f1|poznan|Muza] missing", "screenings[f1|krakow|Kijow] unexpected")
+    ReadModelContentAudit.differences((movie, Seq(row)), (movie.copy(title = "Bar"), Seq(row.copy(filmUrl = Some("u"))))) shouldBe
+      Seq("title", "screenings[f1|poznan|Muza].filmUrl")
   }
 }

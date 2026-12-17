@@ -8,7 +8,6 @@ import services.movies.SingleCountryNormalizer
 import java.time.LocalDateTime
 import services.identity.vocabulary.{Answer, CandidateQuery}
 import services.identity.measures.Listing
-import tools.ThePoint.thePoint
 
 /** Family ids number the live families, reused as families go: a counter that only grew put every
  *  id past the JVM's small-integer cache within a day, and each one was boxed in five maps and sets
@@ -37,8 +36,6 @@ class IncrementalResolverFamilyIdSpec extends AnyFlatSpec with Matchers {
       model.batch(seen = muza)
     }
     val ids = model.familyOf.values.toSet
-    thePoint {
-      withClue(s"${ids.size} families, ids up to ${ids.max}: ")(ids.max should be < ids.size)
-    }
+    withClue(s"${ids.size} families, ids up to ${ids.max}: ")(ids.max should be < ids.size)
   }
 }

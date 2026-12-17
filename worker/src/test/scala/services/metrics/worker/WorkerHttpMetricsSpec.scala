@@ -19,10 +19,8 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
     val _ = new WorkerHttpMetrics(Seq("de", "pl"), registry)
     val text = render(registry)
     // Every outcome exists for every country, every (phase, service) pair from boot.
-    thePoint {
-      for (o <- HttpOutcome.all; (p, s) <- WorkerHttpMetrics.Service.grid; c <- Seq("de", "pl"))
-        text should include (s"""kinowo_worker_http_total{country="$c",outcome="$o",phase="$p",service="$s"} 0""")
-    }
+    for (o <- HttpOutcome.all; (p, s) <- WorkerHttpMetrics.Service.grid; c <- Seq("de", "pl"))
+      text should include (s"""kinowo_worker_http_total{country="$c",outcome="$o",phase="$p",service="$s"} 0""")
   }
 
   it should "register one counter labelled by country, phase, service and outcome only: no `path` (who asked)" in {
@@ -41,11 +39,9 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "seed a bounded grid: the cinema sites and Telegram on scrape, each API and `other` on enrich" in {
-    thePoint {
-      WorkerHttpMetrics.Service.grid.toSet shouldBe
-        (Set(Scrape -> ExternalService.Cinema, Scrape -> ExternalService.Telegram, Enrich -> ExternalService.Other) ++
-          ExternalService.apis.map(Enrich -> _))
-    }
+    WorkerHttpMetrics.Service.grid.toSet shouldBe
+      (Set(Scrape -> ExternalService.Cinema, Scrape -> ExternalService.Telegram, Enrich -> ExternalService.Other) ++
+        ExternalService.apis.map(Enrich -> _))
   }
 
   it should "increment the right (country, phase, outcome) cell via its per-country recorder" in {
@@ -58,12 +54,10 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
     deScrape.record(HttpOutcome.Success)
 
     val text = render(registry)
-    thePoint {
-      text should include ("""kinowo_worker_http_total{country="de",outcome="http_429",phase="scrape",service="cinema"} 2""")
-      text should include ("""kinowo_worker_http_total{country="de",outcome="success",phase="scrape",service="cinema"} 1""")
-      // pl untouched — the recorder is bound to its own country's slice.
-      text should include ("""kinowo_worker_http_total{country="pl",outcome="http_429",phase="scrape",service="cinema"} 0""")
-    }
+    text should include ("""kinowo_worker_http_total{country="de",outcome="http_429",phase="scrape",service="cinema"} 2""")
+    text should include ("""kinowo_worker_http_total{country="de",outcome="success",phase="scrape",service="cinema"} 1""")
+    // pl untouched — the recorder is bound to its own country's slice.
+    text should include ("""kinowo_worker_http_total{country="pl",outcome="http_429",phase="scrape",service="cinema"} 0""")
   }
 
   it should "keep scrape and enrich attempts on separate phase series" in {
@@ -75,12 +69,10 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
     val text = render(registry)
     // The whole point of the phase label: a cinema-site 403 and a metadata-API 404
     // land on different series so a per-phase Grafana panel can read each alone.
-    thePoint {
-      text should include ("""kinowo_worker_http_total{country="de",outcome="http_403",phase="scrape",service="cinema"} 1""")
-      text should include ("""kinowo_worker_http_total{country="de",outcome="http_404",phase="enrich",service="other"} 1""")
-      text should include ("""kinowo_worker_http_total{country="de",outcome="http_403",phase="enrich",service="other"} 0""")
-      text should include ("""kinowo_worker_http_total{country="de",outcome="http_404",phase="scrape",service="cinema"} 0""")
-    }
+    text should include ("""kinowo_worker_http_total{country="de",outcome="http_403",phase="scrape",service="cinema"} 1""")
+    text should include ("""kinowo_worker_http_total{country="de",outcome="http_404",phase="enrich",service="other"} 1""")
+    text should include ("""kinowo_worker_http_total{country="de",outcome="http_403",phase="enrich",service="other"} 0""")
+    text should include ("""kinowo_worker_http_total{country="de",outcome="http_404",phase="scrape",service="cinema"} 0""")
   }
 
   it should "label an enrich attempt with the external service its URL reaches" in {
@@ -92,12 +84,10 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
     enrich.forRequest("https://unlisted.example/x").record(HttpOutcome.Success)
 
     val text = render(registry)
-    thePoint {
-      text should include ("""kinowo_worker_http_total{country="de",outcome="http_401",phase="enrich",service="omdb"} 1""")
-      text should include ("""kinowo_worker_http_total{country="de",outcome="http_429",phase="enrich",service="tmdb"} 1""")
-      text should include ("""kinowo_worker_http_total{country="de",outcome="success",phase="enrich",service="other"} 1""")
-      text should include ("""kinowo_worker_http_total{country="de",outcome="http_401",phase="enrich",service="tmdb"} 0""")
-    }
+    text should include ("""kinowo_worker_http_total{country="de",outcome="http_401",phase="enrich",service="omdb"} 1""")
+    text should include ("""kinowo_worker_http_total{country="de",outcome="http_429",phase="enrich",service="tmdb"} 1""")
+    text should include ("""kinowo_worker_http_total{country="de",outcome="success",phase="enrich",service="other"} 1""")
+    text should include ("""kinowo_worker_http_total{country="de",outcome="http_401",phase="enrich",service="tmdb"} 0""")
   }
 
   it should "label every scrape attempt `cinema` — Filmweb's showtimes scraper included — except Telegram" in {
@@ -108,11 +98,9 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
     scrape.forRequest("https://api.telegram.org/bot1/sendMessage").record(HttpOutcome.Http401)
 
     val text = render(registry)
-    thePoint {
-      text should include ("""kinowo_worker_http_total{country="pl",outcome="success",phase="scrape",service="cinema"} 2""")
-      text should include ("""kinowo_worker_http_total{country="pl",outcome="http_401",phase="scrape",service="telegram"} 1""")
-      text should not include ("""service="filmweb"} 1""")
-    }
+    text should include ("""kinowo_worker_http_total{country="pl",outcome="success",phase="scrape",service="cinema"} 2""")
+    text should include ("""kinowo_worker_http_total{country="pl",outcome="http_401",phase="scrape",service="telegram"} 1""")
+    text should not include ("""service="filmweb"} 1""")
   }
 
   it should "count each cinema scrape attempt under its source host, `other` for a host the roster does not name, nothing for Telegram or enrich" in {
@@ -128,14 +116,12 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
     metrics.recorderFor("uk", Enrich, sources).forRequest("https://www.flicks.co.uk/z").record(HttpOutcome.Http403)
 
     val text = render(registry)
-    thePoint {
-      text should include ("""kinowo_worker_source_http_total{country="uk",outcome="http_403",source="www.flicks.co.uk"} 2""")
-      text should include ("""kinowo_worker_source_http_total{country="uk",outcome="success",source="www.myvue.com"} 1""")
-      text should include ("""kinowo_worker_source_http_total{country="uk",outcome="http_403",source="other"} 1""")
-      // the label set is the roster's hosts plus `other`: no URL, no unrostered host, no enrich attempt
-      text should not include ("unrostered.example")
-      text.linesIterator.filter(_.startsWith("kinowo_worker_source_http_total{")).map(_.split("source=\"")(1).takeWhile(_ != '"')).toSet shouldBe
-        Set("www.flicks.co.uk", "www.myvue.com", "other")
-    }
+    text should include ("""kinowo_worker_source_http_total{country="uk",outcome="http_403",source="www.flicks.co.uk"} 2""")
+    text should include ("""kinowo_worker_source_http_total{country="uk",outcome="success",source="www.myvue.com"} 1""")
+    text should include ("""kinowo_worker_source_http_total{country="uk",outcome="http_403",source="other"} 1""")
+    // the label set is the roster's hosts plus `other`: no URL, no unrostered host, no enrich attempt
+    text should not include ("unrostered.example")
+    text.linesIterator.filter(_.startsWith("kinowo_worker_source_http_total{")).map(_.split("source=\"")(1).takeWhile(_ != '"')).toSet shouldBe
+      Set("www.flicks.co.uk", "www.myvue.com", "other")
   }
 }

@@ -34,23 +34,19 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
     // cap the enqueue at 2 and only IMDb + Filmweb should land.
     val queue = new InMemoryTaskQueue
 
-    thePoint {
-      enqueuer(queue).enqueueDueFor(CacheKey("Film", None, titleNormalizer), row, now, limit = 2).added shouldBe 2
+    enqueuer(queue).enqueueDueFor(CacheKey("Film", None, titleNormalizer), row, now, limit = 2).added shouldBe 2
 
-      queue.waitingCount(TaskType.ImdbRating)    shouldBe 1
-      queue.waitingCount(TaskType.FilmwebRating) shouldBe 1
-      queue.waitingCount(TaskType.RtRating)      shouldBe 0
-      queue.waitingCount(TaskType.McRating)      shouldBe 0
-    }
+    queue.waitingCount(TaskType.ImdbRating)    shouldBe 1
+    queue.waitingCount(TaskType.FilmwebRating) shouldBe 1
+    queue.waitingCount(TaskType.RtRating)      shouldBe 0
+    queue.waitingCount(TaskType.McRating)      shouldBe 0
   }
 
   it should "enqueue all four eligible sources when the cap allows" in {
     val queue = new InMemoryTaskQueue
-    thePoint {
-      enqueuer(queue).enqueueDueFor(CacheKey("Film", None, titleNormalizer), row, now).added shouldBe 4
-      Seq(TaskType.ImdbRating, TaskType.FilmwebRating, TaskType.RtRating, TaskType.McRating)
-        .foreach(queue.waitingCount(_) shouldBe 1)
-    }
+    enqueuer(queue).enqueueDueFor(CacheKey("Film", None, titleNormalizer), row, now).added shouldBe 4
+    Seq(TaskType.ImdbRating, TaskType.FilmwebRating, TaskType.RtRating, TaskType.McRating)
+      .foreach(queue.waitingCount(_) shouldBe 1)
   }
 
   private def stampEverySourceFresh(freshness: InMemoryFreshnessStore, key: CacheKey, row: MovieRecord): Unit =
@@ -63,16 +59,14 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
     val enq       = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), new RatingGiveUps)
     val key       = CacheKey("Film", None, titleNormalizer)
     // Stamp all four sources fresh — the cadence now judges each "recently checked".
-    thePoint {
-      stampEverySourceFresh(freshness, key, row)
+    stampEverySourceFresh(freshness, key, row)
 
-      // The normal, cadence-gated enqueue does nothing — every source reads fresh.
-      enq.enqueueDueFor(key, row, now).added shouldBe 0
-      // Forcing drops the stamps and re-enqueues all four regardless.
-      enq.enqueueForcedFor(key, row, now).added shouldBe 4
-      Seq(TaskType.ImdbRating, TaskType.FilmwebRating, TaskType.RtRating, TaskType.McRating)
-        .foreach(queue.waitingCount(_) shouldBe 1)
-    }
+    // The normal, cadence-gated enqueue does nothing — every source reads fresh.
+    enq.enqueueDueFor(key, row, now).added shouldBe 0
+    // Forcing drops the stamps and re-enqueues all four regardless.
+    enq.enqueueForcedFor(key, row, now).added shouldBe 4
+    Seq(TaskType.ImdbRating, TaskType.FilmwebRating, TaskType.RtRating, TaskType.McRating)
+      .foreach(queue.waitingCount(_) shouldBe 1)
   }
 
   // A forced re-resolve strips the row and re-resolves TMDB synchronously, but the
@@ -89,30 +83,26 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
     val key       = CacheKey("Film", None, titleNormalizer)
     // TMDB-resolved, but the imdbId hasn't been recovered yet.
     val row       = MovieRecord(tmdbId = Some(TmdbId(2)))
-    thePoint {
-      stampEverySourceFresh(freshness, key, row)
+    stampEverySourceFresh(freshness, key, row)
 
-      // Only the three tmdbId-gated sources can be enqueued now — IMDb has no id yet.
-      enq.enqueueForcedFor(key, row, now).added shouldBe 3
-      queue.waitingCount(TaskType.ImdbRating) shouldBe 0
+    // Only the three tmdbId-gated sources can be enqueued now — IMDb has no id yet.
+    enq.enqueueForcedFor(key, row, now).added shouldBe 3
+    queue.waitingCount(TaskType.ImdbRating) shouldBe 0
 
-      // ...but IMDb's stamp is gone all the same, so the moment the id lands the
-      // ordinary cadence-gated pass enqueues it instead of waiting out the backoff.
-      freshness.lastFetchedAt(RatingTasks.dedupKey(FreshnessKind.ImdbRating, key, row.tmdbId)) shouldBe None
-      enq.enqueueDueFor(key, row.copy(imdbId = Some(ImdbId("tt1"))), now).added shouldBe 1
-      queue.waitingCount(TaskType.ImdbRating) shouldBe 1
-    }
+    // ...but IMDb's stamp is gone all the same, so the moment the id lands the
+    // ordinary cadence-gated pass enqueues it instead of waiting out the backoff.
+    freshness.lastFetchedAt(RatingTasks.dedupKey(FreshnessKind.ImdbRating, key, row.tmdbId)) shouldBe None
+    enq.enqueueDueFor(key, row.copy(imdbId = Some(ImdbId("tt1"))), now).added shouldBe 1
+    queue.waitingCount(TaskType.ImdbRating) shouldBe 1
   }
 
   it should "NOT enqueue Filmweb in a non-Filmweb country (UK) — its handler is unwired there, so the task would re-release forever" in {
     val queue = new InMemoryTaskQueue
     // Fully resolved: eligible for all four sources, cap unbounded — yet UK drops Filmweb.
-    thePoint {
-      enqueuer(queue, Country.UnitedKingdom).enqueueDueFor(CacheKey("Film", None, titleNormalizer), row, now).added shouldBe 3
-      queue.waitingCount(TaskType.FilmwebRating) shouldBe 0
-      Seq(TaskType.ImdbRating, TaskType.RtRating, TaskType.McRating)
-        .foreach(queue.waitingCount(_) shouldBe 1)
-    }
+    enqueuer(queue, Country.UnitedKingdom).enqueueDueFor(CacheKey("Film", None, titleNormalizer), row, now).added shouldBe 3
+    queue.waitingCount(TaskType.FilmwebRating) shouldBe 0
+    Seq(TaskType.ImdbRating, TaskType.RtRating, TaskType.McRating)
+      .foreach(queue.waitingCount(_) shouldBe 1)
   }
 
   // R3: a question the queue gave up on is asked again only when a fact in it changes. The drop left no freshness

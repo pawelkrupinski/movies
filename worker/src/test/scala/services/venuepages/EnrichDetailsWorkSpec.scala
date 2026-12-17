@@ -113,16 +113,14 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
       dueWindow, clock = specClock, pages = new _root_.tools.UnacknowledgedVenuePageWrites(new InMemoryVenuePageStore), enrichmentLanguage = polish)
     val task     = taskFor("kino-apollo", cache, "Dune", enricher)
 
-    thePoint {
-      h.handle(task) shouldBe a [Reschedule]
-      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
-      bus.published shouldBe empty
+    h.handle(task) shouldBe a [Reschedule]
+    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
+    bus.published shouldBe empty
 
-      h.handle(task) shouldBe Done
-      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
-      bus.published shouldBe Seq(models.VenueDetailRead("kino-apollo", "http://ref"))
-      cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
-    }
+    h.handle(task) shouldBe Done
+    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
+    bus.published shouldBe Seq(models.VenueDetailRead("kino-apollo", "http://ref"))
+    cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
   }
 
   it should "merge detail into a decorated edition's EXISTING slot, not fabricate a base-title phantom slot" in {
@@ -304,32 +302,26 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
     fresh.markFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant())
 
-    thePoint {
-      h.handle(task) shouldBe Skipped
-      enricher.calls shouldBe 0
-      uptime.services shouldBe empty // a skip did no work, so nothing recorded
-    }
+    h.handle(task) shouldBe Skipped
+    enricher.calls shouldBe 0
+    uptime.services shouldBe empty // a skip did no work, so nothing recorded
   }
 
   it should "drop a task whose detail group has no enricher" in {
     val cache = seededCache("Dune")
     val h     = handlerOf(Map.empty, cache, new InMemoryFreshnessStore)
     val task  = taskFor("gone", cache, "Dune", new FakeDetailEnricher(KinoApollo, "gone", None))
-    thePoint {
-      h.handle(task) shouldBe Done
-    }
+    h.handle(task) shouldBe Done
   }
 
   it should "record a failure and stay stale when the fetch yields nothing (so the next scrape retries)" in {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", None) // fetch failed/absent
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
-    thePoint {
-      h.handle(task) shouldBe Done
-      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
-      cache.get(cache.keyOf("Dune", None)).flatMap(_.data.get(KinoApollo)).flatMap(_.synopsis) shouldBe None
-      failures(uptime, EnrichmentService) shouldBe 1 // red/yellow on the enrichment bar
-    }
+    h.handle(task) shouldBe Done
+    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
+    cache.get(cache.keyOf("Dune", None)).flatMap(_.data.get(KinoApollo)).flatMap(_.synopsis) shouldBe None
+    failures(uptime, EnrichmentService) shouldBe 1 // red/yellow on the enrichment bar
   }
 
   /** Kino Apollo, its detail page answering `code` to every ask. */
@@ -345,18 +337,16 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = answeringStatus(404)
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
-    thePoint {
-      h.handle(task) shouldBe Done
-      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
-      failures(uptime, EnrichmentService) shouldBe 1 // still reported — once per window, not once a minute
-      // Stamping is "we asked", never "we have data": no detail is invented for the row.
-      cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).flatMap(_.synopsis) shouldBe None
+    h.handle(task) shouldBe Done
+    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
+    failures(uptime, EnrichmentService) shouldBe 1 // still reported — once per window, not once a minute
+    // Stamping is "we asked", never "we have data": no detail is invented for the row.
+    cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).flatMap(_.synopsis) shouldBe None
 
-      // The stamp is what closes the loop: the next pass inside the window is
-      // skipped at pickup instead of re-fetching a page that will not come back.
-      h.handle(task) shouldBe Skipped
-      enricher.calls shouldBe 1
-    }
+    // The stamp is what closes the loop: the next pass inside the window is
+    // skipped at pickup instead of re-fetching a page that will not come back.
+    h.handle(task) shouldBe Skipped
+    enricher.calls shouldBe 1
   }
 
   it should "leave a TRANSIENTLY failed detail stale, so the next tick still retries it" in {
@@ -364,13 +354,11 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = answeringStatus(503)
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
-    thePoint {
-      h.handle(task) shouldBe Done
-      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
-      failures(uptime, EnrichmentService) shouldBe 1
-      h.handle(task) shouldBe Done // still due, fetched again
-      enricher.calls shouldBe 2
-    }
+    h.handle(task) shouldBe Done
+    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
+    failures(uptime, EnrichmentService) shouldBe 1
+    h.handle(task) shouldBe Done // still due, fetched again
+    enricher.calls shouldBe 2
   }
 
   // 2026-10-27: with the residential proxy down, ~100 Cineworld film pages failed on every ask and were asked again
@@ -379,16 +367,14 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = answeringStatus(403)
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
-    thePoint {
-      (1 to EnrichDetailsWork.ImmediateRetries).foreach { _ =>
-        h.handle(task) shouldBe Done
-        fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
-      }
+    (1 to EnrichDetailsWork.ImmediateRetries).foreach { _ =>
       h.handle(task) shouldBe Done
-      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
-      h.handle(task) shouldBe Skipped // waits its window now
-      enricher.calls shouldBe EnrichDetailsWork.ImmediateRetries + 1
+      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
     }
+    h.handle(task) shouldBe Done
+    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
+    h.handle(task) shouldBe Skipped // waits its window now
+    enricher.calls shouldBe EnrichDetailsWork.ImmediateRetries + 1
   }
 
   // Requirement: a task with exactly the same definition (enrich a specific film
@@ -399,10 +385,8 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail()))
     val key      = cache.keyOf("Dune", None)
     val dk       = EnrichDetailsTasks.dedupKey("kino-apollo", key)
-    thePoint {
-      queue.enqueue(TaskType.EnrichDetails, dk, EnrichDetailsTasks.payload(enricher, key, "http://ref"), submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Added
-      queue.enqueue(TaskType.EnrichDetails, dk, EnrichDetailsTasks.payload(enricher, key, "http://ref"), submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Duplicate
-    }
+    queue.enqueue(TaskType.EnrichDetails, dk, EnrichDetailsTasks.payload(enricher, key, "http://ref"), submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Added
+    queue.enqueue(TaskType.EnrichDetails, dk, EnrichDetailsTasks.payload(enricher, key, "http://ref"), submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Duplicate
   }
 
   // Kino Kolory's page lists "Biograficzny/Muzyczny" as one genre and Kino Scena Kultura's poster has raw
@@ -678,12 +662,10 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val page = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(runtimeMinutes = Some(170))))
     val task = Task("id", TaskType.EnrichDetails, EnrichDetailsTasks.pageDedupKey("kino-apollo", "http://ref"),
       EnrichDetailsTasks.payload(page, second, "http://ref"), attempts = 1)
-    thePoint {
-      handlerOf(Map("kino-apollo" -> page), cache, new InMemoryFreshnessStore).handle(task) shouldBe Done
+    handlerOf(Map("kino-apollo" -> page), cache, new InMemoryFreshnessStore).handle(task) shouldBe Done
 
-      cache.get(second).flatMap(_.data.get(showing)).flatMap(_.runtimeMinutes) shouldBe Some(170)
-      withClue("the other film must not gain the venue's listing: ")(cache.get(bare).map(_.data.contains(showing)) shouldBe Some(false))
-    }
+    cache.get(second).flatMap(_.data.get(showing)).flatMap(_.runtimeMinutes) shouldBe Some(170)
+    withClue("the other film must not gain the venue's listing: ")(cache.get(bare).map(_.data.contains(showing)) shouldBe Some(false))
   }
 
   // A task queued by the previous build carries no stored key: it must still land, by title and year,
@@ -693,12 +675,10 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(director = Seq("Denis Villeneuve"))))
     val current  = taskFor("kino-apollo", cache, "Dune", enricher)
     val queued   = current.copy(payload = current.payload - EnrichDetailsTasks.RowKey)
-    thePoint {
-      handlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore).handle(queued) shouldBe Done
-      cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
-      withClue("the stored key must not split the dedup key: an old and a new task for one film are one task: ")(
-        queued.dedupKey shouldBe current.dedupKey)
-    }
+    handlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore).handle(queued) shouldBe Done
+    cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
+    withClue("the stored key must not split the dedup key: an old and a new task for one film are one task: ")(
+      queued.dedupKey shouldBe current.dedupKey)
   }
 
   // venue_pages is the ONE place a page's facts are written: the handler reads the page through it,
@@ -725,9 +705,7 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val store    = new InMemoryVenuePageStore
     val failing  = new FakeDetailEnricher(KinoApollo, "kino-apollo", None)
     val cache    = seededCache("Dune")
-    thePoint {
-      handlerOf(Map("kino-apollo" -> failing), cache, new InMemoryFreshnessStore, pages = store).handle(taskFor("kino-apollo", cache, "Dune", failing)) shouldBe Done
-      store.get(VenuePageKey("kino-apollo", "http://ref")) shouldBe None
-    }
+    handlerOf(Map("kino-apollo" -> failing), cache, new InMemoryFreshnessStore, pages = store).handle(taskFor("kino-apollo", cache, "Dune", failing)) shouldBe Done
+    store.get(VenuePageKey("kino-apollo", "http://ref")) shouldBe None
   }
 }

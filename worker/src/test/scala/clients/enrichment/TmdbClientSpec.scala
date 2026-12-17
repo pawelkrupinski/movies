@@ -6,7 +6,6 @@ import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
 import tools.RequestJournal
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
 
 class TmdbClientSpec extends AnyFlatSpec with Matchers {
 
@@ -24,14 +23,12 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |}""".stripMargin
 
     val results = TmdbResponses.popularFirst(json)
-    thePoint {
-      results.size shouldBe 2
-      results.head.id            shouldBe TmdbId(12345)
-      results.head.title         shouldBe "Diabeł ubiera się u Prady 2"
-      results.head.originalTitle shouldBe Some("The Devil Wears Prada 2")
-      results.head.releaseYear   shouldBe Some(2026)
-      results.head.popularity    shouldBe 89.5 +- 0.001
-    }
+    results.size shouldBe 2
+    results.head.id            shouldBe TmdbId(12345)
+    results.head.title         shouldBe "Diabeł ubiera się u Prady 2"
+    results.head.originalTitle shouldBe Some("The Devil Wears Prada 2")
+    results.head.releaseYear   shouldBe Some(2026)
+    results.head.popularity    shouldBe 89.5 +- 0.001
   }
 
   it should "sort multiple hits by popularity (most popular first)" in {
@@ -41,34 +38,24 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  {"id":2, "title":"b", "release_date":"2024-01-01", "popularity":50.0},
         |  {"id":3, "title":"c", "release_date":"2024-01-01", "popularity":12.0}
         |]}""".stripMargin
-    thePoint {
-      TmdbResponses.popularFirst(json).map(_.id) shouldBe Seq(2, 3, 1)
-    }
+    TmdbResponses.popularFirst(json).map(_.id) shouldBe Seq(2, 3, 1)
   }
 
   it should "handle a response with no results" in {
-    thePoint {
-      TmdbResponses.popularFirst("""{"page":1,"results":[],"total_pages":0}""") shouldBe empty
-    }
+    TmdbResponses.popularFirst("""{"page":1,"results":[],"total_pages":0}""") shouldBe empty
   }
 
   it should "skip entries missing an id" in {
     val json = """{"results":[{"title":"orphan","release_date":"2024-01-01","popularity":1.0}]}"""
-    thePoint {
-      TmdbResponses.popularFirst(json) shouldBe empty
-    }
+    TmdbResponses.popularFirst(json) shouldBe empty
   }
 
   it should "return empty when results field is null" in {
-    thePoint {
-      TmdbResponses.popularFirst("""{"page":1,"results":null,"total_pages":0}""") shouldBe empty
-    }
+    TmdbResponses.popularFirst("""{"page":1,"results":null,"total_pages":0}""") shouldBe empty
   }
 
   it should "return empty when results field is missing entirely" in {
-    thePoint {
-      TmdbResponses.popularFirst("""{"page":1,"total_pages":0}""") shouldBe empty
-    }
+    TmdbResponses.popularFirst("""{"page":1,"total_pages":0}""") shouldBe empty
   }
 
   it should "leave releaseYear empty when release_date is missing or short" in {
@@ -77,9 +64,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  {"id":1, "title":"a", "release_date":"", "popularity":1.0},
         |  {"id":2, "title":"b", "popularity":1.0}
         |]}""".stripMargin
-    thePoint {
-      TmdbResponses.popularFirst(json).flatMap(_.releaseYear) shouldBe empty
-    }
+    TmdbResponses.popularFirst(json).flatMap(_.releaseYear) shouldBe empty
   }
 
   // ── search() year-fallback behaviour ──────────────────────────────────────
@@ -106,18 +91,14 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |}""".stripMargin
     val client = fakeClient(Map("/find/tt36437006" -> findBody))
     val hit = client.findByImdbId(ImdbId("tt36437006"))
-    thePoint {
-      hit.map(_.id)            shouldBe Some(1461058)
-      hit.map(_.title)         shouldBe Some("Girl Climber")
-      hit.flatMap(_.releaseYear) shouldBe Some(2025)
-    }
+    hit.map(_.id)            shouldBe Some(1461058)
+    hit.map(_.title)         shouldBe Some("Girl Climber")
+    hit.flatMap(_.releaseYear) shouldBe Some(2025)
   }
 
   it should "return None for a /find response with no movie_results" in {
     val client = fakeClient(Map("/find/tt00000000" -> """{"movie_results":[]}"""))
-    thePoint {
-      client.findByImdbId(ImdbId("tt00000000")) shouldBe None
-    }
+    client.findByImdbId(ImdbId("tt00000000")) shouldBe None
   }
 
   // Regression: HP1's UK/US title divergence. TMDB returns "Philosopher's
@@ -135,11 +116,9 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |}""".stripMargin
     val client = fakeClient(Map("/movie/671?" -> body))
     val d = client.details(TmdbId(671)).get
-    thePoint {
-      d.englishTitle shouldBe Some("Harry Potter and the Philosopher's Stone")
-      d.usTitle      shouldBe Some("Harry Potter and the Sorcerer's Stone")
-      d.releaseYear  shouldBe Some(2001)
-    }
+    d.englishTitle shouldBe Some("Harry Potter and the Philosopher's Stone")
+    d.usTitle      shouldBe Some("Harry Potter and the Sorcerer's Stone")
+    d.releaseYear  shouldBe Some(2001)
   }
 
   it should "return usTitle=None when the response has no US alternative title" in {
@@ -147,9 +126,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       """{"id":1,"title":"Foo","release_date":"2020-01-01",
         |"alternative_titles":{"titles":[{"iso_3166_1":"FR","title":"Le Foo","type":""}]}}""".stripMargin
     val client = fakeClient(Map("/movie/1?" -> body))
-    thePoint {
-      client.details(TmdbId(1)).flatMap(_.usTitle) shouldBe None
-    }
+    client.details(TmdbId(1)).flatMap(_.usTitle) shouldBe None
   }
 
   it should "skip 'alternative spelling' / 'working title' US entries and prefer the untyped one" in {
@@ -160,9 +137,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  {"iso_3166_1":"US","title":"X — The Real US Release","type":""}
         |]}}""".stripMargin
     val client = fakeClient(Map("/movie/2?" -> body))
-    thePoint {
-      client.details(TmdbId(2)).flatMap(_.usTitle) shouldBe Some("X — The Real US Release")
-    }
+    client.details(TmdbId(2)).flatMap(_.usTitle) shouldBe Some("X — The Real US Release")
   }
 
   // ── fullDetails: Polish genres ────────────────────────────────────────────
@@ -181,9 +156,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  "credits":{"crew":[],"cast":[]}
         |}""".stripMargin
     val client = fakeClient(Map("/movie/872585?language=pl-PL" -> body))
-    thePoint {
-      client.fullDetails(TmdbId(872585)).get.genres shouldBe Seq("Dramat", "Historyczny")
-    }
+    client.fullDetails(TmdbId(872585)).get.genres shouldBe Seq("Dramat", "Historyczny")
   }
 
   it should "carry the writing credits as part of the crew, since venues print either" in {
@@ -203,11 +176,9 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  ],"cast":[]}
         |}""".stripMargin
     val d = fakeClient(Map("/movie/1?language=pl-PL" -> body)).fullDetails(TmdbId(1)).get
-    thePoint {
-      d.director shouldBe Seq("Ben Gregor")
-      d.writers  shouldBe Seq("Simon Farnaby")
-      d.crew     shouldBe Seq("Ben Gregor", "Simon Farnaby")
-    }
+    d.director shouldBe Seq("Ben Gregor")
+    d.writers  shouldBe Seq("Simon Farnaby")
+    d.crew     shouldBe Seq("Ben Gregor", "Simon Farnaby")
   }
 
   // ── fullDetails: the deployment language threads into the request ──────────
@@ -235,11 +206,9 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
     val ukClient = new HttpTmdbClient(http = fake, apiKey = Some(settings.TmdbApiKey("fake")),
       language = java.util.Locale.forLanguageTag("en-GB"))
     val d = ukClient.fullDetails(TmdbId(42)).get
-    thePoint {
-      d.synopsis  shouldBe Some("Seduction and revenge among the French aristocracy.")
-      d.countries shouldBe Seq("United Kingdom")
-      d.genres    shouldBe Seq("Drama")
-    }
+    d.synopsis  shouldBe Some("Seduction and revenge among the French aristocracy.")
+    d.countries shouldBe Seq("United Kingdom")
+    d.genres    shouldBe Seq("Drama")
   }
 
   it should "return an empty genre list when /movie omits the field" in {
@@ -247,9 +216,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       """{"id":1,"title":"X","original_title":"X","release_date":"2020-01-01",
         |"credits":{"crew":[],"cast":[]}}""".stripMargin
     val client = fakeClient(Map("/movie/1?language=pl-PL" -> body))
-    thePoint {
-      client.fullDetails(TmdbId(1)).get.genres shouldBe empty
-    }
+    client.fullDetails(TmdbId(1)).get.genres shouldBe empty
   }
 
   "directorsFor" should "include original_name so a native-script director name matches" in {
@@ -264,12 +231,10 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
     val client = fakeClient(Map("/movie/1497970/credits" -> creditsBody))
     val dirs = client.directorsFor(TmdbId(1497970))
     // Both the romanised name and the native-script original_name must be present
-    thePoint {
-      dirs should contain ("Gang Zhang")
-      dirs should contain ("张钢")
-      // Producers must be excluded
-      dirs should not contain "John Smith"
-    }
+    dirs should contain ("Gang Zhang")
+    dirs should contain ("张钢")
+    // Producers must be excluded
+    dirs should not contain "John Smith"
   }
 
   it should "still work when original_name equals name (no duplication concern)" in {
@@ -282,11 +247,9 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |}""".stripMargin
     val client = fakeClient(Map("/movie/872585/credits" -> creditsBody))
     val dirs = client.directorsFor(TmdbId(872585))
-    thePoint {
-      dirs should contain ("Christopher Nolan")
-      // Set deduplication means it appears exactly once
-      dirs.size shouldBe 1
-    }
+    dirs should contain ("Christopher Nolan")
+    // Set deduplication means it appears exactly once
+    dirs.size shouldBe 1
   }
 
   it should "handle a director entry missing original_name gracefully" in {
@@ -298,9 +261,7 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  "cast": []
         |}""".stripMargin
     val client = fakeClient(Map("/movie/99/credits" -> creditsBody))
-    thePoint {
-      client.directorsFor(TmdbId(99)) shouldBe Set("Akira Kurosawa")
-    }
+    client.directorsFor(TmdbId(99)) shouldBe Set("Akira Kurosawa")
   }
 
   // ── fullDetails: Polish portrait poster from /movie/{id}/images ────────────
@@ -326,10 +287,8 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       "/movie/555/images"         -> imagesBody,
       "/movie/555?language=pl-PL" -> detailsBody
     ))
-    thePoint {
-      client.fullDetails(TmdbId(555)).flatMap(_.posterUrl) shouldBe
-        Some("https://image.tmdb.org/t/p/w500/polish.jpg")
-    }
+    client.fullDetails(TmdbId(555)).flatMap(_.posterUrl) shouldBe
+      Some("https://image.tmdb.org/t/p/w500/polish.jpg")
   }
 
   it should "fall back to poster_path when /images has no portrait poster" in {
@@ -345,10 +304,8 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       "/movie/556/images"         -> imagesBody,
       "/movie/556?language=pl-PL" -> detailsBody
     ))
-    thePoint {
-      client.fullDetails(TmdbId(556)).flatMap(_.posterUrl) shouldBe
-        Some("https://image.tmdb.org/t/p/w500/default.jpg")
-    }
+    client.fullDetails(TmdbId(556)).flatMap(_.posterUrl) shouldBe
+      Some("https://image.tmdb.org/t/p/w500/default.jpg")
   }
 
   it should "fall back to poster_path when the /images call has no fixture (failure-tolerant)" in {
@@ -358,55 +315,43 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
       """{"id":557,"title":"Film","original_title":"Film","release_date":"2024-01-01",
         |"poster_path":"/default.jpg","credits":{"crew":[],"cast":[]}}""".stripMargin
     val client = fakeClient(Map("/movie/557?language=pl-PL" -> detailsBody))
-    thePoint {
-      client.fullDetails(TmdbId(557)).flatMap(_.posterUrl) shouldBe
-        Some("https://image.tmdb.org/t/p/w500/default.jpg")
-    }
+    client.fullDetails(TmdbId(557)).flatMap(_.posterUrl) shouldBe
+      Some("https://image.tmdb.org/t/p/w500/default.jpg")
   }
 
   "bestPortraitPosterUrl" should "prefer a Polish poster over a higher-voted language-neutral one" in {
-    thePoint {
-      TmdbResponses.bestPortraitPosterUrl(Seq(
-        TmdbClient.PosterImage("/neutral.jpg", None,       0.667, 9.0, 2000),
-        TmdbClient.PosterImage("/polish.jpg",  Some("pl"), 0.667, 5.0, 2000)
-      ), "pl") shouldBe Some("https://image.tmdb.org/t/p/w500/polish.jpg")
-    }
+    TmdbResponses.bestPortraitPosterUrl(Seq(
+      TmdbClient.PosterImage("/neutral.jpg", None,       0.667, 9.0, 2000),
+      TmdbClient.PosterImage("/polish.jpg",  Some("pl"), 0.667, 5.0, 2000)
+    ), "pl") shouldBe Some("https://image.tmdb.org/t/p/w500/polish.jpg")
   }
 
   // Berlin was serving the Polish "Backrooms. Bez wyjścia" artwork. The picker
   // hardcoded a Polish preference, so any poster set that carried Polish artwork
   // handed it to a non-Polish deployment regardless of that deployment's language.
   it should "prefer the DEPLOYMENT's language, not Polish, on a non-Polish deployment" in {
-    thePoint {
-      TmdbResponses.bestPortraitPosterUrl(Seq(
-        TmdbClient.PosterImage("/polish.jpg", Some("pl"), 0.667, 9.0, 3000),
-        TmdbClient.PosterImage("/german.jpg", Some("de"), 0.667, 5.0, 1000)
-      ), "de") shouldBe Some("https://image.tmdb.org/t/p/w500/german.jpg")
-    }
+    TmdbResponses.bestPortraitPosterUrl(Seq(
+      TmdbClient.PosterImage("/polish.jpg", Some("pl"), 0.667, 9.0, 3000),
+      TmdbClient.PosterImage("/german.jpg", Some("de"), 0.667, 5.0, 1000)
+    ), "de") shouldBe Some("https://image.tmdb.org/t/p/w500/german.jpg")
   }
 
   it should "break ties among same-language posters by community vote, then resolution" in {
-    thePoint {
-      TmdbResponses.bestPortraitPosterUrl(Seq(
-        TmdbClient.PosterImage("/low.jpg",  Some("pl"), 0.667, 5.0, 3000),
-        TmdbClient.PosterImage("/high.jpg", Some("pl"), 0.667, 8.0, 1000)
-      ), "pl") shouldBe Some("https://image.tmdb.org/t/p/w500/high.jpg")
-    }
+    TmdbResponses.bestPortraitPosterUrl(Seq(
+      TmdbClient.PosterImage("/low.jpg",  Some("pl"), 0.667, 5.0, 3000),
+      TmdbClient.PosterImage("/high.jpg", Some("pl"), 0.667, 8.0, 1000)
+    ), "pl") shouldBe Some("https://image.tmdb.org/t/p/w500/high.jpg")
   }
 
   it should "exclude landscape/square variants and return None when nothing portrait survives" in {
-    thePoint {
-      TmdbResponses.bestPortraitPosterUrl(Seq(
-        TmdbClient.PosterImage("/wide.jpg",   Some("pl"), 1.78, 9.0, 3000),
-        TmdbClient.PosterImage("/square.jpg", Some("pl"), 1.0,  9.0, 2000)
-      ), "pl") shouldBe None
-    }
+    TmdbResponses.bestPortraitPosterUrl(Seq(
+      TmdbClient.PosterImage("/wide.jpg",   Some("pl"), 1.78, 9.0, 3000),
+      TmdbClient.PosterImage("/square.jpg", Some("pl"), 1.0,  9.0, 2000)
+    ), "pl") shouldBe None
   }
 
   it should "return None for an empty poster set" in {
-    thePoint {
-      TmdbResponses.bestPortraitPosterUrl(Seq.empty, "pl") shouldBe None
-    }
+    TmdbResponses.bestPortraitPosterUrl(Seq.empty, "pl") shouldBe None
   }
 
   "parsePosters" should "decode file_path, language, aspect, vote and width (null language → None)" in {
@@ -416,12 +361,10 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  {"file_path":"/b.jpg","iso_639_1":null,"aspect_ratio":0.69,"vote_average":3.1,"width":1500}
         |]}""".stripMargin
     val ps = TmdbResponses.posters(body)
-    thePoint {
-      ps.map(_.filePath) shouldBe Seq("/a.jpg", "/b.jpg")
-      ps.head.language   shouldBe Some("pl")
-      ps(1).language     shouldBe None
-      ps.head.voteAverage shouldBe 7.5 +- 0.001
-    }
+    ps.map(_.filePath) shouldBe Seq("/a.jpg", "/b.jpg")
+    ps.head.language   shouldBe Some("pl")
+    ps(1).language     shouldBe None
+    ps.head.voteAverage shouldBe 7.5 +- 0.001
   }
 
   "TmdbResponses.popularFirst" should "carry the Polish overview onto each SearchResult" in {
@@ -431,10 +374,8 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         |  {"id":2,"title":"b","release_date":"2024-01-01","popularity":1.0,"overview":""}
         |]}""".stripMargin
     val results = TmdbResponses.popularFirst(json)
-    thePoint {
-      results.find(_.id == TmdbId(1)).flatMap(_.overview) shouldBe Some("Polski opis filmu.")
-      results.find(_.id == TmdbId(2)).flatMap(_.overview) shouldBe None   // empty → None
-    }
+    results.find(_.id == TmdbId(1)).flatMap(_.overview) shouldBe Some("Polski opis filmu.")
+    results.find(_.id == TmdbId(2)).flatMap(_.overview) shouldBe None   // empty → None
   }
 
   // Real TMDB pl-PL data: a search for "zaproszenie" returns the 2026 Olivia
@@ -448,28 +389,20 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
     // The bug: "Zaproszenie." (the 2026 Olivia Wilde film) was excluded from the
     // exact-match set against the exhibitor's "Zaproszenie", so it could never
     // win resolution and the 2022 "Zaproszenie" was picked instead.
-    thePoint {
-      TmdbClient.isExactTitleMatch(Invite2026, "Zaproszenie") shouldBe true
-    }
+    TmdbClient.isExactTitleMatch(Invite2026, "Zaproszenie") shouldBe true
   }
 
   it should "still match case- and whitespace-insensitively (legacy behaviour)" in {
-    thePoint {
-      TmdbClient.isExactTitleMatch(Invitation2022, "  ZAPROSZENIE  ") shouldBe true
-    }
+    TmdbClient.isExactTitleMatch(Invitation2022, "  ZAPROSZENIE  ") shouldBe true
   }
 
   it should "not match a genuinely different title" in {
-    thePoint {
-      TmdbClient.isExactTitleMatch(Invite2026, "Zaproszenie na ślub") shouldBe false
-    }
+    TmdbClient.isExactTitleMatch(Invite2026, "Zaproszenie na ślub") shouldBe false
   }
 
   it should "preserve diacritics — punctuation-blind is not diacritic-blind" in {
-    thePoint {
-      TmdbClient.isExactTitleMatch(
-        TmdbClient.SearchResult(TmdbId(1), "Pokłosie", Some("Aftermath"), Some(2012), 1.0), "Poklosie") shouldBe false
-    }
+    TmdbClient.isExactTitleMatch(
+      TmdbClient.SearchResult(TmdbId(1), "Pokłosie", Some("Aftermath"), Some(2012), 1.0), "Poklosie") shouldBe false
   }
 
   /** Replays a captured payload for any URL — `crewIds` reaches the network, so the
@@ -489,10 +422,8 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
     val fetch = stubFetch(body)
     val hit   = new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).searchYearExactTop("Lalka", Some(2026))
 
-    thePoint {
-      withClue(s"fetched ${fetch.gets.lastOption.getOrElse("")}: ")(fetch.gets.lastOption.getOrElse("") should include ("/search/movie"))
-      hit shouldBe None
-    }
+    withClue(s"fetched ${fetch.gets.lastOption.getOrElse("")}: ")(fetch.gets.lastOption.getOrElse("") should include ("/search/movie"))
+    hit shouldBe None
   }
 
   it should "still resolve when only the genuine film's entry is present (control)" in {
@@ -506,11 +437,9 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
         | "popularity":2.5181,"overview":"Nowa adaptacja powieści Bolesława Prusa o tym samym tytule."}
         |]}""".stripMargin
     val fetch = stubFetch(body)
-    thePoint {
-      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).searchYearExactTop("Lalka", Some(2026)) shouldBe
-        Some(TmdbClient.SearchResult(TmdbId(1321666), "Lalka", Some("Lalka"), Some(2026), 2.5181,
-          Some("Nowa adaptacja powieści Bolesława Prusa o tym samym tytule.")))
-    }
+    new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).searchYearExactTop("Lalka", Some(2026)) shouldBe
+      Some(TmdbClient.SearchResult(TmdbId(1321666), "Lalka", Some("Lalka"), Some(2026), 2.5181,
+        Some("Nowa adaptacja powieści Bolesława Prusa o tym samym tytule.")))
   }
 
   // `crewIds` is what the whole DIRECTOR half of the mis-resolution sweep rests on:
@@ -524,22 +453,18 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
     val fetch = stubFetch(body)
     val ids   = new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).crewIds(TmdbId(365398))
 
-    thePoint {
-      withClue(s"fetched ${fetch.gets.lastOption.getOrElse("")}: ")(fetch.gets.lastOption.getOrElse("") should include ("/movie/365398/credits"))
-      // The whole crew, not only the Director: a venue crediting the film's OTHER
-      // director or someone TMDB files under a different job is why this exists.
-      ids should contain allOf (1490115, 1527343, 2619643)
-      ids should have size 3
-    }
+    withClue(s"fetched ${fetch.gets.lastOption.getOrElse("")}: ")(fetch.gets.lastOption.getOrElse("") should include ("/movie/365398/credits"))
+    // The whole crew, not only the Director: a venue crediting the film's OTHER
+    // director or someone TMDB files under a different job is why this exists.
+    ids should contain allOf (1490115, 1527343, 2619643)
+    ids should have size 3
   }
 
   // A FAILED credits read throws (TmdbClientFailedReadSpec); a 404 is TMDB answering that
   // it has no such film, which is an empty crew rather than a failure.
   it should "read a 404 as no crew, not as a failure" in {
     val fetch = new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(404, "GET", url, None))
-    thePoint {
-      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).crewIds(TmdbId(365398)) shouldBe empty
-    }
+    new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("stub"))).crewIds(TmdbId(365398)) shouldBe empty
   }
 
   /** Every TMDB film array reads its year one way. The `/find` and credits decoder took the year's
@@ -548,8 +473,6 @@ class TmdbClientSpec extends AnyFlatSpec with Matchers {
   "TmdbResponses.findMovieResults" should "leave a malformed release_date's year unknown rather than throw" in {
     val body = """{"movie_results":[{"id":7,"title":"Draft","release_date":"20xx-01-01","popularity":1.0},
                  |{"id":8,"title":"Dated","release_date":"2019-05-01","popularity":0.5}]}""".stripMargin
-    thePoint {
-      TmdbResponses.findMovieResults(body).map(r => r.id -> r.releaseYear) shouldBe Seq(7 -> None, 8 -> Some(2019))
-    }
+    TmdbResponses.findMovieResults(body).map(r => r.id -> r.releaseYear) shouldBe Seq(7 -> None, 8 -> Some(2019))
   }
 }

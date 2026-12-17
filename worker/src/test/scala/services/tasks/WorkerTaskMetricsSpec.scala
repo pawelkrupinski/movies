@@ -54,10 +54,8 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     val out = scrapePl(series)
 
     // The label is present and carries "pl" on representative counter + gauge series.
-    thePoint {
-      out should include ("""kinowo_worker_tasks_enqueued_total{country="pl",result="added",task_type="ScrapeCinema"} 1""")
-      out should include ("""kinowo_worker_tasks_started_total{country="pl",task_type="ResolveImdbId"} 1""")
-    }
+    out should include ("""kinowo_worker_tasks_enqueued_total{country="pl",result="added",task_type="ScrapeCinema"} 1""")
+    out should include ("""kinowo_worker_tasks_started_total{country="pl",task_type="ResolveImdbId"} 1""")
   }
 
   it should "keep two countries' series separate on one shared registry" in {
@@ -131,9 +129,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     val m = new services.metrics.worker.ReadModelSeriesBinder("pl", series.readModel)
     m.recordCatchUp(3)
     m.recordCatchUp(0)   // a quiet sweep adds nothing, and the series exists from boot regardless
-    thePoint {
-      scrapePl(series) should include ("""kinowo_worker_readmodel_catchup_rows_total{country="pl"} 3""")
-    }
+    scrapePl(series) should include ("""kinowo_worker_readmodel_catchup_rows_total{country="pl"} 3""")
   }
 
   it should "time a projection's write phase under its trigger, every trigger seeded from boot" in {
@@ -141,10 +137,8 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     val m = new services.metrics.worker.ReadModelSeriesBinder("pl", series.readModel)
     m.recordWriteBurst(services.readmodel.ReadModelProjectionMetrics.ProjectTrigger.Heal, 0.25)
     val out = scrapePl(series)
-    thePoint {
-      out should include ("""kinowo_worker_readmodel_write_burst_seconds_sum{country="pl",trigger="heal"} 0.25""")
-      out should include ("""kinowo_worker_readmodel_write_burst_seconds_count{country="pl",trigger="stream"} 1""")
-    }
+    out should include ("""kinowo_worker_readmodel_write_burst_seconds_sum{country="pl",trigger="heal"} 0.25""")
+    out should include ("""kinowo_worker_readmodel_write_burst_seconds_count{country="pl",trigger="stream"} 1""")
   }
 
   "WorkerTaskMetrics" should "count enqueues by type and result" in {
@@ -155,10 +149,8 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
 
     val out = scrapePl(series)
 
-    thePoint {
-      out should include ("""kinowo_worker_tasks_enqueued_total{country="pl",result="added",task_type="ScrapeCinema"} 2""")
-      out should include ("""kinowo_worker_tasks_enqueued_total{country="pl",result="deduped",task_type="ScrapeCinema"} 1""")
-    }
+    out should include ("""kinowo_worker_tasks_enqueued_total{country="pl",result="added",task_type="ScrapeCinema"} 2""")
+    out should include ("""kinowo_worker_tasks_enqueued_total{country="pl",result="deduped",task_type="ScrapeCinema"} 1""")
   }
 
   it should "count started and finished tasks, split by outcome" in {
@@ -170,11 +162,9 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
 
     val out = scrapePl(series)
 
-    thePoint {
-      out should include ("""kinowo_worker_tasks_started_total{country="pl",task_type="ResolveImdbId"} 2""")
-      out should include ("""kinowo_worker_tasks_finished_total{country="pl",outcome="done",task_type="ResolveImdbId"} 1""")
-      out should include ("""kinowo_worker_tasks_finished_total{country="pl",outcome="skipped",task_type="ResolveImdbId"} 1""")
-    }
+    out should include ("""kinowo_worker_tasks_started_total{country="pl",task_type="ResolveImdbId"} 2""")
+    out should include ("""kinowo_worker_tasks_finished_total{country="pl",outcome="done",task_type="ResolveImdbId"} 1""")
+    out should include ("""kinowo_worker_tasks_finished_total{country="pl",outcome="skipped",task_type="ResolveImdbId"} 1""")
   }
 
   it should "record handler duration ONLY for fully-worked (done) tasks" in {
@@ -185,13 +175,11 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     val out = scrapePl(series)
 
     // Only the 1.5s done observation counts — the skipped one is excluded.
-    thePoint {
-      out should include ("""kinowo_worker_task_duration_seconds_count{country="pl",task_type="EnrichDetails"} 1""")
-      out should include ("""kinowo_worker_task_duration_seconds_sum{country="pl",task_type="EnrichDetails"} 1.5""")
-      // 1.5s falls in the le=2.0 bucket but not le=1.0 (le is the last label, per convention).
-      out should include ("""kinowo_worker_task_duration_seconds_bucket{country="pl",task_type="EnrichDetails",le="2.0"} 1""")
-      out should include ("""kinowo_worker_task_duration_seconds_bucket{country="pl",task_type="EnrichDetails",le="1.0"} 0""")
-    }
+    out should include ("""kinowo_worker_task_duration_seconds_count{country="pl",task_type="EnrichDetails"} 1""")
+    out should include ("""kinowo_worker_task_duration_seconds_sum{country="pl",task_type="EnrichDetails"} 1.5""")
+    // 1.5s falls in the le=2.0 bucket but not le=1.0 (le is the last label, per convention).
+    out should include ("""kinowo_worker_task_duration_seconds_bucket{country="pl",task_type="EnrichDetails",le="2.0"} 1""")
+    out should include ("""kinowo_worker_task_duration_seconds_bucket{country="pl",task_type="EnrichDetails",le="1.0"} 0""")
   }
 
   it should "expose queue depth, per-type waiting, and oldest-waiting age from the snapshot" in {
@@ -206,14 +194,12 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
 
     val out = scrapePl(series, snapshot)
 
-    thePoint {
-      out should include ("""kinowo_worker_queue_depth{country="pl",state="waiting"} 5""")
-      out should include ("""kinowo_worker_queue_depth{country="pl",state="worked_on"} 2""")
-      out should include ("""kinowo_worker_queue_waiting_by_type{country="pl",task_type="ScrapeCinema"} 2""")
-      out should include ("""kinowo_worker_queue_oldest_waiting_age_seconds{country="pl",task_type="ScrapeCinema"} 90""")
-      // The pool is a single shared budget across countries, so pool_size is unlabelled.
-      out should include ("kinowo_worker_pool_size 4")
-    }
+    out should include ("""kinowo_worker_queue_depth{country="pl",state="waiting"} 5""")
+    out should include ("""kinowo_worker_queue_depth{country="pl",state="worked_on"} 2""")
+    out should include ("""kinowo_worker_queue_waiting_by_type{country="pl",task_type="ScrapeCinema"} 2""")
+    out should include ("""kinowo_worker_queue_oldest_waiting_age_seconds{country="pl",task_type="ScrapeCinema"} 90""")
+    // The pool is a single shared budget across countries, so pool_size is unlabelled.
+    out should include ("kinowo_worker_pool_size 4")
   }
 
   // The 2026-09-18..22 `Worker task queue head-of-line age high` episodes (UK ScrapeChunk
@@ -239,10 +225,8 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
 
     val out = scrapePl(series, snapshot)
 
-    thePoint {
-      out should include ("""kinowo_worker_queue_oldest_waiting_age_seconds{country="pl",task_type="ScrapeChunk"} 40""")
-      out should include ("""kinowo_worker_queue_oldest_waiting_age_seconds{country="pl",task_type="ResolveImdbId"} 0""")
-    }
+    out should include ("""kinowo_worker_queue_oldest_waiting_age_seconds{country="pl",task_type="ScrapeChunk"} 40""")
+    out should include ("""kinowo_worker_queue_oldest_waiting_age_seconds{country="pl",task_type="ResolveImdbId"} 0""")
   }
 
   // 2026-09-28/29: PL, UK and DE each read a RenderShareCard head of line of exactly 24h for
@@ -255,9 +239,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
       active = Seq(summary(TaskType.RenderShareCard, TaskState.Waiting, now.minusSeconds(86400 + 5),
         enqueuedAt = Some(now.minusSeconds(5)))))
 
-    thePoint {
-      scrapePl(series, snapshot) should include ("""kinowo_worker_queue_oldest_waiting_age_seconds{country="pl",task_type="RenderShareCard"} 5""")
-    }
+    scrapePl(series, snapshot) should include ("""kinowo_worker_queue_oldest_waiting_age_seconds{country="pl",task_type="RenderShareCard"} 5""")
   }
 
   // The head-of-line age leaves held-back tasks out on purpose, so a task parked far past
@@ -276,12 +258,10 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
 
     val out = scrapePl(series, snapshot)
 
-    thePoint {
-      out should include ("""kinowo_worker_queue_parked_max_seconds{country="pl",task_type="ScrapeChunk"} 1200""")
-      out should include ("""kinowo_worker_queue_parked_max_seconds{country="pl",task_type="ResolveImdbId"} 0""")
-      out should include ("""kinowo_worker_queue_parked_max_seconds{country="pl",task_type="EnrichDetails"} 0""")
-      out should include ("""kinowo_worker_queue_parked_max_seconds{country="pl",task_type="ReadVenuePage"} 0""")
-    }
+    out should include ("""kinowo_worker_queue_parked_max_seconds{country="pl",task_type="ScrapeChunk"} 1200""")
+    out should include ("""kinowo_worker_queue_parked_max_seconds{country="pl",task_type="ResolveImdbId"} 0""")
+    out should include ("""kinowo_worker_queue_parked_max_seconds{country="pl",task_type="EnrichDetails"} 0""")
+    out should include ("""kinowo_worker_queue_parked_max_seconds{country="pl",task_type="ReadVenuePage"} 0""")
   }
 
   // The waiting count includes every chunk the planner staggered with `notBefore`: a
@@ -302,11 +282,9 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
 
     val out = scrapePl(series, snapshot)
 
-    thePoint {
-      out should include ("""kinowo_worker_queue_waiting_by_type{country="pl",task_type="ScrapeChunk"} 3""")
-      out should include ("""kinowo_worker_queue_held_by_type{country="pl",task_type="ScrapeChunk"} 2""")
-      out should include ("""kinowo_worker_queue_held_by_type{country="pl",task_type="ResolveImdbId"} 0""")
-    }
+    out should include ("""kinowo_worker_queue_waiting_by_type{country="pl",task_type="ScrapeChunk"} 3""")
+    out should include ("""kinowo_worker_queue_held_by_type{country="pl",task_type="ScrapeChunk"} 2""")
+    out should include ("""kinowo_worker_queue_held_by_type{country="pl",task_type="ResolveImdbId"} 0""")
   }
 
   it should "seed every task type to 0 so the series exists from boot" in {
@@ -314,10 +292,8 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     val out = scrapePl(series)
 
     // A type that never ran still appears at 0 (no Grafana gap).
-    thePoint {
-      out should include ("""kinowo_worker_tasks_started_total{country="pl",task_type="ReadVenuePage"} 0""")
-      out should include ("""kinowo_worker_tasks_finished_total{country="pl",outcome="done",task_type="RtRating"} 0""")
-    }
+    out should include ("""kinowo_worker_tasks_started_total{country="pl",task_type="ReadVenuePage"} 0""")
+    out should include ("""kinowo_worker_tasks_finished_total{country="pl",outcome="done",task_type="RtRating"} 0""")
   }
 
   it should "observe the TMDB-resolved → first-rating-attempt delay per site, seeding all four" in {
@@ -326,13 +302,11 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
 
     val out = scrapePl(series)
 
-    thePoint {
-      out should include ("""kinowo_worker_rating_first_attempt_delay_seconds_count{country="pl",site="imdb"} 1""")
-      // Seeded so every site's series exists from boot even before its first observation.
-      out should include ("""kinowo_worker_rating_first_attempt_delay_seconds_count{country="pl",site="fw"} 0""")
-      out should include ("""kinowo_worker_rating_first_attempt_delay_seconds_count{country="pl",site="rt"} 0""")
-      out should include ("""kinowo_worker_rating_first_attempt_delay_seconds_count{country="pl",site="mc"} 0""")
-    }
+    out should include ("""kinowo_worker_rating_first_attempt_delay_seconds_count{country="pl",site="imdb"} 1""")
+    // Seeded so every site's series exists from boot even before its first observation.
+    out should include ("""kinowo_worker_rating_first_attempt_delay_seconds_count{country="pl",site="fw"} 0""")
+    out should include ("""kinowo_worker_rating_first_attempt_delay_seconds_count{country="pl",site="rt"} 0""")
+    out should include ("""kinowo_worker_rating_first_attempt_delay_seconds_count{country="pl",site="mc"} 0""")
   }
 
   // A counter series that is BORN at 1 is invisible to `increase()`/`rate()` — they need two
@@ -371,12 +345,10 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
       throw new IllegalStateException("queue unreadable"), liveness)), now.plusSeconds(60))
 
     // The render went ahead: a counter moved since the last good one shows its new value …
-    thePoint {
-      out should include ("""kinowo_worker_tasks_enqueued_total{country="pl",result="added",task_type="ScrapeCinema"} 1""")
-      // … the change-stream age kept climbing …
-      out should include ("""kinowo_worker_change_stream_last_event_age_seconds{collection="movies",country="pl"} 70.0""")
-      // … and the gauge whose read failed holds its last reading rather than claim an empty queue.
-      out should include ("""kinowo_worker_queue_depth{country="pl",state="waiting"} 5""")
-    }
+    out should include ("""kinowo_worker_tasks_enqueued_total{country="pl",result="added",task_type="ScrapeCinema"} 1""")
+    // … the change-stream age kept climbing …
+    out should include ("""kinowo_worker_change_stream_last_event_age_seconds{collection="movies",country="pl"} 70.0""")
+    // … and the gauge whose read failed holds its last reading rather than claim an empty queue.
+    out should include ("""kinowo_worker_queue_depth{country="pl",state="waiting"} 5""")
   }
 }

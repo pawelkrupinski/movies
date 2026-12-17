@@ -81,11 +81,9 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     sweeper.reconcile()
     val cards = rm.findAllMovieIds().toSet
     sweeper.pruneOrphans()
-    thePoint {
-      written.get shouldBe true
-      rm.findAllMovieIds().toSet should have size (cards.size + 1L)
-      rm.movieDeletes shouldBe empty
-    }
+    written.get shouldBe true
+    rm.findAllMovieIds().toSet should have size (cards.size + 1L)
+    rm.movieDeletes shouldBe empty
   }
 
   // THE PRUNE SWEEP HOLDS THE PROJECTION A ROW AT A TIME. Held for its whole pass, it stalled the one change-apply
@@ -226,30 +224,24 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
 
   it should "prune every unlisted venue row up to its cap" in {
     val (rm, m, _, lines) = sweepAfterSilentlyDropping(20)
-    thePoint {
-      rm.findAllScreenings() should have size 2
-      m.unlistedVenues.toSeq shouldBe Seq(20 -> false)
-      lines.map(_.takeWhile(_ != ' ')) shouldBe Seq("WARN")
-    }
+    rm.findAllScreenings() should have size 2
+    m.unlistedVenues.toSeq shouldBe Seq(20 -> false)
+    lines.map(_.takeWhile(_ != ' ')) shouldBe Seq("WARN")
   }
 
   it should "prune none of them past its cap, and say so as an error" in {
     val (rm, m, before, lines) = sweepAfterSilentlyDropping(21)
-    thePoint {
-      rm.findAllScreenings().map(_._id) should contain theSameElementsAs before
-      m.unlistedVenues.toSeq shouldBe Seq(21 -> true)
-      lines should have size 1
-      lines.head should startWith ("ERROR")
-      lines.head should include ("pruning NONE")
-    }
+    rm.findAllScreenings().map(_._id) should contain theSameElementsAs before
+    m.unlistedVenues.toSeq shouldBe Seq(21 -> true)
+    lines should have size 1
+    lines.head should startWith ("ERROR")
+    lines.head should include ("pruning NONE")
   }
 
   "the unlisted-venue cap" should "be 20, or 1% of the venue rows when that is more" in {
-    thePoint {
-      ReadModelSweeper.unlistedPruneCap(0) shouldBe 20
-      ReadModelSweeper.unlistedPruneCap(2_000) shouldBe 20
-      ReadModelSweeper.unlistedPruneCap(150_000) shouldBe 1_500
-    }
+    ReadModelSweeper.unlistedPruneCap(0) shouldBe 20
+    ReadModelSweeper.unlistedPruneCap(2_000) shouldBe 20
+    ReadModelSweeper.unlistedPruneCap(150_000) shouldBe 1_500
   }
 
   // THE SELF-HEAL FOR A SILENT CHANGE STREAM. A cursor that is open and delivering nothing
@@ -386,10 +378,8 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     failing = false
     clock.advanceSeconds(60)
     sweeper.pruneOrphans()
-    thePoint {
-      withClue("a row the catch-up failed to project must be read again: ") {
-        rm.movieUpserts.map(_.title) should contain ("Foo")
-      }
+    withClue("a row the catch-up failed to project must be read again: ") {
+      rm.movieUpserts.map(_.title) should contain ("Foo")
     }
   }
 

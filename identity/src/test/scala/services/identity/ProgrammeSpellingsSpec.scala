@@ -4,7 +4,6 @@ import models.{KinoMikro, Rialto}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
 
 /** Two programme spellings of one film, on the PRODUCTION calibration: its learned listing-listing cut is what
  *  kept them apart. PL Kino Piast's "Egon Schiele. Poza tabu | FKS" and Rialto's "Wielka Sztuka w Kinoteatrze
@@ -20,8 +19,6 @@ class ProgrammeSpellingsSpec extends AnyFlatSpec with Matchers {
     val piast  = listing(KinoMikro, "Egon Schiele. Poza tabu | FKS", runtime = Some(93))
     val rialto = listing(Rialto, "Wielka Sztuka w Kinoteatrze Rialto - Egon Schiele. Poza tabu", runtime = Some(90))
     val r = IdentityResolver.resolve(Seq(piast, rialto), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    thePoint {
-      withClue(r.decisionOf(piast.key).render)(r.decisionOf(piast.key) shouldBe theSameInstanceAs(r.decisionOf(rialto.key)))
-    }
+    withClue(r.decisionOf(piast.key).render)(r.decisionOf(piast.key) shouldBe theSameInstanceAs(r.decisionOf(rialto.key)))
   }
 }

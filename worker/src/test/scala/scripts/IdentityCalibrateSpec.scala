@@ -20,9 +20,7 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     val doomsday = Film("Vengadores: Doomsday", year = Some(2026), directors = Some(Seq("Anthony Russo", "Joe Russo")))
     val endgame  = Film("Vengadores: Endgame", year = Some(2019), directors = Some(Seq("Anthony Russo", "Joe Russo")))
     val (_, deny) = IdentityCalibrate.proposalAgreement(m(listing, doomsday), Seq(m(listing, endgame)))
-    thePoint {
-      deny should contain ("title")
-    }
+    deny should contain ("title")
   }
 
   it should "not be denied by the title when no other film of its search is named more closely" in {
@@ -30,10 +28,8 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     val listing = MeasuredListing("Niesamowite przygody skarpetek 3. Ale ko", year = Some(2026))
     val film    = Film("Niesamowite przygody skarpetek 3. Ale kosmos!", year = Some(2026))
     val (agree, deny) = IdentityCalibrate.proposalAgreement(m(listing, film), Seq(m(listing, Film("Skarpety", year = Some(2020)))))
-    thePoint {
-      deny shouldBe empty
-      agree should contain ("year")
-    }
+    deny shouldBe empty
+    agree should contain ("year")
   }
 
   "the fitted signals" should "be every measure a pair emits, but those kept out for a stated reason" in {
@@ -41,10 +37,8 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     // year of "Scary Movie (1991)" and a broadcast's season would be read and ignored.
     val lf = m(MeasuredListing("Scary Movie (1991)"), Film("Scary Movie", year = Some(1991))).keySet
     val ll = IdentityMeasures.listingListing(MeasuredListing("A"), MeasuredListing("A"), IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared).keySet
-    thePoint {
-      IdentityCalibrate.LfSignals.toSet ++ IdentityCalibrate.Unweighted.keySet shouldBe lf
-      IdentityCalibrate.LlSignals.toSet ++ IdentityCalibrate.Unweighted.keySet.intersect(ll) shouldBe ll
-    }
+    IdentityCalibrate.LfSignals.toSet ++ IdentityCalibrate.Unweighted.keySet shouldBe lf
+    IdentityCalibrate.LlSignals.toSet ++ IdentityCalibrate.Unweighted.keySet.intersect(ll) shouldBe ll
   }
 
   /** `same` same-film and `different` different-film units measuring `title` as `category`. */
@@ -59,32 +53,26 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     // so alone they weighed below a mere shared word and even below no shared word at all.
     val rows = units("exact", 300, 60) ++ units("decorated", 2, 110) ++ units("overlap", 4, 93) ++ units("none", 1, 25)
     val w = IdentityCalibrate.fitSignal("title", rows, _ => Set.empty).weights.categories
-    thePoint {
-      w("decorated") should be >= w("overlap")
-      w("overlap") should be >= w("none")
-      w("exact") should be > w("decorated")
-    }
+    w("decorated") should be >= w("overlap")
+    w("overlap") should be >= w("none")
+    w("exact") should be > w("decorated")
   }
 
   it should "pool only the categories that violate the order, from their summed counts" in {
     val rows = units("exact", 300, 60) ++ units("decorated", 2, 110) ++ units("overlap", 4, 93) ++ units("none", 1, 25)
     val t = IdentityCalibrate.fitSignal("title", rows, _ => Set.empty)
     val pooled = IdentityCalibrate.llr(2 + 4 + 1, 110 + 93 + 25, t.positives, t.negatives, 4)
-    thePoint {
-      t.weights.categories("decorated") shouldBe pooled +- 1e-9
-      t.weights.categories("none") shouldBe pooled +- 1e-9
-      t.weights.categories("exact") shouldBe IdentityCalibrate.llr(300, 60, t.positives, t.negatives, 4) +- 1e-9
-      t.weights.counts("decorated") shouldBe Seq(2, 110) // the table still reports each category's own counts
-    }
+    t.weights.categories("decorated") shouldBe pooled +- 1e-9
+    t.weights.categories("none") shouldBe pooled +- 1e-9
+    t.weights.categories("exact") shouldBe IdentityCalibrate.llr(300, 60, t.positives, t.negatives, 4) +- 1e-9
+    t.weights.counts("decorated") shouldBe Seq(2, 110) // the table still reports each category's own counts
   }
 
   it should "keep a fit that already respects the order untouched" in {
     val rows = units("decorated", 20, 10) ++ units("overlap", 5, 50) ++ units("none", 1, 40)
     val t = IdentityCalibrate.fitSignal("title", rows, _ => Set.empty)
-    thePoint {
-      t.weights.categories("decorated") shouldBe IdentityCalibrate.llr(20, 10, t.positives, t.negatives, 3) +- 1e-9
-      t.weights.categories("overlap") shouldBe IdentityCalibrate.llr(5, 50, t.positives, t.negatives, 3) +- 1e-9
-    }
+    t.weights.categories("decorated") shouldBe IdentityCalibrate.llr(20, 10, t.positives, t.negatives, 3) +- 1e-9
+    t.weights.categories("overlap") shouldBe IdentityCalibrate.llr(5, 50, t.positives, t.negatives, 3) +- 1e-9
   }
 
   private def numbers(signal: String, value: Double, same: Int, different: Int): Seq[IdentityCalibrate.Row] =
@@ -101,11 +89,9 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
       numbers("venues.corroborating", 154, 0, 4) ++ numbers("venues.corroborating", 170, 9, 0)
     val t = IdentityCalibrate.fitSignal("venues.corroborating", rows, _ => Set.empty)
     val ws = t.weights.bins.map(_.weight)
-    thePoint {
-      withClue(t.weights.bins.mkString("\n")) {
-        ws.sliding(2).foreach { case Seq(a, b) => b should be >= a; case _ => }
-        t.weights.weight(Some(Measure.Number(153))) should be >= t.weights.weight(Some(Measure.Number(108)))
-      }
+    withClue(t.weights.bins.mkString("\n")) {
+      ws.sliding(2).foreach { case Seq(a, b) => b should be >= a; case _ => }
+      t.weights.weight(Some(Measure.Number(153))) should be >= t.weights.weight(Some(Measure.Number(108)))
     }
   }
 
@@ -115,22 +101,20 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     val shipped = services.identity.IdentityCalibration.resolver
     val refit   = IdentityCalibrate.monotoneOnly(shipped)
     val venues  = refit.scopes(IdentityMeasures.ListingFilm).signals("venues.corroborating")
-    thePoint {
-      withClue(venues.bins.mkString("\n")) {
-        venues.bins.map(_.weight).sliding(2).foreach { case Seq(a, b) => b should be >= a; case _ => }
-        venues.weight(Some(Measure.Number(153))) should be >= venues.weight(Some(Measure.Number(108)))
-      }
-      // Every other signal, and every other scope, is the shipped one.
-      refit.scopes.foreach { case (scope, model) =>
-        model.signals.foreach { case (signal, weights) =>
-          if (!(scope == IdentityMeasures.ListingFilm && IdentityMeasures.NumericDirection.contains(signal)))
-            weights shouldBe shipped.scopes(scope).signals(signal)
-        }
-      }
-      refit.version shouldBe shipped.version.stripSuffix(IdentityCalibrate.MonotoneSuffix) + IdentityCalibrate.MonotoneSuffix
-      // Refitting again changes nothing: the transform is idempotent.
-      IdentityCalibrate.monotoneOnly(refit) shouldBe refit
+    withClue(venues.bins.mkString("\n")) {
+      venues.bins.map(_.weight).sliding(2).foreach { case Seq(a, b) => b should be >= a; case _ => }
+      venues.weight(Some(Measure.Number(153))) should be >= venues.weight(Some(Measure.Number(108)))
     }
+    // Every other signal, and every other scope, is the shipped one.
+    refit.scopes.foreach { case (scope, model) =>
+      model.signals.foreach { case (signal, weights) =>
+        if (!(scope == IdentityMeasures.ListingFilm && IdentityMeasures.NumericDirection.contains(signal)))
+          weights shouldBe shipped.scopes(scope).signals(signal)
+      }
+    }
+    refit.version shouldBe shipped.version.stripSuffix(IdentityCalibrate.MonotoneSuffix) + IdentityCalibrate.MonotoneSuffix
+    // Refitting again changes nothing: the transform is idempotent.
+    IdentityCalibrate.monotoneOnly(refit) shouldBe refit
   }
 
   it should "never weigh a lower search rank above a higher one, nor a longer runtime gap above a shorter" in {
@@ -153,14 +137,12 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
       numbers("runtime.delta", -40, 3, 60) ++ numbers("runtime.delta", -20, 2, 200) ++ numbers("runtime.delta", 0, 800, 40) ++
         numbers("runtime.delta", 20, 30, 120) ++ numbers("runtime.delta", 40, 2, 300), _ => Set.empty).weights
     def w(x: Double) = t.weight(Some(Measure.Number(x)))
-    thePoint {
-      withClue(t.bins.mkString("\n")) {
-        w(-40) should be <= w(-20)
-        w(-20) should be < w(0)
-        w(20) should be < w(0)
-        w(40) should be < w(20)
-        w(20) should be > w(-20)
-      }
+    withClue(t.bins.mkString("\n")) {
+      w(-40) should be <= w(-20)
+      w(-20) should be < w(0)
+      w(20) should be < w(0)
+      w(40) should be < w(20)
+      w(20) should be > w(-20)
     }
   }
 
@@ -169,11 +151,9 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     val ws = IdentityCalibrate.fitSignal("year.delta",
       numbers("year.delta", -5, 2, 200) ++ numbers("year.delta", 0, 900, 50) ++ numbers("year.delta", 5, 3, 200), _ => Set.empty)
       .weights.bins.map(_.weight)
-    thePoint {
-      ws should have size 3
-      ws(1) should be > ws(0)
-      ws(1) should be > ws(2)
-    }
+    ws should have size 3
+    ws(1) should be > ws(0)
+    ws(1) should be > ws(2)
   }
 
   "a cannot-link on a signed measure" should "be searched on each side of 0 at its own distance" in {
@@ -181,11 +161,9 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     def rows(value: Double, same: Int, different: Int) = numbers("runtime.delta", value, same, different)
     val all = rows(0, 200, 50) ++ rows(40, 20, 10) ++ rows(-40, 0, 300)
     val rules = IdentityCalibrate.deriveRules("listing-film", all, Nil, Seq("runtime.delta"), None).map(_._1)
-    thePoint {
-      rules should contain(Seq(IdentityCalibrate.Atom("runtime.delta", atMost = Some(-40))))
-      rules.flatten.filter(_.atLeast.isDefined) shouldBe empty
-      IdentityCalibrate.Atom("runtime.delta", atMost = Some(-40)).render shouldBe "runtime.delta <= -40"
-    }
+    rules should contain(Seq(IdentityCalibrate.Atom("runtime.delta", atMost = Some(-40))))
+    rules.flatten.filter(_.atLeast.isDefined) shouldBe empty
+    IdentityCalibrate.Atom("runtime.delta", atMost = Some(-40)).render shouldBe "runtime.delta <= -40"
   }
 
   "a cannot-link on the runtime gap" should "read its size, and never veto a runtime the agreement counts as the film's" in {
@@ -194,8 +172,6 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     def rows(value: Double, same: Int, different: Int) = numbers("runtime.delta", value, same, different)
     val all = rows(0, 200, 20) ++ rows(-3, 0, 300) ++ rows(3, 0, 300) ++ rows(-40, 0, 300) ++ rows(40, 0, 300)
     val rules = IdentityCalibrate.deriveRules("listing-film", all, Nil, Seq(IdentityMeasures.RuntimeGap), None).map(_._1)
-    thePoint {
-      rules shouldBe Seq(Seq(IdentityCalibrate.Atom(IdentityMeasures.RuntimeGap, atLeast = Some(40))))
-    }
+    rules shouldBe Seq(Seq(IdentityCalibrate.Atom(IdentityMeasures.RuntimeGap, atLeast = Some(40))))
   }
 }

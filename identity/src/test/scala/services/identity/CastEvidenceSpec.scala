@@ -25,43 +25,35 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
 
   "a venue's text" should "name the 2026 'Lalka' by three of its cast, and not Has's — whose Tadeusz Kondrat shares only a surname" in {
     val venue = VenueNames.of(Seq(ckLublin))
-    thePoint {
-      CastEvidence.tieBreak(venue, Seq(1321666 -> Some(doll2026), 81315 -> Some(doll1968))) shouldBe
-        Some(1321666 -> Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat"))
-    }
+    CastEvidence.tieBreak(venue, Seq(1321666 -> Some(doll2026), 81315 -> Some(doll1968))) shouldBe
+      Some(1321666 -> Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat"))
   }
 
   it should "match whole names across case and accents, never a surname alone" in {
     val venue = VenueNames.of(Seq("W rolach głównych: MARCIN DOROCINSKI oraz kamila urzędowska, a także Kondrat."))
-    thePoint {
-      venue.names("Marcin Dorociński") shouldBe true
-      // a run of lower-case words is prose, not a name, in a synopsis
-      venue.names("Kamila Urzędowska") shouldBe false
-      venue.names("Marek Kondrat") shouldBe false
-      venue.names("Kondrat") shouldBe false
-      // a venue's cast field holds names, whatever their case
-      VenueNames.of(Nil, cast = Seq("kamila urzędowska")).names("Kamila Urzędowska") shouldBe true
-    }
+    venue.names("Marcin Dorociński") shouldBe true
+    // a run of lower-case words is prose, not a name, in a synopsis
+    venue.names("Kamila Urzędowska") shouldBe false
+    venue.names("Marek Kondrat") shouldBe false
+    venue.names("Kondrat") shouldBe false
+    // a venue's cast field holds names, whatever their case
+    VenueNames.of(Nil, cast = Seq("kamila urzędowska")).names("Kamila Urzędowska") shouldBe true
   }
 
   it should "not join two names a comma or a bracket keeps apart into a third" in {
     val venue = VenueNames.of(Seq("Kalina Jędrusik (Maria Dębska) zachwyca"))
-    thePoint {
-      venue.names("Kalina Jędrusik") shouldBe true
-      venue.names("Jędrusik Maria") shouldBe false
-      VenueNames.of(Seq("Kondrat, Marcin Dorociński")).names("Kondrat Marcin") shouldBe false
-    }
+    venue.names("Kalina Jędrusik") shouldBe true
+    venue.names("Jędrusik Maria") shouldBe false
+    VenueNames.of(Seq("Kondrat, Marcin Dorociński")).names("Kondrat Marcin") shouldBe false
   }
 
   it should "carry a name's hyphened part in lower case: 'Na Hong-jin', 'Bong Joon-ho'" in {
     // ES "Hope" (2026-11-02): a synopsis naming Na Hong-jin read the run as "Na Hong" and named nobody
     val venue = VenueNames.of(Seq("Lo nuevo de Na Hong-jin, tras Bong Joon-ho y otros."))
-    thePoint {
-      venue.names("Na Hong-jin") shouldBe true
-      venue.names("Bong Joon-ho") shouldBe true
-      // prose after a hyphen outside a run of capitals stays prose
-      VenueNames.of(Seq("una historia anti-bélica de amor")).isEmpty shouldBe true
-    }
+    venue.names("Na Hong-jin") shouldBe true
+    venue.names("Bong Joon-ho") shouldBe true
+    // prose after a hyphen outside a run of capitals stays prose
+    VenueNames.of(Seq("una historia anti-bélica de amor")).isEmpty shouldBe true
   }
 
   "one name of a candidate's cast" should "break no tie: US 'MetOpera: Medea (2022–23)' names Radvanovsky, who sings another production's Medea" in {
@@ -71,31 +63,23 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
       "rarely performed masterpiece is tenor Matthew Polenzani as Medea’s Argonaut husband, Giasone; soprano Janai Brugger as her rival."),
       cast = Seq("Matthew Polenzani", "Sondra Radvanovsky", "Ekaterina Gubanova", "Michele Pertusi", "Janai Brugger"))
     val naples = Seq("Sondra Radvanovsky", "Francesco Demuro", "Giorgi Manoshvili", "Désirée Giove", "Anita Rachvelishvili")
-    thePoint {
-      CastEvidence.tieBreak(venue, Seq(1601989 -> Some(naples), 1737985 -> Some(Nil))) shouldBe None
-    }
+    CastEvidence.tieBreak(venue, Seq(1601989 -> Some(naples), 1737985 -> Some(Nil))) shouldBe None
   }
 
   "a double bill naming two films' casts" should "take neither" in {
     val venue = VenueNames.of(Seq("Dwie „Lalki” jednego wieczoru: Mariusz Dmochowski i Beata Tyszkiewicz u Hasa, " +
       "Marcin Dorociński i Kamila Urzędowska u Kawalskiego."))
-    thePoint {
-      CastEvidence.tieBreak(venue, Seq(1321666 -> Some(doll2026), 81315 -> Some(doll1968))) shouldBe None
-    }
+    CastEvidence.tieBreak(venue, Seq(1321666 -> Some(doll2026), 81315 -> Some(doll1968))) shouldBe None
   }
 
   "the tie-break" should "prefer the namesake whose cast the text names twice, a rival named once standing in no way" in {
     val venue = VenueNames.of(Seq(ckLublin + " Jak niegdyś Tadeusz Fijewski."))
-    thePoint {
-      CastEvidence.tieBreak(venue, Seq(1321666 -> Some(doll2026), 81315 -> Some(doll1968))) shouldBe
-        Some(1321666 -> Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat"))
-    }
+    CastEvidence.tieBreak(venue, Seq(1321666 -> Some(doll2026), 81315 -> Some(doll1968))) shouldBe
+      Some(1321666 -> Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat"))
   }
 
   it should "take no lone candidate: there is no tie to break" in {
-    thePoint {
-      CastEvidence.tieBreak(VenueNames.of(Seq(ckLublin)), Seq(1321666 -> Some(doll2026))) shouldBe None
-    }
+    CastEvidence.tieBreak(VenueNames.of(Seq(ckLublin)), Seq(1321666 -> Some(doll2026))) shouldBe None
   }
 
   it should "break no tie a rival of unknown cast is in, nor one two namesakes' casts are both named in" in {
@@ -107,10 +91,8 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "no venue text" should "name nothing" in {
-    thePoint {
-      VenueNames.of(Nil).isEmpty shouldBe true
-      CastEvidence.tieBreak(VenueNames.None, Seq(1321666 -> Some(doll2026))) shouldBe None
-    }
+    VenueNames.of(Nil).isEmpty shouldBe true
+    CastEvidence.tieBreak(VenueNames.None, Seq(1321666 -> Some(doll2026))) shouldBe None
   }
 
   // A corpus holds a listing per film and venue (worker-us: ~100k): what each holds of its text is a handful of hashes,
@@ -137,13 +119,11 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
 
   "venue names" should "be held as a few hashes, the same for the same text" in {
     val venue = VenueNames.of(Seq(ckLublin))
-    thePoint {
-      venue shouldBe VenueNames.of(Seq(ckLublin))
-      venue.## shouldBe VenueNames.of(Seq(ckLublin)).##
-      (venue ++ VenueNames.of(Nil, cast = Seq("Maria Dębska"))).names("Maria Dębska") shouldBe true
-      // only the runs of capitalised words: the names, "Lalka", "Bolesława Prusa" — not every pair of the prose
-      venue.size should be <= 8
-    }
+    venue shouldBe VenueNames.of(Seq(ckLublin))
+    venue.## shouldBe VenueNames.of(Seq(ckLublin)).##
+    (venue ++ VenueNames.of(Nil, cast = Seq("Maria Dębska"))).names("Maria Dębska") shouldBe true
+    // only the runs of capitalised words: the names, "Lalka", "Bolesława Prusa" — not every pair of the prose
+    venue.size should be <= 8
   }
 
   // MSI cuts a long description at ~300 characters and the page keeps none of it: the cut text still names the cast.
@@ -151,9 +131,7 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     val cm = models.CinemaMovie(models.Movie("Lalka"), models.KinoMuza, None, None, None, Nil, Nil, Nil,
       synopsisExcerpt = Some("Marcin Dorociński, Kamila Urzędowska i Marek Kondrat w ekranizacji powieści Bolesława Prusa"))
     val listing = Listing.of(models.KinoMuza, cm, services.movies.SingleCountryNormalizer.titleNormalizer)
-    thePoint {
-      listing.names.names("Kamila Urzędowska") shouldBe true
-    }
+    listing.names.names("Kamila Urzędowska") shouldBe true
   }
 
   // ── the MISMATCH: the venue's own cast FIELD naming none of a film's cast ──
@@ -170,74 +148,56 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
   private val kawalski2026 = film(doll2026, 2026, "Maciej Kawalski")
 
   "the mismatch" should "rule Has's 1968 'Lalka' out where the venue's cast field lists the 2026 film's, and not the 2026 film" in {
-    thePoint {
-      CastEvidence.mismatch(Seq(lalkaAt(helios)), has1968, Some("pl"), castIsTheFilms = true) shouldBe defined
-      CastEvidence.mismatch(Seq(lalkaAt(helios)), kawalski2026, Some("pl"), castIsTheFilms = true) shouldBe None
-    }
+    CastEvidence.mismatch(Seq(lalkaAt(helios)), has1968, Some("pl"), castIsTheFilms = true) shouldBe defined
+    CastEvidence.mismatch(Seq(lalkaAt(helios)), kawalski2026, Some("pl"), castIsTheFilms = true) shouldBe None
   }
 
   it should "stand down where a fact the venue states agrees with the film (its director, its year)" in {
-    thePoint {
-      CastEvidence.mismatch(Seq(lalkaAt(helios, director = Some("Wojciech Has"))), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
-      CastEvidence.mismatch(Seq(lalkaAt(helios).copy(year = Some(1968))), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
-    }
+    CastEvidence.mismatch(Seq(lalkaAt(helios, director = Some("Wojciech Has"))), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
+    CastEvidence.mismatch(Seq(lalkaAt(helios).copy(year = Some(1968))), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
   }
 
   it should "read no film of another language than the venue's: a dub's field lists its voices (UK 'Arrietty': Saoirse Ronan, Tom Holland)" in {
     val arrietty = Film("Arrietty", year = Some(2010), originalLanguage = Some("ja"),
       cast = FilmCast.of(Seq("Mirai Shida", "Ryunosuke Kamiki", "Tomokazu Miura")))
-    thePoint {
-      CastEvidence.mismatch(Seq(lalkaAt(Seq("Saoirse Ronan, Tom Holland, Olivia Colman"), title = "Arrietty")), arrietty, Some("en"), castIsTheFilms = true) shouldBe None
-    }
+    CastEvidence.mismatch(Seq(lalkaAt(Seq("Saoirse Ronan, Tom Holland, Olivia Colman"), title = "Arrietty")), arrietty, Some("en"), castIsTheFilms = true) shouldBe None
   }
 
   it should "read nothing beside a stage relay, nor where no listing lists a cast field" in {
     val relay = lalkaAt(Seq("Paul Marque, Sae Eun Park, Francesco Mura"), title = "Balet z Opery Paryskiej 2026-2027: Romeo i Julia")
-    thePoint {
-      CastEvidence.castIsTheFilms(Seq(relay)) shouldBe false
-      CastEvidence.castIsTheFilms(Seq(lalkaAt(helios))) shouldBe true
-      CastEvidence.mismatch(Seq(FilmTable.listing(models.Multikino, "Lalka")), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
-    }
+    CastEvidence.castIsTheFilms(Seq(relay)) shouldBe false
+    CastEvidence.castIsTheFilms(Seq(lalkaAt(helios))) shouldBe true
+    CastEvidence.mismatch(Seq(FilmTable.listing(models.Multikino, "Lalka")), has1968, Some("pl"), castIsTheFilms = true) shouldBe None
   }
 
   it should "be told once per evidence node, as every scope and cluster holding the node asks it: the node's listings' own verdict" in {
     val relay = lalkaAt(Seq("Paul Marque, Sae Eun Park, Francesco Mura"), title = "Balet z Opery Paryskiej 2026-2027: Romeo i Julia")
     def node(listings: Listing*) = new EvidenceNode(Evidence.of(listings.head, None, TitleDecorations.None), listings)
-    thePoint {
-      node(lalkaAt(helios)).castIsTheFilms shouldBe true
-      node(lalkaAt(helios), relay).castIsTheFilms shouldBe false
-      node(relay).castIsTheFilms shouldBe CastEvidence.castIsTheFilms(Seq(relay))
-    }
+    node(lalkaAt(helios)).castIsTheFilms shouldBe true
+    node(lalkaAt(helios), relay).castIsTheFilms shouldBe false
+    node(relay).castIsTheFilms shouldBe CastEvidence.castIsTheFilms(Seq(relay))
   }
 
   "a listed cast" should "name a name whatever order its words come in (UK 'Raise the Red Lantern': 'Li Gong' is TMDB's 'Gong Li')" in {
-    thePoint {
-      FilmCast.of(Seq("Gong Li", "He Saifei")).get.namedBy(ListedCast.of(Seq("Li Gong | Saifei He"))) shouldBe 2
-    }
+    FilmCast.of(Seq("Gong Li", "He Saifei")).get.namedBy(ListedCast.of(Seq("Li Gong | Saifei He"))) shouldBe 2
   }
 
   it should "be no evidence with fewer than two names, or beside a one-word entry: a mononymous star or a role (UK 'Jailer': Rajinikanth)" in {
-    thePoint {
-      ListedCast.of(Seq("Marcin Dorociński")) shouldBe ListedCast.None
-      ListedCast.of(Seq("Jackie Shroff | Vinayakan | Rajinikanth | Mohanlal")) shouldBe ListedCast.None
-      ListedCast.of(Seq("Paul Marque (Romeo), Sae Eun Park (Julia)")) shouldBe ListedCast.None
-    }
+    ListedCast.of(Seq("Marcin Dorociński")) shouldBe ListedCast.None
+    ListedCast.of(Seq("Jackie Shroff | Vinayakan | Rajinikanth | Mohanlal")) shouldBe ListedCast.None
+    ListedCast.of(Seq("Paul Marque (Romeo), Sae Eun Park (Julia)")) shouldBe ListedCast.None
   }
 
   "a film's cast" should "be no evidence in other letters than a venue's, nor for an animated film or a documentary" in {
-    thePoint {
-      FilmCast.of(Seq("Γιάννης Κοκιασμένος", "Μαρία Διακοπαναγιώτου", "Αργύρης Πανταζάρας")) shouldBe None
-      FilmCast.of(doll2026) shouldBe defined
-    }
+    FilmCast.of(Seq("Γιάννης Κοκιασμένος", "Μαρία Διακοπαναγιώτου", "Αργύρης Πανταζάρας")) shouldBe None
+    FilmCast.of(doll2026) shouldBe defined
   }
 
   it should "be held in ONE array, a record per candidate film: a ten-name cast as the cast and one int array of 20" in {
     val tenNames = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1))).get
     // the expected shape laid out by JOL on this JVM, whatever its oops and alignment (112 bytes with compressed oops)
-    thePoint {
-      Footprint.of(tenNames).totalSize() shouldBe
-        org.openjdk.jol.info.ClassLayout.parseClass(classOf[FilmCast]).instanceSize() + Footprint.of(new Array[Int](20)).totalSize()
-    }
+    Footprint.of(tenNames).totalSize() shouldBe
+      org.openjdk.jol.info.ClassLayout.parseClass(classOf[FilmCast]).instanceSize() + Footprint.of(new Array[Int](20)).totalSize()
   }
 
   it should "count the names a listing names, and hash, walking its array: no collection per call" in {
@@ -245,34 +205,26 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     val listed = ListedCast.ofHashes(Seq(101, 102, 501, 502))
     var sink   = 0
     val bytes  = tools.costs.AllocationMeter.once { var call = 0; while (call < 2000) { sink += cast.namedBy(listed) + cast.hashCode; call += 1 } }
-    thePoint {
-      sink should not be 0
-      bytes / 2000 should be < 16L
-    }
+    sink should not be 0
+    bytes / 2000 should be < 16L
   }
 
   it should "give back the pairs it was given, name by name, and keep the hash an array per name had" in {
     val pairs = Seq(Seq(3, 7), Seq(5), Seq(1, 2, 9))
     val cast  = FilmCast.ofPairs(pairs).get
-    thePoint {
-      cast.pairs shouldBe pairs
-      cast shouldBe FilmCast.ofPairs(pairs).get
-      cast.hashCode shouldBe java.util.Arrays.deepHashCode(pairs.map(_.toArray).toArray[AnyRef])
-      cast.namedBy(ListedCast.ofHashes(Seq(3, 5, 7, 9))) shouldBe 2
-    }
+    cast.pairs shouldBe pairs
+    cast shouldBe FilmCast.ofPairs(pairs).get
+    cast.hashCode shouldBe java.util.Arrays.deepHashCode(pairs.map(_.toArray).toArray[AnyRef])
+    cast.namedBy(ListedCast.ofHashes(Seq(3, 5, 7, 9))) shouldBe 2
   }
 
   "the mismatch" should "stand down for an animated film or a documentary (TMDB genres 16, 99): a dub's voices, a documentary's contributors" in {
-    thePoint {
-      for (genre <- CastEvidence.VoiceOrContributorGenres)
-        CastEvidence.mismatch(Seq(lalkaAt(helios)), film(doll1968, 1968, "Wojciech Has", genres = Drama | Film.genreBitsOf(Seq(genre))),
-          Some("pl"), castIsTheFilms = true) shouldBe None
-    }
+    for (genre <- CastEvidence.VoiceOrContributorGenres)
+      CastEvidence.mismatch(Seq(lalkaAt(helios)), film(doll1968, 1968, "Wojciech Has", genres = Drama | Film.genreBitsOf(Seq(genre))),
+        Some("pl"), castIsTheFilms = true) shouldBe None
   }
 
   it should "stand down for a record whose genres are not known: one filed before records kept them may be a dub's" in {
-    thePoint {
-      CastEvidence.mismatch(Seq(lalkaAt(helios)), film(doll1968, 1968, "Wojciech Has", genres = 0), Some("pl"), castIsTheFilms = true) shouldBe None
-    }
+    CastEvidence.mismatch(Seq(lalkaAt(helios)), film(doll1968, 1968, "Wojciech Has", genres = 0), Some("pl"), castIsTheFilms = true) shouldBe None
   }
 }

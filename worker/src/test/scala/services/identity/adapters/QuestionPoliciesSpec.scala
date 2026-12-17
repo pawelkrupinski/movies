@@ -24,9 +24,7 @@ import tools.ThePoint.thePoint
 class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
 
   "QuestionPolicies" should "hold a policy for every kind of question" in {
-    thePoint {
-      QuestionPolicies.table.keySet shouldBe QuestionKind.values.toSet
-    }
+    QuestionPolicies.table.keySet shouldBe QuestionKind.values.toSet
   }
 
   it should "hold today's stores, renewals, non-answer memory and sweeps" in {
@@ -61,9 +59,7 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
       QuestionKind.CatalogueId -> QuestionPolicies.Policy("identity_family_answers",
         Seq(Renewal.After(365.days, "mapped to a film"), Renewal.After(30.days, "mapped to none")), failure, Sweep.Fetched(400.days))
     )
-    thePoint {
-      QuestionKind.values.foreach(kind => (kind -> QuestionPolicies.of(kind)) shouldBe (kind -> expected(kind)))
-    }
+    QuestionKind.values.foreach(kind => (kind -> QuestionPolicies.of(kind)) shouldBe (kind -> expected(kind)))
   }
 
   // C3: the table decides. Before it only described constants the stores, refreshers, memory and sweep kept for
@@ -103,17 +99,15 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
   }
 
   "Question" should "name each kind the way its store ages it" in {
-    thePoint {
-      Question.Candidate(CandidateQuery.Title("Lalka")).kind shouldBe QuestionKind.Title
-      Question.Candidate(CandidateQuery.TitleCredit("Es (Ulrich Schamoni)")).kind shouldBe QuestionKind.TitleCredit
-      Question.Family(VoterFamily.Imdb, "title|Lalka").kind shouldBe QuestionKind.FamilySearch
-      Question.Family(VoterFamily.Wiki, "director|Wojciech Has").kind shouldBe QuestionKind.FamilySearch
-      Question.Family(VoterFamily.Filmweb, "record|123").kind shouldBe QuestionKind.FamilyRecord
-      Question.Family(VoterFamily.Filmweb, "showing|kino-muranow").kind shouldBe QuestionKind.FamilyShowing
-      Question.Poster(PosterQuestion.Venue("https://example.org/p.jpg")).kind shouldBe QuestionKind.Poster
-      Question.Catalogue(CatalogueQuestion.Page("https://example.org/film")).kind shouldBe QuestionKind.CataloguePage
-      Question.Catalogue(CatalogueQuestion.Id(CatalogueId("letterboxd", "lalka"))).kind shouldBe QuestionKind.CatalogueId
-    }
+    Question.Candidate(CandidateQuery.Title("Lalka")).kind shouldBe QuestionKind.Title
+    Question.Candidate(CandidateQuery.TitleCredit("Es (Ulrich Schamoni)")).kind shouldBe QuestionKind.TitleCredit
+    Question.Family(VoterFamily.Imdb, "title|Lalka").kind shouldBe QuestionKind.FamilySearch
+    Question.Family(VoterFamily.Wiki, "director|Wojciech Has").kind shouldBe QuestionKind.FamilySearch
+    Question.Family(VoterFamily.Filmweb, "record|123").kind shouldBe QuestionKind.FamilyRecord
+    Question.Family(VoterFamily.Filmweb, "showing|kino-muranow").kind shouldBe QuestionKind.FamilyShowing
+    Question.Poster(PosterQuestion.Venue("https://example.org/p.jpg")).kind shouldBe QuestionKind.Poster
+    Question.Catalogue(CatalogueQuestion.Page("https://example.org/film")).kind shouldBe QuestionKind.CataloguePage
+    Question.Catalogue(CatalogueQuestion.Id(CatalogueId("letterboxd", "lalka"))).kind shouldBe QuestionKind.CatalogueId
   }
 
   it should "hand the agreement's open questions to the queue as the tasks a deployed worker reads: their types, keys and payloads" in {
@@ -158,9 +152,7 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
   it should "name the model's gaps a change of answers names" in {
     val listing = ListingKey.Native("kino-muranow", "42", "Lalka")
     val gaps    = Question.ofAnswersChanged(AnswersChanged(Set(CandidateQuery.Title("Lalka")), Set(TmdbId(7)), Set(listing)))
-    thePoint {
-      gaps shouldBe Set(Question.Candidate(CandidateQuery.Title("Lalka")), Question.FilmRecord(TmdbId(7)), Question.VenuePage(listing))
-      gaps.map(_.kind.system) shouldBe Set(QuestionSystem.Model)
-    }
+    gaps shouldBe Set(Question.Candidate(CandidateQuery.Title("Lalka")), Question.FilmRecord(TmdbId(7)), Question.VenuePage(listing))
+    gaps.map(_.kind.system) shouldBe Set(QuestionSystem.Model)
   }
 }

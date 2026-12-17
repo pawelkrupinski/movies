@@ -65,14 +65,12 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
     val liveScreenings = screenings.rowIdsChecked().required.filterNot(RetiredVenueRows.venueOf(_) == Retired)
     val liveSlots      = slots.rowIdsChecked().required.filterNot(RetiredVenueRows.venueOf(_) == Retired)
 
-    thePoint {
-      sweep(Some(screenings), Some(slots), roster) shouldBe
-        RetiredVenueRows(screenings = 2, slots = 3, venues = Map(Retired -> 5L))
+    sweep(Some(screenings), Some(slots), roster) shouldBe
+      RetiredVenueRows(screenings = 2, slots = 3, venues = Map(Retired -> 5L))
 
-      screenings.rowIdsChecked() shouldBe tools.ReadOutcome.Answered(liveScreenings)
-      slots.rowIdsChecked()      shouldBe tools.ReadOutcome.Answered(liveSlots)
-      venuesOf(slots) should contain allOf (KinoEtiuda.displayName, CinemaCityChain.displayName, Tmdb.displayName)
-    }
+    screenings.rowIdsChecked() shouldBe tools.ReadOutcome.Answered(liveScreenings)
+    slots.rowIdsChecked()      shouldBe tools.ReadOutcome.Answered(liveSlots)
+    venuesOf(slots) should contain allOf (KinoEtiuda.displayName, CinemaCityChain.displayName, Tmdb.displayName)
   }
 
   it should "leave a retired venue's row alone while it is younger than the grace period" in {
@@ -82,12 +80,10 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
     clock.setTo(later.minusSeconds(3600))   // written an hour before the sweep
     seed(screenings, slots, "fresh|2026", s"$Retired${CinemaShowing.Separator}fresh")
     afterwards(clock.setTo(T0)) {
-      thePoint {
-        sweep(Some(screenings), Some(slots), roster) shouldBe
-          RetiredVenueRows(screenings = 2, slots = 3, venues = Map(Retired -> 5L))
-        screenings.findForFilm(FilmId("fresh|2026")) should not be empty
-        slots.findForFilm(FilmId("fresh|2026"))      should not be empty
-      }
+      sweep(Some(screenings), Some(slots), roster) shouldBe
+        RetiredVenueRows(screenings = 2, slots = 3, venues = Map(Retired -> 5L))
+      screenings.findForFilm(FilmId("fresh|2026")) should not be empty
+      slots.findForFilm(FilmId("fresh|2026"))      should not be empty
     }
   }
 
@@ -100,40 +96,32 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
     clock.setTo(later.minusSeconds(3600))   // only the screenings twin is rewritten recently
     screenings.upsertSlot(FilmId("other|2025"), s"$Retired${CinemaShowing.Separator}other", ListedShowtimes(tomorrow ++ tomorrow, None), clock.instant())
     afterwards(clock.setTo(T0)) {
-      thePoint {
-        sweep(Some(screenings), Some(slots), roster) shouldBe
-          RetiredVenueRows(screenings = 1, slots = 2, venues = Map(Retired -> 3L))
-        screenings.findForFilm(FilmId("other|2025")).keySet should contain (s"$Retired${CinemaShowing.Separator}other")
-        slots.findForFilm(FilmId("other|2025")).keySet     should contain (s"$Retired${CinemaShowing.Separator}other")
-      }
+      sweep(Some(screenings), Some(slots), roster) shouldBe
+        RetiredVenueRows(screenings = 1, slots = 2, venues = Map(Retired -> 3L))
+      screenings.findForFilm(FilmId("other|2025")).keySet should contain (s"$Retired${CinemaShowing.Separator}other")
+      slots.findForFilm(FilmId("other|2025")).keySet     should contain (s"$Retired${CinemaShowing.Separator}other")
     }
   }
 
   it should "be idempotent — a second sweep finds nothing" in {
     val (screenings, slots) = corpus()
-    thePoint {
-      sweep(Some(screenings), Some(slots), roster).rows shouldBe 5
-      sweep(Some(screenings), Some(slots), roster) shouldBe RetiredVenueRows.none
-    }
+    sweep(Some(screenings), Some(slots), roster).rows shouldBe 5
+    sweep(Some(screenings), Some(slots), roster) shouldBe RetiredVenueRows.none
   }
 
   it should "remove nothing when the roster is EMPTY" in {
     val (screenings, slots) = corpus()
-    thePoint {
-      sweep(Some(screenings), Some(slots), roster = Set.empty) shouldBe RetiredVenueRows.none
-      venuesOf(screenings) should contain (Retired)
-      venuesOf(slots)      should contain (Retired)
-    }
+    sweep(Some(screenings), Some(slots), roster = Set.empty) shouldBe RetiredVenueRows.none
+    venuesOf(screenings) should contain (Retired)
+    venuesOf(slots)      should contain (Retired)
   }
 
   it should "remove nothing when the roster would retire too large a share of the stored venues" in {
     val (screenings, slots) = corpus()
     // A roster that has lost most of its venues — a half-loaded data file, a wrong country.
     val partial = roster -- live.drop(2).map(_.displayName)
-    thePoint {
-      sweep(Some(screenings), Some(slots), partial) shouldBe RetiredVenueRows.none
-      venuesOf(slots) should contain allOf (Retired, KinoWawrzyn.displayName)
-    }
+    sweep(Some(screenings), Some(slots), partial) shouldBe RetiredVenueRows.none
+    venuesOf(slots) should contain allOf (Retired, KinoWawrzyn.displayName)
   }
 
   it should "remove nothing from EITHER store when one store's id read failed" in {
@@ -141,11 +129,9 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
     // and could delete one half of a pair — the split the freshest-twin rule exists to stop.
     val screeningsStore = new InMemoryScreeningsRepository()
     val (_, slots) = corpus(screenings = screeningsStore)
-    thePoint {
-      sweep(Some(new UnreadableScreeningsRepository(screeningsStore)), Some(slots), roster) shouldBe RetiredVenueRows.none
-      venuesOf(screeningsStore) should contain (Retired)
-      venuesOf(slots)           should contain (Retired)
-    }
+    sweep(Some(new UnreadableScreeningsRepository(screeningsStore)), Some(slots), roster) shouldBe RetiredVenueRows.none
+    venuesOf(screeningsStore) should contain (Retired)
+    venuesOf(slots)           should contain (Retired)
   }
 
   it should "put the removal on the removal-audit log with the venue" in {
@@ -153,12 +139,10 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
     val events = LogCapture.thisThread(RemovalAudit.LoggerName, Some(Level.INFO))(
       sweep(Some(screenings), Some(slots), roster))
     val lines = events.map(_.getFormattedMessage).filter(_.contains("reason=retired-venue"))
-    thePoint {
-      withClue(s"audit lines: $lines\n") {
-        lines should have size 1
-        lines.head should include (s"$Retired=5")
-        lines.head should include ("2 screenings row(s) + 3 slot row(s)")
-      }
+    withClue(s"audit lines: $lines\n") {
+      lines should have size 1
+      lines.head should include (s"$Retired=5")
+      lines.head should include ("2 screenings row(s) + 3 slot row(s)")
     }
   }
 
@@ -175,8 +159,6 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
 
   it should "cover every known venue under SOME country, so no live venue is ever retired" in {
     val covered = Country.all.flatMap(VenueRoster.venuesOf).toSet
-    thePoint {
-      Cinema.all.map(_.displayName).filterNot(covered) shouldBe empty
-    }
+    Cinema.all.map(_.displayName).filterNot(covered) shouldBe empty
   }
 }

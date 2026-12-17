@@ -41,11 +41,9 @@ class PerformanceBudgetsSpec extends AnyFlatSpec with Matchers with ScratchDirec
   }
 
   it should "be a named ceiling, an allocation one above zero" in {
-    thePoint {
-      budgets.map(_.name).sorted shouldBe budgets.map(_.name).distinct.sorted
-      budgets.size shouldBe declared.size
-      budgets.filter(b => b.unit == PerformanceBudget.Measure.Bytes && b.limit <= 0) shouldBe empty
-    }
+    budgets.map(_.name).sorted shouldBe budgets.map(_.name).distinct.sorted
+    budgets.size shouldBe declared.size
+    budgets.filter(b => b.unit == PerformanceBudget.Measure.Bytes && b.limit <= 0) shouldBe empty
   }
 
   private val Fixtures     = tempFile("performance-budgets-fixture", ".tsv")
@@ -63,18 +61,14 @@ class PerformanceBudgetsSpec extends AnyFlatSpec with Matchers with ScratchDirec
 
   "an allocation budget" should "fail above measured times its upper factor, as a regression" in {
     val b = bytes("path", measured = 1000)
-    thePoint {
-      verdict(b, 1150) shouldBe None
-      verdict(b, 1151).get should (include("exceeds its budget") and include("REGRESSION"))
-    }
+    verdict(b, 1150) shouldBe None
+    verdict(b, 1151).get should (include("exceeds its budget") and include("REGRESSION"))
   }
 
   it should "fail below measured times its lower factor, as a stale figure to lower" in {
     val b = bytes("path", measured = 1000)
-    thePoint {
-      verdict(b, 850) shouldBe None
-      verdict(b, 849).get should (include("below its budget's floor") and include("STALE FIGURE") and include("Lower `measured`"))
-    }
+    verdict(b, 850) shouldBe None
+    verdict(b, 849).get should (include("below its budget's floor") and include("STALE FIGURE") and include("Lower `measured`"))
   }
 
   it should "pass anywhere inside its band, and take a wider band where one is named" in {
@@ -91,27 +85,21 @@ class PerformanceBudgetsSpec extends AnyFlatSpec with Matchers with ScratchDirec
 
   "a ceiling" should "bound from above only: any cost under it passes, however far under" in {
     val c = ceiling("bound", limit = 1000)
-    thePoint {
-      Seq(0L, 1L, 1000L).flatMap(verdict(c, _)) shouldBe empty
-      verdict(c, 1001) should not be empty
-    }
+    Seq(0L, 1L, 1000L).flatMap(verdict(c, _)) shouldBe empty
+    verdict(c, 1001) should not be empty
   }
 
   "an operation budget" should "be exact: up to its limit passes, one more fails, none never does" in {
     val o = operations("count", limit = 4)
-    thePoint {
-      Seq(0L, 4L).flatMap(verdict(o, _)) shouldBe empty
-      verdict(o, 5).get should include("exceeds its budget")
-      verdict(operations("none", limit = 0), 1) should not be empty
-    }
+    Seq(0L, 4L).flatMap(verdict(o, _)) shouldBe empty
+    verdict(o, 5).get should include("exceeds its budget")
+    verdict(operations("none", limit = 0), 1) should not be empty
   }
 
   "every allocation budget in PerformanceBudgets" should "be a ratchet that brackets its measured cost" in {
     val ratchets = budgets.filter(b => b.unit == PerformanceBudget.Measure.Bytes && b.floor > 0)
-    thePoint {
-      ratchets should not be empty
-      ratchets.filterNot(b => b.floor < b.measured && b.measured < b.limit) shouldBe empty
-    }
+    ratchets should not be empty
+    ratchets.filterNot(b => b.floor < b.measured && b.measured < b.limit) shouldBe empty
   }
 
   /** Under ~10 KB the JVM's allocation granularity moves a figure by more than the default band (an unfiltered
@@ -123,21 +111,17 @@ class PerformanceBudgetsSpec extends AnyFlatSpec with Matchers with ScratchDirec
       (b.limit >= b.measured * 1.5 && b.floor <= b.measured * 0.6)
 
   "a small allocation figure" should "be a ceiling or carry a wide band, whatever it measured" in {
-    thePoint {
-      noiseSafe(bytes("path", measured = 7 * 1024)) shouldBe false
-      noiseSafe(bytes("path", measured = 7 * 1024, band = Band(upper = 1.5, lower = 0.6))) shouldBe true
-      noiseSafe(ceiling("bound", limit = 7 * 1024)) shouldBe true
-      noiseSafe(bytes("path", measured = 20 * 1024)) shouldBe true
-      withClue("a figure under 10 KB is noise-dominated: make it a `ceiling`, or give `bytes` a wide Band and say why: ")(
-        budgets.filterNot(noiseSafe).map(_.name) shouldBe empty
-      )
-    }
+    noiseSafe(bytes("path", measured = 7 * 1024)) shouldBe false
+    noiseSafe(bytes("path", measured = 7 * 1024, band = Band(upper = 1.5, lower = 0.6))) shouldBe true
+    noiseSafe(ceiling("bound", limit = 7 * 1024)) shouldBe true
+    noiseSafe(bytes("path", measured = 20 * 1024)) shouldBe true
+    withClue("a figure under 10 KB is noise-dominated: make it a `ceiling`, or give `bytes` a wide Band and say why: ")(
+      budgets.filterNot(noiseSafe).map(_.name) shouldBe empty
+    )
   }
 
   "this spec's fixture figures" should "land in its own file, never in the real performance-budgets.tsv" in {
-    thePoint {
-      fixtureRows(Fixtures) should contain("noisy path")
-      fixtureRows(PerformanceBudget.Report.File).size shouldBe leftBefore
-    }
+    fixtureRows(Fixtures) should contain("noisy path")
+    fixtureRows(PerformanceBudget.Report.File).size shouldBe leftBefore
   }
 }

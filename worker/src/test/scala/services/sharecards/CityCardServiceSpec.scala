@@ -66,9 +66,7 @@ class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirector
 
   "The backoff waits" should "be the ones the spec assumes" in {
     import scala.jdk.DurationConverters.*
-    thePoint {
-      (CityCardService.FirstFailureRetry.toJava, CityCardService.MaxFailureRetry.toJava) shouldBe (FirstWait, MaxWait)
-    }
+    (CityCardService.FirstFailureRetry.toJava, CityCardService.MaxFailureRetry.toJava) shouldBe (FirstWait, MaxWait)
   }
 
   "The reaper" should "enqueue the cities with no card first, at most the cap a tick, and never twice" in new Setup(cap = 5) {

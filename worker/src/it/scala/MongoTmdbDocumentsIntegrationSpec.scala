@@ -39,10 +39,8 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       val documents = new MongoTmdbDocuments(watched)
       documents.answers(TmdbKind.Film, Seq("1018"))
       val projection = finds.asScala.toSeq.map(_.getDocument("projection", new org.bson.BsonDocument()))
-      thePoint {
-        projection should have size 1
-        projection.head.keySet.asScala.toSet shouldBe Set("record", "hit", "local.imdb_id", "english.imdb_id", "local.runtime", "english.runtime")
-      }
+      projection should have size 1
+      projection.head.keySet.asScala.toSet shouldBe Set("record", "hit", "local.imdb_id", "english.imdb_id", "local.runtime", "english.runtime")
     }
   }
 
@@ -63,12 +61,10 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       stored.put(TmdbKind.Film, films)
       val documents = new MongoTmdbDocuments(watched)
       finds.clear()
-      thePoint {
-        documents.filmHits(films.map(_._1) :+ "9999") shouldBe
-          films.flatMap { case (id, d) => services.tmdb.TmdbStore.filmHit(TmdbId(id.toInt), d).map(id -> _) }.toMap
-        finds.asScala.toSeq.map(_.getDocument("projection", new org.bson.BsonDocument()).keySet.asScala.toSet) shouldBe
-          Seq(services.tmdb.TmdbStore.HitFields.toSet)
-      }
+      documents.filmHits(films.map(_._1) :+ "9999") shouldBe
+        films.flatMap { case (id, d) => services.tmdb.TmdbStore.filmHit(TmdbId(id.toInt), d).map(id -> _) }.toMap
+      finds.asScala.toSeq.map(_.getDocument("projection", new org.bson.BsonDocument()).keySet.asScala.toSet) shouldBe
+        Seq(services.tmdb.TmdbStore.HitFields.toSet)
     }
   }
 
@@ -91,12 +87,10 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       start.countDown()
       try filed.foreach(_.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) finally pool.shutdown()
       val sent = commands.asScala.toSeq
-      thePoint {
-        sent.count(_ == "find") should be < 32
-        sent.count(_ == "update") should be < 32
-        documents.get(TmdbKind.Film, (0 until 64).map(_.toString)).view.mapValues(_.getInt32("n").getValue).toMap shouldBe
-          (0 until 64).map(i => i.toString -> i).toMap
-      }
+      sent.count(_ == "find") should be < 32
+      sent.count(_ == "update") should be < 32
+      documents.get(TmdbKind.Film, (0 until 64).map(_.toString)).view.mapValues(_.getInt32("n").getValue).toMap shouldBe
+        (0 until 64).map(i => i.toString -> i).toMap
     }
   }
 

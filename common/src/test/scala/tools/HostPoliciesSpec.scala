@@ -35,18 +35,16 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
   private def lookalikeOf(suffix: String)   = s"https://x$suffix/x"
 
   "every row" should "give a dotted sub-domain of each of its hosts the row's own values" in {
-    thePoint {
-      for (row <- HostPolicies.all; suffix <- row.hostSuffixes) withClue(s"$suffix: ") {
-        val url = subdomainOf(suffix)
-        HostPolicies.connectTimeoutFor(url) shouldBe row.connectTimeout
-        HostPolicies.requestTimeoutFor(url) shouldBe row.requestTimeout
-        HostPolicies.headersFor(url) shouldBe row.headers
-        HostPolicies.httpVersionFor(url) shouldBe row.httpVersion
-        // The pace goes through the live knob, so compare the two lookups that
-        // share that path rather than the compiled-in value an override may shift.
-        HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace) shouldBe HostPolicies.requestIntervalFor(exactHost(suffix), new _root_.settings.ProcessConfiguration(Env.of()).hostPace)
-        HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace).isDefined shouldBe row.minRequestInterval.isDefined
-      }
+    for (row <- HostPolicies.all; suffix <- row.hostSuffixes) withClue(s"$suffix: ") {
+      val url = subdomainOf(suffix)
+      HostPolicies.connectTimeoutFor(url) shouldBe row.connectTimeout
+      HostPolicies.requestTimeoutFor(url) shouldBe row.requestTimeout
+      HostPolicies.headersFor(url) shouldBe row.headers
+      HostPolicies.httpVersionFor(url) shouldBe row.httpVersion
+      // The pace goes through the live knob, so compare the two lookups that
+      // share that path rather than the compiled-in value an override may shift.
+      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace) shouldBe HostPolicies.requestIntervalFor(exactHost(suffix), new _root_.settings.ProcessConfiguration(Env.of()).hostPace)
+      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace).isDefined shouldBe row.minRequestInterval.isDefined
     }
   }
 
@@ -56,34 +54,28 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
     val url     = exactHost("filmstarts.de")
     val flipped = Env.of()
     flipped.installOverrides(Map("KINOWO_FILMSTARTS_PACE_MS" -> "4321").get)
-    thePoint {
-      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(flipped).hostPace)  shouldBe Some(java.time.Duration.ofMillis(4321))
-      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace) should not be Some(java.time.Duration.ofMillis(4321))
-    }
+    HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(flipped).hostPace)  shouldBe Some(java.time.Duration.ofMillis(4321))
+    HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace) should not be Some(java.time.Duration.ofMillis(4321))
   }
 
   "a fleet-paced row" should "hold Wikidata to one pace across the fleet, retuned by its knob, and leave the process pace alone" in {
     val url     = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search=Klondike"
     val flipped = Env.of()
     flipped.installOverrides(Map("KINOWO_WIKIDATA_FLEET_PACE_MS" -> "1500").get)
-    thePoint {
-      HostPolicies.fleetIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace)  shouldBe Some(java.time.Duration.ofMillis(500))
-      HostPolicies.fleetIntervalFor(url, new _root_.settings.ProcessConfiguration(flipped).hostPace)   shouldBe Some(java.time.Duration.ofMillis(1500))
-      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace) shouldBe None
-      HostPolicies.fleetIntervalFor(exactHost("filmstarts.de"), new _root_.settings.ProcessConfiguration(Env.of()).hostPace) shouldBe None
-    }
+    HostPolicies.fleetIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace)  shouldBe Some(java.time.Duration.ofMillis(500))
+    HostPolicies.fleetIntervalFor(url, new _root_.settings.ProcessConfiguration(flipped).hostPace)   shouldBe Some(java.time.Duration.ofMillis(1500))
+    HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace) shouldBe None
+    HostPolicies.fleetIntervalFor(exactHost("filmstarts.de"), new _root_.settings.ProcessConfiguration(Env.of()).hostPace) shouldBe None
   }
 
   it should "leave a host that merely ENDS with the suffix text on the defaults" in {
-    thePoint {
-      for (row <- HostPolicies.all; suffix <- row.hostSuffixes) withClue(s"$suffix: ") {
-        val url = lookalikeOf(suffix)
-        HostPolicies.connectTimeoutFor(url) shouldBe HostPolicies.DefaultConnectTimeout
-        HostPolicies.requestTimeoutFor(url) shouldBe HostPolicies.DefaultRequestTimeout
-        HostPolicies.headersFor(url) shouldBe empty
-        HostPolicies.httpVersionFor(url) shouldBe HostPolicies.DefaultHttpVersion
-        HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace) shouldBe None
-      }
+    for (row <- HostPolicies.all; suffix <- row.hostSuffixes) withClue(s"$suffix: ") {
+      val url = lookalikeOf(suffix)
+      HostPolicies.connectTimeoutFor(url) shouldBe HostPolicies.DefaultConnectTimeout
+      HostPolicies.requestTimeoutFor(url) shouldBe HostPolicies.DefaultRequestTimeout
+      HostPolicies.headersFor(url) shouldBe empty
+      HostPolicies.httpVersionFor(url) shouldBe HostPolicies.DefaultHttpVersion
+      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace) shouldBe None
     }
   }
 
@@ -91,17 +83,15 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
     // A row that no longer overrides anything is dead data: the host would get
     // exactly what it gets with no row, so the row only misleads the next reader
     // into thinking the host is special-cased.
-    thePoint {
-      for (row <- HostPolicies.all) withClue(s"${row.hostSuffixes}: ") {
-        val overridesSomething =
-          row.connectTimeout != HostPolicies.DefaultConnectTimeout ||
-          row.requestTimeout != HostPolicies.DefaultRequestTimeout ||
-          row.minRequestInterval.isDefined ||
-          row.fleetMinInterval.isDefined ||
-          row.headers.nonEmpty ||
-          row.httpVersion != HostPolicies.DefaultHttpVersion
-        overridesSomething shouldBe true
-      }
+    for (row <- HostPolicies.all) withClue(s"${row.hostSuffixes}: ") {
+      val overridesSomething =
+        row.connectTimeout != HostPolicies.DefaultConnectTimeout ||
+        row.requestTimeout != HostPolicies.DefaultRequestTimeout ||
+        row.minRequestInterval.isDefined ||
+        row.fleetMinInterval.isDefined ||
+        row.headers.nonEmpty ||
+        row.httpVersion != HostPolicies.DefaultHttpVersion
+      overridesSomething shouldBe true
     }
   }
 
@@ -126,18 +116,14 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
   // connection (2026-10-23, no Cloudflare in front) opt in to HTTP/2 by row.
 
   "httpVersionFor" should "speak HTTP/2 to the measured non-Cloudflare hosts we hit concurrently" in {
-    thePoint {
-      Seq("https://www.filmweb.pl/film/x", "https://restapi.helios.pl/api/cinema/1", "https://v3.sg.media-imdb.com/suggestion/x/xyz.json")
-        .foreach(url => withClue(url)(HostPolicies.httpVersionFor(url) shouldBe java.net.http.HttpClient.Version.HTTP_2))
-    }
+    Seq("https://www.filmweb.pl/film/x", "https://restapi.helios.pl/api/cinema/1", "https://v3.sg.media-imdb.com/suggestion/x/xyz.json")
+      .foreach(url => withClue(url)(HostPolicies.httpVersionFor(url) shouldBe java.net.http.HttpClient.Version.HTTP_2))
   }
 
   it should "keep HTTP/1.1 for every other host, Cloudflare-fronted ones included" in {
-    thePoint {
-      HostPolicies.DefaultHttpVersion shouldBe java.net.http.HttpClient.Version.HTTP_1_1
-      Seq("https://www.multikino.pl/repertuar", "https://www.metacritic.com/movie/x/", "https://www.omdbapi.com/", "https://unlisted.example/x")
-        .foreach(url => withClue(url)(HostPolicies.httpVersionFor(url) shouldBe java.net.http.HttpClient.Version.HTTP_1_1))
-    }
+    HostPolicies.DefaultHttpVersion shouldBe java.net.http.HttpClient.Version.HTTP_1_1
+    Seq("https://www.multikino.pl/repertuar", "https://www.metacritic.com/movie/x/", "https://www.omdbapi.com/", "https://unlisted.example/x")
+      .foreach(url => withClue(url)(HostPolicies.httpVersionFor(url) shouldBe java.net.http.HttpClient.Version.HTTP_1_1))
   }
 
   // kinoheld.de's GraphQL API serves the German venues Filmstarts does not list; an unpaced
@@ -146,20 +132,16 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
     val url     = "https://next-live.kinoheld.de/graphql"
     val flipped = Env.of()
     flipped.installOverrides(Map(_root_.tools.PaceKnob.Kinoheld.key -> "900").get)
-    thePoint {
-      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace)  shouldBe Some(Duration.ofMillis(500))
-      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(flipped).hostPace)   shouldBe Some(Duration.ofMillis(900))
-    }
+    HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace)  shouldBe Some(Duration.ofMillis(500))
+    HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(flipped).hostPace)   shouldBe Some(Duration.ofMillis(900))
   }
 
   it should "pace Cineamo's API, retunable by its own knob" in {
     val url     = "https://api.cineamo.com/showings?cinemaId=997&page=1"
     val flipped = Env.of()
     flipped.installOverrides(Map(_root_.tools.PaceKnob.Cineamo.key -> "350").get)
-    thePoint {
-      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace)  shouldBe Some(Duration.ofMillis(200))
-      HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(flipped).hostPace)   shouldBe Some(Duration.ofMillis(350))
-    }
+    HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(Env.of()).hostPace)  shouldBe Some(Duration.ofMillis(200))
+    HostPolicies.requestIntervalFor(url, new _root_.settings.ProcessConfiguration(flipped).hostPace)   shouldBe Some(Duration.ofMillis(350))
   }
 
   // ── Slow-TLS connect budget (Kino Iluzjon) ────────────────────────────────
@@ -168,27 +150,21 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
   // it a long connect budget; the response-read budget stays the default.
 
   "connectTimeoutFor" should "give Kino Iluzjon's host and its sub-domains the long connect budget" in {
-    thePoint {
-      HostPolicies.connectTimeoutFor("https://www.iluzjon.fn.org.pl/repertuar.html") shouldBe Duration.ofSeconds(40)
-      HostPolicies.connectTimeoutFor("https://iluzjon.fn.org.pl/filmy/info/42/x.html") shouldBe Duration.ofSeconds(40)
-    }
+    HostPolicies.connectTimeoutFor("https://www.iluzjon.fn.org.pl/repertuar.html") shouldBe Duration.ofSeconds(40)
+    HostPolicies.connectTimeoutFor("https://iluzjon.fn.org.pl/filmy/info/42/x.html") shouldBe Duration.ofSeconds(40)
   }
 
   it should "keep the tight default for unrelated hosts (incl. a different fn.org.pl sub-domain) and a malformed URL" in {
-    thePoint {
-      HostPolicies.connectTimeoutFor("https://www.multikino.pl/repertuar") shouldBe HostPolicies.DefaultConnectTimeout
-      HostPolicies.connectTimeoutFor("https://api.themoviedb.org/3/movie/1") shouldBe HostPolicies.DefaultConnectTimeout
-      HostPolicies.connectTimeoutFor("https://other.fn.org.pl/x") shouldBe HostPolicies.DefaultConnectTimeout
-      HostPolicies.connectTimeoutFor("not a url") shouldBe HostPolicies.DefaultConnectTimeout
-    }
+    HostPolicies.connectTimeoutFor("https://www.multikino.pl/repertuar") shouldBe HostPolicies.DefaultConnectTimeout
+    HostPolicies.connectTimeoutFor("https://api.themoviedb.org/3/movie/1") shouldBe HostPolicies.DefaultConnectTimeout
+    HostPolicies.connectTimeoutFor("https://other.fn.org.pl/x") shouldBe HostPolicies.DefaultConnectTimeout
+    HostPolicies.connectTimeoutFor("not a url") shouldBe HostPolicies.DefaultConnectTimeout
   }
 
   it should "be longer than the tight default and above the worst handshake measured (~27s)" in {
     val iluzjon = HostPolicies.connectTimeoutFor("https://iluzjon.fn.org.pl/x")
-    thePoint {
-      iluzjon.compareTo(HostPolicies.DefaultConnectTimeout) should be > 0
-      iluzjon.compareTo(Duration.ofSeconds(30)) should be > 0
-    }
+    iluzjon.compareTo(HostPolicies.DefaultConnectTimeout) should be > 0
+    iluzjon.compareTo(Duration.ofSeconds(30)) should be > 0
   }
 
   // ── Fast-fail request budget (stall-prone enrichment host: Helios REST) ────
@@ -199,26 +175,20 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
   // every other host keeps the generous default.
 
   "requestTimeoutFor" should "give Helios's REST host and its sub-domains the tight fast-fail budget" in {
-    thePoint {
-      HostPolicies.requestTimeoutFor("https://restapi.helios.pl/api/cinema/4b/screen/6c") shouldBe Duration.ofSeconds(4)
-      HostPolicies.requestTimeoutFor("https://www.restapi.helios.pl/api/movie/1") shouldBe Duration.ofSeconds(4)
-    }
+    HostPolicies.requestTimeoutFor("https://restapi.helios.pl/api/cinema/4b/screen/6c") shouldBe Duration.ofSeconds(4)
+    HostPolicies.requestTimeoutFor("https://www.restapi.helios.pl/api/movie/1") shouldBe Duration.ofSeconds(4)
   }
 
   it should "keep the default for Helios's own NUXT site, an unrelated host, and a malformed URL" in {
-    thePoint {
-      HostPolicies.requestTimeoutFor("https://www.helios.pl/poznan/kino-helios/repertuar") shouldBe HostPolicies.DefaultRequestTimeout
-      HostPolicies.requestTimeoutFor("https://api.themoviedb.org/3/movie/1") shouldBe HostPolicies.DefaultRequestTimeout
-      HostPolicies.requestTimeoutFor("not a url") shouldBe HostPolicies.DefaultRequestTimeout
-    }
+    HostPolicies.requestTimeoutFor("https://www.helios.pl/poznan/kino-helios/repertuar") shouldBe HostPolicies.DefaultRequestTimeout
+    HostPolicies.requestTimeoutFor("https://api.themoviedb.org/3/movie/1") shouldBe HostPolicies.DefaultRequestTimeout
+    HostPolicies.requestTimeoutFor("not a url") shouldBe HostPolicies.DefaultRequestTimeout
   }
 
   it should "make Helios's budget below the ~5-7s degraded tail (so a slow host times out and trips the breaker) but above the ~1-3s healthy call" in {
     val helios = HostPolicies.requestTimeoutFor("https://restapi.helios.pl/api/x")
-    thePoint {
-      helios.compareTo(Duration.ofSeconds(5)) should be < 0   // below the degraded tail → slow host times out
-      helios.compareTo(Duration.ofSeconds(3)) should be > 0   // above the healthy ~1-3s call
-    }
+    helios.compareTo(Duration.ofSeconds(5)) should be < 0   // below the degraded tail → slow host times out
+    helios.compareTo(Duration.ofSeconds(3)) should be > 0   // above the healthy ~1-3s call
   }
 
   // ── Metacritic middle budget (slow Cloudflare origin) ─────────────────────
@@ -236,9 +206,7 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "give Kino Muza a budget above its ~1-3s pages but well below the 30s hangs" in {
-    thePoint {
-      HostPolicies.requestTimeoutFor("https://www.kinomuza.pl/movie/tabloid/") shouldBe Duration.ofSeconds(10)
-    }
+    HostPolicies.requestTimeoutFor("https://www.kinomuza.pl/movie/tabloid/") shouldBe Duration.ofSeconds(10)
   }
 
   // ── Per-host identifying headers (IMDb's GraphQL CDN) ─────────────────────
@@ -259,25 +227,19 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
   // the generous default.
 
   it should "give Kino Sfinks's detail host and its sub-domains the fast-fail budget" in {
-    thePoint {
-      HostPolicies.requestTimeoutFor("https://kinosfinks.okn.edu.pl/wydarzenie-1-x-szczegoly-1.html") shouldBe Duration.ofSeconds(8)
-      HostPolicies.requestTimeoutFor("https://www.kinosfinks.okn.edu.pl/x") shouldBe Duration.ofSeconds(8)
-    }
+    HostPolicies.requestTimeoutFor("https://kinosfinks.okn.edu.pl/wydarzenie-1-x-szczegoly-1.html") shouldBe Duration.ofSeconds(8)
+    HostPolicies.requestTimeoutFor("https://www.kinosfinks.okn.edu.pl/x") shouldBe Duration.ofSeconds(8)
   }
 
   it should "keep the default for an unrelated okn.edu.pl sub-domain and a malformed URL" in {
-    thePoint {
-      HostPolicies.requestTimeoutFor("https://other.okn.edu.pl/x") shouldBe HostPolicies.DefaultRequestTimeout
-      HostPolicies.requestTimeoutFor("not a url") shouldBe HostPolicies.DefaultRequestTimeout
-    }
+    HostPolicies.requestTimeoutFor("https://other.okn.edu.pl/x") shouldBe HostPolicies.DefaultRequestTimeout
+    HostPolicies.requestTimeoutFor("not a url") shouldBe HostPolicies.DefaultRequestTimeout
   }
 
   it should "make Kino Sfinks's budget below the 30s stall (so it times out and trips the breaker) but above its ~1.3s healthy call" in {
     val sfinks = HostPolicies.requestTimeoutFor("https://kinosfinks.okn.edu.pl/x")
-    thePoint {
-      sfinks.compareTo(Duration.ofSeconds(30)) should be < 0
-      sfinks.compareTo(Duration.ofSeconds(2)) should be > 0
-    }
+    sfinks.compareTo(Duration.ofSeconds(30)) should be < 0
+    sfinks.compareTo(Duration.ofSeconds(2)) should be > 0
   }
 
   // ── Fast-fail request budget (stalling requests: bilety24.pl) ─────────────
@@ -292,10 +254,8 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
       "https://www.bilety24.pl/kino/organizator/kino-elektronik-631",
       "https://ckis-konin.bilety24.pl/wydarzenie/?id=168591",
     ).map(HostPolicies.requestTimeoutFor)
-    thePoint {
-      budgets.distinct shouldBe Seq(Duration.ofSeconds(10))
-      HostPolicies.requestTimeoutFor("https://bilety24.pl.example.com/x") shouldBe HostPolicies.DefaultRequestTimeout
-    }
+    budgets.distinct shouldBe Seq(Duration.ofSeconds(10))
+    HostPolicies.requestTimeoutFor("https://bilety24.pl.example.com/x") shouldBe HostPolicies.DefaultRequestTimeout
   }
 
   // kinoprogramm.com answers 403 to our default Chrome/124.0.0.0 User-Agent (and to
@@ -303,25 +263,19 @@ class HostPoliciesSpec extends AnyFlatSpec with Matchers {
   "headersFor" should "send kinoprogramm.com a User-Agent it accepts, not the default it blocks" in {
     val sent = new RealHttpFetch().buildRequest("https://www.kinoprogramm.com/kino/hannover/kino-am-raschplatz-60676")
       .headers().allValues("User-Agent")
-    thePoint {
-      sent.size shouldBe 1
-      sent.get(0) shouldBe HostPolicies.KinoprogrammUserAgent
-      sent.get(0) should not include "Chrome/124"
-    }
+    sent.size shouldBe 1
+    sent.get(0) shouldBe HostPolicies.KinoprogrammUserAgent
+    sent.get(0) should not include "Chrome/124"
   }
 
   it should "give IMDb's GraphQL CDN the client-name header its edge now demands" in {
-    thePoint {
-      HostPolicies.headersFor("https://caching.graphql.imdb.com/") shouldBe
-        Map("x-imdb-client-name" -> "imdb-web-next")
-    }
+    HostPolicies.headersFor("https://caching.graphql.imdb.com/") shouldBe
+      Map("x-imdb-client-name" -> "imdb-web-next")
   }
 
   it should "leave every other host — including IMDb's suggestion endpoint, which is not blocked — header-free" in {
-    thePoint {
-      HostPolicies.headersFor("https://v3.sg.media-imdb.com/suggestion/i/interstellar.json") shouldBe empty
-      HostPolicies.headersFor("https://api.themoviedb.org/3/movie/1") shouldBe empty
-      HostPolicies.headersFor("not a url") shouldBe empty
-    }
+    HostPolicies.headersFor("https://v3.sg.media-imdb.com/suggestion/i/interstellar.json") shouldBe empty
+    HostPolicies.headersFor("https://api.themoviedb.org/3/movie/1") shouldBe empty
+    HostPolicies.headersFor("not a url") shouldBe empty
   }
 }

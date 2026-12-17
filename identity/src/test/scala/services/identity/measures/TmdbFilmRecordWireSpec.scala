@@ -29,43 +29,35 @@ class TmdbFilmRecordWireSpec extends AnyFlatSpec with Matchers {
 
   it should "still decode with an optional field missing, holding none of it" in {
     val answer = (recorded("movie_28_gb.json") - "credits" - "release_dates" - "runtime").as[Answer]
-    thePoint {
-      answer.holdsCredits shouldBe false
-      answer.credits shouldBe None
-      answer.releases.dates shouldBe None
-      answer.runtime shouldBe None
-      answer.title shouldBe Some("Apocalypse Now")
-    }
+    answer.holdsCredits shouldBe false
+    answer.credits shouldBe None
+    answer.releases.dates shouldBe None
+    answer.runtime shouldBe None
+    answer.title shouldBe Some("Apocalypse Now")
   }
 
   it should "read a mistyped field as unknown, while still knowing the key was there" in {
     val answer = (recorded("movie_28_gb.json") ++ Json.obj("runtime" -> "147", "credits" -> "none", "title" -> 28,
       "release_dates" -> JsNull, "genres" -> Json.arr("Drama", Json.obj("id" -> 18)))).as[Answer]
-    thePoint {
-      answer.runtime shouldBe None
-      answer.holdsCredits shouldBe true
-      answer.credits shouldBe None
-      answer.holdsTitle shouldBe true
-      answer.title shouldBe None
-      answer.releases.dates shouldBe Some(ReleaseDates(Nil))
-      answer.genres shouldBe Some(Seq(None, Some(TmdbGenreId(18))))
-    }
+    answer.runtime shouldBe None
+    answer.holdsCredits shouldBe true
+    answer.credits shouldBe None
+    answer.holdsTitle shouldBe true
+    answer.title shouldBe None
+    answer.releases.dates shouldBe Some(ReleaseDates(Nil))
+    answer.genres shouldBe Some(Seq(None, Some(TmdbGenreId(18))))
   }
 
   it should "be read from the text a recorder wrapped it in, unless that text is no JSON" in {
     val inner = recorded("movie_311_en.json")
-    thePoint {
-      Json.obj("text" -> Json.stringify(inner)).as[Answer] shouldBe inner.as[Answer]
-      Json.obj("text" -> "<html>", "title" -> "Kept").as[Answer].title shouldBe Some("Kept")
-    }
+    Json.obj("text" -> Json.stringify(inner)).as[Answer] shouldBe inner.as[Answer]
+    Json.obj("text" -> "<html>", "title" -> "Kept").as[Answer].title shouldBe Some("Kept")
   }
 
   "A body that is no object" should "decode as an answer holding nothing" in {
     val empty = JsArray(Seq(JsNumber(1))).as[Answer]
-    thePoint {
-      empty.holdsTitle shouldBe false
-      empty.releases shouldBe Releases(None, None, None, None)
-      JsString("x").as[ReleaseDates] shouldBe ReleaseDates(Nil)
-    }
+    empty.holdsTitle shouldBe false
+    empty.releases shouldBe Releases(None, None, None, None)
+    JsString("x").as[ReleaseDates] shouldBe ReleaseDates(Nil)
   }
 }

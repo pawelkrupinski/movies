@@ -43,10 +43,8 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with Li
       .foreach(_.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS))
     finally { pool.shutdownNow(); () }
     landing.set(false)
-    thePoint {
-      target.listingOf(Multikino).map(_.movie.title) shouldBe Seq("Lalka")
-      target.listingOf(Helios).map(_.movie.title) shouldBe Seq("Diuna")
-    }
+    target.listingOf(Multikino).map(_.movie.title) shouldBe Seq("Lalka")
+    target.listingOf(Helios).map(_.movie.title) shouldBe Seq("Diuna")
   }
 
   "a scrape the intake keeps" should "read the venue's accepted listing once, and publish it" in {

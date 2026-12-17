@@ -69,9 +69,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     }
     val (history, _) = historyStuckInAnInsert(store)
     history.stopWithin(1.milli)                                          // the store never answers: the budget runs out
-    thePoint {
-      interrupted.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
-    }
+    interrupted.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
   }
 
   "a stop that interrupts the writer" should "log INFO when nothing was queued and ERROR when entries are dropped" in {
@@ -81,10 +79,8 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
       val events = tools.LogCapture.capture(classOf[AsyncIdentityHistory].getName, Some(ch.qos.logback.classic.Level.INFO))(history.stopWithin(1.milli))
       events.map(_.getLevel.toString).mkString(",")
     }
-    thePoint {
-      stopLevel(queuedBehind = 0) shouldBe "INFO"
-      stopLevel(queuedBehind = 1) shouldBe "ERROR"
-    }
+    stopLevel(queuedBehind = 0) shouldBe "INFO"
+    stopLevel(queuedBehind = 1) shouldBe "ERROR"
   }
 
   "a backlog of one listing's changes" should "hold only its latest, from what the first one replaced, and drop none" in {
@@ -119,9 +115,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     (1 to 4).foreach(i => history.append(Seq(takeEntry(1).copy(at = 1000L + i))))   // the first fails, the rest queue
     writerOpen.countDown()
     history.stopWithin(10.seconds)
-    thePoint {
-      store.written.of(HistoryEntry.Take, Seq("N|Kino|page|Film 1")).map(_.at) shouldBe (1001L to 1004L)
-    }
+    store.written.of(HistoryEntry.Take, Seq("N|Kino|page|Film 1")).map(_.at) shouldBe (1001L to 1004L)
   }
 
   "a take change" should "be in the store when append returns, so a worker killed with a backlog queued loses no take" in {
@@ -142,9 +136,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     dying.append((1 to 150).map(take))   // more than one small batch
     // killed here: `dying` is abandoned, never stopped; a fresh worker reads the same store at boot
     afterwards(stalled.countDown()) {
-      thePoint {
-        durable.since(Seq(HistoryEntry.Take), 0L).map(_.id) shouldBe (1 to 150).map(i => s"N|Kino|page|Film $i")
-      }
+      durable.since(Seq(HistoryEntry.Take), 0L).map(_.id) shouldBe (1 to 150).map(i => s"N|Kino|page|Film $i")
     }
   }
 

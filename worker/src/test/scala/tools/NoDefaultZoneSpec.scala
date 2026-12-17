@@ -81,22 +81,20 @@ class NoDefaultZoneSpec extends AnyFlatSpec with Matchers {
   }
 
   "the zone matchers" should "catch each way of reading the default zone or a zone of one's own" in {
-    thePoint {
-      zoneReads("x", """val d = LocalDate.now(ZoneId.of("Europe/Warsaw"))""") shouldBe Seq(1)
-      zoneReads("x", "LocalDateTime.now(clock.withZone(city.zoneId))") shouldBe Seq(1)
-      zoneReads("x", "java.time.Year.now().getValue") shouldBe Seq(1)
-      zoneReads("x", "clock: Clock = Clock.systemDefaultZone()") shouldBe Seq(1)
-      zoneReads("x", "instant.atZone(ZoneId.systemDefault)") shouldBe Seq(1)
-      zoneReads("x", "java.util.TimeZone.getDefault") shouldBe Seq(1)
-      zoneReads("x", "ZoneId.of(venue.zoneId)") shouldBe Seq(1)
-      zoneReads(ZoneSource, "def named(id: String): ZoneId = ZoneId.of(id)") shouldBe empty
-      zoneReads("x", "venueClock.today(TimeZones.Poland)") shouldBe empty
-      zoneReads("x", "LocalDate.ofInstant(clock.instant(), zone)") shouldBe empty
-      zoneReads("x", "Instant.now()") shouldBe empty                 // an instant has no zone (NoWallClockInTestsSpec)
-      zoneLiterals(""""Europe/Warsaw"""") shouldBe Seq(1)
-      zoneLiterals(""""America/Los_Angeles"""") shouldBe Seq(1)
-      zoneLiterals(""""Europe"""") shouldBe empty
-    }
+    zoneReads("x", """val d = LocalDate.now(ZoneId.of("Europe/Warsaw"))""") shouldBe Seq(1)
+    zoneReads("x", "LocalDateTime.now(clock.withZone(city.zoneId))") shouldBe Seq(1)
+    zoneReads("x", "java.time.Year.now().getValue") shouldBe Seq(1)
+    zoneReads("x", "clock: Clock = Clock.systemDefaultZone()") shouldBe Seq(1)
+    zoneReads("x", "instant.atZone(ZoneId.systemDefault)") shouldBe Seq(1)
+    zoneReads("x", "java.util.TimeZone.getDefault") shouldBe Seq(1)
+    zoneReads("x", "ZoneId.of(venue.zoneId)") shouldBe Seq(1)
+    zoneReads(ZoneSource, "def named(id: String): ZoneId = ZoneId.of(id)") shouldBe empty
+    zoneReads("x", "venueClock.today(TimeZones.Poland)") shouldBe empty
+    zoneReads("x", "LocalDate.ofInstant(clock.instant(), zone)") shouldBe empty
+    zoneReads("x", "Instant.now()") shouldBe empty                 // an instant has no zone (NoWallClockInTestsSpec)
+    zoneLiterals(""""Europe/Warsaw"""") shouldBe Seq(1)
+    zoneLiterals(""""America/Los_Angeles"""") shouldBe Seq(1)
+    zoneLiterals(""""Europe"""") shouldBe empty
   }
 
   "production code" should "read local dates and times only through VenueClock, and never the JVM's zone" in {
@@ -111,51 +109,39 @@ class NoDefaultZoneSpec extends AnyFlatSpec with Matchers {
   it should "name zone ids only in TimeZones and the roster data" in {
     val found = report(sources.filterNot { case (path, _) => ZoneLiteralAllowlist.contains(path) }
       .flatMap { case (path, src) => zoneLiterals(src).map(path -> _) })
-    thePoint {
-      withClue("Use a models.TimeZones constant (add one there), or add a data file to ZoneLiteralAllowlist with a reason:\n" +
-        found.mkString("\n") + "\n")(found shouldBe empty)
-    }
+    withClue("Use a models.TimeZones constant (add one there), or add a data file to ZoneLiteralAllowlist with a reason:\n" +
+      found.mkString("\n") + "\n")(found shouldBe empty)
   }
 
   "the live-clock default matcher" should "see the wall clock, a venue clock and the monotonic stopwatch" in {
-    thePoint {
-      Seq("Clock.systemUTC()", "models.VenueClock.system", "tools.Stopwatch.System", "Stopwatch.System")
-        .foreach(default => withClue(default)(LiveClockDefault.findFirstIn(default) shouldBe defined))
-      LiveClockDefault.findFirstIn("SpecClock.Pinned") shouldBe None
-      LiveClockDefault.findFirstIn("new ChangeStreamResumeToken(\"movies\", ResumeTokenStore.Ephemeral, stopwatch = Stopwatch.System)") shouldBe None
-    }
+    Seq("Clock.systemUTC()", "models.VenueClock.system", "tools.Stopwatch.System", "Stopwatch.System")
+      .foreach(default => withClue(default)(LiveClockDefault.findFirstIn(default) shouldBe defined))
+    LiveClockDefault.findFirstIn("SpecClock.Pinned") shouldBe None
+    LiveClockDefault.findFirstIn("new ChangeStreamResumeToken(\"movies\", ResumeTokenStore.Ephemeral, stopwatch = Stopwatch.System)") shouldBe None
   }
 
   "production code" should "not default a parameter to the live clock — the composition root passes its own" in {
     val found = clockDefaults.filterNot(ClockDefaultAllowlist.contains)
-    thePoint {
-      withClue("These parameters default to the live clock, so a caller holding the wiring's clock can forget it. " +
-        "Drop the default and pass the clock (or a VenueClock built from it) from the composition root:\n" +
-        found.mkString("\n") + "\n")(found shouldBe empty)
-    }
+    withClue("These parameters default to the live clock, so a caller holding the wiring's clock can forget it. " +
+      "Drop the default and pass the clock (or a VenueClock built from it) from the composition root:\n" +
+      found.mkString("\n") + "\n")(found shouldBe empty)
   }
 
   it should "hold the test trees' helpers to it for the stopwatch (their wall-clock defaults: NoWallClockInTestsSpec)" in {
     val found = parameterDefaults(ScalaSourceScan.TestRoots).collect { case d if StopwatchDefault.findFirstIn(d.default).isDefined => d.label }
-    thePoint {
-      withClue("These test helpers default to the process's stopwatch — take it as a parameter, as production does:\n" +
-        found.mkString("\n") + "\n")(found shouldBe empty)
-    }
+    withClue("These test helpers default to the process's stopwatch — take it as a parameter, as production does:\n" +
+      found.mkString("\n") + "\n")(found shouldBe empty)
   }
 
   it should "keep every clock-default allowlist entry still defaulting (the backlog only shrinks)" in {
-    thePoint {
-      withClue("No longer defaulting to the live clock — drop these from ClockDefaultAllowlist: ")(
-        (ClockDefaultAllowlist.keySet -- clockDefaults.toSet).toSeq.sorted shouldBe empty)
-    }
+    withClue("No longer defaulting to the live clock — drop these from ClockDefaultAllowlist: ")(
+      (ClockDefaultAllowlist.keySet -- clockDefaults.toSet).toSeq.sorted shouldBe empty)
   }
 
   it should "keep every zone-literal allowlist entry pointing at a file that still names one" in {
     val stale = ZoneLiteralAllowlist.keys.toSeq.sorted.filterNot { file =>
       Files.exists(Paths.get(file)) && zoneLiterals(codeOf(Paths.get(file))).nonEmpty
     }
-    thePoint {
-      withClue("Allowlisted but naming no zone any more — drop the entry:\n" + stale.mkString("\n") + "\n")(stale shouldBe empty)
-    }
+    withClue("Allowlisted but naming no zone any more — drop the entry:\n" + stale.mkString("\n") + "\n")(stale shouldBe empty)
   }
 }

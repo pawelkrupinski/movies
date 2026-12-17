@@ -388,23 +388,17 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "A projection of what moved" should "store, tick after tick, exactly what a projection of the whole corpus stores" in {
-    thePoint {
-      seeds(1 to 400)(seed => run(seed, ticks = 24))
-    }
+    seeds(1 to 400)(seed => run(seed, ticks = 24))
   }
 
   it should "store, tick after tick, exactly the records a projection from scratch over the same inputs stores" in {
-    thePoint {
-      seeds(1 to 150)(seed => run(seed, ticks = 24, fresh = true))
-    }
+    seeds(1 to 150)(seed => run(seed, ticks = 24, fresh = true))
   }
 
   // Every listing's take transition is in the change list exactly once — what the staging screen and the take-change
   // counter read — through writes the store refuses (the film parked, retried), refusals and restarts.
   it should "emit each take the store moved exactly once, writes it refused and restarts included" in {
-    thePoint {
-      seeds(1 to 200)(seed => run(seed, ticks = 24, declines = true)).sum should be > 20   // refusals really happened
-    }
+    seeds(1 to 200)(seed => run(seed, ticks = 24, declines = true)).sum should be > 20   // refusals really happened
   }
 
   // Two unmatched films of one title and year, the older under the plain key: another writer deletes it as its venue
@@ -458,10 +452,8 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     val held = stored(w)
     stale = true
     val reconcile = w.projection.tickWhole()
-    thePoint {
-      (reconcile.changed.map(_.id), w.drifts.toSeq) shouldBe ((Nil, Seq(0, 0)))
-      stored(w) shouldBe held
-    }
+    (reconcile.changed.map(_.id), w.drifts.toSeq) shouldBe ((Nil, Seq(0, 0)))
+    stored(w) shouldBe held
   }
 
   // Prod 2026-10-26 (PL): a venue page read again moves the slot its listing builds (`VenueSlots.VenueRows.pages`), with
@@ -494,12 +486,10 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       synopsis = "Druga wersja"
       Seq(IdentityProjection.ScopedBetweenWhole, 0).foreach(w => unread(w) = Seq(Rialto -> page))
       val (a, _) = both(_.projection.tick())
-      thePoint {
-        a.scoped shouldBe true
-        stored(scoped) shouldBe stored(whole)
-        scoped.repository.findAll().flatMap(_.record.data.collect { case (_: CinemaShowing, slot) => slot.synopsis }) shouldBe Seq(Some("Druga wersja"))
-        whole.drifts.filter(_ != 0) shouldBe empty
-      }
+      a.scoped shouldBe true
+      stored(scoped) shouldBe stored(whole)
+      scoped.repository.findAll().flatMap(_.record.data.collect { case (_: CinemaShowing, slot) => slot.synopsis }) shouldBe Seq(Some("Druga wersja"))
+      whole.drifts.filter(_ != 0) shouldBe empty
     }
   }
 
@@ -526,23 +516,19 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
 
   it should "project the whole corpus again after every ScopedBetweenWhole scoped projections" in {
     val (_, w) = scrapedTwoEach(3, 2)
-    thePoint {
-      (1 to 7).map(_ => w.projection.tick().scoped) shouldBe Seq(false, true, true, false, true, true, false)
-      w.drifts shouldBe Seq(0, 0)
-      w.reconciles shouldBe Seq(true, true)   // the first, with nothing before it, is the boot's, not a reconcile
-    }
+    (1 to 7).map(_ => w.projection.tick().scoped) shouldBe Seq(false, true, true, false, true, true, false)
+    w.drifts shouldBe Seq(0, 0)
+    w.reconciles shouldBe Seq(true, true)   // the first, with nothing before it, is the boot's, not a reconcile
   }
 
   it should "project on scrapes once the boot's projection ran, and count that one as no reconcile" in {
     // The boot path (IdentityProjectionWiring.bootProjectionTick) is projectQuietly: through tick(), which lets every projection
     // the model's scrapes ask for run — any other way in, and each would wait for the first forever (9b8d0aacc's outage).
     val (_, w) = scrapedTwoEach(9, IdentityProjection.ScopedBetweenWhole)
-    thePoint {
-      w.projection.tickChanged() shouldBe empty        // nothing before the boot's
-      w.projection.projectQuietly() shouldBe true
-      w.projection.tickChanged() shouldBe defined
-      w.reconciles shouldBe empty
-    }
+    w.projection.tickChanged() shouldBe empty        // nothing before the boot's
+    w.projection.projectQuietly() shouldBe true
+    w.projection.tickChanged() shouldBe defined
+    w.reconciles shouldBe empty
   }
 
   it should "count an hourly reconcile with no projection before it as unmeasured, and measure the next one's drift" in {

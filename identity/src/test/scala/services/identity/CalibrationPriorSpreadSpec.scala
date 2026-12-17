@@ -24,8 +24,6 @@ class CalibrationPriorSpreadSpec extends AnyFlatSpec with Matchers {
   }
 
   "a prior spread of 1" should "be the calibration itself" in {
-    thePoint {
-      base.withPriorSpread(1.0) should be theSameInstanceAs base
-    }
+    base.withPriorSpread(1.0) should be theSameInstanceAs base
   }
 }

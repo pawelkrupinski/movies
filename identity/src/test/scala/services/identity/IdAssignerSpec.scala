@@ -3,7 +3,6 @@ package services.identity
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import models.ListingKey
-import tools.ThePoint.thePoint
 
 /** A4: the projection's film ids are [[StableNames]]' (whose spec carries the rules), over its clusters as sets: each
  *  cluster named once, empty ones dropped, the assignment in id order. */
@@ -11,19 +10,15 @@ class IdAssignerSpec extends AnyFlatSpec with Matchers with NumberedListings {
 
   "IdAssigner" should "give the same clusters the same ids, in id order" in {
     val first = IdAssigner.assign(Seq.empty, Seq(set(1, 2), set(3)), 1L)
-    thePoint {
-      first.ids shouldBe Seq(1L -> set(1, 2), 2L -> set(3))
-      IdAssigner.assign(first.ids, Seq(set(3), set(1, 2)), first.nextFresh).ids shouldBe first.ids
-    }
+    first.ids shouldBe Seq(1L -> set(1, 2), 2L -> set(3))
+    IdAssigner.assign(first.ids, Seq(set(3), set(1, 2)), first.nextFresh).ids shouldBe first.ids
   }
 
   it should "name a cluster given twice once, and drop an empty one" in {
     val assigned = IdAssigner.assign(Seq(7L -> set(1, 2, 3)), Seq(set(4), Set.empty, set(2, 3), set(4), set(1)), 8L)
-    thePoint {
-      assigned.ids shouldBe Seq(7L -> set(2, 3), 8L -> set(1), 9L -> set(4))
-      assigned.idOfListing shouldBe Map(l(1) -> 8L, l(2) -> 7L, l(3) -> 7L, l(4) -> 9L)
-      assigned.nextFresh shouldBe 10L
-    }
+    assigned.ids shouldBe Seq(7L -> set(2, 3), 8L -> set(1), 9L -> set(4))
+    assigned.idOfListing shouldBe Map(l(1) -> 8L, l(2) -> 7L, l(3) -> 7L, l(4) -> 9L)
+    assigned.nextFresh shouldBe 10L
   }
 }
 
@@ -54,11 +49,9 @@ class IdAssignerCostSpec extends AnyFlatSpec with Matchers {
     // listing of a film was counted against its cluster, each count hashing the whole cluster.
     val clusters = (0 until 150).map(cluster(_, 3000)) ++ (150 until 2150).map(cluster(_, 20))
     val assigned = IdAssigner.assign(clusters.zipWithIndex.map { case (ls, i) => (i + 1).toLong -> ls }, clusters, clusters.size + 1L)
-    thePoint {
-      assigned.ids.map(_._1) shouldBe (1L to 2150L)
-      withClue(s"${hashes.get} cluster hashes for ${clusters.size} clusters over ${clusters.map(_.size).sum} listings: ") {
-        hashes.get should be <= 2L * clusters.size
-      }
+    assigned.ids.map(_._1) shouldBe (1L to 2150L)
+    withClue(s"${hashes.get} cluster hashes for ${clusters.size} clusters over ${clusters.map(_.size).sum} listings: ") {
+      hashes.get should be <= 2L * clusters.size
     }
   }
 }

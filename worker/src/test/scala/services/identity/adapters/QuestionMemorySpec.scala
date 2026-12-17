@@ -141,18 +141,14 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep a question's own backoff when it fails while other reads answer" in {
-    thePoint {
-      lalkaKeepsItsOwnBackoffAfterRoundAnswering(5)
-    }
+    lalkaKeepsItsOwnBackoffAfterRoundAnswering(5)
   }
 
   // A round asking ONE question that fails is that question's failure, not TMDB down: marked an
   // outage, the next clean round released it, and a persistently failing question was retried every
   // other round instead of backing off to six hours.
   it should "keep a lone failed read's own backoff: too few reads to call an outage" in {
-    thePoint {
-      lalkaKeepsItsOwnBackoffAfterRoundAnswering(0)
-    }
+    lalkaKeepsItsOwnBackoffAfterRoundAnswering(0)
   }
 
   // Until C3 an agreement question that failed was asked again on the task queue's backoff, its own memory apart.
@@ -281,10 +277,8 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.roundEnded(answered = 0, failed = 3, deferred = 0, clock.instant(), host = "v3.sg.media-imdb.com")
     clock.advance(Duration.ofMinutes(1))
     memory.roundEnded(answered = 2, failed = 0, deferred = 0, clock.instant(), host = "v3.sg.media-imdb.com")
-    thePoint {
-      memory.due(Set[Question](imdbLalka, wiki), clock.instant()) shouldBe Set(imdbLalka)
-      QuestionMemory.healthMarker(QuestionMemory.TmdbHost) shouldBe "unanswered|tmdb-health"   // TMDB's keeps its id
-    }
+    memory.due(Set[Question](imdbLalka, wiki), clock.instant()) shouldBe Set(imdbLalka)
+    QuestionMemory.healthMarker(QuestionMemory.TmdbHost) shouldBe "unanswered|tmdb-health"   // TMDB's keeps its id
   }
 
   // A host's breaker closing is its recovery too (HostRecovery): no round of the fill's has to see it come back.

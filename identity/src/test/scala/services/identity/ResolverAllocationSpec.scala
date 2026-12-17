@@ -49,27 +49,23 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     sharedChainId = IdentityMeasures.SharedChainId.Unshared)
 
   "a calibrated score" should "be summed without a box, option or tuple per signal, to the same log-odds" in {
-    thePoint {
-      Seq(ListingFilm -> measures, ListingListing -> pairMeasures).foreach { case (scope, m) =>
-        model.logOdds(scope, m) shouldBe (model.scopes(scope).prior + model.contributions(scope, m).map(_._2).sum)
-        model.contributionSum(scope, m) shouldBe model.contributions(scope, m).map(_._2).sum
-        withClue(s"$scope: ")(allocatesUnder(8.0)(() => model.logOdds(scope, m)))
-        withClue(s"$scope: ")(allocatesUnder(8.0)(() => model.contributionSum(scope, m)))
-      }
+    Seq(ListingFilm -> measures, ListingListing -> pairMeasures).foreach { case (scope, m) =>
+      model.logOdds(scope, m) shouldBe (model.scopes(scope).prior + model.contributions(scope, m).map(_._2).sum)
+      model.contributionSum(scope, m) shouldBe model.contributions(scope, m).map(_._2).sum
+      withClue(s"$scope: ")(allocatesUnder(8.0)(() => model.logOdds(scope, m)))
+      withClue(s"$scope: ")(allocatesUnder(8.0)(() => model.contributionSum(scope, m)))
     }
   }
 
   "the constraint solver's join check" should "ask its cannot-links without an option per call, to the same answer" in {
     val cannot = scala.collection.mutable.HashMap(1 -> scala.collection.mutable.Set(2, 3), 2 -> scala.collection.mutable.Set(1))
     val film   = scala.collection.mutable.HashMap(4 -> TmdbId(10), 5 -> TmdbId(11), 6 -> TmdbId(10))
-    thePoint {
-      ConstraintSolver.forbids(cannot, film, 1, 2) shouldBe true
-      ConstraintSolver.forbids(cannot, film, 1, 4) shouldBe false
-      ConstraintSolver.forbids(cannot, film, 4, 5) shouldBe true
-      ConstraintSolver.forbids(cannot, film, 4, 6) shouldBe false
-      ConstraintSolver.forbids(cannot, film, 7, 8) shouldBe false
-      allocatesUnder(8.0)(() => if (ConstraintSolver.forbids(cannot, film, 1, 4)) 1.0 else 0.0)
-    }
+    ConstraintSolver.forbids(cannot, film, 1, 2) shouldBe true
+    ConstraintSolver.forbids(cannot, film, 1, 4) shouldBe false
+    ConstraintSolver.forbids(cannot, film, 4, 5) shouldBe true
+    ConstraintSolver.forbids(cannot, film, 4, 6) shouldBe false
+    ConstraintSolver.forbids(cannot, film, 7, 8) shouldBe false
+    allocatesUnder(8.0)(() => if (ConstraintSolver.forbids(cannot, film, 1, 4)) 1.0 else 0.0)
   }
 
   "a title token run" should "be judged without an iterator per call, as startsWith and endsWith judge it" in {
@@ -137,10 +133,8 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
       val titles = (f.title +: (f.originalTitle.toSeq ++ f.alternativeTitles)).map(IdentityMeasures.key).toSet
       l.searchTitles.map(IdentityMeasures.key).filter(titles).distinct
     }
-    thePoint {
-      Seq(asked -> many, asked -> film, listing -> many).foreach { case (l, f) => IdentityMeasures.searchGroups(l, f) shouldBe reference(l, f) }
-      allocatesUnder(512.0)(() => IdentityMeasures.searchGroups(asked, many).size.toDouble)   // was 11,344
-    }
+    Seq(asked -> many, asked -> film, listing -> many).foreach { case (l, f) => IdentityMeasures.searchGroups(l, f) shouldBe reference(l, f) }
+    allocatesUnder(512.0)(() => IdentityMeasures.searchGroups(asked, many).size.toDouble)   // was 11,344
   }
 
   "a listing's measures against a film" should "be the map they were, held in slots, without a hash map and tuples per pair" in {
@@ -187,35 +181,29 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
   "a credit in Latin letters weighed against one in another script" should "be read as it is, not transliterated" in {
     val bi    = Film("Kaili Blues", year = Some(2015), directors = Some(Seq("毕赣")))
     val names = Seq("Bi Gan", "Mikhail Ivanov", "Pedro Almodóvar", "Ivanov, Petrov", "Иван Петров", "")
-    thePoint {
-      names.foreach { name =>
-        val credits = new CreditRelation.Credits(Seq(name))
-        credits.inLatin.names shouldBe credits.names.map(n => com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII").transliterate(n))
-      }
-      IdentityMeasures.listingFilm(MeasuredListing("Kaili Blues", directors = Seq("Bi Gan")), bi, Some(1), 0, 0)("director") shouldBe
-        Measure.Category("same_person")
-      allocatesUnder(512.0)(() => new CreditRelation.Credits(Seq("Mikhail Ivanov")).inLatin.names.size.toDouble)
+    names.foreach { name =>
+      val credits = new CreditRelation.Credits(Seq(name))
+      credits.inLatin.names shouldBe credits.names.map(n => com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII").transliterate(n))
     }
+    IdentityMeasures.listingFilm(MeasuredListing("Kaili Blues", directors = Seq("Bi Gan")), bi, Some(1), 0, 0)("director") shouldBe
+      Measure.Category("same_person")
+    allocatesUnder(512.0)(() => new CreditRelation.Credits(Seq("Mikhail Ivanov")).inLatin.names.size.toDouble)
   }
 
   "an ASCII name read in Latin letters" should "be itself, read without ICU's transliteration" in {
     // the agreement's first apply of 100 clusters spent 297 of 5268 sampled MB transliterating ASCII directors (JFR 2026-12-03)
     val icu   = com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII")
     val ascii = (0 until 0x80).map(_.toChar.toString) ++ Seq("Maryna Er Gorbach", "O'Brien, D.J.", "Jean-Luc Godard", "  tabs\tand\nlines ")
-    thePoint {
-      ascii.foreach(name => withClue(name.map(_.toInt))(CreditRelation.latinized(name) shouldBe icu.transliterate(name)))
-      Seq("Pedro Almodóvar", "Иван Петров", "毕赣").foreach(name => CreditRelation.latinized(name) shouldBe icu.transliterate(name))
-      allocatesUnder(64.0)(() => CreditRelation.latinized("Maryna Er Gorbach").length.toDouble)
-    }
+    ascii.foreach(name => withClue(name.map(_.toInt))(CreditRelation.latinized(name) shouldBe icu.transliterate(name)))
+    Seq("Pedro Almodóvar", "Иван Петров", "毕赣").foreach(name => CreditRelation.latinized(name) shouldBe icu.transliterate(name))
+    allocatesUnder(64.0)(() => CreditRelation.latinized("Maryna Er Gorbach").length.toDouble)
   }
 
   "a listing's billed stage works" should "be read once per listing, every caller after the first given the same set" in {
     // read by its searches (once a year it is searched in), its evidence's key and each candidate's season rules
     val tosca = MeasuredListing("Royal Ballet and Opera: Tosca", runtime = Some(195))
-    thePoint {
-      tosca.billedStageWorks should not be empty
-      allocatesUnder(64.0)(() => tosca.billedStageWorks.size.toDouble)
-    }
+    tosca.billedStageWorks should not be empty
+    allocatesUnder(64.0)(() => tosca.billedStageWorks.size.toDouble)
   }
 
   "two titles one typo apart" should "be told without a vector of their differing words per pair, to the same answer" in {
@@ -244,10 +232,8 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
     val model   = new IncrementalResolver(corpus.lookups, services.movies.SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver)
     model.batch(seen = corpus.listings)
     val listings = model.listings
-    thePoint {
-      listings shouldBe a[scala.collection.immutable.ArraySeq[?]]
-      listings.map(_.key).toSet shouldBe corpus.listings.map(_.key).toSet
-    }
+    listings shouldBe a[scala.collection.immutable.ArraySeq[?]]
+    listings.map(_.key).toSet shouldBe corpus.listings.map(_.key).toSet
   }
 
   "a rival fitting a listing's facts better" should "be judged by sums in place, to the same answer" in {
@@ -280,10 +266,8 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
       val m = IdentityMeasures.listingFilm(dated, film, Some(i + 1), 1, 0)
       Scored(Candidate(TmdbId(id), film), model.probability(ListingFilm, m), m, denial = None, dated, Some(i + 1))
     }.sortBy(s => (-s.probability, s.candidate.tmdbId))
-    thePoint {
-      Acceptance.ruleTaking(acceptance.aloneNamed(ranked), TmdbId(167179)) shouldBe Some("dated-title")
-      allocatesUnder(35000.0)(() => Acceptance.ruleTaking(acceptance.aloneNamed(ranked), TmdbId(167179)).size.toDouble)   // 33,392; was 41,882: both films' and the listing's titles tokenised per call
-    }
+    Acceptance.ruleTaking(acceptance.aloneNamed(ranked), TmdbId(167179)) shouldBe Some("dated-title")
+    allocatesUnder(35000.0)(() => Acceptance.ruleTaking(acceptance.aloneNamed(ranked), TmdbId(167179)).size.toDouble)   // 33,392; was 41,882: both films' and the listing's titles tokenised per call
   }
 }
 

@@ -27,25 +27,19 @@ class HealthEndpointSpec extends AnyFlatSpec with Matchers {
   }
 
   "/health" should "answer alive while the process is still booting" in {
-    thePoint {
-      status(new BootLiveness) shouldBe 200
-    }
+    status(new BootLiveness) shouldBe 200
   }
 
   it should "report the real probe once it has been handed one" in {
     val liveness = new BootLiveness
     liveness.becomes(() => false)
-    thePoint {
-      status(liveness) shouldBe 503
-    }
+    status(liveness) shouldBe 503
   }
 
   "A boot's liveness" should "not be swapped by another boot's" in {
     val wedged = new BootLiveness
     wedged.becomes(() => false)
-    thePoint {
-      new BootLiveness().isAlive shouldBe true
-    }
+    new BootLiveness().isAlive shouldBe true
   }
 
   private def readyStatus(readiness: BootReadiness): Int = {
@@ -109,9 +103,7 @@ class HealthEndpointSpec extends AnyFlatSpec with Matchers {
   it should "hand back what the boot built when nothing failed" in {
     val server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
     afterwards(server.stop(0)) {
-      thePoint {
-        WorkerMain.bootedOrExited(server, exit = _ => fail("exited"))(42) shouldBe 42
-      }
+      WorkerMain.bootedOrExited(server, exit = _ => fail("exited"))(42) shouldBe 42
     }
   }
 }

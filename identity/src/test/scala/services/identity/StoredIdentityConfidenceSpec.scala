@@ -48,11 +48,9 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
       rawTitle = Some("Samson i dalila | metropolitan opera: live in hd 2026/27")))
 
   "a title-only match no venue's facts back" should "have its ratings withheld" in {
-    thePoint {
-      confidence(samson) should be < 0.36
-      calibration.showsRatings(confidence(samson)) shouldBe false
-      shown(samson) shouldBe false
-    }
+    confidence(samson) should be < 0.36
+    calibration.showsRatings(confidence(samson)) shouldBe false
+    shown(samson) shouldBe false
   }
 
   private val backToTheFuture3 = {
@@ -64,10 +62,8 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "a title-only match its venues corroborate by year, runtime and director" should "keep its ratings" in {
-    thePoint {
-      calibration.showsRatings(confidence(backToTheFuture3)) shouldBe true
-      shown(backToTheFuture3) shouldBe true
-    }
+    calibration.showsRatings(confidence(backToTheFuture3)) shouldBe true
+    shown(backToTheFuture3) shouldBe true
   }
 
   private val donnieDarko = tmdb("Donnie Darko", "Donnie Darko", 2001, 113, "Richard Kelly", "USA", english = Some("Donnie Darko"))
@@ -78,15 +74,11 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
     val stored = row(donnieDarko, HeliosBiala -> replay, HeliosBlueCity -> replay,
       KinoIluzjon -> SourceData(title = Some("Donnie Darko"), originalTitle = Some("Donnie Darko"), releaseYear = Some(2001),
         runtimeMinutes = Some(117), director = Seq("Richard Kelly"), countries = Seq("USA", "Kanada")))
-    thePoint {
-      shown(stored) shouldBe true
-    }
+    shown(stored) shouldBe true
   }
 
   it should "keep them on a venue's runtime and original title alone (a detail page's facts)" in {
-    thePoint {
-      shown(row(donnieDarko, HeliosBiala -> replay)) shouldBe true
-    }
+    shown(row(donnieDarko, HeliosBiala -> replay)) shouldBe true
   }
 
   "a film one venue lists by its exact title and nothing else" should "have its ratings withheld: an exact title alone is what a namesake also has" in {
@@ -95,10 +87,8 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
     // threshold — the same evidence the Samson relay had against a namesake.
     val bare = row(tmdb("Zawieście czerwone latarnie", "大红灯笼高高挂", 1991, 125, "张艺谋", "Chiny"),
       KinoAmondo -> SourceData(title = Some("Zawieście czerwone latarnie"), rawTitle = Some("Zawieście czerwone latarnie")))
-    thePoint {
-      calibration.showsRatings(confidence(bare)) shouldBe false
-      shown(bare) shouldBe false
-    }
+    calibration.showsRatings(confidence(bare)) shouldBe false
+    shown(bare) shouldBe false
   }
 
   it should "keep them once a second venue publishes the year and runtime, even under a different director script" in {
@@ -106,17 +96,13 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
       KinoAmondo -> SourceData(title = Some("Zawieście czerwone latarnie")),
       KinoPort -> SourceData(title = Some("Zawieście czerwone latarnie"), originalTitle = Some("Da hong deng long gao gao gua"),
         releaseYear = Some(1991), runtimeMinutes = Some(125), director = Seq("Zhang Yimou")))
-    thePoint {
-      shown(corroborated) shouldBe true
-    }
+    shown(corroborated) shouldBe true
   }
 
   "a row with no TMDB record" should "have no confidence, and keep whatever ratings it has" in {
     val noTmdb = samson.copy(record = samson.record.copy(tmdbId = None, data = samson.record.data - Tmdb))
-    thePoint {
-      StoredIdentityConfidence.of(noTmdb.record, calibration) shouldBe None
-      shown(noTmdb) shouldBe true
-    }
+    StoredIdentityConfidence.of(noTmdb.record, calibration) shouldBe None
+    shown(noTmdb) shouldBe true
   }
 
   "the stored-evidence measures" should "take rank and rivals from the listing title's stored search, and leave them out without one" in {
@@ -152,9 +138,7 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
       calibration.probability(IdentityMeasures.ListingFilm, m) max
         calibration.probability(IdentityMeasures.ListingFilm, m -- IdentityMeasures.RankingPriors)
     }
-    thePoint {
-      StoredIdentityConfidence.of(widelyListed, venues, searches, calibration) shouldBe perListing.maxOption
-    }
+    StoredIdentityConfidence.of(widelyListed, venues, searches, calibration) shouldBe perListing.maxOption
   }
 
   it should "cost in proportion to its listings, not to their pairs" in {
@@ -165,17 +149,13 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
       Seq.fill(3)(tools.ThreadAllocation.of(StoredIdentityConfidence.of(widelyListed, venues, Nil, calibration))._2).min
     }
     // four times the venues: four times the work, where every listing asking every other was sixteen
-    thePoint {
-      bytes(400).toDouble / bytes(100) should be < 6.0
-    }
+    bytes(400).toDouble / bytes(100) should be < 6.0
   }
 
   "the gate's version" should "follow the calibration artefact" in {
-    thePoint {
-      EvidenceRatingGate(calibration).version shouldBe EvidenceRatingGate(calibration).version
-      EvidenceRatingGate(calibration.copy(version = "other")).version should not be EvidenceRatingGate(calibration).version
-      EvidenceRatingGate(calibration).version should not be RatingGate.off.version
-    }
+    EvidenceRatingGate(calibration).version shouldBe EvidenceRatingGate(calibration).version
+    EvidenceRatingGate(calibration.copy(version = "other")).version should not be EvidenceRatingGate(calibration).version
+    EvidenceRatingGate(calibration).version should not be RatingGate.off.version
   }
 
   // A bare title TMDB's own search for it knows as ONE film — "Osiem i pół" at a small venue, a
@@ -188,29 +168,21 @@ class StoredIdentityConfidenceSpec extends AnyFlatSpec with Matchers {
       rawTitle = Some("Zawieście czerwone latarnie")))
 
   "a bare exact title its own TMDB search returned first and alone" should "keep its ratings" in {
-    thePoint {
-      shown(bareLantern(TitleSearch(IdentityMeasures.key("Zawieście czerwone latarnie"), Some(1), 0))) shouldBe true
-    }
+    shown(bareLantern(TitleSearch(IdentityMeasures.key("Zawieście czerwone latarnie"), Some(1), 0))) shouldBe true
   }
 
   it should "still be withheld when the search returned same-titled rivals: a namesake is as likely" in {
-    thePoint {
-      shown(bareLantern(TitleSearch(IdentityMeasures.key("Zawieście czerwone latarnie"), Some(1), 2))) shouldBe false
-    }
+    shown(bareLantern(TitleSearch(IdentityMeasures.key("Zawieście czerwone latarnie"), Some(1), 2))) shouldBe false
   }
 
   it should "weigh nothing for a search stored under another listing title" in {
-    thePoint {
-      shown(bareLantern(TitleSearch("somethingelse", Some(1), 0))) shouldBe false
-    }
+    shown(bareLantern(TitleSearch("somethingelse", Some(1), 0))) shouldBe false
   }
 
   "a banner title whose search returned one film" should "stay withheld: uniqueness does not rescue a title the film does not carry" in {
     val unique = samson.copy(record = samson.record.copy(data = samson.record.data.updated(Tmdb,
       samson.record.data(Tmdb).copy(titleSearches = Seq(TitleSearch(IdentityMeasures.key(
         "Samson i dalila | metropolitan opera: live in hd 2026/27"), Some(1), 0))))))
-    thePoint {
-      shown(unique) shouldBe false
-    }
+    shown(unique) shouldBe false
   }
 }

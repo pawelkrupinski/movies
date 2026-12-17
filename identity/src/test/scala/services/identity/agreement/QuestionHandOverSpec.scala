@@ -20,10 +20,8 @@ class QuestionHandOverSpec extends AnyFlatSpec with Matchers {
     handOver.handOver(Set(find, record), version = 1, tried = _ => false)
     handOver.handOver(Set(find, record), version = 1, tried = _ => false)
     handOver.handOver(Set(find), version = 2, tried = _ => false)
-    thePoint {
-      asked.toSeq shouldBe Seq(Set(find), Set(record), Set(find))
-      handOver.wanted shouldBe Set(find)
-    }
+    asked.toSeq shouldBe Seq(Set(find), Set(record), Set(find))
+    handOver.wanted shouldBe Set(find)
   }
 
   "The questions awaited" should "be those not tried when handed over, and one tried since read the decisions again" in {

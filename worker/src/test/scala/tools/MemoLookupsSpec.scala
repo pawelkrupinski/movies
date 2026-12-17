@@ -53,12 +53,10 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
       override def numbersFilmsByTmdbId = false
     }
     val memo = new MemoLookups(inner)
-    thePoint {
-      memo.cast(TmdbId(133035)) shouldBe Answer.Known(Some(Seq("Ulrich Schamoni")))
-      memo.releaseDay(TmdbId(133035)) shouldBe Answer.Known(Some(day))
-      // a lookup newer than the oldest ref a slice runs under, passed through by name where the slice wires the memo
-      OlderRefs.passing(classOf[IdentityLookups], memo, inner, OlderRefs.NewerLookups).numbersFilmsByTmdbId shouldBe false
-    }
+    memo.cast(TmdbId(133035)) shouldBe Answer.Known(Some(Seq("Ulrich Schamoni")))
+    memo.releaseDay(TmdbId(133035)) shouldBe Answer.Known(Some(day))
+    // a lookup newer than the oldest ref a slice runs under, passed through by name where the slice wires the memo
+    OlderRefs.passing(classOf[IdentityLookups], memo, inner, OlderRefs.NewerLookups).numbersFilmsByTmdbId shouldBe false
   }
 
   /** A source whose prefetch must never run beside another of its own (StoredTmdbLookups': each prefetch lets go of the
@@ -105,8 +103,6 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     memo.prefetch(Seq(CandidateQuery.Title("Film 2"), CandidateQuery.Title("Film 3")), Nil, Nil)
     memo.prefetch(Seq(CandidateQuery.Title("Film 1")), Nil, Nil)
     import scala.jdk.CollectionConverters._
-    thePoint {
-      inner.asked.asScala.toSeq shouldBe Seq(CandidateQuery.Title("Film 1"), CandidateQuery.Title("Film 2"), CandidateQuery.Title("Film 3"))
-    }
+    inner.asked.asScala.toSeq shouldBe Seq(CandidateQuery.Title("Film 1"), CandidateQuery.Title("Film 2"), CandidateQuery.Title("Film 3"))
   }
 }

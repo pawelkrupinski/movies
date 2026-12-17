@@ -42,19 +42,15 @@ class MemoSpec extends AnyFlatSpec with Matchers {
   it should "stand under the stamp it was checked under alone" in {
     val w = new World
     w.memo.put("k", Cached(1, Map(title -> 1L))); w.memo.check("k", stamp = 7L, version = 0L)
-    thePoint {
-      w.memo.clean("k", 8L, 0L, w.filedSince) shouldBe false
-    }
+    w.memo.clean("k", 8L, 0L, w.filedSince) shouldBe false
   }
 
   it should "stand by full validation exactly while every digest it recorded is unchanged" in {
     val w = new World
     val cached = Cached(1, Map(title -> 1L, record -> 2L))
-    thePoint {
-      w.memo.stands(cached, w.now) shouldBe true
-      w.memo.stands(cached, w.now.andThen(_.map(_ + 1))) shouldBe false
-      w.memo.stands(cached.copy(reads = cached.reads + (Dependency.Unparsed("venues|detail|0") -> 0L)), w.now) shouldBe false
-    }
+    w.memo.stands(cached, w.now) shouldBe true
+    w.memo.stands(cached, w.now.andThen(_.map(_ + 1))) shouldBe false
+    w.memo.stands(cached.copy(reads = cached.reads + (Dependency.Unparsed("venues|detail|0") -> 0L)), w.now) shouldBe false
   }
 
   "full validation" should "count as drift an entry the index calls clean whose dependency moved unannounced, and uncheck it" in {

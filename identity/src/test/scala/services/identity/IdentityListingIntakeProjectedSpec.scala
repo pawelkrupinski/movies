@@ -72,13 +72,11 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     w.archive.store(Multikino, clock.instant(), film(Multikino, "OPERA-SAMSON I DALILA", 0, 1, 26), film(Multikino, "Lalka", 0, 1))
     val modelled = Listing.all(w.intake.identities(live), normalizer)
     val projected = w.project()._1.map(_.listing)
-    thePoint {
-      Seq(modelled, projected).foreach { listings =>
-        val samson = listings.find(_.title.toUpperCase(java.util.Locale.ROOT).contains("SAMSON")).get
-        samson.screenings.days shouldBe Seq(start.toLocalDate, start.toLocalDate.plusDays(1))
-        samson.broadcastSeason shouldBe Some(2026)
-        listings.find(_.title == "Lalka").get.screenings.isEmpty shouldBe true
-      }
+    Seq(modelled, projected).foreach { listings =>
+      val samson = listings.find(_.title.toUpperCase(java.util.Locale.ROOT).contains("SAMSON")).get
+      samson.screenings.days shouldBe Seq(start.toLocalDate, start.toLocalDate.plusDays(1))
+      samson.broadcastSeason shouldBe Some(2026)
+      listings.find(_.title == "Lalka").get.screenings.isEmpty shouldBe true
     }
   }
 
@@ -107,11 +105,9 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     val w = new World
     w.archiveLalkaAndDiuna()
     w.archive.store(KinoApollo, clock.instant(), film(KinoApollo, "Obcy", 3))
-    thePoint {
-      w.project() shouldBe ((w.whole, 3))                        // the first read is whole
-      w.project() shouldBe ((w.whole, 0))                        // nothing moved: no row read
-      w.projectAfterHeliosMoves() shouldBe ((w.whole, 1))        // Helios, and Helios alone
-    }
+    w.project() shouldBe ((w.whole, 3))                        // the first read is whole
+    w.project() shouldBe ((w.whole, 0))                        // nothing moved: no row read
+    w.projectAfterHeliosMoves() shouldBe ((w.whole, 1))        // Helios, and Helios alone
   }
 
   // A boot's take-up reads every venue's listing (`identities`) seconds before the first projection reads them whole:
@@ -120,11 +116,9 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     val w = new World
     w.archiveLalkaAndDiuna()
     w.accepted.store(KinoApollo, clock.instant(), film(KinoApollo, "Obcy", 3))
-    thePoint {
-      w.intake.identities(live).map(_._1).toSet shouldBe Set(Multikino, Helios, KinoApollo)
-      w.project() shouldBe ((w.whole, 0))                        // nothing moved since the take-up: no row read
-      w.projectAfterHeliosMoves() shouldBe ((w.whole, 1))        // Helios, and Helios alone
-    }
+    w.intake.identities(live).map(_._1).toSet shouldBe Set(Multikino, Helios, KinoApollo)
+    w.project() shouldBe ((w.whole, 0))                        // nothing moved since the take-up: no row read
+    w.projectAfterHeliosMoves() shouldBe ((w.whole, 1))        // Helios, and Helios alone
   }
 
   it should "keep its own read when the model is taken up again later" in {
@@ -159,22 +153,18 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     // Archived first at the pinned instant, then handed to the intake, which keeps the archive's as the venue's own.
     w.archive.store(Helios, clock.instant(), film(Helios, "Diuna", 2, 4))
     w.intake.recordCinemaScrape(Helios, Seq(film(Helios, "Diuna", 2, 4)), listingIsComplete = true, sourceKey = None, viaFallback = false)
-    thePoint {
-      w.project()._1 shouldBe w.whole
-    }
+    w.project()._1 shouldBe w.whole
   }
 
   it should "drop a venue no longer live, and read whole every so often whatever the stamps say" in {
     val w = new World
     w.archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0))
     w.archive.store(KinoMuza, clock.instant(), film(KinoMuza, "Obcy", 1))
-    thePoint {
-      w.project()._2 shouldBe 2                                  // call 1: whole
-      w.project(Seq(Multikino))._1.map(_.listing.cinema).toSet shouldBe Set(Multikino)
-      w.project()._2 shouldBe 1                                  // KinoMuza back: read again
-      (4 to IdentityListingIntake.WholeReadEvery).foreach(_ => w.project()._2 shouldBe 0)
-      w.project() shouldBe ((w.whole, 2))                        // the thirteenth call: whole again
-    }
+    w.project()._2 shouldBe 2                                  // call 1: whole
+    w.project(Seq(Multikino))._1.map(_.listing.cinema).toSet shouldBe Set(Multikino)
+    w.project()._2 shouldBe 1                                  // KinoMuza back: read again
+    (4 to IdentityListingIntake.WholeReadEvery).foreach(_ => w.project()._2 shouldBe 0)
+    w.project() shouldBe ((w.whole, 2))                        // the thirteenth call: whole again
   }
 
   // Recordings were replayed whole while prod took the archives up lean, so four rules reading what the lean read drops
@@ -253,9 +243,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     w.projectedLalka()
     val modelled = w.whole.map(_.listing).map(_.copy(poster = Some("https://kino.example/old.jpg")))
     w.intake.adopt(modelled)
-    thePoint {
-      w.project()._1.map(_.listing.poster) shouldBe w.whole.map(_.listing.poster)
-    }
+    w.project()._1.map(_.listing.poster) shouldBe w.whole.map(_.listing.poster)
   }
 
   it should "not look the model's listings up again for a venue holding the model's objects throughout" in {
@@ -271,9 +259,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
       def apply(i: Int): Listing = { looked += 1; modelled(i) }
     }
     w.intake.adopt(counting)
-    thePoint {
-      looked shouldBe 0
-    }
+    looked shouldBe 0
   }
 
   it should "hold the model's object for a listing read before the model was adopted, without reading it again" in {
@@ -286,12 +272,10 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     val modelled = w.whole.map(_.listing).filter(_.title == "Lalka")
     w.intake.adopt(modelled)
     val (read, rows) = w.project()
-    thePoint {
-      rows shouldBe 0
-      read shouldBe first
-      read.find(_.listing.title == "Lalka").get.listing should be theSameInstanceAs modelled.head
-      read.find(_.listing.title == "Obcy").get should be theSameInstanceAs first.find(_.listing.title == "Obcy").get
-    }
+    rows shouldBe 0
+    read shouldBe first
+    read.find(_.listing.title == "Lalka").get.listing should be theSameInstanceAs modelled.head
+    read.find(_.listing.title == "Obcy").get should be theSameInstanceAs first.find(_.listing.title == "Obcy").get
   }
 
   it should "keep, reading a venue again, the object it held for each listing read exactly as it was" in {
@@ -329,10 +313,8 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     val reposted = film(Multikino, "Lalka", 0, 1).copy(posterUrl = Some("https://kino.example/new.jpg"))
     w.archive.store(Multikino, clock.instant().plusSeconds(60), reposted)
     val now = w.intake.projectedByVenue(live).toMap
-    thePoint {
-      now(Multikino) should not be theSameInstanceAs (held(Multikino))
-      now(Multikino).map(_.listing.poster) shouldBe Seq(Some("https://kino.example/new.jpg"))
-    }
+    now(Multikino) should not be theSameInstanceAs (held(Multikino))
+    now(Multikino).map(_.listing.poster) shouldBe Seq(Some("https://kino.example/new.jpg"))
   }
 
   it should "read again, between two reads of the stamps, only the venues it took a scrape of" in {

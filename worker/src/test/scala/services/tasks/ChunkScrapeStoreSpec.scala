@@ -16,12 +16,10 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
   "startRun" should "start a run when none is active, then refuse a second while it's fresh (the mutex)" in {
     val s  = store
     val r1 = s.startRun("Kino", Seq("a", "b"), now, stale)
-    thePoint {
-      r1 shouldBe defined
-      s.startRun("Kino", Seq("a", "b"), now, stale) shouldBe None
-      s.activeRun("Kino").map(_.runId) shouldBe r1
-      s.activeRun("Kino").map(_.expectedKeys) shouldBe Some(Seq("a", "b"))
-    }
+    r1 shouldBe defined
+    s.startRun("Kino", Seq("a", "b"), now, stale) shouldBe None
+    s.activeRun("Kino").map(_.runId) shouldBe r1
+    s.activeRun("Kino").map(_.expectedKeys) shouldBe Some(Seq("a", "b"))
   }
 
   it should "supersede a STALE active run with a new one" in {
@@ -29,11 +27,9 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
     val r1    = s.startRun("Kino", Seq("a"), now, stale).get
     val later = now.plusSeconds(16 * 60)
     val r2    = s.startRun("Kino", Seq("a"), later, stale)
-    thePoint {
-      r2 shouldBe defined
-      r2 should not be Some(r1)
-      s.activeRun("Kino").map(_.runId) shouldBe r2
-    }
+    r2 shouldBe defined
+    r2 should not be Some(r1)
+    s.activeRun("Kino").map(_.runId) shouldBe r2
   }
 
   "storeChunk" should "persist per active run, ignoring a stale runId" in {
@@ -41,11 +37,9 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
     val r = s.startRun("Kino", Seq("a", "b"), now, stale).get
     s.storeChunk("Kino", r, "a", StoredChunk("VA"), now)
     s.storeChunk("Kino", ChunkRunId("ghost"), "b", StoredChunk("VB"), now) // not the active run → ignored
-    thePoint {
-      s.storedKeys("Kino", r) shouldBe Set("a")
-      s.loadChunks("Kino", r)  shouldBe Map("a" -> StoredChunk("VA"))
-      s.storedKeys("Kino", ChunkRunId("ghost")) shouldBe empty
-    }
+    s.storedKeys("Kino", r) shouldBe Set("a")
+    s.loadChunks("Kino", r)  shouldBe Map("a" -> StoredChunk("VA"))
+    s.storedKeys("Kino", ChunkRunId("ghost")) shouldBe empty
   }
 
   // A stalled attempt whose lease expired can land after its retry: its slice must not replace the retry's.
@@ -85,18 +79,14 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
     }
     val r = s.startRun("Kino", Seq("a"), now, stale).get
     val raised = the[RuntimeException] thrownBy s.markPlanIncomplete("Kino", r, now)
-    thePoint {
-      raised shouldBe theSameInstanceAs(markerLost)
-      raised.getSuppressed.toSeq shouldBe Seq(cleanupLost)
-    }
+    raised shouldBe theSameInstanceAs(markerLost)
+    raised.getSuppressed.toSeq shouldBe Seq(cleanupLost)
   }
 
   "activeRuns" should "list every cinema's active run" in {
     val s = store
     s.startRun("A", Seq("x"), now, stale)
     s.startRun("B", Seq("y"), now, stale)
-    thePoint {
-      s.activeRuns().map(_.cinema).toSet shouldBe Set("A", "B")
-    }
+    s.activeRuns().map(_.cinema).toSet shouldBe Set("A", "B")
   }
 }

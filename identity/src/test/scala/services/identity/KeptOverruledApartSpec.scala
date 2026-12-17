@@ -8,7 +8,6 @@ import services.movies.SingleCountryNormalizer
 import scala.util.Random
 import services.identity.vocabulary.{CatalogueId, TitleDecorations}
 import services.identity.measures.{Listing, Resolution}
-import tools.ThePoint.thePoint
 
 /**
  * A kept listing ([[Listing.kept]], [[ListingRetention]]) never joins a present listing whose feed link the PRESENT
@@ -51,9 +50,7 @@ class KeptOverruledApartSpec extends AnyFlatSpec with Matchers {
     }
 
   "a present listing whose feed link the present sources overrule" should "never take the film a kept listing pulls it to, on every seed" in {
-    thePoint {
-      linkedTaking(caseOf)(_.contains(1259102)) shouldBe empty
-    }
+    linkedTaking(caseOf)(_.contains(1259102)) shouldBe empty
   }
 
   it should "be decided by the incremental model, told in any order, as a whole resolve decides it" in {
@@ -66,9 +63,7 @@ class KeptOverruledApartSpec extends AnyFlatSpec with Matchers {
         ResolveInputs.Unpinned.copy(decorations = TitleDecorations.None))
       c.all.flatMap(l => Option.when(incremental.get(l.key).flatten != r.decisionOf(l.key).film)(s"seed $seed: ${l.venue} ${incremental.get(l.key)} vs ${r.decisionOf(l.key).film}"))
     }
-    thePoint {
-      apart shouldBe empty
-    }
+    apart shouldBe empty
   }
 
   // DE "Lauras Stern", drift seed 33 (2026-12-12): one venue's scrape away, the rival's present sources fell below the
@@ -82,14 +77,10 @@ class KeptOverruledApartSpec extends AnyFlatSpec with Matchers {
   }
 
   "a kept listing of the film a feed link's overrule names" should "keep the link overruled while its venue is away: never the linked film, on every seed" in {
-    thePoint {
-      linkedTaking(gapCase)(_.contains(1259102)) shouldBe empty
-    }
+    linkedTaking(gapCase)(_.contains(1259102)) shouldBe empty
   }
 
   it should "leave the linked listings on the rival the present sources and the kept one back, on every seed" in {
-    thePoint {
-      linkedTaking(gapCase)(film => !film.contains(1769681)) shouldBe empty
-    }
+    linkedTaking(gapCase)(film => !film.contains(1769681)) shouldBe empty
   }
 }

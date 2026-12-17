@@ -18,16 +18,14 @@ class ListingShapeSpec extends AnyFlatSpec with Matchers {
 
   "a listing's facts" should "be its venue's own unless a feed states them or it links a listings site's catalogue entry" in {
     val own = listing(KinoMuza, "NT Live: All My Sons", year = Some(2026))
-    thePoint {
-      ListingShape.venueStated(own) shouldBe true
-      // Flicks' film page linked as its page: the entry's claim, read onto it or not
-      ListingShape.venueStated(own.copy(page = Some("https://www.flicks.us/movie/national-theatre-live-all-my-sons/"))) shouldBe false
-      ListingShape.venueStated(own.copy(page = Some("https://www.flicks.us/movie/national-theatre-live-all-my-sons/"), pageFacts = true)) shouldBe false
-      // a showtimes feed's catalogue id
-      ListingShape.venueStated(own.copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Webedia.source, "227420")))) shouldBe false
-      // the venue's own page
-      ListingShape.venueStated(own.copy(page = Some("https://kinomuza.pl/film/all-my-sons"))) shouldBe true
-    }
+    ListingShape.venueStated(own) shouldBe true
+    // Flicks' film page linked as its page: the entry's claim, read onto it or not
+    ListingShape.venueStated(own.copy(page = Some("https://www.flicks.us/movie/national-theatre-live-all-my-sons/"))) shouldBe false
+    ListingShape.venueStated(own.copy(page = Some("https://www.flicks.us/movie/national-theatre-live-all-my-sons/"), pageFacts = true)) shouldBe false
+    // a showtimes feed's catalogue id
+    ListingShape.venueStated(own.copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Webedia.source, "227420")))) shouldBe false
+    // the venue's own page
+    ListingShape.venueStated(own.copy(page = Some("https://kinomuza.pl/film/all-my-sons"))) shouldBe true
   }
 
   "a listing's backer in its title group" should "be its venue's name itself for the venue's own claim, a feed's entry joined to it" in {
@@ -45,46 +43,42 @@ class ListingShapeSpec extends AnyFlatSpec with Matchers {
   }
 
   "a programme slot" should "be a festival's or season's banner and a slot of its programme, nothing else" in {
-    thePoint {
-      BillingParse("Unrestricted View Horror Film Festival 2026: Opening Night").programmeSlot shouldBe Some("Opening Night")
-      BillingParse("Festiwal Filmowy Kino Lato 2026: Gala otwarcia").programmeSlot shouldBe Some("Gala otwarcia")
-      BillingParse("Fantasy Filmfest 2026 - Überraschungsfilm").programmeSlot shouldBe Some("Überraschungsfilm")
-      BillingParse("Semana de Cine Fantástico | Sesión inaugural").programmeSlot shouldBe Some("Sesión inaugural")
-      // a film's own title beside the slot is that film's screening
-      BillingParse("Ars Independent Festival 2026: Gala otwarcia + \"Czarna godzina\"").programmeSlot shouldBe None
-      // the bare slot is a film's title (Cassavetes' Opening Night), and a date is no festival's banner
-      BillingParse("Opening Night").programmeSlot shouldBe None
-      BillingParse("Secret Screening - 5th October").programmeSlot shouldBe None
-      // a work under a festival's banner is the work
-      BillingParse("Splat!FilmFest: The Taxidermist").programmeSlot shouldBe None
-    }
+    BillingParse("Unrestricted View Horror Film Festival 2026: Opening Night").programmeSlot shouldBe Some("Opening Night")
+    BillingParse("Festiwal Filmowy Kino Lato 2026: Gala otwarcia").programmeSlot shouldBe Some("Gala otwarcia")
+    BillingParse("Fantasy Filmfest 2026 - Überraschungsfilm").programmeSlot shouldBe Some("Überraschungsfilm")
+    BillingParse("Semana de Cine Fantástico | Sesión inaugural").programmeSlot shouldBe Some("Sesión inaugural")
+    // a film's own title beside the slot is that film's screening
+    BillingParse("Ars Independent Festival 2026: Gala otwarcia + \"Czarna godzina\"").programmeSlot shouldBe None
+    // the bare slot is a film's title (Cassavetes' Opening Night), and a date is no festival's banner
+    BillingParse("Opening Night").programmeSlot shouldBe None
+    BillingParse("Secret Screening - 5th October").programmeSlot shouldBe None
+    // a work under a festival's banner is the work
+    BillingParse("Splat!FilmFest: The Taxidermist").programmeSlot shouldBe None
   }
 
   "a film festival billed by its own name" should "be the festival's whole programme, never a film its search finds" in {
     // DE (2026-10-13 suspect audit): the festival's own billing, which a feed linked to a 13-minute short and a 52-minute
     // documentary its search ranked first
-    thePoint {
-      BillingParse("Alpen Film Festival 2026").billsAFilmFestival shouldBe true
-      BillingParse("ALPEN FILM FESTIVAL 2026").billsAFilmFestival shouldBe true
-      BillingParse("ALPENFILMFESTIVAL").billsAFilmFestival shouldBe true
-      BillingParse("Free Ride Filmfestival").billsAFilmFestival shouldBe true
-      BillingParse("FreerideFilmFestival 2026").billsAFilmFestival shouldBe true
-      BillingParse("11. Festiwal Filmowy Kino Lato").billsAFilmFestival shouldBe true
-      BillingParse("Festival de Cine de Sitges 2026").billsAFilmFestival shouldBe true
-      // its touring edition's name after it
-      BillingParse("FREERIDE FILMFESTIVAL 2026 CINEMA EDITION").billsAFilmFestival shouldBe true
-      BillingParse("FreeRide Film Festival 2026 - CINEMA EDITION").billsAFilmFestival shouldBe true
-      BillingParse("Fargo - Purbeck Film Festival").billsAFilmFestival shouldBe false
-      BillingParse("Purbeck Film Festival - Fargo").billsAFilmFestival shouldBe false
-      // a work under the festival's banner is the work, and a festival that is no film festival may be a film's name
-      BillingParse("Alpen Film Festival 2026: Mont Blanc").billsAFilmFestival shouldBe false
-      BillingParse("Splat!FilmFest: The Taxidermist").billsAFilmFestival shouldBe false
-      BillingParse("Festival Express").billsAFilmFestival shouldBe false
-      BillingParse("Festival").billsAFilmFestival shouldBe false
-      BillingParse("The Festival").billsAFilmFestival shouldBe false
-      // a sentence about a festival is a film's title: the short the feed linked Alpen Film Festival to
-      BillingParse("How I Started A Film Festival").billsAFilmFestival shouldBe false
-    }
+    BillingParse("Alpen Film Festival 2026").billsAFilmFestival shouldBe true
+    BillingParse("ALPEN FILM FESTIVAL 2026").billsAFilmFestival shouldBe true
+    BillingParse("ALPENFILMFESTIVAL").billsAFilmFestival shouldBe true
+    BillingParse("Free Ride Filmfestival").billsAFilmFestival shouldBe true
+    BillingParse("FreerideFilmFestival 2026").billsAFilmFestival shouldBe true
+    BillingParse("11. Festiwal Filmowy Kino Lato").billsAFilmFestival shouldBe true
+    BillingParse("Festival de Cine de Sitges 2026").billsAFilmFestival shouldBe true
+    // its touring edition's name after it
+    BillingParse("FREERIDE FILMFESTIVAL 2026 CINEMA EDITION").billsAFilmFestival shouldBe true
+    BillingParse("FreeRide Film Festival 2026 - CINEMA EDITION").billsAFilmFestival shouldBe true
+    BillingParse("Fargo - Purbeck Film Festival").billsAFilmFestival shouldBe false
+    BillingParse("Purbeck Film Festival - Fargo").billsAFilmFestival shouldBe false
+    // a work under the festival's banner is the work, and a festival that is no film festival may be a film's name
+    BillingParse("Alpen Film Festival 2026: Mont Blanc").billsAFilmFestival shouldBe false
+    BillingParse("Splat!FilmFest: The Taxidermist").billsAFilmFestival shouldBe false
+    BillingParse("Festival Express").billsAFilmFestival shouldBe false
+    BillingParse("Festival").billsAFilmFestival shouldBe false
+    BillingParse("The Festival").billsAFilmFestival shouldBe false
+    // a sentence about a festival is a film's title: the short the feed linked Alpen Film Festival to
+    BillingParse("How I Started A Film Festival").billsAFilmFestival shouldBe false
   }
 
   "a bare billing under a film festival's banner" should "name no catalogue film released ten years or more before its screenings" in {
@@ -117,14 +111,12 @@ class ListingShapeSpec extends AnyFlatSpec with Matchers {
       MeasuredListing(raw.split(": ").last, Some(raw), year = year, dating = ListingDating(screeningsSeason = Some(2026)))
     val hour   = Film("Woman of the Hour", year = Some(2024), directors = Some(Seq("Anna Kendrick")))
     val dating = Film("The Dating Game", year = Some(2025), directors = Some(Seq("Violet Du Feng")))
-    thePoint {
-      ListingShape.festivalsOlderNamesake(billed("Pornfilmfestival: The Dating Game"), hour, dating) shouldBe true
-      ListingShape.festivalsOlderNamesake(billed("Pornfilmfestival: The Dating Game"), dating, hour) shouldBe false
-      // an undated namesake is no newer film; a stated year, or a banner naming no film festival, decides by the facts
-      ListingShape.festivalsOlderNamesake(billed("Pornfilmfestival: The Dating Game"), hour, dating.copy(year = None)) shouldBe false
-      ListingShape.festivalsOlderNamesake(billed("Pornfilmfestival: The Dating Game", year = Some(2024)), hour, dating) shouldBe false
-      ListingShape.festivalsOlderNamesake(billed("Kino Seniora: The Dating Game"), hour, dating) shouldBe false
-    }
+    ListingShape.festivalsOlderNamesake(billed("Pornfilmfestival: The Dating Game"), hour, dating) shouldBe true
+    ListingShape.festivalsOlderNamesake(billed("Pornfilmfestival: The Dating Game"), dating, hour) shouldBe false
+    // an undated namesake is no newer film; a stated year, or a banner naming no film festival, decides by the facts
+    ListingShape.festivalsOlderNamesake(billed("Pornfilmfestival: The Dating Game"), hour, dating.copy(year = None)) shouldBe false
+    ListingShape.festivalsOlderNamesake(billed("Pornfilmfestival: The Dating Game", year = Some(2024)), hour, dating) shouldBe false
+    ListingShape.festivalsOlderNamesake(billed("Kino Seniora: The Dating Game"), hour, dating) shouldBe false
   }
 
   "a piece billed beside the film" should "be a subtitle, performer or show of its own words, never the venue's wording around a film" in {
@@ -232,19 +224,17 @@ class ListingShapeSpec extends AnyFlatSpec with Matchers {
     // prod 2026-11-11: films whose titles END in a stage work's name or alias ("Rocky" of "Rocky the Musical", "Nine",
     // "Mother", "The Hat" of "The Man Who Mistook His Wife for a Hat", the opera "1984"), read as its relay, their
     // posters kept out of the evidence
-    thePoint {
-      Seq("I Play Rocky", "Jestem Rocky", "Senior Screening: I Play Rocky", "Wild Horse Nine", "Wild Horse Nine (15)",
-        "The Cat in the Hat", "Dr. Seuss' The Cat in the Hat", "All About My Mother", "Dune (1984)", "Three Days of the Condor",
-        "The Lord of the Rings: The Return of the King (Extended Edition)").foreach(title => withClue(title)(stages(title) shouldBe false))
-      // a house's relay the work's name ends a piece of: the house's word run on, its initials, its season, its banner
-      Seq("Opera-makbet - retransmisja", "Opera-manon", "MET Manon", "Royal Ballet & Opera- Tosca", "RB&O 26/27: Romeo & Juliet",
-        "Met Opera 2026/27: Camille Saint-Saëns SAMSON ET DALILA", "Royal Ballet and Opera Sezon Kinowy 2026-27: Cosi fan tutte. Tak czynią wszystkie",
-        "EVENTOS 26-27  EL CASCANUECES", "The Royal Opera: Carmen [Revival]", "La Bayadère (Opéra de Paris)",
-        "Rocky the Musical", "Andrew Lloyd Webber's Starlight Express (PG)").foreach(title => withClue(title)(stages(title) shouldBe true))
-      // a piece of a title naming its season, as the season production's searches read it (DE Cineplex Lörrach's "MET Opera
-      // 2024/25: Jacques Offenbach LES CONTES D´HOFFMANN"): its composer before the work
-      StageRelays.stageWorksBilledInSeason(Seq("Jacques Offenbach LES CONTES D´HOFFMANN")) should not be empty
-    }
+    Seq("I Play Rocky", "Jestem Rocky", "Senior Screening: I Play Rocky", "Wild Horse Nine", "Wild Horse Nine (15)",
+      "The Cat in the Hat", "Dr. Seuss' The Cat in the Hat", "All About My Mother", "Dune (1984)", "Three Days of the Condor",
+      "The Lord of the Rings: The Return of the King (Extended Edition)").foreach(title => withClue(title)(stages(title) shouldBe false))
+    // a house's relay the work's name ends a piece of: the house's word run on, its initials, its season, its banner
+    Seq("Opera-makbet - retransmisja", "Opera-manon", "MET Manon", "Royal Ballet & Opera- Tosca", "RB&O 26/27: Romeo & Juliet",
+      "Met Opera 2026/27: Camille Saint-Saëns SAMSON ET DALILA", "Royal Ballet and Opera Sezon Kinowy 2026-27: Cosi fan tutte. Tak czynią wszystkie",
+      "EVENTOS 26-27  EL CASCANUECES", "The Royal Opera: Carmen [Revival]", "La Bayadère (Opéra de Paris)",
+      "Rocky the Musical", "Andrew Lloyd Webber's Starlight Express (PG)").foreach(title => withClue(title)(stages(title) shouldBe true))
+    // a piece of a title naming its season, as the season production's searches read it (DE Cineplex Lörrach's "MET Opera
+    // 2024/25: Jacques Offenbach LES CONTES D´HOFFMANN"): its composer before the work
+    StageRelays.stageWorksBilledInSeason(Seq("Jacques Offenbach LES CONTES D´HOFFMANN")) should not be empty
   }
 
   "a relay" should "be told by its stage work, its house or season, or a concert film's venue" in {

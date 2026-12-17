@@ -6,7 +6,6 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.review.*
-import tools.ThePoint.thePoint
 
 /** The answer history, as both stores keep it: empty at first, every answer read back whole, and in the order of the
  *  answers' own times (`at`), the order given breaking a tie -- whatever order they were appended in. The in-memory
@@ -31,35 +30,27 @@ class ReviewAnswerStoreContractSpec extends AnyFlatSpec with Matchers with tools
 
   implementations.foreach { case (name, fresh) =>
     s"[$name]" should "hold nothing until an answer is appended" in {
-      thePoint {
-        fresh().all() shouldBe empty
-      }
+      fresh().all() shouldBe empty
     }
 
     it should "read an appended answer back whole" in {
       val store = fresh()
       store.append(answered(ReviewVerdict.Right))
-      thePoint {
-        store.all() shouldBe Seq(answered(ReviewVerdict.Right))
-      }
+      store.all() shouldBe Seq(answered(ReviewVerdict.Right))
     }
 
     it should "read answers of one instant in the order they were appended" in {
       val store = fresh()
       val titles = (1 to 12).map(i => s"T$i")
       titles.foreach(t => store.append(answered(ReviewVerdict.Right, title = t)))
-      thePoint {
-        store.all().map(_.title) shouldBe titles
-      }
+      store.all().map(_.title) shouldBe titles
     }
 
     it should "read answers in the order of their own times, whatever order they were appended in" in {
       val store = fresh()
       store.append(answered(ReviewVerdict.Wrong, at))
       store.append(answered(ReviewVerdict.Right, at.minusSeconds(3600)))
-      thePoint {
-        store.all().map(_.verdict) shouldBe Seq(ReviewVerdict.Right, ReviewVerdict.Wrong)
-      }
+      store.all().map(_.verdict) shouldBe Seq(ReviewVerdict.Right, ReviewVerdict.Wrong)
     }
   }
 }

@@ -45,13 +45,11 @@ class CityCardRendererSpec extends AnyFlatSpec with Matchers {
     val card = CityCardRenderer.render(Poznan.heading, brandOf(Poznan), Seq(solid(Color.RED), solid(Color.GREEN)))
     val (x0, y0) = CityCardRenderer.tileAt(0)
     val (x1, y1) = CityCardRenderer.tileAt(1)
-    thePoint {
-      near(rgb(card, x0 + CityCardRenderer.TileWidth - 20, y0 + 150), Color.RED, 40) shouldBe true
-      near(rgb(card, x1 + CityCardRenderer.TileWidth - 20, y1 + 150), Color.GREEN, 40) shouldBe true
-      (y1 > y0, x1 == x0) shouldBe (true, true)
-      // The left edge is the gradient's near-opaque end over the background.
-      near(rgb(card, 5, 5), new Color(0x0d, 0x0d, 0x22), 6) shouldBe true
-    }
+    near(rgb(card, x0 + CityCardRenderer.TileWidth - 20, y0 + 150), Color.RED, 40) shouldBe true
+    near(rgb(card, x1 + CityCardRenderer.TileWidth - 20, y1 + 150), Color.GREEN, 40) shouldBe true
+    (y1 > y0, x1 == x0) shouldBe (true, true)
+    // The left edge is the gradient's near-opaque end over the background.
+    near(rgb(card, 5, 5), new Color(0x0d, 0x0d, 0x22), 6) shouldBe true
   }
 
   it should "draw at most PosterCount posters and leave the rest of the card to the background" in {
@@ -69,24 +67,18 @@ class CityCardRendererSpec extends AnyFlatSpec with Matchers {
 
   it should "draw the heading it is given, so each language's heading is a different picture" in {
     val cards = Seq(Poznan, London, Madrid, Berlin).map(city => textColumn(CityCardRenderer.render(city.heading, brandOf(city), Nil)).toSeq)
-    thePoint {
-      cards.distinct should have size 4
-    }
+    cards.distinct should have size 4
   }
 
   it should "show the Filmweb pill only for a country that has Filmweb" in {
-    thePoint {
-      CityCardRenderer.samplePills(Option.when(Country.Poland.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should contain ("FW")
-      CityCardRenderer.samplePills(Option.when(Country.UnitedKingdom.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should not contain ("FW")
-    }
+    CityCardRenderer.samplePills(Option.when(Country.Poland.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should contain ("FW")
+    CityCardRenderer.samplePills(Option.when(Country.UnitedKingdom.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should not contain ("FW")
   }
 
   "City.heading" should "read in the city's own language" in {
-    thePoint {
-      Poznan.heading shouldBe "Repertuar kin w Poznaniu"
-      London.heading shouldBe "Cinema listings in London"
-      Madrid.heading shouldBe "Cartelera de cine en Madrid"
-      Berlin.heading shouldBe "Kinoprogramm in Berlin"
-    }
+    Poznan.heading shouldBe "Repertuar kin w Poznaniu"
+    London.heading shouldBe "Cinema listings in London"
+    Madrid.heading shouldBe "Cartelera de cine en Madrid"
+    Berlin.heading shouldBe "Kinoprogramm in Berlin"
   }
 }

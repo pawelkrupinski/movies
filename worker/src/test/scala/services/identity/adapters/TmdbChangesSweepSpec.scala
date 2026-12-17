@@ -86,19 +86,15 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
   "a sweep" should "fetch again the held film whose edits touch its record, and the held person credited anew — nothing else" in {
     val w = new World(new Recorded)
     w.tickUntil("2026-09-28T23:59:00Z")
-    thePoint {
-      refetched(w.tmdb) shouldBe Set("/3/movie/1782278", s"/3/person/$director/movie_credits")   // 1744659's edit was only its status
-      w.sweptThrough shouldBe Some(LocalDate.parse("2026-09-27"))
-      w.docs.get(TmdbKind.Person, Seq(director.toString))(director.toString).getArray("directed").size shouldBe 1
-    }
+    refetched(w.tmdb) shouldBe Set("/3/movie/1782278", s"/3/person/$director/movie_credits")   // 1744659's edit was only its status
+    w.sweptThrough shouldBe Some(LocalDate.parse("2026-09-27"))
+    w.docs.get(TmdbKind.Person, Seq(director.toString))(director.toString).getArray("directed").size shouldBe 1
   }
 
   it should "fetch again a held film whose edits cannot be read, rather than miss one" in {
     val w = new World(new Recorded(unreadable = Set(1744659)))
     w.tickUntil("2026-09-28T23:59:00Z")
-    thePoint {
-      refetched(w.tmdb) should contain ("/3/movie/1744659")
-    }
+    refetched(w.tmdb) should contain ("/3/movie/1744659")
   }
 
   it should "sweep every day since the last swept, in TMDB's windows of at most 14 days, none twice" in {
@@ -106,10 +102,8 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
     val w    = new World(days, Instant.parse("2026-10-18T20:00:00Z"))
     w.swept("2026-09-27")
     w.tickUntil("2026-10-18T23:59:00Z")
-    thePoint {
-      days.windows shouldBe Seq(("2026-09-28", "2026-10-11"), ("2026-10-12", "2026-10-17"))
-      days.checked.sorted shouldBe daysIn("2026-09-28", "2026-10-18").flatMap(days.of)
-    }
+    days.windows shouldBe Seq(("2026-09-28", "2026-10-11"), ("2026-10-12", "2026-10-17"))
+    days.checked.sorted shouldBe daysIn("2026-09-28", "2026-10-18").flatMap(days.of)
   }
 
   it should "resume after the once-a-day sweep it replaces: that sweep's last day again, then on" in {
@@ -117,9 +111,7 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
     val w    = new World(days)
     w.docs.put(TmdbKind.Query, Seq(TmdbChangesSweep.LegacyWatermark -> new BsonDocument("day", BsonString("2026-09-26"))))
     w.tickUntil("2026-09-28T23:59:00Z")
-    thePoint {
-      days.windows shouldBe Seq(("2026-09-26", "2026-09-27"))
-    }
+    days.windows shouldBe Seq(("2026-09-26", "2026-09-27"))
   }
 
   "a day's sweep" should "spread its films over the configured spread, a minute's allowance a tick — not one burst" in {
@@ -140,17 +132,15 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
 
   it should "start at each country's own phase of the day" in {
     val phases = Seq("pl", "de", "uk", "us", "es").map(c => c -> TmdbChangesSweep.Schedule.forCountry(c))
-    thePoint {
-      phases.map(_._2.phase).distinct should have size 5
-      phases.foreach { case (country, schedule) =>
-        schedule.phase should (be >= 0.hours and be < 24.hours)
-        val w = new World(new Days(perDay = 10), Instant.parse("2026-09-28T00:00:00Z"), schedule)
-        w.swept("2026-09-26")
-        val first = w.tickUntil("2026-09-29T00:00:00Z").find(_._2 > 0).map(_._1)
-        withClue(country) {
-          first shouldBe Some(Instant.parse("2026-09-28T00:00:00Z").plusMillis(schedule.phase.toMillis + 59999)
-            .truncatedTo(ChronoUnit.MINUTES))
-        }
+    phases.map(_._2.phase).distinct should have size 5
+    phases.foreach { case (country, schedule) =>
+      schedule.phase should (be >= 0.hours and be < 24.hours)
+      val w = new World(new Days(perDay = 10), Instant.parse("2026-09-28T00:00:00Z"), schedule)
+      w.swept("2026-09-26")
+      val first = w.tickUntil("2026-09-29T00:00:00Z").find(_._2 > 0).map(_._1)
+      withClue(country) {
+        first shouldBe Some(Instant.parse("2026-09-28T00:00:00Z").plusMillis(schedule.phase.toMillis + 59999)
+          .truncatedTo(ChronoUnit.MINUTES))
       }
     }
   }
@@ -163,11 +153,9 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
       w.tickUntil(w.clock.instant().plus(Duration.ofHours(7)).toString)
       w.current = w.sweep()
     }
-    thePoint {
-      days.checked.size shouldBe days.checked.distinct.size
-      days.checked.sorted shouldBe daysIn("2026-09-27", "2026-09-30").flatMap(days.of)
-      days.windows shouldBe Seq(("2026-09-27", "2026-09-27"), ("2026-09-28", "2026-09-28"), ("2026-09-29", "2026-09-29"))
-    }
+    days.checked.size shouldBe days.checked.distinct.size
+    days.checked.sorted shouldBe daysIn("2026-09-27", "2026-09-30").flatMap(days.of)
+    days.windows shouldBe Seq(("2026-09-27", "2026-09-27"), ("2026-09-28", "2026-09-28"), ("2026-09-29", "2026-09-29"))
   }
 
   it should "keep a film TMDB refuses, and check it on a later tick" in {
@@ -175,10 +163,8 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
     val days    = new Days(perDay = 100, refuse = Map(refused -> 3))   // every attempt of the client's first ask
     val w       = new World(days, Instant.parse("2026-09-28T00:00:00Z"))
     w.tickUntil("2026-09-28T03:00:00Z")
-    thePoint {
-      days.checked.sorted shouldBe days.of(LocalDate.parse("2026-09-27"))
-      w.sweptThrough shouldBe Some(LocalDate.parse("2026-09-27"))
-    }
+    days.checked.sorted shouldBe days.of(LocalDate.parse("2026-09-27"))
+    w.sweptThrough shouldBe Some(LocalDate.parse("2026-09-27"))
   }
 
   "a catch-up after downtime" should "go at a paced rate for longer, never a burst" in {
@@ -187,13 +173,11 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
     val w        = new World(days, Instant.parse("2026-10-08T00:00:00Z"), schedule)
     w.swept("2026-09-27")
     val ticks = w.tickUntil("2026-10-08T06:00:00Z")
-    thePoint {
-      schedule.perMinuteFor(10 * 6000) shouldBe 50
-      ticks.head._2 should be <= schedule.listingPerMinute                   // the first minute back: no more than any other
-      ticks.map(_._2).max should be <= 50
-      ticks.map(_._2).sum should be <= 6 * 60 * 50
-      days.checked.size should be > 0
-    }
+    schedule.perMinuteFor(10 * 6000) shouldBe 50
+    ticks.head._2 should be <= schedule.listingPerMinute                   // the first minute back: no more than any other
+    ticks.map(_._2).max should be <= 50
+    ticks.map(_._2).sum should be <= 6 * 60 * 50
+    days.checked.size should be > 0
   }
 
   // TMDB overloaded or unreachable paused the minute's work with an info line, and the tick still completed: a sweep

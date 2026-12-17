@@ -39,40 +39,32 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
   it should "name the families that read a lookup or a context fact" in {
     // its title's search, asked of the lookups; the record it found, read off the corpus's context
     val searches = familyOf("Dune").answers.keySet.collect { case d @ Dependency.Lookup(_, _, Question.Candidate(_)) => d }
-    thePoint {
-      searches should not be empty
-      searches.foreach(search => base.index.readersOf(search) shouldBe Seq(familyOf("Dune")))
-      base.index.readersOf(FamilyIndex.ContextRead.Record(TmdbId(438631))) shouldBe Seq(familyOf("Dune"))
-    }
+    searches should not be empty
+    searches.foreach(search => base.index.readersOf(search) shouldBe Seq(familyOf("Dune")))
+    base.index.readersOf(FamilyIndex.ContextRead.Record(TmdbId(438631))) shouldBe Seq(familyOf("Dune"))
   }
 
   it should "digest equal reads equally, and read again as standing against its own corpus" in {
-    thePoint {
-      built(Seq(dune, alien)).index.entries.map(_.digest) shouldBe base.index.entries.map(_.digest)
-      base.index.stale(FamilyIndex.now(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, base)) shouldBe empty
-    }
+    built(Seq(dune, alien)).index.entries.map(_.digest) shouldBe base.index.entries.map(_.digest)
+    base.index.stale(FamilyIndex.now(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, base)) shouldBe empty
   }
 
   it should "leave standing exactly the families whose reads did not move" in {
     // Dune's record moves (its runtime), as the corpus's context answers it; Alien read nothing of it
     val moved = Seq(dune.copy(runtime = 156), alien)
     val stale = base.index.stale(FamilyIndex.now(listings, new FilmTable(moved, normalizer), normalizer, ResolveInputs.Unpinned, built(moved)))
-    thePoint {
-      stale.map(_._1) shouldBe Seq(familyOf("Dune"))
-      stale.head._2 should contain(FamilyIndex.ContextRead.Record(TmdbId(438631)).id)
-    }
+    stale.map(_._1) shouldBe Seq(familyOf("Dune"))
+    stale.head._2 should contain(FamilyIndex.ContextRead.Record(TmdbId(438631)).id)
   }
 
   it should "decide which reads moved over the answers read again, asking no lookup itself" in {
     val now    = FamilyIndex.now(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, base)
     val entry  = familyOf("Dune")
     val search = entry.answers.keys.collectFirst { case d @ Dependency.Lookup(_, _, Question.Candidate(_)) => d }.get
-    thePoint {
-      entry.answersIn(now) shouldBe entry.answers.map { case (dependency, d) => dependency -> Some(d) }
-      entry.movedAgainst(now, entry.answersIn(now)) shouldBe empty
-      entry.movedAgainst(now, entry.answersIn(now).updated(search, Some(entry.answers(search) + 1))) shouldBe Seq(Dependency.encode(search))
-      entry.movedAgainst(now, entry.answersIn(now) - search) shouldBe Seq(Dependency.encode(search))
-    }
+    entry.answersIn(now) shouldBe entry.answers.map { case (dependency, d) => dependency -> Some(d) }
+    entry.movedAgainst(now, entry.answersIn(now)) shouldBe empty
+    entry.movedAgainst(now, entry.answersIn(now).updated(search, Some(entry.answers(search) + 1))) shouldBe Seq(Dependency.encode(search))
+    entry.movedAgainst(now, entry.answersIn(now) - search) shouldBe Seq(Dependency.encode(search))
   }
 
   it should "replay a family from its recorded reads alone, and refuse a read it does not hold" in {
@@ -88,18 +80,14 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
 
   it should "name each context read by an id that parses back to it" in {
     val readsAll = base.index.entries.flatMap(_.context.keys)
-    thePoint {
-      readsAll should not be empty
-      readsAll.foreach(read => FamilyIndex.ContextRead.parse(read.id) shouldBe Some(read))
-    }
+    readsAll should not be empty
+    readsAll.foreach(read => FamilyIndex.ContextRead.parse(read.id) shouldBe Some(read))
   }
 
   it should "digest a member as the model reads it: a showtime or a poster moves nothing, a year does" in {
     val dune   = listings.head
     val digest = FamilyIndex.modelDigest(dune)
-    thePoint {
-      FamilyIndex.modelDigest(dune.copy(poster = Some("https://example.org/p.jpg"))) shouldBe digest
-      FamilyIndex.modelDigest(dune.copy(year = Some(2022))) should not be digest
-    }
+    FamilyIndex.modelDigest(dune.copy(poster = Some("https://example.org/p.jpg"))) shouldBe digest
+    FamilyIndex.modelDigest(dune.copy(year = Some(2022))) should not be digest
   }
 }

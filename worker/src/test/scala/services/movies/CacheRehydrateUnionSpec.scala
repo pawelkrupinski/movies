@@ -57,16 +57,12 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   "boot hydrate" should "retry an empty findAll (Mongo not ready) so quiescent rows still load" in {
     val cache = new CaffeineMovieCache(
       flakeyRepository(base), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootHydrateMaxAttempts = settings.BootHydrateMaxAttempts(5), bootHydrateRetry = settings.BootHydrateRetryInterval(20.millis), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
-    thePoint {
-      cache.entries should have size 1   // boot retried past the empty first findAll
-    }
+    cache.entries should have size 1   // boot retried past the empty first findAll
   }
 
   it should "give up after the configured attempts on a genuinely empty repository" in {
     val cache = new CaffeineMovieCache(repositoryOf(), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootHydrateMaxAttempts = settings.BootHydrateMaxAttempts(3), bootHydrateRetry = settings.BootHydrateRetryInterval(5.millis), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
-    thePoint {
-      cache.entries should have size 0  // no rows, and it didn't hang
-    }
+    cache.entries should have size 0  // no rows, and it didn't hang
   }
 
   /** A store whose whole-corpus read fails while `failing` holds — Mongo slow past every page retry. */
@@ -118,9 +114,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     val readsAtBoot = repository.reads.get()
     cache.mirroring.coldRetryTick()
-    thePoint {
-      repository.reads.get() shouldBe readsAtBoot
-    }
+    repository.reads.get() shouldBe readsAtBoot
   }
 
   /** Records what the boot hydrate hands the boot's other corpus readers: each read it ended, as the
@@ -194,10 +188,8 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   it should "hand each page to the boot readers as it is read, not once the read is over" in {
     val log    = scala.collection.mutable.ListBuffer.empty[String]
     val reader = new RecordingBootReader(log)
-    thePoint {
-      hydratedInto(reader, new PagedRepository(i => showingAt(s"Film $i", Multikino, Nil), pages = 2, between = i => log += s"reading page $i"))
-      log.toList shouldBe List("page of Film 0", "reading page 1", "page of Film 1", "read ended: Whole")
-    }
+    hydratedInto(reader, new PagedRepository(i => showingAt(s"Film $i", Multikino, Nil), pages = 2, between = i => log += s"reading page $i"))
+    log.toList shouldBe List("page of Film 0", "reading page 1", "page of Film 1", "read ended: Whole")
   }
 
   // Two documents a late merge-key rule collides are one film: the hydrate unions them, showtimes
@@ -208,10 +200,8 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
                       showingAt("Takie jest życie", Multikino, Seq(evening(2, "https://book/b"))))
     val cache = new CaffeineMovieCache(new PagedRepository(rows, pages = 2), clock = _root_.tools.SpecClock.Pinned,
       normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule))).bootHydrated()
-    thePoint {
-      cache.entries should have size 1
-      cache.entries.head._2.cinemaData.values.map(ShowtimesDigest.slotShowtimeCount).toSeq shouldBe Seq(2)
-    }
+    cache.entries should have size 1
+    cache.entries.head._2.cinemaData.values.map(ShowtimesDigest.slotShowtimeCount).toSeq shouldBe Seq(2)
   }
 
   it should "read every collided document in ONE batched read, not one read per id" in {
@@ -220,9 +210,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
     val repository = new BatchCountingRepository(rows)
     new CaffeineMovieCache(repository, clock = _root_.tools.SpecClock.Pinned,
       normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule))).bootHydrated()
-    thePoint {
-      repository.batches.get shouldBe Vector(2)
-    }
+    repository.batches.get shouldBe Vector(2)
   }
 
   /** A store that notes the size of each batched read; its single reads are the default's. */
@@ -259,10 +247,8 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
       normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule))).bootHydrated()
     repository.years.clear()
     cache.rehydrate()
-    thePoint {
-      repository.years.size should be >= 3     // the page read, then each collided document read again
-      repository.years.distinct should have size 1
-    }
+    repository.years.size should be >= 3     // the page read, then each collided document read again
+    repository.years.distinct should have size 1
   }
 
   // A boot read the whole corpus three times before (the hydrate, the projector's missing-card check,
@@ -280,10 +266,8 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   // A failed read is not an empty corpus: a reader handed `Some(Nil)` would publish zero films or heal nothing.
   it should "hand over nothing but a None when its read failed, so each reader reads for itself" in {
     val reader = new RecordingBootReader
-    thePoint {
-      hydratedInto(reader, new FailingReadRepository(base))
-      reader.offers shouldBe Seq(None)
-    }
+    hydratedInto(reader, new FailingReadRepository(base))
+    reader.offers shouldBe Seq(None)
   }
 
   // At boot an empty answer is as likely a Mongo not ready yet as an empty store (the retry above).

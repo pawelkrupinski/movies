@@ -53,16 +53,14 @@ class BannerBillingsSpec extends AnyFlatSpec with Matchers {
     Film("Spellbound", alternativeTitles = Seq("Alfred Hitchcock's Spellbound")), Film("Exhibition on Screen: Turner"), Film("Turner"))
 
   "a billing" should "read every listing against every film as the frozen reading did" in {
-    thePoint {
-      for (l <- listings; f <- films) {
-        withClue(s"${l.title} | ${f.title}: ") {
-          StageRelays.billings(l, f) shouldBe Frozen.billings(l, f)
-          StageRelays.stageBilling(l, f) shouldBe Frozen.stageBilling(l, f)
-        }
+    for (l <- listings; f <- films) {
+      withClue(s"${l.title} | ${f.title}: ") {
+        StageRelays.billings(l, f) shouldBe Frozen.billings(l, f)
+        StageRelays.stageBilling(l, f) shouldBe Frozen.stageBilling(l, f)
       }
-      // the cases bill something: a reading that billed nothing would agree with no frozen billing
-      listings.flatMap(l => films.flatMap(f => StageRelays.billings(l, f))) should not be empty
     }
+    // the cases bill something: a reading that billed nothing would agree with no frozen billing
+    listings.flatMap(l => films.flatMap(f => StageRelays.billings(l, f))) should not be empty
   }
 
   it should "read no film's works for a listing that bills none under a banner" in {

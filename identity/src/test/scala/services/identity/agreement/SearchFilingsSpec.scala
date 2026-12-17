@@ -34,12 +34,10 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     world.ask(lalka, "q:lalka")
     Seq(lalka, imdb, imdb).foreach(world.index.held)
     world.index.primed(AgreementStage.Apply.Later)
-    thePoint {
-      world.primed.toSeq shouldBe Seq(imdb)
-      // what its documents' filings were before the index knew them is unknown: filed, a receipt checked before read again
-      world.filed.toSeq shouldBe Seq(imdb)
-      world.index.searchesReading("primed:i:lalka") shouldBe Set(imdb)
-    }
+    world.primed.toSeq shouldBe Seq(imdb)
+    // what its documents' filings were before the index knew them is unknown: filed, a receipt checked before read again
+    world.filed.toSeq shouldBe Seq(imdb)
+    world.index.searchesReading("primed:i:lalka") shouldBe Set(imdb)
   }
 
   // prod, 2026-12-01/02: a restart's stored receipts read searches the worker before it filed after its last apply
@@ -48,9 +46,7 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     world.ask(lalka, "q:lalka")
     Seq(lalka, imdb).foreach(world.index.held)
     world.index.primed(AgreementStage.Apply.First)
-    thePoint {
-      (world.primed.toSeq, world.filed.toSet) shouldBe ((Seq(imdb), Set(lalka, imdb)))
-    }
+    (world.primed.toSeq, world.filed.toSet) shouldBe ((Seq(imdb), Set(lalka, imdb)))
   }
 
   it should "drop at an apply's end a search released or no longer read, unless something still reads it" in {
@@ -58,10 +54,8 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     world.ask(lalka, "q:lalka"); world.ask(imdb, "imdb:lalka")
     world.index.released(lalka); world.index.unread(Seq(imdb))
     world.index.pruned(_ == imdb)
-    thePoint {
-      world.index.searchesReading("q:lalka") shouldBe empty
-      world.index.searchesReading("imdb:lalka") shouldBe Set(imdb)
-    }
+    world.index.searchesReading("q:lalka") shouldBe empty
+    world.index.searchesReading("imdb:lalka") shouldBe Set(imdb)
   }
 
   it should "hold the largest country's (document, search) pairs within its heap budget" in {
@@ -79,10 +73,8 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
       index = reads
     }
     info(tools.costs.PerformanceBudgets.AgreementSearchIndexHeap.render(bytes))
-    thePoint {
-      index.keys should be > 15000
-      tools.costs.PerformanceBudgets.AgreementSearchIndexHeap.check(bytes)
-    }
+    index.keys should be > 15000
+    tools.costs.PerformanceBudgets.AgreementSearchIndexHeap.check(bytes)
   }
 }
 

@@ -32,41 +32,35 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
     model.probability(ListingListing, IdentityMeasures.listingListing(a, b, if (sameVenue) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
 
   "identity-weights.json" should "load, with both scopes, their calibration and their thresholds" in {
-    thePoint {
-      model.scopes.keySet shouldBe Set(ListingFilm, ListingListing)
-      model.scopes.values.foreach { s =>
-        s.signals should not be empty
-        s.calibration.logOdds should not be empty
-        s.calibration.probabilities shouldBe sorted
-      }
-      model.scopes(ListingFilm).thresholds.keySet should contain allOf ("showRatings", "cannotLink")
-      model.provenance.keySet should contain allOf ("script", "labels", "splits", "epsilon")
+    model.scopes.keySet shouldBe Set(ListingFilm, ListingListing)
+    model.scopes.values.foreach { s =>
+      s.signals should not be empty
+      s.calibration.logOdds should not be empty
+      s.calibration.probabilities shouldBe sorted
     }
+    model.scopes(ListingFilm).thresholds.keySet should contain allOf ("showRatings", "cannotLink")
+    model.provenance.keySet should contain allOf ("script", "labels", "splits", "epsilon")
   }
 
   it should "only carry cannot-link rules whose measured false-veto bound is under the stated epsilon" in {
     val epsilon = model.provenance("epsilon").toDouble
-    thePoint {
-      model.cannotLinks should not be empty
-      model.cannotLinks.foreach { r =>
-        r.scope should (be(ListingFilm) or be(ListingListing))
-        r.all should not be empty
-        r.support should be > 0
-        withClue(r.name)(r.falseVetoBound should be <= epsilon)
-      }
+    model.cannotLinks should not be empty
+    model.cannotLinks.foreach { r =>
+      r.scope should (be(ListingFilm) or be(ListingListing))
+      r.all should not be empty
+      r.support should be > 0
+      withClue(r.name)(r.falseVetoBound should be <= epsilon)
     }
   }
 
   it should "weigh a category naming more of the other side no lower than one naming less, in every scope" in {
     // IdentityMeasures.EvidenceOrder, fitted by pool-adjacent-violators in IdentityCalibrate: an
     // unconstrained table once put "Ken Russell's The Devils" (decorated) below Tommy (no shared word).
-    thePoint {
-      for ((scope, m) <- model.scopes; (signal, order) <- IdentityMeasures.EvidenceOrder; w <- m.signals.get(signal)) {
-        val weights = order.flatMap(c => w.categories.get(c).map(c -> _))
-        weights.sliding(2).foreach {
-          case Seq((stronger, a), (weaker, b)) => withClue(s"$scope $signal: $stronger $a vs $weaker $b")(a should be >= b)
-          case _                               => ()
-        }
+    for ((scope, m) <- model.scopes; (signal, order) <- IdentityMeasures.EvidenceOrder; w <- m.signals.get(signal)) {
+      val weights = order.flatMap(c => w.categories.get(c).map(c -> _))
+      weights.sliding(2).foreach {
+        case Seq((stronger, a), (weaker, b)) => withClue(s"$scope $signal: $stronger $a vs $weaker $b")(a should be >= b)
+        case _                               => ()
       }
     }
   }
@@ -89,27 +83,23 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
       probability = 0.99)
     val m = model.copy(evidenceClasses = Seq(topHit))
     def measured(rank: Option[Int], rivals: Int) = IdentityMeasures.listingFilm(MeasuredListing("Aaram"), Film("Aaram"), rank, rivals, 0)
-    thePoint {
-      m.classProbability(ListingFilm, measured(Some(1), 0)) shouldBe Some(0.99)
-      m.classProbability(ListingFilm, measured(Some(2), 0)) shouldBe None
-      m.classProbability(ListingFilm, measured(Some(1), 1)) shouldBe None
-      m.classProbability(ListingFilm, measured(None, 0)) shouldBe None
-      m.classProbability(ListingListing, measured(Some(1), 0)) shouldBe None
-      model.copy(evidenceClasses = Nil).classProbability(ListingFilm, measured(Some(1), 0)) shouldBe None
-    }
+    m.classProbability(ListingFilm, measured(Some(1), 0)) shouldBe Some(0.99)
+    m.classProbability(ListingFilm, measured(Some(2), 0)) shouldBe None
+    m.classProbability(ListingFilm, measured(Some(1), 1)) shouldBe None
+    m.classProbability(ListingFilm, measured(None, 0)) shouldBe None
+    m.classProbability(ListingListing, measured(Some(1), 0)) shouldBe None
+    model.copy(evidenceClasses = Nil).classProbability(ListingFilm, measured(Some(1), 0)) shouldBe None
   }
 
   "identity-weights.json's evidence classes" should "each be measured within the wrong rate ratings are shown at" in {
     val target = model.scopes(ListingFilm).thresholds("showRatings").measured("targetWrongRate")
-    thePoint {
-      model.evidenceClasses should not be empty
-      model.evidenceClasses.foreach { c =>
-        withClue(c.name) {
-          c.all should not be empty
-          c.measured("fittingWrongUpper") should be <= target
-          c.probability shouldBe (1 - c.measured("fittingWrongUpper")) +- 1e-12
-          model.showsRatings(c.probability) shouldBe true
-        }
+    model.evidenceClasses should not be empty
+    model.evidenceClasses.foreach { c =>
+      withClue(c.name) {
+        c.all should not be empty
+        c.measured("fittingWrongUpper") should be <= target
+        c.probability shouldBe (1 - c.measured("fittingWrongUpper")) +- 1e-12
+        model.showsRatings(c.probability) shouldBe true
       }
     }
   }
@@ -158,20 +148,16 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
   // and "Your Name (re-release)" against "Your Name." weighed −2.52 as a `segment`. Read without its version tag
   // (`VersionTags`) the original title is the film's own (`match`), and the same director (+4.22) carries it.
   it should "join: an 83-minute Your Name re-release is still Shinkai's film" in {
-    thePoint {
-      film(yourNameNh, yourName) should be > 0.5
-      model.cannotLink(ListingFilm, IdentityMeasures.listingFilm(yourNameNh, yourName, None, 0, 0)) shouldBe None
-    }
+    film(yourNameNh, yourName) should be > 0.5
+    model.cannotLink(ListingFilm, IdentityMeasures.listingFilm(yourNameNh, yourName, None, 0, 0)) shouldBe None
   }
 
   differentFilms.foreach { case (name, l, f) =>
     it should s"keep apart: $name" in {
       val p = film(l, f)
-      thePoint {
-        explained(p, l, f) {
-          model.showsRatings(p) shouldBe false
-          p should be < 0.5
-        }
+      explained(p, l, f) {
+        model.showsRatings(p) shouldBe false
+        p should be < 0.5
       }
     }
   }
@@ -179,11 +165,9 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
   sameFilms.foreach { case (name, l, f) =>
     it should s"join: $name" in {
       val p = film(l, f)
-      thePoint {
-        explained(p, l, f) {
-          p should be > 0.5
-          model.cannotLink(ListingFilm, IdentityMeasures.listingFilm(l, f, None, 0, 0)) shouldBe None
-        }
+      explained(p, l, f) {
+        p should be > 0.5
+        model.cannotLink(ListingFilm, IdentityMeasures.listingFilm(l, f, None, 0, 0)) shouldBe None
       }
     }
   }
@@ -192,15 +176,11 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
   // year dates the screening (`IdentityMeasures.listingFilm` reads it as absent), so neither the
   // certified learned year veto nor the score reads it — both did until 2026-09-27.
   it should "not keep Kinoteka's screening-year Rozmowa from Coppola's film on the year" in {
-    thePoint {
-      model.cannotLink(ListingFilm, IdentityMeasures.listingFilm(rozmowa, conversation, None, 0, 0)) shouldBe None
-    }
+    model.cannotLink(ListingFilm, IdentityMeasures.listingFilm(rozmowa, conversation, None, 0, 0)) shouldBe None
   }
 
   it should "score Kinoteka's screening-year Rozmowa as Coppola's film" in {
-    thePoint {
-      film(rozmowa, conversation) should be > 0.5
-    }
+    film(rozmowa, conversation) should be > 0.5
   }
 
   private val differentListings: Seq[(String, MeasuredListing, MeasuredListing, Boolean)] = Seq(
@@ -219,17 +199,13 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
 
   differentListings.foreach { case (name, a, b, sameVenue) =>
     it should s"keep apart the listings: $name" in {
-      thePoint {
-        listings(a, b, sameVenue) should be < 0.5
-      }
+      listings(a, b, sameVenue) should be < 0.5
     }
   }
 
   it should "join a banner-decorated spelling that states its plain sibling's year" in {
-    thePoint {
-      listings(MeasuredListing("Lalka", year = Some(2026), runtime = Some(162)), MeasuredListing("Lalka | PREMIERA", year = Some(2026)),
-        sameVenue = false) should be > 0.5
-    }
+    listings(MeasuredListing("Lalka", year = Some(2026), runtime = Some(162)), MeasuredListing("Lalka | PREMIERA", year = Some(2026)),
+      sameVenue = false) should be > 0.5
   }
 
   private def listingsApart(a: MeasuredListing, b: MeasuredListing, sameVenue: Boolean) =
@@ -247,9 +223,7 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
     // and the 60 bare spellings of the same title joined to both.
     val whale = Film("The Last Whale Singer", Some("The Last Whale Singer"), Seq("Vincent et la prophétie des mers"),
       year = Some(2026), runtime = Some(91), directors = Some(Seq("Reza Memari")))
-    thePoint {
-      filmDenied(MeasuredListing("Vincent. Legenda oceanu", runtime = Some(88)), whale, corroborating = 36) shouldBe None
-    }
+    filmDenied(MeasuredListing("Vincent. Legenda oceanu", runtime = Some(88)), whale, corroborating = 36) shouldBe None
   }
 
   it should "not deny a film on its probability when only the screening's length is off" in {
@@ -278,51 +252,41 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
   private def countryAgainst(f: Film) = IdentityMeasures.listingFilm(cinemaCityRieu, f, None, 0, 3)("country")
 
   it should "weigh a country mismatch for less against a concert's record that credits no director" in {
-    thePoint {
-      filmDenied(cinemaCityRieu, letItSnow, corroborating = 3) shouldBe None
-      countryAgainst(letItSnow) shouldBe Category("concert-mismatch")
-    }
+    filmDenied(cinemaCityRieu, letItSnow, corroborating = 3) shouldBe None
+    countryAgainst(letItSnow) shouldBe Category("concert-mismatch")
   }
 
   it should "still weigh a country mismatch whole against a record that credits a director, or is no concert's" in {
-    thePoint {
-      countryAgainst(letItSnow.copy(directors = Some(Seq("Michael Hayes")))) shouldBe Category("mismatch")
-      // a stage relay's record crediting no director: its country is the house's, which tells look-alike productions apart
-      countryAgainst(Film("Royal Ballet & Opera 2026/27: Alice's Adventures in Wonderland", year = Some(2026), directors = Some(Nil),
-        countries = Some(Seq("GB")))) shouldBe Category("mismatch")
-      // credits not fetched is not crediting nobody
-      countryAgainst(letItSnow.copy(directors = None)) shouldBe Category("mismatch")
-    }
+    countryAgainst(letItSnow.copy(directors = Some(Seq("Michael Hayes")))) shouldBe Category("mismatch")
+    // a stage relay's record crediting no director: its country is the house's, which tells look-alike productions apart
+    countryAgainst(Film("Royal Ballet & Opera 2026/27: Alice's Adventures in Wonderland", year = Some(2026), directors = Some(Nil),
+      countries = Some(Seq("GB")))) shouldBe Category("mismatch")
+    // credits not fetched is not crediting nobody
+    countryAgainst(letItSnow.copy(directors = None)) shouldBe Category("mismatch")
   }
 
   it should "still deny it when a compared fact weighs against the film" in {
     val whale = Film("The Last Whale Singer", runtime = Some(91), year = Some(2026), directors = Some(Seq("Reza Memari")))
-    thePoint {
-      filmDenied(MeasuredListing("Vincent. Legenda oceanu", runtime = Some(9), directors = Seq("Pavel Hrubas")), whale, corroborating = 0) shouldBe defined
-    }
+    filmDenied(MeasuredListing("Vincent. Legenda oceanu", runtime = Some(9), directors = Seq("Pavel Hrubas")), whale, corroborating = 0) shouldBe defined
   }
 
   "a learned listing-listing cannot-link" should "never keep apart two listings that compare no fact both published" in {
     // PL: a bare or bannered spelling beside its credited decorated siblings — the title relation
     // (and where they are) is all the pair measures, and that is a score, never a veto.
-    thePoint {
-      listingsApart(MeasuredListing("Tony"), MeasuredListing("Kino bez barier: Tony (AD + CC)", year = Some(2026), directors = Seq("Matt Johnson")),
-        sameVenue = false) shouldBe None
-      listingsApart(MeasuredListing("Lalka (2026)"), MeasuredListing("Filmowy Klub Seniora: LALKA", year = Some(2026), directors = Seq("Maciej Kawalski")),
-        sameVenue = false) shouldBe None
-      listingsApart(MeasuredListing("Wajda: Re-wizje. Bez znieczulenia"), MeasuredListing("BEZ ZNIECZULENIA (1978) | „PRZEGLĄD WAJDA: re-wizje”"),
-        sameVenue = false) shouldBe None
-    }
+    listingsApart(MeasuredListing("Tony"), MeasuredListing("Kino bez barier: Tony (AD + CC)", year = Some(2026), directors = Seq("Matt Johnson")),
+      sameVenue = false) shouldBe None
+    listingsApart(MeasuredListing("Lalka (2026)"), MeasuredListing("Filmowy Klub Seniora: LALKA", year = Some(2026), directors = Seq("Maciej Kawalski")),
+      sameVenue = false) shouldBe None
+    listingsApart(MeasuredListing("Wajda: Re-wizje. Bez znieczulenia"), MeasuredListing("BEZ ZNIECZULENIA (1978) | „PRZEGLĄD WAJDA: re-wizje”"),
+      sameVenue = false) shouldBe None
   }
 
   it should "never keep apart one venue's two spellings, one carrying the other's whole title, whose facts agree" in {
     // PL, one venue's "Lalka (2026)" and "Lalka (2026) | seans DKF Projekcja": the same year in
     // each, and a venue listing two spellings is all that weighs against one film.
-    thePoint {
-      listingsApart(MeasuredListing("Lalka (2026)"), MeasuredListing("Lalka (2026) | seans DKF Projekcja", year = Some(2026)), sameVenue = true) shouldBe None
-      listingsApart(MeasuredListing("Pucio kocha zwierzaki", year = Some(2026), runtime = Some(60)),
-        MeasuredListing("PUCIO KOCHA ZWIERZAKI 2D DUB. SPS", year = Some(2026), runtime = Some(60)), sameVenue = true) shouldBe None
-    }
+    listingsApart(MeasuredListing("Lalka (2026)"), MeasuredListing("Lalka (2026) | seans DKF Projekcja", year = Some(2026)), sameVenue = true) shouldBe None
+    listingsApart(MeasuredListing("Pucio kocha zwierzaki", year = Some(2026), runtime = Some(60)),
+      MeasuredListing("PUCIO KOCHA ZWIERZAKI 2D DUB. SPS", year = Some(2026), runtime = Some(60)), sameVenue = true) shouldBe None
   }
 
   it should "still keep apart two listings a fact both published contradicts" in {
@@ -375,33 +339,27 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
     // The resolver's director relation moves in shadow; the live gate measures with its own frozen
     // one, which knows only the categories its pinned artefact was fitted on.
     val gateCategories = Set("same_person", "shared_name", "different", "incomparable")
-    thePoint {
-      IdentityMeasures.directorRelation(Seq("Jungjae HA"), Seq("Ha Jung-jae")) shouldBe Category("same_person")
-      PinnedGateMeasures.directorRelation(Seq("Jungjae HA"), Seq("Ha Jung-jae")) shouldBe Category("different")
-      IdentityCalibration.ratingGate.scopes.values.flatMap(_.signals.get("director")).flatMap(_.categories.keySet).toSet should be (gateCategories)
-    }
+    IdentityMeasures.directorRelation(Seq("Jungjae HA"), Seq("Ha Jung-jae")) shouldBe Category("same_person")
+    PinnedGateMeasures.directorRelation(Seq("Jungjae HA"), Seq("Ha Jung-jae")) shouldBe Category("different")
+    IdentityCalibration.ratingGate.scopes.values.flatMap(_.signals.get("director")).flatMap(_.categories.keySet).toSet should be (gateCategories)
   }
 
   "a learned cannot-link" should "never fire on missing evidence" in {
     val rule = IdentityCalibration.Condition("director", in = Seq("different"))
-    thePoint {
-      rule.holds(Map("director" -> Missing("listing"))) shouldBe false
-      rule.holds(Map("director" -> Category("different"))) shouldBe true
-      IdentityCalibration.Condition("year.distance", atLeast = Some(6)).holds(Map("year.distance" -> Number(7))) shouldBe true
-      IdentityCalibration.Condition("year.distance", atLeast = Some(6)).holds(Map("year.distance" -> Missing("film"))) shouldBe false
-    }
+    rule.holds(Map("director" -> Missing("listing"))) shouldBe false
+    rule.holds(Map("director" -> Category("different"))) shouldBe true
+    IdentityCalibration.Condition("year.distance", atLeast = Some(6)).holds(Map("year.distance" -> Number(7))) shouldBe true
+    IdentityCalibration.Condition("year.distance", atLeast = Some(6)).holds(Map("year.distance" -> Missing("film"))) shouldBe false
   }
 
   "a learned cannot-link on the runtime gap" should "read the size of the signed runtime.delta, either way" in {
     // The listing-film runtime.delta is signed; a veto learned on how far off a venue's runtime is reads its size.
     val gap = IdentityCalibration.Condition(IdentityMeasures.RuntimeGap, atLeast = Some(30))
-    thePoint {
-      gap.holds(Map("runtime.delta" -> Number(-40))) shouldBe true
-      gap.holds(Map("runtime.delta" -> Number(40))) shouldBe true
-      gap.holds(Map("runtime.delta" -> Number(-10))) shouldBe false
-      gap.holds(Map("runtime.delta" -> Missing("listing"))) shouldBe false
-      IdentityMeasures.ruleMeasure(Map("runtime.delta" -> Number(-12)), IdentityMeasures.RuntimeGap) shouldBe Some(Number(12))
-    }
+    gap.holds(Map("runtime.delta" -> Number(-40))) shouldBe true
+    gap.holds(Map("runtime.delta" -> Number(40))) shouldBe true
+    gap.holds(Map("runtime.delta" -> Number(-10))) shouldBe false
+    gap.holds(Map("runtime.delta" -> Missing("listing"))) shouldBe false
+    IdentityMeasures.ruleMeasure(Map("runtime.delta" -> Number(-12)), IdentityMeasures.RuntimeGap) shouldBe Some(Number(12))
   }
 
   // The evidence a trace keeps is digested, and a trace is rewritten when its digest moves: rendered as the
@@ -411,10 +369,8 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
     def lines(venues: Int) = model.evidence(ListingFilm,
       IdentityMeasures.listingFilm(itEndsWithUs, itEndsWithUsFilm, searchRank = None, rivals = 0, corroboratingVenues = venues))
     val (some, more) = (lines(570), lines(571))
-    thePoint {
-      some.exists(_.startsWith("venues.corroborating=")) shouldBe true
-      some shouldBe more
-      some.mkString(" ") should not include "570"
-    }
+    some.exists(_.startsWith("venues.corroborating=")) shouldBe true
+    some shouldBe more
+    some.mkString(" ") should not include "570"
   }
 }

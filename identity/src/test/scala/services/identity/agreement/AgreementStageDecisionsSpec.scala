@@ -24,21 +24,17 @@ class AgreementStageDecisionsSpec extends AnyFlatSpec with Matchers {
     p.inline("b") = (1000L, Set(record))   // asked inline, still waiting after: its wait began at the ask
     p.inline("c") = (2000L, Set(record))   // asked inline and decided within the apply
     p.merged += ("a" -> "z")
-    thePoint {
-      AgreementStage.waitEvents(before = Set.empty, after = Set("a", "b"), p, Now, _ => Set(record)) shouldBe Vector(
-        StagingEvent.Waiting("a", Now, Set(record)), StagingEvent.Waiting("b", 1000L, Set(record)),
-        StagingEvent.Waiting("c", 2000L, Set(record)), StagingEvent.Settled("c", Now),
-        StagingEvent.Merged("a", "z", Now))
-    }
+    AgreementStage.waitEvents(before = Set.empty, after = Set("a", "b"), p, Now, _ => Set(record)) shouldBe Vector(
+      StagingEvent.Waiting("a", Now, Set(record)), StagingEvent.Waiting("b", 1000L, Set(record)),
+      StagingEvent.Waiting("c", 2000L, Set(record)), StagingEvent.Settled("c", Now),
+      StagingEvent.Merged("a", "z", Now))
   }
 
   it should "settle a cluster that waits no more only when the apply read it, never one gone" in {
     val p = pass()
     p.seen += "read"
-    thePoint {
-      AgreementStage.waitEvents(before = Set("read", "gone"), after = Set.empty, p, Now, _ => Set.empty) shouldBe
-        Vector(StagingEvent.Settled("read", Now))
-    }
+    AgreementStage.waitEvents(before = Set("read", "gone"), after = Set.empty, p, Now, _ => Set.empty) shouldBe
+      Vector(StagingEvent.Settled("read", Now))
   }
 
   "An apply of the same decisions" should "hand the last result back only at the same version" in {

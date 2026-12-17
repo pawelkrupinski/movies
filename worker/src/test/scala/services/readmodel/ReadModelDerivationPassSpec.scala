@@ -9,7 +9,6 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.{InMemoryMovieRepository, UnreadableByIdMovieRepository}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.SpecCleanup.afterwards
-import tools.ThePoint.thePoint
 
 
 /**
@@ -64,18 +63,16 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val marker     = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
     val (boot, sweeper, pass) = booted(repository, rm, marker)
 
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()   // the first sweep reads the marker and arms the pass
-        (1 to 47).foreach(_ => pass.advance())
-        withClue("the pass is paced — a slice per tick — so it is not done before the last slice: ") {
-          marker.current shouldBe Some("an-older-derivation")
-        }
-        pass.advance()
-
-        staleCards(rm) shouldBe 0
-        marker.current shouldBe Some(ReadModelDerivation.current.value)
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()   // the first sweep reads the marker and arms the pass
+      (1 to 47).foreach(_ => pass.advance())
+      withClue("the pass is paced — a slice per tick — so it is not done before the last slice: ") {
+        marker.current shouldBe Some("an-older-derivation")
       }
+      pass.advance()
+
+      staleCards(rm) shouldBe 0
+      marker.current shouldBe Some(ReadModelDerivation.current.value)
     }
   }
 
@@ -89,14 +86,12 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val metrics    = new RecordingReadModelProjectionMetrics()
     val (boot, sweeper, pass) = booted(repository, rm, new InMemoryReadModelDerivationMarker(Some("an-older-derivation")), metrics)
 
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()
-        (1 to 48).foreach(_ => pass.advance())
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()
+      (1 to 48).foreach(_ => pass.advance())
 
-        metrics.projectCalls(ReadModelProjectionMetrics.ProjectTrigger.Derivation) shouldBe Films.size
-        metrics.projectCalls(ReadModelProjectionMetrics.ProjectTrigger.Stream) shouldBe 0
-      }
+      metrics.projectCalls(ReadModelProjectionMetrics.ProjectTrigger.Derivation) shouldBe Films.size
+      metrics.projectCalls(ReadModelProjectionMetrics.ProjectTrigger.Stream) shouldBe 0
     }
   }
 
@@ -106,14 +101,12 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val marker     = new InMemoryReadModelDerivationMarker(None)
     val (boot, sweeper, pass) = booted(repository, rm, marker)
 
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()
-        (1 to 48).foreach(_ => pass.advance())
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()
+      (1 to 48).foreach(_ => pass.advance())
 
-        staleCards(rm) shouldBe 0
-        marker.current shouldBe Some(ReadModelDerivation.current.value)
-      }
+      staleCards(rm) shouldBe 0
+      marker.current shouldBe Some(ReadModelDerivation.current.value)
     }
   }
 
@@ -127,15 +120,13 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val _ = repository.changeStreamLiveness.delivered(tools.ChangeStreamLiveness.Movies)
     val (boot, sweeper, pass) = booted(repository, rm, new InMemoryReadModelDerivationMarker(Some(ReadModelDerivation.current.value)))
 
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()   // repairs one slice at most
-        val writesAfterSweep = rm.movieUpserts.size
-        (1 to 48).foreach(_ => pass.advance())
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()   // repairs one slice at most
+      val writesAfterSweep = rm.movieUpserts.size
+      (1 to 48).foreach(_ => pass.advance())
 
-        rm.movieUpserts.size shouldBe writesAfterSweep
-        staleCards(rm) should be > 0
-      }
+      rm.movieUpserts.size shouldBe writesAfterSweep
+      staleCards(rm) should be > 0
     }
   }
 
@@ -152,29 +143,27 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val (repository, rm, marker) = readableOldCorpus()
     val (boot, sweeper, pass) = booted(repository, rm, marker)
 
-    thePoint {
-      afterwards(boot.stop()) {
-        // Each slice as its tick runs it: a slice that missed a row is not a completed run, so a pass failing every slice
-        // goes stale (it completed every one, and read-model-derivation-pass could never fire).
-        val ticks = new tools.RecordingTickRecorder
-        def slice(): Unit = tools.ScheduledTick.recorded("read-model-derivation-pass", scala.concurrent.duration.Duration(1, "minute"),
-          play.api.Logger(getClass), ticks)(pass.advance())
-        sweeper.pruneOrphans()
-        repository.failing.set(true)
-        (1 to 48).foreach(_ => slice())
-        withClue("a pass that could not read every row has not re-projected the corpus: ") {
-          marker.current shouldBe Some("an-older-derivation")
-        }
-        ticks.completedRuns.size should be < 48
-
-        repository.failing.set(false)
-        sweeper.pruneOrphans()
-        val before = ticks.completedRuns.size
-        (1 to 48).foreach(_ => slice())
-        ticks.completedRuns.size shouldBe before + 48
-        staleCards(rm) shouldBe 0
-        marker.current shouldBe Some(ReadModelDerivation.current.value)
+    afterwards(boot.stop()) {
+      // Each slice as its tick runs it: a slice that missed a row is not a completed run, so a pass failing every slice
+      // goes stale (it completed every one, and read-model-derivation-pass could never fire).
+      val ticks = new tools.RecordingTickRecorder
+      def slice(): Unit = tools.ScheduledTick.recorded("read-model-derivation-pass", scala.concurrent.duration.Duration(1, "minute"),
+        play.api.Logger(getClass), ticks)(pass.advance())
+      sweeper.pruneOrphans()
+      repository.failing.set(true)
+      (1 to 48).foreach(_ => slice())
+      withClue("a pass that could not read every row has not re-projected the corpus: ") {
+        marker.current shouldBe Some("an-older-derivation")
       }
+      ticks.completedRuns.size should be < 48
+
+      repository.failing.set(false)
+      sweeper.pruneOrphans()
+      val before = ticks.completedRuns.size
+      (1 to 48).foreach(_ => slice())
+      ticks.completedRuns.size shouldBe before + 48
+      staleCards(rm) shouldBe 0
+      marker.current shouldBe Some(ReadModelDerivation.current.value)
     }
   }
 
@@ -185,21 +174,19 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     marker.unreadable.set(true)
     val (boot, sweeper, pass) = booted(repository, rm, marker)
 
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()
-        val writesAfterSweep = rm.movieUpserts.size
-        (1 to 48).foreach(_ => pass.advance())
-        withClue("an unreadable marker is not a missing one — no pass on a failed read: ") {
-          rm.movieUpserts.size shouldBe writesAfterSweep
-        }
-
-        marker.unreadable.set(false)
-        sweeper.pruneOrphans()
-        (1 to 48).foreach(_ => pass.advance())
-        staleCards(rm) shouldBe 0
-        marker.current shouldBe Some(ReadModelDerivation.current.value)
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()
+      val writesAfterSweep = rm.movieUpserts.size
+      (1 to 48).foreach(_ => pass.advance())
+      withClue("an unreadable marker is not a missing one — no pass on a failed read: ") {
+        rm.movieUpserts.size shouldBe writesAfterSweep
       }
+
+      marker.unreadable.set(false)
+      sweeper.pruneOrphans()
+      (1 to 48).foreach(_ => pass.advance())
+      staleCards(rm) shouldBe 0
+      marker.current shouldBe Some(ReadModelDerivation.current.value)
     }
   }
 
@@ -227,22 +214,20 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val rm         = derivedByOldCode(repository)
     val marker     = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
     val (boot, sweeper, pass) = booted(repository, rm, marker, history = history(DerivationScope.Cards))
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()   // arms the pass; its own content slice may repair a row or two
-        val screeningsBefore = rm.findAllScreenings().toSet
-        val screeningWrites  = rm.screeningUpserts.size
-        repository.resetCounts()
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()   // arms the pass; its own content slice may repair a row or two
+      val screeningsBefore = rm.findAllScreenings().toSet
+      val screeningWrites  = rm.screeningUpserts.size
+      repository.resetCounts()
 
-        (1 to 48).foreach(_ => pass.advance())
+      (1 to 48).foreach(_ => pass.advance())
 
-        repository.slotsOnlyReads.get shouldBe Films.size
-        repository.wholeReads.get shouldBe 0
-        staleCards(rm) shouldBe 0
-        rm.findAllScreenings().toSet shouldBe screeningsBefore
-        rm.screeningUpserts.size shouldBe screeningWrites
-        marker.current shouldBe Some("this-code")
-      }
+      repository.slotsOnlyReads.get shouldBe Films.size
+      repository.wholeReads.get shouldBe 0
+      staleCards(rm) shouldBe 0
+      rm.findAllScreenings().toSet shouldBe screeningsBefore
+      rm.screeningUpserts.size shouldBe screeningWrites
+      marker.current shouldBe Some("this-code")
     }
   }
 
@@ -251,17 +236,15 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val rm         = derivedByOldCode(repository)
     val (boot, sweeper, pass) = booted(repository, rm, new InMemoryReadModelDerivationMarker(Some("an-older-derivation")),
                             history = history(DerivationScope.Full))
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()
-        repository.resetCounts()
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()
+      repository.resetCounts()
 
-        (1 to 48).foreach(_ => pass.advance())
+      (1 to 48).foreach(_ => pass.advance())
 
-        repository.wholeReads.get shouldBe Films.size
-        repository.slotsOnlyReads.get shouldBe 0
-        staleCards(rm) shouldBe 0
-      }
+      repository.wholeReads.get shouldBe Films.size
+      repository.slotsOnlyReads.get shouldBe 0
+      staleCards(rm) shouldBe 0
     }
   }
 
@@ -273,19 +256,17 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val marker     = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"),
                                                            Some(DerivationProgress(DerivationVersion("this-code"), 30)))
     val (boot, sweeper, pass) = booted(repository, rm, marker, history = history(DerivationScope.Full))
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()
-        repository.resetCounts()
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()
+      repository.resetCounts()
 
-        pass.advance()
-        marker.currentProgress shouldBe Some(DerivationProgress(DerivationVersion("this-code"), 31))
-        (31 until 48).foreach(_ => pass.advance())
+      pass.advance()
+      marker.currentProgress shouldBe Some(DerivationProgress(DerivationVersion("this-code"), 31))
+      (31 until 48).foreach(_ => pass.advance())
 
-        marker.current shouldBe Some("this-code")
-        val laterRows = repository.findAll().count(row => SweptProjection.contentSliceOf(row.id) >= 30)
-        repository.wholeReads.get shouldBe laterRows
-      }
+      marker.current shouldBe Some("this-code")
+      val laterRows = repository.findAll().count(row => SweptProjection.contentSliceOf(row.id) >= 30)
+      repository.wholeReads.get shouldBe laterRows
     }
   }
 
@@ -295,14 +276,12 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val marker     = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"),
                                                            Some(DerivationProgress(DerivationVersion("an-abandoned-version"), 30)))
     val (boot, sweeper, pass) = booted(repository, rm, marker, history = history(DerivationScope.Full))
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()
 
-        (1 to 18).foreach(_ => pass.advance())
-        marker.current shouldBe Some("an-older-derivation")
-        marker.currentProgress shouldBe Some(DerivationProgress(DerivationVersion("this-code"), 18))
-      }
+      (1 to 18).foreach(_ => pass.advance())
+      marker.current shouldBe Some("an-older-derivation")
+      marker.currentProgress shouldBe Some(DerivationProgress(DerivationVersion("this-code"), 18))
     }
   }
 
@@ -320,32 +299,28 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     rolledBack.stop()
 
     val (rolledForward, rolledForwardSweeper, rolledForwardPass) = booted(repository, rm, marker, history = history(DerivationScope.Full))
-    thePoint {
-      afterwards(rolledForward.stop()) {
-        rolledForwardSweeper.pruneOrphans()
-        repository.resetCounts()
-        (1 to 48).foreach(_ => rolledForwardPass.advance())
+    afterwards(rolledForward.stop()) {
+      rolledForwardSweeper.pruneOrphans()
+      repository.resetCounts()
+      (1 to 48).foreach(_ => rolledForwardPass.advance())
 
-        repository.wholeReads.get shouldBe Films.size
-        marker.current shouldBe Some("this-code")
-      }
+      repository.wholeReads.get shouldBe Films.size
+      marker.current shouldBe Some("this-code")
     }
   }
 
   "a pass that could not read a row" should "stop recording progress, so a restart re-reads from the slice that missed it" in {
     val (repository, rm, marker) = readableOldCorpus()
     val (boot, sweeper, pass) = booted(repository, rm, marker, history = history(DerivationScope.Full))
-    thePoint {
-      afterwards(boot.stop()) {
-        sweeper.pruneOrphans()
-        val firstSliceWithARow = repository.findAll().map(row => SweptProjection.contentSliceOf(row.id)).min
+    afterwards(boot.stop()) {
+      sweeper.pruneOrphans()
+      val firstSliceWithARow = repository.findAll().map(row => SweptProjection.contentSliceOf(row.id)).min
 
-        repository.failing.set(true)
-        (1 to 48).foreach(_ => pass.advance())
+      repository.failing.set(true)
+      (1 to 48).foreach(_ => pass.advance())
 
-        marker.currentProgress.map(_.nextSlice).getOrElse(0) should be <= firstSliceWithARow
-        marker.current shouldBe Some("an-older-derivation")
-      }
+      marker.currentProgress.map(_.nextSlice).getOrElse(0) should be <= firstSliceWithARow
+      marker.current shouldBe Some("an-older-derivation")
     }
   }
 
@@ -370,19 +345,17 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val marker    = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
     val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(ShareCardGate.DefaultFirstCardHold)))
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
-    thePoint {
-      afterwards(projectorBoot.stop()) {
-        val pass      = new ReadModelDerivationPass(derivationMarker = marker, derivationHistory = history(DerivationScope.Cards))
-        val sweeper   = ReadModelSweeper(projector.projection, derivationPass = Some(pass))
-        projectorBoot.start(sweeper)
-        sweeper.pruneOrphans()
-        (1 to 48).foreach(_ => pass.advance())
+    afterwards(projectorBoot.stop()) {
+      val pass      = new ReadModelDerivationPass(derivationMarker = marker, derivationHistory = history(DerivationScope.Cards))
+      val sweeper   = ReadModelSweeper(projector.projection, derivationPass = Some(pass))
+      projectorBoot.start(sweeper)
+      sweeper.pruneOrphans()
+      (1 to 48).foreach(_ => pass.advance())
 
-        val card = rm.findAllMovies().find(_._id == pending).get
-        card.shareCard shouldBe Some("/cards/landed.png")
-        card.shareCardPending shouldBe false
-        landed.toSeq shouldBe Seq(pending)
-      }
+      val card = rm.findAllMovies().find(_._id == pending).get
+      card.shareCard shouldBe Some("/cards/landed.png")
+      card.shareCardPending shouldBe false
+      landed.toSeq shouldBe Seq(pending)
     }
   }
 }

@@ -28,28 +28,22 @@ class SuspectTakesAuditSpec extends AnyFlatSpec with Matchers {
   "the ratchet" should "fail on a suspect no label judges, once per billing however many venues bill it" in {
     val verdict = SuspectTakesAudit.judge("pl", corpus(fragment, fragment.copy(listing = listing(fragment.listing.rawTitle, Helios)), fine), 2026,
       Nil, Set.empty)
-    thePoint {
-      verdict.fresh.map(s => (s.rawTitle, s.film, s.venues.size)) shouldBe Seq(("Giorgia Fumo - OUT OF OFFICE", "tmdb:1", 2))
-      verdict.failed shouldBe true
-    }
+    verdict.fresh.map(s => (s.rawTitle, s.film, s.venues.size)) shouldBe Seq(("Giorgia Fumo - OUT OF OFFICE", "tmdb:1", 2))
+    verdict.failed shouldBe true
   }
 
   it should "pass a suspect judged right, or wrong and tolerated, or tolerated undecided" in {
-    thePoint {
-      SuspectTakesAudit.judge("pl", corpus(fragment, fine), 2026, Seq(label(fragment.listing.rawTitle, "tmdb:1", right = true)), Set.empty)
-        .failed shouldBe false
-      SuspectTakesAudit.judge("pl", corpus(fragment, fine), 2026, Nil, Set(("pl", fragment.listing.rawTitle, "tmdb:1"))).failed shouldBe false
-    }
+    SuspectTakesAudit.judge("pl", corpus(fragment, fine), 2026, Seq(label(fragment.listing.rawTitle, "tmdb:1", right = true)), Set.empty)
+      .failed shouldBe false
+    SuspectTakesAudit.judge("pl", corpus(fragment, fine), 2026, Nil, Set(("pl", fragment.listing.rawTitle, "tmdb:1"))).failed shouldBe false
   }
 
   it should "judge a raw title that breaks a line by the label spelling it as the baseline does, a space for the break" in {
     // PL Kino w Ratuszu bills "„Skrzypek na dachu”\nMusical wszech czasów …": a TSV line holds no line break, so the label
     // spells it as a tolerance's key does, and must still judge the take
     val broken = take("„Out of Office”\nGiorgia Fumo na scenie", "Out of Office", 2022, 1)
-    thePoint {
-      SuspectTakesAudit.judge("pl", corpus(broken, fine), 2026, Seq(label("„Out of Office” Giorgia Fumo na scenie", "tmdb:1", right = true)),
-        Set.empty).failed shouldBe false
-    }
+    SuspectTakesAudit.judge("pl", corpus(broken, fine), 2026, Seq(label("„Out of Office” Giorgia Fumo na scenie", "tmdb:1", right = true)),
+      Set.empty).failed shouldBe false
   }
 
   it should "judge a raw title by the label and tolerance spelling it alike but for its runs of spaces" in {
@@ -70,17 +64,13 @@ class SuspectTakesAuditSpec extends AnyFlatSpec with Matchers {
   it should "fail on a take a label calls wrong, suspect or not, unless tolerated" in {
     val labels  = Seq(label("Johnny", "tmdb:3", right = false))
     val verdict = SuspectTakesAudit.judge("pl", corpus(fine, wrongOne), 2026, labels, Set.empty)
-    thePoint {
-      verdict.wrong.map(_.film) shouldBe Seq("tmdb:3")
-      SuspectTakesAudit.judge("pl", corpus(fine, wrongOne), 2026, labels, Set(("pl", "Johnny", "tmdb:3"))).failed shouldBe false
-    }
+    verdict.wrong.map(_.film) shouldBe Seq("tmdb:3")
+    SuspectTakesAudit.judge("pl", corpus(fine, wrongOne), 2026, labels, Set(("pl", "Johnny", "tmdb:3"))).failed shouldBe false
   }
 
   it should "name the tolerances no take stands for any more, without failing" in {
     val verdict = SuspectTakesAudit.judge("pl", corpus(fine), 2026, Nil, Set(("pl", "Gone", "tmdb:9"), ("de", "Other", "tmdb:8")))
-    thePoint {
-      verdict.gone shouldBe Seq(("pl", "Gone", "tmdb:9"))
-      verdict.failed shouldBe false
-    }
+    verdict.gone shouldBe Seq(("pl", "Gone", "tmdb:9"))
+    verdict.failed shouldBe false
   }
 }

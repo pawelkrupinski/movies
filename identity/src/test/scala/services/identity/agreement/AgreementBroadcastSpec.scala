@@ -50,12 +50,10 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
   "a stage work screening on a production's broadcast day" should "take that production, whatever its title leaves out" in {
     // PL Kino Amok's "Samson i Dalila" on 5 December 2026: the Met's live broadcast, not DeMille's 1949 film nor RBO's staging
     val taken = decided(screening("Samson i Dalila", "2026-12-05"))
-    thePoint {
-      (taken.film, taken.basis) shouldBe ((Some(metSamson.id), ResolverDecision.Basis.Broadcast))
-      taken.explanation.last should include ("2026-12-05")
-      // Kino Powiśle bills it run into the house's word
-      decided(screening("Opera-samson i dalila", "2026-12-05")).film shouldBe Some(metSamson.id)
-    }
+    (taken.film, taken.basis) shouldBe ((Some(metSamson.id), ResolverDecision.Basis.Broadcast))
+    taken.explanation.last should include ("2026-12-05")
+    // Kino Powiśle bills it run into the house's word
+    decided(screening("Opera-samson i dalila", "2026-12-05")).film shouldBe Some(metSamson.id)
   }
 
   it should "take one broadcast its film database holds twice by the record every listing of it takes" in {
@@ -66,36 +64,30 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val rboCarmen = FilmTable.F(1702759, "Royal Ballet & Opera 2026/27: Carmen", 2026, "", 0, popularity = 1.0, released = Some(LocalDate.of(2026, 11, 10)))
     val listing = screening("Royal Opera House: Carmen", "2026-11-10")
     def recordOf(f: FilmTable.F) = TmdbId(f.id) -> new FilmTable(Seq(f), normalizer).film(TmdbId(f.id)).answered.flatten.get
-    thePoint {
-      decidedIn(new FilmTable(Seq(rohCarmen), normalizer))(screening("Royal Opera House: Carmen", "2026-11-10")).film shouldBe Some(rohCarmen.id)
-      decidedIn(new FilmTable(Seq(rohCarmen, rboCarmen), normalizer))(screening("Royal Opera House: Carmen", "2026-11-10")).film shouldBe Some(rboCarmen.id)
-      // …and so when the cluster's listings reach one record each, neither denied beside the other in any one's pool
-      Broadcast.take(Seq(listing), services.identity.measures.Evidence.of(_, None).measured, Seq(recordOf(rohCarmen), recordOf(rboCarmen)))()
-        .toOption.flatten.map(_.film) shouldBe Some(rboCarmen.id)
-    }
+    decidedIn(new FilmTable(Seq(rohCarmen), normalizer))(screening("Royal Opera House: Carmen", "2026-11-10")).film shouldBe Some(rohCarmen.id)
+    decidedIn(new FilmTable(Seq(rohCarmen, rboCarmen), normalizer))(screening("Royal Opera House: Carmen", "2026-11-10")).film shouldBe Some(rboCarmen.id)
+    // …and so when the cluster's listings reach one record each, neither denied beside the other in any one's pool
+    Broadcast.take(Seq(listing), services.identity.measures.Evidence.of(_, None).measured, Seq(recordOf(rohCarmen), recordOf(rboCarmen)))()
+      .toOption.flatten.map(_.film) shouldBe Some(rboCarmen.id)
   }
 
   it should "take none on another day, unless the title bills the production's house or season" in {
     // a bare title days after the broadcast says nothing of which staging it is
-    thePoint {
-      decided(screening("Samson i Dalila", "2026-12-26")).film shouldBe None
-      // PL Kino Kijów's retransmission three weeks on, its title naming the season
-      decided(screening("OPERA 2026/2027 - SAMSON I DALILA- RETRANSMISJA", "2026-12-26")).film shouldBe Some(metSamson.id)
-      // …but none long after the broadcast, nor before it
-      decided(screening("OPERA 2026/2027 - SAMSON I DALILA- RETRANSMISJA", "2027-06-26")).film shouldBe None
-      decided(screening("OPERA 2026/2027 - SAMSON I DALILA- RETRANSMISJA", "2026-12-01")).film shouldBe None
-      // UK Flicks venues' encores three days on, the house run into one camel-cased word
-      decided(screening("MetOpera: La Fanciulla del West", "2027-01-26")).film shouldBe Some(metFanciulla.id)
-      decided(screening("MetOpera: Samson et Dalila", "2026-12-08")).film shouldBe Some(metSamson.id)
-    }
+    decided(screening("Samson i Dalila", "2026-12-26")).film shouldBe None
+    // PL Kino Kijów's retransmission three weeks on, its title naming the season
+    decided(screening("OPERA 2026/2027 - SAMSON I DALILA- RETRANSMISJA", "2026-12-26")).film shouldBe Some(metSamson.id)
+    // …but none long after the broadcast, nor before it
+    decided(screening("OPERA 2026/2027 - SAMSON I DALILA- RETRANSMISJA", "2027-06-26")).film shouldBe None
+    decided(screening("OPERA 2026/2027 - SAMSON I DALILA- RETRANSMISJA", "2026-12-01")).film shouldBe None
+    // UK Flicks venues' encores three days on, the house run into one camel-cased word
+    decided(screening("MetOpera: La Fanciulla del West", "2027-01-26")).film shouldBe Some(metFanciulla.id)
+    decided(screening("MetOpera: Samson et Dalila", "2026-12-08")).film shouldBe Some(metSamson.id)
   }
 
   it should "take none for a title billing another house, though the work and day are the record's" in {
     // US Regal's "Opéra National de Paris: La fanciulla del West" on the Met's broadcast day shares only "opera" with it
-    thePoint {
-      decided(screening("Opéra National de Paris: La fanciulla del West", "2027-01-23")).film shouldBe None
-      decided(screening("The Metropolitan Opera: La Fanciulla del West", "2027-01-23")).film shouldBe Some(metFanciulla.id)
-    }
+    decided(screening("Opéra National de Paris: La fanciulla del West", "2027-01-23")).film shouldBe None
+    decided(screening("The Metropolitan Opera: La Fanciulla del West", "2027-01-23")).film shouldBe Some(metFanciulla.id)
   }
 
   /** A film database holding the Met's productions under the house's own title, found by the work's name. */
@@ -126,23 +118,19 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     // UK Flicks' "RBO Cinema Season 2026-27" relays the Met's 2026/27 productions (labels.tsv, the review page 10-06): the
     // venues credit Richard Jones and Louisa Proske, who staged the Met's — the banner names a distributor, not the house
     val fanciulla = credited(rbo("La Fanciulla Del West", Some("Richard Jones"), "2027-01-26"))
-    thePoint {
-      (fanciulla.film, fanciulla.basis) shouldBe ((Some(metFanciulla.id), ResolverDecision.Basis.Broadcast))
-      credited(rbo("Macbeth", Some("Louisa Proske"), "2026-10-20")).film shouldBe Some(metMacbeth.id)
-    }
+    (fanciulla.film, fanciulla.basis) shouldBe ((Some(metFanciulla.id), ResolverDecision.Basis.Broadcast))
+    credited(rbo("Macbeth", Some("Louisa Proske"), "2026-10-20")).film shouldBe Some(metMacbeth.id)
   }
 
   it should "take none where the venue credits nobody, or another director, or only another house's production credits its director" in {
     // the banner alone still names another house (US Regal's "Opéra National de Paris: La fanciulla del West" credits nobody)
-    thePoint {
-      credited(rbo("La Fanciulla Del West", None, "2027-01-26")).film shouldBe None
-      credited(rbo("Macbeth", Some("Phyllida Lloyd"), "2026-10-20")).film shouldBe None
-      // the credit must be the RECORD's house's production: a Royal Opera Macbeth crediting the venue's director is no Met's
-      credited(rbo("Macbeth", Some("Louisa Proske"), "2026-10-20"),
-        Map("royal_opera_macbeth" -> SourceRecord(Film("Royal Opera House: Macbeth", directors = Some(Seq("Louisa Proske")))))).film shouldBe None
-      credited(FilmTable.listing(Multikino, "Opéra National de Paris: La fanciulla del West")
-        .copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2027, 1, 23))))).film shouldBe None
-    }
+    credited(rbo("La Fanciulla Del West", None, "2027-01-26")).film shouldBe None
+    credited(rbo("Macbeth", Some("Phyllida Lloyd"), "2026-10-20")).film shouldBe None
+    // the credit must be the RECORD's house's production: a Royal Opera Macbeth crediting the venue's director is no Met's
+    credited(rbo("Macbeth", Some("Louisa Proske"), "2026-10-20"),
+      Map("royal_opera_macbeth" -> SourceRecord(Film("Royal Opera House: Macbeth", directors = Some(Seq("Louisa Proske")))))).film shouldBe None
+    credited(FilmTable.listing(Multikino, "Opéra National de Paris: La fanciulla del West")
+      .copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2027, 1, 23))))).film shouldBe None
   }
 
   // UK recapture 2026-10-13 (recording 38363428661): Lighthouse Poole's "RBO: Macbeth - Cert TBC" and Pocklington's
@@ -155,13 +143,11 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     // banner reads, and alone, three days after the broadcast, says nothing of which staging it is
     val northallerton = FilmTable.listing(Acton, "RBO: MACBETH (MET)").copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2026, 10, 20))))
     val taken = creditedAll(Seq(rbo("Macbeth", Some("Louisa Proske"), "2026-10-20"), poole, pocklington, northallerton))
-    thePoint {
-      (taken.film, taken.basis) shouldBe ((Some(metMacbeth.id), ResolverDecision.Basis.Broadcast))
-      creditedAll(Seq(northallerton)).film shouldBe None
-      creditedAll(Seq(rbo("La Fanciulla Del West", Some("Richard Jones"), "2027-01-26"),
-        FilmTable.listing(Acton, "RBO: La Fanciulla del West - Cert TBC").copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2027, 1, 26))))))
-        .film shouldBe Some(metFanciulla.id)
-    }
+    (taken.film, taken.basis) shouldBe ((Some(metMacbeth.id), ResolverDecision.Basis.Broadcast))
+    creditedAll(Seq(northallerton)).film shouldBe None
+    creditedAll(Seq(rbo("La Fanciulla Del West", Some("Richard Jones"), "2027-01-26"),
+      FilmTable.listing(Acton, "RBO: La Fanciulla del West - Cert TBC").copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2027, 1, 26))))))
+      .film shouldBe Some(metFanciulla.id)
   }
 
   // prod UK 2026-10-28 (worker 55d5aaf): Cineworld's 73 "RBO Cinema Season 2026-27: La Fanciulla Del West" flipped none <->
@@ -200,22 +186,18 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "take none where no listing of the cluster credits it, or a listing credits another production's director" in {
-    thePoint {
-      creditedAll(Seq(rbo("Macbeth", None, "2026-10-20"),
-        FilmTable.listing(Acton, "Royal Ballet & Opera: Macbeth").copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2026, 10, 20)))))).film shouldBe None
-      // a listing's own credit is its own: one crediting the Royal Opera's director borrows no sibling's
-      creditedAll(Seq(rbo("Macbeth", Some("Louisa Proske"), "2026-10-20"),
-        FilmTable.listing(Acton, "Royal Ballet & Opera: Macbeth", director = Some("Phyllida Lloyd"))
-          .copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2026, 10, 20)))))).film shouldBe None
-    }
+    creditedAll(Seq(rbo("Macbeth", None, "2026-10-20"),
+      FilmTable.listing(Acton, "Royal Ballet & Opera: Macbeth").copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2026, 10, 20)))))).film shouldBe None
+    // a listing's own credit is its own: one crediting the Royal Opera's director borrows no sibling's
+    creditedAll(Seq(rbo("Macbeth", Some("Louisa Proske"), "2026-10-20"),
+      FilmTable.listing(Acton, "Royal Ballet & Opera: Macbeth", director = Some("Phyllida Lloyd"))
+        .copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2026, 10, 20)))))).film shouldBe None
   }
 
   it should "take none against a fact the listing states, nor for a title billing no stage work" in {
     val dated = FilmTable.listing(KinoMuza, "Samson i Dalila", year = Some(1949)).copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2026, 12, 5))))
-    thePoint {
-      decided(dated).basis should not be ResolverDecision.Basis.Broadcast
-      decided(screening("Lalka", "2026-12-05")).film shouldBe None
-    }
+    decided(dated).basis should not be ResolverDecision.Basis.Broadcast
+    decided(screening("Lalka", "2026-12-05")).film shouldBe None
   }
 
   private def decidedPaged(listing: Listing, page: DetailFacts): ResolverDecision = {
@@ -230,11 +212,9 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
   "a relay whose listings site's catalogue entry states another year" should "still take the production broadcast on its day" in {
     val stale = DetailFacts(Some(2018), Nil, Some(184), None, Seq("USA"))
     val flicks = screening("MetOpera: Samson et Dalila", "2026-12-08").copy(page = Some("https://www.flicks.co.uk/movie/met-opera-samson-et-dalila/"))
-    thePoint {
-      decidedPaged(flicks, stale).film shouldBe Some(metSamson.id)
-      // the venue's own page stating it is the venue's fact: it stands against the record
-      decidedPaged(flicks.copy(page = Some("https://kino.example/samson")), stale).film shouldBe None
-    }
+    decidedPaged(flicks, stale).film shouldBe Some(metSamson.id)
+    // the venue's own page stating it is the venue's fact: it stands against the record
+    decidedPaged(flicks.copy(page = Some("https://kino.example/samson")), stale).film shouldBe None
   }
 
   // the resolver rule R1 (no temporary wrong resolves): the catalogue-blind read's answers are gathered up front, and a gap
@@ -270,11 +250,9 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
   // would have yielded to the relay
   "a model take for a stage work screening on a production's broadcast day" should "switch to that production" in {
     val taken = corrected(screening("Samson i Dalila", "2026-12-05"), film1949.id)
-    thePoint {
-      (taken.film, taken.basis) shouldBe ((Some(metSamson.id), ResolverDecision.Basis.Corrected))
-      taken.explanation.last should startWith ("corrected from 'Samson and Delilah' (1949) — ")
-      taken.explanation.last should include ("2026-12-05")
-    }
+    (taken.film, taken.basis) shouldBe ((Some(metSamson.id), ResolverDecision.Basis.Corrected))
+    taken.explanation.last should startWith ("corrected from 'Samson and Delilah' (1949) — ")
+    taken.explanation.last should include ("2026-12-05")
   }
 
   it should "stand on another day, for a title billing no stage work, against a fact the listing states, or taking the production" in {
@@ -383,14 +361,12 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     def decided(listing: Listing, version: Long) = stage.apply(ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.1,
       ResolverDecision.Basis.BelowThreshold, Nil)()),
       Map(listing.key -> listing).get, version).decisions.head
-    thePoint {
-      decided(unread, 1).film shouldBe None
-      (stage.wanted.collect { case Question.Record(id) => id }, asked.flatMap(_.collect { case Question.Record(id) => id })) shouldBe ((Set.empty, Nil))
-      decided(unread.copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2026, 12, 5)))), 2).film shouldBe Some(metSamson.id)
-      // unknown days are no days and no season, but never "screens on none"
-      (ScreeningDays.Unknown.isEmpty, ScreeningDays.Unknown.days, unread.broadcastSeason) shouldBe ((false, Nil, None))
-      (ScreeningDays.Unknown ++ ScreeningDays.of(Seq(LocalDate.of(2026, 12, 5)))).isUnknown shouldBe true
-    }
+    decided(unread, 1).film shouldBe None
+    (stage.wanted.collect { case Question.Record(id) => id }, asked.flatMap(_.collect { case Question.Record(id) => id })) shouldBe ((Set.empty, Nil))
+    decided(unread.copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2026, 12, 5)))), 2).film shouldBe Some(metSamson.id)
+    // unknown days are no days and no season, but never "screens on none"
+    (ScreeningDays.Unknown.isEmpty, ScreeningDays.Unknown.days, unread.broadcastSeason) shouldBe ((false, Nil, None))
+    (ScreeningDays.Unknown ++ ScreeningDays.of(Seq(LocalDate.of(2026, 12, 5)))).isUnknown shouldBe true
   }
 
   "a stored record of the billed work holding only its year" should "be read again until the memory says it was: a record TMDB still dates by its year is then taken as dating none" in {

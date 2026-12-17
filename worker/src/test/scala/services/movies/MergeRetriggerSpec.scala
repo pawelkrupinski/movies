@@ -31,69 +31,53 @@ class MergeRetriggerSpec extends AnyFlatSpec with Matchers {
 
   "changedEnrichments" should "be empty when nothing an enrichment reads changed" in {
     val r = rec(tmdbId = Some(1), imdbId = Some("tt1"), searchTitle = Some("Foo"))
-    thePoint {
-      decide(r, k("Foo"), r, k("Foo")) shouldBe empty
-    }
+    decide(r, k("Foo"), r, k("Foo")) shouldBe empty
   }
 
   it should "re-kick the title-driven ratings when a resolved row is RE-KEYED to a new title" in {
     val before = rec(tmdbId = Some(1), imdbId = Some("tt1"))
     val after  = rec(tmdbId = Some(1), imdbId = Some("tt1"))
     val kinds  = decide(before, k("Fatherland"), after, k("Ojczyzna"))
-    thePoint {
-      kinds should contain allOf (FilmwebRating, RtRating, McRating)
-      kinds should not contain ImdbRating    // imdbId unchanged
-    }
+    kinds should contain allOf (FilmwebRating, RtRating, McRating)
+    kinds should not contain ImdbRating    // imdbId unchanged
   }
 
   it should "re-kick the IMDb rating when the imdbId changed" in {
     val before = rec(tmdbId = Some(1), imdbId = None)
     val after  = rec(tmdbId = Some(1), imdbId = Some("tt9"))
-    thePoint {
-      decide(before, k("Foo"), after, k("Foo")) should contain (ImdbRating)
-    }
+    decide(before, k("Foo"), after, k("Foo")) should contain (ImdbRating)
   }
 
   it should "re-kick IMDb-id resolution when the tmdbId firmed up but the id is still missing" in {
     val before = rec(tmdbId = None, imdbId = None, searchTitle = Some("Foo"))
     val after  = rec(tmdbId = Some(7), imdbId = None, searchTitle = Some("Foo"))
     val kinds  = decide(before, k("Foo"), after, k("Foo"))
-    thePoint {
-      kinds should contain (ResolveImdbId)
-      kinds should contain allOf (FilmwebRating, RtRating, McRating)  // tmdbId changed
-    }
+    kinds should contain (ResolveImdbId)
+    kinds should contain allOf (FilmwebRating, RtRating, McRating)  // tmdbId changed
   }
 
   it should "not re-kick the title-driven ratings for an UNRESOLVED row whose title/year changed" in {
     val kinds = decide(rec(tmdbId = None), k("Foo", Some(2025)), rec(tmdbId = None), k("Foo", Some(2026)))
-    thePoint {
-      kinds should not contain FilmwebRating   // unresolved → no firm film to rate yet
-    }
+    kinds should not contain FilmwebRating   // unresolved → no firm film to rate yet
   }
 
   it should "re-kick IMDb-id resolution for a tmdbNoMatch row when a NEW originalTitle hint arrives" in {
     val before = rec(tmdbId = None, tmdbAttempt = Some(models.TmdbAttempt.Legacy))
     val after  = before.copy(data = Map[Source, SourceData](Filmweb -> SourceData(originalTitle = Some("Der letzte Concierge"))))
-    thePoint {
-      decide(before, k("Ostatni konsjerż"), after, k("Ostatni konsjerż")) should contain (ResolveImdbId)
-    }
+    decide(before, k("Ostatni konsjerż"), after, k("Ostatni konsjerż")) should contain (ResolveImdbId)
   }
 
   it should "re-kick IMDb-id resolution when director data arrives on a TMDB-resolved but imdbId-less row" in {
     // `director` is derived from sourceData, so inject via data map
     val beforeRec = rec(tmdbId = Some(7), imdbId = None)
     val afterRec  = beforeRec.copy(data = Map(Tmdb -> SourceData(director = Seq("Jan Nowak"))))
-    thePoint {
-      decide(beforeRec, k("Foo"), afterRec, k("Foo")) should contain (ResolveImdbId)
-    }
+    decide(beforeRec, k("Foo"), afterRec, k("Foo")) should contain (ResolveImdbId)
   }
 
   it should "re-kick IMDb-id resolution when originalTitle changes on a TMDB-resolved but imdbId-less row" in {
     val before = rec(tmdbId = Some(7), imdbId = None, original = None)
     val after  = rec(tmdbId = Some(7), imdbId = None, original = Some("The Original Title"))
-    thePoint {
-      decide(before, k("Foo"), after, k("Foo")) should contain (ResolveImdbId)
-    }
+    decide(before, k("Foo"), after, k("Foo")) should contain (ResolveImdbId)
   }
 
   // The owner, 2026-12-05: "new facts should always update identity". The IMDb-id lookup (`ImdbIdQuery.of`) anchors its
@@ -102,43 +86,33 @@ class MergeRetriggerSpec extends AnyFlatSpec with Matchers {
   it should "re-kick IMDb-id resolution when a cinema reports a new year for a TMDB-resolved but imdbId-less row" in {
     val before = rec(tmdbId = Some(7)).copy(data = Map(models.Kinoteka -> SourceData(title = Some("Foo"))))
     val after  = before.copy(data = Map(models.Kinoteka -> SourceData(title = Some("Foo"), releaseYear = Some(2025))))
-    thePoint {
-      decide(before, k("Foo"), after, k("Foo")) should contain (ResolveImdbId)
-    }
+    decide(before, k("Foo"), after, k("Foo")) should contain (ResolveImdbId)
   }
 
   it should "re-kick IMDb-id resolution when a venue lists a TMDB-resolved but imdbId-less row under a new title" in {
     val before = rec(tmdbId = Some(7)).copy(data = Map(models.Kinoteka -> SourceData(title = Some("Foo"))))
     val after  = before.copy(data = before.data + (models.KinoMuranow -> SourceData(title = Some("Foo: The Original Cut"))))
-    thePoint {
-      decide(before, k("Foo"), after, k("Foo")) should contain (ResolveImdbId)
-      // the same facts: nothing to ask again
-      decide(after, k("Foo"), after, k("Foo")) should not contain ResolveImdbId
-    }
+    decide(before, k("Foo"), after, k("Foo")) should contain (ResolveImdbId)
+    // the same facts: nothing to ask again
+    decide(after, k("Foo"), after, k("Foo")) should not contain ResolveImdbId
   }
 
   it should "NOT re-kick IMDb-id resolution when director changes but the row already has an imdbId" in {
     val beforeRec = rec(tmdbId = Some(7), imdbId = Some("tt1"))
     val afterRec  = beforeRec.copy(data = Map(Tmdb -> SourceData(director = Seq("Jan Nowak"))))
-    thePoint {
-      decide(beforeRec, k("Foo"), afterRec, k("Foo")) should not contain ResolveImdbId
-    }
+    decide(beforeRec, k("Foo"), afterRec, k("Foo")) should not contain ResolveImdbId
   }
 
   it should "re-kick IMDb-id resolution when tmdbNoMatch flips to true (film not on TMDB but may be on IMDb)" in {
     val before = rec(tmdbId = None, tmdbAttempt = None, imdbId = None)
     val after  = rec(tmdbId = None, tmdbAttempt = Some(models.TmdbAttempt.Legacy),  imdbId = None)
-    thePoint {
-      decide(before, k("Nomadland"), after, k("Nomadland")) should contain (ResolveImdbId)
-    }
+    decide(before, k("Nomadland"), after, k("Nomadland")) should contain (ResolveImdbId)
   }
 
   it should "re-kick IMDb-id resolution when a tmdbNoMatch row gains an originalTitle hint" in {
     val before = rec(tmdbId = None, tmdbAttempt = Some(models.TmdbAttempt.Legacy), imdbId = None, original = None)
     val after  = rec(tmdbId = None, tmdbAttempt = Some(models.TmdbAttempt.Legacy), imdbId = None, original = Some("Past Lives"))
-    thePoint {
-      decide(before, k("Poprzednie życie"), after, k("Poprzednie życie")) should contain (ResolveImdbId)
-    }
+    decide(before, k("Poprzednie życie"), after, k("Poprzednie życie")) should contain (ResolveImdbId)
   }
 
   it should "re-kick IMDb-id resolution for a tmdbNoMatch row that already has an imdbId when a fact it searches by arrives" in {
@@ -148,14 +122,12 @@ class MergeRetriggerSpec extends AnyFlatSpec with Matchers {
     // good as the facts it was searched by, so it is searched again when they grow.
     val noMatch = Some(models.TmdbAttempt.Legacy)
     val before  = rec(tmdbId = None, tmdbAttempt = noMatch, imdbId = Some("tt1477111"))
-    thePoint {
-      decide(before, k("Volcanoes", None), before.copy(data = before.data + (Tmdb -> SourceData(director = Seq("Michael Dalton-Smith")))),
-        k("Volcanoes", None)) should contain (ResolveImdbId)
-      decide(before, k("Volcanoes", None), rec(tmdbId = None, tmdbAttempt = noMatch, imdbId = Some("tt1477111"), original = Some("Volcanoes: The Fires of Creation")),
-        k("Volcanoes", None)) should contain (ResolveImdbId)
-      // the same facts: nothing to search again
-      decide(before, k("Volcanoes", None), before, k("Volcanoes", None)) should not contain ResolveImdbId
-    }
+    decide(before, k("Volcanoes", None), before.copy(data = before.data + (Tmdb -> SourceData(director = Seq("Michael Dalton-Smith")))),
+      k("Volcanoes", None)) should contain (ResolveImdbId)
+    decide(before, k("Volcanoes", None), rec(tmdbId = None, tmdbAttempt = noMatch, imdbId = Some("tt1477111"), original = Some("Volcanoes: The Fires of Creation")),
+      k("Volcanoes", None)) should contain (ResolveImdbId)
+    // the same facts: nothing to search again
+    decide(before, k("Volcanoes", None), before, k("Volcanoes", None)) should not contain ResolveImdbId
   }
 
   it should "re-ask Filmweb when a cinema's director or the original title reaches a resolved row, its search reading both" in {
@@ -165,13 +137,11 @@ class MergeRetriggerSpec extends AnyFlatSpec with Matchers {
     val before    = rec(tmdbId = Some(26782), imdbId = Some("tt0058642"), original = Some("Тіні забутих предків"))
     val credited  = before.copy(data = before.data + (models.Kinoteka -> SourceData(title = Some("Cienie zapomnianych przodków"), director = Seq("Siergiej Paradżanow"))))
     val kinds     = decide(before, k("Cienie zapomnianych przodków", Some(1965)), credited, k("Cienie zapomnianych przodków", Some(1965)))
-    thePoint {
-      kinds should contain (FilmwebRating)
-      kinds should not contain ImdbRating   // its id stands
-      decide(before, k("Foo"), rec(tmdbId = Some(26782), imdbId = Some("tt0058642"), original = Some("Shadows")), k("Foo")) should contain (FilmwebRating)
-      // a row no film is resolved for has nothing to rate yet
-      decide(rec(tmdbId = None), k("Foo"), rec(tmdbId = None, original = Some("Shadows")), k("Foo")) should not contain FilmwebRating
-    }
+    kinds should contain (FilmwebRating)
+    kinds should not contain ImdbRating   // its id stands
+    decide(before, k("Foo"), rec(tmdbId = Some(26782), imdbId = Some("tt0058642"), original = Some("Shadows")), k("Foo")) should contain (FilmwebRating)
+    // a row no film is resolved for has nothing to rate yet
+    decide(rec(tmdbId = None), k("Foo"), rec(tmdbId = None, original = Some("Shadows")), k("Foo")) should not contain FilmwebRating
   }
 
   it should "re-ask every rating site for a film TMDB has no record of when what its cinemas publish of it changes" in {
@@ -209,8 +179,6 @@ class MergeRetriggerSpec extends AnyFlatSpec with Matchers {
     val evidence = tools.costs.AllocationMeter.median()(services.evidence.FilmEvidence.of(after))
     val decided  = tools.costs.AllocationMeter.median()(MergeRetrigger.changedInputs(before, key, after, key))
     info(s"changedInputs ${decided / 1024} KB, one evidence build ${evidence / 1024} KB")
-    thePoint {
-      decided should be <= (evidence * 5 / 2)
-    }
+    decided should be <= (evidence * 5 / 2)
   }
 }

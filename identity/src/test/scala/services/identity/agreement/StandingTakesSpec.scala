@@ -79,10 +79,8 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)
     val waiting  = took(None, muza, multikino)
-    thePoint {
-      (1 to 1000).foreach(_ => served(standing, waiting, waiting, Set(record))._1 shouldBe theSameInstanceAs (agreed))
-      served(standing, waiting, waiting)._1 shouldBe theSameInstanceAs (waiting)
-    }
+    (1 to 1000).foreach(_ => served(standing, waiting, waiting, Set(record))._1 shouldBe theSameInstanceAs (agreed))
+    served(standing, waiting, waiting)._1 shouldBe theSameInstanceAs (waiting)
   }
 
   // R1, no temporary wrong resolves (the owner, 2026-12-04: "keep the last good take or show none"): a take that waits
@@ -146,9 +144,7 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     apply(ours, theirs)(Set.empty)
     val (grown, left) = (took(None, muza, multikino, helios), took(Some(2), palacowe))
     val got = apply(grown, left)(Set(record)).head
-    thePoint {
-      (got.film, got.members) shouldBe ((None, grown.members))
-    }
+    (got.film, got.members) shouldBe ((None, grown.members))
   }
 
   "A cluster a listing left" should "be served its take as it stands, nothing held" in {
@@ -156,10 +152,8 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)
     val reshaped = took(None, muza)
-    thePoint {
-      served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
-      standing.holdOf("7", reshaped.members) shouldBe None
-    }
+    served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
+    standing.holdOf("7", reshaped.members) shouldBe None
   }
 
   // DE "SPIONE UNTER UNS" (Identity takes #750, seed 64): a listing left the cluster settled on 1422031, its take waited on
@@ -169,10 +163,8 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)
     val reshaped = took(Some(913760), muza)
-    thePoint {
-      served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
-      served(standing, took(Some(1), muza), took(Some(1), muza), Set(record))._1.film shouldBe None   // another film: nothing stands
-    }
+    served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
+    served(standing, took(Some(1), muza), took(Some(1), muza), Set(record))._1.film shouldBe None   // another film: nothing stands
   }
 
   // prod UK 2026-12-06 (build 17b6e9f): "The Hunger Games: Sunrise on the Reaping" settled on 1300968 over 738 listings; in one
@@ -185,11 +177,9 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)
     val reshaped = took(Some(913760), muza, helios)
-    thePoint {
-      served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
-      standing.holdOf("7", reshaped.members) shouldBe None
-      served(standing, took(Some(1), muza, helios), took(Some(1), muza, helios), Set(record))._1.film shouldBe None   // another film: nothing stands
-    }
+    served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
+    standing.holdOf("7", reshaped.members) shouldBe None
+    served(standing, took(Some(1), muza, helios), took(Some(1), muza, helios), Set(record))._1.film shouldBe None   // another film: nothing stands
   }
 
   // R1 still: the joiner another cluster serves another film settled is never served this one's, a listing having left or not
@@ -199,8 +189,6 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     def apply(decisions: ResolverDecision*)(waits: Set[Question]) = servedTwo(standing, decisions, waits)
     apply(took(Some(913760), muza, multikino), took(Some(2), helios, palacowe))(Set.empty)
     val reshaped = took(Some(913760), muza, helios)
-    thePoint {
-      apply(reshaped, took(Some(2), palacowe))(Set(record)).head.film shouldBe None
-    }
+    apply(reshaped, took(Some(2), palacowe))(Set(record)).head.film shouldBe None
   }
 }

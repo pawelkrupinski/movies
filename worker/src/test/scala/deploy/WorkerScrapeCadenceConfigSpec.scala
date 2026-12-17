@@ -122,9 +122,7 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     // invariant below now fails at 180 instead of passing on a stale constant.
     // 600 clears the ~8.4h sweep with ~17% headroom, matching the margin DE was
     // originally sized for. See the invariant test below.
-    thePoint {
-      cadenceOf(workerOverlay("de")) shouldBe Some("600")
-    }
+    cadenceOf(workerOverlay("de")) shouldBe Some("600")
   }
 
   it should "pace Filmstarts slowly enough to stop the 429s, yet still sweep inside that cadence" in {
@@ -139,28 +137,22 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     val cadence  = cadenceOf(workerOverlay("de")).map(_.toInt).map(_.minutes)
     val requests = Country.Germany.cities.flatMap(_.cinemas).distinct.size * RequestsPerGermanVenue
 
-    thePoint {
-      withClue("Filmstarts must stay paced — unpaced fan-out is what drew the 429s: ") {
-        pace should not be empty
-      }
-      sweepWithin(cadence.get, requests, pace.get)
+    withClue("Filmstarts must stay paced — unpaced fan-out is what drew the 429s: ") {
+      pace should not be empty
     }
+    sweepWithin(cadence.get, requests, pace.get)
   }
 
   "the PL worker" should "stay on the hourly cadence" in {
     // Guards against a fleet-wide sweep of a slower value: PL's roster drains hourly.
-    thePoint {
-      cadenceOf(workerOverlay("pl")) shouldBe Some("60")
-    }
+    cadenceOf(workerOverlay("pl")) shouldBe Some("60")
   }
 
   "the UK worker" should "pace Flicks so the fan-out stops tripping its 429 limiter" in {
     // Flicks earned a HostPolicies pace row (no UK venue is scraped off it since
     // 2026-12-03, but the row stays should one return). A dropped pace row
     // would silently reopen the 429 bursts (panel-14) and the venue-day drops.
-    thePoint {
-      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(tools.Env.of()).hostPace)("https://www.flicks.co.uk/cinema/sessions/x/2026-07-31/") should not be empty
-    }
+    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(tools.Env.of()).hostPace)("https://www.flicks.co.uk/cinema/sessions/x/2026-07-31/") should not be empty
   }
 
   "the US worker" should "scrape on a cadence its paced Flicks sweep can drain within" in {
@@ -194,9 +186,7 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     // programme page plus one day-chunk per advertised day". If they drift, the reaper
     // admits at one rate while the cadence is sized for another — the queue-by-COUNT
     // burst that floors CPU, with a guard still reporting the sweep fits.
-    thePoint {
-      overlayEnv("us", "KINOWO_SCRAPE_TASKS_PER_VENUE") shouldBe Some(RequestsPerFlicksVenue.toString)
-    }
+    overlayEnv("us", "KINOWO_SCRAPE_TASKS_PER_VENUE") shouldBe Some(RequestsPerFlicksVenue.toString)
   }
 
   "the Spain worker" should "scrape on a cadence its paced SensaCine sweep can drain within" in {
@@ -235,9 +225,7 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     // KINOWO_SCRAPE_TASKS_PER_VENUE while the cadence is sized from
     // RequestsPerSpanishVenue. Drift, and the queue bursts by COUNT with this guard
     // still reporting the sweep fits.
-    thePoint {
-      overlayEnv("es", "KINOWO_SCRAPE_TASKS_PER_VENUE") shouldBe Some(RequestsPerSpanishVenue.toString)
-    }
+    overlayEnv("es", "KINOWO_SCRAPE_TASKS_PER_VENUE") shouldBe Some(RequestsPerSpanishVenue.toString)
   }
 
   it should "keep sensacine.com paced independently of its German sibling" in {
@@ -247,14 +235,12 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     // rather than one matching both.
     val es = PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(tools.Env.of()).hostPace)("https://www.sensacine.com/cines/cine/E0291/")
     val de = PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(tools.Env.of()).hostPace)("https://www.filmstarts.de/kinoprogramm/kino/A0263/")
-    thePoint {
-      es should not be empty
-      de should not be empty
-      // Equal TODAY (Spain adopted its sibling's number), but they are separate knobs:
-      // KINOWO_SENSACINE_PACE_MS moves one without the other.
-      HostPolicies.all.count(_.hostSuffixes.contains("sensacine.com")) shouldBe 1
-      HostPolicies.all.count(_.hostSuffixes.contains("filmstarts.de")) shouldBe 1
-    }
+    es should not be empty
+    de should not be empty
+    // Equal TODAY (Spain adopted its sibling's number), but they are separate knobs:
+    // KINOWO_SENSACINE_PACE_MS moves one without the other.
+    HostPolicies.all.count(_.hostSuffixes.contains("sensacine.com")) shouldBe 1
+    HostPolicies.all.count(_.hostSuffixes.contains("filmstarts.de")) shouldBe 1
   }
 
   "every k3s worker overlay" should "set the cadence explicitly rather than inheriting the code default" in {
@@ -263,11 +249,9 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     // `Freshness.scrapeTtlFrom`'s 60min would put an 8.5h sweep on an hourly
     // window. (The three oldest countries used to say it in a `fly.worker*.toml`
     // instead; those apps and configs are gone.)
-    thePoint {
-      RepoFile.workerOverlayCountries().foreach { cc =>
-        withClue(s"infra/kubernetes/worker/overlays/$cc is missing KINOWO_SCRAPE_FRESHNESS_MINUTES: ") {
-          cadenceOf(workerOverlay(cc)) should not be empty
-        }
+    RepoFile.workerOverlayCountries().foreach { cc =>
+      withClue(s"infra/kubernetes/worker/overlays/$cc is missing KINOWO_SCRAPE_FRESHNESS_MINUTES: ") {
+        cadenceOf(workerOverlay(cc)) should not be empty
       }
     }
   }

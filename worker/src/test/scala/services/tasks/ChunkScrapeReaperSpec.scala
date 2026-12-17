@@ -88,9 +88,7 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     rig.reaper().start()
     rig.scheduler.advance(Duration.ofHours(3))
     // Boot sweep (0:00:45), then 1:00:45 and 2:00:45. The minute poll made 180.
-    thePoint {
-      rig.store.sweeps.get() shouldBe 3
-    }
+    rig.store.sweeps.get() shouldBe 3
   }
 
   it should "reduce a run on its last chunk's completion, with no sweep or deadline run" in {
@@ -98,11 +96,9 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     val flow = new Flow(rig, new FakeChunkedScraper(twoChunks), rig.deadlines())
     flow.planner.plan(cinema)
     flow.drain()
-    thePoint {
-      flow.published.map(_.map(_.movie.title).toSet) shouldBe Seq(Set("X", "Y"))
-      rig.store.activeRun(cinema) shouldBe None
-      rig.store.sweeps.get() shouldBe 0
-    }
+    flow.published.map(_.map(_.movie.title).toSet) shouldBe Seq(Set("X", "Y"))
+    rig.store.activeRun(cinema) shouldBe None
+    rig.store.sweeps.get() shouldBe 0
   }
 
   it should "partial-reduce a run whose chunks never finish at the deadline its planner armed" in {
@@ -161,10 +157,8 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     flow.planner.plan(cinema)
     flow.drain()
     rig.advanceTo(t0.plusSeconds(16 * 60))
-    thePoint {
-      rig.reduces shouldBe 0
-      flow.published should have size 1
-    }
+    rig.reduces shouldBe 0
+    flow.published should have size 1
   }
 
   it should "recover a run no process holds a deadline for, and reduce it at that deadline" in {
@@ -190,9 +184,7 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     rig.clock.advance(Duration.ofMinutes(20))
     rig.reaper().start()
     rig.scheduler.advance(Duration.ofSeconds(45))
-    thePoint {
-      rig.reduces shouldBe 1
-    }
+    rig.reduces shouldBe 1
   }
 
   it should "recover, at the hourly sweep, a run started by another replica after this one booted" in {
@@ -215,9 +207,7 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     reaper.start()
     rig.scheduler.advance(Duration.ofMinutes(16)) // the boot-armed deadline fires
     reaper.sweep(rig.clock.instant())                                 // and a sweep finds the same stale run
-    thePoint {
-      rig.reduces shouldBe 1
-    }
+    rig.reduces shouldBe 1
   }
 
   // The partial reduce's enqueue answered EnqueueResult.Failed (the queue's write failed) and the sweep counted it as

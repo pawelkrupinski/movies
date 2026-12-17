@@ -37,11 +37,9 @@ class IdentityListingIntakeListingsSpec extends AnyFlatSpec with Matchers with L
   "the cutover's listing set" should "be read from both archives a page at a time, never either whole" in {
     val accepted = new PagedScrapeArchive(acceptedRows, pageSize = 2)
     val archive  = new PagedScrapeArchive(archiveRows, pageSize = 2)
-    thePoint {
-      intakeOver(accepted, archive).listings(live) should not be empty
-      accepted.pagesServed shouldBe 1
-      archive.pagesServed shouldBe 1
-    }
+    intakeOver(accepted, archive).listings(live) should not be empty
+    accepted.pagesServed shouldBe 1
+    archive.pagesServed shouldBe 1
   }
 
   // Every venue of a cut-over country soon has an accepted listing, and the archive's copy of each was
@@ -50,29 +48,23 @@ class IdentityListingIntakeListingsSpec extends AnyFlatSpec with Matchers with L
     val accepted = new PagedScrapeArchive(acceptedRows, pageSize = 2)
     val archive  = new PagedScrapeArchive(archiveRows, pageSize = 2)
     intakeOver(accepted, archive).listings(live)
-    thePoint {
-      accepted.venuesServed should contain theSameElementsAs Seq(Multikino, KinoApollo)
-      archive.venuesServed should contain theSameElementsAs Seq(Helios, KinoMuza)
-    }
+    accepted.venuesServed should contain theSameElementsAs Seq(Multikino, KinoApollo)
+    archive.venuesServed should contain theSameElementsAs Seq(Helios, KinoMuza)
   }
 
   it should "be exactly the listing set the whole-archive read gave" in {
     val expected = wholeArchiveListings(acceptedRows, archiveRows)
-    thePoint {
-      expected.map(_._1) shouldBe Seq(Helios, Multikino)
-      expected.toMap.apply(Multikino).map(_.movie.title) shouldBe Seq("Lalka")
-      for (pageSize <- 1 to 5)
-        intakeOver(new PagedScrapeArchive(acceptedRows, pageSize), new PagedScrapeArchive(archiveRows, pageSize)).listings(live) shouldBe expected
-    }
+    expected.map(_._1) shouldBe Seq(Helios, Multikino)
+    expected.toMap.apply(Multikino).map(_.movie.title) shouldBe Seq("Lalka")
+    for (pageSize <- 1 to 5)
+      intakeOver(new PagedScrapeArchive(acceptedRows, pageSize), new PagedScrapeArchive(archiveRows, pageSize)).listings(live) shouldBe expected
   }
 
   it should "take an archive it could not read whole as empty, as the whole-archive read did, not as the pages it got" in {
-    thePoint {
-      intakeOver(new PagedScrapeArchive(acceptedRows, 1, completes = false), new PagedScrapeArchive(archiveRows, 1)).listings(live) shouldBe
-        wholeArchiveListings(Nil, archiveRows)
-      intakeOver(new PagedScrapeArchive(acceptedRows, 1), new PagedScrapeArchive(archiveRows, 1, completes = false)).listings(live) shouldBe
-        wholeArchiveListings(acceptedRows, Nil)
-    }
+    intakeOver(new PagedScrapeArchive(acceptedRows, 1, completes = false), new PagedScrapeArchive(archiveRows, 1)).listings(live) shouldBe
+      wholeArchiveListings(Nil, archiveRows)
+    intakeOver(new PagedScrapeArchive(acceptedRows, 1), new PagedScrapeArchive(archiveRows, 1, completes = false)).listings(live) shouldBe
+      wholeArchiveListings(acceptedRows, Nil)
   }
 
   // A projection holds every venue's listing at once while it resolves and writes; a film a feed lists at

@@ -144,9 +144,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
                                     bodies = if (shared) bodies else new tools.JsonBodies)
       (client.identityRecord(TmdbId(film)), w.lookups.film(TmdbId(film)), w.docs.get(TmdbKind.Film, Seq(film.toString)))
     }
-    thePoint {
-      read(shared = true) shouldBe read(shared = false)
-    }
+    read(shared = true) shouldBe read(shared = false)
   }
 
   it should "not move, nor wake anyone, when a re-fetch changes only popularity within its bucket" in {
@@ -167,18 +165,14 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   it should "keep the day the film was released, not only its year: a broadcast's air date" in {
     val w = new World
     w.filedFilm()
-    thePoint {
-      w.lookups.film(TmdbId(film)).answered.flatten.flatMap(_.released) shouldBe Some(java.time.LocalDate.of(2001, 6, 6))
-    }
+    w.lookups.film(TmdbId(film)).answered.flatten.flatMap(_.released) shouldBe Some(java.time.LocalDate.of(2001, 6, 6))
   }
 
   // What the rating schedule holds a film's premiere weeks by (`PremiereRatingWatch`).
   it should "answer each recorded film's release date, and none for a film it holds no record of" in {
     val w = new World
     w.filedFilm()
-    thePoint {
-      w.store.releasedOn(Seq(TmdbId(film), TmdbId(4242))) shouldBe Map(film -> java.time.LocalDate.of(2001, 6, 6))
-    }
+    w.store.releasedOn(Seq(TmdbId(film), TmdbId(4242))) shouldBe Map(film -> java.time.LocalDate.of(2001, 6, 6))
   }
 
   "a search's hit" should "stand in for a film until its record arrives, then give way to it" in {
@@ -205,9 +199,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     w.clock.advance(java.time.Duration.ofMillis((TmdbStore.RenewEvery * 3).toMillis))
     val search = """{"results":[{"id":1018,"title":"Mulholland Dr.","original_title":"Mulholland Drive","release_date":"2001-06-06","popularity":8.9}]}"""
     w.normalizer.filed("GET", s"https://api.themoviedb.org/3/search/movie?language=$language&include_adult=false&query=Mulholland", Success(search))
-    thePoint {
-      w.docs.get(TmdbKind.Film, Seq(film.toString))(film.toString) shouldBe before
-    }
+    w.docs.get(TmdbKind.Film, Seq(film.toString))(film.toString) shouldBe before
   }
 
   // Two searches naming one film carry the popularity TMDB had when each was fetched. The film holds ONE hit,
@@ -222,11 +214,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       order.foreach { case (query, body) => w.normalizer.filed("GET", searchUrl(query), Success(body)) }
       Seq("Mulholland", "Mulholland Drive").map(q => w.lookups.candidates(CandidateQuery.Title(q)))
     }
-    thePoint {
-      read(answers) shouldBe read(answers.reverse)
-      read(answers).head shouldBe
-        Answer.Known(Seq(Hit(TmdbId(film), "Mulholland Dr.", Some("Mulholland Drive"), Some(2001), PopularityBucket.representative(5))))
-    }
+    read(answers) shouldBe read(answers.reverse)
+    read(answers).head shouldBe
+      Answer.Known(Seq(Hit(TmdbId(film), "Mulholland Dr.", Some("Mulholland Drive"), Some(2001), PopularityBucket.representative(5))))
   }
 
   "a 404" should "be read as the client reads it: a record's missing half, a person with no credits; a search's is no answer" in {
@@ -411,10 +401,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val unread  = new java.util.concurrent.atomic.AtomicLong()
     val lookups = new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, new ObservationReads, n => { unread.addAndGet(n); () })
     val query   = CandidateQuery.Director("Ulrich Schamoni")
-    thePoint {
-      lookups.fetch(AnswerSource.Questions(searches = Seq(query))).searches(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
-      unread.get shouldBe 1                                                     // the written film's hit
-    }
+    lookups.fetch(AnswerSource.Questions(searches = Seq(query))).searches(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
+    unread.get shouldBe 1                                                     // the written film's hit
   }
 
   // A question is read from the change feed's position its round began at: a filing between the round's batched store
@@ -430,12 +418,10 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val before  = reads.changed()                                       // filed before the round: its read observed it
     new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads).fetch(AnswerSource.Questions(searches = Seq(query)))
     val searchKey = TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, query))
-    thePoint {
-      reads.changedBy(Seq(searchKey)).queries shouldBe Set(query)
-      reads.changedBy(Seq(TmdbStore.keyOf(TmdbKind.Film, "101"))).queries shouldBe Set(query)
-      reads.changedBy(Map(searchKey -> reads.changed())).queries shouldBe Set(query)
-      reads.changedBy(Map(searchKey -> before)).queries shouldBe empty
-    }
+    reads.changedBy(Seq(searchKey)).queries shouldBe Set(query)
+    reads.changedBy(Seq(TmdbStore.keyOf(TmdbKind.Film, "101"))).queries shouldBe Set(query)
+    reads.changedBy(Map(searchKey -> reads.changed())).queries shouldBe Set(query)
+    reads.changedBy(Map(searchKey -> before)).queries shouldBe empty
   }
 
   /** A title credit's walk — its suggestions, the director's person search, his people, their films — is read in the
@@ -448,10 +434,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val query   = CandidateQuery.TitleCredit("ES (ULRICH SCHAMONI)")
     lookups.prefetch(Seq(query), Nil, Nil)
     val prefetched = gets.get
-    thePoint {
-      lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
-      gets.get shouldBe prefetched
-    }
+    lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
+    gets.get shouldBe prefetched
   }
 
   /** A suggestions document filed before the store kept the suggested directors holds no `directors`: no answer to the
@@ -553,10 +537,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val w       = new World
     val live    = new LiveTmdb(w, popularity = 12.4)
     val lookups = new StoredFirstLookups(w.lookups, _ => live, w.clock)
-    thePoint {
-      lookups.candidates(CandidateQuery.Title("Lalka")).answered.map(_.map(_.popularity)) shouldBe
-        Some(Seq(PopularityBucket.rounded(12.4), PopularityBucket.rounded(3.5)))
-    }
+    lookups.candidates(CandidateQuery.Title("Lalka")).answered.map(_.map(_.popularity)) shouldBe
+      Some(Seq(PopularityBucket.rounded(12.4), PopularityBucket.rounded(3.5)))
   }
 
   /** A hermetic convergence boot starts on an empty store: every question is a gap, asked live, its answer filed -- and
@@ -570,10 +552,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val live = new LiveTmdb(w, popularity = 12.4)
     val (service, model) = storedFirstModelOver(w, reads, listings, live)
     service.takeUp()
-    thePoint {
-      model().decisions.flatMap(_.film) shouldBe Seq(2)
-      service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
-    }
+    model().decisions.flatMap(_.film) shouldBe Seq(2)
+    service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
   }
 
   /** Two gaps of one round naming one film ("Lalka" and "The Doll", both naming films 1 and 2): the first live ask files
@@ -599,10 +579,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     }
     val (service, model) = storedFirstModelOver(w, reads, listings, live)
     service.takeUp()
-    thePoint {
-      model().decisions.flatMap(_.film).distinct shouldBe Seq(2)
-      service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
-    }
+    model().decisions.flatMap(_.film).distinct shouldBe Seq(2)
+    service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
   }
 
   /** A take-up asks tens of thousands of questions. Each read one document at a time — its search,
@@ -619,12 +597,10 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val queries = titles.map(CandidateQuery.Title(_))
 
     val fetched = lookups.fetch(AnswerSource.Questions(searches = queries)).searches
-    thePoint {
-      queries.map(fetched).map(_.answered.map(_.map(_.tmdbId).toSet)) shouldBe
-        titles.indices.map(i => Some(Set(100 + i, 200 + i)))
-      gets.get should be <= 4
-      unreadOf(store, queries) shouldBe 0                                       // every document fetched, an answer read
-    }
+    queries.map(fetched).map(_.answered.map(_.map(_.tmdbId).toSet)) shouldBe
+      titles.indices.map(i => Some(Set(100 + i, 200 + i)))
+    gets.get should be <= 4
+    unreadOf(store, queries) shouldBe 0                                       // every document fetched, an answer read
   }
 
   private def unreadOf(store: TmdbStore, queries: Seq[CandidateQuery]): Long = {
@@ -788,9 +764,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   "a film's record" should "keep its original language as filed" in {
     val w = new World
     val onceUpon = filedOnceUponATime(w)
-    thePoint {
-      w.lookups.film(TmdbId(onceUpon)).answered.flatten.flatMap(_.originalLanguage) shouldBe Some("en")
-    }
+    w.lookups.film(TmdbId(onceUpon)).answered.flatten.flatMap(_.originalLanguage) shouldBe Some("en")
   }
 
   // The cast evidence asks whether a candidate's cast is a voice cast (Animation) or its contributors' (Documentary): TMDB's
@@ -799,10 +773,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val w = new World
     val onceUpon = filedOnceUponATime(w)
     val film = w.lookups.film(TmdbId(onceUpon)).answered.flatten
-    thePoint {
-      film.map(_.genreIds) shouldBe Some(Set(18, 80))   // Drama, Crime
-      film.exists(_.hasGenre(TmdbGenreId(16))) shouldBe false
-    }
+    film.map(_.genreIds) shouldBe Some(Set(18, 80))   // Drama, Crime
+    film.exists(_.hasGenre(TmdbGenreId(16))) shouldBe false
   }
 
   // "Frauen bildet Banden" (DE Museum-Lichtspiele Tübingen bills it "- Eine Spurensuche zur Geschichte der Roten Zora"): TMDB's
@@ -813,10 +785,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     def recorded(name: String) = FixtureFile.resource(s"fixtures/tmdb/$name")
     w.store.filmPartial(TmdbId(banden), TmdbStore.Partial.Local, minimalOf(recorded("movie-627671-de.json")))
     w.store.filmPartial(TmdbId(banden), TmdbStore.Partial.English, minimalOf(recorded("movie-627671-en.json")))
-    thePoint {
-      w.lookups.film(TmdbId(banden)).answered.flatten.map(_.taglineKey) shouldBe
-        Some(Film.taglineKeyOf("Eine Spurensuche zur Geschichte der Roten Zora"))
-    }
+    w.lookups.film(TmdbId(banden)).answered.flatten.map(_.taglineKey) shouldBe
+      Some(Film.taglineKeyOf("Eine Spurensuche zur Geschichte der Roten Zora"))
   }
 
   // The release veto asks one question of a film's release dates: does TMDB date a release of it in the venue's country?
@@ -918,9 +888,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     // Each write's read waits for the other's: under one store-wide lock the second never arrives.
     val store = new TmdbStore(readingThrough(w.docs)(_ => { bothRead.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () }), w.clock)
     atOnce(Seq(film, film + 1).map(id => () => store.filmPartial(TmdbId(id), TmdbStore.Partial.Local, minimalOf(local()))))
-    thePoint {
-      w.docs.get(TmdbKind.Film, Seq(film.toString, (film + 1).toString)).keySet shouldBe Set(film.toString, (film + 1).toString)
-    }
+    w.docs.get(TmdbKind.Film, Seq(film.toString, (film + 1).toString)).keySet shouldBe Set(film.toString, (film + 1).toString)
   }
 
   "a film's two partial responses" should "both land when they arrive at once" in {
@@ -929,18 +897,14 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val store = new TmdbStore(readingThrough(w.docs)(_ => Thread.sleep(50)), w.clock)
     atOnce(Seq(TmdbStore.Partial.Local -> local(), TmdbStore.Partial.English -> english)
       .map { case (partial, body) => () => store.filmPartial(TmdbId(film), partial, minimalOf(body)) })
-    thePoint {
-      w.docs.get(TmdbKind.Film, Seq(film.toString))(film.toString).keySet should contain allOf ("local", "english", "record")
-    }
+    w.docs.get(TmdbKind.Film, Seq(film.toString))(film.toString).keySet should contain allOf ("local", "english", "record")
   }
 
   "the popularity bucket" should "be the measure's own, and give itself back from its representative" in {
-    thePoint {
-      (-10 to 20).foreach(b => PopularityBucket.of(PopularityBucket.representative(b)) shouldBe b)
-      PopularityBucket.of(0.0) shouldBe -10
-      PopularityBucket.of(8.8983) shouldBe 3
-      PopularityBucket.of(16.0) shouldBe 4
-    }
+    (-10 to 20).foreach(b => PopularityBucket.of(PopularityBucket.representative(b)) shouldBe b)
+    PopularityBucket.of(0.0) shouldBe -10
+    PopularityBucket.of(8.8983) shouldBe 3
+    PopularityBucket.of(16.0) shouldBe 4
   }
 
   /** IMDb's suggestions for "Camino dla opornych", TMDB's find of their ids and IMDb's titles of each, as recorded. */
@@ -966,19 +930,15 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       new services.enrichment.ImdbClient(fetch), Nil)
     val query    = CandidateQuery.ImdbTitled("Camino dla opornych")
     val answered = live.candidates(query)
-    thePoint {
-      answered.answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1404604))
-      w.lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1404604))
-    }
+    answered.answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1404604))
+    w.lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1404604))
   }
 
   it should "be unknown to the store until IMDb's titles of a suggestion it does not display under the title are filed" in {
     val w = new World
     w.normalizer.filed("GET", services.enrichment.ImdbClient.suggestionUrl("Camino dla opornych"),
       Success(FixtureFile.resource("fixtures/imdb/suggestion_camino_dla_opornych.json")))
-    thePoint {
-      w.lookups.candidates(CandidateQuery.ImdbTitled("Camino dla opornych")) shouldBe Answer.Unknown
-    }
+    w.lookups.candidates(CandidateQuery.ImdbTitled("Camino dla opornych")) shouldBe Answer.Unknown
   }
 
   /** IMDb's suggestions for "Snow Leopard", TMDB's finds of the two IMDb displays under that title (Pema Tseden's 2023
@@ -1026,9 +986,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val fetch = new ReplyTap(snowLeopardFetch(), w.normalizer)
     new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k"))),
       new services.enrichment.ImdbClient(fetch), Nil).candidates(CandidateQuery.ImdbTitled("Snow Leopard"))
-    thePoint {
-      w.lookups.film(FallbackIds.ofImdbId(ImdbId("tt13920372")).get) shouldBe Answer.Unknown
-    }
+    w.lookups.film(FallbackIds.ofImdbId(ImdbId("tt13920372")).get) shouldBe Answer.Unknown
   }
 
   // IMDb answering 404 for a title's titles or record is IMDb having no such title: the live client reads it as no
@@ -1049,10 +1007,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   "IMDb's films under a title" should "be none when one of them has no TMDB record: the one found is not the only one" in {
-    thePoint {
-      ComposedSearches.titledHits(Seq(Seq(Hit(TmdbId(134673), "Renoir", None, Some(2012), 3.0)), Nil), Nil) shouldBe empty
-      ComposedSearches.titledHits(Seq(Seq(Hit(TmdbId(1404604), "Compostelle", None, Some(2026), 2.0))), Nil).map(_.tmdbId) shouldBe Seq(1404604)
-    }
+    ComposedSearches.titledHits(Seq(Seq(Hit(TmdbId(134673), "Renoir", None, Some(2012), 3.0)), Nil), Nil) shouldBe empty
+    ComposedSearches.titledHits(Seq(Seq(Hit(TmdbId(1404604), "Compostelle", None, Some(2026), 2.0))), Nil).map(_.tmdbId) shouldBe Seq(1404604)
   }
 
   "A title's IMDb suggestions" should "be a gap to both questions they answer when their read met one" in {
@@ -1063,10 +1019,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val fetch  = new AnyMethodByUrlHttpFetch(url => { misses += 1; throw new HttpStatusException(404, "GET", url, None) })
     val live = new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k"))),
       new services.enrichment.ImdbClient(fetch), Nil, _root_.tools.RecordedCorpus.CountedGaps(() => misses))
-    thePoint {
-      live.candidates(CandidateQuery.ImdbTitled("B-Movie")) shouldBe Answer.Unknown
-      live.candidates(CandidateQuery.Imdb("B-Movie")) shouldBe Answer.Unknown
-    }
+    live.candidates(CandidateQuery.ImdbTitled("B-Movie")) shouldBe Answer.Unknown
+    live.candidates(CandidateQuery.Imdb("B-Movie")) shouldBe Answer.Unknown
   }
 
   "A find of an IMDb id" should "name the first film it found, none when it found none, and be unknown until filed" in {

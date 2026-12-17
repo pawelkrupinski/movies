@@ -41,11 +41,9 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     val (tracked, model) = modelOver(corpus.lookups, reads)
     model.batch(seen = corpus.listings)
     val counts = tracked.lastBatchReads
-    thePoint {
-      counts.asks should be > 0L
-      counts.versions shouldBe 0L
-      counts.untracked shouldBe 0L
-    }
+    counts.asks should be > 0L
+    counts.versions shouldBe 0L
+    counts.untracked shouldBe 0L
   }
 
   // Stage 0 counted these at the base: the corpus context and a region each asked the question, and a filing landing
@@ -56,11 +54,9 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     val (tracked, model) = modelOver(lookups, reads)
     model.batch(seen = corpus.listings)
     val counts = tracked.lastBatchReads
-    thePoint {
-      counts.asks should be > 0L
-      counts.versions shouldBe 0L
-      lookups.answeredLater shouldBe 0
-    }
+    counts.asks should be > 0L
+    counts.versions shouldBe 0L
+    lookups.answeredLater shouldBe 0
   }
 
   "the counts" should "belong to the last batch only, and stay unchanged by what the lookups answer" in {
@@ -80,18 +76,14 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     val reads = new BatchReads(trackedQuestions = 3)
     val (tracked, model) = modelOver(new FilingAfterFirstRead(corpus.lookups), reads)
     model.batch(seen = corpus.listings)
-    thePoint {
-      tracked.lastBatchReads.untracked should be > 0L
-    }
+    tracked.lastBatchReads.untracked should be > 0L
   }
 
   "reads outside any batch" should "count nothing" in {
     val reads   = new BatchReads
     val tracked = new TrackedLookups(corpus.lookups, new ObservationReads, reads)
     tracked.film(TmdbId(1))
-    thePoint {
-      reads.lastFinished shouldBe BatchReads.Counts.None
-    }
+    reads.lastFinished shouldBe BatchReads.Counts.None
   }
 
   // The batch is the lookups it hands down, not the thread that opened it: a read through them counts whichever thread
@@ -105,8 +97,6 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
       try pool.submit(() => batch.film(TmdbId(1))).get() finally pool.shutdown()
       tracked.film(TmdbId(2))
     }
-    thePoint {
-      tracked.lastBatchReads.asks shouldBe 1L
-    }
+    tracked.lastBatchReads.asks shouldBe 1L
   }
 }

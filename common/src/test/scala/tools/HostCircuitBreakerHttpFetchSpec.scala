@@ -46,15 +46,13 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     val delegate = new RequestLoggingHttpFetch(timeout)
     val cb = breaker(delegate)
     // The first 4 calls all reach the delegate and time out; the 4th trips it open.
-    thePoint {
-      (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
-      delegate.calls shouldBe 4
-      cb.openRemainingMillis(hostA) should be > 0L
-      // Now open: the next call fails fast and the delegate is NOT called again —
-      // this is the whole point (a dead host stops costing even its short timeout).
-      a[CircuitOpenException] should be thrownBy cb.get(urlA)
-      delegate.calls shouldBe 4
-    }
+    (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
+    delegate.calls shouldBe 4
+    cb.openRemainingMillis(hostA) should be > 0L
+    // Now open: the next call fails fast and the delegate is NOT called again —
+    // this is the whole point (a dead host stops costing even its short timeout).
+    a[CircuitOpenException] should be thrownBy cb.get(urlA)
+    delegate.calls shouldBe 4
   }
 
   // An open breaker otherwise erases the only useful fact about the outage: every
@@ -165,10 +163,8 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
   it should "stay closed below the threshold" in {
     val delegate = new RequestLoggingHttpFetch(timeout)
     val cb = breaker(delegate)
-    thePoint {
-      (1 to 3).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
-      cb.openRemainingMillis(hostA) shouldBe 0L
-    }
+    (1 to 3).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
+    cb.openRemainingMillis(hostA) shouldBe 0L
   }
 
   it should "reset the failure count on a successful round-trip" in {
@@ -204,28 +200,24 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     val broken   = s"$urlA/1757"
     val delegate = new RequestLoggingHttpFetch(url => if (url == broken) throw new HttpStatusException(500, "GET", url, None) else "ok")
     val cb       = breaker(delegate)
-    thePoint {
-      (1 to 10).foreach(_ => a[HttpStatusException] should be thrownBy cb.get(broken))
-      cb.openRemainingMillis(hostA) shouldBe 0L
-      cb.get(s"$urlA/1758") shouldBe "ok"
-      delegate.calls shouldBe 11 // every ask of the broken page reached the wire: it is the page failing, not the host
+    (1 to 10).foreach(_ => a[HttpStatusException] should be thrownBy cb.get(broken))
+    cb.openRemainingMillis(hostA) shouldBe 0L
+    cb.get(s"$urlA/1758") shouldBe "ok"
+    delegate.calls shouldBe 11 // every ask of the broken page reached the wire: it is the page failing, not the host
 
-      withClue("timeouts are the host's, whichever page they hang on: ") {
-        delegate.respond = timeout
-        (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(broken))
-        cb.openRemainingMillis(hostA) should be > 0L
-      }
+    withClue("timeouts are the host's, whichever page they hang on: ") {
+      delegate.respond = timeout
+      (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(broken))
+      cb.openRemainingMillis(hostA) should be > 0L
     }
   }
 
   it should "still open on server errors from as many pages as its threshold, a repeat between them not counted" in {
     val cb = breaker(new RequestLoggingHttpFetch(serverError))
-    thePoint {
-      Seq(1, 1, 2, 2, 3, 3).foreach(page => a[HttpStatusException] should be thrownBy cb.get(s"$urlA/$page"))
-      cb.openRemainingMillis(hostA) shouldBe 0L
-      a[HttpStatusException] should be thrownBy cb.get(s"$urlA/4")
-      cb.openRemainingMillis(hostA) should be > 0L
-    }
+    Seq(1, 1, 2, 2, 3, 3).foreach(page => a[HttpStatusException] should be thrownBy cb.get(s"$urlA/$page"))
+    cb.openRemainingMillis(hostA) shouldBe 0L
+    a[HttpStatusException] should be thrownBy cb.get(s"$urlA/4")
+    cb.openRemainingMillis(hostA) should be > 0L
   }
 
   // Flicks (2026-12-02 from ~15:25Z): www.flicks.co.uk answered 403 to every page, direct and through the residential
@@ -252,10 +244,8 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     // the breaker never opened (429 is a 4xx) and the worker kept firing ~14k
     // guaranteed-rejected requests an hour at a host that had said stop.
     val cb = breaker(new RequestLoggingHttpFetch(tooManyRequests))
-    thePoint {
-      (1 to 4).foreach(_ => a[HttpStatusException] should be thrownBy cb.get(urlA))
-      cb.openRemainingMillis(hostA) should be > 0L
-    }
+    (1 to 4).foreach(_ => a[HttpStatusException] should be thrownBy cb.get(urlA))
+    cb.openRemainingMillis(hostA) should be > 0L
   }
 
   it should "NOT trip on a 429 that recovers — transient backpressure isn't a refusal" in {
@@ -365,11 +355,9 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
       "ok"
     }
     val callsBefore = delegate.calls
-    thePoint {
-      cb.get(urlA) shouldBe "ok"
-      reentered.value shouldBe a[CircuitOpenException]
-      delegate.calls shouldBe callsBefore + 1 // the second caller never reached the wire
-    }
+    cb.get(urlA) shouldBe "ok"
+    reentered.value shouldBe a[CircuitOpenException]
+    delegate.calls shouldBe callsBefore + 1 // the second caller never reached the wire
   }
 
   it should "say so every time a half-open probe re-opens it, not only the first time" in {
@@ -454,13 +442,11 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
   it should "isolate hosts — one open breaker never blocks a healthy host" in {
     val delegate = new RequestLoggingHttpFetch(url => if (url.contains("helios")) throw new HttpTimeoutException("t") else "ok")
     val cb = breaker(delegate)
-    thePoint {
-      (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
-      cb.openRemainingMillis(hostA) should be > 0L
-      // Host A is open, but B is untouched and still served.
-      cb.get(urlB) shouldBe "ok"
-      a[CircuitOpenException] should be thrownBy cb.get(urlA)
-    }
+    (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
+    cb.openRemainingMillis(hostA) should be > 0L
+    // Host A is open, but B is untouched and still served.
+    cb.get(urlB) shouldBe "ok"
+    a[CircuitOpenException] should be thrownBy cb.get(urlA)
   }
 
   it should "close on a half-open probe that 404s — the host ANSWERED, so it is back" in {
@@ -552,10 +538,8 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     memory.failed(UnrecoveredHosts.Host(hostA, Some("SSLHandshakeException"),
       clock.instant().minusMillis(HostCircuitBreakerHttpFetch.RememberFor.toMillis + 1000)))
     val cb = new HostCircuitBreakerHttpFetch(new RequestLoggingHttpFetch(), clock = clock, remembered = memory)
-    thePoint {
-      cb.unrecoveredHosts shouldBe empty
-      memory.load() shouldBe empty
-    }
+    cb.unrecoveredHosts shouldBe empty
+    memory.load() shouldBe empty
   }
 
   it should "start with no host down when what it remembers cannot be read" in {
@@ -566,10 +550,8 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     }
     val cb = new HostCircuitBreakerHttpFetch(new RequestLoggingHttpFetch(timeout), failureThreshold = 4,
       clock = new MutableClock(Instant.parse("2026-11-12T13:50:00Z")), remembered = unreadable)
-    thePoint {
-      cb.unrecoveredHosts shouldBe empty
-      (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA)) // a failed write is not the request's
-      cb.unrecoveredHosts shouldBe Seq(hostA)
-    }
+    cb.unrecoveredHosts shouldBe empty
+    (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA)) // a failed write is not the request's
+    cb.unrecoveredHosts shouldBe Seq(hostA)
   }
 }

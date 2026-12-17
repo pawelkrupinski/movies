@@ -15,19 +15,15 @@ class CacheWritesSpec extends AnyFlatSpec with Matchers {
     MovieRecord(imdbRating = rating, data = Map(Muza -> SourceData(title = Some(title), synopsis = slot)))
 
   "heldByAnother" should "name a holder that is another film, and none for the film itself or no holder" in {
-    thePoint {
-      CacheWrites.heldByAnother(Some(other), one) shouldBe Some(other)
-      CacheWrites.heldByAnother(Some(one), one) shouldBe None
-      CacheWrites.heldByAnother(None, one) shouldBe None
-    }
+    CacheWrites.heldByAnother(Some(other), one) shouldBe Some(other)
+    CacheWrites.heldByAnother(Some(one), one) shouldBe None
+    CacheWrites.heldByAnother(None, one) shouldBe None
   }
 
   "patchable" should "need an unchanged TMDB id" in {
     val same = row(); val moved = same.copy(tmdbId = Some(TmdbId(9)))
-    thePoint {
-      CacheWrites.patchable(same, same) shouldBe true
-      CacheWrites.patchable(same, moved) shouldBe false
-    }
+    CacheWrites.patchable(same, same) shouldBe true
+    CacheWrites.patchable(same, moved) shouldBe false
   }
 
   "guarded" should "skip a write that changes nothing and narrow one that moves a slot" in {
@@ -40,11 +36,9 @@ class CacheWritesSpec extends AnyFlatSpec with Matchers {
   }
 
   "slotwise" should "need cinema slots only and a row with no zero rating" in {
-    thePoint {
-      SlotWrites.slotwise(Seq(Muza), Some(row(rating = Some(7.0)))) shouldBe true
-      SlotWrites.slotwise(Seq(Muza), Some(row(rating = Some(0.0)))) shouldBe false
-      SlotWrites.slotwise(Seq(Muza), None) shouldBe true
-    }
+    SlotWrites.slotwise(Seq(Muza), Some(row(rating = Some(7.0)))) shouldBe true
+    SlotWrites.slotwise(Seq(Muza), Some(row(rating = Some(0.0)))) shouldBe false
+    SlotWrites.slotwise(Seq(Muza), None) shouldBe true
   }
 
   "slotsWritten" should "keep only the slots whose showtimes digest moved, once each" in {
@@ -61,18 +55,14 @@ class CacheWritesSpec extends AnyFlatSpec with Matchers {
     val prior   = row(rating = Some(7.0), slot = Some("a"))
     val written = Map(Muza -> SourceData(title = Some("Slot Film"), synopsis = Some("b")))
     val diff    = SlotWrites.slotDiff(prior, written)
-    thePoint {
-      diff.before shouldBe prior
-      diff.after shouldBe prior.copy(data = written)
-    }
+    diff.before shouldBe prior
+    diff.after shouldBe prior.copy(data = written)
   }
 
   "update" should "make nothing of a row handed back untouched, and strip a zero rating from one that is not" in {
     val shape   = new ResidentRecords(() => true, new StringPool)
     val current = row()
-    thePoint {
-      SlotWrites.update(current, current, shape) shouldBe None
-      SlotWrites.update(current, current.copy(imdbRating = Some(0.0)), shape).map(_._2.imdbRating) shouldBe Some(None)
-    }
+    SlotWrites.update(current, current, shape) shouldBe None
+    SlotWrites.update(current, current.copy(imdbRating = Some(0.0)), shape).map(_._2.imdbRating) shouldBe Some(None)
   }
 }

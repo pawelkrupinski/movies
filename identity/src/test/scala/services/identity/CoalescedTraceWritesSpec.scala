@@ -51,27 +51,25 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
   }
 
   they should "land what writing every hand-over in turn would, whenever the writer catches up" in {
-    thePoint {
-      (1 to 40).foreach { seed =>
-        val random     = new Random(seed)
-        val coalesced  = new Collection
-        val inTurn     = new Collection
-        val writes     = new CoalescedTraceWrites((removed, added) => { Thread.sleep(seed % 2L); coalesced.write(removed, added) },
-          (_, e) => throw e, writerThread())
-        (1 to 60).foreach { update =>
-          val added   = Seq.fill(random.nextInt(3))(random.nextInt(8)).distinct.map { family =>
-            val traces = (0 to random.nextInt(3)).map(i => trace(family * 10 + i, s"f$family", s"u$update"))
-            FamilyTraces(StoredFamilyId(s"f$family"), () => traces)
-          }
-          // as the model hands them over: a family handed over again was re-resolved, so its earlier traces are removed
-          val removed = Seq.fill(random.nextInt(3))(StoredFamilyId(s"f${random.nextInt(8)}")).toSet ++ added.map(_.family)
-          writes.replace(removed, added)
-          inTurn.write(removed, added.iterator.flatMap(_.build()))
-          if (random.nextInt(10) == 0) writes.flush()
+    (1 to 40).foreach { seed =>
+      val random     = new Random(seed)
+      val coalesced  = new Collection
+      val inTurn     = new Collection
+      val writes     = new CoalescedTraceWrites((removed, added) => { Thread.sleep(seed % 2L); coalesced.write(removed, added) },
+        (_, e) => throw e, writerThread())
+      (1 to 60).foreach { update =>
+        val added   = Seq.fill(random.nextInt(3))(random.nextInt(8)).distinct.map { family =>
+          val traces = (0 to random.nextInt(3)).map(i => trace(family * 10 + i, s"f$family", s"u$update"))
+          FamilyTraces(StoredFamilyId(s"f$family"), () => traces)
         }
-        writes.flush()
-        withClue(s"seed $seed: ")(coalesced.held.toMap shouldBe inTurn.held.toMap)
+        // as the model hands them over: a family handed over again was re-resolved, so its earlier traces are removed
+        val removed = Seq.fill(random.nextInt(3))(StoredFamilyId(s"f${random.nextInt(8)}")).toSet ++ added.map(_.family)
+        writes.replace(removed, added)
+        inTurn.write(removed, added.iterator.flatMap(_.build()))
+        if (random.nextInt(10) == 0) writes.flush()
       }
+      writes.flush()
+      withClue(s"seed $seed: ")(coalesced.held.toMap shouldBe inTurn.held.toMap)
     }
   }
 
@@ -86,11 +84,9 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
     writes.replace(Set.empty, Seq(FamilyTraces(StoredFamilyId("f2"), () => { built = true; Nil })))
     release.countDown()
     writes.flush()
-    thePoint {
-      writes.waiting shouldBe 0
-      built shouldBe false
-      collection.held.values.map(_.family).toSet should not contain "f1"
-    }
+    writes.waiting shouldBe 0
+    built shouldBe false
+    collection.held.values.map(_.family).toSet should not contain "f1"
   }
 
   // The writer was interrupted at close and not waited for (the concurrency review's T3/E3): the store's connection,

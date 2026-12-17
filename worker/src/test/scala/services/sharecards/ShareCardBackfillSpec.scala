@@ -142,11 +142,9 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
 
     val arrived = film(id = "farrived")
     ledger.onProjected(arrived)                          // the projection asks for its render
-    thePoint {
-      series.coverageFor("pl") shouldBe 2.0 / 3
-      renderWaiting(rig, backfill) shouldBe Seq(arrived._id)
-      series.coverageFor("pl") shouldBe 1.0
-    }
+    series.coverageFor("pl") shouldBe 2.0 / 3
+    renderWaiting(rig, backfill) shouldBe Seq(arrived._id)
+    series.coverageFor("pl") shouldBe 1.0
   }
 
   it should "leave a film whose card was re-rendered since the sweep to the projection, and count it covered" in {
@@ -213,10 +211,8 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     val rig      = new Rig
     val series   = newSeries()
     series.forCountry("pl").coverage(0.25)                                // what a previous sweep left
-    thePoint {
-      prunePass(backfillOn(rig, series))
-      series.coverageSample("pl") shouldBe None
-    }
+    prunePass(backfillOn(rig, series))
+    series.coverageSample("pl") shouldBe None
   }
 
   it should "not bring back a film that left the screens while its sweep was reading" in {
@@ -228,10 +224,8 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     val films    = seed(rig, 2)
     val backfill = backfillOn(rig)
     duringRead = () => backfill.onRetired(films(0)._id)                   // retired after the read began
-    thePoint {
-      prunePass(backfill)
-      drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(1)._id)
-    }
+    prunePass(backfill)
+    drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(1)._id)
   }
 
   "A finished render" should "re-project its film, or end a first card's hold when no card could be made" in {
@@ -243,9 +237,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     rig.service.render(made, Seq(ShareCardReason.NewFilm))
     followUp.onTaskFinished(TaskFinished(TaskType.RenderShareCard, "k", made.toPayload))
     followUp.onTaskFinished(TaskFinished(TaskType.RenderShareCard, "k", failed.toPayload + (ShareCardService.FirstKey -> "true")))
-    thePoint {
-      refreshed.toSeq shouldBe Seq(made.filmId)
-      released.toSeq shouldBe Seq(CardId("fnoposter"))
-    }
+    refreshed.toSeq shouldBe Seq(made.filmId)
+    released.toSeq shouldBe Seq(CardId("fnoposter"))
   }
 }

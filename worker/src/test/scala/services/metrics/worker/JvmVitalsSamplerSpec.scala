@@ -69,42 +69,32 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
 
   "parseCommittedByCategory" should "read committed KB→bytes for each category" in {
     val m = JvmVitalsSampler.parseCommittedByCategory(nmtSummary)
-    thePoint {
-      m("Thread")    shouldBe 59815L * 1024
-      m("Code")      shouldBe 8727L * 1024
-      m("GC")        shouldBe 68058L * 1024
-      m("Metaspace") shouldBe 11193L * 1024
-      m("Java Heap") shouldBe 598016L * 1024
-    }
+    m("Thread")    shouldBe 59815L * 1024
+    m("Code")      shouldBe 8727L * 1024
+    m("GC")        shouldBe 68058L * 1024
+    m("Metaspace") shouldBe 11193L * 1024
+    m("Java Heap") shouldBe 598016L * 1024
   }
 
   it should "handle multi-word categories and a trailing readonly field" in {
     val m = JvmVitalsSampler.parseCommittedByCategory(nmtSummary)
-    thePoint {
-      m("Native Memory Tracking") shouldBe 1036L * 1024
-      m("Shared class space")     shouldBe 12944L * 1024 // committed, not the readonly=0
-    }
+    m("Native Memory Tracking") shouldBe 1036L * 1024
+    m("Shared class space")     shouldBe 12944L * 1024 // committed, not the readonly=0
   }
 
   "a disabled-NMT dump" should "yield no categories (never throw)" in {
-    thePoint {
-      JvmVitalsSampler.parseCommittedByCategory(
-        "Native memory tracking is not enabled") shouldBe empty
-      JvmVitalsSampler.parseCommittedByCategory("") shouldBe empty
-    }
+    JvmVitalsSampler.parseCommittedByCategory(
+      "Native memory tracking is not enabled") shouldBe empty
+    JvmVitalsSampler.parseCommittedByCategory("") shouldBe empty
   }
 
   "parseVmRssBytes" should "read VmRSS kB→bytes, not a sibling Vm* field" in {
-    thePoint {
-      JvmVitalsSampler.parseVmRssBytes(procStatus) shouldBe Some(812345L * 1024)
-    }
+    JvmVitalsSampler.parseVmRssBytes(procStatus) shouldBe Some(812345L * 1024)
   }
 
   it should "yield None when VmRSS is absent (non-Linux/empty)" in {
-    thePoint {
-      JvmVitalsSampler.parseVmRssBytes("") shouldBe None
-      JvmVitalsSampler.parseVmRssBytes("Name:\tjava\nVmSize:\t100 kB\n") shouldBe None
-    }
+    JvmVitalsSampler.parseVmRssBytes("") shouldBe None
+    JvmVitalsSampler.parseVmRssBytes("Name:\tjava\nVmSize:\t100 kB\n") shouldBe None
   }
 
   "JvmVitalsSampler.sample" should "publish per-category committed bytes onto the registry" in {
@@ -115,12 +105,10 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
     sampler.sample()
     val text = PrometheusExposition.render(registry)
 
-    thePoint {
-      ExpositionSamples.sample(text, JvmVitalsSampler.Name, """category="Thread"""") shouldBe
-        Some(59815.0 * 1024)
-      ExpositionSamples.sample(text, JvmVitalsSampler.Name, """category="GC"""") shouldBe
-        Some(68058.0 * 1024)
-    }
+    ExpositionSamples.sample(text, JvmVitalsSampler.Name, """category="Thread"""") shouldBe
+      Some(59815.0 * 1024)
+    ExpositionSamples.sample(text, JvmVitalsSampler.Name, """category="GC"""") shouldBe
+      Some(68058.0 * 1024)
   }
 
   it should "publish RSS and the RSS − NMT-committed off-book gap" in {
@@ -132,11 +120,9 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
     val text = PrometheusExposition.render(registry)
 
     val committedSum = JvmVitalsSampler.parseCommittedByCategory(nmtSummary).values.sum
-    thePoint {
-      ExpositionSamples.value(text, JvmVitalsSampler.RssName) shouldBe Some(812345.0 * 1024)
-      ExpositionSamples.value(text, JvmVitalsSampler.GapName) shouldBe
-        Some((812345L * 1024 - committedSum).toDouble)
-    }
+    ExpositionSamples.value(text, JvmVitalsSampler.RssName) shouldBe Some(812345.0 * 1024)
+    ExpositionSamples.value(text, JvmVitalsSampler.GapName) shouldBe
+      Some((812345L * 1024 - committedSum).toDouble)
   }
 
   // With NMT off (no -XX:NativeMemoryTracking, or the MBean call failing) nothing is on the books, and
@@ -150,10 +136,8 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
     sampler.sample()
     val text = PrometheusExposition.render(registry)
 
-    thePoint {
-      ExpositionSamples.value(text, JvmVitalsSampler.RssName) shouldBe Some(812345.0 * 1024)
-      ExpositionSamples.value(text, JvmVitalsSampler.GapName) shouldBe Some(0.0)
-    }
+    ExpositionSamples.value(text, JvmVitalsSampler.RssName) shouldBe Some(812345.0 * 1024)
+    ExpositionSamples.value(text, JvmVitalsSampler.GapName) shouldBe Some(0.0)
   }
 
   it should "publish what could be read, then raise the failure of the NMT read it could not make" in {
@@ -163,10 +147,8 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
 
     val failure = the[IllegalStateException] thrownBy sampler.sample()
 
-    thePoint {
-      failure.getMessage shouldBe "nmt down"
-      ExpositionSamples.value(PrometheusExposition.render(registry), JvmVitalsSampler.RssName) shouldBe Some(812345.0 * 1024)
-    }
+    failure.getMessage shouldBe "nmt down"
+    ExpositionSamples.value(PrometheusExposition.render(registry), JvmVitalsSampler.RssName) shouldBe Some(812345.0 * 1024)
   }
 
   it should "seed the common categories at 0 before the first sample" in {
@@ -174,12 +156,10 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
     new JvmVitalsSampler(registry, readNmtSummary = () => "", scheduler = idle) // constructed, not sampled
     val text = PrometheusExposition.render(registry)
 
-    thePoint {
-      JvmVitalsSampler.SeedCategories.foreach { c =>
-        ExpositionSamples.sample(text, JvmVitalsSampler.Name, s"""category="$c"""") shouldBe Some(0.0)
-      }
-      ExpositionSamples.value(text, JvmVitalsSampler.RssName) shouldBe Some(0.0)
-      ExpositionSamples.value(text, JvmVitalsSampler.GapName) shouldBe Some(0.0)
+    JvmVitalsSampler.SeedCategories.foreach { c =>
+      ExpositionSamples.sample(text, JvmVitalsSampler.Name, s"""category="$c"""") shouldBe Some(0.0)
     }
+    ExpositionSamples.value(text, JvmVitalsSampler.RssName) shouldBe Some(0.0)
+    ExpositionSamples.value(text, JvmVitalsSampler.GapName) shouldBe Some(0.0)
   }
 }

@@ -23,24 +23,20 @@ class ProvenanceSpec extends AnyFlatSpec with Matchers {
   import Authority.{Act, Provenance}
 
   "The provenance table" should "let a kept listing back, corroborate and withdraw as it did present, and never overrule a link" in {
-    thePoint {
-      Authority.may(Provenance.Kept, Act.Back) shouldBe true
-      Authority.may(Provenance.Kept, Act.Corroborate) shouldBe true
-      Authority.may(Provenance.Kept, Act.Withdraw) shouldBe true
-      Authority.may(Provenance.Kept, Act.Overrule) shouldBe false       // DE "Eternity", 871125cf7
-      Authority.may(Provenance.Kept, Act.JoinOverruled) shouldBe false  // KeptOverruledApart
-      Provenance.values.filterNot(_ == Provenance.Kept).foreach(p => withClue(p)(Authority.may(p, Act.Overrule) shouldBe true))
-    }
+    Authority.may(Provenance.Kept, Act.Back) shouldBe true
+    Authority.may(Provenance.Kept, Act.Corroborate) shouldBe true
+    Authority.may(Provenance.Kept, Act.Withdraw) shouldBe true
+    Authority.may(Provenance.Kept, Act.Overrule) shouldBe false       // DE "Eternity", 871125cf7
+    Authority.may(Provenance.Kept, Act.JoinOverruled) shouldBe false  // KeptOverruledApart
+    Provenance.values.filterNot(_ == Provenance.Kept).foreach(p => withClue(p)(Authority.may(p, Act.Overrule) shouldBe true))
   }
 
   it should "count a backing entry only where its provenance may" in {
     val kept    = Backer.of(FilmTable.listing(models.KinoMuza, "Eternity").copy(kept = true))
     val present = Backer.of(FilmTable.listing(models.KinoMuza, "Eternity"))
-    thePoint {
-      Authority.counts(kept, Act.Overrule) shouldBe false
-      Authority.counts(kept, Act.Corroborate) shouldBe true
-      Authority.counts(present, Act.Overrule) shouldBe true
-    }
+    Authority.counts(kept, Act.Overrule) shouldBe false
+    Authority.counts(kept, Act.Corroborate) shouldBe true
+    Authority.counts(present, Act.Overrule) shouldBe true
   }
 
   // the identity code reading provenance -- a listing's kept mark, a backer's, a denial's credit or house -- anywhere but
@@ -81,10 +77,8 @@ class ProvenanceSpec extends AnyFlatSpec with Matchers {
     }
     val credited   = scored(Seq("Christopher Hampson"))
     val uncredited = scored(Nil)
-    thePoint {
-      Authority.spares(credited, Denial.Kind.NotTheWork(creditOverrules = true)) shouldBe defined
-      Authority.spares(credited, Denial.Kind.NotTheWork(creditOverrules = false)) shouldBe empty
-      Authority.spares(uncredited, Denial.Kind.NotTheWork(creditOverrules = true)) shouldBe empty
-    }
+    Authority.spares(credited, Denial.Kind.NotTheWork(creditOverrules = true)) shouldBe defined
+    Authority.spares(credited, Denial.Kind.NotTheWork(creditOverrules = false)) shouldBe empty
+    Authority.spares(uncredited, Denial.Kind.NotTheWork(creditOverrules = true)) shouldBe empty
   }
 }

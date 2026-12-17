@@ -40,7 +40,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
 
   "PremiereRatingWatch" should "hold every source of a film five days before its release to the premiere interval, rated or not" in {
     val w = watch(at("2026-10-18T09:00:00Z"))
-    thePoint { Seq(FwKey, RtKey, ImdbKey).map(w.capFor) shouldBe Seq(Fast, Fast, Fast) }
+    Seq(FwKey, RtKey, ImdbKey).map(w.capFor) shouldBe Seq(Fast, Fast, Fast)
   }
 
   // Every reaper tick and handler pickup asks: one rebuild (the release dates are a Mongo read) once the set is stale,
@@ -85,23 +85,21 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
   // "Avengers: Doomsday": its RT score landed on its release day and the source left the watch at once, so a 51% stood
   // for 64h while RT fell to 44% (the owner, 2026-12-17). A rated source is held like an unrated one.
   it should "hold a source that already has a rating in the opening week" in {
-    thePoint { watch(at("2026-10-24T09:00:00Z")).capFor(ImdbKey) shouldBe Fast }
+    watch(at("2026-10-24T09:00:00Z")).capFor(ImdbKey) shouldBe Fast
   }
 
   it should "hold a film from a week before its release to a week after it, and leave it alone outside" in {
-    thePoint {
-      Seq("2026-10-15T09:00:00Z", "2026-10-16T09:00:00Z", "2026-10-30T20:00:00Z", "2026-10-31T09:00:00Z")
-        .map(t => watch(at(t)).capFor(FwKey)) shouldBe Seq(None, Fast, Fast, None)
-    }
+    Seq("2026-10-15T09:00:00Z", "2026-10-16T09:00:00Z", "2026-10-30T20:00:00Z", "2026-10-31T09:00:00Z")
+      .map(t => watch(at(t)).capFor(FwKey)) shouldBe Seq(None, Fast, Fast, None)
   }
 
   it should "hold nothing for a film with no known release date" in {
-    thePoint { watch(at("2026-10-23T09:00:00Z"), releases = Map.empty).capFor(FwKey) shouldBe None }
+    watch(at("2026-10-23T09:00:00Z"), releases = Map.empty).capFor(FwKey) shouldBe None
   }
 
   it should "never hold a source the country does not refresh (Filmweb outside Poland)" in {
     val uk = Country.all.find(!_.filmwebEnabled).get
-    thePoint { watch(at("2026-10-23T09:00:00Z"), country = uk).capFor(FwKey) shouldBe None }
+    watch(at("2026-10-23T09:00:00Z"), country = uk).capFor(FwKey) shouldBe None
   }
 
   // The schedule the reaper and every rating handler share: a quiet film had backed off to 32h,

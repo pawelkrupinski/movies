@@ -34,12 +34,10 @@ class IdentityRuleFindingsSpec extends AnyFlatSpec with Matchers {
   "F3: a title with a leading article the venue drops" should "be named alike by the measures and by the agreement" in {
     // one article list for both: DE "Camp der Verlorenen" is TMDB's "Das Camp der Verlorenen" to the measures too
     val listing = MeasuredListing("Camp der Verlorenen")
-    thePoint {
-      IdentityMeasures.titleRelation(listing, Film("Das Camp der Verlorenen")) shouldBe Measure.Category("exact")
-      // still three words after it at least, and never the listing's own article dropped
-      IdentityMeasures.titleRelation(MeasuredListing("Grande Bellezza"), Film("La Grande Bellezza")) should not be Measure.Category("exact")
-      IdentityMeasures.titleRelation(MeasuredListing("Das Camp der Verlorenen"), Film("Camp der Verlorenen")) should not be Measure.Category("exact")
-    }
+    IdentityMeasures.titleRelation(listing, Film("Das Camp der Verlorenen")) shouldBe Measure.Category("exact")
+    // still three words after it at least, and never the listing's own article dropped
+    IdentityMeasures.titleRelation(MeasuredListing("Grande Bellezza"), Film("La Grande Bellezza")) should not be Measure.Category("exact")
+    IdentityMeasures.titleRelation(MeasuredListing("Das Camp der Verlorenen"), Film("Camp der Verlorenen")) should not be Measure.Category("exact")
   }
 
   "F4: the broadcast join" should "take the same record in the fill's signal as in the stage's take" in {
@@ -82,12 +80,10 @@ class IdentityRuleFindingsSpec extends AnyFlatSpec with Matchers {
       UnifiedEvidence.Contender(s"tmdb:$tmdb", Some(TmdbId(tmdb)), None, s"film $tmdb", Map.empty, signals.toMap)
     val other  = contender(1002, "venues.current" -> 1.0)
     // as the fit read it: the poster guards 1001 out, the rule fires on 1002 alone
-    thePoint {
-      rules.filled(Seq(contender(1001, "venues.current" -> 1.0, "poster.otherMatches" -> 1.0), other)).map(_._1.tmdb) shouldBe Some(Some(1002))
-      // as the stage reads it, no poster known: the rule fires on two, and takes neither
-      rules.filled(Seq(contender(1001, "venues.current" -> 1.0), other)) shouldBe None
-      // …and a pick a venue poster matches another candidate than is vetoed after, the stage taking nothing for it
-      PosterEvidence.veto(Some(TmdbId(1001)), Seq(Map(TmdbId(1001) -> Some(30), TmdbId(1002) -> Some(2)))) shouldBe Some(1002 -> 2)
-    }
+    rules.filled(Seq(contender(1001, "venues.current" -> 1.0, "poster.otherMatches" -> 1.0), other)).map(_._1.tmdb) shouldBe Some(Some(1002))
+    // as the stage reads it, no poster known: the rule fires on two, and takes neither
+    rules.filled(Seq(contender(1001, "venues.current" -> 1.0), other)) shouldBe None
+    // …and a pick a venue poster matches another candidate than is vetoed after, the stage taking nothing for it
+    PosterEvidence.veto(Some(TmdbId(1001)), Seq(Map(TmdbId(1001) -> Some(30), TmdbId(1002) -> Some(2)))) shouldBe Some(1002 -> 2)
   }
 }

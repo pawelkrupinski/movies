@@ -7,7 +7,6 @@ import services.identity._
 import services.identity.measures._
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
-import tools.ThePoint.thePoint
 
 /**
  * The recording sweep issues EXACTLY the identity resolver's query set — every listing's detail
@@ -71,28 +70,24 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     val queries   = evidences.flatMap(CandidateQueries.of).distinct
     val films     = queries.flatMap(q => source.candidates(q).answered.getOrElse(Nil)).map(_.tmdbId).distinct
 
-    thePoint {
-      asked.filter(_.startsWith("detail")).sorted shouldBe Seq("detail https://kinoteka.pl/boom", "detail https://kinoteka.pl/film/1")
-      asked.filterNot(a => a.startsWith("detail") || a.startsWith("film")).toSet shouldBe queries.map(_.sortKey).toSet
-      asked.filterNot(a => a.startsWith("detail") || a.startsWith("film")).size shouldBe queries.size
-      asked.filter(_.startsWith("film")).toSet shouldBe films.map(id => s"film $id").toSet
-      // The title searches are the calibration's own shapes, yearless: the banner segment too.
-      queries should contain (CandidateQuery.Title("Rozważna i romantyczna"))
-      // …and a director's filmography, from the detail page merged under the listing.
-      queries should contain (CandidateQuery.Director("Ang Lee"))
-      // …and the films IMDb lists under each listing's whole title, a path TMDB's search can miss.
-      evidences.map(_.title).distinct.foreach(t => queries should contain (CandidateQuery.Imdb(t)))
-      summary.detailsUnanswered shouldBe 1
-      names.size shouldBe asked.size
-    }
+    asked.filter(_.startsWith("detail")).sorted shouldBe Seq("detail https://kinoteka.pl/boom", "detail https://kinoteka.pl/film/1")
+    asked.filterNot(a => a.startsWith("detail") || a.startsWith("film")).toSet shouldBe queries.map(_.sortKey).toSet
+    asked.filterNot(a => a.startsWith("detail") || a.startsWith("film")).size shouldBe queries.size
+    asked.filter(_.startsWith("film")).toSet shouldBe films.map(id => s"film $id").toSet
+    // The title searches are the calibration's own shapes, yearless: the banner segment too.
+    queries should contain (CandidateQuery.Title("Rozważna i romantyczna"))
+    // …and a director's filmography, from the detail page merged under the listing.
+    queries should contain (CandidateQuery.Director("Ang Lee"))
+    // …and the films IMDb lists under each listing's whole title, a path TMDB's search can miss.
+    evidences.map(_.title).distinct.foreach(t => queries should contain (CandidateQuery.Imdb(t)))
+    summary.detailsUnanswered shouldBe 1
+    names.size shouldBe asked.size
   }
 
   it should "ask the same questions whatever order the corpus comes in" in {
     val shuffled = scala.collection.immutable.ListMap(corpus.toSeq.reverse.map { case (c, ls) => c -> ls.reverse }*)
-    thePoint {
-      sweep(shuffled)._2.sorted shouldBe sweep(corpus)._2.sorted
-      sweep(shuffled)._1 shouldBe sweep(corpus)._1
-    }
+    sweep(shuffled)._2.sorted shouldBe sweep(corpus)._2.sorted
+    sweep(shuffled)._1 shouldBe sweep(corpus)._1
   }
 
   // A recording leg's sweep met every lookup its tree lacked live and ONE AT A TIME: 274 s of the US
@@ -112,13 +107,11 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     // Named on the pool's threads, as they ask.
     val sideNames = java.util.concurrent.ConcurrentLinkedQueue[String]()
     val sideSummary = IdentityLookupSweep.run(listed, side, titleNormalizer, name => { sideNames.add(name); () }, pool = Some(pool))
-    thePoint {
-      serial.mostInFlight.get shouldBe 1
-      side.mostInFlight.get should be > 1
-      side.asked.sorted shouldBe serial.asked.sorted
-      scala.jdk.CollectionConverters.IterableHasAsScala(sideNames).asScala.toSeq.sorted shouldBe serialNames.sorted
-      sideSummary shouldBe serialSummary
-    }
+    serial.mostInFlight.get shouldBe 1
+    side.mostInFlight.get should be > 1
+    side.asked.sorted shouldBe serial.asked.sorted
+    scala.jdk.CollectionConverters.IterableHasAsScala(sideNames).asScala.toSeq.sorted shouldBe serialNames.sorted
+    sideSummary shouldBe serialSummary
   }
 
   it should "fetch a detail page several listings share once" in pooled { pool =>
@@ -126,6 +119,6 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     val shared = corpus.updated(Kinoteka, corpus(Kinoteka) :+ listing(Kinoteka, "Rozważna i romantyczna", page = page))
     val side   = new Recording
     IdentityLookupSweep.run(services.identity.measures.Listing.corpus(shared, titleNormalizer), side, titleNormalizer, pool = Some(pool))
-    thePoint { side.asked.count(_ == s"detail ${page.get}") shouldBe 1 }
+    side.asked.count(_ == s"detail ${page.get}") shouldBe 1
   }
 }

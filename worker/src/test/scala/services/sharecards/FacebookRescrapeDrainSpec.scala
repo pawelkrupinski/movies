@@ -74,12 +74,10 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     fleet.request("us", "doctor-who"); fleet.request("uk", "doctor-who")
     fleet.run(30.minutes)
     val at = fleet.graph.sent.map(_._1).toSeq
-    thePoint {
-      at.size shouldBe 80
-      at.zip(at.tail).map { case (a, b) => java.time.Duration.between(a, b).toMillis }.min should be >= (Spacing - TickEvery).toMillis
-      fleet.graph.sent.map(_._2).toSet shouldBe (pagesOf("doctor-who", 40, "us") ++ pagesOf("doctor-who", 40, "uk")).toSet
-      fleet.store.waiting shouldBe empty
-    }
+    at.size shouldBe 80
+    at.zip(at.tail).map { case (a, b) => java.time.Duration.between(a, b).toMillis }.min should be >= (Spacing - TickEvery).toMillis
+    fleet.graph.sent.map(_._2).toSet shouldBe (pagesOf("doctor-who", 40, "us") ++ pagesOf("doctor-who", 40, "uk")).toSet
+    fleet.store.waiting shouldBe empty
   }
 
   "A tick" should "read the clock once, for the films it expands and the page it sends" in {
@@ -88,10 +86,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     fleet.clock.movingEachReadBy(java.time.Duration.ofSeconds(1))
     val before = fleet.clock.readCount
     fleet.drains("us").tick(fleet.clock.instant())
-    thePoint {
-      fleet.graph.sent should have size 1
-      fleet.clock.readCount - before shouldBe 2  // the tick's own, and the recording graph's stamp of the one request it sent
-    }
+    fleet.graph.sent should have size 1
+    fleet.clock.readCount - before shouldBe 2  // the tick's own, and the recording graph's stamp of the one request it sent
   }
 
   // The drain ticks on a fixed DELAY, so a tick that sends starts the next one late by the
@@ -103,10 +99,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     fleet.run(30.minutes)
     val at   = fleet.graph.sent.map(_._1).toSeq.take(60)
     val gaps = at.zip(at.tail).map { case (a, b) => java.time.Duration.between(a, b).toMillis }
-    thePoint {
-      gaps.sum.toDouble / gaps.size should be <= (Spacing.toMillis * 1.05)
-      gaps.min should be >= (Spacing - TickEvery).toMillis
-    }
+    gaps.sum.toDouble / gaps.size should be <= (Spacing.toMillis * 1.05)
+    gaps.min should be >= (Spacing - TickEvery).toMillis
   }
 
   "A second request for a film or page already waiting" should "be absorbed by the entry that waits" in {
@@ -134,10 +128,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     })
     fleet.request("us", "film")
     fleet.run(2.minutes)
-    thePoint {
-      fleet.graph.sent.map(_._2).toSeq shouldBe Seq.fill(2)(pagesOf("film", 1).head)
-      fleet.store.waiting shouldBe empty
-    }
+    fleet.graph.sent.map(_._2).toSeq shouldBe Seq.fill(2)(pagesOf("film", 1).head)
+    fleet.store.waiting shouldBe empty
   }
 
   // Each request is due no sooner than when the card it names can be on web_movies. A second
@@ -175,10 +167,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fleet = new Fleet(cities = 1, answer = _ => FacebookScrape.Refused("HTTP 403 code 100 (#100) The url is blocked"))
     fleet.request("us", "film")
     fleet.run(2.hours)
-    thePoint {
-      fleet.graph.sent.size shouldBe MaxAttempts
-      fleet.store.waiting shouldBe empty
-    }
+    fleet.graph.sent.size shouldBe MaxAttempts
+    fleet.store.waiting shouldBe empty
   }
 
   "Facebook's rate limit" should "stop every country's requests for the hold, and keep the page" in {
@@ -205,10 +195,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
       if (refusals > 0) { refusals -= 1; FacebookScrape.RateLimited("HTTP 429") } else FacebookScrape.Accepted)
     fleet.request("us", "film")
     fleet.run(RateLimitHold * (MaxAttempts + 3).toLong)
-    thePoint {
-      fleet.graph.sent.size shouldBe MaxAttempts + 3
-      fleet.store.waiting shouldBe empty
-    }
+    fleet.graph.sent.size shouldBe MaxAttempts + 3
+    fleet.store.waiting shouldBe empty
   }
 
   "Facebook unreachable for longer than a page's attempts" should "still deliver the page, and pause the fleet while it lasts" in {
@@ -284,11 +272,9 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
       drain.tick(clock.instant())
       clock.advance(java.time.Duration.ofMillis(backoff(attempt).toMillis + Lease.toMillis))
     }
-    thePoint {
-      reads shouldBe MaxAttempts
-      store.waiting shouldBe empty
-      graph.sent shouldBe empty
-    }
+    reads shouldBe MaxAttempts
+    store.waiting shouldBe empty
+    graph.sent shouldBe empty
   }
 
   // Facebook holds a preview only of a page it fetched: one somebody shared — a stale one after the
@@ -302,11 +288,9 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     new FacebookRescrapeQueue(fleet.store, "us").request(CardId("film"), T0)
     fleet.run(5.minutes)
     val sent = fleet.graph.sent.map(_._2).toSeq
-    thePoint {
-      sent.take(2).toSet shouldBe Set(pages(0), pages(2))
-      sent.drop(2).toSet shouldBe Set(pages(1), pages(3))
-      fleet.store.waiting shouldBe empty
-    }
+    sent.take(2).toSet shouldBe Set(pages(0), pages(2))
+    sent.drop(2).toSet shouldBe Set(pages(1), pages(3))
+    fleet.store.waiting shouldBe empty
   }
 
   "Pages Facebook never fetched" should "wait behind fetched pages queued after them" in {
@@ -316,10 +300,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     fleet.clock.advanceSeconds(60)
     fleet.request("us", "film")
     fleet.run(Spacing * 5)
-    thePoint {
-      fleet.graph.sent.map(_._2).toSeq shouldBe (pagesOf("film", 1) ++ unfetched)
-      fleet.store.waiting shouldBe empty
-    }
+    fleet.graph.sent.map(_._2).toSeq shouldBe (pagesOf("film", 1) ++ unfetched)
+    fleet.store.waiting shouldBe empty
   }
 
   // Facebook refused the app after 45-105 requests an hour on 2026-10-11/12, and each refusal held
@@ -365,9 +347,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fleet = new Fleet(cities = 200, usage = () => { sent += 1; Some(AppUsage(((sent - Lag).max(0) * PerRequest).toInt)) })
     fleet.request("us", "big-film")
     fleet.run(1.hour)
-    thePoint {
-      (sent * PerRequest) should be < 90.0
-    }
+    (sent * PerRequest) should be < 90.0
   }
 
   // The hold is written after Facebook answered: a fleet database that refuses it must not leave
@@ -381,10 +361,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     (1L to (Lease + 1.minute).toMillis / TickEvery.toMillis).foreach { _ =>
       Try(fleet.drains("us").tick(fleet.clock.instant())); fleet.clock.advance(java.time.Duration.ofMillis(TickEvery.toMillis))
     }
-    thePoint {
-      fleet.graph.sent.size shouldBe 1
-      fleet.store.waiting shouldBe empty
-    }
+    fleet.graph.sent.size shouldBe 1
+    fleet.store.waiting shouldBe empty
   }
 
   "The waiting gauge" should "count the country's pages still to send, fetched by Facebook or not" in {
@@ -392,8 +370,6 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     fleet.request("us", "film")
     fleet.store.add(Seq(RescrapeEntry("us", RescrapeTarget.Page("https://us.showtimes.cc/never/city1", previewed = false), T0)))
     fleet.drains("us").tick(fleet.clock.instant())
-    thePoint {
-      fleet.series.rescrapesWaitingFor("us") shouldBe 4.0
-    }
+    fleet.series.rescrapesWaitingFor("us") shouldBe 4.0
   }
 }

@@ -19,28 +19,22 @@ class IdentityCaptureWorkflowSpec extends AnyFlatSpec with Matchers {
     """cron:\s*'[^']*\s(\d)'""".r.findFirstMatchIn(RepoFile.block(yml, "on")).map(_.group(1).toInt).getOrElse(fail("no weekly cron"))
 
   "the weekly recapture" should "run early in the week, before the Thursday refit that reads the fixture" in {
-    thePoint {
-      weekday(workflow) should be < weekday(RepoFile.read(".github/workflows/identity-refit.yml"))
-      weekday(workflow) should be >= 1
-      RepoFile.block(workflow, "on") should include("workflow_dispatch:")
-    }
+    weekday(workflow) should be < weekday(RepoFile.read(".github/workflows/identity-refit.yml"))
+    weekday(workflow) should be >= 1
+    RepoFile.block(workflow, "on") should include("workflow_dispatch:")
   }
 
   it should "capture every recorded country, one runner each, with the one command" in {
-    thePoint {
-      scripts.IdentityCapture.Countries.foreach(cc => capture should include(cc))
-      capture should include("fail-fast: false")
-      capture should include("scripts/identity-capture.sh")
-    }
+    scripts.IdentityCapture.Countries.foreach(cc => capture should include(cc))
+    capture should include("fail-fast: false")
+    capture should include("scripts/identity-capture.sh")
   }
 
   it should "read prod's family answers only over the read-only CI tunnel, and close it" in {
-    thePoint {
-      capture should include("scripts/ci/wait-for-mongo-tunnel.sh")
-      capture should include("scripts/ci/close-mongo-tunnel.sh")
-      capture should include("KINOWO_IDENTITY_FAMILY_URI")
-      workflow should not include "secrets.MONGODB_URI"
-    }
+    capture should include("scripts/ci/wait-for-mongo-tunnel.sh")
+    capture should include("scripts/ci/close-mongo-tunnel.sh")
+    capture should include("KINOWO_IDENTITY_FAMILY_URI")
+    workflow should not include "secrets.MONGODB_URI"
   }
 
   private lazy val publish = jobs("publish")
@@ -77,31 +71,25 @@ class IdentityCaptureWorkflowSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "re-check the judged branch on demand and open its PR then, without capturing again" in {
-    thePoint {
-      RepoFile.block(workflow, "on") should include("open-pr:")
-      capture should include("if: ${{ needs.preflight.outputs.capture == 'true' }}")
-      RepoFile.block(RepoFile.jobs(workflow)("preflight"), "outputs") should include("capture: ${{ !inputs.open-pr }}")
-      publish should include(s"inputs.open-pr && '$Branch' || 'main'")
-      RepoFile.step(workflow, "Put the countries' fixtures back") should include("if: ${{ !inputs.open-pr }}")
-      RepoFile.step(workflow, "Drop the old branch") should include("!inputs.open-pr")
-    }
+    RepoFile.block(workflow, "on") should include("open-pr:")
+    capture should include("if: ${{ needs.preflight.outputs.capture == 'true' }}")
+    RepoFile.block(RepoFile.jobs(workflow)("preflight"), "outputs") should include("capture: ${{ !inputs.open-pr }}")
+    publish should include(s"inputs.open-pr && '$Branch' || 'main'")
+    RepoFile.step(workflow, "Put the countries' fixtures back") should include("if: ${{ !inputs.open-pr }}")
+    RepoFile.step(workflow, "Drop the old branch") should include("!inputs.open-pr")
   }
 
   it should "upload the ratchet's findings as the artifact scripts/identity-ratchet-report reads" in {
-    thePoint {
-      publish should include("name: identity-ratchet")
-      publish should include(tools.UnmatchedClusters.FindingsPath.toString)
-      RepoFile.read("scripts/identity_ratchet_report.py") should include("\"identity-ratchet\"")
-    }
+    publish should include("name: identity-ratchet")
+    publish should include(tools.UnmatchedClusters.FindingsPath.toString)
+    RepoFile.read("scripts/identity_ratchet_report.py") should include("\"identity-ratchet\"")
   }
 
   /** The report's findings are the ratchet's TSV through the one tool that tables it, not a second grep of the log. */
   it should "write its report from the ratchet's findings TSV, through scripts/identity-ratchet-report" in {
     val report = RepoFile.stepScript(workflow, "Write the report")
-    thePoint {
-      report should include(s"scripts/ci/identity-capture-report.sh captures ${tools.UnmatchedClusters.FindingsPath} ratchet.log")
-      report should not include "grep"
-      RepoFile.read("scripts/ci/identity-capture-report.sh") should include("identity-ratchet-report\" \"$takes\"")
-    }
+    report should include(s"scripts/ci/identity-capture-report.sh captures ${tools.UnmatchedClusters.FindingsPath} ratchet.log")
+    report should not include "grep"
+    RepoFile.read("scripts/ci/identity-capture-report.sh") should include("identity-ratchet-report\" \"$takes\"")
   }
 }

@@ -80,10 +80,8 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     val clock   = new tools.MutableClock(java.time.Instant.EPOCH).movingEachReadBy(java.time.Duration.ofSeconds(1))
     val cache   = new MetricsSnapshotCache(render = now => s"at ${now.getEpochSecond}", scheduler = new Inline, clock = clock)
     cache.start()
-    thePoint {
-      new String(cache.current(), "UTF-8") shouldBe "at 0"
-      clock.readCount shouldBe 1
-    }
+    new String(cache.current(), "UTF-8") shouldBe "at 0"
+    clock.readCount shouldBe 1
   }
 
   /** A scheduler that runs what it is handed on the calling thread. */
@@ -122,9 +120,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     cache.start()
     clock.advanceMillis(10000)
     (1 to 5).foreach(_ => cache.serve())
-    thePoint {
-      renders.get() shouldBe 2
-    }
+    renders.get() shouldBe 2
   }
 
   it should "not start a second render while one is in flight" in {
@@ -135,15 +131,13 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     val cache    = new MetricsSnapshotCache(render = _ =>
       if (renders.incrementAndGet() == 1) "first" else { inRender.countDown(); release.await(); "slow" },
       minRefresh = scala.concurrent.duration.Duration.Zero, scheduler = java.util.concurrent.Executors.newScheduledThreadPool(2), clock = clock)
-    thePoint {
-      afterwards(cache.stop()) {
-        cache.start()
-        cache.serve()
-        inRender.await()
-        (1 to 5).foreach(_ => cache.serve())
-        renders.get() shouldBe 2
-        release.countDown()
-      }
+    afterwards(cache.stop()) {
+      cache.start()
+      cache.serve()
+      inRender.await()
+      (1 to 5).foreach(_ => cache.serve())
+      renders.get() shouldBe 2
+      release.countDown()
     }
   }
 }

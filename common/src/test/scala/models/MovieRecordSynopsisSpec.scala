@@ -26,9 +26,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
             "Nowy film laureata Złotej Palmy George Fahmy to największa produkcja."))
       )
     )
-    thePoint {
-      record.synopsis shouldBe Some("Nowy film laureata Złotej Palmy George Fahmy to największa produkcja.")
-    }
+    record.synopsis shouldBe Some("Nowy film laureata Złotej Palmy George Fahmy to największa produkcja.")
   }
 
   it should "pick the longest blurb after URLs are stripped, not before" in {
@@ -40,9 +38,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb           -> SourceData(synopsis = Some("Znacznie dłuższy i pełniejszy opis filmu bez żadnego linku."))
       )
     )
-    thePoint {
-      record.synopsis shouldBe Some("Znacznie dłuższy i pełniejszy opis filmu bez żadnego linku.")
-    }
+    record.synopsis shouldBe Some("Znacznie dłuższy i pełniejszy opis filmu bez żadnego linku.")
   }
 
   it should "drop a source whose synopsis is nothing but a URL" in {
@@ -52,24 +48,18 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb           -> SourceData(synopsis = Some("Prawdziwy opis."))
       )
     )
-    thePoint {
-      record.synopsis shouldBe Some("Prawdziwy opis.")
-    }
+    record.synopsis shouldBe Some("Prawdziwy opis.")
   }
 
   it should "leave a URL-free synopsis unchanged" in {
     val record = MovieRecord(
       data = Map[Source, SourceData](Tmdb -> SourceData(synopsis = Some("Zwykły opis filmu.")))
     )
-    thePoint {
-      record.synopsis shouldBe Some("Zwykły opis filmu.")
-    }
+    record.synopsis shouldBe Some("Zwykły opis filmu.")
   }
 
   it should "be None when no source carries a synopsis" in {
-    thePoint {
-      MovieRecord(data = Map[Source, SourceData](Tmdb -> SourceData(title = Some("X")))).synopsis shouldBe None
-    }
+    MovieRecord(data = Map[Source, SourceData](Tmdb -> SourceData(title = Some("X")))).synopsis shouldBe None
   }
 
   // ── Retained synopses (sticky after a cinema drops the film) ───────────────
@@ -84,9 +74,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
       data             = Map[Source, SourceData](Helios -> SourceData(synopsis = Some("Krótki opis."))),
       retainedSynopses = Map[Source, String](Multikino -> "Znacznie dłuższy, pełniejszy opis filmu zachowany po reapie.")
     )
-    thePoint {
-      record.synopsis shouldBe Some("Znacznie dłuższy, pełniejszy opis filmu zachowany po reapie.")
-    }
+    record.synopsis shouldBe Some("Znacznie dłuższy, pełniejszy opis filmu zachowany po reapie.")
   }
 
   it should "prefer a longer live synopsis over a shorter retained one" in {
@@ -94,9 +82,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
       data             = Map[Source, SourceData](Tmdb -> SourceData(synopsis = Some("Aktualny, dłuższy opis filmu z TMDB."))),
       retainedSynopses = Map[Source, String](Helios -> "Stary, krótszy.")
     )
-    thePoint {
-      record.synopsis shouldBe Some("Aktualny, dłuższy opis filmu z TMDB.")
-    }
+    record.synopsis shouldBe Some("Aktualny, dłuższy opis filmu z TMDB.")
   }
 
   it should "strip URLs from retained synopses too" in {
@@ -104,9 +90,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
       data             = Map[Source, SourceData](),
       retainedSynopses = Map[Source, String](StacjaFalenica -> "https://youtu.be/x Zachowany opis bez linku.")
     )
-    thePoint {
-      record.synopsis shouldBe Some("Zachowany opis bez linku.")
-    }
+    record.synopsis shouldBe Some("Zachowany opis bez linku.")
   }
 
   // ── CMS-duplicated blurbs (a cinema pastes the synopsis N× into one field) ──
@@ -119,9 +103,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
     val record = MovieRecord(
       data = Map[Source, SourceData](Helios -> SourceData(synopsis = Some(unit * 9)))
     )
-    thePoint {
-      record.synopsis shouldBe Some(unit)
-    }
+    record.synopsis shouldBe Some(unit)
   }
 
   it should "not let a repetition-inflated synopsis beat a genuinely longer one" in {
@@ -135,9 +117,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb   -> SourceData(synopsis = Some(long))
       )
     )
-    thePoint {
-      record.synopsis shouldBe Some(long)
-    }
+    record.synopsis shouldBe Some(long)
   }
 
   // ── Paragraphed blurbs beat single-block ones ──────────────────────────────
@@ -170,9 +150,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb   -> SourceData(synopsis = Some(longer))
       )
     )
-    thePoint {
-      record.synopsis shouldBe Some(longer)
-    }
+    record.synopsis shouldBe Some(longer)
   }
 
   // ── City-scoped synopsis (`synopsisForCity`) ───────────────────────────────
@@ -190,11 +168,9 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         HeliosMagnolia -> SourceData(synopsis = Some(wroclaw))
       )
     )
-    thePoint {
-      record.synopsis                     shouldBe Some(wroclaw) // global still picks the longest
-      record.synopsisForCity(Poznan)      shouldBe Some(poznan)  // …but Poznań sees its own
-      record.synopsisForCity(Wroclaw)     shouldBe Some(wroclaw)
-    }
+    record.synopsis                     shouldBe Some(wroclaw) // global still picks the longest
+    record.synopsisForCity(Poznan)      shouldBe Some(poznan)  // …but Poznań sees its own
+    record.synopsisForCity(Wroclaw)     shouldBe Some(wroclaw)
   }
 
   it should "fall back to TMDB in a city whose cinemas carry no blurb, never another city's" in {
@@ -205,9 +181,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
       )
     )
     // Poznań has no cinema blurb of its own here → TMDB, NOT the Wrocław cinema.
-    thePoint {
-      record.synopsisForCity(Poznan) shouldBe Some("Opis z TMDB.")
-    }
+    record.synopsisForCity(Poznan) shouldBe Some("Opis z TMDB.")
   }
 
   it should "expose the city-independent (TMDB/IMDb-only) fallback via synopsisNonCinema" in {
@@ -217,10 +191,8 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb           -> SourceData(synopsis = Some("Opis z TMDB."))
       )
     )
-    thePoint {
-      record.synopsis           shouldBe Some("Dłuższy wrocławski opis kina, dłuższy niż TMDB.") // global incl. cinema
-      record.synopsisNonCinema  shouldBe Some("Opis z TMDB.")                                     // cinema excluded
-    }
+    record.synopsis           shouldBe Some("Dłuższy wrocławski opis kina, dłuższy niż TMDB.") // global incl. cinema
+    record.synopsisNonCinema  shouldBe Some("Opis z TMDB.")                                     // cinema excluded
   }
 
   /** A film Cinema City describes chain-wide and screens in Poznań alone, TMDB's blurb shorter than the chain's. */
@@ -237,10 +209,8 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
   // it only where a Cinema City venue is actually screening the film.
   it should "admit the Cinema City chain blurb only in cities its venues screen in" in {
     val record = chainBlurbInPoznan
-    thePoint {
-      record.synopsisForCity(Poznan)  shouldBe Some("Opis z sieci Cinema City.") // CC venue here → chain applies
-      record.synopsisForCity(Wroclaw) shouldBe Some("Krótki TMDB.")              // no CC venue here → chain excluded
-    }
+    record.synopsisForCity(Poznan)  shouldBe Some("Opis z sieci Cinema City.") // CC venue here → chain applies
+    record.synopsisForCity(Wroclaw) shouldBe Some("Krótki TMDB.")              // no CC venue here → chain excluded
   }
 
   // Cineworld UK files its detail the same way, into `CineworldChain` (`CineworldClient.detailTarget`),
@@ -255,20 +225,16 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb           -> SourceData(synopsis = Some("TMDB's short one."))
       )
     )
-    thePoint {
-      record.synopsisForCity(leeds)  shouldBe Some("The Cineworld chain's own, longer synopsis of the film.")
-      record.synopsisForCity(London) shouldBe Some("TMDB's short one.") // no Cineworld here screens it
-      record.synopsesForCities(Seq(leeds, London)) shouldBe
-        Seq(leeds -> record.synopsisForCity(leeds), London -> record.synopsisForCity(London))
-    }
+    record.synopsisForCity(leeds)  shouldBe Some("The Cineworld chain's own, longer synopsis of the film.")
+    record.synopsisForCity(London) shouldBe Some("TMDB's short one.") // no Cineworld here screens it
+    record.synopsesForCities(Seq(leeds, London)) shouldBe
+      Seq(leeds -> record.synopsisForCity(leeds), London -> record.synopsisForCity(London))
   }
 
   it should "count as a chain's venue only one of the chain's own country" in {
-    thePoint {
-      CinemaNetworks.detailVenues(CinemaCityChain).map(City.forCinema(_).map(_.country)) shouldBe Set(Some(Country.Poland))
-      CinemaNetworks.detailVenues(CineworldChain).map(City.forCinema(_).map(_.country)) shouldBe Set(Some(Country.UnitedKingdom))
-      CinemaNetworks.detailVenues(CineworldChain) should contain (UkRoster("CineworldLeeds"))
-    }
+    CinemaNetworks.detailVenues(CinemaCityChain).map(City.forCinema(_).map(_.country)) shouldBe Set(Some(Country.Poland))
+    CinemaNetworks.detailVenues(CineworldChain).map(City.forCinema(_).map(_.country)) shouldBe Set(Some(Country.UnitedKingdom))
+    CinemaNetworks.detailVenues(CineworldChain) should contain (UkRoster("CineworldLeeds"))
   }
 
   // The read model asks for every city a film plays in at once (a US wide release: hundreds), so
@@ -286,10 +252,8 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
       retainedSynopses = Map[Source, String](Imdb -> "Retained IMDb blurb, longer than TMDB's.")
     )
     val cities = City.all.filter(_.country == Country.Poland)
-    thePoint {
-      cities.size should be > 3
-      record.synopsesForCities(cities) shouldBe cities.map(city => city -> record.synopsisForCity(city))
-    }
+    cities.size should be > 3
+    record.synopsesForCities(cities) shouldBe cities.map(city => city -> record.synopsisForCity(city))
   }
 
   // A synopsis must NEVER reach a city it does not belong to — the batch shares one pick between
@@ -300,21 +264,19 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
     val random = new scala.util.Random(11)
     val cities = City.all.filter(_.country == Country.Poland)
     val venues = cities.flatMap(_.cinemas).distinct.filter(v => CinemaNetworks.detailVenues.get(v).isEmpty)
-    thePoint {
-      (1 to 40).foreach { round =>
-        val blurbs = random.shuffle(venues).take(1 + random.nextInt(8)).zipWithIndex.map { case (v, i) =>
-          v -> s"Opis kina #$i# w rundzie $round, ${"długi " * random.nextInt(40)}." }
-        val record = MovieRecord(data =
-          blurbs.map { case (v, text) => (v: Source) -> SourceData(synopsis = Some(text)) }.toMap ++
-            Option.when(random.nextBoolean())((Tmdb: Source) -> SourceData(synopsis = Some("Opis z TMDB."))).toMap)
-        val batch = record.synopsesForCities(cities)
-        batch shouldBe cities.map(city => city -> record.synopsisForCity(city))
-        batch.foreach { case (city, picked) =>
-          picked.foreach { text =>
-            val venue = "#(\\d+)#".r.findFirstMatchIn(text).map(m => blurbs(m.group(1).toInt)._1)
-            withClue(s"round $round, ${city.slug} got '${text.take(40)}': ") {
-              (text == "Opis z TMDB." || venue.exists(city.cinemaSet.contains)) shouldBe true
-            }
+    (1 to 40).foreach { round =>
+      val blurbs = random.shuffle(venues).take(1 + random.nextInt(8)).zipWithIndex.map { case (v, i) =>
+        v -> s"Opis kina #$i# w rundzie $round, ${"długi " * random.nextInt(40)}." }
+      val record = MovieRecord(data =
+        blurbs.map { case (v, text) => (v: Source) -> SourceData(synopsis = Some(text)) }.toMap ++
+          Option.when(random.nextBoolean())((Tmdb: Source) -> SourceData(synopsis = Some("Opis z TMDB."))).toMap)
+      val batch = record.synopsesForCities(cities)
+      batch shouldBe cities.map(city => city -> record.synopsisForCity(city))
+      batch.foreach { case (city, picked) =>
+        picked.foreach { text =>
+          val venue = "#(\\d+)#".r.findFirstMatchIn(text).map(m => blurbs(m.group(1).toInt)._1)
+          withClue(s"round $round, ${city.slug} got '${text.take(40)}': ") {
+            (text == "Opis z TMDB." || venue.exists(city.cinemaSet.contains)) shouldBe true
           }
         }
       }
@@ -339,11 +301,9 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         CinemaShowing(KinoKosmos, "franceshateleskop") -> SourceData(synopsis = Some(katowice))
       )
     )
-    thePoint {
-      record.synopsis                  shouldBe Some(katowice) // global still picks the longest
-      record.synopsisForCity(Poznan)   shouldBe Some(poznan)   // …but Poznań sees its own
-      record.synopsisForCity(Katowice) shouldBe Some(katowice)
-    }
+    record.synopsis                  shouldBe Some(katowice) // global still picks the longest
+    record.synopsisForCity(Poznan)   shouldBe Some(poznan)   // …but Poznań sees its own
+    record.synopsisForCity(Katowice) shouldBe Some(katowice)
   }
 
   it should "fall back to TMDB in a city whose per-title slots carry no blurb" in {
@@ -354,9 +314,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb                                          -> SourceData(synopsis = Some("Opis z TMDB."))
       )
     )
-    thePoint {
-      record.synopsisForCity(Poznan) shouldBe Some("Opis z TMDB.")
-    }
+    record.synopsisForCity(Poznan) shouldBe Some("Opis z TMDB.")
   }
 
   it should "exclude a per-title cinema slot from synopsisNonCinema" in {
@@ -366,9 +324,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb                                          -> SourceData(synopsis = Some("Opis z TMDB."))
       )
     )
-    thePoint {
-      record.synopsisNonCinema shouldBe Some("Opis z TMDB.")
-    }
+    record.synopsisNonCinema shouldBe Some("Opis z TMDB.")
   }
 
   it should "count a per-title cinema slot as the cinema reference in synopsisCinema" in {
@@ -378,9 +334,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb                                          -> SourceData(synopsis = Some("Opis z TMDB."))
       )
     )
-    thePoint {
-      record.synopsisCinema shouldBe Some("Opis kina.")
-    }
+    record.synopsisCinema shouldBe Some("Opis kina.")
   }
 
   it should "admit a per-title Cinema City chain blurb only in cities its venues screen in" in {
@@ -391,10 +345,8 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
         Tmdb                                        -> SourceData(synopsis = Some("Krótki TMDB."))
       )
     )
-    thePoint {
-      record.synopsisForCity(Poznan)  shouldBe Some("Opis z sieci Cinema City.")
-      record.synopsisForCity(Wroclaw) shouldBe Some("Krótki TMDB.")
-    }
+    record.synopsisForCity(Poznan)  shouldBe Some("Opis z sieci Cinema City.")
+    record.synopsisForCity(Wroclaw) shouldBe Some("Krótki TMDB.")
   }
 
   // ── Wrong-language cinema blurb must not win on length alone ──────────────
@@ -469,9 +421,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
     // Below TextLanguage's MinHits threshold either way — no confident mismatch,
     // so length still decides, exactly as before this check existed.
     val record = chainBlurbInPoznan
-    thePoint {
-      record.synopsisForCity(Poznan) shouldBe Some("Opis z sieci Cinema City.")
-    }
+    record.synopsisForCity(Poznan) shouldBe Some("Opis z sieci Cinema City.")
   }
 
   it should "not apply a language check to the global synopsis (no city in scope)" in {
@@ -484,9 +434,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
     )
     // `synopsis` has no city, so it keeps the untouched paragraph-then-longest
     // order — the (longer) English cinema blurb still wins.
-    thePoint {
-      record.synopsis shouldBe Some(english)
-    }
+    record.synopsis shouldBe Some(english)
   }
 
   /** THE CHAIN BRANCH MUST NOT REBUILD THE SLOT MAP, once per city, on a record

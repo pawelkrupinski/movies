@@ -43,16 +43,14 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
       e.setMDCPropertyMap(java.util.Map.of("projection_id", "2026-10-13T21:24:50.290Z"))
       e
     }
-    thePoint {
-      json("message") shouldBe JsString("identity take change: lost Kino \"Muza\" | Lalka\tnew")
-      json("level") shouldBe JsString("INFO")
-      json("logger") shouldBe JsString("services.identityprojection.IdentityProjection")
-      json("kind") shouldBe JsString("lost")
-      json("tmdb_before") shouldBe JsNumber(501)
-      json("confidence") shouldBe JsNumber(0.875)
-      json("projection_id") shouldBe JsString("2026-10-13T21:24:50.290Z")
-      json("build") shouldBe JsString("0e41a4812")
-    }
+    json("message") shouldBe JsString("identity take change: lost Kino \"Muza\" | Lalka\tnew")
+    json("level") shouldBe JsString("INFO")
+    json("logger") shouldBe JsString("services.identityprojection.IdentityProjection")
+    json("kind") shouldBe JsString("lost")
+    json("tmdb_before") shouldBe JsNumber(501)
+    json("confidence") shouldBe JsNumber(0.875)
+    json("projection_id") shouldBe JsString("2026-10-13T21:24:50.290Z")
+    json("build") shouldBe JsString("0e41a4812")
   }
 
   it should "keep a thrown exception in ONE line, its stack trace a field of its own AND in the message" in {
@@ -85,17 +83,13 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
       e.addKeyValuePair(new KeyValuePair("level", "ERROR"))
       e
     }
-    thePoint {
-      json("message") shouldBe JsString("the text")
-      json("level") shouldBe JsString("INFO")
-    }
+    json("message") shouldBe JsString("the text")
+    json("level") shouldBe JsString("INFO")
   }
 
   it should "escape control characters and keep non-ASCII text as it is" in {
     val json = encoded() { context => event(context, "Łódź \u0001 \\ end") }
-    thePoint {
-      json("message") shouldBe JsString("Łódź \u0001 \\ end")
-    }
+    json("message") shouldBe JsString("Łódź \u0001 \\ end")
   }
 
   it should "leave out a pair whose value is null" in {
@@ -104,9 +98,7 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
       e.addKeyValuePair(new KeyValuePair("runner_up", null))
       e
     }
-    thePoint {
-      json.keys should not contain "runner_up"
-    }
+    json.keys should not contain "runner_up"
   }
 
   it should "write the line's own fields, then the context's, the MDC's and the pairs', leaving out logback's own context properties" in {
@@ -117,8 +109,6 @@ class JsonLineEncoderSpec extends AnyFlatSpec with Matchers {
       e.addKeyValuePair(new KeyValuePair("kind", "lost"))
       e
     }
-    thePoint {
-      json.fields.map(_._1) shouldBe Seq("level", "logger", "thread", "message", "build", "projection_id", "kind", "stack_trace")
-    }
+    json.fields.map(_._1) shouldBe Seq("level", "logger", "thread", "message", "build", "projection_id", "kind", "stack_trace")
   }
 }

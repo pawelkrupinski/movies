@@ -82,9 +82,7 @@ class GoneVenueAlertingArchiveSpec extends AnyFlatSpec with Matchers {
   it should "page only once per failing spell" in {
     val h = new Harness
     (1 to 6).foreach(_ => h.failRun())
-    thePoint {
-      h.pages should have size 1
-    }
+    h.pages should have size 1
   }
 
   // Retries of the third run keep the count AT three; paging on "is three" paged
@@ -93,9 +91,7 @@ class GoneVenueAlertingArchiveSpec extends AnyFlatSpec with Matchers {
     val h = new Harness
     (1 to 3).foreach(_ => h.failRun())
     h.retry(); h.retry()
-    thePoint {
-      h.pages should have size 1
-    }
+    h.pages should have size 1
   }
 
   it should "page again for a new spell after the venue answered in between" in {
@@ -103,17 +99,13 @@ class GoneVenueAlertingArchiveSpec extends AnyFlatSpec with Matchers {
     (1 to 3).foreach(_ => h.failRun())
     h.emptyRun()
     (1 to 3).foreach(_ => h.failRun())
-    thePoint {
-      h.pages should have size 2
-    }
+    h.pages should have size 2
   }
 
   it should "stay quiet for a venue whose fallback already pages for it" in {
     val h = new Harness(withFallback = Set(KinoMuza))
     (1 to 3).foreach(_ => h.failRun())
-    thePoint {
-      h.pages shouldBe empty
-    }
+    h.pages shouldBe empty
   }
 
   // An aggregator outage fails every venue it lists at once, and 1,515 German pages
@@ -122,9 +114,7 @@ class GoneVenueAlertingArchiveSpec extends AnyFlatSpec with Matchers {
   it should "stay quiet for failures that do not say the page is gone" in {
     val h = new Harness
     (1 to 3).foreach(_ => h.failRun(error = "HttpStatusException: HTTP 503 for GET https://x/"))
-    thePoint {
-      h.pages shouldBe empty
-    }
+    h.pages shouldBe empty
   }
 
   it should "count each venue's runs on their own" in {
@@ -146,30 +136,24 @@ class GoneVenueAlertingArchiveSpec extends AnyFlatSpec with Matchers {
     val archive    = new GoneVenueAlertingArchive(underlying, pagedElsewhere = Set.empty, sendAlert = _ => ())
     archive.record(ScrapeAttempt(KinoMuza, Cinema.cityOf(KinoMuza), Start, listingComplete = true, films = Seq.empty,
       emptyListing = models.EmptyListing.NoScheduleListed))
-    thePoint {
-      underlying.find(KinoMuza).flatMap(_.lastBarren).map(_.noScheduleListed) shouldBe Some(true)
-      underlying.contentStamps().get(KinoMuza.displayName).map(_.noScheduleListed) shouldBe Some(true)
-    }
+    underlying.find(KinoMuza).flatMap(_.lastBarren).map(_.noScheduleListed) shouldBe Some(true)
+    underlying.contentStamps().get(KinoMuza.displayName).map(_.noScheduleListed) shouldBe Some(true)
   }
 
   "The page decision" should "watch only a failed attempt of a venue no other alert pages, and see a run already paged" in {
     val failed = models.BarrenAttempt(Start, models.ScrapeOutcome.Failed, Some(Gone), failedRuns = Some(3))
-    thePoint {
-      GoneVenueAlertingArchive.watched(KinoMuza, failed, pagedElsewhere = Set.empty) shouldBe true
-      GoneVenueAlertingArchive.watched(KinoMuza, failed, pagedElsewhere = Set(KinoMuza.displayName)) shouldBe false
-      GoneVenueAlertingArchive.watched(KinoMuza, failed.copy(outcome = models.ScrapeOutcome.Empty), Set.empty) shouldBe false
-      GoneVenueAlertingArchive.alreadyPaged(KinoMuza, Some(failed)) shouldBe true
-      GoneVenueAlertingArchive.alreadyPaged(KinoMuza, Some(failed.copy(failedRuns = Some(2)))) shouldBe false
-      GoneVenueAlertingArchive.alreadyPaged(KinoMuza, None) shouldBe false
-    }
+    GoneVenueAlertingArchive.watched(KinoMuza, failed, pagedElsewhere = Set.empty) shouldBe true
+    GoneVenueAlertingArchive.watched(KinoMuza, failed, pagedElsewhere = Set(KinoMuza.displayName)) shouldBe false
+    GoneVenueAlertingArchive.watched(KinoMuza, failed.copy(outcome = models.ScrapeOutcome.Empty), Set.empty) shouldBe false
+    GoneVenueAlertingArchive.alreadyPaged(KinoMuza, Some(failed)) shouldBe true
+    GoneVenueAlertingArchive.alreadyPaged(KinoMuza, Some(failed.copy(failedRuns = Some(2)))) shouldBe false
+    GoneVenueAlertingArchive.alreadyPaged(KinoMuza, None) shouldBe false
   }
 
   it should "owe the page only to a watched attempt the one before did not page, reading `before` only when watched" in {
     val failed = models.BarrenAttempt(Start, models.ScrapeOutcome.Failed, Some(Gone), failedRuns = Some(3))
-    thePoint {
-      GoneVenueAlertingArchive.owesPage(KinoMuza, failed, Set.empty, Some(failed.copy(failedRuns = Some(2)))) shouldBe true
-      GoneVenueAlertingArchive.owesPage(KinoMuza, failed, Set.empty, Some(failed)) shouldBe false
-      GoneVenueAlertingArchive.owesPage(KinoMuza, failed, Set(KinoMuza.displayName), fail("read for an unwatched attempt")) shouldBe false
-    }
+    GoneVenueAlertingArchive.owesPage(KinoMuza, failed, Set.empty, Some(failed.copy(failedRuns = Some(2)))) shouldBe true
+    GoneVenueAlertingArchive.owesPage(KinoMuza, failed, Set.empty, Some(failed)) shouldBe false
+    GoneVenueAlertingArchive.owesPage(KinoMuza, failed, Set(KinoMuza.displayName), fail("read for an unwatched attempt")) shouldBe false
   }
 }

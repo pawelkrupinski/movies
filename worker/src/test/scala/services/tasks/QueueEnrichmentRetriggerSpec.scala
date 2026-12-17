@@ -38,9 +38,7 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
   "QueueEnrichmentRetrigger" should "enqueue exactly the tasks for the given kinds — one per case" in {
     val (queue, _, trigger) = fixture
     trigger.retrigger(filmKey, resolved, Set(RetriggerKind.ImdbRating, RetriggerKind.FilmwebRating), _root_.tools.SpecClock.Pinned.instant())
-    thePoint {
-      drain(queue).map(_.taskType).toSet shouldBe Set(TaskType.ImdbRating, TaskType.FilmwebRating)
-    }
+    drain(queue).map(_.taskType).toSet shouldBe Set(TaskType.ImdbRating, TaskType.FilmwebRating)
   }
 
   it should "DROP a FilmwebRating retrigger in a non-Filmweb country (UK) — no handler-less task" in {
@@ -51,18 +49,14 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
     val (queue, _, trigger) = fixtureFor(Country.UnitedKingdom)
     trigger.retrigger(filmKey, resolved,
       Set(RetriggerKind.ImdbRating, RetriggerKind.FilmwebRating, RetriggerKind.RtRating, RetriggerKind.McRating), _root_.tools.SpecClock.Pinned.instant())
-    thePoint {
-      drain(queue).map(_.taskType).toSet shouldBe
-        Set(TaskType.ImdbRating, TaskType.RtRating, TaskType.McRating) // FilmwebRating dropped
-    }
+    drain(queue).map(_.taskType).toSet shouldBe
+      Set(TaskType.ImdbRating, TaskType.RtRating, TaskType.McRating) // FilmwebRating dropped
   }
 
   it should "KEEP a FilmwebRating retrigger in a Filmweb country (Poland)" in {
     val (queue, _, trigger) = fixtureFor(Country.Poland)
     trigger.retrigger(filmKey, resolved, Set(RetriggerKind.FilmwebRating), _root_.tools.SpecClock.Pinned.instant())
-    thePoint {
-      drain(queue).map(_.taskType) shouldBe Seq(TaskType.FilmwebRating)
-    }
+    drain(queue).map(_.taskType) shouldBe Seq(TaskType.FilmwebRating)
   }
 
   it should "INVALIDATE the tmdbId-keyed freshness stamp so the re-fetch isn't deduped away" in {
@@ -83,11 +77,9 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
     val (queue, _, trigger) = fixture
     trigger.retrigger(filmKey, resolved.copy(searchTitle = Some("Fatherland")), Set(RetriggerKind.ResolveImdbId), _root_.tools.SpecClock.Pinned.instant())
     val tasks = drain(queue)
-    thePoint {
-      tasks should have size 1
-      tasks.head.taskType shouldBe TaskType.ResolveImdbId
-      EnrichTaskKeys.searchTitleOf(tasks.head.payload) shouldBe Some("Fatherland")
-    }
+    tasks should have size 1
+    tasks.head.taskType shouldBe TaskType.ResolveImdbId
+    EnrichTaskKeys.searchTitleOf(tasks.head.payload) shouldBe Some("Fatherland")
   }
 
   "RetriggerEnqueuer.jobOf" should "clear a rating's own dedup stamp, and none for the IMDb-id resolve, the one job reading the search title" in {
@@ -103,11 +95,9 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
   }
 
   "QueueEnrichmentRetrigger.notes" should "say what was dropped, then what was enqueued, and nothing for an empty side" in {
-    thePoint {
-      QueueEnrichmentRetrigger.notes(filmKey, Set(RetriggerKind.ImdbRating), Set(RetriggerKind.FilmwebRating)) shouldBe Seq(
-        "Dropping FilmwebRating retrigger for 'Ojczyzna' — source not enabled in this country",
-        "Merge retrigger for 'Ojczyzna' (2026): ImdbRating")
-      QueueEnrichmentRetrigger.notes(filmKey, Set.empty, Set.empty) shouldBe Nil
-    }
+    QueueEnrichmentRetrigger.notes(filmKey, Set(RetriggerKind.ImdbRating), Set(RetriggerKind.FilmwebRating)) shouldBe Seq(
+      "Dropping FilmwebRating retrigger for 'Ojczyzna' — source not enabled in this country",
+      "Merge retrigger for 'Ojczyzna' (2026): ImdbRating")
+    QueueEnrichmentRetrigger.notes(filmKey, Set.empty, Set.empty) shouldBe Nil
   }
 }

@@ -80,9 +80,7 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
       val history = new History(seed)
       Iterator.continually(history.step()).take(60).collectFirst { case Some(why) => s"seed $seed: $why" }
     }
-    thePoint {
-      failures shouldBe empty
-    }
+    failures shouldBe empty
   }
 
   "a pushed change" should "visit only the entries whose receipt names it, and leave every other checked" in {
@@ -196,9 +194,7 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
       val history = new SearchHistory(seed)
       Iterator.continually(history.step()).take(60).collectFirst { case Some(why) => s"seed $seed: $why" }
     }
-    thePoint {
-      failures shouldBe empty
-    }
+    failures shouldBe empty
   }
 
   they should "read again no receipt that names only another search: a search's filing is its own" in {
@@ -212,11 +208,9 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
     history.values("root:0") += 1
     history.fileDocument("root:0")
     val reread = mutable.ArrayBuffer.empty[Dependency]
-    thePoint {
-      Seq("names-a", "names-b").map(history.memo.clean(_, 0L, history.version, history.filedSince, (read, _) => { reread += read; false })) shouldBe
-        Seq(false, true)
-      reread.toSeq shouldBe Seq(history.search(a))
-      history.filedSince(at) shouldBe Some(Set(Dependency.searchId(a)))
-    }
+    Seq("names-a", "names-b").map(history.memo.clean(_, 0L, history.version, history.filedSince, (read, _) => { reread += read; false })) shouldBe
+      Seq(false, true)
+    reread.toSeq shouldBe Seq(history.search(a))
+    history.filedSince(at) shouldBe Some(Set(Dependency.searchId(a)))
   }
 }

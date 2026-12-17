@@ -16,33 +16,27 @@ class SourceReliabilitySpec extends AnyFlatSpec with Matchers {
   private val own = listing(KinoMuza, "To The Bone", year = Some(2014), director = Some("Erin Li"))
 
   "Every source" should "say how far each fact it states is trusted, and why" in {
-    thePoint {
-      (SourceReliability.Venue +: SourceReliability.Others).foreach { source =>
-        Fact.values.foreach(fact => withClue(s"${source.name} ${fact}") { source.rules(fact).why should not be empty })
-      }
-      Fact.values.foreach(SourceReliability.Venue.trust(_) shouldBe Trust.Decide)
+    (SourceReliability.Venue +: SourceReliability.Others).foreach { source =>
+      Fact.values.foreach(fact => withClue(s"${source.name} ${fact}") { source.rules(fact).why should not be empty })
     }
+    Fact.values.foreach(SourceReliability.Venue.trust(_) shouldBe Trust.Decide)
   }
 
   it should "let no feed decide a film: its link and the facts it copies only support one, its poster and text are none" in {
-    thePoint {
-      SourceReliability.Others.foreach { source =>
-        withClue(source.name) {
-          Seq(Fact.Year, Fact.Directors, Fact.Runtime, Fact.OriginalTitle).map(source.trust) should contain only Trust.Support
-          Seq(Trust.Support, Trust.StandsUnlessContradicted) should contain (source.trust(Fact.Link))
-          Seq(Fact.Poster, Fact.Names).map(source.trust) should contain only Trust.Ignore
-        }
+    SourceReliability.Others.foreach { source =>
+      withClue(source.name) {
+        Seq(Fact.Year, Fact.Directors, Fact.Runtime, Fact.OriginalTitle).map(source.trust) should contain only Trust.Support
+        Seq(Trust.Support, Trust.StandsUnlessContradicted) should contain (source.trust(Fact.Link))
+        Seq(Fact.Poster, Fact.Names).map(source.trust) should contain only Trust.Ignore
       }
     }
   }
 
   it should "let only the Indy venues' link stand unless the venue's own facts contradict it, and no feed's link decide alone" in {
-    thePoint {
-      SourceReliability.Others.filter(_.trust(Fact.Link) == Trust.StandsUnlessContradicted) shouldBe Seq(SourceReliability.Indy)
-      SourceReliability.linkStandsUnlessContradicted(CatalogueId(CatalogueSources.Indy, "771")) shouldBe true
-      SourceReliability.linkStandsUnlessContradicted(CatalogueId(CatalogueSources.Cineamo, "9695m")) shouldBe false
-      SourceReliability.linkDecides(CatalogueId(CatalogueSources.Indy, "771")) shouldBe false
-    }
+    SourceReliability.Others.filter(_.trust(Fact.Link) == Trust.StandsUnlessContradicted) shouldBe Seq(SourceReliability.Indy)
+    SourceReliability.linkStandsUnlessContradicted(CatalogueId(CatalogueSources.Indy, "771")) shouldBe true
+    SourceReliability.linkStandsUnlessContradicted(CatalogueId(CatalogueSources.Cineamo, "9695m")) shouldBe false
+    SourceReliability.linkDecides(CatalogueId(CatalogueSources.Indy, "771")) shouldBe false
   }
 
   "A listing's facts" should "be the source's that linked it — by its id, its page, or a listings site's entry read" in {

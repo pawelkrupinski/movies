@@ -101,10 +101,8 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     val key     = ScrapeFreshnessPolicy.scrapeKey(Multikino)
     (1 to 3).foreach(_ => failing.failed(key, clock.instant(), Some(scala.util.Try(proxyDown()).failed.get)))
 
-    thePoint {
-      failing.parkedByCause shouldBe Map(ProxyParking.Cause.ResidentialProxyDown -> 0, ProxyParking.Cause.OwnFailures -> 1)
-      failing.releaseRecoveredProxy() shouldBe 0
-    }
+    failing.parkedByCause shouldBe Map(ProxyParking.Cause.ResidentialProxyDown -> 0, ProxyParking.Cause.OwnFailures -> 1)
+    failing.releaseRecoveredProxy() shouldBe 0
   }
 
   "the recovery check" should "not probe at all while nothing is parked on the proxy" in {
@@ -112,9 +110,7 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     val rig   = new Rig(clock, proxied = Nil, own = Seq(KinoMuza))
     (1 to 4).foreach { _ => rig.round(); clock.advanceSeconds(60) }
     (1 to 10).foreach(_ => rig.policy.releaseRecoveredProxy())
-    thePoint {
-      rig.probe.asked.get shouldBe 0
-    }
+    rig.probe.asked.get shouldBe 0
   }
 
   "parking" should "ask the probe at most once per interval, however many venues fail inside it" in {
@@ -135,24 +131,20 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     val wrapped   = new RuntimeException("Cineworld scrape failed", composite)
     val retried   = new RuntimeException("gave up after 3 attempts")
     retried.addSuppressed(wrapped)
-    thePoint {
-      AllBackendsFailedException.legFailed(retried, ProxyChain.ProxyLeg) shouldBe true
-      AllBackendsFailedException.legFailed(new RuntimeException("parse error"), ProxyChain.ProxyLeg) shouldBe false
-      AllBackendsFailedException.legFailed(new AllBackendsFailedException("x", Seq("zyte", "direct")), ProxyChain.ProxyLeg) shouldBe false
-    }
+    AllBackendsFailedException.legFailed(retried, ProxyChain.ProxyLeg) shouldBe true
+    AllBackendsFailedException.legFailed(new RuntimeException("parse error"), ProxyChain.ProxyLeg) shouldBe false
+    AllBackendsFailedException.legFailed(new AllBackendsFailedException("x", Seq("zyte", "direct")), ProxyChain.ProxyLeg) shouldBe false
   }
 
   "the probe's verdict" should "be reused while younger than its age, and warn only when a probe turns it" in {
     val at = java.time.Instant.parse("2026-11-30T12:00:00Z")
-    thePoint {
-      ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(60)) shouldBe true
-      ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(301)) shouldBe false
-      ProxyParking.fresh(Some(true -> at), scala.concurrent.duration.Duration.Zero, at) shouldBe false
-      ProxyParking.fresh(None, 5.minutes, at) shouldBe false
-      ProxyParking.changed(Some(true -> at), passes = true) shouldBe None
-      ProxyParking.changed(Some(true -> at), passes = false) shouldBe Some("residential proxy probe: FAILS (was passing)")
-      ProxyParking.changed(None, passes = true) shouldBe Some("residential proxy probe: PASSES (was unknown)")
-    }
+    ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(60)) shouldBe true
+    ProxyParking.fresh(Some(true -> at), 5.minutes, at.plusSeconds(301)) shouldBe false
+    ProxyParking.fresh(Some(true -> at), scala.concurrent.duration.Duration.Zero, at) shouldBe false
+    ProxyParking.fresh(None, 5.minutes, at) shouldBe false
+    ProxyParking.changed(Some(true -> at), passes = true) shouldBe None
+    ProxyParking.changed(Some(true -> at), passes = false) shouldBe Some("residential proxy probe: FAILS (was passing)")
+    ProxyParking.changed(None, passes = true) shouldBe Some("residential proxy probe: PASSES (was unknown)")
   }
 
   "a stale verdict" should "be refreshed by ONE probe: a venue failing meanwhile is answered from the last verdict" in {

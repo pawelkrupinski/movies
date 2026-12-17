@@ -44,12 +44,10 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
   "A family's verdict" should "be handed back, read as a fresh resolve reads it, while every answer it read reads alike" in {
     val kept = verdicts
     val fresh = afresh(bare, held)
-    thePoint {
-      fresh._1.answered.flatMap(_.pick).map(_.id) shouldBe Some("tt16315948")
-      through(kept, bare, held) shouldBe fresh
-      through(kept, bare, held) shouldBe fresh
-      (kept.resolved, kept.handedBack) shouldBe ((1L, 1L))
-    }
+    fresh._1.answered.flatMap(_.pick).map(_.id) shouldBe Some("tt16315948")
+    through(kept, bare, held) shouldBe fresh
+    through(kept, bare, held) shouldBe fresh
+    (kept.resolved, kept.handedBack) shouldBe ((1L, 1L))
   }
 
   it should "be resolved again once an answer it read is filed — an answer filed where none was too" in {
@@ -80,10 +78,8 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     val kept  = verdicts
     through(kept, bare, held)
     val moved = bare.map(_.copy(year = Some(1932)))
-    thePoint {
-      through(kept, moved, held) shouldBe afresh(moved, held)
-      (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
-    }
+    through(kept, moved, held) shouldBe afresh(moved, held)
+    (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
   }
 
   // The input gate reads many listings' questions, each a verdict resolve: the replay reads them side by side
@@ -91,20 +87,16 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
   it should "resolve verdicts over other listings at once, each as a fresh resolve reads it" in {
     val kept  = verdicts
     val other = Seq(listing(KinoMuza, "Nosferatu", year = Some(1922)))
-    thePoint {
-      atOnce(kept, Seq(bare, other)) shouldBe Seq(afresh(bare, held), afresh(other, held))
-      kept.resolved shouldBe 2L
-    }
+    atOnce(kept, Seq(bare, other)) shouldBe Seq(afresh(bare, held), afresh(other, held))
+    kept.resolved shouldBe 2L
   }
 
   it should "check kept verdicts over other listings at once, each handed back as a fresh resolve reads it" in {
     val kept  = verdicts
     val other = Seq(listing(KinoMuza, "Nosferatu", year = Some(1922)))
     Seq(bare, other).foreach(through(kept, _, held))
-    thePoint {
-      atOnce(kept, Seq(bare, other)) shouldBe Seq(afresh(bare, held), afresh(other, held))
-      (kept.resolved, kept.handedBack) shouldBe ((2L, 2L))
-    }
+    atOnce(kept, Seq(bare, other)) shouldBe Seq(afresh(bare, held), afresh(other, held))
+    (kept.resolved, kept.handedBack) shouldBe ((2L, 2L))
   }
 
   /** `kept`'s verdicts over each of `clusters`, each on a thread of its own whose first answer read -- a resolve's or a
@@ -124,10 +116,8 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     val kept = verdicts
     through(kept, bare, held)
     (0 to FamilyVerdicts.KeptApplies).foreach(_ => kept.applied())
-    thePoint {
-      through(kept, bare, held) shouldBe afresh(bare, held)
-      (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
-    }
+    through(kept, bare, held) shouldBe afresh(bare, held)
+    (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
   }
 
   "A family's resolve" should "be decided over the answers it holds, each of its candidate rounds read whole, each answer once" in {
@@ -138,12 +128,10 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
       try identification.decided(bare, new FamilyResolveKeys.Held(held.family, now))
       catch { case unheld: HeldAnswers.Unheld => rounds += unheld.keys; throw unheld }
     }
-    thePoint {
-      verdict shouldBe identification.verdict(bare, FamilyResolveKeys.Source(held, NoFilmLookups))
-      verdict.answered.flatMap(_.pick).map(_.id) shouldBe Some("tt16315948")
-      rounds.map(_.map(_.getClass.getSimpleName).distinct).toSeq shouldBe Seq(Seq("HasPage"), Seq("Titled"), Seq("Record"))
-      read.toSeq shouldBe rounds.flatten.toSeq
-      holding.keySet shouldBe read.toSet
-    }
+    verdict shouldBe identification.verdict(bare, FamilyResolveKeys.Source(held, NoFilmLookups))
+    verdict.answered.flatMap(_.pick).map(_.id) shouldBe Some("tt16315948")
+    rounds.map(_.map(_.getClass.getSimpleName).distinct).toSeq shouldBe Seq(Seq("HasPage"), Seq("Titled"), Seq("Record"))
+    read.toSeq shouldBe rounds.flatten.toSeq
+    holding.keySet shouldBe read.toSet
   }
 }

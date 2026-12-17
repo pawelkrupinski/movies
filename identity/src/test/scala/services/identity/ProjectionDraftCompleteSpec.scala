@@ -9,7 +9,6 @@ import services.movies.SingleCountryNormalizer
 import tools.SpecClock.given
 import java.time.LocalDateTime
 import services.identity.measures.Resolution
-import tools.ThePoint.thePoint
 
 class ProjectionDraftCompleteSpec extends AnyFlatSpec with Matchers {
 
@@ -43,9 +42,7 @@ class ProjectionDraftCompleteSpec extends AnyFlatSpec with Matchers {
     val Seq(completed) = draft.complete(Seq(film), _ => None, ProjectionIndexing.index(Nil, Resolution.ofModel(Nil, 0, Map.empty), Nil, FilmIdCounters.empty,
       SingleCountryNormalizer.titleNormalizer), slotSource)
 
-    thePoint {
-      cinemas.map(c => completed.record.data(at(c))) shouldBe cinemas.map(_ => slot(20))
-      cast.reads shouldBe 0
-    }
+    cinemas.map(c => completed.record.data(at(c))) shouldBe cinemas.map(_ => slot(20))
+    cast.reads shouldBe 0
   }
 }

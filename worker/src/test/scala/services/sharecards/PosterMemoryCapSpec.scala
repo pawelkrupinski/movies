@@ -57,23 +57,19 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
   "A poster shrink" should "wait for another shrink on the same gate" in {
     val gate   = VipsPosterShrinker.newGate()
     val queued = Promise[Either[String, (Int, Int)]]()
-    thePoint {
-      whileShrinking(gate) {
-        queued.completeWith(shrinking(new VipsPosterShrinker(binary = None, gate = gate)))
-        within(queued.future, 500.millis) shouldBe None
-      }
-      // ... and run once that one lets the gate go.
-      within(queued.future, SpecTimeouts.Io) shouldBe Some(Right((420, 630)))
+    whileShrinking(gate) {
+      queued.completeWith(shrinking(new VipsPosterShrinker(binary = None, gate = gate)))
+      within(queued.future, 500.millis) shouldBe None
     }
+    // ... and run once that one lets the gate go.
+    within(queued.future, SpecTimeouts.Io) shouldBe Some(Right((420, 630)))
   }
 
   it should "not wait on a shrink behind another gate" in {
     // The held gate is let go only after this returns, so the wait is a deadline for a decode
     // that never queues — a shared gate would hold it the whole Io bound and fail.
-    thePoint {
-      whileShrinking(VipsPosterShrinker.newGate())(
-        within(shrinking(new VipsPosterShrinker(binary = None)), SpecTimeouts.Io) shouldBe Some(Right((420, 630))))
-    }
+    whileShrinking(VipsPosterShrinker.newGate())(
+      within(shrinking(new VipsPosterShrinker(binary = None)), SpecTimeouts.Io) shouldBe Some(Right((420, 630))))
   }
 
   "The JPEG header" should "say progressive, the dimensions and the coefficient buffer a decode will hold" in {
@@ -93,13 +89,11 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
     // Measured in the worker image under the 256 MB cap (2026-09-24): 2764×4096 4:4:4 (68 MB of
     // coefficients) and 3000×4500 4:4:4 (81 MB) fit; 3500×5250 4:4:4 (110 MB) needs 320 MB.
     val ordinary = JpegHeader.read(PosterMemoryCapSpec.jpegHeader(2764, 4096, progressive = true, sampling = Seq(0x11, 0x11, 0x11))).get
-    thePoint {
-      ordinary.coefficientBytes should be <= PosterPipeline.progressiveCoefficientBudget(PosterPipeline.DefaultDecodeMemoryCapMb)
-      JpegHeader.read(PosterMemoryCapSpec.jpegHeader(3000, 4500, progressive = true, sampling = Seq(0x11, 0x11, 0x11))).get
-        .coefficientBytes should be <= PosterPipeline.progressiveCoefficientBudget(PosterPipeline.DefaultDecodeMemoryCapMb)
-      JpegHeader.read(PosterMemoryCapSpec.jpegHeader(3500, 5250, progressive = true, sampling = Seq(0x11, 0x11, 0x11))).get
-        .coefficientBytes should be > PosterPipeline.progressiveCoefficientBudget(PosterPipeline.DefaultDecodeMemoryCapMb)
-    }
+    ordinary.coefficientBytes should be <= PosterPipeline.progressiveCoefficientBudget(PosterPipeline.DefaultDecodeMemoryCapMb)
+    JpegHeader.read(PosterMemoryCapSpec.jpegHeader(3000, 4500, progressive = true, sampling = Seq(0x11, 0x11, 0x11))).get
+      .coefficientBytes should be <= PosterPipeline.progressiveCoefficientBudget(PosterPipeline.DefaultDecodeMemoryCapMb)
+    JpegHeader.read(PosterMemoryCapSpec.jpegHeader(3500, 5250, progressive = true, sampling = Seq(0x11, 0x11, 0x11))).get
+      .coefficientBytes should be > PosterPipeline.progressiveCoefficientBudget(PosterPipeline.DefaultDecodeMemoryCapMb)
   }
 
   // The search path is handed in (the root's PATH), so where vips is looked for is the
@@ -109,19 +103,15 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
     val holding = tempDirectory("vips-")
     val binary  = Files.createFile(holding.resolve("vips"),
       PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwxr-xr-x")))
-    thePoint {
-      VipsPosterShrinker.locate(settings.ExecutableSearchPath(Seq(empty, holding))) shouldBe Some(VipsPosterShrinker.Binary(binary.toString))
-      VipsPosterShrinker.locate(settings.ExecutableSearchPath(Seq(empty))) shouldBe None
-      VipsPosterShrinker.locate(settings.ExecutableSearchPath(Nil)) shouldBe None
-    }
+    VipsPosterShrinker.locate(settings.ExecutableSearchPath(Seq(empty, holding))) shouldBe Some(VipsPosterShrinker.Binary(binary.toString))
+    VipsPosterShrinker.locate(settings.ExecutableSearchPath(Seq(empty))) shouldBe None
+    VipsPosterShrinker.locate(settings.ExecutableSearchPath(Nil)) shouldBe None
   }
 
   "A giant progressive JPEG" should "be routed away by its header, never decoded" in {
     val (bin, ran) = PosterMemoryCapSpec.fakeVips(exit = 0)
-    thePoint {
-      new VipsPosterShrinker(binary = Some(VipsPosterShrinker.Binary(bin))).coverSlot(PosterMemoryCapSpec.jpegHeader(8000, 12000, progressive = true)) shouldBe Left(PosterFailure.ProgressiveEstimate)
-      Files.exists(ran) shouldBe false
-    }
+    new VipsPosterShrinker(binary = Some(VipsPosterShrinker.Binary(bin))).coverSlot(PosterMemoryCapSpec.jpegHeader(8000, 12000, progressive = true)) shouldBe Left(PosterFailure.ProgressiveEstimate)
+    Files.exists(ran) shouldBe false
   }
 
   "A poster the whole chain refuses" should "degrade the card to no poster, counted as a failed fetch, trying smaller renditions first" in {
@@ -132,24 +122,20 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
     }
     val store = tempStore(tempDirectory)
     val posters = new ShareCardPosters(store, download, new VipsPosterShrinker(binary = None), ShareCardMetrics.noop, _root_.tools.SpecStopwatch.Frozen)
-    thePoint {
-      posters.load(CardId("f1"), Seq("https://m.media-amazon.com/images/M/abc@._V1_.jpg")) shouldBe None
-      tried.toSeq shouldBe Seq(
-        "https://m.media-amazon.com/images/M/abc@._V1_SX780.jpg",
-        "https://m.media-amazon.com/images/M/abc@._V1_SX500.jpg",
-        "https://m.media-amazon.com/images/M/abc@._V1_.jpg")
-    }
+    posters.load(CardId("f1"), Seq("https://m.media-amazon.com/images/M/abc@._V1_.jpg")) shouldBe None
+    tried.toSeq shouldBe Seq(
+      "https://m.media-amazon.com/images/M/abc@._V1_SX780.jpg",
+      "https://m.media-amazon.com/images/M/abc@._V1_SX500.jpg",
+      "https://m.media-amazon.com/images/M/abc@._V1_.jpg")
   }
 
   "Poster renditions" should "ask TMDB and IMDb's Amazon CDN for a card-sized copy before the original" in {
-    thePoint {
-      PosterRendition.candidates("https://image.tmdb.org/t/p/original/abc.jpg") shouldBe Seq(
-        "https://image.tmdb.org/t/p/w780/abc.jpg", "https://image.tmdb.org/t/p/w500/abc.jpg", "https://image.tmdb.org/t/p/original/abc.jpg")
-      PosterRendition.candidates("https://image.tmdb.org/t/p/w500/abc.jpg") shouldBe Seq("https://image.tmdb.org/t/p/w500/abc.jpg")
-      PosterRendition.candidates("https://m.media-amazon.com/images/M/abc@._V1_.jpg").head shouldBe
-        "https://m.media-amazon.com/images/M/abc@._V1_SX780.jpg"
-      PosterRendition.candidates("https://cdn.example/a.jpg") shouldBe Seq("https://cdn.example/a.jpg")
-    }
+    PosterRendition.candidates("https://image.tmdb.org/t/p/original/abc.jpg") shouldBe Seq(
+      "https://image.tmdb.org/t/p/w780/abc.jpg", "https://image.tmdb.org/t/p/w500/abc.jpg", "https://image.tmdb.org/t/p/original/abc.jpg")
+    PosterRendition.candidates("https://image.tmdb.org/t/p/w500/abc.jpg") shouldBe Seq("https://image.tmdb.org/t/p/w500/abc.jpg")
+    PosterRendition.candidates("https://m.media-amazon.com/images/M/abc@._V1_.jpg").head shouldBe
+      "https://m.media-amazon.com/images/M/abc@._V1_SX780.jpg"
+    PosterRendition.candidates("https://cdn.example/a.jpg") shouldBe Seq("https://cdn.example/a.jpg")
   }
 }
 

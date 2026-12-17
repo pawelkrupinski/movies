@@ -9,7 +9,6 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicLong
 import scala.concurrent.duration._
 import scala.jdk.CollectionConverters._
-import tools.ThePoint.thePoint
 
 /**
  * The fetching half of "every convergence build publishes the missing data it found": what a hermetic
@@ -67,9 +66,7 @@ class MissingFixtureFillSpec extends AnyFlatSpec with Matchers with ScratchDirec
     val file = tempDirectory("refused").resolve("refused.tsv")
     val flaky = MissingFixtures.Refetch("GET", "https://www.flicks.us/movie/flaky/")
     MissingFixtureFill.writeRefused(file, Seq("k-flaky" -> flaky, "k-other" -> gap("https://www.flicks.us/movie/other/")), Seq(flaky))
-    thePoint {
-      Files.readAllLines(file).asScala.toSeq shouldBe Seq("# 1 refused gap(s)", MissingFixtures.Refetch.line("k-flaky", flaky))
-    }
+    Files.readAllLines(file).asScala.toSeq shouldBe Seq("# 1 refused gap(s)", MissingFixtures.Refetch.line("k-flaky", flaky))
   }
 
   it should "never ask again what an earlier fill already holds" in withRoots { (held, out) =>
@@ -90,11 +87,9 @@ class MissingFixtureFillSpec extends AnyFlatSpec with Matchers with ScratchDirec
     val outcome = new MissingFixtureFill(_ => false, live, threads = 1, nanoTime = () => now.get)
       .fill((1 to 5).map(i => gap(s"https://www.flicks.us/movie/film-$i/")), 1.minute)
 
-    thePoint {
-      outcome.fetched shouldBe 2
-      outcome.unreached shouldBe 3
-      outcome.describe should include("3 left for the next leg")
-    }
+    outcome.fetched shouldBe 2
+    outcome.unreached shouldBe 3
+    outcome.describe should include("3 left for the next leg")
   }
 
   // Flicks is paced at 200 ms a request; listed first, it would hold every other host's pages behind it.
@@ -102,9 +97,7 @@ class MissingFixtureFillSpec extends AnyFlatSpec with Matchers with ScratchDirec
     val order = MissingFixtureFill.interleavedByHost(Seq(
       gap("https://www.flicks.us/movie/a/"), gap("https://www.flicks.us/movie/b/"), gap("https://www.flicks.us/movie/c/"),
       gap("https://drafthouse.com/x"), gap("https://drafthouse.com/y")))
-    thePoint {
-      order.map(g => Path.of(java.net.URI.create(g.url).getPath).getFileName.toString) shouldBe Seq("x", "a", "y", "b", "c")
-    }
+    order.map(g => Path.of(java.net.URI.create(g.url).getPath).getFileName.toString) shouldBe Seq("x", "a", "y", "b", "c")
   }
 
   // A TMDB gap is listed with its key masked: the fill signs it again with the key it holds, as the TMDB client does —
@@ -177,20 +170,16 @@ class MissingFixtureFillSpec extends AnyFlatSpec with Matchers with ScratchDirec
     val direct  = new Live(url => throw new HttpStatusException(if (url == refused) 403 else 404, "GET", url, None))
     val proxy   = new Live(url => s"proxied $url")
     val route   = MissingFixtureFill.route(direct, Some(proxy))
-    thePoint {
-      route.get(refused) shouldBe s"proxied $refused"
-      an [HttpStatusException] should be thrownBy route.get(gone)
-      proxy.asked.asScala.toSeq shouldBe Seq(refused)
-      MissingFixtureFill.route(direct, None) should be theSameInstanceAs direct
-    }
+    route.get(refused) shouldBe s"proxied $refused"
+    an [HttpStatusException] should be thrownBy route.get(gone)
+    proxy.asked.asScala.toSeq shouldBe Seq(refused)
+    MissingFixtureFill.route(direct, None) should be theSameInstanceAs direct
   }
 
   // The list is read from a file another job wrote: a body holding tabs and newlines survives the round trip.
   "a refetch line" should "carry a POST's body whole through the list" in {
     val gap = MissingFixtures.Refetch("POST", "https://caching.graphql.imdb.com/",
       Some(MissingFixtures.Refetch.Body("application/json", "{\n\t\"query\": \"x\"\n}")))
-    thePoint {
-      MissingFixtures.Refetch.parse(MissingFixtures.Refetch.line("key", gap)) shouldBe Some("key" -> gap)
-    }
+    MissingFixtures.Refetch.parse(MissingFixtures.Refetch.line("key", gap)) shouldBe Some("key" -> gap)
   }
 }

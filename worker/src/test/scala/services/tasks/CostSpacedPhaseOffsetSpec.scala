@@ -39,10 +39,8 @@ class CostSpacedPhaseOffsetSpec extends AnyFlatSpec with Matchers {
   "CostSpacedPhaseOffset" should "spread cost evenly across the period where hashed phases let heavy venues bunch" in {
     // Spaced by cost, a stretch holds its share of the load plus at most the one venue
     // straddling its edge — the tightest any schedule of whole venues can do.
-    thePoint {
-      peakFiveMinuteCost(HashedPhaseOffset) should be > meanFiveMinuteCost * 1.4
-      peakFiveMinuteCost(spaced(cost))      should be <= meanFiveMinuteCost + cost.values.max
-    }
+    peakFiveMinuteCost(HashedPhaseOffset) should be > meanFiveMinuteCost * 1.4
+    peakFiveMinuteCost(spaced(cost))      should be <= meanFiveMinuteCost + cost.values.max
   }
 
   // A thin venue re-scraped on half the period runs twice as often, so it loads the
@@ -51,17 +49,13 @@ class CostSpacedPhaseOffsetSpec extends AnyFlatSpec with Matchers {
     val thin = light.head
     val halfPeriod = spaced(cost, key => if (key == thin) period / 2 else period)
     val doubleCost = spaced(cost.updated(thin, cost(thin) * 2))
-    thePoint {
-      roster.foreach(key => halfPeriod.millis(key, period) shouldBe doubleCost.millis(key, period))
-    }
+    roster.foreach(key => halfPeriod.millis(key, period) shouldBe doubleCost.millis(key, period))
   }
 
   it should "place a key at the same fraction of whatever period it is asked about" in {
     val phases = spaced(cost)
     val key    = heavy(3)
-    thePoint {
-      phases.millis(key, 2 * period) shouldBe (2 * phases.millis(key, period) +- 1L)
-    }
+    phases.millis(key, 2 * period) shouldBe (2 * phases.millis(key, period) +- 1L)
   }
 
   // What each replan logs, so a replan that shifts a block of phases shows in the logs.
@@ -70,17 +64,13 @@ class CostSpacedPhaseOffsetSpec extends AnyFlatSpec with Matchers {
     val after  = Map("scrape|A" -> 0.1, "scrape|B" -> 0.45, "scrape|C" -> 0.05, "scrape|New" -> 0.3)
     // B moves 3 min earlier; C 6 min later across the wrap, not 54 min earlier; A doesn't
     // move and New had no planned phase to move from.
-    thePoint {
-      CostSpacedPhaseOffset.moves(before, after, _ => period) shouldBe CostSpacedPhaseOffset.Moves(earlier = 1, later = 1, maxMinutes = 6)
-      CostSpacedPhaseOffset.moves(Map.empty, after, _ => period) shouldBe CostSpacedPhaseOffset.Moves(0, 0, 0)
-    }
+    CostSpacedPhaseOffset.moves(before, after, _ => period) shouldBe CostSpacedPhaseOffset.Moves(earlier = 1, later = 1, maxMinutes = 6)
+    CostSpacedPhaseOffset.moves(Map.empty, after, _ => period) shouldBe CostSpacedPhaseOffset.Moves(0, 0, 0)
   }
 
   it should "fall back to the hashed phase for a key the plan doesn't know" in {
-    thePoint {
-      spaced(cost).millis("scrape|Opened Today", period) shouldBe HashedPhaseOffset.millis("scrape|Opened Today", period)
-      new CostSpacedPhaseOffset().millis(heavy.head, period) shouldBe HashedPhaseOffset.millis(heavy.head, period)
-    }
+    spaced(cost).millis("scrape|Opened Today", period) shouldBe HashedPhaseOffset.millis("scrape|Opened Today", period)
+    new CostSpacedPhaseOffset().millis(heavy.head, period) shouldBe HashedPhaseOffset.millis(heavy.head, period)
   }
 }
 
@@ -118,10 +108,8 @@ class ScrapePhasePlannerSpec extends AnyFlatSpec with Matchers {
       def recent(): Map[String, Seq[ScrapeCost]] = throw new IllegalStateException("Mongo down")
     }
     new ScrapePhasePlanner(roster, unreadable, _ => period, phases, estimates, threadPools = tools.ThreadPools.Unmanaged).replan()
-    thePoint {
-      roster.map(phases.millis(_, period.toMillis)) shouldBe planned
-      estimates.costOf("scrape|A") shouldBe 40.0
-    }
+    roster.map(phases.millis(_, period.toMillis)) shouldBe planned
+    estimates.costOf("scrape|A") shouldBe 40.0
   }
 
   "A replan" should "complete the plan tick only when the costs could be read" in {
@@ -150,9 +138,7 @@ class InMemoryScrapeCostStoreSpec extends AnyFlatSpec with Matchers {
     val store = new InMemoryScrapeCostStore
     (1 to 7).foreach(n => store.record("scrape|A", ScrapeCost(n)))
     store.record("scrape|B", ScrapeCost(9))
-    thePoint {
-      store.recent() shouldBe Map("scrape|A" -> (3 to 7).map(ScrapeCost(_)), "scrape|B" -> Seq(ScrapeCost(9)))
-    }
+    store.recent() shouldBe Map("scrape|A" -> (3 to 7).map(ScrapeCost(_)), "scrape|B" -> Seq(ScrapeCost(9)))
   }
 }
 
@@ -160,20 +146,16 @@ class ScrapeCostEstimatesSpec extends AnyFlatSpec with Matchers {
 
   "ScrapeCostEstimates" should "use the configured prior until anything is measured" in {
     val estimates = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(36))
-    thePoint {
-      estimates.costOf("scrape|A") shouldBe 36.0
-      estimates.typical            shouldBe 36.0
-    }
+    estimates.costOf("scrape|A") shouldBe 36.0
+    estimates.typical            shouldBe 36.0
   }
 
   it should "use a cinema's own measured cost, and the median of the measured for one without" in {
     val estimates = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(36))
     estimates.update(Map("scrape|A" -> 2.0, "scrape|B" -> 10.0, "scrape|C" -> 80.0))
-    thePoint {
-      estimates.costOf("scrape|C")      shouldBe 80.0
-      estimates.costOf("scrape|Unseen") shouldBe 10.0
-      estimates.typical                 shouldBe 10.0
-    }
+    estimates.costOf("scrape|C")      shouldBe 80.0
+    estimates.costOf("scrape|Unseen") shouldBe 10.0
+    estimates.typical                 shouldBe 10.0
   }
 
   it should "give the mean of the measured costs, and the prior until anything is measured" in {

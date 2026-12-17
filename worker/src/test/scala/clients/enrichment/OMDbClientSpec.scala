@@ -23,35 +23,27 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
     val clock = new tools.MutableClock(java.time.Instant.parse("2026-12-31T23:59:00Z")).movingEachReadBy(java.time.Duration.ofDays(1))
     val omdb  = new OMDbClient(fnFetch(_ => """{"Response":"False","Error":"Movie not found!"}"""), apiKey = Some(settings.OmdbApiKey("k")), clock = clock)
     omdb.findImdbId(Seq("Alpha", "Beta"), None, Set("Someone"))
-    thePoint {
-      clock.readCount shouldBe 1
-    }
+    clock.readCount shouldBe 1
   }
 
   // ── findImdbId: exact-title acceptance ───────────────────────────────────────
 
   "findImdbId" should "accept OMDb's best movie match on an exact (diacritic-folded) title" in {
     val omdb = client(_ => """{"Title":"Sirat","Year":"2025","Director":"Oliver Laxe","imdbID":"tt32298285","Response":"True"}""")
-    thePoint {
-      omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty) shouldBe Some("tt32298285")
-    }
+    omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty) shouldBe Some("tt32298285")
   }
 
   it should "REJECT a same-title-different-film match with no corroboration" in {
     // "Faworyta" (The Favourite) must NOT bind OMDb's "Carska faworyta" (1918):
     // not an exact title, no director, no year to corroborate.
     val omdb = client(_ => """{"Title":"Carska faworyta","Year":"1918","Director":"N/A","imdbID":"tt0000001","Response":"True"}""")
-    thePoint {
-      omdb.findImdbId(Seq("Faworyta"), None, Set.empty) shouldBe None
-    }
+    omdb.findImdbId(Seq("Faworyta"), None, Set.empty) shouldBe None
   }
 
   it should "restrict the search to type=movie (never a series)" in {
     val fetch = fnFetch(_ => """{"Response":"False","Error":"Movie not found!"}""")
     new OMDbClient(fetch, apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned).findImdbId(Seq("Bodyguard"), None, Set.empty)
-    thePoint {
-      fetch.gets.head should include ("type=movie")
-    }
+    fetch.gets.head should include ("type=movie")
   }
 
   it should "throw, not answer None, when OMDb cannot be read — a spent quota is no verdict on the film" in {
@@ -70,16 +62,12 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   it should "accept a non-exact title when the director overlaps and the year agrees" in {
     // Polish "Mawka" → OMDb "Mavka", same director + year → corroborated.
     val omdb = client(_ => """{"Title":"Mavka","Year":"2026","Director":"Katya Tsarik","imdbID":"tt11808706","Response":"True"}""")
-    thePoint {
-      omdb.findImdbId(Seq("Mawka"), Some(2026), Set("Katya Tsarik")) shouldBe Some("tt11808706")
-    }
+    omdb.findImdbId(Seq("Mawka"), Some(2026), Set("Katya Tsarik")) shouldBe Some("tt11808706")
   }
 
   it should "REJECT a candidate whose year contradicts ours when the title isn't exact" in {
     val omdb = client(_ => """{"Title":"Mavka","Year":"2018","Director":"Katya Tsarik","imdbID":"tt11808706","Response":"True"}""")
-    thePoint {
-      omdb.findImdbId(Seq("Mawka"), Some(2026), Set("Katya Tsarik")) shouldBe None
-    }
+    omdb.findImdbId(Seq("Mawka"), Some(2026), Set("Katya Tsarik")) shouldBe None
   }
 
   it should "NOT read an initial or a surname-first credit as a contradicting director" in {
@@ -95,9 +83,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "REJECT a candidate whose director contradicts ours" in {
     val omdb = client(_ => """{"Title":"Aftersun","Year":"2022","Director":"Someone Else","imdbID":"tt19770238","Response":"True"}""")
-    thePoint {
-      omdb.findImdbId(Seq("Aftersun"), Some(2022), Set("Charlotte Wells")) shouldBe None
-    }
+    omdb.findImdbId(Seq("Aftersun"), Some(2022), Set("Charlotte Wells")) shouldBe None
   }
 
   // ── director-walk backstop ───────────────────────────────────────────────────
@@ -109,9 +95,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
       else if (url.contains("i=ttAAA")) """{"Title":"Other","Year":"2000","Director":"Other Person","imdbID":"ttAAA","Response":"True"}"""
       else """{"Title":"Right Film","Year":"2024","Director":"Jane Director","imdbID":"ttBBB","Response":"True"}"""
     }
-    thePoint {
-      omdb.findImdbId(Seq("Ambiguous"), None, Set("Jane Director")) shouldBe Some("ttBBB")
-    }
+    omdb.findImdbId(Seq("Ambiguous"), None, Set("Jane Director")) shouldBe Some("ttBBB")
   }
 
   it should "REFUSE the director walk when more than one candidate's director matches" in {
@@ -121,9 +105,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
       else if (url.contains("i=ttAAA")) """{"Title":"Dup A","Year":"2024","Director":"Jane Director","imdbID":"ttAAA","Response":"True"}"""
       else """{"Title":"Dup B","Year":"2024","Director":"Jane Director","imdbID":"ttBBB","Response":"True"}"""
     }
-    thePoint {
-      omdb.findImdbId(Seq("Ambiguous"), None, Set("Jane Director")) shouldBe None
-    }
+    omdb.findImdbId(Seq("Ambiguous"), None, Set("Jane Director")) shouldBe None
   }
 
   it should "NOT walk (no ?s= call) when we have no director to corroborate with" in {
@@ -137,9 +119,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
 
   it should "return None and make NO HTTP call when the key is unset" in {
     val omdb = client(_ => throw new RuntimeException("no HTTP when key unset"), key = None)
-    thePoint {
-      omdb.findImdbId(Seq("Sirat"), Some(2025), Set("X")) shouldBe None
-    }
+    omdb.findImdbId(Seq("Sirat"), Some(2025), Set("X")) shouldBe None
   }
 
   it should "try the next title spelling when the first abstains" in {
@@ -147,9 +127,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
       if (tParam(url).startsWith("Mawka")) """{"Response":"False","Error":"Movie not found!"}"""
       else """{"Title":"Mavka","Year":"2026","Director":"N/A","imdbID":"tt11808706","Response":"True"}"""
     }
-    thePoint {
-      omdb.findImdbId(Seq("Mawka", "Mavka"), Some(2026), Set.empty) shouldBe Some("tt11808706")
-    }
+    omdb.findImdbId(Seq("Mawka", "Mavka"), Some(2026), Set.empty) shouldBe Some("tt11808706")
   }
 
   // ── a failed read is not a miss ──────────────────────────────────────────────
@@ -159,37 +137,29 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   private def recorded(name: String): String = clients.tools.FixtureFile.read(s"test/resources/fixtures/omdb/$name")
 
   "an OMDb answer" should "read its recorded 'Movie not found!', 'Too many results.' and 'Incorrect IMDb ID.' as none" in {
-    thePoint {
-      client(url => if (url.contains("?t=")) recorded("title_not_found.json") else recorded("search_too_many_results.json"))
-        .findImdbId(Seq("zzqqxxnotafilm"), None, Set("Somebody")) shouldBe None
-      client(url => if (url.contains("?s=")) """{"Search":[{"imdbID":"tt0000000"}],"Response":"True"}""" else
-        if (url.contains("?i=")) recorded("id_incorrect.json") else recorded("title_not_found.json"))
-        .findImdbId(Seq("zzqqxxnotafilm"), None, Set("Somebody")) shouldBe None
-    }
+    client(url => if (url.contains("?t=")) recorded("title_not_found.json") else recorded("search_too_many_results.json"))
+      .findImdbId(Seq("zzqqxxnotafilm"), None, Set("Somebody")) shouldBe None
+    client(url => if (url.contains("?s=")) """{"Search":[{"imdbID":"tt0000000"}],"Response":"True"}""" else
+      if (url.contains("?i=")) recorded("id_incorrect.json") else recorded("title_not_found.json"))
+      .findImdbId(Seq("zzqqxxnotafilm"), None, Set("Somebody")) shouldBe None
   }
 
   it should "accept the recorded Aftersun record" in {
-    thePoint {
-      client(_ => recorded("title_aftersun_2022.json")).findImdbId(Seq("Aftersun"), Some(2022), Set("Charlotte Wells")) shouldBe Some("tt19770238")
-    }
+    client(_ => recorded("title_aftersun_2022.json")).findImdbId(Seq("Aftersun"), Some(2022), Set("Charlotte Wells")) shouldBe Some("tt19770238")
   }
 
   it should "THROW on an OMDb error document rather than answer none" in {
     // Was Try(Json.parse(...)).getOrElse(JsNull): a spent key read as "no film", backed off for days.
     val failure = the[tools.UnexpectedBodyException] thrownBy client(_ => recorded("invalid_api_key.json"))
       .findImdbId(Seq("Aftersun"), Some(2022), Set.empty)
-    thePoint {
-      failure.getMessage should (include("OMDb error Invalid API key!") and include("apikey=***"))
-    }
+    failure.getMessage should (include("OMDb error Invalid API key!") and include("apikey=***"))
   }
 
   it should "THROW when the read itself failed" in {
-    thePoint {
-      a[tools.HttpStatusException] should be thrownBy
-        client(url => throw new tools.HttpStatusException(503, "GET", url, None)).findImdbId(Seq("Aftersun"), Some(2022), Set.empty)
-      a[tools.UnexpectedBodyException] should be thrownBy
-        client(_ => "<html><body>502 Bad Gateway</body></html>").findImdbId(Seq("Aftersun"), Some(2022), Set.empty)
-    }
+    a[tools.HttpStatusException] should be thrownBy
+      client(url => throw new tools.HttpStatusException(503, "GET", url, None)).findImdbId(Seq("Aftersun"), Some(2022), Set.empty)
+    a[tools.UnexpectedBodyException] should be thrownBy
+      client(_ => "<html><body>502 Bad Gateway</body></html>").findImdbId(Seq("Aftersun"), Some(2022), Set.empty)
   }
 
   // ── a dead key: stop asking ──────────────────────────────────────────────────
@@ -208,11 +178,9 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
     // each a call the quota would count again once it reset.
     val (omdb, fetch, _) = gated(url => throw new tools.HttpStatusException(401, "GET", url, None))
     val failures = (1 to 20).map(_ => ask(omdb))
-    thePoint {
-      fetch.gets.size shouldBe OMDbClient.RefusalsBeforePause
-      every(failures) shouldBe defined
-      failures.last.get.getMessage should include("OMDb refused")
-    }
+    fetch.gets.size shouldBe OMDbClient.RefusalsBeforePause
+    every(failures) shouldBe defined
+    failures.last.get.getMessage should include("OMDb refused")
   }
 
   it should "count OMDb's own 'Request limit reached!' / 'Invalid API key!' documents, and a fallback chain's 401" in {
@@ -314,9 +282,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   it should "never pause on failures that say nothing about the key" in {
     val (omdb, fetch, _) = gated(url => throw new tools.HttpStatusException(503, "GET", url, None))
     (1 to 20).foreach(_ => ask(omdb))
-    thePoint {
-      fetch.gets.size shouldBe 20
-    }
+    fetch.gets.size shouldBe 20
   }
 
   // ── the fleet's OMDb budget ───────────────────────────────────────────────────
@@ -337,19 +303,15 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
     val budget = new InMemoryOmdbBudget(limit = 1000)
     val omdb = new OMDbClient(fnFetch(url => throw new tools.HttpStatusException(401, "GET", url, None)),
       apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned, budget = budget)
-    thePoint {
-      a [tools.HttpStatusException] should be thrownBy omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, OmdbAsk.Bulk)
-      budget.take(OmdbAsk.NewFilm, tools.SpecClock.Pinned.instant()) shouldBe a [OmdbBudget.Spent]
-    }
+    a [tools.HttpStatusException] should be thrownBy omdb.findImdbId(Seq("Sirât"), Some(2025), Set.empty, OmdbAsk.Bulk)
+    budget.take(OmdbAsk.NewFilm, tools.SpecClock.Pinned.instant()) shouldBe a [OmdbBudget.Spent]
   }
 
   it should "not spend it for a bad key, which no new day fixes" in {
     val budget = new InMemoryOmdbBudget(limit = 1000)
     val keyed = new OMDbClient(fnFetch(_ => """{"Response":"False","Error":"Invalid API key!"}"""),
       apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned, budget = budget)
-    thePoint {
-      an [Exception] should be thrownBy keyed.findImdbId(Seq("Sirât"), Some(2025), Set.empty, OmdbAsk.Bulk)
-      budget.take(OmdbAsk.NewFilm, tools.SpecClock.Pinned.instant()) shouldBe OmdbBudget.Granted
-    }
+    an [Exception] should be thrownBy keyed.findImdbId(Seq("Sirât"), Some(2025), Set.empty, OmdbAsk.Bulk)
+    budget.take(OmdbAsk.NewFilm, tools.SpecClock.Pinned.instant()) shouldBe OmdbBudget.Granted
   }
 }

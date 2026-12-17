@@ -55,18 +55,14 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     val spellings = Seq("Opéra De Paris Ballet - La Bayadère", "La Bayadère (Opéra de Paris)", "Opéra de Paris: La Bayadère",
       "The Opéra National de Paris: La Bayadère", "Opera National De Paris Ballet: La Bayadere", "La Bayadère - Opéra De Paris Ballet Season")
       .map(title => measured(on(listing(KinoMuza, title), ParisDay)))
-    thePoint {
-      oneRelayAll(spellings)
-    }
+    oneRelayAll(spellings)
   }
 
   it should "be one relay in Polish, its house translated" in {
     val day = LocalDate.of(2026, 12, 12)
     val spellings = Seq("Balet z Opery Paryskiej: Jezioro łabędzie", "Jezioro łabędzie z opéra national de paris",
       "Jezioro łabędzie | Paris Opera Ballet In Cinemas").map(title => measured(on(listing(KinoMuza, title), day)))
-    thePoint {
-      oneRelayAll(spellings)
-    }
+    oneRelayAll(spellings)
   }
 
   it should "be one relay in German, the work in German" in {
@@ -74,28 +70,22 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     val spellings = Seq("Paris Opera: Der Glöckner von Notre-Dame", "Der Glöckner von Notre-Dame (Opera national de Paris)",
       "Ballett aus der Oper Paris: Der Glöckner von Notre-Dame (2027)", "Paris Opera Ballett: Der Glöckner von Notre Dame")
       .map(title => measured(on(listing(KinoMuza, title), day)))
-    thePoint {
-      withClue(spellings.map(l => s"${l.title}: ${RelayStage.relayKeys(l)} ${l.relay}").mkString("\n"))(
-        oneRelayAll(spellings))
-    }
+    withClue(spellings.map(l => s"${l.title}: ${RelayStage.relayKeys(l)} ${l.relay}").mkString("\n"))(
+      oneRelayAll(spellings))
   }
 
   "Two houses' relays of one work in one season" should "be two" in {
     val paris = measured(on(listing(KinoMuza, "Opéra de Paris: La Bayadère"), ParisDay))
     val royal = measured(on(listing(Helios, "Royal Ballet: La Bayadère", runtime = Some(170)), RoyalDay))
-    thePoint {
-      RelayStage.oneRelay(paris, royal) shouldBe false
-    }
+    RelayStage.oneRelay(paris, royal) shouldBe false
   }
 
   "One house's relays of one work in two seasons" should "be two" in {
     val season = measured(on(listing(KinoMuza, "RBO 2026/27: The Nutcracker"), LocalDate.of(2026, 12, 1)))
     val dated  = measured(on(listing(Helios, "Royal Ballet: The Nutcracker (2021)"), LocalDate.of(2026, 12, 5)))
     val last   = measured(on(listing(Kinoteka, "Royal Ballet & Opera 2024-25: The Nutcracker"), LocalDate.of(2026, 12, 5)))
-    thePoint {
-      RelayStage.oneRelay(season, dated) shouldBe false
-      RelayStage.oneRelay(season, last) shouldBe false
-    }
+    RelayStage.oneRelay(season, dated) shouldBe false
+    RelayStage.oneRelay(season, last) shouldBe false
   }
 
   "A billing naming two houses" should "be neither's relay" in {
@@ -103,21 +93,17 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     // "Met Opera in Association with RBO: Macbeth" screen the Met's 2026/27 Macbeth; keyed as the RBO's they formed a
     // relay of their own, apart from the Met's record, and four right takes beside both were left alone
     val day = LocalDate.of(2026, 11, 7)
-    thePoint {
-      for (title <- Seq("RBO/MET presents MACBETH", "RBO: MACBETH (MET)", "Met Opera in Association with RBO: Macbeth (12A)"))
-        withClue(title)(RelayStage.relayKeys(measured(on(listing(KinoMuza, title), day))) shouldBe empty)
-      RelayStage.relayKeys(measured(on(listing(KinoMuza, "Met Opera 2026-27: Macbeth"), day))) should not be empty
-      RelayStage.relayKeys(measured(on(listing(KinoMuza, "Royal Ballet & Opera 2026/27: The Nutcracker"), day))) should not be empty
-    }
+    for (title <- Seq("RBO/MET presents MACBETH", "RBO: MACBETH (MET)", "Met Opera in Association with RBO: Macbeth (12A)"))
+      withClue(title)(RelayStage.relayKeys(measured(on(listing(KinoMuza, title), day))) shouldBe empty)
+    RelayStage.relayKeys(measured(on(listing(KinoMuza, "Met Opera 2026-27: Macbeth"), day))) should not be empty
+    RelayStage.relayKeys(measured(on(listing(KinoMuza, "Royal Ballet & Opera 2026/27: The Nutcracker"), day))) should not be empty
   }
 
   "A billing naming no house" should "be no house's relay" in {
     val bare  = measured(on(listing(KinoMuza, "La Bayadère"), ParisDay))
     val paris = measured(on(listing(Helios, "Opéra de Paris: La Bayadère"), ParisDay))
-    thePoint {
-      RelayStage.relayKeys(bare) shouldBe empty
-      RelayStage.oneRelay(bare, paris) shouldBe false
-    }
+    RelayStage.relayKeys(bare) shouldBe empty
+    RelayStage.oneRelay(bare, paris) shouldBe false
   }
 
   private val normalizer = TitleNormalizer.forCountry(models.Country.UnitedKingdom)
@@ -135,12 +121,10 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     val royal = on(listing(Multikino, "Royal Ballet: La Bayadère", runtime = Some(170)), RoyalDay)
     val other = on(listing(KinoApollo, "Royal Ballet: La Bayadère", runtime = Some(170)), RoyalDay)
     val r = resolve(paris :+ royal :+ other)
-    thePoint {
-      withClue(rendered(r, paris :+ royal)) {
-        paris.map(l => r.decisionOf(l.key)).distinct should have size 1
-        (r.decisionOf(royal.key) eq r.decisionOf(paris.head.key)) shouldBe false
-        paris.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
-      }
+    withClue(rendered(r, paris :+ royal)) {
+      paris.map(l => r.decisionOf(l.key)).distinct should have size 1
+      (r.decisionOf(royal.key) eq r.decisionOf(paris.head.key)) shouldBe false
+      paris.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
     }
   }
 
@@ -158,11 +142,9 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     val bare = Seq(on(listing(KinoApollo, "Notre-Dame De Paris", runtime = Some(105)), day),
       on(listing(models.KinoBulgarska, "Notre-Dame De Paris (Cert. TBC)", runtime = Some(125)), day))
     val r = IdentityResolver.resolve(paris ++ bare, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    thePoint {
-      withClue(rendered(r, paris ++ bare)) {
-        paris.map(l => r.decisionOf(l.key)).distinct should have size 1
-        paris.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
-      }
+    withClue(rendered(r, paris ++ bare)) {
+      paris.map(l => r.decisionOf(l.key)).distinct should have size 1
+      paris.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
     }
   }
 
@@ -178,14 +160,12 @@ class OneRelaySpec extends AnyFlatSpec with Matchers {
     def billed(day: LocalDate) = on(listing(KinoMuza, "Royal Ballet & Opera 2024-25: Romeo and Juliet", year = Some(2025),
       director = Some("Kenneth MacMillan"), runtime = Some(210)), day)
     def taken(l: Listing) = IdentityResolver.resolve(Seq(l), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(l.key).film
-    thePoint {
-      withClue(measured(billed(airs)).dating.airDays)(taken(billed(airs)) shouldBe Some(1702789))
-      // a screening on no air day of it keeps the season its title names: never the 2026/27 relay
-      taken(billed(LocalDate.of(2027, 1, 10))) should not be Some(1702789)
-      // a season a record is still encored in reads as billed: last season's, screening on the new relay's day
-      measured(on(listing(KinoMuza, "Royal Ballet & Opera 2025-26: Romeo and Juliet"), airs)).dating.airDays shouldBe empty
-      // and a season billed with no stage work is no relay's
-      measured(on(listing(KinoMuza, "Berliner Philharmoniker 2017/18"), airs)).dating.airDays shouldBe empty
-    }
+    withClue(measured(billed(airs)).dating.airDays)(taken(billed(airs)) shouldBe Some(1702789))
+    // a screening on no air day of it keeps the season its title names: never the 2026/27 relay
+    taken(billed(LocalDate.of(2027, 1, 10))) should not be Some(1702789)
+    // a season a record is still encored in reads as billed: last season's, screening on the new relay's day
+    measured(on(listing(KinoMuza, "Royal Ballet & Opera 2025-26: Romeo and Juliet"), airs)).dating.airDays shouldBe empty
+    // and a season billed with no stage work is no relay's
+    measured(on(listing(KinoMuza, "Berliner Philharmoniker 2017/18"), airs)).dating.airDays shouldBe empty
   }
 }

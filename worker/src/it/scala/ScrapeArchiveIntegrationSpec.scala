@@ -130,13 +130,11 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     purging {
       repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
       val lean = Seq.newBuilder[models.LeanListing]
-      thePoint {
-        repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
-        lean.result().map(l => (l.cinema, l.at, l.films)) shouldBe
-          Seq((Multikino, Noon, Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)))
-        lean.result().flatMap(_.films).map(_._1.showtimes) shouldBe
-          Seq(java.time.LocalDate.of(2026, 8, 1), java.time.LocalDate.of(2026, 8, 2)).map(models.LeanListing.seasonOnly)
-      }
+      repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
+      lean.result().map(l => (l.cinema, l.at, l.films)) shouldBe
+        Seq((Multikino, Noon, Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)))
+      lean.result().flatMap(_.films).map(_._1.showtimes) shouldBe
+        Seq(java.time.LocalDate.of(2026, 8, 1), java.time.LocalDate.of(2026, 8, 2)).map(models.LeanListing.seasonOnly)
     }
   }
 
@@ -150,13 +148,11 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     purging {
       repository.record(scraped(Noon, Seq(fullyPopulated, relay, minimal)))
       val leanFilms = leanFilmsOfMultikino(repository)
-      thePoint {
-        leanFilms shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
-        leanFilms.map(_._1.showtimes.map(_.dateTime.toLocalDate)) shouldBe
-          Seq(Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 1)),
-            Seq(java.time.LocalDate.of(2026, 12, 5), java.time.LocalDate.of(2026, 12, 26)),
-            Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 2)))
-      }
+      leanFilms shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
+      leanFilms.map(_._1.showtimes.map(_.dateTime.toLocalDate)) shouldBe
+        Seq(Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 1)),
+          Seq(java.time.LocalDate.of(2026, 12, 5), java.time.LocalDate.of(2026, 12, 26)),
+          Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 2)))
     }
   }
 
@@ -188,9 +184,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
       repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
       Await.result(db.getCollection(ScrapeArchiveRepository.Collection).updateOne(Filters.eq("_id", Multikino.displayName),
         org.mongodb.scala.model.Updates.unset("films.$[].showtimesDigest")).toFuture(), SpecTimeouts.Io)
-      thePoint {
-        leanFilmsOfMultikino(repository) shouldBe Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
-      }
+      leanFilmsOfMultikino(repository) shouldBe Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
     }
   }
 
@@ -202,9 +196,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     purging {
       repository.record(scraped(Morning, Seq(minimal)))
       repository.record(scraped(Noon, Seq(minimal)).copy(city = None))
-      thePoint {
-        repository.find(Multikino).map(_.city) shouldBe Some(None)
-      }
+      repository.find(Multikino).map(_.city) shouldBe Some(None)
     }
   }
 
@@ -217,9 +209,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     val repository = new MongoScrapeArchiveRepository(Some(db))
     purging {
       repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
-      thePoint {
-        repository.contentStamps().get(Multikino.displayName).flatMap(_.lastContentAt) shouldBe Some(Noon)
-      }
+      repository.contentStamps().get(Multikino.displayName).flatMap(_.lastContentAt) shouldBe Some(Noon)
     }
   }
 
@@ -231,9 +221,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
       repository.record(scraped(Morning, Seq(minimal)))
       repository.record(blank(Noon))
       repository.record(blank(Evening))
-      thePoint {
-        repository.contentStamps().get(Multikino.displayName).flatMap(_.lastContentAt) shouldBe Some(Morning)
-      }
+      repository.contentStamps().get(Multikino.displayName).flatMap(_.lastContentAt) shouldBe Some(Morning)
     }
   }
 
@@ -241,9 +229,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     val repository = new MongoScrapeArchiveRepository(Some(db))
     purging {
       repository.record(blank(Noon))
-      thePoint {
-        repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(None))
-      }
+      repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(None))
     }
   }
 

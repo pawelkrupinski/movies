@@ -221,12 +221,10 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val matilda = world.reads.changedBy(Seq("q:" + CandidateQuery.Title("Matilda").sortKey))
     service.observed("q:" + CandidateQuery.Title("Matilda").sortKey)
     val batch = service.drain()
-    thePoint {
-      batch.map(_.observations) shouldBe Some(1)
-      batch.map(_.familiesResolved) shouldBe Some(1)                                        // Matilda's family, not Lalka's
-      decided(service.peek(10.seconds).get.resolution.decisions) shouldBe world.expected
-      matilda.queries should not be empty
-    }
+    batch.map(_.observations) shouldBe Some(1)
+    batch.map(_.familiesResolved) shouldBe Some(1)                                        // Matilda's family, not Lalka's
+    decided(service.peek(10.seconds).get.resolution.decisions) shouldBe world.expected
+    matilda.queries should not be empty
   }
 
   it should "take up after a restart what its store kept, and decide as before" in {
@@ -234,10 +232,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val first = world.takenUp()
     world.scrapedAndDrained(first)
     val again = world.takenUp()
-    thePoint {
-      decided(again.peek(10.seconds).get.resolution.decisions) shouldBe world.expected
-      again.drain() shouldBe None                                                           // nothing queued, nothing to do
-    }
+    decided(again.peek(10.seconds).get.resolution.decisions) shouldBe world.expected
+    again.drain() shouldBe None                                                           // nothing queued, nothing to do
   }
 
   // The owner's lifetime of identity facts (2026-10-30, ListingRetention): "Drop showings, keep movie details from all
@@ -356,10 +352,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val clock = world.clockAt("2026-11-06T10:00:00Z").movingEachReadBy(java.time.Duration.ofDays(1))
     val service = world.takenUp()
     val before = clock.readCount
-    thePoint {
-      service.peek(10.seconds, 0L).isDefined shouldBe true
-      clock.readCount shouldBe before
-    }
+    service.peek(10.seconds, 0L).isDefined shouldBe true
+    clock.readCount shouldBe before
   }
 
   // the model's clock: a departed listing a billed one relates to stays an input inside it and goes past it, at a drain
@@ -410,10 +404,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.pageWait = pages
     val again = world.service()                                                     // a deploy: the model taken up anew
     again.takeUp()
-    thePoint {
-      again.peek(10.seconds).get.listings.map(_.key) should contain allOf (keptLalka, billed)
-      pages.requested.toSet shouldBe Set(keptLalka, billed)
-    }
+    again.peek(10.seconds).get.listings.map(_.key) should contain allOf (keptLalka, billed)
+    pages.requested.toSet shouldBe Set(keptLalka, billed)
   }
 
   // Prod DE, 2026-11-06: 947 departed listings stored beside their own live twin -- the same venue's billing under another
@@ -429,11 +421,9 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.retained = new RetainedListingStore.InMemory(Some(RetainedListingStore.undated(twin ++ other)))
     val service = world.takenUp()
     val held = service.peek(10.seconds).get.listings.map(_.key)
-    thePoint {
-      held should not contain twin.head.key
-      held should contain(other.head.key)
-      world.retained.read().get.map(_.listing.key) shouldBe other.map(_.key)
-    }
+    held should not contain twin.head.key
+    held should contain(other.head.key)
+    world.retained.read().get.map(_.listing.key) shouldBe other.map(_.key)
   }
 
   it should "never store as departed a listing that leaves as its venue bills it under another key, nor keep the stored one" in {
@@ -443,10 +433,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.scrape(service, Helios, Seq(movie(Helios, "Lalka", Some(2026))))                           // the lent billing
     service.drain()
     val bareKey = ListingKey.of(Helios, bare(Helios, "Lalka"))
-    thePoint {
-      service.peek(10.seconds).get.listings.map(_.key) should not contain bareKey
-      world.retained.read().getOrElse(Nil).map(_.listing.key) should not contain bareKey
-    }
+    service.peek(10.seconds).get.listings.map(_.key) should not contain bareKey
+    world.retained.read().getOrElse(Nil).map(_.listing.key) should not contain bareKey
   }
 
   // The store's delete is for a stored twin alone: a listing that leaves as its twin arrives was never written as departed,
@@ -492,11 +480,9 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       (model.listings.map(_.key).toSet, decided(model.resolution.decisions))
     }
     val inKeyOrder = takenUp(identity)
-    thePoint {
-      inKeyOrder._1.count(_.venue == Multikino.displayName) should be >= 2       // kept listings resumed, Pinokio not
-      takenUp(_.reverse) shouldBe inKeyOrder
-      (1 to 5).foreach(seed => takenUp(scala.util.Random(seed).shuffle(_)) shouldBe inKeyOrder)
-    }
+    inKeyOrder._1.count(_.venue == Multikino.displayName) should be >= 2       // kept listings resumed, Pinokio not
+    takenUp(_.reverse) shouldBe inKeyOrder
+    (1 to 5).foreach(seed => takenUp(scala.util.Random(seed).shuffle(_)) shouldBe inKeyOrder)
   }
 
   it should "resume no recorded kept listing whose title no venue bills" in {
@@ -505,11 +491,9 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val stored  = listingsOf(Map(Multikino -> Seq(movie(Multikino, "Lalka", Some(2025)))))
     world.retained = new RetainedListingStore.InMemory(Some(RetainedListingStore.undated(stored)))   // written before 2026-11-03
     val service = world.takenUp()
-    thePoint {
-      service.peek(10.seconds).get.listings.map(_.key.venue) shouldBe Seq(Helios.displayName)
-      // migrated, not lost: dated to the take-up, an input a later "Lalka" keeps again
-      world.retained.read().get.map(d => (d.listing.key, d.at)) shouldBe stored.map(_.key -> _root_.tools.SpecClock.Pinned.millis())
-    }
+    service.peek(10.seconds).get.listings.map(_.key.venue) shouldBe Seq(Helios.displayName)
+    // migrated, not lost: dated to the take-up, an input a later "Lalka" keeps again
+    world.retained.read().get.map(d => (d.listing.key, d.at)) shouldBe stored.map(_.key -> _root_.tools.SpecClock.Pinned.millis())
   }
 
   // A replay of a recording takes up its capture of the kept set on the harness's fixed day, months before the corpus's
@@ -544,10 +528,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val before = world.reads.keys
     world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka")))                      // Matilda gone
     service.drain()
-    thePoint {
-      world.reads.keys should be < before
-      world.reads.changedBy(Seq("q:" + CandidateQuery.Title("Matilda").sortKey)).queries shouldBe empty
-    }
+    world.reads.keys should be < before
+    world.reads.changedBy(Seq("q:" + CandidateQuery.Title("Matilda").sortKey)).queries shouldBe empty
   }
 
   it should "report its families as soon as it has taken up its model, before any event" in {
@@ -556,9 +538,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val reported = new BatchLog
     val service  = serviceOver(world, metrics = reported)
     service.takeUp()
-    thePoint {
-      reported.batches.map(_.families) shouldBe Seq(2)
-    }
+    reported.batches.map(_.families) shouldBe Seq(2)
   }
 
   it should "tell whoever projects the model of each drain that moved something, and of no other" in {
@@ -584,11 +564,9 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val service  = serviceOver(world, metrics = reported)
     service.takeUp()
     val sizes = reported.batches.loneElement.sizes
-    thePoint {
-      sizes.largest.map(_.listings) shouldBe Seq(2, 1)
-      sizes.largest.head.busiest.map(_._2) shouldBe Seq(2)                                   // both Lalkas one node
-      (sizes.largestListings, sizes.largestNodes, sizes.large) shouldBe ((2, 1, 0))
-    }
+    sizes.largest.map(_.listings) shouldBe Seq(2, 1)
+    sizes.largest.head.busiest.map(_._2) shouldBe Seq(2)                                   // both Lalkas one node
+    (sizes.largestListings, sizes.largestNodes, sizes.large) shouldBe ((2, 1, 0))
   }
 
   it should "drain nothing before it has taken up its model" in {
@@ -728,11 +706,9 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       service.takeUp()
       world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(2025)), movie(Multikino, "Matilda")))
       service.tick()
-      thePoint {
-        built.get shouldBe 1
-        settles shouldBe 1
-        decided(service.peek(10.seconds).get.resolution.decisions) shouldBe world.expected
-      }
+      built.get shouldBe 1
+      settles shouldBe 1
+      decided(service.peek(10.seconds).get.resolution.decisions) shouldBe world.expected
     }
   }
 
@@ -927,11 +903,9 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val world   = new World
     val service = world.takenUp()
     republishLalkaWith("https://example.org/p.jpg", world, service)
-    thePoint {
-      multikinoPoster(service) shouldBe Some("https://example.org/p.jpg")
-      world.families.asked shouldBe empty
-      world.pendingStore.read() shouldBe empty
-    }
+    multikinoPoster(service) shouldBe Some("https://example.org/p.jpg")
+    world.families.asked shouldBe empty
+    world.pendingStore.read() shouldBe empty
   }
 
   /** The worker's own readiness over a listing's venue poster, as `IdentityProjectionWiring` builds it: the question
@@ -1035,20 +1009,16 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
         case _ => (1 to QuestionPolicies.PosterGiveUpAttempts).foreach(_ => asks.memory.failed(Seq(venuePoster(poster)), world.clock.instant()))
       }
       service.drain()
-      thePoint {
-        multikinoPoster(service) shouldBe Some(poster)
-        world.pendingStore.read() shouldBe empty
-        world.gate.bounds shouldBe empty
-      }
+      multikinoPoster(service) shouldBe Some(poster)
+      world.pendingStore.read() shouldBe empty
+      world.gate.bounds shouldBe empty
     } }
   }
 
   it should "name a held listing in its log lines by venue and title, with no NUL a log reader takes for binary" in {
     val key = listingsOf(Map(Multikino -> Seq(movie(Multikino, "Lalka", Some(2025))))).head.key
-    thePoint {
-      ModelInputGate.described(key) shouldBe s"${Multikino.displayName} | Lalka"
-      ModelInputGate.described(key) should not include "\u0000"
-    }
+    ModelInputGate.described(key) shouldBe s"${Multikino.displayName} | Lalka"
+    ModelInputGate.described(key) should not include "\u0000"
   }
 
   it should "ask, ahead, the questions a held listing's answers led to, never leaving them to the agreement's queue" in {
@@ -1081,13 +1051,11 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       service.drain()
       val snapshot = service.peek(10.seconds).get
       val helios   = snapshot.resolution.decisions.filter(_.members.exists(_.venue == Helios.displayName))
-      thePoint {
-        if (choice == IdentityModelService.NewWhilePending.Shown) {
-          helios.loneElement.members.loneElement.venue shouldBe Helios.displayName
-          helios.loneElement.outcome shouldBe a[TakeOutcome.Pending]
-        } else helios shouldBe empty
-        snapshot.resolution.decisions.filter(_.members.exists(_.venue == Multikino.displayName)).loneElement.members should have size 1
-      }
+      if (choice == IdentityModelService.NewWhilePending.Shown) {
+        helios.loneElement.members.loneElement.venue shouldBe Helios.displayName
+        helios.loneElement.outcome shouldBe a[TakeOutcome.Pending]
+      } else helios shouldBe empty
+      snapshot.resolution.decisions.filter(_.members.exists(_.venue == Multikino.displayName)).loneElement.members should have size 1
     }
   }
 
@@ -1157,10 +1125,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       (1 to _root_.tools.FailureRun.GiveUpAfterFailures + 2).foreach { _ => service.drain(); clock.advanceMillis(step) }
     }
     import ch.qos.logback.classic.Level
-    thePoint {
-      logged.filter(_.getFormattedMessage.contains("could not be written")).map(_.getLevel) shouldBe
-        Seq.fill(_root_.tools.FailureRun.GiveUpAfterFailures - 1)(Level.WARN) ++ Seq(Level.ERROR, Level.WARN, Level.WARN)
-    }
+    logged.filter(_.getFormattedMessage.contains("could not be written")).map(_.getLevel) shouldBe
+      Seq.fill(_root_.tools.FailureRun.GiveUpAfterFailures - 1)(Level.WARN) ++ Seq(Level.ERROR, Level.WARN, Level.WARN)
   }
 
   it should "promote at boot a version whose answers were filed while the worker was down" in {
@@ -1169,10 +1135,8 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.lalkaVersionHeld(first)
     world.families.unanswered = Set.empty                                             // answered while down
     val again = world.takenUp()
-    thePoint {
-      again.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).loneElement.year shouldBe Some(1968)
-      world.pendingStore.read() shouldBe empty
-    }
+    again.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).loneElement.year shouldBe Some(1968)
+    world.pendingStore.read() shouldBe empty
   }
 
   it should "tell its metrics how many it holds, how long the oldest waited, and how long each promoted one waited, at boot too" in {
@@ -1204,9 +1168,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
   }
 
   it should "hide a listing new to the model until it is taken in, by default: shown, it took a film the site showed off it" in {
-    thePoint {
-      IdentityModelService.NewWhilePending.Default shouldBe IdentityModelService.NewWhilePending.Hidden
-    }
+    IdentityModelService.NewWhilePending.Default shouldBe IdentityModelService.NewWhilePending.Hidden
   }
 
   it should "hold a listing its venue re-keyed as a changed one, its old version served meanwhile, across a restart too" in {
@@ -1229,18 +1191,16 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       first.drain()
       val service = if (restart) { val again = world.service(); again.takeUp(); again } else first
       withClue(s"restart $restart") {
-        thePoint {
-          service.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).map(_.key) shouldBe Seq(paged)
-          film(service) shouldBe took
-          world.families.unanswered = Set.empty
-          service.drain()
-          // the old key is let go -- kept for its facts alone, as every listing that left while its title is billed is
-          // (ListingRetention), never billed
-          val now = service.peek(10.seconds).get.listings.filter(l => l.venue == Multikino.displayName && !l.kept).loneElement.key
-          now should not be paged
-          film(service) shouldBe took
-          world.pendingStore.read() shouldBe empty
-        }
+        service.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).map(_.key) shouldBe Seq(paged)
+        film(service) shouldBe took
+        world.families.unanswered = Set.empty
+        service.drain()
+        // the old key is let go -- kept for its facts alone, as every listing that left while its title is billed is
+        // (ListingRetention), never billed
+        val now = service.peek(10.seconds).get.listings.filter(l => l.venue == Multikino.displayName && !l.kept).loneElement.key
+        now should not be paged
+        film(service) shouldBe took
+        world.pendingStore.read() shouldBe empty
       }
     }
   }
@@ -1255,11 +1215,9 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       clock.advance(ModelInputGate.MaxHold.plusSeconds(1))
       if (atBoot) world.service().takeUp() else first.drain()
       withClue(s"at boot $atBoot") {
-        thePoint {
-          world.gate.bounds.lastOption.map(_.size) shouldBe Some(1)
-          world.gate.heldReports.last shouldBe (0 -> 0.0)
-          world.pendingStore.read() shouldBe empty
-        }
+        world.gate.bounds.lastOption.map(_.size) shouldBe Some(1)
+        world.gate.heldReports.last shouldBe (0 -> 0.0)
+        world.pendingStore.read() shouldBe empty
       }
     }
   }

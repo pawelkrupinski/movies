@@ -47,39 +47,29 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
   private given Reads[Lenient] = Json.reads[Lenient]
 
   "json" should "refuse an array root even for a wire class every field of which is optional" in {
-    thePoint {
-      failedBody(HttpRead.json(answering("[]"), url)((l: Lenient) => Answered(l))) should include("not an object")
-    }
+    failedBody(HttpRead.json(answering("[]"), url)((l: Lenient) => Answered(l))) should include("not an object")
   }
 
   it should "decode the body into the caller's wire class, an optional field absent included" in {
-    thePoint {
-      HttpRead.json(answering("""{"name":"a","count":2}"""), url)((p: Probe) => Answered(p)) shouldBe Answered(Probe("a", Some(2)))
-      HttpRead.json(answering("""{"name":"a"}"""), url)((p: Probe) => Answered(p)) shouldBe Answered(Probe("a", None))
-    }
+    HttpRead.json(answering("""{"name":"a","count":2}"""), url)((p: Probe) => Answered(p)) shouldBe Answered(Probe("a", Some(2)))
+    HttpRead.json(answering("""{"name":"a"}"""), url)((p: Probe) => Answered(p)) shouldBe Answered(Probe("a", None))
   }
 
   it should "fail, naming the field, when the JSON is of another shape: a mistyped field, a missing one, a root that is not an object" in {
-    thePoint {
-      failedBody(HttpRead.json(answering("""{"name":"a","count":"two"}"""), url)((p: Probe) => Answered(p))) should include("count")
-      failedBody(HttpRead.json(answering("""{"count":1}"""), url)((p: Probe) => Answered(p))) should include("name")
-      failedBody(HttpRead.json(answering("""[{"name":"a"}]"""), url)((p: Probe) => Answered(p))) should include("not an object")
-    }
+    failedBody(HttpRead.json(answering("""{"name":"a","count":"two"}"""), url)((p: Probe) => Answered(p))) should include("count")
+    failedBody(HttpRead.json(answering("""{"count":1}"""), url)((p: Probe) => Answered(p))) should include("name")
+    failedBody(HttpRead.json(answering("""[{"name":"a"}]"""), url)((p: Probe) => Answered(p))) should include("not an object")
   }
 
   it should "fail on a body that is not JSON, a challenge page, and a parser that throws" in {
-    thePoint {
-      failedBody(HttpRead.json(answering("<html><body>Service unavailable</body></html>"), url)((p: Probe) => Answered(p))) should include("not JSON")
-      failedBody(HttpRead.json(answering(CloudflareChallenge), url)((p: Probe) => Answered(p))) should include("Cloudflare")
-      failedBody(HttpRead.json(answering("""{"name":"a"}"""), url)((_: Probe) => throw new IllegalStateException("boom"))) should include("parser threw")
-    }
+    failedBody(HttpRead.json(answering("<html><body>Service unavailable</body></html>"), url)((p: Probe) => Answered(p))) should include("not JSON")
+    failedBody(HttpRead.json(answering(CloudflareChallenge), url)((p: Probe) => Answered(p))) should include("Cloudflare")
+    failedBody(HttpRead.json(answering("""{"name":"a"}"""), url)((_: Probe) => throw new IllegalStateException("boom"))) should include("parser threw")
   }
 
   it should "read a typed 404 as absent and a 503 as failed" in {
-    thePoint {
-      HttpRead.json(throwing(new HttpStatusException(404, "GET", url, None)), url)((p: Probe) => Answered(p)) shouldBe a[Absent]
-      HttpRead.json(throwing(new HttpStatusException(503, "GET", url, None)), url)((p: Probe) => Answered(p)) shouldBe a[Failed]
-    }
+    HttpRead.json(throwing(new HttpStatusException(404, "GET", url, None)), url)((p: Probe) => Answered(p)) shouldBe a[Absent]
+    HttpRead.json(throwing(new HttpStatusException(503, "GET", url, None)), url)((p: Probe) => Answered(p)) shouldBe a[Failed]
   }
 
   "postJson" should "check and decode a POSTed answer like a GET one" in {
@@ -92,90 +82,64 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
   }
 
   "jsonUnlessEmpty" should "answer none for an empty body and decode any other" in {
-    thePoint {
-      HttpRead.jsonUnlessEmpty(answering(""), url, "nothing")((p: Probe) => Answered(p)) shouldBe ReadOutcome.none("nothing")
-      HttpRead.jsonUnlessEmpty(answering("""{"name":"a"}"""), url, "nothing")((p: Probe) => Answered(p.name)) shouldBe Answered("a")
-      failedBody(HttpRead.jsonUnlessEmpty(answering("<html/>"), url, "nothing")((p: Probe) => Answered(p))) should include("not JSON")
-    }
+    HttpRead.jsonUnlessEmpty(answering(""), url, "nothing")((p: Probe) => Answered(p)) shouldBe ReadOutcome.none("nothing")
+    HttpRead.jsonUnlessEmpty(answering("""{"name":"a"}"""), url, "nothing")((p: Probe) => Answered(p.name)) shouldBe Answered("a")
+    failedBody(HttpRead.jsonUnlessEmpty(answering("<html/>"), url, "nothing")((p: Probe) => Answered(p))) should include("not JSON")
   }
 
   "jsonList" should "hand a JSON array's decoded elements to the parser" in {
-    thePoint {
-      HttpRead.jsonList(answering("""[1,2]"""), url)((a: Seq[Int]) => Answered(a.size)) shouldBe Answered(2)
-    }
+    HttpRead.jsonList(answering("""[1,2]"""), url)((a: Seq[Int]) => Answered(a.size)) shouldBe Answered(2)
   }
 
   it should "leave an empty array to the parser — which alone may call it 'none'" in {
-    thePoint {
-      HttpRead.jsonList(answering("[]"), url)((a: Seq[Int]) =>
-        if (a.isEmpty) ReadOutcome.none("no results") else Answered(a)) shouldBe ReadOutcome.none("no results")
-    }
+    HttpRead.jsonList(answering("[]"), url)((a: Seq[Int]) =>
+      if (a.isEmpty) ReadOutcome.none("no results") else Answered(a)) shouldBe ReadOutcome.none("no results")
   }
 
   it should "fail, not answer empty, when the 2xx body is an HTML page" in {
-    thePoint {
-      failedBody(HttpRead.jsonList(answering("<html><body>Service unavailable</body></html>"), url)((_: Seq[Int]) => Answered(())))
-        .should(include("not JSON"))
-    }
+    failedBody(HttpRead.jsonList(answering("<html><body>Service unavailable</body></html>"), url)((_: Seq[Int]) => Answered(())))
+      .should(include("not JSON"))
   }
 
   it should "fail on a challenge page served where JSON was expected" in {
-    thePoint {
-      failedBody(HttpRead.jsonList(answering(CloudflareChallenge), url)((_: Seq[Int]) => Answered(()))) should include("Cloudflare")
-    }
+    failedBody(HttpRead.jsonList(answering(CloudflareChallenge), url)((_: Seq[Int]) => Answered(()))) should include("Cloudflare")
   }
 
   it should "fail when the root is an error object rather than the array" in {
-    thePoint {
-      failedBody(HttpRead.jsonList(answering("""{"Error":"Request limit reached!"}"""), url)((_: Seq[Int]) => Answered(())))
-        .should(include("not an array"))
-    }
+    failedBody(HttpRead.jsonList(answering("""{"Error":"Request limit reached!"}"""), url)((_: Seq[Int]) => Answered(())))
+      .should(include("not an array"))
   }
 
   it should "fail when an element is not the wire class" in {
-    thePoint {
-      failedBody(HttpRead.jsonList(answering("""[1,"two"]"""), url)((_: Seq[Int]) => Answered(()))) should include("expected shape")
-    }
+    failedBody(HttpRead.jsonList(answering("""[1,"two"]"""), url)((_: Seq[Int]) => Answered(()))) should include("expected shape")
   }
 
   "json" should "fail when the root is an array" in {
-    thePoint {
-      failedBody(HttpRead.json(answering("[]"), url)((_: Probe) => Answered(()))) should include("not an object")
-    }
+    failedBody(HttpRead.json(answering("[]"), url)((_: Probe) => Answered(()))) should include("not an object")
   }
 
   it should "turn a parser that throws into an unexpected body, not an empty answer" in {
-    thePoint {
-      failedBody(HttpRead.json(answering("""{"name":"a"}"""), url)((p: Probe) => Answered(p.count.getOrElse(throw new IllegalStateException("no count")))))
-        .should(include("parser threw"))
-    }
+    failedBody(HttpRead.json(answering("""{"name":"a"}"""), url)((p: Probe) => Answered(p.count.getOrElse(throw new IllegalStateException("no count")))))
+      .should(include("parser threw"))
   }
 
   "html" should "parse a page carrying its marker" in {
-    thePoint {
-      HttpRead.html(answering("""<div id="repertoire">x</div>"""), url, PageMarker("id=\"repertoire\""))(b => Answered(b.length))
-        .shouldBe(a[Answered[?]])
-    }
+    HttpRead.html(answering("""<div id="repertoire">x</div>"""), url, PageMarker("id=\"repertoire\""))(b => Answered(b.length))
+      .shouldBe(a[Answered[?]])
   }
 
   it should "fail on a page without the marker" in {
-    thePoint {
-      failedBody(HttpRead.html(answering("<html>maintenance</html>"), url, PageMarker("id=\"repertoire\""))(_ => Answered(())))
-        .should(include("repertoire"))
-    }
+    failedBody(HttpRead.html(answering("<html>maintenance</html>"), url, PageMarker("id=\"repertoire\""))(_ => Answered(())))
+      .should(include("repertoire"))
   }
 
   it should "fail on a DataDome challenge" in {
-    thePoint {
-      failedBody(HttpRead.html(answering(DataDomeChallenge), url, PageMarker("<body"))(_ => Answered(()))) should include("DataDome")
-    }
+    failedBody(HttpRead.html(answering(DataDomeChallenge), url, PageMarker("<body"))(_ => Answered(()))) should include("DataDome")
   }
 
   "text" should "not mistake Cloudflare's beacon on a normal page for a challenge" in {
     val page = """<html><body>films<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></body></html>"""
-    thePoint {
-      HttpRead.text(answering(page), url)(b => Answered(b)) shouldBe Answered(page)
-    }
+    HttpRead.text(answering(page), url)(b => Answered(b)) shouldBe Answered(page)
   }
 
   // Imperva Incapsula injects this script into EVERY page it protects, so a real page carries it.
@@ -191,19 +155,15 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
 
   "ChallengePage" should "not mistake Incapsula's script injected into a real page for a challenge" in {
     val page = s"<html><head>$IncapsulaInjected</head><body>${"<div class=\"film\">Diuna</div>" * 300}</body></html>"
-    thePoint {
-      ChallengePage.detect(page) shouldBe None
-    }
+    ChallengePage.detect(page) shouldBe None
   }
 
   // DataDome and PerimeterX answer an API-style request with a JSON block, not an HTML page: relayed as a 2xx by a
   // proxy, it is a challenge all the same, and the route must fall through rather than book the proxy as having served.
   it should "recognise a vendor's JSON block as the challenge it is" in {
-    thePoint {
-      ChallengePage.detect("""{"url":"https://geo.captcha-delivery.com/captcha/?initialCid=AHrlqAAAAAMA"}""") shouldBe Some("DataDome")
-      ChallengePage.detect("""  {"appId":"PXabc","blockScript":"/px-captcha/main.min.js"}""") shouldBe Some("PerimeterX")
-      ChallengePage.detect("""{"results":[{"id":1018,"title":"Mulholland Drive"}]}""") shouldBe None
-    }
+    ChallengePage.detect("""{"url":"https://geo.captcha-delivery.com/captcha/?initialCid=AHrlqAAAAAMA"}""") shouldBe Some("DataDome")
+    ChallengePage.detect("""  {"appId":"PXabc","blockScript":"/px-captcha/main.min.js"}""") shouldBe Some("PerimeterX")
+    ChallengePage.detect("""{"results":[{"id":1018,"title":"Mulholland Drive"}]}""") shouldBe None
   }
 
   // LiteSpeed's reCAPTCHA gate, as kinomarzenie.pl served it to the worker's Hetzner IP for a browser User-Agent from
@@ -223,32 +183,24 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
   // so a body is searched in its first SearchedChars: a challenge page whole, a long page only where one would say so.
   it should "search a long body only as far as a challenge page reaches" in {
     val filler = "<div class=\"film\">Diuna</div>" * (ChallengePage.SearchedChars / 20)
-    thePoint {
-      ChallengePage.detect(s"<html><head><title>Just a moment...</title></head><body>$filler</body></html>") shouldBe Some("Cloudflare")
-      ChallengePage.detect(s"<html><body>$filler<div id=\"px-captcha\"></div></body></html>") shouldBe None
-      ChallengePage.detect(s"<html><body>${filler.take(ChallengePage.SearchedChars - 200)}<div id=\"px-captcha\"></div></body></html>") shouldBe
-        Some("PerimeterX")
-    }
+    ChallengePage.detect(s"<html><head><title>Just a moment...</title></head><body>$filler</body></html>") shouldBe Some("Cloudflare")
+    ChallengePage.detect(s"<html><body>$filler<div id=\"px-captcha\"></div></body></html>") shouldBe None
+    ChallengePage.detect(s"<html><body>${filler.take(ChallengePage.SearchedChars - 200)}<div id=\"px-captcha\"></div></body></html>") shouldBe
+      Some("PerimeterX")
   }
 
   it should "recognise Incapsula's block page and its bare JS challenge" in {
-    thePoint {
-      ChallengePage.detect(IncapsulaBlock) shouldBe Some("Incapsula")
-      ChallengePage.detect(IncapsulaJsChallenge) shouldBe Some("Incapsula")
-    }
+    ChallengePage.detect(IncapsulaBlock) shouldBe Some("Incapsula")
+    ChallengePage.detect(IncapsulaJsChallenge) shouldBe Some("Incapsula")
   }
 
   "every helper" should "read a typed 404 as absent and a 503 as failed" in {
-    thePoint {
-      HttpRead.text(throwing(new HttpStatusException(404, "GET", url, None)), url)(Answered(_)) shouldBe a[Absent]
-      HttpRead.jsonList(throwing(new HttpStatusException(503, "GET", url, None)), url)((a: Seq[Int]) => Answered(a)) shouldBe a[Failed]
-    }
+    HttpRead.text(throwing(new HttpStatusException(404, "GET", url, None)), url)(Answered(_)) shouldBe a[Absent]
+    HttpRead.jsonList(throwing(new HttpStatusException(503, "GET", url, None)), url)((a: Seq[Int]) => Answered(a)) shouldBe a[Failed]
   }
 
   it should "mask credentials in the explained failure" in {
-    thePoint {
-      HttpRead.jsonList(answering("<html/>"), url)((a: Seq[Int]) => Answered(a)).explain should not include "secret"
-    }
+    HttpRead.jsonList(answering("<html/>"), url)((a: Seq[Int]) => Answered(a)).explain should not include "secret"
   }
 
   "page" should "return a page, rethrow a 404 as the original status, and refuse a challenge" in {
@@ -262,29 +214,23 @@ class HttpReadSpec extends AnyFlatSpec with Matchers {
 
   "postPage and pageBytes" should "refuse a challenge page like page does" in {
     val graph = new ScriptedByMethodHttpFetch(_ => CloudflareChallenge, (_, body) => if (body == "ok") "{}" else CloudflareChallenge)
-    thePoint {
-      HttpRead.postPage(graph, url, "ok") shouldBe "{}"
-      an[UnexpectedBodyException] should be thrownBy HttpRead.postPage(graph, url, "x")
-      an[UnexpectedBodyException] should be thrownBy HttpRead.pageBytes(graph, url)
-      new String(HttpRead.pageBytes(answering("caf\u00e9"), url), "UTF-8") shouldBe "caf\u00e9"
-    }
+    HttpRead.postPage(graph, url, "ok") shouldBe "{}"
+    an[UnexpectedBodyException] should be thrownBy HttpRead.postPage(graph, url, "x")
+    an[UnexpectedBodyException] should be thrownBy HttpRead.pageBytes(graph, url)
+    new String(HttpRead.pageBytes(answering("caf\u00e9"), url), "UTF-8") shouldBe "caf\u00e9"
   }
 
   "pageAfterWarmup" should "read once when the first read answers, warming nothing" in {
     var warmed = 0
-    thePoint {
-      HttpRead.pageAfterWarmup(answering("<p>ok</p>"), url)(_ => warmed += 1) shouldBe "<p>ok</p>"
-      warmed shouldBe 0
-    }
+    HttpRead.pageAfterWarmup(answering("<p>ok</p>"), url)(_ => warmed += 1) shouldBe "<p>ok</p>"
+    warmed shouldBe 0
   }
 
   it should "warm up after a failed read, then read once more, ignoring the warmup's own failure" in {
     val reads = scala.collection.mutable.ListBuffer.empty[String]
     val fetch = new ScriptedByUrlHttpFetch(u => { reads += u; if (reads.size == 1) throw new RuntimeException("no session") else "<p>ok</p>" })
-    thePoint {
-      HttpRead.pageAfterWarmup(fetch, url)(_ => throw new RuntimeException("warmup refused")) shouldBe "<p>ok</p>"
-      reads.toList shouldBe List(url, url)
-    }
+    HttpRead.pageAfterWarmup(fetch, url)(_ => throw new RuntimeException("warmup refused")) shouldBe "<p>ok</p>"
+    reads.toList shouldBe List(url, url)
   }
 
   it should "fail with the second read's failure when it fails too" in {

@@ -179,42 +179,32 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   // the rule store), and two strands added a day apart each brought their own copy.
   "ExtraTitleRules" should "give every rule an id of its own" in {
     val ids = services.titles.rules.ExtraTitleRules.all.map(_.id)
-    thePoint {
-      ids.diff(ids.distinct).distinct shouldBe empty
-    }
+    ids.diff(ids.distinct).distinct shouldBe empty
   }
 
   it should "strip a quoted banner that sits before a slash, keeping the film after it" in {
-    thePoint {
-      withExtras.search(sokolniaWajda) shouldBe "KRAJOBRAZ PO BITWIE (1970)"
-      withExtras.programmePrefix(sokolniaWajda) shouldBe Some("„WAJDA: re-wizje” 2026 / ")
-      withClue("seed rules alone keep the banner and drop the film: ")(
-        seedOnly.search(sokolniaWajda) shouldBe "„WAJDA: re-wizje” 2026")
-    }
+    withExtras.search(sokolniaWajda) shouldBe "KRAJOBRAZ PO BITWIE (1970)"
+    withExtras.programmePrefix(sokolniaWajda) shouldBe Some("„WAJDA: re-wizje” 2026 / ")
+    withClue("seed rules alone keep the banner and drop the film: ")(
+      seedOnly.search(sokolniaWajda) shouldBe "„WAJDA: re-wizje” 2026")
   }
 
   "ExtraTitleRules programme prefixes" should "extract the banner for the display row" in {
-    thePoint {
-      programmeCases.foreach { case (in, (banner, _)) =>
-        withClue(s"programmePrefix('$in'): ")(withExtras.programmeBanner(in) shouldBe Some(banner))
-      }
+    programmeCases.foreach { case (in, (banner, _)) =>
+      withClue(s"programmePrefix('$in'): ")(withExtras.programmeBanner(in) shouldBe Some(banner))
     }
   }
 
   it should "strip the banner for the external-API query" in {
-    thePoint {
-      programmeCases.foreach { case (in, (_, query)) =>
-        withClue(s"search('$in'): ")(withExtras.query(in) shouldBe query)
-      }
+    programmeCases.foreach { case (in, (_, query)) =>
+      withClue(s"search('$in'): ")(withExtras.query(in) shouldBe query)
     }
   }
 
   it should "be load-bearing — the seed rules alone leave the banner in place" in {
-    thePoint {
-      programmeCases.foreach { case (in, _) =>
-        withClue(s"seedOnly.search('$in') should be unchanged: ")(seedOnly.search(in) shouldBe in)
-        withClue(s"seedOnly.programmePrefix('$in'): ")(seedOnly.programmePrefix(in) shouldBe None)
-      }
+    programmeCases.foreach { case (in, _) =>
+      withClue(s"seedOnly.search('$in') should be unchanged: ")(seedOnly.search(in) shouldBe in)
+      withClue(s"seedOnly.programmePrefix('$in'): ")(seedOnly.programmePrefix(in) shouldBe None)
     }
   }
 
@@ -613,116 +603,98 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   // The strands billed under any venue's name read the venue as a capitalised word. Under the rules' (?i) a bare
   // \p{Lu} matched lower case too, so any word passed for the venue and "Film: kino moralne" was searched as "Film".
   "A strand billed under any venue's name" should "take only a capitalised word for the venue" in {
-    thePoint {
-      Seq(
-        "Film: kino moralne", "Film: premiera w czwartek", "Lalka: kino dostępne w czwartek", "Obcy: kadr non-fiction",
-        "naprawdę Junior: Toy Story 5", "Filmoterapia w domu | Drugie życie", "Klasyka w domu: Casablanca",
-        "Wymiary Kina na ekranie: Casablanca", "Erupcja | kino dla rodziców", "LATO w domu | Drzewo magii",
-        "DZIEŃ DZIECKA w domu - Drzewo magii", "Kobiece Wieczory w Kino domowe: Zupa nic"
-      ).foreach(t => withClue(s"search('$t'): ")(withExtras.search(t) shouldBe t))
-      // …and still the venue's name, in any case it is billed in.
-      withExtras.search("Lalka: Kino Kadr") shouldBe "Lalka"
-      withExtras.search("KADR JUNIOR: Toy Story 5") shouldBe "Toy Story 5"
-      withExtras.search("LATO w LUNIE | Drzewo magii") shouldBe "Drzewo magii"
-    }
+    Seq(
+      "Film: kino moralne", "Film: premiera w czwartek", "Lalka: kino dostępne w czwartek", "Obcy: kadr non-fiction",
+      "naprawdę Junior: Toy Story 5", "Filmoterapia w domu | Drugie życie", "Klasyka w domu: Casablanca",
+      "Wymiary Kina na ekranie: Casablanca", "Erupcja | kino dla rodziców", "LATO w domu | Drzewo magii",
+      "DZIEŃ DZIECKA w domu - Drzewo magii", "Kobiece Wieczory w Kino domowe: Zupa nic"
+    ).foreach(t => withClue(s"search('$t'): ")(withExtras.search(t) shouldBe t))
+    // …and still the venue's name, in any case it is billed in.
+    withExtras.search("Lalka: Kino Kadr") shouldBe "Lalka"
+    withExtras.search("KADR JUNIOR: Toy Story 5") shouldBe "Toy Story 5"
+    withExtras.search("LATO w LUNIE | Drzewo magii") shouldBe "Drzewo magii"
   }
 
   "ExtraTitleRules search strips" should "strip the marker for the external-API query" in {
-    thePoint {
-      searchStripCases.foreach { case (in, query) =>
-        withClue(s"search('$in'): ")(withExtras.query(in) shouldBe query)
-      }
+    searchStripCases.foreach { case (in, query) =>
+      withClue(s"search('$in'): ")(withExtras.query(in) shouldBe query)
     }
   }
 
   it should "be load-bearing — the seed rules alone leave the marker in place" in {
-    thePoint {
-      searchStripCases.foreach { case (in, _) =>
-        withClue(s"seedOnly.search('$in') should be unchanged: ")(seedOnly.search(in) shouldBe in)
-      }
+    searchStripCases.foreach { case (in, _) =>
+      withClue(s"seedOnly.search('$in') should be unchanged: ")(seedOnly.search(in) shouldBe in)
     }
   }
 
   it should "name no one venue's strand: Helios's own tag is its per-cinema rule's, and the identity model's learned decorations" in {
     // "w Helios RePlay" is peeled by Helios's own rules at ingest and learned as a suffix decoration
     // (identity-decorations.json) by the identity model; a global strip of it named one chain
-    thePoint {
-      withExtras.search("Wejście smoka w Helios RePlay") shouldBe "Wejście smoka w Helios RePlay"
-    }
+    withExtras.search("Wejście smoka w Helios RePlay") shouldBe "Wejście smoka w Helios RePlay"
   }
 
   it should "strip a '- seans' suffix only when the dash is spaced, never a hyphenated compound" in {
-    thePoint {
-      Seq("Anty-seans", "Seansowo", "Film o seansach").foreach { title =>
-        withClue(s"search('$title'): ")(withExtras.search(title) shouldBe title)
-      }
+    Seq("Anty-seans", "Seansowo", "Film o seansach").foreach { title =>
+      withClue(s"search('$title'): ")(withExtras.search(title) shouldBe title)
     }
   }
 
   it should "not fire the quoted-banner rules without their anchor" in {
     // (a) needs a leading quote + a dash; a plain '- subtitle' must survive.
-    thePoint {
-      withClue("plain dash subtitle: ")(withExtras.search("Rambo - Pierwsza krew") shouldBe "Rambo - Pierwsza krew")
-      // A fully-quoted title (no dash, no descriptor tail) hits neither banner rule,
-      // so it's left exactly as-is — crucially NOT stripped to empty.
-      withClue("fully-quoted, no dash: ")(withExtras.search("\"Whiplash\"") shouldBe "\"Whiplash\"")
-      // (b) needs the literal 'w ramach cyklu'; a quoted film with an unrelated 'w …'
-      // must NOT be amputated to its first word (left untouched, quotes and all).
-      withClue("quoted film, unrelated 'w …': ")(withExtras.search("\"Lato w mieście\"") shouldBe "\"Lato w mieście\"")
-    }
+    withClue("plain dash subtitle: ")(withExtras.search("Rambo - Pierwsza krew") shouldBe "Rambo - Pierwsza krew")
+    // A fully-quoted title (no dash, no descriptor tail) hits neither banner rule,
+    // so it's left exactly as-is — crucially NOT stripped to empty.
+    withClue("fully-quoted, no dash: ")(withExtras.search("\"Whiplash\"") shouldBe "\"Whiplash\"")
+    // (b) needs the literal 'w ramach cyklu'; a quoted film with an unrelated 'w …'
+    // must NOT be amputated to its first word (left untouched, quotes and all).
+    withClue("quoted film, unrelated 'w …': ")(withExtras.search("\"Lato w mieście\"") shouldBe "\"Lato w mieście\"")
   }
 
   it should "keep a numbered prefix that is not a festival edition, and a nested strand" in {
     // The rule is anchored on the literal word Festiwal/Festival, not on "digits then a
     // colon" — an ordinal in front of an ordinary decorated title must survive it.
-    thePoint {
-      withClue("numbered non-festival: ")(
-        withExtras.search("60. ROCZNICA PREMIERY: Rocznica") shouldBe "60. ROCZNICA PREMIERY: Rocznica")
-      // The `{{NSEP}}` name guard stops at the first hard separator, so a strand NESTED
-      // under the festival banner keeps its own prefix rather than being peeled a second
-      // time — an unnamed 'Word: ' strip is the shape the programme-prefix audit warns
-      // about, and 'Klasyka Gatunku' is not a rule.
-      withClue("nested strand: ")(
-        withExtras.search("12. Przeźrocza Festiwal Filmowy: Klasyka Gatunku: \"Człowiek z żelaza\"") shouldBe
-          "Klasyka Gatunku: \"Człowiek z żelaza\"")
-    }
+    withClue("numbered non-festival: ")(
+      withExtras.search("60. ROCZNICA PREMIERY: Rocznica") shouldBe "60. ROCZNICA PREMIERY: Rocznica")
+    // The `{{NSEP}}` name guard stops at the first hard separator, so a strand NESTED
+    // under the festival banner keeps its own prefix rather than being peeled a second
+    // time — an unnamed 'Word: ' strip is the shape the programme-prefix audit warns
+    // about, and 'Klasyka Gatunku' is not a rule.
+    withClue("nested strand: ")(
+      withExtras.search("12. Przeźrocza Festiwal Filmowy: Klasyka Gatunku: \"Człowiek z żelaza\"") shouldBe
+        "Klasyka Gatunku: \"Człowiek z żelaza\"")
   }
 
   it should "not mistake a film's own parenthetical or restoration wording for decoration" in {
     // The paren tag rule is anchored on the language words themselves, so an ordinary
     // parenthetical disambiguator survives.
-    thePoint {
-      withClue("real parenthetical: ")(
-        withExtras.search("Fatherland (Ojczyzna)") shouldBe "Fatherland (Ojczyzna)")
-      // 'Wersja' as part of a TITLE, with no separator in front of it, is not a suffix.
-      withClue("wersja in the title: ")(
-        withExtras.search("Wersja odrestaurowana mojego życia") shouldBe "Wersja odrestaurowana mojego życia")
-    }
+    withClue("real parenthetical: ")(
+      withExtras.search("Fatherland (Ojczyzna)") shouldBe "Fatherland (Ojczyzna)")
+    // 'Wersja' as part of a TITLE, with no separator in front of it, is not a suffix.
+    withClue("wersja in the title: ")(
+      withExtras.search("Wersja odrestaurowana mojego życia") shouldBe "Wersja odrestaurowana mojego życia")
   }
 
   it should "strip a pipe banner only when a cycle keyword follows the pipe" in {
     // 'Banner | Film' shape: a real film (no cycle keyword) after the pipe is KEPT —
     // the keyword guard is what stops the generic pipe rule from amputating the film.
-    thePoint {
-      withClue("film after pipe kept: ")(
-        withExtras.search("Wieczory na tarasie | Persona") shouldBe "Wieczory na tarasie | Persona")
-      // The real corpus 'Banner | Film' inverse shapes stay intact (handled as PREFIXES,
-      // never eaten as a suffix): the segment after the pipe is the film, not a banner.
-      withClue("KINO SENIORA prefix-extracted, not amputated: ")(
-        withExtras.query("KINO SENIORA | Ojczyzna") shouldBe "Ojczyzna")
-      withClue("LATO w LUNIE prefix-extracted, not amputated: ")(
-        withExtras.search("LATO w LUNIE | Drzewo magii") shouldBe "Drzewo magii")
-      // And it DOES fire when a cycle word is the first token after the pipe.
-      withClue("cycle suffix stripped: ")(
-        withExtras.search("Persona | Cykl Bergmana") shouldBe "Persona")
-      // The guard still holds against the 2026-09 strand keywords. Kino Nowe
-      // Horyzonty publishes BOTH shapes, and the same corpus that supplied
-      // "<film> | Młode Horyzonty" also supplies a Fellini banner whose FILM
-      // follows the pipe — "GŁOS Z KSIĘŻYCA" is La voce della luna, not a strand.
-      withClue("film after pipe still kept alongside the new keywords: ")(
-        withExtras.search("FEDERICO FELLINI: ciao a tutti! | GŁOS Z KSIĘŻYCA")
-          should endWith ("GŁOS Z KSIĘŻYCA"))
-    }
+    withClue("film after pipe kept: ")(
+      withExtras.search("Wieczory na tarasie | Persona") shouldBe "Wieczory na tarasie | Persona")
+    // The real corpus 'Banner | Film' inverse shapes stay intact (handled as PREFIXES,
+    // never eaten as a suffix): the segment after the pipe is the film, not a banner.
+    withClue("KINO SENIORA prefix-extracted, not amputated: ")(
+      withExtras.query("KINO SENIORA | Ojczyzna") shouldBe "Ojczyzna")
+    withClue("LATO w LUNIE prefix-extracted, not amputated: ")(
+      withExtras.search("LATO w LUNIE | Drzewo magii") shouldBe "Drzewo magii")
+    // And it DOES fire when a cycle word is the first token after the pipe.
+    withClue("cycle suffix stripped: ")(
+      withExtras.search("Persona | Cykl Bergmana") shouldBe "Persona")
+    // The guard still holds against the 2026-09 strand keywords. Kino Nowe
+    // Horyzonty publishes BOTH shapes, and the same corpus that supplied
+    // "<film> | Młode Horyzonty" also supplies a Fellini banner whose FILM
+    // follows the pipe — "GŁOS Z KSIĘŻYCA" is La voce della luna, not a strand.
+    withClue("film after pipe still kept alongside the new keywords: ")(
+      withExtras.search("FEDERICO FELLINI: ciao a tutti! | GŁOS Z KSIĘŻYCA")
+        should endWith ("GŁOS Z KSIĘŻYCA"))
   }
 
   // Real corpus strings the SEED already partially strips (so they can't go in the
@@ -734,35 +706,31 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
     // can't go in the load-bearing programmeCases list above (seedOnly.search would
     // NOT be unchanged). The prefix rule + that seed rule together take it to the
     // bare film.
-    thePoint {
-      withClue("programmePrefix: ")(
-        withExtras.programmePrefix("SPECIAL EVENT: A BEAUTIFUL MIND - 25TH ANNIVERSARY") shouldBe Some("SPECIAL EVENT: "))
-      withClue("search: ")(
-        withExtras.search("SPECIAL EVENT: A BEAUTIFUL MIND - 25TH ANNIVERSARY") shouldBe "A BEAUTIFUL MIND")
-      withClue("search: ")(
-        withExtras.search("SPECIAL EVENT: IT'S A WONDERFUL LIFE - 80TH ANNIVERSARY") shouldBe "IT'S A WONDERFUL LIFE")
-      withClue("search: ")(
-        withExtras.search("SPECIAL EVENT: THE MALTESE FALCON (1941) - 85TH ANNIVERSARY") shouldBe "THE MALTESE FALCON (1941)")
-    }
+    withClue("programmePrefix: ")(
+      withExtras.programmePrefix("SPECIAL EVENT: A BEAUTIFUL MIND - 25TH ANNIVERSARY") shouldBe Some("SPECIAL EVENT: "))
+    withClue("search: ")(
+      withExtras.search("SPECIAL EVENT: A BEAUTIFUL MIND - 25TH ANNIVERSARY") shouldBe "A BEAUTIFUL MIND")
+    withClue("search: ")(
+      withExtras.search("SPECIAL EVENT: IT'S A WONDERFUL LIFE - 80TH ANNIVERSARY") shouldBe "IT'S A WONDERFUL LIFE")
+    withClue("search: ")(
+      withExtras.search("SPECIAL EVENT: THE MALTESE FALCON (1941) - 85TH ANNIVERSARY") shouldBe "THE MALTESE FALCON (1941)")
   }
 
   it should "resolve banner suffixes that sit behind a seed-stripped '+ …' tail" in {
-    thePoint {
-      withClue("Lato + Modowy tail: ")(
-        withExtras.search("Klatka dla ptaków | Lato z Robinem Williamsem + Modowy Klub Filmowy") shouldBe "Klatka dla ptaków")
-      // Ninth-wave: the 'Filmoterapia w Lunie' series pipe-wraps the film in the
-      // middle; the seed's '+ …' PlusSuffix already drops '+ rozmowa Martyny Harland',
-      // so this can't go in the load-bearing list. The xtra rule captures the middle
-      // segment regardless of the tail.
-      withClue("Filmoterapia w Lunie pipe-wrapped: ")(
-        withExtras.search("Filmoterapia W Lunie | O czym sobie nie mówmy | seans + rozmowa Martyny Harland") shouldBe "O czym sobie nie mówmy")
-      withClue("Filmoterapia w Lunie no tail: ")(
-        withExtras.search("Filmoterapia w Lunie | Drugie życie") shouldBe "Drugie życie")
-      withClue("Filmoterapia under another venue's name: ")(
-        withExtras.search("Filmoterapia w Muzie | Drugie życie | seans + rozmowa") shouldBe "Drugie życie")
-      withClue("seed alone leaves the other venue's Filmoterapia: ")(
-        seedOnly.search("Filmoterapia w Muzie | Drugie życie | seans + rozmowa") should startWith("Filmoterapia w Muzie |"))
-    }
+    withClue("Lato + Modowy tail: ")(
+      withExtras.search("Klatka dla ptaków | Lato z Robinem Williamsem + Modowy Klub Filmowy") shouldBe "Klatka dla ptaków")
+    // Ninth-wave: the 'Filmoterapia w Lunie' series pipe-wraps the film in the
+    // middle; the seed's '+ …' PlusSuffix already drops '+ rozmowa Martyny Harland',
+    // so this can't go in the load-bearing list. The xtra rule captures the middle
+    // segment regardless of the tail.
+    withClue("Filmoterapia w Lunie pipe-wrapped: ")(
+      withExtras.search("Filmoterapia W Lunie | O czym sobie nie mówmy | seans + rozmowa Martyny Harland") shouldBe "O czym sobie nie mówmy")
+    withClue("Filmoterapia w Lunie no tail: ")(
+      withExtras.search("Filmoterapia w Lunie | Drugie życie") shouldBe "Drugie życie")
+    withClue("Filmoterapia under another venue's name: ")(
+      withExtras.search("Filmoterapia w Muzie | Drugie życie | seans + rozmowa") shouldBe "Drugie życie")
+    withClue("seed alone leaves the other venue's Filmoterapia: ")(
+      seedOnly.search("Filmoterapia w Muzie | Drugie życie | seans + rozmowa") should startWith("Filmoterapia w Muzie |"))
   }
 
   // ── negative controls: real titles must survive untouched ──────────────────
@@ -808,12 +776,10 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   )
 
   it should "never touch a plain colon/word title" in {
-    thePoint {
-      untouched.foreach { t =>
-        withClue(s"search('$t'): ")(withExtras.search(t) shouldBe t)
-        withClue(s"structural('$t'): ")(withExtras.structural(t) shouldBe t)
-        withClue(s"programmePrefix('$t'): ")(withExtras.programmePrefix(t) shouldBe None)
-      }
+    untouched.foreach { t =>
+      withClue(s"search('$t'): ")(withExtras.search(t) shouldBe t)
+      withClue(s"structural('$t'): ")(withExtras.structural(t) shouldBe t)
+      withClue(s"programmePrefix('$t'): ")(withExtras.programmePrefix(t) shouldBe None)
     }
   }
 
@@ -868,19 +834,15 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   private val canonicalKey = mergeKey(seedOnly, canonicalFilm) // "mandalorianigrogu"
 
   "ExtraTitleRules canonical merges" should "fold every Mandalorian i Grogu spelling onto one key" in {
-    thePoint {
-      (seedAlreadyMerges ++ additionsMerge).foreach { v =>
-        withClue(s"foldKey('$v'): ")(foldKey(withExtras, v) shouldBe canonicalKey)
-      }
+    (seedAlreadyMerges ++ additionsMerge).foreach { v =>
+      withClue(s"foldKey('$v'): ")(foldKey(withExtras, v) shouldBe canonicalKey)
     }
   }
 
   it should "be load-bearing — the seed rules leave the addition-only spellings unmerged" in {
-    thePoint {
-      additionsMerge.foreach { v =>
-        withClue(s"seedOnly.mergeKey('$v') should NOT yet equal the film key: ")(
-          mergeKey(seedOnly, v) should not be canonicalKey)
-      }
+    additionsMerge.foreach { v =>
+      withClue(s"seedOnly.mergeKey('$v') should NOT yet equal the film key: ")(
+        mergeKey(seedOnly, v) should not be canonicalKey)
     }
   }
 
@@ -895,11 +857,9 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
       "Drzewo magii 2D DUBBING"       -> "Drzewo magii",
       "Babystar - lektor"             -> "Babystar"
     )
-    thePoint {
-      cases.foreach { case (variant, base) =>
-        withClue(s"foldKey('$variant') vs '$base': ")(
-          foldKey(withExtras, variant) shouldBe foldKey(withExtras, base))
-      }
+    cases.foreach { case (variant, base) =>
+      withClue(s"foldKey('$variant') vs '$base': ")(
+        foldKey(withExtras, variant) shouldBe foldKey(withExtras, base))
     }
   }
 
@@ -921,11 +881,9 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
       "Pan Tadeusz - 1999"              -> "Pan Tadeusz",
       "Pan Tadeusz, 1999"               -> "Pan Tadeusz"
     )
-    thePoint {
-      cases.foreach { case (variant, base) =>
-        withClue(s"foldKey('$variant') vs '$base': ")(
-          foldKey(withExtras, variant) shouldBe foldKey(withExtras, base))
-      }
+    cases.foreach { case (variant, base) =>
+      withClue(s"foldKey('$variant') vs '$base': ")(
+        foldKey(withExtras, variant) shouldBe foldKey(withExtras, base))
     }
   }
 
@@ -934,17 +892,15 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
     // the paren, curly, angle and separator forms merge only WITH the extras.
     // (Square `[1991]` is NOT here: the seed's trailing-`[…]` format-tag strip
     // already folds it, so it isn't addition-only.)
-    thePoint {
-      Seq(
-        "Milczenie owiec (1991)" -> "Milczenie owiec",
-        "Osiem i pół {1963}"     -> "Osiem i pół",
-        "Lawa <1989>"            -> "Lawa",
-        "Pan Tadeusz - 1999"     -> "Pan Tadeusz",
-        "Pan Tadeusz, 1999"      -> "Pan Tadeusz"
-      ).foreach { case (variant, base) =>
-        withClue(s"seedOnly.foldKey('$variant') should NOT yet equal '$base': ")(
-          foldKey(seedOnly, variant) should not be foldKey(seedOnly, base))
-      }
+    Seq(
+      "Milczenie owiec (1991)" -> "Milczenie owiec",
+      "Osiem i pół {1963}"     -> "Osiem i pół",
+      "Lawa <1989>"            -> "Lawa",
+      "Pan Tadeusz - 1999"     -> "Pan Tadeusz",
+      "Pan Tadeusz, 1999"      -> "Pan Tadeusz"
+    ).foreach { case (variant, base) =>
+      withClue(s"seedOnly.foldKey('$variant') should NOT yet equal '$base': ")(
+        foldKey(seedOnly, variant) should not be foldKey(seedOnly, base))
     }
   }
 
@@ -957,19 +913,15 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
       "Zbrodnie przyszłości | Polska premiera", "Zbrodnie przyszłości - śląska premiera", "Zbrodnie przyszłości – premiera filmu",
       // Qualifier AFTER 'Premiera' (national/world premiere), not just before it.
       "Zbrodnie przyszłości - Premiera Krajowa", "Zbrodnie przyszłości | Premiera Ogólnopolska", "Zbrodnie przyszłości – premiera światowa")
-    thePoint {
-      cases.foreach { variant =>
-        withClue(s"apiQuery('$variant'): ")(withExtras.search(variant) shouldBe "Zbrodnie przyszłości")
-        withClue(s"canonical('$variant') keeps it: ")(withExtras.canonical(variant) shouldBe variant)
-        withClue(s"foldKey('$variant') stays its own: ")(foldKey(withExtras, variant) should not be foldKey(withExtras, "Zbrodnie przyszłości"))
-      }
+    cases.foreach { variant =>
+      withClue(s"apiQuery('$variant'): ")(withExtras.search(variant) shouldBe "Zbrodnie przyszłości")
+      withClue(s"canonical('$variant') keeps it: ")(withExtras.canonical(variant) shouldBe variant)
+      withClue(s"foldKey('$variant') stays its own: ")(foldKey(withExtras, variant) should not be foldKey(withExtras, "Zbrodnie przyszłości"))
     }
   }
 
   it should "be load-bearing — the seed rules search the '– Premiera' suffix along" in {
-    thePoint {
-      seedOnly.search("Zbrodnie przyszłości – Wielka Premiera") should not be "Zbrodnie przyszłości"
-    }
+    seedOnly.search("Zbrodnie przyszłości – Wielka Premiera") should not be "Zbrodnie przyszłości"
   }
 
   it should "not strip a bare 'Premiera' / 'przedpremiera' — no separator, or the przed- prefix" in {
@@ -979,10 +931,8 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
       "Takie jest życie - przedpremiera",  // an EARLIER screening — kept its own row (query-only strip)
       "Ojczyzna | przedpremierowo"
     )
-    thePoint {
-      unharmed.foreach { t =>
-        withClue(s"canonical('$t') unchanged: ")(withExtras.canonical(t) shouldBe t)
-      }
+    unharmed.foreach { t =>
+      withClue(s"canonical('$t') unchanged: ")(withExtras.canonical(t) shouldBe t)
     }
   }
 
@@ -1010,26 +960,22 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
       "Salto | 100. rocznica urodzin Tadeusza Konwickiego"         -> "Salto",
       "Matka Joanna od Aniołów | 100. rocznica urodzin Konwickiego" -> "Matka Joanna od Aniołów"
     )
-    thePoint {
-      cases.foreach { case (variant, base) =>
-        withClue(s"canonical('$variant') → '$base': ")(
-          withExtras.canonical(variant) shouldBe base)
-        withClue(s"foldKey('$variant') vs '$base': ")(
-          foldKey(withExtras, variant) shouldBe foldKey(withExtras, base))
-      }
+    cases.foreach { case (variant, base) =>
+      withClue(s"canonical('$variant') → '$base': ")(
+        withExtras.canonical(variant) shouldBe base)
+      withClue(s"foldKey('$variant') vs '$base': ")(
+        foldKey(withExtras, variant) shouldBe foldKey(withExtras, base))
     }
   }
 
   it should "be load-bearing — the seed rules leave the 'N. Rocznica' suffix on the display title" in {
-    thePoint {
-      Seq(
-        "Terminator 2: dzień sądu - 35. Rocznica",
-        "Kosmiczny mecz. 30 rocznica",
-        "Salto | 100. rocznica urodzin Tadeusza Konwickiego"
-      ).foreach { v =>
-        withClue(s"seedOnly.canonical('$v') should still carry the suffix: ")(
-          seedOnly.canonical(v) shouldBe v)
-      }
+    Seq(
+      "Terminator 2: dzień sądu - 35. Rocznica",
+      "Kosmiczny mecz. 30 rocznica",
+      "Salto | 100. rocznica urodzin Tadeusza Konwickiego"
+    ).foreach { v =>
+      withClue(s"seedOnly.canonical('$v') should still carry the suffix: ")(
+        seedOnly.canonical(v) shouldBe v)
     }
   }
 
@@ -1047,10 +993,8 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
       "100. rocznica urodzin Tadeusza Konwickiego: \"Przechodzień\", \"Jak daleko stąd, jak blisko\"",
       "90. rocznica urodzin Pavarottiego- Koncert gwiazd z Arena di Verona Napisy PL"
     )
-    thePoint {
-      unharmed.foreach { t =>
-        withClue(s"canonical('$t') unchanged: ")(withExtras.canonical(t) shouldBe t)
-      }
+    unharmed.foreach { t =>
+      withClue(s"canonical('$t') unchanged: ")(withExtras.canonical(t) shouldBe t)
     }
   }
 
@@ -1134,51 +1078,43 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
     germanBroadcastGroups ++ britishBroadcastGroups ++ americanAndPolishBroadcastGroups
 
   "the live-relay broadcast rules" should "give every spelling of one production one banner and one key" in {
-    thePoint {
-      broadcastGroups.foreach { case (country, unified, spellings) =>
-        val rules = countryRules(country)
-        spellings.foreach { s =>
-          withClue(s"[$country] canonical('$s'): ")(rules.canonical(normalize(s)) shouldBe unified)
-          withClue(s"[$country] mergeKey('$s'): ")(mergeKey(rules, s) shouldBe mergeKey(rules, unified))
-        }
+    broadcastGroups.foreach { case (country, unified, spellings) =>
+      val rules = countryRules(country)
+      spellings.foreach { s =>
+        withClue(s"[$country] canonical('$s'): ")(rules.canonical(normalize(s)) shouldBe unified)
+        withClue(s"[$country] mergeKey('$s'): ")(mergeKey(rules, s) shouldBe mergeKey(rules, unified))
       }
     }
   }
 
   it should "be load-bearing — the seed rules leave each production split across its spellings" in {
-    thePoint {
-      broadcastGroups.filter(_._3.size > 1).foreach { case (country, _, spellings) =>
-        withClue(s"[$country] seed keys of ${spellings.mkString(" / ")}: ")(
-          spellings.map(mergeKey(countrySeed(country), _)).distinct.size should be > 1)
-      }
+    broadcastGroups.filter(_._3.size > 1).foreach { case (country, _, spellings) =>
+      withClue(s"[$country] seed keys of ${spellings.mkString(" / ")}: ")(
+        spellings.map(mergeKey(countrySeed(country), _)).distinct.size should be > 1)
     }
   }
 
   it should "keep the banner, so a broadcast never folds onto a film of the work's name" in {
-    thePoint {
-      broadcastGroups.foreach { case (country, unified, _) =>
-        val work = unified.substring(unified.indexOf(": ") + 2)
-        withClue(s"[$country] '$unified' vs '$work': ")(
-          mergeKey(countryRules(country), unified) should not be mergeKey(countryRules(country), work))
-      }
+    broadcastGroups.foreach { case (country, unified, _) =>
+      val work = unified.substring(unified.indexOf(": ") + 2)
+      withClue(s"[$country] '$unified' vs '$work': ")(
+        mergeKey(countryRules(country), unified) should not be mergeKey(countryRules(country), work))
     }
   }
 
   it should "leave alone a banner that IS the listing, and titles that merely mention a house or a season" in {
-    thePoint {
-      Seq(
-        "The Metropolitan Opera 2026-27 Live in HD Series",
-        "The Metropolitan Opera 2026-2027 Special Program",
-        "Met Opera Live in HD",
-        "Royal Ballet & Opera Live",
-        "The Royal Ballet",
-        "Uwierz w ducha | 10/10 Klasyka filmowa",
-        "Katy Perry: The Lifetimes Tour - Live From Paris",
-        "September 5 - The Day Terror Went Live",
-        "Manon"
-      ).foreach { t =>
-        withClue(s"canonical('$t') unchanged: ")(countryRules(models.Country.UnitedKingdom).canonical(t) shouldBe t)
-      }
+    Seq(
+      "The Metropolitan Opera 2026-27 Live in HD Series",
+      "The Metropolitan Opera 2026-2027 Special Program",
+      "Met Opera Live in HD",
+      "Royal Ballet & Opera Live",
+      "The Royal Ballet",
+      "Uwierz w ducha | 10/10 Klasyka filmowa",
+      "Katy Perry: The Lifetimes Tour - Live From Paris",
+      "September 5 - The Day Terror Went Live",
+      "Manon"
+    ).foreach { t =>
+      withClue(s"canonical('$t') unchanged: ")(countryRules(models.Country.UnitedKingdom).canonical(t) shouldBe t)
     }
   }
 
@@ -1186,11 +1122,9 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   // Premiera Krajowa" (Kino Hel, Konin): `FormatTags` peels format only from the END, so the premiere strip
   // takes the format with it — for the lookup; the screening keeps its row.
   it should "look the film up without a format tag glued before a premiere marker" in {
-    thePoint {
-      Seq("ODYSEJA - 2D napisy - Premiera Krajowa" -> "ODYSEJA", "Odyseja - 2D dubbing - Premiera" -> "Odyseja",
-        "Toy Story 5 | 3D napisy | Premiera Ogólnopolska" -> "Toy Story 5").foreach { case (variant, base) =>
-        withClue(s"apiQuery('$variant'): ")(withExtras.search(variant) shouldBe base)
-      }
+    Seq("ODYSEJA - 2D napisy - Premiera Krajowa" -> "ODYSEJA", "Odyseja - 2D dubbing - Premiera" -> "Odyseja",
+      "Toy Story 5 | 3D napisy | Premiera Ogólnopolska" -> "Toy Story 5").foreach { case (variant, base) =>
+      withClue(s"apiQuery('$variant'): ")(withExtras.search(variant) shouldBe base)
     }
   }
 
@@ -1210,10 +1144,8 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
 
   it should "fold every 'skarpetek 3. Ale kosmos!' spelling onto one key" in {
     val key = mergeKey(withExtras, skarpetek3Canonical)
-    thePoint {
-      skarpetek3Variants.foreach { v =>
-        withClue(s"mergeKey('$v'): ")(mergeKey(withExtras, v) shouldBe key)
-      }
+    skarpetek3Variants.foreach { v =>
+      withClue(s"mergeKey('$v'): ")(mergeKey(withExtras, v) shouldBe key)
     }
   }
 
@@ -1224,27 +1156,23 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
     // the Roman "III", and the bare "…Ale kosmos" without the "!" already share
     // the seed key — the alphanumeric-only sanitize drops the trailing "!" — so
     // those are NOT the load-bearing cases.)
-    thePoint {
-      Seq(
-        "Niesamowite przygody skarpetek 3. Ale ko",
-        "Niesamowite przygody skarpetek 3. Ale kosmos! 2D Dubbing"
-      ).foreach { v =>
-        withClue(s"seedOnly.mergeKey('$v') should NOT yet equal the canonical key: ")(
-          mergeKey(seedOnly, v) should not be key)
-      }
+    Seq(
+      "Niesamowite przygody skarpetek 3. Ale ko",
+      "Niesamowite przygody skarpetek 3. Ale kosmos! 2D Dubbing"
+    ).foreach { v =>
+      withClue(s"seedOnly.mergeKey('$v') should NOT yet equal the canonical key: ")(
+        mergeKey(seedOnly, v) should not be key)
     }
   }
 
   it should "keep the FIRST and SECOND skarpetek films as their own rows" in {
     val third = mergeKey(withExtras, skarpetek3Canonical)
-    thePoint {
-      Seq(
-        "Niesamowite przygody skarpetek",                  // film 1 — no number
-        "Niesamowite przygody skarpetek 2. Skarpetki górą!" // film 2
-      ).foreach { v =>
-        withClue(s"mergeKey('$v') must NOT collapse into film 3: ")(
-          mergeKey(withExtras, v) should not be third)
-      }
+    Seq(
+      "Niesamowite przygody skarpetek",                  // film 1 — no number
+      "Niesamowite przygody skarpetek 2. Skarpetki górą!" // film 2
+    ).foreach { v =>
+      withClue(s"mergeKey('$v') must NOT collapse into film 3: ")(
+        mergeKey(withExtras, v) should not be third)
     }
   }
 
@@ -1280,20 +1208,16 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   )
 
   it should "fold every Fellini-retrospective decoration onto the bare film's merge key (the Trójmiasto/GCF served-count flap)" in {
-    thePoint {
-      felliniDecorated.foreach { case (decorated, bare) =>
-        withClue(s"mergeKey('$decorated') vs '$bare': ")(
-          mergeKey(withExtras, decorated) shouldBe mergeKey(withExtras, bare))
-      }
+    felliniDecorated.foreach { case (decorated, bare) =>
+      withClue(s"mergeKey('$decorated') vs '$bare': ")(
+        mergeKey(withExtras, decorated) shouldBe mergeKey(withExtras, bare))
     }
   }
 
   it should "be load-bearing — the seed rules leave the Fellini banner in the key" in {
-    thePoint {
-      felliniDecorated.foreach { case (decorated, bare) =>
-        withClue(s"seedOnly.mergeKey('$decorated') should NOT yet equal '$bare': ")(
-          mergeKey(seedOnly, decorated) should not be mergeKey(seedOnly, bare))
-      }
+    felliniDecorated.foreach { case (decorated, bare) =>
+      withClue(s"seedOnly.mergeKey('$decorated') should NOT yet equal '$bare': ")(
+        mergeKey(seedOnly, decorated) should not be mergeKey(seedOnly, bare))
     }
   }
 
@@ -1309,15 +1233,13 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
       "Toy Story 5 ukraiński napisy",
       "Toy Story 5 (ukraiński dubbing)"
     )
-    thePoint {
-      ukrainian.foreach { v =>
-        withClue(s"canonical('$v') must be unchanged (Ukrainian marker preserved): ")(
-          withExtras.canonical(v) shouldBe v)
-        // And it must NOT collapse onto the base film's key.
-        val base = v.replaceAll("(?i)\\s*\\(?\\s*ukrai[ńn]ski|ukrainian.*$", "").trim
-        withClue(s"mergeKey('$v') should NOT equal the base '$base': ")(
-          mergeKey(withExtras, v) should not be mergeKey(withExtras, base))
-      }
+    ukrainian.foreach { v =>
+      withClue(s"canonical('$v') must be unchanged (Ukrainian marker preserved): ")(
+        withExtras.canonical(v) shouldBe v)
+      // And it must NOT collapse onto the base film's key.
+      val base = v.replaceAll("(?i)\\s*\\(?\\s*ukrai[ńn]ski|ukrainian.*$", "").trim
+      withClue(s"mergeKey('$v') should NOT equal the base '$base': ")(
+        mergeKey(withExtras, v) should not be mergeKey(withExtras, base))
     }
   }
 
@@ -1333,10 +1255,8 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
       "Blade Runner 2049",    // trailing year, but unparenthesised + part of the title
       "Top Gun: Maverick"
     )
-    thePoint {
-      unharmed.foreach { t =>
-        withClue(s"canonical('$t') unchanged: ")(withExtras.canonical(t) shouldBe t)
-      }
+    unharmed.foreach { t =>
+      withClue(s"canonical('$t') unchanged: ")(withExtras.canonical(t) shouldBe t)
     }
   }
 
@@ -1370,13 +1290,11 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
    *  the seed slash rule would throw the film away entirely if the house brand were not
    *  already gone by the time the structural tier runs. */
   "a banner that takes two tiers to strip" should "still reach the bare film" in {
-    thePoint {
-      withExtras.search("Spotkania O! złości: czułe kino: W głowie się nie mieści 2") shouldBe
-        "W głowie się nie mieści 2"
-      withExtras.search(
-        withExtras.perCinema(TitleRuleKey("kino-bajka-kluczbork"), "KLAPS / Kino Kobiet: Jak żyć, żeby nie zwariować")) shouldBe
-        "Jak żyć, żeby nie zwariować"
-    }
+    withExtras.search("Spotkania O! złości: czułe kino: W głowie się nie mieści 2") shouldBe
+      "W głowie się nie mieści 2"
+    withExtras.search(
+      withExtras.perCinema(TitleRuleKey("kino-bajka-kluczbork"), "KLAPS / Kino Kobiet: Jak żyć, żeby nie zwariować")) shouldBe
+      "Jak żyć, żeby nie zwariować"
   }
 
   /** Listings of the 2026-10-07 Polish recording whose TMDB query kept a screening marker
@@ -1413,19 +1331,15 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
 
   "A screening marker the 2026-10-07 recording billed" should "leave the listing's search query" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      screeningMarkerListings.foreach { case ((cinema, raw), query) =>
-        withClue(s"searchQuery of '$raw' at ${cinema.displayName}: ")(listingQuery(titles, cinema, raw) shouldBe query)
-      }
+    screeningMarkerListings.foreach { case ((cinema, raw), query) =>
+      withClue(s"searchQuery of '$raw' at ${cinema.displayName}: ")(listingQuery(titles, cinema, raw) shouldBe query)
     }
   }
 
   it should "be load-bearing — the seed rules alone search the marker along" in {
     val titles = new TitleNormalizer(seedOnly)
-    thePoint {
-      screeningMarkerListings.foreach { case ((cinema, raw), query) =>
-        withClue(s"seed searchQuery of '$raw': ")(listingQuery(titles, cinema, raw) should not be query)
-      }
+    screeningMarkerListings.foreach { case ((cinema, raw), query) =>
+      withClue(s"seed searchQuery of '$raw': ")(listingQuery(titles, cinema, raw) should not be query)
     }
   }
 
@@ -1434,18 +1348,14 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   // "… PREMIERA" is the cost, taken knowingly.
   it should "take a shouted title's PREMIERA as the venue's note" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      listingQuery(titles, models.KinoCentrum3D, "LALKA PREMIERA") shouldBe "Lalka"
-      listingQuery(titles, models.KinoCentrum3D, "OSTATNIA PREMIERA") shouldBe "Ostatnia"
-    }
+    listingQuery(titles, models.KinoCentrum3D, "LALKA PREMIERA") shouldBe "Lalka"
+    listingQuery(titles, models.KinoCentrum3D, "OSTATNIA PREMIERA") shouldBe "Ostatnia"
   }
 
   it should "leave a film's own capitalised 'Premiera', a non-event parenthesis and the event words alone" in {
-    thePoint {
-      Seq("Ostatnia Premiera", "Nikt nie wie (Dziecięcy świat)", "Kino w 3D na sobotę",
-        "Event Horizon", "Projekt Hail Mary").foreach { t =>
-        withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
-      }
+    Seq("Ostatnia Premiera", "Nikt nie wie (Dziecięcy świat)", "Kino w 3D na sobotę",
+      "Event Horizon", "Projekt Hail Mary").foreach { t =>
+      withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
     }
   }
 
@@ -1497,18 +1407,16 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   )
 
   "A screening marker the 2026-10-12 German recording billed" should "leave the listing's search query" in {
-    thePoint { markersLeaveQuery(germanScreeningMarkerListings) }
+    markersLeaveQuery(germanScreeningMarkerListings)
   }
 
   it should "be load-bearing — the seed rules alone search the marker along" in {
-    thePoint { seedRulesLoseMarkers(germanScreeningMarkerListings) }
+    seedRulesLoseMarkers(germanScreeningMarkerListings)
   }
 
   it should "leave a title that merely contains the words alone" in {
-    thePoint {
-      Seq("The Preview", "The Preview Man", "Previews of Coming Attractions", "Sneak Preview", "Jaws 3-D", "OVO", "Love Actually").foreach { t =>
-        withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
-      }
+    Seq("The Preview", "The Preview Man", "Previews of Coming Attractions", "Sneak Preview", "Jaws 3-D", "OVO", "Love Actually").foreach { t =>
+      withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
     }
   }
 
@@ -1548,11 +1456,11 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   )
 
   "A screening marker the 2026-10-12 afternoon re-record billed" should "leave the listing's search query" in {
-    thePoint { markersLeaveQuery(rerecordedScreeningMarkerListings) }
+    markersLeaveQuery(rerecordedScreeningMarkerListings)
   }
 
   it should "be load-bearing — the seed rules alone search the marker along" in {
-    thePoint { seedRulesLoseMarkers(rerecordedScreeningMarkerListings) }
+    seedRulesLoseMarkers(rerecordedScreeningMarkerListings)
   }
 
   /** Listings of the 2026-11 UK / US recordings whose query kept a marker (SearchQueryMarkersSpec): a restoration note
@@ -1571,10 +1479,8 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
 
   "A screening marker the 2026-11 recordings billed" should "leave the listing's search query" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      novemberScreeningMarkerListings.foreach { case (raw, query) =>
-        withClue(s"searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) shouldBe query)
-      }
+    novemberScreeningMarkerListings.foreach { case (raw, query) =>
+      withClue(s"searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) shouldBe query)
     }
   }
 
@@ -1592,25 +1498,21 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
 
   it should "drop a stray ')' only where the brackets before it balance, never a nested note's own close" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      listingQuery(titles, models.KinoCentrum3D, "Rocky (1976) (4K Restoration))") shouldBe "Rocky (1976)"
-      // closed once for each bracket it opened: no ')' is stray, and dropping one cut the query to "Rocky (Anniversary Night"
-      Seq("Rocky (Anniversary Night (Q&A))", "Arrietty (Showing (4K Restoration))").foreach { t =>
-        val query = listingQuery(titles, models.KinoCentrum3D, t)
-        withClue(s"searchQuery of '$t' -> '$query': ")(query.count(_ == '(') shouldBe query.count(_ == ')'))
-      }
+    listingQuery(titles, models.KinoCentrum3D, "Rocky (1976) (4K Restoration))") shouldBe "Rocky (1976)"
+    // closed once for each bracket it opened: no ')' is stray, and dropping one cut the query to "Rocky (Anniversary Night"
+    Seq("Rocky (Anniversary Night (Q&A))", "Arrietty (Showing (4K Restoration))").foreach { t =>
+      val query = listingQuery(titles, models.KinoCentrum3D, t)
+      withClue(s"searchQuery of '$t' -> '$query': ")(query.count(_ == '(') shouldBe query.count(_ == ')'))
     }
   }
 
   it should "leave a film whose title merely holds the words, and a format tag after a pipe, alone" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      Seq("Silver Screen", "Plus One", "The Parent Trap", "Relaxed", "M*A*S*H", "Ocean's Eleven", "Jaws 3-D",
-        "Apollo 13", "Vorpremiere").foreach { t =>
-        withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
-      }
-      listingQuery(titles, models.KinoCentrum3D, "Lalka | 2D DUBBING") shouldBe "Lalka"
+    Seq("Silver Screen", "Plus One", "The Parent Trap", "Relaxed", "M*A*S*H", "Ocean's Eleven", "Jaws 3-D",
+      "Apollo 13", "Vorpremiere").foreach { t =>
+      withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
     }
+    listingQuery(titles, models.KinoCentrum3D, "Lalka | 2D DUBBING") shouldBe "Lalka"
   }
 
   // The search strips for a box office's asterisked note, bracketed running time and certificate read the ingest
@@ -1618,18 +1520,16 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   // where a note ends: before, the rule took any character between asterisks ("*3D*") and no "(100 mins.)",
   // "(Certificate 15)" or "( 15 )", which FormatTags did.
   "A box office's note the ingest peels" should "come off the search query exactly as FormatTags takes it" in {
-    thePoint {
-      Seq(
-        "Pressure *3D*"           -> "Pressure *3D*",
-        "Pressure *MATINEE*"      -> "Pressure",
-        "Digger (100 mins.)"      -> "Digger",
-        "Digger (Certificate 15)" -> "Digger",
-        "Digger ( 15 )"           -> "Digger",
-        "Digger (12A TBC) (2026)" -> "Digger (2026)"
-      ).foreach { case (raw, stripped) =>
-        withClue(s"FormatTags.peel('$raw'): ")(FormatTags.peel(raw).title shouldBe stripped)
-        withClue(s"search('$raw'): ")(withExtras.search(raw) shouldBe stripped)
-      }
+    Seq(
+      "Pressure *3D*"           -> "Pressure *3D*",
+      "Pressure *MATINEE*"      -> "Pressure",
+      "Digger (100 mins.)"      -> "Digger",
+      "Digger (Certificate 15)" -> "Digger",
+      "Digger ( 15 )"           -> "Digger",
+      "Digger (12A TBC) (2026)" -> "Digger (2026)"
+    ).foreach { case (raw, stripped) =>
+      withClue(s"FormatTags.peel('$raw'): ")(FormatTags.peel(raw).title shouldBe stripped)
+      withClue(s"search('$raw'): ")(withExtras.search(raw) shouldBe stripped)
     }
   }
 
@@ -1665,32 +1565,26 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
 
   "A screening note the 2026-10-13 recording billed" should "leave the listing's search query" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      screeningNoteListings.foreach { case (raw, query) =>
-        withClue(s"searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) shouldBe query)
-      }
+    screeningNoteListings.foreach { case (raw, query) =>
+      withClue(s"searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) shouldBe query)
     }
   }
 
   it should "be load-bearing — the seed rules alone search the note along" in {
     val titles = new TitleNormalizer(seedOnly)
-    thePoint {
-      screeningNoteListings.foreach { case (raw, query) =>
-        withClue(s"seed searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) should not be query)
-      }
+    screeningNoteListings.foreach { case (raw, query) =>
+      withClue(s"seed searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) should not be query)
     }
   }
 
   it should "leave a film whose own title holds a note's words, a Q&A or an ampersand alone" in {
-    thePoint {
-      Seq("Friendly Fire", "Relaxed", "The Parent Trap", "Dune: Part Two", "Romeo & Juliet", "Live and Let Die", "Screen Test",
-        "The Film", "Sub Rosa", "Wa Wa", "Fast & Furious", "Planes, Trains and Automobiles", "Screening: The Film").foreach { t =>
-        withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
-      }
-      // A Q&A after a colon or an ampersand takes only itself: the words before it may be the film's own.
-      withExtras.search("Dune: Part Two Q&A") should startWith ("Dune: Part Two")
-      withExtras.search("Romeo & Juliet Q&A") should startWith ("Romeo & Juliet")
+    Seq("Friendly Fire", "Relaxed", "The Parent Trap", "Dune: Part Two", "Romeo & Juliet", "Live and Let Die", "Screen Test",
+      "The Film", "Sub Rosa", "Wa Wa", "Fast & Furious", "Planes, Trains and Automobiles", "Screening: The Film").foreach { t =>
+      withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
     }
+    // A Q&A after a colon or an ampersand takes only itself: the words before it may be the film's own.
+    withExtras.search("Dune: Part Two Q&A") should startWith ("Dune: Part Two")
+    withExtras.search("Romeo & Juliet Q&A") should startWith ("Romeo & Juliet")
   }
 
   /** Recording 38342304766: an introduction clause — its connector, the introduction and whoever gives it, and any Q&A
@@ -1706,10 +1600,8 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
 
   "An introduction clause the 2026-10-13 recording billed" should "leave the listing's search query" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      introductionClauseListings.foreach { case (raw, query) =>
-        withClue(s"searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) shouldBe query)
-      }
+    introductionClauseListings.foreach { case (raw, query) =>
+      withClue(s"searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) shouldBe query)
     }
   }
 
@@ -1737,31 +1629,25 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
 
   "A venue's decoration production saw past" should "leave the listing's search query" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      venueDecorationListings.foreach { case (raw, query) =>
-        withClue(s"searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) shouldBe query)
-      }
+    venueDecorationListings.foreach { case (raw, query) =>
+      withClue(s"searchQuery of '$raw': ")(listingQuery(titles, models.KinoCentrum3D, raw) shouldBe query)
     }
   }
 
   it should "leave a film whose own title holds a festival, a club, a friendly or a capitalised tag alone" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      Seq("Fight Club", "The Breakfast Club", "Friendly Fire", "Send Help", "Send Me No Flowers", "HANDS OFF", "SIDE EFFECT",
-        "Banff Mountain Film Festival", "Folkestone Film Festival", "Bad Film Club", "Apollo 13", "Blade Runner 2049",
-        // a festival's own event behind its banner searches whole, not as a film of the event's name
-        "Unrestricted View Horror Film Festival 2026: Opening Night", "Purbeck Film Festival - Shorts Social").foreach { t =>
-        withClue(s"searchQuery of '$t': ")(listingQuery(titles, models.KinoCentrum3D, t).toLowerCase(java.util.Locale.ROOT) shouldBe t.toLowerCase(java.util.Locale.ROOT))
-      }
+    Seq("Fight Club", "The Breakfast Club", "Friendly Fire", "Send Help", "Send Me No Flowers", "HANDS OFF", "SIDE EFFECT",
+      "Banff Mountain Film Festival", "Folkestone Film Festival", "Bad Film Club", "Apollo 13", "Blade Runner 2049",
+      // a festival's own event behind its banner searches whole, not as a film of the event's name
+      "Unrestricted View Horror Film Festival 2026: Opening Night", "Purbeck Film Festival - Shorts Social").foreach { t =>
+      withClue(s"searchQuery of '$t': ")(listingQuery(titles, models.KinoCentrum3D, t).toLowerCase(java.util.Locale.ROOT) shouldBe t.toLowerCase(java.util.Locale.ROOT))
     }
   }
 
   it should "leave a film whose own title is an introduction, or bills one with no connector, alone" in {
-    thePoint {
-      Seq("An Introduction to Love", "Introduction", "The Introduction", "Introduction by Fire", "Q&A", "Romeo & Juliet",
-        "Intro with Strangers").foreach { t =>
-        withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
-      }
+    Seq("An Introduction to Love", "Introduction", "The Introduction", "Introduction by Fire", "Q&A", "Romeo & Juliet",
+      "Intro with Strangers").foreach { t =>
+      withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
     }
   }
 
@@ -1774,64 +1660,50 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
 
   "An anniversary re-release the 2026-10-08 UK recording billed" should "search the bare film" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      anniversaryReleaseListings.foreach { case ((cinema, raw), query) =>
-        withClue(s"searchQuery of '$raw' at ${cinema.displayName}: ")(listingQuery(titles, cinema, raw) shouldBe query)
-      }
+    anniversaryReleaseListings.foreach { case ((cinema, raw), query) =>
+      withClue(s"searchQuery of '$raw' at ${cinema.displayName}: ")(listingQuery(titles, cinema, raw) shouldBe query)
     }
   }
 
   it should "be load-bearing — the seed rules alone search the note along" in {
     val titles = new TitleNormalizer(seedOnly)
-    thePoint {
-      anniversaryReleaseListings.foreach { case ((cinema, raw), query) =>
-        withClue(s"seed searchQuery of '$raw': ")(listingQuery(titles, cinema, raw) should not be query)
-      }
+    anniversaryReleaseListings.foreach { case ((cinema, raw), query) =>
+      withClue(s"seed searchQuery of '$raw': ")(listingQuery(titles, cinema, raw) should not be query)
     }
   }
 
   it should "never leave the anniversary's number behind for the year extractor" in {
     val titles = new TitleNormalizer(withExtras)
-    thePoint {
-      Seq("Donnie Darko 4K (25th Anniversary)", "SCREAM (30th Anniversary, 4K Restoration)",
-        "Jaws (50th Anniversary)", "Alien (1979) (45th Anniversary Re-release)").foreach { raw =>
-        val q = listingQuery(titles, models.UkRoster("ShowcaseDeLuxReading"), raw)
-        withClue(s"searchQuery of '$raw' = '$q': ")(q should not include regex ("""\d{2}(?:st|nd|rd|th)|Anniversary"""))
-      }
+    Seq("Donnie Darko 4K (25th Anniversary)", "SCREAM (30th Anniversary, 4K Restoration)",
+      "Jaws (50th Anniversary)", "Alien (1979) (45th Anniversary Re-release)").foreach { raw =>
+      val q = listingQuery(titles, models.UkRoster("ShowcaseDeLuxReading"), raw)
+      withClue(s"searchQuery of '$raw' = '$q': ")(q should not include regex ("""\d{2}(?:st|nd|rd|th)|Anniversary"""))
     }
   }
 
   it should "leave a film's own parenthesis, and a title that is an anniversary, alone" in {
-    thePoint {
-      Seq("The Anniversary", "Anniversary (2025)", "Wallace & Gromit: The Wrong Trousers (Restored)",
-        "Night of the Living Dead (1968)", "Happy Anniversary").foreach { t =>
-        withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
-      }
+    Seq("The Anniversary", "Anniversary (2025)", "Wallace & Gromit: The Wrong Trousers (Restored)",
+      "Night of the Living Dead (1968)", "Happy Anniversary").foreach { t =>
+      withClue(s"search('$t') unchanged: ")(withExtras.search(t) shouldBe t)
     }
   }
 
   "ExtraTitleRules per-cinema rules" should "strip venue-specific junk for the owning cinema" in {
-    thePoint {
-      perCinemaCases.foreach { case ((slug, raw), clean) =>
-        withClue(s"perCinema('$slug', '$raw'): ")(withExtras.perCinema(TitleRuleKey(slug), raw) shouldBe clean)
-      }
+    perCinemaCases.foreach { case ((slug, raw), clean) =>
+      withClue(s"perCinema('$slug', '$raw'): ")(withExtras.perCinema(TitleRuleKey(slug), raw) shouldBe clean)
     }
   }
 
   it should "be load-bearing — the seed rules alone leave the raw title intact" in {
-    thePoint {
-      perCinemaCases.foreach { case ((slug, raw), _) =>
-        withClue(s"seedOnly.perCinema('$slug', '$raw'): ")(seedOnly.perCinema(TitleRuleKey(slug), raw) shouldBe raw)
-      }
+    perCinemaCases.foreach { case ((slug, raw), _) =>
+      withClue(s"seedOnly.perCinema('$slug', '$raw'): ")(seedOnly.perCinema(TitleRuleKey(slug), raw) shouldBe raw)
     }
   }
 
   it should "only fire for the owning cinema, not a cinema without that rule" in {
-    thePoint {
-      perCinemaCases.foreach { case ((_, raw), _) =>
-        withClue(s"perCinema('some-other-cinema', '$raw'): ")(
-          withExtras.perCinema(TitleRuleKey("some-other-cinema"), raw) shouldBe raw)
-      }
+    perCinemaCases.foreach { case ((_, raw), _) =>
+      withClue(s"perCinema('some-other-cinema', '$raw'): ")(
+        withExtras.perCinema(TitleRuleKey("some-other-cinema"), raw) shouldBe raw)
     }
   }
 
@@ -1845,28 +1717,22 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
    *  not by a global fold of a name only Helios bills. */
   "The Helios event-branding suffix" should "come off a Helios listing, in any case, onto the plain film's key" in {
     val plain = "GHOST: 2 Big To Rig"
-    thePoint {
-      Seq("GHOST: 2 Big To Rig w Helios na Scenie", "GHOST: 2 Big To Rig W HELIOS NA SCENIE").foreach { decorated =>
-        withClue(s"perCinema('helios', '$decorated'): ")(withExtras.perCinema(TitleRuleKey("helios"), decorated) shouldBe plain)
-      }
-      withClue("the seed's exact-case tag alone must NOT take the all-caps billing (otherwise this test proves nothing): ") {
-        seedOnly.perCinema(TitleRuleKey("helios"), "GHOST: 2 Big To Rig W HELIOS NA SCENIE") should not be plain
-      }
+    Seq("GHOST: 2 Big To Rig w Helios na Scenie", "GHOST: 2 Big To Rig W HELIOS NA SCENIE").foreach { decorated =>
+      withClue(s"perCinema('helios', '$decorated'): ")(withExtras.perCinema(TitleRuleKey("helios"), decorated) shouldBe plain)
+    }
+    withClue("the seed's exact-case tag alone must NOT take the all-caps billing (otherwise this test proves nothing): ") {
+      seedOnly.perCinema(TitleRuleKey("helios"), "GHOST: 2 Big To Rig W HELIOS NA SCENIE") should not be plain
     }
   }
 
   it should "stay on another cinema's listing: the rule is Helios's, not every venue's" in {
     val decorated = "GHOST: 2 Big To Rig w Helios na Scenie"
-    thePoint {
-      withExtras.perCinema(TitleRuleKey("multikino"), decorated) shouldBe decorated
-      mergeKey(withExtras, decorated) should not be mergeKey(withExtras, "GHOST: 2 Big To Rig")
-    }
+    withExtras.perCinema(TitleRuleKey("multikino"), decorated) shouldBe decorated
+    mergeKey(withExtras, decorated) should not be mergeKey(withExtras, "GHOST: 2 Big To Rig")
   }
 
   it should "leave a film whose own title merely contains those words alone" in {
     val innocent = "Wieczór w Helios na Scenie Głównej"
-    thePoint {
-      mergeKey(withExtras, innocent) shouldBe mergeKey(seedOnly, innocent)
-    }
+    mergeKey(withExtras, innocent) shouldBe mergeKey(seedOnly, innocent)
   }
 }

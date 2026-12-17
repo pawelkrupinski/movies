@@ -4,7 +4,6 @@ import models.{FilmId, Helios, KinoMuza, ListingKey, MovieRecord, Multikino, Sou
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
 /**
  * What the projection keeps of each film from one projection to the next is the object it held when nothing about it
  * moved: kept until the next projection, minutes on worker-us, every copy made anew is promoted to the old generation
@@ -22,10 +21,8 @@ class FilmShapesSpec extends AnyFlatSpec with Matchers {
   "a film shape put over its members read again" should "keep its venues, the very objects, when their keys are the ones held" in {
     val shape = FilmShape(keys.toSet, keys, Map("Lalka" -> 2), Map(Multikino -> venue))
     val again = shape.over(keys.toSet.map(identity) + keys.head, identity)
-    thePoint {
-      (again.venues eq shape.venues) shouldBe true
-      (again.keys eq shape.keys) shouldBe true
-    }
+    (again.venues eq shape.venues) shouldBe true
+    (again.keys eq shape.keys) shouldBe true
   }
 
   it should "copy only a venue holding another key object" in {
@@ -34,10 +31,8 @@ class FilmShapesSpec extends AnyFlatSpec with Matchers {
     val shape = FilmShape(keys.toSet, keys, Map("Lalka" -> 2), Map(Multikino -> atMultikino, Helios -> atHelios))
     val fresh = ListingKey.Native(new String("Helios"), new String("lalka"), new String("Lalka"))
     val again = shape.over(keys.toSet + fresh, k => if (k == fresh) fresh else k)
-    thePoint {
-      again.venues(Multikino) should be theSameInstanceAs atMultikino
-      again.venues(Helios).keys.head should be theSameInstanceAs fresh
-    }
+    again.venues(Multikino) should be theSameInstanceAs atMultikino
+    again.venues(Helios).keys.head should be theSameInstanceAs fresh
   }
 
   private val Scoped = ProjectionScope(whole = false, Set.empty, Set.empty, Set.empty)
@@ -46,9 +41,7 @@ class FilmShapesSpec extends AnyFlatSpec with Matchers {
     val shapes = FilmShapes()
     val held   = shapes.priorsOf(FilmId("f1"), record("A", "B", "C"))
     shapes.commit(Scoped)
-    thePoint {
-      shapes.priorsOf(FilmId("f1"), record("A", "B", "C")) should be theSameInstanceAs held
-    }
+    shapes.priorsOf(FilmId("f1"), record("A", "B", "C")) should be theSameInstanceAs held
   }
 
   it should "read a venue that moved anew, and every other as it was" in {
@@ -56,19 +49,15 @@ class FilmShapesSpec extends AnyFlatSpec with Matchers {
     val held   = shapes.priorsOf(FilmId("f1"), record("A", "B", "C"))
     shapes.commit(Scoped)
     val moved  = shapes.priorsOf(FilmId("f1"), record("A", "B", "D"))
-    thePoint {
-      moved shouldBe FilmShapes().priorsOf(FilmId("f1"), record("A", "B", "D"))
-      moved(KinoMuza) should not be held(KinoMuza)
-      moved(Multikino) shouldBe held(Multikino)
-    }
+    moved shouldBe FilmShapes().priorsOf(FilmId("f1"), record("A", "B", "D"))
+    moved(KinoMuza) should not be held(KinoMuza)
+    moved(Multikino) shouldBe held(Multikino)
   }
 
   "a venue drafted again" should "be the venue kept when it is drafted alike, and the new one when anything moved" in {
     val drafted = venue.copy(keys = keys.map(identity))
-    thePoint {
-      FilmShape.reused(Some(venue), drafted) should be theSameInstanceAs venue
-      FilmShape.reused(Some(venue), drafted.copy(inputs = 8L)).inputs shouldBe 8L
-      FilmShape.reused(None, drafted) should be theSameInstanceAs drafted
-    }
+    FilmShape.reused(Some(venue), drafted) should be theSameInstanceAs venue
+    FilmShape.reused(Some(venue), drafted.copy(inputs = 8L)).inputs shouldBe 8L
+    FilmShape.reused(None, drafted) should be theSameInstanceAs drafted
   }
 }

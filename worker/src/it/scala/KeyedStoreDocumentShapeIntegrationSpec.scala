@@ -62,10 +62,8 @@ class KeyedStoreDocumentShapeIntegrationSpec extends AnyFlatSpec with Matchers w
   "omdb_attempts" should "hold {_id, at, level} documents under a 90-day TTL on at" in {
     val store = new MongoOmdbAttemptStore(Some(db))
     store.record("anora|2024", 3, at)
-    thePoint {
-      eventually(documents("omdb_attempts") shouldBe Seq(s"""{"_id": "anora|2024", "at": $date, "level": 3}"""))
-      eventually(indexes("omdb_attempts") shouldBe Set("""at_1 {"at": 1} 7776000"""))
-    }
+    eventually(documents("omdb_attempts") shouldBe Seq(s"""{"_id": "anora|2024", "at": $date, "level": 3}"""))
+    eventually(indexes("omdb_attempts") shouldBe Set("""at_1 {"at": 1} 7776000"""))
   }
 
   "bulk_task_results" should "hold {_id: taskType} beside ranAt, succeeded, message and the counts, by name, and drop a count a later run lacks" in {
@@ -99,10 +97,8 @@ class KeyedStoreDocumentShapeIntegrationSpec extends AnyFlatSpec with Matchers w
   "scrape_chunk_pages" should "hold {_id: cinema|key, page, parser, slice, at} under a 7-day TTL on at" in {
     val memo = new MongoChunkPageMemo(Some(db), tools.MongoTtlSpecClock.Pinned)
     memo.remember("Odeon Norwich", "2026-10-02", ChunkPageMemo.Entry("12:34", "1", "[]"))
-    thePoint {
-      documents("scrape_chunk_pages") shouldBe Seq(
-        s"""{"_id": "Odeon Norwich|2026-10-02", "page": "12:34", "parser": "1", "slice": "[]", "at": $date}""")
-      eventually(indexes("scrape_chunk_pages") shouldBe Set("""at_1 {"at": 1} 604800"""))
-    }
+    documents("scrape_chunk_pages") shouldBe Seq(
+      s"""{"_id": "Odeon Norwich|2026-10-02", "page": "12:34", "parser": "1", "slice": "[]", "at": $date}""")
+    eventually(indexes("scrape_chunk_pages") shouldBe Set("""at_1 {"at": 1} 604800"""))
   }
 }

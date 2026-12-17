@@ -98,16 +98,14 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
 
     val removed = removeUnscreenedFrom(cache, repository)
 
-    thePoint {
-      removed                                              shouldBe 1
-      cache.get(cache.keyOf("With",    Some(2026)))        should not be empty
-      cache.get(cache.keyOf("Without", Some(2025)))        shouldBe None
-      // The repository re-derives the display title on read (as Mongo does); these
-      // title-less records collapse to their sanitized _id prefix ("without"),
-      // which `displayTitle` re-cases to "Without". The cleanup deleting the
-      // unscreened row is what this pins.
-      repository.deletes                                         should contain (("Without", Some(2025)))
-    }
+    removed                                              shouldBe 1
+    cache.get(cache.keyOf("With",    Some(2026)))        should not be empty
+    cache.get(cache.keyOf("Without", Some(2025)))        shouldBe None
+    // The repository re-derives the display title on read (as Mongo does); these
+    // title-less records collapse to their sanitized _id prefix ("without"),
+    // which `displayTitle` re-cases to "Without". The cleanup deleting the
+    // unscreened row is what this pins.
+    repository.deletes                                         should contain (("Without", Some(2025)))
   }
 
   it should "be idempotent — no-op when every row has at least one cinema slot" in {
@@ -118,11 +116,9 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val cache   = HydratedMovieCache.over(repository)
     val cleanup = new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned)
 
-    thePoint {
-      cleanup.removeUnscreened()                 shouldBe 0
-      cleanup.removeUnscreened()                 shouldBe 0  // second pass: still no-op
-      repository.deletes                               shouldBe empty
-    }
+    cleanup.removeUnscreened()                 shouldBe 0
+    cleanup.removeUnscreened()                 shouldBe 0  // second pass: still no-op
+    repository.deletes                               shouldBe empty
   }
 
   /** The husk. Prod holds 146 rows whose every cinema slot lost its title, and the old
@@ -135,10 +131,8 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     ProjectedRows.write(cache, cache.keyOf("Husk", Some(2025)), husk)
 
-    thePoint {
-      removeUnscreenedFrom(cache, repository) shouldBe 1
-      cache.get(cache.keyOf("Husk", Some(2025))) shouldBe empty
-    }
+    removeUnscreenedFrom(cache, repository) shouldBe 1
+    cache.get(cache.keyOf("Husk", Some(2025))) shouldBe empty
   }
 
   /** …but a slot can lose its title and still be SHOWING the film, and that row is alive.
@@ -150,18 +144,14 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     ProjectedRows.write(cache, cache.keyOf("Showing", Some(2025)), showing)
 
-    thePoint {
-      removeUnscreenedFrom(cache, repository) shouldBe 0
-      cache.get(cache.keyOf("Showing", Some(2025))) should not be empty
-    }
+    removeUnscreenedFrom(cache, repository) shouldBe 0
+    cache.get(cache.keyOf("Showing", Some(2025))) should not be empty
   }
 
   it should "count rows correctly when called on an empty cache" in {
     val (repository, _) = splitRepository()
     val cache = HydratedMovieCache.over(repository)
-    thePoint {
-      removeUnscreenedFrom(cache, repository) shouldBe 0
-    }
+    removeUnscreenedFrom(cache, repository) shouldBe 0
   }
 
   it should "KEEP a MIGRATED row whose cinemas the durable store still holds in movie_slots" in {
@@ -175,11 +165,9 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
 
     val removed = removeUnscreenedFrom(cache, repository)
 
-    thePoint {
-      removed                                                    shouldBe 0
-      cache.get(cache.keyOf("Filipinana", Some(2026)))     should not be empty
-      repository.deletes                                         shouldBe empty
-    }
+    removed                                                    shouldBe 0
+    cache.get(cache.keyOf("Filipinana", Some(2026)))     should not be empty
+    repository.deletes                                         shouldBe empty
   }
 
   it should "KEEP an UNMIGRATED row whose cinemas are still embedded in the movies document" in {
@@ -194,11 +182,9 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
 
     val removed = removeUnscreenedFrom(cache, repository)
 
-    thePoint {
-      removed                                                  shouldBe 0
-      cache.get(cache.keyOf("Clarissa", Some(2026)))     should not be empty
-      repository.deletes                                       shouldBe empty
-    }
+    removed                                                  shouldBe 0
+    cache.get(cache.keyOf("Clarissa", Some(2026)))     should not be empty
+    repository.deletes                                       shouldBe empty
   }
 
   it should "KEEP a row when the durable read failed rather than came back empty" in {
@@ -211,11 +197,9 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
 
     val removed = removeUnscreenedFrom(cache, repository)
 
-    thePoint {
-      removed                                                      shouldBe 0
-      cache.get(cache.keyOf("Blogoslawieni", Some(2026)))    should not be empty
-      repository.deletes                                           shouldBe empty
-    }
+    removed                                                      shouldBe 0
+    cache.get(cache.keyOf("Blogoslawieni", Some(2026)))    should not be empty
+    repository.deletes                                           shouldBe empty
   }
 
   it should "still delete a row both the cache AND a healthy durable read call empty" in {
@@ -225,10 +209,8 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
 
     val removed = removeUnscreenedFrom(cache, repository)
 
-    thePoint {
-      removed                                                     shouldBe 1
-      cache.get(cache.keyOf("Dkfzakopeta", Some(2026)))     shouldBe None
-    }
+    removed                                                     shouldBe 1
+    cache.get(cache.keyOf("Dkfzakopeta", Some(2026)))     shouldBe None
   }
 
   // The cleanup judged a row, read the store, and THEN deleted it, under no lock: a scrape landing a
@@ -247,11 +229,9 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     }
     val key = cache.keyOf("Racing", Some(2026))
 
-    thePoint {
-      removeUnscreenedFrom(cache, repository) shouldBe 0
-      cache.get(key).map(_.cinemaData.keySet) shouldBe Some(Set(Helios))
-      repository.deletes shouldBe empty
-    }
+    removeUnscreenedFrom(cache, repository) shouldBe 0
+    cache.get(key).map(_.cinemaData.keySet) shouldBe Some(Set(Helios))
+    repository.deletes shouldBe empty
   }
 
   // The delete's outcome was ignored: a refused delete still evicted the row (back on the next
@@ -262,10 +242,8 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     }
     val cache = HydratedMovieCache.over(repository)
 
-    thePoint {
-      removeUnscreenedFrom(cache, repository) shouldBe 0
-      cache.get(cache.keyOf("Refused", Some(2026))) should not be empty
-    }
+    removeUnscreenedFrom(cache, repository) shouldBe 0
+    cache.get(cache.keyOf("Refused", Some(2026))) should not be empty
   }
 
   // ── Event-driven: the write that leaves a film with no cinema ─────────────────────────────
@@ -349,10 +327,8 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
       cache.writeProjected(cache.idOf(key).get, key, mkRecord("tt4", Map.empty))
       scheduler.runExecuted()
 
-      thePoint {
-        cache.get(key)     should not be empty
-        repository.deletes shouldBe empty
-      }
+      cache.get(key)     should not be empty
+      repository.deletes shouldBe empty
     }
   }
 }

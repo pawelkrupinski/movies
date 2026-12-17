@@ -39,37 +39,29 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
   }
 
   "The solver" should "partition 3,000 random constraint graphs identically under 20 presentations each" in {
-    thePoint {
-      firstOrderViolation(Presentation.Canonical) shouldBe None
-    }
+    firstOrderViolation(Presentation.Canonical) shouldBe None
   }
 
   it should "be caught applying must-links first-wins (mutation)" in {
-    thePoint {
-      firstOrderViolation(Presentation.AsGiven) should not be empty
-    }
+    firstOrderViolation(Presentation.AsGiven) should not be empty
   }
 
   it should "never put a cannot-linked pair in one component" in {
-    thePoint {
-      (1L to 3000L).foreach { seed =>
-        val (nodes, cs) = graph(seed)
-        val componentOf = ConstraintSolver.solve(nodes, cs).zipWithIndex.flatMap { case (c, i) => c.map(_ -> i) }.toMap
-        cs.filterNot(_.must).foreach(c => componentOf(c.a) should not be componentOf(c.b))
-      }
+    (1L to 3000L).foreach { seed =>
+      val (nodes, cs) = graph(seed)
+      val componentOf = ConstraintSolver.solve(nodes, cs).zipWithIndex.flatMap { case (c, i) => c.map(_ -> i) }.toMap
+      cs.filterNot(_.must).foreach(c => componentOf(c.a) should not be componentOf(c.b))
     }
   }
 
   it should "leave a node whose must-links reach two cannot-linked components alone (A ~ B ~ C, A ≁ C)" in {
     val cs = Seq(Constraint("A", "B", must = true, 2, "same-title"), Constraint("B", "C", must = true, 2, "same-title"),
       Constraint("A", "C", must = false, 0, "different-films"))
-    thePoint {
-      ConstraintSolver.solve(Seq("A", "B", "C"), cs) shouldBe Seq(Seq("A"), Seq("B"), Seq("C"))
-      ConstraintSolver.solve(Seq("C", "B", "A"), cs.reverse) shouldBe Seq(Seq("A"), Seq("B"), Seq("C"))
-      // …which first-wins decides by order: {A,B}{C} one way, {A}{B,C} the other.
-      ConstraintSolver.solveAs(Seq("A", "B", "C"), cs, Presentation.AsGiven) should not be
-        ConstraintSolver.solveAs(Seq("C", "B", "A"), cs.reverse, Presentation.AsGiven)
-    }
+    ConstraintSolver.solve(Seq("A", "B", "C"), cs) shouldBe Seq(Seq("A"), Seq("B"), Seq("C"))
+    ConstraintSolver.solve(Seq("C", "B", "A"), cs.reverse) shouldBe Seq(Seq("A"), Seq("B"), Seq("C"))
+    // …which first-wins decides by order: {A,B}{C} one way, {A}{B,C} the other.
+    ConstraintSolver.solveAs(Seq("A", "B", "C"), cs, Presentation.AsGiven) should not be
+      ConstraintSolver.solveAs(Seq("C", "B", "A"), cs.reverse, Presentation.AsGiven)
   }
 
   // Torrington "Dracula" (drift slice plough-arts-centre-torrington-dracula-625b65d9): the bare title's same-title links
@@ -79,11 +71,9 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     val cs = Seq(Constraint("B", "X", must = true, 2, "same-title"), Constraint("B", "Y", must = true, 2, "same-title"),
       Constraint("B", "Y", must = true, 3, "same-search-form"))
     val films = Map("X" -> TmdbId(138), "Y" -> TmdbId(11868))
-    thePoint {
-      ConstraintSolver.solve(Seq("B", "X", "Y"), cs, films) shouldBe Seq(Seq("B"), Seq("X"), Seq("Y"))
-      // Without the 1931 node the weaker link joins it, as before.
-      ConstraintSolver.solve(Seq("B", "Y"), cs.filterNot(_.b == "X"), films) shouldBe Seq(Seq("B", "Y"))
-    }
+    ConstraintSolver.solve(Seq("B", "X", "Y"), cs, films) shouldBe Seq(Seq("B"), Seq("X"), Seq("Y"))
+    // Without the 1931 node the weaker link joins it, as before.
+    ConstraintSolver.solve(Seq("B", "Y"), cs.filterNot(_.b == "X"), films) shouldBe Seq(Seq("B", "Y"))
   }
 
   it should "leave a node cannot-linked to one component it reaches alone, never hand it to the other (U ~ M, U ~ O, U ≁ M)" in {
@@ -92,9 +82,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     // film's, and its siblings' bare spellings, reaching it there, lost the 2026 film (recording 38363428661)
     val cs = Seq(Constraint("M", "U", must = true, 3, "same-search-form"), Constraint("O", "U", must = true, 3, "same-search-form"),
       Constraint("M", "U", must = false, 0, "denies-film"))
-    thePoint {
-      ConstraintSolver.solve(Seq("M", "O", "U"), cs, Map("M" -> TmdbId(1503762), "O" -> TmdbId(4584))) shouldBe Seq(Seq("M"), Seq("O"), Seq("U"))
-    }
+    ConstraintSolver.solve(Seq("M", "O", "U"), cs, Map("M" -> TmdbId(1503762), "O" -> TmdbId(4584))) shouldBe Seq(Seq("M"), Seq("O"), Seq("U"))
   }
 
   // PL "André Rieu. Pada śnieg!" (2026-11-12): M took the concert's record by its original title, Cinema City's C denies
@@ -106,14 +94,12 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     val cs = sameTitle ++ Seq(Constraint("C", "M", must = true, 2, "same-title"), Constraint("C", "M", must = false, 0, "denies-film")) ++
       Seq("K1", "C", "M").map(Constraint("D", _, must = true, 4, "title-segment"))
     val films = Map("M" -> TmdbId(1707785))
-    thePoint {
-      ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films, ConstraintSolver.Ambiguous.Together) shouldBe
-        Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
-      ConstraintSolver.solve(Seq("M", "K3", "K2", "K1", "D", "C"), cs.reverse, films, ConstraintSolver.Ambiguous.Together) shouldBe
-        Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
-      // The partition a family votes over leaves each alone: each votes on its own evidence.
-      ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films) shouldBe Seq("C", "D", "K1", "K2", "K3", "M").map(Seq(_))
-    }
+    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films, ConstraintSolver.Ambiguous.Together) shouldBe
+      Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
+    ConstraintSolver.solve(Seq("M", "K3", "K2", "K1", "D", "C"), cs.reverse, films, ConstraintSolver.Ambiguous.Together) shouldBe
+      Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
+    // The partition a family votes over leaves each alone: each votes on its own evidence.
+    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films) shouldBe Seq("C", "D", "K1", "K2", "K3", "M").map(Seq(_))
   }
 
   it should "join no ambiguous node to a component a stronger tier gave a node that is not ambiguous (A ~2 E, B ~3 A, B ~3 X, B ~3 Y)" in {
@@ -121,10 +107,8 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     val cs = Seq(Constraint("A", "E", must = true, 2, "same-title"), Constraint("A", "B", must = true, 3, "same-search-form"),
       Constraint("A", "X", must = true, 3, "same-search-form"), Constraint("A", "Y", must = true, 3, "same-search-form"),
       Constraint("B", "X", must = true, 3, "same-search-form"), Constraint("B", "Y", must = true, 3, "same-search-form"))
-    thePoint {
-      ConstraintSolver.solve(Seq("A", "B", "E", "X", "Y"), cs, Map("X" -> TmdbId(1), "Y" -> TmdbId(2)), ConstraintSolver.Ambiguous.Together) shouldBe
-        Seq(Seq("A", "E"), Seq("B"), Seq("X"), Seq("Y"))
-    }
+    ConstraintSolver.solve(Seq("A", "B", "E", "X", "Y"), cs, Map("X" -> TmdbId(1), "Y" -> TmdbId(2)), ConstraintSolver.Ambiguous.Together) shouldBe
+      Seq(Seq("A", "E"), Seq("B"), Seq("X"), Seq("Y"))
   }
 
   it should "never put two films in one component, though no cannot-link joins their nodes" in {
@@ -143,12 +127,10 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "never put two films in one component, whatever the graph" in {
-    thePoint {
-      (1L to 3000L).foreach { seed =>
-        val (nodes, cs) = graph(seed)
-        val films = nodes.zipWithIndex.collect { case (n, i) if i % 3 == 0 => n -> TmdbId(i % 2) }.toMap
-        ConstraintSolver.solve(nodes, cs, films).foreach(c => c.flatMap(films.get).distinct.size should be <= 1)
-      }
+    (1L to 3000L).foreach { seed =>
+      val (nodes, cs) = graph(seed)
+      val films = nodes.zipWithIndex.collect { case (n, i) if i % 3 == 0 => n -> TmdbId(i % 2) }.toMap
+      ConstraintSolver.solve(nodes, cs, films).foreach(c => c.flatMap(films.get).distinct.size should be <= 1)
     }
   }
 
@@ -156,16 +138,14 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
   // reaches every one of their roots, so a test over every PAIR of roots made the solver cubic in a family of kept spellings
   "The ambiguity test" should "answer as the pairwise test does, whatever the roots, cannot-links and films" in {
     import scala.collection.mutable
-    thePoint {
-      (1L to 3000L).foreach { seed =>
-        val rnd    = new Random(seed)
-        val ids    = 0 until (1 + rnd.nextInt(12))
-        val roots  = ids.filter(_ => rnd.nextDouble() < 0.6).toSet
-        val cannot = mutable.HashMap.from(ids.map(i => i -> mutable.Set.from(ids.filter(j => j != i && rnd.nextDouble() < 0.1))))
-        val film   = mutable.HashMap.from(ids.filter(_ => rnd.nextDouble() < 0.3).map(i => i -> TmdbId(rnd.nextInt(3))))
-        val pairwise = roots.exists(r => roots.exists(ConstraintSolver.forbids(cannot, film, r, _)))
-        withClue(s"seed $seed: ")(ConstraintSolver.anyForbidden(roots, cannot, film) shouldBe pairwise)
-      }
+    (1L to 3000L).foreach { seed =>
+      val rnd    = new Random(seed)
+      val ids    = 0 until (1 + rnd.nextInt(12))
+      val roots  = ids.filter(_ => rnd.nextDouble() < 0.6).toSet
+      val cannot = mutable.HashMap.from(ids.map(i => i -> mutable.Set.from(ids.filter(j => j != i && rnd.nextDouble() < 0.1))))
+      val film   = mutable.HashMap.from(ids.filter(_ => rnd.nextDouble() < 0.3).map(i => i -> TmdbId(rnd.nextInt(3))))
+      val pairwise = roots.exists(r => roots.exists(ConstraintSolver.forbids(cannot, film, r, _)))
+      withClue(s"seed $seed: ")(ConstraintSolver.anyForbidden(roots, cannot, film) shouldBe pairwise)
     }
   }
 
@@ -179,9 +159,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
       override def getOrElse[V1 >: mutable.Set[Int]](key: Int, default: => V1): V1 = { reads += 1; super.getOrElse(key, default) }
     }
     (0 until 2000).foreach(i => cannot(i) = mutable.Set(i + 5000))
-    thePoint {
-      ConstraintSolver.anyForbidden((0 until 2000).toSet, cannot, mutable.HashMap.empty) shouldBe false
-      reads should be <= 2000
-    }
+    ConstraintSolver.anyForbidden((0 until 2000).toSet, cannot, mutable.HashMap.empty) shouldBe false
+    reads should be <= 2000
   }
 }

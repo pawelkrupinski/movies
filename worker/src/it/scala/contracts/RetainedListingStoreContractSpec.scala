@@ -46,9 +46,7 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
     it should "read what an update wrote in key order, each with the time it left" in {
       val store = fresh()
       store.update(Seq(second, first.copy(at = 5L)), Nil)
-      thePoint {
-        store.read().map(_.map(d => d.listing.key -> d.at)) shouldBe Some(Seq(first.listing.key -> 5L, second.listing.key -> t0.toEpochMilli))
-      }
+      store.read().map(_.map(d => d.listing.key -> d.at)) shouldBe Some(Seq(first.listing.key -> 5L, second.listing.key -> t0.toEpochMilli))
     }
 
     it should "stop reading a released listing, and read it again when it departs again, once" in {
@@ -79,17 +77,13 @@ class RetainedListingStoreContractSpec extends AnyFlatSpec with Matchers with to
       store.update(Seq(first, second), Nil)
       store.delete(Seq(first.listing.key))
       store.delete(Nil)
-      thePoint {
-        keys(store) shouldBe Some(Seq(second.listing.key))
-      }
+      keys(store) shouldBe Some(Seq(second.listing.key))
     }
 
     it should "read a listing written before departures were dated as Unknown" in {
       val store = fresh()
       store.update(RetainedListingStore.undated(Seq(first.listing)), Nil)
-      thePoint {
-        store.read().map(_.map(_.at)) shouldBe Some(Seq(ListingRetention.Unknown))
-      }
+      store.read().map(_.map(_.at)) shouldBe Some(Seq(ListingRetention.Unknown))
     }
   }
 }

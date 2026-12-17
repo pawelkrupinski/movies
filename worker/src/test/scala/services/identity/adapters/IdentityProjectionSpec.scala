@@ -107,15 +107,13 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val w = World()
     w.scrape(programme)
     val tick = w.projection.tick()
-    thePoint {
-      tick.refused shouldBe None
-      w.repository.findAll().map(_.title).sorted shouldBe Seq("Diuna", "Lalka", "Obcy")
-      w.showtimes shouldBe allShowtimes
-      w.repository.findAll().forall(_.record.readyToProject) shouldBe true
-      w.cache.snapshot().map(_.id).toSet shouldBe w.repository.findAll().map(_.id).toSet
-      w.announced.map(_.cleanTitle).sorted shouldBe Seq("Diuna", "Lalka", "Obcy")
-      w.filmIds.allChecked().required.map(_.filmId).toSet shouldBe w.repository.findAll().map(_.id).toSet
-    }
+    tick.refused shouldBe None
+    w.repository.findAll().map(_.title).sorted shouldBe Seq("Diuna", "Lalka", "Obcy")
+    w.showtimes shouldBe allShowtimes
+    w.repository.findAll().forall(_.record.readyToProject) shouldBe true
+    w.cache.snapshot().map(_.id).toSet shouldBe w.repository.findAll().map(_.id).toSet
+    w.announced.map(_.cleanTitle).sorted shouldBe Seq("Diuna", "Lalka", "Obcy")
+    w.filmIds.allChecked().required.map(_.filmId).toSet shouldBe w.repository.findAll().map(_.id).toSet
   }
 
   "A projection's failures" should "be logged WITH their stacks, the announce naming its film, and a failed projection counted" in {
@@ -217,12 +215,10 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     }
     val w = World(slow)
     w.scrape(programme)
-    thePoint {
-      w.projection.tick().written shouldBe 3
-      w.repository.findAll().map(_.title).sorted shouldBe Seq("Diuna", "Lalka", "Obcy")
-      w.showtimes shouldBe allShowtimes
-      most.get should be > 1
-    }
+    w.projection.tick().written shouldBe 3
+    w.repository.findAll().map(_.title).sorted shouldBe Seq("Diuna", "Lalka", "Obcy")
+    w.showtimes shouldBe allShowtimes
+    most.get should be > 1
   }
 
   "The films a projection writes side by side" should "be only those no other film holds or takes" in {
@@ -246,12 +242,10 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val w = World()
     w.scrape(programme)
     val phases = w.projection.tick().phases
-    thePoint {
-      phases.map(_.name) shouldBe Seq("listings", "snapshot", "resolve", "agreement", "index", "seed", "draft", "details", "finish", "fingerprints",
-        "guard", "compare", "writes")
-      phases.foreach(p => (p.seconds >= 0 && p.allocatedBytes >= 0) shouldBe true)
-      phases.map(_.allocatedBytes).sum should be > 0L
-    }
+    phases.map(_.name) shouldBe Seq("listings", "snapshot", "resolve", "agreement", "index", "seed", "draft", "details", "finish", "fingerprints",
+      "guard", "compare", "writes")
+    phases.foreach(p => (p.seconds >= 0 && p.allocatedBytes >= 0) shouldBe true)
+    phases.map(_.allocatedBytes).sum should be > 0L
   }
 
   // The first projection builds every slot over no stored film, and from then on only what moves is rebuilt. The
@@ -350,12 +344,10 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val booted = w.restarted
     booted.scrape(Map(KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
     val tick = booted.projection.tick()
-    thePoint {
-      tick.slotsBuilt shouldBe 1
-      tick.slotsReused shouldBe first.slotsBuilt - 1
-      tick.written shouldBe 1
-      booted.showtimes shouldBe allShowtimes + (KinoMuza.displayName -> start.plusHours(9))
-    }
+    tick.slotsBuilt shouldBe 1
+    tick.slotsReused shouldBe first.slotsBuilt - 1
+    tick.written shouldBe 1
+    booted.showtimes shouldBe allShowtimes + (KinoMuza.displayName -> start.plusHours(9))
   }
 
   it should "rebuild after a restart a venue whose stored slot moved while the worker was down, though its listing did not" in {
@@ -367,10 +359,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     }
     val booted = w.restarted
     val tick   = booted.projection.tick()
-    thePoint {
-      tick.slotsBuilt shouldBe 1
-      tick.written shouldBe 1
-    }
+    tick.slotsBuilt shouldBe 1
+    tick.written shouldBe 1
   }
 
   it should "write in full a film whose stored showtimes went astray, though its slots came from the memo" in {
@@ -394,10 +384,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val tick  = w.projection.tick()
     val draft = tick.phases.find(_.name == "draft").get
     info(f"draft over one film at ${venues.size} venues: ${draft.seconds}%.2fs, ${draft.allocatedBytes / 1e6}%.1f MB")
-    thePoint {
-      tick.slotsBuilt shouldBe 0
-      draft.allocatedBytes should be < 4_000_000L   // 7.2 MB scanning the film per venue, 2.2 MB once
-    }
+    tick.slotsBuilt shouldBe 0
+    draft.allocatedBytes should be < 4_000_000L   // 7.2 MB scanning the film per venue, 2.2 MB once
   }
 
   it should "rebuild, writing a widely shown film that changed at one venue, only that venue — and serve every showtime" in {
@@ -408,12 +396,10 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val tick    = w.projection.tick()
     val compare = tick.phases.find(_.name == "compare").get
     info(f"compare, one of ${venues.size} venues changed: ${compare.seconds}%.2fs, ${compare.allocatedBytes / 1e6}%.1f MB")
-    thePoint {
-      compare.allocatedBytes should be < 1_000_000L   // 1.9 MB rebuilding all 400 venues, 0.1 MB the one
-      tick.written shouldBe 1
-      w.showtimes shouldBe venues.flatMap(c => Seq(1, 2, 3).map(h => c.displayName -> start.plusHours(h.toLong))).toSet +
-        (venues.head.displayName -> start.plusHours(4))
-    }
+    compare.allocatedBytes should be < 1_000_000L   // 1.9 MB rebuilding all 400 venues, 0.1 MB the one
+    tick.written shouldBe 1
+    w.showtimes shouldBe venues.flatMap(c => Seq(1, 2, 3).map(h => c.displayName -> start.plusHours(h.toLong))).toSet +
+      (venues.head.displayName -> start.plusHours(4))
   }
 
   // A US projection held every listing's showtimes (1.7M, ~560 MB live with their rows) and again in every film's
@@ -445,10 +431,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     // prior slots all moved with that projection's writes).
     heliosAddsADiuna(w)
     val tick = scopedTickBuildingKinoMuzaOnly(w, Map(KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
-    thePoint {
-      tick.written shouldBe 1
-      w.showtimes shouldBe allShowtimes + (Helios.displayName -> start.plusHours(6)) + (KinoMuza.displayName -> start.plusHours(9))
-    }
+    tick.written shouldBe 1
+    w.showtimes shouldBe allShowtimes + (Helios.displayName -> start.plusHours(6)) + (KinoMuza.displayName -> start.plusHours(9))
   }
 
   it should "keep a film's unmoved venues as last drafted when another venue's scrape read its listings again unchanged" in {
@@ -463,10 +447,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     heliosAddsADiuna(w)
     val tick = scopedTickBuildingKinoMuzaOnly(w, Map(Helios -> heliosWithASecondDiuna,
       KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
-    thePoint {
-      tick.changed.flatMap(_.touched).flatten.flatMap(models.Source.cinemaOf).toSet shouldBe Set(KinoMuza)
-      w.showtimes shouldBe allShowtimes + (Helios.displayName -> start.plusHours(6)) + (KinoMuza.displayName -> start.plusHours(9))
-    }
+    tick.changed.flatMap(_.touched).flatten.flatMap(models.Source.cinemaOf).toSet shouldBe Set(KinoMuza)
+    w.showtimes shouldBe allShowtimes + (Helios.displayName -> start.plusHours(6)) + (KinoMuza.displayName -> start.plusHours(9))
   }
 
   "A projection" should "hold no listing's showtimes, nor any in the films it plans, and read rows only for the venues it builds" in {
@@ -493,24 +475,20 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val w = projectedProgramme()
     val before = w.repository.findAll().map(r => (r.id, r.key(normalizer), r.record)).toSet
     val again  = w.projection.tick()
-    thePoint {
-      again.wroteNothing shouldBe true
-      again.plan.get.regroupings.isEmpty shouldBe true
-      w.repository.findAll().map(r => (r.id, r.key(normalizer), r.record)).toSet shouldBe before
-    }
+    again.wroteNothing shouldBe true
+    again.plan.get.regroupings.isEmpty shouldBe true
+    w.repository.findAll().map(r => (r.id, r.key(normalizer), r.record)).toSet shouldBe before
   }
 
   "A projection that would take a film off the site" should "be refused for the guard's grace, then written" in {
     val w = projectedProgramme()
     // Rialto and Multikino stop listing "Obcy": the film vanishes — a third of the site.
     w.scrape(withoutObcy)
-    thePoint {
-      (1 to ProjectionGuard.Grace).foreach(_ => w.projection.tick().refused should not be empty)
-      w.repository.findAll().map(_.title) should contain("Obcy")
-      w.projection.tick().refused shouldBe None
-      w.repository.findAll().map(_.title) should not contain "Obcy"
-      w.cache.snapshot().map(_.title) should not contain "Obcy"
-    }
+    (1 to ProjectionGuard.Grace).foreach(_ => w.projection.tick().refused should not be empty)
+    w.repository.findAll().map(_.title) should contain("Obcy")
+    w.projection.tick().refused shouldBe None
+    w.repository.findAll().map(_.title) should not contain "Obcy"
+    w.cache.snapshot().map(_.title) should not contain "Obcy"
   }
 
   it should "be written at once when the films leaving have no showtime still to come, as they are on no card" in {
@@ -519,18 +497,14 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.scrape(programme.map { case (c, fs) => c -> fs.map(f => if (f.movie.title == "Obcy") film(c, "Obcy", Some(1979), -40) else f) })
     w.projection.tick()
     w.scrape(withoutObcy)
-    thePoint {
-      w.projection.tick().refused shouldBe None
-      w.repository.findAll().map(_.title) should not contain "Obcy"
-    }
+    w.projection.tick().refused shouldBe None
+    w.repository.findAll().map(_.title) should not contain "Obcy"
   }
 
   it should "name the films it would take off the site" in {
     val w = projectedProgramme()
     w.scrape(withoutObcy)
-    thePoint {
-      w.projection.tick().refused.get should include("Obcy")
-    }
+    w.projection.tick().refused.get should include("Obcy")
   }
 
   /** TMDB down while a film is first matched: its details (`external_ids` among them) fail, so it is written with its
@@ -593,9 +567,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.retriggered.clear()
     w.scrape(Map(KinoApollo -> Seq(film(KinoApollo, "Lalka", Some(2026), 4))))
     w.projection.tickWhole()
-    thePoint {
-      w.retriggered.filter(_._2.contains(services.movies.RetriggerKind.ResolveImdbId)).map(_._1).distinct shouldBe Seq("Lalka")
-    }
+    w.retriggered.filter(_._2.contains(services.movies.RetriggerKind.ResolveImdbId)).map(_._1).distinct shouldBe Seq("Lalka")
   }
 
   // Step 6 (the owner, 2026-10-31): a take Pending -- decided on the inputs as they stand, an answer it reads not filed
@@ -627,10 +599,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
   // it read on only as scrapes and answers came, or at the hourly reconcile
   "A projection whose agreement left a backlog" should "not be settled, so it is tried again" in {
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock)
-    thePoint {
-      w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None)) shouldBe true
-      w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None, agreement = ProjectionTick.Agreement.Backlog)) shouldBe false
-    }
+    w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None)) shouldBe true
+    w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None, agreement = ProjectionTick.Agreement.Backlog)) shouldBe false
   }
 
   /** The live alarm's input: a listing still published whose TMDB film a projection moved — lost, changed or gained — is
@@ -973,9 +943,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
       if (film.value <= 102) together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
       Some(record.copy(imdbId = Some(ImdbId(s"tt$film"))))
     })
-    thePoint {
-      fetched.map(_.record.imdbId) shouldBe Seq(Some("tt101"), Some("tt102"), Some("tt103"), Some("tt104"), None)
-      fetched.map(_.anchor) shouldBe drafts.map(_.anchor)
-    }
+    fetched.map(_.record.imdbId) shouldBe Seq(Some("tt101"), Some("tt102"), Some("tt103"), Some("tt104"), None)
+    fetched.map(_.anchor) shouldBe drafts.map(_.anchor)
   }
 }

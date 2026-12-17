@@ -5,7 +5,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.Path
-import tools.ThePoint.thePoint
 
 /**
  * Untrusted data reaches the web's pages only through the two vetted doors.
@@ -30,73 +29,59 @@ class RenderSafetyLintSpec extends AnyFlatSpec with Matchers {
   import ScalaSourceScan._
 
   "the template scanner" should "find raw splices and JSON serialisation, but not inside a Twirl comment" in {
-    thePoint {
-      rawSplices("""<p>@Html(film.synopsis)</p>""") shouldBe Seq("film.synopsis")
-      rawSplices("""@HtmlFormat.raw(x)""") shouldBe Seq("x")
-      rawSplices("""@controllers.ScriptJson.embedSerialized(json)""") shouldBe empty
-      rawSplices("""@* an old `@Html(x)` *@<p>@x</p>""") shouldBe empty
-      serialisations("""const A = @Html(Json.stringify(a));""") shouldBe Seq("Json.stringify")
-      serialisations("""const A = @controllers.ScriptJson.embed(Json.toJson(a));""") shouldBe empty
-    }
+    rawSplices("""<p>@Html(film.synopsis)</p>""") shouldBe Seq("film.synopsis")
+    rawSplices("""@HtmlFormat.raw(x)""") shouldBe Seq("x")
+    rawSplices("""@controllers.ScriptJson.embedSerialized(json)""") shouldBe empty
+    rawSplices("""@* an old `@Html(x)` *@<p>@x</p>""") shouldBe empty
+    serialisations("""const A = @Html(Json.stringify(a));""") shouldBe Seq("Json.stringify")
+    serialisations("""const A = @controllers.ScriptJson.embed(Json.toJson(a));""") shouldBe empty
   }
 
   it should "find attribute values that start with an expression, skipping app routes and literal prefixes" in {
-    thePoint {
-      expressionUrls("""<a href="@slot.bookingUrl">""") shouldBe Seq("slot.bookingUrl")
-      expressionUrls("""<img src="@{u + "x"}">""") shouldBe Seq("{u + \"x\"}")
-      expressionUrls("""<a href="@e.metacriticUrl(1).trim" class="x">""") shouldBe Seq("e.metacriticUrl(1).trim")
-      expressionUrls("""<a href="@routes.MovieController.index(city.slug)">""") shouldBe empty
-      expressionUrls("""<a href="@FilmHref.forSlug(slug, movie.title)">""") shouldBe empty
-      expressionUrls("""<a href="?film=@id">""") shouldBe empty
-      expressionUrls("""<a@for(href <- WebHref.of(u)){ href="@href"}>""") shouldBe Seq("href")
-    }
+    expressionUrls("""<a href="@slot.bookingUrl">""") shouldBe Seq("slot.bookingUrl")
+    expressionUrls("""<img src="@{u + "x"}">""") shouldBe Seq("{u + \"x\"}")
+    expressionUrls("""<a href="@e.metacriticUrl(1).trim" class="x">""") shouldBe Seq("e.metacriticUrl(1).trim")
+    expressionUrls("""<a href="@routes.MovieController.index(city.slug)">""") shouldBe empty
+    expressionUrls("""<a href="@FilmHref.forSlug(slug, movie.title)">""") shouldBe empty
+    expressionUrls("""<a href="?film=@id">""") shouldBe empty
+    expressionUrls("""<a@for(href <- WebHref.of(u)){ href="@href"}>""") shouldBe Seq("href")
   }
 
   "Twirl templates" should "splice raw HTML only from ScriptJson or a listed source" in {
     val found = sites(templates)(rawSplices)
-    thePoint {
-      withClue("Feed inline JSON through controllers.ScriptJson; render other data through Twirl's escaping (or, for HTML " +
-        "the code built and vetted itself, list (template, expression) -> WHY in AllowedRawSplices): ") {
-        unlisted(found, AllowedRawSplices) shouldBe empty
-      }
-      withClue("No longer in the source — drop from AllowedRawSplices: ")(stale(found, AllowedRawSplices) shouldBe empty)
+    withClue("Feed inline JSON through controllers.ScriptJson; render other data through Twirl's escaping (or, for HTML " +
+      "the code built and vetted itself, list (template, expression) -> WHY in AllowedRawSplices): ") {
+      unlisted(found, AllowedRawSplices) shouldBe empty
     }
+    withClue("No longer in the source — drop from AllowedRawSplices: ")(stale(found, AllowedRawSplices) shouldBe empty)
   }
 
   they should "never serialise JSON except through ScriptJson" in {
-    thePoint {
-      withClue("Embed inline JSON with @controllers.ScriptJson.embed(Json.toJson(x)) (or ScriptJson.embedSerialized(text) " +
-        "for already-serialised JSON), never @Html(Json.stringify(…)) — a `</script>` in the data would end the block: ")(
-        sites(templates)(serialisations) shouldBe empty)
-    }
+    withClue("Embed inline JSON with @controllers.ScriptJson.embed(Json.toJson(x)) (or ScriptJson.embedSerialized(text) " +
+      "for already-serialised JSON), never @Html(Json.stringify(…)) — a `</script>` in the data would end the block: ")(
+      sites(templates)(serialisations) shouldBe empty)
   }
 
   they should "take every data-driven href and src from a WebHref or an app route" in {
     val found = sites(templates)(expressionUrls)
-    thePoint {
-      withClue("Pass these as controllers.WebHref (WebHref.of rejects javascript:/data: URLs): ") {
-        unlisted(found, AllowedExpressionUrls) shouldBe empty
-      }
-      withClue("No longer in the source — drop from AllowedExpressionUrls: ")(stale(found, AllowedExpressionUrls) shouldBe empty)
+    withClue("Pass these as controllers.WebHref (WebHref.of rejects javascript:/data: URLs): ") {
+      unlisted(found, AllowedExpressionUrls) shouldBe empty
     }
+    withClue("No longer in the source — drop from AllowedExpressionUrls: ")(stale(found, AllowedExpressionUrls) shouldBe empty)
   }
 
   "Web Scala sources" should "build raw HTML and hand-written links only where listed" in {
     val scala = scalaFiles(SourceTrees("web/src/main/scala"))
     val found = sites(scala)(source => rawSplices(source) ++ handWrittenLinks(source))
-    thePoint {
-      withClue("Build markup in a Twirl template (it escapes) and links as controllers.WebHref; if this Scala source " +
-        "must build it, list (file, expression) -> what vets the value in AllowedScalaMarkup: ")(
-        unlisted(found, AllowedScalaMarkup) shouldBe empty)
-      withClue("No longer in the source — drop from AllowedScalaMarkup: ")(stale(found, AllowedScalaMarkup) shouldBe empty)
-    }
+    withClue("Build markup in a Twirl template (it escapes) and links as controllers.WebHref; if this Scala source " +
+      "must build it, list (file, expression) -> what vets the value in AllowedScalaMarkup: ")(
+      unlisted(found, AllowedScalaMarkup) shouldBe empty)
+    withClue("No longer in the source — drop from AllowedScalaMarkup: ")(stale(found, AllowedScalaMarkup) shouldBe empty)
   }
 
   "the dev-only exemption" should "name only templates that exist" in {
     val names = twirlFiles(Views).map(_.getFileName.toString).toSet
-    thePoint {
-      withClue("No such template — drop from DevOnlyTemplates: ")(DevOnlyTemplates.keySet.diff(names) shouldBe empty)
-    }
+    withClue("No such template — drop from DevOnlyTemplates: ")(DevOnlyTemplates.keySet.diff(names) shouldBe empty)
   }
 
   private def templates: Seq[Path] =

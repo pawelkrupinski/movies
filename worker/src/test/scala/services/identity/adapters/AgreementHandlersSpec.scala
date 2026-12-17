@@ -57,9 +57,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     val asked = newMemory()
     AgreementQuestions.enqueue(queue, open, asked, clock.instant())
     AgreementQuestions.enqueue(queue, open, asked, clock.instant())
-    thePoint {
-      queue.monitor().counts.values.sum shouldBe 3
-    }
+    queue.monitor().counts.values.sum shouldBe 3
   }
 
   it should "move a question queued behind the others forward when it is asked again ahead of them" in {
@@ -70,41 +68,33 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     AgreementQuestions.enqueue(queue, klondike, newMemory(), clock.instant())
     queue.enqueue(TaskType.ScrapeCinema, "scrape|Kino Muza", submittedAt = clock.instant())
     AgreementQuestions.enqueue(queue, klondike, newMemory(), clock.instant(), claimAhead = scala.concurrent.duration.Duration.Zero)
-    thePoint {
-      queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(1)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
-    }
+    queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(1)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
   }
 
   it should "raise only a duplicate, and only for an ask claimed ahead of the agreement's own" in {
     import models.EnqueueResult
     val now = clock.instant()
-    thePoint {
-      AgreementQuestions.raisedTo(EnqueueResult.Duplicate, scala.concurrent.duration.Duration.Zero, now) shouldBe Some(now)
-      AgreementQuestions.raisedTo(EnqueueResult.Duplicate, -AgreementQuestions.Behind, now) shouldBe None
-      AgreementQuestions.raisedTo(EnqueueResult.Added, scala.concurrent.duration.Duration.Zero, now) shouldBe None
-    }
+    AgreementQuestions.raisedTo(EnqueueResult.Duplicate, scala.concurrent.duration.Duration.Zero, now) shouldBe Some(now)
+    AgreementQuestions.raisedTo(EnqueueResult.Duplicate, -AgreementQuestions.Behind, now) shouldBe None
+    AgreementQuestions.raisedTo(EnqueueResult.Added, scala.concurrent.duration.Duration.Zero, now) shouldBe None
   }
 
   it should "be claimed after every other task, one enqueued after them included" in {
     val queue = new InMemoryTaskQueue
     AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock.instant())
     queue.enqueue(TaskType.ScrapeCinema, "scrape|Kino Muza", submittedAt = clock.instant().plusSeconds(60))
-    thePoint {
-      queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.ScrapeCinema)
-      queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
-    }
+    queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.ScrapeCinema)
+    queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
   }
 
   "a family question" should "file the family's answer and ask for a projection, then skip it while it is fresh" in {
     val store = world(); val projections = new AtomicInteger
     val imdb  = new Answering(VoterFamily.Imdb)
     val handler = asker(store, Map(VoterFamily.Imdb -> imdb), () => { projections.incrementAndGet(); () })
-    thePoint {
-      handler.handle(task(VoterFamily.Imdb, "title|Klondike")) shouldBe HandlerOutcome.Done
-      store.answers(VoterFamily.Imdb).titled("Klondike") shouldBe Answer.Known(Seq(SourceHit("x1", "Klondike", None, Some(2020))))
-      handler.handle(task(VoterFamily.Imdb, "title|Klondike")) shouldBe HandlerOutcome.Skipped
-      (imdb.asked.get, projections.get) shouldBe ((1, 1))
-    }
+    handler.handle(task(VoterFamily.Imdb, "title|Klondike")) shouldBe HandlerOutcome.Done
+    store.answers(VoterFamily.Imdb).titled("Klondike") shouldBe Answer.Known(Seq(SourceHit("x1", "Klondike", None, Some(2020))))
+    handler.handle(task(VoterFamily.Imdb, "title|Klondike")) shouldBe HandlerOutcome.Skipped
+    (imdb.asked.get, projections.get) shouldBe ((1, 1))
   }
 
   // A family this worker has no source for was skipped with nothing filed or remembered: never attempted, so a cluster
@@ -114,14 +104,12 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     val dune    = Question.Family(VoterFamily.Wiki, "title|Dune")
     val handler = asker(store, Map(VoterFamily.Imdb -> new Answering(VoterFamily.Imdb)), () => { projections.incrementAndGet(); () },
       memory = remembered)
-    thePoint {
-      handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Done
-      store.answers(VoterFamily.Wiki).titled("Dune") shouldBe Answer.Known(Nil)
-      remembered.attempted(dune) shouldBe true
-      projections.get shouldBe 1
-      handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Skipped   // filed: fresh for the family's age
-      projections.get shouldBe 1
-    }
+    handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Done
+    store.answers(VoterFamily.Wiki).titled("Dune") shouldBe Answer.Known(Nil)
+    remembered.attempted(dune) shouldBe true
+    projections.get shouldBe 1
+    handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Skipped   // filed: fresh for the family's age
+    projections.get shouldBe 1
   }
 
   it should "file a venue's programme the family's site lists" in {
@@ -129,21 +117,17 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     val programme = Seq(services.identity.agreement.Showing("10085635", ScreeningDays.of(Seq(java.time.LocalDate.parse("2026-10-07")))))
     val filmweb   = new FilmwebFamily(new services.enrichment.FilmwebClient(new clients.tools.FakeHttpFetch("filmweb-programmes", strict = true)),
       venue => if (venue == "Kozienicki Dom Kultury") programme else Nil)
-    thePoint {
-      asker(store, Map(VoterFamily.Filmweb -> filmweb))
-        .handle(task(VoterFamily.Filmweb, "showing|Kozienicki Dom Kultury")) shouldBe HandlerOutcome.Done
-      store.answers(VoterFamily.Filmweb).showing("Kozienicki Dom Kultury") shouldBe Answer.Known(programme)
-    }
+    asker(store, Map(VoterFamily.Filmweb -> filmweb))
+      .handle(task(VoterFamily.Filmweb, "showing|Kozienicki Dom Kultury")) shouldBe HandlerOutcome.Done
+    store.answers(VoterFamily.Filmweb).showing("Kozienicki Dom Kultury") shouldBe Answer.Known(programme)
   }
 
   it should "file a query the site refuses or a page not there as no film" in {
     val store = world()
     val refusing = new Answering(VoterFamily.Filmweb, Some(new HttpStatusException(400, "GET", "https://www.filmweb.pl/api/v1/live/search", None)))
-    thePoint {
-      asker(store, Map(VoterFamily.Filmweb -> refusing))
-        .handle(task(VoterFamily.Filmweb, "title|Akademia Polskiego Filmu: wykład")) shouldBe HandlerOutcome.Done
-      store.answers(VoterFamily.Filmweb).titled("Akademia Polskiego Filmu: wykład") shouldBe Answer.Known(Nil)
-    }
+    asker(store, Map(VoterFamily.Filmweb -> refusing))
+      .handle(task(VoterFamily.Filmweb, "title|Akademia Polskiego Filmu: wykład")) shouldBe HandlerOutcome.Done
+    store.answers(VoterFamily.Filmweb).titled("Akademia Polskiego Filmu: wykład") shouldBe Answer.Known(Nil)
   }
 
   // An ask a host's open breaker or the fleet pacer turned away (both CircuitOpenException) was Deferred with nothing
@@ -158,18 +142,16 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     val down    = new Answering(VoterFamily.Metacritic, Some(new HttpStatusException(503, "GET", "https://www.metacritic.com/search/x", None)))
     val handler = asker(store, Map(VoterFamily.RottenTomatoes -> blocked, VoterFamily.Metacritic -> down),
       () => { projections.incrementAndGet(); () }, memory = remembered)
-    thePoint {
-      handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Done
-      handler.handle(task(VoterFamily.Metacritic, "title|Dune")) shouldBe HandlerOutcome.Done
-      store.answers(VoterFamily.RottenTomatoes).titled("Dune") shouldBe Answer.Unknown
-      store.answers(VoterFamily.Metacritic).titled("Dune") shouldBe Answer.Unknown
-      remembered.attempted(dune) shouldBe true
-      remembered.outcome(dune).collect { case QuestionMemory.Outcome.Failed(0, _, host) => host } shouldBe Some(Some("www.rottentomatoes.com"))
-      remembered.givenUp(dune) shouldBe false                                          // a wait: a take waiting on it waits
-      projections.get shouldBe 2                                                       // attempted: a waiting cluster may settle
-      handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Skipped     // inside its wait: not asked again
-      blocked.asked.get shouldBe 1
-    }
+    handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Done
+    handler.handle(task(VoterFamily.Metacritic, "title|Dune")) shouldBe HandlerOutcome.Done
+    store.answers(VoterFamily.RottenTomatoes).titled("Dune") shouldBe Answer.Unknown
+    store.answers(VoterFamily.Metacritic).titled("Dune") shouldBe Answer.Unknown
+    remembered.attempted(dune) shouldBe true
+    remembered.outcome(dune).collect { case QuestionMemory.Outcome.Failed(0, _, host) => host } shouldBe Some(Some("www.rottentomatoes.com"))
+    remembered.givenUp(dune) shouldBe false                                          // a wait: a take waiting on it waits
+    projections.get shouldBe 2                                                       // attempted: a waiting cluster may settle
+    handler.handle(AgreementAskers.task(dune)()) shouldBe HandlerOutcome.Skipped     // inside its wait: not asked again
+    blocked.asked.get shouldBe 1
   }
 
   // Until C3 a failed ask went back on the queue's backoff while the stage, the inline asks and the memory knew nothing of
@@ -256,11 +238,9 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
 
   "a find's handler" should "ask TMDB about the agreed IMDb id and ask for a projection" in {
     val found = new java.util.concurrent.ConcurrentLinkedQueue[String]; val projections = new AtomicInteger
-    thePoint {
-      AgreementAskers.over(world(), clock)(find = id => { found.add(id.value); () }, filed = () => { projections.incrementAndGet(); () })
-        .handle(AgreementAskers.task(Question.Find(ImdbId("tt16315948")))()) shouldBe HandlerOutcome.Done
-      (found.toArray.toSeq, projections.get) shouldBe ((Seq("tt16315948"), 1))
-    }
+    AgreementAskers.over(world(), clock)(find = id => { found.add(id.value); () }, filed = () => { projections.incrementAndGet(); () })
+      .handle(AgreementAskers.task(Question.Find(ImdbId("tt16315948")))()) shouldBe HandlerOutcome.Done
+    (found.toArray.toSeq, projections.get) shouldBe ((Seq("tt16315948"), 1))
   }
 
   "a record the broadcast take waits on" should "be queued once, read again through TMDB, and ask for a projection" in {

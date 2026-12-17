@@ -40,9 +40,7 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
   it should "run at the cap after a burst's first request however long the burst" in {
     val w = new World
     (1 to 12).foreach { _ => w.trigger.request(); w.after(20) }   // never 30 s quiet, 240 s long
-    thePoint {
-      w.runs shouldBe 2                       // at 120 s, and 120 s after the next burst's first, at 240 s
-    }
+    w.runs shouldBe 2                       // at 120 s, and 120 s after the next burst's first, at 240 s
   }
 
   it should "run an answer's short window within it, however a scrape's long one keeps asking beside it" in {
@@ -74,9 +72,7 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
   it should "not run until asked" in {
     val w = new World
     w.after(3600)
-    thePoint {
-      w.runs shouldBe 0
-    }
+    w.runs shouldBe 0
   }
 
   it should "run again after a doubling backoff while a run does not settle, and from the start once one does" in {
@@ -119,10 +115,8 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     val w = new World
     w.trigger.request()
     w.scheduler.shutdown()
-    thePoint {
-      noException should be thrownBy { w.trigger.request(); w.trigger.retry(); w.trigger.once(1.second)(()) }
-      w.runs shouldBe 0
-    }
+    noException should be thrownBy { w.trigger.request(); w.trigger.retry(); w.trigger.once(1.second)(()) }
+    w.runs shouldBe 0
   }
 
   // A run that threw went into its future, and nothing ran it again until the next request (the concurrency review's P3).

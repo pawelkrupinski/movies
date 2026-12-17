@@ -14,29 +14,23 @@ class ProseWordsSpec extends AnyFlatSpec with Matchers {
       "młodego obrońcę praw zwierząt, dostrzega szansę."))
     val overview = ProseWords.ofDescription(Seq("Binti is a 12-year-old girl of Congolese origin. Binti meets Elias and befriends her, " +
       "so they can stay in Belgium."))
-    thePoint {
-      (synopsis & overview) shouldBe ProseWords.ofWords(Seq("Belgium Elias"))
-      // a sentence's first word is capitalised whatever it is: the synopsis reads neither "Binti" nor "Gdy"
-      (synopsis & ProseWords.ofWords(Seq("Binti Gdy"))) shouldBe ProseWords.None
-      // the description reads them
-      (overview & ProseWords.ofWords(Seq("Binti"))).size shouldBe 1
-    }
+    (synopsis & overview) shouldBe ProseWords.ofWords(Seq("Belgium Elias"))
+    // a sentence's first word is capitalised whatever it is: the synopsis reads neither "Binti" nor "Gdy"
+    (synopsis & ProseWords.ofWords(Seq("Binti Gdy"))) shouldBe ProseWords.None
+    // the description reads them
+    (overview & ProseWords.ofWords(Seq("Binti"))).size shouldBe 1
   }
 
   it should "fold a stem's accents and case, and read no word of fewer than three letters" in {
-    thePoint {
-      ProseWords.ofProse(Seq("Spotkanie z Łucją i Józefem.")) shouldBe ProseWords.ofWords(Seq("lucja jozef"))
-      ProseWords.ofProse(Seq("We met Al and I there.")) shouldBe ProseWords.None
-    }
+    ProseWords.ofProse(Seq("Spotkanie z Łucją i Józefem.")) shouldBe ProseWords.ofWords(Seq("lucja jozef"))
+    ProseWords.ofProse(Seq("We met Al and I there.")) shouldBe ProseWords.None
   }
 
   it should "round-trip through its hashes" in {
     val words = ProseWords.ofDescription(Seq("Four Tanzanian women in Dar-es-Salaam."))
-    thePoint {
-      ProseWords.ofHashes(words.hashes) shouldBe words
-      words.size shouldBe 4
-      (words -- ProseWords.ofWords(Seq("Four"))).size shouldBe 3
-    }
+    ProseWords.ofHashes(words.hashes) shouldBe words
+    words.size shouldBe 4
+    (words -- ProseWords.ofWords(Seq("Four"))).size shouldBe 3
   }
 
   // Held per listing, as its venue names are (CastEvidenceSpec): a handful of hashes, read off its row once at intake.

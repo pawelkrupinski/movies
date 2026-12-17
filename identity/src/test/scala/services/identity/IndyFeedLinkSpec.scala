@@ -6,7 +6,6 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Listing, Resolution}
 import services.identity.vocabulary.{CatalogueId, CatalogueSources}
 import services.movies.SingleCountryNormalizer
-import tools.ThePoint.thePoint
 
 /** The UK Indy venues' TMDB link ([[measures.SourceReliability.Trust.StandsUnlessContradicted]], the owner, 2026-12-06):
  *  it stands against rivals other sources back, and falls only to the venue's own facts — a year, a director or a
@@ -32,31 +31,25 @@ class IndyFeedLinkSpec extends AnyFlatSpec with Matchers {
   "An Indy venue's TMDB link" should "stand though two other sources back a rival the title names" in {
     val linked = Seq(KinoMikro, KinoOaza).map(v => indy(listing(v, "Karla", runtime = Some(99)), 9695))
     val r = shipped(linked ++ karlaOthers, karlaFilms)
-    thePoint {
-      withClue(rendered(r, linked ++ karlaOthers)) {
-        linked.exists(overruled(r, _)) shouldBe false
-        linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(9695))
-      }
+    withClue(rendered(r, linked ++ karlaOthers)) {
+      linked.exists(overruled(r, _)) shouldBe false
+      linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(9695))
     }
   }
 
   it should "be overruled by the venue's own year against the linked film" in {
     val linked = Seq(KinoMikro, KinoOaza).map(v => indy(listing(v, "Karla (2025)"), 9695))
     val r = shipped(linked ++ karlaOthers, karlaFilms)
-    thePoint {
-      withClue(rendered(r, linked ++ karlaOthers)) {
-        r.decisionOf(linked.head.key).explanation.exists(line => line.contains("indy 9695 links 9695, overruled") && line.contains("the venue's own year")) shouldBe true
-        linked.map(l => r.decisionOf(l.key).film).distinct.filter(_.contains(9695)) shouldBe empty
-      }
+    withClue(rendered(r, linked ++ karlaOthers)) {
+      r.decisionOf(linked.head.key).explanation.exists(line => line.contains("indy 9695 links 9695, overruled") && line.contains("the venue's own year")) shouldBe true
+      linked.map(l => r.decisionOf(l.key).film).distinct.filter(_.contains(9695)) shouldBe empty
     }
   }
 
   "A Cineamo link" should "still be overruled by two other sources backing a rival" in {
     val linked = Seq(KinoMikro, KinoOaza).map(v => fed(listing(v, "Karla", runtime = Some(99)), "cineamo", "9695m"))
     val r = shipped(linked ++ karlaOthers, karlaFilms)
-    thePoint {
-      withClue(rendered(r, linked ++ karlaOthers))(linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1480424)))
-    }
+    withClue(rendered(r, linked ++ karlaOthers))(linked.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(Some(1480424)))
   }
 
   // UK Grosvenor Cinema Glasgow's "Nuisance Bear" [89′], the mirror 2026-12-06: Indy links 865342, Osio Vanden and
@@ -69,13 +62,11 @@ class IndyFeedLinkSpec extends AnyFlatSpec with Matchers {
     listing(Multikino, "Nuisance Bear", Some(2026), runtime = Some(90))
 
   "Nuisance Bear's Indy link to the 2021 short" should "be overruled by the venue's own feature-length running time" in {
-    thePoint {
-      Seq(Seq(grosvenor(Some(89))), grosvenor(Some(89)) +: bearOthers).foreach { listings =>
-        val r = shipped(listings, bearFilms)
-        withClue(rendered(r, listings)) {
-          r.decisionOf(listings.head.key).explanation.exists(line => line.contains("indy 865342 links 865342, overruled") && line.contains("running time")) shouldBe true
-          r.decisionOf(listings.head.key).film should not be Some(865342)
-        }
+    Seq(Seq(grosvenor(Some(89))), grosvenor(Some(89)) +: bearOthers).foreach { listings =>
+      val r = shipped(listings, bearFilms)
+      withClue(rendered(r, listings)) {
+        r.decisionOf(listings.head.key).explanation.exists(line => line.contains("indy 865342 links 865342, overruled") && line.contains("running time")) shouldBe true
+        r.decisionOf(listings.head.key).film should not be Some(865342)
       }
     }
   }
@@ -83,8 +74,6 @@ class IndyFeedLinkSpec extends AnyFlatSpec with Matchers {
   it should "stand where the venue states nothing against it: a link to a short that the venue's facts never contradict" in {
     val listings = grosvenor(None) +: bearOthers
     val r = shipped(listings, bearFilms)
-    thePoint {
-      withClue(rendered(r, listings))(overruled(r, listings.head) shouldBe false)
-    }
+    withClue(rendered(r, listings))(overruled(r, listings.head) shouldBe false)
   }
 }

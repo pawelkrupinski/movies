@@ -19,13 +19,13 @@ class PointMarkersSpec extends AnyFlatSpec with Matchers {
                          |  }
                          |  it should "c" in eventually { thePoint { 2 shouldBe 2 } }
                          |  test("d") { thePoint(assert(true)) }""".stripMargin)
-    thePoint { read shouldBe PointMarkers.Reading(Nil) }
+    read shouldBe PointMarkers.Reading(Nil)
   }
 
   "a test case without a marker" should "be accepted: the marker is optional" in {
     val read = reading("""  "a" should "b" in { 1 shouldBe 1 }
                          |  it should "c" in { thePoint { 2 shouldBe 2 } }""".stripMargin)
-    thePoint { read shouldBe PointMarkers.Reading(Nil) }
+    read shouldBe PointMarkers.Reading(Nil)
   }
 
   "a marker not last, a second marker, a marker outside every test" should "each be misplaced" in {
@@ -38,10 +38,8 @@ class PointMarkersSpec extends AnyFlatSpec with Matchers {
                          |    thePoint { 2 shouldBe 2 }
                          |  }
                          |  def helper(): Unit = thePoint { 3 shouldBe 3 }""".stripMargin)
-    thePoint {
-      read.misplaced shouldBe Seq(3 -> PointMarkers.Rule.LastStatement, 7 -> PointMarkers.Rule.LastStatement,
-        8 -> PointMarkers.Rule.OnePerTest, 10 -> PointMarkers.Rule.LastStatement)
-    }
+    read.misplaced shouldBe Seq(3 -> PointMarkers.Rule.LastStatement, 7 -> PointMarkers.Rule.LastStatement,
+      8 -> PointMarkers.Rule.OnePerTest, 10 -> PointMarkers.Rule.LastStatement)
   }
 
   "the assertion lines" should "be the assertions inside a marker, not its setup statements" in {
@@ -54,7 +52,7 @@ class PointMarkersSpec extends AnyFlatSpec with Matchers {
                                                    |    }
                                                    |  }
                                                    |}""".stripMargin))
-    thePoint { lines shouldBe Set(5, 6) }
+    lines shouldBe Set(5, 6)
   }
 
   "a test member's marked assertions" should "be no logic to the families measure, unmarked ones still are" in {
@@ -75,6 +73,6 @@ class PointMarkersSpec extends AnyFlatSpec with Matchers {
 
   "the rows" should "hold the limit at 0, one row a source with a misplaced marker" in {
     val found = Seq("a.scala" -> PointMarkers.Reading(Seq(3 -> PointMarkers.Rule.OnePerTest)), "b.scala" -> PointMarkers.Reading(Nil))
-    thePoint { PointMarkers.rows(found) shouldBe Seq("limit\tpoint-marker\t0", "point-marker\ta.scala\t1") }
+    PointMarkers.rows(found) shouldBe Seq("limit\tpoint-marker\t0", "point-marker\ta.scala\t1")
   }
 }

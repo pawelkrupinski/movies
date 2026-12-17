@@ -31,17 +31,13 @@ class SeasonInEvidenceKeySpec extends AnyFlatSpec with Matchers {
   }
 
   "two listings billing a stage work alike in different seasons" should "be two evidence nodes" in {
-    thePoint {
-      generation(Seq(may, october)).nodes.map(_.listings.map(_.key)) should have size 2
-    }
+    generation(Seq(may, october)).nodes.map(_.listings.map(_.key)) should have size 2
   }
 
   they should "each be searched with its own season, whichever arrives first" in {
-    thePoint {
-      Seq(Seq(may, october), Seq(october, may)).foreach { order =>
-        searchesOf(order, may) should contain ("Romeo and Juliet 2026")
-        searchesOf(order, october) should not contain "Romeo and Juliet 2026"
-      }
+    Seq(Seq(may, october), Seq(october, may)).foreach { order =>
+      searchesOf(order, may) should contain ("Romeo and Juliet 2026")
+      searchesOf(order, october) should not contain "Romeo and Juliet 2026"
     }
   }
 
@@ -49,9 +45,7 @@ class SeasonInEvidenceKeySpec extends AnyFlatSpec with Matchers {
     // a season read by no rule of its billing splits nothing: a film's run past July re-resolves nothing
     val films = Seq(listing(KinoMuza, "Paddington (2027)").copy(screenings = may.screenings),
       listing(KinoPalacowe, "Paddington (2027)").copy(screenings = october.screenings))
-    thePoint {
-      generation(films).nodes should have size 1
-    }
+    generation(films).nodes should have size 1
   }
 
   // US Alamo Drafthouse "The Host: 20th Anniversary", screening in 2026: its year less 20 dates Bong Joon-ho's 2006 film

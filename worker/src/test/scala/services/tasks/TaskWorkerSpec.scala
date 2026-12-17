@@ -77,18 +77,14 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   "claimAndRun" should "claim a waiting task, run its handler, and remove it on Done" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ScrapeCinema, "scrape|x", Map("cinema" -> "x"), submittedAt = t0)
-    thePoint {
-      scrapeCompletesAndLeavesNothing(q)
-    }
+    scrapeCompletesAndLeavesNothing(q)
   }
 
   it should "remove the task on Skipped just like Done" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
-    thePoint {
-      worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Skipped))).claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
-      q.countByState() shouldBe empty
-    }
+    worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Skipped))).claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
+    q.countByState() shouldBe empty
   }
 
   it should "ring the doorbell once on a successful claim (baton hand-off) but not on an idle one" in {
@@ -96,33 +92,27 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
     val w = worker(q, Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Done)))
     val before = w.doorbellGeneration
-    thePoint {
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
-      w.doorbellGeneration shouldBe before + 1L // baton woke the next worker for the next task
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Idle
-      w.doorbellGeneration shouldBe before + 1L // an empty claim must NOT ring
-    }
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
+    w.doorbellGeneration shouldBe before + 1L // baton woke the next worker for the next task
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Idle
+    w.doorbellGeneration shouldBe before + 1L // an empty claim must NOT ring
   }
 
   it should "return a task to waiting on Reschedule" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
-    thePoint {
-      worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("later"))))).claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-      q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
-    }
+    worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("later"))))).claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
+    q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
 
   it should "hold a Rescheduled task back from immediate re-claim (per-task backoff)" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val w = worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("later")))))
-    thePoint {
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-      // The worker released it with a backoff window (~5s for the first failure),
-      // so an immediate re-claim at "now" finds nothing eligible…
-      imdbHeldBackThenClaimableAfter10s(q)
-    }
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
+    // The worker released it with a backoff window (~5s for the first failure),
+    // so an immediate re-claim at "now" finds nothing eligible…
+    imdbHeldBackThenClaimableAfter10s(q)
   }
 
   it should "NOT charge an attempt for a Deferred task — it never ran" in {
@@ -132,10 +122,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val w = worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Deferred(Some("circuit open")))))
-    thePoint {
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-      q.claim(WorkerId("w1"), 1.minute, specClock.instant().plusSeconds(30)).map(_.attempts) shouldBe Some(1)
-    }
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
+    q.claim(WorkerId("w1"), 1.minute, specClock.instant().plusSeconds(30)).map(_.attempts) shouldBe Some(1)
   }
 
   it should "hold a Deferred task until the instant the handler named, not the backoff curve" in {
@@ -145,11 +133,9 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val until = specClock.instant().plusSeconds(60)
     val w = worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Deferred(Some("circuit open"), Some(until)))))
-    thePoint {
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-      q.claim(WorkerId("w1"), 1.minute, until.minusSeconds(1)) shouldBe None                       // still blocked
-      q.claim(WorkerId("w1"), 1.minute, until).map(_.dedupKey) shouldBe Some("imdb|x")             // claimable the moment it lifts
-    }
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
+    q.claim(WorkerId("w1"), 1.minute, until.minusSeconds(1)) shouldBe None                       // still blocked
+    q.claim(WorkerId("w1"), 1.minute, until).map(_.dedupKey) shouldBe Some("imdb|x")             // claimable the moment it lifts
   }
 
   // A host paused by its 429 gate, met by the enrich chain's deferring wait (`HostWait.deferredPast`): every queue task
@@ -187,20 +173,16 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val farOff = specClock.instant().plusSeconds(6 * 3600)
     val w = worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Deferred(Some("circuit open"), Some(farOff)))))
-    thePoint {
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-      q.claim(WorkerId("w1"), 1.minute, specClock.instant().plusMillis(TaskWorker.MaxBackoff.toMillis)).map(_.dedupKey) shouldBe Some("imdb|x")
-    }
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
+    q.claim(WorkerId("w1"), 1.minute, specClock.instant().plusMillis(TaskWorker.MaxBackoff.toMillis)).map(_.dedupKey) shouldBe Some("imdb|x")
   }
 
   it should "fall back to the backoff curve when a Deferred names no instant" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val w = worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Deferred(Some("circuit open"), None))))
-    thePoint {
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-      imdbHeldBackThenClaimableAfter10s(q)
-    }
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
+    imdbHeldBackThenClaimableAfter10s(q)
   }
 
   // Prod PL 2026-10-04: a pod replaced at 22:08 left three tasks worked-on until their 5-minute lease ran out.
@@ -217,11 +199,9 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       }
     }
     val w = TaskWorkers(q, Seq(fetching), poolSize = settings.WorkerPoolSize(1), clock = specClock)
-    thePoint {
-      stoppedWhileRunning(w, running)
-      q.countByState() shouldBe Map(TaskState.Waiting -> 1L)
-      q.claim(WorkerId("next-pod"), 5.minutes, specClock.instant()).map(t => (t.dedupKey, t.attempts)) shouldBe Some(("rating|x", 1))
-    }
+    stoppedWhileRunning(w, running)
+    q.countByState() shouldBe Map(TaskState.Waiting -> 1L)
+    q.claim(WorkerId("next-pod"), 5.minutes, specClock.instant()).map(t => (t.dedupKey, t.attempts)) shouldBe Some(("rating|x", 1))
   }
 
   it should "hand back a task whose handler outlives the grace, and keep it handed back when that handler finishes late" in {
@@ -253,22 +233,18 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     // Cut to whole milliseconds, a hold ending at 500.95 ms rang at 500 ms: the claim found nothing yet,
     // and the pool parked again for the whole idle backstop. Linux CI timers fire that early; macOS's don't.
     val until = t0.plusMillis(500).plusNanos(950000)
-    thePoint {
-      TaskWorker.untilClaimable(t0, Some(until)).map(_.toNanos) shouldBe Some(500950000L)
-      TaskWorker.untilClaimable(t0, Some(t0))                  shouldBe None // already claimable: ring now
-      TaskWorker.untilClaimable(t0, Some(t0.minusSeconds(1)))  shouldBe None
-      TaskWorker.untilClaimable(t0, None)                      shouldBe None
-    }
+    TaskWorker.untilClaimable(t0, Some(until)).map(_.toNanos) shouldBe Some(500950000L)
+    TaskWorker.untilClaimable(t0, Some(t0))                  shouldBe None // already claimable: ring now
+    TaskWorker.untilClaimable(t0, Some(t0.minusSeconds(1)))  shouldBe None
+    TaskWorker.untilClaimable(t0, None)                      shouldBe None
   }
 
   "TaskWorker.retryBackoffFor" should "ramp exponentially from 5s and cap at 30 minutes" in {
-    thePoint {
-      TaskWorker.retryBackoffFor(1)   shouldBe 5.seconds
-      TaskWorker.retryBackoffFor(2)   shouldBe 10.seconds
-      TaskWorker.retryBackoffFor(3)   shouldBe 20.seconds
-      TaskWorker.retryBackoffFor(10)  shouldBe 30.minutes  // capped
-      TaskWorker.retryBackoffFor(100) shouldBe 30.minutes  // stays capped, no shift overflow
-    }
+    TaskWorker.retryBackoffFor(1)   shouldBe 5.seconds
+    TaskWorker.retryBackoffFor(2)   shouldBe 10.seconds
+    TaskWorker.retryBackoffFor(3)   shouldBe 20.seconds
+    TaskWorker.retryBackoffFor(10)  shouldBe 30.minutes  // capped
+    TaskWorker.retryBackoffFor(100) shouldBe 30.minutes  // stays capped, no shift overflow
   }
 
   // A task that failed every time used to be retried FOREVER: the backoff caps at 30
@@ -303,21 +279,17 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
         .claimAndRun(WorkerId("w0"))
       (dropped.toSeq, chained.toSeq)
     }
-    thePoint {
-      hooked(_ => throw new RuntimeException("HTTP 400"), attemptsBefore = 2) shouldBe (Seq("imdb|x"), Nil)
-      hooked(_ => throw new IllegalArgumentException("requirement failed"), attemptsBefore = 0) shouldBe (Seq("imdb|x"), Nil)
-      hooked(_ => HandlerOutcome.Done, attemptsBefore = 2) shouldBe (Nil, Seq("imdb|x"))
-      hooked(_ => throw new RuntimeException("HTTP 503"), attemptsBefore = 0) shouldBe (Nil, Nil)   // retried, neither
-    }
+    hooked(_ => throw new RuntimeException("HTTP 400"), attemptsBefore = 2) shouldBe (Seq("imdb|x"), Nil)
+    hooked(_ => throw new IllegalArgumentException("requirement failed"), attemptsBefore = 0) shouldBe (Seq("imdb|x"), Nil)
+    hooked(_ => HandlerOutcome.Done, attemptsBefore = 2) shouldBe (Nil, Seq("imdb|x"))
+    hooked(_ => throw new RuntimeException("HTTP 503"), attemptsBefore = 0) shouldBe (Nil, Nil)   // retried, neither
   }
 
   it should "drop a task that has exhausted its attempts on Reschedule instead of retrying again" in {
     val (q, outcomes, result) = exhaustedBy(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("still broken"))))
-    thePoint {
-      result shouldBe PollResult.Completed
-      q.countByState() shouldBe empty                      // gone — not waiting for a 13th try
-      outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Exhausted)
-    }
+    result shouldBe PollResult.Completed
+    q.countByState() shouldBe empty                      // gone — not waiting for a 13th try
+    outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Exhausted)
   }
 
   // The log-level rule (CLAUDE.md, "Log levels"): the failed attempt that will be tried again is a WARN, the give-up an ERROR.
@@ -333,10 +305,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       val w = TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), clock = specClock)
       val _ = w.claimAndRun(WorkerId("w0"))
     }.map(_.getLevel)
-    thePoint {
-      levelsOf(1) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
-      levelsOf(3) shouldBe Seq(ch.qos.logback.classic.Level.WARN, ch.qos.logback.classic.Level.ERROR)
-    }
+    levelsOf(1) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
+    levelsOf(3) shouldBe Seq(ch.qos.logback.classic.Level.WARN, ch.qos.logback.classic.Level.ERROR)
   }
 
   it should "drop a task that has exhausted its attempts when the handler throws" in {
@@ -344,10 +314,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       val taskType = ImdbRating
       def handle(task: Task) = throw new RuntimeException("kaboom")
     })
-    thePoint {
-      q.countByState() shouldBe empty
-      outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Exhausted)
-    }
+    q.countByState() shouldBe empty
+    outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Exhausted)
   }
 
   it should "keep rescheduling below the attempt cap" in {
@@ -355,10 +323,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val t = q.claim(WorkerId("w9"), 1.minute, t0).get; q.release(t.id, WorkerId("w9"))   // attempts = 1, cap is 3
     val w = TaskWorkers(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("later")))), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), clock = specClock)
-    thePoint {
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned                  // attempt 2 of 3 — still retried
-      q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
-    }
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned                  // attempt 2 of 3 — still retried
+    q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
 
   it should "return a task to waiting when the handler throws" in {
@@ -368,10 +334,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       val taskType = ImdbRating
       def handle(task: Task) = throw new RuntimeException("kaboom")
     }
-    thePoint {
-      worker(q, Seq(boom)).claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-      q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
-    }
+    worker(q, Seq(boom)).claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
+    q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
 
   // ES 2026-09-21: `rekey requires same normalised cleanTitle` threw on each of 12
@@ -390,22 +354,18 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   it should "drop a task on its first violated requirement instead of retrying it to exhaustion" in {
     val (q, outcomes, result) = firstAttemptThrowing(new IllegalArgumentException(
       "requirement failed: rekey requires same normalised cleanTitle: La luz que imaginamos vs La luz que imaginamos"))
-    thePoint {
-      result shouldBe PollResult.Completed
-      q.countByState() shouldBe empty
-      outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Permanent)
-    }
+    result shouldBe PollResult.Completed
+    q.countByState() shouldBe empty
+    outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Permanent)
   }
 
   it should "still retry an IllegalArgumentException subclass parsed out of an upstream payload" in {
     // `NumberFormatException` is an IllegalArgumentException, but it comes from reading a
     // response — a truncated or error page is transient, so it keeps the retry curve.
     val (q, outcomes, result) = firstAttemptThrowing(new NumberFormatException("For input string: \"<html>\""))
-    thePoint {
-      result shouldBe PollResult.Returned
-      q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
-      outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Failed)
-    }
+    result shouldBe PollResult.Returned
+    q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Failed)
   }
 
   // Regression: `stop()` interrupts every worker to break an in-flight fetch/sleep. When
@@ -424,9 +384,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       val taskType = ImdbRating
       def handle(task: Task) = throw new InterruptedException("interrupted mid-fetch")
     }
-    thePoint {
-      noException should be thrownBy worker(q, Seq(interrupted)).tick(WorkerId("w0"))
-    }
+    noException should be thrownBy worker(q, Seq(interrupted)).tick(WorkerId("w0"))
   }
 
   // A queue that cannot answer (Mongo down mid-claim, or a settle's write failing after the handler ran — the task
@@ -443,34 +401,28 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val pool    = TaskWorkers(unreachable, Seq.empty, idleBackstop = TaskWorker.IdleBackstop(1.milli), clock = specClock,
                               threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = ticking)
     val lines   = tools.LogCapture.capture(classOf[TaskWorker].getName)(pool.tick(WorkerId("w0"))).map(_.getFormattedMessage)
-    thePoint {
-      lines.exists(_.contains("queue unreachable")) shouldBe true
-    }
+    lines.exists(_.contains("queue unreachable")) shouldBe true
   }
 
   it should "return a task to waiting when no handler is registered for its type" in {
     val q = new InMemoryTaskQueue
     q.enqueue(McRating, "mc|x", submittedAt = t0)
-    thePoint {
-      worker(q, Seq.empty).claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-      q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
-    }
+    worker(q, Seq.empty).claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
+    q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
 
   // Read once (CLAUDE.md): a task's settlement reads the clock once, handled or not: the two answers of a clock moving a
   // day on every read would put the retry a day away from the backoff it is decided on.
   it should "read the clock once settling a task, whether a handler ran it or none is wired" in {
-    thePoint {
-      Seq(Seq(new RecordingHandler(McRating, HandlerOutcome.Reschedule(Some("later")))), Seq.empty).foreach { handlers =>
-        val moving = new tools.MutableClock(t0).movingEachReadBy(java.time.Duration.ofDays(1))
-        val q      = new InMemoryTaskQueue
-        q.enqueue(McRating, "mc|x", submittedAt = t0)
-        val dispatch = new TaskDispatch(handlers, new TaskSettlement(q, clock = moving), tools.SpecStopwatch.Frozen)
-        val task   = q.claim(WorkerId("w0"), 5.minutes, t0).get
-        val before = moving.readCount
-        dispatch.run(task, WorkerId("w0"), pool = PoolState.Running) shouldBe PollResult.Returned
-        moving.readCount - before shouldBe 1
-      }
+    Seq(Seq(new RecordingHandler(McRating, HandlerOutcome.Reschedule(Some("later")))), Seq.empty).foreach { handlers =>
+      val moving = new tools.MutableClock(t0).movingEachReadBy(java.time.Duration.ofDays(1))
+      val q      = new InMemoryTaskQueue
+      q.enqueue(McRating, "mc|x", submittedAt = t0)
+      val dispatch = new TaskDispatch(handlers, new TaskSettlement(q, clock = moving), tools.SpecStopwatch.Frozen)
+      val task   = q.claim(WorkerId("w0"), 5.minutes, t0).get
+      val before = moving.readCount
+      dispatch.run(task, WorkerId("w0"), pool = PoolState.Running) shouldBe PollResult.Returned
+      moving.readCount - before shouldBe 1
     }
   }
 
@@ -483,17 +435,13 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(McRating, "mc|x", submittedAt = t0)
     q.enqueue(ImdbRating, "imdb|y", submittedAt = t0.plusSeconds(1))
     val w = worker(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Done)))
-    thePoint {
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Idle
-    }
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Idle
   }
 
   it should "be idle when the queue is empty" in {
-    thePoint {
-      worker(new InMemoryTaskQueue, Seq.empty).claimAndRun(WorkerId("w0")) shouldBe PollResult.Idle
-    }
+    worker(new InMemoryTaskQueue, Seq.empty).claimAndRun(WorkerId("w0")) shouldBe PollResult.Idle
   }
 
   it should "claim only one task per call, so the pool processes one at a time per worker" in {
@@ -505,18 +453,16 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val w      = worker(q, Seq(scrape, imdb))
 
     // First call takes exactly one task (the oldest); the second is still waiting.
-    thePoint {
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
-      q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
-      q.countByState().getOrElse(TaskState.WorkedOn, 0L) shouldBe 0L // first task removed, not lingering
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
+    q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    q.countByState().getOrElse(TaskState.WorkedOn, 0L) shouldBe 0L // first task removed, not lingering
 
-      // A second call drains the rest; each task routed to its own handler.
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
-      w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Idle
-      scrape.seen.map(_.dedupKey) shouldBe List("scrape|x")
-      imdb.seen.map(_.dedupKey) shouldBe List("imdb|y")
-      q.countByState() shouldBe empty // both completed → removed
-    }
+    // A second call drains the rest; each task routed to its own handler.
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Completed
+    w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Idle
+    scrape.seen.map(_.dedupKey) shouldBe List("scrape|x")
+    imdb.seen.map(_.dedupKey) shouldBe List("imdb|y")
+    q.countByState() shouldBe empty // both completed → removed
   }
 
   it should "let two workers each hold one of two waiting tasks at once" in {
@@ -527,10 +473,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     // first's leased task, so each ends up on a different one.
     val a = q.claim(WorkerId("w0"), 5.minutes, t0).get
     val b = q.claim(WorkerId("w1"), 5.minutes, t0).get
-    thePoint {
-      Set(a.dedupKey, b.dedupKey) shouldBe Set("scrape|x", "scrape|y")
-      q.countByState().getOrElse(TaskState.WorkedOn, 0L) shouldBe 2L
-    }
+    Set(a.dedupKey, b.dedupKey) shouldBe Set("scrape|x", "scrape|y")
+    q.countByState().getOrElse(TaskState.WorkedOn, 0L) shouldBe 2L
   }
 
   it should "time out a task stuck in processing past the timeout and reprocess it" in {
@@ -538,13 +482,11 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
     // A worker claims it then "crashes": never completes, lease expires in 1ms.
     q.claim(WorkerId("crashed-worker"), 1.minute, now = t0).get
-    thePoint {
-      q.countByState().getOrElse(TaskState.WorkedOn, 0L) shouldBe 1L
-      q.reapExpiredLeases(now = t0.plusSeconds(59)) shouldBe 0 // still leased
+    q.countByState().getOrElse(TaskState.WorkedOn, 0L) shouldBe 1L
+    q.reapExpiredLeases(now = t0.plusSeconds(59)) shouldBe 0 // still leased
 
-      q.reapExpiredLeases(now = t0.plusSeconds(61)) shouldBe 1 // reaped back to waiting (the shared reaper's job)
-      scrapeCompletesAndLeavesNothing(q)
-    }
+    q.reapExpiredLeases(now = t0.plusSeconds(61)) shouldBe 1 // reaped back to waiting (the shared reaper's job)
+    scrapeCompletesAndLeavesNothing(q)
   }
 
   "InMemoryTaskQueue.watchWaiting" should "ring on a fresh enqueue, not on a duplicate, and stop after close" in {
@@ -574,9 +516,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     d.ring() // ring lands in the gap between snapshot and park
     val started = System.nanoTime()
     d.awaitSince(since, 60000L) // must NOT block on the 60s timeout
-    thePoint {
-      ((System.nanoTime() - started) / 1000000L) should be < 1000L
-    }
+    ((System.nanoTime() - started) / 1000000L) should be < 1000L
   }
 
   it should "wake a parked waiter when rung" in {
@@ -604,10 +544,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val started = System.nanoTime()
     d.awaitSince(d.generation, 80L)
     val elapsed = (System.nanoTime() - started) / 1000000L
-    thePoint {
-      elapsed should be >= 60L  // waited ~the timeout (allow scheduler slack)
-      elapsed should be < 2000L // but it did return
-    }
+    elapsed should be >= 60L  // waited ~the timeout (allow scheduler slack)
+    elapsed should be < 2000L // but it did return
   }
 
   it should "read its deadline on the stopwatch it is handed" in {
@@ -617,10 +555,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val d        = new TaskDoorbell(new tools.Stopwatch(() => if (readings.incrementAndGet() <= 3) 0L else 60000L * 1000000L))
     val started  = System.nanoTime()
     d.awaitSince(d.generation, 100L)
-    thePoint {
-      readings.get() shouldBe 4                                              // the deadline, then a look after each wait
-      ((System.nanoTime() - started) / 1000000L) should be >= 250L
-    }
+    readings.get() shouldBe 4                                              // the deadline, then a look after each wait
+    ((System.nanoTime() - started) / 1000000L) should be >= 250L
   }
 
   /** A pool of one, which unless a doorbell rings sits out `idleBackstop` between claims. */
@@ -726,13 +662,11 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     }
     val throwing = new TaskWork { val taskType = ScrapeCinema; def handle(task: Task): HandlerOutcome = throw new RuntimeException("boom") }
 
-    thePoint {
-      observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Done)))         shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Done))
-      observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Skipped)))      shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Skipped))
-      observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Reschedule()))) shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Rescheduled))
-      observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Deferred())))   shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Deferred))
-      observed(Seq(throwing))                                                        shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Failed))
-      observed(Seq.empty)                                                            shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.NoHandler))
-    }
+    observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Done)))         shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Done))
+    observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Skipped)))      shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Skipped))
+    observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Reschedule()))) shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Rescheduled))
+    observed(Seq(new RecordingHandler(ScrapeCinema, HandlerOutcome.Deferred())))   shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Deferred))
+    observed(Seq(throwing))                                                        shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.Failed))
+    observed(Seq.empty)                                                            shouldBe (List("ScrapeCinema"), List("ScrapeCinema" -> Outcome.NoHandler))
   }
 }

@@ -77,16 +77,14 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   }
 
   "the live corpus context" should "equal the whole one on every key after every event" in {
-    thePoint {
-      IndependentCases.flatMap(Seeds)(divergence) shouldBe empty
-    }
+    IndependentCases.flatMap(Seeds)(divergence) shouldBe empty
   }
 
   it should "equal it on the corpora whose families read each other's facts" in {
     val cases = for { corpus <- CrossFamilyCorpora.all(normalizer); seed <- Seeds } yield (corpus, seed)
     val divergences = IndependentCases.flatMap(cases) { case (corpus, seed) =>
       divergence(s"${corpus.label} / $seed", corpus.listings, corpus.lookups, seed) }
-    thePoint { divergences shouldBe empty }
+    divergences shouldBe empty
   }
 
   it should "prefetch in bounded slices, and equal the whole one however small they are" in {
@@ -123,7 +121,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
           s"seed $seed: ${layout(candidate)} candidates held of ${films.size} films, $retitled retitled")
       ).flatten
     }
-    thePoint { fatRecords shouldBe empty }
+    fatRecords shouldBe empty
   }
 
   /** `inner` as a store's lookups read it: each hit and each record decoded afresh from the film's one stored record
@@ -151,7 +149,7 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
       Option.when(held.getClassCounts.count(classOf[java.lang.Integer]) > 0)(
         s"seed $seed: ${held.getClassCounts.count(classOf[java.lang.Integer])} Integers in ${held.totalSize} B of reached sets")
     }
-    thePoint { boxedIds shouldBe empty }
+    boxedIds shouldBe empty
   }
 
   it should "hold a recorded film's best HITS on its record's own title and year, no copy beside it" in {
@@ -169,6 +167,6 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
       Seq(classOf[String], classOf[Some[?]]).flatMap(kind => Option.when(beside(kind) > 0)(
         s"seed $seed: ${beside(kind)} ${kind.getSimpleName}s held by ${recorded.size} hits beside their records"))
     }
-    thePoint { sharedCopies shouldBe empty }
+    sharedCopies shouldBe empty
   }
 }

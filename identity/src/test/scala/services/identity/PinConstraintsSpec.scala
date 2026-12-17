@@ -20,35 +20,27 @@ class PinConstraintsSpec extends AnyFlatSpec with Matchers {
 
   "a same-film pin" should "must-link every pinned listing, from the group's smallest key" in {
     val edges = pins.mustLinks.filter(e => lalka.contains(e.a))
-    thePoint {
-      edges.map(e => Set(e.a, e.b)).toSet shouldBe lalka.sorted.tail.map(k => Set(lalka.min, k)).toSet
-      edges.foreach { e => e.must shouldBe true; e.reason shouldBe ListingConstraints.MustLink.Pinned.toString }
-    }
+    edges.map(e => Set(e.a, e.b)).toSet shouldBe lalka.sorted.tail.map(k => Set(lalka.min, k)).toSet
+    edges.foreach { e => e.must shouldBe true; e.reason shouldBe ListingConstraints.MustLink.Pinned.toString }
   }
 
   it should "give its listings one block key, so the family closure keeps them in one family" in {
     val keys = lalka.map(k => k -> pins.blockKeys(k)).toMap
     val family = FamilyClosure.families(keys)
-    thePoint {
-      lalka.map(family).distinct should have size 1
-      FamilyClosure.crossings(family, pins.mustLinks.filter(e => lalka.contains(e.a))) shouldBe empty
-    }
+    lalka.map(family).distinct should have size 1
+    FamilyClosure.crossings(family, pins.mustLinks.filter(e => lalka.contains(e.a))) shouldBe empty
   }
 
   it should "override a derived cannot-link inside the group, and nothing outside it" in {
     val derived = Edge(mockingjay2015, mockingjay2026, must = false, reason = "different bracketed years")
-    thePoint {
-      pins.admits(derived) shouldBe false
-      pins.admits(derived.copy(b = stranger)) shouldBe true
-    }
+    pins.admits(derived) shouldBe false
+    pins.admits(derived.copy(b = stranger)) shouldBe true
   }
 
   "a film pin" should "decide the listing's film over whatever its own lookup answered" in {
-    thePoint {
-      pins.filmOf(opetanie) shouldBe Some(Possession1981)
-      pins.filmOf(stranger) shouldBe None
-      pins.blockKeys(opetanie) should contain(s"id:$Possession1981")
-    }
+    pins.filmOf(opetanie) shouldBe Some(Possession1981)
+    pins.filmOf(stranger) shouldBe None
+    pins.blockKeys(opetanie) should contain(s"id:$Possession1981")
   }
 
   "a never-film pin" should "drop the denied answer, and cannot-link the listing from every listing that is that film" in {
@@ -65,10 +57,8 @@ class PinConstraintsSpec extends AnyFlatSpec with Matchers {
   it should "refuse a derived must-link onto the denied film" in {
     val onto = PinConstraints(KnownCasePins.all :+
       Pin(Seq(stranger), PinClaim.IsFilm(TmdbId(DeMilleSamson)), "fixture", "the bare listing is the 1949 film", At))
-    thePoint {
-      onto.admits(Edge(metSamson, stranger, must = true, reason = "same title")) shouldBe false
-      onto.admits(Edge(opetanie, stranger, must = true, reason = "same title")) shouldBe false // two pinned films
-    }
+    onto.admits(Edge(metSamson, stranger, must = true, reason = "same title")) shouldBe false
+    onto.admits(Edge(opetanie, stranger, must = true, reason = "same title")) shouldBe false // two pinned films
   }
 
   "the pin set" should "report pins that contradict each other, and no conflict for the fixture" in {
@@ -83,16 +73,12 @@ class PinConstraintsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be a function of the pin SET, not its order" in {
-    thePoint {
-      PinConstraints(KnownCasePins.all.reverse).mustLinks shouldBe pins.mustLinks
-      PinConstraints(KnownCasePins.all.reverse).blockKeys(lalka.last) shouldBe pins.blockKeys(lalka.last)
-    }
+    PinConstraints(KnownCasePins.all.reverse).mustLinks shouldBe pins.mustLinks
+    PinConstraints(KnownCasePins.all.reverse).blockKeys(lalka.last) shouldBe pins.blockKeys(lalka.last)
   }
 
   "a pin's id" should "be its content: the same claim on the same listings is the same pin" in {
-    thePoint {
-      Pin(lalka.reverse, PinClaim.SameFilm, "someone else", "other words", At.plusSeconds(60)).id shouldBe lalkaPin.id
-      Pin(lalka, PinClaim.IsFilm(TmdbId(1)), "fixture", "x", At).id should not be lalkaPin.id
-    }
+    Pin(lalka.reverse, PinClaim.SameFilm, "someone else", "other words", At.plusSeconds(60)).id shouldBe lalkaPin.id
+    Pin(lalka, PinClaim.IsFilm(TmdbId(1)), "fixture", "x", At).id should not be lalkaPin.id
   }
 }

@@ -50,9 +50,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     // search guessed PL "Lalka" (2026) the 1968 film's.
     val cache = cacheWith(MovieRecord(tmdbAttempt = Some(models.TmdbAttempt.Legacy)))
     ImdbSourcesOf.backfill(cache, omdbStub, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
-    thePoint {
-      cache.get(keyOf(cache)).flatMap(_.imdbId) shouldBe None
-    }
+    cache.get(keyOf(cache)).flatMap(_.imdbId) shouldBe None
   }
 
   /** `row` as it is once the backfill asked OMDb about it. */
@@ -64,14 +62,12 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
 
   it should "recover a missing imdbId by title and write no Rotten Tomatoes link" in {
     val e = backfilled(MovieRecord(tmdbId = Some(TmdbId(603))))
-    thePoint {
-      e.imdbId            shouldBe Some("tt0133093")
-      // The RT link is RottenTomatoesRatings' to find and verify: a second writer raced it.
-      e.rottenTomatoesUrl shouldBe None
-      // Nor any rating value — those stay for the canonical writers.
-      e.imdbRating     shouldBe None
-      e.rottenTomatoes shouldBe None
-    }
+    e.imdbId            shouldBe Some("tt0133093")
+    // The RT link is RottenTomatoesRatings' to find and verify: a second writer raced it.
+    e.rottenTomatoesUrl shouldBe None
+    // Nor any rating value — those stay for the canonical writers.
+    e.imdbRating     shouldBe None
+    e.rottenTomatoes shouldBe None
   }
 
   // ── never override an existing identifier ─────────────────────────────────────
@@ -93,10 +89,8 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
 
   it should "recover imdbId via title search when only the rottenTomatoesUrl is already set" in {
     val e = backfilled(MovieRecord(tmdbId = Some(TmdbId(603)), rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/existing")))
-    thePoint {
-      e.imdbId            shouldBe Some("tt0133093")                                  // recovered
-      e.rottenTomatoesUrl shouldBe Some("https://www.rottentomatoes.com/m/existing")  // untouched
-    }
+    e.imdbId            shouldBe Some("tt0133093")                                  // recovered
+    e.rottenTomatoesUrl shouldBe Some("https://www.rottentomatoes.com/m/existing")  // untouched
   }
 
   it should "make NO write when OMDb cannot supply the imdbId" in {
@@ -109,9 +103,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
       apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
     )
     ImdbSourcesOf.backfill(cache, omdb, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
-    thePoint {
-      repository.upserts shouldBe empty
-    }
+    repository.upserts shouldBe empty
   }
 
   // ── eligibility / gating ─────────────────────────────────────────────────────
@@ -122,9 +114,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
       http = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("nothing missing — no call")),
       apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
     ), clock = _root_.tools.SpecClock.Pinned)
-    thePoint {
-      noException should be thrownBy backfill.refreshOneSync(keyOf(cache))
-    }
+    noException should be thrownBy backfill.refreshOneSync(keyOf(cache))
   }
 
   it should "be a no-op when the OMDb key is unset (feature off — no HTTP call)" in {
@@ -136,10 +126,8 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     ImdbSourcesOf.backfill(cache, keyless, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
 
     val e = cache.get(keyOf(cache)).get
-    thePoint {
-      e.imdbId shouldBe None
-      e.rottenTomatoesUrl shouldBe None
-    }
+    e.imdbId shouldBe None
+    e.rottenTomatoesUrl shouldBe None
   }
 
   it should "record no miss when OMDb cannot be read, so the next sweep asks again" in {
@@ -150,11 +138,9 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
       apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
     )
     val result = ImdbSourcesOf.backfill(cache, failing, attempts, clock = _root_.tools.SpecClock.Pinned).refreshAll()
-    thePoint {
-      result.failed shouldBe Some(1)
-      attempts.all() shouldBe empty
-      cache.get(keyOf(cache)).get.imdbId shouldBe None
-    }
+    result.failed shouldBe Some(1)
+    attempts.all() shouldBe empty
+    cache.get(keyOf(cache)).get.imdbId shouldBe None
   }
 
   it should "propagate an OMDb failure to the task (its retry sees it) and leave the row untouched" in {
@@ -163,10 +149,8 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
       http = new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(503, "GET", url, None)),
       apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned
     )
-    thePoint {
-      a[tools.HttpStatusException] should be thrownBy ImdbSourcesOf.backfill(cache, failing, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
-      cache.get(keyOf(cache)).get.imdbId shouldBe None
-    }
+    a[tools.HttpStatusException] should be thrownBy ImdbSourcesOf.backfill(cache, failing, clock = _root_.tools.SpecClock.Pinned).refreshOneSync(keyOf(cache))
+    cache.get(keyOf(cache)).get.imdbId shouldBe None
   }
 
   // ── full-corpus walk ─────────────────────────────────────────────────────────
@@ -180,13 +164,11 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     ImdbSourcesOf.backfill(cache, omdbStub, clock = _root_.tools.SpecClock.Pinned).refreshAll()
 
-    thePoint {
-      cache.get(cache.keyOf("A", None)).get.imdbId            shouldBe Some("tt0133093") // recovered
-      cache.get(cache.keyOf("A", None)).get.rottenTomatoesUrl shouldBe None
-      cache.get(cache.keyOf("B", None)).get.imdbId            shouldBe Some("tt0002")    // untouched
-      cache.get(cache.keyOf("B", None)).get.rottenTomatoesUrl shouldBe None              // not OMDb's to write
-      cache.get(cache.keyOf("C", None)).get.rottenTomatoesUrl shouldBe Some(RtUrl)       // unchanged
-    }
+    cache.get(cache.keyOf("A", None)).get.imdbId            shouldBe Some("tt0133093") // recovered
+    cache.get(cache.keyOf("A", None)).get.rottenTomatoesUrl shouldBe None
+    cache.get(cache.keyOf("B", None)).get.imdbId            shouldBe Some("tt0002")    // untouched
+    cache.get(cache.keyOf("B", None)).get.rottenTomatoesUrl shouldBe None              // not OMDb's to write
+    cache.get(cache.keyOf("C", None)).get.rottenTomatoesUrl shouldBe Some(RtUrl)       // unchanged
   }
 
   it should "read the backoff store ONCE for the whole sweep, not a blocking read per candidate row" in {
@@ -203,10 +185,8 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val attempts = new CountingOmdbAttemptStore
     ImdbSourcesOf.backfill(cache, omdbStub, attempts, clock = _root_.tools.SpecClock.Pinned).refreshAll()
 
-    thePoint {
-      attempts.allCalls shouldBe 1 // one batched read for the whole sweep
-      attempts.getCalls shouldBe 0 // never a per-row blocking read (the drain)
-    }
+    attempts.allCalls shouldBe 1 // one batched read for the whole sweep
+    attempts.getCalls shouldBe 0 // never a per-row blocking read (the drain)
   }
 
   it should "read the clock once for the whole sweep, and record every miss at that one instant" in {
@@ -224,11 +204,9 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     )
     ImdbSourcesOf.backfill(cache, noMatch, attempts, clock = sweepClock).refreshAll()
 
-    thePoint {
-      sweepClock.readCount shouldBe 1
-      attempts.all().values.map(_.at).toSet shouldBe Set(Instant.parse("2026-12-02T10:00:00Z")) // all three, one instant
-      attempts.all().size shouldBe 3
-    }
+    sweepClock.readCount shouldBe 1
+    attempts.all().values.map(_.at).toSet shouldBe Set(Instant.parse("2026-12-02T10:00:00Z")) // all three, one instant
+    attempts.all().size shouldBe 3
   }
 
   /** Counts reads so a per-row `get` regression in the sweep is caught. */
@@ -258,10 +236,8 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val clock = Clock.fixed(T0.plusMillis(1.hour.toMillis), ZoneOffset.UTC) // 1h later — inside the 2d window
 
     ImdbSourcesOf.backfill(cache, omdb, attempts, clock).refreshOneSync(keyOf(cache))
-    thePoint {
-      httpCalls shouldBe 0
-      cache.get(keyOf(cache)).get.imdbId shouldBe None
-    }
+    httpCalls shouldBe 0
+    cache.get(keyOf(cache)).get.imdbId shouldBe None
   }
 
   it should "record a miss (level 1) when OMDb resolves nothing" in {
@@ -270,9 +246,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val omdb = new OMDbClient(new ScriptedByUrlHttpFetch(_ => """{"Response":"False","Error":"Movie not found!"}"""), apiKey = Some(settings.OmdbApiKey("k")), clock = tools.SpecClock.Pinned)
 
     ImdbSourcesOf.backfill(cache, omdb, attempts, Clock.fixed(T0, ZoneOffset.UTC)).refreshOneSync(keyOf(cache))
-    thePoint {
-      attempts.get(filmKey(cache)).map(_.level) shouldBe Some(1)
-    }
+    attempts.get(filmKey(cache)).map(_.level) shouldBe Some(1)
   }
 
   it should "re-probe once the backoff window has elapsed" in {
@@ -282,20 +256,16 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
     val clock = Clock.fixed(T0.plusMillis(3.days.toMillis), ZoneOffset.UTC) // past the window
 
     ImdbSourcesOf.backfill(cache, omdbStub, attempts, clock).refreshOneSync(keyOf(cache))
-    thePoint {
-      cache.get(keyOf(cache)).get.imdbId shouldBe Some("tt0133093") // re-probed + recovered
-    }
+    cache.get(keyOf(cache)).get.imdbId shouldBe Some("tt0133093") // re-probed + recovered
   }
 
   "OmdbBackoff.window" should "double per consecutive miss and cap at 30 days" in {
-    thePoint {
-      OmdbBackoff.window(0) shouldBe Duration.Zero
-      OmdbBackoff.window(1) shouldBe 2.days
-      OmdbBackoff.window(2) shouldBe 4.days
-      OmdbBackoff.window(4) shouldBe 16.days
-      OmdbBackoff.window(5) shouldBe 30.days // 32d capped
-      OmdbBackoff.window(9) shouldBe 30.days
-    }
+    OmdbBackoff.window(0) shouldBe Duration.Zero
+    OmdbBackoff.window(1) shouldBe 2.days
+    OmdbBackoff.window(2) shouldBe 4.days
+    OmdbBackoff.window(4) shouldBe 16.days
+    OmdbBackoff.window(5) shouldBe 30.days // 32d capped
+    OmdbBackoff.window(9) shouldBe 30.days
   }
 
   // ── the fleet's OMDb budget ───────────────────────────────────────────────────
@@ -313,10 +283,8 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
       http = new ScriptedByUrlHttpFetch(_ => { asked.incrementAndGet(); """{"Response":"False","Error":"Movie not found!"}""" }),
       apiKey = Some(settings.OmdbApiKey("test-key")), clock = tools.SpecClock.Pinned, budget = budget)
     val result = ImdbSourcesOf.backfill(cache, omdb, attempts, clock = _root_.tools.SpecClock.Pinned).refreshAll()
-    thePoint {
-      asked.get shouldBe 1
-      result.failed shouldBe Some(0)
-      attempts.all() should have size 1 // the one film OMDb answered "not found" for; the rest untouched
-    }
+    asked.get shouldBe 1
+    result.failed shouldBe Some(0)
+    attempts.all() should have size 1 // the one film OMDb answered "not found" for; the rest untouched
   }
 }

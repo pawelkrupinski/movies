@@ -48,9 +48,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   }
 
   "an offline what-if" should "leave a search the mirror lacks unanswered, asking nothing" in {
-    thePoint {
-      modelLookups(WhatIfAnswers.offline(new InMemoryTmdbDocuments, poland, clock)).candidates(query) shouldBe Answer.Unknown
-    }
+    modelLookups(WhatIfAnswers.offline(new InMemoryTmdbDocuments, poland, clock)).candidates(query) shouldBe Answer.Unknown
   }
 
   "a cached what-if" should "answer from what an earlier live run filed, asking nothing" in {
@@ -58,18 +56,14 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val mirror = new InMemoryTmdbDocuments
     val first  = modelLookups(WhatIfAnswers.live(mirror, dir, tools.RoutingHttpFetch.getOnly(Seq("/search/movie" -> search)),
       settings.TmdbApiKey("replay"), poland, clock)).candidates(query)
-    thePoint {
-      modelLookups(WhatIfAnswers.cached(mirror, dir, poland, clock)).candidates(query) shouldBe first
-      modelLookups(WhatIfAnswers.cached(mirror, scratch(), poland, clock)).candidates(query) shouldBe Answer.Unknown
-    }
+    modelLookups(WhatIfAnswers.cached(mirror, dir, poland, clock)).candidates(query) shouldBe first
+    modelLookups(WhatIfAnswers.cached(mirror, scratch(), poland, clock)).candidates(query) shouldBe Answer.Unknown
   }
 
   "a what-if's stage sources" should "ask the country's agreement families live, and none offline" in {
     val live = WhatIfAnswers.live(new InMemoryTmdbDocuments, scratch(), clients.tools.FailingHttpFetch.dead("sites"), settings.TmdbApiKey("replay"), poland, clock)
-    thePoint {
-      live.stage.sources.keySet shouldBe tools.UnmatchedClusters.familiesOf(poland).toSet
-      WhatIfAnswers.offline(new InMemoryTmdbDocuments, poland, clock).stage.sources shouldBe empty
-    }
+    live.stage.sources.keySet shouldBe tools.UnmatchedClusters.familiesOf(poland).toSet
+    WhatIfAnswers.offline(new InMemoryTmdbDocuments, poland, clock).stage.sources shouldBe empty
   }
 
   "the layered store" should "read the mirror first and write only to the local store" in {
@@ -116,13 +110,11 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     mirror.put(TmdbKind.Query, Seq("poster|film|1" -> filed(old)))
     val own = new WhatIfAnswers.OwnFreshPosters(mirror, clock)
     val ids = Seq("poster|film|1", "poster|film|2", "other")
-    thePoint {
-      own.get(TmdbKind.Family, ids).keySet shouldBe Set("poster|film|2", "other")
-      own.answers(TmdbKind.Family, ids).keySet shouldBe Set("poster|film|2", "other")
-      own.answersReadThrough(TmdbKind.Family, ids).keySet shouldBe Set("poster|film|2", "other")
-      own.get(TmdbKind.Query, Seq("poster|film|1")).keySet shouldBe Set("poster|film|1")
-      an[UnsupportedOperationException] should be thrownBy own.put(TmdbKind.Family, Seq("x" -> new BsonDocument()))
-    }
+    own.get(TmdbKind.Family, ids).keySet shouldBe Set("poster|film|2", "other")
+    own.answers(TmdbKind.Family, ids).keySet shouldBe Set("poster|film|2", "other")
+    own.answersReadThrough(TmdbKind.Family, ids).keySet shouldBe Set("poster|film|2", "other")
+    own.get(TmdbKind.Query, Seq("poster|film|1")).keySet shouldBe Set("poster|film|1")
+    an[UnsupportedOperationException] should be thrownBy own.put(TmdbKind.Family, Seq("x" -> new BsonDocument()))
   }
 
   "the local store" should "read back what an earlier run filed, the later write of an id winning, and drop a torn last record" in {
@@ -132,10 +124,8 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     one.put(TmdbKind.Family, Seq("imdb|title|lalka" -> new BsonDocument("n", new BsonString("2")), "rt|title|x" -> new BsonDocument()))
     Files.write(dir.resolve("identity_family_answers.log"), Array[Byte](0, 0, 0, 9, 'h'.toByte), java.nio.file.StandardOpenOption.APPEND)
     val two = new DiskTmdbDocuments(dir)
-    thePoint {
-      two.size(TmdbKind.Family) shouldBe 2
-      two.get(TmdbKind.Family, Seq("imdb|title|lalka"))("imdb|title|lalka").getString("n").getValue shouldBe "2"
-    }
+    two.size(TmdbKind.Family) shouldBe 2
+    two.get(TmdbKind.Family, Seq("imdb|title|lalka"))("imdb|title|lalka").getString("n").getValue shouldBe "2"
   }
 
   "the memoised mirror" should "read each document once, a missing one too, and write through" in {
@@ -189,14 +179,12 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   "the memoised mirror" should "serve every kind of read from what it holds, reading `inner` only for the ids it has not seen" in {
     val log   = scala.collection.mutable.ArrayBuffer.empty[String]
     val memo  = new WhatIfAnswers.Memoised(new LoggedDocuments(Map("1" -> tagged("inner")), log, "inner"), () => ())
-    thePoint {
-      memo.get(TmdbKind.Query, Seq("1", "2")).keySet shouldBe Set("1")
-      memo.answers(TmdbKind.Query, Seq("1", "2")).keySet shouldBe Set("1")
-      memo.answersReadThrough(TmdbKind.Query, Seq("1", "2")).keySet shouldBe Set("1")
-      memo.filmHits(Seq("1")) shouldBe empty
-      memo.get(TmdbKind.Query, Seq("1", "3")).keySet shouldBe Set("1")
-      log.toSeq shouldBe Seq("inner.get 1,2", "inner.get 1", "inner.get 3")
-    }
+    memo.get(TmdbKind.Query, Seq("1", "2")).keySet shouldBe Set("1")
+    memo.answers(TmdbKind.Query, Seq("1", "2")).keySet shouldBe Set("1")
+    memo.answersReadThrough(TmdbKind.Query, Seq("1", "2")).keySet shouldBe Set("1")
+    memo.filmHits(Seq("1")) shouldBe empty
+    memo.get(TmdbKind.Query, Seq("1", "3")).keySet shouldBe Set("1")
+    log.toSeq shouldBe Seq("inner.get 1,2", "inner.get 1", "inner.get 3")
   }
 
   "a mirror read" should "be asked again when it times out, and the timeout thrown once it keeps timing out" in {
@@ -222,11 +210,9 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     SpecPool.using(8) { pool =>
       (1 to 16).map(i => pool.submit(() => throttled.get(s"https://api.example.org/$i"))).foreach(_.get)
     }
-    thePoint {
-      wire.mostInFlight shouldBe 2
-      throttled.report() should include ("17 live request(s)")
-      throttled.report() should include ("halved 1 time(s)")
-    }
+    wire.mostInFlight shouldBe 2
+    throttled.report() should include ("17 live request(s)")
+    throttled.report() should include ("halved 1 time(s)")
   }
 
   "a failed live ask" should "be asked again after the breaker's cool-down on an open circuit or a connect timeout, and only then count as failed" in {

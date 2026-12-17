@@ -27,12 +27,10 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
 
   "a rule name" should "switch off that rule alone, or a family of them by a trailing *" in {
     val ablation = RuleAblation(Set("veto:a-b", "accept:c*"))
-    thePoint {
-      ablation.disables(RuleId("veto:a-b")) shouldBe true
-      ablation.disables(RuleId("veto:a-b-c")) shouldBe false
-      ablation.disables(RuleId("accept:c-d")) shouldBe true
-      RuleAblation.None.disables(RuleId("veto:a-b")) shouldBe false
-    }
+    ablation.disables(RuleId("veto:a-b")) shouldBe true
+    ablation.disables(RuleId("veto:a-b-c")) shouldBe false
+    ablation.disables(RuleId("accept:c-d")) shouldBe true
+    RuleAblation.None.disables(RuleId("veto:a-b")) shouldBe false
   }
 
   // The switches are the resolve's value, not its thread's: a resolve of regions side by side on a pool's threads
@@ -42,10 +40,8 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
     val lookups = new FilmTable(lynch, normalizer)
     val ablated = Regions.inOrder(Seq(credited, credited), threads = 2)(listing =>
       IdentityResolver.resolve(Seq(listing), lookups, normalizer, ResolveInputs.Unpinned, accepted.toSet.map(_.value)))
-    thePoint {
-      ablated.foreach(resolution => resolution.decisionOf(credited.key).trace.rulesOf(credited.key) should not contain accepted.head)
-      resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key) should contain (accepted.head)
-    }
+    ablated.foreach(resolution => resolution.decisionOf(credited.key).trace.rulesOf(credited.key) should not contain accepted.head)
+    resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key) should contain (accepted.head)
   }
 
   "a veto switched off" should "no longer deny the film it vetoed" in {
@@ -61,9 +57,7 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
   "an acceptance rule switched off" should "leave the listing to the next rule" in {
     val (credited, accepted) = creditedAndAccepted()
     val ablated = resolve(Seq(credited), off = accepted.toSet.map(_.value)).decisionOf(credited.key)
-    thePoint {
-      withClue(ablated.render)(ablated.trace.rulesOf(credited.key) should not contain accepted.head)
-    }
+    withClue(ablated.render)(ablated.trace.rulesOf(credited.key) should not contain accepted.head)
   }
 
   "a must-link switched off" should "no longer join two listings by it" in {

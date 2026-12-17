@@ -1,7 +1,6 @@
 package clients.biletyna
 
 import _root_.tools.DedicatedThreads
-import _root_.tools.ThePoint.thePoint
 import clients.tools.{FakeHttpFetch, PatchedHttpFetch}
 import com.github.benmanes.caffeine.cache.Ticker
 import models._
@@ -53,11 +52,9 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
     val http = new FakeHttpFetch("biletyna-national")
     val feed = feedOver(http)
     def facts(movies: Seq[CinemaMovie]) = movies.map(m => (m.movie, m.director)).toSet
-    thePoint {
-      for ((cinema, page) <- venues)
-        facts(new BiletynaClient(http, page, cinema, nationalFeed = Some(feed)).fetch()) shouldBe
-          facts(new BiletynaClient(http, page, cinema).fetch())
-    }
+    for ((cinema, page) <- venues)
+      facts(new BiletynaClient(http, page, cinema, nationalFeed = Some(feed)).fetch()) shouldBe
+        facts(new BiletynaClient(http, page, cinema).fetch())
   }
 
   it should "read the feed once for every venue scraped inside its TTL, and never a place page" in {

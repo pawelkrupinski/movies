@@ -39,17 +39,15 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
   private def toothless(cases: Seq[LateInputs.Scenario]): Seq[String] = cases.filterNot(LateInputs.matters).map(_.name)
 
   "every input kind" should "have cases, each moving the whole resolve when it arrives" in {
-    thePoint {
-      Kind.values.toSeq.filterNot(kind => everyCase.exists(_.kind == kind)) shouldBe empty
-      toothless(everyCase) shouldBe empty
-    }
+    Kind.values.toSeq.filterNot(kind => everyCase.exists(_.kind == kind)) shouldBe empty
+    toothless(everyCase) shouldBe empty
   }
 
   /** `cases` held to the whole resolve — as a known failure when the incremental path does not cure them yet. */
   private def holds(title: String, behaviour: String, cases: Seq[LateInputs.Scenario], pending: Boolean): Unit =
     if (cases.nonEmpty) {
-      if (pending) title should behaviour in pendingUntilFixed { thePoint { divergences(cases) shouldBe empty } }
-      else title should behaviour in { thePoint { divergences(cases) shouldBe empty } }
+      if (pending) title should behaviour in pendingUntilFixed { divergences(cases) shouldBe empty }
+      else title should behaviour in { divergences(cases) shouldBe empty }
     }
 
   Kind.values.foreach { kind =>
@@ -59,9 +57,7 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "the production drift rows" should "each be a case with teeth" in {
-    thePoint {
-      toothless(Drift.all) shouldBe empty
-    }
+    toothless(Drift.all) shouldBe empty
   }
 
   Drift.all.foreach(row => holds(s"drift row ${row.name}", "take what a whole resolve over the same inputs takes", Seq(row), Pending.contains(row.name)))
@@ -69,10 +65,8 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
   "UK \"CBeebies Panto: Treasure Island\" ×11, a pantomime TMDB holds a record of" should
     "stay no film, whole or incremental: the model decided it apart, and the fill takes what the model refused no more" in {
     val s = cbeebies.head
-    thePoint {
-      LateInputs.takes(new LateInputs.Run(s).whole()).flatMap(_._2) shouldBe empty
-      Restart.values.foreach(restart => LateInputs.takes(new LateInputs.Run(s).incremental(restart)).flatMap(_._2) shouldBe empty)
-    }
+    LateInputs.takes(new LateInputs.Run(s).whole()).flatMap(_._2) shouldBe empty
+    Restart.values.foreach(restart => LateInputs.takes(new LateInputs.Run(s).incremental(restart)).flatMap(_._2) shouldBe empty)
   }
 
   it should "be an event whether or not TMDB's record has arrived: no late input moves it any more" in {

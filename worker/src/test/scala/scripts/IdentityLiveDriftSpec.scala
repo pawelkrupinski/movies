@@ -35,42 +35,34 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
 
   "compare" should "name each listing whose TMDB film the whole resolve takes otherwise, by what adopting it would do" in {
     val report = IdentityLiveDrift.compare(listings, live, whole, Set.empty)
-    thePoint {
-      report.drifted.map(d => d.listing -> d.kind) should contain theSameElementsAs Seq(
-        helios -> TakeChange.Kind.Changed.label, raices -> TakeChange.Kind.Gained.label, gone -> TakeChange.Kind.Lost.label,
-        split2 -> TakeChange.Kind.Changed.label)
-      report.unsettled shouldBe 1
-      report.compared shouldBe 5
-      report.listings shouldBe 7
-    }
+    report.drifted.map(d => d.listing -> d.kind) should contain theSameElementsAs Seq(
+      helios -> TakeChange.Kind.Changed.label, raices -> TakeChange.Kind.Gained.label, gone -> TakeChange.Kind.Lost.label,
+      split2 -> TakeChange.Kind.Changed.label)
+    report.unsettled shouldBe 1
+    report.compared shouldBe 5
+    report.listings shouldBe 7
   }
 
   // 2026-12-05..14: PL's nine "Szpony Świętego Mikołaja" listings, live on tmdb 27766, were "lost" every night: the whole
   // resolve's stage waited on an IMDb find the recording does not hold (tt0117549), and served no film while it did.
   it should "leave a listing the whole resolve's stage still waits on unsettled, whatever film it is served meanwhile" in {
     val report = IdentityLiveDrift.compare(listings, live, whole, waiting = Set(gone))
-    thePoint {
-      report.drifted.map(_.listing) should contain theSameElementsAs Seq(helios, raices, split2)
-      report.unsettled shouldBe 2
-      report.compared shouldBe 4
-    }
+    report.drifted.map(_.listing) should contain theSameElementsAs Seq(helios, raices, split2)
+    report.unsettled shouldBe 2
+    report.compared shouldBe 4
   }
 
   it should "leave out a slot whose listings the whole resolve splits between films" in {
     val both = Seq(muza -> Seq("muza|oc"), split2 -> Seq("muza|oc"))
     val report = IdentityLiveDrift.compare(both, live, whole, Set.empty)
-    thePoint {
-      report.compared shouldBe 0
-      report.drifted shouldBe empty
-    }
+    report.compared shouldBe 0
+    report.drifted shouldBe empty
   }
 
   it should "join a listing through its page's own slot first, else the venue's slot for its title" in {
-    thePoint {
-      IdentityLiveDrift.compare(Seq(muza -> Seq("muza|oc#1f", "muza|oc")), live, whole, Set.empty).compared shouldBe 1
-      IdentityLiveDrift.compare(Seq(helios -> Seq("helios|rose#2a", "helios|rose")), live + ("helios|rose#2a" -> Some(1712584)), whole, Set.empty)
-        .drifted shouldBe empty
-    }
+    IdentityLiveDrift.compare(Seq(muza -> Seq("muza|oc#1f", "muza|oc")), live, whole, Set.empty).compared shouldBe 1
+    IdentityLiveDrift.compare(Seq(helios -> Seq("helios|rose#2a", "helios|rose")), live + ("helios|rose#2a" -> Some(1712584)), whole, Set.empty)
+      .drifted shouldBe empty
   }
 
   // 2026-11-14..15: ES's five mk2 "Pavarotti 90th – the Grand Tribute 26-27" listings, judged wrong as tmdb 1767032 on
@@ -99,46 +91,36 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
   "liveBySlot" should "keep a slot only while one of prod's films names it" in {
     val films = Seq(ProdFilm("a", "rose|", Some(1176962), None, None, Set.empty, Seq("helios|rose", "muza|rose")),
       ProdFilm("b", "rose|2025", None, None, None, Set.empty, Seq("muza|rose")))
-    thePoint {
-      IdentityLiveDrift.liveBySlot(films) shouldBe Map("helios|rose" -> Some(1176962))
-    }
+    IdentityLiveDrift.liveBySlot(films) shouldBe Map("helios|rose" -> Some(1176962))
   }
 
   "filedOf" should "refuse a --families capture that is not there, never read it as no answers filed" in {
     val missing = tempDirectory("live-drift").resolve("de.json.gz")
-    thePoint {
-      IdentityLiveDrift.filedOf(Some(missing), models.Country.Germany) shouldBe Left(s"no --families capture at $missing")
-      IdentityLiveDrift.filedOf(None, models.Country.Germany).map(_.isEmpty) shouldBe Right(true)
-    }
+    IdentityLiveDrift.filedOf(Some(missing), models.Country.Germany) shouldBe Left(s"no --families capture at $missing")
+    IdentityLiveDrift.filedOf(None, models.Country.Germany).map(_.isEmpty) shouldBe Right(true)
   }
 
   "parse" should "tell --families none apart from no --families at all" in {
     def asked(args: String*) = IdentityLiveDrift.commandLine.parse(args).map(IdentityLiveDrift.familiesAsked)
-    thePoint {
-      asked("de", "--families", "none") shouldBe Right(Some(None))
-      asked("de") shouldBe Right(None)
-    }
+    asked("de", "--families", "none") shouldBe Right(Some(None))
+    asked("de") shouldBe Right(None)
   }
 
   "Differences" should "name in the TSV's header what prod's inputs were and every input the whole side reads otherwise" in {
     val differences = IdentityLiveDrift.Differences(pins = 2, familyAnswers = 77132, acceptedListings = 1237,
       lookups = "9 TMDB answer(s), 2 whole document(s), 84 venue page(s)", capture = "de.json.gz")
-    thePoint {
-      differences.header.head shouldBe "# inputs: prod's 2 pin(s), 77132 family answer(s), 1237 accepted listing(s) and 9 TMDB answer(s), " +
-        "2 whole document(s), 84 venue page(s) as recorded, the capture de.json.gz beneath"
-      differences.header.tail.map(_.takeWhile(_ != '—').stripPrefix("# differs: ").trim) shouldBe
-        IdentityLiveDrift.Differences.Otherwise.map(_._1)
-      (differences.json \ "differs" \ "stored verdicts").as[String] should include("keeps nothing")
-    }
+    differences.header.head shouldBe "# inputs: prod's 2 pin(s), 77132 family answer(s), 1237 accepted listing(s) and 9 TMDB answer(s), " +
+      "2 whole document(s), 84 venue page(s) as recorded, the capture de.json.gz beneath"
+    differences.header.tail.map(_.takeWhile(_ != '—').stripPrefix("# differs: ").trim) shouldBe
+      IdentityLiveDrift.Differences.Otherwise.map(_._1)
+    (differences.json \ "differs" \ "stored verdicts").as[String] should include("keeps nothing")
   }
 
   "A drifted listing" should "wait on asks when prod's filed answers alone take it as prod does, and only then" in {
     val drift = IdentityLiveDrift.Drift(raices, "lichtspiele|raices", None, decision(raices, Some(122769)))
-    thePoint {
-      drift.waitsOnAsks shouldBe false
-      drift.copy(filedOnly = Some(decision(raices, None))).waitsOnAsks shouldBe true
-      drift.copy(filedOnly = Some(decision(raices, Some(122769)))).waitsOnAsks shouldBe false
-    }
+    drift.waitsOnAsks shouldBe false
+    drift.copy(filedOnly = Some(decision(raices, None))).waitsOnAsks shouldBe true
+    drift.copy(filedOnly = Some(decision(raices, Some(122769)))).waitsOnAsks shouldBe false
   }
 
   // The model's input beyond the listings billed (ListingRetention): what prod's worker kept, captured beside the corpus
@@ -153,10 +135,8 @@ class IdentityLiveDriftSpec extends AnyFlatSpec with Matchers with ScratchDirect
     val ended = listings(Multikino -> "Lalka")                                // Multikino's run ended: prod's worker kept it
     tools.ProdRetained.write(root, "pl", ended)
     val recorded = tools.ProdRetained.readFrom(root, "pl")
-    thePoint {
-      recorded shouldBe ended                                                   // read back as written, its facts whole
-      tools.ProdRetained.modelInput(listings(Helios -> "Lalka"), recorded, normalizer).map(_.key) should contain(ended.head.key)
-      tools.ProdRetained.modelInput(listings(Helios -> "Matilda"), recorded, normalizer).map(_.key) should not contain ended.head.key
-    }
+    recorded shouldBe ended                                                   // read back as written, its facts whole
+    tools.ProdRetained.modelInput(listings(Helios -> "Lalka"), recorded, normalizer).map(_.key) should contain(ended.head.key)
+    tools.ProdRetained.modelInput(listings(Helios -> "Matilda"), recorded, normalizer).map(_.key) should not contain ended.head.key
   }
 }

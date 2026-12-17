@@ -35,14 +35,12 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     val delegate = new ScriptedHttpFetch(Map("https://api.themoviedb.org/3/search?q=dune" -> (() => """{"id":1}""")))
     val (fetch, cache, _) = cacheOver(delegate)
 
-    thePoint {
-      fetch.get("https://api.themoviedb.org/3/search?q=dune") shouldBe """{"id":1}"""
-      fetch.get("https://api.themoviedb.org/3/search?q=dune") shouldBe """{"id":1}"""
+    fetch.get("https://api.themoviedb.org/3/search?q=dune") shouldBe """{"id":1}"""
+    fetch.get("https://api.themoviedb.org/3/search?q=dune") shouldBe """{"id":1}"""
 
-      delegate.calls shouldBe 1
-      cache.statistics.hits shouldBe 1
-      cache.statistics.fills shouldBe 1
-    }
+    delegate.calls shouldBe 1
+    cache.statistics.hits shouldBe 1
+    cache.statistics.fills shouldBe 1
   }
 
   it should "write every answer through to the store, so the next run starts warm" in {
@@ -51,10 +49,8 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
 
     fetch.get("https://example.test/a")
 
-    thePoint {
-      store.writes shouldBe 1
-      store.loadAll() shouldBe Map(CachingEnrichmentFetch.keyOf("GET", "https://example.test/a") -> CachedResponse.Body("body"))
-    }
+    store.writes shouldBe 1
+    store.loadAll() shouldBe Map(CachingEnrichmentFetch.keyOf("GET", "https://example.test/a") -> CachedResponse.Body("body"))
   }
 
   it should "serve a preloaded entry without touching the live service at all" in {
@@ -63,11 +59,9 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
       Map(CachingEnrichmentFetch.keyOf("GET", "https://example.test/a") -> CachedResponse.Body("from last run")))
     val (fetch, cache, _) = cacheOver(delegate, store)
 
-    thePoint {
-      cache.preload() shouldBe 1
-      fetch.get("https://example.test/a") shouldBe "from last run"
-      delegate.calls shouldBe 0
-    }
+    cache.preload() shouldBe 1
+    fetch.get("https://example.test/a") shouldBe "from last run"
+    delegate.calls shouldBe 0
   }
 
   // The headline behaviour. A corpus is full of titles TMDB will never match, and
@@ -105,10 +99,8 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     val (fetch, _, _) = cacheOver(delegate)
 
     the [HttpStatusException] thrownBy fetch.get("https://example.test/busy")
-    thePoint {
-      the [HttpStatusException] thrownBy fetch.get("https://example.test/busy") should have (Symbol("code") (503))
-      withClue("the 503 must have come from the cache, not a second live call: ") { delegate.calls shouldBe 1 }
-    }
+    the [HttpStatusException] thrownBy fetch.get("https://example.test/busy") should have (Symbol("code") (503))
+    withClue("the 503 must have come from the cache, not a second live call: ") { delegate.calls shouldBe 1 }
   }
 
   // Main convergence run 2912: the gap fill met OMDb's spent daily quota and remembered a 401 for every OMDb gap; the
@@ -122,12 +114,10 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
         s"  direct: HttpStatusException: HTTP 401 for GET $wrapped\n  proxy: IOException: WWW-Authenticate header missing"))))
     val (fetch, _, store) = cacheOver(delegate)
 
-    thePoint {
-      for (url <- Seq(omdb, wrapped, omdb, wrapped)) an [Exception] should be thrownBy fetch.get(url)
+    for (url <- Seq(omdb, wrapped, omdb, wrapped)) an [Exception] should be thrownBy fetch.get(url)
 
-      withClue("each refusal must have been asked again, not replayed: ") { delegate.calls shouldBe 4 }
-      store.writes shouldBe 0
-    }
+    withClue("each refusal must have been asked again, not replayed: ") { delegate.calls shouldBe 4 }
+    store.writes shouldBe 0
   }
 
   it should "read a refused key remembered before as a miss, and ask again" in {
@@ -141,12 +131,10 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     val cache = new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen, persistSuccesses = false, transients = EnrichmentCache.Transients.Replayed)
     val fetch = new CachingEnrichmentFetch(cache, delegate)
 
-    thePoint {
-      cache.preload() shouldBe 2
-      fetch.get(bare) shouldBe """{"Response":"True"}"""
-      fetch.get(wrapped) shouldBe """{"Response":"True"}"""
-      delegate.calls shouldBe 2
-    }
+    cache.preload() shouldBe 2
+    fetch.get(bare) shouldBe """{"Response":"True"}"""
+    fetch.get(wrapped) shouldBe """{"Response":"True"}"""
+    delegate.calls shouldBe 2
   }
 
   it should "remember a network failure and replay it as a cache failure naming the original" in {
@@ -157,11 +145,9 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     the [java.net.SocketTimeoutException] thrownBy fetch.get("https://example.test/dead")
 
     val replayed = the [CachedEnrichmentFailure] thrownBy fetch.get("https://example.test/dead")
-    thePoint {
-      replayed.getMessage should include ("SocketTimeoutException")
-      replayed.getMessage should include ("read timed out")
-      delegate.calls shouldBe 1
-    }
+    replayed.getMessage should include ("SocketTimeoutException")
+    replayed.getMessage should include ("read timed out")
+    delegate.calls shouldBe 1
   }
 
   // IMDb's rating query is one POST URL for every film, distinguished only by the
@@ -172,13 +158,11 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
       "https://graphql.imdb.test|{\"id\":\"tt2\"}" -> (() => "rating two")))
     val (fetch, _, _) = cacheOver(delegate)
 
-    thePoint {
-      fetch.post("https://graphql.imdb.test", """{"id":"tt1"}""", "application/json") shouldBe "rating one"
-      fetch.post("https://graphql.imdb.test", """{"id":"tt2"}""", "application/json") shouldBe "rating two"
-      fetch.post("https://graphql.imdb.test", """{"id":"tt1"}""", "application/json") shouldBe "rating one"
+    fetch.post("https://graphql.imdb.test", """{"id":"tt1"}""", "application/json") shouldBe "rating one"
+    fetch.post("https://graphql.imdb.test", """{"id":"tt2"}""", "application/json") shouldBe "rating two"
+    fetch.post("https://graphql.imdb.test", """{"id":"tt1"}""", "application/json") shouldBe "rating one"
 
-      delegate.calls shouldBe 2
-    }
+    delegate.calls shouldBe 2
   }
 
   // The base `getBytes` default round-trips through a UTF-8 decode, which mojibakes
@@ -188,11 +172,9 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     delegate.bytes = Array[Byte](0x7A, 0xBF.toByte, 0xE6.toByte, 0x00)
     val (fetch, _, _) = cacheOver(delegate)
 
-    thePoint {
-      fetch.getBytes("https://example.test/legacy") shouldBe delegate.bytes
-      fetch.getBytes("https://example.test/legacy") shouldBe delegate.bytes
-      delegate.byteCalls shouldBe 1
-    }
+    fetch.getBytes("https://example.test/legacy") shouldBe delegate.bytes
+    fetch.getBytes("https://example.test/legacy") shouldBe delegate.bytes
+    delegate.byteCalls shouldBe 1
   }
 
   it should "keep a body and its raw bytes on separate keys" in {
@@ -200,30 +182,24 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     delegate.bytes = Array[Byte](1, 2, 3)
     val (fetch, _, _) = cacheOver(delegate)
 
-    thePoint {
-      fetch.get("https://example.test/x") shouldBe "text"
-      fetch.getBytes("https://example.test/x") shouldBe Array[Byte](1, 2, 3)
-      delegate.calls shouldBe 1
-      delegate.byteCalls shouldBe 1
-    }
+    fetch.get("https://example.test/x") shouldBe "text"
+    fetch.getBytes("https://example.test/x") shouldBe Array[Byte](1, 2, 3)
+    delegate.calls shouldBe 1
+    delegate.byteCalls shouldBe 1
   }
 
   // TMDB and OMDb authenticate in the query string, and this cache is written to a
   // database that outlives the run.
   it should "never put a credential in the key it stores" in {
     val key = CachingEnrichmentFetch.keyOf("GET", "https://api.themoviedb.org/3/movie/1?api_key=deadbeefsecret&language=pl-PL")
-    thePoint {
-      key should not include "deadbeefsecret"
-      key should include ("language=pl-PL")
-    }
+    key should not include "deadbeefsecret"
+    key should include ("language=pl-PL")
   }
 
   it should "still tell two differently-parameterised requests apart after masking" in {
     val one = CachingEnrichmentFetch.keyOf("GET", "https://api.themoviedb.org/3/search?api_key=k&query=dune&year=2021")
     val two = CachingEnrichmentFetch.keyOf("GET", "https://api.themoviedb.org/3/search?api_key=k&query=dune&year=1984")
-    thePoint {
-      one should not be two
-    }
+    one should not be two
   }
 
   it should "count a failed fill separately, so a rate-limited run is visible" in {
@@ -235,10 +211,8 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     fetch.get("https://example.test/ok")
     the [HttpStatusException] thrownBy fetch.get("https://example.test/429")
 
-    thePoint {
-      cache.statistics.fills shouldBe 2
-      cache.statistics.failures shouldBe 1
-    }
+    cache.statistics.fills shouldBe 2
+    cache.statistics.failures shouldBe 1
   }
 
   // Three concurrent passes all miss on the same key at the same instant. Letting
@@ -267,10 +241,8 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     threads.foreach(_.start())
     threads.foreach(_.join(SpecTimeouts.Io.toMillis))
 
-    thePoint {
-      calls.get() shouldBe 1
-      cache.statistics.fills shouldBe 1
-    }
+    calls.get() shouldBe 1
+    cache.statistics.fills shouldBe 1
   }
 
   // The order-independence test drives three concurrent passes, each with its own
@@ -281,12 +253,10 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     val passOne = new CachingEnrichmentFetch(cache, delegate)
     val passTwo = new CachingEnrichmentFetch(cache, delegate)
 
-    thePoint {
-      passOne.get("https://example.test/shared") shouldBe "answer"
-      passTwo.get("https://example.test/shared") shouldBe "answer"
+    passOne.get("https://example.test/shared") shouldBe "answer"
+    passTwo.get("https://example.test/shared") shouldBe "answer"
 
-      delegate.calls shouldBe 1
-    }
+    delegate.calls shouldBe 1
   }
 
   /** Answers anything, so a test about the STORE isn't limited by a script. */
@@ -308,11 +278,9 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     val store = new UnreachableEnrichmentCacheStore
     val fetch = new CachingEnrichmentFetch(new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen), alwaysAnswering)
 
-    thePoint {
-      fill(fetch, 40)
+    fill(fetch, 40)
 
-      store.attempts shouldBe EnrichmentCache.MaxConsecutiveWriteFailures
-    }
+    store.attempts shouldBe EnrichmentCache.MaxConsecutiveWriteFailures
   }
 
   // Degrading to "no cache" is the whole allowance: the run costs live fills, never
@@ -321,12 +289,10 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     val delegate = new ScriptedHttpFetch(Map("https://example.test/a" -> (() => "body")))
     val fetch = new CachingEnrichmentFetch(new EnrichmentCache(new UnreachableEnrichmentCacheStore, _root_.tools.SpecStopwatch.Frozen), delegate)
 
-    thePoint {
-      fetch.get("https://example.test/a") shouldBe "body"
-      fetch.get("https://example.test/a") shouldBe "body"
+    fetch.get("https://example.test/a") shouldBe "body"
+    fetch.get("https://example.test/a") shouldBe "body"
 
-      withClue("an unwritable store must not cost the in-memory hit: ") { delegate.calls shouldBe 1 }
-    }
+    withClue("an unwritable store must not cost the in-memory hit: ") { delegate.calls shouldBe 1 }
   }
 
   // The tunnel these run over dies and RESTARTS, so tripping permanently would give
@@ -360,9 +326,7 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
 
     the [HttpStatusException] thrownBy fetch.get("https://www.rottentomatoes.com/m/nope")
 
-    thePoint {
-      store.writes shouldBe 1
-    }
+    store.writes shouldBe 1
   }
 
   // A 429 / 503 / socket timeout says nothing about the URL — only about the moment.
@@ -382,10 +346,8 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
 
       the [Exception] thrownBy fetch.get("https://example.test/t")
 
-      thePoint {
-        withClue(s"a '$label' failure must not become a remembered verdict: ") { store.writes shouldBe 0 }
-        store.loadAll() shouldBe empty
-      }
+      withClue(s"a '$label' failure must not become a remembered verdict: ") { store.writes shouldBe 0 }
+      store.loadAll() shouldBe empty
     }
   }
 
@@ -401,10 +363,8 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     the [HttpStatusException] thrownBy fetch.get("https://example.test/t")
     the [HttpStatusException] thrownBy fetch.get("https://example.test/t")
 
-    thePoint {
-      withClue("a transient failure must not be re-asked mid-run: ") { delegate.calls shouldBe 1 }
-      cache.statistics.transient shouldBe 1
-    }
+    withClue("a transient failure must not be re-asked mid-run: ") { delegate.calls shouldBe 1 }
+    cache.statistics.transient shouldBe 1
   }
 
   // An open breaker (or the fleet pacer) refusing a request is our own stack saying "come back
@@ -442,10 +402,8 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     cache.remember(CachingEnrichmentFetch.keyOf("GET", url), CachedResponse.failureOf(
       new CircuitOpenException("v3.sg.media-imdb.com", 60000L, Some("HTTP 429")), "GET"))
 
-    thePoint {
-      new CachingEnrichmentFetch(cache, delegate).get(url) shouldBe """{"d":[]}"""
-      delegate.calls shouldBe 1
-    }
+    new CachingEnrichmentFetch(cache, delegate).get(url) shouldBe """{"d":[]}"""
+    delegate.calls shouldBe 1
   }
 
   /** A recording run over an empty store, its one page answering `answer`. */
@@ -501,10 +459,8 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
       new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen, persistSuccesses = false, transients = EnrichmentCache.Transients.Replayed),
       new HermeticHttpLeaf(new MissingFixtures))
 
-    thePoint {
-      a [MissingFixtureException] should be thrownBy fetch.get("https://example.test/t")
-      store.writes shouldBe 0
-    }
+    a [MissingFixtureException] should be thrownBy fetch.get("https://example.test/t")
+    store.writes shouldBe 0
   }
 
   // Where a recording fixture tree is on disk, every successful response is already
@@ -519,14 +475,12 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     val delegate = new ScriptedHttpFetch(Map("https://example.test/a" -> (() => "body")))
     val fetch = new CachingEnrichmentFetch(cache, delegate)
 
-    thePoint {
-      fetch.get("https://example.test/a") shouldBe "body"
+    fetch.get("https://example.test/a") shouldBe "body"
 
-      withClue("the tree already holds this response: ") { store.writes shouldBe 0 }
-      withClue("but the run must still answer from memory: ") {
-        fetch.get("https://example.test/a") shouldBe "body"
-        delegate.calls shouldBe 1
-      }
+    withClue("the tree already holds this response: ") { store.writes shouldBe 0 }
+    withClue("but the run must still answer from memory: ") {
+      fetch.get("https://example.test/a") shouldBe "body"
+      delegate.calls shouldBe 1
     }
   }
 
@@ -542,21 +496,17 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
 
     the [HttpStatusException] thrownBy fetch.get("https://www.rottentomatoes.com/m/nope")
 
-    thePoint {
-      store.writes shouldBe 1
-    }
+    store.writes shouldBe 1
   }
 
   it should "resume writing through once the store answers again" in {
     val store = new IntermittentEnrichmentCacheStore(failFirst = EnrichmentCache.MaxConsecutiveWriteFailures - 1)
     val fetch = new CachingEnrichmentFetch(new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen), alwaysAnswering)
 
-    thePoint {
-      fill(fetch, 10)
+    fill(fetch, 10)
 
-      withClue("a recovered store must be written to, not left tripped by old failures: ") {
-        store.writes shouldBe 10 - (EnrichmentCache.MaxConsecutiveWriteFailures - 1)
-      }
+    withClue("a recovered store must be written to, not left tripped by old failures: ") {
+      store.writes shouldBe 10 - (EnrichmentCache.MaxConsecutiveWriteFailures - 1)
     }
   }
 
@@ -594,20 +544,18 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers with ScratchD
     val wire              = typedWire(page)
     val (fetch, _, store) = cacheOver(wire)
 
-    thePoint {
-      fetch.getReply(page, Map.empty) shouldBe typedReply
-      fetch.getReply(page, Map.empty) shouldBe typedReply
-      fetch.getReply(page, Map("x-h" -> "1")) shouldBe typedReply
-      fetch.getReply(page, Map("x-h" -> "1")) shouldBe typedReply
-      fetch.postReply(page, "q", "application/json") shouldBe typedReply
-      fetch.postReply(page, "q", "application/json") shouldBe typedReply
+    fetch.getReply(page, Map.empty) shouldBe typedReply
+    fetch.getReply(page, Map.empty) shouldBe typedReply
+    fetch.getReply(page, Map("x-h" -> "1")) shouldBe typedReply
+    fetch.getReply(page, Map("x-h" -> "1")) shouldBe typedReply
+    fetch.postReply(page, "q", "application/json") shouldBe typedReply
+    fetch.postReply(page, "q", "application/json") shouldBe typedReply
 
-      wire.requests shouldBe List(s"getReply $page", s"getReply $page", s"postReply $page")
-      // The keys of the call shapes that existed are unchanged: a header-less reply is filed under BYTES (what a recording of
-      // it has always been filed under), a header read under GET, a POST under its body.
-      store.loadAll().keySet shouldBe Set(CachingEnrichmentFetch.keyOf("BYTES", page), CachingEnrichmentFetch.keyOf("GET", page),
-        CachingEnrichmentFetch.keyOf("POST", page, Some("q")))
-    }
+    wire.requests shouldBe List(s"getReply $page", s"getReply $page", s"postReply $page")
+    // The keys of the call shapes that existed are unchanged: a header-less reply is filed under BYTES (what a recording of
+    // it has always been filed under), a header read under GET, a POST under its body.
+    store.loadAll().keySet shouldBe Set(CachingEnrichmentFetch.keyOf("BYTES", page), CachingEnrichmentFetch.keyOf("GET", page),
+      CachingEnrichmentFetch.keyOf("POST", page, Some("q")))
   }
 
   // The 4-argument `post` was refused by the cache (`HttpFetch`'s default throws for any header). Its headers are part of the

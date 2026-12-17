@@ -6,7 +6,6 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.FamilyClosure.Edge
 import services.titles.TitleNormalizer
 import services.identity.vocabulary.FamilyClosure
-import tools.ThePoint.thePoint
 
 /**
  * The family (block closure): a resolve may run family by family only while no constraint edge
@@ -28,33 +27,25 @@ class FamilyClosureSpec extends AnyFlatSpec with Matchers {
 
   "the block closure" should "put listings sharing a title form or an original title in one family" in {
     val family = FamilyClosure.families(listings)
-    thePoint {
-      family("murnau") shouldBe family("schauburg")
-      family("meda") should not be family("murnau")
-    }
+    family("murnau") shouldBe family("schauburg")
+    family("meda") should not be family("murnau")
   }
 
   it should "number families by their smallest listing, whatever order the keys come in" in {
     val reversed = scala.collection.immutable.ListMap(listings.toSeq.reverse*)
-    thePoint {
-      FamilyClosure.families(reversed) shouldBe FamilyClosure.families(listings)
-      FamilyClosure.families(listings) shouldBe Map("meda" -> 0, "murnau" -> 1, "schauburg" -> 1)
-    }
+    FamilyClosure.families(reversed) shouldBe FamilyClosure.families(listings)
+    FamilyClosure.families(listings) shouldBe Map("meda" -> 0, "murnau" -> 1, "schauburg" -> 1)
   }
 
   it should "not join two listings through an empty title form" in {
     val blank = Map("a" -> keys("—"), "b" -> keys("***"))
-    thePoint {
-      blank.values.foreach(_.filter(_.startsWith("t:")) shouldBe empty)
-      FamilyClosure.families(blank).values.toSet should have size 2
-    }
+    blank.values.foreach(_.filter(_.startsWith("t:")) shouldBe empty)
+    FamilyClosure.families(blank).values.toSet should have size 2
   }
 
   "the closure check" should "pass edges drawn between listings that share a block key" in {
     val edges = Seq(Edge("murnau", "schauburg", must = true, "original-title"), Edge("schauburg", "murnau", must = false, "different-tmdb"))
-    thePoint {
-      FamilyClosure.crossings(FamilyClosure.families(listings), edges) shouldBe empty
-    }
+    FamilyClosure.crossings(FamilyClosure.families(listings), edges) shouldBe empty
   }
 
   it should "catch a containment edge, whose endpoints share no block key" in {
@@ -62,15 +53,11 @@ class FamilyClosureSpec extends AnyFlatSpec with Matchers {
     // an edge the closure cannot see. A family-scoped resolve would silently miss it.
     val containment = Edge("meda", "schauburg", must = true, "containment")
     val crossing    = FamilyClosure.crossings(FamilyClosure.families(listings), Seq(Edge("murnau", "schauburg", must = true, "same-tmdb"), containment))
-    thePoint {
-      crossing.map(c => (c.edge, c.familyOfA, c.familyOfB)) shouldBe Seq((containment, Some(0), Some(1)))
-    }
+    crossing.map(c => (c.edge, c.familyOfA, c.familyOfB)) shouldBe Seq((containment, Some(0), Some(1)))
   }
 
   it should "count an edge to a listing outside every family as a crossing" in {
-    thePoint {
-      FamilyClosure.crossings(FamilyClosure.families(listings), Seq(Edge("meda", "nowhere", must = false, "x"))).map(_.familyOfB) shouldBe
-        Seq(None)
-    }
+    FamilyClosure.crossings(FamilyClosure.families(listings), Seq(Edge("meda", "nowhere", must = false, "x"))).map(_.familyOfB) shouldBe
+      Seq(None)
   }
 }

@@ -6,7 +6,6 @@ import scala.jdk.CollectionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
 
 class CreditRelationSpec extends AnyFlatSpec with Matchers {
 
@@ -18,10 +17,8 @@ class CreditRelationSpec extends AnyFlatSpec with Matchers {
     val readings =
       try pool.invokeAll((1 to threads).map(_ => (() => names.map(CreditRelation.latinized)): Callable[Seq[String]]).asJava).asScala.map(_.get())
       finally { pool.shutdown(); pool.awaitTermination(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
-    thePoint {
-      readings.foreach(_ shouldBe names.map(icu.transliterate))
-      // every instance lent out came back: none is held by a thread between calls, at most one was made per caller at once
-      CreditRelation.toLatin.idleCount should (be >= 1 and be <= threads)
-    }
+    readings.foreach(_ shouldBe names.map(icu.transliterate))
+    // every instance lent out came back: none is held by a thread between calls, at most one was made per caller at once
+    CreditRelation.toLatin.idleCount should (be >= 1 and be <= threads)
   }
 }

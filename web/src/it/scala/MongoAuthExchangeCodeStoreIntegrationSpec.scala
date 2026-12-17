@@ -35,16 +35,12 @@ class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matcher
 
   "MongoAuthExchangeCodeStore" should "hand back a code's binding" in {
     store.put(PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser")))
-    thePoint {
-      store.remove("bound-code").value shouldBe PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser"))
-    }
+    store.remove("bound-code").value shouldBe PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser"))
   }
 
   it should "hand back an unbound code as unbound" in {
     store.put(PendingExchangeCode("app-code", UserId("alice@example.com"), Now))
-    thePoint {
-      store.remove("app-code").value.binding shouldBe empty
-    }
+    store.remove("app-code").value.binding shouldBe empty
   }
 
   // The native apps' PKCE-style challenge rides the same collection from the

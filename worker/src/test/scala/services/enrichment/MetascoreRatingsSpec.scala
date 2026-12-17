@@ -64,9 +64,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
 
     rates.refreshOneSync(cache.keyOf("The Dark Knight", Some(2008)))
 
-    thePoint {
-      cache.get(cache.keyOf("The Dark Knight", Some(2008))).flatMap(_.metascore) shouldBe Some(85)
-    }
+    cache.get(cache.keyOf("The Dark Knight", Some(2008))).flatMap(_.metascore) shouldBe Some(85)
   }
 
   // ── A stored link whose page is Metacritic's shell (200, no `Movie` block, recorded 2026-11-25) ────────────────────
@@ -100,31 +98,25 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
 
   "A stored link whose page is Metacritic's shell" should "survive one shell read" in {
     val row = new ShellScenario(Seq(Left(()))).refreshAfter(0)
-    thePoint {
-      row.metacriticUrl shouldBe Some(ShellUrl)
-      row.metascore shouldBe Some(60)
-    }
+    row.metacriticUrl shouldBe Some(ShellUrl)
+    row.metascore shouldBe Some(60)
   }
 
   it should "survive a second shell read less than 24 hours after the first" in {
     val scenario = new ShellScenario(Seq(Left(()), Left(())))
     scenario.refreshAfter(0)
     val row = scenario.refreshAfter(23)
-    thePoint {
-      row.metacriticUrl shouldBe Some(ShellUrl)
-      row.metascore shouldBe Some(60)
-    }
+    row.metacriticUrl shouldBe Some(ShellUrl)
+    row.metascore shouldBe Some(60)
   }
 
   it should "be dropped, with its score, by a second shell read 24 hours or more after the first" in {
     val scenario = new ShellScenario(Seq(Left(()), Left(())))
     scenario.refreshAfter(0)
     val row = scenario.refreshAfter(24)
-    thePoint {
-      row.metacriticUrl shouldBe None
-      row.metascore shouldBe None
-      row.metacriticShellSeenAt shouldBe None
-    }
+    row.metacriticUrl shouldBe None
+    row.metascore shouldBe None
+    row.metacriticShellSeenAt shouldBe None
   }
 
   it should "start counting again after a real page read in between" in {
@@ -140,11 +132,9 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "stay with a page that describes a film" in {
     val row = new ShellScenario(Seq(Right(60), Right(60))).refreshAfter(48)
-    thePoint {
-      row.metacriticUrl shouldBe Some(ShellUrl)
-      row.metascore shouldBe Some(60)
-      row.metacriticShellSeenAt shouldBe None
-    }
+    row.metacriticUrl shouldBe Some(ShellUrl)
+    row.metascore shouldBe Some(60)
+    row.metacriticShellSeenAt shouldBe None
   }
 
   it should "not write back when the score is unchanged (idempotent)" in {
@@ -157,9 +147,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
 
     rates.refreshOneSync(cache.keyOf("The Dark Knight", Some(2008)))
 
-    thePoint {
-      repository.upserts shouldBe empty
-    }
+    repository.upserts shouldBe empty
   }
 
   it should "not change the cached score when MC has no aggregated score yet (None from parser)" in {
@@ -174,9 +162,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     // Stays Some(70). We never clear an existing score just because MC's
     // current scrape didn't return one — that's almost always a transient
     // gap rather than MC actively removing a published Metascore.
-    thePoint {
-      cache.get(cache.keyOf("Indie Film", Some(2025))).flatMap(_.metascore) shouldBe Some(70)
-    }
+    cache.get(cache.keyOf("Indie Film", Some(2025))).flatMap(_.metascore) shouldBe Some(70)
   }
 
   it should "swallow MC fetch failures (network blip, Cloudflare challenge) without throwing" in {
@@ -185,10 +171,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     val brokenMc = new MetacriticClient(new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("boom")))
     val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, brokenMc)
 
-    thePoint {
-      a[RuntimeException] should be thrownBy rates.refreshOneSync(cache.keyOf("X", None))
-      cache.get(cache.keyOf("X", None)).flatMap(_.metascore) shouldBe Some(70)
-    }
+    a[RuntimeException] should be thrownBy rates.refreshOneSync(cache.keyOf("X", None))
+    cache.get(cache.keyOf("X", None)).flatMap(_.metascore) shouldBe Some(70)
   }
 
   // The old version of this claimed "MC stub throws on any call — proving we
@@ -202,20 +186,16 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, new MetacriticClient(new ScriptedByUrlHttpFetch(url => UpstreamNotFound(url))))
 
-    thePoint {
-      noException should be thrownBy rates.refreshOneSync(cache.keyOf("X", None))
-      cache.get(cache.keyOf("X", None)).flatMap(_.metacriticUrl) shouldBe None
-      cache.get(cache.keyOf("X", None)).flatMap(_.metascore)     shouldBe None
-    }
+    noException should be thrownBy rates.refreshOneSync(cache.keyOf("X", None))
+    cache.get(cache.keyOf("X", None)).flatMap(_.metacriticUrl) shouldBe None
+    cache.get(cache.keyOf("X", None)).flatMap(_.metascore)     shouldBe None
   }
 
   it should "be a no-op when the cache has no entry for the key" in {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, new MetacriticClient(new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("should not be called"))))
 
-    thePoint {
-      noException should be thrownBy rates.refreshOneSync(cache.keyOf("Missing", None))
-    }
+    noException should be thrownBy rates.refreshOneSync(cache.keyOf("Missing", None))
   }
 
   // ── refreshAll ──────────────────────────────────────────────────────────────
@@ -240,12 +220,10 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
 
     rates.refreshAll()
 
-    thePoint {
-      cache.get(cache.keyOf("A", None)).flatMap(_.metascore) shouldBe Some(85)
-      cache.get(cache.keyOf("B", None)).flatMap(_.metascore) shouldBe Some(74)
-      cache.get(cache.keyOf("C", None)).flatMap(_.metascore) shouldBe Some(100)
-      cache.get(cache.keyOf("D", None)).flatMap(_.metascore) shouldBe None
-    }
+    cache.get(cache.keyOf("A", None)).flatMap(_.metascore) shouldBe Some(85)
+    cache.get(cache.keyOf("B", None)).flatMap(_.metascore) shouldBe Some(74)
+    cache.get(cache.keyOf("C", None)).flatMap(_.metascore) shouldBe Some(100)
+    cache.get(cache.keyOf("D", None)).flatMap(_.metascore) shouldBe None
   }
 
   // Since a failed TMDB details read THROWS (e94caf82b3), the walk's URL re-resolve throws for every row TMDB
@@ -257,11 +235,9 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
 
     val result = rates.refreshAll()
 
-    thePoint {
-      result.failed shouldBe Some(2)
-      cache.get(cache.keyOf("A", None)).flatMap(_.metascore) shouldBe Some(85)
-      cache.get(cache.keyOf("B", None)).flatMap(_.metascore) shouldBe Some(60)
-    }
+    result.failed shouldBe Some(2)
+    cache.get(cache.keyOf("A", None)).flatMap(_.metascore) shouldBe Some(85)
+    cache.get(cache.keyOf("B", None)).flatMap(_.metascore) shouldBe Some(60)
   }
 
   // ── URL discovery via TMDB usTitle fallback ─────────────────────────────────
@@ -307,10 +283,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     rates.refreshOneSync(cache.keyOf("Harry Potter i Kamień filozoficzny", Some(2001)))
 
     val row = cache.get(cache.keyOf("Harry Potter i Kamień filozoficzny", Some(2001))).get
-    thePoint {
-      row.metacriticUrl shouldBe Some(sorcerers)
-      row.metascore     shouldBe Some(64)
-    }
+    row.metacriticUrl shouldBe Some(sorcerers)
+    row.metascore     shouldBe Some(64)
   }
 
   // ── no redundant re-fetch on discovery ───────────────────────────────────────
@@ -333,10 +307,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     // One GET total: the slug probe doubles as the score fetch. Before this
     // optimisation the same flow fetched /movie/foo twice — once to validate
     // the slug (200), then again to read the Metascore.
-    thePoint {
-      gets.get()                                                       shouldBe 1
-      cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.metascore)  shouldBe Some(70)
-    }
+    gets.get()                                                       shouldBe 1
+    cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.metascore)  shouldBe Some(70)
   }
 
   // ── hint-keyed url cache ─────────────────────────────────────────────────────
@@ -368,9 +340,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     rates.refreshOneSync(cache.keyOf("The Sting", Some(2025)))
     // Row 1: probe the-sting (404) + probe sting (200, score read off it) = 2.
     // Row 2: cache hit on the URL → only the score fetch = 1.  Total 3.
-    thePoint {
-      gets.get() shouldBe 3
-    }
+    gets.get() shouldBe 3
   }
 
   it should "resolve again for each row without the cache (control)" in {
@@ -382,9 +352,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     rates.refreshOneSync(cache.keyOf("The Sting", Some(2024)))
     rates.refreshOneSync(cache.keyOf("The Sting", Some(2025)))
     // No cache → each row pays both probes (the 200 probe reads the score). 2×2.
-    thePoint {
-      gets.get() shouldBe 4
-    }
+    gets.get() shouldBe 4
   }
 
 }

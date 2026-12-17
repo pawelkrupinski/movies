@@ -144,11 +144,9 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   it should "NOT reduce until every expected chunk has landed" in {
     val h = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25)), "b" -> Seq(film("Y", 25)))))
     val runId = h.plannedRun()
-    thePoint {
-      h.scrapeChunk(runId, "a") shouldBe Done
-      h.coord.maybeReduce(cinemaName, runId, now) shouldBe Enqueued.Zero // only 1 of 2 chunks
-      h.queue.waitingCount(TaskType.ScrapeChunkReduce) shouldBe 0
-    }
+    h.scrapeChunk(runId, "a") shouldBe Done
+    h.coord.maybeReduce(cinemaName, runId, now) shouldBe Enqueued.Zero // only 1 of 2 chunks
+    h.queue.waitingCount(TaskType.ScrapeChunkReduce) shouldBe 0
   }
 
   it should "retry a failing chunk and still complete" in {
@@ -213,21 +211,17 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   // breaker was open arrived as the chain's composite failure, not a CircuitOpenException. Each was charged a
   // retry on a doubling backoff and warned "chunk ... failed" (2,011 lines) while the host was simply down.
   it should "DEFER a chunk whose every egress route failed with one of them circuit-open, until that one half-opens" in {
-    thePoint {
-      handledThroughRoutes(new java.net.http.HttpTimeoutException("request timed out"),
-                           new tools.CircuitOpenException(FakeChunkedScraper.Host, CircuitBlockMs)) match {
-        case Deferred(_, notBefore) => notBefore shouldBe Some(now.plusMillis(CircuitBlockMs))
-        case other                  => fail(s"expected a Deferred, got $other")
-      }
+    handledThroughRoutes(new java.net.http.HttpTimeoutException("request timed out"),
+                         new tools.CircuitOpenException(FakeChunkedScraper.Host, CircuitBlockMs)) match {
+      case Deferred(_, notBefore) => notBefore shouldBe Some(now.plusMillis(CircuitBlockMs))
+      case other                  => fail(s"expected a Deferred, got $other")
     }
   }
 
   // ...but a route that ANSWERED (a 403 is the origin refusing, not a host down) is a failure to retry.
   it should "still reschedule a chunk one of whose routes answered, though another was circuit-open" in {
-    thePoint {
-      handledThroughRoutes(new tools.CircuitOpenException(FakeChunkedScraper.Host, CircuitBlockMs),
-                           new tools.HttpStatusException(403, "GET", s"https://${FakeChunkedScraper.Host}/a", None)) shouldBe a [Reschedule]
-    }
+    handledThroughRoutes(new tools.CircuitOpenException(FakeChunkedScraper.Host, CircuitBlockMs),
+                         new tools.HttpStatusException(403, "GET", s"https://${FakeChunkedScraper.Host}/a", None)) shouldBe a [Reschedule]
   }
 
   // Ocine Gavarres 2026-10-29..11-12: 6,243 INFO "chunk ... deferred: circuit open" lines, one per chunk per
@@ -288,12 +282,10 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     // Supersede: a fresh plan after the run goes stale starts a new run.
     val later  = now.plusSeconds(16 * 60)
     val h2runId = h.store.startRun(cinemaName, Seq("a"), later, stale).get
-    thePoint {
-      h2runId should not be stale1
-      // The leftover stale-run chunk task is dropped, not stored.
-      h.chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName,stale1, "a"), 1)) shouldBe Skipped
-      h.store.storedKeys(cinemaName, stale1) shouldBe empty
-    }
+    h2runId should not be stale1
+    // The leftover stale-run chunk task is dropped, not stored.
+    h.chunkH.handle(Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName,stale1, "a"), 1)) shouldBe Skipped
+    h.store.storedKeys(cinemaName, stale1) shouldBe empty
   }
 
   it should "partial-reduce an abandoned run via the backstop reaper" in {
@@ -359,12 +351,10 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val h   = new Harness(new FakeChunkedScraper(Map.empty))
     val key = ScrapeFreshnessPolicy.scrapeKey(cinema)
 
-    thePoint {
-      h.planner.plan(cinemaName) shouldBe 0
-      h.published should have size 1     // still published (and recorded white on /uptime)
-      h.published.head shouldBe empty
-      h.freshness.isFresh(key, FreshnessKind.CinemaScrape, now) shouldBe true
-    }
+    h.planner.plan(cinemaName) shouldBe 0
+    h.published should have size 1     // still published (and recorded white on /uptime)
+    h.published.head shouldBe empty
+    h.freshness.isFresh(key, FreshnessKind.CinemaScrape, now) shouldBe true
   }
 
   // An empty plan whose publish failed published nothing, yet was stamped fresh: the venue then waited its whole
@@ -372,10 +362,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   // reduce whose publish fails does.
   it should "leave a chunked cinema due when its empty plan's publish fails" in {
     val h = new Harness(new FakeChunkedScraper(Map.empty), publishFails = true)
-    thePoint {
-      noException should be thrownBy h.planner.planLogged(cinemaName, now)
-      h.freshness.lastFetchedAt(ScrapeFreshnessPolicy.scrapeKey(cinema)) shouldBe None
-    }
+    noException should be thrownBy h.planner.planLogged(cinemaName, now)
+    h.freshness.lastFetchedAt(ScrapeFreshnessPolicy.scrapeKey(cinema)) shouldBe None
   }
 
   // The page saying the venue has nothing on (a drive-in closed for the season) must reach the
@@ -399,14 +387,12 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val h   = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25))), planThrows = true))
     val key = ScrapeFreshnessPolicy.scrapeKey(cinema)
 
-    thePoint {
-      h.planner.plan(cinemaName) shouldBe 0
-      h.freshness.lastFetchedAt(key) shouldBe None   // still due next tick — maybe transient
-      h.planner.plan(cinemaName) shouldBe 0
-      h.freshness.lastFetchedAt(key) shouldBe None
-      h.planner.plan(cinemaName) shouldBe 0          // past the 2-retry budget
-      h.freshness.isFresh(key, FreshnessKind.CinemaScrape, now) shouldBe true
-    }
+    h.planner.plan(cinemaName) shouldBe 0
+    h.freshness.lastFetchedAt(key) shouldBe None   // still due next tick — maybe transient
+    h.planner.plan(cinemaName) shouldBe 0
+    h.freshness.lastFetchedAt(key) shouldBe None
+    h.planner.plan(cinemaName) shouldBe 0          // past the 2-retry budget
+    h.freshness.isFresh(key, FreshnessKind.CinemaScrape, now) shouldBe true
   }
 
   // The fallback serving a venue whose plan failed IS the scrape succeeding, as on the
@@ -416,10 +402,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val h   = new Harness(new FakeChunkedScraper(Map("a" -> Seq(film("X", 25))), planThrows = true), fallbackServes = true)
     val key = ScrapeFreshnessPolicy.scrapeKey(cinema)
 
-    thePoint {
-      h.planner.plan(cinemaName) shouldBe 0
-      h.freshness.isFresh(key, FreshnessKind.CinemaScrape, now) shouldBe true
-    }
+    h.planner.plan(cinemaName) shouldBe 0
+    h.freshness.isFresh(key, FreshnessKind.CinemaScrape, now) shouldBe true
   }
 
   // A deploy's stop interrupts every in-flight fetch. Read as a failed fetch, each one published its venue as a
@@ -444,9 +428,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
         throw new InterruptedException()
     })
     val runId = h.plannedRun()
-    thePoint {
-      an[InterruptedException] should be thrownBy h.scrapeChunk(runId, "a")
-    }
+    an[InterruptedException] should be thrownBy h.scrapeChunk(runId, "a")
   }
 
   it should "re-process a chunk whose worker instance crashed mid-run (lease expiry)" in {
@@ -477,15 +459,13 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
       new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned), services.tasks.ChunkScrapePlanner.RunTimeout(30.minutes),
       Clock.fixed(now, ZoneOffset.UTC), chunkSpread = settings.ScrapeChunkSpread(6.minutes))
 
-    thePoint {
-      planner.plan(cinemaName) shouldBe 6
-      queue.waitingCount(TaskType.ScrapeChunk) shouldBe 6 // all six enqueued...
+    planner.plan(cinemaName) shouldBe 6
+    queue.waitingCount(TaskType.ScrapeChunk) shouldBe 6 // all six enqueued...
 
-      // ...but claimable in staggered slices, not one burst. Claiming (without
-      // completing) leaves each claimed task worked_on, so re-claims can't double-count.
-      claimAllWaiting(queue, now) shouldBe 1                       // only the +0 slice
-      claimAllWaiting(queue, now.plusSeconds(6 * 60)) shouldBe 5   // the rest, once their window opens
-    }
+    // ...but claimable in staggered slices, not one burst. Claiming (without
+    // completing) leaves each claimed task worked_on, so re-claims can't double-count.
+    claimAllWaiting(queue, now) shouldBe 1                       // only the +0 slice
+    claimAllWaiting(queue, now.plusSeconds(6 * 60)) shouldBe 5   // the rest, once their window opens
   }
 
   // What the cost-spaced scrape schedule spaces venues by: the planner task, one per
@@ -499,10 +479,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
       new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned), services.tasks.ChunkScrapePlanner.RunTimeout(30.minutes),
       Clock.fixed(now, ZoneOffset.UTC), costs = costs)
 
-    thePoint {
-      planner.plan(cinemaName) shouldBe 6
-      costs.recent() shouldBe Map(ScrapeFreshnessPolicy.scrapeKey(scraper.cinema) -> Seq(ScrapeCost(8)))
-    }
+    planner.plan(cinemaName) shouldBe 6
+    costs.recent() shouldBe Map(ScrapeFreshnessPolicy.scrapeKey(scraper.cinema) -> Seq(ScrapeCost(8)))
   }
 
   // The queue claims the eligible task with the oldest `submittedAt`. When every chunk of
@@ -522,14 +500,12 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
         new ScrapeFreshnessPolicy(new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned), services.tasks.ChunkScrapePlanner.RunTimeout(30.minutes),
         Clock.fixed(at, ZoneOffset.UTC), chunkSpread = settings.ScrapeChunkSpread(5.minutes)).plan(scraper.cinema.displayName)
 
-    thePoint {
-      planAt(now, older) shouldBe 2                   // chunks eligible at +0s and +150s
-      planAt(now.plusSeconds(60), newer) shouldBe 2   // chunks eligible at +60s and +210s
-      queue.claim(WorkerId("w"), 30.seconds, now).map(_.payload) should not be empty // the older run's first chunk
+    planAt(now, older) shouldBe 2                   // chunks eligible at +0s and +150s
+    planAt(now.plusSeconds(60), newer) shouldBe 2   // chunks eligible at +60s and +210s
+    queue.claim(WorkerId("w"), 30.seconds, now).map(_.payload) should not be empty // the older run's first chunk
 
-      // At +160s the older run's second chunk has been claimable 10s, the newer run's first 100s.
-      queue.claim(WorkerId("w"), 30.seconds, now.plusSeconds(160)).map(_.payload("cinema")) shouldBe Some(KinoApollo.displayName)
-    }
+    // At +160s the older run's second chunk has been claimable 10s, the newer run's first 100s.
+    queue.claim(WorkerId("w"), 30.seconds, now.plusSeconds(160)).map(_.payload("cinema")) shouldBe Some(KinoApollo.displayName)
   }
 
   /** Claim every currently-eligible waiting task at `at` (leaving them worked_on,
@@ -542,11 +518,9 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
 
   it should "record the scrape's failure when chunk-plan enumeration throws" in {
     val h = new Harness(new FakeChunkedScraper(Map.empty, planThrows = true))
-    thePoint {
-      h.planner.plan(cinemaName) shouldBe 0
-      h.store.activeRun(cinemaName) shouldBe None  // no run started
-      h.published should have size 1        // the failure was published through the recorder path
-    }
+    h.planner.plan(cinemaName) shouldBe 0
+    h.store.activeRun(cinemaName) shouldBe None  // no run started
+    h.published should have size 1        // the failure was published through the recorder path
   }
 
   // A failure need not say anything: a bare IOException's message is null. The planner read whether the page was gone
@@ -555,14 +529,12 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   it should "publish and record a plan failure whose exception carries no message" in {
     val h   = new Harness(new FakeChunkedScraper(Map.empty, planThrows = true, planFailure = () => new java.io.IOException()))
     val key = ScrapeFreshnessPolicy.scrapeKey(cinema)
-    thePoint {
-      h.planner.plan(cinemaName) shouldBe 0
-      h.published should have size 1
-      h.freshness.lastFetchedAt(key) shouldBe None   // failed, so due again next tick
-      h.planner.plan(cinemaName) shouldBe 0
-      h.planner.plan(cinemaName) shouldBe 0          // each failure counted: past the retry budget, parked
-      h.freshness.isFresh(key, FreshnessKind.CinemaScrape, now) shouldBe true
-    }
+    h.planner.plan(cinemaName) shouldBe 0
+    h.published should have size 1
+    h.freshness.lastFetchedAt(key) shouldBe None   // failed, so due again next tick
+    h.planner.plan(cinemaName) shouldBe 0
+    h.planner.plan(cinemaName) shouldBe 0          // each failure counted: past the retry budget, parked
+    h.freshness.isFresh(key, FreshnessKind.CinemaScrape, now) shouldBe true
   }
 
   // A chunk whose first read lost a page fails to store it (a store that throws once) and the task
@@ -574,10 +546,8 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val stack = new ChunkScrapeHarness(new FakeChunkedScraper(Map("a" -> Seq(film("Dune", 25))), pageFailsOnceIn = Set("a")),
       s => { completeness += s.listingStructure == ListingStructure.Whole; () }, Clock.fixed(now, ZoneOffset.UTC), blipOnce, staleAfter = stale)
     val runId = chunkRescheduledOnceThenDone(stack)
-    thePoint {
-      stack.reduceH.handle(Task("r", TaskType.ScrapeChunkReduce, "r", ChunkScrapeKeys.reducePayload(cinemaName, runId), 1)) shouldBe Done
-      completeness shouldBe Seq(true)
-    }
+    stack.reduceH.handle(Task("r", TaskType.ScrapeChunkReduce, "r", ChunkScrapeKeys.reducePayload(cinemaName, runId), 1)) shouldBe Done
+    completeness shouldBe Seq(true)
   }
 
   /** A store whose writes of `key` throw `times` times, then land. */
@@ -593,11 +563,9 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   it should "abandon a run whose plan marker failed to store" in {
     val stack = new ChunkScrapeHarness(new FakeChunkedScraper(Map("a" -> Seq(film("Dune", 25))), planPageFails = true),
       _ => (), Clock.fixed(now, ZoneOffset.UTC), failingWrites(ChunkScrapeKeys.PlanIncomplete, 1), staleAfter = stale)
-    thePoint {
-      a[RuntimeException] should be thrownBy stack.planner.plan(cinemaName)
-      stack.store.activeRun(cinemaName) shouldBe None
-      stack.queue.claim(WorkerId("w"), 30.seconds, now) shouldBe None
-    }
+    a[RuntimeException] should be thrownBy stack.planner.plan(cinemaName)
+    stack.store.activeRun(cinemaName) shouldBe None
+    stack.queue.claim(WorkerId("w"), 30.seconds, now) shouldBe None
   }
 
   // A chunk gone upstream lands empty — and when that store fails, the chunk retries like any
@@ -606,9 +574,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val stack = new ChunkScrapeHarness(new FakeChunkedScraper(Map("a" -> Nil), gone = Set("a")),
       _ => (), Clock.fixed(now, ZoneOffset.UTC), failingWrites("a", 1), staleAfter = stale)
     val runId = chunkRescheduledOnceThenDone(stack)
-    thePoint {
-      stack.store.storedKeys(cinemaName, runId) shouldBe Set("a")
-    }
+    stack.store.storedKeys(cinemaName, runId) shouldBe Set("a")
   }
 
   // Attempt 1 stalls mid-read past its lease; the queue hands the chunk to attempt 2, which reads every

@@ -19,14 +19,12 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val missing = new MissingFixtures
     val leaf    = new HermeticHttpLeaf(missing)
 
-    thePoint {
-      a [MissingFixtureException] should be thrownBy leaf.get("https://api.test/a?q=1")
-      a [MissingFixtureException] should be thrownBy leaf.get("https://api.test/a?q=1", Map("Authorization" -> "x"))
-      a [MissingFixtureException] should be thrownBy leaf.getBytes("https://api.test/b")
-      a [MissingFixtureException] should be thrownBy leaf.post("https://api.test/graphql", """{"id":1}""", "application/json")
+    a [MissingFixtureException] should be thrownBy leaf.get("https://api.test/a?q=1")
+    a [MissingFixtureException] should be thrownBy leaf.get("https://api.test/a?q=1", Map("Authorization" -> "x"))
+    a [MissingFixtureException] should be thrownBy leaf.getBytes("https://api.test/b")
+    a [MissingFixtureException] should be thrownBy leaf.post("https://api.test/graphql", """{"id":1}""", "application/json")
 
-      missing.size shouldBe 3
-    }
+    missing.size shouldBe 3
   }
 
   // The key is only useful if it is the file the RECORDER writes — otherwise the report
@@ -107,14 +105,12 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   it should "list no request whose masked credential the fixture key hashes" in {
     val missing = new MissingFixtures
     val leaf    = new HermeticHttpLeaf(missing)
-    thePoint {
-      an [Exception] should be thrownBy leaf.get("https://firestore.test/v1/documents/films?key=secret")
-      an [Exception] should be thrownBy leaf.getBytes("https://cdn.test/poster.jpg?sig=secret")
-      an [Exception] should be thrownBy leaf.get("https://api.themoviedb.org/3/movie/1?api_key=secret")
+    an [Exception] should be thrownBy leaf.get("https://firestore.test/v1/documents/films?key=secret")
+    an [Exception] should be thrownBy leaf.getBytes("https://cdn.test/poster.jpg?sig=secret")
+    an [Exception] should be thrownBy leaf.get("https://api.themoviedb.org/3/movie/1?api_key=secret")
 
-      listedRefetches(missing, expected = 1) shouldBe Seq(MissingFixtures.Refetch("GET", "https://api.themoviedb.org/3/movie/1?api_key=***"))
-      missing.size shouldBe 3
-    }
+    listedRefetches(missing, expected = 1) shouldBe Seq(MissingFixtures.Refetch("GET", "https://api.themoviedb.org/3/movie/1?api_key=***"))
+    missing.size shouldBe 3
   }
 
   // Wikidata's client sends only a User-Agent, which Wikimedia requires and the fill sends again itself: its searches are
@@ -124,13 +120,11 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val missing = new MissingFixtures
     val leaf    = new HermeticHttpLeaf(missing)
     val search  = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search=Broder&language=de&format=json"
-    thePoint {
-      an [Exception] should be thrownBy leaf.get(search, settings.WikidataUserAgent.Default.header)
-      an [Exception] should be thrownBy leaf.get(s"$search&x=1", settings.WikidataUserAgent.Default.header + ("Authorization" -> "Bearer x"))
-      an [Exception] should be thrownBy leaf.get("https://api.test/ua", settings.WikidataUserAgent.Default.header)
+    an [Exception] should be thrownBy leaf.get(search, settings.WikidataUserAgent.Default.header)
+    an [Exception] should be thrownBy leaf.get(s"$search&x=1", settings.WikidataUserAgent.Default.header + ("Authorization" -> "Bearer x"))
+    an [Exception] should be thrownBy leaf.get("https://api.test/ua", settings.WikidataUserAgent.Default.header)
 
-      listedRefetches(missing, expected = 1) shouldBe Seq(MissingFixtures.Refetch("GET", search))
-    }
+    listedRefetches(missing, expected = 1) shouldBe Seq(MissingFixtures.Refetch("GET", search))
   }
 
   // A remembered failure is keyed without the headers it was sent with, so the cache reports a header GET as "GET": the
@@ -145,12 +139,10 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     list(CachingEnrichmentFetch.Replayed("GET", "https://www.flicks.us/movie/a/", None, failed))
 
     val file = tempDirectory("refetch").resolve("enrichment-us.refetch.tsv")
-    thePoint {
-      missing.writeRefetches(file) shouldBe 2
-      Files.readAllLines(file).toArray(Array.empty[String]).toSeq.flatMap(MissingFixtures.Refetch.parse).map(_._2) shouldBe Seq(
-        MissingFixtures.Refetch("GET", "https://api.themoviedb.org/3/movie/2?api_key=***"),
-        MissingFixtures.Refetch("GET", "https://www.flicks.us/movie/a/"))
-    }
+    missing.writeRefetches(file) shouldBe 2
+    Files.readAllLines(file).toArray(Array.empty[String]).toSeq.flatMap(MissingFixtures.Refetch.parse).map(_._2) shouldBe Seq(
+      MissingFixtures.Refetch("GET", "https://api.themoviedb.org/3/movie/2?api_key=***"),
+      MissingFixtures.Refetch("GET", "https://www.flicks.us/movie/a/"))
   }
 
   "the cache" should "say a replayed failure was asked with headers" in {
@@ -158,18 +150,14 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     cache.remember(CachingEnrichmentFetch.keyOf("GET", "https://api.test/h"), CachedResponse.Failed(Some(503), "GET", "HTTP 503"))
     val seen  = new java.util.concurrent.ConcurrentLinkedQueue[CachingEnrichmentFetch.Replayed]()
     val fetch = new CachingEnrichmentFetch(cache, new clients.tools.FailingHttpFetch(), r => { seen.add(r); () })
-    thePoint {
-      an [Exception] should be thrownBy fetch.get("https://api.test/h", Map("Authorization" -> "Bearer x"))
-      an [Exception] should be thrownBy fetch.get("https://api.test/h")
-      seen.toArray(Array.empty[CachingEnrichmentFetch.Replayed]).map(_.withHeaders).toSeq shouldBe Seq(true, false)
-    }
+    an [Exception] should be thrownBy fetch.get("https://api.test/h", Map("Authorization" -> "Bearer x"))
+    an [Exception] should be thrownBy fetch.get("https://api.test/h")
+    seen.toArray(Array.empty[CachingEnrichmentFetch.Replayed]).map(_.withHeaders).toSeq shouldBe Seq(true, false)
   }
 
   "the refetch list" should "be written under target/, never in the source tree" in {
-    thePoint {
-      MissingFixtures.refetchListOf(Paths.get("test/resources/fixtures/enrichment-us")) shouldBe
-        Paths.get("target/enrichment-us.refetch.tsv")
-    }
+    MissingFixtures.refetchListOf(Paths.get("test/resources/fixtures/enrichment-us")) shouldBe
+      Paths.get("target/enrichment-us.refetch.tsv")
   }
 
   "the missing-fixture report" should "count every gap, list them in a stable order, and never print a credential" in {

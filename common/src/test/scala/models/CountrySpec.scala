@@ -21,30 +21,26 @@ import tools.ThePoint.thePoint
 class CountrySpec extends AnyFlatSpec with Matchers {
 
   "Country.byCode" should "resolve pl/uk/de/us case-insensitively and reject unknown codes" in {
-    thePoint {
-      Country.byCode("pl") shouldBe Some(Country.Poland)
-      Country.byCode("PL") shouldBe Some(Country.Poland)
-      Country.byCode("  pl ") shouldBe Some(Country.Poland)
-      Country.byCode("uk") shouldBe Some(Country.UnitedKingdom)
-      Country.byCode("UK") shouldBe Some(Country.UnitedKingdom)
-      Country.byCode("de") shouldBe Some(Country.Germany)
-      Country.byCode("DE") shouldBe Some(Country.Germany)
-      Country.byCode("us") shouldBe Some(Country.UnitedStates)
-      Country.byCode("US") shouldBe Some(Country.UnitedStates)
-      Country.byCode("es") shouldBe Some(Country.Spain)
-      Country.byCode("ES") shouldBe Some(Country.Spain)
-      Country.byCode("xx") shouldBe None
-      Country.byCode("") shouldBe None
-    }
+    Country.byCode("pl") shouldBe Some(Country.Poland)
+    Country.byCode("PL") shouldBe Some(Country.Poland)
+    Country.byCode("  pl ") shouldBe Some(Country.Poland)
+    Country.byCode("uk") shouldBe Some(Country.UnitedKingdom)
+    Country.byCode("UK") shouldBe Some(Country.UnitedKingdom)
+    Country.byCode("de") shouldBe Some(Country.Germany)
+    Country.byCode("DE") shouldBe Some(Country.Germany)
+    Country.byCode("us") shouldBe Some(Country.UnitedStates)
+    Country.byCode("US") shouldBe Some(Country.UnitedStates)
+    Country.byCode("es") shouldBe Some(Country.Spain)
+    Country.byCode("ES") shouldBe Some(Country.Spain)
+    Country.byCode("xx") shouldBe None
+    Country.byCode("") shouldBe None
   }
 
   "A KINOWO_COUNTRIES-style code list" should "resolve 'pl,uk,de,us,es' to all five countries, in order" in {
     // The exact contract each worker's KINOWO_COUNTRIES depends on
     // (WorkerMain.resolveCountries splits on comma and maps each via byCode).
-    thePoint {
-      "pl,uk,de,us,es".split(",").toList.flatMap(c => Country.byCode(c.trim)) shouldBe
-        List(Country.Poland, Country.UnitedKingdom, Country.Germany, Country.UnitedStates, Country.Spain)
-    }
+    "pl,uk,de,us,es".split(",").toList.flatMap(c => Country.byCode(c.trim)) shouldBe
+      List(Country.Poland, Country.UnitedKingdom, Country.Germany, Country.UnitedStates, Country.Spain)
   }
 
   "Country.versionTokens and voiceoverToken" should "be each country's OWN, with none borrowed from a sibling" in {
@@ -60,26 +56,22 @@ class CountrySpec extends AnyFlatSpec with Matchers {
       Country.UnitedStates  -> (Some(VersionTokens("SUB", "DUB")),   Some("LEC")),
       Country.Spain         -> (Some(VersionTokens("VOSE", "DOB")),  None),
     )
-    thePoint {
-      expected.keySet shouldBe Country.all.toSet
-      forAll(Country.all) { country =>
-        withClue(s"${country.code}: ") {
-          (country.versionTokens, country.voiceoverToken) shouldBe expected(country)
-        }
+    expected.keySet shouldBe Country.all.toSet
+    forAll(Country.all) { country =>
+      withClue(s"${country.code}: ") {
+        (country.versionTokens, country.voiceoverToken) shouldBe expected(country)
       }
     }
   }
 
   "Country.UnitedKingdom" should "be an English, Filmweb-free deployment (Flicks-sourced) on its own database" in {
-    thePoint {
-      Country.UnitedKingdom.code shouldBe "uk"
-      Country.UnitedKingdom.mongoDb shouldBe "kinowo_uk"
-      Country.UnitedKingdom.filmwebEnabled shouldBe false
-      Country.UnitedKingdom.language.toLanguageTag shouldBe "en-GB"
-      Country.UnitedKingdom.brandName shouldBe "Showtimes"   // "Kinowo" is Polish-only
-      Country.UnitedKingdom.cities shouldBe City.ukCities
-      Country.UnitedKingdom.cities.map(_.slug) should contain allOf ("london", "manchester", "birmingham")
-    }
+    Country.UnitedKingdom.code shouldBe "uk"
+    Country.UnitedKingdom.mongoDb shouldBe "kinowo_uk"
+    Country.UnitedKingdom.filmwebEnabled shouldBe false
+    Country.UnitedKingdom.language.toLanguageTag shouldBe "en-GB"
+    Country.UnitedKingdom.brandName shouldBe "Showtimes"   // "Kinowo" is Polish-only
+    Country.UnitedKingdom.cities shouldBe City.ukCities
+    Country.UnitedKingdom.cities.map(_.slug) should contain allOf ("london", "manchester", "birmingham")
   }
 
   // Rechecked 2026-10-12: three closed with no reopening on the calendar (Watermans,
@@ -92,49 +84,41 @@ class CountrySpec extends AnyFlatSpec with Matchers {
   // had a dated permanent-closure source (Fuse Prudhoe says "closing for the foreseeable future").
   it should "list none of the UK venues that closed or never were public cinemas" in {
     val names = Country.UnitedKingdom.cities.flatMap(_.cinemas).map(_.displayName).toSet
-    thePoint {
-      names intersect Set("Watermans Art Centre Brentford", "Palace Cinema Devizes", "Belmont Filmhouse",
-        "Phoenix Cinema Blyth", "The Assembly at Heckfield Place", "Chalmers Alloa Cinema") shouldBe empty
-      names should contain ("Rich Mix Shoreditch")
-    }
+    names intersect Set("Watermans Art Centre Brentford", "Palace Cinema Devizes", "Belmont Filmhouse",
+      "Phoenix Cinema Blyth", "The Assembly at Heckfield Place", "Chalmers Alloa Cinema") shouldBe empty
+    names should contain ("Rich Mix Shoreditch")
   }
 
   "Country.UnitedKingdom.cities" should "be London and every generated town and cluster page" in {
-    thePoint {
-      City.ukCities.head shouldBe London
-      City.ukCities.tail shouldBe City.ukPages
-      City.ukCities should have size (UkPages.rows.size + 1)
-      City.ukCities.map(_.slug) should contain allOf ("norwich", "manchester", "peterhead")
-    }
+    City.ukCities.head shouldBe London
+    City.ukCities.tail shouldBe City.ukPages
+    City.ukCities should have size (UkPages.rows.size + 1)
+    City.ukCities.map(_.slug) should contain allOf ("norwich", "manchester", "peterhead")
   }
 
   "Country.Germany" should "be a German, Filmweb-free deployment (Filmstarts-sourced) on its own database" in {
-    thePoint {
-      Country.Germany.code shouldBe "de"
-      Country.Germany.mongoDb shouldBe "kinowo_de"
-      Country.Germany.filmwebEnabled shouldBe false
-      Country.Germany.language.toLanguageTag shouldBe "de-DE"
-      Country.Germany.brandName shouldBe "Showtimes"   // any non-Polish deployment
-      Country.Germany.cities shouldBe City.germanCities
-      // The full data-driven roster — Filmstarts', and the cinemas only Cineamo or kinoheld
-      // list: 445 town and cluster pages (German slugs — muenchen, koeln, …; see
-      // GermanPagesSpec and data/germany/).
-      Country.Germany.cities should have size 445
-      Country.Germany.cities.map(_.slug) should contain allOf ("berlin", "muenchen", "koeln", "hamburg", "frankfurt-am-main")
-      // Every page carries cinemas; the roster totals 1,537 venues.
-      Country.Germany.cities.flatMap(_.cinemas).size shouldBe 1537
-    }
+    Country.Germany.code shouldBe "de"
+    Country.Germany.mongoDb shouldBe "kinowo_de"
+    Country.Germany.filmwebEnabled shouldBe false
+    Country.Germany.language.toLanguageTag shouldBe "de-DE"
+    Country.Germany.brandName shouldBe "Showtimes"   // any non-Polish deployment
+    Country.Germany.cities shouldBe City.germanCities
+    // The full data-driven roster — Filmstarts', and the cinemas only Cineamo or kinoheld
+    // list: 445 town and cluster pages (German slugs — muenchen, koeln, …; see
+    // GermanPagesSpec and data/germany/).
+    Country.Germany.cities should have size 445
+    Country.Germany.cities.map(_.slug) should contain allOf ("berlin", "muenchen", "koeln", "hamburg", "frankfurt-am-main")
+    // Every page carries cinemas; the roster totals 1,537 venues.
+    Country.Germany.cities.flatMap(_.cinemas).size shouldBe 1537
   }
 
   "Country.UnitedStates" should "be an English, Filmweb-free deployment (Flicks-sourced) on its own database" in {
-    thePoint {
-      Country.UnitedStates.code shouldBe "us"
-      Country.UnitedStates.mongoDb shouldBe "kinowo_us"
-      Country.UnitedStates.filmwebEnabled shouldBe false
-      Country.UnitedStates.language.toLanguageTag shouldBe "en-US"
-      Country.UnitedStates.brandName shouldBe "Showtimes"   // "Kinowo" is Polish-only
-      Country.UnitedStates.cities shouldBe City.usCities
-    }
+    Country.UnitedStates.code shouldBe "us"
+    Country.UnitedStates.mongoDb shouldBe "kinowo_us"
+    Country.UnitedStates.filmwebEnabled shouldBe false
+    Country.UnitedStates.language.toLanguageTag shouldBe "en-US"
+    Country.UnitedStates.brandName shouldBe "Showtimes"   // "Kinowo" is Polish-only
+    Country.UnitedStates.cities shouldBe City.usCities
   }
 
   "Country.UnitedStates.cities" should "be one city per town or cluster page, the state being only how you find one" in {
@@ -142,18 +126,16 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // a cluster of small towns a short drive apart — `data/us/scripts/build_pages.py`.
     // A state is a `CityGroup`; its name is a page only where a TOWN has it
     // (California, Maryland), never the state's listing.
-    thePoint {
-      Country.UnitedStates.cities should have size 1995
-      Country.UnitedStates.cities.map(_.slug) should contain allOf (
-        "los-angeles", "new-york", "houston", "washington", "san-juan", "naples")
-      Country.UnitedStates.bySlug.get(CitySlug("texas")) shouldBe None
-      // Every place carries venues, and the roster totals 4,999 (5,031 less one feedless venue, the
-      // closed Alamo Drafthouse Naples and the 30 closures retired 2026-10-12). That corpus is ~6x the
-      // UK's, the fact that drives the US worker's 840-minute cadence rather than the UK's 420 (a ~10h
-      // sweep has to fit inside its own cadence).
-      all(Country.UnitedStates.cities.map(_.cinemas.size)) should be > 0
-      Country.UnitedStates.cities.flatMap(_.cinemas).size shouldBe 4999
-    }
+    Country.UnitedStates.cities should have size 1995
+    Country.UnitedStates.cities.map(_.slug) should contain allOf (
+      "los-angeles", "new-york", "houston", "washington", "san-juan", "naples")
+    Country.UnitedStates.bySlug.get(CitySlug("texas")) shouldBe None
+    // Every place carries venues, and the roster totals 4,999 (5,031 less one feedless venue, the
+    // closed Alamo Drafthouse Naples and the 30 closures retired 2026-10-12). That corpus is ~6x the
+    // UK's, the fact that drives the US worker's 840-minute cadence rather than the UK's 420 (a ~10h
+    // sweep has to fit inside its own cadence).
+    all(Country.UnitedStates.cities.map(_.cinemas.size)) should be > 0
+    Country.UnitedStates.cities.flatMap(_.cinemas).size shouldBe 4999
   }
 
   /** Every place in `group` in its country's own collation — the order a reader
@@ -165,18 +147,16 @@ class CountrySpec extends AnyFlatSpec with Matchers {
   }
 
   "Country.cityGroups" should "group the US by state" in {
-    thePoint {
-      Country.UnitedStates.cityGroups should have size 55
-      // The groups partition the country's cities — a metro reachable from no
-      // state heading is a metro nobody can find.
-      Country.UnitedStates.cityGroups.flatMap(_.allCities) should contain theSameElementsAs
-        Country.UnitedStates.cities
-      Country.UnitedStates.cityGroups.map(_.label) should contain allOf ("California", "Texas", "Alaska")
-      Country.UnitedStates.cityGroups.find(_.label == "California").get
-        .cities.map(_.labels.nominative) should contain ("Los Angeles")
-      // One level: a state holds pages, not sub-groups.
-      Country.UnitedStates.cityGroups.flatMap(_.groups) shouldBe empty
-    }
+    Country.UnitedStates.cityGroups should have size 55
+    // The groups partition the country's cities — a metro reachable from no
+    // state heading is a metro nobody can find.
+    Country.UnitedStates.cityGroups.flatMap(_.allCities) should contain theSameElementsAs
+      Country.UnitedStates.cities
+    Country.UnitedStates.cityGroups.map(_.label) should contain allOf ("California", "Texas", "Alaska")
+    Country.UnitedStates.cityGroups.find(_.label == "California").get
+      .cities.map(_.labels.nominative) should contain ("Los Angeles")
+    // One level: a state holds pages, not sub-groups.
+    Country.UnitedStates.cityGroups.flatMap(_.groups) shouldBe empty
   }
 
   it should "order the places inside a group alphabetically, which is how a reader searches one" in {
@@ -297,12 +277,10 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // Dorsten, on Marl's page, in the Ruhr.
     def landOf(slug: String): String =
       Country.Germany.cityGroups.find(_.cities.exists(_.slug.value == slug)).get.label
-    thePoint {
-      landOf("muenster") shouldBe "Nordrhein-Westfalen"
-      landOf("marl")     shouldBe "Nordrhein-Westfalen"
-      landOf("rheine")   shouldBe "Nordrhein-Westfalen"
-      landOf("cuxhaven") shouldBe "Niedersachsen"
-    }
+    landOf("muenster") shouldBe "Nordrhein-Westfalen"
+    landOf("marl")     shouldBe "Nordrhein-Westfalen"
+    landOf("rheine")   shouldBe "Nordrhein-Westfalen"
+    landOf("cuxhaven") shouldBe "Niedersachsen"
   }
 
   it should "keep every node either a list of places or a list of groups, never both" in {
@@ -312,11 +290,9 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // see it. No country builds such a node today; this is what says so, and
     // fails on the change that first does.
     def nodes(c: Country): Seq[CityGroup] = c.cityGroups.flatMap(g => g +: g.groups)
-    thePoint {
-      forAll(Country.all.flatMap(nodes)) { g =>
-        withClue(s"${g.label} holds ${g.cities.size} places AND ${g.groups.size} groups: ") {
-          (g.cities.nonEmpty && g.groups.nonEmpty) shouldBe false
-        }
+    forAll(Country.all.flatMap(nodes)) { g =>
+      withClue(s"${g.label} holds ${g.cities.size} places AND ${g.groups.size} groups: ") {
+        (g.cities.nonEmpty && g.groups.nonEmpty) shouldBe false
       }
     }
   }
@@ -368,36 +344,30 @@ class CountrySpec extends AnyFlatSpec with Matchers {
   }
 
   "Country.Spain" should "be a Spanish, Filmweb-free deployment (SensaCine-sourced) on its own database" in {
-    thePoint {
-      Country.Spain.code shouldBe "es"
-      Country.Spain.mongoDb shouldBe "kinowo_es"
-      Country.Spain.filmwebEnabled shouldBe false
-      Country.Spain.language.toLanguageTag shouldBe "es-ES"
-      Country.Spain.brandName shouldBe "Showtimes"   // "Kinowo" is Polish-only
-      Country.Spain.cities shouldBe City.spanishCities
-    }
+    Country.Spain.code shouldBe "es"
+    Country.Spain.mongoDb shouldBe "kinowo_es"
+    Country.Spain.filmwebEnabled shouldBe false
+    Country.Spain.language.toLanguageTag shouldBe "es-ES"
+    Country.Spain.brandName shouldBe "Showtimes"   // "Kinowo" is Polish-only
+    Country.Spain.cities shouldBe City.spanishCities
   }
 
   "Country.Spain.cities" should "be Poland's shape of page, grouped by province" in {
     // Major cities, towns and clusters of towns (see SpanishPagesSpec), under the
     // 52 provinces they used to be.
-    thePoint {
-      Country.Spain.cities should have size 240
-      Country.Spain.cityGroups should have size 52
-      Country.Spain.cities.map(_.slug) should contain allOf ("madrid", "barcelona", "valencia", "las-palmas-de-gran-canaria")
-      all(Country.Spain.cities.map(_.cinemas.size)) should be > 0
-      Country.Spain.cities.flatMap(_.cinemas).size shouldBe 597   // SensaCine's 595, less 6 closed and 1 feedless, + the 9 Ocine venues it does not list
-    }
+    Country.Spain.cities should have size 240
+    Country.Spain.cityGroups should have size 52
+    Country.Spain.cities.map(_.slug) should contain allOf ("madrid", "barcelona", "valencia", "las-palmas-de-gran-canaria")
+    all(Country.Spain.cities.map(_.cinemas.size)) should be > 0
+    Country.Spain.cities.flatMap(_.cinemas).size shouldBe 597   // SensaCine's 595, less 6 closed and 1 feedless, + the 9 Ocine venues it does not list
   }
 
   it should "own its slugs: Spain's Toledo is /es/toledo/ whatever the US has" in {
     // Toledo was `/toledo-castilla-la-mancha/` while the US held `/toledo/` in one global
     // namespace; that URL is published, so it 301s to the bare one.
-    thePoint {
-      Country.Spain.bySlug(CitySlug("toledo")).labels.nominative shouldBe "Toledo y alrededores"
-      Country.UnitedStates.bySlug(CitySlug("toledo")).country shouldBe Country.UnitedStates
-      Country.Spain.renamedSlugs.get(CitySlug("toledo-castilla-la-mancha")) shouldBe Some("toledo")
-    }
+    Country.Spain.bySlug(CitySlug("toledo")).labels.nominative shouldBe "Toledo y alrededores"
+    Country.UnitedStates.bySlug(CitySlug("toledo")).country shouldBe Country.UnitedStates
+    Country.Spain.renamedSlugs.get(CitySlug("toledo-castilla-la-mancha")) shouldBe Some("toledo")
   }
 
   "Spanish pages" should "carry their own time zone, so the Canaries are not on peninsular time" in {
@@ -406,12 +376,10 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // move a day boundary, so a Canary venue's late showing would otherwise fall on
     // the wrong day.
     def zoneOf(slug: String) = Country.Spain.bySlug(CitySlug(slug)).zoneId.getId
-    thePoint {
-      zoneOf("madrid")                 shouldBe "Europe/Madrid"
-      zoneOf("barcelona")              shouldBe "Europe/Madrid"
-      zoneOf("las-palmas-de-gran-canaria") shouldBe "Atlantic/Canary"
-      zoneOf("santa-cruz-de-tenerife") shouldBe "Atlantic/Canary"
-    }
+    zoneOf("madrid")                 shouldBe "Europe/Madrid"
+    zoneOf("barcelona")              shouldBe "Europe/Madrid"
+    zoneOf("las-palmas-de-gran-canaria") shouldBe "Atlantic/Canary"
+    zoneOf("santa-cruz-de-tenerife") shouldBe "Atlantic/Canary"
   }
 
   "US places" should "carry their own time zone rather than one national default" in {
@@ -422,15 +390,13 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // which is a different answer for a page on the far side of a boundary.
     def zoneOf(slug: String) =
       Country.UnitedStates.cities.find(_.slug.value == slug).get.zoneId.getId
-    thePoint {
-      zoneOf("los-angeles") shouldBe "America/Los_Angeles"
-      zoneOf("new-york")    shouldBe "America/New_York"
-      zoneOf("houston")     shouldBe "America/Chicago"
-      zoneOf("honolulu")    shouldBe "Pacific/Honolulu"
-      zoneOf("phoenix")     shouldBe "America/Phoenix"   // no DST, deliberately its own
-      zoneOf("knoxville")   shouldBe "America/New_York"  // Tennessee's is Central
-      zoneOf("el-paso")     shouldBe "America/Denver"    // Texas's is Central
-    }
+    zoneOf("los-angeles") shouldBe "America/Los_Angeles"
+    zoneOf("new-york")    shouldBe "America/New_York"
+    zoneOf("houston")     shouldBe "America/Chicago"
+    zoneOf("honolulu")    shouldBe "Pacific/Honolulu"
+    zoneOf("phoenix")     shouldBe "America/Phoenix"   // no DST, deliberately its own
+    zoneOf("knoxville")   shouldBe "America/New_York"  // Tennessee's is Central
+    zoneOf("el-paso")     shouldBe "America/Denver"    // Texas's is Central
   }
 
   "Every modelled cinema display name" should "be globally unique across all five countries" in {
@@ -442,9 +408,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // largest chance this repo has had to introduce such a collision.
     val names = City.all.flatMap(_.cinemas).map(_.displayName)
     val dupes = names.groupBy(identity).collect { case (n, xs) if xs.sizeIs > 1 => n }
-    thePoint {
-      dupes shouldBe empty
-    }
+    dupes shouldBe empty
   }
 
   // Four venues were DELISTED by Filmstarts: every scrape got HTTP 404 for
@@ -482,9 +446,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
   // clustering filed its CineStar under Frankfurt am Main, 450 km from the cinema.
   it should "list CineStar Frankfurt (Oder) under Frankfurt an der Oder, not Frankfurt am Main" in {
     val cinestar = Cinema.byDisplayName("CineStar Frankfurt (Oder)")
-    thePoint {
-      City.forCinema(cinestar).map(_.slug) shouldBe Some("frankfurt-an-der-oder")
-    }
+    City.forCinema(cinestar).map(_.slug) shouldBe Some("frankfurt-an-der-oder")
   }
 
   // data/<country>/retired.json is the one list of venues a country has retired
@@ -500,12 +462,10 @@ class CountrySpec extends AnyFlatSpec with Matchers {
       "germany" -> GermanRoster.theaterIdByCinema.values.map(_.value).toSet,
       "spain"   -> SpanishRoster.theaterIdByCinema.values.map(_.value).toSet,
       "us"      -> UsRoster.flicksSlugByCinema.values.map(_.value).toSet)
-    thePoint {
-      forAll(retired) { case (country, rostered) =>
-        val listed = retiredIds(country)
-        listed should not be empty
-        rostered intersect listed shouldBe empty
-      }
+    forAll(retired) { case (country, rostered) =>
+      val listed = retiredIds(country)
+      listed should not be empty
+      rostered intersect listed shouldBe empty
     }
   }
 
@@ -517,108 +477,90 @@ class CountrySpec extends AnyFlatSpec with Matchers {
       Json.parse(source.mkString).as[JsObject]
     }
     val rostered = GermanRoster.venueKeyByCinema.values.toSet
-    thePoint {
-      Seq("A2708" -> "kinoheld:1372", "A0119" -> "A2912").foreach { case (gone, twin) =>
-        withClue(s"$gone: ") {
-          (retired \ gone \ "reason").as[String] shouldBe "duplicate"
-          rostered should contain (twin)
-        }
+    Seq("A2708" -> "kinoheld:1372", "A0119" -> "A2912").foreach { case (gone, twin) =>
+      withClue(s"$gone: ") {
+        (retired \ gone \ "reason").as[String] shouldBe "duplicate"
+        rostered should contain (twin)
       }
     }
   }
 
   it should "keep a closed venue's successor when the retired one moved" in {
     // Yelmo left Vialia Albacete (retired) for Imaginalia, which stays.
-    thePoint {
-      Country.Spain.cities.flatMap(_.cinemas).map(_.displayName) should contain ("Yelmo Cines Imaginalia")
-    }
+    Country.Spain.cities.flatMap(_.cinemas).map(_.displayName) should contain ("Yelmo Cines Imaginalia")
   }
 
   "Country.Poland" should "keep the original kinowo database and Filmweb enabled" in {
-    thePoint {
-      Country.default shouldBe Country.Poland
-      // Renaming this to kinowo_pl would orphan the live prod database.
-      Country.Poland.mongoDb shouldBe "kinowo"
-      Country.Poland.filmwebEnabled shouldBe true
-      Country.Poland.language.toLanguageTag shouldBe "pl-PL"
-      Country.Poland.brandName shouldBe "Kinowo"   // the brand keeps its Polish name at home
-    }
+    Country.default shouldBe Country.Poland
+    // Renaming this to kinowo_pl would orphan the live prod database.
+    Country.Poland.mongoDb shouldBe "kinowo"
+    Country.Poland.filmwebEnabled shouldBe true
+    Country.Poland.language.toLanguageTag shouldBe "pl-PL"
+    Country.Poland.brandName shouldBe "Kinowo"   // the brand keeps its Polish name at home
   }
 
   "Every city of every country" should "list at least one cinema — a city whose last one retired is removed, its slug redirected" in {
-    thePoint {
-      forAll(Country.all) { country =>
-        country.cities.filter(_.cinemas.isEmpty).map(_.slug) shouldBe empty
-      }
+    forAll(Country.all) { country =>
+      country.cities.filter(_.cinemas.isEmpty).map(_.slug) shouldBe empty
     }
   }
 
   "Every country" should "map to a distinct database (no two share one db)" in {
     val dbs = Country.all.map(_.mongoDb)
-    thePoint {
-      dbs.distinct.size shouldBe dbs.size
-    }
+    dbs.distinct.size shouldBe dbs.size
   }
 
   "Country.Poland.cities" should "be exactly today's Polish city list; City.all is the union across countries" in {
-    thePoint {
-      Country.Poland.cities shouldBe City.polishCities
-      // City.all is the concatenation of every country's list (PL + UK + DE + US + ES).
-      City.all should contain theSameElementsAs
-        (City.polishCities ++ City.ukCities ++ City.germanCities ++ City.usCities ++ City.spanishCities)
-      Country.all.flatMap(_.cities) should contain theSameElementsAs City.all
-    }
+    Country.Poland.cities shouldBe City.polishCities
+    // City.all is the concatenation of every country's list (PL + UK + DE + US + ES).
+    City.all should contain theSameElementsAs
+      (City.polishCities ++ City.ukCities ++ City.germanCities ++ City.usCities ++ City.spanishCities)
+    Country.all.flatMap(_.cities) should contain theSameElementsAs City.all
   }
 
   "Country.of and City.country" should "reverse-map each city back to its own country" in {
-    thePoint {
-      Country.of(Poznan) shouldBe Country.Poland
-      Warszawa.country shouldBe Country.Poland
-      London.country shouldBe Country.UnitedKingdom
-      Country.Germany.bySlug(CitySlug("berlin")).country shouldBe Country.Germany
-      Country.UnitedStates.bySlug(CitySlug("los-angeles")).country shouldBe Country.UnitedStates
-      Country.Spain.bySlug(CitySlug("barcelona")).country shouldBe Country.Spain
-      // Every city belongs to exactly the country whose list contains it.
-      City.all.foreach(c => Country.of(c).cities should contain(c))
-    }
+    Country.of(Poznan) shouldBe Country.Poland
+    Warszawa.country shouldBe Country.Poland
+    London.country shouldBe Country.UnitedKingdom
+    Country.Germany.bySlug(CitySlug("berlin")).country shouldBe Country.Germany
+    Country.UnitedStates.bySlug(CitySlug("los-angeles")).country shouldBe Country.UnitedStates
+    Country.Spain.bySlug(CitySlug("barcelona")).country shouldBe Country.Spain
+    // Every city belongs to exactly the country whose list contains it.
+    City.all.foreach(c => Country.of(c).cities should contain(c))
   }
 
   "A country's scoped views" should "scope to that country's own cities, a strict subset of the global views" in {
-    thePoint {
-      Country.Poland.bySlug.get(CitySlug("poznan")) shouldBe Some(Poznan)
-      Country.Poland.bySlug.get(CitySlug("sopot")) shouldBe None
-      Country.Poland.bySlug.get(CitySlug("london")) shouldBe None            // London is a UK city
-      Country.UnitedKingdom.bySlug.get(CitySlug("london")) shouldBe Some(London)
-      Country.Poland.allSorted.toSet shouldBe City.polishCities.toSet
-      Country.UnitedKingdom.allSorted.toSet shouldBe City.ukCities.toSet         // the full UK roster
-      Country.UnitedKingdom.allSorted.head.labels.nominative shouldBe "Aberdeen"   // English collation A→Z
-      Country.UnitedKingdom.allSorted.last.labels.nominative shouldBe "York"
-      Country.Poland.allJson should include("poznan")
-      Country.Poland.allJson should not include "london"
-    }
+    Country.Poland.bySlug.get(CitySlug("poznan")) shouldBe Some(Poznan)
+    Country.Poland.bySlug.get(CitySlug("sopot")) shouldBe None
+    Country.Poland.bySlug.get(CitySlug("london")) shouldBe None            // London is a UK city
+    Country.UnitedKingdom.bySlug.get(CitySlug("london")) shouldBe Some(London)
+    Country.Poland.allSorted.toSet shouldBe City.polishCities.toSet
+    Country.UnitedKingdom.allSorted.toSet shouldBe City.ukCities.toSet         // the full UK roster
+    Country.UnitedKingdom.allSorted.head.labels.nominative shouldBe "Aberdeen"   // English collation A→Z
+    Country.UnitedKingdom.allSorted.last.labels.nominative shouldBe "York"
+    Country.Poland.allJson should include("poznan")
+    Country.Poland.allJson should not include "london"
   }
 
   "A bare slug" should "go to its old owner, else the one country that has it, else the first in country order" in {
     def owner(slug: String) = Country.bareSlugTarget(CitySlug(slug)).map(t => t.country.code -> t.tableChangedAnswer)
     // 1. The old owner, though the UK has a York page now and comes first: the table
     //    changed the answer.
-    thePoint {
-      owner("york") shouldBe Some("us" -> true)
-      owner("boston") shouldBe Some("us" -> true)
-      // The UK's retired county pages were live UK slugs (the US's Somerset, Kentucky
-      // and Kent, Washington had qualified slugs then) — the UK either way.
-      owner("somerset") shouldBe Some("uk" -> false)
-      owner("kent") shouldBe Some("uk" -> false)
-      owner("poznan") shouldBe Some("pl" -> false)
-      // 2. New on this branch, one country: Harrogate is a UK page and nothing else's.
-      LegacySlugOwners.owners.get("harrogate") shouldBe None
-      owner("harrogate") shouldBe Some("uk" -> false)
-      // 3. New, several: Leeds is a UK page and a US one — the first in country order.
-      LegacySlugOwners.owners.get("leeds") shouldBe None
-      Country.UnitedStates.resolve(CitySlug("leeds")) should not be empty
-      owner("leeds") shouldBe Some("uk" -> false)
-      owner("atlantis") shouldBe None
-    }
+    owner("york") shouldBe Some("us" -> true)
+    owner("boston") shouldBe Some("us" -> true)
+    // The UK's retired county pages were live UK slugs (the US's Somerset, Kentucky
+    // and Kent, Washington had qualified slugs then) — the UK either way.
+    owner("somerset") shouldBe Some("uk" -> false)
+    owner("kent") shouldBe Some("uk" -> false)
+    owner("poznan") shouldBe Some("pl" -> false)
+    // 2. New on this branch, one country: Harrogate is a UK page and nothing else's.
+    LegacySlugOwners.owners.get("harrogate") shouldBe None
+    owner("harrogate") shouldBe Some("uk" -> false)
+    // 3. New, several: Leeds is a UK page and a US one — the first in country order.
+    LegacySlugOwners.owners.get("leeds") shouldBe None
+    Country.UnitedStates.resolve(CitySlug("leeds")) should not be empty
+    owner("leeds") shouldBe Some("uk" -> false)
+    owner("atlantis") shouldBe None
   }
 
   it should "only ever be sent by the old-owner table to a country that still answers to it" in {
@@ -637,23 +579,21 @@ class CountrySpec extends AnyFlatSpec with Matchers {
 
   "Country.switchable" should "list every deployed country (webUrl defined), Poland first" in {
     // The navbar country <select> iterates this, in this order.
-    thePoint {
-      Country.switchable shouldBe
-        Seq(Country.Poland, Country.UnitedKingdom, Country.Germany, Country.UnitedStates, Country.Spain)
-      Country.Poland.webUrl shouldBe Some("https://kinowo.net")
-      Country.UnitedKingdom.webUrl shouldBe Some("https://showtimes.cc/uk")
-      Country.Germany.webUrl shouldBe Some("https://showtimes.cc/de")
-      Country.UnitedStates.webUrl shouldBe Some("https://showtimes.cc/us")
-      Country.Spain.webUrl shouldBe Some("https://showtimes.cc/es")
-      // Being switchable is the ONE flag that adds a country to the navbar
-      // <select>, the debug ?country= switcher and the /api/catalog mobile
-      // endpoint — all three iterate this, so nothing else enumerates them.
-      Country.switchable should contain (Country.UnitedStates)
-      // Every switchable country carries a host (no trailing slash) and a label.
-      Country.switchable.foreach { c =>
-        c.webUrl.get should (startWith("https://") and not endWith "/")
-        c.displayName should not be empty
-      }
+    Country.switchable shouldBe
+      Seq(Country.Poland, Country.UnitedKingdom, Country.Germany, Country.UnitedStates, Country.Spain)
+    Country.Poland.webUrl shouldBe Some("https://kinowo.net")
+    Country.UnitedKingdom.webUrl shouldBe Some("https://showtimes.cc/uk")
+    Country.Germany.webUrl shouldBe Some("https://showtimes.cc/de")
+    Country.UnitedStates.webUrl shouldBe Some("https://showtimes.cc/us")
+    Country.Spain.webUrl shouldBe Some("https://showtimes.cc/es")
+    // Being switchable is the ONE flag that adds a country to the navbar
+    // <select>, the debug ?country= switcher and the /api/catalog mobile
+    // endpoint — all three iterate this, so nothing else enumerates them.
+    Country.switchable should contain (Country.UnitedStates)
+    // Every switchable country carries a host (no trailing slash) and a label.
+    Country.switchable.foreach { c =>
+      c.webUrl.get should (startWith("https://") and not endWith "/")
+      c.displayName should not be empty
     }
   }
 
@@ -661,39 +601,33 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // The `/` landing card and the default og:image are built from these, so a
     // UK deployment previews off uk.showtimes.cc with an English montage
     // (og-home-uk.jpg) instead of Poland's kinowo.net / og-home.jpg.
-    thePoint {
-      Country.Poland.ogOrigin shouldBe "https://kinowo.net"
-      Country.Poland.homeOgImage shouldBe "og-home.jpg"                    // the default keeps the unsuffixed asset
-      Country.UnitedKingdom.ogOrigin shouldBe "https://showtimes.cc/uk"
-      Country.UnitedKingdom.homeOgImage shouldBe "og-home-uk.jpg"
-      // Germany previews off its own base, with a per-code montage name.
-      Country.Germany.ogOrigin shouldBe "https://showtimes.cc/de"
-      Country.Germany.homeOgImage shouldBe "og-home-de.jpg"
-    }
+    Country.Poland.ogOrigin shouldBe "https://kinowo.net"
+    Country.Poland.homeOgImage shouldBe "og-home.jpg"                    // the default keeps the unsuffixed asset
+    Country.UnitedKingdom.ogOrigin shouldBe "https://showtimes.cc/uk"
+    Country.UnitedKingdom.homeOgImage shouldBe "og-home-uk.jpg"
+    // Germany previews off its own base, with a per-code montage name.
+    Country.Germany.ogOrigin shouldBe "https://showtimes.cc/de"
+    Country.Germany.homeOgImage shouldBe "og-home-de.jpg"
   }
 
   "Country.shareHost" should "be the bare domain each country's share cards are stamped with" in {
     // Drawn into every Open Graph PNG. It used to be the literal "kinowo.fly.dev"
     // in the renderer, so UK and German cards advertised the Polish host.
-    thePoint {
-      Country.Poland.shareHost shouldBe "kinowo.net"
-      Country.UnitedKingdom.shareHost shouldBe "showtimes.cc/uk"
-      Country.Germany.shareHost shouldBe "showtimes.cc/de"
-      Country.all.foreach(c => c.shareHost should not startWith "http")
-    }
+    Country.Poland.shareHost shouldBe "kinowo.net"
+    Country.UnitedKingdom.shareHost shouldBe "showtimes.cc/uk"
+    Country.Germany.shareHost shouldBe "showtimes.cc/de"
+    Country.all.foreach(c => c.shareHost should not startWith "http")
   }
 
   "DeploymentOrigins.isApexHost" should "recognise the brand domain, in every spelling, and nothing else" in {
-    thePoint {
-      DeploymentOrigins.isApexHost("showtimes.cc") shouldBe true
-      DeploymentOrigins.isApexHost("www.showtimes.cc") shouldBe true
-      DeploymentOrigins.isApexHost("SHOWTIMES.CC") shouldBe true
-      DeploymentOrigins.isApexHost("showtimes.cc:9000") shouldBe true
-      DeploymentOrigins.isApexHost("kinowo.net") shouldBe false
-      DeploymentOrigins.isApexHost("localhost") shouldBe false
-      // A lookalike domain that merely ENDS with the apex must not match.
-      DeploymentOrigins.isApexHost("notshowtimes.cc") shouldBe false
-    }
+    DeploymentOrigins.isApexHost("showtimes.cc") shouldBe true
+    DeploymentOrigins.isApexHost("www.showtimes.cc") shouldBe true
+    DeploymentOrigins.isApexHost("SHOWTIMES.CC") shouldBe true
+    DeploymentOrigins.isApexHost("showtimes.cc:9000") shouldBe true
+    DeploymentOrigins.isApexHost("kinowo.net") shouldBe false
+    DeploymentOrigins.isApexHost("localhost") shouldBe false
+    // A lookalike domain that merely ENDS with the apex must not match.
+    DeploymentOrigins.isApexHost("notshowtimes.cc") shouldBe false
   }
 
   "Country.servesApex" should "be answered only by the deployment mounted at the root" in {
@@ -702,44 +636,40 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // "front door". Only the country mounted at `/` has a `/` that isn't
     // already a country's landing — matching on the UK deployment would replace
     // its homepage with a country picker.
-    thePoint {
-      Country.Poland.servesApex("showtimes.cc") shouldBe true
-      Country.Poland.servesApex("www.showtimes.cc") shouldBe true
-      Country.Poland.servesApex("showtimes.cc:9000") shouldBe true
-      Country.UnitedKingdom.servesApex("showtimes.cc") shouldBe false
-      Country.Germany.servesApex("showtimes.cc") shouldBe false
-      Country.UnitedStates.servesApex("showtimes.cc") shouldBe false
-      Country.Spain.servesApex("showtimes.cc") shouldBe false
-      // A country's own domain is never the front door either.
-      Country.Poland.servesApex("kinowo.net") shouldBe false
-    }
+    Country.Poland.servesApex("showtimes.cc") shouldBe true
+    Country.Poland.servesApex("www.showtimes.cc") shouldBe true
+    Country.Poland.servesApex("showtimes.cc:9000") shouldBe true
+    Country.UnitedKingdom.servesApex("showtimes.cc") shouldBe false
+    Country.Germany.servesApex("showtimes.cc") shouldBe false
+    Country.UnitedStates.servesApex("showtimes.cc") shouldBe false
+    Country.Spain.servesApex("showtimes.cc") shouldBe false
+    // A country's own domain is never the front door either.
+    Country.Poland.servesApex("kinowo.net") shouldBe false
   }
 
   "A country's mount point" should "be the root for the country that owns its domain and a code segment for the rest" in {
     // ONE setting drives Play's `play.http.context`, the session/flash cookie
     // paths and every reverse route; the deployments differ only here.
-    thePoint {
-      Country.Poland.pathPrefix shouldBe ""
-      Country.Poland.mountPath shouldBe "/"
-      Country.UnitedKingdom.pathPrefix shouldBe "/uk"
-      Country.UnitedKingdom.mountPath shouldBe "/uk/"
-      Country.Germany.mountPath shouldBe "/de/"
-      Country.UnitedStates.mountPath shouldBe "/us/"
-      Country.Spain.mountPath shouldBe "/es/"
-      // The origin is the bare host — the prefix is the only thing that differs
-      // between the four Showtimes countries.
-      Country.UnitedKingdom.webOrigin shouldBe Some("https://showtimes.cc")
-      Country.Germany.webOrigin shouldBe Some("https://showtimes.cc")
-      Country.UnitedStates.webOrigin shouldBe Some("https://showtimes.cc")
-      Country.Spain.webOrigin shouldBe Some("https://showtimes.cc")
-      Country.Poland.webOrigin shouldBe Some("https://kinowo.net")
-      // Every mount point is absolute and slash-terminated: Play rejects a
-      // context that does not start with "/", and the trailing slash is what
-      // keeps the landing at `/uk/` rather than `/uk`.
-      Country.all.foreach { c =>
-        c.mountPath should (startWith("/") and endWith("/"))
-        c.pathPrefix should not endWith "/"
-      }
+    Country.Poland.pathPrefix shouldBe ""
+    Country.Poland.mountPath shouldBe "/"
+    Country.UnitedKingdom.pathPrefix shouldBe "/uk"
+    Country.UnitedKingdom.mountPath shouldBe "/uk/"
+    Country.Germany.mountPath shouldBe "/de/"
+    Country.UnitedStates.mountPath shouldBe "/us/"
+    Country.Spain.mountPath shouldBe "/es/"
+    // The origin is the bare host — the prefix is the only thing that differs
+    // between the four Showtimes countries.
+    Country.UnitedKingdom.webOrigin shouldBe Some("https://showtimes.cc")
+    Country.Germany.webOrigin shouldBe Some("https://showtimes.cc")
+    Country.UnitedStates.webOrigin shouldBe Some("https://showtimes.cc")
+    Country.Spain.webOrigin shouldBe Some("https://showtimes.cc")
+    Country.Poland.webOrigin shouldBe Some("https://kinowo.net")
+    // Every mount point is absolute and slash-terminated: Play rejects a
+    // context that does not start with "/", and the trailing slash is what
+    // keeps the landing at `/uk/` rather than `/uk`.
+    Country.all.foreach { c =>
+      c.mountPath should (startWith("/") and endWith("/"))
+      c.pathPrefix should not endWith "/"
     }
   }
 }

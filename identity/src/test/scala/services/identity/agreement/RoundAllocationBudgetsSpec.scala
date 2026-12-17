@@ -146,9 +146,7 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
     it should "fail its budget when the same work allocates twice as much" in {
       val doubled = AllocationMeter.medianFrom()((scenario.prepare(), scenario.prepare())) { case (one, other) => one(); other() }
       info(s"doubled: ${scenario.budget.render(doubled)}")
-      thePoint {
-        a[TestFailedException] should be thrownBy scenario.budget.check(doubled, report = PerformanceBudget.Report(spare))
-      }
+      a[TestFailedException] should be thrownBy scenario.budget.check(doubled, report = PerformanceBudget.Report(spare))
     }
   }
 
@@ -172,10 +170,8 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
   }
 
   "every scenario" should "name the key shapes it holds, each of one scenario at least" in {
-    thePoint {
-      scenarios.map(_.name).toSet shouldBe Covers.keySet
-      Covers.values.flatten.toSeq.distinct should not be empty
-    }
+    scenarios.map(_.name).toSet shouldBe Covers.keySet
+    Covers.values.flatten.toSeq.distinct should not be empty
   }
 }
 

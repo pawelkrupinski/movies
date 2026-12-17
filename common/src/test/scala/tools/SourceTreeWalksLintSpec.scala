@@ -112,56 +112,44 @@ class SourceTreeWalksLintSpec extends AnyFlatSpec with Matchers {
 
   // every shape a review round found the literal-spotting miss, planted
   "the lint" should "refuse a module's tree passed in a variable" in {
-    thePoint {
-      rulesOf("""val dir = Paths.get(module, "src", if (it) "it" else "test")""") shouldBe Seq(Rule.TreeFromParts)
-      rulesOf("""modules.filter(module => Paths.get(module.getName, "src", "main").toFile.isDirectory)""") shouldBe Seq(Rule.TreeFromParts)
-      rulesOf("""modules.map(module => s"$module/src/main")""") shouldBe Seq(Rule.UndeclaredTree)
-    }
+    rulesOf("""val dir = Paths.get(module, "src", if (it) "it" else "test")""") shouldBe Seq(Rule.TreeFromParts)
+    rulesOf("""modules.filter(module => Paths.get(module.getName, "src", "main").toFile.isDirectory)""") shouldBe Seq(Rule.TreeFromParts)
+    rulesOf("""modules.map(module => s"$module/src/main")""") shouldBe Seq(Rule.UndeclaredTree)
   }
 
   it should "refuse a tree resolved, or listed from the root, in parts" in {
-    thePoint {
-      rulesOf("""Files.walk(Path.of("x").resolve("src"))""") shouldBe Seq(Rule.TreeFromParts)
-      rulesOf("""Files.list(Path.of(".")).map(_.resolve("src/main"))""") shouldBe Seq(Rule.TreeFromParts)
-      rulesOf("""Files.walk(Path.of(".", "identity", "src"))""") shouldBe Seq(Rule.TreeFromParts)
-      rulesOf("""Files.walk(Paths.get(module + "/src/test"))""") shouldBe Seq(Rule.TreeFromParts)
-    }
+    rulesOf("""Files.walk(Path.of("x").resolve("src"))""") shouldBe Seq(Rule.TreeFromParts)
+    rulesOf("""Files.list(Path.of(".")).map(_.resolve("src/main"))""") shouldBe Seq(Rule.TreeFromParts)
+    rulesOf("""Files.walk(Path.of(".", "identity", "src"))""") shouldBe Seq(Rule.TreeFromParts)
+    rulesOf("""Files.walk(Paths.get(module + "/src/test"))""") shouldBe Seq(Rule.TreeFromParts)
   }
 
   it should "refuse a File, with or without new, over a source tree" in {
-    thePoint {
-      rulesOf("""val src = File("identity", "src/main")""") shouldBe Seq(Rule.TreeFromParts)
-      rulesOf("""val src = new java.io.File("identity/src/main/scala")""") shouldBe Seq(Rule.UndeclaredTree)
-      rulesOf("""val src = File("identity/src/main/scala")""") shouldBe Seq(Rule.UndeclaredTree)
-    }
+    rulesOf("""val src = File("identity", "src/main")""") shouldBe Seq(Rule.TreeFromParts)
+    rulesOf("""val src = new java.io.File("identity/src/main/scala")""") shouldBe Seq(Rule.UndeclaredTree)
+    rulesOf("""val src = File("identity/src/main/scala")""") shouldBe Seq(Rule.UndeclaredTree)
   }
 
   it should "refuse a tree held in a value, a glob, and a file path built by interpolation" in {
-    thePoint {
-      rulesOf("""private val Roots = Seq("common/src/main", "worker/src/fixtures")""") shouldBe Seq(Rule.UndeclaredTree, Rule.UndeclaredTree)
-      rulesOf("""val all = "*/src/*/scala";""") shouldBe Seq(Rule.UndeclaredTree)
-      rulesOf("""val one = s"identity/src/main/scala/services/identity/$name.scala";""") shouldBe Seq(Rule.InterpolatedPath)
-    }
+    rulesOf("""private val Roots = Seq("common/src/main", "worker/src/fixtures")""") shouldBe Seq(Rule.UndeclaredTree, Rule.UndeclaredTree)
+    rulesOf("""val all = "*/src/*/scala";""") shouldBe Seq(Rule.UndeclaredTree)
+    rulesOf("""val one = s"identity/src/main/scala/services/identity/$name.scala";""") shouldBe Seq(Rule.InterpolatedPath)
   }
 
   it should "refuse a declaration by value, and a renamed one" in {
-    thePoint {
-      rulesOf("""SourceTrees(roots*)""") shouldBe Seq(Rule.DeclaredByValue)
-      rulesOf("""SourceTrees(s"$module/src/main")""") shouldBe Seq(Rule.DeclaredByValue)
-      rulesOf("""import testsupport.{SourceTrees => Trees}""") shouldBe Seq(Rule.RenamedDeclaration)
-    }
+    rulesOf("""SourceTrees(roots*)""") shouldBe Seq(Rule.DeclaredByValue)
+    rulesOf("""SourceTrees(s"$module/src/main")""") shouldBe Seq(Rule.DeclaredByValue)
+    rulesOf("""import testsupport.{SourceTrees => Trees}""") shouldBe Seq(Rule.RenamedDeclaration)
   }
 
   it should "pass a declaration, a whole file path, and text that is no path" in {
-    thePoint {
-      rulesOf("""val Main = SourceTrees("worker/src/main", "*/src/*/scala")""") shouldBe empty
-      rulesOf("""SourceTrees.apply("worker/src/test")""") shouldBe empty
-      rulesOf("""Files.readString(Path.of("worker/src/main/scala/services/corpus/MovieService.scala"))""") shouldBe empty
-      rulesOf("""element.attr("src") shouldBe "/poster.jpg";""") shouldBe empty
-      rulesOf("""fail("belongs in an it tree (or web/src/page)")""") shouldBe empty
-      rulesOf("""// Paths.get(module, "src")""") shouldBe empty
-      rulesOf("val snippet = \"\"\"Paths.get(module, \"src\")\"\"\"; ") shouldBe empty
-    }
+    rulesOf("""val Main = SourceTrees("worker/src/main", "*/src/*/scala")""") shouldBe empty
+    rulesOf("""SourceTrees.apply("worker/src/test")""") shouldBe empty
+    rulesOf("""Files.readString(Path.of("worker/src/main/scala/services/corpus/MovieService.scala"))""") shouldBe empty
+    rulesOf("""element.attr("src") shouldBe "/poster.jpg";""") shouldBe empty
+    rulesOf("""fail("belongs in an it tree (or web/src/page)")""") shouldBe empty
+    rulesOf("""// Paths.get(module, "src")""") shouldBe empty
+    rulesOf("val snippet = \"\"\"Paths.get(module, \"src\")\"\"\"; ") shouldBe empty
   }
 
   // the mutation proof: each rule catches a shape no other rule does, so dropping any one lets a walk through
@@ -172,12 +160,10 @@ class SourceTreeWalksLintSpec extends AnyFlatSpec with Matchers {
       Rule.InterpolatedPath   -> """val one = s"$module/src/main/A.scala";""",
       Rule.DeclaredByValue    -> """SourceTrees(roots*)""",
       Rule.RenamedDeclaration -> """import testsupport.{SourceTrees => Trees}""")
-    thePoint {
-      planted.keySet shouldBe Rule.values.toSet
-      planted.foreach { case (rule, shape) =>
-        withClue(s"$rule: ")(rulesOf(shape) shouldBe Seq(rule))
-        withClue(s"without $rule: ")(rulesOf(shape, Rule.values.toSet - rule) shouldBe empty)
-      }
+    planted.keySet shouldBe Rule.values.toSet
+    planted.foreach { case (rule, shape) =>
+      withClue(s"$rule: ")(rulesOf(shape) shouldBe Seq(rule))
+      withClue(s"without $rule: ")(rulesOf(shape, Rule.values.toSet - rule) shouldBe empty)
     }
   }
 
@@ -199,10 +185,8 @@ class SourceTreeWalksLintSpec extends AnyFlatSpec with Matchers {
   }
 
   "the allowlist" should "hold only literals the lint still finds, each with its why" in {
-    thePoint {
-      Allowed.foreach { case (_, why) => why.trim should not be empty }
-      (Allowed.keySet -- found.map { case (file, offense) => file -> offense.literal }.toSet) shouldBe empty
-    }
+    Allowed.foreach { case (_, why) => why.trim should not be empty }
+    (Allowed.keySet -- found.map { case (file, offense) => file -> offense.literal }.toSet) shouldBe empty
   }
 
   // the repository's own sources, as the build scans them (TestImpact: every module's `src/`)
@@ -213,19 +197,17 @@ class SourceTreeWalksLintSpec extends AnyFlatSpec with Matchers {
 
   // review rounds 5-8: each found a walker the literal-spotting missed (a module in a variable, `.resolve("src")`, ...)
   "a change in a module" should "select every source declaring a tree that holds it" in {
-    thePoint {
-      readersOf("common/src/main/scala/clients/TmdbJson.scala") should contain allOf (
-        "common/src/test/scala/testsupport/ModuleSources.scala", "worker/src/test/scala/tools/ScalaSourceScan.scala")
-      readersOf("scrapers/src/main/scala/services/cinemas/pl/HeliosClient.scala") should contain allOf (
-        "worker/src/test/scala/tools/ScalaSourceScan.scala", "scrapers/src/test/scala/services/cinemas/NoWallClockInClientsSpec.scala",
-        "worker/src/test/scala/tools/ListingCompletenessSpec.scala", "common/src/test/scala/testsupport/ModuleSources.scala")
-      readersOf("worker/src/main/scala/services/corpus/MovieService.scala") should contain (
-        "worker/src/test/scala/services/evidence/ListingConstraintsRoutingSpec.scala")
-      readersOf("identity/src/main/scala/services/identity/Authority.scala") should contain (
-        "identity/src/test/scala/services/identity/ProvenanceSpec.scala")
-      readersOf("repochecks/src/test/scala/deploy/RepoFileSpec.scala") should contain (
-        "repochecks/src/test/scala/deploy/StressAndEmulatorScheduleSpec.scala")
-    }
+    readersOf("common/src/main/scala/clients/TmdbJson.scala") should contain allOf (
+      "common/src/test/scala/testsupport/ModuleSources.scala", "worker/src/test/scala/tools/ScalaSourceScan.scala")
+    readersOf("scrapers/src/main/scala/services/cinemas/pl/HeliosClient.scala") should contain allOf (
+      "worker/src/test/scala/tools/ScalaSourceScan.scala", "scrapers/src/test/scala/services/cinemas/NoWallClockInClientsSpec.scala",
+      "worker/src/test/scala/tools/ListingCompletenessSpec.scala", "common/src/test/scala/testsupport/ModuleSources.scala")
+    readersOf("worker/src/main/scala/services/corpus/MovieService.scala") should contain (
+      "worker/src/test/scala/services/evidence/ListingConstraintsRoutingSpec.scala")
+    readersOf("identity/src/main/scala/services/identity/Authority.scala") should contain (
+      "identity/src/test/scala/services/identity/ProvenanceSpec.scala")
+    readersOf("repochecks/src/test/scala/deploy/RepoFileSpec.scala") should contain (
+      "repochecks/src/test/scala/deploy/StressAndEmulatorScheduleSpec.scala")
   }
 
   it should "select every declarer in the repository, for a file under each tree it declares" in {

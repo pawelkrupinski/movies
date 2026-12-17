@@ -52,10 +52,8 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers with LalkaPoster {
     val listing = lalka()
     val decided = stage(postersNaming1001(PosterHash(0L)))
       .apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head
-    thePoint {
-      (decided.film, decided.basis) shouldBe ((Some(1001), ResolverDecision.Basis.Poster))
-      decided.explanation.last should include ("matches 'Lalka' (2026) (3 bits)")
-    }
+    (decided.film, decided.basis) shouldBe ((Some(1001), ResolverDecision.Basis.Poster))
+    decided.explanation.last should include ("matches 'Lalka' (2026) (3 bits)")
   }
 
   // the no-drift principle (docs/design/identity-no-drift.md): a cluster's candidates are a cache of the TMDB searches
@@ -94,10 +92,8 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers with LalkaPoster {
     val listing = lalka()
     def decidedWith(films: Map[Int, Seq[PosterHash]]) =
       stage(new HeldPosters(Map(venuePoster -> Some(shown)), films)).apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film
-    thePoint {
-      decidedWith(Map(1001 -> Seq(near(2)), 1002 -> Seq(near(4)))) shouldBe None
-      decidedWith(Map(1001 -> Seq(near(6)), 1002 -> Seq(PosterHash(-1L)))) shouldBe None
-    }
+    decidedWith(Map(1001 -> Seq(near(2)), 1002 -> Seq(near(4)))) shouldBe None
+    decidedWith(Map(1001 -> Seq(near(6)), 1002 -> Seq(PosterHash(-1L)))) shouldBe None
   }
 
   it should "speak for no film of a stage relay's listing, nor where the venue shows none" in {
@@ -128,15 +124,11 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers with LalkaPoster {
 
   it should "read a poster the venue re-cut, though the model hands over the same decision" in {
     // one decision object: the listings are equal, the poster outside their equality
-    thePoint {
-      filmReadAfterRecut(republished = now => Some(Seq(now.key))) shouldBe Some(1001)
-    }
+    filmReadAfterRecut(republished = now => Some(Seq(now.key))) shouldBe Some(1001)
   }
 
   it should "read every cluster's listings again when the caller cannot tell what was re-published" in {
-    thePoint {
-      filmReadAfterRecut(republished = _ => None) shouldBe Some(1001)
-    }
+    filmReadAfterRecut(republished = _ => None) shouldBe Some(1001)
   }
 
   it should "ask a search TMDB had no answer to again only once something was filed, not on every pass" in {
@@ -198,11 +190,9 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers with LalkaPoster {
   it should "name the posters of the films its own searches find once its venue poster is hashed, and none once they are" in {
     def postersAsked(posters: PosterAnswers) = stage(posters).questionsOf(lalka()).collect { case Question.Poster(q) => q }
     val hashed = Map(venuePoster -> Some(shown))
-    thePoint {
-      postersAsked(new HeldPosters(hashed, Map.empty)) shouldBe Set(PosterQuestion.Film(TmdbId(1001)), PosterQuestion.Film(TmdbId(1002)))
-      postersAsked(new HeldPosters(hashed, Map(1001 -> Seq(near(3))))) shouldBe Set(PosterQuestion.Film(TmdbId(1002)))
-      postersAsked(new HeldPosters(hashed, Map(1001 -> Seq(near(3)), 1002 -> Nil))) shouldBe empty
-    }
+    postersAsked(new HeldPosters(hashed, Map.empty)) shouldBe Set(PosterQuestion.Film(TmdbId(1001)), PosterQuestion.Film(TmdbId(1002)))
+    postersAsked(new HeldPosters(hashed, Map(1001 -> Seq(near(3))))) shouldBe Set(PosterQuestion.Film(TmdbId(1002)))
+    postersAsked(new HeldPosters(hashed, Map(1001 -> Seq(near(3)), 1002 -> Nil))) shouldBe empty
   }
 
   /** The families take Has's 1968 film; the venue's poster is the 2026 film's. */
@@ -279,10 +269,8 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers with LalkaPoster {
     }
     val two = ModelResolution.of(Seq(muza, multikino).map(l => ResolverDecision(Seq(l.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())*)
     val decided = stage(counting).apply(two, Map(muza.key -> muza, multikino.key -> multikino).get, version = 1).decisions
-    thePoint {
-      decided.map(_.film) shouldBe Seq(Some(1001), Some(1001))
-      reads.groupBy(identity).collect { case (read, times) if times.size > 1 => read -> times.size } shouldBe empty
-    }
+    decided.map(_.film) shouldBe Seq(Some(1001), Some(1001))
+    reads.groupBy(identity).collect { case (read, times) if times.size > 1 => read -> times.size } shouldBe empty
   }
   // a renewal of thousands at once (young films weekly, a cap raised: ~8.7k films over the five countries) leaves posters
   // to hash again, each read meanwhile and nothing waiting on them: asked a few at a time as the corrections' posters are
@@ -290,9 +278,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers with LalkaPoster {
     val listing = lalka()
     val films   = Seq(1001, 1002).map(id => PosterQuestion.Film(TmdbId(id)))
     val renewing = PinnedStage(silent, table, new InMemoryAgreementVerdicts, tmdb = Some(table), correctionPostersAtOnce = 1, posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))), stale = films.toSet), attempted = { case Question.Poster(_) => true; case _ => false })
-    thePoint {
-      renewing.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe Some(1001)
-      renewing.wanted.collect { case Question.Poster(poster) => poster } shouldBe Set(films.head)
-    }
+    renewing.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe Some(1001)
+    renewing.wanted.collect { case Question.Poster(poster) => poster } shouldBe Set(films.head)
   }
 }

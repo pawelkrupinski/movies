@@ -22,57 +22,43 @@ class TaskSettlementDecideSpec extends AnyFlatSpec with Matchers {
     TaskSettlement.decide(task(attempts), outcome, pool, maxAttempts, now)
 
   "A task no handler is wired for" should "go back to waiting, held off, its attempt given back" in {
-    thePoint {
-      TaskSettlement.decided(task(1), None, pool = PoolState.Running, maxAttempts, now) shouldBe
-        Settled.Release(Some("no handler for ScrapeChunk"), Some(now.plusMillis(TaskWorker.NoHandlerBackoff.toMillis)), refundAttempt = AttemptRefund.Refund, Outcome.NoHandler)
-    }
+    TaskSettlement.decided(task(1), None, pool = PoolState.Running, maxAttempts, now) shouldBe
+      Settled.Release(Some("no handler for ScrapeChunk"), Some(now.plusMillis(TaskWorker.NoHandlerBackoff.toMillis)), refundAttempt = AttemptRefund.Refund, Outcome.NoHandler)
   }
 
   it should "be settled as its handler's outcome when one is wired" in {
-    thePoint {
-      TaskSettlement.decided(task(1), Some(Success(Done)), pool = PoolState.Running, maxAttempts, now) shouldBe decide(Success(Done))
-    }
+    TaskSettlement.decided(task(1), Some(Success(Done)), pool = PoolState.Running, maxAttempts, now) shouldBe decide(Success(Done))
   }
 
   "A success" should "complete the task and fire the chain hook, even while stopping" in {
-    thePoint {
-      decide(Success(Done)) shouldBe Settled.Complete(Outcome.Done, chained = true)
-      decide(Success(Skipped), pool = PoolState.Stopping) shouldBe Settled.Complete(Outcome.Skipped, chained = true)
-    }
+    decide(Success(Done)) shouldBe Settled.Complete(Outcome.Done, chained = true)
+    decide(Success(Skipped), pool = PoolState.Stopping) shouldBe Settled.Complete(Outcome.Skipped, chained = true)
   }
 
   "Anything else while stopping" should "hand the task back at once, its attempt given back" in {
-    thePoint {
-      decide(Failure(new RuntimeException("interrupted")), pool = PoolState.Stopping) shouldBe TaskSettlement.HandedBack
-      decide(Success(Reschedule(Some("x"))), pool = PoolState.Stopping) shouldBe TaskSettlement.HandedBack
-    }
+    decide(Failure(new RuntimeException("interrupted")), pool = PoolState.Stopping) shouldBe TaskSettlement.HandedBack
+    decide(Success(Reschedule(Some("x"))), pool = PoolState.Stopping) shouldBe TaskSettlement.HandedBack
   }
 
   "A reschedule" should "release the task on its backoff, charging the attempt" in {
-    thePoint {
-      decide(Success(Reschedule(Some("503")))) shouldBe
-        Settled.Release(Some("503"), Some(now.plusMillis(TaskWorker.retryBackoffFor(1).toMillis)), refundAttempt = AttemptRefund.Keep, Outcome.Rescheduled)
-    }
+    decide(Success(Reschedule(Some("503")))) shouldBe
+      Settled.Release(Some("503"), Some(now.plusMillis(TaskWorker.retryBackoffFor(1).toMillis)), refundAttempt = AttemptRefund.Keep, Outcome.Rescheduled)
   }
 
   it should "exhaust the task past its attempts" in {
-    thePoint {
-      decide(Success(Reschedule(Some("503"))), attempts = 3) shouldBe
-        Settled.Complete(Outcome.Exhausted, chained = false, errors =
-          Seq("Task ScrapeChunk/key exhausted 3 attempts — dropping it (last error: 503)."))
-    }
+    decide(Success(Reschedule(Some("503"))), attempts = 3) shouldBe
+      Settled.Complete(Outcome.Exhausted, chained = false, errors =
+        Seq("Task ScrapeChunk/key exhausted 3 attempts — dropping it (last error: 503)."))
   }
 
   "A deferral" should "hold the task to its own instant, capped at the longest backoff, refunding the attempt" in {
     val soon = now.plusSeconds(60)
-    thePoint {
-      decide(Success(Deferred(Some("circuit open"), Some(soon)))) shouldBe
-        Settled.Release(Some("circuit open"), Some(soon), refundAttempt = AttemptRefund.Refund, Outcome.Deferred)
-      decide(Success(Deferred(None, Some(now.plusSeconds(86400))))) shouldBe
-        Settled.Release(None, Some(now.plusMillis(TaskWorker.MaxBackoff.toMillis)), refundAttempt = AttemptRefund.Refund, Outcome.Deferred)
-      decide(Success(Deferred(None, None)), attempts = 3) shouldBe
-        Settled.Release(None, Some(now.plusMillis(TaskWorker.retryBackoffFor(3).toMillis)), refundAttempt = AttemptRefund.Refund, Outcome.Deferred)
-    }
+    decide(Success(Deferred(Some("circuit open"), Some(soon)))) shouldBe
+      Settled.Release(Some("circuit open"), Some(soon), refundAttempt = AttemptRefund.Refund, Outcome.Deferred)
+    decide(Success(Deferred(None, Some(now.plusSeconds(86400))))) shouldBe
+      Settled.Release(None, Some(now.plusMillis(TaskWorker.MaxBackoff.toMillis)), refundAttempt = AttemptRefund.Refund, Outcome.Deferred)
+    decide(Success(Deferred(None, None)), attempts = 3) shouldBe
+      Settled.Release(None, Some(now.plusMillis(TaskWorker.retryBackoffFor(3).toMillis)), refundAttempt = AttemptRefund.Refund, Outcome.Deferred)
   }
 
   "A host that turned the task back unsent" should "defer it to when the host takes requests again, refunding the attempt" in {
@@ -92,11 +78,9 @@ class TaskSettlementDecideSpec extends AnyFlatSpec with Matchers {
   }
 
   "A deterministic failure" should "complete the task as permanent, without the chain hook" in {
-    thePoint {
-      decide(Failure(new IllegalArgumentException("bad payload"))) shouldBe
-        Settled.Complete(Outcome.Permanent, chained = false, errors =
-          Seq("Task ScrapeChunk/key failed permanently on attempt 1 — dropping it without retry, a retry would replay it: bad payload"))
-    }
+    decide(Failure(new IllegalArgumentException("bad payload"))) shouldBe
+      Settled.Complete(Outcome.Permanent, chained = false, errors =
+        Seq("Task ScrapeChunk/key failed permanently on attempt 1 — dropping it without retry, a retry would replay it: bad payload"))
   }
 
   "A transient failure" should "retry on the backoff, and past its attempts log both the failure and the exhaustion" in {

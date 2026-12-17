@@ -5,68 +5,51 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.ScrapeHealth.{Breadth, Depth}
 
 import scala.concurrent.duration._
-import tools.ThePoint.thePoint
 
 class ScrapeHealthSpec extends AnyFlatSpec with Matchers {
 
   "the depth guard" should "reject a tick that halves a big board, and count the rejection" in {
-    thePoint {
-      ScrapeHealth.depth(knownShowtimes = 100, batchShowtimes = 40, consecutiveRejections = 0) shouldBe Depth.Reject(1)
-      ScrapeHealth.depth(100, 40, 2) shouldBe Depth.Reject(3)
-    }
+    ScrapeHealth.depth(knownShowtimes = 100, batchShowtimes = 40, consecutiveRejections = 0) shouldBe Depth.Reject(1)
+    ScrapeHealth.depth(100, 40, 2) shouldBe Depth.Reject(3)
   }
 
   it should "let a shrink land once it has been rejected for the whole run of ticks" in {
     // The UK incident shape: 18% of the stored showtimes, tick after tick.
-    thePoint {
-      ScrapeHealth.depth(100, 18, ScrapeHealth.MaxConsecutiveDepthRejections) shouldBe Depth.AcceptDegraded(4)
-    }
+    ScrapeHealth.depth(100, 18, ScrapeHealth.MaxConsecutiveDepthRejections) shouldBe Depth.AcceptDegraded(4)
   }
 
   it should "leave a small board alone, where a halving can be real" in {
-    thePoint {
-      ScrapeHealth.depth(knownShowtimes = ScrapeHealth.MinShowtimesForDepthGuard - 1, batchShowtimes = 3, 0) shouldBe Depth.Healthy
-    }
+    ScrapeHealth.depth(knownShowtimes = ScrapeHealth.MinShowtimesForDepthGuard - 1, batchShowtimes = 3, 0) shouldBe Depth.Healthy
   }
 
   it should "call a healthy tick healthy at the floor" in {
-    thePoint {
-      ScrapeHealth.depth(100, 50, 0) shouldBe Depth.Healthy   // exactly half is not below the floor
-      ScrapeHealth.depth(100, 104, 0) shouldBe Depth.Healthy
-    }
+    ScrapeHealth.depth(100, 50, 0) shouldBe Depth.Healthy   // exactly half is not below the floor
+    ScrapeHealth.depth(100, 104, 0) shouldBe Depth.Healthy
   }
 
   "a rewire" should "be a change between two known source keys" in {
     // Braniewo's Baszta, 2026-09-23: moved off bilety24 organiser 477 (Sroda's
     // programme) onto its own Filmweb listing.
-    thePoint {
-      ScrapeHealth.isRewire(stored = Some("bilety24.pl/organizator/477"), current = Some("filmweb.pl/cinema/2352")) shouldBe true
-      ScrapeHealth.isRewire(stored = Some("filmweb.pl/cinema/2352"), current = Some("filmweb.pl/cinema/2352")) shouldBe false
-    }
+    ScrapeHealth.isRewire(stored = Some("bilety24.pl/organizator/477"), current = Some("filmweb.pl/cinema/2352")) shouldBe true
+    ScrapeHealth.isRewire(stored = Some("filmweb.pl/cinema/2352"), current = Some("filmweb.pl/cinema/2352")) shouldBe false
   }
 
   it should "not be inferred from a missing key alone" in {
     // Legacy rows predate the ledger: an unknown past is not evidence of a change,
     // and the guards must keep protecting the venue until a key is recorded.
-    thePoint {
-      ScrapeHealth.isRewire(stored = None, current = Some("filmweb.pl/cinema/2352")) shouldBe false
-      ScrapeHealth.isRewire(stored = Some("filmweb.pl/cinema/2352"), current = None) shouldBe false
-    }
+    ScrapeHealth.isRewire(stored = None, current = Some("filmweb.pl/cinema/2352")) shouldBe false
+    ScrapeHealth.isRewire(stored = Some("filmweb.pl/cinema/2352"), current = None) shouldBe false
   }
 
   "the breadth guard" should "infer a partial scrape from an implausible shrink of a big board" in {
-    thePoint {
-      ScrapeHealth.looksPartial(knownSlots = 20, batchSlots = 9) shouldBe true
-      ScrapeHealth.looksPartial(knownSlots = 20, batchSlots = 10) shouldBe false
-    }
+    ScrapeHealth.looksPartial(knownSlots = 20, batchSlots = 9) shouldBe true
+    ScrapeHealth.looksPartial(knownSlots = 20, batchSlots = 10) shouldBe false
   }
 
   it should "never infer one from a small venue's ordinary swing" in {
     // 7 -> 5, a drop of 2 — the biggest UNGUARDED drop seen across 68 real small
     // venues over 2026-09-03..09-08 was 2 (Kino Forum, 8 -> 6).
-    thePoint {
-      ScrapeHealth.looksPartial(knownSlots = ScrapeHealth.MinSlotsForShrinkGuard - 1, batchSlots = 5) shouldBe false
-    }
+    ScrapeHealth.looksPartial(knownSlots = ScrapeHealth.MinSlotsForShrinkGuard - 1, batchSlots = 5) shouldBe false
   }
 
   it should "still catch a small venue's near-total collapse" in {
@@ -74,9 +57,7 @@ class ScrapeHealthSpec extends AnyFlatSpec with Matchers {
     // exempt this outright (7 < 8) regardless of the ratio, and scrape-prune deleted
     // six still-screening films. The ratio here (1/7 = 0.14) would have tripped the
     // guard easily had the venue been one slot bigger.
-    thePoint {
-      ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 1) shouldBe true
-    }
+    ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 1) shouldBe true
   }
 
   it should "trip exactly at the absolute-drop floor, and not one slot short of it" in {
@@ -85,18 +66,14 @@ class ScrapeHealthSpec extends AnyFlatSpec with Matchers {
     // inclusive boundary above ("exactly half is not below the floor" reads the
     // other way because that one is a `<` against the ratio, not a `>=` against
     // the drop — both boundaries land ON the healthy side at the last healthy value).
-    thePoint {
-      ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 4) shouldBe false
-      ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 3) shouldBe true
-    }
+    ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 4) shouldBe false
+    ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 3) shouldBe true
   }
 
   "the breadth guard's stateful form" should "reject a tick that looks partial, and count the rejection" in {
-    thePoint {
-      Breadth.Reject(1) shouldBe ScrapeHealth.breadth(knownSlots = 20, batchSlots = 9,
-        consecutiveRejections = 0)
-      ScrapeHealth.breadth(20, 9, consecutiveRejections = 2) shouldBe Breadth.Reject(3)
-    }
+    Breadth.Reject(1) shouldBe ScrapeHealth.breadth(knownSlots = 20, batchSlots = 9,
+      consecutiveRejections = 0)
+    ScrapeHealth.breadth(20, 9, consecutiveRejections = 2) shouldBe Breadth.Reject(3)
   }
 
   it should "let a sustained partial listing land once it has been rejected for the whole run of ticks" in {
@@ -104,75 +81,57 @@ class ScrapeHealthSpec extends AnyFlatSpec with Matchers {
     // slot-keys — a ratio that can never clear the floor on its own, because the
     // guard's own prune-skip is what stops the stale 46 from ever being retired.
     // Without this escape valve `looksPartial` wedges such a venue PERMANENTLY.
-    thePoint {
-      ScrapeHealth.breadth(20, 9,
-        consecutiveRejections = ScrapeHealth.MaxConsecutiveDepthRejections) shouldBe Breadth.AcceptDegraded(4)
-    }
+    ScrapeHealth.breadth(20, 9,
+      consecutiveRejections = ScrapeHealth.MaxConsecutiveDepthRejections) shouldBe Breadth.AcceptDegraded(4)
   }
 
   it should "never accept a listing the caller says is short, however many ticks it repeats" in {
     // A short listing is a FACT (a chunked scrape lost a date-range),
     // not a guess to eventually stop trusting — unlike the ratio inference, more
     // consecutive ticks must never turn this into an accept.
-    thePoint {
-      ScrapeHealth.shortListing(consecutiveRejections = ScrapeHealth.MaxConsecutiveDepthRejections * 5) shouldBe
-        Breadth.Reject(ScrapeHealth.MaxConsecutiveDepthRejections * 5 + 1)
-    }
+    ScrapeHealth.shortListing(consecutiveRejections = ScrapeHealth.MaxConsecutiveDepthRejections * 5) shouldBe
+      Breadth.Reject(ScrapeHealth.MaxConsecutiveDepthRejections * 5 + 1)
   }
 
   it should "accept on the tick the depth guard gives up, rather than start a grace of its own" in {
-    thePoint {
-      ScrapeHealth.breadth(20, 9, consecutiveRejections = 0,
-        depth = Depth.AcceptDegraded(4)) shouldBe Breadth.AcceptDegraded(1)
-      ScrapeHealth.breadth(20, 9, consecutiveRejections = 0,
-        depth = Depth.Healthy) shouldBe Breadth.Reject(1)
-    }
+    ScrapeHealth.breadth(20, 9, consecutiveRejections = 0,
+      depth = Depth.AcceptDegraded(4)) shouldBe Breadth.AcceptDegraded(1)
+    ScrapeHealth.breadth(20, 9, consecutiveRejections = 0,
+      depth = Depth.Healthy) shouldBe Breadth.Reject(1)
   }
 
   it should "call a healthy tick healthy" in {
-    thePoint {
-      ScrapeHealth.breadth(20, 10, consecutiveRejections = 0) shouldBe Breadth.Healthy
-    }
+    ScrapeHealth.breadth(20, 10, consecutiveRejections = 0) shouldBe Breadth.Healthy
   }
 
   it should "let a caller lower the breadth guard's own grace to match its cadence" in {
-    thePoint {
-      ScrapeHealth.breadth(20, 9, consecutiveRejections = 0,
-        maxConsecutiveRejections = 1) shouldBe Breadth.Reject(1)
-      ScrapeHealth.breadth(20, 9, consecutiveRejections = 1,
-        maxConsecutiveRejections = 1) shouldBe Breadth.AcceptDegraded(2)
-    }
+    ScrapeHealth.breadth(20, 9, consecutiveRejections = 0,
+      maxConsecutiveRejections = 1) shouldBe Breadth.Reject(1)
+    ScrapeHealth.breadth(20, 9, consecutiveRejections = 1,
+      maxConsecutiveRejections = 1) shouldBe Breadth.AcceptDegraded(2)
   }
 
   "maxRejectionsFor" should "leave Poland's own cadence at the full three-tick grace" in {
-    thePoint {
-      ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(60.minutes)) shouldBe 3
-    }
+    ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(60.minutes)) shouldBe 3
   }
 
   it should "cap the slower countries at one tick, so the hold can't outlast a shallow venue's runway" in {
     // es/Multicines Zamora (420min cadence): held three rejected ticks (21h) while
     // its SensaCine-advertised 3-day window ran dry after 13h30m — the guard's own
     // grace outlasted the corpus it was protecting.
-    thePoint {
-      ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(420.minutes)) shouldBe 1  // es + uk
-      ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(600.minutes)) shouldBe 1  // de
-      ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(840.minutes)) shouldBe 1  // us
-    }
+    ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(420.minutes)) shouldBe 1  // es + uk
+    ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(600.minutes)) shouldBe 1  // de
+    ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(840.minutes)) shouldBe 1  // us
   }
 
   it should "never drop below one tick, however long the cadence" in {
-    thePoint {
-      ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(30.hours)) shouldBe 1
-    }
+    ScrapeHealth.maxRejectionsFor(settings.ScrapeFreshness(30.hours)) shouldBe 1
   }
 
   it should "let a caller lower the depth guard's own grace to match" in {
     // Same shape as the sustained-shrink spec above, but capped at 1 instead of the
     // default 3: the SECOND rejected tick (not the fourth) accepts the degraded data.
-    thePoint {
-      ScrapeHealth.depth(100, 40, consecutiveRejections = 0, maxConsecutiveRejections = 1) shouldBe Depth.Reject(1)
-      ScrapeHealth.depth(100, 40, consecutiveRejections = 1, maxConsecutiveRejections = 1) shouldBe Depth.AcceptDegraded(2)
-    }
+    ScrapeHealth.depth(100, 40, consecutiveRejections = 0, maxConsecutiveRejections = 1) shouldBe Depth.Reject(1)
+    ScrapeHealth.depth(100, 40, consecutiveRejections = 1, maxConsecutiveRejections = 1) shouldBe Depth.AcceptDegraded(2)
   }
 }

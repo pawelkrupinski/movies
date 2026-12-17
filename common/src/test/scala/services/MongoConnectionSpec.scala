@@ -57,9 +57,7 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
   // recover and the retry reconnect.
   "the boot-failure classifier" should "treat a server-selection timeout as transient" in {
     val timeout = new com.mongodb.MongoTimeoutException("Timed out while waiting for a server")
-    thePoint {
-      MongoConnection.isTransient(timeout).shouldBe(true)
-    }
+    MongoConnection.isTransient(timeout).shouldBe(true)
   }
 
   it should "treat a socket read timeout as transient" in {
@@ -67,15 +65,11 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
       "Timeout while receiving message",
       new com.mongodb.ServerAddress("kinowo-mongo.internal", 27017),
       new java.io.IOException("read timed out"))
-    thePoint {
-      MongoConnection.isTransient(socketTimeout).shouldBe(true)
-    }
+    MongoConnection.isTransient(socketTimeout).shouldBe(true)
   }
 
   it should "treat a malformed connection string as PERMANENT (nothing will fix it)" in {
-    thePoint {
-      MongoConnection.isTransient(new IllegalArgumentException("not a mongo uri")).shouldBe(false)
-    }
+    MongoConnection.isTransient(new IllegalArgumentException("not a mongo uri")).shouldBe(false)
   }
 
   it should "treat an authentication failure as PERMANENT" in {
@@ -83,9 +77,7 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
       com.mongodb.MongoCredential.createCredential("u", "kinowo", "p".toCharArray),
       "auth failed",
       new java.io.IOException("bad credentials"))
-    thePoint {
-      MongoConnection.isTransient(security).shouldBe(false)
-    }
+    MongoConnection.isTransient(security).shouldBe(false)
   }
 
   // Port 1 is reserved and refuses/blackholes immediately, so the probe fails fast without touching a real cluster.
@@ -101,10 +93,8 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     "start degraded rather than refuse to boot" in {
     val connection = new MongoConnection(unreachable, services.MongoRequirement.Required)
     afterwards(connection.close()) {
-      thePoint {
-        withClue("an unreachable Mongo must leave the app bootable (port bound, degraded) — not crash-loop: ") {
-          connection.database shouldBe None
-        }
+      withClue("an unreachable Mongo must leave the app bootable (port bound, degraded) — not crash-loop: ") {
+        connection.database shouldBe None
       }
     }
   }
@@ -138,18 +128,14 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
   "MongoConnection with required = services.MongoRequirement.Optional" should "disable (database None) when MONGODB_URI is absent" in {
     val connection = new MongoConnection(settings.MongoConnectionSettings(None, settings.MongoDatabaseName("kinowo")), services.MongoRequirement.Optional)
     afterwards(connection.close()) {
-      thePoint {
-        connection.database shouldBe None
-      }
+      connection.database shouldBe None
     }
   }
 
   it should "disable (database None) when the connection can't be established" in {
     val connection = new MongoConnection(settings.MongoConnectionSettings(Some(settings.MongoUri(MalformedUri)), settings.MongoDatabaseName("kinowo")), services.MongoRequirement.Optional)
     afterwards(connection.close()) {
-      thePoint {
-        connection.database shouldBe None
-      }
+      connection.database shouldBe None
     }
   }
 
@@ -161,9 +147,7 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
   "MongoMirror.fromUri with required = services.MongoRequirement.Optional" should "disable (database None) on an unusable URI instead of throwing" in {
     val connection = new MongoConnection(settings.MongoMirror.fromUri(settings.MirrorMongoUri(MalformedUri), settings.MongoDatabaseName("kinowo"), MongoTuning.Default), services.MongoRequirement.Optional)
     afterwards(connection.close()) {
-      thePoint {
-        connection.database shouldBe None
-      }
+      connection.database shouldBe None
     }
   }
 
@@ -180,16 +164,12 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
   // /debug mirror (`…/kinowo_prod_mirror`) can live in a different database than
   // the app's working db (used by the prod connection).
   "MongoMirror.databaseFromUri" should "take the database from the URI path" in {
-    thePoint {
-      settings.MongoMirror.databaseFromUri(
-        "mongodb://127.0.0.1:28017/kinowo_prod_mirror?directConnection=true", "fallback") shouldBe "kinowo_prod_mirror"
-    }
+    settings.MongoMirror.databaseFromUri(
+      "mongodb://127.0.0.1:28017/kinowo_prod_mirror?directConnection=true", "fallback") shouldBe "kinowo_prod_mirror"
   }
 
   it should "fall back to the given database when the URI names no database" in {
-    thePoint {
-      settings.MongoMirror.databaseFromUri("mongodb://127.0.0.1:28017/?directConnection=true", "fallback") shouldBe "fallback"
-    }
+    settings.MongoMirror.databaseFromUri("mongodb://127.0.0.1:28017/?directConnection=true", "fallback") shouldBe "fallback"
   }
 
   // Wire compression earns its CPU only on a SLOW link (the local flyctl proxy
@@ -203,25 +183,19 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
 
   "MongoConnectionSettings.driverSettings" should "force zlib for a loopback link (the local proxy tunnel) when the URI names none" in {
     val names = MongoConnectionSettings.driverSettings(ValidUri).getCompressorList.asScala.map(_.getName)
-    thePoint {
-      names should contain ("zlib")
-    }
+    names should contain ("zlib")
   }
 
   it should "leave compression OFF over a direct 6PN link (fast + encrypted, so zlib would only burn CPU)" in {
-    thePoint {
-      MongoConnectionSettings.driverSettings(RemoteUri).getCompressorList.asScala.map(_.getName) shouldBe empty
-    }
+    MongoConnectionSettings.driverSettings(RemoteUri).getCompressorList.asScala.map(_.getName) shouldBe empty
   }
 
   it should "respect compressors the URI specifies rather than forcing zlib" in {
     val names = MongoConnectionSettings
       .driverSettings(ValidUri + "&compressors=snappy")
       .getCompressorList.asScala.map(_.getName)
-    thePoint {
-      names should contain ("snappy")
-      names should not contain "zlib"
-    }
+    names should contain ("snappy")
+    names should not contain "zlib"
   }
 
   // Socket I/O uses the driver's DEFAULT transport (JDK NIO2), so no TransportSettings
@@ -241,30 +215,24 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     // compile against the un-capped code so it fails on the VALUE (the driver's 100),
     // rather than failing to compile — a green-from-the-start test proves nothing.
     val maxSize = MongoConnectionSettings.driverSettings(ValidUri).getConnectionPoolSettings.getMaxSize
-    thePoint {
-      maxSize shouldBe 25
-      maxSize should be <= 30
-      maxSize should be > 0
-    }
+    maxSize shouldBe 25
+    maxSize should be <= 30
+    maxSize should be > 0
   }
 
   // The pool cap is resolved from the configuration the root hands over, not a process-global
   // frozen at class init — so a configured value reaches the client settings.
   it should "take the pool cap from the resolved configuration" in {
     val cap = tuning("KINOWO_MONGO_MAX_POOL_SIZE" -> "9").maxPoolSize
-    thePoint {
-      cap shouldBe settings.MongoMaxPoolSize(9)
-      MongoConnectionSettings.driverSettings(ValidUri, tuning = MongoTuning.Default.copy(maxPoolSize = cap)).getConnectionPoolSettings.getMaxSize shouldBe 9
-      tuning().maxPoolSize shouldBe settings.MongoMaxPoolSize(25)
-    }
+    cap shouldBe settings.MongoMaxPoolSize(9)
+    MongoConnectionSettings.driverSettings(ValidUri, tuning = MongoTuning.Default.copy(maxPoolSize = cap)).getConnectionPoolSettings.getMaxSize shouldBe 9
+    tuning().maxPoolSize shouldBe settings.MongoMaxPoolSize(25)
   }
 
   it should "let a URI that names its own maxPoolSize win, like compressors" in {
-    thePoint {
-      MongoConnectionSettings
-        .driverSettings(ValidUri + "&maxPoolSize=7")
-        .getConnectionPoolSettings.getMaxSize shouldBe 7
-    }
+    MongoConnectionSettings
+      .driverSettings(ValidUri + "&maxPoolSize=7")
+      .getConnectionPoolSettings.getMaxSize shouldBe 7
   }
 
   // mongod's slow-op log lines and `currentOp` name a client only by the `appName` it sent at the
@@ -272,20 +240,16 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
   "MongoConnectionSettings.driverSettings" should "name the process tier and country as the driver's applicationName" in {
     def appName(tier: settings.ProcessTier, vars: (String, String)*) =
       MongoConnectionSettings.driverSettings(ValidUri, tuning = tuning(tier, vars*)).getApplicationName
-    thePoint {
-      appName(settings.ProcessTier.Web, "KINOWO_COUNTRY" -> "pl")                shouldBe "kinowo-web-pl"
-      appName(settings.ProcessTier.Worker, "KINOWO_COUNTRIES" -> "de")           shouldBe "kinowo-worker-de"
-      appName(settings.ProcessTier.Worker, "KINOWO_COUNTRIES" -> "pl,uk")        shouldBe "kinowo-worker-pl-uk"
-      appName(settings.ProcessTier.Tool, "KINOWO_COUNTRY" -> "us")               shouldBe "kinowo-tool-us"
-    }
+    appName(settings.ProcessTier.Web, "KINOWO_COUNTRY" -> "pl")                shouldBe "kinowo-web-pl"
+    appName(settings.ProcessTier.Worker, "KINOWO_COUNTRIES" -> "de")           shouldBe "kinowo-worker-de"
+    appName(settings.ProcessTier.Worker, "KINOWO_COUNTRIES" -> "pl,uk")        shouldBe "kinowo-worker-pl-uk"
+    appName(settings.ProcessTier.Tool, "KINOWO_COUNTRY" -> "us")               shouldBe "kinowo-tool-us"
   }
 
   it should "let a URI that names its own appName win" in {
-    thePoint {
-      MongoConnectionSettings
-        .driverSettings(ValidUri + "&appName=mongosh", tuning = tuning(settings.ProcessTier.Web))
-        .getApplicationName shouldBe "mongosh"
-    }
+    MongoConnectionSettings
+      .driverSettings(ValidUri + "&appName=mongosh", tuning = tuning(settings.ProcessTier.Web))
+      .getApplicationName shouldBe "mongosh"
   }
 
   // The driver refuses an applicationName over 128 UTF-8 bytes, which would fail the boot.
@@ -300,22 +264,18 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
   }
 
   "MongoConnectionSettings.driverSettings" should "leave the driver-default transport (no Netty TransportSettings)" in {
-    thePoint {
-      MongoConnectionSettings.driverSettings(ValidUri).getTransportSettings  shouldBe null
-      MongoConnectionSettings.driverSettings(RemoteUri).getTransportSettings shouldBe null
-    }
+    MongoConnectionSettings.driverSettings(ValidUri).getTransportSettings  shouldBe null
+    MongoConnectionSettings.driverSettings(RemoteUri).getTransportSettings shouldBe null
   }
 
   "MongoConnectionSettings.isLoopbackLink" should "recognise loopback hosts (localhost / 127.x / [::1]) and reject a 6PN host" in {
     import com.mongodb.ConnectionString
     def loopback(uri: String) = MongoConnectionSettings.isLoopbackLink(new ConnectionString(uri))
-    thePoint {
-      loopback("mongodb://127.0.0.1:27017/db")               shouldBe true
-      loopback("mongodb://localhost:27017/db")               shouldBe true
-      loopback("mongodb://[::1]:27017/db")                   shouldBe true
-      loopback("mongodb://kinowo-mongo.internal:27017/db")   shouldBe false
-      loopback("mongodb://fdaa-0-1-2.flycast:27017/db")      shouldBe false
-    }
+    loopback("mongodb://127.0.0.1:27017/db")               shouldBe true
+    loopback("mongodb://localhost:27017/db")               shouldBe true
+    loopback("mongodb://[::1]:27017/db")                   shouldBe true
+    loopback("mongodb://kinowo-mongo.internal:27017/db")   shouldBe false
+    loopback("mongodb://fdaa-0-1-2.flycast:27017/db")      shouldBe false
   }
 
   // Server-selection cap: the loopback /debug read-mirror passes a short timeout
@@ -326,44 +286,32 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     val timeoutMs = MongoConnectionSettings
       .driverSettings(ValidUri, serverSelectionTimeout = Some(settings.MongoServerSelectionTimeout(3.seconds)))
       .getClusterSettings.getServerSelectionTimeout(MILLISECONDS)
-    thePoint {
-      timeoutMs shouldBe 3000L
-    }
+    timeoutMs shouldBe 3000L
   }
 
   it should "leave the driver-default server-selection timeout (30s) when none is passed (prod)" in {
     val timeoutMs = MongoConnectionSettings
       .driverSettings(ValidUri)
       .getClusterSettings.getServerSelectionTimeout(MILLISECONDS)
-    thePoint {
-      timeoutMs shouldBe 30000L
-    }
+    timeoutMs shouldBe 30000L
   }
 
   "MongoMirror.Timeout" should "be far below the prod default so a dead mirror fails fast" in {
-    thePoint {
-      _root_.settings.MongoMirror.Timeout should be < settings.MongoTuning.DefaultProbeTimeout
-      _root_.settings.MongoMirror.Timeout.toSeconds should be <= 5L
-    }
+    _root_.settings.MongoMirror.Timeout should be < settings.MongoTuning.DefaultProbeTimeout
+    _root_.settings.MongoMirror.Timeout.toSeconds should be <= 5L
   }
 
   // The mode/opt-out → required policy used by Wiring.
   "MongoRequirement.of" should "require Mongo outside test mode by default" in {
-    thePoint {
-      MongoRequirement.of(mode = settings.ApplicationMode.Production, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Required
-    }
+    MongoRequirement.of(mode = settings.ApplicationMode.Production, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Required
   }
 
   it should "never require Mongo in test mode" in {
-    thePoint {
-      MongoRequirement.of(mode = settings.ApplicationMode.Test, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Optional
-    }
+    MongoRequirement.of(mode = settings.ApplicationMode.Test, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Optional
   }
 
   it should "let a local opt-out disable the requirement outside tests" in {
-    thePoint {
-      MongoRequirement.of(mode = settings.ApplicationMode.Production, optedOut = settings.MongoOptional(true)) shouldBe MongoRequirement.Optional
-    }
+    MongoRequirement.of(mode = settings.ApplicationMode.Production, optedOut = settings.MongoOptional(true)) shouldBe MongoRequirement.Optional
   }
 
   // Boot-probe timeout. The old value was a hard-coded 10s; a slow/recovering
@@ -371,9 +319,7 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
   // (2026-06-06). It's now `DefaultProbeTimeout` (30s), overridable via
   // `MONGODB_PROBE_TIMEOUT_SECONDS` (resolved into `MongoTuning`).
   "settings.MongoTuning.DefaultProbeTimeout" should "stay above the old 10s ceiling that crash-looped the boot" in {
-    thePoint {
-      settings.MongoTuning.DefaultProbeTimeout.toSeconds should be > 10L
-    }
+    settings.MongoTuning.DefaultProbeTimeout.toSeconds should be > 10L
   }
 
   private def tuning(vars: (String, String)*): MongoTuning = tuning(settings.ProcessTier.Web, vars*)
@@ -383,28 +329,20 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     tuning(raw.map("MONGODB_PROBE_TIMEOUT_SECONDS" -> _)*).probeTimeout.value
 
   "The Mongo probe timeout" should "default when the override is absent" in {
-    thePoint {
-      probeTimeout() shouldBe settings.MongoTuning.DefaultProbeTimeout
-    }
+    probeTimeout() shouldBe settings.MongoTuning.DefaultProbeTimeout
   }
 
   it should "honour a positive second count from the override" in {
-    thePoint {
-      probeTimeout("45") shouldBe 45.seconds
-    }
+    probeTimeout("45") shouldBe 45.seconds
   }
 
   it should "fall back to the default on non-numeric input" in {
-    thePoint {
-      probeTimeout("soon") shouldBe settings.MongoTuning.DefaultProbeTimeout
-    }
+    probeTimeout("soon") shouldBe settings.MongoTuning.DefaultProbeTimeout
   }
 
   it should "fall back to the default on a non-positive count" in {
-    thePoint {
-      probeTimeout("0")  shouldBe settings.MongoTuning.DefaultProbeTimeout
-      probeTimeout("-5") shouldBe settings.MongoTuning.DefaultProbeTimeout
-    }
+    probeTimeout("0")  shouldBe settings.MongoTuning.DefaultProbeTimeout
+    probeTimeout("-5") shouldBe settings.MongoTuning.DefaultProbeTimeout
   }
 
   // ── The /debug mirror's cross-language contract ─────────────────────────────
@@ -420,23 +358,19 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
   "MongoMirror.databaseFor" should "suffix rather than reuse prod's database name" in {
     // Reusing the name would let a locally-run worker (which defaults to the
     // `kinowo` database on the same instance) write into the mirrored corpus.
-    thePoint {
-      _root_.settings.MongoMirror.databaseFor("kinowo")    shouldBe "kinowo_prod_mirror"
-      _root_.settings.MongoMirror.databaseFor("kinowo_uk") shouldBe "kinowo_uk_prod_mirror"
-      _root_.settings.MongoMirror.databaseFor("kinowo")    should not be "kinowo"
-    }
+    _root_.settings.MongoMirror.databaseFor("kinowo")    shouldBe "kinowo_prod_mirror"
+    _root_.settings.MongoMirror.databaseFor("kinowo_uk") shouldBe "kinowo_uk_prod_mirror"
+    _root_.settings.MongoMirror.databaseFor("kinowo")    should not be "kinowo"
   }
 
   it should "derive the same name the sync script writes to" in {
     // mirror-targets.js: `function mirrorDbFor(prodDb) { return prodDb + "_suffix"; }`
     val jsSuffix = """return\s+prodDb\s*\+\s*"([^"]+)"""".r
       .findFirstMatchIn(mirrorTargetsJs).map(_.group(1))
-    thePoint {
-      withClue("mirror-targets.js no longer defines mirrorDbFor as a suffix concat: ") {
-        jsSuffix shouldBe defined
-      }
-      _root_.settings.MongoMirror.databaseFor("kinowo_de") shouldBe s"kinowo_de${jsSuffix.get}"
+    withClue("mirror-targets.js no longer defines mirrorDbFor as a suffix concat: ") {
+      jsSuffix shouldBe defined
     }
+    _root_.settings.MongoMirror.databaseFor("kinowo_de") shouldBe s"kinowo_de${jsSuffix.get}"
   }
 
   it should "have the sync mirror every collection the /debug stacks read" in {
@@ -454,20 +388,16 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
       services.readmodel.MongoReadModelRepository.ScreeningsCollection,
       DebugMirror.IdentityFamilies, DebugMirror.VenuePages, DebugMirror.IdentityListings, DebugMirror.TmdbFilms,
       DebugMirror.FamilyAnswers, DebugMirror.IdentityTraces, DebugMirror.IdentityStaging)
-    thePoint {
-      withClue(s"debug-mirror-collections.json carries ${DebugMirror.Collections} but /debug reads $read: ") {
-        (read -- DebugMirror.Collections) shouldBe empty
-      }
+    withClue(s"debug-mirror-collections.json carries ${DebugMirror.Collections} but /debug reads $read: ") {
+      (read -- DebugMirror.Collections) shouldBe empty
     }
   }
 
   it should "have the sync script read the same file, so no list is kept in two places" in {
     // mirror-targets.js derives MIRRORED_COLLECTIONS from the JSON; a literal list creeping back
     // into it would be the second copy this file exists to remove.
-    thePoint {
-      mirrorTargetsJs should include (DebugMirror.ListResource)
-      mirrorTargetsJs should not include "\"movies\""
-    }
+    mirrorTargetsJs should include (DebugMirror.ListResource)
+    mirrorTargetsJs should not include "\"movies\""
   }
 
   it should "mirror the scrape archive, so a local replay has something to replay" in {
@@ -477,9 +407,7 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     // over the tunnel row by row is exactly the latency the mirror exists to
     // remove. Named explicitly rather than left to the set-difference above,
     // which only catches a collection some reader ALREADY names.
-    thePoint {
-      DebugMirror.Collections should contain (services.scrapes.ScrapeArchiveRepository.Collection)
-    }
+    DebugMirror.Collections should contain (services.scrapes.ScrapeArchiveRepository.Collection)
   }
 
   it should "mirror the uptime buckets, so the white-cinema sweep can classify venues locally" in {
@@ -487,17 +415,13 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     // white-cinema investigation replays `/uptime`'s classification over them from
     // the mirror (the page is admin-gated, prod Mongo is off limits). Absent from the
     // sync, every mirror holds none and the sweep silently loses its bucket history.
-    thePoint {
-      DebugMirror.Collections should contain (UptimeMonitor.Collection)
-    }
+    DebugMirror.Collections should contain (UptimeMonitor.Collection)
   }
 
   it should "mirror the venues' fallback state, so the white-cinema sweep can tell fallback-served from white" in {
     // Read beside `uptimeBuckets` by the scheduled white-cinema investigation: `/uptime`'s
     // fallback section is admin-gated, so without the mirror a venue served via Filmweb
     // (or Flicks) is indistinguishable from one that lost its programme.
-    thePoint {
-      DebugMirror.Collections should contain (services.fallback.MongoFallbackStore.CollectionName)
-    }
+    DebugMirror.Collections should contain (services.fallback.MongoFallbackStore.CollectionName)
   }
 }

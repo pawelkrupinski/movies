@@ -46,9 +46,7 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
     }
 
   "the incremental identity" should "equal a whole resolve of its inputs after every event of a random history" in {
-    thePoint {
-      every(Budget.Unlimited)(_.stepwise()) shouldBe empty
-    }
+    every(Budget.Unlimited)(_.stepwise()) shouldBe empty
   }
 
   // R1 (the owner, 2026-12-04: "keep the last good take or show none"), replacing step 6's provisional film: a Pending take
@@ -57,38 +55,28 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
   // while its answers are missing.
   it should "serve a Pending take its last settled film or none, never a film found while answers are missing" in {
     val withheld = new java.util.concurrent.atomic.AtomicInteger
-    thePoint {
-      every(Budget.Unlimited)(_.stepwise(withheld = () => { withheld.incrementAndGet(); () })) shouldBe empty
-      withClue("listing-steps whose model film was withheld while Pending: ") { withheld.get should be > 0 }
-    }
+    every(Budget.Unlimited)(_.stepwise(withheld = () => { withheld.incrementAndGet(); () })) shouldBe empty
+    withClue("listing-steps whose model film was withheld while Pending: ") { withheld.get should be > 0 }
   }
 
   it should "equal it once settled under production's correction budget, restarted with its keys kept, lost or renumbered" in {
-    thePoint {
-      every(Budget.Production)(_.settledEnd()) shouldBe empty
-    }
+    every(Budget.Production)(_.settledEnd()) shouldBe empty
   }
 
   it should "move no take on a restart alone, whatever cluster keys it is handed and however little of the budget is left" in {
-    thePoint {
-      every(Budget.Production)(_.restartsAlone()) shouldBe empty
-    }
+    every(Budget.Production)(_.restartsAlone()) shouldBe empty
   }
 
   it should "group, take and wait as a twin whose names run otherwise does: counted from elsewhere, then lost, renumbered or permuted" in {
     val parted = new java.util.concurrent.atomic.AtomicInteger
-    thePoint {
-      every(Budget.Production)(_.namesReadByNothing(asking = false, parted = () => parted.incrementAndGet())) shouldBe empty
-      withClue("histories whose names parted from the twin's: ") { parted.get should be > cases.size * Seeds.size / 2 }
-    }
+    every(Budget.Production)(_.namesReadByNothing(asking = false, parted = () => parted.incrementAndGet())) shouldBe empty
+    withClue("histories whose names parted from the twin's: ") { parted.get should be > cases.size * Seeds.size / 2 }
   }
 
   // A settled verdict's never-answered questions are read off its receipt (`AgreementStage.unreached`), never kept by a key:
   // a restart seeded them under the key each verdict was filed by until 2026-10-25, and a renumbered key asked another's.
   it should "ask what the twin asks" in {
-    thePoint {
-      every(Budget.Production)(_.namesReadByNothing(asking = true, parted = () => ())) shouldBe empty
-    }
+    every(Budget.Production)(_.namesReadByNothing(asking = true, parted = () => ())) shouldBe empty
   }
 
   // THE FLIP PROPERTY (convergence-failures-2026-10-29 G3): the convergence leg's takes-drift rows fail on FLIPS too
@@ -100,12 +88,10 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
   // returning listings, answers filed late, can move a whole resolve's take back and forth as well).
   it should "flip no take that a whole resolve of the same inputs, step by step, does not flip" in {
     val moved = new java.util.concurrent.atomic.AtomicInteger
-    thePoint {
-      every(Budget.Production)(_.flipsBeyondWhole(moved = () => moved.incrementAndGet())) shouldBe empty
-      // not vacuous: the takes it judges move -- a listing served one film, then another or none -- in some of the histories
-      // (R1 served no interim take, 2026-12-04: no history flips any more, the whole resolve's included)
-      withClue("histories where a listing's served film moved: ") { moved.get should be > 0 }
-    }
+    every(Budget.Production)(_.flipsBeyondWhole(moved = () => moved.incrementAndGet())) shouldBe empty
+    // not vacuous: the takes it judges move -- a listing served one film, then another or none -- in some of the histories
+    // (R1 served no interim take, 2026-12-04: no history flips any more, the whole resolve's included)
+    withClue("histories where a listing's served film moved: ") { moved.get should be > 0 }
   }
 
   // P2 (identity-flips-structural-2026-10-30, property 1): the whole resolve itself, as answers are only filed, decides a
@@ -130,10 +116,8 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
     val moved = IndependentCases.flatMap(for { (label, make) <- cases; seed <- Seeds } yield (label, make, seed)) { case (label, make, seed) =>
       new History(make(seed), seed, Budget.Unlimited, everythingGivenUp = true).monotoneUnderFiling().map(s"$label: " + _)
     }
-    thePoint {
-      withClue("histories where reading a failure in its backoff as given up on decided a take before its answer: ") { moved should not be empty }
-      every(Budget.Unlimited)(_.monotoneUnderFiling()) shouldBe empty
-    }
+    withClue("histories where reading a failure in its backoff as given up on decided a take before its answer: ") { moved should not be empty }
+    every(Budget.Unlimited)(_.monotoneUnderFiling()) shouldBe empty
   }
 
   // P2, P3 (identity-flips-structural-2026-10-30, property 2): the same filings in another order come to the same
@@ -145,7 +129,7 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
       orders.headOption.orElse(ends.head.collectFirst { case (key, end) if ends.tail.exists(_.get(key).exists(_ != end)) =>
         s"seed $seed, ${key.venue} | ${key.rawTitle}: ${ends.map(_.getOrElse(key, "-")).mkString(" / ")} in orders 0 / 1 / 2" }).map(s"$label: " + _)
     }
-    thePoint { orderFlips shouldBe empty }
+    orderFlips shouldBe empty
   }
 
   // P4 (identity-flips-structural-2026-10-30, property 4): no decision turns on an id -- the same corpus with its films
@@ -167,7 +151,7 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
       plain.collectFirst { case (key, seq) if other.get(key).exists(o => o.map(o => if (isPending(o)) "pending" else o) != seq.map(state)) =>
         s"generated: seed $seed, ${key.venue} | ${key.rawTitle}: ${seq.mkString(" -> ")}, relabelled ${other(key).mkString(" -> ")}" }
     }
-    thePoint { relabelFlips shouldBe empty }
+    relabelFlips shouldBe empty
   }
 
   // P3 (identity-flips-structural-2026-10-30, property 3): a budget decides how soon, never what -- at every step of the
@@ -185,14 +169,12 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
           s"$label ($budget): seed $seed, step $step ($event), ${key.venue} | ${key.rawTitle}: $film under the budget, ${u(key)} unbounded" }
       }.collectFirst { case Some(found) => found }
     }
-    thePoint { exceedances shouldBe empty }
+    exceedances shouldBe empty
   }
 
   "its cases" should "reach the stage's takes — agreed, filled, corrected — and the model's matches" in {
     val bases = cases.flatMap { case (_, make) => Seeds.take(8).flatMap(seed => takes(new History(make(seed), seed, Budget.Unlimited).wholeAtEnd()).map(_._4)) }.toSet
-    thePoint {
-      bases should contain allOf (ResolverDecision.Basis.Agreed, ResolverDecision.Basis.Filled, ResolverDecision.Basis.Corrected, ResolverDecision.Basis.OwnMatch)
-    }
+    bases should contain allOf (ResolverDecision.Basis.Agreed, ResolverDecision.Basis.Filled, ResolverDecision.Basis.Corrected, ResolverDecision.Basis.OwnMatch)
   }
 }
 

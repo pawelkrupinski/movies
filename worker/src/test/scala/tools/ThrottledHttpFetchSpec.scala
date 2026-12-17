@@ -52,10 +52,8 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val (delegate, throttle, slept) = fixture()
     delegate.queue(Tmdb, http429(Some(2.seconds)), () => "ok")
 
-    thePoint {
-      throttle.get(Tmdb) shouldBe "ok"
-      slept should contain (2000L)   // the gate paused ~Retry-After before the retry
-    }
+    throttle.get(Tmdb) shouldBe "ok"
+    slept should contain (2000L)   // the gate paused ~Retry-After before the retry
   }
 
   it should "clamp a long Retry-After to the 60s cap so one 429 can't freeze a host for minutes" in {
@@ -64,11 +62,9 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     // a 300s ask parks the host for 60s, not 300s.
     val (delegate, throttle, slept) = fixture()
     delegate.queue(Tmdb, http429(Some(300.seconds)), () => "ok")
-    thePoint {
-      throttle.get(Tmdb) shouldBe "ok"
-      slept should contain (60000L)     // clamped to maxPause = 60s, NOT 300000
-      slept should not contain (300000L)
-    }
+    throttle.get(Tmdb) shouldBe "ok"
+    slept should contain (60000L)     // clamped to maxPause = 60s, NOT 300000
+    slept should not contain (300000L)
   }
 
   it should "pause a SUBSEQUENT call to the same host while its gate is active" in {
@@ -78,10 +74,8 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     slept.clear()
 
     delegate.queue(Tmdb2, () => "ok2")
-    thePoint {
-      throttle.get(Tmdb2) shouldBe "ok2"   // same host (api.themoviedb.org)
-      slept should contain (3000L)         // the still-active gate paused this call too
-    }
+    throttle.get(Tmdb2) shouldBe "ok2"   // same host (api.themoviedb.org)
+    slept should contain (3000L)         // the still-active gate paused this call too
   }
 
   it should "NOT pause a different host after a 429 on another" in {
@@ -91,10 +85,8 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     slept.clear()
 
     delegate.queue(Filmweb, () => "okb")
-    thePoint {
-      throttle.get(Filmweb) shouldBe "okb"
-      slept shouldBe empty
-    }
+    throttle.get(Filmweb) shouldBe "okb"
+    slept shouldBe empty
   }
 
   // The enrich chain's callers are queue tasks on the pool's few platform threads: a pause past the horizon turns each
@@ -191,19 +183,15 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "exhaust maxAttempts on a persistent 429 then propagate" in {
     val (delegate, throttle, slept) = fixture(maxAttempts = 3)
     delegate.queue(Tmdb, http429(Some(1.second)), http429(Some(1.second)), http429(Some(1.second)))
-    thePoint {
-      a [HttpStatusException] should be thrownBy throttle.get(Tmdb)
-      slept.size shouldBe 2   // waits before attempts 2 and 3; attempt 3's 429 propagates
-    }
+    a [HttpStatusException] should be thrownBy throttle.get(Tmdb)
+    slept.size shouldBe 2   // waits before attempts 2 and 3; attempt 3's 429 propagates
   }
 
   it should "back off exponentially across a persistent 429, capped at maxPause" in {
     val (delegate, t, slept) = fixture(defaultPause = 1.second, maxPause = 3.seconds)
     delegate.queue(Tmdb, http429(None), http429(None), http429(None), () => "ok")
-    thePoint {
-      t.get(Tmdb) shouldBe "ok"
-      slept.toList shouldBe List(1000L, 2000L, 3000L)   // 1s, 2s, then 4s clamped to the 3s cap
-    }
+    t.get(Tmdb) shouldBe "ok"
+    slept.toList shouldBe List(1000L, 2000L, 3000L)   // 1s, 2s, then 4s clamped to the 3s cap
   }
 
   // The gate is SHARED per host, and concurrent calls sit at different attempts: one call's first 429 must not cut
@@ -223,10 +211,8 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "retry a 503 that carries Retry-After, paced by it, as the rate limit it is" in {
     val (delegate, throttle, slept) = fixture()
     delegate.queue(Tmdb, () => throw new HttpStatusException(503, "GET", Tmdb, Some(4.seconds)), () => "ok")
-    thePoint {
-      throttle.get(Tmdb) shouldBe "ok"
-      slept should contain (4000L)
-    }
+    throttle.get(Tmdb) shouldBe "ok"
+    slept should contain (4000L)
   }
 
   // The recording's live leg is a FallbackHttpFetch (direct, then the residential proxy) UNDER this
@@ -242,10 +228,8 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
                                           hostWait = HostWait.parked(ms => { slept += ms; () }))
     direct.queue(Tmdb, http429(Some(2.seconds)), () => "ok")
     proxy.queue(Tmdb, () => throw new java.io.IOException("proxy refused"))
-    thePoint {
-      throttle.get(Tmdb) shouldBe "ok"
-      slept should contain (2000L)
-    }
+    throttle.get(Tmdb) shouldBe "ok"
+    slept should contain (2000L)
   }
 
   it should "use the default pause when the server sends no Retry-After" in {
@@ -253,10 +237,8 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val t = new ThrottledHttpFetch(delegate, defaultPause = 7.seconds,
       jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), hostWait = HostWait.parked(ms => { slept += ms; () }))
     delegate.queue(Tmdb, http429(None), () => "ok")
-    thePoint {
-      t.get(Tmdb) shouldBe "ok"
-      slept should contain (7000L)
-    }
+    t.get(Tmdb) shouldBe "ok"
+    slept should contain (7000L)
   }
 
   it should "report a host's 429 RATE, not just a bare count, once per summary interval" in {

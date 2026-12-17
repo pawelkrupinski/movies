@@ -62,18 +62,14 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
     w.clock.movingEachReadBy(Duration.ofDays(1))
     val before = w.clock.readCount
     w.due(Set[CandidateQuery](lalka) -> false)
-    thePoint {
-      w.clock.readCount - before shouldBe 1
-    }
+    w.clock.readCount - before shouldBe 1
   }
 
   it should "count a question any unsettled family asks as unsettled, and leave a question never answered to the fill" in {
     val w = new World
     w.asked("Lalka"); w.later(2)
-    thePoint {
-      w.due(Set[CandidateQuery](lalka) -> true, Set[CandidateQuery](lalka) -> false) shouldBe candidates(lalka)
-      w.due(Set[CandidateQuery](CandidateQuery.Title("Nigdy")) -> false) shouldBe empty
-    }
+    w.due(Set[CandidateQuery](lalka) -> true, Set[CandidateQuery](lalka) -> false) shouldBe candidates(lalka)
+    w.due(Set[CandidateQuery](CandidateQuery.Title("Nigdy")) -> false) shouldBe empty
   }
 
   "a re-fetch that changes nothing" should "re-date the answer at most daily, and wake no one" in {
@@ -105,11 +101,9 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
   "the records and people the model reads" should "be asked again past a month, after the questions, oldest first, a round's share at a time" in {
     val w = new World(records(), Some(read), perRound = 2, start = start)
     w.asked("Lalka"); w.later(2)
-    thePoint {
-      w.due(Set[CandidateQuery](lalka) -> false) shouldBe candidates(lalka) ++ Seq(Question.FilmRecord(TmdbId(2)), Question.Person(TmdbPersonId(7)))
-      w.due() shouldBe Seq(Question.FilmRecord(TmdbId(1)))
-      w.due() shouldBe empty
-    }
+    w.due(Set[CandidateQuery](lalka) -> false) shouldBe candidates(lalka) ++ Seq(Question.FilmRecord(TmdbId(2)), Question.Person(TmdbPersonId(7)))
+    w.due() shouldBe Seq(Question.FilmRecord(TmdbId(1)))
+    w.due() shouldBe empty
   }
 
   it should "be scanned again only past the scan interval" in {
@@ -124,8 +118,6 @@ class QuestionRenewalsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be none while no model is taken up" in {
-    thePoint {
-      new World(records(), None, start = start).due() shouldBe empty
-    }
+    new World(records(), None, start = start).due() shouldBe empty
   }
 }

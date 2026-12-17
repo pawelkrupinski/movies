@@ -14,33 +14,25 @@ class OlderRefsSpec extends AnyFlatSpec with Matchers {
   private final class Rules { def peel(title: String): String = title.stripSuffix(" (18)"); val facts: String = "none" }
 
   "a field read by name" should "be its value where the class has it" in {
-    thePoint {
-      OlderRefs.field(Billing("NT Live: Hamlet", None), "title") shouldBe Some("NT Live: Hamlet")
-      OlderRefs.optionalText(Billing("NT Live: Hamlet", Some("National Theatre Live: Hamlet")), "properTitle") shouldBe
-        Some("National Theatre Live: Hamlet")
-    }
+    OlderRefs.field(Billing("NT Live: Hamlet", None), "title") shouldBe Some("NT Live: Hamlet")
+    OlderRefs.optionalText(Billing("NT Live: Hamlet", Some("National Theatre Live: Hamlet")), "properTitle") shouldBe
+      Some("National Theatre Live: Hamlet")
   }
 
   it should "be None where it holds none or the class has no such field" in {
-    thePoint {
-      OlderRefs.optionalText(Billing("Lalka", None), "properTitle") shouldBe None
-      OlderRefs.field(Billing("Lalka", None), "searchTitle") shouldBe None
-      OlderRefs.optionalText(Billing("Lalka", None), "title") shouldBe None // not optional text
-    }
+    OlderRefs.optionalText(Billing("Lalka", None), "properTitle") shouldBe None
+    OlderRefs.field(Billing("Lalka", None), "searchTitle") shouldBe None
+    OlderRefs.optionalText(Billing("Lalka", None), "title") shouldBe None // not optional text
   }
 
   "a member called by name" should "be called, with its arguments, where the class has it" in {
-    thePoint {
-      OlderRefs.call(new Rules, "peel", "Obsession (18)") shouldBe Some("Obsession")
-      OlderRefs.call(new Rules, "facts") shouldBe Some("none")
-    }
+    OlderRefs.call(new Rules, "peel", "Obsession (18)") shouldBe Some("Obsession")
+    OlderRefs.call(new Rules, "facts") shouldBe Some("none")
   }
 
   it should "be None where the class has no such member, or none taking that many arguments" in {
-    thePoint {
-      OlderRefs.call(new Rules, "titleFacts", "Lalka") shouldBe None
-      OlderRefs.call(new Rules, "peel") shouldBe None
-    }
+    OlderRefs.call(new Rules, "titleFacts", "Lalka") shouldBe None
+    OlderRefs.call(new Rules, "peel") shouldBe None
   }
 
   // A tool's wrapper over the lookups, written in the oldest ref's terms, overrides no lookup a newer ref added: passed by
@@ -75,26 +67,20 @@ class OlderRefsSpec extends AnyFlatSpec with Matchers {
   // IdentityCutoverWiring before 2026-10-18: a slice
   // dropped into either kind of ref reaches it by name, and gets the same answers the worker wires.
   "the projection wiring" should "be found under this ref's name and answer as the worker's agreement does" in {
-    thePoint {
-      OlderRefs.projectionWiring shouldBe modules.wiring.AgreementWiring
-      OlderRefs.call(OlderRefs.projectionWiring, "identities", "pl") shouldBe Some(modules.wiring.AgreementWiring.identities("pl"))
-      OlderRefs.call(OlderRefs.projectionWiring, "listedOn", "de") shouldBe Some(None)
-    }
+    OlderRefs.projectionWiring shouldBe modules.wiring.AgreementWiring
+    OlderRefs.call(OlderRefs.projectionWiring, "identities", "pl") shouldBe Some(modules.wiring.AgreementWiring.identities("pl"))
+    OlderRefs.call(OlderRefs.projectionWiring, "listedOn", "de") shouldBe Some(None)
   }
 
   "the resolve's inputs, read by name" should "be the ones the worker's builder makes, its pins among them" in {
     val pin = Pin(Seq(models.ListingKey.Published("Kino Muza", "Lalka", None, Nil)), PinClaim.IsFilm(TmdbId(1081010)), "pawel", "a spec",
       java.time.Instant.EPOCH)
     val built = ResolveInputs.of(Seq(pin))
-    thePoint {
-      OlderRefs.resolveInputs(Seq(pin)) shouldBe ((built.calibration, built.pins, built.decorations))
-    }
+    OlderRefs.resolveInputs(Seq(pin)) shouldBe ((built.calibration, built.pins, built.decorations))
   }
 
   they should "pass on every input the builder makes: a new one fails here before the slice decides without it" in {
-    thePoint {
-      ResolveInputs.Unpinned.productElementNames.toSet shouldBe OlderRefs.ResolvedInputs
-    }
+    ResolveInputs.Unpinned.productElementNames.toSet shouldBe OlderRefs.ResolvedInputs
   }
 }
 

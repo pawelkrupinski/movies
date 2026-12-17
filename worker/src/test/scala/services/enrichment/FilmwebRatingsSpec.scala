@@ -73,13 +73,11 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.keyOf("Zaproszenie", Some(1986)))
 
     val row = cache.get(cache.keyOf("Zaproszenie", Some(1986)))
-    thePoint {
-      row.flatMap(_.filmwebUrl)    shouldBe None
-      row.flatMap(_.filmwebRating) shouldBe None
-      // The page's credits/original title came off the same wrong film — they'd
-      // keep feeding display fields and re-resolution hints if left behind.
-      row.flatMap(_.data.get(Filmweb)) shouldBe None
-    }
+    row.flatMap(_.filmwebUrl)    shouldBe None
+    row.flatMap(_.filmwebRating) shouldBe None
+    // The page's credits/original title came off the same wrong film — they'd
+    // keep feeding display fields and re-resolution hints if left behind.
+    row.flatMap(_.data.get(Filmweb)) shouldBe None
   }
 
   // The director exemption (a retrospective's screening year vs the film's own:
@@ -101,21 +99,15 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
   private val pageCredit = Filmweb -> SourceData(director = Seq("Sofia Coppola"), releaseYear = Some(1999))
 
   it should "be kept across a retrospective's year when TMDB credits the page's director" in {
-    thePoint {
-      retrospective(Map(pageCredit, Tmdb -> SourceData(director = Seq("Sofia Coppola")))) shouldBe defined
-    }
+    retrospective(Map(pageCredit, Tmdb -> SourceData(director = Seq("Sofia Coppola")))) shouldBe defined
   }
 
   it should "be dropped when only the suspect page's own slot credits that director" in {
-    thePoint {
-      retrospective(Map(pageCredit)) shouldBe None
-    }
+    retrospective(Map(pageCredit)) shouldBe None
   }
 
   it should "be dropped when the trusted credit names someone else" in {
-    thePoint {
-      retrospective(Map(pageCredit, Tmdb -> SourceData(director = Seq("Wanda Jakubowska")))) shouldBe None
-    }
+    retrospective(Map(pageCredit, Tmdb -> SourceData(director = Seq("Wanda Jakubowska")))) shouldBe None
   }
 
   it should "be kept when the URL's year agrees with the film's" in {
@@ -129,10 +121,8 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.keyOf("Zaproszenie", Some(2026)))
 
     val row = cache.get(cache.keyOf("Zaproszenie", Some(2026)))
-    thePoint {
-      row.flatMap(_.filmwebUrl)    shouldBe Some(url)
-      row.flatMap(_.filmwebRating) shouldBe Some(7.4)
-    }
+    row.flatMap(_.filmwebUrl)    shouldBe Some(url)
+    row.flatMap(_.filmwebRating) shouldBe Some(7.4)
   }
 
   it should "be kept when the URL carries no year — silence is not a contradiction" in {
@@ -145,9 +135,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshOneSync(cache.keyOf("Lalka", Some(1968)))
 
-    thePoint {
-      cache.get(cache.keyOf("Lalka", Some(1968))).flatMap(_.filmwebUrl) shouldBe Some(url)
-    }
+    cache.get(cache.keyOf("Lalka", Some(1968))).flatMap(_.filmwebUrl) shouldBe Some(url)
   }
 
   "refreshOneSync" should "fetch the rating via the stored URL's id and write it back when it changes" in {
@@ -164,9 +152,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
 
     // Stored at the badge's one-decimal display precision (6.72 → "6.7"), not the
     // raw vote average — see RatingDisplay.
-    thePoint {
-      cache.get(cache.keyOf("Mortal Kombat II", Some(2026))).flatMap(_.filmwebRating) shouldBe Some(6.7)
-    }
+    cache.get(cache.keyOf("Mortal Kombat II", Some(2026))).flatMap(_.filmwebRating) shouldBe Some(6.7)
   }
 
   it should "skip search + info when the URL and its slot are present (cheap rating-only path)" in {
@@ -180,10 +166,8 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
       "/film/9999/rating" -> """{"rate":7.5,"count":1}"""
     ))
 
-    thePoint {
-      noException should be thrownBy ratings.refreshOneSync(cache.keyOf("X", None))
-      cache.get(cache.keyOf("X", None)).flatMap(_.filmwebRating) shouldBe Some(7.5)
-    }
+    noException should be thrownBy ratings.refreshOneSync(cache.keyOf("X", None))
+    cache.get(cache.keyOf("X", None)).flatMap(_.filmwebRating) shouldBe Some(7.5)
   }
 
   // A page the projection linked -- the resolver's Filmweb fallback for a film TMDB has no record of
@@ -230,11 +214,9 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.keyOf("Drama", Some(2024)))
 
     val after = cache.get(cache.keyOf("Drama", Some(2024))).get
-    thePoint {
-      after.filmwebUrl    should not be empty
-      after.filmwebUrl.get should endWith ("-555")
-      after.filmwebRating shouldBe Some(7.2)
-    }
+    after.filmwebUrl    should not be empty
+    after.filmwebUrl.get should endWith ("-555")
+    after.filmwebRating shouldBe Some(7.2)
   }
 
   // ── refreshOneSync: URL discovery uses TMDB-derived fallback + directors ───
@@ -278,11 +260,9 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.keyOf("Diuna: Część druga", Some(2024)))
 
     val after = cache.get(cache.keyOf("Diuna: Część druga", Some(2024))).get
-    thePoint {
-      after.filmwebUrl    should not be empty
-      after.filmwebUrl.get should include ("-779836")
-      after.filmwebRating shouldBe Some(8.2)
-    }
+    after.filmwebUrl    should not be empty
+    after.filmwebUrl.get should include ("-779836")
+    after.filmwebRating shouldBe Some(8.2)
   }
 
   it should "drop a row whose only Filmweb candidate has a director that doesn't match TMDB's" in {
@@ -313,10 +293,8 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.keyOf("Belle", Some(2021)))
 
     val after = cache.get(cache.keyOf("Belle", Some(2021))).get
-    thePoint {
-      after.filmwebUrl    shouldBe None
-      after.filmwebRating shouldBe None
-    }
+    after.filmwebUrl    shouldBe None
+    after.filmwebRating shouldBe None
   }
 
   it should "read a parenthesised (YYYY) off the cinema title as the Filmweb lookup year for a year-less row" in {
@@ -379,13 +357,11 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(key)
 
     val slot = cache.get(key).get.data(Filmweb)
-    thePoint {
-      slot.originalTitle shouldBe Some("Der letzte Concierge")
-      slot.releaseYear   shouldBe Some(2025)
-      slot.director      shouldBe Seq("Gastón Solnicki")
-      slot.genres        shouldBe Seq("Dramat")
-      slot.synopsis      shouldBe Some("Lucius Glantz walczy o hotel.")
-    }
+    slot.originalTitle shouldBe Some("Der letzte Concierge")
+    slot.releaseYear   shouldBe Some(2025)
+    slot.director      shouldBe Seq("Gastón Solnicki")
+    slot.genres        shouldBe Seq("Dramat")
+    slot.synopsis      shouldBe Some("Lucius Glantz walczy o hotel.")
   }
 
   it should "re-kick IMDb-id resolution when URL discovery adds a director/originalTitle to a tmdbNoMatch row" in {
@@ -412,9 +388,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.entries.head._1)
 
     val kinds = captured.flatten.toSet
-    thePoint {
-      kinds should contain (RetriggerKind.ResolveImdbId)
-    }
+    kinds should contain (RetriggerKind.ResolveImdbId)
   }
 
   // ── Failure handling ───────────────────────────────────────────────────────
@@ -430,24 +404,18 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     val brokenFilmweb = new FilmwebClient(clients.tools.FailingHttpFetch.dead("boom"))
     val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, brokenFilmweb)
 
-    thePoint {
-      a[RuntimeException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", None))
-      cache.get(cache.keyOf("Foo", None)).flatMap(_.filmwebRating) shouldBe Some(6.0)
-    }
+    a[RuntimeException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", None))
+    cache.get(cache.keyOf("Foo", None)).flatMap(_.filmwebRating) shouldBe Some(6.0)
   }
 
   it should "be a no-op when the cache has no entry for the key" in {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, new FilmwebClient(clients.tools.FailingHttpFetch.dead("unused")))
-    thePoint {
-      noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Missing", None))
-    }
+    noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Missing", None))
   }
 
   it should "not write back when the rating is unchanged (idempotent)" in {
-    thePoint {
-      refreshingRated75Writes(freshRating = """{"rate":7.5,"count":1}""") shouldBe empty
-    }
+    refreshingRated75Writes(freshRating = """{"rate":7.5,"count":1}""") shouldBe empty
   }
 
   it should "not write back when the rating drifts below display precision (vote-count noise)" in {
@@ -455,9 +423,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     // decimal, so a stored 7.5 seeing a fresh 7.53 is invisible. Rewriting the row
     // (and re-projecting the read model) for it is the steady per-refresh write
     // churn — the stored value already sits at display precision (RatingDisplay).
-    thePoint {
-      refreshingRated75Writes(freshRating = """{"rate":7.53,"count":1001}""") shouldBe empty
-    }
+    refreshingRated75Writes(freshRating = """{"rate":7.53,"count":1001}""") shouldBe empty
   }
 
   // ── refreshAll ──────────────────────────────────────────────────────────────
@@ -654,33 +620,23 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshOneSync(cache.keyOf("Popiół i diament", Some(1958)))
 
-    thePoint {
-      fired shouldBe Some(("Popiół i diament", Some(1958), "Ashes and Diamonds"))
-    }
+    fired shouldBe Some(("Popiół i diament", Some(1958), "Ashes and Diamonds"))
   }
 
   "refreshOneSync (url already set, no imdbId)" should "fire the callback on rating-only refresh to catch existing rows" in {
-    thePoint {
-      imdbIdMissingFiredOnRefreshOf(MovieRecord(tmdbId = Some(TmdbId(1)), filmwebUrl = Some(PopiolUrl))) shouldBe true
-    }
+    imdbIdMissingFiredOnRefreshOf(MovieRecord(tmdbId = Some(TmdbId(1)), filmwebUrl = Some(PopiolUrl))) shouldBe true
   }
 
   it should "NOT fire the callback when imdbId is already resolved" in {
-    thePoint {
-      imdbIdMissingFiredOnRefreshOf(MovieRecord(imdbId = Some(ImdbId("tt0052080")), tmdbId = Some(TmdbId(1)), filmwebUrl = Some(PopiolUrl))) shouldBe false
-    }
+    imdbIdMissingFiredOnRefreshOf(MovieRecord(imdbId = Some(ImdbId("tt0052080")), tmdbId = Some(TmdbId(1)), filmwebUrl = Some(PopiolUrl))) shouldBe false
   }
 
   "the Filmweb url cache" should "search once across two audits of the same row" in {
-    thePoint {
-      searchesOfTwoAudits(new services.resolution.WriteThroughResolutionCache(new services.resolution.InMemoryResolutionStore(normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned))) shouldBe 1
-    }
+    searchesOfTwoAudits(new services.resolution.WriteThroughResolutionCache(new services.resolution.InMemoryResolutionStore(normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned))) shouldBe 1
   }
 
   it should "search on every audit without the cache (control)" in {
-    thePoint {
-      searchesOfTwoAudits(services.resolution.ResolutionCache.passthrough) shouldBe 2
-    }
+    searchesOfTwoAudits(services.resolution.ResolutionCache.passthrough) shouldBe 2
   }
 
 }

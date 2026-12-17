@@ -111,12 +111,10 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     s.tried = false
     val whole = s.apply(ModelResolution.of(unmatched(first, second, third)), version = 1).head
     val Seq(small, large) = s.apply(ModelResolution.of(unmatched(first), unmatched(second, third)), version = 2)
-    thePoint {
-      s.stage.keyOf(large) shouldBe s.stage.keyOf(whole)
-      s.stage.keyOf(small) should not be s.stage.keyOf(whole)
-      // the whole cluster met on the first pass asks nothing inline; each half is a shape met for the first time
-      asked shouldBe Seq.fill(2)(Set(Question.Family(VoterFamily.RottenTomatoes, "title|Klondike")))
-    }
+    s.stage.keyOf(large) shouldBe s.stage.keyOf(whole)
+    s.stage.keyOf(small) should not be s.stage.keyOf(whole)
+    // the whole cluster met on the first pass asks nothing inline; each half is a shape met for the first time
+    asked shouldBe Seq.fill(2)(Set(Question.Family(VoterFamily.RottenTomatoes, "title|Klondike")))
   }
 
   "a restart" should "re-attach each cluster's key by its first listing, its verdict standing unread, and retire the keys of clusters gone" in {
@@ -150,9 +148,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val s = new Stage(keys = keys)
     s.apply(ModelResolution.of(), version = 1)
     val Seq(cluster) = s.apply(ModelResolution.of(unmatched(first)), version = 2)
-    thePoint {
-      s.stage.keyOf(cluster).toLong should be >= 9L
-    }
+    s.stage.keyOf(cluster).toLong should be >= 9L
   }
 
   "a verdict stored under its cluster's first listing" should "be taken over under the cluster's key, unread, and its old document deleted" in {
@@ -181,10 +177,8 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     var read = 0
     val s       = new Stage(verdicts, counted = () => read += 1)
     val decided = s.apply(ModelResolution.of(unmatched(second)), version = 1).head
-    thePoint {
-      decided.film shouldBe Some(913760)
-      read should be > 0
-      verdicts.all().map(v => (v.id, v.listings)) shouldBe stored.map(v => (s.stage.keyOf(decided), v.listings))
-    }
+    decided.film shouldBe Some(913760)
+    read should be > 0
+    verdicts.all().map(v => (v.id, v.listings)) shouldBe stored.map(v => (s.stage.keyOf(decided), v.listings))
   }
 }

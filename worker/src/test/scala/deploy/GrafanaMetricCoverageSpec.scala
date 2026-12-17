@@ -253,19 +253,15 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
 
   it should "not carry a stale exemption for a metric that is charted after all" in {
     val stale = UnchartedOnPurpose.keys.filter(chartedIn)
-    thePoint {
-      withClue(s"charted, so the exemption is now misleading: ${stale.mkString(", ")}. ") {
-        stale shouldBe empty
-      }
+    withClue(s"charted, so the exemption is now misleading: ${stale.mkString(", ")}. ") {
+      stale shouldBe empty
     }
   }
 
   it should "not exempt a metric that no longer exists" in {
     val gone = UnchartedOnPurpose.keys.filterNot(workerFamilies.contains)
-    thePoint {
-      withClue(s"exempted but not registered any more: ${gone.mkString(", ")}. ") {
-        gone shouldBe empty
-      }
+    withClue(s"exempted but not registered any more: ${gone.mkString(", ")}. ") {
+      gone shouldBe empty
     }
   }
 
@@ -287,27 +283,23 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
    */
   "the off-book native memory panel" should "not floor its axis at zero on a routinely-negative series" in {
     val panel = panelBlockContaining("kinowo_worker_native_offbook_gap_bytes")
-    thePoint {
-      withClue(
-        "the off-book gap is RSS minus NMT-committed and is normally NEGATIVE (committed > resident); " +
-          "a min:0 axis clips the whole series and draws an empty panel. "
-      ) {
-        panel should not include "\"min\": 0"
-      }
+    withClue(
+      "the off-book gap is RSS minus NMT-committed and is normally NEGATIVE (committed > resident); " +
+        "a min:0 axis clips the whole series and draws an empty panel. "
+    ) {
+      panel should not include "\"min\": 0"
     }
   }
 
   "the empty-uptime-checks panel" should "aggregate services rather than drawing one line each" in {
     val panel = panelBlockContaining("kinowo_uptime_recent_zeroes")
-    thePoint {
-      withClue(
-        "~120 of ~2,800 services report an empty listing at any moment, so a per-service query draws " +
-          "~120 overlapping lines. Aggregate (count) so the panel shows the population, which is the " +
-          "thing that moves when a venue stops returning results. "
-      ) {
-        panel should include("count(")
-        panel should not include "by (service)"
-      }
+    withClue(
+      "~120 of ~2,800 services report an empty listing at any moment, so a per-service query draws " +
+        "~120 overlapping lines. Aggregate (count) so the panel shows the population, which is the " +
+        "thing that moves when a venue stops returning results. "
+    ) {
+      panel should include("count(")
+      panel should not include "by (service)"
     }
   }
 
@@ -325,11 +317,9 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
   }
 
   "every web-exported metric family" should "be charted too" in {
-    thePoint {
-      WebExportedFamilies.foreach { family =>
-        withClue(s"$family is exported by the web app's /metrics and charted nowhere. ") {
-          chartedIn(family) shouldBe true
-        }
+    WebExportedFamilies.foreach { family =>
+      withClue(s"$family is exported by the web app's /metrics and charted nowhere. ") {
+        chartedIn(family) shouldBe true
       }
     }
   }
@@ -438,12 +428,10 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be caught by the lint when it is" in {
-    thePoint {
-      InterpolatedName.findFirstIn("""Counter.builder().name(s"${prefix}_audited")""") shouldBe defined
-      InterpolatedName.findFirstIn("""Counter.builder().name("kinowo_worker_x")""") shouldBe empty
-      NameLiteral.findAllMatchIn("""Names("kinowo_worker_a_audited", "kinowo_worker_a_audit_suspects")""").map(_.group(1)).toSeq shouldBe
-        Seq("kinowo_worker_a_audited", "kinowo_worker_a_audit_suspects")
-    }
+    InterpolatedName.findFirstIn("""Counter.builder().name(s"${prefix}_audited")""") shouldBe defined
+    InterpolatedName.findFirstIn("""Counter.builder().name("kinowo_worker_x")""") shouldBe empty
+    NameLiteral.findAllMatchIn("""Names("kinowo_worker_a_audited", "kinowo_worker_a_audit_suspects")""").map(_.group(1)).toSeq shouldBe
+      Seq("kinowo_worker_a_audited", "kinowo_worker_a_audit_suspects")
   }
 
   /** Every `kinowo_*` identifier appearing anywhere in a dashboard — panel targets and

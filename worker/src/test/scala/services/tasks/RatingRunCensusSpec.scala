@@ -56,19 +56,17 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
     val stats = RatingRunCensus.census(entries, freshness().lastFetchedAt, now)
 
     // imdb: only resolvedRated is eligible, and it has already run → no backlog.
-    thePoint {
-      stats.get(FreshnessKind.ImdbRating.label) shouldBe None
+    stats.get(FreshnessKind.ImdbRating.label) shouldBe None
 
-      // rt/mc: both rows eligible, neither ran → count 2, oldest = resolvedRated's 3600s.
-      stats(FreshnessKind.RtRating.label).count            shouldBe 2
-      stats(FreshnessKind.RtRating.label).oldestAgeSeconds shouldBe 3600.0
-      stats(FreshnessKind.McRating.label).count            shouldBe 2
-      stats(FreshnessKind.McRating.label).oldestAgeSeconds shouldBe 3600.0
+    // rt/mc: both rows eligible, neither ran → count 2, oldest = resolvedRated's 3600s.
+    stats(FreshnessKind.RtRating.label).count            shouldBe 2
+    stats(FreshnessKind.RtRating.label).oldestAgeSeconds shouldBe 3600.0
+    stats(FreshnessKind.McRating.label).count            shouldBe 2
+    stats(FreshnessKind.McRating.label).oldestAgeSeconds shouldBe 3600.0
 
-      // fw: resolvedRated ran, only resolvedBare is outstanding → count 1, oldest = 100s.
-      stats(FreshnessKind.FilmwebRating.label).count            shouldBe 1
-      stats(FreshnessKind.FilmwebRating.label).oldestAgeSeconds shouldBe 100.0
-    }
+    // fw: resolvedRated ran, only resolvedBare is outstanding → count 1, oldest = 100s.
+    stats(FreshnessKind.FilmwebRating.label).count            shouldBe 1
+    stats(FreshnessKind.FilmwebRating.label).oldestAgeSeconds shouldBe 100.0
   }
 
   it should "report zero backlog when every eligible site has run" in {
@@ -76,9 +74,7 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
     f.markFresh(RatingTasks.dedupKey(FreshnessKind.RtRating, resolvedRated, Some(TmdbId(1))), FreshnessKind.RtRating, now)
     f.markFresh(RatingTasks.dedupKey(FreshnessKind.McRating, resolvedRated, Some(TmdbId(1))), FreshnessKind.McRating, now)
     val stats = RatingRunCensus.census(Seq(resolvedRated -> recordRated), f.lastFetchedAt, now)
-    thePoint {
-      stats shouldBe empty
-    }
+    stats shouldBe empty
   }
 
   "RatingRunCensus.sample" should "publish per-site backlog gauges onto the registry, seeded at 0" in {
@@ -110,13 +106,11 @@ class RatingRunCensusSpec extends AnyFlatSpec with Matchers {
     census.sample()
     val text = PrometheusExposition.render(registry)
     // Global sites still reported for the UK deployment...
-    thePoint {
-      ukGauge(text, RatingRunCensus.NotRunName, "rt") shouldBe Some(2.0)
-      ukGauge(text, RatingRunCensus.NotRunName, "imdb") shouldBe Some(0.0)
-      // ...but Filmweb never runs in the UK, so its series is absent (not a stuck 0/backlog).
-      ukGauge(text, RatingRunCensus.NotRunName, "fw") shouldBe None
-      ukGauge(text, RatingRunCensus.OldestAgeName, "fw") shouldBe None
-    }
+    ukGauge(text, RatingRunCensus.NotRunName, "rt") shouldBe Some(2.0)
+    ukGauge(text, RatingRunCensus.NotRunName, "imdb") shouldBe Some(0.0)
+    // ...but Filmweb never runs in the UK, so its series is absent (not a stuck 0/backlog).
+    ukGauge(text, RatingRunCensus.NotRunName, "fw") shouldBe None
+    ukGauge(text, RatingRunCensus.OldestAgeName, "fw") shouldBe None
   }
 
   // The shape panel-56 was structurally blind to: IMDb eligibility is imdbId-based

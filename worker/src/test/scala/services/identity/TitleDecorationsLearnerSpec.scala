@@ -17,36 +17,28 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
 
   "Learning" should "take a run that recurs around different films' titles and no record carries" in {
     val learned = TitleDecorationsLearner.learn(listings, records)
-    thePoint {
-      learned.map(d => (d.side, d.decoration, d.films)) shouldBe Seq(("prefix", "4dx rewind", 2))
-      learned.head.examples shouldBe Seq("michael", "shrek")
-      learned.head.venues shouldBe 1
-    }
+    learned.map(d => (d.side, d.decoration, d.films)) shouldBe Seq(("prefix", "4dx rewind", 2))
+    learned.head.examples shouldBe Seq("michael", "shrek")
+    learned.head.venues shouldBe 1
   }
 
   it should "keep a run a film record's title carries: it is the film's word, not the venue's" in {
     // "OPERA" recurs around two works exactly as "(4DX Rewind)" does, but TMDB titles a record
     // "The Metropolitan Opera: Otello" — the house is part of the record's title.
-    thePoint {
-      TitleDecorationsLearner.learn(listings, records).map(_.decoration) should not contain "opera"
-      TitleDecorationsLearner.learn(listings, records.filterNot(_.contains("Opera"))).map(_.decoration) should contain("opera")
-    }
+    TitleDecorationsLearner.learn(listings, records).map(_.decoration) should not contain "opera"
+    TitleDecorationsLearner.learn(listings, records.filterNot(_.contains("Opera"))).map(_.decoration) should contain("opera")
   }
 
   it should "not count a decorated spelling of one film as a second film" in {
     // "2D" is seen around "Lalka" and "Lalka 2D": one film.
-    thePoint {
-      TitleDecorationsLearner.learn(listings, records).map(_.decoration) should not contain "2d"
-    }
+    TitleDecorationsLearner.learn(listings, records).map(_.decoration) should not contain "2d"
   }
 
   it should "learn the same list from any order of its inputs" in {
     val reference = TitleDecorationsLearner.learn(listings, records)
-    thePoint {
-      (1 to 5).foreach { seed =>
-        val rnd = new scala.util.Random(seed)
-        TitleDecorationsLearner.learn(rnd.shuffle(listings), rnd.shuffle(records)) shouldBe reference
-      }
+    (1 to 5).foreach { seed =>
+      val rnd = new scala.util.Random(seed)
+      TitleDecorationsLearner.learn(rnd.shuffle(listings), rnd.shuffle(records)) shouldBe reference
     }
   }
 
@@ -57,14 +49,12 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
     val plain     = Seq("Odeon Birmingham" -> "Girls Like Girls")
     val empty     = Seq("Girls Like Girls Unlimited Screening" -> true, "Girls Like Girls" -> false)
     val learned   = TitleDecorationsLearner.learn(cineworld ++ plain, Seq("Girls Like Girls"), empty)
-    thePoint {
-      learned.map(d => (d.side, d.decoration, d.films, d.venues)) shouldBe Seq(("suffix", "unlimited screening", 1, 2))
-      learned.head.examples shouldBe Seq("girls like girls")
-      // At one venue only it is indistinguishable from that venue's title for another film.
-      TitleDecorationsLearner.learn(cineworld.take(1) ++ plain, Seq("Girls Like Girls"), empty) shouldBe Nil
-      // A rest no record is titled is no evidence the run decorates a film.
-      TitleDecorationsLearner.learn(cineworld ++ plain, Seq("Girls Like Girls 2"), empty) shouldBe Nil
-    }
+    learned.map(d => (d.side, d.decoration, d.films, d.venues)) shouldBe Seq(("suffix", "unlimited screening", 1, 2))
+    learned.head.examples shouldBe Seq("girls like girls")
+    // At one venue only it is indistinguishable from that venue's title for another film.
+    TitleDecorationsLearner.learn(cineworld.take(1) ++ plain, Seq("Girls Like Girls"), empty) shouldBe Nil
+    // A rest no record is titled is no evidence the run decorates a film.
+    TitleDecorationsLearner.learn(cineworld ++ plain, Seq("Girls Like Girls 2"), empty) shouldBe Nil
   }
 
   it should "keep a run that starts with another film's title: the title is a programme of two" in {
@@ -73,21 +63,17 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
     val bill = Seq("Helios Alfa", "Helios Bielany").map(_ -> "Basia. Humor w paski mam + Kocia Szajka Seanse HDD") :+
       ("Kino Muza" -> "Basia. Humor w paski mam")
     val empty = Seq("Basia. Humor w paski mam + Kocia Szajka Seanse HDD" -> true)
-    thePoint {
-      TitleDecorationsLearner.learn(bill, Seq("Basia. Humor w paski mam", "Kocia Szajka"), empty) shouldBe Nil
-      TitleDecorationsLearner.learn(bill, Seq("Basia. Humor w paski mam"), empty).map(_.decoration) shouldBe Seq("kocia szajka seanse hdd")
-    }
+    TitleDecorationsLearner.learn(bill, Seq("Basia. Humor w paski mam", "Kocia Szajka"), empty) shouldBe Nil
+    TitleDecorationsLearner.learn(bill, Seq("Basia. Humor w paski mam"), empty).map(_.decoration) shouldBe Seq("kocia szajka seanse hdd")
   }
 
   it should "keep a run whose decorated title's own search found a film: the title names that one" in {
     // US Alamo's "Michael Mann's Manhunter: The Final Cut" beside the biopic "Michael": its own
     // searches find "Manhunter", so "Mann's Manhunter: The Final Cut" is no decoration of "Michael".
     val alamo = Seq("Alamo Chicago", "Alamo Omaha").map(_ -> "Michael Mann's Manhunter: The Final Cut") :+ ("AMC" -> "Michael")
-    thePoint {
-      TitleDecorationsLearner.learn(alamo, Seq("Michael", "Manhunter"), Seq("Michael Mann's Manhunter: The Final Cut" -> false)) shouldBe Nil
-      // Unrecorded is not empty.
-      TitleDecorationsLearner.learn(alamo, Seq("Michael", "Manhunter")) shouldBe Nil
-    }
+    TitleDecorationsLearner.learn(alamo, Seq("Michael", "Manhunter"), Seq("Michael Mann's Manhunter: The Final Cut" -> false)) shouldBe Nil
+    // Unrecorded is not empty.
+    TitleDecorationsLearner.learn(alamo, Seq("Michael", "Manhunter")) shouldBe Nil
   }
 
   it should "keep a run a longer record's title continues into: the rest is not the film the title names" in {
@@ -96,10 +82,8 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
     // " the 13th (1980)" is two pieces, which the resolver refuses before this rule is asked.)
     val listings = Seq("Picture House" -> "Friday the 13th Uncut", "Prince Charles" -> "Friday the 13th Uncut", "Cinema B" -> "Friday")
     val empty    = Seq("Friday the 13th Uncut" -> true)
-    thePoint {
-      TitleDecorationsLearner.learn(listings, Seq("Friday", "Friday the 13th"), empty) shouldBe Nil
-      TitleDecorationsLearner.learn(listings, Seq("Friday"), empty).map(_.decoration) shouldBe Seq("the 13th uncut")
-    }
+    TitleDecorationsLearner.learn(listings, Seq("Friday", "Friday the 13th"), empty) shouldBe Nil
+    TitleDecorationsLearner.learn(listings, Seq("Friday"), empty).map(_.decoration) shouldBe Seq("the 13th uncut")
   }
 
   it should "keep a run whose one remainder is a single short word, or which ends in a number range" in {
@@ -107,20 +91,18 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
     // and a five-film marathon, neither a banner around the film the remainder names.
     def oneFilm(decorated: String, rest: String) =
       TitleDecorationsLearner.learn(Seq("Kino A" -> decorated, "Kino B" -> decorated, "Kino C" -> rest), Seq(rest), Seq(decorated -> true))
-    thePoint {
-      oneFilm("Rise Fly Fishing Film Tour", "Tour") shouldBe Nil
-      oneFilm("Twilight Teil 1-5", "Twilight") shouldBe Nil
-      // Two words, or five letters, say enough; a run ending in one number is a year or an anniversary, not a range.
-      oneFilm("Rise Fly Fishing Film Tour 2026", "Tour 2026").map(_.decoration) shouldBe Seq("rise fly fishing film")
-      oneFilm("Twilight Teil 1", "Twilight").map(_.decoration) shouldBe Seq("teil 1")
-      // A range is two numbers joined by a dash or "bis"/"to"; a season ("2026/27", or a span of years) or a date is none.
-      oneFilm("Twilight Teil 1–5", "Twilight") shouldBe Nil
-      oneFilm("Twilight Teil 1 bis 5", "Twilight") shouldBe Nil
-      oneFilm("RBO Live 2026/27 Carmen", "Carmen").map(_.decoration) shouldBe Seq("rbo live 2026 27")
-      oneFilm("Royal Ballet 2026-27 Giselle", "Giselle").map(_.decoration) shouldBe Seq("royal ballet 2026 27")
-      oneFilm("Verity Premiere 15.10.", "Verity").map(_.decoration) shouldBe Seq("premiere 15 10")
-      oneFilm("Pre-Release Screening Verity", "Verity").map(_.decoration) shouldBe Seq("pre release screening")
-    }
+    oneFilm("Rise Fly Fishing Film Tour", "Tour") shouldBe Nil
+    oneFilm("Twilight Teil 1-5", "Twilight") shouldBe Nil
+    // Two words, or five letters, say enough; a run ending in one number is a year or an anniversary, not a range.
+    oneFilm("Rise Fly Fishing Film Tour 2026", "Tour 2026").map(_.decoration) shouldBe Seq("rise fly fishing film")
+    oneFilm("Twilight Teil 1", "Twilight").map(_.decoration) shouldBe Seq("teil 1")
+    // A range is two numbers joined by a dash or "bis"/"to"; a season ("2026/27", or a span of years) or a date is none.
+    oneFilm("Twilight Teil 1–5", "Twilight") shouldBe Nil
+    oneFilm("Twilight Teil 1 bis 5", "Twilight") shouldBe Nil
+    oneFilm("RBO Live 2026/27 Carmen", "Carmen").map(_.decoration) shouldBe Seq("rbo live 2026 27")
+    oneFilm("Royal Ballet 2026-27 Giselle", "Giselle").map(_.decoration) shouldBe Seq("royal ballet 2026 27")
+    oneFilm("Verity Premiere 15.10.", "Verity").map(_.decoration) shouldBe Seq("premiere 15 10")
+    oneFilm("Pre-Release Screening Verity", "Verity").map(_.decoration) shouldBe Seq("pre release screening")
   }
 
   it should "keep a run the resolver cuts off no title billing it: the cut takes more than one piece of billing" in {
@@ -143,10 +125,8 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
     val ls = Seq("A" -> "Kalafior przeznaczenia + spotkanie z reżyserką", "B" -> "Punku + spotkanie z reżyserem",
       "A" -> "Kalafior przeznaczenia", "B" -> "Punku", "C" -> "Lalka + PJM", "C" -> "Obcy + PJM", "C" -> "Lalka", "C" -> "Obcy")
     val tails = TitleDecorationsLearner.learn(ls, Nil).filter(_.side == "tail")
-    thePoint {
-      tails.map(_.decoration) should contain allOf ("spotkanie z", "pjm")
-      tails.find(_.decoration == "pjm").map(_.examples) shouldBe Some(Seq("lalka", "obcy"))
-    }
+    tails.map(_.decoration) should contain allOf ("spotkanie z", "pjm")
+    tails.find(_.decoration == "pjm").map(_.examples) shouldBe Some(Seq("lalka", "obcy"))
   }
 
   it should "keep a second film billed after one film only, or one a record's title carries" in {
@@ -154,10 +134,8 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
     // work after the same first: a double bill, whichever venues carry it.
     val ls = Seq("A" -> "Basia + Kocia Szajka", "B" -> "Basia + Kocia Szajka", "A" -> "Basia", "C" -> "Lalka + PJM", "C" -> "Obcy + PJM",
       "C" -> "Lalka", "C" -> "Obcy")
-    thePoint {
-      TitleDecorationsLearner.learn(ls, Nil).filter(_.side == "tail").map(_.decoration) should not contain "kocia"
-      TitleDecorationsLearner.learn(ls, Seq("PJM: The Movie")).filter(_.side == "tail").map(_.decoration) should not contain "pjm"
-    }
+    TitleDecorationsLearner.learn(ls, Nil).filter(_.side == "tail").map(_.decoration) should not contain "kocia"
+    TitleDecorationsLearner.learn(ls, Seq("PJM: The Movie")).filter(_.side == "tail").map(_.decoration) should not contain "pjm"
   }
 
   "Relearning" should "keep what an earlier recording learned when the programme it was seen around has ended" in {
@@ -167,16 +145,12 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
     // two films is still a banner when it comes back.
     val earlier = TitleDecorationsLearner.learn(Seq("A" -> "Seans Seniora Lalka", "B" -> "Seans Seniora Obcy", "A" -> "Lalka", "B" -> "Obcy"), Nil)
     val now     = TitleDecorationsLearner.learn(Seq("A" -> "Kino Konesera Cwał", "A" -> "Kino Konesera Pianista", "A" -> "Cwał", "A" -> "Pianista"), Nil)
-    thePoint {
-      TitleDecorationsLearner.accumulate(earlier, now, Nil).map(_.decoration) should contain theSameElementsAs Seq("seans seniora", "kino konesera")
-    }
+    TitleDecorationsLearner.accumulate(earlier, now, Nil).map(_.decoration) should contain theSameElementsAs Seq("seans seniora", "kino konesera")
   }
 
   it should "drop an earlier decoration a film record's title now carries: it is the film's word now" in {
     val earlier = TitleDecorationsLearner.learn(Seq("A" -> "Seans Seniora Lalka", "B" -> "Seans Seniora Obcy", "A" -> "Lalka", "B" -> "Obcy"), Nil)
-    thePoint {
-      TitleDecorationsLearner.accumulate(earlier, Nil, Seq("Seans seniora")).map(_.decoration) shouldBe empty
-    }
+    TitleDecorationsLearner.accumulate(earlier, Nil, Seq("Seans seniora")).map(_.decoration) shouldBe empty
   }
 
   it should "prefer what this recording learned of a decoration it learned again, and order the list as learning does" in {
@@ -184,10 +158,8 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
     val now     = TitleDecorationsLearner.learn(Seq("A" -> "Seans Seniora Lalka", "B" -> "Seans Seniora Obcy", "C" -> "Seans Seniora Cwał",
       "A" -> "Lalka", "B" -> "Obcy", "C" -> "Cwał", "A" -> "Kino Konesera Cwał", "A" -> "Kino Konesera Pianista", "A" -> "Pianista"), Nil)
     val merged  = TitleDecorationsLearner.accumulate(earlier, now, Nil)
-    thePoint {
-      merged.find(_.decoration == "seans seniora").map(_.films) shouldBe Some(3)
-      merged shouldBe merged.sortBy(d => (-d.films, d.side, d.decoration))
-    }
+    merged.find(_.decoration == "seans seniora").map(_.films) shouldBe Some(3)
+    merged shouldBe merged.sortBy(d => (-d.films, d.side, d.decoration))
   }
 
   it should "drop an earlier decoration learning refuses now: weak around its one remainder, or never cut where it is billed" in {
@@ -237,33 +209,27 @@ class TitleDecorationsLearnerSpec extends AnyFlatSpec with Matchers {
       Seq("Kino X" -> "Binti Edukacja Młode Horyzonty", "Kino Z" -> "Binti"),
       Seq("Kino X" -> "Akademia Polskiego Filmu: Strachy", "Kino Y" -> "Strachy"),       // one film only: not yet a decoration
       Seq("Kino W" -> "Hamnet", "Kino V" -> "Hamnet 2D napisy"))
-    thePoint {
-      TitleDecorationsLearner.aligned(clusters, TitleDecorations.None).map(d => (d.side, d.decoration, d.films)) shouldBe
-        Seq(("suffix", "edukacja mlode horyzonty", 2))
-      TitleDecorationsLearner.aligned(clusters, TitleDecorations.None, minFilms = 1).map(_.decoration) should contain allOf ("akademia polskiego filmu", "2d napisy")
-      TitleDecorationsLearner.aligned(clusters, TitleDecorations(Set.empty, Set(Seq("edukacja", "mlode", "horyzonty")))) shouldBe empty   // known already
-    }
+    TitleDecorationsLearner.aligned(clusters, TitleDecorations.None).map(d => (d.side, d.decoration, d.films)) shouldBe
+      Seq(("suffix", "edukacja mlode horyzonty", 2))
+    TitleDecorationsLearner.aligned(clusters, TitleDecorations.None, minFilms = 1).map(_.decoration) should contain allOf ("akademia polskiego filmu", "2d napisy")
+    TitleDecorationsLearner.aligned(clusters, TitleDecorations(Set.empty, Set(Seq("edukacja", "mlode", "horyzonty")))) shouldBe empty   // known already
   }
 
   "Withholding decorations" should "drop exactly the named edge runs, each from its own side" in {
     val d = TitleDecorations(Set(Seq("kino", "seniora"), Seq("dkf")), Set(Seq("2d", "pl"), Seq("dkf")))
-    thePoint {
-      TitleDecorationsLearner.without(d, Set("prefix" -> Seq("dkf"), "suffix" -> Seq("2d", "pl"))) shouldBe TitleDecorations(Set(Seq("kino", "seniora")), Set(Seq("dkf")))
-      TitleDecorationsLearner.without(d, Set.empty) shouldBe d
-    }
+    TitleDecorationsLearner.without(d, Set("prefix" -> Seq("dkf"), "suffix" -> Seq("2d", "pl"))) shouldBe TitleDecorations(Set(Seq("kino", "seniora")), Set(Seq("dkf")))
+    TitleDecorationsLearner.without(d, Set.empty) shouldBe d
   }
 
   "The resolver's artefact" should "load, and hold only what learning emits" in {
     val artefact = TitleDecorations.fromResource(TitleDecorations.ResourcePath).get
-    thePoint {
-      artefact.decorations.foreach { d =>
-        Set("prefix", "suffix", "tail") should contain(d.side)
-        d.films should be >= 1
-        if (d.films < TitleDecorationsLearner.MinFilms) d.venues should be >= TitleDecorationsLearner.MinVenues
-        withClue(s"${d.side} \"${d.decoration}\" around ${d.examples.mkString(", ")}: ") { TitleDecorationsLearner.weak(d) shouldBe false }
-        d.examples should not be empty
-      }
-      artefact.decorations shouldBe artefact.decorations.sortBy(d => (-d.films, d.side, d.decoration))
+    artefact.decorations.foreach { d =>
+      Set("prefix", "suffix", "tail") should contain(d.side)
+      d.films should be >= 1
+      if (d.films < TitleDecorationsLearner.MinFilms) d.venues should be >= TitleDecorationsLearner.MinVenues
+      withClue(s"${d.side} \"${d.decoration}\" around ${d.examples.mkString(", ")}: ") { TitleDecorationsLearner.weak(d) shouldBe false }
+      d.examples should not be empty
     }
+    artefact.decorations shouldBe artefact.decorations.sortBy(d => (-d.films, d.side, d.decoration))
   }
 }

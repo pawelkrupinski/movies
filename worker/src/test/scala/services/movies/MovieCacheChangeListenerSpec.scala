@@ -71,9 +71,7 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
     w.moveMultikinoShowtime()
     val held = w.cache.get(filmKey).get
     w.cache.mirroring.applyUpsert(w.repository.findByIdChecked(id).answered.get, FilmWriteFence.Unfenced)
-    thePoint {
-      w.cache.get(filmKey).get should be theSameInstanceAs held
-    }
+    w.cache.get(filmKey).get should be theSameInstanceAs held
   }
 
   it should "leave it as it is when the read is of some venues alone" in {
@@ -82,11 +80,9 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
     val held   = w.cache.get(filmKey).get
     val stored = w.repository.findByIdChecked(id).answered.get.record
     val venues = VenueSlots(id, Map(Multikino -> stored.data.toSeq.collect { case (s @ CinemaShowing(Multikino, _), sd) => s -> sd }))
-    thePoint {
-      w.cache.mirroring.applyVenueSlots(venues, FilmWriteFence.Unfenced) shouldBe VenueVerdict.Applied
-      w.cache.get(filmKey).get should be theSameInstanceAs held
-      w.changed shouldBe empty
-    }
+    w.cache.mirroring.applyVenueSlots(venues, FilmWriteFence.Unfenced) shouldBe VenueVerdict.Applied
+    w.cache.get(filmKey).get should be theSameInstanceAs held
+    w.changed shouldBe empty
   }
 
   it should "keep, of a film another writer moved, every slot it did not move as the held object" in {
@@ -94,12 +90,10 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
     val held   = w.cache.get(filmKey).get
     w.streamAnotherWritersMetascore(61)
     val now = w.cache.get(filmKey).get
-    thePoint {
-      now.metascore shouldBe Some(61)
-      now.data.keySet shouldBe held.data.keySet
-      now.data.foreach { case (source, sd) => sd should be theSameInstanceAs held.data(source) }
-      w.changed.toSeq shouldBe Seq(id)
-    }
+    now.metascore shouldBe Some(61)
+    now.data.keySet shouldBe held.data.keySet
+    now.data.foreach { case (source, sd) => sd should be theSameInstanceAs held.data(source) }
+    w.changed.toSeq shouldBe Seq(id)
   }
 
   it should "take a slot whose cast another writer only reordered: the read's order is what the store holds" in {
@@ -118,18 +112,14 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
   "a projection's patch of a film whose slots the cache holds" should "keep the record's map, not a copy of it" in {
     val w = new World
     val before = w.resident
-    thePoint {
-      w.cache.patchProjected(id, filmKey, before, before.copy(metascore = Some(70))) shouldBe WriteOutcome.Written
-      assert(w.cache.get(filmKey).get.data eq before.data, "the map of held slots was copied")
-    }
+    w.cache.patchProjected(id, filmKey, before, before.copy(metascore = Some(70))) shouldBe WriteOutcome.Written
+    assert(w.cache.get(filmKey).get.data eq before.data, "the map of held slots was copied")
   }
 
   it should "tell of another process's change the change stream brings" in {
     val w = new World
     w.streamAnotherWritersMetascore(61)
-    thePoint {
-      w.changed.toSeq shouldBe Seq(id)
-    }
+    w.changed.toSeq shouldBe Seq(id)
   }
 
   // The corpus census keeps each film's part from what the cache holds, so it must hear of EVERY change — the identity
@@ -161,20 +151,16 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
     cache.mirroring.applyUpsert(StoredMovieRecord("Listener", Some(2026), film, id, Some("listener|2026")), FilmWriteFence.Unfenced)
     val heard = scala.collection.mutable.ListBuffer.empty[Option[MovieRecord]]
     cache.onResident((_, held) => heard += held.map(_.record))
-    thePoint {
-      cache.putIfPresent(filmKey, row => row.copy(data = row.data + slot(models.KinoApollo, 1))) shouldBe false
-      cache.get(filmKey) shouldBe Some(film)                            // rolled back to the row as it was
-      heard.toSeq.map(_.map(_.data.size)) shouldBe Seq(Some(2), Some(3), Some(2))   // held, updated, put back
-    }
+    cache.putIfPresent(filmKey, row => row.copy(data = row.data + slot(models.KinoApollo, 1))) shouldBe false
+    cache.get(filmKey) shouldBe Some(film)                            // rolled back to the row as it was
+    heard.toSeq.map(_.map(_.data.size)) shouldBe Seq(Some(2), Some(3), Some(2))   // held, updated, put back
   }
 
   // A listener runs inside the write's own lock: one that throws must not fail a write already made.
   it should "keep a write a resident listener fails on" in {
     val w = new World
     w.cache.onResident((_, _) => throw new IllegalStateException("listener bug"))
-    thePoint {
-      w.cache.putIfPresent(filmKey, _.copy(metascore = Some(55))) shouldBe true
-      w.resident.metascore shouldBe Some(55)
-    }
+    w.cache.putIfPresent(filmKey, _.copy(metascore = Some(55))) shouldBe true
+    w.resident.metascore shouldBe Some(55)
   }
 }

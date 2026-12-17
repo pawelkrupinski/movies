@@ -45,9 +45,7 @@ class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with tool
         }
         takes.map(_.get(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)).filter(_ != OmdbBudget.Granted)
       }
-      thePoint {
-        refused shouldBe empty
-      }
+      refused shouldBe empty
     }
   }
 
@@ -91,9 +89,7 @@ class MongoOmdbBudgetIntegrationSpec extends AnyFlatSpec with Matchers with tool
       import org.mongodb.scala.bson.collection.immutable.Document
       val stored = scala.concurrent.Await.result(isolated.database.getCollection[Document](MongoOmdbBudget.Collection)
         .find(org.mongodb.scala.model.Filters.eq("_id", OmdbBudget.dayOf(day).toString)).head(), tools.SpecTimeouts.Io)
-      thePoint {
-        stored.get("used").map(_.asNumber.longValue) shouldBe Some(1000L)
-      }
+      stored.get("used").map(_.asNumber.longValue) shouldBe Some(1000L)
     }
   }
 }

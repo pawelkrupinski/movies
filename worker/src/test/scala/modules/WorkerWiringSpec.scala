@@ -83,10 +83,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       new WorkerWiring(Country.default, injectedWorkerMetrics = Some(metrics)) with TestWiring
     val (first, second) = (wiringOn(shared), wiringOn(shared))
     afterwards { first.stop(); second.stop() } {
-      thePoint {
-        first.movieCache.stringPool should be theSameInstanceAs shared.stringPool
-        second.movieCache.stringPool should be theSameInstanceAs shared.stringPool
-      }
+      first.movieCache.stringPool should be theSameInstanceAs shared.stringPool
+      second.movieCache.stringPool should be theSameInstanceAs shared.stringPool
     }
   }
 
@@ -96,10 +94,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
       new WorkerWiring(Country.default, posterShrinkGate = g) with TestWiring
     val (first, second) = (wiringWith(gate), wiringWith(gate))
     afterwards { first.stop(); second.stop() } {
-      thePoint {
-        first.posterShrinker.gate should be theSameInstanceAs gate
-        second.posterShrinker.gate should be theSameInstanceAs gate
-      }
+      first.posterShrinker.gate should be theSameInstanceAs gate
+      second.posterShrinker.gate should be theSameInstanceAs gate
     }
   }
 
@@ -107,10 +103,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val wiring = new SpyWiring
     afterwards(wiring.stop()) {
       wiring.start()
-      thePoint {
-        wiring.scrapeStarted.get shouldBe true
-        wiring.projectionStarted.get shouldBe true
-      }
+      wiring.scrapeStarted.get shouldBe true
+      wiring.projectionStarted.get shouldBe true
     }
   }
 
@@ -121,10 +115,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     wiring.start()
     val text = PrometheusExposition.render(wiring.workerMetrics.registry)
     wiring.stop()
-    thePoint {
-      Seq("filmweb_fallback", "filmweb_drop").foreach { alerter =>
-        text should include regex s"""kinowo_worker_alerter_enabled\\{alerter="$alerter",country="pl"\\} [01]"""
-      }
+    Seq("filmweb_fallback", "filmweb_drop").foreach { alerter =>
+      text should include regex s"""kinowo_worker_alerter_enabled\\{alerter="$alerter",country="pl"\\} [01]"""
     }
   }
 
@@ -141,9 +133,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     afterwards(wiring.stop()) {
       val before = wiring.taskQueue.countByState().values.sum
       wiring.eventBus.publish(ImdbIdMissing("Dune", Some(2024), "Dune"))
-      thePoint {
-        wiring.taskQueue.countByState().values.sum shouldBe before
-      }
+      wiring.taskQueue.countByState().values.sum shouldBe before
     }
   }
 
@@ -155,10 +145,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   it should "wire both reapers with a sub-5-minute tick interval so enqueues stay flat" in {
     val wiring = new SpyWiring
     afterwards(wiring.stop()) {
-      thePoint {
-        wiring.enrichmentTickInterval.value should be <= (1.minute: FiniteDuration)
-        wiring.detailTickInterval.value     should be <= (1.minute: FiniteDuration)
-      }
+      wiring.enrichmentTickInterval.value should be <= (1.minute: FiniteDuration)
+      wiring.detailTickInterval.value     should be <= (1.minute: FiniteDuration)
     }
   }
 
@@ -170,11 +158,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   it should "cap the shared background concurrency budget at 4 by default" in {
     val wiring = new SpyWiring
     afterwards(wiring.stop()) {
-      thePoint {
-        wiring.backgroundBudget match {
-          case budget: SharedExecutionBudget => budget.maxConcurrent shouldBe 4
-          case other                         => fail(s"expected a SharedExecutionBudget, got $other")
-        }
+      wiring.backgroundBudget match {
+        case budget: SharedExecutionBudget => budget.maxConcurrent shouldBe 4
+        case other                         => fail(s"expected a SharedExecutionBudget, got $other")
       }
     }
   }
@@ -208,15 +194,13 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val w1 = new Probe(Country.Poland, budget)
     val w2 = new Probe(Country.Poland, budget)
 
-    thePoint {
-      (w1.backgroundBudget eq budget)              shouldBe true
-      (w2.backgroundBudget eq budget)              shouldBe true
-      (w1.backgroundBudget eq w2.backgroundBudget) shouldBe true
+    (w1.backgroundBudget eq budget)              shouldBe true
+    (w2.backgroundBudget eq budget)              shouldBe true
+    (w1.backgroundBudget eq w2.backgroundBudget) shouldBe true
 
-      w1.country shouldBe Country.Poland
-      w1.defaultScrapeCitiesForTest shouldBe Country.Poland.cities.map(_.slug).toSet
-      w1.dbNameForTest              shouldBe Country.Poland.mongoDb
-    }
+    w1.country shouldBe Country.Poland
+    w1.defaultScrapeCitiesForTest shouldBe Country.Poland.cities.map(_.slug).toSet
+    w1.dbNameForTest              shouldBe Country.Poland.mongoDb
   }
 
   // Every knob the wiring reads comes off the Env its root handed it — not a
@@ -226,12 +210,10 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val tuned = new Probe(Country.Poland, budget,
       tools.Env.of("MONGODB_DB" -> "kinowo_probe_db", "KINOWO_SCRAPE_TASKS_PER_VENUE" -> "3"))
     val plain = new Probe(Country.Poland, budget)
-    thePoint {
-      tuned.dbNameForTest       shouldBe "kinowo_probe_db"
-      tuned.scrapeTasksPerVenue shouldBe settings.ScrapeTasksPerVenue(3)
-      plain.dbNameForTest       shouldBe Country.Poland.mongoDb
-      plain.scrapeTasksPerVenue shouldBe settings.ScrapeTasksPerVenue(1)
-    }
+    tuned.dbNameForTest       shouldBe "kinowo_probe_db"
+    tuned.scrapeTasksPerVenue shouldBe settings.ScrapeTasksPerVenue(3)
+    plain.dbNameForTest       shouldBe Country.Poland.mongoDb
+    plain.scrapeTasksPerVenue shouldBe settings.ScrapeTasksPerVenue(1)
   }
 
   // A wiring that only forces the pure, no-I/O catalog derivations (`detailEnrichers`)
@@ -249,26 +231,20 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // country): Poland's worker once recorded a UK chain's detail fetches under its own /uptime. Cinema City is the
   // Polish chain-wide enricher, and a Polish worker holds it only.
   "detailEnrichers" should "exclude another country's chain-wide enricher" in {
-    thePoint {
-      new DetailProbe(Country.UnitedKingdom).detailEnricherClassNames should not contain "CinemaCityScraper"
-    }
+    new DetailProbe(Country.UnitedKingdom).detailEnricherClassNames should not contain "CinemaCityScraper"
   }
 
   it should "include it for the country that actually has that chain" in {
-    thePoint {
-      new DetailProbe(Country.Poland).detailEnricherClassNames should contain ("CinemaCityScraper")
-    }
+    new DetailProbe(Country.Poland).detailEnricherClassNames should contain ("CinemaCityScraper")
   }
 
   // Cineworld's film details come with its listing (the platform's batched `movies?ids=`); cineworld.co.uk is never
   // asked for a film's details again, by a task, the reaper or the identity (the owner, 2026-12-05).
   it should "hold no Cineworld enricher: the chain's details come with its listing" in {
     val uk = new DetailProbe(Country.UnitedKingdom)
-    thePoint {
-      uk.detailEnricherClassNames should not contain "CineworldClient"
-      uk.readableGroups should not contain "cineworld"
-      uk.fetchingGroups should not contain "cineworld"
-    }
+    uk.detailEnricherClassNames should not contain "CineworldClient"
+    uk.readableGroups should not contain "cineworld"
+    uk.fetchingGroups should not contain "cineworld"
   }
 
   // flicks.co.uk is retired: its venues' stored film pages stay readable to the identity (`detailEnrichers`), but no
@@ -276,11 +252,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   "pageFetchingEnrichers" should "leave out the retired UK Flicks venues' pages, which the identity still reads" in {
     val uk     = new DetailProbe(Country.UnitedKingdom)
     val flicks = services.cinemas.common.FlicksClient.detailGroupOf(services.cinemas.common.FlicksMarket.UnitedKingdom)
-    thePoint {
-      uk.readableGroups should contain (flicks)
-      uk.fetchingGroups should not contain flicks
-      uk.detailEnrichersByGroup.keySet should not contain flicks
-    }
+    uk.readableGroups should contain (flicks)
+    uk.fetchingGroups should not contain flicks
+    uk.detailEnrichersByGroup.keySet should not contain flicks
   }
 
   // The phase split: cinema-site HTTP (`httpFetch`) and third-party metadata/rating
@@ -300,10 +274,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   "The worker's movie repository" should "have both the screenings and the slots split wired" in {
     val wiring = new PhaseLeafProbe
     afterwards(wiring.stop()) {
-      thePoint {
-        wiring.movieRepository.hasScreenings shouldBe true
-        wiring.movieRepository.hasSlots      shouldBe true
-      }
+      wiring.movieRepository.hasScreenings shouldBe true
+      wiring.movieRepository.hasSlots      shouldBe true
     }
   }
 
@@ -354,12 +326,10 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     afterwards(wiring.stop()) {
       wiring.movieCache.rehydrate()
 
-      thePoint {
-        noException should be thrownBy wiring.imdbIdRecovery.resolve(unknownFilm, Some(2026), unknownFilm)
+      noException should be thrownBy wiring.imdbIdRecovery.resolve(unknownFilm, Some(2026), unknownFilm)
 
-        requests.gets.filter(_.contains("cinemeta")) should not be empty // the ladder was walked to its last rung
-        requests.gets.filter(_.contains("letterboxd.com")) shouldBe empty
-      }
+      requests.gets.filter(_.contains("cinemeta")) should not be empty // the ladder was walked to its last rung
+      requests.gets.filter(_.contains("letterboxd.com")) shouldBe empty
     }
   }
 
@@ -442,12 +412,10 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
           imdbId = Some(ImdbId("tt0068321")), filmwebUrl = Some("https://www.filmweb.pl/film/Brzezina-1970-8085")))), normalizer = titleNormalizer)
     }
     afterRatingSweep(wiring) {
-      thePoint {
-        withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
-          wiring.sources should contain allOf ("imdb", "filmweb")   // eligible without a tmdbId
-          wiring.sources should not contain "rt"                     // RT/MC really are tmdbId-gated
-          wiring.sources should not contain "mc"
-        }
+      withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
+        wiring.sources should contain allOf ("imdb", "filmweb")   // eligible without a tmdbId
+        wiring.sources should not contain "rt"                     // RT/MC really are tmdbId-gated
+        wiring.sources should not contain "mc"
       }
     }
   }
@@ -491,10 +459,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   "the harness rating drain" should "claim through as many workers as the background budget allows" in {
     val wiring = new ConcurrencyRecordingWiring(new SharedExecutionBudget(4))
     afterRatingSweep(wiring) {
-      thePoint {
-        withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
-          wiring.peakInFlight should be > 1
-        }
+      withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
+        wiring.peakInFlight should be > 1
       }
     }
   }
@@ -507,10 +473,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   it should "stay strictly serial under a same-thread budget" in {
     val wiring = new ConcurrencyRecordingWiring(new tools.SameThreadExecutionBudget)
     afterRatingSweep(wiring) {
-      thePoint {
-        withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
-          wiring.peakInFlight shouldBe 1
-        }
+      withClue(s"peak in-flight rating handlers: ${wiring.peakInFlight}: ") {
+        wiring.peakInFlight shouldBe 1
       }
     }
   }
@@ -518,11 +482,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   "the harness rating sweep" should "not drive Filmweb for a country that has no Filmweb" in {
     val wiring = new RatingSourceRecordingWiring { override protected def filmwebEnabled: Boolean = false }
     afterRatingSweep(wiring) {
-      thePoint {
-        withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
-          wiring.sources should contain allOf ("imdb", "rt", "mc")   // the sweep DID run
-          wiring.sources should not contain "filmweb"                 // …and skipped only this
-        }
+      withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
+        wiring.sources should contain allOf ("imdb", "rt", "mc")   // the sweep DID run
+        wiring.sources should not contain "filmweb"                 // …and skipped only this
       }
     }
   }
@@ -537,10 +499,8 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
         stubbedRottenTomatoes(() => throw new RuntimeException("RT slug probe 404'd"))
     }
     afterRatingSweep(wiring) {
-      thePoint {
-        withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
-          wiring.sources should contain allOf ("imdb", "mc", "filmweb")
-        }
+      withClue(s"sources driven: ${wiring.sources.mkString(", ")}: ") {
+        wiring.sources should contain allOf ("imdb", "mc", "filmweb")
       }
     }
   }
@@ -549,9 +509,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   it should "still drive Filmweb for a country that has it" in {
     val wiring = new RatingSourceRecordingWiring
     afterRatingSweep(wiring) {
-      thePoint {
-        wiring.sources should contain ("filmweb")
-      }
+      wiring.sources should contain ("filmweb")
     }
   }
 
@@ -560,25 +518,21 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // sets KINOWO_IDENTITY_RATING_GATE.
   "the rating gate" should "be off for a country that has not chosen it, unless KINOWO_IDENTITY_RATING_GATE switches it on" in {
     val budget = new SharedExecutionBudget(4)
-    thePoint {
-      new Probe(Country.Poland, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
-      new Probe(Country.Poland, budget, tools.Env.of("KINOWO_IDENTITY_RATING_GATE" -> "true")).ratingGate should not be
-        theSameInstanceAs(models.RatingGate.off)
-    }
+    new Probe(Country.Poland, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
+    new Probe(Country.Poland, budget, tools.Env.of("KINOWO_IDENTITY_RATING_GATE" -> "true")).ratingGate should not be
+      theSameInstanceAs(models.RatingGate.off)
   }
 
   it should "be on for the countries that chose it, with no KINOWO_IDENTITY_RATING_GATE set" in {
     val budget = new SharedExecutionBudget(4)
-    thePoint {
-      Seq(Country.Germany, Country.Spain).foreach { c =>
-        withClue(s"${c.code}: ") {
-          new Probe(c, budget).ratingGate should not be theSameInstanceAs(models.RatingGate.off)
-        }
+    Seq(Country.Germany, Country.Spain).foreach { c =>
+      withClue(s"${c.code}: ") {
+        new Probe(c, budget).ratingGate should not be theSameInstanceAs(models.RatingGate.off)
       }
-      Seq(Country.UnitedKingdom, Country.UnitedStates).foreach { c =>
-        withClue(s"${c.code}: ") {
-          new Probe(c, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
-        }
+    }
+    Seq(Country.UnitedKingdom, Country.UnitedStates).foreach { c =>
+      withClue(s"${c.code}: ") {
+        new Probe(c, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
       }
     }
   }
@@ -667,9 +621,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val wiring = new Threads
     wiring.identityModel
     wiring.stop()
-    thePoint {
-      wiring.modelThreads.map(_.isShutdown) shouldBe Seq(true, true)
-    }
+    wiring.modelThreads.map(_.isShutdown) shouldBe Seq(true, true)
   }
 
   // Each rebuild built its own trace store, whose writer thread no one ever stopped: one idle thread per
@@ -713,9 +665,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
                       runtimeMinutes = Some(131), director = Seq("Cecil B. DeMille"), countries = Seq("USA")))), normalizer)
     val movie = services.readmodel.ReadModelProjection.resolve(stored, normalizer)
     val gate = new Probe(Country.Poland, new SharedExecutionBudget(4), tools.Env.of("KINOWO_IDENTITY_RATING_GATE" -> "true")).ratingGate
-    thePoint {
-      gate(stored, movie) shouldBe models.RatingGate.withheld(movie)
-    }
+    gate(stored, movie) shouldBe models.RatingGate.withheld(movie)
   }
 
   // A pod that boots inside an hour a previous pod already claimed (`SettleReaper`'s window) still projects as soon as its

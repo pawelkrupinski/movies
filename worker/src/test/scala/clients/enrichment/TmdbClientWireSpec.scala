@@ -10,7 +10,6 @@ import tools.{HttpFetch, HttpStatusException, InMemoryFleetHostPace, MutableCloc
 
 import java.time.Instant
 import scala.concurrent.duration._
-import tools.ThePoint.thePoint
 
 /**
  * TMDB asked through the chain production asks it through (`HttpWiring.pacedWire`): a transient failure is retried
@@ -40,66 +39,50 @@ class TmdbClientWireSpec extends AnyFlatSpec with Matchers {
 
   "TmdbClient" should "have a transient TMDB 500 asked again by the chain, and succeed on the next try" in {
     val wire = new FakeWire(n => if (n == 1) throw status(500) else ExternalIds)
-    thePoint {
-      client(wire).imdbId(TmdbId(27205)) shouldBe Some("tt1375666")
-      wire.calls shouldBe 2
-    }
+    client(wire).imdbId(TmdbId(27205)) shouldBe Some("tt1375666")
+    wire.calls shouldBe 2
   }
 
   it should "have a request timeout asked again by the chain" in {
     val wire = new FakeWire(n => if (n == 1) throw new java.net.http.HttpTimeoutException("request timed out") else ExternalIds)
-    thePoint {
-      client(wire).imdbId(TmdbId(27205)) shouldBe Some("tt1375666")
-      wire.calls shouldBe 2
-    }
+    client(wire).imdbId(TmdbId(27205)) shouldBe Some("tt1375666")
+    wire.calls shouldBe 2
   }
 
   it should "send a 5xx that persists the chain's tries only, not a retry of its own around them" in {
     val wire = new FakeWire(_ => throw status(500))
-    thePoint {
-      a[HttpStatusException] should be thrownBy client(wire).imdbId(TmdbId(1))
-      wire.calls shouldBe RetryingHttpFetch.Attempts
-    }
+    a[HttpStatusException] should be thrownBy client(wire).imdbId(TmdbId(1))
+    wire.calls shouldBe RetryingHttpFetch.Attempts
   }
 
   it should "NOT retry a 404 — TMDB's no-such-film fails at once" in {
     val wire = new FakeWire(_ => throw status(404))
-    thePoint {
-      a[HttpStatusException] should be thrownBy client(wire).imdbId(TmdbId(1))
-      wire.calls shouldBe 1
-    }
+    a[HttpStatusException] should be thrownBy client(wire).imdbId(TmdbId(1))
+    wire.calls shouldBe 1
   }
 
   it should "NOT retry a FileNotFoundException — a fixture-replay miss is permanent, not transient" in {
     val wire = new FakeWire(_ => throw new java.io.FileNotFoundException("fixtures/.../images.content"))
-    thePoint {
-      a[java.io.FileNotFoundException] should be thrownBy client(wire).imdbId(TmdbId(1))
-      wire.calls shouldBe 1
-    }
+    a[java.io.FileNotFoundException] should be thrownBy client(wire).imdbId(TmdbId(1))
+    wire.calls shouldBe 1
   }
 
   it should "wait out a 429 at the gate and read the answer after it" in {
     val wire = new FakeWire(n => if (n == 1) throw status(429, Some(2.seconds)) else ExternalIds)
-    thePoint {
-      client(wire).imdbId(TmdbId(27205)) shouldBe Some("tt1375666")
-      wire.calls shouldBe 2
-    }
+    client(wire).imdbId(TmdbId(27205)) shouldBe Some("tt1375666")
+    wire.calls shouldBe 2
   }
 
   // ── external_ids: capture wikidata_id alongside imdb_id ─────────────────────
 
   it should "parse both imdb_id and wikidata_id from one /external_ids call" in {
     val wire = new FakeWire(_ => """{"id":603,"imdb_id":"tt0133093","wikidata_id":"Q83495"}""")
-    thePoint {
-      client(wire).externalIds(TmdbId(603)) shouldBe TmdbClient.ExternalIds(Some(ImdbId("tt0133093")), Some(WikidataId("Q83495")))
-      wire.calls shouldBe 1 // both ids from the SAME round-trip
-    }
+    client(wire).externalIds(TmdbId(603)) shouldBe TmdbClient.ExternalIds(Some(ImdbId("tt0133093")), Some(WikidataId("Q83495")))
+    wire.calls shouldBe 1 // both ids from the SAME round-trip
   }
 
   it should "leave wikidata_id None when TMDB records no Wikidata cross-reference" in {
     val wire = new FakeWire(_ => """{"id":1,"imdb_id":"tt0000001"}""")
-    thePoint {
-      client(wire).externalIds(TmdbId(1)) shouldBe TmdbClient.ExternalIds(Some(ImdbId("tt0000001")), None)
-    }
+    client(wire).externalIds(TmdbId(1)) shouldBe TmdbClient.ExternalIds(Some(ImdbId("tt0000001")), None)
   }
 }

@@ -35,12 +35,10 @@ class ChangeFeedSpec extends AnyFlatSpec with Matchers {
     drained :+= feed.drain()
     pool.shutdown()
     val changes = drained.flatMap(_.changes)
-    thePoint {
-      changes.size + drained.map(_.dropped).sum shouldBe threads * each
-      changes.distinct.size shouldBe changes.size
-      drained.last.changes.size should be <= capacity
-      // each thread's changes come out in the order it offered them
-      changes.groupBy(_ / each).values.foreach(own => own shouldBe own.sorted)
-    }
+    changes.size + drained.map(_.dropped).sum shouldBe threads * each
+    changes.distinct.size shouldBe changes.size
+    drained.last.changes.size should be <= capacity
+    // each thread's changes come out in the order it offered them
+    changes.groupBy(_ / each).values.foreach(own => own shouldBe own.sorted)
   }
 }

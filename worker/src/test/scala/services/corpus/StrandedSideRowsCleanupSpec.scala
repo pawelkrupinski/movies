@@ -75,10 +75,8 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
     val cleanup   = new StrandedSideRowsCleanup(failing, () => { retiredSwept += 1; RetiredVenueRows.none }, () => (), () => true, scheduler)
     afterwards(cleanup.stop()) {
       cleanup.start()
-      thePoint {
-        noException should be thrownBy scheduler.ticks.head._1.run()
-        retiredSwept shouldBe 1   // the stranded sweep throwing does not skip the retired-venue one
-      }
+      noException should be thrownBy scheduler.ticks.head._1.run()
+      retiredSwept shouldBe 1   // the stranded sweep throwing does not skip the retired-venue one
     }
   }
 
@@ -110,11 +108,9 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
       () => { retiredSwept += 1; throw new RuntimeException("mongo went away") }, () => (), () => true, scheduler)
     afterwards(cleanup.stop()) {
       cleanup.start()
-      thePoint {
-        noException should be thrownBy scheduler.ticks.head._1.run()
-        retiredSwept shouldBe 1
-        screenings.findForFilm(FilmId("dead|2020")) shouldBe empty   // the stranded sweep still ran
-      }
+      noException should be thrownBy scheduler.ticks.head._1.run()
+      retiredSwept shouldBe 1
+      screenings.findForFilm(FilmId("dead|2020")) shouldBe empty   // the stranded sweep still ran
     }
   }
 
@@ -131,19 +127,15 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
       () => events :+= s"reported:${screenings.findForFilm(FilmId("dead|2020")).isEmpty}", () => true, scheduler)
     afterwards(cleanup.stop()) {
       cleanup.start()
-      thePoint {
-        noException should be thrownBy scheduler.ticks.head._1.run()
-        events shouldBe Vector("retired", "reported:true")
-      }
+      noException should be thrownBy scheduler.ticks.head._1.run()
+      events shouldBe Vector("retired", "reported:true")
     }
   }
 
   "removeStranded" should "return what the repository swept" in {
     val (repository, _) = repositoryWithStrandedRow()
-    thePoint {
-      new StrandedSideRowsCleanup(repository, () => RetiredVenueRows.none, () => (), () => true, new HeldScheduler).removeStranded() shouldBe
-        StrandedSideRows(screenings = 1, slots = 0, filmIds = Set(FilmId("dead|2020")))
-    }
+    new StrandedSideRowsCleanup(repository, () => RetiredVenueRows.none, () => (), () => true, new HeldScheduler).removeStranded() shouldBe
+      StrandedSideRows(screenings = 1, slots = 0, filmIds = Set(FilmId("dead|2020")))
   }
 
   /** The stranded sweep is a backstop now: a film's own delete takes its side rows (the event), so
@@ -158,30 +150,28 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
     val scheduler = new HeldScheduler
     val cleanup   = new StrandedSideRowsCleanup(repository, () => { retired += 1; RetiredVenueRows.none }, () => (),
       StrandedSideRowsCleanup.weekly(runStore, clock), scheduler)
-    thePoint {
-      afterwards(cleanup.stop()) {
-        cleanup.start()
-        val tick = scheduler.ticks.head._1
+    afterwards(cleanup.stop()) {
+      cleanup.start()
+      val tick = scheduler.ticks.head._1
 
-        tick.run()                                              // Wednesday: not the backstop's day
-        screenings.findForFilm(FilmId("dead|2020")) should not be empty
+      tick.run()                                              // Wednesday: not the backstop's day
+      screenings.findForFilm(FilmId("dead|2020")) should not be empty
 
-        clock.advance(java.time.Duration.ofDays(1))             // Thursday
-        tick.run()
-        screenings.findForFilm(FilmId("dead|2020")) shouldBe empty
-        runStore.claimedIds should have size 1
+      clock.advance(java.time.Duration.ofDays(1))             // Thursday
+      tick.run()
+      screenings.findForFilm(FilmId("dead|2020")) shouldBe empty
+      runStore.claimedIds should have size 1
 
-        screenings.upsertSlot(FilmId("dead|2020"), "helios␟dead", ListedShowtimes(tomorrow, None), clock.instant())
-        clock.advance(java.time.Duration.ofHours(6))            // a second boot's tick, the same Thursday
-        tick.run()
-        (1 to 6).foreach { _ => clock.advance(java.time.Duration.ofDays(1)); tick.run() }   // Friday to Wednesday
-        screenings.findForFilm(FilmId("dead|2020")) should not be empty
+      screenings.upsertSlot(FilmId("dead|2020"), "helios␟dead", ListedShowtimes(tomorrow, None), clock.instant())
+      clock.advance(java.time.Duration.ofHours(6))            // a second boot's tick, the same Thursday
+      tick.run()
+      (1 to 6).foreach { _ => clock.advance(java.time.Duration.ofDays(1)); tick.run() }   // Friday to Wednesday
+      screenings.findForFilm(FilmId("dead|2020")) should not be empty
 
-        clock.advance(java.time.Duration.ofDays(1))             // the next Thursday
-        tick.run()
-        screenings.findForFilm(FilmId("dead|2020")) shouldBe empty
-        retired shouldBe 10                                     // every tick swept retired venues
-      }
+      clock.advance(java.time.Duration.ofDays(1))             // the next Thursday
+      tick.run()
+      screenings.findForFilm(FilmId("dead|2020")) shouldBe empty
+      retired shouldBe 10                                     // every tick swept retired venues
     }
   }
 
@@ -226,14 +216,12 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
       Helios -> SourceData(title = Some("Gone"), releaseYear = Some(2026), showtimes = tomorrow))))
     val cache = HydratedMovieCache.over(repository)
     val id    = cache.idOf(cache.keyOf("Gone", Some(2026))).get
-    thePoint {
-      screenings.findForFilm(id) should not be empty
-      slots.findForFilm(id) should not be empty
+    screenings.findForFilm(id) should not be empty
+    slots.findForFilm(id) should not be empty
 
-      cache.retireProjected(id) shouldBe WriteOutcome.Written
+    cache.retireProjected(id) shouldBe WriteOutcome.Written
 
-      screenings.findForFilm(id) shouldBe empty
-      slots.findForFilm(id) shouldBe empty
-    }
+    screenings.findForFilm(id) shouldBe empty
+    slots.findForFilm(id) shouldBe empty
   }
 }

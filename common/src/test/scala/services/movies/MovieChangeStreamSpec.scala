@@ -298,9 +298,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val early  = under.attachFenced((_, _) => (), _ => ())
     afterwards { early.close(); under.close() } {
       under.open(); under.open()
-      thePoint {
-        source.opens shouldBe Seq(None)
-      }
+      source.opens shouldBe Seq(None)
     }
   }
 
@@ -342,11 +340,9 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     afterwards { handleA.close(); handleB.close(); under.close() } {
       source.emit(event("delete", "film|2024", fullDocument = null))
 
-      thePoint {
-        delivered.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-        deletedA shouldBe Seq("film|2024")
-        deletedB shouldBe Seq("film|2024")
-      }
+      delivered.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+      deletedA shouldBe Seq("film|2024")
+      deletedB shouldBe Seq("film|2024")
     }
   }
 
@@ -400,12 +396,10 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     closing(handle, under) {
       slots.upsertSlot(FilmId("film|2024"), "Kino␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
 
-      thePoint {
-        delivered.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-        reread shouldBe Seq("film|2024")                // the film was re-read by id, once
-        got.map(_.id) shouldBe Seq(FilmId("film|2024")) // and fanned out as an upsert
-        got.head.record.imdbId shouldBe Some("tt0000002")
-      }
+      delivered.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+      reread shouldBe Seq("film|2024")                // the film was re-read by id, once
+      got.map(_.id) shouldBe Seq(FilmId("film|2024")) // and fanned out as an upsert
+      got.head.record.imdbId shouldBe Some("tt0000002")
     }
   }
 
@@ -421,18 +415,16 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     // Without the gate how many coalesce would depend on thread timing, not on the mechanism.
     val rig = new SideBurstRig // its drain: the gated movies upsert, then the one side-collection re-read
     import rig.*
-    thePoint {
-      closing(handle, under) {
-        source.emit(emptyEvent("insert", "other|2024"))
-        val Burst = 20
-        (0 until Burst).foreach(i => writeSlot(s"Film $i", venue = s"Venue$i"))
-        writeScreening()
-        release()
-        reread.get()               shouldBe 1          // one re-read for the whole burst
-        dispatched.get()           shouldBe 2          // the gated movies upsert + that one re-read
-        slotsSeen.coalesced.get()  shouldBe Burst - 1  // every slot event after the first rode the queued apply
-        screeningsSeen.coalesced.get() shouldBe 1      // …and so did the screenings event, counted on ITS cursor
-      }
+    closing(handle, under) {
+      source.emit(emptyEvent("insert", "other|2024"))
+      val Burst = 20
+      (0 until Burst).foreach(i => writeSlot(s"Film $i", venue = s"Venue$i"))
+      writeScreening()
+      release()
+      reread.get()               shouldBe 1          // one re-read for the whole burst
+      dispatched.get()           shouldBe 2          // the gated movies upsert + that one re-read
+      slotsSeen.coalesced.get()  shouldBe Burst - 1  // every slot event after the first rode the queued apply
+      screeningsSeen.coalesced.get() shouldBe 1      // …and so did the screenings event, counted on ITS cursor
     }
   }
 
@@ -469,23 +461,17 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
 
   it should "re-read a film once for a burst whose rows keep landing within its quiet time, however long it runs" in {
     // 8 rows 150 ms apart: 1.05 s of burst, far past the 300 ms quiet time — each row pushes it on
-    thePoint {
-      spacedBurst(Some(MovieChangeStream.Debounce(millis(300), millis(5000))), rows = 8, spacing = 150) shouldBe 1
-    }
+    spacedBurst(Some(MovieChangeStream.Debounce(millis(300), millis(5000))), rows = 8, spacing = 150) shouldBe 1
   }
 
   it should "re-read a film per row of a spaced burst when nothing debounces" in {
-    thePoint {
-      spacedBurst(None, rows = 6, spacing = 30) shouldBe 6
-    }
+    spacedBurst(None, rows = 6, spacing = 30) shouldBe 6
   }
 
   it should "re-read a film whose burst never goes quiet once its cap is reached, not when the burst ends" in {
     // 20 rows 100 ms apart (2 s) under a 600 ms cap: one re-read per 600 ms the burst runs (at 600,
     // 1200 and 1800), then the tail's — never one at the end of the whole burst
-    thePoint {
-      spacedBurst(Some(MovieChangeStream.Debounce(millis(300), millis(600))), rows = 20, spacing = 100) shouldBe 4
-    }
+    spacedBurst(Some(MovieChangeStream.Debounce(millis(300), millis(600))), rows = 20, spacing = 100) shouldBe 4
   }
 
   it should "apply a film still held by its debounce when it closes, not drop it" in {
@@ -511,10 +497,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     closing(handle, under) {
       upsertHeldFilm(slots)
       under.releaseHeld()
-      thePoint {
-        eventually(reread.get() shouldBe 1)
-        under.held shouldBe 0
-      }
+      eventually(reread.get() shouldBe 1)
+      under.held shouldBe 0
     }
   }
 
@@ -545,12 +529,10 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
 
   it should "debounce where a country's films' changes cluster — the US, the UK and Germany — and nowhere else" in {
     import models.Country.*
-    thePoint {
-      Seq(UnitedStates, UnitedKingdom, Germany).map(MovieChangeStream.Debounce.forCountry).distinct shouldBe
-        Seq(Some(MovieChangeStream.Debounce.Worker))
-      Seq(Poland, Spain).flatMap(MovieChangeStream.Debounce.forCountry) shouldBe empty
-      models.Country.all.toSet shouldBe Set(UnitedStates, UnitedKingdom, Germany, Poland, Spain) // a new country decides too
-    }
+    Seq(UnitedStates, UnitedKingdom, Germany).map(MovieChangeStream.Debounce.forCountry).distinct shouldBe
+      Seq(Some(MovieChangeStream.Debounce.Worker))
+    Seq(Poland, Spain).flatMap(MovieChangeStream.Debounce.forCountry) shouldBe empty
+    models.Country.all.toSet shouldBe Set(UnitedStates, UnitedKingdom, Germany, Poland, Spain) // a new country decides too
   }
 
   // A change confined to some venues' showtimes is applied from those venues alone when every
@@ -635,10 +617,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     afterwards { heldHandle.close(); held.close(); handle.close(); under.close() } {
       ring.get.apply(FilmId(row("film|2024", venue).value), () => acks.add("showtimes")); slotRing.get.apply(FilmId(row("film|2024", venue).value), () => acks.add("slot"))
       held.releaseHeld()
-      thePoint {
-        eventually(acks.size shouldBe 2)
-        venueReads.get() shouldBe 0; rereads.get() shouldBe 1
-      }
+      eventually(acks.size shouldBe 2)
+      venueReads.get() shouldBe 0; rereads.get() shouldBe 1
     }
   }
 
@@ -697,15 +677,13 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       // The SAME tick's side-collection writes — the venue's row actually moving, not noise.
       // `updateIfPresent` writes `movies` BEFORE `screenings`/`movie_slots` (see
       // `MongoMovieRepository.scala`), so the movies event arriving first, as above, is the real order.
-      thePoint {
-        writeSlot("Film")
-        writeScreening()
-        release()
-        dispatched.get()              shouldBe 2 // the warm-up's own dispatch + film|2024's ONE dispatch
-        reread.get()                  shouldBe 1 // film|2024's own movies apply re-read covers the whole burst
-        slotsSeen.coalesced.get()     shouldBe 1 // the movie_slots write rode the queued movies apply
-        screeningsSeen.coalesced.get() shouldBe 1 // …and so did the screenings write
-      }
+      writeSlot("Film")
+      writeScreening()
+      release()
+      dispatched.get()              shouldBe 2 // the warm-up's own dispatch + film|2024's ONE dispatch
+      reread.get()                  shouldBe 1 // film|2024's own movies apply re-read covers the whole burst
+      slotsSeen.coalesced.get()     shouldBe 1 // the movie_slots write rode the queued movies apply
+      screeningsSeen.coalesced.get() shouldBe 1 // …and so did the screenings write
     }
   }
 
@@ -741,10 +719,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       source.emit(event("update", "film|2024", StoredMovieDto.fromDomain("film|2024", MovieRecord(imdbId = Some(ImdbId("tt0000002"))), Instant.EPOCH)))
       gate.countDown()
 
-      thePoint {
-        drained.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-        got.filter(_.id == FilmId("film|2024")).map(_.record.imdbId) shouldBe Seq(Some("tt0000002")) // not lost, and not the stale first write
-      }
+      drained.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+      got.filter(_.id == FilmId("film|2024")).map(_.record.imdbId) shouldBe Seq(Some("tt0000002")) // not lost, and not the stale first write
     }
   }
 
@@ -793,11 +769,9 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
 
     under.close()
 
-    thePoint {
-      closedSides.toSet shouldBe Set("slots", "screenings")
-      source.unsubscribed.get shouldBe true
-      under.isWatching shouldBe false
-    }
+    closedSides.toSet shouldBe Set("slots", "screenings")
+    source.unsubscribed.get shouldBe true
+    under.isWatching shouldBe false
   }
 
   // THE RESUME POSITION IS WHAT HAS BEEN APPLIED, NOT WHAT HAS BEEN DELIVERED. The apply
@@ -841,11 +815,9 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val under  = stream(source, resumeToken = token)
     val handle = under.watch(_ => (), _ => ())
     closing(handle, under) {
-      thePoint {
-        source.opens shouldBe empty
-        withClue("the deferred open never retried: ")(_root_.tools.Eventually.poll()(source.opens.nonEmpty) shouldBe true)
-        source.opens.toSeq shouldBe Seq(Some(saved))
-      }
+      source.opens shouldBe empty
+      withClue("the deferred open never retried: ")(_root_.tools.Eventually.poll()(source.opens.nonEmpty) shouldBe true)
+      source.opens.toSeq shouldBe Seq(Some(saved))
     }
   }
 
@@ -861,10 +833,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val first  = under.watch(_ => (), _ => ())
     val second = under.watch(_ => (), _ => ())
     afterwards { first.close(); second.close(); under.close() } {
-      thePoint {
-        reads.get shouldBe 1
-        source.opens shouldBe empty
-      }
+      reads.get shouldBe 1
+      source.opens shouldBe empty
     }
   }
 
@@ -928,12 +898,10 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val (delivered, under, handle) = watchingBrokenThenRecovering(source, token)
     closing(handle, under) {
       source.emit(emptyEvent("insert", "broken|2024"))
-      thePoint {
-        withClue("the failed film must reach the listeners once a later read answers: ")(
-          delivered.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe "broken|2024")
-        withClue("the retry read the film's current state, so the event is applied and the position may pass it: ")(
-          eventually(token.current.map(_.getString("_data").getValue) shouldBe Some("token-broken|2024")))
-      }
+      withClue("the failed film must reach the listeners once a later read answers: ")(
+        delivered.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe "broken|2024")
+      withClue("the retry read the film's current state, so the event is applied and the position may pass it: ")(
+        eventually(token.current.map(_.getString("_data").getValue) shouldBe Some("token-broken|2024")))
     }
   }
 

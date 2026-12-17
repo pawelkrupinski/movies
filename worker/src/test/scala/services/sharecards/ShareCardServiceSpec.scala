@@ -40,10 +40,8 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val rig    = new Rig(download = new CountingDownload(failing = Set("https://multikino.example/403.jpg")))
     val movie  = film(poster = "https://multikino.example/403.jpg").copy(fallbackPosterUrls = Seq("https://cdn.example/b.jpg"))
     val inputs = rig.service.inputs(movie)
-    thePoint {
-      rig.service.render(inputs, Seq(ShareCardReason.NewFilm)) shouldBe ShareCardMetrics.Outcome.Rendered
-      rig.service.existing(inputs) shouldBe Some(inputs.version(Some("https://cdn.example/b.jpg")))
-    }
+    rig.service.render(inputs, Seq(ShareCardReason.NewFilm)) shouldBe ShareCardMetrics.Outcome.Rendered
+    rig.service.existing(inputs) shouldBe Some(inputs.version(Some("https://cdn.example/b.jpg")))
   }
 
   it should "not render again for inputs whose card exists" in {
@@ -61,10 +59,8 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   it should "finish with a card without a poster when every poster fails, rather than retry the task" in {
     val rig    = new Rig(download = new CountingDownload(failing = Set("https://cdn.example/poster-a.jpg")))
     val inputs = rig.service.inputs(film())
-    thePoint {
-      renderTask(rig, inputs, attempts = 1) shouldBe HandlerOutcome.Done
-      rig.service.existing(inputs) shouldBe Some(inputs.version(None))
-    }
+    renderTask(rig, inputs, attempts = 1) shouldBe HandlerOutcome.Done
+    rig.service.existing(inputs) shouldBe Some(inputs.version(None))
   }
 
   it should "count a posterless card's re-try apart from a film's first poster load" in {
@@ -73,11 +69,9 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
       override val metrics = series.forCountry("pl")
     }
     val inputs = rig.service.inputs(film())
-    thePoint {
-      rig.service.render(inputs, Seq(ShareCardReason.NewFilm)) shouldBe ShareCardMetrics.Outcome.RenderedNoPoster
-      rig.service.render(inputs, Seq(ShareCardReason.Backfill), RenderMode.PosterRetry) shouldBe ShareCardMetrics.Outcome.Existing
-      (series.posterLoadCount("pl", ok = false, attempt = PosterAttempt.First), series.posterLoadCount("pl", ok = false, attempt = PosterAttempt.Retry)) shouldBe ((1.0, 1.0))
-    }
+    rig.service.render(inputs, Seq(ShareCardReason.NewFilm)) shouldBe ShareCardMetrics.Outcome.RenderedNoPoster
+    rig.service.render(inputs, Seq(ShareCardReason.Backfill), RenderMode.PosterRetry) shouldBe ShareCardMetrics.Outcome.Existing
+    (series.posterLoadCount("pl", ok = false, attempt = PosterAttempt.First), series.posterLoadCount("pl", ok = false, attempt = PosterAttempt.Retry)) shouldBe ((1.0, 1.0))
   }
 
   it should "count a film without posters whose card cannot be written as failed, and retry the task" in {
@@ -90,12 +84,10 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     }
     val rig = new Rig(store = full) { override val metrics = series.forCountry("pl") }
     val inputs = rig.service.inputs(film().copy(posterUrl = None))
-    thePoint {
-      inputs.posterUrls shouldBe empty
-      rig.service.render(inputs, Seq(ShareCardReason.NewFilm)) shouldBe ShareCardMetrics.Outcome.Failed
-      series.renderCount("pl", ShareCardMetrics.Outcome.Failed, ShareCardReason.NewFilm) shouldBe 1.0
-      renderTask(rig, inputs, attempts = 1) shouldBe a[HandlerOutcome.Reschedule]
-    }
+    inputs.posterUrls shouldBe empty
+    rig.service.render(inputs, Seq(ShareCardReason.NewFilm)) shouldBe ShareCardMetrics.Outcome.Failed
+    series.renderCount("pl", ShareCardMetrics.Outcome.Failed, ShareCardReason.NewFilm) shouldBe 1.0
+    renderTask(rig, inputs, attempts = 1) shouldBe a[HandlerOutcome.Reschedule]
   }
 
   // A burst on the renders panel names only a reason; the log line names the films, and which of
@@ -107,11 +99,9 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
       rig.service.render(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm))
       rig.service.render(rig.service.inputs(movie.copy(synopsis = Some("Paul Atryda wraca."))), Seq(ShareCardReason.Details))
     }
-    thePoint {
-      events.map(_.getFormattedMessage) shouldBe Seq(
-        """share card: f0123456789abcd "Diuna" rendered — new_film""",
-        """share card: f0123456789abcd "Diuna" rendered — details(synopsis)""")
-    }
+    events.map(_.getFormattedMessage) shouldBe Seq(
+      """share card: f0123456789abcd "Diuna" rendered — new_film""",
+      """share card: f0123456789abcd "Diuna" rendered — details(synopsis)""")
   }
 
   it should "log a render a newer request superseded" in {
@@ -121,9 +111,7 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val events = tools.LogCapture.thisThread(classOf[ShareCardService].getName) {
       rig.service.renderIfLatest(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm))
     }
-    thePoint {
-      events.map(_.getFormattedMessage) shouldBe Seq("""share card: f0123456789abcd "Diuna" superseded — new_film""")
-    }
+    events.map(_.getFormattedMessage) shouldBe Seq("""share card: f0123456789abcd "Diuna" superseded — new_film""")
   }
 
   "A projection" should "enqueue a render only when something the card draws changed" in {
@@ -154,10 +142,8 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     Seq(8.0, 8.3).foreach(imdb => rig.service.onProjected(movie.copy(ratings = movie.ratings.copy(imdb = Some(imdb)))))
     // Both claimable now: nothing is held back for a day.
     val now = Iterator.continually(rig.queue.claim(WorkerId("spec"), 1.minute, T0)).takeWhile(_.isDefined).flatten.toSeq
-    thePoint {
-      now.map(t => ShareCardInputs.fromPayload(t.payload).flatMap(_.imdb)) shouldBe Seq(Some(8.0), Some(8.3))
-      now.map(_.payload("reasons")).distinct shouldBe Seq(ShareCardReason.Ratings)
-    }
+    now.map(t => ShareCardInputs.fromPayload(t.payload).flatMap(_.imdb)) shouldBe Seq(Some(8.0), Some(8.3))
+    now.map(_.payload("reasons")).distinct shouldBe Seq(ShareCardReason.Ratings)
   }
 
   it should "re-render with reason poster when the poster the card was drawn from is no longer a candidate" in {
@@ -166,20 +152,16 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     rig.service.render(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm))
     rig.service.current(movie)
     val moved = rig.service.inputs(movie.copy(posterUrl = Some("https://cdn.example/new.jpg")))
-    thePoint {
-      rig.service.reasonsFor(moved) shouldBe Seq(ShareCardReason.Poster)
-      rig.service.reasonsFor(rig.service.inputs(movie.copy(title = "Diuna 2", posterUrl = Some("https://cdn.example/new.jpg")))) shouldBe
-        Seq(ShareCardReason.Poster, ShareCardReason.Title)
-      rig.service.reasonsFor(rig.service.inputs(film(id = "fnew"))) shouldBe Seq(ShareCardReason.NewFilm)
-    }
+    rig.service.reasonsFor(moved) shouldBe Seq(ShareCardReason.Poster)
+    rig.service.reasonsFor(rig.service.inputs(movie.copy(title = "Diuna 2", posterUrl = Some("https://cdn.example/new.jpg")))) shouldBe
+      Seq(ShareCardReason.Poster, ShareCardReason.Title)
+    rig.service.reasonsFor(rig.service.inputs(film(id = "fnew"))) shouldBe Seq(ShareCardReason.NewFilm)
   }
 
   it should "not render a card for a film with no screenings" in {
     val rig = new Rig
     rig.service.onUnscreened(film())
-    thePoint {
-      drain(rig.queue) shouldBe empty
-    }
+    drain(rig.queue) shouldBe empty
   }
 
   // A restart forgets what each card was last drawn with (32 deploys a day on 09-25), and every
@@ -190,14 +172,12 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val movie  = film()
     before.service.render(before.service.inputs(movie), Seq(ShareCardReason.NewFilm))
     val after  = new Rig(store = before.store)
-    thePoint {
-      after.service.reasonsFor(after.service.inputs(movie.copy(ratings = movie.ratings.copy(imdb = Some(8.1))))) shouldBe
-        Seq(ShareCardReason.Ratings)
-      after.service.reasonsFor(after.service.inputs(movie.copy(title = "Diuna 2", ratings = movie.ratings.copy(imdb = Some(8.1))))) shouldBe
-        Seq(ShareCardReason.Backfill, ShareCardReason.Ratings)
-      after.service.reasonsFor(after.service.inputs(movie.copy(title = "Diuna 2"))) shouldBe Seq(ShareCardReason.Backfill)
-      after.service.reasonsFor(after.service.inputs(movie)) shouldBe Seq(ShareCardReason.Backfill)
-    }
+    after.service.reasonsFor(after.service.inputs(movie.copy(ratings = movie.ratings.copy(imdb = Some(8.1))))) shouldBe
+      Seq(ShareCardReason.Ratings)
+    after.service.reasonsFor(after.service.inputs(movie.copy(title = "Diuna 2", ratings = movie.ratings.copy(imdb = Some(8.1))))) shouldBe
+      Seq(ShareCardReason.Backfill, ShareCardReason.Ratings)
+    after.service.reasonsFor(after.service.inputs(movie.copy(title = "Diuna 2"))) shouldBe Seq(ShareCardReason.Backfill)
+    after.service.reasonsFor(after.service.inputs(movie)) shouldBe Seq(ShareCardReason.Backfill)
   }
 
   "current" should "keep the card a film had while the card for its new inputs renders, then switch" in {
@@ -222,12 +202,10 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     rig.service.enqueueRender(rig.service.inputs(film(id = "fbacklog")), Seq(ShareCardReason.Backfill))
     rig.service.requestFirstCard(film(), T0.plusSeconds(120))
     val queued = drain(rig.queue)
-    thePoint {
-      queued.head.taskType shouldBe TaskType.RenderShareCard
-      queued.head.payload("filmId") shouldBe "f0123456789abcd"
-      queued.head.payload(ShareCardService.FirstKey) shouldBe "true"
-      queued.map(_.taskType) should contain (TaskType.ReleaseShareCardHold)
-    }
+    queued.head.taskType shouldBe TaskType.RenderShareCard
+    queued.head.payload("filmId") shouldBe "f0123456789abcd"
+    queued.head.payload(ShareCardService.FirstKey) shouldBe "true"
+    queued.map(_.taskType) should contain (TaskType.ReleaseShareCardHold)
   }
 
   // Ahead of the backlog, but not a day old: a back-dated `submittedAt` bought the priority
@@ -236,9 +214,7 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val rig = new Rig
     rig.service.requestFirstCard(film(), T0.plusSeconds(120))
     val render = rig.queue.monitor(10).active.find(_.taskType == TaskType.RenderShareCard.name).get
-    thePoint {
-      render.claimableSince shouldBe rig.clock.instant()
-    }
+    render.claimableSince shouldBe rig.clock.instant()
   }
 
   "Two replicas" should "render one card once, however many of them ask" in {
@@ -246,10 +222,8 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val second = new Rig(store = first.store)
     val inputs = first.service.inputs(film())
     val secondOnSharedQueue = new ShareCardService(models.Country.default, first.store, new ShareCardDrawing(first.store, second.posters, first.metrics, first.clock), first.queue, new FacebookRescrapeQueue(first.rescrapeStore, models.Country.default.code), second.metrics, second.clock)
-    thePoint {
-      first.service.enqueueRender(inputs, Seq(ShareCardReason.NewFilm)) shouldBe models.EnqueueResult.Added
-      secondOnSharedQueue.enqueueRender(inputs, Seq(ShareCardReason.NewFilm)) shouldBe models.EnqueueResult.Duplicate
-      drain(first.queue).map(_.taskType) shouldBe Seq(TaskType.RenderShareCard)
-    }
+    first.service.enqueueRender(inputs, Seq(ShareCardReason.NewFilm)) shouldBe models.EnqueueResult.Added
+    secondOnSharedQueue.enqueueRender(inputs, Seq(ShareCardReason.NewFilm)) shouldBe models.EnqueueResult.Duplicate
+    drain(first.queue).map(_.taskType) shouldBe Seq(TaskType.RenderShareCard)
   }
 }

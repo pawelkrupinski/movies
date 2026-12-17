@@ -130,9 +130,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     index = new VenuePageIndex(failing, _ => answered += index.answer(enricher, "http://b"))
     index.settle()
     index.settle()
-    thePoint {
-      answered.toSeq shouldBe Seq(Some(Some(Full)))
-    }
+    answered.toSeq shouldBe Seq(Some(Some(Full)))
   }
 
   /** Pages a and b read into venue_pages, whose first scan fails after a: b is read only by the next. */
@@ -149,9 +147,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
   }
 
   "A venue page" should "be a gap until it is read into venue_pages" in {
-    thePoint {
-      new World().index.answer(new FakeDetailEnricher(KinoApollo, Group), Page) shouldBe None
-    }
+    new World().index.answer(new FakeDetailEnricher(KinoApollo, Group), Page) shouldBe None
   }
 
   it should "answer what the page stated once read, and no detail once found gone" in {
@@ -212,10 +208,8 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     world.index.settle()
     Seq("http://a", "http://b").foreach(page => world.store(Group, page, VenuePage.Read(Full)))
     world.index.settle()
-    thePoint {
-      facts.takeMoved() shouldBe None
-      facts.takeMoved() shouldBe Some(Nil)
-    }
+    facts.takeMoved() shouldBe None
+    facts.takeMoved() shouldBe Some(Nil)
   }
 
   // Cinema City lists "Lalka" and "Ladies Night - Lalka" on one film row; their facts once shared one slot,
@@ -228,10 +222,8 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     world.store("cinema-city", "http://cc/lalka", VenuePage.Read(lalka))
     world.store("cinema-city", "http://cc/ladies-night-lalka", VenuePage.Read(dolly))
     world.index.settle()
-    thePoint {
-      world.index.answer(plaza, "http://cc/lalka") shouldBe Some(Some(lalka))
-      world.index.answer(new FakeDetailEnricher(CinemaCityKinepolis, "cinema-city"), "http://cc/ladies-night-lalka") shouldBe Some(Some(dolly))
-    }
+    world.index.answer(plaza, "http://cc/lalka") shouldBe Some(Some(lalka))
+    world.index.answer(new FakeDetailEnricher(CinemaCityKinepolis, "cinema-city"), "http://cc/ladies-night-lalka") shouldBe Some(Some(dolly))
   }
 
   "The detail enrichment" should "make the page answer through venue_pages, and announce it" in {
@@ -287,10 +279,8 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
     SpecPool.shuttingDown(pool) {
       val answers = Seq.fill(20)(Seq(read, unread)).flatten.map(listing => pool.submit(() => listing -> lookups.detail(listing))).map(_.get)
-      thePoint {
-        answers.collect { case (listing, answer) if listing eq unread => answer }.distinct shouldBe Seq(Answer.Unknown)
-        answers.collect { case (listing, answer) if listing eq read => answer.isAnswered }.distinct shouldBe Seq(true)
-      }
+      answers.collect { case (listing, answer) if listing eq unread => answer }.distinct shouldBe Seq(Answer.Unknown)
+      answers.collect { case (listing, answer) if listing eq read => answer.isAnswered }.distinct shouldBe Seq(true)
     }
   }
 }

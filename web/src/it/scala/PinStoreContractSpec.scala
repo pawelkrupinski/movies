@@ -47,18 +47,14 @@ class PinStoreContractSpec extends AnyFlatSpec with Matchers with tools.Isolated
       val pins  = Seq(PinClaim.IsFilm(TmdbId(1)), PinClaim.NeverFilm(TmdbId(2)), PinClaim.SameFilm).zip(Seq(Seq(first), Seq(second), Seq(first, second).sorted))
         .map { case (claim, listings) => Pin(listings, claim, "admin@example.com", "why", At) }
       pins.foreach(store.insert)
-      thePoint {
-        store.all().toSet shouldBe pins.toSet
-      }
+      store.all().toSet shouldBe pins.toSet
     }
   }
 
   "a pin store without a database" should "hold nothing, delete nothing and refuse a pin" in {
     val store = new MongoPinStore(None)
-    thePoint {
-      store.all() shouldBe empty
-      store.delete("any") shouldBe false
-      an[IllegalStateException] should be thrownBy store.insert(Pin(Seq(first), PinClaim.SameFilm, "admin@example.com", "why", At))
-    }
+    store.all() shouldBe empty
+    store.delete("any") shouldBe false
+    an[IllegalStateException] should be thrownBy store.insert(Pin(Seq(first), PinClaim.SameFilm, "admin@example.com", "why", At))
   }
 }

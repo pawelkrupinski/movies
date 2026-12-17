@@ -10,7 +10,6 @@ import controllers.MongoMirrorFreshness
 
 import java.util.Date
 import scala.concurrent.Await
-import tools.ThePoint.thePoint
 
 /**
  * The `/debug` navbar's mirror age is only as good as the read behind it, and
@@ -39,14 +38,10 @@ class MirrorFreshnessIntegrationSpec extends AnyFlatSpec with Matchers with tool
     stamp("movies", "corpus", older)
     stamp("screenings", "showtimes", newer)
 
-    thePoint {
-      new MongoMirrorFreshness(Some(db)).newestUpdate().value shouldBe newer.toInstant
-    }
+    new MongoMirrorFreshness(Some(db)).newestUpdate().value shouldBe newer.toInstant
   }
 
   it should "report nothing at all when there is no database to read" in {
-    thePoint {
-      new MongoMirrorFreshness(None).newestUpdate() shouldBe None
-    }
+    new MongoMirrorFreshness(None).newestUpdate() shouldBe None
   }
 }

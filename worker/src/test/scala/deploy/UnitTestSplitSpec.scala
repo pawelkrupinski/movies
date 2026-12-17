@@ -79,10 +79,8 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
   they should "check the gitops manifests out on the row that runs the worker's deploy specs" in {
     val lines = testJob.linesIterator.toVector
     val at    = lines.indexWhere(_.contains("/pawelkrupinski/movies-gitops"))
-    thePoint {
-      lines.slice(at - 3, at).mkString("\n") should include("if: matrix.shard == 'worker'")
-      RepoFile.matrixRows(testJob).find(_("shard") == "worker").map(_("suites")) shouldBe Some("rest")
-    }
+    lines.slice(at - 3, at).mkString("\n") should include("if: matrix.shard == 'worker'")
+    RepoFile.matrixRows(testJob).find(_("shard") == "worker").map(_("suites")) shouldBe Some("rest")
   }
 
   /** The heavy rows select their suites by name: a renamed or moved suite would leave its row running nothing while the
@@ -90,15 +88,13 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
   they should "name heavy suites that exist, each on one heavy row" in {
     val block  = buildSbt.substring(buildSbt.indexOf("lazy val HeavyRows"), buildSbt.indexOf("lazy val HeavySuites"))
     val names  = """"([a-z]+(?:\.[a-z]+)*\.[A-Z]\w+Spec)"""".r.findAllMatchIn(block).map(_.group(1)).toSeq
-    thePoint {
-      names should not be empty
-      names shouldBe names.distinct
-      names.foreach { name =>
-        withClue(name)(RepoFile.exists(s"worker/src/test/scala/${name.replace('.', '/')}.scala") shouldBe true)
-      }
-      """"(heavy\d)"\s*->\s*Set\(""".r.findAllMatchIn(block).map(_.group(1)).toSet shouldBe
-        RepoFile.matrixRows(testJob).flatMap(_.get("suites")).filter(_.startsWith("heavy")).toSet
+    names should not be empty
+    names shouldBe names.distinct
+    names.foreach { name =>
+      withClue(name)(RepoFile.exists(s"worker/src/test/scala/${name.replace('.', '/')}.scala") shouldBe true)
     }
+    """"(heavy\d)"\s*->\s*Set\(""".r.findAllMatchIn(block).map(_.group(1)).toSet shouldBe
+      RepoFile.matrixRows(testJob).flatMap(_.get("suites")).filter(_.startsWith("heavy")).toSet
   }
 
   /** The drift slices run as IdentityDriftSlicesSpec.ShardCount suites, one a row: a shard no row selects runs its
@@ -124,37 +120,31 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
    *  silently and the long pole would grow back. Every part the specs define is named, and each name is a suite. */
   they should "run every real-family spec part on identity2, by the parts SliceParts defines" in {
     val block = buildSbt.substring(buildSbt.indexOf("lazy val IdentitySecondRowSuites"), buildSbt.indexOf("lazy val workerRowSettings"))
-    thePoint {
-      block should include(s"(1 to ${services.identity.SliceParts.Count})")
-      block should include("PopulationMonotonicityPart${k}Spec")
-      block should include("ReadSetClosurePart${k}Spec")
-      (1 to services.identity.SliceParts.Count).flatMap(k =>
-        Seq(s"services.identity.PopulationMonotonicityPart${k}Spec", s"services.identity.ReadSetClosurePart${k}Spec"))
-        .foreach(name => withClue(name)(Class.forName(name).getName shouldBe name))
-      RepoFile.matrixRows(testJob).find(_("shard") == "worker-identity-2").map(_("suites")) shouldBe Some("identity2")
-    }
+    block should include(s"(1 to ${services.identity.SliceParts.Count})")
+    block should include("PopulationMonotonicityPart${k}Spec")
+    block should include("ReadSetClosurePart${k}Spec")
+    (1 to services.identity.SliceParts.Count).flatMap(k =>
+      Seq(s"services.identity.PopulationMonotonicityPart${k}Spec", s"services.identity.ReadSetClosurePart${k}Spec"))
+      .foreach(name => withClue(name)(Class.forName(name).getName shouldBe name))
+    RepoFile.matrixRows(testJob).find(_("shard") == "worker-identity-2").map(_("suites")) shouldBe Some("identity2")
   }
 
   "ci.yml's integration rows" should "be build.sbt's IT_ROW filters, each running all of itAll" in {
-    thePoint {
-      RepoFile.matrixRows(itJob).map(_("row")) should contain theSameElementsAs rowsOf("IT_ROW").toSeq
-      itJob should include("IT_ROW: ${{ matrix.row }}")
-      RepoFile.withoutComments(itJob) should include("run: sbt itAll")
-      // Every integration module carries the filter: a module without it would run its suites on both rows.
-      """\.settings\(itReportSettings, itRowSettings[,)]""".r.findAllIn(buildSbt).size shouldBe
-        """\.settings\(itReportSettings""".r.findAllIn(buildSbt).size
-    }
+    RepoFile.matrixRows(itJob).map(_("row")) should contain theSameElementsAs rowsOf("IT_ROW").toSeq
+    itJob should include("IT_ROW: ${{ matrix.row }}")
+    RepoFile.withoutComments(itJob) should include("run: sbt itAll")
+    // Every integration module carries the filter: a module without it would run its suites on both rows.
+    """\.settings\(itReportSettings, itRowSettings[,)]""".r.findAllIn(buildSbt).size shouldBe
+      """\.settings\(itReportSettings""".r.findAllIn(buildSbt).size
   }
 
   they should "name integration suites that exist, so the identity row cannot run nothing" in {
     val Named = """"(integration\.\w+)"""".r
     val block = buildSbt.substring(buildSbt.indexOf("lazy val IdentityIntegrationSuites"))
     val names = Named.findAllMatchIn(block.takeWhile(_ != ')')).map(_.group(1)).toSeq
-    thePoint {
-      names should not be empty
-      names.foreach { name =>
-        withClue(name)(SourceTrees("worker/src/it/scala").file(s"${name.stripPrefix("integration.")}.scala").toFile.exists shouldBe true)
-      }
+    names should not be empty
+    names.foreach { name =>
+      withClue(name)(SourceTrees("worker/src/it/scala").file(s"${name.stripPrefix("integration.")}.scala").toFile.exists shouldBe true)
     }
   }
 }

@@ -2,7 +2,6 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.ThePoint.thePoint
 
 /**
  * No code — production, specs or fixtures — case-maps a `String` in the JVM's default locale.
@@ -29,15 +28,13 @@ class NoDefaultLocaleCaseMappingSpec extends AnyFlatSpec with Matchers {
     }.toSeq
 
   "the detector" should "flag a bare or empty-parenthesised call and pass an explicit locale" in {
-    thePoint {
-      bareCalls("""val a = title.toLowerCase""") shouldBe Seq(1)
-      bareCalls("""val a = names.map(_.toUpperCase)""") shouldBe Seq(1)
-      bareCalls("""val a = title.toLowerCase().trim""") shouldBe Seq(1)
-      bareCalls("""val a = title.toLowerCase(Locale.ROOT)""") shouldBe empty
-      bareCalls("""val a = title.toUpperCase(polish)""") shouldBe empty
-      bareCalls("""val a = Character.toUpperCase(c)""") shouldBe empty
-      bareCalls("""// title.toLowerCase in a comment""") shouldBe empty
-    }
+    bareCalls("""val a = title.toLowerCase""") shouldBe Seq(1)
+    bareCalls("""val a = names.map(_.toUpperCase)""") shouldBe Seq(1)
+    bareCalls("""val a = title.toLowerCase().trim""") shouldBe Seq(1)
+    bareCalls("""val a = title.toLowerCase(Locale.ROOT)""") shouldBe empty
+    bareCalls("""val a = title.toUpperCase(polish)""") shouldBe empty
+    bareCalls("""val a = Character.toUpperCase(c)""") shouldBe empty
+    bareCalls("""// title.toLowerCase in a comment""") shouldBe empty
   }
 
   /** In a Twirl template only the paren-less form: an inline script's JS `s.toLowerCase()`
@@ -51,30 +48,24 @@ class NoDefaultLocaleCaseMappingSpec extends AnyFlatSpec with Matchers {
     }.toSeq
 
   "the template detector" should "flag a paren-less Scala call and pass JS calls and explicit locales" in {
-    thePoint {
-      bareTemplateCalls("""data-haystack="@{(title + orig).toLowerCase}"""") shouldBe Seq(1)
-      bareTemplateCalls("""var q = input.value.trim().toLowerCase();""") shouldBe empty
-      bareTemplateCalls("""@title.toLowerCase(java.util.Locale.ROOT)""") shouldBe empty
-    }
+    bareTemplateCalls("""data-haystack="@{(title + orig).toLowerCase}"""") shouldBe Seq(1)
+    bareTemplateCalls("""var q = input.value.trim().toLowerCase();""") shouldBe empty
+    bareTemplateCalls("""@title.toLowerCase(java.util.Locale.ROOT)""") shouldBe empty
   }
 
   "Production templates" should "never case-map a String in the JVM's default locale" in {
     val offenders = twirlFiles(MainRoots).flatMap(path => bareTemplateCalls(read(path)).map(line => s"$path:$line"))
-    thePoint {
-      withClue("Pass java.util.Locale.ROOT to these template toLowerCase/toUpperCase calls:\n" +
-        offenders.mkString("\n") + "\n") {
-        offenders shouldBe empty
-      }
+    withClue("Pass java.util.Locale.ROOT to these template toLowerCase/toUpperCase calls:\n" +
+      offenders.mkString("\n") + "\n") {
+      offenders shouldBe empty
     }
   }
 
   "Production sources" should "never case-map a String in the JVM's default locale" in {
     val offenders = scalaFiles(MainRoots).flatMap(path => bareCalls(read(path)).map(line => s"$path:$line"))
-    thePoint {
-      withClue("Pass Locale.ROOT (or the language the text is in) to these toLowerCase/toUpperCase calls:\n" +
-        offenders.mkString("\n") + "\n") {
-        offenders shouldBe empty
-      }
+    withClue("Pass Locale.ROOT (or the language the text is in) to these toLowerCase/toUpperCase calls:\n" +
+      offenders.mkString("\n") + "\n") {
+      offenders shouldBe empty
     }
   }
 
@@ -86,11 +77,9 @@ class NoDefaultLocaleCaseMappingSpec extends AnyFlatSpec with Matchers {
     val offenders = scalaFiles(TestRoots)
       .filterNot(_.getFileName.toString == "NoDefaultLocaleCaseMappingSpec.scala")
       .flatMap(path => bareCalls(read(path)).map(line => s"$path:$line"))
-    thePoint {
-      withClue("Pass java.util.Locale.ROOT (or the language the text is in) to these toLowerCase/toUpperCase calls:\n" +
-        offenders.mkString("\n") + "\n") {
-        offenders shouldBe empty
-      }
+    withClue("Pass java.util.Locale.ROOT (or the language the text is in) to these toLowerCase/toUpperCase calls:\n" +
+      offenders.mkString("\n") + "\n") {
+      offenders shouldBe empty
     }
   }
 
@@ -101,10 +90,8 @@ class NoDefaultLocaleCaseMappingSpec extends AnyFlatSpec with Matchers {
     val offenders = browserFiles(MainRoots ++ TestRoots).flatMap { path =>
       read(path).linesIterator.zipWithIndex.collect { case (line, index) if line.contains("java.util.Locale") => s"$path:${index + 1}" }
     }
-    thePoint {
-      withClue("JavaScript has no java.util.Locale; use plain toLowerCase() / toUpperCase() here:\n" + offenders.mkString("\n") + "\n") {
-        offenders shouldBe empty
-      }
+    withClue("JavaScript has no java.util.Locale; use plain toLowerCase() / toUpperCase() here:\n" + offenders.mkString("\n") + "\n") {
+      offenders shouldBe empty
     }
   }
 }

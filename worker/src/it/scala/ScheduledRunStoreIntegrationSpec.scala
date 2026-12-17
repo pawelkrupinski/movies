@@ -32,17 +32,13 @@ class ScheduledRunStoreIntegrationSpec extends AnyFlatSpec with Matchers with Ev
 
   "MongoScheduledRunStore.claim" should "grant a never-before-seen occurrence exactly once" in {
     val id = OccurrenceId("it-claim-once-1")
-    thePoint {
-      store.claim(id) shouldBe true
-      store.claim(id) shouldBe false // same occurrence id → loser
-    }
+    store.claim(id) shouldBe true
+    store.claim(id) shouldBe false // same occurrence id → loser
   }
 
   it should "grant distinct occurrence ids independently" in {
-    thePoint {
-      store.claim(OccurrenceId("it-distinct-a")) shouldBe true
-      store.claim(OccurrenceId("it-distinct-b")) shouldBe true
-    }
+    store.claim(OccurrenceId("it-distinct-a")) shouldBe true
+    store.claim(OccurrenceId("it-distinct-b")) shouldBe true
   }
 
   it should "stamp a claim's claimedAt — what its TTL ages it by — with the store's clock" in {
@@ -59,9 +55,7 @@ class ScheduledRunStoreIntegrationSpec extends AnyFlatSpec with Matchers with Ev
       val indexes    = Await.result(coll.listIndexes().toFuture(), SpecTimeouts.Io)
       val ttlIndex   = indexes.find(_.get("key").exists(_.asDocument().containsKey("claimedAt")))
       val ttlSeconds = ttlIndex.flatMap(_.get("expireAfterSeconds")).map(_.asNumber().longValue())
-      thePoint {
-        ttlSeconds.shouldBe(Some(48L * 3600L))
-      }
+      ttlSeconds.shouldBe(Some(48L * 3600L))
     }
   }
 }

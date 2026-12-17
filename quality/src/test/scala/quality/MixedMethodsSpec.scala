@@ -3,7 +3,6 @@ package quality
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import tools.ThePoint.thePoint
 
 /** The Scala `mixed` rows: a method holding an effect site (`sbt effectSites`' lines) whose cyclomatic complexity
  *  reaches the design rules' limit is one; the split shape -- a pure decision and a thin orchestrator -- is none, nor is
@@ -618,28 +617,22 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a for" should "count no decision when it sequences an effect, one when it loops over a collection" in {
-    thePoint {
-      countedByShape("monadicFor") shouldBe 1 -> 2
-      countedByShape("collectionFor") shouldBe 2 -> 2
-      countedByShape("literalFor") shouldBe 2 -> 2
-    }
+    countedByShape("monadicFor") shouldBe 1 -> 2
+    countedByShape("collectionFor") shouldBe 2 -> 2
+    countedByShape("literalFor") shouldBe 2 -> 2
   }
 
   it should "count one for a for without yield (a foreach over anything) and one for a guard in a sequencing for" in {
-    thePoint {
-      countedByShape("loopFor") shouldBe 2 -> 2
-      countedByShape("guardedFor") shouldBe 2 -> 3
-    }
+    countedByShape("loopFor") shouldBe 2 -> 2
+    countedByShape("guardedFor") shouldBe 2 -> 3
   }
 
   "a match" should "count one decision for two arms, like an if/else, and as before for three arms or more" in {
-    thePoint {
-      countedByShape("twoArms") shouldBe 2 -> 3
-      countedByShape("twoArmsDefault") shouldBe 2 -> 2
-      countedByShape("twoArmsDispatched") shouldBe 1 -> 3 // a thin dispatch on a pure call: its one decision leaves, no more
-      countedByShape("defaultDispatched") shouldBe 1 -> 2 // its default arm was never a decision, so it leaves none
-      countedByShape("threeArms") shouldBe 3 -> 3
-      countedByShape("threeArmsNoDefault") shouldBe 4 -> 4
-    }
+    countedByShape("twoArms") shouldBe 2 -> 3
+    countedByShape("twoArmsDefault") shouldBe 2 -> 2
+    countedByShape("twoArmsDispatched") shouldBe 1 -> 3 // a thin dispatch on a pure call: its one decision leaves, no more
+    countedByShape("defaultDispatched") shouldBe 1 -> 2 // its default arm was never a decision, so it leaves none
+    countedByShape("threeArms") shouldBe 3 -> 3
+    countedByShape("threeArmsNoDefault") shouldBe 4 -> 4
   }
 }

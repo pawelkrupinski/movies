@@ -43,12 +43,10 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val wrongDirector = listing(Multikino, "Mulholland Drive", Some(1961), Some("Lee Tamahori"), Some(62))
     val r = IdentityResolver.resolve(Seq(wrongDirector), new FilmTable(lynch.take(1), normalizer), normalizer, ResolveInputs.Unpinned)
     val decision = r.decisionOf(wrongDirector.key)
-    thePoint {
-      withClue(decision.render) {
-        decision.basis shouldBe ResolverDecision.Basis.Vetoed
-        decision.trace.vetoed.flatMap(_.by) shouldBe defined
-        decision.trace.rulesOf(wrongDirector.key).exists(_.value.startsWith("veto:")) shouldBe true
-      }
+    withClue(decision.render) {
+      decision.basis shouldBe ResolverDecision.Basis.Vetoed
+      decision.trace.vetoed.flatMap(_.by) shouldBe defined
+      decision.trace.rulesOf(wrongDirector.key).exists(_.value.startsWith("veto:")) shouldBe true
     }
   }
 
@@ -60,10 +58,8 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     def by(listings: Seq[Listing]) =
       IdentityResolver.resolve(listings, new FilmTable(lynch.take(1), normalizer), normalizer, ResolveInputs.Unpinned)
         .decisionOf(wrongDirector.key).trace.vetoed.flatMap(_.by)
-    thePoint {
-      by(Seq(wrongDirector)) shouldBe defined
-      by(Seq(wrongDirector, again)) shouldBe by(Seq(wrongDirector))
-    }
+    by(Seq(wrongDirector)) shouldBe defined
+    by(Seq(wrongDirector, again)) shouldBe by(Seq(wrongDirector))
   }
 
   it should "say, for a listing no rule took, which condition stopped each rule" in {
@@ -149,34 +145,28 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val denying = listing(KinoApollo, "Tatarak", Some(1961), Some("Lee Tamahori"), Some(62))
     val r = IdentityResolver.resolve(Seq(bare, denying), new FilmTable(tatarak, normalizer), normalizer, ResolveInputs.Unpinned)
     val node = r.decisionOf(bare.key).trace.nodes(bare.key)
-    thePoint {
-      withClue(r.decisionOf(bare.key).render + "\n" + node.refusals.mkString("\n")) {
-        if (r.decisionOf(bare.key).film.isEmpty) {
-          node.blocker shouldBe Some("withdrawn:sibling-denies-film")
-          val withdrawn = node.refusals.find(_.rule == "withdrawn").get
-          withdrawn.film shouldBe Some(1)
-          withdrawn.detail should include ("Tatarak")
-        } else fail("expected the bare listing's own match to be withdrawn")
-      }
+    withClue(r.decisionOf(bare.key).render + "\n" + node.refusals.mkString("\n")) {
+      if (r.decisionOf(bare.key).film.isEmpty) {
+        node.blocker shouldBe Some("withdrawn:sibling-denies-film")
+        val withdrawn = node.refusals.find(_.rule == "withdrawn").get
+        withdrawn.film shouldBe Some(1)
+        withdrawn.detail should include ("Tatarak")
+      } else fail("expected the bare listing's own match to be withdrawn")
     }
   }
 
   "a learned rule's id" should "keep an upper bound apart from a lower one" in {
     // the signed runtime.delta learns both sides: "<= -1" and ">= 1" are two rules, never one id
-    thePoint {
-      DecisionTrace.id("Learned(runtime.delta >= 11 AND title in {none,overlap})") shouldBe "learned-runtime-delta-11-and-title-in-none-overlap"
-      DecisionTrace.id("Learned(runtime.delta <= -1 AND year.distance >= 2)") shouldBe "learned-runtime-delta-at-most-minus-1-and-year-distance-2"
-      DecisionTrace.id("Learned(runtime.delta <= -1 AND year.distance >= 2)") should not be DecisionTrace.id("Learned(runtime.delta >= 1 AND year.distance >= 2)")
-    }
+    DecisionTrace.id("Learned(runtime.delta >= 11 AND title in {none,overlap})") shouldBe "learned-runtime-delta-11-and-title-in-none-overlap"
+    DecisionTrace.id("Learned(runtime.delta <= -1 AND year.distance >= 2)") shouldBe "learned-runtime-delta-at-most-minus-1-and-year-distance-2"
+    DecisionTrace.id("Learned(runtime.delta <= -1 AND year.distance >= 2)") should not be DecisionTrace.id("Learned(runtime.delta >= 1 AND year.distance >= 2)")
   }
 
   "a title" should "name the title rules it took and the formats peeled off it" in {
     // `xtra-pokaz-filmu`: "Klub Filmowy: pokaz filmu „Mira”" searches as "Mira"
-    thePoint {
-      normalizer.firedRules(Rialto, "Klub Filmowy: pokaz filmu \"Mira\"") should contain ("title:xtra-pokaz-filmu")
-      normalizer.firedRules(Rialto, "Mira") shouldBe empty
-      normalizer.firedRules(Rialto, "Mistyczka 2D napisy").filter(_.startsWith("format:")) should not be empty
-    }
+    normalizer.firedRules(Rialto, "Klub Filmowy: pokaz filmu \"Mira\"") should contain ("title:xtra-pokaz-filmu")
+    normalizer.firedRules(Rialto, "Mira") shouldBe empty
+    normalizer.firedRules(Rialto, "Mistyczka 2D napisy").filter(_.startsWith("format:")) should not be empty
   }
 
   // A batch of traces asked the canonical and search tiers once per LISTING, and a us re-resolve's ~100k listings bill
@@ -185,10 +175,8 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val title  = "Klub Filmowy: pokaz filmu \"Mira\""
     val venues = Seq(Rialto, Multikino, KinoApollo)
     val shared = mutable.HashMap.empty[String, Seq[String]]
-    thePoint {
-      venues.map(normalizer.firedRules(_, title, shared)) shouldBe venues.map(normalizer.firedRules(_, title))
-      shared should have size 1
-    }
+    venues.map(normalizer.firedRules(_, title, shared)) shouldBe venues.map(normalizer.firedRules(_, title))
+    shared should have size 1
   }
 
   "the incremental model" should "file each re-resolved family's traces, drop a removed family's, and keep none in memory" in {

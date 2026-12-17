@@ -45,11 +45,9 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     monitor.recordFailure("TMDB", "IOException: timeout")
 
     val history = monitor.history("TMDB")
-    thePoint {
-      history should have size 1
-      history.head.successes shouldBe 2
-      history.head.failures shouldBe 1
-    }
+    history should have size 1
+    history.head.successes shouldBe 2
+    history.head.failures shouldBe 1
   }
 
   // `recentStatuses` is the cheap classification input the /uptime page reads
@@ -60,70 +58,56 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val base = UptimeMonitor.bucketTimestamp(specClock.millis())
     val step = UptimeMonitor.BucketDurationMs
     // Oldest → newest: green, zero, red, red.
-    thePoint {
-      external(monitor, "Kino", base - 3 * step, successes = 1, failures = 0, zeroes = 0, Seq.empty)
-      external(monitor, "Kino", base - 2 * step, successes = 0, failures = 0, zeroes = 1, Seq.empty)
-      external(monitor, "Kino", base - 1 * step, successes = 0, failures = 1, zeroes = 0, Seq.empty)
-      external(monitor, "Kino", base,            successes = 0, failures = 1, zeroes = 0, Seq.empty)
+    external(monitor, "Kino", base - 3 * step, successes = 1, failures = 0, zeroes = 0, Seq.empty)
+    external(monitor, "Kino", base - 2 * step, successes = 0, failures = 0, zeroes = 1, Seq.empty)
+    external(monitor, "Kino", base - 1 * step, successes = 0, failures = 1, zeroes = 0, Seq.empty)
+    external(monitor, "Kino", base,            successes = 0, failures = 1, zeroes = 0, Seq.empty)
 
-      monitor.recentStatuses("Kino", 3) shouldBe Seq("zero", "red", "red")
-      monitor.recentStatuses("Kino", 10) shouldBe Seq("green", "zero", "red", "red")
-    }
+    monitor.recentStatuses("Kino", 3) shouldBe Seq("zero", "red", "red")
+    monitor.recentStatuses("Kino", 10) shouldBe Seq("green", "zero", "red", "red")
   }
 
   it should "skip a bucket that recorded nothing, so an idle slot never counts as a verdict" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val base = UptimeMonitor.bucketTimestamp(specClock.millis())
     val step = UptimeMonitor.BucketDurationMs
-    thePoint {
-      external(monitor, "Kino", base - step, successes = 1, failures = 0, zeroes = 0, Seq.empty)
-      external(monitor, "Kino", base,        successes = 0, failures = 0, zeroes = 0, Seq.empty)
+    external(monitor, "Kino", base - step, successes = 1, failures = 0, zeroes = 0, Seq.empty)
+    external(monitor, "Kino", base,        successes = 0, failures = 0, zeroes = 0, Seq.empty)
 
-      monitor.recentStatuses("Kino", 3) shouldBe Seq("green")
-    }
+    monitor.recentStatuses("Kino", 3) shouldBe Seq("green")
   }
 
   it should "be empty for a service that has never been recorded" in {
-    thePoint {
-      new UptimeMonitor(clock = specClock, sleep = _ => ()).recentStatuses("Nope", 3) shouldBe empty
-    }
+    new UptimeMonitor(clock = specClock, sleep = _ => ()).recentStatuses("Nope", 3) shouldBe empty
   }
 
   it should "return empty history for unknown service" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    thePoint {
-      monitor.history("nonexistent") shouldBe empty
-    }
+    monitor.history("nonexistent") shouldBe empty
   }
 
   "average latency" should "be the mean of timed successful calls (1h and total)" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("TMDB", 100L)
     monitor.recordSuccess("TMDB", 300L)
-    thePoint {
-      monitor.averageMs1h("TMDB", specClock.instant()) shouldBe Some(200L)
-      monitor.averageMsTotal("TMDB") shouldBe Some(200L)
-    }
+    monitor.averageMs1h("TMDB", specClock.instant()) shouldBe Some(200L)
+    monitor.averageMsTotal("TMDB") shouldBe Some(200L)
   }
 
   it should "window the 1h average on the caller's instant, not on a clock read of its own" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("TMDB", 100L)
-    thePoint {
-      monitor.averageMs1h("TMDB", specClock.instant().plusSeconds(30 * 60)) shouldBe Some(100L)
-      monitor.averageMs1h("TMDB", specClock.instant().plusSeconds(2 * 60 * 60)) shouldBe None
-      monitor.averageMsTotal("TMDB") shouldBe Some(100L)
-    }
+    monitor.averageMs1h("TMDB", specClock.instant().plusSeconds(30 * 60)) shouldBe Some(100L)
+    monitor.averageMs1h("TMDB", specClock.instant().plusSeconds(2 * 60 * 60)) shouldBe None
+    monitor.averageMsTotal("TMDB") shouldBe Some(100L)
   }
 
   it should "be None when no call has been timed" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("TMDB")            // untimed
-    thePoint {
-      monitor.averageMs1h("TMDB", specClock.instant()) shouldBe None
-      monitor.averageMsTotal("TMDB") shouldBe None
-      monitor.averageMs1h("never-seen", specClock.instant()) shouldBe None
-    }
+    monitor.averageMs1h("TMDB", specClock.instant()) shouldBe None
+    monitor.averageMsTotal("TMDB") shouldBe None
+    monitor.averageMs1h("never-seen", specClock.instant()) shouldBe None
   }
 
   it should "not let untimed successes drag the average toward zero" in {
@@ -132,10 +116,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     monitor.recordSuccess("TMDB")            // untimed — must not count as 0ms
     monitor.recordSuccess("TMDB", 400L)
     // mean of the two TIMED calls (200, 400), not (200, 0, 400)
-    thePoint {
-      monitor.averageMsTotal("TMDB") shouldBe Some(300L)
-      monitor.history("TMDB").head.successes shouldBe 3   // all three still count as successes
-    }
+    monitor.averageMsTotal("TMDB") shouldBe Some(300L)
+    monitor.history("TMDB").head.successes shouldBe 3   // all three still count as successes
   }
 
   it should "track services independently" in {
@@ -143,13 +125,11 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     monitor.recordSuccess("TMDB")
     monitor.recordFailure("IMDb", "ConnectException: refused")
 
-    thePoint {
-      monitor.services shouldBe Set("TMDB", "IMDb")
-      monitor.history("TMDB").head.successes shouldBe 1
-      monitor.history("TMDB").head.failures shouldBe 0
-      monitor.history("IMDb").head.successes shouldBe 0
-      monitor.history("IMDb").head.failures shouldBe 1
-    }
+    monitor.services shouldBe Set("TMDB", "IMDb")
+    monitor.history("TMDB").head.successes shouldBe 1
+    monitor.history("TMDB").head.failures shouldBe 0
+    monitor.history("IMDb").head.successes shouldBe 0
+    monitor.history("IMDb").head.failures shouldBe 1
   }
 
   it should "store error messages on failure" in {
@@ -158,30 +138,24 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     monitor.recordFailure("TMDB", "HTTP 503 for GET https://api.themoviedb.org")
 
     val errors = monitor.history("TMDB").head.errors
-    thePoint {
-      errors should have size 2
-      errors.head shouldBe "IOException: Connection refused"
-      errors(1) shouldBe "HTTP 503 for GET https://api.themoviedb.org"
-    }
+    errors should have size 2
+    errors.head shouldBe "IOException: Connection refused"
+    errors(1) shouldBe "HTTP 503 for GET https://api.themoviedb.org"
   }
 
   it should "cap errors at MaxErrorsPerBucket" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     (1 to 20).foreach(i => monitor.recordFailure("TMDB", s"error $i"))
 
-    thePoint {
-      monitor.history("TMDB").head.errors should have size UptimeMonitor.MaxErrorsPerBucket
-      monitor.history("TMDB").head.failures shouldBe 20
-    }
+    monitor.history("TMDB").head.errors should have size UptimeMonitor.MaxErrorsPerBucket
+    monitor.history("TMDB").head.failures shouldBe 20
   }
 
   it should "not store errors on success" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("TMDB")
 
-    thePoint {
-      monitor.history("TMDB").head.errors shouldBe empty
-    }
+    monitor.history("TMDB").head.errors shouldBe empty
   }
 
   it should "not let a closed-client Mongo write break recording or flushing" in {
@@ -209,9 +183,7 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val ticks   = new tools.RecordingTickRecorder
     monitor.recordSuccess("Kino Rialto")
     tools.ScheduledTick.recorded("uptime-flush", 10.seconds, play.api.Logger(getClass), ticks)(monitor.flushNow())
-    thePoint {
-      ticks.completedRuns shouldBe empty
-    }
+    ticks.completedRuns shouldBe empty
   }
 
   it should "not complete the flush after one whose asynchronous write failed" in {
@@ -221,13 +193,11 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val ticks   = new tools.RecordingTickRecorder
     // Until a write's failure has landed: the flush after it is not completed.
     afterwards(client.close()) {
-      thePoint {
-        tools.Eventually.eventually {
-          val before = ticks.completedRuns.size
-          monitor.recordSuccess("Kino Rialto")
-          tools.ScheduledTick.recorded("uptime-flush", 10.seconds, play.api.Logger(getClass), ticks)(monitor.flushNow())
-          ticks.completedRuns should have size before.toLong
-        }
+      tools.Eventually.eventually {
+        val before = ticks.completedRuns.size
+        monitor.recordSuccess("Kino Rialto")
+        tools.ScheduledTick.recorded("uptime-flush", 10.seconds, play.api.Logger(getClass), ticks)(monitor.flushNow())
+        ticks.completedRuns should have size before.toLong
       }
     }
   }
@@ -280,16 +250,14 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
       successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503")))
 
     val h = monitor.history("TMDB")
-    thePoint {
-      h should have size 1
-      h.head.successes shouldBe 7
-      h.head.failures shouldBe 2
-      h.head.zeroes shouldBe 1
-      h.head.errors shouldBe Seq("HTTP 503")
-      monitor.averageMsTotal("TMDB") shouldBe Some(200L)
-      monitor.services should contain ("TMDB")
-      notified should contain ("TMDB")
-    }
+    h should have size 1
+    h.head.successes shouldBe 7
+    h.head.failures shouldBe 2
+    h.head.zeroes shouldBe 1
+    h.head.errors shouldBe Seq("HTTP 503")
+    monitor.averageMsTotal("TMDB") shouldBe Some(200L)
+    monitor.services should contain ("TMDB")
+    notified should contain ("TMDB")
   }
 
   // The change stream delivers the full post-image, which carries CUMULATIVE
@@ -298,14 +266,12 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   it should "replace (not add to) the bucket's counts when applied repeatedly" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     val timestamp = UptimeMonitor.bucketTimestamp(specClock.millis())
-    thePoint {
-      external(monitor, "IMDb", timestamp, successes = 3)
-      external(monitor, "IMDb", timestamp, successes = 5, failures = 1, errors = Seq("boom"))
+    external(monitor, "IMDb", timestamp, successes = 3)
+    external(monitor, "IMDb", timestamp, successes = 5, failures = 1, errors = Seq("boom"))
 
-      monitor.history("IMDb").head.successes shouldBe 5
-      monitor.history("IMDb").head.failures shouldBe 1
-      monitor.history("IMDb").head.errors shouldBe Seq("boom")
-    }
+    monitor.history("IMDb").head.successes shouldBe 5
+    monitor.history("IMDb").head.failures shouldBe 1
+    monitor.history("IMDb").head.errors shouldBe Seq("boom")
   }
 
   // The poller re-reads the recently-changeable buckets every interval, so the
@@ -315,19 +281,17 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   it should "fire listeners only when the applied snapshot actually changed" in {
     val heard = new Heard; import heard.*
 
-    thePoint {
-      external(monitor, "RT", timestamp, successes = 4)
-      notifications shouldBe 1
-      // Same snapshot again (next poll, no new worker activity) → no listener fire.
-      external(monitor, "RT", timestamp, successes = 4)
-      notifications shouldBe 1
-      // A real change (worker recorded more) → fires.
-      external(monitor, "RT", timestamp, successes = 5)
-      notifications shouldBe 2
-      // A change confined to the zeroes dimension also counts as a change → fires.
-      external(monitor, "RT", timestamp, successes = 5, zeroes = 1)
-      notifications shouldBe 3
-    }
+    external(monitor, "RT", timestamp, successes = 4)
+    notifications shouldBe 1
+    // Same snapshot again (next poll, no new worker activity) → no listener fire.
+    external(monitor, "RT", timestamp, successes = 4)
+    notifications shouldBe 1
+    // A real change (worker recorded more) → fires.
+    external(monitor, "RT", timestamp, successes = 5)
+    notifications shouldBe 2
+    // A change confined to the zeroes dimension also counts as a change → fires.
+    external(monitor, "RT", timestamp, successes = 5, zeroes = 1)
+    notifications shouldBe 3
   }
 
   // The poll must NOT re-read the whole 24h collection every interval — that
@@ -339,10 +303,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val filterDocument = UptimeSync.pollFilter(now).toBsonDocument()
 
     // A regression to find()/an empty filter would scan the whole collection.
-    thePoint {
-      filterDocument.isEmpty shouldBe false
-      filterDocument.getDocument("bucket").getDateTime("$gte").getValue shouldBe (now - UptimeMonitor.PollLookbackMs)
-    }
+    filterDocument.isEmpty shouldBe false
+    filterDocument.getDocument("bucket").getDateTime("$gte").getValue shouldBe (now - UptimeMonitor.PollLookbackMs)
   }
 
   // Boot hydrate must load only the displayed window, not the whole collection
@@ -352,22 +314,18 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val now = 1700000000000L
     val filterDocument = UptimeSync.hydrateFilter(now).toBsonDocument()
 
-    thePoint {
-      filterDocument.isEmpty shouldBe false
-      filterDocument.getDocument("bucket").getDateTime("$gte").getValue shouldBe
-        (UptimeMonitor.bucketTimestamp(now) - UptimeMonitor.MaxBuckets.toLong * UptimeMonitor.BucketDurationMs)
-    }
+    filterDocument.isEmpty shouldBe false
+    filterDocument.getDocument("bucket").getDateTime("$gte").getValue shouldBe
+      (UptimeMonitor.bucketTimestamp(now) - UptimeMonitor.MaxBuckets.toLong * UptimeMonitor.BucketDurationMs)
   }
 
   // Bucket granularity is 15 minutes: two records up to 14 min apart share a
   // bucket, and the retained window stays 24h (MaxBuckets * BucketDurationMs).
   "bucket granularity" should "span 15 minutes and keep a 24h retained window" in {
     val b0 = UptimeMonitor.bucketTimestamp(1700000000000L)
-    thePoint {
-      UptimeMonitor.bucketTimestamp(b0 + 14 * 60 * 1000L) shouldBe b0
-      UptimeMonitor.bucketTimestamp(b0 + 15 * 60 * 1000L) shouldBe (b0 + 15 * 60 * 1000L)
-      UptimeMonitor.MaxBuckets.toLong * UptimeMonitor.BucketDurationMs shouldBe 24L * 60 * 60 * 1000L
-    }
+    UptimeMonitor.bucketTimestamp(b0 + 14 * 60 * 1000L) shouldBe b0
+    UptimeMonitor.bucketTimestamp(b0 + 15 * 60 * 1000L) shouldBe (b0 + 15 * 60 * 1000L)
+    UptimeMonitor.MaxBuckets.toLong * UptimeMonitor.BucketDurationMs shouldBe 24L * 60 * 60 * 1000L
   }
 
   // The persisted-bucket TTL must outlive the 24h display window by exactly one
@@ -375,10 +333,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // from under it mid-window. Guards against the TTL drifting back to a flat 24h
   // or MaxBuckets changing without the TTL following.
   "the bucket TTL" should "outlive the 24h display window by one bucket (24h15m)" in {
-    thePoint {
-      UptimeMonitor.BucketTtlSeconds shouldBe (UptimeMonitor.MaxBuckets + 1).toLong * (UptimeMonitor.BucketDurationMs / 1000L)
-      UptimeMonitor.BucketTtlSeconds shouldBe (24L * 60 * 60) + (15 * 60) // 87300s
-    }
+    UptimeMonitor.BucketTtlSeconds shouldBe (UptimeMonitor.MaxBuckets + 1).toLong * (UptimeMonitor.BucketDurationMs / 1000L)
+    UptimeMonitor.BucketTtlSeconds shouldBe (24L * 60 * 60) + (15 * 60) // 87300s
   }
 
   // Per-service tags are a generic per-row label channel (the /uptime client
@@ -409,25 +365,23 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // whole point — the guard needs no read.
   "tagService" should "write only when the tags actually changed" in {
     val monitor = new UptimeMonitor(tier = UptimeTier.Owner, clock = specClock, sleep = _ => ())
-    thePoint {
-      withClue("a service this process has never tagged must be written — that first write " +
-               "is what reconciles a tag changed while the process was down: ") {
-        monitor.tagService("Kino Nowe", Set("custom:NoweClient")) shouldBe true
-      }
-      withClue("re-asserting the same tags is the once-per-scrape-cycle no-op: ") {
-        monitor.tagService("Kino Nowe", Set("custom:NoweClient")) shouldBe false
-        monitor.tagService("Kino Nowe", Set("custom:NoweClient")) shouldBe false
-      }
-      withClue("a genuine retag must still write: ") {
-        monitor.tagService("Kino Nowe", Set("shared:HeliosClient")) shouldBe true
-      }
-      withClue("clearing the tags is a change like any other: ") {
-        monitor.tagService("Kino Nowe", Set.empty) shouldBe true
-        monitor.tagService("Kino Nowe", Set.empty) shouldBe false
-      }
-      // …and the skip must not desync the in-memory view the page renders from.
-      monitor.serviceTagsSnapshot()("Kino Nowe") shouldBe Set.empty
+    withClue("a service this process has never tagged must be written — that first write " +
+             "is what reconciles a tag changed while the process was down: ") {
+      monitor.tagService("Kino Nowe", Set("custom:NoweClient")) shouldBe true
     }
+    withClue("re-asserting the same tags is the once-per-scrape-cycle no-op: ") {
+      monitor.tagService("Kino Nowe", Set("custom:NoweClient")) shouldBe false
+      monitor.tagService("Kino Nowe", Set("custom:NoweClient")) shouldBe false
+    }
+    withClue("a genuine retag must still write: ") {
+      monitor.tagService("Kino Nowe", Set("shared:HeliosClient")) shouldBe true
+    }
+    withClue("clearing the tags is a change like any other: ") {
+      monitor.tagService("Kino Nowe", Set.empty) shouldBe true
+      monitor.tagService("Kino Nowe", Set.empty) shouldBe false
+    }
+    // …and the skip must not desync the in-memory view the page renders from.
+    monitor.serviceTagsSnapshot()("Kino Nowe") shouldBe Set.empty
   }
 
   // `loadTags` is an UNFILTERED read of the whole uptimeServiceTags collection —
@@ -457,19 +411,15 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val monitor = new UptimeMonitor(tier = UptimeTier.Surfacing(), clock = specClock, sleep = _ => ())
     val runs = monitor.backgroundSchedule(Some(collection), Some(collection))
       .filter(job => job.name == "poll-buckets" || job.name == "reload-tags")
-    thePoint {
-      runs.map(job => job.name -> job.task()) shouldBe Seq("poll-buckets" -> tools.TickRun.Incomplete, "reload-tags" -> tools.TickRun.Incomplete)
-    }
+    runs.map(job => job.name -> job.task()) shouldBe Seq("poll-buckets" -> tools.TickRun.Incomplete, "reload-tags" -> tools.TickRun.Incomplete)
   }
 
   it should "schedule the interval it was constructed with" in {
     val collection = closedClientDb.getCollection("uptimeServiceTags")
     val monitor = new UptimeMonitor(tier = UptimeTier.Surfacing(tagReloadIntervalMs = 1234L), clock = specClock, sleep = _ => ())
 
-    thePoint {
-      monitor.backgroundSchedule(Some(collection), Some(collection))
-        .find(_.name == "reload-tags").map(_.periodMs) shouldBe Some(1234L)
-    }
+    monitor.backgroundSchedule(Some(collection), Some(collection))
+      .find(_.name == "reload-tags").map(_.periodMs) shouldBe Some(1234L)
   }
 
   // The worker (UptimeTier.Owner) only writes — nothing reads its
@@ -477,65 +427,47 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   it should "not be scheduled at all on the writer (worker) side" in {
     val collection = closedClientDb.getCollection("uptimeServiceTags")
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    thePoint {
-      monitor.backgroundSchedule(Some(collection), Some(collection)).map(_.name) shouldBe Seq("flush")
-    }
+    monitor.backgroundSchedule(Some(collection), Some(collection)).map(_.name) shouldBe Seq("flush")
   }
 
   "BucketSnapshot.status" should "be green when all succeed" in {
-    thePoint {
-      UptimeMonitor.BucketSnapshot(0, successes = 5, failures = 0, zeroes = 0, Seq.empty).status shouldBe "green"
-    }
+    UptimeMonitor.BucketSnapshot(0, successes = 5, failures = 0, zeroes = 0, Seq.empty).status shouldBe "green"
   }
 
   it should "be red when all fail" in {
-    thePoint {
-      UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 3, zeroes = 0, Seq("err")).status shouldBe "red"
-    }
+    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 3, zeroes = 0, Seq("err")).status shouldBe "red"
   }
 
   it should "be yellow when mixed" in {
-    thePoint {
-      UptimeMonitor.BucketSnapshot(0, successes = 2, failures = 1, zeroes = 0, Seq("err")).status shouldBe "yellow"
-    }
+    UptimeMonitor.BucketSnapshot(0, successes = 2, failures = 1, zeroes = 0, Seq("err")).status shouldBe "yellow"
   }
 
   it should "be empty when no data" in {
-    thePoint {
-      UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 0, zeroes = 0, Seq.empty).status shouldBe "empty"
-    }
+    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 0, zeroes = 0, Seq.empty).status shouldBe "empty"
   }
 
   it should "be zero when only empty-handed calls, no failures and no successes" in {
-    thePoint {
-      UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 0, zeroes = 2, Seq.empty).status shouldBe "zero"
-    }
+    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 0, zeroes = 2, Seq.empty).status shouldBe "zero"
   }
 
   it should "stay green when a real success and an empty call share a slot" in {
-    thePoint {
-      UptimeMonitor.BucketSnapshot(0, successes = 1, failures = 0, zeroes = 1, Seq.empty).status shouldBe "green"
-    }
+    UptimeMonitor.BucketSnapshot(0, successes = 1, failures = 0, zeroes = 1, Seq.empty).status shouldBe "green"
   }
 
   it should "be yellow when a failure and an empty call share a slot" in {
-    thePoint {
-      UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 1, zeroes = 1, Seq("err")).status shouldBe "yellow"
-    }
+    UptimeMonitor.BucketSnapshot(0, successes = 0, failures = 1, zeroes = 1, Seq("err")).status shouldBe "yellow"
   }
 
   "recordEmpty" should "increment the zeroes dimension and surface a zero-status bucket" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordEmpty("svc", 42L)
     val bucket = monitor.history("svc").head
-    thePoint {
-      bucket.zeroes    shouldBe 1
-      bucket.successes shouldBe 0
-      bucket.failures  shouldBe 0
-      bucket.status    shouldBe "zero"
-      // The empty round-trip still timed, so its latency feeds the average.
-      monitor.averageMsTotal("svc") shouldBe Some(42L)
-    }
+    bucket.zeroes    shouldBe 1
+    bucket.successes shouldBe 0
+    bucket.failures  shouldBe 0
+    bucket.status    shouldBe "zero"
+    // The empty round-trip still timed, so its latency feeds the average.
+    monitor.averageMsTotal("svc") shouldBe Some(42L)
   }
 
   // A scrape the Filmweb fallback served counts as a success (the user got
@@ -545,32 +477,26 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordFallbackSuccess("Kino Praha", 55L)
     val bucket = monitor.history("Kino Praha").head
-    thePoint {
-      bucket.successes shouldBe 1
-      bucket.failures  shouldBe 0
-      bucket.fallback  shouldBe true
-      bucket.status    shouldBe "green"
-      monitor.averageMsTotal("Kino Praha") shouldBe Some(55L)
-    }
+    bucket.successes shouldBe 1
+    bucket.failures  shouldBe 0
+    bucket.fallback  shouldBe true
+    bucket.status    shouldBe "green"
+    monitor.averageMsTotal("Kino Praha") shouldBe Some(55L)
   }
 
   it should "carry the fallback flag into the flushed BucketWrite" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordFallbackSuccess("Kino Praha", 30L)
     val w = monitor.drainDirty().head
-    thePoint {
-      w.successes shouldBe 1
-      w.fallback  shouldBe true
-    }
+    w.successes shouldBe 1
+    w.fallback  shouldBe true
   }
 
   it should "leave fallback false for an ordinary (non-fallback) success" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("TMDB", 10L)
-    thePoint {
-      monitor.history("TMDB").head.fallback shouldBe false
-      monitor.drainDirty().head.fallback    shouldBe false
-    }
+    monitor.history("TMDB").head.fallback shouldBe false
+    monitor.drainDirty().head.fallback    shouldBe false
   }
 
   // A green scrape with nothing in the next 72 hours (see NearTermProgramme) is
@@ -580,39 +506,31 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   "recentStatuses" should "report a thin green bucket as \"thin\"" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("Kino Polonez", 20L, thin = services.ListingThinness.Thin)
-    thePoint {
-      monitor.recentStatuses("Kino Polonez", 3) shouldBe Seq("thin")
-    }
+    monitor.recentStatuses("Kino Polonez", 3) shouldBe Seq("thin")
   }
 
   "recordSuccess with thin" should "stay green, mark the bucket thin, and carry it into the flushed write" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("Kino Polonez", 20L, thin = services.ListingThinness.Thin)
     val bucket = monitor.history("Kino Polonez").head
-    thePoint {
-      bucket.status shouldBe "green"
-      bucket.thin   shouldBe true
-      monitor.drainDirty().head.thin shouldBe true
-    }
+    bucket.status shouldBe "green"
+    bucket.thin   shouldBe true
+    monitor.drainDirty().head.thin shouldBe true
   }
 
   it should "leave thin false for an ordinary success" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("Kino Polonez", 20L)
-    thePoint {
-      monitor.history("Kino Polonez").head.thin shouldBe false
-    }
+    monitor.history("Kino Polonez").head.thin shouldBe false
   }
 
   "an external bucket update" should "propagate the thin flag and fire listeners when it flips" in {
     val heard = new Heard; import heard.*
-    thePoint {
-      external(monitor, "Kino Polonez", timestamp, successes = 1, thin = true)
-      monitor.history("Kino Polonez").head.thin shouldBe true
-      external(monitor, "Kino Polonez", timestamp, successes = 1)
-      monitor.history("Kino Polonez").head.thin shouldBe false
-      notifications shouldBe 2
-    }
+    external(monitor, "Kino Polonez", timestamp, successes = 1, thin = true)
+    monitor.history("Kino Polonez").head.thin shouldBe true
+    external(monitor, "Kino Polonez", timestamp, successes = 1)
+    monitor.history("Kino Polonez").head.thin shouldBe false
+    notifications shouldBe 2
   }
 
   // The web process learns a cinema is on Filmweb fallback only via the worker's
@@ -621,17 +539,15 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   "an external bucket update" should "propagate the fallback flag and fire listeners when it flips" in {
     val heard = new Heard; import heard.*
 
-    thePoint {
-      external(monitor, "Kino Praha", timestamp, successes = 2, fallback = true)
-      monitor.history("Kino Praha").head.fallback shouldBe true
-      notifications shouldBe 1
+    external(monitor, "Kino Praha", timestamp, successes = 2, fallback = true)
+    monitor.history("Kino Praha").head.fallback shouldBe true
+    notifications shouldBe 1
 
-      // Same counts, fallback flipped off (primary recovered) — the flag change
-      // alone must register as a change and fire.
-      external(monitor, "Kino Praha", timestamp, successes = 2)
-      monitor.history("Kino Praha").head.fallback shouldBe false
-      notifications shouldBe 2
-    }
+    // Same counts, fallback flipped off (primary recovered) — the flag change
+    // alone must register as a change and fire.
+    external(monitor, "Kino Praha", timestamp, successes = 2)
+    monitor.history("Kino Praha").head.fallback shouldBe false
+    notifications shouldBe 2
   }
 
   // ── recentTotals: the Prometheus exposition's read path ─────────────────────
@@ -652,10 +568,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
 
     val totals = monitor.recentTotals(base - 2 * step).toMap
 
-    thePoint {
-      totals("Residential proxy") shouldBe UptimeMonitor.RecentTotals(successes = 1, failures = 15, zeroes = 1)
-      totals("TMDB")              shouldBe UptimeMonitor.RecentTotals(successes = 7, failures = 0,  zeroes = 0)
-    }
+    totals("Residential proxy") shouldBe UptimeMonitor.RecentTotals(successes = 1, failures = 15, zeroes = 1)
+    totals("TMDB")              shouldBe UptimeMonitor.RecentTotals(successes = 7, failures = 0,  zeroes = 0)
   }
 
   // THE 2026-09-24 FLAP. `/metrics` hands in `now - 30min`, which almost never
@@ -678,9 +592,7 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     // minutes of the window; the one before it ended before the cutoff.
     val totals = monitor.recentTotals(base - 2 * step + 30 * 1000L).toMap
 
-    thePoint {
-      totals("Residential proxy") shouldBe UptimeMonitor.RecentTotals(successes = 335, failures = 936, zeroes = 0)
-    }
+    totals("Residential proxy") shouldBe UptimeMonitor.RecentTotals(successes = 335, failures = 936, zeroes = 0)
   }
 
   // A gauge that disappears when a service goes quiet reads as "no data" to an
@@ -692,9 +604,7 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     monitor.sync.applyExternalUpdate(StoredBucket("Quiet cinema", base - 10 * UptimeMonitor.BucketDurationMs,
       successes = 5, failures = 5, zeroes = 5, 0L, 0, Seq.empty))
 
-    thePoint {
-      monitor.recentTotals(base) shouldBe Seq("Quiet cinema" -> UptimeMonitor.RecentTotals(0, 0, 0))
-    }
+    monitor.recentTotals(base) shouldBe Seq("Quiet cinema" -> UptimeMonitor.RecentTotals(0, 0, 0))
   }
 
   /** Heap allocated by `work` on this thread. HotSpot-only; the suite runs on
@@ -730,10 +640,8 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val viaHistory = allocatedBytes(monitor.services.iterator.map(service => service -> monitor.history(service)).toMap)
     val viaTotals  = allocatedBytes(monitor.recentTotals(cutoff))
 
-    thePoint {
-      withClue(s"history=${viaHistory / 1024}KiB totals=${viaTotals / 1024}KiB: ") {
-        viaTotals should be < viaHistory / 10
-      }
+    withClue(s"history=${viaHistory / 1024}KiB totals=${viaTotals / 1024}KiB: ") {
+      viaTotals should be < viaHistory / 10
     }
   }
 }

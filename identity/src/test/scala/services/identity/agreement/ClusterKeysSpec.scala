@@ -47,10 +47,8 @@ class ClusterKeysSpec extends AnyFlatSpec with Matchers {
     val (one, two) = (cluster(muza), cluster(multikino, palacowe))
     applied(keys, first = true, one, two)
     val (merged, absorbed) = applied(keys, first = false, cluster(muza, multikino, palacowe))
-    thePoint {
-      merged shouldBe Seq("0")
-      absorbed shouldBe Seq("0" -> "1")
-    }
+    merged shouldBe Seq("0")
+    absorbed shouldBe Seq("0" -> "1")
   }
 
   "A restart" should "re-attach each stored key by its cluster's first listing, and hand out no key it stored again" in {
@@ -72,9 +70,7 @@ class ClusterKeysSpec extends AnyFlatSpec with Matchers {
     // the moved keys written, the counter's write lost: 0 and 1 stored, the counter still at 1
     store.replace(Set.empty, Seq(StoredKey(0, StoredFamily.idOf(Seq(muza.key)).value), StoredKey(1, StoredFamily.idOf(Seq(multikino.key)).value)), 1L)
     val (named, _) = applied(new ClusterKeys(store), first = true, cluster(muza), cluster(multikino), cluster(palacowe))
-    thePoint {
-      named shouldBe Seq("0", "1", "2")
-    }
+    named shouldBe Seq("0", "1", "2")
   }
 
   "The last apply's keys" should "stay readable once the next apply published its own" in {
@@ -82,12 +78,10 @@ class ClusterKeysSpec extends AnyFlatSpec with Matchers {
     val one  = cluster(muza)
     applied(keys, first = true, one)
     val two  = cluster(muza, multikino)   // the model reshaped the cluster: a new decision object, the key carried by overlap
-    thePoint {
-      applied(keys, first = false, two)
-      (keys.keyOf(one), keys.keyOf(two)) shouldBe (("0", "0"))
-      applied(keys, first = false, two)
-      keys.keyOf(one) shouldBe StoredFamily.idOf(one.members).value
-    }
+    applied(keys, first = false, two)
+    (keys.keyOf(one), keys.keyOf(two)) shouldBe (("0", "0"))
+    applied(keys, first = false, two)
+    keys.keyOf(one) shouldBe StoredFamily.idOf(one.members).value
   }
 
   "The keying decision" should "name what it stores as a value: nothing for a decision handed over again, the moved keys for a new one" in {

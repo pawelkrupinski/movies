@@ -27,9 +27,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       pool.execute(() => ())                       // fills the queue
       var ranOn: Thread = null
       pool.execute(() => ranOn = Thread.currentThread())
-      thePoint {
-        ranOn shouldBe Thread.currentThread()
-      }
+      ranOn shouldBe Thread.currentThread()
     }
   }
 
@@ -65,25 +63,19 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
   "a submission to a shut-down pool" should "come back cancelled from a caller-runs pool, not hang its waiter" in {
     val pool = DaemonExecutors.boundedPool("shut-caller-runs", threads = 1, queueCapacity = 1, WhenFull.RunOnCaller)
     pool.shutdown()
-    thePoint {
-      cancelsASubmission(pool)
-    }
+    cancelsASubmission(pool)
   }
 
   it should "come back cancelled from a wait-for-room pool" in {
     val pool = DaemonExecutors.singleThreadExecutor("shut-wait-for-room", queueCapacity = 1)
     pool.shutdown()
-    thePoint {
-      cancelsASubmission(pool)
-    }
+    cancelsASubmission(pool)
   }
 
   it should "come back cancelled from a virtual-thread EC" in {
     val pool = DaemonExecutors.virtualThreadEC("shut-virtual")
     pool.shutdown()
-    thePoint {
-      cancelsASubmission(pool)
-    }
+    cancelsASubmission(pool)
   }
 
   it should "release an invokeAll caller rather than leave it waiting forever" in {
@@ -94,9 +86,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     val caller = DedicatedThreads.unstarted(() => { pool.invokeAll(tasks); done.countDown() })
     caller.setDaemon(true)
     caller.start()
-    thePoint {
-      try done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true finally caller.interrupt()
-    }
+    try done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true finally caller.interrupt()
   }
 
   // `shutdownNow` drains the queue and hands the drained tasks back; nothing will ever run them, so a
@@ -175,20 +165,16 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       DaemonExecutors.boundedEC("cut-gated", 1),
       scala.concurrent.ExecutionContext.fromExecutorService(DaemonExecutors.singleThreadExecutor("cut-single", queueCapacity = 4)))
     afterwards(pools.foreach(_.shutdownNow())) {
-      thePoint {
-        for (pool <- pools; cut <- Seq(new InterruptedException("stopped"), new LinkageError("stale class"))) {
-          val body = scala.concurrent.Future[Int](throw cut)(using pool)
-          intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(body, SpecTimeouts.Io)).getCause shouldBe cut
-        }
+      for (pool <- pools; cut <- Seq(new InterruptedException("stopped"), new LinkageError("stale class"))) {
+        val body = scala.concurrent.Future[Int](throw cut)(using pool)
+        intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(body, SpecTimeouts.Io)).getCause shouldBe cut
       }
     }
   }
 
   "boundedEC" should "cap concurrency for a single EC" in {
     val peak = ExecutorProbes.peakConcurrency(10, IndexedSeq(DaemonExecutors.boundedEC("bounded", 3)))
-    thePoint {
-      peak should be <= 3
-    }
+    peak should be <= 3
   }
 
   // The shutdown race in `Wiring.stop`: a `Future` stage is mid-run on the pool

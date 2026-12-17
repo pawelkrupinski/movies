@@ -29,9 +29,7 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val enter = event(FallbackEvent.Enter, reason = "HTTP 503")
 
   "FallbackAlert" should "stay quiet on ENTER: the fallback is serving the venue" in {
-    thePoint {
-      page(enter) shouldBe None
-    }
+    page(enter) shouldBe None
   }
 
   it should "page the re-probe that finds the venue a day on fallback, with the cinema and reason" in {
@@ -48,23 +46,17 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "page RECOVERED only for a spell that lasted long enough to have paged" in {
-    thePoint {
-      page(event(FallbackEvent.Recovered, 5), event(FallbackEvent.ProbeFailed, 4), enter) shouldBe None
-      page(event(FallbackEvent.Recovered, 30), event(FallbackEvent.ProbeFailed, 29), enter).value should include ("recovered")
-    }
+    page(event(FallbackEvent.Recovered, 5), event(FallbackEvent.ProbeFailed, 4), enter) shouldBe None
+    page(event(FallbackEvent.Recovered, 30), event(FallbackEvent.ProbeFailed, 29), enter).value should include ("recovered")
   }
 
   it should "count the day-long page as the spell's ENTER page, so its kind is the one the metrics seed" in {
-    thePoint {
-      FallbackAlert.kindOf(event(FallbackEvent.ProbeFailed, 24)) shouldBe TelegramAlertKind.fallback(FallbackEvent.Enter)
-      FallbackAlert.kindOf(event(FallbackEvent.Recovered, 30)) shouldBe TelegramAlertKind.fallback(FallbackEvent.Recovered)
-    }
+    FallbackAlert.kindOf(event(FallbackEvent.ProbeFailed, 24)) shouldBe TelegramAlertKind.fallback(FallbackEvent.Enter)
+    FallbackAlert.kindOf(event(FallbackEvent.Recovered, 30)) shouldBe TelegramAlertKind.fallback(FallbackEvent.Recovered)
   }
 
   it should "stay quiet on a PROBE_FAILED inside the first day (routine backoff noise)" in {
-    thePoint {
-      page(event(FallbackEvent.ProbeFailed, 2), enter) shouldBe None
-    }
+    page(event(FallbackEvent.ProbeFailed, 2), enter) shouldBe None
   }
 
   // Nothing serving a drive-in in January is the drive-in's winter, not a venue that has gone.
@@ -72,11 +64,9 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
     val driveIn  = Opening.Seasonal(SeasonWindow.UnitedStates)    // April..October
     val january  = FallbackEvent(Instant.parse("2027-01-15T12:00:00Z"), FallbackEvent.Uncovered, "HTTP 404")
     val july     = january.copy(at = Instant.parse("2026-07-15T12:00:00Z"))
-    thePoint {
-      FallbackAlert.messageFor(stateWith(january), january, Opening.YearRound).value should include ("nothing is covering it")
-      FallbackAlert.messageFor(stateWith(january), january, driveIn) shouldBe None
-      FallbackAlert.messageFor(stateWith(july), july, driveIn).value should include ("nothing is covering it")
-    }
+    FallbackAlert.messageFor(stateWith(january), january, Opening.YearRound).value should include ("nothing is covering it")
+    FallbackAlert.messageFor(stateWith(january), january, driveIn) shouldBe None
+    FallbackAlert.messageFor(stateWith(july), july, driveIn).value should include ("nothing is covering it")
   }
 
   // A German venue's primary is one aggregator and its fallback the others (Filmstarts, then Cineamo →
@@ -88,13 +78,11 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
     val enter   = event(FallbackEvent.Enter, reason = empty)
     val probe24 = event(FallbackEvent.ProbeFailed, 24, empty)
     def peer(history: FallbackEvent*) = FallbackAlert.peerMessageFor(stateWith(history*), history.head, Opening.YearRound)
-    thePoint {
-      peer(probe24, enter) shouldBe None
-      peer(event(FallbackEvent.Recovered, 30), probe24, enter) shouldBe None
-      // The same spell at a venue whose primary is its own site still pages, and so does its recovery.
-      page(probe24, enter).value should include ("primary returned no screenings")
-      page(event(FallbackEvent.Recovered, 30), probe24, enter).value should include ("recovered")
-    }
+    peer(probe24, enter) shouldBe None
+    peer(event(FallbackEvent.Recovered, 30), probe24, enter) shouldBe None
+    // The same spell at a venue whose primary is its own site still pages, and so does its recovery.
+    page(probe24, enter).value should include ("primary returned no screenings")
+    page(event(FallbackEvent.Recovered, 30), probe24, enter).value should include ("recovered")
   }
 
   it should "still page an aggregator primary whose page has gone, and that spell's recovery" in {

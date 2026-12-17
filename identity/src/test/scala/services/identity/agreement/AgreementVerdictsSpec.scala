@@ -86,18 +86,14 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
     val agreed = StoredVerdict("r", 7L, Map(read("imdb|title|Raíces") -> 1L),
       Some(AgreedFilm(Set(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb), SourceRecord(film, Map("imdb" -> "tt0047395", "tmdb" -> "122769")),
         Map(VoterFamily.Imdb -> "tt0047395", VoterFamily.Wiki -> "Q7366720", VoterFamily.Filmweb -> "100"))))
-    thePoint {
-      AgreementVerdicts.decode(AgreementVerdicts.encode(agreed)) shouldBe agreed
-    }
+    AgreementVerdicts.decode(AgreementVerdicts.encode(agreed)) shouldBe agreed
   }
 
   it should "keep its agreed film in the one format every store writes a film in" in {
     val film   = services.identity.IdentityAnswerBsonSpec.roots
     val agreed = StoredVerdict("r", 7L, Map.empty, Some(AgreedFilm(Set(VoterFamily.Imdb), SourceRecord(film, Map("imdb" -> "tt0047395")),
       Map(VoterFamily.Imdb -> "tt0047395"))))
-    thePoint {
-      AgreementVerdicts.encode(agreed).getDocument("agreed").getDocument("film") shouldBe services.identity.IdentityAnswerBson.film(Some(film))
-    }
+    AgreementVerdicts.encode(agreed).getDocument("agreed").getDocument("film") shouldBe services.identity.IdentityAnswerBson.film(Some(film))
   }
 
   // FilmBson, the agreed films' own format until 2026-11-21, parsed its day unguarded: one stored day that did not parse
@@ -108,9 +104,7 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
     val stored = AgreementVerdicts.encode(StoredVerdict("r", 7L, Map.empty, Some(AgreedFilm(Set(VoterFamily.Imdb),
       SourceRecord(Film("x"), Map("imdb" -> "tt0047395")), Map(VoterFamily.Imdb -> "tt0047395")))))
     stored.getDocument("agreed").put("film", film)
-    thePoint {
-      AgreementVerdicts.decode(stored).agreed.map(_.record.film) shouldBe Some(services.identity.IdentityAnswerBsonSpec.roots.copy(released = None))
-    }
+    AgreementVerdicts.decode(stored).agreed.map(_.record.film) shouldBe Some(services.identity.IdentityAnswerBsonSpec.roots.copy(released = None))
   }
 
   // HardClusterConvergenceIntegrationSpec on land-all (2026-10-25): a receipt naming a TMDB search by its query's sort
@@ -150,9 +144,7 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
     val nul = StoredVerdict("k", 42L, Map(Dependency.Unparsed("venues|detail|a\u0000Pat Garrett & Billy the Kid") -> 7L), None)
     val kept = new InMemoryAgreementVerdicts()
     kept.replace(Set.empty, Seq(nul))
-    thePoint {
-      kept.all() shouldBe Seq(nul)
-    }
+    kept.all() shouldBe Seq(nul)
   }
 
   "a receipt" should "name every dependency by the one codec, and read each back as it was" in {
@@ -182,22 +174,18 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
   it should "read one stored before it was typed, its field names the dependencies' ids, an id it no longer names never standing" in {
     val legacy = new org.bson.BsonDocument("imdb|title|Klondike", org.bson.BsonInt64(7L)).append("clock", org.bson.BsonInt64(1L))
       .append("tmdb|film|9", org.bson.BsonInt64(2L)).append("venues|detail|0", org.bson.BsonInt64(3L))
-    thePoint {
-      AgreementVerdicts.receipt(legacy) shouldBe Map(read("imdb|title|Klondike") -> 7L, Dependency.Year -> 1L,
-        Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(9))) -> 2L, Dependency.Unparsed("venues|detail|0") -> 3L)
-    }
+    AgreementVerdicts.receipt(legacy) shouldBe Map(read("imdb|title|Klondike") -> 7L, Dependency.Year -> 1L,
+      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(9))) -> 2L, Dependency.Unparsed("venues|detail|0") -> 3L)
   }
 
   "a dependency's filing" should "be the id its answer is filed under on the answers' changes" in {
-    thePoint {
-      read("imdb|title|Klondike").filing shouldBe "imdb|title|Klondike"
-      Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Cast, Question.FilmRecord(TmdbId(7))).filing shouldBe AgreementStage.recordReadId(TmdbId(7))
-      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe
-        Dependency.searchId(services.identity.vocabulary.CandidateQuery.Title("x"))
-      // whichever lookups read it: one search, one filing
-      Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe
-        "tmdb|candidates|t:x"
-      Dependency.Asked(Question.Find(ImdbId("tt1"))).filing shouldBe Question.Find(ImdbId("tt1")).id.get
-    }
+    read("imdb|title|Klondike").filing shouldBe "imdb|title|Klondike"
+    Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Cast, Question.FilmRecord(TmdbId(7))).filing shouldBe AgreementStage.recordReadId(TmdbId(7))
+    Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe
+      Dependency.searchId(services.identity.vocabulary.CandidateQuery.Title("x"))
+    // whichever lookups read it: one search, one filing
+    Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe
+      "tmdb|candidates|t:x"
+    Dependency.Asked(Question.Find(ImdbId("tt1"))).filing shouldBe Question.Find(ImdbId("tt1")).id.get
   }
 }

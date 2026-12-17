@@ -99,11 +99,9 @@ class HostPacingSpec extends AnyFlatSpec with Matchers {
   }
 
   "Runs side by side" should "split one host budget between them, each keeping at least one" in {
-    thePoint {
-      HostPacing.share(4, runs = 1) shouldBe 4
-      HostPacing.share(4, runs = 2) shouldBe 2
-      HostPacing.share(4, runs = 3) shouldBe 1
-      HostPacing.share(4, runs = 8) shouldBe 1
-    }
+    HostPacing.share(4, runs = 1) shouldBe 4
+    HostPacing.share(4, runs = 2) shouldBe 2
+    HostPacing.share(4, runs = 3) shouldBe 1
+    HostPacing.share(4, runs = 8) shouldBe 1
   }
 }

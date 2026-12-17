@@ -24,37 +24,29 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a take moved once by an input that changed" should "be no flip" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> own(1429348)), Set.empty), ("2 answer", Map(stranger -> corrected(848791)), Set(stranger)),
-        ("3 scrape", Map(stranger -> corrected(848791)), Set.empty)).flips shouldBe empty
-    }
+    replay(("1 boot", Map(stranger -> own(1429348)), Set.empty), ("2 answer", Map(stranger -> corrected(848791)), Set(stranger)),
+      ("3 scrape", Map(stranger -> corrected(848791)), Set.empty)).flips shouldBe empty
   }
 
   "a take going back to a film it left" should "flip, naming every take with its step and path" in {
     val flips = replay(("1 boot", Map(stranger -> corrected(848791), other -> own(1)), Set.empty),
       ("2 scrape", Map(stranger -> own(1429348), other -> own(1)), Set(stranger, other)),
       ("3 answer", Map(stranger -> corrected(848791), other -> own(1)), Set(stranger, other))).flips
-    thePoint {
-      flips.map(_.key) shouldBe Seq(stranger)
-      flips.head.films shouldBe "tmdb:848791 -> tmdb:1429348 -> tmdb:848791"
-      flips.head.reasons shouldBe Seq("back to a film it left")
-      flips.head.line should include("[2 scrape: OwnMatch: own match]")
-    }
+    flips.map(_.key) shouldBe Seq(stranger)
+    flips.head.films shouldBe "tmdb:848791 -> tmdb:1429348 -> tmdb:848791"
+    flips.head.reasons shouldBe Seq("back to a film it left")
+    flips.head.line should include("[2 scrape: OwnMatch: own match]")
   }
 
   "a take changing twice" should "flip" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 answer", Map(stranger -> own(2)), Set(stranger)),
-        ("3 answer", Map(stranger -> own(3)), Set(stranger))).flips.map(_.reasons) shouldBe Seq(Seq("moved between films 2 times"))
-    }
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 answer", Map(stranger -> own(2)), Set(stranger)),
+      ("3 answer", Map(stranger -> own(3)), Set(stranger))).flips.map(_.reasons) shouldBe Seq(Seq("moved between films 2 times"))
   }
 
   "a take lost while answers were missing and found again, or a first take of no film" should "be no flip" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> own(1429348), other -> TakeFlips.Served("none", "BelowThreshold")), Set.empty),
-        ("2 fill", Map(stranger -> TakeFlips.Served("none", "NoEvidence", pending = true), other -> own(1)), Set(stranger, other)),
-        ("3 answer", Map(stranger -> own(1429348), other -> own(2)), Set(stranger, other))).flips shouldBe empty
-    }
+    replay(("1 boot", Map(stranger -> own(1429348), other -> TakeFlips.Served("none", "BelowThreshold")), Set.empty),
+      ("2 fill", Map(stranger -> TakeFlips.Served("none", "NoEvidence", pending = true), other -> own(1)), Set(stranger, other)),
+      ("3 answer", Map(stranger -> own(1429348), other -> own(2)), Set(stranger, other))).flips shouldBe empty
   }
 
   // The review of 58ea51d22 (2026-10-30): a none counted alike whatever it was left the check blind to a take dropping out
@@ -63,41 +55,31 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
     val flips = replay(("1 boot", Map(stranger -> own(1429348)), Set.empty),
       ("2 fill", Map(stranger -> TakeFlips.Served("none", "BelowThreshold")), Set(stranger)),
       ("3 answer", Map(stranger -> own(1429348)), Set(stranger))).flips
-    thePoint {
-      flips.map(_.reasons) shouldBe Seq(Seq("back to a film it left"))
-      flips.head.films shouldBe "tmdb:1429348 -> none -> tmdb:1429348"
-    }
+    flips.map(_.reasons) shouldBe Seq(Seq("back to a film it left"))
+    flips.head.films shouldBe "tmdb:1429348 -> none -> tmdb:1429348"
   }
 
   "no film given up and found again, a film between" should "be no flip: none is no film it left" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "BelowThreshold")), Set.empty),
-        ("2 answer", Map(stranger -> own(1)), Set(stranger)),
-        ("3 gone", Map(stranger -> TakeFlips.Served("none", "BelowThreshold")), Set(stranger))).flips shouldBe empty
-    }
+    replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "BelowThreshold")), Set.empty),
+      ("2 answer", Map(stranger -> own(1)), Set(stranger)),
+      ("3 gone", Map(stranger -> TakeFlips.Served("none", "BelowThreshold")), Set(stranger))).flips shouldBe empty
   }
 
   "a take changing where none of its inputs did" should "flip, even once: an interim take a pending correction overrides" in {
     val flips = replay(("1 boot", Map(stranger -> own(1429348)), Set.empty), ("2 re-apply", Map(stranger -> corrected(848791)), Set.empty)).flips
-    thePoint {
-      flips.map(_.reasons) shouldBe Seq(Seq("changed with its inputs unchanged at 2 re-apply"))
-      flips.head.line should include("inputs unchanged")
-    }
+    flips.map(_.reasons) shouldBe Seq(Seq("changed with its inputs unchanged at 2 re-apply"))
+    flips.head.line should include("inputs unchanged")
   }
 
   "a listing's first take, and a step it is not served at" should "be no change" in {
-    thePoint {
-      replay(("1 boot", Map(other -> own(1)), Set.empty), ("2 scrape", Map(stranger -> own(2), other -> own(1)), Set.empty),
-        ("3 gone", Map(other -> own(1)), Set.empty), ("4 re-apply", Map(stranger -> own(2), other -> own(1)), Set.empty)).flips shouldBe empty
-    }
+    replay(("1 boot", Map(other -> own(1)), Set.empty), ("2 scrape", Map(stranger -> own(2), other -> own(1)), Set.empty),
+      ("3 gone", Map(other -> own(1)), Set.empty), ("4 re-apply", Map(stranger -> own(2), other -> own(1)), Set.empty)).flips shouldBe empty
   }
 
   "a take served Pending at a step none of its inputs moved" should "be no change: no film YET is no take" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> own(1429348)), Set.empty),
-        ("2 deploy", Map(stranger -> TakeFlips.Served("none", "BelowThreshold", pending = true)), Set.empty),
-        ("3 re-apply", Map(stranger -> own(1429348)), Set(stranger))).flips shouldBe empty
-    }
+    replay(("1 boot", Map(stranger -> own(1429348)), Set.empty),
+      ("2 deploy", Map(stranger -> TakeFlips.Served("none", "BelowThreshold", pending = true)), Set.empty),
+      ("3 re-apply", Map(stranger -> own(1429348)), Set(stranger))).flips shouldBe empty
   }
 
   // Step 6 (the owner, 2026-10-31): a Pending take is the decision on the inputs as they stand -- a film or none -- served
@@ -106,18 +88,14 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
   private def provisional(id: Int) = TakeFlips.Served(s"tmdb:$id", "OwnMatch: own match", pending = true)
 
   "a provisional film served while an answer was pending, between two decided takes of one film" should "be no flip" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> own(901251)), Set.empty),
-        ("2 fill", Map(stranger -> provisional(1069112)), Set(stranger)),
-        ("3 answer", Map(stranger -> own(901251)), Set(stranger))).flips shouldBe empty
-    }
+    replay(("1 boot", Map(stranger -> own(901251)), Set.empty),
+      ("2 fill", Map(stranger -> provisional(1069112)), Set(stranger)),
+      ("3 answer", Map(stranger -> own(901251)), Set(stranger))).flips shouldBe empty
   }
 
   "a provisional take decided as it stood, at a step none of its inputs moved" should "be no change" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> provisional(1069112)), Set.empty),
-        ("2 re-apply", Map(stranger -> own(1069112)), Set.empty)).flips shouldBe empty
-    }
+    replay(("1 boot", Map(stranger -> provisional(1069112)), Set.empty),
+      ("2 re-apply", Map(stranger -> own(1069112)), Set.empty)).flips shouldBe empty
   }
 
   "a take left for a provisional film that is then decided, and given back" should "flip: the decided film was left" in {
@@ -125,19 +103,15 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
       ("2 fill", Map(stranger -> provisional(2)), Set(stranger)),
       ("3 answer", Map(stranger -> own(2)), Set(stranger)),
       ("4 scrape", Map(stranger -> own(1)), Set(stranger))).flips
-    thePoint {
-      flips.map(_.reasons) shouldBe Seq(Seq("back to a film it left"))
-      flips.head.films shouldBe "tmdb:1 -> tmdb:2 -> tmdb:2 -> tmdb:1"
-    }
+    flips.map(_.reasons) shouldBe Seq(Seq("back to a film it left"))
+    flips.head.films shouldBe "tmdb:1 -> tmdb:2 -> tmdb:2 -> tmdb:1"
   }
 
   // R1, no temporary wrong resolves (the owner, 2026-12-04): a listing waiting on an answer keeps the film it had or takes
   // none; any other film, provisional or decided, is a take the full data would not make
   "a wait with no film decided at a step none of its inputs moved" should "be no flip: the wait ended" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set.empty),
-        ("2 re-apply", Map(stranger -> own(1)), Set.empty)).flips shouldBe empty
-    }
+    replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set.empty),
+      ("2 re-apply", Map(stranger -> own(1)), Set.empty)).flips shouldBe empty
   }
 
   private val byAnswers: String => Boolean = !_.contains("scrape")
@@ -146,18 +120,16 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
     val takes = replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true), other -> own(1)), Set.empty),
       ("2 fill", Map(stranger -> provisional(2), other -> provisional(1)), Set(stranger, other)),
       ("3 answer", Map(stranger -> own(3), other -> own(1)), Set(stranger, other)))
-    thePoint {
-      takes.wrongTakes(Map(stranger -> "tmdb:3", other -> "tmdb:1"), byAnswers).map(_.line) shouldBe Seq(
-        "Riverside Theatre Woodbridge | The Stranger: none [1 boot: Pending] -> tmdb:2 [2 fill: OwnMatch: own match] (Pending); the full data takes tmdb:3")
-      replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set.empty), ("2 fill", Map(stranger -> provisional(3)), Set(stranger)),
-        ("3 fill", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set(stranger)), ("4 answer", Map(stranger -> own(3)), Set(stranger)))
-        .wrongTakes(Map(stranger -> "tmdb:3"), byAnswers) shouldBe empty
-      takes.wrongTakes(Map(stranger -> "tmdb:3", other -> "tmdb:4"), byAnswers).map(w => (w.key, w.before.map(_.step))).toSet shouldBe
-        Set(stranger -> Some("1 boot"), other -> None)
-      replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set(stranger)),
-        ("3 fill", Map(stranger -> provisional(1)), Set(stranger)), ("4 answer", Map(stranger -> own(3)), Set(stranger)))
-        .wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe Seq("1 boot")
-    }
+    takes.wrongTakes(Map(stranger -> "tmdb:3", other -> "tmdb:1"), byAnswers).map(_.line) shouldBe Seq(
+      "Riverside Theatre Woodbridge | The Stranger: none [1 boot: Pending] -> tmdb:2 [2 fill: OwnMatch: own match] (Pending); the full data takes tmdb:3")
+    replay(("1 boot", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set.empty), ("2 fill", Map(stranger -> provisional(3)), Set(stranger)),
+      ("3 fill", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set(stranger)), ("4 answer", Map(stranger -> own(3)), Set(stranger)))
+      .wrongTakes(Map(stranger -> "tmdb:3"), byAnswers) shouldBe empty
+    takes.wrongTakes(Map(stranger -> "tmdb:3", other -> "tmdb:4"), byAnswers).map(w => (w.key, w.before.map(_.step))).toSet shouldBe
+      Set(stranger -> Some("1 boot"), other -> None)
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> TakeFlips.Served("none", "Pending", pending = true)), Set(stranger)),
+      ("3 fill", Map(stranger -> provisional(1)), Set(stranger)), ("4 answer", Map(stranger -> own(3)), Set(stranger)))
+      .wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe Seq("1 boot")
   }
 
   "a decided take a listing's arrival put to wait" should "be the population's, though answers decide the next" in {
@@ -177,11 +149,9 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a take the listings moving took away" should "be the population's, no wrong take" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> own(2)), Set(stranger)),
-        ("3 scrape", Map(stranger -> own(3)), Set(stranger))).wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe
-        Seq("1 boot")
-    }
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> own(2)), Set(stranger)),
+      ("3 scrape", Map(stranger -> own(3)), Set(stranger))).wrongTakes(Map(stranger -> "tmdb:3"), byAnswers).map(_.take.step) shouldBe
+      Seq("1 boot")
   }
 
   /** A cold start's applies, every one answers alone: the transient the what-if replays. */
@@ -192,28 +162,22 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
   "a cold start's waiting take serving none, then settling" should "change once, and count as served none until it settles" in {
     val takes = applies(Map(stranger -> waiting, other -> own(1)), Map(stranger -> waiting, other -> own(1)),
       Map(stranger -> own(3), other -> own(1)))
-    thePoint {
-      takes.unsteady(byAnswers) shouldBe empty
-      takes.servedNone(Seq(stranger, other), Map(stranger -> "tmdb:3", other -> "tmdb:1")) shouldBe Vector(1, 1, 0)
-    }
+    takes.unsteady(byAnswers) shouldBe empty
+    takes.servedNone(Seq(stranger, other), Map(stranger -> "tmdb:3", other -> "tmdb:1")) shouldBe Vector(1, 1, 0)
   }
 
   "a provisional film the settled data does not take" should "be unsteady: none -> B -> A" in {
     val unsteady = applies(Map(stranger -> provisional(2)), Map(stranger -> own(3))).unsteady(byAnswers)
-    thePoint {
-      unsteady.map(_.films) shouldBe Seq("none -> tmdb:2 -> tmdb:3")
-      unsteady.head.line should include("[apply 1: OwnMatch: own match]")
-    }
+    unsteady.map(_.films) shouldBe Seq("none -> tmdb:2 -> tmdb:3")
+    unsteady.head.line should include("[apply 1: OwnMatch: own match]")
   }
 
   /** Listings move at a boot or a scrape, as the drift harness reads its steps (scripts.IdentityDrift.byAnswers). */
   private val answersOnly: String => Boolean = step => !step.contains("boot") && !step.contains("scrape")
 
   "an in-between value going back" should "be unsteady: A -> B -> A, and film -> none -> film" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> own(1), other -> own(5)), Set.empty), ("2 fill", Map(stranger -> provisional(2), other -> waiting), Set.empty), ("3 fill", Map(stranger -> own(1), other -> own(5)), Set.empty))
-        .unsteady(answersOnly).map(_.films).shouldBe(Seq("none -> tmdb:1 -> tmdb:2 -> tmdb:1", "none -> tmdb:5 -> none -> tmdb:5"))
-    }
+    replay(("1 boot", Map(stranger -> own(1), other -> own(5)), Set.empty), ("2 fill", Map(stranger -> provisional(2), other -> waiting), Set.empty), ("3 fill", Map(stranger -> own(1), other -> own(5)), Set.empty))
+      .unsteady(answersOnly).map(_.films).shouldBe(Seq("none -> tmdb:1 -> tmdb:2 -> tmdb:1", "none -> tmdb:5 -> none -> tmdb:5"))
   }
 
   // the owner, 2026-12-05: "keep current take for everyone including new one until it changes" -- a cluster's settled film
@@ -250,10 +214,8 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a take going Pending on the same film, then moved once after a scrape" should "be steady" in {
-    thePoint {
-      replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> provisional(1)), Set.empty),
-        ("3 scrape", Map(other -> own(4)), Set(other)), ("4 fill", Map(stranger -> own(2), other -> own(4)), Set.empty))
-        .unsteady(answersOnly) shouldBe empty
-    }
+    replay(("1 boot", Map(stranger -> own(1)), Set.empty), ("2 fill", Map(stranger -> provisional(1)), Set.empty),
+      ("3 scrape", Map(other -> own(4)), Set(other)), ("4 fill", Map(stranger -> own(2), other -> own(4)), Set.empty))
+      .unsteady(answersOnly) shouldBe empty
   }
 }

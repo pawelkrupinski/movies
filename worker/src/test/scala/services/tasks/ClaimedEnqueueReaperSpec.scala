@@ -49,9 +49,7 @@ class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
 
   "A reaper timed from boot" should "tick every interval after the last" in {
     val rig = new Rig(ClaimedEnqueueReaper.Timing.FromBoot, "2026-09-26T00:09:00Z")
-    thePoint {
-      rig.reaper.nextDelay(rig.clock.millis(), 24.hours) shouldBe 24.hours
-    }
+    rig.reaper.nextDelay(rig.clock.millis(), 24.hours) shouldBe 24.hours
   }
 
   // MongoTaskQueue answers a write it could not make with EnqueueResult.Failed and logs it; the reaper dropped the
@@ -89,10 +87,8 @@ class ClaimedEnqueueReaperSpec extends AnyFlatSpec with Matchers {
     afterwards(reaper.stop()) {
       reaper.start()
       scheduler.advance(java.time.Duration.ZERO)
-      thePoint {
-        ticks.completedRuns shouldBe Seq("job-loop" -> 1.hour)
-        windows.claim(services.schedule.OccurrenceKey.at("job", clock.millis(), 1.hour, 0.seconds)) shouldBe false
-      }
+      ticks.completedRuns shouldBe Seq("job-loop" -> 1.hour)
+      windows.claim(services.schedule.OccurrenceKey.at("job", clock.millis(), 1.hour, 0.seconds)) shouldBe false
     }
   }
 

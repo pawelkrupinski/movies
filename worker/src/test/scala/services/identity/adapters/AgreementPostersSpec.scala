@@ -57,13 +57,11 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val venue   = h.venue(patria).map(_.hash).toSeq
     val broken  = h.film(TmdbId(1483477)).map(_.hash)
     val wajda   = h.film(TmdbId(95269)).map(_.hash)
-    thePoint {
-      (broken.size, wajda.size) shouldBe ((3, PosterEvidence.FilmPosters))
-      PosterEvidence.nearest(venue, broken).get should be <= PosterEvidence.VetoMatchBits
-      PosterEvidence.nearest(venue, wajda).get should be > PosterEvidence.VetoBits
-      PosterEvidence.veto(Some(TmdbId(95269)), Seq(Map(TmdbId(95269) -> PosterEvidence.nearest(venue, wajda), TmdbId(1483477) -> PosterEvidence.nearest(venue, broken))))
-        .map(_._1) shouldBe Some(1483477)
-    }
+    (broken.size, wajda.size) shouldBe ((3, PosterEvidence.FilmPosters))
+    PosterEvidence.nearest(venue, broken).get should be <= PosterEvidence.VetoMatchBits
+    PosterEvidence.nearest(venue, wajda).get should be > PosterEvidence.VetoBits
+    PosterEvidence.veto(Some(TmdbId(95269)), Seq(Map(TmdbId(95269) -> PosterEvidence.nearest(venue, wajda), TmdbId(1483477) -> PosterEvidence.nearest(venue, broken))))
+      .map(_._1) shouldBe Some(1483477)
   }
 
   // prod 2026-10-05: TMDB films since deleted answered /images with 404 and their tasks were asked again 11 times
@@ -88,29 +86,23 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val download = new PosterDownload {
       def fetch(url: String): Either[String, Path] = { asked.add(url); Left(PosterFailure.Http4xx) }
     }
-    thePoint {
-      new PosterHashing(download, new VipsPosterShrinker(binary = None), _ => Nil, "pl")
-        .venue("https://ock.systembiletowy.pl/uploads/event//Vincent. Legenda oceanu PLAKAT_M.jpg") shouldBe None
-      asked.toArray.toSeq shouldBe Seq("https://ock.systembiletowy.pl/uploads/event//Vincent.%20Legenda%20oceanu%20PLAKAT_M.jpg")
-    }
+    new PosterHashing(download, new VipsPosterShrinker(binary = None), _ => Nil, "pl")
+      .venue("https://ock.systembiletowy.pl/uploads/event//Vincent. Legenda oceanu PLAKAT_M.jpg") shouldBe None
+    asked.toArray.toSeq shouldBe Seq("https://ock.systembiletowy.pl/uploads/event//Vincent.%20Legenda%20oceanu%20PLAKAT_M.jpg")
   }
 
   "a poster read" should "hash, stay unread when refused, and throw only for a failure that may pass" in {
-    thePoint {
-      PosterHashing.settled("u", Right(PosterHash(7L))) shouldBe Some(PosterHash(7L))
-      PosterHashing.settled("u", Left(PosterFailure.DecodeError)) shouldBe None
-      PosterHashing.Passing.foreach { reason =>
-        the[java.io.IOException] thrownBy PosterHashing.settled("u", Left(reason)) should have message s"poster u: $reason"
-      }
+    PosterHashing.settled("u", Right(PosterHash(7L))) shouldBe Some(PosterHash(7L))
+    PosterHashing.settled("u", Left(PosterFailure.DecodeError)) shouldBe None
+    PosterHashing.Passing.foreach { reason =>
+      the[java.io.IOException] thrownBy PosterHashing.settled("u", Left(reason)) should have message s"poster u: $reason"
     }
   }
 
   "a film's posters" should "be its country's language first, then English, then none, by votes" in {
     def image(path: String, language: Option[String], votes: Int) = clients.TmdbClient.PosterImage(path, language, 0.667, 0, 0, votes)
-    thePoint {
-      PosterHashing.chosen(Seq(image("/none", None, 9), image("/en", Some("en"), 1), image("/pl-low", Some("pl"), 0), image("/pl", Some("pl"), 3),
-        image("/de", Some("de"), 9)), "pl") shouldBe Seq("/pl", "/pl-low", "/en", "/none", "/de")
-    }
+    PosterHashing.chosen(Seq(image("/none", None, 9), image("/en", Some("en"), 1), image("/pl-low", Some("pl"), 0), image("/pl", Some("pl"), 3),
+      image("/de", Some("de"), 9)), "pl") shouldBe Seq("/pl", "/pl-low", "/en", "/none", "/de")
   }
 
   "the poster store" should "be a gap until a poster is filed, and hold what was hashed, none for an unreadable one" in {
@@ -166,12 +158,10 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   it should "file a film's paths compactly, and read back the arrays filed before" in {
     val paths = Seq("/5HArseDNgLicwmq5V2YmnCWE5eo.jpg", "/odd.png", "/x.jpg")
     val doc   = new org.bson.BsonDocument(PosterAnswers.Paths, PosterAnswers.pathsValue(paths))
-    thePoint {
-      doc.getString(PosterAnswers.Paths).getValue shouldBe "5HArseDNgLicwmq5V2YmnCWE5eo /odd.png x"
-      PosterAnswers.pathsOf(doc) shouldBe paths
-      PosterAnswers.pathsOf(new org.bson.BsonDocument(PosterAnswers.Paths,
-        org.mongodb.scala.bson.BsonArray.fromIterable(paths.map(org.bson.BsonString(_))))) shouldBe paths
-    }
+    doc.getString(PosterAnswers.Paths).getValue shouldBe "5HArseDNgLicwmq5V2YmnCWE5eo /odd.png x"
+    PosterAnswers.pathsOf(doc) shouldBe paths
+    PosterAnswers.pathsOf(new org.bson.BsonDocument(PosterAnswers.Paths,
+      org.mongodb.scala.bson.BsonArray.fromIterable(paths.map(org.bson.BsonString(_))))) shouldBe paths
   }
 
   // the poster research of 2026-11-11: 3% of right venue-film pairs matched only TMDB's posters of the day, most of
@@ -203,9 +193,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     AgreementQuestions.enqueue(queue, posters.map(Question.Poster(_)), memory, clock.instant())
     AgreementQuestions.enqueue(queue, posters.map(Question.Poster(_)), memory, clock.instant())
-    thePoint {
-      queue.monitor().counts.values.sum shouldBe 2
-    }
+    queue.monitor().counts.values.sum shouldBe 2
   }
 
   it should "be hashed and filed, a projection asked for, and skipped once filed" in {
@@ -214,15 +202,13 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val projections = new AtomicInteger
     val handler     = asker(store, hashing(download), () => { projections.incrementAndGet(); () })
     val task        = venueTask()
-    thePoint {
-      handler.handle(task) shouldBe HandlerOutcome.Done
-      store.venue(patria).answered.flatten shouldBe defined
-      projections.get shouldBe 1
-      handler.handle(task) shouldBe HandlerOutcome.Skipped
-      download.fetched.get shouldBe 1
-      handler.handle(filmTask(1483477)) shouldBe HandlerOutcome.Done
-      store.film(TmdbId(1483477)).answered.map(_.size) shouldBe Some(3)
-    }
+    handler.handle(task) shouldBe HandlerOutcome.Done
+    store.venue(patria).answered.flatten shouldBe defined
+    projections.get shouldBe 1
+    handler.handle(task) shouldBe HandlerOutcome.Skipped
+    download.fetched.get shouldBe 1
+    handler.handle(filmTask(1483477)) shouldBe HandlerOutcome.Done
+    store.film(TmdbId(1483477)).answered.map(_.size) shouldBe Some(3)
   }
 
   // the review pages show a candidate's TMDB poster: the paths hashed, filed beside their hashes, in their order — one

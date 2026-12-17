@@ -14,7 +14,7 @@ class RatingCadenceSpec extends AnyFlatSpec with Matchers {
   private def later(d: FiniteDuration): Instant = t0.plusMillis(d.toMillis)
 
   "intervalFor" should "start at the base for a never-seen film" in {
-    thePoint { RatingCadence.intervalFor(None) shouldBe RatingCadence.BaseInterval }
+    RatingCadence.intervalFor(None) shouldBe RatingCadence.BaseInterval
   }
 
   it should "double per backoff level and clamp at the max" in {
@@ -158,7 +158,7 @@ class RatingCadenceSpec extends AnyFlatSpec with Matchers {
     val stable = (1 to ticks).foldLeft(Option.empty[RatingChangeStats]) { (acc, i) =>
       Some(RatingCadence.record(acc, reportedValue = None, later(i * 2.hours)))
     }
-    thePoint { RatingCadence.intervalFor(stable) shouldBe RatingCadence.MaxInterval }
+    RatingCadence.intervalFor(stable) shouldBe RatingCadence.MaxInterval
   }
 
   // "Avengers: Doomsday" (rt|tmdb:1003596): RT unrated for a week of quiet checks, so its cadence backed off to 4 days;
@@ -171,10 +171,8 @@ class RatingCadenceSpec extends AnyFlatSpec with Matchers {
   // The owner, 2026-12-17: "4h from 1 week before to 1 week after, otherwise normal rate algorithm".
   "premiereCap" should "hold a film to the premiere interval from a week before its release to a week after it, inclusive" in {
     val release = doomsdayRelease
-    thePoint {
-      Seq(-8, -7, -3, 0, 7, 8, 14).map(days => days -> RatingCadence.premiereCap(release, release.plusDays(days))) shouldBe
-        Seq(-8 -> None, -7 -> Some(4.hours), -3 -> Some(4.hours), 0 -> Some(4.hours), 7 -> Some(4.hours), 8 -> None, 14 -> None)
-    }
+    Seq(-8, -7, -3, 0, 7, 8, 14).map(days => days -> RatingCadence.premiereCap(release, release.plusDays(days))) shouldBe
+      Seq(-8 -> None, -7 -> Some(4.hours), -3 -> Some(4.hours), 0 -> Some(4.hours), 7 -> Some(4.hours), 8 -> None, 14 -> None)
   }
 
   "intervalNearPremiere" should "make a backed-off film five days before its release due far sooner than one far from release" in {
@@ -189,15 +187,15 @@ class RatingCadenceSpec extends AnyFlatSpec with Matchers {
 
   it should "hold a film already rated in its opening week to the premiere interval (Avengers: Doomsday's RT)" in {
     val openingDay = RatingCadence.premiereCap(doomsdayRelease, doomsdayRelease.plusDays(1))
-    thePoint { RatingCadence.intervalNearPremiere(Some(firstScored), openingDay) shouldBe 4.hours }
+    RatingCadence.intervalNearPremiere(Some(firstScored), openingDay) shouldBe 4.hours
   }
 
   it should "go back to the film's own cadence the day after its opening week" in {
     val dayAfter = RatingCadence.premiereCap(doomsdayRelease, doomsdayRelease.plusDays(8))
-    thePoint { RatingCadence.intervalNearPremiere(Some(firstScored), dayAfter) shouldBe 64.hours }
+    RatingCadence.intervalNearPremiere(Some(firstScored), dayAfter) shouldBe 64.hours
   }
 
   it should "never lengthen a film already faster than the cap" in {
-    thePoint { RatingCadence.intervalNearPremiere(None, Some(RatingCadence.PremiereInterval)) shouldBe RatingCadence.BaseInterval }
+    RatingCadence.intervalNearPremiere(None, Some(RatingCadence.PremiereInterval)) shouldBe RatingCadence.BaseInterval
   }
 }

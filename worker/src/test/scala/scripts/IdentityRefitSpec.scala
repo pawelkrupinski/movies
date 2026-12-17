@@ -24,10 +24,8 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
 
   "A shipped signal" should "refit to itself from its own counts, and move nothing without a unit" in {
     val signals = shipped.scopes("listing-film").signals
-    thePoint {
-      signals.filter((name, w) => reproduces(name, w)).keySet should contain allOf ("title", "originalTitle", "search.rank", "venues.corroborating")
-      signals.foreach { case (name, w) => refitSignal(name, w, Nil) shouldBe None }
-    }
+    signals.filter((name, w) => reproduces(name, w)).keySet should contain allOf ("title", "originalTitle", "search.rank", "venues.corroborating")
+    signals.foreach { case (name, w) => refitSignal(name, w, Nil) shouldBe None }
   }
 
   "A refit" should "weigh a category up by the same-film units counted in it, at most a capped step" in {
@@ -49,12 +47,10 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
     val was   = shipped.scopes("listing-film").signals("search.rank")
     val units = Seq.fill(40)(Some(Number(6.0)) -> true)
     val (now, _) = refitSignal("search.rank", was, units).get
-    thePoint {
-      now.bins.map(b => (b.atLeast, b.atMost)) shouldBe was.bins.map(b => (b.atLeast, b.atMost))
-      now.bins.map(_.weight).sliding(2).foreach { case Seq(a, b) => a should be >= b; case _ => () }
-      now.bins.find(_.contains(6.0)).get.positives shouldBe was.bins.find(_.contains(6.0)).get.positives + 40
-      now.bins.find(_.contains(6.0)).get.weight should be > was.bins.find(_.contains(6.0)).get.weight
-    }
+    now.bins.map(b => (b.atLeast, b.atMost)) shouldBe was.bins.map(b => (b.atLeast, b.atMost))
+    now.bins.map(_.weight).sliding(2).foreach { case Seq(a, b) => a should be >= b; case _ => () }
+    now.bins.find(_.contains(6.0)).get.positives shouldBe was.bins.find(_.contains(6.0)).get.positives + 40
+    now.bins.find(_.contains(6.0)).get.weight should be > was.bins.find(_.contains(6.0)).get.weight
   }
 
   it should "relearn a signal from the fresh units alone when its inputs changed" in {
@@ -62,19 +58,15 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
     val units = Seq.fill(5)(Some(Category("exact")) -> true) ++ Seq.fill(5)(Some(Category("none")) -> false) ++ Seq(Some(Missing("listing")) -> false)
     val (pooled, _) = refitSignal("title", was, units).get
     val (fresh, _)  = refitSignal("title", was, units, fresh = true).get
-    thePoint {
-      pooled.counts("exact") shouldBe Seq(305, 60)
-      fresh.counts("exact") shouldBe Seq(5, 0)
-      fresh.counts("missing:listing") shouldBe Seq(0, 1)
-    }
+    pooled.counts("exact") shouldBe Seq(305, 60)
+    fresh.counts("exact") shouldBe Seq(5, 0)
+    fresh.counts("missing:listing") shouldBe Seq(0, 1)
   }
 
   "A table the calibration did not fit from its counts" should "never be refitted" in {
     val handWritten = table("exact" -> (300, 60)).copy(categories = Map("exact" -> 9.0))
-    thePoint {
-      reproduces("title", handWritten) shouldBe false
-      refitSignal("title", handWritten, Seq(Some(Category("exact")) -> true)) shouldBe None
-    }
+    reproduces("title", handWritten) shouldBe false
+    refitSignal("title", handWritten, Seq(Some(Category("exact")) -> true)) shouldBe None
   }
 
   // ── the cuts and bounds ──
@@ -132,11 +124,9 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
     val control = Seq(take("A", 1), take("B", 2))
     val now     = Seq(take("B", 9), take("C", 3), take("D", 4), take("E", 5))
     val (moved, lost) = judged(control, now, labels, Set(("pl", "Kino", "A", "tmdb:1")), none)
-    thePoint {
-      moved.map(m => m.rawTitle -> m.verdict).toMap shouldBe Map("A" -> LostRight, "B" -> DecorationDiscovery.Switched,
-        "C" -> DecorationDiscovery.Right, "D" -> DecorationDiscovery.Wrong, "E" -> DecorationDiscovery.Unjudged)
-      lost shouldBe Seq("pl\tKino\tA\ttmdb:1")
-    }
+    moved.map(m => m.rawTitle -> m.verdict).toMap shouldBe Map("A" -> LostRight, "B" -> DecorationDiscovery.Switched,
+      "C" -> DecorationDiscovery.Right, "D" -> DecorationDiscovery.Wrong, "E" -> DecorationDiscovery.Unjudged)
+    lost shouldBe Seq("pl\tKino\tA\ttmdb:1")
   }
 
   "A change" should s"be kept only with $MinSupport films of the fitting fold newly right and nothing wrong, switched, unjudged or lost" in {
@@ -148,23 +138,19 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
       Measured(CutChange("listing-film", "showRatings", 0.4, 0.35), moved, gaps, lost)
     }
     val all = measured((fitting ++ held).map(id => take(s"t$id", id)))
-    thePoint {
-      all.kept shouldBe true
-      all.supportFitting.size shouldBe MinSupport
-      all.supportHeldOut.size shouldBe 2
-      // held-out gains are reported, never support
-      measured((fitting.drop(1) ++ held).map(id => take(s"t$id", id))).failures should contain (s"support ${MinSupport - 1} < $MinSupport")
-      measured(fitting.map(id => take(s"t$id", id)) :+ take("unlabelled", 77)).kept shouldBe false
-      measured(fitting.map(id => take(s"t$id", id)), gaps = 1).kept shouldBe false
-      measured(fitting.map(id => take(s"t$id", id)), control = Seq(take(s"t${held.head}", held.head))).failures should contain ("1 right lost")
-    }
+    all.kept shouldBe true
+    all.supportFitting.size shouldBe MinSupport
+    all.supportHeldOut.size shouldBe 2
+    // held-out gains are reported, never support
+    measured((fitting.drop(1) ++ held).map(id => take(s"t$id", id))).failures should contain (s"support ${MinSupport - 1} < $MinSupport")
+    measured(fitting.map(id => take(s"t$id", id)) :+ take("unlabelled", 77)).kept shouldBe false
+    measured(fitting.map(id => take(s"t$id", id)), gaps = 1).kept shouldBe false
+    measured(fitting.map(id => take(s"t$id", id)), control = Seq(take(s"t${held.head}", held.head))).failures should contain ("1 right lost")
   }
 
   "The held-out fold" should "group by film, the same film always in the same fold" in {
-    thePoint {
-      (1 to 2000).count(id => heldOut(s"tmdb:$id")).toDouble / 2000 shouldBe (1.0 / Folds) +- 0.03
-      heldOut("tmdb:913760") shouldBe heldOut("tmdb:913760")
-    }
+    (1 to 2000).count(id => heldOut(s"tmdb:$id")).toDouble / 2000 shouldBe (1.0 / Folds) +- 0.03
+    heldOut("tmdb:913760") shouldBe heldOut("tmdb:913760")
   }
 
   "The report" should "name each kept change old → new and the films it took" in {
@@ -173,11 +159,9 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
     val now     = fitting.map(id => take(s"t$id", id))
     val m = Measured(BoundChange("listing-film", "year.distance >= 27", "year.distance", 27, 30), judged(Nil, now, labels, Set.empty, none)._1, 0, Nil)
     val text = report(Seq(m), Seq(Seq(m)), "test")
-    thePoint {
-      text should include ("| 1 | listing-film cannot-link 'year.distance >= 27' on year.distance | `27` | `30` |")
-      text should include (s"| pl | Kino | t${fitting.head} |")
-      versioned(m.change.applyTo(shipped), shipped, Seq(m)).version should startWith (shipped.version.replaceAll("-refit-[0-9a-f]+$", "") + "-refit-")
-    }
+    text should include ("| 1 | listing-film cannot-link 'year.distance >= 27' on year.distance | `27` | `30` |")
+    text should include (s"| pl | Kino | t${fitting.head} |")
+    versioned(m.change.applyTo(shipped), shipped, Seq(m)).version should startWith (shipped.version.replaceAll("-refit-[0-9a-f]+$", "") + "-refit-")
   }
 
   "A refit run" should "write its report, and the versioned refit over the artefact only with --apply and a change kept" in {
@@ -205,10 +189,8 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
 
   it should "read the weekly command line into its run" in {
     val run = Run.of(commandLine.parse(Seq("--apply", "--report", "r.md", "--threads", "3", "--relearn", "year.delta, runtime.delta,")).toOption.get)
-    thePoint {
-      run shouldBe Run(apply = true, Artefact, Some(java.nio.file.Paths.get("r.md")), 5, Set("year.delta", "runtime.delta"), 3)
-      notRefitted(shipped) should not contain ("title")
-    }
+    run shouldBe Run(apply = true, Artefact, Some(java.nio.file.Paths.get("r.md")), 5, Set("year.delta", "runtime.delta"), 3)
+    notRefitted(shipped) should not contain ("title")
   }
 
   // ── the captures ──
@@ -238,10 +220,8 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
     val captured = Seq(decision(Some(1), 1, 2), decision(None, 3, 6), decision(Some(7), 7, 8), decision(Some(9), 9))
     val was      = Seq(decision(Some(1), 1, 2), decision(None, 3), decision(Some(7), 6, 7, 8), decision(Some(9), 9))
     val now      = Seq(decision(Some(1), 1, 2, 3), decision(Some(7), 6, 7, 8), decision(Some(9), 9))
-    thePoint {
-      CaptureReplay.spliced(captured, was, now) should contain theSameElementsAs
-        Seq(decision(Some(9), 9), decision(Some(1), 1, 2, 3), decision(Some(7), 6, 7, 8))
-    }
+    CaptureReplay.spliced(captured, was, now) should contain theSameElementsAs
+      Seq(decision(Some(9), 9), decision(Some(1), 1, 2, 3), decision(Some(7), 6, 7, 8))
   }
 
   "Asking TMDB" should s"run every question, at most ${CaptureReplay.AskConcurrency} at once" in {
@@ -256,9 +236,7 @@ class IdentityRefitSpec extends AnyFlatSpec with Matchers with ScratchDirectorie
       full.await(tools.SpecTimeouts.Settle.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
       running.decrementAndGet(); done.incrementAndGet(); ()
     }))
-    thePoint {
-      done.get shouldBe 40
-      most.get shouldBe CaptureReplay.AskConcurrency
-    }
+    done.get shouldBe 40
+    most.get shouldBe CaptureReplay.AskConcurrency
   }
 }

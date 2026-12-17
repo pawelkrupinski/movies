@@ -32,11 +32,9 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
   "A cluster's listings" should "name the one film their venue's programme bears under their title, on their days" in {
     // PL Kozienicki Dom Kultury's bare "Dyrygent" on 7 October: Filmweb's Kozienice programme screens Broken Voices that day
     val kozienice = filmweb(KinoMuza.displayName -> Seq(Showing("10085635", days("2026-10-07")), Showing("10057628", days("2026-10-05", "2026-10-07"))))
-    thePoint {
-      listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), kozienice) shouldBe named("10085635")
-      // on a day the programme does not screen it, nothing
-      listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-08")), kozienice) shouldBe Answer.Known(None)
-    }
+    listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-07")), kozienice) shouldBe named("10085635")
+    // on a day the programme does not screen it, nothing
+    listed(Seq(screening(KinoMuza, "Dyrygent", "2026-10-08")), kozienice) shouldBe Answer.Known(None)
   }
 
   it should "tell two namesakes on the same days apart only by a title one of them alone bears" in {
@@ -85,9 +83,7 @@ class VenueListingsSpec extends AnyFlatSpec with Matchers {
       case _                                                      => ()
     })
     val listings = Seq(screening(KinoMuza, "Dyrygent", "2026-10-07"), screening(Multikino, "Lalka", "2026-10-08"), screening(Helios, "Lalka", "2026-10-09"))
-    thePoint {
-      listed(listings, counted) shouldBe Answer.Known(None)
-      reads.toSeq shouldBe Seq(s"showing|${KinoMuza.displayName}", "record|10085635", s"showing|${Multikino.displayName}", "record|10057628")
-    }
+    listed(listings, counted) shouldBe Answer.Known(None)
+    reads.toSeq shouldBe Seq(s"showing|${KinoMuza.displayName}", "record|10085635", s"showing|${Multikino.displayName}", "record|10057628")
   }
 }

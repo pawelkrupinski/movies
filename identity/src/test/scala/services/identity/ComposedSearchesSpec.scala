@@ -36,22 +36,18 @@ class ComposedSearchesSpec extends AnyFlatSpec with Matchers {
 
   "A title or a director" should "be the database's own search and walk" in {
     val steps = new Steps(searches = Map("Es" -> Seq(hit(1, "It"))), walks = Map("Ulrich Schamoni" -> Seq(hit(2, "Es"))))
-    thePoint {
-      steps.search(CandidateQuery.Title("Es")) shouldBe Answer.Known(Seq(hit(1, "It")))
-      steps.search(CandidateQuery.Director("Ulrich Schamoni")) shouldBe Answer.Known(Seq(hit(2, "Es")))
-      steps.search(CandidateQuery.Title("Lalka")) shouldBe Answer.Unknown
-    }
+    steps.search(CandidateQuery.Title("Es")) shouldBe Answer.Known(Seq(hit(1, "It")))
+    steps.search(CandidateQuery.Director("Ulrich Schamoni")) shouldBe Answer.Known(Seq(hit(2, "Es")))
+    steps.search(CandidateQuery.Title("Lalka")) shouldBe Answer.Unknown
   }
 
   // DE Caligari FilmBühne's "ES (ULRICH SCHAMONI)": IMDb suggests the director its bracket names, his films the answer.
   "A title's closing credit" should "walk the director IMDb suggests by that name, and answer none when it suggests no such director" in {
     val steps = new Steps(directors = Map("ES (ULRICH SCHAMONI)" -> Seq("Ulrich Schamoni"), "ES (JAN NOWAK)" -> Seq("Ulrich Schamoni")),
       walks = Map("Ulrich Schamoni" -> Seq(hit(2, "Es"))))
-    thePoint {
-      steps.search(CandidateQuery.TitleCredit("ES (ULRICH SCHAMONI)")) shouldBe Answer.Known(Seq(hit(2, "Es")))
-      steps.search(CandidateQuery.TitleCredit("ES (JAN NOWAK)")) shouldBe Answer.Known(Nil)
-      steps.search(CandidateQuery.TitleCredit("ES (ANNA NOWAK)")) shouldBe Answer.Unknown
-    }
+    steps.search(CandidateQuery.TitleCredit("ES (ULRICH SCHAMONI)")) shouldBe Answer.Known(Seq(hit(2, "Es")))
+    steps.search(CandidateQuery.TitleCredit("ES (JAN NOWAK)")) shouldBe Answer.Known(Nil)
+    steps.search(CandidateQuery.TitleCredit("ES (ANNA NOWAK)")) shouldBe Answer.Unknown
   }
 
   "IMDb's suggestions for a title" should "be their first five films found in TMDB, each asked, waiting on any find not answered" in {
@@ -83,10 +79,8 @@ class ComposedSearchesSpec extends AnyFlatSpec with Matchers {
     val movies = Seq(movie(39814688, "Santiago: The Camino Therapy"))
     val known  = new Steps(movies = Map("Camino dla opornych" -> movies), titles = Map(tt(39814688) -> Seq("Camino dla opornych")),
       finds = Map(tt(39814688) -> Some(hit(1404604, "Compostelle"))))
-    thePoint {
-      known.search(CandidateQuery.ImdbTitled("Camino dla opornych")) shouldBe Answer.Known(Seq(hit(1404604, "Compostelle")))
-      new Steps(movies = Map("Camino dla opornych" -> movies)).search(CandidateQuery.ImdbTitled("Camino dla opornych")) shouldBe
-        Answer.Unknown
-    }
+    known.search(CandidateQuery.ImdbTitled("Camino dla opornych")) shouldBe Answer.Known(Seq(hit(1404604, "Compostelle")))
+    new Steps(movies = Map("Camino dla opornych" -> movies)).search(CandidateQuery.ImdbTitled("Camino dla opornych")) shouldBe
+      Answer.Unknown
   }
 }

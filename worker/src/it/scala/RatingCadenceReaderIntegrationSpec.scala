@@ -7,7 +7,6 @@ import org.scalatest.matchers.should.Matchers
 import services.cadence.{MongoRatingCadenceReader, MongoRatingCadenceStore, RatingCadenceReader}
 
 import java.time.Instant
-import tools.ThePoint.thePoint
 import tools.SpecCleanup.afterwards
 
 /**
@@ -29,16 +28,12 @@ class RatingCadenceReaderIntegrationSpec extends AnyFlatSpec with Matchers with 
     val store = new MongoRatingCadenceStore(Some(isolated.database))
     afterwards(store.close()) {
       store.record("imdb|tmdb:1", Some("7.1"), Instant.parse("2026-10-01T00:00:00Z"))
-      thePoint {
-        _root_.tools.Eventually.eventually(reader.all().map(_._1) shouldBe Seq("imdb|tmdb:1"))
-      }
+      _root_.tools.Eventually.eventually(reader.all().map(_._1) shouldBe Seq("imdb|tmdb:1"))
     }
   }
 
   it should "throw, not answer part of the collection, when its scan stops short" in {
     await(collection.insertOne(Document("_id" -> 42, "backoffLevel" -> 0)).toFuture())
-    thePoint {
-      an[Exception] should be thrownBy reader.all()
-    }
+    an[Exception] should be thrownBy reader.all()
   }
 }

@@ -9,7 +9,6 @@ import tools.IndependentCases
 import FilmTable.{F, listing}
 import services.identity.vocabulary.{TitleDecorations, VenueNames}
 import services.identity.measures.Listing
-import tools.ThePoint.thePoint
 
 /**
  * A plain listing is denied an event-cinema relay's record when its OWN facts contradict that record (the owner,
@@ -44,26 +43,22 @@ class RelayOwnFactsSpec extends AnyFlatSpec with Matchers {
     (IdentityResolver.resolveWith(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None).decisionOf(of.key).film).map(_.value)
 
   "a bare listing whose own text credits the film's director" should "not take the relay's record alone" in {
-    thePoint {
-      takeOf(Seq(chichester), chichester) should not be Some(Recording)
-    }
+    takeOf(Seq(chichester), chichester) should not be Some(Recording)
   }
 
   it should "never take it, whatever other listings are present, whole or incrementally in any order" in {
     val subsets = (1 to all.size).flatMap(all.combinations).filter(_.contains(chichester))
-    thePoint {
-      IndependentCases.flatMap(subsets) { subset =>
-        val whole = Option.when(takeOf(subset, chichester).contains(Recording))(s"whole {${subset.map(_.title).mkString(" / ")}}")
-        whole.orElse(subset.permutations.flatMap { order =>
-          val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
-          order.iterator.zipWithIndex.flatMap { case (l, step) =>
-            model.batch(seen = Seq(l))
-            Option.when(model.decisions.find(_.listings(chichester.key)).flatMap(_.film).contains(Recording))(
-              s"order ${order.map(_.title).mkString(" > ")}, step $step")
-          }.nextOption()
-        }.nextOption())
-      } shouldBe empty
-    }
+    IndependentCases.flatMap(subsets) { subset =>
+      val whole = Option.when(takeOf(subset, chichester).contains(Recording))(s"whole {${subset.map(_.title).mkString(" / ")}}")
+      whole.orElse(subset.permutations.flatMap { order =>
+        val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+        order.iterator.zipWithIndex.flatMap { case (l, step) =>
+          model.batch(seen = Seq(l))
+          Option.when(model.decisions.find(_.listings(chichester.key)).flatMap(_.film).contains(Recording))(
+            s"order ${order.map(_.title).mkString(" > ")}, step $step")
+        }.nextOption()
+      }.nextOption())
+    } shouldBe empty
   }
 
   "a relay's record crediting nobody" should "be contradicted by no credit the venue's text names" in {
@@ -72,15 +67,11 @@ class RelayOwnFactsSpec extends AnyFlatSpec with Matchers {
     val met   = F(1703636, "The Metropolitan Opera 2026/27: Parsifal", 2027, "", 0, 2.0)
     val other = F(36848, "Parsifal", 1982, "Hans-Jürgen Syberberg", 255, 3.0)
     val dca   = listing(KinoMuza, "Live from the Met: Parsifal").copy(names = VenueNames.of(Seq("Unlike Hans-Jürgen Syberberg's film, live from New York")))
-    thePoint {
-      RelayRecords.contradictedByOwnText(Seq(dca), new FilmTable(Seq(met), normalizer).film(TmdbId(met.id)).answered.flatten.get,
-        new FilmTable(Seq(other), normalizer).film(TmdbId(other.id)).answered.toSeq.flatten) shouldBe false
-    }
+    RelayRecords.contradictedByOwnText(Seq(dca), new FilmTable(Seq(met), normalizer).film(TmdbId(met.id)).answered.flatten.get,
+      new FilmTable(Seq(other), normalizer).film(TmdbId(other.id)).answered.toSeq.flatten) shouldBe false
   }
 
   "the relay's own listing" should "still take its record" in {
-    thePoint {
-      takeOf(all, ntLive) shouldBe Some(Recording)
-    }
+    takeOf(all, ntLive) shouldBe Some(Recording)
   }
 }

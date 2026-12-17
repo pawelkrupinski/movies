@@ -24,11 +24,9 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     val cache = newCache()
     def resolve(): Option[String] = { calls.incrementAndGet(); Some("tt123") }
 
-    thePoint {
-      cache.getOrResolve("k")(resolve()) shouldBe Some("tt123")
-      cache.getOrResolve("k")(resolve()) shouldBe Some("tt123")
-      calls.get() shouldBe 1
-    }
+    cache.getOrResolve("k")(resolve()) shouldBe Some("tt123")
+    cache.getOrResolve("k")(resolve()) shouldBe Some("tt123")
+    calls.get() shouldBe 1
   }
 
   it should "NOT cache a miss — a None result re-runs the resolver next time" in {
@@ -36,11 +34,9 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     val cache = newCache()
     def resolve(): Option[String] = { calls.incrementAndGet(); None }
 
-    thePoint {
-      cache.getOrResolve("k")(resolve()) shouldBe None
-      cache.getOrResolve("k")(resolve()) shouldBe None
-      calls.get() shouldBe 2
-    }
+    cache.getOrResolve("k")(resolve()) shouldBe None
+    cache.getOrResolve("k")(resolve()) shouldBe None
+    calls.get() shouldBe 2
   }
 
   it should "write a hit through to the durable store" in {
@@ -48,9 +44,7 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     val cache = newCache(store)
 
     cache.getOrResolve("k")(Some("tt123"))
-    thePoint {
-      store.get("k") shouldBe Some("tt123")
-    }
+    store.get("k") shouldBe Some("tt123")
   }
 
   it should "warm a cold cache from the store without resolving" in {
@@ -59,10 +53,8 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     val calls = new AtomicInteger(0)
     val cache = newCache(store) // fresh Caffeine, value only in the store
 
-    thePoint {
-      cache.getOrResolve("k") { calls.incrementAndGet(); Some("other") } shouldBe Some("tt999")
-      calls.get() shouldBe 0
-    }
+    cache.getOrResolve("k") { calls.incrementAndGet(); Some("other") } shouldBe Some("tt999")
+    calls.get() shouldBe 0
   }
 
   it should "collapse concurrent identical misses to a single resolve" in {
@@ -81,9 +73,7 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     tasks.foreach(_.get())
     pool.shutdown()
     pool.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
-    thePoint {
-      calls.get() shouldBe 1
-    }
+    calls.get() shouldBe 1
   }
 
   "InMemoryResolutionStore" should "treat a value older than the 24h TTL as absent" in {
@@ -107,10 +97,8 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     val store = new InMemoryResolutionStore(clock = _root_.tools.SpecClock.Pinned, normalizer = titleNormalizer)
     val cache = new WriteThroughResolutionCache(store, maxEntries = 10)
     (0 until 200).foreach(i => cache.getOrResolve(s"k$i")(Some(s"tt$i")))
-    thePoint {
-      cache.held should be <= 10L
-      cache.getOrResolve("k0")(fail("k0 is in the durable store")) shouldBe Some("tt0")
-    }
+    cache.held should be <= 10L
+    cache.getOrResolve("k0")(fail("k0 is in the durable store")) shouldBe Some("tt0")
   }
 
   // The whole point of `forget`: after it, the next call must genuinely
@@ -172,9 +160,7 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be a no-op on the passthrough cache" in {
-    thePoint {
-      noException should be thrownBy ResolutionCache.passthrough.forgetAll()
-    }
+    noException should be thrownBy ResolutionCache.passthrough.forgetAll()
   }
 
   // The four outcomes are what `kinowo_worker_resolution_total` charts, and each
@@ -193,15 +179,13 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
 
     // A fresh Caffeine over the SAME store is the post-restart path: the durable
     // half is the only thing that can still save the chain.
-    thePoint {
-      cacheOver(store).getOrResolve("k")(Some("ignored"))
+    cacheOver(store).getOrResolve("k")(Some("ignored"))
 
-      recorded.toList shouldBe List(
-        ResolutionOutcome.MissResolved,
-        ResolutionOutcome.HitMemory,
-        ResolutionOutcome.MissUnresolved,
-        ResolutionOutcome.HitStore)
-    }
+    recorded.toList shouldBe List(
+      ResolutionOutcome.MissResolved,
+      ResolutionOutcome.HitMemory,
+      ResolutionOutcome.MissUnresolved,
+      ResolutionOutcome.HitStore)
   }
 
   it should "report an uncached miss on EVERY repeat, since Retry never memoises it" in {
@@ -213,16 +197,12 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
 
     // Three chains run, three times nothing cached — the load the cache does not
     // absorb, and the reason the counter separates this from `miss_resolved`.
-    thePoint {
-      recorded.toList shouldBe List.fill(3)(ResolutionOutcome.MissUnresolved)
-    }
+    recorded.toList shouldBe List.fill(3)(ResolutionOutcome.MissUnresolved)
   }
 
   "sourceOf" should "label a counter by the source its collection serves" in {
-    thePoint {
-      ResolutionOutcome.sourceOf("resolve_rt") shouldBe "rt"
-      ResolutionOutcome.sourceOf("resolve_filmweb") shouldBe "filmweb"
-    }
+    ResolutionOutcome.sourceOf("resolve_rt") shouldBe "rt"
+    ResolutionOutcome.sourceOf("resolve_filmweb") shouldBe "filmweb"
   }
 
   // ── UnresolvedPolicy.Remember ──────────────────────────────────────────────
@@ -242,12 +222,10 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     val cache = rememberingCache()
     def resolve(): Option[String] = { calls.incrementAndGet(); None }
 
-    thePoint {
-      cache.getOrResolve("k")(resolve()) shouldBe None
-      cache.getOrResolve("k")(resolve()) shouldBe None
-      cache.getOrResolve("k")(resolve()) shouldBe None
-      calls.get() shouldBe 1
-    }
+    cache.getOrResolve("k")(resolve()) shouldBe None
+    cache.getOrResolve("k")(resolve()) shouldBe None
+    cache.getOrResolve("k")(resolve()) shouldBe None
+    calls.get() shouldBe 1
   }
 
   it should "remember the miss durably, so a restarted process doesn't re-probe" in {
@@ -271,11 +249,9 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     rememberingCache(store).getOrResolve("k")(resolve())
     clock.advance(java.time.Duration.ofHours(25))
     // Fresh Caffeine so the expiry under test is the store's, not the in-memory one.
-    thePoint {
-      rememberingCache(store).getOrResolve("k")(resolve()) shouldBe None
+    rememberingCache(store).getOrResolve("k")(resolve()) shouldBe None
 
-      calls.get() shouldBe 2
-    }
+    calls.get() shouldBe 2
   }
 
   // The in-memory layer timed every entry from its own load: a store row written 23 h before a
@@ -307,9 +283,7 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     cache.forget("Odyseja")
     cache.getOrResolve(ResolutionKeys.mc("Odyseja", None, Some(2026), titleNormalizer))(resolve())
 
-    thePoint {
-      calls.get() shouldBe 2
-    }
+    calls.get() shouldBe 2
   }
 
   // The teeth behind `Remember`: it may only remember an answer, never a
@@ -357,27 +331,21 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     cache.forgetAll()
     cache.getOrResolve("k")(resolve())
 
-    thePoint {
-      calls.get() shouldBe 2
-    }
+    calls.get() shouldBe 2
   }
 
   it should "still resolve and cache a hit normally" in {
     val store = new InMemoryResolutionStore(normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    thePoint {
-      rememberingCache(store).getOrResolve("k")(Some("https://www.metacritic.com/movie/dune")) shouldBe
-        Some("https://www.metacritic.com/movie/dune")
-      store.get("k") shouldBe Some("https://www.metacritic.com/movie/dune")
-    }
+    rememberingCache(store).getOrResolve("k")(Some("https://www.metacritic.com/movie/dune")) shouldBe
+      Some("https://www.metacritic.com/movie/dune")
+    store.get("k") shouldBe Some("https://www.metacritic.com/movie/dune")
   }
 
   // The marker for a remembered miss is the empty string, so a resolver that
   // hands back Some("") must not be mistaken for a real answer on the way out.
   it should "treat an empty resolution as unresolved rather than a cacheable value" in {
-    thePoint {
-      rememberingCache().getOrResolve("k")(Some("")) shouldBe None
-      newCache().getOrResolve("k")(Some("")) shouldBe None
-    }
+    rememberingCache().getOrResolve("k")(Some("")) shouldBe None
+    newCache().getOrResolve("k")(Some("")) shouldBe None
   }
 
   it should "count the chain once, then report hits — a remembered miss avoids a probe" in {
@@ -385,21 +353,17 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
     val store = new InMemoryResolutionStore(normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val recorder: ResolutionOutcomeRecorder = (o: String) => { recorded += o; () }
 
-    thePoint {
-      rememberingCache(store, recorder).getOrResolve("k")(None)
-      rememberingCache(store, recorder).getOrResolve("k")(None)  // cold Caffeine, warm store
+    rememberingCache(store, recorder).getOrResolve("k")(None)
+    rememberingCache(store, recorder).getOrResolve("k")(None)  // cold Caffeine, warm store
 
-      recorded.toList shouldBe List(ResolutionOutcome.MissUnresolved, ResolutionOutcome.HitStore)
-    }
+    recorded.toList shouldBe List(ResolutionOutcome.MissUnresolved, ResolutionOutcome.HitStore)
   }
 
   "a chain's settling" should "hold an answer, and an empty one only as the marker under Remember" in {
     import WriteThroughResolutionCache.{settle, Settled}
-    thePoint {
-      settle(Some("tt1"), UnresolvedPolicy.Retry)    shouldBe Settled(Some("tt1"), ResolutionOutcome.MissResolved)
-      settle(Some("tt1"), UnresolvedPolicy.Remember) shouldBe Settled(Some("tt1"), ResolutionOutcome.MissResolved)
-      settle(None, UnresolvedPolicy.Retry)           shouldBe Settled(None, ResolutionOutcome.MissUnresolved)
-      settle(None, UnresolvedPolicy.Remember)        shouldBe Settled(Some(""), ResolutionOutcome.MissUnresolved)
-    }
+    settle(Some("tt1"), UnresolvedPolicy.Retry)    shouldBe Settled(Some("tt1"), ResolutionOutcome.MissResolved)
+    settle(Some("tt1"), UnresolvedPolicy.Remember) shouldBe Settled(Some("tt1"), ResolutionOutcome.MissResolved)
+    settle(None, UnresolvedPolicy.Retry)           shouldBe Settled(None, ResolutionOutcome.MissUnresolved)
+    settle(None, UnresolvedPolicy.Remember)        shouldBe Settled(Some(""), ResolutionOutcome.MissUnresolved)
   }
 }
