@@ -22,15 +22,13 @@ under the case's own scratch directory, removed at its end. A run is bounded (`h
 group ended past it, exit 124): a tool that hangs fails its case instead of wedging the run."""
 from __future__ import annotations
 
-import glob
+import fnmatch
 import json
 import os
 import shlex
-import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 from dataclasses import dataclass
@@ -39,8 +37,14 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 from harness import sandbox_closure
 from processes import tool_python
 from seams import tool_files
+from seams.tool_files import Files
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
+
+
+def local() -> Files:
+    """The real disk, every path absolute: this harness drives real processes, so its own files are real ones."""
+    return Files(tool_files.LocalDisk(), os.sep)
 
 
 def hang_bound() -> float:
@@ -79,7 +83,7 @@ def tool_path(python: str, shell: Optional[str] = None) -> str:
     if os.environ.get("CLI_TOOL_UNDER_TEST"):
         return os.path.abspath(os.environ["CLI_TOOL_UNDER_TEST"])
     for candidate in (python, shell):
-        if candidate and os.path.exists(os.path.join(ROOT, candidate)):
+        if candidate and local().exists(os.path.join(ROOT, candidate)):
             return os.path.join(ROOT, candidate)
     return os.path.join(ROOT, python)
 
@@ -130,14 +134,13 @@ class Fakes:
     def __init__(self, directory: str) -> None:
         self.bin = os.path.join(directory, "bin")
         self.log = os.path.join(directory, "calls.jsonl")
-        os.makedirs(self.bin, exist_ok=True)
-        open(self.log, "a").close()
+        self.files = local()
+        self.files.make_directories(self.bin)
+        self.files.append_text(self.log, "")
 
     def _write(self, name: str, text: str) -> str:
         path = os.path.join(self.bin, name)
-        with open(path, "w") as f:
-            f.write(text)
-        os.chmod(path, 0o755)
+        self.files.replace_text(path, text, 0o755)
         return path
 
     def program(self, name: str, body: str) -> str:
@@ -151,12 +154,11 @@ class Fakes:
 
     def calls(self, name: Optional[str] = None) -> List[List[str]]:
         """The argv of each call (of `name`'s, or every fake's), in call order."""
-        with open(self.log) as f:
-            entries = [json.loads(line) for line in f if line.strip()]
+        entries = [json.loads(line) for line in self.files.lines(self.log) if line.strip()]
         return [e["argv"] for e in entries if name is None or e["name"] == name]
 
     def clear(self) -> None:
-        open(self.log, "w").close()
+        self.files.write_text(self.log, "")
 
 
 def run_bounded(argv: Sequence[str], *, env: Mapping[str, str], cwd: str, stdin: Optional[str],
@@ -178,11 +180,11 @@ def run_bounded(argv: Sequence[str], *, env: Mapping[str, str], cwd: str, stdin:
 def still_running(pid_file: str, grace: float = 10.0) -> int:
     """How many of the pids `pid_file` lists are alive after up to `grace` seconds each; each is then killed, so a
     failing case strands nothing (shell-spec.sh's spec_still_running)."""
-    if not os.path.exists(pid_file):
+    disk = local()
+    if not disk.exists(pid_file):
         return 0
     left = 0
-    with open(pid_file) as f:
-        pids = [int(line) for line in f if line.strip()]
+    pids = [int(line) for line in disk.lines(pid_file) if line.strip()]
     for pid in pids:
         if wait_until(lambda: not alive(pid), grace):
             continue
@@ -259,7 +261,7 @@ def scratch_git(repo: str, *args: str, extra: Optional[Mapping[str, Optional[str
 def scratch_repo(repo: str, *init_args: str) -> str:
     """`repo` made and a scratch repository initialised in it (scratch-git.sh's scratch_repo; extra `git init` flags
     may follow: --bare, -b main); its path."""
-    tool_files.LocalDisk().make_directories(repo)
+    local().make_directories(repo)
     scratch_git(repo, "init", "-q", *init_args)
     return repo
 
@@ -274,13 +276,24 @@ def commit_all(repo: str, message: str) -> str:
 def commit_files(repo: str, files: Mapping[str, Optional[str]], message: str) -> str:
     """Each `path: text` of `files` written under the scratch repository (parents made; a None text removes the file),
     and every change committed: the commit's sha."""
-    tree = tool_files.Files(tool_files.LocalDisk(), repo)
+    tree = Files(tool_files.LocalDisk(), repo)
     for path, text in files.items():
         if text is None:
             tree.remove(path, missing_ok=False)
         else:
             tree.write_text(path, text)
     return commit_all(repo, message)
+
+
+class ScratchDirectory:
+    """A new empty directory (`name`, its real path) that `cleanup()` removes with all below it."""
+
+    def __init__(self, prefix: str = "") -> None:
+        self.files = local()
+        self.name = self.files.disk.make_scratch(prefix)
+
+    def cleanup(self) -> None:
+        self.files.remove_tree(self.name)
 
 
 class ScratchRepositoryCase(unittest.TestCase):
@@ -291,7 +304,7 @@ class ScratchRepositoryCase(unittest.TestCase):
     def setUp(self) -> None:
         saved = {k: os.environ.pop(k) for k in list(os.environ) if k.startswith("GIT_")}
         self.addCleanup(os.environ.update, saved)
-        self.dir = tempfile.TemporaryDirectory()
+        self.dir = ScratchDirectory()
         self.addCleanup(self.dir.cleanup)
         self.repo = scratch_repo(os.path.join(self.dir.name, "repo"))
 
@@ -308,13 +321,27 @@ class ScratchRepositoryCase(unittest.TestCase):
                               capture_output=True, text=True)
 
 
+TOOL_FILES = ("*.py", "*.sh", "jvm-gate", "tool-conventions", "identity-tools")
+
+
+def scripts_to_copy(disk: Files, scripts: str) -> List[str]:
+    """The files of `scripts` a tool copied into a scratch repository runs with: TOOL_FILES of scripts/, of scripts/ci
+    and of every directory below scripts/lib (a dot-name is skipped, as a glob skips it)."""
+    chosen = [os.path.join(d, n) for d in (scripts, os.path.join(scripts, "ci")) for n in disk.list(d)
+              if disk.is_file(os.path.join(d, n))]
+    chosen += disk.under(os.path.join(scripts, "lib"))
+    return [f for f in sorted(set(chosen))
+            if any(fnmatch.fnmatchcase(os.path.basename(f), p) for p in TOOL_FILES)
+            and not any(part.startswith(".") for part in os.path.relpath(f, scripts).split(os.sep))]
+
+
 class ToolCase(unittest.TestCase):
     """A case with a scratch directory (`self.work`), fakes first on the PATH (`self.fakes`) and `run_tool`."""
     TOOL = ""
 
     def setUp(self) -> None:
-        self._dir = tempfile.TemporaryDirectory(prefix="cli-case-")
-        self.work = os.path.realpath(self._dir.name)
+        self._dir = ScratchDirectory("cli-case-")
+        self.work = self._dir.name
         self.fakes = Fakes(os.path.join(self.work, ".fakes"))
         # the FIRST cleanup, so the last to run: unittest runs tearDown before any cleanup, and a subclass's cleanups
         # end the processes that write here (SbtWarmCase's keepers: ENOTEMPTY on state/, Tool self-tests #634)
@@ -326,14 +353,11 @@ class ToolCase(unittest.TestCase):
     def write(self, relative: str, text: str) -> str:
         """`text` into `relative` under the scratch directory (parents made); its absolute path."""
         full = self.path(relative)
-        os.makedirs(os.path.dirname(full), exist_ok=True)
-        with open(full, "w") as f:
-            f.write(text)
+        local().write_text(full, text)
         return full
 
     def read(self, relative: str) -> str:
-        with open(self.path(relative)) as f:
-            return f.read()
+        return local().read_text(self.path(relative))
 
     def env(self, extra: Optional[Mapping[str, Optional[str]]] = None) -> Dict[str, str]:
         env = isolated_env(os.environ, extra)
@@ -362,13 +386,10 @@ class ToolCase(unittest.TestCase):
     def copy_scripts(self, relative: str) -> None:
         """This checkout's scripts/*.py and *.sh, and scripts/ci's and scripts/lib's (its packages too), into
         <relative>/scripts/: what a tool copied into a scratch repository runs from there."""
-        scripts = os.path.join(ROOT, "scripts")
-        for sub in ("", "ci", "lib/**"):
-            # the tools' modules and shell, and jvm-gate and tool-conventions, the commands every tool runs
-            for f in (f for pattern in ("*.py", "*.sh", "jvm-gate", "tool-conventions", "identity-tools") for f in glob.glob(os.path.join(scripts, sub, pattern), recursive=True)):
-                target = self.path(relative, "scripts", os.path.relpath(f, scripts))
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                shutil.copy2(f, target)
+        scripts, disk = os.path.join(ROOT, "scripts"), local()
+        # the tools' modules and shell, and jvm-gate and tool-conventions, the commands every tool runs
+        for f in scripts_to_copy(disk, scripts):
+            disk.copy_script(f, self.path(relative, "scripts", os.path.relpath(f, scripts)))
 
     def sandbox(self, relative: str, *tools: str) -> List[str]:
         """THE ONE WAY TO BUILD A SANDBOX: `tools` (paths from the repository root) AND every repository module they
@@ -380,18 +401,14 @@ class ToolCase(unittest.TestCase):
     def hold_lock(self, lock: str) -> "subprocess.Popen[bytes]":
         """Another process holding `lock`'s kernel lock, as scripts/jvm-gate's `lock` takes it (shell-spec.sh's
         spec_lock_holder) -- another agent's tool mid-download, as a case sees it -- until the case ends."""
-        os.makedirs(os.path.dirname(lock), exist_ok=True)
+        local().make_directories(os.path.dirname(lock))
         holder = subprocess.Popen([sys.executable, "-B", os.path.join(ROOT, "scripts/jvm_gate_cli.py"), "lock", lock,
                                    "--wait", "0"], env=isolated_env(os.environ),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         self.addCleanup(lambda: (holder.kill(), holder.wait()))
 
         def held() -> bool:
-            try:
-                with open(lock) as f:
-                    return f.read().strip() == str(holder.pid)
-            except OSError:
-                return False
+            return local().read_text_or(lock, "").strip() == str(holder.pid)
         if not wait_until(held):
             raise AssertionError(f"the lock holder never took {lock}")
         return holder

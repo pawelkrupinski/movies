@@ -27,10 +27,8 @@ from __future__ import annotations
 
 import base64
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from string import Template
 from typing import Callable, List, Mapping, Optional, Sequence, Tuple
@@ -39,6 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO_ROOT, "scripts", "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 from mobile.store_screenshots_common import COUNTRY, Died, Output, png_size  # noqa: E402
 
 LISTINGS = os.path.join(REPO_ROOT, "android/app/src/main/play/listings")
@@ -177,63 +176,56 @@ def card_size_refusal(locale: str, size: Optional[Tuple[int, int]]) -> str:
 class Studio:
     """The disk, the processes and the clock the generator touches, one effect a call: it decides, this does."""
 
-    def __init__(self, env: Mapping[str, str]) -> None:
-        self.env = env
+    def __init__(self, env: Mapping[str, str], files: Files) -> None:
+        self.env, self.files = env, files
 
     def read_text(self, path: str) -> str:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
+        return self.files.read_text(path)
 
     def data_uri(self, png: str) -> str:
         """A base64 data URI for an image, so the HTML is self-contained and Chrome needs no file-access flags."""
-        with open(png, "rb") as f:
-            return "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
+        return "data:image/png;base64," + base64.b64encode(self.files.read_bytes(png)).decode("ascii")
 
     def is_file(self, path: str) -> bool:
-        return os.path.isfile(path)
+        return self.files.is_file(path)
 
     def is_dir(self, path: str) -> bool:
-        return os.path.isdir(path)
+        return self.files.is_dir(path)
 
     def is_runnable(self, path: str) -> bool:
-        return os.path.isfile(path) and os.access(path, os.X_OK)
+        return self.files.is_file(path) and os.access(path, os.X_OK)
 
     def size(self, path: str) -> Optional[int]:
         """The bytes of the file at `path`; None when it is missing or empty."""
         try:
-            return non_empty(os.path.getsize(path))
+            return non_empty(self.files.size(path))
         except OSError:
             return None
 
     def kilobytes(self, path: str) -> int:
-        return os.path.getsize(path) // 1024
+        return self.files.size(path) // 1024
 
     def dimensions(self, path: str) -> Optional[Tuple[int, int]]:
         """The PNG's width and height; None when there is no file or no header yet."""
-        return png_size(path) if os.path.isfile(path) else None
+        return png_size(path) if self.files.is_file(path) else None
 
     def place_icon(self, graphics: str) -> None:
         """The one shared icon copied into the locale's graphics (derived, gitignored)."""
-        os.makedirs(os.path.join(graphics, "icon"), exist_ok=True)
-        shutil.copyfile(SHARED_ICON, os.path.join(graphics, "icon", "1.png"))
+        self.files.copy_file(SHARED_ICON, os.path.join(graphics, "icon", "1.png"))
 
     def write_page(self, html: str) -> str:
-        handle, page = tempfile.mkstemp(prefix="feature-", suffix=".html")
-        with os.fdopen(handle, "w", encoding="utf-8") as f:
-            f.write(html)
-        return page
+        return self.files.temporary_file("feature-", ".html", html)
 
     def make_parent(self, path: str) -> None:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        self.files.make_directories(os.path.dirname(path))
 
     def remove(self, path: str) -> None:
-        os.remove(path)
+        self.files.remove(path, missing_ok=False)
 
     def fresh_profile(self, out: str) -> str:
         """A new Chrome profile directory, with any stale card at `out` removed."""
-        profile = tempfile.mkdtemp()
-        if os.path.exists(out):
-            os.remove(out)
+        profile = self.files.make_scratch("chrome-profile-")
+        self.files.remove(out)
         return profile
 
     def start_chrome(self, argv: List[str]) -> "subprocess.Popen[bytes]":
@@ -245,13 +237,12 @@ class Studio:
     def end_chrome(self, chrome: "subprocess.Popen[bytes]", profile: str) -> None:
         chrome.kill()
         chrome.wait()
-        shutil.rmtree(profile, ignore_errors=True)
+        self.files.remove_tree(profile)
 
     def downscaled_uri(self, source: str) -> Optional[str]:
         """`source` downscaled (the card shows it 236px wide, and a 3MB PNG in the HTML made Chrome crawl) as a data
         URI; None when sips could not."""
-        handle, small = tempfile.mkstemp(prefix="shot-", suffix=".png")
-        os.close(handle)
+        small = self.files.temporary_file("shot-", ".png")
         try:
             subprocess.run(["sips", "-Z", "560", source, "--out", small], stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, check=True)
@@ -259,7 +250,7 @@ class Studio:
         except subprocess.CalledProcessError:
             return None
         finally:
-            os.remove(small)
+            self.files.remove(small, missing_ok=False)
 
     def pause(self) -> None:
         pause(self.env)
@@ -367,7 +358,7 @@ def render_plan(locales: Sequence[str]) -> Tuple[List[str], str]:
 def main(argv: List[str], env: Mapping[str, str]) -> int:
     output = Output("")
     try:
-        run(Generator(env, output, Studio(env)), output, argv)
+        run(Generator(env, output, Studio(env, Files(LocalDisk(), os.sep))), output, argv)
     except Died:
         return 1
     return 0

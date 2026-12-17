@@ -3,10 +3,7 @@ checkout with no compiled output gets the newest local build of a main commit it
 passing call in a clean checkout of a main commit publishes its build as that commit's cache entry."""
 from __future__ import annotations
 
-import contextlib
-import glob
 import os
-import shutil
 import subprocess
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -18,9 +15,9 @@ from tool_git import Git
 ZINC_ORPHANS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "zinc_orphans.py")
 
 
-def clone(source: str, target: str) -> None:
+def clone(files: Files, source: str, target: str) -> None:
     """`source` copied to `target` as APFS clones (`cp -c`), or plainly where the volume cannot clone."""
-    os.makedirs(os.path.dirname(target), exist_ok=True)
+    files.make_directories(os.path.dirname(target))
     if machine.status(["cp", "-cR", source, target], out=subprocess.DEVNULL, err=subprocess.DEVNULL) != 0:
         machine.status(["cp", "-R", source, target])
 
@@ -31,28 +28,28 @@ def line(git: Git, *args: str) -> Optional[str]:
     return out.strip() or None if out is not None else None
 
 
-def has(pattern: str) -> bool:
-    return bool(glob.glob(pattern))
+def has(files: Files, directory: str, pattern: str) -> bool:
+    return bool(files.matching(directory, pattern))
 
 
-def directories(paths: List[str]) -> List[str]:
-    return list(filter(os.path.isdir, paths))
+def directories(files: Files, paths: List[str]) -> List[str]:
+    return [p for p in paths if files.is_dir(p)]
 
 
-def under(directory: str, pattern: str) -> List[str]:
+def under(files: Files, directory: str, pattern: str) -> List[str]:
     """The paths below `directory` matching the glob `pattern`, sorted."""
-    return sorted(glob.glob(os.path.join(glob.escape(directory), pattern)))
+    return files.matching(directory, pattern)
 
 
-def build_paths(directory: str) -> List[str]:
+def build_paths(files: Files, directory: str) -> List[str]:
     """The paths a seed copies, of `directory`."""
-    found = directories([os.path.join(directory, d) for d in ("project/target", "project/project/target")])
-    return [os.path.relpath(d, directory) for d in found + directories(under(directory, "*/target/scala-*"))]
+    found = directories(files, [os.path.join(directory, d) for d in ("project/target", "project/project/target")])
+    return [os.path.relpath(d, directory) for d in found + directories(files, under(files, directory, "*/target/scala-*"))]
 
 
-def built_zincs(directory: str) -> int:
+def built_zincs(files: Files, directory: str) -> int:
     """How many configurations `directory` has built (Zinc state directories)."""
-    return len(directories(under(directory, "*/target/scala-*/*zinc")))
+    return len(directories(files, under(files, directory, "*/target/scala-*/*zinc")))
 
 
 def unbuilt_of(project_built: bool, modules: Mapping[str, bool]) -> List[str]:
@@ -131,11 +128,10 @@ class Builds:
         found = worktrees_of(self.git(os.getcwd()).out("worktree", "list", "--porcelain", quiet=True) or "")
         return found + self.sources_in(self.places.refs, False) + self.sources_in(self.places.cache, True)
 
-    @staticmethod
-    def sources_in(parent: str, cached: bool) -> List[str]:
+    def sources_in(self, parent: str, cached: bool) -> List[str]:
         """The seed sources directly under `parent` (none when it is not there)."""
-        names = [n for n in sorted(listing(parent)) if wanted(n, cached)]
-        return directories([os.path.join(parent, n) for n in names])
+        names = [n for n in listing(self.files, parent) if wanted(n, cached)]
+        return directories(self.files, [os.path.join(parent, n) for n in names])
 
     def commit_of(self, directory: str) -> Tuple[Optional[str], int]:
         """The commit a build stands on, and 1 for a cache entry."""
@@ -145,7 +141,7 @@ class Builds:
         """The commit a worktree's build is of (built_at_head): its HEAD, its newest Zinc state's time, its reflog's."""
         git = self.git(directory)
         return built_at_head(line(git, "rev-parse", "-q", "--verify", "HEAD"),
-                             [self.mtime(p) for p in under(directory, "*/target/scala-*/*zinc/*")],
+                             [self.mtime(p) for p in under(self.files, directory, "*/target/scala-*/*zinc/*")],
                              self.mtime(line(git, "rev-parse", "--path-format=absolute", "--git-path", "logs/HEAD")))
 
     def mtime(self, path: Optional[str]) -> Optional[float]:
@@ -164,7 +160,7 @@ class Builds:
 
     def rank(self, directory: str, head: str) -> Optional[Tuple[int, int, str]]:
         """(commits behind it, 1 for a cache entry, the directory) of a build of an ancestor of `head`; else None."""
-        if os.path.realpath(directory) == self.places.root or not self.built(directory):
+        if self.files.physical(directory) == self.places.root or not self.built(directory):
             return None
         sha, cached = self.commit_of(directory)
         if not sha or not self.here.ok("merge-base", "--is-ancestor", sha, head, quiet=True):
@@ -172,17 +168,15 @@ class Builds:
         count = line(self.here, "rev-list", "--count", sha)
         return (int(count), cached, directory) if count and count.isdigit() else None
 
-    @staticmethod
-    def built(directory: str) -> bool:
-        pattern = os.path.join(glob.escape(directory), "worker/target/scala-*/")
-        return has(pattern + "test-classes") and has(pattern + "zinc")
+    def built(self, directory: str) -> bool:
+        return all(has(self.files, directory, f"worker/target/scala-*/{name}") for name in ("test-classes", "zinc"))
 
     def unbuilt(self) -> List[str]:
         """project/target, and each module (a directory with src/) without Zinc state of any configuration."""
         root = self.places.root
-        modules = [os.path.basename(os.path.dirname(src)) for src in under(root, "*/src")]
-        return unbuilt_of(os.path.isdir(os.path.join(root, "project/target")),
-                          {m: has(os.path.join(glob.escape(root), m, "target/scala-*/*zinc")) for m in modules})
+        modules = [os.path.basename(os.path.dirname(src)) for src in under(self.files, root, "*/src")]
+        return unbuilt_of(self.files.is_dir(os.path.join(root, "project/target")),
+                          {m: has(self.files, root, f"{m}/target/scala-*/*zinc") for m in modules})
 
     def seed(self) -> None:
         missing = self.unbuilt()
@@ -198,15 +192,15 @@ class Builds:
         for item in missing:
             self.copy(src, item)
         if "project/target" in missing:
-            remove(os.path.join(root, "project/target/active.json"))
+            self.files.remove(os.path.join(root, "project/target/active.json"))
         drop_zinc_orphans(root)
         self.say(f"seeded in {int(self.monotonic() - started)}s")
 
     def copy(self, src: str, item: str) -> None:
         """One unbuilt item seeded from `src`: project/target as it is, a module its target/scala-* directories."""
-        parts = [item] if item.startswith("project/") else [os.path.relpath(d, src) for d in under(src, f"{item}/target/scala-*")]
-        for part in directories([os.path.join(src, p) for p in parts]):
-            replace_tree(part, os.path.join(self.places.root, os.path.relpath(part, src)))
+        parts = [item] if item.startswith("project/") else [os.path.relpath(d, src) for d in under(self.files, src, f"{item}/target/scala-*")]
+        for part in directories(self.files, [os.path.join(src, p) for p in parts]):
+            replace_tree(self.files, part, os.path.join(self.places.root, os.path.relpath(part, src)))
 
     def publishable(self, sha: str) -> bool:
         """Whether `sha` is on a remote's main, with a clean checkout (no tracked change, no untracked source)."""
@@ -224,8 +218,8 @@ class Builds:
         if self.env.get("KINOWO_SBT_CACHE_PUBLISH", "1") == "0":
             return
         head = line(self.here, "rev-parse", "-q", "--verify", "HEAD")
-        zincs = built_zincs(self.places.root) if head and self.publishable(head) else 0
-        if head and worth_publishing(zincs, read_int(os.path.join(self.places.cache, head, ".zincs"))):
+        zincs = built_zincs(self.files, self.places.root) if head and self.publishable(head) else 0
+        if head and worth_publishing(zincs, read_int(self.files, os.path.join(self.places.cache, head, ".zincs"))):
             self.publish_entry(head, zincs)
             self.prune()
 
@@ -234,54 +228,52 @@ class Builds:
         entry = os.path.join(self.places.cache, head)
         part = self.copied_aside(f"{entry}.part-{self.pid}", zincs)
         # its publisher's pid too: an entry retired twice in one second (a fast runner) is no rename onto the first
-        retire(entry, f"{int(machine.wall())}-{self.pid}")
-        try:
-            os.rename(part, entry)
+        retire(self.files, entry, f"{int(machine.wall())}-{self.pid}")
+        if self.files.rename(part, entry):
             self.say(f"published this build of {head[:10]} ({zincs} configurations) to the shared build cache "
                      f"{self.places.cache}")
-        except OSError:
-            shutil.rmtree(part, ignore_errors=True)
+        else:
+            self.files.remove_tree(part)
 
     def copied_aside(self, part: str, zincs: int) -> str:
         """The build's paths cloned into `part` (made afresh), with its Zinc orphans dropped and its count written."""
-        os.makedirs(self.places.cache, exist_ok=True)
-        shutil.rmtree(part, ignore_errors=True)
-        for path in build_paths(self.places.root):
-            clone(os.path.join(self.places.root, path), os.path.join(part, path))
-        remove(os.path.join(part, "project/target/active.json"))
+        self.files.make_directories(self.places.cache)
+        self.files.remove_tree(part)
+        for path in build_paths(self.files, self.places.root):
+            clone(self.files, os.path.join(self.places.root, path), os.path.join(part, path))
+        self.files.remove(os.path.join(part, "project/target/active.json"))
         drop_zinc_orphans(part, subprocess.DEVNULL)
-        with open(os.path.join(part, ".zincs"), "w") as f:
-            f.write(f"{zincs}\n")
+        self.files.write_text(os.path.join(part, ".zincs"), f"{zincs}\n")
         return part
 
     def prune(self) -> None:
         """The newest KINOWO_SBT_CACHE_KEEP (8) entries stay; retired ones go after 10 min, abandoned copies after an hour."""
         cache = self.places.cache
-        for name in pruned(ages(cache, machine.wall()), int(self.env.get("KINOWO_SBT_CACHE_KEEP", "8"))):
-            shutil.rmtree(os.path.join(cache, name), ignore_errors=True)
+        for name in pruned(ages(self.files, cache, machine.wall()), int(self.env.get("KINOWO_SBT_CACHE_KEEP", "8"))):
+            self.files.remove_tree(os.path.join(cache, name))
 
 
-def listing(directory: str) -> List[str]:
-    """The names in `directory`; none when it is not there."""
+def listing(files: Files, directory: str) -> List[str]:
+    """The names in `directory`, sorted; none when it is not there."""
     try:
-        return os.listdir(directory)
+        return files.list(directory)
     except OSError:
         return []
 
 
-def subdirectories(directory: str) -> List[str]:
-    return directories([os.path.join(directory, n) for n in listing(directory)])
+def subdirectories(files: Files, directory: str) -> List[str]:
+    return directories(files, [os.path.join(directory, n) for n in listing(files, directory)])
 
 
-def ages(directory: str, now: float) -> Dict[str, float]:
+def ages(files: Files, directory: str, now: float) -> Dict[str, float]:
     """Each directory in `directory`: seconds since it was modified."""
-    return {os.path.basename(path): now - os.path.getmtime(path) for path in subdirectories(directory)}
+    return {os.path.basename(path): now - files.mtime(path) for path in subdirectories(files, directory)}
 
 
-def retire(entry: str, stamp: str) -> None:
+def retire(files: Files, entry: str, stamp: str) -> None:
     """A cache entry moved aside as `<entry>.retired-<stamp>` (none there: nothing to do)."""
-    if os.path.isdir(entry):
-        os.rename(entry, f"{entry}.retired-{stamp}")
+    if files.is_dir(entry):
+        files.rename(entry, f"{entry}.retired-{stamp}")
 
 
 def drop_zinc_orphans(build: str, out: Optional[int] = None) -> None:
@@ -289,26 +281,16 @@ def drop_zinc_orphans(build: str, out: Optional[int] = None) -> None:
     machine.status(["python3", ZINC_ORPHANS, build], out=out)
 
 
-def replace_tree(source: str, target: str) -> None:
+def replace_tree(files: Files, source: str, target: str) -> None:
     """`target` replaced by a clone of `source`."""
-    shutil.rmtree(target, ignore_errors=True)
-    clone(source, target)
+    files.remove_tree(target)
+    clone(files, source, target)
 
 
-def read_int(path: str) -> int:
+def read_int(files: Files, path: str) -> int:
     """The whole number the file holds; 0 when it holds none or cannot be read."""
-    text = read_text(path).strip()
-    return int(text) if text.isdigit() else 0
-
-
-def read_text(path: str) -> str:
     try:
-        with open(path) as f:
-            return f.read()
-    except OSError:
-        return ""
-
-
-def remove(path: str) -> None:
-    with contextlib.suppress(OSError):
-        os.remove(path)
+        text = files.read_text(path).strip()
+    except (OSError, UnicodeDecodeError):
+        return 0
+    return int(text) if text.isdigit() else 0

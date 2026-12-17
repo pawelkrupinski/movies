@@ -40,7 +40,6 @@ effect	android/app/src/main/java/pl/kinowo/location/LocationCityResolver.kt	1
 effect	android/app/src/main/java/pl/kinowo/model/DateLabel.kt	1
 effect	android/app/src/main/java/pl/kinowo/ui/list/ListScreen.kt	1
 effect	android/scripts/store_graphics.py	2
-effect	android/scripts/store_graphics.py:files	17
 effect	android/scripts/store_screenshots.py:files	5
 effect	android/scripts/store_screenshots_device.py	1
 effect	android/scripts/store_screenshots_device.py:files	11
@@ -189,7 +188,6 @@ effect	scripts/lib/code_tools/pinned_npm_tools.py:files	5
 effect	scripts/lib/code_tools/scalafix_tree.py:files	1
 effect	scripts/lib/code_tools/touched_tree.py	1
 effect	scripts/lib/code_tools/touched_tree.py:files	1
-effect	scripts/lib/harness/cli_harness.py:files	18
 effect	scripts/lib/identity_tooling/base/identity_context.py:files	2
 effect	scripts/lib/identity_tooling/cache/identity_classpath.py:files	7
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
@@ -202,7 +200,6 @@ effect	scripts/lib/mobile/store_screenshots_common.py:files	9
 effect	scripts/lib/mobile/store_screenshots_fixture.py:files	4
 effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
-effect	scripts/lib/sbt_warm/sbt_warm_cache.py:files	20
 effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	3
 effect	scripts/lib/sbt_warm/sbt_warm_client.py:files	3
 effect	scripts/lib/sbt_warm/sbt_warm_servers.py:files	7
@@ -742,13 +739,8 @@ mixed	scripts/lib/processes/tool_bounded.py:finish	6
 mixed	scripts/lib/processes/tool_bounded.py:passed_on	4
 mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.copy	5
 mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.publish	6
-mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.rank	7
 mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.seed	7
 mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.seed_from	3
-mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.source	6
-mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.sources_in	4
-mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:Builds.unbuilt	3
-mixed	scripts/lib/sbt_warm/sbt_warm_cache.py:build_paths	3
 mixed	scripts/lib/sbt_warm/sbt_warm_call.py:Call.execute	8
 mixed	scripts/lib/sbt_warm/sbt_warm_call.py:Call.prepare	3
 mixed	scripts/lib/sbt_warm/sbt_warm_call.py:Call.settle_server	3

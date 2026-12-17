@@ -31,14 +31,16 @@ Real-filesystem INTEGRATION tests stay where the filesystem IS the behaviour (at
 lock files, the CLI black-box harness): this seam is for a tool's own reads and writes."""
 from __future__ import annotations
 
+import fnmatch
 import io
 import os
 import shutil
 import tempfile
 from types import TracebackType
-from typing import Callable, Dict, Iterator, List, Optional, Protocol, Set
+from typing import Callable, Iterator, List, Optional, Protocol
 
 import atomic
+from seams.in_memory_disk import InMemoryDisk
 
 
 class Disk(Protocol):
@@ -80,6 +82,8 @@ class Disk(Protocol):
 
     def link(self, source: str, target: str) -> None: ...                  # `ln -f`: target made to hold source (a hard link, else a copy), FileNotFoundError
     def make_scratch(self, prefix: str) -> str: ...                        # a new empty directory, its absolute path
+
+    def make_temporary_file(self, prefix: str, suffix: str) -> str: ...    # a new empty file in the temporary directory, its path
 
     def make_scratch_in(self, parent: str, prefix: str) -> str: ...        # a new empty directory of `parent`'s, its path
 
@@ -163,149 +167,16 @@ class LocalDisk:
     def make_scratch(self, prefix: str) -> str:
         return os.path.realpath(tempfile.mkdtemp(prefix=prefix))
 
+    def make_temporary_file(self, prefix: str, suffix: str) -> str:
+        handle, path = tempfile.mkstemp(prefix=prefix, suffix=suffix)
+        os.close(handle)
+        return path
+
     def make_scratch_in(self, parent: str, prefix: str) -> str:
         return tempfile.mkdtemp(prefix=prefix, dir=parent)
 
     def remove_tree(self, path: str) -> None:
         shutil.rmtree(path, ignore_errors=True)
-
-
-class InMemoryDisk:
-    """A dict of files and a set of directories; a write stamped by the injected clock (`now`)."""
-
-    def __init__(self, now: Callable[[], float] = lambda: 0.0) -> None:
-        self.now = now
-        self.files: Dict[str, bytes] = {}
-        self.stamps: Dict[str, float] = {}
-        self.directories: Set[str] = {os.sep}
-        self.links: Set[str] = set()  # the paths that are symbolic links (a test marks one: the disk makes none itself)
-        self.scratches = 0
-
-    def read(self, path: str) -> bytes:
-        if path not in self.files:
-            raise FileNotFoundError(path)
-        return self.files[path]
-
-    def lines(self, path: str, errors: str) -> Iterator[str]:
-        yield from self.read(path).decode("utf-8", errors=errors).splitlines(keepends=True)
-
-    def write(self, path: str, data: bytes) -> None:
-        if os.path.dirname(path) not in self.directories:
-            raise FileNotFoundError(path)
-        if path in self.directories:
-            raise IsADirectoryError(path)
-        self.files[path] = bytes(data)
-        self.stamps[path] = self.now()
-
-    def append(self, path: str, data: bytes) -> None:
-        self.write(path, self.files.get(path, b"") + data)
-
-    def replace(self, path: str, data: bytes, mode: Optional[int]) -> None:
-        self.write(path, data)
-
-    def make_directories(self, path: str) -> None:
-        while path not in self.directories:
-            if path in self.files:
-                raise FileExistsError(path)
-            self.directories.add(path)
-            path = os.path.dirname(path)
-
-    def claim_directory(self, path: str) -> bool:
-        if self.kind(path) is not None or self.kind(os.path.dirname(path)) != "directory":
-            return False
-        self.directories.add(path)
-        return True
-
-    def kind(self, path: str) -> Optional[str]:
-        return "file" if path in self.files else "directory" if path in self.directories else None
-
-    def is_link(self, path: str) -> bool:
-        return path in self.links
-
-    def real_path(self, path: str) -> str:
-        return path
-
-    def names(self, directory: str) -> List[str]:
-        if directory not in self.directories:
-            raise FileNotFoundError(directory)
-        inside = [p for p in [*self.files, *self.directories] if p != directory and os.path.dirname(p) == directory]
-        return [os.path.basename(p) for p in inside]
-
-    def remove(self, path: str) -> None:
-        if path not in self.files:
-            raise FileNotFoundError(path)
-        del self.files[path], self.stamps[path]
-        self.links.discard(path)
-
-    def size(self, path: str) -> int:
-        return len(self.read(path))
-
-    def mtime(self, path: str) -> float:
-        if path not in self.stamps:
-            raise FileNotFoundError(path)
-        return self.stamps[path]
-
-    def touch(self, path: str) -> None:
-        if path not in self.files:
-            raise FileNotFoundError(path)
-        self.stamps[path] = self.now()
-
-    def refused_rename(self, source: str, target: str) -> Optional[OSError]:
-        """What rename(2) raises for this rename, None when it may go ahead."""
-        kind, onto = self.kind(source), self.kind(target)
-        if kind is None or os.path.dirname(target) not in self.directories:
-            return FileNotFoundError(source)
-        if onto is not None and onto != kind:  # a file never lands on a directory, nor one on a file
-            return IsADirectoryError(target) if onto == "directory" else NotADirectoryError(target)
-        filled = onto == "directory" and any(os.path.dirname(p) == target for p in [*self.files, *self.directories])
-        return OSError(f"{target} is not empty") if filled else None
-
-    def rename(self, source: str, target: str) -> None:
-        refused = self.refused_rename(source, target)
-        if refused is not None:
-            raise refused
-        if self.kind(target) == "file":  # replaced, as rename(2) replaces it
-            self.remove(target)
-        self.files = {moved(p, source, target): data for p, data in self.files.items()}
-        self.stamps = {moved(p, source, target): when for p, when in self.stamps.items()}
-        self.directories = {moved(p, source, target) for p in self.directories}
-
-    def move(self, source: str, target: str) -> None:
-        self.rename(source, target)
-
-    def copy_tree(self, source: str, target: str) -> None:
-        if source not in self.directories:
-            raise FileNotFoundError(source)
-        self.make_directories(target)
-        below = source + os.sep
-        for directory in sorted(d for d in self.directories if d.startswith(below)):
-            self.directories.add(os.path.join(target, directory[len(below):]))
-        for path in [p for p in self.files if p.startswith(below)]:
-            copy = os.path.join(target, path[len(below):])
-            self.files[copy], self.stamps[copy] = self.files[path], self.stamps[path]
-
-    def link(self, source: str, target: str) -> None:
-        self.write(target, self.read(source))
-
-    def make_scratch(self, prefix: str) -> str:
-        return self.make_scratch_in("/scratch", prefix)
-
-    def make_scratch_in(self, parent: str, prefix: str) -> str:
-        self.scratches += 1
-        path = os.path.join(parent, f"{prefix}{self.scratches}")
-        self.make_directories(path)
-        return path
-
-    def remove_tree(self, path: str) -> None:
-        below = path + os.sep
-        self.files = {p: d for p, d in self.files.items() if p != path and not p.startswith(below)}
-        self.stamps = {p: t for p, t in self.stamps.items() if p in self.files}
-        self.directories = {p for p in self.directories if p != path and not p.startswith(below)}
-
-
-def moved(path: str, source: str, target: str) -> str:
-    """`path` after `source` is renamed to `target`."""
-    return target + path[len(source):] if path == source or path.startswith(source + os.sep) else path
 
 
 class Replacing:
@@ -396,6 +267,16 @@ class Files:
         self.disk.make_directories(full)
         return self.disk.make_scratch_in(full, prefix)
 
+    def temporary_file(self, prefix: str, suffix: str, text: str = "") -> str:
+        """A new file under a name no other has, in the temporary directory, holding `text`: its path."""
+        path = self.disk.make_temporary_file(prefix, suffix)
+        self.disk.write(path, text.encode("utf-8"))
+        return path
+
+    def make_scratch(self, prefix: str) -> str:
+        """A new empty directory in the temporary directory, its real path; the caller removes it (`remove_tree`)."""
+        return self.disk.make_scratch(prefix)
+
     def scratch(self, prefix: str = "scratch-") -> "Scratch":
         """`with files.scratch() as directory:` a new empty directory, removed with all below it when the block ends."""
         return Scratch(self.disk, prefix)
@@ -461,6 +342,24 @@ class Files:
                     yield from self.walk(full)
             else:
                 yield full
+
+    def matching(self, directory: str, pattern: str) -> List[str]:
+        """The paths below `directory` (taken literally) that the glob `pattern` of `/`-separated segments names, sorted,
+        as glob.glob does: `*` never takes a dot-name, a segment without a wildcard names itself, none matching is none."""
+        found = [self.path(directory)]
+        for segment in pattern.split("/"):
+            found = [m for base in found for m in self.matches_in(base, segment)]
+        return sorted(found)
+
+    def matches_in(self, base: str, segment: str) -> List[str]:
+        if not any(c in segment for c in "*?["):
+            full = os.path.join(base, segment)
+            return [full] if self.disk.kind(full) is not None else []
+        try:
+            names = self.disk.names(base)
+        except OSError:
+            return []
+        return [os.path.join(base, n) for n in names if fnmatch.fnmatchcase(n, segment) and (segment.startswith(".") or not n.startswith("."))]
 
     def remove(self, path: str, missing_ok: bool = True) -> None:
         try:

@@ -119,6 +119,14 @@ class Contract:
             with self.assertRaises(FileNotFoundError):
                 self.f.list("none")
 
+        def test_matching_is_a_globs_paths_below_a_directory_taken_literally(self) -> None:
+            for name in ("m/target/scala-3/zinc/a", "m/target/scala-2/x", "m/.hid/scala-1/y", "n/target/other/z"):
+                self.f.write_text("w[1]/" + name, "x")
+            below = self.f.path("w[1]")
+            self.assertEqual([below + "/m/target/scala-2", below + "/m/target/scala-3"], self.f.matching("w[1]", "*/target/scala-*"))
+            self.assertEqual([below + "/m/target"], self.f.matching("w[1]", "m/target"))
+            self.assertEqual([], self.f.matching("w[1]", "*/gone/*") + self.f.matching("absent", "*"))
+
         def test_under_walks_every_file_below_a_directory_sorted(self) -> None:
             for name in ("d/z.txt", "d/sub/deeper/y.txt", "d/sub/x.txt", "other/w.txt"):
                 self.f.write_text(name, "")
@@ -179,6 +187,20 @@ class Contract:
             self.assertEqual(b"\x00{\xff}", self.f.read_bytes("a/report.json"))
             with self.assertRaises(FileNotFoundError):
                 self.f.copy_file("none.json", "kept/none.json")
+
+        def test_a_temporary_file_is_new_holds_its_text_and_is_the_callers_to_remove(self) -> None:
+            first, second = self.f.temporary_file("page-", ".html", "<p>é</p>"), self.f.temporary_file("page-", ".html")
+            self.addCleanup(self.f.remove, first)
+            self.addCleanup(self.f.remove, second)
+            self.assertNotEqual(first, second)
+            self.assertEqual(("<p>é</p>", ""), (self.f.read_text(first), self.f.read_text(second)))
+            self.assertTrue(os.path.basename(first).startswith("page-") and first.endswith(".html"))
+
+        def test_a_made_scratch_directory_is_empty_and_removed_by_the_caller(self) -> None:
+            path = self.f.make_scratch("work-")
+            self.assertEqual(([], True), (self.f.list(path), self.f.is_dir(path)))
+            self.f.remove_tree(path)
+            self.assertFalse(self.f.is_dir(path))
 
         def test_a_scratch_directory_is_new_empty_and_gone_with_its_contents_after_the_block(self) -> None:
             with self.f.scratch("proof-") as one, self.f.scratch("proof-") as two:

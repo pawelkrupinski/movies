@@ -24,6 +24,7 @@ scripts/ci/ci_machine.py
 scripts/lib/atomic.py
 scripts/lib/cli/tool_actions.py
 scripts/lib/identity_tooling/ci/identity_jvm.py
+scripts/lib/seams/in_memory_disk.py
 scripts/lib/seams/tool_clock.py
 scripts/lib/seams/tool_files.py
 scripts/lib/tool_git.py
