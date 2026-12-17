@@ -9,6 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
+import tools.ThePoint.thePoint
 
 /** The fence a change-stream read must pass before the cache stores it: refused when a
  *  local write of the film was in flight at the read, or began after it. */
@@ -20,27 +21,35 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
 
   "FilmWriteFence" should "apply a read no write disturbed" in {
     val fence = new FilmWriteFence()
-    applies(fence, fence.mark(film)) shouldBe true
+    thePoint {
+      applies(fence, fence.mark(film)) shouldBe true
+    }
   }
 
   it should "apply a read taken after a write finished" in {
     val fence = new FilmWriteFence()
     fence.writing(film)(())
-    applies(fence, fence.mark(film)) shouldBe true
+    thePoint {
+      applies(fence, fence.mark(film)) shouldBe true
+    }
   }
 
   it should "refuse a read taken before a write that began since" in {
     val fence = new FilmWriteFence()
     val mark  = fence.mark(film)
     fence.writing(film)(())
-    applies(fence, mark) shouldBe false
+    thePoint {
+      applies(fence, mark) shouldBe false
+    }
   }
 
   it should "refuse a read taken while a write was in flight, even once the write has finished" in {
     val fence = new FilmWriteFence()
     val mark  = fence.writing(film)(fence.mark(film))
-    mark shouldBe FilmWriteFence.InFlight
-    applies(fence, mark) shouldBe false
+    thePoint {
+      mark shouldBe FilmWriteFence.InFlight
+      applies(fence, mark) shouldBe false
+    }
   }
 
   it should "mark every film at once, refusing only the ones written since" in {
@@ -48,9 +57,11 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     val other = "other|2026"
     val marks = fence.markAll()
     fence.writing(film)(())
-    fence.ifUndisturbed(film, marks.of(film))(()) shouldBe false
-    fence.ifUndisturbed(FilmId(other), marks.of(FilmId(other)))(()) shouldBe true
-    fence.writing(film)(fence.markAll().of(film)) shouldBe FilmWriteFence.InFlight
+    thePoint {
+      fence.ifUndisturbed(film, marks.of(film))(()) shouldBe false
+      fence.ifUndisturbed(FilmId(other), marks.of(FilmId(other)))(()) shouldBe true
+      fence.writing(film)(fence.markAll().of(film)) shouldBe FilmWriteFence.InFlight
+    }
   }
 
   it should "not run the apply it refuses" in {
@@ -59,12 +70,16 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     fence.writing(film)(())
     var ran = false
     fence.ifUndisturbed(film, mark) { ran = true }
-    ran shouldBe false
+    thePoint {
+      ran shouldBe false
+    }
   }
 
   it should "always apply an unfenced delivery — one made synchronously with the write itself" in {
     val fence = new FilmWriteFence()
-    fence.writing(film)(applies(fence, FilmWriteFence.Unfenced)) shouldBe true
+    thePoint {
+      fence.writing(film)(applies(fence, FilmWriteFence.Unfenced)) shouldBe true
+    }
   }
 
   it should "leave another film's reads alone" in {
@@ -73,9 +88,11 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     val mark  = fence.mark(FilmId(other))
     fence.writing(film)(())
     // Different stripes unless the two ids collide — pick a stripe count where they don't.
-    Math.floorMod(film.value.hashCode, FilmWriteFence.DefaultStripes) should not be
-      Math.floorMod(other.hashCode, FilmWriteFence.DefaultStripes)
-    fence.ifUndisturbed(FilmId(other), mark)(()) shouldBe true
+    thePoint {
+      Math.floorMod(film.value.hashCode, FilmWriteFence.DefaultStripes) should not be
+        Math.floorMod(other.hashCode, FilmWriteFence.DefaultStripes)
+      fence.ifUndisturbed(FilmId(other), mark)(()) shouldBe true
+    }
   }
 
   // A stripe is shared by many films, and another film's write rings only ITS OWN event: a read
@@ -86,16 +103,20 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     val other = FilmId("other|2026")
     val mark  = fence.mark(film)
     fence.writing(other)(())
-    applies(fence, mark) shouldBe true
+    thePoint {
+      applies(fence, mark) shouldBe true
+    }
   }
 
   it should "apply a read taken while only another film's write on the same stripe was in flight" in {
     val fence = new FilmWriteFence(stripes = 1)
     val other = FilmId("other|2026")
     val mark  = fence.writing(other)(fence.mark(film))
-    mark should not be FilmWriteFence.InFlight
-    fence.writing(other)(applies(fence, mark)) shouldBe true
-    fence.writing(other)(fence.markAll().of(film)) should not be FilmWriteFence.InFlight
+    thePoint {
+      mark should not be FilmWriteFence.InFlight
+      fence.writing(other)(applies(fence, mark)) shouldBe true
+      fence.writing(other)(fence.markAll().of(film)) should not be FilmWriteFence.InFlight
+    }
   }
 
   it should "still refuse a read of a film written since, among other films' writes on its stripe" in {
@@ -104,14 +125,18 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     fence.writing(FilmId("a|2026"))(())
     fence.writing(film)(())
     fence.writing(FilmId("b|2026"))(())
-    applies(fence, mark) shouldBe false
+    thePoint {
+      applies(fence, mark) shouldBe false
+    }
   }
 
   it should "refuse, conservatively, once more writes landed on the stripe than it remembers" in {
     val fence = new FilmWriteFence(stripes = 1)
     val mark  = fence.mark(film)
     (0 to FilmWriteFence.RememberedWrites).foreach(i => fence.writing(FilmId(s"other$i|2026"))(()))
-    applies(fence, mark) shouldBe false
+    thePoint {
+      applies(fence, mark) shouldBe false
+    }
   }
 
   // The check and the apply are one step with respect to a write's START: a write that
@@ -140,6 +165,8 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     order.isEmpty shouldBe true
     release.countDown()
     apply.join(SpecTimeouts.Io.toMillis); write.join(SpecTimeouts.Io.toMillis)
-    order.toArray.toSeq shouldBe Seq("applied", "wrote")
+    thePoint {
+      order.toArray.toSeq shouldBe Seq("applied", "wrote")
+    }
   }
 }

@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 
 import scala.concurrent.duration._
 import models.FreshnessKind
+import tools.ThePoint.thePoint
 
 class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
 
@@ -18,18 +19,22 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
   "CachingDetailFetch" should "fetch once and serve the cached body on repeat within the TTL" in {
     val under = countingFetch(Map("u" -> (() => "BODY")))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
-    c.get("u") shouldBe "BODY"
-    c.get("u") shouldBe "BODY"
-    under.calls shouldBe 1
+    thePoint {
+      c.get("u") shouldBe "BODY"
+      c.get("u") shouldBe "BODY"
+      under.calls shouldBe 1
+    }
   }
 
   it should "answer a reply (what HttpRead asks for) from the same memory as a get" in {
     val under = countingFetch(Map("u" -> (() => "BODY")))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
-    c.getReply("u", Map.empty).body shouldBe "BODY"
-    c.get("u") shouldBe "BODY"
-    c.getReply("u", Map("X" -> "1")).body shouldBe "BODY"
-    under.calls shouldBe 1
+    thePoint {
+      c.getReply("u", Map.empty).body shouldBe "BODY"
+      c.get("u") shouldBe "BODY"
+      c.getReply("u", Map("X" -> "1")).body shouldBe "BODY"
+      under.calls shouldBe 1
+    }
   }
 
   it should "re-fetch once the TTL has elapsed" in {
@@ -39,7 +44,9 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
     c.get("u")
     tick.advanceSeconds(2.hours.toSeconds)
     c.get("u")
-    under.calls shouldBe 2
+    thePoint {
+      under.calls shouldBe 2
+    }
   }
 
   it should "NOT cache a failed fetch, so a transient blip isn't pinned for the TTL" in {
@@ -48,15 +55,19 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
     val c = new CachingDetailFetch(under, ttl = 1.hour)
     a[RuntimeException] should be thrownBy c.get("u")
     fail = false
-    c.get("u") shouldBe "OK" // retried — not serving a cached failure
-    under.calls shouldBe 2
+    thePoint {
+      c.get("u") shouldBe "OK" // retried — not serving a cached failure
+      under.calls shouldBe 2
+    }
   }
 
   it should "cache each URL independently" in {
     val under = countingFetch(Map("a" -> (() => "A"), "b" -> (() => "B")))
     val c = new CachingDetailFetch(under)
     c.get("a"); c.get("b"); c.get("a"); c.get("b")
-    under.calls shouldBe 2
+    thePoint {
+      under.calls shouldBe 2
+    }
   }
 
   /** A 404/410 says something permanent about the URL, unlike a blip. Kinoteka and
@@ -67,33 +78,41 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
   it should "remember a 404, so a permanently-missing detail page is fetched once" in {
     val under = countingFetch(Map("gone" -> statusFailure(404)))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
-    a [HttpStatusException] should be thrownBy c.get("gone")
-    a [HttpStatusException] should be thrownBy c.get("gone")
-    a [HttpStatusException] should be thrownBy c.get("gone")
-    under.calls shouldBe 1
+    thePoint {
+      a [HttpStatusException] should be thrownBy c.get("gone")
+      a [HttpStatusException] should be thrownBy c.get("gone")
+      a [HttpStatusException] should be thrownBy c.get("gone")
+      under.calls shouldBe 1
+    }
   }
 
   it should "remember a 410 the same way" in {
     val under = countingFetch(Map("gone" -> statusFailure(410)))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
-    a [HttpStatusException] should be thrownBy c.get("gone")
-    a [HttpStatusException] should be thrownBy c.get("gone")
-    under.calls shouldBe 1
+    thePoint {
+      a [HttpStatusException] should be thrownBy c.get("gone")
+      a [HttpStatusException] should be thrownBy c.get("gone")
+      under.calls shouldBe 1
+    }
   }
 
   it should "re-raise a remembered 404 with its status intact, not a bare failure" in {
     val under = countingFetch(Map("gone" -> statusFailure(404)))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
-    a [HttpStatusException] should be thrownBy c.get("gone")
-    the [HttpStatusException] thrownBy c.get("gone") should have (Symbol("code") (404))
+    thePoint {
+      a [HttpStatusException] should be thrownBy c.get("gone")
+      the [HttpStatusException] thrownBy c.get("gone") should have (Symbol("code") (404))
+    }
   }
 
   it should "still retry a 500, which says nothing permanent about the URL" in {
     val under = countingFetch(Map("flaky" -> (() => throw new HttpStatusException(500, "GET", "flaky", None))))
     val c = new CachingDetailFetch(under, ttl = 1.hour)
-    a [HttpStatusException] should be thrownBy c.get("flaky")
-    a [HttpStatusException] should be thrownBy c.get("flaky")
-    under.calls shouldBe 2
+    thePoint {
+      a [HttpStatusException] should be thrownBy c.get("flaky")
+      a [HttpStatusException] should be thrownBy c.get("flaky")
+      under.calls shouldBe 2
+    }
   }
 
   /** THE CACHE MUST EXPIRE BEFORE THE REFRESH COMES ROUND, and for three months it
@@ -112,8 +131,10 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
   it should "expire before the detail refresh window, so a scheduled refresh is a real fetch" in {
     val refreshWindow = Freshness.ttlFor(FreshnessKind.DetailEnrich)
       .getOrElse(fail("DetailEnrich lost its TTL; this cache's TTL is defined against it"))
-    withClue(s"cache TTL ${CachingDetailFetch.DefaultTtl} vs detail refresh window $refreshWindow — ") {
-      CachingDetailFetch.DefaultTtl should be < refreshWindow
+    thePoint {
+      withClue(s"cache TTL ${CachingDetailFetch.DefaultTtl} vs detail refresh window $refreshWindow — ") {
+        CachingDetailFetch.DefaultTtl should be < refreshWindow
+      }
     }
   }
 
@@ -133,7 +154,9 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
     c.get("c"); c.get("b")
     under.calls shouldBe 3   // the two most recent still cached
     c.get("a")
-    under.calls shouldBe 4   // the oldest was evicted to stay inside the budget
+    thePoint {
+      under.calls shouldBe 4   // the oldest was evicted to stay inside the budget
+    }
   }
 
   /** A Polish detail page is stored UTF-16 — `ł`/`ż` are outside Latin-1, so the
@@ -142,16 +165,20 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
    *  the weigher has to charge the bytes actually retained, not the char count. */
   it should "charge a non-Latin-1 body the two bytes per char it actually retains" in {
     val weigh = (s: String) => CachingDetailFetch.RetainedBytes.weigh("url", CachingDetailFetch.Body(s))
-    weigh("abc")           shouldBe 3   // Latin-1: compact, one byte per char
-    weigh("Kino Miejskie") shouldBe 13
-    weigh("łłł")           shouldBe 6   // outside Latin-1: UTF-16, two bytes per char
-    weigh("Kino Wisła")    shouldBe 20  // ONE such char makes the WHOLE string UTF-16
+    thePoint {
+      weigh("abc")           shouldBe 3   // Latin-1: compact, one byte per char
+      weigh("Kino Miejskie") shouldBe 13
+      weigh("łłł")           shouldBe 6   // outside Latin-1: UTF-16, two bytes per char
+      weigh("Kino Wisła")    shouldBe 20  // ONE such char makes the WHOLE string UTF-16
+    }
   }
 
   /** Weight 0 reads to Caffeine as "never evict", which would pin remembered
    *  failures for the whole TTL no matter how many a broken host produced. */
   it should "give a remembered failure a non-zero weight" in {
-    CachingDetailFetch.RetainedBytes.weigh("url", CachingDetailFetch.Gone(404)) should be > 0
+    thePoint {
+      CachingDetailFetch.RetainedBytes.weigh("url", CachingDetailFetch.Gone(404)) should be > 0
+    }
   }
 
   it should "let a remembered 404 expire with the TTL, so a restored page comes back" in {
@@ -162,6 +189,8 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
     a [HttpStatusException] should be thrownBy c.get("u")
     fail = false
     tick.advanceSeconds(2.hours.toSeconds)
-    c.get("u") shouldBe "BACK"
+    thePoint {
+      c.get("u") shouldBe "BACK"
+    }
   }
 }

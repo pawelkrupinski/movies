@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
 import scala.util.Random
+import tools.ThePoint.thePoint
 
 class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
 
@@ -43,11 +44,13 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
 
   "union" should "keep all enrichment fields from canonical" in {
     val merged = MovieRecordMerge.union(canonical, victim)
-    merged.imdbId        shouldBe Some("tt1")
-    merged.imdbRating    shouldBe Some(8.0)
-    merged.metascore     shouldBe Some(75)
-    merged.originalTitle shouldBe Some("Canonical")
-    merged.tmdbId        shouldBe Some(42)
+    thePoint {
+      merged.imdbId        shouldBe Some("tt1")
+      merged.imdbRating    shouldBe Some(8.0)
+      merged.metascore     shouldBe Some(75)
+      merged.originalTitle shouldBe Some("Canonical")
+      merged.tmdbId        shouldBe Some(42)
+    }
   }
 
   // The cross-language flap: the union base (canonical) is the lowest-canonicalRank
@@ -68,32 +71,38 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
       data = Map[Source, SourceData](Multikino -> slot("m.jpg").copy(title = Some("Dzień objawienia")))
     )
     val merged = MovieRecordMerge.union(unratedBase, rated)
-    merged.imdbId            shouldBe Some("tt15047880")
-    merged.imdbRating        shouldBe Some(6.8)
-    merged.metascore         shouldBe Some(74)
-    merged.rottenTomatoes    shouldBe Some(80)
-    merged.filmwebRating     shouldBe Some(5.9)
-    merged.filmwebUrl        shouldBe Some("fw")
-    merged.metacriticUrl     shouldBe Some("mc")
-    merged.rottenTomatoesUrl shouldBe Some("rt")
-    merged.wikidataId        shouldBe Some("Q117736936")
+    thePoint {
+      merged.imdbId            shouldBe Some("tt15047880")
+      merged.imdbRating        shouldBe Some(6.8)
+      merged.metascore         shouldBe Some(74)
+      merged.rottenTomatoes    shouldBe Some(80)
+      merged.filmwebRating     shouldBe Some(5.9)
+      merged.filmwebUrl        shouldBe Some("fw")
+      merged.metacriticUrl     shouldBe Some("mc")
+      merged.rottenTomatoesUrl shouldBe Some("rt")
+      merged.wikidataId        shouldBe Some("Q117736936")
+    }
   }
 
   it should "preserve each row's per-cinema title and release year on the merged record" in {
     val merged = MovieRecordMerge.union(canonical, victim)
-    merged.cinemaData.keySet                    shouldBe Set(Multikino, Helios)
-    merged.cinemaData(Multikino).title          shouldBe Some("Foo")
-    merged.cinemaData(Multikino).releaseYear    shouldBe Some(2024)
-    merged.cinemaData(Helios).title             shouldBe Some("Foo")
-    merged.cinemaData(Helios).releaseYear       shouldBe None
+    thePoint {
+      merged.cinemaData.keySet                    shouldBe Set(Multikino, Helios)
+      merged.cinemaData(Multikino).title          shouldBe Some("Foo")
+      merged.cinemaData(Multikino).releaseYear    shouldBe Some(2024)
+      merged.cinemaData(Helios).title             shouldBe Some("Foo")
+      merged.cinemaData(Helios).releaseYear       shouldBe None
+    }
   }
 
   // Disjoint cinemas: each cinema's slot lands intact, no merging needed.
   it should "carry both rows' cinemaShowings entries when the cinemas don't overlap" in {
     val merged = MovieRecordMerge.union(canonical, victim)
-    merged.cinemaData.keySet           shouldBe Set(Multikino, Helios)
-    merged.cinemaData(Multikino).posterUrl shouldBe Some("m.jpg")
-    merged.cinemaData(Helios).posterUrl    shouldBe Some("h.jpg")
+    thePoint {
+      merged.cinemaData.keySet           shouldBe Set(Multikino, Helios)
+      merged.cinemaData(Multikino).posterUrl shouldBe Some("m.jpg")
+      merged.cinemaData(Helios).posterUrl    shouldBe Some("h.jpg")
+    }
   }
 
   // Same-cinema collision: this is the regression case
@@ -112,16 +121,18 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
 
     val merged = MovieRecordMerge.union(a, b)
 
-    merged.cinemaData.keySet shouldBe Set(Multikino, Helios)
-    merged.cinemaData(Multikino).showtimes.map(_.dateTime) shouldBe Seq(
-      LocalDateTime.parse("2026-05-16T18:00"),
-      LocalDateTime.parse("2026-05-16T20:00"),
-      LocalDateTime.parse("2026-05-16T22:30")
-    )
-    // The surviving poster comes from the two SLOTS, not from which row is the
-    // canonical one — so swapping the rows can't swap the answer.
-    MovieRecordMerge.union(b, a).cinemaData(Multikino).posterUrl shouldBe
-      merged.cinemaData(Multikino).posterUrl
+    thePoint {
+      merged.cinemaData.keySet shouldBe Set(Multikino, Helios)
+      merged.cinemaData(Multikino).showtimes.map(_.dateTime) shouldBe Seq(
+        LocalDateTime.parse("2026-05-16T18:00"),
+        LocalDateTime.parse("2026-05-16T20:00"),
+        LocalDateTime.parse("2026-05-16T22:30")
+      )
+      // The surviving poster comes from the two SLOTS, not from which row is the
+      // canonical one — so swapping the rows can't swap the answer.
+      MovieRecordMerge.union(b, a).cinemaData(Multikino).posterUrl shouldBe
+        merged.cinemaData(Multikino).posterUrl
+    }
   }
 
   // Dedup: a showtime present in both slots (e.g., a session that survived
@@ -133,7 +144,9 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
 
     val merged = MovieRecordMerge.union(a, b)
 
-    merged.cinemaData(Multikino).showtimes.size shouldBe 3
+    thePoint {
+      merged.cinemaData(Multikino).showtimes.size shouldBe 3
+    }
   }
 
   // ── Order-dependent phantom screening (the "screenings error") ────────────
@@ -165,13 +178,15 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
     val reverse = merge(dupB, dupA)
 
     // The phantom duplicate is gone: one 10:00 + one 12:00.
-    forward.map(_.dateTime) shouldBe Seq(
-      LocalDateTime.parse("2026-06-11T10:00"),
-      LocalDateTime.parse("2026-06-11T12:00")
-    )
-    // And the result — including which bookingUrl survives — is identical
-    // regardless of merge order.
-    forward shouldBe reverse
+    thePoint {
+      forward.map(_.dateTime) shouldBe Seq(
+        LocalDateTime.parse("2026-06-11T10:00"),
+        LocalDateTime.parse("2026-06-11T12:00")
+      )
+      // And the result — including which bookingUrl survives — is identical
+      // regardless of merge order.
+      forward shouldBe reverse
+    }
   }
 
   it should "settle five screenings with two collisions to one deduped slot, whatever the split + order" in {
@@ -204,12 +219,14 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
 
     // 10 shuffles × every split point of the shuffled five → varies both the
     // partition across rows and the concatenation order into `dedupShowtimes`.
-    (0 until 10).foreach { seed =>
-      val shuffled = new Random(seed).shuffle(all)
-      (0 to shuffled.size).foreach { splitAt =>
-        val (first, second) = shuffled.splitAt(splitAt)
-        withClue(s"seed=$seed split=$splitAt first=${first.map(_.bookingUrl)} second=${second.map(_.bookingUrl)}\n") {
-          deduped(first, second) shouldBe expected
+    thePoint {
+      (0 until 10).foreach { seed =>
+        val shuffled = new Random(seed).shuffle(all)
+        (0 to shuffled.size).foreach { splitAt =>
+          val (first, second) = shuffled.splitAt(splitAt)
+          withClue(s"seed=$seed split=$splitAt first=${first.map(_.bookingUrl)} second=${second.map(_.bookingUrl)}\n") {
+            deduped(first, second) shouldBe expected
+          }
         }
       }
     }
@@ -225,8 +242,10 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
       Multikino -> "multikino znacznie dłuższy zachowany opis",  // b's is longer
       Helios    -> "helios dłuższy zachowany opis",
       Tmdb      -> "tmdb")
-    MovieRecordMerge.union(a, b).retainedSynopses shouldBe expected
-    MovieRecordMerge.union(b, a).retainedSynopses shouldBe expected
+    thePoint {
+      MovieRecordMerge.union(a, b).retainedSynopses shouldBe expected
+      MovieRecordMerge.union(b, a).retainedSynopses shouldBe expected
+    }
   }
 
   // ── Parallel screenings must survive dedup (Helios premiere data-loss) ──────
@@ -243,7 +262,9 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
       Showtime(LocalDateTime.parse("2026-06-22T20:00"), Some(u + "3924f840-7224-4fc6-892c-5779857c6dac"), room = None, format = List("2D", "NAP"))
     )
     // FAILS before the fix (collapsed to 1); after, all three halls survive.
-    MovieRecordMerge.dedupShowtimes(halls).size shouldBe 3
+    thePoint {
+      MovieRecordMerge.dedupShowtimes(halls).size shouldBe 3
+    }
   }
 
   it should "still collapse one screening reported under several per-event ticket links (aggregator default)" in {
@@ -252,7 +273,9 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
       withBooking("2026-06-22T20:00", "https://nh/bilet.s?eventId=194388"),
       withBooking("2026-06-22T20:00", "https://nh/bilet.s?eventId=193538")
     )
-    MovieRecordMerge.dedupShowtimes(one).size shouldBe 1
+    thePoint {
+      MovieRecordMerge.dedupShowtimes(one).size shouldBe 1
+    }
   }
 
   // ── Two rows owning a slot under the SAME source ────────────────────────────
@@ -281,16 +304,20 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
 
   "two rows owning a slot under the same source" should
     "fold to the same slot whichever row the merge starts from" in {
-    foldedSlot(horror, thriller).genres shouldBe foldedSlot(thriller, horror).genres
+    thePoint {
+      foldedSlot(horror, thriller).genres shouldBe foldedSlot(thriller, horror).genres
+    }
   }
 
   it should "keep every field either side published, not just the starting row's" in {
     val listing = SourceData(title = Some("Backrooms. Bez wyjścia"), genres = Seq("Horror"))
     val detail  = SourceData(runtimeMinutes = Some(98), countries = Seq("USA"))
-    Seq(foldedSlot(listing, detail), foldedSlot(detail, listing)).foreach { merged =>
-      merged.genres         shouldBe Seq("Horror")
-      merged.runtimeMinutes shouldBe Some(98)
-      merged.countries      shouldBe Seq("USA")
+    thePoint {
+      Seq(foldedSlot(listing, detail), foldedSlot(detail, listing)).foreach { merged =>
+        merged.genres         shouldBe Seq("Horror")
+        merged.runtimeMinutes shouldBe Some(98)
+        merged.countries      shouldBe Seq("USA")
+      }
     }
   }
 
@@ -304,16 +331,20 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
     val slot    = SourceData(title = Some("Diuna"), showtimes = Seq(later, earlier))
     val row     = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Helios -> slot))
     val other   = MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Diuna"))))
-    MovieRecordMerge.unionAll(Seq(row, other)).data(Helios).showtimes shouldBe Seq(later, earlier)
-    MovieRecordMerge.unionAll(Seq(row)).data(Helios) should be theSameInstanceAs slot
+    thePoint {
+      MovieRecordMerge.unionAll(Seq(row, other)).data(Helios).showtimes shouldBe Seq(later, earlier)
+      MovieRecordMerge.unionAll(Seq(row)).data(Helios) should be theSameInstanceAs slot
+    }
   }
 
   "merging two Tmdb slots" should "keep every listing title's search, the better-ranked one where both measured it, in any order" in {
     val a = SourceData(title = Some("Diuna"), titleSearches = Seq(TitleSearch("diuna", Some(2), 1), TitleSearch("dune", Some(1), 0)))
     val b = SourceData(title = Some("Diuna"), titleSearches = Seq(TitleSearch("diuna", Some(1), 1)))
     val want = Seq(TitleSearch("diuna", Some(1), 1), TitleSearch("dune", Some(1), 0))
-    MovieRecordMerge.mergeSlots(Seq(a, b)).titleSearches shouldBe want
-    MovieRecordMerge.mergeSlots(Seq(b, a)).titleSearches shouldBe want
+    thePoint {
+      MovieRecordMerge.mergeSlots(Seq(a, b)).titleSearches shouldBe want
+      MovieRecordMerge.mergeSlots(Seq(b, a)).titleSearches shouldBe want
+    }
   }
 
   "sortShowtimes" should "order showings exactly as sorting by the whole key on every comparison did" in {
@@ -322,10 +353,12 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
     def showing = Showtime(base.plusMinutes(random.nextInt(6) * 30L).plusSeconds(if (random.nextInt(4) == 0) random.nextInt(60).toLong else 0L),
       Option.when(random.nextBoolean())(s"https://b/${random.nextInt(3)}"), Option.when(random.nextBoolean())(s"Sala ${random.nextInt(3)}"),
       List.fill(random.nextInt(3))(Seq("2D", "NAP", "IMAX", "3D")(random.nextInt(4))))
-    (1 to 500).foreach { _ =>
-      val showtimes = Vector.fill(random.nextInt(40))(showing)
-      MovieRecordMerge.sortShowtimes(showtimes) shouldBe
-        showtimes.sortBy(s => (s.dateTime.toString, s.room.getOrElse(""), s.format.mkString(","), s.bookingUrl.getOrElse("")))
+    thePoint {
+      (1 to 500).foreach { _ =>
+        val showtimes = Vector.fill(random.nextInt(40))(showing)
+        MovieRecordMerge.sortShowtimes(showtimes) shouldBe
+          showtimes.sortBy(s => (s.dateTime.toString, s.room.getOrElse(""), s.format.mkString(","), s.bookingUrl.getOrElse("")))
+      }
     }
   }
 }

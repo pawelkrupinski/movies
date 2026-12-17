@@ -5,6 +5,7 @@ import tools.SpecClock.given
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.ThePoint.thePoint
 
 /**
  * `MovieRecord.displayTitle` — deterministic, scrape-order-independent choice
@@ -29,7 +30,9 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       KinoApollo -> SourceData(title = Some("Drzewo magii")),
       Tmdb       -> SourceData(title = Some("Drzewo magii"))
     ))
-    record.displayTitle("Drzewo magii", titleNormalizer) shouldBe "Drzewo magii"
+    thePoint {
+      record.displayTitle("Drzewo magii", titleNormalizer) shouldBe "Drzewo magii"
+    }
   }
 
   it should "ignore a TMDB title that resolved to a DIFFERENT clean key (mis-resolution)" in {
@@ -39,7 +42,9 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       Multikino -> SourceData(title = Some("Drzewo magii")),
       Tmdb      -> SourceData(title = Some("Some Other Movie"))
     ))
-    record.displayTitle("Drzewo magii", titleNormalizer) shouldBe "Drzewo magii"
+    thePoint {
+      record.displayTitle("Drzewo magii", titleNormalizer) shouldBe "Drzewo magii"
+    }
   }
 
   it should "name the row by the dominant clean form, dropping a minority misspelling" in {
@@ -51,7 +56,9 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       KinoApollo          -> SourceData(title = Some("Wonka")),
       CinemaCityWroclavia -> SourceData(title = Some("Wokna"))
     ))
-    record.displayTitle("Wonka", titleNormalizer) shouldBe "Wonka"
+    thePoint {
+      record.displayTitle("Wonka", titleNormalizer) shouldBe "Wonka"
+    }
   }
 
   it should "keep the diacritic spelling in the cinema fallback (no TMDB)" in {
@@ -61,7 +68,9 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       Multikino  -> SourceData(title = Some("Diabeł")),
       KinoApollo -> SourceData(title = Some("Diabel"))
     ))
-    record.displayTitle("Diabel", titleNormalizer) shouldBe "Diabeł"
+    thePoint {
+      record.displayTitle("Diabel", titleNormalizer) shouldBe "Diabeł"
+    }
   }
 
   it should "reject a malformed ALL-CAPS TMDB title and keep the cinema spelling" in {
@@ -72,7 +81,9 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       KinoApollo -> SourceData(title = Some("All You Need Is Kill")),
       Tmdb       -> SourceData(title = Some("ALL YOU NEED IS KILL"))
     ))
-    record.displayTitle("All You Need Is Kill", titleNormalizer) shouldBe "All You Need Is Kill"
+    thePoint {
+      record.displayTitle("All You Need Is Kill", titleNormalizer) shouldBe "All You Need Is Kill"
+    }
   }
 
   it should "reject a TMDB title carrying edge junk and keep the cinema spelling" in {
@@ -80,7 +91,9 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       Multikino -> SourceData(title = Some("Zaproszenie")),
       Tmdb      -> SourceData(title = Some("Zaproszenie."))
     ))
-    record.displayTitle("Zaproszenie", titleNormalizer) shouldBe "Zaproszenie"
+    thePoint {
+      record.displayTitle("Zaproszenie", titleNormalizer) shouldBe "Zaproszenie"
+    }
   }
 
   it should "reject a double-spaced TMDB title and keep the cinema spelling" in {
@@ -89,12 +102,16 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       KinoApollo -> SourceData(title = Some("Super mario galaxy film")),
       Tmdb       -> SourceData(title = Some("Super Mario  Galaxy Film"))
     ))
-    record.displayTitle("Super Mario Galaxy Film", titleNormalizer) shouldBe "Super Mario Galaxy Film"
+    thePoint {
+      record.displayTitle("Super Mario Galaxy Film", titleNormalizer) shouldBe "Super Mario Galaxy Film"
+    }
   }
 
   it should "fall back to cleanTitle when no cinema is scraping yet" in {
     val record = MovieRecord(data = Map[Source, SourceData](Imdb -> SourceData()))
-    record.displayTitle("Anchor Title", titleNormalizer) shouldBe "Anchor Title"
+    thePoint {
+      record.displayTitle("Anchor Title", titleNormalizer) shouldBe "Anchor Title"
+    }
   }
   it should "take a venue's LEAST-decorated spelling as its one vote, not its alphabetically last" in {
     // Kino Sfinks lists one film three ways: plain, as its senior club, and as its
@@ -107,7 +124,9 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       CinemaShowing(KinoSfinks, "taniwtorekrobinhoodkonieclegendy")                -> SourceData(title = Some("Tani wtorek: Robin hood. Koniec legendy")),
       KinoApollo                                                                   -> SourceData(title = Some("Tani wtorek: Robin hood. Koniec legendy"))
     ))
-    record.displayTitle("Robin hood. Koniec legendy", titleNormalizer) shouldBe "Robin hood. Koniec legendy"
+    thePoint {
+      record.displayTitle("Robin hood. Koniec legendy", titleNormalizer) shouldBe "Robin hood. Koniec legendy"
+    }
   }
 
   it should "never keep a bracketed year the card already shows beside the title" in {
@@ -118,7 +137,9 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       KinoApollo -> SourceData(title = Some("The Hunger Games: The Ballad of Songbirds & Snakes")),
       Tmdb       -> SourceData(title = Some("The Hunger Games: The Ballad of Songbirds & Snakes"), releaseYear = Some(2023))
     ))
-    record.displayTitle("thehungergamestheballadofsongbirdssnakes", titleNormalizer) should not include "2023"
+    thePoint {
+      record.displayTitle("thehungergamestheballadofsongbirdssnakes", titleNormalizer) should not include "2023"
+    }
   }
 
   it should "keep a bracketed year that is NOT the year the card shows" in {
@@ -127,13 +148,17 @@ class MovieRecordDisplayTitleSpec extends AnyFlatSpec with Matchers {
       Multikino -> SourceData(title = Some("Nosferatu (1922)")),
       Tmdb      -> SourceData(releaseYear = Some(2024))
     ))
-    record.displayTitle("nosferatu", titleNormalizer) shouldBe "Nosferatu (1922)"
+    thePoint {
+      record.displayTitle("nosferatu", titleNormalizer) shouldBe "Nosferatu (1922)"
+    }
   }
 
   it should "drop the shown year from a lone spelling too" in {
     val record = MovieRecord(data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some("It (1990)"), releaseYear = Some(1990))
     ))
-    record.displayTitle("it", titleNormalizer) shouldBe "It"
+    thePoint {
+      record.displayTitle("it", titleNormalizer) shouldBe "It"
+    }
   }
 }

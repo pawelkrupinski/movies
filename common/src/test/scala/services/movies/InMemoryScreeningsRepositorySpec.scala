@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
 import java.util.concurrent.atomic.AtomicInteger
+import tools.ThePoint.thePoint
 
 class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
 
@@ -26,11 +27,13 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     val repo = new InMemoryScreeningsRepository()
     repo.upsertSlot(FilmId("wonka|2026"), "Kino Muranów␟wonka", row(st(18), st(20)), _root_.tools.SpecClock.PinnedInstant)
     repo.upsertSlot(FilmId("wonka|2026"), "Kinoteka␟wonka",     row(st(19)), _root_.tools.SpecClock.PinnedInstant)
-    repo.findForFilm(FilmId("wonka|2026")) shouldBe Map(
-      "Kino Muranów␟wonka" -> Seq(st(18), st(20)),
-      "Kinoteka␟wonka"     -> Seq(st(19)))
-    repo.findForFilm(FilmId("absent|2026")) shouldBe empty
-    repo.findAll().keySet shouldBe Set(FilmId("wonka|2026"))
+    thePoint {
+      repo.findForFilm(FilmId("wonka|2026")) shouldBe Map(
+        "Kino Muranów␟wonka" -> Seq(st(18), st(20)),
+        "Kinoteka␟wonka"     -> Seq(st(19)))
+      repo.findForFilm(FilmId("absent|2026")) shouldBe empty
+      repo.findAll().keySet shouldBe Set(FilmId("wonka|2026"))
+    }
   }
 
   // THE RULE THE WHOLE-FILM WRITE RESTS ON. `replaceFilm` is film-wide but its callers'
@@ -41,18 +44,20 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
   // 298 rows redundant on prod DE (2026-09-04), and the widest US film carries 3,327.
   "changedRows" should "name only the rows whose value moved, or that are not stored yet" in {
     val stored = Map("A␟f" -> row(st(10)), "B␟f" -> row(st(11)))
-    SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen,
-      Map("A␟f" -> row(st(10)), "B␟f" -> row(st(11)))) shouldBe empty          // nothing moved
-    SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen,
-      Map("A␟f" -> row(st(10)), "B␟f" -> row(st(12)))) shouldBe
-        Map("B␟f" -> row(st(12)))                                              // one venue moved
-    SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen,
-      Map("A␟f" -> row(st(10)), "C␟f" -> row(st(13)))) shouldBe
-        Map("C␟f" -> row(st(13)))                                              // a new venue is a change
-    // Order matters inside a slot: two showtimes swapped is a different listing, not a
-    // no-op, and `Seq` equality is what says so.
-    SlotKeyed.changedRows(Map("A␟f" -> row(st(10), st(11))), read = FilmRowsRead.Seen,
-      Map("A␟f" -> row(st(11), st(10)))) shouldBe Map("A␟f" -> row(st(11), st(10)))
+    thePoint {
+      SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen,
+        Map("A␟f" -> row(st(10)), "B␟f" -> row(st(11)))) shouldBe empty          // nothing moved
+      SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen,
+        Map("A␟f" -> row(st(10)), "B␟f" -> row(st(12)))) shouldBe
+          Map("B␟f" -> row(st(12)))                                              // one venue moved
+      SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen,
+        Map("A␟f" -> row(st(10)), "C␟f" -> row(st(13)))) shouldBe
+          Map("C␟f" -> row(st(13)))                                              // a new venue is a change
+      // Order matters inside a slot: two showtimes swapped is a different listing, not a
+      // no-op, and `Seq` equality is what says so.
+      SlotKeyed.changedRows(Map("A␟f" -> row(st(10), st(11))), read = FilmRowsRead.Seen,
+        Map("A␟f" -> row(st(11), st(10)))) shouldBe Map("A␟f" -> row(st(11), st(10)))
+    }
   }
 
   it should "name a row whose listing key moved though its showtimes did not" in {
@@ -61,25 +66,31 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     val listing = ListingKey.Published("Kino Muranów", "Belle", Some(2013), Nil)
     val stored  = Map("A␟f" -> ListedShowtimes(Seq(st(10)), Some(listing)))
     val moved   = Map("A␟f" -> ListedShowtimes(Seq(st(10)), Some(listing.copy(year = Some(2021)))))
-    SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen, moved) shouldBe moved
-    // …and a legacy row, stored before the key existed, takes it on its next write.
-    SlotKeyed.changedRows(Map("A␟f" -> row(st(10))), read = FilmRowsRead.Seen, stored) shouldBe stored
+    thePoint {
+      SlotKeyed.changedRows(stored, read = FilmRowsRead.Seen, moved) shouldBe moved
+      // …and a legacy row, stored before the key existed, takes it on its next write.
+      SlotKeyed.changedRows(Map("A␟f" -> row(st(10))), read = FilmRowsRead.Seen, stored) shouldBe stored
+    }
   }
 
   it should "write EVERYTHING when the read that would have compared them failed" in {
     // A read that did not see the film cannot say which rows are unchanged. Writing a row
     // that did not need it is the harmless direction; skipping one that did is not.
-    SlotKeyed.changedRows(Map.empty, read = FilmRowsRead.Unseen,
-      Map("A␟f" -> row(st(10)))) shouldBe Map("A␟f" -> row(st(10)))
+    thePoint {
+      SlotKeyed.changedRows(Map.empty, read = FilmRowsRead.Unseen,
+        Map("A␟f" -> row(st(10)))) shouldBe Map("A␟f" -> row(st(10)))
+    }
   }
 
   it should "hold for the sibling collection's payload too, since both share the rule" in {
     // `movie_slots` rewrote every row of a film for one venue's change exactly as `screenings`
     // did — same shape, bigger documents. It is the same predicate, so it is proved once.
     val slot = SourceData(title = Some("Wonka"))
-    SlotKeyed.changedRows(Map("A␟f" -> slot), read = FilmRowsRead.Seen, Map("A␟f" -> slot)) shouldBe empty
-    SlotKeyed.changedRows(Map("A␟f" -> slot), read = FilmRowsRead.Seen,
-      Map("A␟f" -> slot.copy(title = Some("Wonka 2")))) shouldBe Map("A␟f" -> slot.copy(title = Some("Wonka 2")))
+    thePoint {
+      SlotKeyed.changedRows(Map("A␟f" -> slot), read = FilmRowsRead.Seen, Map("A␟f" -> slot)) shouldBe empty
+      SlotKeyed.changedRows(Map("A␟f" -> slot), read = FilmRowsRead.Seen,
+        Map("A␟f" -> slot.copy(title = Some("Wonka 2")))) shouldBe Map("A␟f" -> slot.copy(title = Some("Wonka 2")))
+    }
   }
 
   "replaceFilm" should "set a film's screenings to exactly the given slots (deleting the rest)" in {
@@ -87,8 +98,10 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     repo.replaceFilm(FilmId("f|2026"), Map("B␟f" -> row(st(12))), _root_.tools.SpecClock.PinnedInstant) // A dropped, B updated
     repo.findForFilm(FilmId("f|2026")) shouldBe Map("B␟f" -> Seq(st(12)))
     repo.replaceFilm(FilmId("f|2026"), Map.empty, _root_.tools.SpecClock.PinnedInstant)                // empties → film gone
-    repo.findForFilm(FilmId("f|2026")) shouldBe empty
-    repo.findAll() shouldBe empty
+    thePoint {
+      repo.findForFilm(FilmId("f|2026")) shouldBe empty
+      repo.findAll() shouldBe empty
+    }
   }
 
   "deleteSlot / deleteFilm" should "remove one slot or the whole film" in {
@@ -96,7 +109,9 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     repo.deleteSlot(FilmId("f|2026"), "A␟f")
     repo.findForFilm(FilmId("f|2026")) shouldBe Map("B␟f" -> Seq(st(11)))
     repo.deleteFilm(FilmId("f|2026"))
-    repo.findForFilm(FilmId("f|2026")) shouldBe empty
+    thePoint {
+      repo.findForFilm(FilmId("f|2026")) shouldBe empty
+    }
   }
 
   "watch" should "ring on a genuine change, NOT on a no-op write, and stop after close" in {
@@ -120,7 +135,9 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
 
     handle.close()
     repo.upsertSlot(FilmId("f|2026"), "B␟f", row(st(13)), _root_.tools.SpecClock.PinnedInstant) // unsubscribed → no more rings
-    rings.get() shouldBe 2
+    thePoint {
+      rings.get() shouldBe 2
+    }
   }
 
   // ── pure split helpers (the write-routing logic) ────────────────────────────
@@ -129,7 +146,9 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
       KinoMuranow -> SourceData(title = Some("Wonka"), showtimes = Seq(st(18), st(20))),
       Kinoteka    -> SourceData(title = Some("Wonka")),                              // no showtimes → excluded
       Tmdb        -> SourceData(title = Some("Wonka"), showtimes = Seq.empty))       // Tmdb never has showtimes
-    ScreeningsSplit.showtimesOf(data) shouldBe Map("Kino Muranów" -> Seq(st(18), st(20)))
+    thePoint {
+      ScreeningsSplit.showtimesOf(data) shouldBe Map("Kino Muranów" -> Seq(st(18), st(20)))
+    }
   }
 
   "screeningsOf" should "stamp each row with the listing key of the slot it came from" in {
@@ -138,8 +157,10 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     val data = Map[models.Source, SourceData](
       models.CinemaShowing(KinoMuranow, "wonka") -> slot,
       Kinoteka                                   -> SourceData(title = Some("Wonka")))
-    ScreeningsSplit.screeningsOf(data) shouldBe Map("Kino Muranów␟wonka" -> ListedShowtimes(Seq(st(18)),
-      Some(ListingKey.Native("Kino Muranów", "https://muranow.pl/wonka", "Wonka (2D dubbing)"))))
+    thePoint {
+      ScreeningsSplit.screeningsOf(data) shouldBe Map("Kino Muranów␟wonka" -> ListedShowtimes(Seq(st(18)),
+        Some(ListingKey.Native("Kino Muranów", "https://muranow.pl/wonka", "Wonka (2D dubbing)"))))
+    }
   }
 
   "slotOps" should "emit an upsert only for a slot whose showtimes changed, a delete when they empty, and nothing for a metadata-only change" in {
@@ -153,11 +174,13 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
 
     // a genuine showtime change → upsert
     val after2 = before + (KinoMuranow -> SourceData(showtimes = Seq(st(18), st(21))))
-    ScreeningsSplit.slotOps(before, after2) shouldBe
-      Map("Kino Muranów" -> Some(ListedShowtimes(Seq(st(18), st(21)), Some(ListingKey.Published("Kino Muranów", "", None, Nil)))))
+    thePoint {
+      ScreeningsSplit.slotOps(before, after2) shouldBe
+        Map("Kino Muranów" -> Some(ListedShowtimes(Seq(st(18), st(21)), Some(ListingKey.Published("Kino Muranów", "", None, Nil)))))
 
-    // a slot removed entirely → delete
-    ScreeningsSplit.slotOps(before, Map(KinoMuranow -> before(KinoMuranow))) shouldBe Map("Kinoteka" -> None)
+      // a slot removed entirely → delete
+      ScreeningsSplit.slotOps(before, Map(KinoMuranow -> before(KinoMuranow))) shouldBe Map("Kinoteka" -> None)
+    }
   }
 
   // The delete half of `MongoScreeningsRepository.replaceFilm`. It replaced a
@@ -182,8 +205,10 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     // filter that instead degenerated to "match nothing" (or dropped the filmId clause
     // and matched everything) is what this pins down.
     val none = clauses("f|2026", Set.empty)
-    none.get(0).asDocument.getString("filmId").getValue shouldBe "f|2026"
-    none.get(1).asDocument.getDocument("slotKey").getArray("$nin").size shouldBe 0
+    thePoint {
+      none.get(0).asDocument.getString("filmId").getValue shouldBe "f|2026"
+      none.get(1).asDocument.getDocument("slotKey").getArray("$nin").size shouldBe 0
+    }
   }
 
   "stripShowtimes" should "empty every slot's showtimes, leaving the rest intact" in {
@@ -191,9 +216,11 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
       KinoMuranow -> SourceData(title = Some("W"), director = Seq("D"), showtimes = Seq(st(18))),
       Tmdb        -> SourceData(title = Some("W")))
     val stripped = ScreeningsSplit.stripShowtimes(data)
-    stripped(KinoMuranow).showtimes shouldBe empty
-    stripped(KinoMuranow).director  shouldBe Seq("D") // metadata preserved
-    stripped(Tmdb)                  shouldBe data(Tmdb) // untouched (no showtimes)
+    thePoint {
+      stripped(KinoMuranow).showtimes shouldBe empty
+      stripped(KinoMuranow).director  shouldBe Seq("D") // metadata preserved
+      stripped(Tmdb)                  shouldBe data(Tmdb) // untouched (no showtimes)
+    }
   }
 
   "stitch" should "take showtimes from screenings authoritatively, dropping any embedded copy without a doc" in {
@@ -202,11 +229,13 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
       Kinoteka    -> SourceData(showtimes = Seq(st(9))))                              // stray embedded, no screenings doc
     val screenings = Map("Kino Muranów" -> Seq(st(18), st(20)))                       // only Muranów in screenings
     val stitched = ScreeningsSplit.stitch(data, screenings)
-    stitched(KinoMuranow).showtimes shouldBe Seq(st(18), st(20)) // from screenings
-    stitched(KinoMuranow).director  shouldBe Seq("D")            // metadata kept
-    stitched(Kinoteka).showtimes    shouldBe empty               // no screenings doc → dropped (authoritative)
+    thePoint {
+      stitched(KinoMuranow).showtimes shouldBe Seq(st(18), st(20)) // from screenings
+      stitched(KinoMuranow).director  shouldBe Seq("D")            // metadata kept
+      stitched(Kinoteka).showtimes    shouldBe empty               // no screenings doc → dropped (authoritative)
 
-    // no screenings at all → every slot's showtimes dropped
-    ScreeningsSplit.stitch(data, Map.empty)(Kinoteka).showtimes shouldBe empty
+      // no screenings at all → every slot's showtimes dropped
+      ScreeningsSplit.stitch(data, Map.empty)(Kinoteka).showtimes shouldBe empty
+    }
   }
 }

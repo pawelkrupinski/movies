@@ -13,6 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.{Instant, LocalDateTime}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.resolution.TmdbBasis
+import tools.ThePoint.thePoint
 
 /**
  * Round-trips `StoredMovieDto` through the codec registry to confirm:
@@ -50,10 +51,12 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     // sourceData (here there are no cinema slots, so it falls back to the
     // _id's sanitized prefix — `displayTitle` then re-cases that all-lowercase
     // fallback, so "test" surfaces as "Test").
-    back.title         shouldBe "Test"
-    back.year          shouldBe Some(1900)
-    back.record        shouldBe record
-    decoded.updatedAt  shouldBe dto.updatedAt
+    thePoint {
+      back.title         shouldBe "Test"
+      back.year          shouldBe Some(1900)
+      back.record        shouldBe record
+      decoded.updatedAt  shouldBe dto.updatedAt
+    }
   }
 
   /**
@@ -72,10 +75,12 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val after  = before.copy(tmdbId = Some(TmdbId(2)), tmdbBasis = Some(TmdbBasis.DirectorWalk.toString))
 
     val patch = MovieRecordPatch.diff(before, after)
-    patch.isEmpty                     shouldBe false
-    patch.applyTo(before).tmdbBasis   shouldBe Some(TmdbBasis.DirectorWalk.toString)
-    // And a basis that goes away is unset rather than left standing.
-    MovieRecordPatch.diff(after, after.copy(tmdbBasis = None)).applyTo(after).tmdbBasis shouldBe None
+    thePoint {
+      patch.isEmpty                     shouldBe false
+      patch.applyTo(before).tmdbBasis   shouldBe Some(TmdbBasis.DirectorWalk.toString)
+      // And a basis that goes away is unset rather than left standing.
+      MovieRecordPatch.diff(after, after.copy(tmdbBasis = None)).applyTo(after).tmdbBasis shouldBe None
+    }
   }
 
   /** `wikidataId` had the same gap the basis above did, one path along: it round-trips
@@ -88,8 +93,10 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val before = MovieRecord(tmdbId = Some(TmdbId(1)))
     val after  = before.copy(wikidataId = Some(WikidataId("Q42")))
 
-    MovieRecordPatch.diff(before, after).applyTo(before).wikidataId shouldBe Some("Q42")
-    MovieRecordPatch.diff(after, before).applyTo(after).wikidataId  shouldBe None
+    thePoint {
+      MovieRecordPatch.diff(before, after).applyTo(before).wikidataId shouldBe Some("Q42")
+      MovieRecordPatch.diff(after, before).applyTo(after).wikidataId  shouldBe None
+    }
   }
 
   it should "round-trip an all-None MovieRecord (sparse row)" in {
@@ -97,17 +104,19 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val dto = StoredMovieDto.fromDomain("sparse|", record, Instant.parse("2026-05-17T10:00:00Z"))
 
     val back = StoredMovieDto.toDomain(roundTrip(dto), titleNormalizer)
-    back.year                      shouldBe None
-    back.record.imdbId             shouldBe Some("tt0000002")
-    back.record.imdbRating         shouldBe None
-    back.record.metascore          shouldBe None
-    back.record.filmwebUrl         shouldBe None
-    back.record.filmwebRating      shouldBe None
-    back.record.rottenTomatoes     shouldBe None
-    back.record.tmdbId             shouldBe None
-    back.record.metacriticUrl      shouldBe None
-    back.record.rottenTomatoesUrl  shouldBe None
-    back.record.data               shouldBe Map.empty
+    thePoint {
+      back.year                      shouldBe None
+      back.record.imdbId             shouldBe Some("tt0000002")
+      back.record.imdbRating         shouldBe None
+      back.record.metascore          shouldBe None
+      back.record.filmwebUrl         shouldBe None
+      back.record.filmwebRating      shouldBe None
+      back.record.rottenTomatoes     shouldBe None
+      back.record.tmdbId             shouldBe None
+      back.record.metacriticUrl      shouldBe None
+      back.record.rottenTomatoesUrl  shouldBe None
+      back.record.data               shouldBe Map.empty
+    }
   }
 
   // The 2026-09-23 UK + US convergence failure: the depth guard's cache-only
@@ -136,7 +145,9 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     MovieCodecs.registry.get(classOf[StoredSlotDto]).encode(new BsonDocumentWriter(slotDocument),
       StoredSlotDto("f70ff0063afcb515|curzon", FilmId("f70ff0063afcb515"), UkRoster("CurzonCinemaAldgate").displayName,
         stripped.data(UkRoster("CurzonCinemaAldgate")), Instant.EPOCH), EncoderContext.builder().build())
-    slotDocument.getDocument("slot").containsKey("showtimeStartMinutes") shouldBe false
+    thePoint {
+      slotDocument.getDocument("slot").containsKey("showtimeStartMinutes") shouldBe false
+    }
   }
 
   it should "round-trip a Map[Source, SourceData] with mixed Source variants" in {
@@ -150,12 +161,14 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val dto = StoredMovieDto.fromDomain("mixed|2025", record, Instant.EPOCH)
 
     val back = StoredMovieDto.toDomain(roundTrip(dto), titleNormalizer)
-    back.record.data.keySet           shouldBe Set(Tmdb, Imdb, Helios)
-    back.record.data(Tmdb)            shouldBe tmdbSlot
-    back.record.data(Imdb)            shouldBe imdbSlot
-    back.record.data(Helios)          shouldBe cinemaSlot
-    back.record.data(Helios).rawTitle shouldBe Some("Kino bez barier: Test PL (AD)")
-    back.record.cinemaData(Helios).countries shouldBe Seq("Polska", "Francja")
+    thePoint {
+      back.record.data.keySet           shouldBe Set(Tmdb, Imdb, Helios)
+      back.record.data(Tmdb)            shouldBe tmdbSlot
+      back.record.data(Imdb)            shouldBe imdbSlot
+      back.record.data(Helios)          shouldBe cinemaSlot
+      back.record.data(Helios).rawTitle shouldBe Some("Kino bez barier: Test PL (AD)")
+      back.record.cinemaData(Helios).countries shouldBe Seq("Polska", "Francja")
+    }
   }
 
   // The SourceData decode is hand-written (the encode is macro-derived), so a new
@@ -165,15 +178,19 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val slot   = SourceData(title = Some("Cineworld film"), ageRating = Some("12A"))
     val record = MovieRecord(data = Map[Source, SourceData](Helios -> slot))
     val back   = StoredMovieDto.toDomain(roundTrip(StoredMovieDto.fromDomain("cert|2026", record, Instant.EPOCH)), titleNormalizer)
-    back.record.data(Helios).ageRating shouldBe Some("12A")
-    back.record.ageRating              shouldBe Some("12A")
+    thePoint {
+      back.record.data(Helios).ageRating shouldBe Some("12A")
+      back.record.ageRating              shouldBe Some("12A")
+    }
   }
 
   it should "round-trip the Tmdb slot's title-search evidence, a film no search returned included" in {
     val searches = Seq(TitleSearch("osiemipol", Some(1), 0), TitleSearch("fellini", None, 3))
     val record   = MovieRecord(data = Map[Source, SourceData](Tmdb -> SourceData(title = Some("Osiem i pół"), titleSearches = searches)))
     val back = StoredMovieDto.toDomain(roundTrip(StoredMovieDto.fromDomain("osiemipol|1963", record, Instant.EPOCH)), titleNormalizer)
-    back.record.data(Tmdb).titleSearches shouldBe searches
+    thePoint {
+      back.record.data(Tmdb).titleSearches shouldBe searches
+    }
   }
 
   it should "round-trip the Tmdb slot's enrichment-language stamp" in {
@@ -185,8 +202,10 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val dto    = StoredMovieDto.fromDomain("mario|2026", record, Instant.EPOCH)
 
     val back = StoredMovieDto.toDomain(roundTrip(dto), titleNormalizer)
-    back.record.data(Tmdb).language shouldBe Some("de-DE")
-    back.record.data(Tmdb)          shouldBe slot
+    thePoint {
+      back.record.data(Tmdb).language shouldBe Some("de-DE")
+      back.record.data(Tmdb)          shouldBe slot
+    }
   }
 
   it should "decode a pre-stamp row's Tmdb slot as an unstamped language" in {
@@ -196,9 +215,11 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val dto    = StoredMovieDto.fromDomain("legacy|2025",
       MovieRecord(data = Map[Source, SourceData](Tmdb -> SourceData(genres = Seq("Komedia")))), Instant.EPOCH)
     codec.encode(new BsonDocumentWriter(raw), dto, EncoderContext.builder().build())
-    raw.getDocument("sourceData").getDocument(Tmdb.displayName).containsKey("language") shouldBe false
+    thePoint {
+      raw.getDocument("sourceData").getDocument(Tmdb.displayName).containsKey("language") shouldBe false
 
-    StoredMovieDto.toDomain(roundTrip(dto), titleNormalizer).record.data(Tmdb).language shouldBe None
+      StoredMovieDto.toDomain(roundTrip(dto), titleNormalizer).record.data(Tmdb).language shouldBe None
+    }
   }
 
   it should "round-trip Showtimes including dateTime, room, format" in {
@@ -212,11 +233,13 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
     val back = StoredMovieDto.toDomain(roundTrip(dto), titleNormalizer)
     val decodedShowtimes = back.record.data(Multikino).showtimes
-    decodedShowtimes              should have size 2
-    decodedShowtimes.head         shouldBe showtimes.head
-    decodedShowtimes(1).dateTime  shouldBe showtimes(1).dateTime
-    decodedShowtimes(1).bookingUrl shouldBe None
-    decodedShowtimes(1).format    shouldBe Nil
+    thePoint {
+      decodedShowtimes              should have size 2
+      decodedShowtimes.head         shouldBe showtimes.head
+      decodedShowtimes(1).dateTime  shouldBe showtimes(1).dateTime
+      decodedShowtimes(1).bookingUrl shouldBe None
+      decodedShowtimes(1).format    shouldBe Nil
+    }
   }
 
   it should "drop unknown sub-document keys on decode (legacy / deprecated Source displayName)" in {
@@ -237,7 +260,9 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
     val decoded = outerCodec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build())
     val back = StoredMovieDto.toDomain(decoded, titleNormalizer)
-    back.record.data.keySet shouldBe Set(Tmdb)
+    thePoint {
+      back.record.data.keySet shouldBe Set(Tmdb)
+    }
   }
 
   it should "drop a legacy bare-Cinema slot that a per-title CinemaShowing slot supersedes" in {
@@ -258,8 +283,10 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     sourceData.put(Multikino.displayName, sourceData.get(perTitle.displayName))
 
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
-    back.record.data.keySet          shouldBe Set(perTitle, Tmdb)
-    back.record.cinemaSlots.map(_._1) shouldBe Seq(perTitle)  // exactly one cinema slot — no bare duplicate
+    thePoint {
+      back.record.data.keySet          shouldBe Set(perTitle, Tmdb)
+      back.record.cinemaSlots.map(_._1) shouldBe Seq(perTitle)  // exactly one cinema slot — no bare duplicate
+    }
   }
 
   it should "keep a lone bare-Cinema slot that has no per-title sibling (dormant legacy row)" in {
@@ -267,13 +294,17 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     // duplicate, so it survives decode untouched (re-keyed on its next scrape).
     val record = MovieRecord(data = Map[Source, SourceData](Helios -> SourceData(title = Some("Legacy"))))
     val back = StoredMovieDto.toDomain(roundTrip(StoredMovieDto.fromDomain("legacy|2026", record, Instant.EPOCH)), titleNormalizer)
-    back.record.data.keySet shouldBe Set(Helios)
+    thePoint {
+      back.record.data.keySet shouldBe Set(Helios)
+    }
   }
 
   it should "round-trip the tmdbNoMatch conclusion marker when set" in {
     val record = MovieRecord(imdbId = Some(ImdbId("tt0000004")), tmdbAttempt = Some(models.TmdbAttempt.Legacy))
     val back = StoredMovieDto.toDomain(roundTrip(StoredMovieDto.fromDomain("conc|2025", record, Instant.EPOCH)), titleNormalizer)
-    back.record.tmdbNoMatch shouldBe true
+    thePoint {
+      back.record.tmdbNoMatch shouldBe true
+    }
   }
 
   // `detailPending` held a film out of the old TMDB stage until its venue page landed; the identity
@@ -283,7 +314,9 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val raw = encoded("legacy|2025", record)
     raw.put("detailPending", org.bson.BsonBoolean.TRUE)
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
-    back.record shouldBe record
+    thePoint {
+      back.record shouldBe record
+    }
   }
 
   it should "read a legacy tmdbNoMatch flag as a no-match attempt on unknown inputs, which the next look retries" in {
@@ -298,8 +331,10 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     codec.encode(new BsonDocumentWriter(again), StoredMovieDto.fromDomain("legacy|2025", back.record, Instant.EPOCH), EncoderContext.builder().build())
     // The DTO codec writes an absent Option as `null`, which decodes as None again;
     // what matters is that no `true` ever goes back out.
-    Option(again.get("tmdbNoMatch")).forall(_.isNull) shouldBe true
-    again.get("tmdbAttempt").isDocument shouldBe true
+    thePoint {
+      Option(again.get("tmdbNoMatch")).forall(_.isNull) shouldBe true
+      again.get("tmdbAttempt").isDocument shouldBe true
+    }
   }
 
   it should "default tmdbNoMatch to false on a legacy document that lacks it" in {
@@ -307,7 +342,9 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val raw = encoded("legacy|2025", record)
     raw.remove("tmdbNoMatch")  // a document written before the field existed
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
-    back.record.tmdbNoMatch shouldBe false
+    thePoint {
+      back.record.tmdbNoMatch shouldBe false
+    }
   }
 
   it should "round-trip retainedSynopses (kept after a cinema's slot was pruned)" in {
@@ -316,7 +353,9 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
       retainedSynopses = Map[Source, String](Multikino -> "long retained blurb", Helios -> "short")
     )
     val back = StoredMovieDto.toDomain(roundTrip(StoredMovieDto.fromDomain("ret|2025", record, Instant.EPOCH)), titleNormalizer)
-    back.record.retainedSynopses shouldBe Map[Source, String](Multikino -> "long retained blurb", Helios -> "short")
+    thePoint {
+      back.record.retainedSynopses shouldBe Map[Source, String](Multikino -> "long retained blurb", Helios -> "short")
+    }
   }
 
   it should "decode a legacy document with no retainedSynopses field to an empty map" in {
@@ -324,7 +363,9 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val raw = encoded("legret|2025", record)
     raw.remove("retainedSynopses")  // a document written before the field existed
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
-    back.record.retainedSynopses shouldBe Map.empty
+    thePoint {
+      back.record.retainedSynopses shouldBe Map.empty
+    }
   }
 
   it should "decode a migrated document whose embedded sourceData was retired to an empty map" in {
@@ -340,8 +381,10 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     raw.remove("sourceData")  // exactly what the slot migration leaves behind
 
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
-    back.record.data   shouldBe Map.empty
-    back.record.imdbId shouldBe Some("tt0000099")
+    thePoint {
+      back.record.data   shouldBe Map.empty
+      back.record.imdbId shouldBe Some("tt0000099")
+    }
   }
 
   it should "drop a retainedSynopses key for an unknown (legacy) Source displayName on decode" in {
@@ -352,7 +395,9 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val raw = encoded("retunk|2025", record)
     raw.getDocument("retainedSynopses").put("DeprecatedCinema", new org.bson.BsonString("orphan"))
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
-    back.record.retainedSynopses shouldBe Map[Source, String](Multikino -> "kept")
+    thePoint {
+      back.record.retainedSynopses shouldBe Map[Source, String](Multikino -> "kept")
+    }
   }
 
   // ── Derived title/year (no longer stored) ─────────────────────────────────
@@ -365,14 +410,18 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
       Tmdb      -> SourceData(title = Some("Drzewo magii"))   // canonical casing
     ))
     val back = StoredMovieDto.toDomain(roundTrip(StoredMovieDto.fromDomain(id, record, Instant.EPOCH)), titleNormalizer)
-    back.title shouldBe "Drzewo magii"
-    back.year  shouldBe Some(2026)
+    thePoint {
+      back.title shouldBe "Drzewo magii"
+      back.year  shouldBe Some(2026)
+    }
   }
 
   it should "recover year=None from an _id with an empty year suffix" in {
     val id = s"${titleNormalizer.sanitize("Some Event")}|"
     val record = MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Some Event"))))
-    StoredMovieDto.toDomain(roundTrip(StoredMovieDto.fromDomain(id, record, Instant.EPOCH)), titleNormalizer).year shouldBe None
+    thePoint {
+      StoredMovieDto.toDomain(roundTrip(StoredMovieDto.fromDomain(id, record, Instant.EPOCH)), titleNormalizer).year shouldBe None
+    }
   }
 
   it should "derive a title that sanitizes back to the _id prefix (no re-keying churn)" in {
@@ -384,8 +433,10 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
       Helios    -> SourceData(title = Some("TOP GUN MAVERICK"))
     ))
     val back = StoredMovieDto.toDomain(roundTrip(StoredMovieDto.fromDomain(id, record, Instant.EPOCH)), titleNormalizer)
-    back.title                           shouldBe "Top Gun: Maverick"  // ladder picks punct+mixed-case
-    titleNormalizer.sanitize(back.title) shouldBe id.split('|').head
+    thePoint {
+      back.title                           shouldBe "Top Gun: Maverick"  // ladder picks punct+mixed-case
+      titleNormalizer.sanitize(back.title) shouldBe id.split('|').head
+    }
   }
 
   it should "ignore stale top-level title/year columns on a legacy document (back-compat decode)" in {
@@ -400,8 +451,10 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     raw.put("year",  new org.bson.BsonInt32(1999))
 
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
-    back.title shouldBe "Wonka"     // from sourceData, not the stale column
-    back.year  shouldBe Some(2023)  // from the _id, not the stale column
+    thePoint {
+      back.title shouldBe "Wonka"     // from sourceData, not the stale column
+      back.year  shouldBe Some(2023)  // from the _id, not the stale column
+    }
   }
 
   // The `_id` is the permanent FilmId and the lookup key is its own field (see FilmId):
@@ -416,8 +469,10 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     back.key(titleNormalizer)  shouldBe "zaproszenie|2022"
     // Retitled: same document id, a new key — the year now comes from the key.
     val retitled = StoredMovieDto.toDomain(roundTrip(dto.copy(key = Some("zaproszenie|2023"))), titleNormalizer)
-    retitled.id   shouldBe back.id
-    retitled.year shouldBe Some(2023)
+    thePoint {
+      retitled.id   shouldBe back.id
+      retitled.year shouldBe Some(2023)
+    }
   }
 
   it should "read a document written before keys were stored as keyed by its _id" in {
@@ -425,9 +480,11 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     codec.encode(new BsonDocumentWriter(raw), StoredMovieDto.fromDomain("legacykey|2021", MovieRecord(), Instant.EPOCH), EncoderContext.builder().build())
     raw.remove("key")
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
-    back.id   shouldBe FilmId("legacykey|2021")
-    back.year shouldBe Some(2021)
-    back.key(titleNormalizer) shouldBe "legacykey|2021"
+    thePoint {
+      back.id   shouldBe FilmId("legacykey|2021")
+      back.year shouldBe Some(2021)
+      back.key(titleNormalizer) shouldBe "legacykey|2021"
+    }
   }
   // The slot decode streams off the reader rather than building a BsonDocument first,
   // so every legacy wire shape a stored slot can carry is pinned here field by field.
@@ -452,6 +509,8 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
     val sparse = BsonDocument.parse("""{ "showtimes": null, "titleSearches": [ { "titleKey": "k", "rival": 0, "rivals": 2 } ] }""")
     val back = MovieCodecs.registry.get(classOf[SourceData]).decode(new BsonDocumentReader(sparse), DecoderContext.builder().build())
-    back shouldBe SourceData(titleSearches = Seq(TitleSearch("k", None, 2)))
+    thePoint {
+      back shouldBe SourceData(titleSearches = Seq(TitleSearch("k", None, 2)))
+    }
   }
 }

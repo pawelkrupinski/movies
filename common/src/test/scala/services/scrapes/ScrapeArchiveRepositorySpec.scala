@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.{Instant, LocalDateTime}
+import tools.ThePoint.thePoint
 
 /**
  * The archive's contract, exercised against the in-memory store. The rules that
@@ -36,13 +37,15 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(scraped(Multikino, Noon, Seq(film("Dune", showtimes = 3), film("Alien"))))
 
     val stored = repository.find(Multikino).value
-    stored.films.map(_.movie.title) should contain theSameElementsAs Seq("Dune", "Alien")
-    stored.lastSuccess.value.showtimeCount   shouldBe 4
-    stored.lastSuccess.value.listingComplete shouldBe true
-    stored.contentAt shouldBe Some(Noon)
-    stored.city      shouldBe Cinema.cityOf(Multikino)
-    stored.outcome   shouldBe ScrapeOutcome.Ok
-    stored.current   shouldBe true
+    thePoint {
+      stored.films.map(_.movie.title) should contain theSameElementsAs Seq("Dune", "Alien")
+      stored.lastSuccess.value.showtimeCount   shouldBe 4
+      stored.lastSuccess.value.listingComplete shouldBe true
+      stored.contentAt shouldBe Some(Noon)
+      stored.city      shouldBe Cinema.cityOf(Multikino)
+      stored.outcome   shouldBe ScrapeOutcome.Ok
+      stored.current   shouldBe true
+    }
   }
 
   it should "replace the previous listing rather than accumulate" in {
@@ -50,8 +53,10 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(scraped(Multikino, Morning, Seq(film("Dune"), film("Alien"))))
     repository.record(scraped(Multikino, Noon, Seq(film("Nosferatu"))))
 
-    repository.find(Multikino).value.films.map(_.movie.title) shouldBe Seq("Nosferatu")
-    repository.findAll() should have size 1
+    thePoint {
+      repository.find(Multikino).value.films.map(_.movie.title) shouldBe Seq("Nosferatu")
+      repository.findAll() should have size 1
+    }
   }
 
   // The whole point of the collection: whatever else happens, the last listing
@@ -62,12 +67,14 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(blank(Multikino, Noon))
 
     val stored = repository.find(Multikino).value
-    stored.films.map(_.movie.title) shouldBe Seq("Dune")
-    stored.contentAt                shouldBe Some(Morning)
-    stored.outcome                  shouldBe ScrapeOutcome.Empty
-    stored.lastBarren.value.at      shouldBe Noon
-    stored.lastBarren.value.error   shouldBe None
-    stored.current                  shouldBe false
+    thePoint {
+      stored.films.map(_.movie.title) shouldBe Seq("Dune")
+      stored.contentAt                shouldBe Some(Morning)
+      stored.outcome                  shouldBe ScrapeOutcome.Empty
+      stored.lastBarren.value.at      shouldBe Noon
+      stored.lastBarren.value.error   shouldBe None
+      stored.current                  shouldBe false
+    }
   }
 
   it should "keep the last successful listing when a later scrape throws" in {
@@ -76,9 +83,11 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(threw(Multikino, Noon, "503 from multikino.pl"))
 
     val stored = repository.find(Multikino).value
-    stored.films.map(_.movie.title) shouldBe Seq("Dune")
-    stored.outcome                  shouldBe ScrapeOutcome.Failed
-    stored.lastBarren.value.error   shouldBe Some("503 from multikino.pl")
+    thePoint {
+      stored.films.map(_.movie.title) shouldBe Seq("Dune")
+      stored.outcome                  shouldBe ScrapeOutcome.Failed
+      stored.lastBarren.value.error   shouldBe Some("503 from multikino.pl")
+    }
   }
 
   it should "let the newest barren attempt supersede an older one" in {
@@ -88,9 +97,11 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(threw(Multikino, Evening, "connection reset"))
 
     val stored = repository.find(Multikino).value
-    stored.lastBarren.value.at      shouldBe Evening
-    stored.lastBarren.value.outcome shouldBe ScrapeOutcome.Failed
-    stored.films.map(_.movie.title) shouldBe Seq("Dune")
+    thePoint {
+      stored.lastBarren.value.at      shouldBe Evening
+      stored.lastBarren.value.outcome shouldBe ScrapeOutcome.Failed
+      stored.films.map(_.movie.title) shouldBe Seq("Dune")
+    }
   }
 
   // How long a cinema has been failing is what separates a blip from a venue that
@@ -104,8 +115,10 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(threw(Multikino, Evening, "HTTP 404 for GET https://x/"))
 
     val stored = repository.find(Multikino).value
-    stored.lastBarren.value.at           shouldBe Evening   // the newest attempt is what is stored
-    stored.lastBarren.value.runStartedAt shouldBe Morning   // …and it has been failing since morning
+    thePoint {
+      stored.lastBarren.value.at           shouldBe Evening   // the newest attempt is what is stored
+      stored.lastBarren.value.runStartedAt shouldBe Morning   // …and it has been failing since morning
+    }
   }
 
   // How many separate scrape RUNS in a row have failed — what the gone-venue page
@@ -116,7 +129,9 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(threw(Multikino, Noon,    "HTTP 404 for GET https://x/"))
     repository.record(threw(Multikino, Evening, "HTTP 404 for GET https://x/"))
 
-    repository.find(Multikino).value.lastBarren.value.failedRuns shouldBe Some(3)
+    thePoint {
+      repository.find(Multikino).value.lastBarren.value.failedRuns shouldBe Some(3)
+    }
   }
 
   // The reaper re-runs a failed venue on its next ticks, a minute apart
@@ -129,7 +144,9 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(threw(Multikino, Morning.plusSeconds(120), "HTTP 404 for GET https://x/"))
     repository.find(Multikino).value.lastBarren.value.failedRuns shouldBe Some(1)
     repository.record(threw(Multikino, Noon, "HTTP 404 for GET https://x/"))
-    repository.find(Multikino).value.lastBarren.value.failedRuns shouldBe Some(2)
+    thePoint {
+      repository.find(Multikino).value.lastBarren.value.failedRuns shouldBe Some(2)
+    }
   }
 
   it should "restart the failed-run count after a run that fetched cleanly but came back empty" in {
@@ -138,7 +155,9 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(blank(Multikino, Noon))
     repository.record(threw(Multikino, Evening, "HTTP 404 for GET https://x/"))
 
-    repository.find(Multikino).value.lastBarren.value.failedRuns shouldBe Some(1)
+    thePoint {
+      repository.find(Multikino).value.lastBarren.value.failedRuns shouldBe Some(1)
+    }
   }
 
   // A marker written before the count existed cannot say how many runs it spans,
@@ -147,7 +166,9 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
   it should "leave a run that began before failed runs were counted uncounted" in {
     val legacy = BarrenAttempt(Morning, ScrapeOutcome.Failed, Some("HTTP 404"), since = Some(Morning), failedRuns = None)
     val next   = BarrenAttempt(Noon, ScrapeOutcome.Failed, Some("HTTP 404"))
-    BarrenAttempt.continuing(Some(legacy), next).failedRuns shouldBe None
+    thePoint {
+      BarrenAttempt.continuing(Some(legacy), next).failedRuns shouldBe None
+    }
   }
 
   // A venue closed for the season says so on its own page; the census must be able to tell that
@@ -161,13 +182,17 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = true))
 
     repository.record(threw(Multikino, Evening, "parse error"))
-    repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = false))
+    thePoint {
+      repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = false))
+    }
   }
 
   it should "never stamp a failed attempt as no schedule listed, whatever the scraper claimed" in {
     val repository = new InMemoryScrapeArchiveRepository
     repository.record(threw(Multikino, Noon, "boom").copy(emptyListing = EmptyListing.NoScheduleListed))
-    repository.find(Multikino).value.lastBarren.value.noScheduleListed shouldBe false
+    thePoint {
+      repository.find(Multikino).value.lastBarren.value.noScheduleListed shouldBe false
+    }
   }
 
   // The archives that watch scrapes go by re-file each attempt into the real one; dropping the
@@ -176,7 +201,9 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     val underlying = new InMemoryScrapeArchiveRepository
     val forwarding = new ForwardingScrapeArchive(underlying) {}
     forwarding.record(blank(Multikino, Noon).copy(emptyListing = EmptyListing.NoScheduleListed))
-    forwarding.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(None, noScheduleListed = true))
+    thePoint {
+      forwarding.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(None, noScheduleListed = true))
+    }
   }
 
   it should "start a new run after a success, not resume the old one" in {
@@ -185,7 +212,9 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(scraped(Multikino, Noon, Seq(film("Dune"))))
     repository.record(threw(Multikino, Evening, "HTTP 404 for GET https://x/"))
 
-    repository.find(Multikino).value.lastBarren.value.runStartedAt shouldBe Evening
+    thePoint {
+      repository.find(Multikino).value.lastBarren.value.runStartedAt shouldBe Evening
+    }
   }
 
   it should "clear the barren marker once the cinema scrapes successfully again" in {
@@ -195,10 +224,12 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(scraped(Multikino, Evening, Seq(film("Anora"))))
 
     val stored = repository.find(Multikino).value
-    stored.lastBarren               shouldBe None
-    stored.outcome                  shouldBe ScrapeOutcome.Ok
-    stored.current                  shouldBe true
-    stored.films.map(_.movie.title) shouldBe Seq("Anora")
+    thePoint {
+      stored.lastBarren               shouldBe None
+      stored.outcome                  shouldBe ScrapeOutcome.Ok
+      stored.current                  shouldBe true
+      stored.films.map(_.movie.title) shouldBe Seq("Anora")
+    }
   }
 
   // An attempt that predates the stored listing says nothing about it — letting
@@ -209,8 +240,10 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(blank(Multikino, Morning))
 
     val stored = repository.find(Multikino).value
-    stored.lastBarren shouldBe None
-    stored.current    shouldBe true
+    thePoint {
+      stored.lastBarren shouldBe None
+      stored.current    shouldBe true
+    }
   }
 
   it should "record a cinema that has only ever failed, with no listing" in {
@@ -218,10 +251,12 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(threw(Multikino, Noon, "DNS failure"))
 
     val stored = repository.find(Multikino).value
-    stored.lastSuccess shouldBe None
-    stored.films       shouldBe empty
-    stored.outcome     shouldBe ScrapeOutcome.Failed
-    stored.contentAt   shouldBe None
+    thePoint {
+      stored.lastSuccess shouldBe None
+      stored.films       shouldBe empty
+      stored.outcome     shouldBe ScrapeOutcome.Failed
+      stored.contentAt   shouldBe None
+    }
   }
 
   it should "keep one row per cinema" in {
@@ -229,31 +264,39 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
     repository.record(scraped(Multikino, Noon, Seq(film("Dune"))))
     repository.record(scraped(KinoMuza, Noon, Seq(film("Alien"))))
 
-    repository.findAll().map(_.cinema) should contain theSameElementsAs Seq(Multikino, KinoMuza)
+    thePoint {
+      repository.findAll().map(_.cinema) should contain theSameElementsAs Seq(Multikino, KinoMuza)
+    }
   }
 
   it should "carry the partial-listing flag through, so a replay can tell" in {
     val repository = new InMemoryScrapeArchiveRepository
     repository.record(scraped(Multikino, Noon, Seq(film("Dune")), complete = false))
 
-    repository.find(Multikino).value.lastSuccess.value.listingComplete shouldBe false
+    thePoint {
+      repository.find(Multikino).value.lastSuccess.value.listingComplete shouldBe false
+    }
   }
 
   "ScrapeAttempt" should "classify itself by what it carries" in {
-    scraped(Multikino, Noon, Seq(film("Dune"))).outcome shouldBe ScrapeOutcome.Ok
-    blank(Multikino, Noon).outcome                      shouldBe ScrapeOutcome.Empty
-    threw(Multikino, Noon, "boom").outcome              shouldBe ScrapeOutcome.Failed
-    // A failure that still returned partial films is a failure — the listing is
-    // not trustworthy as the cinema's full repertoire.
-    scraped(Multikino, Noon, Seq(film("Dune"))).copy(error = Some("boom")).outcome shouldBe ScrapeOutcome.Failed
+    thePoint {
+      scraped(Multikino, Noon, Seq(film("Dune"))).outcome shouldBe ScrapeOutcome.Ok
+      blank(Multikino, Noon).outcome                      shouldBe ScrapeOutcome.Empty
+      threw(Multikino, Noon, "boom").outcome              shouldBe ScrapeOutcome.Failed
+      // A failure that still returned partial films is a failure — the listing is
+      // not trustworthy as the cinema's full repertoire.
+      scraped(Multikino, Noon, Seq(film("Dune"))).copy(error = Some("boom")).outcome shouldBe ScrapeOutcome.Failed
+    }
   }
 
   "the no-op archive" should "accept writes and stay empty" in {
     ScrapeArchiveRepository.empty.record(scraped(Multikino, Noon, Seq(film("Dune"))))
 
-    ScrapeArchiveRepository.empty.enabled         shouldBe false
-    ScrapeArchiveRepository.empty.find(Multikino) shouldBe None
-    ScrapeArchiveRepository.empty.findAll()       shouldBe empty
+    thePoint {
+      ScrapeArchiveRepository.empty.enabled         shouldBe false
+      ScrapeArchiveRepository.empty.find(Multikino) shouldBe None
+      ScrapeArchiveRepository.empty.findAll()       shouldBe empty
+    }
   }
 
   private implicit class OptionValue[A](option: Option[A]) {

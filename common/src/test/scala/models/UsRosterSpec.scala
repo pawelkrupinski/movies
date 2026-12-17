@@ -3,6 +3,7 @@ package models
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 /**
  * The US roster after the move from 75 km metros to Poland's shape: a major city
@@ -22,15 +23,19 @@ class UsRosterSpec extends AnyFlatSpec with Matchers with OptionValues {
   private def state(label: String): CityGroup = CityPickerGroups.usStates.find(_.label == label).value
 
   "The US roster" should "be one city per town or cluster page, grouped by the 55 states and territories" in {
-    City.usCities should have size 1995
-    CityPickerGroups.usStates should have size 55
+    thePoint {
+      City.usCities should have size 1995
+      CityPickerGroups.usStates should have size 55
+    }
   }
 
   it should "hold every venue exactly once — a re-cut, not a re-harvest" in {
     val venues = City.usCities.flatMap(_.cinemas)
-    venues should have size 4999
-    venues.distinct should have size 4999
-    venues.toSet shouldBe UsRoster.byDisplayName.values.toSet
+    thePoint {
+      venues should have size 4999
+      venues.distinct should have size 4999
+      venues.toSet shouldBe UsRoster.byDisplayName.values.toSet
+    }
   }
 
   // Flicks' only feed for the Pickwick in Syracuse IN is Park Ridge IL's Veezi site (216/216
@@ -38,63 +43,79 @@ class UsRosterSpec extends AnyFlatSpec with Matchers with OptionValues {
   // Pickwick programme in South Bend. Park Ridge itself stays.
   it should "leave out a venue whose only feed is another venue's programme" in {
     val names = City.usCities.flatMap(_.cinemaDisplayNames).toSet
-    names should not contain "Pickwick Theatre Syracuse"
-    names should contain ("Pickwick Theatre Park Ridge")
+    thePoint {
+      names should not contain "Pickwick Theatre Syracuse"
+      names should contain ("Pickwick Theatre Park Ridge")
+    }
   }
 
   "A major city" should "list only the venues inside it" in {
     val la = page("los-angeles")
-    la.labels.nominative shouldBe "Los Angeles"
-    la.cinemaDisplayNames should contain ("Chinese Theatre Hollywood")       // Hollywood is Los Angeles
-    la.cinemaDisplayNames should not contain "Academy Cinemas Pasadena"      // once on the 133-venue metro
-    pageOf("Academy Cinemas Pasadena").slug shouldBe CitySlug("pasadena-california")
-    la.lat shouldBe 34.05 +- 0.01                                            // its own centre, not the metro's
-    la.zoneId.getId shouldBe "America/Los_Angeles"
+    thePoint {
+      la.labels.nominative shouldBe "Los Angeles"
+      la.cinemaDisplayNames should contain ("Chinese Theatre Hollywood")       // Hollywood is Los Angeles
+      la.cinemaDisplayNames should not contain "Academy Cinemas Pasadena"      // once on the 133-venue metro
+      pageOf("Academy Cinemas Pasadena").slug shouldBe CitySlug("pasadena-california")
+      la.lat shouldBe 34.05 +- 0.01                                            // its own centre, not the metro's
+      la.zoneId.getId shouldBe "America/Los_Angeles"
+    }
   }
 
   it should "take its boroughs and neighbourhoods, whatever Flicks calls their town" in {
     val nyc = page("new-york")
-    nyc.cinemas should have size 67
-    nyc.cinemaDisplayNames should contain allOf ("Alamo Drafthouse Brooklyn", "Alamo Drafthouse Staten Island",
-                                                 "AMC Bay Terrace 6")      // Bayside, Queens
-    nyc.coveredPlaces should contain allOf ("New York", "Brooklyn")
+    thePoint {
+      nyc.cinemas should have size 67
+      nyc.cinemaDisplayNames should contain allOf ("Alamo Drafthouse Brooklyn", "Alamo Drafthouse Staten Island",
+                                                   "AMC Bay Terrace 6")      // Bayside, Queens
+      nyc.coveredPlaces should contain allOf ("New York", "Brooklyn")
+    }
   }
 
   "A cluster page" should "be named after its biggest town, and speak of it as an area" in {
     val cherryHill = page("cherry-hill")
-    cherryHill.labels.nominative shouldBe "Cherry Hill area"
-    cherryHill.locativePhrase shouldBe "in the Cherry Hill area"
-    cherryHill.coveredPlaces.take(3) shouldBe Seq("Cherry Hill area", "Cherry Hill", "Sewell")
+    thePoint {
+      cherryHill.labels.nominative shouldBe "Cherry Hill area"
+      cherryHill.locativePhrase shouldBe "in the Cherry Hill area"
+      cherryHill.coveredPlaces.take(3) shouldBe Seq("Cherry Hill area", "Cherry Hill", "Sewell")
+    }
   }
 
   it should "cross a state line where the towns do: one travel-shed, one page" in {
     // The Twin Cities' Wisconsin side was a metro of its own; Hudson's cinema is on
     // the Woodbury page with Minnesota's now, filed under Minnesota.
     val woodbury = pageOf("Hudson 12 Theatre")
-    woodbury.slug shouldBe CitySlug("woodbury")
-    woodbury.cinemaDisplayNames should contain ("Woodbury 10")
-    state("Minnesota").cities should contain (woodbury)
-    state("Wisconsin").cities should not contain woodbury
+    thePoint {
+      woodbury.slug shouldBe CitySlug("woodbury")
+      woodbury.cinemaDisplayNames should contain ("Woodbury 10")
+      state("Minnesota").cities should contain (woodbury)
+      state("Wisconsin").cities should not contain woodbury
+    }
   }
 
   "A one-town page" should "just name its town" in {
-    page("bend").labels.nominative shouldBe "Bend"
-    page("bend").locativePhrase shouldBe "in Bend"
+    thePoint {
+      page("bend").labels.nominative shouldBe "Bend"
+      page("bend").locativePhrase shouldBe "in Bend"
+    }
   }
 
   "Two towns a mountain range apart" should "be two pages, as the distance rule has them" in {
     // Bishop and Mammoth Lakes, 59 km apart on US-395, were one "Eastern Sierra"
     // metro kept out of Fresno by hand. At 30 km neither reaches the other.
-    pageOf("Bishop Twin Theatre").slug shouldBe CitySlug("bishop")
-    pageOf("Minaret Cinema is D'Place").slug shouldBe CitySlug("mammoth-lakes")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("eastern-sierra")).value shouldBe CitySlug("bishop")
+    thePoint {
+      pageOf("Bishop Twin Theatre").slug shouldBe CitySlug("bishop")
+      pageOf("Minaret Cinema is D'Place").slug shouldBe CitySlug("mammoth-lakes")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("eastern-sierra")).value shouldBe CitySlug("bishop")
+    }
   }
 
   "A venue whose coordinates were wrong" should "be on the page of the town its address names" in {
     // 50220 is Perry, Iowa — a flipped longitude sign once had it in Mongolia.
-    pageOf("Grand Theatre Perry").slug shouldBe CitySlug("perry")
-    // 56256 is Madison, MINNESOTA, harvested at Madison, Wisconsin's coordinates.
-    pageOf("Grand Theater Madison").labels.nominative shouldBe "Canby area"
+    thePoint {
+      pageOf("Grand Theatre Perry").slug shouldBe CitySlug("perry")
+      // 56256 is Madison, MINNESOTA, harvested at Madison, Wisconsin's coordinates.
+      pageOf("Grand Theater Madison").labels.nominative shouldBe "Canby area"
+    }
   }
 
   "A state" should "be a grouping over its pages, not a city" in {
@@ -106,81 +127,101 @@ class UsRosterSpec extends AnyFlatSpec with Matchers with OptionValues {
     // Alphabetical — a heading you OPEN is a list you scan for a name you already know.
     val names = california.cities.map(_.labels.nominative)
     val collator = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("en-US"))
-    names shouldBe names.sortWith((a, b) => collator.compare(a, b) < 0)
+    thePoint {
+      names shouldBe names.sortWith((a, b) => collator.compare(a, b) < 0)
+    }
   }
 
   it should "come in state order — the apps' picker and catalog seed read it top to bottom" in {
     val states = CityPickerGroups.usStates.map(_.slug)
-    states shouldBe states.sorted
-    CityPickerGroups.usStates.head.label shouldBe "Alabama"
+    thePoint {
+      states shouldBe states.sorted
+      CityPickerGroups.usStates.head.label shouldBe "Alabama"
+    }
   }
 
   it should "partition the country's cities, with none dropped or shared" in {
-    CityPickerGroups.usStates.flatMap(_.cities) should contain theSameElementsAs City.usCities
-    CityPickerGroups.usStates.flatMap(_.cities).distinct should have size City.usCities.size
+    thePoint {
+      CityPickerGroups.usStates.flatMap(_.cities) should contain theSameElementsAs City.usCities
+      CityPickerGroups.usStates.flatMap(_.cities).distinct should have size City.usCities.size
+    }
   }
 
   "A page" should "keep its OWN clock, not its state's predominant one" in {
-    page("knoxville").zoneId.getId shouldBe "America/New_York"    // Tennessee is Central
-    page("el-paso").zoneId.getId shouldBe "America/Denver"        // Texas is Central
-    page("pensacola").zoneId.getId shouldBe "America/Chicago"     // Florida is Eastern
-    page("coeur-d-alene").zoneId.getId shouldBe "America/Los_Angeles" // Idaho is Mountain
-    page("scottsbluff").zoneId.getId shouldBe "America/Denver"    // Nebraska is Central
-    page("nashville").zoneId.getId shouldBe "America/Chicago"
+    thePoint {
+      page("knoxville").zoneId.getId shouldBe "America/New_York"    // Tennessee is Central
+      page("el-paso").zoneId.getId shouldBe "America/Denver"        // Texas is Central
+      page("pensacola").zoneId.getId shouldBe "America/Chicago"     // Florida is Eastern
+      page("coeur-d-alene").zoneId.getId shouldBe "America/Los_Angeles" // Idaho is Mountain
+      page("scottsbluff").zoneId.getId shouldBe "America/Denver"    // Nebraska is Central
+      page("nashville").zoneId.getId shouldBe "America/Chicago"
+    }
   }
 
   it should "give a venue across a zone line from the rest of its page its own" in {
     // Campbellsville (Taylor County) keeps Eastern; the rest of its page, Russell
     // Springs among it, keeps Central.
     val green = venue("Green River Cinema Campbellsville")
-    pageOf("Green River Cinema Campbellsville").zoneId.getId shouldBe "America/Chicago"
-    UsRoster.venueZones.get(green).value.getId shouldBe "America/New_York"
-    UsRoster.venueZones.get(venue("Key Twin Russell Springs")) shouldBe None
+    thePoint {
+      pageOf("Green River Cinema Campbellsville").zoneId.getId shouldBe "America/Chicago"
+      UsRoster.venueZones.get(green).value.getId shouldBe "America/New_York"
+      UsRoster.venueZones.get(venue("Key Twin Russell Springs")) shouldBe None
+    }
   }
 
   "US slugs" should "keep the bare name for the town a page had it for" in {
     // /springfield/ was Springfield, Illinois; Springfield, Missouri is bigger, and
     // is the one qualified, because the URL is published.
-    pageOf("Moxie Cinema Springfield 2").slug shouldBe CitySlug("springfield-missouri")
-    page("springfield").asInstanceOf[RosterPage].region shouldBe "Illinois"
+    thePoint {
+      pageOf("Moxie Cinema Springfield 2").slug shouldBe CitySlug("springfield-missouri")
+      page("springfield").asInstanceOf[RosterPage].region shouldBe "Illinois"
+    }
   }
 
   it should "be the US's own, whatever another country calls a town" in {
     // Each country owns its slugs: these were qualified while the UK, Germany and
     // Spain held the names in one global namespace, and those URLs now 301 here.
-    pageOf("Alabama Theatre Birmingham").slug shouldBe CitySlug("birmingham")
-    pageOf("Marquee Highland Glasgow 8").slug shouldBe CitySlug("glasgow")
-    pageOf("Roxy Potsdam 5").slug shouldBe CitySlug("potsdam")
-    pageOf("Stuttgart Twin Cinema").slug shouldBe CitySlug("stuttgart")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("glasgow-kentucky")).value shouldBe CitySlug("glasgow")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("potsdam-new-york")).value shouldBe CitySlug("potsdam")
-    page("toledo").country shouldBe Country.UnitedStates
-    page("laredo").country shouldBe Country.UnitedStates
+    thePoint {
+      pageOf("Alabama Theatre Birmingham").slug shouldBe CitySlug("birmingham")
+      pageOf("Marquee Highland Glasgow 8").slug shouldBe CitySlug("glasgow")
+      pageOf("Roxy Potsdam 5").slug shouldBe CitySlug("potsdam")
+      pageOf("Stuttgart Twin Cinema").slug shouldBe CitySlug("stuttgart")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("glasgow-kentucky")).value shouldBe CitySlug("glasgow")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("potsdam-new-york")).value shouldBe CitySlug("potsdam")
+      page("toledo").country shouldBe Country.UnitedStates
+      page("laredo").country shouldBe Country.UnitedStates
+    }
   }
 
   "A metro that is no longer a page" should "redirect to the page holding the town it was named after" in {
     // The halves of a travel-shed the state line used to split go to the city itself.
-    Country.UnitedStates.renamedSlugs.get(CitySlug("philadelphia-new-jersey")).value shouldBe CitySlug("philadelphia")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("cincinnati-kentucky")).value shouldBe CitySlug("cincinnati")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("new-york-new-jersey")).value shouldBe CitySlug("new-york")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("minneapolis-st-paul-wisconsin")).value shouldBe CitySlug("minneapolis")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("san-francisco-bay-area")).value shouldBe CitySlug("san-francisco")
-    // Its town is on a cluster named after another: the cluster.
-    Country.UnitedStates.renamedSlugs.get(CitySlug("portland-maine")).value shouldBe CitySlug("westbrook")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("madison-minnesota")).value shouldBe CitySlug("canby")
+    thePoint {
+      Country.UnitedStates.renamedSlugs.get(CitySlug("philadelphia-new-jersey")).value shouldBe CitySlug("philadelphia")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("cincinnati-kentucky")).value shouldBe CitySlug("cincinnati")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("new-york-new-jersey")).value shouldBe CitySlug("new-york")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("minneapolis-st-paul-wisconsin")).value shouldBe CitySlug("minneapolis")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("san-francisco-bay-area")).value shouldBe CitySlug("san-francisco")
+      // Its town is on a cluster named after another: the cluster.
+      Country.UnitedStates.renamedSlugs.get(CitySlug("portland-maine")).value shouldBe CitySlug("westbrook")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("madison-minnesota")).value shouldBe CitySlug("canby")
+    }
   }
 
   it should "fall back to the page holding most of its venues when no town has its name" in {
-    Country.UnitedStates.renamedSlugs.get(CitySlug("inland-empire")).value shouldBe CitySlug("chino")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("hampton-roads")).value shouldBe CitySlug("norfolk-virginia")
-    Country.UnitedStates.renamedSlugs.get(CitySlug("alaska")).value shouldBe CitySlug("anchorage")
+    thePoint {
+      Country.UnitedStates.renamedSlugs.get(CitySlug("inland-empire")).value shouldBe CitySlug("chino")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("hampton-roads")).value shouldBe CitySlug("norfolk-virginia")
+      Country.UnitedStates.renamedSlugs.get(CitySlug("alaska")).value shouldBe CitySlug("anchorage")
+    }
   }
 
   it should "send the Alabama metro's and page's old slug to the bare page" in {
     // The Alabama metro was /birmingham-alabama/, and so was the Birmingham page
     // while the UK held /birmingham/.
-    Country.UnitedStates.renamedSlugs.get(CitySlug("birmingham-alabama")).value shouldBe CitySlug("birmingham")
-    page("birmingham").labels.nominative shouldBe "Birmingham"
+    thePoint {
+      Country.UnitedStates.renamedSlugs.get(CitySlug("birmingham-alabama")).value shouldBe CitySlug("birmingham")
+      page("birmingham").labels.nominative shouldBe "Birmingham"
+    }
   }
 
   "Every US slug ever published" should "still answer, at a US page" in {
@@ -257,13 +298,15 @@ class UsRosterSpec extends AnyFlatSpec with Matchers with OptionValues {
       "wytheville", "yakima", "yellowstone-gateway", "yuma", "alaska", "hawaii", "san-francisco", "perry",
       "newport-news", "jefferson", "osage",
     )
-    published should have size 475
-    published.foreach(slug => withClue(s"$slug: ")(Country.UnitedStates.resolve(CitySlug(slug)) should not be None))
-    // The metros that are still a page under their own slug — among them three
-    // retired since (`/perry/`, `/newport-news/`, `/san-francisco/`), whose towns
-    // are pages again; three that were state-qualified pages (`/birmingham-alabama/`…)
-    // are the bare page's 301 now.
-    published.map(CitySlug(_)).count(Country.UnitedStates.bySlug.contains) shouldBe 326
+    thePoint {
+      published should have size 475
+      published.foreach(slug => withClue(s"$slug: ")(Country.UnitedStates.resolve(CitySlug(slug)) should not be None))
+      // The metros that are still a page under their own slug — among them three
+      // retired since (`/perry/`, `/newport-news/`, `/san-francisco/`), whose towns
+      // are pages again; three that were state-qualified pages (`/birmingham-alabama/`…)
+      // are the bare page's 301 now.
+      published.map(CitySlug(_)).count(Country.UnitedStates.bySlug.contains) shouldBe 326
+    }
   }
 
   "Every retired slug" should "be retired, and name a successor that exists" in {
@@ -271,10 +314,12 @@ class UsRosterSpec extends AnyFlatSpec with Matchers with OptionValues {
     // most: the redirect 404s and the rows projected under the old slug are
     // read by nobody, so the city serves a near-empty page for a whole scrape
     // cadence and nothing says why.
-    Country.UnitedStates.renamedSlugs.foreach { case (former, successor) =>
-      withClue(s"$former → $successor: ") {
-        Country.UnitedStates.bySlug.get(former) shouldBe None
-        Country.UnitedStates.bySlug.get(successor) should not be None
+    thePoint {
+      Country.UnitedStates.renamedSlugs.foreach { case (former, successor) =>
+        withClue(s"$former → $successor: ") {
+          Country.UnitedStates.bySlug.get(former) shouldBe None
+          Country.UnitedStates.bySlug.get(successor) should not be None
+        }
       }
     }
   }
@@ -282,11 +327,13 @@ class UsRosterSpec extends AnyFlatSpec with Matchers with OptionValues {
   "The generated US roster tables" should "be the resources UsRosterData reads, page for page and cinema for cinema" in {
     val pageRows = GeneratedTable.rows("generated/us-roster/pages.tsv")
     val cinemaRows = GeneratedTable.rows("generated/us-roster/cinemas.tsv")
-    UsRosterData.pages.map(_._1) shouldBe pageRows.map(_(0))
-    UsRosterData.pages.flatMap(page => page._10.map(page._1 -> _._3)) shouldBe cinemaRows.map(row => row(0) -> row(3))
-    UsRosterData.pages.map(_._5) shouldBe pageRows.map(_(4).toDouble)
-    UsRosterData.retired should have size GeneratedTable.rows("generated/us-roster/retired.tsv").size.toLong
-    UsRosterData.seasonal should have size GeneratedTable.rows("generated/us-roster/seasonal.tsv").size.toLong
-    UsRosterData.venueZones should have size 4
+    thePoint {
+      UsRosterData.pages.map(_._1) shouldBe pageRows.map(_(0))
+      UsRosterData.pages.flatMap(page => page._10.map(page._1 -> _._3)) shouldBe cinemaRows.map(row => row(0) -> row(3))
+      UsRosterData.pages.map(_._5) shouldBe pageRows.map(_(4).toDouble)
+      UsRosterData.retired should have size GeneratedTable.rows("generated/us-roster/retired.tsv").size.toLong
+      UsRosterData.seasonal should have size GeneratedTable.rows("generated/us-roster/seasonal.tsv").size.toLong
+      UsRosterData.venueZones should have size 4
+    }
   }
 }

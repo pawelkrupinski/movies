@@ -2,6 +2,7 @@ package models
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 class StringPoolSpec extends AnyFlatSpec with Matchers {
 
@@ -13,25 +14,31 @@ class StringPoolSpec extends AnyFlatSpec with Matchers {
     (a eq b) shouldBe false                       // distinct instances, equal content
     val ca = pool.canonical(a)
     val cb = pool.canonical(b)
-    (ca eq cb) shouldBe true                       // interned to one shared object
-    ca shouldBe a                                  // content preserved
+    thePoint {
+      (ca eq cb) shouldBe true                       // interned to one shared object
+      ca shouldBe a                                  // content preserved
+    }
   }
 
   it should "keep distinct strings distinct" in {
     val one = pool.canonical("the first film's synopsis")
     val two = pool.canonical("a wholly different film's synopsis")
-    one should not be theSameInstanceAs(two)
-    one shouldBe "the first film's synopsis"
+    thePoint {
+      one should not be theSameInstanceAs(two)
+      one shouldBe "the first film's synopsis"
+    }
   }
 
   "canonicalAll" should "intern every element so equal list members share one instance" in {
     // Two films' cast lists that share a country/actor token — interned to one object each.
     val listA = pool.canonicalAll(Seq(new String("Poland"), new String("Cate Blanchett")))
     val listB = pool.canonicalAll(Seq(new String("Poland"), new String("Cate Blanchett")))
-    (listA(0) eq listB(0)) shouldBe true
-    (listA(1) eq listB(1)) shouldBe true
-    listA shouldBe Seq("Poland", "Cate Blanchett")   // order + content preserved
-    pool.canonicalAll(Seq.empty) shouldBe empty
+    thePoint {
+      (listA(0) eq listB(0)) shouldBe true
+      (listA(1) eq listB(1)) shouldBe true
+      listA shouldBe Seq("Poland", "Cate Blanchett")   // order + content preserved
+      pool.canonicalAll(Seq.empty) shouldBe empty
+    }
   }
 
   // The pool's bound fails SILENTLY -- past the cap it evicts, the next lookup of an
@@ -43,7 +50,9 @@ class StringPoolSpec extends AnyFlatSpec with Matchers {
   "the pool" should "report a growing occupancy as distinct strings are interned" in {
     val before = pool.heldEntries
     pool.canonical("a value interned once")
-    pool.heldEntries should be > before
+    thePoint {
+      pool.heldEntries should be > before
+    }
   }
 
   it should "not grow when the same value is interned again" in {
@@ -51,7 +60,9 @@ class StringPoolSpec extends AnyFlatSpec with Matchers {
     pool.canonical(repeated)
     val after = pool.heldEntries
     pool.canonical(repeated)
-    pool.heldEntries shouldBe after
+    thePoint {
+      pool.heldEntries shouldBe after
+    }
   }
 
   it should "start empty and count exactly what it was given" in {
@@ -60,28 +71,36 @@ class StringPoolSpec extends AnyFlatSpec with Matchers {
     pool.canonical(new String("one"))
     pool.canonical(new String("two"))
     pool.canonical(new String("one"))
-    pool.heldEntries shouldBe 2L
+    thePoint {
+      pool.heldEntries shouldBe 2L
+    }
   }
 
   it should "keep its interned instances to itself" in {
     val first  = new StringPool
     val second = new StringPool
     val a = first.canonical(new String("Poland"))
-    second.canonical(new String("Poland")) should not be theSameInstanceAs(a)
-    second.heldEntries shouldBe 1L
+    thePoint {
+      second.canonical(new String("Poland")) should not be theSameInstanceAs(a)
+      second.heldEntries shouldBe 1L
+    }
   }
 
   it should "evict nothing while the vocabulary fits" in {
     // A unit test's handful of strings is orders of magnitude below MaxEntries, so any
     // eviction here would mean the bound is not what it claims to be.
-    pool.evictions shouldBe 0L
+    thePoint {
+      pool.evictions shouldBe 0L
+    }
   }
 
   it should "report a hit ratio in range, counting a repeat as a hit" in {
     val v = "hit ratio probe"
     pool.canonical(v)
     pool.canonical(v)
-    pool.hitRate should (be >= 0.0 and be <= 1.0)
+    thePoint {
+      pool.hitRate should (be >= 0.0 and be <= 1.0)
+    }
   }
 
   "Two slots of one film" should "share their optional fields' wrappers, not only the text inside" in {
@@ -90,15 +109,17 @@ class StringPoolSpec extends AnyFlatSpec with Matchers {
     def slot = models.SourceData(title = Some(new String("Lalka")), posterUrl = Some(new String("https://p/lalka.jpg")),
                                  ageRating = Some(new String("15")), runtimeMinutes = Some(142), releaseYear = Some(2026))
     val (a, b) = (pool.slot(slot), pool.slot(slot))
-    a shouldBe b
-    assert(a.title eq b.title)
-    assert(a.posterUrl eq b.posterUrl)
-    assert(a.ageRating eq b.ageRating)
-    assert(a.runtimeMinutes eq b.runtimeMinutes)
-    assert(a.releaseYear eq b.releaseYear)
-    pool.canonical(Option.empty[String]) shouldBe None
-    StringPool.small(Some(-1)) shouldBe Some(-1)
-    StringPool.small(Some(100000)) shouldBe Some(100000)
+    thePoint {
+      a shouldBe b
+      assert(a.title eq b.title)
+      assert(a.posterUrl eq b.posterUrl)
+      assert(a.ageRating eq b.ageRating)
+      assert(a.runtimeMinutes eq b.runtimeMinutes)
+      assert(a.releaseYear eq b.releaseYear)
+      pool.canonical(Option.empty[String]) shouldBe None
+      StringPool.small(Some(-1)) shouldBe Some(-1)
+      StringPool.small(Some(100000)) shouldBe Some(100000)
+    }
   }
 
   // An aggregator links every venue's listing of a film to ONE film page: worker-us held 181k flicks.us
@@ -107,8 +128,10 @@ class StringPoolSpec extends AnyFlatSpec with Matchers {
     val pool = new StringPool
     def slot = models.SourceData(filmUrl = Some(new String("https://www.flicks.us/movie/verity/")))
     val (a, b) = (pool.slot(slot), pool.slot(slot))
-    assert(a.filmUrl eq b.filmUrl)
-    a.filmUrl shouldBe Some("https://www.flicks.us/movie/verity/")
+    thePoint {
+      assert(a.filmUrl eq b.filmUrl)
+      a.filmUrl shouldBe Some("https://www.flicks.us/movie/verity/")
+    }
   }
 
   // A film's cast is one list at every venue that shows it; each venue's slot held its own copy
@@ -117,8 +140,10 @@ class StringPoolSpec extends AnyFlatSpec with Matchers {
     val pool = new StringPool
     val a = pool.canonicalAll(List(new String("Zendaya"), new String("Tom Holland")))
     val b = pool.canonicalAll(List(new String("Zendaya"), new String("Tom Holland")))
-    a shouldBe b
-    (a eq b) shouldBe true
-    pool.canonicalAll(Nil) shouldBe empty
+    thePoint {
+      a shouldBe b
+      (a eq b) shouldBe true
+      pool.canonicalAll(Nil) shouldBe empty
+    }
   }
 }

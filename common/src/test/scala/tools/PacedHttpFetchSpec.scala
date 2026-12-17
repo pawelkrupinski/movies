@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.Instant
 import scala.collection.mutable
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
 
@@ -47,8 +48,10 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   "PacedHttpFetch, per process," should "not delay the first call to a paced host" in {
     val (_, paced, slept, _) = fixture()
-    paced.get(Paced) shouldBe "body"
-    slept shouldBe empty
+    thePoint {
+      paced.get(Paced) shouldBe "body"
+      slept shouldBe empty
+    }
   }
 
   it should "space successive calls to a paced host by the configured interval" in {
@@ -56,7 +59,9 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     paced.get(Paced)
     paced.get(Paced)
     paced.get(Paced)
-    slept shouldBe List(250L, 250L)   // calls 2 and 3 each wait a full interval
+    thePoint {
+      slept shouldBe List(250L, 250L)   // calls 2 and 3 each wait a full interval
+    }
   }
 
   it should "wait for a slot however far off it is, never turning the request back (no horizon)" in {
@@ -65,8 +70,10 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     // The clock never moves: every call queues behind the last, an hour of slots deep.
     val paced    = PacedHttpFetch.perProcess(delegate, _ => Some(10.minutes), new MutableClock(Instant.EPOCH),
       hostWait = HostWait.parked(ms => { slept += ms; () }))
-    (1 to 7).foreach(_ => paced.get(Paced) shouldBe "body")
-    slept.toList shouldBe (1 to 6).map(_ * 10.minutes.toMillis).toList
+    thePoint {
+      (1 to 7).foreach(_ => paced.get(Paced) shouldBe "body")
+      slept.toList shouldBe (1 to 6).map(_ * 10.minutes.toMillis).toList
+    }
   }
 
   it should "turn a slot past a deferring caller's horizon back, untaken, naming when to come" in {
@@ -76,16 +83,20 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
       hostWait = HostWait.deferredPast(2.seconds, ms => { slept += ms; () }))
     (1 to 3).foreach(_ => paced.get(Paced) shouldBe "body")     // slots at 0, +1 s, +2 s: within the horizon
     val back = intercept[CircuitOpenException](paced.get(Paced))
-    back.openForMs shouldBe 3000L
-    intercept[CircuitOpenException](paced.get(Paced)).openForMs shouldBe 3000L   // the refused slot was not taken
-    slept.toList shouldBe List(1000L, 2000L)
+    thePoint {
+      back.openForMs shouldBe 3000L
+      intercept[CircuitOpenException](paced.get(Paced)).openForMs shouldBe 3000L   // the refused slot was not taken
+      slept.toList shouldBe List(1000L, 2000L)
+    }
   }
 
   it should "pace across DIFFERENT paths on the same host" in {
     val (_, paced, slept, _) = fixture()
     paced.get(Paced)
     paced.get(Paced2)                 // same origin, different path
-    slept shouldBe List(250L)
+    thePoint {
+      slept shouldBe List(250L)
+    }
   }
 
   it should "not pace a host with no configured interval" in {
@@ -93,14 +104,18 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     paced.get(Unpaced)
     paced.get(Unpaced)
     paced.get(Unpaced)
-    slept shouldBe empty
+    thePoint {
+      slept shouldBe empty
+    }
   }
 
   it should "keep each host's queue independent" in {
     val (_, paced, slept, _) = fixture()
     paced.get(Paced)
     paced.get(Unpaced)                // must not park on filmstarts' slot
-    slept shouldBe empty
+    thePoint {
+      slept shouldBe empty
+    }
   }
 
   it should "not wait when the interval has already elapsed naturally" in {
@@ -108,20 +123,26 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     paced.get(Paced)
     clock.advanceMillis((400.millis).toMillis)         // slower than the pace all by itself
     paced.get(Paced)
-    slept shouldBe empty
+    thePoint {
+      slept shouldBe empty
+    }
   }
 
   it should "still deliver every request it paced" in {
     val (delegate, paced, _, _) = fixture()
     (1 to 5).foreach(_ => paced.get(Paced))
-    delegate.calls shouldBe 5         // pacing delays calls, never drops them
+    thePoint {
+      delegate.calls shouldBe 5         // pacing delays calls, never drops them
+    }
   }
 
   it should "pace getBytes as well as get" in {
     val (_, paced, slept, _) = fixture()
     paced.get(Paced)
     paced.getBytes(Paced)
-    slept shouldBe List(250L)
+    thePoint {
+      slept shouldBe List(250L)
+    }
   }
 
   it should "delegate getAsync unpaced, rather than blocking a pool thread" in {
@@ -129,10 +150,12 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     // a pool thread or collapse RealHttpFetch's real async path onto the common
     // pool. No production caller uses getAsync; the override logs if one does.
     val (delegate, paced, slept, _) = fixture()
-    paced.getAsync(Paced).join() shouldBe "body"
-    paced.getAsync(Paced).join() shouldBe "body"
-    slept shouldBe empty
-    delegate.calls shouldBe 2
+    thePoint {
+      paced.getAsync(Paced).join() shouldBe "body"
+      paced.getAsync(Paced).join() shouldBe "body"
+      slept shouldBe empty
+      delegate.calls shouldBe 2
+    }
   }
 
   it should "read the pace for a real paced host off the HostPolicies table" in {
@@ -143,22 +166,28 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     // tripped the breaker into a ~5min DE-wide blackout, on a ~20min cycle.
     // ~43 req/min sits under the ~45 req/min Filmstarts actually let through.
     // See the policy's comment.
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(Paced) shouldBe Some(1400.millis)
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(Unpaced) shouldBe None
+    thePoint {
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(Paced) shouldBe Some(1400.millis)
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(Unpaced) shouldBe None
+    }
   }
 
   it should "pace Flicks (UK) so its 843-venue fan-out stops drawing 429s" in {
     // 200ms (~5 req/s) serialises the UK sweep so the concurrent bursts that trip
     // Flicks' limiter (Retry-After: 300-600s) never form. Coupled to the UK
     // cadence; see the policy comment and WorkerScrapeCadenceConfigSpec.
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)("https://www.flicks.co.uk/cinema/sessions/x/2026-07-31/") shouldBe Some(200.millis)
+    thePoint {
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)("https://www.flicks.co.uk/cinema/sessions/x/2026-07-31/") shouldBe Some(200.millis)
+    }
   }
 
   it should "let KINOWO_FLICKS_PACE_MS retune the Flicks pace without a restart" in {
     val flicks = "https://www.flicks.co.uk/cinema/sessions/x/2026-07-31/"
     val env = Env.of("KINOWO_FLICKS_PACE_MS" -> "350")
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(flicks) shouldBe Some(350.millis)
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(flicks) shouldBe Some(200.millis)
+    thePoint {
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(flicks) shouldBe Some(350.millis)
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(flicks) shouldBe Some(200.millis)
+    }
   }
 
   // Policy rows match by host SUFFIX, and `flicks.co.uk` does not match
@@ -167,7 +196,9 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
   // (Retry-After 300-600s, whole venue-days lost), and the US corpus is ~6x the
   // UK's, so this is the one row the US sweep cannot ship without.
   it should "pace Flicks US on its own row rather than falling through unpaced" in {
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(FlicksUs) shouldBe Some(200.millis)
+    thePoint {
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(FlicksUs) shouldBe Some(200.millis)
+    }
   }
 
   // The markets are INDEPENDENT, and this is what says so: retuning one leaves
@@ -179,8 +210,10 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     usRetuned(FlicksUs) shouldBe Some(120.millis)
     usRetuned(FlicksUk) shouldBe Some(200.millis)
     val ukRetuned = PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of("KINOWO_FLICKS_PACE_MS" -> "350")).hostPace)
-    ukRetuned(FlicksUk) shouldBe Some(350.millis)
-    ukRetuned(FlicksUs) shouldBe Some(200.millis)
+    thePoint {
+      ukRetuned(FlicksUk) shouldBe Some(350.millis)
+      ukRetuned(FlicksUs) shouldBe Some(200.millis)
+    }
   }
 
   // The pace gate buckets by full hostname, so the two markets never share a slot
@@ -194,7 +227,9 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     slept shouldBe empty
 
     paced.get(FlicksUs)      // second call to the SAME host does wait
-    slept shouldBe List(200L)
+    thePoint {
+      slept shouldBe List(200L)
+    }
   }
 
   // ── US mid-tier chain origins ───────────────────────────────────────────
@@ -205,13 +240,15 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
   // what to do about it.
 
   it should "pace every US chain origin we scrape rather than letting one fall through unpaced" in {
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(
-      "https://drafthouse.com/s/mother/v2/schedule/venue/lakeline") shouldBe Some(500.millis)
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(
-      "https://www.showcasecinemas.com/page-data/sq/d/3836549025.json") shouldBe Some(500.millis)
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(
-      "https://www.landmarktheatres.com/api/gatsby-source-boxofficeapi/schedule?theaters=x") shouldBe
-      Some(500.millis)
+    thePoint {
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(
+        "https://drafthouse.com/s/mother/v2/schedule/venue/lakeline") shouldBe Some(500.millis)
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(
+        "https://www.showcasecinemas.com/page-data/sq/d/3836549025.json") shouldBe Some(500.millis)
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(
+        "https://www.landmarktheatres.com/api/gatsby-source-boxofficeapi/schedule?theaters=x") shouldBe
+        Some(500.millis)
+    }
   }
 
   // THE SUFFIX TRAP, in its sharpest form yet: National Amusements runs the
@@ -228,8 +265,10 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(uk) shouldBe None
     PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(us) shouldBe Some(500.millis)
     withKnob("KINOWO_SHOWCASE_US_PACE_MS", "900") { env =>
-      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(us) shouldBe Some(900.millis)
-      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(uk) shouldBe None
+      thePoint {
+        PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(us) shouldBe Some(900.millis)
+        PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(uk) shouldBe None
+      }
     }
   }
 
@@ -245,7 +284,9 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
       PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(landmark) shouldBe Some(750.millis)
       PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(alamo) shouldBe Some(500.millis)
     }
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(alamo) shouldBe Some(500.millis)
+    thePoint {
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(alamo) shouldBe Some(500.millis)
+    }
   }
 
   it should "let KINOWO_FILMSTARTS_PACE_MS retune the pace without a restart" in {
@@ -255,7 +296,9 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
     withKnob("KINOWO_FILMSTARTS_PACE_MS", "900") { env =>
       PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(Paced) shouldBe Some(900.millis)
     }
-    PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(Paced) shouldBe Some(1400.millis)
+    thePoint {
+      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(Env.of()).hostPace)(Paced) shouldBe Some(1400.millis)
+    }
   }
 
   it should "ignore a non-positive knob rather than unpacing the host" in {
@@ -265,7 +308,9 @@ class PacedHttpFetchSpec extends AnyFlatSpec with Matchers {
       PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(Paced) shouldBe Some(1400.millis)
     }
     withKnob("KINOWO_FILMSTARTS_PACE_MS", "not-a-number") { env =>
-      PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(Paced) shouldBe Some(1400.millis)
+      thePoint {
+        PacedHttpFetch.configuredInterval(new _root_.settings.ProcessConfiguration(env).hostPace)(Paced) shouldBe Some(1400.millis)
+      }
     }
   }
 
