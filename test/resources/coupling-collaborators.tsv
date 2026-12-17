@@ -3036,6 +3036,7 @@ tools.PageNotStored	data
 tools.ParallelDetailFetch	collaborator
 tools.ParsedByContent	collaborator
 tools.PassThroughMinifier	data
+tools.PerHostHttpFetch	collaborator
 tools.PeriodicLoop	collaborator
 tools.PersistedCodecs	collaborator
 tools.PersonName	collaborator
