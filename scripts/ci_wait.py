@@ -27,7 +27,7 @@ import re
 import subprocess
 import sys
 import time
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -37,6 +37,8 @@ from seams.tool_clock import Clock, SystemClock  # noqa: E402
 EXIT_SUCCESS, EXIT_FAILURE, EXIT_NO_VERDICT, EXIT_CANCELLED = 0, 1, 2, 3
 RUN_FIELDS = "databaseId,headSha,headBranch,status,conclusion,workflowName,createdAt,updatedAt"
 LIST_LIMIT = 50
+GhRun = Callable[[List[str]], Tuple[int, str]]  # gh's arguments -> (exit status, stdout)
+GitCheck = Callable[[str, str], "Ancestry"]  # (base, head) -> whether head is base or a descendant of it
 
 
 def wall_label(clock: Clock) -> str:
@@ -44,10 +46,10 @@ def wall_label(clock: Clock) -> str:
     return time.strftime("%H:%M:%SZ", time.gmtime(clock.wall()))
 
 
-def gh_runner(gh_timeout: float):
+def gh_runner(gh_timeout: float) -> GhRun:
     """(argv) -> (exit status, stdout): gh, ended once it outlasts gh_timeout (124, as `bounded` says it)."""
 
-    def run(argv):
+    def run(argv: List[str]) -> Tuple[int, str]:
         try:
             done = subprocess.run([machine.environment().get("KINOWO_GH") or "gh"] + argv, capture_output=True, text=True, timeout=gh_timeout,
                                   stdin=subprocess.DEVNULL)
@@ -58,7 +60,6 @@ def gh_runner(gh_timeout: float):
         if done.returncode != 0 and done.stderr.strip():
             say(f"gh {' '.join(argv[:2])}: {done.stderr.strip().splitlines()[-1]}")
         return done.returncode, done.stdout
-
     return run
 
 
@@ -67,7 +68,7 @@ def say(message: str) -> None:
 
 
 class Run:
-    def __init__(self, raw: dict):
+    def __init__(self, raw: Dict[str, Any]) -> None:
         self.id = raw["databaseId"]
         self.sha = raw["headSha"]
         self.branch = raw.get("headBranch") or ""
@@ -89,7 +90,7 @@ class Run:
         return f"{self.status}/{self.conclusion}" if self.completed else self.status
 
 
-def whole_run(raw) -> Run | None:
+def whole_run(raw: Any) -> Run | None:
     """The run, or None when the read is not whole enough to act on."""
     if not isinstance(raw, dict):
         return None
@@ -110,13 +111,13 @@ class Ancestry(enum.Enum):
 class GitHub:
     """The reads, each None when unreadable. `ancestry(a, b)`: is b a or a descendant of it, as an Ancestry."""
 
-    def __init__(self, gh, repo: str | None = None, git=None):
+    def __init__(self, gh: GhRun, repo: str | None = None, git: Optional[GitCheck] = None) -> None:
         self.gh = gh
         self.repo = ["--repo", repo] if repo else []
         self.git = git or default_git
-        self.known = {}
+        self.known: Dict[Tuple[str, str], Ancestry] = {}
 
-    def _json(self, argv):
+    def _json(self, argv: List[str]) -> Any:
         status, out = self.gh(argv)
         if status != 0:
             return None
@@ -128,7 +129,7 @@ class GitHub:
     def view(self, run_id: int) -> Run | None:
         return whole_run(self._json(["run", "view", str(run_id), "--json", RUN_FIELDS] + self.repo))
 
-    def runs(self, workflow: str, branch: str, commit: str | None = None) -> list | None:
+    def runs(self, workflow: str, branch: str, commit: str | None = None) -> List[Run] | None:
         argv = ["run", "list", "--workflow", workflow, "--branch", branch, "--limit", str(LIST_LIMIT),
                 "--json", RUN_FIELDS] + self.repo
         if commit:
@@ -138,7 +139,7 @@ class GitHub:
             return None
         runs = [whole_run(r) for r in raw]
         # one run unreadable makes the listing unreadable: dropping it could hide the very run waited for
-        return None if any(r is None for r in runs) else runs
+        return None if any(r is None for r in runs) else cast(List[Run], runs)
 
     def ancestry(self, base: str, head: str) -> Ancestry:
         if base == head:
@@ -180,7 +181,7 @@ class Target:
         self.or_later = or_later or until_green
         self.until_green = until_green
         self.own: Run | None = None
-        self.verdict: tuple | None = None
+        self.verdict: Tuple[Run, str] | None = None
         self.cancelled_alone = False
         self.state = ""
 
@@ -312,7 +313,7 @@ def poll(target: Target, github: GitHub) -> str | None:
     return _own_answer(target) or _follow(target, runs, github)
 
 
-def exit_status(targets: list) -> int:
+def exit_status(targets: List[Target]) -> int:
     conclusions = [t.verdict[0].conclusion if t.verdict else None for t in targets]
     if any(c not in (None, "success", "cancelled") for c in conclusions):
         return EXIT_FAILURE
@@ -329,7 +330,7 @@ def parent_alive():
     return lambda: os.getppid() == parent
 
 
-def _poll_all(targets: list, github: GitHub, clock: Clock) -> bool:
+def _poll_all(targets: List[Target], github: GitHub, clock: Clock) -> bool:
     """Reads every unanswered target once, logging each state change; whether any read was unreadable."""
     unreadable = False
     for t in (t for t in targets if not t.verdict):
@@ -351,7 +352,7 @@ def _verdict_line(t: Target, ended: str) -> str:
                       ended, t.workflow or t.label(), t.state]).rstrip("\t")
 
 
-def _decided(targets: list) -> bool:
+def _decided(targets: List[Target]) -> bool:
     """Whether every target is answered, or one has already failed (nothing more to wait for)."""
     failed = any(t.verdict and t.verdict[0].conclusion not in ("success", "cancelled") for t in targets)
     return failed or all(t.verdict for t in targets)
@@ -372,7 +373,7 @@ def _stop_reason(misses: int, max_misses: int, clock: Clock, deadline: float, ti
     return None
 
 
-def wait(targets: list, github: GitHub, clock: Clock, timeout_s: float, interval_s: float, max_misses: int,
+def wait(targets: List[Target], github: GitHub, clock: Clock, timeout_s: float, interval_s: float, max_misses: int,
          caller_alive: Callable[[], bool] = lambda: True, out: Callable[[str], object] = print) -> int:
     """Waits on `targets`: each one's verdict line goes to `out` (the tool prints it on stdout), the exit status back."""
     deadline = clock.monotonic() + timeout_s
@@ -428,7 +429,7 @@ def resolve_sha(ref: str) -> str:
     return done.stdout.strip()
 
 
-def parse(argv: list) -> argparse.Namespace:
+def parse(argv: Sequence[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="ci-wait", add_help=False)
     p.add_argument("--run", type=int, action="append", default=[])
     p.add_argument("--workflow", action="append", default=[])
@@ -480,7 +481,7 @@ def targets_of(args: argparse.Namespace, sha: str) -> list[Target]:
     return targets
 
 
-def main(argv=None, gh=None, git=None, clock=None) -> int:
+def main(argv: Optional[Sequence[str]] = None, gh: Optional[GhRun] = None, git: Optional[GitCheck] = None, clock: Optional[Clock] = None) -> int:
     try:
         args = parse(sys.argv[1:] if argv is None else argv)
     except SystemExit as e:

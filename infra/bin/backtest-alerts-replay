@@ -41,6 +41,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 SNAPSHOT = "/mnt/data/prometheus-snapshot/current"
@@ -80,20 +81,21 @@ def run(command: Sequence[str], **kwargs: Any) -> "subprocess.CompletedProcess[A
     return subprocess.run(command, **kwargs)
 
 
-def log_of_run(run_id):
+def log_of_run(run_id: str) -> str:
     done = run(["gh", "run", "view", str(run_id), "--log"], capture_output=True, text=True)
     if done.returncode != 0:
         sys.exit("cannot fetch the log of run %s: %s" % (run_id, done.stderr.strip()))
     return "\n".join(TIMESTAMP.sub("", line) for line in done.stdout.splitlines()) + "\n"
 
 
-def alerts_named(log_text):
+def alerts_named(log_text: str) -> List[str]:
     return sorted({m.group(1) for m in map(NAMED.match, log_text.splitlines()) if m})
 
 
-def invoked(argv):
+def invoked(argv: Sequence[str]) -> str:
     """The command as invoked, without --base/--head."""
-    kept, skip = [], False
+    kept: List[str] = []
+    skip = False
     for word in argv:
         if skip:
             skip = False
@@ -116,7 +118,7 @@ def scoped(scope: List[str], reads_from_log: bool, from_log_value: str, read_log
     return rest + [x for name in alerts_named(read_log()) for x in ("--alert", name)]
 
 
-def scope_for(host, remote_dir, scope, log_path):
+def scope_for(host: str, remote_dir: str, scope: List[str], log_path: str) -> List[str]:
     """The scope flags as the unpacked revision's tool takes them: --from-log, or the log's alerts as --alert."""
     if "--from-log" not in scope:
         return scope
@@ -168,7 +170,7 @@ def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str]) -> st
             run(["ssh", host, "rm -rf %s" % shlex.quote(remote_dir)])
 
 
-def load_local():
+def load_local() -> ModuleType:
     """infra/bin/backtest-alerts-local as a module: its sync, Prometheus and governor are the local replay's."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backtest-alerts-local")
     loader = importlib.machinery.SourceFileLoader("backtest_alerts_local", path)
@@ -179,7 +181,7 @@ def load_local():
     return module
 
 
-def local_scope(tool, scope, log_path):
+def local_scope(tool: str, scope: List[str], log_path: str) -> List[str]:
     """The scope flags as the unpacked revision's tool takes them (scope_for's question, asked of a local file)."""
     if "--from-log" not in scope:
         return scope
@@ -187,10 +189,11 @@ def local_scope(tool, scope, log_path):
     return scoped(scope, reads, log_path, log_reader(log_path))
 
 
-def local_verdicts(args, revisions, log_path, scope, scratch):
+def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
+                   scratch: str) -> Dict[str, str]:
     """{label: PASS|FAIL|ERROR} with both revisions replayed HERE over one synced copy (backtest-alerts-local)."""
     local = load_local()
-    trees = {}
+    trees: Dict[str, str] = {}
     for label, sha in revisions:
         tree = os.path.join(scratch, label)
         os.makedirs(tree)
@@ -208,7 +211,7 @@ def local_verdicts(args, revisions, log_path, scope, scratch):
     except (local.SyncError, OSError) as err:
         print("could not prepare the local copy: %s" % err, file=sys.stderr)
         return {"base": "ERROR"}
-    verdicts = {}
+    verdicts: Dict[str, str] = {}
     # Both revisions replay ONE copy: its own end is the window's end, so its age (a stale copy warns, an uncovered window
     # is a tool error) is no part of the comparison.
     from backtest_replay import Snapshot  # beside this script on a laptop; the host's copy of it has no siblings
@@ -229,7 +232,7 @@ def local_verdicts(args, revisions, log_path, scope, scratch):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]] = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("--from-run", help="the red Alert backtest run (GitHub run id): its problem lines scope the replay")
@@ -252,7 +255,7 @@ def main(argv=None):
         return verdict(args, argv, scratch)
 
 
-def verdict(args, argv, scratch):
+def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str) -> int:
     log_path = os.path.join(scratch, "red-run.log")
     with open(log_path, "w", encoding="utf-8") as handle:
         handle.write(log_of_run(args.from_run) if args.from_run else "")
@@ -275,7 +278,7 @@ def scope_flags(args: argparse.Namespace, log_path: str) -> List[str]:
 
 def resolved_revisions(args: argparse.Namespace) -> Optional[List[Tuple[str, str]]]:
     """[(label, sha)] of the base and head revisions, None (after saying so) when one is unknown."""
-    revisions = []
+    revisions: List[Tuple[str, str]] = []
     for label, rev in (("base", args.base), ("head", args.head)):
         parsed = run(["git", "rev-parse", "--verify", "--quiet", rev + "^{commit}"], capture_output=True, text=True)
         if parsed.returncode != 0:
@@ -286,7 +289,7 @@ def resolved_revisions(args: argparse.Namespace) -> Optional[List[Tuple[str, str
 
 
 def remote_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str]) -> Dict[str, str]:
-    verdicts = {}
+    verdicts: Dict[str, str] = {}
     for (label, sha), rev in zip(revisions, (args.base, args.head)):
         verdicts[label] = replay(args.host, rev, sha, log_path, scope)
         print("-- %s: %s%s" % (label, verdicts[label], " (harness error: exit 2 or a failed ssh/step)"

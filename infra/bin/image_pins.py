@@ -41,7 +41,7 @@ import pathlib
 import re
 import sys
 import urllib.parse
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Collection, Dict, Iterable, List, Match, Optional, Pattern, Tuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from seams.tool_http import Http, Response  # noqa: E402
@@ -58,26 +58,28 @@ K8S = "https://registry.k8s.io"
 
 SEMVER = r"v?(\d+)\.(\d+)\.(\d+)"
 
+Row = Dict[str, Any]  # one pin's check: name, files, own_files, current, latest, later, action, note, gitops
 
-def image_ref(path):
+
+def image_ref(path: str) -> str:
     """`[registry/][namespace/]path:<tag>[@sha256:<digest>]`, bare or registry-qualified, as named groups."""
     return (r"(?<![\w.-])(?:[\w.-]+/)*" + re.escape(path)
             + r":(?P<tag>[\w][\w.-]*)(?:@(?P<digest>sha256:[0-9a-f]{64}))?(?![\w.-])")
 
 
 class Pin:
-    def __init__(self, name, files, registry, repository, policy, tag_key=SEMVER, pattern=None, root="repo", note="",
-                 restate=()):
+    def __init__(self, name: str, files: List[str], registry: str, repository: str, policy: str, tag_key: str = SEMVER,
+                 pattern: Optional[str] = None, root: str = "repo", note: str = "", restate: Iterable[str] = ()) -> None:
         self.name, self.files, self.registry, self.repository = name, files, registry, repository
         self.policy, self.tag_key, self.root, self.note, self.restate = policy, tag_key, root, note, tuple(restate)
         self.pattern = re.compile(pattern or image_ref(repository.split("/", 1)[1] if repository.startswith("library/")
                                                        else repository), re.M)
 
-    def base(self, root, gitops):
+    def base(self, root: pathlib.Path, gitops: pathlib.Path) -> pathlib.Path:
         return root if self.root == "repo" else gitops
 
 
-PINS = [
+PINS: List[Pin] = [
     Pin("eclipse-temurin", ["Dockerfile"], DOCKER_HUB, "library/eclipse-temurin", "digest", tag_key=r"(\d+)-jdk",
         restate=("JAVA_VERSION",), note="JdkVersionParitySpec holds the major to CI's JDK: a new major is listed, never taken"),
     Pin("ubuntu", ["Dockerfile", "scripts/run-script-tests"], DOCKER_HUB, "library/ubuntu", "digest",
@@ -100,12 +102,12 @@ PINS = [
 
 # ---- tags ----------------------------------------------------------------------------------------
 
-def key(tag, tag_key):
+def key(tag: str, tag_key: str) -> Optional[Tuple[int, ...]]:
     m = re.fullmatch(tag_key, tag)
     return tuple(int(g or 0) for g in m.groups()) if m else None
 
 
-def choose(current, tags, tag_key):
+def choose(current: str, tags: Iterable[str], tag_key: str) -> Tuple[Optional[str], Optional[str]]:
     """(newest tag within current's major or None, newest tag of a later major or None)."""
     now = key(current, tag_key)
     if now is None:
@@ -122,7 +124,7 @@ def _last(tags: List[str]) -> Optional[str]:
 
 # ---- the files -----------------------------------------------------------------------------------
 
-def read_pin(text, pattern):
+def read_pin(text: str, pattern: Pattern[str]) -> Tuple[str, Optional[str]]:
     """(tag, digest or None) -- every occurrence in the file must agree. Refuses a file that names none."""
     found = {(m["tag"], m.groupdict().get("digest")) for m in pattern.finditer(text)}
     if not found:
@@ -132,20 +134,20 @@ def read_pin(text, pattern):
     return found.pop()
 
 
-def rewrite(text, pattern, tag, digest=None):
+def rewrite(text: str, pattern: Pattern[str], tag: str, digest: Optional[str] = None) -> str:
     """Every occurrence's tag (and digest, when it has one) replaced."""
-    def sub(m):  # a match ends at its tag, or at its digest when it has one
+    def sub(m: Match[str]) -> str:  # a match ends at its tag, or at its digest when it has one
         out = m.group(0)[:m.start("tag") - m.start()] + tag
         return out + ("@" + (digest or m["digest"]) if m.groupdict().get("digest") else "")
     return pattern.sub(sub, text)
 
 
-def restated(name):
+def restated(name: str) -> Pattern[str]:
     """A file's `ENV <name>=<value>` line, the value its group."""
     return re.compile(rf"(?m)^(ENV {re.escape(name)}=)(\S+)$")
 
 
-def restate(text, names, env):
+def restate(text: str, names: Iterable[str], env: Dict[str, str]) -> str:
     """Every `ENV <name>=` line of `names` set to the image's own value. Refuses a file without one, or an image
     whose config does not set it: the weekly run would otherwise move the digest and leave the line stale."""
     for name in names:
@@ -176,10 +178,11 @@ def next_page(base: str, link_header: str) -> Optional[str]:
 class Registry:
     """Anonymous pull access: a 401's `WWW-Authenticate: Bearer realm=..,service=..,scope=..` names the token."""
 
-    def __init__(self, base, http: Http):
-        self.base, self.http, self.tokens = base.rstrip("/"), http, {}
+    def __init__(self, base: str, http: Http) -> None:
+        self.base, self.http = base.rstrip("/"), http
+        self.tokens: Dict[str, str] = {}
 
-    def _open(self, url, repository, method="GET", accept=None) -> Response:
+    def _open(self, url: str, repository: str, method: str = "GET", accept: Optional[str] = None) -> Response:
         for attempt in (0, 1):
             answer = self.http.send(method, url, 60, self._headers(repository, accept), None, follow_redirects=True)
             if answer.ok:
@@ -207,25 +210,26 @@ class Registry:
         body = answer.json()
         return body.get("token") or body["access_token"]
 
-    def tags(self, repository):
-        url, out = f"{self.base}/v2/{repository}/tags/list?n=1000", []
+    def tags(self, repository: str) -> List[str]:
+        url: Optional[str] = f"{self.base}/v2/{repository}/tags/list?n=1000"
+        out: List[str] = []
         while url:
             answer = self._open(url, repository)
             out += answer.json().get("tags") or []
             url = next_page(self.base, answer.header("link") or "")
         return out
 
-    def digest(self, repository, tag):
+    def digest(self, repository: str, tag: str) -> str:
         got = self._open(f"{self.base}/v2/{repository}/manifests/{tag}", repository, "HEAD",
                          MANIFEST_TYPES).header("Docker-Content-Digest")
         if not got:
             raise ValueError(f"{repository}:{tag} answered without a Docker-Content-Digest")
         return got
 
-    def _json(self, repository, path, accept=None):
+    def _json(self, repository: str, path: str, accept: Optional[str] = None) -> Dict[str, Any]:
         return self._open(f"{self.base}/v2/{repository}/{path}", repository, accept=accept).json()
 
-    def image_env(self, repository, digest):
+    def image_env(self, repository: str, digest: str) -> Dict[str, str]:
         """The env the image at `digest` was built with: a manifest list's linux/amd64 image, its config's Env."""
         manifest = self._json(repository, f"manifests/{digest}", MANIFEST_TYPES)
         if "manifests" in manifest:
@@ -250,7 +254,8 @@ def env_of(config: Dict[str, Any]) -> Dict[str, str]:
 
 # ---- one pass ------------------------------------------------------------------------------------
 
-def check(pin, http: Http, root=ROOT, gitops=GITOPS, write=(), registry=None):
+def check(pin: Pin, http: Http, root: pathlib.Path = ROOT, gitops: pathlib.Path = GITOPS, write: Collection[str] = (),
+          registry: Optional[Registry] = None) -> Row:
     """{name, files, own_files, current, latest, later, action, note, gitops}; action is current, bumped, behind or held.
 
     `bumped` is the pin's own repository's pull request moving it; the files are rewritten only when that repository
@@ -261,18 +266,23 @@ def check(pin, http: Http, root=ROOT, gitops=GITOPS, write=(), registry=None):
     same, later = choose(tag, registry.tags(pin.repository), pin.tag_key)
     row = _row(pin, base, root, tag, digest, later)
     new_tag, new_digest, row["latest"] = _newest(pin, registry, tag, digest, same)
-    texts_to_write = texts
-    if pin.restate:
-        env = registry.image_env(pin.repository, new_digest)
-        texts_to_write = {f: restate(t, pin.restate, env) for f, t in texts.items()}
-        drifted = _drifted(pin.restate, env, texts)
-        if drifted:
-            row["latest"] = (row["latest"] or row["current"]) + f" ({', '.join(drifted)})"
+    texts_to_write = _restated(pin, registry, new_digest, texts, row) if pin.restate else texts
     row["action"] = _action(row["latest"], pin.policy, later)
     if row["action"] == "bumped" and pin.root in write:
         for f, t in texts_to_write.items():
             (base / f).write_text(rewrite(t, pin.pattern, new_tag, new_digest))
     return row
+
+
+def _restated(pin: Pin, registry: Registry, digest: Optional[str], texts: Dict[str, str], row: Row) -> Dict[str, str]:
+    """The pin's texts with each restated env line set to the image's own value; `row`'s label names any that had drifted."""
+    if digest is None:
+        raise ValueError(f"{pin.name} restates env but its pin carries no digest")
+    env = registry.image_env(pin.repository, digest)
+    drifted = _drifted(pin.restate, env, texts)
+    if drifted:
+        row["latest"] = (row["latest"] or row["current"]) + f" ({', '.join(drifted)})"
+    return {f: restate(t, pin.restate, env) for f, t in texts.items()}
 
 
 def _read_files(pin: Pin, base: pathlib.Path) -> Tuple[Dict[str, str], str, Optional[str]]:
@@ -313,9 +323,11 @@ def _newest(pin: Pin, registry: Registry, tag: str, digest: Optional[str],
     return (same, digest, same) if same else (tag, digest, None)
 
 
-def update(http: Http, root=ROOT, gitops=GITOPS, write=(), roots=("repo", "gitops"), pins=None):
+def update(http: Http, root: pathlib.Path = ROOT, gitops: pathlib.Path = GITOPS, write: Collection[str] = (),
+           roots: Collection[str] = ("repo", "gitops"), pins: Optional[List[Pin]] = None) -> Tuple[List[Row], List[str]]:
     """(rows, failures): every pin of `roots` checked; one that could not be read is a failure, never `current`."""
-    rows, failures = [], []
+    rows: List[Row] = []
+    failures: List[str] = []
     for pin in (p for p in (PINS if pins is None else pins) if p.root in roots):
         if pin.root == "gitops" and not (gitops / ".git").exists():
             failures.append(f"**{pin.name}**: no movies-gitops checkout at {gitops} (infra/bin/fetch-gitops) -- not checked")
@@ -348,7 +360,7 @@ def _markdown_row(r: Dict[str, Any], here: str) -> str:
     return f"| {r['name']} | {', '.join(f'`{f}`' for f in files)} | {r['current']} | {_latest(r)} | {what} |"
 
 
-def markdown(rows, failures, here="repo"):
+def markdown(rows: List[Row], failures: List[str], here: str = "repo") -> str:
     """A pull request body's section; `here` is the repository the PR is in ("repo" or "gitops")."""
     out = ["| pin | file | current | newest | |", "|---|---|---|---|---|"] + [_markdown_row(r, here) for r in rows]
     notes = [f"- {r['name']}: {r['note']}" for r in rows if r["note"] and r["action"] in ("behind", "held", "bumped")]
@@ -357,12 +369,12 @@ def markdown(rows, failures, here="repo"):
 
 # ---- movies-gitops' pull request ---------------------------------------------------------------
 
-def k3s_series(root=ROOT):
+def k3s_series(root: pathlib.Path = ROOT) -> List[str]:
     """Every kube-state-metrics series (`kube_*`) the alert rules read, sorted."""
     return sorted(set(re.findall(r"\bkube_[a-z_]+\b", (root / K3S_RULES).read_text())))
 
 
-def gitops_body(rows, failures, root=ROOT):
+def gitops_body(rows: List[Row], failures: List[str], root: pathlib.Path = ROOT) -> str:
     """The movies-gitops PR's body: the table, and what a reviewer must check before merging."""
     bumped = [r for r in rows if r["gitops"] and r["action"] == "bumped"]
     out = ["Weekly container image pins (`infra/bin/image_pins.py` in pawelkrupinski/movies, run by its "
@@ -379,7 +391,8 @@ def gitops_body(rows, failures, root=ROOT):
     return "\n".join(out) + "\n" + markdown(rows, failures, here="gitops")
 
 
-def propose_gitops(http: Http, out, root=ROOT, gitops=GITOPS, pins=None):
+def propose_gitops(http: Http, out: pathlib.Path, root: pathlib.Path = ROOT, gitops: pathlib.Path = GITOPS,
+                   pins: Optional[List[Pin]] = None) -> List[str]:
     """Rewrite movies-gitops' pins in its checkout and write out/{title, body.md, changes.patch} for propose-pr.
 
     No bump, no patch (propose-pr then proposes nothing). Returns the failures."""
@@ -408,7 +421,7 @@ def _patch(before: Dict[str, str], gitops: pathlib.Path) -> str:
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("--gitops-out", type=pathlib.Path, metavar="DIR",
                         help="rewrite movies-gitops' pins in place and write its PR's title, body.md and changes.patch")

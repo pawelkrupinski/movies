@@ -46,7 +46,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from typing import Any, Dict, List, Optional, TextIO, Tuple
+from types import ModuleType
+from typing import Any, Callable, Dict, List, Mapping, NoReturn, Optional, Sequence, Set, TextIO, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # the modules beside this script
@@ -62,7 +63,7 @@ RANGE = re.compile(r"\[(\d+(?:ms|[smhdwy])(?:\d+(?:ms|[smhdwy]))*)(?::[^\]]*)?\]
 OFFSET = re.compile(r"\boffset\s+(-?\d+(?:ms|[smhdwy])(?:\d+(?:ms|[smhdwy]))*)")
 
 
-def load_backtest(path):
+def load_backtest(path: str) -> ModuleType:
     """backtest-alerts as a module: its rule loading, selection and duration parsing are this tool's too. A replay loads
     base's and head's in one process, so the modules beside an earlier one are forgotten first: each reads its own."""
     for name in [n for n in sys.modules if re.match(r"backtest_(?!local|alerts)|promql_selectors$", n)]:
@@ -78,7 +79,7 @@ def load_backtest(path):
 # ── WHAT THE RUN NEEDS ───────────────────────────────────────────────────────────────────────────
 
 
-def lookback(expr, records, seconds, seen=()):
+def lookback(expr: str, records: Mapping[str, str], seconds: Callable[[Optional[str]], float], seen: Tuple[str, ...] = ()) -> float:
     """Seconds before an evaluation that `expr` reads: its longest range or subquery plus its longest offset, plus
     the same of every recording it names (inlined when stale, so its own ranges count). An upper bound."""
     ranges = [seconds(r) for r in RANGE.findall(expr)]
@@ -91,7 +92,8 @@ def lookback(expr, records, seconds, seen=()):
     return own + nested
 
 
-def needed_intervals(backtest, selected, alerts, records, catalogue, end, days):
+def needed_intervals(backtest: ModuleType, selected: Sequence[str], alerts: Mapping[str, Dict[str, Any]], records: Mapping[str, str],
+                     catalogue: Sequence[Dict[str, Any]], end: float, days: float) -> List[Tuple[float, float]]:
     """[(start, end)] epoch seconds the replay will read: the window and each incident naming a selected alert,
     each widened back by the selected alerts' lookback and hold (an hour of slack for the step grid)."""
     seconds = backtest.seconds
@@ -108,7 +110,7 @@ def needed_intervals(backtest, selected, alerts, records, catalogue, end, days):
     return intervals
 
 
-def blocks_for(metas, intervals):
+def blocks_for(metas: Mapping[str, Dict[str, Any]], intervals: Sequence[Tuple[float, float]]) -> List[str]:
     """The ulids whose [minTime, maxTime) (milliseconds) overlaps any interval (seconds)."""
     return sorted(u for u, m in metas.items()
                   if any(m["minTime"] < hi * 1000 and m["maxTime"] > lo * 1000 for lo, hi in intervals))
@@ -117,7 +119,7 @@ def blocks_for(metas, intervals):
 # ── THE RUN ──────────────────────────────────────────────────────────────────────────────────────
 
 
-def governed(command, label="backtest-alerts-local"):
+def governed(command: List[str], label: str = "backtest-alerts-local") -> List[str]:
     """`command` under a governor ticket (scripts/gov-run, `agentctl gov`) where the governor governs: Prometheus over
     two weeks of blocks takes a few GB and the parallel queries take cores, like an sbt JVM. While the laptop is
     starved it waits for admission, then starts by itself; it rides a parent's ticket and takes none in a check's hook,
@@ -196,7 +198,7 @@ def failing_log(args: argparse.Namespace) -> Optional[str]:
 def needed_blocks(args: argparse.Namespace, backtest_paths: List[str], metas: Dict[str, Any], end: float,
                   log_text: Optional[str]) -> List[str]:
     """The ULIDs of the blocks the rules of every backtest in `backtest_paths` need over the window."""
-    needed = set()
+    needed: Set[str] = set()
     for path in backtest_paths:
         backtest = load_backtest(path)
         alerts = backtest.load_rules()
@@ -220,7 +222,7 @@ def copy_missing(remote: str, cache: Cache, generation: str, needed: List[str], 
     return copied
 
 
-def select(backtest, alerts, args, log_text):
+def select(backtest: ModuleType, alerts: Mapping[str, Any], args: argparse.Namespace, log_text: Optional[str]) -> List[str]:
     chooser = getattr(backtest, "select_alerts", None)
     if chooser:
         return chooser(alerts, args.alert or [], args.group or [], log_text) or sorted(alerts)
@@ -240,7 +242,7 @@ def flags_of(flag: str, values: Optional[List[str]]) -> List[str]:
     return [x for value in values or [] for x in (flag, value)]
 
 
-def backtest_command(tool, snapshot, binary, scope):
+def backtest_command(tool: str, snapshot: str, binary: str, scope: List[str]) -> List[str]:
     return [sys.executable, tool, "--source", "snapshot", "--snapshot", snapshot,
             "--prometheus-binary", binary] + scope
 
@@ -248,7 +250,7 @@ def backtest_command(tool, snapshot, binary, scope):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def parser():
+def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     p.add_argument("--alert", action="append", default=[], help="only these alerts (repeatable)")
     p.add_argument("--group", action="append", default=[], help="only the alerts of this rule file (repeatable)")
@@ -266,7 +268,7 @@ def parser():
     return p
 
 
-def parse(argv):
+def parse(argv: Sequence[str]) -> argparse.Namespace:
     args = parser().parse_args(argv)
     args.end_time = None
     if args.end:
@@ -274,13 +276,13 @@ def parse(argv):
     return args
 
 
-def ensure_yaml():
+def ensure_yaml() -> None:
     """Re-run under a python that imports PyYAML (scripts/python-venv), as CI's job puts one on PATH."""
     if not has_yaml():
         reexec_with_yaml()
 
 
-def has_yaml():
+def has_yaml() -> bool:
     try:
         importlib.import_module("yaml")
     except ImportError:
@@ -288,12 +290,12 @@ def has_yaml():
     return True
 
 
-def refuse_second_reexec(flag):
+def refuse_second_reexec(flag: Optional[str]) -> None:
     if flag:
         sys.exit("PyYAML is still missing after scripts/python-venv: see its output")
 
 
-def reexec_with_yaml():
+def reexec_with_yaml() -> NoReturn:
     refuse_second_reexec(os.environ.get("BACKTEST_LOCAL_REEXEC"))
     venv = subprocess.run([os.path.join(ROOT, "scripts", "python-venv"),
                            os.path.join(ROOT, "scripts", "pyyaml-requirements.txt"), "yaml"],
@@ -306,7 +308,7 @@ def reexec_with_yaml():
     os.execv(python, [python] + sys.argv)
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]] = None) -> int:
     ensure_yaml()
     args = parse(sys.argv[1:] if argv is None else argv)
     tool = os.environ.get("BACKTEST_ALERTS") or os.path.join(HERE, "backtest-alerts")

@@ -74,7 +74,7 @@ SAMPLE_COLUMNS = ("draw", "country", "venue", "rawTitle", "film", "showtimes", "
 
 # ── the draw ────────────────────────────────────────────────────────────────────────────────────
 
-def draw(takes, n, rng):
+def draw(takes: List[Take], n: int, rng: random.Random) -> List[Tuple[Take, float, bool]]:
     """[(take, inclusion probability, certain)] of a randomised systematic PPS draw of n of `takes` (each a dict with
     "showtimes" > 0), without replacement: certainty takes first (pi = 1), then the systematic draws."""
     certain, rest, k, total = certainty_takes([t for t in takes if t["showtimes"] > 0], n)
@@ -106,7 +106,8 @@ def systematic_picks(rest: List[Take], k: int, total: int, rng: random.Random) -
     rng.shuffle(rest)
     step = total / k
     start = rng.uniform(0, step)
-    picks, cumulative, i = [], 0.0, 0
+    picks: List[Take] = []
+    cumulative, i = 0.0, 0
     for t in rest:
         lo, cumulative = cumulative, cumulative + t["showtimes"]
         while i < k and lo <= start + i * step < cumulative:
@@ -115,27 +116,28 @@ def systematic_picks(rest: List[Take], k: int, total: int, rng: random.Random) -
     return picks
 
 
-def billings(takes):
+def billings(takes: List[Take]) -> Dict[Tuple[str, Any], List[Take]]:
     """{(normalised lower-cased raw title, film): [its takes with upcoming showtimes]} -- the units of a billing draw."""
-    units = {}
+    units: Dict[Tuple[str, Any], List[Take]] = {}
     for t in takes:
         if t["showtimes"] > 0:
             units.setdefault((normalise(t["rawTitle"]).lower(), t["film"]), []).append(t)
     return units
 
 
-def draw_billings(takes, n, rng):
+def draw_billings(takes: List[Take], n: int, rng: random.Random) -> List[Tuple[Take, float, bool]]:
     """[(take, inclusion probability, False)] of a uniform draw of n billings without replacement, each represented by
     one of its takes drawn uniformly; the takes are ordered first, so the seed alone decides the draw."""
     units = billings(takes)
     keys = sorted(units)
     k = min(n, len(keys))
     picks = rng.sample(keys, k)
-    by_venue = lambda t: (t["venue"], t["rawTitle"])  # noqa: E731
+    def by_venue(t: Take) -> Tuple[str, str]:
+        return (t["venue"], t["rawTitle"])
     return [(rng.choice(sorted(units[key], key=by_venue)), k / len(keys), False) for key in picks]
 
 
-def estimate_billings(rows, population_billings):
+def estimate_billings(rows: List[Row], population_billings: int) -> Row:
     """A billing draw's estimate: the drawn share judged wrong, its Wilson interval, in estimate()'s shape (the pool
     weighs each country by its billings)."""
     judged = [r for r in rows if r["verdict"] in ("right", "wrong")]
@@ -149,7 +151,7 @@ def estimate_billings(rows, population_billings):
 
 # ── the estimate ────────────────────────────────────────────────────────────────────────────────
 
-def wilson(wrong, n):
+def wilson(wrong: float, n: float) -> Tuple[float, float]:
     """The 95% Wilson score interval of a share wrong / n."""
     if n == 0:
         return (0.0, 1.0)
@@ -159,7 +161,7 @@ def wilson(wrong, n):
     return (max(0.0, centre - half), min(1.0, centre + half))
 
 
-def estimate(rows, population_showtimes):
+def estimate(rows: List[Row], population_showtimes: int) -> Row:
     """One country's (or the pool's) estimate from its sample rows (dicts with showtimes, inclusion, certain, verdict):
     {share, low, high, takeRate, judged, wrong, unjudged, n}. Unjudged draws are left out of the drawn share (a missing-
     at-random assumption, reported beside it); a certain take's showtimes count exactly."""
@@ -197,7 +199,7 @@ def take_rate(rows: List[Row]) -> float:
     return sum(1 / r["inclusion"] for r in rows if is_wrong(r)) / weights if weights else 0.0
 
 
-def pooled(per_country, totals):
+def pooled(per_country: Mapping[str, Row], totals: Mapping[str, int]) -> Row:
     """The pool of countries: each country's share weighted by its showtimes, its interval a Wilson score interval at the
     pool's effective sample size (Kish: 1 / sum((drawn showtimes share)^2 / judged draws)), which stays a real
     interval when no draw is wrong -- a normal interval would collapse to [0, 0] there."""
@@ -229,7 +231,7 @@ def parse_export(done: tool_process.Captured) -> List[Take]:
     return [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
 
 
-def cell(value):
+def cell(value: Any) -> str:
     if isinstance(value, list):
         value = "; ".join(map(str, value))
     elif isinstance(value, dict):
@@ -237,7 +239,7 @@ def cell(value):
     return "" if value is None else LINE_BREAKS.sub(" ", str(value))
 
 
-def billing_of(take):
+def billing_of(take: Take) -> Take:
     """The venue's billing of a take: of every film the venue bills under its raw title, the one its trace listing names
     by year and directors (ES Ocimax bills a «Dune» of 1984 and of 2021), else the first."""
     if "billings" not in take:
@@ -253,7 +255,7 @@ def names_listing(billing: Take, listing: Take) -> bool:
                 and sorted(billing.get("directors") or []) == sorted(listing.get("directors") or []))
 
 
-def sample_row(i, cc, take, inclusion, certain, verdict):
+def sample_row(i: int, cc: str, take: Take, inclusion: float, certain: bool, verdict: Optional[str]) -> Row:
     billing, record = billing_of(take), take.get("record") or {}
     return {"draw": i, "country": cc, "venue": take["venue"], "rawTitle": take["rawTitle"], "film": take["film"],
             "showtimes": take["showtimes"], "inclusion": round(inclusion, 6), "certain": certain, "verdict": verdict or "",
@@ -287,7 +289,7 @@ def parse_sample(text: str) -> List[Row]:
     return rows
 
 
-def judge(rows, labels):
+def judge(rows: List[Row], labels: Mapping[str, Any]) -> List[Row]:
     for r in rows:
         # a venue as the judgements key it (ES "Ateneu Cinema " has a trailing space prod keeps)
         r["verdict"] = label_of(labels.get(r["country"], {}), normalise(r["venue"]), r["rawTitle"], r["film"]) or ""
@@ -298,7 +300,7 @@ def default_out(today: datetime.date) -> str:
     return os.path.expanduser(f"~/.cache/movies-precision/{today.isoformat()}")
 
 
-def countries_of(text):
+def countries_of(text: Optional[str]) -> List[str]:
     ccs = [c for c in (text or ",".join(COUNTRIES)).split(",") if c]
     unknown = [c for c in ccs if c not in COUNTRIES]
     if unknown:

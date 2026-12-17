@@ -30,7 +30,7 @@ import time
 from collections import Counter, defaultdict
 from itertools import filterfalse
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, IO, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -48,10 +48,13 @@ from identity_rule_ablation_values import (  # noqa: E402
 
 IDENTITY_KINDS = ("accept:", "veto:", "join:", "apart:")
 
+Config = Dict[str, Any]   # one ablation configuration: id, rules, countries (None: every one), and a split's parentMoved
+Outcome = Dict[str, Any]  # what a configuration moved: the buckets' counts, moved, where, examples
+
 
 # ── which rules ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def family(rule):
+def family(rule: str) -> str:
     """The name a rule is ablated by: a veto naming a film or a feed by id is ablated as its whole family."""
     if not rule.startswith("veto:"):
         return rule
@@ -59,9 +62,9 @@ def family(rule):
     return m.group(1) + "-*" if m else rule
 
 
-def identity_rules(fired):
+def identity_rules(fired: Mapping[str, int]) -> Dict[str, int]:
     """The identity rules to ablate, from the baseline's fired counts {rule: listings}: {name: listings}."""
-    out = defaultdict(int)
+    out: Dict[str, int] = defaultdict(int)
     for rule, n in fired.items():
         if rule.startswith("pooled:"):  # a pooled rule is switched off as the acceptance rule it is
             rule = "accept:" + rule[len("pooled:"):]
@@ -76,12 +79,12 @@ def lines_of(text: str) -> io.StringIO:
     return io.StringIO(text, newline=None)
 
 
-def read_title_rules(files: Files, path: str):
+def read_title_rules(files: Files, path: str) -> Dict[str, Optional[Set[str]]]:
     """{"title:<id>": set of country codes, or None for every country} from title-rules.tsv."""
     return parse_title_rules(lines_of(files.read_text(path)))
 
 
-def read_fired(files: Files, path: str):
+def read_fired(files: Files, path: str) -> Dict[str, int]:
     if not files.exists(path):
         return {}
     return parse_fired(lines_of(files.read_text(path)))
@@ -89,11 +92,12 @@ def read_fired(files: Files, path: str):
 
 # ── batches and bisection ────────────────────────────────────────────────────────────────────────────────────────────
 
-def batches(rules, countries_of, fired, hot_size, cold_size, prefix="b"):
+def batches(rules: Iterable[str], countries_of: Callable[[str], Optional[Iterable[str]]], fired: Mapping[str, int],
+            hot_size: int, cold_size: int, prefix: str = "b") -> List[Config]:
     """The first round's configurations: rules grouped by the countries they reach and whether any baseline listing
     fires them (a rule no listing fires rarely moves anything, so those go in larger batches), each group cut into
     batches. [{"id", "rules", "countries"}], countries None meaning every one."""
-    groups = defaultdict(list)
+    groups: Dict[Tuple[str, str, bool], List[str]] = defaultdict(list)
     for rule in sorted(rules):
         cs = countries_of(rule)
         key = (rule.split(":", 1)[0], ",".join(sorted(cs)) if cs else "*", bool(fired.get(rule)))
@@ -104,18 +108,19 @@ def batches(rules, countries_of, fired, hot_size, cold_size, prefix="b"):
             for n, (cs, rules_of) in enumerate(cut, 1)]
 
 
-def halves(config):
+def halves(config: Config) -> List[Config]:
     rs = config["rules"]
     mid = len(rs) // 2
     return [dict(config, id=config["id"] + "a", rules=rs[:mid]), dict(config, id=config["id"] + "b", rules=rs[mid:])]
 
 
-def next_round(results, configs):
+def next_round(results: Dict[str, Outcome], configs: List[Config]) -> Tuple[List[Config], Dict[str, Outcome], List[Tuple[List[str], Any]]]:
     """(the next round's configurations, the rules settled this round {rule: outcome}, interactions [(rules, outcome)]).
     A batch that moved nothing settles each of its rules as zero; a single rule that moved settles as its outcome; a
     larger batch that moved splits in two. Two halves that both moved nothing while their parent moved are an
     INTERACTION (rules standing in for one another): settled as such, never split further."""
-    nxt, settled = [], {}
+    nxt: List[Config] = []
+    settled: Dict[str, Outcome] = {}
     for c in configs:
         out = results[c["id"]]
         if total(out) == 0:
@@ -129,7 +134,7 @@ def next_round(results, configs):
     return nxt, settled, _interactions(results, configs)
 
 
-def _interactions(results: Dict[str, Any], configs: List[Dict[str, Any]]) -> List[Tuple[List[str], Any]]:
+def _interactions(results: Dict[str, Outcome], configs: List[Config]) -> List[Tuple[List[str], Any]]:
     """A parent split last round whose two halves both moved nothing: [(the rules of both, what the parent moved)]."""
     by_id = {c["id"]: c for c in configs}
     pairs = [(c, by_id[c["id"][:-1] + "b"]) for c in configs if c["id"].endswith("a") and c["id"][:-1] + "b" in by_id]
@@ -139,11 +144,11 @@ def _interactions(results: Dict[str, Any], configs: List[Dict[str, Any]]) -> Lis
 
 # ── outcomes ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def empty_outcome():
+def empty_outcome() -> Outcome:
     return {b: 0 for b in measure.BUCKETS} | {"moved": 0, "where": {}, "examples": []}
 
 
-def add(outcome, cc_label, buckets):
+def add(outcome: Outcome, cc_label: str, buckets: Mapping[str, List[Dict[str, Any]]]) -> None:
     n = sum(len(ms) for ms in buckets.values())
     outcome["moved"] += n
     if n:
@@ -155,7 +160,7 @@ def add(outcome, cc_label, buckets):
                 outcome["examples"].append(f"{cc_label} {b}: {m['venue']} | {m['rawTitle']}: {m['before']} -> {m['after']}")
 
 
-def judge_moves(files: Files, path: str, cc: str, rows):
+def judge_moves(files: Files, path: str, cc: str, rows: List[Any]) -> Dict[str, List[Dict[str, Any]]]:
     """identity_measure's buckets for one moves-<cc>.jsonl: each move's baseline and head take, judged."""
     base, head = parse_moves(lines_of(files.read_text(path)))
     return measure.classify(cc, base, head, rows)
@@ -171,7 +176,8 @@ class Deadline(Exception):
     """The run's --deadline-minutes passed: stop where it stands; every configuration resolved so far is kept."""
 
 
-def run_plan(files, repo, recording, pair, configs, out, lock, chunk, log, past_deadline=lambda: False):
+def run_plan(files: Files, repo: str, recording: str, pair: str, configs: List[Config], out: str, lock: str, chunk: int, log: str,
+             past_deadline: Callable[[], bool] = lambda: False) -> None:
     """Resolve `configs` over one recording, `chunk` configurations per sbt run (each run takes the lock anew)."""
     ccs = recording_countries(files, pair)
     chunks = _chunks(configs, ccs, chunk, lambda c, cc: files.exists(os.path.join(out, c["id"], f"done-{cc}")),
@@ -190,7 +196,7 @@ def run_plan(files, repo, recording, pair, configs, out, lock, chunk, log, past_
             raise SystemExit(f"[ablation] {recording}: sbt run failed (exit {status}), log {log}")
 
 
-def wanted_countries(part: List[Dict[str, Any]], ccs: List[str]) -> List[str]:
+def wanted_countries(part: List[Config], ccs: List[str]) -> List[str]:
     """The countries a chunk's configurations reach, sorted; every country when they reach none."""
     return sorted({cc for c in part for cc in reach(c, ccs)}) or ccs
 
@@ -214,7 +220,8 @@ def _write_plan(files: Files, out: str, i: int, part: List[Dict[str, Any]]) -> s
     return plan
 
 
-def relay(argv, cwd, log, now=lambda: datetime.now(timezone.utc).strftime("%H:%M:%SZ"), past_deadline=lambda: False):
+def relay(argv: Sequence[str], cwd: str, log: str, now: Callable[[], str] = lambda: datetime.now(timezone.utc).strftime("%H:%M:%SZ"),
+          past_deadline: Callable[[], bool] = lambda: False) -> int:
     """Run `argv`, its whole output appended to `log` and its progress -- IdentityRuleAblation's `[ablation <cc>] ...`
     line per configuration and `[<cc>] FAILED: ...` -- printed as it comes, timed: a row cut off mid-run still shows in
     its job log how far it got (run 3559 timed out with every line of it in a log whose upload the timeout cancelled).
@@ -228,7 +235,7 @@ def relay(argv, cwd, log, now=lambda: datetime.now(timezone.utc).strftime("%H:%M
         return p.wait()
 
 
-def follow(lines, log, now, past_deadline):
+def follow(lines: Iterable[str], log: IO[str], now: Callable[[], str], past_deadline: Callable[[], bool]) -> bool:
     """Each line of the run to `log`, its progress printed timed; whether the deadline passed (read at each line) first."""
     for line in lines:
         log.write(line)
@@ -273,7 +280,7 @@ def group_state(p: "subprocess.Popen[str]", until: float) -> GroupWait:
     return group_wait(group_alive(p.pid), machine.monotonic(), until)
 
 
-def sbt_argv(repo, command):
+def sbt_argv(repo: str, command: str) -> List[str]:
     """The sbt run of `command`: against the MongoDB MONGODB_URI names when one is set (CI's), else in a mongod of its
     own (scripts/it-local.sh, the laptop's), niced either way."""
     if machine.environment().get("MONGODB_URI"):
@@ -281,7 +288,8 @@ def sbt_argv(repo, command):
     return ["nice", "-n", "10", os.path.join(repo, "scripts", "it-local.sh"), command]
 
 
-def run_recordings(files, repo, recordings, configs, round_dir, lock, chunk, out, past_deadline=lambda: False):
+def run_recordings(files: Files, repo: str, recordings: Mapping[str, str], configs: List[Config], round_dir: str, lock: str,
+                   chunk: int, out: str, past_deadline: Callable[[], bool] = lambda: False) -> None:
     """run_plan over every recording, ONE AFTER ANOTHER: two sbt runs in one checkout collide on its server socket
     ("ServerAlreadyBootingException: Address already in use") and its compile output."""
     for rec, pair in recordings.items():
@@ -293,7 +301,7 @@ def gate(files: Files, lock: str) -> List[str]:
     return gate_argv(lock, files.is_file(lock) and os.access(lock, os.X_OK))
 
 
-def outcomes(files, configs, round_dir, recordings, rows):
+def outcomes(files: Files, configs: List[Config], round_dir: str, recordings: Mapping[str, str], rows: List[Any]) -> Dict[str, Outcome]:
     """{config id: outcome} summed over every recording and the countries each configuration reaches."""
     out = {c["id"]: empty_outcome() for c in configs}
     countries = {rec: recording_countries(files, pair) for rec, pair in recordings.items()}
@@ -310,7 +318,7 @@ def require_present(files: Files, paths: List[str]) -> None:
         raise SystemExit(f"[ablation] {missing} missing: the run did not finish")
 
 
-def determinism(files, round_dir, recordings):
+def determinism(files: Files, round_dir: str, recordings: Mapping[str, str]) -> List[str]:
     """Moves of the second baseline: any is noise the whole ablation would read as moves."""
     countries = {rec: recording_countries(files, pair) for rec, pair in recordings.items()}
     return noisy_labels(round_dir, countries, lambda path: nonempty(files, path))

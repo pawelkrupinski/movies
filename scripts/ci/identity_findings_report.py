@@ -50,7 +50,7 @@ import re
 import shlex
 import subprocess
 import sys
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Collection, Dict, Iterable, List, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -60,10 +60,12 @@ from identity_judgements import judgements_of, label_of, normalise  # noqa: E402
 from seams.tool_files import Files  # noqa: E402  (identity_judgements put scripts/lib on the path)
 
 COUNTRIES = ["pl", "de", "uk", "es", "us"]
+Finding = Dict[str, Any]  # one finding: id, kind, venue(s), rawTitle, film, what, ...
+RunGh = Callable[..., str]  # `gh` run with its arguments, its stdout
 STATE = re.compile(r"<!-- identity-findings-state: (\{.*?\}) -->", re.S)
 
 
-def title_of(cc):
+def title_of(cc: str) -> str:
     return f"Identity findings: {cc}"
 
 
@@ -116,10 +118,10 @@ def served_file_findings(files: Files, path: str, check: str) -> List[Dict[str, 
     return out
 
 
-def merged(findings):
+def merged(findings: Iterable[Finding]) -> List[Finding]:
     """One finding a billing (its id): a chain's listing at every venue billing it -- Cineworld's "Arrietty (4K
     Restoration) Experience It In IMAX" at twenty -- is one thing to triage, its venues listed together."""
-    out = {}
+    out: Dict[str, Finding] = {}
     for f in findings:
         if f["id"] in out:
             kept = out[f["id"]]
@@ -130,7 +132,7 @@ def merged(findings):
     return list(out.values())
 
 
-def still_unjudged(finding, labels, baseline):
+def still_unjudged(finding: Finding, labels: Any, baseline: Collection[Tuple[str, str]]) -> bool:
     """Whether a suspect the recording found is still unjudged by the identity judgements as they stand now: a
     judgement made since the recording takes it off the report at once."""
     if finding["kind"] not in JUDGED_TAKES:
@@ -141,7 +143,7 @@ def still_unjudged(finding, labels, baseline):
     return (normalise(finding["rawTitle"]), finding["film"]) not in baseline
 
 
-def first_seen_of(body):
+def first_seen_of(body: Optional[str]) -> Dict[str, str]:
     """{finding's state key: first-seen date} a previous report's body carries."""
     match = STATE.search(body or "")
     if not match:
@@ -153,7 +155,7 @@ def first_seen_of(body):
     return {k: v for k, v in state.items() if isinstance(v, str)}
 
 
-def commands(cc, finding, recording):
+def commands(cc: str, finding: Finding, recording: str) -> List[str]:
     q = shlex.quote
     venue, raw = finding["venue"], finding["rawTitle"]
     if finding["kind"] in TAKES:
@@ -196,7 +198,8 @@ SECTIONS = [
 BODY_LIMIT = 60000  # GitHub refuses an issue body over 65,536 characters
 
 
-def render(cc, findings, seen, today, max_age, run, run_url, disagree=()):
+def render(cc: str, findings: List[Finding], seen: Dict[str, str], today: datetime.date, max_age: int, run: str, run_url: str,
+           disagree: Sequence[str] = ()) -> Tuple[str, int]:
     """(issue body, overdue count): each billing in full, its triage commands too, while the body fits; the rest as one
     line each."""
     everything = 10 ** 6
@@ -208,7 +211,7 @@ def render(cc, findings, seen, today, max_age, run, run_url, disagree=()):
     return body, overdue
 
 
-def state_key(finding_id):
+def state_key(finding_id: str) -> str:
     """A finding's key in the body's state: short, so the state of hundreds of findings fits beside them."""
     return hashlib.sha1(finding_id.encode("utf-8")).hexdigest()[:16]
 
@@ -266,12 +269,12 @@ def render_at(cc: str, findings: List[Dict[str, Any]], seen: Dict[str, str], tod
     return "\n".join(lines), len(overdue)
 
 
-def gh(args, stdin=None):
+def gh(args: List[str], stdin: Optional[str] = None) -> str:
     """Run gh; its stdout. Raises on failure, and past its time limit."""
     return gh_bounded.gh(args, input=stdin)
 
 
-def find_issue(cc, run_gh):
+def find_issue(cc: str, run_gh: RunGh) -> Optional[Tuple[int, str, str]]:
     """(number, state, body) of the country's issue, or None."""
     listed = json.loads(run_gh(["issue", "list", "--state", "all", "--search", f'in:title "{title_of(cc)}"',
                                 "--json", "number,title,state,body", "--limit", "20"]) or "[]")
@@ -282,7 +285,7 @@ def find_issue(cc, run_gh):
     return issue["number"], issue["state"], issue["body"]
 
 
-def publish(cc, body, has_findings, run_gh, assignee):
+def publish(cc: str, body: str, has_findings: bool, run_gh: RunGh, assignee: Optional[str]) -> str:
     """Create, update, reopen or close the country's issue so it says `body`."""
     issue = find_issue(cc, run_gh)
     if issue is None:
@@ -312,7 +315,7 @@ def _unjudged_findings(files: Files, cc: str, run: str, directory_of: Callable[[
     return [f for f in found if still_unjudged(f, labels, baseline)]
 
 
-def _write_issue(cc: str, found: List[Dict[str, Any]], today: datetime.date, max_age: int, run: str, run_url: str, run_gh: Callable[..., str],
+def _write_issue(cc: str, found: List[Dict[str, Any]], today: datetime.date, max_age: int, run: str, run_url: str, run_gh: RunGh,
                  assignee: Optional[str], dry_run: bool, disagree_of: Callable[[str], List[str]]) -> Tuple[int, str]:
     """(overdue findings, what happened to the country's issue): rendered from the issue's own first-seen state."""
     issue = None if dry_run else find_issue(cc, run_gh)
@@ -323,8 +326,9 @@ def _write_issue(cc: str, found: List[Dict[str, Any]], today: datetime.date, max
     return overdue, "dry run" if dry_run else publish(cc, body, bool(found or disagree), run_gh, assignee)
 
 
-def report(files: Files, countries, run, directory_of, judgements_path, today, max_age, run_url, run_gh, assignee, dry_run,
-           disagree_of=lambda cc: []):
+def report(files: Files, countries: Iterable[str], run: str, directory_of: Callable[[str], str], judgements_path: Optional[str],
+           today: datetime.date, max_age: int, run_url: str, run_gh: RunGh, assignee: Optional[str], dry_run: bool,
+           disagree_of: Callable[[str], List[str]] = lambda cc: []) -> Tuple[int, int, int]:
     """(overdue total, countries read, countries whose issue gh could not read or write). `disagree_of(cc)`: the
     country's "countries disagree" section lines."""
     overdue_total, read, unwritten = 0, 0, 0
@@ -347,7 +351,7 @@ def report(files: Files, countries, run, directory_of, judgements_path, today, m
     return overdue_total, read, unwritten
 
 
-def download(files: Files, run, cc, work, run_gh):
+def download(files: Files, run: str, cc: str, work: str, run_gh: RunGh) -> str:
     """The row's diagnostics artifact of `run`, unpacked under `work`; the directory (empty when there is none). Emptied
     first: a `--work` reused from an earlier run would otherwise refuse to unpack ("file exists") and leave that run's
     files to be reported as this one's."""
@@ -361,7 +365,7 @@ def download(files: Files, run, cc, work, run_gh):
     return target
 
 
-def newest_recording(run_gh):
+def newest_recording(run_gh: RunGh) -> Optional[str]:
     """The newest completed `Record scrape fixtures` run on main, or None. Main's only: a branch recording pins nothing
     anyone replays."""
     listed = json.loads(run_gh(["run", "list", "--workflow", "Record scrape fixtures", "--branch", "main",
@@ -388,7 +392,7 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
-def _report_run(a: argparse.Namespace, today: datetime.date, run_gh: Any, files: Files) -> Tuple[int, int, int]:
+def _report_run(a: argparse.Namespace, today: datetime.date, run_gh: RunGh, files: Files) -> Tuple[int, int, int]:
     """(overdue, countries read, issues unwritten) of reporting run `a.run`'s findings."""
     def directory_of(cc: str) -> str:
         return os.path.join(a.diagnostics, cc) if a.diagnostics else download(files, a.run, cc, a.work, run_gh)
@@ -398,7 +402,7 @@ def _report_run(a: argparse.Namespace, today: datetime.date, run_gh: Any, files:
                   lambda cc: countries_disagree.section(disagreeing, cc))
 
 
-def main(argv, run_gh, files: Files):
+def main(argv: Optional[Sequence[str]], run_gh: RunGh, files: Files) -> int:
     a = _parser().parse_args(argv)
     a.run = a.run or newest_recording(run_gh)
     if not a.run:

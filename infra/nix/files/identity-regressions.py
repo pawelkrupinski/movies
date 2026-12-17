@@ -54,7 +54,12 @@ import re
 import tempfile
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, List, Optional, Tuple, TypedDict
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, TypedDict
+
+Record = Dict[str, Any]  # one take-change line, parsed: the log's fields, t (epoch seconds), cure
+CountedFilms = Dict[Tuple[str, str], Record]  # {(country, tmdb): {count, title, build}}
+Series = List[Tuple[float, Dict[Any, Record]]]  # [(t, {key: info})]
+Episode = Tuple[Any, float, float, Record]
 
 FILM_WINDOW = 6 * 3600
 BUILD_WINDOW = 24 * 3600
@@ -91,7 +96,7 @@ THRESHOLDS: Thresholds = {
 }
 
 
-def parse_time(s):
+def parse_time(s: str) -> float:
     # 2026-10-20T21:13:41.080249024Z -> epoch seconds; Python's fromisoformat takes 6 fraction digits.
     head, _, frac = s.rstrip("Z").partition(".")
     t = datetime.datetime.fromisoformat(head).replace(tzinfo=datetime.timezone.utc).timestamp()
@@ -104,11 +109,11 @@ _WHITESPACE = "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005
 _RUNS = re.compile(f"[{_WHITESPACE}]+")
 
 
-def normalise(text):
+def normalise(text: Optional[str]) -> str:
     return _RUNS.sub(" ", text or "").strip(" ")
 
 
-def load_judgements(path):
+def load_judgements(path: Optional[str]) -> Dict[Tuple[str, str, str, str], str]:
     """{(country, venue or "*", normalised raw title, "tmdb:<id>"): verdict} from identity-judgements.tsv."""
     if not path:
         return {}
@@ -125,7 +130,8 @@ def _judgement_row(raw: str) -> Optional[Tuple[Tuple[str, str, str, str], str]]:
     return (cols[0], normalise(cols[1]) if cols[1] != "*" else "*", normalise(cols[2]), cols[3]), cols[4]
 
 
-def verdict(judgements, country, venue, listing, tmdb):
+def verdict(judgements: Mapping[Tuple[str, str, str, str], str], country: str, venue: str, listing: str,
+            tmdb: Optional[str]) -> Optional[str]:
     """A venue's row overrides "*"'s, as in the judgements file."""
     if not tmdb:
         return None
@@ -133,11 +139,11 @@ def verdict(judgements, country, venue, listing, tmdb):
     return judgements.get((country, normalise(venue), title, film)) or judgements.get((country, "*", title, film))
 
 
-def parse(lines, judgements=None):
+def parse(lines: Iterable[str], judgements: Optional[Mapping[Tuple[str, str, str, str], str]] = None) -> List[Record]:
     """Take-change lines, oldest first. A lost or changed take whose film was judged WRONG for that billing is
     marked `cure`: losing it is the fix, never a regression (DE "Iconic Movie", 31 listings, 2026-10-22)."""
     judgements = judgements or {}
-    out = []
+    out: List[Record] = []
     for line in lines:
         line = line.strip()
         if not line:
@@ -154,16 +160,16 @@ def parse(lines, judgements=None):
     return out
 
 
-def _key(r):
+def _key(r: Record) -> Tuple[str, str, str]:
     return (r.get("country", ""), r.get("venue", ""), r.get("listing", ""))
 
 
-def film_net_lost(records, now, window=FILM_WINDOW):
+def film_net_lost(records: List[Record], now: float, window: float = FILM_WINDOW) -> CountedFilms:
     """{(country, tmdb): {"count", "title", "build"}} for films with a positive net loss."""
     first, last = _first_and_last(records, now, window)
-    net = collections.Counter()
-    builds = collections.defaultdict(collections.Counter)
-    titles = {}
+    net: Dict[Tuple[str, str], int] = collections.Counter()
+    builds: Dict[Tuple[str, str], 'collections.Counter[str]'] = collections.defaultdict(collections.Counter)
+    titles: Dict[Tuple[str, str], str] = {}
     for k, f in first.items():
         before, after = f.get("tmdb_before"), last[k].get("tmdb_after")
         if before and not after and not f.get("cure"):
@@ -188,15 +194,16 @@ def _first_and_last(records: List[Dict[str, Any]], now: float, window: float) ->
     return first, last
 
 
-def build_net_lost(records, now, window=BUILD_WINDOW):
+def build_net_lost(records: List[Record], now: float, window: float = BUILD_WINDOW) -> Dict[Tuple[str, str, str], Record]:
     """{(country, build, cause): {"count", "tmdb", "title"}} for builds that unmatched more than they matched, per
     cause: a gain offsets only a loss of its own cause. A listing that holds a film again by the window's end owes
     nothing, its loss and the gain undoing it alike: US "Game" (12 Alamo listings) went BelowThreshold at every take-up
     of builds 1cdb8ec and 511987c (cause code) and was Filled again 5 s later (cause evidence), so the code's loss stood
     uncancelled and IdentityBuildNetLosses fired for a day over listings that never stayed unmatched (2026-11-09)."""
-    lost, gained = collections.defaultdict(set), collections.defaultdict(set)
-    films = collections.defaultdict(collections.Counter)
-    titles = {}
+    lost: Dict[Tuple[str, str, str], Set[Tuple[str, str, str]]] = collections.defaultdict(set)
+    gained: Dict[Tuple[str, str, str], Set[Tuple[str, str, str]]] = collections.defaultdict(set)
+    films: Dict[Tuple[str, str, str], 'collections.Counter[str]'] = collections.defaultdict(collections.Counter)
+    titles: Dict[Tuple[Tuple[str, str, str], str], str] = {}
     for r in _not_retaken(records, now, window):
         bk = (r.get("country", ""), r.get("build", ""), r.get("cause") or UNSTATED_CAUSE)
         if r["kind"] == "lost" and not r.get("cure"):
@@ -205,7 +212,7 @@ def build_net_lost(records, now, window=BUILD_WINDOW):
             titles.setdefault((bk, r.get("tmdb_before", "")), r.get("title_before") or r.get("listing", ""))
         elif r["kind"] == "gained":
             gained[bk].add(_key(r))
-    out = {}
+    out: Dict[Tuple[str, str, str], Record] = {}
     for bk in lost:
         n = len(lost[bk]) - len(gained.get(bk, ()))
         if n > 0:
@@ -222,11 +229,11 @@ def _not_retaken(records: List[Dict[str, Any]], now: float, window: float) -> Li
     return [r for r in inside if _key(r) not in retaken]
 
 
-def cures(records, now, window=BUILD_WINDOW):
+def cures(records: List[Record], now: float, window: float = BUILD_WINDOW) -> CountedFilms:
     """{(country, tmdb): {"count", "title", "build"}}: listings that lost a take judged wrong in the window."""
-    keys = collections.defaultdict(set)
-    builds = collections.defaultdict(collections.Counter)
-    titles = {}
+    keys: Dict[Tuple[str, str], Set[Tuple[str, str, str]]] = collections.defaultdict(set)
+    builds: Dict[Tuple[str, str], 'collections.Counter[str]'] = collections.defaultdict(collections.Counter)
+    titles: Dict[Tuple[str, str], str] = {}
     for r in records:
         if r.get("cure") and now - window < r["t"] <= now:
             fk = (r.get("country", ""), r.get("tmdb_before", ""))
@@ -236,11 +243,11 @@ def cures(records, now, window=BUILD_WINDOW):
     return {fk: {"count": len(v), "title": titles[fk], "build": builds[fk].most_common(1)[0][0]} for fk, v in keys.items()}
 
 
-def listing_flips(records, now, window=FLIP_WINDOW):
+def listing_flips(records: List[Record], now: float, window: float = FLIP_WINDOW) -> Dict[Tuple[str, str, str], Record]:
     """{(country, tmdb_a, tmdb_b): {"count", "title", "build", "venue"}}: the most changes one listing
     made between the two films (either direction) inside the window."""
-    per = collections.Counter()
-    latest = {}
+    per: 'collections.Counter[Tuple[str, ...]]' = collections.Counter()
+    latest: Dict[Tuple[str, ...], Record] = {}
     for r in records:
         if r["kind"] != "changed" or not (now - window < r["t"] <= now):
             continue
@@ -248,7 +255,7 @@ def listing_flips(records, now, window=FLIP_WINDOW):
         k = _key(r) + (a, b)
         per[k] += 1
         latest[k] = r
-    out = {}
+    out: Dict[Tuple[str, str, str], Record] = {}
     for k, n in per.items():
         pk = (k[0], k[3], k[4])
         if pk not in out or n > out[pk]["count"]:
@@ -258,17 +265,17 @@ def listing_flips(records, now, window=FLIP_WINDOW):
     return out
 
 
-def _escape(v):
+def _escape(v: Any) -> str:
     return str(v).replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
 
 
-def _labels(**kv):
+def _labels(**kv: Any) -> str:
     return "{" + ",".join(f'{k}="{_escape(v)}"' for k, v in kv.items()) + "}"
 
 
-def render(records, now):
+def render(records: List[Record], now: float) -> str:
     """The textfile, `# TYPE` headers and all."""
-    out = []
+    out: List[str] = []
     out.append("# HELP kinowo_identity_film_net_lost Listings that held the film 6h ago and hold no film now, net of listings newly matched to it.")
     out.append("# TYPE kinowo_identity_film_net_lost gauge")
     for (cc, tmdb), v in sorted(film_net_lost(records, now).items()):
@@ -300,14 +307,14 @@ def render(records, now):
     return "\n".join(out) + "\n"
 
 
-def fetch(url, window):
+def fetch(url: str, window: str) -> List[str]:
     query = f"_time:{window} kind:* | fields " + ", ".join(FIELDS)
     data = urllib.parse.urlencode({"query": query}).encode()
     with urllib.request.urlopen(url.rstrip("/") + "/select/logsql/query", data=data, timeout=120) as resp:
         return resp.read().decode("utf-8").splitlines()
 
 
-def publish(args):
+def publish(args: argparse.Namespace) -> None:
     records = parse(fetch(args.url, FETCH_WINDOW), load_judgements(args.judgements))
     text = render(records, datetime.datetime.now(datetime.timezone.utc).timestamp())
     # ATOMIC: node_exporter must never read half a file (a torn line fails the whole file's parse).
@@ -320,15 +327,16 @@ def publish(args):
 
 # ── backtest ──────────────────────────────────────────────────────────────────────────────────────
 
-def build_threshold(country):
+def build_threshold(country: str) -> int:
     t = THRESHOLDS["build_net_lost"]
     return t.get(country, t["*"])
 
 
-def episodes(series_by_step, hold):
+def episodes(series_by_step: Series, hold: float) -> List[Episode]:
     """series_by_step: [(t, {key: info})] where every key present is over its threshold at t.
     Returns [(key, start, end, peak_info)] for runs held at least `hold` seconds (the rule's `for:`)."""
-    open_, done = {}, []
+    open_: Dict[Any, List[Any]] = {}
+    done: List[Tuple[Any, ...]] = []
     for t, firing in series_by_step:
         for k, info in firing.items():
             _extend(open_, k, t, info)
@@ -348,8 +356,10 @@ def _extend(open_: Dict[Any, List[Any]], k: Any, t: float, info: Dict[str, Any])
         open_[k][2] = info
 
 
-def backtest(records, start, end, step):
-    a, b, c = [], [], []
+def backtest(records: List[Record], start: float, end: float, step: float) -> Dict[str, List[Episode]]:
+    a: Series = []
+    b: Series = []
+    c: Series = []
     t = start
     while t <= end:
         a.append((t, {k: v for k, v in film_net_lost(records, t).items() if v["count"] >= THRESHOLDS["film_net_lost"]}))
@@ -364,7 +374,7 @@ def backtest(records, start, end, step):
     }
 
 
-def _fmt(t):
+def _fmt(t: float) -> str:
     return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
 
 
@@ -383,7 +393,7 @@ def backtest_lines(records: List[Dict[str, Any]], step: int, days: int) -> List[
     return lines
 
 
-def run_backtest(args):
+def run_backtest(args: argparse.Namespace) -> None:
     judgements = load_judgements(args.judgements)
     if args.lines:
         with open(args.lines) as f:
@@ -396,7 +406,7 @@ def run_backtest(args):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]] = None) -> None:
     p = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
     pp = sub.add_parser("publish")
