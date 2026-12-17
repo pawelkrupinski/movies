@@ -42,43 +42,63 @@ class ReadFailed(Exception):
     """A read GitHub did not answer (an auth refusal, a 5xx past its retries): never an absent asset."""
 
 
+def optional_env(base: Mapping[str, str], release_exists: bool, timeout: Optional[str]) -> Dict[str, str]:
+    """The environment of a gh-optional.sh call: `base` with the release known to exist and the attempt's bound."""
+    env = dict(base)
+    if release_exists:
+        env["GH_DOWNLOAD_RELEASE_EXISTS"] = "1"
+    if timeout:
+        env["GH_OPTIONAL_TIMEOUT"] = timeout
+    return env
+
+
+def optional_answer(done: tool_process.Captured, args: Sequence[str]) -> bool:
+    """Whether gh-optional.sh downloaded it (False: absent); ReadFailed on a failed read."""
+    if done.code != 0:
+        raise ReadFailed(" ".join(args))
+    return done.stdout.strip() == "present"
+
+
+def recordings_of(listing: str) -> List[List[str]]:
+    """`[run, recordedAt]` of each line of `gh run list`'s `<id> <createdAt>` output."""
+    return [line.split(None, 1) + [""] * (2 - len(line.split(None, 1))) for line in listing.splitlines() if line.strip()]
+
+
 class GitHub(tool_github.GitHub):
     """tool_github's gh (KINOWO_GH, or gh), and the family's own reads: gh-optional.sh, gh_download, the runs."""
 
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
         super().__init__(runner, env, env.get("KINOWO_GH") or "gh")
 
-    def captured(self, argv: Sequence[str], env: Optional[Mapping[str, str]] = None, quiet: bool = False,
-                 bound: Optional[float] = None) -> tool_process.Captured:
-        """`$(argv)`: its stdout captured, its stderr passed on (dropped when quiet); ended past `bound` seconds."""
-        done = self.runner.capture(tool_process.Command(list(argv), env or self.env, timeout=bound))
+    def capture(self, argv: Sequence[str], env: Optional[Mapping[str, str]], bound: Optional[float]) -> tool_process.Captured:
+        """`$(argv)`: its stdout and stderr captured; ended past `bound` seconds."""
+        return self.runner.capture(tool_process.Command(list(argv), env or self.env, timeout=bound))
+
+    def echo(self, done: tool_process.Captured, quiet: bool) -> None:
+        """gh's messages go to stderr as they came (dropped when quiet)."""
         if done.stderr and not quiet:
             sys.stderr.write(done.stderr)
             sys.stderr.flush()
+
+    def captured(self, argv: Sequence[str], env: Optional[Mapping[str, str]] = None, quiet: bool = False,
+                 bound: Optional[float] = None) -> tool_process.Captured:
+        """`$(argv)`: its stdout captured, its stderr passed on (dropped when quiet); ended past `bound` seconds."""
+        done = self.capture(argv, env, bound)
+        self.echo(done, quiet)
         return done
 
     def optional(self, *args: str, release_exists: bool = False, timeout: Optional[str] = None,
                  bound: Optional[float] = None) -> bool:
         """Whether gh-optional.sh downloaded it (False: absent); ReadFailed on a failed read, or one past `bound`
         seconds (each attempt's own bound: `timeout`, its GH_OPTIONAL_TIMEOUT)."""
-        env = dict(self.env)
-        if release_exists:
-            env["GH_DOWNLOAD_RELEASE_EXISTS"] = "1"
-        if timeout:
-            env["GH_OPTIONAL_TIMEOUT"] = timeout
-        done = self.captured([GH_OPTIONAL, *args], env, bound=bound)
-        if done.code != 0:
-            raise ReadFailed(" ".join(args))
-        return done.stdout.strip() == "present"
+        done = self.captured([GH_OPTIONAL, *args], optional_env(self.env, release_exists, timeout), bound=bound)
+        return optional_answer(done, args)
 
     def gh_download(self, seconds: int, args: Sequence[str], env: Mapping[str, str], quiet: bool = False) -> int:
         """scripts/tool-conventions's gh-download (its one classifier of absent against failed, its retries): 0 downloaded,
         3 absent, else failed. gh's messages pass to stderr (dropped when quiet), its stdout too."""
-        done = self.runner.capture(tool_process.Command(
-            ["sh", "-c", 'exec "$@" >&2', "sh", TOOL_CONVENTIONS, "gh-download", str(seconds), *args], env))
-        if done.stderr and not quiet:
-            sys.stderr.write(done.stderr)
-            sys.stderr.flush()
+        done = self.capture(["sh", "-c", 'exec "$@" >&2', "sh", TOOL_CONVENTIONS, "gh-download", str(seconds), *args], env, None)
+        self.echo(done, quiet)
         return done.code
 
     def created_at(self, run: str) -> str:
@@ -91,8 +111,7 @@ class GitHub(tool_github.GitHub):
         done = self.captured([self.gh, "run", "list", "--workflow", "Record scrape fixtures", "--status", "success",
                               "--limit", "10", "--json", "databaseId,createdAt", "--jq",
                               '.[] | "\\(.databaseId) \\(.createdAt)"'])
-        return [line.split(None, 1) + [""] * (2 - len(line.split(None, 1))) for line in done.stdout.splitlines()
-                if line.strip()]
+        return recordings_of(done.stdout)
 
 
 class Step:
@@ -100,8 +119,10 @@ class Step:
     files, with GitHub and the step commands over them."""
 
     def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, out: TextIO,
-                 clock: Callable[[], datetime.datetime], files: Files) -> None:
+                 clock: Callable[[], datetime.datetime], files: Files,
+                 pause: Callable[[float], None] = machine.sleep) -> None:
         self.env = env
+        self.pause = pause
         self.runner = runner
         self.out = out
         self.clock = clock
@@ -113,9 +134,21 @@ class Step:
         self.out.write(line + "\n")
         self.out.flush()
 
+    def status_of(self, argv: Sequence[str]) -> int:
+        """A command's status, run with this step's environment."""
+        return self.runner.run(tool_process.Command(list(argv), self.env))
+
+    def capture_of(self, argv: Sequence[str]) -> tool_process.Captured:
+        """A command's status and output, run with this step's environment."""
+        return self.runner.capture(tool_process.Command(list(argv), self.env))
+
+    def stdout_of(self, argv: Sequence[str]) -> str:
+        """A command's stdout, run with this step's environment."""
+        return self.capture_of(argv).stdout
+
     def run_or_exit(self, argv: Sequence[str]) -> None:
         """`set -e`'s command: its failure ends the step with its status."""
-        status = self.runner.run(tool_process.Command(list(argv), self.env))
+        status = self.status_of(argv)
         if status != 0:
             raise Exit(status)
 

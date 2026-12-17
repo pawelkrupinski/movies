@@ -7,7 +7,6 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts/lib"))
 import convergence_release  # noqa: E402
-import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,7 +27,7 @@ class Corpus:
         self.setup.say(f"scrape corpus from {label} {run} ({recorded})")
         self.setup.actions.export("KINOWO_CONVERGENCE_CORPUS_RUN", run)
         self.setup.actions.export("KINOWO_CONVERGENCE_CORPUS_RECORDED_AT", recorded)
-        self.setup.runner.run(tool_process.Command(["ls", "-l", f"{ARCHIVE}/"], self.env))
+        self.setup.status_of(["ls", "-l", f"{ARCHIVE}/"])
 
     def restore(self, code: str) -> int:
         self.files.make_directories(ARCHIVE)
@@ -121,15 +120,14 @@ def named(files: Files, root: str, suffix: str) -> int:
 def unpack(setup: convergence_release.Step, code: str, mode: str) -> int:
     # The enrichment tree, fetched in the background since the top of the action. A replay leg's missing pin (exit 3)
     # ends the leg; a recording falls through to fetching live.
-    tree = setup.runner.run(tool_process.Command([os.path.join(ROOT, "scripts/ci/in-background.sh"), "wait",
-                                                  "tree-restore", "900"], setup.env))
+    tree = setup.status_of([os.path.join(ROOT, "scripts/ci/in-background.sh"), "wait", "tree-restore", "900"])
     if tree != 0 and not (tree == 3 and mode == "record"):
         return tree
     move_tree_in(setup, os.path.join(setup.env.get("RUNNER_TEMP", ""), "tree-stage/test/resources/fixtures"))
     archive = f"{ARCHIVE}/scrapes-{code}.tar.gz"
     if setup.files.is_file(archive):
         setup.run_or_exit([os.path.join(HERE, "unpack-fixture-archive.sh"), archive])
-        size = setup.runner.capture(tool_process.Command(["du", "-h", archive], setup.env)).stdout.split("\t")[0]
+        size = setup.stdout_of(["du", "-h", archive]).split("\t")[0]
         setup.say(f"restored {archive} ({size})")
     else:
         setup.say(f"no {archive} — this leg fetches live for it and the recorder captures it next")

@@ -23,7 +23,6 @@ restore_enrichment_tree_test.py beside it."""
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 from typing import List, Mapping, Optional, Tuple
 
@@ -38,6 +37,19 @@ USAGE = "usage: restore-enrichment-tree.sh <code> <mode> <stage dir>"
 ABSENT = 3
 
 
+class Commands:
+    """The commands an unpack runs, one effect a method, with the step's environment."""
+
+    def __init__(self, runner: Runner, env: Mapping[str, str]) -> None:
+        self.runner, self.env = runner, env
+
+    def status(self, argv: List[str]) -> int:
+        return self.runner.run(Command(argv, self.env))
+
+    def stdout(self, argv: List[str]) -> str:
+        return self.runner.capture(Command(argv, self.env)).stdout
+
+
 class Restore:
     def __init__(self, code: str, mode: str, stage: str, env: Mapping[str, str], runner: Runner,
                  files: Files) -> None:
@@ -46,6 +58,7 @@ class Restore:
         self.stage = stage
         self.env = env
         self.runner = runner
+        self.commands = Commands(runner, env)
         self.files = files
         # The pinned pair's tree for a hermetic leg, the working tree for a recording one. Unpacked by whatever name
         # it downloads under -- the tarball's paths are what place it, and its magic what inflates it.
@@ -100,12 +113,11 @@ class Restore:
         return None
 
     def unpacked(self, tree: str) -> int:
-        self.runner.run(Command(["ls", "-l", self.archives + "/"], self.env))
-        status = self.runner.run(Command([os.path.join(HERE, "unpack-fixture-archive.sh"), tree, self.stage],
-                                         self.env))
+        self.commands.status(["ls", "-l", self.archives + "/"])
+        status = self.commands.status([os.path.join(HERE, "unpack-fixture-archive.sh"), tree, self.stage])
         if status != 0:
             return status
-        size = subprocess.run(["du", "-h", tree], stdout=subprocess.PIPE, text=True).stdout.split("\t", 1)[0]
+        size = self.commands.stdout(["du", "-h", tree]).split("\t", 1)[0]
         print(f"restored {tree} ({size})", flush=True)
         # A HERMETIC leg's pair is the pinned tree AND the fills earlier legs published over it, oldest first
         # ("Resolve the recorded pair" names them in KINOWO_CONVERGENCE_FILL_ASSETS; convergence-fill.sh). One it
@@ -114,8 +126,7 @@ class Restore:
         fills = self.env.get("KINOWO_CONVERGENCE_FILL_ASSETS", "").split()
         if self.mode == "record" or not fills:
             return 0
-        return self.runner.run(Command([os.path.join(HERE, "convergence-fill.sh"), "unpack", self.stage, *fills],
-                                       self.env))
+        return self.commands.status([os.path.join(HERE, "convergence-fill.sh"), "unpack", self.stage, *fills])
 
     def run(self, tag: str) -> int:
         self.files.make_directories(self.archives)

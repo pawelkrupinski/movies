@@ -48,15 +48,49 @@ echo $((steps + 1)) > "{counter}"
 """
 
 
+def failed_status(error: BaseException) -> int:
+    """The status a command that did not finish stands for: 124 past its bound, 127 when it cannot be run."""
+    return 124 if isinstance(error, subprocess.TimeoutExpired) else 127
+
+
 def run(argv: Sequence[str], timeout: Optional[float] = None) -> "tuple[int, str]":
-    """A command's status and stdout, its stderr passed on; 124 past `timeout` (`timeout 60 gh ...`)."""
+    """A command's status and stdout, its stderr passed on; 124 past `timeout` (`timeout 60 gh ...`), 127 when it cannot be run."""
     try:
         done = subprocess.run(list(argv), stdout=subprocess.PIPE, text=True, timeout=timeout)
-        return done.returncode, done.stdout
-    except subprocess.TimeoutExpired:
-        return 124, ""
-    except OSError:
-        return 127, ""
+    except (subprocess.TimeoutExpired, OSError) as error:
+        return failed_status(error), ""
+    return done.returncode, done.stdout
+
+
+class Host:
+    """The disk and the processes the bisection touches, one effect a method (stdlib only: this file runs outside the tree)."""
+
+    def read_text(self, path: str) -> str:
+        with open(path) as f:
+            return f.read()
+
+    def write_text(self, path: str, text: str) -> None:
+        with open(path, "w") as f:
+            f.write(text)
+
+    def append_text(self, path: str, text: str) -> None:
+        with open(path, "a") as f:
+            f.write(text)
+
+    def scratch(self) -> "tempfile.TemporaryDirectory[str]":
+        return tempfile.TemporaryDirectory()
+
+    def make_executable(self, path: str) -> None:
+        os.chmod(path, 0o755)
+
+    def run_step(self, command: str) -> int:
+        return subprocess.run([command]).returncode
+
+    def run_bisect(self, wrapper: str) -> None:
+        subprocess.run(["git", "bisect", "run", wrapper], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def reset_bisect(self) -> None:
+        subprocess.run(["git", "bisect", "reset"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def pathspecs_of(lines: Sequence[str]) -> List[str]:
@@ -86,8 +120,9 @@ def date_now() -> int:
 
 class Bisect:
     def __init__(self, env: Mapping[str, str], runner: Callable[..., "tuple[int, str]"] = run,
-                 now: Callable[[], int] = date_now) -> None:
+                 now: Callable[[], int] = date_now, host: Host = Host()) -> None:
         self.env = env
+        self.host = host
         self.run = runner
         self.now = now
 
@@ -97,8 +132,7 @@ class Bisect:
     def pathspecs(self) -> List[str]:
         """The pipeline paths, as git pathspecs (`dir/**` becomes `dir/`)."""
         path = self.env.get("CONVERGENCE_PATHS_FILE") or os.path.join(HERE, "../convergence-paths.txt")
-        with open(path) as f:
-            return pathspecs_of(f.readlines())
+        return pathspecs_of(self.host.read_text(path).splitlines(keepends=True))
 
     def last_green(self) -> int:
         """1: no run's full leg passed. 2: the runs could not be read -- an outage, not "nothing to bisect from"."""
@@ -131,11 +165,10 @@ class Bisect:
         if not path:
             print("\n".join(lines))
             return
-        with open(path, "a") as f:
-            f.write("".join(line + "\n" for line in lines))
+        self.host.append_text(path, "".join(line + "\n" for line in lines))
 
     def step(self) -> int:
-        return subprocess.run([self.env.get("STEP_COMMAND", "")]).returncode
+        return self.host.run_step(self.env.get("STEP_COMMAND", ""))
 
     def checkout_and_step(self, sha: str) -> int:
         self.git("checkout", "-q", "--force", sha)
@@ -193,21 +226,19 @@ class Bisect:
         """`git bisect run` drives the search; a wrapper enforces the caps (exit 255 aborts, the remaining candidates
         left in refs/bisect/*). The budget is the HALVINGS': the two confirming replays are the price of any answer."""
         started = self.now()
-        with tempfile.TemporaryDirectory() as directory:
+        with self.host.scratch() as directory:
             counter, wrapper = os.path.join(directory, "counter"), os.path.join(directory, "wrapper")
-            with open(counter, "w") as f:
-                f.write("0\n")
-            with open(wrapper, "w") as f:
-                f.write(WRAPPER.format(counter=counter, max_steps=self.env.get("MAX_STEPS") or 3, started=started,
-                                       budget=self.env.get("BUDGET_MINUTES") or 90, step=self.env.get("STEP_MINUTES") or 20,
-                                       command=self.env.get("STEP_COMMAND", "")))
-            os.chmod(wrapper, 0o755)
+            self.host.write_text(counter, "0\n")
+            self.host.write_text(wrapper, WRAPPER.format(
+                counter=counter, max_steps=self.env.get("MAX_STEPS") or 3, started=started,
+                budget=self.env.get("BUDGET_MINUTES") or 90, step=self.env.get("STEP_MINUTES") or 20,
+                command=self.env.get("STEP_COMMAND", "")))
+            self.host.make_executable(wrapper)
             self.git("bisect", "start", "--first-parent", bad, good, "--", *specs)
-            subprocess.run(["git", "bisect", "run", wrapper], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            with open(counter) as f:
-                replays = f.read().strip()
+            self.host.run_bisect(wrapper)
+            replays = self.host.read_text(counter).strip()
             self.report(specs, replays)
-        subprocess.run(["git", "bisect", "reset"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.host.reset_bisect()
 
     def report(self, specs: List[str], replays: str) -> None:
         """Decided from bisect's own refs, never its prose (git 2.55 reworded "is the first bad commit"): what is left
@@ -228,8 +259,7 @@ class Bisect:
     def finish_exact(self, sha: str, why: str) -> None:
         self.verdict(f"**First bad commit: {self.describe(sha)}** — {why}.")
         if self.env.get("FIRST_BAD_FILE"):
-            with open(self.env["FIRST_BAD_FILE"], "w") as f:
-                f.write(sha + "\n")
+            self.host.write_text(self.env["FIRST_BAD_FILE"], sha + "\n")
 
 
 def main(argv: List[str]) -> int:

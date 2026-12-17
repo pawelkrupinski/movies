@@ -35,14 +35,12 @@ from __future__ import annotations
 import os
 import re
 import sys
-import time
 from typing import Callable, List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 import convergence_fill_folds  # noqa: E402  (its own directory is sys.path's first, run as a script)
 from processes import machine  # noqa: E402
 import convergence_release  # noqa: E402
-import tool_process  # noqa: E402
 
 TOOL = "convergence-fill.sh"
 ATTEMPTS = 3
@@ -71,7 +69,7 @@ class Fill(convergence_release.Step):
 
     def quietly(self) -> "Fill":
         """This tool with its own lines set aside, as `"$0" <subcommand> > /dev/null` ran it."""
-        return Fill(self.env, self.runner, convergence_release.Discard(), self.clock, self.files)
+        return Fill(self.env, self.runner, convergence_release.Discard(), self.clock, self.files, self.pause)
 
     def seconds(self, variable: str, default: int) -> int:
         return int(self.env.get(variable) or default)
@@ -79,7 +77,7 @@ class Fill(convergence_release.Step):
     def backoff(self, attempt: int) -> None:
         """The wait doubling from CONVERGENCE_FILL_LIST_BACKOFF seconds (5): one GitHub 5xx is not a release that cannot
         be read, and failing the leg on it re-runs a whole convergence row."""
-        time.sleep(self.seconds("CONVERGENCE_FILL_LIST_BACKOFF", 5) << (attempt - 1))
+        self.pause(self.seconds("CONVERGENCE_FILL_LIST_BACKOFF", 5) << (attempt - 1))
 
     def download_env(self) -> "dict[str, str]":
         """Every download goes through gh_download, on the listing's back-off; the rolling release is permanent, so its
@@ -145,7 +143,7 @@ class Fill(convergence_release.Step):
         for attempt in range(1, ATTEMPTS + 1):
             if self.download("release", "download", self.tag(), "--pattern", fill, "--dir", downloads, "--clobber",
                              attempts="1") and \
-                    self.runner.run(tool_process.Command([UNPACK, os.path.join(downloads, fill), stage], self.env)) == 0:
+                    self.status_of([UNPACK, os.path.join(downloads, fill), stage]) == 0:
                 return True
             if attempt < ATTEMPTS:
                 self.backoff(attempt)
@@ -158,9 +156,9 @@ class Fill(convergence_release.Step):
             return 0
         self.files.make_directories(os.path.dirname(archive) or ".")
         script = 'set -o pipefail; tar -C "$1" -cf - . | zstd -q -T0 -3 -c > "$2"'
-        if self.runner.run(tool_process.Command(["bash", "-c", script, "_", directory, archive], self.env)) != 0:
+        if self.status_of(["bash", "-c", script, "_", directory, archive]) != 0:
             return 1
-        size = self.runner.capture(tool_process.Command(["du", "-h", archive], self.env)).stdout.split("\t")[0]
+        size = self.stdout_of(["du", "-h", archive]).split("\t")[0]
         self.say(f"packed {files} fetched file(s) into {archive} ({size})")
         return 0
 

@@ -60,13 +60,26 @@ def start_refusal(env: Mapping[str, str]) -> str:
     return ""
 
 
+class Commands:
+    """The commands a recording runs, one effect a method: run with its environment."""
+
+    def __init__(self, runner: tool_process.Runner) -> None:
+        self.runner = runner
+
+    def run(self, argv: List[str], env: Mapping[str, str], cwd: str) -> int:
+        return self.runner.run(tool_process.Command(argv, env, cwd=cwd))
+
+    def capture(self, argv: List[str], env: Mapping[str, str], cwd: str) -> tool_process.Captured:
+        return self.runner.capture(tool_process.Command(argv, env, cwd=cwd))
+
+
 class Recording:
     def __init__(self, root: str, env: Mapping[str, str], runner: tool_process.Runner, files: Files, out: TextIO,
                  err: TextIO) -> None:
         self.root = root
         self.files = files
         self.env: Dict[str, str] = dict(env)
-        self.runner = runner
+        self.commands = Commands(runner)
         self.out = out
         self.err = err
 
@@ -95,7 +108,7 @@ class Recording:
         name = self.env["KINOWO_FIXTURE_DIR"]
         relative = f"test/resources/fixtures/{name}"
         self.say(f"Recording the {country} fixture corpus into {relative} …")
-        status = self.runner.run(tool_process.Command(["sbt", RECORDER], self.env, cwd=self.root))
+        status = self.commands.run(["sbt", RECORDER], self.env, self.root)
         if status != 0:
             return status
         count = self.verified(relative)
@@ -118,10 +131,10 @@ class Recording:
 
     def zipped(self, target: str, name: str, count: int) -> int:
         fixtures = os.path.join(self.root, "test/resources/fixtures")
-        status = self.runner.run(tool_process.Command(["zip", "-q", "-r", "-X", target, name], self.env, cwd=fixtures))
+        status = self.commands.run(["zip", "-q", "-r", "-X", target, name], self.env, fixtures)
         if status != 0:
             return status
-        size = self.runner.capture(tool_process.Command(["du", "-h", target], self.env, cwd=self.root))
+        size = self.commands.capture(["du", "-h", target], self.env, self.root)
         if size.code != 0:
             self.err.write(size.stderr)
             return size.code

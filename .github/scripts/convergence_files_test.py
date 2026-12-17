@@ -12,7 +12,7 @@ import os
 import pathlib
 import sys
 import unittest
-from typing import List, Optional
+from typing import List, Optional, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import convergence_fill  # noqa: E402
@@ -164,6 +164,9 @@ class FakeRelease:
 
     def quietly(self) -> "FakeRelease":
         return self
+
+    def capture_of(self, argv: Sequence[str]) -> tool_process.Captured:
+        return self.runner.capture(tool_process.Command(list(argv), self.env))
 
 
 class FoldFilesTest(unittest.TestCase):

@@ -6,7 +6,7 @@ import io
 import os
 import re
 import sys
-from typing import Iterable, List, Mapping, Optional, Protocol, Set
+from typing import Iterable, List, Mapping, Optional, Protocol, Sequence, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts/lib"))
 import convergence_release  # noqa: E402
@@ -35,6 +35,8 @@ class Release(Protocol):
     def pack(self, directory: str, archive: str) -> int: ...
 
     def quietly(self) -> "Release": ...
+
+    def capture_of(self, argv: Sequence[str]) -> tool_process.Captured: ...
 
 
 def last_fold(names: List[str]) -> Optional[int]:
@@ -148,8 +150,7 @@ def publish_fold(fill: Release, work: str, laid: List[str], fold: str, code: str
     if quiet.pack(os.path.join(work, "tree"), os.path.join(work, fold)) != 0:
         return False
     # A name is never replaced: an upload refused because a concurrent fold published this very name is that fold done
-    upload = fill.runner.capture(tool_process.Command(
-        [convergence_release.GH_RELEASE, "upload", fill.tag(), os.path.join(work, fold)], fill.env))
+    upload = fill.capture_of([convergence_release.GH_RELEASE, "upload", fill.tag(), os.path.join(work, fold)])
     if upload.code != 0 and fold not in (fill.assets() or []):
         fill.say(f"::warning::could not publish {fold}")
         return False
@@ -171,8 +172,7 @@ def fold(fill: Release, code: str, corpus: str) -> int:
     # Everything before the PREVIOUS fold: that fold holds it, and stays for the legs that listed before this one.
     stale = before_fold(names)
     for asset in stale:
-        fill.runner.capture(tool_process.Command([convergence_release.GH_RELEASE, "delete-asset", fill.tag(), asset, "-y"],
-                                                 fill.env))
+        fill.capture_of([convergence_release.GH_RELEASE, "delete-asset", fill.tag(), asset, "-y"])
     if stale:
         fill.say(f"deleted {len(stale)} fill(s) the fold before it holds")
     return 0

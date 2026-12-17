@@ -72,6 +72,25 @@ def run_id_in(code: int, stdout: str) -> str:
     return found if found.isdigit() else ""
 
 
+class Commands:
+    """The commands a kick runs, one effect a method, with its environment."""
+
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
+        self.runner, self.env = runner, env
+
+    def diff_since(self, base: str, head: str, matcher: str, paths: str) -> tool_process.Captured:
+        """The matcher's answer over the names of what changed between `base` and `head`."""
+        return self.runner.capture(tool_process.Command(
+            ["bash", "-c", 'set -o pipefail; git diff --name-only "$1" "$2" | "$3" "$4"', "diff", base, head, matcher, paths],
+            self.env))
+
+    def succeeds(self, argv: List[str]) -> bool:
+        return self.runner.capture(tool_process.Command(argv, self.env)).code == 0
+
+    def captured(self, argv: List[str], timeout: float) -> tool_process.Captured:
+        return self.runner.capture(tool_process.Command(argv, self.env, timeout=timeout))
+
+
 class Kick:
     def __init__(self, head: str, ref: str, env: Mapping[str, str], runner: tool_process.Runner,
                  dispatcher: tool_dispatch.Dispatcher) -> None:
@@ -80,6 +99,7 @@ class Kick:
         self.matcher = env.get("CHANGED_PATHS_MATCHER") or os.path.join(HERE, "..", "actions", "changed-paths",
                                                                           "matches.sh")
         self.gh = tool_github.GitHub(runner, env, "gh")
+        self.commands = Commands(runner, env)
         self.failed = False
 
     def suite(self, workflow: str) -> None:
@@ -90,20 +110,12 @@ class Kick:
         base = (self.gh.read(["run", "list", "--workflow", workflow, "--branch", self.ref, "--limit", "1",
                               "--json", "headSha", "--jq", '.[0].headSha // ""'],
                              float(self.env.get("KICK_CONVERGENCE_GH_TIMEOUT") or 60), quiet=True) or "").strip()
-        diff = self.diff_since(base) if base and self.git_ok(["git", "cat-file", "-e", f"{base}^{{commit}}"]) else None
+        known = bool(base) and self.commands.succeeds(["git", "cat-file", "-e", f"{base}^{{commit}}"])
+        diff = self.commands.diff_since(base, self.head, self.matcher, self.paths) if known else None
         dispatch, said = suite_step(workflow, base, self.head, diff)
         print(said)
         if dispatch:
             self.dispatch(workflow)
-
-    def diff_since(self, base: str) -> tool_process.Captured:
-        """Whether the pipeline paths changed since `base`: the matcher's answer over the diff's names."""
-        return self.runner.capture(tool_process.Command(
-            ["bash", "-c", 'set -o pipefail; git diff --name-only "$1" "$2" | "$3" "$4"', "diff", base, self.head,
-             self.matcher, self.paths], self.env))
-
-    def git_ok(self, argv: List[str]) -> bool:
-        return self.runner.capture(tool_process.Command(argv, self.env)).code == 0
 
     def dispatch(self, workflow: str) -> None:
         """A RUN OF THIS COMMIT ALREADY QUEUED OR RUNNING judges it: a second one only waits behind it in the lane,
@@ -130,7 +142,7 @@ class Kick:
         if workflow != IDENTITY:
             return ""
         argv, timeout = reuse_search(self.head, self.env)
-        done = self.runner.capture(tool_process.Command(argv, self.env, timeout=timeout))
+        done = self.commands.captured(argv, timeout)
         return run_id_in(done.code, done.stdout)
 
 
