@@ -114,6 +114,12 @@ object IdentityUnifiedDataset {
     }, !fromFixture && taken.nonEmpty && !weakOk)
   }
 
+  /** What a country's clusters are read with: each family's answers, the poster store and cache, the finds, and the year the stage reads as this one. */
+  private final case class Answered(answers: Seq[(VoterFamily, FamilyAnswers)], posterStore: PosterAnswerStore, posters: Option[CachedPosters],
+                                    finds: Map[ImdbId, Option[TmdbId]], thisYear: Int)
+
+  private type Cluster = ((Seq[Listing], ResolverDecision, ResolverDecision, IdentityLookups), Boolean)
+
   private def country(l: DecorationCorpora.Loaded, harness: settings.HarnessConfiguration, labels: Seq[UnmatchedClusters.Label],
                       threads: Int): Seq[Row] = {
     val c        = l.c
@@ -121,8 +127,32 @@ object IdentityUnifiedDataset {
     val started  = tools.Stopwatch.start()
     val capture  = Some(UnmatchedClusters.fixturePath(c.country)).filter(Files.exists(_)).map(UnmatchedClusters.read)
     val outcome  = capture.map(UnmatchedClusters.replay(_))
+    val answered = answeredOf(l, harness, capture)
+    val (clusters, fixtureSize) = clustersOf(l, capture, outcome)
+    val rowsOf   = new ClusterRows(l, labels, answered)
 
-    // the families' answers: prod's filed ones, the fixture's beside them
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(threads)
+    val rows = try clusters.map { case ((listings, model, today, venues), fromFixture) =>
+      pool.submit(new java.util.concurrent.Callable[Seq[Row]] {
+        def call(): Seq[Row] = scala.util.Try(rowsOf.of(code, listings, model, today, venues, fromFixture)).recover { case e =>
+          rowsOf.count("failed"); System.err.println(s"[$code] ${model.members.headOption.map(ListingKey.serialised).getOrElse("")}: $e " +
+            e.getStackTrace.take(6).mkString(" < ")); Nil
+        }.get
+      })
+    }.flatMap(_.get()) finally pool.shutdown()
+
+    val labelled = rows.groupBy(_.source).view.mapValues(_.size).toMap
+    println(f"[${c.label}] ${clusters.size} clusters ($fixtureSize from the unmatched fixture) → ${rows.size} contender rows " +
+      s"$labelled; ${rowsOf.stats.asScala.toSeq.sortBy(_._1).map { case (k, v) => s"$k ${v.get}" }.mkString(", ")} " +
+      f"in ${started.seconds}%.0fs")
+    rows
+  }
+
+  /** The families' answers (prod's filed ones, the fixture's beside them), the posters, and the IMDb ids a family took on TMDB:
+   *  the capture's, and those `ModelTakeAnswersFill` found for the model's takes. */
+  private def answeredOf(l: DecorationCorpora.Loaded, harness: settings.HarnessConfiguration, capture: Option[UnmatchedClusters.Capture]): Answered = {
+    val c    = l.c
+    val code = c.country.code
     val docs = new InMemoryTmdbDocuments
     harness.identityFamilySeed.foreach(seed => FamilyAnswerFile.fileInto(docs, seed.value.resolve(FamilyAnswerFile.exportName(code))))
     capture.foreach(cap => docs.put(TmdbKind.Family, cap.families.toSeq))
@@ -130,13 +160,16 @@ object IdentityUnifiedDataset {
     val answers: Seq[(VoterFamily, FamilyAnswers)] = UnmatchedClusters.familiesOf(c.country).map(f => f -> store.answers(f))
     val posterStore = new PosterAnswerStore(store, tools.SpecClock.Pinned)
     val posters = harness.identityPosterCache.map(cache => new CachedPosters(cache.value, live = None, c.country.language.getLanguage, offline = true))
-    // the IMDb ids a family took, on TMDB: the capture's, and those `ModelTakeAnswersFill` found for the model's takes
     val seedFinds = harness.identityFamilySeed.map(_.value.resolve(s"finds-$code.tsv")).filter(Files.exists(_)).toSeq
       .flatMap(f => Files.readAllLines(f).asScala.filter(_.nonEmpty).map(_.split('\t')).map(a => ImdbId(a(0)) -> a.lift(1).flatMap(_.toIntOption).map(TmdbId(_))))
     val finds   = seedFinds.toMap ++ capture.fold(Map.empty[ImdbId, Option[TmdbId]])(_.finds)
     val thisYear = java.time.LocalDate.ofInstant(tools.SpecClock.Pinned.instant(), java.time.ZoneOffset.UTC).getYear
+    Answered(answers, posterStore, posters, finds, thisYear)
+  }
 
-    // the fixture's clusters, as the agreement stage took them; the rest of the corpus as the model decided
+  /** The fixture's clusters, as the agreement stage took them, then the rest of the corpus as the model decided (each with whether
+   *  it is the fixture's); and how many the fixture's are. */
+  private def clustersOf(l: DecorationCorpora.Loaded, capture: Option[UnmatchedClusters.Capture], outcome: Option[UnmatchedClusters.Outcome]): (Seq[Cluster], Int) = {
     val fixture: Seq[(Seq[Listing], ResolverDecision, ResolverDecision, IdentityLookups)] = (for {
       cap <- capture.toSeq
       out <- outcome.toSeq
@@ -147,13 +180,18 @@ object IdentityUnifiedDataset {
     val covered = fixture.flatMap(_._2.members).toSet
     val corpus  = DecorationCorpora.beyond(covered, l.unpinned.decisions)
       .map(decision => (decision.members.flatMap(l.byKey.get), decision, decision, l.lookups: IdentityLookups))
-    val clusters = fixture.map(_ -> true) ++ corpus.map(_ -> false)
+    (fixture.map(_ -> true) ++ corpus.map(_ -> false), fixture.size)
+  }
 
+  /** A country's contender rows, cluster by cluster, with a count of the clusters that read one way or another. */
+  private final class ClusterRows(l: DecorationCorpora.Loaded, labels: Seq[UnmatchedClusters.Label], read: Answered) {
+    import read.{answers, finds, posterStore, posters, thisYear}
+    private val c = l.c
     val stats = new java.util.concurrent.ConcurrentHashMap[String, java.util.concurrent.atomic.AtomicInteger]()
     def count(what: String): Unit = stats.computeIfAbsent(what, _ => new java.util.concurrent.atomic.AtomicInteger()).incrementAndGet()
 
-    def clusterRows(code: String, listings: Seq[Listing], model: ResolverDecision, today: ResolverDecision, venues: IdentityLookups,
-                    fromFixture: Boolean): Seq[Row] = {
+    def of(code: String, listings: Seq[Listing], model: ResolverDecision, today: ResolverDecision, venues: IdentityLookups,
+           fromFixture: Boolean): Seq[Row] = {
       if (listings.isEmpty) Nil else {
         val nodes    = model.members.flatMap(l.nodeOf.get).distinctBy(_.keys)
         if (nodes.isEmpty) count("no-nodes")
@@ -191,7 +229,7 @@ object IdentityUnifiedDataset {
 
     /** Each venue poster's nearest distance to each TMDB film the cluster's evidence reaches, as the agreement stage reads
      *  them — from the answers filed, else the poster cache; none where no poster is held. */
-    def posterDistances(listings: Seq[Listing], nodes: Seq[IdentityResolver.NodeEvidence], verdicts: Seq[services.identity.agreement.FamilyVerdict]):
+    private def posterDistances(listings: Seq[Listing], nodes: Seq[IdentityResolver.NodeEvidence], verdicts: Seq[services.identity.agreement.FamilyVerdict]):
         Seq[Map[TmdbId, Option[Int]]] = {
       val urls = PosterEvidence.urls(listings)
       if (urls.isEmpty) Nil
@@ -207,21 +245,5 @@ object IdentityUnifiedDataset {
           film => answered(posterStore.film(film), services.identity.vocabulary.PosterQuestion.Film(film)).getOrElse(Nil))
       }
     }
-
-    val pool = java.util.concurrent.Executors.newFixedThreadPool(threads)
-    val rows = try clusters.map { case ((listings, model, today, venues), fromFixture) =>
-      pool.submit(new java.util.concurrent.Callable[Seq[Row]] {
-        def call(): Seq[Row] = scala.util.Try(clusterRows(code, listings, model, today, venues, fromFixture)).recover { case e =>
-          count("failed"); System.err.println(s"[$code] ${model.members.headOption.map(ListingKey.serialised).getOrElse("")}: $e " +
-            e.getStackTrace.take(6).mkString(" < ")); Nil
-        }.get
-      })
-    }.flatMap(_.get()) finally pool.shutdown()
-
-    val labelled = rows.groupBy(_.source).view.mapValues(_.size).toMap
-    println(f"[${c.label}] ${clusters.size} clusters (${fixture.size} from the unmatched fixture) → ${rows.size} contender rows " +
-      s"$labelled; ${stats.asScala.toSeq.sortBy(_._1).map { case (k, v) => s"$k ${v.get}" }.mkString(", ")} " +
-      f"in ${started.seconds}%.0fs")
-    rows
   }
 }

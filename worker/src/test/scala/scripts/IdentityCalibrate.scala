@@ -155,7 +155,21 @@ object IdentityCalibrate {
     val obs = listings(country, corpora, prod, startIdx, decorations).toIndexedSeq
     val answers = cfg.inputs.answers(country)
     println(s"[$cc] ${obs.size} listings (${obs.groupMapReduce(_.source)(_ => 1)(_ + _)}), ${prod.films.size} production films")
+    val pools = candidatePools(obs, answers, prod)
+    val lfPairs = listingFilmPairs(obs, pools)
+    // Corroboration of production's proposal, from the listing's own evidence and other venues'.
+    val proposal: Map[Int, Int] = obs.flatMap(o => o.prodFilm.flatMap(prod.films.get).flatMap(_.tmdbId).map(o.idx -> _)).toMap
+    val evidence = proposalEvidence(obs, startIdx, lfPairs, proposal)
+    val ll = listingListingPairs(obs, startIdx)
+    val stats = Map(
+      "listings" -> obs.size, "proposed" -> proposal.size, "proposalWithDetails" -> evidence.size,
+      "lfPairs" -> lfPairs.size, "llPairs" -> ll.size)
+    println(s"[$cc] $stats")
+    CountryData(cc, obs, evidence, lfPairs, ll, prod.films, id => answers.details(TmdbId(id)), stats)
+  }
 
+  /** Each listing's candidate films by TMDB id, each with the best rank of the searches that returned it and the titles the venues publish for it. */
+  private def candidatePools(obs: IndexedSeq[Obs], answers: TmdbAnswers, prod: ProdSnapshot): IndexedSeq[Map[Int, (Option[Int], Film)]] = {
     // Candidate pools: every film the listing's own title queries returned, best rank kept.
     val searched: IndexedSeq[Map[Int, (Option[Int], Film)]] = obs.map { o =>
       val ranked = answers.bestRanked(queries(o.listing))
@@ -175,7 +189,11 @@ object IdentityCalibrate {
     val venueTitles = IdentityMeasures.venueTitles(obs.map(_.listing),
       searched.flatMap(_.toSeq.map { case (id, (_, f)) => TmdbId(id) -> f }).sortBy(_._1).distinctBy(_._1))
     val pools = searched.map(_.map { case (id, (rank, f)) => id -> (rank, IdentityMeasures.withVenueTitles(f, venueTitles.getOrElse(TmdbId(id), Nil))) })
+    pools
+  }
 
+  /** Every listing's pairs with its candidate films, measured: the title relations, the venues corroborating, the houses the banners bill. */
+  private def listingFilmPairs(obs: IndexedSeq[Obs], pools: IndexedSeq[Map[Int, (Option[Int], Film)]]): Seq[LfPair] = {
     // Venue co-occurrence: per title group, which venues' own facts back each candidate.
     val groups: Map[String, IndexedSeq[Int]] = obs.indices.groupBy(i => IdentityMeasures.key(obs(i).listing.title))
     // each member keyed by its venue and the page claim its facts are, as the resolver's corpus keys them (Backer)
@@ -202,10 +220,11 @@ object IdentityCalibrate {
         lf += LfPair(o.idx, id, IdentityMeasures.listingFilm(o.listing, f, rank, rivals, venues, houses, qualifiers))
       }
     }
-    val lfPairs = lf.result()
+    lf.result()
+  }
 
-    // Corroboration of production's proposal, from the listing's own evidence and other venues'.
-    val proposal: Map[Int, Int] = obs.flatMap(o => o.prodFilm.flatMap(prod.films.get).flatMap(_.tmdbId).map(o.idx -> _)).toMap
+  /** What production's proposals are corroborated and denied by, from the listing's own evidence and other venues'. */
+  private def proposalEvidence(obs: IndexedSeq[Obs], startIdx: Int, lfPairs: Seq[LfPair], proposal: Map[Int, Int]): Map[Int, Evidence] = {
     val pairsOf = lfPairs.groupBy(_.obs)
     val own: Map[Int, (Set[String], Set[String])] =
       lfPairs.iterator.filter(p => proposal.get(p.obs).contains(p.tmdbId)).map { p =>
@@ -223,7 +242,11 @@ object IdentityCalibrate {
         .map(_.venue).distinct.size
       i -> Evidence(proposal(i), if (others >= 2) agree + "venues" else agree, deny)
     }
+    evidence
+  }
 
+  /** The listing-listing pairs: listings sharing a block key (title, a banner segment, an original title). */
+  private def listingListingPairs(obs: IndexedSeq[Obs], startIdx: Int): Seq[LlPair] = {
     // Listing-listing pairs: listings sharing a block key (title, a banner segment, an original
     // title); a large block is sampled deterministically (each member with its next 20 by hash).
     val blocks = mutable.HashMap.empty[String, mutable.ArrayBuffer[Int]]
@@ -248,12 +271,9 @@ object IdentityCalibrate {
         }
       }
     }
-    val stats = Map(
-      "listings" -> obs.size, "proposed" -> proposal.size, "proposalWithDetails" -> own.size,
-      "lfPairs" -> lfPairs.size, "llPairs" -> seenPairs.size)
-    println(s"[$cc] $stats")
-    CountryData(cc, obs, evidence, lfPairs, ll.result(), prod.films, id => answers.details(TmdbId(id)), stats)
+    ll.result()
   }
+
 
   // ── statistics ───────────────────────────────────────────────────────────────────────
 
@@ -830,449 +850,506 @@ object IdentityCalibrate {
     // measured on read them, as the resolver's do.
     val decorations = IdentityDecorationsLearn.learn(cfg.inputs, cfg.version)
     IdentityDecorationsLearn.write(decorations, cfg.decorationsOut)
-    val Prepared(data, obsAll, familyOf, split, evidence, lfRows, llRows) = prepare(cfg, decorations.decorationsOf)
+    new Calibrating(cfg, prepare(cfg, decorations.decorationsOf)).run()
+  }
 
-    val lf2 = lfRows(2); val ll2 = llRows(2)
-    val lfNb = fit(IdentityMeasures.ListingFilm, LfSignals, lf2)
-    val llFit = fit(IdentityMeasures.ListingListing, LlSignals, ll2)
-    val lfFit3 = fit(IdentityMeasures.ListingFilm, LfSignals, lfRows(3))
-    val llFit3 = fit(IdentityMeasures.ListingListing, LlSignals, llRows(3))
+  /** The cut of the listing-film shown ratings, and what the held-out split says of it: its wrong and shown counts, the shown units and the same-film ones. */
+  private final case class ShowCut(cut: Double, wrong: Int, shown: Int, testShown: Seq[(Double, Boolean)], testSame: Int) {
+    def heldOutRecall: Double = testShown.count(x => x._2 && x._1 >= cut).toDouble / math.max(1, testSame)
+  }
 
-    val report = new StringBuilder
-    def line(s: String = ""): Unit = { report.append(s).append('\n'); () }
+  private def wrongAt(ds: Seq[(Double, Boolean)], t: Double) = { val acc = ds.filter(_._1 >= t); (acc.count(!_._2), acc.size) }
 
-    // ── counts ──
-    val totalListings = obsAll.size
-    val proposed = data.map(_.stats("proposed")).sum
-    val withDetails = evidence.size
-    val corroborated2 = evidence.values.count(_.positive(Set.empty, 2))
-    val corroborated3 = evidence.values.count(_.positive(Set.empty, 3))
+  /** One calibration run over `prepared`: fits every model, writes the report (markdown and JSON), the artefact and the labels,
+   *  section by section in the order the report reads. */
+  private final class Calibrating(cfg: Config, prepared: Prepared) {
+    import prepared.{data, obsAll, familyOf, split, evidence, lfRows, llRows}
+
+    private val lf2 = lfRows(2)
+    private val ll2 = llRows(2)
+    private val lfNb = fit(IdentityMeasures.ListingFilm, LfSignals, lf2)
+    private val llFit = fit(IdentityMeasures.ListingListing, LlSignals, ll2)
+    private val lfFit3 = fit(IdentityMeasures.ListingFilm, LfSignals, lfRows(3))
+    private val llFit3 = fit(IdentityMeasures.ListingListing, LlSignals, llRows(3))
+
+    private val report = new StringBuilder
+    private def line(s: String = ""): Unit = { report.append(s).append('\n'); () }
+
     val contradicted = evidence.filter(_._2.contradicted)
     // Per independent unit (family and film): a wide release's thousand listings are one filing.
     val contradictedUnits = contradicted.keys.map(i => familyOf(i) -> evidence(i).tmdbId).toSet
     val corroboratedUnits = evidence.filter(_._2.positive(Set.empty, 2)).keys.map(i => familyOf(i) -> evidence(i).tmdbId).toSet
     val todayWrong = contradictedUnits.size.toDouble / (contradictedUnits.size + corroboratedUnits.size)
-    line("### Label counts")
-    line()
-    line("| country | listings | filed on a production tmdbId | with TMDB details | corroborated (k=2) | corroborated (k=3) | contradicted | unlabelled |")
-    line("|---|---|---|---|---|---|---|---|")
-    data.foreach { d =>
-      val ev = d.evidence.values
-      val c2 = ev.count(_.positive(Set.empty, 2)); val cx = ev.count(_.contradicted)
-      line(s"| ${d.code} | ${d.obs.size} | ${d.stats("proposed")} | ${d.stats("proposalWithDetails")} | $c2 | ${ev.count(_.positive(Set.empty, 3))} | $cx | ${d.obs.size - c2 - cx} |")
-    }
-    line(s"| all | $totalListings | $proposed | $withDetails | $corroborated2 | $corroborated3 | ${contradicted.size} | ${totalListings - corroborated2 - contradicted.size} |")
-    line()
-    line(f"Today's measured wrong rate: ${contradictedUnits.size} contradicted of ${contradictedUnits.size + corroboratedUnits.size} decisive production filings, counted per family and film = ${100 * todayWrong}%.2f%% (per listing: ${contradicted.size} of ${contradicted.size + corroborated2}).")
-    line()
-
-    // ── naive Bayes against the joint candidate, on the held-out split ──
     // The evaluated units of the show cut: every labelled pair plus production's CONTRADICTED
     // filings, which are exactly the wrong ratings served today (see the show-ratings threshold).
     val contradictedPairs: Seq[Row] = data.flatMap(_.lf).filter(p => evidence.get(p.obs).exists(e => e.contradicted && e.tmdbId == p.tmdbId))
       .map(p => Row(split(p.obs), familyOf(p.obs), s"${familyOf(p.obs)}|${p.tmdbId}", obsAll(p.obs).country, p.measures, _ => PairLabel.Different))
     val shownRows = lf2 ++ contradictedPairs
-    def wrongAt(ds: Seq[(Double, Boolean)], t: Double) = { val acc = ds.filter(_._1 >= t); (acc.count(!_._2), acc.size) }
-    val lfJoint = IdentityJointFit.fit(lfNb, lf2, LfSignals.filter(corroboratorOf(_).isEmpty).toSet, IdentityMeasures.EvidenceOrder)
-    val candidates = Seq("naive Bayes" -> lfNb, "joint (logistic)" -> lfJoint).map { case (name, f) =>
-      val cal = units(shownRows, "calibration", f.probability); val test = units(shownRows, "test", f.probability)
-      val cut = cal.map(_._1).distinct.sorted.find { t => val (w, n) = wrongAt(cal, t); n > 0 && upper95(w, n) <= todayWrong }.getOrElse(1.0)
-      val (w, n) = wrongAt(test, cut)
-      val h = units(lf2, "test", f.logOdds).map { case (x, y) => (x, f.calibration(x), y) }
-      val logLoss = -h.map { case (_, p, y) => math.log(math.max(1e-12, if (y) p else 1 - p)) }.sum / h.size
-      ModelScore(name, f, auc(h.map(x => x._1 -> x._3)), logLoss, cut, w, n, test.count(x => x._2 && x._1 >= cut).toDouble / math.max(1, test.count(_._2)))
+
+    def run(): Unit = {
+      labelCounts()
+      val lfFit = chooseListingFilmModel()
+      tables(lfFit, "Listing ↔ film signal tables")
+      tables(llFit, "Listing ↔ listing signal tables")
+      val lfQuality = quality("listing ↔ film", lfFit, lf2)
+      val llQuality = quality("listing ↔ listing", llFit, ll2)
+      val show = showRatings(lfFit)
+      val ((lfCl, lfClM), (llCl, llClM)) = cannotLinkThresholds(lfFit)
+      val (lfExisting, llExisting) = existingVetoes()
+      val (lfRules, llRules) = derivedRules()
+      sensitivities(lfFit)
+      contradictedFilings()
+      heldOutErrors(lfFit)
+      writeArtefact(lfFit, show, (lfCl, lfClM), (llCl, llClM), lfRules ++ llRules)
+      writeLabels()
+      // The evidence classes are measured on the labels just written, against the artefact just written.
+      IdentityEvidenceClasses.derive(cfg.inputs.fixtures, cfg.labelsOut, cfg.weightsOut, s"the --fixtures trees (${cfg.inputs.fixtures.getFileName})")
+
+      val reportJs = Json.obj("listingFilm" -> lfQuality, "listingListing" -> llQuality,
+        "existingVetoes" -> Json.obj("listingFilm" -> lfExisting, "listingListing" -> llExisting))
+      Files.writeString(cfg.reportDir.resolve("calibration-report.json"), Json.prettyPrint(reportJs))
+      Files.writeString(cfg.reportDir.resolve("calibration-report.md"), report.toString)
+      println(report.toString)
+      println(s"wrote ${cfg.weightsOut}, ${cfg.labelsOut}, ${cfg.reportDir}")
     }
-    val Seq(nbScore, jointScore) = candidates
-    // Kept: the joint fit when it is the better probability model on the held-out split (lower
-    // log-loss, no lower AUC) AND its show cut's held-out wrong share stays within today's rate.
-    val jointWins = jointScore.logLoss < nbScore.logLoss && jointScore.auc >= nbScore.auc &&
-      jointScore.shown > 0 && jointScore.wrong.toDouble / jointScore.shown <= todayWrong
-    val lfFit = if (jointWins) lfJoint else lfNb
-    line("### Listing ↔ film model: naive Bayes against the joint candidate")
-    line()
-    line("| model | held-out AUC | held-out log-loss | show cut | held-out wrong of shown | recall at the cut |")
-    line("|---|---|---|---|---|---|")
-    candidates.foreach(c => line(f"| ${c.name} | ${c.auc}%.4f | ${c.logLoss}%.4f | ${c.cut}%.4f | ${c.wrong} of ${c.shown} | ${100 * c.recall}%.1f%% |"))
-    line()
-    line(s"Kept: **${if (jointWins) "joint (logistic)" else "naive Bayes"}** (rule: lower held-out log-loss, no lower AUC, held-out wrong share at its cut within today's rate).")
-    line()
-    line("| free signal cell | naive Bayes | joint |")
-    line("|---|---|---|")
-    lfNb.tables.zip(lfJoint.tables).filter(t => corroboratorOf(t._1.signal).isEmpty).foreach { case (a, b) =>
-      a.weights.categories.toSeq.sortBy(_._1).foreach { case (v, w) => line(f"| ${a.signal}=$v | $w%+.2f | ${b.weights.categories(v)}%+.2f |") }
-      a.weights.bins.zip(b.weights.bins).foreach { case (x, y) => line(f"| ${a.signal} ${x.atLeast.fold("")(l => f"≥$l%.1f")} ${x.atMost.fold("")(h => f"≤$h%.1f")} | ${x.weight}%+.2f | ${y.weight}%+.2f |") }
-      a.weights.missing.toSeq.sortBy(_._1).foreach { case (m, w) => line(f"| ${a.signal}=missing:$m | $w%+.2f | ${b.weights.missing(m)}%+.2f |") }
+
+    /** The label counts per country and overall, and today's measured wrong rate. */
+    private def labelCounts(): Unit = {
+      val totalListings = obsAll.size
+      val proposed = data.map(_.stats("proposed")).sum
+      val withDetails = evidence.size
+      val corroborated2 = evidence.values.count(_.positive(Set.empty, 2))
+      val corroborated3 = evidence.values.count(_.positive(Set.empty, 3))
+      line("### Label counts")
+      line()
+      line("| country | listings | filed on a production tmdbId | with TMDB details | corroborated (k=2) | corroborated (k=3) | contradicted | unlabelled |")
+      line("|---|---|---|---|---|---|---|---|")
+      data.foreach { d =>
+        val ev = d.evidence.values
+        val c2 = ev.count(_.positive(Set.empty, 2)); val cx = ev.count(_.contradicted)
+        line(s"| ${d.code} | ${d.obs.size} | ${d.stats("proposed")} | ${d.stats("proposalWithDetails")} | $c2 | ${ev.count(_.positive(Set.empty, 3))} | $cx | ${d.obs.size - c2 - cx} |")
+      }
+      line(s"| all | $totalListings | $proposed | $withDetails | $corroborated2 | $corroborated3 | ${contradicted.size} | ${totalListings - corroborated2 - contradicted.size} |")
+      line()
+      line(f"Today's measured wrong rate: ${contradictedUnits.size} contradicted of ${contradictedUnits.size + corroboratedUnits.size} decisive production filings, counted per family and film = ${100 * todayWrong}%.2f%% (per listing: ${contradicted.size} of ${contradicted.size + corroborated2}).")
+      line()
     }
-    line()
-    cfg.cases.foreach { path =>
-      val byKey = obsAll.values.groupBy(_.listingKey)
-      val pairs = data.flatMap(_.lf).groupBy(p => p.obs)
-      line("| case | listing | film | naive Bayes p | joint p | shown under each |")
+
+    /** Naive Bayes against the joint candidate on the held-out split; the kept listing-film fit. */
+    private def chooseListingFilmModel(): Fitted = {
+      val lfJoint = IdentityJointFit.fit(lfNb, lf2, LfSignals.filter(corroboratorOf(_).isEmpty).toSet, IdentityMeasures.EvidenceOrder)
+      val candidates = Seq("naive Bayes" -> lfNb, "joint (logistic)" -> lfJoint).map { case (name, f) =>
+        val cal = units(shownRows, "calibration", f.probability); val test = units(shownRows, "test", f.probability)
+        val cut = cal.map(_._1).distinct.sorted.find { t => val (w, n) = wrongAt(cal, t); n > 0 && upper95(w, n) <= todayWrong }.getOrElse(1.0)
+        val (w, n) = wrongAt(test, cut)
+        val h = units(lf2, "test", f.logOdds).map { case (x, y) => (x, f.calibration(x), y) }
+        val logLoss = -h.map { case (_, p, y) => math.log(math.max(1e-12, if (y) p else 1 - p)) }.sum / h.size
+        ModelScore(name, f, auc(h.map(x => x._1 -> x._3)), logLoss, cut, w, n, test.count(x => x._2 && x._1 >= cut).toDouble / math.max(1, test.count(_._2)))
+      }
+      val Seq(nbScore, jointScore) = candidates
+      // Kept: the joint fit when it is the better probability model on the held-out split (lower
+      // log-loss, no lower AUC) AND its show cut's held-out wrong share stays within today's rate.
+      val jointWins = jointScore.logLoss < nbScore.logLoss && jointScore.auc >= nbScore.auc &&
+        jointScore.shown > 0 && jointScore.wrong.toDouble / jointScore.shown <= todayWrong
+      val lfFit = if (jointWins) lfJoint else lfNb
+      line("### Listing ↔ film model: naive Bayes against the joint candidate")
+      line()
+      line("| model | held-out AUC | held-out log-loss | show cut | held-out wrong of shown | recall at the cut |")
       line("|---|---|---|---|---|---|")
-      Files.readAllLines(path).asScala.filter(_.trim.nonEmpty).map(Json.parse).foreach { js =>
-        val (key, film, name) = ((js \ "listingKey").as[String], (js \ "tmdbId").as[Int], (js \ "name").asOpt[String].getOrElse(""))
-        byKey.get(key).flatMap(_.headOption).flatMap(o => pairs.get(o.idx).flatMap(_.find(_.tmdbId == film)).map(o -> _)) match {
-          case Some((o, p)) =>
-            val (a, b) = (lfNb.probability(p.measures), lfJoint.probability(p.measures))
-            line(f"| $name | ${o.listing.title} @ ${o.venue} | $film | $a%.3f | $b%.3f | ${if (a >= nbScore.cut) "yes" else "no"} / ${if (b >= jointScore.cut) "yes" else "no"} |")
-          case None => line(s"| $name | $key | $film | — | — | not among the calibration's pairs |")
-        }
+      candidates.foreach(c => line(f"| ${c.name} | ${c.auc}%.4f | ${c.logLoss}%.4f | ${c.cut}%.4f | ${c.wrong} of ${c.shown} | ${100 * c.recall}%.1f%% |"))
+      line()
+      line(s"Kept: **${if (jointWins) "joint (logistic)" else "naive Bayes"}** (rule: lower held-out log-loss, no lower AUC, held-out wrong share at its cut within today's rate).")
+      line()
+      line("| free signal cell | naive Bayes | joint |")
+      line("|---|---|---|")
+      lfNb.tables.zip(lfJoint.tables).filter(t => corroboratorOf(t._1.signal).isEmpty).foreach { case (a, b) =>
+        a.weights.categories.toSeq.sortBy(_._1).foreach { case (v, w) => line(f"| ${a.signal}=$v | $w%+.2f | ${b.weights.categories(v)}%+.2f |") }
+        a.weights.bins.zip(b.weights.bins).foreach { case (x, y) => line(f"| ${a.signal} ${x.atLeast.fold("")(l => f"≥$l%.1f")} ${x.atMost.fold("")(h => f"≤$h%.1f")} | ${x.weight}%+.2f | ${y.weight}%+.2f |") }
+        a.weights.missing.toSeq.sortBy(_._1).foreach { case (m, w) => line(f"| ${a.signal}=missing:$m | $w%+.2f | ${b.weights.missing(m)}%+.2f |") }
       }
       line()
-    }
-
-    // ── signal tables ──
-    def tables(f: Fitted, title: String): Unit = {
-      line(s"### $title")
-      line()
-      f.tables.foreach { t =>
-        line(s"**${t.signal}** (fitted on ${t.positives} same / ${t.negatives} different pairs, labels without `${corroboratorOf(t.signal).getOrElse("-")}`)")
-        line()
-        line("| value | same | different | log-LR |")
-        line("|---|---|---|---|")
-        t.weights.bins.foreach { b =>
-          val range = (b.atLeast, b.atMost) match {
-            case (None, None)         => "any"
-            case (None, Some(h))      => f"≤ $h%.0f"
-            case (Some(l), None)      => f"≥ $l%.0f"
-            case (Some(l), Some(h))   => if (l == h) f"$l%.0f" else f"$l%.0f … $h%.0f"
+      cfg.cases.foreach { path =>
+        val byKey = obsAll.values.groupBy(_.listingKey)
+        val pairs = data.flatMap(_.lf).groupBy(p => p.obs)
+        line("| case | listing | film | naive Bayes p | joint p | shown under each |")
+        line("|---|---|---|---|---|---|")
+        Files.readAllLines(path).asScala.filter(_.trim.nonEmpty).map(Json.parse).foreach { js =>
+          val (key, film, name) = ((js \ "listingKey").as[String], (js \ "tmdbId").as[Int], (js \ "name").asOpt[String].getOrElse(""))
+          byKey.get(key).flatMap(_.headOption).flatMap(o => pairs.get(o.idx).flatMap(_.find(_.tmdbId == film)).map(o -> _)) match {
+            case Some((o, p)) =>
+              val (a, b) = (lfNb.probability(p.measures), lfJoint.probability(p.measures))
+              line(f"| $name | ${o.listing.title} @ ${o.venue} | $film | $a%.3f | $b%.3f | ${if (a >= nbScore.cut) "yes" else "no"} / ${if (b >= jointScore.cut) "yes" else "no"} |")
+            case None => line(s"| $name | $key | $film | — | — | not among the calibration's pairs |")
           }
-          line(f"| $range | ${b.positives} | ${b.negatives} | ${b.weight}%+.2f |")
-        }
-        t.weights.categories.toSeq.sortBy(-_._2).foreach { case (v, w) =>
-          val c = t.weights.counts.getOrElse(v, Seq(0, 0)); line(f"| $v | ${c.head} | ${c(1)} | $w%+.2f |")
-        }
-        t.weights.missing.toSeq.sortBy(_._1).foreach { case (s, w) =>
-          val c = t.weights.counts.getOrElse(s"missing:$s", Seq(0, 0))
-          line(f"| missing:$s | ${c.head} | ${c(1)} | $w%+.2f${if (t.weights.neutral.contains(s)) " (neutral)" else ""} |")
         }
         line()
       }
+      lfFit
     }
-    tables(lfFit, "Listing ↔ film signal tables")
-    tables(llFit, "Listing ↔ listing signal tables")
 
-    // ── calibration quality on held-out ──
-    def heldOut(f: Fitted, rows: Seq[Row]): Seq[(Double, Double, Boolean)] =
+    private def tables(f: Fitted, title: String): Unit = {
+        line(s"### $title")
+        line()
+        f.tables.foreach { t =>
+          line(s"**${t.signal}** (fitted on ${t.positives} same / ${t.negatives} different pairs, labels without `${corroboratorOf(t.signal).getOrElse("-")}`)")
+          line()
+          line("| value | same | different | log-LR |")
+          line("|---|---|---|---|")
+          t.weights.bins.foreach { b =>
+            val range = (b.atLeast, b.atMost) match {
+              case (None, None)         => "any"
+              case (None, Some(h))      => f"≤ $h%.0f"
+              case (Some(l), None)      => f"≥ $l%.0f"
+              case (Some(l), Some(h))   => if (l == h) f"$l%.0f" else f"$l%.0f … $h%.0f"
+            }
+            line(f"| $range | ${b.positives} | ${b.negatives} | ${b.weight}%+.2f |")
+          }
+          t.weights.categories.toSeq.sortBy(-_._2).foreach { case (v, w) =>
+            val c = t.weights.counts.getOrElse(v, Seq(0, 0)); line(f"| $v | ${c.head} | ${c(1)} | $w%+.2f |")
+          }
+          t.weights.missing.toSeq.sortBy(_._1).foreach { case (s, w) =>
+            val c = t.weights.counts.getOrElse(s"missing:$s", Seq(0, 0))
+            line(f"| missing:$s | ${c.head} | ${c(1)} | $w%+.2f${if (t.weights.neutral.contains(s)) " (neutral)" else ""} |")
+          }
+          line()
+        }
+    }
+
+    private def heldOut(f: Fitted, rows: Seq[Row]): Seq[(Double, Double, Boolean)] =
       units(rows, "test", f.logOdds).map { case (x, y) => (x, f.calibration(x), y) }
-    def quality(name: String, f: Fitted, rows: Seq[Row]): JsObject = {
-      val h = heldOut(f, rows)
-      val brier = h.map { case (_, p, y) => val t = if (y) 1.0 else 0.0; (p - t) * (p - t) }.sum / h.size
-      val logLoss = -h.map { case (_, p, y) => math.log(math.max(1e-12, if (y) p else 1 - p)) }.sum / h.size
-      val a = auc(h.map(x => x._1 -> x._3))
-      val bins = (0 until 10).map { b =>
-        val in = h.filter { case (_, p, _) => math.min(9, (p * 10).toInt) == b }
-        (b, in.size, if (in.isEmpty) Double.NaN else in.map(_._2).sum / in.size, if (in.isEmpty) Double.NaN else in.count(_._3).toDouble / in.size)
-      }
-      line(s"### Calibration, $name (held-out split: ${h.size} units, ${h.count(_._3)} same)")
-      line()
-      line(f"AUC ${a}%.4f, Brier ${brier}%.4f, log-loss ${logLoss}%.4f.")
-      line()
-      line("| predicted bin | units | mean predicted | observed same |")
-      line("|---|---|---|---|")
-      bins.filter(_._2 > 0).foreach { case (b, n, mp, obsd) => line(f"| ${b / 10.0}%.1f–${(b + 1) / 10.0}%.1f | $n | $mp%.3f | $obsd%.3f |") }
-      line()
-      line("| threshold | precision | recall | wrong among accepted |")
-      line("|---|---|---|---|")
-      Seq(0.5, 0.8, 0.9, 0.95, 0.98, 0.99).foreach { t =>
-        val acc = h.filter(_._2 >= t); val tp = acc.count(_._3); val allPos = h.count(_._3)
-        line(f"| $t%.2f | ${if (acc.isEmpty) Double.NaN else tp.toDouble / acc.size}%.4f | ${tp.toDouble / allPos}%.4f | ${acc.size - tp} of ${acc.size} |")
-      }
-      line()
-      def js(x: Double) = if (x.isNaN) play.api.libs.json.JsNull else play.api.libs.json.JsNumber(BigDecimal(x))
-      Json.obj("auc" -> js(a), "brier" -> js(brier), "logLoss" -> js(logLoss), "reliability" -> JsArray(bins.filter(_._2 > 0).map {
-        case (b, n, mp, o) => Json.obj("bin" -> b, "pairs" -> n, "meanPredicted" -> js(mp), "observed" -> js(o)) }))
-    }
-    val lfQuality = quality("listing ↔ film", lfFit, lf2)
-    val llQuality = quality("listing ↔ listing", llFit, ll2)
 
-    // ── show-ratings threshold ──
-    // A pair is "shown" when its probability clears the cut; it is WRONG when the pair is not one
-    // film. The evaluated units are every labelled pair plus production's CONTRADICTED filings,
-    // which are exactly the wrong ratings served today. The cut is the lowest whose wrong share
-    // on the calibration split stays within today's measured wrong rate; the held-out split
-    // reports what it does.
-    def shown(which: String): Seq[(Double, Boolean)] = units(shownRows, which, lfFit.probability)
-    val calShown = shown("calibration"); val testShown = shown("test")
-    // The lowest cut whose wrong share's one-sided 95% upper bound (not its point estimate, which
-    // the held-out split does not reproduce) stays within today's rate.
-    val showT = calShown.map(_._1).distinct.sorted.find { t => val (w, n) = wrongAt(calShown, t); n > 0 && upper95(w, n) <= todayWrong }.getOrElse(1.0)
-    val (tw, tn) = wrongAt(testShown, showT)
-    val testSame = testShown.count(_._2)
-    val testContradicted = units(contradictedPairs, "test", lfFit.probability)
-    // Per decision: the top candidate of each held-out family and film, as the resolver picks it.
-    val testDecisions: Seq[(Double, Boolean)] = data.flatMap(_.lf).filter(p => split(p.obs) == "test").groupBy(_.obs).toSeq.flatMap { case (i, ps) =>
-      evidence.get(i).filter(e => e.positive(Set.empty, 2) || e.contradicted).flatMap { ev =>
-        val top = ps.maxBy(p => (lfFit.probability(p.measures), -p.tmdbId))
-        if (ev.contradicted && top.tmdbId != ev.tmdbId) None // the right film is unknown: not scored
-        else Some((familyOf(i), ev.tmdbId, top.tmdbId, lfFit.probability(top.measures), !ev.contradicted && top.tmdbId == ev.tmdbId))
-      }
-    }.distinct.map(d => d._4 -> d._5)
-    line("### Show-ratings threshold")
-    line()
-    line(f"Target: among pairs whose ratings would be shown, the wrong share must not exceed today's measured wrong rate, ${100 * todayWrong}%.2f%%.")
-    line(f"Derived on the calibration split: p ≥ $showT%.4f. Held out: $tw wrong of $tn shown (${if (tn == 0) 0.0 else 100.0 * tw / tn}%.3f%%); recall of same-film units ${100.0 * testShown.count(x => x._2 && x._1 >= showT) / math.max(1, testSame)}%.1f%%; production's contradicted filings shown: ${testContradicted.count(_._1 >= showT)} of ${testContradicted.size}.")
-    line()
-    line("| p ≥ | held-out units shown | wrong | wrong rate | per-decision: shown / wrong |")
-    line("|---|---|---|---|---|")
-    Seq(0.5, 0.8, 0.9, 0.95, showT, 0.99).distinct.sorted.foreach { t =>
-      val (w, n) = wrongAt(testShown, t); val (dw, dn) = wrongAt(testDecisions, t)
-      line(f"| $t%.4f | $n | $w | ${if (n == 0) 0.0 else 100.0 * w / n}%.3f%% | $dn / $dw |")
+    private def quality(name: String, f: Fitted, rows: Seq[Row]): JsObject = {
+        val h = heldOut(f, rows)
+        val brier = h.map { case (_, p, y) => val t = if (y) 1.0 else 0.0; (p - t) * (p - t) }.sum / h.size
+        val logLoss = -h.map { case (_, p, y) => math.log(math.max(1e-12, if (y) p else 1 - p)) }.sum / h.size
+        val a = auc(h.map(x => x._1 -> x._3))
+        val bins = (0 until 10).map { b =>
+          val in = h.filter { case (_, p, _) => math.min(9, (p * 10).toInt) == b }
+          (b, in.size, if (in.isEmpty) Double.NaN else in.map(_._2).sum / in.size, if (in.isEmpty) Double.NaN else in.count(_._3).toDouble / in.size)
+        }
+        line(s"### Calibration, $name (held-out split: ${h.size} units, ${h.count(_._3)} same)")
+        line()
+        line(f"AUC ${a}%.4f, Brier ${brier}%.4f, log-loss ${logLoss}%.4f.")
+        line()
+        line("| predicted bin | units | mean predicted | observed same |")
+        line("|---|---|---|---|")
+        bins.filter(_._2 > 0).foreach { case (b, n, mp, obsd) => line(f"| ${b / 10.0}%.1f–${(b + 1) / 10.0}%.1f | $n | $mp%.3f | $obsd%.3f |") }
+        line()
+        line("| threshold | precision | recall | wrong among accepted |")
+        line("|---|---|---|---|")
+        Seq(0.5, 0.8, 0.9, 0.95, 0.98, 0.99).foreach { t =>
+          val acc = h.filter(_._2 >= t); val tp = acc.count(_._3); val allPos = h.count(_._3)
+          line(f"| $t%.2f | ${if (acc.isEmpty) Double.NaN else tp.toDouble / acc.size}%.4f | ${tp.toDouble / allPos}%.4f | ${acc.size - tp} of ${acc.size} |")
+        }
+        line()
+        def js(x: Double) = if (x.isNaN) play.api.libs.json.JsNull else play.api.libs.json.JsNumber(BigDecimal(x))
+        Json.obj("auc" -> js(a), "brier" -> js(brier), "logLoss" -> js(logLoss), "reliability" -> JsArray(bins.filter(_._2 > 0).map {
+          case (b, n, mp, o) => Json.obj("bin" -> b, "pairs" -> n, "meanPredicted" -> js(mp), "observed" -> js(o)) }))
     }
-    line()
 
-    // ── score cannot-link threshold ──
-    def clThreshold(f: Fitted, rows: Seq[Row]): (Double, Map[String, Double]) = {
-      val cal = units(rows, "calibration", f.probability)
-      val pos = cal.filter(_._2).map(_._1).sorted.toIndexedSeq
-      // Certified (the default): below every same-film unit of the calibration split. With an
-      // explicit epsilon: the largest cut whose share of same-film units below it keeps its
-      // one-sided 95% upper bound under epsilon.
-      val cut = cfg.epsilon match {
-        case None      => pos.headOption.getOrElse(0.0)
-        case Some(eps) => (0 to pos.size).reverse.find(i => upper95(i, pos.size) <= eps).map(i => if (i == 0) pos.headOption.getOrElse(0.0) else pos(i - 1)).getOrElse(0.0)
-      }
-      val test = units(rows, "test", f.probability)
-      val fp = test.count(t => t._2 && t._1 < cut); val np = test.count(_._2)
-      val tn = test.count(t => !t._2 && t._1 < cut); val nn = test.count(!_._2)
-      cut -> Map("heldOutFalseVeto" -> fp.toDouble / math.max(1, np), "heldOutFalseVetoUpper95" -> upper95(fp, np),
-        "heldOutTrueVeto" -> tn.toDouble / math.max(1, nn), "heldOutSame" -> np.toDouble, "heldOutDifferent" -> nn.toDouble)
-    }
-    val (lfCl, lfClM) = clThreshold(lfFit, lf2)
-    val (llCl, llClM) = clThreshold(llFit, ll2)
-    line("### Cannot-link score thresholds")
-    line()
-    line(cfg.epsilon.fold("Certified: each cut sits below every same-film unit of the calibration split.")(e => f"Error bound ε = $e%.4f (one-sided 95%% upper bound of the false-veto rate)."))
-    line(f"- listing ↔ film: p < $lfCl%.5f — held-out false veto ${100 * lfClM("heldOutFalseVeto")}%.3f%% (≤ ${100 * lfClM("heldOutFalseVetoUpper95")}%.3f%%), vetoes ${100 * lfClM("heldOutTrueVeto")}%.1f%% of different-film units.")
-    line(f"- listing ↔ listing: p < $llCl%.5f — held-out false veto ${100 * llClM("heldOutFalseVeto")}%.3f%% (≤ ${100 * llClM("heldOutFalseVetoUpper95")}%.3f%%), vetoes ${100 * llClM("heldOutTrueVeto")}%.1f%% of different-film units.")
-    line()
-
-    // ── existing vetoes ──
-    def existing(title: String, vetoes: Seq[(String, Map[String, Measure] => Boolean, Set[String])], rows: Int => Seq[Row]): Seq[JsObject] = {
-      val rs = ruleRows(rows)
-      line(s"### Today's vetoes, measured ($title)")
+    /** The show-ratings cut: the lowest whose wrong share on the calibration split stays within today's rate, and what the held-out split reports of it. */
+    private def showRatings(lfFit: Fitted): ShowCut = {
+      // ── show-ratings threshold ──
+      // A pair is "shown" when its probability clears the cut; it is WRONG when the pair is not one
+      // film. The evaluated units are every labelled pair plus production's CONTRADICTED filings,
+      // which are exactly the wrong ratings served today. The cut is the lowest whose wrong share
+      // on the calibration split stays within today's measured wrong rate; the held-out split
+      // reports what it does.
+      def shown(which: String): Seq[(Double, Boolean)] = units(shownRows, which, lfFit.probability)
+      val calShown = shown("calibration"); val testShown = shown("test")
+      // The lowest cut whose wrong share's one-sided 95% upper bound (not its point estimate, which
+      // the held-out split does not reproduce) stays within today's rate.
+      val showT = calShown.map(_._1).distinct.sorted.find { t => val (w, n) = wrongAt(calShown, t); n > 0 && upper95(w, n) <= todayWrong }.getOrElse(1.0)
+      val (tw, tn) = wrongAt(testShown, showT)
+      val testSame = testShown.count(_._2)
+      val testContradicted = units(contradictedPairs, "test", lfFit.probability)
+      // Per decision: the top candidate of each held-out family and film, as the resolver picks it.
+      val testDecisions: Seq[(Double, Boolean)] = data.flatMap(_.lf).filter(p => split(p.obs) == "test").groupBy(_.obs).toSeq.flatMap { case (i, ps) =>
+        evidence.get(i).filter(e => e.positive(Set.empty, 2) || e.contradicted).flatMap { ev =>
+          val top = ps.maxBy(p => (lfFit.probability(p.measures), -p.tmdbId))
+          if (ev.contradicted && top.tmdbId != ev.tmdbId) None // the right film is unknown: not scored
+          else Some((familyOf(i), ev.tmdbId, top.tmdbId, lfFit.probability(top.measures), !ev.contradicted && top.tmdbId == ev.tmdbId))
+        }
+      }.distinct.map(d => d._4 -> d._5)
+      line("### Show-ratings threshold")
       line()
-      line("| veto | fires on same-film (false veto) | upper 95% | fires on different-film (true veto) | per country false veto | verdict |")
-      line("|---|---|---|---|---|---|")
-      vetoes.map { case (name, pred, uses) =>
-        def stats(sub: Seq[Row]) =
-          unitStats(pred, sub.iterator.flatMap(r => r.label(uses).observed(y => (r.unit, r.measures, y))).toIndexedSeq)
-        val st = stats(rs)
-        val perCountry = rs.groupBy(_.country).toSeq.sortBy(_._1).map { case (c, sub) => val s = stats(sub); f"$c ${s.fp}/${s.pos}" }.mkString(", ")
-        val verdict =
-          if (st.fp == 0) "certified: never fired on a same-film unit"
-          else if (st.upper <= todayWrong) f"within today's wrong rate (${st.fp} false vetoes), an ordinary negative weight rather than a cannot-link"
-          else "too strict: vetoes true matches beyond today's wrong rate"
-        line(f"| $name | ${st.fp} of ${st.pos} (${100 * st.falseVeto}%.3f%%) | ${100 * st.upper}%.3f%% | ${st.tn} of ${st.neg} (${100 * st.trueVeto}%.2f%%) | $perCountry | $verdict |")
-        Json.obj("veto" -> name, "falseVetoes" -> st.fp, "same" -> st.pos, "trueVetoes" -> st.tn, "different" -> st.neg,
-          "falseVetoUpper95" -> st.upper, "verdict" -> verdict)
-      }
-    }
-    val lfExisting = existing("listing ↔ film", ExistingLf, lfRows)
-    line()
-    val llExisting = existing("listing ↔ listing", ExistingLl, llRows)
-    line()
-    // The bare-listing home: a must-link, measured as how often a bare listing is the film its
-    // exact-titled sibling is.
-    val bare = ruleRows(llRows).filter { r =>
-      cat(r.measures, "title").contains("exact") &&
-        r.measures.get("year.delta").exists(_.isInstanceOf[Missing]) && r.measures.get("runtime.delta").exists(_.isInstanceOf[Missing])
-    }.flatMap(_.label(Set.empty).observed(identity))
-    line(f"Bare-listing home (must-link): of ${bare.size} labelled exact-title pairs where a side publishes neither year nor runtime, ${bare.count(identity)} are one film (${100.0 * bare.count(identity) / math.max(1, bare.size)}%.2f%%).")
-    line()
-
-    // ── derived cannot-link rules ──
-    def derive(scope: String, rows: Int => Seq[Row], categorical: Seq[Atom], numeric: Seq[String],
-               existingPreds: Seq[(String, Map[String, Measure] => Boolean, Set[String])]): Seq[CannotLinkRule] = {
-      val fitRows = ruleRows(rows).filter(_.split != "test")
-      line(s"### Derived cannot-link rules ($scope)")
+      line(f"Target: among pairs whose ratings would be shown, the wrong share must not exceed today's measured wrong rate, ${100 * todayWrong}%.2f%%.")
+      line(f"Derived on the calibration split: p ≥ $showT%.4f. Held out: $tw wrong of $tn shown (${if (tn == 0) 0.0 else 100.0 * tw / tn}%.3f%%); recall of same-film units ${100.0 * testShown.count(x => x._2 && x._1 >= showT) / math.max(1, testSame)}%.1f%%; production's contradicted filings shown: ${testContradicted.count(_._1 >= showT)} of ${testContradicted.size}.")
       line()
-      line("| rule | fit: false veto (Bonferroni bound) | fit: true veto | held out: false veto | held out: true veto | covered by today's vetoes |")
-      line("|---|---|---|---|---|---|")
-      learnRules(scope, rows, categorical, numeric, cfg.epsilon).map { case (rule, atoms, st, ts) =>
-        val negs = fitRows.filter(r => r.label(Set.empty) == PairLabel.Different && atoms.forall(_.holds(r.measures)))
-        val covered = negs.count(r => existingPreds.exists(_._2(r.measures)))
-        line(f"| ${rule.name} | ${st.fp}/${st.pos} (${100 * st.upper}%.3f%%) | ${st.tn}/${st.neg} (${100 * st.trueVeto}%.2f%%) | ${ts.fp}/${ts.pos} (${100 * ts.falseVeto}%.3f%%) | ${ts.tn}/${ts.neg} (${100 * ts.trueVeto}%.2f%%) | $covered of ${negs.size} |")
-        rule
+      line("| p ≥ | held-out units shown | wrong | wrong rate | per-decision: shown / wrong |")
+      line("|---|---|---|---|---|")
+      Seq(0.5, 0.8, 0.9, 0.95, showT, 0.99).distinct.sorted.foreach { t =>
+        val (w, n) = wrongAt(testShown, t); val (dw, dn) = wrongAt(testDecisions, t)
+        line(f"| $t%.4f | $n | $w | ${if (n == 0) 0.0 else 100.0 * w / n}%.3f%% | $dn / $dw |")
       }
+      line()
+      ShowCut(showT, tw, tn, testShown, testSame)
     }
-    val lfRules = derive(IdentityMeasures.ListingFilm, lfRows, LfCatAtoms, LfRuleNumbers, ExistingLf)
-    line()
-    val llRules = derive(IdentityMeasures.ListingListing, llRows, LlCatAtoms, LlRuleNumbers, ExistingLl)
-    line()
 
-    // ── sensitivity: a stricter corroboration bar ──
-    def sensitivity(a: Fitted, b: Fitted, name: String): Unit = {
-      val diffs = a.tables.flatMap { t =>
-        val o = b.tables.find(_.signal == t.signal).get.weights
-        def point(ws: SignalWeights, x: Double) = ws.weight(Some(Number(x)))
-        val numeric = t.weights.bins.map(bin => (s"${t.signal}[${bin.atLeast.getOrElse("")}..${bin.atMost.getOrElse("")}]", bin.weight,
-          point(o, bin.atLeast.orElse(bin.atMost).getOrElse(0.0)), bin.positives + bin.negatives))
-        val cats = t.weights.categories.toSeq.map { case (v, w) => (s"${t.signal}=$v", w, o.categories.getOrElse(v, 0.0),
-          t.weights.counts.get(v).map(_.sum).getOrElse(0)) }
-        numeric ++ cats
-      }.filter(_._4 >= 30).filter { d =>
-        // Only weights the stricter fit also measured on at least 30 units.
-        val t = b.tables.find(tb => d._1.startsWith(tb.signal + "[") || d._1.startsWith(tb.signal + "=")).get.weights
-        t.bins.exists(bin => d._1.endsWith(s"[${bin.atLeast.getOrElse("")}..${bin.atMost.getOrElse("")}]") && bin.positives + bin.negatives >= 30) ||
-          t.counts.get(d._1.dropWhile(_ != '=').drop(1)).exists(_.sum >= 30) || d._1.contains("[")
+    /** The score below which a pair is cannot-linked, per scope: listing-film then listing-listing, with their held-out measures. */
+    private def cannotLinkThresholds(lfFit: Fitted): ((Double, Map[String, Double]), (Double, Map[String, Double])) = {
+      def clThreshold(f: Fitted, rows: Seq[Row]): (Double, Map[String, Double]) = {
+        val cal = units(rows, "calibration", f.probability)
+        val pos = cal.filter(_._2).map(_._1).sorted.toIndexedSeq
+        // Certified (the default): below every same-film unit of the calibration split. With an
+        // explicit epsilon: the largest cut whose share of same-film units below it keeps its
+        // one-sided 95% upper bound under epsilon.
+        val cut = cfg.epsilon match {
+          case None      => pos.headOption.getOrElse(0.0)
+          case Some(eps) => (0 to pos.size).reverse.find(i => upper95(i, pos.size) <= eps).map(i => if (i == 0) pos.headOption.getOrElse(0.0) else pos(i - 1)).getOrElse(0.0)
+        }
+        val test = units(rows, "test", f.probability)
+        val fp = test.count(t => t._2 && t._1 < cut); val np = test.count(_._2)
+        val tn = test.count(t => !t._2 && t._1 < cut); val nn = test.count(!_._2)
+        cut -> Map("heldOutFalseVeto" -> fp.toDouble / math.max(1, np), "heldOutFalseVetoUpper95" -> upper95(fp, np),
+          "heldOutTrueVeto" -> tn.toDouble / math.max(1, nn), "heldOutSame" -> np.toDouble, "heldOutDifferent" -> nn.toDouble)
       }
-      if (diffs.sizeIs < 3) { line(s"- $name: fewer than 3 comparable weights"); return }
-      val deltas = diffs.map(d => math.abs(d._2 - d._3))
-      val (xs, ys) = (diffs.map(_._2), diffs.map(_._3))
-      val (mx, my) = (xs.sum / xs.size, ys.sum / ys.size)
-      val corr = xs.zip(ys).map { case (x, y) => (x - mx) * (y - my) }.sum /
-        math.sqrt(xs.map(x => (x - mx) * (x - mx)).sum * ys.map(y => (y - my) * (y - my)).sum)
-      val sameSign = diffs.count(d => math.signum(d._2) == math.signum(d._3))
-      line(f"- $name: ${diffs.size} weights with ≥30 units; same sign ${sameSign}/${diffs.size}; mean |Δ| ${deltas.sum / deltas.size}%.3f, max |Δ| ${deltas.max}%.3f (${diffs.maxBy(d => math.abs(d._2 - d._3))._1}), correlation $corr%.4f.")
-      val bySignal = diffs.groupBy(d => d._1.takeWhile(c => c != '[' && c != '=')).toSeq.sortBy(_._1).map { case (sig, ds) =>
-        f"$sig ${ds.count(d => math.signum(d._2) == math.signum(d._3))}/${ds.size} same sign, mean |Δ| ${ds.map(d => math.abs(d._2 - d._3)).sum / ds.size}%.2f"
-      }
-      line(s"  - per signal: ${bySignal.mkString("; ")}")
-      diffs.sortBy(d => -math.abs(d._2 - d._3)).take(3).foreach(d => line(f"  - ${d._1}: k=2 ${d._2}%+.2f, k=3 ${d._3}%+.2f (${d._4} units)"))
+      val (lfCl, lfClM) = clThreshold(lfFit, lf2)
+      val (llCl, llClM) = clThreshold(llFit, ll2)
+      line("### Cannot-link score thresholds")
+      line()
+      line(cfg.epsilon.fold("Certified: each cut sits below every same-film unit of the calibration split.")(e => f"Error bound ε = $e%.4f (one-sided 95%% upper bound of the false-veto rate)."))
+      line(f"- listing ↔ film: p < $lfCl%.5f — held-out false veto ${100 * lfClM("heldOutFalseVeto")}%.3f%% (≤ ${100 * lfClM("heldOutFalseVetoUpper95")}%.3f%%), vetoes ${100 * lfClM("heldOutTrueVeto")}%.1f%% of different-film units.")
+      line(f"- listing ↔ listing: p < $llCl%.5f — held-out false veto ${100 * llClM("heldOutFalseVeto")}%.3f%% (≤ ${100 * llClM("heldOutFalseVetoUpper95")}%.3f%%), vetoes ${100 * llClM("heldOutTrueVeto")}%.1f%% of different-film units.")
+      line()
+      ((lfCl, lfClM), (llCl, llClM))
     }
-    line("### Sensitivity: corroboration bar k=3 against k=2")
-    line()
-    sensitivity(lfFit, lfFit3, "listing ↔ film")
-    sensitivity(llFit, llFit3, "listing ↔ listing")
-    // The k=3 set is mostly DE/ES (they publish year, director and original title); a WITHIN-
-    // country comparison separates contamination from that change of composition.
-    val lf3 = lfRows(3)
-    Seq("de", "us", "uk").foreach { c =>
-      sensitivity(fit(IdentityMeasures.ListingFilm, LfSignals, lf2.filter(_.country == c)),
-        fit(IdentityMeasures.ListingFilm, LfSignals, lf3.filter(_.country == c)), s"listing ↔ film, $c only")
-    }
-    line()
 
-    // ── contradicted production filings (for healing) ──
-    val contradictedTsv = new StringBuilder("country\tvenue\ttitle\tlisting year\tlisting directors\tprod film\ttmdbId\ttmdb title\ttmdb year\ttmdb directors\tdenials\tagreements\n")
-    val detailsOf: Map[String, Int => Option[Details]] = data.map(d => d.code -> d.details).toMap
-    contradicted.toSeq.sortBy(e => (obsAll(e._1).country, obsAll(e._1).listing.title)).foreach { case (i, ev) =>
-      val o = obsAll(i); val d = detailsOf(o.country)(ev.tmdbId)
-      contradictedTsv.append(Seq(o.country, o.venue, o.listing.rawTitle.getOrElse(o.listing.title), o.listing.statedYear.fold("")(_.toString),
-        o.listing.directors.mkString(", "), o.prodFilm.getOrElse(""), ev.tmdbId.toString, d.fold("")(_.film.title),
-        d.flatMap(_.film.year).fold("")(_.toString), d.flatMap(_.film.directors).getOrElse(Nil).mkString(", "),
-        ev.deny.toSeq.sorted.mkString(","), ev.agree.toSeq.sorted.mkString(",")).mkString("\t")).append('\n')
+    /** Today's vetoes, measured on each scope's rows, and the bare-listing home. */
+    private def existingVetoes(): (Seq[JsObject], Seq[JsObject]) = {
+      def existing(title: String, vetoes: Seq[(String, Map[String, Measure] => Boolean, Set[String])], rows: Int => Seq[Row]): Seq[JsObject] = {
+        val rs = ruleRows(rows)
+        line(s"### Today's vetoes, measured ($title)")
+        line()
+        line("| veto | fires on same-film (false veto) | upper 95% | fires on different-film (true veto) | per country false veto | verdict |")
+        line("|---|---|---|---|---|---|")
+        vetoes.map { case (name, pred, uses) =>
+          def stats(sub: Seq[Row]) =
+            unitStats(pred, sub.iterator.flatMap(r => r.label(uses).observed(y => (r.unit, r.measures, y))).toIndexedSeq)
+          val st = stats(rs)
+          val perCountry = rs.groupBy(_.country).toSeq.sortBy(_._1).map { case (c, sub) => val s = stats(sub); f"$c ${s.fp}/${s.pos}" }.mkString(", ")
+          val verdict =
+            if (st.fp == 0) "certified: never fired on a same-film unit"
+            else if (st.upper <= todayWrong) f"within today's wrong rate (${st.fp} false vetoes), an ordinary negative weight rather than a cannot-link"
+            else "too strict: vetoes true matches beyond today's wrong rate"
+          line(f"| $name | ${st.fp} of ${st.pos} (${100 * st.falseVeto}%.3f%%) | ${100 * st.upper}%.3f%% | ${st.tn} of ${st.neg} (${100 * st.trueVeto}%.2f%%) | $perCountry | $verdict |")
+          Json.obj("veto" -> name, "falseVetoes" -> st.fp, "same" -> st.pos, "trueVetoes" -> st.tn, "different" -> st.neg,
+            "falseVetoUpper95" -> st.upper, "verdict" -> verdict)
+        }
+      }
+      val lfExisting = existing("listing ↔ film", ExistingLf, lfRows)
+      line()
+      val llExisting = existing("listing ↔ listing", ExistingLl, llRows)
+      line()
+      // The bare-listing home: a must-link, measured as how often a bare listing is the film its
+      // exact-titled sibling is.
+      val bare = ruleRows(llRows).filter { r =>
+        cat(r.measures, "title").contains("exact") &&
+          r.measures.get("year.delta").exists(_.isInstanceOf[Missing]) && r.measures.get("runtime.delta").exists(_.isInstanceOf[Missing])
+      }.flatMap(_.label(Set.empty).observed(identity))
+      line(f"Bare-listing home (must-link): of ${bare.size} labelled exact-title pairs where a side publishes neither year nor runtime, ${bare.count(identity)} are one film (${100.0 * bare.count(identity) / math.max(1, bare.size)}%.2f%%).")
+      line()
+      (lfExisting, llExisting)
     }
-    // Films whose production imdbId is not TMDB's, and rating pages whose slug year is not TMDB's.
-    val crossChecks = new StringBuilder("country\tprod film\ttmdbId\ttmdb year\ttmdb imdb\tprod imdb\trating url\treason\n")
-    data.foreach { d =>
-      d.prodFilms.values.toSeq.sortBy(_.id).foreach { f =>
-        f.tmdbId.flatMap(d.details).foreach { det =>
-          if (f.imdbId.isDefined && det.imdbId.isDefined && f.imdbId != det.imdbId)
-            crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.getOrElse("")}\t${det.imdbId.get}\t${f.imdbId.get}\t\timdb differs\n")
-          f.ratingUrls.foreach { u =>
-            val slugYear = """[-_](\d{4})/?$""".r.findFirstMatchIn(u).map(_.group(1).toInt)
-            if (slugYear.exists(y => det.film.year.exists(ty => math.abs(ty - y) > 1)))
-              crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.getOrElse("")}\t${det.imdbId.getOrElse("")}\t${f.imdbId.getOrElse("")}\t$u\trating page year differs\n")
+
+    private def derivedRules(): (Seq[CannotLinkRule], Seq[CannotLinkRule]) = {
+      def derive(scope: String, rows: Int => Seq[Row], categorical: Seq[Atom], numeric: Seq[String],
+                 existingPreds: Seq[(String, Map[String, Measure] => Boolean, Set[String])]): Seq[CannotLinkRule] = {
+        val fitRows = ruleRows(rows).filter(_.split != "test")
+        line(s"### Derived cannot-link rules ($scope)")
+        line()
+        line("| rule | fit: false veto (Bonferroni bound) | fit: true veto | held out: false veto | held out: true veto | covered by today's vetoes |")
+        line("|---|---|---|---|---|---|")
+        learnRules(scope, rows, categorical, numeric, cfg.epsilon).map { case (rule, atoms, st, ts) =>
+          val negs = fitRows.filter(r => r.label(Set.empty) == PairLabel.Different && atoms.forall(_.holds(r.measures)))
+          val covered = negs.count(r => existingPreds.exists(_._2(r.measures)))
+          line(f"| ${rule.name} | ${st.fp}/${st.pos} (${100 * st.upper}%.3f%%) | ${st.tn}/${st.neg} (${100 * st.trueVeto}%.2f%%) | ${ts.fp}/${ts.pos} (${100 * ts.falseVeto}%.3f%%) | ${ts.tn}/${ts.neg} (${100 * ts.trueVeto}%.2f%%) | $covered of ${negs.size} |")
+          rule
+        }
+      }
+      val lfRules = derive(IdentityMeasures.ListingFilm, lfRows, LfCatAtoms, LfRuleNumbers, ExistingLf)
+      line()
+      val llRules = derive(IdentityMeasures.ListingListing, llRows, LlCatAtoms, LlRuleNumbers, ExistingLl)
+      line()
+      (lfRules, llRules)
+    }
+
+    /** What a stricter corroboration bar (k=3) moves, over everything and per country. */
+    private def sensitivities(lfFit: Fitted): Unit = {
+      def sensitivity(a: Fitted, b: Fitted, name: String): Unit = {
+        val diffs = a.tables.flatMap { t =>
+          val o = b.tables.find(_.signal == t.signal).get.weights
+          def point(ws: SignalWeights, x: Double) = ws.weight(Some(Number(x)))
+          val numeric = t.weights.bins.map(bin => (s"${t.signal}[${bin.atLeast.getOrElse("")}..${bin.atMost.getOrElse("")}]", bin.weight,
+            point(o, bin.atLeast.orElse(bin.atMost).getOrElse(0.0)), bin.positives + bin.negatives))
+          val cats = t.weights.categories.toSeq.map { case (v, w) => (s"${t.signal}=$v", w, o.categories.getOrElse(v, 0.0),
+            t.weights.counts.get(v).map(_.sum).getOrElse(0)) }
+          numeric ++ cats
+        }.filter(_._4 >= 30).filter { d =>
+          // Only weights the stricter fit also measured on at least 30 units.
+          val t = b.tables.find(tb => d._1.startsWith(tb.signal + "[") || d._1.startsWith(tb.signal + "=")).get.weights
+          t.bins.exists(bin => d._1.endsWith(s"[${bin.atLeast.getOrElse("")}..${bin.atMost.getOrElse("")}]") && bin.positives + bin.negatives >= 30) ||
+            t.counts.get(d._1.dropWhile(_ != '=').drop(1)).exists(_.sum >= 30) || d._1.contains("[")
+        }
+        if (diffs.sizeIs < 3) { line(s"- $name: fewer than 3 comparable weights"); return }
+        val deltas = diffs.map(d => math.abs(d._2 - d._3))
+        val (xs, ys) = (diffs.map(_._2), diffs.map(_._3))
+        val (mx, my) = (xs.sum / xs.size, ys.sum / ys.size)
+        val corr = xs.zip(ys).map { case (x, y) => (x - mx) * (y - my) }.sum /
+          math.sqrt(xs.map(x => (x - mx) * (x - mx)).sum * ys.map(y => (y - my) * (y - my)).sum)
+        val sameSign = diffs.count(d => math.signum(d._2) == math.signum(d._3))
+        line(f"- $name: ${diffs.size} weights with ≥30 units; same sign ${sameSign}/${diffs.size}; mean |Δ| ${deltas.sum / deltas.size}%.3f, max |Δ| ${deltas.max}%.3f (${diffs.maxBy(d => math.abs(d._2 - d._3))._1}), correlation $corr%.4f.")
+        val bySignal = diffs.groupBy(d => d._1.takeWhile(c => c != '[' && c != '=')).toSeq.sortBy(_._1).map { case (sig, ds) =>
+          f"$sig ${ds.count(d => math.signum(d._2) == math.signum(d._3))}/${ds.size} same sign, mean |Δ| ${ds.map(d => math.abs(d._2 - d._3)).sum / ds.size}%.2f"
+        }
+        line(s"  - per signal: ${bySignal.mkString("; ")}")
+        diffs.sortBy(d => -math.abs(d._2 - d._3)).take(3).foreach(d => line(f"  - ${d._1}: k=2 ${d._2}%+.2f, k=3 ${d._3}%+.2f (${d._4} units)"))
+      }
+      line("### Sensitivity: corroboration bar k=3 against k=2")
+      line()
+      sensitivity(lfFit, lfFit3, "listing ↔ film")
+      sensitivity(llFit, llFit3, "listing ↔ listing")
+      // The k=3 set is mostly DE/ES (they publish year, director and original title); a WITHIN-
+      // country comparison separates contamination from that change of composition.
+      val lf3 = lfRows(3)
+      Seq("de", "us", "uk").foreach { c =>
+        sensitivity(fit(IdentityMeasures.ListingFilm, LfSignals, lf2.filter(_.country == c)),
+          fit(IdentityMeasures.ListingFilm, LfSignals, lf3.filter(_.country == c)), s"listing ↔ film, $c only")
+      }
+      line()
+    }
+
+    /** Contradicted production filings, and the imdb and rating-page cross-checks, written for healing. */
+    private def contradictedFilings(): Unit = {
+      val contradictedTsv = new StringBuilder("country\tvenue\ttitle\tlisting year\tlisting directors\tprod film\ttmdbId\ttmdb title\ttmdb year\ttmdb directors\tdenials\tagreements\n")
+      val detailsOf: Map[String, Int => Option[Details]] = data.map(d => d.code -> d.details).toMap
+      contradicted.toSeq.sortBy(e => (obsAll(e._1).country, obsAll(e._1).listing.title)).foreach { case (i, ev) =>
+        val o = obsAll(i); val d = detailsOf(o.country)(ev.tmdbId)
+        contradictedTsv.append(Seq(o.country, o.venue, o.listing.rawTitle.getOrElse(o.listing.title), o.listing.statedYear.fold("")(_.toString),
+          o.listing.directors.mkString(", "), o.prodFilm.getOrElse(""), ev.tmdbId.toString, d.fold("")(_.film.title),
+          d.flatMap(_.film.year).fold("")(_.toString), d.flatMap(_.film.directors).getOrElse(Nil).mkString(", "),
+          ev.deny.toSeq.sorted.mkString(","), ev.agree.toSeq.sorted.mkString(",")).mkString("\t")).append('\n')
+      }
+      // Films whose production imdbId is not TMDB's, and rating pages whose slug year is not TMDB's.
+      val crossChecks = new StringBuilder("country\tprod film\ttmdbId\ttmdb year\ttmdb imdb\tprod imdb\trating url\treason\n")
+      data.foreach { d =>
+        d.prodFilms.values.toSeq.sortBy(_.id).foreach { f =>
+          f.tmdbId.flatMap(d.details).foreach { det =>
+            if (f.imdbId.isDefined && det.imdbId.isDefined && f.imdbId != det.imdbId)
+              crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.getOrElse("")}\t${det.imdbId.get}\t${f.imdbId.get}\t\timdb differs\n")
+            f.ratingUrls.foreach { u =>
+              val slugYear = """[-_](\d{4})/?$""".r.findFirstMatchIn(u).map(_.group(1).toInt)
+              if (slugYear.exists(y => det.film.year.exists(ty => math.abs(ty - y) > 1)))
+                crossChecks.append(s"${d.code}\t${f.id}\t${det.id}\t${det.film.year.getOrElse("")}\t${det.imdbId.getOrElse("")}\t${f.imdbId.getOrElse("")}\t$u\trating page year differs\n")
+            }
           }
         }
       }
+      Files.writeString(cfg.reportDir.resolve("contradicted-prod-resolutions.tsv"), contradictedTsv.toString)
+      Files.writeString(cfg.reportDir.resolve("prod-cross-check-mismatches.tsv"), crossChecks.toString)
+      val contradictedFilms = contradicted.values.map(e => e.tmdbId).toSet.size
+      line(s"Contradicted production filings: ${contradicted.size} listings on $contradictedFilms tmdbIds (`contradicted-prod-resolutions.tsv`); " +
+        s"${crossChecks.count(_ == '\n') - 1} imdb / rating-page cross-check mismatches (`prod-cross-check-mismatches.tsv`).")
+      line()
     }
-    Files.writeString(cfg.reportDir.resolve("contradicted-prod-resolutions.tsv"), contradictedTsv.toString)
-    Files.writeString(cfg.reportDir.resolve("prod-cross-check-mismatches.tsv"), crossChecks.toString)
-    val contradictedFilms = contradicted.values.map(e => e.tmdbId).toSet.size
-    line(s"Contradicted production filings: ${contradicted.size} listings on $contradictedFilms tmdbIds (`contradicted-prod-resolutions.tsv`); " +
-      s"${crossChecks.count(_ == '\n') - 1} imdb / rating-page cross-check mismatches (`prod-cross-check-mismatches.tsv`).")
-    line()
 
-    // ── held-out errors, for reading ──
-    val samples = new StringBuilder("scope\tp\tlabel\tcountry\tvenue\ttitle\tother\twhy\n")
-    lf2.zip(data.flatMap(_.lf)).iterator.filter(_._1.split == "test").foreach { case (r, pr) =>
-      r.label(Set.empty).observed { y =>
-        val p = lfFit.probability(r.measures)
-        if ((p >= 0.5) != y) {
-          val o = obsAll(pr.obs)
-          samples.append(s"listing-film\t${"%.4f".format(p)}\t$y\t${o.country}\t${o.venue}\t${o.listing.rawTitle.getOrElse(o.listing.title)}\ttmdb ${pr.tmdbId}\t" +
-            s"${IdentityCalibration(version = "", scopes = Map(IdentityMeasures.ListingFilm -> lfFit.model)).explain(IdentityMeasures.ListingFilm, r.measures, 8)}\n")
+    /** The held-out pairs the fitted models get wrong, for reading. */
+    private def heldOutErrors(lfFit: Fitted): Unit = {
+      val samples = new StringBuilder("scope\tp\tlabel\tcountry\tvenue\ttitle\tother\twhy\n")
+      lf2.zip(data.flatMap(_.lf)).iterator.filter(_._1.split == "test").foreach { case (r, pr) =>
+        r.label(Set.empty).observed { y =>
+          val p = lfFit.probability(r.measures)
+          if ((p >= 0.5) != y) {
+            val o = obsAll(pr.obs)
+            samples.append(s"listing-film\t${"%.4f".format(p)}\t$y\t${o.country}\t${o.venue}\t${o.listing.rawTitle.getOrElse(o.listing.title)}\ttmdb ${pr.tmdbId}\t" +
+              s"${IdentityCalibration(version = "", scopes = Map(IdentityMeasures.ListingFilm -> lfFit.model)).explain(IdentityMeasures.ListingFilm, r.measures, 8)}\n")
+          }
         }
       }
-    }
-    ll2.zip(data.flatMap(_.ll)).iterator.filter(_._1.split == "test").foreach { case (r, pr) =>
-      r.label(Set.empty).observed { y =>
-        val p = llFit.probability(r.measures)
-        if ((p >= 0.5) != y) {
-          val (a, b) = (obsAll(pr.a), obsAll(pr.b))
-          samples.append(s"listing-listing\t${"%.4f".format(p)}\t$y\t${a.country}\t${a.venue} / ${b.venue}\t${a.listing.rawTitle.getOrElse(a.listing.title)}\t${b.listing.rawTitle.getOrElse(b.listing.title)}\t" +
-            s"${IdentityCalibration(version = "", scopes = Map(IdentityMeasures.ListingListing -> llFit.model)).explain(IdentityMeasures.ListingListing, r.measures, 8)}\n")
+      ll2.zip(data.flatMap(_.ll)).iterator.filter(_._1.split == "test").foreach { case (r, pr) =>
+        r.label(Set.empty).observed { y =>
+          val p = llFit.probability(r.measures)
+          if ((p >= 0.5) != y) {
+            val (a, b) = (obsAll(pr.a), obsAll(pr.b))
+            samples.append(s"listing-listing\t${"%.4f".format(p)}\t$y\t${a.country}\t${a.venue} / ${b.venue}\t${a.listing.rawTitle.getOrElse(a.listing.title)}\t${b.listing.rawTitle.getOrElse(b.listing.title)}\t" +
+              s"${IdentityCalibration(version = "", scopes = Map(IdentityMeasures.ListingListing -> llFit.model)).explain(IdentityMeasures.ListingListing, r.measures, 8)}\n")
+          }
         }
       }
+      Files.writeString(cfg.reportDir.resolve("held-out-errors.tsv"), samples.toString)
     }
-    Files.writeString(cfg.reportDir.resolve("held-out-errors.tsv"), samples.toString)
 
-    val clBasis = cfg.epsilon.fold("certified: below every same-film unit of the calibration split")(e => s"same-film units below it: one-sided 95% upper bound <= $e")
+    /** The calibration artefact: both scopes' fits, their thresholds, the cannot-link rules and where it all came from. */
+    private def writeArtefact(lfFit: Fitted, show: ShowCut, lfCut: (Double, Map[String, Double]), llCut: (Double, Map[String, Double]),
+                              rules: Seq[CannotLinkRule]): Unit = {
+      val (lfCl, lfClM) = lfCut
+      val (llCl, llClM) = llCut
+      val (showT, tw, tn, testShown, testSame) = (show.cut, show.wrong, show.shown, show.testShown, show.testSame)
+      val clBasis = cfg.epsilon.fold("certified: below every same-film unit of the calibration split")(e => s"same-film units below it: one-sided 95% upper bound <= $e")
+      val version = cfg.version
+      val artefact = IdentityCalibration(
+        version = version,
+        scopes = Map(
+          IdentityMeasures.ListingFilm -> lfFit.model.copy(thresholds = Map(
+            "showRatings" -> Threshold(showT, Map("targetWrongRate" -> todayWrong,
+              "heldOutWrongRate" -> (if (tn == 0) 0.0 else tw.toDouble / tn),
+              "heldOutRecall" -> testShown.count(x => x._2 && x._1 >= showT).toDouble / math.max(1, testSame)),
+              "lowest cut whose wrong share (labelled pairs + production's contradicted filings, per unit) on the calibration split has a one-sided 95% upper bound within today's measured wrong rate"),
+            "cannotLink" -> Threshold(lfCl, lfClM, clBasis))),
+          IdentityMeasures.ListingListing -> llFit.model.copy(thresholds = Map(
+            "cannotLink" -> Threshold(llCl, llClM, clBasis)))),
+        cannotLinks = rules,
+        provenance = Map(
+          "script" -> "scripts/identity-calibrate.sh (worker/Test/runMain scripts.IdentityCalibrate)",
+          "corpora" -> "recorder run 36153174348: cinema-scrapes-<cc>.json.gz and enrichment-<cc> trees; hard-cluster corpora and responses",
+          "production" -> cfg.prod.fold("not used")(p => s"read-only snapshot of movies + movie_slots (${p.getFileName})"),
+          "labels" -> "production tmdbId corroborated by >= 2 independent signals (year ±1, director, original title, >= 2 other venues), none denying; negatives = the listing's other title-search results",
+          "splits" -> "family = listings joined by title key or production film; murmur3(smallest ListingKey) mod 10: 0-4 train, 5-6 calibration, 7-9 test",
+          "epsilon" -> cfg.epsilon.getOrElse((rules).map(_.falseVetoBound).maxOption.getOrElse(0.0)).toString,
+          "epsilonBasis" -> cfg.epsilon.fold("certified: every rule fired on NO same-film unit of the fitting splits; epsilon is the largest Bonferroni-corrected upper bound that certifies (the tightest the data can prove)")(_ => "given on the command line"),
+          "todayWrongRate" -> f"$todayWrong%.5f"))
+      Files.createDirectories(cfg.weightsOut.getParent)
+      Files.writeString(cfg.weightsOut, Json.prettyPrint(Json.toJson(artefact)) + "\n")
+    }
 
-    // ── the artefact ──
-    val version = cfg.version
-    val artefact = IdentityCalibration(
-      version = version,
-      scopes = Map(
-        IdentityMeasures.ListingFilm -> lfFit.model.copy(thresholds = Map(
-          "showRatings" -> Threshold(showT, Map("targetWrongRate" -> todayWrong,
-            "heldOutWrongRate" -> (if (tn == 0) 0.0 else tw.toDouble / tn),
-            "heldOutRecall" -> testShown.count(x => x._2 && x._1 >= showT).toDouble / math.max(1, testSame)),
-            "lowest cut whose wrong share (labelled pairs + production's contradicted filings, per unit) on the calibration split has a one-sided 95% upper bound within today's measured wrong rate"),
-          "cannotLink" -> Threshold(lfCl, lfClM, clBasis))),
-        IdentityMeasures.ListingListing -> llFit.model.copy(thresholds = Map(
-          "cannotLink" -> Threshold(llCl, llClM, clBasis)))),
-      cannotLinks = lfRules ++ llRules,
-      provenance = Map(
-        "script" -> "scripts/identity-calibrate.sh (worker/Test/runMain scripts.IdentityCalibrate)",
-        "corpora" -> "recorder run 36153174348: cinema-scrapes-<cc>.json.gz and enrichment-<cc> trees; hard-cluster corpora and responses",
-        "production" -> cfg.prod.fold("not used")(p => s"read-only snapshot of movies + movie_slots (${p.getFileName})"),
-        "labels" -> "production tmdbId corroborated by >= 2 independent signals (year ±1, director, original title, >= 2 other venues), none denying; negatives = the listing's other title-search results",
-        "splits" -> "family = listings joined by title key or production film; murmur3(smallest ListingKey) mod 10: 0-4 train, 5-6 calibration, 7-9 test",
-        "epsilon" -> cfg.epsilon.getOrElse((lfRules ++ llRules).map(_.falseVetoBound).maxOption.getOrElse(0.0)).toString,
-        "epsilonBasis" -> cfg.epsilon.fold("certified: every rule fired on NO same-film unit of the fitting splits; epsilon is the largest Bonferroni-corrected upper bound that certifies (the tightest the data can prove)")(_ => "given on the command line"),
-        "todayWrongRate" -> f"$todayWrong%.5f"))
-    Files.createDirectories(cfg.weightsOut.getParent)
-    Files.writeString(cfg.weightsOut, Json.prettyPrint(Json.toJson(artefact)) + "\n")
-
-    // ── the labels ──
-    Files.createDirectories(cfg.labelsOut.getParent)
-    val out = new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(cfg.labelsOut)), StandardCharsets.UTF_8))
-    try {
-      val labelled = evidence.filter { case (_, e) => e.positive(Set.empty, 2) || e.contradicted }.keys.toSeq.sorted
-      val negatives = data.flatMap(_.lf).groupMap(_.obs)(_.tmdbId)
-      val listingsJs = labelled.map { i =>
-        val o = obsAll(i); val e = evidence(i)
-        Json.obj("id" -> i, "country" -> o.country, "venue" -> o.venue, "listingKey" -> o.listingKey, "title" -> o.listing.title,
-          "rawTitle" -> o.listing.rawTitle, "originalTitle" -> o.listing.originalTitle, "year" -> o.listing.year,
-          "runtime" -> o.listing.runtime, "directors" -> o.listing.directors, "filmUrl" -> o.filmUrl,
-          "family" -> familyOf(i), "split" -> split(i), "tmdbId" -> e.tmdbId,
-          "status" -> (if (e.contradicted) "contradicted" else "corroborated"),
-          "corroborated3" -> e.positive(Set.empty, 3),
-          "agree" -> e.agree.toSeq.sorted, "deny" -> e.deny.toSeq.sorted,
-          "negatives" -> (if (e.contradicted) Seq.empty[Int] else negatives.getOrElse(i, Nil).filter(_ != e.tmdbId).distinct.sorted))
-      }
-      // Pairs of the held-out split only: the benchmark reads nothing else, and the fitting splits'
-      // pairs are regenerated by this script (they would multiply the file for no reader).
-      // At most 50 per unit (pair of families), the lowest by hash: a wide release's hundred
-      // thousand same-film pairs add nothing the listing labels do not already say.
-      val pairsJs = ll2.zip(data.flatMap(_.ll)).filter(_._1.split == "test")
-        .flatMap { case (r, p) => r.label(Set.empty).observed(y => (r.unit, p, y)) }
-        .groupBy(_._1).toSeq.sortBy(_._1)
-        .flatMap { case (_, ps) => ps.sortBy(t => (MurmurHash3.stringHash(s"${t._2.a}|${t._2.b}"), t._2.a, t._2.b)).take(50) }
-        .map { case (_, p, y) => Json.arr(p.a, p.b, y) }
-      val doc = Json.obj(
-        "version" -> version,
-        "split" -> Json.obj("unit" -> "family: listings joined by title key or by production film (docs/design/identity-resolver.md §14)",
-          "rule" -> "murmur3 stringHash of the family's smallest ListingKey, floorMod 10: 0-4 train, 5-6 calibration, 7-9 test",
-          "benchmark" -> "use ONLY split == test"),
-        "labels" -> "status corroborated: tmdbId is the film (>= 2 independent corroborators, no denial); contradicted: production's tmdbId is likely WRONG, never a positive; negatives: other films the listing's own title search returned",
-        "listings" -> JsArray(listingsJs),
-        "pairs" -> Json.obj("format" -> "[listing id a, listing id b, same film]; held-out split only, at most 50 per pair of families (every other pair follows from the listing labels)", "items" -> JsArray(pairsJs)))
-      out.write(Json.stringify(doc))
-    } finally out.close()
-
-    // The evidence classes are measured on the labels just written, against the artefact just written.
-    IdentityEvidenceClasses.derive(cfg.inputs.fixtures, cfg.labelsOut, cfg.weightsOut, s"the --fixtures trees (${cfg.inputs.fixtures.getFileName})")
-
-    val reportJs = Json.obj("listingFilm" -> lfQuality, "listingListing" -> llQuality,
-      "existingVetoes" -> Json.obj("listingFilm" -> lfExisting, "listingListing" -> llExisting))
-    Files.writeString(cfg.reportDir.resolve("calibration-report.json"), Json.prettyPrint(reportJs))
-    Files.writeString(cfg.reportDir.resolve("calibration-report.md"), report.toString)
-    println(report.toString)
-    println(s"wrote ${cfg.weightsOut}, ${cfg.labelsOut}, ${cfg.reportDir}")
+    /** The labelled listings and the held-out pairs, gzipped, for the benchmark. */
+    private def writeLabels(): Unit = {
+      val version = cfg.version
+      Files.createDirectories(cfg.labelsOut.getParent)
+      val out = new BufferedWriter(new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(cfg.labelsOut)), StandardCharsets.UTF_8))
+      try {
+        val labelled = evidence.filter { case (_, e) => e.positive(Set.empty, 2) || e.contradicted }.keys.toSeq.sorted
+        val negatives = data.flatMap(_.lf).groupMap(_.obs)(_.tmdbId)
+        val listingsJs = labelled.map { i =>
+          val o = obsAll(i); val e = evidence(i)
+          Json.obj("id" -> i, "country" -> o.country, "venue" -> o.venue, "listingKey" -> o.listingKey, "title" -> o.listing.title,
+            "rawTitle" -> o.listing.rawTitle, "originalTitle" -> o.listing.originalTitle, "year" -> o.listing.year,
+            "runtime" -> o.listing.runtime, "directors" -> o.listing.directors, "filmUrl" -> o.filmUrl,
+            "family" -> familyOf(i), "split" -> split(i), "tmdbId" -> e.tmdbId,
+            "status" -> (if (e.contradicted) "contradicted" else "corroborated"),
+            "corroborated3" -> e.positive(Set.empty, 3),
+            "agree" -> e.agree.toSeq.sorted, "deny" -> e.deny.toSeq.sorted,
+            "negatives" -> (if (e.contradicted) Seq.empty[Int] else negatives.getOrElse(i, Nil).filter(_ != e.tmdbId).distinct.sorted))
+        }
+        // Pairs of the held-out split only: the benchmark reads nothing else, and the fitting splits'
+        // pairs are regenerated by this script (they would multiply the file for no reader).
+        // At most 50 per unit (pair of families), the lowest by hash: a wide release's hundred
+        // thousand same-film pairs add nothing the listing labels do not already say.
+        val pairsJs = ll2.zip(data.flatMap(_.ll)).filter(_._1.split == "test")
+          .flatMap { case (r, p) => r.label(Set.empty).observed(y => (r.unit, p, y)) }
+          .groupBy(_._1).toSeq.sortBy(_._1)
+          .flatMap { case (_, ps) => ps.sortBy(t => (MurmurHash3.stringHash(s"${t._2.a}|${t._2.b}"), t._2.a, t._2.b)).take(50) }
+          .map { case (_, p, y) => Json.arr(p.a, p.b, y) }
+        val doc = Json.obj(
+          "version" -> version,
+          "split" -> Json.obj("unit" -> "family: listings joined by title key or by production film (docs/design/identity-resolver.md §14)",
+            "rule" -> "murmur3 stringHash of the family's smallest ListingKey, floorMod 10: 0-4 train, 5-6 calibration, 7-9 test",
+            "benchmark" -> "use ONLY split == test"),
+          "labels" -> "status corroborated: tmdbId is the film (>= 2 independent corroborators, no denial); contradicted: production's tmdbId is likely WRONG, never a positive; negatives: other films the listing's own title search returned",
+          "listings" -> JsArray(listingsJs),
+          "pairs" -> Json.obj("format" -> "[listing id a, listing id b, same film]; held-out split only, at most 50 per pair of families (every other pair follows from the listing labels)", "items" -> JsArray(pairsJs)))
+        out.write(Json.stringify(doc))
+      } finally out.close()
+    }
   }
 }

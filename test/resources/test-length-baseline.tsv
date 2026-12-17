@@ -7,11 +7,6 @@
 # spec base, one `it` per behaviour) or keep it as a dated, specific row of test/resources/quality-exceptions.tsv (`Length:`).
 limit	test-method-lines	50
 test-method-lines	e2e/src/test/scala/services/movies/CountryConvergenceBehaviour.scala:CountryConvergenceBehaviour.shared	76
-test-method-lines	worker/src/it/scala/IdentityDecorationCandidates.scala:IdentityDecorationCandidates.main	134
-test-method-lines	worker/src/it/scala/IdentityDecorationTokens.scala:IdentityDecorationTokens.main	166
-test-method-lines	worker/src/it/scala/IdentityUnifiedDataset.scala:IdentityUnifiedDataset.country	110
-test-method-lines	worker/src/test/scala/scripts/IdentityCalibrate.scala:IdentityCalibrate.load	106
-test-method-lines	worker/src/test/scala/scripts/IdentityCalibrate.scala:IdentityCalibrate.run	451
 test-method-lines	worker/src/test/scala/scripts/IdentityDrift.scala:IdentityDrift.Worker.project	65
 test-method-lines	worker/src/test/scala/scripts/IdentityDrift.scala:IdentityDrift.main	109
 test-method-lines	worker/src/test/scala/scripts/IdentitySlice.scala:IdentitySlice.faithfulness	88
