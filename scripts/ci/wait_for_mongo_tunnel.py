@@ -32,11 +32,7 @@ from __future__ import annotations
 
 import os
 import shlex
-import shutil
-import subprocess
 import sys
-import tempfile
-import time
 from typing import List, Mapping, Optional, Protocol, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -108,7 +104,7 @@ def missing_secret(env: Mapping[str, str]) -> Optional[str]:
 
 def default_log(env: Mapping[str, str]) -> str:
     """TUNNEL_LOG, else a log in a directory made for this run (0700, never a fixed /tmp name)."""
-    return env.get("TUNNEL_LOG") or os.path.join(tempfile.mkdtemp(prefix="mongo-tunnel-"), "tunnel.log")
+    return env.get("TUNNEL_LOG") or os.path.join(ci_machine.make_scratch_directory("mongo-tunnel-"), "tunnel.log")
 
 
 class Host(Protocol):
@@ -171,45 +167,41 @@ class RunnerHost:
         os.chmod(path, 0o600)
 
     def credential(self, argv: Sequence[str]) -> Tuple[int, str]:
-        done = subprocess.run(list(argv), env=dict(self.env), stdout=subprocess.PIPE, text=True)
+        done = ci_machine.run(argv, env=self.env, stdout=ci_machine.PIPE)
         return done.returncode, done.stdout
 
     def has_socat(self) -> bool:
-        return shutil.which("socat", path=self.env.get("PATH")) is not None
+        return ci_machine.which("socat", path=self.env.get("PATH")) is not None
 
     def wait_for_socat_install(self) -> None:
         wait = self.env.get("SOCAT_WAIT_SECONDS", "180")
-        subprocess.run([os.path.join(HERE, "in-background.sh"), "wait", "socat-install", wait], env=dict(self.env))
+        ci_machine.run([os.path.join(HERE, "in-background.sh"), "wait", "socat-install", wait], env=self.env)
 
     def install_socat(self) -> None:
-        subprocess.run([os.path.join(HERE, "drop-microsoft-apt-sources.sh")], env=dict(self.env), check=True)
-        subprocess.run([os.path.join(HERE, "install-apt-package.sh"), "socat"], env=dict(self.env), check=True)
+        ci_machine.run([os.path.join(HERE, "drop-microsoft-apt-sources.sh")], env=self.env, check=True)
+        ci_machine.run([os.path.join(HERE, "install-apt-package.sh"), "socat"], env=self.env, check=True)
 
     def write_script(self, path: str, text: str) -> None:
-        with open(path, "w") as f:
-            f.write(text)
+        ci_machine.write_text(path, text)
         os.chmod(path, 0o700)
 
     def detach(self, script: str) -> None:
         """`setsid` + `nohup`, never a child of this process: the supervisor has to outlive this tool and the step's
         shell, because the reads it exists for happen several steps later."""
-        subprocess.Popen(["setsid", "nohup", script], env=dict(self.env), stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        ci_machine.spawn_detached(["setsid", "nohup", script], self.env)
 
     def answers(self, port: str) -> bool:
-        return subprocess.run(["python3", PROBE, port], env=dict(self.env), stderr=subprocess.DEVNULL).returncode == 0
+        return ci_machine.run(["python3", PROBE, port], env=self.env, stderr=ci_machine.DEVNULL).returncode == 0
 
     def sleep(self, seconds: float) -> None:
-        time.sleep(seconds)
+        ci_machine.sleep(seconds)
 
     def append_line(self, path: str, line: str) -> None:
-        with open(path, "a") as f:
-            f.write(line + "\n")
+        ci_machine.append_text(path, line + "\n")
 
     def tail(self, path: str) -> str:
         try:
-            with open(path, errors="replace") as f:
-                return "".join(f.readlines()[-20:])
+            return "".join(list(ci_machine.lines(path, errors="replace"))[-20:])
         except OSError:
             return ""
 
@@ -286,7 +278,7 @@ class Tunnel:
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:
-    if not os.path.isfile(PROBE):
+    if not ci_machine.is_file(PROBE):
         return refuse(f"missing probe script at {PROBE}")
     why = missing_secret(env)
     if why:

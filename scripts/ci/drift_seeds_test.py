@@ -206,8 +206,10 @@ class SparseCheckoutTest(unittest.TestCase):
             scratch_repo(repo)
             os.makedirs(os.path.join(repo, "scripts/ci"))
             os.makedirs(os.path.join(repo, "test/resources/fixtures"))
-            with open(SCRIPT) as f, open(os.path.join(repo, "scripts/ci/drift_seeds.py"), "w") as out:
-                out.write(f.read())
+            for tool in (SCRIPT, os.path.join(os.path.dirname(SCRIPT), "ci_machine.py"),
+                         os.path.join(os.path.dirname(SCRIPT), "cli_options.py")):   # scripts/ci alone, as the sparse checkout has it
+                with open(tool) as f, open(os.path.join(repo, "scripts/ci", os.path.basename(tool)), "w") as out:
+                    out.write(f.read())
             seeds = os.path.join(repo, "test/resources/fixtures/drift-gate-seeds.tsv")
             with open(seeds, "w") as f:
                 f.write("country\tseed\tgroup\tadded\twhy\nde\t8\t1\t2026-11-01\tx\nde\t581\t2\t2026-11-06\ty\n")

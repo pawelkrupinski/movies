@@ -24,7 +24,6 @@ measurable (`-Xlog:gc`, info level: one line per pause).
 
 Test: python3 scripts/ci/job_metrics_test.py
 """
-import glob
 import xml.etree.ElementTree as ElementTree
 import json
 import os
@@ -66,17 +65,14 @@ def gc_dir():
 
 def append(*objects: Line) -> None:
     path = metrics_file()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "a", encoding="utf-8") as handle:
-        for obj in objects:
-            handle.write(json.dumps(obj, separators=(",", ":"), sort_keys=False) + "\n")
+    ci_machine.make_directories(os.path.dirname(path))
+    ci_machine.append_text(path, "".join(json.dumps(obj, separators=(",", ":"), sort_keys=False) + "\n" for obj in objects), encoding="utf-8")
 
 
 def github_env(name: str, value: str) -> None:
     path = ci_machine.environment().get("GITHUB_ENV")
     if path:
-        with open(path, "a", encoding="utf-8") as handle:
-            handle.write("%s=%s\n" % (name, value))
+        ci_machine.append_text(path, "%s=%s\n" % (name, value), encoding="utf-8")
 
 
 def rate_limit_request(token: Optional[str]) -> Optional[urllib.request.Request]:
@@ -135,7 +131,7 @@ def start_sampler(env: Mapping[str, str], run: Callable[..., Any], platform: str
 
 def start(env: Mapping[str, str] = ci_machine.environment(), run: Callable[..., Any] = subprocess.run, platform: str = sys.platform,
           spawn: Callable[..., Any] = subprocess.Popen) -> None:
-    os.makedirs(gc_dir(), exist_ok=True)
+    ci_machine.make_directories(gc_dir())
     github_env("CI_METRICS_FILE", metrics_file())
     run([os.path.join(HERE, "machine-id.sh")], check=False, timeout=30)
     append(job_start_line(round(ci_machine.wall(), 1), identity(), rate_limit(env.get("GH_TOKEN"))))
@@ -148,10 +144,9 @@ def start(env: Mapping[str, str] = ci_machine.environment(), run: Callable[..., 
 
 def table(path: str) -> Tuple[Optional[List[str]], List[List[Any]]]:
     """A tab-separated file with a header as (columns, rows of numbers or strings)."""
-    if not os.path.exists(path):
+    if not ci_machine.exists(path):
         return None, []
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        return parse_table(handle.read())
+    return parse_table(ci_machine.read_text(path, encoding="utf-8", errors="replace"))
 
 
 def parse_table(text: str) -> Tuple[Optional[List[str]], List[List[Any]]]:
@@ -177,10 +172,9 @@ def number(cell: str) -> Any:
 
 
 def jvm_commands(path: str) -> Dict[str, str]:
-    if not os.path.exists(path):
+    if not ci_machine.exists(path):
         return {}
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        return parse_commands(handle.read())
+    return parse_commands(ci_machine.read_text(path, encoding="utf-8", errors="replace"))
 
 
 def parse_commands(text: str) -> Dict[str, str]:
@@ -239,8 +233,7 @@ class GcFigures(TypedDict):
 
 def gc_of(path: str) -> GcFigures:
     """One GC log file, read."""
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        return gc_figures(handle.read().splitlines())
+    return gc_figures(ci_machine.read_text(path, encoding="utf-8", errors="replace").splitlines())
 
 
 def gc_figures(log_lines: List[str]) -> GcFigures:
@@ -274,11 +267,11 @@ def gc_figures(log_lines: List[str]) -> GcFigures:
 def gc_log_paths() -> List[str]:
     # The job's own GC logs (job-telemetry's JDK_JAVA_OPTIONS); a job's older /tmp/gc-*.log only when it has none,
     # since a JVM that writes both would count twice.
-    return own_gc_logs() or sorted(glob.glob("/tmp/gc-*.log"))
+    return own_gc_logs() or ci_machine.glob("/tmp/gc-*.log")
 
 
 def own_gc_logs() -> List[str]:
-    return sorted(glob.glob(os.path.join(gc_dir(), "gc-*.log")))
+    return ci_machine.glob(os.path.join(gc_dir(), "gc-*.log"))
 
 
 def readable_gc(path: str) -> Optional[GcFigures]:
@@ -310,7 +303,7 @@ def jvms(commands: Mapping[str, str]) -> List[Line]:
 
 
 def _glob(root: str, pattern: str) -> List[str]:
-    return glob.glob(os.path.join(root, pattern), recursive=True)
+    return ci_machine.glob(os.path.join(root, pattern), recursive=True)
 
 
 def _report_paths(root: str) -> List[str]:
@@ -421,17 +414,14 @@ def keeps_gc_logs(env: Mapping[str, str]) -> bool:
 
 def publish_outputs(path: Optional[str]) -> None:
     if path:
-        with open(path, "a", encoding="utf-8") as handle:
-            handle.write("name=%s\n" % artifact_name())
-            handle.write("dir=%s\n" % os.path.dirname(metrics_file()))
+        ci_machine.append_text(path, "name=%s\ndir=%s\n" % (artifact_name(), os.path.dirname(metrics_file())), encoding="utf-8")
 
 
 def copy_gc_logs() -> None:
     target = os.path.join(os.path.dirname(metrics_file()), "gc")
-    os.makedirs(target, exist_ok=True)
+    ci_machine.make_directories(target)
     for path in own_gc_logs():
-        with open(path, "rb") as source, open(os.path.join(target, os.path.basename(path)), "wb") as sink:
-            sink.write(source.read())
+        ci_machine.write_bytes(os.path.join(target, os.path.basename(path)), ci_machine.read_bytes(path))
 
 
 def finish(env: Mapping[str, str] = ci_machine.environment(), root: str = ".") -> None:

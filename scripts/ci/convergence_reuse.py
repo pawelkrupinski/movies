@@ -99,6 +99,7 @@ from convergence_rows import matrix_phases as matrix_phases, matrix_rows as matr
 from convergence_rows import parse_rows as parse_rows, planned_matrix as planned_matrix, recorded_matrix  # noqa: E402,F401
 from convergence_rows import suite_tails as suite_tails  # noqa: E402,F401
 import ci_machine  # noqa: E402
+import cli_options  # noqa: E402
 import convergence_slots  # noqa: E402
 
 _under = under
@@ -402,18 +403,6 @@ def cmd_find(opts: Opts, m: ci_machine.Machine) -> int:
     return 0
 
 
-def parse(argv: List[str]) -> Tuple[Opts, List[str]]:
-    opts: Opts = {}
-    rest: List[str] = []
-    it = iter(argv)
-    for a in it:
-        if a.startswith("--"):
-            opts[a[2:]] = next(it, "")
-        else:
-            rest.append(a)
-    return opts, rest
-
-
 def _cmd_key(_: Opts, rest: List[str], __: ci_machine.Machine) -> int:
     print(key(rest[0] if rest else "HEAD"))
     return 0
@@ -473,7 +462,7 @@ def main(argv: List[str]) -> int:
     if not argv:
         print(USAGE, file=sys.stderr)
         return 64
-    command, (opts, rest) = argv[0], parse(argv[1:])
+    command, (opts, rest) = argv[0], cli_options.options(argv[1:])
     if command not in HANDLERS:
         print(USAGE, file=sys.stderr)
         return 64

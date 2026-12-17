@@ -27,7 +27,6 @@ convergence leg run it by the name scripts/ci/cgroup-sampler.sh; tested by cgrou
 from __future__ import annotations
 
 import functools
-import glob
 import os
 import re
 import sys
@@ -81,29 +80,26 @@ class DiskHost:
 
     def read(self, path: str) -> Optional[str]:
         try:
-            with open(path, errors="replace") as f:
-                return f.read()
+            return ci_machine.read_text(path, errors="replace")
         except OSError:
             return None
 
     def glob(self, pattern: str) -> List[str]:
-        return glob.glob(pattern)
+        return ci_machine.glob(pattern)
 
     def size_of(self, path: str) -> Optional[int]:
-        return os.path.getsize(path) if os.path.isfile(path) else None
+        return ci_machine.size(path) if ci_machine.is_file(path) else None
 
     def append(self, path: str, text: str) -> None:
-        with open(path, "a") as f:
-            f.write(text)
+        ci_machine.append_text(path, text)
 
     def write(self, path: str, text: str) -> None:
-        with open(path, "w") as f:
-            f.write(text)
+        ci_machine.write_text(path, text)
 
     def replace(self, path: str, text: str) -> None:
         """`path` whole or not at all: written beside it, then renamed over it."""
         self.write(path + ".tmp", text)
-        os.replace(path + ".tmp", path)
+        ci_machine.replace(path + ".tmp", path)
 
     def df(self, target: str) -> str:
         try:
@@ -271,7 +267,7 @@ def first_line(text: Optional[str]) -> str:
 
 
 def process_rows(proc: str, page: int, host: Host) -> Tuple[Dict[str, Command], List[str]]:
-    paths = host.glob(os.path.join(glob.escape(proc), "[0-9]*", "stat"))
+    paths = host.glob(os.path.join(ci_machine.glob_escape(proc), "[0-9]*", "stat"))
     return fold_processes([first_line(host.read(path)) for path in paths], page)
 
 
@@ -412,7 +408,7 @@ def io_lines(text: Optional[str]) -> List[str]:
 
 def gc_logs(env: Mapping[str, str], host: Host) -> List[str]:
     return sorted(host.glob("/tmp/gc-*.log")) + sorted(host.glob(os.path.join(
-        glob.escape(env.get("RUNNER_TEMP") or "/tmp"), "ci-gc", "gc-*.log")))
+        ci_machine.glob_escape(env.get("RUNNER_TEMP") or "/tmp"), "ci-gc", "gc-*.log")))
 
 
 def gc_summary(log: str, host: Host) -> str:

@@ -249,5 +249,66 @@ class Teed(unittest.TestCase):
         self.assertEqual("", ci_machine.head_text("http://127.0.0.1:1/"))
 
 
+class MoreFiles(unittest.TestCase):
+    def test_scratch_directories_are_copied_replaced_and_removed(self) -> None:
+        with ci_machine.scratch() as directory:
+            made = ci_machine.make_scratch_directory("probe-", directory)
+            self.assertEqual(directory, os.path.dirname(made))
+            self.assertTrue(os.path.basename(made).startswith("probe-"))
+            ci_machine.make_directory(os.path.join(made, "d"))
+            ci_machine.write_text(os.path.join(made, "d", "f"), "x")
+            ci_machine.copy_file(os.path.join(made, "d", "f"), os.path.join(made, "g"))
+            ci_machine.copy_tree(os.path.join(made, "d"), os.path.join(made, "e"))
+            ci_machine.copy_tree(os.path.join(made, "d"), os.path.join(made, "e"))   # merged into what is there
+            ci_machine.replace(os.path.join(made, "g"), os.path.join(made, "h"))
+            self.assertEqual(["d", "e", "h"], ci_machine.list_directory(made))
+            self.assertEqual("x", ci_machine.read_text(os.path.join(made, "e", "f")))
+            ci_machine.remove(os.path.join(made, "h"))
+            ci_machine.remove_tree(made)
+            ci_machine.remove_tree(made)   # none the worse when gone
+            self.assertFalse(ci_machine.exists(made))
+
+    def test_access_time_is_set_and_read_with_the_modification_time_kept(self) -> None:
+        with ci_machine.scratch() as directory:
+            path = os.path.join(directory, "a")
+            ci_machine.write_text(path, "x")
+            os.utime(path, ns=(9, 7_000_000_000))
+            ci_machine.set_access_time_ns(path, 5)
+            self.assertEqual((5, 7_000_000_000), ci_machine.times_ns(path))
+
+    def test_text_keeps_its_line_endings_on_request_and_lines_take_an_error_policy(self) -> None:
+        with ci_machine.scratch() as directory:
+            path = os.path.join(directory, "a")
+            with ci_machine.open_text(path, "w", encoding="utf-8", errors="strict") as sink:
+                sink.write("a\r\nb\n")
+            self.assertEqual("a\r\nb\n", ci_machine.read_text(path, newline=""))
+            self.assertEqual("a\nb\n", ci_machine.read_text(path))
+            with open(path, "wb") as raw:
+                raw.write(b"ok\n\xff\n")
+            self.assertEqual(["ok\n", "\ufffd\n"], list(ci_machine.lines(path, errors="replace")))
+
+    def test_glob_characters_of_a_path_are_made_literal(self) -> None:
+        self.assertEqual("/a/[[]x][*]", ci_machine.glob_escape("/a/[x]*"))
+
+    def test_glob_characters_of_a_path_are_made_literal(self) -> None:
+        self.assertEqual("/a/[[]x]*", ci_machine.glob_escape("/a/[x]*") .replace("[*]", "*"))
+
+    def test_a_private_file_is_made_for_its_owner_alone(self) -> None:
+        with ci_machine.scratch() as directory:
+            path = os.path.join(directory, "k")
+            os.close(ci_machine.create_private_file(path))
+            self.assertEqual(0o600, os.stat(path).st_mode & 0o777)
+
+    def test_a_detached_command_runs_with_exactly_the_environment_given(self) -> None:
+        with ci_machine.scratch() as directory:
+            out = os.path.join(directory, "out")
+            ci_machine.spawn_detached(["sh", "-c", 'echo "$ONLY" > "$OUT"'], {"ONLY": "yes", "OUT": out, "PATH": os.environ["PATH"]})
+            for _ in range(100):
+                if ci_machine.exists(out) and ci_machine.read_text(out):
+                    break
+                ci_machine.sleep(0.05)
+            self.assertEqual("yes\n", ci_machine.read_text(out))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -34,10 +34,8 @@ manifests in place (KINOWO_GITOPS_DEST=$PWD/infra/kubernetes infra/bin/fetch-git
 """
 import collections
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional, Protocol, Set, Tuple
 
@@ -87,21 +85,21 @@ class Host(Protocol):
 
 class DiskHost:
     def git_files(self) -> str:
-        return subprocess.run(["git", "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
+        return ci_machine.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout
 
     def is_file(self, path: str) -> bool:
-        return os.path.isfile(path)
+        return ci_machine.is_file(path)
 
     def is_directory(self, path: str) -> bool:
-        return os.path.isdir(path)
+        return ci_machine.is_directory(path)
 
     def list_directory(self, directory: str) -> List[str]:
-        return os.listdir(directory) if os.path.isdir(directory) else []
+        return ci_machine.list_directory(directory) if ci_machine.is_directory(directory) else []
 
     def age(self, path: str) -> None:
         """`path`'s atime before every mtime (its mtime kept), so the next read moves it; an unreadable path is skipped."""
         try:
-            os.utime(path, ns=(OLD_NS, os.stat(path).st_mtime_ns))
+            ci_machine.set_access_time_ns(path, OLD_NS)
         except OSError:
             pass
 
@@ -111,40 +109,38 @@ class DiskHost:
         reading can carry an earlier atime (ci-runner's ext4, 2026-11-22: both reading cases saw no read). An unreadable
         path was not read."""
         try:
-            return os.stat(path).st_atime_ns > OLD_NS
+            return ci_machine.times_ns(path)[0] > OLD_NS
         except OSError:
             return False
 
     def run(self, command: List[str], cwd: Optional[str]) -> "subprocess.CompletedProcess[str]":
-        return subprocess.run(command, cwd=cwd, capture_output=True, text=True)
+        return ci_machine.run(command, cwd=cwd, capture_output=True)
 
     def probe_atimes(self, root: str) -> Tuple[bool, bool]:
         """(a file read moves its atime, a directory listed moves its atime) on root's filesystem: a probe file and directory
         made there, aged, read and listed by a child process, then removed. A filesystem mounted noatime (or a read-only or
         bind mount that keeps atimes, CI's Linux container, 2026-11-21) moves neither, or only the file's."""
-        probe = tempfile.mkdtemp(prefix=".atime-probe-", dir=root)
+        probe = ci_machine.make_scratch_directory(".atime-probe-", root)
         try:
             return self.probe_in(probe)
         finally:
-            shutil.rmtree(probe, ignore_errors=True)
+            ci_machine.remove_tree(probe)
 
     def probe_in(self, probe: str) -> Tuple[bool, bool]:
         inner, entry = os.path.join(probe, "d"), os.path.join(probe, "f")
-        os.mkdir(inner)
+        ci_machine.make_directory(inner)
         self.write_text(os.path.join(inner, "x"), "x\n")
         self.write_text(entry, "x\n")
         self.age(inner)
         self.age(entry)
-        subprocess.run(["sh", "-c", 'cat "$1" > /dev/null; ls "$2" > /dev/null', "_", entry, inner], check=True)
+        ci_machine.run(["sh", "-c", 'cat "$1" > /dev/null; ls "$2" > /dev/null', "_", entry, inner], check=True)
         return self.moved(entry), self.moved(inner)
 
     def read_lines(self, path: str) -> List[str]:
-        with open(path) as f:
-            return list(f)
+        return list(ci_machine.lines(path))
 
     def write_text(self, path: str, text: str) -> None:
-        with open(path, "w") as f:
-            f.write(text)
+        ci_machine.write_text(path, text)
 
     def read_bytes(self, path: str) -> bytes:
         return ci_machine.read_bytes(path)
@@ -156,8 +152,7 @@ class DiskHost:
         ci_machine.remove_if_present(path)
 
     def sbt_export(self, modules: List[str]) -> "subprocess.CompletedProcess[str]":
-        return subprocess.run(["scripts/sbt-warm", *[f"export {m}/Test/fullClasspath" for m in modules]],
-                              capture_output=True, text=True)
+        return ci_machine.run(["scripts/sbt-warm", *[f"export {m}/Test/fullClasspath" for m in modules]], capture_output=True)
 
 
 DISK: Host = DiskHost()  # what each function uses unless handed another
@@ -195,7 +190,7 @@ def resource_copies(files: List[str], host: Host = DISK) -> Dict[str, str]:
     return {copy: path for copy, path in candidates.items() if host.is_file(copy)}
 
 
-def is_main_copy(path):
+def is_main_copy(path: str) -> bool:
     """Whether path is sbt's copy of a module's src/main/resources file: <m>/target/scala-*/classes/..."""
     parts = path.split("/")
     return len(parts) > 3 and parts[1] == "target" and parts[2].startswith("scala-") and parts[3] == "classes"
@@ -206,7 +201,7 @@ def atime_moves(root: str = ".", host: Host = DISK) -> Tuple[bool, bool]:
     return host.probe_atimes(root)
 
 
-def blind(moves):
+def blind(moves: Tuple[bool, bool]) -> Optional[str]:
     """Why reads cannot be seen here, or None: a trace on a filesystem whose atimes do not move would see no read and
     report every row whole -- a false proof -- so the tools refuse instead."""
     files, dirs = moves
@@ -232,11 +227,11 @@ def observe(command: List[str], watched: List[str], copies: Dict[str, str], cwd:
 SPEC_CWD = {"web": "web"}
 
 
-def spec_command(spec, classpath):
+def spec_command(spec: str, classpath: str) -> List[str]:
     return ["java", *JAVA_OPTIONS, "-cp", classpath, "org.scalatest.tools.Runner", "-oW", "-s", spec.split(":", 1)[1]]
 
 
-def green(run):
+def green(run: "subprocess.CompletedProcess[str]") -> bool:
     return run.returncode == 0 and "*** RUN ABORTED ***" not in run.stdout and "Suites: completed 0" not in run.stdout
 
 
@@ -273,17 +268,17 @@ def classpaths(modules: List[str], given: Optional[str], host: Host = DISK) -> D
     return found
 
 
-def selections(paths, hook=HOOK):
+def selections(paths: List[str], hook: str = HOOK) -> Dict[str, Set[str]]:
     """{path: the specs `pre-push --lint-plan` selects for a push of it alone}, the manifests in place, 8 at a time."""
-    def one(path):
-        run = subprocess.run([hook, "--lint-plan"], input=path + "\n", capture_output=True, text=True,
-                             env={**os.environ, "PREPUSH_GITOPS": "1"})
+    def one(path: str) -> Set[str]:
+        run = ci_machine.run([hook, "--lint-plan"], input_text=path + "\n", capture_output=True,
+                             extra_env={"PREPUSH_GITOPS": "1"})
         return set(run.stdout.split())
     with governed_workers("lint-plan", 8) as width, ThreadPoolExecutor(max_workers=width) as pool:
         return dict(zip(paths, pool.map(one, paths)))
 
 
-def misses(observed, hook=HOOK):
+def misses(observed: Dict[str, List[str]], hook: str = HOOK) -> List[str]:
     """`<spec>TAB<file>` for every file a spec opened that its row does not select (directories: --suggest's)."""
     return unselected(observed, selections(files_read(observed), hook))
 

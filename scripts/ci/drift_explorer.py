@@ -38,6 +38,7 @@ from typing import Iterable, NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
+import cli_options  # noqa: E402
 import drift_seeds  # noqa: E402
 import header_tsv  # noqa: E402
 
@@ -169,18 +170,6 @@ def file(asset: str, backlog: str, seeds: str, owner: str) -> list[str]:
     return done.said
 
 
-def _parse(argv: list[str]) -> tuple[list[str], dict[str, str]]:
-    """(the positional arguments, {--option: value}) of the arguments."""
-    rest, opts = [], {}
-    it = iter(argv)
-    for a in it:
-        if a.startswith("--"):
-            opts[a[2:]] = next(it, "")
-        else:
-            rest.append(a)
-    return rest, opts
-
-
 def _write_rows(rows: list[list[str]]) -> None:
     sys.stdout.write("\t".join(NEW_HEADER) + "\n" + "".join("\t".join(r) + "\n" for r in rows))
 
@@ -215,7 +204,7 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0] not in COMMANDS:
         print(__doc__ or "usage: drift_explorer.py pick|new-flips|file ...", file=sys.stderr)
         return 2
-    rest, opts = _parse(argv[1:])
+    opts, rest = cli_options.options(argv[1:])
     try:
         COMMANDS[argv[0]](rest, opts)
     except (KeyError, OSError, ValueError) as e:

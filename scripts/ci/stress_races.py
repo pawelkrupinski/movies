@@ -20,8 +20,6 @@ from __future__ import annotations
 import collections
 import os
 import re
-import shutil
-import subprocess
 import sys
 from typing import Dict, List, Mapping, Protocol, Sequence
 import ci_machine  # noqa: E402
@@ -95,36 +93,35 @@ class SbtHost:
     """The checkout and `sbt --client` (the leaf: each call one effect, no decision beyond a status)."""
 
     def declares(self, directory: str, pattern: str) -> bool:
-        return subprocess.run(["git", "grep", "-qw", "-e", pattern, "--", directory]).returncode == 0
+        return ci_machine.run(["git", "grep", "-qw", "-e", pattern, "--", directory]).returncode == 0
 
     def reset(self) -> None:
         for stale in (OUT, *REPORTS):
-            shutil.rmtree(stale, ignore_errors=True)
-        os.makedirs(OUT)
+            ci_machine.remove_tree(stale)
+        ci_machine.make_directories(OUT)
         ci_machine.write_text(self.failures_path(), "")
 
     def run_sbt(self, command: str) -> bool:
-        with open(self.log_path(), "w") as sink:
-            return subprocess.run(["sbt", "--client", command], stdout=sink, stderr=subprocess.STDOUT).returncode == 0
+        with ci_machine.open_text(self.log_path(), "w") as sink:
+            return ci_machine.run(["sbt", "--client", command], stdout=sink, stderr=ci_machine.STDOUT).returncode == 0
 
     def log_path(self) -> str:
         return os.path.join(OUT, "iteration.log")
 
     def log_tail(self) -> str:
-        with open(self.log_path(), errors="replace") as f:
-            return "".join(f.readlines()[-60:])
+        return "".join(list(ci_machine.lines(self.log_path(), errors="replace"))[-60:])
 
     def failed_tests(self) -> List[str]:
-        done = subprocess.run([sys.executable, os.path.join(HERE, "junit_failures.py"), *REPORTS],
-                              stdout=subprocess.PIPE, text=True)
+        done = ci_machine.run([sys.executable, os.path.join(HERE, "junit_failures.py"), *REPORTS],
+                              stdout=ci_machine.PIPE)
         return done.stdout.splitlines()
 
     def append_failures(self, rows: str) -> None:
         ci_machine.append_text(self.failures_path(), rows)
 
     def keep_reports(self, number: int) -> None:
-        if os.path.isdir("target/test-reports"):
-            shutil.copytree("target/test-reports", os.path.join(OUT, f"iteration-{number}"), dirs_exist_ok=True)
+        if ci_machine.is_directory("target/test-reports"):
+            ci_machine.copy_tree("target/test-reports", os.path.join(OUT, f"iteration-{number}"))
 
     def failures_path(self) -> str:
         return os.path.join(OUT, "failures.tsv")
@@ -133,7 +130,7 @@ class SbtHost:
         return ci_machine.read_text(self.failures_path()).splitlines()
 
     def shutdown(self) -> None:
-        subprocess.run(["sbt", "--client", "shutdown"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ci_machine.run(["sbt", "--client", "shutdown"], stdout=ci_machine.DEVNULL, stderr=ci_machine.DEVNULL)
 
     def append_summary(self, path: str, text: str) -> None:
         ci_machine.append_text(path, text)
@@ -197,10 +194,10 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     if scope not in SCOPES:
         print("scope must be unit, it or all", file=sys.stderr)
         return 2
-    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE, text=True)
+    top = ci_machine.run(["git", "rev-parse", "--show-toplevel"], stdout=ci_machine.PIPE)
     if top.returncode != 0:
         return 1
-    os.chdir(top.stdout.strip())
+    ci_machine.change_directory(top.stdout.strip())
     return stress(int(argv[0]), scope, env, SbtHost())
 
 

@@ -120,6 +120,11 @@ def glob(pattern: str, recursive: bool = False) -> "list[str]":
     return sorted(globbing.glob(pattern, recursive=recursive))
 
 
+def glob_escape(path: str) -> str:
+    """`path` with its glob characters made literal, to join into a pattern."""
+    return globbing.escape(path)
+
+
 def which(program: str, path: Optional[str] = None) -> Optional[str]:
     """Where `program` is on `path` (this process's PATH when None), or None."""
     return shutil.which(program, path=path)
@@ -166,9 +171,10 @@ def make_directories(path: str) -> None:
     os.makedirs(path, exist_ok=True)
 
 
-def read_text(path: str, encoding: Optional[str] = None, errors: Optional[str] = None) -> str:
-    """A text file's whole content, as open(path) reads it (the locale's encoding unless one is named)."""
-    with open(path, encoding=encoding, errors=errors) as f:
+def read_text(path: str, encoding: Optional[str] = None, errors: Optional[str] = None, newline: Optional[str] = None) -> str:
+    """A text file's whole content, as open(path) reads it (the locale's encoding unless one is named; `newline=""` keeps
+    every line ending as written)."""
+    with open(path, encoding=encoding, errors=errors, newline=newline) as f:
         return f.read()
 
 
@@ -186,9 +192,9 @@ def read_bytes(path: str) -> bytes:
         return f.read()
 
 
-def lines(path: str, encoding: Optional[str] = None) -> Generator[str]:
+def lines(path: str, encoding: Optional[str] = None, errors: Optional[str] = None) -> Generator[str]:
     """A text file a line at a time (newlines kept, as iterating open(path) gives them): a large export is never held."""
-    with open(path, encoding=encoding) as f:
+    with open(path, encoding=encoding, errors=errors) as f:
         yield from f
 
 
@@ -212,6 +218,67 @@ def append_text(path: str, text: str, encoding: Optional[str] = None) -> None:
         f.write(text)
 
 
+def replace(source: str, target: str) -> None:
+    """`source` renamed over `target` (atomic on one filesystem)."""
+    os.replace(source, target)
+
+
+def make_directory(path: str) -> None:
+    """One directory, its parent there (FileExistsError when it is)."""
+    os.mkdir(path)
+
+
+def make_scratch_directory(prefix: str, parent: Optional[str] = None) -> str:
+    """A new empty directory under `parent` (the system's temporary one when None): its path, for the caller to remove."""
+    return tempfile.mkdtemp(prefix=prefix, dir=parent)
+
+
+def remove_tree(path: str) -> None:
+    """A directory and all below it; none the worse when it is not there or a part cannot be removed."""
+    shutil.rmtree(path, ignore_errors=True)
+
+
+def copy_file(source: str, target: str) -> None:
+    """`source`'s bytes into `target`."""
+    shutil.copyfile(source, target)
+
+
+def copy_tree(source: str, target: str) -> None:
+    """A directory whole into `target`, merged where it is there."""
+    shutil.copytree(source, target, dirs_exist_ok=True)
+
+
+def remove(path: str) -> None:
+    """A file removed (FileNotFoundError when absent)."""
+    os.remove(path)
+
+
+def times_ns(path: str) -> Tuple[int, int]:
+    """(access, modification) time of a path in nanoseconds (OSError when unreadable)."""
+    status = os.stat(path)
+    return status.st_atime_ns, status.st_mtime_ns
+
+
+def set_access_time_ns(path: str, access_ns: int) -> None:
+    """`path`'s access time set, its modification time kept (OSError when unreadable)."""
+    os.utime(path, ns=(access_ns, os.stat(path).st_mtime_ns))
+
+
+def open_text(path: str, mode: str = "r", encoding: Optional[str] = None, errors: Optional[str] = None) -> IO[str]:
+    """A text file opened for the caller to close: a sink handed to a child process, say."""
+    return open(path, mode, encoding=encoding, errors=errors)
+
+
+def create_private_file(path: str) -> int:
+    """A file created or emptied for its owner alone (mode 0600): its file descriptor, for the caller to close."""
+    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+
+
+def change_directory(path: str) -> None:
+    """This process's working directory moved."""
+    os.chdir(path)
+
+
 @contextlib.contextmanager
 def scratch() -> Generator[str]:
     """A temporary directory, removed with its contents when the block ends."""
@@ -225,10 +292,11 @@ def available_bytes(path: str) -> int:
     return status.f_bavail * status.f_frsize
 
 
-def spawn_detached(argv: Sequence[str]) -> None:
-    """Starts a command in a session of its own, its output discarded, and does not wait for it."""
-    subprocess.Popen(list(argv), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+def spawn_detached(argv: Sequence[str], env: Optional[Mapping[str, str]] = None) -> None:
+    """Starts a command in a session of its own (with exactly `env` as its environment when given), its output discarded,
+    and does not wait for it."""
+    subprocess.Popen(list(argv), env=dict(env) if env is not None else None, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def background(argv: Sequence[str]) -> Callable[[], None]:

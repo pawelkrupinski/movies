@@ -169,6 +169,7 @@ scripts/ci/cgroup_sampler.py
 scripts/ci/checkout_commit.py
 scripts/ci/ci_junit.py
 scripts/ci/ci_machine.py
+scripts/ci/cli_options.py
 scripts/ci/convergence_slots.py
 scripts/ci/corpus_shape_diff.py
 scripts/ci/darwin_sampler.py

@@ -11,13 +11,11 @@ lacks is said and skipped. Exit 1 when any copy failed or a run left nothing arc
 release write. The workflow runs it by the name scripts/ci/archive-recording.sh; tested by archive_recording_test.py."""
 from __future__ import annotations
 
-import glob
+import fnmatch
 import os
 import re
-import shutil
 import sys
-import tempfile
-from typing import Callable, Dict, Mapping, Optional, Sequence, Tuple, TypeVar
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple, TypeVar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
@@ -25,6 +23,7 @@ from processes import machine  # noqa: E402
 from cli import tool_countries  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 Copied = TypeVar("Copied")
@@ -51,9 +50,16 @@ def tree_plan(cc: str, run: str, releases: Tuple[str, str], source_assets: Mappi
     return "", tree, True
 
 
+def scrape_archives(paths: Sequence[str], cc: str) -> List[str]:
+    """The `scrapes-<cc>.tar.*` files among a downloaded artifact's paths, in path order."""
+    return sorted(path for path in paths if fnmatch.fnmatchcase(os.path.basename(path), f"scrapes-{cc}.tar.*"))
+
+
 class Archiver:
-    def __init__(self, gh: tool_github.GitHub, runner: tool_process.Runner, env: Mapping[str, str], work: str) -> None:
+    def __init__(self, gh: tool_github.GitHub, runner: tool_process.Runner, env: Mapping[str, str], work: str,
+                 files: Files) -> None:
         self.gh = gh
+        self.files = files
         self.runner = runner
         self.env = env
         self.work = work
@@ -72,15 +78,15 @@ class Archiver:
 
     def upload(self, path: str, name: str) -> None:
         """Into the archive unless it holds `name` at this size already."""
-        want = str(os.path.getsize(path))
+        want = str(self.files.size(path))
         if self.archived.get(name) == want:
             print(f"  {name}: archived already ({want} bytes)", flush=True)
             return
         named = os.path.join(self.work, name)
-        shutil.copyfile(path, named)
+        self.files.copy_file(path, named)
         uploaded = self.runner.run(tool_process.Command(
             [os.path.join(HERE, "gh-release.sh"), "upload", self.archive, named, "--clobber"], self.env))
-        os.remove(named)
+        self.files.remove(named, missing_ok=False)
         if uploaded != 0:
             raise Failed(f"could not upload {name} to {self.archive}")
         print(f"  {name}: archived ({want} bytes)", flush=True)
@@ -95,27 +101,27 @@ class Archiver:
         return held
 
     def copy(self, tree: str) -> None:
-        downloads = tempfile.mkdtemp(dir=self.work)
+        downloads = self.files.new_directory(self.work, "download-")
         if not self.gh.succeeds(["release", "download", self.source, "--pattern", tree, "--dir", downloads,
                                  "--clobber"], timeout=1800, quiet=False):
             raise Failed(f"could not download {tree} from {self.source}")
         self.upload(os.path.join(downloads, tree), tree)
-        shutil.rmtree(downloads)
+        self.files.remove_tree(downloads)
 
     def corpus(self, cc: str, run: str) -> None:
         if any(re.match(rf"scrapes-{cc}-{run}\.tar\.(zst|gz)$", n) for n in self.archived):
             print(f"  scrapes-{cc}-{run}: archived already", flush=True)
             return
-        artifact = tempfile.mkdtemp(dir=self.work)
+        artifact = self.files.new_directory(self.work, "artifact-")
         if not self.gh.succeeds(["run", "download", run, "--name", f"scrape-fixtures-{cc}", "--dir", artifact],
                                 timeout=1800, quiet=False):
             raise Failed(f"recording {run} holds a {cc} tree but its scrape-fixtures-{cc} artifact could not be read")
-        found = sorted(glob.glob(os.path.join(artifact, "**", f"scrapes-{cc}.tar.*"), recursive=True))
+        found = scrape_archives(self.files.under(artifact), cc)
         if not found:
             raise Failed(f"{run}'s scrape-fixtures-{cc} holds no scrapes-{cc}.tar.*")
         suffix = os.path.basename(found[0])[len(f"scrapes-{cc}."):]
         self.upload(found[0], f"scrapes-{cc}-{run}.{suffix}")
-        shutil.rmtree(artifact)
+        self.files.remove_tree(artifact)
 
     @staticmethod
     def attempt(copy: Callable[[], Copied], when_failed: Copied) -> Tuple[Copied, bool]:
@@ -162,8 +168,9 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         print("usage: archive-recording.sh <run> [<run> ...]", file=sys.stderr)
         return 64
     runner = tool_process.SubprocessRunner()
-    with tempfile.TemporaryDirectory() as work:
-        return Archiver(tool_github.GitHub(runner, env), runner, env, work).run(argv)
+    files = Files.here()
+    with files.scratch("archive-") as work:
+        return Archiver(tool_github.GitHub(runner, env), runner, env, work, files).run(argv)
 
 
 if __name__ == "__main__":

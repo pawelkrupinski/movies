@@ -48,12 +48,10 @@
 from __future__ import annotations
 
 import csv
-import datetime
 import gzip
 import io
 import json
 import os
-import subprocess
 import re
 import sys
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
@@ -66,6 +64,8 @@ STEP_GROUP = re.compile(r"\(seed group ([0-9]+|all)\)$")
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEEDS_FILE = os.path.join(HERE, "..", "..", "test", "resources", "fixtures", "drift-gate-seeds.tsv")
 COLUMNS = ("country", "seed", "group", "added", "why")
+import ci_machine  # noqa: E402
+import cli_options  # noqa: E402
 
 
 def parse_pins(text: str | None) -> tuple[int | None, int | None]:
@@ -79,7 +79,7 @@ def parse_pins(text: str | None) -> tuple[int | None, int | None]:
     if len(parts) != 2:
         raise ValueError(f"drift seeds {text!r}: at most two, `S1,S2`")
 
-    def seed(part):
+    def seed(part: str) -> Optional[int]:
         part = part.strip()
         if not part:
             return None
@@ -106,11 +106,10 @@ def seeds_text(path: str | None = None) -> str:
     """The seed file's text: `path`, else the checkout's -- or, where a sparse checkout left test/resources out (the
     convergence preflight checks out scripts/ci and .github alone: #987 died planning its drift rows), the committed
     file as HEAD holds it."""
-    if path or os.path.exists(SEEDS_FILE):
-        with open(path or SEEDS_FILE, newline="") as f:
-            return f.read()
-    return subprocess.run(["git", "-C", os.path.join(HERE, "..", ".."), "show", f"HEAD:{SEEDS_PATH}"],
-                          check=True, capture_output=True, text=True).stdout
+    if path or ci_machine.exists(SEEDS_FILE):
+        return ci_machine.read_text(path or SEEDS_FILE, newline="")
+    return ci_machine.run(["git", "-C", os.path.join(HERE, "..", ".."), "show", f"HEAD:{SEEDS_PATH}"],
+                          check=True, capture_output=True).stdout
 
 
 def legacy_group(row: Mapping[str, Any]) -> str:
@@ -221,13 +220,11 @@ def add(cc: str, seed: int, why: str, date: str, path: str | None = None) -> boo
     """Append `seed` to CC's fixed set, in the group of CC's holding fewest of its seeds (the lowest on a tie); False when
     there."""
     path = path or SEEDS_FILE
-    with open(path, newline="") as f:
-        text = f.read()
+    text = ci_machine.read_text(path, newline="")
     appended = row_to_append(text, cc, seed, why, date)
     if appended is None:
         return False
-    with open(path, "a") as f:
-        f.write(appended)
+    ci_machine.append_text(path, appended)
     return True
 
 
@@ -239,10 +236,9 @@ def named_listings(texts: list[str]) -> set[tuple[str, str]]:
 
 def _text_if_file(path: str) -> str:
     """The text of `path`; a missing file reads as empty (it names nothing)."""
-    if not os.path.isfile(path):
+    if not ci_machine.is_file(path):
         return ""
-    with open(path, newline="") as f:
-        return f.read()
+    return ci_machine.read_text(path, newline="")
 
 
 def _core_of(path: str) -> list[object]:
@@ -262,7 +258,7 @@ def _core_listing(entry: object) -> tuple[str | None, str]:
 
 
 def _slice_names(root: str) -> list[str]:
-    return sorted(os.listdir(root)) if os.path.isdir(root) else []
+    return ci_machine.list_directory(root) if ci_machine.is_directory(root) else []
 
 
 def matching_slices(root: str, named: set[tuple[str, str]], cores: dict[str, list[object]]) -> list[str]:
@@ -277,17 +273,6 @@ def slices(cc: str, fixtures: str, tsvs: list[str]) -> list[str]:
         return []
     root = os.path.join(fixtures, "drift-slices", cc)
     return matching_slices(root, named, {name: _core_of(os.path.join(root, name, "slice.json.gz")) for name in _slice_names(root)})
-
-
-def options(argv):
-    opts, rest = {}, []
-    it = iter(argv)
-    for a in it:
-        if a.startswith("--"):
-            opts[a[2:]] = next(it, "")
-        else:
-            rest.append(a)
-    return opts, rest
 
 
 def _outputs(opts: Dict[str, str], rest: List[str]) -> None:
@@ -314,7 +299,7 @@ def add_seed(opts: Dict[str, str], today: str) -> str:
 
 
 def _add(opts: Dict[str, str], rest: List[str]) -> None:
-    print(add_seed(opts, datetime.date.today().isoformat()))
+    print(add_seed(opts, ci_machine.today().isoformat()))
 
 
 def _pins(opts: Dict[str, str], rest: List[str]) -> None:
@@ -329,11 +314,11 @@ def _slices(opts: Dict[str, str], rest: List[str]) -> None:
 COMMANDS: Dict[str, Callable[[Dict[str, str], List[str]], None]] = {"outputs": _outputs, "seeds": _seeds, "gate": _gate, "add": _add, "pins": _pins, "slices": _slices}
 
 
-def main(argv):
+def main(argv: List[str]) -> int:
     if not argv:
         print("usage: drift_seeds.py outputs|seeds|gate|add|pins|slices ... (see the header)", file=sys.stderr)
         return 2
-    command, (opts, rest) = argv[0], options(argv[1:])
+    command, (opts, rest) = argv[0], cli_options.options(argv[1:])
     if command not in COMMANDS:
         print(f"drift_seeds.py: no command {command!r}", file=sys.stderr)
         return 2
