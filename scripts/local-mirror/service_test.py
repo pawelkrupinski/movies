@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import sys
 import unittest
 from typing import Dict, List, Optional
@@ -173,13 +172,9 @@ class ServiceTest(cli_harness.ToolCase):
     def test_the_agent_restarts_mirror_after_each_exit_and_a_term_ends_it(self) -> None:
         # With the secret, mirror.sh is restarted each time it exits, the variable inherited; a TERM ends the agent
         # cleanly. The second restart's pause stops the agent the way launchd does.
-        agent = self.path("agent")
-        os.makedirs(agent)
-        for name in os.listdir(HERE):
-            if name.startswith("service") and not name.startswith("service_test") and "-test" not in name:
-                shutil.copy2(os.path.join(HERE, name), agent)
-        shutil.copy2(os.path.join(HERE, "log-path.sh"), agent)
-        mirror = self.write("agent/mirror.sh", '#!/bin/sh\necho "mirror.sh with $MONGODB_URI" >> "$CALLS"\n')
+        self.sandbox("agent", "scripts/local-mirror/service.py", "scripts/local-mirror/service.sh", "scripts/local-mirror/log-path.sh")
+        agent = self.path("agent", "scripts", "local-mirror")
+        mirror = self.write("agent/scripts/local-mirror/mirror.sh", '#!/bin/sh\necho "mirror.sh with $MONGODB_URI" >> "$CALLS"\n')
         os.chmod(mirror, 0o755)
         self.fakes.script("sleep", SLEEP_LOGGED + '\n[ "$(grep -c "^sleep" "$CALLS")" -lt 2 ] || kill -TERM "$PPID"')
         done = self.service("agent", tool=os.path.join(agent, "service.sh"),

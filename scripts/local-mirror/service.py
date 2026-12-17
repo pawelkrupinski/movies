@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -41,6 +40,9 @@ from typing import Callable, Dict, List, NoReturn, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 NAME = os.path.join(HERE, "service.sh")
 LABEL = "pl.kinowo.local-mirror"
 DOMAIN = f"gui/{os.getuid()}"
@@ -84,8 +86,11 @@ def warn(text: str) -> None:
 class Launchd:
     """The machine's launchd, its files and its vault, one effect a method."""
 
+    def __init__(self, files: Files) -> None:
+        self.files = files
+
     def which(self, tool: str) -> Optional[str]:
-        return shutil.which(tool)
+        return machine.on_path(tool, machine.environment().get("PATH"))
 
     def mirror_log(self) -> str:
         """log-path.sh's MIRROR_LOG: the one file the agent logs to and mirror.sh rotates."""
@@ -97,14 +102,11 @@ class Launchd:
         return subprocess.run(["launchctl", *args], stderr=subprocess.DEVNULL if quiet else None).returncode
 
     def write_plist(self, text: str, log: str) -> None:
-        os.makedirs(os.path.dirname(PLIST), exist_ok=True)
-        os.makedirs(os.path.dirname(log), exist_ok=True)
-        with open(PLIST, "w") as f:
-            f.write(text)
+        self.files.make_directories(os.path.dirname(log))
+        self.files.write_text(PLIST, text)
 
     def remove_plist(self) -> None:
-        if os.path.exists(PLIST):
-            os.remove(PLIST)
+        self.files.remove(PLIST)
 
     def service_print(self) -> str:
         done = subprocess.run(["launchctl", "print", SERVICE], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
@@ -225,7 +227,7 @@ def main(argv: List[str]) -> int:
     if command is None:
         print(f"usage: {NAME} {{install|uninstall|status|logs|agent}}", file=sys.stderr)
         return 1
-    return command(Launchd())
+    return command(Launchd(Files.here()))
 
 
 if __name__ == "__main__":
