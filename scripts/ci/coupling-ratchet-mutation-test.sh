@@ -13,7 +13,7 @@ trap 'rm -rf "$work"' EXIT
 
 # <name> @@ <exact text in the tool's modules (coupling_*.py)> @@ <what replaces it>
 mutants=(
-  'a kept data bag stays in the measure @@ current = {k: v for k, v in current.items() if k not in kept} @@ current = dict(current)'
+  'a kept data bag stays in the measure @@ return {key: value for key, value in current.items() if key not in kept} @@ return dict(current)'
   'update writes a kept data bag into the baseline @@ if tuple(line.split("\t")[:2]) not in kept) @@ if True)'
   'a kept data bag is not held to its limit @@ kinds = EDGE_KINDS + KEPT_KINDS @@ kinds = EDGE_KINDS'
   'a deeper package with a row of its own is cut to two segments @@ held = [u for u in units if full == u or full.startswith(u + ".")] @@ held = []'

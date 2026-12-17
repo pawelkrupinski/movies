@@ -218,6 +218,12 @@ def kept_verdicts(current: Rows, table: str) -> List[str]:
     return coupling_reasons.kept_split(measured, table, lambda kind, _key: kind in kinds)[1]
 
 
+def unkept(current: Rows, table: str) -> Rows:
+    """The measured rows without the keys the quality exceptions' `table` text keeps (a kept data bag is held there)."""
+    kept = kept_keys(table)
+    return {key: value for key, value in current.items() if key not in kept}
+
+
 def recorded_cycles(baseline: Rows, baseline_path: str) -> bool:
     """Whether the baseline itself records a package cycle: said, with each edge."""
     recorded = sorted(of_kind(baseline, "cycle-edge"))
@@ -298,8 +304,7 @@ def check(current_path: str, baseline_path: str, ranges: List[str], layers_path:
     table = quality_exceptions_text()
     failed |= baseline_ratchet.say_lines(f"THE KEPT CE, MODULE EDGES AND DATA BAGS ({QUALITY_EXCEPTIONS}) do not hold:",
                                          kept_verdicts(current, table), "A kept row stays at its limit: lower it with a fall.")
-    kept = kept_keys(table)
-    current = {k: v for k, v in current.items() if k not in kept}
+    current = unkept(current, table)
     renamed, rename_notes, rename_refused = renames_of(ranges, current, baseline)
     for note in rename_notes:
         print(f"coupling: {note}")
