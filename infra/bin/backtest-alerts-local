@@ -137,7 +137,7 @@ def prepare(args: argparse.Namespace, backtest_paths: List[str], out: TextIO = s
     run_dir = tempfile.mkdtemp(prefix="run-", dir=cache.root)
     snapshot = assemble(cache, generation, needed, os.path.join(run_dir, "snapshot"))
     version = cache.read(generation, "buildinfo.json")["data"]["version"]
-    binary = prometheus_for(version, cache.root)
+    binary = prometheus_for(version, cache.root, os.environ.get("BACKTEST_PROMETHEUS_BINARY"))
     print(sync_summary(generation, len(needed), len(missing), copied, window_of(metas, needed), time.time() - started, version), file=out, flush=True)
     return run_dir, snapshot, binary
 

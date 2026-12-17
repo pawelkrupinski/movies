@@ -36,7 +36,7 @@ import pathlib
 import subprocess
 import sys
 import time
-from typing import List, Mapping, Optional, Sequence
+from typing import List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from processes import machine  # noqa: E402
@@ -71,13 +71,20 @@ def would(text: str) -> None:
     say(f"  would: {text}")
 
 
-def run(argv: Sequence[str], *, stdin: Optional[str] = None, quiet: bool = False) -> str:
-    """Stdout of the command; a failure ends the run with its status (the shell tool's `set -e`)."""
-    done = subprocess.run(list(argv), input=stdin, stdin=None if stdin is not None else subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, text=True)
-    if done.returncode != 0 and not quiet:
-        raise Stop("", done.returncode)
-    return done.stdout
+class Shell:
+    """The commands and the clock of a rotation, one effect a method."""
+
+    def run(self, argv: Sequence[str], stdin: Optional[str]) -> Tuple[int, str]:
+        """(status, stdout) of the command."""
+        done = subprocess.run(list(argv), input=stdin, stdin=None if stdin is not None else subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, text=True)
+        return done.returncode, done.stdout
+
+    def succeeds(self, argv: Sequence[str]) -> bool:
+        return subprocess.run(list(argv), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+    def utc(self, form: str) -> str:
+        return time.strftime(form, time.gmtime())
 
 
 def manifest_problem(gotk_sync: str, automation: str) -> Optional[str]:
@@ -106,25 +113,31 @@ def second_word(shown: Sequence[str]) -> str:
 
 
 class Rotation:
-    def __init__(self, env: Mapping[str, str], apply: bool, work: str, files: Files) -> None:
-        self.apply, self.work, self.files = apply, work, files
+    def __init__(self, env: Mapping[str, str], apply: bool, work: str, files: Files, shell: Shell) -> None:
+        self.apply, self.work, self.files, self.shell = apply, work, files, shell
         self.server = env.get("K8S_SERVER_HOST") or "monitoring-1"  # k3s server; kubectl runs there
         self.scanner = env.get("KEYSCAN_HOST") or "k3s-worker-1"  # a cluster node: known_hosts as the cluster sees github.com
         self.known_hosts = ""
         self.old_keys = ""
 
+    def call(self, argv: Sequence[str], *, stdin: Optional[str] = None, quiet: bool = False) -> str:
+        """Stdout of the command; a failure ends the run with its status (the shell tool's `set -e`) unless `quiet`."""
+        code, out = self.shell.run(argv, stdin)
+        if code != 0 and not quiet:
+            raise Stop("", code)
+        return out
+
     def kube(self, command: str, stdin: Optional[str] = None) -> str:
-        return run(["ssh", "-o", "BatchMode=yes", self.server, KUBECONFIG + command], stdin=stdin)
+        return self.call(["ssh", "-o", "BatchMode=yes", self.server, KUBECONFIG + command], stdin=stdin)
 
     def raw(self, path: str) -> str:
-        return run(["gh", "api", "-H", "Accept: application/vnd.github.raw", f"repos/{SLUG}/contents/{path}?ref=main"])
+        return self.call(["gh", "api", "-H", "Accept: application/vnd.github.raw", f"repos/{SLUG}/contents/{path}?ref=main"])
 
     def preflight(self) -> None:
         say(f"== 0. preflight ({'APPLY' if self.apply else 'dry run: nothing changes'})")
-        if subprocess.run(["gh", "auth", "status", "-h", "github.com"], stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL).returncode != 0:
+        if not self.shell.succeeds(["gh", "auth", "status", "-h", "github.com"]):
             raise Stop("gh is not logged in to github.com: gh auth login")
-        say(run(["gh", "api", f"repos/{SLUG}", "--jq",
+        say(self.call(["gh", "api", f"repos/{SLUG}", "--jq",
                  '"  repo \\(.full_name) (private: \\(.private)), default branch \\(.default_branch)"']).rstrip("\n"))
         problem = manifest_problem(self.raw("flux/gotk-sync.yaml"), self.raw("image-automation/automation.yaml"))
         if problem:
@@ -144,7 +157,7 @@ class Rotation:
 
     def list_old_keys(self) -> None:
         """Every flux key there now: removed after step 4 hands Flux the new ones."""
-        self.old_keys = run(["gh", "repo", "deploy-key", "list", "-R", SLUG, "--json", "id,title,readOnly", "--jq",
+        self.old_keys = self.call(["gh", "repo", "deploy-key", "list", "-R", SLUG, "--json", "id,title,readOnly", "--jq",
                              '.[] | select(.title | startswith("flux-")) | "\\(.id)\\t\\(.title)\\t(read_only \\(.readOnly // "unknown"))"']).rstrip("\n")
         if self.old_keys:
             say("  deploy keys removed after the Secrets carry the new ones:")
@@ -158,12 +171,12 @@ class Rotation:
         if not self.apply:
             would(f"ssh {self.scanner} ssh-keyscan github.com, each key checked against gh api meta's ssh_key_fingerprints")
             return
-        scanned = run(["ssh", "-o", "BatchMode=yes", self.scanner, "ssh-keyscan -t ed25519,ecdsa,rsa github.com 2>/dev/null"],
+        scanned = self.call(["ssh", "-o", "BatchMode=yes", self.scanner, "ssh-keyscan -t ed25519,ecdsa,rsa github.com 2>/dev/null"],
                       quiet=True)
         lines = keyscan_lines(scanned, self.scanner)
-        published = run(["gh", "api", "meta", "--jq", ".ssh_key_fingerprints | .[]"]).split()
+        published = self.call(["gh", "api", "meta", "--jq", ".ssh_key_fingerprints | .[]"]).split()
         for line in lines:
-            shown = run(["ssh-keygen", "-lf", "-"], stdin=line + "\n").split()
+            shown = self.call(["ssh-keygen", "-lf", "-"], stdin=line + "\n").split()
             fingerprint = second_word(shown).removeprefix("SHA256:")
             if fingerprint not in published:
                 raise Stop(f"github.com host key {fingerprint} (from {self.scanner}) is not one GitHub publishes")
@@ -173,16 +186,16 @@ class Rotation:
     def generate(self) -> None:
         say("== 2. generate deploy keys")
         for kind in ("read", "write"):
-            run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"flux-git-{kind}@kinowo-k3s", "-f",
+            self.call(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", f"flux-git-{kind}@kinowo-k3s", "-f",
                  os.path.join(self.work, kind)])
-            shown = run(["ssh-keygen", "-lf", os.path.join(self.work, kind + ".pub")]).split()
+            shown = self.call(["ssh-keygen", "-lf", os.path.join(self.work, kind + ".pub")]).split()
             say(f"  {kind}: {second_word(shown)}")
 
     def register(self, stamp: str) -> None:
         say(f"== 3. register deploy keys on {SLUG}")
         for kind, title, extra in (("read", READ_TITLE, []), ("write", WRITE_TITLE, ["--allow-write"])):
             if self.apply:
-                run(["gh", "repo", "deploy-key", "add", os.path.join(self.work, kind + ".pub"), "-R", SLUG,
+                self.call(["gh", "repo", "deploy-key", "add", os.path.join(self.work, kind + ".pub"), "-R", SLUG,
                      "-t", f"{title} {stamp}", *extra])
             else:
                 would(f"gh repo deploy-key add {kind}.pub{' ' if kind == 'read' else ''} -R {SLUG} -t '{title} {stamp}'"
@@ -211,7 +224,7 @@ class Rotation:
             if not key_id:
                 continue
             if self.apply:
-                run(["gh", "repo", "deploy-key", "delete", key_id, "-R", SLUG])
+                self.call(["gh", "repo", "deploy-key", "delete", key_id, "-R", SLUG])
                 say(f"  removed {title} (id {key_id})")
             else:
                 would(f"gh repo deploy-key delete {key_id} -R {SLUG}   # {title}")
@@ -223,7 +236,7 @@ class Rotation:
             say()
             say("Dry run: nothing changed. Run again with --apply.")
             return
-        now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        now = self.shell.utc("%Y-%m-%dT%H:%M:%SZ")
         stamp = f"reconcile.fluxcd.io/requestedAt={now}"
         indented(self.kube(f"kubectl -n flux-system annotate --overwrite gitrepository/movies gitrepository/movies-write {stamp}"))
         try:
@@ -243,7 +256,7 @@ class Rotation:
         self.preflight()
         self.host_keys()
         self.generate()
-        self.register(time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
+        self.register(self.shell.utc("%Y%m%dT%H%M%SZ"))
         self.secrets()
         self.remove_old_keys()
         self.reconcile()
@@ -262,7 +275,7 @@ def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
             return 1
     with files.scratch("flux-rotate-") as work:
         try:
-            Rotation(env, argv == ["--apply"], work, files).run()
+            Rotation(env, argv == ["--apply"], work, files, Shell()).run()
         except Stop as e:
             if str(e):
                 print(str(e), file=sys.stderr)

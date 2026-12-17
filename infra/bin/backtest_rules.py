@@ -41,8 +41,13 @@ def rule_files(pattern: str) -> List[str]:
     return sorted(glob.glob(pattern))
 
 
+def _named(path: str, document: Any) -> Tuple[str, Document]:
+    """A rule file's name and its document (empty when the file is absent or empty)."""
+    return os.path.basename(path), document or {}
+
+
 def _documents(paths: Iterable[str]) -> List[Tuple[str, Document]]:
-    return [(os.path.basename(path), read_yaml(path) or {}) for path in paths]
+    return [_named(path, read_yaml(path)) for path in paths]
 
 
 def _rules_of(document: Document) -> Iterable[Rule]:

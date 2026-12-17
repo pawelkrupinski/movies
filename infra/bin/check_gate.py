@@ -9,6 +9,7 @@ from typing import List, Mapping, Optional, Sequence, TextIO, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                 "scripts", "lib"))
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
@@ -82,6 +83,10 @@ class Gate:
         """`out="$(cmd 2>/dev/null)"`: stdout, trailing newlines dropped."""
         captured = self.runner.capture(Command(argv, self.env, cwd=self.cwd))
         return captured.code, captured.stdout.rstrip("\n")
+
+    def has_program(self, name: str) -> bool:
+        """Whether `name` is on this gate's PATH."""
+        return bool(machine.on_path(name, self.env.get("PATH", os.defpath)))
 
     def where(self, cwd: str) -> str:
         return os.path.join(self.cwd, cwd) if cwd else self.cwd

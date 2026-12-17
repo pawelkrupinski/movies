@@ -32,8 +32,10 @@ def find_nix() -> Optional[str]:
 def nix_prometheus(version: str) -> Optional[str]:
     """The movies flake's nixpkgs prometheus, when it is `version`; else None."""
     nix = find_nix()
-    if not nix:
-        return None
+    return flake_prometheus(nix, version) if nix else None
+
+
+def flake_prometheus(nix: str, version: str) -> Optional[str]:
     return flake_build(nix) if flake_has(nix, version) else None
 
 
@@ -86,8 +88,10 @@ def verify(archive: str, sums: Dict[str, str], name: str) -> None:
         raise SyncError("the downloaded %s.tar.gz does not match the release's sha256sums.txt" % name)
 
 
-def prometheus_for(version: str, cache_root: str) -> str:
-    override = os.environ.get("BACKTEST_PROMETHEUS_BINARY")
-    if override:
-        return override
+def built_prometheus(version: str, cache_root: str) -> str:
     return nix_prometheus(version) or release_prometheus(version, cache_root)
+
+
+def prometheus_for(version: str, cache_root: str, override: Optional[str]) -> str:
+    """The binary `override` names (BACKTEST_PROMETHEUS_BINARY, read once by the tool), else the flake's, else the release's."""
+    return override or built_prometheus(version, cache_root)

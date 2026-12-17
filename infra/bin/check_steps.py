@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List
 
 from check_gate import Gate, indented, lines, ok_count, tail
-from processes import machine  # (check_gate puts scripts/lib on sys.path)
 
 PLIST_LOAD = 'import plistlib,sys; plistlib.load(open(sys.argv[1],"rb"))'
 TESTS_PASSED = re.compile(r"Tests +[0-9]+ passed")
@@ -50,7 +49,7 @@ def dashboard(gate: Gate) -> None:
     """THE DASHBOARD IS NOT COVERED BY ANY OTHER CHECK HERE (TypeScript outside the flake). Skips, saying so, when npm
     or the dependencies are missing."""
     gate.step("version-dashboard lint + tests")
-    if not machine.on_path("npm", gate.env.get("PATH", os.defpath)):
+    if not gate.has_program("npm"):
         gate.say("  skipped: no npm on PATH")
     elif not dependencies(gate):
         gate.say("  skipped: version-dashboard dependencies are not installed and npm ci failed")

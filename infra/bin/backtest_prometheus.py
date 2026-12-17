@@ -99,14 +99,15 @@ def _curl(command: Sequence[str]) -> "subprocess.CompletedProcess[str]":
 class Prometheus(object):
     """Prometheus's HTTP API over curl."""
 
-    def __init__(self, url: str, socks: Optional[str], clock: Clock = SYSTEM) -> None:
-        self.url, self.socks, self.clock = url.rstrip("/"), socks, clock
+    def __init__(self, url: str, socks: Optional[str], clock: Clock = SYSTEM,
+                 curl: Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"] = _curl) -> None:
+        self.url, self.socks, self.clock, self.curl = url.rstrip("/"), socks, clock, curl
 
     def get(self, path: str, params: Mapping[str, Any], timeout: float = 180) -> Any:
         command = get_command(self.url + path, self.socks, params, timeout)
         error = "no attempt made"
         for attempt in range(3):
-            out = _curl(command)
+            out = self.curl(command)
             data, failure = reply_of(out.returncode, out.stdout, out.stderr)
             if failure is None:
                 return data
@@ -118,7 +119,7 @@ class Prometheus(object):
         raise RuntimeError(error)
 
     def ready(self) -> bool:
-        return _curl(ready_command(self.url, self.socks)).returncode == 0
+        return self.curl(ready_command(self.url, self.socks)).returncode == 0
 
     def metric_names(self, start: float, end: float) -> Set[str]:
         return set(self.get("/api/v1/label/__name__/values", {"start": start, "end": end}))
