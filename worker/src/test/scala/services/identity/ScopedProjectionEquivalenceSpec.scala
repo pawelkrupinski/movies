@@ -16,6 +16,7 @@ import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 import scala.util.Random
 import services.identity.vocabulary.Question
 import services.identity.measures.{DecisionTrace, Listing, Resolution, ResolverDecision}
+import tools.ThePoint.thePoint
 
 /**
  * A projection of a SCOPE — only the films its changes reach ([[ProjectionScope]]) — leaves the store exactly as a
@@ -387,17 +388,23 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "A projection of what moved" should "store, tick after tick, exactly what a projection of the whole corpus stores" in {
-    seeds(1 to 400)(seed => run(seed, ticks = 24))
+    thePoint {
+      seeds(1 to 400)(seed => run(seed, ticks = 24))
+    }
   }
 
   it should "store, tick after tick, exactly the records a projection from scratch over the same inputs stores" in {
-    seeds(1 to 150)(seed => run(seed, ticks = 24, fresh = true))
+    thePoint {
+      seeds(1 to 150)(seed => run(seed, ticks = 24, fresh = true))
+    }
   }
 
   // Every listing's take transition is in the change list exactly once — what the staging screen and the take-change
   // counter read — through writes the store refuses (the film parked, retried), refusals and restarts.
   it should "emit each take the store moved exactly once, writes it refused and restarts included" in {
-    seeds(1 to 200)(seed => run(seed, ticks = 24, declines = true)).sum should be > 20   // refusals really happened
+    thePoint {
+      seeds(1 to 200)(seed => run(seed, ticks = 24, declines = true)).sum should be > 20   // refusals really happened
+    }
   }
 
   // Two unmatched films of one title and year, the older under the plain key: another writer deletes it as its venue
@@ -426,9 +433,11 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     s.programme(Rialto) = Vector(instead)
     both(w => { w.cache.retireProjected(holder); w.scrape(Map(Rialto -> Vector(instead))) })
     val (a, _) = both(_.projection.tick())
-    a.scoped shouldBe true
-    stored(scoped) shouldBe stored(whole)
-    scoped.repository.findAll().filter(_.title == "Obcy").map(_.key(normalizer)) shouldBe Seq("obcy|1979")
+    thePoint {
+      a.scoped shouldBe true
+      stored(scoped) shouldBe stored(whole)
+      scoped.repository.findAll().filter(_.title == "Obcy").map(_.key(normalizer)) shouldBe Seq("obcy|1979")
+    }
   }
 
   // Prod PL 2026-10-27: every hourly projection of the whole corpus rewrote a few films as they were — none of their
@@ -449,8 +458,10 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     val held = stored(w)
     stale = true
     val reconcile = w.projection.tickWhole()
-    (reconcile.changed.map(_.id), w.drifts.toSeq) shouldBe ((Nil, Seq(0, 0)))
-    stored(w) shouldBe held
+    thePoint {
+      (reconcile.changed.map(_.id), w.drifts.toSeq) shouldBe ((Nil, Seq(0, 0)))
+      stored(w) shouldBe held
+    }
   }
 
   // Prod 2026-10-26 (PL): a venue page read again moves the slot its listing builds (`VenueSlots.VenueRows.pages`), with
@@ -483,10 +494,12 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       synopsis = "Druga wersja"
       Seq(IdentityProjection.ScopedBetweenWhole, 0).foreach(w => unread(w) = Seq(Rialto -> page))
       val (a, _) = both(_.projection.tick())
-      a.scoped shouldBe true
-      stored(scoped) shouldBe stored(whole)
-      scoped.repository.findAll().flatMap(_.record.data.collect { case (_: CinemaShowing, slot) => slot.synopsis }) shouldBe Seq(Some("Druga wersja"))
-      whole.drifts.filter(_ != 0) shouldBe empty
+      thePoint {
+        a.scoped shouldBe true
+        stored(scoped) shouldBe stored(whole)
+        scoped.repository.findAll().flatMap(_.record.data.collect { case (_: CinemaShowing, slot) => slot.synopsis }) shouldBe Seq(Some("Druga wersja"))
+        whole.drifts.filter(_ != 0) shouldBe empty
+      }
     }
   }
 
@@ -505,25 +518,31 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     s.programme(Rialto) = s.programme(Rialto) :+ s.listing(Rialto)
     w.scrape(Map(Rialto -> s.programme(Rialto)))
     val moved = w.projection.tick()
-    moved.scoped shouldBe true
-    (moved.slotsReused + moved.slotsBuilt) should be < w.repository.findAll().map(_.record.cinemaSlotCount).sum
+    thePoint {
+      moved.scoped shouldBe true
+      (moved.slotsReused + moved.slotsBuilt) should be < w.repository.findAll().map(_.record.cinemaSlotCount).sum
+    }
   }
 
   it should "project the whole corpus again after every ScopedBetweenWhole scoped projections" in {
     val (_, w) = scrapedTwoEach(3, 2)
-    (1 to 7).map(_ => w.projection.tick().scoped) shouldBe Seq(false, true, true, false, true, true, false)
-    w.drifts shouldBe Seq(0, 0)
-    w.reconciles shouldBe Seq(true, true)   // the first, with nothing before it, is the boot's, not a reconcile
+    thePoint {
+      (1 to 7).map(_ => w.projection.tick().scoped) shouldBe Seq(false, true, true, false, true, true, false)
+      w.drifts shouldBe Seq(0, 0)
+      w.reconciles shouldBe Seq(true, true)   // the first, with nothing before it, is the boot's, not a reconcile
+    }
   }
 
   it should "project on scrapes once the boot's projection ran, and count that one as no reconcile" in {
     // The boot path (IdentityProjectionWiring.bootProjectionTick) is projectQuietly: through tick(), which lets every projection
     // the model's scrapes ask for run — any other way in, and each would wait for the first forever (9b8d0aacc's outage).
     val (_, w) = scrapedTwoEach(9, IdentityProjection.ScopedBetweenWhole)
-    w.projection.tickChanged() shouldBe empty        // nothing before the boot's
-    w.projection.projectQuietly() shouldBe true
-    w.projection.tickChanged() shouldBe defined
-    w.reconciles shouldBe empty
+    thePoint {
+      w.projection.tickChanged() shouldBe empty        // nothing before the boot's
+      w.projection.projectQuietly() shouldBe true
+      w.projection.tickChanged() shouldBe defined
+      w.reconciles shouldBe empty
+    }
   }
 
   it should "count an hourly reconcile with no projection before it as unmeasured, and measure the next one's drift" in {
@@ -533,7 +552,9 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     w.projection.tickWhole()
     (w.reconciles.toSeq, w.drifts.toSeq) shouldBe ((Seq(false), Nil))
     w.projection.tickWhole()
-    (w.reconciles.toSeq, w.drifts.toSeq) shouldBe ((Seq(false, true), Seq(0)))
+    thePoint {
+      (w.reconciles.toSeq, w.drifts.toSeq) shouldBe ((Seq(false, true), Seq(0)))
+    }
   }
 
   it should "project as the model takes the scrapes in only once the period has projected, and never count toward the reconcile" in {
@@ -544,15 +565,17 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     w.projection.tickChanged() shouldBe None
     w.projection.tick().scoped shouldBe false
     val recorded = w.fingerprints.all()
-    (1 to 3).foreach { i =>
-      s.programme(Rialto) = s.programme(Rialto) :+ s.listing(Rialto)
-      w.scrape(Map(Rialto -> s.programme(Rialto)))
-      val changed = w.projection.tickChanged().get
-      withClue(s"run $i: ")(changed.scoped shouldBe true)
+    thePoint {
+      (1 to 3).foreach { i =>
+        s.programme(Rialto) = s.programme(Rialto) :+ s.listing(Rialto)
+        w.scrape(Map(Rialto -> s.programme(Rialto)))
+        val changed = w.projection.tickChanged().get
+        withClue(s"run $i: ")(changed.scoped shouldBe true)
+      }
+      w.fingerprints.all() shouldBe recorded
+      (1 to 3).map(_ => w.projection.tick().scoped) shouldBe Seq(true, true, false)
+      w.drifts shouldBe Seq(0)
     }
-    w.fingerprints.all() shouldBe recorded
-    (1 to 3).map(_ => w.projection.tick().scoped) shouldBe Seq(true, true, false)
-    w.drifts shouldBe Seq(0)
   }
 
   it should "not count a projection settled while a written film lacks its TMDB details, nor one that failed" in {
@@ -571,7 +594,9 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     w.projection.tickChangedQuietly() shouldBe false
     broken = false
     // With nothing written to build on, the next projection on scrapes reads and projects the whole corpus.
-    w.projection.tickChanged().map(_.scoped) shouldBe Some(false)
-    w.projection.tickChanged().map(_.scoped) shouldBe Some(true)
+    thePoint {
+      w.projection.tickChanged().map(_.scoped) shouldBe Some(false)
+      w.projection.tickChanged().map(_.scoped) shouldBe Some(true)
+    }
   }
 }

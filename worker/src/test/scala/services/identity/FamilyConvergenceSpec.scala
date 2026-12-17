@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.file.Path
+import tools.ThePoint.thePoint
 
 /** The per-family convergence check ([[FamilyConvergence]]) over committed slices of known flips: it finds them by the
  *  lattice -- Filmwelt Grünstadt's "Titans", a final-take arrival flip, and CinemaxX's bare "Titans" in the model -- names
@@ -23,12 +24,16 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
 
   "The per-family check" should "find Filmwelt Grünstadt's Titans flip in the final take, which the model alone does not take" in {
     val flips = titansRun.flips.map(_._2).filter(_.listing.startsWith("Filmwelt Grünstadt"))
-    flips.map(_.stage) shouldBe Seq("final")
-    flips.map(_.kind) shouldBe Seq("arrival")
+    thePoint {
+      flips.map(_.stage) shouldBe Seq("final")
+      flips.map(_.kind) shouldBe Seq("arrival")
+    }
   }
 
   it should "find the bare CinemaxX Titans arrival flip in the model" in {
-    titansRun.flips.map(_._2).exists(f => f.stage == "model" && f.kind == "arrival" && f.listing.startsWith("CinemaxX Dammtor")) shouldBe true
+    thePoint {
+      titansRun.flips.map(_._2).exists(f => f.stage == "model" && f.kind == "arrival" && f.listing.startsWith("CinemaxX Dammtor")) shouldBe true
+    }
   }
 
   // A departure is no absence: the worker keeps a departed listing a billed one relates to by title, through the very
@@ -38,7 +43,9 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
     first.walked shouldBe first.verdicts.size
     first.flips.map(_._2).filter(_.listing.startsWith("Programmkino Lichtblick")) shouldBe empty
     val run = FamilyConvergence.check(FamilyConvergence.sliceCorpus(oxide, "rules-1"), Map.empty, options)
-    run.flips.map(_._2).filter(_.listing.startsWith("Quad Derby")) shouldBe empty
+    thePoint {
+      run.flips.map(_._2).filter(_.listing.startsWith("Quad Derby")) shouldBe empty
+    }
   }
 
   it should "reuse every cached verdict whose key and closure stand, and walk again one whose closure moved or whose rules did" in {
@@ -49,8 +56,10 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
     // a closure read recorded otherwise than it reads now: that family is walked again
     val walkedOnce = first.verdicts.head
     val moved = cache.updated(walkedOnce.key, walkedOnce.copy(closure = FamilyConvergence.Read("context", "spread|buddies", 0L) +: walkedOnce.closure))
-    FamilyConvergence.check(FamilyConvergence.sliceCorpus(buddies, "rules-1"), moved, options).walked shouldBe 1
-    FamilyConvergence.check(FamilyConvergence.sliceCorpus(buddies, "rules-2"), cache, options).walked shouldBe first.verdicts.size
+    thePoint {
+      FamilyConvergence.check(FamilyConvergence.sliceCorpus(buddies, "rules-1"), moved, options).walked shouldBe 1
+      FamilyConvergence.check(FamilyConvergence.sliceCorpus(buddies, "rules-2"), cache, options).walked shouldBe first.verdicts.size
+    }
   }
 
   it should "hold in a family's closure the answers only a sub-population asks, and walk it again when one reads otherwise" in {
@@ -64,8 +73,10 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
       run.verdicts.map(v => v.key -> v).toMap, options).walked shouldBe 0
     val one   = asked.head
     val moved = one.copy(closure = one.closure.map(r => if (r.kind == "answer") r.copy(digest = r.digest + 1) else r))
-    FamilyConvergence.check(FamilyConvergence.sliceCorpus(slices.resolve("pl/cinema-city-kinepolis-piesek-1d2222d6"), "rules-1"),
-      run.verdicts.map(v => v.key -> v).toMap.updated(one.key, moved), options).walked shouldBe 1
+    thePoint {
+      FamilyConvergence.check(FamilyConvergence.sliceCorpus(slices.resolve("pl/cinema-city-kinepolis-piesek-1d2222d6"), "rules-1"),
+        run.verdicts.map(v => v.key -> v).toMap.updated(one.key, moved), options).walked shouldBe 1
+    }
   }
 
   it should "with a change's reach, walk again exactly the families a reached rule decided, the rest from the cache" in {
@@ -77,8 +88,10 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
     run(Nil).walked shouldBe 0
     run(Seq("*")).walked shouldBe first.verdicts.size
     val rule = first.verdicts.head.rules.head
-    run(Seq(rule)).walked shouldBe first.verdicts.count(v => FamilyConvergence.reaches(v.rules, Seq(rule)))
-    run(Seq("accept:no-such-rule")).walked shouldBe 0
+    thePoint {
+      run(Seq(rule)).walked shouldBe first.verdicts.count(v => FamilyConvergence.reaches(v.rules, Seq(rule)))
+      run(Seq("accept:no-such-rule")).walked shouldBe 0
+    }
   }
 
   // A departure is no absence: the worker keeps a departed listing a billed one relates to by title
@@ -91,10 +104,12 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
     def take(m: FamilyConvergence.Subset) = Some(if (m(1)) "tmdb:2" else "tmdb:1")
     def label(m: FamilyConvergence.Subset) = m.toSeq.map(i => s"v$i").mkString("{", ", ", "}")
     // kept on departure, it decides as when billed: B stays, no flip
-    FamilyConvergence.flipOf(0, everyone, subsets, take, (_, _) => Some("tmdb:2"), label) shouldBe None
-    // nothing keeps it (no billed listing relates to it): its departure is an absence, and the take goes back to A
-    FamilyConvergence.flipOf(0, everyone, subsets, take, (m, _) => take(m), label) shouldBe
-      Some("add/remove" -> "tmdb:1@{v0} -> tmdb:2@{v0, v1} -> tmdb:1@{v0} + {v1} departed")
+    thePoint {
+      FamilyConvergence.flipOf(0, everyone, subsets, take, (_, _) => Some("tmdb:2"), label) shouldBe None
+      // nothing keeps it (no billed listing relates to it): its departure is an absence, and the take goes back to A
+      FamilyConvergence.flipOf(0, everyone, subsets, take, (m, _) => take(m), label) shouldBe
+        Some("add/remove" -> "tmdb:1@{v0} -> tmdb:2@{v0, v1} -> tmdb:1@{v0} + {v1} departed")
+    }
   }
 
   "A corpus run's shards" should "split its families, each walked by exactly one, and its flips be the backlog's rows" in {
@@ -108,22 +123,28 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
     val rows = FamilyConvergence.flipsTsv("de", whole).linesIterator.toSeq
     rows.head shouldBe "kind\tcountry\tseed\tslice\tvenue\trawTitle\ttakes\tfirstSeen\towner\tnote"
     val dammtor = rows.tail.map(_.split("\t", -1).toSeq).find(r => r(4) == "CinemaxX Dammtor" && r(5) == "Titans")
-    dammtor.map(r => (r(0), r(1))) shouldBe Some(("family", "de"))
+    thePoint {
+      dammtor.map(r => (r(0), r(1))) shouldBe Some(("family", "de"))
+    }
   }
 
   "Balanced shards" should "put the costliest family alone and fill the lightest row first, the same every time" in {
     val costed = Seq("a" -> 100.0, "b" -> 30.0, "c" -> 30.0, "d" -> 30.0, "e" -> 10.0)
-    FamilyConvergence.balance(costed, 2) shouldBe Vector(1, 2, 2, 2, 2)
-    FamilyConvergence.balance(costed.reverse, 2).reverse shouldBe FamilyConvergence.balance(costed, 2)
-    FamilyConvergence.balance(Seq("x" -> 1.0), 3) shouldBe Vector(1)
+    thePoint {
+      FamilyConvergence.balance(costed, 2) shouldBe Vector(1, 2, 2, 2, 2)
+      FamilyConvergence.balance(costed.reverse, 2).reverse shouldBe FamilyConvergence.balance(costed, 2)
+      FamilyConvergence.balance(Seq("x" -> 1.0), 3) shouldBe Vector(1)
+    }
   }
 
   it should "cost an unrecorded family by what a member costs in the recorded ones, and a sampled one by the orders asked" in {
     val file = tempFile("family-walks", ".tsv")
     java.nio.file.Files.writeString(file,
       "family\ttier\tsubsets\tseconds\tflips\trules\nbig\t8 orders x 8 steps\t57\t80.0\t0\t\nsmall\tlattice 2^3\t8\t2.5\t0\t\n")
-    FamilyConvergence.loadCosts(file, orders = 2) shouldBe Map("big" -> 20.0, "small" -> 2.5)
-    FamilyConvergence.loadCosts(file, orders = 8) shouldBe Map("big" -> 80.0, "small" -> 2.5)
+    thePoint {
+      FamilyConvergence.loadCosts(file, orders = 2) shouldBe Map("big" -> 20.0, "small" -> 2.5)
+      FamilyConvergence.loadCosts(file, orders = 8) shouldBe Map("big" -> 80.0, "small" -> 2.5)
+    }
   }
 
   it should "still walk every family once, whatever the costs" in {
@@ -131,12 +152,16 @@ class FamilyConvergenceSpec extends AnyFlatSpec with Matchers with tools.Scratch
     val whole  = FamilyConvergence.check(corpus, Map.empty, options)
     val costs  = whole.verdicts.zipWithIndex.map { case (v, i) => v.family -> (i + 1.0) * 10 }.toMap
     val parts  = (1 to 2).map(i => FamilyConvergence.check(corpus, Map.empty, options.copy(shard = Some(i -> 2), costs = costs)))
-    parts.flatMap(_.verdicts.map(_.family)).sorted shouldBe whole.verdicts.map(_.family).sorted
+    thePoint {
+      parts.flatMap(_.verdicts.map(_.family)).sorted shouldBe whole.verdicts.map(_.family).sorted
+    }
   }
 
   "A cache" should "read back what it wrote" in {
     val file = tempFile("family-convergence", ".json")
     FamilyConvergence.save(file, first.verdicts)
-    FamilyConvergence.load(file).values.toSeq.sortBy(_.family) shouldBe first.verdicts.sortBy(_.family)
+    thePoint {
+      FamilyConvergence.load(file).values.toSeq.sortBy(_.family) shouldBe first.verdicts.sortBy(_.family)
+    }
   }
 }

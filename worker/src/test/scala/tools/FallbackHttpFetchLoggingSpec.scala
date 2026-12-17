@@ -5,6 +5,7 @@ import clients.tools.{ConstantHttpFetch, FailingHttpFetch, ScriptedByUrlHttpFetc
 import ch.qos.logback.classic.spi.ILoggingEvent
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 /**
  * What a fallback chain SAYS while it is working normally.
@@ -51,8 +52,10 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
 
     result shouldBe "answer"
     val ours = events.filter(_.getFormattedMessage.contains(url))
-    withClue(s"a successful fallback is not a warning, but logged: ${ours.map(_.getFormattedMessage)}: ") {
-      ours.filter(_.getLevel == Level.WARN) shouldBe empty
+    thePoint {
+      withClue(s"a successful fallback is not a warning, but logged: ${ours.map(_.getFormattedMessage)}: ") {
+        ours.filter(_.getLevel == Level.WARN) shouldBe empty
+      }
     }
   }
 
@@ -64,8 +67,10 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     val url = uniqueUrl("debug")
     val (_, events) = capture(chain.get(url))
 
-    events.filter(e => e.getLevel == Level.DEBUG && e.getFormattedMessage.contains(url))
-      .map(_.getFormattedMessage).mkString should include ("fixtures")
+    thePoint {
+      events.filter(e => e.getLevel == Level.DEBUG && e.getFormattedMessage.contains(url))
+        .map(_.getFormattedMessage).mkString should include ("fixtures")
+    }
   }
 
   it should "warn once, naming every backend, when they all fail" in {
@@ -75,9 +80,11 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     val (_, events) = capture(a [RuntimeException] should be thrownBy chain.get(url))
 
     val warnings = events.filter(e => e.getLevel == Level.WARN && e.getFormattedMessage.contains(url))
-    warnings.size shouldBe 1
-    warnings.head.getFormattedMessage should include ("no fixture file")
-    warnings.head.getFormattedMessage should include ("connection refused")
+    thePoint {
+      warnings.size shouldBe 1
+      warnings.head.getFormattedMessage should include ("no fixture file")
+      warnings.head.getFormattedMessage should include ("connection refused")
+    }
   }
 
   /**
@@ -96,7 +103,9 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
       "live" -> new ScriptedByUrlHttpFetch(url => throw new HttpStatusException(404, "GET", url, None))), _root_.tools.SpecStopwatch.Frozen)
 
     // The shape the slug ladders depend on: absent, not broken.
-    ReadOutcome.of(chain.get("https://www.metacritic.com/movie/nope")).toOptionOrThrow shouldBe None
+    thePoint {
+      ReadOutcome.of(chain.get("https://www.metacritic.com/movie/nope")).toOptionOrThrow shouldBe None
+    }
   }
 
   // ...while a genuine outage still reads as one, so a dead upstream can never be
@@ -106,8 +115,10 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
       "fixtures" -> new ScriptedByUrlHttpFetch(_ => throw new java.io.FileNotFoundException("no fixture")),
       "live" -> new ScriptedByUrlHttpFetch(url => throw new HttpStatusException(503, "GET", url, None))), _root_.tools.SpecStopwatch.Frozen)
 
-    a [RuntimeException] should be thrownBy
-      ReadOutcome.of(chain.get("https://www.metacritic.com/movie/nope")).toOptionOrThrow
+    thePoint {
+      a [RuntimeException] should be thrownBy
+        ReadOutcome.of(chain.get("https://www.metacritic.com/movie/nope")).toOptionOrThrow
+    }
   }
 
   // ---- A URL failing the same way on every ask is warned ONCE, not once per ask ----
@@ -137,7 +148,9 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
       }
     }
 
-    warningsFor(events, url) should have size 1
+    thePoint {
+      warningsFor(events, url) should have size 1
+    }
   }
 
   it should "warn again when the same URL fails DIFFERENTLY, naming the repeats it held back" in {
@@ -153,10 +166,12 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     }
 
     val warnings = warningsFor(events, url)
-    warnings should have size 2
-    warnings(0) should include ("HTTP 403")
-    warnings(1) should include ("HTTP 503")
-    warnings(1) should include ("4 unlogged repeat(s)")
+    thePoint {
+      warnings should have size 2
+      warnings(0) should include ("HTTP 403")
+      warnings(1) should include ("HTTP 503")
+      warnings(1) should include ("4 unlogged repeat(s)")
+    }
   }
 
   it should "log a recovery, and warn afresh if the URL then fails again" in {
@@ -173,9 +188,11 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
       askFailing(chain, url, 3)
     }
 
-    warningsFor(events, url) should have size 2
-    events.filter(e => e.getLevel == Level.INFO && e.getFormattedMessage.contains(url))
-      .map(_.getFormattedMessage).mkString should include ("answered after its logged failure (2 unlogged repeat(s))")
+    thePoint {
+      warningsFor(events, url) should have size 2
+      events.filter(e => e.getLevel == Level.INFO && e.getFormattedMessage.contains(url))
+        .map(_.getFormattedMessage).mkString should include ("answered after its logged failure (2 unlogged repeat(s))")
+    }
   }
 
   it should "re-warn a persisting failure once per window, with its count" in {
@@ -191,8 +208,10 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     }
 
     val warnings = warningsFor(events, url)
-    warnings should have size 2
-    warnings(1) should include ("9 identical repeat(s) since last logged")
+    thePoint {
+      warnings should have size 2
+      warnings(1) should include ("9 identical repeat(s) since last logged")
+    }
   }
 
   /** What `log` writes as every one of `urls` fails, then every one again. */
@@ -207,9 +226,11 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
 
     val events = failingTwiceRound(log, urls)
 
-    log.tracked shouldBe 2
-    // Cycling three URLs through two slots evicts each before it repeats, so every ask warns.
-    urls.foreach(u => warningsFor(events, u) should have size 2)
+    thePoint {
+      log.tracked shouldBe 2
+      // Cycling three URLs through two slots evicts each before it repeats, so every ask warns.
+      urls.foreach(u => warningsFor(events, u) should have size 2)
+    }
   }
 
   // A convergence leg's detail phase asks ~4,500 distinct pages its recording lacks, round and round: past
@@ -222,7 +243,9 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     val events = failingTwiceRound(log, urls)
 
     val ours = urls.toSet
-    events.count(e => e.getLevel == Level.WARN && ours.contains(e.getFormattedMessage.stripPrefix("failed "))) shouldBe urls.size
+    thePoint {
+      events.count(e => e.getLevel == Level.WARN && ours.contains(e.getFormattedMessage.stripPrefix("failed "))) shouldBe urls.size
+    }
   }
 
   // A convergence fill signs a TMDB gap with the lane's real key (`FillCredentials`) and asks it through this chain
@@ -236,10 +259,12 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     val (thrown, events) = capture(the [RuntimeException] thrownBy chain.get(url))
 
     val written = events.map(_.getFormattedMessage) :+ thrown.getMessage
-    written.filter(_.contains("s3cr3t-tmdb-key")) shouldBe empty
-    // ...while still naming the request, its credential masked.
-    thrown.getMessage should include ("query=heat&api_key=***")
-    events.exists(e => e.getLevel == Level.WARN && e.getFormattedMessage.contains("query=heat&api_key=***")) shouldBe true
+    thePoint {
+      written.filter(_.contains("s3cr3t-tmdb-key")) shouldBe empty
+      // ...while still naming the request, its credential masked.
+      thrown.getMessage should include ("query=heat&api_key=***")
+      events.exists(e => e.getLevel == Level.WARN && e.getFormattedMessage.contains("query=heat&api_key=***")) shouldBe true
+    }
   }
 
   // Flicks, 2026-10-29..11-12: a stalling origin opened the direct leg's breaker, and every chunk URL asked
@@ -264,7 +289,9 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     }
 
     val ours = events.filter(_.getFormattedMessage.contains(host))
-    ours.filter(_.getLevel == Level.WARN) should have size 1
-    ours.filter(_.getLevel == Level.INFO).map(_.getFormattedMessage).mkString should include ("39 unlogged repeat(s)")
+    thePoint {
+      ours.filter(_.getLevel == Level.WARN) should have size 1
+      ours.filter(_.getLevel == Level.INFO).map(_.getFormattedMessage).mkString should include ("39 unlogged repeat(s)")
+    }
   }
 }

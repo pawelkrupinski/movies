@@ -17,6 +17,7 @@ import scala.collection.mutable
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration._
 import models.EnqueueResult
+import tools.ThePoint.thePoint
 
 /** The chunked-scrape reaper's timing and its reads of `scrape_runs`. It used to read every
  *  run doc once a minute to find the few runs that had timed out; a run's only time-based
@@ -87,7 +88,9 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     rig.reaper().start()
     rig.scheduler.advance(Duration.ofHours(3))
     // Boot sweep (0:00:45), then 1:00:45 and 2:00:45. The minute poll made 180.
-    rig.store.sweeps.get() shouldBe 3
+    thePoint {
+      rig.store.sweeps.get() shouldBe 3
+    }
   }
 
   it should "reduce a run on its last chunk's completion, with no sweep or deadline run" in {
@@ -95,9 +98,11 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     val flow = new Flow(rig, new FakeChunkedScraper(twoChunks), rig.deadlines())
     flow.planner.plan(cinema)
     flow.drain()
-    flow.published.map(_.map(_.movie.title).toSet) shouldBe Seq(Set("X", "Y"))
-    rig.store.activeRun(cinema) shouldBe None
-    rig.store.sweeps.get() shouldBe 0
+    thePoint {
+      flow.published.map(_.map(_.movie.title).toSet) shouldBe Seq(Set("X", "Y"))
+      rig.store.activeRun(cinema) shouldBe None
+      rig.store.sweeps.get() shouldBe 0
+    }
   }
 
   it should "partial-reduce a run whose chunks never finish at the deadline its planner armed" in {
@@ -110,8 +115,10 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     rig.advanceTo(t0.plusSeconds(15 * 60 + 1))
     rig.reduces shouldBe 1
     flow.drain()
-    flow.published.map(_.map(_.movie.title)) shouldBe Seq(Seq("X"))
-    rig.store.sweeps.get() shouldBe 0 // the reaper never started: the armed deadline alone did it
+    thePoint {
+      flow.published.map(_.map(_.movie.title)) shouldBe Seq(Seq("X"))
+      rig.store.sweeps.get() shouldBe 0 // the reaper never started: the armed deadline alone did it
+    }
   }
 
   // A fan-out that threw (the queue down mid-enqueue) used to escape before the deadline was armed: the run sat
@@ -129,7 +136,9 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
       runStarted = rig.deadlines().arm).plan(cinema)
     rig.store.activeRun(cinema) should not be empty
     rig.advanceTo(t0.plusSeconds(15 * 60 + 1))
-    rig.reduces shouldBe 1
+    thePoint {
+      rig.reduces shouldBe 1
+    }
   }
 
   it should "fully reduce, at its deadline, a run whose last completion was never announced" in {
@@ -141,7 +150,9 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     rig.advanceTo(t0.plusSeconds(15 * 60 + 1))
     rig.reduces shouldBe 1
     flow.drain()
-    flow.published.map(_.map(_.movie.title).toSet) shouldBe Seq(Set("X", "Y"))
+    thePoint {
+      flow.published.map(_.map(_.movie.title).toSet) shouldBe Seq(Set("X", "Y"))
+    }
   }
 
   it should "do nothing at the deadline of a run already reduced" in {
@@ -150,8 +161,10 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     flow.planner.plan(cinema)
     flow.drain()
     rig.advanceTo(t0.plusSeconds(16 * 60))
-    rig.reduces shouldBe 0
-    flow.published should have size 1
+    thePoint {
+      rig.reduces shouldBe 0
+      flow.published should have size 1
+    }
   }
 
   it should "recover a run no process holds a deadline for, and reduce it at that deadline" in {
@@ -165,8 +178,10 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     rig.advanceTo(t0.plusSeconds(15 * 60))
     rig.reduces shouldBe 0 // not abandoned yet: 'b' may still land
     rig.advanceTo(t0.plusSeconds(15 * 60 + 1))
-    rig.reduces shouldBe 1 // the partial reduce, on the deadline the boot sweep armed
-    rig.store.sweeps.get() shouldBe 1
+    thePoint {
+      rig.reduces shouldBe 1 // the partial reduce, on the deadline the boot sweep armed
+      rig.store.sweeps.get() shouldBe 1
+    }
   }
 
   it should "partial-reduce at boot a run that went stale while no process was up" in {
@@ -175,7 +190,9 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     rig.clock.advance(Duration.ofMinutes(20))
     rig.reaper().start()
     rig.scheduler.advance(Duration.ofSeconds(45))
-    rig.reduces shouldBe 1
+    thePoint {
+      rig.reduces shouldBe 1
+    }
   }
 
   it should "recover, at the hourly sweep, a run started by another replica after this one booted" in {
@@ -186,7 +203,9 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     rig.advanceTo(t0.plusSeconds(60 * 60))
     rig.reduces shouldBe 0
     rig.advanceTo(t0.plusSeconds(60 * 60 + 45))
-    rig.reduces shouldBe 1
+    thePoint {
+      rig.reduces shouldBe 1
+    }
   }
 
   it should "reduce once even when the deadline and a sweep both find the run abandoned" in {
@@ -196,7 +215,9 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     reaper.start()
     rig.scheduler.advance(Duration.ofMinutes(16)) // the boot-armed deadline fires
     reaper.sweep(rig.clock.instant())                                 // and a sweep finds the same stale run
-    rig.reduces shouldBe 1
+    thePoint {
+      rig.reduces shouldBe 1
+    }
   }
 
   // The partial reduce's enqueue answered EnqueueResult.Failed (the queue's write failed) and the sweep counted it as
@@ -215,6 +236,8 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
       rig.ticks.completedRuns.map(_._1) shouldBe Seq("chunk-scrape-reaper")
       reaper.stop()
     }
-    rig.reduces shouldBe 1
+    thePoint {
+      rig.reduces shouldBe 1
+    }
   }
 }

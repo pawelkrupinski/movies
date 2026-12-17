@@ -9,6 +9,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
 import tools.SpecClock.given
+import tools.ThePoint.thePoint
 
 /**
  * The in-memory repository must make the same WRITE DECISIONS as the Mongo one, because a
@@ -58,7 +59,9 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
 
     // The showtimes must survive. Before the fake shared production's rule it issued
     // `replaceFilm(id, Map.empty)` here and this read 0.
-    showtimesIn(store) shouldBe 1
+    thePoint {
+      showtimesIn(store) shouldBe 1
+    }
   }
 
   it should "still write a film's screenings when the re-stitch read succeeded" in {
@@ -70,7 +73,9 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     val later = Seq(Showtime(when.plusHours(3), None))
     repository.upsert(title, year, record(SourceData(title = Some(title), showtimes = later)))
 
-    store.findAll().values.flatMap(_.values).flatten.toSeq shouldBe later
+    thePoint {
+      store.findAll().values.flatMap(_.values).flatten.toSeq shouldBe later
+    }
   }
 
   // CLAUDE.md, "Read once": one write is one unit of work, so every row it lands in `screenings` and `movie_slots` is
@@ -90,7 +95,9 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     val store = new StampedStore; import store.*
     repository.upsert(title, year, MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](Multikino -> screened, KinoMuranow -> screened)))
 
-    rowStamps.map(_._2).toSet should have size 1
+    thePoint {
+      rowStamps.map(_._2).toSet should have size 1
+    }
   }
 
   it should "stamp every side row of one in-place update with one instant" in {
@@ -103,9 +110,11 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     repository.updateIfPresent(title, year, before, before.copy(data = before.data.updated(Multikino, moved)))
 
     val rewritten = rowStamps.filterNot(written)
-    rewritten.map((id, _) => SlotKeyed.slotKeyOf(id)).toSet should contain only Multikino.displayName
-    rewritten should have size 2   // the slot's row and its screenings row
-    rewritten.map((_, at) => at).toSet should have size 1
+    thePoint {
+      rewritten.map((id, _) => SlotKeyed.slotKeyOf(id)).toSet should contain only Multikino.displayName
+      rewritten should have size 2   // the slot's row and its screenings row
+      rewritten.map((_, at) => at).toSet should have size 1
+    }
   }
 
   // The bounded catch-up for a silent change stream reads "every row written after this
@@ -140,7 +149,9 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     // catch-up exists to find.
     clock.advanceSeconds(60)
     repository.putEmbeddedOutOfBand("Written First", year, record(screened))
-    updatedSince(t0.plusSeconds(60)).map(_.id) shouldBe Seq(idOf("Written First"))
+    thePoint {
+      updatedSince(t0.plusSeconds(60)).map(_.id) shouldBe Seq(idOf("Written First"))
+    }
   }
 
   /** A store holding the screened film, and the changes it has announced since, deletions among them. */
@@ -166,7 +177,9 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
 
     // …and a real change still announces itself, or the rule would be "never notify".
     repository.upsert(title, year, record(screened).copy(tmdbId = Some(TmdbId(8))))
-    deliveries.get shouldBe 1
+    thePoint {
+      deliveries.get shouldBe 1
+    }
   }
 
   it should "still announce a write that changed only the film's side rows" in {
@@ -175,7 +188,9 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     // Same `movies` document, one more showtime: production's screenings cursor re-delivers the
     // film, so the fake's single stream must too, or the projector never sees the showtime.
     repository.upsert(title, year, record(screened.copy(showtimes = times :+ Showtime(when.plusHours(2), None))))
-    deliveries.get shouldBe 1
+    thePoint {
+      deliveries.get shouldBe 1
+    }
   }
 
   // Mongo holds `tmdbId` (and `key`) under UNIQUE indexes, and `upsert` refuses a write that
@@ -193,13 +208,17 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     repository.upsert("Second", year, second) shouldBe WriteOutcome.IdentityHeld
     repository.findAll().map(_.id.value) shouldBe Seq(StoredMovieRecord.keyFor("First", year, repository.normalizer))
     val secondId = StoredMovieRecord.keyFor("Second", year, repository.normalizer)
-    withClue("a refused write must not land its slots either: ") { slots.findForFilm(FilmId(secondId)) shouldBe empty }
+    thePoint {
+      withClue("a refused write must not land its slots either: ") { slots.findForFilm(FilmId(secondId)) shouldBe empty }
+    }
   }
 
   it should "still let the film that holds the tmdbId re-write itself" in {
     val repository = new InMemoryMovieRepository(normalizer = SingleCountryNormalizer.titleNormalizer)
-    repository.upsert("First", year, record(screened)) shouldBe WriteOutcome.Written
-    repository.upsert("First", year, record(screened).copy(imdbId = Some(ImdbId("tt1")))) shouldBe WriteOutcome.Written
+    thePoint {
+      repository.upsert("First", year, record(screened)) shouldBe WriteOutcome.Written
+      repository.upsert("First", year, record(screened).copy(imdbId = Some(ImdbId("tt1")))) shouldBe WriteOutcome.Written
+    }
   }
 
   // A read re-derives each row (stitch + `fromStorage`), and `findAll` does it for EVERY film —
@@ -211,7 +230,9 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     val repo = InMemoryMovieRepository.withSideRows(normalizer = SingleCountryNormalizer.titleNormalizer)
     repo.upsert(title, year, record(screened))
     val first = repo.findAll().loneElement
-    repo.findAll().loneElement should be theSameInstanceAs first
+    thePoint {
+      repo.findAll().loneElement should be theSameInstanceAs first
+    }
   }
 
   it should "re-derive a film whose side rows were written behind its back" in {
@@ -228,6 +249,8 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     repo.findAll().loneElement.record.data(Multikino).showtimes shouldBe times :+ later
 
     slots.upsertSlot(film.id, slotKey, stripped.copy(runtimeMinutes = Some(99)), _root_.tools.SpecClock.PinnedInstant)
-    repo.findAll().loneElement.record.data(Multikino).runtimeMinutes shouldBe Some(99)
+    thePoint {
+      repo.findAll().loneElement.record.data(Multikino).runtimeMinutes shouldBe Some(99)
+    }
   }
 }

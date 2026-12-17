@@ -7,6 +7,7 @@ import models.{ImdbId, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.ThePoint.thePoint
 
 /**
  * Tests for `ImdbRatings` — the extracted IMDb-stage class. Covers the
@@ -45,7 +46,9 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
 
-    cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.imdbRating) shouldBe Some(7.4)
+    thePoint {
+      cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.imdbRating) shouldBe Some(7.4)
+    }
   }
 
   it should "not write back when the fetched rating equals the cached value (idempotent)" in {
@@ -57,7 +60,9 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
 
     // No new upserts — the value hadn't changed.
-    repository.upserts shouldBe empty
+    thePoint {
+      repository.upserts shouldBe empty
+    }
   }
 
   // The old "swallow IMDb client failures without throwing" test lived here. Its
@@ -73,14 +78,18 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
     // ImdbClient must never be invoked — the stub throws on any request.
     val ratings = ImdbSourcesOf.ratings(cache, new ImdbClient(http = new FailingHttpFetch((_, _) => new RuntimeException("should not be called"))))
 
-    noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
+    thePoint {
+      noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
+    }
   }
 
   it should "be a no-op when the cache has no entry for the key" in {
     val cache   = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val ratings = ImdbSourcesOf.ratings(cache, new ImdbClient(http = new FailingHttpFetch((_, _) => new RuntimeException("should not be called"))))
 
-    noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Missing", None))
+    thePoint {
+      noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Missing", None))
+    }
   }
 
   // ── refreshAll ──────────────────────────────────────────────────────────────
@@ -101,9 +110,11 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshAll()
 
-    cache.get(cache.keyOf("A", None)).flatMap(_.imdbRating) shouldBe Some(7.4)
-    cache.get(cache.keyOf("B", None)).flatMap(_.imdbRating) shouldBe Some(6.0)
-    cache.get(cache.keyOf("C", None)).flatMap(_.imdbRating) shouldBe Some(8.1)
+    thePoint {
+      cache.get(cache.keyOf("A", None)).flatMap(_.imdbRating) shouldBe Some(7.4)
+      cache.get(cache.keyOf("B", None)).flatMap(_.imdbRating) shouldBe Some(6.0)
+      cache.get(cache.keyOf("C", None)).flatMap(_.imdbRating) shouldBe Some(8.1)
+    }
   }
 
   it should "return a summary of the walk (walked / changed / failed) matching what it logs" in {
@@ -112,11 +123,13 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
     val summary = ratings.refreshAll()
 
-    summary.walked  shouldBe Some(3)   // D has no imdbId, so it isn't walked
-    summary.changed shouldBe Some(2)   // A and C moved
-    summary.failed  shouldBe Some(0)
-    summary.message should include ("2 changed")
-    summary.message should include ("0 failed")
+    thePoint {
+      summary.walked  shouldBe Some(3)   // D has no imdbId, so it isn't walked
+      summary.changed shouldBe Some(2)   // A and C moved
+      summary.failed  shouldBe Some(0)
+      summary.message should include ("2 changed")
+      summary.message should include ("0 failed")
+    }
   }
 
   // A row whose rating read failed while its details read moved the slot was counted failed AND
@@ -131,9 +144,11 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
     val summary = ImdbSourcesOf.ratings(cache, ratingFails).refreshAll()
 
-    cache.get(cache.keyOf("A", None)).flatMap(_.data.get(models.Imdb)).flatMap(_.title) shouldBe Some("Fresh title")
-    (summary.walked, summary.changed, summary.failed) shouldBe ((Some(1), Some(0), Some(1)))
-    summary.message should include ("0 unchanged")
+    thePoint {
+      cache.get(cache.keyOf("A", None)).flatMap(_.data.get(models.Imdb)).flatMap(_.title) shouldBe Some("Fresh title")
+      (summary.walked, summary.changed, summary.failed) shouldBe ((Some(1), Some(0), Some(1)))
+      summary.message should include ("0 unchanged")
+    }
   }
 
   it should "record each bulk-observed rating change into the adaptive cadence (and nothing for unchanged rows)" in {
@@ -149,8 +164,10 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshAll()
 
-    cadence.statsFor("imdb|tmdb:101").flatMap(_.lastChange).map(_.to) shouldBe Some("7.4")
-    cadence.statsFor("imdb|tmdb:102")                                    shouldBe None  // unchanged → no bulk record
+    thePoint {
+      cadence.statsFor("imdb|tmdb:101").flatMap(_.lastChange).map(_.to) shouldBe Some("7.4")
+      cadence.statsFor("imdb|tmdb:102")                                    shouldBe None  // unchanged → no bulk record
+    }
   }
 
   // ── A blocked source must reach RatingWork as a failure ─────────────────
@@ -167,7 +184,9 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
     val (_, cache) = fooRatedFive()
     val ratings = ImdbSourcesOf.ratings(cache, blockedImdb(403))
 
-    a[tools.HttpStatusException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
+    thePoint {
+      a[tools.HttpStatusException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
+    }
   }
 
   it should "leave the previously stored rating untouched when the source is blocked" in {
@@ -176,8 +195,10 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
     val (_, cache) = fooRatedFive()
     val ratings = ImdbSourcesOf.ratings(cache, blockedImdb(403))
 
-    an[Exception] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
-    cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.imdbRating) shouldBe Some(5.0)
+    thePoint {
+      an[Exception] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
+      cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.imdbRating) shouldBe Some(5.0)
+    }
   }
 
   it should "still report None (no throw) when IMDb genuinely has no such title" in {
@@ -185,6 +206,8 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     val ratings = ImdbSourcesOf.ratings(cache, blockedImdb(404))
 
-    ratings.refreshOneSync(cache.keyOf("Foo", Some(2024))) shouldBe None
+    thePoint {
+      ratings.refreshOneSync(cache.keyOf("Foo", Some(2024))) shouldBe None
+    }
   }
 }

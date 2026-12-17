@@ -16,6 +16,7 @@ import services.freshness.InMemoryFreshnessStore
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.collection.mutable
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 class RatingTasksSpec extends AnyFlatSpec with Matchers {
 
@@ -36,9 +37,11 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     var calls: List[(String, Option[Int])] = Nil
     val fresh = new InMemoryFreshnessStore
     val h     = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (t, y) => { calls ::= (t, y); Some("7.5") }, earlier)
-    h.handle(ratingTask("imdb|dune|2024", "dune", Some(2024))) shouldBe HandlerOutcome.Done
-    calls shouldBe List(("dune", Some(2024)))
-    fresh.isFresh("imdb|dune|2024", FreshnessKind.ImdbRating, Earlier) shouldBe true
+    thePoint {
+      h.handle(ratingTask("imdb|dune|2024", "dune", Some(2024))) shouldBe HandlerOutcome.Done
+      calls shouldBe List(("dune", Some(2024)))
+      fresh.isFresh("imdb|dune|2024", FreshnessKind.ImdbRating, Earlier) shouldBe true
+    }
   }
 
   it should "skip without refreshing when already fresh" in {
@@ -46,8 +49,10 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     val fresh = new InMemoryFreshnessStore
     fresh.markFresh("imdb|dune|", FreshnessKind.ImdbRating, Earlier)
     val h = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (_, _) => { calls += 1; Some("7.5") }, earlier)
-    h.handle(ratingTask("imdb|dune|", "dune", None)) shouldBe HandlerOutcome.Skipped
-    calls shouldBe 0
+    thePoint {
+      h.handle(ratingTask("imdb|dune|", "dune", None)) shouldBe HandlerOutcome.Skipped
+      calls shouldBe 0
+    }
   }
 
   /** Film 7's IMDb rating refreshed at `clock`, the refresh reporting `shown` as the value it displays now. */
@@ -61,14 +66,16 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     val cad   = new services.cadence.InMemoryRatingCadenceStore
     val fresh = new InMemoryFreshnessStore
     // First refresh reports NO visible change → streak grows to 1.
-    refreshReporting(None, cad, fresh, earlier)
-    cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak) shouldBe Some(1)
+    thePoint {
+      refreshReporting(None, cad, fresh, earlier)
+      cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak) shouldBe Some(1)
 
-    // A later refresh that DOES move the value snaps the streak back to 0 and
-    // records the new displayed value as the last change.
-    refreshReporting(Some("7.2"), cad, fresh, Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC))
-    cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak)        shouldBe Some(0)
-    cad.statsFor("imdb|tmdb:7").flatMap(_.lastChange).map(_.to) shouldBe Some("7.2")
+      // A later refresh that DOES move the value snaps the streak back to 0 and
+      // records the new displayed value as the last change.
+      refreshReporting(Some("7.2"), cad, fresh, Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC))
+      cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak)        shouldBe Some(0)
+      cad.statsFor("imdb|tmdb:7").flatMap(_.lastChange).map(_.to) shouldBe Some("7.2")
+    }
   }
 
   it should "not log a phantom change when a re-keyed row re-reports the same displayed value" in {
@@ -78,13 +85,15 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     // not two changes that pin the film to the base interval.
     val cad   = new services.cadence.InMemoryRatingCadenceStore
     val fresh = new InMemoryFreshnessStore
-    refreshReporting(Some("7.3"), cad, fresh, earlier)
-    cad.statsFor("imdb|tmdb:7").map(_.windowChanges) shouldBe Some(1)
+    thePoint {
+      refreshReporting(Some("7.3"), cad, fresh, earlier)
+      cad.statsFor("imdb|tmdb:7").map(_.windowChanges) shouldBe Some(1)
 
-    refreshReporting(Some("7.3"), cad, fresh, Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC))
-    cad.statsFor("imdb|tmdb:7").map(_.windowChanges)   shouldBe Some(1)  // still one change, no phantom
-    cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak) shouldBe Some(1)  // backed off instead
-    cad.statsFor("imdb|tmdb:7").flatMap(_.prevChange)  shouldBe None
+      refreshReporting(Some("7.3"), cad, fresh, Clock.fixed(Earlier.plusSeconds(7.hours.toSeconds), ZoneOffset.UTC))
+      cad.statsFor("imdb|tmdb:7").map(_.windowChanges)   shouldBe Some(1)  // still one change, no phantom
+      cad.statsFor("imdb|tmdb:7").map(_.unchangedStreak) shouldBe Some(1)  // backed off instead
+      cad.statsFor("imdb|tmdb:7").flatMap(_.prevChange)  shouldBe None
+    }
   }
 
   // The /debug per-film expand section answers "did this source's last attempt
@@ -94,18 +103,22 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
   // source off toward the 4-day cap). See models.AttemptOutcome.
   it should "record a changed attempt under the task's dedup key" in {
     val attempts = new InMemoryEnrichmentAttemptStore
-    new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore, dueWindow,
-                      cadence, (_, _) => Some("8.3"), earlier, attempts = attempts)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
-    attempts.all().toMap.get("imdb|tmdb:7").map(_.outcome) shouldBe Some(AttemptOutcome.Changed("8.3"))
+    thePoint {
+      new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore, dueWindow,
+                        cadence, (_, _) => Some("8.3"), earlier, attempts = attempts)
+        .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+      attempts.all().toMap.get("imdb|tmdb:7").map(_.outcome) shouldBe Some(AttemptOutcome.Changed("8.3"))
+    }
   }
 
   it should "record an unchanged attempt distinctly from a failed one" in {
     val attempts = new InMemoryEnrichmentAttemptStore
-    new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore, dueWindow,
-                      cadence, (_, _) => None, earlier, attempts = attempts)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
-    attempts.all().toMap.get("imdb|tmdb:7").map(_.outcome) shouldBe Some(AttemptOutcome.Unchanged)
+    thePoint {
+      new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, new InMemoryFreshnessStore, dueWindow,
+                        cadence, (_, _) => None, earlier, attempts = attempts)
+        .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Done
+      attempts.all().toMap.get("imdb|tmdb:7").map(_.outcome) shouldBe Some(AttemptOutcome.Unchanged)
+    }
   }
 
   it should "record a throwing refresh as Failed, carrying the error, and still propagate the exception" in {
@@ -116,19 +129,23 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
                                      earlier, attempts = attempts)
 
     // Recording must not swallow: the queue's retry/backoff still sees the failure.
-    a[RuntimeException] should be thrownBy handler.handle(ratingTask("imdb|tmdb:7", "X", None))
+    thePoint {
+      a[RuntimeException] should be thrownBy handler.handle(ratingTask("imdb|tmdb:7", "X", None))
 
-    attempts.all().toMap.get("imdb|tmdb:7").map(_.outcome) shouldBe
-      Some(AttemptOutcome.Failed("RuntimeException: HTTP 503 from imdb.com"))
+      attempts.all().toMap.get("imdb|tmdb:7").map(_.outcome) shouldBe
+        Some(AttemptOutcome.Failed("RuntimeException: HTTP 503 from imdb.com"))
+    }
   }
 
   it should "not touch the cadence for a task it skips as still-fresh" in {
     val cad   = new services.cadence.InMemoryRatingCadenceStore
     val fresh = new InMemoryFreshnessStore
     fresh.markFresh("imdb|tmdb:7", FreshnessKind.ImdbRating, Earlier)
-    new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cad, (_, _) => Some("7.5"), earlier)
-      .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Skipped
-    cad.statsFor("imdb|tmdb:7") shouldBe None
+    thePoint {
+      new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cad, (_, _) => Some("7.5"), earlier)
+        .handle(ratingTask("imdb|tmdb:7", "X", None)) shouldBe HandlerOutcome.Skipped
+      cad.statsFor("imdb|tmdb:7") shouldBe None
+    }
   }
 
   it should "act on (not skip) a task the reaper deems due even when it is still inside the rolling TTL" in {
@@ -149,8 +166,10 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     fresh.markFresh(dedup, FreshnessKind.ImdbRating, stampedAt)
     val h = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence,
       (_, _) => { calls += 1; Some("7.5") }, Clock.fixed(now, ZoneOffset.UTC))
-    h.handle(ratingTask(dedup, "dune", Some(2024))) shouldBe HandlerOutcome.Done
-    calls shouldBe 1
+    thePoint {
+      h.handle(ratingTask(dedup, "dune", Some(2024))) shouldBe HandlerOutcome.Done
+      calls shouldBe 1
+    }
   }
 
   // ── first-rating-attempt delay metric ─────────────────────────────────────
@@ -171,12 +190,14 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     val h = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence,
       (_, _) => Some("7.5"), Clock.fixed(firstAt, ZoneOffset.UTC), metrics = metrics)
 
-    h.handle(ratingTask(dedup, "Kumotry", Some(2026))) shouldBe HandlerOutcome.Done
-    seen.toList shouldBe List(("imdb", 300.0))
+    thePoint {
+      h.handle(ratingTask(dedup, "Kumotry", Some(2026))) shouldBe HandlerOutcome.Done
+      seen.toList shouldBe List(("imdb", 300.0))
 
-    // Same tick → now fresh, so a second pickup is skipped and records nothing more.
-    h.handle(ratingTask(dedup, "Kumotry", Some(2026))) shouldBe HandlerOutcome.Skipped
-    seen.toList shouldBe List(("imdb", 300.0))
+      // Same tick → now fresh, so a second pickup is skipped and records nothing more.
+      h.handle(ratingTask(dedup, "Kumotry", Some(2026))) shouldBe HandlerOutcome.Skipped
+      seen.toList shouldBe List(("imdb", 300.0))
+    }
   }
 
   it should "not record a delay for a legacy title-keyed rating (no tmdbId to correlate)" in {
@@ -185,21 +206,27 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     val (metrics, seen) = recordingMetrics()
     val h = new RatingWork(TaskType.ImdbRating, FreshnessKind.ImdbRating, fresh, dueWindow, cadence, (_, _) => Some("7.5"), earlier, metrics = metrics)
 
-    h.handle(ratingTask("imdb|kumotry|2026", "Kumotry", Some(2026))) shouldBe HandlerOutcome.Done
-    seen shouldBe empty
+    thePoint {
+      h.handle(ratingTask("imdb|kumotry|2026", "Kumotry", Some(2026))) shouldBe HandlerOutcome.Done
+      seen shouldBe empty
+    }
   }
 
   "RatingTasks.outcomeOf" should "name a value set, nothing set, and a failure" in {
-    RatingTasks.outcomeOf(scala.util.Success(Some("7.5"))) shouldBe AttemptOutcome.Changed("7.5")
-    RatingTasks.outcomeOf(scala.util.Success(None)) shouldBe AttemptOutcome.Unchanged
-    RatingTasks.outcomeOf(scala.util.Failure(new IllegalStateException("down"))) shouldBe AttemptOutcome.Failed("IllegalStateException: down")
+    thePoint {
+      RatingTasks.outcomeOf(scala.util.Success(Some("7.5"))) shouldBe AttemptOutcome.Changed("7.5")
+      RatingTasks.outcomeOf(scala.util.Success(None)) shouldBe AttemptOutcome.Unchanged
+      RatingTasks.outcomeOf(scala.util.Failure(new IllegalStateException("down"))) shouldBe AttemptOutcome.Failed("IllegalStateException: down")
+    }
   }
 
   "RatingTasks.searchTitleOf" should "prefer the row's searchTitle, then its original title, then the api-query form of the clean title" in {
     val key = CacheKey("Kino bez barier: Freak Show (AD)", Some(2026), titleNormalizer)
     val original = Map[models.Source, models.SourceData](models.Tmdb -> models.SourceData(originalTitle = Some("O")))
-    RatingTasks.searchTitleOf(key, models.MovieRecord(searchTitle = Some("S"), data = original), titleNormalizer) shouldBe "S"
-    RatingTasks.searchTitleOf(key, models.MovieRecord(data = original), titleNormalizer) shouldBe "O"
-    RatingTasks.searchTitleOf(key, models.MovieRecord(), titleNormalizer) shouldBe titleNormalizer.searchQuery(key.cleanTitle)
+    thePoint {
+      RatingTasks.searchTitleOf(key, models.MovieRecord(searchTitle = Some("S"), data = original), titleNormalizer) shouldBe "S"
+      RatingTasks.searchTitleOf(key, models.MovieRecord(data = original), titleNormalizer) shouldBe "O"
+      RatingTasks.searchTitleOf(key, models.MovieRecord(), titleNormalizer) shouldBe titleNormalizer.searchQuery(key.cleanTitle)
+    }
   }
 }

@@ -13,6 +13,7 @@ import java.time.Instant
 import scala.concurrent.duration._
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import models.Enqueued
+import tools.ThePoint.thePoint
 
 class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
@@ -41,29 +42,37 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     val cache = newCache(); val queue = new InMemoryTaskQueue
     seedRow(cache, "Resolved")(_.copy(imdbId = Some(ImdbId("tt1")), tmdbId = Some(TmdbId(2)))) // eligible for all 4 sources
     val reaper = reaperOver(cache, queue, new InMemoryFreshnessStore)
-    reaper.tick(t0).added shouldBe 4
-    reaper.tick(t0).added shouldBe 0 // same instant, tasks still waiting → deduped
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
+    thePoint {
+      reaper.tick(t0).added shouldBe 4
+      reaper.tick(t0).added shouldBe 0 // same instant, tasks still waiting → deduped
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
+    }
   }
 
   it should "enqueue only the non-IMDb ratings for a TMDB-resolved row without an imdbId" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
-    seedRow(cache, "TmdbOnly")(_.copy(tmdbId = Some(TmdbId(2))))
-    reaperOver(cache, queue, new InMemoryFreshnessStore).tick(t0).added shouldBe 3
+    thePoint {
+      seedRow(cache, "TmdbOnly")(_.copy(tmdbId = Some(TmdbId(2))))
+      reaperOver(cache, queue, new InMemoryFreshnessStore).tick(t0).added shouldBe 3
+    }
   }
 
   it should "enqueue nothing for an unresolved row" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
-    seedRow(cache, "Bare")(identity)
-    reaperOver(cache, queue, new InMemoryFreshnessStore).tick(t0).added shouldBe 0
+    thePoint {
+      seedRow(cache, "Bare")(identity)
+      reaperOver(cache, queue, new InMemoryFreshnessStore).tick(t0).added shouldBe 0
+    }
   }
 
   // ── due / freshness boundary ─────────────────────────────────────────────────
 
   it should "treat a never-refreshed eligible row as due immediately" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
-    seedRow(cache, "Fresh")(_.copy(imdbId = Some(ImdbId("tt1")))) // IMDb-only eligible
-    reaperOver(cache, queue, new InMemoryFreshnessStore).tick(t0).added shouldBe 1
+    thePoint {
+      seedRow(cache, "Fresh")(_.copy(imdbId = Some(ImdbId("tt1")))) // IMDb-only eligible
+      reaperOver(cache, queue, new InMemoryFreshnessStore).tick(t0).added shouldBe 1
+    }
   }
 
   it should "not re-enqueue a row refreshed inside the current window, but does once a period boundary passes" in {
@@ -72,8 +81,10 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     fresh.markFresh(RatingTasks.dedupKey(FreshnessKind.ImdbRating, cache.keyOf("Stamped", None)),
       FreshnessKind.ImdbRating, Instant.ofEpochMilli(t0))
     val reaper = reaperOver(cache, queue, fresh, dueWindow = new DueWindow(4.hours))
-    reaper.tick(t0).added shouldBe 0                           // same window as the stamp
-    reaper.tick(t0 + 2 * 4.hours.toMillis).added shouldBe 1    // two periods later → crossed a boundary
+    thePoint {
+      reaper.tick(t0).added shouldBe 0                           // same window as the stamp
+      reaper.tick(t0 + 2 * 4.hours.toMillis).added shouldBe 1    // two periods later → crossed a boundary
+    }
   }
 
   it should "keep a row's rating freshness across a TITLE re-key (same tmdbId) and not re-enqueue" in {
@@ -93,8 +104,10 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     // on title|year, every such re-key orphaned the stamp and re-queued all four
     // sources — the corpus-wide surge that pinned the worker after the merge waves.)
     cache.invalidate(cache.keyOf("Tangled", None))
-    seedRow(cache, "Zaplątani")(_.copy(imdbId = Some(ImdbId("tt0398286")), tmdbId = Some(TmdbId(38757))))
-    reaper.tick(t0).added shouldBe 0
+    thePoint {
+      seedRow(cache, "Zaplątani")(_.copy(imdbId = Some(ImdbId("tt0398286")), tmdbId = Some(TmdbId(38757))))
+      reaper.tick(t0).added shouldBe 0
+    }
   }
 
   it should "honour a legacy title-keyed stamp so switching to tmdbId keys doesn't re-queue the corpus" in {
@@ -104,7 +117,9 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     // reaper must treat the row as fresh under the new tmdbId key via the fallback.
     Seq(FreshnessKind.ImdbRating, FreshnessKind.RtRating, FreshnessKind.McRating, FreshnessKind.FilmwebRating)
       .foreach(k => fresh.markFresh(RatingTasks.dedupKey(k, cache.keyOf("Resolved", None)), k, Instant.ofEpochMilli(t0)))
-    reaperOver(cache, queue, fresh).tick(t0).added shouldBe 0
+    thePoint {
+      reaperOver(cache, queue, fresh).tick(t0).added shouldBe 0
+    }
   }
 
   // ── the spread property ──────────────────────────────────────────────────────
@@ -129,9 +144,11 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   it should "spread a synchronized corpus about-evenly across the period rather than bursting" in {
     val perTick = perTickOverPeriod(n = 120, delta = 5.minutes) // 48 ticks across one period
-    perTick.sum shouldBe 120                      // every row refreshed exactly once over the period
-    perTick.max should be <= 20                   // no burst (a single-shot walk would put all 120 in one tick)
-    perTick.count(_ > 0) should be >= 24          // genuinely spread across at least half the ticks
+    thePoint {
+      perTick.sum shouldBe 120                      // every row refreshed exactly once over the period
+      perTick.max should be <= 20                   // no burst (a single-shot walk would put all 120 in one tick)
+      perTick.count(_ > 0) should be >= 24          // genuinely spread across at least half the ticks
+    }
   }
 
   // The actual smoothing lever for the prod `kinowo_worker_tasks` rating spikes:
@@ -146,8 +163,10 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     val n = 240
     val coarseMax = perTickOverPeriod(n, delta = 5.minutes).max
     val defaultMax = perTickOverPeriod(n, delta = EnrichmentReaper.DefaultTickInterval).max
-    EnrichmentReaper.DefaultTickInterval should be < (5.minutes: FiniteDuration)
-    defaultMax.toDouble should be <= (coarseMax / 2.0)
+    thePoint {
+      EnrichmentReaper.DefaultTickInterval should be < (5.minutes: FiniteDuration)
+      defaultMax.toDouble should be <= (coarseMax / 2.0)
+    }
   }
 
   // ── recovery-burst cap ───────────────────────────────────────────────────────
@@ -159,16 +178,20 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     val reaper = reaperOver(cache, queue, new InMemoryFreshnessStore, maxEnqueuePerTick = settings.EnrichmentMaxEnqueuePerTick(cap))
     reaper.tick(t0).added shouldBe 1   // cap = 1
     cap = 5
-    reaper.tick(t0).added shouldBe 5   // live re-read picks up the new cap (a captured Int would still be 1)
+    thePoint {
+      reaper.tick(t0).added shouldBe 5   // live re-read picks up the new cap (a captured Int would still be 1)
+    }
   }
 
   it should "cap enqueues per tick so a cold corpus drains over several ticks instead of all at once" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
     (0 until 50).foreach(i => seedRow(cache, f"Cold$i%03d")(_.copy(imdbId = Some(ImdbId(s"tt$i"))))) // all never-refreshed → due
     val reaper = reaperOver(cache, queue, new InMemoryFreshnessStore, maxEnqueuePerTick = settings.EnrichmentMaxEnqueuePerTick(10))
-    reaper.tick(t0).added shouldBe 10                   // first batch only
-    reaper.tick(t0).added shouldBe 10                   // next batch (first 10 still waiting → deduped)
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 20L
+    thePoint {
+      reaper.tick(t0).added shouldBe 10                   // first batch only
+      reaper.tick(t0).added shouldBe 10                   // next batch (first 10 still waiting → deduped)
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 20L
+    }
   }
 
   // ── cluster occurrence claim ─────────────────────────────────────────────────
@@ -182,14 +205,18 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   "EnrichmentReaper on its claimed schedule" should "not enqueue when another machine has claimed the tick window" in {
     val (ticked, queue) = tickOverOneResolvedRow(NeverClaimScheduledRunStore)
-    ticked shouldBe None
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
+    thePoint {
+      ticked shouldBe None
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
+    }
   }
 
   it should "tick when it wins the claim" in {
     val (ticked, queue) = tickOverOneResolvedRow(new InMemoryScheduledRunStore)
-    ticked shouldBe Some(tools.TickRun.Completed)
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
+    thePoint {
+      ticked shouldBe Some(tools.TickRun.Completed)
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
+    }
   }
 
   it should "hold its tick (enqueue nothing) while the rating freshness mirror is still hydrating" in {
@@ -203,10 +230,12 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     val hydrating = new InMemoryFreshnessStore {
       override def whenReady(kind: FreshnessKind): scala.concurrent.Future[Unit] = scala.concurrent.Promise[Unit]().future
     }
-    scheduled(reaperOver(cache, queue, hydrating), windows).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe None
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
-    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe Some(tools.TickRun.Completed)
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
+    thePoint {
+      scheduled(reaperOver(cache, queue, hydrating), windows).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe None
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
+      scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe Some(tools.TickRun.Completed)
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
+    }
   }
 
   // A rating-refresh enqueue the queue could not answer (EnqueueResult.Failed) counted as one already queued, so a
@@ -218,6 +247,8 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     walk.tick(t0) shouldBe Enqueued(added = 0, failed = 4)
     walk.tick(t0).run shouldBe tools.TickRun.Incomplete
     queue.failing.set(false)
-    walk.tick(t0).run shouldBe tools.TickRun.Completed
+    thePoint {
+      walk.tick(t0).run shouldBe tools.TickRun.Completed
+    }
   }
 }

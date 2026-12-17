@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import modules.wiring.WorkerMetrics
 
 import scala.jdk.CollectionConverters._
+import tools.ThePoint.thePoint
 
 /**
  * Every metric we pay to export must appear on a dashboard.
@@ -238,27 +239,33 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
 
     val orphans = workerFamilies.filterNot(chartedIn).filterNot(UnchartedOnPurpose.contains)
 
-    withClue(
-      s"exported but drawn nowhere: ${orphans.mkString(", ")}. Every one of these costs a series on " +
-        "every scrape and shows nobody anything. Add a panel to one of " + Dashboards.mkString(" / ") +
-        ", or add the name to UnchartedOnPurpose with the reason it is worth exporting and not worth " +
-        "drawing. "
-    ) {
-      orphans shouldBe empty
+    thePoint {
+      withClue(
+        s"exported but drawn nowhere: ${orphans.mkString(", ")}. Every one of these costs a series on " +
+          "every scrape and shows nobody anything. Add a panel to one of " + Dashboards.mkString(" / ") +
+          ", or add the name to UnchartedOnPurpose with the reason it is worth exporting and not worth " +
+          "drawing. "
+      ) {
+        orphans shouldBe empty
+      }
     }
   }
 
   it should "not carry a stale exemption for a metric that is charted after all" in {
     val stale = UnchartedOnPurpose.keys.filter(chartedIn)
-    withClue(s"charted, so the exemption is now misleading: ${stale.mkString(", ")}. ") {
-      stale shouldBe empty
+    thePoint {
+      withClue(s"charted, so the exemption is now misleading: ${stale.mkString(", ")}. ") {
+        stale shouldBe empty
+      }
     }
   }
 
   it should "not exempt a metric that no longer exists" in {
     val gone = UnchartedOnPurpose.keys.filterNot(workerFamilies.contains)
-    withClue(s"exempted but not registered any more: ${gone.mkString(", ")}. ") {
-      gone shouldBe empty
+    thePoint {
+      withClue(s"exempted but not registered any more: ${gone.mkString(", ")}. ") {
+        gone shouldBe empty
+      }
     }
   }
 
@@ -280,23 +287,27 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
    */
   "the off-book native memory panel" should "not floor its axis at zero on a routinely-negative series" in {
     val panel = panelBlockContaining("kinowo_worker_native_offbook_gap_bytes")
-    withClue(
-      "the off-book gap is RSS minus NMT-committed and is normally NEGATIVE (committed > resident); " +
-        "a min:0 axis clips the whole series and draws an empty panel. "
-    ) {
-      panel should not include "\"min\": 0"
+    thePoint {
+      withClue(
+        "the off-book gap is RSS minus NMT-committed and is normally NEGATIVE (committed > resident); " +
+          "a min:0 axis clips the whole series and draws an empty panel. "
+      ) {
+        panel should not include "\"min\": 0"
+      }
     }
   }
 
   "the empty-uptime-checks panel" should "aggregate services rather than drawing one line each" in {
     val panel = panelBlockContaining("kinowo_uptime_recent_zeroes")
-    withClue(
-      "~120 of ~2,800 services report an empty listing at any moment, so a per-service query draws " +
-        "~120 overlapping lines. Aggregate (count) so the panel shows the population, which is the " +
-        "thing that moves when a venue stops returning results. "
-    ) {
-      panel should include("count(")
-      panel should not include "by (service)"
+    thePoint {
+      withClue(
+        "~120 of ~2,800 services report an empty listing at any moment, so a per-service query draws " +
+          "~120 overlapping lines. Aggregate (count) so the panel shows the population, which is the " +
+          "thing that moves when a venue stops returning results. "
+      ) {
+        panel should include("count(")
+        panel should not include "by (service)"
+      }
     }
   }
 
@@ -314,9 +325,11 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
   }
 
   "every web-exported metric family" should "be charted too" in {
-    WebExportedFamilies.foreach { family =>
-      withClue(s"$family is exported by the web app's /metrics and charted nowhere. ") {
-        chartedIn(family) shouldBe true
+    thePoint {
+      WebExportedFamilies.foreach { family =>
+        withClue(s"$family is exported by the web app's /metrics and charted nowhere. ") {
+          chartedIn(family) shouldBe true
+        }
       }
     }
   }
@@ -343,13 +356,15 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
 
     val dangling = danglingIn(allDashboardJson)
 
-    withClue(
-      s"queried by a panel or template variable but exported by nothing: ${dangling.mkString(", ")}. " +
-        "Prometheus answers an unknown metric with an empty result rather than an error, so each of " +
-        "these is a panel that reads as a quiet period — or, if it backs a `label_values` variable, " +
-        "a dashboard that goes blank. Either restore the metric or repoint the query. "
-    ) {
-      dangling shouldBe empty
+    thePoint {
+      withClue(
+        s"queried by a panel or template variable but exported by nothing: ${dangling.mkString(", ")}. " +
+          "Prometheus answers an unknown metric with an empty result rather than an error, so each of " +
+          "these is a panel that reads as a quiet period — or, if it backs a `label_values` variable, " +
+          "a dashboard that goes blank. Either restore the metric or repoint the query. "
+      ) {
+        dangling shouldBe empty
+      }
     }
   }
 
@@ -368,12 +383,14 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
 
     val dangling = danglingIn(allAlertRuleText)
 
-    withClue(
-      s"read by an alerting rule but exported by nothing: ${dangling.mkString(", ")}. The rule evaluates " +
-        "to an empty vector and can never fire. Restore the metric, repoint the rule, or delete it (and " +
-        "add it to Grafana's deleteRules if it is Grafana-managed — provisioning never deletes). "
-    ) {
-      dangling shouldBe empty
+    thePoint {
+      withClue(
+        s"read by an alerting rule but exported by nothing: ${dangling.mkString(", ")}. The rule evaluates " +
+          "to an empty vector and can never fire. Restore the metric, repoint the rule, or delete it (and " +
+          "add it to Grafana's deleteRules if it is Grafana-managed — provisioning never deletes). "
+      ) {
+        dangling shouldBe empty
+      }
     }
   }
 
@@ -381,8 +398,10 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
     fleetFamilies should contain ("kinowo_mongodump_last_success_timestamp_seconds") // the scan reaches the scripts
     fleetFamilies should contain ("kinowo_synthetic_probe_discovery_last_success_timestamp_seconds") // ...and the Python
     val orphans = fleetFamilies.filterNot(chartedIn)
-    withClue(s"written by a fleet script and drawn nowhere: ${orphans.mkString(", ")}. kinowo-fleet.json is the fleet's board. ") {
-      orphans shouldBe empty
+    thePoint {
+      withClue(s"written by a fleet script and drawn nowhere: ${orphans.mkString(", ")}. kinowo-fleet.json is the fleet's board. ") {
+        orphans shouldBe empty
+      }
     }
   }
 
@@ -394,8 +413,10 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
     // A counter registers under its base name, a gauge under its whole one.
     val unreached = workerFamiliesNamedInSource
       .filterNot(name => workerFamilies.contains(name) || workerFamilies.contains(name.stripSuffix("_total")))
-    withClue(s"named in worker/src/main but not registered by WorkerMetrics.singleCountry: ${unreached.mkString(", ")}. ") {
-      unreached shouldBe empty
+    thePoint {
+      withClue(s"named in worker/src/main but not registered by WorkerMetrics.singleCountry: ${unreached.mkString(", ")}. ") {
+        unreached shouldBe empty
+      }
     }
   }
 
@@ -409,16 +430,20 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
         .filter(f => RepoFile.read(f.getPath).contains("io.prometheus"))
     prometheusSources.size should be > 10 // the walk reaches the metric classes
     val offenders = prometheusSources.filter(f => InterpolatedName.findFirstIn(RepoFile.read(f.getPath)).isDefined).map(_.getPath)
-    withClue(s"interpolated metric names in: ${offenders.mkString(", ")}. Spell each family as a whole string literal. ") {
-      offenders shouldBe empty
+    thePoint {
+      withClue(s"interpolated metric names in: ${offenders.mkString(", ")}. Spell each family as a whole string literal. ") {
+        offenders shouldBe empty
+      }
     }
   }
 
   it should "be caught by the lint when it is" in {
-    InterpolatedName.findFirstIn("""Counter.builder().name(s"${prefix}_audited")""") shouldBe defined
-    InterpolatedName.findFirstIn("""Counter.builder().name("kinowo_worker_x")""") shouldBe empty
-    NameLiteral.findAllMatchIn("""Names("kinowo_worker_a_audited", "kinowo_worker_a_audit_suspects")""").map(_.group(1)).toSeq shouldBe
-      Seq("kinowo_worker_a_audited", "kinowo_worker_a_audit_suspects")
+    thePoint {
+      InterpolatedName.findFirstIn("""Counter.builder().name(s"${prefix}_audited")""") shouldBe defined
+      InterpolatedName.findFirstIn("""Counter.builder().name("kinowo_worker_x")""") shouldBe empty
+      NameLiteral.findAllMatchIn("""Names("kinowo_worker_a_audited", "kinowo_worker_a_audit_suspects")""").map(_.group(1)).toSeq shouldBe
+        Seq("kinowo_worker_a_audited", "kinowo_worker_a_audit_suspects")
+    }
   }
 
   /** Every `kinowo_*` identifier appearing anywhere in a dashboard — panel targets and

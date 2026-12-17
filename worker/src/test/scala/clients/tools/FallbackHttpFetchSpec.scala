@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.{FallbackHttpFetch, HttpFetch, RequestJournal, RoutingHttpFetch}
 
 import scala.collection.mutable
+import tools.ThePoint.thePoint
 
 class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
 
@@ -19,26 +20,32 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
     val primary   = new RequestJournal(ok("primary-body"))
     val secondary = new RequestJournal(ok("secondary-body"))
     val chain = new FallbackHttpFetch(Seq("primary" -> primary, "secondary" -> secondary), _root_.tools.SpecStopwatch.Frozen)
-    chain.get("https://example") shouldBe "primary-body"
-    primary.gets shouldBe Seq("https://example")
-    secondary.entries shouldBe empty  // secondary never consulted
+    thePoint {
+      chain.get("https://example") shouldBe "primary-body"
+      primary.gets shouldBe Seq("https://example")
+      secondary.entries shouldBe empty  // secondary never consulted
+    }
   }
 
   it should "roll over to the next backend when the first throws" in {
     val chain = new FallbackHttpFetch(Seq("primary" -> boom("zyte boom"), "secondary" -> ok("from-secondary")), _root_.tools.SpecStopwatch.Frozen)
-    chain.get("https://example") shouldBe "from-secondary"
+    thePoint {
+      chain.get("https://example") shouldBe "from-secondary"
+    }
   }
 
   // An interrupt is the caller stopping the call (a shutdown, an overrun scrape), and a fatal error is this JVM's:
   // neither is a backend failing. Caught as Throwable, each rolled the chain over to the next backend -- an
   // interrupted call went on to ask the next one, its interrupt spent.
   it should "not roll over on an interrupt or a fatal error, which go to the caller as they came" in {
-    Seq[Throwable](new InterruptedException("stopping"), new StackOverflowError()).foreach { thrown =>
-      val secondary = new RequestJournal(ok("from-secondary"))
-      val chain = new FallbackHttpFetch(Seq("primary" -> new FailingHttpFetch((_, _) => throw thrown), "secondary" -> secondary),
-        _root_.tools.SpecStopwatch.Frozen)
-      (the[Throwable] thrownBy chain.get("https://example")) should be theSameInstanceAs thrown
-      withClue(s"after ${thrown.getClass.getSimpleName}: ")(secondary.entries shouldBe empty)
+    thePoint {
+      Seq[Throwable](new InterruptedException("stopping"), new StackOverflowError()).foreach { thrown =>
+        val secondary = new RequestJournal(ok("from-secondary"))
+        val chain = new FallbackHttpFetch(Seq("primary" -> new FailingHttpFetch((_, _) => throw thrown), "secondary" -> secondary),
+          _root_.tools.SpecStopwatch.Frozen)
+        (the[Throwable] thrownBy chain.get("https://example")) should be theSameInstanceAs thrown
+        withClue(s"after ${thrown.getClass.getSimpleName}: ")(secondary.entries shouldBe empty)
+      }
     }
   }
 
@@ -47,7 +54,9 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
       "zyte"   -> boom("zyte 5xx"),
       "direct" -> ok("direct-finally-worked")
     ), _root_.tools.SpecStopwatch.Frozen)
-    chain.get("https://example") shouldBe "direct-finally-worked"
+    thePoint {
+      chain.get("https://example") shouldBe "direct-finally-worked"
+    }
   }
 
   it should "throw with all named failures aggregated when every backend fails" in {
@@ -56,11 +65,13 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
       "direct" -> boom("d-failure")
     ), _root_.tools.SpecStopwatch.Frozen)
     val exception = intercept[RuntimeException](chain.get("https://example"))
-    exception.getMessage should include ("All 2 backends failed")
-    exception.getMessage should include ("zyte:")
-    exception.getMessage should include ("z-failure")
-    exception.getMessage should include ("direct:")
-    exception.getMessage should include ("d-failure")
+    thePoint {
+      exception.getMessage should include ("All 2 backends failed")
+      exception.getMessage should include ("zyte:")
+      exception.getMessage should include ("z-failure")
+      exception.getMessage should include ("direct:")
+      exception.getMessage should include ("d-failure")
+    }
   }
 
   // A 429 wrapped in the composite RuntimeException was invisible to ThrottledHttpFetch, which
@@ -73,9 +84,11 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
       "proxy"  -> boom("p-failure")
     ), _root_.tools.SpecStopwatch.Frozen)
     val exception = intercept[tools.HttpStatusException](chain.get("https://example"))
-    exception.code shouldBe 429
-    exception.retryAfter shouldBe Some(scala.concurrent.duration.Duration(7, "s"))
-    exception.getSuppressed.map(_.getMessage).mkString should include ("p-failure")
+    thePoint {
+      exception.code shouldBe 429
+      exception.retryAfter shouldBe Some(scala.concurrent.duration.Duration(7, "s"))
+      exception.getSuppressed.map(_.getMessage).mkString should include ("p-failure")
+    }
   }
 
   it should "propagate a 503 carrying Retry-After as the rate limit it is, but not a bare 503" in {
@@ -85,8 +98,10 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
       "direct" -> new FailingHttpFetch((_, _) => failure),
       "proxy"  -> boom("p-failure")
     ), _root_.tools.SpecStopwatch.Frozen)
-    intercept[tools.HttpStatusException](chainOf(asked).get("https://example")).code shouldBe 503
-    intercept[RuntimeException](chainOf(bare).get("https://example")) should not be a [tools.HttpStatusException]
+    thePoint {
+      intercept[tools.HttpStatusException](chainOf(asked).get("https://example")).code shouldBe 503
+      intercept[RuntimeException](chainOf(bare).get("https://example")) should not be a [tools.HttpStatusException]
+    }
   }
 
   // A residential-proxy exit IP that Cloudflare challenges answers 200 with the interstitial. The
@@ -98,16 +113,20 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
     val outcomes  = mutable.ListBuffer.empty[(String, Option[String])]
     val chain = new FallbackHttpFetch(Seq("proxy" -> ok(challenge), "fallback" -> ok("<html>listing</html>")), _root_.tools.SpecStopwatch.Frozen,
       onOutcome = (name, error) => outcomes += ((name, error)))
-    chain.get("https://cinema.example/listing") shouldBe "<html>listing</html>"
-    chain.getBytes("https://cinema.example/listing").toSeq shouldBe "<html>listing</html>".getBytes("UTF-8").toSeq
-    outcomes.collect { case ("proxy", error) => error.isDefined }.toSet shouldBe Set(true)
+    thePoint {
+      chain.get("https://cinema.example/listing") shouldBe "<html>listing</html>"
+      chain.getBytes("https://cinema.example/listing").toSeq shouldBe "<html>listing</html>".getBytes("UTF-8").toSeq
+      outcomes.collect { case ("proxy", error) => error.isDefined }.toSet shouldBe Set(true)
+    }
   }
 
   it should "fail, not answer, when every backend answers a challenge page" in {
     val challenge = "<title>Just a moment...</title>"
     val chain = new FallbackHttpFetch(Seq("proxy" -> ok(challenge), "fallback" -> ok(challenge)), _root_.tools.SpecStopwatch.Frozen)
     val exception = intercept[RuntimeException](chain.get("https://cinema.example/listing"))
-    exception.getMessage should include ("Cloudflare challenge")
+    thePoint {
+      exception.getMessage should include ("Cloudflare challenge")
+    }
   }
 
   // Imperva injects its `_Incapsula_Resource?SWJIYLWA=…` script into every page it protects: a
@@ -118,19 +137,25 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
     val outcomes = mutable.ListBuffer.empty[(String, Option[String])]
     val chain = new FallbackHttpFetch(Seq("proxy" -> ok(page), "fallback" -> boom("must not be tried")), _root_.tools.SpecStopwatch.Frozen,
       onOutcome = (name, error) => outcomes += ((name, error)))
-    chain.get("https://cinema.example/listing") shouldBe page
-    outcomes.toSeq shouldBe Seq("proxy" -> None)
+    thePoint {
+      chain.get("https://cinema.example/listing") shouldBe page
+      outcomes.toSeq shouldBe Seq("proxy" -> None)
+    }
   }
 
   it should "exercise the same fallback for post as for get" in {
     val secondary = new RoutingHttpFetch(Seq("https://x" -> "post-body"))
     val chain = new FallbackHttpFetch(Seq("primary" -> boom("503"), "secondary" -> secondary), _root_.tools.SpecStopwatch.Frozen)
-    chain.post("https://x", "payload", "text/plain") shouldBe "post-body"
-    secondary.postBodies shouldBe Seq(("https://x", "payload", "text/plain"))
+    thePoint {
+      chain.post("https://x", "payload", "text/plain") shouldBe "post-body"
+      secondary.postBodies shouldBe Seq(("https://x", "payload", "text/plain"))
+    }
   }
 
   it should "refuse to construct with an empty backend list — wiring bug, not runtime fallback" in {
-    intercept[IllegalArgumentException] { new FallbackHttpFetch(Seq.empty, _root_.tools.SpecStopwatch.Frozen) }
+    thePoint {
+      intercept[IllegalArgumentException] { new FallbackHttpFetch(Seq.empty, _root_.tools.SpecStopwatch.Frozen) }
+    }
   }
 
   // ── onOutcome metering (powers the /uptime "Residential proxy" row) ─────────
@@ -140,10 +165,12 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
     val chain = new FallbackHttpFetch(
       Seq("proxy" -> boom("HTTP 407"), "fallback" -> ok("served")), _root_.tools.SpecStopwatch.Frozen,
       onOutcome = (name, error) => outcomes += (name -> error))
-    chain.get("https://x") shouldBe "served"
-    outcomes.toList shouldBe List(
-      "proxy"    -> Some("proxy: RuntimeException: HTTP 407"),
-      "fallback" -> None)
+    thePoint {
+      chain.get("https://x") shouldBe "served"
+      outcomes.toList shouldBe List(
+        "proxy"    -> Some("proxy: RuntimeException: HTTP 407"),
+        "fallback" -> None)
+    }
   }
 
   it should "report only the primary when it succeeds (proxy served, fallback untouched)" in {
@@ -151,14 +178,18 @@ class FallbackHttpFetchSpec extends AnyFlatSpec with Matchers {
     val chain = new FallbackHttpFetch(
       Seq("proxy" -> ok("served"), "fallback" -> boom("unused")), _root_.tools.SpecStopwatch.Frozen,
       onOutcome = (name, error) => outcomes += (name -> error))
-    chain.get("https://x") shouldBe "served"
-    outcomes.toList shouldBe List("proxy" -> None)
+    thePoint {
+      chain.get("https://x") shouldBe "served"
+      outcomes.toList shouldBe List("proxy" -> None)
+    }
   }
 
   it should "not let an onOutcome that throws break the fetch" in {
     val chain = new FallbackHttpFetch(
       Seq("proxy" -> ok("served")), _root_.tools.SpecStopwatch.Frozen,
       onOutcome = (_, _) => throw new RuntimeException("listener boom"))
-    chain.get("https://x") shouldBe "served"
+    thePoint {
+      chain.get("https://x") shouldBe "served"
+    }
   }
 }

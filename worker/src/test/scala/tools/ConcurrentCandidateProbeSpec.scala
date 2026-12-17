@@ -2,21 +2,28 @@ package tools
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
 
   "firstMatch" should "return None for an empty candidate list" in {
-    ConcurrentCandidateProbe.firstMatch("t", Seq.empty[Int])(_ => Some("x")) shouldBe None
+    thePoint {
+      ConcurrentCandidateProbe.firstMatch("t", Seq.empty[Int])(_ => Some("x")) shouldBe None
+    }
   }
 
   it should "return the first candidate (by priority order) that matches" in {
-    ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
-      if (c == 2) Some(s"matched-$c") else None
-    } shouldBe Some("matched-2")
+    thePoint {
+      ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
+        if (c == 2) Some(s"matched-$c") else None
+      } shouldBe Some("matched-2")
+    }
   }
 
   it should "return None when no candidate matches" in {
-    ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3))(_ => None) shouldBe None
+    thePoint {
+      ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3))(_ => None) shouldBe None
+    }
   }
 
   // The whole point: N candidates run CONCURRENTLY. Each probe arrives at an
@@ -34,7 +41,9 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
       if (allInFlight.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) metAll.incrementAndGet()
       None
     }
-    metAll.get shouldBe candidates.size
+    thePoint {
+      metAll.get shouldBe candidates.size
+    }
   }
 
   // The correctness guarantee ConcurrentCandidateProbe exists for: a candidate
@@ -51,7 +60,9 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
       case "fast-wrong"   => wrongAnswered.countDown(); Some("wrong")
       case other          => fail(s"unexpected candidate $other")
     }
-    winner shouldBe Some("correct")
+    thePoint {
+      winner shouldBe Some("correct")
+    }
   }
 
   // A hard failure (a block/throttle/5xx, not an absence — see ReadOutcome)
@@ -67,7 +78,9 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
         case other         => fail(s"unexpected candidate $other")
       }
     }
-    thrown shouldBe boom
+    thePoint {
+      thrown shouldBe boom
+    }
   }
 
   // `maxConcurrent` bounds how many probes are ever IN FLIGHT at once — a poster
@@ -92,21 +105,27 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
       inFlight.decrementAndGet(); ran.incrementAndGet()
       None
     }
-    ran.get  shouldBe 4
-    peak.get shouldBe 2
+    thePoint {
+      ran.get  shouldBe 4
+      peak.get shouldBe 2
+    }
   }
 
   it should "still return the highest-priority match across round boundaries" in {
     val result = ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3, 4), maxConcurrent = 2) { c =>
       if (c == 3) Some(s"matched-$c") else None
     }
-    result shouldBe Some("matched-3")
+    thePoint {
+      result shouldBe Some("matched-3")
+    }
   }
 
   it should "treat an unspecified maxConcurrent exactly as before (one unbounded round)" in {
-    ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
-      if (c == 2) Some(s"matched-$c") else None
-    } shouldBe Some("matched-2")
+    thePoint {
+      ConcurrentCandidateProbe.firstMatch("t", Seq(1, 2, 3)) { c =>
+        if (c == 2) Some(s"matched-$c") else None
+      } shouldBe Some("matched-2")
+    }
   }
 
   it should "interrupt the probes still running once it has its answer, not leave them to finish after it returns" in {
@@ -121,16 +140,20 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
         catch { case e: InterruptedException => interrupted.countDown(); throw e }
       }
     }
-    result shouldBe Some("first")
-    interrupted.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    thePoint {
+      result shouldBe Some("first")
+      interrupted.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+    }
   }
 
   // A Scala Future completes on a NonFatal throw only: the probe's thread ended and the call waited for ever on it.
   it should "fail when a probe is cut short by an interrupt or a fatal error, never wait for it for ever" in {
-    Seq(new InterruptedException("stopped"), new LinkageError("stale class")).foreach { cut =>
-      val call = DedicatedThreads.future(ConcurrentCandidateProbe.firstMatch[Int, Int]("t", Seq(1))(_ => throw cut))
-      val thrown = intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(call, SpecTimeouts.Io))
-      thrown.getCause shouldBe cut
+    thePoint {
+      Seq(new InterruptedException("stopped"), new LinkageError("stale class")).foreach { cut =>
+        val call = DedicatedThreads.future(ConcurrentCandidateProbe.firstMatch[Int, Int]("t", Seq(1))(_ => throw cut))
+        val thrown = intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(call, SpecTimeouts.Io))
+        thrown.getCause shouldBe cut
+      }
     }
   }
 }

@@ -7,28 +7,36 @@ import java.io.{ByteArrayOutputStream, PrintStream}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.concurrent.Promise
 import scala.concurrent.duration.DurationInt
+import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
+
+  /** `body` with a latch the pool's tasks wait on; the latch is released and the pool shut down after, whether `body` returns or throws. */
+  private def holdingTasksUntilReleased[A](pool: java.util.concurrent.ExecutorService)(body: CountDownLatch => A): A = {
+    val release = new CountDownLatch(1)
+    afterwards { release.countDown(); pool.shutdownNow() } { body(release) }
+  }
 
   // `Executors.newFixedThreadPool` queued without bound: a producer outrunning the pool grew the
   // queue until the heap was gone. A full bounded pool slows its producer instead.
   "boundedPool" should "run a task on the submitting thread once its queue is full" in {
     val pool    = DaemonExecutors.boundedPool("bounded-pool", threads = 1, queueCapacity = 1, WhenFull.RunOnCaller)
-    val release = new CountDownLatch(1)
-    try {
+    holdingTasksUntilReleased(pool) { release =>
       pool.execute(() => release.await())          // occupies the one thread
       pool.execute(() => ())                       // fills the queue
       var ranOn: Thread = null
       pool.execute(() => ranOn = Thread.currentThread())
-      ranOn shouldBe Thread.currentThread()
-    } finally { release.countDown(); pool.shutdownNow() }
+      thePoint {
+        ranOn shouldBe Thread.currentThread()
+      }
+    }
   }
 
   it should "make the submitter wait for room, keeping order, when asked to" in {
     val pool    = DaemonExecutors.singleThreadExecutor("ordered-pool", queueCapacity = 1)
     val order   = new java.util.concurrent.ConcurrentLinkedQueue[Int]()
-    val release = new CountDownLatch(1)
-    try {
+    holdingTasksUntilReleased(pool) { release =>
       pool.execute(() => { release.await(); order.add(0); () })
       pool.execute(() => { order.add(1); () })
       val third = DedicatedThreads.unstarted(() => pool.execute(() => { order.add(2); () }))
@@ -38,9 +46,17 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       third.isAlive shouldBe true
       release.countDown()
       third.join(SpecTimeouts.Io.toMillis)
-      pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-      order.toArray.toSeq shouldBe Seq(0, 1, 2)
-    } finally { release.countDown(); pool.shutdownNow() }
+      thePoint {
+        pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+        order.toArray.toSeq shouldBe Seq(0, 1, 2)
+      }
+    }
+  }
+
+  /** The assertion of the three shut-down-pool cases: a task submitted to the (shut-down) `pool` comes back cancelled, not hanging. */
+  private def cancelsASubmission(pool: java.util.concurrent.ExecutorService) = {
+    val task = pool.submit(() => 1)
+    an[java.util.concurrent.CancellationException] should be thrownBy task.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
   }
 
   // A submission a shut-down pool will never run used to be DROPPED: `submit(...).get()` and
@@ -49,22 +65,25 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
   "a submission to a shut-down pool" should "come back cancelled from a caller-runs pool, not hang its waiter" in {
     val pool = DaemonExecutors.boundedPool("shut-caller-runs", threads = 1, queueCapacity = 1, WhenFull.RunOnCaller)
     pool.shutdown()
-    val task = pool.submit(() => 1)
-    an[java.util.concurrent.CancellationException] should be thrownBy task.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    thePoint {
+      cancelsASubmission(pool)
+    }
   }
 
   it should "come back cancelled from a wait-for-room pool" in {
     val pool = DaemonExecutors.singleThreadExecutor("shut-wait-for-room", queueCapacity = 1)
     pool.shutdown()
-    val task = pool.submit(() => 1)
-    an[java.util.concurrent.CancellationException] should be thrownBy task.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    thePoint {
+      cancelsASubmission(pool)
+    }
   }
 
   it should "come back cancelled from a virtual-thread EC" in {
     val pool = DaemonExecutors.virtualThreadEC("shut-virtual")
     pool.shutdown()
-    val task = pool.submit(() => 1)
-    an[java.util.concurrent.CancellationException] should be thrownBy task.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    thePoint {
+      cancelsASubmission(pool)
+    }
   }
 
   it should "release an invokeAll caller rather than leave it waiting forever" in {
@@ -75,7 +94,9 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     val caller = DedicatedThreads.unstarted(() => { pool.invokeAll(tasks); done.countDown() })
     caller.setDaemon(true)
     caller.start()
-    try done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true finally caller.interrupt()
+    thePoint {
+      try done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true finally caller.interrupt()
+    }
   }
 
   // `shutdownNow` drains the queue and hands the drained tasks back; nothing will ever run them, so a
@@ -87,7 +108,9 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     started.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     val queued = pool.submit(() => 1)
     pool.shutdownNow()
-    an[java.util.concurrent.CancellationException] should be thrownBy queued.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    thePoint {
+      an[java.util.concurrent.CancellationException] should be thrownBy queued.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    }
   }
 
   // A producer waiting for room got it from `shutdownNow` draining the queue — after the pool had
@@ -105,7 +128,9 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     Eventually.eventually(producer.getState shouldBe Thread.State.WAITING, pollMs = 5)
     pool.shutdownNow()
     producer.join(SpecTimeouts.Io.toMillis)
-    an[java.util.concurrent.CancellationException] should be thrownBy submitted.get.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    thePoint {
+      an[java.util.concurrent.CancellationException] should be thrownBy submitted.get.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    }
   }
 
   // A task parked on a permit gate when its executor is shut down NOW is interrupted before it ever
@@ -123,8 +148,10 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       pool.shutdownNow()
       parked
     }
-    an[java.util.concurrent.CancellationException] should be thrownBy parkedThenStopped(gates = 1).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
-    an[java.util.concurrent.CancellationException] should be thrownBy parkedThenStopped(gates = 2).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    thePoint {
+      an[java.util.concurrent.CancellationException] should be thrownBy parkedThenStopped(gates = 1).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+      an[java.util.concurrent.CancellationException] should be thrownBy parkedThenStopped(gates = 2).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    }
   }
 
   // A Scala `Future { }` on a gated EC hands the pool a promise-backed Runnable, not a j.u.c.Future:
@@ -136,7 +163,9 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     val parked = scala.concurrent.Future(1)(using ec)
     Eventually.eventually(permit.hasQueuedThreads shouldBe true, pollMs = 5)
     pool.shutdownNow()
-    an[java.util.concurrent.CancellationException] should be thrownBy scala.concurrent.Await.result(parked, SpecTimeouts.Io)
+    thePoint {
+      an[java.util.concurrent.CancellationException] should be thrownBy scala.concurrent.Await.result(parked, SpecTimeouts.Io)
+    }
   }
 
   // A Scala Future completes on a NonFatal throw only: an interrupt or a fatal error left it incomplete for ever.
@@ -145,15 +174,21 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       DaemonExecutors.virtualThreadEC("cut-virtual"),
       DaemonExecutors.boundedEC("cut-gated", 1),
       scala.concurrent.ExecutionContext.fromExecutorService(DaemonExecutors.singleThreadExecutor("cut-single", queueCapacity = 4)))
-    try for (pool <- pools; cut <- Seq(new InterruptedException("stopped"), new LinkageError("stale class"))) {
-      val body = scala.concurrent.Future[Int](throw cut)(using pool)
-      intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(body, SpecTimeouts.Io)).getCause shouldBe cut
-    } finally pools.foreach(_.shutdownNow())
+    afterwards(pools.foreach(_.shutdownNow())) {
+      thePoint {
+        for (pool <- pools; cut <- Seq(new InterruptedException("stopped"), new LinkageError("stale class"))) {
+          val body = scala.concurrent.Future[Int](throw cut)(using pool)
+          intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(body, SpecTimeouts.Io)).getCause shouldBe cut
+        }
+      }
+    }
   }
 
   "boundedEC" should "cap concurrency for a single EC" in {
     val peak = ExecutorProbes.peakConcurrency(10, IndexedSeq(DaemonExecutors.boundedEC("bounded", 3)))
-    peak should be <= 3
+    thePoint {
+      peak should be <= 3
+    }
   }
 
   // The shutdown race in `Wiring.stop`: a `Future` stage is mid-run on the pool
@@ -183,7 +218,9 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       // reported before that thread ends: once it has ended, anything it would print has.
       worker.get.join(java.time.Duration.ofSeconds(5)) shouldBe true
     }
-    printed should not include "RejectedExecutionException"
+    thePoint {
+      printed should not include "RejectedExecutionException"
+    }
   }
 
   /** Run `body` with `System.err` redirected to a buffer, restore it, and

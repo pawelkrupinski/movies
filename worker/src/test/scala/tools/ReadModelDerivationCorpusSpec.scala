@@ -10,6 +10,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.readmodel.{Derivation, DerivationScope, DerivationVersion}
 
 import java.time.LocalDateTime
+import tools.ThePoint.thePoint
 
 /**
  * The derivation corpus decides whether a change moved what the projection derives from a row —
@@ -51,7 +52,9 @@ class ReadModelDerivationCorpusSpec extends AnyFlatSpec with Matchers {
     }.mkString("", "\n", "\n")
 
   "the rows file" should "be the same text however the scrape happened to mint the rows' ids" in {
-    renderRows(rows(Films)) shouldBe renderRows(rows(Films.reverse))
+    thePoint {
+      renderRows(rows(Films)) shouldBe renderRows(rows(Films.reverse))
+    }
   }
 
   // A map past four entries iterates in hash order, not insertion order: a film listed by five
@@ -66,20 +69,26 @@ class ReadModelDerivationCorpusSpec extends AnyFlatSpec with Matchers {
       repository.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), data = scala.collection.immutable.ListMap(order.map(slot)*)))
       repository.findAll()
     }
-    renderRows(film(cinemas)) shouldBe renderRows(film(cinemas.reverse))
+    thePoint {
+      renderRows(film(cinemas)) shouldBe renderRows(film(cinemas.reverse))
+    }
   }
 
   it should "round-trip every row through the prod codec to the same projection" in {
     val corpus = rows(Films)
     val (rowsText, hashesText) = checkedIn(corpus)
-    moved(parseHashes(hashesText), parseRows(rowsText, n), n) shouldBe empty
-    parseRows(rowsText, n).map(_.title).sorted shouldBe Films.map(_._1).sorted
+    thePoint {
+      moved(parseHashes(hashesText), parseRows(rowsText, n), n) shouldBe empty
+      parseRows(rowsText, n).map(_.title).sorted shouldBe Films.map(_._1).sorted
+    }
   }
 
   "a regeneration over the same corpus" should "keep the derivation it had" in {
     val regeneration = regenerate(rows(Films), n, Some(checkedIn(rows(Films))))
-    regeneration.bumped shouldBe false
-    regeneration.derivation shouldBe Current
+    thePoint {
+      regeneration.bumped shouldBe false
+      regeneration.derivation shouldBe Current
+    }
   }
 
   // THE CASE THE CORPUS EXISTS FOR: a scraper change moves the rows (a new film, a new poster
@@ -88,46 +97,58 @@ class ReadModelDerivationCorpusSpec extends AnyFlatSpec with Matchers {
     val before = checkedIn(rows(Films))
     val after  = rows(Films :+ ("Nosferatu" -> 4), poster = "https://mk/new-poster-host.jpg")
     val regeneration = regenerate(after, n, Some(before))
-    regeneration.bumped shouldBe false
-    regeneration.derivation shouldBe Current
-    regeneration.rowsText should not be before._1
+    thePoint {
+      regeneration.bumped shouldBe false
+      regeneration.derivation shouldBe Current
+      regeneration.rowsText should not be before._1
+    }
   }
 
   "a regeneration after the projection of an unchanged row moved" should
     "name a new derivation, owing only the cards when only a card's part moved" in {
     val (rowsText, hashesText) = checkedIn(rows(Films))
     val regeneration = regenerate(rows(Films), n, Some(rowsText -> recordedDifferently(hashesText, "Flow", "poster")))
-    regeneration.bumped shouldBe true
-    regeneration.derivation.scope shouldBe DerivationScope.Cards
-    regeneration.derivation.version should not be Current.version
-    regeneration.moved.map(m => m.title -> m.parts) shouldBe Seq("Flow" -> Seq("poster"))
-    withClue("the new version is a function of what moved, so every machine names the same one: ") {
-      regenerate(rows(Films), n, Some(rowsText -> recordedDifferently(hashesText, "Flow", "poster"))).derivation shouldBe
-        regeneration.derivation
+    thePoint {
+      regeneration.bumped shouldBe true
+      regeneration.derivation.scope shouldBe DerivationScope.Cards
+      regeneration.derivation.version should not be Current.version
+      regeneration.moved.map(m => m.title -> m.parts) shouldBe Seq("Flow" -> Seq("poster"))
+      withClue("the new version is a function of what moved, so every machine names the same one: ") {
+        regenerate(rows(Films), n, Some(rowsText -> recordedDifferently(hashesText, "Flow", "poster"))).derivation shouldBe
+          regeneration.derivation
+      }
+      parseHashes(regeneration.hashesText).derivation shouldBe regeneration.derivation
     }
-    parseHashes(regeneration.hashesText).derivation shouldBe regeneration.derivation
   }
 
   it should "owe everything when a row's screenings moved" in {
     val (rowsText, hashesText) = checkedIn(rows(Films))
     val regeneration = regenerate(rows(Films), n, Some(rowsText -> recordedDifferently(hashesText, "Anora", "screenings")))
-    regeneration.derivation.scope shouldBe DerivationScope.Full
+    thePoint {
+      regeneration.derivation.scope shouldBe DerivationScope.Full
+    }
   }
 
   it should "owe everything when the cards a row produces moved" in {
     val (rowsText, hashesText) = checkedIn(rows(Films))
     val regeneration = regenerate(rows(Films), n, Some(rowsText -> recordedDifferently(hashesText, "Anora", "cards")))
-    regeneration.derivation.scope shouldBe DerivationScope.Full
+    thePoint {
+      regeneration.derivation.scope shouldBe DerivationScope.Full
+    }
   }
 
   "a regeneration with nothing checked in" should "name a new derivation owing everything — nothing could be compared" in {
     val regeneration = regenerate(rows(Films), n, None)
-    regeneration.bumped shouldBe true
-    regeneration.derivation.scope shouldBe DerivationScope.Full
+    thePoint {
+      regeneration.bumped shouldBe true
+      regeneration.derivation.scope shouldBe DerivationScope.Full
+    }
   }
 
   "the history entry" should "be the Scala line to append" in {
-    historyEntry(Derivation(DerivationVersion("abc"), DerivationScope.Cards)) shouldBe
-      """Derivation(DerivationVersion("abc"), DerivationScope.Cards)"""
+    thePoint {
+      historyEntry(Derivation(DerivationVersion("abc"), DerivationScope.Cards)) shouldBe
+        """Derivation(DerivationVersion("abc"), DerivationScope.Cards)"""
+    }
   }
 }

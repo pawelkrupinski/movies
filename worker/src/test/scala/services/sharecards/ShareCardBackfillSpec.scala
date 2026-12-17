@@ -8,6 +8,8 @@ import org.scalatest.matchers.should.Matchers
 import models.TaskFinished
 import models.TaskType
 import ShareCardTestKit.*
+import tools.ThePoint.thePoint
+import tools.SpecCleanup.afterwards
 
 class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
 
@@ -55,9 +57,11 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     queued.foreach(task => rig.queue.enqueue(task.taskType, task.dedupKey, task.payload, submittedAt = rig.clock.instant()))
 
     val rendered = Iterator.continually(renderWaiting(rig, backfill)).takeWhile(_.nonEmpty).toSeq
-    rendered.map(_.size) shouldBe Seq(5, 5, 2)                             // each finished render made room for the next
-    rendered.flatten should contain theSameElementsAs films.map(_._id)
-    series.coverageFor("pl") shouldBe 1.0
+    thePoint {
+      rendered.map(_.size) shouldBe Seq(5, 5, 2)                             // each finished render made room for the next
+      rendered.flatten should contain theSameElementsAs films.map(_._id)
+      series.coverageFor("pl") shouldBe 1.0
+    }
   }
 
   it should "never hold the projection while its writer counts the render queue" in {
@@ -75,14 +79,16 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     seed(rig, 2)
     val writer   = java.util.concurrent.Executors.newSingleThreadExecutor()
     val backfill = backfillOn(rig, writer = writer)
-    try {
+    afterwards { opened.countDown(); writer.shutdown() } {
       val pruning = DedicatedThreads.unstarted("prune-pass", () => prunePass(backfill))
       pruning.start()
       entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
-      _root_.tools.Answered.at("the projection telling the backfill of a film while a top-up counts the queue") {
-        backfill.onProjected(film(id = "fprojected"))
+      thePoint {
+        _root_.tools.Answered.at("the projection telling the backfill of a film while a top-up counts the queue") {
+          backfill.onProjected(film(id = "fprojected"))
+        }
       }
-    } finally { opened.countDown(); writer.shutdown() }
+    }
   }
 
   it should "not end its sweep on an unread web_movies — the next prune pass sweeps again" in {
@@ -97,8 +103,10 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     waiting(rig) shouldBe 0
 
     readModel.healReads()
-    prunePass(backfill)
-    waiting(rig) shouldBe 3                           // swept at the next pass, not a day later
+    thePoint {
+      prunePass(backfill)
+      waiting(rig) shouldBe 3                           // swept at the next pass, not a day later
+    }
   }
 
   /** Two films on screen, their cards rendered, and a backfill reporting to the series. */
@@ -118,11 +126,13 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     // On screen, but no projection told the backfill: only a sweep finds it.
     val unseen = film(id = "funseen")
     rig.readModel.upsertMovie(unseen); rig.readModel.upsertScreening(screening(unseen._id))
-    prunePass(backfill)
-    waiting(rig) shouldBe 0
-    prunePass(backfill, PruneShareCardsWork.Daily)
-    drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(unseen._id)
-    series.coverageFor("pl") shouldBe 2.0 / 3
+    thePoint {
+      prunePass(backfill)
+      waiting(rig) shouldBe 0
+      prunePass(backfill, PruneShareCardsWork.Daily)
+      drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(unseen._id)
+      series.coverageFor("pl") shouldBe 2.0 / 3
+    }
   }
 
   it should "count a newly projected film as missing its card until that card's render finishes" in {
@@ -132,9 +142,11 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
 
     val arrived = film(id = "farrived")
     ledger.onProjected(arrived)                          // the projection asks for its render
-    series.coverageFor("pl") shouldBe 2.0 / 3
-    renderWaiting(rig, backfill) shouldBe Seq(arrived._id)
-    series.coverageFor("pl") shouldBe 1.0
+    thePoint {
+      series.coverageFor("pl") shouldBe 2.0 / 3
+      renderWaiting(rig, backfill) shouldBe Seq(arrived._id)
+      series.coverageFor("pl") shouldBe 1.0
+    }
   }
 
   it should "leave a film whose card was re-rendered since the sweep to the projection, and count it covered" in {
@@ -150,9 +162,11 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     // with an older picture, under a URL whose version names the newer one.
     val moved = films(1).copy(ratings = films(1).ratings.copy(imdb = Some(8.4)))
     ledger.onProjected(moved)
-    renderWaiting(rig, backfill) shouldBe Seq(moved._id)
-    drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(2)._id)
-    series.coverageFor("pl") shouldBe 1.0 / 3
+    thePoint {
+      renderWaiting(rig, backfill) shouldBe Seq(moved._id)
+      drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(2)._id)
+      series.coverageFor("pl") shouldBe 1.0 / 3
+    }
   }
 
   // The sweep's film list is a day old by its end. A film that left the screens meanwhile has its
@@ -171,7 +185,9 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     ledger.onRetired(films(0)._id)                                        // left the read model
     series.coverageFor("pl") shouldBe 2.0 / 3
     ledger.onUnscreened(films(1))                        // its last screening went
-    series.coverageFor("pl") shouldBe 1.0 / 2
+    thePoint {
+      series.coverageFor("pl") shouldBe 1.0 / 2
+    }
   }
 
   // Nothing tracked used to publish nothing, so the gauge froze at whatever the last film left it at —
@@ -188,15 +204,19 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     series.coverageSample("pl") shouldBe Some(0.0)
 
     backfill.onRetired(only._id)
-    series.coverageSample("pl") shouldBe None
+    thePoint {
+      series.coverageSample("pl") shouldBe None
+    }
   }
 
   it should "withdraw its coverage when its sweep finds no film on screen" in {
     val rig      = new Rig
     val series   = newSeries()
     series.forCountry("pl").coverage(0.25)                                // what a previous sweep left
-    prunePass(backfillOn(rig, series))
-    series.coverageSample("pl") shouldBe None
+    thePoint {
+      prunePass(backfillOn(rig, series))
+      series.coverageSample("pl") shouldBe None
+    }
   }
 
   it should "not bring back a film that left the screens while its sweep was reading" in {
@@ -208,8 +228,10 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     val films    = seed(rig, 2)
     val backfill = backfillOn(rig)
     duringRead = () => backfill.onRetired(films(0)._id)                   // retired after the read began
-    prunePass(backfill)
-    drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(1)._id)
+    thePoint {
+      prunePass(backfill)
+      drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(1)._id)
+    }
   }
 
   "A finished render" should "re-project its film, or end a first card's hold when no card could be made" in {
@@ -221,7 +243,9 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     rig.service.render(made, Seq(ShareCardReason.NewFilm))
     followUp.onTaskFinished(TaskFinished(TaskType.RenderShareCard, "k", made.toPayload))
     followUp.onTaskFinished(TaskFinished(TaskType.RenderShareCard, "k", failed.toPayload + (ShareCardService.FirstKey -> "true")))
-    refreshed.toSeq shouldBe Seq(made.filmId)
-    released.toSeq shouldBe Seq(CardId("fnoposter"))
+    thePoint {
+      refreshed.toSeq shouldBe Seq(made.filmId)
+      released.toSeq shouldBe Seq(CardId("fnoposter"))
+    }
   }
 }

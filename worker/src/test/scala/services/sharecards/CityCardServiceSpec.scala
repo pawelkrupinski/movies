@@ -19,6 +19,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import java.time.{Duration, Instant}
 import javax.imageio.ImageIO
+import tools.ThePoint.thePoint
 
 class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   import CityCardServiceSpec.*
@@ -65,7 +66,9 @@ class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirector
 
   "The backoff waits" should "be the ones the spec assumes" in {
     import scala.jdk.DurationConverters.*
-    (CityCardService.FirstFailureRetry.toJava, CityCardService.MaxFailureRetry.toJava) shouldBe (FirstWait, MaxWait)
+    thePoint {
+      (CityCardService.FirstFailureRetry.toJava, CityCardService.MaxFailureRetry.toJava) shouldBe (FirstWait, MaxWait)
+    }
   }
 
   "The reaper" should "enqueue the cities with no card first, at most the cap a tick, and never twice" in new Setup(cap = 5) {
@@ -168,7 +171,9 @@ class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirector
     renders.map(_._1).toSet shouldBe country.cities.map(_.slug.value).toSet
     val perDay = renders.groupBy { case (_, at) => Duration.between(T0, at).minusHours(1).toDays }.values.map(_.size)
     val mean   = country.cities.size / 7.0
-    perDay.foreach(n => n.toDouble shouldBe mean +- mean * 0.2)
+    thePoint {
+      perDay.foreach(n => n.toDouble shouldBe mean +- mean * 0.2)
+    }
   }
 }
 

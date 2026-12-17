@@ -25,6 +25,7 @@ import services.movies.{FilmWriteFence, InMemoryMovieRepository, SingleCountryNo
 
 import java.time.{Duration, LocalDateTime}
 import scala.util.Random
+import tools.ThePoint.thePoint
 
 /**
  * [[CorpusCensus]] keeps each film's part as the cache changes, and must read exactly what the full corpus pass it
@@ -174,10 +175,12 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     KinoApollo -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None)))))
 
   "The corpus census" should "read what a full pass over the store reads, after every write, delete and tick" in {
-    (1 to 12).foreach { seed =>
-      val world = new World(seed.toLong)
-      world.check("the seed")
-      (1 to 60).foreach(_ => world.check(world.step()))
+    thePoint {
+      (1 to 12).foreach { seed =>
+        val world = new World(seed.toLong)
+        world.check("the seed")
+        (1 to 60).foreach(_ => world.check(world.step()))
+      }
     }
   }
 
@@ -195,7 +198,9 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     }
     cacheOver(split).entries.forall(_._2.data.valuesIterator.forall(_.showtimes.isEmpty)) shouldBe true
     val (lean, stitched) = (read(split), read(whole))
-    withClue(s"lean only: ${lean.diff(stitched)}; whole only: ${stitched.diff(lean)}: ")(lean shouldBe stitched)
+    thePoint {
+      withClue(s"lean only: ${lean.diff(stitched)}; whole only: ${stitched.diff(lean)}: ")(lean shouldBe stitched)
+    }
   }
 
   // ── Honest about a cache that never read the corpus ─────────────────────────────────────────────
@@ -214,9 +219,11 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     census.publish()
 
     val text = PrometheusExposition.render(registry)
-    ExpositionSamples.sample(text, CorpusCensus.IncompleteMetricName, """country="pl"""") shouldBe Some(2.0)
-    ExpositionSamples.sample(text, WorkerCorpusMetrics.Name, s"""country="pl",subset="${Subset.Total}"""") shouldBe None
-    ExpositionSamples.sample(text, WorkerShowtimesMetrics.Name, """city="poznan",country="pl"""") shouldBe Some(0.0)
+    thePoint {
+      ExpositionSamples.sample(text, CorpusCensus.IncompleteMetricName, """country="pl"""") shouldBe Some(2.0)
+      ExpositionSamples.sample(text, WorkerCorpusMetrics.Name, s"""country="pl",subset="${Subset.Total}"""") shouldBe None
+      ExpositionSamples.sample(text, WorkerShowtimesMetrics.Name, """city="poznan",country="pl"""") shouldBe Some(0.0)
+    }
   }
 
   // `start` seeds once: a seed that threw left the census publishing nothing, every tick, until the next restart.
@@ -229,9 +236,11 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
         if (failures > 0) { failures -= 1; throw new IllegalStateException("cache busy") } else super.onResident(listener)
     }.bootHydrated()
     val census = censusOver(cache, registry, metrics = CorpusCensusMetrics.prometheus(counter, "pl"))
-    an[IllegalStateException] should be thrownBy census.seed()
-    census.publish() shouldBe tools.TickRun.Completed
-    ExpositionSamples.sample(PrometheusExposition.render(registry), CorpusCensus.IncompleteMetricName, """country="pl"""") shouldBe Some(0.0)
+    thePoint {
+      an[IllegalStateException] should be thrownBy census.seed()
+      census.publish() shouldBe tools.TickRun.Completed
+      ExpositionSamples.sample(PrometheusExposition.render(registry), CorpusCensus.IncompleteMetricName, """country="pl"""") shouldBe Some(0.0)
+    }
   }
 
   it should "not count a tick over a cache that holds the whole corpus" in {
@@ -240,7 +249,9 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val census   = censusOver(cacheOver(splitRepository()), registry, metrics = CorpusCensusMetrics.prometheus(counter, "pl"))
     census.seed()
     census.publish()
-    ExpositionSamples.sample(PrometheusExposition.render(registry), CorpusCensus.IncompleteMetricName, """country="pl"""") shouldBe Some(0.0)
+    thePoint {
+      ExpositionSamples.sample(PrometheusExposition.render(registry), CorpusCensus.IncompleteMetricName, """country="pl"""") shouldBe Some(0.0)
+    }
   }
 
   // ── Kept, not re-read ───────────────────────────────────────────────────────────────────────────
@@ -258,9 +269,11 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val key = cache.keyOf("Wide Film", Some(2026))
     counting.reset()
     (1 to 50).foreach(_ => census.parts.held(key, Some(wide)))
-    counting.calls shouldBe 0
-    census.reading().subset(Subset.Total) shouldBe 1
-    counting.calls should be > 0
+    thePoint {
+      counting.calls shouldBe 0
+      census.reading().subset(Subset.Total) shouldBe 1
+      counting.calls should be > 0
+    }
   }
 
   // A film whose part cannot be derived keeps its last part — and is tried again on the next reading, not left
@@ -281,7 +294,9 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     census.parts.held(key, Some(flaky))
     census.reading().subset(Subset.Total) shouldBe 0
     broken = false
-    census.reading().subset(Subset.Total) shouldBe 1
+    thePoint {
+      census.reading().subset(Subset.Total) shouldBe 1
+    }
   }
 
   // A census that published nothing (the cache never read the corpus) or a count missing a film it could not derive
@@ -304,8 +319,10 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     tick(census)
     ticks.completedRuns shouldBe empty
     broken = false
-    tick(census)
-    ticks.completedRuns should have size 1
+    thePoint {
+      tick(census)
+      ticks.completedRuns should have size 1
+    }
   }
 
   // A scrape landing moves one slot of a film that can hold thousands: re-deriving every slot on each landing made a
@@ -316,9 +333,11 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val prior  = FilmCensus.of(stored, normalizer, None)
     val moved  = stored.copy(record = record.copy(data = record.data.updated(KinoApollo, SourceData(title = Some("x")))))
     val next   = FilmCensus.of(moved, normalizer, Some(prior))
-    (next.partAt(Helios).get eq prior.partAt(Helios).get) shouldBe true
-    (next.partAt(KinoApollo).get eq prior.partAt(KinoApollo).get) shouldBe false
-    next.cards.flatten.size shouldBe 1
+    thePoint {
+      (next.partAt(Helios).get eq prior.partAt(Helios).get) shouldBe true
+      (next.partAt(KinoApollo).get eq prior.partAt(KinoApollo).get) shouldBe false
+      next.cards.flatten.size shouldBe 1
+    }
   }
 
   // A film the cache wraps anew with the slots it held — an echo, a write elsewhere on the record — derived its part's
@@ -329,9 +348,11 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val stored = row("Kept", record)
     val prior  = FilmCensus.of(stored, normalizer, None)
     val again  = FilmCensus.of(stored.copy(record = record.copy(metascore = Some(70))), normalizer, Some(prior))
-    prior.cards.flatten.size shouldBe 2
-    (again.cards eq prior.cards) shouldBe true
-    (again.sameSlots(prior)) shouldBe true
+    thePoint {
+      prior.cards.flatten.size shouldBe 2
+      (again.cards eq prior.cards) shouldBe true
+      (again.sameSlots(prior)) shouldBe true
+    }
   }
 
   // A wide film's part is rebuilt on every change of the film, and held until the next: as lists, a cell of 24 bytes per
@@ -346,8 +367,10 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     all(readyPart.cards) shouldBe a[scala.collection.immutable.ArraySeq[?]]
     readyPart.cards shouldBe a[scala.collection.immutable.ArraySeq[?]]
     val unresolved = FilmCensus.of(row("Wide", MovieRecord(data = data)), normalizer, None)
-    unresolved.screenable.size shouldBe data.size
-    unresolved.screenable shouldBe a[scala.collection.immutable.ArraySeq[?]]
+    thePoint {
+      unresolved.screenable.size shouldBe data.size
+      unresolved.screenable shouldBe a[scala.collection.immutable.ArraySeq[?]]
+    }
   }
 
   // ── A venue across a zone line from its city ─────────────────────────────────────────────────────
@@ -364,8 +387,10 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val late     = CorpusMetricsFixtures.ready(venue, 1, LocalDateTime.parse("2026-06-10T21:30"))   // in 15 min, venue time
     val gone     = CorpusMetricsFixtures.ready(venue, 2, LocalDateTime.parse("2026-06-10T20:30"))   // 45 min ago, venue time
     val read     = CorpusMetricsFixtures.reading(Seq(row("Late Show", late), row("Gone Show", gone)), at)
-    read.served.get((city.slug, WorkerSourceFilmsMetrics.Scope.All)) shouldBe Some(1)
-    read.showtimes.get(city.slug) shouldBe Some(1)
+    thePoint {
+      read.served.get((city.slug, WorkerSourceFilmsMetrics.Scope.All)) shouldBe Some(1)
+      read.showtimes.get(city.slug) shouldBe Some(1)
+    }
   }
 
   /** What the census last published of `city`'s season: 1 when every venue of it is closed for the season. */
@@ -392,7 +417,9 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
 
     clock.setTo(java.time.Instant.parse("2026-07-15T12:00:00Z"))
     census.publish()
-    offSeason(registry, allSeasonal) shouldBe Some(0.0)
+    thePoint {
+      offSeason(registry, allSeasonal) shouldBe Some(0.0)
+    }
   }
 
   // A seasonal-only town's programme ended on 09-27 with its window running to 09-30: the city went dark by design
@@ -415,6 +442,8 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
 
     clock.setTo(java.time.Instant.parse("2026-08-31T12:00:00Z"))
     census.publish()
-    offSeason(registry, seasonalTown) shouldBe Some(0.0)
+    thePoint {
+      offSeason(registry, seasonalTown) shouldBe Some(0.0)
+    }
   }
 }

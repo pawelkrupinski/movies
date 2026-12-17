@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 
 import java.time.{Clock, Instant, ZoneOffset}
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 /**
  * Multikino is Poznań's, `Europe/Warsaw` — deliberately not UTC, so a test that
@@ -31,15 +32,21 @@ class VenueScrapeCadenceSpec extends AnyFlatSpec with Matchers {
 
   "remainingHorizonOf" should "measure to the LATEST showtime across every film, not the first" in {
     val movies = scrapeAt(1, 5, 3)
-    VenueScrapeCadence.remainingHorizonOf(movies, now) shouldBe 5.hours
+    thePoint {
+      VenueScrapeCadence.remainingHorizonOf(movies, now) shouldBe 5.hours
+    }
   }
 
   it should "be zero for an empty listing" in {
-    VenueScrapeCadence.remainingHorizonOf(Seq.empty, now) shouldBe Duration.Zero
+    thePoint {
+      VenueScrapeCadence.remainingHorizonOf(Seq.empty, now) shouldBe Duration.Zero
+    }
   }
 
   it should "be zero, not negative, when every showtime has already passed" in {
-    VenueScrapeCadence.remainingHorizonOf(scrapeAt(-2, -1), now) shouldBe Duration.Zero
+    thePoint {
+      VenueScrapeCadence.remainingHorizonOf(scrapeAt(-2, -1), now) shouldBe Duration.Zero
+    }
   }
 
   it should "measure on the venue's OWN city clock, not the caller's" in {
@@ -52,40 +59,54 @@ class VenueScrapeCadenceSpec extends AnyFlatSpec with Matchers {
       cast = Nil, director = Nil, showtimes = Seq(Showtime(warsawMidnightPlus30, bookingUrl = None)))
     val clockAtLateEvening = Clock.fixed(
       lateEvening.atZone(models.City.forCinema(Multikino).get.zoneId).toInstant, ZoneOffset.UTC)
-    VenueScrapeCadence.remainingHorizonOf(Seq(movie), models.VenueClock(clockAtLateEvening).nowAt(Multikino, clockAtLateEvening.getZone)) shouldBe 90.minutes
+    thePoint {
+      VenueScrapeCadence.remainingHorizonOf(Seq(movie), models.VenueClock(clockAtLateEvening).nowAt(Multikino, clockAtLateEvening.getZone)) shouldBe 90.minutes
+    }
   }
 
   "periodFor" should "leave the country default alone when runway meets or exceeds it" in {
-    VenueScrapeCadence.periodFor(remainingHorizon = 14.hours, countryDefault = 14.hours) shouldBe 14.hours
-    VenueScrapeCadence.periodFor(remainingHorizon = 20.hours, countryDefault = 14.hours) shouldBe 14.hours
+    thePoint {
+      VenueScrapeCadence.periodFor(remainingHorizon = 14.hours, countryDefault = 14.hours) shouldBe 14.hours
+      VenueScrapeCadence.periodFor(remainingHorizon = 20.hours, countryDefault = 14.hours) shouldBe 14.hours
+    }
   }
 
   it should "halve the runway for a thin venue, so there's still margin if the next attempt is late" in {
     // durant's shape: ~7h left against a 14h US cadence.
-    VenueScrapeCadence.periodFor(remainingHorizon = 7.hours, countryDefault = 14.hours) shouldBe 3.5.hours
+    thePoint {
+      VenueScrapeCadence.periodFor(remainingHorizon = 7.hours, countryDefault = 14.hours) shouldBe 3.5.hours
+    }
   }
 
   it should "never go below the floor, however little runway is left" in {
-    VenueScrapeCadence.periodFor(remainingHorizon = 10.minutes, countryDefault = 14.hours) shouldBe VenueScrapeCadence.MinInterval
-    VenueScrapeCadence.periodFor(remainingHorizon = Duration.Zero, countryDefault = 14.hours) shouldBe VenueScrapeCadence.MinInterval
+    thePoint {
+      VenueScrapeCadence.periodFor(remainingHorizon = 10.minutes, countryDefault = 14.hours) shouldBe VenueScrapeCadence.MinInterval
+      VenueScrapeCadence.periodFor(remainingHorizon = Duration.Zero, countryDefault = 14.hours) shouldBe VenueScrapeCadence.MinInterval
+    }
   }
 
   it should "never exceed the country default even at the floor, for a country faster than the floor" in {
     // No real country is this fast today (PL's own 60min already clears the 30min
     // floor), but the clamp order must not let MinInterval win over a smaller default.
-    VenueScrapeCadence.periodFor(remainingHorizon = Duration.Zero, countryDefault = 10.minutes) shouldBe 10.minutes
+    thePoint {
+      VenueScrapeCadence.periodFor(remainingHorizon = Duration.Zero, countryDefault = 10.minutes) shouldBe 10.minutes
+    }
   }
 
   "VenueCadenceStore" should "answer the country default for a venue it has never recorded" in {
     val store = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
-    store.periodFor("scrape|Never Seen") shouldBe 14.hours
+    thePoint {
+      store.periodFor("scrape|Never Seen") shouldBe 14.hours
+    }
   }
 
   it should "answer the shortened period once a thin scrape is recorded" in {
     val store = new VenueCadenceStore(countryDefault = settings.ScrapeFreshness(14.hours))
     store.record("scrape|Cinema One Antlers", remainingHorizon = 7.hours)
-    store.periodFor("scrape|Cinema One Antlers") shouldBe 3.5.hours
-    store.periodFor("scrape|Some Other Venue") shouldBe 14.hours
+    thePoint {
+      store.periodFor("scrape|Cinema One Antlers") shouldBe 3.5.hours
+      store.periodFor("scrape|Some Other Venue") shouldBe 14.hours
+    }
   }
 
   it should "widen back toward the default once the same venue reports more runway" in {
@@ -93,6 +114,8 @@ class VenueScrapeCadenceSpec extends AnyFlatSpec with Matchers {
     store.record("scrape|Slickrock Cinema Moab", remainingHorizon = 10.minutes)
     store.periodFor("scrape|Slickrock Cinema Moab") shouldBe VenueScrapeCadence.MinInterval
     store.record("scrape|Slickrock Cinema Moab", remainingHorizon = 28.days)
-    store.periodFor("scrape|Slickrock Cinema Moab") shouldBe 14.hours
+    thePoint {
+      store.periodFor("scrape|Slickrock Cinema Moab") shouldBe 14.hours
+    }
   }
 }

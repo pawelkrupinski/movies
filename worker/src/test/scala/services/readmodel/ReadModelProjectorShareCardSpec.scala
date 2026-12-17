@@ -9,6 +9,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import java.time.{Instant, LocalDateTime}
 import scala.concurrent.duration.*
 import tools.SpecClock.given
+import tools.ThePoint.thePoint
 
 /** The projection's share-card seam: `shareCard` on `web_movies`, and the first-publish gate. */
 class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
@@ -87,7 +88,9 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
 
       unreadable.failing.set(false)
       projector.releaseExpiredHolds()
-      published(id).map(_.shareCardPending) shouldBe Some(true)
+      thePoint {
+        published(id).map(_.shareCardPending) shouldBe Some(true)
+      }
     }
   }
 
@@ -185,11 +188,13 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
     val id  = ReadModelProjection.filmId(row)
     ledger.cards = Map(id -> "card.jpg?v=0")
     projector.onMovieUpsert(row)
-    failing.findAllScreenings() should not be empty
-    // The card document is gone once the delete throws, so nothing will ever retire it again.
-    a[RuntimeException] should be thrownBy projector.onMovieDelete(row.id)
-    failing.findAllMovies() shouldBe empty
-    ledger.retired.toSeq shouldBe Seq(id)
+    thePoint {
+      failing.findAllScreenings() should not be empty
+      // The card document is gone once the delete throws, so nothing will ever retire it again.
+      a[RuntimeException] should be thrownBy projector.onMovieDelete(row.id)
+      failing.findAllMovies() shouldBe empty
+      ledger.retired.toSeq shouldBe Seq(id)
+    }
   }
 
   "With no share cards at all" should "publish at once, carrying no card" in {
@@ -198,6 +203,8 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
     val projector  = ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
     repository.upsert("Foo", Some(2024), record(7.5))
     projector.onMovieUpsert(repository.findAll().head)
-    readModel.findAllMovies().map(_.shareCard) shouldBe Seq(None)
+    thePoint {
+      readModel.findAllMovies().map(_.shareCard) shouldBe Seq(None)
+    }
   }
 }

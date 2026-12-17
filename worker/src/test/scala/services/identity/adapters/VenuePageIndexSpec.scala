@@ -27,6 +27,8 @@ import scala.concurrent.duration._
 import services.identity.vocabulary.ObservationReads
 import services.identity.vocabulary.Answer
 import services.identity.vocabulary.DetailFacts
+import tools.SpecPool
+import tools.ThePoint.thePoint
 
 /** The identity model's venue detail, read from venue_pages: a page answers once it is read there, and
  *  its read is announced; answers move only at the model's settle, which reports every one that moved. */
@@ -71,8 +73,10 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     index.settle()
     index.answer(enricher, Page) shouldBe None
     index.settle()
-    index.answer(enricher, Page) shouldBe Some(Some(Full))
-    reported shouldBe Seq(VenuePageIndex.keyOf(Group, Page))
+    thePoint {
+      index.answer(enricher, Page) shouldBe Some(Some(Full))
+      reported shouldBe Seq(VenuePageIndex.keyOf(Group, Page))
+    }
   }
 
   // A settle whose page read throws (a Mongo timeout) fails the drain; the pages it had not read yet
@@ -93,9 +97,11 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     an[IllegalStateException] should be thrownBy index.settle()
     failing = false
     index.settle()
-    index.answer(enricher, "http://a") shouldBe Some(Some(Full))
-    index.answer(enricher, "http://b") shouldBe Some(Some(Full))
-    reported.toSet shouldBe Set(VenuePageIndex.keyOf(Group, "http://a"), VenuePageIndex.keyOf(Group, "http://b"))
+    thePoint {
+      index.answer(enricher, "http://a") shouldBe Some(Some(Full))
+      index.answer(enricher, "http://b") shouldBe Some(Some(Full))
+      reported.toSet shouldBe Set(VenuePageIndex.keyOf(Group, "http://a"), VenuePageIndex.keyOf(Group, "http://b"))
+    }
   }
 
   // A failed read is not data: a first scan a Mongo error stopped short read as the whole store left
@@ -108,8 +114,10 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     index.settle()
     index.answer(enricher, "http://b") shouldBe None
     index.settle()
-    index.answer(enricher, "http://b") shouldBe Some(Some(Full))
-    reported.toSeq shouldBe Seq(VenuePageIndex.keyOf(Group, "http://b"))
+    thePoint {
+      index.answer(enricher, "http://b") shouldBe Some(Some(Full))
+      reported.toSeq shouldBe Seq(VenuePageIndex.keyOf(Group, "http://b"))
+    }
   }
 
   // A change wakes only the questions whose read began before its position (ObservationReads.changedBy): a page must
@@ -122,7 +130,9 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     index = new VenuePageIndex(failing, _ => answered += index.answer(enricher, "http://b"))
     index.settle()
     index.settle()
-    answered.toSeq shouldBe Seq(Some(Some(Full)))
+    thePoint {
+      answered.toSeq shouldBe Seq(Some(Some(Full)))
+    }
   }
 
   /** Pages a and b read into venue_pages, whose first scan fails after a: b is read only by the next. */
@@ -139,7 +149,9 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
   }
 
   "A venue page" should "be a gap until it is read into venue_pages" in {
-    new World().index.answer(new FakeDetailEnricher(KinoApollo, Group), Page) shouldBe None
+    thePoint {
+      new World().index.answer(new FakeDetailEnricher(KinoApollo, Group), Page) shouldBe None
+    }
   }
 
   it should "answer what the page stated once read, and no detail once found gone" in {
@@ -149,7 +161,9 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()
     world.index.answer(enricher, Page) shouldBe Some(Some(Full))
     world.store(Group, Page, VenuePage.Gone(404)); world.index.settle()
-    world.index.answer(enricher, Page) shouldBe Some(None)
+    thePoint {
+      world.index.answer(enricher, Page) shouldBe Some(None)
+    }
   }
 
   it should "keep the answer the model was last told of until the next settle, and report then each page that moved" in {
@@ -164,7 +178,9 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     world.reported.toSeq shouldBe Seq(VenuePageIndex.keyOf(Group, Page))
     world.index.answer(enricher, Page) shouldBe Some(Some(Full))
     world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()         // read again, unchanged: nothing to tell
-    world.reported.size shouldBe 1
+    thePoint {
+      world.reported.size shouldBe 1
+    }
   }
 
   // A slot is built from its listing's page: the projection drafts again the listings whose page moved (prod PL
@@ -185,7 +201,9 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()         // read again, unchanged
     facts.takeMoved() shouldBe Some(Nil)
     world.feed.publish(VenuePageIndex.keyOf("another-group", Page))              // another venue's page: none of these
-    facts.takeMoved() shouldBe Some(Nil)
+    thePoint {
+      facts.takeMoved() shouldBe Some(Nil)
+    }
   }
 
   it should "say it cannot tell which pages moved once the feed dropped filings since the projection last asked" in {
@@ -194,8 +212,10 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     world.index.settle()
     Seq("http://a", "http://b").foreach(page => world.store(Group, page, VenuePage.Read(Full)))
     world.index.settle()
-    facts.takeMoved() shouldBe None
-    facts.takeMoved() shouldBe Some(Nil)
+    thePoint {
+      facts.takeMoved() shouldBe None
+      facts.takeMoved() shouldBe Some(Nil)
+    }
   }
 
   // Cinema City lists "Lalka" and "Ladies Night - Lalka" on one film row; their facts once shared one slot,
@@ -208,8 +228,10 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     world.store("cinema-city", "http://cc/lalka", VenuePage.Read(lalka))
     world.store("cinema-city", "http://cc/ladies-night-lalka", VenuePage.Read(dolly))
     world.index.settle()
-    world.index.answer(plaza, "http://cc/lalka") shouldBe Some(Some(lalka))
-    world.index.answer(new FakeDetailEnricher(CinemaCityKinepolis, "cinema-city"), "http://cc/ladies-night-lalka") shouldBe Some(Some(dolly))
+    thePoint {
+      world.index.answer(plaza, "http://cc/lalka") shouldBe Some(Some(lalka))
+      world.index.answer(new FakeDetailEnricher(CinemaCityKinepolis, "cinema-city"), "http://cc/ladies-night-lalka") shouldBe Some(Some(dolly))
+    }
   }
 
   "The detail enrichment" should "make the page answer through venue_pages, and announce it" in {
@@ -233,7 +255,9 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     val gone = new FakeDetailEnricher(KinoApollo, Group, failure = Some(new HttpStatusException(404, "GET", "http://gone", None)))
     enrich("id2", gone, "http://gone")
     world.index.pageRead(Group, "http://gone"); world.index.settle()
-    world.index.answer(gone, "http://gone") shouldBe Some(None)
+    thePoint {
+      world.index.answer(gone, "http://gone") shouldBe Some(None)
+    }
   }
 
   "The model's detail lookup" should "read the page's key and answer Unknown for an unread page, Known once read" in {
@@ -245,9 +269,11 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
 
     lookups.detail(listing) shouldBe Answer.Unknown
     world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()
-    lookups.detail(listing) shouldBe
-      Answer.Known(Some(DetailFacts(Some(2021), Seq("Denis Villeneuve"), Some(155), Some("Dune"), Seq("US"), Some("Sand."))))
-    reads.changedBy(Seq(VenuePageIndex.keyOf(Group, Page))).details shouldBe Set(listing.key)
+    thePoint {
+      lookups.detail(listing) shouldBe
+        Answer.Known(Some(DetailFacts(Some(2021), Seq("Denis Villeneuve"), Some(155), Some("Dune"), Seq("US"), Some("Sand."))))
+      reads.changedBy(Seq(VenuePageIndex.keyOf(Group, Page))).details shouldBe Set(listing.key)
+    }
   }
 
   // A gap is its own read's: the unread page's read fails (`LookupGap`), so it is Unknown whichever thread asks it and
@@ -259,10 +285,12 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()
     val (read, unread) = (DuneAtKinoApollo.listing(Page), DuneAtKinoApollo.listing("http://unread"))
     val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
-    try {
+    SpecPool.shuttingDown(pool) {
       val answers = Seq.fill(20)(Seq(read, unread)).flatten.map(listing => pool.submit(() => listing -> lookups.detail(listing))).map(_.get)
-      answers.collect { case (listing, answer) if listing eq unread => answer }.distinct shouldBe Seq(Answer.Unknown)
-      answers.collect { case (listing, answer) if listing eq read => answer.isAnswered }.distinct shouldBe Seq(true)
-    } finally { pool.shutdown(); pool.awaitTermination(tools.SpecTimeouts.Io.toMillis, MILLISECONDS): Unit }
+      thePoint {
+        answers.collect { case (listing, answer) if listing eq unread => answer }.distinct shouldBe Seq(Answer.Unknown)
+        answers.collect { case (listing, answer) if listing eq read => answer.isAnswered }.distinct shouldBe Seq(true)
+      }
+    }
   }
 }
