@@ -12,10 +12,10 @@ import os
 import sys
 import urllib.error
 import urllib.parse
-import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import ci_machine  # noqa: E402
 import script_module  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 
@@ -28,9 +28,8 @@ TIMEOUT = 20
 def probe(host, port, user, password, url=URL, timeout=TIMEOUT):
     """(passed, text) for one port."""
     proxy = "http://%s:%s@%s:%s" % (urllib.parse.quote(user, safe=""), urllib.parse.quote(password, safe=""), host, port)
-    opener = urllib.request.build_opener(
-        headers._NoRedirect(), urllib.request.ProxyHandler({"https": proxy, "http": proxy}))
-    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "kinowo-decodo-probe"})
+    opener = ci_machine.no_redirect_opener(proxy)
+    request = ci_machine.http_request(url, method="HEAD", headers={"User-Agent": "kinowo-decodo-probe"})
     try:
         with opener.open(request, timeout=timeout) as response:
             status = response.status
