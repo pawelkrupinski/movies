@@ -50,6 +50,7 @@ class InMemoryDisk:
             raise IsADirectoryError(path)
         self.files[path] = bytes(data)
         self.stamps[path] = self.now()
+        self.modes.pop(path, None)  # a fresh write has the default mode; `replace` names one after it
 
     def writer(self, path: str) -> BinaryIO:
         self.write(path, b"")
@@ -99,7 +100,6 @@ class InMemoryDisk:
             raise FileNotFoundError(path)
         del self.files[path], self.stamps[path]
         self.links.discard(path)
-        self.modes.pop(path, None)
 
     def size(self, path: str) -> int:
         return len(self.read(path))
@@ -188,7 +188,6 @@ class InMemoryDisk:
         below = path + os.sep
         self.files = {p: d for p, d in self.files.items() if p != path and not p.startswith(below)}
         self.stamps = {p: t for p, t in self.stamps.items() if p in self.files}
-        self.modes = {p: m for p, m in self.modes.items() if p in self.files}
         self.directories = {p for p in self.directories if p != path and not p.startswith(below)}
 
 

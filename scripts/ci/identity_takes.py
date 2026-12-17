@@ -57,7 +57,7 @@ def expected_matches(files: Files, path: str) -> List[Tuple[int, str, str, str, 
 
 # ── a take's move ─────────────────────────────────────────────────────────────────────────
 
-def moved(before: Optional[str], after: Optional[str]) -> Optional[str]:
+def moved(before: object, after: object) -> Optional[str]:
     """What a listing's take moving from film `before` to film `after` (None: no film) is: "lost", "changed" or
     "gained" -- None when it did not move."""
     if before == after:
