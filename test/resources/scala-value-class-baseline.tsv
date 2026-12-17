@@ -10,4 +10,3 @@
 # (models.FilmId's ONE FORM), or write the working shape at the site -- or keep it as a dated, specific row of
 # scala-mixed-exceptions.tsv under `Design: <why>`.
 limit	value-class-lambda	0
-value-class-lambda	worker/src/test/scala/scripts/TmdbRecordBackfillSpec.scala	1

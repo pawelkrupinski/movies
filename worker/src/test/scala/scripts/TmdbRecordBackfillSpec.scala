@@ -91,7 +91,7 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
       case _ if id == 3           => refuse(id, 404)
       case _                      => ()
     }
-    val outcome = readAll((1 to 20).map(TmdbId(_)), id => read(id.value), time, time.advanceMillis, workers = 4)
+    val outcome = readAll((1 to 20).map(TmdbId(_)), (id: TmdbId) => read(id.value), time, time.advanceMillis, workers = 4)
     outcome.read shouldBe 18
     outcome.refusals shouldBe 2 + MaxAttempts
     outcome.failed.map(_._1) shouldBe Seq(2, 3).map(TmdbId(_))
