@@ -69,6 +69,7 @@ family	services.tmdb.TmdbDocumentRetention	0
 family	services.tmdb.TmdbDocuments	8
 family	services.users.UserLookup	0
 family	services.users.UserStateRepository	0
+family	services.venuepages.VenuePageStore	0
 family	tools.DocCodec	0
 family	tools.HttpFetch	6
 family	tools.IsolatedDatabaseSuite	0
