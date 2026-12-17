@@ -48,6 +48,6 @@ class AlertIsNotRedSpec extends AnyFlatSpec with Matchers {
   "the reporter" should "file an alert as the workflow's one issue" in {
     val action = RepoFile.read(".github/actions/report-scheduled-run/action.yml")
     action should include("verdict=alert")
-    RepoFile.read("scripts/ci/scheduled_failure_issue.py") should include("gh(\"issue\", \"edit\", self.open_issue, \"--body\", body, tries=TRIES)")
+    RepoFile.read("scripts/ci/scheduled_failure_issue.py") should include("gh(self.calls, \"issue\", \"edit\", self.open_issue, \"--body\", body, tries=TRIES)")
   }
 }
