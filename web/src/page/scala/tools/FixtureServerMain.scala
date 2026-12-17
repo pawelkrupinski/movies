@@ -60,31 +60,37 @@ object FixtureServerMain {
     "/landing-apex" -> views.html.landing(models.Country.default, isApex = true, picker).body,
   )
 
-  def main(args: Array[String]): Unit = {
-    val portFile = args.headOption.map(Paths.get(_)).getOrElse {
-      System.err.println("usage: FixtureServerMain <port-file>")
-      sys.exit(1)
+  // Render with a non-empty oauthProviders set so the Twirl
+  // `@if(oauthProviders.nonEmpty)` branches surface the anon-nag
+  // toast + Zaloguj się pill in the navbar. The Scala spec uses an
+  // empty set + injects the Zaloguj się pill manually; Playwright
+  // tests get the production-shaped DOM directly so flows like the
+  // anonymous-nag toast lifecycle can be tested end-to-end.
+  private val oauthConfigured = Set("google")
+
+  // Resolve `/{cc}/{city}/…` — a city of the country with that code, as the
+  // deployed sites are mounted — or the bare `/{city}/…` the specs have always
+  // used, to (City, in-city sub-path). A slug is only a country's own, so the
+  // bare form takes the first country in `Country.all`'s order that has the slug
+  // (`/london/` is the UK's London; `/us/london/` Kentucky's). An unknown first
+  // segment → None.
+  def resolve(p: String): Option[(City, String)] = {
+    def segment(path: String) = path.stripPrefix("/").takeWhile(ch => ch != '/' && ch != '?')
+    def within(country: models.Country, path: String): Option[(City, String)] = {
+      val slug = segment(path)
+      country.bySlug.get(CitySlug(slug)).map { c =>
+        val prefix = "/" + slug
+        (c, if (path == prefix) "/" else path.stripPrefix(prefix))
+      }
     }
+    val first = segment(p)
+    models.Country.byCode(first).filter(_ => p.startsWith(s"/$first/")).flatMap(c => within(c, p.stripPrefix(s"/$first")))
+      .orElse(models.Country.all.view.flatMap(within(_, p)).headOption)
+  }
 
-    System.err.println("[FixtureServerMain] booting FixtureTestWiring(\"08-06-2026\")…")
-    val wiring = new FixtureTestWiring("08-06-2026")
-    // Load the checked-in read-model snapshot (≈instant) instead of recomputing
-    // the ~110s corpus pipeline — see ReadModelSnapshot. Falls back to the full
-    // boot if the snapshot is missing.
-    wiring.bootFromSnapshotOrPipeline()
 
-    // The read transform is the web app's, built from the read model the worker
-    // projected (the seam the two apps share in production).
-    val service = new controllers.MovieControllerService(wiring.webReadModel, wiring.clock)
-
-    // Render with a non-empty oauthProviders set so the Twirl
-    // `@if(oauthProviders.nonEmpty)` branches surface the anon-nag
-    // toast + Zaloguj się pill in the navbar. The Scala spec uses an
-    // empty set + injects the Zaloguj się pill manually; Playwright
-    // tests get the production-shaped DOM directly so flows like the
-    // anonymous-nag toast lifecycle can be tested end-to-end.
-    val oauthConfigured = Set("google")
-
+  /** The pages of the fixture corpus: each city-scoped route's Twirl render over the web read model. */
+  private final class Pages(wiring: FixtureTestWiring, service: controllers.MovieControllerService) {
     // Every page is served city-scoped under `/{city}/…`, mirroring
     // production's hard-cut routing. The fixture corpus is Poznań's; the other
     // cities resolve to empty schedules (no scrapers wired in tests), exactly
@@ -159,50 +165,6 @@ object FixtureServerMain {
         pinnedToday = wiring.pinnedToday, oauthProviders = oauthConfigured, renderedAt = now).body
     }
 
-    // The city-selection screens, from `landings()` so this route table and
-    // `FixtureServerLandingSpec` read the same strings.
-    //
-    // Production serves TWO screens at `/` — a country picker when the request
-    // Host is the bare showtimes.cc apex, the city picker otherwise (see
-    // LandingController) — and this harness only ever renders the second,
-    // because its routes are keyed on the path alone and have no request to read
-    // a Host off. The apex branch is covered where the decision actually lives,
-    // in controllers.LandingApexSpec.
-    //
-    // The per-country paths beside it are fixture-only, like `/{city}/movie-many`,
-    // and all three exist because they differ in exactly the places a browser
-    // spec is for: the US nests ONE level, 461 metros under 55 states, with seven
-    // states that are a place at once; Germany nests one, 158 regions under 16
-    // Bundesländer, and is the only roster whose names carry umlauts; the UK
-    // nests TWO, its places under a county under a nation — the only one with a
-    // heading inside a heading.
-    val pickerFragments = controllers.PickerFragments.rendered()
-    val landingPages: Map[String, String] = landings(pickerFragments)
-    // The other countries' picker panes those landings fetch once they are up.
-    val pickerApi = new controllers.PickerController(play.api.test.Helpers.stubControllerComponents(), pickerFragments)
-    // The country-agnostic update-gate rule the iOS LocalServer suite decodes.
-    val clientSupportApi = new controllers.ClientSupportController(play.api.test.Helpers.stubControllerComponents())
-
-    // Resolve `/{cc}/{city}/…` — a city of the country with that code, as the
-    // deployed sites are mounted — or the bare `/{city}/…` the specs have always
-    // used, to (City, in-city sub-path). A slug is only a country's own, so the
-    // bare form takes the first country in `Country.all`'s order that has the slug
-    // (`/london/` is the UK's London; `/us/london/` Kentucky's). An unknown first
-    // segment → None.
-    def resolve(p: String): Option[(City, String)] = {
-      def segment(path: String) = path.stripPrefix("/").takeWhile(ch => ch != '/' && ch != '?')
-      def within(country: models.Country, path: String): Option[(City, String)] = {
-        val slug = segment(path)
-        country.bySlug.get(CitySlug(slug)).map { c =>
-          val prefix = "/" + slug
-          (c, if (path == prefix) "/" else path.stripPrefix(prefix))
-        }
-      }
-      val first = segment(p)
-      models.Country.byCode(first).filter(_ => p.startsWith(s"/$first/")).flatMap(c => within(c, p.stripPrefix(s"/$first")))
-        .orElse(models.Country.all.view.flatMap(within(_, p)).headOption)
-    }
-
     // The page a `/{city}/…` sub-path renders, or None — so that an in-city path
     // this table does not know is a 404, not a `MatchError` the server reports
     // as a 500. That is how a mobile contract test asking for an API route this
@@ -221,14 +183,10 @@ object FixtureServerMain {
       case s if s.startsWith("/movie/")                 => Some(filmPageFor(c, s.stripPrefix("/movie/")))
       case _                                            => None
     }
+  }
 
-    val routes: PartialFunction[String, String] = Function.unlift { p =>
-      // Bare `/` → the city-selection landing (hard-cut: not a repertoire page);
-      // everything else under `/{city}/…`. Each route tolerates a `?…` suffix.
-      landingPages.get(p.takeWhile(_ != '?'))
-        .orElse(resolve(p).flatMap { case (c, sub) => pageFor(c, sub) })
-    }
-
+  /** The three JSON endpoints and the two fragment endpoints, answered by the production controllers over the same read model. */
+  private final class Api(wiring: FixtureTestWiring, pickerApi: controllers.PickerController, clientSupportApi: controllers.ClientSupportController) {
     // The three JSON endpoints the mobile apps consume — the Android `KinowoApi`
     // and iOS `RepertoireStore` / `DetailsStore` / cinema filter all decode these.
     // Answered by the production `MovieApiController` actions themselves, over the
@@ -264,9 +222,60 @@ object FixtureServerMain {
           TestHttpServer.respondWith(exchange, action(request))
       }
     }
+  }
 
-    val server = new TestHttpServer(routes, dynamicRoute = apiRoute)
+  def main(args: Array[String]): Unit = {
+    val portFile = args.headOption.map(Paths.get(_)).getOrElse {
+      System.err.println("usage: FixtureServerMain <port-file>")
+      sys.exit(1)
+    }
 
+    System.err.println("[FixtureServerMain] booting FixtureTestWiring(\"08-06-2026\")…")
+    val wiring = new FixtureTestWiring("08-06-2026")
+    // Load the checked-in read-model snapshot (≈instant) instead of recomputing
+    // the ~110s corpus pipeline — see ReadModelSnapshot. Falls back to the full
+    // boot if the snapshot is missing.
+    wiring.bootFromSnapshotOrPipeline()
+
+    // The read transform is the web app's, built from the read model the worker
+    // projected (the seam the two apps share in production).
+    val pages = new Pages(wiring, new controllers.MovieControllerService(wiring.webReadModel, wiring.clock))
+    // The city-selection screens, from `landings()` so this route table and
+    // `FixtureServerLandingSpec` read the same strings.
+    //
+    // Production serves TWO screens at `/` — a country picker when the request
+    // Host is the bare showtimes.cc apex, the city picker otherwise (see
+    // LandingController) — and this harness only ever renders the second,
+    // because its routes are keyed on the path alone and have no request to read
+    // a Host off. The apex branch is covered where the decision actually lives,
+    // in controllers.LandingApexSpec.
+    //
+    // The per-country paths beside it are fixture-only, like `/{city}/movie-many`,
+    // and all three exist because they differ in exactly the places a browser
+    // spec is for: the US nests ONE level, 461 metros under 55 states, with seven
+    // states that are a place at once; Germany nests one, 158 regions under 16
+    // Bundesländer, and is the only roster whose names carry umlauts; the UK
+    // nests TWO, its places under a county under a nation — the only one with a
+    // heading inside a heading.
+    val pickerFragments = controllers.PickerFragments.rendered()
+    val landingPages: Map[String, String] = landings(pickerFragments)
+    // The other countries' picker panes those landings fetch once they are up.
+    val pickerApi = new controllers.PickerController(play.api.test.Helpers.stubControllerComponents(), pickerFragments)
+    // The country-agnostic update-gate rule the iOS LocalServer suite decodes.
+    val clientSupportApi = new controllers.ClientSupportController(play.api.test.Helpers.stubControllerComponents())
+
+
+    val routes: PartialFunction[String, String] = Function.unlift { p =>
+      // Bare `/` → the city-selection landing (hard-cut: not a repertoire page);
+      // everything else under `/{city}/…`. Each route tolerates a `?…` suffix.
+      landingPages.get(p.takeWhile(_ != '?'))
+        .orElse(resolve(p).flatMap { case (c, sub) => pages.pageFor(c, sub) })
+    }
+
+    serve(new TestHttpServer(routes, dynamicRoute = new Api(wiring, pickerApi, clientSupportApi).apiRoute), portFile)
+  }
+
+  private def serve(server: TestHttpServer, portFile: java.nio.file.Path): Unit = {
     Files.write(portFile, server.port.toString.getBytes(StandardCharsets.UTF_8))
     System.err.println(s"[FixtureServerMain] listening on ${server.baseUrl} — wrote port $portFile")
 

@@ -58,144 +58,26 @@ object MeasureStartup {
   private def fmt(label: String, nanos: Long): Unit =
     println(f"  ${label}%-50s ${ms(nanos)}")
 
+  /** `body` and the nanoseconds it took. */
+  private def timed[A](body: => A): (A, Long) = {
+    val stopwatch = tools.Stopwatch.start()
+    val result    = body
+    (result, stopwatch.elapsed.toNanos)
+  }
+
   def main(args: Array[String]): Unit = {
     val mongo  = ToolMongoAddress.orExit(_root_.settings.ProcessConfiguration.resolve())
     val dbName = mongo.database.value
 
     println(s"\nMeasureStartup → $dbName\n")
 
-    val t0     = System.nanoTime()
-    val client = MongoClient(mongo.uri.value)
+    val (client, constructNanos) = timed(MongoClient(mongo.uri.value))
     try {
       val db: MongoDatabase = client.getDatabase(dbName).withCodecRegistry(MovieCodecs.registry)
-      val t1 = System.nanoTime()
-      fmt("1. MongoClient construction (no I/O)", t1 - t0)
-
-      // Phase 2: First round-trip — countDocuments.
-      val movies: MongoCollection[StoredMovieDto] = db.getCollection[StoredMovieDto]("movies")
-      val count = Await.result(movies.countDocuments().toFuture(), 30.seconds)
-      val t2 = System.nanoTime()
-      fmt(s"2. countDocuments() — first RTT, $count documents", t2 - t1)
-
-      // Phase 3: find().toFuture() wall time.
-      val rows: Seq[StoredMovieDto] = Await.result(movies.find().toFuture(), 60.seconds)
-      val t3 = System.nanoTime()
-      fmt(s"3. find().toFuture() — full cursor drain (${rows.size} documents)", t3 - t2)
-
-      // Phase 4: Per-document timing via streaming Observable.
-      val cursorOpen = tools.Stopwatch.start()
-      val timings    = collection.mutable.ArrayBuffer.empty[Long]
-      val streamDone = Promise[Unit]()
-      movies.find().subscribe(
-        (_: StoredMovieDto) => timings += cursorOpen.elapsed.toNanos,
-        (exception: Throwable)     => { System.err.println(s"   stream error: ${exception.getMessage}"); streamDone.tryFailure(exception) },
-        ()                  => streamDone.trySuccess(())
-      )
-      Await.result(streamDone.future, 60.seconds)
-      val t4     = System.nanoTime()
-      val first  = timings.head
-      val median = timings.sorted.apply(timings.size / 2)
-      val last   = timings.last
-      fmt(s"4. streamed find() — first document arrives at",   first)
-      fmt(s"   streamed find() — median document arrives at",  median)
-      fmt(s"   streamed find() — last document arrives at",    last)
-      fmt(s"   streamed find() — total wall time",        t4 - t3)
-
-      // Phase 5: StoredMovieDto → StoredMovieRecord conversion.
-      val converted: Seq[StoredMovieRecord] = rows.map(StoredMovieDto.toDomain(_, titleNormalizer))
-      val t5 = System.nanoTime()
-      fmt(s"5. StoredMovieDto.toDomain × ${rows.size}", t5 - t4)
-
-      // Phase 6: Caffeine populate. String key matches Caffeine's HashMap-
-      // based put cost; the real CacheKey is a private case class in
-      // services.movies and isn't worth exposing just for the probe.
-      // Allocations dominate either way.
-      val cache = Caffeine.newBuilder().build[String, MovieRecord]()
-      converted.foreach(r => cache.put(r.title + " " + r.year.getOrElse(""), r.record))
-      val t6 = System.nanoTime()
-      fmt(s"6. Caffeine populate × ${converted.size}", t6 - t5)
-
-      // Phase 7: payload-size + raw-document baseline. The collStats.size value
-      // tells us total bytes on disk; a `find()` returning untyped `Document`
-      // (no BSON-macro decode into the typed DTO) isolates raw transfer +
-      // light decode from the codec-heavy phase 3 number. Together they
-      // explain whether wall time is network-bound or decode-bound.
-      val stats = Await.result(
-        db.runCommand(Document.parse(s"""{"collStats":"movies"}""")).toFuture(),
-        10.seconds
-      )
-      def numberField(name: String): Long = stats.get(name) match {
-        case Some(v: org.bson.BsonInt32)  => v.getValue.toLong
-        case Some(v: org.bson.BsonInt64)  => v.getValue
-        case Some(v: org.bson.BsonDouble) => v.getValue.toLong
-        case _                            => 0L
-      }
-      val sizeBytes    = numberField("size")
-      val storageBytes = numberField("storageSize")
-      println()
-      println(f"  movies collStats: size=${sizeBytes / 1024.0 / 1024.0}%.1f MB  storage=${storageBytes / 1024.0 / 1024.0}%.1f MB  avgDocument=${sizeBytes.toDouble / count / 1024.0}%.1f KB")
-
-      val rawColl   = db.getCollection("movies")
-      val tRawStart = System.nanoTime()
-      val rawRows   = Await.result(rawColl.find().toFuture(), 60.seconds)
-      val tRawEnd   = System.nanoTime()
-      fmt(s"   raw Document find() — no DTO codec, ${rawRows.size} documents", tRawEnd - tRawStart)
-
-      // Phase 8: parallel _id-range cursors. If the bottleneck is per-cursor
-      // server-side latency (Atlas serializing a single response), splitting
-      // the query into N concurrent ranged finds and joining the results
-      // should cut wall time by ~N. If the bottleneck is cluster-level
-      // throughput, N parallel queries take roughly the same wall time as
-      // one.
-      def parallelProbe(n: Int): Long = {
-        val ids: List[String] = rawRows.iterator
-          .flatMap(_.get[org.mongodb.scala.bson.BsonString]("_id"))
-          .map(_.getValue)
-          .toList.sorted
-        val chunks = ids.grouped(math.ceil(ids.size.toDouble / n).toInt).toList
-        val rangedColl = db.getCollection[StoredMovieDto]("movies")
-        val tStart = tools.Stopwatch.start()
-        import scala.concurrent.ExecutionContext.Implicits.global
-        val futures: List[scala.concurrent.Future[Seq[StoredMovieDto]]] = chunks.map { chunk =>
-          val first = chunk.head
-          val last  = chunk.last
-          rangedColl.find(
-            org.mongodb.scala.model.Filters.and(
-              org.mongodb.scala.model.Filters.gte("_id", first),
-              org.mongodb.scala.model.Filters.lte("_id", last)
-            )
-          ).toFuture()
-        }
-        val combined: scala.concurrent.Future[List[Seq[StoredMovieDto]]] = scala.concurrent.Future.sequence(futures)
-        val rs: List[Seq[StoredMovieDto]] = Await.result(combined, 60.seconds)
-        val total = rs.map(_.size).sum
-        val elapsed = tStart.elapsed.toNanos
-        println(f"  ${"7. parallel find() × " + n + s" — $total documents"}%-50s ${ms(elapsed)}")
-        elapsed
-      }
-      // Phase 8: discovery cost — how long does it take to fetch JUST the
-      // `_id` list? If this is fast, a real implementation can do
-      // "discover + N parallel ranged finds" in one extra round-trip.
-      val tDiscStart = System.nanoTime()
-      val idsOnly = Await.result(
-        rawColl.find().projection(org.mongodb.scala.model.Projections.include("_id")).toFuture(),
-        60.seconds
-      )
-      val tDiscEnd = System.nanoTime()
-      fmt(s"8. _id-only projection find() — ${idsOnly.size} documents", tDiscEnd - tDiscStart)
-
-      parallelProbe(2)
-      parallelProbe(4)
-      parallelProbe(8)
-
-      println()
-      fmt("TOTAL boot hydrate path", t6 - t0)
-
-      println()
-      println(f"   per-row find().toFuture():   ${(t3 - t2).toDouble / rows.size / 1e6}%6.3f ms")
-      println(f"   per-row stream + decode:      ${(t4 - t3).toDouble / rows.size / 1e6}%6.3f ms")
-      println(f"   per-row toDomain mapping:     ${(t5 - t4).toDouble / rows.size / 1e6}%6.3f ms")
-      println(f"   per-row Caffeine populate:    ${(t6 - t5).toDouble / rows.size / 1e6}%6.3f ms")
+      fmt("1. MongoClient construction (no I/O)", constructNanos)
+      val count   = hydratePath(db, constructNanos)
+      val rawRows = rawBaseline(db, count)
+      discoveryAndParallelProbes(db, rawRows)
     } catch {
       case NonFatal(exception) =>
         System.err.println(s"MeasureStartup aborted: ${exception.getClass.getSimpleName}: ${Option(exception.getMessage).getOrElse("")}")
@@ -203,5 +85,121 @@ object MeasureStartup {
     } finally {
       client.close()
     }
+  }
+
+  /** Phases 2-6, the boot hydrate path: the first round trip, the cursor drain, the streamed find, the DTO conversion, the cache populate. */
+  private def hydratePath(db: MongoDatabase, constructNanos: Long): Long = {
+    val movies: MongoCollection[StoredMovieDto] = db.getCollection[StoredMovieDto]("movies")
+    val (count, rttNanos) = timed(Await.result(movies.countDocuments().toFuture(), 30.seconds))
+    fmt(s"2. countDocuments() — first RTT, $count documents", rttNanos)
+    val (rows, drainNanos) = timed(Await.result(movies.find().toFuture(), 60.seconds))
+    fmt(s"3. find().toFuture() — full cursor drain (${rows.size} documents)", drainNanos)
+    val streamNanos = streamedFind(movies)
+    val (converted, convertNanos) = timed(rows.map(StoredMovieDto.toDomain(_, titleNormalizer)))
+    fmt(s"5. StoredMovieDto.toDomain × ${rows.size}", convertNanos)
+    val populateNanos = caffeinePopulate(converted)
+    println()
+    fmt("TOTAL boot hydrate path", constructNanos + rttNanos + drainNanos + streamNanos + convertNanos + populateNanos)
+
+    println()
+    println(f"   per-row find().toFuture():   ${drainNanos.toDouble / rows.size / 1e6}%6.3f ms")
+    println(f"   per-row stream + decode:      ${streamNanos.toDouble / rows.size / 1e6}%6.3f ms")
+    println(f"   per-row toDomain mapping:     ${convertNanos.toDouble / rows.size / 1e6}%6.3f ms")
+    println(f"   per-row Caffeine populate:    ${populateNanos.toDouble / rows.size / 1e6}%6.3f ms")
+    count
+  }
+
+  /** Phase 4: per-document timing via a streaming Observable; the stream's total wall time. */
+  private def streamedFind(movies: MongoCollection[StoredMovieDto]): Long = {
+    val cursorOpen = tools.Stopwatch.start()
+    val timings    = collection.mutable.ArrayBuffer.empty[Long]
+    val streamDone = Promise[Unit]()
+    val (_, total) = timed {
+      movies.find().subscribe(
+        (_: StoredMovieDto) => timings += cursorOpen.elapsed.toNanos,
+        (exception: Throwable)     => { System.err.println(s"   stream error: ${exception.getMessage}"); streamDone.tryFailure(exception) },
+        ()                  => streamDone.trySuccess(())
+      )
+      Await.result(streamDone.future, 60.seconds)
+    }
+    fmt(s"4. streamed find() — first document arrives at",   timings.head)
+    fmt(s"   streamed find() — median document arrives at",  timings.sorted.apply(timings.size / 2))
+    fmt(s"   streamed find() — last document arrives at",    timings.last)
+    fmt(s"   streamed find() — total wall time",        total)
+    total
+  }
+
+  /** Phase 6: Caffeine populate. String key matches Caffeine's HashMap-based put cost; the real CacheKey is a private case class in
+   *  services.movies and isn't worth exposing just for the probe. Allocations dominate either way. */
+  private def caffeinePopulate(converted: Seq[StoredMovieRecord]): Long = {
+    val cache = Caffeine.newBuilder().build[String, MovieRecord]()
+    val (_, nanos) = timed(converted.foreach(r => cache.put(r.title + " " + r.year.getOrElse(""), r.record)))
+    fmt(s"6. Caffeine populate × ${converted.size}", nanos)
+    nanos
+  }
+
+  /** Phase 7: payload-size + raw-document baseline. The collStats.size value tells us total bytes on disk; a `find()` returning untyped
+   *  `Document` (no BSON-macro decode into the typed DTO) isolates raw transfer + light decode from the codec-heavy phase 3 number.
+   *  Together they explain whether wall time is network-bound or decode-bound. Returns the raw rows. */
+  private def rawBaseline(db: MongoDatabase, count: Long): Seq[org.mongodb.scala.Document] = {
+    val stats = Await.result(
+      db.runCommand(Document.parse(s"""{"collStats":"movies"}""")).toFuture(),
+      10.seconds
+    )
+    def numberField(name: String): Long = stats.get(name) match {
+      case Some(v: org.bson.BsonInt32)  => v.getValue.toLong
+      case Some(v: org.bson.BsonInt64)  => v.getValue
+      case Some(v: org.bson.BsonDouble) => v.getValue.toLong
+      case _                            => 0L
+    }
+    val sizeBytes    = numberField("size")
+    val storageBytes = numberField("storageSize")
+    println()
+    println(f"  movies collStats: size=${sizeBytes / 1024.0 / 1024.0}%.1f MB  storage=${storageBytes / 1024.0 / 1024.0}%.1f MB  avgDocument=${sizeBytes.toDouble / count / 1024.0}%.1f KB")
+
+    val rawColl = db.getCollection("movies")
+    val (rawRows, rawNanos) = timed(Await.result(rawColl.find().toFuture(), 60.seconds))
+    fmt(s"   raw Document find() — no DTO codec, ${rawRows.size} documents", rawNanos)
+    rawRows
+  }
+
+  /** Phase 8: the `_id`-only discovery find, then parallel `_id`-range cursors. If the bottleneck is per-cursor server-side latency
+   *  (Atlas serializing a single response), N concurrent ranged finds should cut wall time by ~N; if it is cluster-level throughput,
+   *  they take roughly the same wall time as one. Discovery fast means "discover + N ranged finds" costs one extra round trip. */
+  private def discoveryAndParallelProbes(db: MongoDatabase, rawRows: Seq[org.mongodb.scala.Document]): Unit = {
+    val rawColl = db.getCollection("movies")
+    val (idsOnly, discoveryNanos) = timed(Await.result(
+      rawColl.find().projection(org.mongodb.scala.model.Projections.include("_id")).toFuture(),
+      60.seconds
+    ))
+    fmt(s"8. _id-only projection find() — ${idsOnly.size} documents", discoveryNanos)
+    Seq(2, 4, 8).foreach(parallelProbe(db, rawRows, _))
+  }
+
+  private def parallelProbe(db: MongoDatabase, rawRows: Seq[org.mongodb.scala.Document], n: Int): Long = {
+    val ids: List[String] = rawRows.iterator
+      .flatMap(_.get[org.mongodb.scala.bson.BsonString]("_id"))
+      .map(_.getValue)
+      .toList.sorted
+    val chunks = ids.grouped(math.ceil(ids.size.toDouble / n).toInt).toList
+    val rangedColl = db.getCollection[StoredMovieDto]("movies")
+    val tStart = tools.Stopwatch.start()
+    import scala.concurrent.ExecutionContext.Implicits.global
+    val futures: List[scala.concurrent.Future[Seq[StoredMovieDto]]] = chunks.map { chunk =>
+      val first = chunk.head
+      val last  = chunk.last
+      rangedColl.find(
+        org.mongodb.scala.model.Filters.and(
+          org.mongodb.scala.model.Filters.gte("_id", first),
+          org.mongodb.scala.model.Filters.lte("_id", last)
+        )
+      ).toFuture()
+    }
+    val combined: scala.concurrent.Future[List[Seq[StoredMovieDto]]] = scala.concurrent.Future.sequence(futures)
+    val rs: List[Seq[StoredMovieDto]] = Await.result(combined, 60.seconds)
+    val total = rs.map(_.size).sum
+    val elapsed = tStart.elapsed.toNanos
+    println(f"  ${"7. parallel find() × " + n + s" — $total documents"}%-50s ${ms(elapsed)}")
+    elapsed
   }
 }
