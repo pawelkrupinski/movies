@@ -266,17 +266,6 @@ def said_errors(files: tool_files.Files, logs: str) -> None:
         files.append_text(os.path.join(logs, f"{name}.log"), "")
 
 
-def shown_into(top: str, spec: str, target: str, env: Mapping[str, str]) -> bool:
-    """`git show <spec>` written to `target` (its directory made); whether git could."""
-    os.makedirs(os.path.dirname(target), exist_ok=True)
-    with open(target, "wb") as f:
-        return subprocess.run(["git", "-C", top, "show", spec], stdout=f, env=dict(env)).returncode == 0
-
-
-def make_executable(path: str) -> None:
-    os.chmod(path, os.stat(path).st_mode | 0o111)
-
-
 def work_directory(files: tool_files.Files, base: str) -> str:
     """A new directory for one local proof under `base`; Died when it cannot be made."""
     try:
@@ -372,7 +361,7 @@ class Proof:
 
     def start_ci(self, ci_sbt: str, commit: str, name: str, logs: str) -> "subprocess.Popen[bytes]":
         sys.stdout.flush()
-        with open(os.path.join(logs, f"{name}.err"), "wb") as err:
+        with self.files.writer(os.path.join(logs, f"{name}.err")) as err:
             return subprocess.Popen([ci_sbt, "--commit", commit, "--log", os.path.join(logs, f"{name}.log"), "--",
                                      self.sbt_command], cwd=self.top, env=dict(self.env), stderr=err)
 
@@ -390,14 +379,16 @@ class Proof:
 
     def copy_test_files(self, before: str, after: str) -> None:
         for path in self.test_paths:
-            self.copy_test_file(path, os.path.join(before, path), os.access(os.path.join(after, path), os.X_OK))
+            self.copy_test_file(path, os.path.join(after, path), os.path.join(before, path))
 
-    def copy_test_file(self, path: str, target: str, executable: bool) -> None:
-        """The commit's `path` written to `target` (executable when it is at the commit)."""
-        if not shown_into(self.top, f"{self.sha}:{path}", target, self.env):
-            raise Died(f"cannot copy {path}")
-        if executable:
-            make_executable(target)
+    def copy_test_file(self, path: str, source: str, target: str) -> None:
+        """The commit's `path`, as the AFTER worktree holds it (its mode too: executable when it is at the commit), laid
+        onto the BEFORE worktree at `target`."""
+        try:
+            self.files.make_directories(os.path.dirname(target))
+            self.files.copy_entry(source, target)
+        except OSError:
+            raise Died(f"cannot copy {path}") from None
 
     def locally(self) -> int:
         base = self.env.get("KINOWO_FAIL_BEFORE_DIR") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-fail-before")

@@ -31,7 +31,6 @@ scripts/ci/gh-optional.sh, unpack-fixture-archive.sh, convergence-fill.sh fills,
 from __future__ import annotations
 
 import os
-import shutil
 import sys
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional
@@ -148,7 +147,7 @@ def replace_tree(files: Files, staged: str, fixtures: str, tree: str) -> None:
         if files.is_dir(source) and not files.is_link(source):
             files.copy_tree(source, target)
         else:
-            shutil.copy2(source, target, follow_symlinks=False)
+            files.copy_entry(source, target)
 
 
 def count_files(files: Files, directory: str) -> int:

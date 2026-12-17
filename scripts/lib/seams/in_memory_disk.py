@@ -2,8 +2,22 @@
 a dict of files and a set of directories, a write stamped by the injected clock."""
 from __future__ import annotations
 
+import io
 import os
-from typing import Callable, Dict, Iterator, List, Optional, Set
+from typing import BinaryIO, Callable, Dict, Iterator, List, Optional, Set
+
+
+class MemoryWriter(io.BytesIO):
+    """What an in-memory file's writer holds: the bytes land in the disk when it is closed."""
+
+    def __init__(self, disk: "InMemoryDisk", path: str) -> None:
+        super().__init__()
+        self.disk, self.path = disk, path
+
+    def close(self) -> None:
+        if not self.closed:
+            self.disk.write(self.path, self.getvalue())
+        super().close()
 
 
 class InMemoryDisk:
@@ -32,6 +46,10 @@ class InMemoryDisk:
             raise IsADirectoryError(path)
         self.files[path] = bytes(data)
         self.stamps[path] = self.now()
+
+    def writer(self, path: str) -> BinaryIO:
+        self.write(path, b"")
+        return MemoryWriter(self, path)
 
     def append(self, path: str, data: bytes) -> None:
         self.write(path, self.files.get(path, b"") + data)
@@ -119,6 +137,12 @@ class InMemoryDisk:
         for path in [p for p in self.files if p.startswith(below)]:
             copy = os.path.join(target, path[len(below):])
             self.files[copy], self.stamps[copy] = self.files[path], self.stamps[path]
+
+    def copy_entry(self, source: str, target: str) -> None:
+        self.write(target, self.read(source))
+        self.stamps[target] = self.stamps[source]
+        if source in self.links:
+            self.links.add(target)
 
     def link(self, source: str, target: str) -> None:
         self.write(target, self.read(source))

@@ -229,6 +229,25 @@ class Contract:
             with self.assertRaises(FileNotFoundError):
                 self.f.copy_tree("none", "dst/none")
 
+        def test_an_entry_is_copied_with_its_time_beside_what_is_there_and_the_source_stays(self) -> None:
+            self.f.write_text("a/x.txt", "new")
+            self.f.write_text("b/x.txt", "old")
+            self.f.make_directories("c")
+            self.age("a/x.txt", 7.0)
+            self.f.copy_entry("a/x.txt", "b/x.txt")
+            self.f.copy_entry("a/x.txt", "c/y.txt")
+            self.assertEqual(("new", "new", "new", 7.0), (self.f.read_text("b/x.txt"), self.f.read_text("c/y.txt"),
+                                                         self.f.read_text("a/x.txt"), self.f.mtime("c/y.txt")))
+            with self.assertRaises(FileNotFoundError):
+                self.f.copy_entry("none.txt", "c/z.txt")
+
+        def test_a_writer_makes_the_file_empty_with_its_directories_and_holds_what_is_written_once_closed(self) -> None:
+            self.f.write_text("out/log.bin", "old")
+            with self.f.writer("out/log.bin") as sink, self.f.writer("deep/er/new.bin") as other:
+                sink.write(b"\x00a")
+                other.write(b"b")
+            self.assertEqual((b"\x00a", b"b"), (self.f.read_bytes("out/log.bin"), self.f.read_bytes("deep/er/new.bin")))
+
         def test_a_move_takes_a_file_or_a_directory_whole_and_the_source_is_gone(self) -> None:
             self.f.write_text("src/a.txt", "a")
             self.f.write_text("dir/deep/b.txt", "b")
@@ -295,6 +314,12 @@ class LocalDiskContractTest(Contract.FilesContract):
         os.symlink(self.f.path("real"), self.f.path("dir-link"))
         self.assertEqual([True, True, False], [self.f.is_link(p) for p in ("file-link", "dir-link", "real")])
         self.assertEqual([self.f.path("file-link"), self.f.path("real/x.txt")], self.f.under("."))
+
+    def test_a_copied_entry_that_is_a_link_stays_a_link(self) -> None:
+        self.f.write_text("real/x.txt", "x")
+        os.symlink(self.f.path("real/x.txt"), self.f.path("file-link"))
+        self.f.copy_entry("file-link", "copy-link")
+        self.assertEqual((True, self.f.path("real/x.txt")), (self.f.is_link("copy-link"), os.readlink(self.f.path("copy-link"))))
 
     def test_a_scratch_directory_is_named_by_its_real_path_even_under_a_linked_temporary_directory(self) -> None:
         os.symlink(self.directory, os.path.join(self.directory, "tmp-link"))

@@ -37,7 +37,7 @@ import os
 import shutil
 import tempfile
 from types import TracebackType
-from typing import Callable, Iterator, List, Optional, Protocol
+from typing import BinaryIO, Callable, Iterator, List, Optional, Protocol
 
 import atomic
 from seams.in_memory_disk import InMemoryDisk
@@ -50,6 +50,8 @@ class Disk(Protocol):
 
     def lines(self, path: str, errors: str) -> Iterator[str]: ...          # the text a line at a time, never all held (a log); FileNotFoundError at the first line
     def write(self, path: str, data: bytes) -> None: ...
+
+    def writer(self, path: str) -> BinaryIO: ...                           # the file made empty, kept open for writing until closed (a process's output); its directory exists
 
     def append(self, path: str, data: bytes) -> None: ...                  # to the end; the file made when absent
 
@@ -80,6 +82,8 @@ class Disk(Protocol):
     def move(self, source: str, target: str) -> None: ...                  # as `mv`: a rename, a copy then removal across devices; OSError
     def copy_tree(self, source: str, target: str) -> None: ...             # whole, into `target` (merged), mtimes and links kept
 
+    def copy_entry(self, source: str, target: str) -> None: ...            # one file as `cp -a`: modification time kept, a symbolic link copied as a link; FileNotFoundError
+
     def link(self, source: str, target: str) -> None: ...                  # `ln -f`: target made to hold source (a hard link, else a copy), FileNotFoundError
     def make_scratch(self, prefix: str) -> str: ...                        # a new empty directory, its absolute path
 
@@ -104,6 +108,9 @@ class LocalDisk:
     def write(self, path: str, data: bytes) -> None:
         with open(path, "wb") as f:
             f.write(data)
+
+    def writer(self, path: str) -> BinaryIO:
+        return open(path, "wb")
 
     def append(self, path: str, data: bytes) -> None:
         with open(path, "ab") as f:
@@ -154,6 +161,9 @@ class LocalDisk:
 
     def copy_tree(self, source: str, target: str) -> None:
         shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
+
+    def copy_entry(self, source: str, target: str) -> None:
+        shutil.copy2(source, target, follow_symlinks=False)
 
     def link(self, source: str, target: str) -> None:
         """A hard link (no second copy of a large archive); a copy where the two are on different devices."""
@@ -248,6 +258,10 @@ class Files:
     def is_link(self, path: str) -> bool:
         return self.disk.is_link(self.path(path))
 
+    def copy_entry(self, source: str, target: str) -> None:
+        """One file or link copied beside what is there, as `cp -a` does, so a staged tree is merged entry by entry."""
+        self.disk.copy_entry(self.path(source), self.path(target))
+
     def move(self, source: str, target: str) -> None:
         """`mv source target`: renamed, or copied and removed where the two are on different devices."""
         self.disk.move(self.path(source), self.path(target))
@@ -291,6 +305,13 @@ class Files:
         full = self.path(path)
         self.disk.make_directories(os.path.dirname(full))
         self.disk.write(full, text.encode("utf-8"))
+
+    def writer(self, path: str) -> BinaryIO:
+        """The file made empty (its directories made) and held open for writing: where a process's output goes, closed by
+        the caller. In memory the bytes land when it is closed."""
+        full = self.path(path)
+        self.disk.make_directories(os.path.dirname(full))
+        return self.disk.writer(full)
 
     def append_text(self, path: str, text: str) -> None:
         """`text` at the end of the file (made, with its directories, when there is none): a log line, a step output."""

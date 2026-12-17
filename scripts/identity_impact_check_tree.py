@@ -97,13 +97,9 @@ class Checkout:
         return Selection(why, chosen, every, self.countries(base, head, changed))
 
     def countries(self, base: str, head: Optional[str], changed: List[str]) -> List[str]:
-        cwd = os.getcwd()
-        try:
-            os.chdir(self.tree)  # identity_impact reads the working tree's files (a head of None) relative to it
-            repo = tool_git.SubprocessGitRepo(tool_git.Git(self.runner, self.env, self.tree))
-            return COUNTRIES_OF(base, head, changed, self.tree, repo, Files.here())  # made after the chdir: its base is the tree
-        finally:
-            os.chdir(cwd)
+        repo = tool_git.SubprocessGitRepo(tool_git.Git(self.runner, self.env, self.tree))
+        # identity_impact reads the working tree's files (a head of None) relative to the tree: its Files' base is it
+        return COUNTRIES_OF(base, head, changed, self.tree, repo, Files(self.files.disk, self.tree))
 
     def area(self, every: Classes) -> Classes:
         out: Classes = {}

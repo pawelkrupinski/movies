@@ -53,12 +53,11 @@ suggestion/l/Lalka.json beside lalka.json), and a case-insensitive APFS keeps on
 left 568 searches unanswered that CI answers, and took one listing to another film (2026-10-21)."""
 from __future__ import annotations
 
-import fcntl
 import os
 import sys
 from contextlib import suppress
 from dataclasses import dataclass, field
-from typing import IO, Dict, List, Mapping, Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -67,6 +66,7 @@ from cli import tool_countries  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from seams.tool_locks import FileLock  # noqa: E402
 from processes import tool_python  # noqa: E402
 from identity_measure_local_decisions import (  # noqa: E402
     TOOL, Failed, Kept, cache_of, chosen_recording, countries_in, first_exception, kept_moves, landing,
@@ -158,7 +158,7 @@ def install(files: Files, move: Kept, staging: str, whole: str) -> None:
 class Resolver:
     def __init__(self, m: Measure) -> None:
         self.m = m
-        self.held: Optional[IO[str]] = None
+        self.held: Optional[FileLock] = None
         self.held_path = ""
         self.staging = ""
 
@@ -174,19 +174,15 @@ class Resolver:
         deadline = machine.monotonic() + bound
         name = os.path.basename(path)[:-len(".flock")]
         waited = False
-        while (f := try_lock(path)) is None:
+        while not (lock := FileLock(path)).take(os.getpid()):
             announce(waiting(name, read(self.m.files, path), machine.monotonic(), deadline, waited, bound))
             waited = True
             machine.sleep(poll)
-        f.truncate(0)
-        f.write(f"{os.getpid()}\n")
-        f.flush()
-        self.held, self.held_path = f, path
+        self.held, self.held_path = lock, path
 
     def unlock(self) -> None:
         if self.held is not None:
-            self.held.truncate(0)
-            self.held.close()
+            self.held.give()
             self.held, self.held_path = None, ""
 
     def commands(self, sha: str) -> List[str]:
@@ -286,17 +282,6 @@ class Resolver:
 def announce(message: str) -> None:
     if message:
         say(message)
-
-
-def try_lock(path: str) -> Optional[IO[str]]:
-    """The file with this process holding its kernel lock, or None when another holds it."""
-    f = open(path, "a")
-    try:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return f
-    except OSError:
-        f.close()
-        return None
 
 
 def read(files: Files, path: str) -> str:
