@@ -275,24 +275,8 @@ object IdentityUnifiedStrategies {
     CommandLine.Value("report", "md", "where the report is written, beside stdout"),
     CommandLine.Value("review", "tsv", "where the unlabelled changes for review go", default = Some(ReviewFile.toString)))
 
-  def main(args: Array[String]): Unit = {
-    val arguments = commandLine.parseOrExit(args)
-    val training = arguments.requiredPath("training")
-    val rows     = read(training)
-    val clusters = rows.groupBy(_.cluster).toSeq.sortBy(_._1).map { case (id, rs) => Cluster(id, rs.sortBy(_.film)) }
-    val (greedyTakes, accepted, rejected, _) = greedy(clusters)
-    val stable = stableSteps(clusters)
-    val stableTakes = applyAll(stable, clusters)
-    val greedyReview = changes(clusters, stableTakes, "stable greedy").filter(_.unlabelled)
-    val scorers  = Seq(LikelihoodRatios, WeightedVote, Stacking, Priority, Trees)
-    val gatedTakes = scorers.map(s => s -> gated(s, clusters))
-    val results = Seq(measure("1. today's cascade", clusters, Map.empty, "yes (rule lines)"),
-      measure("2. greedy forward selection (in sample)", clusters, greedyTakes, "yes (the accepted rules)"),
-      measure("2. greedy forward selection (held out)", clusters, greedyHeldOut(clusters), "yes (the accepted rules)"),
-      measure("2b. stable greedy (in sample)", clusters, applyAll(stable, clusters), "yes (the accepted rules)"),
-      measure("2b. stable greedy (held out)", clusters, stableHeldOut(clusters), "yes (the accepted rules)")) ++
-      gatedTakes.zipWithIndex.map { case ((s, t), i) => measure(s"${i + 3}. ${s.name} + precision cut", clusters, t, s.explainable) }
-
+  /** The strategies' table, per-country fills, and what greedy accepted, refused and got wrong held out. */
+  private def markdownReport(clusters: Seq[Cluster], results: Seq[Result], stable: Seq[Step], accepted: Seq[Round], rejected: Seq[Round]): String = {
     val b = new StringBuilder
     def line(s: String) = b ++= s ++= "\n"
     def wrongListings(takes: Takes, strategy: String): Unit = changes(clusters, takes, strategy).filter(_.gainedWrong > 0).foreach(c =>
@@ -314,7 +298,28 @@ object IdentityUnifiedStrategies {
     rejected.filter(_.why != "changes nothing").sortBy(r => (r.why, r.step.name)).foreach(r =>
       line(s"- ${r.step.name}: ${r.why}${if (r.unlabelled > 0) s"; ${r.unlabelled} unlabelled change(s)" else ""}"))
     line(s"\n(${rejected.count(_.why == "changes nothing")} (signal, role) pairs change nothing.)")
-    val report = b.toString
+    b.toString
+  }
+
+  def main(args: Array[String]): Unit = {
+    val arguments = commandLine.parseOrExit(args)
+    val training = arguments.requiredPath("training")
+    val rows     = read(training)
+    val clusters = rows.groupBy(_.cluster).toSeq.sortBy(_._1).map { case (id, rs) => Cluster(id, rs.sortBy(_.film)) }
+    val (greedyTakes, accepted, rejected, _) = greedy(clusters)
+    val stable = stableSteps(clusters)
+    val stableTakes = applyAll(stable, clusters)
+    val greedyReview = changes(clusters, stableTakes, "stable greedy").filter(_.unlabelled)
+    val scorers  = Seq(LikelihoodRatios, WeightedVote, Stacking, Priority, Trees)
+    val gatedTakes = scorers.map(s => s -> gated(s, clusters))
+    val results = Seq(measure("1. today's cascade", clusters, Map.empty, "yes (rule lines)"),
+      measure("2. greedy forward selection (in sample)", clusters, greedyTakes, "yes (the accepted rules)"),
+      measure("2. greedy forward selection (held out)", clusters, greedyHeldOut(clusters), "yes (the accepted rules)"),
+      measure("2b. stable greedy (in sample)", clusters, applyAll(stable, clusters), "yes (the accepted rules)"),
+      measure("2b. stable greedy (held out)", clusters, stableHeldOut(clusters), "yes (the accepted rules)")) ++
+      gatedTakes.zipWithIndex.map { case ((s, t), i) => measure(s"${i + 3}. ${s.name} + precision cut", clusters, t, s.explainable) }
+
+    val report = markdownReport(clusters, results, stable, accepted, rejected)
     // the stable rules, pinned for the agreement stage to apply
     val shipped = rulesOf(stable, results.find(_.name.startsWith("2b. stable greedy (in sample)")), results.find(_.name.startsWith("2b. stable greedy (held out)")),
       IdentityUnifiedFit.versionOf(training))

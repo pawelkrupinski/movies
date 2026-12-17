@@ -204,19 +204,25 @@ object IdentityResolveDump {
       "basis" -> JsString(d.basis.toString), "film" -> filmOf(d), "fallback" -> orNull(d.fallback)(f => JsString(f.id)),
       "agreement" -> JsString(d.explanation.lastOption.getOrElse(""))))
     Files.writeString(dir.resolve(s"agreed-${c.country.code}.jsonl"), lines.mkString("", "\n", "\n"))
-    println(s"[${c.label}] agreement: ${taken.decisions.count(_.basis == ResolverDecision.Basis.Agreed)} cluster(s) agreed, " +
-      s"${taken.decisions.count(_.basis == ResolverDecision.Basis.Poster)} taken by their poster, " +
-      s"${taken.decisions.count(_.basis == ResolverDecision.Basis.Broadcast)} by their broadcast day, " +
-      s"${taken.decisions.count(_.basis == ResolverDecision.Basis.Filled)} by a fill rule, " +
-      s"${taken.decisions.count(_.basis == ResolverDecision.Basis.Catalogue)} by their catalogue ids; " +
-      s"${taken.decisions.count(_.basis == ResolverDecision.Basis.Withdrawn)} model take(s) withdrawn, " +
-      s"${taken.decisions.count(_.basis == ResolverDecision.Basis.Corrected)} corrected after $rounds round(s); " +
-      s"${Question.families(stage.wanted).size} question(s), ${stage.wanted.count(_.isInstanceOf[Question.Poster])} poster(s) still open")
+    println(agreementSummary(c.label, taken, rounds, Question.families(stage.wanted).size, stage.wanted.count(_.isInstanceOf[Question.Poster])))
     // every listing's film after the stage — what a change compares against its base: a film switched, gained or lost
     Files.writeString(dir.resolve(s"final-${c.country.code}.jsonl"), listingLines(taken.decisions, byKey)((l, d) => Seq(
       "key" -> JsString(ListingKey.serialised(l.key)), "basis" -> JsString(d.basis.toString), "film" -> filmOf(d),
       "fallback" -> orNull(d.fallback)(f => JsString(s"${f.source}:${f.id}")))).sorted.mkString("", "\n", "\n"))
     catalogueReport(c, taken, byKey, catalogue, imdb => Try(tmdb.findByImdbId(imdb).map(_.id)).toOption.flatten, dir)
+  }
+
+  /** How many clusters each way of taking a film settled, and what the question rounds left open. */
+  private def agreementSummary(label: String, taken: Resolution, rounds: Int, questions: Int, postersOpen: Int): String = {
+    def count(basis: ResolverDecision.Basis) = taken.decisions.count(_.basis == basis)
+    s"[$label] agreement: ${count(ResolverDecision.Basis.Agreed)} cluster(s) agreed, " +
+      s"${count(ResolverDecision.Basis.Poster)} taken by their poster, " +
+      s"${count(ResolverDecision.Basis.Broadcast)} by their broadcast day, " +
+      s"${count(ResolverDecision.Basis.Filled)} by a fill rule, " +
+      s"${count(ResolverDecision.Basis.Catalogue)} by their catalogue ids; " +
+      s"${count(ResolverDecision.Basis.Withdrawn)} model take(s) withdrawn, " +
+      s"${count(ResolverDecision.Basis.Corrected)} corrected after $rounds round(s); " +
+      s"$questions question(s), $postersOpen poster(s) still open"
   }
 
   /** What every cluster's catalogue ids name — the matched ones too — beside the film it took: `catalogue-<cc>.jsonl`, one
