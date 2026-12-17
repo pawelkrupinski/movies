@@ -11,7 +11,11 @@ printf '\033[36m▸\033[0m backtest-alerts-replay\n'
 work="$(mktemp -d)"; work="$(cd "$work" && pwd -P)"
 trap 'rm -rf "$work"' EXIT
 repo="$work/repo"; fakebin="$work/bin"; mkdir -p "$fakebin" "$repo/infra/bin" "$repo/scripts"
-scratch_repo "$repo"
+copy_lib() {  # the scripts/lib modules the tools import (the Files and Http seams, the process machine, the port probe)
+  mkdir -p "$1/scripts/lib"
+  cp -R "$REPO_ROOT/scripts/lib/seams" "$REPO_ROOT/scripts/lib/processes" "$REPO_ROOT/scripts/lib/mongo" "$REPO_ROOT/scripts/lib/atomic.py" "$1/scripts/lib/"
+}
+scratch_repo "$repo"; copy_lib "$repo"
 cp "$REPO_ROOT/infra/bin/backtest-alerts-replay" "$repo/infra/bin/"
 cat > "$repo/infra/bin/backtest-alerts" <<'STUB'
 #!/usr/bin/env bash
@@ -75,7 +79,7 @@ if [ -n "$nix_bin" ]; then
   local_repo="$work/local"; mkdir -p "$local_repo/infra/bin" "$local_repo/infra/test" "$local_repo/infra/nix/files/monitoring/rules"
   scratch_repo "$local_repo"
   mkdir -p "$local_repo/scripts/lib"; : > "$local_repo/scripts/.keep"
-  cp -R "$REPO_ROOT/scripts/lib/seams" "$REPO_ROOT/scripts/lib/atomic.py" "$local_repo/scripts/lib/"  # the seams the tools import
+  copy_lib "$local_repo"
   for tool in backtest-alerts backtest-alerts-local backtest-alerts-replay backtest_checks.py backtest_clock.py \
       backtest_local_binary.py backtest_local_binary_values.py backtest_local_sync.py backtest_local_values.py backtest_prometheus.py backtest_replay.py backtest_rules.py backtest_run.py backtest_series.py; do
     cp "$REPO_ROOT/infra/bin/$tool" "$local_repo/infra/bin/"
