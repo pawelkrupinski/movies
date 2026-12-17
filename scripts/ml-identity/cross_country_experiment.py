@@ -111,12 +111,11 @@ fired = collections.Counter()
 ambiguous = collections.Counter()
 
 
-def donors_of(l: X.Listing, director_only: bool, raw_only: bool = False) -> Dict[int, List[X.Listing]]:
-    found: Dict[int, List[X.Listing]] = {}
+def donors_of(l: X.Listing, director_only: bool, raw_only: bool = False) -> Dict[Optional[int], List[X.Listing]]:
+    found: Dict[Optional[int], List[X.Listing]] = {}
     for keys in ([title_key(l["r"])], [title_key(l["o"])] if l["o"] and not raw_only else []):
         for m in (m for k in keys for m in index.get(k, []) if eligible_donor(m, l, director_only)):
-            if m["f"] is not None:  # eligible_donor holds it
-                found.setdefault(m["f"], []).append(m)
+            found.setdefault(m["f"], []).append(m)
         if found:
             return found
     return found
@@ -157,7 +156,7 @@ for l in listings:
             continue
         fired[variant] += 1
         if variant.startswith("ADOPT-CAND"):
-            c = l["cands"].get(donor)
+            c = l["cands"].get(donor) if donor is not None else None
             new = donor if c and not c["denied"] else None
         elif variant.startswith("DENY"):
             new = None
