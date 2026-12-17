@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (339)
+## Landing and CI (340)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -37,6 +37,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `.github/actions/setup-buildx/action.yml` | A buildx builder booting BuildKit from mirror.gcr.io (CiImageMirrorSpec), and -- only when the mirror cannot serve it -- the same pinned BuildKit from Docker | `uses: ./.github/actions/setup-buildx` | wf ci; 3 tools | - | - |
 | `.github/actions/setup-jdk/action.yml` | Most hosted runner images do not preinstall JDK 27 (ubuntu-26.04 does: see below) | `uses: ./.github/actions/setup-jdk` | wf android, ci, country-fixture-artifact +6; 9 tools | - | - |
 | `.github/actions/setup-sbt-build/action.yml` | Install the JDK and sbt, and restore (and save) the sbt build cache | `uses: ./.github/actions/setup-sbt-build` | wf ci, coupling-exemptions, identity-capture +11; 5 tools | - | - |
+| `.github/actions/upload-artifact-again/action.yml` | actions/upload-artifact for an artifact another job of this run compares; an upload that fails is made once more as a fresh artifact, `<name>-again` | `uses: ./.github/actions/upload-artifact-again` | wf country-convergence-leg; 1 tool | - | - |
 | `.github/actions/upstream-run/action.yml` | ONE RESOLVER FOR UPSTREAM RUNS: the run of the producing workflow that a workflow_run-triggered workflow reads | `uses: ./.github/actions/upstream-run` | wf identity-findings-report, identity-live-drift; 1 tool | - | - |
 | `.github/scripts/fixture-server.sh` | Boot FixtureServerMain in the background, wait for the port it writes, and relaunch it if it exits before writing one | `.github/scripts/fixture-server.sh` | wf ci; 5 tools | fixture_server_test.py | KEEP |
 | `.github/scripts/fixture_server.py` | Boot FixtureServerMain in the background, wait for the port it writes, and RELAUNCH it if it exits before writing one. | `.github/scripts/fixture_server.py` | 2 tools | fixture_server_test.py | Python |
@@ -125,7 +126,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/darwin_sampler.py` | A macOS runner's resource series, for job_metrics.py (which starts it there in the background): macOS has no /proc, | `python3 scripts/ci/darwin_sampler.py` | 2 tools | - | Python |
 | `scripts/ci/decodo-probe.py` | Is the Decodo residential proxy pool up? One line per port, exit 0 if at least one port reached the origin. | `scripts/ci/decodo-probe.py` | wf decodo-probe; 2 tools | decodo_probe_test.py | Python |
 | `scripts/ci/doc_refs.py` | Living docs name no missing path: a backticked scripts/, .github/, docs/, test/resources/ or infra/ path in CLAUDE.md, docs/, or a skill that git does not track is refused (the pre-push `docrefs` check) | `scripts/ci/doc_refs.py` | hook pre-push; 4 tools | doc_refs_test.py | Python |
-| `scripts/ci/download-run-artifacts.sh` | Download every artifact of this run whose name matches <pattern> into <dir> | `scripts/ci/download-run-artifacts.sh` | 1 tool | download-run-artifacts-test.sh | KEEP |
+| `scripts/ci/download-run-artifacts.sh` | Download every artifact of this run whose name matches <pattern> into <dir> | `scripts/ci/download-run-artifacts.sh` | 2 tools | download-run-artifacts-test.sh | KEEP |
 | `scripts/ci/drop-microsoft-apt-sources.sh` | Drop the GitHub-hosted Ubuntu runner's packages.microsoft.com apt sources before an `apt-get update` | `scripts/ci/drop-microsoft-apt-sources.sh` | 3 tools | drop-microsoft-apt-sources-test.sh | KEEP |
 | `scripts/ci/enable-kvm.sh` | Give every user on a GitHub-hosted Linux runner /dev/kvm, so the x86_64 Android emulator runs hardware-accelerated | `scripts/ci/enable-kvm.sh` | wf android, order-independence | enable-kvm-test.sh | KEEP |
 | `scripts/ci/estimate_lint.py` | The checkable-estimates ratchet: a design doc's cost or benefit estimate that names no probe command within a few lines is frozen in a baseline that only falls, and a new one is refused (CLAUDE.md, "Checkable estimates") | `scripts/ci/estimate_lint.py` | hook pre-push; skill CLAUDE.md; 3 tools | estimate_lint_test.py | Python |
@@ -724,7 +725,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/local-mirror/mirror_upkeep.py` | THE DAEMON PARENT'S UPKEEP (mirror.py): its log kept under a size cap, what an earlier run left behind swept up, the | `imported` | 1 tool | mirror_upkeep_test.py | Python |
 | `scripts/local-mirror/mongosh-at.sh` | `mongosh uri ARGS…` without the uri — and the password in it — on mongosh's command line, where `ps` shows it to every user | `scripts/local-mirror/mongosh-at.sh` | 9 tools | mongosh-at-test.sh | KEEP |
 | `scripts/local-mirror/prod-tunnel.sh` | The shell face of how a laptop reaches prod Mongo: prod_tunnel_uri, prod_tunnel_free_port and mongosh_at, over the Python tool | `bash scripts/local-mirror/prod-tunnel.sh` | 2 tools | prod-tunnel-test.sh | MIGRATE |
-| `scripts/local-mirror/service.py` | Run the local `/debug` mirror sync as a macOS launchd user agent, so it starts at login and restarts on failure. | `scripts/local-mirror/service.py` | wf country-convergence-leg, nix-stage-closures; hook pre-push; skill external-api-rate-limits, identity-investigation, record-client-fixtures; 22 tools | service_test.py | Python |
+| `scripts/local-mirror/service.py` | Run the local `/debug` mirror sync as a macOS launchd user agent, so it starts at login and restarts on failure. | `scripts/local-mirror/service.py` | wf country-convergence-leg, nix-stage-closures; hook pre-push; skill external-api-rate-limits, identity-investigation, record-client-fixtures; 23 tools | service_test.py | Python |
 | `scripts/local-mirror/service.sh` | Run the local `/debug` mirror sync as a macOS launchd user agent, so it starts at login and restarts on failure (service.py beside it; this name is what the plist and the README run) | `scripts/local-mirror/service.sh` | 7 tools | service_test.py | KEEP |
 | `scripts/local-mirror/start-local-mongo.sh` | Ensure the native (Homebrew) single-node replica-set Mongo that backs local dev is up on :28017 (a name for start_local_mongo.py) | `scripts/local-mirror/start-local-mongo.sh` | 6 tools | start_local_mongo_test.py | KEEP |
 | `scripts/local-mirror/start_local_mongo.py` | Ensure the native (Homebrew) single-node replica-set Mongo that backs local dev is up on :28017. | `scripts/local-mirror/start_local_mongo.py` | 1 tool | start_local_mongo_test.py | Python |
