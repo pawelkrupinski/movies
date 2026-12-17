@@ -947,14 +947,13 @@ jobs:
             # one, and a missing file fails the comparison, as the pass would have failed the row that compared it.
             - name: Upload the order pass's corpus for the comparison
               if: contains(matrix.phase, '-pass') && steps.suite.outcome == 'success'
-              uses: actions/upload-artifact@v6
+              uses: ./.github/actions/upload-artifact-again
               with:
                   name: order-pass-${{ inputs.code }}-${{ matrix.phase }}
                   path: ${{ runner.temp }}/order-pass/
                   retention-days: 1
                   compression-level: 0
                   if-no-files-found: error
-                  overwrite: true
             # A SUITE STOPPED AT ITS CEILING IS NOT A TEST FAILURE, and said so: the leg names the ceiling and the runner's
             # load at that moment (/proc/loadavg is the host's, so other jobs' CPU shows in it), so a row starved by CPU
             # contention reads "timed out under load" -- an infra verdict, rerun it -- rather than a red like any other.
@@ -1178,11 +1177,9 @@ jobs:
               env:
                   DRIFT_GROUP: ${{ inputs.drift-group }}
               run: 'echo "this takes-drift row replays seed group ${DRIFT_GROUP:-all} (scripts/ci/drift_seeds.py; pins and the explorer name their own)"'
-            - uses: actions/upload-artifact@v6
-              if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift') }}
+            - if: ${{ !cancelled() && inputs.mode == 'hermetic' && startsWith(matrix.phase, 'takes-drift') }}
+              uses: ./.github/actions/upload-artifact-again
               with:
-                  # a rerun (--failed) re-uploads the same name: without this it fails "already exists"
-                  overwrite: true
                   name: identity-drift-${{ inputs.code }}-${{ matrix.phase }}
                   path: ${{ runner.temp }}/identity-drift/
                   if-no-files-found: ignore

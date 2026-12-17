@@ -24,6 +24,10 @@ dir=""; prev=""; for a in "$@"; do [ "$prev" = --dir ] && dir=$a; prev=$a; done
 [ "$(ls -A "$dir")" = "" ] || { echo "error: file exists" >&2; exit 1; }
 mkdir -p "$dir/identity-drift-uk-pass1" "$dir/identity-drift-uk-pass2"
 echo a > "$dir/identity-drift-uk-pass1/takes.tsv"; echo b > "$dir/identity-drift-uk-pass2/takes.tsv"
+case "${STUB_AGAIN:-}" in
+  only) mv "$dir/identity-drift-uk-pass2" "$dir/identity-drift-uk-pass2-again" ;;
+  beside) mkdir "$dir/identity-drift-uk-pass2-again"; echo stale > "$dir/identity-drift-uk-pass2-again/takes.tsv" ;;
+esac
 STUB
 chmod +x "$work/bin/gh"
 
@@ -51,5 +55,11 @@ check "a 5xx through every attempt fails, as a failed read" "1|10|1" \
   "$(fetch 99 "HTTP 503: Service Unavailable")|$(cat "$work/count")|$(grep -c '::error::could not download .* a failed read' "$work/out")"
 check "no matching artifact fails at once, never asked again" "1|1|1" \
   "$(fetch 99 "no artifact matches any of the names or patterns provided")|$(cat "$work/count")|$(grep -c '::error::no artifact of run 42 matches' "$work/out")"
+
+# upload-artifact-again's second name (Identity takes #1088: GitHub never finalized a pass's first upload).
+check "an artifact uploaded again under its second name is read under its own" "0|a b|downloaded identity-drift-uk-pass1 downloaded identity-drift-uk-pass2" \
+  "$(STUB_AGAIN=only fetch 0 "")|$(cat "$work/dest/identity-drift-uk-pass1/takes.tsv" "$work/dest/identity-drift-uk-pass2/takes.tsv" | tr '\n' ' ' | sed 's/ $//')|$(grep '^downloaded' "$work/out" | tr '\n' ' ' | sed 's/ $//')"
+check "...and one beside its own name, an earlier attempt's, is dropped" "0|b|absent" \
+  "$(STUB_AGAIN=beside fetch 0 "")|$(cat "$work/dest/identity-drift-uk-pass2/takes.tsv")|$([ -e "$work/dest/identity-drift-uk-pass2-again" ] && echo present || echo absent)"
 
 spec_summary
