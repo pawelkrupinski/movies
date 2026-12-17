@@ -23,7 +23,8 @@
 #                like fanout -- it may only fall, a new class past it fails; an opaque alias of a String, Int or Long (a
 #                typed id) is a primitive, counted neither here nor in a databag
 #   databag      <type>, the other types (any kind) a DATA type references past the limit: frozen the same way; a data type
-#                with more logic than a data type may hold is a collaborator instead (Coupling.Collaborators.withLogic)
+#                with more logic than a data type may hold (its class's or its object's) is a collaborator instead and takes
+#                no databag row, its own data uses held by datafanout (Coupling.logicHeavy, the owner, 2026-12-17)
 #   distance-cap <package>, its frozen distance row's CEILING (hundredths): its value on 2026-11-19 + 2; a split's
 #                +0.02 stops there, a fall lowers it with the row (min(ceiling, row + 2)) and nothing raises it;
 #                scripts/ci/coupling_ratchet.py update writes it (not couplingReport, whose rows carry none)
@@ -124,16 +125,9 @@ fanout	services.movies.MovieChangeStream	14
 datafanout	models.City	61
 datafanout	modules.wiring.ScrapeWiring	18
 datafanout	settings.ProcessConfiguration	37
-databag	controllers.ApiFilm	12
-databag	controllers.TuneSamples	15
-databag	controllers.UptimeTriage	10
-databag	models.CityPickerGroups	10
-databag	models.SpanishRoster	12
 databag	models.UsRoster	12
 databag	modules.webwiring.MovieControllerWiring	10
-databag	services.agreementasks.AgreementQuestions	19
 databag	services.cinemas.pl.HeliosVenues	54
-databag	services.cinemas.pl.MsiScraper	10
 databag	services.cinemas.pl.venues.DolnoslaskieVenues	52
 databag	services.cinemas.pl.venues.KujawskoPomorskieVenues	29
 databag	services.cinemas.pl.venues.LodzkieVenues	42
@@ -151,13 +145,7 @@ databag	services.cinemas.pl.venues.SwietokrzyskieVenues	21
 databag	services.cinemas.pl.venues.WarminskoMazurskieVenues	30
 databag	services.cinemas.pl.venues.WielkopolskieVenues	59
 databag	services.cinemas.pl.venues.ZachodniopomorskieVenues	35
-databag	services.cinemas.roster.RosterSourceReader	12
 databag	services.enrichment.TmdbLessRatingLinks	10
-databag	services.evidence.MixedFilmDetector	10
-databag	services.identity.Authority	12
-databag	services.identity.BilledPiece	25
-databag	services.identity.Corroboration	17
-databag	services.identity.FamilyAnatomy	14
 databag	services.identity.FilmKeys	15
 databag	services.identity.IdentityResolver	27
 databag	services.identity.ListingBson	10
@@ -165,28 +153,6 @@ databag	services.identity.ListingExplanation	18
 databag	services.identity.NodeCandidates	21
 databag	services.identity.ProjectionDraft	16
 databag	services.identity.ProjectionIndexing	16
-databag	services.identity.StoredFilmSlots	15
-databag	services.identity.StoredIdentityConfidence	15
-databag	services.identity.TitleRelation	12
-databag	services.identity.VenueSlots	23
-databag	services.identity.agreement.Agreement	29
 databag	services.identity.agreement.AgreementStageComposition	10
-databag	services.identity.agreement.Broadcast	16
-databag	services.identity.agreement.Catalogue	15
-databag	services.identity.agreement.SuspectTakes	25
-databag	services.identity.agreement.UnifiedEvidence	30
-databag	services.identity.measures.IdentityMeasures	23
-databag	services.identity.measures.ListingShape	21
-databag	services.identity.measures.PinnedGateMeasures	15
-databag	services.identity.measures.SearchMeasures	18
-databag	services.identity.measures.StageRelays	15
-databag	services.identity.measures.TitleRelationMeasures	17
-databag	services.identity.measures.TitleShapeMeasures	17
-databag	services.identity.measures.TitleTextMeasures	16
-databag	services.identity.measures.YearRuntimeMeasures	14
 databag	services.identity.vocabulary.ListingIntake	10
 databag	services.identitystaging.StagedClusters	13
-databag	services.identitystaging.StagedEvidence	12
-databag	services.movies.ScrapeListing	15
-databag	services.readmodel.ReadModelContentAudit	12
-databag	services.readmodel.ReadModelProjection	21

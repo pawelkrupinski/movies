@@ -208,6 +208,14 @@ class CollaboratorTest(unittest.TestCase):
         bag = py("a/bag.py", f"import dataclasses\n@dataclasses.dataclass\nclass Wide:\n{fields}")
         self.assertIn(("databag", "a/bag.py:Wide"), kinds(collaborators.rows({bag.path: bag}, EXTRA)))
 
+    def test_a_wide_data_type_past_the_logic_cut_is_no_databag(self) -> None:
+        # the owner, 2026-12-17: the logic rule already counts it a collaborator; its plain twin above stays a bag
+        fields = "".join(f"    f{n}: T{n}\n" for n in range(10))
+        methods = "".join(f"    def m{n}(self) -> int:\n        return 1 if self.f{n} else 0\n" for n in range(5))
+        scorer = py("a/scorer.py", f"import dataclasses\n@dataclasses.dataclass\nclass Wide:\n{fields}{methods}")
+        self.assertTrue(collaborators.carries_logic(scorer, EXTRA))
+        self.assertNotIn(("databag", "a/scorer.py:Wide"), kinds(collaborators.rows({scorer.path: scorer}, EXTRA)))
+
 
 class PackagesTest(unittest.TestCase):
     def test_distance_counts_collaborators_only_in_its_abstractness(self) -> None:

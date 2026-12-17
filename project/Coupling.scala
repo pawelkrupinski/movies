@@ -362,12 +362,15 @@ object Coupling {
     def logic(compiled: Seq[ClassReferences.Compiled], unitOf: String => Option[String]): Map[String, Logic] =
       compiled.flatMap(c => unitOf(c.name).map(_ -> c)).groupBy(_._1).map { case (u, cs) => u -> logicOf(cs.map(_._2)) }
 
+    /** Whether `l` is more logic than a data type may hold ([[DataMethodCut]], [[DataDecisionCut]]). */
+    def pastCut(l: Logic): Boolean = l.methods > DataMethodCut || l.decisions > DataDecisionCut
+
     /** `reasons` with every DATA type holding more logic than a data type may ([[DataMethodCut]], [[DataDecisionCut]])
      *  made a collaborator: moving logic into a case class or an object of pure functions would otherwise hide it from
      *  fan-out and abstractness. Added after [[classify]], so a type holding such a type stays data: the reason is the
      *  type's own, it does not spread. */
     def withLogic(reasons: Map[String, String], logic: Map[String, Logic], infrastructure: Set[String] = Set.empty): Map[String, String] =
-      reasons ++ logic.collect { case (t, l) if !reasons.contains(t) && !infrastructureType(infrastructure)(t) && (l.methods > DataMethodCut || l.decisions > DataDecisionCut) =>
+      reasons ++ logic.collect { case (t, l) if !reasons.contains(t) && !infrastructureType(infrastructure)(t) && pastCut(l) =>
         t -> s"data type with logic: ${l.methods} methods, total cognitive ${l.decisions}"
       }
 
@@ -604,8 +607,17 @@ object Coupling {
    *  alias of a primitive aside: [[primitiveAliases]]). */
   def dataUses(g: Graph): Map[String, Set[String]] = {
     val dataOnly = g.known.diff(g.coupled).filterNot(e => g.primitives(e._2)).groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
-    g.types.filterNot(t => g.data(t.name)).map(t => t.name -> dataOnly.getOrElse(t.name, Set.empty[String])).toMap
+    val heavy = logicHeavy(g)
+    g.types.filter(t => !g.data(t.name) || heavy(t.name)).map(t => t.name -> dataOnly.getOrElse(t.name, Set.empty[String])).toMap
   }
+
+  /** The top-level types the logic rule counts as collaborators: the type's class or its object (`X$`, judged apart, so a
+   *  case class or an object's mirror class may be data while its object holds the logic) is a collaborator holding more
+   *  logic than a data type may ([[Collaborators.pastCut]]), whichever reason was recorded for it first. Such a type is
+   *  no bag ([[dataBags]], the owner, 2026-12-17): its users' fan-out counts it, and its own data uses are held as a
+   *  collaborator class's ([[dataUses]]), so it escapes neither. */
+  def logicHeavy(g: Graph): Set[String] =
+    g.types.map(_.name).filter(t => Seq(t, t + "$").exists(u => !g.data(u) && g.logic.get(u).exists(Collaborators.pastCut))).toSet
 
   /** Every collaborator class's data uses ([[dataUses]]), one `<class><TAB><count><TAB><type>,<type>...` line each, sorted
    *  (scripts/coupling-report --out keeps it as datauses.tsv: what scripts/ratchet-explain lists for a `datafanout` row). */
@@ -614,10 +626,12 @@ object Coupling {
 
   /** Per DATA type: the other types it references, of any kind (a field, a parameter, a result, a body's use). A data
    *  type is a shape, and one referencing more than [[DefaultDataBagLimit]] types holds a domain's worth of it:
-   *  a bag, which would hide the coupling a class holding those types one by one would count. An alias of a primitive ([[primitiveAliases]]) is no such type. */
+   *  a bag, which would hide the coupling a class holding those types one by one would count. An alias of a primitive ([[primitiveAliases]]) is no such type,
+   *  and a type the logic rule counts as a collaborator ([[logicHeavy]]) is no bag (the owner, 2026-12-17). */
   def dataBags(g: Graph): Map[String, Int] = {
     val refs = g.known.filterNot(e => g.primitives(e._2)).groupBy(_._1).map { case (k, v) => k -> v.map(_._2).size }
-    g.types.filter(t => g.data(t.name)).map(t => t.name -> refs.getOrElse(t.name, 0)).toMap
+    val heavy = logicHeavy(g)
+    g.types.filter(t => g.data(t.name) && !heavy(t.name)).map(t => t.name -> refs.getOrElse(t.name, 0)).toMap
   }
 
   /** Per class: what its held fan-out counts -- the COLLABORATORS it references (a data type none). A
@@ -791,7 +805,8 @@ object Coupling {
     "#                like fanout -- it may only fall, a new class past it fails; an opaque alias of a String, Int or Long (a",
     "#                typed id) is a primitive, counted neither here nor in a databag",
     "#   databag      <type>, the other types (any kind) a DATA type references past the limit: frozen the same way; a data type",
-    "#                with more logic than a data type may hold is a collaborator instead (Coupling.Collaborators.withLogic)",
+    "#                with more logic than a data type may hold (its class's or its object's) is a collaborator instead and takes",
+    "#                no databag row, its own data uses held by datafanout (Coupling.logicHeavy, the owner, 2026-12-17)",
     "#   distance-cap <package>, its frozen distance row's CEILING (hundredths): its value on 2026-11-19 + 2; a split's",
     "#                +0.02 stops there, a fall lowers it with the row (min(ceiling, row + 2)) and nothing raises it;",
     "#                scripts/ci/coupling_ratchet.py update writes it (not couplingReport, whose rows carry none)",

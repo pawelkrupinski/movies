@@ -586,6 +586,29 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     Coupling.baselineRows(g, dataBagLimit = 10).filter(_.startsWith("databag")) shouldBe empty
   }
 
+  it should "not be a type the logic rule counts as a collaborator, which its data fan-out holds instead (the owner, 2026-12-17)" in {
+    // the real shape: a case class (or an object's mirror class) that is data, its object holding the logic past the cut
+    val others = (1 to 16).map(i => t(s"models.Shape$i"))
+    def wide(name: String, objectLogic: Coupling.Collaborators.Logic, objectWhy: String): Graph = Graph(t(name) +: others,
+      others.map(o => name -> o.name).toSet, data = (name +: others.map(_.name)).toSet, collaboratorWhy = Map(s"$name$$" -> objectWhy),
+      logic = Map(name -> Coupling.Collaborators.Logic(0, 0), s"$name$$" -> objectLogic))
+    val scorer = wide("models.Scorer", Coupling.Collaborators.Logic(5, 12), "data type with logic: 5 methods, total cognitive 12")
+    val held = wide("models.Holder", Coupling.Collaborators.Logic(6, 9), "state: models.Holder$.seen") // past the cut, another reason first
+    val plain = wide("models.Plain", Coupling.Collaborators.Logic(4, 9), "holds models.Plain$.table: models.Shape1") // at the cut
+    Seq(scorer -> "models.Scorer", held -> "models.Holder").foreach { case (g, name) =>
+      withClue(name) {
+        Coupling.dataBags(g) should not contain key(name)
+        Coupling.baselineRows(g).filter(_.startsWith("databag")) shouldBe empty
+        Coupling.baselineRows(g) should contain(s"datafanout\t$name\t16") // escapes neither measure
+      }
+    }
+    Coupling.baselineRows(plain) should contain("databag\tmodels.Plain\t16")
+    Coupling.baselineRows(plain).filter(_.startsWith("datafanout")) shouldBe empty
+    // scripts/coupling-report --simulate carries each type's logic along with it
+    val moved = CouplingSimulation.moved(scorer, CouplingSimulation.Moves(Map("models.Scorer" -> "domain.Scorer"), Set.empty, Nil))
+    Coupling.baselineRows(moved) should contain("datafanout\tdomain.Scorer\t16")
+  }
+
   "a class's data fan-out" should "count the distinct data types it uses, beside its collaborators, and be limited on its own" in {
     val user = t("services.a.User")
     val store = t("services.a.Store")
