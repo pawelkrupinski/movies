@@ -85,7 +85,6 @@ unmarked-tests	common/src/test/scala/services/UptimeMonitorSpec.scala	50
 unmarked-tests	common/src/test/scala/services/UptimeSamplingSpec.scala	27
 unmarked-tests	common/src/test/scala/services/UptimeSyncSpec.scala	2
 unmarked-tests	common/src/test/scala/services/cadence/CadenceReportSpec.scala	7
-unmarked-tests	common/src/test/scala/services/cadence/RatingCadenceSpec.scala	16
 unmarked-tests	common/src/test/scala/services/cadence/RatingCadenceStoreSpec.scala	8
 unmarked-tests	common/src/test/scala/services/closure/ClosureLedgerSpec.scala	2
 unmarked-tests	common/src/test/scala/services/config/EnvConfigAdminSpec.scala	6
@@ -1785,7 +1784,6 @@ unmarked-tests	worker/src/test/scala/services/tasks/MeteredTaskQueueSpec.scala	2
 unmarked-tests	worker/src/test/scala/services/tasks/MongoChunkScrapeStoreUnreachableSpec.scala	3
 unmarked-tests	worker/src/test/scala/services/tasks/OmdbBackfillReaperSpec.scala	3
 unmarked-tests	worker/src/test/scala/services/tasks/PartialReducePruneSpec.scala	5
-unmarked-tests	worker/src/test/scala/services/tasks/PremiereRatingWatchSpec.scala	8
 unmarked-tests	worker/src/test/scala/services/tasks/ProxyParkingSpec.scala	7
 unmarked-tests	worker/src/test/scala/services/tasks/QueueEnrichmentRetriggerSpec.scala	7
 unmarked-tests	worker/src/test/scala/services/tasks/RatingEnqueuerSpec.scala	7

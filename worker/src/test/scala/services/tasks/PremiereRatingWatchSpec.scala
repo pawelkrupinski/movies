@@ -59,10 +59,12 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     w.capFor(FwKey) shouldBe Fast                                        // the first build
     clock.advance(java.time.Duration.ofDays(1))                          // stale, and a new day: the dates are read again
     val rebuilding = java.util.concurrent.CompletableFuture.runAsync(() => { w.capFor(FwKey); () })
-    try {
-      entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
-      thePoint { _root_.tools.Answered.at("an ask while another rebuilds")(w.capFor(FwKey)) shouldBe Fast }
-    } finally { opened.countDown(); rebuilding.get(bound, java.util.concurrent.TimeUnit.MILLISECONDS); () }
+    val meanwhile =
+      try {
+        entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
+        _root_.tools.Answered.at("an ask while another rebuilds")(w.capFor(FwKey))
+      } finally { opened.countDown(); rebuilding.get(bound, java.util.concurrent.TimeUnit.MILLISECONDS); () }
+    thePoint { meanwhile shouldBe Fast }
   }
 
   it should "keep the last set when a rebuild fails, trying again only a full period later" in {
