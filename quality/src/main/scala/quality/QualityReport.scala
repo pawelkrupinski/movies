@@ -39,6 +39,8 @@ import scala.jdk.CollectionConverters.*
  *   swallowed-error / partial-call / boolean-parameter / parameters  the safety rows (SafetyRows, Safety)
  *   list-empty / list-append  a source's `List.empty` and appends to a List (ListIdioms: EVERY Scala source, tests and
  *               project/ too), limit 0
+ *   value-class-lambda  a source's lambdas over a value class that the compiler eta-reduces into a ClassCastException
+ *               (ValueClassLambdas: EVERY Scala source), limit 0
  *   string-id   a source's ids declared a bare String / Int / Long (TypedIds), limit 0
  *   hand-json   a source's JSON read by hand -- lookups, node matches, raw decodes, kept parses (HandJson), limit 0
  *   port-bare-impl / private-transport / port-subclass-client  a source's links of a registered port's chain that bypass its
@@ -83,11 +85,15 @@ object QualityReport {
     // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse, the test code's own CPD beside it
     val cpd = Executors.newFixedThreadPool(5)
     val familyLimits = Families.Limits.of(linesOf(root.resolve("test/resources/design-rules.tsv")))
-    val (measurement, groups, testGroups, listIdioms, ports, (families, _), longTests) =
+    val (measurement, groups, testGroups, (listIdioms, valueClassLambdas), ports, (families, _), longTests) =
       try {
         val clones     = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
         val testClones = cpd.submit(() => Clones.of(TestClones.testSources(root).map(s => s.path -> s.text)))
-        val lists      = cpd.submit(() => ListIdioms.measure(ListIdioms.sources(root)))
+        // every Scala source parsed once, for the list idioms and the value-class lambdas
+        val lists      = cpd.submit { () =>
+          val trees = ListIdioms.parseAll(ListIdioms.sources(root))
+          (ListIdioms.measureParsed(trees), ValueClassLambdas.of(trees))
+        }
         val portLinks  = cpd.submit(() => PortDecorators.measure(PortDecorators.sources(root),
           PortDecorators.registry(linesOf(root.resolve("test/resources/design-rules.tsv")))))
         // the test sources are parsed beside the production parse, once: their trees serve the families and the test lengths
@@ -106,7 +112,7 @@ object QualityReport {
     val construction = options.get("--construction").map(built => ConstructionIo.sites(linesOf(Paths.get(built))))
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ TestClones.lengthRows(longTests) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
       clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
-      SafetyRows.rows(measurement) ++ ListIdioms.rows(listIdioms) ++ TypedIds.rows(measurement.stringIds) ++ HandJson.rows(measurement.handJson) ++
+      SafetyRows.rows(measurement) ++ ListIdioms.rows(listIdioms) ++ ValueClassLambdas.rows(valueClassLambdas) ++ TypedIds.rows(measurement.stringIds) ++ HandJson.rows(measurement.handJson) ++
       PortDecorators.rows(ports) ++ construction.toSeq.flatMap(ConstructionIo.rows) ++ Families.rows(families, familyLimits))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++ TestClones.longMethodReport(longTests) ++
@@ -114,7 +120,7 @@ object QualityReport {
       FamilyReport.report(families, familyLimits)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
-    options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++ ListIdioms.explained(listIdioms) ++
+    options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++ ListIdioms.explained(listIdioms) ++ ValueClassLambdas.explained(valueClassLambdas) ++
       TypedIds.explained(measurement.stringIds) ++ HandJson.explained(measurement.handJson) ++ PortDecorators.explained(ports) ++
       construction.toSeq.flatMap(ConstructionIo.explained) ++ FamilyReport.explained(families, familyLimits)))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, ${testGroups.size} test clone groups, " +

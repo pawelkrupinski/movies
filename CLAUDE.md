@@ -351,7 +351,13 @@ included (the `CanEqual`). One type per id kind, in `models` (or the package own
 Counted per source by the pre-push `sbt` quality step into `test/resources/scala-typed-ids-baseline.tsv` (`string-id`), which
 only falls -- no trailer raises it: a new id takes its type, or a file whose whole job is a wire shape (a scraped site's JSON
 DTO, a codec) is a dated `string-id` row of `scala-mixed-exceptions.tsv`, keyed by its source, under `Design: <why>`. Typing a
-parameter types its callers and callees in the same change. `scripts/ratchet-explain string-id <path>` lists each id a row counts.
+parameter types its callers and callees in the same change. `scripts/ratchet-explain string-id <path>` lists each id a row counts. **The crash itself is ratcheted too** (the owner, 2026-12-17, adopted from a sibling repository: "start working on
+reducing it to zero not exempted"; every Scala source, `quality.ValueClassLambdas`): a lambda `x => f(x.value)` over a value class,
+`f` a function VALUE (a parameter or a local val), is eta-reduced and throws ClassCastException -- `quality`'s
+`ValueClassShapes` runs each shape on the compiler and `ValueClassLambdasSpec` holds the measure to it. Counted per source into
+`test/resources/scala-value-class-baseline.tsv` (`value-class-lambda`, frozen 2026-12-17, only falling, no trailer admits a rise);
+the fix is the ONE FORM above or the working shape at the site (a pattern, `xs.map(_.value).map(f)`, a parameter typed with its
+opaque type), a kept one a dated row of `scala-mixed-exceptions.tsv` under `Design: <why>`.
 
 **JSON is decoded into classes** (the owner, 2026-12-13: "I want all json to be mapped to classes and then used"; "make it a
 rule and convert"; production Scala, `quality.HandJson`). Every JSON input is decoded with play-json into a case class and used as

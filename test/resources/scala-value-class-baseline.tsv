@@ -1,0 +1,13 @@
+# THE SCALA VALUE-CLASS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every Scala source (production, test, it, page, fixtures, the kits, project/) holding a lambda over a value class (`extends
+# AnyVal`) that Scala 3.10.1 eta-reduces into a ClassCastException on 2026-12-17 (quality.ValueClassLambdas; CLAUDE.md, "Typed
+# ids, not strings"; the owner: "adopt from bitcashier"), frozen to be fixed:
+#   limit               value-class-lambda 0: a source without a row holds none
+#   value-class-lambda  <path>, its lambdas `x => f(x.value)` (each parameter unwrapped, in order, nothing else in the body; a
+#                       `for` over one generator the same) where `f` is a function VALUE -- a parameter or a local val -- and
+#                       `value` a value class's field; a parameter typed with an opaque type is none
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: make the value class an opaque type
+# (models.FilmId's ONE FORM), or write the working shape at the site -- or keep it as a dated, specific row of
+# scala-mixed-exceptions.tsv under `Design: <why>`.
+limit	value-class-lambda	0
+value-class-lambda	worker/src/test/scala/scripts/TmdbRecordBackfillSpec.scala	1

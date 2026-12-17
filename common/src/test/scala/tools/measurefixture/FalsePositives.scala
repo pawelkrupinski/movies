@@ -177,6 +177,19 @@ object Lists {
   def emptied(): List[Int] = List.empty // must count: list-empty
 }
 
+/** 2026-12-17, the value-class lambdas (quality.ValueClassLambdas; adopted on the owner's "adopt from bitcashier"): a lambda
+ *  over a value class that only unwraps it into a function value is eta-reduced and throws ClassCastException; the same
+ *  call through a pattern is not reduced and runs, and an opaque type's `.value` (the `val`'s declared type says it is one)
+ *  is no value class. */
+final case class FixtureWeight(value: String) extends AnyVal
+opaque type FixtureCode = String
+object FixtureCode { extension (code: FixtureCode) def value: String = code }
+object ValueClassLambda {
+  def opaqueByItsVal(f: String => Int): FixtureCode => Int = { val g: FixtureCode => Int = c => f(c.value); g } // must not count: value-class-lambda
+  def patterned(ws: List[FixtureWeight], f: String => Int): List[Int] = ws.map { case FixtureWeight(v) => f(v) } // must not count: value-class-lambda
+  def unwrapped(ws: List[FixtureWeight], f: String => Int): List[Int] = ws.map(w => f(w.value)) // must count: value-class-lambda
+}
+
 /** 2026-12-14, the ports' decorators (quality.PortDecorators; the owner: "add a rule that would do the HttpFetch refactoring
  *  generically in the future"): a wrapper over the forwarding base forwards every member, a decorator is named for its
  *  concern, and a client handed its transport builds none; a wrapper over the bare trait, a client subclassing the port and

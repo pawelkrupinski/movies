@@ -25,6 +25,7 @@ MIXED = "test/resources/scala-mixed-baseline.tsv"
 SAFETY = "test/resources/scala-safety-baseline.tsv"
 TYPED_IDS = "test/resources/scala-typed-ids-baseline.tsv"
 HAND_JSON = "test/resources/scala-hand-json-baseline.tsv"
+VALUE_CLASS = "test/resources/scala-value-class-baseline.tsv"
 CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 PORTS = "test/resources/scala-ports-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
@@ -64,6 +65,8 @@ limit\tstring-id\t0
 string-id\ta/src/main/scala/A.scala\t5
 limit\thand-json\t0
 hand-json\ta/src/main/scala/A.scala\t4
+limit\tvalue-class-lambda\t0
+value-class-lambda\ta/src/test/scala/ASpec.scala\t2
 limit\tport-bare-impl\t0
 port-bare-impl\ta/src/test/scala/ASpec.scala\t3
 limit\tprivate-transport\t0
@@ -99,7 +102,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, FAMILY: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, FAMILY: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -549,6 +552,22 @@ class QualityRatchetTest(ScratchRepositoryCase):
         fell = rows("hand-json\ta/src/main/scala/A.scala\t1", drop=("hand-json\ta/",))
         head = self.commit({HAND_JSON: fell}, "decode the film page into its wire class")
         self.assert_passes(fell, rng=f"{head}~1..{head}")
+
+    def test_a_value_class_lambda_added_or_raised_is_refused_whatever_the_trailer_an_exception_row_keeps_one(self):
+        """The value-class baseline (the owner, 2026-12-17: adopted, "start working on reducing it to zero not exempted") only
+        falls: a source with a new lambda the compiler eta-reduces into a ClassCastException is refused whatever the trailer, a
+        frozen source never rises, a fall is recorded, and only a dated row of scala-mixed-exceptions.tsv keeps one."""
+        frozen, new = "a/src/test/scala/ASpec.scala", "a/src/main/scala/B.scala"
+        added = rows(f"value-class-lambda\t{new}\t1")
+        head = self.commit({VALUE_CLASS: added}, "an unwrapping lambda\n\nDesign: no trailer admits it")
+        self.assert_fails(added, "B.scala", rng=f"{self.base}..{head}")
+        self.commit({VALUE_CLASS: ROWS}, "back")
+        self.assert_fails(rows(f"value-class-lambda\t{frozen}\t3", drop=(f"value-class-lambda\t{frozen}",)),
+                          f"value-class-lambda {frozen}: 3, past its baseline 2")
+        self.assert_only_unrecorded(rows(f"value-class-lambda\t{frozen}\t1", drop=(f"value-class-lambda\t{frozen}",)),
+                                    f"value-class-lambda {frozen} 2 -> 1")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": f"value-class-lambda\t{new}\t2026-12-17\twhy\t1\n"}, "keep one")
+        self.assert_passes(added)
 
     def test_the_json_ld_flattening_the_exceptions_hold_is_theirs_any_other_source_still_refused(self):
         """THE ONE HAND-JSON EXCEPTION (the owner, 2026-12-14): a `hand-json` key the exceptions table holds is left to it

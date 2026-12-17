@@ -29,6 +29,9 @@
 #                (quality.HandJson: CLAUDE.md, "JSON is decoded into classes"); only falls, and the two exceptions are the
 #                JSON-LD flattening's and TmdbStore's rows of scala-mixed-exceptions.tsv (the owner, 2026-12-14; mixed_exceptions.py refuses
 #                a hand-json row for any other source)
+#   value-class  value-class-lambda of ANY Scala source: a lambda over a value class the compiler eta-reduces into a
+#                ClassCastException  test/resources/scala-value-class-baseline.tsv  (none)
+#                (quality.ValueClassLambdas: CLAUDE.md, "Typed ids, not strings"; the owner, 2026-12-17); only falls, as safety
 #   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
 #                (quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
 #                cross-cutting concerns are decorators"); only falls, as safety
@@ -116,10 +119,11 @@ SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "paramet
 LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala source: limit 0, no exception row admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
+VALUE_CLASS_KINDS = ("value-class-lambda",)  # quality.ValueClassLambdas, every Scala source: a lambda that crashes, per source
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # quality.PortDecorators, per source
 FAMILY_COMPONENTS = baseline_ratchet.FAMILY_COMPONENTS
 FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # quality.Families: a family's score, then its smell components
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS
 
 
 def integer(text: str) -> float:
@@ -300,6 +304,23 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " loosely typed; Option fields and defaults for what the source may leave out), `.as` / `.validate` into it, and a pure"
             " function mapping it to the domain (CLAUDE.md, \"JSON is decoded into classes\").",
             unadmitted=JSON_KINDS),
+    Ratchet("value-class", "test/resources/scala-value-class-baseline.tsv", "Design", VALUE_CLASS_KINDS,
+            """# THE SCALA VALUE-CLASS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every Scala source (production, test, it, page, fixtures, the kits, project/) holding a lambda over a value class (`extends
+# AnyVal`) that Scala 3.10.1 eta-reduces into a ClassCastException on 2026-12-17 (quality.ValueClassLambdas; CLAUDE.md, "Typed
+# ids, not strings"; the owner: "adopt from bitcashier"), frozen to be fixed:
+#   limit               value-class-lambda 0: a source without a row holds none
+#   value-class-lambda  <path>, its lambdas `x => f(x.value)` (each parameter unwrapped, in order, nothing else in the body; a
+#                       `for` over one generator the same) where `f` is a function VALUE -- a parameter or a local val -- and
+#                       `value` a value class's field; a parameter typed with an opaque type is none
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: make the value class an opaque type
+# (models.FilmId's ONE FORM), or write the working shape at the site -- or keep it as a dated, specific row of
+# scala-mixed-exceptions.tsv under `Design: <why>`.""",
+            "Fix it: make the value class an opaque type with its companion (models.FilmId's ONE FORM: it IS its field at run"
+            " time, so nothing is boxed), or write the working shape at the site -- a pattern (`case Weight(v) => f(v)`),"
+            " `xs.map(_.value).map(f)`, or a parameter typed with its opaque type -- or keep it as a dated row of"
+            " scala-mixed-exceptions.tsv (`Design: <why>`).",
+            unadmitted=VALUE_CLASS_KINDS),
     Ratchet("ports", "test/resources/scala-ports-baseline.tsv", "Design", PORT_KINDS,
             """# THE SCALA PORTS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every Scala source -- production, test, it, fixtures and the kits -- holding a link of a registered port's chain that

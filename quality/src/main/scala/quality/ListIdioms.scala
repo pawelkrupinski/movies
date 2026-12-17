@@ -77,14 +77,22 @@ object ListIdioms {
 
   /** Every source measured, each parsed (Scala 3, or the build's Scala 2 for `project/`): (path, empties, appends). A
    *  source neither dialect reads fails the measure, naming it (a source left out would be a hole in the ratchet). */
-  def measure(sources: Seq[SourceFile]): Seq[(String, Seq[Safety.Finding], Seq[Safety.Finding])] = {
+  def measure(sources: Seq[SourceFile]): Seq[(String, Seq[Safety.Finding], Seq[Safety.Finding])] = measureParsed(parseAll(sources))
+
+  /** The list idioms of sources already parsed (path, tree). */
+  def measureParsed(trees: Seq[(String, Source)]): Seq[(String, Seq[Safety.Finding], Seq[Safety.Finding])] =
+    trees.map { case (path, tree) => (path, empties(tree), appends(tree)) }
+
+  /** Every source parsed once (Scala 3, or the build's Scala 2 for `project/`), for every measure over all the Scala sources
+   *  (the list idioms, the value-class lambdas). A source neither dialect reads fails, naming it. */
+  def parseAll(sources: Seq[SourceFile]): Seq[(String, Source)] = {
     val pool = Executors.newFixedThreadPool(Runtime.getRuntime.availableProcessors) // parsing is the whole cost
     val parsed =
       try sources.map(s => pool.submit(() => s.path -> parse(s))).map(_.get)
       finally pool.shutdown()
     val errors = parsed.collect { case (_, Left(error)) => error }
-    if (errors.nonEmpty) throw new IllegalStateException(s"list idioms: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
-    parsed.collect { case (path, Right(tree)) => (path, empties(tree), appends(tree)) }
+    if (errors.nonEmpty) throw new IllegalStateException(s"scala sources: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
+    parsed.collect { case (path, Right(tree)) => path -> tree }
   }
 
   private def parse(s: SourceFile): Either[String, Source] =
