@@ -15,7 +15,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from types import FrameType
-from typing import Dict, List, Mapping, Optional, Set
+from typing import Callable, Dict, List, Mapping, Optional, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from mongo import mongo_local  # noqa: E402
@@ -112,6 +112,19 @@ def tuned(source: str) -> str:
     return source
 
 
+def process_exists(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def parent_is_gone(parent: Optional[int], own_pid: int, exists: Callable[[int], bool]) -> bool:
+    """Whether the process that started this one is gone (a process with no parent to watch, or its own, is never)."""
+    return parent is not None and parent != own_pid and not exists(parent)
+
+
 @dataclass(frozen=True)
 class Settings:
     env: Dict[str, str]
@@ -152,13 +165,7 @@ class Settings:
         return self.knob("FENCE_DIR", os.path.join(self.env.get("HOME", ""), ".cache/kinowo/mirror-fence"))
 
     def parent_gone(self) -> bool:
-        if self.parent is None or self.parent == os.getpid():
-            return False
-        try:
-            os.kill(self.parent, 0)
-        except OSError:
-            return True
-        return False
+        return parent_is_gone(self.parent, os.getpid(), process_exists)
 
     def mongosh(self, *args: str) -> List[str]:
         """mongosh at the tuned source, its URI kept off mongosh's command line (mongosh-at.sh)."""

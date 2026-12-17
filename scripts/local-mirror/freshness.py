@@ -121,24 +121,40 @@ def exit_for(status: int, port: str) -> int:
     return 2
 
 
-def run(o: Options, env: Mapping[str, str], runner: tool_process.Runner) -> int:
+class Refused(Exception):
+    """The options say nothing can be asked: this exit status, its reason already said."""
+
+    def __init__(self, status: int) -> None:
+        super().__init__(status)
+        self.status = status
+
+
+def mongosh_argv(o: Options, env: Mapping[str, str]) -> List[str]:
+    """The mongosh command line of the check, or Refused for an option that is not what it says."""
     before: Optional[int] = None
     if o.not_before:
         before = not_before_ms(o.not_before)
         if before is None:
             print(f"--not-before: not an ISO-8601 moment: {o.not_before}", file=sys.stderr)
-            return 2
+            raise Refused(2)
     try:
         lag_ms = int(float(o.max_lag_hours) * 3600000)
     except ValueError:
         print(f"--max-lag-hours: not a number of hours: {o.max_lag_hours}", file=sys.stderr)
-        return 2
+        raise Refused(2)
     uri = mongo_local.local_mongo_uri(env) + "&serverSelectionTimeoutMS=5000"
     argv = ["mongosh", "--nodb", "--quiet", "--eval", eval_script(o, uri, lag_ms, before)]
     for script in RULE_SCRIPTS:
         argv += ["--file", os.path.join(HERE, script)]
-    status = runner.run(mongosh_command(argv, env))
-    return exit_for(status, mongo_local.local_mongo_port(env))
+    return argv
+
+
+def run(o: Options, env: Mapping[str, str], runner: tool_process.Runner) -> int:
+    try:
+        argv = mongosh_argv(o, env)
+    except Refused as refused:
+        return refused.status
+    return exit_for(runner.run(mongosh_command(argv, env)), mongo_local.local_mongo_port(env))
 
 
 def main(argv: List[str], env: Mapping[str, str], runner: tool_process.Runner) -> int:

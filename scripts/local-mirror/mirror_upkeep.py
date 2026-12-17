@@ -24,12 +24,13 @@ import re
 import signal
 import subprocess
 import sys
-from typing import Dict, List, Set, Tuple
+from typing import Callable, Dict, List, Set, Tuple
 
 from mirror_settings import HERE, Settings, here, say
 
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import ps_table  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 LIB = os.path.join(os.path.dirname(HERE), "lib")
 MAX_LOG_BYTES, LOG_KEEP_LINES = 8 * 1024 * 1024, 2000
@@ -47,14 +48,16 @@ def log_path(env: Dict[str, str]) -> str:
 
 
 def rotate_log(path: str) -> None:
+    trimmed(Files.here(), path)
+
+
+def trimmed(files: Files, path: str) -> None:
+    """`path` cut to its last LOG_KEEP_LINES lines in place when it passed MAX_LOG_BYTES (said); an unreadable one is left."""
     try:
-        if os.path.getsize(path) <= MAX_LOG_BYTES:
+        if files.size(path) <= MAX_LOG_BYTES:
             return
-        with open(path, "r+b") as log:
-            kept = log.read().splitlines(keepends=True)[-LOG_KEEP_LINES:]
-            log.seek(0)
-            log.truncate()
-            log.writelines(kept)
+        kept = files.read_bytes(path).splitlines(keepends=True)[-LOG_KEEP_LINES:]
+        files.write_bytes(path, b"".join(kept))
     except OSError:
         return
     say(f"log passed {MAX_LOG_BYTES // 1024 // 1024}MB — trimmed to its last {LOG_KEEP_LINES} lines")
@@ -85,12 +88,21 @@ def orphans(table: ps_table.Table, self_pid: int) -> List[Tuple[int, str, str]]:
 
 
 def sweep_orphans(env: Dict[str, str]) -> None:
-    for pid, reason, args in orphans(ps_table.ProcessTable.here(env).read(), os.getpid()):
+    swept(ps_table.ProcessTable.here(env).read(), os.getpid(), terminate)
+
+
+def terminate(pid: int) -> None:
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except OSError:
+        pass
+
+
+def swept(table: ps_table.Table, self_pid: int, stop: Callable[[int], None]) -> None:
+    """Every orphan of `table` said and stopped by `stop`."""
+    for pid, reason, args in orphans(table, self_pid):
         say(f"sweep: stopping pid {pid} ({reason}): {args[:120]}")
-        try:
-            os.kill(pid, signal.SIGTERM)
-        except OSError:
-            pass
+        stop(pid)
 
 
 def targets_fingerprint(settings: Settings) -> str:
@@ -99,8 +111,8 @@ def targets_fingerprint(settings: Settings) -> str:
     return lines[-1] if lines else ""
 
 
-def runtime_files() -> List[str]:
-    files: Set[str] = {here("mirror.sh")}
+def runtime_files(files: Files) -> List[str]:
+    found: Set[str] = {here("mirror.sh")}
     modules: List[str] = ["mirror"]
     seen: Set[str] = set()
     while modules:
@@ -110,22 +122,25 @@ def runtime_files() -> List[str]:
         seen.add(name)
         for directory in (HERE, LIB):
             path = os.path.join(directory, name + ".py")
-            if os.path.isfile(path):
-                files.add(path)
-                with open(path) as f:
-                    text = f.read()
-                files.update(here(file) for file in REFERENCE.findall(text))
+            if files.is_file(path):
+                found.add(path)
+                text = files.read_text(path)
+                found.update(here(file) for file in REFERENCE.findall(text))
                 modules.extend(IMPORT.findall(text))
                 break
-    return sorted(files)
+    return sorted(found)
 
 
 def code_fingerprint() -> str:
+    return fingerprint(Files.here())
+
+
+def fingerprint(files: Files) -> str:
+    """The sha1 of every runtime file's bytes, "" when one cannot be read."""
     digest = hashlib.sha1()
     try:
-        for path in runtime_files():
-            with open(path, "rb") as f:
-                digest.update(f.read())
+        for path in runtime_files(files):
+            digest.update(files.read_bytes(path))
     except OSError:
         return ""
     return digest.hexdigest()

@@ -81,23 +81,60 @@ def warn(text: str) -> None:
     print(f"[service] {text}", file=sys.stderr, flush=True)
 
 
-def mirror_log() -> str:
-    """log-path.sh's MIRROR_LOG: the one file the agent logs to and mirror.sh rotates."""
-    done = subprocess.run(["bash", "-c", '. "$1"; printf %s "$MIRROR_LOG"', "log-path",
-                           os.path.join(HERE, "log-path.sh")], stdout=subprocess.PIPE, text=True, check=True)
-    return done.stdout
+class Launchd:
+    """The machine's launchd, its files and its vault, one effect a method."""
+
+    def which(self, tool: str) -> Optional[str]:
+        return shutil.which(tool)
+
+    def mirror_log(self) -> str:
+        """log-path.sh's MIRROR_LOG: the one file the agent logs to and mirror.sh rotates."""
+        done = subprocess.run(["bash", "-c", '. "$1"; printf %s "$MIRROR_LOG"', "log-path",
+                               os.path.join(HERE, "log-path.sh")], stdout=subprocess.PIPE, text=True, check=True)
+        return done.stdout
+
+    def launchctl(self, *args: str, quiet: bool = False) -> int:
+        return subprocess.run(["launchctl", *args], stderr=subprocess.DEVNULL if quiet else None).returncode
+
+    def write_plist(self, text: str, log: str) -> None:
+        os.makedirs(os.path.dirname(PLIST), exist_ok=True)
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        with open(PLIST, "w") as f:
+            f.write(text)
+
+    def remove_plist(self) -> None:
+        if os.path.exists(PLIST):
+            os.remove(PLIST)
+
+    def service_print(self) -> str:
+        done = subprocess.run(["launchctl", "print", SERVICE], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                              text=True)
+        return done.stdout
+
+    def pause(self, seconds: int) -> None:
+        subprocess.run(["sleep", str(seconds)])
+
+    def agent_under_the_vault(self) -> int:
+        """This agent again under `secrets run`: its status, 127 when the vault cannot be run."""
+        try:
+            return subprocess.run(["secrets", "run", "movies", "MONGODB_URI", "--", sys.executable,
+                                   os.path.abspath(__file__), "agent"]).returncode
+        except OSError:
+            return 127
+
+    def has_uri(self) -> bool:
+        return bool(os.environ.get("MONGODB_URI"))
+
+    def logs(self) -> NoReturn:
+        os.execvp("tail", ["tail", "-n", "40", "-f", self.mirror_log()])
 
 
-def launchctl(*args: str, quiet: bool = False) -> int:
-    return subprocess.run(["launchctl", *args], stderr=subprocess.DEVNULL if quiet else None).returncode
-
-
-def agent_path() -> str:
+def agent_path(launchd: Launchd) -> str:
     """Where the tools resolve in this process (which has the user's full PATH), their directories de-duplicated, then
     /usr/bin:/bin."""
     dirs: List[str] = []
     for tool in TOOLS:
-        found = shutil.which(tool)
+        found = launchd.which(tool)
         if not found:
             warn(f"WARN: '{tool}' not found in PATH — the agent may fail to find it")
         elif os.path.abspath(os.path.dirname(found)) not in dirs:
@@ -105,15 +142,12 @@ def agent_path() -> str:
     return ":".join([*dirs, "/usr/bin", "/bin"])
 
 
-def install() -> int:
-    path, log = agent_path(), mirror_log()
-    os.makedirs(os.path.dirname(PLIST), exist_ok=True)
-    os.makedirs(os.path.dirname(log), exist_ok=True)
-    with open(PLIST, "w") as f:
-        f.write(PLIST_TEXT.format(label=LABEL, name=NAME, root=ROOT, path=path, log=log))
+def install(launchd: Launchd) -> int:
+    path, log = agent_path(launchd), launchd.mirror_log()
+    launchd.write_plist(PLIST_TEXT.format(label=LABEL, name=NAME, root=ROOT, path=path, log=log), log)
     # Reload cleanly: boot out any prior copy (ignore "not loaded"), then in.
-    launchctl("bootout", SERVICE, quiet=True)
-    code = launchctl("bootstrap", DOMAIN, PLIST) or launchctl("enable", SERVICE)
+    launchd.launchctl("bootout", SERVICE, quiet=True)
+    code = launchd.launchctl("bootstrap", DOMAIN, PLIST) or launchd.launchctl("enable", SERVICE)
     if code:
         return code
     say(f"installed + started: {LABEL}")
@@ -122,52 +156,41 @@ def install() -> int:
     return 0
 
 
-def uninstall() -> int:
-    launchctl("bootout", SERVICE, quiet=True)
-    if os.path.exists(PLIST):
-        os.remove(PLIST)
+def uninstall(launchd: Launchd) -> int:
+    launchd.launchctl("bootout", SERVICE, quiet=True)
+    launchd.remove_plist()
     say(f"uninstalled: {LABEL}")
     say("the native mirror Mongo is left running; stop it with:")
     print("          brew services stop mongodb-community@7.0", flush=True)
     return 0
 
 
-def status() -> int:
-    done = subprocess.run(["launchctl", "print", SERVICE], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          text=True)
-    lines = [line for line in done.stdout.splitlines() if STATUS_LINE.match(line)]
+def status(launchd: Launchd) -> int:
+    lines = [line for line in launchd.service_print().splitlines() if STATUS_LINE.match(line)]
     print("\n".join(lines) if lines else "[service] not loaded", flush=True)
     return 0
 
 
-def logs() -> NoReturn:
-    os.execvp("tail", ["tail", "-n", "40", "-f", mirror_log()])
+def logs(launchd: Launchd) -> NoReturn:
+    launchd.logs()
 
 
-def pause(seconds: int) -> None:
-    subprocess.run(["sleep", str(seconds)])
-
-
-def under_the_vault() -> int:
+def under_the_vault(launchd: Launchd) -> int:
     """MONGODB_URI unset: this agent again under the vault, once. Not exec: when the vault says no (Touch ID declined, or
     timed out with nobody at the Mac) launchd's KeepAlive would otherwise re-prompt every ThrottleInterval. Wait a
     while instead, then let launchd try again."""
-    try:
-        code = subprocess.run(["secrets", "run", "movies", "MONGODB_URI", "--", sys.executable,
-                               os.path.abspath(__file__), "agent"]).returncode
-    except OSError:
-        code = 127
-    if code == 0:
+    if launchd.agent_under_the_vault() == 0:
         return 0
     warn("could not read MONGODB_URI from the Touch ID vault — asking again in 10 minutes")
-    pause(600)
+    launchd.pause(600)
     return 1
 
 
 class MirrorLoop:
     """mirror.sh, restarted 10 s after each exit; a TERM or INT ends the running one and the agent (exit 0)."""
 
-    def __init__(self) -> None:
+    def __init__(self, launchd: Launchd) -> None:
+        self.launchd = launchd
         self.child: Optional["subprocess.Popen[bytes]"] = None
 
     def end(self, _signum: int, _frame: Optional[FrameType]) -> NoReturn:
@@ -184,16 +207,16 @@ class MirrorLoop:
             self.child = None
             print(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} [service] mirror.sh exited — restarting it in 10s",
                   flush=True)
-            pause(10)
+            self.launchd.pause(10)
 
 
-def agent() -> int:
-    if not os.environ.get("MONGODB_URI"):
-        return under_the_vault()
-    MirrorLoop().run()
+def agent(launchd: Launchd) -> int:
+    if not launchd.has_uri():
+        return under_the_vault(launchd)
+    MirrorLoop(launchd).run()
 
 
-COMMANDS: Dict[str, Callable[[], int]] = {"install": install, "uninstall": uninstall, "status": status, "logs": logs,
+COMMANDS: Dict[str, Callable[[Launchd], int]] = {"install": install, "uninstall": uninstall, "status": status, "logs": logs,
                                           "agent": agent}
 
 
@@ -202,7 +225,7 @@ def main(argv: List[str]) -> int:
     if command is None:
         print(f"usage: {NAME} {{install|uninstall|status|logs|agent}}", file=sys.stderr)
         return 1
-    return command()
+    return command(Launchd())
 
 
 if __name__ == "__main__":
