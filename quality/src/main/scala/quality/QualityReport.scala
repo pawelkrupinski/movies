@@ -41,8 +41,8 @@ import scala.jdk.CollectionConverters.*
  *               project/ too), limit 0
  *   value-class-lambda  a source's lambdas over a value class that the compiler eta-reduces into a ClassCastException
  *               (ValueClassLambdas: EVERY Scala source), limit 0
- *   point-marker / unmarked-tests  a test source's misplaced `thePoint { }` markers (limit 0, no row ever) and its test cases
- *               with none (PointMarkers: every test source), frozen and only falling
+ *   point-marker  a test source's misplaced `thePoint { }` markers (PointMarkers: every test source), limit 0, no row ever;
+ *               a marker is optional, an unmarked test is no finding
  *   string-id   a source's ids declared a bare String / Int / Long (TypedIds), limit 0
  *   hand-json   a source's JSON read by hand -- lookups, node matches, raw decodes, kept parses (HandJson), limit 0
  *   port-bare-impl / private-transport / port-subclass-client  a source's links of a registered port's chain that bypass its
@@ -118,7 +118,7 @@ object QualityReport {
       SafetyRows.rows(measurement) ++ ListIdioms.rows(listIdioms) ++ ValueClassLambdas.rows(valueClassLambdas) ++ PointMarkers.rows(points) ++ TypedIds.rows(measurement.stringIds) ++ HandJson.rows(measurement.handJson) ++
       PortDecorators.rows(ports) ++ construction.toSeq.flatMap(ConstructionIo.rows) ++ Families.rows(families, familyLimits))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
-    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++ TestClones.longMethodReport(longTests) ++ PointMarkers.report(points) ++
+    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++ TestClones.longMethodReport(longTests) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report) ++
       FamilyReport.report(families, familyLimits)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))

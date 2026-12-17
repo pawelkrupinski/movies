@@ -30,7 +30,7 @@
 #                JSON-LD flattening's and TmdbStore's rows of scala-mixed-exceptions.tsv (the owner, 2026-12-14; mixed_exceptions.py refuses
 #                a hand-json row for any other source)
 #   value-class  value-class-lambda of any Scala source (quality.ValueClassLambdas)  test/resources/scala-value-class-baseline.tsv  (none)
-#   point-markers  point-marker / unmarked-tests of a test source (quality.PointMarkers)  test/resources/scala-point-markers-baseline.tsv  (none)
+#   point-markers  point-marker of a test source (quality.PointMarkers)  test/resources/scala-point-markers-baseline.tsv  (none)
 #   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
 #                (quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
 #                cross-cutting concerns are decorators"); only falls, as safety
@@ -118,12 +118,12 @@ SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "paramet
 LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala source: limit 0, no exception row admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
-POINT_KINDS = ("point-marker", "unmarked-tests")  # quality.PointMarkers, every test source: a misplaced marker (limit 0, never kept), a test without one
+POINT_KINDS = ("point-marker",)  # quality.PointMarkers, every test source: a misplaced marker (limit 0, never kept)
 VALUE_CLASS_KINDS = ("value-class-lambda",)  # quality.ValueClassLambdas, every Scala source: a lambda that crashes, per source
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # quality.PortDecorators, per source
 FAMILY_COMPONENTS = baseline_ratchet.FAMILY_COMPONENTS
 FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # quality.Families: a family's score, then its smell components
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS + ("unmarked-tests",)
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS
 
 
 def integer(text: str) -> float:
@@ -315,8 +315,8 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
     Ratchet("point-markers", "test/resources/scala-point-markers-baseline.tsv", "Design", POINT_KINDS,
             """# THE SCALA POINT-MARKERS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every Scala TEST source's test cases (quality.PointMarkers; the owner, 2026-12-17): `thePoint { }` (testkit's tools.ThePoint) wraps
-# the assertions a test exists to make, once, as its last statement. `point-marker <path>`: misplaced markers, limit 0, never a row;
-# `unmarked-tests <path>`: test cases without one, frozen 2026-12-17 and only falling -- a new test carries its marker; no trailer.""",
+# the assertions a test exists to make, once, as its last statement. `point-marker <path>`: misplaced markers, limit 0, never a row.
+# A marker is optional (the owner, 2026-12-17): a test without one has every assertion essential.""",
             "Wrap the assertion(s) the test exists to make in `thePoint { ... }` (`import tools.ThePoint.thePoint`) as its last"
             " statement, once; a marker in a helper is no test's point.",
             unadmitted=POINT_KINDS),

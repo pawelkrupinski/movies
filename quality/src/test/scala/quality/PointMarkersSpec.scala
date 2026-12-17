@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 
 import tools.ThePoint.thePoint
 
-/** Where a test's point marker may stand, and the test cases without one (quality.PointMarkers), each shape and its twin; and
+/** Where a test's point marker may stand, and that a test case without one is accepted (quality.PointMarkers), each shape and its twin; and
  *  the families measure reading a test member's marked assertions as no logic (quality.Families). */
 class PointMarkersSpec extends AnyFlatSpec with Matchers {
 
@@ -19,13 +19,13 @@ class PointMarkersSpec extends AnyFlatSpec with Matchers {
                          |  }
                          |  it should "c" in eventually { thePoint { 2 shouldBe 2 } }
                          |  test("d") { thePoint(assert(true)) }""".stripMargin)
-    thePoint { read shouldBe PointMarkers.Reading(Nil, 3, Nil) }
+    thePoint { read shouldBe PointMarkers.Reading(Nil) }
   }
 
-  "a test case without a marker" should "count as unmarked, at its line" in {
+  "a test case without a marker" should "be accepted: the marker is optional" in {
     val read = reading("""  "a" should "b" in { 1 shouldBe 1 }
                          |  it should "c" in { thePoint { 2 shouldBe 2 } }""".stripMargin)
-    thePoint { (read.tests, read.unmarked) shouldBe (2, Seq(2)) }
+    thePoint { read shouldBe PointMarkers.Reading(Nil) }
   }
 
   "a marker not last, a second marker, a marker outside every test" should "each be misplaced" in {
@@ -73,12 +73,8 @@ class PointMarkersSpec extends AnyFlatSpec with Matchers {
     thePoint { member.logicLines shouldBe Seq(3, 6, 7) }
   }
 
-  "the rows" should "hold both kinds at 0, one row a source with a finding" in {
-    val found = Seq("a.scala" -> PointMarkers.Reading(Seq(3 -> PointMarkers.Rule.OnePerTest), 4, Seq(1, 9)),
-      "b.scala" -> PointMarkers.Reading(Nil, 1, Nil))
-    thePoint {
-      PointMarkers.rows(found) shouldBe Seq("limit\tpoint-marker\t0", "limit\tunmarked-tests\t0", "point-marker\ta.scala\t1",
-        "unmarked-tests\ta.scala\t2")
-    }
+  "the rows" should "hold the limit at 0, one row a source with a misplaced marker" in {
+    val found = Seq("a.scala" -> PointMarkers.Reading(Seq(3 -> PointMarkers.Rule.OnePerTest)), "b.scala" -> PointMarkers.Reading(Nil))
+    thePoint { PointMarkers.rows(found) shouldBe Seq("limit\tpoint-marker\t0", "point-marker\ta.scala\t1") }
   }
 }

@@ -69,8 +69,6 @@ hand-json\ta/src/main/scala/A.scala\t4
 limit\tvalue-class-lambda\t0
 value-class-lambda\ta/src/test/scala/ASpec.scala\t2
 limit\tpoint-marker\t0
-limit\tunmarked-tests\t0
-unmarked-tests\ta/src/test/scala/ASpec.scala\t7
 limit\tport-bare-impl\t0
 port-bare-impl\ta/src/test/scala/ASpec.scala\t3
 limit\tprivate-transport\t0
@@ -573,24 +571,14 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.commit({"test/resources/scala-mixed-exceptions.tsv": f"value-class-lambda\t{new}\t2026-12-17\twhy\t1\n"}, "keep one")
         self.assert_passes(added)
 
-    def test_a_new_unmarked_test_or_a_misplaced_marker_is_refused_an_exception_keeps_only_unmarked_tests(self):
-        """The point markers (the owner, 2026-12-17): a source's unmarked test cases only fall -- a new test source with one, or a
-        frozen source gaining one, is refused whatever the trailer (a NEW test carries its marker), a fall is recorded -- and a
-        misplaced marker is refused outright: a dated scala-mixed-exceptions.tsv row keeps unmarked tests, never a marker."""
-        frozen, new = "a/src/test/scala/ASpec.scala", "a/src/test/scala/BSpec.scala"
-        added = rows(f"unmarked-tests\t{new}\t1")
-        head = self.commit({POINTS: added}, "a new spec\n\nDesign: no trailer admits it")
-        self.assert_fails(added, "BSpec.scala", rng=f"{self.base}..{head}")
-        self.commit({POINTS: ROWS}, "back")
-        self.assert_fails(rows(f"unmarked-tests\t{frozen}\t8", drop=(f"unmarked-tests\t{frozen}",)),
-                          f"unmarked-tests {frozen}: 8, past its baseline 7")
-        self.assert_only_unrecorded(rows(f"unmarked-tests\t{frozen}\t5", drop=(f"unmarked-tests\t{frozen}",)),
-                                    f"unmarked-tests {frozen} 7 -> 5")
+    def test_a_misplaced_marker_is_refused_outright_a_test_without_a_marker_is_no_finding(self):
+        """The point markers (the owner, 2026-12-17): a marker is optional, so the baseline holds no unmarked-tests kind and a new
+        test source carries no row; a misplaced marker is refused outright and no dated scala-mixed-exceptions.tsv row keeps one."""
+        frozen = "a/src/test/scala/ASpec.scala"
+        self.assert_passes(ROWS)
         misplaced = rows(f"point-marker\t{frozen}\t1")
         self.assert_fails(misplaced, f"point-marker {frozen}: 1, past the limit 0")
-        self.commit({"test/resources/scala-mixed-exceptions.tsv": f"unmarked-tests\t{new}\t2026-12-17\twhy\t1\n"
-                                                                  f"point-marker\t{frozen}\t2026-12-17\twhy\t1\n"}, "keep")
-        self.assert_passes(added)
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": f"point-marker\t{frozen}\t2026-12-17\twhy\t1\n"}, "keep")
         self.assert_fails(misplaced, "point-marker")
 
     def test_the_json_ld_flattening_the_exceptions_hold_is_theirs_any_other_source_still_refused(self):

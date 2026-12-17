@@ -51,18 +51,17 @@ SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "paramet
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
 VALUE_CLASS_KINDS = ("value-class-lambda",)  # quality.ValueClassLambdas, keyed by a source
-POINT_KINDS = ("unmarked-tests",)  # quality.PointMarkers' test cases without a marker, keyed by a source (a misplaced marker is never kept)
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")
 FAMILY_KINDS = ("family",)  # a family of implementations kept on purpose, keyed by its root's FQN (quality.Families)
-KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + VALUE_CLASS_KINDS + POINT_KINDS + PORT_KINDS + FAMILY_KINDS  # its EXCEPTED_KINDS
-PER_SOURCE = ("partial-call", "string-id", "hand-json") + VALUE_CLASS_KINDS + POINT_KINDS + PORT_KINDS  # the kinds keyed by a source
+KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + VALUE_CLASS_KINDS + PORT_KINDS + FAMILY_KINDS  # its EXCEPTED_KINDS
+PER_SOURCE = ("partial-call", "string-id", "hand-json") + VALUE_CLASS_KINDS + PORT_KINDS  # the kinds keyed by a source
 # The JSON-LD flattening (the owner, 2026-12-14). JsonText's `parsed` was named too "if it stays" for JSON-LD alone; it still
 # serves other decoders (callers to move to `JsonText.decoded`), so it stays a frozen baseline row instead.
 # And TmdbStore's `bsonOf` (the owner, 2026-12-14): an arbitrary JSON tree converted to BSON for storage, the stored format kept stable.
 HAND_JSON_SOURCES = ("common/src/main/scala/tools/JsonLdNodes.scala", "worker/src/main/scala/services/tmdb/TmdbStore.scala")
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
                          standing="Mixed methods, read call chains and clone groups kept as exceptions")
-FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | <partial-call|string-id|hand-json|value-class-lambda|unmarked-tests|port-bare-impl|private-transport|port-subclass-client><TAB><path>"
+FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | <partial-call|string-id|hand-json|value-class-lambda|port-bare-impl|private-transport|port-subclass-client><TAB><path>"
         " | construction-io<TAB><path>:<Type> | family<TAB><root FQN>"
         " | test-copies<TAB><path>[|<path>..]"
         " | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>")

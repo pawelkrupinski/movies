@@ -113,13 +113,13 @@ before the change and passes after. No such test, not committable. `scripts/fail
   Playwright WebKit and the Simulator): test the closest reachable mechanism (the maximum-scale toggle) and say in the
   commit message / report that the behaviour itself is unreachable and why. "Observable only via a running
   server/browser" is not that exception.
-- **Every test marks its point** (the owner, 2026-12-17, adopted from a sibling repository): `thePoint { ... }` (testkit's
-  `tools.ThePoint`, `import tools.ThePoint.thePoint`; a no-op at run time) wraps the assertion(s) a test case exists to make, ONCE,
-  as its LAST statement. The families measure reads those assertions as the test's own point, no logic and no clone of a test
-  member; a secondary check outside it counts like any code (extract it when it repeats). `quality.PointMarkers` holds it in
-  `test/resources/scala-point-markers-baseline.tsv`: a misplaced marker (a second one, not last, in a helper) is refused outright
-  (`point-marker`, limit 0, no row ever), and a source's test cases without one (`unmarked-tests`, frozen 2026-12-17 at 14,992 of
-  14,998, only falling, no trailer) may not grow: a NEW test carries its marker. The report prints the share unmarked.
+- **A test may mark its point** (the owner, 2026-12-17, adopted from a sibling repository; optional, no migration): `thePoint { ... }`
+  (testkit's `tools.ThePoint`, `import tools.ThePoint.thePoint`; a no-op at run time) wraps the assertion(s) a test case exists to
+  make, ONCE, as its LAST statement. An UNMARKED test means every assertion in it is essential: a refactor weakens or drops none. A
+  MARKED test means only the assertions inside `thePoint` are its point: those outside it may be refactored, folded or dropped. The
+  families measure reads the marked assertions as no logic and no clone of a test member. `quality.PointMarkers` holds the placement
+  in `test/resources/scala-point-markers-baseline.tsv`: a misplaced marker (a second one, not last, in a helper) is refused outright
+  (`point-marker`, limit 0, no row ever); an unmarked test is no finding.
 - Exploratory spikes may skip test-first but owe the test before commit. Extend a neighbouring test rather than
   inventing a new style. Pure logic: in-memory unit tests. Composed services: the existing
   `*/src/test/scala/services/...` patterns wiring fakes / in-memory implementations.

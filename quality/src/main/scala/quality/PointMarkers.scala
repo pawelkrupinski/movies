@@ -14,8 +14,9 @@ import scala.meta.transversers.XtensionCollectionLikeUI
  *                   statement (or the last statement of the wrapper that statement is: a block, `eventually { }`, a call's last
  *                   argument, a lambda's body, `for ... yield`, `new F { }`), or one outside every test case (a helper's checks
  *                   are no test's point). Limit 0, no row ever.
- *   unmarked-tests  a source's test cases holding no marker; frozen at its introduction and only falling, a new source at 0: a
- *                   NEW test needs its marker.
+ *
+ * A marker is OPTIONAL (the owner, 2026-12-17): a test without one is no finding, and every assertion in it is essential; in a
+ * marked test only the assertions inside the marker are its point.
  *
  * A TEST CASE is the body ScalaTest registers: `"..." in { ... }` (`is`, `ignore` alike: FlatSpec's `it should "..." in`,
  * `they should`, WordSpec) and `test("...") { ... }` / `it("...") { ... }` / `scenario` / `property`, the innermost one
@@ -32,8 +33,8 @@ object PointMarkers {
     case LastStatement extends Rule("`thePoint { }` is not the test case's last statement (or stands outside every test case): the point closes the test")
   }
 
-  /** One source's reading: its misplaced markers and its test cases without one. */
-  final case class Reading(misplaced: Seq[(Int, Rule)], tests: Int, unmarked: Seq[Int])
+  /** One source's reading: its misplaced markers. */
+  final case class Reading(misplaced: Seq[(Int, Rule)])
 
   /** The infix words registering a test case (`"..." in { ... }`). */
   private val InfixTestWords = Set("in", "is", "ignore")
@@ -61,10 +62,7 @@ object PointMarkers {
     }
     val repeated = owned.collect { case (marker, Some(body)) => body -> marker }.groupMap(_._1)(_._2).values
       .flatMap(_.sortBy(_.pos.start).drop(1))
-    val marked = owned.flatMap(_._2).toSet
-    // a test case nesting another (a WordSpec `should { ... in }` is no `in`; a test inside a test is rare) counts once a body
-    Reading((misplaced.map(line(_) -> Rule.LastStatement) ++ repeated.map(line(_) -> Rule.OnePerTest)).sortBy(f => (f._1, f._2.ordinal)),
-      bodies.size, bodies.filterNot(marked).map(line).sorted)
+    Reading((misplaced.map(line(_) -> Rule.LastStatement) ++ repeated.map(line(_) -> Rule.OnePerTest)).sortBy(f => (f._1, f._2.ordinal)))
   }
 
   /** The lines (1-based) of the ASSERTION statements inside each marker of a tree: the point of its test, which the families
@@ -73,26 +71,16 @@ object PointMarkers {
     tree.collect { case marked: Term.Apply if isMarker(marked) => marked.argClause.values.flatMap(statementsOf).filter(isAssertion) }
       .flatten.flatMap(t => (t.pos.startLine + 1) to (t.pos.endLine + 1)).toSet
 
-  /** The rows: the limits, then each source with a misplaced marker and each with an unmarked test case, and how many. */
+  /** The rows: the limit, then each source with a misplaced marker, and how many. */
   def rows(found: Seq[(String, Reading)]): Seq[String] =
-    Seq("limit\tpoint-marker\t0", "limit\tunmarked-tests\t0") ++
-      found.filter(_._2.misplaced.nonEmpty).sortBy(_._1).map { case (path, r) => s"point-marker\t$path\t${r.misplaced.size}" } ++
-      found.filter(_._2.unmarked.nonEmpty).sortBy(_._1).map { case (path, r) => s"unmarked-tests\t$path\t${r.unmarked.size}" }
+    "limit\tpoint-marker\t0" +:
+      found.filter(_._2.misplaced.nonEmpty).sortBy(_._1).map { case (path, r) => s"point-marker\t$path\t${r.misplaced.size}" }
 
-  /** One line a misplaced marker or unmarked test (scripts/ratchet-explain). */
+  /** One line a misplaced marker (scripts/ratchet-explain). */
   def explained(found: Seq[(String, Reading)]): Seq[String] =
     found.sortBy(_._1).flatMap { case (path, r) =>
-      r.misplaced.map { case (at, rule) => s"point-marker\t$path\tfinding\t$path:$at\t${rule.says}" } ++
-        r.unmarked.map(at => s"unmarked-tests\t$path\tfinding\t$path:$at\ta test case with no `thePoint { }`")
+      r.misplaced.map { case (at, rule) => s"point-marker\t$path\tfinding\t$path:$at\t${rule.says}" }
     }
-
-  /** The report's lines: the share of test cases with no marker, the progress figure. */
-  def report(found: Seq[(String, Reading)]): Seq[String] = {
-    val tests = found.map(_._2.tests).sum
-    val unmarked = found.map(_._2.unmarked.size).sum
-    val share = if (tests == 0) 0.0 else 100.0 * unmarked / tests
-    Seq("", "## Test points", "", f"$unmarked of $tests test cases ($share%.1f%%) carry no `thePoint { }` (held: scala-point-markers-baseline.tsv).")
-  }
 
   private def line(t: Tree): Int = t.pos.startLine + 1
 
