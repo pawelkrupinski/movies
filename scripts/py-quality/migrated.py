@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from typing import Callable, Dict, Iterable, List, Set
+from typing import Callable, Dict, Iterable, List, Set, Tuple
 
 TOOLS = "scripts/shell-py-progress/migrate-tools.tsv"
 BASE = re.compile(r"\bits base ([0-9a-f]{7,40})\b")
@@ -37,42 +37,58 @@ def named(path: str, text: str, measured: Set[str]) -> Set[str]:
     return out
 
 
-def reached(root: str, tools: Iterable[str], sources: Dict[str, str], edges: Dict[str, Set[str]],
+class Checkout:
+    """The checkout at `root` as the migrated-tool measure reads it, one effect a call: a file's text, whether it is
+    there, and the files git has at a commit."""
+
+    def __init__(self, root: str) -> None:
+        self.root = root
+
+    def read(self, path: str) -> str:
+        """The file's text under the checkout; "" when it cannot be read."""
+        try:
+            with open(os.path.join(self.root, path), encoding="utf-8", errors="replace") as f:
+                return f.read()
+        except OSError:
+            return ""
+
+    def is_file(self, path: str) -> bool:
+        return os.path.isfile(os.path.join(self.root, path))
+
+    def listed_at(self, commit: str) -> Tuple[int, str]:
+        """(exit status, stdout) of `git ls-tree -r --name-only <commit>`."""
+        shown = subprocess.run(["git", "-C", self.root, "ls-tree", "-r", "--name-only", commit],
+                               capture_output=True, text=True)
+        return shown.returncode, shown.stdout
+
+
+def reached(checkout: Checkout, tools: Iterable[str], sources: Dict[str, str], edges: Dict[str, Set[str]],
             new: Callable[[str], bool]) -> Set[str]:
     """The tools' own files and every new measured file they reach, through new files only (an old one is never taken,
     so what it imports is never followed)."""
     measured = set(sources)
     found: Set[str] = set()
-    todo = [t for t in tools if t in measured or os.path.isfile(os.path.join(root, t))]
+    todo = [t for t in tools if t in measured or checkout.is_file(t)]
     while todo:
         path = todo.pop()
         if path in found:
             continue
         found.add(path)
-        text = sources[path] if path in sources else read(os.path.join(root, path))
+        text = sources[path] if path in sources else checkout.read(path)
         todo += [p for p in named(path, text, measured) | edges.get(path, set()) if new(p)]
     return found
 
 
-def read(path: str) -> str:
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read()
-    except OSError:
-        return ""
-
-
-def files(root: str, sources: Dict[str, str], edges: Dict[str, Set[str]]) -> Set[str]:
-    """The migrated tools' files in the checkout at `root`; none without the list. A base the clone lacks is an error."""
-    text = read(os.path.join(root, TOOLS))
+def files(checkout: Checkout, sources: Dict[str, str], edges: Dict[str, Set[str]]) -> Set[str]:
+    """The migrated tools' files in the checkout; none without the list. A base the clone lacks is an error."""
+    text = checkout.read(TOOLS)
     if not text:
         return set()
     base = BASE.search(text)
     if base is None:
         raise ValueError(f"{TOOLS} names no migration base (`its base <sha>` in its header)")
-    shown = subprocess.run(["git", "-C", root, "ls-tree", "-r", "--name-only", base.group(1)],
-                           capture_output=True, text=True)
-    if shown.returncode != 0:
+    code, tree = checkout.listed_at(base.group(1))
+    if code != 0:
         raise ValueError(f"the migration base {base.group(1)} ({TOOLS}) is not in this clone: git fetch origin main")
-    before = set(shown.stdout.splitlines())
-    return reached(root, listed(text), sources, edges, lambda p: p not in before)
+    before = set(tree.splitlines())
+    return reached(checkout, listed(text), sources, edges, lambda p: p not in before)

@@ -14,6 +14,7 @@ import signal
 import socket
 import sys
 import time
+from typing import List, Tuple
 
 
 def ns_pid(status_text):
@@ -30,26 +31,59 @@ def request(command, *args):
     return b"".join(part.encode() + b"\0" for part in ["1", command, *padded])
 
 
-def attach(host_pid, payload, wait_s=10.0):
-    """Sends `payload` to the JVM's attach listener, starting it (trigger file + SIGQUIT) when absent;
-    returns the JVM's whole reply."""
-    with open(f"/proc/{host_pid}/status") as f:
-        pid = ns_pid(f.read())
+def attach_paths(host_pid: int, pid: int) -> Tuple[str, List[str]]:
+    """(the attach listener's socket, the trigger files that start it) of the JVM at `host_pid`, `pid` inside its namespace."""
     root = f"/proc/{host_pid}/root"
-    sock_path = f"{root}/tmp/.java_pid{pid}"
-    triggers = [f"/proc/{host_pid}/cwd/.attach_pid{pid}", f"{root}/tmp/.attach_pid{pid}"]
+    return f"{root}/tmp/.java_pid{pid}", [f"/proc/{host_pid}/cwd/.attach_pid{pid}", f"{root}/tmp/.attach_pid{pid}"]
+
+
+def attach(node: "Node", host_pid: int, payload: bytes, wait_s: float = 10.0) -> str:
+    """Sends `payload` to the JVM's attach listener, starting it (trigger file + SIGQUIT) when absent;
+    returns the JVM's whole reply. `node` is the machine's edge (Node)."""
+    sock_path, triggers = attach_paths(host_pid, ns_pid(node.status_text(host_pid)))
     try:
-        if not os.path.exists(sock_path):
-            for t in triggers:
-                touch_quietly(t)
-            os.kill(host_pid, signal.SIGQUIT)
-            deadline = time.monotonic() + wait_s
-            while not os.path.exists(sock_path) and time.monotonic() < deadline:
-                time.sleep(0.1)
-        return converse(sock_path, payload)
+        if not node.exists(sock_path):
+            node.start_listener(host_pid, triggers)
+            deadline = node.deadline(wait_s)
+            while not node.arrived(sock_path, deadline):
+                node.pause()
+        return node.converse(sock_path, payload)
     finally:
+        node.remove_all(triggers)
+
+
+class Node:
+    """The node's /proc, files, signals and clock, one effect a call: `attach` decides, this does."""
+
+    def status_text(self, host_pid: int) -> str:
+        with open(f"/proc/{host_pid}/status") as f:
+            return f.read()
+
+    def exists(self, path: str) -> bool:
+        return os.path.exists(path)
+
+    def start_listener(self, host_pid: int, triggers: List[str]) -> None:
+        """The trigger files touched, then SIGQUIT: the JVM starts its attach listener."""
         for t in triggers:
+            touch_quietly(t)
+        os.kill(host_pid, signal.SIGQUIT)
+
+    def deadline(self, wait_s: float) -> float:
+        return time.monotonic() + wait_s
+
+    def arrived(self, sock_path: str, deadline: float) -> bool:
+        """Whether the listener's socket is there, or the deadline passed."""
+        return os.path.exists(sock_path) or time.monotonic() >= deadline
+
+    def pause(self) -> None:
+        time.sleep(0.1)
+
+    def remove_all(self, paths: List[str]) -> None:
+        for t in paths:
             remove_quietly(t)
+
+    def converse(self, sock_path: str, payload: bytes) -> str:
+        return converse(sock_path, payload)
 
 
 def touch_quietly(path: str) -> None:
@@ -90,11 +124,11 @@ def main(argv):
     parser.add_argument("--top", type=int, default=30, help="histogram rows shown")
     args = parser.parse_args(argv)
     if args.histo:
-        lines = attach(args.pid, request("inspectheap", "-live")).splitlines()
+        lines = attach(Node(), args.pid, request("inspectheap", "-live")).splitlines()
         print("\n".join(lines[:args.top + 3]))
         print(lines[-1] if lines else "no output")
     else:
-        print(attach(args.pid, request("dumpheap", args.path, "-live")).strip() or "no output")
+        print(attach(Node(), args.pid, request("dumpheap", args.path, "-live")).strip() or "no output")
 
 
 if __name__ == "__main__":

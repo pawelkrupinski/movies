@@ -589,7 +589,6 @@ mixed	scripts/floor-bash:install	6
 mixed	scripts/floor-bash:missing_tool	3
 mixed	scripts/gitops_specs.py:Check.worktree_at_main	4
 mixed	scripts/gitops_specs.py:manifests_run	4
-mixed	scripts/hooks/pre-commit:first_failure	3
 mixed	scripts/identity_boot_cost_cli.py:BootCost.classpath	5
 mixed	scripts/identity_boot_cost_cli.py:BootCost.measure	4
 mixed	scripts/identity_calibrate.py:Calibration.main	8
@@ -804,12 +803,6 @@ mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.claim	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.move_aside	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.restore	3
 mixed	scripts/lib/script_tests/select/script_tests_tree.py:Attribution.run_alone	7
-mixed	scripts/lib/vcs/tool_github.py:GitHub.asset_names	4
-mixed	scripts/lib/vcs/tool_github.py:GitHub.call	3
-mixed	scripts/lib/vcs/tool_github.py:GitHub.download	3
-mixed	scripts/lib/vcs/tool_github.py:GitHub.fetch_gzipped	3
-mixed	scripts/lib/vcs/tool_github.py:GitHub.json	3
-mixed	scripts/lib/vcs/tool_github.py:InMemoryGh.answer	8
 mixed	scripts/linux-tree-sync.py:checkout_paths	7
 mixed	scripts/linux-tree-sync.py:prune	7
 mixed	scripts/listing_history.py:run_command	3
@@ -823,7 +816,6 @@ mixed	scripts/local-mirror/mirror_supervisor.py:Supervisor.needs_reseed	3
 mixed	scripts/local-mirror/mirror_supervisor.py:Supervisor.run	4
 mixed	scripts/local-mirror/mirror_supervisor.py:Supervisor.watch	7
 mixed	scripts/local-mirror/mirror_supervisor.py:bounded	3
-mixed	scripts/ops/dumpheap.py:attach	6
 mixed	scripts/own_mongod.py:run	3
 mixed	scripts/page_tests_local.py:PageTests.must	3
 mixed	scripts/page_tests_local.py:PageTests.row	4
@@ -839,14 +831,11 @@ mixed	scripts/pre_push.py:checkout	4
 mixed	scripts/pure_move_check.py:check	5
 mixed	scripts/pure_move_git.py:Blobs.get	5
 mixed	scripts/pure_move_git.py:Blobs.text	3
-mixed	scripts/py-quality/migrated.py:files	4
-mixed	scripts/py-quality/migrated.py:reached	9
 mixed	scripts/py-quality/pyright.py:ensure	3
 mixed	scripts/py-quality/pyright.py:install	4
 mixed	scripts/py-quality/pyright.py:python_directory	4
 mixed	scripts/py-quality/pyright.py:run	4
 mixed	scripts/py-quality/pyright.py:run_staged	5
-mixed	scripts/py-quality/report.py:python_files	4
 mixed	scripts/py-quality/report.py:run	4
 mixed	scripts/python-venv:serve	3
 mixed	scripts/python-venv:settle	3

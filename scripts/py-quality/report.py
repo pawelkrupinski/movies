@@ -64,10 +64,10 @@ Tokens = Dict[str, List[clones.Token]]
 Measured = Dict[str, List[functions.Function]]
 
 
-def is_python(root: str, path: str) -> bool:
+def is_python(tree: "Tree", path: str) -> bool:
     if path.endswith(".py"):
         return True
-    return "." not in os.path.basename(path) and python_shebang(first_line(root, path))
+    return "." not in os.path.basename(path) and python_shebang(tree.first_line(path))
 
 
 def python_shebang(first: bytes) -> bool:
@@ -96,8 +96,29 @@ def is_file(root: str, path: str) -> bool:
     return os.path.isfile(os.path.join(root, path))
 
 
+class Tree:
+    """The checkout at `root` as the measure lists it, one effect a call: the tracked files, whether one is a file, a
+    file's first line."""
+
+    def __init__(self, root: str) -> None:
+        self.root = root
+
+    def tracked(self) -> List[str]:
+        return tracked(self.root)
+
+    def is_file(self, path: str) -> bool:
+        return is_file(self.root, path)
+
+    def first_line(self, path: str) -> bytes:
+        return first_line(self.root, path)
+
+
+def python_paths(tree: Tree) -> List[str]:
+    return sorted(p for p in set(tree.tracked()) if tree.is_file(p) and is_python(tree, p))
+
+
 def python_files(root: str) -> List[str]:
-    return sorted(p for p in set(tracked(root)) if is_file(root, p) and is_python(root, p))
+    return python_paths(Tree(root))
 
 
 def read_sources(root: str, paths: Sequence[str]) -> Dict[str, str]:
@@ -201,7 +222,7 @@ def measure(root: str, typed: Optional[List[str]], checking: bool) -> Tuple[List
     p = parsed(sources)
     healths = family_healths(p)
     baseline = baseline_ratchet.parse(Files.here().read_text_or(os.path.join(root, py_quality_ratchet.BASELINE), ""))
-    migrated_files: Set[str] = migrated.files(root, sources, p.edges) if checking else set()
+    migrated_files: Set[str] = migrated.files(migrated.Checkout(root), sources, p.edges) if checking else set()
     return (function_rows(p.measured) + file_rows(sources, p.tokens, p.edges)
             + family_rows.held(healths, FAMILY_LIMITS, kept_families(root))
             + pyright_rows(root, files, typed, baseline), migrated_files, healths)

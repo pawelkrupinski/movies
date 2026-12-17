@@ -91,7 +91,7 @@ pyright	scripts/ios-simulators	12
 pyright	scripts/linux-tree-sync.py	8
 pyright	scripts/listing_history.py	28
 pyright	scripts/ml-identity/cross_country_experiment.py	18
-pyright	scripts/ops/dumpheap.py	13
+pyright	scripts/ops/dumpheap.py	8
 pyright	scripts/poster_hash.py	13
 pyright	scripts/recording_diff.py	17
 pyright	scripts/rule_firing_prod.py	33

@@ -30,14 +30,17 @@ RELEASES: Dict[str, Dict[str, bytes]] = {"store": {"a.tsv": b"row\n", "r.gz": gz
 STUB = """#!{python} -B
 import base64, json, sys
 sys.path.insert(0, {lib!r})
+import atomic
 from vcs import tool_github
 with open({state!r}) as f:
     state = json.load(f)
 releases = {{t: {{n: base64.b64decode(d) for n, d in a.items()}} for t, a in state["releases"].items()}}
-code, out, err = tool_github.InMemoryGh(state["api"], releases).answer(sys.argv[1:])
-sys.stdout.write(out)
-sys.stderr.write(err)
-sys.exit(code)
+reply = tool_github.InMemoryGh(state["api"], releases).answer(sys.argv[1:])
+if reply.written:
+    atomic.write_bytes(*reply.written)  # gh writes the file: the process boundary's one effect
+sys.stdout.write(reply.stdout)
+sys.stderr.write(reply.stderr)
+sys.exit(reply.code)
 """
 
 
@@ -109,7 +112,7 @@ class GhProcessContractTest(Contract):
 class InMemoryGhTest(unittest.TestCase):
     def test_an_unheld_command_or_jq_says_so(self) -> None:
         gh = tool_github.InMemoryGh(API, RELEASES)
-        self.assertEqual(1, gh.answer(["pr", "list"])[0])
+        self.assertEqual(1, gh.answer(["pr", "list"]).code)
         with self.assertRaisesRegex(ValueError, "only .key and"):
             tool_github.jq_path({}, ".a | length")
 

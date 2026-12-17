@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from processes import machine  # noqa: E402
@@ -84,10 +84,10 @@ def regenerate(top: str, script: str, arguments: Sequence[str], listed: str) -> 
     return not wanted(top, script, listed) or ran(top, script, arguments, listed)
 
 
-def first_failure(top: str) -> str:
-    """The message of the first generated list that could not be brought current ("" when all are)."""
+def first_failure(top: str, regen: Callable[[str, str, Sequence[str], str], bool]) -> str:
+    """The message of the first generated list that `regen` could not bring current ("" when all are)."""
     for script, arguments, listed in GENERATED:
-        if not regenerate(top, script, arguments, listed):
+        if not regen(top, script, arguments, listed):
             return failure(script, arguments)
     return ""
 
@@ -102,7 +102,7 @@ def main() -> int:
         return 0
     facts = read_facts()
     if is_linked_worktree(facts.git_dir, facts.common_dir):
-        failed = first_failure(facts.top)
+        failed = first_failure(facts.top, regenerate)
         sys.stderr.write(failed)
         return 1 if failed else 0
     sys.stderr.write(REFUSAL.format(top=facts.top))
