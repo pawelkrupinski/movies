@@ -10,6 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.IndependentCases
 
 import java.time.LocalDate
+import tools.ThePoint.thePoint
 
 /**
  * Per input kind, the no-drift principle (docs/design/identity-no-drift.md, "The harness"): decide without an input, let
@@ -38,15 +39,17 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
   private def toothless(cases: Seq[LateInputs.Scenario]): Seq[String] = cases.filterNot(LateInputs.matters).map(_.name)
 
   "every input kind" should "have cases, each moving the whole resolve when it arrives" in {
-    Kind.values.toSeq.filterNot(kind => everyCase.exists(_.kind == kind)) shouldBe empty
-    toothless(everyCase) shouldBe empty
+    thePoint {
+      Kind.values.toSeq.filterNot(kind => everyCase.exists(_.kind == kind)) shouldBe empty
+      toothless(everyCase) shouldBe empty
+    }
   }
 
   /** `cases` held to the whole resolve — as a known failure when the incremental path does not cure them yet. */
   private def holds(title: String, behaviour: String, cases: Seq[LateInputs.Scenario], pending: Boolean): Unit =
     if (cases.nonEmpty) {
       if (pending) title should behaviour in pendingUntilFixed { divergences(cases) shouldBe empty }
-      else title should behaviour in { divergences(cases) shouldBe empty }
+      else title should behaviour in { thePoint { divergences(cases) shouldBe empty } }
     }
 
   Kind.values.foreach { kind =>
@@ -56,7 +59,9 @@ class LateInputEquivalenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "the production drift rows" should "each be a case with teeth" in {
-    toothless(Drift.all) shouldBe empty
+    thePoint {
+      toothless(Drift.all) shouldBe empty
+    }
   }
 
   Drift.all.foreach(row => holds(s"drift row ${row.name}", "take what a whole resolve over the same inputs takes", Seq(row), Pending.contains(row.name)))

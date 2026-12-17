@@ -9,6 +9,7 @@ import services.movies.SingleCountryNormalizer
 
 import java.time.LocalDateTime
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit}
+import tools.ThePoint.thePoint
 
 /** What a resolve hands the trace store keeps alive until the store's one writer thread gets to it — and a
  *  seed or restore hands over the WHOLE corpus at once. The refusal reasons of 3f4bf656a were a thunk closing
@@ -42,6 +43,8 @@ class IdentityTraceRetentionSpec extends AnyFlatSpec with Matchers {
     val handOver = pending.getOrElse(fail("no trace hand-over"))
     handOver.iterator.flatMap(_.build()).flatMap(_.rules).count(_.value.startsWith("refused:")) should be > 0
     val kept = Reachable.count(handOver, outside = Seq(Namesakes, normalizer, IdentityCalibration.resolver))
-    withClue("scored candidates the pending hand-over keeps: ")(kept.getOrElse("services.identity.measures.Scored", 0L) shouldBe 0L)
+    thePoint {
+      withClue("scored candidates the pending hand-over keeps: ")(kept.getOrElse("services.identity.measures.Scored", 0L) shouldBe 0L)
+    }
   }
 }

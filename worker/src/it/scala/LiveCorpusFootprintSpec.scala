@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PinConstraints, TitleDecorations}
+import tools.ThePoint.thePoint
 
 /** What the live corpus keeps per film. Its film-keyed maps each boxed every TMDB id — above the
  *  JVM's small-integer cache, so one `Integer` per map per film — and spent a hash-map node on each:
@@ -40,6 +41,8 @@ class LiveCorpusFootprintSpec extends AnyFlatSpec with Matchers {
     val boxed = kept.getOrElse("java.lang.Integer", 0L)
     // Ten per film before (six film-keyed maps, the nodes' reached films, the queries' named films,
     // the small per-key Sets); four now — only the per-key Sets, which need set semantics, box still.
-    withClue(s"boxed Integers the corpus reaches for $Films films: ")(boxed should be < 5L * Films)
+    thePoint {
+      withClue(s"boxed Integers the corpus reaches for $Films films: ")(boxed should be < 5L * Films)
+    }
   }
 }

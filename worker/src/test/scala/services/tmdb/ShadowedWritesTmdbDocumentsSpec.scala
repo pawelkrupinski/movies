@@ -3,6 +3,7 @@ package services.tmdb
 import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 /** A layer that keeps its writes to itself ([[ShadowedWritesTmdbDocuments]]): what the replay and the capture share. */
 class ShadowedWritesTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
@@ -24,22 +25,28 @@ class ShadowedWritesTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     below.put(TmdbKind.Marker, Seq("a" -> doc("v" -> "below")))
     val layer = over(below)
     layer.put(TmdbKind.Marker, Seq("a" -> doc("v" -> "layer"), "b" -> doc("v" -> "new")))
-    layer.get(TmdbKind.Marker, Seq("a", "b", "a")) shouldBe Map("a" -> doc("v" -> "layer"), "b" -> doc("v" -> "new"))
-    below.get(TmdbKind.Marker, Seq("a", "b")) shouldBe Map("a" -> doc("v" -> "below"))
+    thePoint {
+      layer.get(TmdbKind.Marker, Seq("a", "b", "a")) shouldBe Map("a" -> doc("v" -> "layer"), "b" -> doc("v" -> "new"))
+      below.get(TmdbKind.Marker, Seq("a", "b")) shouldBe Map("a" -> doc("v" -> "below"))
+    }
   }
 
   it should "read an id it was never written from the subclass, whole or as an answer" in {
     val below = new InMemoryTmdbDocuments
     below.put(TmdbKind.Film, Seq("1" -> doc("record" -> "r", "extra" -> "x")))
     val layer = over(below)
-    layer.get(TmdbKind.Film, Seq("1")) shouldBe Map("1" -> doc("record" -> "r", "extra" -> "x"))
-    layer.answers(TmdbKind.Film, Seq("1")) shouldBe Map("1" -> doc("record" -> "r"))
+    thePoint {
+      layer.get(TmdbKind.Film, Seq("1")) shouldBe Map("1" -> doc("record" -> "r", "extra" -> "x"))
+      layer.answers(TmdbKind.Film, Seq("1")) shouldBe Map("1" -> doc("record" -> "r"))
+    }
   }
 
   it should "project a document written here as an answer, as every store does" in {
     val layer = over(new InMemoryTmdbDocuments)
     layer.put(TmdbKind.Film, Seq("1" -> doc("record" -> "r", "extra" -> "x")))
-    layer.answers(TmdbKind.Film, Seq("1")) shouldBe Map("1" -> doc("record" -> "r"))
+    thePoint {
+      layer.answers(TmdbKind.Film, Seq("1")) shouldBe Map("1" -> doc("record" -> "r"))
+    }
   }
 
   it should "hand out copies: an edit of a document read, or of one written, reaches neither side" in {
@@ -48,6 +55,8 @@ class ShadowedWritesTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     layer.put(TmdbKind.Marker, Seq("a" -> written))
     written.put("v", new BsonString("edited after the write"))
     layer.get(TmdbKind.Marker, Seq("a"))("a").put("v", new BsonString("edited after the read"))
-    layer.get(TmdbKind.Marker, Seq("a")) shouldBe Map("a" -> doc("v" -> "kept"))
+    thePoint {
+      layer.get(TmdbKind.Marker, Seq("a")) shouldBe Map("a" -> doc("v" -> "kept"))
+    }
   }
 }

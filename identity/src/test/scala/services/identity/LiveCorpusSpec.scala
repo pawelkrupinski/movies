@@ -9,6 +9,7 @@ import tools.IndependentCases
 import scala.jdk.CollectionConverters.*
 import services.identity.vocabulary.{CandidateQuery, PinConstraints, TitleDecorations}
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
 
 /** The corpus context kept current event by event equals the one derived whole from the listings
  *  held, on every key, after every event of a random sequence. */
@@ -76,7 +77,9 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
   }
 
   "the live corpus context" should "equal the whole one on every key after every event" in {
-    IndependentCases.flatMap(Seeds)(divergence) shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(Seeds)(divergence) shouldBe empty
+    }
   }
 
   it should "equal it on the corpora whose families read each other's facts" in {
@@ -100,8 +103,10 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
       val corpus = GeneratedIdentityCorpus.standard(seed, normalizer)
       divergence(s"seed $seed", corpus.listings, corpus.lookups, seed, slices, counting)
     } shouldBe empty
-    prefetched.asScala.map(_._2).max should (be > 0 and be <= slices.records)
-    prefetched.asScala.map(_._3).max should (be > 0 and be <= slices.details)
+    thePoint {
+      prefetched.asScala.map(_._2).max should (be > 0 and be <= slices.records)
+      prefetched.asScala.map(_._3).max should (be > 0 and be <= slices.details)
+    }
   }
 
   it should "hold its records LEAN: no reader leaves title forms on one, and a film with no venue titles has one candidate" in {

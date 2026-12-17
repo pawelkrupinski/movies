@@ -8,6 +8,7 @@ import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationRea
 
 import java.util.concurrent.{ConcurrentLinkedQueue, Executors}
 import java.util.concurrent.atomic.AtomicInteger
+import tools.ThePoint.thePoint
 
 /** One model batch's answers: every question asked once, on whatever thread and through whichever read (one by one or
  *  a round's fetch), and every reader reads that one answer; a released or failed question is asked anew. */
@@ -33,10 +34,12 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     val store = new Filing
     val batch = new BatchAnswers(store)
     val first = batch.candidates(queries.head)
-    batch.fetch(AnswerSource.Questions(searches = queries)).searches(queries.head) shouldBe first
-    batch.candidates(queries.head) shouldBe first
-    queries.map(batch.candidates) shouldBe batch.fetch(AnswerSource.Questions(searches = queries)).searches.toSeq.sortBy(_._1.sortKey).map(_._2)
-    store.asks.size shouldBe queries.size
+    thePoint {
+      batch.fetch(AnswerSource.Questions(searches = queries)).searches(queries.head) shouldBe first
+      batch.candidates(queries.head) shouldBe first
+      queries.map(batch.candidates) shouldBe batch.fetch(AnswerSource.Questions(searches = queries)).searches.toSeq.sortBy(_._1.sortKey).map(_._2)
+      store.asks.size shouldBe queries.size
+    }
   }
 
   it should "ask a released question anew" in {
@@ -44,7 +47,9 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     val batch = new BatchAnswers(store)
     batch.candidates(queries.head)
     batch.released(Seq(queries.head), Nil, Nil)
-    batch.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(2), "version 2", None, None, 1)))
+    thePoint {
+      batch.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(2), "version 2", None, None, 1)))
+    }
   }
 
   it should "hold nothing of a failed ask: its next reader asks again" in {
@@ -54,14 +59,18 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
         if (calls.incrementAndGet() == 1) throw new IllegalStateException("store down") else super.candidates(query)
     }
     val batch = new BatchAnswers(store)
-    an[IllegalStateException] should be thrownBy batch.candidates(queries.head)
-    batch.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(1), "version 1", None, None, 1)))
+    thePoint {
+      an[IllegalStateException] should be thrownBy batch.candidates(queries.head)
+      batch.candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(1), "version 1", None, None, 1)))
+    }
   }
 
   "a new batch" should "read what was filed since the last" in {
     val store = new Filing
     new BatchAnswers(store).candidates(queries.head)
-    new BatchAnswers(store).candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(2), "version 2", None, None, 1)))
+    thePoint {
+      new BatchAnswers(store).candidates(queries.head) shouldBe Answer.Known(Seq(Hit(TmdbId(2), "version 2", None, None, 1)))
+    }
   }
 
   // A take-up resolves its regions side by side (IncrementalResolver's `takeUpThreads`), and two regions may ask one

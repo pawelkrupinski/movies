@@ -10,6 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 
 import scala.collection.mutable
+import tools.ThePoint.thePoint
 
 /** THE SEARCH REFRESH's lost take, replayed step by step as the worker met it: US Alamo Drafthouse "Game" x12 (prod
  *  2026-11-09 15:41, build 1cdb8ec; again 11-12 15:45, build 511987c). Its listings unchanged since 11-04, the cluster
@@ -39,8 +40,10 @@ class SearchRefreshHoldReplaySpec extends AnyFlatSpec with Matchers {
     // 15:45:40: the new candidate's poster filed -- another film's: the fill takes Game again, decided
     world.filePoster()
     val decided = world.applied()
-    (decided.film, world.outcome(decided)) shouldBe ((Some(Game), TakeOutcome.Taken(s"tmdb:$Game")))
-    decided.explanation.last should startWith ("filled by venues.current")
+    thePoint {
+      (decided.film, world.outcome(decided)) shouldBe ((Some(Game), TakeOutcome.Taken(s"tmdb:$Game")))
+      decided.explanation.last should startWith ("filled by venues.current")
+    }
   }
 
   it should "stand however long the candidate's answers take, then be decided" in {
@@ -55,7 +58,9 @@ class SearchRefreshHoldReplaySpec extends AnyFlatSpec with Matchers {
     world.outcome(standing) shouldBe a[TakeOutcome.Pending]
     world.filePoster()
     val decided = world.applied()
-    (decided.film, world.outcome(decided)) shouldBe ((Some(Game), TakeOutcome.Taken(s"tmdb:$Game")))
+    thePoint {
+      (decided.film, world.outcome(decided)) shouldBe ((Some(Game), TakeOutcome.Taken(s"tmdb:$Game")))
+    }
   }
 
   it should "hold nothing across a change of its listings, nor after a restart" in {
@@ -63,9 +68,11 @@ class SearchRefreshHoldReplaySpec extends AnyFlatSpec with Matchers {
     world.applied().film shouldBe Some(Game)
     world.refreshSearch()
     // a venue stops billing it: another cluster, decided on what it has
-    world.applied(listings = world.listings.take(2)).film shouldBe None
-    // a restart keeps no previous take: the refreshed search's wait is served as the model left it
-    new World(searchRefreshed = true).applied().film shouldBe None
+    thePoint {
+      world.applied(listings = world.listings.take(2)).film shouldBe None
+      // a restart keeps no previous take: the refreshed search's wait is served as the model left it
+      new World(searchRefreshed = true).applied().film shouldBe None
+    }
   }
 }
 

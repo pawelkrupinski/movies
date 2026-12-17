@@ -16,6 +16,7 @@ import scala.jdk.CollectionConverters._
 import services.identity.measures.Film
 import services.identity.vocabulary.{CandidateQuery, Hit, ObservationReads}
 import services.identity.vocabulary.Answer
+import tools.ThePoint.thePoint
 
 /** The cache keeps the documents' storage contract… */
 class CachedTmdbDocumentsContractSpec extends TmdbDocumentRetentionBehaviour {
@@ -69,10 +70,12 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val w = new World
     (1 to 20).foreach(i => w.store.question(TmdbStore.titleSearchId(language, s"Film $i"), Seq(hit(100 + i, s"Film $i"))))
     val queries = (1 to 20).map(i => CandidateQuery.Title(s"Film $i")) :+ CandidateQuery.Title("Never asked TMDB")
-    w.tick(queries) shouldBe (1 to 20).map(i => Some(Seq(100 + i))) :+ None
-    w.backend.drain() should not be empty
-    w.tick(queries) shouldBe (1 to 20).map(i => Some(Seq(100 + i))) :+ None
-    w.backend.drain() shouldBe empty
+    thePoint {
+      w.tick(queries) shouldBe (1 to 20).map(i => Some(Seq(100 + i))) :+ None
+      w.backend.drain() should not be empty
+      w.tick(queries) shouldBe (1 to 20).map(i => Some(Seq(100 + i))) :+ None
+      w.backend.drain() shouldBe empty
+    }
   }
 
   it should "read again exactly the documents a refresh rewrote, and answer from their new value" in {
@@ -85,8 +88,10 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     // The refresh: the search now names a second film, and a question never answered gets its answer.
     w.store.question(search, Seq(hit(1018, "Lalka"), hit(2001, "Lalka 2")))
     w.store.question(TmdbStore.titleSearchId(language, "Nowa"), Seq(hit(3003, "Nowa")))
-    w.tick(queries) shouldBe Seq(Some(Seq(1018, 2001)), Some(Seq(3003)))
-    w.backend.drain().toSet shouldBe Set(search, TmdbStore.titleSearchId(language, "Nowa"), "2001", "3003")
+    thePoint {
+      w.tick(queries) shouldBe Seq(Some(Seq(1018, 2001)), Some(Seq(3003)))
+      w.backend.drain().toSet shouldBe Set(search, TmdbStore.titleSearchId(language, "Nowa"), "2001", "3003")
+    }
   }
 
   private def recordDoc(film: Film) = new BsonDocument("record", IdentityAnswerBson.film(Some(film)))
@@ -111,8 +116,10 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     w.lookups.prefetchAnswered()
     w.heldNoAnswer(TmdbKind.Film, "1018")
     w.backend.drain()
-    w.tick(Seq(q)) shouldBe Seq(Some(Seq(1018)))
-    w.backend.drain() shouldBe empty                                  // the hit is held, so nothing is read again
+    thePoint {
+      w.tick(Seq(q)) shouldBe Seq(Some(Seq(1018)))
+      w.backend.drain() shouldBe empty                                  // the hit is held, so nothing is read again
+    }
   }
 
   it should "answer a rewritten film's new hit" in {
@@ -120,7 +127,9 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     w.tick(Seq(q))
     w.cached.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka.copy(title = "Lalka (2025)", popularity = Some(9.9)))))
     w.lookups.prefetch(Seq(q), Nil, Nil)
-    w.lookups.candidates(q).answered.toSeq.flatten.map(h => h.title -> h.popularity) shouldBe Seq("Lalka (2025)" -> 9.9)
+    thePoint {
+      w.lookups.candidates(q).answered.toSeq.flatten.map(h => h.title -> h.popularity) shouldBe Seq("Lalka (2025)" -> 9.9)
+    }
   }
 
   // The corpus decodes each record it loads and keeps that ([[LiveCorpus]]'s `records`): the cache keeping its bytes too
@@ -139,16 +148,20 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     w.backend.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka)))
     w.lookups.film(TmdbId(1018)).answered.flatten.map(_.title) shouldBe Some("Lalka")
     w.backend.drain()
-    w.lookups.film(TmdbId(1018)).answered.flatten.map(_.title) shouldBe Some("Lalka")
-    w.backend.drain() shouldBe empty
+    thePoint {
+      w.lookups.film(TmdbId(1018)).answered.flatten.map(_.title) shouldBe Some("Lalka")
+      w.backend.drain() shouldBe empty
+    }
   }
 
   "a document the sweep deleted" should "be read again, not answered from the cache" in {
     val w = new World
     w.backend.put(TmdbKind.Query, Seq("q" -> new BsonDocument("ids", new org.bson.BsonArray()).append(TmdbStore.FetchedAt, org.bson.BsonInt64(1))))
-    w.cached.answers(TmdbKind.Query, Seq("q")).keySet shouldBe Set("q")
-    w.cached.deleteIfStill(TmdbKind.Query, w.cached.fetchedBefore(TmdbKind.Query, 10)) shouldBe 1
-    w.cached.answers(TmdbKind.Query, Seq("q")) shouldBe empty
+    thePoint {
+      w.cached.answers(TmdbKind.Query, Seq("q")).keySet shouldBe Set("q")
+      w.cached.deleteIfStill(TmdbKind.Query, w.cached.fetchedBefore(TmdbKind.Query, 10)) shouldBe 1
+      w.cached.answers(TmdbKind.Query, Seq("q")) shouldBe empty
+    }
   }
 
   "a read that raced a write" should "not keep the value the write replaced" in {
@@ -159,8 +172,10 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
       w.backend.beforeAnswer.set(() => ())
       w.cached.put(TmdbKind.Film, Seq("7" -> new BsonDocument("hit", new BsonDocument("n", BsonInt32(2)))))
     })
-    w.cached.answers(TmdbKind.Film, Seq("7"))("7").getDocument("hit").getInt32("n").getValue shouldBe 1
-    w.cached.answers(TmdbKind.Film, Seq("7"))("7").getDocument("hit").getInt32("n").getValue shouldBe 2
+    thePoint {
+      w.cached.answers(TmdbKind.Film, Seq("7"))("7").getDocument("hit").getInt32("n").getValue shouldBe 1
+      w.cached.answers(TmdbKind.Film, Seq("7"))("7").getDocument("hit").getInt32("n").getValue shouldBe 2
+    }
   }
 
   it should "not keep the value it read while a write was in flight, though the write landed first" in {
@@ -177,7 +192,9 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     w.backend.beforeAnswer.set(() => { w.backend.beforeAnswer.set(() => ()); readOld.countDown(); landed.await() })
     w.cached.answers(TmdbKind.Film, Seq("7"))("7") shouldBe n(1)          // read before the write landed…
     writer.join()
-    w.cached.answers(TmdbKind.Film, Seq("7"))("7") shouldBe n(2)          // …and not kept past it
+    thePoint {
+      w.cached.answers(TmdbKind.Film, Seq("7"))("7") shouldBe n(2)          // …and not kept past it
+    }
   }
 
   "the cache" should "give each reader its own copy, and hold no more than its bound" in {
@@ -188,10 +205,14 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val answersHeld = cached.occupancies.toMap.apply(CachedTmdbDocuments.AnswersCache)().heldBytes
     answersHeld.get should (be > 0L and be <= 64L * 1024)
     cached.answers(TmdbKind.Film, Seq("1"))("1").put("hit", BsonInt32(0))
-    cached.answers(TmdbKind.Film, Seq("1"))("1").getDocument("hit").getInt32("n").getValue shouldBe 1
+    thePoint {
+      cached.answers(TmdbKind.Film, Seq("1"))("1").getDocument("hit").getInt32("n").getValue shouldBe 1
+    }
   }
 
   "a layer without a database" should "have no document cache to publish" in {
-    new IdentityTmdbLayer(None, Clock.fixed(Instant.parse("2026-10-18T00:00:00Z"), ZoneOffset.UTC)).cacheOccupancies shouldBe empty
+    thePoint {
+      new IdentityTmdbLayer(None, Clock.fixed(Instant.parse("2026-10-18T00:00:00Z"), ZoneOffset.UTC)).cacheOccupancies shouldBe empty
+    }
   }
 }

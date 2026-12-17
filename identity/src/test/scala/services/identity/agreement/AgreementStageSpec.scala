@@ -9,6 +9,7 @@ import models.{ImdbId, KinoMuza, ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
+import tools.ThePoint.thePoint
 /** The model's no-matches, on their way to the projection: one ≥3 families agree on takes that film — TMDB's when its
  *  IMDb id finds one there — and one a family has not answered for yet stays as the model left it, its question named. */
 class AgreementStageSpec extends AnyFlatSpec with Matchers {
@@ -80,7 +81,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val listings = Seq(listing(KinoMuza, "Some Unknown Title"))
     val model    = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     stage.apply(model, listings.map(l => l.key -> l).toMap.get, version = 1)
-    clock.readCount shouldBe 1
+    thePoint {
+      clock.readCount shouldBe 1
+    }
   }
 
   "an unmatched cluster no families agree on" should "take, by the selected fill rule, the one guard-passing film billed widely as a current release" in {
@@ -94,17 +97,19 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val selected = venuesCurrent
     val wide     = Seq(KinoMuza, models.Multikino, models.KinoPalacowe)
     val taken    = decided("SEVENTEEN World Tour 'NEW_'", wide, selected)
-    (taken.basis, taken.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
-    taken.explanation.last should startWith ("filled by venues.current: 'Seventeen World Tour (New_) (2026)' imdb:tt46658626 — guards passed:")
-    // the fill rule, as the id a take-change line and the rule-firing count name the take by
-    (services.identity.DecidedBy.stage(taken, taken.members.head), services.identity.DecidedBy.of(taken, taken.members.head)) shouldBe
-      (("fill", "fill:venues.current"))
-    // two venues are no wide billing; a title not naming the film trips a guard; no rule selected takes nothing
-    decided("SEVENTEEN World Tour 'NEW_'", wide.take(2), selected).basis shouldBe ResolverDecision.Basis.BelowThreshold
-    decided("Muzyka", wide, selected).basis shouldBe ResolverDecision.Basis.BelowThreshold
-    // an event no film database holds is asked nothing and taken as nothing ([[NonFilmEvents]])
-    decided("Koncert", wide, selected).basis shouldBe ResolverDecision.Basis.Event
-    decided("SEVENTEEN World Tour 'NEW_'", wide, selected.copy(fill = Nil)).basis shouldBe ResolverDecision.Basis.BelowThreshold
+    thePoint {
+      (taken.basis, taken.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
+      taken.explanation.last should startWith ("filled by venues.current: 'Seventeen World Tour (New_) (2026)' imdb:tt46658626 — guards passed:")
+      // the fill rule, as the id a take-change line and the rule-firing count name the take by
+      (services.identity.DecidedBy.stage(taken, taken.members.head), services.identity.DecidedBy.of(taken, taken.members.head)) shouldBe
+        (("fill", "fill:venues.current"))
+      // two venues are no wide billing; a title not naming the film trips a guard; no rule selected takes nothing
+      decided("SEVENTEEN World Tour 'NEW_'", wide.take(2), selected).basis shouldBe ResolverDecision.Basis.BelowThreshold
+      decided("Muzyka", wide, selected).basis shouldBe ResolverDecision.Basis.BelowThreshold
+      // an event no film database holds is asked nothing and taken as nothing ([[NonFilmEvents]])
+      decided("Koncert", wide, selected).basis shouldBe ResolverDecision.Basis.Event
+      decided("SEVENTEEN World Tour 'NEW_'", wide, selected.copy(fill = Nil)).basis shouldBe ResolverDecision.Basis.BelowThreshold
+    }
   }
 
   // US "A Prayer for the Dying" ×7 (re-capture 2026-10-06): Metacritic and RT agree on the 2026 film, but a film only review
@@ -126,7 +131,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // IMDb only leaning, the review sites' agreement stands alone: the fill reads the cluster
     val leaning = reviews.updated(VoterFamily.Imdb, new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty))
     val filled  = decided(leaning)
-    (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
+    thePoint {
+      (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
+    }
   }
 
   // PL "Lalka (Dolly)" ×5: the fill's own resolve of the cluster asked TMDB what its store did not hold yet; the verdict
@@ -143,9 +150,11 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.waits.waitingOn(blind).onTmdb shouldBe true            // waiting on TMDB, not settled
     answered = true
     val filled = stage.apply(seventeen.model, seventeen.byKey.get, version = 2).decisions.head
-    (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
-    stage.waits.waitingOn(filled).settled shouldBe true
-    stored.all().flatMap(_.filled).map(_.imdb) shouldBe Seq(Some("tt46658626"))
+    thePoint {
+      (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
+      stage.waits.waitingOn(filled).settled shouldBe true
+      stored.all().flatMap(_.filled).map(_.imdb) shouldBe Seq(Some("tt46658626"))
+    }
   }
 
   // R1, "every wait ends" (the owner's option A, 2026-12-05): a fill read blind names the TMDB questions it waits on, so
@@ -177,8 +186,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     blind.stage.wanted should contain allElementsOf waits.questions   // handed on: asked, retried, given up on
     blind.answered = true
     val filled = blind.applied(2)
-    (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
-    blind.stage.waits.waitingOn(filled).settled shouldBe true
+    thePoint {
+      (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
+      blind.stage.waits.waitingOn(filled).settled shouldBe true
+    }
   }
 
   it should "end once its questions are given up on, nothing filed: settled to no film, never a fill decided without them" in {
@@ -201,7 +212,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // TMDB answers later: the settled verdict read the search unanswered, so its filing reads it again, and the fill takes
     blind.answered = true
     val filled = blind.applied(2)
-    (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
+    thePoint {
+      (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
+    }
   }
 
   // the no-drift principle (docs/design/identity-no-drift.md): the year a verdict reads "current" by is an input — a
@@ -217,9 +230,11 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.apply(model, byKey.get, version = 1).decisions.head.basis shouldBe ResolverDecision.Basis.Filled
     clock.setTo(java.time.Instant.parse("2027-01-01T12:00:00Z"))
     val whole = stageOn(new InMemoryAgreementVerdicts).apply(model, byKey.get, version = 1).decisions.head.basis
-    whole shouldBe ResolverDecision.Basis.BelowThreshold
-    stage.apply(model, byKey.get, version = 1).decisions.head.basis shouldBe whole
-    stageOn(stored).apply(model, byKey.get, version = 1).decisions.head.basis shouldBe whole   // and after a restart
+    thePoint {
+      whole shouldBe ResolverDecision.Basis.BelowThreshold
+      stage.apply(model, byKey.get, version = 1).decisions.head.basis shouldBe whole
+      stageOn(stored).apply(model, byKey.get, version = 1).decisions.head.basis shouldBe whole   // and after a restart
+    }
   }
 
   it should "take, by the pinned families.current rule, a current release two families take at one venue" in {
@@ -236,11 +251,13 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
         .apply(model, Map(one.key -> one).get, version = 1).decisions.head
     val shipped = services.identity.agreement.UnifiedRules.resolver
     val taken   = decided(2025, shipped)
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(1220564)))
-    taken.explanation.last should startWith ("filled by families.current: 'Tajny agent (2025)'")
-    // an older film two families take is no current release; without the pinned rule nothing takes it
-    decided(2019, shipped).basis shouldBe ResolverDecision.Basis.BelowThreshold
-    decided(2025, shipped.copy(pinned = Nil)).basis shouldBe ResolverDecision.Basis.BelowThreshold
+    thePoint {
+      (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(1220564)))
+      taken.explanation.last should startWith ("filled by families.current: 'Tajny agent (2025)'")
+      // an older film two families take is no current release; without the pinned rule nothing takes it
+      decided(2019, shipped).basis shouldBe ResolverDecision.Basis.BelowThreshold
+      decided(2025, shipped.copy(pinned = Nil)).basis shouldBe ResolverDecision.Basis.BelowThreshold
+    }
   }
 
   it should "take, by the pinned family.facts rule, the one film a film database takes that the venue's own year and director credit" in {
@@ -258,16 +275,18 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val credited = listing(KinoMuza, "Dowżenko. Pierwsze spojrzenie", year = Some(2026), director = Some("Konstantin Konovalov"))
     val shipped  = services.identity.agreement.UnifiedRules.resolver
     val taken    = decided(credited, shipped)
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(1483101)))
-    taken.explanation.last should startWith ("filled by family.facts: 'Dowżenko. Pierwsze spojrzenie (2026)'")
-    // a family's take alone, the venue crediting nobody or another person, takes nothing; nor does the rule unpinned
-    decided(listing(KinoMuza, "Dowżenko. Pierwsze spojrzenie", year = Some(2026)), shipped).basis shouldBe ResolverDecision.Basis.BelowThreshold
-    decided(listing(KinoMuza, "Dowżenko. Pierwsze spojrzenie", year = Some(2026), director = Some("Oleksandr Dovzhenko")), shipped).basis shouldBe
-      ResolverDecision.Basis.BelowThreshold
-    // unpinned, the director's credit alone takes it (family.director, the year unread); without both, nothing does
-    decided(credited, shipped.copy(pinned = shipped.pinned.filterNot(_ == "family.facts"))).explanation.last should startWith ("filled by family.director:")
-    decided(credited, shipped.copy(pinned = shipped.pinned.filterNot(Set("family.facts", "family.director")))).basis shouldBe
-      ResolverDecision.Basis.BelowThreshold
+    thePoint {
+      (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Filled, Some(1483101)))
+      taken.explanation.last should startWith ("filled by family.facts: 'Dowżenko. Pierwsze spojrzenie (2026)'")
+      // a family's take alone, the venue crediting nobody or another person, takes nothing; nor does the rule unpinned
+      decided(listing(KinoMuza, "Dowżenko. Pierwsze spojrzenie", year = Some(2026)), shipped).basis shouldBe ResolverDecision.Basis.BelowThreshold
+      decided(listing(KinoMuza, "Dowżenko. Pierwsze spojrzenie", year = Some(2026), director = Some("Oleksandr Dovzhenko")), shipped).basis shouldBe
+        ResolverDecision.Basis.BelowThreshold
+      // unpinned, the director's credit alone takes it (family.director, the year unread); without both, nothing does
+      decided(credited, shipped.copy(pinned = shipped.pinned.filterNot(_ == "family.facts"))).explanation.last should startWith ("filled by family.director:")
+      decided(credited, shipped.copy(pinned = shipped.pinned.filterNot(Set("family.facts", "family.director")))).basis shouldBe
+        ResolverDecision.Basis.BelowThreshold
+    }
   }
 
   it should "take, by the pinned cast.venue rule, of two namesakes the one two of whose top-billed cast the venue's own text names" in {
@@ -321,19 +340,23 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // Tribute to Dolly Parton" named the 1992 film's cast and was taken as it), nor is a listing billing a director one —
     // the director decides there
     def byCast(decision: ResolverDecision) = decision.explanation.lastOption.exists(_.startsWith("filled by cast.venue"))
-    byCast(decided(stated, tmdb(None, casts.get, hits = namesakes.take(1)))) shouldBe false
-    byCast(decided(stated.copy(directors = Seq("Maciej Kawalski")), known)) shouldBe false
+    thePoint {
+      byCast(decided(stated, tmdb(None, casts.get, hits = namesakes.take(1)))) shouldBe false
+      byCast(decided(stated.copy(directors = Seq("Maciej Kawalski")), known)) shouldBe false
+    }
   }
 
   "a listing's own questions" should "be every gap the families meet over it alone, none once answered, and none for an event" in {
     // docs/design/identity-structural-fixes.md fix 1: what the model's input gate waits on before taking a version in
     def stageOver(unanswered: Boolean) = PinnedStage(Map(VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, unanswered = unanswered)), NoFilmLookups, new InMemoryAgreementVerdicts, tmdbOf = _ => Answer.Known(None))
     val waiting = stageOver(unanswered = true).questionsOf(bare)
-    waiting should not be empty
-    all(waiting.toSeq) should matchPattern { case Question.Family(VoterFamily.Imdb, _) => }
-    waiting.collect { case Question.Family(_, q) => q } should contain(s"title|${bare.title}")
-    stageOver(unanswered = false).questionsOf(bare) shouldBe empty
-    stageOver(unanswered = true).questionsOf(listing(KinoMuza, "Karnet na festiwal")) shouldBe empty
+    thePoint {
+      waiting should not be empty
+      all(waiting.toSeq) should matchPattern { case Question.Family(VoterFamily.Imdb, _) => }
+      waiting.collect { case Question.Family(_, q) => q } should contain(s"title|${bare.title}")
+      stageOver(unanswered = false).questionsOf(bare) shouldBe empty
+      stageOver(unanswered = true).questionsOf(listing(KinoMuza, "Karnet na festiwal")) shouldBe empty
+    }
   }
 
   it should "read a title shaped as a franchise marathon as a film once the model's own TMDB search found it, asking no search itself" in {
@@ -358,8 +381,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
         filmTitled = filmTitled)())
       stage.apply(model, Map(skidRow.key -> skidRow).get, version = 1).decisions.head.basis
     }
-    basis(Set.empty) shouldBe ResolverDecision.Basis.Event
-    basis(Set(skidRow.key)) should not be ResolverDecision.Basis.Event
+    thePoint {
+      basis(Set.empty) shouldBe ResolverDecision.Basis.Event
+      basis(Set(skidRow.key)) should not be ResolverDecision.Basis.Event
+    }
   }
 
   "the settle rule" should "type a question attempted and not answered as Failed, decided on as no evidence, never Known" in {
@@ -371,18 +396,22 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage(tried = false).pipeline.evidence.settled(poster, Answer.Unknown) shouldBe Answer.Unknown
     stage(tried = true).pipeline.evidence.settled(poster, Answer.Known(1)) shouldBe Answer.Known(1)
     val finding = scala.collection.mutable.Set.empty[Question]
-    Agreement.tmdbFound(_ => Answer.Unknown, ImdbId("tt1"), finding, _ => true) shouldBe Answer.Failed
-    Agreement.tmdbFound(_ => Answer.Unknown, ImdbId("tt1"), finding, _ => false) shouldBe Answer.Unknown
-    finding shouldBe Set(Question.Find(ImdbId("tt1")))
+    thePoint {
+      Agreement.tmdbFound(_ => Answer.Unknown, ImdbId("tt1"), finding, _ => true) shouldBe Answer.Failed
+      Agreement.tmdbFound(_ => Answer.Unknown, ImdbId("tt1"), finding, _ => false) shouldBe Answer.Unknown
+      finding shouldBe Set(Question.Find(ImdbId("tt1")))
+    }
   }
 
   "an unmatched cluster its families agree on" should "take the TMDB film the agreed IMDb id finds, and name the families" in {
     val stage = PinnedStage(agreeing(), NoFilmLookups, new InMemoryAgreementVerdicts, tmdbOf = klondikeOf)
     val decided = stage.apply(resolution, listingOf, version = 1)
     val klondikeDecision = decided.decisions.head
-    (klondikeDecision.film, klondikeDecision.basis) shouldBe ((Some(TmdbId(913760)), ResolverDecision.Basis.Agreed))
-    klondikeDecision.explanation.last should include ("filmweb, imdb, rt, wiki agree on 'Klondike' (2022) tt16315948")
-    decided.decisions(1) shouldBe resolution.decisions(1)
+    thePoint {
+      (klondikeDecision.film, klondikeDecision.basis) shouldBe ((Some(TmdbId(913760)), ResolverDecision.Basis.Agreed))
+      klondikeDecision.explanation.last should include ("filmweb, imdb, rt, wiki agree on 'Klondike' (2022) tt16315948")
+      decided.decisions(1) shouldBe resolution.decisions(1)
+    }
   }
 
   it should "take no film the families agree on whose namesake's TMDB description the venue's synopsis names over its own, saying why" in {
@@ -396,11 +425,13 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       PinnedStage(families, lookups, new InMemoryAgreementVerdicts, tmdbOf = BintiSynopsisCase.tmdbOf, tmdb = Some(lookups)).apply(model, Map(billed.key -> billed).get, version = 1).decisions.head
     }
     val refused = decided(tmdb(Set(855156, 577285)))
-    (refused.film, refused.basis) shouldBe ((None, ResolverDecision.Basis.BelowThreshold))
-    refused.explanation.last shouldBe "no agreement on 'Binti' (2021): the venue's synopsis names 2 words of 'Binti' (2019)'s TMDB description and none of its own"
-    // no description of the namesake, or of the film agreed on: nothing to compare, the agreement stands
-    decided(tmdb(Set(855156))).film shouldBe Some(855156)
-    decided(tmdb(Set(577285))).film shouldBe Some(855156)
+    thePoint {
+      (refused.film, refused.basis) shouldBe ((None, ResolverDecision.Basis.BelowThreshold))
+      refused.explanation.last shouldBe "no agreement on 'Binti' (2021): the venue's synopsis names 2 words of 'Binti' (2019)'s TMDB description and none of its own"
+      // no description of the namesake, or of the film agreed on: nothing to compare, the agreement stands
+      decided(tmdb(Set(855156))).film shouldBe Some(855156)
+      decided(tmdb(Set(577285))).film shouldBe Some(855156)
+    }
   }
 
   it should "take no film the families agree on that the billing names as one piece beside another thing, nor fill one" in {
@@ -413,12 +444,14 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
         .apply(model, Map(billed.key -> billed).get, version = 1).decisions.head
     }
     val piece = decided("Klondike - Frauen heilen die Welt")
-    (piece.film, piece.basis) shouldBe ((None, ResolverDecision.Basis.BelowThreshold))
-    piece.explanation.last should include ("one piece of the billing — 'frauen heilen die welt' is billed beside 'Klondike'")
-    // the venue's own programme beside it is no other thing
-    decided("Klondike - Film Club").film shouldBe Some(TmdbId(913760))
-    // nor where the billing states the film's own year: the model's keep (BilledPiece), which this stage read none of
-    decided("Klondike - Frauen heilen die Welt", Some(2022)).film shouldBe Some(TmdbId(913760))
+    thePoint {
+      (piece.film, piece.basis) shouldBe ((None, ResolverDecision.Basis.BelowThreshold))
+      piece.explanation.last should include ("one piece of the billing — 'frauen heilen die welt' is billed beside 'Klondike'")
+      // the venue's own programme beside it is no other thing
+      decided("Klondike - Film Club").film shouldBe Some(TmdbId(913760))
+      // nor where the billing states the film's own year: the model's keep (BilledPiece), which this stage read none of
+      decided("Klondike - Frauen heilen die Welt", Some(2022)).film shouldBe Some(TmdbId(913760))
+    }
   }
 
   it should "say why it takes no film the families agree on that a guard refuses, and keep that reason with its verdict" in {
@@ -429,8 +462,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val decided  = PinnedStage(agreeing(), NoFilmLookups, verdicts, tmdbOf = klondikeOf)
       .apply(model, Map(billed.key -> billed).get, version = 1).decisions.head
     val why = "no agreement on 'Klondike' (2022): 'Klondike 2026' bills 2026"
-    (decided.film, decided.basis, decided.explanation.last) shouldBe ((None, ResolverDecision.Basis.BelowThreshold, why))
-    verdicts.all().flatMap(_.refused) shouldBe Seq(why)
+    thePoint {
+      (decided.film, decided.basis, decided.explanation.last) shouldBe ((None, ResolverDecision.Basis.BelowThreshold, why))
+      verdicts.all().flatMap(_.refused) shouldBe Seq(why)
+    }
   }
 
   it should "count the model's own best TMDB candidate as a voter beside two families, by its record's facts" in {
@@ -443,8 +478,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     }
     decided(None).film shouldBe None
     val taken = decided(Some(ResolverDecision.Leaning(TmdbId(913760), 0)))
-    (taken.film, taken.basis) shouldBe ((Some(TmdbId(913760)), ResolverDecision.Basis.Agreed))
-    taken.explanation.last should include ("corroborated by tmdb")
+    thePoint {
+      (taken.film, taken.basis) shouldBe ((Some(TmdbId(913760)), ResolverDecision.Basis.Agreed))
+      taken.explanation.last should include ("corroborated by tmdb")
+    }
   }
 
   it should "read the vote's record through TMDB's lookups, not the venues' that answer no film, as the worker wires them" in {
@@ -460,7 +497,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     taken.explanation.last should include ("corroborated by tmdb")
     // handed TMDB's records as its venues' lookups, as every harness handed them, the stage reads none of them there
     val venuesOnly = PinnedStage(two, tmdb, new InMemoryAgreementVerdicts, tmdbOf = _ => Answer.Known(Some(TmdbId(913760)))).apply(model, listingOf, version = 1).decisions.head
-    venuesOnly.film shouldBe None
+    thePoint {
+      venuesOnly.film shouldBe None
+    }
   }
 
   // DE "Dolly" ×10 (live drift, 2026-10-25): the verdict was decided while TMDB's record of the film the model leaned to
@@ -480,9 +519,11 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.reads(AgreementStage.recordReadId(TmdbId(913760))) shouldBe true
     filed = true
     val whole = stageOver(new InMemoryAgreementVerdicts).apply(model, listingOf, version = 2).decisions.head
-    (whole.film, whole.basis) shouldBe ((Some(TmdbId(913760)), ResolverDecision.Basis.Agreed))
-    stage.apply(model, listingOf, version = 2).decisions.head.film shouldBe whole.film
-    stageOver(stored).apply(model, listingOf, version = 2).decisions.head.film shouldBe whole.film   // and after a restart
+    thePoint {
+      (whole.film, whole.basis) shouldBe ((Some(TmdbId(913760)), ResolverDecision.Basis.Agreed))
+      stage.apply(model, listingOf, version = 2).decisions.head.film shouldBe whole.film
+      stageOver(stored).apply(model, listingOf, version = 2).decisions.head.film shouldBe whole.film   // and after a restart
+    }
   }
 
   it should "read the year, director and running time the venue's own page states as the listing's facts, as the model does" in {
@@ -497,8 +538,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     }
     decided(None).film shouldBe None
     val taken = decided(Some(services.identity.vocabulary.DetailFacts(Some(2022), Seq("Maryna Er Gorbach"), Some(100), None)))
-    (taken.film, taken.basis) shouldBe ((Some(TmdbId(913760)), ResolverDecision.Basis.Agreed))
-    taken.explanation.last should include ("corroborated by listing, runtime")
+    thePoint {
+      (taken.film, taken.basis) shouldBe ((Some(TmdbId(913760)), ResolverDecision.Basis.Agreed))
+      taken.explanation.last should include ("corroborated by listing, runtime")
+    }
   }
 
   it should "read a listings site's catalogue page as the catalogue's claim, not the venue's word" in {
@@ -510,7 +553,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val page = PagedLookups.everywhere(NoFilmLookups)(_ => Some(services.identity.vocabulary.DetailFacts(Some(2022), Seq("Maryna Er Gorbach"), Some(100), None)))
     val model = ModelResolution.of(ResolverDecision(Seq(flicks.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
     val taken = PinnedStage(alone, page, new InMemoryAgreementVerdicts, tmdbOf = _ => Answer.Known(Some(TmdbId(913760)))).apply(model, Map(flicks.key -> flicks).get, version = 1).decisions.head
-    taken.explanation.mkString("\n") should not include "corroborated by listing"
+    thePoint {
+      taken.explanation.mkString("\n") should not include "corroborated by listing"
+    }
   }
 
   /** DE "André Rieus Weihnachtskonzert 2026: Let it Snow" (fixture identity-unmatched): Metacritic and Rotten Tomatoes
@@ -533,23 +578,29 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   it should "take no film only review sites take, though the model's vote completes them" in {
     // a review page names no film a card stands on
     val (_, _, decided) = reviewSitesOnly(Map.empty, tmdbOf = _ => Answer.Known(None))
-    (decided.film, decided.fallback) shouldBe ((None, None))
+    thePoint {
+      (decided.film, decided.fallback) shouldBe ((None, None))
+    }
   }
 
   it should "ask TMDB to find no IMDb id only review sites agree on, the take it would complete never made" in {
     // the listing's own credit completing them, not the model's vote: its TMDB id would name the film, no find needed
     val (stage, verdicts, decided) = reviewSitesOnly(Map("imdb" -> "tt16315948"), tmdbOf = _ => Answer.Unknown, vote = None,
       billed = listing(KinoMuza, "Klondike", year = Some(2022), director = Some("Maryna Er Gorbach")))
-    verdicts.all().flatMap(_.agreed).map(_.crossId("imdb")) shouldBe Seq(Some("tt16315948"))   // they agree on the linked film
-    (decided.film, decided.fallback) shouldBe ((None, None))
-    stage.wanted.collect { case Question.Find(tt) => tt } shouldBe empty
+    thePoint {
+      verdicts.all().flatMap(_.agreed).map(_.crossId("imdb")) shouldBe Seq(Some("tt16315948"))   // they agree on the linked film
+      (decided.film, decided.fallback) shouldBe ((None, None))
+      stage.wanted.collect { case Question.Find(tt) => tt } shouldBe empty
+    }
   }
 
   it should "hand back the same decision object while its verdict stands, so the projection redrafts it only when it moves" in {
     val stage = agreedStage(agreeing(), new InMemoryAgreementVerdicts)
     val model = resolution
     val first = stage.apply(model, listingOf, version = 1).decisions.head
-    stage.apply(model, listingOf, version = 2).decisions.head should be theSameInstanceAs first
+    thePoint {
+      stage.apply(model, listingOf, version = 2).decisions.head should be theSameInstanceAs first
+    }
   }
 
   // prod 2026-11-30: a scoped tick's agreement phase took every kept verdict again, parsing each cluster's billings for
@@ -578,8 +629,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val first = stage.apply(model, listingOf, version = 1)
     val readFirst = reads
     val again = stage.apply(model.copy(nodes = model.nodes + 1), listingOf, version = 1)   // a new resolution, the same decisions
-    reads shouldBe readFirst
-    again.decisions.head should be theSameInstanceAs first.decisions.head
+    thePoint {
+      reads shouldBe readFirst
+      again.decisions.head should be theSameInstanceAs first.decisions.head
+    }
   }
 
   it should "report each pass: clusters waiting and agreed, films taken, questions open, clusters resolved" in {
@@ -592,7 +645,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val agreeingStage = agreedStage(agreeing(), new InMemoryAgreementVerdicts, metrics = passes += _)
     agreeingStage.apply(resolution, listingOf, version = 1)
     val agreedPass = passes.last
-    (agreedPass.waiting, agreedPass.verdicts, agreedPass.agreed, agreedPass.takenTmdb, agreedPass.takenFallback) shouldBe ((0, 1, 1, 1, 0))
+    thePoint {
+      (agreedPass.waiting, agreedPass.verdicts, agreedPass.agreed, agreedPass.takenTmdb, agreedPass.takenFallback) shouldBe ((0, 1, 1, 1, 0))
+    }
   }
 
   // prod DE 2026-10-26: the receipt held the year's bare text, its re-reading `Known(2026)`, so no kept verdict stood a
@@ -608,8 +663,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     passes.last.resolves shouldBe 0
     val restarted = stage()
     restarted.apply(resolution, listingOf, version = 2)
-    restarted.apply(resolution, listingOf, version = 3).decisions.head.film shouldBe Some(TmdbId(913760))
-    passes.takeRight(2).map(_.resolves) shouldBe Seq(0, 0)
+    thePoint {
+      restarted.apply(resolution, listingOf, version = 3).decisions.head.film shouldBe Some(TmdbId(913760))
+      passes.takeRight(2).map(_.resolves) shouldBe Seq(0, 0)
+    }
   }
 
   // One dependency index (docs/design/identity-no-drift.md): a filing reaches the verdicts that read what it files, and of
@@ -634,12 +691,16 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     (passes.last.resolves, reads) shouldBe ((0, 1))
     imdb = Map.empty                                                          // filed again, moved
     stage.apply(resolution, listingOf, version = 3)
-    passes.last.resolves shouldBe 1
+    thePoint {
+      passes.last.resolves shouldBe 1
+    }
   }
 
   it should "take the agreed IMDb id as its fallback film when TMDB holds none" in {
     val stage = PinnedStage(agreeing(), NoFilmLookups, new InMemoryAgreementVerdicts, tmdbOf = _ => Answer.Known(None))
-    stage.apply(resolution, listingOf, version = 1).decisions.head.fallback shouldBe Some(ResolverDecision.Fallback("imdb", "tt16315948", 1.0))
+    thePoint {
+      stage.apply(resolution, listingOf, version = 1).decisions.head.fallback shouldBe Some(ResolverDecision.Fallback("imdb", "tt16315948", 1.0))
+    }
   }
 
   it should "take a film neither TMDB nor IMDb holds by the id of a family the country lets stand as its identity, Wikidata's first" in {
@@ -655,7 +716,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     taken(Seq(VoterFamily.Wiki, VoterFamily.Filmweb)).fallback shouldBe Some(ResolverDecision.Fallback("wikidata", "Q141180912", 1.0, Some("Klondike"), Some(2022)))
     taken(Seq(VoterFamily.Filmweb)).fallback shouldBe Some(ResolverDecision.Fallback("filmweb", "10105049", 1.0, Some("Klondike"), Some(2022)))
     val none = taken(Nil)   // a country no family's own id stands in: the agreed film is not taken
-    (none.fallback, none.basis) shouldBe ((None, ResolverDecision.Basis.BelowThreshold))
+    thePoint {
+      (none.fallback, none.basis) shouldBe ((None, ResolverDecision.Basis.BelowThreshold))
+    }
   }
 
   it should "keep the families' own ids with the decision, and its verdict across a restart without asking them again" in {
@@ -667,8 +730,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     var asked = 0
     val counting = CountedFamilyAnswers.each(agreeing(), () => asked += 1)
     val restarted = agreedStage(counting, verdicts)
-    restarted.apply(resolution, listingOf, version = 0).decisions.head.film shouldBe Some(TmdbId(913760))
-    asked shouldBe 0   // its families' answers cannot have moved while it was down: no answer read again, no resolve
+    thePoint {
+      restarted.apply(resolution, listingOf, version = 0).decisions.head.film shouldBe Some(TmdbId(913760))
+      asked shouldBe 0   // its families' answers cannot have moved while it was down: no answer read again, no resolve
+    }
   }
 
   it should "refuse after a restart, from its stored verdict, the agreed film it refused before: the store keeps what the take reads" in {
@@ -694,7 +759,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     fresh.film shouldBe None
     fresh.explanation.last should include ("one piece of the billing")
     val restarted = stage().apply(model, Map(billed.key -> billed).get, version = 1).decisions.head
-    (restarted.film, restarted.explanation.last) shouldBe ((fresh.film, fresh.explanation.last))
+    thePoint {
+      (restarted.film, restarted.explanation.last) shouldBe ((fresh.film, fresh.explanation.last))
+    }
   }
 
   it should "decide again a verdict stored under other rules" in {
@@ -704,8 +771,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     var asked = 0
     val counting = CountedFamilyAnswers.each(agreeing(), () => asked += 1)
     agreedStage(counting, verdicts).apply(resolution, listingOf, version = 0)
-    asked should be > 0
-    verdicts.all().filter(_.correction.isEmpty).map(_.rules) shouldBe Seq(agreedStage(counting, verdicts).decidedUnder)
+    thePoint {
+      asked should be > 0
+      verdicts.all().filter(_.correction.isEmpty).map(_.rules) shouldBe Seq(agreedStage(counting, verdicts).decidedUnder)
+    }
   }
 
   // The worker picks the families a country asks in code no rules version digests (`AgreementWiring.FilmwebVoting`),
@@ -720,9 +789,11 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     var filmwebAsked = 0
     val filmweb      = agreeing()(VoterFamily.Filmweb)
     stageOf(withoutFilmweb + (VoterFamily.Filmweb -> new CountedFamilyAnswers(filmweb, _ => filmwebAsked += 1))).apply(resolution, listingOf, version = 1)
-    filmwebAsked should be > 0
-    stageOf(withoutFilmweb).decidedUnder should not be stageOf(agreeing()).decidedUnder
-    stageOf(withoutFilmweb).decidedUnder shouldBe stageOf(withoutFilmweb).decidedUnder
+    thePoint {
+      filmwebAsked should be > 0
+      stageOf(withoutFilmweb).decidedUnder should not be stageOf(agreeing()).decidedUnder
+      stageOf(withoutFilmweb).decidedUnder shouldBe stageOf(withoutFilmweb).decidedUnder
+    }
   }
 
   // the owner (2026-10-25): every verdict prod stored before receipts were whole is decided again, but a budget an apply
@@ -739,7 +810,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       stage.apply(model, byKey.get, version = 1).decisions.map(_.film) shouldBe Seq.fill(3)(Some(TmdbId(913760)))   // standing meanwhile
       stage.backlog shouldBe (i < 3)
     }
-    left shouldBe Seq(2, 1, 0)
+    thePoint {
+      left shouldBe Seq(2, 1, 0)
+    }
   }
 
   // the owner (2026-10-26): no order dependence — which stored verdicts an apply's budget decides again, and so the
@@ -762,9 +835,11 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       (takes, left.toSeq)
     }
     val asRead = interim(listings, older)
-    asRead._1.values.count(_.isDefined) shouldBe 1
-    asRead._2 shouldBe Seq(2)
-    interim(listings.reverse, older.reverse) shouldBe asRead
+    thePoint {
+      asRead._1.values.count(_.isDefined) shouldBe 1
+      asRead._2 shouldBe Seq(2)
+      interim(listings.reverse, older.reverse) shouldBe asRead
+    }
   }
 
   // a verdict under other rules decided again to a wait stood again on the next apply, the budget spent before it, and
@@ -778,14 +853,16 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // Rotten Tomatoes not answered under the new rules: each cluster decided again waits on it
     val stage = agreedStage(agreeing(rtAnswered = false), verdicts, metrics = applied => left += applied.incomplete, backfillPerApply = 1)
     val applies = (1 to 3).map(_ => stage.apply(model, byKey.get, version = 1).decisions)
-    left shouldBe Seq(2, 1, 0)
-    // one waiting is never DECIDED by its old verdict again: the film it served stands Pending, for at most the hold's
-    // bound, until its answers are in ([[AgreementStage.standing]]); the first, decided again before any apply had served
-    // it, has no previous take
-    applies.map(_.count(_.film.isDefined)) shouldBe Seq(2, 2, 2)
-    applies.map(_.count(d => stage.waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Taken])).last shouldBe 0
-    stage.backlog shouldBe false
-    verdicts.all().filter(_.correction.isEmpty) shouldBe empty
+    thePoint {
+      left shouldBe Seq(2, 1, 0)
+      // one waiting is never DECIDED by its old verdict again: the film it served stands Pending, for at most the hold's
+      // bound, until its answers are in ([[AgreementStage.standing]]); the first, decided again before any apply had served
+      // it, has no previous take
+      applies.map(_.count(_.film.isDefined)) shouldBe Seq(2, 2, 2)
+      applies.map(_.count(d => stage.waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Taken])).last shouldBe 0
+      stage.backlog shouldBe false
+      verdicts.all().filter(_.correction.isEmpty) shouldBe empty
+    }
   }
 
   // the drift replay timing out (run 1641): a verdict under these rules whose answers moved spent the backfill's budget
@@ -796,9 +873,11 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val dissent = agreeing() ++ HeldFamilyAnswers.silentIn(VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val again = agreedStage(dissent, verdicts, backfillPerApply = 0)
     again.apply(resolution, listingOf, version = 1)
-    again.apply(resolution, listingOf, version = 2).decisions.head shouldBe resolution.decisions.head
-    verdicts.all().filter(_.correction.isEmpty).map(_.agreed) shouldBe Seq(None)
-    again.backlog shouldBe false
+    thePoint {
+      again.apply(resolution, listingOf, version = 2).decisions.head shouldBe resolution.decisions.head
+      verdicts.all().filter(_.correction.isEmpty).map(_.agreed) shouldBe Seq(None)
+      again.backlog shouldBe false
+    }
   }
 
   it should "decide again when an answer it read moved, and drop the verdict of a cluster no longer unmatched" in {
@@ -819,13 +898,17 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     verdicts.all().filter(_.correction.isEmpty).map(_.agreed) shouldBe Seq(None)
     val matchedNow = resolution.copy(decisions = resolution.decisions.map(_.copy(film = Some(TmdbId(1)))(services.identity.measures.DecisionTrace.Empty)))
     again.apply(matchedNow, listingOf, version = 2)
-    verdicts.all().filter(_.correction.isEmpty) shouldBe empty
+    thePoint {
+      verdicts.all().filter(_.correction.isEmpty) shouldBe empty
+    }
   }
 
   it should "ask TMDB about the agreed IMDb id before taking it as a fallback" in {
     val stage = PinnedStage(agreeing(), NoFilmLookups, new InMemoryAgreementVerdicts, tmdbOf = _ => Answer.Unknown)
-    stage.apply(resolution, listingOf, version = 1).decisions.head shouldBe resolution.decisions.head
-    stage.wanted.collect { case Question.Find(tt) => tt } shouldBe Set(ImdbId("tt16315948"))
+    thePoint {
+      stage.apply(resolution, listingOf, version = 1).decisions.head shouldBe resolution.decisions.head
+      stage.wanted.collect { case Question.Find(tt) => tt } shouldBe Set(ImdbId("tt16315948"))
+    }
   }
 
   it should "hand the questions it meets unanswered to the queue at once, and a stale answer's too while it uses it" in {
@@ -842,7 +925,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.apply(resolution, listingOf, version = 1)                                // a quiet tick reads no answer again…
     refreshed shouldBe empty
     stage.apply(resolution, listingOf, version = 2)                                // …one after a filing re-reads the kept verdict's
-    refreshed.flatten.collect { case q @ Question.Family(VoterFamily.RottenTomatoes, _) => q } should not be empty
+    thePoint {
+      refreshed.flatten.collect { case q @ Question.Family(VoterFamily.RottenTomatoes, _) => q } should not be empty
+    }
   }
 
   /** A family whose answers come as `isAnswered` says, each title search of IMDb's counted in `resolves`. */
@@ -898,9 +983,11 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.pipeline.verdicts.memo.values.flatMap(stage.pipeline.clusterVerdicts.unreached).collect { case q @ Question.Family(VoterFamily.Filmweb, _) => q } should not be empty
     filmwebAnswered = true
     val beforeAnswer = resolves
-    stage.apply(model, Map(bare.key -> rescraped, matched.key -> matched).get, version = 4).decisions.head.film shouldBe Some(TmdbId(913760))   // its answer came: read again
-    resolves should be > beforeAnswer
-    stage.pipeline.verdicts.memo.values.flatMap(stage.pipeline.clusterVerdicts.unreached).toSeq shouldBe empty
+    thePoint {
+      stage.apply(model, Map(bare.key -> rescraped, matched.key -> matched).get, version = 4).decisions.head.film shouldBe Some(TmdbId(913760))   // its answer came: read again
+      resolves should be > beforeAnswer
+      stage.pipeline.verdicts.memo.values.flatMap(stage.pipeline.clusterVerdicts.unreached).toSeq shouldBe empty
+    }
   }
 
   // A quiet apply (nothing filed) reads what it waits on again only once the memory behind `attempted` marked something:
@@ -924,7 +1011,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.apply(resolution, listingOf, version = 1)
     reads shouldBe 0L                                                                    // and not again until the next mark
     filmwebFailed = true; marks += 1                                                     // Filmweb asked and failed: settled
-    stage.apply(resolution, listingOf, version = 1).decisions.head.film shouldBe Some(TmdbId(913760))
+    thePoint {
+      stage.apply(resolution, listingOf, version = 1).decisions.head.film shouldBe Some(TmdbId(913760))
+    }
   }
 
   it should "move a settled take on a later answer, its unanswered questions asked on every pass and after a restart too" in {
@@ -947,7 +1036,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     again.apply(resolution, listingOf, version = 1).decisions.head.film shouldBe None
     handed.flatten.collect { case Question.Family(family, _) => family }.toSet shouldBe Set(VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     rtAnswered = true                                               // RT answers at last: IMDb, Wikidata and RT agree
-    again.apply(resolution, listingOf, version = 2).decisions.head.film shouldBe Some(TmdbId(913760))
+    thePoint {
+      again.apply(resolution, listingOf, version = 2).decisions.head.film shouldBe Some(TmdbId(913760))
+    }
   }
 
   /** A stage that has met every cluster but the unmatched one's, Rotten Tomatoes answering as `rt` does. */
@@ -971,7 +1062,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     asked.flatten.toSet should contain (Question.Family(VoterFamily.RottenTomatoes, "title|Klondike"))
     val once = asked.size
     stage.apply(resolution, listingOf, version = 3)
-    asked.size shouldBe once
+    thePoint {
+      asked.size shouldBe once
+    }
   }
 
   // Identity model convergence #2473 (run 3656), the drift replay's UK seed 2: Rio's "Queer Horror Nights: THE ROCKY
@@ -987,10 +1080,12 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       questions.foreach { case Question.Family(VoterFamily.RottenTomatoes, question) => answered += question; case _ => () }
     }
     val stage = stageBeforeKlondike(rt, askNow)
-    stage.apply(resolution, listingOf, version = 2).decisions.head.film shouldBe Some(TmdbId(913760))
-    asked.flatten.toSet should contain (Question.Family(VoterFamily.RottenTomatoes, "record|klondike_2022"))
-    // each round asks only what no round before it did
-    asked.flatten.size shouldBe asked.flatten.toSet.size
+    thePoint {
+      stage.apply(resolution, listingOf, version = 2).decisions.head.film shouldBe Some(TmdbId(913760))
+      asked.flatten.toSet should contain (Question.Family(VoterFamily.RottenTomatoes, "record|klondike_2022"))
+      // each round asks only what no round before it did
+      asked.flatten.size shouldBe asked.flatten.toSet.size
+    }
   }
 
   // PL "Bez końca" ×7 (2026-10-23 16:27, 10-26 10:43): a scrape reshaped a cluster the families agreed on, under the key it
@@ -1009,8 +1104,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // a scrape adds a listing billed under a title no family was asked about: the cluster keeps its key
     val (joined, reshaped) = clusterJoinedBy("Klondike: wojna w Donbasie")
     val taken = stage.apply(reshaped, Map(bare.key -> bare, joined.key -> joined, matched.key -> matched).get, version = 3).decisions.head
-    taken.film shouldBe Some(TmdbId(913760))
-    answeredTitles should contain ("Klondike: wojna w Donbasie")
+    thePoint {
+      taken.film shouldBe Some(TmdbId(913760))
+      answeredTitles should contain ("Klondike: wojna w Donbasie")
+    }
   }
 
   // Newness is the shape's, never the key's (docs/design/identity-no-drift.md, "One dependency index"): a key only names a
@@ -1025,7 +1122,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.pipeline.inline.asked += asked
     Seq(decided, waited, asked, fresh).map(stage.pipeline.clusterVerdicts.newCluster) shouldBe Seq(false, false, false, true)
     stage.pipeline.inline.firstPass = true
-    stage.pipeline.clusterVerdicts.newCluster(fresh) shouldBe false   // the first pass meets every cluster
+    thePoint {
+      stage.pipeline.clusterVerdicts.newCluster(fresh) shouldBe false   // the first pass meets every cluster
+    }
   }
 
   // The first pass is the stage's first apply, never "no family answer filed since it loaded": a deploy then a record
@@ -1036,8 +1135,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.apply(resolution, listingOf, version = 1)
     stage.pipeline.inline.firstPass shouldBe true
     stage.apply(resolution, listingOf, version = 1)   // the families' answers unmoved: the same version
-    stage.pipeline.inline.firstPass shouldBe false
-    stage.pipeline.clusterVerdicts.newCluster(99L) shouldBe true
+    thePoint {
+      stage.pipeline.inline.firstPass shouldBe false
+      stage.pipeline.clusterVerdicts.newCluster(99L) shouldBe true
+    }
   }
 
   // A wait is decided for one shape of its cluster, as a verdict is: kept by the cluster's key alone, a shape that waited
@@ -1053,10 +1154,12 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.waits.waitingOn(waited).questions should contain (Question.Family(VoterFamily.RottenTomatoes, "title|Klondike: wojna w Donbasie"))
     // the listing goes again: the first shape's verdict stands, and what the other shape waited on is no wait of this one
     val back = stage.apply(resolution, listingOf, version = 3).decisions.head
-    back.film shouldBe Some(TmdbId(913760))
-    stage.keyOf(back) shouldBe stage.keyOf(waited)
-    stage.waits.waitingOn(back).settled shouldBe true
-    stage.waits.waitingClusters should not contain stage.keyOf(back)
+    thePoint {
+      back.film shouldBe Some(TmdbId(913760))
+      stage.keyOf(back) shouldBe stage.keyOf(waited)
+      stage.waits.waitingOn(back).settled shouldBe true
+      stage.waits.waitingClusters should not contain stage.keyOf(back)
+    }
   }
 
   // The staging screen sampled the stage's waits every 20 s: a wait begun and ended in between was never seen.
@@ -1111,8 +1214,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val stage = PinnedStage(agreeing(rtAnswered = false), NoFilmLookups, new InMemoryAgreementVerdicts, tmdbOf = _ => Answer.Known(None), askNow = (q, _) => asked += q)
     stage.apply(resolution, listingOf, version = 1)
     stage.apply(resolution, listingOf, version = 2)
-    asked shouldBe empty
-    stage.wanted should contain (Question.Family(VoterFamily.RottenTomatoes, "title|Klondike"))   // the queue's, as before
+    thePoint {
+      asked shouldBe empty
+      stage.wanted should contain (Question.Family(VoterFamily.RottenTomatoes, "title|Klondike"))   // the queue's, as before
+    }
   }
 
   it should "stay as the model left it while a family has not answered, and name the question" in {
@@ -1122,8 +1227,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stage.wanted should contain (Question.Family(VoterFamily.RottenTomatoes, "title|Klondike"))
     // what the drift check counts unsettled: the model's take waits on no gap of its own, yet on the family's question
     val waits = stage.waits.waitingOn(decision)
-    (waits.modelGaps, waits.settled) shouldBe ((0, false))
-    waits.questions should contain (services.identity.vocabulary.Question.Family(VoterFamily.RottenTomatoes, "title|Klondike"))
+    thePoint {
+      (waits.modelGaps, waits.settled) shouldBe ((0, false))
+      waits.questions should contain (services.identity.vocabulary.Question.Family(VoterFamily.RottenTomatoes, "title|Klondike"))
+    }
   }
 
   // The one settle rule holds for TMDB's find of an agreed IMDb id too: attempted and not answered, it is read as TMDB
@@ -1138,7 +1245,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     (fallback.film, fallback.fallback.map(_.id)) shouldBe ((None, Some("tt16315948")))
     stage.wanted should contain (Question.Find(ImdbId("tt16315948")))                     // asked still
     found = Answer.Known(Some(TmdbId(913760)))
-    stage.apply(resolution, listingOf, version = 2).decisions.head.film shouldBe Some(TmdbId(913760))
+    thePoint {
+      stage.apply(resolution, listingOf, version = 2).decisions.head.film shouldBe Some(TmdbId(913760))
+    }
   }
 
   // worker-de and -uk from 2026-10-25 19:00Z: ~58 s and 11 GB an agreement phase. The fill notes an attempt for nearly
@@ -1156,8 +1265,10 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     Seq(waiting, read, elsewise, none).foreach { v => stage.pipeline.verdicts.memo.put(v.id, v); stage.pipeline.verdicts.memo.check(v.id, 1L, 1L) }
     tried = Set(record)
     stage.uncheckAttempted()
-    stage.pipeline.verdicts.memo.isChecked("waiting") shouldBe false
-    Seq("read", "elsewise", "none").foreach(id => withClue(id)(stage.pipeline.verdicts.memo.isChecked(id) shouldBe true))
-    stage.attemptUnchecked shouldBe 1
+    thePoint {
+      stage.pipeline.verdicts.memo.isChecked("waiting") shouldBe false
+      Seq("read", "elsewise", "none").foreach(id => withClue(id)(stage.pipeline.verdicts.memo.isChecked(id) shouldBe true))
+      stage.attemptUnchecked shouldBe 1
+    }
   }
 }

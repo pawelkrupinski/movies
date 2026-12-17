@@ -12,6 +12,7 @@ import tools.MutableClock
 import java.time.{Duration, Instant}
 import services.identity.measures.{Film, Listing}
 import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit, Question}
+import tools.ThePoint.thePoint
 
 /** The model asks live what is new, at once; a gap it already asked and was left without waits out its backoff, the
  *  fill's to ask (docs/design/identity-questions.md, step 3). */
@@ -48,7 +49,9 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     memory.due(AnswersChanged(Set(lalka), Set.empty), clock.instant()) shouldBe AnswersChanged.Empty
     clock.advance(Duration.ofHours(25))
     lookups.candidates(lalka)
-    live.asked shouldBe 2
+    thePoint {
+      live.asked shouldBe 2
+    }
   }
 
   // The batch adapter (docs/design/resolver-answer-snapshot.md, plan step 2): a round's gaps are one unit of work -- asked
@@ -63,9 +66,11 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val asked   = Seq(lalka, CandidateQuery.Title("Faraon"), CandidateQuery.Title("Potop"))
     val before  = moving.readCount
     val read    = lookups.fetch(AnswerSource.Questions(searches = asked))
-    moving.readCount - before shouldBe 1
-    live.asked shouldBe 3
-    asked.map(read.searches) shouldBe Seq.fill(3)(Answer.Known(Nil))
+    thePoint {
+      moving.readCount - before shouldBe 1
+      live.asked shouldBe 3
+      asked.map(read.searches) shouldBe Seq.fill(3)(Answer.Known(Nil))
+    }
   }
 
   /** Every search of `asked`, unanswered at `marked`, is due again a day after that instant and no earlier. */
@@ -109,7 +114,9 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     live.asked shouldBe 1
     clock.advance(Duration.ofMinutes(6))
     lookups.candidates(lalka)
-    live.asked shouldBe 2
+    thePoint {
+      live.asked shouldBe 2
+    }
   }
 
   // The failure is the ask's own, not its thread's: at the base a per-thread count told a live ask's failure from a
@@ -124,7 +131,9 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     memory.outcome(Question.Candidate(lalka)).collect { case f: QuestionMemory.Outcome.Failed => f.host } shouldBe Some(Some("api.themoviedb.org"))
     clock.advance(Duration.ofMinutes(6))
     lookups.candidates(lalka)
-    live.asked shouldBe 2
+    thePoint {
+      live.asked shouldBe 2
+    }
   }
 
   it should "answer Failed for a gap its kind has given up on, Unknown while its retries last" in {
@@ -137,7 +146,9 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     (1 until giveUp).foreach(_ => memory.failed(Seq(question), clock.instant()))
     lookups.candidates(lalka) shouldBe Answer.Unknown
     memory.failed(Seq(question), clock.instant())
-    lookups.candidates(lalka) shouldBe Answer.Failed
+    thePoint {
+      lookups.candidates(lalka) shouldBe Answer.Failed
+    }
   }
 
   private val page = {
@@ -167,7 +178,9 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val lookups = new StoredFirstLookups(RefusingLookups, _ => RefusingLookups, clock, LiveAsks.remembered(memory))
     (1 to QuestionPolicies.giveUpFailures(Question.VenuePage(page.key).kind) + 1)
       .foreach(_ => memory.failed(Seq(Question.VenuePage(page.key)), clock.instant()))
-    lookups.detail(page) shouldBe Answer.Unknown
+    thePoint {
+      lookups.detail(page) shouldBe Answer.Unknown
+    }
   }
 
   it should "remember nothing of a question answered, and ask every gap without a memory" in {
@@ -179,7 +192,9 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val always = new Live(Answer.Unknown)
     val plain  = new StoredFirstLookups(UnansweredTmdbLookups, always.over, clock)
     plain.candidates(lalka); plain.candidates(lalka)
-    always.asked shouldBe 2
+    thePoint {
+      always.asked shouldBe 2
+    }
   }
 
   // An IMDb-backed candidate question (its suggestions are IMDb's) failed against IMDb: IMDb's recovery releases it, not
@@ -196,6 +211,8 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     memory.recovered(QuestionMemory.TmdbHost, clock.instant())
     memory.due(Set[Question](Question.Candidate(query)), clock.instant()) shouldBe empty      // TMDB back says nothing of IMDb
     memory.recovered(imdb, clock.instant())
-    memory.due(Set[Question](Question.Candidate(query)), clock.instant()) shouldBe Set(Question.Candidate(query))
+    thePoint {
+      memory.due(Set[Question](Question.Candidate(query)), clock.instant()) shouldBe Set(Question.Candidate(query))
+    }
   }
 }

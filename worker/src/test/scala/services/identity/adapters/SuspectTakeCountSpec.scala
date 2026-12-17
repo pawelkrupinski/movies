@@ -10,6 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.SuspectTakes.Signal
 import services.identity.measures.{Film, Listing, Resolution, ResolverDecision}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
+import tools.ThePoint.thePoint
 
 /** The live resolve's suspect-take count ([[SuspectTakeCount]]): billings per signal, an agreed film's record read from
  *  the store, a listing as its venue's page states it. */
@@ -30,7 +31,9 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     val resolution = resolutionOf(Seq(decision(fragment, 1), decision(Seq(old), 2, ResolverDecision.Basis.Agreed), decision(current, 3)), films)
     var reported = Map.empty[Signal, Int]
     count(NoFilmLookups, ids => stored.view.filterKeys(ids.contains).toMap, counts => reported = counts)(resolution, fragment ++ (old +: current))
-    reported shouldBe Signal.values.map(_ -> 0).toMap ++ Map(Signal.Fragment -> 1, Signal.Era -> 1)
+    thePoint {
+      reported shouldBe Signal.values.map(_ -> 0).toMap ++ Map(Signal.Fragment -> 1, Signal.Era -> 1)
+    }
   }
 
   it should "leave out a suspect a judgement judges, and count the billings taken as a film judged wrong apart" in {
@@ -45,13 +48,17 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     var wrong    = -1
     count(NoFilmLookups, _ => Map.empty, counts => reported = counts, judgements = judged, reportWrong = n => wrong = n)(
       resolutionOf(Seq(decision(Seq(fumo), 1), decision(Seq(other), 1), decision(Seq(lalka), 2)), films), Seq(fumo, other, lalka))
-    reported(Signal.Fragment) shouldBe 1 // Lorenzo's, which no judgement judges
-    wrong shouldBe 1
+    thePoint {
+      reported(Signal.Fragment) shouldBe 1 // Lorenzo's, which no judgement judges
+      wrong shouldBe 1
+    }
   }
 
   "the worker's bundled judgements" should "be the checked-in judgements file's, by country" in {
-    modules.wiring.BundledJudgements.index("pl").size should be > 0
-    modules.wiring.BundledJudgements.index("xx").size shouldBe 0
+    thePoint {
+      modules.wiring.BundledJudgements.index("pl").size should be > 0
+      modules.wiring.BundledJudgements.index("xx").size shouldBe 0
+    }
   }
 
   "the count" should "name the billings, the most venues first, at most a bounded number" in {
@@ -59,9 +66,11 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
       SuspectTakes.Take(listing(raw, venue), "tmdb:1", Some(TmdbId(1)), Film("Out of Office", year = Some(2022)),
         decision(Seq(listing(raw, venue)), 1))
     val found = Seq(take("A", KinoMuza) -> "fragment: x", take("B", KinoMuza) -> "era: y", take("B", models.Helios) -> "era: y")
-    SuspectTakeCount.named(found) shouldBe Seq("B → tmdb:1 Out of Office (2022) [2 venue(s)]: era: y",
-      "A → tmdb:1 Out of Office (2022) [1 venue(s)]: fragment: x")
-    SuspectTakeCount.named((1 to 60).map(i => take(s"T$i", KinoMuza) -> "x")).size shouldBe SuspectTakeCount.Named
+    thePoint {
+      SuspectTakeCount.named(found) shouldBe Seq("B → tmdb:1 Out of Office (2022) [2 venue(s)]: era: y",
+        "A → tmdb:1 Out of Office (2022) [1 venue(s)]: fragment: x")
+      SuspectTakeCount.named((1 to 60).map(i => take(s"T$i", KinoMuza) -> "x")).size shouldBe SuspectTakeCount.Named
+    }
   }
 
   it should "read a listing's running time from its venue's page" in {
@@ -71,7 +80,9 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     count(page, _ => Map.empty, counts => reported = counts)(
       resolutionOf(Seq(decision(Seq(short), 1)), Map(TmdbId(1) -> Film("Herr der Ringe", year = Some(2025), runtime = Some(14)))),
       Seq(short))
-    reported(Signal.Runtime) shouldBe 1
+    thePoint {
+      reported(Signal.Runtime) shouldBe 1
+    }
   }
 
   it should "read the agreed films' records in one batch, not one read per film" in {
@@ -79,7 +90,9 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     val agreed   = listings.zipWithIndex.map { case (l, i) => decision(Seq(l), 101 + i, ResolverDecision.Basis.Agreed) }
     val asked    = scala.collection.mutable.ListBuffer.empty[Seq[Int]]
     count(NoFilmLookups, ids => { asked += ids.map(_.value); Map.empty }, _ => ())(resolutionOf(agreed, Map.empty), listings)
-    asked.toSeq shouldBe Seq(Seq(101, 102, 103))
+    thePoint {
+      asked.toSeq shouldBe Seq(Seq(101, 102, 103))
+    }
   }
 
   "a store's records" should "be read in one prefetch of every film asked for, and let go once read" in {
@@ -97,8 +110,10 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
         Answer.Known(Option.when(id != TmdbId(2))(Film(s"film $id")))
       }
     }
-    PrefetchedRecords.of(store)(Seq(TmdbId(1), TmdbId(2), TmdbId(3))).keySet shouldBe Set(TmdbId(1), TmdbId(3))
-    calls.toSeq shouldBe Seq("prefetch 1,2,3", "answered")
+    thePoint {
+      PrefetchedRecords.of(store)(Seq(TmdbId(1), TmdbId(2), TmdbId(3))).keySet shouldBe Set(TmdbId(1), TmdbId(3))
+      calls.toSeq shouldBe Seq("prefetch 1,2,3", "answered")
+    }
   }
 
   "a submitted count" should "run on its runner, not the projection's thread, counting only the latest submission waiting" in {
@@ -112,7 +127,9 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     reported shouldBe empty
     queued.size shouldBe 1
     queued.dequeue().run()
-    reported.toSeq.map(_(Signal.Fragment)) shouldBe Seq(1)
+    thePoint {
+      reported.toSeq.map(_(Signal.Fragment)) shouldBe Seq(1)
+    }
   }
 
   it should "log its counts as fields, under the id of the projection that submitted it, though another thread counts" in {
@@ -127,9 +144,11 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     events.head.getFormattedMessage should include("1 suspect billing(s) (fragment 1)")
     events.head.getMDCPropertyMap.get("projection_id") shouldBe "tick-7"
     val fields = scala.jdk.CollectionConverters.ListHasAsScala(events.head.getKeyValuePairs).asScala.map(p => p.key -> (p.value: Any)).toMap
-    fields("suspected") shouldBe 1
-    fields("suspect_fragment") shouldBe 1
-    fields("suspect_era") shouldBe 0
+    thePoint {
+      fields("suspected") shouldBe 1
+      fields("suspect_fragment") shouldBe 1
+      fields("suspect_era") shouldBe 0
+    }
   }
 
   /** One listing of "Lalka", and the resolution giving it the 2026 film. */
@@ -146,7 +165,9 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     counter.submit(resolution, Seq(l))
     counted shouldBe 1
     counter.submit(resolution, Seq(l, listing("Lalka", models.Helios)))
-    counted shouldBe 2
+    thePoint {
+      counted shouldBe 2
+    }
   }
 
   it should "count nothing while the heap is pressed, and count on the next submission once it is not" in {
@@ -158,7 +179,9 @@ class SuspectTakeCountSpec extends AnyFlatSpec with Matchers {
     counted shouldBe 0
     pressed = false
     counter.submit(resolution, Seq(l))
-    counted shouldBe 1
+    thePoint {
+      counted shouldBe 1
+    }
   }
 
   private def count(venues: IdentityLookups, records: Seq[TmdbId] => Map[TmdbId, Film], report: Map[Signal, Int] => Unit,

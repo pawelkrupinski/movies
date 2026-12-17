@@ -9,6 +9,7 @@ import services.identity.{FilmTable, IdentityCalibration, ModelResolution, NoFil
 import services.identity.measures.{Film, ResolverDecision}
 import services.identity.vocabulary.{Answer, VoterFamily}
 import services.movies.SingleCountryNormalizer
+import tools.ThePoint.thePoint
 
 /**
  * One apply of the agreement stage reads ONE VERSION of every answer (docs/design/resolver-answer-snapshot.md, stage 4:
@@ -47,11 +48,13 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
     val listingOf = Map(atMuza.key -> atMuza, atMulti.key -> atMulti).get
 
     // the apply reads IMDb's first answer for both clusters: both agree on the film
-    stage.apply(model, listingOf, version = 1).decisions.map(_.basis) shouldBe
-      Seq(ResolverDecision.Basis.Agreed, ResolverDecision.Basis.Agreed)
-    // the filing reaches the next apply, for both clusters alike: two families agree on nothing
-    stage.apply(model, listingOf, version = 2).decisions.map(_.basis) shouldBe
-      Seq(ResolverDecision.Basis.BelowThreshold, ResolverDecision.Basis.BelowThreshold)
+    thePoint {
+      stage.apply(model, listingOf, version = 1).decisions.map(_.basis) shouldBe
+        Seq(ResolverDecision.Basis.Agreed, ResolverDecision.Basis.Agreed)
+      // the filing reaches the next apply, for both clusters alike: two families agree on nothing
+      stage.apply(model, listingOf, version = 2).decisions.map(_.basis) shouldBe
+        Seq(ResolverDecision.Basis.BelowThreshold, ResolverDecision.Basis.BelowThreshold)
+    }
   }
 
   "A cluster's verdict" should "read its venue's page once, however many of its parts read it: as stated, as the fill measures it, the names" in {
@@ -85,6 +88,8 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
     stage.apply(model, Map(lalka.key -> lalka).get, version = 1)
     // read by the cluster's digest, by each family's resolve (two), by the verdict ONCE -- the page as stated, the fill's
     // measure of the listing and the venue's names one read (six reads in all before: each part its own) -- and by the take
-    pageReads shouldBe 5
+    thePoint {
+      pageReads shouldBe 5
+    }
   }
 }

@@ -11,6 +11,7 @@ import services.movies.SingleCountryNormalizer
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import services.identity.vocabulary.{Answer, CandidateQuery}
+import tools.ThePoint.thePoint
 
 /** A resolve announces every detail page it will read (`IdentityLookups.prefetch`); the memo reads them ahead on its
  *  pool. Read one after another inside the resolve, decompressing and parsing the US's recorded pages was over a third
@@ -37,7 +38,9 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     memo.prefetch(Nil, Nil, listings)
     inner.read.size shouldBe 40
     listings.foreach(memo.detail)
-    inner.read.values.toArray.map(_.asInstanceOf[Integer].intValue).toSet shouldBe Set(1)
+    thePoint {
+      inner.read.values.toArray.map(_.asInstanceOf[Integer].intValue).toSet shouldBe Set(1)
+    }
   }
 
   "A memo" should "ask its source every lookup the resolver can ask, not answer one with the trait's default" in {
@@ -50,10 +53,12 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
       override def numbersFilmsByTmdbId = false
     }
     val memo = new MemoLookups(inner)
-    memo.cast(TmdbId(133035)) shouldBe Answer.Known(Some(Seq("Ulrich Schamoni")))
-    memo.releaseDay(TmdbId(133035)) shouldBe Answer.Known(Some(day))
-    // a lookup newer than the oldest ref a slice runs under, passed through by name where the slice wires the memo
-    OlderRefs.passing(classOf[IdentityLookups], memo, inner, OlderRefs.NewerLookups).numbersFilmsByTmdbId shouldBe false
+    thePoint {
+      memo.cast(TmdbId(133035)) shouldBe Answer.Known(Some(Seq("Ulrich Schamoni")))
+      memo.releaseDay(TmdbId(133035)) shouldBe Answer.Known(Some(day))
+      // a lookup newer than the oldest ref a slice runs under, passed through by name where the slice wires the memo
+      OlderRefs.passing(classOf[IdentityLookups], memo, inner, OlderRefs.NewerLookups).numbersFilmsByTmdbId shouldBe false
+    }
   }
 
   /** A source whose prefetch must never run beside another of its own (StoredTmdbLookups': each prefetch lets go of the
@@ -87,8 +92,10 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     tools.Eventually.poll()(inner.overlapped.get || second.getState == Thread.State.WAITING) shouldBe true
     inner.release.countDown()
     first.join(); second.join()
-    inner.overlapped.get shouldBe false
-    inner.asked.size shouldBe 2
+    thePoint {
+      inner.overlapped.get shouldBe false
+      inner.asked.size shouldBe 2
+    }
   }
 
   it should "not prefetch again what it already holds: a family's prefetch of the corpus's answers reaches no source" in {
@@ -98,6 +105,8 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     memo.prefetch(Seq(CandidateQuery.Title("Film 2"), CandidateQuery.Title("Film 3")), Nil, Nil)
     memo.prefetch(Seq(CandidateQuery.Title("Film 1")), Nil, Nil)
     import scala.jdk.CollectionConverters._
-    inner.asked.asScala.toSeq shouldBe Seq(CandidateQuery.Title("Film 1"), CandidateQuery.Title("Film 2"), CandidateQuery.Title("Film 3"))
+    thePoint {
+      inner.asked.asScala.toSeq shouldBe Seq(CandidateQuery.Title("Film 1"), CandidateQuery.Title("Film 2"), CandidateQuery.Title("Film 3"))
+    }
   }
 }

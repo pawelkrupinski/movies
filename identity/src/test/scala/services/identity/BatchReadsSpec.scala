@@ -7,6 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, TitleDecorations}
 import services.movies.SingleCountryNormalizer
+import tools.ThePoint.thePoint
 
 /** What a model batch reads, counted ([[BatchReads]], stage 0 of docs/design/resolver-answer-snapshot.md): the asks, the
  *  repeats inside one resolve, and the answers read in more than one version. A filing that lands between the corpus
@@ -40,9 +41,11 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     val (tracked, model) = modelOver(corpus.lookups, reads)
     model.batch(seen = corpus.listings)
     val counts = tracked.lastBatchReads
-    counts.asks should be > 0L
-    counts.versions shouldBe 0L
-    counts.untracked shouldBe 0L
+    thePoint {
+      counts.asks should be > 0L
+      counts.versions shouldBe 0L
+      counts.untracked shouldBe 0L
+    }
   }
 
   // Stage 0 counted these at the base: the corpus context and a region each asked the question, and a filing landing
@@ -53,9 +56,11 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     val (tracked, model) = modelOver(lookups, reads)
     model.batch(seen = corpus.listings)
     val counts = tracked.lastBatchReads
-    counts.asks should be > 0L
-    counts.versions shouldBe 0L
-    lookups.answeredLater shouldBe 0
+    thePoint {
+      counts.asks should be > 0L
+      counts.versions shouldBe 0L
+      lookups.answeredLater shouldBe 0
+    }
   }
 
   "the counts" should "belong to the last batch only, and stay unchanged by what the lookups answer" in {
@@ -66,21 +71,27 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     ResolutionSignature.of(counted) shouldBe ResolutionSignature.of(plain)
     val first = tracked.lastBatchReads
     counted.batch(gone = corpus.listings.take(1).map(_.key))
-    tracked.lastBatchReads.asks should be < first.asks
+    thePoint {
+      tracked.lastBatchReads.asks should be < first.asks
+    }
   }
 
   "a batch with no room left to remember" should "count what it could not compare, and keep its map within the bound" in {
     val reads = new BatchReads(trackedQuestions = 3)
     val (tracked, model) = modelOver(new FilingAfterFirstRead(corpus.lookups), reads)
     model.batch(seen = corpus.listings)
-    tracked.lastBatchReads.untracked should be > 0L
+    thePoint {
+      tracked.lastBatchReads.untracked should be > 0L
+    }
   }
 
   "reads outside any batch" should "count nothing" in {
     val reads   = new BatchReads
     val tracked = new TrackedLookups(corpus.lookups, new ObservationReads, reads)
     tracked.film(TmdbId(1))
-    reads.lastFinished shouldBe BatchReads.Counts.None
+    thePoint {
+      reads.lastFinished shouldBe BatchReads.Counts.None
+    }
   }
 
   // The batch is the lookups it hands down, not the thread that opened it: a read through them counts whichever thread
@@ -94,6 +105,8 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
       try pool.submit(() => batch.film(TmdbId(1))).get() finally pool.shutdown()
       tracked.film(TmdbId(2))
     }
-    tracked.lastBatchReads.asks shouldBe 1L
+    thePoint {
+      tracked.lastBatchReads.asks shouldBe 1L
+    }
   }
 }

@@ -13,6 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import tools.{LogCapture, ReplyTap}
 
 import scala.util.Success
+import tools.ThePoint.thePoint
 
 class TmdbNormalizerSpec extends AnyFlatSpec with Matchers with LoneElement {
 
@@ -28,8 +29,10 @@ class TmdbNormalizerSpec extends AnyFlatSpec with Matchers with LoneElement {
     val url = "https://api.themoviedb.org/3/search/movie?api_key=0123456789abcdef&language=pl-PL&query=lalka"
     val logged = LogCapture.thisThread(classOf[TmdbNormalizer].getName)(normalizer.filed("GET", url, Success("""{"results":[]}""")))
       .map(_.getFormattedMessage).loneElement
-    logged should include("not normalized")
-    logged should not include "0123456789abcdef"
+    thePoint {
+      logged should include("not normalized")
+      logged should not include "0123456789abcdef"
+    }
   }
 
   // The normalizer hands a film response's parse to the client on the same thread (`JsonBodies`). A
@@ -42,9 +45,11 @@ class TmdbNormalizerSpec extends AnyFlatSpec with Matchers with LoneElement {
     val store  = new TmdbStore(new InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.parse("2026-09-26T10:00:00Z"), java.time.ZoneOffset.UTC))
     val client = new clients.HttpTmdbClient(new ReplyTap(fetch, new TmdbNormalizer(store, bodies)),
       apiKey = Some(settings.TmdbApiKey("k")), bodies = bodies)
-    client.details(TmdbId(7)) shouldBe defined
-    bodies.retained shouldBe false
-    client.fullDetails(TmdbId(7)) shouldBe defined
-    bodies.retained shouldBe false
+    thePoint {
+      client.details(TmdbId(7)) shouldBe defined
+      bodies.retained shouldBe false
+      client.fullDetails(TmdbId(7)) shouldBe defined
+      bodies.retained shouldBe false
+    }
   }
 }

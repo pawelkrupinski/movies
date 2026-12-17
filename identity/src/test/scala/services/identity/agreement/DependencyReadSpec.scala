@@ -9,6 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 import scala.collection.mutable
+import tools.ThePoint.thePoint
 
 /** One digest, one reader (docs/design/identity-no-drift.md, "One dependency index"): every kind of dependency a receipt
  *  records is recorded in the form a re-read compares it in, so a receipt read again over unchanged inputs stands — and
@@ -99,8 +100,10 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
   "a receipt of every kind" should "stand when read again over the inputs it was recorded over" in {
     val w       = new World
     val receipt = w.recorded()
-    receipt.keySet shouldBe kinds.map(_._3).toSet
-    w.moved(receipt) shouldBe empty
+    thePoint {
+      receipt.keySet shouldBe kinds.map(_._3).toSet
+      w.moved(receipt) shouldBe empty
+    }
   }
 
   kinds.foreach { case (what, move, read) =>
@@ -108,9 +111,11 @@ class DependencyReadSpec extends AnyFlatSpec with Matchers {
       val w       = new World
       val receipt = w.recorded()
       move(w)
-      w.moved(receipt) shouldBe Set(read)
-      // and recorded afresh, it stands again: the form recorded is the form compared
-      w.moved(w.recorded()) shouldBe empty
+      thePoint {
+        w.moved(receipt) shouldBe Set(read)
+        // and recorded afresh, it stands again: the form recorded is the form compared
+        w.moved(w.recorded()) shouldBe empty
+      }
     }
   }
 }

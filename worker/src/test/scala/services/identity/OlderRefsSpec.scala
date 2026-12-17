@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Pin, PinClaim, ProseWords, Question}
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
 
 /** A member read by name is its value where the ref's code has it and None where it does not — never a compile error
  *  (the compile into old refs itself: scripts/identity-slice-old-ref-test.sh). */
@@ -13,25 +14,33 @@ class OlderRefsSpec extends AnyFlatSpec with Matchers {
   private final class Rules { def peel(title: String): String = title.stripSuffix(" (18)"); val facts: String = "none" }
 
   "a field read by name" should "be its value where the class has it" in {
-    OlderRefs.field(Billing("NT Live: Hamlet", None), "title") shouldBe Some("NT Live: Hamlet")
-    OlderRefs.optionalText(Billing("NT Live: Hamlet", Some("National Theatre Live: Hamlet")), "properTitle") shouldBe
-      Some("National Theatre Live: Hamlet")
+    thePoint {
+      OlderRefs.field(Billing("NT Live: Hamlet", None), "title") shouldBe Some("NT Live: Hamlet")
+      OlderRefs.optionalText(Billing("NT Live: Hamlet", Some("National Theatre Live: Hamlet")), "properTitle") shouldBe
+        Some("National Theatre Live: Hamlet")
+    }
   }
 
   it should "be None where it holds none or the class has no such field" in {
-    OlderRefs.optionalText(Billing("Lalka", None), "properTitle") shouldBe None
-    OlderRefs.field(Billing("Lalka", None), "searchTitle") shouldBe None
-    OlderRefs.optionalText(Billing("Lalka", None), "title") shouldBe None // not optional text
+    thePoint {
+      OlderRefs.optionalText(Billing("Lalka", None), "properTitle") shouldBe None
+      OlderRefs.field(Billing("Lalka", None), "searchTitle") shouldBe None
+      OlderRefs.optionalText(Billing("Lalka", None), "title") shouldBe None // not optional text
+    }
   }
 
   "a member called by name" should "be called, with its arguments, where the class has it" in {
-    OlderRefs.call(new Rules, "peel", "Obsession (18)") shouldBe Some("Obsession")
-    OlderRefs.call(new Rules, "facts") shouldBe Some("none")
+    thePoint {
+      OlderRefs.call(new Rules, "peel", "Obsession (18)") shouldBe Some("Obsession")
+      OlderRefs.call(new Rules, "facts") shouldBe Some("none")
+    }
   }
 
   it should "be None where the class has no such member, or none taking that many arguments" in {
-    OlderRefs.call(new Rules, "titleFacts", "Lalka") shouldBe None
-    OlderRefs.call(new Rules, "peel") shouldBe None
+    thePoint {
+      OlderRefs.call(new Rules, "titleFacts", "Lalka") shouldBe None
+      OlderRefs.call(new Rules, "peel") shouldBe None
+    }
   }
 
   // A tool's wrapper over the lookups, written in the oldest ref's terms, overrides no lookup a newer ref added: passed by
@@ -53,31 +62,39 @@ class OlderRefsSpec extends AnyFlatSpec with Matchers {
     }
     wrapper.overview(TmdbId(577285)) shouldBe Answer.Known(None)
     val passing = OlderRefs.passing(classOf[IdentityLookups], wrapper, source, OlderRefs.NewerLookups)
-    passing.overview(TmdbId(577285)) shouldBe Answer.Known(Some(words))
-    passing.film(TmdbId(577285)) shouldBe Answer.Known(None)
-    // a lookup read again (the stage's and the family index's re-read) reads through the proxy as a direct read does
-    IdentityLookups.reread(passing, Dependency.Aspect.Overview, Question.FilmRecord(TmdbId(577285)), _ => None) shouldBe Some(Answer.Known(Some(words)))
-    IdentityLookups.reread(passing, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(577285)), _ => None) shouldBe Some(Answer.Known(None))
+    thePoint {
+      passing.overview(TmdbId(577285)) shouldBe Answer.Known(Some(words))
+      passing.film(TmdbId(577285)) shouldBe Answer.Known(None)
+      // a lookup read again (the stage's and the family index's re-read) reads through the proxy as a direct read does
+      IdentityLookups.reread(passing, Dependency.Aspect.Overview, Question.FilmRecord(TmdbId(577285)), _ => None) shouldBe Some(Answer.Known(Some(words)))
+      IdentityLookups.reread(passing, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(577285)), _ => None) shouldBe Some(Answer.Known(None))
+    }
   }
 
   // The wiring object the slice reads its agreement policy from was IdentityProjectionWiring before 2026-11-20, and
   // IdentityCutoverWiring before 2026-10-18: a slice
   // dropped into either kind of ref reaches it by name, and gets the same answers the worker wires.
   "the projection wiring" should "be found under this ref's name and answer as the worker's agreement does" in {
-    OlderRefs.projectionWiring shouldBe modules.wiring.AgreementWiring
-    OlderRefs.call(OlderRefs.projectionWiring, "identities", "pl") shouldBe Some(modules.wiring.AgreementWiring.identities("pl"))
-    OlderRefs.call(OlderRefs.projectionWiring, "listedOn", "de") shouldBe Some(None)
+    thePoint {
+      OlderRefs.projectionWiring shouldBe modules.wiring.AgreementWiring
+      OlderRefs.call(OlderRefs.projectionWiring, "identities", "pl") shouldBe Some(modules.wiring.AgreementWiring.identities("pl"))
+      OlderRefs.call(OlderRefs.projectionWiring, "listedOn", "de") shouldBe Some(None)
+    }
   }
 
   "the resolve's inputs, read by name" should "be the ones the worker's builder makes, its pins among them" in {
     val pin = Pin(Seq(models.ListingKey.Published("Kino Muza", "Lalka", None, Nil)), PinClaim.IsFilm(TmdbId(1081010)), "pawel", "a spec",
       java.time.Instant.EPOCH)
     val built = ResolveInputs.of(Seq(pin))
-    OlderRefs.resolveInputs(Seq(pin)) shouldBe ((built.calibration, built.pins, built.decorations))
+    thePoint {
+      OlderRefs.resolveInputs(Seq(pin)) shouldBe ((built.calibration, built.pins, built.decorations))
+    }
   }
 
   they should "pass on every input the builder makes: a new one fails here before the slice decides without it" in {
-    ResolveInputs.Unpinned.productElementNames.toSet shouldBe OlderRefs.ResolvedInputs
+    thePoint {
+      ResolveInputs.Unpinned.productElementNames.toSet shouldBe OlderRefs.ResolvedInputs
+    }
   }
 }
 

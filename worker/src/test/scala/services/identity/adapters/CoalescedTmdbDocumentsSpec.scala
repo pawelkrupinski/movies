@@ -11,6 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.{Callable, CountDownLatch, Executors}
 import scala.util.Try
+import tools.ThePoint.thePoint
 
 /** The coalescing decorator keeps the documents' storage contract… */
 class CoalescedTmdbDocumentsContractSpec extends TmdbDocumentsBehaviour {
@@ -65,8 +66,10 @@ class CoalescedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val held = new HeldDocuments()
     val docs = new CoalescedTmdbDocuments(held)
     together(held, docs, 64)(i => docs.put(TmdbKind.Film, Seq(i.toString -> doc(i)))).foreach(_.get)
-    held.stored(TmdbKind.Film, (0 until 64).map(_.toString)) shouldBe (0 until 64).map(i => i.toString -> doc(i)).toMap
-    held.puts.get should be <= MostRoundTrips
+    thePoint {
+      held.stored(TmdbKind.Film, (0 until 64).map(_.toString)) shouldBe (0 until 64).map(i => i.toString -> doc(i)).toMap
+      held.puts.get should be <= MostRoundTrips
+    }
   }
 
   "coalesced reads" should "answer each caller with its own documents, in far fewer round-trips than callers" in {
@@ -74,8 +77,10 @@ class CoalescedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     held.seed(TmdbKind.Query, (0 until 64).map(i => s"q$i" -> doc(i)))
     val docs = new CoalescedTmdbDocuments(held)
     val answers = together(held, docs, 64)(i => docs.get(TmdbKind.Query, Seq(s"q$i", "never-kept"))).map(_.get)
-    answers shouldBe (0 until 64).map(i => Map(s"q$i" -> doc(i)))
-    held.gets.get should be <= MostRoundTrips
+    thePoint {
+      answers shouldBe (0 until 64).map(i => Map(s"q$i" -> doc(i)))
+      held.gets.get should be <= MostRoundTrips
+    }
   }
 
   it should "hand two callers asking for one document each its own copy" in {
@@ -85,15 +90,19 @@ class CoalescedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val answers = together(held, docs, 16)(_ => docs.get(TmdbKind.Film, Seq("1018"))("1018")).map(_.get)
     answers.foreach(_ shouldBe doc(1))
     answers.head.put("n", BsonString("edited"))
-    answers.tail.foreach(_ shouldBe doc(1))
+    thePoint {
+      answers.tail.foreach(_ shouldBe doc(1))
+    }
   }
 
   "a write the store refuses" should "fail only its own caller" in {
     val held = new HeldDocuments(refused = Set("13"))
     val docs = new CoalescedTmdbDocuments(held)
     val outcomes = together(held, docs, 32)(i => docs.put(TmdbKind.Film, Seq(i.toString -> doc(i))))
-    outcomes.zipWithIndex.collect { case (outcome, i) if outcome.isFailure => i } shouldBe Seq(13)
-    held.stored(TmdbKind.Film, (0 until 32).map(_.toString)).keySet shouldBe (0 until 32).filterNot(_ == 13).map(_.toString).toSet
+    thePoint {
+      outcomes.zipWithIndex.collect { case (outcome, i) if outcome.isFailure => i } shouldBe Seq(13)
+      held.stored(TmdbKind.Film, (0 until 32).map(_.toString)).keySet shouldBe (0 until 32).filterNot(_ == 13).map(_.toString).toSet
+    }
   }
 
   "a write naming one id twice" should "keep the later document" in {
@@ -101,7 +110,9 @@ class CoalescedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     held.open()
     val docs = new CoalescedTmdbDocuments(held)
     docs.put(TmdbKind.Film, Seq("1" -> doc(1), "1" -> doc(2)))
-    docs.get(TmdbKind.Film, Seq("1")) shouldBe Map("1" -> doc(2))
+    thePoint {
+      docs.get(TmdbKind.Film, Seq("1")) shouldBe Map("1" -> doc(2))
+    }
   }
   // A batch's runner interrupted mid-round-trip (a worker's shutdown stops the prefetch pool) took the
   // other callers' requests with it: they waited, forever, for a batch that would never answer them.

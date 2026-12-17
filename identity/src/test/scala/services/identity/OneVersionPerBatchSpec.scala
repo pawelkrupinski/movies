@@ -9,6 +9,7 @@ import services.movies.SingleCountryNormalizer
 import tools.IndependentCases
 
 import scala.collection.mutable
+import tools.ThePoint.thePoint
 
 /**
  * One model batch reads one version of every answer (docs/design/resolver-answer-snapshot.md, stage 2): a record filed
@@ -72,10 +73,14 @@ class OneVersionPerBatchSpec extends AnyFlatSpec with Matchers {
   }
 
   "a model batch" should "read one version of every answer, however its filings land while it runs" in {
-    IndependentCases.flatMap(Seeds)(twoVersions) shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(Seeds)(twoVersions) shouldBe empty
+    }
   }
 
   "the filings that landed during a batch" should "move the model, as the next batch's events, to what a whole resolve decides" in {
-    IndependentCases.flatMap(Seeds)(notWoken) shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(Seeds)(notWoken) shouldBe empty
+    }
   }
 }

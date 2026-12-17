@@ -11,6 +11,7 @@ import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters._
 import scala.util.{Random, Try}
 import services.identity.vocabulary.{Answer, Dependency, Question}
+import tools.ThePoint.thePoint
 
 /**
  * THE FAMILY INDEX IS COMPLETE ([[FamilyIndex]]), over real slices: the committed drift slices
@@ -36,7 +37,7 @@ class FamilyIndexCompletenessSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  "the slices" should "be there" in { Slices should not be empty }
+  "the slices" should "be there" in { thePoint { Slices should not be empty } }
 
   Slices.foreach { dir =>
     "A family index" should s"stand against its own corpus, and a standing family decide as it decided, in ${Root.relativize(dir)}" in {
@@ -48,9 +49,11 @@ class FamilyIndexCompletenessSpec extends AnyFlatSpec with Matchers {
       withClue("families whose replay from their recorded reads alone differs from the corpus resolve: ")(outcome.alone shouldBe empty)
       withClue("families whose index stands but whose decision moved (a read the index lacks): ")(outcome.violations shouldBe empty)
       info(s"final take: ${outcome.finalComparisons} comparisons, ${outcome.finalStanding} standing; ${outcome.finalReads}")
-      withClue("final take, families settled alone taking otherwise than the corpus's stage: ")(outcome.finalApart shouldBe empty)
-      withClue("final take, a family's stage reads digesting otherwise in the corpus's stage: ")(outcome.finalSelfStale shouldBe empty)
-      withClue("final take, families whose reads stand but whose final take moved (a read the index lacks): ")(outcome.finalViolations shouldBe empty)
+      thePoint {
+        withClue("final take, families settled alone taking otherwise than the corpus's stage: ")(outcome.finalApart shouldBe empty)
+        withClue("final take, a family's stage reads digesting otherwise in the corpus's stage: ")(outcome.finalSelfStale shouldBe empty)
+        withClue("final take, families whose reads stand but whose final take moved (a read the index lacks): ")(outcome.finalViolations shouldBe empty)
+      }
     }
   }
 }

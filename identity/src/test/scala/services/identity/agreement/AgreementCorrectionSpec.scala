@@ -10,6 +10,7 @@ import models.{Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
+import tools.ThePoint.thePoint
 
 /** The model's own takes on their way to the projection, read against the evidence that can contradict them
  *  ([[Correction]]): withdrawn when the venues' Filmweb programmes contradict the take, or when the posters and the
@@ -84,12 +85,14 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
 
   "a model take" should "switch to the film the venue poster and more families name, sharing no director with the take" in {
     val taken = decided(stage(takingHas, hasPoster))
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
-    taken.explanation.last should startWith ("corrected from 'Lalka' (2026) by families and poster — ")
-    taken.explanation.last should include ("a venue poster matches 'Lalka' (1968) (3 bits), not the take")
-    taken.explanation.last should include ("imdb, wiki take 'Lalka' (1968), none the take")
-    // the evidence it switched on, as one rule id
-    services.identity.DecidedBy.of(taken, taken.members.head) shouldBe "correction:families+poster"
+    thePoint {
+      (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
+      taken.explanation.last should startWith ("corrected from 'Lalka' (2026) by families and poster — ")
+      taken.explanation.last should include ("a venue poster matches 'Lalka' (1968) (3 bits), not the take")
+      taken.explanation.last should include ("imdb, wiki take 'Lalka' (1968), none the take")
+      // the evidence it switched on, as one rule id
+      services.identity.DecidedBy.of(taken, taken.members.head) shouldBe "correction:families+poster"
+    }
   }
 
   it should "be read afresh in a few rounds over TMDB's records and searches as keys, each read once, its receipt what it read" in {
@@ -113,20 +116,26 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     // its receipt names exactly the lookups it read: those it held and its candidates' own
     val candidates = holding.values.collect { case films: ClusterCandidates.CandidateFilms => films.reads.keySet }.flatten.toSet
     val lookups    = holding.keySet.collect { case key: HeldLookups.NotedKey[?] => key.dependency.get }
-    read.reads.keySet.collect { case lookup: services.identity.vocabulary.Dependency.Lookup => lookup } shouldBe (lookups ++ candidates)
+    thePoint {
+      read.reads.keySet.collect { case lookup: services.identity.vocabulary.Dependency.Lookup => lookup } shouldBe (lookups ++ candidates)
+    }
   }
 
   it should "stand when the poster alone names another film, or the films share a director (a re-release's record)" in {
-    decided(stage(silent, hasPoster)).basis shouldBe ResolverDecision.Basis.OwnMatch
-    decided(stage(takingHas, hasPoster, table(hasDirector = "Maciej Kawalski"))).basis shouldBe ResolverDecision.Basis.OwnMatch
+    thePoint {
+      decided(stage(silent, hasPoster)).basis shouldBe ResolverDecision.Basis.OwnMatch
+      decided(stage(takingHas, hasPoster, table(hasDirector = "Maciej Kawalski"))).basis shouldBe ResolverDecision.Basis.OwnMatch
+    }
   }
 
   it should "stand unread on a cluster that is an event, not a film: no poster hashed, no family asked" in {
     val handed  = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
     val concert = listing.copy(rawTitle = "Koncert: Lalka", title = "Koncert: Lalka", cleanTitle = "Koncert: Lalka")
     val s = stageOf(takingHas, table(), new InMemoryAgreementVerdicts, ask = handed += _, posters = new HeldPosters(Map.empty, Map.empty), tmdb = Some(table()))
-    s.apply(model, Map(listing.key -> concert).get, 1).decisions.head.basis shouldBe ResolverDecision.Basis.OwnMatch
-    (s.wanted, handed.toSeq) shouldBe ((Set.empty, Seq.empty))
+    thePoint {
+      s.apply(model, Map(listing.key -> concert).get, 1).decisions.head.basis shouldBe ResolverDecision.Basis.OwnMatch
+      (s.wanted, handed.toSeq) shouldBe ((Set.empty, Seq.empty))
+    }
   }
 
   it should "read the other candidates' posters only when the take's own are far from the venue's, and ask the families only then" in {
@@ -137,8 +146,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     waiting.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Venue(venuePoster), PosterQuestion.Film(TmdbId(1001)))
     // the take's own poster matches the venue's: no veto can stand, nothing more is asked
     val own = stage(takingHas, new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(2)))))
-    decided(own).basis shouldBe ResolverDecision.Basis.OwnMatch
-    own.wanted shouldBe empty
+    thePoint {
+      decided(own).basis shouldBe ResolverDecision.Basis.OwnMatch
+      own.wanted shouldBe empty
+    }
   }
 
   it should "be withdrawn when a poster questions it and its venues' Filmweb programme lists a film it contradicts, switched when both name that film" in {
@@ -162,10 +173,12 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     unasked.wanted shouldBe empty
     // a programme listing the take itself, or the film on another day, contradicts nothing
     val kawalski = SourceRecord(Film("Lalka", None, Nil, Some(2026), None, Some(Seq("Maciej Kawalski"))))
-    decided(stage(programme(kawalski), hasPoster, listedOn = Some(VoterFamily.Filmweb))).basis shouldBe ResolverDecision.Basis.OwnMatch
-    // (on another day, Filmweb's own take of the title is what joins the poster)
-    decided(stage(programme(onFilmweb, day.plusDays(1)), hasPoster, listedOn = Some(VoterFamily.Filmweb))).explanation.last should (
-      include ("families: filmweb take") and not include ("programmes list"))
+    thePoint {
+      decided(stage(programme(kawalski), hasPoster, listedOn = Some(VoterFamily.Filmweb))).basis shouldBe ResolverDecision.Basis.OwnMatch
+      // (on another day, Filmweb's own take of the title is what joins the poster)
+      decided(stage(programme(onFilmweb, day.plusDays(1)), hasPoster, listedOn = Some(VoterFamily.Filmweb))).explanation.last should (
+        include ("families: filmweb take") and not include ("programmes list"))
+    }
   }
 
   it should "hand the same decision back while nothing it read is filed again, and decide again once an answer it read is" in {
@@ -180,8 +193,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     // the poster it waited on, filed
     filed = Set("poster|film|1002")
     val second = decided(s, version = 3)
-    second.basis shouldBe ResolverDecision.Basis.Corrected
-    decided(s, version = 3) should be theSameInstanceAs second
+    thePoint {
+      second.basis shouldBe ResolverDecision.Basis.Corrected
+      decided(s, version = 3) should be theSameInstanceAs second
+    }
   }
 
   it should "decide again once TMDB answers the take's record it could not read, though no family answer was filed" in {
@@ -210,11 +225,13 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     decided(stageOver(hasPoster)).basis shouldBe ResolverDecision.Basis.Corrected
     var read = 0
     val counting = countingReads(() => read += 1)
-    decided(stageOver(counting)).basis shouldBe ResolverDecision.Basis.Corrected
-    read shouldBe 0
-    // a take never read is read with the apply's budget spent: served as the model took it meanwhile, it was corrected
-    // at a later apply none of its inputs moved at — a flip (the drift replay's UK "The Ties That Bind Us", run 3656)
-    decided(stageOf(takingHas, table(), new InMemoryAgreementVerdicts, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = 0)).basis shouldBe ResolverDecision.Basis.Corrected
+    thePoint {
+      decided(stageOver(counting)).basis shouldBe ResolverDecision.Basis.Corrected
+      read shouldBe 0
+      // a take never read is read with the apply's budget spent: served as the model took it meanwhile, it was corrected
+      // at a later apply none of its inputs moved at — a flip (the drift replay's UK "The Ties That Bind Us", run 3656)
+      decided(stageOf(takingHas, table(), new InMemoryAgreementVerdicts, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = 0)).basis shouldBe ResolverDecision.Basis.Corrected
+    }
   }
 
   // A restart trusts the stored verdicts as of the boot -- nothing this worker files could move while it was down -- never
@@ -296,7 +313,9 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     films = moved(1970)
     world.file("film:1002")
     world.apply()
-    world.current(searched, films) shouldBe true
+    thePoint {
+      world.current(searched, films) shouldBe true
+    }
   }
 
   // Prod, 2026-12-01/02 (docs/design/search-filing-ids.md, "The shadow's misses"): the worker before a restart filed a
@@ -315,7 +334,9 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     // another search filed since: what it moved is still read as it answers
     world.file("q:t:akira")
     world.apply()
-    world.current(searched, films) shouldBe true
+    thePoint {
+      world.current(searched, films) shouldBe true
+    }
   }
 
   // Identity model convergence run 1641 (2026-10-25): every TMDB search is filed under one id, so a search filed for any
@@ -333,9 +354,11 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     decided(s, version = 1).basis shouldBe ResolverDecision.Basis.Corrected
     filed += services.identity.vocabulary.Dependency.searchId(services.identity.vocabulary.CandidateQuery.Title("akira"))
     read = 0
-    decided(s, version = 2).basis shouldBe ResolverDecision.Basis.Corrected
-    s.backlog shouldBe false
-    read shouldBe 0
+    thePoint {
+      decided(s, version = 2).basis shouldBe ResolverDecision.Basis.Corrected
+      s.backlog shouldBe false
+      read shouldBe 0
+    }
   }
 
   // the same run: a question another cluster waited on attempted (the queue's, every round) forgot every take's check,
@@ -354,8 +377,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     s.apply(both, listed, 1).decisions.head.basis shouldBe ResolverDecision.Basis.Corrected
     s.wanted should not be empty   // the other cluster waits on Rotten Tomatoes
     tried = true
-    s.apply(both, listed, 1).decisions.head.basis shouldBe ResolverDecision.Basis.Corrected
-    s.backlog shouldBe false
+    thePoint {
+      s.apply(both, listed, 1).decisions.head.basis shouldBe ResolverDecision.Basis.Corrected
+      s.backlog shouldBe false
+    }
   }
 
   // US run 563 (2026-10-20): 2,024 model takes against a budget of 200 an apply. The boot read the first few hundred;
@@ -379,8 +404,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
 
   it should "read every take never read at its shape at its first apply, past the apply's budget" in {
     val s = relayStage(new InMemoryAgreementVerdicts, perApply = 1)
-    s.apply(both, bothListed, 1).decisions.map(_.basis) shouldBe Seq(ResolverDecision.Basis.Corrected, ResolverDecision.Basis.Withdrawn)
-    s.backlog shouldBe false
+    thePoint {
+      s.apply(both, bothListed, 1).decisions.map(_.basis) shouldBe Seq(ResolverDecision.Basis.Corrected, ResolverDecision.Basis.Withdrawn)
+      s.backlog shouldBe false
+    }
   }
 
   it should "read the corrections a deploy's rules left stale on the next apply of the same decisions, standing as decided until then" in {
@@ -391,10 +418,12 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     relayStage(verdicts, perApply = Int.MaxValue).apply(both, bothListed, 1)
     verdicts.replace(Set.empty, verdicts.all().map(_.copy(rules = "the previous deploy's")))
     val s = relayStage(verdicts, perApply = 1)
-    s.apply(both, bothListed, 1).decisions.map(_.basis) shouldBe Seq(ResolverDecision.Basis.Corrected, ResolverDecision.Basis.Withdrawn)
-    s.backlog shouldBe true
-    s.apply(both, bothListed, 1).decisions.map(_.basis) shouldBe Seq(ResolverDecision.Basis.Corrected, ResolverDecision.Basis.Withdrawn)
-    s.backlog shouldBe false
+    thePoint {
+      s.apply(both, bothListed, 1).decisions.map(_.basis) shouldBe Seq(ResolverDecision.Basis.Corrected, ResolverDecision.Basis.Withdrawn)
+      s.backlog shouldBe true
+      s.apply(both, bothListed, 1).decisions.map(_.basis) shouldBe Seq(ResolverDecision.Basis.Corrected, ResolverDecision.Basis.Withdrawn)
+      s.backlog shouldBe false
+    }
   }
 
   it should "read a correction waiting on an answer once that answer is filed, past the apply's budget" in {
@@ -407,8 +436,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     posters.filed(1002, Seq(near(3)))
     filed = Set("poster|film|1002")
     val taken = decided(s, version = 2)
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
-    s.backlog shouldBe false
+    thePoint {
+      (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
+      s.backlog shouldBe false
+    }
   }
 
   it should "stand as last decided after a deploy, in the whole projection's apply its budget is spent in as in a later one" in {
@@ -423,8 +454,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val deployed = stageOver(0)
     val whole    = decided(deployed, version = 1)    // the boot's whole projection: no take read afresh
     val changed  = decided(stageOver(AgreementStage.CorrectionsPerApply), version = 2)
-    (whole.basis, whole.film) shouldBe ((changed.basis, changed.film))
-    (whole.basis, whole.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
+    thePoint {
+      (whole.basis, whole.film) shouldBe ((changed.basis, changed.film))
+      (whole.basis, whole.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
+    }
   }
 
   // Identity model convergence run 1530 (2026-10-25): the drift replay's deploys handed the stage its verdicts but not its
@@ -444,10 +477,12 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val both    = ModelResolution.of((ResolverDecision(Seq(before.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)() +: model.decisions)*)
     val running = stageOver(AgreementStage.CorrectionsPerApply, keys)
     running.apply(both, Map(before.key -> before, listing.key -> listing).get, 1)
-    decided(running).basis shouldBe ResolverDecision.Basis.Corrected
-    decided(stageOver(0, keys), version = 1).basis shouldBe ResolverDecision.Basis.Corrected
-    // keys numbered afresh: the stored correction is filed under another key, and found by its listings all the same
-    decided(stageOver(0, new InMemoryAgreementKeys), version = 1).basis shouldBe ResolverDecision.Basis.Corrected
+    thePoint {
+      decided(running).basis shouldBe ResolverDecision.Basis.Corrected
+      decided(stageOver(0, keys), version = 1).basis shouldBe ResolverDecision.Basis.Corrected
+      // keys numbered afresh: the stored correction is filed under another key, and found by its listings all the same
+      decided(stageOver(0, new InMemoryAgreementKeys), version = 1).basis shouldBe ResolverDecision.Basis.Corrected
+    }
   }
 
   // the no-drift principle (docs/design/identity-no-drift.md): a correction is a cache of everything it read — TMDB's
@@ -468,8 +503,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     filed += AgreementStage.recordReadId(TmdbId(1002))
     running.reads(AgreementStage.recordReadId(TmdbId(1002))) shouldBe true
     val whole = decided(stageOver(new InMemoryAgreementVerdicts), version = 2)
-    (whole.basis, whole.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
-    decided(running, version = 2).basis shouldBe whole.basis
+    thePoint {
+      (whole.basis, whole.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
+      decided(running, version = 2).basis shouldBe whole.basis
+    }
   }
 
   // prod PL 2026-10-06: Kino Kryterium's poster host times out the worker, so its poster was never hashed and the
@@ -485,19 +522,25 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val rybkowski = SourceRecord(Film("Lalka", None, Nil, Some(1968), None, Some(Seq("Jan Rybkowski"))))
     val s = stage(listedBy(rybkowski), givenUp, listedOn = Some(VoterFamily.Filmweb))
     val taken = decided(s)
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Withdrawn, None))
-    s.wanted.collect { case Question.Poster(q) => q } shouldBe empty
+    thePoint {
+      (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Withdrawn, None))
+      s.wanted.collect { case Question.Poster(q) => q } shouldBe empty
+    }
   }
 
   it should "switch where its programme and the families name one film, the poster counted for nothing" in {
     val families = listedBy(hasOnFilmweb) ++ Seq(VoterFamily.Imdb, VoterFamily.Wiki).map(family => family -> new HeldFamilyAnswers(family, Map("x" -> has)))
     val taken = decided(stage(families, givenUp, listedOn = Some(VoterFamily.Filmweb)))
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
-    taken.explanation.last should (startWith ("corrected from 'Lalka' (2026) by families and filmweb — ") and not include ("poster:"))
+    thePoint {
+      (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(TmdbId(1002))))
+      taken.explanation.last should (startWith ("corrected from 'Lalka' (2026) by families and filmweb — ") and not include ("poster:"))
+    }
   }
 
   it should "stand where the poster would have been the deciding evidence: the families alone correct nothing" in {
-    decided(stage(takingHas, givenUp)).basis shouldBe ResolverDecision.Basis.OwnMatch
+    thePoint {
+      decided(stage(takingHas, givenUp)).basis shouldBe ResolverDecision.Basis.OwnMatch
+    }
   }
 
   // prod PL 2026-10-06: biletyna.pl's 226 posters, refused by the origin and filed unread, were read as such for good —
@@ -511,7 +554,9 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     // a fresh one is not asked again
     val fresh = stage(takingHas, givenUp)
     decided(fresh)
-    fresh.wanted.collect { case Question.Poster(q) => q } shouldBe empty
+    thePoint {
+      fresh.wanted.collect { case Question.Poster(q) => q } shouldBe empty
+    }
   }
 
   // prod US 2026-10-06: Oriental Theatre Milwaukee's "NT Live: All My Sons" — Milwaukee Film bills the National
@@ -534,17 +579,21 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
 
   "a stage relay's take" should "be withdrawn when TMDB dates it years before the screenings and a record of its title months before them" in {
     val taken = relayTake()
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Withdrawn, None))
-    taken.explanation.last shouldBe "withdrawn 'National Theatre Live: All My Sons' (2019) — relay: it screens from 2026-10-10, " +
-      "over a year after its record was broadcast (2019-05-14), and 'National Theatre Live: All My Sons' (2026) was broadcast 2026-04-16"
+    thePoint {
+      (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Withdrawn, None))
+      taken.explanation.last shouldBe "withdrawn 'National Theatre Live: All My Sons' (2019) — relay: it screens from 2026-10-10, " +
+        "over a year after its record was broadcast (2019-05-14), and 'National Theatre Live: All My Sons' (2026) was broadcast 2026-04-16"
+    }
   }
 
   it should "stand as an encore with no newer record of its title, in its own broadcast's run, or as its title dates it" in {
-    relayTake(records = Seq(oldVic)).basis shouldBe ResolverDecision.Basis.OwnMatch
-    relayTake(on = Seq("2019-06-01")).basis shouldBe ResolverDecision.Basis.OwnMatch
-    relayTake(title = "NT Live: All My Sons (2019)").basis shouldBe ResolverDecision.Basis.OwnMatch
-    // a film billing no house is no relay
-    relayTake(title = "All My Sons").basis shouldBe ResolverDecision.Basis.OwnMatch
+    thePoint {
+      relayTake(records = Seq(oldVic)).basis shouldBe ResolverDecision.Basis.OwnMatch
+      relayTake(on = Seq("2019-06-01")).basis shouldBe ResolverDecision.Basis.OwnMatch
+      relayTake(title = "NT Live: All My Sons (2019)").basis shouldBe ResolverDecision.Basis.OwnMatch
+      // a film billing no house is no relay
+      relayTake(title = "All My Sons").basis shouldBe ResolverDecision.Basis.OwnMatch
+    }
   }
 
   // prod US 2026-10-06, Burns Court Cinemas Sarasota: "NT Live: Hamlet" opens 24 November 2026 as the National Theatre's
@@ -560,9 +609,11 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "stand where the venue's own facts, not a listings site's catalogue entry, name the record's year or director" in {
-    relayTake(page = None).basis shouldBe ResolverDecision.Basis.OwnMatch
-    relayTake(page = None, year = None).basis shouldBe ResolverDecision.Basis.OwnMatch
-    relayTake(page = None, year = None, director = None).basis shouldBe ResolverDecision.Basis.Withdrawn
+    thePoint {
+      relayTake(page = None).basis shouldBe ResolverDecision.Basis.OwnMatch
+      relayTake(page = None, year = None).basis shouldBe ResolverDecision.Basis.OwnMatch
+      relayTake(page = None, year = None, director = None).basis shouldBe ResolverDecision.Basis.Withdrawn
+    }
   }
 
   // prod US 2026-10-06: Camelot Theatres Palm Springs' Hitchcock retrospective shows "Stage Fright" (1950) on 13 November;
@@ -581,36 +632,42 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val programme = Against(Correction.Filmweb, None, "p")
     val poster    = Against(Correction.Poster, Some(TmdbId(7)), "q")
     val families  = Against(Correction.Families, Some(TmdbId(7)), "f")
-    Correction.decide("m", Seq(programme), apart).map(_.film) shouldBe Some(None)
-    Correction.decide("m", Seq(poster), apart) shouldBe None
-    Correction.decide("m", Seq(families), apart) shouldBe None
-    Correction.decide("m", Seq(poster, families), apart) shouldBe Some(Outcome(Some(TmdbId(7)), "corrected from m by families and poster — poster: q; families: f"))
-    Correction.decide("m", Seq(poster, families), _ => DirectorOverlap.Shared) shouldBe None
-    Correction.decide("m", Seq(poster, families), _ => DirectorOverlap.Unknown) shouldBe None
-    Correction.decide("m", Seq(programme.copy(film = Some(TmdbId(7))), poster), apart).flatMap(_.film) shouldBe Some(7)
-    Correction.decide("m", Seq(programme.copy(film = Some(TmdbId(7))), poster), _ => DirectorOverlap.Shared).map(_.film) shouldBe Some(None)
-    Correction.decide("m", Seq(poster, families.copy(film = Some(TmdbId(8)))), apart) shouldBe None
+    thePoint {
+      Correction.decide("m", Seq(programme), apart).map(_.film) shouldBe Some(None)
+      Correction.decide("m", Seq(poster), apart) shouldBe None
+      Correction.decide("m", Seq(families), apart) shouldBe None
+      Correction.decide("m", Seq(poster, families), apart) shouldBe Some(Outcome(Some(TmdbId(7)), "corrected from m by families and poster — poster: q; families: f"))
+      Correction.decide("m", Seq(poster, families), _ => DirectorOverlap.Shared) shouldBe None
+      Correction.decide("m", Seq(poster, families), _ => DirectorOverlap.Unknown) shouldBe None
+      Correction.decide("m", Seq(programme.copy(film = Some(TmdbId(7))), poster), apart).flatMap(_.film) shouldBe Some(7)
+      Correction.decide("m", Seq(programme.copy(film = Some(TmdbId(7))), poster), _ => DirectorOverlap.Shared).map(_.film) shouldBe Some(None)
+      Correction.decide("m", Seq(poster, families.copy(film = Some(TmdbId(8)))), apart) shouldBe None
+    }
   }
 
   it should "count a contradiction only by the year or another director, never by a fact missing" in {
     val kawalski = Film("Lalka", None, Nil, Some(2026), None, Some(Seq("Maciej Kawalski")))
-    Correction.contradicts(kawalski.copy(year = Some(1968), directors = None), kawalski) shouldBe true
-    Correction.contradicts(kawalski.copy(directors = Some(Seq("Wojciech Has"))), kawalski) shouldBe true
-    Correction.contradicts(kawalski.copy(year = Some(2025), directors = Some(Seq("Maciej Kawalski"))), kawalski) shouldBe false
-    Correction.contradicts(kawalski.copy(year = None, directors = None), kawalski) shouldBe false
-    Correction.shareDirector(Seq("Simona Risi"), Seq("Simona Lina Risi")) shouldBe DirectorOverlap.Shared
-    Correction.shareDirector(Seq("Tobe Hooper"), Seq("David Blue Garcia")) shouldBe DirectorOverlap.Apart
-    Correction.shareDirector(Nil, Seq("David Blue Garcia")) shouldBe DirectorOverlap.Unknown
+    thePoint {
+      Correction.contradicts(kawalski.copy(year = Some(1968), directors = None), kawalski) shouldBe true
+      Correction.contradicts(kawalski.copy(directors = Some(Seq("Wojciech Has"))), kawalski) shouldBe true
+      Correction.contradicts(kawalski.copy(year = Some(2025), directors = Some(Seq("Maciej Kawalski"))), kawalski) shouldBe false
+      Correction.contradicts(kawalski.copy(year = None, directors = None), kawalski) shouldBe false
+      Correction.shareDirector(Seq("Simona Risi"), Seq("Simona Lina Risi")) shouldBe DirectorOverlap.Shared
+      Correction.shareDirector(Seq("Tobe Hooper"), Seq("David Blue Garcia")) shouldBe DirectorOverlap.Apart
+      Correction.shareDirector(Nil, Seq("David Blue Garcia")) shouldBe DirectorOverlap.Unknown
+    }
   }
 
   "a correction's rule id" should "name the evidence its line rests on: the kinds, a relay superseded, a broadcast" in {
     // a title of its own holding the line's dash
-    Correction.ruleOf(Correction.Outcome(None, "withdrawn 'Opera — Tosca' (2018) — relay: a newer record of its title aired 2026-09-12")) shouldBe
-      "withdrawal:relay"
-    Correction.ruleOf(Correction.Outcome(None, "withdrawn 'Tosca' (2018) — relay: a newer record of its title aired 2026-09-12")) shouldBe
-      "withdrawal:relay"
-    Correction.ruleOf(Correction.Outcome(Some(TmdbId(7)), "corrected from 'Manon' (1949) — screens on the day 'Manon' (2026) was broadcast")) shouldBe
-      "correction:broadcast"
+    thePoint {
+      Correction.ruleOf(Correction.Outcome(None, "withdrawn 'Opera — Tosca' (2018) — relay: a newer record of its title aired 2026-09-12")) shouldBe
+        "withdrawal:relay"
+      Correction.ruleOf(Correction.Outcome(None, "withdrawn 'Tosca' (2018) — relay: a newer record of its title aired 2026-09-12")) shouldBe
+        "withdrawal:relay"
+      Correction.ruleOf(Correction.Outcome(Some(TmdbId(7)), "corrected from 'Manon' (1949) — screens on the day 'Manon' (2026) was broadcast")) shouldBe
+        "correction:broadcast"
+    }
   }
 
   // The one settle rule holds for a correction: one waiting on a family's question that was attempted and not answered is
@@ -632,7 +689,9 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     s.waits.waitingOn(settled).settled shouldBe true
     rtAnswered = true
     filed = rtAsked.flatMap(_.id)
-    decided(s, version = 2).explanation.last should include ("imdb, rt, wiki take 'Lalka' (1968)")
+    thePoint {
+      decided(s, version = 2).explanation.last should include ("imdb, rt, wiki take 'Lalka' (1968)")
+    }
   }
 
   // A correction's waits are read at one shape of its take, as its verdict is: kept by the take's key alone, a reshaped
@@ -651,8 +710,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val byKey   = Map(listing.key -> listing, joined.key -> joined, other.key -> other)
     val decisions = s.apply(reshape, byKey.get, version = 2).decisions
     val reshaped = decisions.find(_.members.contains(joined.key)).get
-    s.backlog shouldBe false                                             // no take left for a later apply
-    s.waits.waitingOn(reshaped).questions.collect { case q @ Question.Family(VoterFamily.RottenTomatoes, _) => q } should not be empty
+    thePoint {
+      s.backlog shouldBe false                                             // no take left for a later apply
+      s.waits.waitingOn(reshaped).questions.collect { case q @ Question.Family(VoterFamily.RottenTomatoes, _) => q } should not be empty
+    }
   }
 
   /** `inner`'s searches (the rest [[table]]'s), each read as the TMDB store's documents: its own (`q:<id>`), then each

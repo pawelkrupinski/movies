@@ -13,6 +13,7 @@ import tools.MutableClock
 
 import java.nio.file.Path
 import java.time.{Clock, Duration, Instant, ZoneOffset}
+import tools.ThePoint.thePoint
 
 /** The drift replay's queue asks what production's asker asks: a family question whose answer was filed and is fresh is
  *  not asked of the recording's sites again — read again, the recording's answer replaced the one filed, which the whole
@@ -40,20 +41,24 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       IdentityDrift.PendingServed(rose, "tmdb:1069112", Set("pool-record", "search")),
       IdentityDrift.PendingServed(rose, "tmdb:901251", Set("pool-record")),
       IdentityDrift.PendingServed(ties, "none", Set("page"))), reference)
-    tally.byKind shouldBe Map("pool-record" -> (2, 1), "search" -> (1, 1), "page" -> (1, 1))
-    tally.all shouldBe (3, 2)
-    (tally + tally).all shouldBe (6, 4)
-    tally.lines.last should include("any")
+    thePoint {
+      tally.byKind shouldBe Map("pool-record" -> (2, 1), "search" -> (1, 1), "page" -> (1, 1))
+      tally.all shouldBe (3, 2)
+      (tally + tally).all shouldBe (6, 4)
+      tally.lines.last should include("any")
+    }
   }
 
   // The settle rule (the owner, 2026-10-31): a take settles only once every question it depends on is answered or given
   // up on. The replay gives a family question up as unreachable, as the worker's memory gives one up after its failures
   // in a row; one failed fewer times is in its backoff, and the take is Pending.
   "the replay's give-up" should "give a question up once answered, never failed or unreachable -- never in its backoff" in {
-    StageAnswers.givenUp(answered = false, failures = None) shouldBe true
-    StageAnswers.givenUp(answered = true, failures = Some(1)) shouldBe true
-    (1 until tools.AgreementQuestionRounds.Attempts).foreach(n => StageAnswers.givenUp(answered = false, failures = Some(n)) shouldBe false)
-    StageAnswers.givenUp(answered = false, failures = Some(tools.AgreementQuestionRounds.Attempts)) shouldBe true
+    thePoint {
+      StageAnswers.givenUp(answered = false, failures = None) shouldBe true
+      StageAnswers.givenUp(answered = true, failures = Some(1)) shouldBe true
+      (1 until tools.AgreementQuestionRounds.Attempts).foreach(n => StageAnswers.givenUp(answered = false, failures = Some(n)) shouldBe false)
+      StageAnswers.givenUp(answered = false, failures = Some(tools.AgreementQuestionRounds.Attempts)) shouldBe true
+    }
   }
 
   // A catalogue question the recording cannot answer (a Wikidata id it never met: a gap, served as `{}`) is a FAILED ask,
@@ -83,8 +88,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     answers.tried(question) shouldBe true
     answers.givenUp(question) shouldBe false
     (2 to tools.AgreementQuestionRounds.Attempts).foreach(_ => answers.fileCatalogue(Seq(asked)))
-    answers.givenUp(question) shouldBe true
-    answers.unreachableCatalogue shouldBe Set(asked)
+    thePoint {
+      answers.givenUp(question) shouldBe true
+      answers.unreachableCatalogue shouldBe Set(asked)
+    }
   }
 
   // ...and what it costs: how many listings each projection serves Pending, and for how long each stays so.
@@ -97,11 +104,13 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     spans.record(2, start.plusSeconds(300), 2, Set(b))
     spans.record(3, start.plusSeconds(600), 2, Set(b))
     val summary = spans.summary
-    summary.counts shouldBe Seq((2, 2), (1, 2), (1, 2))
-    summary.decided shouldBe Seq((1, 5L))                     // a: Pending one projection, 5 minutes
-    summary.open shouldBe Seq((3, 10L))                       // b: Pending from the first to the last
-    summary.listings shouldBe 2
-    summary.line should (include("peak 2 of 2") and include("1 still Pending at the end"))
+    thePoint {
+      summary.counts shouldBe Seq((2, 2), (1, 2), (1, 2))
+      summary.decided shouldBe Seq((1, 5L))                     // a: Pending one projection, 5 minutes
+      summary.open shouldBe Seq((3, 10L))                       // b: Pending from the first to the last
+      summary.listings shouldBe 2
+      summary.line should (include("peak 2 of 2") and include("1 still Pending at the end"))
+    }
   }
 
   /** A gate holding every question, drawn as `draw` draws (the worker's: the share's own keyed draw). */
@@ -118,10 +127,12 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     }
     val asked = (1 to 200).map(TmdbId(_))
     val alone = filedFilms(asked)
-    alone.size should (be > 50 and be < 150)
-    // one question more, asked first: every other question's fate is the one it had without it
-    filedFilms(TmdbId(0) +: asked) - TmdbId(0) shouldBe alone
-    filedFilms(asked.reverse) shouldBe alone
+    thePoint {
+      alone.size should (be > 50 and be < 150)
+      // one question more, asked first: every other question's fate is the one it had without it
+      filedFilms(TmdbId(0) +: asked) - TmdbId(0) shouldBe alone
+      filedFilms(asked.reverse) shouldBe alone
+    }
   }
 
   // THE SCENARIO GUARD (scripts/ci/drift_scenario.py, identity-drift-check.sh): head and base of the differential gate
@@ -146,17 +157,21 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val asked = (1 to 200).map(TmdbId(_))
     // the head asks film 0 first: one question more than its base
     val (keyedHead, keyedBase) = (drawsOf(TmdbId(0) +: asked, identity), drawsOf(asked, identity))
-    keyedHead.keySet -- keyedBase.keySet shouldBe Set("1:f:0")
-    differing(keyedHead, keyedBase) shouldBe empty
-    differing(drawsOf(TmdbId(0) +: asked, sharedStream), drawsOf(asked, sharedStream)) should not be empty
-    gateOf().scenario.digest should startWith("arrangement ")
+    thePoint {
+      keyedHead.keySet -- keyedBase.keySet shouldBe Set("1:f:0")
+      differing(keyedHead, keyedBase) shouldBe empty
+      differing(drawsOf(TmdbId(0) +: asked, sharedStream), drawsOf(asked, sharedStream)) should not be empty
+      gateOf().scenario.digest should startWith("arrangement ")
+    }
   }
 
   "asks" should "release a held answer rather than ask for it" in {
     val clock         = new MutableClock(Instant.parse("2026-10-20T13:26:32Z"))
     val (docs, store) = filed(clock)
-    StageAnswers.asks(store, Seq(question), id => docs.held(id) && { docs.release(id); true }) shouldBe empty
-    store.wanted(id) shouldBe false
+    thePoint {
+      StageAnswers.asks(store, Seq(question), id => docs.held(id) && { docs.release(id); true }) shouldBe empty
+      store.wanted(id) shouldBe false
+    }
   }
 
   it should "not ask again a gap a wait still lists once its answer was filed, the gate opened first (seed 2's order)" in {
@@ -166,7 +181,9 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     store.wanted(id) shouldBe true
     // every answer filed, then the wait's gaps handed to the queue again
     docs.openAll(store.noteFiled)
-    StageAnswers.asks(store, Seq(question), _ => false) shouldBe empty
+    thePoint {
+      StageAnswers.asks(store, Seq(question), _ => false) shouldBe empty
+    }
   }
 
   it should "ask a question not filed, and one filed longer ago than its kind keeps it" in {
@@ -176,7 +193,9 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val unfiled = VoterFamily.RottenTomatoes -> "title|Halloween '26: Lalka ( Dolly)"
     StageAnswers.asks(store, Seq(question, unfiled), _ => false) shouldBe Seq(unfiled)
     clock.advance(Duration.ofDays(91))
-    StageAnswers.asks(store, Seq(question, unfiled), _ => false) shouldBe Seq(question, unfiled)
+    thePoint {
+      StageAnswers.asks(store, Seq(question, unfiled), _ => false) shouldBe Seq(question, unfiled)
+    }
   }
 
   "the replay's fill" should "announce its TMDB filings as the worker's TMDB store does: the stage's version moves for a search it read or a record it waits on" in {
@@ -198,8 +217,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     store.follow(FamilyAnswerStore.Followed(_ == Question.Record(TmdbId(1702782)), _ == Dependency.searchId(swanLake), index.searchesReading))
     keys.foreach(store.noteFiled)
     // the hit's film names its record and, a document below the search, the search again
-    store.version shouldBe before + 3
-    store.changedSince(before) shouldBe Some(Set(Dependency.searchId(swanLake), Question.Record(TmdbId(1702782)).id.get))
+    thePoint {
+      store.version shouldBe before + 3
+      store.changedSince(before) shouldBe Some(Set(Dependency.searchId(swanLake), Question.Record(TmdbId(1702782)).id.get))
+    }
   }
 
   // the capture-replay case of the drift-harness rule (docs/design/identity-no-drift.md): the replay's index of what its
@@ -233,10 +254,12 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     filed(worker)(TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Swan Lake"),
       Seq(Hit(TmdbId(1702782), "Swan Lake", None, Some(2025), 1.0), Hit(TmdbId(1702783), "Swan Lake", None, Some(2026), 1.0)))) shouldBe
       filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set(swanLake), Set.empty), "en").foreach(replay.noteFiled))
-    filed(worker)(TmdbStoreWrites.film(tmdb, 1702790, 2026)) shouldBe
-      filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(TmdbId(1702790))), "en").foreach(replay.noteFiled))
-    filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(TmdbId(1702790))), "en").foreach(replay.noteFiled)) shouldBe
-      Some(Set(Dependency.searchId(giselle)))
+    thePoint {
+      filed(worker)(TmdbStoreWrites.film(tmdb, 1702790, 2026)) shouldBe
+        filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(TmdbId(1702790))), "en").foreach(replay.noteFiled))
+      filed(replay)(IdentityDrift.filingKeys(AnswersChanged(Set.empty, Set(TmdbId(1702790))), "en").foreach(replay.noteFiled)) shouldBe
+        Some(Set(Dependency.searchId(giselle)))
+    }
   }
 
   /** The recording's TMDB answers for "Swan Lake" and "Giselle": one hit each. */
@@ -250,16 +273,18 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
 
   "a listing's inputs" should "move with its model cluster's members, and at a step that moved listings with the model's take of it" in {
     val lalka = IdentityDrift.ModelCluster(members = 17, film = "tmdb:1321666")
-    IdentityDrift.inputsMoved(Some(lalka), Some(lalka.copy(members = 18)), listingsMoved = false) shouldBe true
-    // PL Kino Eva's "LALKA", run 3509: new venues' listings came, its cluster kept its members, the model took it as none
-    IdentityDrift.inputsMoved(Some(lalka), Some(lalka.copy(film = "none")), listingsMoved = true) shouldBe true
-    // a deploy under the same rules moved nothing: the model's take moving there is a flip of the model's own
-    IdentityDrift.inputsMoved(Some(lalka), Some(lalka.copy(film = "none")), listingsMoved = false) shouldBe false
-    IdentityDrift.inputsMoved(Some(lalka), Some(lalka), listingsMoved = true) shouldBe false
-    IdentityDrift.inputsMoved(None, Some(lalka), listingsMoved = false) shouldBe true
-    // a listing no model cluster held at either step: nothing to tell its inputs apart by, read as moved as the members'
-    // hash alone read it — the model take's clause only ever removes a flag
-    IdentityDrift.inputsMoved(None, None, listingsMoved = false) shouldBe true
+    thePoint {
+      IdentityDrift.inputsMoved(Some(lalka), Some(lalka.copy(members = 18)), listingsMoved = false) shouldBe true
+      // PL Kino Eva's "LALKA", run 3509: new venues' listings came, its cluster kept its members, the model took it as none
+      IdentityDrift.inputsMoved(Some(lalka), Some(lalka.copy(film = "none")), listingsMoved = true) shouldBe true
+      // a deploy under the same rules moved nothing: the model's take moving there is a flip of the model's own
+      IdentityDrift.inputsMoved(Some(lalka), Some(lalka.copy(film = "none")), listingsMoved = false) shouldBe false
+      IdentityDrift.inputsMoved(Some(lalka), Some(lalka), listingsMoved = true) shouldBe false
+      IdentityDrift.inputsMoved(None, Some(lalka), listingsMoved = false) shouldBe true
+      // a listing no model cluster held at either step: nothing to tell its inputs apart by, read as moved as the members'
+      // hash alone read it — the model take's clause only ever removes a flag
+      IdentityDrift.inputsMoved(None, None, listingsMoved = false) shouldBe true
+    }
   }
 
   // A flip the leg finds is fixed, never listed (the owner, 2026-10-27). The one exception is a check's birth (the ratchet,
@@ -272,18 +297,22 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val unread   = services.identity.agreement.StoredVerdict("c1", 42L, Map(asked -> Dependency.Unanswered), None)
     val filed    = unread.copy(reads = Map(asked -> 7L))
     val receipt  = IdentityDrift.receiptOf(unread)
-    IdentityDrift.receiptMoved(Some(receipt), Some(IdentityDrift.receiptOf(filed))) shouldBe true      // DE "Titans", drift 4281
-    IdentityDrift.receiptMoved(Some(receipt), Some(IdentityDrift.receiptOf(unread.copy()))) shouldBe false
-    IdentityDrift.receiptMoved(Some(receipt), Some(IdentityDrift.receiptOf(unread.copy(listings = 43L)))) shouldBe true
-    IdentityDrift.receiptMoved(None, Some(receipt)) shouldBe true
-    IdentityDrift.receiptMoved(None, None) shouldBe false
+    thePoint {
+      IdentityDrift.receiptMoved(Some(receipt), Some(IdentityDrift.receiptOf(filed))) shouldBe true      // DE "Titans", drift 4281
+      IdentityDrift.receiptMoved(Some(receipt), Some(IdentityDrift.receiptOf(unread.copy()))) shouldBe false
+      IdentityDrift.receiptMoved(Some(receipt), Some(IdentityDrift.receiptOf(unread.copy(listings = 43L)))) shouldBe true
+      IdentityDrift.receiptMoved(None, Some(receipt)) shouldBe true
+      IdentityDrift.receiptMoved(None, None) shouldBe false
+    }
   }
 
   "the reviewed flips" should "hold nothing but a check's TEMPORARY birth rows, each with an owner and when it goes" in {
     val path = "test/resources/fixtures/identity-flips-allow.tsv"
     deploy.RepoFile.exists(path) shouldBe true
     val temporary = """(?i)^TEMPORARY\b.*\bowner:\s*\S+.*\bremove when\b\s*\S+.*""".r
-    IdentityDrift.flipAllowList(java.nio.file.Path.of(path)).filterNot(row => temporary.matches(row.reason.trim)) shouldBe empty
+    thePoint {
+      IdentityDrift.flipAllowList(java.nio.file.Path.of(path)).filterNot(row => temporary.matches(row.reason.trim)) shouldBe empty
+    }
   }
 
   // THE KNOWN-FLIPS BASELINE (the owner, 2026-10-29: "fail build only on new flips, focus in eliminating all old flips and
@@ -300,37 +329,47 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   "the known-flips baseline" should "pass a baselined flip as known and fail a new one" in {
     val flips   = Seq(1 -> flip("Werkstattkino e.V.", "CAMOUFLAGE"), 2 -> flip("CinemaxX Dammtor", "Titans"))
     val verdict = IdentityDrift.flipVerdict("de", flips, Seq(known("Werkstattkino e.V.", "CAMOUFLAGE", 2)), Seq(1, 2))
-    verdict.known.map(_._2.key.rawTitle) shouldBe Seq("CAMOUFLAGE")
-    verdict.fresh.map(_._2.key.rawTitle) shouldBe Seq("Titans")
-    verdict.fixed shouldBe empty
+    thePoint {
+      verdict.known.map(_._2.key.rawTitle) shouldBe Seq("CAMOUFLAGE")
+      verdict.fresh.map(_._2.key.rawTitle) shouldBe Seq("Titans")
+      verdict.fixed shouldBe empty
+    }
   }
 
   it should "name a row fixed when its seed ran and its listing flipped in none, and judge no seed the run did not replay" in {
     val baseline = Seq(known("Werkstattkino e.V.", "CAMOUFLAGE", 1), known("CinemaxX Dammtor", "Titans", 2))
-    IdentityDrift.flipVerdict("de", Nil, baseline, Seq(1)).fixed.map(_.rawTitle) shouldBe Seq("CAMOUFLAGE")
-    IdentityDrift.flipVerdict("de", Nil, baseline, Seq(1, 2)).fixed.map(_.rawTitle) shouldBe Seq("CAMOUFLAGE", "Titans")
+    thePoint {
+      IdentityDrift.flipVerdict("de", Nil, baseline, Seq(1)).fixed.map(_.rawTitle) shouldBe Seq("CAMOUFLAGE")
+      IdentityDrift.flipVerdict("de", Nil, baseline, Seq(1, 2)).fixed.map(_.rawTitle) shouldBe Seq("CAMOUFLAGE", "Titans")
+    }
   }
 
   it should "cover only its own country, and fail every flip once empty: the strict gate" in {
     val flips = Seq(1 -> flip("Werkstattkino e.V.", "CAMOUFLAGE"))
-    IdentityDrift.flipVerdict("pl", flips, Seq(known("Werkstattkino e.V.", "CAMOUFLAGE", 1)), Seq(1)).fresh should have size 1
-    IdentityDrift.flipVerdict("de", flips, Nil, Seq(1)).fresh should have size 1
+    thePoint {
+      IdentityDrift.flipVerdict("pl", flips, Seq(known("Werkstattkino e.V.", "CAMOUFLAGE", 1)), Seq(1)).fresh should have size 1
+      IdentityDrift.flipVerdict("de", flips, Nil, Seq(1)).fresh should have size 1
+    }
   }
 
   it should "read the checked-in baseline, every row with its seed, first sighting and owner" in {
     val path = java.nio.file.Path.of("test/resources/fixtures/identity-flip-backlog.tsv")
-    deploy.RepoFile.exists(path.toString) shouldBe true
-    noException should be thrownBy IdentityDrift.flipBaseline(path)
+    thePoint {
+      deploy.RepoFile.exists(path.toString) shouldBe true
+      noException should be thrownBy IdentityDrift.flipBaseline(path)
+    }
   }
 
   // THE STRUCK FLIPS (the owner, 2026-11-09, DE "Titans": a phantom feed's rival): a listing struck as an input artefact
   // covers its flips in its own country, and every row names the owner's decision
   "the struck flips" should "cover a struck listing's flips in its country alone, read off the checked-in list" in {
     val struck = IdentityDrift.struck(IdentityDrift.StruckFile)
-    struck.map(s => s.venue -> s.rawTitle) should contain(("Filmwelt Grünstadt", "Titans"))
-    struck.exists(_.covers("de", flip("CinemaxX Dammtor", "Titans"))) shouldBe true
-    struck.exists(_.covers("pl", flip("CinemaxX Dammtor", "Titans"))) shouldBe false
-    struck.exists(_.covers("de", flip("Werkstattkino e.V.", "CAMOUFLAGE"))) shouldBe false
+    thePoint {
+      struck.map(s => s.venue -> s.rawTitle) should contain(("Filmwelt Grünstadt", "Titans"))
+      struck.exists(_.covers("de", flip("CinemaxX Dammtor", "Titans"))) shouldBe true
+      struck.exists(_.covers("pl", flip("CinemaxX Dammtor", "Titans"))) shouldBe false
+      struck.exists(_.covers("de", flip("Werkstattkino e.V.", "CAMOUFLAGE"))) shouldBe false
+    }
   }
 
   they should "refuse a row without the owner's decision" in {
@@ -338,7 +377,9 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     java.nio.file.Files.writeString(file, "# struck\ncountry\tvenue\trawTitle\tdecision\nde\tKino\tX\tlooks like an artefact\n")
     an[RuntimeException] should be thrownBy IdentityDrift.struck(file)
     java.nio.file.Files.writeString(file, "country\tvenue\trawTitle\tdecision\nde\tKino\tX\tOWNER-APPROVED 2026-11-09: a phantom\n")
-    IdentityDrift.struck(file) shouldBe Seq(IdentityDrift.Struck("de", "Kino", "X", "OWNER-APPROVED 2026-11-09: a phantom"))
+    thePoint {
+      IdentityDrift.struck(file) shouldBe Seq(IdentityDrift.Struck("de", "Kino", "X", "OWNER-APPROVED 2026-11-09: a phantom"))
+    }
   }
 
   // THE KNOWN WRONG TAKES (the owner, 2026-12-07, DE "Spione unter uns"): a `wrong` row covers its listing's R1 wrong takes
@@ -354,12 +395,14 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     known.map(k => (k.slice, k.venue, k.rawTitle)) shouldBe Seq(("drift-slices/de/a", "Lichtburg Dinslaken", "Spies among us"))
     def wrong(venue: String, title: String) = TakeFlips.Wrong(models.ListingKey.Published(venue, title, None, Nil), None,
       TakeFlips.Taken("1 boot", TakeFlips.Served("tmdb:1", "OwnMatch"), moved = true), "none")
-    known.head.covers("de", "drift-slices/de/a", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe true
-    known.head.covers("de", "drift-slices/de/b", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe false
-    known.head.covers("pl", "drift-slices/de/a", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe false
-    known.head.covers("de", "drift-slices/de/a", wrong("Cine Circus", "Spione unter uns")) shouldBe false
-    // a slice path the filesystem hands back decomposed is the same slice
-    IdentityDrift.KnownWrong.sameSlice("drift-slices/de/prager-fr\u00fchling", "drift-slices/de/prager-fru\u0308hling") shouldBe true
+    thePoint {
+      known.head.covers("de", "drift-slices/de/a", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe true
+      known.head.covers("de", "drift-slices/de/b", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe false
+      known.head.covers("pl", "drift-slices/de/a", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe false
+      known.head.covers("de", "drift-slices/de/a", wrong("Cine Circus", "Spione unter uns")) shouldBe false
+      // a slice path the filesystem hands back decomposed is the same slice
+      IdentityDrift.KnownWrong.sameSlice("drift-slices/de/prager-fr\u00fchling", "drift-slices/de/prager-fru\u0308hling") shouldBe true
+    }
   }
 
   /** `inner`'s answers but those `held` names (`q:<sortKey>`, `f:<film>`, as [[IdentityDrift.Gate]] names them): what the
@@ -434,8 +477,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     replay.takes("Rose (2023)").values.toSet shouldBe Set("tmdb:1069112")
     IdentityDrift.pendingOf(replay.model.decisions).map(_.rawTitle) should contain ("Rose (2023)")
     replay.filed("its record filed", Set.empty, Set(TmdbId(1069112)))
-    replay.flips.flips.map(_.line) shouldBe empty
-    replay.takes("Rose (2023)").values.toSet shouldBe Set("tmdb:901251")
+    thePoint {
+      replay.flips.flips.map(_.line) shouldBe empty
+      replay.takes("Rose (2023)").values.toSet shouldBe Set("tmdb:901251")
+    }
   }
 
   "a bare title whose rival's record is pending" should "take what its inputs as they stand take, the rival weighed on its hits" in {
@@ -449,8 +494,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     replay.takes("Madoka Magica - Der Film: Rebellion") shouldBe Map("Metropol-Kino-Center" -> "none")
     replay.filed("the rival's record filed", Set.empty, Set(TmdbId(42997)))
     replay.scraped("Filmhaus's listing", _ => true)
-    replay.flips.flips.map(_.line) shouldBe empty
-    replay.takes("Madoka Magica - Der Film: Rebellion").values.toSet shouldBe Set("tmdb:212162")
+    thePoint {
+      replay.flips.flips.map(_.line) shouldBe empty
+      replay.takes("Madoka Magica - Der Film: Rebellion").values.toSet shouldBe Set("tmdb:212162")
+    }
   }
 
   "a namesake whose record is pending" should "not move the take its billing's own text credits, before or after it is filed" in {
@@ -464,8 +511,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     replay.scraped("boot", _ => true)
     replay.takes("The Ties That Bind Us").values.toSet shouldBe Set("tmdb:1096642")
     replay.filed("its record filed", Set.empty, Set(TmdbId(1460982)))
-    replay.flips.flips.map(_.line) shouldBe empty
-    replay.takes("The Ties That Bind Us").values.toSet shouldBe Set("tmdb:1096642")
+    thePoint {
+      replay.flips.flips.map(_.line) shouldBe empty
+      replay.takes("The Ties That Bind Us").values.toSet shouldBe Set("tmdb:1096642")
+    }
   }
 
   "a bare title its pooled scoring ties between two films" should "take neither while they tie, and its film once a fact separates them" in {
@@ -482,8 +531,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     replay.takes(title).values.toSet shouldBe Set("tmdb:212162")
     // leaving as the worker's drain has it leave, its facts kept, it still separates them (the next case)
     replay.left("Filmhaus's listing leaves", _ == "Filmhaus (Langerringen)")
-    replay.takes(title)("Metropol-Kino-Center") shouldBe "tmdb:212162"
-    replay.flips.flips.map(_.line) shouldBe empty
+    thePoint {
+      replay.takes(title)("Metropol-Kino-Center") shouldBe "tmdb:212162"
+      replay.flips.flips.map(_.line) shouldBe empty
+    }
   }
 
   // The owner's lifetime of identity facts, beside the kept-apart rule (identity design, 2026-11-01, "B"): a kept listing
@@ -495,9 +546,11 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val title  = "Madoka Magica - Der Film: Rebellion"
     replay.scraped("boot", _ => true)
     replay.left("Filmhaus's listing leaves", _ == "Filmhaus (Langerringen)")
-    replay.held.filter(_.venue == "Filmhaus (Langerringen)").map(_.kept).distinct shouldBe Seq(true)   // kept, marked
-    replay.takes(title)("Metropol-Kino-Center") shouldBe "tmdb:212162"
-    replay.flips.flips.map(_.line) shouldBe empty
+    thePoint {
+      replay.held.filter(_.venue == "Filmhaus (Langerringen)").map(_.kept).distinct shouldBe Seq(true)   // kept, marked
+      replay.takes(title)("Metropol-Kino-Center") shouldBe "tmdb:212162"
+      replay.flips.flips.map(_.line) shouldBe empty
+    }
   }
 
   "a cluster whose fallback's record is pending" should "be Pending, saying what it waits on, and take its fallback once filed" in {
@@ -512,8 +565,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     replay.scraped("boot", _ => true)
     IdentityDrift.pendingOf(replay.model.decisions).map(_.rawTitle) should contain (title)
     replay.filed("the fallback's record filed", Set.empty, Set(TmdbId(-181874839)))
-    replay.flips.flips.map(_.line) shouldBe empty
-    replay.takes(title).values.toSet shouldBe Set("imdb:tt47657111")
+    thePoint {
+      replay.flips.flips.map(_.line) shouldBe empty
+      replay.takes(title).values.toSet shouldBe Set("imdb:tt47657111")
+    }
   }
 
   // A SLICE IS GREEN EXACTLY WHEN ITS LISTINGS' REPLAY OVER THE RECORDING IS (the owner, 2026-10-31): the UK "Alice" and
@@ -541,11 +596,13 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     short.run(Seq(1), IdentityDrift.Options().gate)
     short.lacking should not be empty
     val cut = IdentityDrift.cut(dir, Seq(1, 2), IdentityDrift.Options().gate, recordingOf(original))
-    withClue(cut.differences.mkString("\n"))(cut.closed shouldBe true)
-    cut.lacking shouldBe empty
-    // what the slice keeps is what its replay reads: the filed family answers came back with the HTTP ones
-    IdentitySlice.readSlice(dir).filed.families.keySet should not be empty
-    IdentitySlice.readSlice(dir).filed.families.keySet.subsetOf(original.filed.families.keySet) shouldBe true
+    thePoint {
+      withClue(cut.differences.mkString("\n"))(cut.closed shouldBe true)
+      cut.lacking shouldBe empty
+      // what the slice keeps is what its replay reads: the filed family answers came back with the HTTP ones
+      IdentitySlice.readSlice(dir).filed.families.keySet should not be empty
+      IdentitySlice.readSlice(dir).filed.families.keySet.subsetOf(original.filed.families.keySet) shouldBe true
+    }
   }
 
   it should "not be closed while the slice alone lacks a request, or finds a divergence or flip the recording's replay does not" in {
@@ -556,10 +613,12 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     IdentityDrift.Cut(1, none, none, Nil).closed shouldBe true
     IdentityDrift.Cut(1, none, none, Seq("GET https://v3.sg.media-imdb.com/suggestion/m/Manon.json")).closed shouldBe false
     val cutRed = IdentityDrift.Cut(1, none, red, Nil)
-    cutRed.closed shouldBe false
-    cutRed.differences shouldBe Seq("only in the slice: divergence Empire Theatre Halstead | Swan Lake: whole tmdb:1702782, incremental none [settled, seed 3]")
-    // the same red on both sides is the listings' own, which the slice holds: closed
-    IdentityDrift.Cut(1, red, red, Nil).closed shouldBe true
+    thePoint {
+      cutRed.closed shouldBe false
+      cutRed.differences shouldBe Seq("only in the slice: divergence Empire Theatre Halstead | Swan Lake: whole tmdb:1702782, incremental none [settled, seed 3]")
+      // the same red on both sides is the listings' own, which the slice holds: closed
+      IdentityDrift.Cut(1, red, red, Nil).closed shouldBe true
+    }
   }
 
   "a drift replay's filed IMDb find" should "be read noted, so the slice cut by it keeps it" in {
@@ -571,8 +630,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       withFind, tools.ProdState.none)
     val clock   = new MutableClock(Instant.parse("2026-10-20T13:36:30Z"))
     val answers = new IdentityDrift.Answers(reads, new InMemoryTmdbDocuments, clock, _ => None)
-    answers.tmdbOf(ImdbId("tt0048561")) shouldBe Answer.Known(Some(18148))
-    reads.findsRead.get(ImdbId("tt0048561")) shouldBe Some(18148)
+    thePoint {
+      answers.tmdbOf(ImdbId("tt0048561")) shouldBe Answer.Known(Some(18148))
+      reads.findsRead.get(ImdbId("tt0048561")) shouldBe Some(18148)
+    }
   }
 
   /** DE "Geister" at Bali-Kino (drift seed 8): the slice's run on a clock at its recording, its core listings (the arriving ones) and the rest (the booted). */
@@ -607,8 +668,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     gated.inputGate.heldNew.map(_.newest.key).toSet shouldBe core
     gated.project()
     gated.answered()
-    arriving.foreach(l => withClue(l.key)(gated.model.held(l.key) shouldBe Some(l)))
-    gated.inputGate.heldNew shouldBe empty
+    thePoint {
+      arriving.foreach(l => withClue(l.key)(gated.model.held(l.key) shouldBe Some(l)))
+      gated.inputGate.heldNew shouldBe empty
+    }
   }
 
   it should "take in a scrape's newer version over the held one its answers made ready in the same step" in {
@@ -629,7 +692,9 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val newer = first.copy(year = Some(first.year.fold(1999)(_ + 1)))
     answered = true
     worker.scraped(Seq(newer))
-    worker.model.held(first.key) shouldBe Some(newer)
+    thePoint {
+      worker.model.held(first.key) shouldBe Some(newer)
+    }
   }
 
   // The gate's questions read ahead side by side (IdentityDrift.GateQuestions): a pass is handed what was read ahead, so the
@@ -646,15 +711,19 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     inPass shouldBe Seq(a, a, b).map(l => Set(services.identity.vocabulary.Question.VenuePage(l.key)))
     asked.toSeq shouldBe Seq(a, b)                       // a read ahead once, b (not read ahead) asked by the pass
     questions.of(ask)(a)                                  // outside a pass: asked afresh, nothing held past its pass
-    asked.toSeq shouldBe Seq(a, b, a)
+    thePoint {
+      asked.toSeq shouldBe Seq(a, b, a)
+    }
   }
 
   it should "be read ahead for every listing the replay worker's gate reads in a scrape's pass" in {
     val Geister(run, clock, core, arriving, booted) = geisterSlice()
     val gated = gatedWorkerWithArrivalsHeld(run, clock, booted, arriving)
-    gated.inputGate.heldNew.map(_.newest.key).toSet shouldBe core
-    gated.gateQuestions.readAheadCount.get should be >= arriving.size.toLong
-    gated.gateQuestions.askedInPass.get shouldBe 0L
+    thePoint {
+      gated.inputGate.heldNew.map(_.newest.key).toSet shouldBe core
+      gated.gateQuestions.readAheadCount.get should be >= arriving.size.toLong
+      gated.gateQuestions.askedInPass.get shouldBe 0L
+    }
   }
 
   it should "take every version in at once with the gate off (WorkerWiring.modelReadiness returning Always)" in {
@@ -663,13 +732,17 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       gating = _ => services.identity.ListingReadiness.Always)
     worker.boot(booted); worker.project()
     worker.scraped(arriving)
-    arriving.foreach(l => withClue(l.key)(worker.model.held(l.key) shouldBe Some(l)))
+    thePoint {
+      arriving.foreach(l => withClue(l.key)(worker.model.held(l.key) shouldBe Some(l)))
+    }
   }
 
   // A crashed replay (an OOM, a kill) prints no verdict line; scripts/identity-slice reports that as NO VERDICT, not RED.
   "the replay's verdict line" should "name RED and CLEAN apart, in the form scripts/identity-slice reads" in {
-    IdentityDrift.verdictLine(red = true) shouldBe "## DRIFT VERDICT: RED"
-    IdentityDrift.verdictLine(red = false) shouldBe "## DRIFT VERDICT: CLEAN"
+    thePoint {
+      IdentityDrift.verdictLine(red = true) shouldBe "## DRIFT VERDICT: RED"
+      IdentityDrift.verdictLine(red = false) shouldBe "## DRIFT VERDICT: CLEAN"
+    }
   }
 
   // The flip-unification design's stage 1: every flip names why each of its moves happened, so a red names its class
@@ -684,8 +757,10 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val key  = models.ListingKey.Published("Kino", "Titans", None, Nil)
     def at(step: String, film: String) = services.identity.TakeFlips.Taken(step, services.identity.TakeFlips.Served(film, ""), moved = true)
     val flip = services.identity.TakeFlips.Flip(key, Vector(at("1 boot", "tmdb:1"), at("4 scrape", "none"), at("9 fill", "tmdb:1")))
-    Cause.ofFlip(flip, Map((key, "4 scrape") -> "population", (key, "9 fill") -> "answer")) shouldBe "population,answer"
-    Cause.ofFlip(flip, Map((key, "4 scrape") -> "population")) shouldBe "population,unreproduced"
+    thePoint {
+      Cause.ofFlip(flip, Map((key, "4 scrape") -> "population", (key, "9 fill") -> "answer")) shouldBe "population,answer"
+      Cause.ofFlip(flip, Map((key, "4 scrape") -> "population")) shouldBe "population,unreproduced"
+    }
   }
 
   // THE PROJECTION HOLDS ONLY THE BLANKING WRITES, PER CLUSTER (the owner, 2026-12-05; services.identity.BlankHolds): a
@@ -712,7 +787,9 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     worker.pendingServed.drop(step).collect { case p if members(p.key) => p.key -> p.film }.toMap shouldBe members.map(_ -> "tmdb:1518801").toMap
     // filed: it settles, and no member served none on the way
     worker.settled()
-    worker.flips.unsteady(IdentityDrift.byAnswers).filter(u => members(u.key)).map(_.line) shouldBe empty
-    worker.flips.flips.filter(f => members(f.key)).map(_.line) shouldBe empty
+    thePoint {
+      worker.flips.unsteady(IdentityDrift.byAnswers).filter(u => members(u.key)).map(_.line) shouldBe empty
+      worker.flips.flips.filter(f => members(f.key)).map(_.line) shouldBe empty
+    }
   }
 }
