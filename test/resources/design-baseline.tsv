@@ -61,7 +61,6 @@ effect	infra/bin/cloudflare_ci_edge_allow.py	2
 effect	infra/bin/deploy	3
 effect	infra/bin/deploy:files	1
 effect	infra/bin/fleet-ssh	2
-effect	infra/bin/fleet-ssh:files	5
 effect	infra/bin/flux_rotate_deploy_keys.py	3
 effect	infra/bin/nix_path.py	1
 effect	infra/bin/nix_path.py:files	2
@@ -118,7 +117,6 @@ effect	scripts/agent_procs_core.py:files	1
 effect	scripts/agent_procs_watchers.py	1
 effect	scripts/agent_procs_watchers.py:files	3
 effect	scripts/agent_time.py	2
-effect	scripts/agent_time.py:files	7
 effect	scripts/ci/allow_list_rules.py	1
 effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/build_image.py:files	4
@@ -141,7 +139,6 @@ effect	scripts/ci/shell_py_progress.py	1
 effect	scripts/ci/start_mongo_replset.py	1
 effect	scripts/ci/start_mongo_replset.py:files	4
 effect	scripts/ci_sbt.py	1
-effect	scripts/ci_sbt.py:files	7
 effect	scripts/ci_wait.py	2
 effect	scripts/class_cycles.py	1
 effect	scripts/claude-hooks/root-checkout-guard:files	1
@@ -174,14 +171,12 @@ effect	scripts/ios_release.py	2
 effect	scripts/ios_release.py:files	9
 effect	scripts/js_quality_report.py	1
 effect	scripts/land_precheck.py:files	3
-effect	scripts/lib/code_tools/pinned_npm_tools.py:files	5
 effect	scripts/lib/code_tools/scalafix_tree.py:files	1
 effect	scripts/lib/code_tools/touched_tree.py	1
 effect	scripts/lib/code_tools/touched_tree.py:files	1
 effect	scripts/lib/identity_tooling/base/identity_context.py:files	2
 effect	scripts/lib/identity_tooling/cache/identity_classpath.py:files	7
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
-effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:files	9
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
 effect	scripts/lib/identity_tooling/identity_measure_refs.py:files	2
 effect	scripts/lib/identity_tooling/identity_what_if_record.py	1
@@ -209,7 +204,6 @@ effect	scripts/local-mirror/mirror_supervisor.py	1
 effect	scripts/local-mirror/mirror_supervisor.py:files	1
 effect	scripts/local-mirror/mirror_upkeep.py	1
 effect	scripts/local-mirror/service.py	3
-effect	scripts/local-mirror/service.py:files	6
 effect	scripts/local-mirror/start_local_mongo.py	1
 effect	scripts/ops/dumpheap.py	2
 effect	scripts/ops/dumpheap.py:files	5
@@ -223,7 +217,7 @@ effect	scripts/pure_move_git.py	1
 effect	scripts/py-quality/migrated.py	1
 effect	scripts/py-quality/migrated.py:files	2
 effect	scripts/py-quality/pyright.py	1
-effect	scripts/py-quality/pyright.py:files	6
+effect	scripts/py-quality/pyright.py:files	1
 effect	scripts/py-quality/report.py	1
 effect	scripts/py-quality/report.py:files	8
 effect	scripts/ratchet_diff_cli.py	1
@@ -361,8 +355,6 @@ mixed	scripts/agent_procs_watchers.py:orphaned_watchers	4
 mixed	scripts/agent_procs_watchers.py:script_is_watching	4
 mixed	scripts/agent_procs_watchers.py:watching	7
 mixed	scripts/agent_time.py:default_tasks_dir	6
-mixed	scripts/agent_time.py:load	7
-mixed	scripts/agent_time.py:read_events	3
 mixed	scripts/ci/archive_recording.py:Archiver.corpus	3
 mixed	scripts/ci/archive_recording.py:Archiver.recording	9
 mixed	scripts/ci/archive_recording.py:Archiver.run	7
@@ -510,7 +502,6 @@ mixed	scripts/ci/trend_records.py:parse_when	5
 mixed	scripts/ci/workflow_ceilings.py:workflow_ceilings	5
 mixed	scripts/ci/xcresult_junit.py:load_tree	4
 mixed	scripts/ci_sbt.py:CiSbt.completed	6
-mixed	scripts/ci_sbt.py:CiSbt.hand_on	3
 mixed	scripts/ci_sbt.py:CiSbt.main	3
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/ci_status.py:repository	3
@@ -659,7 +650,7 @@ mixed	scripts/lane_handback_check.py:Evidence.patch_id	3
 mixed	scripts/lane_handback_check.py:Evidence.ran_for_head	3
 mixed	scripts/lane_handback_check.py:Evidence.reached	3
 mixed	scripts/lib/code_tools/js_quality_tools.py:ready	4
-mixed	scripts/lib/code_tools/pinned_npm_tools.py:npm_ci	5
+mixed	scripts/lib/code_tools/pinned_npm_tools.py:npm_ci	4
 mixed	scripts/lib/identity_tooling/base/identity_context.py:Context.__init__	10
 mixed	scripts/lib/identity_tooling/base/identity_lock.py:Locks.wait_for	5
 mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.compile	5
@@ -676,7 +667,6 @@ mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.record	4
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.drop_older	7
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop	3
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop_all	5
-mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:remove	3
 mixed	scripts/lib/identity_tooling/ci/identity_ref_trees.py:RefTrees.run_java	4
 mixed	scripts/lib/identity_tooling/ci/kept_jvm_call.py:call	4
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:MeasurePush.push	4
@@ -774,8 +764,7 @@ mixed	scripts/pre_push.py:checkout	4
 mixed	scripts/pure_move_check.py:check	5
 mixed	scripts/pure_move_git.py:Blobs.get	5
 mixed	scripts/pure_move_git.py:Blobs.text	3
-mixed	scripts/py-quality/pyright.py:ensure	3
-mixed	scripts/py-quality/pyright.py:install	4
+mixed	scripts/py-quality/pyright.py:install	3
 mixed	scripts/py-quality/pyright.py:python_directory	4
 mixed	scripts/py-quality/pyright.py:run	4
 mixed	scripts/py-quality/pyright.py:run_staged	4
