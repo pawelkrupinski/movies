@@ -82,12 +82,16 @@ object FilmwebUrlAudit {
     executionContext.shutdown()
     repository.close()
 
+    report(outcomes, total, startedAt.seconds, Workers)
+  }
+
+  /** The audit's tally, then the first few dropped and corrected rows. */
+  private def report(outcomes: Seq[(String, Option[Int], SiteRatings.AuditOutcome)], total: Int, elapsedSec: Double, workers: Int): Unit = {
     val kept      = outcomes.collect { case (_, _, _: SiteRatings.Kept)      => () }
     val corrected = outcomes.collect { case (t, y, c: SiteRatings.Corrected) => (t, y, c) }
     val dropped   = outcomes.collect { case (t, y, d: SiteRatings.Dropped)   => (t, y, d) }
     val noUrl     = outcomes.collect { case (_, _, SiteRatings.NoUrl)        => () }
 
-    val elapsedSec = startedAt.seconds
     val rps        = if (elapsedSec > 0) f"${total / elapsedSec}%.1f" else "—"
 
     println()
@@ -96,7 +100,7 @@ object FilmwebUrlAudit {
     println(s"  Corrected (URL replaced with the right canonical):    ${corrected.size}")
     println(s"  Dropped   (no candidate clears the matching bar):     ${dropped.size}")
     println(s"  NoUrl     (row gone between snapshot and audit):      ${noUrl.size}")
-    println(f"  Done in $elapsedSec%.1fs, ~$rps rows/s across $Workers workers.")
+    println(f"  Done in $elapsedSec%.1fs, ~$rps rows/s across $workers workers.")
 
     val Sample = 10
     if (dropped.nonEmpty) {
@@ -117,6 +121,7 @@ object FilmwebUrlAudit {
       }
       if (corrected.size > Sample) println(s"  (+ ${corrected.size - Sample} more)")
     }
+  
   }
 
   private def yearLabel(y: Option[Int]): String = y.map(_.toString).getOrElse("?")

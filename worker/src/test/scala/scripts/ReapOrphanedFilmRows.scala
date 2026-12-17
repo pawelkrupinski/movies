@@ -2,7 +2,7 @@ package scripts
 
 import tools.CommandLine
 import org.mongodb.scala.model.{Filters, Sorts}
-import org.mongodb.scala.{Document, MongoCollection, ObservableFuture, SingleObservableFuture}
+import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
 import services.movies.{MovieCodecs, MovieRepository, ScreeningsRepository, SlotsRepository, StoredMovieDto}
 import tools.KeysetScan
 
@@ -47,6 +47,55 @@ object ReapOrphanedFilmRows {
     CommandLine.Flag("apply", "delete, rather than report"),
     CommandLine.Value("max", "n", "the most rows deleted", default = Some("5000")))
 
+  /** Every live film id, keyset-paged; exits when the scan fell short, since a partial set would make live films look orphaned. */
+  private def liveFilmIds(db: MongoDatabase): (Set[String], Int) = {
+    val movies = db.withCodecRegistry(MovieCodecs.registry)
+      .getCollection[StoredMovieDto](MovieRepository.Collection)
+
+    // The live set, keyset-paged. `_id` only — the payload is irrelevant here and this
+    // must not depend on a row decoding (the corpus this reaps from is the same one a
+    // required-field DTO once made undecodable wholesale).
+    val live      = Set.newBuilder[String]
+    var liveCount = 0
+    val complete  = KeysetScan.scan[StoredMovieDto](
+      label          = "ReapOrphanedFilmRows corpus batch",
+      paging = tools.MongoReplies.Paging(200, 4, 500),
+      keyOf          = _._id,
+      fetchPage      = (afterId, limit) => Await.result(
+        movies.find(afterId.fold(Filters.empty())(Filters.gt("_id", _)))
+          .sort(Sorts.ascending("_id")).limit(limit).toFuture(), 60.seconds),
+      onIncomplete   = e => println(s"  corpus scan failed: ${e.getClass.getSimpleName}: ${e.getMessage}")
+    )(batch => { live ++= batch.map(_._id); liveCount += batch.size })
+
+    if (!complete.isComplete) {
+      println("  ABORT: the corpus scan fell short, so the live-film set is partial and every film it")
+      println("  missed would look orphaned. Refusing to delete anything on a partial view.")
+      sys.exit(2)
+    }
+    (live.result(), liveCount)
+  }
+
+  private def findOrphans(db: MongoDatabase, liveIds: Set[String]): Seq[Orphans] =
+    Seq(SlotsRepository.Collection, ScreeningsRepository.Collection).map { name =>
+      val side    = db.getCollection(name)
+      val orphans = orphanFilmIds(liveIds, Await.result(side.distinct[String]("filmId").toFuture(), 60.seconds))
+      val rows    = if (orphans.isEmpty) 0
+        else Await.result(side.countDocuments(Filters.in("filmId", orphans*)).toFuture(), 60.seconds).toInt
+      println(s"  $name: ${orphans.size} orphaned film(s), $rows row(s)")
+      orphans.take(5).foreach(f => println(s"    $f"))
+      Orphans(name, orphans, rows)
+    }
+
+  private def deleteOrphans(db: MongoDatabase, found: Seq[Orphans]): Unit =
+    found.foreach { o =>
+      if (o.films.nonEmpty) {
+        val side: MongoCollection[Document] = db.getCollection(o.collection)
+        val deleted = Await.result(
+          side.deleteMany(Filters.in("filmId", o.films*)).toFuture(), 120.seconds).getDeletedCount
+        println(s"  ${o.collection}: deleted $deleted row(s)")
+      }
+    }
+
   def main(args: Array[String]): Unit = {
     val arguments = commandLine.parseOrExit(args)
     val apply  = arguments.flag("apply")
@@ -54,42 +103,11 @@ object ReapOrphanedFilmRows {
     val (conn, db) = ScriptDatabase.open(_root_.settings.ProcessConfiguration.resolve())
     val dbName = db.name
     try {
-      val movies = db.withCodecRegistry(MovieCodecs.registry)
-        .getCollection[StoredMovieDto](MovieRepository.Collection)
-
-      // The live set, keyset-paged. `_id` only — the payload is irrelevant here and this
-      // must not depend on a row decoding (the corpus this reaps from is the same one a
-      // required-field DTO once made undecodable wholesale).
-      val live      = Set.newBuilder[String]
-      var liveCount = 0
-      val complete  = KeysetScan.scan[StoredMovieDto](
-        label          = "ReapOrphanedFilmRows corpus batch",
-        paging = tools.MongoReplies.Paging(200, 4, 500),
-        keyOf          = _._id,
-        fetchPage      = (afterId, limit) => Await.result(
-          movies.find(afterId.fold(Filters.empty())(Filters.gt("_id", _)))
-            .sort(Sorts.ascending("_id")).limit(limit).toFuture(), 60.seconds),
-        onIncomplete   = e => println(s"  corpus scan failed: ${e.getClass.getSimpleName}: ${e.getMessage}")
-      )(batch => { live ++= batch.map(_._id); liveCount += batch.size })
-
-      if (!complete.isComplete) {
-        println("  ABORT: the corpus scan fell short, so the live-film set is partial and every film it")
-        println("  missed would look orphaned. Refusing to delete anything on a partial view.")
-        sys.exit(2)
-      }
-      val liveIds = live.result()
+      val (liveIds, liveCount) = liveFilmIds(db)
       println(s"ReapOrphanedFilmRows: $dbName${if (apply) "" else " (dry run — pass --apply to delete)"}")
       println(s"  live films: $liveCount")
 
-      val found = Seq(SlotsRepository.Collection, ScreeningsRepository.Collection).map { name =>
-        val side    = db.getCollection(name)
-        val orphans = orphanFilmIds(liveIds, Await.result(side.distinct[String]("filmId").toFuture(), 60.seconds))
-        val rows    = if (orphans.isEmpty) 0
-          else Await.result(side.countDocuments(Filters.in("filmId", orphans*)).toFuture(), 60.seconds).toInt
-        println(s"  $name: ${orphans.size} orphaned film(s), $rows row(s)")
-        orphans.take(5).foreach(f => println(s"    $f"))
-        Orphans(name, orphans, rows)
-      }
+      val found = findOrphans(db, liveIds)
 
       val total = found.map(_.rows).sum
       if (total == 0) println("  nothing to reap.")
@@ -98,16 +116,7 @@ object ReapOrphanedFilmRows {
         println("  produce — check the live set is right before raising the cap.")
         sys.exit(2)
       } else if (!apply) println(s"  would delete $total row(s). Re-run with --apply.")
-      else {
-        found.foreach { o =>
-          if (o.films.nonEmpty) {
-            val side: MongoCollection[Document] = db.getCollection(o.collection)
-            val deleted = Await.result(
-              side.deleteMany(Filters.in("filmId", o.films*)).toFuture(), 120.seconds).getDeletedCount
-            println(s"  ${o.collection}: deleted $deleted row(s)")
-          }
-        }
-      }
+      else deleteOrphans(db, found)
     } finally conn.close()
   }
 }

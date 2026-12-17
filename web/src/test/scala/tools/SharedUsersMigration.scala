@@ -1,7 +1,7 @@
 package tools
 
 import models.{Country, User, UserState}
-import org.mongodb.scala.{MongoDatabase, ObservableFuture}
+import org.mongodb.scala.{MongoClient, MongoDatabase, ObservableFuture}
 import services.users.{MongoUserRepository, UserCodecs, UserRepository, UserStateRepository, UserStateRows}
 
 import scala.concurrent.Await
@@ -105,6 +105,52 @@ object SharedUsersMigration {
   private def readStates(db: MongoDatabase): Seq[UserState] =
     Await.result(db.withCodecRegistry(UserCodecs.registry).getCollection[UserState]("userStates").find().toFuture(), ReadTimeout).toSeq
 
+  /** Writes the merged rows through the production stores, reads them back, and exits non-zero on any shortfall. */
+  private def writeAndVerify(client: MongoClient, target: String, users: Seq[User], states: Seq[UserState]): Unit = {
+    val targetDb    = client.getDatabase(target)
+    // The production stores, so the rows land under the same codecs and the
+    // same indexes the app expects to find. States are whole-row replaces, which
+    // the production state store deliberately does not offer (its writes are the
+    // atomic field-scoped pipelines) — `UserStateRows` is that replace, and a
+    // failed one is reported here and caught by the read-back below.
+    val userStore   = new MongoUserRepository(Some(targetDb))
+    val stateStore  = new services.users.MongoUserStateRepository(Some(targetDb))
+    users.foreach(userStore.upsert)
+    states.foreach { state =>
+      scala.util.Try(UserStateRows.replace(targetDb, state)).failed
+        .foreach(e => println(s"  state write failed for ${state.userId}: ${e.getMessage}"))
+    }
+
+    // READ IT BACK BEFORE CLAIMING ANYTHING. Both repositories are
+    // best-effort by design — a write that fails is logged and swallowed, so
+    // the caller's page still renders — which is right for a request and
+    // wrong for a migration: the first run of this printed "Wrote 8 users"
+    // having written nothing at all, because the Mongo user had no rights on
+    // the target database and all sixteen upserts failed as warnings.
+    //
+    // So the claim is made from what the target can actually be read to
+    // hold, not from what we handed it, and a shortfall exits non-zero
+    // instead of leaving a cutover to be done against an empty database.
+    val missingUsers  = unwrittenUsers(users, userStore)
+    val missingStates = unwrittenStates(states, stateStore)
+    userStore.close()
+    stateStore.close()
+
+    if (missingUsers.isEmpty && missingStates.isEmpty)
+      println(s"\nWrote and verified ${users.size} users and ${states.size} states into $target. " +
+        "Source collections untouched — unset MONGODB_USERS_DB to roll back.")
+    else {
+      println(s"\nFAILED. $target is missing ${missingUsers.size} of ${users.size} users " +
+        s"and ${missingStates.size} of ${states.size} states after the write.")
+      missingUsers.foreach(id => println(s"  user  $id"))
+      missingStates.foreach(id => println(s"  state $id"))
+      println("\nNothing was removed from any source collection, so this is safe to re-run " +
+        "once the cause is fixed. A wholesale failure is usually the Mongo user having no " +
+        "rights on the target database — check the warnings above for `Unauthorized`.")
+      sys.exit(1)
+    }
+  }
+
   val commandLine: CommandLine = CommandLine("SharedUsersMigration",
     "Folds every country's users and userStates into the MONGODB_USERS_DB database; a dry run unless --write.",
     CommandLine.Flag("write", "write the merged rows (default: print what would be written)"))
@@ -138,50 +184,7 @@ object SharedUsersMigration {
         s"(${sourced.map(_._1.size).sum - users.size} user rows were the same person on more than one country)")
 
       if (!write) println("\nDry run — nothing written. Re-run with --write.")
-      else {
-        val targetDb    = client.getDatabase(target)
-        // The production stores, so the rows land under the same codecs and the
-        // same indexes the app expects to find. States are whole-row replaces, which
-        // the production state store deliberately does not offer (its writes are the
-        // atomic field-scoped pipelines) — `UserStateRows` is that replace, and a
-        // failed one is reported here and caught by the read-back below.
-        val userStore   = new MongoUserRepository(Some(targetDb))
-        val stateStore  = new services.users.MongoUserStateRepository(Some(targetDb))
-        users.foreach(userStore.upsert)
-        states.foreach { state =>
-          scala.util.Try(UserStateRows.replace(targetDb, state)).failed
-            .foreach(e => println(s"  state write failed for ${state.userId}: ${e.getMessage}"))
-        }
-
-        // READ IT BACK BEFORE CLAIMING ANYTHING. Both repositories are
-        // best-effort by design — a write that fails is logged and swallowed, so
-        // the caller's page still renders — which is right for a request and
-        // wrong for a migration: the first run of this printed "Wrote 8 users"
-        // having written nothing at all, because the Mongo user had no rights on
-        // the target database and all sixteen upserts failed as warnings.
-        //
-        // So the claim is made from what the target can actually be read to
-        // hold, not from what we handed it, and a shortfall exits non-zero
-        // instead of leaving a cutover to be done against an empty database.
-        val missingUsers  = unwrittenUsers(users, userStore)
-        val missingStates = unwrittenStates(states, stateStore)
-        userStore.close()
-        stateStore.close()
-
-        if (missingUsers.isEmpty && missingStates.isEmpty)
-          println(s"\nWrote and verified ${users.size} users and ${states.size} states into $target. " +
-            "Source collections untouched — unset MONGODB_USERS_DB to roll back.")
-        else {
-          println(s"\nFAILED. $target is missing ${missingUsers.size} of ${users.size} users " +
-            s"and ${missingStates.size} of ${states.size} states after the write.")
-          missingUsers.foreach(id => println(s"  user  $id"))
-          missingStates.foreach(id => println(s"  state $id"))
-          println("\nNothing was removed from any source collection, so this is safe to re-run " +
-            "once the cause is fixed. A wholesale failure is usually the Mongo user having no " +
-            "rights on the target database — check the warnings above for `Unauthorized`.")
-          sys.exit(1)
-        }
-      }
+      else writeAndVerify(client, target, users, states)
     } finally client.close()
   }
 }

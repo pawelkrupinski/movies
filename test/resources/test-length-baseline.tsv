@@ -12,7 +12,6 @@ test-method-lines	identity/src/test/scala/services/identity/IdentityDraftBench.s
 test-method-lines	scrapers/src/test/scala/clients/tools/MeasureStartup.scala:MeasureStartup.main	146
 test-method-lines	web/src/page/scala/tools/FixtureServerMain.scala:FixtureServerMain.main	224
 test-method-lines	web/src/test/scala/controllers/TestCityControllers.scala:TestCityControllers.build	60
-test-method-lines	web/src/test/scala/tools/SharedUsersMigration.scala:SharedUsersMigration.main	75
 test-method-lines	worker/src/it/scala/IdentityDecorationCandidates.scala:IdentityDecorationCandidates.main	134
 test-method-lines	worker/src/it/scala/IdentityDecorationTokens.scala:IdentityDecorationTokens.main	166
 test-method-lines	worker/src/it/scala/IdentityResolveDump.scala:IdentityResolveDump.agreed	52
@@ -22,8 +21,6 @@ test-method-lines	worker/src/it/scala/ModelTakeCorrectionCost.scala:ModelTakeCor
 test-method-lines	worker/src/it/scala/UnmatchedClustersCapture.scala:UnmatchedClustersCapture.capture	91
 test-method-lines	worker/src/it/scala/UnmatchedClustersFill.scala:UnmatchedClustersFill.fill	107
 test-method-lines	worker/src/test/scala/clients/tools/RecordAllDataToFixture.scala:RecordAllDataToFixture.run	79
-test-method-lines	worker/src/test/scala/scripts/FilmwebUrlAudit.scala:FilmwebUrlAudit.main	78
-test-method-lines	worker/src/test/scala/scripts/GenreLanguageAudit.scala:GenreLanguageAudit.main	84
 test-method-lines	worker/src/test/scala/scripts/IdentityCalibrate.scala:IdentityCalibrate.load	106
 test-method-lines	worker/src/test/scala/scripts/IdentityCalibrate.scala:IdentityCalibrate.run	451
 test-method-lines	worker/src/test/scala/scripts/IdentityCalibrationData.scala:IdentityCalibrationData.listings	51
@@ -40,7 +37,6 @@ test-method-lines	worker/src/test/scala/scripts/IdentitySlice.scala:IdentitySlic
 test-method-lines	worker/src/test/scala/scripts/IdentitySlice.scala:IdentitySlice.replaySlice	65
 test-method-lines	worker/src/test/scala/scripts/IdentityUnifiedFit.scala:IdentityUnifiedFit.Report.of	63
 test-method-lines	worker/src/test/scala/scripts/IdentityUnifiedStrategies.scala:IdentityUnifiedStrategies.main	54
-test-method-lines	worker/src/test/scala/scripts/ReapOrphanedFilmRows.scala:ReapOrphanedFilmRows.main	63
 test-method-lines	worker/src/test/scala/scripts/SuspectTakesMeasure.scala:SuspectTakesMeasure.main	82
 test-method-lines	worker/src/test/scala/services/identity/FamilyConvergence.scala:FamilyConvergence.check	128
 test-method-lines	worker/src/test/scala/services/identity/FamilyConvergence.scala:FamilyConvergence.main	70

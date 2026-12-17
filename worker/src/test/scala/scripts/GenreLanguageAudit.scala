@@ -1,6 +1,6 @@
 package scripts
 
-import models.{Country, Filmweb, Source, Tmdb}
+import models.{Country, Filmweb, Source, StoredMovieRecord, Tmdb}
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 import tools.CommandLine
@@ -45,6 +45,62 @@ object GenreLanguageAudit {
   def runOf(arguments: CommandLine.Arguments): Run =
     Run(arguments.country("country").getOrElse(Country.Germany), arguments.positional("title"))
 
+  /** One row as the audit sees it: the effective genres, the Tmdb stamp, the display logic's answer and every slot's title. */
+  private def printRow(s: StoredMovieRecord, titleNormalizer: TitleNormalizer): Unit = {
+    val r = s.record
+    println(s"=== row key: '${s.title}' (${s.year.getOrElse("-")})  tmdbId=${r.tmdbId.getOrElse("-")}")
+    println(s"    EFFECTIVE genres: ${r.genres.mkString(", ")}")
+    println(s"    Tmdb slot language stamp: ${r.data.get(Tmdb).flatMap(_.language).getOrElse("(unstamped)")}")
+    // Run the REAL display logic over the REAL stored record: if this already
+    // yields a local-language title, the row is fine and any Polish still on the
+    // page is a stale read-model projection, not a domain-logic bug.
+    println(s"    displayTitle(from key) -> '${r.displayTitle(s.title, titleNormalizer)}'")
+    println(s"    sanitize(key)='${titleNormalizer.sanitize(s.title)}'")
+    r.data.toSeq.collectFirst { case (_, sd) if sd.title.nonEmpty =>
+      println(s"    sanitize(cinema title)='${titleNormalizer.sanitize(sd.title.get)}'")
+    }
+    // The row KEY (what the page displays) is separate from any slot's title —
+    // a Polish key can outlive correctly-localized slots, so print both.
+    println(f"    ${"SLOT"}%-45s ${"TITLE"}%-40s GENRES")
+    r.data.toSeq.sortBy(_._1.displayName).foreach { case (slot, sd) =>
+      if (sd.genres.nonEmpty || sd.title.nonEmpty)
+        println(f"    ${slot.displayName}%-45s ${sd.title.getOrElse("-")}%-40s ${sd.genres.mkString(", ")}")
+    }
+    println()
+  }
+
+  // Which slot is the effective genres list actually coming from?
+  def winningSlot(r: models.MovieRecord): String =
+    if (r.genres.isEmpty) "(none)"
+    else if (r.data.get(Tmdb).exists(_.genres.nonEmpty)) "Tmdb"
+    else if (r.data.get(Filmweb).exists(_.genres.nonEmpty)) "Filmweb"
+    else "cinema"
+
+  /** The Tmdb slots' enrichment-language stamps, each marked stale when it is not the deployment's own tag. */
+  private def printStampTally(rows: Seq[StoredMovieRecord], country: Country): Unit = {
+  // The stamp is the authoritative signal (the word-list above only catches
+  // distinctly-Polish spellings, so it UNDER-counts). Anything not on the
+  // deployment's own tag is stale.
+  val expected = country.language.toLanguageTag
+  // Distinguish "no Tmdb slot at all" (never resolved — nothing to
+  // correct) from "Tmdb slot present but unstamped" (a genuinely stale legacy row).
+  // Collapsing the two makes a healthy corpus look like it has permanent stale debt.
+  val byTag = rows.map { s =>
+    s.record.data.get(Tmdb) match {
+      case None                              => "(no Tmdb slot — unresolved)"
+      case Some(slot) if slot.language.isEmpty && slot.genres.isEmpty && slot.synopsis.isEmpty &&
+                         slot.countries.isEmpty && slot.title.isEmpty => "(Tmdb slot, no localized text)"
+      case Some(slot)                        => slot.language.getOrElse("(unstamped → pl-PL)")
+    }
+  }.groupBy(identity).view.mapValues(_.size).toSeq.sortBy(-_._2)
+  println(s"\nTmdb slot enrichment-language stamp (deployment expects $expected):")
+  byTag.foreach { case (tag, n) =>
+    // Only a stamped-but-wrong or unstamped-WITH-text slot is stale.
+    val due = tag == "(unstamped → pl-PL)" || (!tag.startsWith("(") && !tag.startsWith(expected))
+    println(f"  $tag%-32s $n${if (due) "   ← stale" else ""}")
+  }
+  }
+
   def main(args: Array[String]): Unit = {
     val Run(country, filter) = runOf(commandLine.parseOrExit(args))
     val dbName  = country.mongoDb
@@ -57,35 +113,7 @@ object GenreLanguageAudit {
 
     println(s"${country.displayName} ($dbName): ${all.size} rows, ${rows.size} matched\n")
 
-    if (filter.isDefined) rows.foreach { s =>
-      val r = s.record
-      println(s"=== row key: '${s.title}' (${s.year.getOrElse("-")})  tmdbId=${r.tmdbId.getOrElse("-")}")
-      println(s"    EFFECTIVE genres: ${r.genres.mkString(", ")}")
-      println(s"    Tmdb slot language stamp: ${r.data.get(Tmdb).flatMap(_.language).getOrElse("(unstamped)")}")
-      // Run the REAL display logic over the REAL stored record: if this already
-      // yields a local-language title, the row is fine and any Polish still on the
-      // page is a stale read-model projection, not a domain-logic bug.
-      println(s"    displayTitle(from key) -> '${r.displayTitle(s.title, titleNormalizer)}'")
-      println(s"    sanitize(key)='${titleNormalizer.sanitize(s.title)}'")
-      r.data.toSeq.collectFirst { case (_, sd) if sd.title.nonEmpty =>
-        println(s"    sanitize(cinema title)='${titleNormalizer.sanitize(sd.title.get)}'")
-      }
-      // The row KEY (what the page displays) is separate from any slot's title —
-      // a Polish key can outlive correctly-localized slots, so print both.
-      println(f"    ${"SLOT"}%-45s ${"TITLE"}%-40s GENRES")
-      r.data.toSeq.sortBy(_._1.displayName).foreach { case (slot, sd) =>
-        if (sd.genres.nonEmpty || sd.title.nonEmpty)
-          println(f"    ${slot.displayName}%-45s ${sd.title.getOrElse("-")}%-40s ${sd.genres.mkString(", ")}")
-      }
-      println()
-    }
-
-    // Which slot is the effective genres list actually coming from?
-    def winningSlot(r: models.MovieRecord): String =
-      if (r.genres.isEmpty) "(none)"
-      else if (r.data.get(Tmdb).exists(_.genres.nonEmpty)) "Tmdb"
-      else if (r.data.get(Filmweb).exists(_.genres.nonEmpty)) "Filmweb"
-      else "cinema"
+    if (filter.isDefined) rows.foreach(printRow(_, titleNormalizer))
 
     val bySource = rows.map(s => winningSlot(s.record))
       .groupBy(identity).view.mapValues(_.size).toSeq.sortBy(-_._2)
@@ -99,27 +127,7 @@ object GenreLanguageAudit {
     println(s"Tmdb slot holds Polish genres:    ${polishCount(slot(Tmdb))} / ${rows.size}")
     println(s"Filmweb slot holds Polish genres: ${polishCount(slot(Filmweb))} / ${rows.size}")
 
-    // The stamp is the authoritative signal (the word-list above only catches
-    // distinctly-Polish spellings, so it UNDER-counts). Anything not on the
-    // deployment's own tag is stale.
-    val expected = country.language.toLanguageTag
-    // Distinguish "no Tmdb slot at all" (never resolved — nothing to
-    // correct) from "Tmdb slot present but unstamped" (a genuinely stale legacy row).
-    // Collapsing the two makes a healthy corpus look like it has permanent stale debt.
-    val byTag = rows.map { s =>
-      s.record.data.get(Tmdb) match {
-        case None                              => "(no Tmdb slot — unresolved)"
-        case Some(slot) if slot.language.isEmpty && slot.genres.isEmpty && slot.synopsis.isEmpty &&
-                           slot.countries.isEmpty && slot.title.isEmpty => "(Tmdb slot, no localized text)"
-        case Some(slot)                        => slot.language.getOrElse("(unstamped → pl-PL)")
-      }
-    }.groupBy(identity).view.mapValues(_.size).toSeq.sortBy(-_._2)
-    println(s"\nTmdb slot enrichment-language stamp (deployment expects $expected):")
-    byTag.foreach { case (tag, n) =>
-      // Only a stamped-but-wrong or unstamped-WITH-text slot is stale.
-      val due = tag == "(unstamped → pl-PL)" || (!tag.startsWith("(") && !tag.startsWith(expected))
-      println(f"  $tag%-32s $n${if (due) "   ← stale" else ""}")
-    }
+    printStampTally(rows, country)
 
     println("\nsample of rows with Polish effective genres:")
     rows.filter(s => isPolish(s.record.genres)).take(15).foreach { s =>
