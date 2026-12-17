@@ -54,11 +54,15 @@ Usage: check-security-headers.py [host ...]     (default: kinowo.net showtimes.c
 Exit: 0 every check passed; 1 a header regression (ours); 3 only unreached origins (a third party's: an alert).
 The pure `evaluate_*` functions are unit-tested offline by check_security_headers_test.py.
 """
+from __future__ import annotations
+
 import os
 import re
 import sys
 import urllib.error
 import urllib.parse
+import urllib.request
+from typing import Any, Callable, Collection, Dict, Iterable, List, Protocol, Sequence, Tuple, Union
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import ci_machine  # noqa: E402
@@ -66,7 +70,17 @@ import proxy_properties  # noqa: E402
 from seams import tool_files  # noqa: E402
 
 
-def proxy_pool():
+Headers = List[Tuple[str, str]]
+Status = Union[int, str]  # an HTTP status, or the words for a request the origin never answered
+
+
+class Opener(Protocol):
+    """What a request is sent through: urllib's opener, the direct-then-proxy pair, or a pool of proxy ports."""
+
+    def open(self, request: urllib.request.Request, timeout: float) -> Any: ...
+
+
+def proxy_pool() -> Tuple[str, List[str]]:
     """The residential pool's host and ports, the committed properties file read through Files."""
     return proxy_properties.pool(tool_files.Files.here().read_text(proxy_properties.DEFAULT))
 
@@ -79,14 +93,14 @@ PROXY_UNAVAILABLE = "proxy unavailable (Decodo"
 EDGE_CHECK_HEADER = "X-Kinowo-Edge-Check"
 
 
-def header(headers, name):
+def header(headers: Iterable[Tuple[str, str]], name: str) -> List[str]:
     """Every value of `name` (case-insensitive) in a list of (name, value) pairs."""
     return [v for k, v in headers if k.lower() == name.lower()]
 
 
-def reachability_failures(what, status, expected, headers):
+def reachability_failures(what: str, status: Status, expected: Collection[int], headers: Headers) -> List[str]:
     """A response that is not the origin answering the way it always does is not evidence."""
-    if status in expected:
+    if status in expected:  # an int the origin answered with (a words-status is never in `expected`)
         return []
     if str(status).startswith(PROXY_UNAVAILABLE):
         return ["%s: %s -- the origin was not reached, so nothing about it could be checked" % (what, status)]
@@ -96,7 +110,7 @@ def reachability_failures(what, status, expected, headers):
                                 " (cf-mitigated: %s)" % mitigated[0] if mitigated else "")]
 
 
-def unreached(status, headers):
+def unreached(status: Status, headers: Headers) -> bool:
     """Whether the origin never answered: no connection, the proxy pool dark, or a Cloudflare challenge in its place."""
     return not isinstance(status, int) or bool(header(headers, "cf-mitigated"))
 
@@ -104,7 +118,7 @@ def unreached(status, headers):
 UNREACHED = 3
 
 
-def hsts_failures(what, headers):
+def hsts_failures(what: str, headers: Headers) -> List[str]:
     values = header(headers, "strict-transport-security")
     if not values:
         return ["%s: no Strict-Transport-Security header" % what]
@@ -116,7 +130,7 @@ def hsts_failures(what, headers):
     return []
 
 
-def evaluate_cors(what, status, expected, headers):
+def evaluate_cors(what: str, status: Status, expected: Collection[int], headers: Headers) -> List[str]:
     """No credentials for a foreign Origin, on an origin-answered response with a year of HSTS."""
     failures = reachability_failures(what, status, expected, headers)
     if failures:
@@ -128,7 +142,7 @@ def evaluate_cors(what, status, expected, headers):
     return failures + hsts_failures(what, headers)
 
 
-def evaluate_session_cookie(what, status, headers, require_secure):
+def evaluate_session_cookie(what: str, status: Status, headers: Headers, require_secure: bool) -> Tuple[List[str], List[str]]:
     """Returns (failures, warnings)."""
     failures = reachability_failures(what, status, {303}, headers)
     if failures:
@@ -145,15 +159,15 @@ def evaluate_session_cookie(what, status, headers, require_secure):
     return (failures + [message], []) if require_secure else (failures, [message])
 
 
-def _proxy_credentials():
+def _proxy_credentials() -> Tuple[str, str]:
     return ci_machine.environment().get("DECODO_PROXY_USER", "").strip(), ci_machine.environment().get("DECODO_PROXY_PASS", "").strip()
 
 
-def _edge_check_key():
+def _edge_check_key() -> str:
     return ci_machine.environment().get("EDGE_CHECK_KEY", "").strip()
 
 
-def redact(text):
+def redact(text: str) -> str:
     """`text` with any URL userinfo, the proxy credentials and the edge key (raw or URL-quoted)
     masked. A failed fetch's text goes into an `::error::` line of a public run log, and the proxy
     URL carries the Decodo user and password."""
@@ -173,11 +187,11 @@ class ProxyPool:
     """An opener over every port of the pool: a request goes through the port the last one
     succeeded on; a proxy-side error retires that port for the run and moves on to the next."""
 
-    def __init__(self, host, ports, open_via):
+    def __init__(self, host: str, ports: Iterable[str], open_via: Callable[[str, urllib.request.Request, float], Any]) -> None:
         self.host, self.ports, self.open_via = host, list(ports), open_via
-        self.dead = {}
+        self.dead: Dict[str, str] = {}
 
-    def open(self, request, timeout):
+    def open(self, request: urllib.request.Request, timeout: float) -> Any:
         for port in [port for port in self.ports if port not in self.dead]:
             try:
                 return self.open_via(port, request, timeout)
@@ -196,10 +210,10 @@ class DirectThenProxy:
     the edge-key rule's block) or no connection at all -- is tried once more through the proxy.
     Whatever the proxy answers is the verdict, so a challenge there still fails the check."""
 
-    def __init__(self, direct, proxy):
+    def __init__(self, direct: Opener, proxy: Opener) -> None:
         self.direct, self.proxy = direct, proxy
 
-    def open(self, request, timeout):
+    def open(self, request: urllib.request.Request, timeout: float) -> Any:
         try:
             return self.direct.open(request, timeout=timeout)
         except urllib.error.HTTPError as error:
@@ -214,15 +228,15 @@ class DirectThenProxy:
         return self.proxy.open(request, timeout)
 
 
-def _opener():
+def _opener() -> Opener:
     direct = ci_machine.no_redirect_opener()
     user, password = _proxy_credentials()
     if not (user and password):
         return direct
     host, ports = proxy_pool()
-    openers = {}
+    openers: Dict[str, Any] = {}
 
-    def open_via(port, request, timeout):
+    def open_via(port: str, request: urllib.request.Request, timeout: float) -> Any:
         if port not in openers:
             proxy = "http://%s:%s@%s:%s" % (urllib.parse.quote(user, safe=""), urllib.parse.quote(password, safe=""), host, port)
             openers[port] = ci_machine.no_redirect_opener(proxy)
@@ -230,7 +244,7 @@ def _opener():
     return DirectThenProxy(direct, ProxyPool(host, ports, open_via))
 
 
-def is_proxy_side(error):
+def is_proxy_side(error: BaseException) -> bool:
     """urllib wraps what fails while connecting -- reaching the proxy, its CONNECT tunnel -- in a
     URLError; a tunnel the proxy refused reads `Tunnel connection failed: <status>`. A TLS error
     is the origin's certificate, through a tunnel that worked."""
@@ -242,11 +256,11 @@ def is_proxy_side(error):
     return isinstance(reason, OSError) and str(reason).startswith("Tunnel connection failed")
 
 
-def _describe(error):
+def _describe(error: BaseException) -> str:
     return redact("%s: %s" % (type(error).__name__, error))
 
 
-def fetch(opener, method, url, headers):
+def fetch(opener: Opener, method: str, url: str, headers: Dict[str, str]) -> Tuple[Status, Headers]:
     key = _edge_check_key()
     request = ci_machine.http_request(url, method=method, headers={
         "User-Agent": "kinowo-security-headers-check", **({EDGE_CHECK_HEADER: key} if key else {}), **headers})
@@ -261,12 +275,14 @@ def fetch(opener, method, url, headers):
         return "unreachable (%s)" % _describe(error), []
 
 
-def check_host(opener, host, require_secure):
+def check_host(opener: Opener, host: str, require_secure: bool) -> Tuple[List[str], List[str], List[str]]:
     """(failures, warnings, unreached): a request the origin never answered goes to `unreached`, judged no further."""
     origin = {"Origin": FOREIGN_ORIGIN}
-    failures, warnings, missed = [], [], []
+    failures: List[str] = []
+    warnings: List[str] = []
+    missed: List[str] = []
 
-    def answered(what, status, expected, headers):
+    def answered(what: str, status: Status, expected: Collection[int], headers: Headers) -> bool:
         if status not in expected and unreached(status, headers):
             missed.extend(reachability_failures(what, status, expected, headers))
             return False
@@ -290,11 +306,13 @@ def check_host(opener, host, require_secure):
     return failures, warnings, missed
 
 
-def main(argv):
-    hosts = argv[1:] or HOSTS
+def main(argv: Sequence[str]) -> int:
+    hosts: Sequence[str] = argv[1:] or HOSTS
     require_secure = ci_machine.environment().get("REQUIRE_SECURE_SESSION_COOKIE", "").strip().lower() == "true"
     opener = _opener()
-    failures, warnings, missed = [], [], []
+    failures: List[str] = []
+    warnings: List[str] = []
+    missed: List[str] = []
     for host in hosts:
         host_failures, host_warnings, host_missed = check_host(opener, host, require_secure)
         failures += host_failures

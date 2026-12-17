@@ -24,11 +24,14 @@ A country with a shard missing keeps last night's file and its place in the rank
 
 Tested by family_flips_report_test.py.
 """
+from __future__ import annotations
+
 import argparse
 import os
 import re
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from dataclasses import asdict, dataclass
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -43,50 +46,68 @@ REFUSAL = "refused:"
 NOTE = re.compile(r"^(?P<shape>.*?) (?P<tier>\[[^\]]*\]) (?P<family>.*?)(?: rules: (?P<rules>.*))?$")
 
 
-def read_rows(path):
+Row = Dict[str, str]  # one flip: BACKLOG_COLUMNS
+
+
+@dataclass(frozen=True)
+class Ranked:
+    """One (listing, deciding rule) row of family-flips-ranked.tsv: RANKED_COLUMNS."""
+    rank: int
+    rule: str
+    listings: int
+    country: str
+    venue: str
+    rawTitle: str
+    shape: str
+    tier: str
+    witness: str
+
+
+def read_rows(path: str) -> List[Row]:
     header, rows = header_tsv.table(ci_machine.lines(path, encoding="utf-8"))
     if header != BACKLOG_COLUMNS:
         raise ValueError(f"{path}: header {header or None}, not {BACKLOG_COLUMNS}")
     return rows
 
 
-def key(row):
+def key(row: Row) -> Tuple[str, str, str]:
     return (row["country"], row["venue"], row["rawTitle"])
 
 
-def parse_note(note):
+def parse_note(note: str) -> Tuple[str, str, List[str]]:
     m = NOTE.match(note)
     if not m:
         return note, "", []
     return m["shape"], m["tier"], (m["rules"] or "").split()
 
 
-def deciding(rules):
+def deciding(rules: Sequence[str]) -> List[str]:
     """The rules a listing ranks under: its non-refusal ones; REFUSALS_ONLY when it fired only refusals."""
     if not rules:
         return [NO_RULE]
     return [rule for rule in rules if not rule.startswith(REFUSAL)] or [REFUSALS_ONLY]
 
 
-def ranked(rows):
+def ranked(rows: Sequence[Row]) -> List[Ranked]:
     """The rows of RANKED_COLUMNS: a row a (listing, deciding rule), the rules with most listings first."""
-    by_rule = {}
+    by_rule: Dict[str, List[Dict[str, str]]] = {}
     for row in rows:
         shape, tier, rules = parse_note(row.get("note", ""))
         for rule in deciding(rules):
             by_rule.setdefault(rule, []).append({"country": row["country"], "venue": row["venue"], "rawTitle": row["rawTitle"],
                                                  "shape": shape, "tier": tier, "witness": row.get("takes", "")})
     order = sorted(by_rule, key=lambda rule: (-len(by_rule[rule]), rule in (NO_RULE, REFUSALS_ONLY), rule))
-    out = []
+    out: List[Ranked] = []
     for rank, rule in enumerate(order, 1):
         for listing in sorted(by_rule[rule], key=lambda r: (r["country"], r["venue"], r["rawTitle"])):
-            out.append({"rank": rank, "rule": rule, "listings": len(by_rule[rule]), **listing})
+            out.append(Ranked(rank, rule, len(by_rule[rule]), **listing))
     return out
 
 
-def joined(shards_dir, code, count):
+def joined(shards_dir: str, code: str, count: int) -> Tuple[List[Row], List[int]]:
     """(rows, missing): the country's shards' flips, and which shards (1-based) are not here."""
-    rows, missing = [], []
+    rows: List[Row] = []
+    missing: List[int] = []
     for i in range(1, count + 1):
         found = ci_machine.glob(os.path.join(shards_dir, "**", f"identity-family-{code}-{i}of{count}", f"family-flips-{code}.tsv"), recursive=True)
         if not found:
@@ -96,23 +117,23 @@ def joined(shards_dir, code, count):
     return sorted(rows, key=key), missing
 
 
-def _new_rows_of(rows: List[Dict[str, Any]], previous: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _new_rows_of(rows: List[Row], previous: List[Row]) -> List[Row]:
     """The rows of `rows` whose listing the previous night's file did not hold."""
     held = {key(r) for r in previous}
     return [r for r in rows if key(r) not in held]
 
 
-def _country_row(code: str, count: int, rows: List[Dict[str, Any]], previous: Optional[List[Dict[str, Any]]], new_rows: List[Dict[str, Any]]) -> str:
+def _country_row(code: str, count: int, rows: List[Row], previous: Optional[List[Row]], new_rows: List[Row]) -> str:
     """The report table's row of one country, its new flips counted among the report's `new_rows` so far."""
     new = sum(1 for r in new_rows if r["country"] == code) if previous is not None else "baseline"
     return f"| {code} | {count} | {len(rows)} | {new} |"
 
 
-def _summary(lines: List[str], notes: List[str], current: List[Dict[str, Any]], new_rows: List[Dict[str, Any]]) -> str:
+def _summary(lines: List[str], notes: List[str], current: List[Row], new_rows: List[Row]) -> str:
     """The markdown report: the table, the notes, the top rules and the new flips."""
-    top = {}
+    top: Dict[Tuple[int, str], int] = {}
     for r in ranked(current):
-        top.setdefault((r["rank"], r["rule"]), r["listings"])
+        top.setdefault((r.rank, r.rule), r.listings)
     out = ["### Family explorer: flips by country", "", "| country | shards | flipping listings | new since last night |", "|---|---|---|---|", *lines, ""]
     out += [f"- {n}" for n in notes] + ([""] if notes else [])
     out += ["Top rules (listings): " + (", ".join(f"{rule} {n}" for (_, rule), n in sorted(top.items())[:8]) or "none"), ""]
@@ -121,8 +142,8 @@ def _summary(lines: List[str], notes: List[str], current: List[Dict[str, Any]], 
     return "\n".join(out)
 
 
-Rows = List[Dict[str, Any]]
-Table = Tuple[str, List[str], Rows]  # (file name, its columns, its rows)
+Rows = List[Row]
+Table = Tuple[str, List[str], Sequence[Mapping[str, object]]]  # (file name, its columns, its rows)
 
 
 def published(expect: Dict[str, int], inputs: Dict[str, Tuple[Tuple[Rows, List[int]], Optional[Rows]]]) -> Tuple[List[Table], str]:
@@ -146,7 +167,7 @@ def published(expect: Dict[str, int], inputs: Dict[str, Tuple[Tuple[Rows, List[i
         else:
             new_rows += _new_rows_of(rows, previous)
         lines.append(_country_row(code, count, rows, previous, new_rows))
-    tables += [("family-flips-ranked.tsv", RANKED_COLUMNS, ranked(current)), ("family-flips-new.tsv", BACKLOG_COLUMNS, new_rows)]
+    tables += [("family-flips-ranked.tsv", RANKED_COLUMNS, [asdict(r) for r in ranked(current)]), ("family-flips-new.tsv", BACKLOG_COLUMNS, new_rows)]
     return tables, _summary(lines, notes, current, new_rows)
 
 
@@ -161,14 +182,14 @@ def _write_tables(out_dir: str, tables: List[Table]) -> None:
         header_tsv.write(os.path.join(out_dir, name), columns, rows)
 
 
-def report(shards_dir, expect, previous_dir, out_dir):
+def report(shards_dir: str, expect: Dict[str, int], previous_dir: str, out_dir: str) -> str:
     tables, summary = published(expect, {code: (joined(shards_dir, code, count), _previous_rows(previous_dir, code))
                                          for code, count in expect.items()})
     _write_tables(out_dir, tables)
     return summary
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]] = None) -> int:
     p = argparse.ArgumentParser(description="the family explorer's report")
     p.add_argument("--shards", required=True)
     p.add_argument("--expect", required=True, help="cc=shards,cc=shards")

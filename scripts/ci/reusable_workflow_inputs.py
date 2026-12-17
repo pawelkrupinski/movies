@@ -8,10 +8,13 @@ Usage: reusable_workflow_inputs.py [workflow dir]   (default: this repository's 
 problem, exits 1 on any. A value that is one whole `${{ }}` expression is typed by GitHub when it runs and passes, unless
 the expression is a quoted literal; a literal is typed as YAML types it."""
 
+from __future__ import annotations
+
 import os
 import re
 import sys
-from typing import Any, Dict, List
+from dataclasses import dataclass
+from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +26,18 @@ QUOTED = re.compile(r"""^\s*(?:'(?:[^']|'')*'|"[^"]*")\s*$""")
 NUMBER = re.compile(r"^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$")
 
 
-def read(path):
+Entry = Tuple[str, List[str]]  # a block mapping's entry: its inline value, the lines nested under it
+
+
+@dataclass(frozen=True)
+class Input:
+    """One input a reusable workflow's `on.workflow_call` declares."""
+    type: str
+    required: bool
+    default: bool  # whether it declares a default
+
+
+def read(path: str) -> str:
     return ci_machine.read_text(path)
 
 
@@ -32,20 +46,21 @@ def read(path):
 _LINE_TOKEN = re.compile(r"\$\{\{.*?(?:\}\}|$)|'[^']*'?|\"[^\"]*\"?|(?:(?<=[ \t])|^)#")
 
 
-def strip_comment(line):
+def strip_comment(line: str) -> str:
     """`line` without a trailing `# comment` (one outside quotes and `${{ }}`), and a whole-comment line as empty."""
     comment = next((m for m in _LINE_TOKEN.finditer(line) if m.group() == "#"), None)
     return line.rstrip() if comment is None else line[:comment.start()].rstrip()
 
 
-def mapping(lines):
+def mapping(raw: Sequence[str]) -> Dict[str, Entry]:
     """A block mapping's entries at its first line's indent, as {key: (inline value, the lines nested under it)}."""
-    lines = [strip_comment(l) for l in lines]
-    lines = [l for l in lines if l.strip()]
+    stripped = [strip_comment(l) for l in raw]
+    lines = [l for l in stripped if l.strip()]
     if not lines:
         return {}
     indent = len(lines[0]) - len(lines[0].lstrip())
-    out, key = {}, None
+    out: Dict[str, Entry] = {}
+    key: Optional[str] = None
     for line in lines:
         here = len(line) - len(line.lstrip())
         if here == indent and not line.lstrip().startswith("- "):
@@ -57,7 +72,7 @@ def mapping(lines):
     return out
 
 
-def scalar(value):
+def scalar(value: str) -> Tuple[str, str]:
     """A literal as YAML types it: ('string'|'number'|'boolean', the text)."""
     if QUOTED.match(value):
         return "string", value.strip()[1:-1]
@@ -68,8 +83,8 @@ def scalar(value):
     return "string", value
 
 
-def declared_inputs(text):
-    """{name: {type, required, default?}} of a workflow's `on.workflow_call.inputs`; None for a workflow not reusable."""
+def declared_inputs(text: str) -> Optional[Dict[str, Input]]:
+    """{name: its Input} of a workflow's `on.workflow_call.inputs`; None for a workflow not reusable."""
     top = mapping(text.split("\n"))
     on = top.get("on") or top.get("true")  # YAML 1.1 reads a bare `on` as true
     if on is None:
@@ -78,15 +93,14 @@ def declared_inputs(text):
     if call is None:
         return None
     inputs = mapping(call[1]).get("inputs")
-    out = {}
+    out: Dict[str, Input] = {}
     for name, (_, body) in mapping(inputs[1] if inputs else []).items():
         fields = {k: v for k, (v, _) in mapping(body).items()}
-        out[name] = {"type": fields.get("type", "string"), "required": fields.get("required") == "true",
-                     "default": "default" in fields}
+        out[name] = Input(fields.get("type", "string"), fields.get("required") == "true", "default" in fields)
     return out
 
 
-def calls(text):
+def calls(text: str) -> Iterator[Tuple[str, str, Dict[str, str]]]:
     """(job, callee file, {input: value}) for each job of `text` that calls a local reusable workflow."""
     jobs = mapping(text.split("\n")).get("jobs")
     for job, (_, body) in mapping(jobs[1] if jobs else []).items():
@@ -100,7 +114,7 @@ def calls(text):
         yield job, uses.group(1), given
 
 
-def value_problem(kind, value):
+def value_problem(kind: str, value: str) -> Optional[str]:
     """Why `value` cannot be handed to an input of type `kind`, or None."""
     if kind not in ("number", "boolean"):
         return None
@@ -115,9 +129,9 @@ MATRIX_REFERENCE = re.compile(r"^\$\{\{\s*matrix\.([\w-]+)\s*}}$")
 PYTHON_TYPES = {"number": (int, float), "boolean": (bool,)}
 
 
-def _matrix_row_problems(name: str, key: str, kind: str, rows: List[Dict[str, Any]]) -> List[str]:
+def _matrix_row_problems(name: str, key: str, kind: str, rows: Sequence[Mapping[str, object]]) -> List[str]:
     """The rows whose `key` is no `kind` (a number or boolean input `name` is handed `matrix.<key>`)."""
-    found = []
+    found: List[str] = []
     for row in rows:
         got = row.get(key)
         if not isinstance(got, PYTHON_TYPES[kind]) or (kind == "number" and isinstance(got, bool)):
@@ -125,25 +139,26 @@ def _matrix_row_problems(name: str, key: str, kind: str, rows: List[Dict[str, An
     return found
 
 
-def matrix_problems(given, declared, rows):
+def matrix_problems(given: Mapping[str, str], declared: Mapping[str, Input], rows: Sequence[Mapping[str, object]]) -> List[str]:
     """A planned matrix's rows (a preflight's JSON, typed only when it runs) against the inputs: each `${{ matrix.k }}`
     handed to a number or boolean input must be one in every row -- a JSON "55" or "true" is a string."""
-    found = []
+    found: List[str] = []
     for name, value in sorted(given.items()):
-        ref, kind = MATRIX_REFERENCE.match(value.strip()), declared.get(name, {}).get("type")
-        if ref and kind in PYTHON_TYPES:
+        ref, spec = MATRIX_REFERENCE.match(value.strip()), declared.get(name)
+        kind = spec.type if spec else None
+        if ref and kind is not None and kind in PYTHON_TYPES:
             found += _matrix_row_problems(name, ref.group(1), kind, rows)
     return found
 
 
-def _input_problems(where: str, declared: Dict[str, Dict[str, Any]], given: Dict[str, str]) -> List[str]:
+def _input_problems(where: str, declared: Mapping[str, Input], given: Mapping[str, str]) -> List[str]:
     """What one call gets wrong of the callee's declared inputs: one it does not declare, a required one missing, a value
     of the wrong type."""
     found = [f"{where} with `{name}`, an input it does not declare" for name in sorted(set(given) - set(declared))]
     for name, spec in sorted(declared.items()):
-        if spec["required"] and not spec["default"] and name not in given:
+        if spec.required and not spec.default and name not in given:
             found.append(f"{where} without `{name}`, which it requires")
-        elif name in given and (why := value_problem(spec["type"], given[name])):
+        elif name in given and (why := value_problem(spec.type, given[name])):
             found.append(f"{where} passing `{name}` {why}")
     return found
 
@@ -172,7 +187,7 @@ def problems_of(texts: Dict[str, str]) -> List[str]:
             for found in _call_problems(f"{caller}: job {job} calls {callee}", callee, texts, given)]
 
 
-def main(argv):
+def main(argv: Sequence[str]) -> int:
     found = problems(argv[0] if argv else os.path.join(ROOT, ".github/workflows"))
     for line in found:
         print(line)

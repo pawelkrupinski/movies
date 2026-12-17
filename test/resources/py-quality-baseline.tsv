@@ -41,13 +41,11 @@ pyright	infra/bin/stage-nixos-closures	14
 pyright	infra/nix/files/identity-regressions.py	86
 pyright	scripts/adopt_ci_budgets.py	2
 pyright	scripts/aot-class-list.py	4
-pyright	scripts/ci/check-security-headers.py	100
 pyright	scripts/ci/ci_http_calls.py	29
 pyright	scripts/ci/convergence_slots.py	14
 pyright	scripts/ci/corpus_shape_diff.py	29
 pyright	scripts/ci/decodo-probe.py	10
 pyright	scripts/ci/drift_diff.py	5
-pyright	scripts/ci/family_flips_report.py	31
 pyright	scripts/ci/family_reach.py	15
 pyright	scripts/ci/family_shards.py	8
 pyright	scripts/ci/harness_aa.py	14
@@ -60,12 +58,10 @@ pyright	scripts/ci/landing_check_for_tree.py	9
 pyright	scripts/ci/lint_per_file_check.py	12
 pyright	scripts/ci/python_floor_lint.py	29
 pyright	scripts/ci/ratchet_diff.py	8
-pyright	scripts/ci/reusable_workflow_inputs.py	30
 pyright	scripts/ci/runner_cache.py	13
 pyright	scripts/ci/script_module.py	4
 pyright	scripts/ci/shard_tests.py	29
 pyright	scripts/ci/shard_weights.py	18
-pyright	scripts/ci/upstream_run.py	33
 pyright	scripts/ci/xcresult_annotations.py	22
 pyright	scripts/ci/xcresult_junit.py	25
 pyright	scripts/ci_status.py	11

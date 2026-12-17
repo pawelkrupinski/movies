@@ -26,21 +26,25 @@ Run:  python3 scripts/ci/upstream_run.py --workflow NAME [--trigger RUN] [--conc
                                          [--max-age-hours 48] [--on-fallback newest|skip]
 Test: python3 scripts/ci/upstream_run_test.py
 """
+from __future__ import annotations
+
 import argparse
 import datetime
 import json
 import os
 import sys
-from typing import List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple, Union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
 import gh_bounded  # noqa: E402
 
 MAX_AGE_HOURS = 48
+RunId = Union[int, str]  # a listed run's databaseId is a number, a named trigger's is the text it was typed as
+Runs = List[Tuple[RunId, datetime.datetime]]
 
 
-def successful_runs(workflow, repo):
+def successful_runs(workflow: str, repo: str) -> Runs:
     """The workflow's successful runs on main, newest first by creation time (a status-filtered listing is not in
     creation order: identity_newest_recording in scripts/identity-tools)."""
     out = gh_bounded.gh(["run", "list", "-R", repo, "--workflow", workflow, "--status", "success", "--branch", "main",
@@ -49,11 +53,11 @@ def successful_runs(workflow, repo):
     return sorted(runs, key=lambda r: r[1], reverse=True)
 
 
-def parsed(stamp):
+def parsed(stamp: str) -> datetime.datetime:
     return datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
 
 
-def taken_as_is(trigger, conclusion, branch):
+def taken_as_is(trigger: str, conclusion: str, branch: str) -> bool:
     """The trigger itself is read: dispatched by hand, or a success on main."""
     return bool(trigger) and (not conclusion or (conclusion == "success" and branch == "main"))
 
@@ -65,7 +69,7 @@ def _why(trigger: str, conclusion: str, branch: str, workflow: str) -> str:
     return "%s run %s %s" % (workflow, trigger, "ran off main (%s)" % branch if branch != "main" else "ended %s" % conclusion)
 
 
-def _no_fresh_run(why: str, workflow: str, runs: List[Tuple[str, datetime.datetime]], max_age_hours: int) -> str:
+def _no_fresh_run(why: str, workflow: str, runs: Runs, max_age_hours: int) -> str:
     """The message when no successful run on main is fresh enough: the condition alone on its first line, the one the error
     annotation carries and a red is told apart by; why the trigger was passed over on the second."""
     newest = ("; the newest successful one is %s, created %s" % (runs[0][0], runs[0][1].isoformat())
@@ -74,8 +78,9 @@ def _no_fresh_run(why: str, workflow: str, runs: List[Tuple[str, datetime.dateti
     return "no successful %s run on main%s%s\n%s" % (workflow, limit, newest, why)
 
 
-def choose(trigger, conclusion, branch, runs, now, max_age_hours=MAX_AGE_HOURS, workflow="the producing workflow",
-           on_fallback="newest"):
+def choose(trigger: str, conclusion: str, branch: str, runs: Runs, now: datetime.datetime,
+           max_age_hours: int = MAX_AGE_HOURS, workflow: str = "the producing workflow",
+           on_fallback: str = "newest") -> Tuple[Optional[RunId], str]:
     """(run id, message) for the run read; ("", message) when skipped; (None, message) when none may be.
     `max_age_hours` 0 is no limit."""
     if trigger and not conclusion:
@@ -107,7 +112,7 @@ def _parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _announce(run: Optional[str], message: str, as_is: bool) -> int:
+def _announce(run: Optional[RunId], message: str, as_is: bool) -> int:
     """The verdict's message on stderr (an error where there is no run) and the run id on stdout; the exit code."""
     if run is None:
         print("::error::%s" % message, file=sys.stderr)
@@ -117,7 +122,7 @@ def _announce(run: Optional[str], message: str, as_is: bool) -> int:
     return 0
 
 
-def main(argv, now, listing=None):
+def main(argv: Optional[Sequence[str]], now: datetime.datetime, listing: Optional[Callable[[], Runs]] = None) -> int:
     args = _parse_args(argv)
     if args.trigger and not args.trigger.isdigit():
         print("::error::the upstream run is a run id, not %r" % args.trigger, file=sys.stderr)
