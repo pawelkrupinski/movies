@@ -103,6 +103,8 @@ sys.path.insert(0, HERE)  # the modules beside this script, when it is loaded by
 from backtest_checks import (backtest, check_incidents, conditional_metrics_to_check, excused_windows,  # noqa: E402
                              metric_names, metric_rollouts, observed_fraction, rollout_queries,
                              stale_conditional_metrics)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
 from backtest_prometheus import Prometheus, QueryTimeout, fetch_range, is_query_timeout  # noqa: E402
 from backtest_replay import LiveSource, Replay, Snapshot, replay_arguments  # noqa: E402
 from backtest_rules import (ALLOWLIST, INCIDENTS, alerts_named_in_log, expand_recordings, grafana_as_prometheus,  # noqa: E402
@@ -161,9 +163,9 @@ def _live(args: argparse.Namespace) -> int:
     return run_backtest(args, prom, LiveSource(prom))
 
 
-def _replayed(args: argparse.Namespace) -> int:
+def _replayed(args: argparse.Namespace, files: Files) -> int:
     try:
-        snapshot = Snapshot(args.snapshot)
+        snapshot = Snapshot(args.snapshot, files)
     except (OSError, ValueError, KeyError) as err:
         print("TOOL ERROR -- no usable snapshot at %s (%s). It exists on ci-runner: copy what a run needs and run it here with\n"
               "  infra/bin/backtest-alerts-local --alert <name>\nor run it there with\n"
@@ -171,7 +173,7 @@ def _replayed(args: argparse.Namespace) -> int:
               % (args.snapshot, err))
         return 2
     try:
-        with Replay(snapshot, args.prometheus_binary, args.jobs) as prom:
+        with Replay(snapshot, args.prometheus_binary, args.jobs, files) as prom:
             return run_backtest(args, prom, snapshot)
     except (OSError, RuntimeError) as err:
         print("TOOL ERROR -- could not start the replay: %s" % err)
@@ -183,7 +185,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.jobs is None:
         args.jobs = 16 if args.source == "snapshot" else 6
     try:
-        return _live(args) if args.source == "live" else _replayed(args)
+        return _live(args) if args.source == "live" else _replayed(args, Files.here())
     except Exception as err:  # the composition root: a crash is the tool's error (2), never a verdict (1)
         traceback.print_exc()
         print("TOOL ERROR -- %s: %s" % (type(err).__name__, err))

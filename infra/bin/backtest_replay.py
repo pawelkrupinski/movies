@@ -6,14 +6,15 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
-import socket
 import subprocess
 import sys
-import tempfile
 from types import TracebackType
 from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Set, Type
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
+from processes import machine  # noqa: E402
+from mongo.port_probe import free_port  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from backtest_clock import SYSTEM, Clock
 from backtest_prometheus import Prometheus
 from backtest_series import History, block_spans, holes
@@ -44,21 +45,21 @@ class LiveSource(object):
         return self.clock.now()
 
 
-def read_json(path: str) -> Any:
-    with open(path, encoding="utf-8") as handle:
-        return json.load(handle)
+def read_json(files: Files, path: str) -> Any:
+    return json.loads(files.read_text(path))
 
 
 class Snapshot(object):
     """A pulled copy of production's blocks (DIR/tsdb/<ulid>/), with what production had loaded
     (rules.json, buildinfo.json) and the range its blocks cover (pull.json), all captured with it."""
 
-    def __init__(self, directory: str) -> None:
+    def __init__(self, directory: str, files: Files) -> None:
+        self.files = files
         self.directory = os.path.realpath(directory)
         self.tsdb = os.path.join(self.directory, "tsdb")
-        self.pull = read_json(os.path.join(self.directory, "pull.json"))
-        self.rules = read_json(os.path.join(self.directory, "rules.json"))
-        self.buildinfo = read_json(os.path.join(self.directory, "buildinfo.json"))
+        self.pull = read_json(files, os.path.join(self.directory, "pull.json"))
+        self.rules = read_json(files, os.path.join(self.directory, "rules.json"))
+        self.buildinfo = read_json(files, os.path.join(self.directory, "buildinfo.json"))
         self.version: str = self.buildinfo["data"]["version"]
 
     def loaded_alerts(self) -> Set[str]:
@@ -71,7 +72,7 @@ class Snapshot(object):
         return History(float(self.pull["min_time"]), holes(block_spans(self._metas())))
 
     def _metas(self) -> List[Mapping[str, Any]]:
-        return [read_json(os.path.join(self.tsdb, ulid, "meta.json")) for ulid in self.pull["blocks"]]
+        return [read_json(self.files, os.path.join(self.tsdb, ulid, "meta.json")) for ulid in self.pull["blocks"]]
 
     def latest(self) -> float:
         return float(self.pull["max_time"])
@@ -95,47 +96,39 @@ def replay_arguments(binary: str, config: str, data: str, port: int, jobs: int) 
             "--log.level=warn"]
 
 
-def _clone(source: str, target: str) -> bool:
+def _clone(source: str, target: str, files: Files) -> bool:
     """A copy-on-write clone (`cp -c`, APFS clonefile); a failed one leaves nothing at `target`."""
-    cloned = subprocess.run(["cp", "-c", "-R", "-L", source, target], capture_output=True).returncode == 0
-    return cloned or _discard(target)
+    cloned = machine.status(["cp", "-c", "-R", "-L", source, target], out=machine.QUIET, err=machine.QUIET) == 0
+    return cloned or _discard(target, files)
 
 
-def _discard(target: str) -> bool:
-    shutil.rmtree(target, ignore_errors=True)
+def _discard(target: str, files: Files) -> bool:
+    files.remove_tree(target)
     return False
 
 
-def _no_clone(source: str, target: str) -> bool:
+def _no_clone(source: str, target: str, files: Files) -> bool:
     return False
 
 
-_CLONERS: Dict[str, Callable[[str, str], bool]] = {"darwin": _clone}
+_CLONERS: Dict[str, Callable[[str, str, Files], bool]] = {"darwin": _clone}
 
 
-def private_copy(source: str, target: str, platform: str = sys.platform) -> None:
+def private_copy(source: str, target: str, files: Files, platform: str = sys.platform) -> None:
     """`source` copied to `target` for the replay's Prometheus to own, following symlinks (infra/bin/backtest-alerts-local
     links its cached blocks in). On macOS a copy-on-write clone (`cp -c`, APFS clonefile): two weeks of blocks cost
     no time and no space, and the replay's writes land in the clone, never in the cache. Elsewhere, or when the clone
     fails (another volume), a plain copy, as CI's run has always taken."""
-    if not _CLONERS.get(platform, _no_clone)(source, target):
-        shutil.copytree(source, target)
+    if not _CLONERS.get(platform, _no_clone)(source, target, files):
+        files.copy_tree(source, target)
 
 
-def _free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return int(probe.getsockname()[1])
+def _write_empty_config(path: str, files: Files) -> None:
+    files.write_text(path, "global: {}\n")
 
 
-def _write_empty_config(path: str) -> None:
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write("global: {}\n")
-
-
-def _tail(path: str) -> str:
-    with open(path, encoding="utf-8") as handle:
-        return handle.read()[-2000:]
+def _tail(path: str, files: Files) -> str:
+    return files.read_text(path)[-2000:]
 
 
 def _stop(process: "subprocess.Popen[bytes]") -> None:
@@ -152,25 +145,20 @@ def _stop_if_running(process: Optional["subprocess.Popen[bytes]"]) -> None:
         _stop(process)
 
 
-def _remove(directory: Optional[str]) -> None:
-    if directory:
-        shutil.rmtree(directory, ignore_errors=True)
-
-
 class Replay(object):
     """A throwaway Prometheus over a PRIVATE copy of a snapshot, for one run: the copy is taken so the
     snapshot itself (read-only on ci-runner) is never touched, and is removed with the process."""
 
-    def __init__(self, snapshot: Snapshot, binary: str, jobs: int, ready_timeout: float = 300,
+    def __init__(self, snapshot: Snapshot, binary: str, jobs: int, files: Files, ready_timeout: float = 300,
                  clock: Clock = SYSTEM) -> None:
         self.snapshot, self.binary, self.jobs, self.ready_timeout = snapshot, binary, jobs, ready_timeout
-        self.clock = clock
+        self.clock, self.files = clock, files
         self.work: Optional[str] = None
         self.process: Optional["subprocess.Popen[bytes]"] = None
 
     def __enter__(self) -> Prometheus:
         started = self.clock.now()
-        self.work = tempfile.mkdtemp(prefix="backtest-replay-")
+        self.work = self.files.make_scratch("backtest-replay-")
         log = os.path.join(self.work, "prometheus.log")
         try:
             prom = self._launch(self.work, log)
@@ -185,19 +173,19 @@ class Replay(object):
 
     def _launch(self, work: str, log: str) -> Prometheus:
         data, config = os.path.join(work, "data"), os.path.join(work, "prometheus.yml")
-        private_copy(self.snapshot.tsdb, data)
-        _write_empty_config(config)
-        port = _free_port()
-        with open(log, "w", encoding="utf-8") as handle:
-            self.process = subprocess.Popen(replay_arguments(self.binary, config, data, port, self.jobs),
-                                            stdout=handle, stderr=subprocess.STDOUT)
+        private_copy(self.snapshot.tsdb, data, self.files)
+        _write_empty_config(config, self.files)
+        port = int(free_port())
+        with self.files.writer(log) as handle:  # stdout and stderr share the one open file, as `2>&1` does
+            self.process = machine.spawn(replay_arguments(self.binary, config, data, port, self.jobs),
+                                         machine.Ran(out=handle, err=handle), stdin=None)
         return Prometheus("http://127.0.0.1:%d" % port, None)
 
     def _await_ready(self, prom: Prometheus, log: str) -> None:
         deadline = self.clock.now() + self.ready_timeout
         while not prom.ready():
             if (self.process is not None and self.process.poll() is not None) or self.clock.now() > deadline:
-                raise RuntimeError("the replay Prometheus did not become ready:\n" + _tail(log))
+                raise RuntimeError("the replay Prometheus did not become ready:\n" + _tail(log, self.files))
             self.clock.pause(1)
 
     def _check_version(self, prom: Prometheus) -> None:
@@ -209,5 +197,6 @@ class Replay(object):
     def __exit__(self, exc_type: Optional[Type[BaseException]], exc: Optional[BaseException],
                  traceback: Optional[TracebackType]) -> Literal[False]:
         _stop_if_running(self.process)
-        _remove(self.work)
+        if self.work:
+            self.files.remove_tree(self.work)
         return False

@@ -44,6 +44,10 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
+from seams.tool_http import Http  # noqa: E402
+
 SNAPSHOT = "/mnt/data/prometheus-snapshot/current"
 TIMESTAMP = re.compile(r"^.*?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 NAMED = re.compile(r"^\s*- (?:incident \S+: )?([A-Za-z_]\w*)(?: \(| should | query failed)")
@@ -190,7 +194,7 @@ def local_scope(tool: str, scope: List[str], log_path: str) -> List[str]:
 
 
 def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
-                   scratch: str) -> Dict[str, str]:
+                   scratch: str, files: Files, http: Http) -> Dict[str, str]:
     """{label: PASS|FAIL|ERROR} with both revisions replayed HERE over one synced copy (backtest-alerts-local)."""
     local = load_local()
     trees: Dict[str, str] = {}
@@ -207,7 +211,7 @@ def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], l
     options = local.parse(scope + ["--days", str(args.days)] + (["--offline"] if args.offline else []))
     tools = {label: os.path.join(tree, "infra", "bin", "backtest-alerts") for label, tree in trees.items()}
     try:
-        run_dir, snapshot, binary = local.prepare(options, [tools[label] for label, _sha in revisions])
+        run_dir, snapshot, binary = local.prepare(options, [tools[label] for label, _sha in revisions], files, http)
     except (local.SyncError, OSError) as err:
         print("could not prepare the local copy: %s" % err, file=sys.stderr)
         return {"base": "ERROR"}
@@ -215,7 +219,7 @@ def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], l
     # Both revisions replay ONE copy: its own end is the window's end, so its age (a stale copy warns, an uncovered window
     # is a tool error) is no part of the comparison.
     from backtest_replay import Snapshot  # beside this script on a laptop; the host's copy of it has no siblings
-    copy_end = datetime.datetime.fromtimestamp(Snapshot(snapshot).latest(), datetime.timezone.utc).isoformat()
+    copy_end = datetime.datetime.fromtimestamp(Snapshot(snapshot, files).latest(), datetime.timezone.utc).isoformat()
     try:
         for label, sha in revisions:
             print("== %s (%s) locally" % (label, sha[:8]), flush=True)
@@ -252,10 +256,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         load_local().ensure_yaml()
 
     with tempfile.TemporaryDirectory(prefix="backtest-replay-") as scratch:
-        return verdict(args, argv, scratch)
+        return verdict(args, argv, scratch, Files.here(), Http.here())
 
 
-def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str) -> int:
+def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str, files: Files, http: Http) -> int:
     log_path = os.path.join(scratch, "red-run.log")
     with open(log_path, "w", encoding="utf-8") as handle:
         handle.write(log_of_run(args.from_run) if args.from_run else "")
@@ -263,7 +267,7 @@ def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str) -> int:
     revisions = resolved_revisions(args)
     if revisions is None:
         return 2
-    verdicts = (local_verdicts(args, revisions, log_path, scope, scratch) if args.local
+    verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http) if args.local
                 else remote_verdicts(args, revisions, log_path, scope))
     if "ERROR" in verdicts.values():
         return 2

@@ -37,13 +37,7 @@ effect	infra/bin/backtest-alerts-local	3
 effect	infra/bin/backtest-alerts-local:files	4
 effect	infra/bin/backtest-alerts-replay	2
 effect	infra/bin/backtest-alerts-replay:files	5
-effect	infra/bin/backtest_local_binary.py	1
-effect	infra/bin/backtest_local_binary.py:files	6
-effect	infra/bin/backtest_local_binary.py:network	2
 effect	infra/bin/backtest_prometheus.py	1
-effect	infra/bin/backtest_replay.py	1
-effect	infra/bin/backtest_replay.py:files	8
-effect	infra/bin/backtest_replay.py:network	1
 effect	infra/bin/backtest_rules.py:files	2
 effect	infra/bin/backtest_run.py:files	2
 effect	infra/bin/cloudflare_ci_edge_allow.py	2
@@ -251,7 +245,6 @@ mixed	infra/bin/backtest-alerts-replay:remote_verdicts	3
 mixed	infra/bin/backtest-alerts-replay:replay	8
 mixed	infra/bin/backtest-alerts-replay:resolved_revisions	3
 mixed	infra/bin/backtest-alerts-replay:verdict	6
-mixed	infra/bin/backtest_replay.py:Replay._await_ready	5
 mixed	infra/bin/backtest_run.py:_conclude	5
 mixed	infra/bin/backtest_run.py:_prepare	5
 mixed	infra/bin/backtest_run.py:_save	3

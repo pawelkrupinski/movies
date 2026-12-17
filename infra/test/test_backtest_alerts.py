@@ -29,6 +29,11 @@ _SPEC = importlib.util.spec_from_loader("backtest_alerts", _LOADER)
 bt = importlib.util.module_from_spec(_SPEC)
 _LOADER.exec_module(bt)
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
+
+FILES = Files.here()
+
 BUDGET = {"days": 14, "max_firing_fraction": 0.05, "max_episodes_per_week": 7, "min_judged_days": 7}
 
 
@@ -487,7 +492,7 @@ class SnapshotSource(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.mkdtemp()
         write_snapshot(self.work)
-        self.snapshot = bt.Snapshot(self.work)
+        self.snapshot = bt.Snapshot(self.work, FILES)
 
     def tearDown(self):
         shutil.rmtree(self.work)
@@ -540,7 +545,7 @@ class MissingHistory(unittest.TestCase):
             hour = self.HOUR
             write_snapshot(work, blocks=[(38 * hour, 48 * hour), (0, 12 * hour), (12 * hour + 4, 20 * hour),
                                          (2 * hour, 4 * hour)])
-            self.assertEqual([self.GAP], bt.Snapshot(work).history().missing)
+            self.assertEqual([self.GAP], bt.Snapshot(work, FILES).history().missing)
         finally:
             shutil.rmtree(work)
 
@@ -708,7 +713,7 @@ class Freshness(unittest.TestCase):
 class ACrashIsTheToolsError(unittest.TestCase):
     def test_an_unexpected_exception_exits_2_with_its_summary(self):
         real = bt._replayed
-        bt._replayed = lambda args: (_ for _ in ()).throw(ModuleNotFoundError("No module named 'processes'"))
+        bt._replayed = lambda args, files: (_ for _ in ()).throw(ModuleNotFoundError("No module named 'processes'"))
         out, err = io.StringIO(), io.StringIO()
         try:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -797,7 +802,7 @@ class RealReplay(unittest.TestCase):
 
     def test_it_answers_and_tears_down(self):
         write_snapshot(self.work, self.version)
-        replay = bt.Replay(bt.Snapshot(self.work), self.binary, 4)
+        replay = bt.Replay(bt.Snapshot(self.work, FILES), self.binary, 4, FILES)
         with replay as prom:
             self.assertTrue(prom.ready())
         self.assertIsNotNone(replay.process.poll())
@@ -807,7 +812,7 @@ class RealReplay(unittest.TestCase):
     def test_another_version_than_production_s_is_refused(self):
         write_snapshot(self.work, "2.0.0")
         with self.assertRaises(RuntimeError):
-            with bt.Replay(bt.Snapshot(self.work), self.binary, 4):
+            with bt.Replay(bt.Snapshot(self.work, FILES), self.binary, 4, FILES):
                 pass
 
 

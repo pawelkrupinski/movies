@@ -74,7 +74,8 @@ nix_bin="$(command -v nix || { [ -x /nix/var/nix/profiles/default/bin/nix ] && e
 if [ -n "$nix_bin" ]; then
   local_repo="$work/local"; mkdir -p "$local_repo/infra/bin" "$local_repo/infra/test" "$local_repo/infra/nix/files/monitoring/rules"
   scratch_repo "$local_repo"
-  mkdir -p "$local_repo/scripts"; : > "$local_repo/scripts/.keep"
+  mkdir -p "$local_repo/scripts/lib"; : > "$local_repo/scripts/.keep"
+  cp -R "$REPO_ROOT/scripts/lib/seams" "$REPO_ROOT/scripts/lib/atomic.py" "$local_repo/scripts/lib/"  # the seams the tools import
   for tool in backtest-alerts backtest-alerts-local backtest-alerts-replay backtest_checks.py backtest_clock.py \
       backtest_local_binary.py backtest_local_binary_values.py backtest_local_sync.py backtest_local_values.py backtest_prometheus.py backtest_replay.py backtest_rules.py backtest_run.py backtest_series.py; do
     cp "$REPO_ROOT/infra/bin/$tool" "$local_repo/infra/bin/"

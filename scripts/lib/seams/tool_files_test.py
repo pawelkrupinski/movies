@@ -218,6 +218,11 @@ class Contract:
             with self.assertRaises(OSError):
                 self.f.temporary_file("a.", ".part", parent="missing")
 
+        def test_a_renamed_file_keeps_its_permission_bits_alone_and_inside_a_renamed_directory(self) -> None:
+            self.f.replace_text("a/tool", "#!x", mode=0o755)
+            self.f.rename("a", "b")
+            self.assertEqual(0o755, self.f.mode("b/tool"))
+
         def test_a_made_scratch_directory_is_empty_and_removed_by_the_caller(self) -> None:
             path = self.f.make_scratch("work-")
             self.assertEqual(([], True), (self.f.list(path), self.f.is_dir(path)))

@@ -52,6 +52,8 @@ from typing import Any, Callable, Dict, List, Mapping, NoReturn, Optional, Seque
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # the modules beside this script
 from backtest_local_binary import SyncError, prometheus_for  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from seams.tool_http import Http  # noqa: E402
 from backtest_local_sync import (Cache, assemble, check_rsync, check_space, copy_blocks, prune, remote_bytes,  # noqa: E402
                                  sync_generation)
 from backtest_local_values import GIB, sync_summary, venv_refusal, window_of  # noqa: E402
@@ -130,7 +132,8 @@ def governed(command: List[str], label: str = "backtest-alerts-local") -> List[s
     return [gov_run, "--job", "backtest", "--cores", "3", "--mem", "5", "--label", label, "--"] + command
 
 
-def prepare(args: argparse.Namespace, backtest_paths: List[str], out: TextIO = sys.stdout) -> Tuple[str, str, str]:
+def prepare(args: argparse.Namespace, backtest_paths: List[str], files: Files, http: Http,
+            out: TextIO = sys.stdout) -> Tuple[str, str, str]:
     """Bring the cache up to date for this run and assemble its snapshot: (snapshot directory, prometheus binary).
     `backtest_paths` are the backtest-alerts whose rules decide what is needed (a replay's base and head)."""
     started = time.time()
@@ -139,7 +142,7 @@ def prepare(args: argparse.Namespace, backtest_paths: List[str], out: TextIO = s
     run_dir = tempfile.mkdtemp(prefix="run-", dir=cache.root)
     snapshot = assemble(cache, generation, needed, os.path.join(run_dir, "snapshot"))
     version = cache.read(generation, "buildinfo.json")["data"]["version"]
-    binary = prometheus_for(version, cache.root, os.environ.get("BACKTEST_PROMETHEUS_BINARY"))
+    binary = prometheus_for(version, cache.root, os.environ.get("BACKTEST_PROMETHEUS_BINARY"), files, http)
     print(sync_summary(generation, len(needed), len(missing), copied, window_of(metas, needed), time.time() - started, version), file=out, flush=True)
     return run_dir, snapshot, binary
 
@@ -314,7 +317,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     tool = os.environ.get("BACKTEST_ALERTS") or os.path.join(HERE, "backtest-alerts")
     started = time.time()
     try:
-        run_dir, snapshot, binary = prepare(args, [os.path.join(HERE, "backtest-alerts")])
+        run_dir, snapshot, binary = prepare(args, [os.path.join(HERE, "backtest-alerts")], Files.here(), Http.here())
     except (SyncError, OSError) as err:
         print("backtest-alerts-local: %s" % err, file=sys.stderr)
         return 2

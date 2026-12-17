@@ -137,6 +137,8 @@ class InMemoryDisk:
             self.remove(target)
         self.files = {moved(p, source, target): data for p, data in self.files.items()}
         self.stamps = {moved(p, source, target): when for p, when in self.stamps.items()}
+        self.modes = {moved(p, source, target): bits for p, bits in self.modes.items()}
+        self.links = {moved(p, source, target) for p in self.links}
         self.directories = {moved(p, source, target) for p in self.directories}
 
     def move(self, source: str, target: str) -> None:
