@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.Instant
 import scala.collection.mutable
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
 
@@ -51,8 +52,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val (delegate, throttle, slept) = fixture()
     delegate.queue(Tmdb, http429(Some(2.seconds)), () => "ok")
 
-    throttle.get(Tmdb) shouldBe "ok"
-    slept should contain (2000L)   // the gate paused ~Retry-After before the retry
+    thePoint {
+      throttle.get(Tmdb) shouldBe "ok"
+      slept should contain (2000L)   // the gate paused ~Retry-After before the retry
+    }
   }
 
   it should "clamp a long Retry-After to the 60s cap so one 429 can't freeze a host for minutes" in {
@@ -61,9 +64,11 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     // a 300s ask parks the host for 60s, not 300s.
     val (delegate, throttle, slept) = fixture()
     delegate.queue(Tmdb, http429(Some(300.seconds)), () => "ok")
-    throttle.get(Tmdb) shouldBe "ok"
-    slept should contain (60000L)     // clamped to maxPause = 60s, NOT 300000
-    slept should not contain (300000L)
+    thePoint {
+      throttle.get(Tmdb) shouldBe "ok"
+      slept should contain (60000L)     // clamped to maxPause = 60s, NOT 300000
+      slept should not contain (300000L)
+    }
   }
 
   it should "pause a SUBSEQUENT call to the same host while its gate is active" in {
@@ -73,8 +78,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     slept.clear()
 
     delegate.queue(Tmdb2, () => "ok2")
-    throttle.get(Tmdb2) shouldBe "ok2"   // same host (api.themoviedb.org)
-    slept should contain (3000L)         // the still-active gate paused this call too
+    thePoint {
+      throttle.get(Tmdb2) shouldBe "ok2"   // same host (api.themoviedb.org)
+      slept should contain (3000L)         // the still-active gate paused this call too
+    }
   }
 
   it should "NOT pause a different host after a 429 on another" in {
@@ -84,8 +91,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     slept.clear()
 
     delegate.queue(Filmweb, () => "okb")
-    throttle.get(Filmweb) shouldBe "okb"
-    slept shouldBe empty
+    thePoint {
+      throttle.get(Filmweb) shouldBe "okb"
+      slept shouldBe empty
+    }
   }
 
   // The enrich chain's callers are queue tasks on the pool's few platform threads: a pause past the horizon turns each
@@ -110,7 +119,9 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     throttle.get(Tmdb) shouldBe "ok"
     slept.toList shouldBe List(1000L)
     delegate.queue(Tmdb2, () => "asked")
-    throttle.get(Tmdb2) shouldBe "asked"                                              // the turned-back call was never sent
+    thePoint {
+      throttle.get(Tmdb2) shouldBe "asked"                                              // the turned-back call was never sent
+    }
   }
 
   it should "pause the host after a 503 so an overloaded upstream gets back-pressure" in {
@@ -124,8 +135,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     slept shouldBe empty                                            // the failing call itself doesn't wait
 
     delegate.queue(Tmdb2, () => "ok")
-    throttle.get(Tmdb2) shouldBe "ok"
-    slept should contain (5000L)   // ... but the NEXT call to that host stands down
+    thePoint {
+      throttle.get(Tmdb2) shouldBe "ok"
+      slept should contain (5000L)   // ... but the NEXT call to that host stands down
+    }
   }
 
   it should "pause the host after a request timeout" in {
@@ -134,8 +147,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     a [java.net.http.HttpTimeoutException] should be thrownBy throttle.get(Tmdb)
 
     delegate.queue(Tmdb2, () => "ok")
-    throttle.get(Tmdb2) shouldBe "ok"
-    slept should contain (5000L)
+    thePoint {
+      throttle.get(Tmdb2) shouldBe "ok"
+      slept should contain (5000L)
+    }
   }
 
   it should "NOT pause the host on a circuit-breaker fast-fail" in {
@@ -148,8 +163,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     a [CircuitOpenException] should be thrownBy throttle.get(Tmdb)
 
     delegate.queue(Tmdb2, () => "ok")
-    throttle.get(Tmdb2) shouldBe "ok"
-    slept shouldBe empty
+    thePoint {
+      throttle.get(Tmdb2) shouldBe "ok"
+      slept shouldBe empty
+    }
   }
 
   it should "NOT pause the host on a 500 — a broken request is not an overloaded host" in {
@@ -158,8 +175,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     a [HttpStatusException] should be thrownBy throttle.get(Tmdb)
 
     delegate.queue(Tmdb2, () => "ok")
-    throttle.get(Tmdb2) shouldBe "ok"
-    slept shouldBe empty
+    thePoint {
+      throttle.get(Tmdb2) shouldBe "ok"
+      slept shouldBe empty
+    }
   }
 
   it should "propagate a non-429 status immediately without retrying" in {
@@ -172,15 +191,19 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "exhaust maxAttempts on a persistent 429 then propagate" in {
     val (delegate, throttle, slept) = fixture(maxAttempts = 3)
     delegate.queue(Tmdb, http429(Some(1.second)), http429(Some(1.second)), http429(Some(1.second)))
-    a [HttpStatusException] should be thrownBy throttle.get(Tmdb)
-    slept.size shouldBe 2   // waits before attempts 2 and 3; attempt 3's 429 propagates
+    thePoint {
+      a [HttpStatusException] should be thrownBy throttle.get(Tmdb)
+      slept.size shouldBe 2   // waits before attempts 2 and 3; attempt 3's 429 propagates
+    }
   }
 
   it should "back off exponentially across a persistent 429, capped at maxPause" in {
     val (delegate, t, slept) = fixture(defaultPause = 1.second, maxPause = 3.seconds)
     delegate.queue(Tmdb, http429(None), http429(None), http429(None), () => "ok")
-    t.get(Tmdb) shouldBe "ok"
-    slept.toList shouldBe List(1000L, 2000L, 3000L)   // 1s, 2s, then 4s clamped to the 3s cap
+    thePoint {
+      t.get(Tmdb) shouldBe "ok"
+      slept.toList shouldBe List(1000L, 2000L, 3000L)   // 1s, 2s, then 4s clamped to the 3s cap
+    }
   }
 
   // The gate is SHARED per host, and concurrent calls sit at different attempts: one call's first 429 must not cut
@@ -191,15 +214,19 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     a [HttpStatusException] should be thrownBy t.get(Tmdb)   // its 4th 429 leaves the host gated 8s
     delegate.queue(Tmdb2, http429(None), () => "ok")
     slept.clear()
-    t.get(Tmdb2) shouldBe "ok"
-    slept.toList shouldBe List(8000L, 8000L)   // its own first 429 (1s) does not shorten the 8s gate
+    thePoint {
+      t.get(Tmdb2) shouldBe "ok"
+      slept.toList shouldBe List(8000L, 8000L)   // its own first 429 (1s) does not shorten the 8s gate
+    }
   }
 
   it should "retry a 503 that carries Retry-After, paced by it, as the rate limit it is" in {
     val (delegate, throttle, slept) = fixture()
     delegate.queue(Tmdb, () => throw new HttpStatusException(503, "GET", Tmdb, Some(4.seconds)), () => "ok")
-    throttle.get(Tmdb) shouldBe "ok"
-    slept should contain (4000L)
+    thePoint {
+      throttle.get(Tmdb) shouldBe "ok"
+      slept should contain (4000L)
+    }
   }
 
   // The recording's live leg is a FallbackHttpFetch (direct, then the residential proxy) UNDER this
@@ -215,8 +242,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
                                           hostWait = HostWait.parked(ms => { slept += ms; () }))
     direct.queue(Tmdb, http429(Some(2.seconds)), () => "ok")
     proxy.queue(Tmdb, () => throw new java.io.IOException("proxy refused"))
-    throttle.get(Tmdb) shouldBe "ok"
-    slept should contain (2000L)
+    thePoint {
+      throttle.get(Tmdb) shouldBe "ok"
+      slept should contain (2000L)
+    }
   }
 
   it should "use the default pause when the server sends no Retry-After" in {
@@ -224,8 +253,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     val t = new ThrottledHttpFetch(delegate, defaultPause = 7.seconds,
       jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), hostWait = HostWait.parked(ms => { slept += ms; () }))
     delegate.queue(Tmdb, http429(None), () => "ok")
-    t.get(Tmdb) shouldBe "ok"
-    slept should contain (7000L)
+    thePoint {
+      t.get(Tmdb) shouldBe "ok"
+      slept should contain (7000L)
+    }
   }
 
   it should "report a host's 429 RATE, not just a bare count, once per summary interval" in {
@@ -245,12 +276,14 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     withClue("no summary before the interval elapses: ") { reports shouldBe empty }
 
     clock.setTo(Instant.ofEpochMilli(5.minutes.toMillis))
-    throttle.get(Tmdb) shouldBe "default"
+    thePoint {
+      throttle.get(Tmdb) shouldBe "default"
 
-    reports should have size 1
-    reports.head should include ("api.themoviedb.org")
-    reports.head should include ("throttled (429/503/timeout)")
-    reports.head should include ("75.0% clean")
+      reports should have size 1
+      reports.head should include ("api.themoviedb.org")
+      reports.head should include ("throttled (429/503/timeout)")
+      reports.head should include ("75.0% clean")
+    }
   }
 
   it should "count a 503 in the throttle rate so the pace-report stops reading clean under overload" in {
@@ -264,8 +297,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     clock.setTo(Instant.ofEpochMilli(5.minutes.toMillis))
     throttle.get(Tmdb)
 
-    reports.head should include ("1 throttled")
-    reports.head should include ("0.0% clean")
+    thePoint {
+      reports.head should include ("1 throttled")
+      reports.head should include ("0.0% clean")
+    }
   }
 
   // Only successes and throttles were counted: a host failing with 500s, resets or a breaker's fast-fail
@@ -281,7 +316,9 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     clock.setTo(Instant.ofEpochMilli(5.minutes.toMillis))
     throttle.get(Tmdb)
 
-    reports.head should include ("3 requests, 0 throttled (429/503/timeout), 2 failed otherwise, 33.3% clean")
+    thePoint {
+      reports.head should include ("3 requests, 0 throttled (429/503/timeout), 2 failed otherwise, 33.3% clean")
+    }
   }
 
   it should "reset its tally each interval so a recovered host stops reporting failures" in {
@@ -296,8 +333,10 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
     clock.setTo(Instant.ofEpochMilli(10.minutes.toMillis))
     throttle.get(Tmdb)                       // flushes window 2 — clean only
 
-    reports should have size 2
-    reports(0) should include ("0.0% clean")
-    reports(1) should include ("100.0% clean")
+    thePoint {
+      reports should have size 2
+      reports(0) should include ("0.0% clean")
+      reports(1) should include ("100.0% clean")
+    }
   }
 }

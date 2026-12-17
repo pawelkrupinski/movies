@@ -11,6 +11,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
+import tools.ThePoint.thePoint
 
 /** Each check of [[ServedCorpusInvariants]] fires on the one corruption it names, and the
  *  clean corpus it is built from passes — so a check that stopped firing would fail here,
@@ -46,17 +47,23 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
     ServedCorpusInvariants.violations(listings, records, cards, served, titleNormalizer, from, country)
 
   "a corpus served exactly as listed" should "pass" in {
-    check() shouldBe empty
+    thePoint {
+      check() shouldBe empty
+    }
   }
 
   "a listing no stored film holds" should "be named as lost" in {
-    check(records = records.take(1), cards = cards.take(1), served = served.take(1)).mkString should
-      (include("held by NO stored film") and include("'Lalka' at Helios Posnania"))
+    thePoint {
+      check(records = records.take(1), cards = cards.take(1), served = served.take(1)).mkString should
+        (include("held by NO stored film") and include("'Lalka' at Helios Posnania"))
+    }
   }
 
   "a listing held by two films" should "be named as duplicated" in {
-    check(records = records :+ film("f3", "Lalka bis", Some(3), Helios -> "Lalka"), cards = cards :+ card("f3"),
-      served = served :+ screening("f3", Helios, Seven)).mkString should include("held by SEVERAL stored films")
+    thePoint {
+      check(records = records :+ film("f3", "Lalka bis", Some(3), Helios -> "Lalka"), cards = cards :+ card("f3"),
+        served = served :+ screening("f3", Helios, Seven)).mkString should include("held by SEVERAL stored films")
+    }
   }
 
   "a showtime served under the wrong film" should "be named on both sides, though every (cinema, start) pair is present" in {
@@ -64,29 +71,39 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
     val moved = Seq(screening("f1", Helios, Nine), screening("f2", Helios, Seven))
     check(served = moved).mkString should include("NOT served under the film that holds them")
     val doubled = Seq(screening("f1", Helios, Seven, Nine), screening("f2", Helios, Seven, Nine))
-    check(served = doubled).mkString should include("no archived listing of that film gave it")
+    thePoint {
+      check(served = doubled).mkString should include("no archived listing of that film gave it")
+    }
   }
 
   "a card with no screenings, or a screening with no card" should "be named" in {
-    check(served = served.take(1)).mkString should include("NO screening")
-    check(cards = cards.take(1)).mkString should include("whose film is not served")
+    thePoint {
+      check(served = served.take(1)).mkString should include("NO screening")
+      check(cards = cards.take(1)).mkString should include("whose film is not served")
+    }
   }
 
   "a film ready to project that is not served" should "be named" in {
-    check(cards = cards.take(1), served = served.take(1)).mkString should include("ready to project that the read model does not serve")
+    thePoint {
+      check(cards = cards.take(1), served = served.take(1)).mkString should include("ready to project that the read model does not serve")
+    }
   }
 
   "two films holding one tmdbId" should "be named" in {
-    check(records = Seq(records.head, records(1).copy(record = records(1).record.copy(tmdbId = Some(TmdbId(1)))))).mkString should
-      include("tmdb 1:")
+    thePoint {
+      check(records = Seq(records.head, records(1).copy(record = records(1).record.copy(tmdbId = Some(TmdbId(1)))))).mkString should
+        include("tmdb 1:")
+    }
   }
 
   "a screening filed in another country, or a film holding a foreign venue" should "be named as a leak" in {
     val uk = Country.UnitedKingdom
     check(country = Some(Country.Poland)) shouldBe empty
     val leaked = check(country = Some(uk)).mkString
-    leaked should include("screening row(s) outside")
-    leaked should include("holding a venue of another country")
+    thePoint {
+      leaked should include("screening row(s) outside")
+      leaked should include("holding a venue of another country")
+    }
   }
 
   "a venue whose own year and director both deny its film" should "be named as a wrong merge — and nothing weaker should" in {
@@ -107,7 +124,9 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
     val garland = StoredMovieRecord("A Star Is Born", Some(2018), MovieRecord(tmdbId = Some(TmdbId(332562)), data = Map[Source, SourceData](
       Tmdb     -> SourceData(title = Some("A Star Is Born"), releaseYear = Some(2018), director = Seq("Bradley Cooper")),
       Kinoteka -> SourceData(title = Some("A Star Is Born (1954)"), director = Seq("George Cukor")))), FilmId("f8"))
-    ServedCorpusInvariants.wrongMerges(Seq(garland), titleNormalizer).map(_._1) shouldBe Seq("astarisborn|2018")
+    thePoint {
+      ServedCorpusInvariants.wrongMerges(Seq(garland), titleNormalizer).map(_._1) shouldBe Seq("astarisborn|2018")
+    }
   }
 
   // Kino Iluzjon, recorded PL corpus 2026-10-05: two "Lalka" pages, no year on either listing — the years are the
@@ -120,10 +139,12 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
       MovieRecord(tmdbId = Some(TmdbId(year)), data = Map[Source, SourceData](titleNormalizer.slotKey(Helios, "Lalka") ->
         SourceData(title = Some("Lalka"), releaseYear = Some(year), filmUrl = Some(page), showtimes = Seq(Showtime(at, None))))),
       FilmId(id))
-    check(listings = Seq(paged("Lalka", pageHas, Nine), paged("Lalka", pageKawalski, Seven)),
-      records = Seq(holding("f1", 1968, pageHas, Nine), holding("f2", 2026, pageKawalski, Seven)),
-      cards = Seq(card("f1"), card("f2")),
-      served = Seq(screening("f1", Helios, Nine), screening("f2", Helios, Seven))) shouldBe empty
+    thePoint {
+      check(listings = Seq(paged("Lalka", pageHas, Nine), paged("Lalka", pageKawalski, Seven)),
+        records = Seq(holding("f1", 1968, pageHas, Nine), holding("f2", 2026, pageKawalski, Seven)),
+        cards = Seq(card("f1"), card("f2")),
+        served = Seq(screening("f1", Helios, Nine), screening("f2", Helios, Seven))) shouldBe empty
+    }
   }
 
   // DE Schauburg Karlsruhe (recording 38326582997): Ang Lee's "Sinn und Sinnlichkeit" (1996), Oakley's 2026 film's dated
@@ -134,16 +155,20 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
     def holding(id: String, year: Int, at: LocalDateTime*) = StoredMovieRecord("Sinn und Sinnlichkeit", Some(year),
       MovieRecord(tmdbId = Some(TmdbId(year)), data = Map[Source, SourceData](titleNormalizer.slotKey(Helios, "Sinn und Sinnlichkeit") ->
         SourceData(title = Some("Sinn und Sinnlichkeit"), releaseYear = Some(year), showtimes = at.map(Showtime(_, None))))), FilmId(id))
-    check(listings = Seq(dated("Sinn und Sinnlichkeit", Some(1996), Seven), dated("Sinn und Sinnlichkeit", None, Nine)),
-      records = Seq(holding("f1", 1996, Seven), holding("f2", 2026, Nine)),
-      cards = Seq(card("f1"), card("f2")),
-      served = Seq(screening("f1", Helios, Seven), screening("f2", Helios, Nine))) shouldBe empty
+    thePoint {
+      check(listings = Seq(dated("Sinn und Sinnlichkeit", Some(1996), Seven), dated("Sinn und Sinnlichkeit", None, Nine)),
+        records = Seq(holding("f1", 1996, Seven), holding("f2", 2026, Nine)),
+        cards = Seq(card("f1"), card("f2")),
+        served = Seq(screening("f1", Helios, Seven), screening("f2", Helios, Nine))) shouldBe empty
+    }
   }
 
   "showtimes before `from`" should "count on neither side" in {
     // A failed venue keeps its old slot, yesterday's 19:00 included; that is not an invented showtime.
-    check(listings = Seq(listing(Helios, "Diuna", Nine), listing(Helios, "Lalka", Nine)),
-      served = Seq(screening("f1", Helios, Seven, Nine), screening("f2", Helios, Seven, Nine)), from = Nine) shouldBe empty
+    thePoint {
+      check(listings = Seq(listing(Helios, "Diuna", Nine), listing(Helios, "Lalka", Nine)),
+        served = Seq(screening("f1", Helios, Seven, Nine), screening("f2", Helios, Seven, Nine)), from = Nine) shouldBe empty
+    }
   }
 
   // Verify #1 (2026-11-01, PL): a "Kino 01.11.2026 nieczynne" placeholder a venue listed became a card with nothing under
@@ -153,10 +178,12 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
     def unserved(at: LocalDateTime*) = ServedCorpusInvariants.findings(Seq(listing(Helios, "Diuna", at*)),
       records.take(1), cards.take(1), Seq(screening("f1", Helios)), titleNormalizer)
     val (one, two) = (unserved(Seven), unserved(Seven, Nine))
-    one.map(_.line) should not equal two.map(_.line)              // "1 of 1 showtime(s)" against "2 of 2"
-    one.map(f => f.what -> f.subject) shouldBe two.map(f => f.what -> f.subject)
-    ServedFindings.report(one) shouldBe ServedCorpusInvariants.violations(Seq(listing(Helios, "Diuna", Seven)),
-      records.take(1), cards.take(1), Seq(screening("f1", Helios)), titleNormalizer)
+    thePoint {
+      one.map(_.line) should not equal two.map(_.line)              // "1 of 1 showtime(s)" against "2 of 2"
+      one.map(f => f.what -> f.subject) shouldBe two.map(f => f.what -> f.subject)
+      ServedFindings.report(one) shouldBe ServedCorpusInvariants.violations(Seq(listing(Helios, "Diuna", Seven)),
+        records.take(1), cards.take(1), Seq(screening("f1", Helios)), titleNormalizer)
+    }
   }
 
   "a verify's findings" should "fail only where the recording's own suite, over the same recording, did not find them" in {
@@ -191,19 +218,25 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
   "duplicatedKeys" should "read each row's stored key, as the cache does, not one derived from its title and year" in {
     def row(id: String, storedKey: String) =
       StoredMovieRecord("It", Some(2017), MovieRecord(), FilmId(id), storedKey = Some(storedKey))
-    ServedCorpusInvariants.duplicatedKeys(Seq(row("f1", "it|2017"), row("f2", "it~7|2017")), titleNormalizer) shouldBe empty
+    thePoint {
+      ServedCorpusInvariants.duplicatedKeys(Seq(row("f1", "it|2017"), row("f2", "it~7|2017")), titleNormalizer) shouldBe empty
+    }
   }
 
   it should "report two documents answering to one stored key" in {
     def row(id: String) = StoredMovieRecord("It", Some(2017), MovieRecord(), FilmId(id), storedKey = Some("it|2017"))
-    ServedCorpusInvariants.duplicatedKeys(Seq(row("f1"), row("f2")), titleNormalizer) shouldBe Seq("it|2017 <- f1, f2")
+    thePoint {
+      ServedCorpusInvariants.duplicatedKeys(Seq(row("f1"), row("f2")), titleNormalizer) shouldBe Seq("it|2017 <- f1, f2")
+    }
   }
 
   // A verify tells a standing finding from a new one by its heading and subject; a count in the heading (the emit
   // check's "of N screening(s) never reach the read model") moved with any head that stored one more, and every
   // standing finding under it then failed as the code's.
   "a served finding" should "refuse a heading that carries a count" in {
-    an[IllegalArgumentException] should be thrownBy ServedFinding("of 812 screening(s) never reach the read model", "Helios at 2026-11-16T18:00", "x")
-    noException should be thrownBy ServedFinding("stored screening(s) never reach the read model", "Helios at 2026-11-16T18:00", "x")
+    thePoint {
+      an[IllegalArgumentException] should be thrownBy ServedFinding("of 812 screening(s) never reach the read model", "Helios at 2026-11-16T18:00", "x")
+      noException should be thrownBy ServedFinding("stored screening(s) never reach the read model", "Helios at 2026-11-16T18:00", "x")
+    }
   }
 }

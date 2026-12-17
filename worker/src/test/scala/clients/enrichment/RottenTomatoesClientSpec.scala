@@ -6,23 +6,32 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.RottenTomatoesClient
 import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
+import tools.ThePoint.thePoint
 
 class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
 
   "slugify" should "use underscores instead of hyphens" in {
-    RottenTomatoesClient.slugify("The Dark Knight") shouldBe "the_dark_knight"
+    thePoint {
+      RottenTomatoesClient.slugify("The Dark Knight") shouldBe "the_dark_knight"
+    }
   }
 
   it should "drop apostrophes" in {
-    RottenTomatoesClient.slugify("Schindler's List") shouldBe "schindlers_list"
+    thePoint {
+      RottenTomatoesClient.slugify("Schindler's List") shouldBe "schindlers_list"
+    }
   }
 
   it should "strip accents and Polish ł" in {
-    RottenTomatoesClient.slugify("Wartość sentymentalna") shouldBe "wartosc_sentymentalna"
+    thePoint {
+      RottenTomatoesClient.slugify("Wartość sentymentalna") shouldBe "wartosc_sentymentalna"
+    }
   }
 
   it should "collapse runs of separators and trim edges" in {
-    RottenTomatoesClient.slugify("  Top   Gun!! ") shouldBe "top_gun"
+    thePoint {
+      RottenTomatoesClient.slugify("  Top   Gun!! ") shouldBe "top_gun"
+    }
   }
 
   private def stub(notFound: Set[String]) = new ScriptedByUrlHttpFetch(url =>
@@ -31,36 +40,48 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
 
   "canonicalUrl" should "return Some when 200" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
-    c.canonicalUrl("The Dark Knight") shouldBe
-      Some("https://www.rottentomatoes.com/m/the_dark_knight")
+    thePoint {
+      c.canonicalUrl("The Dark Knight") shouldBe
+        Some("https://www.rottentomatoes.com/m/the_dark_knight")
+    }
   }
 
   it should "return None when 404" in {
     val c = new RottenTomatoesClient(stub(Set("/m/")))
-    c.canonicalUrl("Foo Bar") shouldBe None
+    thePoint {
+      c.canonicalUrl("Foo Bar") shouldBe None
+    }
   }
 
   "urlFor" should "return None when canonical 404s (search URLs are never persisted)" in {
     val c = new RottenTomatoesClient(stub(Set("/m/")))
-    c.urlFor("Foo Bar") shouldBe None
+    thePoint {
+      c.urlFor("Foo Bar") shouldBe None
+    }
   }
 
   // Regression: RT often drops the leading "the_" (e.g. /m/sting not
   // /m/the_sting). Try the de-articled slug as a second probe.
   it should "try the slug with 'the_' stripped when the primary 404s" in {
     val c = new RottenTomatoesClient(stub(Set("/m/the_sting")))
-    c.urlFor("The Sting") shouldBe Some("https://www.rottentomatoes.com/m/sting")
+    thePoint {
+      c.urlFor("The Sting") shouldBe Some("https://www.rottentomatoes.com/m/sting")
+    }
   }
 
   it should "try the slug with 'a_' stripped when the primary 404s" in {
     val c = new RottenTomatoesClient(stub(Set("/m/a_beautiful_mind")))
-    c.urlFor("A Beautiful Mind") shouldBe
-      Some("https://www.rottentomatoes.com/m/beautiful_mind")
+    thePoint {
+      c.urlFor("A Beautiful Mind") shouldBe
+        Some("https://www.rottentomatoes.com/m/beautiful_mind")
+    }
   }
 
   it should "leave non-article-leading titles untouched (primary still wins)" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
-    c.urlFor("Viridiana") shouldBe Some("https://www.rottentomatoes.com/m/viridiana")
+    thePoint {
+      c.urlFor("Viridiana") shouldBe Some("https://www.rottentomatoes.com/m/viridiana")
+    }
   }
 
   // Regression: "Ostatnia sesja w Paryżu" (A Private Life, 2025). RT has both
@@ -70,22 +91,28 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   // never resolved. With year provided, we try `slug_year` FIRST.
   it should "prefer the year-suffixed slug when year is provided (RT's disambiguation convention)" in {
     val c = new RottenTomatoesClient(stub(Set.empty))  // both 200
-    c.urlFor("A Private Life", None, Some(2025)) shouldBe
-      Some("https://www.rottentomatoes.com/m/a_private_life_2025")
+    thePoint {
+      c.urlFor("A Private Life", None, Some(2025)) shouldBe
+        Some("https://www.rottentomatoes.com/m/a_private_life_2025")
+    }
   }
 
   it should "fall back to the unsuffixed slug when the year-suffixed one 404s" in {
     // Year provided, but /m/title_year doesn't exist → plain /m/title still wins.
     val c = new RottenTomatoesClient(stub(Set("_2025")))
-    c.urlFor("A Private Life", None, Some(2025)) shouldBe
-      Some("https://www.rottentomatoes.com/m/a_private_life")
+    thePoint {
+      c.urlFor("A Private Life", None, Some(2025)) shouldBe
+        Some("https://www.rottentomatoes.com/m/a_private_life")
+    }
   }
 
   it should "not append a year suffix when no year is given (existing callers unchanged)" in {
     val c = new RottenTomatoesClient(stub(Set("/m/inception_2010")))
     // Without year, only plain /m/inception is probed — the _year variant
     // isn't tried.
-    c.urlFor("Inception") shouldBe Some("https://www.rottentomatoes.com/m/inception")
+    thePoint {
+      c.urlFor("Inception") shouldBe Some("https://www.rottentomatoes.com/m/inception")
+    }
   }
 
   // A minimal RT movie page carrying the `"releaseYear"` origin field the year
@@ -94,7 +121,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     s"""<html><body><script>{"mediaType":"movie","releaseYear":"$year"}</script></body></html>"""
 
   "parseReleaseYear" should "read the origin year from RT's releaseYear field" in {
-    RottenTomatoesClient.parseReleaseYear(rtMoviePage(2025)) shouldBe Some(2025)
+    thePoint {
+      RottenTomatoesClient.parseReleaseYear(rtMoviePage(2025)) shouldBe Some(2025)
+    }
   }
 
   // Regression: RT's `releaseDate` is the theatrical/RE-release date, not the
@@ -103,7 +132,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   // reject the real film.
   it should "read releaseYear and ignore a much-later releaseDate (re-release trap)" in {
     val html = """<html><body><script>{"releaseDate":"Oct 1, 2011","releaseYear":"1974"}</script></body></html>"""
-    RottenTomatoesClient.parseReleaseYear(html) shouldBe Some(1974)
+    thePoint {
+      RottenTomatoesClient.parseReleaseYear(html) shouldBe Some(1974)
+    }
   }
 
   // Wajda's "Brzezina" (1970) has NO releaseYear on RT, only a restoration
@@ -111,7 +142,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   // off the releaseDate — otherwise the 48-year gap would drop the real film.
   it should "abstain (None) when the page has only a re-release releaseDate and no releaseYear" in {
     val html = """<html><body><script>{"mediaType":"movie","releaseDate":"Aug 25, 2018"}</script></body></html>"""
-    RottenTomatoesClient.parseReleaseYear(html) shouldBe None
+    thePoint {
+      RottenTomatoesClient.parseReleaseYear(html) shouldBe None
+    }
   }
 
   // Regression (RT twin of the MC "north"/"michael" collisions): a bare slug can
@@ -122,7 +155,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url =>
         if (url.endsWith("/m/north")) rtMoviePage(1994)
         else UpstreamNotFound(url)))
-    c.canonicalUrl("North", Some(2026)) shouldBe None
+    thePoint {
+      c.canonicalUrl("North", Some(2026)) shouldBe None
+    }
   }
 
   it should "accept a probed slug whose page year matches within tolerance" in {
@@ -131,8 +166,10 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
         else UpstreamNotFound(url)))
     // slug_year (the_north_2026) 404s, plain the_north 200s with a 2025 page —
     // one year off, inside tolerance → accepted.
-    c.canonicalUrl("The North", Some(2026)) shouldBe
-      Some("https://www.rottentomatoes.com/m/the_north")
+    thePoint {
+      c.canonicalUrl("The North", Some(2026)) shouldBe
+        Some("https://www.rottentomatoes.com/m/the_north")
+    }
   }
 
   // Regression: same empty-slug class of bug as MC — slugify of a CJK-only
@@ -140,13 +177,17 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   // a guard `canonicalUrl` would silently store a bogus URL.
   "candidateSlugs" should "return empty when slugify produces an empty string (CJK / Cyrillic)" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
-    c.candidateSlugs("")               shouldBe empty
-    c.candidateSlugs("大紅燈籠高高掛") shouldBe empty
+    thePoint {
+      c.candidateSlugs("")               shouldBe empty
+      c.candidateSlugs("大紅燈籠高高掛") shouldBe empty
+    }
   }
 
   "canonicalUrl" should "return None when the slug is empty (bogus /m/ probe protection)" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
-    c.canonicalUrl("大紅燈籠高高掛") shouldBe None
+    thePoint {
+      c.canonicalUrl("大紅燈籠高高掛") shouldBe None
+    }
   }
 
   // ── Search-page scrape (last-resort fallback, mirrors MC) ─────────────────
@@ -168,19 +209,21 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   "parseSearchResults" should "extract (slug, title, year) for every search-page-media-row in RT's HTML" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
     val hits = c.parseSearchResults(FixtureFile.resource(SearchTopGunFixture))
-    hits.map(_.slug)  shouldBe Seq(
-      "top_gun_maverick", "top_gun", "10008578-top_gun",
-      "tomcat_top_gun_2_resurrecting_the_f_14",
-      "tomcat_top_gun_2_resurrecting_the_f_14_2022",
-      "top_gun_over_moscow"
-    )
-    hits.map(_.title) shouldBe Seq(
-      "Top Gun: Maverick", "Top Gun", "Top Gun",
-      "Tomcat: Top Gun 2 Resurrecting the F-14",
-      "Tomcat: Top Gun 2 Resurrecting the F-14",
-      "Top Gun over Moscow"
-    )
-    hits.map(_.year)  shouldBe Seq(Some(2022), Some(1986), Some(1955), Some(2022), Some(2022), Some(1996))
+    thePoint {
+      hits.map(_.slug)  shouldBe Seq(
+        "top_gun_maverick", "top_gun", "10008578-top_gun",
+        "tomcat_top_gun_2_resurrecting_the_f_14",
+        "tomcat_top_gun_2_resurrecting_the_f_14_2022",
+        "top_gun_over_moscow"
+      )
+      hits.map(_.title) shouldBe Seq(
+        "Top Gun: Maverick", "Top Gun", "Top Gun",
+        "Tomcat: Top Gun 2 Resurrecting the F-14",
+        "Tomcat: Top Gun 2 Resurrecting the F-14",
+        "Top Gun over Moscow"
+      )
+      hits.map(_.year)  shouldBe Seq(Some(2022), Some(1986), Some(1955), Some(2022), Some(2022), Some(1996))
+    }
   }
 
   "pickBestSearchHit" should "prefer an exact-title match and use year as the tie-breaker" in {
@@ -188,11 +231,13 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val hits = c.parseSearchResults(FixtureFile.resource(SearchTopGunFixture))
     // Two exact "Top Gun" matches in the fixture (1986 and 1955). With
     // year=1986 the 1986 cut must win; with year=1955 the 1955 print wins.
-    c.pickBestSearchHit(hits, "Top Gun", Some(1986)).map(_.slug) shouldBe Some("top_gun")
-    c.pickBestSearchHit(hits, "Top Gun", Some(1955)).map(_.slug) shouldBe Some("10008578-top_gun")
-    // No year hint → still picks an exact match (the first one MC scoring sees,
-    // i.e. the more famous/popular one in the SERP order — that's what we get).
-    c.pickBestSearchHit(hits, "Top Gun", None).map(_.slug) should (be(Some("top_gun")) or be(Some("10008578-top_gun")))
+    thePoint {
+      c.pickBestSearchHit(hits, "Top Gun", Some(1986)).map(_.slug) shouldBe Some("top_gun")
+      c.pickBestSearchHit(hits, "Top Gun", Some(1955)).map(_.slug) shouldBe Some("10008578-top_gun")
+      // No year hint → still picks an exact match (the first one MC scoring sees,
+      // i.e. the more famous/popular one in the SERP order — that's what we get).
+      c.pickBestSearchHit(hits, "Top Gun", None).map(_.slug) should (be(Some("top_gun")) or be(Some("10008578-top_gun")))
+    }
   }
 
   it should "reject partial-only matches (no wild guessing — better None than wrong)" in {
@@ -200,7 +245,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val hits = c.parseSearchResults(FixtureFile.resource(SearchTopGunFixture))
     // Nothing exact-matches "Tomcat" alone; the picker must NOT return any of
     // the "Tomcat: Top Gun 2 …" rows (different film). Return None instead.
-    c.pickBestSearchHit(hits, "Inconnu de la Grande Arche", Some(2025)) shouldBe None
+    thePoint {
+      c.pickBestSearchHit(hits, "Inconnu de la Grande Arche", Some(2025)) shouldBe None
+    }
   }
 
   it should "accept a modifier-suffix match (re-release / restored variants)" in {
@@ -209,7 +256,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
       RottenTomatoesClient.SearchHit("top_gun_re_release", "Top Gun - Re-Release", Some(2024), None),
       RottenTomatoesClient.SearchHit("unrelated_film",      "Topsy Turvy",          Some(1999), None)
     )
-    c.pickBestSearchHit(hits, "Top Gun", Some(2024)).map(_.slug) shouldBe Some("top_gun_re_release")
+    thePoint {
+      c.pickBestSearchHit(hits, "Top Gun", Some(2024)).map(_.slug) shouldBe Some("top_gun_re_release")
+    }
   }
 
   // The prod leak: `lalka|2026` (Maciej Kawalski's new film) stored
@@ -222,24 +271,32 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   it should "REJECT an exact-title hit that names no year when the film's year is known" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
     val hits = Seq(RottenTomatoesClient.SearchHit("lalka_1969", "Lalka", None, None))
-    c.pickBestSearchHit(hits, "Lalka", Some(2026)) shouldBe None
+    thePoint {
+      c.pickBestSearchHit(hits, "Lalka", Some(2026)) shouldBe None
+    }
   }
 
   it should "REJECT an exact-title hit a different film's distance away" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
     val hits = Seq(RottenTomatoesClient.SearchHit("lalka_1969", "Lalka", Some(1969), None))
-    c.pickBestSearchHit(hits, "Lalka", Some(2026)) shouldBe None
+    thePoint {
+      c.pickBestSearchHit(hits, "Lalka", Some(2026)) shouldBe None
+    }
   }
 
   it should "still take a yearless hit when the film's own year is unknown" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
     val hits = Seq(RottenTomatoesClient.SearchHit("lalka_1969", "Lalka", None, None))
-    c.pickBestSearchHit(hits, "Lalka", None).map(_.slug) shouldBe Some("lalka_1969")
+    thePoint {
+      c.pickBestSearchHit(hits, "Lalka", None).map(_.slug) shouldBe Some("lalka_1969")
+    }
   }
 
   it should "return None for an empty hit list" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
-    c.pickBestSearchHit(Seq.empty, "anything", None) shouldBe None
+    thePoint {
+      c.pickBestSearchHit(Seq.empty, "anything", None) shouldBe None
+    }
   }
 
   // Regression: a query with a plain hyphen must still exact-match an RT title
@@ -249,8 +306,10 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val hits = Seq(
       RottenTomatoesClient.SearchHit("chainsaw_man_the_movie_reze_arc", "Chainsaw Man – The Movie: Reze Arc", Some(2025), None)
     )
-    c.pickBestSearchHit(hits, "Chainsaw Man - The Movie: Reze Arc", Some(2025)).map(_.slug) shouldBe
-      Some("chainsaw_man_the_movie_reze_arc")
+    thePoint {
+      c.pickBestSearchHit(hits, "Chainsaw Man - The Movie: Reze Arc", Some(2025)).map(_.slug) shouldBe
+        Some("chainsaw_man_the_movie_reze_arc")
+    }
   }
 
   // urlFor's chain falls through to the search-page scrape when every slug
@@ -263,22 +322,28 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
         else throw new RuntimeException(s"unexpected URL: $url")))
     // Primary slug "top_gun" 404s; the search scrape sees "Top Gun" as an
     // exact title match and (with year=1986) picks the 1986 cut.
-    c.urlFor("Top Gun", None, Some(1986)) shouldBe Some("https://www.rottentomatoes.com/m/top_gun")
+    thePoint {
+      c.urlFor("Top Gun", None, Some(1986)) shouldBe Some("https://www.rottentomatoes.com/m/top_gun")
+    }
   }
 
   it should "use the fallback title when the primary 404s (CJK / wrong-language original)" in {
     // Primary "Foreign Title" 404s and has no leading article; fallback's slug
     // resolves on the first probe.
     val c = new RottenTomatoesClient(stub(Set("/m/foreign_title")))
-    c.urlFor("Foreign Title", Some("Raise the Red Lantern")) shouldBe
-      Some("https://www.rottentomatoes.com/m/raise_the_red_lantern")
+    thePoint {
+      c.urlFor("Foreign Title", Some("Raise the Red Lantern")) shouldBe
+        Some("https://www.rottentomatoes.com/m/raise_the_red_lantern")
+    }
   }
 
   it should "return None when neither primary nor fallback resolve and the search yields nothing" in {
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url =>
         if (url.contains("/m/")) UpstreamNotFound(url)
         else "<html><body></body></html>"))
-    c.urlFor("foo", Some("bar")) shouldBe None
+    thePoint {
+      c.urlFor("foo", Some("bar")) shouldBe None
+    }
   }
 
   // ── Tomatometer score scrape ───────────────────────────────────────────────
@@ -293,12 +358,16 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
   // Before the scorecard parser this returned None (no JSON-LD); now it's 94.
   "parseScore" should "extract the Tomatometer percentage from the media-scorecard-json criticsScore (no JSON-LD)" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
-    c.parseScore(FixtureFile.resource(MovieScorecardFixture)) shouldBe Some(94)
+    thePoint {
+      c.parseScore(FixtureFile.resource(MovieScorecardFixture)) shouldBe Some(94)
+    }
   }
 
   it should "extract the Tomatometer percentage from the JSON-LD aggregateRating block (fallback for pages that still carry it)" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
-    c.parseScore(FixtureFile.resource(MovieTheDarkKnightFixture)) shouldBe Some(94)
+    thePoint {
+      c.parseScore(FixtureFile.resource(MovieTheDarkKnightFixture)) shouldBe Some(94)
+    }
   }
 
   // The zeroed-scorecard shape RT serves for films with no rated critics:
@@ -307,12 +376,16 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val c = new RottenTomatoesClient(stub(Set.empty))
     val noScore =
       """<script id="media-scorecard-json" type="application/json">{"criticsScore":{"likedCount":0,"ratingCount":0,"title":"Tomatometer"}}</script>"""
-    c.parseScore(noScore) shouldBe None
+    thePoint {
+      c.parseScore(noScore) shouldBe None
+    }
   }
 
   it should "return None when the page has no aggregateRating ld+json" in {
     val c = new RottenTomatoesClient(stub(Set.empty))
-    c.parseScore("<html><body>no rating here</body></html>") shouldBe None
+    thePoint {
+      c.parseScore("<html><body>no rating here</body></html>") shouldBe None
+    }
   }
 
   it should "return None when ratingValue is non-numeric or out of [0, 100]" in {
@@ -322,7 +395,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     c.parseScore(bogus) shouldBe None
     val outOfRange =
       """<script type="application/ld+json">{"@type":"Movie","aggregateRating":{"@type":"AggregateRating","ratingValue":"150"}}</script>"""
-    c.parseScore(outOfRange) shouldBe None
+    thePoint {
+      c.parseScore(outOfRange) shouldBe None
+    }
   }
 
   "scoreFor" should "fetch the URL and return the parsed Tomatometer percentage" in {
@@ -330,26 +405,34 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url =>
         if (url == "https://www.rottentomatoes.com/m/the_dark_knight") fixture
         else throw new RuntimeException(s"unexpected URL: $url")))
-    c.scoreFor("https://www.rottentomatoes.com/m/the_dark_knight") shouldBe Some(94)
+    thePoint {
+      c.scoreFor("https://www.rottentomatoes.com/m/the_dark_knight") shouldBe Some(94)
+    }
   }
 
   it should "return None when the page is gone, and THROW when the read failed" in {
-    new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url => UpstreamNotFound(url))).scoreFor("https://www.rottentomatoes.com/m/whatever") shouldBe None
-    // Was Try(http.get(url)).toOption: a 503 read as "no Tomatometer".
-    a[tools.HttpStatusException] should be thrownBy new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(503, "GET", url, None))).scoreFor("https://www.rottentomatoes.com/m/whatever")
+    thePoint {
+      new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url => UpstreamNotFound(url))).scoreFor("https://www.rottentomatoes.com/m/whatever") shouldBe None
+      // Was Try(http.get(url)).toOption: a 503 read as "no Tomatometer".
+      a[tools.HttpStatusException] should be thrownBy new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(503, "GET", url, None))).scoreFor("https://www.rottentomatoes.com/m/whatever")
+    }
   }
 
   it should "throw, not answer None, when the read fails — a blocked RT is no verdict on the score" in {
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(503, "GET", url, None)))
-    a [tools.HttpStatusException] should be thrownBy c.scoreFor("https://www.rottentomatoes.com/m/whatever")
-    a [tools.HttpStatusException] should be thrownBy c.pageFor("https://www.rottentomatoes.com/m/whatever")
+    thePoint {
+      a [tools.HttpStatusException] should be thrownBy c.scoreFor("https://www.rottentomatoes.com/m/whatever")
+      a [tools.HttpStatusException] should be thrownBy c.pageFor("https://www.rottentomatoes.com/m/whatever")
+    }
   }
 
   it should "refuse to fetch a non-canonical URL (search URLs must never round-trip through scoreFor)" in {
     // scoreFor is meant for /m/<slug> pages only. If a caller hands it a
     // /search?... URL we should bail with None rather than try to parse it.
     val c = new RottenTomatoesClient(stub(Set.empty))
-    c.scoreFor("https://www.rottentomatoes.com/search?search=foo") shouldBe None
+    thePoint {
+      c.scoreFor("https://www.rottentomatoes.com/search?search=foo") shouldBe None
+    }
   }
 
   // ── Request economy ────────────────────────────────────────────────────────
@@ -369,15 +452,19 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     new RottenTomatoesClient(fetch).urlFor("The Sting", Some("Sting"), Some(1973))
 
     val probes = fetch.gets.filter(_.contains("/m/")).toList
-    probes.distinct shouldBe probes
-    probes should contain ("https://www.rottentomatoes.com/m/sting")
+    thePoint {
+      probes.distinct shouldBe probes
+      probes should contain ("https://www.rottentomatoes.com/m/sting")
+    }
   }
 
   "urlForAny" should "walk each title's ladder in turn, fetching no URL twice" in {
     val fetch = recording(notFound)
     new RottenTomatoesClient(fetch).urlForAny(Seq("The Sting", "Sting", "The Sting"), Some("Sting"), Some(1973))
 
-    fetch.gets.distinct shouldBe fetch.gets
+    thePoint {
+      fetch.gets.distinct shouldBe fetch.gets
+    }
   }
 
   it should "return the first title that resolves and stop there" in {
@@ -386,9 +473,11 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
       else UpstreamNotFound(url))
     val c = new RottenTomatoesClient(fetch)
 
-    c.urlForAny(Seq("Poczatek", "Inception", "Never Reached")) shouldBe
-      Some("https://www.rottentomatoes.com/m/inception")
-    fetch.gets.exists(_.contains("never_reached")) shouldBe false
+    thePoint {
+      c.urlForAny(Seq("Poczatek", "Inception", "Never Reached")) shouldBe
+        Some("https://www.rottentomatoes.com/m/inception")
+      fetch.gets.exists(_.contains("never_reached")) shouldBe false
+    }
   }
 
   it should "not take a lone Restored hit dated as the ORIGINAL film" in {
@@ -401,7 +490,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
 
     // An UNDATED re-issue still passes — that is what this arm is for.
     val undated = Seq(RottenTomatoesClient.SearchHit("lalka_rr", "Lalka - Re-Release", None, None))
-    c.pickBestSearchHit(undated, "Lalka", Some(2026)).map(_.slug) shouldBe Some("lalka_rr")
+    thePoint {
+      c.pickBestSearchHit(undated, "Lalka", Some(2026)).map(_.slug) shouldBe Some("lalka_rr")
+    }
   }
 
   it should "not let a Restored hit rescue an exact title that failed the year" in {
@@ -413,7 +504,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val hits = Seq(
       RottenTomatoesClient.SearchHit("lalka_1969", "Lalka", Some(1968), None),
       RottenTomatoesClient.SearchHit("lalka_restored", "Lalka - Restored", Some(2026), None))
-    c.pickBestSearchHit(hits, "Lalka", Some(2026)) shouldBe None
+    thePoint {
+      c.pickBestSearchHit(hits, "Lalka", Some(2026)) shouldBe None
+    }
   }
 
   it should "refuse rather than fall through to a modifier when the exact title fails the year" in {
@@ -426,7 +519,9 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val hits = Seq(
       RottenTomatoesClient.SearchHit("lalka", "Lalka", None, None),
       RottenTomatoesClient.SearchHit("lalka_1969", "Lalka: Restored", Some(1968), None))
-    c.pickBestSearchHit(hits, "Lalka", Some(2026)) shouldBe None
+    thePoint {
+      c.pickBestSearchHit(hits, "Lalka", Some(2026)) shouldBe None
+    }
   }
 
   // ── Concurrent slug-variant probing ───────────────────────────────────────
@@ -441,8 +536,10 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val http = new RendezvousHttpFetch()
     val c = new RottenTomatoesClient(http)
     // "The North" + year has 4 candidate slugs (year-suffixed/bare x primary/de-articled); probed one at a time, no two requests would ever be in flight together.
-    c.canonicalUrl("The North", Some(2026)) shouldBe None
-    http.peakInFlight should be >= 2
+    thePoint {
+      c.canonicalUrl("The North", Some(2026)) shouldBe None
+      http.peakInFlight should be >= 2
+    }
   }
 
   // The RT twin of MetacriticClientSpec's "Odyssey" regression: the correct
@@ -462,8 +559,10 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
         else if (url.endsWith("/m/the_north"))
           try """<html><body><script>{"mediaType":"movie"}</script></body></html>""" finally undatedAnswered.countDown()
         else UpstreamNotFound(url)))
-    c.canonicalUrl("The North", Some(2026)) shouldBe
-      Some("https://www.rottentomatoes.com/m/the_north_2026")
+    thePoint {
+      c.canonicalUrl("The North", Some(2026)) shouldBe
+        Some("https://www.rottentomatoes.com/m/the_north_2026")
+    }
   }
 
   "pageFor" should "read the film's record off its page: name, origin year, director, details-list runtime and cast" in {
@@ -472,21 +571,27 @@ class RottenTomatoesClientSpec extends AnyFlatSpec with Matchers {
     val page = FixtureFile.resource("fixtures/rottentomatoes/movie_dune_2021_runtime_beside_trailer.html")
     val c = new RottenTomatoesClient(new ScriptedByUrlHttpFetch(_ => page))
     val read = c.pageFor(RottenTomatoesClient.movieUrl("dune_2021")).get
-    (read.title, read.year, read.runtime, read.directors) shouldBe ((Some("Dune"), Some(2021), Some(155), Set("Denis Villeneuve")))
-    read.cast should contain ("Timothée Chalamet")
+    thePoint {
+      (read.title, read.year, read.runtime, read.directors) shouldBe ((Some("Dune"), Some(2021), Some(155), Set("Denis Villeneuve")))
+      read.cast should contain ("Timothée Chalamet")
+    }
   }
 
   "parseRuntime" should "read hours and minutes, minutes alone, and nothing when the details list has no runtime" in {
     def details(value: String) = s"""<rt-text class="key" size="0.875" data-qa="item-label">Runtime</rt-text>\n</dt>\n<dd data-qa="item-value-group">\n<rt-text data-qa="item-value">$value</rt-text>"""
-    RottenTomatoesClient.parseRuntime(details("1h 27m")) shouldBe Some(87)
-    RottenTomatoesClient.parseRuntime(details("58m")) shouldBe Some(58)
-    RottenTomatoesClient.parseRuntime(details("2h")) shouldBe Some(120)
-    RottenTomatoesClient.parseRuntime("""<rt-text slot="iconic-video-runtime" size="0.75">2:29</rt-text>""") shouldBe None
+    thePoint {
+      RottenTomatoesClient.parseRuntime(details("1h 27m")) shouldBe Some(87)
+      RottenTomatoesClient.parseRuntime(details("58m")) shouldBe Some(58)
+      RottenTomatoesClient.parseRuntime(details("2h")) shouldBe Some(120)
+      RottenTomatoesClient.parseRuntime("""<rt-text slot="iconic-video-runtime" size="0.75">2:29</rt-text>""") shouldBe None
+    }
   }
 
   "ownName" should "drop only the year RT appends to a namesake's name" in {
-    RottenTomatoesClient.ownName("Dune (2021)") shouldBe "Dune"
-    RottenTomatoesClient.ownName("Dune") shouldBe "Dune"
-    RottenTomatoesClient.ownName("1984 (1956)") shouldBe "1984"
+    thePoint {
+      RottenTomatoesClient.ownName("Dune (2021)") shouldBe "Dune"
+      RottenTomatoesClient.ownName("Dune") shouldBe "Dune"
+      RottenTomatoesClient.ownName("1984 (1956)") shouldBe "1984"
+    }
   }
 }

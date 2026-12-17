@@ -10,6 +10,7 @@ import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.SpecClock.given
+import tools.ThePoint.thePoint
 
 class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
@@ -31,8 +32,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val record   = mkEnrichment("tt1").copy(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Drzewo Magii"))))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Drzewo Magii", Some(2024), record)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
 
-    cache.get(cache.keyOf("Drzewo Magii", Some(2024))) shouldBe Some(record)
-    cache.snapshot().map(r => (r.title, r.year)) shouldBe Seq(("Drzewo Magii", Some(2024)))
+    thePoint {
+      cache.get(cache.keyOf("Drzewo Magii", Some(2024))) shouldBe Some(record)
+      cache.snapshot().map(r => (r.title, r.year)) shouldBe Seq(("Drzewo Magii", Some(2024)))
+    }
   }
 
   // Change-stream DELETE handling: a removed source row (an
@@ -53,7 +56,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val barKey = cache.keyOf("Bar", Some(2024))
     ProjectedRows.write(cache, barKey, mkEnrichment("tt-bar"))
     cache.mirroring.applyDelete(FilmId("does-not-exist|1900"))
-    cache.get(barKey) should not be empty
+    thePoint {
+      cache.get(barKey) should not be empty
+    }
   }
 
   // Redundancy signal for retiring the backstop rehydrate (step 3a): the rehydrate
@@ -69,8 +74,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     repo.delete("Foo", Some(2024))
     repo.upsert("Bar", Some(2024), mkEnrichment("tt-bar"))
     cache.rehydrate()
-    m.changed shouldBe 1 // Bar — a missed upsert
-    m.deleted shouldBe 1 // Foo — a missed delete
+    thePoint {
+      m.changed shouldBe 1 // Bar — a missed upsert
+      m.deleted shouldBe 1 // Foo — a missed delete
+    }
   }
 
   private class RecordingCacheMetrics extends CacheSyncMetrics {
@@ -91,13 +98,15 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     // Pre-fix it still issued an updateOne (bumping only `updatedAt`), each one
     // an oplog entry + a change-stream `updateLookup` full-document read — the
     // dominant load on the shared-CPU Mongo. It must now be a true no-op.
-    cache.putIfPresent(key, (r: MovieRecord) => r) shouldBe true // row present → still reports success
-    repository.upserts.size shouldBe writesAfterPut                    // ...but NO new write fired
+    thePoint {
+      cache.putIfPresent(key, (r: MovieRecord) => r) shouldBe true // row present → still reports success
+      repository.upserts.size shouldBe writesAfterPut                    // ...but NO new write fired
 
-    // A genuine change still writes through.
-    cache.putIfPresent(key, _.copy(imdbRating = Some(9.4))) shouldBe true
-    repository.upserts.size shouldBe writesAfterPut + 1
-    cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.4)
+      // A genuine change still writes through.
+      cache.putIfPresent(key, _.copy(imdbRating = Some(9.4))) shouldBe true
+      repository.upserts.size shouldBe writesAfterPut + 1
+      cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.4)
+    }
   }
 
   // A rating write hands back every slot of the row as it holds them; compared and diffed whole, a rating write of a US
@@ -121,9 +130,11 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     cache.putIfPresent(key, r => r.copy(data = r.data - venues.last)) shouldBe true
     repository.handed.toSeq shouldBe Seq((0, 0), (1, 1), (1, 0))
     val stored = repository.findAll().find(_.id == cache.idOf(key).get).get.record
-    stored.imdbRating shouldBe Some(7.5)
-    stored.data.size shouldBe 499
-    stored.data(venues.head).title shouldBe Some("Wide Release 3D")
+    thePoint {
+      stored.imdbRating shouldBe Some(7.5)
+      stored.data.size shouldBe 499
+      stored.data(venues.head).title shouldBe Some("Wide Release 3D")
+    }
   }
 
   // rehydrate(): reload from repository. Boot-time hydration goes through the same
@@ -144,8 +155,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
       ("Zaplątani", Some(2010), MovieRecord(tmdbId = Some(TmdbId(38757)), data = zaplSlots))  // → _id zaplatani|2010
     ), normalizer = titleNormalizer)
     val cache = HydratedMovieCache.over(repository)
-    cache.entries.map(_._1.normalized).toSet shouldBe Set("tangled", "zaplatani")     // keyed by the stored keys
-    cache.entries.map(_._1.cleanTitle).toSet shouldBe Set("Zaplątani")               // labelled by the display title
+    thePoint {
+      cache.entries.map(_._1.normalized).toSet shouldBe Set("tangled", "zaplatani")     // keyed by the stored keys
+      cache.entries.map(_._1.cleanTitle).toSet shouldBe Set("Zaplątani")               // labelled by the display title
+    }
   }
 
   it should "drop in-memory rows that aren't in the repository" in {
@@ -169,9 +182,11 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
     val n = cache.rehydrate()
 
-    n shouldBe 1
-    cache.get(cache.keyOf("Ghost",  Some(2024))) shouldBe None
-    cache.get(cache.keyOf("Keeper", Some(2024))) shouldBe defined
+    thePoint {
+      n shouldBe 1
+      cache.get(cache.keyOf("Ghost",  Some(2024))) shouldBe None
+      cache.get(cache.keyOf("Keeper", Some(2024))) shouldBe defined
+    }
   }
 
   it should "leave the cache intact when findAll() returns empty (treats as transient Mongo failure)" in {
@@ -187,10 +202,12 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     // so the next rehydrate's findAll returns empty.
     repository.delete("Ghost", Some(2024))
 
-    cache.rehydrate() shouldBe 0
-    // Cache row survives; the user keeps seeing films through the next
-    // (presumably successful) tick.
-    cache.get(cache.keyOf("Ghost", Some(2024))) shouldBe defined
+    thePoint {
+      cache.rehydrate() shouldBe 0
+      // Cache row survives; the user keeps seeing films through the next
+      // (presumably successful) tick.
+      cache.get(cache.keyOf("Ghost", Some(2024))) shouldBe defined
+    }
   }
 
   it should "not evict a film an INCOMPLETE corpus read left out" in {
@@ -212,8 +229,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
     cache.rehydrate()
 
-    cache.get(cache.keyOf("Ghost", Some(2024))) shouldBe defined
-    cache.get(cache.keyOf("Keeper", Some(2024))) shouldBe defined
+    thePoint {
+      cache.get(cache.keyOf("Ghost", Some(2024))) shouldBe defined
+      cache.get(cache.keyOf("Keeper", Some(2024))) shouldBe defined
+    }
   }
 
   it should "make repository-side edits visible" in {
@@ -224,8 +243,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     // Edit Mongo out-of-band: replace the rating.
     repository.upsert("X", Some(2024), mkEnrichment("tt1", rating = Some(9.5)))
 
-    cache.rehydrate() shouldBe 1
-    cache.get(cache.keyOf("X", Some(2024))).flatMap(_.imdbRating) shouldBe Some(9.5)
+    thePoint {
+      cache.rehydrate() shouldBe 1
+      cache.get(cache.keyOf("X", Some(2024))).flatMap(_.imdbRating) shouldBe Some(9.5)
+    }
   }
 
   // ── incremental change-stream sync (start()) ───────────────────────────────
@@ -325,7 +346,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val (cache, key) = erupcjaRatedSevenOver(repository)
     repository.afterRead.set(() => { cache.putIfPresent(key, _.copy(imdbRating = Some(9.5))); () })
     cache.rehydrate()
-    cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
+    thePoint {
+      cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
+    }
   }
 
   it should "not evict a row created after its snapshot was read" in {
@@ -336,7 +359,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     ProjectedRows.write(cache, old, mkEnrichment("tt1"))
     repository.afterRead.set(() => { ProjectedRows.write(cache, newcomer, mkEnrichment("tt2")); () })
     cache.rehydrate()
-    cache.get(newcomer) shouldBe defined
+    thePoint {
+      cache.get(newcomer) shouldBe defined
+    }
   }
 
   it should "still apply a snapshot row no local write overtook, and evict a row Mongo no longer holds" in {
@@ -349,8 +374,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     repository.upsert(kept.cleanTitle, kept.year, mkEnrichment("tt1", rating = Some(9.5))) // another writer
     repository.delete(gone.cleanTitle, gone.year)
     cache.rehydrate()
-    cache.get(kept).flatMap(_.imdbRating) shouldBe Some(9.5)
-    cache.get(gone) shouldBe None
+    thePoint {
+      cache.get(kept).flatMap(_.imdbRating) shouldBe Some(9.5)
+      cache.get(gone) shouldBe None
+    }
   }
 
   it should "stop applying changes once the watch is closed by stop()" in {
@@ -359,7 +386,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     cache.start()
     cache.stop()    // closes the watch handle
     repository.upsert(key.cleanTitle, key.year, mkEnrichment("tt1", rating = Some(9.5)))
-    cache.get(key).flatMap(_.imdbRating) shouldBe Some(7.0)  // change not applied — watch is closed
+    thePoint {
+      cache.get(key).flatMap(_.imdbRating) shouldBe Some(7.0)  // change not applied — watch is closed
+    }
   }
 
   "InMemoryMovieRepository.watchUpserts" should "notify the watcher on every write until the handle is closed" in {
@@ -375,7 +404,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     // with no title slot collapses to its sanitized _id prefix ("a"), which
     // `displayTitle` then re-cases to "A". What this pins is that the watcher
     // fires on each write until closed; title is incidental.
-    seen.toList shouldBe List(("A", Some(2024), None), ("A", Some(2024), Some(8.0)))
+    thePoint {
+      seen.toList shouldBe List(("A", Some(2024), None), ("A", Some(2024), Some(8.0)))
+    }
   }
 
   it should "fan out every write to ALL registered watchers, not just the last (prod attaches cache + projector)" in {
@@ -384,8 +415,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     repository.watchUpserts(r => a += r.title)
     repository.watchUpserts(r => b += r.title)  // must NOT clobber the first watcher
     repository.upsert("A", Some(2024), mkEnrichment("tt-a"))
-    a.toList shouldBe List("A")
-    b.toList shouldBe List("A")
+    thePoint {
+      a.toList shouldBe List("A")
+      b.toList shouldBe List("A")
+    }
   }
 
   "InMemoryMovieRepository.updateIfPresent" should "skip the write and the change notification when nothing changed (empty patch)" in {
@@ -394,9 +427,11 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     repository.watchUpserts(r => seen += r.title)
     repository.upserts.clear()
     val unchanged = mkEnrichment("tt-a")
-    repository.updateIfPresent("A", Some(2024), unchanged, unchanged) shouldBe true  // present, already up to date
-    repository.upserts shouldBe empty   // no pure-updatedAt no-op write
-    seen shouldBe empty                 // and no change-stream event
+    thePoint {
+      repository.updateIfPresent("A", Some(2024), unchanged, unchanged) shouldBe true  // present, already up to date
+      repository.upserts shouldBe empty   // no pure-updatedAt no-op write
+      seen shouldBe empty                 // and no change-stream event
+    }
   }
 
   "InMemoryMovieRepository.findAll" should "re-derive title/year from the _id + record like Mongo, not return them verbatim" in {
@@ -409,7 +444,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     repository.upsert("Child of Dust", Some(2025),
       MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Dziecko z pyłu")))))
-    repository.findAll().map(r => (r.title, r.year)) shouldBe Seq(("Dziecko z pyłu", Some(2025)))
+    thePoint {
+      repository.findAll().map(r => (r.title, r.year)) shouldBe Seq(("Dziecko z pyłu", Some(2025)))
+    }
   }
 
   it should "treat case + diacritics + whitespace differences as the same key" in {
@@ -417,10 +454,12 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     ProjectedRows.write(cache, cache.keyOf("Drzewo Magii", Some(2024)), mkEnrichment("tt9"))
 
     val expected = mkEnrichment("tt9")
-    cache.get(cache.keyOf("drzewo magii",   Some(2024))) shouldBe Some(expected)
-    cache.get(cache.keyOf("DRZEWO   MAGII", Some(2024))) shouldBe Some(expected)
-    // Different year is a different row.
-    cache.get(cache.keyOf("Drzewo Magii",   Some(2025))) shouldBe None
+    thePoint {
+      cache.get(cache.keyOf("drzewo magii",   Some(2024))) shouldBe Some(expected)
+      cache.get(cache.keyOf("DRZEWO   MAGII", Some(2024))) shouldBe Some(expected)
+      // Different year is a different row.
+      cache.get(cache.keyOf("Drzewo Magii",   Some(2025))) shouldBe None
+    }
   }
 
   // The merge key is derived from the title's OWN form — the same input the
@@ -433,8 +472,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
   // just not for identity.
   it should "key a decoration edition separately from the base film (no searchTitle in the merge key)" in {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    cache.keyOf("Top Gun / 40th Anniversary", Some(2025)) should not be cache.keyOf("Top Gun",  Some(2025))
-    cache.keyOf("Avatar - wersja polska",     Some(2025)) should not be cache.keyOf("Avatar",   Some(2025))
+    thePoint {
+      cache.keyOf("Top Gun / 40th Anniversary", Some(2025)) should not be cache.keyOf("Top Gun",  Some(2025))
+      cache.keyOf("Avatar - wersja polska",     Some(2025)) should not be cache.keyOf("Avatar",   Some(2025))
+    }
   }
 
   // ...but the GLOBAL canonical folds stay IN the key: Arabic↔Roman numerals
@@ -442,8 +483,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
   // cinemas keeps one identity. (`sanitize` applies `normalize` + `canonical`.)
   it should "still collapse global canonical folds (Roman numerals, & → i) into one key" in {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    cache.keyOf("Mortal Kombat 2", Some(2026)) shouldBe cache.keyOf("Mortal Kombat II", Some(2026))
-    cache.keyOf("Pizza & Pasta",   Some(2026)) shouldBe cache.keyOf("Pizza i Pasta",    Some(2026))
+    thePoint {
+      cache.keyOf("Mortal Kombat 2", Some(2026)) shouldBe cache.keyOf("Mortal Kombat II", Some(2026))
+      cache.keyOf("Pizza & Pasta",   Some(2026)) shouldBe cache.keyOf("Pizza i Pasta",    Some(2026))
+    }
   }
 
   "put" should "write through to the repository (cache + Mongo stay in lockstep)" in {
@@ -451,7 +494,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     ProjectedRows.write(cache, cache.keyOf("X", Some(2024)), mkEnrichment("tt1"))
 
-    repository.upserts.toList shouldBe List(("X", Some(2024), mkEnrichment("tt1")))
+    thePoint {
+      repository.upserts.toList shouldBe List(("X", Some(2024), mkEnrichment("tt1")))
+    }
   }
 
   "put" should "squash zero ratings to None on the way into the cache" in {
@@ -475,10 +520,12 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
     // Same guarantee on the write-through path: Mongo never sees the zero.
     val (_, _, persisted) = repository.upserts.last
-    persisted.imdbRating     shouldBe None
-    persisted.metascore      shouldBe None
-    persisted.filmwebRating  shouldBe None
-    persisted.rottenTomatoes shouldBe None
+    thePoint {
+      persisted.imdbRating     shouldBe None
+      persisted.metascore      shouldBe None
+      persisted.filmwebRating  shouldBe None
+      persisted.rottenTomatoes shouldBe None
+    }
   }
 
   "putIfPresent" should "squash zero ratings produced by the updater to None" in {
@@ -492,8 +539,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     cache.putIfPresent(key, _.copy(imdbRating = Some(0.0), metascore = Some(0)))
 
     val row = cache.get(key).get
-    row.imdbRating shouldBe None
-    row.metascore  shouldBe None
+    thePoint {
+      row.imdbRating shouldBe None
+      row.metascore  shouldBe None
+    }
   }
 
   "invalidate" should "remove from both positive cache and repository" in {
@@ -505,8 +554,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
     cache.invalidate(key)
 
-    cache.get(key) shouldBe None
-    repository.deletes.toList shouldBe List(("X", Some(2024)))
+    thePoint {
+      cache.get(key) shouldBe None
+      repository.deletes.toList shouldBe List(("X", Some(2024)))
+    }
   }
 
   "the cache's direct store reads" should "run under the year their caller read, never one read off the cache's own clock" in {
@@ -524,8 +575,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     cache.invalidate(key)(using unit)
     cache.invalidateIf(key)(_ => true)(using unit)
 
-    seen.toList should not be empty
-    seen.distinct shouldBe List(2100)
+    thePoint {
+      seen.toList should not be empty
+      seen.distinct shouldBe List(2100)
+    }
   }
 
   "the retrigger after a write" should "run under the year its caller read, never one read off the cache's own clock" in {
@@ -536,7 +589,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
     val readsBefore = yearly.readCount
     cache.retriggerAfterEnrichment(key, mkEnrichment("tt1"), mkEnrichment("tt2"), key, java.time.Instant.EPOCH)(using unit)
-    yearly.readCount shouldBe readsBefore
+    thePoint {
+      yearly.readCount shouldBe readsBefore
+    }
   }
 
   // ── putIfPresent: no-resurrection writes ───────────────────────────────────
@@ -548,8 +603,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
     val landed = cache.putIfPresent(cache.keyOf("Existing", Some(2024)), _.copy(imdbRating = Some(8.5)))
 
-    landed shouldBe true
-    cache.get(cache.keyOf("Existing", Some(2024))).flatMap(_.imdbRating) shouldBe Some(8.5)
+    thePoint {
+      landed shouldBe true
+      cache.get(cache.keyOf("Existing", Some(2024))).flatMap(_.imdbRating) shouldBe Some(8.5)
+    }
   }
 
   it should "be a no-op and return false when the row was deleted" in {
@@ -562,9 +619,11 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
     val landed = cache.putIfPresent(key, _.copy(imdbRating = Some(8.5)))
 
-    landed shouldBe false
-    cache.get(key) shouldBe None
-    repository.upserts shouldBe empty
+    thePoint {
+      landed shouldBe false
+      cache.get(key) shouldBe None
+      repository.upserts shouldBe empty
+    }
   }
 
   it should "operate on the current cached value, not a stale snapshot" in {
@@ -581,8 +640,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     cache.putIfPresent(key, current => current.copy(imdbRating = Some(8.5)))
 
     val row = cache.get(key).get
-    row.imdbRating shouldBe Some(8.5)   // our update landed
-    row.metascore  shouldBe Some(70)    // concurrent update preserved
+    thePoint {
+      row.imdbRating shouldBe Some(8.5)   // our update landed
+      row.metascore  shouldBe Some(70)    // concurrent update preserved
+    }
   }
 
   // The audit-clobber regression: a separate process (FilmwebUrlAudit) writes
@@ -616,8 +677,10 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     // Mongo's audit-applied filmwebUrl=None MUST stay None — the cache
     // write only $set the field that changed (`filmwebRating`).
     val mongoRow = repository.findAll().head.record  // the only row (its title-less record re-derives to "audit race")
-    mongoRow.filmwebUrl    shouldBe None
-    mongoRow.filmwebRating shouldBe Some(7.5)
+    thePoint {
+      mongoRow.filmwebUrl    shouldBe None
+      mongoRow.filmwebRating shouldBe Some(7.5)
+    }
   }
 
   "snapshot" should "return rows sorted by title (case-insensitive)" in {
@@ -626,7 +689,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     ProjectedRows.write(cache, cache.keyOf("alpha", None),   mkEnrichment("tt1"))
     ProjectedRows.write(cache, cache.keyOf("Beta", None),    mkEnrichment("tt2"))
 
-    cache.snapshot().map(_.title) shouldBe Seq("alpha", "Beta", "Zorro")
+    thePoint {
+      cache.snapshot().map(_.title) shouldBe Seq("alpha", "Beta", "Zorro")
+    }
   }
 
   "lastModified" should "be stamped from the injected clock, not the wall clock" in {
@@ -634,14 +699,18 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val before = cache.lastModified
     before.truncatedTo(java.time.temporal.ChronoUnit.SECONDS) shouldBe _root_.tools.SpecClock.Pinned.instant()
     ProjectedRows.write(cache, cache.keyOf("X", Some(2024)), mkEnrichment("tt1"))
-    cache.lastModified shouldBe before.plusNanos(1)  // the clock did not move: the stamp still did
+    thePoint {
+      cache.lastModified shouldBe before.plusNanos(1)  // the clock did not move: the stamp still did
+    }
   }
 
   it should "advance on put" in {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val before = cache.lastModified
     ProjectedRows.write(cache, cache.keyOf("X", Some(2024)), mkEnrichment("tt1"))
-    cache.lastModified.isAfter(before) shouldBe true
+    thePoint {
+      cache.lastModified.isAfter(before) shouldBe true
+    }
   }
 
   it should "advance on putIfPresent" in {
@@ -650,7 +719,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     ProjectedRows.write(cache, key, mkEnrichment("tt1"))
     val before = cache.lastModified
     cache.putIfPresent(key, _.copy(imdbRating = Some(9.0)))
-    cache.lastModified.isAfter(before) shouldBe true
+    thePoint {
+      cache.lastModified.isAfter(before) shouldBe true
+    }
   }
 
   it should "advance on rehydrate" in {
@@ -658,7 +729,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     val before = cache.lastModified
     cache.rehydrate()
-    cache.lastModified.isAfter(before) shouldBe true
+    thePoint {
+      cache.lastModified.isAfter(before) shouldBe true
+    }
   }
 
   it should "share one String instance for equal slot text read back from the store" in {
@@ -675,7 +748,9 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val casts = slots.flatMap(_.cast)
     withClue("cast names read back from the store: ")(casts.forall(_ eq casts.head) shouldBe true)
     val genres = slots.flatMap(_.genres)
-    withClue("genres read back from the store: ")(genres.forall(_ eq genres.head) shouldBe true)
+    thePoint {
+      withClue("genres read back from the store: ")(genres.forall(_ eq genres.head) shouldBe true)
+    }
   }
 
   // REGRESSION (behaviour preserved by the lock-free rewrite of the per-title serialisation: a single-writer chain per title
@@ -698,16 +773,18 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     ProjectedRows.write(cache, key, mkEnrichment("tt-serial", rating = Some(5.0)))
     val pool   = Executors.newFixedThreadPool(2)
     val queued = new CountDownLatch(1)
-    try {
+    tools.SpecPool.shuttingDown(pool) {
       val first  = pool.submit[Boolean](() => cache.putIfPresent(key, _.copy(imdbRating = Some(6.0))))
       repository.inside.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
       val second = pool.submit[Boolean](() => { queued.countDown(); cache.putIfPresent(key, _.copy(imdbRating = Some(7.0))) })
       queued.await(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
       repository.release.countDown()
-      first.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-      second.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-      repository.peak.get shouldBe 1
-      cache.get(key).flatMap(_.imdbRating) shouldBe Some(7.0)
-    } finally pool.shutdownNow()
+      thePoint {
+        first.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+        second.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+        repository.peak.get shouldBe 1
+        cache.get(key).flatMap(_.imdbRating) shouldBe Some(7.0)
+      }
+    }
   }
 }

@@ -8,41 +8,54 @@ import services.enrichment.MetacriticClient
 import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
 
 import services.enrichment.scraping.JsonLdAggregateRating
+import tools.ThePoint.thePoint
 
 class MetacriticClientSpec extends AnyFlatSpec with Matchers {
 
   "slugify" should "lowercase + hyphenate a plain title" in {
-    MetacriticClient.slugify("The Dark Knight") shouldBe "the-dark-knight"
+    thePoint {
+      MetacriticClient.slugify("The Dark Knight") shouldBe "the-dark-knight"
+    }
   }
 
   it should "drop apostrophes rather than splitting on them" in {
     // Metacritic's actual slug for this film is "schindlers-list", not
     // "schindler-s-list" — apostrophes are stripped, not separated.
-    MetacriticClient.slugify("Schindler's List") shouldBe "schindlers-list"
+    thePoint {
+      MetacriticClient.slugify("Schindler's List") shouldBe "schindlers-list"
+    }
   }
 
   it should "strip accents (NFD) and Polish ł" in {
-    MetacriticClient.slugify("Diabeł ubiera się u Prady 2") shouldBe "diabel-ubiera-sie-u-prady-2"
+    thePoint {
+      MetacriticClient.slugify("Diabeł ubiera się u Prady 2") shouldBe "diabel-ubiera-sie-u-prady-2"
+    }
   }
 
   it should "treat colons and other punctuation as separators" in {
-    MetacriticClient.slugify("Spider-Man: Across the Spider-Verse") shouldBe
-      "spider-man-across-the-spider-verse"
+    thePoint {
+      MetacriticClient.slugify("Spider-Man: Across the Spider-Verse") shouldBe
+        "spider-man-across-the-spider-verse"
+    }
   }
 
   it should "collapse runs of separators and trim edges (preserving !)" in {
     // Note: ! is now preserved per MC's actual slug rule. Trailing whitespace
     // and the double-! both collapse but the ! stays.
-    MetacriticClient.slugify("  Top   Gun!! ") shouldBe "top-gun!!"
+    thePoint {
+      MetacriticClient.slugify("  Top   Gun!! ") shouldBe "top-gun!!"
+    }
   }
 
   // Regression: Metacritic keeps `!` in slugs ("airplane!", "moulin-rouge!",
   // "yu-gi-oh!-the-dark-side-of-dimensions"). Stripping it produces 404s.
   it should "preserve '!' in slugs" in {
-    MetacriticClient.slugify("Yu-Gi-Oh! The Dark Side of Dimensions") shouldBe
-      "yu-gi-oh!-the-dark-side-of-dimensions"
-    MetacriticClient.slugify("Airplane!")    shouldBe "airplane!"
-    MetacriticClient.slugify("Moulin Rouge!") shouldBe "moulin-rouge!"
+    thePoint {
+      MetacriticClient.slugify("Yu-Gi-Oh! The Dark Side of Dimensions") shouldBe
+        "yu-gi-oh!-the-dark-side-of-dimensions"
+      MetacriticClient.slugify("Airplane!")    shouldBe "airplane!"
+      MetacriticClient.slugify("Moulin Rouge!") shouldBe "moulin-rouge!"
+    }
   }
 
   // Stub fetch that throws for any URL containing one of the 404 fragments, and answers every other URL with a real
@@ -54,8 +67,10 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
 
   "canonicalUrl" should "return Some when the canonical URL responds 200" in {
     val c = new MetacriticClient(stub(Set.empty))
-    c.canonicalUrl("The Dark Knight") shouldBe
-      Some("https://www.metacritic.com/movie/the-dark-knight")
+    thePoint {
+      c.canonicalUrl("The Dark Knight") shouldBe
+        Some("https://www.metacritic.com/movie/the-dark-knight")
+    }
   }
 
   // Main #2896: by 2026-11-25 Metacritic answers a slug it has no film under with 200 -- a 173 KB page titled
@@ -64,30 +79,40 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   it should "return None when the canonical URL answers 200 with a page describing no film" in {
     val softNotFound = FixtureFile.resource("/fixtures/metacritic/movie_not_found_soft_404.html")
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(_ => softNotFound))
-    c.canonicalUrl("Totally Not A Real Movie") shouldBe None
-    c.urlFor("Totally Not A Real Movie") shouldBe None
+    thePoint {
+      c.canonicalUrl("Totally Not A Real Movie") shouldBe None
+      c.urlFor("Totally Not A Real Movie") shouldBe None
+    }
   }
 
   it should "return None when the canonical URL 404s" in {
     val c = new MetacriticClient(stub(Set("/movie/")))
-    c.canonicalUrl("Foo Bar") shouldBe None
+    thePoint {
+      c.canonicalUrl("Foo Bar") shouldBe None
+    }
   }
 
   "urlFor" should "return None when canonical 404s (search URLs are never persisted)" in {
     val c = new MetacriticClient(stub(Set("/movie/")))
-    c.urlFor("Foo Bar") shouldBe None
+    thePoint {
+      c.urlFor("Foo Bar") shouldBe None
+    }
   }
 
   it should "return canonical when validated" in {
     val c = new MetacriticClient(stub(Set.empty))
-    c.urlFor("The Dark Knight") shouldBe
-      Some("https://www.metacritic.com/movie/the-dark-knight")
+    thePoint {
+      c.urlFor("The Dark Knight") shouldBe
+        Some("https://www.metacritic.com/movie/the-dark-knight")
+    }
   }
 
   it should "try the slug with 'the-' stripped when the primary 404s" in {
     val c = new MetacriticClient(stub(Set("/movie/the-dark-knight")))
-    c.urlFor("The Dark Knight") shouldBe
-      Some("https://www.metacritic.com/movie/dark-knight")
+    thePoint {
+      c.urlFor("The Dark Knight") shouldBe
+        Some("https://www.metacritic.com/movie/dark-knight")
+    }
   }
 
   // A minimal MC movie page: JSON-LD carrying a name, release date and score,
@@ -117,7 +142,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
         else if (url.endsWith("/movie/north/")) moviePage("North", 1994, 33)
         else if (url.contains("/search/")) "<html><body></body></html>"
         else UpstreamNotFound(url)))
-    c.urlFor("The North", year = Some(2026)) shouldBe None
+    thePoint {
+      c.urlFor("The North", year = Some(2026)) shouldBe None
+    }
   }
 
   it should "accept a de-articled slug whose page year matches the film's" in {
@@ -127,8 +154,10 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
         if (url.endsWith("/movie/the-north/")) UpstreamNotFound(url)
         else if (url.endsWith("/movie/north/")) moviePage("North", 1994, 33)
         else UpstreamNotFound(url)))
-    c.urlFor("The North", year = Some(1994)) shouldBe
-      Some("https://www.metacritic.com/movie/north")
+    thePoint {
+      c.urlFor("The North", year = Some(1994)) shouldBe
+        Some("https://www.metacritic.com/movie/north")
+    }
   }
 
   it should "accept the primary full-title slug when its page year drifts within tolerance (cross-region release)" in {
@@ -138,8 +167,10 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
         if (url.endsWith("/movie/picnic-at-hanging-rock/")) moviePage("Picnic at Hanging Rock", 1979, 81)
         else UpstreamNotFound(url)))
-    c.urlFor("Picnic at Hanging Rock", year = Some(1975)) shouldBe
-      Some("https://www.metacritic.com/movie/picnic-at-hanging-rock")
+    thePoint {
+      c.urlFor("Picnic at Hanging Rock", year = Some(1975)) shouldBe
+        Some("https://www.metacritic.com/movie/picnic-at-hanging-rock")
+    }
   }
 
   // Regression: "Michael" (the 2026 biopic) slugs to /movie/michael — but that
@@ -151,7 +182,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
         if (url.endsWith("/movie/michael/")) moviePage("Michael", 1996, 38)
         else if (url.contains("/search/")) "<html><body></body></html>"
         else UpstreamNotFound(url)))
-    c.urlFor("Michael", year = Some(2026)) shouldBe None
+    thePoint {
+      c.urlFor("Michael", year = Some(2026)) shouldBe None
+    }
   }
 
   it should "accept a probed page when the film year is unknown (no grounds to reject)" in {
@@ -160,7 +193,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
         if (url.endsWith("/movie/north/")) moviePage("North", 1994, 33)
         else UpstreamNotFound(url)))
-    c.urlFor("North") shouldBe Some("https://www.metacritic.com/movie/north")
+    thePoint {
+      c.urlFor("North") shouldBe Some("https://www.metacritic.com/movie/north")
+    }
   }
 
   // Regression: TMDB's `original_title` for CJK / Cyrillic films is in the
@@ -183,9 +218,11 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
         else if (url.endsWith("/movie/the-odyssey/")) undatedMoviePage("The Odyssey")
         else UpstreamNotFound(url)))
 
-    c.urlFor("The Odyssey", year = Some(2026)) shouldBe
-      Some("https://www.metacritic.com/movie/the-odyssey-2026")
-    c.resolve("The Odyssey", year = Some(2026)).flatMap(_.metascore) shouldBe Some(89)
+    thePoint {
+      c.urlFor("The Odyssey", year = Some(2026)) shouldBe
+        Some("https://www.metacritic.com/movie/the-odyssey-2026")
+      c.resolve("The Odyssey", year = Some(2026)).flatMap(_.metascore) shouldBe Some(89)
+    }
   }
 
   it should "fall back to the bare slug when no year-suffixed page exists" in {
@@ -193,15 +230,19 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
         if (url.endsWith("/movie/the-dark-knight-2008/")) UpstreamNotFound(url)
         else if (url.endsWith("/movie/the-dark-knight/")) moviePage("The Dark Knight", 2008, 84)
         else UpstreamNotFound(url)))
-    c.urlFor("The Dark Knight", year = Some(2008)) shouldBe
-      Some("https://www.metacritic.com/movie/the-dark-knight")
+    thePoint {
+      c.urlFor("The Dark Knight", year = Some(2008)) shouldBe
+        Some("https://www.metacritic.com/movie/the-dark-knight")
+    }
   }
 
   "candidateSlugs with a year" should "put each year-suffixed variant ahead of its bare form" in {
     val c = new MetacriticClient(stub(Set.empty))
-    c.candidateSlugs("The Odyssey", Some(2026)) shouldBe
-      Seq("the-odyssey-2026", "the-odyssey", "odyssey-2026", "odyssey")
-    c.candidateSlugs("The Odyssey") shouldBe Seq("the-odyssey", "odyssey")
+    thePoint {
+      c.candidateSlugs("The Odyssey", Some(2026)) shouldBe
+        Seq("the-odyssey-2026", "the-odyssey", "odyssey-2026", "odyssey")
+      c.candidateSlugs("The Odyssey") shouldBe Seq("the-odyssey", "odyssey")
+    }
   }
 
   // Regression, from prod (2026-07-19): Welles' "The Trial" (1962) was stored as
@@ -214,54 +255,70 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
         if (url.contains("/movie/")) UpstreamNotFound(url)
         else searchPage(Seq(("the-trial-el-juicio", "The Trial", 2023)))))
-    c.urlFor("The Trial", year = Some(1962)) shouldBe None
+    thePoint {
+      c.urlFor("The Trial", year = Some(1962)) shouldBe None
+    }
   }
 
   it should "still accept an exact-title hit inside tolerance" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
         if (url.contains("/movie/")) UpstreamNotFound(url)
         else searchPage(Seq(("the-trial", "The Trial", 1963)))))
-    c.urlFor("The Trial", year = Some(1962)) shouldBe
-      Some("https://www.metacritic.com/movie/the-trial")
+    thePoint {
+      c.urlFor("The Trial", year = Some(1962)) shouldBe
+        Some("https://www.metacritic.com/movie/the-trial")
+    }
   }
 
   it should "keep an undated hit — an unknown year is not grounds to reject" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
         if (url.contains("/movie/")) UpstreamNotFound(url)
         else searchPage(Seq(("some-film", "Some Film", 0)))))
-    c.urlFor("Some Film", year = Some(2026)) shouldBe
-      Some("https://www.metacritic.com/movie/some-film")
+    thePoint {
+      c.urlFor("Some Film", year = Some(2026)) shouldBe
+        Some("https://www.metacritic.com/movie/some-film")
+    }
   }
 
   it should "prefer the closest year among several compatible hits" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
         if (url.contains("/movie/")) UpstreamNotFound(url)
         else searchPage(Seq(("far", "Twins", 2035), ("near", "Twins", 2027)))))
-    c.urlFor("Twins", year = Some(2026)) shouldBe
-      Some("https://www.metacritic.com/movie/near")
+    thePoint {
+      c.urlFor("Twins", year = Some(2026)) shouldBe
+        Some("https://www.metacritic.com/movie/near")
+    }
   }
 
   "candidateSlugs" should "return empty when the title slugs to an empty string (CJK / Cyrillic only)" in {
     val c = new MetacriticClient(stub(Set.empty))
-    c.candidateSlugs("")               shouldBe empty
-    c.candidateSlugs("大紅燈籠高高掛") shouldBe empty
-    c.candidateSlugs("遊☆戯☆王")     shouldBe empty
+    thePoint {
+      c.candidateSlugs("")               shouldBe empty
+      c.candidateSlugs("大紅燈籠高高掛") shouldBe empty
+      c.candidateSlugs("遊☆戯☆王")     shouldBe empty
+    }
   }
 
   it should "return the primary slug plus de-articled variant when an article is present" in {
     val c = new MetacriticClient(stub(Set.empty))
-    c.candidateSlugs("The Sting") shouldBe Seq("the-sting", "sting")
+    thePoint {
+      c.candidateSlugs("The Sting") shouldBe Seq("the-sting", "sting")
+    }
   }
 
   it should "return just the primary slug when no article is present" in {
     val c = new MetacriticClient(stub(Set.empty))
-    c.candidateSlugs("Inception") shouldBe Seq("inception")
+    thePoint {
+      c.candidateSlugs("Inception") shouldBe Seq("inception")
+    }
   }
 
   // Regression: same bug surfaced via canonicalUrl rather than candidateSlugs.
   "canonicalUrl" should "return None when the title slugs to empty (bogus /movie/ probe protection)" in {
     val c = new MetacriticClient(stub(Set.empty))
-    c.canonicalUrl("大紅燈籠高高掛") shouldBe None
+    thePoint {
+      c.canonicalUrl("大紅燈籠高高掛") shouldBe None
+    }
   }
 
   // New: cleanTitle fallback. TMDB's `original_title` is the production-
@@ -272,14 +329,18 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     // de-articled variant isn't tried); the fallback Polish-aware title
     // resolves to the canonical page.
     val c = new MetacriticClient(stub(Set("/movie/foreign-title")))
-    c.urlFor("Foreign Title", Some("Raise the Red Lantern")) shouldBe
-      Some("https://www.metacritic.com/movie/raise-the-red-lantern")
+    thePoint {
+      c.urlFor("Foreign Title", Some("Raise the Red Lantern")) shouldBe
+        Some("https://www.metacritic.com/movie/raise-the-red-lantern")
+    }
   }
 
   it should "prefer the primary canonical when it resolves (fallback is ignored)" in {
     val c = new MetacriticClient(stub(Set.empty))
-    c.urlFor("Inception", Some("Wrong Title")) shouldBe
-      Some("https://www.metacritic.com/movie/inception")
+    thePoint {
+      c.urlFor("Inception", Some("Wrong Title")) shouldBe
+        Some("https://www.metacritic.com/movie/inception")
+    }
   }
 
   it should "skip the fallback when it matches the primary case-insensitively (no duplicate probe)" in {
@@ -287,8 +348,10 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     // pass — but the call would waste a network round-trip. The behavioural
     // assertion is just: same canonical out as the no-fallback form.
     val c = new MetacriticClient(stub(Set.empty))
-    c.urlFor("Inception", Some("INCEPTION")) shouldBe
-      Some("https://www.metacritic.com/movie/inception")
+    thePoint {
+      c.urlFor("Inception", Some("INCEPTION")) shouldBe
+        Some("https://www.metacritic.com/movie/inception")
+    }
   }
 
   it should "return None when neither primary nor fallback resolve and the search page is empty" in {
@@ -296,7 +359,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
         if (url.contains("/movie/")) UpstreamNotFound(url)
         else "<html><body></body></html>"))  // search page with no items
-    c.urlFor("foo", Some("bar")) shouldBe None
+    thePoint {
+      c.urlFor("foo", Some("bar")) shouldBe None
+    }
   }
 
   // ── Search-page scrape (last-resort fallback) ─────────────────────────────
@@ -324,9 +389,11 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
   "parseSearchResults" should "extract (slug, title, year) for every search-item card in MC's HTML" in {
     val c = new MetacriticClient(stub(Set.empty))
     val hits = c.parseSearchResults(FixtureFile.resource(SearchTopGunFixture))
-    hits.map(_.slug)  shouldBe Seq("top-gun-maverick", "top-gun", "top-five", "the-old-man-the-gun", "topsy-turvy")
-    hits.map(_.title) shouldBe Seq("Top Gun: Maverick", "Top Gun", "Top Five", "The Old Man & the Gun", "Topsy-Turvy")
-    hits.map(_.year)  shouldBe Seq(Some(2022), Some(1986), Some(2014), Some(2018), Some(1999))
+    thePoint {
+      hits.map(_.slug)  shouldBe Seq("top-gun-maverick", "top-gun", "top-five", "the-old-man-the-gun", "topsy-turvy")
+      hits.map(_.title) shouldBe Seq("Top Gun: Maverick", "Top Gun", "Top Five", "The Old Man & the Gun", "Topsy-Turvy")
+      hits.map(_.year)  shouldBe Seq(Some(2022), Some(1986), Some(2014), Some(2018), Some(1999))
+    }
   }
 
   "pickBestSearchHit" should "prefer an exact-title match over partial matches" in {
@@ -334,7 +401,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val hits = c.parseSearchResults(FixtureFile.resource(SearchTopGunFixture))
     // Querying "Top Gun" with no year hint: "Top Gun" (1986) is the only exact
     // match; "Top Gun: Maverick" is partial and must lose despite its later year.
-    c.pickBestSearchHit(hits, "Top Gun", None).map(_.slug) shouldBe Some("top-gun")
+    thePoint {
+      c.pickBestSearchHit(hits, "Top Gun", None).map(_.slug) shouldBe Some("top-gun")
+    }
   }
 
   it should "accept titles that start with the query when the next char is a separator (re-release / restored)" in {
@@ -345,7 +414,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
       MetacriticClient.SearchHit("i-vitelloni-re-release", "I Vitelloni - Re-Release", Some(2024)),
       MetacriticClient.SearchHit("la-grande-strada-azzurra", "La Grande Strada Azzurra", Some(1957))
     )
-    c.pickBestSearchHit(hits, "I Vitelloni", Some(1953)).map(_.slug) shouldBe Some("i-vitelloni-re-release")
+    thePoint {
+      c.pickBestSearchHit(hits, "I Vitelloni", Some(1953)).map(_.slug) shouldBe Some("i-vitelloni-re-release")
+    }
   }
 
   // Regression: a previous looser policy accepted any title that *started*
@@ -358,7 +429,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val hits = Seq(
       MetacriticClient.SearchHit("deaf-president-now!", "Deaf President Now!", Some(2024))
     )
-    c.pickBestSearchHit(hits, "Deaf", None) shouldBe None
+    thePoint {
+      c.pickBestSearchHit(hits, "Deaf", None) shouldBe None
+    }
   }
 
   // Regression: without this guard, querying "L'Inconnu de la Grande Arche"
@@ -370,12 +443,16 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val c = new MetacriticClient(stub(Set.empty))
     val hits = c.parseSearchResults(FixtureFile.resource(SearchTopGunFixture))
     // None of the fixture entries begin with "Inconnu de la Grande Arche".
-    c.pickBestSearchHit(hits, "Inconnu de la Grande Arche", Some(2025)) shouldBe None
+    thePoint {
+      c.pickBestSearchHit(hits, "Inconnu de la Grande Arche", Some(2025)) shouldBe None
+    }
   }
 
   it should "return None for an empty hit list" in {
     val c = new MetacriticClient(stub(Set.empty))
-    c.pickBestSearchHit(Seq.empty, "anything", None) shouldBe None
+    thePoint {
+      c.pickBestSearchHit(Seq.empty, "anything", None) shouldBe None
+    }
   }
 
   // Regression: cinemas and MC disagree on the dash glyph ("Chainsaw Man – The
@@ -386,8 +463,10 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val hits = Seq(
       MetacriticClient.SearchHit("chainsaw-man-the-movie-reze-arc", "Chainsaw Man – The Movie: Reze Arc", Some(2025))
     )
-    c.pickBestSearchHit(hits, "Chainsaw Man - The Movie: Reze Arc", Some(2025)).map(_.slug) shouldBe
-      Some("chainsaw-man-the-movie-reze-arc")
+    thePoint {
+      c.pickBestSearchHit(hits, "Chainsaw Man - The Movie: Reze Arc", Some(2025)).map(_.slug) shouldBe
+        Some("chainsaw-man-the-movie-reze-arc")
+    }
   }
 
   // urlFor's full chain falls through to search when every slug probe 404s.
@@ -399,7 +478,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
         else UpstreamNotFound(url)))
     // Primary slug "top-gun" 404s; the search scrape sees Top Gun (1986) as
     // the only exact-title match and returns it.
-    c.urlFor("Top Gun") shouldBe Some("https://www.metacritic.com/movie/top-gun")
+    thePoint {
+      c.urlFor("Top Gun") shouldBe Some("https://www.metacritic.com/movie/top-gun")
+    }
   }
 
   it should "pass year through so re-release tie-breaks work" in {
@@ -420,10 +501,12 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
         if (url.contains("/movie/")) UpstreamNotFound(url)
         else if (url.contains("/search/")) html
         else UpstreamNotFound(url)))
-    c.urlFor("I Vitelloni", year = Some(2024)) shouldBe
-      Some("https://www.metacritic.com/movie/i-vitelloni-re-release")
-    c.urlFor("I Vitelloni", year = Some(2018)) shouldBe
-      Some("https://www.metacritic.com/movie/i-vitelloni-restored")
+    thePoint {
+      c.urlFor("I Vitelloni", year = Some(2024)) shouldBe
+        Some("https://www.metacritic.com/movie/i-vitelloni-re-release")
+      c.urlFor("I Vitelloni", year = Some(2018)) shouldBe
+        Some("https://www.metacritic.com/movie/i-vitelloni-restored")
+    }
   }
 
   // ── Metascore parsing ─────────────────────────────────────────────────────
@@ -438,13 +521,17 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
 
   "parseMetascore" should "read aggregateRating.ratingValue from a real MC movie page" in {
     // The Dark Knight: MC Metascore 85 at time of capture.
-    JsonLdAggregateRating.of(FixtureFile.resource(MovieWithMetascoreFixture)).rating shouldBe Some(85)
+    thePoint {
+      JsonLdAggregateRating.of(FixtureFile.resource(MovieWithMetascoreFixture)).rating shouldBe Some(85)
+    }
   }
 
   it should "return None when MC hasn't aggregated a score (no aggregateRating in JSON-LD)" in {
     // Girl Climber: 2025 indie, no critic consensus yet — JSON-LD omits
     // `aggregateRating` entirely.
-    JsonLdAggregateRating.of(FixtureFile.resource(MovieWithoutMetascoreFixture)).rating shouldBe None
+    thePoint {
+      JsonLdAggregateRating.of(FixtureFile.resource(MovieWithoutMetascoreFixture)).rating shouldBe None
+    }
   }
 
   it should "describe a film when the Movie block's @type is an array (JSON-LD allows one)" in {
@@ -453,9 +540,11 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val real = FixtureFile.resource(MovieWithMetascoreFixture)
     real should include("\"@type\":\"Movie\"")
     val arrayType = real.replace("\"@type\":\"Movie\"", "\"@type\":[\"Movie\",\"CreativeWork\"]")
-    JsonLdAggregateRating.of(real).describesFilm shouldBe true
-    JsonLdAggregateRating.of(arrayType).describesFilm shouldBe true
-    JsonLdAggregateRating.of(arrayType).name shouldBe JsonLdAggregateRating.of(real).name
+    thePoint {
+      JsonLdAggregateRating.of(real).describesFilm shouldBe true
+      JsonLdAggregateRating.of(arrayType).describesFilm shouldBe true
+      JsonLdAggregateRating.of(arrayType).name shouldBe JsonLdAggregateRating.of(real).name
+    }
   }
 
   private val LdJsonOpen = "<script type=\"application/ld+json\">"
@@ -469,10 +558,12 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val graph   = real.substring(0, start) + "{\"@graph\":[" + real.substring(start, end) + "]}" + real.substring(end)
     val wrapped = JsonLdAggregateRating.of(graph)
     val plain   = JsonLdAggregateRating.of(real)
-    wrapped.describesFilm shouldBe true
-    (wrapped.name, wrapped.rating, wrapped.directorNames, wrapped.datePublishedYear) shouldBe
-      ((plain.name, plain.rating, plain.directorNames, plain.datePublishedYear))
-    plain.rating shouldBe Some(85)
+    thePoint {
+      wrapped.describesFilm shouldBe true
+      (wrapped.name, wrapped.rating, wrapped.directorNames, wrapped.datePublishedYear) shouldBe
+        ((plain.name, plain.rating, plain.directorNames, plain.datePublishedYear))
+      plain.rating shouldBe Some(85)
+    }
   }
 
   it should "take the director and year from the Movie, never from a trailer's block before it" in {
@@ -482,12 +573,16 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val trailer = LdJsonOpen + """{"@context":"https://schema.org","@type":"VideoObject","name":"The Dark Knight: Trailer",""" +
       """"datePublished":"2019-03-01","director":[{"@type":"Person","name":"A Trailer Editor"}]}</script>"""
     val page = JsonLdAggregateRating.of(real.replace(LdJsonOpen, trailer + LdJsonOpen))
-    page.directorNames shouldBe Set("Christopher Nolan")
-    page.datePublishedYear shouldBe Some(2008)
+    thePoint {
+      page.directorNames shouldBe Set("Christopher Nolan")
+      page.datePublishedYear shouldBe Some(2008)
+    }
   }
 
   it should "return None for HTML that has no JSON-LD script (e.g. a 404 page)" in {
-    JsonLdAggregateRating.of("<html><body>Page not found</body></html>").rating shouldBe None
+    thePoint {
+      JsonLdAggregateRating.of("<html><body>Page not found</body></html>").rating shouldBe None
+    }
   }
 
   it should "return None when the JSON-LD has aggregateRating but ratingValue is missing" in {
@@ -495,30 +590,40 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
       """<html><head><script type="application/ld+json">{
         |"@type":"Movie","aggregateRating":{"@type":"AggregateRating","reviewCount":3}
         |}</script></head><body></body></html>""".stripMargin
-    JsonLdAggregateRating.of(html).rating shouldBe None
+    thePoint {
+      JsonLdAggregateRating.of(html).rating shouldBe None
+    }
   }
 
   "parseReleaseYear" should "read the year from JSON-LD datePublished" in {
-    JsonLdAggregateRating.of(moviePage("North", 1994, 33)).datePublishedYear shouldBe Some(1994)
+    thePoint {
+      JsonLdAggregateRating.of(moviePage("North", 1994, 33)).datePublishedYear shouldBe Some(1994)
+    }
   }
 
   it should "return None when the page has no datePublished" in {
-    JsonLdAggregateRating.of("<html><body>no json-ld here</body></html>").datePublishedYear shouldBe None
+    thePoint {
+      JsonLdAggregateRating.of("<html><body>no json-ld here</body></html>").datePublishedYear shouldBe None
+    }
   }
 
   "yearsCompatible" should "treat a missing year on either side as compatible" in {
-    assert(MetacriticClient.yearsCompatible(None, Some(1994)))
-    assert(MetacriticClient.yearsCompatible(Some(2026), None))
-    assert(MetacriticClient.yearsCompatible(None, None))
+    thePoint {
+      assert(MetacriticClient.yearsCompatible(None, Some(1994)))
+      assert(MetacriticClient.yearsCompatible(Some(2026), None))
+      assert(MetacriticClient.yearsCompatible(None, None))
+    }
   }
 
   it should "accept cross-region drift (up to ~15y) and reject a decade-plus collision gap" in {
-    assert(MetacriticClient.yearsCompatible(Some(2025), Some(2025)))
-    assert(MetacriticClient.yearsCompatible(Some(2025), Some(2026)))  // late/early boundary
-    assert(MetacriticClient.yearsCompatible(Some(1975), Some(1979)))  // Picnic: AU vs US date
-    assert(!MetacriticClient.yearsCompatible(Some(2026), Some(1996)))  // Michael: biopic vs 1996 comedy
-    assert(!MetacriticClient.yearsCompatible(Some(2026), Some(1994)))  // The North: 2026 vs 1994
-    assert(!MetacriticClient.yearsCompatible(Some(2018), Some(1977)))  // Suspiria: remake vs original
+    thePoint {
+      assert(MetacriticClient.yearsCompatible(Some(2025), Some(2025)))
+      assert(MetacriticClient.yearsCompatible(Some(2025), Some(2026)))  // late/early boundary
+      assert(MetacriticClient.yearsCompatible(Some(1975), Some(1979)))  // Picnic: AU vs US date
+      assert(!MetacriticClient.yearsCompatible(Some(2026), Some(1996)))  // Michael: biopic vs 1996 comedy
+      assert(!MetacriticClient.yearsCompatible(Some(2026), Some(1994)))  // The North: 2026 vs 1994
+      assert(!MetacriticClient.yearsCompatible(Some(2018), Some(1977)))  // Suspiria: remake vs original
+    }
   }
 
   "metascoreFor" should "fetch the URL and return the parsed score" in {
@@ -526,12 +631,16 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url =>
         if (url == "https://www.metacritic.com/movie/the-dark-knight/") fixture
         else UpstreamNotFound(url)))
-    c.metascoreFor("https://www.metacritic.com/movie/the-dark-knight") shouldBe Some(85)
+    thePoint {
+      c.metascoreFor("https://www.metacritic.com/movie/the-dark-knight") shouldBe Some(85)
+    }
   }
 
   it should "return None when the HTTP fetch fails" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(url => UpstreamNotFound(url)))
-    c.metascoreFor("https://www.metacritic.com/movie/whatever") shouldBe None
+    thePoint {
+      c.metascoreFor("https://www.metacritic.com/movie/whatever") shouldBe None
+    }
   }
 
   // ── Request economy ────────────────────────────────────────────────────────
@@ -557,19 +666,25 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     new MetacriticClient(fetch).urlFor("The Dark Knight", year = Some(2008))
 
     val probes = fetch.gets.filter(_.contains("/movie/")).toList
-    probes should not be empty
-    all (probes) should endWith ("/")
+    thePoint {
+      probes should not be empty
+      all (probes) should endWith ("/")
+    }
   }
 
   it should "keep storing the slash-less canonical URL (existing rows carry that form)" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(_ => moviePage("The Dark Knight", 2008, 84)))
-    c.urlFor("The Dark Knight") shouldBe Some("https://www.metacritic.com/movie/the-dark-knight")
+    thePoint {
+      c.urlFor("The Dark Knight") shouldBe Some("https://www.metacritic.com/movie/the-dark-knight")
+    }
   }
 
   it should "add the slash when reading a score off a URL stored before this change" in {
     val fetch = recording(_ => moviePage("The Dark Knight", 2008, 84))
-    new MetacriticClient(fetch).metascoreFor("https://www.metacritic.com/movie/the-dark-knight") shouldBe Some(84)
-    fetch.gets.toList shouldBe List("https://www.metacritic.com/movie/the-dark-knight/")
+    thePoint {
+      new MetacriticClient(fetch).metascoreFor("https://www.metacritic.com/movie/the-dark-knight") shouldBe Some(84)
+      fetch.gets.toList shouldBe List("https://www.metacritic.com/movie/the-dark-knight/")
+    }
   }
 
   // "The Sting" and its cleanTitle "Sting" produce overlapping slug lists —
@@ -580,8 +695,10 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     new MetacriticClient(fetch).resolve("The Sting", Some("Sting"), Some(1973))
 
     val probes = fetch.gets.filter(_.contains("/movie/")).toList
-    probes.distinct shouldBe probes
-    probes should contain ("https://www.metacritic.com/movie/sting/")
+    thePoint {
+      probes.distinct shouldBe probes
+      probes should contain ("https://www.metacritic.com/movie/sting/")
+    }
   }
 
   "resolveAcross" should "walk each title's ladder in turn, fetching no URL twice" in {
@@ -592,7 +709,9 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     new MetacriticClient(fetch)
       .resolveAcross(Seq("The Sting", "Sting", "The Sting"), Some("Sting"), Some(1973))
 
-    fetch.gets.distinct shouldBe fetch.gets
+    thePoint {
+      fetch.gets.distinct shouldBe fetch.gets
+    }
   }
 
   it should "return the first title that resolves and stop there" in {
@@ -600,9 +719,11 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
       if (url.contains("/movie/inception/")) moviePage("Inception", 2010, 74)
       else UpstreamNotFound(url))
     val c = new MetacriticClient(fetch)
-    c.resolveAcross(Seq("Poczatek", "Inception", "Never Reached"), None, None).map(_.url) shouldBe
-      Some("https://www.metacritic.com/movie/inception")
-    fetch.gets.exists(_.contains("never-reached")) shouldBe false
+    thePoint {
+      c.resolveAcross(Seq("Poczatek", "Inception", "Never Reached"), None, None).map(_.url) shouldBe
+        Some("https://www.metacritic.com/movie/inception")
+      fetch.gets.exists(_.contains("never-reached")) shouldBe false
+    }
   }
 
   // ── Two same-titled films of the same year ────────────────────────────────
@@ -623,11 +744,15 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
        |</script></head><body></body></html>""".stripMargin
 
   "directorNames" should "read the director out of a Metacritic page's JSON-LD" in {
-    JsonLdAggregateRating.directorNames(pageFor("Dag Johan Haugerud", "2025")) shouldBe Set("Dag Johan Haugerud")
+    thePoint {
+      JsonLdAggregateRating.directorNames(pageFor("Dag Johan Haugerud", "2025")) shouldBe Set("Dag Johan Haugerud")
+    }
   }
 
   "directorsCompatible" should "reject a page naming a different director" in {
-    MetacriticClient.directorsCompatible(Set("Michel Franco"), Set("Dag Johan Haugerud")) shouldBe false
+    thePoint {
+      MetacriticClient.directorsCompatible(Set("Michel Franco"), Set("Dag Johan Haugerud")) shouldBe false
+    }
   }
 
   /** Real: Metacritic's `/movie/all-you-need-is-kill-2025` credits "Ken'ichirô
@@ -635,13 +760,17 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
    *  keeping the circumflex made those two different people, and a correct link
    *  was thrown away. */
   it should "accept the same person spelled with apostrophes or accents" in {
-    MetacriticClient.directorsCompatible(Set("Kenichiro Akimoto"), Set("Ken'ichirô Akimoto")) shouldBe true
-    MetacriticClient.directorsCompatible(Set("Michał Żurawski"), Set("Michal Zurawski"))      shouldBe true
+    thePoint {
+      MetacriticClient.directorsCompatible(Set("Kenichiro Akimoto"), Set("Ken'ichirô Akimoto")) shouldBe true
+      MetacriticClient.directorsCompatible(Set("Michał Żurawski"), Set("Michal Zurawski"))      shouldBe true
+    }
   }
 
   it should "accept the same person written either way round, or with a co-director" in {
-    MetacriticClient.directorsCompatible(Set("Zhang Yimou"), Set("Yimou Zhang"))            shouldBe true
-    MetacriticClient.directorsCompatible(Set("Joel Coen"), Set("Joel Coen", "Ethan Coen"))  shouldBe true
+    thePoint {
+      MetacriticClient.directorsCompatible(Set("Zhang Yimou"), Set("Yimou Zhang"))            shouldBe true
+      MetacriticClient.directorsCompatible(Set("Joel Coen"), Set("Joel Coen", "Ethan Coen"))  shouldBe true
+    }
   }
 
   /** Real shapes from `SamePersonSpec`: a UK feed's one-letter miss ("Paul
@@ -649,29 +778,37 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
    *  familiar form ("Tom Donnelly") and an initial. A token-set comparison
    *  called each a different director and threw the correct page away. */
   it should "accept the same person misspelt by a letter, truncated, in a familiar form, or by an initial" in {
-    MetacriticClient.directorsCompatible(Set("Paul Verhoven"), Set("Paul Verhoeven"))                    shouldBe true
-    MetacriticClient.directorsCompatible(Set("Michael Gottli"), Set("Michael Gottlieb"))                  shouldBe true
-    MetacriticClient.directorsCompatible(Set("Thomas Michael Donnelly"), Set("Tom Donnelly"))             shouldBe true
-    MetacriticClient.directorsCompatible(Set("Alejandro G. Iñárritu"), Set("Alejandro González Iñárritu")) shouldBe true
+    thePoint {
+      MetacriticClient.directorsCompatible(Set("Paul Verhoven"), Set("Paul Verhoeven"))                    shouldBe true
+      MetacriticClient.directorsCompatible(Set("Michael Gottli"), Set("Michael Gottlieb"))                  shouldBe true
+      MetacriticClient.directorsCompatible(Set("Thomas Michael Donnelly"), Set("Tom Donnelly"))             shouldBe true
+      MetacriticClient.directorsCompatible(Set("Alejandro G. Iñárritu"), Set("Alejandro González Iñárritu")) shouldBe true
+    }
   }
 
   it should "stay silent when either side names nobody" in {
     // A page listing no director is not evidence of a different film, and neither
     // is a film we hold no director for. Rejecting on a gap would lose every
     // legitimate link where one side simply doesn't publish one.
-    MetacriticClient.directorsCompatible(Set.empty, Set("Dag Johan Haugerud")) shouldBe true
-    MetacriticClient.directorsCompatible(Set("Michel Franco"), Set.empty)      shouldBe true
+    thePoint {
+      MetacriticClient.directorsCompatible(Set.empty, Set("Dag Johan Haugerud")) shouldBe true
+      MetacriticClient.directorsCompatible(Set("Michel Franco"), Set.empty)      shouldBe true
+    }
   }
 
   "canonicalResolve" should "refuse a same-title same-year page by a different director" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(_ => pageFor("Dag Johan Haugerud", "2025")))
-    c.canonicalResolve("Dreams", Some(2025), Set("Michel Franco")) shouldBe None
+    thePoint {
+      c.canonicalResolve("Dreams", Some(2025), Set("Michel Franco")) shouldBe None
+    }
   }
 
   it should "still accept the page when the director agrees" in {
     val c = new MetacriticClient(new ScriptedByUrlHttpFetch(_ => pageFor("Michel Franco", "2025")))
-    c.canonicalResolve("Dreams", Some(2025), Set("Michel Franco")).map(_.url) shouldBe
-      Some("https://www.metacritic.com/movie/dreams-2025")
+    thePoint {
+      c.canonicalResolve("Dreams", Some(2025), Set("Michel Franco")).map(_.url) shouldBe
+        Some("https://www.metacritic.com/movie/dreams-2025")
+    }
   }
 
   // ── Concurrent slug-variant probing ───────────────────────────────────────
@@ -686,8 +823,10 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
     val http = new RendezvousHttpFetch()
     val c = new MetacriticClient(http)
     // "The Odyssey" + year has 4 candidate slugs (see candidateSlugs above); probed one at a time, no two requests would ever be in flight together.
-    c.canonicalResolve("The Odyssey", Some(2026)) shouldBe None
-    http.peakInFlight should be >= 2
+    thePoint {
+      c.canonicalResolve("The Odyssey", Some(2026)) shouldBe None
+      http.peakInFlight should be >= 2
+    }
   }
 
   // Same "Odyssey" regression as above ("prefer the year-suffixed slug…"), but
@@ -704,8 +843,10 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
         }
         else if (url.endsWith("/movie/the-odyssey/")) try undatedMoviePage("The Odyssey") finally wrongFilmAnswered.countDown()
         else UpstreamNotFound(url)))
-    c.urlFor("The Odyssey", year = Some(2026)) shouldBe
-      Some("https://www.metacritic.com/movie/the-odyssey-2026")
+    thePoint {
+      c.urlFor("The Odyssey", year = Some(2026)) shouldBe
+        Some("https://www.metacritic.com/movie/the-odyssey-2026")
+    }
   }
 
   "pageFor" should "read the Movie block's record, not a trailer's: name, year, director, runtime and cast" in {
@@ -715,17 +856,21 @@ class MetacriticClientSpec extends AnyFlatSpec with Matchers {
       new MetacriticClient(new ScriptedByUrlHttpFetch(_ => page)).pageFor(MetacriticClient.movieUrl("x")).get
     }
     val dune = read("/fixtures/metacritic/movie_dune_1984_duration_hours_as_minutes.html")
-    (dune.title, dune.year, dune.runtime, dune.directors) shouldBe ((Some("Dune"), Some(1984), Some(137), Set("David Lynch")))
-    dune.cast should contain ("Kyle MacLachlan")
-    read("/fixtures/metacritic/movie_look_back_duration_minutes_as_seconds.html").runtime shouldBe Some(58)
-    read("/fixtures/metacritic/movie_the_dark_knight.html").runtime shouldBe Some(152)
+    thePoint {
+      (dune.title, dune.year, dune.runtime, dune.directors) shouldBe ((Some("Dune"), Some(1984), Some(137), Set("David Lynch")))
+      dune.cast should contain ("Kyle MacLachlan")
+      read("/fixtures/metacritic/movie_look_back_duration_minutes_as_seconds.html").runtime shouldBe Some(58)
+      read("/fixtures/metacritic/movie_the_dark_knight.html").runtime shouldBe Some(152)
+    }
   }
 
   "runtimeOf" should "read Metacritic's one-unit-small durations, and a well-formed one as written" in {
-    MetacriticClient.runtimeOf("PT2M17S") shouldBe Some(137)
-    MetacriticClient.runtimeOf("PT58S") shouldBe Some(58)
-    MetacriticClient.runtimeOf("PT2H17M") shouldBe Some(137)
-    MetacriticClient.runtimeOf("PT0S") shouldBe None
-    MetacriticClient.runtimeOf("2 h") shouldBe None
+    thePoint {
+      MetacriticClient.runtimeOf("PT2M17S") shouldBe Some(137)
+      MetacriticClient.runtimeOf("PT58S") shouldBe Some(58)
+      MetacriticClient.runtimeOf("PT2H17M") shouldBe Some(137)
+      MetacriticClient.runtimeOf("PT0S") shouldBe None
+      MetacriticClient.runtimeOf("2 h") shouldBe None
+    }
   }
 }

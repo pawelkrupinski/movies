@@ -5,6 +5,7 @@ import models.{FilmwebId, ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.{WikidataClient, WikidataClient as WD, WikidataWire}
+import tools.ThePoint.thePoint
 
 /**
  * Fixture-driven tests for WikidataClient.
@@ -29,16 +30,20 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
     // A real query.wikidata.org answer for four DE Webedia ids: "Maria's Lovers" (234), "Fantasy" (325279), "Mein neues altes
     // Ich" (1000032825, an item TMDB links no id on) and "Die Unbeugsamen" (144766, on no item).
     val client = wikidataStub(Map("query.wikidata.org/sparql" -> FixtureFile.resource("/fixtures/wikidata/sparql_webedia_items.json")))
-    client.itemsStating(Seq("P1265", "P8531"), Seq("325279", "234", "1000032825", "144766")) shouldBe Map(
-      "234"        -> Seq(WD.StatingItem("Q2706930", "P1265", Some(TmdbId(77985)), Some(ImdbId("tt0087682")))),
-      "325279"     -> Seq(WD.StatingItem("Q135441923", "P1265", Some(TmdbId(1318829)), Some(ImdbId("tt36112899")))),
-      "1000032825" -> Seq(WD.StatingItem("Q138644118", "P8531", None, None)))
+    thePoint {
+      client.itemsStating(Seq("P1265", "P8531"), Seq("325279", "234", "1000032825", "144766")) shouldBe Map(
+        "234"        -> Seq(WD.StatingItem("Q2706930", "P1265", Some(TmdbId(77985)), Some(ImdbId("tt0087682")))),
+        "325279"     -> Seq(WD.StatingItem("Q135441923", "P1265", Some(TmdbId(1318829)), Some(ImdbId("tt36112899")))),
+        "1000032825" -> Seq(WD.StatingItem("Q138644118", "P8531", None, None)))
+    }
   }
 
   it should "ask one SPARQL query naming every value and property, in a stable order" in {
-    WD.catalogueQuery(Seq("P8531", "P1265"), Seq("325279", "234")) shouldBe
-      "SELECT ?value ?property ?item ?tmdb ?imdb WHERE { VALUES ?value { \"234\" \"325279\" } VALUES ?property { wdt:P1265 wdt:P8531 } " +
-        "?item ?property ?value . OPTIONAL { ?item wdt:P4947 ?tmdb } OPTIONAL { ?item wdt:P345 ?imdb } }"
+    thePoint {
+      WD.catalogueQuery(Seq("P8531", "P1265"), Seq("325279", "234")) shouldBe
+        "SELECT ?value ?property ?item ?tmdb ?imdb WHERE { VALUES ?value { \"234\" \"325279\" } VALUES ?property { wdt:P1265 wdt:P8531 } " +
+          "?item ?property ?value . OPTIONAL { ?item wdt:P4947 ?tmdb } OPTIONAL { ?item wdt:P345 ?imdb } }"
+    }
   }
 
   // ── findImdbIdByFilmwebId ──────────────────────────────────────────────────
@@ -49,7 +54,9 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
       "haswbstatement"  -> FixtureFile.resource("/fixtures/wikidata/search_filmwebid_1118.json"),
       "wbgetentities"   -> FixtureFile.resource("/fixtures/wikidata/entities_Q722281.json"),
     ))
-    client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
+    thePoint {
+      client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
+    }
   }
 
   it should "send the User-Agent it is configured with (WIKIDATA_USER_AGENT) on every request" in {
@@ -59,15 +66,19 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
     val sent = scala.collection.mutable.ListBuffer.empty[Map[String, String]]
     val recording = new clients.tools.HeadersByUrlHttpFetch((url, headers) => { sent += headers; routed.get(url) })
     val agent = settings.WikidataUserAgent("kinowo-test/1.0 (+https://example.test)")
-    new WikidataClient(recording, agent).findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
-    sent.toSeq.distinct shouldBe Seq(Map("User-Agent" -> agent.value))
+    thePoint {
+      new WikidataClient(recording, agent).findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
+      sent.toSeq.distinct shouldBe Seq(Map("User-Agent" -> agent.value))
+    }
   }
 
   it should "return None when no Wikidata item matches the Filmweb id" in {
     val client = wikidataStub(Map(
       "haswbstatement" -> FixtureFile.resource("/fixtures/wikidata/search_filmwebid_notfound.json"),
     ))
-    client.findImdbIdByFilmwebId(FilmwebId(99999999)) shouldBe None
+    thePoint {
+      client.findImdbIdByFilmwebId(FilmwebId(99999999)) shouldBe None
+    }
   }
 
   it should "return None when the matched Wikidata item has no P345 claim" in {
@@ -77,18 +88,24 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
       "haswbstatement" -> """{"query":{"search":[{"title":"Q99"}]}}""",
       "wbgetentities"  -> noP345,
     ))
-    client.findImdbIdByFilmwebId(FilmwebId(99)) shouldBe None
+    thePoint {
+      client.findImdbIdByFilmwebId(FilmwebId(99)) shouldBe None
+    }
   }
 
   it should "THROW, not answer None, when the HTTP call fails" in {
     // It answered None, so the resolver ladders read a Wikidata outage as "no such film".
     val client = new WikidataClient(new FailingHttpFetch((_, _) => new java.io.IOException("network error")))
-    a[java.io.IOException] should be thrownBy client.findImdbIdByFilmwebId(FilmwebId(1118))
+    thePoint {
+      a[java.io.IOException] should be thrownBy client.findImdbIdByFilmwebId(FilmwebId(1118))
+    }
   }
 
   it should "THROW on Wikimedia's 200 maxlag error document (recorded) rather than read it as no hits" in {
     val client = wikidataStub(Map("srsearch=" -> FixtureFile.resource("/fixtures/wikidata/search_maxlag_error.json")))
-    (the[tools.UnexpectedBodyException] thrownBy client.findImdbIdByFilmwebId(FilmwebId(1118))).getMessage should include("no query.search")
+    thePoint {
+      (the[tools.UnexpectedBodyException] thrownBy client.findImdbIdByFilmwebId(FilmwebId(1118))).getMessage should include("no query.search")
+    }
   }
 
   it should "take the IMDb id of an item stating every film database's" in {
@@ -97,7 +114,9 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
       "haswbstatement" -> """{"query":{"search":[{"title":"Q83495"}]}}""",
       "wbgetentities"  -> FixtureFile.resource("/fixtures/wikidata/entities_Q83495_allids.json"),
     ))
-    client.findImdbIdByFilmwebId(FilmwebId(33986)) shouldBe Some(ImdbId("tt0133093"))
+    thePoint {
+      client.findImdbIdByFilmwebId(FilmwebId(33986)) shouldBe Some(ImdbId("tt0133093"))
+    }
   }
 
   // The search asks for up to three Q-IDs and the harvest fetches them in ONE call, so
@@ -115,7 +134,9 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
           |"Q2":{"claims":{"P345":[{"mainsnak":{"datavalue":{"value":"tt0052080"}}}]}}
           |}}""".stripMargin,
     ))
-    client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
+    thePoint {
+      client.findImdbIdByFilmwebId(FilmwebId(1118)) shouldBe Some("tt0052080")
+    }
   }
 
   // ── direct-title lookup (the TMDB-less / no-Filmweb-page rung) ────────────────
@@ -131,32 +152,42 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
     val client = wikidataStub(Map(
       "list=search"    -> titleSearchHit,
       "wbgetentities"  -> entitiesBody("Cactus Pears", "tt31000001", 2026)))
-    client.findImdbIdByTitle("Cactus Pears", Some(2026)) shouldBe Some("tt31000001")
+    thePoint {
+      client.findImdbIdByTitle("Cactus Pears", Some(2026)) shouldBe Some("tt31000001")
+    }
   }
 
   it should "refuse a year-contradicting hit (a different same-named film)" in {
     val client = wikidataStub(Map(
       "list=search"    -> titleSearchHit,
       "wbgetentities"  -> entitiesBody("Alpha", "tt999", 2015)))
-    client.findImdbIdByTitle("Alpha", Some(2026)) shouldBe None
+    thePoint {
+      client.findImdbIdByTitle("Alpha", Some(2026)) shouldBe None
+    }
   }
 
   it should "return None when the title search finds nothing" in {
-    wikidataStub(Map("list=search" -> """{"query":{"search":[]}}"""))
-      .findImdbIdByTitle("Nothing Here", Some(2026)) shouldBe None
+    thePoint {
+      wikidataStub(Map("list=search" -> """{"query":{"search":[]}}"""))
+        .findImdbIdByTitle("Nothing Here", Some(2026)) shouldBe None
+    }
   }
 
   // ── the pure reads of a response ───────────────────────────────────────────
 
   "searchHitIds" should "keep the item ids of a list=search body, and be none for a body without the result" in {
-    WD.searchHitIds(play.api.libs.json.Json.parse("""{"query":{"search":[{"title":"Q1"},{"title":"Talk:X"}]}}""")) shouldBe Some(Seq("Q1"))
-    WD.searchHitIds(play.api.libs.json.Json.parse("""{"error":{}}""")) shouldBe None
+    thePoint {
+      WD.searchHitIds(play.api.libs.json.Json.parse("""{"query":{"search":[{"title":"Q1"},{"title":"Talk:X"}]}}""")) shouldBe Some(Seq("Q1"))
+      WD.searchHitIds(play.api.libs.json.Json.parse("""{"error":{}}""")) shouldBe None
+    }
   }
 
   "asksNothing" should "hold for a batch with no property or no value" in {
-    WD.asksNothing(Seq.empty, Seq("1")) shouldBe true
-    WD.asksNothing(Seq("P1"), Seq.empty) shouldBe true
-    WD.asksNothing(Seq("P1"), Seq("1")) shouldBe false
+    thePoint {
+      WD.asksNothing(Seq.empty, Seq("1")) shouldBe true
+      WD.asksNothing(Seq("P1"), Seq.empty) shouldBe true
+      WD.asksNothing(Seq("P1"), Seq("1")) shouldBe false
+    }
   }
 
   "filmRecord" should "build the record from the item, the director items read and the countries, with no title none" in {
@@ -164,9 +195,11 @@ class WikidataClientSpec extends AnyFlatSpec with Matchers {
       """{"labels":{"en":{"value":"Ashes"}},"claims":{"P57":[{"mainsnak":{"datavalue":{"value":{"id":"Q9"}}}}]}}""").as[WikidataWire.Entity]
     val named = Map("Q9" -> play.api.libs.json.Json.parse("""{"labels":{"en":{"value":"Wajda"}}}""").as[WikidataWire.Entity])
     val (film, crossIds) = WD.filmRecord("Q1", item, "en", named, Seq("PL")).get
-    film.directors shouldBe Some(Seq("Wajda"))
-    film.countries shouldBe Some(Seq("PL"))
-    crossIds("wikidata") shouldBe "Q1"
-    WD.filmRecord("Q1", play.api.libs.json.Json.parse("{}").as[WikidataWire.Entity], "en", Map.empty, Seq.empty) shouldBe None
+    thePoint {
+      film.directors shouldBe Some(Seq("Wajda"))
+      film.countries shouldBe Some(Seq("PL"))
+      crossIds("wikidata") shouldBe "Q1"
+      WD.filmRecord("Q1", play.api.libs.json.Json.parse("{}").as[WikidataWire.Entity], "en", Map.empty, Seq.empty) shouldBe None
+    }
   }
 }

@@ -12,6 +12,7 @@ import tools.MutableClock
 import java.time.{Duration, Instant}
 import scala.jdk.DurationConverters._
 import services.identity.vocabulary.{AnswersChanged, CandidateQuery, Question}
+import tools.ThePoint.thePoint
 
 /** A question its source left unanswered is asked again after its kind's wait, not every round — whoever asks it, the
  *  model's fill and live asks or the agreement's asker — and only the asking backs off. */
@@ -41,7 +42,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     clock.advance(Duration.ofHours(23))
     memory.due(gaps, clock.instant()) shouldBe AnswersChanged(Set(rosa), Set(TmdbId(9)))
     clock.advance(Duration.ofHours(2))
-    memory.due(gaps, clock.instant()) shouldBe gaps
+    thePoint {
+      memory.due(gaps, clock.instant()) shouldBe gaps
+    }
   }
 
   // The owner, 2026-12-05: "new facts should always update identity". A question is keyed by what it asks with (a search's
@@ -56,7 +59,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     (1 to QuestionPolicies.SettleGiveUpFailures).foreach(_ => memory.failed(Seq(imdbLalka, Question.Find(ImdbId("tt0000001"))), clock.instant()))
     memory.givenUp(imdbLalka) shouldBe true                                                         // given up on
     val fresh = Set(Question.Candidate(almodovar), Question.Candidate(original), find, Question.Family(VoterFamily.Imdb, "director|Pedro Almodóvar"))
-    memory.due(fresh + Question.Candidate(gorzkie) + imdbLalka, clock.instant()) shouldBe fresh
+    thePoint {
+      memory.due(fresh + Question.Candidate(gorzkie) + imdbLalka, clock.instant()) shouldBe fresh
+    }
   }
 
   // Markers live in their own collection since 2026-10-24; one left in tmdb_queries from before still holds its question
@@ -71,7 +76,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     docs.size(TmdbKind.Query) shouldBe 0
     val old = docs.get(TmdbKind.Marker, Seq("unanswered|film|1018")).head._2
     docs.put(TmdbKind.Query, Seq(s"${QuestionMemory.Prefix}${TmdbStore.questionId("pl-PL", rosa)}" -> old))
-    memory.due(AnswersChanged(Set(lalka, rosa), Set.empty), clock.instant()) shouldBe AnswersChanged.Empty
+    thePoint {
+      memory.due(AnswersChanged(Set(lalka, rosa), Set.empty), clock.instant()) shouldBe AnswersChanged.Empty
+    }
   }
 
   // A question that FAILED (5xx, timeout, 429) learned nothing about the film: it waited the same
@@ -95,7 +102,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
 
     (1 to 30).foreach(_ => memory.failed(asked, clock.instant()))                     // capped, however long it fails
     clock.advance(QuestionPolicies.MaxFailureWait.toJava.plusSeconds(1))
-    memory.due(gaps, clock.instant()) shouldBe gaps
+    thePoint {
+      memory.due(gaps, clock.instant()) shouldBe gaps
+    }
   }
 
   it should "give a durable answer the day's wait even after a run of failures, and count failures afresh after it" in {
@@ -106,8 +115,10 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.failed(Seq(Question.Candidate(lalka)), clock.instant()) shouldBe Map(Question.Candidate(lalka) -> 2)
     memory.unanswered(Seq(Question.Candidate(lalka)), clock.instant())
     clock.advance(Duration.ofHours(23))
-    memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty
-    memory.failed(Seq(Question.Candidate(lalka)), clock.instant()) shouldBe Map(Question.Candidate(lalka) -> 1)
+    thePoint {
+      memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty
+      memory.failed(Seq(Question.Candidate(lalka)), clock.instant()) shouldBe Map(Question.Candidate(lalka) -> 1)
+    }
   }
 
   // Per-question backoff alone left every question of a long TMDB outage up to six hours behind a
@@ -123,19 +134,25 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     clock.advance(Duration.ofMinutes(1))
     memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty                   // six hours of backoff
     memory.roundEnded(answered = 3, failed = 0, deferred = 0, clock.instant())        // TMDB answers again
-    memory.due(gaps, clock.instant()) shouldBe gaps
-    memory.due(Set[Question](imdbLalka), clock.instant()) shouldBe empty              // TMDB's recovery says nothing of IMDb
+    thePoint {
+      memory.due(gaps, clock.instant()) shouldBe gaps
+      memory.due(Set[Question](imdbLalka), clock.instant()) shouldBe empty              // TMDB's recovery says nothing of IMDb
+    }
   }
 
   it should "keep a question's own backoff when it fails while other reads answer" in {
-    lalkaKeepsItsOwnBackoffAfterRoundAnswering(5)
+    thePoint {
+      lalkaKeepsItsOwnBackoffAfterRoundAnswering(5)
+    }
   }
 
   // A round asking ONE question that fails is that question's failure, not TMDB down: marked an
   // outage, the next clean round released it, and a persistently failing question was retried every
   // other round instead of backing off to six hours.
   it should "keep a lone failed read's own backoff: too few reads to call an outage" in {
-    lalkaKeepsItsOwnBackoffAfterRoundAnswering(0)
+    thePoint {
+      lalkaKeepsItsOwnBackoffAfterRoundAnswering(0)
+    }
   }
 
   // Until C3 an agreement question that failed was asked again on the task queue's backoff, its own memory apart.
@@ -150,7 +167,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     clock.advance(QuestionPolicies.FirstFailureWait.toJava.plusSeconds(1))
     memory.due(Set[Question](imdbLalka, find), clock.instant()) shouldBe Set(imdbLalka, find)
     memory.unanswered(Seq(imdbLalka), clock.instant())                                 // an empty answer is the store's to file
-    memory.due(Set[Question](imdbLalka), clock.instant()) shouldBe Set(imdbLalka)
+    thePoint {
+      memory.due(Set[Question](imdbLalka), clock.instant()) shouldBe Set(imdbLalka)
+    }
   }
 
   it should "hold a poster given up on back for the unread wait, and pass what it never remembers" in {
@@ -163,8 +182,10 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     clock.advance(Duration.ofMinutes(2))
     memory.due(Set[Question](poster), clock.instant()) shouldBe Set(poster)
     val unremembered = Set[Question](Question.Person(TmdbPersonId(7)), Question.VenuePage(models.ListingKey.Native("kino-muranow", "42", "Lalka")))
-    memory.failed(unremembered, clock.instant()) shouldBe empty
-    memory.due(unremembered, clock.instant()) shouldBe unremembered
+    thePoint {
+      memory.failed(unremembered, clock.instant()) shouldBe empty
+      memory.due(unremembered, clock.instant()) shouldBe unremembered
+    }
   }
 
   private val (find, record, poster) = (Question.Find(ImdbId("tt1")), Question.Record(TmdbId(7)), Question.Poster(PosterQuestion.Film(TmdbId(7))))
@@ -185,7 +206,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     Seq(imdbLalka, find, record, poster).forall(memory.attempted) shouldBe true
     memory.due(Set[Question](imdbLalka, find), clock.instant()) shouldBe Set(imdbLalka, find)       // an answer holds nothing back
     memory.answered(Seq(record), clock.instant())
-    memory.failed(Seq(record), clock.instant()) shouldBe Map(record -> 1)                          // counted afresh after an answer
+    thePoint {
+      memory.failed(Seq(record), clock.instant()) shouldBe Map(record -> 1)                          // counted afresh after an answer
+    }
   }
 
   // The settle rule (the owner, 2026-10-31): a take settles past a question only once it is answered or given up on -- a
@@ -204,7 +227,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     QuestionPolicies.giveUpFailures(poster.kind) shouldBe QuestionPolicies.PosterGiveUpAttempts
     QuestionPolicies.giveUpFailures(Question.FilmRecord(TmdbId(7)).kind) shouldBe QuestionPolicies.RecordGiveUpFailures
     memory.answered(Seq(record), clock.instant()); memory.failed(Seq(record), clock.instant())
-    memory.givenUp(record) shouldBe false                                        // counted afresh after an answer
+    thePoint {
+      memory.givenUp(record) shouldBe false                                        // counted afresh after an answer
+    }
   }
 
   // R1, every wait ends (the owner, 2026-12-04: "make sure all waits end - by retrying etc and failing if actually
@@ -223,8 +248,10 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.turnedAway(Seq(find), clock.instant())
     clock.advance(QuestionPolicies.TurnAwayGiveUp.toJava)
     memory.turnedAway(Seq(find), clock.instant()); memory.turnedAway(Seq(find), clock.instant())
-    memory.givenUp(find) shouldBe true
-    settled.toSeq shouldBe Seq(QuestionMemory.Unavailable.Failed, QuestionMemory.Unavailable.TurnedAway)
+    thePoint {
+      memory.givenUp(find) shouldBe true
+      settled.toSeq shouldBe Seq(QuestionMemory.Unavailable.Failed, QuestionMemory.Unavailable.TurnedAway)
+    }
   }
 
   // The agreement stage's quiet apply reads none of the questions it waits on while this count stands still: it must move
@@ -241,7 +268,9 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.unanswered(Seq(find), clock.instant()); memory.failed(Seq(Question.Record(TmdbId(7))), clock.instant())
     memory.marks shouldBe 3L
     memory.answered(Nil, clock.instant()); memory.failed(Nil, clock.instant())                                       // nothing to mark: nothing written
-    memory.marks shouldBe 3L
+    thePoint {
+      memory.marks shouldBe 3L
+    }
   }
 
   it should "release a host's failures when that host recovers, and no other host's" in {
@@ -252,8 +281,10 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.roundEnded(answered = 0, failed = 3, deferred = 0, clock.instant(), host = "v3.sg.media-imdb.com")
     clock.advance(Duration.ofMinutes(1))
     memory.roundEnded(answered = 2, failed = 0, deferred = 0, clock.instant(), host = "v3.sg.media-imdb.com")
-    memory.due(Set[Question](imdbLalka, wiki), clock.instant()) shouldBe Set(imdbLalka)
-    QuestionMemory.healthMarker(QuestionMemory.TmdbHost) shouldBe "unanswered|tmdb-health"   // TMDB's keeps its id
+    thePoint {
+      memory.due(Set[Question](imdbLalka, wiki), clock.instant()) shouldBe Set(imdbLalka)
+      QuestionMemory.healthMarker(QuestionMemory.TmdbHost) shouldBe "unanswered|tmdb-health"   // TMDB's keeps its id
+    }
   }
 
   // A host's breaker closing is its recovery too (HostRecovery): no round of the fill's has to see it come back.
@@ -273,6 +304,8 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.due(asked - rt, clock.instant()) shouldBe Set(imdbLalka)
     clock.advance(Duration.ofSeconds(30))
     memory.failed(Seq(imdbLalka), clock.instant(), Some("v3.sg.media-imdb.com"))           // failing again after the recovery: waits again
-    memory.due(asked - rt, clock.instant()) shouldBe empty
+    thePoint {
+      memory.due(asked - rt, clock.instant()) shouldBe empty
+    }
   }
 }

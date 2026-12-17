@@ -18,6 +18,7 @@ import scala.concurrent.duration._
 import services.identity.vocabulary.{AnswersChanged, CandidateQuery, ObservationReads, Question}
 import services.identity.vocabulary.Answer
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
 
 /** The shadow run's paced live lookup fill: asks exactly the resolver's unanswered questions, once
  *  each, into the model's normalized TMDB store only; never more than its rate allows; stops at the
@@ -82,8 +83,10 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val round = fill(tmdb, service, rate = 60,
       renewals = _ => aged.map(Question.Candidate(_)),
       gaps = _ => AnswersChanged.Empty).round()
-    service.requests.map(u => java.net.URLDecoder.decode(u, "UTF-8")).count(_.contains("query=Aged film")) shouldBe round.asked
-    round.asked should (be > 0 and be <= IdentityLookupFillRate(60).allowanceOver(IdentityLookupFillInterval(30.minutes).value))
+    thePoint {
+      service.requests.map(u => java.net.URLDecoder.decode(u, "UTF-8")).count(_.contains("query=Aged film")) shouldBe round.asked
+      round.asked should (be > 0 and be <= IdentityLookupFillRate(60).allowanceOver(IdentityLookupFillInterval(30.minutes).value))
+    }
   }
 
   // Read once (CLAUDE.md): the round's one reading of the clock is what its model gaps and its renewals are asked at.
@@ -91,10 +94,12 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val clock    = new tools.MutableClock(TestWiring.FixedInstant).movingEachReadBy(java.time.Duration.ofDays(1))
     val askedAt  = mutable.Buffer.empty[Instant]
     val renewedAt = mutable.Buffer.empty[Instant]
-    fill(store(), new Service, askedAt = askedAt, renewals = at => { renewedAt += at; Nil }, fillClock = clock).round()
-    clock.readCount shouldBe 1
-    askedAt.toSeq shouldBe Seq(TestWiring.FixedInstant)
-    renewedAt.toSeq shouldBe Seq(TestWiring.FixedInstant)
+    thePoint {
+      fill(store(), new Service, askedAt = askedAt, renewals = at => { renewedAt += at; Nil }, fillClock = clock).round()
+      clock.readCount shouldBe 1
+      askedAt.toSeq shouldBe Seq(TestWiring.FixedInstant)
+      renewedAt.toSeq shouldBe Seq(TestWiring.FixedInstant)
+    }
   }
 
   it should "fetch again, last, the records and people the model reads that TMDB last gave a month ago" in {
@@ -106,9 +111,11 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     held.put(TmdbKind.Person, Seq("22" -> stamp))
     val read = Set(TmdbStore.keyOf(TmdbKind.Film, "11"), TmdbStore.keyOf(TmdbKind.Person, "22"))
     val renewals = new QuestionRenewals(store(), held, "pl-PL", _ => Nil, _ => Some(read))
-    fill(store(), service, gaps = _ => AnswersChanged.Empty, renewals = renewals.due).round()
-    service.requests.count(_.contains("/movie/11?")) shouldBe 2   // the record's two responses
-    service.requests.count(_.contains("/person/22/")) shouldBe 1
+    thePoint {
+      fill(store(), service, gaps = _ => AnswersChanged.Empty, renewals = renewals.due).round()
+      service.requests.count(_.contains("/movie/11?")) shouldBe 2   // the record's two responses
+      service.requests.count(_.contains("/person/22/")) shouldBe 1
+    }
   }
 
   "a fill round" should "ask every unanswered question once, into the model's store, so the next shadow resolve has no gap" in {
@@ -116,15 +123,17 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val service      = new Service
     gapsOf(tmdb) should be > 0
     val first = fill(tmdb, service).round()
-    first.asked shouldBe service.requests.size
-    first.asked should be > 0
-    service.requests.distinct.size shouldBe service.requests.size   // one ask per question
-    first.deferred shouldBe 0
-    gapsOf(tmdb) shouldBe 0
+    thePoint {
+      first.asked shouldBe service.requests.size
+      first.asked should be > 0
+      service.requests.distinct.size shouldBe service.requests.size   // one ask per question
+      first.deferred shouldBe 0
+      gapsOf(tmdb) shouldBe 0
 
-    // Everything is answered now: the next round asks nothing.
-    fill(tmdb, service).round().asked shouldBe 0
-    service.requests.size shouldBe first.asked
+      // Everything is answered now: the next round asks nothing.
+      fill(tmdb, service).round().asked shouldBe 0
+      service.requests.size shouldBe first.asked
+    }
   }
 
   it should "ask no more than its rate allows over the round's window, at its pace, and defer the rest" in {
@@ -133,11 +142,13 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     // 1 a minute over a 30-minute window: 30 asks, one a minute.
     val round = fill(store(), service, rate = 1, sleeps = sleeps).round()
     val unlimited = fill(store(), new Service).round().asked
-    unlimited should be > 30
-    round.asked shouldBe 30
-    service.requests.size shouldBe 30
-    round.deferred should be > 0
-    sleeps.toSeq shouldBe Seq.fill(29)(60000L)
+    thePoint {
+      unlimited should be > 30
+      round.asked shouldBe 30
+      service.requests.size shouldBe 30
+      round.deferred should be > 0
+      sleeps.toSeq shouldBe Seq.fill(29)(60000L)
+    }
   }
 
   it should "ask, of a round the model's gaps set off soon after the last, only what the rate allows since that one" in {
@@ -150,7 +161,9 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     clock.advance(java.time.Duration.ofMinutes(5))
     f.round().asked shouldBe 5                                   // 5 minutes on: 5 at 1 a minute
     clock.advance(java.time.Duration.ofHours(2))
-    f.round().asked shouldBe 30                                  // never more than a window
+    thePoint {
+      f.round().asked shouldBe 30                                  // never more than a window
+    }
   }
 
   it should "stop asking the paced service at its first overload, and run the next round at half the rate, doubling back once clean" in {
@@ -159,12 +172,14 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val rounds  = mutable.Buffer.empty[LookupFillRound]
     val f       = fill(store(), service, rate = 8, rounds = rounds)
     val first   = f.round()
-    first.backedOff shouldBe true
-    service.requests.count(_.contains(tmdb)) shouldBe 1
-    f.effectiveRate shouldBe IdentityLookupFillRate(4)
-    f.round().rate shouldBe IdentityLookupFillRate(4)
-    f.effectiveRate shouldBe IdentityLookupFillRate(8)
-    rounds.map(_.rate.perMinute) shouldBe Seq(8, 4)
+    thePoint {
+      first.backedOff shouldBe true
+      service.requests.count(_.contains(tmdb)) shouldBe 1
+      f.effectiveRate shouldBe IdentityLookupFillRate(4)
+      f.round().rate shouldBe IdentityLookupFillRate(4)
+      f.effectiveRate shouldBe IdentityLookupFillRate(8)
+      rounds.map(_.rate.perMinute) shouldBe Seq(8, 4)
+    }
   }
 
   it should "stop asking only the host that overloaded, and keep the rate when that host was not the one it paces" in {
@@ -176,15 +191,17 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val f       = fill(store(), service, rate = 600)
     val round   = f.round()
     val (failing, rest) = service.requests.partition(_.contains(other))
-    withClue(service.requests.take(12).mkString("\n")) {
-      failing.size shouldBe 1                                  // the failed host: once, then deferred
-      val clean = new Service
-      fill(store(), clean).round()
-      rest.size shouldBe clean.requests.count(!_.contains(other)) // every other host's question still asked
-      rest.size should be > 1
+    thePoint {
+      withClue(service.requests.take(12).mkString("\n")) {
+        failing.size shouldBe 1                                  // the failed host: once, then deferred
+        val clean = new Service
+        fill(store(), clean).round()
+        rest.size shouldBe clean.requests.count(!_.contains(other)) // every other host's question still asked
+        rest.size should be > 1
+      }
+      round.backedOff shouldBe true
+      f.effectiveRate shouldBe IdentityLookupFillRate(600)
     }
-    round.backedOff shouldBe true
-    f.effectiveRate shouldBe IdentityLookupFillRate(600)
   }
 
   // Read once (CLAUDE.md): a round is one unit of work: the gaps it finds due, the non-answers and failures it remembers, the
@@ -200,8 +217,10 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     fill(store(), service, gaps = _ => AnswersChanged(Set(absent), Set.empty), memory = Some(memory), fillClock = moving).round()
     moving.readCount - before shouldBe 1
     val gaps = AnswersChanged(Set(absent), Set.empty)
-    memory.due(gaps, started.plus(java.time.Duration.ofHours(23))) shouldBe AnswersChanged.Empty
-    memory.due(gaps, started.plus(java.time.Duration.ofHours(25))) shouldBe gaps
+    thePoint {
+      memory.due(gaps, started.plus(java.time.Duration.ofHours(23))) shouldBe AnswersChanged.Empty
+      memory.due(gaps, started.plus(java.time.Duration.ofHours(25))) shouldBe gaps
+    }
   }
 
   // Its completion is stamped with that same instant (`ticks.completed(.., at)`), not a read of its own by the recorder.
@@ -210,8 +229,10 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val moving  = new tools.MutableClock(started).movingEachReadBy(java.time.Duration.ofDays(1))
     val ticks   = new tools.RecordingTickRecorder
     val service = new AnyMethodByUrlHttpFetch(url => throw new HttpStatusException(404, "GET", url, None))
-    fill(store(), service, gaps = _ => AnswersChanged(Set(CandidateQuery.Title("Absent")), Set.empty), fillClock = moving, ticks = ticks).round()
-    ticks.completedAt shouldBe Seq(started)
+    thePoint {
+      fill(store(), service, gaps = _ => AnswersChanged(Set(CandidateQuery.Title("Absent")), Set.empty), fillClock = moving, ticks = ticks).round()
+      ticks.completedAt shouldBe Seq(started)
+    }
   }
 
   // A read that FAILED taught nothing about the film. One that failed without overloading (a 403, an
@@ -234,7 +255,9 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     clock.advance(java.time.Duration.ofMinutes(1))
     memory.due(asked, clock.instant()) shouldBe AnswersChanged.Empty                   // each remembered: not asked every round
     clock.advance(java.time.Duration.ofMinutes(5))
-    memory.due(asked, clock.instant()) shouldBe AnswersChanged(Set(refused, failing), Set.empty)   // the failures, minutes later
+    thePoint {
+      memory.due(asked, clock.instant()) shouldBe AnswersChanged(Set(refused, failing), Set.empty)   // the failures, minutes later
+    }
   }
 
   // The model's failures are marked against the host their read went to, and each host's round is its own: IMDb down
@@ -255,8 +278,10 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     memory.due(AnswersChanged(Set(down.head), Set.empty), clock.instant()) shouldBe AnswersChanged.Empty
     clock.advance(java.time.Duration.ofMinutes(1))
     imdbDown.set(false)
-    fill(store(), service, gaps = _ => AnswersChanged(Set(CandidateQuery.Imdb("Up")), Set.empty), memory = Some(memory)).round()
-    memory.due(AnswersChanged(Set(down.head), Set.empty), clock.instant()) shouldBe AnswersChanged(Set(down.head), Set.empty)  // IMDb is back
+    thePoint {
+      fill(store(), service, gaps = _ => AnswersChanged(Set(CandidateQuery.Imdb("Up")), Set.empty), memory = Some(memory)).round()
+      memory.due(AnswersChanged(Set(down.head), Set.empty), clock.instant()) shouldBe AnswersChanged(Set(down.head), Set.empty)  // IMDb is back
+    }
   }
 
   "a background round" should "end quietly when the worker's shutdown interrupts it, leaving the interrupt set, not escape as uncaught" in {
@@ -269,13 +294,17 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     rounds shouldBe empty
     interrupt = false
     shadow.start() // the next start runs: the interrupted round let go of `running`
-    rounds should have size 1
+    thePoint {
+      rounds should have size 1
+    }
   }
 
   it should "log a failed round WITH its stack: the catch-all's cause is unknown, and its message alone rarely names it" in {
     val warned = (shadow: LookupFill) => tools.LogCapture.thisThread(classOf[LookupFill].getName)(shadow.start())
       .filter(_.getLevel == ch.qos.logback.classic.Level.ERROR).map(e => Option(e.getThrowableProxy).map(_.getMessage))
-    warned(fill(store(), new Service, gaps = _ => throw new IllegalStateException("store down"))) shouldBe Seq(Some("store down"))
+    thePoint {
+      warned(fill(store(), new Service, gaps = _ => throw new IllegalStateException("store down"))) shouldBe Seq(Some("store down"))
+    }
   }
 
   "the pipeline's own requests" should "wait on a shared paced host no longer than one interval per shadow ask, the shadow capped by its rate" in {
@@ -298,22 +327,26 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
       if (who == "shadow") { if (scala.util.Try(live.get("https://paced.example/x")).isSuccess) shadowAsks += 1 }
       else { val before = at; pacer.get("https://paced.example/y"); pipelineWait = pipelineWait.max(at - before) }
     }
-    shadowAsks shouldBe rate.allowanceOver(10.minutes)
-    pipelineWait should be <= shadowAsks * interval
+    thePoint {
+      shadowAsks shouldBe rate.allowanceOver(10.minutes)
+      pipelineWait should be <= shadowAsks * interval
+    }
   }
 
   // What ends a host's asks for the round is the host overloading — never a permanent answer. An open breaker and a
   // network failure (a timeout is an IOException) are overload; a replayed fixture's miss and a parse error are not.
   "LookupFillLiveFetch.isOverload" should "read a breaker, a network failure and a 429/5xx as overload, and nothing else" in {
     def status(code: Int) = new HttpStatusException(code, "GET", "https://api.themoviedb.org/3/x", None)
-    LookupFillLiveFetch.isOverload(status(429)) shouldBe true
-    LookupFillLiveFetch.isOverload(status(503)) shouldBe true
-    LookupFillLiveFetch.isOverload(status(403)) shouldBe false
-    LookupFillLiveFetch.isOverload(new tools.CircuitOpenException("api.themoviedb.org", 30000L)) shouldBe true
-    LookupFillLiveFetch.isOverload(new java.net.http.HttpTimeoutException("request timed out")) shouldBe true
-    LookupFillLiveFetch.isOverload(new java.net.ConnectException("refused")) shouldBe true
-    LookupFillLiveFetch.isOverload(new java.io.FileNotFoundException("no fixture")) shouldBe false
-    LookupFillLiveFetch.isOverload(new IllegalArgumentException("bad json")) shouldBe false
+    thePoint {
+      LookupFillLiveFetch.isOverload(status(429)) shouldBe true
+      LookupFillLiveFetch.isOverload(status(503)) shouldBe true
+      LookupFillLiveFetch.isOverload(status(403)) shouldBe false
+      LookupFillLiveFetch.isOverload(new tools.CircuitOpenException("api.themoviedb.org", 30000L)) shouldBe true
+      LookupFillLiveFetch.isOverload(new java.net.http.HttpTimeoutException("request timed out")) shouldBe true
+      LookupFillLiveFetch.isOverload(new java.net.ConnectException("refused")) shouldBe true
+      LookupFillLiveFetch.isOverload(new java.io.FileNotFoundException("no fixture")) shouldBe false
+      LookupFillLiveFetch.isOverload(new IllegalArgumentException("bad json")) shouldBe false
+    }
   }
 
   "the fill's schedule" should "complete its tick only for a round that ran to its end, never at the hand-off" in {
@@ -344,7 +377,9 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
       pool.shutdown()
       pool.awaitTermination(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     } finally { release.countDown(); pool.shutdownNow(); () }
-    ticks.completedRuns shouldBe Seq(LookupFill.Tick -> 30.minutes)        // and once it ran to its end
+    thePoint {
+      ticks.completedRuns shouldBe Seq(LookupFill.Tick -> 30.minutes)        // and once it ran to its end
+    }
   }
 
   /** One fill round asking for film 77's record beside `searches`, the clock then moved past the longest failure wait: due again. */
@@ -366,9 +401,11 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     def model = new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads)
     def round(): Unit = roundAskingFilm77(tmdb, service, memory, clock)
     (1 until QuestionPolicies.RecordGiveUpFailures).foreach(_ => round())
-    model.film(TmdbId(77)) shouldBe Answer.Unknown                              // failing, not yet given up on
-    round()
-    model.film(TmdbId(77)) shouldBe Answer.Known(None)                          // filed absent: the pool decides without it
+    thePoint {
+      model.film(TmdbId(77)) shouldBe Answer.Unknown                              // failing, not yet given up on
+      round()
+      model.film(TmdbId(77)) shouldBe Answer.Known(None)                          // filed absent: the pool decides without it
+    }
   }
 
   it should "not give a record up in rounds where its host answered nothing, an outage" in {
@@ -379,7 +416,9 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     (1 to QuestionPolicies.RecordGiveUpFailures + 2).foreach { _ =>
       roundAskingFilm77(tmdb, service, memory, clock, searches = Set.empty)
     }
-    new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(TmdbId(77)) shouldBe Answer.Unknown
+    thePoint {
+      new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(TmdbId(77)) shouldBe Answer.Unknown
+    }
   }
 
   // The review of 082bc97ed (2026-10-30): the failures counted IN A ROW were never reset by an answer, and the give-up
@@ -394,8 +433,10 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     def round(): Unit = roundAskingFilm77(store(), service, memory, clock)
     (1 until QuestionPolicies.RecordGiveUpFailures).foreach(_ => round())
     failing = false
-    round()                                                              // answered: the run of failures is over
-    memory.failed(Seq(Question.FilmRecord(TmdbId(77))), clock.instant()) shouldBe Map(Question.FilmRecord(TmdbId(77)) -> 1)
+    thePoint {
+      round()                                                              // answered: the run of failures is over
+      memory.failed(Seq(Question.FilmRecord(TmdbId(77))), clock.instant()) shouldBe Map(Question.FilmRecord(TmdbId(77)) -> 1)
+    }
   }
 
   it should "keep the response of a record that answered when it gives up on the one that kept failing" in {
@@ -409,8 +450,10 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     (1 to QuestionPolicies.RecordGiveUpFailures).foreach { _ =>
       roundAskingFilm77(tmdb, service, memory, clock)
     }
-    new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(TmdbId(77)).answered.flatten.map(_.title) shouldBe
-      Some("Siedemdziesiąt siedem")
+    thePoint {
+      new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(TmdbId(77)).answered.flatten.map(_.title) shouldBe
+        Some("Siedemdziesiąt siedem")
+    }
   }
 
   "A round's asks" should "sort into unanswered, answered and failed by host, and give up a record its answering host keeps failing" in {
@@ -420,8 +463,10 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
       LookupFillLedger.Round(Seq(a), Set(b), Map(Some("imdb") -> Seq(c)))
     val giveUp = QuestionPolicies.RecordGiveUpFailures
     val hosts  = Map(QuestionMemory.TmdbHost -> (3, 1, 0), "imdb" -> (0, 4, 0))
-    LookupFillLedger.givenUp(Seq((a, None, giveUp), (b, None, giveUp - 1), (c, Some("imdb"), giveUp), (d, None, giveUp)), hosts) shouldBe
-      Seq(1 -> giveUp)
+    thePoint {
+      LookupFillLedger.givenUp(Seq((a, None, giveUp), (b, None, giveUp - 1), (c, Some("imdb"), giveUp), (d, None, giveUp)), hosts) shouldBe
+        Seq(1 -> giveUp)
+    }
   }
 }
 

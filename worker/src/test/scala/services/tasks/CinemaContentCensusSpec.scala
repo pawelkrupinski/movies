@@ -9,6 +9,7 @@ import services.cinemas.common.CinemaScraper
 import services.scrapes.ScrapeArchiveRepository
 
 import java.time.{Clock, Instant, ZoneOffset}
+import tools.ThePoint.thePoint
 
 /**
  * Locks the signal that separates a cinema whose parser has silently stopped
@@ -75,8 +76,10 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
   "CinemaContentCensus" should "report the longest-quiet cinema's age and the never-produced count" in {
     val (c, oldestAge, neverContent) = census(new StubArchive(healthyStamps))
     c.sample()
-    valueOf(oldestAge) shouldBe (40 * 86400).toDouble
-    valueOf(neverContent) shouldBe 1.0
+    thePoint {
+      valueOf(oldestAge) shouldBe (40 * 86400).toDouble
+      valueOf(neverContent) shouldBe 1.0
+    }
   }
 
   // Split for the same reason CinemaScrapeCensus splits its pair: a cinema with no
@@ -85,14 +88,18 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
   it should "keep a never-produced cinema out of the age gauge rather than calling it 0s old" in {
     val (c, oldestAge, neverContent) = census(new StubArchive(Map(never.displayName -> ContentStamp(None))))
     c.sample()
-    valueOf(oldestAge) shouldBe 0.0    // no age to report, not "brand new"
-    valueOf(neverContent) shouldBe 3.0 // the two absent from the archive count too
+    thePoint {
+      valueOf(oldestAge) shouldBe 0.0    // no age to report, not "brand new"
+      valueOf(neverContent) shouldBe 3.0 // the two absent from the archive count too
+    }
   }
 
   it should "count a cinema absent from the archive as never having produced" in {
     val (c, _, neverContent) = census(new StubArchive(Map(producing.displayName -> ContentStamp(Some(now)))))
     c.sample()
-    valueOf(neverContent) shouldBe 2.0
+    thePoint {
+      valueOf(neverContent) shouldBe 2.0
+    }
   }
 
   // THE case this metric would otherwise invert. `contentStamps` returns an empty
@@ -110,9 +117,11 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
     archive.stamps = Map.empty // the scan came back incomplete
     c.sample()
 
-    valueOf(oldestAge) shouldBe ageBefore
-    valueOf(neverContent) shouldBe neverBefore
-    neverBefore should be < roster.size.toDouble // and emphatically not "all of them"
+    thePoint {
+      valueOf(oldestAge) shouldBe ageBefore
+      valueOf(neverContent) shouldBe neverBefore
+      neverBefore should be < roster.size.toDouble // and emphatically not "all of them"
+    }
   }
 
   it should "read an empty archive as no cinemas when the roster is empty too" in {
@@ -120,7 +129,9 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
     val (oldestAge, neverContent) = CinemaContentCensus.gauges(registry)
     new CinemaContentCensus(Seq.empty, new StubArchive(Map.empty), oldestAge, neverContent,
       CinemaContentCensus.staleVenuesGauge(registry), CinemaContentCensus.notReopenedGauge(registry), Country.Poland, Clock.fixed(now, ZoneOffset.UTC), threadPools = tools.ThreadPools.Unmanaged).sample()
-    valueOf(neverContent) shouldBe 0.0
+    thePoint {
+      valueOf(neverContent) shouldBe 0.0
+    }
   }
 
   // THE STALE-VENUE COUNT. The oldest age is one venue — the roster's worst — so it cannot say
@@ -134,15 +145,19 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
       justQuiet.displayName -> ContentStamp(Some(now.minusSeconds(7 * 86400 + 3600))))
     val (c, oldestAge, _, stale) = censusWithStale(new StubArchive(stamps))
     c.sample()
-    valueOf(oldestAge) shouldBe (40 * 86400).toDouble                // unchanged: still the worst one
-    valueOf(stale) shouldBe 2.0                                      // …which is not the only one
+    thePoint {
+      valueOf(oldestAge) shouldBe (40 * 86400).toDouble                // unchanged: still the worst one
+      valueOf(stale) shouldBe 2.0                                      // …which is not the only one
+    }
   }
 
   it should "leave out a venue that has never produced — its own gauge counts it, and it has no age" in {
     val (c, _, neverContent, stale) = censusWithStale(new StubArchive(healthyStamps))
     c.sample()
-    valueOf(stale) shouldBe 1.0                                      // the 40-day one only
-    valueOf(neverContent) shouldBe 1.0
+    thePoint {
+      valueOf(stale) shouldBe 1.0                                      // the 40-day one only
+      valueOf(neverContent) shouldBe 1.0
+    }
   }
 
   it should "not count a venue quiet for less than a week — a repertory programme gap" in {
@@ -150,7 +165,9 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
       producing.displayName -> ContentStamp(Some(now.minusSeconds(6 * 86400))),
       quiet.displayName     -> ContentStamp(Some(now.minusSeconds(7 * 86400))))))  // exactly a week: not past it
     c.sample()
-    valueOf(stale) shouldBe 0.0
+    thePoint {
+      valueOf(stale) shouldBe 0.0
+    }
   }
 
   // 2026-09-27..29: 17 US drive-ins closed for the season held CinemaContentStaleVenuesGrowing
@@ -163,8 +180,10 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
       quiet.displayName     -> ContentStamp(Some(now.minusSeconds(40 * 86400)), noScheduleListed = true),
       never.displayName     -> ContentStamp(Some(now.minusSeconds(30 * 86400))))))
     c.sample()
-    valueOf(stale) shouldBe 1.0                                      // the unvouched 30-day one only
-    valueOf(oldestAge) shouldBe (40 * 86400).toDouble                // still visible as the quietest
+    thePoint {
+      valueOf(stale) shouldBe 1.0                                      // the unvouched 30-day one only
+      valueOf(oldestAge) shouldBe (40 * 86400).toDouble                // still visible as the quietest
+    }
   }
 
   // An open-air screen dark since September is not a parser gone quiet: off its season it counts in
@@ -186,7 +205,9 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
 
     val (summer, _, _, summerStale) = censusWithStale(new StubArchive(stamps(now)), scrapers)  // 2026-08-03
     summer.sample()
-    valueOf(summerStale) shouldBe 1.0
+    thePoint {
+      valueOf(summerStale) shouldBe 1.0
+    }
   }
 
   // On 1 May every open-air screen re-enters its season with its last content from September, and
@@ -205,9 +226,11 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
       (valueOf(age), valueOf(stale))
     }
 
-    readingAt("2027-05-01T12:00:00Z", "2026-09-20T18:00:00Z") shouldBe ((0.0, 0.0))     // not reopened yet
-    readingAt("2027-05-20T00:00:00Z", "2026-09-20T18:00:00Z") shouldBe ((0.0, 0.0))     // still not: no spring step
-    readingAt("2027-06-12T00:00:00Z", "2027-06-02T00:00:00Z") shouldBe ((10 * 86400).toDouble, 1.0)  // listed, then quiet
+    thePoint {
+      readingAt("2027-05-01T12:00:00Z", "2026-09-20T18:00:00Z") shouldBe ((0.0, 0.0))     // not reopened yet
+      readingAt("2027-05-20T00:00:00Z", "2026-09-20T18:00:00Z") shouldBe ((0.0, 0.0))     // still not: no spring step
+      readingAt("2027-06-12T00:00:00Z", "2027-06-02T00:00:00Z") shouldBe ((10 * 86400).toDouble, 1.0)  // listed, then quiet
+    }
   }
 
   // One that never reopens — a site rebuilt over winter, parsing to nothing — must not stay hidden all
@@ -224,8 +247,10 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
       c.sample()
       (valueOf(stale), valueOf(notReopened))
     }
-    readingAt("2027-07-10T00:00:00Z") shouldBe ((0.0, 0.0))
-    readingAt("2027-07-20T00:00:00Z") shouldBe ((0.0, 1.0))
+    thePoint {
+      readingAt("2027-07-10T00:00:00Z") shouldBe ((0.0, 0.0))
+      readingAt("2027-07-20T00:00:00Z") shouldBe ((0.0, 1.0))
+    }
   }
 
   it should "leave a seasonal venue that has never listed anything to the never-content gauge alone" in {
@@ -234,7 +259,9 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
       new StubArchive(Map(rooftop.displayName -> ContentStamp(None))), Seq(new StubCinemaScraper(rooftop)),
       Clock.fixed(Instant.parse("2027-07-20T00:00:00Z"), ZoneOffset.UTC))
     c.sample()
-    (valueOf(neverContent), valueOf(notReopened)) shouldBe ((1.0, 0.0))
+    thePoint {
+      (valueOf(neverContent), valueOf(notReopened)) shouldBe ((1.0, 0.0))
+    }
   }
 
   // Its alert compares today with yesterday's LOWEST reading, so a zero published at boot would
@@ -246,7 +273,9 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
     c.sample()
     archive.stamps = Map.empty
     c.sample()
-    valueOf(stale) shouldBe 1.0
+    thePoint {
+      valueOf(stale) shouldBe 1.0
+    }
   }
 
   /** The archive `census` follows, once its first reading found the 40-day-quiet venue stale. */
@@ -271,10 +300,12 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
     clock.advance(java.time.Duration.ofHours(2))
     c.sample()
 
-    archive.reads shouldBe 1
-    valueOf(stale) shouldBe 0.0
-    valueOf(neverContent) shouldBe 0.0
-    valueOf(oldestAge) shouldBe (3 * 3600).toDouble                  // the one that produced an hour before `now`
+    thePoint {
+      archive.reads shouldBe 1
+      valueOf(stale) shouldBe 0.0
+      valueOf(neverContent) shouldBe 0.0
+      valueOf(oldestAge) shouldBe (3 * 3600).toDouble                  // the one that produced an hour before `now`
+    }
   }
 
   it should "take an empty scrape's word that the venue lists no schedule, but not over newer content" in {
@@ -289,8 +320,10 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
     filing.record(models.ScrapeAttempt(producing, Cinema.cityOf(producing), now.minusSeconds(7200), listingComplete = true,
       films = Seq.empty, emptyListing = models.EmptyListing.NoScheduleListed))
     c.sample()
-    valueOf(stale) shouldBe 0.0                                      // closed for the season, on its own word
-    archive.reads shouldBe 1
+    thePoint {
+      valueOf(stale) shouldBe 0.0                                      // closed for the season, on its own word
+      archive.reads shouldBe 1
+    }
   }
 
   it should "read again until a read succeeds, then once a day" in {
@@ -306,7 +339,9 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
     clock.advance(java.time.Duration.ofHours(23)); c.sample()
     archive.reads shouldBe 2
     clock.advance(java.time.Duration.ofHours(1)); c.sample()
-    archive.reads shouldBe 3
+    thePoint {
+      archive.reads shouldBe 3
+    }
   }
 
   private val film = models.CinemaMovie(models.Movie("Film"), quiet, None, None, None, Nil, Nil, Nil)

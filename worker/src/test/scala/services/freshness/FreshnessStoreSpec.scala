@@ -9,6 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import java.time.Instant
 import scala.concurrent.duration._
 import models.FreshnessKind
+import tools.ThePoint.thePoint
 
 class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
   import FreshnessKind._
@@ -17,34 +18,44 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
 
   "isFresh" should "be false for a key never marked" in {
     val store = new InMemoryFreshnessStore
-    store.isFresh("scrape|kino-x", CinemaScrape, t0) shouldBe false
+    thePoint {
+      store.isFresh("scrape|kino-x", CinemaScrape, t0) shouldBe false
+    }
   }
 
   it should "be true within the kind's TTL and false past it" in {
     val store = new InMemoryFreshnessStore
     store.markFresh("scrape|kino-x", CinemaScrape, t0) // 60min default TTL
-    store.isFresh("scrape|kino-x", CinemaScrape, t0.plusSeconds(59 * 60)) shouldBe true
-    store.isFresh("scrape|kino-x", CinemaScrape, t0.plusSeconds(61 * 60)) shouldBe false
+    thePoint {
+      store.isFresh("scrape|kino-x", CinemaScrape, t0.plusSeconds(59 * 60)) shouldBe true
+      store.isFresh("scrape|kino-x", CinemaScrape, t0.plusSeconds(61 * 60)) shouldBe false
+    }
   }
 
   it should "use the per-kind TTL — a 4h rating stays fresh long after a 60min scrape would be stale" in {
     val store = new InMemoryFreshnessStore
     store.markFresh("imdb|movie", ImdbRating, t0) // 4h TTL
-    store.isFresh("imdb|movie", ImdbRating, t0.plus(3, java.time.temporal.ChronoUnit.HOURS)) shouldBe true
-    store.isFresh("imdb|movie", ImdbRating, t0.plus(5, java.time.temporal.ChronoUnit.HOURS)) shouldBe false
+    thePoint {
+      store.isFresh("imdb|movie", ImdbRating, t0.plus(3, java.time.temporal.ChronoUnit.HOURS)) shouldBe true
+      store.isFresh("imdb|movie", ImdbRating, t0.plus(5, java.time.temporal.ChronoUnit.HOURS)) shouldBe false
+    }
   }
 
   it should "treat a permanent kind (TMDB resolve) as fresh forever once stamped" in {
     val store = new InMemoryFreshnessStore
     store.markFresh("tmdb|movie", TmdbResolve, t0)
-    store.isFresh("tmdb|movie", TmdbResolve, t0.plus(3650, java.time.temporal.ChronoUnit.DAYS)) shouldBe true
+    thePoint {
+      store.isFresh("tmdb|movie", TmdbResolve, t0.plus(3650, java.time.temporal.ChronoUnit.DAYS)) shouldBe true
+    }
   }
 
   "lastFetchedAt" should "return the recorded instant" in {
     val store = new InMemoryFreshnessStore
     store.lastFetchedAt("k") shouldBe None
     store.markFresh("k", DetailEnrich, t0)
-    store.lastFetchedAt("k") shouldBe Some(t0)
+    thePoint {
+      store.lastFetchedAt("k") shouldBe Some(t0)
+    }
   }
 
   "invalidate" should "drop a stamp so the work reads as stale again" in {
@@ -52,41 +63,53 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
     store.markFresh("imdb|tmdb:42", ImdbRating, t0)
     store.isFresh("imdb|tmdb:42", ImdbRating, t0.plusSeconds(60)) shouldBe true
     store.invalidate("imdb|tmdb:42")
-    store.lastFetchedAt("imdb|tmdb:42") shouldBe None
-    store.isFresh("imdb|tmdb:42", ImdbRating, t0.plusSeconds(60)) shouldBe false
+    thePoint {
+      store.lastFetchedAt("imdb|tmdb:42") shouldBe None
+      store.isFresh("imdb|tmdb:42", ImdbRating, t0.plusSeconds(60)) shouldBe false
+    }
   }
 
   it should "be a harmless no-op for an unknown key" in {
     val store = new InMemoryFreshnessStore
-    noException should be thrownBy store.invalidate("never|stamped")
+    thePoint {
+      noException should be thrownBy store.invalidate("never|stamped")
+    }
   }
 
   "Freshness.ttlFor" should "give 4h for every rating source and a permanent (None) TMDB resolve" in {
-    Freshness.ttlFor(ImdbRating)    shouldBe Some(4.hours)
-    Freshness.ttlFor(FilmwebRating) shouldBe Some(4.hours)
-    Freshness.ttlFor(RtRating)      shouldBe Some(4.hours)
-    Freshness.ttlFor(McRating)      shouldBe Some(4.hours)
-    Freshness.ttlFor(CinemaScrape)  shouldBe Some(60.minutes) // default; tunable via KINOWO_SCRAPE_FRESHNESS_MINUTES
-    Freshness.ttlFor(DetailEnrich)  shouldBe Some(6.hours)
-    Freshness.ttlFor(TmdbResolve)   shouldBe None
+    thePoint {
+      Freshness.ttlFor(ImdbRating)    shouldBe Some(4.hours)
+      Freshness.ttlFor(FilmwebRating) shouldBe Some(4.hours)
+      Freshness.ttlFor(RtRating)      shouldBe Some(4.hours)
+      Freshness.ttlFor(McRating)      shouldBe Some(4.hours)
+      Freshness.ttlFor(CinemaScrape)  shouldBe Some(60.minutes) // default; tunable via KINOWO_SCRAPE_FRESHNESS_MINUTES
+      Freshness.ttlFor(DetailEnrich)  shouldBe Some(6.hours)
+      Freshness.ttlFor(TmdbResolve)   shouldBe None
+    }
   }
 
   "The scrape freshness knob" should "let KINOWO_SCRAPE_FRESHNESS_MINUTES override the scrape TTL" in {
     def resolved(vars: (String, String)*) =
       new settings.ProcessConfiguration(tools.Env.of(vars*)).scrapeFreshness(Freshness.DefaultScrapeFreshness).value
-    resolved("KINOWO_SCRAPE_FRESHNESS_MINUTES" -> "45") shouldBe 45.minutes
-    // a non-positive / unparseable value falls back to the 60min default
-    resolved("KINOWO_SCRAPE_FRESHNESS_MINUTES" -> "0") shouldBe 60.minutes
-    resolved() shouldBe Freshness.DefaultScrapeTtl
+    thePoint {
+      resolved("KINOWO_SCRAPE_FRESHNESS_MINUTES" -> "45") shouldBe 45.minutes
+      // a non-positive / unparseable value falls back to the 60min default
+      resolved("KINOWO_SCRAPE_FRESHNESS_MINUTES" -> "0") shouldBe 60.minutes
+      resolved() shouldBe Freshness.DefaultScrapeTtl
+    }
   }
 
   "FreshnessKind labels" should "be unique and round-trip via byLabel" in {
-    FreshnessKind.all.map(_.label).distinct should have size FreshnessKind.all.size
-    FreshnessKind.all.foreach(k => FreshnessKind.byLabel(k.label) shouldBe Some(k))
+    thePoint {
+      FreshnessKind.all.map(_.label).distinct should have size FreshnessKind.all.size
+      FreshnessKind.all.foreach(k => FreshnessKind.byLabel(k.label) shouldBe Some(k))
+    }
   }
 
   "whenReady" should "be already complete for the in-memory store (nothing to hydrate)" in {
-    new InMemoryFreshnessStore().whenReady(CinemaScrape).isCompleted shouldBe true
+    thePoint {
+      new InMemoryFreshnessStore().whenReady(CinemaScrape).isCompleted shouldBe true
+    }
   }
 
   "isReady" should "mirror whenReady's completion (gate for the detail/rating reapers)" in {
@@ -95,7 +118,9 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
     val stillHydrating = new InMemoryFreshnessStore {
       override def whenReady(kind: FreshnessKind): Future[Unit] = Promise[Unit]().future
     }
-    stillHydrating.isReady(DetailEnrich) shouldBe false
+    thePoint {
+      stillHydrating.isReady(DetailEnrich) shouldBe false
+    }
   }
 
   // The detail/rating stamps load in the REST phase, after the scrape phase. Their
@@ -114,8 +139,10 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
       restReady   = restReady,
       sleep       = _ => ()
     )
-    sawRestPendingDuringLoad shouldBe true   // not signalled before the load finished
-    restReady.future.isCompleted shouldBe true // signalled once it did
+    thePoint {
+      sawRestPendingDuringLoad shouldBe true   // not signalled before the load finished
+      restReady.future.isCompleted shouldBe true // signalled once it did
+    }
   }
 
   // Fix 2: the scrape stamps load first and signal readiness BEFORE the rest of
@@ -139,7 +166,9 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
     ready.future.isCompleted shouldBe true // scrape-ready fired though rest is still blocked
     restMayFinish.countDown()
     t.join(SpecTimeouts.Io.toMillis)
-    order.toSeq shouldBe List("scrape", "rest")
+    thePoint {
+      order.toSeq shouldBe List("scrape", "rest")
+    }
   }
 
   // Boot-storm fix: a transient scrape-hydrate failure (a slow/throttled Mongo —
@@ -160,9 +189,11 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
       maxScrapeAttempts = 5,
       sleep             = _ => { sleeps += 1 }
     )
-    attempts shouldBe 3 // stopped retrying the moment a load succeeded
-    sleeps   shouldBe 2 // one wait between each of the three attempts
-    ready.future.isCompleted shouldBe true
+    thePoint {
+      attempts shouldBe 3 // stopped retrying the moment a load succeeded
+      sleeps   shouldBe 2 // one wait between each of the three attempts
+      ready.future.isCompleted shouldBe true
+    }
   }
 
   // The anti-wedge guarantee survives the retry: a genuinely-down Mongo (every
@@ -179,8 +210,10 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
       maxScrapeAttempts = 4,
       sleep             = _ => ()
     )
-    attempts shouldBe 4 // retried the whole budget, not a single fail-open attempt
-    ready.future.isCompleted shouldBe true
+    thePoint {
+      attempts shouldBe 4 // retried the whole budget, not a single fail-open attempt
+      ready.future.isCompleted shouldBe true
+    }
   }
 
   // The boot hydrate runs in the background while the worker already works: a merge's invalidate or a
@@ -194,9 +227,11 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
     mirror.hydrate("imdb|tmdb:1", t0)
     mirror.hydrate("imdb|tmdb:2", t0)
     mirror.hydrate("imdb|tmdb:3", t0)
-    mirror.get("imdb|tmdb:1") shouldBe Some(t0.plusSeconds(60))
-    mirror.get("imdb|tmdb:2") shouldBe None
-    mirror.get("imdb|tmdb:3") shouldBe Some(t0)
+    thePoint {
+      mirror.get("imdb|tmdb:1") shouldBe Some(t0.plusSeconds(60))
+      mirror.get("imdb|tmdb:2") shouldBe None
+      mirror.get("imdb|tmdb:3") shouldBe Some(t0)
+    }
   }
 
   it should "stop tracking the worker's writes once the hydrate is done" in {
@@ -205,6 +240,8 @@ class FreshnessStoreSpec extends AnyFlatSpec with Matchers {
     mirror.hydrated()
     mirror.writtenDuringHydrate shouldBe 0
     mirror.put("k", t0.plusSeconds(1))
-    mirror.writtenDuringHydrate shouldBe 0
+    thePoint {
+      mirror.writtenDuringHydrate shouldBe 0
+    }
   }
 }

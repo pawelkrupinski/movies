@@ -16,6 +16,7 @@ import tools.MutableClock
 import java.time.Instant
 import scala.concurrent.duration.*
 import services.identity.vocabulary.Question
+import tools.ThePoint.thePoint
 
 /**
  * The staging screen's publisher: a cluster whose take waits stages, with each question it waits on and what the
@@ -86,17 +87,19 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     publisher(docs).publish()
 
     val Seq(staged) = shown(docs)
-    staged.staging shouldBe true
-    staged.listings.map(_.venue) shouldBe Seq("Kino Muza", "Rialto")
-    (staged.modelGaps, staged.questionCount, staged.attempted) shouldBe ((1, 3, 2))
-    staged.take.basis shouldBe "NoEvidence"
-    staged.questions.map(q => (q.text, q.outcome, q.attempts, q.host)) shouldBe Seq(
-      ("find|tt1160419", StagedQuestion.NotAttempted, 0, None),
-      ("wiki|record|Q123", StagedQuestion.Failed, 2, Some("www.wikidata.org")),
-      ("imdb|title|Diuna", StagedQuestion.Answered, 0, None))
-    staged.questions(1).nextRetryAt shouldBe Some(Instant.parse("2026-10-24T12:10:00Z").toEpochMilli)
-    new IdentityStaging(docs).read(Map.empty).head.beat.map(b => (b.staging, b.openByKind)) shouldBe
-      Some((1, Map("Find" -> 1, "FamilyRecord" -> 1)))
+    thePoint {
+      staged.staging shouldBe true
+      staged.listings.map(_.venue) shouldBe Seq("Kino Muza", "Rialto")
+      (staged.modelGaps, staged.questionCount, staged.attempted) shouldBe ((1, 3, 2))
+      staged.take.basis shouldBe "NoEvidence"
+      staged.questions.map(q => (q.text, q.outcome, q.attempts, q.host)) shouldBe Seq(
+        ("find|tt1160419", StagedQuestion.NotAttempted, 0, None),
+        ("wiki|record|Q123", StagedQuestion.Failed, 2, Some("www.wikidata.org")),
+        ("imdb|title|Diuna", StagedQuestion.Answered, 0, None))
+      staged.questions(1).nextRetryAt shouldBe Some(Instant.parse("2026-10-24T12:10:00Z").toEpochMilli)
+      new IdentityStaging(docs).read(Map.empty).head.beat.map(b => (b.staging, b.openByKind)) shouldBe
+        Some((1, Map("Find" -> 1, "FamilyRecord" -> 1)))
+    }
   }
 
   it should "resolve a cluster that waits on nothing now, with the take it got, how long it waited, and its questions' last outcomes" in {
@@ -114,11 +117,13 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     live.publish()
 
     val Seq(resolved) = shown(docs)
-    resolved.resolution shouldBe Some(StagedCluster.Settled)
-    resolved.take.title shouldBe Some("Dune: Part One")
-    resolved.resolvedAt.get - resolved.since shouldBe 7.minutes.toMillis
-    resolved.questions.map(q => q.text -> q.outcome).toMap shouldBe
-      Map("imdb|title|Diuna" -> StagedQuestion.Answered, "find|tt1160419" -> StagedQuestion.Absent)
+    thePoint {
+      resolved.resolution shouldBe Some(StagedCluster.Settled)
+      resolved.take.title shouldBe Some("Dune: Part One")
+      resolved.resolvedAt.get - resolved.since shouldBe 7.minutes.toMillis
+      resolved.questions.map(q => q.text -> q.outcome).toMap shouldBe
+        Map("imdb|title|Diuna" -> StagedQuestion.Answered, "find|tt1160419" -> StagedQuestion.Absent)
+    }
   }
 
   it should "keep why a take was decided: the first lines of its explanation, the rest counted" in {
@@ -134,7 +139,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     projected(decidedOn(dune, Some(438631)))
     live.publish()
     val Seq(decided) = shown(docs)
-    decided.take.explanation shouldBe why.take(StagingSnapshots.ExplanationShown) :+ "… and 2 more"
+    thePoint {
+      decided.take.explanation shouldBe why.take(StagingSnapshots.ExplanationShown) :+ "… and 2 more"
+    }
   }
 
   // Most new films are asked inline and settle inside one projection: no publish ever sees them waiting.
@@ -158,7 +165,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
 
     clock.advanceSeconds(20)
     live.publish()   // nothing moved since: both stay listed, unchanged
-    shown(docs).map(_.resolution) should contain theSameElementsAs Seq(Some(StagedCluster.Changed), Some(StagedCluster.Decided))
+    thePoint {
+      shown(docs).map(_.resolution) should contain theSameElementsAs Seq(Some(StagedCluster.Changed), Some(StagedCluster.Decided))
+    }
   }
 
   it should "call a cluster whose listings no longer form it regrouped, written once for the database to delete after the window" in {
@@ -182,7 +191,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
 
     clock.advanceSeconds(20)
     live.publish()
-    docs.written shouldBe Seq("pl|beat")   // a resolution is never written again: the database deletes it
+    thePoint {
+      docs.written shouldBe Seq("pl|beat")   // a resolution is never written again: the database deletes it
+    }
   }
 
   /** Belle published with film 1, the clock moved on twenty seconds. */
@@ -204,8 +215,10 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     taken = Some(resolution(decision(Seq(belle), None, ResolverDecision.Basis.Vetoed)))
     projected(moved(belle, Some(2), None).copy(basisAfter = Some(ResolverDecision.Basis.Vetoed)))
     live.publish()
-    shown(docs).map(c => (c.resolution, c.was, c.take.basis)) should contain theSameElementsAs Seq(
-      (Some(StagedCluster.Changed), Some(1), "OwnMatch"), (Some(StagedCluster.Lost), Some(2), "Vetoed"))
+    thePoint {
+      shown(docs).map(c => (c.resolution, c.was, c.take.basis)) should contain theSameElementsAs Seq(
+        (Some(StagedCluster.Changed), Some(1), "OwnMatch"), (Some(StagedCluster.Lost), Some(2), "Vetoed"))
+    }
   }
 
   it should "say what a moved take was before and why — its film titled, basis, confidence, reason, rule and runner-up" in {
@@ -218,11 +231,13 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     projected(decidedOn(dune, Some(438631)))
     live.publish()
     val changed = shown(docs).find(_.resolution.contains(StagedCluster.Changed)).get
-    changed.before.map(b => (b.film, b.title, b.basis, b.confidence)) shouldBe Some((Some(1), Some("Belle (2013)"), "OwnMatch", 0.71))
-    changed.before.get.explanation shouldBe Seq("best tmdb 1 at 71.0%", "decided by resolver:title-year",
-      "runner-up then: tmdb 2 Belle (2021) — the film taken now")
-    (changed.take.film, changed.take.title, changed.take.basis) shouldBe ((Some(2), Some("Belle (2021)"), "Agreed"))
-    shown(docs).find(_.resolution.contains(StagedCluster.Decided)).get.before shouldBe None   // a new listing held nothing
+    thePoint {
+      changed.before.map(b => (b.film, b.title, b.basis, b.confidence)) shouldBe Some((Some(1), Some("Belle (2013)"), "OwnMatch", 0.71))
+      changed.before.get.explanation shouldBe Seq("best tmdb 1 at 71.0%", "decided by resolver:title-year",
+        "runner-up then: tmdb 2 Belle (2021) — the film taken now")
+      (changed.take.film, changed.take.title, changed.take.basis) shouldBe ((Some(2), Some("Belle (2021)"), "Agreed"))
+      shown(docs).find(_.resolution.contains(StagedCluster.Decided)).get.before shouldBe None   // a new listing held nothing
+    }
   }
 
   /** `key` as a venue published it: a year, a director, a runtime and a poster. */
@@ -250,23 +265,25 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val changed = shown(docs).find(_.resolution.contains(StagedCluster.Changed)).get
     def facts(fs: Seq[StagedFact]) = fs.map(f => f.name -> f.value).toMap
 
-    facts(changed.listings.head.facts) should contain allOf ("year" -> "2021", "directors" -> "Mamoru Hosoda", "runtime" -> "111 min",
-      "poster" -> "https://kino.example/Belle.jpg")
-    facts(changed.take.filmFacts) should contain allOf ("tmdb" -> "2", "year" -> "2021", "original title" -> "竜とそばかすの姫",
-      "directors" -> "Mamoru Hosoda", "countries" -> "JP", "runtime" -> "121 min", "genres" -> "Animation, Fantasy")
-    facts(changed.before.get.filmFacts) should contain allOf ("tmdb" -> "1", "year" -> "2013", "directors" -> "Amma Asante", "imdb" -> "tt2404639")
-    // each trace of the listing: against the film it holds now, and against the one it held, a year gap of 8 then
-    changed.take.nodes.map(n => (n.venue, n.rawTitle)) shouldBe Seq(("Kino Amok", "Belle"))
-    facts(changed.take.nodes.head.facts) should contain allOf ("candidate" -> "tmdb 2 Belle", "score" -> "90.0%",
-      "runner-up" -> "tmdb 3 at 4.0%", "accepted" -> "title-year", "measure year.gap" -> "0", "measure director" -> "same_person",
-      "refused" -> "sole-work: below the cut (tmdb 3) — p 4.0% < 40.0%")
-    facts(changed.before.get.nodes.head.facts) should contain allOf ("candidate" -> "tmdb 1 Belle", "measure year.gap" -> "8")
-    facts(changed.before.get.nodes.head.facts) should contain ("decided by" -> "resolver:title")
-    facts(changed.take.nodes.head.facts).keySet should contain allOf ("decided by", "stage")
-    // what moved: the listing's runtime, which it billed none of before; set off by a scrape
-    changed.trigger shouldBe Some("scrape")
-    facts(changed.listings.head.formerly).get("runtime") shouldBe None
-    facts(changed.listings.head.formerly) should contain ("year" -> "2021")
+    thePoint {
+      facts(changed.listings.head.facts) should contain allOf ("year" -> "2021", "directors" -> "Mamoru Hosoda", "runtime" -> "111 min",
+        "poster" -> "https://kino.example/Belle.jpg")
+      facts(changed.take.filmFacts) should contain allOf ("tmdb" -> "2", "year" -> "2021", "original title" -> "竜とそばかすの姫",
+        "directors" -> "Mamoru Hosoda", "countries" -> "JP", "runtime" -> "121 min", "genres" -> "Animation, Fantasy")
+      facts(changed.before.get.filmFacts) should contain allOf ("tmdb" -> "1", "year" -> "2013", "directors" -> "Amma Asante", "imdb" -> "tt2404639")
+      // each trace of the listing: against the film it holds now, and against the one it held, a year gap of 8 then
+      changed.take.nodes.map(n => (n.venue, n.rawTitle)) shouldBe Seq(("Kino Amok", "Belle"))
+      facts(changed.take.nodes.head.facts) should contain allOf ("candidate" -> "tmdb 2 Belle", "score" -> "90.0%",
+        "runner-up" -> "tmdb 3 at 4.0%", "accepted" -> "title-year", "measure year.gap" -> "0", "measure director" -> "same_person",
+        "refused" -> "sole-work: below the cut (tmdb 3) — p 4.0% < 40.0%")
+      facts(changed.before.get.nodes.head.facts) should contain allOf ("candidate" -> "tmdb 1 Belle", "measure year.gap" -> "8")
+      facts(changed.before.get.nodes.head.facts) should contain ("decided by" -> "resolver:title")
+      facts(changed.take.nodes.head.facts).keySet should contain allOf ("decided by", "stage")
+      // what moved: the listing's runtime, which it billed none of before; set off by a scrape
+      changed.trigger shouldBe Some("scrape")
+      facts(changed.listings.head.formerly).get("runtime") shouldBe None
+      facts(changed.listings.head.formerly) should contain ("year" -> "2021")
+    }
   }
 
   it should "list a staging cluster's listings' facts as the projection last read them, and keep them while it reads others" in {
@@ -282,7 +299,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     read = Nil   // a scoped projection of other venues
     taken = Some(resolution(decision(Seq(dune), unanswered = 1)))
     live.publish()
-    listed should contain ("year" -> "2021")
+    thePoint {
+      listed should contain ("year" -> "2021")
+    }
   }
 
   it should "list a new listing re-keying a cluster as joined, and none of its listings decided or moved" in {
@@ -296,7 +315,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     taken = Some(resolution(decision(Seq(early, dune), Some(438631), ResolverDecision.Basis.OwnMatch), decision(Seq(early, belle))))
     projected(decidedOn(early, Some(438631), joined = true))
     live.publish()
-    shown(docs).map(c => (c.resolution, c.listings.map(_.rawTitle), c.listingCount)) shouldBe Seq((Some(StagedCluster.Joined), Seq("A Diuna"), 1))
+    thePoint {
+      shown(docs).map(c => (c.resolution, c.listings.map(_.rawTitle), c.listingCount)) shouldBe Seq((Some(StagedCluster.Joined), Seq("A Diuna"), 1))
+    }
   }
 
   // A new cluster's families asked inline: it waited, and settled, inside one projection, between two publishes.
@@ -311,9 +332,11 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     clock.advanceSeconds(20)
     live.publish()
     val Seq(resolved) = shown(docs)
-    (resolved.resolution, resolved.since, resolved.resolvedAt) shouldBe ((Some(StagedCluster.Settled), began, Some(began + 3000)))
-    resolved.questions.map(q => q.text -> q.outcome) shouldBe Seq("imdb|title|Diuna" -> StagedQuestion.Answered)
-    resolved.take.title shouldBe Some("Dune: Part One")
+    thePoint {
+      (resolved.resolution, resolved.since, resolved.resolvedAt) shouldBe ((Some(StagedCluster.Settled), began, Some(began + 3000)))
+      resolved.questions.map(q => q.text -> q.outcome) shouldBe Seq("imdb|title|Diuna" -> StagedQuestion.Answered)
+      resolved.take.title shouldBe Some("Dune: Part One")
+    }
   }
 
   it should "stage a cluster since its wait began, not since a publish first saw it" in {
@@ -323,8 +346,10 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val began = clock.millis()
     feed.offer(Seq(StagingEvent.Waiting(StoredFamily.idOf(Seq(dune)).value, began, Set(search))))
     clock.advanceSeconds(15)
-    publisher(docs).publish()
-    shown(docs).map(c => (c.staging, c.since)) shouldBe Seq((true, began))
+    thePoint {
+      publisher(docs).publish()
+      shown(docs).map(c => (c.staging, c.since)) shouldBe Seq((true, began))
+    }
   }
 
   // The stage's merge keeps the older key and takes on the younger's memories (docs/design/identity-cluster-identity.md,
@@ -343,7 +368,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     taken = Some(resolution(decision(Seq(dune, dune2))))
     feed.offer(Seq(StagingEvent.Waiting("3", clock.millis(), Set(search)), StagingEvent.Merged("3", "7", clock.millis())))
     live.publish()
-    shown(docs).filter(_.staging).map(c => (c.listingCount, c.since)) shouldBe Seq((2, began))
+    thePoint {
+      shown(docs).filter(_.staging).map(c => (c.listingCount, c.since)) shouldBe Seq((2, began))
+    }
   }
 
   // DE ZOO PALAST Berlin's "Gigi", 2026-10-24: staging, then Agreed on tmdb 17281 — shown as `settled`, which never
@@ -363,9 +390,11 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     projected(moved(gigi, None, Some(17281)).copy(basisAfter = Some(ResolverDecision.Basis.Agreed)))
     live.publish()
     val Seq(resolved) = shown(docs)
-    (resolved.resolution, resolved.was, resolved.since, resolved.take.title) shouldBe ((Some(StagedCluster.Gained), None, began, Some("Gigi")))
-    resolved.resolvedAt.get - resolved.since shouldBe 180000L   // after waiting 3 minutes
-    resolved.questions.map(q => q.text -> q.outcome) shouldBe Seq("imdb|title|Diuna" -> StagedQuestion.Answered)
+    thePoint {
+      (resolved.resolution, resolved.was, resolved.since, resolved.take.title) shouldBe ((Some(StagedCluster.Gained), None, began, Some("Gigi")))
+      resolved.resolvedAt.get - resolved.since shouldBe 180000L   // after waiting 3 minutes
+      resolved.questions.map(q => q.text -> q.outcome) shouldBe Seq("imdb|title|Diuna" -> StagedQuestion.Answered)
+    }
   }
 
   /** `docs`, refusing every write while `broken`. */
@@ -386,7 +415,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     an[IllegalStateException] should be thrownBy live.publish()
     broken = false
     live.publish()
-    shown(docs).map(c => (c.resolution, c.was)) shouldBe Seq((Some(StagedCluster.Changed), Some(1)))
+    thePoint {
+      shown(docs).map(c => (c.resolution, c.was)) shouldBe Seq((Some(StagedCluster.Changed), Some(1)))
+    }
   }
 
   it should "report its takes by basis" in {
@@ -399,7 +430,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
       new StagingSnapshots(d => WaitingOn.model(d), _ => Map.empty), clock, takeMetrics = metrics, threadPools = tools.ThreadPools.Unmanaged)
     taken = Some(resolution(decision(Seq(belle), None, ResolverDecision.Basis.Vetoed), decision(Seq(dune, dune2), Some(438631), ResolverDecision.Basis.Agreed)))
     live.publish()
-    heldBy.last shouldBe ((Map("Vetoed" -> 1, "Agreed" -> 1), Map("Vetoed" -> 1, "Agreed" -> 2)))
+    thePoint {
+      heldBy.last shouldBe ((Map("Vetoed" -> 1, "Agreed" -> 1), Map("Vetoed" -> 1, "Agreed" -> 2)))
+    }
   }
 
   it should "list the longest waiting up to its cap" in {
@@ -416,7 +449,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
 
     waits = Map.empty
     live.publish()
-    shown(docs).map(c => (c.listings.head.rawTitle, c.resolution)) shouldBe Seq(("Diuna", Some(StagedCluster.Settled)))
+    thePoint {
+      shown(docs).map(c => (c.listings.head.rawTitle, c.resolution)) shouldBe Seq(("Diuna", Some(StagedCluster.Settled)))
+    }
   }
 
   it should "write only the clusters that changed, and its beat" in {
@@ -434,8 +469,10 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
 
     outcomes = Map(find -> QuestionMemory.Outcome.Answered)
     live.publish()
-    docs.written.size shouldBe 2
-    docs.written should contain ("pl|beat")
+    thePoint {
+      docs.written.size shouldBe 2
+      docs.written should contain ("pl|beat")
+    }
   }
 
   it should "resume from what it published before a restart: a cluster waiting since then keeps its start" in {
@@ -446,8 +483,10 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val since = shown(docs).head.since
 
     clock.advanceSeconds(90)
-    publisher(docs).publish()
-    shown(docs).map(_.since) shouldBe Seq(since)
+    thePoint {
+      publisher(docs).publish()
+      shown(docs).map(_.since) shouldBe Seq(since)
+    }
   }
 
   it should "publish on its own thread only, the last publish on stopping queued behind a tick still running" in {
@@ -476,8 +515,10 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     release.countDown()
     stopping.join(bound)
     import scala.jdk.CollectionConverters.*
-    writers.asScala.toSeq.size should be >= 2                     // the tick's write, and the last publish's
-    all(writers.asScala.toSeq) should startWith("identity-staging-pl")
+    thePoint {
+      writers.asScala.toSeq.size should be >= 2                     // the tick's write, and the last publish's
+      all(writers.asScala.toSeq) should startWith("identity-staging-pl")
+    }
   }
 
   it should "log an error, and still stop, when the last publish before stopping fails" in {
@@ -491,16 +532,20 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     taken = Some(resolution(decision(Seq(dune), Some(438631), ResolverDecision.Basis.OwnMatch)))
     val live   = publisher(failing)
     val logged = _root_.tools.LogCapture.capture(classOf[IdentityStagingPublisher].getName)(live.stop())
-    logged.map(e => (e.getLevel.toString, e.getFormattedMessage)) shouldBe
-      Seq(("ERROR", "identity staging (pl): the last publish before stopping failed"))
-    logged.head.getThrowableProxy.getMessage shouldBe "store down"
+    thePoint {
+      logged.map(e => (e.getLevel.toString, e.getFormattedMessage)) shouldBe
+        Seq(("ERROR", "identity staging (pl): the last publish before stopping failed"))
+      logged.head.getThrowableProxy.getMessage shouldBe "store down"
+    }
   }
 
   it should "publish nothing before the projection wrote its first take" in {
     val docs = new CountingDocuments
     taken = None
-    publisher(docs).publish()
-    docs.written shouldBe empty
+    thePoint {
+      publisher(docs).publish()
+      docs.written shouldBe empty
+    }
   }
 
   it should "count what its feed let go in its beat and its metric, never dropping one silently" in {
@@ -520,7 +565,9 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     counted shouldBe 1
     new IdentityStaging(docs).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe Some(1L)
     live.publish()
-    new IdentityStaging(docs).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe None   // counted once
+    thePoint {
+      new IdentityStaging(docs).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe None   // counted once
+    }
   }
 
   // Exactly once, proved over random runs: every listing's take transition a projection tells the feed is in exactly one
@@ -529,47 +576,49 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   // are written by the next, and the publisher restarting.
   it should "write every change it is told in exactly one resolution, whatever happens between and to its publishes" in {
     val listings = (1 to 8).map(i => key(s"Kino $i", s"Film ${i % 3}"))
-    (1 to 300).foreach { seed =>
-      val rng     = new scala.util.Random(seed)
-      val docs    = new InMemoryStagingDocuments
-      var broken  = false
-      val flaky   = refusingWrites(docs, broken)
-      val told    = scala.collection.mutable.ArrayBuffer.empty[String]
-      var live    = publisher(flaky)
-      var stored  = Map.empty[ListingKey, Option[Int]]   // each listing's film on the site, as the projection wrote it
-      waits = Map.empty
-      (1 to 30).foreach { _ =>
-        // a projection: some listings published, grouped and matched at random — merges, splits, re-keys, films moving
-        val published = listings.filter(_ => rng.nextInt(4) != 0)
-        val groups    = published.groupBy(_ => rng.nextInt(3)).values.toSeq.map(_.sorted)
-        val clusters  = groups.map(ls => ls -> Option.when(rng.nextInt(3) != 0)(1 + rng.nextInt(3)))
-        taken = Some(resolution(clusters.map { case (ls, film) => decision(ls, film, ResolverDecision.Basis.OwnMatch) }*))
-        // some clusters wait, and settle later — changing their film or not
-        waits = clusters.collect { case (ls, _) if rng.nextInt(4) == 0 => ls.toSet[ListingKey] -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting) }.toMap
-        val changes = clusters.flatMap { case (ls, film) =>
-          ls.flatMap { l =>
-            stored.get(l) match {
-              case Some(was) if was == film => None
-              case Some(was)                => Some(moved(l, was, film))
-              case None                     => Some(decidedOn(l, film, joined = ls.exists(stored.contains)))
+    thePoint {
+      (1 to 300).foreach { seed =>
+        val rng     = new scala.util.Random(seed)
+        val docs    = new InMemoryStagingDocuments
+        var broken  = false
+        val flaky   = refusingWrites(docs, broken)
+        val told    = scala.collection.mutable.ArrayBuffer.empty[String]
+        var live    = publisher(flaky)
+        var stored  = Map.empty[ListingKey, Option[Int]]   // each listing's film on the site, as the projection wrote it
+        waits = Map.empty
+        (1 to 30).foreach { _ =>
+          // a projection: some listings published, grouped and matched at random — merges, splits, re-keys, films moving
+          val published = listings.filter(_ => rng.nextInt(4) != 0)
+          val groups    = published.groupBy(_ => rng.nextInt(3)).values.toSeq.map(_.sorted)
+          val clusters  = groups.map(ls => ls -> Option.when(rng.nextInt(3) != 0)(1 + rng.nextInt(3)))
+          taken = Some(resolution(clusters.map { case (ls, film) => decision(ls, film, ResolverDecision.Basis.OwnMatch) }*))
+          // some clusters wait, and settle later — changing their film or not
+          waits = clusters.collect { case (ls, _) if rng.nextInt(4) == 0 => ls.toSet[ListingKey] -> WaitingOn(0, Set(search), WaitingOn.TmdbWait.NotWaiting) }.toMap
+          val changes = clusters.flatMap { case (ls, film) =>
+            ls.flatMap { l =>
+              stored.get(l) match {
+                case Some(was) if was == film => None
+                case Some(was)                => Some(moved(l, was, film))
+                case None                     => Some(decidedOn(l, film, joined = ls.exists(stored.contains)))
+              }
             }
           }
+          stored = stored -- listings.filterNot(published.contains) ++ clusters.flatMap { case (ls, film) => ls.map(_ -> film) }
+          projected(changes*)
+          told ++= changes.map(c => s"${c.listing.venue} ${c.kind.label} ${c.before}")
+          rng.nextInt(5) match {
+            case 0 => broken = true; an[IllegalStateException] should be thrownBy live.publish(); broken = false
+            case 1 => live.stop(); live = publisher(flaky)                                  // a restart: it publishes on stopping
+            case 2 => ()                                                                    // no publish: the next writes both
+            case _ => clock.advanceSeconds(20); live.publish()
+          }
         }
-        stored = stored -- listings.filterNot(published.contains) ++ clusters.flatMap { case (ls, film) => ls.map(_ -> film) }
-        projected(changes*)
-        told ++= changes.map(c => s"${c.listing.venue} ${c.kind.label} ${c.before}")
-        rng.nextInt(5) match {
-          case 0 => broken = true; an[IllegalStateException] should be thrownBy live.publish(); broken = false
-          case 1 => live.stop(); live = publisher(flaky)                                  // a restart: it publishes on stopping
-          case 2 => ()                                                                    // no publish: the next writes both
-          case _ => clock.advanceSeconds(20); live.publish()
-        }
+        live.publish()
+        val written = new IdentityStaging(docs).read(Map.empty).filter(_.country == "pl").flatMap(_.changed)
+          .filter(_.resolution.exists(r => TakeChange.Kind.values.exists(_.label == r)))
+        written.foreach(c => c.listings.size shouldBe c.listingCount)
+        withClue(s"seed $seed: ")(written.flatMap(c => c.listings.map(l => s"${l.venue} ${c.resolution.get} ${c.was}")).sorted shouldBe told.sorted)
       }
-      live.publish()
-      val written = new IdentityStaging(docs).read(Map.empty).filter(_.country == "pl").flatMap(_.changed)
-        .filter(_.resolution.exists(r => TakeChange.Kind.values.exists(_.label == r)))
-      written.foreach(c => c.listings.size shouldBe c.listingCount)
-      withClue(s"seed $seed: ")(written.flatMap(c => c.listings.map(l => s"${l.venue} ${c.resolution.get} ${c.was}")).sorted shouldBe told.sorted)
     }
   }
 }

@@ -11,6 +11,7 @@ import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.InMemoryMovieRepository
+import tools.ThePoint.thePoint
 
 /**
  * The sweeper's passes over the whole corpus: the id-only prune (orphan cards, unlisted venues),
@@ -59,7 +60,9 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     // …but a vanished film IS still pruned by the cheap sweep (the load-bearing job).
     repository.delete("Foo", Some(2024))
     sweeper.pruneOrphans()
-    rm.movieDeletes should contain(fid)
+    thePoint {
+      rm.movieDeletes should contain(fid)
+    }
   }
 
   // The prune diffs the cards against the rows its scan saw, so it must diff the cards as they were
@@ -78,9 +81,11 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     sweeper.reconcile()
     val cards = rm.findAllMovieIds().toSet
     sweeper.pruneOrphans()
-    written.get shouldBe true
-    rm.findAllMovieIds().toSet should have size (cards.size + 1L)
-    rm.movieDeletes shouldBe empty
+    thePoint {
+      written.get shouldBe true
+      rm.findAllMovieIds().toSet should have size (cards.size + 1L)
+      rm.movieDeletes shouldBe empty
+    }
   }
 
   // THE PRUNE SWEEP HOLDS THE PROJECTION A ROW AT A TIME. Held for its whole pass, it stalled the one change-apply
@@ -157,8 +162,10 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
 
     sweeper.pruneOrphans()
 
-    rm.findAllScreenings().map(_._id) shouldBe ReadModelProjection.screeningIds(repository.findAll().head, titleNormalizer)
-    rm.findAllMovies().map(_._id) shouldBe Seq(fid)
+    thePoint {
+      rm.findAllScreenings().map(_._id) shouldBe ReadModelProjection.screeningIds(repository.findAll().head, titleNormalizer)
+      rm.findAllMovies().map(_._id) shouldBe Seq(fid)
+    }
   }
 
   // A REMOVAL IN FLIGHT IS NOT A MISSED ONE. The stream holds a film's re-read for up to two
@@ -188,13 +195,15 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
 
     val lines = droppedVenueLinesOf(sweeper)
 
-    rm.findAllScreenings() should have size 2
-    withClue("only the removal the stream never applied is a miss: ") {
-      m.unlistedVenues.toSeq shouldBe Seq(1 -> false)
+    thePoint {
+      rm.findAllScreenings() should have size 2
+      withClue("only the removal the stream never applied is a miss: ") {
+        m.unlistedVenues.toSeq shouldBe Seq(1 -> false)
+      }
+      lines.filter(_.startsWith("WARN")) should have size 1
+      lines.filter(_.startsWith("WARN")).head should include ("bar|2024")
+      lines.filter(_.startsWith("WARN")).head should not include (fid)
     }
-    lines.filter(_.startsWith("WARN")) should have size 1
-    lines.filter(_.startsWith("WARN")).head should include ("bar|2024")
-    lines.filter(_.startsWith("WARN")).head should not include (fid)
   }
 
   // THE BLAST-RADIUS CAP. A missed removal comes a few at a time; a sweep finding many more is
@@ -217,24 +226,30 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
 
   it should "prune every unlisted venue row up to its cap" in {
     val (rm, m, _, lines) = sweepAfterSilentlyDropping(20)
-    rm.findAllScreenings() should have size 2
-    m.unlistedVenues.toSeq shouldBe Seq(20 -> false)
-    lines.map(_.takeWhile(_ != ' ')) shouldBe Seq("WARN")
+    thePoint {
+      rm.findAllScreenings() should have size 2
+      m.unlistedVenues.toSeq shouldBe Seq(20 -> false)
+      lines.map(_.takeWhile(_ != ' ')) shouldBe Seq("WARN")
+    }
   }
 
   it should "prune none of them past its cap, and say so as an error" in {
     val (rm, m, before, lines) = sweepAfterSilentlyDropping(21)
-    rm.findAllScreenings().map(_._id) should contain theSameElementsAs before
-    m.unlistedVenues.toSeq shouldBe Seq(21 -> true)
-    lines should have size 1
-    lines.head should startWith ("ERROR")
-    lines.head should include ("pruning NONE")
+    thePoint {
+      rm.findAllScreenings().map(_._id) should contain theSameElementsAs before
+      m.unlistedVenues.toSeq shouldBe Seq(21 -> true)
+      lines should have size 1
+      lines.head should startWith ("ERROR")
+      lines.head should include ("pruning NONE")
+    }
   }
 
   "the unlisted-venue cap" should "be 20, or 1% of the venue rows when that is more" in {
-    ReadModelSweeper.unlistedPruneCap(0) shouldBe 20
-    ReadModelSweeper.unlistedPruneCap(2_000) shouldBe 20
-    ReadModelSweeper.unlistedPruneCap(150_000) shouldBe 1_500
+    thePoint {
+      ReadModelSweeper.unlistedPruneCap(0) shouldBe 20
+      ReadModelSweeper.unlistedPruneCap(2_000) shouldBe 20
+      ReadModelSweeper.unlistedPruneCap(150_000) shouldBe 1_500
+    }
   }
 
   // THE SELF-HEAL FOR A SILENT CHANGE STREAM. A cursor that is open and delivering nothing
@@ -260,11 +275,13 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     repository.changeStreamLiveness.watching(ChangeStreamLiveness.Movies)   // a cursor is open — and silent
     sweeper.pruneOrphans()
 
-    withClue("the changed row must be re-projected by the sweep: ") {
-      rm.movieUpserts should have size 2
-      rm.movieUpserts.last.ratings.imdb shouldBe Some(9.9)
+    thePoint {
+      withClue("the changed row must be re-projected by the sweep: ") {
+        rm.movieUpserts should have size 2
+        rm.movieUpserts.last.ratings.imdb shouldBe Some(9.9)
+      }
+      m.caughtUp shouldBe Seq(1)
     }
-    m.caughtUp shouldBe Seq(1)
   }
 
   // A cursor that stays silent does not move the delivery floor, so the sweep used to re-read
@@ -287,8 +304,10 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     repository.putEmbeddedOutOfBand("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-12T20:00"))))
     clock.advanceSeconds(60)
     sweeper.pruneOrphans()
-    m.caughtUp.last shouldBe 1
-    rm.movieUpserts should have size 2                       // Foo once, then Bar — never Foo again
+    thePoint {
+      m.caughtUp.last shouldBe 1
+      rm.movieUpserts should have size 2                       // Foo once, then Bar — never Foo again
+    }
   }
 
   // THE WRITE IN FLIGHT ACROSS A SCAN. `updatedAt` is stamped before the write is sent, so a write
@@ -318,9 +337,11 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
 
     clock.advanceSeconds(1)
     sweeper.pruneOrphans()
-    withClue("re-reading it inside the overlap writes nothing, so it is not counted again: ") {
-      m.caughtUp.last shouldBe 0
-      rm.movieUpserts should have size 2
+    thePoint {
+      withClue("re-reading it inside the overlap writes nothing, so it is not counted again: ") {
+        m.caughtUp.last shouldBe 0
+        rm.movieUpserts should have size 2
+      }
     }
   }
 
@@ -365,8 +386,10 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     failing = false
     clock.advanceSeconds(60)
     sweeper.pruneOrphans()
-    withClue("a row the catch-up failed to project must be read again: ") {
-      rm.movieUpserts.map(_.title) should contain ("Foo")
+    thePoint {
+      withClue("a row the catch-up failed to project must be read again: ") {
+        rm.movieUpserts.map(_.title) should contain ("Foo")
+      }
     }
   }
 
@@ -397,6 +420,8 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     m.sweeps.last shouldBe (ReconcileKind.Prune -> false)
     repository.delete("Foo", Some(2024))
     sweeper.pruneOrphans()                                 // prunes Foo → did work
-    m.sweeps.last shouldBe (ReconcileKind.Prune -> true)
+    thePoint {
+      m.sweeps.last shouldBe (ReconcileKind.Prune -> true)
+    }
   }
 }

@@ -19,6 +19,7 @@ import services.metrics.worker.WorkerHttpMetrics
 import tools.{ExecutionBudget, HttpFetch, SharedExecutionBudget, TestWiring}
 
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 /** The worker composition root must boot BOTH halves of the pipeline: the scrape side
  *  (the queue-driven `scrapeReaper`) and the identity projection (the `settleReaper`'s
@@ -112,8 +113,10 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     wiring.start()
     val text = PrometheusExposition.render(wiring.workerMetrics.registry)
     wiring.stop()
-    Seq("filmweb_fallback", "filmweb_drop").foreach { alerter =>
-      text should include regex s"""kinowo_worker_alerter_enabled\\{alerter="$alerter",country="pl"\\} [01]"""
+    thePoint {
+      Seq("filmweb_fallback", "filmweb_drop").foreach { alerter =>
+        text should include regex s"""kinowo_worker_alerter_enabled\\{alerter="$alerter",country="pl"\\} [01]"""
+      }
     }
   }
 
@@ -185,13 +188,15 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val w1 = new Probe(Country.Poland, budget)
     val w2 = new Probe(Country.Poland, budget)
 
-    (w1.backgroundBudget eq budget)              shouldBe true
-    (w2.backgroundBudget eq budget)              shouldBe true
-    (w1.backgroundBudget eq w2.backgroundBudget) shouldBe true
+    thePoint {
+      (w1.backgroundBudget eq budget)              shouldBe true
+      (w2.backgroundBudget eq budget)              shouldBe true
+      (w1.backgroundBudget eq w2.backgroundBudget) shouldBe true
 
-    w1.country shouldBe Country.Poland
-    w1.defaultScrapeCitiesForTest shouldBe Country.Poland.cities.map(_.slug).toSet
-    w1.dbNameForTest              shouldBe Country.Poland.mongoDb
+      w1.country shouldBe Country.Poland
+      w1.defaultScrapeCitiesForTest shouldBe Country.Poland.cities.map(_.slug).toSet
+      w1.dbNameForTest              shouldBe Country.Poland.mongoDb
+    }
   }
 
   // Every knob the wiring reads comes off the Env its root handed it — not a
@@ -201,10 +206,12 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val tuned = new Probe(Country.Poland, budget,
       tools.Env.of("MONGODB_DB" -> "kinowo_probe_db", "KINOWO_SCRAPE_TASKS_PER_VENUE" -> "3"))
     val plain = new Probe(Country.Poland, budget)
-    tuned.dbNameForTest       shouldBe "kinowo_probe_db"
-    tuned.scrapeTasksPerVenue shouldBe settings.ScrapeTasksPerVenue(3)
-    plain.dbNameForTest       shouldBe Country.Poland.mongoDb
-    plain.scrapeTasksPerVenue shouldBe settings.ScrapeTasksPerVenue(1)
+    thePoint {
+      tuned.dbNameForTest       shouldBe "kinowo_probe_db"
+      tuned.scrapeTasksPerVenue shouldBe settings.ScrapeTasksPerVenue(3)
+      plain.dbNameForTest       shouldBe Country.Poland.mongoDb
+      plain.scrapeTasksPerVenue shouldBe settings.ScrapeTasksPerVenue(1)
+    }
   }
 
   // A wiring that only forces the pure, no-I/O catalog derivations (`detailEnrichers`)
@@ -222,20 +229,26 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // country): Poland's worker once recorded a UK chain's detail fetches under its own /uptime. Cinema City is the
   // Polish chain-wide enricher, and a Polish worker holds it only.
   "detailEnrichers" should "exclude another country's chain-wide enricher" in {
-    new DetailProbe(Country.UnitedKingdom).detailEnricherClassNames should not contain "CinemaCityScraper"
+    thePoint {
+      new DetailProbe(Country.UnitedKingdom).detailEnricherClassNames should not contain "CinemaCityScraper"
+    }
   }
 
   it should "include it for the country that actually has that chain" in {
-    new DetailProbe(Country.Poland).detailEnricherClassNames should contain ("CinemaCityScraper")
+    thePoint {
+      new DetailProbe(Country.Poland).detailEnricherClassNames should contain ("CinemaCityScraper")
+    }
   }
 
   // Cineworld's film details come with its listing (the platform's batched `movies?ids=`); cineworld.co.uk is never
   // asked for a film's details again, by a task, the reaper or the identity (the owner, 2026-12-05).
   it should "hold no Cineworld enricher: the chain's details come with its listing" in {
     val uk = new DetailProbe(Country.UnitedKingdom)
-    uk.detailEnricherClassNames should not contain "CineworldClient"
-    uk.readableGroups should not contain "cineworld"
-    uk.fetchingGroups should not contain "cineworld"
+    thePoint {
+      uk.detailEnricherClassNames should not contain "CineworldClient"
+      uk.readableGroups should not contain "cineworld"
+      uk.fetchingGroups should not contain "cineworld"
+    }
   }
 
   // flicks.co.uk is retired: its venues' stored film pages stay readable to the identity (`detailEnrichers`), but no
@@ -243,9 +256,11 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   "pageFetchingEnrichers" should "leave out the retired UK Flicks venues' pages, which the identity still reads" in {
     val uk     = new DetailProbe(Country.UnitedKingdom)
     val flicks = services.cinemas.common.FlicksClient.detailGroupOf(services.cinemas.common.FlicksMarket.UnitedKingdom)
-    uk.readableGroups should contain (flicks)
-    uk.fetchingGroups should not contain flicks
-    uk.detailEnrichersByGroup.keySet should not contain flicks
+    thePoint {
+      uk.readableGroups should contain (flicks)
+      uk.fetchingGroups should not contain flicks
+      uk.detailEnrichersByGroup.keySet should not contain flicks
+    }
   }
 
   // The phase split: cinema-site HTTP (`httpFetch`) and third-party metadata/rating
@@ -514,21 +529,25 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   // sets KINOWO_IDENTITY_RATING_GATE.
   "the rating gate" should "be off for a country that has not chosen it, unless KINOWO_IDENTITY_RATING_GATE switches it on" in {
     val budget = new SharedExecutionBudget(4)
-    new Probe(Country.Poland, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
-    new Probe(Country.Poland, budget, tools.Env.of("KINOWO_IDENTITY_RATING_GATE" -> "true")).ratingGate should not be
-      theSameInstanceAs(models.RatingGate.off)
+    thePoint {
+      new Probe(Country.Poland, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
+      new Probe(Country.Poland, budget, tools.Env.of("KINOWO_IDENTITY_RATING_GATE" -> "true")).ratingGate should not be
+        theSameInstanceAs(models.RatingGate.off)
+    }
   }
 
   it should "be on for the countries that chose it, with no KINOWO_IDENTITY_RATING_GATE set" in {
     val budget = new SharedExecutionBudget(4)
-    Seq(Country.Germany, Country.Spain).foreach { c =>
-      withClue(s"${c.code}: ") {
-        new Probe(c, budget).ratingGate should not be theSameInstanceAs(models.RatingGate.off)
+    thePoint {
+      Seq(Country.Germany, Country.Spain).foreach { c =>
+        withClue(s"${c.code}: ") {
+          new Probe(c, budget).ratingGate should not be theSameInstanceAs(models.RatingGate.off)
+        }
       }
-    }
-    Seq(Country.UnitedKingdom, Country.UnitedStates).foreach { c =>
-      withClue(s"${c.code}: ") {
-        new Probe(c, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
+      Seq(Country.UnitedKingdom, Country.UnitedStates).foreach { c =>
+        withClue(s"${c.code}: ") {
+          new Probe(c, budget).ratingGate shouldBe theSameInstanceAs(models.RatingGate.off)
+        }
       }
     }
   }
@@ -596,8 +615,10 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     wiring.identityLookupRefreshSchedule.tickIfClaimed() shouldBe Some(tools.TickRun.Completed)
     rounds.get shouldBe 1
     wiring.stop()
-    new Probe(Country.Spain, new SharedExecutionBudget(4), tools.Env.of("KINOWO_IDENTITY_SHADOW_LOOKUP_RATE" -> "12"))
-      .lookupFill.effectiveRate shouldBe settings.IdentityLookupFillRate(12)
+    thePoint {
+      new Probe(Country.Spain, new SharedExecutionBudget(4), tools.Env.of("KINOWO_IDENTITY_SHADOW_LOOKUP_RATE" -> "12"))
+        .lookupFill.effectiveRate shouldBe settings.IdentityLookupFillRate(12)
+    }
   }
 
   // The model's thread and its prefetch pool outlived `stop()`: a drain still writing families to a
@@ -609,7 +630,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val wiring = new Threads
     wiring.identityModel
     wiring.stop()
-    wiring.modelThreads.map(_.isShutdown) shouldBe Seq(true, true)
+    thePoint {
+      wiring.modelThreads.map(_.isShutdown) shouldBe Seq(true, true)
+    }
   }
 
   // Each rebuild built its own trace store, whose writer thread no one ever stopped: one idle thread per
@@ -637,7 +660,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     val stopped = new Stopped
     stopped.traces   // a model's first rebuild builds it
     stopped.stop()
-    closed shouldBe true
+    thePoint {
+      closed shouldBe true
+    }
   }
 
   "the rating gate, switched on," should "withhold a title-only match no venue's facts back — scored from the row alone" in {
@@ -651,7 +676,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
                       runtimeMinutes = Some(131), director = Seq("Cecil B. DeMille"), countries = Seq("USA")))), normalizer)
     val movie = services.readmodel.ReadModelProjection.resolve(stored, normalizer)
     val gate = new Probe(Country.Poland, new SharedExecutionBudget(4), tools.Env.of("KINOWO_IDENTITY_RATING_GATE" -> "true")).ratingGate
-    gate(stored, movie) shouldBe models.RatingGate.withheld(movie)
+    thePoint {
+      gate(stored, movie) shouldBe models.RatingGate.withheld(movie)
+    }
   }
 
   // A pod that boots inside an hour a previous pod already claimed (`SettleReaper`'s window) still projects as soon as its
@@ -673,7 +700,9 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     w.manual.advance(java.time.Duration.ZERO)
     w.projected shouldBe 1
     w.manual.advance(java.time.Duration.ofHours(3))
-    w.projected shouldBe 1                                        // once: the hours are the claimed reconcile's
+    thePoint {
+      w.projected shouldBe 1                                        // once: the hours are the claimed reconcile's
+    }
   }
 
   // A host that is back has the identity questions that failed against it asked again at once (the owner, 2026-10-24):

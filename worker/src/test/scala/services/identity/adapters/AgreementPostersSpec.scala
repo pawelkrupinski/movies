@@ -18,6 +18,7 @@ import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 import services.identity.vocabulary.{Answer, PosterAnswers, PosterHash, Question}
 import services.identity.measures.PosterEvidence
+import tools.ThePoint.thePoint
 
 /** The posters the agreement's poster evidence reads: hashed from the real images (recorded in
  *  `test/resources/fixtures/identity-posters`: Kino Patria's "Dyrygent" poster, and TMDB's `/images` answers and 185-wide
@@ -56,11 +57,13 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val venue   = h.venue(patria).map(_.hash).toSeq
     val broken  = h.film(TmdbId(1483477)).map(_.hash)
     val wajda   = h.film(TmdbId(95269)).map(_.hash)
-    (broken.size, wajda.size) shouldBe ((3, PosterEvidence.FilmPosters))
-    PosterEvidence.nearest(venue, broken).get should be <= PosterEvidence.VetoMatchBits
-    PosterEvidence.nearest(venue, wajda).get should be > PosterEvidence.VetoBits
-    PosterEvidence.veto(Some(TmdbId(95269)), Seq(Map(TmdbId(95269) -> PosterEvidence.nearest(venue, wajda), TmdbId(1483477) -> PosterEvidence.nearest(venue, broken))))
-      .map(_._1) shouldBe Some(1483477)
+    thePoint {
+      (broken.size, wajda.size) shouldBe ((3, PosterEvidence.FilmPosters))
+      PosterEvidence.nearest(venue, broken).get should be <= PosterEvidence.VetoMatchBits
+      PosterEvidence.nearest(venue, wajda).get should be > PosterEvidence.VetoBits
+      PosterEvidence.veto(Some(TmdbId(95269)), Seq(Map(TmdbId(95269) -> PosterEvidence.nearest(venue, wajda), TmdbId(1483477) -> PosterEvidence.nearest(venue, broken))))
+        .map(_._1) shouldBe Some(1483477)
+    }
   }
 
   // prod 2026-10-05: TMDB films since deleted answered /images with 404 and their tasks were asked again 11 times
@@ -73,7 +76,9 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     store.film(TmdbId(1575247)) shouldBe Answer.Known(Nil)
     val down = new PosterHashing(new Recorded(), new VipsPosterShrinker(binary = None),
       id => throw new tools.HttpStatusException(503, "GET", s"https://api.themoviedb.org/3/movie/$id/images", None), "pl")
-    a[tools.HttpStatusException] should be thrownBy down.film(TmdbId(1))
+    thePoint {
+      a[tools.HttpStatusException] should be thrownBy down.film(TmdbId(1))
+    }
   }
 
   // prod 2026-10-05: OCK's "…/event//Vincent. Legenda oceanu PLAKAT_M.jpg" — raw spaces no fetch takes, so "network",
@@ -83,23 +88,29 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val download = new PosterDownload {
       def fetch(url: String): Either[String, Path] = { asked.add(url); Left(PosterFailure.Http4xx) }
     }
-    new PosterHashing(download, new VipsPosterShrinker(binary = None), _ => Nil, "pl")
-      .venue("https://ock.systembiletowy.pl/uploads/event//Vincent. Legenda oceanu PLAKAT_M.jpg") shouldBe None
-    asked.toArray.toSeq shouldBe Seq("https://ock.systembiletowy.pl/uploads/event//Vincent.%20Legenda%20oceanu%20PLAKAT_M.jpg")
+    thePoint {
+      new PosterHashing(download, new VipsPosterShrinker(binary = None), _ => Nil, "pl")
+        .venue("https://ock.systembiletowy.pl/uploads/event//Vincent. Legenda oceanu PLAKAT_M.jpg") shouldBe None
+      asked.toArray.toSeq shouldBe Seq("https://ock.systembiletowy.pl/uploads/event//Vincent.%20Legenda%20oceanu%20PLAKAT_M.jpg")
+    }
   }
 
   "a poster read" should "hash, stay unread when refused, and throw only for a failure that may pass" in {
-    PosterHashing.settled("u", Right(PosterHash(7L))) shouldBe Some(PosterHash(7L))
-    PosterHashing.settled("u", Left(PosterFailure.DecodeError)) shouldBe None
-    PosterHashing.Passing.foreach { reason =>
-      the[java.io.IOException] thrownBy PosterHashing.settled("u", Left(reason)) should have message s"poster u: $reason"
+    thePoint {
+      PosterHashing.settled("u", Right(PosterHash(7L))) shouldBe Some(PosterHash(7L))
+      PosterHashing.settled("u", Left(PosterFailure.DecodeError)) shouldBe None
+      PosterHashing.Passing.foreach { reason =>
+        the[java.io.IOException] thrownBy PosterHashing.settled("u", Left(reason)) should have message s"poster u: $reason"
+      }
     }
   }
 
   "a film's posters" should "be its country's language first, then English, then none, by votes" in {
     def image(path: String, language: Option[String], votes: Int) = clients.TmdbClient.PosterImage(path, language, 0.667, 0, 0, votes)
-    PosterHashing.chosen(Seq(image("/none", None, 9), image("/en", Some("en"), 1), image("/pl-low", Some("pl"), 0), image("/pl", Some("pl"), 3),
-      image("/de", Some("de"), 9)), "pl") shouldBe Seq("/pl", "/pl-low", "/en", "/none", "/de")
+    thePoint {
+      PosterHashing.chosen(Seq(image("/none", None, 9), image("/en", Some("en"), 1), image("/pl-low", Some("pl"), 0), image("/pl", Some("pl"), 3),
+        image("/de", Some("de"), 9)), "pl") shouldBe Seq("/pl", "/pl-low", "/en", "/none", "/de")
+    }
   }
 
   "the poster store" should "be a gap until a poster is filed, and hold what was hashed, none for an unreadable one" in {
@@ -111,12 +122,14 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     store.file(PosterQuestion.Film(TmdbId(1)), Seq(HashedPoster("/1.jpg", PosterHash(1L)), HashedPoster("/2.jpg", PosterHash(2L))))
     store.file(PosterQuestion.Venue("https://gone"), Nil)
     store.file(PosterQuestion.Film(TmdbId(2)), Nil)
-    (store.venue(patria), store.film(TmdbId(1)), store.venue("https://gone"), store.film(TmdbId(2))) shouldBe
-      ((Answer.Known(Some(PosterHash(-7L))), Answer.Known(Seq(PosterHash(1L), PosterHash(2L))), Answer.Known(None), Answer.Known(Nil)))
-    (store.unread(PosterQuestion.Venue("https://gone")), store.unread(PosterQuestion.Film(TmdbId(2)))) shouldBe ((true, false))
-    // counted as the families' answers are: one version covers all the agreement reads
-    families.version shouldBe 4
-    families.changedSince(0).map(_.size) shouldBe Some(4)
+    thePoint {
+      (store.venue(patria), store.film(TmdbId(1)), store.venue("https://gone"), store.film(TmdbId(2))) shouldBe
+        ((Answer.Known(Some(PosterHash(-7L))), Answer.Known(Seq(PosterHash(1L), PosterHash(2L))), Answer.Known(None), Answer.Known(Nil)))
+      (store.unread(PosterQuestion.Venue("https://gone")), store.unread(PosterQuestion.Film(TmdbId(2)))) shouldBe ((true, false))
+      // counted as the families' answers are: one version covers all the agreement reads
+      families.version shouldBe 4
+      families.changedSince(0).map(_.size) shouldBe Some(4)
+    }
   }
 
   it should "want a poster hashed again only once its hash is a year old" in {
@@ -125,7 +138,9 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     store.file(PosterQuestion.Film(TmdbId(1)), Seq(HashedPoster("/1.jpg", PosterHash(1L))))
     store.wanted(PosterQuestion.Film(TmdbId(1))) shouldBe false
     clock.advanceSeconds(QuestionPolicies.PosterAge.toSeconds + 1)
-    store.wanted(PosterQuestion.Film(TmdbId(1))) shouldBe true
+    thePoint {
+      store.wanted(PosterQuestion.Film(TmdbId(1))) shouldBe true
+    }
   }
 
   // a film asked again (its hashes aged, a young film's week passed) downloads only the posters TMDB added: a TMDB path
@@ -141,18 +156,22 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val families = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
     val store    = new PosterAnswerStore(families, clock)
     store.file(PosterQuestion.Film(TmdbId(95269)), again)
-    store.filed(PosterQuestion.Film(TmdbId(95269))) shouldBe again
-    store.filed(PosterQuestion.Venue(patria)) shouldBe Nil
+    thePoint {
+      store.filed(PosterQuestion.Film(TmdbId(95269))) shouldBe again
+      store.filed(PosterQuestion.Venue(patria)) shouldBe Nil
+    }
   }
 
   // the paths are filed as one string, not an array of strings: ~9 bytes of BSON framing a path saved
   it should "file a film's paths compactly, and read back the arrays filed before" in {
     val paths = Seq("/5HArseDNgLicwmq5V2YmnCWE5eo.jpg", "/odd.png", "/x.jpg")
     val doc   = new org.bson.BsonDocument(PosterAnswers.Paths, PosterAnswers.pathsValue(paths))
-    doc.getString(PosterAnswers.Paths).getValue shouldBe "5HArseDNgLicwmq5V2YmnCWE5eo /odd.png x"
-    PosterAnswers.pathsOf(doc) shouldBe paths
-    PosterAnswers.pathsOf(new org.bson.BsonDocument(PosterAnswers.Paths,
-      org.mongodb.scala.bson.BsonArray.fromIterable(paths.map(org.bson.BsonString(_))))) shouldBe paths
+    thePoint {
+      doc.getString(PosterAnswers.Paths).getValue shouldBe "5HArseDNgLicwmq5V2YmnCWE5eo /odd.png x"
+      PosterAnswers.pathsOf(doc) shouldBe paths
+      PosterAnswers.pathsOf(new org.bson.BsonDocument(PosterAnswers.Paths,
+        org.mongodb.scala.bson.BsonArray.fromIterable(paths.map(org.bson.BsonString(_))))) shouldBe paths
+    }
   }
 
   // the poster research of 2026-11-11: 3% of right venue-film pairs matched only TMDB's posters of the day, most of
@@ -173,7 +192,9 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     store.wanted(PosterQuestion.Film(TmdbId(1))) shouldBe true
     store.file(PosterQuestion.Film(TmdbId(1)), Seq(HashedPoster("/1.jpg", PosterHash(1L))))
     clock.advanceSeconds(QuestionPolicies.YoungPosterAge.toSeconds * 2)
-    store.wanted(PosterQuestion.Film(TmdbId(1))) shouldBe false
+    thePoint {
+      store.wanted(PosterQuestion.Film(TmdbId(1))) shouldBe false
+    }
   }
 
   "a poster to hash" should "go on the queue once, however often the stage meets it" in {
@@ -182,7 +203,9 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     AgreementQuestions.enqueue(queue, posters.map(Question.Poster(_)), memory, clock.instant())
     AgreementQuestions.enqueue(queue, posters.map(Question.Poster(_)), memory, clock.instant())
-    queue.monitor().counts.values.sum shouldBe 2
+    thePoint {
+      queue.monitor().counts.values.sum shouldBe 2
+    }
   }
 
   it should "be hashed and filed, a projection asked for, and skipped once filed" in {
@@ -191,13 +214,15 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val projections = new AtomicInteger
     val handler     = asker(store, hashing(download), () => { projections.incrementAndGet(); () })
     val task        = venueTask()
-    handler.handle(task) shouldBe HandlerOutcome.Done
-    store.venue(patria).answered.flatten shouldBe defined
-    projections.get shouldBe 1
-    handler.handle(task) shouldBe HandlerOutcome.Skipped
-    download.fetched.get shouldBe 1
-    handler.handle(filmTask(1483477)) shouldBe HandlerOutcome.Done
-    store.film(TmdbId(1483477)).answered.map(_.size) shouldBe Some(3)
+    thePoint {
+      handler.handle(task) shouldBe HandlerOutcome.Done
+      store.venue(patria).answered.flatten shouldBe defined
+      projections.get shouldBe 1
+      handler.handle(task) shouldBe HandlerOutcome.Skipped
+      download.fetched.get shouldBe 1
+      handler.handle(filmTask(1483477)) shouldBe HandlerOutcome.Done
+      store.film(TmdbId(1483477)).answered.map(_.size) shouldBe Some(3)
+    }
   }
 
   // the review pages show a candidate's TMDB poster: the paths hashed, filed beside their hashes, in their order — one
@@ -214,7 +239,9 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     families.version shouldBe 1
     // a venue's poster is filed under its own URL: no path beside it
     store.file(PosterQuestion.Venue(patria), Seq(HashedPoster(patria, PosterHash(-7L))))
-    PosterAnswers.pathsOf(families.document(PosterAnswers.idOf(PosterQuestion.Venue(patria))).get) shouldBe Nil
+    thePoint {
+      PosterAnswers.pathsOf(families.document(PosterAnswers.idOf(PosterQuestion.Venue(patria))).get) shouldBe Nil
+    }
   }
 
   // prod PL 2026-10-06: biletyna.pl refused all 226 of its posters (403) and each was filed as "no poster" for a year —
@@ -230,7 +257,9 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     (store.venue(patria), store.unread(PosterQuestion.Venue(patria))) shouldBe ((Answer.Known(None), true))
     store.fresh(PosterQuestion.Venue(patria)) shouldBe true
     clock.advanceSeconds(QuestionPolicies.PosterUnreadAge.toSeconds + 1)
-    store.fresh(PosterQuestion.Venue(patria)) shouldBe false
+    thePoint {
+      store.fresh(PosterQuestion.Venue(patria)) shouldBe false
+    }
   }
 
   // the 226 biletyna.pl posters as prod filed them on 2026-10-06: no hash, not marked unread
@@ -243,9 +272,11 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     store.venue(biletyna) shouldBe Answer.Known(None)
     store.fresh(PosterQuestion.Venue(biletyna)) shouldBe true
     clock.advanceSeconds(QuestionPolicies.PosterUnreadAge.toSeconds + 1)
-    (store.wanted(PosterQuestion.Venue(biletyna)), store.fresh(PosterQuestion.Venue(biletyna))) shouldBe ((true, false))
-    // a film TMDB keeps no poster of is data, not a failed read: read for a year
-    store.wanted(PosterQuestion.Film(TmdbId(2))) shouldBe false
+    thePoint {
+      (store.wanted(PosterQuestion.Venue(biletyna)), store.fresh(PosterQuestion.Venue(biletyna))) shouldBe ((true, false))
+      // a film TMDB keeps no poster of is data, not a failed read: read for a year
+      store.wanted(PosterQuestion.Film(TmdbId(2))) shouldBe false
+    }
   }
 
   // prod PL 2026-10-06: Kino Kryterium's poster host times out the worker, so 17 of its posters were asked again 10
@@ -265,8 +296,10 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     store.wanted(PosterQuestion.Venue(patria)) shouldBe false
     memory.due(Set[Question](Question.Poster(PosterQuestion.Venue(patria))), clock.instant()) shouldBe empty
     clock.advanceSeconds(QuestionPolicies.PosterUnreadAge.toSeconds + 1)
-    store.wanted(PosterQuestion.Venue(patria)) shouldBe true
-    memory.due(Set[Question](Question.Poster(PosterQuestion.Venue(patria))), clock.instant()) should not be empty
+    thePoint {
+      store.wanted(PosterQuestion.Venue(patria)) shouldBe true
+      memory.due(Set[Question](Question.Poster(PosterQuestion.Venue(patria))), clock.instant()) should not be empty
+    }
   }
   // A turned-away ask (its host's breaker open, or the fleet's pace refusing it) counted as a failed attempt: a flapping
   // poster host, HostRecovery releasing the wait each time its breaker closed, spent the poster's eight attempts in
@@ -290,8 +323,10 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     // killed (no shutdown hook); a new worker over the same stores, the host still blocked a day after the first turn-away
     clock.advanceSeconds(QuestionPolicies.TurnAwayGiveUp.toSeconds - 24 * 60)
     val restarted = new QuestionMemory(docs, "pl-PL")
-    asker(store, hashing(blocked), memory = restarted).handle(venueTask()) shouldBe HandlerOutcome.Done
-    (store.venue(patria), store.unread(PosterQuestion.Venue(patria))) shouldBe ((Answer.Known(None), true))
-    restarted.givenUp(question) shouldBe true
+    thePoint {
+      asker(store, hashing(blocked), memory = restarted).handle(venueTask()) shouldBe HandlerOutcome.Done
+      (store.venue(patria), store.unread(PosterQuestion.Venue(patria))) shouldBe ((Answer.Known(None), true))
+      restarted.givenUp(question) shouldBe true
+    }
   }
 }

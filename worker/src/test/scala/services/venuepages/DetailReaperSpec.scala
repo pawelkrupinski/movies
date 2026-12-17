@@ -25,6 +25,7 @@ import java.time.{Instant, LocalDateTime}
 import scala.concurrent.duration._
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.SpecClock.given
+import tools.ThePoint.thePoint
 
 class DetailReaperSpec extends AnyFlatSpec with Matchers {
 
@@ -92,7 +93,9 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
       filmUrl = Some("http://kinoapollo/dune-2"), synopsis = None, cast = Seq.empty, director = Seq.empty,
       showtimes = Seq(Showtime(screeningSoon, Some("https://book"))))))
     r.tick()
-    derived shouldBe 2                                   // the record moved: derived again
+    thePoint {
+      derived shouldBe 2                                   // the record moved: derived again
+    }
   }
 
   /** The same seed as [[cacheWith]], but stored PRODUCTION's way: showtimes in
@@ -172,14 +175,18 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     val n = 240
     val coarseMax  = perTickOverPeriod(n, delta = 5.minutes).max
     val defaultMax = perTickOverPeriod(n, delta = DetailReaper.DefaultTickInterval).max
-    DetailReaper.DefaultTickInterval should be < (5.minutes: FiniteDuration)
-    defaultMax.toDouble should be <= (coarseMax / 2.0)
+    thePoint {
+      DetailReaper.DefaultTickInterval should be < (5.minutes: FiniteDuration)
+      defaultMax.toDouble should be <= (coarseMax / 2.0)
+    }
   }
 
   "DetailReaper.tick" should "enqueue a detail task for each deferred film that has a filmUrl and isn't fresh" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    reaper(cacheWith(Some("http://ref")), queue, fresh).tick().added shouldBe 1
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    thePoint {
+      reaper(cacheWith(Some("http://ref")), queue, fresh).tick().added shouldBe 1
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    }
   }
 
   /** A cut-over worker's reaper asks every page a venue slot names, keyed by the page: a film row the
@@ -195,8 +202,10 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
       cache
     }
     val (perVenue, perPage) = (new InMemoryTaskQueue, new InMemoryTaskQueue)
-    reaperOver(Seq(enricher), cacheWithTwoPages, perVenue, new InMemoryFreshnessStore).tick().added shouldBe 1
-    reaperOver(Seq(enricher), cacheWithTwoPages, perPage, new InMemoryFreshnessStore, pages = new DetailPages.PerPage(_)).tick().added shouldBe 2
+    thePoint {
+      reaperOver(Seq(enricher), cacheWithTwoPages, perVenue, new InMemoryFreshnessStore).tick().added shouldBe 1
+      reaperOver(Seq(enricher), cacheWithTwoPages, perPage, new InMemoryFreshnessStore, pages = new DetailPages.PerPage(_)).tick().added shouldBe 2
+    }
   }
 
   // The regression that took EVERY cinema's detail enrichment down for 16h on
@@ -209,34 +218,44 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
   it should "enqueue a due detail when showtimes live in their own collection, as production stores them" in {
     val (cache, repository) = splitCacheWith(Some("http://ref"))
     val (queue, fresh)      = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    assertScreeningButStripped(cache, repository)
+    thePoint {
+      assertScreeningButStripped(cache, repository)
 
-    reaper(cache, queue, fresh).tick().added shouldBe 1
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+      reaper(cache, queue, fresh).tick().added shouldBe 1
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    }
   }
 
   it should "skip a film with no filmUrl (no detail reference to fetch)" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    reaper(cacheWith(None), queue, fresh).tick().added shouldBe 0
+    thePoint {
+      reaper(cacheWith(None), queue, fresh).tick().added shouldBe 0
+    }
   }
 
   it should "skip a Filmweb-fallback row whose filmUrl is a filmweb.pl page the native enricher can't fetch" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    reaper(cacheWith(Some(FilmwebShowtimesClient.filmPageUrl(FilmwebId(1089)))), queue, fresh).tick().added shouldBe 0
+    thePoint {
+      reaper(cacheWith(Some(FilmwebShowtimesClient.filmPageUrl(FilmwebId(1089)))), queue, fresh).tick().added shouldBe 0
+    }
   }
 
   it should "skip a film whose detail is already fresh" in {
     val (cache, queue, fresh) = (cacheWith(Some("http://ref")), new InMemoryTaskQueue, new InMemoryFreshnessStore)
     fresh.markFresh(EnrichDetailsTasks.dedupKey("kino-apollo", cache.keyOf("Dune", None)), FreshnessKind.DetailEnrich, specClock.instant())
-    reaper(cache, queue, fresh).tick().added shouldBe 0
+    thePoint {
+      reaper(cache, queue, fresh).tick().added shouldBe 0
+    }
   }
 
   it should "not double-enqueue across consecutive ticks (the queue dedups the still-waiting task)" in {
     val (cache, queue, fresh) = (cacheWith(Some("http://ref")), new InMemoryTaskQueue, new InMemoryFreshnessStore)
     val r = reaper(cache, queue, fresh)
-    r.tick().added shouldBe 1
-    r.tick().added shouldBe 0 // already waiting → unique index rejects the duplicate
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    thePoint {
+      r.tick().added shouldBe 1
+      r.tick().added shouldBe 0 // already waiting → unique index rejects the duplicate
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    }
   }
 
   it should "read maxEnqueuePerTick live each tick, so an /admin/config cap flip applies mid-flight" in {
@@ -245,37 +264,47 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     val r = reaperOver(Seq(enricher), cacheWithMany(10), queue, fresh, maxEnqueuePerTick = settings.DetailMaxEnqueuePerTick(cap))
     r.tick().added shouldBe 1   // cap = 1
     cap = 4
-    r.tick().added shouldBe 4   // live re-read picks up the new cap (a captured Int would still be 1)
+    thePoint {
+      r.tick().added shouldBe 4   // live re-read picks up the new cap (a captured Int would still be 1)
+    }
   }
 
   it should "enqueue at most maxEnqueuePerTick details when a whole cohort is stale (anti-burst cap)" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
     val r = reaperOver(Seq(enricher), cacheWithMany(5), queue, fresh, maxEnqueuePerTick = settings.DetailMaxEnqueuePerTick(2))
-    r.tick().added shouldBe 2
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 2L
+    thePoint {
+      r.tick().added shouldBe 2
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 2L
+    }
   }
 
   it should "drain the rest of the stale cohort over subsequent capped ticks" in {
     val (cache, queue, fresh) = (cacheWithMany(5), new InMemoryTaskQueue, new InMemoryFreshnessStore)
     val r = reaperOver(Seq(enricher), cache, queue, fresh, maxEnqueuePerTick = settings.DetailMaxEnqueuePerTick(2))
-    r.tick().added shouldBe 2 // films 1–2
-    r.tick().added shouldBe 2 // 1–2 still waiting (deduped), next 2 fresh cohort members
-    r.tick().added shouldBe 1 // last one
-    r.tick().added shouldBe 0 // all five now waiting
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 5L
+    thePoint {
+      r.tick().added shouldBe 2 // films 1–2
+      r.tick().added shouldBe 2 // 1–2 still waiting (deduped), next 2 fresh cohort members
+      r.tick().added shouldBe 1 // last one
+      r.tick().added shouldBe 0 // all five now waiting
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 5L
+    }
   }
 
   "DetailReaper on its claimed schedule" should "not enqueue when another machine has claimed the occurrence" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), NeverClaimScheduledRunStore).tickIfClaimed(specClock.millis()) shouldBe None
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
+    thePoint {
+      scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), NeverClaimScheduledRunStore).tickIfClaimed(specClock.millis()) shouldBe None
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
+    }
   }
 
   it should "tick when it wins the occurrence claim" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), new InMemoryScheduledRunStore).tickIfClaimed(specClock.millis()) shouldBe
-      Some(tools.TickRun.Completed)
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    thePoint {
+      scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), new InMemoryScheduledRunStore).tickIfClaimed(specClock.millis()) shouldBe
+        Some(tools.TickRun.Completed)
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    }
   }
 
   it should "hold its tick (enqueue nothing) while the detail freshness mirror is still hydrating" in {
@@ -289,11 +318,13 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     val hydrating = new InMemoryFreshnessStore {
       override def whenReady(kind: FreshnessKind): scala.concurrent.Future[Unit] = scala.concurrent.Promise[Unit]().future
     }
-    scheduled(reaperOver(Seq(enricher), cache, queue, hydrating), windows).tickIfClaimed(specClock.millis()) shouldBe None
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
-    scheduled(reaperOver(Seq(enricher), cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed(specClock.millis()) shouldBe
-      Some(tools.TickRun.Completed)
-    queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    thePoint {
+      scheduled(reaperOver(Seq(enricher), cache, queue, hydrating), windows).tickIfClaimed(specClock.millis()) shouldBe None
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
+      scheduled(reaperOver(Seq(enricher), cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed(specClock.millis()) shouldBe
+        Some(tools.TickRun.Completed)
+      queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
+    }
   }
 
   // The livelock this reaper drove in prod: a film whose detail page the cinema
@@ -319,8 +350,10 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     h.handle(task) shouldBe HandlerOutcome.Done
     queue.complete(task.id, WorkerId("worker"))
 
-    r.tick().added shouldBe 0
-    gone.calls shouldBe 1
+    thePoint {
+      r.tick().added shouldBe 0
+      gone.calls shouldBe 1
+    }
   }
 
   /** THE DETAIL CACHE'S TTL LIVES BETWEEN TWO NUMBERS, and this is the lower one.
@@ -343,9 +376,11 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     val window = Freshness.ttlFor(FreshnessKind.DetailEnrich).getOrElse(fail("DetailEnrich lost its TTL"))
     val ttl    = CachingDetailFetch.DefaultTtl
 
-    withClue(s"tick $tick, cache TTL $ttl, refresh window $window — ") {
-      ttl should be > (tick * 10)   // outlives the work arriving at it
-      ttl should be < window        // a scheduled refresh is a real fetch
+    thePoint {
+      withClue(s"tick $tick, cache TTL $ttl, refresh window $window — ") {
+        ttl should be > (tick * 10)   // outlives the work arriving at it
+        ttl should be < window        // a scheduled refresh is a real fetch
+      }
     }
   }
 
@@ -357,6 +392,8 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     r.tick() shouldBe Enqueued(added = 0, failed = 1)
     r.tick().run shouldBe tools.TickRun.Incomplete
     queue.failing.set(false)
-    r.tick() shouldBe Enqueued(added = 1, failed = 0)
+    thePoint {
+      r.tick() shouldBe Enqueued(added = 1, failed = 0)
+    }
   }
 }

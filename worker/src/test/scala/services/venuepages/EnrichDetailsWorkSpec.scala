@@ -24,6 +24,7 @@ import java.time.{Instant, LocalDateTime}
 import java.time.temporal.ChronoUnit
 import scala.concurrent.duration._
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.ThePoint.thePoint
 
 class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
 
@@ -90,11 +91,13 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     // Per-(cinema,title) slot: read via `cinemaData` (the listing slot the detail
     // merged into is `CinemaShowing`-keyed, not the bare cinema).
     val slot = cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo))
-    slot.flatMap(_.synopsis) shouldBe Some("A great film")
-    slot.map(_.cast)         shouldBe Some(Seq("Zendaya"))
-    slot.map(_.showtimes.size) shouldBe Some(1) // showtimes from the scrape preserved
-    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
-    successes(uptime, EnrichmentService) shouldBe 1 // recorded under "<cinema>|enrichment"
+    thePoint {
+      slot.flatMap(_.synopsis) shouldBe Some("A great film")
+      slot.map(_.cast)         shouldBe Some(Seq("Zendaya"))
+      slot.map(_.showtimes.size) shouldBe Some(1) // showtimes from the scrape preserved
+      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
+      successes(uptime, EnrichmentService) shouldBe 1 // recorded under "<cinema>|enrichment"
+    }
   }
 
   // The identity model reads a venue page only from venue_pages, and only once its read is announced: a page the
@@ -110,14 +113,16 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
       dueWindow, clock = specClock, pages = new _root_.tools.UnacknowledgedVenuePageWrites(new InMemoryVenuePageStore), enrichmentLanguage = polish)
     val task     = taskFor("kino-apollo", cache, "Dune", enricher)
 
-    h.handle(task) shouldBe a [Reschedule]
-    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
-    bus.published shouldBe empty
+    thePoint {
+      h.handle(task) shouldBe a [Reschedule]
+      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
+      bus.published shouldBe empty
 
-    h.handle(task) shouldBe Done
-    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
-    bus.published shouldBe Seq(models.VenueDetailRead("kino-apollo", "http://ref"))
-    cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
+      h.handle(task) shouldBe Done
+      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
+      bus.published shouldBe Seq(models.VenueDetailRead("kino-apollo", "http://ref"))
+      cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
+    }
   }
 
   it should "merge detail into a decorated edition's EXISTING slot, not fabricate a base-title phantom slot" in {
@@ -138,12 +143,14 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     h.handle(taskFor("kino-apollo", cache, "Dune", enricher)) shouldBe Done
     val row = cache.get(cache.keyOf("Dune", None)).get
     // Detail merged INTO the decorated slot (showtimes preserved) — not lost to a phantom.
-    row.data.get(decorated).flatMap(_.synopsis)     shouldBe Some("Spice")
-    row.data.get(decorated).map(_.director)         shouldBe Some(Seq("Denis Villeneuve"))
-    row.data.get(decorated).map(_.showtimes.size)   shouldBe Some(1)
-    // No base-title phantom fabricated: still exactly one KinoApollo slot.
-    row.data.keys.count(s => Source.cinemaOf(s).contains(KinoApollo)) shouldBe 1
-    row.data.get(titleNormalizer.slotKey(KinoApollo, "Dune"))            shouldBe None
+    thePoint {
+      row.data.get(decorated).flatMap(_.synopsis)     shouldBe Some("Spice")
+      row.data.get(decorated).map(_.director)         shouldBe Some(Seq("Denis Villeneuve"))
+      row.data.get(decorated).map(_.showtimes.size)   shouldBe Some(1)
+      // No base-title phantom fabricated: still exactly one KinoApollo slot.
+      row.data.keys.count(s => Source.cinemaOf(s).contains(KinoApollo)) shouldBe 1
+      row.data.get(titleNormalizer.slotKey(KinoApollo, "Dune"))            shouldBe None
+    }
   }
 
   it should "land detail on EVERY programme-edition slot of a cinema (no phantom) when the film runs as several editions" in {
@@ -162,10 +169,12 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     h.handle(taskFor("kino-apollo", cache, "Ojczyzna", enricher)) shouldBe Done
     val row = cache.get(cache.keyOf("Ojczyzna", None)).get
     // Every edition slot gained the film's director; showtimes preserved.
-    Seq(a, b, c).foreach { s => row.data.get(s).map(_.director) shouldBe Some(Seq("Jan Komasa")) }
-    // Still exactly three slots — no base-title phantom fabricated.
-    row.data.keys.count(s => Source.cinemaOf(s).contains(KinoApollo)) shouldBe 3
-    row.data.get(titleNormalizer.slotKey(KinoApollo, "Ojczyzna")) shouldBe None
+    thePoint {
+      Seq(a, b, c).foreach { s => row.data.get(s).map(_.director) shouldBe Some(Seq("Jan Komasa")) }
+      // Still exactly three slots — no base-title phantom fabricated.
+      row.data.keys.count(s => Source.cinemaOf(s).contains(KinoApollo)) shouldBe 3
+      row.data.get(titleNormalizer.slotKey(KinoApollo, "Ojczyzna")) shouldBe None
+    }
   }
 
   // Kinoteka runs "Rozważna i romantyczna" as two programme editions — "| Kino dla
@@ -196,9 +205,11 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     handle()
 
     val row = cache.get(key).get
-    row.data.get(parents).flatMap(_.runtimeMinutes) shouldBe Some(112)
-    withClue("the herbatce edition's own page says 131; the parents' page is not its to overwrite: ")(
-      row.data.get(tea).flatMap(_.runtimeMinutes) shouldBe Some(131))
+    thePoint {
+      row.data.get(parents).flatMap(_.runtimeMinutes) shouldBe Some(112)
+      withClue("the herbatce edition's own page says 131; the parents' page is not its to overwrite: ")(
+        row.data.get(tea).flatMap(_.runtimeMinutes) shouldBe Some(131))
+    }
   }
 
   it should "re-ask the rating sites a landed page's director feeds, and nothing when it changes nothing they read" in {
@@ -221,8 +232,10 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     asked.flatten.toSet should contain allOf (services.movies.RetriggerKind.FilmwebRating, services.movies.RetriggerKind.RtRating,
       services.movies.RetriggerKind.McRating)
     asked.clear()
-    land(FilmDetail(synopsis = Some("Safari, the longer cut"), director = Seq("Ben Stassen"))) shouldBe Done
-    asked.flatten shouldBe empty   // a new synopsis is nothing a rating site searches by
+    thePoint {
+      land(FilmDetail(synopsis = Some("Safari, the longer cut"), director = Seq("Ben Stassen"))) shouldBe Done
+      asked.flatten shouldBe empty   // a new synopsis is nothing a rating site searches by
+    }
   }
 
   it should "write a chain enricher's detail into its shared network source, leaving venue slots untouched, so every venue shows it" in {
@@ -245,19 +258,21 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     h.handle(task) shouldBe Done
     val record = cache.get(cache.keyOf("Dune", None)).get
     // Detail landed in the shared network slot (created on demand — no venue scrapes it).
-    record.data.get(CinemaCityChain).flatMap(_.synopsis) shouldBe Some("Spice must flow")
-    record.data.get(CinemaCityChain).map(_.genres)       shouldBe Some(Seq("Sci-Fi"))
-    // Venue slots (per-title `CinemaShowing` keys) keep their showtimes and gained
-    // no detail of their own.
-    record.cinemaData.get(CinemaCityPoznanPlaza).map(_.showtimes.size) shouldBe Some(1)
-    record.cinemaData.get(CinemaCityPoznanPlaza).flatMap(_.synopsis)   shouldBe None
-    record.cinemaData.get(CinemaCityKinepolis).flatMap(_.synopsis)     shouldBe None
-    // Film-level merged accessors surface the shared detail for the whole row.
-    record.synopsis shouldBe Some("Spice must flow")
-    record.genres   shouldBe Seq("Sci-Fi")
-    // Health recorded once under the global name, not per venue.
-    successes(uptime, "Cinema City Enrichment") shouldBe 1
-    uptime.services should not contain EnrichmentUptimeService.forCinema(CinemaCityPoznanPlaza.displayName)
+    thePoint {
+      record.data.get(CinemaCityChain).flatMap(_.synopsis) shouldBe Some("Spice must flow")
+      record.data.get(CinemaCityChain).map(_.genres)       shouldBe Some(Seq("Sci-Fi"))
+      // Venue slots (per-title `CinemaShowing` keys) keep their showtimes and gained
+      // no detail of their own.
+      record.cinemaData.get(CinemaCityPoznanPlaza).map(_.showtimes.size) shouldBe Some(1)
+      record.cinemaData.get(CinemaCityPoznanPlaza).flatMap(_.synopsis)   shouldBe None
+      record.cinemaData.get(CinemaCityKinepolis).flatMap(_.synopsis)     shouldBe None
+      // Film-level merged accessors surface the shared detail for the whole row.
+      record.synopsis shouldBe Some("Spice must flow")
+      record.genres   shouldBe Seq("Sci-Fi")
+      // Health recorded once under the global name, not per venue.
+      successes(uptime, "Cinema City Enrichment") shouldBe 1
+      uptime.services should not contain EnrichmentUptimeService.forCinema(CinemaCityPoznanPlaza.displayName)
+    }
   }
 
   it should "land a market-wide group's page on every venue slot naming that page, and on no other venue" in {
@@ -274,12 +289,14 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     handlerOf(Map("flicks|uk" -> enricher), cache, new InMemoryFreshnessStore).handle(taskFor("flicks|uk", cache, "Dune", enricher)) shouldBe Done
 
     val record = cache.get(cache.keyOf("Dune", None)).get
-    record.cinemaData.get(KinoApollo).map(_.director)                   shouldBe Some(Seq("Denis Villeneuve"))
-    record.cinemaData.get(models.UkRoster("OdeonNorwich")).map(_.director)          shouldBe Some(Seq("Denis Villeneuve"))
-    // Another page's slot is that page's to fill.
-    record.cinemaData.get(CinemaCityKinepolis).map(_.director)          shouldBe Some(Nil)
-    // The venue whose enricher read the page has no listing of the film: no phantom slot for it.
-    record.data.keys.exists(s => Source.cinemaOf(s).contains(models.UkRoster("BarnCinemaDartingtonArtCentre"))) shouldBe false
+    thePoint {
+      record.cinemaData.get(KinoApollo).map(_.director)                   shouldBe Some(Seq("Denis Villeneuve"))
+      record.cinemaData.get(models.UkRoster("OdeonNorwich")).map(_.director)          shouldBe Some(Seq("Denis Villeneuve"))
+      // Another page's slot is that page's to fill.
+      record.cinemaData.get(CinemaCityKinepolis).map(_.director)          shouldBe Some(Nil)
+      // The venue whose enricher read the page has no listing of the film: no phantom slot for it.
+      record.data.keys.exists(s => Source.cinemaOf(s).contains(models.UkRoster("BarnCinemaDartingtonArtCentre"))) shouldBe false
+    }
   }
 
   it should "skip without fetching when the detail is already fresh, recording no uptime" in {
@@ -287,26 +304,32 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
     fresh.markFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant())
 
-    h.handle(task) shouldBe Skipped
-    enricher.calls shouldBe 0
-    uptime.services shouldBe empty // a skip did no work, so nothing recorded
+    thePoint {
+      h.handle(task) shouldBe Skipped
+      enricher.calls shouldBe 0
+      uptime.services shouldBe empty // a skip did no work, so nothing recorded
+    }
   }
 
   it should "drop a task whose detail group has no enricher" in {
     val cache = seededCache("Dune")
     val h     = handlerOf(Map.empty, cache, new InMemoryFreshnessStore)
     val task  = taskFor("gone", cache, "Dune", new FakeDetailEnricher(KinoApollo, "gone", None))
-    h.handle(task) shouldBe Done
+    thePoint {
+      h.handle(task) shouldBe Done
+    }
   }
 
   it should "record a failure and stay stale when the fetch yields nothing (so the next scrape retries)" in {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", None) // fetch failed/absent
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
-    h.handle(task) shouldBe Done
-    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
-    cache.get(cache.keyOf("Dune", None)).flatMap(_.data.get(KinoApollo)).flatMap(_.synopsis) shouldBe None
-    failures(uptime, EnrichmentService) shouldBe 1 // red/yellow on the enrichment bar
+    thePoint {
+      h.handle(task) shouldBe Done
+      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
+      cache.get(cache.keyOf("Dune", None)).flatMap(_.data.get(KinoApollo)).flatMap(_.synopsis) shouldBe None
+      failures(uptime, EnrichmentService) shouldBe 1 // red/yellow on the enrichment bar
+    }
   }
 
   /** Kino Apollo, its detail page answering `code` to every ask. */
@@ -322,16 +345,18 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = answeringStatus(404)
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
-    h.handle(task) shouldBe Done
-    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
-    failures(uptime, EnrichmentService) shouldBe 1 // still reported — once per window, not once a minute
-    // Stamping is "we asked", never "we have data": no detail is invented for the row.
-    cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).flatMap(_.synopsis) shouldBe None
+    thePoint {
+      h.handle(task) shouldBe Done
+      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
+      failures(uptime, EnrichmentService) shouldBe 1 // still reported — once per window, not once a minute
+      // Stamping is "we asked", never "we have data": no detail is invented for the row.
+      cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).flatMap(_.synopsis) shouldBe None
 
-    // The stamp is what closes the loop: the next pass inside the window is
-    // skipped at pickup instead of re-fetching a page that will not come back.
-    h.handle(task) shouldBe Skipped
-    enricher.calls shouldBe 1
+      // The stamp is what closes the loop: the next pass inside the window is
+      // skipped at pickup instead of re-fetching a page that will not come back.
+      h.handle(task) shouldBe Skipped
+      enricher.calls shouldBe 1
+    }
   }
 
   it should "leave a TRANSIENTLY failed detail stale, so the next tick still retries it" in {
@@ -339,11 +364,13 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = answeringStatus(503)
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
-    h.handle(task) shouldBe Done
-    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
-    failures(uptime, EnrichmentService) shouldBe 1
-    h.handle(task) shouldBe Done // still due, fetched again
-    enricher.calls shouldBe 2
+    thePoint {
+      h.handle(task) shouldBe Done
+      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
+      failures(uptime, EnrichmentService) shouldBe 1
+      h.handle(task) shouldBe Done // still due, fetched again
+      enricher.calls shouldBe 2
+    }
   }
 
   // 2026-10-27: with the residential proxy down, ~100 Cineworld film pages failed on every ask and were asked again
@@ -352,14 +379,16 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = answeringStatus(403)
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
-    (1 to EnrichDetailsWork.ImmediateRetries).foreach { _ =>
+    thePoint {
+      (1 to EnrichDetailsWork.ImmediateRetries).foreach { _ =>
+        h.handle(task) shouldBe Done
+        fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
+      }
       h.handle(task) shouldBe Done
-      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe false
+      fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
+      h.handle(task) shouldBe Skipped // waits its window now
+      enricher.calls shouldBe EnrichDetailsWork.ImmediateRetries + 1
     }
-    h.handle(task) shouldBe Done
-    fresh.isFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant()) shouldBe true
-    h.handle(task) shouldBe Skipped // waits its window now
-    enricher.calls shouldBe EnrichDetailsWork.ImmediateRetries + 1
   }
 
   // Requirement: a task with exactly the same definition (enrich a specific film
@@ -370,8 +399,10 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail()))
     val key      = cache.keyOf("Dune", None)
     val dk       = EnrichDetailsTasks.dedupKey("kino-apollo", key)
-    queue.enqueue(TaskType.EnrichDetails, dk, EnrichDetailsTasks.payload(enricher, key, "http://ref"), submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Added
-    queue.enqueue(TaskType.EnrichDetails, dk, EnrichDetailsTasks.payload(enricher, key, "http://ref"), submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Duplicate
+    thePoint {
+      queue.enqueue(TaskType.EnrichDetails, dk, EnrichDetailsTasks.payload(enricher, key, "http://ref"), submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Added
+      queue.enqueue(TaskType.EnrichDetails, dk, EnrichDetailsTasks.payload(enricher, key, "http://ref"), submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Duplicate
+    }
   }
 
   // Kino Kolory's page lists "Biograficzny/Muzyczny" as one genre and Kino Scena Kultura's poster has raw
@@ -392,8 +423,10 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     slot.flatMap(_.posterUrl) shouldBe Some("https://kino.pl/plakaty/Czas,%20który%20nie%20nadszedł.jpg")
     val landed = slot
     fresh.markFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant().minus(2, ChronoUnit.DAYS))
-    handle()
-    withClue("a re-read of an unchanged page must not rewrite the slot: ")(slot shouldBe landed)
+    thePoint {
+      handle()
+      withClue("a re-read of an unchanged page must not rewrite the slot: ")(slot shouldBe landed)
+    }
   }
 
   // End to end: the venue reused its URL for a different film, which is what Kino
@@ -422,10 +455,12 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
       .handle(task) shouldBe Done
 
     val slot = cache.get(cache.keyOf("Lalka", None)).flatMap(_.cinemaData.get(KinoApollo))
-    slot.flatMap(_.releaseYear)    shouldBe Some(2026)
-    slot.flatMap(_.runtimeMinutes) shouldBe Some(162)
-    slot.map(_.director)           shouldBe Some(Seq("Maciej Kawalski"))
-    withClue("the listing's showtimes must survive a refresh: ")(slot.map(_.showtimes.size) shouldBe Some(1))
+    thePoint {
+      slot.flatMap(_.releaseYear)    shouldBe Some(2026)
+      slot.flatMap(_.runtimeMinutes) shouldBe Some(162)
+      slot.map(_.director)           shouldBe Some(Seq("Maciej Kawalski"))
+      withClue("the listing's showtimes must survive a refresh: ")(slot.map(_.showtimes.size) shouldBe Some(1))
+    }
   }
 
   // A changed page was saved to venue_pages and never written onto its film. The read that saw the change missed the
@@ -455,9 +490,11 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     // The next window reads the same (changed) page for the row's current key: it must land.
     val current = taskFor("cinema-city", cache, "Dune", new FakeDetailEnricher(CinemaCityPoznanPlaza, "cinema-city"))
     fresh.markFresh(current.dedupKey, FreshnessKind.DetailEnrich, specClock.instant().minus(2, ChronoUnit.DAYS))
-    handle(now, taskFor("cinema-city", cache, "Dune", _))
-    withClue(s"slot=$chainSlot: ")(chainSlot.flatMap(_.releaseYear) shouldBe Some(2021))
-    chainSlot.flatMap(_.runtimeMinutes) shouldBe Some(155)
+    thePoint {
+      handle(now, taskFor("cinema-city", cache, "Dune", _))
+      withClue(s"slot=$chainSlot: ")(chainSlot.flatMap(_.releaseYear) shouldBe Some(2021))
+      chainSlot.flatMap(_.runtimeMinutes) shouldBe Some(155)
+    }
   }
 
   // A page read before `landed` was kept has no record of what the rows took. Measured against its last READ, a re-read
@@ -484,10 +521,12 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     // Before the deploy: the changed page was stored as read, its merge missed the row, and nothing records what landed.
     val legacy = new InMemoryVenuePageStore
     legacy.put(VenuePage(page, VenuePage.Read(now), specClock.instant().minus(1, ChronoUnit.DAYS)))
-    handle(now, legacy)
-    withClue(s"slot=$chainSlot: ")(chainSlot.flatMap(_.releaseYear) shouldBe Some(2021))
-    chainSlot.flatMap(_.runtimeMinutes) shouldBe Some(155)
-    legacy.stored(page).landed shouldBe Some(now)
+    thePoint {
+      handle(now, legacy)
+      withClue(s"slot=$chainSlot: ")(chainSlot.flatMap(_.releaseYear) shouldBe Some(2021))
+      chainSlot.flatMap(_.runtimeMinutes) shouldBe Some(155)
+      legacy.stored(page).landed shouldBe Some(now)
+    }
   }
 
   // A page no slot names was taken by no row: recording it as landed made the change look already landed once a slot
@@ -501,8 +540,10 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     handlerOf(Map("flicks|uk" -> enricher), cache, new InMemoryFreshnessStore, pages = pages).handle(taskFor("flicks|uk", cache, "Dune", enricher)) shouldBe Done
 
     val page = VenuePageKey("flicks|uk", "http://ref")
-    pages.stored(page).page.map(_.outcome) shouldBe Some(VenuePage.Read(FilmDetail(releaseYear = Some(2021))))
-    pages.stored(page).landed shouldBe None
+    thePoint {
+      pages.stored(page).page.map(_.outcome) shouldBe Some(VenuePage.Read(FilmDetail(releaseYear = Some(2021))))
+      pages.stored(page).landed shouldBe None
+    }
   }
 
   // A 404 is not a read. The `Gone` branch stamps the task's own freshness key to stop
@@ -532,7 +573,9 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
       .handle(task) shouldBe Done
 
     val slot = cache.get(cache.keyOf("Lalka", Some(2026))).flatMap(_.cinemaData.get(KinoApollo))
-    withClue(s"slot=$slot: ")(slot.flatMap(_.releaseYear) shouldBe Some(2026))
+    thePoint {
+      withClue(s"slot=$slot: ")(slot.flatMap(_.releaseYear) shouldBe Some(2026))
+    }
   }
 
   // Convergence run 37165536574: the next day re-read every venue page, and each re-read
@@ -557,8 +600,10 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     slot.flatMap(_.runtimeMinutes) shouldBe Some(95)
 
     fresh.markFresh(task.dedupKey, FreshnessKind.DetailEnrich, specClock.instant().minus(2, ChronoUnit.DAYS))
-    handler.handle(task) shouldBe Done
-    withClue("an unchanged page must not overrule the listing: ")(slot.map(_.countries) shouldBe listed)
+    thePoint {
+      handler.handle(task) shouldBe Done
+      withClue("an unchanged page must not overrule the listing: ")(slot.map(_.countries) shouldBe listed)
+    }
   }
 
   // Poland's convergence leg: a page filling a slot whose listing carried no countries stored them
@@ -575,8 +620,10 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
         enrichmentLanguage = language).handle(taskFor("kino-apollo", cache, "Mariinka", page)) shouldBe Done
       cache.get(cache.keyOf("Mariinka", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.countries)
     }
-    filled(polish) shouldBe Some(Seq("Holandia", "Belgia"))
-    filled(java.util.Locale.UK)                      shouldBe Some(Seq("Netherlands", "Belgium"))
+    thePoint {
+      filled(polish) shouldBe Some(Seq("Holandia", "Belgia"))
+      filled(java.util.Locale.UK)                      shouldBe Some(Seq("Netherlands", "Belgium"))
+    }
   }
 
   it should "canonicalise the countries a re-read overrules the slot with" in {
@@ -591,9 +638,11 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
         .handle(task) shouldBe Done
       cache.get(cache.keyOf("Mariinka", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.countries)
     }
-    read("Francja")              shouldBe Some(Seq("Francja"))
-    read("Niderlandy", "Belgia") shouldBe Some(Seq("Holandia", "Belgia"))
-    withClue("a page re-spelling the same countries says nothing new: ")(read("Holandia", "Belgia") shouldBe Some(Seq("Holandia", "Belgia")))
+    thePoint {
+      read("Francja")              shouldBe Some(Seq("Francja"))
+      read("Niderlandy", "Belgia") shouldBe Some(Seq("Holandia", "Belgia"))
+      withClue("a page re-spelling the same countries says nothing new: ")(read("Holandia", "Belgia") shouldBe Some(Seq("Holandia", "Belgia")))
+    }
   }
 
   // A cut-over country asks per PAGE, and the page's read stamp is written by the read itself, before
@@ -608,8 +657,10 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     handlerOf(Map("kino-apollo" -> page), cache, new InMemoryFreshnessStore).handle(task) shouldBe Done
 
     val slot = cache.get(key).flatMap(_.cinemaData.get(KinoApollo))
-    withClue(s"slot=$slot: ")(slot.flatMap(_.releaseYear) shouldBe Some(2026))
-    slot.flatMap(_.runtimeMinutes) shouldBe Some(151)
+    thePoint {
+      withClue(s"slot=$slot: ")(slot.flatMap(_.releaseYear) shouldBe Some(2026))
+      slot.flatMap(_.runtimeMinutes) shouldBe Some(151)
+    }
   }
 
   // Convergence run 37165536574: two films titled "Lalka" with no year — keys `lalka|` and
@@ -627,10 +678,12 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val page = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(runtimeMinutes = Some(170))))
     val task = Task("id", TaskType.EnrichDetails, EnrichDetailsTasks.pageDedupKey("kino-apollo", "http://ref"),
       EnrichDetailsTasks.payload(page, second, "http://ref"), attempts = 1)
-    handlerOf(Map("kino-apollo" -> page), cache, new InMemoryFreshnessStore).handle(task) shouldBe Done
+    thePoint {
+      handlerOf(Map("kino-apollo" -> page), cache, new InMemoryFreshnessStore).handle(task) shouldBe Done
 
-    cache.get(second).flatMap(_.data.get(showing)).flatMap(_.runtimeMinutes) shouldBe Some(170)
-    withClue("the other film must not gain the venue's listing: ")(cache.get(bare).map(_.data.contains(showing)) shouldBe Some(false))
+      cache.get(second).flatMap(_.data.get(showing)).flatMap(_.runtimeMinutes) shouldBe Some(170)
+      withClue("the other film must not gain the venue's listing: ")(cache.get(bare).map(_.data.contains(showing)) shouldBe Some(false))
+    }
   }
 
   // A task queued by the previous build carries no stored key: it must still land, by title and year,
@@ -640,10 +693,12 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(FilmDetail(director = Seq("Denis Villeneuve"))))
     val current  = taskFor("kino-apollo", cache, "Dune", enricher)
     val queued   = current.copy(payload = current.payload - EnrichDetailsTasks.RowKey)
-    handlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore).handle(queued) shouldBe Done
-    cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
-    withClue("the stored key must not split the dedup key: an old and a new task for one film are one task: ")(
-      queued.dedupKey shouldBe current.dedupKey)
+    thePoint {
+      handlerOf(Map("kino-apollo" -> enricher), cache, new InMemoryFreshnessStore).handle(queued) shouldBe Done
+      cache.get(cache.keyOf("Dune", None)).flatMap(_.cinemaData.get(KinoApollo)).map(_.director) shouldBe Some(Seq("Denis Villeneuve"))
+      withClue("the stored key must not split the dedup key: an old and a new task for one film are one task: ")(
+        queued.dedupKey shouldBe current.dedupKey)
+    }
   }
 
   // venue_pages is the ONE place a page's facts are written: the handler reads the page through it,
@@ -660,15 +715,19 @@ class EnrichDetailsWorkSpec extends AnyFlatSpec with Matchers {
     val goneStore = new InMemoryVenuePageStore
     val gone      = new FakeDetailEnricher(KinoApollo, "kino-apollo", failure = Some(new HttpStatusException(404, "GET", "http://ref", None)))
     val lalka     = seededCache("Lalka")
-    handlerOf(Map("kino-apollo" -> gone), lalka, new InMemoryFreshnessStore, pages = goneStore).handle(taskFor("kino-apollo", lalka, "Lalka", gone)) shouldBe Done
-    goneStore.get(VenuePageKey("kino-apollo", "http://ref")).map(_.outcome) shouldBe Some(VenuePage.Gone(404))
+    thePoint {
+      handlerOf(Map("kino-apollo" -> gone), lalka, new InMemoryFreshnessStore, pages = goneStore).handle(taskFor("kino-apollo", lalka, "Lalka", gone)) shouldBe Done
+      goneStore.get(VenuePageKey("kino-apollo", "http://ref")).map(_.outcome) shouldBe Some(VenuePage.Gone(404))
+    }
   }
 
   it should "write nothing to venue_pages for a fetch that failed for now" in {
     val store    = new InMemoryVenuePageStore
     val failing  = new FakeDetailEnricher(KinoApollo, "kino-apollo", None)
     val cache    = seededCache("Dune")
-    handlerOf(Map("kino-apollo" -> failing), cache, new InMemoryFreshnessStore, pages = store).handle(taskFor("kino-apollo", cache, "Dune", failing)) shouldBe Done
-    store.get(VenuePageKey("kino-apollo", "http://ref")) shouldBe None
+    thePoint {
+      handlerOf(Map("kino-apollo" -> failing), cache, new InMemoryFreshnessStore, pages = store).handle(taskFor("kino-apollo", cache, "Dune", failing)) shouldBe Done
+      store.get(VenuePageKey("kino-apollo", "http://ref")) shouldBe None
+    }
   }
 }

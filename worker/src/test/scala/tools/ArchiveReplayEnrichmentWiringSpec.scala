@@ -13,6 +13,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.SiteFilmId
 import services.scrapes.InMemoryScrapeArchiveRepository
+import tools.ThePoint.thePoint
 
 /**
  * That the convergence suite's wiring actually ROUTES enrichment through the
@@ -150,8 +151,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
       override protected def pacingSleep: Long => Unit = ms => { waits.add(ms); wall.advance(java.time.Duration.ofMillis(ms)) }
     }
     (1 to 10).foreach(i => wiring.httpFetch.get(s"https://www.flicks.us/movie/paced-$i/"))
-    leaf.calls shouldBe 10
-    withClue("a frozen clock asks 40, 80, 120 … ms: ") { waits.toArray.toSeq.distinct shouldBe Seq(40L) }
+    thePoint {
+      leaf.calls shouldBe 10
+      withClue("a frozen clock asks 40, 80, 120 … ms: ") { waits.toArray.toSeq.distinct shouldBe Seq(40L) }
+    }
   }
 
   "a replay's page readers" should "read a recorded Flicks page whichever venue of the roster is on Flicks" in {
@@ -163,7 +166,9 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val wiring = wiringWith(None, leaf)
     val reader = new services.cinemas.common.PageReaders(wiring.identityPageReaders).of(models.Multikino, page)
       .getOrElse(fail("no reader for a Flicks page"))
-    reader.fetchFilmDetail(page).isDefined shouldBe true
+    thePoint {
+      reader.fetchFilmDetail(page).isDefined shouldBe true
+    }
   }
 
   "the archive replay queue" should "answer a repeat enqueue from production's dedup cache, not the store" in {
@@ -188,9 +193,11 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
     val task = queue.claim(WorkerId("replay"), scala.concurrent.duration.Duration(1, "minute"), SpecClock.Pinned.instant()).getOrElse(fail("nothing to claim"))
     queue.complete(task.id, WorkerId("replay"))
-    withClue("and completing the task lets the key be queued again, through the store: ") {
-      queue.enqueue(TaskType.EnrichDetails, "detail|film|venue", submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Added
-      reachedStore.get shouldBe 2
+    thePoint {
+      withClue("and completing the task lets the key be queued again, through the store: ") {
+        queue.enqueue(TaskType.EnrichDetails, "detail|film|venue", submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Added
+        reachedStore.get shouldBe 2
+      }
     }
   }
 
@@ -200,23 +207,31 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   // Identity model convergence run 1680: on a saturated runner germany's whole-corpus take-up ran past production's
   // 10 minutes, the projection was refused as "not ready", and the order-independence rows compared 0 films
   "the archive replay wiring's projection" should "wait the model's take-up out past production's wait" in {
-    wiringWith(None, new CountingLeaf).identityModelTimeout should be > modules.wiring.IdentityProjectionWiring.ModelTimeout
+    thePoint {
+      wiringWith(None, new CountingLeaf).identityModelTimeout should be > modules.wiring.IdentityProjectionWiring.ModelTimeout
+    }
   }
 
   "the archive replay directory" should "be named after the country when nothing points it elsewhere" in {
-    ArchiveReplayWiring.fixtureDirectory(Country.Poland, new settings.HarnessConfiguration(Env.of()))  shouldBe "enrichment-pl"
-    ArchiveReplayWiring.fixtureDirectory(Country.Germany, new settings.HarnessConfiguration(Env.of())) shouldBe "enrichment-de"
+    thePoint {
+      ArchiveReplayWiring.fixtureDirectory(Country.Poland, new settings.HarnessConfiguration(Env.of()))  shouldBe "enrichment-pl"
+      ArchiveReplayWiring.fixtureDirectory(Country.Germany, new settings.HarnessConfiguration(Env.of())) shouldBe "enrichment-de"
+    }
   }
 
   it should "be whatever a run points it at" in {
-    ArchiveReplayWiring.fixtureDirectory(Country.Poland, new settings.HarnessConfiguration(Env.of(ArchiveReplayWiring.FixturesVar -> "enrichment-scratch"))) shouldBe
-      "enrichment-scratch"
+    thePoint {
+      ArchiveReplayWiring.fixtureDirectory(Country.Poland, new settings.HarnessConfiguration(Env.of(ArchiveReplayWiring.FixturesVar -> "enrichment-scratch"))) shouldBe
+        "enrichment-scratch"
+    }
   }
 
   "the hermetic switch" should "be on only when a run asks for it" in {
-    ArchiveReplayWiring.hermeticIn(new settings.HarnessConfiguration(Env.of(ArchiveReplayWiring.HermeticVar -> "true"))) shouldBe true
-    ArchiveReplayWiring.hermeticIn(new settings.HarnessConfiguration(Env.of(ArchiveReplayWiring.HermeticVar -> "false"))) shouldBe false
-    ArchiveReplayWiring.hermeticIn(new settings.HarnessConfiguration(Env.of())) shouldBe false
+    thePoint {
+      ArchiveReplayWiring.hermeticIn(new settings.HarnessConfiguration(Env.of(ArchiveReplayWiring.HermeticVar -> "true"))) shouldBe true
+      ArchiveReplayWiring.hermeticIn(new settings.HarnessConfiguration(Env.of(ArchiveReplayWiring.HermeticVar -> "false"))) shouldBe false
+      ArchiveReplayWiring.hermeticIn(new settings.HarnessConfiguration(Env.of())) shouldBe false
+    }
   }
 
   // The scrape side is per-film DETAIL — 25 Polish cinema clients implement `DetailEnricher`
@@ -228,9 +243,11 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val leaf = new CountingLeaf
     val wiring = wiringWith(Some(new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)), leaf)
 
-    wiring.httpFetch.get("https://cinema.test/film/dune") shouldBe "body for https://cinema.test/film/dune"
-    leaf.calls shouldBe 1
-    withClue("and be recorded, so the next run replays it: ") { recordedFiles should be > 0L }
+    thePoint {
+      wiring.httpFetch.get("https://cinema.test/film/dune") shouldBe "body for https://cinema.test/film/dune"
+      leaf.calls shouldBe 1
+      withClue("and be recorded, so the next run replays it: ") { recordedFiles should be > 0L }
+    }
   }
 
   it should "answer a repeated enrichment call from the tree instead of the wire" in {
@@ -241,7 +258,9 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
       "body for https://api.themoviedb.org/3/search?query=dune"
     wiring.enrichmentFetch.get("https://api.themoviedb.org/3/search?query=dune")
 
-    leaf.calls shouldBe 1
+    thePoint {
+      leaf.calls shouldBe 1
+    }
   }
 
   // CI runs with an empty-or-partial tree and NO Mongo cache — the cache URI named a
@@ -253,10 +272,12 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val leaf   = new CountingLeaf
     val wiring = wiringWith(None, leaf)
 
-    wiring.enrichmentFetch.get("https://api.themoviedb.org/3/search?query=dune") shouldBe
-      "body for https://api.themoviedb.org/3/search?query=dune"
-    withClue("a fixture miss must reach the live leg: ") { leaf.calls shouldBe 1 }
-    withClue("and be recorded, so the next run replays it: ") { recordedFiles should be > 0L }
+    thePoint {
+      wiring.enrichmentFetch.get("https://api.themoviedb.org/3/search?query=dune") shouldBe
+        "body for https://api.themoviedb.org/3/search?query=dune"
+      withClue("a fixture miss must reach the live leg: ") { leaf.calls shouldBe 1 }
+      withClue("and be recorded, so the next run replays it: ") { recordedFiles should be > 0L }
+    }
   }
 
   // TMDB used to be gated on having a CACHE, so a leg running on the fixture tree alone
@@ -274,7 +295,9 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
       override protected def realHttpLeaf: HttpFetch = new CountingLeaf
     }
 
-    wiring.tmdbClient.language shouldBe Country.Germany.language
+    thePoint {
+      wiring.tmdbClient.language shouldBe Country.Germany.language
+    }
   }
 
   /**
@@ -307,8 +330,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
       models.ImdbIdMissing("Stop Making Sense", None, "Stop Making Sense"))
     wiring.drainServices()
 
-    withClue(s"URLs fetched: ${leaf.urls.mkString(", ")}: ") {
-      leaf.urls.exists(_.contains("imdb")) shouldBe true
+    thePoint {
+      withClue(s"URLs fetched: ${leaf.urls.mkString(", ")}: ") {
+        leaf.urls.exists(_.contains("imdb")) shouldBe true
+      }
     }
   }
 
@@ -324,8 +349,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
       models.ImdbIdMissing("Stop Making Sense", None, "Stop Making Sense"))
     wiring.drainServices()
 
-    withClue(s"the ladder never reached IMDb; the only URLs fetched were ${leaf.urls.mkString(", ")}: ") {
-      leaf.urls.exists(_.contains("imdb")) shouldBe true
+    thePoint {
+      withClue(s"the ladder never reached IMDb; the only URLs fetched were ${leaf.urls.mkString(", ")}: ") {
+        leaf.urls.exists(_.contains("imdb")) shouldBe true
+      }
     }
   }
 
@@ -350,9 +377,11 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
     wiringWith(Some(cache), leaf).enrichmentFetch.get("https://api.themoviedb.org/3/shared")
     useFreshTree()
-    wiringWith(Some(cache), leaf).enrichmentFetch.get("https://api.themoviedb.org/3/shared")
+    thePoint {
+      wiringWith(Some(cache), leaf).enrichmentFetch.get("https://api.themoviedb.org/3/shared")
 
-    leaf.calls shouldBe 1
+      leaf.calls shouldBe 1
+    }
   }
 
   // ── Hermetic replay ────────────────────────────────────────────────────────────────────
@@ -373,7 +402,9 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     useFreshTree()
     val recording = wiringWith(None, new CountingLeaf)
     stoppedAtEnd += recording.imdbIdResolver
-    recording.imdbIdResolver.failedLookups shouldBe services.enrichment.FailedLookups.Retried
+    thePoint {
+      recording.imdbIdResolver.failedLookups shouldBe services.enrichment.FailedLookups.Retried
+    }
   }
 
   // R1 serves a waiting take its last settled film or none, and no convergence leg runs a TaskWorker to ask a question
@@ -397,8 +428,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     useFreshTree()
     val recording = new Exposed(None)
     stoppedAtEnd += recording.imdbIdResolver
-    withClue("a recording runs no TaskWorker either: a question read through the memory would wait for good: ") {
-      recording.reads(question) shouldBe ((true, true, true))
+    thePoint {
+      withClue("a recording runs no TaskWorker either: a question read through the memory would wait for good: ") {
+        recording.reads(question) shouldBe ((true, true, true))
+      }
     }
   }
 
@@ -407,20 +440,24 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val wiring  = hermeticWiring(Some(new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)), missing)
     val url     = "https://www.omdbapi.com/?t=Dune&type=movie&apikey=secret"
 
-    an [Exception] should be thrownBy wiring.enrichmentFetch.get(url)
+    thePoint {
+      an [Exception] should be thrownBy wiring.enrichmentFetch.get(url)
 
-    missing.keys.map(_._1) shouldBe Seq(clients.tools.FixtureTree.fixtureKey(url, foldYear = false))
-    withClue("the credential must not reach the report: ") { missing.report(fixtureTree) should not include "secret" }
-    withClue("a refused request records nothing: ") { recordedFiles shouldBe 0L }
+      missing.keys.map(_._1) shouldBe Seq(clients.tools.FixtureTree.fixtureKey(url, foldYear = false))
+      withClue("the credential must not reach the report: ") { missing.report(fixtureTree) should not include "secret" }
+      withClue("a refused request records nothing: ") { recordedFiles shouldBe 0L }
+    }
   }
 
   it should "refuse an unrecorded cinema detail page the same way" in {
     val missing = new MissingFixtures
     val wiring  = hermeticWiring(Some(new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)), missing)
 
-    an [Exception] should be thrownBy wiring.httpFetch.get("https://cinema.test/film/dune")
+    thePoint {
+      an [Exception] should be thrownBy wiring.httpFetch.get("https://cinema.test/film/dune")
 
-    missing.keys.map(_._1) shouldBe Seq("cinema.test/film/dune")
+      missing.keys.map(_._1) shouldBe Seq("cinema.test/film/dune")
+    }
   }
 
   // A page the tree lacks is asked again on every listing that names it: one Flicks detail page,
@@ -444,8 +481,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val before  = waitedMs
     (1 to asks).foreach(i => an [Exception] should be thrownBy wiring.httpFetch.get(s"https://www.flicks.co.uk/movie/unrecorded-$i/"))
     val waited  = waitedMs - before
-    withClue(s"$asks refusals on a 200 ms-paced host waited ${waited} ms: ") { waited should be < pacedMs }
-    missing.size should be >= 1
+    thePoint {
+      withClue(s"$asks refusals on a 200 ms-paced host waited ${waited} ms: ") { waited should be < pacedMs }
+      missing.size should be >= 1
+    }
   }
 
   // A refusal is not the host failing: nothing was sent. Counted as one, the fourth refusal opened the
@@ -455,11 +494,13 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val missing = new MissingFixtures
     val wiring  = hermeticWiring(Some(new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)), missing)
     val pages   = (1 to 12).map(i => s"https://www.flicks.us/movie/unrecorded-$i/")
-    pages.foreach { page =>
-      val refused = the [Exception] thrownBy wiring.httpFetch.get(page)
-      refused.getMessage should not include "circuit open"
+    thePoint {
+      pages.foreach { page =>
+        val refused = the [Exception] thrownBy wiring.httpFetch.get(page)
+        refused.getMessage should not include "circuit open"
+      }
+      missing.size shouldBe pages.size
     }
-    missing.size shouldBe pages.size
   }
 
   // Wikidata is paced across the fleet (500 ms a request, 2 s horizon). On a hermetic leg's frozen clock no slot
@@ -469,11 +510,13 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val missing = new MissingFixtures
     val wiring  = hermeticWiring(Some(new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)), missing)
     val asks    = (1 to 12).map(i => s"https://www.wikidata.org/wiki/Special:EntityData/Q$i.json")
-    asks.foreach { url =>
-      val refused = the [Exception] thrownBy wiring.enrichmentFetch.get(url)
-      refused.getMessage should not include "circuit open"
+    thePoint {
+      asks.foreach { url =>
+        val refused = the [Exception] thrownBy wiring.enrichmentFetch.get(url)
+        refused.getMessage should not include "circuit open"
+      }
+      missing.size shouldBe asks.size
     }
-    missing.size shouldBe asks.size
   }
 
   // A recording remembers a failure that says nothing about its URL — a circuit it opened on itself, a 503 — and a hermetic
@@ -495,8 +538,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
     val file = tempDirectory("remembered").resolve("enrichment-pl.refetch.tsv")
     missing.writeRefetches(file)
-    java.nio.file.Files.readAllLines(file).toArray(Array.empty[String]).toSeq.flatMap(MissingFixtures.Refetch.parse).map(_._2) shouldBe
-      Seq(MissingFixtures.Refetch("BYTES", passing), MissingFixtures.Refetch("BYTES", refused))
+    thePoint {
+      java.nio.file.Files.readAllLines(file).toArray(Array.empty[String]).toSeq.flatMap(MissingFixtures.Refetch.parse).map(_._2) shouldBe
+        Seq(MissingFixtures.Refetch("BYTES", passing), MissingFixtures.Refetch("BYTES", refused))
+    }
   }
 
   // A claimant is a thread of its own: an error its handler or the queue throws ended that thread alone, the join
@@ -506,7 +551,9 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val wiring = hermeticWiring(None, new MissingFixtures)
     wiring.taskQueue.enqueue(models.TaskType.EnrichDetails, "probe-throws", Map.empty, submittedAt = wiring.clock.instant())
     val thrown = the [Throwable] thrownBy wiring.drainQueue("probe")(_ => throw new StackOverflowError("handler blew its stack"))
-    thrown.getMessage should include ("handler blew its stack")
+    thePoint {
+      thrown.getMessage should include ("handler blew its stack")
+    }
   }
 
   // The detail drain worked one task at a time on one thread: a few thousand detail tasks of serial
@@ -525,8 +572,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
       if (together.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) met.set(true)
       handled.incrementAndGet(); true
     }
-    handled.get shouldBe 12
-    withClue("no two tasks were ever handled at once: ") { met.get shouldBe true }
+    thePoint {
+      handled.get shouldBe 12
+      withClue("no two tasks were ever handled at once: ") { met.get shouldBe true }
+    }
   }
 
   // Every drain claimed EVERY task and completed the ones its handler does not work: the detail pass, which runs first
@@ -537,7 +586,9 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val wiring = hermeticWiring(None, new MissingFixtures)
     wiring.taskQueue.enqueue(models.TaskType.RtRating, "rt-probe", Map.empty, submittedAt = wiring.clock.instant())
     wiring.enrichDetailsUntilQuiet()
-    wiring.taskQueue.waitingCount(models.TaskType.RtRating) shouldBe 1
+    thePoint {
+      wiring.taskQueue.waitingCount(models.TaskType.RtRating) shouldBe 1
+    }
   }
 
   it should "answer what the recording holds without refusing anything" in {
@@ -547,10 +598,12 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
       .enrichmentFetch.get("https://api.themoviedb.org/3/search/movie?query=dune")
     val missing = new MissingFixtures
 
-    hermeticWiring(Some(new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)), missing)
-      .enrichmentFetch.get("https://api.themoviedb.org/3/search/movie?query=dune") shouldBe
-      "body for https://api.themoviedb.org/3/search/movie?query=dune"
-    missing.isEmpty shouldBe true
+    thePoint {
+      hermeticWiring(Some(new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)), missing)
+        .enrichmentFetch.get("https://api.themoviedb.org/3/search/movie?query=dune") shouldBe
+        "body for https://api.themoviedb.org/3/search/movie?query=dune"
+      missing.isEmpty shouldBe true
+    }
   }
 
   // The recording is only complete if it holds what FAILED too: measured on Poland's and
@@ -574,12 +627,14 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val hermetic = hermeticWiring(Some(replayed), missing)
 
     // Failing the way the recording saw them fail — the remembered 403, not a refusal.
-    (the [Exception] thrownBy hermetic.httpFetch.get("https://www.cineworld.test/api/movies?ids=1"))
-      .getMessage should include("HTTP 403")
-    (the [Exception] thrownBy hermetic.enrichmentFetch.get("https://www.omdbapi.com/?t=Dune"))
-      .getMessage should include("HTTP 403")
-    // ...and named as gaps for the fill, which asks a refused request again through the residential proxy.
-    missing.size shouldBe 2
+    thePoint {
+      (the [Exception] thrownBy hermetic.httpFetch.get("https://www.cineworld.test/api/movies?ids=1"))
+        .getMessage should include("HTTP 403")
+      (the [Exception] thrownBy hermetic.enrichmentFetch.get("https://www.omdbapi.com/?t=Dune"))
+        .getMessage should include("HTTP 403")
+      // ...and named as gaps for the fill, which asks a refused request again through the residential proxy.
+      missing.size shouldBe 2
+    }
   }
 
   // A detail page that answered nothing used to be asked again on every call: the detail
@@ -591,10 +646,12 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     }
     val wiring = wiringWith(Some(new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)), throwing)
 
-    an [Exception] should be thrownBy wiring.httpFetch.get("https://cinema.test/film/gone")
-    an [Exception] should be thrownBy wiring.httpFetch.get("https://cinema.test/film/gone")
+    thePoint {
+      an [Exception] should be thrownBy wiring.httpFetch.get("https://cinema.test/film/gone")
+      an [Exception] should be thrownBy wiring.httpFetch.get("https://cinema.test/film/gone")
 
-    throwing.calls shouldBe 1
+      throwing.calls shouldBe 1
+    }
   }
 
   // ── Paid egress ────────────────────────────────────────────────────────────────────────
@@ -632,15 +689,19 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
       scala.util.Try(fetchOf(wiring).get(url))
 
-      withClue("the Zyte client must never be built: ") { wiring.zyteClientsBuilt.get shouldBe 0 }
-      withClue("the route answers from its free leg: ") { direct.calls shouldBe 1 }
+      thePoint {
+        withClue("the Zyte client must never be built: ") { wiring.zyteClientsBuilt.get shouldBe 0 }
+        withClue("the route answers from its free leg: ") { direct.calls shouldBe 1 }
+      }
     }
   }
 
   it should "mint no Vista token, which only Zyte's browser fetch can harvest" in {
     val wiring = new PaidKeyedWiring(new CountingLeaf)
-    wiring.odeonAuthHarvester.token() shouldBe None
-    wiring.curzonAuthHarvester.token() shouldBe None
+    thePoint {
+      wiring.odeonAuthHarvester.token() shouldBe None
+      wiring.curzonAuthHarvester.token() shouldBe None
+    }
   }
 
   /** The production egress shape — a residential proxy AND a Zyte key — over a proxy that fails
@@ -666,8 +727,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
       scala.util.Try(fetchOf(wiring).get("https://biletyna.test/venue"))
 
-      withClue("nothing may be sent to Zyte: ") { wiring.zyteApiFetch.sends.get shouldBe 0 }
-      withClue("the route answers from its direct leg: ") { direct.calls shouldBe 1 }
+      thePoint {
+        withClue("nothing may be sent to Zyte: ") { wiring.zyteApiFetch.sends.get shouldBe 0 }
+        withClue("the route answers from its direct leg: ") { direct.calls shouldBe 1 }
+      }
     }
   }
 
@@ -676,8 +739,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val direct = new CountingLeaf
     val wiring = new ProxiedAndZyteKeyedWiring(direct)
     scala.util.Try(wiring.zyteFetch.get("https://bilety.ck105.koszalin.test/repertuar"))
-    wiring.zyteApiFetch.sends.get shouldBe 1
-    direct.calls shouldBe 1
+    thePoint {
+      wiring.zyteApiFetch.sends.get shouldBe 1
+      direct.calls shouldBe 1
+    }
   }
 
   // ck105 times out the worker's IP for its posters as for its pages: a poster fetched direct never
@@ -690,8 +755,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
     download.fetch(s"${services.cinemas.pl.venues.ZachodniopomorskieVenues.KoszalinVenues.KinoKryteriumUrl}/MSI/ImageData.ashx?id=2721&mode=thumb")
 
-    withClue("the poster is asked of Zyte first: ") { wiring.zyteApiFetch.sends.get shouldBe 1 }
-    withClue("never of the plain poster download: ") { directPosters.get shouldBe 0 }
+    thePoint {
+      withClue("the poster is asked of Zyte first: ") { wiring.zyteApiFetch.sends.get shouldBe 1 }
+      withClue("never of the plain poster download: ") { directPosters.get shouldBe 0 }
+    }
   }
 
   // prod PL 2026-10-06: biletyna.pl refuses the worker's IP its posters (403) as it does its pages, and every one of its
@@ -704,9 +771,11 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
     download.fetch("https://biletyna.pl/file/get/id/394113")
 
-    withClue("the poster is asked of the residential proxy first: ") { proxied.toArray.toSeq shouldBe Seq("https://biletyna.pl/file/get/id/394113") }
-    withClue("never of the plain poster download: ") { directPosters.get shouldBe 0 }
-    wiring.posterEgressRoutes.keySet should contain allOf ("biletyna.pl", "bilety.ck105.koszalin.pl", "www.multikino.pl")
+    thePoint {
+      withClue("the poster is asked of the residential proxy first: ") { proxied.toArray.toSeq shouldBe Seq("https://biletyna.pl/file/get/id/394113") }
+      withClue("never of the plain poster download: ") { directPosters.get shouldBe 0 }
+      wiring.posterEgressRoutes.keySet should contain allOf ("biletyna.pl", "bilety.ck105.koszalin.pl", "www.multikino.pl")
+    }
   }
 
   // Odeon's posters sit on its Vista host (vwc.odeon.co.uk/CDN), which Cloudflare refuses the worker's IP as it does
@@ -719,8 +788,10 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
 
     download.fetch(poster)
 
-    withClue("the poster is asked of the residential proxy first: ") { proxied.toArray.toSeq shouldBe Seq(poster) }
-    withClue("never of the plain poster download: ") { directPosters.get shouldBe 0 }
+    thePoint {
+      withClue("the poster is asked of the residential proxy first: ") { proxied.toArray.toSeq shouldBe Seq(poster) }
+      withClue("never of the plain poster download: ") { directPosters.get shouldBe 0 }
+    }
   }
 
   // Cloudflare refuses vwc.odeon.co.uk to the worker's own IP (403, re-checked 2026-11-12), so a direct leg behind
@@ -729,10 +800,12 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val direct = new CountingLeaf
     val wiring = new ProxiedAndZyteKeyedWiring(direct)
 
-    an [AllBackendsFailedException] should be thrownBy
-      wiring.odeonFetch.get("https://vwc.odeon.co.uk/WSVistaWebClient/ocapi/v1/showtimes/by-business-date/2026-11-12?siteIds=843")
+    thePoint {
+      an [AllBackendsFailedException] should be thrownBy
+        wiring.odeonFetch.get("https://vwc.odeon.co.uk/WSVistaWebClient/ocapi/v1/showtimes/by-business-date/2026-11-12?siteIds=843")
 
-    direct.calls shouldBe 0
+      direct.calls shouldBe 0
+    }
   }
 
   // Multikino's posters ride a breaker of their own for this reason: a poster host failing must not open the
@@ -749,12 +822,16 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val showtimes = "https://vwc.odeon.co.uk/WSVistaWebClient/ocapi/v1/showtimes/by-business-date/2026-11-12?siteIds=843"
     scala.util.Try(wiring.odeonFetch.get(showtimes))
 
-    withClue("the scrape still reached the proxy, its breaker untouched by the posters': ") { proxied.toArray.toSeq shouldBe Seq(showtimes) }
+    thePoint {
+      withClue("the scrape still reached the proxy, its breaker untouched by the posters': ") { proxied.toArray.toSeq shouldBe Seq(showtimes) }
+    }
   }
 
   "a test wiring handed the residential-proxy credentials" should "build no proxy leg" in {
-    new PaidKeyedWiring(new CountingLeaf, Seq("DECODO_PROXY_USER" -> "user", "DECODO_PROXY_PASS" -> "pass"))
-      .proxyShardsBuilt shouldBe None
+    thePoint {
+      new PaidKeyedWiring(new CountingLeaf, Seq("DECODO_PROXY_USER" -> "user", "DECODO_PROXY_PASS" -> "pass"))
+        .proxyShardsBuilt shouldBe None
+    }
   }
 
   /** A RECORDING wiring whose wire refuses a runner's address (403, as Cineworld's detail API answers every
@@ -773,9 +850,11 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val proxied = new java.util.concurrent.ConcurrentLinkedQueue[String]
     val url     = "https://www.cineworld.co.uk/api/gatsby-source-boxofficeapi/movies?ids=HO00012345"
 
-    new RefusedRecordingWiring(proxied).httpFetch.get(url) shouldBe "proxied body"
-    proxied.toArray.toSeq shouldBe Seq(url)
-    withClue("and records the answer for the hermetic replays: ") { recordedFiles should be > 0L }
+    thePoint {
+      new RefusedRecordingWiring(proxied).httpFetch.get(url) shouldBe "proxied body"
+      proxied.toArray.toSeq shouldBe Seq(url)
+      withClue("and records the answer for the hermetic replays: ") { recordedFiles should be > 0L }
+    }
   }
 
   it should "build that proxy from the residential-proxy credentials it is handed, and none without them" in {
@@ -785,9 +864,11 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
       def proxyBuilt: Boolean = recordingProxy.isDefined
     }
     val credentials = Env.of("DECODO_PROXY_USER" -> "user", "DECODO_PROXY_PASS" -> "pass")
-    new Probe(credentials, None).proxyBuilt shouldBe true
-    new Probe(Env.of(), None).proxyBuilt shouldBe false
-    withClue("a hermetic replay asks no wire at all: ") { new Probe(credentials, Some(new MissingFixtures)).proxyBuilt shouldBe false }
+    thePoint {
+      new Probe(credentials, None).proxyBuilt shouldBe true
+      new Probe(Env.of(), None).proxyBuilt shouldBe false
+      withClue("a hermetic replay asks no wire at all: ") { new Probe(credentials, Some(new MissingFixtures)).proxyBuilt shouldBe false }
+    }
   }
 
   // A replay's identity model builds no traces and writes none: they are the admin page's diagnostics,
@@ -820,7 +901,9 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     passes.foreach(_.tmdbJsonBodies should be theSameInstanceAs shared)
     val alone = new ArchiveReplayWiring(Country.Poland, new InMemoryScrapeArchiveRepository, None, new FetchOnlyStorage, fixtureTree,
       settings.FixtureRoot.RepositoryRelative)
-    alone.tmdbJsonBodies.getClass shouldBe classOf[JsonBodies]
+    thePoint {
+      alone.tmdbJsonBodies.getClass shouldBe classOf[JsonBodies]
+    }
   }
 
   // Each wiring — each pass of an order-independence replay — keeps its own identity TMDB layer over its own database:
@@ -833,9 +916,11 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val question = services.tmdb.TmdbStore.titleSearchId("pl-PL", "Diuna")
     first.identityTmdbNormalizer.filed("GET", "https://api.themoviedb.org/3/search/movie?query=Diuna&language=pl-PL",
       scala.util.Success("""{"results":[{"id":438631,"title":"Diuna","original_title":"Dune","release_date":"2021-09-15","popularity":50.0}]}"""))
-    first.identityTmdbStore.get(services.tmdb.TmdbKind.Query, Seq(question)).keySet shouldBe Set(question)
-    second.identityTmdbStore.get(services.tmdb.TmdbKind.Query, Seq(question)) shouldBe empty
-    second.familyAnswerStore should not be theSameInstanceAs(first.familyAnswerStore)
+    thePoint {
+      first.identityTmdbStore.get(services.tmdb.TmdbKind.Query, Seq(question)).keySet shouldBe Set(question)
+      second.identityTmdbStore.get(services.tmdb.TmdbKind.Query, Seq(question)) shouldBe empty
+      second.familyAnswerStore should not be theSameInstanceAs(first.familyAnswerStore)
+    }
   }
 
   // A replay's pipeline files the TMDB bodies its tree holds, asked at another moment than prod's store kept its answer:
@@ -855,6 +940,8 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     replay.identityTmdbNormalizer.filed("GET", "https://api.themoviedb.org/3/search/movie?query=Dziki&language=pl-PL",
       scala.util.Success("""{"results":[{"id":1184918,"title":"Dziki robot","original_title":"The Wild Robot","release_date":"2024-09-12","popularity":23.0},""" +
         """{"id":1536001,"title":"Dziki","original_title":"Dziki","release_date":"2026-01-01","popularity":1.0}]}"""))
-    replay.storedLookups().candidates(services.identity.vocabulary.CandidateQuery.Title("Dziki")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1536001))
+    thePoint {
+      replay.storedLookups().candidates(services.identity.vocabulary.CandidateQuery.Title("Dziki")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1536001))
+    }
   }
 }

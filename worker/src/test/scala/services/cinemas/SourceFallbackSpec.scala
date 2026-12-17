@@ -13,6 +13,7 @@ import services.cinemas.common.{FallbackAfter, SourceFallbackScraper}
 
 import java.time.Instant
 import scala.concurrent.duration._
+import tools.ThePoint.thePoint
 
 class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.OptionValues {
 
@@ -64,12 +65,14 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
 
   "SourceFallbackScraper" should "serve the primary and record a plain success when it's healthy" in {
     val h = new Harness(Seq(Right(OneMovie)), Some(filmwebWith(OneMovie)))
-    h.scraper.fetch() shouldBe OneMovie
-    h.bucket.successes shouldBe 1
-    h.bucket.fallback  shouldBe false
-    h.bucket.status    shouldBe "green"
-    h.state shouldBe None                 // never failed → no state document
-    h.primary.calls shouldBe 1            // filmweb never consulted
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie
+      h.bucket.successes shouldBe 1
+      h.bucket.fallback  shouldBe false
+      h.bucket.status    shouldBe "green"
+      h.state shouldBe None                 // never failed → no state document
+      h.primary.calls shouldBe 1            // filmweb never consulted
+    }
   }
 
   // Thin is judged on whatever was served: a healthy primary whose only screening
@@ -78,16 +81,20 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
   it should "mark a healthy primary's far-future-only listing thin, still green" in {
     val h = new Harness(Seq(Right(OneMovie)), Some(filmwebWith(OneMovie)))
     h.clock = Instant.parse("2026-06-06T08:00:00Z")
-    h.scraper.fetch() shouldBe OneMovie
-    h.bucket.status   shouldBe "green"
-    h.bucket.thin     shouldBe true
-    h.bucket.fallback shouldBe false
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie
+      h.bucket.status   shouldBe "green"
+      h.bucket.thin     shouldBe true
+      h.bucket.fallback shouldBe false
+    }
   }
 
   it should "not mark a healthy primary with a screening today thin" in {
     val h = new Harness(Seq(Right(OneMovie)), Some(filmwebWith(OneMovie)))
     h.scraper.fetch()
-    h.bucket.thin shouldBe false
+    thePoint {
+      h.bucket.thin shouldBe false
+    }
   }
 
   // Filmweb covering for a dead primary can itself carry only a stray far-off
@@ -98,9 +105,11 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.clock = Instant.parse("2026-06-06T08:00:00Z")
     h.tickSwallowing()
     h.advance(6.hours + 1.minute)
-    h.scraper.fetch() shouldBe OneMovie
-    h.bucket.fallback shouldBe true
-    h.bucket.thin     shouldBe true
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie
+      h.bucket.fallback shouldBe true
+      h.bucket.thin     shouldBe true
+    }
   }
 
   /** A venue whose primary lists nothing past its grace, four days before Filmweb's one screening: on the fallback, with what it served. */
@@ -114,18 +123,22 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
 
   it should "mark a Filmweb listing served for an EMPTY primary thin" in {
     val (h, served) = fallbackForAnEmptyPrimary()
-    served shouldBe OneMovie
-    h.bucket.fallback shouldBe true
-    h.bucket.thin     shouldBe true
+    thePoint {
+      served shouldBe OneMovie
+      h.bucket.fallback shouldBe true
+      h.bucket.thin     shouldBe true
+    }
   }
 
   it should "keep marking a Filmweb listing thin while the venue stays on the fallback" in {
     val (h, _) = fallbackForAnEmptyPrimary()
     h.state.map(_.active) shouldBe Some(true)
     h.advance(20.minutes)                   // the 15-min bucket rolls over
-    h.scraper.fetch() shouldBe OneMovie     // served again from the fallback
-    h.bucket.fallback shouldBe true
-    h.bucket.thin     shouldBe true
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie     // served again from the fallback
+      h.bucket.fallback shouldBe true
+      h.bucket.thin     shouldBe true
+    }
   }
 
   // The two remaining Filmweb-serving paths, each pinned by where the clock sits
@@ -148,11 +161,13 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     val primaryCalls = h.primary.calls
     val entered = h.bucket.timestamp
     h.clock = h.state.flatMap(_.nextPrimaryProbeAt).value.minusSeconds(60)
-    h.scraper.fetch() shouldBe OneMovie
-    h.bucket.timestamp should not be entered  // this tick's own bucket
-    h.primary.calls shouldBe primaryCalls   // the primary was left alone
-    h.bucket.fallback shouldBe true
-    h.bucket.thin     shouldBe true
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie
+      h.bucket.timestamp should not be entered  // this tick's own bucket
+      h.primary.calls shouldBe primaryCalls   // the primary was left alone
+      h.bucket.fallback shouldBe true
+      h.bucket.thin     shouldBe true
+    }
   }
 
   it should "mark a Filmweb listing thin when a re-probed primary still throws" in {
@@ -160,48 +175,56 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     val primaryCalls = h.primary.calls
     val entered = h.bucket.timestamp
     h.clock = h.state.flatMap(_.nextPrimaryProbeAt).value.plusSeconds(60)
-    h.scraper.fetch() shouldBe OneMovie
-    h.bucket.timestamp should not be entered  // this tick's own bucket
-    h.primary.calls shouldBe primaryCalls + 1   // re-probed, threw, Filmweb served
-    h.bucket.fallback shouldBe true
-    h.bucket.thin     shouldBe true
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie
+      h.bucket.timestamp should not be entered  // this tick's own bucket
+      h.primary.calls shouldBe primaryCalls + 1   // re-probed, threw, Filmweb served
+      h.bucket.fallback shouldBe true
+      h.bucket.thin     shouldBe true
+    }
   }
 
   // ---- grace window: ride out short outages on last-good data, don't fall back yet ----
 
   it should "RE-RAISE (not fall back) on the first throw — inside the grace window Filmweb is never consulted" in {
     val h = new Harness(Seq(Left(boom)), Some(filmwebWith(OneMovie)))
-    intercept[RuntimeException] { h.scraper.fetch() }.getMessage shouldBe "primary down"
-    h.bucket.failures shouldBe 1
-    h.bucket.fallback shouldBe false               // NOT served via Filmweb
-    h.bucket.status   shouldBe "red"
-    h.state.map(_.active)               shouldBe Some(false)   // failing, but not on fallback
-    h.state.flatMap(_.failingSince)     shouldBe Some(h.clock) // grace clock started
-    h.state.map(_.consecutiveFailures)  shouldBe Some(0)
-    h.state.map(_.history)              shouldBe Some(Nil)     // grace is not a fallback transition
-    h.events shouldBe empty                                    // nothing to page
+    thePoint {
+      intercept[RuntimeException] { h.scraper.fetch() }.getMessage shouldBe "primary down"
+      h.bucket.failures shouldBe 1
+      h.bucket.fallback shouldBe false               // NOT served via Filmweb
+      h.bucket.status   shouldBe "red"
+      h.state.map(_.active)               shouldBe Some(false)   // failing, but not on fallback
+      h.state.flatMap(_.failingSince)     shouldBe Some(h.clock) // grace clock started
+      h.state.map(_.consecutiveFailures)  shouldBe Some(0)
+      h.state.map(_.history)              shouldBe Some(Nil)     // grace is not a fallback transition
+      h.events shouldBe empty                                    // nothing to page
+    }
   }
 
   it should "keep re-raising and NOT fall back while the outage is younger than the grace window" in {
     val h = new Harness(Seq(Left(boom)), Some(filmwebWith(OneMovie)))
     h.tickSwallowing()             // t0: grace starts
     h.advance(5.hours)             // still under 6h
-    intercept[RuntimeException] { h.scraper.fetch() }  // still re-raises
-    h.state.map(_.active) shouldBe Some(false)
-    h.events shouldBe empty
-    h.bucket.fallback shouldBe false
+    thePoint {
+      intercept[RuntimeException] { h.scraper.fetch() }  // still re-raises
+      h.state.map(_.active) shouldBe Some(false)
+      h.events shouldBe empty
+      h.bucket.fallback shouldBe false
+    }
   }
 
   it should "fall back to Filmweb (ENTER) only once the primary has failed continuously for the grace window" in {
     val h = new Harness(Seq(Left(boom)), Some(filmwebWith(OneMovie)))
     h.tickSwallowing()             // t0: grace starts, re-raises
     h.advance(6.hours + 1.minute)  // past the grace window
-    h.scraper.fetch() shouldBe OneMovie     // now served from Filmweb
-    h.bucket.fallback shouldBe true         // the slot is marked "served via Filmweb"
-    h.state.map(_.active) shouldBe Some(true)
-    h.state.flatMap(_.fallbackRef) shouldBe Some("2180")
-    h.state.map(_.consecutiveFailures) shouldBe Some(1)
-    h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter)
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie     // now served from Filmweb
+      h.bucket.fallback shouldBe true         // the slot is marked "served via Filmweb"
+      h.state.map(_.active) shouldBe Some(true)
+      h.state.flatMap(_.fallbackRef) shouldBe Some("2180")
+      h.state.map(_.consecutiveFailures) shouldBe Some(1)
+      h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter)
+    }
   }
 
   it should "reset the grace clock when the primary recovers mid-window (a fresh outage starts over)" in {
@@ -211,9 +234,11 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.scraper.fetch() shouldBe OneMovie     // primary healthy again → clock cleared
     h.state.flatMap(_.failingSince) shouldBe None
     h.advance(2.hours)             // 7h since the FIRST failure, but the run was broken
-    intercept[RuntimeException] { h.scraper.fetch() }   // new outage: back in grace, re-raises
-    h.state.map(_.active) shouldBe Some(false)
-    h.events shouldBe empty        // did NOT enter fallback despite >6h since first-ever failure
+    thePoint {
+      intercept[RuntimeException] { h.scraper.fetch() }   // new outage: back in grace, re-raises
+      h.state.map(_.active) shouldBe Some(false)
+      h.events shouldBe empty        // did NOT enter fallback despite >6h since first-ever failure
+    }
   }
 
   it should "enter immediately after a restart when the persisted grace clock is already older than the window" in {
@@ -225,9 +250,11 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
       consecutiveFailures = 0, lastPrimaryProbeAt = None, nextPrimaryProbeAt = None,
       updatedAt = h.clock.minusMillis((7.hours).toMillis), history = Nil
     ))
-    h.scraper.fetch() shouldBe OneMovie     // one throw, clock already past 6h → ENTER
-    h.state.map(_.active) shouldBe Some(true)
-    h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter)
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie     // one throw, clock already past 6h → ENTER
+      h.state.map(_.active) shouldBe Some(true)
+      h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter)
+    }
   }
 
   // A venue scraped every 10h would cross a 6h window on its SECOND failure; counting
@@ -238,10 +265,12 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     val h = new Harness(Seq(Left(boom)), Some(filmwebWith(OneMovie)), trigger = ThreeRuns)
     h.tickSwallowing(); h.advance(1.hour)
     h.tickSwallowing(); h.advance(1.hour)
-    h.events shouldBe empty                 // two failed runs: still riding it out
-    h.scraper.fetch() shouldBe OneMovie     // the third: served from the fallback
-    h.state.map(_.active) shouldBe Some(true)
-    h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter)
+    thePoint {
+      h.events shouldBe empty                 // two failed runs: still riding it out
+      h.scraper.fetch() shouldBe OneMovie     // the third: served from the fallback
+      h.state.map(_.active) shouldBe Some(true)
+      h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter)
+    }
   }
 
   // The reaper re-runs a failed venue on its next ticks, a minute apart: those
@@ -251,23 +280,29 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.tickSwallowing(); h.advance(1.minute)
     h.tickSwallowing(); h.advance(1.minute)
     h.tickSwallowing()
-    h.events shouldBe empty                 // one run and its two retries
-    h.state.map(_.failedRuns) shouldBe Some(1)
+    thePoint {
+      h.events shouldBe empty                 // one run and its two retries
+      h.state.map(_.failedRuns) shouldBe Some(1)
+    }
   }
 
   it should "with a failed-runs trigger, not fall back on elapsed time alone" in {
     val h = new Harness(Seq(Left(boom)), Some(filmwebWith(OneMovie)), trigger = ThreeRuns)
     h.tickSwallowing(); h.advance(30.hours)
     h.tickSwallowing()
-    h.events shouldBe empty
-    h.state.map(_.active) shouldBe Some(false)
+    thePoint {
+      h.events shouldBe empty
+      h.state.map(_.active) shouldBe Some(false)
+    }
   }
 
   it should "with a failed-runs trigger, restart the count after a healthy run" in {
     val h = new Harness(Seq(Left(boom), Left(boom), Right(OneMovie), Left(boom), Left(boom)),
       Some(filmwebWith(OneMovie)), trigger = ThreeRuns)
     (1 to 5).foreach { _ => h.tickSwallowing(); h.advance(1.hour) }
-    h.events shouldBe empty                 // 2 failures, a success, 2 failures: never 3 in a row
+    thePoint {
+      h.events shouldBe empty                 // 2 failures, a success, 2 failures: never 3 in a row
+    }
   }
 
   it should "with a failed-runs trigger, carry the count across a worker restart" in {
@@ -275,8 +310,10 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     before.tickSwallowing(); before.advance(1.hour); before.tickSwallowing()
     val after = new Harness(Seq(Left(boom)), Some(filmwebWith(OneMovie)), trigger = ThreeRuns, store = before.store)
     after.clock = before.clock.plusMillis(1.hour.toMillis)
-    after.scraper.fetch() shouldBe OneMovie
-    after.events.map(_._2.event) shouldBe List(FallbackEvent.Enter)
+    thePoint {
+      after.scraper.fetch() shouldBe OneMovie
+      after.events.map(_._2.event) shouldBe List(FallbackEvent.Enter)
+    }
   }
 
   // German venues carried Filmweb-wrapper state (a spell's clock, its UNCOVERED page)
@@ -298,8 +335,10 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.state.flatMap(_.emptyFallback) shouldBe None      // Filmweb's silence is no evidence about kinoprogramm.com
     h.tickSwallowing(); h.advance(1.hour)
     h.tickSwallowing()
-    h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered)
-    h.state.map(_.history.last.event) shouldBe Some(FallbackEvent.Uncovered)   // the old spell's record is kept
+    thePoint {
+      h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered)
+      h.state.map(_.history.last.event) shouldBe Some(FallbackEvent.Uncovered)   // the old spell's record is kept
+    }
   }
 
   // A Filmweb spell still marked active when kinoprogramm.com took over must not outlive a
@@ -314,60 +353,70 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
       consecutiveFailures = 2, lastPrimaryProbeAt = Some(longAgo), nextPrimaryProbeAt = None,
       updatedAt = longAgo, history = List(FallbackEvent(longAgo, FallbackEvent.Enter, "HTTP 503"))
     ))
-    h.scraper.fetch() shouldBe OneMovie
-    h.state.map(_.active) shouldBe Some(false)
-    h.state.map(_.fallbackSource) shouldBe Some("Kinoprogramm")
-    h.state.map(_.history.last.event) shouldBe Some(FallbackEvent.Enter)   // the old spell's record is kept
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie
+      h.state.map(_.active) shouldBe Some(false)
+      h.state.map(_.fallbackSource) shouldBe Some("Kinoprogramm")
+      h.state.map(_.history.last.event) shouldBe Some(FallbackEvent.Enter)   // the old spell's record is kept
+    }
   }
 
   // ---- empty-primary handling ----
 
   it should "treat an empty scrape with Filmweb data as a grace failure (keep the empty until the window elapses)" in {
     val h = new Harness(Seq(Right(NoShowtimes)), Some(filmwebWith(OneMovie)))
-    h.scraper.fetch() shouldBe NoShowtimes  // empty returned as-is (no-op downstream keeps last-good)
-    h.bucket.fallback shouldBe false
-    h.bucket.status   shouldBe "zero"
-    h.state.map(_.active) shouldBe Some(false)
-    h.state.flatMap(_.failingSince) should not be empty
+    thePoint {
+      h.scraper.fetch() shouldBe NoShowtimes  // empty returned as-is (no-op downstream keeps last-good)
+      h.bucket.fallback shouldBe false
+      h.bucket.status   shouldBe "zero"
+      h.state.map(_.active) shouldBe Some(false)
+      h.state.flatMap(_.failingSince) should not be empty
+    }
   }
 
   it should "fall back on a persistently-empty primary once the grace window elapses" in {
     val h = new Harness(Seq(Right(NoShowtimes)), Some(filmwebWith(OneMovie)))
     h.scraper.fetch()              // t0: empty, grace starts
     h.advance(6.hours + 1.minute)
-    h.scraper.fetch() shouldBe OneMovie     // now served from Filmweb
-    h.bucket.fallback shouldBe true
-    h.state.map(_.active) shouldBe Some(true)
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie     // now served from Filmweb
+      h.bucket.fallback shouldBe true
+      h.state.map(_.active) shouldBe Some(true)
+    }
   }
 
   it should "NOT trip or start a grace clock when both the primary and Filmweb are empty (genuine empty, e.g. night)" in {
     val h = new Harness(Seq(Right(Seq.empty)), Some(filmwebWith(Seq.empty)))
-    h.scraper.fetch() shouldBe empty
-    h.bucket.zeroes   shouldBe 1
-    h.bucket.fallback shouldBe false
-    h.bucket.status   shouldBe "zero"
-    h.state shouldBe None
-    h.events shouldBe empty
+    thePoint {
+      h.scraper.fetch() shouldBe empty
+      h.bucket.zeroes   shouldBe 1
+      h.bucket.fallback shouldBe false
+      h.bucket.status   shouldBe "zero"
+      h.state shouldBe None
+      h.events shouldBe empty
+    }
   }
 
   it should "record the primary's failure (red) and RE-RAISE when it throws and Filmweb is unavailable, even past the window" in {
     val h = new Harness(Seq(Left(boom)), filmweb = None)
     h.tickSwallowing()
     h.advance(6.hours + 1.minute)
-    intercept[RuntimeException] { h.scraper.fetch() }.getMessage shouldBe "primary down"
-    h.bucket.failures should be >= 1
-    h.bucket.fallback shouldBe false
-    h.bucket.status   shouldBe "red"
-    h.state.map(_.active) shouldBe Some(false)  // can't fall back with no Filmweb → stays in grace
-    // ...and it PAGES, because nothing else in the system will. It is not on
-    // fallback, so ENTER never fires; /uptime shows the red row a ten-minute blip
-    // gets; and the country scrape-age alert goes quiet once ScrapeFreshnessPolicy
-    // parks the venue. This page is the only thing that says "nobody is covering
-    // this cinema" — the state ODEON Basingstoke sat in for a week.
-    h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered)
-    h.alerts should have size 1
-    h.alerts.head should include ("nothing to serve either")
-    h.alerts.head should include ("down 6h")
+    thePoint {
+      intercept[RuntimeException] { h.scraper.fetch() }.getMessage shouldBe "primary down"
+      h.bucket.failures should be >= 1
+      h.bucket.fallback shouldBe false
+      h.bucket.status   shouldBe "red"
+      h.state.map(_.active) shouldBe Some(false)  // can't fall back with no Filmweb → stays in grace
+      // ...and it PAGES, because nothing else in the system will. It is not on
+      // fallback, so ENTER never fires; /uptime shows the red row a ten-minute blip
+      // gets; and the country scrape-age alert goes quiet once ScrapeFreshnessPolicy
+      // parks the venue. This page is the only thing that says "nobody is covering
+      // this cinema" — the state ODEON Basingstoke sat in for a week.
+      h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered)
+      h.alerts should have size 1
+      h.alerts.head should include ("nothing to serve either")
+      h.alerts.head should include ("down 6h")
+    }
   }
 
   it should "page UNCOVERED once per failing spell, not on every tick it stays down" in {
@@ -377,8 +426,10 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.tickSwallowing()             // grace elapsed, nothing covers it → page
     h.advance(1.hour); h.tickSwallowing()
     h.advance(1.day);  h.tickSwallowing()
-    h.alerts should have size 1
-    h.state.map(_.history.size) shouldBe Some(1)
+    thePoint {
+      h.alerts should have size 1
+      h.state.map(_.history.size) shouldBe Some(1)
+    }
   }
 
   // A spell that began off its season pages UNCOVERED there, and the alert drops it: nothing serving a
@@ -393,8 +444,10 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.advance(10.hours);           h.tickSwallowing()   // 05-01 01:01: the season has begun
     h.advance(1.hour);             h.tickSwallowing()
     h.advance(1.day);              h.tickSwallowing()
-    h.alerts should have size 1
-    h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered, FallbackEvent.Uncovered)
+    thePoint {
+      h.alerts should have size 1
+      h.events.map(_._2.event) shouldBe List(FallbackEvent.Uncovered, FallbackEvent.Uncovered)
+    }
   }
 
   it should "re-arm the UNCOVERED page after the primary recovers and dies again" in {
@@ -408,7 +461,9 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.alerts should have size 1               // ...so no page yet
     h.advance(6.hours + 1.minute)
     h.tickSwallowing()                    // spell 2 elapses → page again
-    h.alerts should have size 2
+    thePoint {
+      h.alerts should have size 2
+    }
   }
 
   // ---- once on fallback: existing backoff / recovery / paging semantics ----
@@ -420,10 +475,12 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.scraper.fetch()              // ENTER, nextProbe = now + 10min
     val callsAtEntry = h.primary.calls
     h.advance(1.minute)            // still within the 10-min window
-    h.scraper.fetch() shouldBe OneMovie
-    h.primary.calls shouldBe callsAtEntry   // primary NOT re-probed — served straight from Filmweb
-    h.bucket.fallback shouldBe true
-    h.state.map(_.active) shouldBe Some(true)
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie
+      h.primary.calls shouldBe callsAtEntry   // primary NOT re-probed — served straight from Filmweb
+      h.bucket.fallback shouldBe true
+      h.state.map(_.active) shouldBe Some(true)
+    }
   }
 
   it should "fail the tick (red), not report it empty, when Filmweb throws within the backoff window" in {
@@ -434,8 +491,10 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.scraper.fetch() shouldBe OneMovie   // ENTER, served from Filmweb
     h.advance(1.minute)            // within the backoff: Filmweb is the only source this tick…
     // …and it is down, so the tick failed. It used to come back as an empty success.
-    the[RuntimeException] thrownBy h.scraper.fetch() should have message "filmweb down"
-    h.bucket.failures should be > 0
+    thePoint {
+      the[RuntimeException] thrownBy h.scraper.fetch() should have message "filmweb down"
+      h.bucket.failures should be > 0
+    }
   }
 
   it should "re-probe after the backoff window and RECOVER when the primary returns" in {
@@ -444,11 +503,13 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.advance(6.hours + 1.minute)
     h.scraper.fetch()              // ENTER
     h.advance(11.minutes)          // past nextProbe
-    h.scraper.fetch() shouldBe OneMovie   // primary healthy again
-    h.state.map(_.active) shouldBe Some(false)
-    h.state.map(_.consecutiveFailures) shouldBe Some(0)
-    h.state.flatMap(_.failingSince) shouldBe None
-    h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter, FallbackEvent.Recovered)
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie   // primary healthy again
+      h.state.map(_.active) shouldBe Some(false)
+      h.state.map(_.consecutiveFailures) shouldBe Some(0)
+      h.state.flatMap(_.failingSince) shouldBe None
+      h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter, FallbackEvent.Recovered)
+    }
   }
 
   it should "extend the backoff (PROBE_FAILED) when a re-probe finds the primary still down" in {
@@ -463,8 +524,10 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.events.map(_._2.event) shouldBe List(FallbackEvent.Enter, FallbackEvent.ProbeFailed)
     // consecutive=2 → backoff doubles to 20min, so the new probe time is further out.
     val secondNext = h.state.flatMap(_.nextPrimaryProbeAt).get
-    java.time.Duration.between(h.clock, secondNext).toMinutes shouldBe 20L
-    secondNext.isAfter(firstNext) shouldBe true
+    thePoint {
+      java.time.Duration.between(h.clock, secondNext).toMinutes shouldBe 20L
+      secondNext.isAfter(firstNext) shouldBe true
+    }
   }
 
   /** Fail through the grace window into fallback, then re-probe (still down) once an hour for `hours`. */
@@ -489,36 +552,44 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.alerts.head should include ("serving via Filmweb fallback for 24h")
     h.advance(1.hour)
     h.scraper.fetch()
-    h.alerts should have size 1    // later re-probes do not re-page
+    thePoint {
+      h.alerts should have size 1    // later re-probes do not re-page
+    }
   }
 
   it should "page nothing for a fallback spell that recovers within a day" in {
     val h = new Harness(Seq.fill(5)(Left(boom)) :+ Right(OneMovie), Some(filmwebWith(OneMovie)))
     onFallbackFor(h, hours = 3)
     h.advance(1.hour)
-    h.scraper.fetch() shouldBe OneMovie   // primary back → RECOVERED, unpaged like its ENTER
-    h.events.map(_._2.event).last shouldBe FallbackEvent.Recovered
-    h.alerts shouldBe empty
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie   // primary back → RECOVERED, unpaged like its ENTER
+      h.events.map(_._2.event).last shouldBe FallbackEvent.Recovered
+      h.alerts shouldBe empty
+    }
   }
 
   it should "NOT page when a cinema recovers while still in the grace window (never entered fallback)" in {
     val h = new Harness(Seq(Left(boom), Right(OneMovie)), Some(filmwebWith(OneMovie)))
     h.tickSwallowing()             // grace
     h.advance(11.minutes)          // well under the 6h window
-    h.scraper.fetch() shouldBe OneMovie   // primary back → grace cleared, no event
-    h.events shouldBe empty
-    h.alerts shouldBe empty
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie   // primary back → grace cleared, no event
+      h.events shouldBe empty
+      h.alerts shouldBe empty
+    }
   }
 
   it should "page RECOVERED when the primary returns after a spell that paged" in {
     val h = new Harness(Seq.fill(27)(Left(boom)) :+ Right(OneMovie), Some(filmwebWith(OneMovie)))
     onFallbackFor(h, hours = 25)
     h.advance(1.hour)              // past the extended backoff
-    h.scraper.fetch() shouldBe OneMovie   // primary back → RECOVERED
-    h.state.map(_.active) shouldBe Some(false)
-    h.alerts should have size 2
-    h.alerts.head  should include ("serving via Filmweb fallback")
-    h.alerts.last  should include ("recovered")
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie   // primary back → RECOVERED
+      h.state.map(_.active) shouldBe Some(false)
+      h.alerts should have size 2
+      h.alerts.head  should include ("serving via Filmweb fallback")
+      h.alerts.last  should include ("recovered")
+    }
   }
 
   // ---- the fallback's own answer, as closure evidence ----
@@ -535,7 +606,9 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.tickSwallowing()
     h.state.value.emptyFallback shouldBe h.emptySpellSince(first)
     h.advance(1.day); h.tickSwallowing()
-    h.state.value.emptyFallback shouldBe h.emptySpellSince(first)
+    thePoint {
+      h.state.value.emptyFallback shouldBe h.emptySpellSince(first)
+    }
   }
 
   it should "leave the empty-fallback spell alone when the fallback errors" in {
@@ -548,7 +621,9 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.advance(1.day); h.tickSwallowing()                // errored: neither proves nor disproves
     h.state.value.emptyFallback shouldBe Some(FallbackState.EmptySpell(since = first, lastSeen = first))
     h.advance(1.day); h.tickSwallowing()                // listed empty again
-    h.state.value.emptyFallback shouldBe h.emptySpellSince(first)
+    thePoint {
+      h.state.value.emptyFallback shouldBe h.emptySpellSince(first)
+    }
   }
 
   it should "record no empty-fallback spell for a venue with no fallback at all" in {
@@ -556,7 +631,9 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.tickSwallowing()
     h.advance(6.hours + 1.minute); h.tickSwallowing()
     h.advance(1.day); h.tickSwallowing()
-    h.state.value.emptyFallback shouldBe None
+    thePoint {
+      h.state.value.emptyFallback shouldBe None
+    }
   }
 
   it should "end the empty-fallback spell when the primary recovers" in {
@@ -565,8 +642,10 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.advance(6.hours + 1.minute); h.tickSwallowing()
     h.state.value.emptyFallback shouldBe defined
     h.advance(1.day)
-    h.scraper.fetch() shouldBe OneMovie
-    h.state.value.emptyFallback shouldBe None
+    thePoint {
+      h.scraper.fetch() shouldBe OneMovie
+      h.state.value.emptyFallback shouldBe None
+    }
   }
 
   it should "start an empty-fallback spell when a venue already on fallback sees the fallback go empty" in {
@@ -582,7 +661,9 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     val emptied = h.clock
     h.tickSwallowing()                                  // re-probe fails, fallback lists nothing
     h.advance(1.day); h.tickSwallowing()
-    h.state.value.emptyFallback shouldBe Some(FallbackState.EmptySpell(since = emptied, lastSeen = h.clock))
+    thePoint {
+      h.state.value.emptyFallback shouldBe Some(FallbackState.EmptySpell(since = emptied, lastSeen = h.clock))
+    }
   }
 
   // A second listing that answers 404/410 for the venue has DROPPED it, which an empty listing
@@ -603,7 +684,9 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.advance(1.day); h.tickSwallowing()                // a non-durable error proves nothing either way
     h.state.value.droppedFallback.map(_.since) shouldBe Some(first)
     h.advance(1.day); h.tickSwallowing()                // the page exists again: it lists nothing, it has not dropped the venue
-    h.state.value.droppedFallback shouldBe None
-    h.state.value.emptyFallback.map(_.since) shouldBe Some(h.clock)
+    thePoint {
+      h.state.value.droppedFallback shouldBe None
+      h.state.value.emptyFallback.map(_.since) shouldBe Some(h.clock)
+    }
   }
 }

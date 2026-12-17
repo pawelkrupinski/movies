@@ -8,6 +8,7 @@ import clients.tools.ScriptedByUrlHttpFetch
 import org.scalatest.matchers.should.Matchers
 import tools.{HttpFetch, UpstreamNotFound}
 import services.movies.SingleCountryNormalizer.titleNormalizer
+import tools.ThePoint.thePoint
 
 /**
  * Tests for `RottenTomatoesRatings` — the RT-score equivalent of `ImdbRatings`.
@@ -76,8 +77,10 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.keyOf("Zaproszenie", Some(1986)))
 
     val row = cache.get(cache.keyOf("Zaproszenie", Some(1986)))
-    row.flatMap(_.rottenTomatoesUrl) shouldBe None
-    withClue("the score belonged to the other film too: ")(row.flatMap(_.rottenTomatoes) shouldBe None)
+    thePoint {
+      row.flatMap(_.rottenTomatoesUrl) shouldBe None
+      withClue("the score belonged to the other film too: ")(row.flatMap(_.rottenTomatoes) shouldBe None)
+    }
   }
 
   it should "be kept when the page's year agrees with the film's" in {
@@ -87,8 +90,10 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.keyOf("Zaproszenie", Some(2026)))
 
     val row = cache.get(cache.keyOf("Zaproszenie", Some(2026)))
-    row.flatMap(_.rottenTomatoesUrl) shouldBe Some(url)
-    row.flatMap(_.rottenTomatoes)    shouldBe Some(96)
+    thePoint {
+      row.flatMap(_.rottenTomatoesUrl) shouldBe Some(url)
+      row.flatMap(_.rottenTomatoes)    shouldBe Some(96)
+    }
   }
 
   it should "be kept when the page names no year at all — silence is not a contradiction" in {
@@ -97,7 +102,9 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshOneSync(cache.keyOf("Lalka", Some(1968)))
 
-    cache.get(cache.keyOf("Lalka", Some(1968))).flatMap(_.rottenTomatoesUrl) shouldBe Some(url)
+    thePoint {
+      cache.get(cache.keyOf("Lalka", Some(1968))).flatMap(_.rottenTomatoesUrl) shouldBe Some(url)
+    }
   }
 
   "refreshOneSync" should "fetch the score and write it back when it differs from the cached value" in {
@@ -106,7 +113,9 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshOneSync(cache.keyOf("Dark Knight", Some(2008)))
 
-    cache.get(cache.keyOf("Dark Knight", Some(2008))).flatMap(_.rottenTomatoes) shouldBe Some(94)
+    thePoint {
+      cache.get(cache.keyOf("Dark Knight", Some(2008))).flatMap(_.rottenTomatoes) shouldBe Some(94)
+    }
   }
 
   it should "not write back when the fetched score equals the cached value (idempotent)" in {
@@ -116,7 +125,9 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshOneSync(cache.keyOf("Dark Knight", Some(2008)))
 
-    repository.upserts shouldBe empty
+    thePoint {
+      repository.upserts shouldBe empty
+    }
   }
 
   it should "report an RT read failure (network blip, 503, Cloudflare challenge) as a failure, keeping the score" in {
@@ -127,9 +138,11 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, failing)
 
     // Thrown, so RatingWork books a failed attempt rather than a checked, unchanged refresh.
-    a[RuntimeException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
-    // Cached score is preserved on failure — better stale than wrong.
-    cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.rottenTomatoes) shouldBe Some(50)
+    thePoint {
+      a[RuntimeException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
+      // Cached score is preserved on failure — better stale than wrong.
+      cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.rottenTomatoes) shouldBe Some(50)
+    }
   }
 
   // The old version claimed the stub "never is" fetched. That was never true: a
@@ -142,16 +155,20 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(repository)
     val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, new RottenTomatoesClient(http = new ScriptedByUrlHttpFetch(u => UpstreamNotFound(u))))
 
-    noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
-    cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.rottenTomatoesUrl) shouldBe None
-    cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.rottenTomatoes)    shouldBe None
+    thePoint {
+      noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
+      cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.rottenTomatoesUrl) shouldBe None
+      cache.get(cache.keyOf("Foo", Some(2024))).flatMap(_.rottenTomatoes)    shouldBe None
+    }
   }
 
   it should "be a no-op when the cache has no entry for the key" in {
     val cache   = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, new RottenTomatoesClient(http = new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("should not be called"))))
 
-    noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Missing", None))
+    thePoint {
+      noException should be thrownBy ratings.refreshOneSync(cache.keyOf("Missing", None))
+    }
   }
 
   // ── single-fetch persistence (no confirmation deadband) ──────────────────────
@@ -168,8 +185,10 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
     val reported = ratings.refreshOneSync(key)                  // one fetch — 66
 
-    reported shouldBe Some("66%")
-    cache.get(key).flatMap(_.rottenTomatoes) shouldBe Some(66)  // written immediately
+    thePoint {
+      reported shouldBe Some("66%")
+      cache.get(key).flatMap(_.rottenTomatoes) shouldBe Some(66)  // written immediately
+    }
   }
 
   // ── refreshAll ──────────────────────────────────────────────────────────────
@@ -194,9 +213,11 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshAll()
 
-    cache.get(cache.keyOf("A", None)).flatMap(_.rottenTomatoes) shouldBe Some(74)
-    cache.get(cache.keyOf("B", None)).flatMap(_.rottenTomatoes) shouldBe Some(60)
-    cache.get(cache.keyOf("C", None)).flatMap(_.rottenTomatoes) shouldBe Some(81)
+    thePoint {
+      cache.get(cache.keyOf("A", None)).flatMap(_.rottenTomatoes) shouldBe Some(74)
+      cache.get(cache.keyOf("B", None)).flatMap(_.rottenTomatoes) shouldBe Some(60)
+      cache.get(cache.keyOf("C", None)).flatMap(_.rottenTomatoes) shouldBe Some(81)
+    }
   }
 
   it should "record each bulk-observed Tomatometer change into the adaptive cadence (and nothing for unchanged rows)" in {
@@ -215,8 +236,10 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshAll()
 
-    cadence.statsFor("rt|tmdb:201").flatMap(_.lastChange).map(_.to) shouldBe Some("74%")
-    cadence.statsFor("rt|tmdb:202")                                    shouldBe None
+    thePoint {
+      cadence.statsFor("rt|tmdb:201").flatMap(_.lastChange).map(_.to) shouldBe Some("74%")
+      cadence.statsFor("rt|tmdb:202")                                    shouldBe None
+    }
   }
 
   it should "drop a stored URL whose page names a different film's year, exactly as the per-row refresh does" in {
@@ -229,8 +252,10 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshAll()
 
     val row = cache.get(cache.keyOf("Zaproszenie", Some(1986)))
-    row.flatMap(_.rottenTomatoesUrl) shouldBe None
-    row.flatMap(_.rottenTomatoes) shouldBe None
+    thePoint {
+      row.flatMap(_.rottenTomatoesUrl) shouldBe None
+      row.flatMap(_.rottenTomatoes) shouldBe None
+    }
   }
 
   it should "not count a wrong-film page as a score change, nor write a second time for it" in {
@@ -242,8 +267,10 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
     val result = ratings.refreshAll()
 
-    result.changed shouldBe Some(0)
-    repository.upserts.size shouldBe 1 // the drop, and nothing after it
+    thePoint {
+      result.changed shouldBe Some(0)
+      repository.upserts.size shouldBe 1 // the drop, and nothing after it
+    }
   }
 
   it should "skip rows without an RT URL (no GET issued, no exception)" in {
@@ -257,9 +284,11 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     // Stub only knows A; if the walk tries to fetch B-related anything, it throws.
     val ratings = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, rtClient(Map(urlA -> pageWithScore(85))))
 
-    noException should be thrownBy ratings.refreshAll()
-    cache.get(cache.keyOf("A", None)).flatMap(_.rottenTomatoes) shouldBe Some(85)
-    cache.get(cache.keyOf("B", None)).flatMap(_.rottenTomatoes) shouldBe None
+    thePoint {
+      noException should be thrownBy ratings.refreshAll()
+      cache.get(cache.keyOf("A", None)).flatMap(_.rottenTomatoes) shouldBe Some(85)
+      cache.get(cache.keyOf("B", None)).flatMap(_.rottenTomatoes) shouldBe None
+    }
   }
 
   // ── hint-keyed url cache ─────────────────────────────────────────────────────
@@ -285,7 +314,9 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
     ratings.refreshOneSync(cache.keyOf("Foo", Some(2025)))
     // row1: probe + score = 2; row2: score only (probe cached) = 1.
-    gets.get() shouldBe 3
+    thePoint {
+      gets.get() shouldBe 3
+    }
   }
 
   it should "probe again for each row without the cache (control)" in {
@@ -296,7 +327,9 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
     ratings.refreshOneSync(cache.keyOf("Foo", Some(2025)))
-    gets.get() shouldBe 4
+    thePoint {
+      gets.get() shouldBe 4
+    }
   }
 
   // The operator's corpus-wide button exists to CORRECT bad data, but it used to
@@ -317,10 +350,12 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
     // The de-articled slug probe proves the DISCOVERY path ran. Before the
     // re-partition this row was score-only: the sole request would have been to
     // the stored URL, and a wrong one could never be corrected.
-    asked should contain("https://www.rottentomatoes.com/m/theodyssey")
-    // The stored URL is still fetched — step 2 refreshes the score off whatever
-    // URL the row ends up holding. Re-resolving must ADD a check, not replace one.
-    asked should contain(stored)
+    thePoint {
+      asked should contain("https://www.rottentomatoes.com/m/theodyssey")
+      // The stored URL is still fetched — step 2 refreshes the score off whatever
+      // URL the row ends up holding. Re-resolving must ADD a check, not replace one.
+      asked should contain(stored)
+    }
   }
 
   // The fallback the re-partition must not break: a row with a URL but NO tmdbId
@@ -335,7 +370,9 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
 
     ratings.refreshAll()
 
-    cache.get(cache.keyOf("A", None)).flatMap(_.rottenTomatoes) shouldBe Some(74)
+    thePoint {
+      cache.get(cache.keyOf("A", None)).flatMap(_.rottenTomatoes) shouldBe Some(74)
+    }
   }
 
   // RT's and Metacritic's URL step answered `Success(resolveAndPersistUrl(...))`, so a probe whose read FAILED (an
@@ -352,7 +389,9 @@ class RottenTomatoesRatingsSpec extends AnyFlatSpec with Matchers {
       else if (asked.contains("oczy")) throw new RuntimeException("RT answered 503")
       else UpstreamNotFound(asked)))
     val result = SiteRatingsOf.rottenTomatoes(cache, SiteRatingsOf.noTmdb, client).refreshAll()
-    cache.get(cache.keyOf("B", Some(2025))).flatMap(_.rottenTomatoes) shouldBe Some(74)
-    result.failed shouldBe Some(1)
+    thePoint {
+      cache.get(cache.keyOf("B", Some(2025))).flatMap(_.rottenTomatoes) shouldBe Some(74)
+      result.failed shouldBe Some(1)
+    }
   }
 }
