@@ -65,6 +65,15 @@ class MitchellTheatresClientSpec extends AnyFlatSpec with Matchers with OptionVa
     hunger.synopsis.value should not include "<div>"
   }
 
+  // A 2026-12-17 capture: flicks.us lists Chisholm Trail 8's (Newton, KS) sessions under this house.
+  it should "read Oasis Cinema 9's own sessions off the same template" in {
+    val oasis = UsRoster.byDisplayName("Oasis Cinema 9 Nogales")
+    val films = new MitchellTheatresClient(new FakeHttpFetch("mitchelltheatres"), "https://www.oasiscinema9.com", oasis,
+      LocalDate.of(2026, 12, 17)).fetch()
+    films.map(_.movie.title) should contain allOf ("Avengers: Doomsday", "Dune: Part Three", "Violent Night 2")
+    films.flatMap(_.showtimes).flatMap(_.bookingUrl).map(new java.net.URI(_).getHost).toSet shouldBe Set("tickets.oasiscinema9.com")
+  }
+
   it should "drop the days before today, and a film with none left" in {
     val later = scrape(on = LocalDate.of(2026, 11, 20))
     later.firstDay shouldBe LocalDate.of(2026, 11, 20)

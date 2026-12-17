@@ -46,10 +46,12 @@ object UsIndependentVenues {
 
   /** A Mitchell Theatres house, by its own site's origin — see [[MitchellTheatresClient]].
    *  Southgate Cinema 6's flicks.us page lists Sequoyah Cinema 9's sessions (Garden City,
-   *  booked on tickets.sequoyah9.com) since 2026-11-16; Sequoyah itself, and the circuit's
-   *  other houses, stay on Flicks, which lists them right. */
+   *  booked on tickets.sequoyah9.com) since 2026-11-16, and Oasis Cinema 9's lists Chisholm
+   *  Trail 8's (Newton, KS, booked on tickets.chisholmtrail8.com) since 2026-12-09; Sequoyah and
+   *  Chisholm Trail themselves, and the circuit's other houses, stay on Flicks, which lists them right. */
   val mitchellTheatres: Map[String, String] = Map(
     "Southgate Cinema 6 Liberal" -> "https://www.southgate6.com",
+    "Oasis Cinema 9 Nogales"     -> "https://www.oasiscinema9.com",
   )
 
   /** The own-site scraper for `cinema`, when it is one of these — its zone and `today` the

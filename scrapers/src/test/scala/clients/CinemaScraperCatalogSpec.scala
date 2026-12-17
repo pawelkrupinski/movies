@@ -910,6 +910,18 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     c.all.find(_.cinema == UsRoster.byDisplayName("Sequoyah Garden City 9")).value shouldBe a [FlicksClient]
   }
 
+  // The same mix-up in the same circuit: flicks.us's page for Oasis Cinema 9 (Nogales, AZ) lists Chisholm Trail 8's
+  // (Newton, KS) sessions, booked on tickets.chisholmtrail8.com (DuplicateVenueListing, us, 2026-12-10; Alert backtest #105).
+  it should "scrape Oasis Cinema 9 Nogales off its own site, with no flicks.us fallback" in {
+    val c       = catalog()
+    val oasis   = UsRoster.byDisplayName("Oasis Cinema 9 Nogales")
+    val primary = c.all.find(_.cinema == oasis).value
+    primary shouldBe a [MitchellTheatresClient]
+    primary.sourceUrl shouldBe Some("https://www.oasiscinema9.com/index")
+    c.flicksFallbackSlugs.get(oasis) shouldBe None
+    c.all.find(_.cinema == UsRoster.byDisplayName("Chisholm Trail Newton")).value shouldBe a [FlicksClient]
+  }
+
   // US chain venues are matched by DISPLAY NAME, which makes a typo silent: the
   // name simply never matches, the venue quietly stays on flicks.us, and nothing
   // fails. Worse, `UsRoster` QUALIFIES a display name that collides with a Polish,
