@@ -38,6 +38,12 @@ trait UserStateWritesContract { this: AnyFlatSpec & Matchers =>
     writesStore.changeHiddenFilms(UserId(id), country, c, now).value
 
   def atomicWritesBehaviour(storeName: String): Unit = {
+    hiddenFilmsBehaviour(storeName)
+    hiddenFilmsGuardsBehaviour(storeName)
+    languageBehaviour(storeName)
+  }
+
+  private def hiddenFilmsBehaviour(storeName: String): Unit = {
 
     s"$storeName.changeHiddenFilms" should "create the row on a user's first hide, with every field a read expects" in {
       val id    = userId("first-hide")
@@ -63,7 +69,11 @@ trait UserStateWritesContract { this: AnyFlatSpec & Matchers =>
       change(userId("clear-no-row"), HiddenFilmsChange.Clear).hiddenFilmsByCountry shouldBe Map("pl" -> Set.empty)
     }
 
-    it should "decline a NEW title into a full bucket — writing nothing, updatedAt included — but re-accept one already there" in {
+  }
+
+  private def hiddenFilmsGuardsBehaviour(storeName: String): Unit = {
+
+    s"$storeName.changeHiddenFilms" should "decline a NEW title into a full bucket — writing nothing, updatedAt included — but re-accept one already there" in {
       val id   = userId("full")
       val full = UserState(UserId(id), Set.empty, Set.empty, Stamp, Map("pl" -> Set("A", "B")))
       seed(full)
@@ -86,6 +96,10 @@ trait UserStateWritesContract { this: AnyFlatSpec & Matchers =>
       writesStore.find(UserId(id)).value.hiddenFilmsByCountry("pl") shouldBe titles
       change(id, HiddenFilmsChange.Unhide("$size")).hiddenFilmsByCountry("pl") shouldBe titles - "$size"
     }
+
+  }
+
+  private def languageBehaviour(storeName: String): Unit = {
 
     s"$storeName.setLanguage" should "set only the language, keeping the legacy sets and every country's hides" in {
       val id     = userId("language")

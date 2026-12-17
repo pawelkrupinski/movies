@@ -40,6 +40,66 @@ object MobileScreenshots {
 
   private val now = LocalDateTime.of(2026, 6, 8, 0, 0)
 
+  /** The fixture corpus rendered as the two pages captured: the Poznań index, and one well-populated film's page. */
+  private def renderedPages(wiring: FixtureTestWiring): (String, String, String) = {
+    val service = new controllers.MovieControllerService(wiring.webReadModel, wiring.clock)
+    implicit val city: models.City = Poznan
+    val cinemas  = city.cinemaDisplayNames
+    val schedules       = service.toSchedules(city, now)
+    val noOauth = Set.empty[String]
+
+    val pills = city.cinemaPillMap
+    val indexHtml: String = views.html.repertoire(
+      schedules, cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
+      oauthProviders = noOauth, renderedAt = now
+    ).body
+
+    // Pick a well-populated film from the fixture corpus — Diabeł ubiera
+    // się u Prady 2 has multiple cinemas, a trailer-link row, and a
+    // long-ish Polish title, so the screenshot exercises every chrome
+    // axis (.film-title wrap, .cinema-link pill row, .trailer-link).
+    val filmTitle = "Diabeł ubiera się u Prady 2"
+    val filmSchedule = schedules.find(_.movie.title == filmTitle).getOrElse {
+      System.err.println(s"Fixture missing expected film: '$filmTitle'")
+      sys.exit(3)
+    }
+    val filmHtml: String = views.html.film(
+      filmSchedule, "http://test.local/movie", "", minifier = tools.Minify, pinnedToday = wiring.pinnedToday
+    ).body
+    val filmQuery = "/movie/" + tools.Slugify(filmTitle)
+    (indexHtml, filmHtml, filmQuery)
+  }
+
+  /** One PNG per (page, viewport width) into `outDirectory`; how many were written. */
+  private def capture(chrome: Chrome, server: TestHttpServer, outDirectory: Path, pages: Seq[(String, String)]): Int = {
+    var count = 0
+    for ((slug, path) <- pages) {
+      chrome.openPage(server.baseUrl + path) { page =>
+        // Inject the Zaloguj-się pill so the screenshot matches the
+        // production anonymous-user navbar (the fixture renders with
+        // no OAuth providers configured, leaving `.navbar-auth`
+        // empty). /movie doesn't have `.navbar-auth` — the call is a
+        // no-op there.
+        page.useScript("layout/navbar.js")
+        page.eval("__navbar.addLoginButton()")
+        for (w <- Viewports) {
+          page.setViewport(w, ViewportHeight)
+          // setDeviceMetricsOverride is synchronous, but a beat lets
+          // resize-listeners + flex reflow settle before the capture.
+          Thread.sleep(80L)
+          val pngBase64 = page.screenshot()
+          val out = outDirectory.resolve(s"$slug-$w" + "px.png")
+          Files.write(out, Base64.getDecoder.decode(pngBase64),
+            StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)
+          val bytes = Files.size(out)
+          println(f"$slug%-5s $w%3d px → ${out} (${bytes / 1024}%4d KiB)")
+          count += 1
+        }
+      }
+    }
+    count
+  }
+
   def main(args: Array[String]): Unit = {
     val outDirectory: Path = if (args.nonEmpty) Paths.get(args(0))
                       else Paths.get("page/screenshots")
@@ -53,67 +113,15 @@ object MobileScreenshots {
     try {
       val wiring = new FixtureTestWiring("08-06-2026")
       wiring.bootStartup()
-      val service = new controllers.MovieControllerService(wiring.webReadModel, wiring.clock)
-      implicit val city: models.City = Poznan
-      val cinemas  = city.cinemaDisplayNames
-      val schedules       = service.toSchedules(city, now)
-      val noOauth = Set.empty[String]
-
-      val pills = city.cinemaPillMap
-      val indexHtml: String = views.html.repertoire(
-        schedules, cinemas, pills, devMode = false, minifier = tools.Minify, pinnedToday = wiring.pinnedToday,
-        oauthProviders = noOauth, renderedAt = now
-      ).body
-
-      // Pick a well-populated film from the fixture corpus — Diabeł ubiera
-      // się u Prady 2 has multiple cinemas, a trailer-link row, and a
-      // long-ish Polish title, so the screenshot exercises every chrome
-      // axis (.film-title wrap, .cinema-link pill row, .trailer-link).
-      val filmTitle = "Diabeł ubiera się u Prady 2"
-      val filmSchedule = schedules.find(_.movie.title == filmTitle).getOrElse {
-        System.err.println(s"Fixture missing expected film: '$filmTitle'")
-        sys.exit(3)
-      }
-      val filmHtml: String = views.html.film(
-        filmSchedule, "http://test.local/movie", "", minifier = tools.Minify, pinnedToday = wiring.pinnedToday
-      ).body
-      val filmQuery = "/movie/" + tools.Slugify(filmTitle)
+      val (indexHtml, filmHtml, filmQuery) = renderedPages(wiring)
 
       val server = new TestHttpServer({
         case "/"     => indexHtml
         case `filmQuery` => filmHtml
       })
       try {
-        val pages: Seq[(String, String)] = Seq(
-          "index" -> "/",
-          "film"  -> filmQuery
-        )
         val t0 = tools.Stopwatch.start()
-        var count = 0
-        for ((slug, path) <- pages) {
-          chrome.openPage(server.baseUrl + path) { page =>
-            // Inject the Zaloguj-się pill so the screenshot matches the
-            // production anonymous-user navbar (the fixture renders with
-            // no OAuth providers configured, leaving `.navbar-auth`
-            // empty). /movie doesn't have `.navbar-auth` — the call is a
-            // no-op there.
-            page.useScript("layout/navbar.js")
-            page.eval("__navbar.addLoginButton()")
-            for (w <- Viewports) {
-              page.setViewport(w, ViewportHeight)
-              // setDeviceMetricsOverride is synchronous, but a beat lets
-              // resize-listeners + flex reflow settle before the capture.
-              Thread.sleep(80L)
-              val pngBase64 = page.screenshot()
-              val out = outDirectory.resolve(s"$slug-$w" + "px.png")
-              Files.write(out, Base64.getDecoder.decode(pngBase64),
-                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING)
-              val bytes = Files.size(out)
-              println(f"$slug%-5s $w%3d px → ${out} (${bytes / 1024}%4d KiB)")
-              count += 1
-            }
-          }
-        }
+        val count = capture(chrome, server, outDirectory, Seq("index" -> "/", "film" -> filmQuery))
         val dtMs = t0.millis
         println(f"done in ${dtMs / 1000.0}%.1fs, $count captures")
       } finally server.close()

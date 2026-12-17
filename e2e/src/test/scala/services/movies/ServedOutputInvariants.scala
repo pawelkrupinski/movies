@@ -136,18 +136,7 @@ object ServedOutputInvariants {
         showings.flatMap { case (cinema, st) => st.bookingUrl.filterNot(followable).map(u => s"booking-url-unfollowable: $cinema $u") }.distinct ++
         s.resolved.trailerUrls.filterNot(followable).map(u => s"trailer-url-unfollowable: $u")
 
-    val ratings =
-      r.imdb.filterNot(v => v >= 1 && v <= 10).map(v => s"imdb-out-of-range: $v").toSeq ++
-        r.metascore.filterNot(v => v >= 0 && v <= 100).map(v => s"metascore-out-of-range: $v") ++
-        r.rottenTomatoes.filterNot(v => v >= 0 && v <= 100).map(v => s"rotten-tomatoes-out-of-range: $v") ++
-        r.filmweb.filterNot(v => v >= 1 && v <= 10).map(v => s"filmweb-out-of-range: $v") ++
-        Option.when(r.imdb.isDefined && r.imdbUrl.isEmpty)("imdb-rating-without-link") ++
-        r.imdbUrl.filter(_ => record.isDefined).filterNot(u => record.flatMap(models.RatingLinks.imdb).contains(u)).map(u => s"imdb-link-not-the-film's: $u (imdbId ${record.flatMap(_.imdbId).getOrElse("—")})") ++
-        record.flatMap(_.imdbId).map(_.value).filterNot(ImdbId.matches).map(id => s"imdb-id-malformed: $id") ++
-        siteLink("metacritic", r.metascore, r.metacriticUrl, "www.metacritic.com", "/movie/") ++
-        siteLink("rotten-tomatoes", r.rottenTomatoes, r.rottenTomatoesUrl, "www.rottentomatoes.com", "/m/") ++
-        (if (country.filmwebEnabled) siteLink("filmweb", r.filmweb, r.filmwebUrl, "www.filmweb.pl", "/")
-         else Option.when(r.filmweb.isDefined || r.filmwebUrl.nonEmpty)("filmweb-served-outside-poland").toSeq)
+    val ratings = ratingFindings(country, r, record)
 
     val tmdbYear = record.flatMap(_.data.get(Tmdb)).flatMap(_.releaseYear)
     val year = for { shown <- s.movie.releaseYear; tmdb <- tmdbYear if (shown - tmdb).abs > YearTolerance }
@@ -157,6 +146,19 @@ object ServedOutputInvariants {
       names("country", s.movie.countries, countryProblem(country.language)) ++
       names("genre", s.movie.genres, genreProblem(country.language))
   }
+
+  private def ratingFindings(country: Country, r: models.ResolvedRatings, record: Option[MovieRecord]): Seq[String] =
+    r.imdb.filterNot(v => v >= 1 && v <= 10).map(v => s"imdb-out-of-range: $v").toSeq ++
+      r.metascore.filterNot(v => v >= 0 && v <= 100).map(v => s"metascore-out-of-range: $v") ++
+      r.rottenTomatoes.filterNot(v => v >= 0 && v <= 100).map(v => s"rotten-tomatoes-out-of-range: $v") ++
+      r.filmweb.filterNot(v => v >= 1 && v <= 10).map(v => s"filmweb-out-of-range: $v") ++
+      Option.when(r.imdb.isDefined && r.imdbUrl.isEmpty)("imdb-rating-without-link") ++
+      r.imdbUrl.filter(_ => record.isDefined).filterNot(u => record.flatMap(models.RatingLinks.imdb).contains(u)).map(u => s"imdb-link-not-the-film's: $u (imdbId ${record.flatMap(_.imdbId).getOrElse("—")})") ++
+      record.flatMap(_.imdbId).map(_.value).filterNot(ImdbId.matches).map(id => s"imdb-id-malformed: $id") ++
+      siteLink("metacritic", r.metascore, r.metacriticUrl, "www.metacritic.com", "/movie/") ++
+      siteLink("rotten-tomatoes", r.rottenTomatoes, r.rottenTomatoesUrl, "www.rottentomatoes.com", "/m/") ++
+      (if (country.filmwebEnabled) siteLink("filmweb", r.filmweb, r.filmwebUrl, "www.filmweb.pl", "/")
+       else Option.when(r.filmweb.isDefined || r.filmwebUrl.nonEmpty)("filmweb-served-outside-poland").toSeq)
 
   private def followable(url: String): Boolean = SlotFields.followable(url)
 

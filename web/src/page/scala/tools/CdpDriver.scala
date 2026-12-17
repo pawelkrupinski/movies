@@ -104,36 +104,7 @@ object Chrome {
   def tryStart(browser: Option[CdpBrowserBinary], proxy: Option[ProxyConfig] = None, spoofHeadlessUserAgent: Boolean = false): Option[Chrome] =
     findExecutable(browser).flatMap { exe =>
     val userDirectory = TempDirectories.create("chrome-cdp-test-")
-    val pb = new ProcessBuilder(
-      (Seq(
-        exe.toString,
-        "--headless",
-        "--disable-gpu",
-        "--no-sandbox",
-        "--hide-scrollbars",
-        // Shared memory in the profile's temp directory, not /dev/shm: a Docker container's /dev/shm is 64 MB
-        // unless the run says otherwise (ci-runner's job containers do not), and the page suites' Chromes, run
-        // in parallel, outgrew it -- the browser died mid-suite, its tabs' DevTools connections reset and every
-        // later `/json/new` was refused (precommit-check run 3260, 2026-10-27), and a Chrome launched into the full
-        // /dev/shm exited at once with 133, its CHECK crash (Main #2146; reproduced: 133 with /dev/shm filled, 0 with
-        // this flag). A no-op off Linux.
-        "--disable-dev-shm-usage",
-        "--mute-audio",
-        "--disable-background-networking",
-        "--disable-default-apps",
-        "--disable-extensions",
-        "--disable-sync",
-        // Anchored origin allow-list — without this, Chrome 111+ rejects
-        // WebSocket handshakes from clients that don't send an Origin
-        // header (our java.net.http.WebSocket doesn't) with a 403.
-        "--remote-allow-origins=*",
-        // 0: CHROME picks a free port and binds it in one step, and writes it to
-        // `DevToolsActivePort` in its own profile — see `activePort`.
-        "--remote-debugging-port=0",
-        s"--user-data-dir=${userDirectory.toString}"
-      ) ++ proxy.map(p => s"--proxy-server=http://${p.host}:${p.port}")
-        ++ Seq("about:blank"))*
-    ).redirectErrorStream(true)
+    val pb = new ProcessBuilder(launchArguments(exe, userDirectory, proxy)*).redirectErrorStream(true)
     val process = pb.start()
     // Drain stdout/stderr so the buffer never fills up and blocks Chrome, keeping its last lines: a browser that
     // dies mid-suite says why in them (see `Chrome.gone`).
@@ -178,6 +149,37 @@ object Chrome {
           (if (printed.isEmpty) "" else s"; its last output:\n$printed"))
     }
   }
+
+  /** The Chrome command line: headless, sandbox-less, a profile of its own, DevTools on a port it picks itself. */
+  private def launchArguments(exe: Path, userDirectory: Path, proxy: Option[ProxyConfig]): Seq[String] =
+    Seq(
+      exe.toString,
+      "--headless",
+      "--disable-gpu",
+      "--no-sandbox",
+      "--hide-scrollbars",
+      // Shared memory in the profile's temp directory, not /dev/shm: a Docker container's /dev/shm is 64 MB
+      // unless the run says otherwise (ci-runner's job containers do not), and the page suites' Chromes, run
+      // in parallel, outgrew it -- the browser died mid-suite, its tabs' DevTools connections reset and every
+      // later `/json/new` was refused (precommit-check run 3260, 2026-10-27), and a Chrome launched into the full
+      // /dev/shm exited at once with 133, its CHECK crash (Main #2146; reproduced: 133 with /dev/shm filled, 0 with
+      // this flag). A no-op off Linux.
+      "--disable-dev-shm-usage",
+      "--mute-audio",
+      "--disable-background-networking",
+      "--disable-default-apps",
+      "--disable-extensions",
+      "--disable-sync",
+      // Anchored origin allow-list — without this, Chrome 111+ rejects
+      // WebSocket handshakes from clients that don't send an Origin
+      // header (our java.net.http.WebSocket doesn't) with a 403.
+      "--remote-allow-origins=*",
+      // 0: CHROME picks a free port and binds it in one step, and writes it to
+      // `DevToolsActivePort` in its own profile — see `activePort`.
+      "--remote-debugging-port=0",
+      s"--user-data-dir=${userDirectory.toString}"
+    ) ++ proxy.map(p => s"--proxy-server=http://${p.host}:${p.port}")
+      ++ Seq("about:blank")
 
   /** How many of Chrome's last output lines a dead browser's failure quotes. */
   private val OutputTailLines = 20
@@ -333,29 +335,7 @@ class Chrome private[tools] (
       userAgentOverride.foreach { ua =>
         page.send("Emulation.setUserAgentOverride", Json.obj("userAgent" -> ua))
       }
-      proxy.foreach { p =>
-        // `patterns` is REQUIRED for `Fetch.authRequired` to fire at all — an
-        // empty/omitted `patterns` looked like "auth-only interception" but
-        // instead left Fetch interception fully inert: no event ever arrived
-        // and `Page.navigate` itself hung (confirmed locally, no `patterns` ⇒
-        // 30s timeout on the navigate reply; matches how Puppeteer's own
-        // `page.authenticate()` is wired — `patterns: [{urlPattern: "*"}]`).
-        // Matching everything means every request now pauses at
-        // `Fetch.requestPaused` too, so that has to be answered as well —
-        // with a bare `continueRequest` (no modification), it is a pass-through.
-        page.onEvent("Fetch.requestPaused") { params =>
-          page.send("Fetch.continueRequest", Json.obj("requestId" -> (params \ "requestId").as[String]))
-        }
-        page.onEvent("Fetch.authRequired") { params =>
-          val requestId = (params \ "requestId").as[String]
-          val isProxy   = (params \ "authChallenge" \ "source").asOpt[String].contains("Proxy")
-          val response  =
-            if (isProxy) Json.obj("response" -> "ProvideCredentials", "username" -> p.user, "password" -> p.pass)
-            else Json.obj("response" -> "Default")
-          page.send("Fetch.continueWithAuth", Json.obj("requestId" -> requestId, "authChallengeResponse" -> response))
-        }
-        page.send("Fetch.enable", Json.obj("handleAuthRequests" -> true, "patterns" -> Json.arr(Json.obj("urlPattern" -> "*"))))
-      }
+      proxy.foreach(authenticateProxy(page, _))
       Chrome.originOf(url).foreach { origin =>
         page.send("Storage.clearDataForOrigin", Json.obj("origin" -> origin, "storageTypes" -> "local_storage"))
       }
@@ -369,6 +349,31 @@ class Chrome private[tools] (
       try page.close() catch { case NonFatal(_) => () }
       try Chrome.httpGet(s"http://${Chrome.Loopback}:$port/json/close/$tabId") catch { case NonFatal(_) => () }
     }
+  }
+
+  /** Answers the proxy's auth challenge over `Fetch`, and passes every other paused request through. */
+  private def authenticateProxy(page: CdpPage, p: Chrome.ProxyConfig): Unit = {
+    // `patterns` is REQUIRED for `Fetch.authRequired` to fire at all — an
+    // empty/omitted `patterns` looked like "auth-only interception" but
+    // instead left Fetch interception fully inert: no event ever arrived
+    // and `Page.navigate` itself hung (confirmed locally, no `patterns` ⇒
+    // 30s timeout on the navigate reply; matches how Puppeteer's own
+    // `page.authenticate()` is wired — `patterns: [{urlPattern: "*"}]`).
+    // Matching everything means every request now pauses at
+    // `Fetch.requestPaused` too, so that has to be answered as well —
+    // with a bare `continueRequest` (no modification), it is a pass-through.
+    page.onEvent("Fetch.requestPaused") { params =>
+      page.send("Fetch.continueRequest", Json.obj("requestId" -> (params \ "requestId").as[String]))
+    }
+    page.onEvent("Fetch.authRequired") { params =>
+      val requestId = (params \ "requestId").as[String]
+      val isProxy   = (params \ "authChallenge" \ "source").asOpt[String].contains("Proxy")
+      val response  =
+        if (isProxy) Json.obj("response" -> "ProvideCredentials", "username" -> p.user, "password" -> p.pass)
+        else Json.obj("response" -> "Default")
+      page.send("Fetch.continueWithAuth", Json.obj("requestId" -> requestId, "authChallengeResponse" -> response))
+    }
+    page.send("Fetch.enable", Json.obj("handleAuthRequests" -> true, "patterns" -> Json.arr(Json.obj("urlPattern" -> "*"))))
   }
 
   /** The browser process itself has exited: no tab of it can open again, so the failure says so, with the exit

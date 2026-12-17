@@ -91,14 +91,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     def step(): String = rng.nextInt(12) match {
       case 0 =>
         next += 1; ProjectedRows.write(cache, cache.keyOf(s"Film $next", Some(2026)), film(rng, next)); s"put Film $next"
-      case 1 => anyKey.fold("—") { key =>
-          val record = cache.get(key).get
-          record.data.keys.filter(Source.cinemaOf(_).isDefined).toSeq.sortBy(_.toString).headOption.fold("—") { source =>
-            val moved = SourceData(title = record.data(source).title,
-              showtimes = rng.shuffle(starts).take(rng.nextInt(4)).map(Showtime(_, bookingUrl = Some("https://book/moved"))))
-            cache.putSlotsIfPresent(key, Seq(source))((_, _) => moved); s"landing at $source of ${key.cleanTitle}"
-          }
-        }
+      case 1 => anyKey.fold("—")(landingMoved)
       case 2 => anyKey.fold("—") { key => cache.putIfPresent(key, _.copy(metascore = Some(50 + rng.nextInt(40)))); s"rating of ${key.cleanTitle}" }
       case 3 => anyKey.fold("—") { key =>
           val id = cache.idOf(key).get
@@ -122,22 +115,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
           val id = cache.idOf(key).get
           repository.delete(id); cache.mirroring.applyDelete(id); s"stream delete of ${key.cleanTitle}"
         }
-      case 10 => anyKey.fold("—") { key =>
-          // another process's change confined to one venue's showtimes, applied from that venue alone
-          val stored = repository.findByIdChecked(cache.idOf(key).get).answered.get
-          stored.record.data.keys.collect { case s: CinemaShowing => s.cinema }.toSeq.sortBy(_.displayName).headOption.fold("—") { at =>
-            val moved = stored.record.copy(data = stored.record.data.map {
-              case (s: CinemaShowing, slot) if s.cinema == at =>
-                s -> slot.copy(showtimes = rng.shuffle(starts).take(rng.nextInt(3)).map(Showtime(_, bookingUrl = Some("https://book/venue"))))
-              case other => other
-            })
-            repository.upsert(stored.id, key, moved)
-            val read = repository.findByIdChecked(stored.id).answered.get.record
-            val slots = read.data.toSeq.collect { case (s: CinemaShowing, slot) if s.cinema == at => s -> slot }
-            cache.mirroring.applyVenueSlots(services.movies.VenueSlots(stored.id, Map(at -> slots)), FilmWriteFence.Unfenced)
-            s"venue apply at $at of ${key.cleanTitle}"
-          }
-        }
+      case 10 => anyKey.fold("—")(venueApplied)
       case 9 => anyKey.fold("—") { key =>
           // another process's write the change stream missed, caught by the backstop rehydrate
           val stored = repository.findByIdChecked(cache.idOf(key).get).answered.get
@@ -147,6 +125,32 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
       case _ =>
         val minutes = 5 + rng.nextInt(18 * 60)
         clock.advance(Duration.ofMinutes(minutes.toLong)); s"clock +${minutes}m"
+    }
+
+    private def landingMoved(key: CacheKey): String = {
+      val record = cache.get(key).get
+      record.data.keys.filter(Source.cinemaOf(_).isDefined).toSeq.sortBy(_.toString).headOption.fold("—") { source =>
+        val moved = SourceData(title = record.data(source).title,
+          showtimes = rng.shuffle(starts).take(rng.nextInt(4)).map(Showtime(_, bookingUrl = Some("https://book/moved"))))
+        cache.putSlotsIfPresent(key, Seq(source))((_, _) => moved); s"landing at $source of ${key.cleanTitle}"
+      }
+    }
+
+    private def venueApplied(key: CacheKey): String = {
+      // another process's change confined to one venue's showtimes, applied from that venue alone
+      val stored = repository.findByIdChecked(cache.idOf(key).get).answered.get
+      stored.record.data.keys.collect { case s: CinemaShowing => s.cinema }.toSeq.sortBy(_.displayName).headOption.fold("—") { at =>
+        val moved = stored.record.copy(data = stored.record.data.map {
+          case (s: CinemaShowing, slot) if s.cinema == at =>
+            s -> slot.copy(showtimes = rng.shuffle(starts).take(rng.nextInt(3)).map(Showtime(_, bookingUrl = Some("https://book/venue"))))
+          case other => other
+        })
+        repository.upsert(stored.id, key, moved)
+        val read = repository.findByIdChecked(stored.id).answered.get.record
+        val slots = read.data.toSeq.collect { case (s: CinemaShowing, slot) if s.cinema == at => s -> slot }
+        cache.mirroring.applyVenueSlots(services.movies.VenueSlots(stored.id, Map(at -> slots)), FilmWriteFence.Unfenced)
+        s"venue apply at $at of ${key.cleanTitle}"
+      }
     }
 
     def check(what: String): Unit = {

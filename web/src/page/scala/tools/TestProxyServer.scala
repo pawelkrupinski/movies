@@ -42,11 +42,7 @@ class TestProxyServer(user: String, pass: String) extends AutoCloseable {
       val authOk = headers.exists(h =>
         h.toLowerCase(java.util.Locale.ROOT).startsWith("proxy-authorization:") && h.split(":", 2)(1).trim == expectedAuth)
       if (!authOk) {
-        val body = "auth required"
-        out.write(
-          s"HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
-            .getBytes(StandardCharsets.UTF_8))
-        out.flush()
+        rejectUnauthorised(out)
         return
       }
       val parts  = requestLine.split(" ")
@@ -64,25 +60,37 @@ class TestProxyServer(user: String, pass: String) extends AutoCloseable {
         out.write("HTTP/1.1 200 Connection Established\r\n\r\n".getBytes(StandardCharsets.UTF_8))
         out.flush()
       } else {
-        val uri = new URI(parts(1))
-        val targetPort = if (uri.getPort > 0) uri.getPort else 80
-        val target = new Socket(uri.getHost, targetPort)
-        try {
-          val path = Option(uri.getRawQuery).fold(uri.getRawPath)(q => s"${uri.getRawPath}?$q")
-          val targetOut = target.getOutputStream
-          targetOut.write(s"$method $path HTTP/1.1\r\n".getBytes(StandardCharsets.UTF_8))
-          headers.filterNot(_.toLowerCase(java.util.Locale.ROOT).startsWith("proxy-"))
-            .foreach(h => targetOut.write(s"$h\r\n".getBytes(StandardCharsets.UTF_8)))
-          targetOut.write("\r\n".getBytes(StandardCharsets.UTF_8))
-          targetOut.flush()
-          val buf = new Array[Byte](8192)
-          val targetIn = target.getInputStream
-          var n = targetIn.read(buf)
-          while (n != -1) { out.write(buf, 0, n); n = targetIn.read(buf) }
-        } finally target.close()
+        forward(method, new URI(parts(1)), headers, out)
       }
     } catch { case NonFatal(_) => () }
     finally client.close()
+  }
+
+  private def rejectUnauthorised(out: java.io.OutputStream): Unit = {
+    val body = "auth required"
+    out.write(
+      s"HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
+        .getBytes(StandardCharsets.UTF_8))
+    out.flush()
+  }
+
+  /** A plain-HTTP request relayed to its target, minus the proxy's own headers, the answer streamed back. */
+  private def forward(method: String, uri: URI, headers: List[String], out: java.io.OutputStream): Unit = {
+    val targetPort = if (uri.getPort > 0) uri.getPort else 80
+    val target = new Socket(uri.getHost, targetPort)
+    try {
+      val path = Option(uri.getRawQuery).fold(uri.getRawPath)(q => s"${uri.getRawPath}?$q")
+      val targetOut = target.getOutputStream
+      targetOut.write(s"$method $path HTTP/1.1\r\n".getBytes(StandardCharsets.UTF_8))
+      headers.filterNot(_.toLowerCase(java.util.Locale.ROOT).startsWith("proxy-"))
+        .foreach(h => targetOut.write(s"$h\r\n".getBytes(StandardCharsets.UTF_8)))
+      targetOut.write("\r\n".getBytes(StandardCharsets.UTF_8))
+      targetOut.flush()
+      val buf = new Array[Byte](8192)
+      val targetIn = target.getInputStream
+      var n = targetIn.read(buf)
+      while (n != -1) { out.write(buf, 0, n); n = targetIn.read(buf) }
+    } finally target.close()
   }
 
   override def close(): Unit = {

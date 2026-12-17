@@ -99,34 +99,7 @@ class TestHttpServer(
           val header = Option(exception.getRequestHeaders.getFirst("User-Agent")).getOrElse("")
           TestHttpServer.respond(exception, 200, header.getBytes(StandardCharsets.UTF_8), Some("text/plain; charset=UTF-8")): Unit
         } else if (path.startsWith("/assets/")) {
-          val rel  = path.stripPrefix("/assets/")
-          val file = AssetsDirectory.resolve(rel).toAbsolutePath
-          // Guard against `../` traversal — only serve files under the
-          // assets directory (resolve + startsWith).
-          val publicRoot = AssetsDirectory.toAbsolutePath
-          // An asset the build generates (the shared scripts' bundle, `project/JsBundle.scala`) has no
-          // source file: PageTest's resources carry the build's copy (`generated-assets/`, build.sbt).
-          val content: Option[Array[Byte]] =
-            if (!file.startsWith(publicRoot) || rel.contains("..")) None
-            else if (Files.exists(file)) Some(Files.readAllBytes(file))
-            else Option(ownerLoader.getResourceAsStream(s"generated-assets/$rel")).map(in => try in.readAllBytes() finally in.close())
-          if (content.isEmpty) {
-            exception.sendResponseHeaders(404, -1)
-          } else {
-            val bytes = content.get
-            val ct = if (path.endsWith(".css"))  "text/css; charset=UTF-8"
-                     else if (path.endsWith(".js"))  "application/javascript; charset=UTF-8"
-                     // Images need their real type: an <img> pointed at one of
-                     // these is how the img-tracker's direct-origin probe is
-                     // exercised, and Chrome refuses an SVG served as
-                     // octet-stream outright.
-                     else if (path.endsWith(".png")) "image/png"
-                     else if (path.endsWith(".svg")) "image/svg+xml"
-                     else if (path.endsWith(".webp")) "image/webp"
-                     else if (path.endsWith(".jpg") || path.endsWith(".jpeg")) "image/jpeg"
-                     else "application/octet-stream"
-            TestHttpServer.respond(exception, 200, bytes, Some(ct)): Unit
-          }
+          serveAsset(exception, path)
         } else {
           routes.lift(routeKey) match {
           case Some(html) =>
@@ -135,28 +108,63 @@ class TestHttpServer(
             exception.sendResponseHeaders(404, -1)
           }
         }
-      }.left.foreach { t =>
-        // A THROWING ROUTE USED TO LEAVE NO TRACE AT ALL, AND THAT COST HOURS.
-        // Without this, the exception propagates into `com.sun.net.httpserver`,
-        // which closes the connection with no headers written and logs the
-        // throwable to a JUL logger that is off by default. What the other side
-        // sees is `net::ERR_EMPTY_RESPONSE` (Playwright) or NSURLError -1011
-        // (the iOS harness), on EVERY route at once, while the fixture server's
-        // own log says "listening" and nothing else — so the whole browser and
-        // mobile suite goes red pointing at a server that looks healthy. Hit on
-        // 2026-08-30. The stack trace goes to stderr, which CI already uploads
-        // as the `fixture-server-log-*` artifact.
-        // Caught whatever it is, a fatal error too (`AnyThrowable.captured`): a LinkageError off a stale class is
-        // just the kind that leaves no trace.
-        System.err.println(s"[TestHttpServer] route ${exception.getRequestURI} threw:")
-        t.printStackTrace()
-        // Best-effort: if headers are already sent this throws in turn, and
-        // the client gets the truncated body it was always going to get. The
-        // trace above is the part that matters.
-        try exception.sendResponseHeaders(500, -1) catch { case NonFatal(_) => () }
-      } finally exception.close()
+      }.left.foreach(reportThrown(exception, _)) finally exception.close()
     }
   })
+
+  private def reportThrown(exception: HttpExchange, t: Throwable): Unit = {
+    // A THROWING ROUTE USED TO LEAVE NO TRACE AT ALL, AND THAT COST HOURS.
+    // Without this, the exception propagates into `com.sun.net.httpserver`,
+    // which closes the connection with no headers written and logs the
+    // throwable to a JUL logger that is off by default. What the other side
+    // sees is `net::ERR_EMPTY_RESPONSE` (Playwright) or NSURLError -1011
+    // (the iOS harness), on EVERY route at once, while the fixture server's
+    // own log says "listening" and nothing else — so the whole browser and
+    // mobile suite goes red pointing at a server that looks healthy. Hit on
+    // 2026-08-30. The stack trace goes to stderr, which CI already uploads
+    // as the `fixture-server-log-*` artifact.
+    // Caught whatever it is, a fatal error too (`AnyThrowable.captured`): a LinkageError off a stale class is
+    // just the kind that leaves no trace.
+    System.err.println(s"[TestHttpServer] route ${exception.getRequestURI} threw:")
+    t.printStackTrace()
+    // Best-effort: if headers are already sent this throws in turn, and
+    // the client gets the truncated body it was always going to get. The
+    // trace above is the part that matters.
+    try exception.sendResponseHeaders(500, -1) catch { case NonFatal(_) => () }
+  }
+
+  /** An asset file under `/assets/` from disk (or the build's generated copy), typed by its extension; 404 when there is none. */
+  private def serveAsset(exchange: HttpExchange, path: String): Unit = {
+    val rel  = path.stripPrefix("/assets/")
+    val file = AssetsDirectory.resolve(rel).toAbsolutePath
+    // Guard against `../` traversal — only serve files under the
+    // assets directory (resolve + startsWith).
+    val publicRoot = AssetsDirectory.toAbsolutePath
+    // An asset the build generates (the shared scripts' bundle, `project/JsBundle.scala`) has no
+    // source file: PageTest's resources carry the build's copy (`generated-assets/`, build.sbt).
+    val content: Option[Array[Byte]] =
+      if (!file.startsWith(publicRoot) || rel.contains("..")) None
+      else if (Files.exists(file)) Some(Files.readAllBytes(file))
+      else Option(ownerLoader.getResourceAsStream(s"generated-assets/$rel")).map(in => try in.readAllBytes() finally in.close())
+    if (content.isEmpty) {
+      exchange.sendResponseHeaders(404, -1)
+    } else {
+      val bytes = content.get
+      val ct = if (path.endsWith(".css"))  "text/css; charset=UTF-8"
+               else if (path.endsWith(".js"))  "application/javascript; charset=UTF-8"
+               // Images need their real type: an <img> pointed at one of
+               // these is how the img-tracker's direct-origin probe is
+               // exercised, and Chrome refuses an SVG served as
+               // octet-stream outright.
+               else if (path.endsWith(".png")) "image/png"
+               else if (path.endsWith(".svg")) "image/svg+xml"
+               else if (path.endsWith(".webp")) "image/webp"
+               else if (path.endsWith(".jpg") || path.endsWith(".jpeg")) "image/jpeg"
+               else "application/octet-stream"
+      TestHttpServer.respond(exchange, 200, bytes, Some(ct)): Unit
+    }
+  }
+
   private val pool = Option.when(concurrent)(java.util.concurrent.Executors.newCachedThreadPool())
   pool.foreach(server.setExecutor)
   server.start()

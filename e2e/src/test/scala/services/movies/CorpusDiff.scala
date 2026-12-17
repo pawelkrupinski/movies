@@ -76,58 +76,68 @@ object CorpusDiff {
    *  films field by field, and how many more there are. */
   def records(a: Seq[StoredMovieRecord], b: Seq[StoredMovieRecord],
               labelA: String = "0", labelB: String = "1", limit: Int = 20): String = {
-    def keyOf(r: StoredMovieRecord) = (r.title, r.year)
     val namesakesA = a.groupBy(keyOf)
     val namesakes  = b.groupBy(keyOf)
-    def only(side: Seq[StoredMovieRecord], other: Map[(String, Option[Int]), Seq[StoredMovieRecord]], label: String) = {
-      val alone = side.filterNot(r => other.contains(keyOf(r)))
-      if (alone.isEmpty) Nil
-      else s"${alone.size} film(s) only in $label:" +: (alone.take(limit).map(r => s"  '${r.title}' (${r.year}) ← ${listingsOf(r)}") ++
-        Option.when(alone.sizeIs > limit)(s"  …and ${alone.size - limit} more film(s)"))
-    }
-    // Each differing film's field names (for the tally) and its lines.
-    val differing: Seq[(Seq[String], Seq[String])] = a.filter(r => namesakes.contains(keyOf(r))).flatMap { ra =>
-      val ea = ra.record; val eb = counterpart(ra, namesakes(keyOf(ra))).record
-      // every field of the record but its per-source `data` (diffed below), by its name: a fixed list of them hid PL
-      // #798's `tmdbProvisional` (a pass ending with the take Pending), and the FILMS axis printed its header alone
-      val scalars = ea.productElementNames.zip(ea.productIterator.zip(eb.productIterator)).collect {
-        case (n, (x, y)) if x != y && n != "data" => n -> s"  scalar $n: $labelA=${short(x)} $labelB=${short(y)}"
-      }.toSeq
-      val srcDiffs = (ea.data.keySet ++ eb.data.keySet).toSeq.sortBy(_.displayName).flatMap { src =>
-        (ea.data.get(src), eb.data.get(src)) match {
-          case (Some(da), Some(db)) if da != db =>
-            val fields = Seq[(String, Any, Any)](
-              ("title", da.title, db.title),
-              ("synopsis.len", da.synopsis.map(_.length), db.synopsis.map(_.length)),
-              // Compared as the names it holds: a re-billed cast is no difference.
-              ("cast", SourceData.castSet(da.cast), SourceData.castSet(db.cast)), ("director", da.director, db.director),
-              ("posterUrl", da.posterUrl, db.posterUrl), ("releaseYear", da.releaseYear, db.releaseYear),
-              ("runtimeMinutes", da.runtimeMinutes, db.runtimeMinutes), ("countries", da.countries, db.countries),
-              ("genres", da.genres, db.genres), ("filmUrl", da.filmUrl, db.filmUrl),
-              ("showtimes.size", da.showtimes.size, db.showtimes.size), ("showtimes", da.showtimes, db.showtimes),
-              // Every other field `SourceData.equals` reads, so a slot that differs always names its field (Germany's
-              // order passes printed "source 'TMDB' differs:" and nothing: the difference was its titleSearches).
-              ("rawTitle", da.rawTitle, db.rawTitle), ("originalTitle", da.originalTitle, db.originalTitle),
-              ("englishTitle", da.englishTitle, db.englishTitle), ("trailerUrl", da.trailerUrl, db.trailerUrl),
-              ("language", da.language, db.language), ("ageRating", da.ageRating, db.ageRating),
-              // Only the entries that differ: a film's searches run to a dozen titles, past `short`'s cut.
-              ("titleSearches", da.titleSearches.diff(db.titleSearches), db.titleSearches.diff(da.titleSearches))
-            ).collect { case (n, x, y) if x != y => n -> s"      $n: $labelA=${short(x)} $labelB=${short(y)}" }
-            Some(fields.map(field => s"slot ${field._1}") -> s"  source '${src.displayName}' differs:\n${fields.map(_._2).mkString("\n")}")
-          case (Some(_), None) => Some(Seq(s"slot only in $labelA") -> s"  source '${src.displayName}': only in $labelA")
-          case (None, Some(_)) => Some(Seq(s"slot only in $labelB") -> s"  source '${src.displayName}': only in $labelB")
-          case _               => None
-        }
-      }
-      Option.when(scalars.nonEmpty || srcDiffs.nonEmpty)(
-        (scalars.map(_._1) ++ srcDiffs.flatMap(_._1)).distinct ->
-          (Seq(s"record '${ra.title}' (${ra.year}):") ++ scalars.map(_._2) ++ srcDiffs.map(_._2)))
-    }
+    val differing: Seq[(Seq[String], Seq[String])] =
+      a.filter(r => namesakes.contains(keyOf(r))).flatMap(ra => filmDifference(ra, counterpart(ra, namesakes(keyOf(ra))), labelA, labelB))
     val tally = differing.flatMap(_._1).groupMapReduce(identity)(_ => 1)(_ + _).toSeq.sortBy { case (field, n) => (-n, field) }
     val header = Option.when(differing.nonEmpty)(
       s"${differing.size} film(s) differ — ${tally.map { case (field, n) => s"$field ×$n" }.mkString(", ")}")
-    (header.toSeq ++ only(a, namesakes, labelA) ++ only(b, namesakesA, labelB) ++ differing.take(limit).flatMap(_._2) ++
+    (header.toSeq ++ only(a, namesakes, labelA, limit) ++ only(b, namesakesA, labelB, limit) ++ differing.take(limit).flatMap(_._2) ++
       Option.when(differing.sizeIs > limit)(s"…and ${differing.size - limit} more film(s) differ")).mkString("\n")
+  }
+
+  private def keyOf(r: StoredMovieRecord) = (r.title, r.year)
+
+  /** The films `side` holds that `other` has no namesake of, each with its listings, up to `limit`. */
+  private def only(side: Seq[StoredMovieRecord], other: Map[(String, Option[Int]), Seq[StoredMovieRecord]], label: String, limit: Int) = {
+    val alone = side.filterNot(r => other.contains(keyOf(r)))
+    if (alone.isEmpty) Nil
+    else s"${alone.size} film(s) only in $label:" +: (alone.take(limit).map(r => s"  '${r.title}' (${r.year}) ← ${listingsOf(r)}") ++
+      Option.when(alone.sizeIs > limit)(s"  …and ${alone.size - limit} more film(s)"))
+  }
+
+  /** One film's field names (for the tally) and its lines, or none when the two sides' records agree. */
+  private def filmDifference(ra: StoredMovieRecord, rb: StoredMovieRecord, labelA: String, labelB: String): Option[(Seq[String], Seq[String])] = {
+    val ea = ra.record; val eb = rb.record
+    // every field of the record but its per-source `data` (diffed below), by its name: a fixed list of them hid PL
+    // #798's `tmdbProvisional` (a pass ending with the take Pending), and the FILMS axis printed its header alone
+    val scalars = ea.productElementNames.zip(ea.productIterator.zip(eb.productIterator)).collect {
+      case (n, (x, y)) if x != y && n != "data" => n -> s"  scalar $n: $labelA=${short(x)} $labelB=${short(y)}"
+    }.toSeq
+    val srcDiffs = (ea.data.keySet ++ eb.data.keySet).toSeq.sortBy(_.displayName).flatMap { src =>
+      (ea.data.get(src), eb.data.get(src)) match {
+        case (Some(da), Some(db)) if da != db => Some(sourceDifference(src.displayName, da, db, labelA, labelB))
+        case (Some(_), None) => Some(Seq(s"slot only in $labelA") -> s"  source '${src.displayName}': only in $labelA")
+        case (None, Some(_)) => Some(Seq(s"slot only in $labelB") -> s"  source '${src.displayName}': only in $labelB")
+        case _               => None
+      }
+    }
+    Option.when(scalars.nonEmpty || srcDiffs.nonEmpty)(
+      (scalars.map(_._1) ++ srcDiffs.flatMap(_._1)).distinct ->
+        (Seq(s"record '${ra.title}' (${ra.year}):") ++ scalars.map(_._2) ++ srcDiffs.map(_._2)))
+  }
+
+  /** The fields one source's two slots disagree on, as the tally's names and the lines naming them. */
+  private def sourceDifference(source: String, da: SourceData, db: SourceData, labelA: String, labelB: String): (Seq[String], String) = {
+    val fields = Seq[(String, Any, Any)](
+      ("title", da.title, db.title),
+      ("synopsis.len", da.synopsis.map(_.length), db.synopsis.map(_.length)),
+      // Compared as the names it holds: a re-billed cast is no difference.
+      ("cast", SourceData.castSet(da.cast), SourceData.castSet(db.cast)), ("director", da.director, db.director),
+      ("posterUrl", da.posterUrl, db.posterUrl), ("releaseYear", da.releaseYear, db.releaseYear),
+      ("runtimeMinutes", da.runtimeMinutes, db.runtimeMinutes), ("countries", da.countries, db.countries),
+      ("genres", da.genres, db.genres), ("filmUrl", da.filmUrl, db.filmUrl),
+      ("showtimes.size", da.showtimes.size, db.showtimes.size), ("showtimes", da.showtimes, db.showtimes),
+      // Every other field `SourceData.equals` reads, so a slot that differs always names its field (Germany's
+      // order passes printed "source 'TMDB' differs:" and nothing: the difference was its titleSearches).
+      ("rawTitle", da.rawTitle, db.rawTitle), ("originalTitle", da.originalTitle, db.originalTitle),
+      ("englishTitle", da.englishTitle, db.englishTitle), ("trailerUrl", da.trailerUrl, db.trailerUrl),
+      ("language", da.language, db.language), ("ageRating", da.ageRating, db.ageRating),
+      // Only the entries that differ: a film's searches run to a dozen titles, past `short`'s cut.
+      ("titleSearches", da.titleSearches.diff(db.titleSearches), db.titleSearches.diff(da.titleSearches))
+    ).collect { case (n, x, y) if x != y => n -> s"      $n: $labelA=${short(x)} $labelB=${short(y)}" }
+    fields.map(field => s"slot ${field._1}") -> s"  source '$source' differs:\n${fields.map(_._2).mkString("\n")}"
   }
 
   /** A film's cinema listings as a reader finds them: venue and the title it billed. */

@@ -206,6 +206,28 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
 
   private val landed = new java.util.concurrent.atomic.AtomicInteger(0)
 
+  // A body that dribbles in over ~250 ms but does finish. What is asserted is that a body arriving in
+  // pieces is read whole, not how close to a budget it can run: under the 1 s budget a loaded runner
+  // lost that race, at 150 ms a chunk on CI ("bytes received: 23", run 37993027475) and at 50 ms
+  // locally beside five other modules' tests (2026-10-19), so it is read under a roomy budget.
+  private def dribble(exchange: com.sun.net.httpserver.HttpExchange): Unit = {
+    val chunks = Seq("<html>", "<body>", "Kino", "</body>", "</html>")
+    exchange.sendResponseHeaders(200, chunks.map(_.length).sum.toLong)
+    chunks.foreach { chunk =>
+      exchange.getResponseBody.write(chunk.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+      exchange.getResponseBody.flush()
+      Thread.sleep(50)
+    }
+    exchange.close()
+  }
+  private def respond(code: Int, headers: (String, String)*)(body: String)(exchange: com.sun.net.httpserver.HttpExchange): Unit = {
+    headers.foreach { case (k, v) => exchange.getResponseHeaders.add(k, v) }
+    val bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8)
+    exchange.sendResponseHeaders(code, if (bytes.isEmpty) -1 else bytes.length.toLong)
+    if (bytes.nonEmpty) exchange.getResponseBody.write(bytes)
+    exchange.close()
+  }
+
   private def withServer(test: String => Unit): Unit = {
     val server = com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0)
     // A handler of its own per exchange: the stalled bodies below hold theirs until the server stops.
@@ -218,27 +240,6 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
       exchange.getResponseBody.write("<html>".getBytes(java.nio.charset.StandardCharsets.UTF_8))
       exchange.getResponseBody.flush()
       stopped.await()
-      exchange.close()
-    }
-    // A body that dribbles in over ~250 ms but does finish. What is asserted is that a body arriving in
-    // pieces is read whole, not how close to a budget it can run: under the 1 s budget a loaded runner
-    // lost that race, at 150 ms a chunk on CI ("bytes received: 23", run 37993027475) and at 50 ms
-    // locally beside five other modules' tests (2026-10-19), so it is read under a roomy budget.
-    def dribble(exchange: com.sun.net.httpserver.HttpExchange): Unit = {
-      val chunks = Seq("<html>", "<body>", "Kino", "</body>", "</html>")
-      exchange.sendResponseHeaders(200, chunks.map(_.length).sum.toLong)
-      chunks.foreach { chunk =>
-        exchange.getResponseBody.write(chunk.getBytes(java.nio.charset.StandardCharsets.UTF_8))
-        exchange.getResponseBody.flush()
-        Thread.sleep(50)
-      }
-      exchange.close()
-    }
-    def respond(code: Int, headers: (String, String)*)(body: String)(exchange: com.sun.net.httpserver.HttpExchange): Unit = {
-      headers.foreach { case (k, v) => exchange.getResponseHeaders.add(k, v) }
-      val bytes = body.getBytes(java.nio.charset.StandardCharsets.UTF_8)
-      exchange.sendResponseHeaders(code, if (bytes.isEmpty) -1 else bytes.length.toLong)
-      if (bytes.nonEmpty) exchange.getResponseBody.write(bytes)
       exchange.close()
     }
     val base = s"http://127.0.0.1:${server.getAddress.getPort}"

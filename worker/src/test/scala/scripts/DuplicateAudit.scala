@@ -61,28 +61,28 @@ object DuplicateAudit {
     auditStrategy("Strategy 3: by imdbId (only rows with imdbId)",
                   rows.filter(_.record.imdbId.isDefined))(_.record.imdbId.get.value)
 
+    val byTitle = rows.groupBy(r => titleKey(r.title)).filter(_._2.size > 1)
+    reportSafeMerges(byTitle)
+    reportUnsafeCollapses(byTitle)
+
+    repository.close()
+  }
+
+  /** Title groups of 2+ rows, split by whether their imdbIds agree (all the same, or all absent). */
+  private def reportSafeMerges(byTitle: Map[String, Seq[StoredMovieRecord]]): Unit = {
     // Cross-strategy: how many rows would title-only merge collapse if we
     // ALSO required imdbId consistency (the safe subset of strategy 1)?
     println()
     println(s"════ Safe title-only merge ════")
-    val safeMerges = rows
-      .groupBy(r => titleKey(r.title))
-      .filter { case (_, group) =>
-        val imdbIds = group.flatMap(_.record.imdbId).toSet
-        group.size > 1 && imdbIds.size <= 1   // either all-same-imdbId or all-None
-      }
+    val safeMerges = byTitle.filter { case (_, group) => group.flatMap(_.record.imdbId).toSet.size <= 1 }
     val safeRows = safeMerges.values.map(_.size).sum
     println(s"  ${safeMerges.size} title groups would safely collapse")
     println(s"    → $safeRows rows → ${safeMerges.size} rows (saves ${safeRows - safeMerges.size})")
+  }
 
-    // Title groups where merging is UNSAFE (different imdbIds → different films
-    // sharing a title key).
-    val unsafe = rows
-      .groupBy(r => titleKey(r.title))
-      .filter { case (_, group) =>
-        val imdbIds = group.flatMap(_.record.imdbId).toSet
-        group.size > 1 && imdbIds.size > 1
-      }
+  /** Title groups where merging is UNSAFE (different imdbIds → different films sharing a title key). */
+  private def reportUnsafeCollapses(byTitle: Map[String, Seq[StoredMovieRecord]]): Unit = {
+    val unsafe = byTitle.filter { case (_, group) => group.flatMap(_.record.imdbId).toSet.size > 1 }
     if (unsafe.nonEmpty) {
       println()
       println(s"════ Unsafe title-only collapses (different imdbIds — would corrupt) ════")
@@ -93,8 +93,6 @@ object DuplicateAudit {
         )
       }
     }
-
-    repository.close()
   }
 
   private def auditStrategy(

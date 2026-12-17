@@ -364,20 +364,8 @@ object HiddenFilmsSyncModelSpec {
         val title = s"$country-$minted-" + "x" * MaxTitleLength
         hideFilm(title)
         expect(country, title, hidden = false)
-      case Unhide(pick) =>
-        val list = local
-        if (list.nonEmpty) {
-          val title = list(pick % list.size)
-          page.eval(s"restoreFilm(${JsString(title)})")
-          if (signedIn) expect(country, title, hidden = false)
-        }
-      case Clear =>
-        val list = local
-        page.eval("showAllFilms()")
-        if (signedIn) {
-          mustNotHave(country) = mustNotHave(country) ++ list ++ mustHave(country)
-          mustHave(country) = Set.empty
-        }
+      case Unhide(pick) => unhide(pick)
+      case Clear => clear()
       case ClearThenHide =>
         apply(Clear)
         apply(Hide)
@@ -388,16 +376,7 @@ object HiddenFilmsSyncModelSpec {
       case Login =>
         account.signedIn.set(true); signedIn = true; load()
       case Logout =>
-        // What the account is still owed is forgotten with the session.
-        if (signedIn) {
-          Countries.foreach { c =>
-            pending(c).foreach {
-              case (_, Some(title)) => unconstrain(c, title)
-              case (_, None)        => mustHave(c) = Set.empty; mustNotHave(c) = Set.empty
-            }
-          }
-          if (expectedLanguage.exists(l => !account.accountLanguage.contains(l))) expectedLanguage = None
-        }
+        forgetWhatTheAccountIsOwed()
         account.signedIn.set(false); signedIn = false; load()
       case Resume => load()
       case RemoteHide(c) =>
@@ -406,29 +385,64 @@ object HiddenFilmsSyncModelSpec {
         account.update(c)(_ + title)
         // A clear this device still owes the account lands after it.
         if (!pending(c).exists(_._2.isEmpty)) expect(c, title, hidden = true)
-      case RemoteUnhide(c, pick) =>
-        val remote = account.bucket(c).toSeq.sorted
-        if (remote.nonEmpty) {
-          val title = remote(pick % remote.size)
-          account.update(c)(_ - title)
-          // A first sync's union may legitimately bring it back.
-          unconstrain(c, title)
-        }
+      case RemoteUnhide(c, pick) => remoteUnhide(c, pick)
       case NetworkDown => account.offline.set(true)
       case Reconnect   => account.offline.set(false); load()
-      case PickLanguage(l) =>
-        // Picking the language already on screen changes nothing.
-        if (page.evalString("localStorage.getItem('kinowo_lang') || document.documentElement.lang") != l) {
-          page.eval(s"onLanguageChange(${JsString(l)})")
-          // Signed out, the account's own pick wins at the next login.
-          expectedLanguage = if (signedIn) Some(l) else None
-        }
+      case PickLanguage(l) => pickLanguage(l)
       case RemoteLanguage(l) =>
         // A pick this device still owes the account is newer.
         val owed = expectedLanguage.exists(p => !account.accountLanguage.contains(p))
         account.setAccountLanguage(l)
         expectedLanguage = if (owed) None else Some(l)
     }
+
+    private def unhide(pick: Int): Unit = {
+      val list = local
+      if (list.nonEmpty) {
+        val title = list(pick % list.size)
+        page.eval(s"restoreFilm(${JsString(title)})")
+        if (signedIn) expect(country, title, hidden = false)
+      }
+    }
+
+    private def clear(): Unit = {
+      val list = local
+      page.eval("showAllFilms()")
+      if (signedIn) {
+        mustNotHave(country) = mustNotHave(country) ++ list ++ mustHave(country)
+        mustHave(country) = Set.empty
+      }
+    }
+
+    /** What the account is still owed is forgotten with the session. */
+    private def forgetWhatTheAccountIsOwed(): Unit =
+      if (signedIn) {
+        Countries.foreach { c =>
+          pending(c).foreach {
+            case (_, Some(title)) => unconstrain(c, title)
+            case (_, None)        => mustHave(c) = Set.empty; mustNotHave(c) = Set.empty
+          }
+        }
+        if (expectedLanguage.exists(l => !account.accountLanguage.contains(l))) expectedLanguage = None
+      }
+
+    private def remoteUnhide(c: String, pick: Int): Unit = {
+      val remote = account.bucket(c).toSeq.sorted
+      if (remote.nonEmpty) {
+        val title = remote(pick % remote.size)
+        account.update(c)(_ - title)
+        // A first sync's union may legitimately bring it back.
+        unconstrain(c, title)
+      }
+    }
+
+    private def pickLanguage(l: String): Unit =
+      // Picking the language already on screen changes nothing.
+      if (page.evalString("localStorage.getItem('kinowo_lang') || document.documentElement.lang") != l) {
+        page.eval(s"onLanguageChange(${JsString(l)})")
+        // Signed out, the account's own pick wins at the next login.
+        expectedLanguage = if (signedIn) Some(l) else None
+      }
 
     /** The card button's own handler, on a card carrying the title. */
     private def hideFilm(title: String): Unit =

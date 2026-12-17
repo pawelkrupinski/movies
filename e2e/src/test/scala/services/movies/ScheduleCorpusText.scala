@@ -56,16 +56,7 @@ object ScheduleCorpusText {
     // `Movie.title` (and therefore the `=== TITLE ===` header above).
     // Showing both makes the picker's behaviour explicit per film.
     val cinemaTitles = e.map(_.evidence.titles.toSeq.sorted).getOrElse(Nil)
-    val showings = s.showings.sortBy(_._1).flatMap { case (date, byCinema) =>
-      byCinema.sortBy(_.cinema.displayName).map { sht =>
-        val slots = sht.showtimes.sortBy(_.dateTime).map { st =>
-          val room   = st.room.fold("")(r => s" $r")
-          val format = if (st.format.isEmpty) "" else s" ${st.format.mkString("/")}"
-          s"${st.dateTime.toLocalTime}$room$format"
-        }.mkString(" · ")
-        f"  $date  ${sht.cinema.displayName}%-28s  $slots"
-      }
-    }
+    val showings = showingLines(s)
     val lines = Seq(
       s"=== ${s.movie.title} ===",
       s"displayTitle:      ${s.movie.title}",
@@ -93,4 +84,17 @@ object ScheduleCorpusText {
       Seq("showings:") ++ showings
     lines.mkString("\n")
   }
+
+  /** One line a (date, cinema) of the schedule, its showtimes with room and format tokens. */
+  private def showingLines(s: FilmSchedule): Seq[String] =
+    s.showings.sortBy(_._1).flatMap { case (date, byCinema) =>
+      byCinema.sortBy(_.cinema.displayName).map { sht =>
+        val slots = sht.showtimes.sortBy(_.dateTime).map { st =>
+          val room   = st.room.fold("")(r => s" $r")
+          val format = if (st.format.isEmpty) "" else s" ${st.format.mkString("/")}"
+          s"${st.dateTime.toLocalTime}$room$format"
+        }.mkString(" · ")
+        f"  $date  ${sht.cinema.displayName}%-28s  $slots"
+      }
+    }
 }

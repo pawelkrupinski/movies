@@ -26,6 +26,29 @@ object TitleRulePipelineDiff {
 
   private val Anchors = """^(\(\?[a-zA-Z-]+\))?\^""".r
 
+  private def readings(venues: Seq[TitleRuleKey], n: TitleNormalizer, s: String): Seq[String] = {
+    val cleans   = (TitleRuleKey("") +: venues).map(v => n.cinemaClean(v, s))
+    val listings = cleans.map(c => BillingParse(c).peeled.title)
+    val texts    = (n.factFree(s) +: (cleans ++ listings)).distinct
+    cleans ++ listings ++ texts.flatMap(t => Seq(n.apiQuery(t), n.apiQuery(n.recase(t)), n.searchQuery(t), n.sanitize(t),
+      n.properNamed(t), n.programmePrefix(t).toString, n.recase(t), n.preferredDisplay(Seq(t)).toString))
+  }
+
+  // stops at `limit` differences: a row is retired only with none
+  private def differences(table: Seq[TitleRule], venues: Seq[TitleRuleKey], touched: Map[String, Seq[String]], removed: Set[String], limit: Int): (Int, Seq[String]) = {
+    val texts = removed.toSeq.flatMap(id => touched.getOrElse(id, Nil)).distinct
+    val countries = Country.all.filter(c => table.exists(r => removed(r.id) && r.appliesTo(c)))
+    val diffs = countries.iterator.flatMap { c =>
+      val before = new TitleNormalizer(TitleRuleSet(table.filter(_.appliesTo(c))), facts = services.titles.TitleFacts.rulesFor(c))
+      val after  = new TitleNormalizer(TitleRuleSet(table.filter(r => r.appliesTo(c) && !removed(r.id))), facts = services.titles.TitleFacts.rulesFor(c))
+      texts.iterator.flatMap { s =>
+        val (b, a) = (readings(venues, before, s), readings(venues, after, s))
+        b.zip(a).find(p => p._1 != p._2).map { case (x, y) => s"${c.code}: '$s' read '$x', without '$y'" }
+      }
+    }.take(limit).toSeq
+    (texts.size, diffs)
+  }
+
   def main(args: Array[String]): Unit = {
     val (flags, rest) = args.toSeq.partition(_.startsWith("--"))
     val Seq(idsFile, stringsFile, out) = rest: @unchecked
@@ -51,28 +74,7 @@ object TitleRulePipelineDiff {
     }.toMap
     ids.filterNot(expanded.contains).foreach(id => println(s"no row '$id' in the table"))
 
-    def readings(n: TitleNormalizer, s: String): Seq[String] = {
-      val cleans   = (TitleRuleKey("") +: venues).map(v => n.cinemaClean(v, s))
-      val listings = cleans.map(c => BillingParse(c).peeled.title)
-      val texts    = (n.factFree(s) +: (cleans ++ listings)).distinct
-      cleans ++ listings ++ texts.flatMap(t => Seq(n.apiQuery(t), n.apiQuery(n.recase(t)), n.searchQuery(t), n.sanitize(t),
-        n.properNamed(t), n.programmePrefix(t).toString, n.recase(t), n.preferredDisplay(Seq(t)).toString))
-    }
-
-    // stops at `limit` differences: a row is retired only with none
-    def check(removed: Set[String], limit: Int): (Int, Seq[String]) = {
-      val texts = removed.toSeq.flatMap(id => touched.getOrElse(id, Nil)).distinct
-      val countries = Country.all.filter(c => table.exists(r => removed(r.id) && r.appliesTo(c)))
-      val diffs = countries.iterator.flatMap { c =>
-        val before = new TitleNormalizer(TitleRuleSet(table.filter(_.appliesTo(c))), facts = services.titles.TitleFacts.rulesFor(c))
-        val after  = new TitleNormalizer(TitleRuleSet(table.filter(r => r.appliesTo(c) && !removed(r.id))), facts = services.titles.TitleFacts.rulesFor(c))
-        texts.iterator.flatMap { s =>
-          val (b, a) = (readings(before, s), readings(after, s))
-          b.zip(a).find(p => p._1 != p._2).map { case (x, y) => s"${c.code}: '$s' read '$x', without '$y'" }
-        }
-      }.take(limit).toSeq
-      (texts.size, diffs)
-    }
+    def check(removed: Set[String], limit: Int): (Int, Seq[String]) = differences(table, venues, touched, removed, limit)
 
     val lines =
       if (together) { val (n, d) = check(ids.toSet, 20); Seq((Seq("together", n.toString, d.size.toString) ++ d).mkString("\t")) }

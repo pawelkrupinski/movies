@@ -74,6 +74,30 @@ object IdentityResolveDump {
     decisions.flatMap(d => d.members.flatMap(byKey.get).map(l =>
       Json.stringify(JsObject(Seq("venue" -> JsString(l.key.venue), "rawTitle" -> JsString(l.key.rawTitle)) ++ fields(l, d)))))
 
+  /** One JSON line a listing: its take, confidence, why, and what stopped it when it has no film. */
+  private def decisionLine(c: Corpus, resolution: Resolution, clusterOf: Map[ListingKey, Int], suspects: Map[ListingKey, Seq[String]])(l: Listing): String = {
+    val d = resolution.decisionOf(l.key)
+    Json.stringify(JsObject(Seq(
+      "key"         -> JsString(ListingKey.serialised(l.key)),
+      "venue"       -> JsString(l.key.venue),
+      "rawTitle"    -> JsString(l.key.rawTitle),
+      "cluster"     -> JsNumber(clusterOf.getOrElse(l.key, -1)),
+      "film"        -> filmOf(d),
+      "filmTitle"   -> filmTitleOf(d, resolution),
+      "confidence"  -> JsNumber(BigDecimal(d.confidence).setScale(4, BigDecimal.RoundingMode.HALF_UP)),
+      "basis"       -> JsString(d.basis.toString),
+      "explanation" -> JsArray(d.explanation.take(4).map(JsString(_))),
+      "suspect"     -> JsArray(suspects.getOrElse(l.key, Nil).map(JsString(_))),
+      "rules"       -> JsArray((d.trace.rulesOf(l.key).map(_.value) ++ c.normalizer.firedRules(l.cinema, l.rawTitle)).map(JsString(_))),
+      // why not: what stopped a listing left with no film, what it searched, what it weighed
+      "blocker"     -> (if (d.film.isDefined) JsNull else JsString(d.trace.nodes.get(l.key).flatMap(_.blocker).getOrElse("pooled:no-film"))),
+      "searched"    -> JsArray(d.trace.nodes.get(l.key).toSeq.flatMap(_.searched).map(JsString(_))),
+      "candidates"  -> JsArray(d.trace.nodes.get(l.key).toSeq.flatMap(_.candidates).map(JsString(_))),
+      "refusals"    -> JsArray(d.trace.nodes.get(l.key).toSeq.flatMap(_.refusals).map(r =>
+        JsString(s"${r.rule}: ${r.why}${r.film.fold("")(id => s" [tmdb $id]")}${if (r.detail.nonEmpty) s" — ${r.detail}" else ""}"))))))
+  
+  }
+
   /** Every listing of `c` resolved and its decision written to `<out>/decisions-<cc>.jsonl` (and the rest, above). */
   private def dump(configuration: settings.ProcessConfiguration, target: IntegrationMongoTarget, root: settings.FixtureRoot, c: Corpus, dir: Path,
                    storages: tools.Collected[ConvergenceStorage], population: Option[(Int, Double)]): Unit = {
@@ -92,27 +116,7 @@ object IdentityResolveDump {
       SuspectTakes.suspected(corpus.takes, year, corpus.billings).collect { case (t, found) if found.nonEmpty => t.listing.key -> found.map(_.render) }.toMap
     }
     Files.createDirectories(dir)
-    val lines = listings.map { l =>
-      val d = resolution.decisionOf(l.key)
-      Json.stringify(JsObject(Seq(
-        "key"         -> JsString(ListingKey.serialised(l.key)),
-        "venue"       -> JsString(l.key.venue),
-        "rawTitle"    -> JsString(l.key.rawTitle),
-        "cluster"     -> JsNumber(clusterOf.getOrElse(l.key, -1)),
-        "film"        -> filmOf(d),
-        "filmTitle"   -> filmTitleOf(d, resolution),
-        "confidence"  -> JsNumber(BigDecimal(d.confidence).setScale(4, BigDecimal.RoundingMode.HALF_UP)),
-        "basis"       -> JsString(d.basis.toString),
-        "explanation" -> JsArray(d.explanation.take(4).map(JsString(_))),
-        "suspect"     -> JsArray(suspects.getOrElse(l.key, Nil).map(JsString(_))),
-        "rules"       -> JsArray((d.trace.rulesOf(l.key).map(_.value) ++ c.normalizer.firedRules(l.cinema, l.rawTitle)).map(JsString(_))),
-        // why not: what stopped a listing left with no film, what it searched, what it weighed
-        "blocker"     -> (if (d.film.isDefined) JsNull else JsString(d.trace.nodes.get(l.key).flatMap(_.blocker).getOrElse("pooled:no-film"))),
-        "searched"    -> JsArray(d.trace.nodes.get(l.key).toSeq.flatMap(_.searched).map(JsString(_))),
-        "candidates"  -> JsArray(d.trace.nodes.get(l.key).toSeq.flatMap(_.candidates).map(JsString(_))),
-        "refusals"    -> JsArray(d.trace.nodes.get(l.key).toSeq.flatMap(_.refusals).map(r =>
-          JsString(s"${r.rule}: ${r.why}${r.film.fold("")(id => s" [tmdb $id]")}${if (r.detail.nonEmpty) s" — ${r.detail}" else ""}"))))))
-    }
+    val lines = listings.map(decisionLine(c, resolution, clusterOf, suspects))
     Files.writeString(dir.resolve(s"decisions-${c.country.code}.jsonl"), lines.mkString("", "\n", "\n"))
     harness.identityFocus.foreach { f =>
       val tokens  = (l: Listing) => services.titles.TitleContainment.tokens(l.rawTitle).toSet ++ services.titles.TitleContainment.tokens(l.cleanTitle).toSet
