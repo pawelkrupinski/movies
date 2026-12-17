@@ -9,6 +9,7 @@ import tools.IndependentCases
 
 import scala.util.Random
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PinConstraints, TitleDecorations}
+import tools.ThePoint.thePoint
 
 /**
  * The resolver's properties on GENERATED corpora (`GeneratedIdentityCorpus`), each beside the
@@ -69,7 +70,9 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
   }
 
   "A1" should "issue the same multiset of lookups for 21 presentations of 40 generated corpora" in {
-    orderViolation(IdentityResolver.Mutation.None, lookupsToo = true) shouldBe None
+    thePoint {
+      orderViolation(IdentityResolver.Mutation.None, lookupsToo = true) shouldBe None
+    }
   }
 
   /** A1 over a gather of stage A's answers alone: the questions it asks, as a multiset, for each presentation of every
@@ -109,52 +112,66 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "gather the same multiset of questions for every presentation" in {
-    gatherViolation(gathered) shouldBe None
+    thePoint {
+      gatherViolation(gathered) shouldBe None
+    }
   }
 
   it should "catch a question gathered conditionally on another's answer (mutation)" in {
-    gatherViolation(conditionallyGathered) should not be empty
+    thePoint {
+      gatherViolation(conditionallyGathered) should not be empty
+    }
   }
 
   "P1" should "decide the same clusters, films and confidences for 21 presentations of 40 generated corpora" in {
-    orderViolation(IdentityResolver.Mutation.None, lookupsToo = false) shouldBe None
+    thePoint {
+      orderViolation(IdentityResolver.Mutation.None, lookupsToo = false) shouldBe None
+    }
   }
 
   it should "catch first-wins conflict resolution (mutation)" in {
-    orderViolation(IdentityResolver.Mutation.FirstWins, lookupsToo = false) should not be empty
+    thePoint {
+      orderViolation(IdentityResolver.Mutation.FirstWins, lookupsToo = false) should not be empty
+    }
   }
 
   "P2" should "be a fixpoint: a second resolve of the same set changes no decision and no id" in {
-    IndependentCases.foreach(Seeds) { seed =>
-      val c = corpus(seed)
-      val (a, b) = (run(c.listings, c.lookups), run(c.listings.reverse, c.lookups))
-      signature(a) shouldBe signature(b)
-      val ids1 = IdAssigner.assign(Seq.empty, a.decisions.map(_.listings.toSet), 1L)
-      val ids2 = IdAssigner.assign(ids1.ids, b.decisions.map(_.listings.toSet), ids1.nextFresh)
-      ids2.ids shouldBe ids1.ids
+    thePoint {
+      IndependentCases.foreach(Seeds) { seed =>
+        val c = corpus(seed)
+        val (a, b) = (run(c.listings, c.lookups), run(c.listings.reverse, c.lookups))
+        signature(a) shouldBe signature(b)
+        val ids1 = IdAssigner.assign(Seq.empty, a.decisions.map(_.listings.toSet), 1L)
+        val ids2 = IdAssigner.assign(ids1.ids, b.decisions.map(_.listings.toSet), ids1.nextFresh)
+        ids2.ids shouldBe ids1.ids
+      }
     }
   }
 
   "P3" should "never put a cannot-linked pair in one cluster" in {
-    IndependentCases.foreach(Seeds) { seed =>
-      val c = corpus(seed)
-      val r = run(c.listings, c.lookups)
-      r.violations shouldBe 0
-      val keyOf = c.listings.map(l => l.sortKey -> l.key).toMap
-      r.edges.filterNot(_.must).foreach { e =>
-        withClue(s"seed $seed ${e.reason}: ") {
-          r.decisionOf(keyOf(e.a.value)).listings should not contain keyOf(e.b.value)
+    thePoint {
+      IndependentCases.foreach(Seeds) { seed =>
+        val c = corpus(seed)
+        val r = run(c.listings, c.lookups)
+        r.violations shouldBe 0
+        val keyOf = c.listings.map(l => l.sortKey -> l.key).toMap
+        r.edges.filterNot(_.must).foreach { e =>
+          withClue(s"seed $seed ${e.reason}: ") {
+            r.decisionOf(keyOf(e.a.value)).listings should not contain keyOf(e.b.value)
+          }
         }
       }
     }
   }
 
   "A3 families" should "resolve each family alone exactly as the whole set" in {
-    IndependentCases.foreach(Seeds) { seed =>
-      val c = corpus(seed)
-      val global = run(c.listings, c.lookups)
-      val scoped = c.listings.groupBy(l => global.familyOf(l.key)).values.flatMap(ls => run(ls, c.lookups).decisions)
-      scoped.map(d => (d.listings.toSet, d.film)).toSet shouldBe global.decisions.map(d => (d.listings.toSet, d.film)).toSet
+    thePoint {
+      IndependentCases.foreach(Seeds) { seed =>
+        val c = corpus(seed)
+        val global = run(c.listings, c.lookups)
+        val scoped = c.listings.groupBy(l => global.familyOf(l.key)).values.flatMap(ls => run(ls, c.lookups).decisions)
+        scoped.map(d => (d.listings.toSet, d.film)).toSet shouldBe global.decisions.map(d => (d.listings.toSet, d.film)).toSet
+      }
     }
   }
 
@@ -164,16 +181,20 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
       scala.util.Try(run(c.listings, c.lookups, IdentityResolver.Mutation.NarrowFamilies)).failed.toOption
         .exists(_.isInstanceOf[IdentityResolver.FamilyCrossing])
     }
-    refused should be > 0
+    thePoint {
+      refused should be > 0
+    }
   }
 
   "Every decision" should "explain itself in printable text: no control character reaches a report or a log" in {
     // A NUL in an explanation made logs binary, and `grep` (ugrep -I) then skipped them silently —
     // a green shadow run read as one that exited mid-pass.
-    IndependentCases.foreach(Seeds) { seed =>
-      val c = corpus(seed)
-      run(c.listings, c.lookups).decisions.flatMap(d => d.explanation :+ d.render).foreach { line =>
-        withClue(line.replace('\u0000', '␀'))(line.exists(ch => Character.isISOControl(ch) && ch != '\n') shouldBe false)
+    thePoint {
+      IndependentCases.foreach(Seeds) { seed =>
+        val c = corpus(seed)
+        run(c.listings, c.lookups).decisions.flatMap(d => d.explanation :+ d.render).foreach { line =>
+          withClue(line.replace('\u0000', '␀'))(line.exists(ch => Character.isISOControl(ch) && ch != '\n') shouldBe false)
+        }
       }
     }
   }
@@ -191,6 +212,8 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
       }
     }
     info(s"same-film pairs kept together: $together of $pairs; different-film pairs joined: $wrongJoins")
-    together.toDouble / pairs should be > 0.5
+    thePoint {
+      together.toDouble / pairs should be > 0.5
+    }
   }
 }

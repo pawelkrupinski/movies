@@ -12,6 +12,7 @@ import java.time.LocalDateTime
 import scala.util.Random
 import services.identity.vocabulary.ScreeningDays
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
+import tools.ThePoint.thePoint
 
 /**
  * [[LiveProjectionIndex]] moved step by step is, after every step, the index [[ProjectionIndexing.index]] builds afresh
@@ -72,59 +73,61 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
   }
 
   "The index kept between projections" should "be, after every step, the index built afresh from the same inputs" in {
-    (1 to 300).foreach { seed =>
-      val rng       = new Random(seed)
-      val live      = new LiveProjectionIndex(normalizer)
-      var programme = venues.map(c => c.displayName -> Seq.fill(1 + rng.nextInt(4))(row(rng, c))).toMap
-      var objects   = Map.empty[String, Seq[ProjectedListing]]            // each venue's listing object, kept while unmoved
-      var groupOf   = Map.empty[ListingKey, Int]
-      var decisions = Map.empty[Int, ResolverDecision]                    // by group: replaced only when the group moved
-      var unheld    = Set.empty[ListingKey]
-      var stored    = Map.empty[String, StoredMovieRecord]
-      (1 to 20).foreach { step =>
-        // The world moves.
-        rng.nextInt(7) match {
-          case 0 => val v = venues(rng.nextInt(venues.size)); programme += v.displayName -> Seq.fill(1 + rng.nextInt(4))(row(rng, v))
-          case 1 => programme -= venues(rng.nextInt(venues.size)).displayName               // a venue leaves the roster
-          case 2 => val v = venues(rng.nextInt(venues.size)); if (!programme.contains(v.displayName)) programme += v.displayName -> Seq(row(rng, v))
-          case 3 => objects.values.flatten.toSeq.sortBy(_.listing.key).headOption.foreach(l => unheld = if (unheld(l.listing.key)) unheld - l.listing.key else unheld + l.listing.key)
-          case 4 => objects.values.flatten.toSeq.sortBy(_.listing.key).lastOption.foreach(l => groupOf += l.listing.key -> rng.nextInt(4))
-          case 5 =>
-            val all = objects.values.flatten.toSeq.sortBy(_.listing.key)
-            if (all.nonEmpty) { val id = f"f$step%03d${rng.nextInt(9)}"; stored += id -> film(rng, id, all) }
-          case _ => if (stored.nonEmpty) stored -= stored.keys.toSeq.sorted.apply(rng.nextInt(stored.size))
-        }
-        objects = programme.map { case (venue, rows) =>
-          val now = projected(rows)
-          venue -> objects.get(venue).filter(_ == now).getOrElse(now)
-        }
-        val all     = objects.values.flatten.toSeq
-        val grouped = all.map(_.listing.key).distinct.groupBy(k => groupOf.getOrElse(k, k.## & 3))
-        decisions = grouped.map { case (g, keys) =>
-          val members = keys.sorted
-          g -> decisions.get(g).filter(_.members == members).getOrElse(
-            ResolverDecision(members, Option.when(g % 2 == 0)(TmdbId(g)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
-        }
-        val held    = (k: ListingKey) => !unheld(k)
-        val counters = FilmIdCounters.of(stored.keys.toSeq.sorted.zipWithIndex.map { case (id, i) => FilmIdCounter(FilmId(id), i + 1L) }).toOption.get
-        live.update(objects.toSeq, objects.values.flatten.map(_.listing.key).filter(held), decisions.values.toSeq, stored.values.toSeq, SpecYear)
-        // Now and then a projection writes: a stored film as written, one retired.
-        if (rng.nextInt(3) == 0 && stored.nonEmpty) {
-          val id      = stored.keys.toSeq.sorted.head
-          val written = stored(id)
-          live.written(Seq(ProjectedFilm(written.id, 1, written.title, written.year, written.key(normalizer), written.record,
-            written.record.data.keys.toSeq.flatMap(s => ListingKey.ofSource(s, written.record.data(s))))), Nil, SpecYear)
-        }
-        val kept  = live.index(counters)
-        val built = ProjectionIndexing.index(all.filter(l => held(l.listing.key)),
-          Resolution(decisions.values.toSeq, 0, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty), stored.values.toSeq, counters, normalizer)
-        withClue(s"seed $seed, step $step: ") {
-          kept.byKey shouldBe built.byKey
-          kept.previousOf shouldBe built.previousOf
-          kept.listingsOf shouldBe built.listingsOf
-          kept.clusters shouldBe built.clusters
-          kept.clusterOf shouldBe built.clusterOf
-          kept.storedById.keySet shouldBe built.storedById.keySet
+    thePoint {
+      (1 to 300).foreach { seed =>
+        val rng       = new Random(seed)
+        val live      = new LiveProjectionIndex(normalizer)
+        var programme = venues.map(c => c.displayName -> Seq.fill(1 + rng.nextInt(4))(row(rng, c))).toMap
+        var objects   = Map.empty[String, Seq[ProjectedListing]]            // each venue's listing object, kept while unmoved
+        var groupOf   = Map.empty[ListingKey, Int]
+        var decisions = Map.empty[Int, ResolverDecision]                    // by group: replaced only when the group moved
+        var unheld    = Set.empty[ListingKey]
+        var stored    = Map.empty[String, StoredMovieRecord]
+        (1 to 20).foreach { step =>
+          // The world moves.
+          rng.nextInt(7) match {
+            case 0 => val v = venues(rng.nextInt(venues.size)); programme += v.displayName -> Seq.fill(1 + rng.nextInt(4))(row(rng, v))
+            case 1 => programme -= venues(rng.nextInt(venues.size)).displayName               // a venue leaves the roster
+            case 2 => val v = venues(rng.nextInt(venues.size)); if (!programme.contains(v.displayName)) programme += v.displayName -> Seq(row(rng, v))
+            case 3 => objects.values.flatten.toSeq.sortBy(_.listing.key).headOption.foreach(l => unheld = if (unheld(l.listing.key)) unheld - l.listing.key else unheld + l.listing.key)
+            case 4 => objects.values.flatten.toSeq.sortBy(_.listing.key).lastOption.foreach(l => groupOf += l.listing.key -> rng.nextInt(4))
+            case 5 =>
+              val all = objects.values.flatten.toSeq.sortBy(_.listing.key)
+              if (all.nonEmpty) { val id = f"f$step%03d${rng.nextInt(9)}"; stored += id -> film(rng, id, all) }
+            case _ => if (stored.nonEmpty) stored -= stored.keys.toSeq.sorted.apply(rng.nextInt(stored.size))
+          }
+          objects = programme.map { case (venue, rows) =>
+            val now = projected(rows)
+            venue -> objects.get(venue).filter(_ == now).getOrElse(now)
+          }
+          val all     = objects.values.flatten.toSeq
+          val grouped = all.map(_.listing.key).distinct.groupBy(k => groupOf.getOrElse(k, k.## & 3))
+          decisions = grouped.map { case (g, keys) =>
+            val members = keys.sorted
+            g -> decisions.get(g).filter(_.members == members).getOrElse(
+              ResolverDecision(members, Option.when(g % 2 == 0)(TmdbId(g)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
+          }
+          val held    = (k: ListingKey) => !unheld(k)
+          val counters = FilmIdCounters.of(stored.keys.toSeq.sorted.zipWithIndex.map { case (id, i) => FilmIdCounter(FilmId(id), i + 1L) }).toOption.get
+          live.update(objects.toSeq, objects.values.flatten.map(_.listing.key).filter(held), decisions.values.toSeq, stored.values.toSeq, SpecYear)
+          // Now and then a projection writes: a stored film as written, one retired.
+          if (rng.nextInt(3) == 0 && stored.nonEmpty) {
+            val id      = stored.keys.toSeq.sorted.head
+            val written = stored(id)
+            live.written(Seq(ProjectedFilm(written.id, 1, written.title, written.year, written.key(normalizer), written.record,
+              written.record.data.keys.toSeq.flatMap(s => ListingKey.ofSource(s, written.record.data(s))))), Nil, SpecYear)
+          }
+          val kept  = live.index(counters)
+          val built = ProjectionIndexing.index(all.filter(l => held(l.listing.key)),
+            Resolution(decisions.values.toSeq, 0, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty), stored.values.toSeq, counters, normalizer)
+          withClue(s"seed $seed, step $step: ") {
+            kept.byKey shouldBe built.byKey
+            kept.previousOf shouldBe built.previousOf
+            kept.listingsOf shouldBe built.listingsOf
+            kept.clusters shouldBe built.clusters
+            kept.clusterOf shouldBe built.clusterOf
+            kept.storedById.keySet shouldBe built.storedById.keySet
+          }
         }
       }
     }
@@ -150,7 +153,9 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     again shouldBe first
     changes.listings shouldBe empty
     val byKey   = live.index(FilmIdCounters.empty).byKey
-    again.foreach(l => withClue(l.listing.rawTitle)(byKey(l.listing.key) should be theSameInstanceAs l))
+    thePoint {
+      again.foreach(l => withClue(l.listing.rawTitle)(byKey(l.listing.key) should be theSameInstanceAs l))
+    }
   }
 
   it should "keep a listing's facts before its venue last re-published it with others, not with only its days" in {
@@ -162,12 +167,14 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     publish(first)
     live.formerly(key) shouldBe None
     val timed = first.copy(runtime = Some(121), originalTitle = Some("竜とそばかすの姫"))
-    publish(timed)
-    live.formerly(key).map(l => (l.runtime, l.originalTitle)) shouldBe Some((None, None))
-    publish(timed, showtimes = 4)   // re-published with more screenings: the facts' last change stands
-    live.formerly(key).map(l => (l.runtime, l.originalTitle)) shouldBe Some((None, None))
-    publish(timed.copy(poster = Some("https://rialto.example/belle.jpg")))
-    live.formerly(key).map(l => (l.runtime, l.poster)) shouldBe Some((Some(121), None))
+    thePoint {
+      publish(timed)
+      live.formerly(key).map(l => (l.runtime, l.originalTitle)) shouldBe Some((None, None))
+      publish(timed, showtimes = 4)   // re-published with more screenings: the facts' last change stands
+      live.formerly(key).map(l => (l.runtime, l.originalTitle)) shouldBe Some((None, None))
+      publish(timed.copy(poster = Some("https://rialto.example/belle.jpg")))
+      live.formerly(key).map(l => (l.runtime, l.poster)) shouldBe Some((Some(121), None))
+    }
   }
 
   it should "name the listings a venue re-published with another poster, days or names — equal, the model's decisions unmoved" in {
@@ -181,8 +188,10 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     live.republished(Seq(Multikino.displayName -> first)) shouldBe empty      // the same read
     live.republished(Seq(Multikino.displayName -> read(_ => None))) shouldBe empty   // read again, unmoved
     val recut = rows.head.movie.title
-    live.republished(Seq(Multikino.displayName -> read(title => Option.when(title == recut)("https://kino.example/new.jpg")))) shouldBe
-      first.filter(_.listing.title == recut).map(_.listing.key)
+    thePoint {
+      live.republished(Seq(Multikino.displayName -> read(title => Option.when(title == recut)("https://kino.example/new.jpg")))) shouldBe
+        first.filter(_.listing.title == recut).map(_.listing.key)
+    }
   }
 
   it should "name none for a lean re-read beside the model's object holding the days the lean read leaves out" in {
@@ -196,9 +205,11 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     val adopted = read(days)
     val decided = ownMatches(adopted)
     live.update(Seq(Multikino.displayName -> adopted), adopted.map(_.listing.key), decided, Nil, SpecYear)
-    live.republished(Seq(Multikino.displayName -> read(ScreeningDays.None))) shouldBe empty
-    live.republished(Seq(Multikino.displayName -> read(ScreeningDays.Unknown))) shouldBe empty
-    live.republished(Seq(Multikino.displayName -> read(ScreeningDays.of(Seq(start.toLocalDate))))) shouldBe adopted.map(_.listing.key)
+    thePoint {
+      live.republished(Seq(Multikino.displayName -> read(ScreeningDays.None))) shouldBe empty
+      live.republished(Seq(Multikino.displayName -> read(ScreeningDays.Unknown))) shouldBe empty
+      live.republished(Seq(Multikino.displayName -> read(ScreeningDays.of(Seq(start.toLocalDate))))) shouldBe adopted.map(_.listing.key)
+    }
   }
 
   it should "name each listing by its own key object, not the copies a decision or a stored slot was read with" in {
@@ -216,8 +227,10 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     live.update(read.groupBy(_.listing.venue).toSeq, read.map(_.listing.key), decided, stored, SpecYear)
     val index   = live.index(FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f1"), 1L))).toOption.get)
     val own     = read.map(l => l.listing.key -> l.listing.key).toMap
-    index.clusterOf.keySet should not be empty
-    keyObjectsOf(index).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
+    thePoint {
+      index.clusterOf.keySet should not be empty
+      keyObjectsOf(index).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
+    }
   }
 
   it should "re-point a listing when a film written at the same slots now reads otherwise to its pick" in {
@@ -241,8 +254,10 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     live.update(Seq(Multikino.displayName -> read), read.map(_.listing.key), decided, stored.values.toSeq, SpecYear)
     val built = ProjectionIndexing.index(read, Resolution(decided, 0, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty), stored.values.toSeq,
       counters, normalizer)
-    built.previousOf(read.head.listing.key).id shouldBe FilmId("f1")
-    live.index(counters).previousOf shouldBe built.previousOf
+    thePoint {
+      built.previousOf(read.head.listing.key).id shouldBe FilmId("f1")
+      live.index(counters).previousOf shouldBe built.previousOf
+    }
   }
 
   it should "name a listing still published that the writes left on no film, which no take change names" in {
@@ -251,12 +266,14 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     val live    = new LiveProjectionIndex(normalizer)
     val Retired(read, f1, decided) = retiredLalka
     live.update(Seq(Multikino.displayName -> read), read.map(_.listing.key), decided, Seq(f1), SpecYear)
-    live.unplaced shouldBe empty
-    live.written(Nil, Seq(FilmId("f1")), SpecYear) shouldBe empty
-    live.unplaced shouldBe Seq(TakeChange.Unplaced(read.head.listing.key, FilmId("f1"), Some(TmdbId(7))))
-    // a quiet write after it names none again
-    live.written(Nil, Nil, SpecYear) shouldBe empty
-    live.unplaced shouldBe empty
+    thePoint {
+      live.unplaced shouldBe empty
+      live.written(Nil, Seq(FilmId("f1")), SpecYear) shouldBe empty
+      live.unplaced shouldBe Seq(TakeChange.Unplaced(read.head.listing.key, FilmId("f1"), Some(TmdbId(7))))
+      // a quiet write after it names none again
+      live.written(Nil, Nil, SpecYear) shouldBe empty
+      live.unplaced shouldBe empty
+    }
   }
 
   it should "not name a listing that left its venue's programme, kept only as an identity input, as one left on no film" in {
@@ -267,8 +284,10 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     val left    = read.map(p => p.copy(listing = p.listing.copy(kept = true)))
     live.update(Seq(Multikino.displayName -> read), read.map(_.listing.key), decided, Seq(f1), SpecYear)
     live.update(Seq(Multikino.displayName -> left), left.map(_.listing.key), decided, Seq(f1), SpecYear)
-    live.written(Nil, Seq(FilmId("f1")), SpecYear) shouldBe empty
-    live.unplaced shouldBe empty
+    thePoint {
+      live.written(Nil, Seq(FilmId("f1")), SpecYear) shouldBe empty
+      live.unplaced shouldBe empty
+    }
   }
 
   it should "hold a listing read again under the new read's key object, in every map, not the first read's" in {
@@ -277,7 +296,9 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     val (live, _, again, _) = readTwice(stored = first => Seq(film(new Random(3), "f1", first)))
     val index = live.index(FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f1"), 1L))).toOption.get)
     val own   = again.map(l => l.listing.key -> l.listing.key).toMap
-    (index.byKey.keysIterator ++ keyObjectsOf(index)).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
+    thePoint {
+      (index.byKey.keysIterator ++ keyObjectsOf(index)).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
+    }
   }
 
   it should "keep its stored films as they are when the cache hands back the same records in new wrappers" in {
@@ -292,7 +313,9 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     live.update(read.groupBy(_.listing.venue).toSeq, read.map(_.listing.key), decided, Seq(stored), SpecYear)
     val before  = live.index(counters).storedById
     val changes = live.update(read.groupBy(_.listing.venue).toSeq, read.map(_.listing.key), decided, Seq(stored.copy()), SpecYear)
-    changes.films shouldBe empty
-    live.index(counters).storedById should be theSameInstanceAs before
+    thePoint {
+      changes.films shouldBe empty
+      live.index(counters).storedById should be theSameInstanceAs before
+    }
   }
 }

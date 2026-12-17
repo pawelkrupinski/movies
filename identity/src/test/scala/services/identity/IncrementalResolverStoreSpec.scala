@@ -7,6 +7,7 @@ import tools.IndependentCases
 
 import services.identity.vocabulary.{ListingKeyBson, TitleDecorations}
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
 
 /** The incremental model taken up from its store after a restart: whatever moved while it was
  *  down — listings, answers — it decides as a resolve of what it holds, re-resolving only the
@@ -61,16 +62,22 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     IndependentCases.map(Seeds)(seed => seed -> answeredWhileDown(seed))
 
   "a restored model" should "decide as a resolve of what it holds, whatever moved while it was down" in {
-    IndependentCases.map(Seeds)(seed => seed -> restart(seed)).collect { case (seed, (false, _, _)) => seed } shouldBe empty
+    thePoint {
+      IndependentCases.map(Seeds)(seed => seed -> restart(seed)).collect { case (seed, (false, _, _)) => seed } shouldBe empty
+    }
   }
 
   it should "decide as a resolve when only answers came in while it was down" in {
-    answeredWhileDownBySeed.collect { case (seed, (false, _, _)) => seed } shouldBe empty
+    thePoint {
+      answeredWhileDownBySeed.collect { case (seed, (false, _, _)) => seed } shouldBe empty
+    }
   }
 
   it should "re-resolve fewer families than there are when only answers came in, reusing the ones they did not reach" in {
     val (resolved, held) = answeredWhileDownBySeed.map(_._2).foldLeft((0, 0)) { case ((r, h), (_, resolves, families)) => (r + resolves, h + families) }
-    resolved should be < held
+    thePoint {
+      resolved should be < held
+    }
   }
 
   it should "re-resolve nothing after a restart with nothing moved" in {
@@ -80,12 +87,16 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     first.batch(seen = corpus.listings)
     val again   = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store)
     again.restore(corpus.listings)
-    again.familiesResolved shouldBe 0
-    ResolutionSignature.of(again) shouldBe ResolutionSignature.of(first)
+    thePoint {
+      again.familiesResolved shouldBe 0
+      ResolutionSignature.of(again) shouldBe ResolutionSignature.of(first)
+    }
   }
 
   it should "be caught when it trusts a stored family whose corpus facts moved (the teeth)" in {
-    Seeds.forall(seed => answeredWhileDown(seed, IncrementalResolver.Mutation.TrustStored)._1) shouldBe false
+    thePoint {
+      Seeds.forall(seed => answeredWhileDown(seed, IncrementalResolver.Mutation.TrustStored)._1) shouldBe false
+    }
   }
 
   it should "re-resolve a listing two stored families both claim" in {
@@ -96,9 +107,11 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     store.replace(Set.empty, Seq(some.copy(id = StoredFamilyId(some.id.value + "-copy"))))       // a crash between two writes
     val again  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store)
     again.restore(corpus.listings)
-    ResolutionSignature.of(again) shouldBe
-      ResolutionSignature.of(IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None))
-    store.families().map(_.id) should not contain (some.id.value + "-copy")
+    thePoint {
+      ResolutionSignature.of(again) shouldBe
+        ResolutionSignature.of(IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None))
+      store.families().map(_.id) should not contain (some.id.value + "-copy")
+    }
   }
 
   it should "re-resolve every stored family when the rules it was decided under changed" in {
@@ -112,9 +125,11 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     val next   = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store, rules = "v2")
     next.restore(corpus.listings)
     val whole  = IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None)
-    next.familiesResolved should be >= whole.families
-    ResolutionSignature.of(next) shouldBe ResolutionSignature.of(whole)
-    store.rulesVersion shouldBe Some("v2")
+    thePoint {
+      next.familiesResolved should be >= whole.families
+      ResolutionSignature.of(next) shouldBe ResolutionSignature.of(whole)
+      store.rulesVersion shouldBe Some("v2")
+    }
   }
 
   // The worker's boot reads its code version off the build's stamp (`IdentityRules.codeVersion`): a digest proven to
@@ -134,9 +149,11 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store,
       rules = kinowo.build.StampCarry.version("identity-rules", deployed, carry)).batch(seen = corpus.listings)
     val families = store.families().size
-    booted(proven) shouldBe 0
-    store.rulesVersion shouldBe Some(deployed)
-    booted(moved) should be >= families
+    thePoint {
+      booted(proven) shouldBe 0
+      store.rulesVersion shouldBe Some(deployed)
+      booted(moved) should be >= families
+    }
   }
 
   /** A model store and a trace store that remember every id a replace dropped. */
@@ -172,11 +189,13 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
       rules = "v2", traces = stores.traces)
     next.restore(corpus.listings)
     val decided = stores.families.families().map(_.id).toSet
-    decided should not be empty
-    stores.familiesDropped.flatten.toSet intersect decided shouldBe empty
-    stores.tracesDropped.flatten.toSet intersect decided shouldBe empty
-    ResolutionSignature.of(next) shouldBe
-      ResolutionSignature.of(IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None))
+    thePoint {
+      decided should not be empty
+      stores.familiesDropped.flatten.toSet intersect decided shouldBe empty
+      stores.tracesDropped.flatten.toSet intersect decided shouldBe empty
+      ResolutionSignature.of(next) shouldBe
+        ResolutionSignature.of(IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None))
+    }
   }
 
   it should "drop, when answers moved while it was down, only the families and traces it did not decide again" in {
@@ -189,18 +208,24 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = stores.families,
       traces = stores.traces).restore(corpus.listings)
     val decided = stores.families.families().map(_.id).toSet
-    stores.familiesDropped.flatten.toSet intersect decided shouldBe empty
-    stores.tracesDropped.flatten.toSet intersect decided shouldBe empty
+    thePoint {
+      stores.familiesDropped.flatten.toSet intersect decided shouldBe empty
+      stores.tracesDropped.flatten.toSet intersect decided shouldBe empty
+    }
   }
 
   "the resolver's code version" should "be the build's digest of what the resolver is built from" in {
-    IdentityRules.codeVersion should fullyMatch regex "[0-9a-f]{64}"
+    thePoint {
+      IdentityRules.codeVersion should fullyMatch regex "[0-9a-f]{64}"
+    }
   }
 
   "a stored family" should "read back from its BSON as it was written" in {
     val (_, store) = corpusTakenIntoStore(11L)
-    store.families() should not be empty
-    store.families().foreach(family => MongoIdentityModelStore.decode(MongoIdentityModelStore.encode(family)) shouldBe family)
+    thePoint {
+      store.families() should not be empty
+      store.families().foreach(family => MongoIdentityModelStore.decode(MongoIdentityModelStore.encode(family)) shouldBe family)
+    }
   }
 
   /** `family` as it comes off the wire: its BSON bytes, with the content digest the store writes beside it. */
@@ -213,7 +238,9 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "read straight off its wire bytes as it was written" in {
     val (_, store) = corpusTakenIntoStore(11L)
-    store.families().foreach(family => readOff(wire(family)) shouldBe family)
+    thePoint {
+      store.families().foreach(family => readOff(wire(family)) shouldBe family)
+    }
   }
 
   // A US take-up reads ~2,100 families. Decoded as a BSON tree first, each was a map per embedded document and a
@@ -233,7 +260,9 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     val (_, both)    = tools.ThreadAllocation.of(viaTree())
     // Read straight off the bytes, nothing outlives its field: the tree's maps, and the key strings they hold, were the
     // whole reply's until its families were built. Measured here as the allocation they cost (~25% of the read).
-    withClue(s"read $reading bytes; via the tree $both, the tree alone $tree: ")(reading.toDouble should be < both * 0.9)
+    thePoint {
+      withClue(s"read $reading bytes; via the tree $both, the tree alone $tree: ")(reading.toDouble should be < both * 0.9)
+    }
   }
 
   // A restore decodes every stored family: its listing keys were read twice (the `listings` array and
@@ -243,17 +272,21 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
   it should "read back sharing one instance of each listing key and each node text" in {
     val (_, store) = corpusTakenIntoStore(11L)
     val decoded = store.families().map(family => MongoIdentityModelStore.decode(MongoIdentityModelStore.encode(family)).family)
-    decoded.exists(_.nodeKeys.size > 1) shouldBe true
-    decoded.foreach { family =>
-      val listed = family.listings.toSeq
-      family.nodeKeys.keys.foreach(key => withClue(s"$key: ")(listed.exists(_ eq key) shouldBe true))
-      family.nodeKeys.values.groupBy(identity).values.foreach(same => withClue("node texts: ")(same.forall(_ eq same.head) shouldBe true))
+    thePoint {
+      decoded.exists(_.nodeKeys.size > 1) shouldBe true
+      decoded.foreach { family =>
+        val listed = family.listings.toSeq
+        family.nodeKeys.keys.foreach(key => withClue(s"$key: ")(listed.exists(_ eq key) shouldBe true))
+        family.nodeKeys.values.groupBy(identity).values.foreach(same => withClue("node texts: ")(same.forall(_ eq same.head) shouldBe true))
+      }
     }
   }
 
   "a node's key as text" should "be its evidence's own key when no pin blocks it" in {
     val evidenceKey = new String("It Follows\u0000It Follows\u0000\u0000")
-    (CandidateGeneration.nodeKeyText((evidenceKey, Set.empty)) eq evidenceKey) shouldBe true
+    thePoint {
+      (CandidateGeneration.nodeKeyText((evidenceKey, Set.empty)) eq evidenceKey) shouldBe true
+    }
   }
 
   /** `listing` with a key object of its own, equal to its key: as a scrape or a store read hands it over. */
@@ -275,9 +308,11 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     restored.restore(held)
     restored.familiesResolved shouldBe 0
     val heldKey = held.map(listing => listing.key -> listing.key).toMap
-    restored.familyKeys.filterNot(key => heldKey(key) eq key).take(5).toSeq shouldBe empty
-    restored.familyOf.keys.filterNot(key => heldKey(key) eq key).take(5).toSeq shouldBe empty
-    restored.familyNodeTexts.filterNot { case (key, text) => restored.nodeTextOf(key).exists(_ eq text) }.take(5).toSeq shouldBe empty
+    thePoint {
+      restored.familyKeys.filterNot(key => heldKey(key) eq key).take(5).toSeq shouldBe empty
+      restored.familyOf.keys.filterNot(key => heldKey(key) eq key).take(5).toSeq shouldBe empty
+      restored.familyNodeTexts.filterNot { case (key, text) => restored.nodeTextOf(key).exists(_ eq text) }.take(5).toSeq shouldBe empty
+    }
   }
 
   "a model" should "name a listing re-published with other fields by its new key object, everywhere" in {
@@ -286,8 +321,10 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     model.batch(seen = corpus.listings)
     val moved  = ownKey(corpus.listings.head).copy(runtime = Some(321))
     model.batch(seen = Seq(moved))
-    model.familyKeys.filter(_ == moved.key).filterNot(_ eq moved.key).toSeq shouldBe empty
-    model.familyOf.keys.filter(_ == moved.key).filterNot(_ eq moved.key).toSeq shouldBe empty
-    model.heldAt(moved.venue).filter(_ == moved.key).filterNot(_ eq moved.key) shouldBe empty
+    thePoint {
+      model.familyKeys.filter(_ == moved.key).filterNot(_ eq moved.key).toSeq shouldBe empty
+      model.familyOf.keys.filter(_ == moved.key).filterNot(_ eq moved.key).toSeq shouldBe empty
+      model.heldAt(moved.venue).filter(_ == moved.key).filterNot(_ eq moved.key) shouldBe empty
+    }
   }
 }

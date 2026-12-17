@@ -8,6 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.staging.StagingEvent
 import services.movies.SingleCountryNormalizer
+import tools.ThePoint.thePoint
 /** A cluster's key NAMES it (docs/design/identity-cluster-identity.md, docs/design/identity-no-drift.md): a listing
  *  sorting first, a merge or a split keeps a key on the cluster overlapping it, a restart re-attaches each key by its
  *  first listing — and none of it moves a take: a cluster is decided as a whole resolve of the inputs decides it, no
@@ -67,8 +68,10 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     whole(ModelResolution.of(unmatched(first, second))) shouldBe Seq(None)
     // once RT's is attempted, decided as the whole resolve with it decides it: its past settle no input
     s.tried = true
-    s.apply(ModelResolution.of(unmatched(first, second)), version = 3).map(_.film) shouldBe
-      new Stage().apply(ModelResolution.of(unmatched(first, second)), version = 3).map(_.film)
+    thePoint {
+      s.apply(ModelResolution.of(unmatched(first, second)), version = 3).map(_.film) shouldBe
+        new Stage().apply(ModelResolution.of(unmatched(first, second)), version = 3).map(_.film)
+    }
   }
 
   "a merge" should "keep the older key, told to the staging screen, and take on none of the younger's memories" in {
@@ -81,10 +84,12 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     s.tried = false
     s.told.clear()
     val merged = s.apply(ModelResolution.of(unmatched(first, second)), version = 2).head
-    s.stage.keyOf(merged) shouldBe older
-    Seq(merged.film) shouldBe whole(ModelResolution.of(unmatched(first, second)))   // its settle is the question memory's, not a half's past
-    s.stage.waits.waitingOn(merged).settled shouldBe false
-    s.told.collect { case m: StagingEvent.Merged => (m.cluster, m.absorbed) } shouldBe Seq((older, younger))
+    thePoint {
+      s.stage.keyOf(merged) shouldBe older
+      Seq(merged.film) shouldBe whole(ModelResolution.of(unmatched(first, second)))   // its settle is the question memory's, not a half's past
+      s.stage.waits.waitingOn(merged).settled shouldBe false
+      s.told.collect { case m: StagingEvent.Merged => (m.cluster, m.absorbed) } shouldBe Seq((older, younger))
+    }
   }
 
   it should "carry no inline ask: the merged cluster, new under its key, is asked inline as a new cluster is" in {
@@ -95,7 +100,9 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     s.apply(ModelResolution.of(modelTook(first), unmatched(second)), version = 2)            // a new cluster: asked inline once
     asked should have size 1
     s.apply(ModelResolution.of(unmatched(first, second)), version = 3)                       // merged into the older key, nothing held under it
-    asked should have size 2
+    thePoint {
+      asked should have size 2
+    }
   }
 
   "a split" should "keep the key on the larger half, and ask each half inline: the larger reshaped, the other new" in {
@@ -104,10 +111,12 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     s.tried = false
     val whole = s.apply(ModelResolution.of(unmatched(first, second, third)), version = 1).head
     val Seq(small, large) = s.apply(ModelResolution.of(unmatched(first), unmatched(second, third)), version = 2)
-    s.stage.keyOf(large) shouldBe s.stage.keyOf(whole)
-    s.stage.keyOf(small) should not be s.stage.keyOf(whole)
-    // the whole cluster met on the first pass asks nothing inline; each half is a shape met for the first time
-    asked shouldBe Seq.fill(2)(Set(Question.Family(VoterFamily.RottenTomatoes, "title|Klondike")))
+    thePoint {
+      s.stage.keyOf(large) shouldBe s.stage.keyOf(whole)
+      s.stage.keyOf(small) should not be s.stage.keyOf(whole)
+      // the whole cluster met on the first pass asks nothing inline; each half is a shape met for the first time
+      asked shouldBe Seq.fill(2)(Set(Question.Family(VoterFamily.RottenTomatoes, "title|Klondike")))
+    }
   }
 
   "a restart" should "re-attach each cluster's key by its first listing, its verdict standing unread, and retire the keys of clusters gone" in {
@@ -130,7 +139,9 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     resolved = 0
     new Stage(new InMemoryAgreementVerdicts, new InMemoryAgreementKeys, metrics = applied => resolved += applied.resolves)
       .apply(ModelResolution.of(unmatched(first), unmatched(second)), version = 1)
-    (restartedResolves, resolved) shouldBe ((1, 2))   // the re-attached cluster's verdict stood unread: only the new cluster was resolved
+    thePoint {
+      (restartedResolves, resolved) shouldBe ((1, 2))   // the re-attached cluster's verdict stood unread: only the new cluster was resolved
+    }
   }
 
   it should "hand out no key retired before it, though its first apply has no cluster to key" in {
@@ -139,7 +150,9 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val s = new Stage(keys = keys)
     s.apply(ModelResolution.of(), version = 1)
     val Seq(cluster) = s.apply(ModelResolution.of(unmatched(first)), version = 2)
-    s.stage.keyOf(cluster).toLong should be >= 9L
+    thePoint {
+      s.stage.keyOf(cluster).toLong should be >= 9L
+    }
   }
 
   "a verdict stored under its cluster's first listing" should "be taken over under the cluster's key, unread, and its old document deleted" in {
@@ -152,9 +165,11 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     var read = 0
     val s       = new Stage(verdicts, counted = () => read += 1)
     val adopted = s.apply(ModelResolution.of(unmatched(second)), version = 1).head
-    adopted.film shouldBe Some(913760)
-    read shouldBe 0
-    verdicts.all().map(_.id) shouldBe Seq(s.stage.keyOf(adopted))
+    thePoint {
+      adopted.film shouldBe Some(913760)
+      read shouldBe 0
+      verdicts.all().map(_.id) shouldBe Seq(s.stage.keyOf(adopted))
+    }
   }
 
   it should "be decided again under the cluster's key where its listings moved, the old document deleted" in {
@@ -166,8 +181,10 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     var read = 0
     val s       = new Stage(verdicts, counted = () => read += 1)
     val decided = s.apply(ModelResolution.of(unmatched(second)), version = 1).head
-    decided.film shouldBe Some(913760)
-    read should be > 0
-    verdicts.all().map(v => (v.id, v.listings)) shouldBe stored.map(v => (s.stage.keyOf(decided), v.listings))
+    thePoint {
+      decided.film shouldBe Some(913760)
+      read should be > 0
+      verdicts.all().map(v => (v.id, v.listings)) shouldBe stored.map(v => (s.stage.keyOf(decided), v.listings))
+    }
   }
 }

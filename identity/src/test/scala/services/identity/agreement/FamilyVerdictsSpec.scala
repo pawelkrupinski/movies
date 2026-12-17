@@ -10,6 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 
 import scala.collection.mutable
+import tools.ThePoint.thePoint
 
 /** A family's verdict over a cluster's listings is resolved once and handed back while everything its resolve read reads
  *  alike — noting what it read exactly as a fresh resolve does — and resolved again the moment any of it, an absence
@@ -43,10 +44,12 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
   "A family's verdict" should "be handed back, read as a fresh resolve reads it, while every answer it read reads alike" in {
     val kept = verdicts
     val fresh = afresh(bare, held)
-    fresh._1.answered.flatMap(_.pick).map(_.id) shouldBe Some("tt16315948")
-    through(kept, bare, held) shouldBe fresh
-    through(kept, bare, held) shouldBe fresh
-    (kept.resolved, kept.handedBack) shouldBe ((1L, 1L))
+    thePoint {
+      fresh._1.answered.flatMap(_.pick).map(_.id) shouldBe Some("tt16315948")
+      through(kept, bare, held) shouldBe fresh
+      through(kept, bare, held) shouldBe fresh
+      (kept.resolved, kept.handedBack) shouldBe ((1L, 1L))
+    }
   }
 
   it should "be resolved again once an answer it read is filed — an answer filed where none was too" in {
@@ -54,8 +57,10 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     val filing = new Filing(new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, unanswered = true))
     through(kept, bare, filing)._1 shouldBe Answer.Unknown
     filing.now = held
-    through(kept, bare, filing) shouldBe afresh(bare, held)
-    (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
+    thePoint {
+      through(kept, bare, filing) shouldBe afresh(bare, held)
+      (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
+    }
   }
 
   it should "note its gaps again as a fresh resolve would: a stale answer read is asked again" in {
@@ -64,17 +69,21 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     through(kept, bare, filing)._2 shouldBe empty
     filing.now = new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt16315948" -> SourceRecord(klondike, Map("imdb" -> "tt16315948"))), stale = true)
     val again = through(kept, bare, filing)
-    again shouldBe afresh(bare, filing.now)
-    again._2 should not be empty
-    kept.handedBack shouldBe 1L
+    thePoint {
+      again shouldBe afresh(bare, filing.now)
+      again._2 should not be empty
+      kept.handedBack shouldBe 1L
+    }
   }
 
   it should "be resolved again over listings that moved, though their keys did not" in {
     val kept  = verdicts
     through(kept, bare, held)
     val moved = bare.map(_.copy(year = Some(1932)))
-    through(kept, moved, held) shouldBe afresh(moved, held)
-    (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
+    thePoint {
+      through(kept, moved, held) shouldBe afresh(moved, held)
+      (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
+    }
   }
 
   // The input gate reads many listings' questions, each a verdict resolve: the replay reads them side by side
@@ -82,16 +91,20 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
   it should "resolve verdicts over other listings at once, each as a fresh resolve reads it" in {
     val kept  = verdicts
     val other = Seq(listing(KinoMuza, "Nosferatu", year = Some(1922)))
-    atOnce(kept, Seq(bare, other)) shouldBe Seq(afresh(bare, held), afresh(other, held))
-    kept.resolved shouldBe 2L
+    thePoint {
+      atOnce(kept, Seq(bare, other)) shouldBe Seq(afresh(bare, held), afresh(other, held))
+      kept.resolved shouldBe 2L
+    }
   }
 
   it should "check kept verdicts over other listings at once, each handed back as a fresh resolve reads it" in {
     val kept  = verdicts
     val other = Seq(listing(KinoMuza, "Nosferatu", year = Some(1922)))
     Seq(bare, other).foreach(through(kept, _, held))
-    atOnce(kept, Seq(bare, other)) shouldBe Seq(afresh(bare, held), afresh(other, held))
-    (kept.resolved, kept.handedBack) shouldBe ((2L, 2L))
+    thePoint {
+      atOnce(kept, Seq(bare, other)) shouldBe Seq(afresh(bare, held), afresh(other, held))
+      (kept.resolved, kept.handedBack) shouldBe ((2L, 2L))
+    }
   }
 
   /** `kept`'s verdicts over each of `clusters`, each on a thread of its own whose first answer read -- a resolve's or a
@@ -111,8 +124,10 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     val kept = verdicts
     through(kept, bare, held)
     (0 to FamilyVerdicts.KeptApplies).foreach(_ => kept.applied())
-    through(kept, bare, held) shouldBe afresh(bare, held)
-    (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
+    thePoint {
+      through(kept, bare, held) shouldBe afresh(bare, held)
+      (kept.resolved, kept.handedBack) shouldBe ((2L, 0L))
+    }
   }
 
   "A family's resolve" should "be decided over the answers it holds, each of its candidate rounds read whole, each answer once" in {
@@ -123,10 +138,12 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
       try identification.decided(bare, new FamilyResolveKeys.Held(held.family, now))
       catch { case unheld: HeldAnswers.Unheld => rounds += unheld.keys; throw unheld }
     }
-    verdict shouldBe identification.verdict(bare, FamilyResolveKeys.Source(held, NoFilmLookups))
-    verdict.answered.flatMap(_.pick).map(_.id) shouldBe Some("tt16315948")
-    rounds.map(_.map(_.getClass.getSimpleName).distinct).toSeq shouldBe Seq(Seq("HasPage"), Seq("Titled"), Seq("Record"))
-    read.toSeq shouldBe rounds.flatten.toSeq
-    holding.keySet shouldBe read.toSet
+    thePoint {
+      verdict shouldBe identification.verdict(bare, FamilyResolveKeys.Source(held, NoFilmLookups))
+      verdict.answered.flatMap(_.pick).map(_.id) shouldBe Some("tt16315948")
+      rounds.map(_.map(_.getClass.getSimpleName).distinct).toSeq shouldBe Seq(Seq("HasPage"), Seq("Titled"), Seq("Record"))
+      read.toSeq shouldBe rounds.flatten.toSeq
+      holding.keySet shouldBe read.toSet
+    }
   }
 }

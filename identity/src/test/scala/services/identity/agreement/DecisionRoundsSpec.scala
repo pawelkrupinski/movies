@@ -8,6 +8,7 @@ import org.scalatest.matchers.should.Matchers
 
 import services.identity.agreement.StageWaits.ClusterWait
 import services.identity.vocabulary.{Answer, Dependency, Question, VoterFamily}
+import tools.ThePoint.thePoint
 
 /** The agreement decisions that change the stage's state -- a cluster's verdict ([[ClusterVerdicts.decided]]) and a
  *  model take's correction ([[CorrectionRounds.decided]]) -- decided in rounds over what they read: each read once
@@ -34,8 +35,10 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val found = StoredVerdict("7", 42L, Map.empty, None, rules = "rules-then")
     val (outcome, read) = rounds[VerdictKey[?], ClusterVerdicts.Outcome] { case ReceiptKeys.Unreached => Set(gap) }(
       ClusterVerdicts.decided(_, cluster(Some(found), backfillLeft = false), weighing))
-    outcome shouldBe ClusterVerdicts.Outcome(Some(found), ClusterVerdicts.Changes(asked = Set(gap), backfill = true))
-    read shouldBe Seq(ReceiptKeys.Unreached)
+    thePoint {
+      outcome shouldBe ClusterVerdicts.Outcome(Some(found), ClusterVerdicts.Changes(asked = Set(gap), backfill = true))
+      read shouldBe Seq(ReceiptKeys.Unreached)
+    }
   }
 
   "A cluster met in a new shape" should "have its families asked inline once, over every round its decision takes, their verdicts read again after it, and wait on what is left" in {
@@ -47,10 +50,12 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       case HeldAnswers.AfterRound(ResolveKeys.Verdict(VoterFamily.Filmweb), 1) => unknown   // asked, not answered
       case HeldAnswers.AfterRound(HeldAnswers.AllTried(gaps), 1) if gaps == Set(gap) => false   // the memory's say, read after the ask
     }(ClusterVerdicts.decided(_, cluster(), weighing))
-    read shouldBe Seq(ResolveKeys.Verdict(VoterFamily.Filmweb), ResolveKeys.NewShape, InlineAsker.Asked(0, Set(gap)),
-      HeldAnswers.AfterRound(ResolveKeys.Verdict(VoterFamily.Filmweb), 1), HeldAnswers.AfterRound(HeldAnswers.AllTried(Set(gap)), 1))
-    outcome shouldBe ClusterVerdicts.Outcome(None, ClusterVerdicts.Changes(asked = Set(gap), resolves = 1,
-      waiting = Some(Some(ClusterWait(42L, Set(gap))))))
+    thePoint {
+      read shouldBe Seq(ResolveKeys.Verdict(VoterFamily.Filmweb), ResolveKeys.NewShape, InlineAsker.Asked(0, Set(gap)),
+        HeldAnswers.AfterRound(ResolveKeys.Verdict(VoterFamily.Filmweb), 1), HeldAnswers.AfterRound(HeldAnswers.AllTried(Set(gap)), 1))
+      outcome shouldBe ClusterVerdicts.Outcome(None, ClusterVerdicts.Changes(asked = Set(gap), resolves = 1,
+        waiting = Some(Some(ClusterWait(42L, Set(gap))))))
+    }
   }
 
   private def take(found: Option[StoredVerdict], freshLeft: Boolean) =
@@ -62,8 +67,10 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
   "A model take's correction" should "stand as last decided once the budget of fresh reads is spent, reading nothing" in {
     val (outcome, read) = rounds[CorrectionKey[?], CorrectionRounds.Outcome](PartialFunction.empty)(
       CorrectionRounds.decided(_, take(Some(found), freshLeft = false), _ => fail("not read afresh")))
-    outcome shouldBe CorrectionRounds.Outcome(Some(standing), spendsFresh = true)
-    read shouldBe empty
+    thePoint {
+      outcome shouldBe CorrectionRounds.Outcome(Some(standing), spendsFresh = true)
+      read shouldBe empty
+    }
   }
 
   it should "be read afresh while the budget lasts, the correction to store returned, the budget spent by its orchestrator" in {
@@ -71,8 +78,10 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val first: CorrectionKeys.Read = Noted((afresh, None))
     val (outcome, read) = rounds[CorrectionKey[?], CorrectionRounds.Outcome](PartialFunction.empty)(
       CorrectionRounds.decided(_, take(Some(found), freshLeft = true), _ => first))
-    read shouldBe empty
-    outcome shouldBe CorrectionRounds.Outcome(Some(afresh), spendsFresh = true, afresh = Some(CorrectionFiling(afresh, Map.empty, None)))
+    thePoint {
+      read shouldBe empty
+      outcome shouldBe CorrectionRounds.Outcome(Some(afresh), spendsFresh = true, afresh = Some(CorrectionFiling(afresh, Map.empty, None)))
+    }
   }
 
   it should "stand as stored, waiting, while its wait's gaps are untried: the gaps one key, read in one round" in {
@@ -83,9 +92,11 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       case HeldAnswers.AllTried(`gaps`) => false
       case CorrectionKeys.Clean         => true
     }(CorrectionRounds.decided(_, take(Some(found), freshLeft = true).copy(waiting = Some(ClusterWait(42L, gaps))), _ => fail("not read afresh")))
-    outcome shouldBe CorrectionRounds.Outcome(Some(waiting))
-    // a key for the set, not one a question: every quiet tick asks it of each waiting take
-    read shouldBe Seq(HeldAnswers.AllTried(gaps), CorrectionKeys.Clean)
+    thePoint {
+      outcome shouldBe CorrectionRounds.Outcome(Some(waiting))
+      // a key for the set, not one a question: every quiet tick asks it of each waiting take
+      read shouldBe Seq(HeldAnswers.AllTried(gaps), CorrectionKeys.Clean)
+    }
   }
 
   // DE mirror 2026-12-03 (AgreementSearchFilingCost): a quiet tick allocated 26 MB before the productions were read in
@@ -117,8 +128,10 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
 
   "A cluster's house productions" should "be read first: the venues' pages, every family's searches, then the records they name" in {
     val (found, rounds) = productions()
-    found.answered.getOrElse(Nil).map(_.title).distinct.sorted shouldBe queries.sorted
-    rounds shouldBe 3
+    thePoint {
+      found.answered.getOrElse(Nil).map(_.title).distinct.sorted shouldBe queries.sorted
+      rounds shouldBe 3
+    }
   }
 
   // DE mirror 2026-12-04: each hit's title parsed for a house's banner once a search finding it, +2 MB a quiet tick
@@ -127,8 +140,10 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val found  = AgreementCandidates.productionsIn(queries, families,
       [A] => (keys: Seq[FamilyKeys.FamilyKey[A]]) => keys.map(key => key.readFrom(produced(key.family))), mutable.Set.empty, None,
       title => { parsed += title; Broadcast.billsAProduction(title) })
-    found.films.map(_.title).distinct.sorted shouldBe queries.sorted
-    parsed.sorted shouldBe queries.sorted
+    thePoint {
+      found.films.map(_.title).distinct.sorted shouldBe queries.sorted
+      parsed.sorted shouldBe queries.sorted
+    }
   }
 
   // stage 4b's fold of the inline ask into the correction's own rounds: before, the ask read the whole correction again
@@ -155,7 +170,9 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     read shouldBe Seq(record, verdict, HeldAnswers.Tried(gap), CorrectionKeys.NewShape, InlineAsker.Asked(0, Set(gap)),
       HeldAnswers.AfterRound(verdict, 1), HeldAnswers.AfterRound(HeldAnswers.Tried(gap), 1))
     val waiting = StoredCorrection(None, None, waiting = true)
-    outcome shouldBe CorrectionRounds.Outcome(Some(waiting), afresh = Some(CorrectionFiling(waiting, Map.empty, Some(ClusterWait(42L, Set(gap))))))
+    thePoint {
+      outcome shouldBe CorrectionRounds.Outcome(Some(waiting), afresh = Some(CorrectionFiling(waiting, Map.empty, Some(ClusterWait(42L, Set(gap))))))
+    }
   }
 
   // stage 4b: a take's venue poster distances read the cluster's candidates and their TMDB records as keys of the posters'
@@ -179,10 +196,12 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       case CorrectionKeySource.Candidates(`cluster`)  => ClusterCandidates.CandidateFilms(42L, Seq(TmdbId(1001), TmdbId(1002)), None, Map.empty)
       case HeldLookups.Record(Dependency.Via.Tmdb, _) => Answer.Known(None)
     }(held => PosterReading.distancesOver(held, AgreementEvidence.Tmdb.Present, Seq(listing), also = None)(held(CorrectionKeySource.Candidates(cluster)).films))
-    read shouldBe posterKeys(venue, PosterKeys.Venue(url)) ++ Seq(CorrectionKeySource.Candidates(cluster)) ++ records ++
-      posterKeys(film(TmdbId(1001)), PosterKeys.Film(TmdbId(1001))) ++ posterKeys(film(TmdbId(1002)), PosterKeys.Film(TmdbId(1002)))
-    asked shouldBe empty
-    distances shouldBe Answer.Known(Seq(Map(TmdbId(1001) -> Some(0), TmdbId(1002) -> Some(shown.distance(far)))))
+    thePoint {
+      read shouldBe posterKeys(venue, PosterKeys.Venue(url)) ++ Seq(CorrectionKeySource.Candidates(cluster)) ++ records ++
+        posterKeys(film(TmdbId(1001)), PosterKeys.Film(TmdbId(1001))) ++ posterKeys(film(TmdbId(1002)), PosterKeys.Film(TmdbId(1002)))
+      asked shouldBe empty
+      distances shouldBe Answer.Known(Seq(Map(TmdbId(1001) -> Some(0), TmdbId(1002) -> Some(shown.distance(far)))))
+    }
   }
 
   // stage 4b step 10: a take is decided in rounds over its keys -- TMDB's find of the fill's (or the agreed film's) IMDb
@@ -198,14 +217,18 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       val finding = mutable.Set.empty[Question]
       (AgreementEvidence.filmNamed(held)(None, Some(ImdbId("tt0062982")), finding), finding.toSet)
     }
-    read shouldBe Seq(HeldAnswers.Found(ImdbId("tt0062982")), HeldAnswers.Attempted(find))
-    (film, finding) shouldBe ((Answer.Failed, Set(find)))   // attempted and not answered: decided on as naming none
+    thePoint {
+      read shouldBe Seq(HeldAnswers.Found(ImdbId("tt0062982")), HeldAnswers.Attempted(find))
+      (film, finding) shouldBe ((Answer.Failed, Set(find)))   // attempted and not answered: decided on as naming none
+    }
   }
 
   it should "read nothing where its record names its TMDB id" in {
     val (film, read) = rounds[HeldAnswers.Key[?], Answer[Option[TmdbId]]](PartialFunction.empty)(
       AgreementEvidence.filmNamed(_)(Some(TmdbId(1002)), Some(ImdbId("tt0062982")), mutable.Set.empty))
-    (film, read) shouldBe ((Answer.Known(Some(1002)), Nil))
+    thePoint {
+      (film, read) shouldBe ((Answer.Known(Some(1002)), Nil))
+    }
   }
 
   "A take's poster vote" should "name the film it takes by TMDB's record as a key of its take's rounds" in {
@@ -216,8 +239,10 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val (voted, read) = rounds[HeldAnswers.Key[?], Option[services.identity.measures.ResolverDecision]] {
       case `record` => Answer.Known(Some(lalka))
     }(new PosterVoteTake(AgreementEvidence.Tmdb.Present).voted(decision, distances, _))
-    read shouldBe Seq(record)
-    voted.map(v => (v.film, v.explanation.last)) shouldBe
-      Some((Some(1001), "the venue's poster matches 'Lalka' (2026) (2 bits), no other candidate's within " + services.identity.measures.PosterEvidence.VoteBits))
+    thePoint {
+      read shouldBe Seq(record)
+      voted.map(v => (v.film, v.explanation.last)) shouldBe
+        Some((Some(1001), "the venue's poster matches 'Lalka' (2026) (2 bits), no other candidate's within " + services.identity.measures.PosterEvidence.VoteBits))
+    }
   }
 }

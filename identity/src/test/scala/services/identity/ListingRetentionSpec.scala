@@ -6,6 +6,7 @@ import services.titles.TitleNormalizer
 
 import scala.util.Random
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
 
 /**
  * [[ListingRetention]] keeps a listing that left while a present listing of the country bills its title, read by its
@@ -31,7 +32,9 @@ class ListingRetentionSpec extends AnyFlatSpec with Matchers {
   }
 
   "a listing that leaves" should "be kept while another venue bills its title: Koeln's \"BLACK WATER (2025)\" beside Giessen's \"Black Water (GLOBALE)\"" in {
-    kept("BLACK WATER (2025)", "Black Water (GLOBALE)") shouldBe true
+    thePoint {
+      kept("BLACK WATER (2025)", "Black Water (GLOBALE)") shouldBe true
+    }
   }
 
   it should "be kept, on every seed, whatever case, year or edition tag either venue bills the title in" in {
@@ -42,14 +45,18 @@ class ListingRetentionSpec extends AnyFlatSpec with Matchers {
       val (g, p)  = (Decorations(random.nextInt(Decorations.size))(title), Decorations(random.nextInt(Decorations.size))(title))
       Option.unless(kept(g, p))(s"seed $seed: '$g' gone beside '$p'")
     }
-    missed shouldBe empty
+    thePoint {
+      missed shouldBe empty
+    }
   }
 
   it should "be kept while a strand bills its title as a piece: Keighley's \"The Ladykillers (1955)\" beside " +
     "Nerve Centre's \"The Ladykillers | Cinematic Breakfast\" (drift slice nerve-centre-londonderry-the-ladykillers)" in {
     val uk   = TitleNormalizer.forCountry(models.Country.UnitedKingdom)
-    ListingRetention.retained(Seq(listing(0, "The Ladykillers (1955)", uk)),
-      Seq(listing(1, "The Ladykillers | Cinematic Breakfast", uk)), uk).map(_.key) shouldBe Seq(base(0).key)
+    thePoint {
+      ListingRetention.retained(Seq(listing(0, "The Ladykillers (1955)", uk)),
+        Seq(listing(1, "The Ladykillers | Cinematic Breakfast", uk)), uk).map(_.key) shouldBe Seq(base(0).key)
+    }
   }
 
   // Prod DE, 2026-11-06: 947 kept listings beside their own live twin. SecondFeedFacts lends a bare Cineamo billing
@@ -67,69 +74,91 @@ class ListingRetentionSpec extends AnyFlatSpec with Matchers {
     val lent  = at(1, "BTS WORLD TOUR 'ARIRANG' IN JAKARTA: LIVE VIEWING", Some(2026), Some("https://www.kinoheld.de/film/x"))
     val upper = at(0, "2M² - Wo ist dein Platz für die Ewigkeit?", None, None)
     val lower = at(1, "2m² - Wo ist dein Platz für die Ewigkeit?", Some(2026), None)
-    ListingRetention.retained(Seq(bare), Seq(lent), normalizer) shouldBe empty
-    ListingRetention.retained(Seq(lent), Seq(bare), normalizer) shouldBe empty
-    ListingRetention.retained(Seq(upper), Seq(lower), normalizer) shouldBe empty
+    thePoint {
+      ListingRetention.retained(Seq(bare), Seq(lent), normalizer) shouldBe empty
+      ListingRetention.retained(Seq(lent), Seq(bare), normalizer) shouldBe empty
+      ListingRetention.retained(Seq(upper), Seq(lower), normalizer) shouldBe empty
+    }
   }
 
   it should "still be kept beside another film its venue bills under the same title and another year " +
     "(Cinema-Arthouse's \"Sinn und Sinnlichkeit\": Ang Lee 1995 and Georgia Oakley 2026)" in {
     val lee    = at(0, "Sinn und Sinnlichkeit", Some(1995), None)
     val oakley = at(1, "Sinn und Sinnlichkeit", Some(2026), None)
-    ListingRetention.retained(Seq(lee), Seq(oakley), normalizer).map(_.key) shouldBe Seq(lee.key)
+    thePoint {
+      ListingRetention.retained(Seq(lee), Seq(oakley), normalizer).map(_.key) shouldBe Seq(lee.key)
+    }
   }
 
   it should "still be kept beside its venue's billing of the title crediting none of its directors" in {
     val lee    = at(0, "Sinn und Sinnlichkeit", None, Some("https://www.kinoheld.de/film/sinn")).copy(directors = Seq("Ang Lee"))
     val oakley = at(1, "Sinn und Sinnlichkeit", None, None).copy(directors = Seq("Georgia Oakley"))
-    ListingRetention.retained(Seq(lee), Seq(oakley), normalizer).map(_.key) shouldBe Seq(lee.key)
+    thePoint {
+      ListingRetention.retained(Seq(lee), Seq(oakley), normalizer).map(_.key) shouldBe Seq(lee.key)
+    }
   }
 
   it should "still be kept beside another page of its venue's under the same title (Fontane Klub's two \"Lars Redlich\" pages)" in {
     val one = at(0, "Lars Redlich – Unaufhaltsam unterhaltsam!", None, Some("https://www.kinoheld.de/film/69b4b647e37534036bbb87a4"))
     val two = at(1, "Lars Redlich – Unaufhaltsam unterhaltsam!", None, Some("https://www.kinoheld.de/film/69b4b647e37534036bbb87a5"))
-    ListingRetention.retained(Seq(one), Seq(two), normalizer).map(_.key) shouldBe Seq(one.key)
+    thePoint {
+      ListingRetention.retained(Seq(one), Seq(two), normalizer).map(_.key) shouldBe Seq(one.key)
+    }
   }
 
   it should "still be kept beside another venue billing it under the same title" in {
     val gone  = at(0, "Black Water", None, None)
     val other = at(1, "Black Water", Some(2026), None, venue = base(1).cinema)
     assume(base(0).cinema != base(1).cinema)
-    ListingRetention.retained(Seq(gone), Seq(other), normalizer).map(_.key) shouldBe Seq(gone.key)
+    thePoint {
+      ListingRetention.retained(Seq(gone), Seq(other), normalizer).map(_.key) shouldBe Seq(gone.key)
+    }
   }
 
   it should "go when no present listing bills its title" in {
-    kept("BLACK WATER (2025)", "White Water (GLOBALE)") shouldBe false
+    thePoint {
+      kept("BLACK WATER (2025)", "White Water (GLOBALE)") shouldBe false
+    }
   }
 
   "a listing that left" should "be kept again the moment a present listing bills its title, and not once none does: " +
     "read from the inputs, never from what was kept before" in {
     val departed = Seq(listing(0, "BLACK WATER (2025)"))
-    ListingRetention.retained(departed, Seq(listing(1, "White Water")), normalizer) shouldBe empty
-    ListingRetention.retained(departed, Seq(listing(1, "Black Water (GLOBALE)")), normalizer).map(_.key) shouldBe Seq(base(0).key)
-    ListingRetention.retained(departed, Seq(listing(1, "White Water")), normalizer) shouldBe empty
+    thePoint {
+      ListingRetention.retained(departed, Seq(listing(1, "White Water")), normalizer) shouldBe empty
+      ListingRetention.retained(departed, Seq(listing(1, "Black Water (GLOBALE)")), normalizer).map(_.key) shouldBe Seq(base(0).key)
+      ListingRetention.retained(departed, Seq(listing(1, "White Water")), normalizer) shouldBe empty
+    }
   }
 
   it should "be marked kept: an input fact the resolve reads" in {
-    ListingRetention.retained(Seq(listing(0, "Black Water")), Seq(listing(1, "Black Water")), normalizer).map(_.kept) shouldBe Seq(true)
+    thePoint {
+      ListingRetention.retained(Seq(listing(0, "Black Water")), Seq(listing(1, "Black Water")), normalizer).map(_.kept) shouldBe Seq(true)
+    }
   }
 
   it should "be neither kept nor dropped once it is billed again: its current data wins" in {
-    ListingRetention.retained(Seq(listing(0, "Black Water")), Seq(listing(0, "Black Water"), listing(1, "Black Water")), normalizer) shouldBe empty
+    thePoint {
+      ListingRetention.retained(Seq(listing(0, "Black Water")), Seq(listing(0, "Black Water"), listing(1, "Black Water")), normalizer) shouldBe empty
+    }
   }
 
   it should "be an input no longer past the retention window, whatever is billed: the store's bound is the departure's age alone" in {
     val left    = ListingRetention.Departed(listing(0, "Black Water"), at = 1000L)
     val present = Seq(listing(1, "Black Water"))
     def keptAt(now: Long) = ListingRetention.retainedAt(Seq(left), present, now, normalizer, TitleRelation.of(_, normalizer)).map(_.key)
-    keptAt(1000L + ListingRetention.DefaultMaxAge.toMillis) shouldBe Seq(base(0).key)
-    keptAt(1001L + ListingRetention.DefaultMaxAge.toMillis) shouldBe empty
+    thePoint {
+      keptAt(1000L + ListingRetention.DefaultMaxAge.toMillis) shouldBe Seq(base(0).key)
+      keptAt(1001L + ListingRetention.DefaultMaxAge.toMillis) shouldBe empty
+    }
   }
 
   "a kept listing" should "be the departed listing whole, marked kept" in {
     val gone = listing(0, "Black Water")
-    gone.kept shouldBe false
-    gone.asKept shouldBe gone.copy(kept = true)
-    ListingRetention.kept(gone).kept shouldBe true
+    thePoint {
+      gone.kept shouldBe false
+      gone.asKept shouldBe gone.copy(kept = true)
+      ListingRetention.kept(gone).kept shouldBe true
+    }
   }
 }

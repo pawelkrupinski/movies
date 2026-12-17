@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, ObservationReads, Question}
 import tools.SpecTimeouts
+import tools.ThePoint.thePoint
 
 /** Which questions a change wakes (the owner, 2026-12-05: "never allow a relevant fact arriving to be missed - for it not
  *  to kick off reevaluation"): every question that read the key, unless the read it holds observed the change -- its
@@ -22,9 +23,11 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val reads = new ObservationReads
     asked(reads, earlier)()
     val change = filedBy(reads, filer, reads.position())
-    asked(reads, filer)() // the round's read-back, after its own filing
-    asked(reads, later)()
-    reads.changedBy(Map("k" -> change)).queries shouldBe Set(earlier)
+    thePoint {
+      asked(reads, filer)() // the round's read-back, after its own filing
+      asked(reads, later)()
+      reads.changedBy(Map("k" -> change)).queries shouldBe Set(earlier)
+    }
   }
 
   // (b) The round's live ask files, then its batched read-back reads the key at a later position: the read-back
@@ -34,7 +37,9 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val round  = reads.position()
     val change = filedBy(reads, filer, round)
     reads.reading(Question.Candidate(filer), reads.position())("k") // the read-back
-    reads.changedBy(Map("k" -> change)).queries shouldBe empty
+    thePoint {
+      reads.changedBy(Map("k" -> change)).queries shouldBe empty
+    }
   }
 
   // (a) A slow live ask (a retry, a long response) files after the round's read-back read the key: that read did not
@@ -45,15 +50,17 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val round    = reads.position()
     val started, answered = new java.util.concurrent.CountDownLatch(1)
     val thread = java.util.concurrent.Executors.newSingleThreadExecutor()
-    try {
+    tools.SpecPool.shuttingDown(thread) {
       def lateFiling[C](file: => C) =
         thread.submit((() => { reads.reading(question, round); started.countDown(); answered.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true; file }): java.util.concurrent.Callable[C])
       val late = lateFiling(reads.changed())
       started.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       reads.reading(question, reads.position())("k") // the read-back, before the slow ask files
       answered.countDown()
-      reads.changedBy(Map("k" -> late.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))).queries shouldBe Set(filer)
-    } finally thread.shutdownNow()
+      thePoint {
+        reads.changedBy(Map("k" -> late.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))).queries shouldBe Set(filer)
+      }
+    }
   }
 
   // Origin excuses no one: a question that filed a key and has not read it since read it before its own filing.
@@ -61,7 +68,9 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val reads = new ObservationReads
     reads.reading(Question.Candidate(filer))("k")
     val change = reads.changed()
-    reads.changedBy(Map("k" -> change)).queries shouldBe Set(filer)
+    thePoint {
+      reads.changedBy(Map("k" -> change)).queries shouldBe Set(filer)
+    }
   }
 
   // (e) A change filed by another round's question, or by none (a venue page read, a sweep's re-fetch): every question
@@ -73,8 +82,10 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val other = filedBy(reads, filer, reads.position())
     reads.changedBy(Map("k" -> other)).queries shouldBe Set(earlier, later)
     val none  = reads.changed()
-    reads.changedBy(Map("k" -> none)).queries shouldBe Set(earlier, later)
-    reads.changedBy(Seq("k")).queries shouldBe Set(earlier, later)
+    thePoint {
+      reads.changedBy(Map("k" -> none)).queries shouldBe Set(earlier, later)
+      reads.changedBy(Seq("k")).queries shouldBe Set(earlier, later)
+    }
   }
 
   // (c) The model holds a question's answer in more than one place: the corpus keeps the record it read through an
@@ -85,10 +96,12 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
   "a change a question's read-back observed" should "still wake it while the model holds it open" in {
     val reads = new ObservationReads
     val change = filedBy(reads, filer, reads.position())
-    asked(reads, filer)() // read back after the filing
-    asked(reads, later)()
-    reads.changedBy(Map("k" -> change), holdsOpen = Set(Question.Candidate(filer), Question.Candidate(later))).queries shouldBe Set(filer, later)
-    reads.changedBy(Map("k" -> change)).queries shouldBe empty
+    thePoint {
+      asked(reads, filer)() // read back after the filing
+      asked(reads, later)()
+      reads.changedBy(Map("k" -> change), holdsOpen = Set(Question.Candidate(filer), Question.Candidate(later))).queries shouldBe Set(filer, later)
+      reads.changedBy(Map("k" -> change)).queries shouldBe empty
+    }
   }
 
   // Equality is the boundary: a read that began AT the change's position observed it; one position earlier did not.
@@ -96,8 +109,10 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val reads = new ObservationReads
     val from  = reads.position()
     reads.reading(Question.Candidate(earlier), from)("k")
-    reads.changedBy(Map("k" -> from)).queries shouldBe empty
-    reads.changedBy(Map("k" -> (from + 1))).queries shouldBe Set(earlier)
+    thePoint {
+      reads.changedBy(Map("k" -> from)).queries shouldBe empty
+      reads.changedBy(Map("k" -> (from + 1))).queries shouldBe Set(earlier)
+    }
   }
 
   // A different asker in flight at once: a question reading while another's reading is open files under its own name,
@@ -111,7 +126,9 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val change = reads.changed()
     reads.changedBy(Map("k" -> change)).queries shouldBe Set(earlier, filer)
     reads.reading(Question.Candidate(filer), reads.position())("k") // the inner one reads it back
-    reads.changedBy(Map("k" -> change)).queries shouldBe Set(earlier)
+    thePoint {
+      reads.changedBy(Map("k" -> change)).queries shouldBe Set(earlier)
+    }
   }
 
   "a key every question reads" should "be held as one string, whichever copy of it each read named" in {
@@ -123,7 +140,9 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     reads.forget(Question.Candidate(earlier))
     reads.changedBy(Seq("tmdb_films:603")).queries shouldBe Set(filer, later)
     Seq(filer, later).foreach(query => reads.forget(Question.Candidate(query)))
-    reads.keys shouldBe 0
+    thePoint {
+      reads.keys shouldBe 0
+    }
   }
 
   "a question reading a key it already read" should "file nothing, allocating nothing" in {
@@ -134,8 +153,10 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val reading = reads.reading(Question.Candidate(CandidateQuery.Title("lalka")))
     reading("tmdb_films:603")
     val bytes = tools.costs.AllocationMeter.median(warmups = 3, runs = 5)((1 to 10000).foreach(_ => reading("tmdb_films:603")))
-    bytes should be < 10000L
-    reads.keys shouldBe 1
+    thePoint {
+      bytes should be < 10000L
+      reads.keys shouldBe 1
+    }
   }
 
   "questions asked side by side" should "each be filed under every key it read, and each forgotten whole, with no monitor around them" in {
@@ -149,15 +170,17 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
       val done  = questions.map(query => threads.submit((() => { start.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); each(query) }): java.util.concurrent.Callable[Unit]))
       done.foreach(_.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
     }
-    try {
-      together { query => val asked = reads.reading(Question.Candidate(query)); keys.foreach(asked) }
-      keys.foreach(key => reads.changedBy(Seq(key)).queries shouldBe questions.toSet)
-      reads.keys shouldBe keys.size
-      reads.keyObjects shouldBe keys.size
-      together(query => reads.forget(Question.Candidate(query)))
-      reads.keys shouldBe 0
-      questions.foreach(query => reads.tracks(Question.Candidate(query)) shouldBe false)
-    } finally threads.shutdownNow()
+    thePoint {
+      tools.SpecPool.shuttingDown(threads) {
+        together { query => val asked = reads.reading(Question.Candidate(query)); keys.foreach(asked) }
+        keys.foreach(key => reads.changedBy(Seq(key)).queries shouldBe questions.toSet)
+        reads.keys shouldBe keys.size
+        reads.keyObjects shouldBe keys.size
+        together(query => reads.forget(Question.Candidate(query)))
+        reads.keys shouldBe 0
+        questions.foreach(query => reads.tracks(Question.Candidate(query)) shouldBe false)
+      }
+    }
   }
 
   // `filed` made a question's entry with putIfAbsent and read it back with get: a `forget` (the question asked anew on
@@ -175,7 +198,9 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     reads.tracks(question) shouldBe true
     reads.changedBy(Seq("k")).queries shouldBe Set(earlier)
     reads.forget(question)
-    reads.keys shouldBe 0
+    thePoint {
+      reads.keys shouldBe 0
+    }
   }
 
   /** A question index running `race` once, right after its first entry-making call returns: the other thread's forget. */

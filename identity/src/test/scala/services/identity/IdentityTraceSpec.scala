@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 import scala.collection.mutable
 import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
+import tools.ThePoint.thePoint
 
 /** The identity trace: which rules decided each listing — recorded on the decision, filed per listing by the
  *  incremental model, and never kept in its memory. */
@@ -31,19 +32,23 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val decision = r.decisionOf(credited.key)
     decision.film shouldBe Some(1018)
     val rules = decision.trace.rulesOf(credited.key)
-    rules.filter(_.value.startsWith("accept:")) should not be empty
-    // joined to it by the strongest link the pair has: here both took the film alone
-    decision.trace.rulesOf(bare.key) should contain ("join:same-film")
+    thePoint {
+      rules.filter(_.value.startsWith("accept:")) should not be empty
+      // joined to it by the strongest link the pair has: here both took the film alone
+      decision.trace.rulesOf(bare.key) should contain ("join:same-film")
+    }
   }
 
   it should "name the member whose own evidence vetoed the cluster's film" in {
     val wrongDirector = listing(Multikino, "Mulholland Drive", Some(1961), Some("Lee Tamahori"), Some(62))
     val r = IdentityResolver.resolve(Seq(wrongDirector), new FilmTable(lynch.take(1), normalizer), normalizer, ResolveInputs.Unpinned)
     val decision = r.decisionOf(wrongDirector.key)
-    withClue(decision.render) {
-      decision.basis shouldBe ResolverDecision.Basis.Vetoed
-      decision.trace.vetoed.flatMap(_.by) shouldBe defined
-      decision.trace.rulesOf(wrongDirector.key).exists(_.value.startsWith("veto:")) shouldBe true
+    thePoint {
+      withClue(decision.render) {
+        decision.basis shouldBe ResolverDecision.Basis.Vetoed
+        decision.trace.vetoed.flatMap(_.by) shouldBe defined
+        decision.trace.rulesOf(wrongDirector.key).exists(_.value.startsWith("veto:")) shouldBe true
+      }
     }
   }
 
@@ -55,8 +60,10 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     def by(listings: Seq[Listing]) =
       IdentityResolver.resolve(listings, new FilmTable(lynch.take(1), normalizer), normalizer, ResolveInputs.Unpinned)
         .decisionOf(wrongDirector.key).trace.vetoed.flatMap(_.by)
-    by(Seq(wrongDirector)) shouldBe defined
-    by(Seq(wrongDirector, again)) shouldBe by(Seq(wrongDirector))
+    thePoint {
+      by(Seq(wrongDirector)) shouldBe defined
+      by(Seq(wrongDirector, again)) shouldBe by(Seq(wrongDirector))
+    }
   }
 
   it should "say, for a listing no rule took, which condition stopped each rule" in {
@@ -92,7 +99,9 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     // a listing a rule took names no refusal
     val credited2 = listing(Rialto, "Tatarak", Some(2009), Some("Andrzej Wajda"), Some(85))
     val taken = IdentityResolver.resolve(Seq(credited2), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    taken.decisionOf(credited2.key).trace.rulesOf(credited2.key).filter(_.value.startsWith("refused:")) shouldBe empty
+    thePoint {
+      taken.decisionOf(credited2.key).trace.rulesOf(credited2.key).filter(_.value.startsWith("refused:")) shouldBe empty
+    }
   }
 
   "a listing left with no film" should "say whether its searches found nothing, or every candidate was vetoed" in {
@@ -107,9 +116,11 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     withClue(vetoed.render)(vetoed.trace.nodes(wrongDirector.key).blocker.getOrElse("") should startWith ("veto:"))
     // and a listing a rule took names no blocker, only the runner-up it beat
     val (wajdas, taken) = wajdasTatarak()
-    taken.film shouldBe Some(1)
-    taken.trace.nodes(wajdas.key).blocker shouldBe None
-    taken.trace.nodes(wajdas.key).candidates.map(_.takeWhile(_ != ' ')) shouldBe Seq("2")
+    thePoint {
+      taken.film shouldBe Some(1)
+      taken.trace.nodes(wajdas.key).blocker shouldBe None
+      taken.trace.nodes(wajdas.key).candidates.map(_.takeWhile(_ != ' ')) shouldBe Seq("2")
+    }
   }
 
   "a listing's node" should "keep its own score of the film it weighed and the runner-up's, as numbers a take-change line names" in {
@@ -125,7 +136,9 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val bare = listing(Rialto, "Tatarak")
     val open = IdentityResolver.resolve(Seq(bare), new FilmTable(tatarak, normalizer), normalizer, ResolveInputs.Unpinned).decisionOf(bare.key)
     val both = open.trace.nodes(bare.key)
-    (both.candidate.toSet ++ both.runnerUp.map(_.film)) shouldBe Set(TmdbId(1), TmdbId(2))
+    thePoint {
+      (both.candidate.toSet ++ both.runnerUp.map(_.film)) shouldBe Set(TmdbId(1), TmdbId(2))
+    }
   }
 
   "a listing whose own match a sibling's evidence withdrew" should "say so, naming the sibling and its denial" in {
@@ -136,28 +149,34 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val denying = listing(KinoApollo, "Tatarak", Some(1961), Some("Lee Tamahori"), Some(62))
     val r = IdentityResolver.resolve(Seq(bare, denying), new FilmTable(tatarak, normalizer), normalizer, ResolveInputs.Unpinned)
     val node = r.decisionOf(bare.key).trace.nodes(bare.key)
-    withClue(r.decisionOf(bare.key).render + "\n" + node.refusals.mkString("\n")) {
-      if (r.decisionOf(bare.key).film.isEmpty) {
-        node.blocker shouldBe Some("withdrawn:sibling-denies-film")
-        val withdrawn = node.refusals.find(_.rule == "withdrawn").get
-        withdrawn.film shouldBe Some(1)
-        withdrawn.detail should include ("Tatarak")
-      } else fail("expected the bare listing's own match to be withdrawn")
+    thePoint {
+      withClue(r.decisionOf(bare.key).render + "\n" + node.refusals.mkString("\n")) {
+        if (r.decisionOf(bare.key).film.isEmpty) {
+          node.blocker shouldBe Some("withdrawn:sibling-denies-film")
+          val withdrawn = node.refusals.find(_.rule == "withdrawn").get
+          withdrawn.film shouldBe Some(1)
+          withdrawn.detail should include ("Tatarak")
+        } else fail("expected the bare listing's own match to be withdrawn")
+      }
     }
   }
 
   "a learned rule's id" should "keep an upper bound apart from a lower one" in {
     // the signed runtime.delta learns both sides: "<= -1" and ">= 1" are two rules, never one id
-    DecisionTrace.id("Learned(runtime.delta >= 11 AND title in {none,overlap})") shouldBe "learned-runtime-delta-11-and-title-in-none-overlap"
-    DecisionTrace.id("Learned(runtime.delta <= -1 AND year.distance >= 2)") shouldBe "learned-runtime-delta-at-most-minus-1-and-year-distance-2"
-    DecisionTrace.id("Learned(runtime.delta <= -1 AND year.distance >= 2)") should not be DecisionTrace.id("Learned(runtime.delta >= 1 AND year.distance >= 2)")
+    thePoint {
+      DecisionTrace.id("Learned(runtime.delta >= 11 AND title in {none,overlap})") shouldBe "learned-runtime-delta-11-and-title-in-none-overlap"
+      DecisionTrace.id("Learned(runtime.delta <= -1 AND year.distance >= 2)") shouldBe "learned-runtime-delta-at-most-minus-1-and-year-distance-2"
+      DecisionTrace.id("Learned(runtime.delta <= -1 AND year.distance >= 2)") should not be DecisionTrace.id("Learned(runtime.delta >= 1 AND year.distance >= 2)")
+    }
   }
 
   "a title" should "name the title rules it took and the formats peeled off it" in {
     // `xtra-pokaz-filmu`: "Klub Filmowy: pokaz filmu „Mira”" searches as "Mira"
-    normalizer.firedRules(Rialto, "Klub Filmowy: pokaz filmu \"Mira\"") should contain ("title:xtra-pokaz-filmu")
-    normalizer.firedRules(Rialto, "Mira") shouldBe empty
-    normalizer.firedRules(Rialto, "Mistyczka 2D napisy").filter(_.startsWith("format:")) should not be empty
+    thePoint {
+      normalizer.firedRules(Rialto, "Klub Filmowy: pokaz filmu \"Mira\"") should contain ("title:xtra-pokaz-filmu")
+      normalizer.firedRules(Rialto, "Mira") shouldBe empty
+      normalizer.firedRules(Rialto, "Mistyczka 2D napisy").filter(_.startsWith("format:")) should not be empty
+    }
   }
 
   // A batch of traces asked the canonical and search tiers once per LISTING, and a us re-resolve's ~100k listings bill
@@ -166,8 +185,10 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val title  = "Klub Filmowy: pokaz filmu \"Mira\""
     val venues = Seq(Rialto, Multikino, KinoApollo)
     val shared = mutable.HashMap.empty[String, Seq[String]]
-    venues.map(normalizer.firedRules(_, title, shared)) shouldBe venues.map(normalizer.firedRules(_, title))
-    shared should have size 1
+    thePoint {
+      venues.map(normalizer.firedRules(_, title, shared)) shouldBe venues.map(normalizer.firedRules(_, title))
+      shared should have size 1
+    }
   }
 
   "the incremental model" should "file each re-resolved family's traces, drop a removed family's, and keep none in memory" in {
@@ -191,20 +212,22 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     filed(credited.key).evidence.exists(_.startsWith("year.delta=")) shouldBe true
     model.decisions.map(_.trace) shouldBe Seq(DecisionTrace.Empty)
     model.batch(gone = Seq(bare.key))
-    dropped should not be empty
-    filed.keySet shouldBe Set(credited.key)
+    thePoint {
+      dropped should not be empty
+      filed.keySet shouldBe Set(credited.key)
+    }
   }
 
   // A drain racing the wiring's stop could hand the closed store one more family: it must keep nothing, and
   // not throw the rejection into the model (whose failure handler would rebuild it mid-shutdown).
   "a closed Mongo trace store" should "build nothing it is handed, and not throw" in {
     val client = org.mongodb.scala.MongoClient("mongodb://127.0.0.1:1") // never connected: nothing is written
-    try {
+    scala.util.Using.resource(client) { _ =>
       val store = new MongoIdentityTraceStore(client.getDatabase("trace-store-close-spec"), tools.ThreadPools.Unmanaged)
       store.close()
       var built = false
       noException should be thrownBy store.replace(Set.empty, Seq(FamilyTraces(StoredFamilyId("f"), () => { built = true; Nil })))
-      built shouldBe false
-    } finally client.close()
+      thePoint { built shouldBe false }
+    }
   }
 }

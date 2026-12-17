@@ -11,6 +11,7 @@ import tools.IndependentCases
 import scala.collection.mutable
 import scala.util.Random
 import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Hit, TitleDecorations, VenueNames}
+import tools.ThePoint.thePoint
 
 /**
  * The incremental resolver against the reference: after EVERY event of a random sequence —
@@ -49,7 +50,9 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   "the incremental resolver" should "equal a resolve of what it holds after every event of a random sequence" in {
-    IndependentCases.flatMap(Seeds)(divergence(_)) shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(Seeds)(divergence(_)) shouldBe empty
+    }
   }
 
   /** What a stage after the model reads of each decision beside its take (docs/design/identity-no-drift.md): the film it
@@ -74,15 +77,21 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   it should "hand a stage after it what a resolve of what it holds hands it — leaning, candidate, unanswered, kept trace — restarted too" in {
-    IndependentCases.flatMap(Seeds)(handedDivergence) shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(Seeds)(handedDivergence) shouldBe empty
+    }
   }
 
   it should "equal it too when every update resolves in batches of a few listings" in {
-    IndependentCases.flatMap(Seeds)(divergence(_, regionBatch = 3)) shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(Seeds)(divergence(_, regionBatch = 3)) shouldBe empty
+    }
   }
 
   it should "be caught by the sequence when it never pulls in a family it now shares a key with (the teeth)" in {
-    Seeds.forall(seed => divergence(seed, IncrementalResolver.Mutation.NoExpansion).isEmpty) shouldBe false
+    thePoint {
+      Seeds.forall(seed => divergence(seed, IncrementalResolver.Mutation.NoExpansion).isEmpty) shouldBe false
+    }
   }
 
   /** Each family of a resolve, resolved alone — with the whole corpus's context, or with its own —
@@ -121,13 +130,17 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   it should "stay equal as a cross-family case's families arrive and leave in every order" in {
-    IndependentCases.flatMap(crossFamily) { case (label, listings, lookups) =>
-      arrivals(listings, lookups, IncrementalResolver.Mutation.None).map(s"$label: " + _) } shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(crossFamily) { case (label, listings, lookups) =>
+        arrivals(listings, lookups, IncrementalResolver.Mutation.None).map(s"$label: " + _) } shouldBe empty
+    }
   }
 
   it should "be caught on a cross-family case when it ignores the corpus context (the teeth)" in {
-    crossFamily.filter { case (_, listings, lookups) => arrivals(listings, lookups, IncrementalResolver.Mutation.IgnoreContext).isEmpty }
-      .map(_._1) shouldBe empty
+    thePoint {
+      crossFamily.filter { case (_, listings, lookups) => arrivals(listings, lookups, IncrementalResolver.Mutation.IgnoreContext).isEmpty }
+        .map(_._1) shouldBe empty
+    }
   }
 
   /** The events of a random sequence merged into batches — consecutive events whose listings do not
@@ -172,36 +185,42 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   }
 
   it should "equal a resolve of what it holds after every batch of events" in {
-    IndependentCases.flatMap(Seeds)(batchedDivergence) shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(Seeds)(batchedDivergence) shouldBe empty
+    }
   }
 
   it should "equal a resolve when it takes a corpus whole, component by component, and after events that follow" in {
     val cases = generatedAndCrossFamilyCases
-    IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
-      val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
-      def differs(expected: Iterable[Listing]) =
-        ResolutionSignature.of(model) != ResolutionSignature.of(IdentityResolver.resolveWith(expected, lookups, normalizer, calibration, IdentityResolver.Mutation.None))
-      val (half, rest) = listings.splitAt(listings.size / 2)
-      model.batch(seen = listings)
-      val seeded = Option.when(differs(listings))(s"$label: seeded")
-      model.batch(gone = half.map(_.key))
-      val left   = Option.when(differs(rest))(s"$label: after half left")
-      model.batch(seen = half)
-      val back   = Option.when(differs(listings))(s"$label: after half came back")
-      Seq(seeded, left, back).flatten
-    } shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
+        val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None)
+        def differs(expected: Iterable[Listing]) =
+          ResolutionSignature.of(model) != ResolutionSignature.of(IdentityResolver.resolveWith(expected, lookups, normalizer, calibration, IdentityResolver.Mutation.None))
+        val (half, rest) = listings.splitAt(listings.size / 2)
+        model.batch(seen = listings)
+        val seeded = Option.when(differs(listings))(s"$label: seeded")
+        model.batch(gone = half.map(_.key))
+        val left   = Option.when(differs(rest))(s"$label: after half left")
+        model.batch(seen = half)
+        val back   = Option.when(differs(listings))(s"$label: after half came back")
+        Seq(seeded, left, back).flatten
+      } shouldBe empty
+    }
   }
 
   it should "decide as a whole resolve when a full build splits the corpus into small batches" in {
     val cases = generatedAndCrossFamilyCases
-    IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
-      Seq(1, 3, 7).flatMap { batch =>
-        val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = batch)
-        model.batch(seen = listings)
-        Option.when(ResolutionSignature.of(model) != ResolutionSignature.of(
-          IdentityResolver.resolveWith(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None)))(s"$label, batch $batch")
-      }
-    } shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
+        Seq(1, 3, 7).flatMap { batch =>
+          val model = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = batch)
+          model.batch(seen = listings)
+          Option.when(ResolutionSignature.of(model) != ResolutionSignature.of(
+            IdentityResolver.resolveWith(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None)))(s"$label, batch $batch")
+        }
+      } shouldBe empty
+    }
   }
 
   // `sizes` counted the families over the default region (500 listings), whatever region the model resolves by.
@@ -209,44 +228,48 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
   // lookups and the listings held, and the round's results are folded in batch order, so every decision is the same.
   it should "decide the same when an update's regions are resolved side by side, event after event" in {
     val cases = generatedAndCrossFamilyCases
-    IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
-      val alone  = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 3)
-      val beside = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 3,
-        regionThreads = 4)
-      val rnd    = new Random(listings.size.toLong)
-      val halves = rnd.shuffle(listings).splitAt(listings.size / 2)
-      val events = Seq[IncrementalResolver => Unit](_.batch(seen = halves._1), _.batch(seen = halves._2),
-        _.batch(gone = halves._1.take(5).map(_.key)), _.batch(seen = halves._1.take(5)))
-      events.zipWithIndex.flatMap { case (event, step) =>
-        event(alone); event(beside)
-        Option.when(ResolutionSignature.of(beside) != ResolutionSignature.of(alone) || beside.familyOf != alone.familyOf)(s"$label, event $step")
-      }
-    } shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(cases) { case (label, listings, lookups) =>
+        val alone  = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 3)
+        val beside = new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 3,
+          regionThreads = 4)
+        val rnd    = new Random(listings.size.toLong)
+        val halves = rnd.shuffle(listings).splitAt(listings.size / 2)
+        val events = Seq[IncrementalResolver => Unit](_.batch(seen = halves._1), _.batch(seen = halves._2),
+          _.batch(gone = halves._1.take(5).map(_.key)), _.batch(seen = halves._1.take(5)))
+        events.zipWithIndex.flatMap { case (event, step) =>
+          event(alone); event(beside)
+          Option.when(ResolutionSignature.of(beside) != ResolutionSignature.of(alone) || beside.familyOf != alone.familyOf)(s"$label, event $step")
+        }
+      } shouldBe empty
+    }
   }
 
   // The worker's take-up (`restore`, the boot's first projection) resolves its regions side by side
   // (`takeUpThreads`): from an empty store, and from one whose families half stand, it decides what one thread does.
   it should "take up a corpus the same when the take-up's regions are resolved side by side" in {
-    IndependentCases.flatMap(Seeds) { seed =>
-      val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
-      val stored  = new InMemoryIdentityModelStore
-      new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = stored, regionBatch = 3)
-        .batch(seen = corpus.listings.take(corpus.listings.size / 2))
-      Seq("empty store" -> (() => new InMemoryIdentityModelStore), "half stood" -> (() => {
-        val copy = new InMemoryIdentityModelStore
-        copy.replace(Set.empty, stored.families()); stored.rulesVersion.foreach(copy.recordRulesVersion)
-        stored.titleRules.foreach(copy.recordTitleRules); copy
-      })).flatMap { case (label, store) =>
-        def takeUp(threads: Int) = {
-          val model = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None,
-            store = store(), regionBatch = 3, takeUpThreads = threads)
-          model.restore(corpus.listings)
-          model
+    thePoint {
+      IndependentCases.flatMap(Seeds) { seed =>
+        val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
+        val stored  = new InMemoryIdentityModelStore
+        new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = stored, regionBatch = 3)
+          .batch(seen = corpus.listings.take(corpus.listings.size / 2))
+        Seq("empty store" -> (() => new InMemoryIdentityModelStore), "half stood" -> (() => {
+          val copy = new InMemoryIdentityModelStore
+          copy.replace(Set.empty, stored.families()); stored.rulesVersion.foreach(copy.recordRulesVersion)
+          stored.titleRules.foreach(copy.recordTitleRules); copy
+        })).flatMap { case (label, store) =>
+          def takeUp(threads: Int) = {
+            val model = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None,
+              store = store(), regionBatch = 3, takeUpThreads = threads)
+            model.restore(corpus.listings)
+            model
+          }
+          val (alone, beside) = (takeUp(1), takeUp(4))
+          Option.when(ResolutionSignature.of(beside) != ResolutionSignature.of(alone) || beside.familyOf != alone.familyOf)(s"seed $seed, $label")
         }
-        val (alone, beside) = (takeUp(1), takeUp(4))
-        Option.when(ResolutionSignature.of(beside) != ResolutionSignature.of(alone) || beside.familyOf != alone.familyOf)(s"seed $seed, $label")
-      }
-    } shouldBe empty
+      } shouldBe empty
+    }
   }
 
   it should "count as large the families over its own region, as the model bounds one" in {
@@ -254,23 +277,29 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val model  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, regionBatch = 1)
     model.batch(corpus.listings, Nil, AnswersChanged.Empty)
     val sizes  = model.sizes
-    sizes.largestListings should be > 1
-    sizes.large should be > 0
-    sizes.render should startWith (s"${sizes.large} families over 1 listings;")
+    thePoint {
+      sizes.largestListings should be > 1
+      sizes.large should be > 0
+      sizes.render should startWith (s"${sizes.large} families over 1 listings;")
+    }
   }
 
   it should "take a corpus whole resolving each of its families about once" in {
     val (_, model, whole) = takenWhole(7L)
-    ResolutionSignature.of(model) shouldBe ResolutionSignature.of(whole)
-    model.familiesResolved should be <= (whole.families * 2)
+    thePoint {
+      ResolutionSignature.of(model) shouldBe ResolutionSignature.of(whole)
+      model.familiesResolved should be <= (whole.families * 2)
+    }
   }
 
   "the incremental resolver's resolution" should "carry the whole resolve's decisions and decided films, and leave its families to the model" in {
     val (_, model, whole) = takenWhole(3L)
-    ResolutionSignature.of(model.resolution.decisions, model.familyOf) shouldBe ResolutionSignature.of(whole)
-    model.resolution.films shouldBe whole.films
-    // Built for every projection, which reads decisions alone: a map of every listing's family is not built for it.
-    model.resolution.familyOf shouldBe empty
+    thePoint {
+      ResolutionSignature.of(model.resolution.decisions, model.familyOf) shouldBe ResolutionSignature.of(whole)
+      model.resolution.films shouldBe whole.films
+      // Built for every projection, which reads decisions alone: a map of every listing's family is not built for it.
+      model.resolution.familyOf shouldBe empty
+    }
   }
 
   "the incremental resolver's gaps" should "name what the lookups cannot answer yet, and only what the source never answers once the fill ran dry" in {
@@ -281,10 +310,12 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.gaps.isEmpty shouldBe false
     Iterator.continually(lookups.answer()).takeWhile(!_.isEmpty).foreach(changed => model.batch(answered = changed))
     // The generated source leaves some questions unanswered for good (its GAPS): only those remain.
-    model.gaps.queries.filter(query => corpus.lookups.candidates(query).isAnswered) shouldBe empty
-    model.gaps.films.filter(id => corpus.lookups.film(id).isAnswered) shouldBe empty
-    ResolutionSignature.of(model) shouldBe
-      ResolutionSignature.of(IdentityResolver.resolveWith(corpus.listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None))
+    thePoint {
+      model.gaps.queries.filter(query => corpus.lookups.candidates(query).isAnswered) shouldBe empty
+      model.gaps.films.filter(id => corpus.lookups.film(id).isAnswered) shouldBe empty
+      ResolutionSignature.of(model) shouldBe
+        ResolutionSignature.of(IdentityResolver.resolveWith(corpus.listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None))
+    }
   }
 
   "a detail page answered anew" should "move its listing as the evidence it adds decides" in {
@@ -294,8 +325,10 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     ResolutionSignature.of(model) shouldBe ResolutionSignature.of(whole)
     lalka.credits = Map(bare.key -> Seq("Maciej Kawalski"))
     model.batch(answered = AnswersChanged(Set.empty, Set.empty, Set(bare.key)))
-    ResolutionSignature.of(model) shouldBe ResolutionSignature.of(whole)
-    model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(2)
+    thePoint {
+      ResolutionSignature.of(model) shouldBe ResolutionSignature.of(whole)
+      model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(2)
+    }
   }
 
   "same-title billings crediting different directors" should "keep apart while their films' records are not answered yet" in {
@@ -336,11 +369,13 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     unanswered = Set.empty
     model.batch(answered = AnswersChanged(Set.empty, (films.map(_.id).toSet).map(TmdbId(_))))
     // every record answered: each its own film, the bare billings free to join one — Cineamo's linked film
-    withClue(takes)(takes shouldBe Map("schleinzer" -> Seq(Some(1176962)), "bare" -> Seq(Some(1176962)),
-      "babayan" -> Seq(Some(1712584)), "saada" -> Seq(Some(846864))))
-    ResolutionSignature.of(model) shouldBe
-      ResolutionSignature.of(IdentityResolver.resolveWith(schleinzer ++ bare ++ Seq(babayan, saada), lookups, germany, IdentityCalibration.resolver,
-        IdentityResolver.Mutation.None))
+    thePoint {
+      withClue(takes)(takes shouldBe Map("schleinzer" -> Seq(Some(1176962)), "bare" -> Seq(Some(1176962)),
+        "babayan" -> Seq(Some(1712584)), "saada" -> Seq(Some(846864))))
+      ResolutionSignature.of(model) shouldBe
+        ResolutionSignature.of(IdentityResolver.resolveWith(schleinzer ++ bare ++ Seq(babayan, saada), lookups, germany, IdentityCalibration.resolver,
+          IdentityResolver.Mutation.None))
+    }
   }
 
   // A venue re-scraping the listing unchanged in the same drain as its page's answer: the listing is
@@ -352,7 +387,9 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     import lalka.{bare, model}
     lalka.credits = Map(bare.key -> Seq("Maciej Kawalski"))
     model.batch(Seq(bare), Nil, AnswersChanged(Set.empty, Set.empty, Set(bare.key)))
-    model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(2)
+    thePoint {
+      model.decisions.find(_.listings(bare.key)).flatMap(_.film) shouldBe Some(2)
+    }
   }
 
   "a season production another venue's search reaches later" should "re-learn the banner's house and move the broadcasts it names" in {
@@ -366,9 +403,11 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.batch(seen = Seq(cosi, carmen))
     model.decisions.find(_.listings(carmen.key)).flatMap(_.film) shouldBe None
     model.batch(seen = Seq(other))
-    ResolutionSignature.of(model) shouldBe ResolutionSignature.of(
-      IdentityResolver.resolveWith(Seq(cosi, carmen, other), seasonLookups, normalizer, calibration, IdentityResolver.Mutation.None))
-    model.decisions.find(_.listings(carmen.key)).flatMap(_.film) should not be Some(RboCarmen)
+    thePoint {
+      ResolutionSignature.of(model) shouldBe ResolutionSignature.of(
+        IdentityResolver.resolveWith(Seq(cosi, carmen, other), seasonLookups, normalizer, calibration, IdentityResolver.Mutation.None))
+      model.decisions.find(_.listings(carmen.key)).flatMap(_.film) should not be Some(RboCarmen)
+    }
   }
 
   "a family's learned context" should "say so when siblings billed under its banner leave and the banner stops recurring" in {
@@ -385,13 +424,17 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     val dayOne   = model.contextSliceOf(kiwi).map(_.recurringSegments)
     dayOne.toSeq.flatten should not be empty
     model.batch(gone = Seq(festival(1).key, festival(3).key))
-    model.contextSliceOf(kiwi).map(_.recurringSegments) should not equal dayOne
-    model.contextSliceOf(listing(Multikino, "Nothing held").key) shouldBe None
+    thePoint {
+      model.contextSliceOf(kiwi).map(_.recurringSegments) should not equal dayOne
+      model.contextSliceOf(listing(Multikino, "Nothing held").key) shouldBe None
+    }
   }
 
   "a family's size" should "name its busiest nodes by their published titles, readable in a log line" in {
     val size = IncrementalResolver.FamilySize(3, 2, 4, Seq("Pressure\u0000Pressure\u0000\u0000Anthony Maras\u0000100" -> 2, "Pressure" -> 1))
-    size.render shouldBe "3 listings / 2 nodes / 4 keys (Pressure×2, Pressure×1)"
+    thePoint {
+      size.render shouldBe "3 listings / 2 nodes / 4 keys (Pressure×2, Pressure×1)"
+    }
   }
 
   "an answer filed before its event arrives" should "not fail a re-resolve that reads it, and move the family once its event does" in {
@@ -415,8 +458,10 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     walked = true                                                          // filed; its event not yet drained
     noException should be thrownBy model.batch(seen = Seq(bare))
     model.batch(answered = AnswersChanged(model.gaps.queries, Set.empty))
-    ResolutionSignature.of(model) shouldBe ResolutionSignature.of(
-      IdentityResolver.resolveWith(Seq(dated, bare), lookups, normalizer, calibration, IdentityResolver.Mutation.None))
+    thePoint {
+      ResolutionSignature.of(model) shouldBe ResolutionSignature.of(
+        IdentityResolver.resolveWith(Seq(dated, bare), lookups, normalizer, calibration, IdentityResolver.Mutation.None))
+    }
   }
 
   "the incremental resolver's work" should "re-resolve only the families an event can move" in {
@@ -433,7 +478,9 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.batch(seen = Seq(listing(Helios, "Faust", Some(1926))))
     model.familiesResolved shouldBe afterTwo + 1                // a film of its own: its family alone
     model.batch(gone = Seq(listing(Helios, "Lalka").key))
-    model.familiesResolved shouldBe afterTwo + 2                // Lalka's family, and only it
+    thePoint {
+      model.familiesResolved shouldBe afterTwo + 2                // Lalka's family, and only it
+    }
   }
 
   "a listing re-published with only another poster, days or names" should "be held in its place, nothing resolved again" in {
@@ -450,8 +497,10 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.familiesResolved shouldBe resolved                    // equal to what it holds: no family resolved again
     model.decisions.zip(decided).forall { case (a, b) => a eq b } shouldBe true
     val held = model.listings.loneElement
-    (held.poster, held.names) shouldBe ((recut.poster, recut.names))
-    held.key should be theSameInstanceAs first.key              // under the key object its families name
+    thePoint {
+      (held.poster, held.names) shouldBe ((recut.poster, recut.names))
+      held.key should be theSameInstanceAs first.key              // under the key object its families name
+    }
   }
 
   "a search given up on" should "be decided on as finding nothing, never awaited, where one not answered yet is" in {
@@ -467,19 +516,25 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     awaited.awaits should not be empty
     awaited.outcome shouldBe a[TakeOutcome.Pending]
     val givenUp = decided(Answer.Failed)
-    givenUp.awaits shouldBe empty
-    givenUp.unanswered shouldBe 0
-    givenUp.outcome shouldBe TakeOutcome.NoFilm(ResolverDecision.Basis.NoCandidate)
+    thePoint {
+      givenUp.awaits shouldBe empty
+      givenUp.unanswered shouldBe 0
+      givenUp.outcome shouldBe TakeOutcome.NoFilm(ResolverDecision.Basis.NoCandidate)
+    }
   }
 
   "a family" should "decide alone, with the corpus's context, exactly as the whole resolve does" in {
     val generated = Seeds.map(seed => GeneratedIdentityCorpus.standard(seed, normalizer))
       .map(c => (s"generated", c.listings, c.lookups))
-    IndependentCases.flatMap(generated ++ crossFamily) { case (label, listings, lookups) =>
-      familyAlone(listings, lookups, withContext = true).map(s"$label: " + _) } shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(generated ++ crossFamily) { case (label, listings, lookups) =>
+        familyAlone(listings, lookups, withContext = true).map(s"$label: " + _) } shouldBe empty
+    }
   }
 
   it should "decide otherwise alone WITHOUT the context, on each cross-family case (the property's teeth)" in {
-    crossFamily.filter { case (_, listings, lookups) => familyAlone(listings, lookups, withContext = false).isEmpty }.map(_._1) shouldBe empty
+    thePoint {
+      crossFamily.filter { case (_, listings, lookups) => familyAlone(listings, lookups, withContext = false).isEmpty }.map(_._1) shouldBe empty
+    }
   }
 }

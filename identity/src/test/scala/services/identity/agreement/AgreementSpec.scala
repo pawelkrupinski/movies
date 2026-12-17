@@ -8,6 +8,7 @@ import models.KinoMuza
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
+import tools.ThePoint.thePoint
 
 /** A cluster TMDB matched to nothing is identified by the film ≥3 film-database families each identify on their own —
  *  never when a family names another film, the title does not name it, or the listing bills several works. */
@@ -30,8 +31,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q110000001" -> SourceRecord(klondike2022, Map("imdb" -> "tt16315948")))),
       new HeldFamilyAnswers(VoterFamily.Filmweb, Map("880000" -> SourceRecord(klondike2022.copy(title = "Klondike", runtime = Some(101))))))
     val agreed = Agreement.agreed(bare, picks(bare, families))
-    agreed.map(_.families) shouldBe Some(Set(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb))
-    agreed.flatMap(_.crossId("imdb")) shouldBe Some("tt16315948")
+    thePoint {
+      agreed.map(_.families) shouldBe Some(Set(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb))
+      agreed.flatMap(_.crossId("imdb")) shouldBe Some("tt16315948")
+    }
   }
 
   it should "not take the model's vote for takers that date and credit nothing when it names another id" in {
@@ -54,7 +57,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     // a site's id Wikidata spells in a space of its own is no other entry (UK "Imamura: Black Rain": RT "22294" in
     // Wikidata, "1035681-black_rain" on RT, one film)
     val bareImamura = SourceRecord(Film("Black Rain", None, Nil, None, None, None, None, None), Map("rt" -> "22294"))
-    SameFilm.votesAnotherEntry(Seq(bareImamura), SourceRecord(film("Black Rain", 1989, "Shohei Imamura", 123), Map("rt" -> "1035681-black_rain"))) shouldBe false
+    thePoint {
+      SameFilm.votesAnotherEntry(Seq(bareImamura), SourceRecord(film("Black Rain", 1989, "Shohei Imamura", 123), Map("rt" -> "1035681-black_rain"))) shouldBe false
+    }
   }
 
   it should "agree on nothing when another family names another film, or only two agree" in {
@@ -64,8 +69,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       new HeldFamilyAnswers(VoterFamily.Wiki, Map("Q1" -> SourceRecord(klondike2022, Map("imdb" -> "tt16315948")))),
       new HeldFamilyAnswers(VoterFamily.Filmweb, Map("880000" -> SourceRecord(klondike2022))))
     val other = new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("klondike_1932" -> SourceRecord(klondike1932)))
-    Agreement.agreed(bare, picks(bare, three :+ other)) shouldBe None
-    Agreement.agreed(bare, picks(bare, three.take(2))) shouldBe None
+    thePoint {
+      Agreement.agreed(bare, picks(bare, three :+ other)) shouldBe None
+      Agreement.agreed(bare, picks(bare, three.take(2))) shouldBe None
+    }
   }
 
   it should "agree on nothing for a title that does not name the film, or a listing billing several works" in {
@@ -74,13 +81,15 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val series  = listing(KinoMuza, "Akademia Polskiego Filmu: Kino żydowskie w Polsce")
     Agreement.agreed(Seq(series), all.map(f => FamilyTook(FamilyPick(f.family, "1", SourceRecord(film("Znachor", 1937, "Michał Waszyński")))))) shouldBe None
     val bill = listing(KinoMuza, "Znachor + Pan Tadeusz")
-    ListingShape.billsSeveral(bill) shouldBe true
-    // an event a "+" joins to the film is no second work: PL "11. UFF - Gala otwarcia + Demony", a discussion after a screening
-    ListingShape.billsSeveral(listing(KinoMuza, "11. UFF - Gala otwarcia + Demony")) shouldBe false
-    ListingShape.billsSeveral(listing(KinoMuza, "Pasażerka - premiera książki, pokaz filmu + dyskusja")) shouldBe false
-    ListingShape.billsSeveral(listing(KinoMuza, "Toddler Club: Zog + The Snail & the Whale")) shouldBe true
-    ListingShape.billsSeveral(listing(KinoMuza, "MOBILE SUIT GUNDAM HATHAWAY DOUBLE BILL")) shouldBe true
-    Agreement.agreed(Seq(bill), all.map(f => FamilyTook(FamilyPick(f.family, "1", SourceRecord(film("Znachor", 1937, "Michał Waszyński")))))) shouldBe None
+    thePoint {
+      ListingShape.billsSeveral(bill) shouldBe true
+      // an event a "+" joins to the film is no second work: PL "11. UFF - Gala otwarcia + Demony", a discussion after a screening
+      ListingShape.billsSeveral(listing(KinoMuza, "11. UFF - Gala otwarcia + Demony")) shouldBe false
+      ListingShape.billsSeveral(listing(KinoMuza, "Pasażerka - premiera książki, pokaz filmu + dyskusja")) shouldBe false
+      ListingShape.billsSeveral(listing(KinoMuza, "Toddler Club: Zog + The Snail & the Whale")) shouldBe true
+      ListingShape.billsSeveral(listing(KinoMuza, "MOBILE SUIT GUNDAM HATHAWAY DOUBLE BILL")) shouldBe true
+      Agreement.agreed(Seq(bill), all.map(f => FamilyTook(FamilyPick(f.family, "1", SourceRecord(film("Znachor", 1937, "Michał Waszyński")))))) shouldBe None
+    }
   }
 
   it should "join a family to the agreement through any agreeing family's record, not only the first family's" in {
@@ -92,7 +101,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val bare    = Seq(listing(KinoMuza, "Fantasy", year = Some(2025)))
     val agreed  = Agreement.agreed(bare, Seq(FamilyTook(FamilyPick(VoterFamily.Imdb, "tt36112899", imdb)),
       FamilyTook(FamilyPick(VoterFamily.Wiki, "Q135441923", wiki)), FamilyTook(FamilyPick(VoterFamily.Filmweb, "10088643", filmweb))))
-    agreed.map(_.families) shouldBe Some(Set(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb))
+    thePoint {
+      agreed.map(_.families) shouldBe Some(Set(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb))
+    }
   }
 
   "A family taking another film" should "be outweighed only by a margin of the quorum, or not count when the title does not name its film" in {
@@ -107,8 +118,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     Agreement.agreed(bare, five :+ took(VoterFamily.Metacritic, roeg)) should not be empty
     Agreement.agreed(bare, five.dropRight(1) :+ took(VoterFamily.Metacritic, roeg)) shouldBe None
     val oldMaid = SourceRecord(film("The Old Maid", 1939, "Edmund Goulding", 95))
-    Agreement.agreed(bare, Seq(took(VoterFamily.Wiki, command), took(VoterFamily.Filmweb, command), took(VoterFamily.Imdb, command),
-      took(VoterFamily.Metacritic, oldMaid))) should not be empty
+    thePoint {
+      Agreement.agreed(bare, Seq(took(VoterFamily.Wiki, command), took(VoterFamily.Filmweb, command), took(VoterFamily.Imdb, command),
+        took(VoterFamily.Metacritic, oldMaid))) should not be empty
+    }
   }
 
   "A family that weighed the film the others agree on and took none, leaning to another" should "turn the agreement down" in {
@@ -119,9 +132,11 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val dance   = Seq(listing(KinoMuza, "Okładka „Tempo”"))
     val takers  = Seq(VoterFamily.Filmweb, VoterFamily.RottenTomatoes, VoterFamily.Wiki).map(f => FamilyTook(FamilyPick(f, "1", SourceRecord(tempo))))
     val weighed = Seq(SourceRecord(tempo, Map("imdb" -> "tt0307553")), old)
-    Agreement.agreed(dance, takers) should not be empty
-    Agreement.agreed(dance, takers :+ FamilyVerdict(VoterFamily.Imdb, None, weighed, leaning = Some(old))) shouldBe None
-    Agreement.agreed(dance, takers :+ FamilyVerdict(VoterFamily.Imdb, None, Seq(SourceRecord(klondike1932)), leaning = Some(SourceRecord(klondike1932)))) should not be empty
+    thePoint {
+      Agreement.agreed(dance, takers) should not be empty
+      Agreement.agreed(dance, takers :+ FamilyVerdict(VoterFamily.Imdb, None, weighed, leaning = Some(old))) shouldBe None
+      Agreement.agreed(dance, takers :+ FamilyVerdict(VoterFamily.Imdb, None, Seq(SourceRecord(klondike1932)), leaning = Some(SourceRecord(klondike1932)))) should not be empty
+    }
   }
 
   it should "count as one family dissenting, which a wider agreement outweighs" in {
@@ -132,8 +147,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val takers  = Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes, VoterFamily.Metacritic)
       .map(f => FamilyTook(FamilyPick(f, "1", tempo)))
     val imdb    = FamilyVerdict(VoterFamily.Imdb, None, Seq(tempo, old), leaning = Some(old))
-    Agreement.agreed(bare, takers :+ imdb) should not be empty
-    Agreement.agreed(bare, takers.take(3) :+ imdb) shouldBe None
+    thePoint {
+      Agreement.agreed(bare, takers :+ imdb) should not be empty
+      Agreement.agreed(bare, takers.take(3) :+ imdb) shouldBe None
+    }
   }
 
   it should "not turn it down for an edition of the film itself" in {
@@ -149,7 +166,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     Agreement.agreed(billed, agreeing :+ FamilyVerdict(VoterFamily.RottenTomatoes, None, Seq(devils, cut), leaning = Some(cut))) should not be empty
     // a record crediting no director is no edition known to be the film's, and turns it down
     val undirected = SourceRecord(Film("Ken Russell's The Devils: The Director's Cut"))
-    Agreement.agreed(billed, agreeing :+ FamilyVerdict(VoterFamily.RottenTomatoes, None, Seq(devils, undirected), leaning = Some(undirected))) shouldBe None
+    thePoint {
+      Agreement.agreed(billed, agreeing :+ FamilyVerdict(VoterFamily.RottenTomatoes, None, Seq(devils, undirected), leaning = Some(undirected))) shouldBe None
+    }
   }
 
   it should "not turn it down when the listing's own year or director contradicts the film it leans to" in {
@@ -160,8 +179,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val credited    = Seq(listing(KinoMuza, "Survive", year = Some(2020), director = Some("Danial Miller")))
     val takers      = Seq(VoterFamily.Imdb, VoterFamily.Wiki).map(f => FamilyTook(FamilyPick(f, "1", survive2020)))
     val filmweb     = FamilyVerdict(VoterFamily.Filmweb, None, Seq(survive2020, survive2022), leaning = Some(survive2022))
-    Agreement.agreed(credited, takers :+ filmweb) should not be empty
-    Agreement.agreed(Seq(listing(KinoMuza, "Survive")), takers :+ filmweb) shouldBe None
+    thePoint {
+      Agreement.agreed(credited, takers :+ filmweb) should not be empty
+      Agreement.agreed(Seq(listing(KinoMuza, "Survive")), takers :+ filmweb) shouldBe None
+    }
   }
 
   it should "count a feed catalogue's contradicting facts as one vote against the film, a venue's as a veto" in {
@@ -188,10 +209,12 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     // card's directors and running time) stays the venue's
     val flicks = stated.copy(page = Some("https://www.flicks.us/movie/a-night-at-the-opera/"),
       catalogueIds = Seq(services.identity.vocabulary.CatalogueId("flicks", "21959")))
-    flicks.factsFromCatalogue shouldBe false
-    flicks.copy(pageFacts = true).factsFromCatalogue shouldBe true
-    stated.copy(page = Some("https://www.bilety24.pl/kino/776-crash-pokaz-w-dkf-megaron--164901?id=991024"), pageFacts = true)
-      .factsFromCatalogue shouldBe false
+    thePoint {
+      flicks.factsFromCatalogue shouldBe false
+      flicks.copy(pageFacts = true).factsFromCatalogue shouldBe true
+      stated.copy(page = Some("https://www.bilety24.pl/kino/776-crash-pokaz-w-dkf-megaron--164901?id=991024"), pageFacts = true)
+        .factsFromCatalogue shouldBe false
+    }
   }
 
   it should "not turn it down when its evidence leans to no film at all" in {
@@ -201,7 +224,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       Map("imdb" -> "tt0058606"))
     val bare    = Seq(listing(KinoMuza, "Spider Baby"))
     val takers  = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.RottenTomatoes).map(f => FamilyTook(FamilyPick(f, "1", spider)))
-    Agreement.agreed(bare, takers :+ FamilyVerdict(VoterFamily.Metacritic, None, Seq(spider))) should not be empty
+    thePoint {
+      Agreement.agreed(bare, takers :+ FamilyVerdict(VoterFamily.Metacritic, None, Seq(spider))) should not be empty
+    }
   }
 
   it should "not turn it down while that film is the one its own evidence leans to" in {
@@ -211,8 +236,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val bare   = Seq(listing(KinoMuza, "Sukienka"))
     val takers = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb).map(f => FamilyTook(FamilyPick(f, "1", SourceRecord(dress.copy(alternativeTitles = Seq("Sukienka"))))))
     val rt     = SourceRecord(dress.copy(year = None))
-    Agreement.agreed(bare, takers :+ FamilyVerdict(VoterFamily.RottenTomatoes, None, Seq(rt), leaning = Some(rt))) should not be empty
-    Agreement.agreed(bare, takers :+ FamilyVerdict(VoterFamily.RottenTomatoes, None, Seq(rt), leaning = Some(SourceRecord(klondike1932)))) shouldBe None
+    thePoint {
+      Agreement.agreed(bare, takers :+ FamilyVerdict(VoterFamily.RottenTomatoes, None, Seq(rt), leaning = Some(rt))) should not be empty
+      Agreement.agreed(bare, takers :+ FamilyVerdict(VoterFamily.RottenTomatoes, None, Seq(rt), leaning = Some(SourceRecord(klondike1932)))) shouldBe None
+    }
   }
 
   "Families leaning to the film others took" should "complete the agreement, never make one alone" in {
@@ -225,10 +252,12 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val leaned    = (family: VoterFamily) => FamilyVerdict(family, None, Seq(record), leaning = Some(record))
     Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), took(VoterFamily.Filmweb))) shouldBe None
     val agreed = Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), took(VoterFamily.Filmweb), leaned(VoterFamily.Imdb)))
-    agreed.map(a => (a.families, a.leaning)) shouldBe Some((Set(VoterFamily.Wiki, VoterFamily.Filmweb), Set(VoterFamily.Imdb)))
-    Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), leaned(VoterFamily.Imdb))) shouldBe None
-    Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), leaned(VoterFamily.Filmweb), leaned(VoterFamily.Imdb))) should not be empty
-    Agreement.agreed(bare, Seq(leaned(VoterFamily.Wiki), leaned(VoterFamily.Filmweb), leaned(VoterFamily.Imdb))) shouldBe None
+    thePoint {
+      agreed.map(a => (a.families, a.leaning)) shouldBe Some((Set(VoterFamily.Wiki, VoterFamily.Filmweb), Set(VoterFamily.Imdb)))
+      Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), leaned(VoterFamily.Imdb))) shouldBe None
+      Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), leaned(VoterFamily.Filmweb), leaned(VoterFamily.Imdb))) should not be empty
+      Agreement.agreed(bare, Seq(leaned(VoterFamily.Wiki), leaned(VoterFamily.Filmweb), leaned(VoterFamily.Imdb))) shouldBe None
+    }
   }
 
   it should "not complete it when the listing's title is only the film's translation, and another film's own — three takers do" in {
@@ -242,9 +271,11 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val bare   = Seq(listing(KinoMuza, "Obcy w domu"))
     val took   = (family: VoterFamily) => FamilyTook(FamilyPick(family, "1", hider))
     val imdb   = FamilyVerdict(VoterFamily.Imdb, None, Seq(hider, polish), leaning = Some(hider))
-    Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), took(VoterFamily.Filmweb), imdb)) shouldBe None
-    Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), took(VoterFamily.Filmweb), imdb.copy(weighed = Seq(hider)))) should not be empty
-    Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), took(VoterFamily.Filmweb), took(VoterFamily.RottenTomatoes), imdb)) should not be empty
+    thePoint {
+      Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), took(VoterFamily.Filmweb), imdb)) shouldBe None
+      Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), took(VoterFamily.Filmweb), imdb.copy(weighed = Seq(hider)))) should not be empty
+      Agreement.agreed(bare, Seq(took(VoterFamily.Wiki), took(VoterFamily.Filmweb), took(VoterFamily.RottenTomatoes), imdb)) should not be empty
+    }
   }
 
   "A family leaning to the film the model votes for" should "complete the agreement through the model's record, as it links the two" in {
@@ -259,10 +290,12 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val verdicts = Seq(FamilyTook(FamilyPick(VoterFamily.Filmweb, "10131126", filmweb)),
       FamilyVerdict(VoterFamily.Imdb, None, Seq(imdb), leaning = Some(imdb)))
     val agreed = Agreement.agreed(bare, verdicts, modelVote = Some(tmdb))
-    agreed.map(a => (a.families, a.leaning, a.corroborated)) shouldBe Some((Set(VoterFamily.Filmweb), Set(VoterFamily.Imdb), Set(Agreement.ModelVote)))
-    // the film the model voted for is TMDB's: the agreement names it by its ids
-    agreed.map(a => (a.crossId("tmdb"), a.crossId("imdb"), a.crossId("filmweb"))) shouldBe Some((Some("1085176"), Some("tt20149536"), Some("10131126")))
-    Agreement.agreed(bare, verdicts) shouldBe None   // no record links IMDb's to Filmweb's
+    thePoint {
+      agreed.map(a => (a.families, a.leaning, a.corroborated)) shouldBe Some((Set(VoterFamily.Filmweb), Set(VoterFamily.Imdb), Set(Agreement.ModelVote)))
+      // the film the model voted for is TMDB's: the agreement names it by its ids
+      agreed.map(a => (a.crossId("tmdb"), a.crossId("imdb"), a.crossId("filmweb"))) shouldBe Some((Some("1085176"), Some("tt20149536"), Some("10131126")))
+      Agreement.agreed(bare, verdicts) shouldBe None   // no record links IMDb's to Filmweb's
+    }
   }
 
   it should "not name the agreed film when a taker's own record holds the model's film apart, though an undated one shares its title" in {
@@ -279,7 +312,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val verdicts = Seq(FamilyTook(FamilyPick(VoterFamily.Imdb, "tt0020523", imdb)), FamilyTook(FamilyPick(VoterFamily.RottenTomatoes, "turksib", rt)),
       FamilyTook(FamilyPick(VoterFamily.Filmweb, "398154", filmweb)))
     val agreed = Agreement.agreed(bare, verdicts, modelVote = Some(pass))
-    agreed.map(a => (a.crossId("tmdb"), a.crossId("imdb"), a.corroborated)) shouldBe Some((None, Some("tt0020523"), Set.empty))
+    thePoint {
+      agreed.map(a => (a.crossId("tmdb"), a.crossId("imdb"), a.corroborated)) shouldBe Some((None, Some("tt0020523"), Set.empty))
+    }
   }
 
   "A venue's catalogue naming the film a family took by its id" should "complete two takers' agreement" in {
@@ -296,8 +331,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val short   = SourceRecord(film("Imago", 2025, "Ariel Zengotita", 13).copy(originalTitle = Some("Imago")), Map("imdb" -> "tt38781946"))
     val chajdas = SourceRecord(imago.copy(originalTitle = Some("Imago")), Map("imdb" -> "tt14417122"))
     val weighed = (records: Seq[SourceRecord]) => verdicts :+ FamilyVerdict(VoterFamily.Imdb, None, records)
-    Agreement.agreed(catalogued("872645"), weighed(Seq(short))) shouldBe None
-    Agreement.agreed(catalogued("872645"), weighed(Seq(short, chajdas))) should not be empty
+    thePoint {
+      Agreement.agreed(catalogued("872645"), weighed(Seq(short))) shouldBe None
+      Agreement.agreed(catalogued("872645"), weighed(Seq(short, chajdas))) should not be empty
+    }
   }
 
   "The listing's own year and director, or the model leaning to the film," should "complete two takers' agreement" in {
@@ -311,9 +348,11 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       .map(_.corroborated) shouldBe Some(Set(Agreement.ListingFacts))
     Agreement.agreed(Seq(listing(KinoMuza, "Die Story von Joanna", year = Some(1975), director = Some("Jess Franco"))), two) shouldBe None
     val lean = SourceRecord(Film("", None, Nil, None, None, None, None, None), Map("tmdb" -> "40023", "imdb" -> "tt0073750"))
-    Agreement.agreed(Seq(listing(KinoMuza, "Die Story von Joanna")), two, modelVote = Some(lean)).map(_.corroborated) shouldBe
-      Some(Set(Agreement.ModelVote))
-    Agreement.agreed(Seq(listing(KinoMuza, "Die Story von Joanna")), two, modelVote = Some(lean.copy(crossIds = Map("imdb" -> "tt0000001")))) shouldBe None
+    thePoint {
+      Agreement.agreed(Seq(listing(KinoMuza, "Die Story von Joanna")), two, modelVote = Some(lean)).map(_.corroborated) shouldBe
+        Some(Set(Agreement.ModelVote))
+      Agreement.agreed(Seq(listing(KinoMuza, "Die Story von Joanna")), two, modelVote = Some(lean.copy(crossIds = Map("imdb" -> "tt0000001")))) shouldBe None
+    }
   }
 
   "The listing's own year, director and running time" should "complete one taker's agreement, as two votes of the venue's own" in {
@@ -336,7 +375,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     Agreement.agreed(billed(), dated(2023)).map(_.corroborated) shouldBe Some(Set(Agreement.ListingFacts, Agreement.ListingRuntime))
     // the running time alone is no vote: it counts only beside the venue's crediting the director
     val widely = Seq(models.KinoMuza, models.KinoApollo, models.Rialto).map(listing(_, "Pettersson und Findus Mitmachkino 2", runtime = Some(59)))
-    Agreement.agreed(widely, dated(2026), thisYear = Some(2026)) shouldBe None
+    thePoint {
+      Agreement.agreed(widely, dated(2026), thisYear = Some(2026)) shouldBe None
+    }
   }
 
   "A venue's own running time" should "rule out an older film it runs well short of, never a current one nor a silent one" in {
@@ -346,19 +387,21 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       .map(family => FamilyTook(FamilyPick(family, "1", SourceRecord(record, Map("imdb" -> "tt0108554")))))
     def billed(title: String, runtime: Int) = Seq(listing(KinoMuza, title, runtime = Some(runtime)))
     val pigs = film("When Pigs Fly", 1993, "Sara Driver", 94)
-    Agreement.agreed(billed("WHEN PIGS FLY", 80), took(pigs), thisYear = Some(2026)) shouldBe None
-    // within the slack, or longer (adverts, a relay's intervals), it says nothing
-    Agreement.agreed(billed("WHEN PIGS FLY", 86), took(pigs), thisYear = Some(2026)).map(_.record.film.title) shouldBe Some("When Pigs Fly")
-    Agreement.agreed(billed("WHEN PIGS FLY", 130), took(pigs), thisYear = Some(2026)).map(_.record.film.title) shouldBe Some("When Pigs Fly")
-    // a record of this year may hold its running time before the cut is final (UK "Street Fighter")
-    Agreement.agreed(billed("Street Fighter", 100), took(film("Street Fighter", 2026, "Kitao Sakurai", 127)), thisYear = Some(2026))
-      .map(_.record.film.title) shouldBe Some("Street Fighter")
-    // a silent film runs at the speed it is projected (PL "Dni Kina Niemego - 100 lat temu: SYMFONIA ZMYSŁÓW")
-    Agreement.agreed(billed("Flesh and the Devil", 90), took(film("Flesh and the Devil", 1926, "Clarence Brown", 112)), thisYear = Some(2026))
-      .map(_.record.film.title) shouldBe Some("Flesh and the Devil")
-    // the refusal says why
-    Agreement.weighed(billed("WHEN PIGS FLY", 80), took(pigs), thisYear = Some(2026)).refused shouldBe
-      Some("no agreement on 'When Pigs Fly' (1993): the venue runs it 80′, more than 10′ short of its 94′")
+    thePoint {
+      Agreement.agreed(billed("WHEN PIGS FLY", 80), took(pigs), thisYear = Some(2026)) shouldBe None
+      // within the slack, or longer (adverts, a relay's intervals), it says nothing
+      Agreement.agreed(billed("WHEN PIGS FLY", 86), took(pigs), thisYear = Some(2026)).map(_.record.film.title) shouldBe Some("When Pigs Fly")
+      Agreement.agreed(billed("WHEN PIGS FLY", 130), took(pigs), thisYear = Some(2026)).map(_.record.film.title) shouldBe Some("When Pigs Fly")
+      // a record of this year may hold its running time before the cut is final (UK "Street Fighter")
+      Agreement.agreed(billed("Street Fighter", 100), took(film("Street Fighter", 2026, "Kitao Sakurai", 127)), thisYear = Some(2026))
+        .map(_.record.film.title) shouldBe Some("Street Fighter")
+      // a silent film runs at the speed it is projected (PL "Dni Kina Niemego - 100 lat temu: SYMFONIA ZMYSŁÓW")
+      Agreement.agreed(billed("Flesh and the Devil", 90), took(film("Flesh and the Devil", 1926, "Clarence Brown", 112)), thisYear = Some(2026))
+        .map(_.record.film.title) shouldBe Some("Flesh and the Devil")
+      // the refusal says why
+      Agreement.weighed(billed("WHEN PIGS FLY", 80), took(pigs), thisYear = Some(2026)).refused shouldBe
+        Some("no agreement on 'When Pigs Fly' (1993): the venue runs it 80′, more than 10′ short of its 94′")
+    }
   }
 
   it should "say nothing of the film when the slot screens a part of it, nor when it is no running time a feature has" in {
@@ -376,7 +419,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     Agreement.agreed(billed("WHEN PIGS FLY", 50), took(pigs), thisYear = Some(2026)).map(_.record.film.title) shouldBe Some("When Pigs Fly")
     // a part the film's own title numbers is the film's, and its running time still counts
     val dune = film("Dune: Part Two", 2024, "Denis Villeneuve", 166)
-    Agreement.agreed(billed("Dune: Part Two", 120), took(dune), thisYear = Some(2026)) shouldBe None
+    thePoint {
+      Agreement.agreed(billed("Dune: Part Two", 120), took(dune), thisYear = Some(2026)) shouldBe None
+    }
   }
 
   "A year the title bills" should "rule out a film it dates away, but not a festival's year beside the work" in {
@@ -390,8 +435,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       Some("no agreement on 'Weihnachten mit den Drei Herren' (1927): 'Weihnachten mit den Drei Herren 2026' bills 2026")
     Agreement.agreed(Seq(listing(KinoMuza, "Weihnachten mit den Drei Herren")), took(mirror)).map(_.record.film.year) shouldBe Some(Some(1927))
     val nadprirozenych = film("O vecech nadprirozených", 1958, "Jirí Krejcík", 90)
-    Agreement.agreed(Seq(listing(KinoMuza, "O vecech nadprirozených - Von übernatürlichen Dingen | Tschechischer Filmmittwoch | TDKT 2026")),
-      took(nadprirozenych)).map(_.record.film.year) shouldBe Some(Some(1958))
+    thePoint {
+      Agreement.agreed(Seq(listing(KinoMuza, "O vecech nadprirozených - Von übernatürlichen Dingen | Tschechischer Filmmittwoch | TDKT 2026")),
+        took(nadprirozenych)).map(_.record.film.year) shouldBe Some(Some(1958))
+    }
   }
 
   "A feed's copied original title one edit from the billing" should "name no film the families take by it" in {
@@ -401,9 +448,11 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val took = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb)
       .map(family => FamilyTook(FamilyPick(family, "1", SourceRecord(ganges, Map("imdb" -> "tt10475856")))))
     val billed = listing(KinoMuza, "Ganes").copy(originalTitle = Some("Ganges"))
-    Agreement.agreed(Seq(billed.copy(page = Some("https://www.kinoheld.de/film/ganes"))), took) shouldBe None
-    // the venue's own original title is its claim: the families' film stands
-    Agreement.agreed(Seq(billed), took).flatMap(_.record.film.year) shouldBe Some(2019)
+    thePoint {
+      Agreement.agreed(Seq(billed.copy(page = Some("https://www.kinoheld.de/film/ganes"))), took) shouldBe None
+      // the venue's own original title is its claim: the families' film stands
+      Agreement.agreed(Seq(billed), took).flatMap(_.record.film.year) shouldBe Some(2019)
+    }
   }
 
   "A TMDB-keyed feed's copied original title" should "name only the film it links, never another the families take by it" in {
@@ -414,11 +463,13 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       .map(family => FamilyTook(FamilyPick(family, "1", SourceRecord(smother, Map("imdb" -> "tt0867591", "tmdb" -> tmdb)))))
     val billed = listing(KinoMuza, "Heimsuchung").copy(originalTitle = Some("Smother"))
     def linking(id: String) = billed.copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, id)))
-    Agreement.agreed(Seq(linking("1089789m")), took("16699")) shouldBe None
-    // the copy names the film the feed links: the families taking that film stand
-    Agreement.agreed(Seq(linking("16699m")), took("16699")).flatMap(_.record.film.year) shouldBe Some(2007)
-    // the venue's own original title is its claim
-    Agreement.agreed(Seq(billed), took("16699")).flatMap(_.record.film.year) shouldBe Some(2007)
+    thePoint {
+      Agreement.agreed(Seq(linking("1089789m")), took("16699")) shouldBe None
+      // the copy names the film the feed links: the families taking that film stand
+      Agreement.agreed(Seq(linking("16699m")), took("16699")).flatMap(_.record.film.year) shouldBe Some(2007)
+      // the venue's own original title is its claim
+      Agreement.agreed(Seq(billed), took("16699")).flatMap(_.record.film.year) shouldBe Some(2007)
+    }
   }
 
   "A listing billing a cut of the film" should "run as the record, at the cut's running time" in {
@@ -427,9 +478,11 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       None, None, imdbNumber = 78788), Map("imdb" -> "tt0078788"))
     val imdb = Seq(FamilyTook(FamilyPick(VoterFamily.Imdb, "tt0078788", apocalypse)))
     def billed(runtime: Int) = Seq(listing(KinoMuza, "Apocalypse Now", Some(1979), Some("Francis Ford Coppola"), Some(runtime)))
-    Agreement.agreed(billed(183), imdb).map(_.corroborated) shouldBe Some(Set(Agreement.ListingFacts, Agreement.ListingRuntime))
-    Agreement.agreed(billed(202), imdb).map(_.corroborated) shouldBe Some(Set(Agreement.ListingFacts, Agreement.ListingRuntime))
-    Agreement.agreed(billed(170), imdb) shouldBe None
+    thePoint {
+      Agreement.agreed(billed(183), imdb).map(_.corroborated) shouldBe Some(Set(Agreement.ListingFacts, Agreement.ListingRuntime))
+      Agreement.agreed(billed(202), imdb).map(_.corroborated) shouldBe Some(Set(Agreement.ListingFacts, Agreement.ListingRuntime))
+      Agreement.agreed(billed(170), imdb) shouldBe None
+    }
   }
 
   "The listing's own year and running time" should "credit one taker's record that names no director, as the venue's two votes" in {
@@ -450,7 +503,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     // a record that names its director is credited by the director, never by the year and running time instead
     val directed = Seq(FamilyTook(FamilyPick(VoterFamily.Filmweb, "10131183",
       reporterzy.copy(film = reporterzy.film.copy(directors = Some(Seq("Jess Franco")))))))
-    Agreement.agreed(billed(director = None), directed) shouldBe None
+    thePoint {
+      Agreement.agreed(billed(director = None), directed) shouldBe None
+    }
   }
 
   "Venues billing the title widely" should "complete two takers' agreement on a current film, unless a listing's facts rule it out" in {
@@ -460,19 +515,23 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       Map("imdb" -> "tt46666063"))
     val takers = Seq(VoterFamily.Imdb, VoterFamily.RottenTomatoes).map(f => FamilyTook(FamilyPick(f, "1", peppa)))
     val venues = Seq(models.KinoMuza, models.KinoApollo, models.Rialto).map(listing(_, "Festive Fun with Peppa Cinema Experience"))
-    Agreement.agreed(venues, takers, thisYear = Some(2026)).map(_.corroborated) shouldBe Some(Set(Agreement.Venues))
-    Agreement.agreed(venues.take(2), takers, thisYear = Some(2026)) shouldBe None
-    Agreement.agreed(venues, takers, thisYear = Some(2030)) shouldBe None   // an older film's namesake, billed widely now
-    Agreement.agreed(venues :+ listing(models.KinoBulgarska, "Festive Fun with Peppa Cinema Experience", year = Some(2019)), takers,
-      thisYear = Some(2026)) shouldBe None
+    thePoint {
+      Agreement.agreed(venues, takers, thisYear = Some(2026)).map(_.corroborated) shouldBe Some(Set(Agreement.Venues))
+      Agreement.agreed(venues.take(2), takers, thisYear = Some(2026)) shouldBe None
+      Agreement.agreed(venues, takers, thisYear = Some(2030)) shouldBe None   // an older film's namesake, billed widely now
+      Agreement.agreed(venues :+ listing(models.KinoBulgarska, "Festive Fun with Peppa Cinema Experience", year = Some(2019)), takers,
+        thisYear = Some(2026)) shouldBe None
+    }
   }
 
   "A relay linking a listings site's entry" should "be read without the entry only when it bills a stage work and links one" in {
     val relay  = listing(KinoMuza, "ReTransmisje Met: Na żywo w HD - Così fan tutte")
     val linked = relay.copy(page = Some("https://www.flicks.co.uk/movie/met-opera-cosi-fan-tutte/"))
-    AgreementCandidates.catalogueLinkedRelay(Seq(relay, linked)) shouldBe true
-    AgreementCandidates.catalogueLinkedRelay(Seq(relay)) shouldBe false
-    AgreementCandidates.catalogueLinkedRelay(Seq(listing(KinoMuza, "Klondike").copy(page = linked.page))) shouldBe false
+    thePoint {
+      AgreementCandidates.catalogueLinkedRelay(Seq(relay, linked)) shouldBe true
+      AgreementCandidates.catalogueLinkedRelay(Seq(relay)) shouldBe false
+      AgreementCandidates.catalogueLinkedRelay(Seq(listing(KinoMuza, "Klondike").copy(page = linked.page))) shouldBe false
+    }
   }
 
   "A listing naming a stage work" should "agree on none of its screen namesakes" in {
@@ -483,7 +542,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     ListingShape.stagesAWork(listing(KinoMuza, "OPERA-COSI FAN TUTTE")) shouldBe true
     ListingShape.stagesAWork(listing(KinoMuza, "Met Opera 2026/27: Wolfgang Amadeus Mozart COSÌ FAN TUTTE")) shouldBe true
     val brass = film("Così fan tutte", 1992, "Tinto Brass")
-    Agreement.agreed(Seq(relay), Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb).map(f => FamilyTook(FamilyPick(f, "1", SourceRecord(brass))))) shouldBe None
+    thePoint {
+      Agreement.agreed(Seq(relay), Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb).map(f => FamilyTook(FamilyPick(f, "1", SourceRecord(brass))))) shouldBe None
+    }
   }
 
   it should "agree on a screen adaptation when no listing bills a house and TMDB's own evidence weighs the film best" in {
@@ -504,8 +565,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     Agreement.agreed(Seq(listing(KinoMuza, "Così fan tutte")), takers, modelVote = Some(brass)) should not be empty
     // a house's season record is the relay itself, never a screen adaptation
     val season = SourceRecord(film("The Metropolitan Opera 2026/27: Così fan tutte", 2026, "Phelim McDermott"), Map("tmdb" -> "1703620"))
-    Agreement.agreed(Seq(listing(KinoMuza, "Così fan tutte")), Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb)
-      .map(f => FamilyTook(FamilyPick(f, "1", season))), modelVote = Some(season)) shouldBe None
+    thePoint {
+      Agreement.agreed(Seq(listing(KinoMuza, "Così fan tutte")), Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb)
+        .map(f => FamilyTook(FamilyPick(f, "1", season))), modelVote = Some(season)) shouldBe None
+    }
   }
 
   /** `ask` of a family's lookups over `answers` (no venue page), each answer it reads read of them once, in rounds. */
@@ -523,11 +586,13 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       def directedBy(name: String) = Answer.Known(Nil)
       def record(id: String)       = { asked += id; Answer.Known(None) }
     }
-    asking(family, Seq("Klondike")) { lookups =>
-      val numbered = lookups.candidates(services.identity.vocabulary.CandidateQuery.Title("Klondike")).answered.get
-      numbered.foreach(hit => lookups.film(hit.tmdbId))
+    thePoint {
+      asking(family, Seq("Klondike")) { lookups =>
+        val numbered = lookups.candidates(services.identity.vocabulary.CandidateQuery.Title("Klondike")).answered.get
+        numbered.foreach(hit => lookups.film(hit.tmdbId))
+      }
+      asked.toSeq shouldBe Seq("a", "b", "d", "k1", "k2")   // first (any title), a shared word, no title to judge; then the cap of 6
     }
-    asked.toSeq shouldBe Seq("a", "b", "d", "k1", "k2")   // first (any title), a shared word, no title to judge; then the cap of 6
   }
 
   it should "search no director on a family whose director searches never decided a take, nor a non-Latin title on an English-only one" in {
@@ -544,7 +609,9 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
         lookups.candidates(services.identity.vocabulary.CandidateQuery.Title("Сталкер"))
       }
     }
-    searched.toSeq shouldBe Seq("filmweb title Сталкер", "imdb director Andrzej Wajda", "imdb title Сталкер")
+    thePoint {
+      searched.toSeq shouldBe Seq("filmweb title Сталкер", "imdb director Andrzej Wajda", "imdb title Сталкер")
+    }
   }
 
   "A family taking no film" should "be asked each question once: its lean is read off the resolve that took none, not a second one" in {
@@ -557,8 +624,10 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       case _                                                       => ()
     })
     val verdict = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(counted, NoFilmLookups))
-    verdict.answered.map(_.pick) shouldBe Some(None)
-    asked.groupBy(identity).collect { case (question, times) if times.size > 1 => question } shouldBe empty
+    thePoint {
+      verdict.answered.map(_.pick) shouldBe Some(None)
+      asked.groupBy(identity).collect { case (question, times) if times.size > 1 => question } shouldBe empty
+    }
   }
 
   "A family's resolve of a listing a TMDB-keyed feed links" should "read the link as nothing: the family numbers its own films, never TMDB's" in {
@@ -572,47 +641,59 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     def chosen(of: Listing) = new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(Seq(of), FamilyResolveKeys.Source(new HeldFamilyAnswers(VoterFamily.Imdb,
       Map("tt33394780" -> SourceRecord(film444, Map("imdb" -> "tt33394780")))),
       NoFilmLookups)).answered.map(verdict => verdict.pick.map(_.record.film).orElse(verdict.leaning.map(_.film)))
-    chosen(bare) shouldBe Some(Some(film444))
-    chosen(fed) shouldBe chosen(bare)
+    thePoint {
+      chosen(bare) shouldBe Some(Some(film444))
+      chosen(fed) shouldBe chosen(bare)
+    }
   }
 
   "A family whose questions are not answered yet" should "pick nothing yet — a gap, not a verdict" in {
     val bare = Seq(listing(KinoMuza, "Klondike"))
-    new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, unanswered = true), NoFilmLookups)) shouldBe Answer.Unknown
+    thePoint {
+      new FamilyIdentification(normalizer, IdentityCalibration.resolver).verdict(bare, FamilyResolveKeys.Source(new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty, unanswered = true), NoFilmLookups)) shouldBe Answer.Unknown
+    }
   }
 
   "Two records of one film in two languages" should "be the same film by director, year and a shared title word" in {
-    SameFilm.equivalent(film("Die Unbeugsamen", 2021, "Torsten Körner"), film("Die Unbeugsamen – The Undefeated", 2021, "Torsten Körner")) shouldBe true
-    SameFilm.equivalent(klondike2022, klondike1932) shouldBe false
+    thePoint {
+      SameFilm.equivalent(film("Die Unbeugsamen", 2021, "Torsten Körner"), film("Die Unbeugsamen – The Undefeated", 2021, "Torsten Körner")) shouldBe true
+      SameFilm.equivalent(klondike2022, klondike1932) shouldBe false
+    }
   }
 
   "Two records of one film crediting its director in two transliterations" should "be the same film by title, year and running time" in {
     // DE "Maria's Lovers" (fixture identity-unmatched): Filmweb's "Andriej Konczałowski", IMDb's "Andrei Konchalovsky"
     val filmweb = film("Kochankowie Marii", 1984, "Andriej Konczałowski", 109).copy(originalTitle = Some("Maria's Lovers"))
     val imdb    = film("Maria's Lovers", 1984, "Andrei Konchalovsky", 109)
-    SameFilm.equivalent(filmweb, imdb) shouldBe true
-    SameFilm.equivalent(filmweb, imdb.copy(runtime = Some(95))) shouldBe false
-    SameFilm.equivalent(filmweb, imdb.copy(year = Some(1985))) shouldBe false
-    SameFilm.equivalent(film("Klondike", 2022, "Phil Rosen", 100), klondike2022) shouldBe false
+    thePoint {
+      SameFilm.equivalent(filmweb, imdb) shouldBe true
+      SameFilm.equivalent(filmweb, imdb.copy(runtime = Some(95))) shouldBe false
+      SameFilm.equivalent(filmweb, imdb.copy(year = Some(1985))) shouldBe false
+      SameFilm.equivalent(film("Klondike", 2022, "Phil Rosen", 100), klondike2022) shouldBe false
+    }
   }
 
   "a listing's title" should "name a film whose title only adds a leading article, and no film by a bare article-led fragment" in {
     // DE Zeughauskino "Camp der Verlorenen": TMDB titles Sembène's Camp de Thiaroye "Das Camp der Verlorenen"
     val camp = film("Das Camp der Verlorenen", 1988, "Ousmane Sembène", 154)
-    Agreement.namesIt(listing(KinoMuza, "Camp der Verlorenen"), Seq(camp)) shouldBe true
-    Agreement.namesIt(listing(KinoMuza, "Night at the Opera"), Seq(film("A Night at the Opera", 1935, "Sam Wood"))) shouldBe true
-    // one word after the article is too few to be the film's own title ("Devil" is not "The Devil")
-    Agreement.namesIt(listing(KinoMuza, "Devil"), Seq(film("The Devil", 1908, "D. W. Griffith"))) shouldBe false
-    Agreement.namesIt(listing(KinoMuza, "Camp"), Seq(camp)) shouldBe false
+    thePoint {
+      Agreement.namesIt(listing(KinoMuza, "Camp der Verlorenen"), Seq(camp)) shouldBe true
+      Agreement.namesIt(listing(KinoMuza, "Night at the Opera"), Seq(film("A Night at the Opera", 1935, "Sam Wood"))) shouldBe true
+      // one word after the article is too few to be the film's own title ("Devil" is not "The Devil")
+      Agreement.namesIt(listing(KinoMuza, "Devil"), Seq(film("The Devil", 1908, "D. W. Griffith"))) shouldBe false
+      Agreement.namesIt(listing(KinoMuza, "Camp"), Seq(camp)) shouldBe false
+    }
   }
 
   it should "name no film by the decoration its normalised title drops" in {
     // PL Kino MOK Międzyrzecz "Lalka PREMIERA" (cleaned "Lalka"): the premiere names no "Premiera" (1976)
     val premiere = listing(KinoMuza, "Lalka PREMIERA").copy(title = "Lalka premiera", cleanTitle = "Lalka")
-    Agreement.namesIt(premiere, Seq(film("Premiera", 1976, "Jerzy Hoffman"))) shouldBe false
-    Agreement.namesIt(premiere, Seq(film("Lalka", 2026, "Maciej Kawalski"))) shouldBe true
-    // a programme prefix the cleaned title keeps still names its film
-    Agreement.namesIt(listing(KinoMuza, "WAJDA: re-wizje: Bez znieczulenia"), Seq(film("Bez znieczulenia", 1978, "Andrzej Wajda"))) shouldBe true
+    thePoint {
+      Agreement.namesIt(premiere, Seq(film("Premiera", 1976, "Jerzy Hoffman"))) shouldBe false
+      Agreement.namesIt(premiere, Seq(film("Lalka", 2026, "Maciej Kawalski"))) shouldBe true
+      // a programme prefix the cleaned title keeps still names its film
+      Agreement.namesIt(listing(KinoMuza, "WAJDA: re-wizje: Bez znieczulenia"), Seq(film("Bez znieczulenia", 1978, "Andrzej Wajda"))) shouldBe true
+    }
   }
 
   it should "name no film by the event its search form drops" in {
@@ -622,9 +703,11 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     Agreement.namesIt(moulin, Seq(film("Le Moulin", 2017, "Huang Ya-li"))) shouldBe true
     // a search form dropping a second title, not an event a "+" bolts on, still lets that title name its film
     val bilingual = listing(KinoMuza, "BARWY OCHRONNE / CAMOUFLAGE").copy(searchTitle = Some("BARWY OCHRONNE"))
-    Agreement.namesIt(bilingual, Seq(Film("Камуфляж", Some("Камуфляж"), Seq("Camouflage"), Some(2026), None, None, None, None))) shouldBe true
-    // a search form keeping the film names it still
-    Agreement.namesIt(listing(KinoMuza, "Kino Konesera: Róża").copy(searchTitle = Some("Róża")), Seq(film("Róża", 2011, "Wojciech Smarzowski"))) shouldBe true
+    thePoint {
+      Agreement.namesIt(bilingual, Seq(Film("Камуфляж", Some("Камуфляж"), Seq("Camouflage"), Some(2026), None, None, None, None))) shouldBe true
+      // a search form keeping the film names it still
+      Agreement.namesIt(listing(KinoMuza, "Kino Konesera: Róża").copy(searchTitle = Some("Róża")), Seq(film("Róża", 2011, "Wojciech Smarzowski"))) shouldBe true
+    }
   }
 
   it should "name a film's title only as part of another candidate's title it bills whole" in {
@@ -642,18 +725,22 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     // a title only an article longer is the same name: US "THE BRIDE OF FRANKENSTEIN" names Whale's "Bride of Frankenstein"
     val bride = listing(KinoMuza, "THE BRIDE OF FRANKENSTEIN")
     val whale = film("Bride of Frankenstein", 1935, "James Whale")
-    namedWithinAnother(Seq(bride), Seq(whale), Seq(Seq(whale), Seq(film("The Bride of Frankenstein", 2026, "X")))) shouldBe false
+    thePoint {
+      namedWithinAnother(Seq(bride), Seq(whale), Seq(Seq(whale), Seq(film("The Bride of Frankenstein", 2026, "X")))) shouldBe false
+    }
   }
 
   it should "name a film piece by piece, each of the film's pieces a run of the listing's at its place and one of them whole" in {
     // UK Showcase's "Paddington Bear: Winter Warmers" ×12, IMDb's "Paddington: Winter Warmers" (2025)
     val warmers = film("Paddington: Winter Warmers", 2025, "")
-    Agreement.namesIt(listing(KinoMuza, "Paddington Bear: Winter Warmers"), Seq(warmers)) shouldBe true
-    // a piece of three letters names nothing; no piece whole, no naming; pieces out of place, or more of them, neither
-    Agreement.namesIt(listing(KinoMuza, "It Follows: Chapter Two"), Seq(film("It: Chapter Two", 2019, "Andy Muschietti"))) shouldBe false
-    Agreement.namesIt(listing(KinoMuza, "Paddington Bear: Winter Warmers Live"), Seq(film("Paddington: Winter Specials", 2025, ""))) shouldBe false
-    Agreement.namesIt(listing(KinoMuza, "Winter Warmers: Paddington Bear"), Seq(warmers)) shouldBe false
-    Agreement.namesIt(listing(KinoMuza, "Paddington Bear: Winter Warmers: Live"), Seq(warmers)) shouldBe false
+    thePoint {
+      Agreement.namesIt(listing(KinoMuza, "Paddington Bear: Winter Warmers"), Seq(warmers)) shouldBe true
+      // a piece of three letters names nothing; no piece whole, no naming; pieces out of place, or more of them, neither
+      Agreement.namesIt(listing(KinoMuza, "It Follows: Chapter Two"), Seq(film("It: Chapter Two", 2019, "Andy Muschietti"))) shouldBe false
+      Agreement.namesIt(listing(KinoMuza, "Paddington Bear: Winter Warmers Live"), Seq(film("Paddington: Winter Specials", 2025, ""))) shouldBe false
+      Agreement.namesIt(listing(KinoMuza, "Winter Warmers: Paddington Bear"), Seq(warmers)) shouldBe false
+      Agreement.namesIt(listing(KinoMuza, "Paddington Bear: Winter Warmers: Live"), Seq(warmers)) shouldBe false
+    }
   }
 
   // ── namesakes the families' popularity picks over what the billing says (DE/PL recording 38355584482) ──────────────
@@ -671,13 +758,15 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     Agreement.agreed(Seq(listing(KinoMuza, "NOSFERATU")), takers ++ Seq(lean)) should not be empty
     // the silent film itself, the families agreeing on it
     val murnauTakers = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb).map(f => FamilyTook(FamilyPick(f, "1", murnau)))
-    Agreement.agreed(silent, murnauTakers).map(_.record.film.year) shouldBe Some(Some(1922))
-    Seq("Stummfilm mit Live-Musik: Metropolis", "Silent film with live score: Metropolis", "Kino nieme: Metropolis",
-      "Film niemy z muzyką na żywo: Metropolis", "Cine mudo: Metropolis", "Ciné-concert, film muet : Metropolis").foreach { title =>
-      withClue(title)(ListingShape.billsASilentFilm(listing(KinoMuza, title)) shouldBe true)
-    }
-    Seq("Metropolis", "Silent Night", "The Silent Twins", "Stumm", "Niemy świadek").foreach { title =>
-      withClue(title)(ListingShape.billsASilentFilm(listing(KinoMuza, title)) shouldBe false)
+    thePoint {
+      Agreement.agreed(silent, murnauTakers).map(_.record.film.year) shouldBe Some(Some(1922))
+      Seq("Stummfilm mit Live-Musik: Metropolis", "Silent film with live score: Metropolis", "Kino nieme: Metropolis",
+        "Film niemy z muzyką na żywo: Metropolis", "Cine mudo: Metropolis", "Ciné-concert, film muet : Metropolis").foreach { title =>
+        withClue(title)(ListingShape.billsASilentFilm(listing(KinoMuza, title)) shouldBe true)
+      }
+      Seq("Metropolis", "Silent Night", "The Silent Twins", "Stumm", "Niemy świadek").foreach { title =>
+        withClue(title)(ListingShape.billsASilentFilm(listing(KinoMuza, title)) shouldBe false)
+      }
     }
   }
 
@@ -690,10 +779,12 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val takers  = Seq(VoterFamily.Filmweb, VoterFamily.Metacritic, VoterFamily.RottenTomatoes).map(f => FamilyTook(FamilyPick(f, "1", segan)))
     val imdb    = FamilyVerdict(VoterFamily.Imdb, Some(FamilyPick(VoterFamily.Imdb, "tt21818188", segan)), Seq(segan, chabrol))
     val wiki    = FamilyVerdict(VoterFamily.Wiki, Some(FamilyPick(VoterFamily.Wiki, "Q886823", chabrol)), Seq(chabrol))
-    Agreement.agreed(Seq(listing(KinoMuza, "Hitchcock & Chabrol: Blood Relatives")), takers ++ Seq(imdb, wiki)) shouldBe None
-    // the series' banner naming the director of the film the families take is the series' screening of it
-    Agreement.agreed(Seq(listing(KinoMuza, "Noah Segan: Blood Relatives")), takers ++ Seq(imdb, wiki)) should not be empty
-    Agreement.agreed(Seq(listing(KinoMuza, "Blood Relatives")), takers ++ Seq(imdb, wiki)) should not be empty
+    thePoint {
+      Agreement.agreed(Seq(listing(KinoMuza, "Hitchcock & Chabrol: Blood Relatives")), takers ++ Seq(imdb, wiki)) shouldBe None
+      // the series' banner naming the director of the film the families take is the series' screening of it
+      Agreement.agreed(Seq(listing(KinoMuza, "Noah Segan: Blood Relatives")), takers ++ Seq(imdb, wiki)) should not be empty
+      Agreement.agreed(Seq(listing(KinoMuza, "Blood Relatives")), takers ++ Seq(imdb, wiki)) should not be empty
+    }
   }
 
   "A venue synopsis that names the director of a namesake a family weighed" should "not take the namesake by another director" in {
@@ -704,9 +795,11 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     val takers = Seq(VoterFamily.Wiki, VoterFamily.RottenTomatoes).map(f => FamilyTook(FamilyPick(f, "1", ipson)))
     val imdb   = FamilyVerdict(VoterFamily.Imdb, Some(FamilyPick(VoterFamily.Imdb, "tt0453533", ipson)), Seq(ipson, brea))
     def billed(synopsis: String) = listing(KinoMuza, "Unrest").copy(names = VenueNames.of(Seq(synopsis)))
-    Agreement.agreed(Seq(billed("When Harvard PhD student Jennifer Brea is struck down at 28 by a fever")), takers :+ imdb) shouldBe None
-    // a synopsis naming the taken film's own director, or only a namesake director's surname, says nothing against it
-    Agreement.agreed(Seq(billed("Jason Todd Ipson's horror; Jennifer Brea is not in it")), takers :+ imdb) should not be empty
-    Agreement.agreed(Seq(billed("A student named Brea works in the morgue")), takers :+ imdb) should not be empty
+    thePoint {
+      Agreement.agreed(Seq(billed("When Harvard PhD student Jennifer Brea is struck down at 28 by a fever")), takers :+ imdb) shouldBe None
+      // a synopsis naming the taken film's own director, or only a namesake director's surname, says nothing against it
+      Agreement.agreed(Seq(billed("Jason Todd Ipson's horror; Jennifer Brea is not in it")), takers :+ imdb) should not be empty
+      Agreement.agreed(Seq(billed("A student named Brea works in the morgue")), takers :+ imdb) should not be empty
+    }
   }
 }

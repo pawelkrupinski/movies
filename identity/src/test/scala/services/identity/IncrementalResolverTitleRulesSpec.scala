@@ -10,6 +10,7 @@ import services.titles.rules.{MatchReach, RuleScope, TitleRule, TitleRuleKey, Ti
 import tools.IndependentCases
 
 import services.identity.vocabulary.TitleDecorations
+import tools.ThePoint.thePoint
 
 /** The incremental model restored after its country's title rules changed, nothing else of its rules version moving:
  *  it decides as a whole resolve under the new rules -- the takes and families, whatever kind of rule moved -- and
@@ -98,43 +99,57 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
       case ((r, h), (_, resolves, families)) => (r + resolves, h + families) }
 
   "a model restored under other title rules" should "decide as a whole resolve under them, a query rule dropped" in {
-    diverging(premiereDropped) shouldBe empty
+    thePoint {
+      diverging(premiereDropped) shouldBe empty
+    }
   }
 
   it should "decide as a whole resolve under them, a key rule added that folds two films' titles" in {
-    diverging(endsFolded) shouldBe empty
+    thePoint {
+      diverging(endsFolded) shouldBe empty
+    }
   }
 
   it should "decide as a whole resolve under them, a venue's own rule added" in {
-    diverging(heliosYear) shouldBe empty
+    thePoint {
+      diverging(heliosYear) shouldBe empty
+    }
   }
 
   it should "re-resolve some families, and fewer than a whole resolve holds, when a rule reaches some titles" in {
-    Seq(premiereDropped, endsFolded, heliosYear).map(resolvedOf(_)).foreach { case (resolved, held) =>
-      resolved should be > 0
-      resolved should be < held
+    thePoint {
+      Seq(premiereDropped, endsFolded, heliosYear).map(resolvedOf(_)).foreach { case (resolved, held) =>
+        resolved should be > 0
+        resolved should be < held
+      }
     }
   }
 
   it should "re-resolve nothing for a rule no title reads, nor after a restart under the same rules" in {
-    resolvedOf(unread)._1 shouldBe 0
-    resolvedOf(before)._1 shouldBe 0
+    thePoint {
+      resolvedOf(unread)._1 shouldBe 0
+      resolvedOf(before)._1 shouldBe 0
+    }
   }
 
   it should "record rules that fold alike alike, so a renumbering or a note re-resolves nothing beyond the same rules'" in {
-    TitleRuleRecord.of(renumbered.rules) shouldBe TitleRuleRecord.of(before.rules)
-    TitleRuleRecord.of(unread.rules) should not be TitleRuleRecord.of(before.rules)
-    resolvedOf(renumbered)._1 shouldBe 0
+    thePoint {
+      TitleRuleRecord.of(renumbered.rules) shouldBe TitleRuleRecord.of(before.rules)
+      TitleRuleRecord.of(unread.rules) should not be TitleRuleRecord.of(before.rules)
+      resolvedOf(renumbered)._1 shouldBe 0
+    }
   }
 
   it should "rebuild the normaliser its record names, reading every title as the rules recorded" in {
     val again = TitleRuleRecord.normalizer(TitleRuleRecord.of(premiereDropped.rules), before).get
-    TitleRuleRecord.of(again.rules) shouldBe TitleRuleRecord.of(premiereDropped.rules)
-    Seq("Oficjalna premiera: Lalka", "Filmowy Klub Seniora - Belle", "Gwiezdne Wojny: Nowa Nadzieja").foreach { title =>
-      again.searchQuery(title) shouldBe premiereDropped.searchQuery(title)
-      again.sanitize(title) shouldBe premiereDropped.sanitize(title)
+    thePoint {
+      TitleRuleRecord.of(again.rules) shouldBe TitleRuleRecord.of(premiereDropped.rules)
+      Seq("Oficjalna premiera: Lalka", "Filmowy Klub Seniora - Belle", "Gwiezdne Wojny: Nowa Nadzieja").foreach { title =>
+        again.searchQuery(title) shouldBe premiereDropped.searchQuery(title)
+        again.sanitize(title) shouldBe premiereDropped.sanitize(title)
+      }
+      TitleRuleRecord.normalizer("not a record", before) shouldBe None
     }
-    TitleRuleRecord.normalizer("not a record", before) shouldBe None
   }
 
   /** A seed's corpus taken into a store under `before`, its stored families then edited by `stored`, and restored under
@@ -158,8 +173,10 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
     val billed = (f: StoredFamily) => f.copy(titles = f.titles.map(t => t.copy(searches = t.searches + "Zzyzx Festival: Lalka")))
     tampered(identity)._1 shouldBe 0
     val (resolved, held) = tampered(billed)
-    resolved should (be > 0 and be >= held)
-    tampered(billed, IncrementalResolver.Mutation.IgnoreTitleForms)._1 shouldBe 0
+    thePoint {
+      resolved should (be > 0 and be >= held)
+      tampered(billed, IncrementalResolver.Mutation.IgnoreTitleForms)._1 shouldBe 0
+    }
   }
 
   // The archive builds every listing's fields by the rules; a member whose fields moved outside its evidence node reads
@@ -170,8 +187,10 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
     tampered(_.copy(members = Some(0L)), IncrementalResolver.Mutation.IgnoreMembers)._1 shouldBe 0
     // a search title moved, as a query rule moves it, reads as another member
     val searchedOtherwise = (l: Listing) => l.copy(searchTitle = Some(s"${l.title} otherwise"))
-    IndependentCases.map(Seeds)(seed => rulesOnly(seed, unread, IncrementalResolver.Mutation.None, searchedOtherwise))
-      .collect { case (agrees, resolved, held) if !agrees || resolved < held => (resolved, held) } shouldBe empty
+    thePoint {
+      IndependentCases.map(Seeds)(seed => rulesOnly(seed, unread, IncrementalResolver.Mutation.None, searchedOtherwise))
+        .collect { case (agrees, resolved, held) if !agrees || resolved < held => (resolved, held) } shouldBe empty
+    }
   }
 
   it should "re-resolve a family stored before its title forms were kept" in {
@@ -181,7 +200,9 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
     store.replace(Set.empty, store.families().map(_.copy(titles = None)))
     val again  = model(corpus.lookups, unread, store)
     again.restore(corpus.listings)
-    again.familiesResolved shouldBe IdentityResolver.resolveWith(corpus.listings, corpus.lookups, unread, calibration, IdentityResolver.Mutation.None).families
+    thePoint {
+      again.familiesResolved shouldBe IdentityResolver.resolveWith(corpus.listings, corpus.lookups, unread, calibration, IdentityResolver.Mutation.None).families
+    }
   }
 
   it should "re-resolve every family when the store holds no title rules it can read" in {
@@ -192,13 +213,17 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
     val again  = model(corpus.lookups, before, store)
     again.restore(corpus.listings)
     val whole  = IdentityResolver.resolveWith(corpus.listings, corpus.lookups, before, calibration, IdentityResolver.Mutation.None)
-    again.familiesResolved should be >= whole.families
-    ResolutionSignature.of(again) shouldBe ResolutionSignature.of(whole)
+    thePoint {
+      again.familiesResolved should be >= whole.families
+      ResolutionSignature.of(again) shouldBe ResolutionSignature.of(whole)
+    }
   }
 
   "the rules version" should "digest the relay rows, which the resolver reads outside the country's normaliser" in {
     val version = IncrementalResolver.rulesVersion("code", calibration, TitleDecorations.None, vocabulary.PinConstraints.None)
-    version should endWith (s":${TitleRuleRecord.relayVersion}")
-    TitleRuleRecord.relayVersion should fullyMatch regex "[0-9a-f]+"
+    thePoint {
+      version should endWith (s":${TitleRuleRecord.relayVersion}")
+      TitleRuleRecord.relayVersion should fullyMatch regex "[0-9a-f]+"
+    }
   }
 }

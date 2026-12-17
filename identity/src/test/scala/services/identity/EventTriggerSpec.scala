@@ -8,6 +8,7 @@ import tools.{ManualScheduler, MutableClock}
 import java.time.{Duration, Instant}
 import scala.concurrent.duration._
 import services.identity.vocabulary.EventTrigger
+import tools.ThePoint.thePoint
 
 /** [[EventTrigger]] runs a projection once a burst of the model's batches goes quiet, and never later than the cap
  *  after the burst's first — so a scrape's change reaches the films within the cap, a burst in one projection. */
@@ -31,13 +32,17 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     w.after(1)
     w.runs shouldBe 1
     w.after(600)
-    w.runs shouldBe 1                       // nothing asked since
+    thePoint {
+      w.runs shouldBe 1                       // nothing asked since
+    }
   }
 
   it should "run at the cap after a burst's first request however long the burst" in {
     val w = new World
     (1 to 12).foreach { _ => w.trigger.request(); w.after(20) }   // never 30 s quiet, 240 s long
-    w.runs shouldBe 2                       // at 120 s, and 120 s after the next burst's first, at 240 s
+    thePoint {
+      w.runs shouldBe 2                       // at 120 s, and 120 s after the next burst's first, at 240 s
+    }
   }
 
   it should "run an answer's short window within it, however a scrape's long one keeps asking beside it" in {
@@ -49,7 +54,9 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     (1 to 10).foreach { _ => w.trigger.request(EventTrigger.Answer); w.afterMillis(500) }   // a burst of answers, never a second quiet
     w.runs shouldBe 2                       // at the 5 s cap after the burst's first
     w.after(60)
-    w.runs shouldBe 2                       // nothing asked since
+    thePoint {
+      w.runs shouldBe 2                       // nothing asked since
+    }
   }
 
   // Read once (CLAUDE.md): a caller that read the clock for its unit of work asks at that instant, and the burst is the same.
@@ -59,13 +66,17 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     w.after(29)
     w.runs shouldBe 0
     w.after(2)
-    w.runs shouldBe 1
+    thePoint {
+      w.runs shouldBe 1
+    }
   }
 
   it should "not run until asked" in {
     val w = new World
     w.after(3600)
-    w.runs shouldBe 0
+    thePoint {
+      w.runs shouldBe 0
+    }
   }
 
   it should "run again after a doubling backoff while a run does not settle, and from the start once one does" in {
@@ -82,8 +93,10 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     w.after(240); w.runs shouldBe 4          // 4 min, and settled: no more
     w.after(3600); w.runs shouldBe 4
     w.settles = false
-    w.trigger.request(); w.after(30); w.runs shouldBe 5
-    w.after(60); w.runs shouldBe 6           // the backoff started over
+    thePoint {
+      w.trigger.request(); w.after(30); w.runs shouldBe 5
+      w.after(60); w.runs shouldBe 6           // the backoff started over
+    }
   }
 
   it should "leave a run already due sooner when asked to retry one made elsewhere" in {
@@ -93,8 +106,10 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     w.after(30); w.runs shouldBe 1
     w.after(3600); w.runs shouldBe 1
     w.trigger.retry()                        // the hourly reconcile did not settle: 1 min (the settled run reset it)
-    w.after(59); w.runs shouldBe 1
-    w.after(1); w.runs shouldBe 2
+    thePoint {
+      w.after(59); w.runs shouldBe 1
+      w.after(1); w.runs shouldBe 2
+    }
   }
 
   // KINOWO-31: a drain on a stopping worker asked its trigger for a run after the trigger's scheduler had shut
@@ -104,8 +119,10 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     val w = new World
     w.trigger.request()
     w.scheduler.shutdown()
-    noException should be thrownBy { w.trigger.request(); w.trigger.retry(); w.trigger.once(1.second)(()) }
-    w.runs shouldBe 0
+    thePoint {
+      noException should be thrownBy { w.trigger.request(); w.trigger.retry(); w.trigger.once(1.second)(()) }
+      w.runs shouldBe 0
+    }
   }
 
   // A run that threw went into its future, and nothing ran it again until the next request (the concurrency review's P3).
@@ -119,6 +136,8 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     w.runs shouldBe 1
     failing = false
     w.after(60)
-    w.runs shouldBe 2
+    thePoint {
+      w.runs shouldBe 2
+    }
   }
 }

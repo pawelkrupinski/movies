@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.FilmTable
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.Question
+import tools.ThePoint.thePoint
 
 /** A cluster's last settled take stands while its take waits ([[StandingTakes]]): served in the waiting take's place,
  *  typed by the hold, while that take takes no film or another film over the same listings — no film with none settled
@@ -43,11 +44,13 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     served(standing, model, agreed)._1 shouldBe agreed
     val waiting  = took(None, muza, multikino)
     val (got, pass) = served(standing, waiting, waiting, Set(record))
-    got shouldBe theSameInstanceAs (agreed)
-    pass.keys.get(agreed) shouldBe "7"
-    standing.holdOf("7", agreed.members).map(_.waits) shouldBe Some(Set(record))
-    served(standing, waiting, waiting)._1 shouldBe theSameInstanceAs (waiting)
-    standing.holdOf("7", agreed.members) shouldBe None
+    thePoint {
+      got shouldBe theSameInstanceAs (agreed)
+      pass.keys.get(agreed) shouldBe "7"
+      standing.holdOf("7", agreed.members).map(_.waits) shouldBe Some(Set(record))
+      served(standing, waiting, waiting)._1 shouldBe theSameInstanceAs (waiting)
+      standing.holdOf("7", agreed.members) shouldBe None
+    }
   }
 
   // The owner, 2026-12-05 ("hold only the blanking writes, per cluster"): a worker that starts holds no settled take, so
@@ -63,8 +66,10 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     standing.settledSinceBoot("7") shouldBe true
     val pass = new AgreementPass(1L, 1)                   // an apply no longer holding cluster 7
     standing.served(ModelResolution.of(), Nil, pass, (_, _) => Set.empty)
-    standing.settledSinceBoot("7") shouldBe false
-    new StandingTakes().settledSinceBoot("7") shouldBe false // a restart: nothing settled yet
+    thePoint {
+      standing.settledSinceBoot("7") shouldBe false
+      new StandingTakes().settledSinceBoot("7") shouldBe false // a restart: nothing settled yet
+    }
   }
 
   // R1 (the owner, 2026-12-04): the hold has no bound -- every wait ends as its questions are answered or given up on,
@@ -74,8 +79,10 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)
     val waiting  = took(None, muza, multikino)
-    (1 to 1000).foreach(_ => served(standing, waiting, waiting, Set(record))._1 shouldBe theSameInstanceAs (agreed))
-    served(standing, waiting, waiting)._1 shouldBe theSameInstanceAs (waiting)
+    thePoint {
+      (1 to 1000).foreach(_ => served(standing, waiting, waiting, Set(record))._1 shouldBe theSameInstanceAs (agreed))
+      served(standing, waiting, waiting)._1 shouldBe theSameInstanceAs (waiting)
+    }
   }
 
   // R1, no temporary wrong resolves (the owner, 2026-12-04: "keep the last good take or show none"): a take that waits
@@ -89,9 +96,11 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     served(standing, agreed, agreed, Set(record))._1 shouldBe theSameInstanceAs (agreed)   // its own film waits as it stands
     val fresh       = new StandingTakes
     val (none, pass) = served(fresh, provisional, provisional, Set(record))
-    (none.film, none.fallback, none.members) shouldBe ((None, None, provisional.members))
-    pass.keys.get(none) shouldBe "7"
-    served(fresh, provisional, provisional)._1 shouldBe theSameInstanceAs (provisional)   // its wait ended: decided
+    thePoint {
+      (none.film, none.fallback, none.members) shouldBe ((None, None, provisional.members))
+      pass.keys.get(none) shouldBe "7"
+      served(fresh, provisional, provisional)._1 shouldBe theSameInstanceAs (provisional)   // its wait ended: decided
+    }
   }
 
   // the owner, 2026-12-05: "keep current take for everyone including new one until it changes" -- a listing joining a
@@ -110,7 +119,9 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val provisional = took(Some(1), muza, multikino, helios)
     served(standing, provisional, provisional, Set(record))._1 shouldBe theSameInstanceAs (got)   // R1: no film found meanwhile
     val settled  = took(Some(913760), muza, multikino, helios)
-    served(standing, settled, settled)._1 shouldBe theSameInstanceAs (settled)
+    thePoint {
+      served(standing, settled, settled)._1 shouldBe theSameInstanceAs (settled)
+    }
   }
 
   it should "change every listing once, straight to the take it settles on" in {
@@ -120,8 +131,10 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val waiting  = took(None, muza, multikino, helios)
     served(standing, waiting, waiting, Set(record))._1.film shouldBe Some(913760)
     val other    = took(Some(2), muza, multikino, helios)
-    served(standing, other, other)._1 shouldBe theSameInstanceAs (other)
-    standing.holdOf("7", other.members) shouldBe None
+    thePoint {
+      served(standing, other, other)._1 shouldBe theSameInstanceAs (other)
+      standing.holdOf("7", other.members) shouldBe None
+    }
   }
 
   // R1: a joiner another cluster serves another film is never served this one's meanwhile
@@ -133,7 +146,9 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     apply(ours, theirs)(Set.empty)
     val (grown, left) = (took(None, muza, multikino, helios), took(Some(2), palacowe))
     val got = apply(grown, left)(Set(record)).head
-    (got.film, got.members) shouldBe ((None, grown.members))
+    thePoint {
+      (got.film, got.members) shouldBe ((None, grown.members))
+    }
   }
 
   "A cluster a listing left" should "be served its take as it stands, nothing held" in {
@@ -141,8 +156,10 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)
     val reshaped = took(None, muza)
-    served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
-    standing.holdOf("7", reshaped.members) shouldBe None
+    thePoint {
+      served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
+      standing.holdOf("7", reshaped.members) shouldBe None
+    }
   }
 
   // DE "SPIONE UNTER UNS" (Identity takes #750, seed 64): a listing left the cluster settled on 1422031, its take waited on
@@ -152,8 +169,10 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)
     val reshaped = took(Some(913760), muza)
-    served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
-    served(standing, took(Some(1), muza), took(Some(1), muza), Set(record))._1.film shouldBe None   // another film: nothing stands
+    thePoint {
+      served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
+      served(standing, took(Some(1), muza), took(Some(1), muza), Set(record))._1.film shouldBe None   // another film: nothing stands
+    }
   }
 
   // prod UK 2026-12-06 (build 17b6e9f): "The Hunger Games: Sunrise on the Reaping" settled on 1300968 over 738 listings; in one
@@ -166,9 +185,11 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     val agreed   = took(Some(913760), muza, multikino)
     served(standing, agreed, agreed)
     val reshaped = took(Some(913760), muza, helios)
-    served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
-    standing.holdOf("7", reshaped.members) shouldBe None
-    served(standing, took(Some(1), muza, helios), took(Some(1), muza, helios), Set(record))._1.film shouldBe None   // another film: nothing stands
+    thePoint {
+      served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
+      standing.holdOf("7", reshaped.members) shouldBe None
+      served(standing, took(Some(1), muza, helios), took(Some(1), muza, helios), Set(record))._1.film shouldBe None   // another film: nothing stands
+    }
   }
 
   // R1 still: the joiner another cluster serves another film settled is never served this one's, a listing having left or not
@@ -178,6 +199,8 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     def apply(decisions: ResolverDecision*)(waits: Set[Question]) = servedTwo(standing, decisions, waits)
     apply(took(Some(913760), muza, multikino), took(Some(2), helios, palacowe))(Set.empty)
     val reshaped = took(Some(913760), muza, helios)
-    apply(reshaped, took(Some(2), palacowe))(Set(record)).head.film shouldBe None
+    thePoint {
+      apply(reshaped, took(Some(2), palacowe))(Set(record)).head.film shouldBe None
+    }
   }
 }

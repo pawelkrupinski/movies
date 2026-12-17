@@ -7,6 +7,7 @@ import services.identity.vocabulary.{CatalogueId, CatalogueSources, VoterFamily}
 import models.{KinoMuza, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 /** Every signal of the model and the agreement stage, read off one cluster as the unified model's features. */
 class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
@@ -31,22 +32,26 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
 
   "a cluster's contenders" should "be the TMDB candidates some node did not deny, each with the model's signals" in {
     val found = contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30), candidate(52000, klondike1932, 0.02, denied = true)))))
-    found.map(_.film) shouldBe Seq("tmdb:913760")
-    found.head.signals("model.logit") shouldBe logit(0.30)
-    found.head.signals.keySet should contain allOf ("model.lean", "model.best", "listing.facts", "title.namesIt")
-    found.head.signals.get("model.deniedBySome") shouldBe None
+    thePoint {
+      found.map(_.film) shouldBe Seq("tmdb:913760")
+      found.head.signals("model.logit") shouldBe logit(0.30)
+      found.head.signals.keySet should contain allOf ("model.lean", "model.best", "listing.facts", "title.namesIt")
+      found.head.signals.get("model.deniedBySome") shouldBe None
+    }
   }
 
   it should "credit a family's take to the TMDB candidate it names by IMDb id, and turn a film only it names into its own contender" in {
     val imdbTakes = took(VoterFamily.Imdb, SourceRecord(klondike2022.copy(imdbNumber = 0), Map("imdb" -> "tt16315948")))
     val wikiTakes = took(VoterFamily.Wiki, SourceRecord(film("Klondike", 1932, "Phil Rosen"), Map("imdb" -> "tt0022873")))
     val found = contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30))), Seq(imdbTakes, wikiTakes))).map(c => c.film -> c.signals).toMap
-    found.keySet shouldBe Set("tmdb:913760", "imdb:tt0022873")
-    found("tmdb:913760").get("family.imdb.took") shouldBe Some(1.0)
-    found("tmdb:913760").get("family.dissent") shouldBe Some(1.0)
-    found("imdb:tt0022873").get("family.wiki.took") shouldBe Some(1.0)
-    found("imdb:tt0022873").get("model.unscored") shouldBe Some(1.0)
-    found("imdb:tt0022873").get("listing.contradicts") shouldBe Some(1.0)
+    thePoint {
+      found.keySet shouldBe Set("tmdb:913760", "imdb:tt0022873")
+      found("tmdb:913760").get("family.imdb.took") shouldBe Some(1.0)
+      found("tmdb:913760").get("family.dissent") shouldBe Some(1.0)
+      found("imdb:tt0022873").get("family.wiki.took") shouldBe Some(1.0)
+      found("imdb:tt0022873").get("model.unscored") shouldBe Some(1.0)
+      found("imdb:tt0022873").get("listing.contradicts") shouldBe Some(1.0)
+    }
   }
 
   it should "join a film IMDb names by its id alone to the TMDB candidate another family's record names by TMDB id" in {
@@ -55,8 +60,10 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val imdbOnly = took(VoterFamily.Imdb, SourceRecord(gits.copy(directors = Some(Seq("Oshii Mamoru"))), Map("imdb" -> "tt0113568")))
     val wiki     = took(VoterFamily.Wiki, SourceRecord(gits.copy(title = "Kōkaku Kidōtai", directors = None), Map("imdb" -> "tt0113568", "tmdb" -> "9323")))
     val found = contenders(evidence(Seq(node(candidate(9323, gits.copy(title = "Ghost in the Shell (1995)"), 0.2))), Seq(imdbOnly, wiki)))
-    found.map(_.film) shouldBe Seq("tmdb:9323")
-    found.head.familyIds shouldBe Map("imdb" -> "x", "wiki" -> "x")
+    thePoint {
+      found.map(_.film) shouldBe Seq("tmdb:9323")
+      found.head.familyIds shouldBe Map("imdb" -> "x", "wiki" -> "x")
+    }
   }
 
   it should "join to one film no two records its facts hold apart, whatever an undated record of the title links them by" in {
@@ -73,14 +80,18 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val decision = ResolverDecision(listings.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)()
     val found = contenders(ClusterEvidence(listings, decision, Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(candidate(1132522, undated, 0.02)))),
       verdicts, Nil, _ => None, thisYear = 2026))
-    found.filter(_.signals.contains("families.current")).map(_.film) shouldBe empty
-    found.filter(c => c.signals.contains("family.imdb.took") && c.signals.contains("family.filmweb.took")).map(_.film) shouldBe empty
+    thePoint {
+      found.filter(_.signals.contains("families.current")).map(_.film) shouldBe empty
+      found.filter(c => c.signals.contains("family.imdb.took") && c.signals.contains("family.filmweb.took")).map(_.film) shouldBe empty
+    }
   }
 
   it should "carry the agreement's own verdict as a signal" in {
     val record = SourceRecord(klondike2022.copy(imdbNumber = 0), Map("imdb" -> "tt16315948"))
     val three  = Seq(VoterFamily.Imdb, VoterFamily.Wiki, VoterFamily.Filmweb).map(took(_, record))
-    contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30))), three)).head.signals.get("agreement.quorum") shouldBe Some(1.0)
+    thePoint {
+      contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30))), three)).head.signals.get("agreement.quorum") shouldBe Some(1.0)
+    }
   }
 
   it should "carry no agreement verdict where only review sites take the film, as the stage then takes nothing" in {
@@ -90,7 +101,9 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val reviews = Seq(VoterFamily.RottenTomatoes, VoterFamily.Metacritic).map(took(_, record))
     contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30))), reviews)).head.signals.get("agreement.quorum") shouldBe None
     val withFilmweb = reviews :+ took(VoterFamily.Filmweb, record)
-    contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30))), withFilmweb)).head.signals.get("agreement.quorum") shouldBe Some(1.0)
+    thePoint {
+      contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30))), withFilmweb)).head.signals.get("agreement.quorum") shouldBe Some(1.0)
+    }
   }
 
   it should "read a family that weighed the film and leaned to another as turning it down" in {
@@ -98,15 +111,19 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val old  = SourceRecord(film("Old", 2022, "M. Night Shyamalan").copy(directors = None))
     val lean = FamilyVerdict(VoterFamily.RottenTomatoes, None, weighed = Seq(SourceRecord(klondike2022), old), leaning = Some(old))
     val found = contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30))), Seq(lean))).find(_.film == "tmdb:913760").get
-    found.signals.get("family.turnedDown") shouldBe Some(1.0)
+    thePoint {
+      found.signals.get("family.turnedDown") shouldBe Some(1.0)
+    }
   }
 
   it should "read the venue posters: a match within the vote's bits, and another candidate's match against a film" in {
     val posters = Seq(Map(TmdbId(913760) -> Some(3), TmdbId(52000) -> Some(20)))
     val found = contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.30), candidate(52000, klondike1932, 0.10))), posters = posters))
       .map(c => c.film -> c.signals).toMap
-    found("tmdb:913760").get("poster.match") shouldBe Some(1.0)
-    found("tmdb:52000").get("poster.otherMatches") shouldBe Some(1.0)
+    thePoint {
+      found("tmdb:913760").get("poster.match") shouldBe Some(1.0)
+      found("tmdb:52000").get("poster.otherMatches") shouldBe Some(1.0)
+    }
   }
 
   it should "credit the rule a node took the film by, and the pooled vote when no node did" in {
@@ -114,7 +131,9 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val own = ResolverDecision(bare.map(_.key), Some(TmdbId(913760)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)(trace)
     contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.9))), decision = own)).head.signals.get("rule.director") shouldBe Some(1.0)
     val pooled = ResolverDecision(bare.map(_.key), Some(TmdbId(913760)), 0.9, ResolverDecision.Basis.PooledMatch, Nil)()
-    contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.9))), decision = pooled)).head.signals.get("rule.pooled") shouldBe Some(1.0)
+    thePoint {
+      contenders(evidence(Seq(node(candidate(913760, klondike2022, 0.9))), decision = pooled)).head.signals.get("rule.pooled") shouldBe Some(1.0)
+    }
   }
 
   "the guards" should "veto a film the title does not name, and another edition than the title numbers" in {
@@ -127,7 +146,9 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val pucio  = only("Baczne oczka", Film("Pucio kocha zwierzaki", year = Some(2026)))
     vetoes(pucio.signals.getOrElse(_, 0.0)) shouldBe Seq("title.namesNone")
     val worlds = only("League of Legends Worlds 26 | Finals in Cinema", Film("League of Legends Worlds25 - Finals in Cinema", year = Some(2025)))
-    vetoes(worlds.signals.getOrElse(_, 0.0)) should contain("edition.apart")
+    thePoint {
+      vetoes(worlds.signals.getOrElse(_, 0.0)) should contain("edition.apart")
+    }
   }
 
   "the model's lean a family leans to too" should "fill a current release, never an older namesake a one-off event fits" in {
@@ -148,8 +169,10 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
         Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(candidate(51608, korean, 0.08)))), verdicts, Nil, _ => None, thisYear = 2026)))
         .map { case (contender, rule) => contender.film -> rule }
     }
-    filled(2010) shouldBe None
-    filled(2025) shouldBe Some("tmdb:51608" -> "model.lean&count.leaning&title.namesIt&film.current")
+    thePoint {
+      filled(2010) shouldBe None
+      filled(2025) shouldBe Some("tmdb:51608" -> "model.lean&count.leaning&title.namesIt&film.current")
+    }
   }
 
   /** The film a lone candidate's fill takes and the rule it takes it by, if any: the cluster's listings, the model's one
@@ -170,7 +193,9 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     // YOUR EYES": Filmweb takes a namesake, the model scores it, nothing else speaks for it — a single family's take adds
     // wrong films as often as right ones (§20.6; 13 wrong of the 26 Filmweb fills on the capture of 2026-10-13)
     val sparrows = film("Sparrows", 1926, "William Beaudine", 84, imdb = 17423)
-    filledBy(Seq(listing(KinoMuza, "Sparrows")), 73575, sparrows, Seq(took(VoterFamily.Filmweb, recordOf(sparrows)))) shouldBe None
+    thePoint {
+      filledBy(Seq(listing(KinoMuza, "Sparrows")), 73575, sparrows, Seq(took(VoterFamily.Filmweb, recordOf(sparrows)))) shouldBe None
+    }
   }
 
   "a film database's take the venue's feed links" should "fill the film, two sources naming it, unless contested by an older namesake" in {
@@ -188,9 +213,11 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
       Seq(took(VoterFamily.Wiki, recordOf(ladies)), took(VoterFamily.Imdb, recordOf(short)))) shouldBe None
     // contested, but a current release (DE "The Arab", Cineamo's 1001315m): the feed and a database's take stand
     val arab = film("The Arab", 2026, "Malek Bensmaïl", 90, imdb = 39230003)
-    filledBy(Seq(linked("The Arab", "1001315m")), 1001315, arab,
-      Seq(took(VoterFamily.Filmweb, recordOf(arab)), took(VoterFamily.Imdb, recordOf(film("The Arab", 1924, "Rex Ingram", 70, imdb = 14674))))) shouldBe
-      Some("tmdb:1001315" -> "family.feedLink&film.current")
+    thePoint {
+      filledBy(Seq(linked("The Arab", "1001315m")), 1001315, arab,
+        Seq(took(VoterFamily.Filmweb, recordOf(arab)), took(VoterFamily.Imdb, recordOf(film("The Arab", 1924, "Rex Ingram", 70, imdb = 14674))))) shouldBe
+        Some("tmdb:1001315" -> "family.feedLink&film.current")
+    }
   }
 
   it should "fill nothing where the year the feed copied denied the title's first hit" in {
@@ -215,10 +242,12 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     val ukrainian = film("Camouflage", 2026, "Lyubov Durakova", 90, imdb = 30000001)
     val older     = film("Camouflage", 2016, "Imge Özbilge", 80, imdb = 6000001)
     val camouflage = Seq(listing(KinoMuza, "Camouflage OmU", year = Some(2026)).copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, "1735950m"))))
-    UnifiedRules.resolver.filled(contenders(ClusterEvidence(camouflage, ResolverDecision(camouflage.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)(),
-      Seq(IdentityResolver.NodeEvidence(camouflage.map(_.key), Seq(candidate(1177883, older, 0.05, denied = true).copy(measures = Map("year.delta" -> Measure.Number(10))),
-        candidate(1735950, ukrainian, 0.6).copy(rank = Some(2))))), Seq(took(VoterFamily.Filmweb, recordOf(ukrainian))), Nil, _ => None, thisYear = 2026)))
-      .map { case (contender, rule) => contender.film -> rule } shouldBe Some("tmdb:1735950" -> "family.feedLink&!family.dissent")
+    thePoint {
+      UnifiedRules.resolver.filled(contenders(ClusterEvidence(camouflage, ResolverDecision(camouflage.map(_.key), None, 0.1, ResolverDecision.Basis.BelowThreshold, Nil)(),
+        Seq(IdentityResolver.NodeEvidence(camouflage.map(_.key), Seq(candidate(1177883, older, 0.05, denied = true).copy(measures = Map("year.delta" -> Measure.Number(10))),
+          candidate(1735950, ukrainian, 0.6).copy(rank = Some(2))))), Seq(took(VoterFamily.Filmweb, recordOf(ukrainian))), Nil, _ => None, thisYear = 2026)))
+        .map { case (contender, rule) => contender.film -> rule } shouldBe Some("tmdb:1735950" -> "family.feedLink&!family.dissent")
+    }
   }
 
   "a film database's take of the namesake the release veto kept" should "fill it, unless the veto took out the search's first hit" in {
@@ -235,22 +264,26 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
         Seq(IdentityResolver.NodeEvidence(listings.map(_.key), Seq(kept, vetoed))), Seq(took(VoterFamily.Filmweb, recordOf(nadzieja))), Nil,
         _ => None, thisYear = 2026))).map { case (contender, rule) => contender.film -> rule }
     }
-    fill(vetoedRank = 15) shouldBe Some("tmdb:277730" -> "family.releaseKept&!model.vetoedAbove")
-    // PL Kino za Rogiem Cafe's "Stan wyjątkowy": the veto took out TMDB's FIRST hit (Hřebejk's 2024 film, the venue's) and
-    // Filmweb takes Brešan's 2018 namesake beside it — the take is the veto's own reading, nothing besides
-    fill(vetoedRank = 1) shouldBe None
-    // no namesake vetoed: Filmweb's take alone
-    filledBy(Seq(listing(KinoMuza, "NADZIEJA")), 277730, nadzieja, Seq(took(VoterFamily.Filmweb, recordOf(nadzieja)))) shouldBe None
+    thePoint {
+      fill(vetoedRank = 15) shouldBe Some("tmdb:277730" -> "family.releaseKept&!model.vetoedAbove")
+      // PL Kino za Rogiem Cafe's "Stan wyjątkowy": the veto took out TMDB's FIRST hit (Hřebejk's 2024 film, the venue's) and
+      // Filmweb takes Brešan's 2018 namesake beside it — the take is the veto's own reading, nothing besides
+      fill(vetoedRank = 1) shouldBe None
+      // no namesake vetoed: Filmweb's take alone
+      filledBy(Seq(listing(KinoMuza, "NADZIEJA")), 277730, nadzieja, Seq(took(VoterFamily.Filmweb, recordOf(nadzieja)))) shouldBe None
+    }
   }
 
   "a film database's take the venue's director credit names" should "fill the film, though the venue states no year" in {
     // UK Picture House Uckfield's "The Misanthrope (NT Live)", crediting Indhu Rubasingham: IMDb takes the 2026 production
     val misanthrope = film("The Misanthrope", 2026, "Indhu Rubasingham", 165, imdb = 39000001)
     val credited    = Seq(listing(KinoMuza, "The Misanthrope (NT Live)", director = Some("Indhu Rubasingham")))
-    filledBy(credited, 1693710, misanthrope, Seq(took(VoterFamily.Imdb, recordOf(misanthrope)))) shouldBe Some("tmdb:1693710" -> "family.director")
-    // another director credited: no fill
-    filledBy(Seq(listing(KinoMuza, "The Misanthrope (NT Live)", director = Some("Simon Godwin"))), 1693710, misanthrope,
-      Seq(took(VoterFamily.Imdb, recordOf(misanthrope)))) shouldBe None
+    thePoint {
+      filledBy(credited, 1693710, misanthrope, Seq(took(VoterFamily.Imdb, recordOf(misanthrope)))) shouldBe Some("tmdb:1693710" -> "family.director")
+      // another director credited: no fill
+      filledBy(Seq(listing(KinoMuza, "The Misanthrope (NT Live)", director = Some("Simon Godwin"))), 1693710, misanthrope,
+        Seq(took(VoterFamily.Imdb, recordOf(misanthrope)))) shouldBe None
+    }
   }
 
   "a family's take of the model's lean" should "fill a current release, or one two families take, never an older namesake one takes" in {
@@ -263,9 +296,11 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
       Some("tmdb:1500000" -> "and.leanTakers&!family.dissent&film.current")
     // UK Mockingbird's "Love Actually With Wine": Metacritic and RT take Curtis's 2003 film, the model leans to it
     val love = film("Love Actually", 2003, "Richard Curtis", 135, imdb = 314331)
-    filledBy(Seq(listing(KinoMuza, "Love Actually With Wine")), 508, love,
-      Seq(took(VoterFamily.Metacritic, recordOf(love)), took(VoterFamily.RottenTomatoes, recordOf(love))), lean = true) shouldBe
-      Some("tmdb:508" -> "and.leanTakers&!family.dissent&count.takers2")
+    thePoint {
+      filledBy(Seq(listing(KinoMuza, "Love Actually With Wine")), 508, love,
+        Seq(took(VoterFamily.Metacritic, recordOf(love)), took(VoterFamily.RottenTomatoes, recordOf(love))), lean = true) shouldBe
+        Some("tmdb:508" -> "and.leanTakers&!family.dissent&count.takers2")
+    }
   }
 
   "a billing under two names" should "fill no film one of them names that another candidate is named by both" in {
@@ -281,10 +316,12 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
       contenders(ClusterEvidence(listings, decision, Seq(IdentityResolver.NodeEvidence(listings.map(_.key),
         Seq(candidate(1735950, gibalenko, 0.08), candidate(139467, zanussi, 0.03, denied = true)))), Nil, Nil, _ => None, thisYear = 2026))
     }
-    found(billed).find(_.film == "tmdb:1735950").map(_.signals.contains("title.anothersOwn")) shouldBe Some(true)
-    UnifiedRules.resolver.filled(found(billed)) shouldBe None
-    // the bare titles alone: the 2026 film, as before
-    UnifiedRules.resolver.filled(found(billed.tail)).map { case (c, rule) => c.film -> rule } shouldBe Some("tmdb:1735950" -> "venues.current")
+    thePoint {
+      found(billed).find(_.film == "tmdb:1735950").map(_.signals.contains("title.anothersOwn")) shouldBe Some(true)
+      UnifiedRules.resolver.filled(found(billed)) shouldBe None
+      // the bare titles alone: the 2026 film, as before
+      UnifiedRules.resolver.filled(found(billed.tail)).map { case (c, rule) => c.film -> rule } shouldBe Some("tmdb:1735950" -> "venues.current")
+    }
   }
 
   "venues.current" should "count only the venues whose own billings leave the film open" in {
@@ -303,8 +340,10 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     }
     val lichtblick = billing("Programmkino Lichtblick e.V.") -> false
     val denying    = Seq("Pollux by Cineplex Paderborn", "Lichtwerk im Ravensberger Park").map(billing(_) -> true)
-    found(lichtblick +: denying) shouldBe None
-    found(lichtblick +: Seq("Kino A", "Kino B").map(billing(_) -> false)) shouldBe Some(1.0)
+    thePoint {
+      found(lichtblick +: denying) shouldBe None
+      found(lichtblick +: Seq("Kino A", "Kino B").map(billing(_) -> false)) shouldBe Some(1.0)
+    }
   }
 
   "a current release billed widely" should "fill no film the title names only within another candidate's title, articles aside" in {
@@ -328,26 +367,34 @@ class UnifiedEvidenceSpec extends AnyFlatSpec with Matchers {
     // the short alone, no other candidate naming more of the billing: no title.anothersOwn, but the billing names it as one
     // piece beside "Rückkehr des Königs", which no venue states a fact of the short's around ([[BilledPiece.ofFamilies]])
     val alone = found(candidate(1434460, short, 0.03))
-    alone.find(_.film == "tmdb:1434460").map(c => (c.signals.contains("title.anothersOwn"), c.signals.contains("bill.piece"))) shouldBe Some((false, true))
-    UnifiedRules.resolver.filled(alone) shouldBe None
+    thePoint {
+      alone.find(_.film == "tmdb:1434460").map(c => (c.signals.contains("title.anothersOwn"), c.signals.contains("bill.piece"))) shouldBe Some((false, true))
+      UnifiedRules.resolver.filled(alone) shouldBe None
+    }
   }
 
   "a pinned rule" should "fire on a conjunction of signals and absences" in {
     val signals = Map("family.filmweb.took" -> 1.0, "model.logit" -> -3.5)
-    UnifiedRules.fires("family.filmweb.took&!model.unscored", signals.getOrElse(_, 0.0)) shouldBe true
-    UnifiedRules.fires("family.filmweb.took&!model.unscored", (signals + ("model.unscored" -> 1.0)).getOrElse(_, 0.0)) shouldBe false
-    UnifiedRules.fires("family.imdb.took", signals.getOrElse(_, 0.0)) shouldBe false
-    UnifiedRules.resolver.pinned should contain ("family.feedLink&!family.dissent")
+    thePoint {
+      UnifiedRules.fires("family.filmweb.took&!model.unscored", signals.getOrElse(_, 0.0)) shouldBe true
+      UnifiedRules.fires("family.filmweb.took&!model.unscored", (signals + ("model.unscored" -> 1.0)).getOrElse(_, 0.0)) shouldBe false
+      UnifiedRules.fires("family.imdb.took", signals.getOrElse(_, 0.0)) shouldBe false
+      UnifiedRules.resolver.pinned should contain ("family.feedLink&!family.dissent")
+    }
   }
 
   "the signal list" should "name every signal once, each with a direction" in {
-    Names.distinct.size shouldBe Names.size
-    RuleGroups.values.toSet.subsetOf(Names.toSet) shouldBe true
+    thePoint {
+      Names.distinct.size shouldBe Names.size
+      RuleGroups.values.toSet.subsetOf(Names.toSet) shouldBe true
+    }
   }
 
   it should "group every acceptance rule, so a model take by any of them reads as the model's rule" in {
     // a rule missing here takes its film with no `rule.*` signal, and the agreement's guards then veto the model's own take
     val rules = new Acceptance(IdentityCalibration.resolver).rules
-    ((rules.aloneRules ++ rules.pooledRules).map(_.name).toSet -- RuleGroups.keySet) shouldBe empty
+    thePoint {
+      ((rules.aloneRules ++ rules.pooledRules).map(_.name).toSet -- RuleGroups.keySet) shouldBe empty
+    }
   }
 }

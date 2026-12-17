@@ -9,6 +9,7 @@ import org.scalatestplus.scalacheck.ScalaCheckPropertyChecks
 
 import scala.util.hashing.MurmurHash3
 import services.identity.vocabulary.{CandidateQuery, ContentHash, TitleDecorations}
+import tools.ThePoint.thePoint
 
 /** The slice digest a stored family keeps: equal content hashes equally however it was built, in
  *  every JVM, and any change to it — however deep — moves the hash. */
@@ -23,21 +24,27 @@ class ContentHashSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyC
   private val queries = Seq(CandidateQuery.Title("Lalka") -> Some(Seq(TmdbId(7), TmdbId(9))), CandidateQuery.Director("Wojciech Has") -> None)
 
   "a slice's digest" should "be equal for equal content, whatever order its maps and sets were built in" in {
-    slice(Seq(TmdbId(7) -> lalka, TmdbId(9) -> film("Lalka", Nil)), queries).digest shouldBe
-      slice(Seq(TmdbId(9) -> film("Lalka", Nil), TmdbId(7) -> lalka), queries.reverse).digest
+    thePoint {
+      slice(Seq(TmdbId(7) -> lalka, TmdbId(9) -> film("Lalka", Nil)), queries).digest shouldBe
+        slice(Seq(TmdbId(9) -> film("Lalka", Nil), TmdbId(7) -> lalka), queries.reverse).digest
+    }
   }
 
   it should "move with any change, however deep in a record" in {
     val base = slice(Seq(TmdbId(7) -> lalka), queries).digest
-    slice(Seq(TmdbId(7) -> film("Lalka", Seq("Wojciech J. Has"))), queries).digest should not be base
-    slice(Seq(TmdbId(7) -> lalka), queries.map { case (q, a) => q -> a.map(_.reverse) }).digest should not be base
-    slice(Seq(TmdbId(7) -> lalka), queries.take(1)).digest should not be base
+    thePoint {
+      slice(Seq(TmdbId(7) -> film("Lalka", Seq("Wojciech J. Has"))), queries).digest should not be base
+      slice(Seq(TmdbId(7) -> lalka), queries.map { case (q, a) => q -> a.map(_.reverse) }).digest should not be base
+      slice(Seq(TmdbId(7) -> lalka), queries.take(1)).digest should not be base
+    }
   }
 
   it should "be the same in every JVM and run: it is persisted beside each stored family" in {
     // Pinned: a change here strands every stored family's digest (a full re-resolve on deploy).
-    ContentHash.of(slice(Seq(TmdbId(7) -> lalka), queries)) shouldBe ContentHash.of(slice(Seq(TmdbId(7) -> lalka), queries))
-    ContentHash.of(("lalka", Some(1968), Seq(1.5, 2.0), Set("a", "b"))) shouldBe PinnedTuple
+    thePoint {
+      ContentHash.of(slice(Seq(TmdbId(7) -> lalka), queries)) shouldBe ContentHash.of(slice(Seq(TmdbId(7) -> lalka), queries))
+      ContentHash.of(("lalka", Some(1968), Seq(1.5, 2.0), Set("a", "b"))) shouldBe PinnedTuple
+    }
   }
 
   // Every listing carries the corpus-wide learned decorations, one shared instance; walking it for
@@ -48,20 +55,26 @@ class ContentHashSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyC
     val some  = TitleDecorations(Set(Seq("kino", "seniora")), Set(Seq("2d")))
     val other = TitleDecorations(Set(Seq("ladies", "night")), Set.empty)
     val listing = MeasuredListing("Lalka", year = Some(2025))
-    ContentHash.of(listing.copy(decorations = some)) shouldBe ContentHash.of(listing.copy(decorations = other))
-    ContentHash.of(listing.copy(title = "Lalka 2")) should not be ContentHash.of(listing)
+    thePoint {
+      ContentHash.of(listing.copy(decorations = some)) shouldBe ContentHash.of(listing.copy(decorations = other))
+      ContentHash.of(listing.copy(title = "Lalka 2")) should not be ContentHash.of(listing)
+    }
   }
 
   it should "hash the constants of the walk as they were first stored" in {
-    ContentHash.of(null) shouldBe 0x9e3779b97f4a7c15L
-    ContentHash.of(None) shouldBe 0x7L
-    ContentHash.of(true) shouldBe 0x4L
-    ContentHash.of(false) shouldBe 0x5L
-    ContentHash.of(TitleDecorations(Set(Seq("2d")), Set.empty)) shouldBe 0xdL
+    thePoint {
+      ContentHash.of(null) shouldBe 0x9e3779b97f4a7c15L
+      ContentHash.of(None) shouldBe 0x7L
+      ContentHash.of(true) shouldBe 0x4L
+      ContentHash.of(false) shouldBe 0x5L
+      ContentHash.of(TitleDecorations(Set(Seq("2d")), Set.empty)) shouldBe 0xdL
+    }
   }
 
   it should "hash any value exactly as the walk first stored did (ContentHashSpec.Reference)" in {
-    forAll(ContentHashSpec.values, minSuccessful(2000)) { value => ContentHash.of(value) shouldBe ContentHashSpec.Reference.of(value) }
+    thePoint {
+      forAll(ContentHashSpec.values, minSuccessful(2000)) { value => ContentHash.of(value) shouldBe ContentHashSpec.Reference.of(value) }
+    }
   }
 
   private val PinnedTuple = 7427319714951912975L
@@ -69,9 +82,11 @@ class ContentHashSpec extends AnyFlatSpec with Matchers with ScalaCheckPropertyC
   "a context's slice" should "move when a piece it reads becomes one the corpus bills beside two whole titles" in {
     def context(spread: Int) = new WholeCorpusContext(_ => None, Map.empty, Nil, Map.empty, Set("paddington"), Map.empty, Map("family cinema" -> spread))
     val reads = CorpusContext.Reads(Set.empty, Set.empty, Set("family cinema"), Set.empty, Set.empty, Set.empty)
-    context(1).repeatedSegment("family cinema") shouldBe false
-    context(2).repeatedSegment("family cinema") shouldBe true
-    context(2).slice(reads).digest should not be context(1).slice(reads).digest
+    thePoint {
+      context(1).repeatedSegment("family cinema") shouldBe false
+      context(2).repeatedSegment("family cinema") shouldBe true
+      context(2).slice(reads).digest should not be context(1).slice(reads).digest
+    }
   }
 }
 
