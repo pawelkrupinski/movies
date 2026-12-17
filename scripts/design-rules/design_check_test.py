@@ -40,7 +40,7 @@ import rules_table  # noqa: E402
 import scala_names  # noqa: E402
 import splits  # noqa: E402
 import thread_locals  # noqa: E402
-from model import DataType, DispatchHead, Module, Name  # noqa: E402
+from model import DataType, DispatchHead, Function, Module, Name  # noqa: E402
 
 RULES = rules_table.load(ROOT)
 EXTRA = rules_table.parse("\n".join([
@@ -668,6 +668,36 @@ class ExemptionsTest(unittest.TestCase):
         port = rules_table.parse("port\tP Q\tForwardingP\tRealP\tFakeP\tClient.build\twhy\n").ports
         self.assertEqual((rules_table.Port(("P", "Q"), "ForwardingP", ("RealP",), ("FakeP",), ("Client.build",), "why"),), port)
         self.assertEqual(["HttpFetch"], [p.traits[0] for p in RULES.ports])
+
+
+class GlobalAdapterTest(unittest.TestCase):
+    """The lint's side of the page-global adapters, over modules written by hand: the JS extractor's leg (JsFactsTest) needs node,
+    and the mutants of design_lint.py must be killed without it."""
+    RULES = rules_table.parse("limit\tmixed-cyclomatic\t3\tjs\nadapter\tjs\tsrc/net.js\tnetwork storage")
+
+    def modules(self) -> List[Module]:
+        net = Module(language="js", path="src/net.js", package="src", globals=("sendRequest", "storedFlag"))
+        util = Module(language="js", path="src/util.js", package="src", globals=("pureHelper",))
+        page = Module(language="js", path="src/page.js", package="src", global_calls_at_load={"sendRequest": 1, "pureHelper": 1, "unknown": 1},
+                      functions=(
+                          Function("mixedCall", 1, cyclomatic=3, global_calls=frozenset({"sendRequest"})),
+                          Function("pureCall", 2, cyclomatic=3, global_calls=frozenset({"pureHelper"})),
+                          Function("headOnAdapter", 3, cyclomatic=4, global_calls=frozenset({"storedFlag"}),
+                                   dispatch=(DispatchHead("global:storedFlag", 1, ((),), ("global:storedFlag",)),)),
+                          Function("headOnPure", 4, cyclomatic=4, global_calls=frozenset({"pureHelper"}),
+                                   dispatch=(DispatchHead("global:pureHelper", 1, ((),), ("global:pureHelper",)),))))
+        return [net, util, page]
+
+    def test_a_bare_call_of_an_adapters_global_is_an_effect_and_another_files_helper_is_not(self) -> None:
+        rows = kinds(design_lint.rows(self.modules(), self.RULES))
+        self.assertEqual({("mixed", "src/page.js:mixedCall"): 3, ("mixed", "src/page.js:headOnAdapter"): 4,
+                          ("import-io", "src/page.js"): 1}, rows)
+
+    def test_a_head_on_a_free_name_that_is_no_adapters_still_dispatches(self) -> None:
+        page = self.modules()[2]
+        decided = design_lint.through_globals(page.functions[3], {"storedFlag": "src/net.js"})
+        self.assertEqual("local:pureHelper", decided.dispatch[0].call)
+        self.assertEqual((), decided.dispatch[0].before)
 
 
 @unittest.skipUnless(js_quality_tools.ready(os.path.join(SCRIPTS, "js-quality-report"), tool_git.shared_runner(), os.environ),
