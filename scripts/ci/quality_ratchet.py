@@ -32,6 +32,9 @@
 #   value-class  value-class-lambda of ANY Scala source: a lambda over a value class the compiler eta-reduces into a
 #                ClassCastException  test/resources/scala-value-class-baseline.tsv  (none)
 #                (quality.ValueClassLambdas: CLAUDE.md, "Typed ids, not strings"; the owner, 2026-12-17); only falls, as safety
+#   point-markers  point-marker / unmarked-tests of a Scala TEST source  test/resources/scala-point-markers-baseline.tsv  (none)
+#                (quality.PointMarkers: a misplaced `thePoint { }`, limit 0 and never kept; the test cases with none, only falling;
+#                the owner, 2026-12-17)
 #   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
 #                (quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
 #                cross-cutting concerns are decorators"); only falls, as safety
@@ -119,11 +122,12 @@ SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "paramet
 LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala source: limit 0, no exception row admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
+POINT_KINDS = ("point-marker", "unmarked-tests")  # quality.PointMarkers, every test source: a misplaced marker (limit 0, never kept), a test without one
 VALUE_CLASS_KINDS = ("value-class-lambda",)  # quality.ValueClassLambdas, every Scala source: a lambda that crashes, per source
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # quality.PortDecorators, per source
 FAMILY_COMPONENTS = baseline_ratchet.FAMILY_COMPONENTS
 FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # quality.Families: a family's score, then its smell components
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS + ("unmarked-tests",)
 
 
 def integer(text: str) -> float:
@@ -321,6 +325,21 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " `xs.map(_.value).map(f)`, or a parameter typed with its opaque type -- or keep it as a dated row of"
             " scala-mixed-exceptions.tsv (`Design: <why>`).",
             unadmitted=VALUE_CLASS_KINDS),
+    Ratchet("point-markers", "test/resources/scala-point-markers-baseline.tsv", "Design", POINT_KINDS,
+            """# THE SCALA POINT-MARKERS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every Scala TEST source (`<module>/src/{test,it,page}/scala`, testkit, itkit: quality.PointMarkers) on 2026-12-17 (the owner: "adopt
+# from bitcashier"): `thePoint { ... }` (testkit's tools.ThePoint) wraps the assertion(s) a test case exists to make, once, as its
+# LAST statement; the families measure reads them as the test's own point, no logic and no clone.
+#   limit           point-marker 0, unmarked-tests 0: a source without a row has every test case marked, every marker well placed
+#   point-marker    <path>, its markers breaking a rule (a second in one test case, not the last statement, outside every test):
+#                   never a row -- no trailer, exception or --update admits one
+#   unmarked-tests  <path>, its test cases with no marker, frozen at the introduction and only falling: a NEW test carries its marker
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one; a kept source (a table-driven spec whose
+# point is the table) is a dated, specific `unmarked-tests` row of scala-mixed-exceptions.tsv under `Design: <why>`.""",
+            "Mark the test's point: wrap the assertion(s) it exists to make in `thePoint { ... }` (`import tools.ThePoint.thePoint`)"
+            " as its last statement, once; move the steps after it above it and the secondary checks out of it (a domain helper"
+            " when they repeat). A marker in a helper is no test's point.",
+            unadmitted=POINT_KINDS),
     Ratchet("ports", "test/resources/scala-ports-baseline.tsv", "Design", PORT_KINDS,
             """# THE SCALA PORTS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every Scala source -- production, test, it, fixtures and the kits -- holding a link of a registered port's chain that

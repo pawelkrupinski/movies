@@ -313,8 +313,8 @@ lazy val base = (project in file("base"))
       jsoup,                 // TextNormalization's HTML-to-text
       scalatestPlay % Test,
     ),
-    // testkit's one source for a spec's raw threads (testkit builds on base, so base's specs compile the file themselves).
-    Test / unmanagedSources += (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / "DedicatedThreads.scala",
+    // testkit's sources for a spec's raw threads and its point marker (testkit builds on base, so base's specs compile them themselves).
+    Test / unmanagedSources ++= Seq("DedicatedThreads", "ThePoint").map(name => (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / s"$name.scala"),
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
@@ -345,6 +345,8 @@ lazy val http = (project in file("http"))
     inConfig(Fixtures)(Defaults.configSettings),
     Fixtures / scalaSource := baseDirectory.value / "src" / "fixtures" / "scala",
     Test / unmanagedClasspath ++= (Fixtures / exportedProducts).value,
+    // testkit's point marker (tools.ThePoint): every test config can mark its tests' points (http's specs cannot reach testkit)
+    Test / unmanagedSources += (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / "ThePoint.scala",
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
@@ -401,7 +403,7 @@ lazy val common = (project in file("common"))
 // are compiled into their test configs as well. A test classpath is never on another module's, so the compilations
 // never meet.
 lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/ManualScheduler", "tools/SpecThreadPools", "tools/Eventually", "tools/SpecClock",
-  "tools/SpecTimeouts", "tools/Answered", "tools/DedicatedThreads", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
+  "tools/SpecTimeouts", "tools/Answered", "tools/DedicatedThreads", "tools/ThePoint", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
   "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec",
   "services/movies/SplitBookingUrlShapes", "services/movies/StoredRowsRepository", "settings/HarnessConfiguration", "settings/HarnessValues",
   "testsupport/SourceTrees", "tools/Equivalence", "services/readmodel/BareResolvedMovie", "services/movies/EnrichedFilm", "models/PosteredFilm").map { name =>
@@ -848,6 +850,8 @@ lazy val quality = (project in file("quality"))
     // and "is this type data?" (project/TypeShapes.scala): quality.Safety reads it, as coupling's typed ids do
     Compile / unmanagedSources ++= Seq("ExceptionTable.scala", "TypeShapes.scala").map(
       (LocalRootProject / baseDirectory).value / "project" / _),
+    // testkit's point marker (tools.ThePoint): quality's specs mark their points too (quality reaches no other module)
+    Test / unmanagedSources += (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / "ThePoint.scala",
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))

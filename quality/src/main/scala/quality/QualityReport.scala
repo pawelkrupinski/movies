@@ -41,6 +41,8 @@ import scala.jdk.CollectionConverters.*
  *               project/ too), limit 0
  *   value-class-lambda  a source's lambdas over a value class that the compiler eta-reduces into a ClassCastException
  *               (ValueClassLambdas: EVERY Scala source), limit 0
+ *   point-marker / unmarked-tests  a test source's misplaced `thePoint { }` markers (limit 0, no row ever) and its test cases
+ *               with none (PointMarkers: every test source), frozen and only falling
  *   string-id   a source's ids declared a bare String / Int / Long (TypedIds), limit 0
  *   hand-json   a source's JSON read by hand -- lookups, node matches, raw decodes, kept parses (HandJson), limit 0
  *   port-bare-impl / private-transport / port-subclass-client  a source's links of a registered port's chain that bypass its
@@ -85,7 +87,7 @@ object QualityReport {
     // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse, the test code's own CPD beside it
     val cpd = Executors.newFixedThreadPool(5)
     val familyLimits = Families.Limits.of(linesOf(root.resolve("test/resources/design-rules.tsv")))
-    val (measurement, groups, testGroups, (listIdioms, valueClassLambdas), ports, (families, _), longTests) =
+    val (measurement, groups, testGroups, (listIdioms, valueClassLambdas), ports, (families, _), longTests, points) =
       try {
         val clones     = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
         val testClones = cpd.submit(() => Clones.of(TestClones.testSources(root).map(s => s.path -> s.text)))
@@ -102,7 +104,8 @@ object QualityReport {
         val tests = testTrees.get()
         (all, clones.get(), testClones.get(), lists.get(), portLinks.get(),
           Families.measureWith(Families.productionRead(sources, all.trees), Families.readParsed(tests)),
-          TestClones.longMethods(tests.map { case (source, tree) => source.path -> tree }))
+          TestClones.longMethods(tests.map { case (source, tree) => source.path -> tree }),
+          tests.collect { case (source, Right(tree)) => source.path -> PointMarkers.of(tree) })
       } finally cpd.shutdown()
     val measured = measurement.methods
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
@@ -112,15 +115,15 @@ object QualityReport {
     val construction = options.get("--construction").map(built => ConstructionIo.sites(linesOf(Paths.get(built))))
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ TestClones.lengthRows(longTests) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
       clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
-      SafetyRows.rows(measurement) ++ ListIdioms.rows(listIdioms) ++ ValueClassLambdas.rows(valueClassLambdas) ++ TypedIds.rows(measurement.stringIds) ++ HandJson.rows(measurement.handJson) ++
+      SafetyRows.rows(measurement) ++ ListIdioms.rows(listIdioms) ++ ValueClassLambdas.rows(valueClassLambdas) ++ PointMarkers.rows(points) ++ TypedIds.rows(measurement.stringIds) ++ HandJson.rows(measurement.handJson) ++
       PortDecorators.rows(ports) ++ construction.toSeq.flatMap(ConstructionIo.rows) ++ Families.rows(families, familyLimits))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
-    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++ TestClones.longMethodReport(longTests) ++
+    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++ TestClones.longMethodReport(longTests) ++ PointMarkers.report(points) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report) ++
       FamilyReport.report(families, familyLimits)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
-    options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++ ListIdioms.explained(listIdioms) ++ ValueClassLambdas.explained(valueClassLambdas) ++
+    options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++ ListIdioms.explained(listIdioms) ++ ValueClassLambdas.explained(valueClassLambdas) ++ PointMarkers.explained(points) ++
       TypedIds.explained(measurement.stringIds) ++ HandJson.explained(measurement.handJson) ++ PortDecorators.explained(ports) ++
       construction.toSeq.flatMap(ConstructionIo.explained) ++ FamilyReport.explained(families, familyLimits)))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, ${testGroups.size} test clone groups, " +

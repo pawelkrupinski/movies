@@ -26,6 +26,7 @@ SAFETY = "test/resources/scala-safety-baseline.tsv"
 TYPED_IDS = "test/resources/scala-typed-ids-baseline.tsv"
 HAND_JSON = "test/resources/scala-hand-json-baseline.tsv"
 VALUE_CLASS = "test/resources/scala-value-class-baseline.tsv"
+POINTS = "test/resources/scala-point-markers-baseline.tsv"
 CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 PORTS = "test/resources/scala-ports-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
@@ -67,6 +68,9 @@ limit\thand-json\t0
 hand-json\ta/src/main/scala/A.scala\t4
 limit\tvalue-class-lambda\t0
 value-class-lambda\ta/src/test/scala/ASpec.scala\t2
+limit\tpoint-marker\t0
+limit\tunmarked-tests\t0
+unmarked-tests\ta/src/test/scala/ASpec.scala\t7
 limit\tport-bare-impl\t0
 port-bare-impl\ta/src/test/scala/ASpec.scala\t3
 limit\tprivate-transport\t0
@@ -102,7 +106,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, FAMILY: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, POINTS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, FAMILY: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -568,6 +572,26 @@ class QualityRatchetTest(ScratchRepositoryCase):
                                     f"value-class-lambda {frozen} 2 -> 1")
         self.commit({"test/resources/scala-mixed-exceptions.tsv": f"value-class-lambda\t{new}\t2026-12-17\twhy\t1\n"}, "keep one")
         self.assert_passes(added)
+
+    def test_a_new_unmarked_test_or_a_misplaced_marker_is_refused_an_exception_keeps_only_unmarked_tests(self):
+        """The point markers (the owner, 2026-12-17): a source's unmarked test cases only fall -- a new test source with one, or a
+        frozen source gaining one, is refused whatever the trailer (a NEW test carries its marker), a fall is recorded -- and a
+        misplaced marker is refused outright: a dated scala-mixed-exceptions.tsv row keeps unmarked tests, never a marker."""
+        frozen, new = "a/src/test/scala/ASpec.scala", "a/src/test/scala/BSpec.scala"
+        added = rows(f"unmarked-tests\t{new}\t1")
+        head = self.commit({POINTS: added}, "a new spec\n\nDesign: no trailer admits it")
+        self.assert_fails(added, "BSpec.scala", rng=f"{self.base}..{head}")
+        self.commit({POINTS: ROWS}, "back")
+        self.assert_fails(rows(f"unmarked-tests\t{frozen}\t8", drop=(f"unmarked-tests\t{frozen}",)),
+                          f"unmarked-tests {frozen}: 8, past its baseline 7")
+        self.assert_only_unrecorded(rows(f"unmarked-tests\t{frozen}\t5", drop=(f"unmarked-tests\t{frozen}",)),
+                                    f"unmarked-tests {frozen} 7 -> 5")
+        misplaced = rows(f"point-marker\t{frozen}\t1")
+        self.assert_fails(misplaced, f"point-marker {frozen}: 1, past the limit 0")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": f"unmarked-tests\t{new}\t2026-12-17\twhy\t1\n"
+                                                                  f"point-marker\t{frozen}\t2026-12-17\twhy\t1\n"}, "keep")
+        self.assert_passes(added)
+        self.assert_fails(misplaced, "point-marker")
 
     def test_the_json_ld_flattening_the_exceptions_hold_is_theirs_any_other_source_still_refused(self):
         """THE ONE HAND-JSON EXCEPTION (the owner, 2026-12-14): a `hand-json` key the exceptions table holds is left to it
