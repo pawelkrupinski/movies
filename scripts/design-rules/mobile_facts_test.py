@@ -71,6 +71,11 @@ class ImportIoTest(unittest.TestCase):
         self.assertEqual(1, m.import_io)
         self.assertEqual(["age"], [f.name for f in m.functions])
 
+    def test_a_delegated_property_defers_its_work_to_the_first_read(self) -> None:
+        delegated = kotlin(Prefs="private val Context.dataStore by preferencesDataStore(name = \"prefs\")\n")["app/Prefs.kt"]
+        eager = kotlin(Prefs="private val dataStore = preferencesDataStore(name = \"prefs\")\n")["app/Prefs.kt"]
+        self.assertEqual((0, 1), (delegated.import_io, eager.import_io))
+
 
 class MixedTest(unittest.TestCase):
     def test_an_effect_with_two_decisions_is_mixed_and_a_pure_decision_is_not(self) -> None:

@@ -311,13 +311,31 @@ def defined_types(language: str, text: str) -> List[str]:
     return [t.name for t in types_of(language, code_of(text)) if t.declared]
 
 
+DELEGATE = re.compile(r"^[^\n=]*\bva[lr]\s[^\n=]*\bby\s+[\w.]+\s*\(", re.M)
+
+
+def delegated_properties(language: str, code: str) -> List[Span]:
+    """A Kotlin `val x by f(...)`: the delegate defers its work to the first read, so loading the file runs none of it."""
+    if language != "kotlin":
+        return []
+    spans: List[Span] = []
+    for m in DELEGATE.finditer(code):
+        depth, end = 0, m.end() - 1
+        for end in range(m.end() - 1, len(code)):
+            depth += (code[end] == "(") - (code[end] == ")")
+            if depth == 0:
+                break
+        spans.append((m.start(), end + 1))
+    return spans
+
+
 def module(language: str, path: str, text: str, defines: Dict[str, str], new: bool = False) -> Module:
     """One Swift or Kotlin file's facts; `defines` maps every type name of the language to the file declaring it."""
     code = code_of(text)
     types = types_of(language, code)
     declared = declared_functions(language, code, types)
     imports: FrozenSet[str] = frozenset(defines[t] for t in named_types(code, True) if defines.get(t, path) != path)
-    load = blanked(code, [t.whole for t in types] + [f.whole for f in declared], (0, len(code)))
+    load = blanked(code, [t.whole for t in types] + [f.whole for f in declared] + delegated_properties(language, code), (0, len(code)))
     count = optional_booleans.swift_count if language == "swift" else optional_booleans.kotlin_count
     return Module(language=language, path=path, package=os.path.dirname(path), names=names_of(types, declared),
                   effects=effects_in(language, code), state=state_of(language, code, types, declared),
