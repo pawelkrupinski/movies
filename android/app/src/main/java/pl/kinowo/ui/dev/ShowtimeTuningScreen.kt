@@ -54,6 +54,8 @@ import pl.kinowo.model.Film
 import pl.kinowo.ui.common.CardSpacingStyle
 import pl.kinowo.ui.common.CinemaHeaderStyle
 import pl.kinowo.ui.common.FilmDetailStyle
+import pl.kinowo.SystemClocks
+import pl.kinowo.ui.common.LocalClock
 import pl.kinowo.ui.common.LocalCardSpacingStyle
 import pl.kinowo.ui.common.LocalCinemaHeaderStyle
 import pl.kinowo.ui.common.LocalFilmDetailStyle
@@ -358,5 +360,5 @@ internal fun ResolutionReadout() {
 @Preview(widthDp = 380, heightDp = 800)
 @Composable
 private fun ShowtimeTuningScreenPreview() {
-    ShowtimeTuningScreen()
+    CompositionLocalProvider(LocalClock provides SystemClocks.wall) { ShowtimeTuningScreen() }
 }

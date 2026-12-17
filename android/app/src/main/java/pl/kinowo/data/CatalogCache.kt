@@ -1,5 +1,6 @@
 package pl.kinowo.data
 
+import android.content.Context
 import java.io.File
 
 /**
@@ -13,6 +14,16 @@ import java.io.File
  */
 class CatalogCache(dir: File) {
     data class Cached(val body: String, val etag: String)
+
+    companion object {
+        /** The app's durable one: under `filesDir`, which the OS does not evict. */
+        fun inAppFiles(context: Context): CatalogCache = CatalogCache(context.filesDir)
+
+        /** The catalog snapshot bundled in the APK's assets, or null when it cannot be read. */
+        fun bundledSeed(context: Context): String? = runCatching {
+            context.assets.open("catalog-seed.json").bufferedReader().use { it.readText() }
+        }.getOrNull()
+    }
 
     private val bodyFile = File(dir, "catalog-body.json")
     private val etagFile = File(dir, "catalog-etag.txt")

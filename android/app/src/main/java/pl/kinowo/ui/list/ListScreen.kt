@@ -34,7 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import pl.kinowo.model.today
 import pl.kinowo.R
 import pl.kinowo.filter.FilterFacets
 import pl.kinowo.filter.DateFilter
@@ -148,9 +148,10 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
     // to once per calendar day until the first swipe. The decision reads
     // DataStore directly (see KinowoViewModel.shouldShowSwipeHint).
     val moviesLoaded = films.isNotEmpty()
+    val clock = viewModel.clock
     LaunchedEffect(moviesLoaded) {
         if (!moviesLoaded) return@LaunchedEffect
-        val today = LocalDate.now().toString()
+        val today = clock.today().toString()
         if (viewModel.shouldShowSwipeHint(today)) {
             showSwipeHint = true
             viewModel.markSwipeHintShown(today)
@@ -163,7 +164,7 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
     // that have left it (no future screening). See KinowoViewModel.
     val context = LocalContext.current
     LaunchedEffect(moviesLoaded) {
-        if (moviesLoaded) viewModel.purgePostersIfNeeded(context, LocalDate.now().toString())
+        if (moviesLoaded) viewModel.purgePostersIfNeeded(context, clock.today().toString())
     }
 
     Box(Modifier.fillMaxSize()) {

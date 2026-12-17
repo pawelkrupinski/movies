@@ -33,7 +33,7 @@ object DateLabel {
     /** [isoDate] is `YYYY-MM-DD`; the year is spelled out unless it is [currentYear]. Returns [isoDate] itself if it doesn't parse
      *  (defensive only — every `date` this app decodes comes from the API's
      *  own ISO-formatted field). */
-    fun format(isoDate: String, locale: Locale = Locale.getDefault(), currentYear: Int = LocalDate.now().year): String {
+    fun format(isoDate: String, locale: Locale = Locale.getDefault(), currentYear: Int): String {
         val date = runCatching { LocalDate.parse(isoDate) }.getOrNull() ?: return isoDate
         val yearSuffix = if (date.year == currentYear) "" else " ${date.year}"
         val dayName = if (locale.language == "pl") {

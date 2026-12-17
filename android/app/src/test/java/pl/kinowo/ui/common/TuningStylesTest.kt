@@ -1,5 +1,7 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,7 +86,7 @@ class TuningStylesTest {
     @Test
     fun cinemaHeaderFontSizeWidensTheHeader() {
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 Row {
                     Box(Modifier.width(180.dp)) {
                         CompositionLocalProvider(LocalCinemaHeaderStyle provides CinemaHeaderStyle(fontSize = 24.sp)) {
@@ -97,7 +99,7 @@ class TuningStylesTest {
                         }
                     }
                 }
-            }
+            }}
         }
 
         val heights = textHeights("KinoX")
@@ -118,7 +120,7 @@ class TuningStylesTest {
     @Test
     fun filmDetailShowingsHeaderFontIsTunable() {
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 Column {
                     Box(Modifier.height(420.dp).fillMaxWidth()) {
                         CompositionLocalProvider(LocalFilmDetailStyle provides FilmDetailStyle(showingsHeaderFontSize = 26.sp)) {
@@ -131,7 +133,7 @@ class TuningStylesTest {
                         }
                     }
                 }
-            }
+            }}
         }
 
         val heights = textHeights("Seanse")

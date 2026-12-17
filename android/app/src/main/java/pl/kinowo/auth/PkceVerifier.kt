@@ -1,6 +1,5 @@
 package pl.kinowo.auth
 
-import android.content.Context
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -35,18 +34,4 @@ interface PendingVerifierStore {
     fun put(verifier: String)
     /** The waiting verifier, removed: one sign-in, one exchange. */
     fun take(): String?
-}
-
-class SharedPrefsPendingVerifierStore(context: Context) : PendingVerifierStore {
-    private val prefs = context.getSharedPreferences("kinowo_auth", Context.MODE_PRIVATE)
-
-    override fun put(verifier: String) {
-        prefs.edit().putString(KEY, verifier).apply()
-    }
-
-    override fun take(): String? = prefs.getString(KEY, null).also { prefs.edit().remove(KEY).apply() }
-
-    private companion object {
-        const val KEY = "pendingVerifier"
-    }
 }

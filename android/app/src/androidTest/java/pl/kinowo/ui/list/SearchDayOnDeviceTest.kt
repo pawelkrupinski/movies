@@ -1,5 +1,8 @@
 package pl.kinowo.ui.list
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.Context
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -52,9 +55,9 @@ class SearchDayOnDeviceTest {
             Film(title = "Milczenie owiec", searchTitles = listOf("The Silence of the Lambs"), showings = listOf(on(tomorrow))),
         )
         val repository = RepertoireRepository(StaticRepertoireApi(films), JsonListCache(context.cacheDir, "rep_search_day", Film.serializer()))
-        runBlocking { repository.reload("warszawa") }
+        runBlocking { repository.reload("warszawa", SystemClocks.wall.instant()) }
         val viewModel = testKinowoViewModel(context, repository)
-        compose.setContent { KinowoTheme { ListScreen(viewModel, onOpenFilm = {}) } }
+        compose.setContent { KinowoTheme { CompositionLocalProvider(LocalClock provides viewModel.clock) { ListScreen(viewModel, onOpenFilm = {}) } } }
         compose.waitUntil(SettleTimeoutMs) { cardShown("Dziś grany") }
     }
 

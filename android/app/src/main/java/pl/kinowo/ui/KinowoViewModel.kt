@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import android.content.Context
 import coil3.imageLoader
 import coil3.memory.MemoryCache
+import java.time.Clock
 import pl.kinowo.auth.AuthRepository
 import pl.kinowo.data.PosterCachePurge
 import pl.kinowo.auth.StateSync
@@ -79,6 +80,8 @@ class KinowoViewModel(
     private val location: GrantedLocationSource,
     /** Whether this app version is still served; asked once in [start]. */
     private val clientSupportGate: ClientSupportGate,
+    /** The one clock: each entry point below reads it once and hands the instant down. */
+    internal val clock: Clock,
     /** Becomes [viewModelScope] — cancelled when the ViewModel is cleared. Passed
      *  in so [Factory] can hand the same scope to [sync]. */
     scope: CoroutineScope,
@@ -192,8 +195,8 @@ class KinowoViewModel(
 
     /** On the page for [page], the days the search brought in, drawn lighter; null when none is. */
     fun outsideDays(page: DateFilter): ((String) -> Boolean)? {
-        // `now` as `filmsFor`'s: the filter's own default, read as the page is drawn.
-        return searchDay.outsideDays(page, zone = currentZone())
+        // `now` as `filmsFor`'s: read as the page is drawn.
+        return searchDay.outsideDays(page, clock.instant(), currentZone())
     }
 
     /** Lands inbound links; see [DeepLinkRouter]. */
@@ -223,7 +226,7 @@ class KinowoViewModel(
         all: List<Film>,
         hidden: Set<String>,
         disabledCinemas: Set<String> = emptySet(),
-    ): List<Film> = FilterFacets.filmsFor(all, date, filters.axes, hidden, disabledCinemas, currentZone())
+    ): List<Film> = FilterFacets.filmsFor(all, date, filters.axes, hidden, disabledCinemas, clock.instant(), currentZone())
 
     /** The selected CITY's local zone — its own where the catalog gave it one,
      *  else its country's (live catalog entry when present, else the compile-time
@@ -260,7 +263,7 @@ class KinowoViewModel(
         started = true
         repository.loadCachedData()
         detailsRepository.loadCachedData()
-        repository.pruneStaleShowings(zone = currentZone())
+        repository.pruneStaleShowings(clock.instant(), currentZone())
         // Revalidate the country/city catalog on cold open (conditional GET; a
         // 304 costs only headers). Non-blocking — the UI renders from the
         // seeded/persisted catalog meanwhile.
@@ -313,8 +316,9 @@ class KinowoViewModel(
                 }
             }
         }
-        val listing = async { repository.reload(citySlug) }
-        val det = async { detailsRepository.reload(citySlug) }
+        val now = clock.instant()
+        val listing = async { repository.reload(citySlug, now) }
+        val det = async { detailsRepository.reload(citySlug, now) }
         listing.await(); det.await()
     }
 
@@ -323,7 +327,8 @@ class KinowoViewModel(
     }
 
     fun onResume() {
-        repository.pruneStaleShowings(zone = currentZone())
+        val now = clock.instant()
+        repository.pruneStaleShowings(now, currentZone())
         // Revalidate the catalog on each foreground (city-independent, so before
         // the early return below when no city is chosen yet).
         viewModelScope.launch { catalogRepository.reload() }
@@ -335,8 +340,8 @@ class KinowoViewModel(
         val slug = selectedCity.value ?: return
         viewModelScope.launch {
             coroutineScope {
-                async { repository.reloadIfStale(slug) }
-                async { detailsRepository.reloadIfStale(slug) }
+                async { repository.reloadIfStale(slug, now) }
+                async { detailsRepository.reloadIfStale(slug, now) }
             }
         }
     }
@@ -473,6 +478,7 @@ class KinowoViewModel(
         private val catalogRepository: CatalogRepository,
         private val location: GrantedLocationSource,
         private val clientSupportGate: ClientSupportGate,
+        private val clock: Clock,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -482,7 +488,7 @@ class KinowoViewModel(
             val sync = StateSyncService(prefs, authRepository.user, hiddenFilmsClient, languageClient, scope)
             return KinowoViewModel(
                 repository, detailsRepository, prefs, authRepository, sync,
-                catalogApi, catalogRepository, location, clientSupportGate, scope,
+                catalogApi, catalogRepository, location, clientSupportGate, clock, scope,
             ) as T
         }
     }

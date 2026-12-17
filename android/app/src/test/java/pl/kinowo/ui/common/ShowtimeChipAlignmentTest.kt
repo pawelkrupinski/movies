@@ -1,5 +1,8 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
@@ -48,11 +51,11 @@ class ShowtimeChipAlignmentTest {
     @Test
     fun formatTagIsVerticallyCentredWithTheTime() {
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 Box(Modifier.width(220.dp)) {
                     Showings(film = film(), showCinemaHeaders = false)
                 }
-            }
+            }}
         }
 
         val time = compose.onNodeWithText("12:55", useUnmergedTree = true).getUnclippedBoundsInRoot()

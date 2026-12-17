@@ -1,5 +1,7 @@
 package pl.kinowo
 
+import pl.kinowo.ui.common.LocalClock
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -81,7 +83,7 @@ class DeepLinkInstrumentedTest {
 
         val vm = seededViewModel(context)
         vm.start()
-        compose.setContent { KinowoTheme { Repertoire(vm) } }
+        compose.setContent { KinowoTheme { CompositionLocalProvider(LocalClock provides vm.clock) { Repertoire(vm) } } }
 
         // Wait until poznań's repertoire is the loaded one (warm state established).
         compose.waitUntil(timeoutMillis = 10_000) { vm.films.value.any { it.title == "Inny film" } }

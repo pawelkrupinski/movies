@@ -1,5 +1,8 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
@@ -55,7 +58,7 @@ class ShowtimeChipPaddingTest {
     @Test
     fun chipVerticalInsetIsFourPointFiveDpEachSide() {
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 Column {
                     Box(Modifier.width(200.dp)) {
                         Showings(film = oneShowtimeFilm(), showCinemaHeaders = false)
@@ -63,7 +66,7 @@ class ShowtimeChipPaddingTest {
                     // Reference: the chip's own trimmed time style, zero padding.
                     Text("TRIM", style = pillTextStyle(11.sp, FontWeight.SemiBold))
                 }
-            }
+            }}
         }
 
         val chipHeight = heightOfTag(ShowtimeChipTestTag)
@@ -88,12 +91,12 @@ class ShowtimeChipPaddingTest {
     @Test
     fun chipTimeTrimsTheFontLeading() {
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 Column {
                     Text("TRIM", style = pillTextStyle(11.sp, FontWeight.SemiBold))
                     Text("FULL", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
-            }
+            }}
         }
 
         val trimmedHeight = heightOfText("TRIM")

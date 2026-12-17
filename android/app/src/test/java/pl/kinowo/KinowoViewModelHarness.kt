@@ -1,5 +1,6 @@
 package pl.kinowo
 
+import java.time.Clock
 import android.content.Context
 import android.os.Looper
 import androidx.lifecycle.ViewModel
@@ -56,12 +57,13 @@ class KinowoViewModelHarness : ExternalResource() {
         catalogSeed: String? = null,
         clientSupportGate: ClientSupportGate = offlineClientSupportGate(),
         authBaseUrl: String = UNREACHABLE_BASE_URL,
+        clock: Clock = SystemClocks.wall,
     ): KinowoViewModel {
         val http = OkHttpClient().also { clients += it }
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                testKinowoViewModel(context, repository, prefs, sync, location, http, catalogSeed, clientSupportGate, authBaseUrl) as T
+                testKinowoViewModel(context, repository, prefs, sync, location, http, catalogSeed, clientSupportGate, authBaseUrl, clock) as T
         }
         val store = ViewModelStore().also { stores += it }
         return ViewModelProvider(store, factory)[KinowoViewModel::class.java]

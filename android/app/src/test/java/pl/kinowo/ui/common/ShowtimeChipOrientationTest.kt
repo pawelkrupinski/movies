@@ -1,5 +1,7 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,7 +69,7 @@ class ShowtimeChipOrientationTest {
 
     @Test
     fun chipSameSizeInLandscapeAndPortrait() {
-        compose.setContent {
+        compose.setContent { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
             MaterialTheme {
                 Column {
                     AsPhone(landscape = false) {
@@ -78,7 +80,7 @@ class ShowtimeChipOrientationTest {
                     }
                 }
             }
-        }
+        }}
 
         val portrait = compose.onNodeWithText("11:00", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot

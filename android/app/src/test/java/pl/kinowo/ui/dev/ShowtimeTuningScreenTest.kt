@@ -1,5 +1,8 @@
 package pl.kinowo.ui.dev
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -68,7 +71,7 @@ class ShowtimeTuningScreenTest {
 
     @Test
     fun pagerExposesAllThreePages() {
-        compose.setContent { KinowoTheme { ShowtimeTuningScreen() } }
+        compose.setContent { KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) { ShowtimeTuningScreen() }} }
         // fetchSemanticsNode() throws if the tab node is absent or non-unique.
         for (p in TuningPage.entries) {
             compose.onNodeWithTag(TuningTags.pageTab(p)).fetchSemanticsNode()
@@ -77,7 +80,7 @@ class ShowtimeTuningScreenTest {
 
     @Test
     fun kinaPageFontSliderGrowsCinemaHeader() {
-        compose.setContent { KinowoTheme { ShowtimeTuningScreen() } }
+        compose.setContent { KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) { ShowtimeTuningScreen() }} }
         switchTo(TuningPage.Kina)
         waitForText("Kinepolis") // first cinema section header (pillName)
 
@@ -94,7 +97,7 @@ class ShowtimeTuningScreenTest {
 
     @Test
     fun filmPageFontSliderGrowsDetailTitle() {
-        compose.setContent { KinowoTheme { ShowtimeTuningScreen() } }
+        compose.setContent { KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) { ShowtimeTuningScreen() }} }
         switchTo(TuningPage.Film)
         waitForText("Wszystkie przypadki") // the detail title
 
@@ -116,7 +119,7 @@ class ShowtimeTuningScreenTest {
      *  moved up; if it were still pinned, its top wouldn't budge. */
     @Test
     fun resolutionReadoutScrollsAwayWithTheControls() {
-        compose.setContent { KinowoTheme { ShowtimeTuningScreen() } }
+        compose.setContent { KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) { ShowtimeTuningScreen() }} }
 
         val topBefore = compose.onNodeWithTag(TuningTags.ResolutionReadout)
             .getUnclippedBoundsInRoot().top.value

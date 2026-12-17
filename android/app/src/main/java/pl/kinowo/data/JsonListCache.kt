@@ -1,5 +1,6 @@
 package pl.kinowo.data
 
+import android.content.Context
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
@@ -35,6 +36,12 @@ class JsonListCache<T>(
     private val dataFile = File(cacheDir, "$name.json")
     // line 1: city slug the body was fetched for; line 2: its Last-Modified.
     private val metaFile = File(cacheDir, "$name-meta.txt")
+
+    companion object {
+        /** The app's cache: [name] under the app's evictable cache directory. */
+        fun <T> inAppCache(context: Context, name: String, elementSerializer: KSerializer<T>): JsonListCache<T> =
+            JsonListCache(context.cacheDir, name, elementSerializer)
+    }
 
     fun load(): List<T>? = try {
         if (dataFile.exists()) dataFile.inputStream().buffered().use { LenientJson.decodeFromStream(listSerializer, it) } else null

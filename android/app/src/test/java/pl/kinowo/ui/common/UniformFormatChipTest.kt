@@ -1,5 +1,8 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -49,13 +52,13 @@ class UniformFormatChipTest {
         )
 
     private fun render(film: Film, showCinemaHeaders: Boolean) {
-        compose.setContent {
+        compose.setContent { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
             MaterialTheme {
                 Box(Modifier.width(360.dp)) {
                     Showings(film = film, showCinemaHeaders = showCinemaHeaders)
                 }
             }
-        }
+        }}
     }
 
     @Test

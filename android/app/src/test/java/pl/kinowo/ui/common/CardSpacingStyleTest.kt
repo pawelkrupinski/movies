@@ -1,5 +1,6 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.ui.common.LocalClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
@@ -16,7 +17,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import pl.kinowo.SystemClocks
 import pl.kinowo.TestData
+import pl.kinowo.model.today
 import pl.kinowo.model.DateLabel
 import pl.kinowo.model.Film
 import pl.kinowo.ui.list.FilmCard
@@ -71,8 +74,8 @@ class CardSpacingStyleTest {
     private fun daySpan(dateA: String, dateB: String): Float {
         // The card's combinedClickable merges its descendants, so the day labels
         // are only addressable in the unmerged tree.
-        val first = compose.onNodeWithText(DateLabel.format(dateA).uppercase(), useUnmergedTree = true).getUnclippedBoundsInRoot()
-        val second = compose.onNodeWithText(DateLabel.format(dateB).uppercase(), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val first = compose.onNodeWithText(DateLabel.format(dateA, currentYear = SystemClocks.wall.today().year).uppercase(), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val second = compose.onNodeWithText(DateLabel.format(dateB, currentYear = SystemClocks.wall.today().year).uppercase(), useUnmergedTree = true).getUnclippedBoundsInRoot()
         return (second.top - first.top).value
     }
 
@@ -89,12 +92,12 @@ class CardSpacingStyleTest {
         // would inflate that card's OWN span and corrupt the isolation this
         // test relies on).
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 Row {
                     card(twoDayFilm("WIDE", "2026-06-01", "2026-06-05"), CardSpacingStyle(showingsBlock = 40.dp))
                     card(twoDayFilm("DEF", "2026-06-07", "2026-06-02"), CardSpacingStyle())
                 }
-            }
+            }}
         }
 
         val wide = daySpan("2026-06-01", "2026-06-05")
@@ -111,7 +114,7 @@ class CardSpacingStyleTest {
     /** Gap from the bottom of the day label to the top of the cinema name — the
      *  `dayToCinema` lever is exactly this distance. */
     private fun dayToCinemaGap(date: String, cinema: String): Float {
-        val dayNode = compose.onNodeWithText(DateLabel.format(date).uppercase(), useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val dayNode = compose.onNodeWithText(DateLabel.format(date, currentYear = SystemClocks.wall.today().year).uppercase(), useUnmergedTree = true).getUnclippedBoundsInRoot()
         val cinemaNode = compose.onNodeWithText(cinema, useUnmergedTree = true).getUnclippedBoundsInRoot()
         return (cinemaNode.top - dayNode.bottom).value
     }
@@ -128,12 +131,12 @@ class CardSpacingStyleTest {
     @Test
     fun dayToCinemaGapIsTunableIndependentlyOfShowingsBlock() {
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 Row {
                     card(oneCinemaFilm("WIDE", "2026-06-08", "WideKino"), CardSpacingStyle(dayToCinema = 40.dp), showCinemaHeaders = true)
                     card(oneCinemaFilm("DEF", "2026-06-09", "DefKino"), CardSpacingStyle(dayToCinema = 8.dp), showCinemaHeaders = true)
                 }
-            }
+            }}
         }
 
         val wide = dayToCinemaGap("2026-06-08", "WideKino")

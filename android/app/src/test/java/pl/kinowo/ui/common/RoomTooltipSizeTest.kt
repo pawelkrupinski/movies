@@ -1,5 +1,8 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
@@ -70,7 +73,7 @@ class RoomTooltipSizeTest {
         // is still down when we look.
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 Column {
                     Box(Modifier.width(200.dp)) {
                         Showings(film = roomFilm(), showCinemaHeaders = false)
@@ -78,7 +81,7 @@ class RoomTooltipSizeTest {
                     Text(ref16, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                     Text(ref24, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 }
-            }
+            }}
         }
     }
 

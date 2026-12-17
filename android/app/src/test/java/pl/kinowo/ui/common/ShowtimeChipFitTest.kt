@@ -1,5 +1,7 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,7 +88,7 @@ class ShowtimeChipFitTest {
 
     @Test
     fun twoCanonicalChipsShareOneRowAtEveryPhoneWidth() {
-        compose.setContent {
+        compose.setContent { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
             MaterialTheme {
                 Column {
                     phoneWidths.forEachIndexed { i, (_, screen) ->
@@ -101,7 +103,7 @@ class ShowtimeChipFitTest {
                     }
                 }
             }
-        }
+        }}
 
         phoneWidths.forEachIndexed { i, (name, _) ->
             val a = compose.onNodeWithText("10:0$i", useUnmergedTree = true)
@@ -126,7 +128,7 @@ class ShowtimeChipFitTest {
         // handing back stub zero-width text, the chips would never wrap and this
         // would fail — so it's the guard that the positive test isn't passing
         // vacuously on phantom measurements.
-        compose.setContent {
+        compose.setContent { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
             MaterialTheme {
                 AtWidth(360) {
                     Box(Modifier.width(50.dp)) {
@@ -137,7 +139,7 @@ class ShowtimeChipFitTest {
                     }
                 }
             }
-        }
+        }}
         val a = compose.onNodeWithText("10:00", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         val b = compose.onNodeWithText("22:00", useUnmergedTree = true)

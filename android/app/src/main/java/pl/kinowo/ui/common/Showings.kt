@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import java.time.Clock
+import pl.kinowo.model.today
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,6 +102,10 @@ val LocalShowtimeChipStyle = compositionLocalOf { ShowtimeChipStyle() }
 /** While a search shows every day, whether a day ("YYYY-MM-DD") is one it brought in, drawn
  *  lighter (`SearchDay.outsideDays`); null everywhere else, the detail screen included. */
 val LocalOutsideDays = compositionLocalOf<((String) -> Boolean)?> { null }
+
+/** The app's one clock ([KinowoViewModel.clock]), for what a composable reads as it recomposes: the date a label
+ *  or a once-a-day gate compares. No default: a screen rendered without one fails loudly rather than reading the system's. */
+val LocalClock = staticCompositionLocalOf<Clock> { error("LocalClock is provided by KinowoApp") }
 
 /** A copy with every dimension multiplied by [scale] — the viewport-width factor
  *  from [ShowtimeChipMetrics]. Weights are untouched. `scale == 1f` (the 360 dp
@@ -188,11 +195,12 @@ private fun visibleDays(days: List<DayShowings>, maxChips: Int?): List<ShownDay>
 @Composable
 private fun DayBlock(shown: ShownDay, showCinemaHeaders: Boolean, common: Set<String>, scale: Float) {
     val outside = LocalOutsideDays.current?.invoke(shown.day.date) ?: false
+    val currentYear = LocalClock.current.today().year
     val cardSpacing = LocalCardSpacingStyle.current
     val showingsBlock = cardSpacing.showingsBlock * scale
     Column {
         Text(
-            text = DateLabel.format(shown.day.date).uppercase(),
+            text = DateLabel.format(shown.day.date, currentYear = currentYear).uppercase(),
             color = if (outside) Color.White else TextSecondary,
             fontSize = (11 * scale).sp,
             fontWeight = FontWeight.SemiBold,

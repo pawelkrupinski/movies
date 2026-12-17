@@ -1,5 +1,6 @@
 package pl.kinowo.ui.common
 
+import pl.kinowo.ui.common.LocalClock
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +28,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import pl.kinowo.SystemClocks
 import pl.kinowo.TestData
+import pl.kinowo.model.today
 import pl.kinowo.model.DateLabel
 import pl.kinowo.model.DayShowings
 import pl.kinowo.ui.theme.KinowoTheme
@@ -114,10 +117,10 @@ class CardScalingTest {
         // What `Showings` actually renders for `labelFilm`'s fixed date — the
         // reference `Text` below must match it verbatim for `assertScaledWider`
         // to find both nodes by text.
-        val dayLabelText = DateLabel.format("2026-06-08").uppercase()
+        val dayLabelText = DateLabel.format("2026-06-08", currentYear = SystemClocks.wall.today().year).uppercase()
 
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 AtWidth(wideWidth) {
                     Column {
                         // Fixed-size references (NOT scaled), same strings as below.
@@ -131,7 +134,7 @@ class CardScalingTest {
                         MetaPills(runtimeMinutes = 130, releaseYear = 2020, scale = wideScale)
                     }
                 }
-            }
+            }}
         }
 
         assertScaledWider("day label", dayLabelText)
@@ -146,7 +149,7 @@ class CardScalingTest {
     fun roomTooltipScalesWithScreenWidth() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            KinowoTheme {
+            KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
                 AtWidth(wideWidth) {
                     Column {
                         Box(Modifier.width(220.dp)) {
@@ -155,7 +158,7 @@ class CardScalingTest {
                         Text("REF24", fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-            }
+            }}
         }
         compose.onNodeWithTag(ShowtimeChipTestTag).performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(1000L)

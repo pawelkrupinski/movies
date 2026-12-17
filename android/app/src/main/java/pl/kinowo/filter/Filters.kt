@@ -41,7 +41,7 @@ sealed interface DateFilter {
     /** Whether `date` falls in this filter's window, judged in [zone] — the
      *  selected country's local zone, so near midnight a UK user sees the London
      *  day, not the Warsaw one. */
-    fun matches(date: String, now: Instant = Instant.now(), zone: ZoneId = WARSAW): Boolean
+    fun matches(date: String, now: Instant, zone: ZoneId = WARSAW): Boolean
 
     enum class Kind : DateFilter {
         TODAY,
@@ -175,7 +175,7 @@ object ShowtimeClock {
      *  after `now - 30min` (a screening that started 25 min ago is still live).
      *  Unparseable times are kept — never silently drop a badge we can't
      *  reason about. */
-    fun isFuture(slot: Showtime, date: String, now: Instant = Instant.now(), zone: ZoneId = WARSAW): Boolean {
+    fun isFuture(slot: Showtime, date: String, now: Instant, zone: ZoneId = WARSAW): Boolean {
         val dt = wallClockInstant(date, slot.time, zone) ?: return true
         return dt.isAfter(now.minusSeconds(30 * 60))
     }

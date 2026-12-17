@@ -38,7 +38,7 @@ data class CinemaSection(val cinema: String, val films: List<Film>) {
  * running this locally on foreground keeps cached data fresh as wall-clock
  * advances without a round-trip.
  */
-fun List<Film>.prunedPastShowings(now: Instant = Instant.now(), zone: ZoneId = WARSAW): List<Film> =
+fun List<Film>.prunedPastShowings(now: Instant, zone: ZoneId = WARSAW): List<Film> =
     mapNotNull { film ->
         val days = film.showings.mapNotNull { day ->
             val kept = day.cinemas.mapNotNull { cg ->
@@ -108,7 +108,7 @@ fun List<Film>.filteredFor(
     excludedGenres: Set<String> = emptySet(),
     excludedDirectors: Set<String> = emptySet(),
     excludedCast: Set<String> = emptySet(),
-    now: Instant = Instant.now(),
+    now: Instant,
     zone: ZoneId = WARSAW,
 ): List<Film> {
     val trimmedQuery = query.trim().lowercase()

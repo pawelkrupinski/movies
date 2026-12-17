@@ -1,5 +1,8 @@
 package pl.kinowo.ui.list
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -53,7 +56,7 @@ class EmptyStateCarouselTest {
     )
 
     private fun mount() {
-        compose.setContent {
+        compose.setContent { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
             // One column == the full viewport width, like the carousel's per-day column.
             val columnWidth = LocalConfiguration.current.screenWidthDp.dp
             Row(Modifier.fillMaxSize()) {
@@ -78,7 +81,7 @@ class EmptyStateCarouselTest {
                     modifier = Modifier.width(columnWidth).fillMaxHeight().background(Color.Gray),
                 )
             }
-        }
+        }}
     }
 
     @Test

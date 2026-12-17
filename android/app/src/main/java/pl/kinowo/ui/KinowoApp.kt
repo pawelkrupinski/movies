@@ -37,6 +37,8 @@ import pl.kinowo.model.City
 import pl.kinowo.ui.city.CityChoiceScreen
 import pl.kinowo.ui.city.CityConfirmScreen
 import pl.kinowo.ui.city.CityGateStart
+import pl.kinowo.SystemClocks
+import pl.kinowo.ui.common.LocalClock
 import pl.kinowo.ui.common.LocalCitySlug
 import pl.kinowo.ui.common.LocalShareOrigin
 import pl.kinowo.ui.detail.DetailScreen
@@ -77,6 +79,7 @@ fun KinowoApp(viewModel: KinowoViewModel) {
             // Share links are country-scoped: a Barcelona film lives on
             // showtimes.cc/es, not on the Polish host.
             LocalShareOrigin provides viewModel.shareOrigin(),
+            LocalClock provides viewModel.clock,
         ) {
             Repertoire(viewModel)
             NearerCityPrompt(viewModel)
@@ -133,7 +136,7 @@ internal fun NearerCityPrompt(viewModel: KinowoViewModel) {
 @Composable
 private fun CityGate(viewModel: KinowoViewModel) {
     val context = LocalContext.current
-    val resolver = remember { LocationCityResolver(context) }
+    val resolver = remember { LocationCityResolver(context, SystemClocks::elapsedRealtimeNanos) }
     CityGate(
         // `gateStart`, not `selectedCountryCode`: the gate must be able to tell
         // "still reading the stored choices" from "nothing stored", and only the

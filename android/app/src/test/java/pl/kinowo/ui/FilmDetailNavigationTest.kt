@@ -1,5 +1,8 @@
 package pl.kinowo.ui
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import android.net.Uri
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -62,7 +65,7 @@ class FilmDetailNavigationTest {
         )
         val viewModel = harness.viewModel(repository = repository)
         viewModel.start()
-        compose.setContent { KinowoTheme { Repertoire(viewModel) } }
+        compose.setContent { KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) { Repertoire(viewModel) }} }
         compose.waitUntil(timeoutMillis = 10_000) { viewModel.films.value.any { it.title == awkwardTitle } }
 
         compose.runOnUiThread { viewModel.handleDeepLink("kinowo://warszawa/movie?title=${Uri.encode(awkwardTitle)}") }

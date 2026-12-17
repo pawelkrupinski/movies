@@ -40,7 +40,7 @@ data class SearchDay(
 
     /** On the page for [page]: whether a day ("YYYY-MM-DD") is one the search brought in, to draw
      *  lighter -- only on the "All" page, measured on the city's clock. Null when none is. */
-    fun outsideDays(page: DateFilter, now: Instant = Instant.now(), zone: ZoneId = WARSAW): ((String) -> Boolean)? {
+    fun outsideDays(page: DateFilter, now: Instant, zone: ZoneId = WARSAW): ((String) -> Boolean)? {
         val from = outsideOf ?: return null
         if (page != DateFilter.Anytime) return null
         return { date -> !from.matches(date, now, zone) }

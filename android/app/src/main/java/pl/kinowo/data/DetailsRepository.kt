@@ -30,7 +30,7 @@ class DetailsRepository(
         }
     }
 
-    suspend fun reload(citySlug: String, now: Instant = Instant.now()) {
+    suspend fun reload(citySlug: String, now: Instant) {
         // Details are non-critical; on failure the detail screen falls back to
         // the listing-derived fields (poster, ratings, showings, cinema links).
         runCatchingCancellable {
@@ -46,7 +46,7 @@ class DetailsRepository(
         }
     }
 
-    suspend fun reloadIfStale(citySlug: String, now: Instant = Instant.now()) {
+    suspend fun reloadIfStale(citySlug: String, now: Instant) {
         if (freshness.isFresh(now)) return
         reload(citySlug, now)
     }

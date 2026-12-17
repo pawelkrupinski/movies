@@ -28,17 +28,6 @@ limit	datafanout	15
 effect	.github/scripts/convergence_bisect.py	2
 effect	.github/scripts/convergence_bisect.py:files	4
 effect	.github/scripts/convergence_release.py	1
-effect	android/app/src/main/java/pl/kinowo/KinowoApplication.kt:network	1
-effect	android/app/src/main/java/pl/kinowo/MainActivity.kt:files	4
-effect	android/app/src/main/java/pl/kinowo/auth/PkceVerifier.kt:storage	1
-effect	android/app/src/main/java/pl/kinowo/data/DetailsRepository.kt	1
-effect	android/app/src/main/java/pl/kinowo/data/RepertoireRepository.kt	1
-effect	android/app/src/main/java/pl/kinowo/filter/FilmFilters.kt	1
-effect	android/app/src/main/java/pl/kinowo/filter/Filters.kt	1
-effect	android/app/src/main/java/pl/kinowo/filter/SearchDay.kt	1
-effect	android/app/src/main/java/pl/kinowo/location/LocationCityResolver.kt	1
-effect	android/app/src/main/java/pl/kinowo/model/DateLabel.kt	1
-effect	android/app/src/main/java/pl/kinowo/ui/list/ListScreen.kt	1
 effect	android/scripts/store_graphics.py	2
 effect	android/scripts/store_screenshots.py:files	5
 effect	android/scripts/store_screenshots_device.py	1
@@ -269,7 +258,6 @@ mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncServ
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.sendPendingOps	5
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.start	3
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.unionFirst	8
-mixed	android/app/src/main/java/pl/kinowo/ui/list/ListScreen.kt:ListScreen	15
 mixed	infra/bin/backtest-alerts-replay:local_verdicts	10
 mixed	infra/bin/backtest-alerts-replay:log_of_run	3
 mixed	infra/bin/backtest-alerts-replay:remote_verdicts	3

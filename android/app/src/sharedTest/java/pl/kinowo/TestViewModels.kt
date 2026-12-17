@@ -1,5 +1,6 @@
 package pl.kinowo
 
+import java.time.Clock
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,7 @@ fun testKinowoViewModel(
     catalogSeed: String? = null,
     clientSupportGate: ClientSupportGate = offlineClientSupportGate(),
     authBaseUrl: String = UNREACHABLE_BASE_URL,
+    clock: Clock = SystemClocks.wall,
 ): KinowoViewModel {
     val api = KinowoApi(baseUrl = UNREACHABLE_BASE_URL, client = http, userAgent = TEST_USER_AGENT)
     return KinowoViewModel(
@@ -84,6 +86,7 @@ fun testKinowoViewModel(
         ),
         location = location,
         clientSupportGate = clientSupportGate,
+        clock = clock,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     )
 }

@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -28,7 +27,11 @@ import kotlin.coroutines.resume
  * pick. The permission check itself lives at the gate, so this is only called
  * once `ACCESS_COARSE_LOCATION` is granted.
  */
-class LocationCityResolver(private val context: Context) : GrantedLocationSource {
+class LocationCityResolver(
+    private val context: Context,
+    /** Monotonic time since boot, to age a held fix against ([pl.kinowo.SystemClocks]'s). */
+    private val elapsedRealtimeNanos: () -> Long,
+) : GrantedLocationSource {
 
     @SuppressLint("MissingPermission") // the gate requests ACCESS_COARSE_LOCATION before calling
     suspend fun resolveNearestCity(countryCode: String, cities: List<City>): City? {
@@ -63,7 +66,7 @@ class LocationCityResolver(private val context: Context) : GrantedLocationSource
         val client = LocationServices.getFusedLocationProviderClient(context)
         val fix = preferRecentHeldFix(
             held = awaitTaskOrNull { client.lastLocation },
-            ageMs = { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000 },
+            ageMs = { (elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000 },
         ) {
             withTimeoutOrNull(FRESH_FIX_TIMEOUT_MS) {
                 awaitTaskOrNull { token -> client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, token) }

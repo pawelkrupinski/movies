@@ -188,6 +188,11 @@ adapter	kotlin	android/app/src/main/java/pl/kinowo/data/JsonListCache.kt	files
 adapter	kotlin	android/app/src/main/java/pl/kinowo/data/CatalogCache.kt	files
 adapter	kotlin	android/app/src/main/java/pl/kinowo/data/UserPreferences.kt	storage
 adapter	kotlin	android/app/src/main/java/pl/kinowo/net/PersistentCookieJar.kt	storage clock
+# the one reader of the platform's clocks, the sign-in verifier's store and the process's HTTP client, injected by the
+# composition roots (2026-12-17)
+adapter	kotlin	android/app/src/main/java/pl/kinowo/SystemClocks.kt	clock
+adapter	kotlin	android/app/src/main/java/pl/kinowo/auth/SharedPrefsPendingVerifierStore.kt	storage
+adapter	kotlin	android/app/src/main/java/pl/kinowo/net/SharedHttpClient.kt	network
 adapter	swift	ios/Kinowo/Networking/ConditionalPayloadCache.swift	files
 adapter	swift	ios/Kinowo/Networking/PosterStore.swift	files network
 adapter	swift	ios/Kinowo/Storage/UserPreferences.swift	storage

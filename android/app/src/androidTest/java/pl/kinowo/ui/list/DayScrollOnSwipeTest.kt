@@ -1,5 +1,8 @@
 package pl.kinowo.ui.list
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import pl.kinowo.RecreationProofComposeRule
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
@@ -65,7 +68,7 @@ class DayScrollOnSwipeTest {
             Film(title = "F-$i", posterURL = "https://x/$i.jpg", showings = showings)
         }
         val repository = RepertoireRepository(StaticRepertoireApi(all), JsonListCache(context.cacheDir, "rep_probe", Film.serializer()))
-        runBlocking { repository.reload("warszawa") }
+        runBlocking { repository.reload("warszawa", SystemClocks.wall.instant()) }
         return testKinowoViewModel(context, repository)
     }
 
@@ -117,7 +120,7 @@ class DayScrollOnSwipeTest {
 
     private fun mountSeeded() {
         val viewModel = seedViewModel()
-        compose.setContent { KinowoTheme { ListScreen(viewModel, onOpenFilm = {}) } }
+        compose.setContent { KinowoTheme { CompositionLocalProvider(LocalClock provides viewModel.clock) { ListScreen(viewModel, onOpenFilm = {}) } } }
         // Idle is not loaded: on a cold emulator the grid can still be empty when the
         // first frame settles, and a swipe over an empty grid moves nothing.
         compose.waitUntil(SettleTimeoutMs) { topCentreFilm() != null }

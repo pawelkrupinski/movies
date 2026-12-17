@@ -1,10 +1,14 @@
 package pl.kinowo.ui.list
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
+import androidx.compose.runtime.CompositionLocalProvider
 import pl.kinowo.KinowoViewModelHarness
 import pl.kinowo.StaticRepertoireApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import kotlinx.coroutines.runBlocking
+import java.time.Instant
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -63,13 +67,13 @@ class CinemaLabelAlwaysShownTest {
             ),
         )
         val repository = RepertoireRepository(StaticRepertoireApi(all), JsonListCache(context.cacheDir, "rep_label", Film.serializer()))
-        runBlocking { repository.reload("warszawa") }
+        runBlocking { repository.reload("warszawa", Instant.now()) }
         return harness.viewModel(prefs = prefs, repository = repository)
     }
 
     @Test
     fun cinemaLabelIsShownForASingleCinemaListing() {
-        compose.setContent { KinowoTheme { ListScreen(seedViewModel(), onOpenFilm = {}) } }
+        compose.setContent { KinowoTheme { CompositionLocalProvider(LocalClock provides SystemClocks.wall) { ListScreen(seedViewModel(), onOpenFilm = {}) }} }
         compose.waitForIdle()
 
         // The label `Text(cg.cinema)` is only composed when `showCinemaHeaders`

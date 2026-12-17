@@ -1,5 +1,7 @@
 package pl.kinowo.ui.list
 
+import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.SystemClocks
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
@@ -57,13 +59,13 @@ class FilmCardShareMenuTest {
     )
 
     private fun render(film: Film = this.film, onOpen: () -> Unit = {}) {
-        compose.setContent {
+        compose.setContent { CompositionLocalProvider(LocalClock provides SystemClocks.wall) {
             // Mirror the production wiring: the city slug is provided once at the
             // city-gate root (KinowoApp), so the share link is city-scoped.
             CompositionLocalProvider(LocalCitySlug provides "poznan") {
                 FilmCard(film = film, showCinemaHeaders = true, onOpen = onOpen, onHide = {})
             }
-        }
+        }}
     }
 
     @Test

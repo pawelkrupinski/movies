@@ -11,7 +11,7 @@ import okhttp3.CookieJar
 import okhttp3.OkHttpClient
 import pl.kinowo.model.Country
 import pl.kinowo.net.PersistentCookieJar
-import java.util.concurrent.TimeUnit
+import pl.kinowo.net.sharedHttpClientBuilder
 
 /**
  * The process-wide half of the composition root: the ONE OkHttp client every
@@ -30,12 +30,9 @@ open class KinowoApplication : Application(), KinowoGraphProvider, SingletonImag
     /** The shared client's configuration. Open for the Baseline Profile /
      *  Macrobenchmark builds only (`src/benchmark`'s BenchmarkApplication), which
      *  add an interceptor pointing every request at the on-device fixture server. */
-    protected open fun httpClientBuilder(): OkHttpClient.Builder = OkHttpClient.Builder()
-        .cookieJar(cookieJar)
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
+    protected open fun httpClientBuilder(): OkHttpClient.Builder = sharedHttpClientBuilder(cookieJar)
 
-    override fun viewModelFactory(country: Country) = kinowoViewModelFactory(this, country, httpClient, cookieJar)
+    override fun viewModelFactory(country: Country) = kinowoViewModelFactory(this, country, httpClient, cookieJar, SystemClocks.wall, SystemClocks::elapsedRealtimeNanos)
 
     // `newBuilder()` keeps the shared pool and dispatcher; only the cookie jar
     // differs: poster requests go to cinema CDNs, whose cookies have no place in

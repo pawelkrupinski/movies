@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import androidx.compose.runtime.CompositionLocalProvider
+import java.time.Clock
+import pl.kinowo.ui.common.LocalClock
 import okhttp3.OkHttpClient
 import pl.kinowo.auth.AuthRepository
 import pl.kinowo.auth.SharedPrefsPendingVerifierStore
@@ -155,7 +158,7 @@ class MainActivity : ComponentActivity() {
                 // testTagsAsResourceId: the :baselineprofile journey (UiAutomator)
                 // finds the poster grid and detail screen by their testTags.
                 Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = Background) {
-                    if (tuning) ShowtimeTuningScreen() else KinowoApp(viewModel)
+                    if (tuning) CompositionLocalProvider(LocalClock provides viewModel.clock) { ShowtimeTuningScreen() } else KinowoApp(viewModel)
                 }
             }
         }
@@ -212,6 +215,9 @@ internal fun kinowoViewModelFactory(
     country: Country,
     httpClient: OkHttpClient,
     cookieJar: PersistentCookieJar,
+    /** The wiring of time, built by the application root: the wall clock and the monotonic one. */
+    clock: Clock,
+    elapsedRealtimeNanos: () -> Long,
 ): KinowoViewModel.Factory {
     // The installed versionName (there is no BuildConfig — see NoBuildConfigTest);
     // an unreadable one is "" which never parses, so it is treated as supported.
@@ -220,8 +226,8 @@ internal fun kinowoViewModelFactory(
     }.getOrNull().orEmpty()
     val userAgent = appUserAgent(appVersion, Build.VERSION.RELEASE, Build.VERSION.SDK_INT)
     val api = KinowoApi(baseUrl = country.baseUrl, client = httpClient, userAgent = userAgent)
-    val repository = RepertoireRepository(api, JsonListCache(context.cacheDir, "repertoire", Film.serializer()))
-    val detailsRepository = DetailsRepository(api, JsonListCache(context.cacheDir, "details", FilmDetails.serializer()))
+    val repository = RepertoireRepository(api, JsonListCache.inAppCache(context, "repertoire", Film.serializer()))
+    val detailsRepository = DetailsRepository(api, JsonListCache.inAppCache(context, "details", FilmDetails.serializer()))
     val authRepository = AuthRepository(httpClient, cookieJar, baseUrl = country.baseUrl,
         pendingVerifier = SharedPrefsPendingVerifierStore(context), userAgent = userAgent)
     val hiddenFilmsClient = HttpHiddenFilmsClient(baseUrl = country.baseUrl, client = httpClient, userAgent = userAgent)
@@ -231,13 +237,10 @@ internal fun kinowoViewModelFactory(
     // build's ETag), refreshed via `api` (KinowoApi implements CatalogApi),
     // persisted in filesDir — durable, unlike cacheDir, which the OS may evict
     // under storage pressure. Country-agnostic, so any deployment's base works.
-    val catalogSeed = runCatching {
-        context.assets.open("catalog-seed.json").bufferedReader().use { it.readText() }
-    }.getOrNull()
-    val catalogRepository = CatalogRepository(api, CatalogCache(context.filesDir), catalogSeed)
+    val catalogRepository = CatalogRepository(api, CatalogCache.inAppFiles(context), CatalogCache.bundledSeed(context))
     return KinowoViewModel.Factory(
         repository, detailsRepository, UserPreferences(context), authRepository,
-        hiddenFilmsClient, languageClient, api, catalogRepository, LocationCityResolver(context),
-        ClientSupportGate(api, appVersion),
+        hiddenFilmsClient, languageClient, api, catalogRepository, LocationCityResolver(context, elapsedRealtimeNanos),
+        ClientSupportGate(api, appVersion), clock,
     )
 }

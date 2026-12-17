@@ -10,6 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import pl.kinowo.model.Film
+import java.time.Instant
 import pl.kinowo.net.KinowoApi
 import pl.kinowo.net.RepertoireApi
 
@@ -22,6 +23,8 @@ import pl.kinowo.net.RepertoireApi
  * conditional header and gets a fresh 200.
  */
 class RepertoireRepositoryTest {
+    private val NOW = Instant.parse("2026-06-08T10:00:00Z")
+
 
     @get:Rule
     val tmp = TemporaryFolder()
@@ -57,12 +60,12 @@ class RepertoireRepositoryTest {
         val api = GlobalLastModifiedApi(mapOf("poznan" to poznan, "warszawa" to warszawa), LM)
         val repository = RepertoireRepository(api, cache())
 
-        repository.reload("poznan")
+        repository.reload("poznan", NOW)
         assertEquals(poznan, repository.films.value)
 
         // Before the fix this sent poznań's (global) Last-Modified, drew a 304,
         // and the grid stayed on the Poznań films.
-        repository.reload("warszawa")
+        repository.reload("warszawa", NOW)
         assertEquals(warszawa, repository.films.value)
     }
 
@@ -74,9 +77,9 @@ class RepertoireRepositoryTest {
         val repository = RepertoireRepository(api, cache())
 
         assertEquals(null, repository.loadedCity.value)   // nothing loaded yet
-        repository.reload("poznan")
+        repository.reload("poznan", NOW)
         assertEquals("poznan", repository.loadedCity.value)
-        repository.reload("warszawa")
+        repository.reload("warszawa", NOW)
         // The deep-link gate keys on this: it stays "poznan" until warszawa's
         // load actually lands, so a film lookup never runs against stale films.
         assertEquals("warszawa", repository.loadedCity.value)
@@ -107,13 +110,13 @@ class RepertoireRepositoryTest {
         val repository = RepertoireRepository(api, cache())
 
         api.release() // let the first (poznan) fetch through immediately
-        repository.reload("poznan")
+        repository.reload("poznan", NOW)
         assertEquals(poznan, repository.films.value)
 
         // warszawa's fetch is gated — reload() suspends on it, so its FIRST
         // (synchronous) act — dropping poznań's films — is what's observable
         // right now, before any network response has arrived.
-        val job = launch { repository.reload("warszawa") }
+        val job = launch { repository.reload("warszawa", NOW) }
         yield() // let the child coroutine run up to the gate
 
         assertEquals(
@@ -135,12 +138,12 @@ class RepertoireRepositoryTest {
         val repository = RepertoireRepository(api, cache())
 
         api.release()
-        repository.reload("poznan")
+        repository.reload("poznan", NOW)
         assertEquals(poznan, repository.films.value)
 
         // Same city again — a refresh, not a switch. No reason to blank the
         // grid the user is already looking at while it revalidates.
-        val job = launch { repository.reload("poznan") }
+        val job = launch { repository.reload("poznan", NOW) }
         yield()
 
         assertEquals(poznan, repository.films.value)
@@ -156,10 +159,10 @@ class RepertoireRepositoryTest {
         val api = GlobalLastModifiedApi(mapOf("poznan" to poznan), LM)
         val repository = RepertoireRepository(api, cache())
 
-        repository.reload("poznan")                       // 200 — stores the timestamp for Poznań
+        repository.reload("poznan", NOW)                       // 200 — stores the timestamp for Poznań
         assertEquals(null, api.lastIfModifiedSince)
 
-        repository.reload("poznan")                       // same city — must revalidate
+        repository.reload("poznan", NOW)                       // same city — must revalidate
         assertEquals(LM, api.lastIfModifiedSince)   // conditional header replayed
         assertEquals(poznan, repository.films.value)      // 304 keeps the (correct) cached city
     }
@@ -178,7 +181,7 @@ class RepertoireRepositoryTest {
         }
         val repository = RepertoireRepository(api, cache())
         var completedNormally = false
-        val job = launch { repository.reload("poznan"); completedNormally = true }
+        val job = launch { repository.reload("poznan", NOW); completedNormally = true }
         parked.await()
 
         job.cancel()

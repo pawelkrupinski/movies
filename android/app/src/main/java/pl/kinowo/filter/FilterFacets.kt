@@ -2,6 +2,7 @@ package pl.kinowo.filter
 
 import pl.kinowo.model.CinemaCatalog
 import pl.kinowo.model.Film
+import java.time.Instant
 import java.time.ZoneId
 
 /** A name with how many films carry it — drives the country/director/cast lists. */
@@ -51,6 +52,7 @@ object FilterFacets {
         axes: FilterAxes,
         hidden: Set<String>,
         disabledCinemas: Set<String>,
+        now: Instant,
         zone: ZoneId,
     ): List<Film> =
         all.filteredFor(
@@ -63,6 +65,7 @@ object FilterFacets {
             excludedGenres = axes.excludedGenres,
             excludedDirectors = axes.excludedDirectors,
             excludedCast = axes.excludedCast,
+            now = now,
             zone = zone,
         ).sortedFor(axes.sort)
 

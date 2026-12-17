@@ -47,7 +47,7 @@ class RepertoireRepository(
         }
     }
 
-    suspend fun reload(citySlug: String, now: Instant = Instant.now()) {
+    suspend fun reload(citySlug: String, now: Instant) {
         // An actual city switch (not a same-city refresh — foreground restale,
         // pull-to-refresh, `onResume`'s `reloadIfStale`): drop the OUTGOING
         // city's films so the grid shows the loading state instead of the
@@ -85,7 +85,7 @@ class RepertoireRepository(
         }
     }
 
-    suspend fun reloadIfStale(citySlug: String, now: Instant = Instant.now()) {
+    suspend fun reloadIfStale(citySlug: String, now: Instant) {
         if (freshness.isFresh(now)) return
         reload(citySlug, now)
     }
@@ -94,7 +94,7 @@ class RepertoireRepository(
      *  earliest remaining slot. Cheap to run on resume between fetches. [zone]
      *  is the selected country's local zone so a London show drops on London
      *  time, not Warsaw. */
-    fun pruneStaleShowings(now: Instant = Instant.now(), zone: ZoneId = WARSAW) {
+    fun pruneStaleShowings(now: Instant, zone: ZoneId = WARSAW) {
         val pruned = _films.value.prunedPastShowings(now, zone)
         if (pruned != _films.value) _films.value = pruned
     }
