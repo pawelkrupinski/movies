@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsObject, Json}
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
-import play.api.test.{FakeRequest, Helpers}
+import play.api.test.Helpers
 import services.config.{EnvConfigAdmin, InMemoryEnvOverrideStore, InMemoryEnvRegistryStore, RegisteredKnob}
 import tools.{CdpPage, Env, ServedPageSuite, TestHttpServer}
 
@@ -22,18 +22,17 @@ class EnvConfigPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
   registry.publish("web", Seq(RegisteredKnob("web", "KINOWO_TICK", Env.Kind.Long, Some("60"), Some("60"))))
   private val controller = new EnvConfigController(Helpers.stubControllerComponents(), TestAdminAction(),
     new EnvConfigAdmin(new InMemoryEnvOverrideStore, registry))
-  private def admin(method: String, path: String) = FakeRequest(method, path).withSession("userId" -> TestAdminAction.AdminUserId)
 
   private def routed(exchange: HttpExchange): Boolean = exchange.getRequestURI.getPath match {
-    case "/admin/config/data" => TestHttpServer.respondWith(exchange, controller.data(admin("GET", "/admin/config/data")))
+    case "/admin/config/data" => TestHttpServer.respondWith(exchange, controller.data(TestAdminAction.request("GET", "/admin/config/data")))
     case "/admin/config/set" =>
       val body = Json.parse(exchange.getRequestBody.readAllBytes()).as[JsObject]
-      TestHttpServer.respondWith(exchange, controller.set(admin("POST", "/admin/config/set").withBody(body)))
+      TestHttpServer.respondWith(exchange, controller.set(TestAdminAction.request("POST", "/admin/config/set").withBody(body)))
     case _ => false
   }
 
   protected def servePages(): TestHttpServer = new TestHttpServer(
-    { case "/admin/config" => contentAsString(controller.index(admin("GET", "/admin/config"))) }, dynamicRoute = routed)
+    { case "/admin/config" => contentAsString(controller.index(TestAdminAction.request("GET", "/admin/config"))) }, dynamicRoute = routed)
 
   "the config page" should "list the knobs, take an override through its editor and show it once set" in
     openPage("/admin/config") { page =>

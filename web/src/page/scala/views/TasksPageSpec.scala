@@ -6,7 +6,7 @@ import models.TaskType
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout}
-import play.api.test.{FakeRequest, Helpers}
+import play.api.test.Helpers
 import services.tasks.{InMemoryBulkTaskResultStore, InMemoryTaskQueue}
 import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
@@ -28,16 +28,15 @@ class TasksPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
   private val controller  = new TasksController(Helpers.stubControllerComponents(), TestAdminAction(), queue,
     new InMemoryBulkTaskResultStore, models.Country.Poland, serverClock)
   private val runs = new TaskRunController(Helpers.stubControllerComponents(), TestAdminAction(), queue, serverClock)
-  private def admin(method: String, path: String) = FakeRequest(method, path).withSession("userId" -> TestAdminAction.AdminUserId)
 
   private def routed(exchange: HttpExchange): Boolean = exchange.getRequestURI.getPath match {
-    case "/tasks/data" => TestHttpServer.respondWith(exchange, controller.data(admin("GET", "/tasks/data")))
-    case run if run.startsWith("/tasks/run/") => TestHttpServer.respondWith(exchange, runs.run(run.stripPrefix("/tasks/run/"))(admin("POST", run)))
+    case "/tasks/data" => TestHttpServer.respondWith(exchange, controller.data(TestAdminAction.request("GET", "/tasks/data")))
+    case run if run.startsWith("/tasks/run/") => TestHttpServer.respondWith(exchange, runs.run(run.stripPrefix("/tasks/run/"))(TestAdminAction.request("POST", run)))
     case _ => false
   }
 
   protected def servePages(): TestHttpServer = new TestHttpServer(
-    { case "/tasks" => contentAsString(controller.index(admin("GET", "/tasks"))) }, dynamicRoute = routed)
+    { case "/tasks" => contentAsString(controller.index(TestAdminAction.request("GET", "/tasks"))) }, dynamicRoute = routed)
 
   private def onPage(body: CdpPage => Any): Unit = openPage("/tasks")(body)
 

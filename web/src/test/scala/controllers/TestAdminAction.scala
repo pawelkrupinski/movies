@@ -19,6 +19,10 @@ object TestAdminAction {
   val AdminUserId = "admin1"
   val AdminEmail  = "admin@example.com"
 
+  /** A request of the allowlisted admin's session. */
+  def request(method: String, path: String): play.api.test.FakeRequest[play.api.mvc.AnyContentAsEmpty.type] =
+    play.api.test.FakeRequest(method, path).withSession("userId" -> AdminUserId)
+
   /** A user repository with one allowlisted admin. */
   def adminRepository: InMemoryUserRepository = {
     val r = new InMemoryUserRepository

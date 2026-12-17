@@ -112,9 +112,7 @@
     <tbody id="rows"></tbody>
   </table>
 
-  <script src="@routes.Assets.versioned("js/adminText.js")"></script>
-  <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
-  <script src="@routes.Assets.versioned("js/shared/clock.js")"></script>
+  @_adminScripts()
   <script>
     "use strict";
     var POLL_MS = 5000;
