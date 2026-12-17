@@ -190,7 +190,7 @@ def pyright_rows(root: str, files: List[str], typed: Optional[List[str]], baseli
     """Every file's strict errors -- or, with `typed` (the push's own files), those files' and the baseline's rows for
     the rest, which nothing in the push can have moved."""
     counts = pyright.errors(root, asked_files(files, typed), machine.environment(),
-                            (py_quality_ratchet.DEBT, py_quality_ratchet.OTHER), py_quality_ratchet.kind_of)
+                            (py_quality_ratchet.DEBT, py_quality_ratchet.OTHER), py_quality_ratchet.kind_of, Files.here())
     return pyright_row_set(counts, typed, baseline)
 
 

@@ -11,12 +11,12 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
-from typing import Any, Callable, Dict, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 from code_tools import pinned_npm_tools  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 
 MANIFESTS = ("package.json", "package-lock.json")
@@ -64,7 +64,7 @@ STAGED = ".extensionless.py"  # pyright reads only .py: an extension-less tool i
 
 
 def errors(root: str, files: Sequence[str], env: Mapping[str, str], kinds: Sequence[str],
-           kind_of: Callable[[Optional[str]], str]) -> Dict[str, Dict[str, int]]:
+           kind_of: Callable[[Optional[str]], str], disk: Files) -> Dict[str, Dict[str, int]]:
     """kind (each of `kinds`, as `kind_of` names the kind of an error's rule) -> file (relative to `root`) -> its strict pyright errors of that kind, for each of `files` (none
     asked: none run). A file with no .py extension is copied as `<file>.extensionless.py` into a temporary directory
     for the run -- never into the checkout, which a parallel self-test may be listing -- with its own directory on the
@@ -72,10 +72,10 @@ def errors(root: str, files: Sequence[str], env: Mapping[str, str], kinds: Seque
     if not files:
         return error_counts({}, root, files, kinds, {}, kind_of)
     pyright = ensure(env)
-    with tempfile.TemporaryDirectory(prefix="pyright-staged-") as scratch:
-        scratch = os.path.realpath(scratch)
+    with disk.scratch("pyright-staged-") as made:
+        scratch = os.path.realpath(made)
         staged = staged_copies(scratch, files)
-        report = run_staged(root, pyright, scratch, files, staged, env)
+        report = run_staged(root, pyright, scratch, files, staged, env, disk)
     return error_counts(report, root, files, kinds, staged, kind_of)
 
 
@@ -105,22 +105,28 @@ def error_counts(report: Mapping[str, Any], root: str, files: Sequence[str], kin
     return counts
 
 
-def run_staged(root: str, pyright: str, scratch: str, files: Sequence[str], staged: Mapping[str, str],
-               env: Mapping[str, str]) -> Dict[str, Any]:
-    """pyright's report over `files`: the files with a .py extension under the checkout's own config, as ever, and the
-    `staged` ones (copy -> original) as copies written into `scratch` beside a config of their run (a config placed
-    elsewhere reads the checkout's files otherwise, so the two runs stay apart)."""
+def runs(root: str, files: Sequence[str], staged: Mapping[str, str], scratch: str) -> List[Tuple[List[str], str]]:
+    """(files, config) of each pyright run: the .py files under the checkout's own config, as ever, and the `staged`
+    copies under the config written in `scratch` (a config placed elsewhere reads the checkout's files otherwise, so the
+    two runs stay apart)."""
     plain = [f for f in files if f.endswith(".py")]
-    reports = [run(root, pyright, plain, env, os.path.join(root, "pyrightconfig.json"))] if plain else []
-    if staged:
-        for copy, original in staged.items():
-            shutil.copyfile(os.path.join(root, original), copy)
-        with open(os.path.join(root, "pyrightconfig.json")) as f:
-            config = staged_config(root, json.load(f), staged)
-        project = os.path.join(scratch, "pyrightconfig.json")
-        with open(project, "w") as f:
-            json.dump(config, f)
-        reports.append(run(root, pyright, sorted(staged), env, project))
+    return ([(plain, os.path.join(root, "pyrightconfig.json"))] if plain else []) + \
+        ([(sorted(staged), os.path.join(scratch, "pyrightconfig.json"))] if staged else [])
+
+
+def stage(disk: Files, root: str, scratch: str, staged: Mapping[str, str]) -> None:
+    """Each of `staged` (copy -> original) copied into `scratch`, and the config of its run written beside them."""
+    for copy, original in staged.items():
+        disk.copy_file(os.path.join(root, original), copy)
+    config = staged_config(root, json.loads(disk.read_text(os.path.join(root, "pyrightconfig.json"))), staged)
+    disk.write_text(os.path.join(scratch, "pyrightconfig.json"), json.dumps(config))
+
+
+def run_staged(root: str, pyright: str, scratch: str, files: Sequence[str], staged: Mapping[str, str],
+               env: Mapping[str, str], disk: Files) -> Dict[str, Any]:
+    """pyright's merged report over `files`, the staged copies of `staged` written into `scratch` first."""
+    stage(disk, root, scratch, staged)
+    reports = [run(root, pyright, group, env, project) for group, project in runs(root, files, staged, scratch)]
     return {"generalDiagnostics": [d for report in reports for d in report.get("generalDiagnostics", [])]}
 
 

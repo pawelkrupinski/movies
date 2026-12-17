@@ -258,7 +258,7 @@ effect	scripts/pure_move_git.py	1
 effect	scripts/py-quality/migrated.py	1
 effect	scripts/py-quality/migrated.py:files	2
 effect	scripts/py-quality/pyright.py	1
-effect	scripts/py-quality/pyright.py:files	8
+effect	scripts/py-quality/pyright.py:files	6
 effect	scripts/py-quality/report.py	1
 effect	scripts/py-quality/report.py:files	8
 effect	scripts/ratchet_diff_cli.py	1
@@ -835,7 +835,7 @@ mixed	scripts/py-quality/pyright.py:ensure	3
 mixed	scripts/py-quality/pyright.py:install	4
 mixed	scripts/py-quality/pyright.py:python_directory	4
 mixed	scripts/py-quality/pyright.py:run	4
-mixed	scripts/py-quality/pyright.py:run_staged	5
+mixed	scripts/py-quality/pyright.py:run_staged	4
 mixed	scripts/py-quality/report.py:run	4
 mixed	scripts/python-venv:serve	3
 mixed	scripts/python-venv:settle	3
