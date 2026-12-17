@@ -1,5 +1,6 @@
 package clients.mitchelltheatres
 
+import _root_.tools.ThePoint.thePoint
 import clients.tools.ListedFilms.*
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.UsRoster
@@ -71,7 +72,9 @@ class MitchellTheatresClientSpec extends AnyFlatSpec with Matchers with OptionVa
     val films = new MitchellTheatresClient(new FakeHttpFetch("mitchelltheatres"), "https://www.oasiscinema9.com", oasis,
       LocalDate.of(2026, 12, 17)).fetch()
     films.map(_.movie.title) should contain allOf ("Avengers: Doomsday", "Dune: Part Three", "Violent Night 2")
-    films.flatMap(_.showtimes).flatMap(_.bookingUrl).map(new java.net.URI(_).getHost).toSet shouldBe Set("tickets.oasiscinema9.com")
+    thePoint {
+      films.flatMap(_.showtimes).flatMap(_.bookingUrl).map(new java.net.URI(_).getHost).toSet shouldBe Set("tickets.oasiscinema9.com")
+    }
   }
 
   it should "drop the days before today, and a film with none left" in {

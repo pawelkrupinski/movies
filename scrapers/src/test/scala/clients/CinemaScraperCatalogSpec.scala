@@ -18,6 +18,7 @@ import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellThe
 import services.cinemas.uk.{AdmitOneClient, BridlingtonForumClient, HolyheadCinemaClient, GlitterfishGuideClient, GwynHallClient, JacroSiteClient, LewesDepotClient, TaposProgrammeClient, IndyClient, BfiCinemasClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, VeeziSessionsClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
+import _root_.tools.ThePoint.thePoint
 import services.freshness.Freshness
 
 import java.time.{LocalDate, LocalDateTime}
@@ -916,10 +917,12 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val c       = catalog()
     val oasis   = UsRoster.byDisplayName("Oasis Cinema 9 Nogales")
     val primary = c.all.find(_.cinema == oasis).value
-    primary shouldBe a [MitchellTheatresClient]
-    primary.sourceUrl shouldBe Some("https://www.oasiscinema9.com/index")
-    c.flicksFallbackSlugs.get(oasis) shouldBe None
     c.all.find(_.cinema == UsRoster.byDisplayName("Chisholm Trail Newton")).value shouldBe a [FlicksClient]
+    thePoint {
+      primary shouldBe a [MitchellTheatresClient]
+      primary.sourceUrl shouldBe Some("https://www.oasiscinema9.com/index")
+      c.flicksFallbackSlugs.get(oasis) shouldBe None
+    }
   }
 
   // US chain venues are matched by DISPLAY NAME, which makes a typo silent: the

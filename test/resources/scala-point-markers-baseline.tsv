@@ -406,7 +406,7 @@ unmarked-tests	scrapers/src/test/scala/clients/bilety24/Bilety24KinoteatrRialtoS
 unmarked-tests	scrapers/src/test/scala/clients/bilety24/Bilety24OrganizerClientSpec.scala	8
 unmarked-tests	scrapers/src/test/scala/clients/bilety24/Bilety24OskardSpec.scala	4
 unmarked-tests	scrapers/src/test/scala/clients/bilety24/Bilety24SubdomainClientSpec.scala	3
-unmarked-tests	scrapers/src/test/scala/clients/biletyna/BiletynaClientSpec.scala	15
+unmarked-tests	scrapers/src/test/scala/clients/biletyna/BiletynaClientSpec.scala	14
 unmarked-tests	scrapers/src/test/scala/clients/biletyna/BiletynaNationalFeedSpec.scala	9
 unmarked-tests	scrapers/src/test/scala/clients/biletyna/BiletynaWireSpec.scala	6
 unmarked-tests	scrapers/src/test/scala/clients/bok/BokClientSpec.scala	9
