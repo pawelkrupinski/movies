@@ -112,8 +112,8 @@ class PosterEvalTest(unittest.TestCase):
         os.makedirs(os.path.join(self.cache, "img", "v"))
         open(os.path.join(self.cache, "img", pe.Images.venue_name("https://u/u.jpg") + ".fail"), "w").close()
         meta, arrays = pe.build(Rows)
-        pe.save(os.path.join(self.cache, "dataset.npz"), meta, arrays)
-        self.meta, self.arrays = pe.load(os.path.join(self.cache, "dataset.npz"))
+        pe.save(os.path.join(self.cache, "dataset.npz"), meta, arrays, Files.here())
+        self.meta, self.arrays = pe.load(os.path.join(self.cache, "dataset.npz"), Files.here())
         self.clusters = {c["keys"][0][1]: i for i, c in enumerate(self.meta["clusters"])}
 
     def run_variant(self, **variant):
@@ -198,6 +198,15 @@ class PureHelpersTest(unittest.TestCase):
         later[ds.Countries[0]] = 100 + ds.RefreshHours * 3600 + 1
         self.assertIn(ds.Countries[0], ds.stale_note(current, later))
         self.assertIn("older extract", ds.stale_note(dict(current, version=ds.ExtractVersion - 1), {}))
+
+    def test_a_dataset_is_stored_and_read_back_through_the_disk_and_none_is_there_before(self):
+        import poster_eval_dataset as ds
+        disk = Files.in_memory()
+        self.assertIsNone(ds.stored("/cache/dataset.npz", disk))
+        ds.save("/cache/dataset.npz", {"version": 1}, {"a": ds.np.array([1, 2], ds.np.int32)}, disk)
+        meta, arrays = ds.stored("/cache/dataset.npz", disk) or ({}, {})
+        self.assertEqual(({"version": 1}, [1, 2]), (meta, arrays["a"].tolist()))
+        self.assertEqual(["dataset.npz"], disk.list("/cache"))
 
     def test_missing_lists_are_the_uncached_films_sorted_and_posters_rows_default_votes(self):
         import poster_eval_images as images

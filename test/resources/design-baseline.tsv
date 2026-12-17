@@ -190,7 +190,6 @@ effect	scripts/ops/dumpheap.py	2
 effect	scripts/ops/dumpheap.py:files	5
 effect	scripts/ops/dumpheap.py:network	1
 effect	scripts/poster_eval_dataset.py	1
-effect	scripts/poster_eval_dataset.py:files	6
 effect	scripts/poster_eval_images.py	1
 effect	scripts/poster_eval_images.py:network	2
 effect	scripts/poster_eval_images.py:storage	1

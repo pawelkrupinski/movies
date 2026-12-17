@@ -78,7 +78,7 @@ def main(argv: Optional[Sequence[str]], env: Mapping[str, str], clock: Clock, fi
     args, countries = _parse(argv, env)
     files.make_directories(args.cache)
     started = clock.wall()
-    meta, arrays = dataset(args.cache, countries, args.refresh, env, clock)
+    meta, arrays = dataset(args.cache, countries, args.refresh, env, clock, files)
     rows = read_judgements(files, args.judgements)
     if args.command == "coverage":
         coverage(meta, rows)
