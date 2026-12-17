@@ -5,7 +5,6 @@ slot once one is free when it started without one, stops the server after KINOWO
 vanished, and ends once the checkout has had no server for KINOWO_SBT_WARM_KEEPER_GRACE_SECONDS with no call running."""
 from __future__ import annotations
 
-import datetime
 import math
 import os
 import signal
@@ -15,7 +14,7 @@ from types import FrameType
 from typing import Callable, List, Mapping, Optional
 
 from governor.jvm_gate import FileLock, JvmGate
-from sbt_warm.sbt_warm_servers import Checkout, Servers, older_than, physical, read, write
+from sbt_warm.sbt_warm_servers import Checkout, Servers
 
 
 @dataclass
@@ -37,10 +36,9 @@ class KeeperSettings:
 
 class Keeper:
     def __init__(self, checkout: Checkout, servers: Servers, gate: JvmGate, settings: KeeperSettings,
-                 say: Callable[[str], None], sleep: Callable[[float], None],
-                 now: Callable[[], datetime.datetime]) -> None:
+                 say: Callable[[str], None], sleep: Callable[[float], None]) -> None:
         self.checkout, self.servers, self.gate, self.settings = checkout, servers, gate, settings
-        self.say, self.sleep, self.now = say, sleep, now
+        self.say, self.sleep = say, sleep
         self.busy = FileLock(checkout.file(".busy"))
         self.pid: Optional[int] = None
         self.absent = 0.0
@@ -62,7 +60,7 @@ class Keeper:
     def done(self) -> bool:
         """One poll: whether the keeper's work is over."""
         root = self.checkout.root
-        if not physical(root):
+        if not self.servers.physical(root):
             return self.checkout_removed()
         if self.gate.take_if_free():
             self.say(f"took JVM slot {os.path.basename(self.gate.slot)}")
@@ -79,8 +77,8 @@ class Keeper:
         """A poll that found the server: it is the watched one (its .pid file saying so); stopped once idle."""
         self.pid, self.absent = server, 0
         pid_file = self.checkout.file(".pid")
-        if read(pid_file) != str(server):
-            write(pid_file, str(server))
+        if self.servers.text(pid_file) != str(server):
+            self.servers.write(pid_file, str(server))
         return self.idle() and self.stop_idle(server)
 
     def checkout_removed(self) -> bool:
@@ -96,7 +94,7 @@ class Keeper:
         return False
 
     def aged(self) -> bool:
-        return older_than(self.checkout.file(".used"), self.settings.idle_minutes, self.now)
+        return self.servers.older_than(self.checkout.file(".used"), self.settings.idle_minutes)
 
     def idle(self) -> bool:
         """Aged, then aged STILL once no call holds $key.busy (a call ending between the two refreshed the mark)."""

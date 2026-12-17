@@ -85,11 +85,6 @@ def own_args() -> str:
     return " ".join([os.path.basename(sys.executable), *sys.argv])
 
 
-def physical(path: str) -> str:
-    """The directory's real path; "" when `path` is no directory (gone, or never one)."""
-    return os.path.realpath(path) if os.path.isdir(path) else ""
-
-
 @dataclass(frozen=True)
 class Checkout:
     """A checkout and where its records live: <state>/<key>.*"""
@@ -103,40 +98,6 @@ class Checkout:
 
     def file(self, suffix: str) -> str:
         return self.prefix + suffix
-
-
-def read(path: str) -> str:
-    try:
-        with open(path) as f:
-            return f.read().strip()
-    except OSError:
-        return ""
-
-
-def remove(*paths: str) -> None:
-    for path in paths:
-        with contextlib.suppress(OSError):
-            os.remove(path)
-
-
-def write(path: str, text: str) -> None:
-    with open(path, "w") as f:
-        f.write(text + "\n")
-
-
-def append(path: str, line: str) -> None:
-    with open(path, "a") as f:
-        f.write(line + "\n")
-
-
-def runnable(path: str) -> bool:
-    return os.access(path, os.X_OK)
-
-
-def touch(path: str) -> None:
-    with open(path, "a"):
-        pass
-    os.utime(path)
 
 
 def kept_lines(lines: List[str]) -> Optional[List[str]]:
@@ -213,6 +174,25 @@ class Servers:
 
     def physical(self, path: str) -> str:
         return self.files.physical(path)
+
+    def write(self, path: str, text: str) -> None:
+        """A record made whole: `text` and a newline."""
+        self.files.write_text(path, text + "\n")
+
+    def append(self, path: str, line: str) -> None:
+        self.files.append_text(path, line + "\n")
+
+    def touch(self, path: str) -> None:
+        """The file made when there is none, its modification time now."""
+        self.files.append_text(path, "")
+        self.files.touch(path)
+
+    def runnable(self, path: str) -> bool:
+        return machine.is_executable(path)
+
+    def older_than(self, path: str, minutes: float) -> bool:
+        """Whether `path` was last modified more than `minutes` ago."""
+        return stale(self.unused(path), minutes)
 
     def append_kept(self, line: str) -> None:
         """`line` appended to the stops log, which is cut to its last STOPS_CUT lines once past STOPS_KEPT."""
@@ -393,11 +373,3 @@ class Servers:
 def stale(age: Optional[float], minutes: float) -> bool:
     """Whether an age (seconds; None: unknown) is past `minutes` (`find -mmin +N`: whole minutes, rounded up)."""
     return age is not None and -(-age // 60) > minutes
-
-
-def older_than(path: str, minutes: float, now: Callable[[], datetime.datetime]) -> bool:
-    """Whether `path` was last modified more than `minutes` ago."""
-    try:
-        return stale(now().timestamp() - os.stat(path).st_mtime, minutes)
-    except OSError:
-        return False

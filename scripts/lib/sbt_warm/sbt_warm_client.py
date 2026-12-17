@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import IO, Callable, List, Mapping, Optional
 
 from processes import machine
-from sbt_warm.sbt_warm_servers import Checkout, Servers, command_out, remove
+from sbt_warm.sbt_warm_servers import Checkout, Servers, command_out
 
 STALLED = 75
 
@@ -111,7 +111,7 @@ class Client:
         self.say(f"the server of {self.root} is gone, and the client of `{self.command}` waits on it: ending the client")
         self.say(f"...its processes: {self.tree_state()}")
         self.end()
-        remove(os.path.join(self.root, "project/target/active.json"))
+        self.servers.remove(os.path.join(self.root, "project/target/active.json"))
         return Ended(STALLED, "its server vanished")
 
     def stalled(self, quiet: float, stall: float) -> Ended:
@@ -129,7 +129,7 @@ class Client:
         self.end()
         self.servers.stop_all(self.root, f"no progress for {quiet:g}s on `{self.command}` (thread dump: "
                                          f"{dumped})", "stalled, alive 10 s after SIGTERM")
-        remove(os.path.join(self.root, "project/target/active.json"))
+        self.servers.remove(os.path.join(self.root, "project/target/active.json"))
         return Ended(STALLED, f"no progress for {stall:g}s", dump)
 
     def thread_dump(self, server: int, dump: str, quiet: float) -> None:

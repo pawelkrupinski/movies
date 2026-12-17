@@ -164,6 +164,26 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual(STOPS_CUT, len(m.files.read_text("/state/stops.log").splitlines()))
 
 
+class RecordFilesTest(unittest.TestCase):
+    def test_a_record_is_written_whole_with_a_newline_read_stripped_and_a_line_appended(self) -> None:
+        m = InMemoryServers({})
+        m.servers.write("/state/k.env", "a=b")
+        m.servers.append("/state/stall.log", "one")
+        m.servers.append("/state/stall.log", "two")
+        self.assertEqual(("a=b\n", "a=b", "one\ntwo\n"), (m.files.read_text("/state/k.env"), m.servers.text("/state/k.env"),
+                                                         m.files.read_text("/state/stall.log")))
+
+    def test_touching_makes_the_file_when_there_is_none_and_renews_the_time_of_one_there(self) -> None:
+        m = InMemoryServers({})
+        m.servers.touch("/state/k.used")
+        self.assertEqual("", m.files.read_text("/state/k.used"))
+        m.files.disk.stamps[m.files.path("/state/k.used")] = 5.0  # type: ignore[attr-defined]
+        self.assertTrue(m.servers.older_than("/state/k.used", 10))
+        m.servers.touch("/state/k.used")  # the disk's own clock reads 1000.0
+        self.assertEqual(1000.0, m.files.mtime("/state/k.used"))
+        self.assertFalse(m.servers.older_than("/state/none", 10))
+
+
 class DecisionsTest(unittest.TestCase):
     """What sbt-warm decides from what it read: no process, no file."""
 

@@ -170,7 +170,6 @@ effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
 effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	3
 effect	scripts/lib/sbt_warm/sbt_warm_client.py:files	3
-effect	scripts/lib/sbt_warm/sbt_warm_servers.py:files	7
 effect	scripts/lib/script_tests/script_tests_linux.py:files	1
 effect	scripts/lib/script_tests/script_tests_pool.py:files	4
 effect	scripts/lib/script_tests/select/script_tests_tree.py:files	4

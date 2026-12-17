@@ -22,7 +22,7 @@ from governor.cpu_meter import CpuMeter
 from governor.jvm_gate import FileLock, JvmGate, lock_busy
 from sbt_warm.sbt_warm_cache import Builds
 from sbt_warm.sbt_warm_client import STALLED, Client, Ended, Watch, WatchSettings
-from sbt_warm.sbt_warm_servers import Checkout, Servers, append, physical, read, remove, runnable, touch, write
+from sbt_warm.sbt_warm_servers import Checkout, Servers
 
 KEEP_FD = 5
 IT_RUN = re.compile(r"(^|[;\s/])itAll([;\s]|$)|IntegrationTest/test")
@@ -158,7 +158,7 @@ class Call:
 
     def fetch_gitops(self) -> None:
         fetch, dest = os.path.join(self.root, "infra/bin/fetch-gitops"), os.path.join(self.root, "infra/kubernetes")
-        if not needs_gitops(self.t.env, self.commands, bool(physical(dest)), runnable(fetch)):
+        if not needs_gitops(self.t.env, self.commands, bool(self.t.servers.physical(dest)), self.t.servers.runnable(fetch)):
             return
         self.t.log(f"no GitOps manifests in {self.root}: fetching them for the deploy specs (infra/bin/fetch-gitops)")
         if not self.fetched(fetch, dest):
@@ -173,7 +173,7 @@ class Call:
         """IN USE: $key.busy held shared for the call's life, waiting out an exclusive holder or an idle stop."""
         if flock(self.busy, fcntl.LOCK_SH):
             return
-        holder = read(self.file(".exclusive")).split(None, 1)
+        holder = self.t.servers.text(self.file(".exclusive")).split(None, 1)
         if holder and holder[0].isdigit() and self.t.servers.procs.alive(int(holder[0])):
             who = holder[1] if len(holder) > 1 else ""
             self.t.log(f"another sbt holds the build of {self.root} exclusively ({who}, pid {holder[0]}): waiting for it to end")
@@ -196,21 +196,21 @@ class Call:
     def heartbeat(self) -> None:
         every = float(self.t.env.get("KINOWO_SBT_WARM_HEARTBEAT_SECONDS") or 60)
         while True:
-            touch(self.file(".used"))
+            self.t.servers.touch(self.file(".used"))
             if self.ended.wait(every):
                 return
 
     def blocked(self) -> Optional[int]:
         """ONE COMMAND AT A TIME: a live serve in this server fails the call (75); an orphaned one restarts it."""
         serving = self.file(".serving")
-        pid, text = self.t.servers.pid(self.root), read(serving)
+        pid, text = self.t.servers.pid(self.root), self.t.servers.text(serving)
         if pid is not None and text:
             held = Serving.of(text)
             if self.serves(held):
                 return self.say_blocked(pid, held)
             self.end_orphan(held)
         if self.t.servers.pid(self.root) is None:
-            remove(serving)
+            self.t.servers.remove(serving)
         return None
 
     def serves(self, held: Serving) -> bool:
@@ -222,12 +222,12 @@ class Call:
         self.t.servers.stop_all(self.root, f"still serving `{held.command}` for sbt-warm pid {held.pid} / owner "
                                 f"{held.owner}, which ended: an orphaned command every later one would queue behind",
                                 "orphaned serving command, alive 10 s after SIGTERM")
-        remove(self.file(".serving"), os.path.join(self.root, "project/target/active.json"))
+        self.t.servers.remove(self.file(".serving"), os.path.join(self.root, "project/target/active.json"))
 
     def stall_noted(self, line: str) -> None:
         """A line for KINOWO_STALL_FILE, when the caller names one."""
         if self.t.env.get("KINOWO_STALL_FILE"):
-            append(self.t.env["KINOWO_STALL_FILE"], line)
+            self.t.servers.append(self.t.env["KINOWO_STALL_FILE"], line)
 
     def say_blocked(self, pid: int, held: Serving) -> int:
         self.t.log(f"server pid {pid} of {self.root} is serving `{held.command}` (sbt-warm pid {held.pid}, owner "
@@ -244,13 +244,13 @@ class Call:
             self.t.log(f"checkout {self.root}, server pid {pid}")
         else:
             self.fresh = True
-            remove(os.path.join(self.root, "project/target/active.json"))
+            self.t.servers.remove(os.path.join(self.root, "project/target/active.json"))
             self.t.log(f"checkout {self.root}, server none: starting one")
         settings = settings_digest(self.t.env)
-        if recorded_differs(self.fresh, read(self.file(".env")), settings):
+        if recorded_differs(self.fresh, self.t.servers.text(self.file(".env")), settings):
             self.restart(pid)
         if self.fresh:
-            write(self.file(".env"), settings)
+            self.t.servers.write(self.file(".env"), settings)
 
     def restart(self, pid: Optional[int]) -> None:
         self.t.log(f"this call's KINOWO_* settings differ from the ones server pid {pid} started with: restarting it with them")
@@ -259,23 +259,23 @@ class Call:
             flock(self.busy, fcntl.LOCK_EX, wait=True)
         self.t.servers.stop_servers_of(self.root, "this call's KINOWO_* settings differ from the ones it started with")
         self.t.servers.await_none(self.root, 10)
-        remove(os.path.join(self.root, "project/target/active.json"))
+        self.t.servers.remove(os.path.join(self.root, "project/target/active.json"))
         flock(self.busy, fcntl.LOCK_SH, wait=True)
         self.fresh = True
 
     def reload_first(self) -> None:
         """The build changed under a kept server (a rebase onto a new module): `reload` before the commands."""
         now = build_digest(self.root)
-        if recorded_differs(self.fresh, read(self.file(".build")), now):
+        if recorded_differs(self.fresh, self.t.servers.text(self.file(".build")), now):
             self.t.log("the build changed since the server loaded it: reload first")
             self.command = "reload; " + self.command
-        write(self.file(".build"), now)
+        self.t.servers.write(self.file(".build"), now)
 
     def keep_slot(self) -> None:
         """ONE JVM, ONE SLOT: a live keeper holds the server's slot; else this call takes one and hands it to a keeper."""
         keep = self.file(".keep.flock")
         if lock_busy(keep):
-            self.t.log(f"server kept by keeper pid {read(keep)}, which holds its JVM slot: this command takes none")
+            self.t.log(f"server kept by keeper pid {self.t.servers.text(keep)}, which holds its JVM slot: this command takes none")
             return
         gate, env = self.t.gate, self.t.env
         job = env.get("KINOWO_GOV_JOB")
@@ -292,7 +292,7 @@ class Call:
             gate.release()
             return
         pid = gate.keeper_start(self.root, self.file(".log"), [self.t.me, "--keep"], (KEEP_FD,))
-        write(keep, str(pid))
+        self.t.servers.write(keep, str(pid))
         lock.close()
         idle = env.get("KINOWO_SBT_WARM_IDLE_MINUTES") or "10"
         self.t.log(f"keeper pid {pid} holds the server's JVM slot; it stops the server after {idle} idle minutes, or with "
@@ -300,7 +300,7 @@ class Call:
 
     def mark_serving(self) -> None:
         owner = self.t.env.get("KINOWO_SBT_WARM_SERVE_OWNER", "")
-        write(self.file(".serving"), f"{os.getpid()} {owner or '-'} {self.command}")
+        self.t.servers.write(self.file(".serving"), f"{os.getpid()} {owner or '-'} {self.command}")
         if owner.isdigit():
             threading.Thread(target=self.watch_owner, args=(int(owner),), daemon=True).start()
 
@@ -335,7 +335,7 @@ class Call:
     def run_watched(self) -> int:
         ended = self.run_client()
         if self.serve:
-            remove(self.file(".serving"))
+            self.t.servers.remove(self.file(".serving"))
             return ended.code
         if ended.code != STALLED:
             return ended.code
@@ -355,7 +355,7 @@ class Call:
         self.t.servers.reap(None)
         self.t.servers.dedupe(self.root)
         self.t.builds.seed()
-        write(self.file(".root"), self.root)
+        self.t.servers.write(self.file(".root"), self.root)
         threading.Thread(target=self.heartbeat, daemon=True).start()
         code = self.blocked()
         if code is not None:
@@ -400,10 +400,10 @@ class Call:
             self.passed(code, meter.stop(), int(machine.monotonic() - started))
         self.ended.set()
         gate.release()
-        touch(self.file(".used"))
+        self.t.servers.touch(self.file(".used"))
         pid = servers.pid(self.root)
         if self.fresh and pid is not None:
-            write(self.file(".pid"), str(pid))
+            self.t.servers.write(self.file(".pid"), str(pid))
             self.t.log(f"kept sbt server pid {pid} for {self.root}")
         return code
 
