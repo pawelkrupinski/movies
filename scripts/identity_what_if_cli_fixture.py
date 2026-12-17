@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
 import subprocess
 import sys
 from typing import Dict, List, Mapping, Optional, Tuple
@@ -111,7 +110,7 @@ class WhatIfCase(cli_harness.ToolCase):
         self.write("repo/common-row.txt", "row\n")
         self.write("repo/common/src/main/resources/rows.tsv", "row\n")
         self.c["c4"] = self.commit_all("a resource the lookups read")
-        os.makedirs(self.path("repo/moved"))
+        cli_harness.local().make_directories(self.path("repo/moved"))
         self.git(self.repo_dir, "mv", "common-row.txt", "moved/common-row.txt")
         self.c["c5"] = self.commit_all("a pure move")
         self.c["c6"] = self.commit("a head laid out nowhere")
@@ -122,10 +121,9 @@ class WhatIfCase(cli_harness.ToolCase):
         self.copy_scripts("repo")
         scripts = os.path.join(ROOT, "scripts")
         for name in ("identity-what-if", "pure-move-check", "identity-what-if-roots.tsv"):
-            shutil.copy2(os.path.join(scripts, name), self.path("repo/scripts"))
+            cli_harness.local().copy_script(os.path.join(scripts, name), self.path("repo/scripts", name))
         for f in TOOL_FILES:
-            os.makedirs(os.path.dirname(self.path("repo", f)), exist_ok=True)
-            shutil.copy2(os.path.join(ROOT, f), self.path("repo", f))
+            cli_harness.local().copy_script(os.path.join(ROOT, f), self.path("repo", f))
 
     def _stubs(self) -> None:
         for name, text in (("repo/scripts/local-mirror/freshness", FRESHNESS), ("bin/sbt", SBT), ("bin/java", JAVA),
@@ -155,13 +153,12 @@ class WhatIfCase(cli_harness.ToolCase):
               out: str = "out") -> "subprocess.Popen[str]":
         """The tool in the background, its stdout and stderr into <work>/<out> and <work>/<err>."""
         return subprocess.Popen([self.tool, *args], env=self.tool_env(env), cwd=self.repo_dir, text=True,
-                                stdin=subprocess.DEVNULL, stdout=open(self.path(out), "w"),
-                                stderr=open(self.path(err), "w"), start_new_session=True)
+                                stdin=subprocess.DEVNULL, stdout=cli_harness.local().writer(self.path(out)),
+                                stderr=cli_harness.local().writer(self.path(err)), start_new_session=True)
 
     def run_in_repo(self, *args: str, env: Optional[Mapping[str, Optional[str]]] = None) -> cli_harness.Done:
         for name in ("calls", "calls.args"):
-            if os.path.exists(self.path(name)):
-                os.remove(self.path(name))
+            cli_harness.local().remove(self.path(name))
         done = cli_harness.run_bounded([self.tool, *args], env=self.tool_env(env), cwd=self.repo_dir, stdin=None)
         self.write("err", done.stderr)
         return done
@@ -177,9 +174,9 @@ class WhatIfCase(cli_harness.ToolCase):
 
     def calls(self) -> str:
         """What the stubs ran, in order, `|`-joined; the base c0 and the heads c1 / c4 named so."""
-        if not os.path.exists(self.path("calls")):
+        text = cli_harness.local().read_text_or(self.path("calls"), "")
+        if not text:
             return ""
-        text = self.read("calls")
         for name, label in (("c0", "base"), ("c1", "head"), ("c4", "head")):
             text = text.replace(self.c[name], label)
         return "|".join(text.splitlines())
@@ -190,18 +187,16 @@ class WhatIfCase(cli_harness.ToolCase):
     def side(self, commit: str, snapshot: str, model: str, final: str) -> None:
         """A kept whole side of that commit: every listing taken `model` by the model and `final` in the end."""
         d = self.side_dir(self.c[commit], snapshot)
-        os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, "takes.tsv"), "w") as f:
-            f.write(f"key\tvenue\trawTitle\tfamily\ttake\trules\n{KEY}\tThe Venue\tThe Film\t{KEY}\t{model}\t\n")
-        with open(os.path.join(d, "final.tsv"), "w") as f:
-            f.write(f"key\tfinal\tbasis\n{KEY}\t{final}\tAgreed\n")
-        with open(os.path.join(d, "prod.tsv"), "w") as f:
-            f.write(f"key\tprod\tbasis\n{KEY}\t{final}\t-\n")
+        files = cli_harness.local()
+        files.write_text(os.path.join(d, "takes.tsv"),
+                         f"key\tvenue\trawTitle\tfamily\ttake\trules\n{KEY}\tThe Venue\tThe Film\t{KEY}\t{model}\t\n")
+        files.write_text(os.path.join(d, "final.tsv"), f"key\tfinal\tbasis\n{KEY}\t{final}\tAgreed\n")
+        files.write_text(os.path.join(d, "prod.tsv"), f"key\tprod\tbasis\n{KEY}\t{final}\t-\n")
 
     def verdict_lines(self, head: str, base: str) -> List[str]:
         """The verdict record's lines of (head, base) (scripts/identity-tools's what_if_verdicts_file)."""
         f = self.path("cache/what-if-verdicts", f"{self.c[head]}-{self.c[base]}.tsv")
-        return open(f).read().splitlines() if os.path.exists(f) else []
+        return cli_harness.local().read_text_or(f, "").splitlines()
 
     def assert_harness_error(self, message: str, done: cli_harness.Done) -> None:
         """Exit 2, `message` (a regex) on stderr, no CLEAN / BLOCKING verdict printed."""

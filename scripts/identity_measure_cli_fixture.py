@@ -8,7 +8,6 @@ from __future__ import annotations
 import os
 import pwd
 import re
-import shutil
 import subprocess
 import sys
 from typing import List, Mapping, Optional
@@ -178,9 +177,8 @@ class MeasureCase(cli_harness.ToolCase):
         self.artifact("landable", lose=False)
         self.artifact("lost", lose=True)
         self.fakes.program("gh", GH)
-        real_git = shutil.which("git") or "git"
-        with open(os.path.join(self.fakes.bin, "git"), "w") as f:
-            f.write(GIT % (real_git, real_git))
+        real_git = machine.on_path("git", machine.environment().get("PATH")) or "git"
+        cli_harness.local().write_text(os.path.join(self.fakes.bin, "git"), GIT % (real_git, real_git))
         os.chmod(os.path.join(self.fakes.bin, "git"), 0o755)
         self.out = ""
 
@@ -206,10 +204,11 @@ class MeasureCase(cli_harness.ToolCase):
                 env: Optional[Mapping[str, str]] = None) -> int:
         """The tool over the `art` artifacts, from the checkout: its exit; stdout and stderr in self.out. Every case
         but the gate's own passes the what-if gate (its override); `gate` leaves the gate to judge."""
-        shutil.rmtree(self.path("stub"), ignore_errors=True)
-        os.makedirs(self.path("stub"))
+        files = cli_harness.local()
+        files.remove_tree(self.path("stub"))
+        files.make_directories(self.path("stub"))
         if not keep_cache:
-            shutil.rmtree(self.path("cache"), ignore_errors=True)
+            files.remove_tree(self.path("cache"))
         self.fakes.clear()
         gate_args = [] if gate else ["--no-what-if", "the measure spec"]
         done = self.run_tool(*gate_args, *args, cwd=self.checkout, env={**self.stub_env(art), **(env or {})})
@@ -223,20 +222,15 @@ class MeasureCase(cli_harness.ToolCase):
 
     def stub(self, name: str) -> str:
         """A mark the fake gh left in $STUB, as `$(cat ...)` reads it; "" when it left none."""
-        path = self.path("stub", name)
-        if not os.path.exists(path):
-            return ""
-        with open(path) as f:
-            return f.read().rstrip("\n")
+        return cli_harness.local().read_text_or(self.path("stub", name), "").rstrip("\n")
 
     def dispatched(self) -> bool:
-        return os.path.exists(self.path("stub", "dispatch"))
+        return cli_harness.local().exists(self.path("stub", "dispatch"))
 
     def measure_branches(self) -> List[str]:
         """Every measure/ branch on origin (they nest: measure/<user>/<sha>-<random>), as refs/heads/... names."""
-        heads = os.path.join(self.origin, "refs", "heads")
-        return [os.path.relpath(os.path.join(here, name), self.origin)
-                for here, _, files in os.walk(os.path.join(heads, "measure")) for name in files]
+        files, measured = cli_harness.local(), os.path.join(self.origin, "refs", "heads", "measure")
+        return [os.path.relpath(path, self.origin) for path in files.under(measured)] if files.is_dir(measured) else []
 
     def drop_measure_branches(self) -> None:
         for ref in self.measure_branches():
@@ -252,10 +246,8 @@ class MeasureCase(cli_harness.ToolCase):
 
     def judge_lalka_wrong(self) -> None:
         path = os.path.join(self.checkout, JUDGEMENTS)
-        with open(path) as f:
-            text = f.read()
-        with open(path, "w") as f:
-            f.write(text.replace("\tright\topen\t", "\twrong\topen\t"))
+        files = cli_harness.local()
+        files.write_text(path, files.read_text(path).replace("\tright\topen\t", "\twrong\topen\t"))
 
     def raw_git(self, *args: str) -> bytes:
         """git's stdout as it is (cli_harness's `git` strips it), for what hashes it."""

@@ -7,7 +7,6 @@ the current checkout when there is none) and logs which sources that server sees
 cases hold the shell tool and its Python rewrite (cli_harness.tool_path)."""
 from __future__ import annotations
 
-import fcntl
 import hashlib
 import os
 import subprocess
@@ -17,6 +16,7 @@ from typing import Dict, List, Mapping, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 from processes import machine  # noqa: E402
+from seams import tool_locks  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/sbt-warm")
 ROOT = cli_harness.ROOT
@@ -56,14 +56,7 @@ def checkout_key(root: str) -> str:
 
 def lock_state(path: str) -> str:
     """"held" while some process holds `path`'s kernel lock, else "free" (shell-spec.sh's spec_lock_state)."""
-    if not os.path.exists(path):
-        return "free"
-    with open(path, "a") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            return "held"
-    return "free"
+    return "held" if tool_locks.lock_busy(path) else "free"
 
 
 def kill_group(pid: int) -> None:
@@ -101,8 +94,7 @@ class SbtWarmCase(cli_harness.ToolCase):
     def stub(self, body: str) -> None:
         """The sbt on the tool's PATH: `body` with @S@ the scratch directory."""
         path = os.path.join(self.fakes.bin, "sbt")
-        with open(path, "w") as f:
-            f.write(body.replace("@S@", self.work))
+        cli_harness.local().write_text(path, body.replace("@S@", self.work))
         os.chmod(path, 0o755)
 
     def shim(self, directory: str, name: str, body: str) -> str:
@@ -113,7 +105,7 @@ class SbtWarmCase(cli_harness.ToolCase):
 
     def make_repositories(self) -> None:
         self.origin = self.path("origin.git")
-        os.makedirs(self.origin)
+        cli_harness.local().make_directories(self.origin)
         self.git(self.origin, "init", "-q", "--bare", "-b", "main")
         self.main = self.repo("repo", "-b", "main")
         self.write("repo/a", "a\n")
@@ -136,22 +128,19 @@ class SbtWarmCase(cli_harness.ToolCase):
 
     def build(self, directory: str, mark: str) -> None:
         """A build of `directory`: classes and Zinc state saying `mark`, and its server's socket, as sbt leaves it."""
-        os.makedirs(os.path.join(directory, "worker/target/scala-3.x/test-classes"), exist_ok=True)
-        os.makedirs(os.path.join(directory, "project/target"), exist_ok=True)
+        cli_harness.local().make_directories(os.path.join(directory, "worker/target/scala-3.x/test-classes"))
+        cli_harness.local().make_directories(os.path.join(directory, "project/target"))
         self.put(os.path.join(directory, "worker/target/scala-3.x/zinc/from"), mark + "\n")
         self.put(os.path.join(directory, "project/target/active.json"), '{"uri":"local://%s/sock"}\n' % directory)
 
     @staticmethod
     def put(path: str, text: str) -> None:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:
-            f.write(text)
+        cli_harness.local().write_text(path, text)
 
     @staticmethod
     def text(path: str) -> str:
         try:
-            with open(path) as f:
-                return f.read().strip()
+            return cli_harness.local().read_text(path).strip()
         except OSError:
             return ""
 
@@ -218,9 +207,10 @@ class SbtWarmCase(cli_harness.ToolCase):
 
     def end_keepers(self) -> None:
         """Every keeper a case's calls left (each its checkout's lock file names), ended with its group."""
-        if not os.path.isdir(self.state):
+        files = cli_harness.local()
+        if not files.is_dir(self.state):
             return
-        for name in os.listdir(self.state):
+        for name in files.list(self.state):
             path = os.path.join(self.state, name)
             if name.endswith(".keep.flock") and lock_state(path) == "held" and self.text(path).isdigit():
                 kill_group(int(self.text(path)))

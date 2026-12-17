@@ -27,15 +27,11 @@ current directory). The host ages entries out (systemd-tmpfiles); a hit refreshe
 """
 import argparse
 import enum
-import glob
 import hashlib
 import os
-import shutil
-import subprocess
 import sys
-import tempfile
 from fnmatch import fnmatchcase
-from typing import IO, Callable, List, Mapping, Optional, Protocol, Set, Tuple
+from typing import Callable, List, Mapping, Optional, Protocol, Set, Tuple
 import ci_machine  # noqa: E402
 
 ENTRY_SUFFIX = ".tar.zst"
@@ -166,104 +162,87 @@ def restore(directory: str, key: str, paths_text: str, root: str, mirror: Mirror
     return True
 
 
+def extraction_of(statuses: List[int]) -> Extraction:
+    """What the `zstd | tar` pipeline's exit statuses say of an entry: any failure is a corrupt one."""
+    return Extraction.FAILED if any(statuses) else Extraction.EXTRACTED
+
+
 class Disk:
     """The machine's answers (the leaf: each method one effect, no decision beyond "it could not be read")."""
 
     def writable_directory(self, directory: str) -> bool:
-        return os.path.isdir(directory) and os.access(directory, os.W_OK | os.X_OK)
+        return ci_machine.is_writable_directory(directory)
 
     def has_tool(self, name: str) -> bool:
-        return shutil.which(name) is not None
+        return ci_machine.which(name) is not None
 
     def exists(self, path: str) -> bool:
-        return os.path.exists(path)
+        return ci_machine.exists(path)
 
     def glob(self, pattern: str) -> List[str]:
-        return glob.glob(pattern)
+        return ci_machine.glob(pattern)
 
     def is_tree(self, path: str) -> bool:
-        return os.path.isdir(path) and not os.path.islink(path)
+        return ci_machine.is_directory(path) and not ci_machine.is_link(path)
 
-    def scan(self, directory: str) -> List["os.DirEntry[str]"]:
-        """The entries of `directory`; none where it cannot be listed (os.walk's own way with an unreadable directory)."""
+    def children(self, directory: str) -> List[Tuple[str, bool]]:
+        """(path, whether to descend: a directory, not a symlink to one) of every entry of `directory`; none where it
+        cannot be listed (os.walk's own way with an unreadable directory)."""
+        return [self.entry(os.path.join(directory, name)) for name in self.names(directory)]
+
+    def entry(self, path: str) -> Tuple[str, bool]:
+        return path, self.is_tree(path)
+
+    def names(self, directory: str) -> List[str]:
         try:
-            return list(os.scandir(directory))
+            return ci_machine.list_directory(directory)
         except OSError:
             return []
 
-    def children(self, directory: str) -> List[Tuple[str, bool]]:
-        """(path, whether to descend: a directory, not a symlink to one) of every entry of `directory`."""
-        return [(entry.path, entry.is_dir(follow_symlinks=False)) for entry in self.scan(directory)]
-
     def write_archive(self, members: List[str], root: str, target: str) -> bool:
-        """The members of `root` as a zstd tar written to a temporary name beside `target` and renamed into place."""
-        temporary = tempfile.NamedTemporaryFile(dir=os.path.dirname(target), prefix=".writing-", suffix=ENTRY_SUFFIX,
-                                                delete=False)
-        temporary.close()
+        """The members of `root` as a zstd tar written under a scratch directory beside `target` and renamed into place."""
+        scratch = ci_machine.make_scratch_directory(".writing-", os.path.dirname(target))
         try:
-            packed = self.pack(members, root, temporary.name)
+            archive = os.path.join(scratch, "entry" + ENTRY_SUFFIX)
+            packed = self.pack(members, root, scratch, archive)
             if packed:
-                os.chmod(temporary.name, 0o644)
-                os.replace(temporary.name, target)
+                ci_machine.set_mode(archive, 0o644)
+                ci_machine.replace(archive, target)
             return packed
         finally:
-            self.discard(temporary.name)
+            ci_machine.remove_tree(scratch)
 
-    def pack(self, members: List[str], root: str, out_path: str) -> bool:
-        listing = tempfile.NamedTemporaryFile("wb", delete=False)
-        try:
-            listing.write(b"\0".join(os.path.relpath(m, root).encode() for m in members) + b"\0")
-            listing.close()
-            return self.pipe(root, listing.name, out_path)
-        finally:
-            os.unlink(listing.name)
-
-    def pipe(self, root: str, listing: str, out_path: str) -> bool:
-        with open(out_path, "wb") as out:
-            tar = subprocess.Popen(["tar", "-C", root, "--null", "--no-recursion", "-T", listing, "-cf", "-"],
-                                   stdout=subprocess.PIPE)
-            zstd = subprocess.run(["zstd", "-q", "-T0", "-3", "-c"], stdin=tar.stdout, stdout=out)
-            self.close(tar.stdout)
-            return (tar.wait(), zstd.returncode) == (0, 0)
-
-    def close(self, stream: Optional[IO[bytes]]) -> None:
-        if stream is not None:
-            stream.close()
-
-    def discard(self, path: str) -> None:
-        if os.path.exists(path):
-            os.unlink(path)
+    def pack(self, members: List[str], root: str, scratch: str, out_path: str) -> bool:
+        listing = os.path.join(scratch, "members")
+        ci_machine.write_bytes(listing, b"\0".join(os.path.relpath(m, root).encode() for m in members) + b"\0")
+        statuses = ci_machine.run_pipeline([["tar", "-C", root, "--null", "--no-recursion", "-T", listing, "-cf", "-"],
+                                            ["zstd", "-q", "-T0", "-3", "-c"]], stdout_path=out_path)
+        return not any(statuses)
 
     def extract(self, source: str, root: str) -> Extraction:
         try:
-            entry = open(source, "rb")
+            statuses = ci_machine.run_pipeline([["zstd", "-q", "-d", "-c"], ["tar", "-C", root, "-xf", "-"]],
+                                               stdin_path=source)
         except OSError:
             return Extraction.MISSING
-        with entry:
-            return self.unpack(entry, root)
-
-    def unpack(self, entry: IO[bytes], root: str) -> Extraction:
-        zstd = subprocess.Popen(["zstd", "-q", "-d", "-c"], stdin=entry, stdout=subprocess.PIPE)
-        tar = subprocess.run(["tar", "-C", root, "-xf", "-"], stdin=zstd.stdout)
-        self.close(zstd.stdout)
-        return {True: Extraction.EXTRACTED, False: Extraction.FAILED}[(zstd.wait(), tar.returncode) == (0, 0)]
+        return extraction_of(statuses)
 
     def remove(self, path: str) -> None:
         """A restored path gone, whatever it is: a directory tree, or a file or link (one already gone is no matter)."""
         if self.is_tree(path):
-            shutil.rmtree(path, ignore_errors=True)
+            ci_machine.remove_tree(path)
         else:
             self.unlink(path)
 
     def unlink(self, path: str) -> None:
         try:
-            os.unlink(path)
+            ci_machine.remove(path)
         except OSError:
             pass
 
     def touch(self, path: str) -> None:
         try:
-            os.utime(path)
+            ci_machine.touch(path)
         except OSError:
             pass
 

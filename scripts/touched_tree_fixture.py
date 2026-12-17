@@ -7,7 +7,6 @@ from the two shell tests' preambles; the same cases hold the shell tools and the
 from __future__ import annotations
 
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -30,6 +29,11 @@ object Genres {
 SPANS = f"{SOURCE}\t{SOURCE}:Genres.parse\t4\t5\n{SOURCE}\t{SOURCE}:Genres.label\t7\t7\n"
 # What a scratch copy of the tools holds (each file there, of either version): the tools, their libraries, the
 # overlay laid over the worktree, and the stub sbt
+def without_bytecode(_directory: str, names: List[str]) -> List[str]:
+    """The names of a copied directory that are Python's bytecode caches: left out of the copy."""
+    return [n for n in names if n == "__pycache__"]
+
+
 COPIED = ("scripts/coverage-touched", "scripts/mutation-check", "scripts/coverage_touched.py",
           "scripts/mutation_check.py", "scripts/touched-tree.sh", "scripts/tool-conventions", "scripts/tool_conventions_cli.py",
           "scripts/touched_methods.py", "scripts/touched-tree-stub.sh", "project/refactor-tools.sbt",
@@ -61,7 +65,7 @@ class TouchedTreeCase(cli_harness.ToolCase):
         self.scratch = self.repo("repo", "-b", "main")
         self.write(f"repo/{SOURCE}", GENRES)
         self.write("repo/docs/notes.md", "# notes\n")
-        os.makedirs(self.path("repo/project"), exist_ok=True)
+        cli_harness.local().make_directories(self.path("repo/project"))
         self.git(self.scratch, "add", "-A")
         self.git(self.scratch, "commit", "-qm", "base")
         edited = GENRES
@@ -73,7 +77,7 @@ class TouchedTreeCase(cli_harness.ToolCase):
         self.git(self.scratch, "commit", "-qam", "docs only")
         self.write("spans.tsv", SPANS)
         self.write("calls", "")
-        os.makedirs(self.path("tmp"))
+        cli_harness.local().make_directories(self.path("tmp"))
 
     def stub_env(self, extra: Optional[Mapping[str, Optional[str]]] = None) -> Dict[str, Optional[str]]:
         env: Dict[str, Optional[str]] = {
@@ -91,7 +95,8 @@ class TouchedTreeCase(cli_harness.ToolCase):
         return [line for line in self.read("calls").splitlines() if line]
 
     def trees_left(self) -> List[str]:
-        return os.listdir(self.path("trees")) if os.path.isdir(self.path("trees")) else []
+        files = cli_harness.local()
+        return files.list(self.path("trees")) if files.is_dir(self.path("trees")) else []
 
     def assert_help(self, heading: str) -> None:
         done = self.run_tool("--help")
@@ -101,16 +106,14 @@ class TouchedTreeCase(cli_harness.ToolCase):
     # ── INT / TERM: the scratch copy of the tools, its sbt-warm hanging on a command ───────────────────────────
 
     def tools_copy(self) -> str:
-        tools = self.path("tools")
+        tools, files = self.path("tools"), cli_harness.local()
         for relative in COPIED:
-            if os.path.exists(os.path.join(ROOT, relative)):
-                os.makedirs(os.path.dirname(os.path.join(tools, relative)), exist_ok=True)
-                shutil.copy(os.path.join(ROOT, relative), os.path.join(tools, relative))
-        shutil.copytree(os.path.join(ROOT, "scripts/lib"), os.path.join(tools, "scripts/lib"),
-                        ignore=shutil.ignore_patterns("__pycache__"))
+            if files.exists(os.path.join(ROOT, relative)):
+                files.copy_script(os.path.join(ROOT, relative), os.path.join(tools, relative))
+        files.copy_tree(os.path.join(ROOT, "scripts/lib"), os.path.join(tools, "scripts/lib"),
+                        without_bytecode)
         for name, body in (("sbt-warm", SBT_WARM), ("gov-run", GOV_RUN)):
-            with open(os.path.join(tools, "scripts", name), "w") as f:
-                f.write(body)
+            files.write_text(os.path.join(tools, "scripts", name), body)
             os.chmod(os.path.join(tools, "scripts", name), 0o755)
         return tools
 
@@ -124,8 +127,8 @@ class TouchedTreeCase(cli_harness.ToolCase):
         proc = subprocess.Popen([tool, *args], env=env, cwd=self.scratch, start_new_session=True,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try:
-            self.assertTrue(cli_harness.wait_until(lambda: os.path.exists(self.path("hang.pid"))
-                                                   and os.path.getsize(self.path("hang.pid")) > 0))
+            self.assertTrue(cli_harness.wait_until(lambda: cli_harness.local().exists(self.path("hang.pid"))
+                                                   and cli_harness.local().size(self.path("hang.pid")) > 0))
             os.killpg(proc.pid, sig)
             out, _ = proc.communicate(timeout=cli_harness.wait_bound())
         finally:
@@ -136,6 +139,6 @@ class TouchedTreeCase(cli_harness.ToolCase):
         self.assertEqual(130, proc.returncode, output)
         self.assertEqual([], self.trees_left(), output)
         self.assertEqual(1, len(self.git(self.scratch, "worktree", "list").splitlines()))
-        self.assertEqual([], os.listdir(self.path("tmp")), output)
+        self.assertEqual([], cli_harness.local().list(self.path("tmp")), output)
         self.assertTrue(any(line.endswith("|--stop") for line in self.read("warm").splitlines()), self.read("warm"))
         self.assertEqual(0, cli_harness.still_running(self.path("hang.pid")))

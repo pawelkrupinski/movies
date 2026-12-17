@@ -308,6 +308,36 @@ class MoreFiles(unittest.TestCase):
             os.close(ci_machine.create_private_file(path))
             self.assertEqual(0o600, os.stat(path).st_mode & 0o777)
 
+    def test_links_modes_and_touches_are_read_as_the_disk_has_them(self) -> None:
+        with ci_machine.scratch() as directory:
+            path, link = os.path.join(directory, "f"), os.path.join(directory, "l")
+            ci_machine.write_bytes(path, b"\x00\xff")
+            os.symlink(path, link)
+            self.assertEqual((False, True), (ci_machine.is_link(path), ci_machine.is_link(link)))
+            self.assertFalse(ci_machine.is_link(os.path.join(directory, "none")))
+            ci_machine.set_mode(path, 0o640)
+            self.assertEqual(0o640, os.stat(path).st_mode & 0o777)
+            self.assertTrue(ci_machine.is_readable(path))
+            self.assertFalse(ci_machine.is_readable(os.path.join(directory, "none")))
+            os.utime(path, (5.0, 7.0))
+            ci_machine.touch(path)
+            self.assertGreater(ci_machine.mtime(path), 7.0)
+            with self.assertRaises(OSError):
+                ci_machine.touch(os.path.join(directory, "none"))
+            self.assertTrue(ci_machine.is_writable_directory(directory))
+            self.assertFalse(ci_machine.is_writable_directory(path))
+            self.assertFalse(ci_machine.is_writable_directory(os.path.join(directory, "none")))
+
+    def test_a_pipeline_reads_a_file_through_its_commands_into_a_file_and_says_each_status(self) -> None:
+        with ci_machine.scratch() as directory:
+            source, sink = os.path.join(directory, "in"), os.path.join(directory, "out")
+            ci_machine.write_bytes(source, b"b\na\n")
+            self.assertEqual([0, 0], ci_machine.run_pipeline([["cat"], ["sort"]], source, sink))
+            self.assertEqual(b"a\nb\n", open(sink, "rb").read())
+            self.assertEqual([0, 3], ci_machine.run_pipeline([["cat"], ["sh", "-c", "cat >/dev/null; exit 3"]], source, sink))
+            with self.assertRaises(FileNotFoundError):
+                ci_machine.run_pipeline([["cat"]], os.path.join(directory, "none"), sink)
+
     def test_a_detached_command_runs_with_exactly_the_environment_given(self) -> None:
         with ci_machine.scratch() as directory:
             out = os.path.join(directory, "out")

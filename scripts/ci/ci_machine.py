@@ -146,6 +146,31 @@ def is_directory(path: str) -> bool:
     return os.path.isdir(path)
 
 
+def is_link(path: str) -> bool:
+    """A symbolic link (itself, never what it points at); False when there is none."""
+    return os.path.islink(path)
+
+
+def is_writable_directory(path: str) -> bool:
+    """A directory (or a link to one) this process may list and make entries in."""
+    return os.path.isdir(path) and os.access(path, os.W_OK | os.X_OK)
+
+
+def is_readable(path: str) -> bool:
+    """A path this process may read (False for one that is not there)."""
+    return os.access(path, os.R_OK)
+
+
+def set_mode(path: str, mode: int) -> None:
+    """`path`'s permission bits made `mode`."""
+    os.chmod(path, mode)
+
+
+def touch(path: str) -> None:
+    """`path`'s modification time made now (OSError when there is none or it cannot be written)."""
+    os.utime(path)
+
+
 def size(path: str) -> int:
     """A file's size in bytes (FileNotFoundError when absent)."""
     return os.path.getsize(path)
@@ -297,6 +322,25 @@ def spawn_detached(argv: Sequence[str], env: Optional[Mapping[str, str]] = None)
     and does not wait for it."""
     subprocess.Popen(list(argv), env=dict(env) if env is not None else None, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def run_pipeline(stages: Sequence[Sequence[str]], stdin_path: Optional[str] = None,
+                 stdout_path: Optional[str] = None) -> List[int]:
+    """Commands piped each into the next, the first reading the file `stdin_path` and the last writing the file
+    `stdout_path` (made empty) when given: every command's exit status, in order. OSError when `stdin_path` cannot be
+    opened, before anything runs."""
+    with contextlib.ExitStack() as files:
+        feed: Optional[IO[bytes]] = files.enter_context(open(stdin_path, "rb")) if stdin_path else None
+        sink = files.enter_context(open(stdout_path, "wb")) if stdout_path else None
+        processes: List["subprocess.Popen[bytes]"] = []
+        for index, argv in enumerate(stages):
+            last = index == len(stages) - 1
+            process = subprocess.Popen(list(argv), stdin=feed, stdout=sink if last else subprocess.PIPE)
+            if processes and feed is not None:
+                feed.close()  # the next command holds the read end now
+            feed = process.stdout
+            processes.append(process)
+        return [process.wait() for process in processes]
 
 
 def background(argv: Sequence[str]) -> Callable[[], None]:

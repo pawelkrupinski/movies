@@ -9,22 +9,23 @@ JVM (serve.py, answering each request on its socket), the mirror's freshness che
 socket's 104 bytes, which the case's scratch directory under macOS's TMPDIR does not leave room for."""
 from __future__ import annotations
 
-import glob
+import io
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import zipfile
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 import ps_table  # noqa: E402
+from processes import machine  # noqa: E402
 from identity_tooling.base import tool_file_list  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+
+CACHE_PARENT = "/tmp"  # a short directory: a kept JVM's socket path must fit 104 bytes
 
 TOOL = cli_harness.tool_path("scripts/identity_slice_cli.py", "scripts/identity-slice")
 ROOT = cli_harness.ROOT
@@ -118,14 +119,14 @@ exec "%s" "$@" < "$input"
 def zinc_build(checkout: str, module: str, *classes: str) -> None:
     """scratch-zinc.sh's scratch_zinc_build: each class file (and its .tasty) under <module>'s classes, and a stand-in
     Zinc analysis listing them as its products -- a class file written after it is an orphan no build produced."""
+    files = cli_harness.local()
     target = os.path.join(checkout, module, "target/scala-3.x")
     for path, text in zinc_class_files(classes).items():
-        os.makedirs(os.path.dirname(os.path.join(target, path)), exist_ok=True)
-        with open(os.path.join(target, path), "w") as f:
-            f.write(text)
-    os.makedirs(os.path.join(target, "zinc"), exist_ok=True)
-    with zipfile.ZipFile(os.path.join(target, "zinc/inc_compile_3.zip"), "w") as z:
+        files.write_text(os.path.join(target, path), text)
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as z:
         z.writestr("inc_compile.bin", zinc_analysis(module, classes))
+    files.write_bytes(os.path.join(target, "zinc/inc_compile_3.zip"), archive.getvalue())
 
 
 def zinc_class_files(classes: Sequence[str]) -> Dict[str, str]:
@@ -190,14 +191,13 @@ class SliceCase(cli_harness.ToolCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.cache = os.path.realpath(tempfile.mkdtemp(prefix="slice-", dir="/tmp"))
+        self.cache = os.path.realpath(cli_harness.local().new_directory(CACHE_PARENT, "slice-"))
         self.repo_dir = self.path("repo")
         self.err = ""
         self._lay_out()
         self.git(self.repo_dir, "init", "-q")
         self.base = self.commit_all("base")
-        with open(self.path("repo/build.sbt"), "a") as f:
-            f.write("// head\n")
+        cli_harness.local().append_text(self.path("repo/build.sbt"), "// head\n")
         self.head = self.commit_all("head")
         self._stubs()
         self._recording()
@@ -206,13 +206,13 @@ class SliceCase(cli_harness.ToolCase):
     def _lay_out(self) -> None:
         self.copy_scripts("repo")
         for name in EXTENSIONLESS:
-            shutil.copy2(os.path.join(ROOT, "scripts", name), self.path("repo/scripts"))
+            cli_harness.local().copy_script(os.path.join(ROOT, "scripts", name), self.path("repo/scripts", name))
         for f in tool_files():
             self.write("repo/" + f, f"// {f}\n")
         for module in ("scrapers", "geodata"):
             self.write(f"repo/{module}/src/main/Module.scala", f"// {module}\n")
         for d in ("common/src", "identity/src", "testkit/src", "test/resources/fixtures/identity-unmatched"):
-            os.makedirs(self.path("repo", d), exist_ok=True)
+            cli_harness.local().make_directories(self.path("repo", d))
         self.write("repo/build.sbt", "build\n")
         os.chmod(self.write("repo/scripts/local-mirror/freshness", FRESHNESS), 0o755)
         self.write("repo/" + JUDGEMENTS, "country\tvenue\trawTitle\tfilm\tverdict\tstate\tscope\tfilmTitle\treason\t"
@@ -220,7 +220,7 @@ class SliceCase(cli_harness.ToolCase):
         self.write("repo/" + BACKLOG, "kind\tcountry\tseed\tslice\tvenue\trawTitle\ttakes\tfirstSeen\towner\tnote\n")
 
     def _stubs(self) -> None:
-        xargs = shutil.which("xargs") or "/usr/bin/xargs"
+        xargs = machine.on_path("xargs", os.environ.get("PATH")) or "/usr/bin/xargs"
         for name, text in (("bin/java", JAVA), ("bin/sbt", SBT), ("bin/xargs", XARGS % xargs)):
             os.chmod(self.write(name, text), 0o755)
         self.write("serve.py", SERVE)
@@ -228,12 +228,10 @@ class SliceCase(cli_harness.ToolCase):
     def _recording(self) -> None:
         """Recording 777's pair, already in the cache: nothing is downloaded."""
         fixtures = os.path.join(self.cache, "recordings/777/pair/test/resources/fixtures")
-        os.makedirs(os.path.join(fixtures, "enrichment-de"))
-        os.makedirs(os.path.join(fixtures, "corpus"))
-        with open(os.path.join(fixtures, "corpus/cinema-scrapes-de.json.gz"), "w") as f:
-            f.write("corpus\n")
-        with open(os.path.join(fixtures, "corpus/prod-coverage-de.json"), "w") as f:
-            f.write('{"recordedAt":"2026-10-14T05:00:00Z"}\n')
+        files = cli_harness.local()
+        files.make_directories(os.path.join(fixtures, "enrichment-de"))
+        files.write_text(os.path.join(fixtures, "corpus/cinema-scrapes-de.json.gz"), "corpus\n")
+        files.write_text(os.path.join(fixtures, "corpus/prod-coverage-de.json"), '{"recordedAt":"2026-10-14T05:00:00Z"}\n')
 
     def tearDown(self) -> None:
         self._end_kept_jvms()
@@ -242,9 +240,9 @@ class SliceCase(cli_harness.ToolCase):
     def _end_kept_jvms(self) -> None:
         """Whatever a case left running in the cache (kept JVMs, their keepers) stopped, then the cache removed."""
         self.stop_served()
-        for pidf in glob.glob(os.path.join(self.cache, "serve", "*.pid")):
+        for pidf in self.pid_files():
             self.kill(self.content(pidf))
-        shutil.rmtree(self.cache, ignore_errors=True)
+        cli_harness.local().remove_tree(self.cache)
 
     @staticmethod
     def kill(pid: str) -> None:
@@ -273,7 +271,7 @@ class SliceCase(cli_harness.ToolCase):
     def start(self, *args: str, env: Optional[Mapping[str, Optional[str]]] = None,
               tool: Optional[str] = None) -> "subprocess.Popen[str]":
         """The tool in the background, in a process group of its own, its stdout dropped and its stderr into <work>/err."""
-        with open(self.path("err"), "w") as err:
+        with cli_harness.local().writer(self.path("err")) as err:
             return subprocess.Popen([tool or self.tool, *args], env=self.tool_env(env), cwd=self.work, text=True,
                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
                                     start_new_session=True)
@@ -286,11 +284,10 @@ class SliceCase(cli_harness.ToolCase):
 
     def calls(self) -> str:
         """What the stubs ran (java, sbt, the freshness check, each kept JVM's requests), a line each."""
-        return self.read("calls") if os.path.exists(self.path("calls")) else ""
+        return cli_harness.local().read_text_or(self.path("calls"), "")
 
     def clear_calls(self) -> None:
-        if os.path.exists(self.path("calls")):
-            os.remove(self.path("calls"))
+        cli_harness.local().remove(self.path("calls"))
 
     def last(self, pattern: str) -> str:
         """The last match of `pattern` in the calls (`grep -o ... | tail -1`)."""
@@ -301,7 +298,7 @@ class SliceCase(cli_harness.ToolCase):
         return os.path.join(self.cache, "refs", sha, *parts)
 
     def pid_files(self) -> List[str]:
-        return sorted(glob.glob(os.path.join(self.cache, "serve", "*.pid")))
+        return cli_harness.local().matching(os.path.join(self.cache, "serve"), "*.pid")
 
     def served_pid(self) -> int:
         """The one kept JVM's pid."""
@@ -312,8 +309,7 @@ class SliceCase(cli_harness.ToolCase):
     @staticmethod
     def content(path: str) -> str:
         try:
-            with open(path) as f:
-                return f.read().strip()
+            return cli_harness.local().read_text(path).strip()
         except OSError:
             return ""
 
