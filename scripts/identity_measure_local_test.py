@@ -367,7 +367,7 @@ class PureDecisionsTest(unittest.TestCase):
         self.assertIn("ONCE JUDGED", d.landing(True, False)[1])
 
     def test_a_live_run_keeps_its_takes_in_its_own_out(self) -> None:
-        measure = m.Measure(m.tool_process.SubprocessRunner(), {}, "/r", "/cache")
+        measure = m.Measure(m.tool_process.SubprocessRunner(), {}, "/r", "/cache", m.Files.here())
         measure.recording, measure.out, measure.countries = "41", "/o", ["pl"]
         measure.store = "/cache/measure-local/41"
         self.assertEqual("/o", m.store_of(True, measure))
@@ -382,13 +382,13 @@ class PureDecisionsTest(unittest.TestCase):
     def test_a_link_replaces_a_file_or_link_and_leaves_a_directory_alone(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             name = os.path.join(tmp, "n")
-            m.link("a", name)
-            m.link("b", name)
+            m.link(m.Files.here(), "a", name)
+            m.link(m.Files.here(), "b", name)
             self.assertEqual("b", os.readlink(name))
             os.remove(name)
             os.mkdir(name)
             with self.assertRaises(FileExistsError):
-                m.link("c", name)
+                m.link(m.Files.here(), "c", name)
 
 
 if __name__ == "__main__":

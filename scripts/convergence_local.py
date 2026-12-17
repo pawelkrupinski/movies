@@ -33,22 +33,21 @@ own (scripts/it-local.sh), removed however it ends. Tested by scripts/convergenc
 docker, secrets and restore."""
 from __future__ import annotations
 
-import glob
+import fnmatch
 import itertools
 import os
-import shutil
 import signal
 import socket
 import sys
-import time
 from functools import partial
 from types import FrameType
-from typing import Callable, Dict, Iterable, List, Mapping, NoReturn, Optional, Sequence
+from typing import Callable, Dict, List, Mapping, NoReturn, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 from mongo import mongo_local, port_probe  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from convergence_local_values import (FASTER_TOOLS, corpus_patterns, database_name, exec_failure_code,  # noqa: E402
                                       mongo_wait_seconds, pair_directory, parse_invocation, refusal_of, sbt_timeout_seconds,
                                       shown_stderr, stdout_if_ok)
@@ -77,8 +76,9 @@ def warn(text: str) -> None:
 
 class Leg:
     def __init__(self, runner: Runner, env: Mapping[str, str], code: str, suite: str, probe: port_probe.PortProbe,
-                 sleep: Callable[[float], None] = time.sleep) -> None:
+                 files: Files, sleep: Callable[[float], None] = machine.sleep) -> None:
         self.runner = runner
+        self.files = files
         self.env: Dict[str, str] = dict(env)
         self.code = code
         self.suite = suite
@@ -108,13 +108,13 @@ class Leg:
         when GitHub, which pins and serves the pair, cannot be reached. It is the pair of THAT recording, not
         necessarily the one CI pins now."""
         code = self.code
-        pair = pair_directory(laid, is_dir(laid), self.env.get("KINOWO_IDENTITY_CACHE", ""), os.path.expanduser("~"))
-        if not is_file(f"{pair}/corpus/cinema-scrapes-{code}.json.gz") or not is_dir(f"{pair}/enrichment-{code}"):
+        pair = pair_directory(laid, self.files.is_dir(laid), self.env.get("KINOWO_IDENTITY_CACHE", ""), os.path.expanduser("~"))
+        if not self.files.is_file(f"{pair}/corpus/cinema-scrapes-{code}.json.gz") or not self.files.is_dir(f"{pair}/enrichment-{code}"):
             warn(f"convergence-local: no laid pair for {code} at {pair}")
             raise Stop(1)
         say(f"==> laying the cached pair {pair} for {code} (offline: not the pin CI holds now, unless that recording is it)")
-        copy_corpus(pair, code)
-        copy_enrichment(pair, code)
+        copy_corpus(self.files, pair, code)
+        copy_enrichment(self.files, pair, code)
 
     def on_own_mongod(self) -> NoReturn:
         # A mongod of this leg's own (scripts/it-local.sh): its data in a temp directory, killed and removed however
@@ -211,33 +211,24 @@ class Leg:
             raise Stop(1)
 
 
-def is_file(path: str) -> bool:
-    return os.path.isfile(path)
+def copy_corpus(files: Files, pair: str, code: str) -> None:
+    destination = "test/resources/fixtures/corpus"
+    files.make_directories(destination)
+    copied = itertools.chain.from_iterable(map(partial(matching_files, files, os.path.join(pair, "corpus")),
+                                               corpus_patterns(code)))
+    for file in copied:
+        files.copy_file(file, os.path.join(destination, os.path.basename(file)))
 
 
-def is_dir(path: str) -> bool:
-    return os.path.isdir(path)
+def matching_files(files: Files, directory: str, pattern: str) -> List[str]:
+    return [path for path in (os.path.join(directory, name) for name in files.list(directory)
+                              if fnmatch.fnmatchcase(name, pattern)) if files.is_file(path)]
 
 
-def copy_corpus(pair: str, code: str) -> None:
-    os.makedirs("test/resources/fixtures/corpus", exist_ok=True)
-    copy_files(itertools.chain.from_iterable(map(partial(matching_files, os.path.join(pair, "corpus")),
-                                                 corpus_patterns(code))), "test/resources/fixtures/corpus/")
-
-
-def matching_files(directory: str, pattern: str) -> List[str]:
-    return list(filter(is_file, sorted(glob.glob(os.path.join(directory, pattern)))))
-
-
-def copy_files(files: Iterable[str], destination: str) -> None:
-    for file in files:
-        shutil.copy(file, destination)
-
-
-def copy_enrichment(pair: str, code: str) -> None:
+def copy_enrichment(files: Files, pair: str, code: str) -> None:
     tree = f"test/resources/fixtures/enrichment-{code}"
-    shutil.rmtree(tree, ignore_errors=True)
-    shutil.copytree(f"{pair}/enrichment-{code}", tree, symlinks=True)
+    files.remove_tree(tree)
+    files.copy_tree(f"{pair}/enrichment-{code}", tree)
 
 
 def free_port() -> str:
@@ -285,7 +276,7 @@ def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, probe: port
     warn("convergence-local: running a local leg (tens of minutes). If you only need take changes, stop and use:")
     sys.stderr.write(FASTER_TOOLS)
     os.chdir(ROOT)
-    return drive(Leg(runner, env, invocation.code, invocation.suite, probe))
+    return drive(Leg(runner, env, invocation.code, invocation.suite, probe, Files.here()))
 
 
 def drive(leg: Leg) -> int:

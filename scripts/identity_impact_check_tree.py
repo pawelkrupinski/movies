@@ -12,10 +12,8 @@ selection (`identityImpact`) and the identity set's tests, whose JUnit reports s
 Classes are {module: set of test classes}; flat / minus / within / restricted are their set algebra."""
 from __future__ import annotations
 
-import glob
 import os
 import re
-import shutil
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -70,8 +68,8 @@ class Checkout:
         return self.git_in(self.repo, "rev-parse", "HEAD").strip()
 
     def prepare(self, at: str) -> None:
-        if not os.path.isdir(self.tree):
-            os.makedirs(os.path.dirname(self.tree), exist_ok=True)
+        if not self.files.is_dir(self.tree):
+            self.files.make_directories(os.path.dirname(self.tree))
             self.git_in(self.repo, "worktree", "add", "--detach", self.tree, at)
         self.git("reset", "-q", "--hard")
         self.git("clean", "-qfd")  # untracked only: the ignored build output stays, warm
@@ -79,8 +77,7 @@ class Checkout:
 
     def lay_tooling(self) -> None:
         for path in TOOLING:
-            os.makedirs(os.path.dirname(os.path.join(self.tree, path)) or self.tree, exist_ok=True)
-            shutil.copy(os.path.join(self.repo, path), os.path.join(self.tree, path))
+            self.files.copy_file(os.path.join(self.repo, path), os.path.join(self.tree, path))
 
     def sbt(self, log: str, *commands: str) -> int:
         return self.runner.run(tool_process.Command([os.path.join(self.tree, "scripts", "sbt-warm"), *commands],
@@ -88,17 +85,15 @@ class Checkout:
 
     def set_lines(self) -> List[str]:
         """The identity set's sbt lines, as the clone's local-tests.txt defines them."""
-        with open(os.path.join(self.repo, "scripts", "hooks", "local-tests.txt")) as fh:
-            return set_lines_in(fh.read().splitlines())
+        return set_lines_in(self.files.read_text(os.path.join(self.repo, "scripts", "hooks", "local-tests.txt")).splitlines())
 
     def select(self, base: str, head: Optional[str], out: str) -> Selection:
         changed = self.git("diff", "--name-only", "--no-renames", base, *([head] if head else [])).split()
-        with open(out + ".changed", "w") as fh:
-            fh.write("\n".join(changed) + "\n")
+        self.files.write_text(out + ".changed", "\n".join(changed) + "\n")
         if self.sbt(out + ".impact.log", f"identityImpact {out}.changed {out}.impact") != 0:
             raise RuntimeError(f"identityImpact failed: {out}.impact.log")
-        why, chosen = READ_IMPACT(Files.here(), out + ".impact")
-        _, every = READ_IMPACT(Files.here(), out + ".impact.tests")
+        why, chosen = READ_IMPACT(self.files, out + ".impact")
+        _, every = READ_IMPACT(self.files, out + ".impact.tests")
         return Selection(why, chosen, every, self.countries(base, head, changed))
 
     def countries(self, base: str, head: Optional[str], changed: List[str]) -> List[str]:
@@ -106,7 +101,7 @@ class Checkout:
         try:
             os.chdir(self.tree)  # identity_impact reads the working tree's files (a head of None) relative to it
             repo = tool_git.SubprocessGitRepo(tool_git.Git(self.runner, self.env, self.tree))
-            return COUNTRIES_OF(base, head, changed, self.tree, repo, Files.here())
+            return COUNTRIES_OF(base, head, changed, self.tree, repo, Files.here())  # made after the chdir: its base is the tree
         finally:
             os.chdir(cwd)
 
@@ -121,12 +116,12 @@ class Checkout:
     def run_classes(self, log: str, classes: Classes, countries: Optional[List[str]] = None) -> Set[str]:
         """Run `classes` (country-scoped with `countries`), the reports cleared first: the classes that failed."""
         reports = os.path.join(self.tree, "target", "test-reports", "unit")
-        shutil.rmtree(reports, ignore_errors=True)
+        self.files.remove_tree(reports)
         lines = PLAN([f"{m}/testOnly *" for m in classes], [], classes, countries)
         if not lines:
             return set()
         rc = self.sbt(log, *lines)
-        failed = failed_reports(reports)
+        failed = failed_reports(self.files, reports)
         if rc != 0 and not failed:
             failed.add(f"(the run failed with no failing report: {log})")
         return failed
@@ -137,16 +132,13 @@ def set_lines_in(lines: List[str]) -> List[str]:
     return [m.group(1) for m in (SET_LINE.match(line) for line in lines) if m]
 
 
-def failed_reports(reports: str) -> Set[str]:
-    return {name for name in (failed_class(read_bytes(f)) for f in report_files(reports)) if name is not None}
+def failed_reports(files: Files, reports: str) -> Set[str]:
+    return {name for name in (failed_class(files.read_bytes(f)) for f in report_files(files, reports)) if name is not None}
 
 
-def report_files(reports: str) -> List[str]:
-    return glob.glob(os.path.join(reports, "TEST-*.xml"))
-
-
-def read_bytes(path: str) -> bytes:
-    return Files.here().read_bytes(path)
+def report_files(files: Files, reports: str) -> List[str]:
+    return [os.path.join(reports, name) for name in (files.list(reports) if files.is_dir(reports) else [])
+            if name.startswith("TEST-") and name.endswith(".xml")]
 
 
 def failed_class(report: bytes) -> Optional[str]:

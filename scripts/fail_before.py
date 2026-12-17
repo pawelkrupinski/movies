@@ -49,14 +49,11 @@ whole process group (an sbt-forked JVM too): a run past it is ended and gives no
 from __future__ import annotations
 
 import fnmatch
-import glob
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from typing import List, Mapping, Optional, Sequence, Set, Tuple
 
@@ -205,13 +202,12 @@ def recorded(code: int, files: tool_files.Disk, path: str, sha: str) -> int:
     return code
 
 
-def last_lines(path: str, count: int = 15) -> str:
-    with open(path, errors="replace") as f:
-        return "".join(f.readlines()[-count:])
+def last_lines(files: tool_files.Files, path: str, count: int = 15) -> str:
+    return "".join(list(files.lines(path, errors="replace"))[-count:])
 
 
-def verdict(before_rc: int, after_rc: int, before_log: str, after_log: str) -> int:
-    text, code = verdict_report(before_rc, after_rc, last_lines(before_log), last_lines(after_log))
+def verdict(files: tool_files.Files, before_rc: int, after_rc: int, before_log: str, after_log: str) -> int:
+    text, code = verdict_report(before_rc, after_rc, last_lines(files, before_log), last_lines(files, after_log))
     print(text, end="", flush=True)
     return code
 
@@ -256,16 +252,18 @@ def seed_of(asked: str, top: str, at_head: bool, has_build: bool) -> str:
     return top if not asked and at_head and has_build else asked
 
 
-def built(top: str) -> bool:
-    return bool(glob.glob(os.path.join(top, "*", "target", "scala-*", "zinc")))
+def built(files: tool_files.Files, top: str) -> bool:
+    """Whether some module of `top` holds zinc's analysis (`*/target/scala-*/zinc`): a build to seed from."""
+    targets = (os.path.join(top, module, "target") for module in files.list(top))
+    return any(files.exists(os.path.join(target, name, "zinc"))
+               for target in targets if files.is_dir(target) for name in files.list(target) if name.startswith("scala-"))
 
 
-def said_errors(logs: str) -> None:
+def said_errors(files: tool_files.Files, logs: str) -> None:
     """Each CI run's own errors said (its log made, empty, when it wrote none)."""
     for name in ("before", "after"):
-        with open(os.path.join(logs, f"{name}.err"), errors="replace") as err:
-            sys.stderr.write(err.read())
-        open(os.path.join(logs, f"{name}.log"), "a").close()
+        sys.stderr.write(files.read_text(os.path.join(logs, f"{name}.err"), errors="replace"))
+        files.append_text(os.path.join(logs, f"{name}.log"), "")
 
 
 def shown_into(top: str, spec: str, target: str, env: Mapping[str, str]) -> bool:
@@ -279,11 +277,10 @@ def make_executable(path: str) -> None:
     os.chmod(path, os.stat(path).st_mode | 0o111)
 
 
-def work_directory(base: str) -> str:
+def work_directory(files: tool_files.Files, base: str) -> str:
     """A new directory for one local proof under `base`; Died when it cannot be made."""
     try:
-        os.makedirs(base, exist_ok=True)
-        return tempfile.mkdtemp(prefix="run.", dir=base)
+        return files.new_directory(base, "run.")
     except OSError as e:
         raise Died(f"cannot create {base}") from e
 
@@ -294,16 +291,13 @@ def stop_kept_server(worktree: str, env: Mapping[str, str]) -> None:
         subprocess.run([stop, "--stop"], cwd=worktree, env=dict(env), capture_output=True)
 
 
-def remove_tree(path: str) -> None:
-    shutil.rmtree(path, ignore_errors=True)
-
-
 class Proof:
     """One proof of one commit: its parent, its test-side files, and the two runs."""
 
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], top: str, sha: str, parent: str,
-                 options: Options) -> None:
+                 options: Options, files: tool_files.Files) -> None:
         self.runner, self.env, self.top, self.sha, self.parent, self.options = runner, env, top, sha, parent, options
+        self.files = files
         self.git = tool_git.Git(runner, env, top)
         self.repo = tool_git.SubprocessGitRepo(self.git)
         self.command_line = options.command[0] if len(options.command) == 1 else shlex.join(options.command)
@@ -337,16 +331,14 @@ class Proof:
 
     def before_tree(self) -> str:
         """The parent's tree with the test-side files laid over it, written through an index of its own."""
-        scratch = tempfile.mkdtemp(prefix="fail-before-index.")
-        git = tool_git.Git(self.runner, {**self.env, "GIT_INDEX_FILE": os.path.join(scratch, "index")}, self.top)
-        try:
-            git.text("read-tree", self.parent)
-            self.lay_test_files(git)
-            return git.text("write-tree").strip()
-        except tool_git.Failed as e:
-            raise Died("cannot make the BEFORE commit") from e
-        finally:
-            shutil.rmtree(scratch, ignore_errors=True)
+        with self.files.scratch("fail-before-index.") as scratch:
+            git = tool_git.Git(self.runner, {**self.env, "GIT_INDEX_FILE": os.path.join(scratch, "index")}, self.top)
+            try:
+                git.text("read-tree", self.parent)
+                self.lay_test_files(git)
+                return git.text("write-tree").strip()
+            except tool_git.Failed as e:
+                raise Died("cannot make the BEFORE commit") from e
 
     def lay_test_files(self, git: tool_git.Git) -> None:
         for path in self.test_paths:
@@ -363,13 +355,10 @@ class Proof:
 
     def on_ci(self) -> int:
         ci_sbt = self.env.get("KINOWO_CI_SBT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "ci-sbt")
-        logs = tempfile.mkdtemp(prefix="fail-before-logs.")
-        try:
+        with self.files.scratch("fail-before-logs.") as logs:
             before_rc, after_rc = self.ci_runs(ci_sbt, logs)
             no_verdict_on_ci(before_rc, after_rc)
-            return verdict(before_rc, after_rc, os.path.join(logs, "before.log"), os.path.join(logs, "after.log"))
-        finally:
-            shutil.rmtree(logs, ignore_errors=True)
+            return verdict(self.files, before_rc, after_rc, os.path.join(logs, "before.log"), os.path.join(logs, "after.log"))
 
     def ci_runs(self, ci_sbt: str, logs: str) -> Tuple[int, int]:
         """BEFORE and AFTER run on CI at once, each run's own errors said once both ended: their statuses."""
@@ -378,7 +367,7 @@ class Proof:
               f"on CI: sbt {self.sbt_command}", flush=True)
         runs = [self.start_ci(ci_sbt, commit, name, logs) for commit, name in ((before, "before"), (self.sha, "after"))]
         codes = runs[0].wait(), runs[1].wait()
-        said_errors(logs)
+        said_errors(self.files, logs)
         return codes
 
     def start_ci(self, ci_sbt: str, commit: str, name: str, logs: str) -> "subprocess.Popen[bytes]":
@@ -389,7 +378,7 @@ class Proof:
 
     def seed(self) -> str:
         at_head = (self.git.out("rev-parse", "HEAD") or "").strip() == self.sha
-        return seed_of(self.env.get("KINOWO_SBT_WARM_SEED", ""), self.top, at_head, built(self.top))
+        return seed_of(self.env.get("KINOWO_SBT_WARM_SEED", ""), self.top, at_head, built(self.files, self.top))
 
     def run_in(self, worktree: str, log: str, seed: str) -> int:
         env = {**self.env, "KINOWO_SBT_WARM_ROUTE": "local"}
@@ -412,10 +401,10 @@ class Proof:
 
     def locally(self) -> int:
         base = self.env.get("KINOWO_FAIL_BEFORE_DIR") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-fail-before")
-        temp_trees.sweep_git(self.git, base, "run.", tool_files.LocalDisk(), remove_tree)
-        work = work_directory(base)
+        temp_trees.sweep_git(self.git, base, "run.", self.files.disk, self.files.remove_tree)
+        work = work_directory(self.files, base)
         before, after = os.path.join(work, "before"), os.path.join(work, "after")
-        temp_trees.claim(tool_files.LocalDisk(), work)
+        temp_trees.claim(self.files.disk, work)
         try:
             self.add_worktrees(((before, self.parent, "BEFORE"), (after, self.sha, "AFTER")))
             self.copy_test_files(before, after)
@@ -437,12 +426,12 @@ class Proof:
         # a BEFORE run that hung gives no verdict whatever AFTER does: not another timeout's worth of sbt to learn it
         after_rc = before_rc if before_rc == tool_process.TIMED_OUT else self.run_in(after, logs[1], seed)
         if tool_process.TIMED_OUT in (before_rc, after_rc):
-            print(f"\n--- BEFORE (exit {before_rc}) ---\n{last_lines(logs[0])}", end="")
-            if os.path.exists(logs[1]):  # not run when BEFORE already had no verdict
-                print(f"\n--- AFTER (exit {after_rc}) ---\n{last_lines(logs[1])}", end="", flush=True)
+            print(f"\n--- BEFORE (exit {before_rc}) ---\n{last_lines(self.files, logs[0])}", end="")
+            if self.files.exists(logs[1]):  # not run when BEFORE already had no verdict
+                print(f"\n--- AFTER (exit {after_rc}) ---\n{last_lines(self.files, logs[1])}", end="", flush=True)
             raise Died(f"a run timed out after {self.env.get('KINOWO_FAIL_BEFORE_TIMEOUT', '3000')}s (exit 124): no verdict "
                        "— a hang is not a failure")
-        return verdict(before_rc, after_rc, logs[0], logs[1])
+        return verdict(self.files, before_rc, after_rc, logs[0], logs[1])
 
     def clean_up(self, work: str, worktrees: Sequence[str]) -> None:
         """The worktrees removed (each one's kept sbt server stopped first, when the command used one), then the work
@@ -453,7 +442,7 @@ class Proof:
                 stop_kept_server(worktree, self.env)
             self.git.ok("worktree", "remove", "--force", worktree, quiet=True)
         self.git.ok("worktree", "prune", quiet=True)
-        remove_tree(work)
+        self.files.remove_tree(work)
 
     def run(self) -> int:
         return self.on_ci() if self.route() == "ci" else self.locally()
@@ -477,8 +466,9 @@ def prove(argv: Sequence[str], environ: Mapping[str, str]) -> int:
     parent = git.out("rev-parse", "--verify", "-q", f"{sha.strip()}^", quiet=True)
     if parent is None:
         raise Died(f"{options.commit} has no parent")
-    code = Proof(runner, env, top.strip(), sha.strip(), parent.strip(), options).run()
-    return recorded(code, tool_files.LocalDisk(), proven_path(env), sha.strip())
+    files = tool_files.Files.here()
+    code = Proof(runner, env, top.strip(), sha.strip(), parent.strip(), options, files).run()
+    return recorded(code, files.disk, proven_path(env), sha.strip())
 
 
 def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:

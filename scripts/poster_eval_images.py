@@ -131,7 +131,7 @@ class Images:
         self.cache = cache
         self.runner, self.files, self.env = runner, files, env  # what vips runs through, writes to and runs in
         for d in ("v", "t"):
-            os.makedirs(os.path.join(cache, "img", d), exist_ok=True)
+            files.make_directories(os.path.join(cache, "img", d))
         self.db = sqlite3.connect(os.path.join(cache, "hashes.sqlite"), check_same_thread=False)
         self.db.execute("CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, sha1 TEXT NOT NULL)")
         self.db.execute("CREATE TABLE IF NOT EXISTS hashes (sha1 TEXT PRIMARY KEY, hash INTEGER)")  # NULL: unreadable
@@ -154,7 +154,7 @@ class Images:
     def hash_of(self, name: str) -> Hashed:
         """The cached hash, None when unreadable or unfetchable, -1 when not hashed yet."""
         h = self.known.get(name, -1)
-        if h == -1 and os.path.exists(self.path(name) + ".fail"):
+        if h == -1 and self.files.exists(self.path(name) + ".fail"):
             return None
         return h
 
@@ -164,8 +164,8 @@ class Images:
         todo = {n: u for n, u in wanted.items() if self.hash_of(n) == -1}
         if not todo:
             return
-        present = [n for n in todo if os.path.exists(self.path(n))]
-        missing = [(n, todo[n]) for n in todo if not os.path.exists(self.path(n))]
+        present = [n for n in todo if self.files.exists(self.path(n))]
+        missing = [(n, todo[n]) for n in todo if not self.files.exists(self.path(n))]
         log(f"poster-eval: {len(todo)} images to hash, {len(missing)} of them to fetch first")
         progress = Progress("images", len(todo))
         with ThreadPoolExecutor(10) as pool:
@@ -182,8 +182,7 @@ class Images:
         self.add(name, self.path(name))
 
     def add(self, name: str, path: str) -> None:
-        with open(path, "rb") as f:
-            sha = hashlib.sha1(f.read()).hexdigest()
+        sha = hashlib.sha1(self.files.read_bytes(path)).hexdigest()
         with self.lock:
             known = sha in self.by_sha
             h = self.by_sha.get(sha)
@@ -226,12 +225,12 @@ class Fetcher:
         name, url = item
         path = self.images.path(name)
         body = self.body(name, url)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        files = self.images.files
+        files.make_directories(os.path.dirname(path))
         if not body:
-            open(path + ".fail", "w").close()
+            files.write_text(path + ".fail", "")
             return "unfetched"
-        with open(path, "wb") as f:
-            f.write(body)
+        files.write_bytes(path, body)
         self.images.add(name, path)
         return "fetched"
 
@@ -249,12 +248,11 @@ def chosen(posters: Iterable[Poster], cc: str, n: int) -> List[str]:
 class TmdbLists:
     """TMDB's /movie/{id}/images poster lists, cached in <cache>/tmdb-images.json ({id: [[path, language, votes]]})."""
 
-    def __init__(self, cache: str) -> None:
+    def __init__(self, cache: str, files: Files) -> None:
         self.path = os.path.join(cache, "tmdb-images.json")
         self.lists: Dict[str, List[List[Any]]] = {}
-        if os.path.exists(self.path):
-            with open(self.path) as f:
-                self.lists = json.load(f)
+        if files.exists(self.path):
+            self.lists = json.loads(files.read_text(self.path))
 
     def ensure(self, films: Iterable[int]) -> None:
         need = missing_lists(films, self.lists)

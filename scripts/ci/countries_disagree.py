@@ -28,9 +28,8 @@ from __future__ import annotations
 import argparse
 import collections
 import os
-import subprocess
 import sys
-from typing import Any
+from typing import Any, Dict, List, Optional, Sequence
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")]
 import cross_country as X  # noqa: E402
@@ -45,14 +44,16 @@ HOW = ("The same title billed in two or more countries in the same week, one cou
        "`| vs`. `judge`: judge the "
        "unjudged take(s) into `test/resources/fixtures/identity-judgements.tsv`; `check`: a take is judged wrong -- "
        "fix the country taking it, or the judgement. From the local prod mirror (`scripts/ci/countries_disagree.py`).")
+Take = Dict[str, Any]   # one (country, film) take of a title: cc, film, title, year, listings, rawTitle, basis, verdict, backed, event
+Title = Dict[str, Any]  # one title to triage: key, listings, action, lone, others
 EXPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ml-identity", "cross_country_export.js")
 
 
-def _take_of(cc: str, film: str, ls: list[dict[str, Any]], labels: dict[str, Any], films: dict[str, Any]) -> dict[str, Any]:
+def _take_of(cc: str, film: int, ls: List[X.Listing], labels: Dict[str, Any], films: Dict[int, X.Film]) -> Take:
     """The take of one film by one country: its listings, venues, basis, verdict, whether any billing backs it, event/relay."""
     verdicts = {label_of(labels.get(cc, {}), l["v"], l["r"], f"tmdb:{film}") for l in ls}
-    record = films.get(film) or {}
-    return dict(cc=cc, film=film, title=record.get("t"), year=record.get("y"), listings=len(ls),
+    record = films.get(film)
+    return dict(cc=cc, film=film, title=record.get("t") if record else None, year=record.get("y") if record else None, listings=len(ls),
                 rawTitle=collections.Counter(l["r"] for l in ls).most_common(1)[0][0],
                 basis=collections.Counter(l["b"] for l in ls).most_common(1)[0][0],
                 verdict="wrong" if "wrong" in verdicts else "right" if "right" in verdicts else None,
@@ -60,17 +61,17 @@ def _take_of(cc: str, film: str, ls: list[dict[str, Any]], labels: dict[str, Any
                 event=all(X.EVENT_RULES.intersection(l["rules"]) for l in ls))
 
 
-def takes_of(linked, labels, films):
+def takes_of(linked: List[X.Listing], labels: Dict[str, Any], films: Dict[int, X.Film]) -> List[Take]:
     """[take] of one title's linked listings: one per (country, film taken), with its listings, venues, basis, verdict,
     whether any billing of it backs it, and whether it is an event/relay take."""
-    grouped = collections.defaultdict(list)
+    grouped: Dict[Any, List[X.Listing]] = collections.defaultdict(list)
     for l in linked:
         if l["f"]:
             grouped[(l["cc"], l["f"])].append(l)
     return [_take_of(cc, film, ls, labels, films) for (cc, film), ls in sorted(grouped.items())]
 
 
-def lone(take, takes):
+def lone(take: Take, takes: List[Take]) -> bool:
     """Whether no other country takes the take's film for the title and no billing of it backs it."""
     return not take["backed"] and not any(t["film"] == take["film"] and t["cc"] != take["cc"] for t in takes)
 
@@ -80,9 +81,9 @@ def _worth_triage(takes: list[dict[str, Any]], alone: list[dict[str, Any]]) -> b
     return bool(alone) and not all(t["verdict"] == "right" for t in takes) and not all(t["event"] for t in takes)
 
 
-def disagreements(listings, labels, films):
+def disagreements(listings: List[X.Listing], labels: Dict[str, Any], films: Dict[int, X.Film]) -> List[Title]:
     """[{key, listings, action, lone, others}] to triage, most listings first."""
-    out = []
+    out: List[Title] = []
     for key, linked in X.disagreeing(X.index_by_title(listings)):
         takes = takes_of(linked, labels, films)
         alone = [t for t in takes if lone(t, takes)]
@@ -93,14 +94,14 @@ def disagreements(listings, labels, films):
     return sorted(out, key=lambda d: (-d["listings"], d["key"]))
 
 
-def film_of(t):
+def film_of(t: Take) -> str:
     year = f" ({t['year']})" if t["year"] else ""
     return f"tmdb:{t['film']} {t['title'] or '?'}{year}"
 
 
 def _others_lines(others: list[dict[str, Any]]) -> list[str]:
     """The other countries' takes by film, each film's countries and listings together, the most listed first."""
-    by_film = collections.defaultdict(list)
+    by_film: Dict[str, List[Take]] = collections.defaultdict(list)
     for t in others:
         by_film[t["film"]].append(t)
     return [f"{'/'.join(t['cc'] for t in ts)} → {film_of(ts[0])} ×{sum(t['listings'] for t in ts)} "
@@ -108,7 +109,7 @@ def _others_lines(others: list[dict[str, Any]]) -> list[str]:
             for ts in sorted(by_film.values(), key=lambda ts: -sum(t["listings"] for t in ts))]
 
 
-def line_of(d):
+def line_of(d: Title) -> str:
     """One title: each lone take in full, then the other takes by film, their countries and listings together."""
     alone = [f"{t['cc']} «{t['rawTitle']}» → {film_of(t)} {t['basis']} ×{t['listings']} {t['verdict'] or 'unjudged'}"
              for t in d["lone"]]
@@ -117,7 +118,7 @@ def line_of(d):
             + (" | vs " + " · ".join(others) if others else ""))
 
 
-def section(found, country=None, limit=30):
+def section(found: List[Title], country: Optional[str] = None, limit: int = 30) -> List[str]:
     """The report section's lines: the titles `country` bills (every title without one), at most `limit`."""
     rows = [d for d in found if country is None or any(t["cc"] == country for t in d["lone"] + d["others"])]
     if not rows:
@@ -128,23 +129,23 @@ def section(found, country=None, limit=30):
     return lines
 
 
-def export(mirror, data, countries):
+def export(mirror: str, data: str, countries: Sequence[str]) -> None:
     """The light export of each country's mirror database into `data`."""
-    os.makedirs(data, exist_ok=True)
+    ci_machine.make_directories(data)
     for cc in countries:
         database = mongo_local.mirror_database(cc)
         for mode in ("traces", "listings", "films"):
-            with open(os.path.join(data, f"{mode}-{cc}.jsonl"), "w", encoding="utf-8") as out:
-                subprocess.run(["mongosh", "--quiet", f"{mirror.rstrip('/')}/{database}", os.path.abspath(EXPORT)],
-                               stdout=out, check=True, env=dict(ci_machine.environment(), CC=cc, MODE=mode, LIGHT="1"))
+            with ci_machine.open_text(os.path.join(data, f"{mode}-{cc}.jsonl"), "w", encoding="utf-8") as out:
+                ci_machine.run(["mongosh", "--quiet", f"{mirror.rstrip('/')}/{database}", os.path.abspath(EXPORT)],
+                               stdout=out, check=True, extra_env={"CC": cc, "MODE": mode, "LIGHT": "1"})
 
 
-def read_found(files: Files, data, judgements, countries=COUNTRIES):
+def read_found(files: Files, data: str, judgements: str, countries: Sequence[str] = COUNTRIES) -> List[Title]:
     films = X.read_films(data, countries)
     return disagreements(X.read_listings(data, countries, films), labels_by_country(read(files, judgements)), films)
 
 
-def main(argv, files: Files):
+def main(argv: Optional[List[str]], files: Files) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--mirror", help="export the LOCAL prod mirror (mongodb://127.0.0.1:28017) into --data first")
     p.add_argument("--data", required=True)

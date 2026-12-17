@@ -33,7 +33,6 @@ from __future__ import annotations
 import os
 import shutil
 import sys
-import tempfile
 from dataclasses import dataclass
 from typing import Dict, List, Mapping, Optional
 
@@ -41,6 +40,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 COUNTRIES = ("pl", "de", "uk", "es", "us")  # the shell tool's `all` order
 RECORD = 'Record one: gh workflow run "Record scrape fixtures" --ref main'
@@ -65,8 +65,8 @@ class Pair:
 class Restorer:
     """One country's pair into `root`, each read one of the CLIs CI's convergence-setup runs."""
 
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], repo: str, root: str) -> None:
-        self.runner, self.env, self.repo, self.root = runner, dict(env), repo, root
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], repo: str, root: str, files: Files) -> None:
+        self.runner, self.env, self.repo, self.root, self.files = runner, dict(env), repo, root, files
         self.tag = self.env["FIXTURE_RELEASE_TAG"]
 
     def capture(self, argv: List[str], cwd: Optional[str] = None) -> tool_process.Captured:
@@ -78,7 +78,7 @@ class Restorer:
         return os.path.join(self.repo, relative)
 
     def restore(self, code: str) -> None:
-        with tempfile.TemporaryDirectory() as work:
+        with self.files.scratch() as work:
             pair = self.pinned(code)
             print(f"==> {code}: corpus from recording run {pair.corpus} ({pair.recorded}), tree {pair.tree}",
                   flush=True)
@@ -106,14 +106,14 @@ class Restorer:
         if done.code != 0:
             raise Failed(f"could not download {artifact} from run {pair.corpus}")
         archive = os.path.join(work, "corpus", f"scrapes-{code}.tar.gz")
-        if done.stdout != "present" or not os.path.isfile(archive):
+        if done.stdout != "present" or not self.files.is_file(archive):
             raise Failed(f"recording run {pair.corpus}'s {artifact} artifact is gone (14-day retention). {RECORD}")
         status = self.runner.run(tool_process.Command(
             [self.script(".github/scripts/unpack-fixture-archive.sh"), archive, self.root], self.env))
         if status != 0:
             raise Failed("", status)
         scrapes = f"{FIXTURES}/corpus/cinema-scrapes-{code}.json.gz"
-        if not os.path.isfile(os.path.join(self.root, scrapes)):
+        if not self.files.is_file(os.path.join(self.root, scrapes)):
             raise Failed(f"{archive} held no {scrapes}")
         size = self.capture(["du", "-h", os.path.join(self.root, scrapes)]).stdout.split("\t")[0]
         print(f"    corpus: {size} {scrapes}", flush=True)
@@ -131,30 +131,29 @@ class Restorer:
         if status != 0:
             raise Failed(f"could not restore the pinned tree {pair.tree}" + (f" and its fills {fills}" if fills else ""))
         tree = f"{FIXTURES}/enrichment-{code}"
-        if not os.path.isdir(os.path.join(stage, tree)):
+        if not self.files.is_dir(os.path.join(stage, tree)):
             raise Failed(f"{pair.tree} held no enrichment-{code} tree")
-        replace_tree(os.path.join(stage, FIXTURES), os.path.join(self.root, FIXTURES), f"enrichment-{code}")
-        files = count_files(os.path.join(self.root, tree))
-        print(f"    tree:   {files} files in {tree}" + (f" (fills: {fills})" if fills else ""), flush=True)
+        replace_tree(self.files, os.path.join(stage, FIXTURES), os.path.join(self.root, FIXTURES), f"enrichment-{code}")
+        count = count_files(self.files, os.path.join(self.root, tree))
+        print(f"    tree:   {count} files in {tree}" + (f" (fills: {fills})" if fills else ""), flush=True)
 
 
-def replace_tree(staged: str, fixtures: str, tree: str) -> None:
+def replace_tree(files: Files, staged: str, fixtures: str, tree: str) -> None:
     """The tree REPLACES the local one, never merges into it: what a local run fetched live is not in the pair, and a
     hermetic replay must not find it. Every other staged entry is copied over what is there (`cp -a`)."""
-    shutil.rmtree(os.path.join(fixtures, tree), ignore_errors=True)
-    os.makedirs(fixtures, exist_ok=True)
-    for entry in sorted(os.listdir(staged)):
+    files.remove_tree(os.path.join(fixtures, tree))
+    files.make_directories(fixtures)
+    for entry in files.list(staged):
         source, target = os.path.join(staged, entry), os.path.join(fixtures, entry)
-        if os.path.isdir(source) and not os.path.islink(source):
-            shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
+        if files.is_dir(source) and not files.is_link(source):
+            files.copy_tree(source, target)
         else:
             shutil.copy2(source, target, follow_symlinks=False)
 
 
-def count_files(directory: str) -> int:
+def count_files(files: Files, directory: str) -> int:
     """`find DIR -type f | wc -l`: regular files, a symbolic link not one."""
-    return sum(1 for base, _, names in os.walk(directory) for name in names
-               if not os.path.islink(os.path.join(base, name)) and os.path.isfile(os.path.join(base, name)))
+    return sum(1 for path in files.under(directory) if files.is_file(path) and not files.is_link(path))
 
 
 def main(argv: List[str], env: Dict[str, str]) -> int:
@@ -164,7 +163,7 @@ def main(argv: List[str], env: Dict[str, str]) -> int:
         return 64
     repo = os.path.dirname(HERE)
     env = {**env, "FIXTURE_RELEASE_TAG": env.get("FIXTURE_RELEASE_TAG") or "convergence-fixtures"}
-    restorer = Restorer(tool_process.SubprocessRunner(), env, repo, env.get("RESTORE_ROOT") or repo)
+    restorer = Restorer(tool_process.SubprocessRunner(), env, repo, env.get("RESTORE_ROOT") or repo, Files.here())
     try:
         for code in COUNTRIES if which == "all" else (which,):
             restorer.restore(code)

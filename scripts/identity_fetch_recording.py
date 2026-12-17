@@ -28,9 +28,7 @@ its magic bytes (.github/scripts/unpack-fixture-archive.sh). Downloads are kept 
 Exit: 0 laid out, 1 a piece missing or unreadable (named), 2 usage."""
 from __future__ import annotations
 
-import glob
 import os
-import shutil
 import sys
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Union
@@ -41,6 +39,7 @@ from processes import machine  # noqa: E402
 from cli import tool_countries  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 UNPACK = os.path.join(os.path.dirname(HERE), ".github", "scripts", "unpack-fixture-archive.sh")
 FIXTURES = os.path.join("test", "resources", "fixtures")
@@ -91,8 +90,8 @@ def options(argv: List[str]) -> Optional[Options]:
 
 
 class Fetch:
-    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner) -> None:
-        self.o, self.env, self.runner = o, env, runner
+    def __init__(self, o: Options, env: Dict[str, str], files: Files, runner: tool_process.Runner) -> None:
+        self.o, self.env, self.files, self.runner = o, env, files, runner
         self.repo = env.get("KINOWO_REPO") or "pawelkrupinski/movies"
         self.release = env.get("FIXTURE_RELEASE_TAG") or "convergence-fixtures"
         self.archive_tag = env.get("RECORDING_ARCHIVE_TAG") or "identity-recordings"
@@ -168,8 +167,8 @@ class Fetch:
         """The scrape corpus's archive: the archive release's, else the run's artifact."""
         # a download cut short earlier leaves files gh will not overwrite
         scrape = os.path.join(self.archive, f"scrape-{cc}")
-        shutil.rmtree(scrape, ignore_errors=True)
-        os.makedirs(scrape)
+        self.files.remove_tree(scrape)
+        self.files.make_directories(scrape)
         found = self.fetch(f"scrapes-{cc}-{self.o.run}", self.archive_tag)
         if found == UNREADABLE:
             raise Failed(f"{cc}: could not read release {self.archive_tag} (see gh's error above)")
@@ -179,7 +178,7 @@ class Fetch:
         if self.download("run", "download", self.o.run, "-R", self.repo, "--name", f"scrape-fixtures-{cc}",
                          "--dir", scrape, to_stdout=True) != 0:
             raise Failed(f"{cc}: could not download run {self.o.run}'s scrape-fixtures-{cc} (gh failed or timed out)")
-        packed = sorted(glob.glob(os.path.join(scrape, f"scrapes-{cc}.tar.*")))
+        packed = [os.path.join(scrape, name) for name in self.files.list(scrape) if name.startswith(f"scrapes-{cc}.tar.")]
         if not packed:
             raise Failed(f"{cc}: run {self.o.run}'s scrape-fixtures-{cc} holds no scrapes-{cc}.tar.*")
         return packed[0]
@@ -188,27 +187,27 @@ class Fetch:
         """Unpacked beside the pair, then moved in: cinema-scrapes-<cc>.json.gz is renamed in last."""
         archive = self.corpus_archive(cc)
         beside = os.path.join(self.archive, f"corpus-{cc}")
-        shutil.rmtree(beside, ignore_errors=True)
+        self.files.remove_tree(beside)
         self.unpack(archive, beside)
         unpacked = os.path.join(beside, FIXTURES, "corpus")
         last = f"cinema-scrapes-{cc}.json.gz"
-        if not os.path.isfile(os.path.join(unpacked, last)):
+        if not self.files.is_file(os.path.join(unpacked, last)):
             raise Failed(f"{cc}: run {self.o.run}'s scrapes-{cc} archive holds no {last}")
         corpus = os.path.join(self.pair, FIXTURES, "corpus")
-        os.makedirs(corpus, exist_ok=True)
-        for name in sorted(os.listdir(unpacked)):
+        self.files.make_directories(corpus)
+        for name in self.files.list(unpacked):
             if name != last:
-                move(os.path.join(unpacked, name), os.path.join(corpus, name))
-        move(os.path.join(unpacked, last), os.path.join(corpus, last))
-        shutil.rmtree(beside, ignore_errors=True)
+                move(self.files, os.path.join(unpacked, name), os.path.join(corpus, name))
+        move(self.files, os.path.join(unpacked, last), os.path.join(corpus, last))
+        self.files.remove_tree(beside)
 
     def size(self) -> str:
         done = self.runner.capture(tool_process.Command(["du", "-sh", self.pair], self.env))
         return done.stdout.split("\t", 1)[0].strip()
 
     def main(self) -> int:
-        os.makedirs(self.pair, exist_ok=True)
-        os.makedirs(self.archive, exist_ok=True)
+        self.files.make_directories(self.pair)
+        self.files.make_directories(self.archive)
         try:
             for cc in self.o.countries:
                 if not self.o.corpus_only:
@@ -221,11 +220,11 @@ class Fetch:
         return 0
 
 
-def move(source: str, target: str) -> None:
+def move(files: Files, source: str, target: str) -> None:
     """`mv -f`: a directory already there replaced, as a rename."""
-    if os.path.isdir(target) and not os.path.islink(target):
-        shutil.rmtree(target)
-    os.replace(source, target)
+    if files.is_dir(target) and not files.is_link(target):
+        files.remove_tree(target)
+    files.move(source, target)
 
 
 def main(argv: List[str]) -> int:
@@ -236,7 +235,7 @@ def main(argv: List[str]) -> int:
     if o is None:
         print(__doc__, file=sys.stderr)
         return 2
-    return Fetch(o, dict(machine.environment()), tool_process.SubprocessRunner()).main()
+    return Fetch(o, dict(machine.environment()), Files.here(), tool_process.SubprocessRunner()).main()
 
 
 if __name__ == "__main__":

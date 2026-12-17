@@ -84,7 +84,7 @@ def main(argv: Optional[Sequence[str]], env: Mapping[str, str], clock: Clock, fi
         coverage(meta, rows)
     else:
         _evaluate(args, countries, meta, arrays, rows,
-                  Images(args.cache, SubprocessRunner(), files, env), TmdbLists(args.cache))
+                  Images(args.cache, SubprocessRunner(), files, env), TmdbLists(args.cache, files))
     log(f"poster-eval: {clock.wall() - started:.1f}s")
 
 

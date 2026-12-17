@@ -54,12 +54,8 @@ left 568 searches unanswered that CI answers, and took one listing to another fi
 from __future__ import annotations
 
 import fcntl
-import glob
 import os
-import shutil
 import sys
-import tempfile
-import time
 from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import IO, Dict, List, Mapping, Optional, Tuple
@@ -70,6 +66,7 @@ from cli import tool_cli  # noqa: E402
 from cli import tool_countries  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from processes import tool_python  # noqa: E402
 from identity_measure_local_decisions import (  # noqa: E402
     TOOL, Failed, Kept, cache_of, chosen_recording, countries_in, first_exception, kept_moves, landing,
@@ -95,26 +92,26 @@ def say(line: str, err: bool = False) -> None:
     print(line, file=sys.stderr if err else sys.stdout, flush=True)
 
 
-def nonempty(path: str) -> bool:
+def nonempty(files: Files, path: str) -> bool:
     """`[ -s path ]`."""
     try:
-        return os.path.getsize(path) > 0
+        return files.size(path) > 0
     except OSError:
         return False
 
 
-def link(target: str, name: str) -> None:
+def link(files: Files, target: str, name: str) -> None:
     """`ln -sfn target name`: a file or link in the way goes; a directory stays, and the symlink then refuses it."""
-    with suppress(FileNotFoundError, IsADirectoryError, PermissionError):
-        os.remove(name)
+    with suppress(IsADirectoryError, PermissionError):
+        files.remove(name)
     os.symlink(target, name)
 
 
 class Measure:
     """What one run measures: the refs, the recording's laid pair, the countries, where its takes are kept and read."""
 
-    def __init__(self, runner: tool_process.Runner, env: Dict[str, str], repo: str, cache: str) -> None:
-        self.runner, self.env, self.repo, self.cache = runner, env, repo, cache
+    def __init__(self, runner: tool_process.Runner, env: Dict[str, str], repo: str, cache: str, files: Files) -> None:
+        self.runner, self.env, self.repo, self.cache, self.files = runner, env, repo, cache, files
         self.base = self.head = self.recording = self.pair = self.out = self.store = ""
         self.countries: List[str] = []
 
@@ -150,14 +147,12 @@ class Measure:
                 for cc in self.countries for side, sha in (("base", self.base), ("head", self.head))]
 
 
-def install(move: Kept, staging: str, whole: str) -> None:
+def install(files: Files, move: Kept, staging: str, whole: str) -> None:
     """One staged name into whole/: a file replaces the one there, the final takes' directory the old directory."""
     target = os.path.join(whole, move.name)
     if move.directory:
-        shutil.rmtree(target, ignore_errors=True)
-        os.rename(os.path.join(staging, move.name), target)
-    else:
-        os.replace(os.path.join(staging, move.name), target)
+        files.remove_tree(target)
+    files.move(os.path.join(staging, move.name), target)
 
 
 class Resolver:
@@ -169,7 +164,7 @@ class Resolver:
 
     def close(self) -> None:
         if self.staging:
-            shutil.rmtree(self.staging, ignore_errors=True)
+            self.m.files.remove_tree(self.staging)
             self.staging = ""
         self.unlock()
 
@@ -180,9 +175,9 @@ class Resolver:
         name = os.path.basename(path)[:-len(".flock")]
         waited = False
         while (f := try_lock(path)) is None:
-            announce(waiting(name, read(path), machine.monotonic(), deadline, waited, bound))
+            announce(waiting(name, read(self.m.files, path), machine.monotonic(), deadline, waited, bound))
             waited = True
-            time.sleep(poll)
+            machine.sleep(poll)
         f.truncate(0)
         f.write(f"{os.getpid()}\n")
         f.flush()
@@ -198,20 +193,20 @@ class Resolver:
         """What is missing of the ref's takes: each country's dump, then this country set's final takes."""
         m, whole, key = self.m, self.m.whole(sha), self.m.ratchet_key()
         wanted = [f"{DUMP} --out {self.staging} --full {cc} --corpus-dir {m.pair}/corpus --fixtures {m.pair}"
-                  for cc in m.countries if not nonempty(f"{whole}/decisions-{cc}.jsonl")]
-        if not nonempty(f"{whole}/ratchet-{key}/ratchet-takes.tsv"):
+                  for cc in m.countries if not nonempty(m.files, f"{whole}/decisions-{cc}.jsonl")]
+        if not nonempty(m.files, f"{whole}/ratchet-{key}/ratchet-takes.tsv"):
             wanted.append(f"{RATCHET} --measure --out {self.staging}/ratchet-{key} --countries {','.join(m.countries)}")
         return wanted
 
     def resolve(self, sha: str) -> bool:
         """Every country's model takes and the final ones, in the ref's own worktree, shared across checkouts."""
         whole = self.m.whole(sha)
-        os.makedirs(whole, exist_ok=True)
+        self.m.files.make_directories(whole)
         self.lock(os.path.join(self.m.store, f"{sha}.flock"))
         # each country's dump and the final takes for this country set are a pure function of the commit and the
         # recording: what any run already resolved is kept, and only what is missing is resolved -- into a staging
         # directory, moved into whole/ once the session succeeded
-        self.staging = tempfile.mkdtemp(prefix=".staging.", dir=os.path.join(self.m.store, sha))
+        self.staging = self.m.files.new_directory(os.path.join(self.m.store, sha), ".staging.")
         if not self.session(sha, self.commands(sha)):
             self.close()
             return False
@@ -228,7 +223,7 @@ class Resolver:
 
     def worktree(self, tree: str, sha: str) -> bool:
         """The ref's worktree, made when it is not there: whether it is."""
-        if os.path.isdir(tree):
+        if self.m.files.is_dir(tree):
             return True
         m = self.m
         return m.runner.run(tool_process.Command(
@@ -254,11 +249,11 @@ class Resolver:
     def keep(self, sha: str) -> None:
         """A rename within one directory tree: each file appears in whole/ at once, finished."""
         m, staging = self.m, self.staging
-        names = sorted(os.listdir(staging))
-        filled = frozenset(filter(lambda name: nonempty(os.path.join(staging, name)), names))
+        names = m.files.list(staging)
+        filled = frozenset(filter(lambda name: nonempty(m.files, os.path.join(staging, name)), names))
         ratchet = f"ratchet-{m.ratchet_key()}"
-        for move in kept_moves(names, filled, nonempty(f"{staging}/{ratchet}/ratchet-takes.tsv"), m.countries, ratchet):
-            install(move, staging, m.whole(sha))
+        for move in kept_moves(names, filled, nonempty(m.files, f"{staging}/{ratchet}/ratchet-takes.tsv"), m.countries, ratchet):
+            install(m.files, move, staging, m.whole(sha))
 
     def log(self, sha: str) -> str:
         return os.path.join(self.m.store, f"{sha}.log")
@@ -267,22 +262,22 @@ class Resolver:
         """<out>/<sha>: links to the shared takes for reading them. The verdict reads whole/ itself: a run sharing <out>
         re-points these."""
         log = self.log(sha)
-        os.makedirs(os.path.join(self.m.out, sha), exist_ok=True)
-        for target, name in self.m.read_links(sha, log, os.path.exists(log)):
-            link(target, name)
+        self.m.files.make_directories(os.path.join(self.m.out, sha))
+        for target, name in self.m.read_links(sha, log, self.m.files.exists(log)):
+            link(self.m.files, target, name)
 
     def finished(self, sha: str) -> bool:
         whole, key = self.m.whole(sha), self.m.ratchet_key()
         for cc in self.m.countries:
-            if not nonempty(f"{whole}/decisions-{cc}.jsonl"):
+            if not nonempty(self.m.files, f"{whole}/decisions-{cc}.jsonl"):
                 say(f"{TOOL}: {sha} wrote no decisions-{cc}.jsonl", err=True)
                 return False
         # no final takes is no resolve: on 2026-10-19 the ratchet died on a NoClassDefFoundError, sbt's runMain still
         # said [success], and the measure went on to NOT LANDABLE with no reason given -- so say what it died of
-        if nonempty(f"{whole}/ratchet-{key}/ratchet-takes.tsv"):
+        if nonempty(self.m.files, f"{whole}/ratchet-{key}/ratchet-takes.tsv"):
             return True
         say(f"{TOOL}: {sha} wrote no final takes ({whole}/ratchet-{key})", err=True)
-        cause = died_of(self.log(sha))
+        cause = died_of(self.m.files, self.log(sha))
         lines = (f"died: {cause}" if cause else "left no exception in its log").split("\n")
         say("\n".join([f"  the ratchet {lines[0]}", *(f"    {line}" for line in lines[1:])]), err=True)
         return False
@@ -304,19 +299,17 @@ def try_lock(path: str) -> Optional[IO[str]]:
         return None
 
 
-def read(path: str) -> str:
+def read(files: Files, path: str) -> str:
     try:
-        with open(path) as f:
-            return f.read().strip()
+        return files.read_text(path).strip()
     except OSError:
         return ""
 
 
-def died_of(log: str) -> str:
+def died_of(files: Files, log: str) -> str:
     """`grep -m1 -A1 <exception> log` (`first_exception` of its lines); nothing when the log cannot be read."""
     try:
-        with open(log, errors="replace") as f:
-            return first_exception(f.read().split("\n"))
+        return first_exception(files.read_text(log, errors="replace").split("\n"))
     except OSError:
         return ""
 
@@ -359,13 +352,17 @@ def options(argv: List[str]) -> Optional[Options]:
     return o
 
 
-def laid_corpora(cache: str) -> List[str]:
+def laid_corpora(files: Files, cache: str) -> List[str]:
     """The corpus directory of every recording whose pair is laid in the cache."""
-    return glob.glob(os.path.join(cache, "recordings", "*", "pair", "test", "resources", "fixtures", "corpus"))
+    recordings = os.path.join(cache, "recordings")
+    corpora = (os.path.join(recordings, name, "pair", "test", "resources", "fixtures", "corpus")
+               for name in (files.list(recordings) if files.is_dir(recordings) else []))
+    return [corpus for corpus in corpora if files.exists(corpus)]
 
 
-def enrichment_directories(pair: str) -> List[str]:
-    return list(filter(os.path.isdir, sorted(glob.glob(os.path.join(pair, "enrichment-*")))))
+def enrichment_directories(files: Files, pair: str) -> List[str]:
+    return [path for path in (os.path.join(pair, name) for name in files.list(pair) if name.startswith("enrichment-"))
+            if files.is_dir(path)]
 
 
 def live_env(o: Options, env: Dict[str, str]) -> None:
@@ -392,22 +389,22 @@ def announcement(m: Measure, live: bool) -> str:
             f"{' '.join(m.countries)}{', live gaps' if live else ''}, out {m.out}")
 
 
-def measure_of(o: Options, env: Dict[str, str], runner: tool_process.Runner) -> Measure:
+def measure_of(o: Options, env: Dict[str, str], runner: tool_process.Runner, files: Files) -> Measure:
     cache = cache_of(env)
     env["KINOWO_IDENTITY_CACHE"] = cache
-    m = Measure(runner, env, REPO, cache)
+    m = Measure(runner, env, REPO, cache, files)
     m.base, m.head = m.short(o.base), m.short(o.head)
-    m.recording = chosen_recording(o.recording, laid_corpora(cache), cache)
+    m.recording = chosen_recording(o.recording, laid_corpora(files, cache), cache)
     m.pair = os.path.join(cache, "recordings", m.recording, "pair", "test", "resources", "fixtures")
-    if not os.path.isdir(os.path.join(m.pair, "corpus")):
+    if not files.is_dir(os.path.join(m.pair, "corpus")):
         raise Failed(f"recording {m.recording} has no laid pair at {m.pair}")
-    m.countries = countries_in(o.countries, enrichment_directories(m.pair))
+    m.countries = countries_in(o.countries, enrichment_directories(files, m.pair))
     live_env(o, env)
     out = out_of(o, m)
-    os.makedirs(out, exist_ok=True)
+    files.make_directories(out)
     m.out = os.path.abspath(out)  # each ref's commands run from its own worktree
     m.store = store_of(o.live, m)
-    os.makedirs(os.path.join(m.store, "trees"), exist_ok=True)
+    files.make_directories(os.path.join(m.store, "trees"))
     say(announcement(m, o.live))
     return m
 
@@ -433,7 +430,7 @@ def classified(m: Measure, run: str, judgements: str) -> bool:
     """The verdict CI's measure prints: the moves split by the judgements (cure, right lost, new wrong, ...), from the
     two refs' takes laid out as each takes row's artifact is. Whether it found none that fails."""
     for directory, decisions, final in m.classified_links(run):
-        os.makedirs(directory, exist_ok=True)
+        m.files.make_directories(directory)
         os.symlink(decisions, os.path.join(directory, os.path.basename(decisions)))
         os.symlink(final, os.path.join(directory, "ratchet-takes.tsv"))
     say("")
@@ -448,8 +445,7 @@ def verdict(m: Measure, run: str) -> int:
     shown = m.git("show", f"{m.head}:{JUDGEMENTS}")
     if shown is None:
         raise Failed(f"no judgements at {m.head}")
-    with open(judgements, "w") as f:
-        f.write(shown)
+    m.files.write_text(judgements, shown)
     passed = diffs(m, judgements)
     clean = classified(m, run, judgements)
     say(BLIND_SPOT)
@@ -460,14 +456,14 @@ def verdict(m: Measure, run: str) -> int:
 
 def measured(m: Measure) -> int:
     # this run's own: its judgements and its classified layout, which a run sharing <out> must not rewrite under it
-    run = tempfile.mkdtemp(prefix=".run.", dir=m.out)
+    run = m.files.new_directory(m.out, ".run.")
     resolver = Resolver(m)
     try:
         resolve_both(m, resolver)
         return verdict(m, run)
     finally:
         resolver.close()
-        shutil.rmtree(run, ignore_errors=True)
+        m.files.remove_tree(run)
 
 
 def resolve_both(m: Measure, resolver: "Resolver") -> None:
@@ -485,7 +481,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     if o is None:
         return 0
     try:
-        return measured(measure_of(o, dict(env), tool_process.SubprocessRunner()))
+        return measured(measure_of(o, dict(env), tool_process.SubprocessRunner(), Files.here()))
     except Failed as failure:
         print(f"{TOOL}: {failure}", file=sys.stderr)
         return 2

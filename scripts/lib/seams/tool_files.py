@@ -67,6 +67,8 @@ class Disk(Protocol):
 
     def remove(self, path: str) -> None: ...                               # FileNotFoundError
 
+    def size(self, path: str) -> int: ...                                  # in bytes, none read; FileNotFoundError
+
     def mtime(self, path: str) -> float: ...                               # FileNotFoundError
 
     def touch(self, path: str) -> None: ...                                # its modification time now; FileNotFoundError
@@ -130,6 +132,9 @@ class LocalDisk:
 
     def remove(self, path: str) -> None:
         os.remove(path)
+
+    def size(self, path: str) -> int:
+        return os.stat(path).st_size
 
     def mtime(self, path: str) -> float:
         return os.path.getmtime(path)
@@ -231,6 +236,9 @@ class InMemoryDisk:
             raise FileNotFoundError(path)
         del self.files[path], self.stamps[path]
         self.links.discard(path)
+
+    def size(self, path: str) -> int:
+        return len(self.read(path))
 
     def mtime(self, path: str) -> float:
         if path not in self.stamps:
@@ -380,7 +388,7 @@ class Files:
 
     def size(self, path: str) -> int:
         """A file's size in bytes; FileNotFoundError when there is none."""
-        return len(self.disk.read(self.path(path)))
+        return self.disk.size(self.path(path))
 
     def new_directory(self, parent: str, prefix: str) -> str:
         """A new empty directory of `parent`'s (made when absent) under a name no other has: its path."""

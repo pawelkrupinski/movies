@@ -117,7 +117,7 @@ class PosterEvalTest(unittest.TestCase):
         self.clusters = {c["keys"][0][1]: i for i, c in enumerate(self.meta["clusters"])}
 
     def run_variant(self, **variant):
-        images, tmdb = pe.Images(self.cache, SubprocessRunner(), Files.here(), machine.environment()), pe.TmdbLists(self.cache)
+        images, tmdb = pe.Images(self.cache, SubprocessRunner(), Files.here(), machine.environment()), pe.TmdbLists(self.cache, Files.here())
         return pe.run_variant(self.meta, self.arrays, images, tmdb, dict(pe.Baseline, **variant))
 
     def test_the_dataset_keeps_real_candidates_and_drops_a_feeds_poster(self):
