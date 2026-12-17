@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.ProseWords
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
 
 class ProseWordsSpec extends AnyFlatSpec with Matchers {
 
@@ -13,23 +14,29 @@ class ProseWordsSpec extends AnyFlatSpec with Matchers {
       "młodego obrońcę praw zwierząt, dostrzega szansę."))
     val overview = ProseWords.ofDescription(Seq("Binti is a 12-year-old girl of Congolese origin. Binti meets Elias and befriends her, " +
       "so they can stay in Belgium."))
-    (synopsis & overview) shouldBe ProseWords.ofWords(Seq("Belgium Elias"))
-    // a sentence's first word is capitalised whatever it is: the synopsis reads neither "Binti" nor "Gdy"
-    (synopsis & ProseWords.ofWords(Seq("Binti Gdy"))) shouldBe ProseWords.None
-    // the description reads them
-    (overview & ProseWords.ofWords(Seq("Binti"))).size shouldBe 1
+    thePoint {
+      (synopsis & overview) shouldBe ProseWords.ofWords(Seq("Belgium Elias"))
+      // a sentence's first word is capitalised whatever it is: the synopsis reads neither "Binti" nor "Gdy"
+      (synopsis & ProseWords.ofWords(Seq("Binti Gdy"))) shouldBe ProseWords.None
+      // the description reads them
+      (overview & ProseWords.ofWords(Seq("Binti"))).size shouldBe 1
+    }
   }
 
   it should "fold a stem's accents and case, and read no word of fewer than three letters" in {
-    ProseWords.ofProse(Seq("Spotkanie z Łucją i Józefem.")) shouldBe ProseWords.ofWords(Seq("lucja jozef"))
-    ProseWords.ofProse(Seq("We met Al and I there.")) shouldBe ProseWords.None
+    thePoint {
+      ProseWords.ofProse(Seq("Spotkanie z Łucją i Józefem.")) shouldBe ProseWords.ofWords(Seq("lucja jozef"))
+      ProseWords.ofProse(Seq("We met Al and I there.")) shouldBe ProseWords.None
+    }
   }
 
   it should "round-trip through its hashes" in {
     val words = ProseWords.ofDescription(Seq("Four Tanzanian women in Dar-es-Salaam."))
-    ProseWords.ofHashes(words.hashes) shouldBe words
-    words.size shouldBe 4
-    (words -- ProseWords.ofWords(Seq("Four"))).size shouldBe 3
+    thePoint {
+      ProseWords.ofHashes(words.hashes) shouldBe words
+      words.size shouldBe 4
+      (words -- ProseWords.ofWords(Seq("Four"))).size shouldBe 3
+    }
   }
 
   // Held per listing, as its venue names are (CastEvidenceSpec): a handful of hashes, read off its row once at intake.
@@ -40,12 +47,14 @@ class ProseWordsSpec extends AnyFlatSpec with Matchers {
     val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
     val listing = Listing.of(models.KinoMuza, cm, normalizer)
     listing.words shouldBe ProseWords.ofWords(Seq("Belgii Konga Eliasa"))
-    listing shouldBe Listing.of(models.KinoMuza, cm.copy(synopsis = None), normalizer)
-    Listing.movedOutsideEquality(Listing.of(models.KinoMuza, cm.copy(synopsis = None), normalizer), listing) shouldBe true
-    Listing.of(models.KinoMuza, cm.copy(externalIds = Map("webedia" -> "1")), normalizer).words shouldBe ProseWords.None
     val without = ListingCost.bytes(cm.copy(synopsis = None), normalizer)
     val withText = ListingCost.bytes(cm, normalizer)
     info(s"Listing.of: $without bytes without its synopsis, $withText with (+${withText - without}, names and words); " +
       s"words held: ${16 + 4 * listing.words.size + 16} bytes")
+    thePoint {
+      listing shouldBe Listing.of(models.KinoMuza, cm.copy(synopsis = None), normalizer)
+      Listing.movedOutsideEquality(Listing.of(models.KinoMuza, cm.copy(synopsis = None), normalizer), listing) shouldBe true
+      Listing.of(models.KinoMuza, cm.copy(externalIds = Map("webedia" -> "1")), normalizer).words shouldBe ProseWords.None
+    }
   }
 }

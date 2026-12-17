@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Paths}
 
 import scala.jdk.CollectionConverters.*
+import tools.ThePoint.thePoint
 
 /**
  * Proposal #2's equivalence phase (docs/proposals/2026-10-21-matching-fundamentals.md §4.2): every distinct billing of
@@ -25,8 +26,10 @@ class BillingParseEquivalenceSpec extends AnyFlatSpec with Matchers {
     val rows     = golden
     rows.size should be > 10000
     val mismatch = rows.iterator.filter(row => row != reading((row \ "text").as[String])).take(20).toSeq
-    withClue(mismatch.map(row => s"\n  golden ${Json.stringify(row)}\n  now    ${Json.stringify(reading((row \ "text").as[String]))}").mkString) {
-      mismatch shouldBe empty
+    thePoint {
+      withClue(mismatch.map(row => s"\n  golden ${Json.stringify(row)}\n  now    ${Json.stringify(reading((row \ "text").as[String]))}").mkString) {
+        mismatch shouldBe empty
+      }
     }
   }
 }

@@ -6,6 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
 
 /** A rule the ablation harness switches off stops deciding, and the next rule in line decides instead. */
 class RuleAblationSpec extends AnyFlatSpec with Matchers {
@@ -26,10 +27,12 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
 
   "a rule name" should "switch off that rule alone, or a family of them by a trailing *" in {
     val ablation = RuleAblation(Set("veto:a-b", "accept:c*"))
-    ablation.disables(RuleId("veto:a-b")) shouldBe true
-    ablation.disables(RuleId("veto:a-b-c")) shouldBe false
-    ablation.disables(RuleId("accept:c-d")) shouldBe true
-    RuleAblation.None.disables(RuleId("veto:a-b")) shouldBe false
+    thePoint {
+      ablation.disables(RuleId("veto:a-b")) shouldBe true
+      ablation.disables(RuleId("veto:a-b-c")) shouldBe false
+      ablation.disables(RuleId("accept:c-d")) shouldBe true
+      RuleAblation.None.disables(RuleId("veto:a-b")) shouldBe false
+    }
   }
 
   // The switches are the resolve's value, not its thread's: a resolve of regions side by side on a pool's threads
@@ -39,8 +42,10 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
     val lookups = new FilmTable(lynch, normalizer)
     val ablated = Regions.inOrder(Seq(credited, credited), threads = 2)(listing =>
       IdentityResolver.resolve(Seq(listing), lookups, normalizer, ResolveInputs.Unpinned, accepted.toSet.map(_.value)))
-    ablated.foreach(resolution => resolution.decisionOf(credited.key).trace.rulesOf(credited.key) should not contain accepted.head)
-    resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key) should contain (accepted.head)
+    thePoint {
+      ablated.foreach(resolution => resolution.decisionOf(credited.key).trace.rulesOf(credited.key) should not contain accepted.head)
+      resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key) should contain (accepted.head)
+    }
   }
 
   "a veto switched off" should "no longer deny the film it vetoed" in {
@@ -48,13 +53,17 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
     val vetoes = resolve(Seq(wrongDirector), lynch.take(1)).decisionOf(wrongDirector.key).trace.rulesOf(wrongDirector.key).filter(_.value.startsWith("veto:"))
     vetoes should not be empty
     val ablated = resolve(Seq(wrongDirector), lynch.take(1), vetoes.toSet.map(_.value)).decisionOf(wrongDirector.key)
-    withClue(ablated.render)(ablated.trace.rulesOf(wrongDirector.key).filter(vetoes.contains) shouldBe empty)
+    thePoint {
+      withClue(ablated.render)(ablated.trace.rulesOf(wrongDirector.key).filter(vetoes.contains) shouldBe empty)
+    }
   }
 
   "an acceptance rule switched off" should "leave the listing to the next rule" in {
     val (credited, accepted) = creditedAndAccepted()
     val ablated = resolve(Seq(credited), off = accepted.toSet.map(_.value)).decisionOf(credited.key)
-    withClue(ablated.render)(ablated.trace.rulesOf(credited.key) should not contain accepted.head)
+    thePoint {
+      withClue(ablated.render)(ablated.trace.rulesOf(credited.key) should not contain accepted.head)
+    }
   }
 
   "a must-link switched off" should "no longer join two listings by it" in {
@@ -62,6 +71,8 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
     val bare     = listing(KinoApollo, "Mulholland Drive")
     resolve(Seq(credited, bare)).decisionOf(bare.key).trace.rulesOf(bare.key) should contain ("join:same-film")
     val ablated = resolve(Seq(credited, bare), off = Set("join:same-film")).decisionOf(bare.key)
-    withClue(ablated.render)(ablated.trace.rulesOf(bare.key) should not contain "join:same-film")
+    thePoint {
+      withClue(ablated.render)(ablated.trace.rulesOf(bare.key) should not contain "join:same-film")
+    }
   }
 }

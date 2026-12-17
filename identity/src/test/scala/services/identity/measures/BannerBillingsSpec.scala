@@ -2,6 +2,7 @@ package services.identity.measures
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import tools.ThePoint.thePoint
 
 /** [[StageRelays.billings]] and [[StageRelays.stageBilling]] read only the works a listing bills under a banner of its
  *  own ([[MeasuredListing.banneredWorks]]): a listing billing none bills nothing, and no film's works are read for it --
@@ -52,14 +53,16 @@ class BannerBillingsSpec extends AnyFlatSpec with Matchers {
     Film("Spellbound", alternativeTitles = Seq("Alfred Hitchcock's Spellbound")), Film("Exhibition on Screen: Turner"), Film("Turner"))
 
   "a billing" should "read every listing against every film as the frozen reading did" in {
-    for (l <- listings; f <- films) {
-      withClue(s"${l.title} | ${f.title}: ") {
-        StageRelays.billings(l, f) shouldBe Frozen.billings(l, f)
-        StageRelays.stageBilling(l, f) shouldBe Frozen.stageBilling(l, f)
+    thePoint {
+      for (l <- listings; f <- films) {
+        withClue(s"${l.title} | ${f.title}: ") {
+          StageRelays.billings(l, f) shouldBe Frozen.billings(l, f)
+          StageRelays.stageBilling(l, f) shouldBe Frozen.stageBilling(l, f)
+        }
       }
+      // the cases bill something: a reading that billed nothing would agree with no frozen billing
+      listings.flatMap(l => films.flatMap(f => StageRelays.billings(l, f))) should not be empty
     }
-    // the cases bill something: a reading that billed nothing would agree with no frozen billing
-    listings.flatMap(l => films.flatMap(f => StageRelays.billings(l, f))) should not be empty
   }
 
   it should "read no film's works for a listing that bills none under a banner" in {
@@ -77,6 +80,8 @@ class BannerBillingsSpec extends AnyFlatSpec with Matchers {
     val before = allocated(Frozen.billings)
     val now    = allocated(StageRelays.billings)
     info(s"500 billings of a bannerless listing allocated ${now / 1000} kB, the frozen reading ${before / 1000} kB")
-    now should be < before / 10
+    thePoint {
+      now should be < before / 10
+    }
   }
 }

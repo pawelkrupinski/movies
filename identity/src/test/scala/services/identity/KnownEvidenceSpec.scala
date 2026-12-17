@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Answer, CandidateQuery}
 import services.movies.SingleCountryNormalizer
+import tools.ThePoint.thePoint
 
 /** [[IdentityResolver.knownEvidenceOf]]: the evidence nodes of a resolve whose answers its rounds gathered up front, none
  *  while one of them is a gap -- the resolver rule R1 (docs/design/resolver-answer-snapshot.md, section 7): a gap reads no
@@ -23,10 +24,14 @@ class KnownEvidenceSpec extends AnyFlatSpec with Matchers {
       .map(_.flatMap(_.candidates.map(_.tmdbId)).distinct)
 
   "a resolve whose gathered answers are all in" should "give the evidence's films" in {
-    filmsOf(withGap(_ => false)) shouldBe Some(Seq(samson.id))
+    thePoint {
+      filmsOf(withGap(_ => false)) shouldBe Some(Seq(samson.id))
+    }
   }
 
   "a resolve one of whose searches is a gap" should "give none, though its title search alone finds the film" in {
-    filmsOf(withGap { case _: CandidateQuery.Imdb => true; case _ => false }) shouldBe None
+    thePoint {
+      filmsOf(withGap { case _: CandidateQuery.Imdb => true; case _ => false }) shouldBe None
+    }
   }
 }

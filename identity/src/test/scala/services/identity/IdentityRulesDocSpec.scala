@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters._
+import tools.ThePoint.thePoint
 
 /** The rules table of `identity-resolver.md` §21.2 lists every stage's rules in the order the code tries them — the
  *  order is behaviour, the first to take deciding — so a rule added, dropped or moved in a registry moves the table. */
@@ -19,14 +20,20 @@ class IdentityRulesDocSpec extends AnyFlatSpec with Matchers {
   "the rules table" should "list the alone rules in the order Acceptance tries them" in {
     // Every alone rule refuses a node no search answered, each named in the order it was tried — after
     // season-production, which pre-empts them all.
-    listed("alone") shouldBe "season-production" +: acceptance.refusals(Nil).map(_.rule)
+    thePoint {
+      listed("alone") shouldBe "season-production" +: acceptance.refusals(Nil).map(_.rule)
+    }
   }
 
   it should "list the pooled rules in the order Acceptance tries them" in {
-    listed("pooled") shouldBe acceptance.pooledOrder
+    thePoint {
+      listed("pooled") shouldBe acceptance.pooledOrder
+    }
   }
 
   it should "list the agreement stage's takes in the order it reads them" in {
-    listed("agreement") shouldBe agreement.AgreementTakes.FallThrough
+    thePoint {
+      listed("agreement") shouldBe agreement.AgreementTakes.FallThrough
+    }
   }
 }

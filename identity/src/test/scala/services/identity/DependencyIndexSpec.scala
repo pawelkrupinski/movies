@@ -8,6 +8,7 @@ import services.identity.agreement.{SearchFilings, VerdictIndex}
 import scala.collection.mutable
 import scala.util.Random
 import services.identity.vocabulary.{CandidateQuery, Dependency, Memo, ObservationReads, Question, VoterFamily}
+import tools.ThePoint.thePoint
 
 /** The one dependency index (docs/design/identity-no-drift.md, "One dependency index"), as a property over random
  *  receipts and random changes of EVERY kind: a dependency change puts every entry that read it into the next pass — a
@@ -79,7 +80,9 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
       val history = new History(seed)
       Iterator.continually(history.step()).take(60).collectFirst { case Some(why) => s"seed $seed: $why" }
     }
-    failures shouldBe empty
+    thePoint {
+      failures shouldBe empty
+    }
   }
 
   "a pushed change" should "visit only the entries whose receipt names it, and leave every other checked" in {
@@ -96,8 +99,10 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
     memo.moved(_ == Dependency.Year, _ => Some(6L)) shouldBe 1
     Seq("moved", "same", "none").map(memo.isChecked) shouldBe Seq(false, true, true)
     memo.remove("moved")
-    memo.readersOf(tried) shouldBe Set("same")
-    memo.readersOf(Dependency.Year) shouldBe empty
+    thePoint {
+      memo.readersOf(tried) shouldBe Set("same")
+      memo.readersOf(Dependency.Year) shouldBe empty
+    }
   }
 
   /** One random history of TMDB searches, each reading store documents (docs/design/search-filing-ids.md, 2.2): its
@@ -191,7 +196,9 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
       val history = new SearchHistory(seed)
       Iterator.continually(history.step()).take(60).collectFirst { case Some(why) => s"seed $seed: $why" }
     }
-    failures shouldBe empty
+    thePoint {
+      failures shouldBe empty
+    }
   }
 
   they should "read again no receipt that names only another search: a search's filing is its own" in {
@@ -205,9 +212,11 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
     history.values("root:0") += 1
     history.fileDocument("root:0")
     val reread = mutable.ArrayBuffer.empty[Dependency]
-    Seq("names-a", "names-b").map(history.memo.clean(_, 0L, history.version, history.filedSince, (read, _) => { reread += read; false })) shouldBe
-      Seq(false, true)
-    reread.toSeq shouldBe Seq(history.search(a))
-    history.filedSince(at) shouldBe Some(Set(Dependency.searchId(a)))
+    thePoint {
+      Seq("names-a", "names-b").map(history.memo.clean(_, 0L, history.version, history.filedSince, (read, _) => { reread += read; false })) shouldBe
+        Seq(false, true)
+      reread.toSeq shouldBe Seq(history.search(a))
+      history.filedSince(at) shouldBe Some(Set(Dependency.searchId(a)))
+    }
   }
 }

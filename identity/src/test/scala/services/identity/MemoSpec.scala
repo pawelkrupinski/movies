@@ -4,6 +4,7 @@ import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Dependency, Memo, Question, VoterFamily}
+import tools.ThePoint.thePoint
 
 /** A value cached by its full dependency set: valid only while every dependency's digest is unchanged, the dirty index
  *  (checked at a version, nothing it read filed since) agreeing with full validation, and a disagreement counted. */
@@ -32,22 +33,28 @@ class MemoSpec extends AnyFlatSpec with Matchers {
     w.memo.clean("k", 7L, w.version, w.filedSince) shouldBe true
     w.file(record, 3L)
     w.memo.newPass()
-    w.memo.clean("k", 7L, w.version, w.filedSince) shouldBe false
-    w.memo.stands(w.memo.get("k").get, w.now) shouldBe false
+    thePoint {
+      w.memo.clean("k", 7L, w.version, w.filedSince) shouldBe false
+      w.memo.stands(w.memo.get("k").get, w.now) shouldBe false
+    }
   }
 
   it should "stand under the stamp it was checked under alone" in {
     val w = new World
     w.memo.put("k", Cached(1, Map(title -> 1L))); w.memo.check("k", stamp = 7L, version = 0L)
-    w.memo.clean("k", 8L, 0L, w.filedSince) shouldBe false
+    thePoint {
+      w.memo.clean("k", 8L, 0L, w.filedSince) shouldBe false
+    }
   }
 
   it should "stand by full validation exactly while every digest it recorded is unchanged" in {
     val w = new World
     val cached = Cached(1, Map(title -> 1L, record -> 2L))
-    w.memo.stands(cached, w.now) shouldBe true
-    w.memo.stands(cached, w.now.andThen(_.map(_ + 1))) shouldBe false
-    w.memo.stands(cached.copy(reads = cached.reads + (Dependency.Unparsed("venues|detail|0") -> 0L)), w.now) shouldBe false
+    thePoint {
+      w.memo.stands(cached, w.now) shouldBe true
+      w.memo.stands(cached, w.now.andThen(_.map(_ + 1))) shouldBe false
+      w.memo.stands(cached.copy(reads = cached.reads + (Dependency.Unparsed("venues|detail|0") -> 0L)), w.now) shouldBe false
+    }
   }
 
   "full validation" should "count as drift an entry the index calls clean whose dependency moved unannounced, and uncheck it" in {
@@ -55,9 +62,11 @@ class MemoSpec extends AnyFlatSpec with Matchers {
     w.memo.put("k", Cached(1, Map(title -> 1L, record -> 2L))); w.memo.check("k", 7L, w.version)
     w.memo.verified("k", w.memo.get("k").get, w.now) shouldBe Memo.Validation(1, 0)
     w.answers(record) = 3L   // filed with no announcement: the index cannot know
-    w.memo.clean("k", 7L, w.version, w.filedSince) shouldBe true
-    w.memo.verified("k", w.memo.get("k").get, w.now) shouldBe Memo.Validation(1, 1, Seq(Memo.Moved("k", record, 2L, Some(3L))))
-    w.memo.isChecked("k") shouldBe false
+    thePoint {
+      w.memo.clean("k", 7L, w.version, w.filedSince) shouldBe true
+      w.memo.verified("k", w.memo.get("k").get, w.now) shouldBe Memo.Validation(1, 1, Seq(Memo.Moved("k", record, 2L, Some(3L))))
+      w.memo.isChecked("k") shouldBe false
+    }
   }
 
   "the dirty index" should "answer for the indexed filings of the entries held, and forget an entry's once it is replaced or removed" in {
@@ -69,7 +78,9 @@ class MemoSpec extends AnyFlatSpec with Matchers {
     w.memo.remove("a")
     w.memo.reads(record.filing) shouldBe true
     w.memo.put("b", Cached(2, Map(title -> 1L)))
-    w.memo.reads(record.filing) shouldBe false
+    thePoint {
+      w.memo.reads(record.filing) shouldBe false
+    }
   }
 
   // 2026-12-03, search-filing-ids stage 2: every apply after a filing asks each kept receipt's every read for its filing
@@ -86,6 +97,8 @@ class MemoSpec extends AnyFlatSpec with Matchers {
     memo.unfiled(receipt, 0L, elsewhere) shouldBe true
     val bytes = tools.costs.AllocationMeter.median()((1 to 100).foreach(_ => memo.unfiled(receipt, 0L, elsewhere)))
     info(tools.costs.PerformanceBudgets.AgreementReceiptFilingCheck.render(bytes))
-    tools.costs.PerformanceBudgets.AgreementReceiptFilingCheck.check(bytes)
+    thePoint {
+      tools.costs.PerformanceBudgets.AgreementReceiptFilingCheck.check(bytes)
+    }
   }
 }

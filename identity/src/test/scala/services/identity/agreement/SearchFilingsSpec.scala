@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, Dependency, ObservationReads, Question}
 
 import scala.collection.mutable
+import tools.ThePoint.thePoint
 
 /** The index of per-search filings ([[SearchFilings]], docs/design/search-filing-ids.md): which searches a document's
  *  filing names, which a receipt's coming to name them asks and files, and which it drops. */
@@ -22,8 +23,10 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     world.index.searchesReading("film:8") shouldBe empty
     // asked again, it reads what its root holds now: the hit it no longer lists names it no more
     world.ask(lalka, "q:lalka", "film:9")
-    world.index.searchesReading("film:7") shouldBe empty
-    world.index.searchesReading("film:9") shouldBe Set(lalka)
+    thePoint {
+      world.index.searchesReading("film:7") shouldBe empty
+      world.index.searchesReading("film:9") shouldBe Set(lalka)
+    }
   }
 
   "the index" should "ask once at an apply's start each search a receipt came to name that it never saw asked, and file it" in {
@@ -31,10 +34,12 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     world.ask(lalka, "q:lalka")
     Seq(lalka, imdb, imdb).foreach(world.index.held)
     world.index.primed(AgreementStage.Apply.Later)
-    world.primed.toSeq shouldBe Seq(imdb)
-    // what its documents' filings were before the index knew them is unknown: filed, a receipt checked before read again
-    world.filed.toSeq shouldBe Seq(imdb)
-    world.index.searchesReading("primed:i:lalka") shouldBe Set(imdb)
+    thePoint {
+      world.primed.toSeq shouldBe Seq(imdb)
+      // what its documents' filings were before the index knew them is unknown: filed, a receipt checked before read again
+      world.filed.toSeq shouldBe Seq(imdb)
+      world.index.searchesReading("primed:i:lalka") shouldBe Set(imdb)
+    }
   }
 
   // prod, 2026-12-01/02: a restart's stored receipts read searches the worker before it filed after its last apply
@@ -43,7 +48,9 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     world.ask(lalka, "q:lalka")
     Seq(lalka, imdb).foreach(world.index.held)
     world.index.primed(AgreementStage.Apply.First)
-    (world.primed.toSeq, world.filed.toSet) shouldBe ((Seq(imdb), Set(lalka, imdb)))
+    thePoint {
+      (world.primed.toSeq, world.filed.toSet) shouldBe ((Seq(imdb), Set(lalka, imdb)))
+    }
   }
 
   it should "drop at an apply's end a search released or no longer read, unless something still reads it" in {
@@ -51,8 +58,10 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     world.ask(lalka, "q:lalka"); world.ask(imdb, "imdb:lalka")
     world.index.released(lalka); world.index.unread(Seq(imdb))
     world.index.pruned(_ == imdb)
-    world.index.searchesReading("q:lalka") shouldBe empty
-    world.index.searchesReading("imdb:lalka") shouldBe Set(imdb)
+    thePoint {
+      world.index.searchesReading("q:lalka") shouldBe empty
+      world.index.searchesReading("imdb:lalka") shouldBe Set(imdb)
+    }
   }
 
   it should "hold the largest country's (document, search) pairs within its heap budget" in {
@@ -69,9 +78,11 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
       searches.foreach { case (question, documents) => { val reading = reads.reading(question); documents.foreach(document => reading(new String(document))) } }
       index = reads
     }
-    index.keys should be > 15000
     info(tools.costs.PerformanceBudgets.AgreementSearchIndexHeap.render(bytes))
-    tools.costs.PerformanceBudgets.AgreementSearchIndexHeap.check(bytes)
+    thePoint {
+      index.keys should be > 15000
+      tools.costs.PerformanceBudgets.AgreementSearchIndexHeap.check(bytes)
+    }
   }
 }
 

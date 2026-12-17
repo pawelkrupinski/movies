@@ -7,6 +7,7 @@ import services.identity.{FilmTable, ModelResolution}
 import services.identity.measures.ResolverDecision
 import services.identity.staging.StagingEvent
 import services.identity.vocabulary.Question
+import tools.ThePoint.thePoint
 
 /** The agreement stage's decisions, as values over what it read -- no stage, store or clock: the staging events of one
  *  apply's waits ([[AgreementStage.waitEvents]]) and whether an apply hands the last one's result back
@@ -23,17 +24,21 @@ class AgreementStageDecisionsSpec extends AnyFlatSpec with Matchers {
     p.inline("b") = (1000L, Set(record))   // asked inline, still waiting after: its wait began at the ask
     p.inline("c") = (2000L, Set(record))   // asked inline and decided within the apply
     p.merged += ("a" -> "z")
-    AgreementStage.waitEvents(before = Set.empty, after = Set("a", "b"), p, Now, _ => Set(record)) shouldBe Vector(
-      StagingEvent.Waiting("a", Now, Set(record)), StagingEvent.Waiting("b", 1000L, Set(record)),
-      StagingEvent.Waiting("c", 2000L, Set(record)), StagingEvent.Settled("c", Now),
-      StagingEvent.Merged("a", "z", Now))
+    thePoint {
+      AgreementStage.waitEvents(before = Set.empty, after = Set("a", "b"), p, Now, _ => Set(record)) shouldBe Vector(
+        StagingEvent.Waiting("a", Now, Set(record)), StagingEvent.Waiting("b", 1000L, Set(record)),
+        StagingEvent.Waiting("c", 2000L, Set(record)), StagingEvent.Settled("c", Now),
+        StagingEvent.Merged("a", "z", Now))
+    }
   }
 
   it should "settle a cluster that waits no more only when the apply read it, never one gone" in {
     val p = pass()
     p.seen += "read"
-    AgreementStage.waitEvents(before = Set("read", "gone"), after = Set.empty, p, Now, _ => Set.empty) shouldBe
-      Vector(StagingEvent.Settled("read", Now))
+    thePoint {
+      AgreementStage.waitEvents(before = Set("read", "gone"), after = Set.empty, p, Now, _ => Set.empty) shouldBe
+        Vector(StagingEvent.Settled("read", Now))
+    }
   }
 
   "An apply of the same decisions" should "hand the last result back only at the same version" in {
@@ -43,7 +48,9 @@ class AgreementStageDecisionsSpec extends AnyFlatSpec with Matchers {
     AgreementStage.reused(Some((was, 3L, came)), 3L, ModelResolution.of(model)).map(_.decisions) shouldBe Some(Seq(agreed))
     AgreementStage.reused(Some((was, 3L, came)), 4L, was) shouldBe None
     val other  = ModelResolution.of(ResolverDecision(Seq(FilmTable.listing(Multikino, "Klondike").key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
-    AgreementStage.reused(Some((was, 3L, came)), 3L, other) shouldBe None
-    AgreementStage.reused(None, 3L, was) shouldBe None
+    thePoint {
+      AgreementStage.reused(Some((was, 3L, came)), 3L, other) shouldBe None
+      AgreementStage.reused(None, 3L, was) shouldBe None
+    }
   }
 }

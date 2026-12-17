@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.Question
 
 import scala.collection.mutable
+import tools.ThePoint.thePoint
 
 /** The agreement stage's questions on their way to the queue ([[QuestionHandOver]]): each handed to `ask` once per
  *  families' version, and an attempt since — told by the question memory's marks — what reads the decisions again. */
@@ -19,8 +20,10 @@ class QuestionHandOverSpec extends AnyFlatSpec with Matchers {
     handOver.handOver(Set(find, record), version = 1, tried = _ => false)
     handOver.handOver(Set(find, record), version = 1, tried = _ => false)
     handOver.handOver(Set(find), version = 2, tried = _ => false)
-    asked.toSeq shouldBe Seq(Set(find), Set(record), Set(find))
-    handOver.wanted shouldBe Set(find)
+    thePoint {
+      asked.toSeq shouldBe Seq(Set(find), Set(record), Set(find))
+      handOver.wanted shouldBe Set(find)
+    }
   }
 
   "The questions awaited" should "be those not tried when handed over, and one tried since read the decisions again" in {
@@ -30,7 +33,9 @@ class QuestionHandOverSpec extends AnyFlatSpec with Matchers {
     handOver.awaiting shouldBe Set(find)
     handOver.attemptedSince(tried) shouldBe false
     tried += find
-    handOver.attemptedSince(tried) shouldBe true
+    thePoint {
+      handOver.attemptedSince(tried) shouldBe true
+    }
   }
 
   "The question memory's marks" should "spare reading the awaited questions while none was marked since" in {
@@ -43,9 +48,11 @@ class QuestionHandOverSpec extends AnyFlatSpec with Matchers {
     handOver.attemptedSince(tried) shouldBe false
     read shouldBe 0
     marks += 1
-    handOver.attemptedSince(tried) shouldBe false   // marked, but not one of these: read once, then spared again
-    handOver.attemptedSince(tried) shouldBe false
-    read shouldBe 1
+    thePoint {
+      handOver.attemptedSince(tried) shouldBe false   // marked, but not one of these: read once, then spared again
+      handOver.attemptedSince(tried) shouldBe false
+      read shouldBe 1
+    }
   }
 
   // R1, every wait ends (the owner, 2026-12-04): a question whose ask failed waits in its backoff until it is answered or
@@ -59,6 +66,8 @@ class QuestionHandOverSpec extends AnyFlatSpec with Matchers {
     givenUp += record
     handOver.attemptedSince(_ => true) shouldBe true
     handOver.handOver(Set(find, record), version = 1, tried = Set(find, record))
-    handOver.awaiting shouldBe Set(find)
+    thePoint {
+      handOver.awaiting shouldBe Set(find)
+    }
   }
 }

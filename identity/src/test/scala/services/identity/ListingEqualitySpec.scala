@@ -11,6 +11,7 @@ import java.time.LocalDate
 import services.identity.vocabulary.{CatalogueId, ListedCast, ProseWords, ScreeningDays}
 import services.identity.vocabulary.VenueNames
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
 
 /**
  * A listing's equality is what the model holds a re-published listing to: an equal one is not resolved again, and its
@@ -23,27 +24,35 @@ class ListingEqualitySpec extends AnyFlatSpec with Matchers with ScalaCheckPrope
   import ListingEqualitySpec.*
 
   "Listing equality" should "be exactly the fields the model reads, whichever differ" in {
-    forAll(pairs, minSuccessful(3000)) { case (a, b) => (a == b) shouldBe (modelReads(a) == modelReads(b)) }
+    thePoint {
+      forAll(pairs, minSuccessful(3000)) { case (a, b) => (a == b) shouldBe (modelReads(a) == modelReads(b)) }
+    }
   }
 
   it should "agree with the hash: equal listings hash equally" in {
-    forAll(pairs, minSuccessful(3000)) { case (a, b) => if (a == b) a.## shouldBe b.## }
+    thePoint {
+      forAll(pairs, minSuccessful(3000)) { case (a, b) => if (a == b) a.## shouldBe b.## }
+    }
   }
 
   it should "be reflexive and symmetric, and never equal another kind of value" in {
-    forAll(pairs, minSuccessful(500)) { case (a, b) =>
-      a shouldBe a.copy()
-      (a == b) shouldBe (b == a)
-      a.equals(modelReads(a)) shouldBe false
+    thePoint {
+      forAll(pairs, minSuccessful(500)) { case (a, b) =>
+        a shouldBe a.copy()
+        (a == b) shouldBe (b == a)
+        a.equals(modelReads(a)) shouldBe false
+      }
     }
   }
 
   it should "read no field outside the model's: the poster, the synopsis' names and words, the page's facts merged" in {
-    forAll(listings, minSuccessful(300)) { a =>
-      val b = a.copy(poster = Some("https://example.com/p.jpg"), names = VenueNames.of(Seq("Wojciech Has")),
-        words = ProseWords.ofWords(Seq("Lalka")), pageFacts = !a.pageFacts)
-      a shouldBe b
-      a.## shouldBe b.##
+    thePoint {
+      forAll(listings, minSuccessful(300)) { a =>
+        val b = a.copy(poster = Some("https://example.com/p.jpg"), names = VenueNames.of(Seq("Wojciech Has")),
+          words = ProseWords.ofWords(Seq("Lalka")), pageFacts = !a.pageFacts)
+        a shouldBe b
+        a.## shouldBe b.##
+      }
     }
   }
 }

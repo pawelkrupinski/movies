@@ -4,6 +4,7 @@ import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.ProseWords
+import tools.ThePoint.thePoint
 
 class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
   import ProseWords.{ofDescription, ofProse, ofWords}
@@ -18,7 +19,9 @@ class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
   private val bintiTitles = ofWords(Seq("edukacja MH: Binti", "Binti"))
 
   "a venue's synopsis" should "refuse the agreed film when it names a namesake's description and nothing of its own" in {
-    SynopsisEvidence.veto(janosik, shamte, ofWords(Seq("Seko Shamte")), Seq(TmdbId(577285) -> migom), bintiTitles) shouldBe Some(577285 -> 2)
+    thePoint {
+      SynopsisEvidence.veto(janosik, shamte, ofWords(Seq("Seko Shamte")), Seq(TmdbId(577285) -> migom), bintiTitles) shouldBe Some(577285 -> 2)
+    }
   }
 
   it should "refuse nothing it names of the agreed film's own description or people, nor one word of a namesake's" in {
@@ -34,15 +37,19 @@ class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
     val musical  = ofDescription(Seq("„Lalka” w reżyserii Wojciecha Kościelniaka to pierwsze musicalowe odczytanie powieści Bolesława Prusa. " +
       "Premiera odbyła się w Teatrze Muzycznym w Gdyni."))
     val lalka = ofWords(Seq("Lalka"))
-    SynopsisEvidence.veto(ckLublin, kawalski, ProseWords.None, Seq(TmdbId(1607358) -> musical), lalka) shouldBe Some(1607358 -> 2)
-    SynopsisEvidence.veto(ckLublin, kawalski, ofWords(Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat", "Maciej Kawalski")),
-      Seq(TmdbId(1607358) -> musical), lalka) shouldBe None
+    thePoint {
+      SynopsisEvidence.veto(ckLublin, kawalski, ProseWords.None, Seq(TmdbId(1607358) -> musical), lalka) shouldBe Some(1607358 -> 2)
+      SynopsisEvidence.veto(ckLublin, kawalski, ofWords(Seq("Marcin Dorociński", "Kamila Urzędowska", "Marek Kondrat", "Maciej Kawalski")),
+        Seq(TmdbId(1607358) -> musical), lalka) shouldBe None
+    }
   }
 
   it should "refuse no film without a description, nor on words every title shares" in {
     SynopsisEvidence.veto(janosik, ProseWords.None, ofWords(Seq("Seko Shamte")), Seq(TmdbId(577285) -> migom), bintiTitles) shouldBe None
     val titled = ofProse(Seq("Film o Belgii. Opowieść o Belgii i Eliasie."))
-    SynopsisEvidence.veto(titled, shamte, ProseWords.None, Seq(TmdbId(577285) -> migom), ofWords(Seq("Belgium Elias"))) shouldBe None
+    thePoint {
+      SynopsisEvidence.veto(titled, shamte, ProseWords.None, Seq(TmdbId(577285) -> migom), ofWords(Seq("Belgium Elias"))) shouldBe None
+    }
   }
 
   // Read per agreed take, never held: the overviews' words come off the store's document when the veto asks
@@ -54,6 +61,8 @@ class SynopsisEvidenceSpec extends AnyFlatSpec with Matchers {
     val perTake = _root_.tools.ThreadAllocation.of { var i = 0; while (i < 200) { once(); i += 1 } }._2 / 200
     info(s"one veto, its two descriptions' words read: $perTake bytes; a film's words held in its store document: " +
       s"${4 * migom.size} bytes of hashes (${migom.size} words)")
-    perTake should be < 16384L
+    thePoint {
+      perTake should be < 16384L
+    }
   }
 }

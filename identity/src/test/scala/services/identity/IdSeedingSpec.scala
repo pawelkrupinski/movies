@@ -6,6 +6,7 @@ import services.identity.IdSeeding.Film
 import models.{FilmId, ListingKey}
 
 import scala.util.Random
+import tools.ThePoint.thePoint
 
 /**
  * The migration's first assignment: today's films as the previous one, the resolver's clusters as
@@ -34,22 +35,28 @@ class IdSeedingSpec extends AnyFlatSpec with Matchers {
 
   "review" should "hand each film's id to the cluster holding most of its listings" in {
     val r = IdSeeding.review(films, clusters)
-    r.keeps shouldBe Map("belle|2013" -> belle, "it|" -> it2017, "dune|2021" -> (big ++ small))
+    thePoint {
+      r.keeps shouldBe Map("belle|2013" -> belle, "it|" -> it2017, "dune|2021" -> (big ++ small))
+    }
   }
 
   it should "list what a person has to look at: no cluster, merged away, split, and the fresh clusters" in {
     val r = IdSeeding.review(films, clusters)
-    r.unmatched.map(_.id) shouldBe Seq("closed|2020")
-    r.mergedAway.map { case (f, winner) => f.id -> winner } shouldBe Seq("f00000000000abc" -> "dune|2021")
-    r.split.map { case (f, cs) => f.id -> cs } shouldBe Seq("it|" -> Seq(it2017, it1990))
-    r.fresh shouldBe Seq(it1990 -> Seq("it|"), unseen -> Nil)
+    thePoint {
+      r.unmatched.map(_.id) shouldBe Seq("closed|2020")
+      r.mergedAway.map { case (f, winner) => f.id -> winner } shouldBe Seq("f00000000000abc" -> "dune|2021")
+      r.split.map { case (f, cs) => f.id -> cs } shouldBe Seq("it|" -> Seq(it2017, it1990))
+      r.fresh shouldBe Seq(it1990 -> Seq("it|"), unseen -> Nil)
+    }
   }
 
   it should "not depend on the order either side is given in" in {
     val expected = IdSeeding.review(films, clusters)
-    (1 to 20).foreach { seed =>
-      val random = new Random(seed)
-      IdSeeding.review(random.shuffle(films), random.shuffle(clusters)) shouldBe expected
+    thePoint {
+      (1 to 20).foreach { seed =>
+        val random = new Random(seed)
+        IdSeeding.review(random.shuffle(films), random.shuffle(clusters)) shouldBe expected
+      }
     }
   }
 
@@ -58,8 +65,10 @@ class IdSeedingSpec extends AnyFlatSpec with Matchers {
     // is larger, but the stored order stands — the map is append-only, so seeding never re-ranks.
     val stored = FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f00000000000abc"), 1))).toOption.get
     val r = IdSeeding.review(films, clusters, stored)
-    r.keeps(FilmId("f00000000000abc")) shouldBe (big ++ small)
-    r.mergedAway.map { case (f, winner) => f.id -> winner } shouldBe Seq("dune|2021" -> "f00000000000abc")
-    IdSeeding.review(films, clusters, FilmIdCounters.empty) shouldBe IdSeeding.review(films, clusters)
+    thePoint {
+      r.keeps(FilmId("f00000000000abc")) shouldBe (big ++ small)
+      r.mergedAway.map { case (f, winner) => f.id -> winner } shouldBe Seq("dune|2021" -> "f00000000000abc")
+      IdSeeding.review(films, clusters, FilmIdCounters.empty) shouldBe IdSeeding.review(films, clusters)
+    }
   }
 }

@@ -2,7 +2,7 @@ package services.identity
 
 import java.time.LocalDate
 
-import models.{Helios, KinoApollo, KinoMuza, KinoPalacowe, Kinoteka, Multikino}
+import models.{Cinema, Helios, KinoApollo, KinoMuza, KinoPalacowe, Kinoteka, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.titles.TitleNormalizer
@@ -10,6 +10,7 @@ import services.titles.TitleNormalizer
 import FilmTable.{F, listing}
 import services.identity.vocabulary.ScreeningDays
 import services.identity.measures.{Listing, Resolution}
+import tools.ThePoint.thePoint
 
 /**
  * Billings of one film-less event ([[NonFilmEvents.facts]]) are one web film whatever running time each venue
@@ -37,20 +38,26 @@ class FilmlessEventGroupingSpec extends AnyFlatSpec with Matchers {
       event.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
     }
 
+  /** The listings of one event's billings (venue -> title, minutes). */
+  private def billed(billings: (Cinema, (String, Int))*): Seq[Listing] =
+    billings.map { case (venue, (title, runtime)) => on(listing(venue, title, runtime = Some(runtime))) }
+
   "One esports final's billings" should "be one film-less film whatever minutes each venue books it for" in {
-    val event = Seq(KinoMuza -> ("League of Legends Worlds 26 | Finals in Cinema", 420), Helios -> ("League of Legends Worlds 26 | Finals in Cinema", 420),
+    val event = billed(KinoMuza -> ("League of Legends Worlds 26 | Finals in Cinema", 420), Helios -> ("League of Legends Worlds 26 | Finals in Cinema", 420),
       KinoPalacowe -> ("League Of Legends Worlds 26 - Finals In Cinema", 300), Kinoteka -> ("League Of Legends Worlds 26 - Finals In Cinema", 300))
-      .map { case (venue, (title, runtime)) => on(listing(venue, title, runtime = Some(runtime))) }
     val r = resolve(event)
-    assertOneFilmlessDecision(r, event)
+    thePoint {
+      assertOneFilmlessDecision(r, event)
+    }
   }
 
   "One panto's billings" should "be one film-less film, its article and minutes aside" in {
-    val event = Seq(KinoMuza -> ("CBeebies Panto 2026: Treasure Island", 60), Helios -> ("CBeebies Panto 2026: Treasure Island", 60),
+    val event = billed(KinoMuza -> ("CBeebies Panto 2026: Treasure Island", 60), Helios -> ("CBeebies Panto 2026: Treasure Island", 60),
       KinoPalacowe -> ("The CBeebies Panto 2026: Treasure Island", 75), Kinoteka -> ("The CBeebies Panto 2026: Treasure Island", 75))
-      .map { case (venue, (title, runtime)) => on(listing(venue, title, runtime = Some(runtime))) }
     val r = resolve(event)
-    assertOneFilmlessDecision(r, event)
+    thePoint {
+      assertOneFilmlessDecision(r, event)
+    }
   }
 
   /** One panto as three venues spell it, each its own way. */
@@ -64,10 +71,12 @@ class FilmlessEventGroupingSpec extends AnyFlatSpec with Matchers {
     val event = on(listing(KinoMuza, "CBeebies Panto 2026: Treasure Island", runtime = Some(60))) +: pantoSpeltOtherwise
     val sensory = on(listing(KinoApollo, "CBeebies Panto Treasure Island – Sensory Friendly Screening", runtime = Some(60)))
     val r = resolve(event :+ sensory)
-    withClue(rendered(r, event :+ sensory)) {
-      event.map(l => r.decisionOf(l.key)).distinct should have size 1
-      event.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
-      (r.decisionOf(sensory.key) eq r.decisionOf(event.head.key)) shouldBe false
+    thePoint {
+      withClue(rendered(r, event :+ sensory)) {
+        event.map(l => r.decisionOf(l.key)).distinct should have size 1
+        event.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
+        (r.decisionOf(sensory.key) eq r.decisionOf(event.head.key)) shouldBe false
+      }
     }
   }
 
@@ -80,9 +89,11 @@ class FilmlessEventGroupingSpec extends AnyFlatSpec with Matchers {
     val own   = F(1785679, "Cbeebies Panto: Treasure Island", 2026, "", 75, 0.4, original = Some("Cbeebies Panto: Treasure Island"))
     val event = pantoSpeltOtherwise
     val r = IdentityResolver.resolve(event, new FilmTable(films :+ own, normalizer), normalizer, ResolveInputs.Unpinned)
-    withClue(rendered(r, event)) {
-      event.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
-      event.map(l => r.decisionOf(l.key)).distinct should have size 1
+    thePoint {
+      withClue(rendered(r, event)) {
+        event.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
+        event.map(l => r.decisionOf(l.key)).distinct should have size 1
+      }
     }
   }
 
@@ -90,13 +101,17 @@ class FilmlessEventGroupingSpec extends AnyFlatSpec with Matchers {
     val now  = on(listing(KinoMuza, "League of Legends Worlds 26 | Finals in Cinema", runtime = Some(420)))
     val last = on(listing(Multikino, "League of Legends Worlds 2025 | Finals in Cinema", runtime = Some(300)))
     val r = resolve(Seq(now, last))
-    withClue(rendered(r, Seq(now, last)))((r.decisionOf(now.key) eq r.decisionOf(last.key)) shouldBe false)
+    thePoint {
+      withClue(rendered(r, Seq(now, last)))((r.decisionOf(now.key) eq r.decisionOf(last.key)) shouldBe false)
+    }
   }
 
   "Two gaming sessions of other lengths" should "stay two" in {
     val three = on(listing(KinoMuza, "Gaming im Kino - 3 Stunden", runtime = Some(180)))
     val four  = on(listing(KinoApollo, "Gaming im Kino - 4 Stunden", runtime = Some(240)))
     val r = resolve(Seq(three, four))
-    withClue(rendered(r, Seq(three, four)))((r.decisionOf(three.key) eq r.decisionOf(four.key)) shouldBe false)
+    thePoint {
+      withClue(rendered(r, Seq(three, four)))((r.decisionOf(three.key) eq r.decisionOf(four.key)) shouldBe false)
+    }
   }
 }

@@ -3,6 +3,7 @@ package services.identity
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.VersionedSources.{resource, unlexable}
+import tools.ThePoint.thePoint
 
 
 /** The venue slot code version (`VenueSlotMemo.codeVersion`) digests what BUILDS a venue slot (`IdentityRulesSources`,
@@ -15,30 +16,40 @@ class VenueSlotVersionSpec extends AnyFlatSpec with Matchers {
   private lazy val digested: Seq[String] = resource("/services/identity/venue-slot-sources.txt").linesIterator.toSeq
 
   "the venue slot version" should "digest the code that builds a slot" in {
-    digested should contain allOf ("identity/src/main/scala/services/identity/VenueSlots.scala", "common/src/main/scala/services/movies/CinemaSlotBuilder.scala",
-      "common/src/main/scala/services/movies/ScrapeListing.scala", "common/src/main/scala/models/MovieRecordMerge.scala",
-      "common/src/main/scala/models/ShowtimesDigest.scala", "common/src/main/scala/services/titles/TitleNormalizer.scala", "common/src/main/scala/models/SourceData.scala")
+    thePoint {
+      digested should contain allOf ("identity/src/main/scala/services/identity/VenueSlots.scala", "common/src/main/scala/services/movies/CinemaSlotBuilder.scala",
+        "common/src/main/scala/services/movies/ScrapeListing.scala", "common/src/main/scala/models/MovieRecordMerge.scala",
+        "common/src/main/scala/models/ShowtimesDigest.scala", "common/src/main/scala/services/titles/TitleNormalizer.scala", "common/src/main/scala/models/SourceData.scala")
+    }
   }
 
   it should "leave out the resolver, its learned data and the stores, which build no slot" in {
-    digested should contain noneOf ("identity/src/main/scala/services/identity/IncrementalResolver.scala", "identity/src/main/scala/services/identity/IdentityCalibration.scala",
-      "identity/src/main/scala/services/identity/measures/IdentityMeasures.scala", "identity/src/main/scala/services/identity/TitleDecorations.scala",
-      "common/src/main/scala/services/movies/MovieRepository.scala", "identity/src/main/resources/identity-decorations.json", "identity/src/main/resources/identity-weights.json")
+    thePoint {
+      digested should contain noneOf ("identity/src/main/scala/services/identity/IncrementalResolver.scala", "identity/src/main/scala/services/identity/IdentityCalibration.scala",
+        "identity/src/main/scala/services/identity/measures/IdentityMeasures.scala", "identity/src/main/scala/services/identity/TitleDecorations.scala",
+        "common/src/main/scala/services/movies/MovieRepository.scala", "identity/src/main/resources/identity-decorations.json", "identity/src/main/resources/identity-weights.json")
+    }
   }
 
   it should "lex every Scala source it digests, so a comment edit to none of them moves it" in {
-    unlexable(digested) shouldBe empty
+    thePoint {
+      unlexable(digested) shouldBe empty
+    }
   }
 
   it should "leave out the rest of the projection, which builds no slot" in {
     // The projection plan held the slot memo and the venue build until 2026-10-04: every change to the rest of it moved
     // the version, and the next boot rebuilt every slot (a US first tick 65 s and 3.1 GB, not ~25 s).
-    digested should contain noneOf ("identity/src/main/scala/services/identity/IdentityProjectionPlan.scala", "identity/src/main/scala/services/identity/LiveProjectionIndex.scala",
-      "identity/src/main/scala/services/identity/ProjectionScope.scala")
+    thePoint {
+      digested should contain noneOf ("identity/src/main/scala/services/identity/IdentityProjectionPlan.scala", "identity/src/main/scala/services/identity/LiveProjectionIndex.scala",
+        "identity/src/main/scala/services/identity/ProjectionScope.scala")
+    }
   }
 
   it should "be what the memo's environment is made under" in {
-    VenueSlotMemo.codeVersion should not be "unknown"
-    VenueSlotMemo.codeVersion shouldBe resource("/services/identity/venue-slot-version.txt")
+    thePoint {
+      VenueSlotMemo.codeVersion should not be "unknown"
+      VenueSlotMemo.codeVersion shouldBe resource("/services/identity/venue-slot-version.txt")
+    }
   }
 }

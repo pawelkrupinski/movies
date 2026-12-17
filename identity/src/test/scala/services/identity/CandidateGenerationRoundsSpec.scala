@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Film, Listing}
 import services.identity.vocabulary.{PinConstraints, TitleDecorations}
 import services.movies.SingleCountryNormalizer
+import tools.ThePoint.thePoint
 
 
 /** Stage A reads its answers in rounds, every one before anything decides (docs/design/resolver-answer-snapshot.md,
@@ -28,29 +29,33 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a whole resolve's generation" should "ask every question while it is built, and none while it is decided over" in {
-    (1L to 6L).foreach { seed =>
-      val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
-      val lookups = new NotedLookups(corpus.lookups)
-      val built   = generation(corpus.listings, lookups)
-      val asked   = lookups.asked.size
-      decide(built)
-      // A miss -- a read outside the rounds -- would ask here too.
-      withClue(s"seed $seed: ")(lookups.asked.drop(asked) shouldBe empty)
-      built.records.keySet shouldBe built.hitsById.keySet
+    thePoint {
+      (1L to 6L).foreach { seed =>
+        val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
+        val lookups = new NotedLookups(corpus.lookups)
+        val built   = generation(corpus.listings, lookups)
+        val asked   = lookups.asked.size
+        decide(built)
+        // A miss -- a read outside the rounds -- would ask here too.
+        withClue(s"seed $seed: ")(lookups.asked.drop(asked) shouldBe empty)
+        built.records.keySet shouldBe built.hitsById.keySet
+      }
     }
   }
 
   "a region's generation" should "read each of its hits' records once, the one its denials and its scores both read" in {
-    (1L to 6L).foreach { seed =>
-      val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
-      // A context that has heard of none of them: every hit is filed since it last heard.
-      val unheard = IdentityResolver.contextOf(Nil, corpus.lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
-      val lookups = new NotedLookups(corpus.lookups)
-      val built   = generation(corpus.listings, lookups, Some(unheard))
-      decide(built)
-      val records = lookups.asked.filter(_.startsWith("record ")).toSeq
-      withClue(s"seed $seed: ")(records.diff(records.distinct) shouldBe empty)
-      built.hitsById.keys.foreach(id => built.candidateOf(id).map(_.film) shouldBe built.recorded.get(id).map(_.film))
+    thePoint {
+      (1L to 6L).foreach { seed =>
+        val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
+        // A context that has heard of none of them: every hit is filed since it last heard.
+        val unheard = IdentityResolver.contextOf(Nil, corpus.lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
+        val lookups = new NotedLookups(corpus.lookups)
+        val built   = generation(corpus.listings, lookups, Some(unheard))
+        decide(built)
+        val records = lookups.asked.filter(_.startsWith("record ")).toSeq
+        withClue(s"seed $seed: ")(records.diff(records.distinct) shouldBe empty)
+        built.hitsById.keys.foreach(id => built.candidateOf(id).map(_.film) shouldBe built.recorded.get(id).map(_.film))
+      }
     }
   }
 

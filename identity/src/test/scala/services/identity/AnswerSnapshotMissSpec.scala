@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{PinConstraints, TitleDecorations}
 import services.movies.SingleCountryNormalizer
+import tools.ThePoint.thePoint
 
 /** Strict mode (docs/design/resolver-answer-snapshot.md, stage 3): stage A decides over the answers its rounds gathered
  *  and nothing else. A read of a question they did not gather -- here a venue page of a listing the resolve never
@@ -17,6 +18,8 @@ class AnswerSnapshotMissSpec extends AnyFlatSpec with Matchers {
     val corpus            = GeneratedIdentityCorpus.standard(1L, normalizer)
     val (walked, outside) = corpus.listings.sorted.distinctBy(_.key).splitAt(24)
     val stages = new ResolveStages(walked, corpus.lookups, normalizer, ResolveInputs(PinConstraints(Nil), calibration, TitleDecorations.None))
-    an[IllegalStateException] should be thrownBy stages.generation.pagePending(outside.head)
+    thePoint {
+      an[IllegalStateException] should be thrownBy stages.generation.pagePending(outside.head)
+    }
   }
 }

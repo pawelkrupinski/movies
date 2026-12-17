@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.TakeFlips
 import models.{ListingKey, TmdbId}
+import tools.ThePoint.thePoint
 
 /** THE SEEDED FLIP the convergence leg's flip check must catch (scripts.IdentityDrift, [[TakeFlips]]): "own match first,
  *  correction later", replayed step by step as the leg replays a corpus — a boot, a listing joining a take the evidence
@@ -17,9 +18,11 @@ class CorrectionFlipReplaySpec extends AnyFlatSpec with Matchers {
 
   "the leg's flip check" should "find no flip in a replay of a listing joining a corrected take" in {
     val replay = Replay()
-    replay.flips.flips.map(_.line) shouldBe empty
-    replay.flips.recorded shouldBe 7
-    replay.last shouldBe Map(first.key -> Some(Corrected), joined.key -> Some(Corrected))
+    thePoint {
+      replay.flips.flips.map(_.line) shouldBe empty
+      replay.flips.recorded shouldBe 7
+      replay.last shouldBe Map(first.key -> Some(Corrected), joined.key -> Some(Corrected))
+    }
   }
 }
 

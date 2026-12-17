@@ -12,6 +12,7 @@ import services.movies.SingleCountryNormalizer
 import tools.costs.{AllocationMeter, PerformanceBudget, PerformanceBudgets}
 
 import HeldFamilyAnswers.silent
+import tools.ThePoint.thePoint
 
 /** THE ALLOCATION GUARDS of the agreement decisions decided in rounds (docs/design/resolver-answer-snapshot.md, stage 4b).
  *  On 2026-12-03 a refactor made each TMDB search and record a round of its own, every round parsing every hit before it
@@ -137,13 +138,17 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
       scenario.right(scenario.prepare()()) shouldBe true
       val bytes = AllocationMeter.medianFrom()(scenario.prepare())(_())
       info(scenario.budget.render(bytes))
-      scenario.budget.check(bytes)
+      thePoint {
+        scenario.budget.check(bytes)
+      }
     }
 
     it should "fail its budget when the same work allocates twice as much" in {
       val doubled = AllocationMeter.medianFrom()((scenario.prepare(), scenario.prepare())) { case (one, other) => one(); other() }
       info(s"doubled: ${scenario.budget.render(doubled)}")
-      a[TestFailedException] should be thrownBy scenario.budget.check(doubled, report = PerformanceBudget.Report(spare))
+      thePoint {
+        a[TestFailedException] should be thrownBy scenario.budget.check(doubled, report = PerformanceBudget.Report(spare))
+      }
     }
   }
 
@@ -160,13 +165,17 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers with LalkaPos
     val first       = decide(s, groups)
     first.forall(_.basis == ResolverDecision.Basis.Corrected) shouldBe true
     asks = 0
-    decide(s, groups, version = 2L) shouldBe first
-    asks shouldBe 0   // no TMDB answer a standing correction read is read again: 4 while every apply compared them
+    thePoint {
+      decide(s, groups, version = 2L) shouldBe first
+      asks shouldBe 0   // no TMDB answer a standing correction read is read again: 4 while every apply compared them
+    }
   }
 
   "every scenario" should "name the key shapes it holds, each of one scenario at least" in {
-    scenarios.map(_.name).toSet shouldBe Covers.keySet
-    Covers.values.flatten.toSeq.distinct should not be empty
+    thePoint {
+      scenarios.map(_.name).toSet shouldBe Covers.keySet
+      Covers.values.flatten.toSeq.distinct should not be empty
+    }
   }
 }
 

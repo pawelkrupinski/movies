@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import models.ListingKey
 import settings.CommitSha
 import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
+import tools.ThePoint.thePoint
 
 /** A take change's line names why it moved — the rules, the runner-up, what blocked a listing no rule took — and a
  *  command that replays it; the tick's summary counts every take by kind and basis, and how many went unlogged. */
@@ -20,30 +21,34 @@ class TakeChangeLinesSpec extends AnyFlatSpec with Matchers {
     val decision = ResolverDecision(Seq(muza), None, 0.62, ResolverDecision.Basis.BelowThreshold, Seq("first why", "last why"))(trace)
     val line     = lines.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(238)), None), Some("Ojciec chrzestny"), None, Some(decision))
     val fields   = line.fields.toMap
-    fields("rules") shouldBe Some("refused:favoured-calibrated:below-the-cut")
-    fields("runner_up") shouldBe Some("238 31.0% rank 1 'The Godfather' (1972)")
-    fields("blocker") shouldBe Some("rule:below-the-cut")
-    fields("reason_first") shouldBe Some("first why")
-    fields("previous_basis") shouldBe None
-    fields("repro") shouldBe "scripts/identity-slice pl --key 'Kino Muza|Ojciec chrzestny '\\''72' --ref 0e41a4812"
-    line.message should startWith("identity take change: lost Kino Muza | Ojciec chrzestny '72: tmdb 238 (Ojciec chrzestny) -> none (f-12); " +
-      "reason BelowThreshold: last why: first why; explain: scripts/identity-slice pl")
+    thePoint {
+      fields("rules") shouldBe Some("refused:favoured-calibrated:below-the-cut")
+      fields("runner_up") shouldBe Some("238 31.0% rank 1 'The Godfather' (1972)")
+      fields("blocker") shouldBe Some("rule:below-the-cut")
+      fields("reason_first") shouldBe Some("first why")
+      fields("previous_basis") shouldBe None
+      fields("repro") shouldBe "scripts/identity-slice pl --key 'Kino Muza|Ojciec chrzestny '\\''72' --ref 0e41a4812"
+      line.message should startWith("identity take change: lost Kino Muza | Ojciec chrzestny '72: tmdb 238 (Ojciec chrzestny) -> none (f-12); " +
+        "reason BelowThreshold: last why: first why; explain: scripts/identity-slice pl")
+    }
   }
 
   "A listing left on no film" should "log one line naming both sides, the listing and the film it left, under the take lines' fields" in {
     val vetoed = ResolverDecision(Seq(muza), None, 1.0, ResolverDecision.Basis.Vetoed, Seq("vetoed by a learned runtime gap"))()
     val line   = lines.unplaced(TakeChange.Unplaced(muza, FilmId("f-12"), Some(TmdbId(238))), Some("Ojciec chrzestny"), Some(vetoed), None, Some("scrape"))
     val fields = line.fields.toMap
-    fields("event") shouldBe "unplaced"
-    fields("venue") shouldBe "Kino Muza"
-    fields("listing") shouldBe "Ojciec chrzestny '72"
-    fields("film_before") shouldBe "f-12"
-    fields("tmdb_before") shouldBe Some(238)
-    fields("title_before") shouldBe Some("Ojciec chrzestny")
-    fields("basis") shouldBe Some("Vetoed")
-    fields("trigger") shouldBe Some("scrape")
-    fields.contains("kind") shouldBe false   // `kind:*` keeps take changes only
-    line.message should startWith("identity listing unplaced: Kino Muza | Ojciec chrzestny '72: tmdb 238 (Ojciec chrzestny) (f-12) -> no film")
+    thePoint {
+      fields("event") shouldBe "unplaced"
+      fields("venue") shouldBe "Kino Muza"
+      fields("listing") shouldBe "Ojciec chrzestny '72"
+      fields("film_before") shouldBe "f-12"
+      fields("tmdb_before") shouldBe Some(238)
+      fields("title_before") shouldBe Some("Ojciec chrzestny")
+      fields("basis") shouldBe Some("Vetoed")
+      fields("trigger") shouldBe Some("scrape")
+      fields.contains("kind") shouldBe false   // `kind:*` keeps take changes only
+      line.message should startWith("identity listing unplaced: Kino Muza | Ojciec chrzestny '72: tmdb 238 (Ojciec chrzestny) (f-12) -> no film")
+    }
   }
 
   it should "name the stage and rule that decided it, the score and runner-up, the trigger and the title rules, as ids" in {
@@ -78,20 +83,24 @@ class TakeChangeLinesSpec extends AnyFlatSpec with Matchers {
     // a take no runner-up was weighed beside names none, and says nothing of one winning
     val bare = lines.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(240)), Some(TmdbId(238)),
       prior = Some(TakeChange.Prior(ResolverDecision.Basis.OwnMatch, 0.7, None))), None, None, Some(pinned)).fields.toMap
-    (bare("runner_up_tmdb"), bare("margin"), bare("runner_up_won")) shouldBe ((None, None, None))
+    thePoint {
+      (bare("runner_up_tmdb"), bare("margin"), bare("runner_up_won")) shouldBe ((None, None, None))
+    }
   }
 
   "A decision's rule id" should "name the stage after the model that took it, and the model's rule otherwise" in {
     def decided(basis: ResolverDecision.Basis, trace: DecisionTrace = DecisionTrace.Empty, agreed: Map[String, String] = Map.empty) =
       DecidedBy.of(ResolverDecision(Seq(muza), Some(TmdbId(1)), 0.5, basis, Nil, agreed = agreed)(trace), muza)
-    decided(ResolverDecision.Basis.Agreed, agreed = Map("wiki" -> "Q1", "imdb" -> "tt1")) shouldBe "agreed:imdb+wiki"
-    decided(ResolverDecision.Basis.PooledMatch, DecisionTrace(Some("unrivalled-calibrated"), None, Map.empty)) shouldBe "pooled:unrivalled-calibrated"
-    decided(ResolverDecision.Basis.Vetoed, DecisionTrace(None, Some(DecisionTrace.Veto("Learned(runtime.delta >= 11)", None)), Map.empty)) shouldBe
-      "veto:learned-runtime-delta-11"
-    decided(ResolverDecision.Basis.BelowThreshold, DecisionTrace(None, None, Map(muza -> DecisionTrace.Node(None, Nil, Nil,
-      blocker = Some("search:found-nothing"))))) shouldBe "search:found-nothing"
-    decided(ResolverDecision.Basis.Filled, DecisionTrace(None, None, Map.empty, stage = Some("fill:venues.current"))) shouldBe "fill:venues.current"
-    decided(ResolverDecision.Basis.Poster) shouldBe "poster:vote"
+    thePoint {
+      decided(ResolverDecision.Basis.Agreed, agreed = Map("wiki" -> "Q1", "imdb" -> "tt1")) shouldBe "agreed:imdb+wiki"
+      decided(ResolverDecision.Basis.PooledMatch, DecisionTrace(Some("unrivalled-calibrated"), None, Map.empty)) shouldBe "pooled:unrivalled-calibrated"
+      decided(ResolverDecision.Basis.Vetoed, DecisionTrace(None, Some(DecisionTrace.Veto("Learned(runtime.delta >= 11)", None)), Map.empty)) shouldBe
+        "veto:learned-runtime-delta-11"
+      decided(ResolverDecision.Basis.BelowThreshold, DecisionTrace(None, None, Map(muza -> DecisionTrace.Node(None, Nil, Nil,
+        blocker = Some("search:found-nothing"))))) shouldBe "search:found-nothing"
+      decided(ResolverDecision.Basis.Filled, DecisionTrace(None, None, Map.empty, stage = Some("fill:venues.current"))) shouldBe "fill:venues.current"
+      decided(ResolverDecision.Basis.Poster) shouldBe "poster:vote"
+    }
   }
 
   "A tick's summary" should "count every take by kind and basis, and say how many were not logged a line each" in {
@@ -99,9 +108,11 @@ class TakeChangeLinesSpec extends AnyFlatSpec with Matchers {
     val takes  = Seq(TakeChange(muza, Some(FilmId("f-1")), Some(TmdbId(1)), None), TakeChange(muza.copy(venue = "Helios"), Some(FilmId("f-1")), Some(TmdbId(1)), Some(TmdbId(2)), basisAfter = agreed),
       TakeChange(muza.copy(venue = "Rialto"), Some(FilmId("f-3")), None, Some(TmdbId(4)), basisAfter = agreed))
     val summary = lines.summary(takes, logged = 2)
-    summary.message shouldBe "identity take change: summary 3 take changes (changed 1, gained 1, lost 1); by basis Agreed 2, no decision 1; " +
-      "1 more not logged"
-    summary.fields.toMap shouldBe Map("take_changes" -> 3, "logged" -> 2, "by_basis" -> "Agreed 2, no decision 1", "lost" -> 1, "changed" -> 1,
-      "gained" -> 1)
+    thePoint {
+      summary.message shouldBe "identity take change: summary 3 take changes (changed 1, gained 1, lost 1); by basis Agreed 2, no decision 1; " +
+        "1 more not logged"
+      summary.fields.toMap shouldBe Map("take_changes" -> 3, "logged" -> 2, "by_basis" -> "Agreed 2, no decision 1", "lost" -> 1, "changed" -> 1,
+        "gained" -> 1)
+    }
   }
 }

@@ -8,6 +8,7 @@ import tools.IndependentCases
 
 import services.identity.vocabulary.TitleDecorations
 import services.identity.measures.Listing
+import tools.ThePoint.thePoint
 
 /**
  * The places the incremental model and a whole resolve could come apart by mechanism alone
@@ -41,7 +42,9 @@ class IncrementalWholeDivergenceSpec extends AnyFlatSpec with Matchers {
   }
 
   "the incremental model" should "hold and decide, of two listings under one key in a batch, the one a whole resolve keeps" in {
-    IndependentCases.flatMap(Seeds)(twinKeyDivergence) shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(Seeds)(twinKeyDivergence) shouldBe empty
+    }
   }
 
   /** The first event of a random sequence after which a model built with the production's learned title decorations
@@ -55,6 +58,8 @@ class IncrementalWholeDivergenceSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "equal a whole resolve after every event with the production's learned title decorations, not only with none" in {
-    IndependentCases.flatMap(Seeds)(decoratedDivergence) shouldBe empty
+    thePoint {
+      IndependentCases.flatMap(Seeds)(decoratedDivergence) shouldBe empty
+    }
   }
 }

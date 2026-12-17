@@ -12,6 +12,7 @@ import scala.util.{Failure, Try}
 
 import java.util.concurrent.{CyclicBarrier, Executors, TimeUnit}
 import java.util.concurrent.atomic.AtomicInteger
+import tools.ThePoint.thePoint
 
 /** A cut-over country's scrapes land through the intake one venue at a time per venue, never one at
  *  a time for the whole country — a US scrape walk is 4,462 venues of round-trips — and a scrape the
@@ -42,8 +43,10 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with Li
       .foreach(_.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS))
     finally { pool.shutdownNow(); () }
     landing.set(false)
-    target.listingOf(Multikino).map(_.movie.title) shouldBe Seq("Lalka")
-    target.listingOf(Helios).map(_.movie.title) shouldBe Seq("Diuna")
+    thePoint {
+      target.listingOf(Multikino).map(_.movie.title) shouldBe Seq("Lalka")
+      target.listingOf(Helios).map(_.movie.title) shouldBe Seq("Diuna")
+    }
   }
 
   "a scrape the intake keeps" should "read the venue's accepted listing once, and publish it" in {
@@ -56,7 +59,9 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with Li
     land(target, Multikino, listing(Multikino, "Lalka", "Diuna"))
     reads.get shouldBe 1
     import scala.jdk.CollectionConverters._
-    published.asScala.toSeq shouldBe Seq(Seq("Lalka", "Diuna"), Seq("Lalka", "Diuna"))
+    thePoint {
+      published.asScala.toSeq shouldBe Seq(Seq("Lalka", "Diuna"), Seq("Lalka", "Diuna"))
+    }
   }
 
   "a scrape landing while the venue's accepted listing cannot be read" should "leave that listing alone" in {
@@ -81,9 +86,11 @@ class IdentityListingIntakeLandingSpec extends AnyFlatSpec with Matchers with Li
     failing.set(true)
     land(target, Multikino, listing(Multikino, "Film 1", "Film 2"))
     failing.set(false)
-    withClue("an unread accepted listing is not an absent one — judged against the archive's copy instead, " +
-             "the shrunken scrape replaced it: ") {
-      target.listingOf(Multikino) should have size 30
+    thePoint {
+      withClue("an unread accepted listing is not an absent one — judged against the archive's copy instead, " +
+               "the shrunken scrape replaced it: ") {
+        target.listingOf(Multikino) should have size 30
+      }
     }
   }
 }

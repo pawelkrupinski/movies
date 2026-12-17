@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import models.{ListingKey, TmdbId}
 import services.identity.vocabulary.{CandidateQuery, Question, VoterFamily}
 import services.identity.measures.{DecisionTrace, ResolverDecision, TakeOutcome}
+import tools.ThePoint.thePoint
 
 /** A decision reads back from its stored family as it was decided — its fallback film and unanswered questions too: a
  *  restart's model projects the stored decisions, and a fallback lost on the way would drop every IMDb id it gave. */
@@ -20,22 +21,28 @@ class ResolverDecisionBsonSpec extends AnyFlatSpec with Matchers {
     val matched = ResolverDecision(Seq(snowLeopard), Some(TmdbId(996584)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
     ResolverDecisionBson.decode(ResolverDecisionBson.encode(matched)) shouldBe matched
     val filmweb = fallen.copy(fallback = Some(ResolverDecision.Fallback("filmweb", "10105049", 1.0, Some("Płazy. Pionierzy życia na lądzie"), Some(2023))))(DecisionTrace.Empty)
-    ResolverDecisionBson.decode(ResolverDecisionBson.encode(filmweb)) shouldBe filmweb
+    thePoint {
+      ResolverDecisionBson.decode(ResolverDecisionBson.encode(filmweb)) shouldBe filmweb
+    }
   }
 
   it should "read back with what it awaits, each kind of question: no film yet stays Pending across a restart" in {
     val awaits = Set[Question](Question.Candidate(CandidateQuery.Title("Snow Leopard")), Question.FilmRecord(TmdbId(-181874839)),
       Question.VenuePage(snowLeopard), Question.Family(VoterFamily.values.head, "title|Snow Leopard"))
     val waiting = ResolverDecision(Seq(snowLeopard), None, 0.5, ResolverDecision.Basis.BelowThreshold, Nil, awaits = awaits)()
-    waiting.outcome shouldBe TakeOutcome.Pending(awaits)
-    ResolverDecisionBson.decode(ResolverDecisionBson.encode(waiting)) shouldBe waiting
-    waiting.copy(awaits = Set.empty)(DecisionTrace.Empty).outcome shouldBe TakeOutcome.NoFilm(ResolverDecision.Basis.BelowThreshold)
+    thePoint {
+      waiting.outcome shouldBe TakeOutcome.Pending(awaits)
+      ResolverDecisionBson.decode(ResolverDecisionBson.encode(waiting)) shouldBe waiting
+      waiting.copy(awaits = Set.empty)(DecisionTrace.Empty).outcome shouldBe TakeOutcome.NoFilm(ResolverDecision.Basis.BelowThreshold)
+    }
   }
 
   it should "read back with each agreeing family's own id of its film" in {
     val agreed = ResolverDecision(Seq(snowLeopard), Some(TmdbId(996584)), 1.0, ResolverDecision.Basis.Agreed, Seq("imdb, metacritic, rt agree on 'Snow Leopard'"),
       agreed = Map("imdb" -> "tt13920372", "metacritic" -> "snow-leopard", "rt" -> "snow_leopard_2023"))()
-    ResolverDecisionBson.decode(ResolverDecisionBson.encode(agreed)) shouldBe agreed
+    thePoint {
+      ResolverDecisionBson.decode(ResolverDecisionBson.encode(agreed)) shouldBe agreed
+    }
   }
 
   it should "read back with its members whose own searches found a film titled as their marathon, and store none without" in {
@@ -43,8 +50,10 @@ class ResolverDecisionBsonSpec extends AnyFlatSpec with Matchers {
     val titled  = ResolverDecision(Seq(skidRow, snowLeopard), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil, filmTitled = Set(skidRow))()
     ResolverDecisionBson.decode(ResolverDecisionBson.encode(titled)) shouldBe titled
     val none = titled.copy(filmTitled = Set.empty)(DecisionTrace.Empty)
-    ResolverDecisionBson.encode(none).containsKey("filmTitled") shouldBe false
-    ResolverDecisionBson.decode(ResolverDecisionBson.encode(none)) shouldBe none
+    thePoint {
+      ResolverDecisionBson.encode(none).containsKey("filmTitled") shouldBe false
+      ResolverDecisionBson.decode(ResolverDecisionBson.encode(none)) shouldBe none
+    }
   }
 
   it should "read a whole-number confidence and fallback probability stored as an integer, as a copier like mongosh writes 1.0" in {
@@ -53,6 +62,8 @@ class ResolverDecisionBsonSpec extends AnyFlatSpec with Matchers {
     val stored = ResolverDecisionBson.encode(decided)
     stored.put("confidence", org.mongodb.scala.bson.BsonInt32(1))
     stored.getDocument("fallback").put("probability", org.mongodb.scala.bson.BsonInt32(1))
-    ResolverDecisionBson.decode(stored) shouldBe decided
+    thePoint {
+      ResolverDecisionBson.decode(stored) shouldBe decided
+    }
   }
 }
