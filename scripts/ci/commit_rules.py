@@ -71,7 +71,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # its modules beside it, under `python3 -I` too
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
-from allow_list_rules import REGISTRY, allow_lists, registered  # noqa: E402
+from allow_list_rules import REGISTRY, allow_lists, git_evidence, registered  # noqa: E402
 from commit_facts import Commit, Opts, Rule  # noqa: E402
 from drift_guard_rules import (drift_fix_carries_its_slice, gauges_before_behaviour,  # noqa: E402
                                harness_carries_self_test, red_fix_is_no_rule)
@@ -145,7 +145,8 @@ def main(argv: list[str]) -> int:
     if isinstance(command, str):
         print(command, file=sys.stderr)
         return 2
-    rule_set, ranges, opts = command
+    rule_set, ranges, read = command
+    opts = {**read, "lists": registered(read["registry"]), "evidence": git_evidence()}  # read once for the whole run
     try:
         refused = check(rule_set, ranges, opts)
     except subprocess.CalledProcessError as e:

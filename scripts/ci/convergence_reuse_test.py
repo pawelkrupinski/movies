@@ -19,6 +19,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import convergence_reuse as reuse  # noqa: E402
+from convergence_forge import LiveReads  # noqa: E402
 import tool_git  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../lib"))
 from harness.cli_harness import ScratchRepositoryCase, scratch_git  # noqa: E402
@@ -439,7 +440,7 @@ class KeyTest(ScratchRepositoryCase):
         docs = self.commit({"docs/x.md": "y", "worker/src/main/Ignored.scala": "j"}, "c")
         code = self.commit({"worker/src/main/A.scala": "b"}, "c")
         listing = self.commit({".github/convergence-paths.txt": paths + "docs/**\n"}, "c")
-        k = [reuse.key(c, cwd=self.repo) for c in (base, docs, code, listing)]
+        k = [reuse.key(c, LiveReads(self.repo)) for c in (base, docs, code, listing)]
         self.assertEqual(k[0], k[1])
         self.assertNotEqual(k[1], k[2])
         self.assertNotEqual(k[2], k[3])
@@ -448,7 +449,7 @@ class KeyTest(ScratchRepositoryCase):
         base = self.commit({".github/convergence-paths.txt": "scripts/**\n", "scripts/a.sh": "echo"}, "c")
         self.git("update-index", "--chmod=+x", "scripts/a.sh")
         self.git("commit", "-qm", "x")
-        self.assertNotEqual(reuse.key(base, cwd=self.repo), reuse.key("HEAD", cwd=self.repo))
+        self.assertNotEqual(reuse.key(base, LiveReads(self.repo)), reuse.key("HEAD", LiveReads(self.repo)))
 
     def test_patterns_read_as_matches_sh_reads_them(self):
         patterns = reuse.patterns_of("# c\n\n- 'web/**'\n\"build.sbt\"\n!web/x\n")

@@ -63,7 +63,7 @@ pyright	scripts/ci/identity_takes_diff.py	108
 pyright	scripts/ci/junit_failures.py	5
 pyright	scripts/ci/landing_check_for_tree.py	9
 pyright	scripts/ci/lint_per_file_check.py	39
-pyright	scripts/ci/lint_reads_trace.py	43
+pyright	scripts/ci/lint_reads_trace.py	22
 pyright	scripts/ci/python_floor_lint.py	29
 pyright	scripts/ci/ratchet_diff.py	8
 pyright	scripts/ci/reusable_workflow_inputs.py	30

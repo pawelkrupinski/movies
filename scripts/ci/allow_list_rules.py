@@ -10,11 +10,13 @@ import gzip
 import json
 import re
 import subprocess
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Optional, Protocol
 
 import ci_machine
 import tool_git
-from commit_facts import SLICES, Commit, Opts, at
+from commit_facts import SLICES, Commit, Opts
+from trailers import text_at
 
 REGISTRY = ".github/allow-lists.txt"
 DRIFT_LISTS = ("test/resources/fixtures/identity-flips-allow.tsv", "test/resources/fixtures/identity-drift-allow.tsv")
@@ -48,9 +50,49 @@ def registry_paths(text: str) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
 
 
-def check_paths(rev: str) -> set[str]:
+class Slices(Protocol):
+    """The drift slices committed at a revision's parent: `GitSlices` reads git, a unit test hands a table."""
+
+    def paths(self, rev: str) -> list[str]: ...
+
+    def document(self, rev: str, path: str) -> Optional[dict[str, Any]]: ...
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """What the rules read of history, handed in: the commit graph and the committed slices."""
+    repo: tool_git.GitRepo
+    slices: Slices
+
+
+class GitSlices:
+    """The slices of this checkout's git (the leaf: each method one read, a revision git cannot answer reads as none)."""
+
+    def paths(self, rev: str) -> list[str]:
+        try:
+            return tool_git.Git.here().text("ls-tree", "-r", "--name-only", f"{rev}^", "--", SLICES).split("\n")
+        except subprocess.CalledProcessError:
+            return []
+
+    def document(self, rev: str, path: str) -> Optional[dict[str, Any]]:
+        try:
+            return json.loads(gzip.decompress(subprocess.run(["git", "show", f"{rev}^:{path}"], check=True, capture_output=True).stdout))
+        except (subprocess.CalledProcessError, OSError, ValueError):
+            return None
+
+
+def git_evidence() -> Evidence:
+    return Evidence(tool_git.SubprocessGitRepo.here(), GitSlices())
+
+
+def before(ev: Evidence, rev: str, path: str) -> list[str]:
+    """The revisions before `rev` (newest first) that touched `path`; none for a root commit, which has no parent."""
+    return ev.repo.commits(f"{rev}^", [path]) if ev.repo.resolve(f"{rev}^") else []
+
+
+def check_paths(rev: str, ev: Evidence) -> set[str]:
     """What decides what the drift gate finds, at `rev`: the gate's paths (its lists and baseline aside) and the rows."""
-    listed = [line.strip() for line in at(rev, GATE_PATHS).splitlines() if line.strip() and not line.startswith("#")]
+    listed = [line.strip() for line in text_at(rev, GATE_PATHS, ev.repo).splitlines() if line.strip() and not line.startswith("#")]
     return {p for p in listed if not p.endswith("-allow.tsv") and p not in BASELINES} | set(WORKFLOW_ROWS)
 
 
@@ -82,16 +124,12 @@ def _first_three(cols: list[str]) -> tuple[str, str, str]:
 Listing = tuple[str, str, str]
 
 
-def listed_rows(rev: str) -> set[Listing]:
+def listed_rows(rev: str, ev: Evidence) -> set[Listing]:
     """Every row any earlier revision of the drift or flips list or the baseline held, read before `rev`."""
     out: set[Listing] = set()
     for path in DRIFT_LISTS + BASELINES:
-        try:
-            history = tool_git.Git.here().text("log", "--format=%H", f"{rev}^", "--", path).split()
-        except subprocess.CalledProcessError:
-            history = []
-        for old in history:
-            out |= {listing(r) for r in rows(at(old, path))}
+        for old in before(ev, rev, path):
+            out |= {listing(r) for r in rows(text_at(old, path, ev.repo))}
     return out
 
 
@@ -102,28 +140,22 @@ def slice_listing(doc: dict[str, Any], seed: str) -> Listing:
     return doc.get("country", ""), parts[1] if len(parts) > 1 else "", raw
 
 
-def slice_listings(rev: str) -> set[Listing]:
+def slice_listings(rev: str, ev: Evidence) -> set[Listing]:
     """Every listing a drift slice committed at `rev`'s parent holds."""
-    try:
-        slices = [p for p in tool_git.Git.here().text("ls-tree", "-r", "--name-only", f"{rev}^", "--", SLICES).split("\n") if p.endswith("/slice.json.gz")]
-    except subprocess.CalledProcessError:
-        slices = []
     out: set[Listing] = set()
-    for path in slices:
-        try:
-            doc = json.loads(gzip.decompress(subprocess.run(["git", "show", f"{rev}^:{path}"], check=True, capture_output=True).stdout))
-        except (subprocess.CalledProcessError, OSError, ValueError):
-            continue
-        out |= {slice_listing(doc, seed) for seed in doc.get("seeds", [])}
+    for path in (p for p in ev.slices.paths(rev) if p.endswith("/slice.json.gz")):
+        doc = ev.slices.document(rev, path)
+        if doc is not None:
+            out |= {slice_listing(doc, seed) for seed in doc.get("seeds", [])}
     return out
 
 
-def known(rev: str, slices_too: bool = True) -> set[Listing]:
+def known(rev: str, ev: Evidence, slices_too: bool = True) -> set[Listing]:
     """The listings known before `rev`: every row any earlier revision of the drift or flips list or the baseline held,
     and every listing a drift slice committed at `rev`'s parent holds -- `slices_too` False: the lists' and the
     baseline's alone (a tightened check's baseline birth: a slice holds a listing's past flip, and the tightened check
     sees a new one of it, baselined while the slice passes it, IdentityDriftSlicesSpec)."""
-    return listed_rows(rev) | slice_listings(rev) if slices_too else listed_rows(rev)
+    return listed_rows(rev, ev) | slice_listings(rev, ev) if slices_too else listed_rows(rev, ev)
 
 
 def is_known(row: Listing, before: set[Listing]) -> bool:
@@ -131,12 +163,9 @@ def is_known(row: Listing, before: set[Listing]) -> bool:
     return any(k[0] == cc and k[2] == title and (venue == "*" or k[1] == "*" or k[1] == venue) for k in before)
 
 
-def existed_before(sha: str, path: str) -> bool:
+def existed_before(sha: str, path: str, ev: Evidence) -> bool:
     """Whether any ancestor of `sha` held `path`: a baseline is created once, never made again."""
-    try:
-        return bool(tool_git.Git.here().text("log", "--format=%H", "-1", f"{sha}^", "--", path).strip())
-    except subprocess.CalledProcessError:
-        return False
+    return bool(before(ev, sha, path))
 
 
 def refusal(row: str, births: bool, fixes_red: bool, adds_check: bool, drift_list: bool, before: set[Listing]) -> str | None:
@@ -200,52 +229,53 @@ def struck_refusals(c: Commit, path: str, added: list[str]) -> list[str]:
             "(no override)" for r in added]
 
 
-def baseline_lands(c: Commit, path: str, added: list[str], before: set[str]) -> bool:
+def baseline_lands(c: Commit, path: str, added: list[str], held: set[str], ev: Evidence) -> bool:
     """Whether the baseline's change needs no judging: no row added, its creation, or an explorer's filing."""
-    born = not before and not at(c.parent, path) and not existed_before(c.sha, path)
+    born = not held and not text_at(c.parent, path, ev.repo) and not existed_before(c.sha, path, ev)
     return not added or born or (path == BACKLOG and explorer_filing(c, added))
 
 
-def tightened_birth(c: Commit) -> bool:
+def tightened_birth(c: Commit, ev: Evidence) -> bool:
     """A tightened check's birth: `New-Check:`, a change to what decides the gate, no `Fixes-Red:`."""
-    return c.has("New-Check") and bool(c.changed & check_paths(c.sha)) and not c.has("Fixes-Red")
+    return c.has("New-Check") and bool(c.changed & check_paths(c.sha, ev)) and not c.has("Fixes-Red")
 
 
-def baseline_refusals(c: Commit, path: str, added: list[str], before: set[str]) -> list[str]:
+def baseline_refusals(c: Commit, path: str, added: list[str], held: set[str], ev: Evidence) -> list[str]:
     """The known-flips baseline only shrinks: rows land at its creation, by an explorer's filing, by the owner's named
     decision, or at a tightened check's birth (listings no list or earlier baseline named)."""
-    if baseline_lands(c, path, added, before):
+    if baseline_lands(c, path, added, held, ev):
         return []
     if c.has("Owner-Approved"):
         return [f"{path}: {why}" for why in owner_approved(added, c.trailers["owner-approved"])]
-    if not tightened_birth(c):
+    if not tightened_birth(c, ev):
         return [f"{path}: {r!r}: the known-flips baseline only shrinks -- a new flip is fixed, never baselined; "
                 "only a tightened check's birth (`New-Check:`, a change to what decides the gate, no "
                 "`Fixes-Red:`) baselines what it finds (no override)" for r in added]
-    listed_before = known(c.sha, slices_too=False)
+    listed_before = known(c.sha, ev, slices_too=False)
     return [f"{path}: {r!r}: a known flip or divergence (an earlier revision of a list or the baseline named "
             "it) -- fixed, never baselined again" for r in added if is_known(listing(r), listed_before)]
 
 
-def drift_list_refusals(c: Commit, path: str, added: list[str]) -> list[str]:
+def drift_list_refusals(c: Commit, path: str, added: list[str], ev: Evidence) -> list[str]:
     """The rows added to an allow-list (a drift or flips list known-listing checked): refused unless a check's birth."""
     drift_list = path in DRIFT_LISTS
-    before_known: set[Listing] = known(c.sha) if added and drift_list and c.has("New-Check") else set()
-    adds_check = bool(c.changed & check_paths(c.sha))
+    before_known: set[Listing] = known(c.sha, ev) if added and drift_list and c.has("New-Check") else set()
+    adds_check = bool(c.changed & check_paths(c.sha, ev))
     return [f"{path}: {why}" for why in judge(added, c.has("New-Check"), c.has("Fixes-Red"), adds_check, drift_list,
                                               before_known)]
 
 
-def list_refusals(c: Commit, path: str) -> list[str]:
+def list_refusals(c: Commit, path: str, ev: Evidence) -> list[str]:
     """Why the rows `c` adds to the registered allow-list `path` are refused."""
-    before = set(rows(at(c.parent, path)))
-    added = [r for r in rows(at(c.sha, path)) if r not in before]
+    held = set(rows(text_at(c.parent, path, ev.repo)))
+    added = [r for r in rows(text_at(c.sha, path, ev.repo)) if r not in held]
     if path == STRUCK:
         return struck_refusals(c, path, added)
     if path in BASELINES:
-        return baseline_refusals(c, path, added, before)
-    return drift_list_refusals(c, path, added)
+        return baseline_refusals(c, path, added, held, ev)
+    return drift_list_refusals(c, path, added, ev)
 
 
 def allow_lists(c: Commit, opts: Opts) -> list[str]:
-    return [why for path in registered(opts["registry"]) if path in c.changed for why in list_refusals(c, path)]
+    """The registered lists' refusals; `opts` carries the registered paths (`lists`) and the history (`evidence`)."""
+    return [why for path in opts["lists"] if path in c.changed for why in list_refusals(c, path, opts["evidence"])]

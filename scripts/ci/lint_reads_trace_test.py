@@ -7,6 +7,7 @@ modules sharing a tree as `*`, five files read by name in one directory as it, a
 
 import importlib.util
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -94,7 +95,7 @@ class LintReadsTraceTest(ScratchRepositoryCase):
         self.assertIn("directory listed", T.blind((True, False)))
         self.assertIsNone(T.blind((True, True)))
         saved = T.atime_moves
-        T.atime_moves = lambda root=".": (True, False)
+        T.atime_moves = lambda root=".", host=None: (True, False)
         try:
             self.assertEqual(T.main(["worker:tools.ASpec"]), 2, "refused before any classpath or spec")
         finally:
@@ -174,6 +175,103 @@ class PureReadingsTest(unittest.TestCase):
     def test_observed_lists_every_read_then_the_specs_reading_nothing(self):
         self.assertEqual(T.observed_text({"s": ["a", "b"], "t": [], "u": ["c"]}), "s\ta\ns\tb\nu\tc\nt\t\n")
 
+
+class TableHost:
+    """lint_reads_trace.Host over tables: the tracked files, the directories, which paths a command reads, what runs print."""
+
+    def __init__(self, files=(), directories=(), reads=(), lines=None, returncode=0, stdout="", exported=None):
+        self.files = set(files)
+        self.directories = set(directories)
+        self.reads = set(reads)
+        self.lines = lines or {}
+        self.returncode = returncode
+        self.stdout = stdout
+        self.exported = exported
+        self.aged = []
+        self.written = {}
+        self.ran = []
+
+    def git_files(self):
+        return "\0".join(sorted(self.files | {"gone"})) + "\0"
+
+    def is_file(self, path):
+        return path in self.files
+
+    def is_directory(self, path):
+        return path in self.directories
+
+    def list_directory(self, directory):
+        return sorted({p[len(directory) + 1:].split("/")[0] for p in self.files | self.directories if p.startswith(directory + "/")})
+
+    def age(self, path):
+        self.aged.append(path)
+
+    def moved(self, path):
+        return path in self.reads
+
+    def run(self, command, cwd):
+        self.ran.append((command, cwd))
+        return subprocess.CompletedProcess(command, self.returncode, self.stdout, "")
+
+    def probe_atimes(self, root):
+        return (True, True)
+
+    def read_lines(self, path):
+        return self.lines[path]
+
+    def write_text(self, path, text):
+        self.written[path] = text
+
+    def sbt_export(self, modules):
+        return subprocess.CompletedProcess([], 0 if self.exported else 1, "\n".join(self.exported or []), "")
+
+
+class TraceDecisionsTest(unittest.TestCase):
+    def test_tracked_files_are_those_git_lists_that_exist_and_every_directory_above_them(self):
+        host = TableHost(files=["a/b/c.txt", "d.txt"])
+        self.assertEqual((["a/b/c.txt", "d.txt"], ["a", "a/b"]), T.tracked(host))
+
+    def test_a_resource_copy_stands_for_its_tracked_resource_where_sbt_made_it(self):
+        host = TableHost(files=["worker/target/scala-3/test-classes/f.txt", "worker/target/scala-3/classes/t.tsv"])
+        copies = T.resource_copies(["worker/src/test/resources/f.txt", "worker/src/main/resources/t.tsv",
+                                    "worker/src/it/resources/x.txt"], host)
+        self.assertEqual({"worker/target/scala-3/test-classes/f.txt": "worker/src/test/resources/f.txt",
+                          "worker/target/scala-3/classes/t.tsv": "worker/src/main/resources/t.tsv"}, copies)
+
+    def test_what_a_command_opened_is_what_moved_less_class_files_and_main_resources(self):
+        host = TableHost(reads={"a.txt", "w/target/scala-3/test-classes/f.txt", "A.class", "w/target/scala-3/classes/t.tsv"})
+        watched = ["a.txt", "b.txt", "A.class", "w/target/scala-3/test-classes/f.txt", "w/target/scala-3/classes/t.tsv"]
+        reads, run = T.observe(["cmd"], watched, {"w/target/scala-3/test-classes/f.txt": "w/src/test/resources/f.txt"}, "web", host)
+        self.assertEqual(["a.txt", "w/src/test/resources/f.txt"], reads)
+        self.assertEqual(watched, host.aged)
+        self.assertEqual([(["cmd"], "web")], host.ran)
+
+    def test_a_spec_is_traced_twice_and_keeps_what_both_runs_opened_a_directory_with_a_slash(self):
+        host = TableHost(reads={"a.txt", "d"}, directories={"d"}, stdout="Suites: completed 1")
+        reads, green_both = T._trace_spec("worker:x.ASpec", "cp", ["a.txt", "d", "b.txt"], {}, host)
+        self.assertEqual((["a.txt", "d/"], True), (reads, green_both))
+        self.assertEqual(2, len(host.ran))
+        self.assertFalse(T._trace_spec("worker:x.ASpec", "cp", ["a.txt"], {}, TableHost(returncode=1))[1])
+
+    def test_classpaths_come_from_the_given_file_and_one_export_for_the_rest(self):
+        host = TableHost(lines={"given.tsv": ["a\t/cp-a\n"]}, exported=["/cp-b:/x"])
+        self.assertEqual({"a": "/cp-a", "b": "/cp-b:/x"}, T.classpaths(["a", "b"], "given.tsv", host))
+        with self.assertRaises(SystemExit):
+            T.classpaths(["b"], None, TableHost())
+
+    def test_the_registry_specs_leave_out_the_rows_that_select_nothing(self):
+        host = TableHost(lines={T.REGISTRY: ["# c\n", "a:X\t@code\n", "b:Y\t-\n", "\n"]})
+        self.assertEqual(["a:X"], T.registry_specs(host))
+
+    def test_a_kept_trace_reads_back_with_its_silent_specs(self):
+        host = TableHost(lines={"t.tsv": ["s1\ta\n", "s1\tb/\n", "s2\t\n"]})
+        self.assertEqual({"s1": ["a", "b/"], "s2": []}, dict(T.read_observed("t.tsv", host)))
+
+    def test_a_blind_filesystem_is_refused_before_any_spec_runs(self):
+        class Blind(TableHost):
+            def probe_atimes(self, root):
+                return (True, False)
+        self.assertEqual(2, T.main(["worker:x.ASpec"], Blind()))
 
 if __name__ == "__main__":
     unittest.main()

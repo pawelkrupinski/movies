@@ -32,6 +32,7 @@ from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lint_reads_trace as trace  # noqa: E402
+from lint_reads_suggest import extension  # noqa: E402
 
 REGISTRY = trace.REGISTRY
 LONE_AT = 3  # files of one kind a spec reads at most for each to be emptied in turn
@@ -53,7 +54,7 @@ def pairs(files: Iterable[str], n: int) -> List[Tuple[str, str]]:
     """Up to n (A, B) pairs of files of one kind, A and B in different directories where it can: spread over the reads."""
     by_kind = {}
     for f in sorted(files):
-        by_kind.setdefault(trace.extension(f), []).append(f)
+        by_kind.setdefault(extension(f), []).append(f)
     groups = sorted((g for g in by_kind.values() if len(g) > 1), key=len, reverse=True)
     out = []
     for i in range(n if groups else 0):
@@ -126,7 +127,7 @@ def _by_name_trials(files: List[str], listed: Set[str]) -> List[Trial]:
     """BY NAME: each file it opens by name (outside what it lists), and each of a kind it reads few of, emptied alone."""
     by_kind: Dict[str, List[str]] = {}
     for f in files:
-        by_kind.setdefault(trace.extension(f), []).append(f)
+        by_kind.setdefault(extension(f), []).append(f)
     alone = sorted({p for p in files if os.path.dirname(p) not in listed}
                    | {p for g in by_kind.values() if len(g) <= LONE_AT for p in g})
     return [(f"{p} emptied", {p: b""}, {}) for p in alone[:BY_NAME_MAX]]

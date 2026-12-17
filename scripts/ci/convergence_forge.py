@@ -10,13 +10,14 @@ import os
 import re
 import subprocess
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, NamedTuple, Optional, Protocol, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(HERE, os.pardir, "lib"))
 import ci_machine  # noqa: E402
 import tool_git  # noqa: E402
+import tool_process  # noqa: E402
 from vcs import tool_github  # noqa: E402
 PATHS_FILE = ".github/convergence-paths.txt"
 WORKFLOW = ".github/workflows/identity-model-convergence.yml"
@@ -46,6 +47,84 @@ class Unproven(Exception):
     """A fact this run could not read: no reuse, said why."""
 
 
+class FactsDownload(NamedTuple):
+    """What `gh run download` of a run's facts artifact answered, and the facts file's text where it left one."""
+    reply: tool_process.Captured
+    text: Optional[str]
+
+
+class Reads(Protocol):
+    """What the reads ask of the checkout, the environment and `gh`: `LiveReads` answers from them, a unit test's from
+    a table. Every method one read; the decisions (what is Unproven, how far to page, which base) are this module's."""
+
+    def call(self, args: Sequence[str]) -> tool_process.Captured: ...
+
+    def repo_name(self) -> str: ...
+
+    def show(self, rev: str, path: str) -> str: ...
+
+    def ls_tree(self, rev: str) -> str: ...
+
+    def rev_parse(self, rev: str) -> Optional[str]: ...
+
+    def first_parents(self, sha: str, count: int) -> List[str]: ...
+
+    def facts_download(self, run_id: str) -> FactsDownload: ...
+
+    def pin(self, code: str) -> str: ...
+
+    def fills(self, code: str, corpus: str) -> List[str]: ...
+
+
+class LiveReads:
+    """The checkout at `root`, the environment and `gh` (the leaf: each method one read, no decision beyond "it could not be read")."""
+
+    def __init__(self, root: str) -> None:
+        self.root = root
+
+    def call(self, args: Sequence[str]) -> tool_process.Captured:
+        return tool_github.GitHub.here().call(args, GH_SECONDS, quiet=True)
+
+    def repo_name(self) -> str:
+        env = ci_machine.environment()
+        return env.get("GH_REPO") or env.get("GITHUB_REPOSITORY", "")
+
+    def show(self, rev: str, path: str) -> str:
+        return tool_git.Git.here(self.root).text("show", f"{rev}:{path}")
+
+    def ls_tree(self, rev: str) -> str:
+        return tool_git.Git.here(self.root).text("ls-tree", "-r", "--full-tree", rev)
+
+    def rev_parse(self, rev: str) -> Optional[str]:
+        try:
+            return tool_git.Git.here(self.root).text("rev-parse", "--verify", f"{rev}^{{commit}}").strip()
+        except subprocess.CalledProcessError:
+            return None
+
+    def first_parents(self, sha: str, count: int) -> List[str]:
+        return tool_git.Git.here(self.root).text("rev-list", "--first-parent", f"--max-count={count}", f"{sha}^").split()
+
+    def facts_download(self, run_id: str) -> FactsDownload:
+        with ci_machine.scratch() as tmp:
+            reply = self.call(["run", "download", str(run_id), "-n", FACTS_ARTIFACT, "-D", tmp])
+            return FactsDownload(reply, self.facts_text(os.path.join(tmp, FACTS_NAME)))
+
+    def facts_text(self, path: str) -> Optional[str]:
+        return ci_machine.read_text(path) if ci_machine.is_file(path) else None
+
+    def pin(self, code: str) -> str:
+        setup = os.path.join(ROOT, ".github/scripts/convergence-setup.sh")
+        return ci_machine.run(["bash", setup, "pinned", code], capture_output=True, check=True, timeout=GH_SECONDS).stdout.strip()
+
+    def fills(self, code: str, corpus: str) -> List[str]:
+        fill = os.path.join(ROOT, ".github/scripts/convergence-fill.sh")
+        return ci_machine.run(["bash", fill, "fills", code, corpus], capture_output=True, check=True,
+                              timeout=GH_SECONDS).stdout.split()
+
+
+LIVE: Reads = LiveReads(ROOT)  # what each read uses unless handed another
+
+
 # ── the key ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -70,12 +149,11 @@ def listed(path: str, patterns: List[str]) -> bool:
     return included and not any(under(path, p[1:]) for p in patterns if p.startswith("!"))
 
 
-def key(rev: str = "HEAD", cwd: Optional[str] = None) -> str:
+def key(rev: str = "HEAD", reads: Reads = LIVE) -> str:
     """sha256 over `<mode> <type> <object>\\t<path>` of every path the commit's own paths file lists, in path order: two
     commits share a key exactly when every such file is byte-identical (and the file itself is listed)."""
-    git = tool_git.Git.here(cwd or ROOT)
-    patterns = patterns_of(git.text("show", f"{rev}:{PATHS_FILE}"))
-    return tree_digest(rev, patterns, git.text("ls-tree", "-r", "--full-tree", rev))
+    patterns = patterns_of(reads.show(rev, PATHS_FILE))
+    return tree_digest(rev, patterns, reads.ls_tree(rev))
 
 
 def tree_digest(rev: str, patterns: List[str], listing: str) -> str:
@@ -90,26 +168,24 @@ def tree_digest(rev: str, patterns: List[str], listing: str) -> str:
     return digest.hexdigest()
 
 
-def same_tree(a: Optional[str], b: Optional[str]) -> bool:
+def same_tree(a: Optional[str], b: Optional[str], reads: Reads = LIVE) -> bool:
     if not a or not b:
         return False
-    try:
-        a = tool_git.Git.here(ROOT).text("rev-parse", "--verify", f"{a}^{{commit}}").strip()
-        b = tool_git.Git.here(ROOT).text("rev-parse", "--verify", f"{b}^{{commit}}").strip()
-    except subprocess.CalledProcessError:
+    first, second = reads.rev_parse(a), reads.rev_parse(b)
+    if first is None or second is None:
         return False
-    return a == b or key(a) == key(b)
+    return first == second or key(first, reads) == key(second, reads)
 
 
-def workflow_at(rev: str) -> str:
-    return tool_git.Git.here(ROOT).text("show", f"{rev}:{WORKFLOW}")
+def workflow_at(rev: str, reads: Reads = LIVE) -> str:
+    return reads.show(rev, WORKFLOW)
 
 
 # ── reading the forge ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 
-def gh(*args: str, parse: bool = True) -> Any:
-    res = tool_github.GitHub.here().call(args, GH_SECONDS, quiet=True)
+def gh(*args: str, parse: bool = True, reads: Reads = LIVE) -> Any:
+    res = reads.call(args)
     if res.code != 0:
         raise Unproven(f"gh {' '.join(args[:3])}: {res.stderr.strip()[:200] or 'exit ' + str(res.code)}")
     if not parse:
@@ -120,43 +196,39 @@ def gh(*args: str, parse: bool = True) -> Any:
         raise Unproven(f"gh {' '.join(args[:3])}: no JSON in its answer")
 
 
-def repo() -> str:
-    name = ci_machine.environment().get("GH_REPO") or ci_machine.environment().get("GITHUB_REPOSITORY")
+def repo(reads: Reads = LIVE) -> str:
+    name = reads.repo_name()
     if not name:
         raise Unproven("no GH_REPO")
     return name
 
 
-def run_json(run_id: str) -> Status:
-    return gh("api", f"repos/{repo()}/actions/runs/{run_id}")
+def run_json(run_id: str, reads: Reads = LIVE) -> Status:
+    return gh("api", f"repos/{repo(reads)}/actions/runs/{run_id}", reads=reads)
 
 
-def run_jobs(run_id: str) -> List[Status]:
-    answer: Dict[str, Any] = gh("api", f"repos/{repo()}/actions/runs/{run_id}/jobs?per_page=100") or {}
+def run_jobs(run_id: str, reads: Reads = LIVE) -> List[Status]:
+    answer: Dict[str, Any] = gh("api", f"repos/{repo(reads)}/actions/runs/{run_id}/jobs?per_page=100", reads=reads) or {}
     return answer.get("jobs") or []
 
 
-def run_facts(run_id: str) -> Optional[Dict[str, Any]]:
+def run_facts(run_id: str, reads: Reads = LIVE) -> Optional[Dict[str, Any]]:
     """The run's facts artifact, or None when it has none (a run from before them); a failed read is Unproven."""
-    with ci_machine.scratch() as tmp:
-        res = tool_github.GitHub.here().call(["run", "download", str(run_id), "-n", FACTS_ARTIFACT, "-D", tmp],
-                                             GH_SECONDS, quiet=True)
-        if res.code != 0:
-            if "no artifact" in (res.stderr + res.stdout).lower():
-                return None
-            raise Unproven(f"gh run download {run_id}: {res.stderr.strip()[:200]}")
-        path = os.path.join(tmp, FACTS_NAME)
-        if not ci_machine.is_file(path):
+    download = reads.facts_download(run_id)
+    res = download.reply
+    if res.code != 0:
+        if "no artifact" in (res.stderr + res.stdout).lower():
             return None
-        return json.loads(ci_machine.read_text(path))
+        raise Unproven(f"gh run download {run_id}: {res.stderr.strip()[:200]}")
+    return json.loads(download.text) if download.text is not None else None
 
 
-def statuses(sha: str, cache: StatusCache) -> List[Status]:
+def statuses(sha: str, cache: StatusCache, reads: Reads = LIVE) -> List[Status]:
     """Every status on `sha`, newest id first."""
     if sha not in cache:
         out: List[Status] = []
         for page in range(1, STATUS_PAGES + 1):
-            batch = gh("api", f"repos/{repo()}/commits/{sha}/statuses?limit=50&page={page}")
+            batch = gh("api", f"repos/{repo(reads)}/commits/{sha}/statuses?limit=50&page={page}", reads=reads)
             out += batch or []
             if not batch or len(batch) < 50:
                 break
@@ -176,21 +248,21 @@ def _run_marks(run: Status) -> Tuple[str, str]:
     return (f"/actions/runs/{run.get('id')}", f"/actions/runs/{run.get('run_number')}")
 
 
-def source_base(code: str, sha: str, run: Status, cache: StatusCache) -> Optional[str]:
+def source_base(code: str, sha: str, run: Status, cache: StatusCache, reads: Reads = LIVE) -> Optional[str]:
     """The base the source's takes check judged `sha` against: its `identity takes (<code>)` status of that run."""
     marks = _run_marks(run)
-    for s in statuses(sha, cache):
+    for s in statuses(sha, cache, reads):
         if s.get("context") == takes_context(code) and str(s.get("target_url", "")).endswith(marks):
             m = re.search(r"\bbase ([0-9a-f]{7,40}) vs head", s.get("description", ""))
             return m.group(1) if (m and state(s) == "success") else None
     return None
 
 
-def main_base(code: str, sha: str, cache: StatusCache) -> Optional[str]:
+def main_base(code: str, sha: str, cache: StatusCache, reads: Reads = LIVE) -> Optional[str]:
     """The base main's takes check would take for `sha`: the newest commit before it, first parents, whose newest
     `identity takes (<code>)` status passed (identity-takes-check.sh's pick_base)."""
-    for commit in tool_git.Git.here(ROOT).text("rev-list", "--first-parent", f"--max-count={BASE_WALK}", f"{sha}^").split():
-        for s in statuses(commit, cache):
+    for commit in reads.first_parents(sha, BASE_WALK):
+        for s in statuses(commit, cache, reads):
             if s.get("context") == takes_context(code):
                 if state(s) == "success":
                     return commit
@@ -198,15 +270,12 @@ def main_base(code: str, sha: str, cache: StatusCache) -> Optional[str]:
     return None
 
 
-def pair_of(code: str) -> str:
+def pair_of(code: str, reads: Reads = LIVE) -> str:
     """One country's pair: the pin's line, then the fills published over its tree, sorted."""
-    setup = os.path.join(ROOT, ".github/scripts/convergence-setup.sh")
-    fill = os.path.join(ROOT, ".github/scripts/convergence-fill.sh")
     try:
-        pin = ci_machine.run(["bash", setup, "pinned", code], capture_output=True, check=True, timeout=GH_SECONDS).stdout.strip()
+        pin = reads.pin(code)
         corpus = pin.split()[0] if pin else ""
-        fills = ci_machine.run(["bash", fill, "fills", code, corpus], capture_output=True, check=True,
-                               timeout=GH_SECONDS).stdout.split() if corpus else []
+        fills = reads.fills(code, corpus) if corpus else []
     except (OSError, subprocess.SubprocessError) as e:
         raise Unproven(f"could not read {code}'s pair: {e}")
     if not pin:
@@ -214,11 +283,11 @@ def pair_of(code: str) -> str:
     return " ".join([pin] + sorted(fills))
 
 
-def takes_child(run_id: str) -> Optional[str]:
+def takes_child(run_id: str, reads: Reads = LIVE) -> Optional[str]:
     """The Identity takes run convergence's run `run_id` dispatched (its title, TAKES_TITLE), or None when none is listed."""
     title = TAKES_TITLE.format(run_id)
     for page in range(1, STATUS_PAGES + 1):
-        answer: Dict[str, Any] = gh("api", f"repos/{repo()}/actions/workflows/{TAKES_WORKFLOW_FILE}/runs?per_page=100&page={page}") or {}
+        answer: Dict[str, Any] = gh("api", f"repos/{repo(reads)}/actions/workflows/{TAKES_WORKFLOW_FILE}/runs?per_page=100&page={page}", reads=reads) or {}
         runs: List[Status] = answer.get("workflow_runs") or []
         for run in runs:
             if run.get("display_title") == title:
@@ -228,16 +297,16 @@ def takes_child(run_id: str) -> Optional[str]:
     return None
 
 
-def copy_statuses(run: Status, sha: str) -> None:
+def copy_statuses(run: Status, sha: str, reads: Reads = LIVE) -> None:
     """The source's statuses of its run, onto `sha` when it is another commit: the next takes check's pick_base and the
     next reuse read them there."""
     cache: StatusCache = {}
     marks = _run_marks(run)
     latest: Dict[str, Status] = {}
-    for s in statuses(run["head_sha"], cache):
+    for s in statuses(run["head_sha"], cache, reads):
         if str(s.get("target_url", "")).endswith(marks) and s.get("context") not in latest:
             latest[s["context"]] = s
     for context, s in sorted(latest.items()):
-        gh("api", "-X", "POST", f"repos/{repo()}/statuses/{sha}", "-f", f"state={state(s)}", "-f", f"context={context}",
+        gh("api", "-X", "POST", f"repos/{repo(reads)}/statuses/{sha}", "-f", f"state={state(s)}", "-f", f"context={context}",
            "-f", f"description={('reused: ' + s.get('description', ''))[:140]}", "-f",
-           f"target_url={s.get('target_url', '')}", parse=False)
+           f"target_url={s.get('target_url', '')}", parse=False, reads=reads)

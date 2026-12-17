@@ -34,36 +34,124 @@ manifests in place (KINOWO_GITOPS_DEST=$PWD/infra/kubernetes infra/bin/fetch-git
 """
 import collections
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Protocol, Set, Tuple
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib")]
 from governor.tool_pool import governed_workers  # noqa: E402  (THE GOVERNED FAN-OUT: the hook runs under a governor ticket)
+from lint_reads_suggest import ancestors, suggest  # noqa: E402
 
 OLD_NS = 946684800 * 10**9  # 2000-01-01: before every mtime, so the next read moves the atime
 HOOK = "scripts/hooks/pre-push"
 REGISTRY = "scripts/hooks/lint-registry.tsv"
 JAVA_OPTIONS = ["-Djava.awt.headless=true", "-Duser.language=en", "-Duser.country=US", "-Xmx2g"]
-GENERALISE_AT = 3
-KIND_FAMILIES = {k: family for family in ((".yml", ".yaml"), (".scala", ".java"), (".js", ".mjs", ".ts"), (".sh", ".bash"))
-                 for k in family}
-COMPACT_AT = 5  # files a spec reads by name in one fixture directory: the directory read as `<dir>/*`
-FIXTURES = re.compile(r"(^|/)(fixtures|resources)/")  # recorded data, never code
-WHOLE_TREE_AT = 6  # top-level directories a spec walks whole for the same kinds of file: it reads those kinds anywhere
-RESOLVING = re.compile(r"[^/]+(/src)?")  # `<module>`, `<module>/src`: what a `*/src/*/scala` glob lists to resolve  # modules (or configs) sharing the rest of a listed directory: the segment read as `*`
 
 
-def tracked():
+class Host(Protocol):
+    """What the trace asks of the checkout, the filesystem and the processes it runs: `DiskHost` answers from them, a unit
+    test's from a table. Every method one effect, no decision beyond "it could not be read"."""
+
+    def git_files(self) -> str: ...
+
+    def is_file(self, path: str) -> bool: ...
+
+    def is_directory(self, path: str) -> bool: ...
+
+    def list_directory(self, directory: str) -> List[str]: ...
+
+    def age(self, path: str) -> None: ...
+
+    def moved(self, path: str) -> bool: ...
+
+    def run(self, command: List[str], cwd: Optional[str]) -> "subprocess.CompletedProcess[str]": ...
+
+    def probe_atimes(self, root: str) -> Tuple[bool, bool]: ...
+
+    def read_lines(self, path: str) -> List[str]: ...
+
+    def write_text(self, path: str, text: str) -> None: ...
+
+    def sbt_export(self, modules: List[str]) -> "subprocess.CompletedProcess[str]": ...
+
+
+class DiskHost:
+    def git_files(self) -> str:
+        return subprocess.run(["git", "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
+
+    def is_file(self, path: str) -> bool:
+        return os.path.isfile(path)
+
+    def is_directory(self, path: str) -> bool:
+        return os.path.isdir(path)
+
+    def list_directory(self, directory: str) -> List[str]:
+        return os.listdir(directory) if os.path.isdir(directory) else []
+
+    def age(self, path: str) -> None:
+        """`path`'s atime before every mtime (its mtime kept), so the next read moves it; an unreadable path is skipped."""
+        try:
+            os.utime(path, ns=(OLD_NS, os.stat(path).st_mtime_ns))
+        except OSError:
+            pass
+
+    def moved(self, path: str) -> bool:
+        """Whether path's atime left OLD_NS, where it was aged: a read since. Never "at or after the clock read before the
+        command": Linux stamps a file with its coarse clock, a tick behind time.time_ns(), so a read right after that
+        reading can carry an earlier atime (ci-runner's ext4, 2026-11-22: both reading cases saw no read). An unreadable
+        path was not read."""
+        try:
+            return os.stat(path).st_atime_ns > OLD_NS
+        except OSError:
+            return False
+
+    def run(self, command: List[str], cwd: Optional[str]) -> "subprocess.CompletedProcess[str]":
+        return subprocess.run(command, cwd=cwd, capture_output=True, text=True)
+
+    def probe_atimes(self, root: str) -> Tuple[bool, bool]:
+        """(a file read moves its atime, a directory listed moves its atime) on root's filesystem: a probe file and directory
+        made there, aged, read and listed by a child process, then removed. A filesystem mounted noatime (or a read-only or
+        bind mount that keeps atimes, CI's Linux container, 2026-11-21) moves neither, or only the file's."""
+        probe = tempfile.mkdtemp(prefix=".atime-probe-", dir=root)
+        try:
+            return self.probe_in(probe)
+        finally:
+            shutil.rmtree(probe, ignore_errors=True)
+
+    def probe_in(self, probe: str) -> Tuple[bool, bool]:
+        inner, entry = os.path.join(probe, "d"), os.path.join(probe, "f")
+        os.mkdir(inner)
+        self.write_text(os.path.join(inner, "x"), "x\n")
+        self.write_text(entry, "x\n")
+        self.age(inner)
+        self.age(entry)
+        subprocess.run(["sh", "-c", 'cat "$1" > /dev/null; ls "$2" > /dev/null', "_", entry, inner], check=True)
+        return self.moved(entry), self.moved(inner)
+
+    def read_lines(self, path: str) -> List[str]:
+        with open(path) as f:
+            return list(f)
+
+    def write_text(self, path: str, text: str) -> None:
+        with open(path, "w") as f:
+            f.write(text)
+
+    def sbt_export(self, modules: List[str]) -> "subprocess.CompletedProcess[str]":
+        return subprocess.run(["scripts/sbt-warm", *[f"export {m}/Test/fullClasspath" for m in modules]],
+                              capture_output=True, text=True)
+
+
+DISK: Host = DiskHost()  # what each function uses unless handed another
+
+
+def tracked(host: Host = DISK):
     """The tracked files on disk and every directory above one (a walk lists `worker/src/main/scala`, which holds only
     directories) -- but the root: ModuleSources' `*/src/*/scala` lists it to find the modules, and a row's
     `*/src/main/scala/*` already reads a new module's tree."""
-    out = subprocess.run(["git", "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
-    files = [p for p in out.split("\0") if p and os.path.isfile(p)]
+    files = [p for p in host.git_files().split("\0") if p and host.is_file(p)]
     return files, sorted({a for p in files for a in ancestors(p)})
 
 
@@ -77,27 +165,18 @@ def _resources_by_module(files: List[str]) -> Dict[str, List[Tuple[str, str, str
     return by_module
 
 
-def _entries(directory: str) -> List[str]:
-    return os.listdir(directory) if os.path.isdir(directory) else []
+def _scala_targets(module: str, host: Host) -> List[str]:
+    return [d for d in host.list_directory(os.path.join(module, "target")) if d.startswith("scala-")]
 
 
-def _file_flags(paths: Iterable[str]) -> Dict[str, bool]:
-    return {p: os.path.isfile(p) for p in paths}
-
-
-def _scala_targets(module: str) -> List[str]:
-    return [d for d in _entries(os.path.join(module, "target")) if d.startswith("scala-")]
-
-
-def resource_copies(files: List[str]) -> Dict[str, str]:
+def resource_copies(files: List[str], host: Host = DISK) -> Dict[str, str]:
     """{copy under target/: the tracked resource sbt copied there}: `<m>/src/<config>/resources/<rel>` is served from
     `<m>/target/scala-*/<classes>/<rel>` (main: classes, else <config>-classes)."""
     candidates = {os.path.join(module, "target", scala, "classes" if config == "main" else f"{config}-classes", rel): path
                   for module, rows in _resources_by_module(files).items()
-                  for scala in _scala_targets(module)
+                  for scala in _scala_targets(module, host)
                   for config, rel, path in rows}
-    present = _file_flags(candidates)
-    return {copy: path for copy, path in candidates.items() if present[copy]}
+    return {copy: path for copy, path in candidates.items() if host.is_file(copy)}
 
 
 def is_main_copy(path):
@@ -106,31 +185,9 @@ def is_main_copy(path):
     return len(parts) > 3 and parts[1] == "target" and parts[2].startswith("scala-") and parts[3] == "classes"
 
 
-def atime_moves(root="."):
-    """(a file read moves its atime, a directory listed moves its atime) on root's filesystem: a probe file and directory
-    made there, aged, read and listed by a child process, then removed. A filesystem mounted noatime (or a read-only or
-    bind mount that keeps atimes, CI's Linux container, 2026-11-21) moves neither, or only the file's."""
-    probe = tempfile.mkdtemp(prefix=".atime-probe-", dir=root)
-    try:
-        inner, entry = os.path.join(probe, "d"), os.path.join(probe, "f")
-        os.mkdir(inner)
-        with open(os.path.join(inner, "x"), "w") as f:
-            f.write("x\n")
-        with open(entry, "w") as f:
-            f.write("x\n")
-        for p in (inner, entry):
-            os.utime(p, ns=(OLD_NS, os.stat(p).st_mtime_ns))
-        subprocess.run(["sh", "-c", 'cat "$1" > /dev/null; ls "$2" > /dev/null', "_", entry, inner], check=True)
-        return tuple(moved(p) for p in (entry, inner))
-    finally:
-        shutil.rmtree(probe, ignore_errors=True)
-
-
-def moved(path: str) -> bool:
-    """Whether path's atime left OLD_NS, where it was aged: a read since. Never "at or after the clock read before the
-    command": Linux stamps a file with its coarse clock, a tick behind time.time_ns(), so a read right after that
-    reading can carry an earlier atime (ci-runner's ext4, 2026-11-22: both reading cases saw no read)."""
-    return os.stat(path).st_atime_ns > OLD_NS
+def atime_moves(root: str = ".", host: Host = DISK) -> Tuple[bool, bool]:
+    """(a file read moves its atime, a directory listed moves its atime) on root's filesystem (`Host.probe_atimes`)."""
+    return host.probe_atimes(root)
 
 
 def blind(moves):
@@ -144,22 +201,14 @@ def blind(moves):
     return None
 
 
-def observe(command, watched, copies, cwd=None):
+def observe(command: List[str], watched: List[str], copies: Dict[str, str], cwd: Optional[str] = None,
+            host: Host = DISK) -> Tuple[List[str], "subprocess.CompletedProcess[str]"]:
     """(what command opened of watched, its completed process): every watched path aged, the command run, the moved
     ones read back -- class files and main resources served through the classpath left out."""
     for p in watched:
-        try:
-            os.utime(p, ns=(OLD_NS, os.stat(p).st_mtime_ns))
-        except OSError:
-            pass
-    run = subprocess.run(command, cwd=cwd, capture_output=True, text=True)
-    seen = []
-    for p in watched:
-        try:
-            if moved(p):
-                seen.append(p)
-        except OSError:
-            pass
+        host.age(p)
+    run = host.run(command, cwd)
+    seen = [p for p in watched if host.moved(p)]
     return sorted({copies.get(p, p) for p in seen if not p.endswith(".class") and not is_main_copy(p)}), run
 
 
@@ -180,12 +229,9 @@ def classpath_lines(lines: List[str]) -> Dict[str, str]:
     return dict(line.rstrip("\n").split("\t", 1) for line in lines if "\t" in line)
 
 
-def _given_classpaths(path: Optional[str]) -> Dict[str, str]:
+def _given_classpaths(path: Optional[str], host: Host) -> Dict[str, str]:
     """The `<module>TAB<classpath>` lines of `--classpaths`."""
-    if not path:
-        return {}
-    with open(path) as f:
-        return classpath_lines(list(f))
+    return classpath_lines(host.read_lines(path)) if path else {}
 
 
 def exported_classpaths(missing: List[str], returncode: int, stdout: str) -> Optional[Dict[str, str]]:
@@ -194,25 +240,20 @@ def exported_classpaths(missing: List[str], returncode: int, stdout: str) -> Opt
     return dict(zip(missing, cps)) if returncode == 0 and len(cps) == len(missing) else None
 
 
-def _export(missing: List[str]) -> "subprocess.CompletedProcess[str]":
-    return subprocess.run(["scripts/sbt-warm", *[f"export {m}/Test/fullClasspath" for m in missing]],
-                          capture_output=True, text=True)
-
-
-def _exported_classpaths(missing: List[str]) -> Dict[str, str]:
+def _exported_classpaths(missing: List[str], host: Host) -> Dict[str, str]:
     """The Test classpaths of `missing` modules, from one sbt-warm export; exits where it could not."""
-    run = _export(missing)
+    run = host.sbt_export(missing)
     found = exported_classpaths(missing, run.returncode, run.stdout)
     if found is None:
         sys.exit(f"lint_reads_trace: could not export the classpaths of {' '.join(missing)}")
     return found
 
 
-def classpaths(modules: List[str], given: Optional[str]) -> Dict[str, str]:
-    found = _given_classpaths(given)
+def classpaths(modules: List[str], given: Optional[str], host: Host = DISK) -> Dict[str, str]:
+    found = _given_classpaths(given, host)
     missing = [m for m in modules if m not in found]
     if missing:
-        found.update(_exported_classpaths(missing))
+        found.update(_exported_classpaths(missing, host))
     return found
 
 
@@ -245,161 +286,23 @@ def rows_of(lines: List[str]) -> List[List[str]]:
     return [l.split("\t") for l in lines if l.strip() and not l.startswith("#")]
 
 
-def registry_rows() -> List[List[str]]:
+def registry_rows(host: Host = DISK) -> List[List[str]]:
     """The lint registry's rows, split into columns."""
-    with open(REGISTRY) as f:
-        return rows_of(f.read().splitlines())
+    return rows_of([line.rstrip("\n") for line in host.read_lines(REGISTRY)])
 
 
-def registry_specs():
-    return [r[0] for r in registry_rows() if len(r) > 1 and r[1].split() != ["-"]]
+def registry_specs(host: Host = DISK) -> List[str]:
+    return [r[0] for r in registry_rows(host) if len(r) > 1 and r[1].split() != ["-"]]
 
 
-def ancestors(path):
-    parts = path.split("/")
-    return ["/".join(parts[:i]) for i in range(1, len(parts))]
-
-
-def _as_regex(pattern: str) -> "re.Pattern[str]":
-    return re.compile(re.escape(pattern).replace(r"\*", "[^/]+") + "$")
-
-
-def _shared_by_segment(out: Set[str], position: int) -> Dict[Tuple[str, ...], Set[str]]:
-    """{the pattern with the segment at `position` as `*`: the segment values sharing the rest} of the `<m>/src/...` dirs."""
-    shared: Dict[Tuple[str, ...], Set[str]] = collections.defaultdict(set)
-    for d in out:
-        parts = d.split("/")
-        if len(parts) > 2 and parts[1] == "src":
-            shared[tuple(parts[:position]) + ("*",) + tuple(parts[position + 1:])].add(parts[position])
-    return shared
-
-
-def _generalise_at(out: Set[str], position: int, tree: Iterable[str]) -> Set[str]:
-    """`out` with the segment at `position` (0: the module, 2: the source config) read as `*` where GENERALISE_AT or more
-    share the rest; a config only when every config of the tree the pattern names was walked."""
-    def walked(d: str) -> bool:
-        return any(_as_regex(o).match(x) for o in out for x in [d, *ancestors(d)])
-    for key, values in _shared_by_segment(out, position).items():
-        matches = _as_regex("/".join(key))
-        if len(values) >= GENERALISE_AT and (position == 0 or all(walked(d) for d in tree if matches.match(d))):
-            out = {d for d in out if not matches.match(d)} | {"/".join(key)}
-    return out
-
-
-def generalised(directories: Iterable[str], tree: Iterable[str]) -> Set[str]:
-    """The walked directories with a module segment read as `*` once GENERALISE_AT or more modules share the rest
-    (`<m>/src/main/scala` -> `*/src/main/scala`: a walk declared over a few modules' trees reads a little wider, never
-    narrower -- but never `*/src`, every module's every tree), then a source config (`*/src/<config>/...`) read as `*`
-    when every config of the tree the pattern names was walked (a test-tree scan stays one: no production change
-    selects it)."""
-    tree = list(tree)
-    out = set(directories)
-    for position in (0, 2):
-        out = _generalise_at(out, position, tree)
-    return out
-
-
-def compacted(files):
-    """Files read by name, a FIXTURE directory holding COMPACT_AT or more of them read as `<dir>/*`, then one holding
-    GENERALISE_AT or more such as `<dir>/*` (a harness reading a venue's 117 recorded pages: its fixture tree, wider
-    and never narrower). Code is never compacted: a spec reading six scripts by name reads no seventh, and a row
-    widened to `scripts/*` would meet every other script change."""
-    out = {p for p in files if FIXTURES.search(p)}
-    return _compacted(out) | (set(files) - out)
-
-
-def _compact_level(out: Set[str], at: int) -> Set[str]:
-    """`out` with each directory holding `at` or more of its entries read as `<dir>/*`."""
-    by_parent: Dict[str, Set[str]] = collections.defaultdict(set)
-    for p in out:
-        if "/" in p.rstrip("/*").rstrip("/"):
-            by_parent[os.path.dirname(p[:-2] if p.endswith("/*") else p)].add(p)
-    for parent, members in by_parent.items():
-        if len(members) >= at and parent:
-            out = (out - members) | {parent + "/*"}
-    return out
-
-
-def _compacted(files: Iterable[str]) -> Set[str]:
-    out = _compact_level(_compact_level(set(files), COMPACT_AT), GENERALISE_AT)
-    return {p for p in out if not any(p != q and q.endswith("/*") and p.startswith(q[:-1]) for q in out)}
-
-
-def extension(path):
-    return os.path.splitext(path)[1]
-
-
-def _resolving(listed: Set[str]) -> Set[str]:
-    """The directories listed only to resolve `*/src/*/scala`: a module's `<m>/src` and, when listed, its `<m>`."""
-    resolving = {d for d in listed if re.fullmatch(r"[^/]+/src", d)}
-    return resolving | {d.split("/")[0] for d in resolving if d.split("/")[0] in listed}
-
-
-def _listed_roots(reads: List[str]) -> Set[str]:
-    """The topmost directories a spec listed, less the module directories and `<m>/src` it listed only to resolve
-    `*/src/*/scala` (SourceTrees) when it went deeper: what the walk read is, and a new module's tree is read by the `*`
-    its row's module segment generalises to."""
-    listed = {p.rstrip("/") for p in reads if p.endswith("/")}
-    resolving = _resolving(listed)
-    listed -= {d for d in resolving if any(q.startswith(d + "/") and q.rstrip("/") not in resolving for q in reads)}
-    return {d for d in listed if not any(a in listed for a in ancestors(d))}
-
-
-def _filters_by_kind(top: Set[str], read: Set[str], under: Dict[str, Set[str]], kinds: Set[str]) -> bool:
-    """Whether a walk of `top` reading `kinds` left some file unread and read exactly those kinds' files under each
-    directory it walked (a file filter seen), rather than every file or none by kind."""
-    if not kinds or "" in kinds or all(read >= under[d] for d in top):
-        return False
-    return all(read & under[d] == {f for f in under[d] if extension(f) in kinds} for d in top)
-
-
-def _kinds_read(top: Set[str], read: Set[str], under: Dict[str, Set[str]]) -> Set[str]:
-    """The extensions a walk of `top` kept, or {""} when it read whole (no file left unread: no filter seen) or not by
-    kind. A walk keeping some kinds of file reads, under every directory it walked, exactly those kinds' files there --
-    `<dir>/*.<ext>`, a new file of another kind no read of it. A kind read is its family: a walk keeping `.yml` keeps
-    `.yaml` (RepoFile.workflows), one keeping `.scala` may keep `.java`, though the tree holds none of the other today."""
-    kinds = {extension(p) for d in top for p in read & under[d]}
-    kinds = kinds if _filters_by_kind(top, read, under, kinds) else {""}
-    return {k for kind in kinds for k in KIND_FAMILIES.get(kind, (kind,))}
-
-
-def _globs(top: Set[str], kinds: Set[str], under: Dict[str, Set[str]]) -> List[str]:
-    """`<dir>/*<kind>` for each walked directory and kind: a whole-tree walk (NoEnvLocalReadersSpec: every file of 13
-    kinds, wherever it is) reads those kinds anywhere."""
-    whole = kinds != {""} and len({d for d in top if "/" not in d}) >= WHOLE_TREE_AT
-    dirs = {""} if whole else generalised(top, under)
-    return sorted({(d + "/" if d else "") + "*" + kind for d in dirs for kind in kinds})
-
-
-def _spec_reads(reads: List[str], under: Dict[str, Set[str]]) -> List[str]:
-    """The reads one spec's row wants (`suggest`)."""
-    top = _listed_roots(reads)
-    read = {p for p in reads if not p.endswith("/")}
-    by_name = compacted({p for p in read if not any(a in top for a in ancestors(p))})
-    return _globs(top, _kinds_read(top, read, under), under) + sorted(by_name) or ["@code"]
-
-
-def suggest(observed: Dict[str, List[str]], files: List[str]) -> Dict[str, List[str]]:
-    """{spec: the reads its row wants} from {spec: observed reads} (a listed directory with a trailing /) over the
-    tracked files. A listed directory is read as `<dir>/*` -- or as `<dir>/*.<ext>` for each extension the spec read
-    anywhere, when what it read under every walked directory is exactly the files of those extensions there and it left
-    some file unread (a walk keeping `.scala`; one reading every file it lists reads a new kind too)."""
-    under: Dict[str, Set[str]] = collections.defaultdict(set)
-    for f in files:
-        for a in ancestors(f):
-            under[a].add(f)
-    return {spec: _spec_reads(reads, under) for spec, reads in observed.items()}
-
-
-def read_observed(path):
-    observed = collections.defaultdict(list)
-    with open(path) as f:
-        for line in f:
-            spec, _, read = line.rstrip("\n").partition("\t")
-            if read:
-                observed[spec].append(read)
-            else:
-                observed.setdefault(spec, [])
+def read_observed(path: str, host: Host = DISK) -> Dict[str, List[str]]:
+    observed: Dict[str, List[str]] = collections.defaultdict(list)
+    for line in host.read_lines(path):
+        spec, _, read = line.rstrip("\n").partition("\t")
+        if read:
+            observed[spec].append(read)
+        else:
+            observed.setdefault(spec, [])
     return observed
 
 
@@ -418,18 +321,17 @@ def _options(args: List[str]) -> Tuple[Optional[str], Optional[str], List[str]]:
     return options.get("--classpaths"), options.get("--out"), rest
 
 
-def _trace_spec(spec: str, classpath: str, watched: List[str], copies: Dict[str, str]) -> Tuple[List[str], bool]:
+def _trace_spec(spec: str, classpath: str, watched: List[str], copies: Dict[str, str],
+                host: Host = DISK) -> Tuple[List[str], bool]:
     """(what both of two runs of `spec` opened, whether both ran green)."""
-    runs = [observe(spec_command(spec, classpath), watched, copies, SPEC_CWD.get(spec.split(":", 1)[0])) for _ in range(2)]
+    runs = [observe(spec_command(spec, classpath), watched, copies, SPEC_CWD.get(spec.split(":", 1)[0]), host)
+            for _ in range(2)]
     green_both = all(green(run) for _, run in runs)
     if not green_both:
         print(f"lint_reads_trace: {spec} did not run green; its reads are partial:\n{runs[0][1].stdout[-2000:]}",
               file=sys.stderr)
-    return marked_directories(_directory_flags(set(runs[0][0]) & set(runs[1][0]))), green_both
-
-
-def _directory_flags(paths: Iterable[str]) -> Dict[str, bool]:
-    return {p: os.path.isdir(p) for p in paths}
+    both = set(runs[0][0]) & set(runs[1][0])
+    return marked_directories({p: host.is_directory(p) for p in both}), green_both
 
 
 def marked_directories(is_directory: Dict[str, bool]) -> List[str]:
@@ -443,53 +345,48 @@ def observed_text(observed: Dict[str, List[str]]) -> str:
             + "".join(f"{spec}\t\n" for spec, reads in observed.items() if not reads))
 
 
-def _write_observed(path: str, observed: Dict[str, List[str]]) -> None:
-    with open(path, "w") as f:
-        f.write(observed_text(observed))
-
-
-def _trace_all(specs: List[str], cps: Dict[str, str]) -> Tuple[Dict[str, List[str]], List[str]]:
+def _trace_all(specs: List[str], cps: Dict[str, str], host: Host = DISK) -> Tuple[Dict[str, List[str]], List[str]]:
     """({spec: what it opened}, the specs that did not run green)."""
-    files, dirs = tracked()
-    copies = resource_copies(files)
+    files, dirs = tracked(host)
+    copies = resource_copies(files, host)
     watched = files + dirs + list(copies)
     observed: Dict[str, List[str]] = {}
     broken: List[str] = []
     for spec in specs:
-        observed[spec], green_both = _trace_spec(spec, cps[spec.split(":", 1)[0]], watched, copies)
+        observed[spec], green_both = _trace_spec(spec, cps[spec.split(":", 1)[0]], watched, copies, host)
         if not green_both:
             broken.append(spec)
         print(f"traced {spec}: {len(observed[spec])} reads", file=sys.stderr)
     return observed, broken
 
 
-def _suggest_command(path: str) -> int:
-    for spec, reads in sorted(suggest(read_observed(path), tracked()[0]).items()):
+def _suggest_command(path: str, host: Host = DISK) -> int:
+    for spec, reads in sorted(suggest(read_observed(path, host), tracked(host)[0]).items()):
         print(f"{spec}\t{' '.join(reads)}")
     return 0
 
 
-def _usable(specs: List[str]) -> int:
+def _usable(specs: List[str], host: Host = DISK) -> int:
     """0 when `specs` can be traced here; else 2, having said why."""
     if not specs or any(":" not in s for s in specs):
         print(__doc__, file=sys.stderr)
         return 2
-    why = blind(atime_moves())
+    why = blind(atime_moves(".", host))
     if why:
         print(f"lint_reads_trace: cannot trace here: {why}; run it on the laptop (APFS)", file=sys.stderr)
     return 2 if why else 0
 
 
-def main(args: List[str]) -> int:
+def main(args: List[str], host: Host = DISK) -> int:
     if args[:1] == ["--suggest"] and len(args) == 2:
-        return _suggest_command(args[1])
+        return _suggest_command(args[1], host)
     given, out_path, args = _options(args)
-    specs = registry_specs() if args == ["--all"] else args
-    if _usable(specs):
+    specs = registry_specs(host) if args == ["--all"] else args
+    if _usable(specs, host):
         return 2
-    observed, broken = _trace_all(specs, classpaths(sorted({s.split(":", 1)[0] for s in specs}), given))
+    observed, broken = _trace_all(specs, classpaths(sorted({s.split(":", 1)[0] for s in specs}), given, host), host)
     if out_path:
-        _write_observed(out_path, observed)
+        host.write_text(out_path, observed_text(observed))
     found = misses(observed)
     for line in found:
         print(line)
