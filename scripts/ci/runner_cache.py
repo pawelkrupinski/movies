@@ -31,7 +31,7 @@ import hashlib
 import os
 import sys
 from fnmatch import fnmatchcase
-from typing import Callable, List, Mapping, Optional, Protocol, Set, Tuple
+from typing import Callable, Iterable, List, Mapping, Optional, Protocol, Set, Tuple
 import ci_machine  # noqa: E402
 
 ENTRY_SUFFIX = ".tar.zst"
@@ -77,9 +77,10 @@ def mirror_dir(env: Mapping[str, str], mirror: Mirror) -> Optional[str]:
     return directory
 
 
-def parse_patterns(paths_text):
+def parse_patterns(paths_text: str) -> Tuple[List[str], List[str]]:
     """(include patterns, exclude patterns), absolute, from actions/cache's multi-line `path` input."""
-    includes, excludes = [], []
+    includes: List[str] = []
+    excludes: List[str] = []
     for raw in paths_text.splitlines():
         line = raw.strip()
         if not line:
@@ -94,7 +95,7 @@ def parse_patterns(paths_text):
     return includes, excludes
 
 
-def entry_path(directory, key, paths_text):
+def entry_path(directory: str, key: str, paths_text: str) -> str:
     """The entry's file: the key (readable) plus a digest of the key, the resolved patterns and the workspace, since an
     entry restores to absolute paths and actions/cache's own version also covers the path list."""
     includes, excludes = parse_patterns(paths_text)
@@ -103,7 +104,7 @@ def entry_path(directory, key, paths_text):
     return os.path.join(directory, f"{readable}-{digest}{ENTRY_SUFFIX}")
 
 
-def _excluded(path, excludes):
+def _excluded(path: str, excludes: Iterable[str]) -> bool:
     # actions/cache's globs: `*` never crosses a `/`; fnmatch's does, so compare component counts as well.
     depth = path.count("/")
     return any(pattern.count("/") == depth and fnmatchcase(path, pattern) for pattern in excludes)

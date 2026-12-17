@@ -31,6 +31,7 @@ import datetime
 import json
 import os
 import sys
+from typing import Any, Callable, Dict, Optional, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -38,28 +39,29 @@ import grafana_otlp  # noqa: E402
 
 SERVICE_NAME = "kinowo-ci"
 KINDS = ("lost", "gained", "changed")
+Report = Dict[str, Any]  # one country's live-drift-<cc>.json: country, drifted, unsettled, compared, recordedAt
 
 
-def reports(directory):
+def reports(directory: str) -> Dict[str, Report]:
     """Every country's report under `directory`, by country."""
-    found = {}
+    found: Dict[str, Report] = {}
     for path in ci_machine.glob(os.path.join(directory, "**", "live-drift-*.json"), recursive=True):
         report = json.loads(ci_machine.read_text(path, encoding="utf-8"))
         found[report["country"]] = report
     return found
 
 
-def recorded_seconds(report):
+def recorded_seconds(report: Report) -> float:
     return datetime.datetime.fromisoformat(report["recordedAt"].replace("Z", "+00:00")).timestamp()
 
 
-def otlp_payload(found, now_nanos):
+def otlp_payload(found: Dict[str, Report], now_nanos: int) -> Optional[Dict[str, Any]]:
     """The reports as OTLP/JSON gauges, every sample at `now_nanos`."""
     if not found:
         return None
     stamp = str(now_nanos)
 
-    def point(value, **labels):
+    def point(value: float, **labels: str) -> Dict[str, Any]:
         return grafana_otlp.point(stamp, value, labels)
 
     gauge = grafana_otlp.gauge
@@ -75,14 +77,14 @@ def otlp_payload(found, now_nanos):
     return grafana_otlp.document(SERVICE_NAME, metrics)
 
 
-def push(payload, url, token, opener=grafana_otlp.OPEN):
+def push(payload: object, url: Optional[str], token: Optional[str], opener: Callable[..., Any] = grafana_otlp.OPEN) -> Optional[str]:
     """POST the payload; None when pushed, else why not."""
     if not url or not token:
         return "GRAFANA_URL / GRAFANA_ANNOTATION_TOKEN unset"
     return grafana_otlp.post(payload, url, token, opener)
 
 
-def summary(found):
+def summary(found: Dict[str, Report]) -> str:
     return "\n".join(
         "%s: %d of %d compared listings drifted (%s), %d unsettled, recorded %s" % (
             cc, sum(found[cc]["drifted"].values()), found[cc]["compared"],
@@ -94,7 +96,7 @@ def summary(found):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv=None, now=None, opener=None):
+def main(argv: Optional[Sequence[str]] = None, now: Optional[float] = None, opener: Optional[Callable[..., Any]] = None) -> int:
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("directory")
     parser.add_argument("--push", action="store_true", help="push to Prometheus (GRAFANA_URL, GRAFANA_ANNOTATION_TOKEN)")

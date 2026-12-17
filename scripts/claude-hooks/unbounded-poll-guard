@@ -28,7 +28,7 @@ import os
 import re
 import shlex
 import sys
-from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from cli import hook_event  # noqa: E402
@@ -62,21 +62,23 @@ ADVICE = (
 
 
 class Finding(Exception):
-    def __init__(self, what, fix=None):
+    def __init__(self, what: str, fix: Optional[str] = None) -> None:
         super().__init__(what)
         self.what, self.fix = what, fix
 
 
-def seconds(value):
+def seconds(value: Optional[str]) -> Optional[float]:
     match = re.fullmatch(r"([0-9.]+)([smhd]?)", value or "")
     if not match:
         return None
     return float(match.group(1)) * {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}[match.group(2)]
 
 
-def heredocs(command):
+def heredocs(command: str) -> List[Tuple[str, str]]:
     """(the line that opens it, its body) for every heredoc, in order."""
-    found, pending, body = [], [], []
+    found: List[Tuple[str, str]] = []
+    pending: List[Tuple[str, str]] = []
+    body: List[str] = []
     for line in command.split("\n"):
         if pending:
             if line.strip() == pending[0][0]:
@@ -90,9 +92,10 @@ def heredocs(command):
     return found
 
 
-def positions(words):
+def positions(words: Sequence[str]) -> List[bool]:
     """For each word, whether it stands where the shell reads a command name."""
-    out, position, prefix = [], True, False
+    out: List[bool] = []
+    position, prefix = True, False
     for index, word in enumerate(words):
         if shell.is_punctuation(word):
             out.append(False)
@@ -116,7 +119,7 @@ def after_command_word(word: str, previous: str, prefix: bool) -> "Tuple[bool, b
     return False, False
 
 
-def loop_end(words, where, start):
+def loop_end(words: Sequence[str], where: Sequence[bool], start: int) -> int:
     """The index of the `done` closing the loop whose keyword is at `start` (len(words) when it never closes)."""
     depth = 0
     for index in range(start + 1, len(words)):
@@ -131,11 +134,11 @@ def loop_end(words, where, start):
     return len(words)
 
 
-def sleeps(words, where):
+def sleeps(words: Sequence[str], where: Sequence[bool]) -> bool:
     return any(where[i] and os.path.basename(w) == "sleep" for i, w in enumerate(words))
 
 
-def has_bound(words):
+def has_bound(words: Sequence[str]) -> bool:
     joined = " ".join(words)
     compares = any(w in NUMERIC_TESTS for w in words) or re.search(r"\( \(.*[<>]", joined)
     # a clock read AND compared (`[ $SECONDS -gt 3600 ]`): a loop that merely prints `$SECONDS` is not bounded by it
@@ -147,7 +150,7 @@ def has_bound(words):
     return bool(compares and counts)
 
 
-def fix_for(condition, region, keyword):
+def fix_for(condition: List[str], region: List[str], keyword: str) -> Optional[str]:
     """The scripts/wait-for command that replaces an `until <file check>; do sleep N; done`, or None."""
     if keyword != "until" or any(w in ("!", "&&", "||", "|", ";") for w in condition):
         return None
@@ -363,14 +366,14 @@ class Reader:
         return self.check_command(words, index, bounded, assigned, written, depth), False
 
 
-def backgrounds_itself(command):
+def backgrounds_itself(command: str) -> bool:
     try:
         return "&" in shell.command_words(command)
     except ValueError:
         return False
 
 
-def main():
+def main() -> int:
     try:
         event = hook_event.read_event()
         tool_input = event.get("tool_input", {})

@@ -30,7 +30,7 @@ import json
 import os
 import pathlib
 import sys
-from typing import List, Mapping, Optional, Tuple
+from typing import List, Mapping, Optional, Protocol, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nix_path  # noqa: E402  (beside this module)
@@ -44,7 +44,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # A configuration that describes no machine (an installer image, a builder-only variant) goes here
 # BY NAME, so that "this is not a machine" stays a different claim from "this machine's address
 # could not be evaluated".
-NOT_A_MACHINE: set = set()
+NOT_A_MACHINE: Set[str] = set()
 
 
 def nix_answer(code: int, stdout: str, stderr: str) -> Tuple[Optional[str], Optional[str]]:
@@ -62,14 +62,22 @@ def machine_names(listed: Optional[str], error: Optional[str]) -> Tuple[Optional
     return [n for n in json.loads(listed) if n not in NOT_A_MACHINE], None
 
 
+class Declared(Protocol):
+    """What `resolve` asks of a flake: the machines it declares and a machine's public address (each `(answer, error)`)."""
+
+    def hosts(self) -> Tuple[Optional[List[str]], Optional[str]]: ...
+
+    def address_of(self, name: str) -> Tuple[Optional[str], Optional[str]]: ...
+
+
 class Flake:
     """The real flake. Split out as an object so tests can drive the callers without evaluating it,
     which would make them slow and dependent on a working nix."""
 
-    def __init__(self, runner: Runner, env: Mapping[str, str], repo=REPO):
+    def __init__(self, runner: Runner, env: Mapping[str, str], repo: str = REPO) -> None:
         self.runner, self.env, self.repo = runner, env, repo
 
-    def _run(self, argv):
+    def _run(self, argv: List[str]) -> Tuple[Optional[str], Optional[str]]:
         try:
             nix_path.put_nix_on_path()
         except nix_path.NixNotFound as exc:
@@ -77,23 +85,23 @@ class Flake:
         result = self.runner.capture(Command(argv, self.env, cwd=self.repo))
         return nix_answer(result.code, result.stdout, result.stderr)
 
-    def hosts(self):
+    def hosts(self) -> Tuple[Optional[List[str]], Optional[str]]:
         """Every machine this flake declares. THE LIST IS NEVER WRITTEN DOWN -- a hand-kept roster
         is a thing that silently stops matching the fleet."""
         out, error = self._run(["nix", "eval", "--json", ".#nixosConfigurations",
                                 "--apply", "builtins.attrNames"])
         return machine_names(out, error)
 
-    def address_of(self, name):
+    def address_of(self, name: str) -> Tuple[Optional[str], Optional[str]]:
         return self._run(["nix", "eval", "--raw",
                           f".#nixosConfigurations.{name}.config.fleet.publicAddress"])
 
-    def private_address_of(self, name):
+    def private_address_of(self, name: str) -> Tuple[Optional[str], Optional[str]]:
         return self._run(["nix", "eval", "--raw",
                           f".#nixosConfigurations.{name}.config.fleet.privateAddress"])
 
 
-def resolve(name, flake):
+def resolve(name: str, flake: "Declared") -> Tuple[Optional[str], Optional[str]]:
     """The public address of `name`, or an error that says what to do about it.
 
     AN UNKNOWN NAME IS ANSWERED WITH THE NAMES THAT EXIST rather than attempted. Plain `ssh
@@ -106,7 +114,7 @@ def resolve(name, flake):
     lives here.
     """
     known, error = flake.hosts()
-    if error:
+    if error or known is None:
         return None, error
     if name not in known:
         return None, f"no host named {name!r} in this flake. It declares: {', '.join(sorted(known))}"

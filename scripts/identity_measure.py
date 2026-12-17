@@ -53,7 +53,7 @@ import argparse
 import json
 import os
 import sys
-from typing import Any, Dict, List, Optional, Sequence, Tuple, TypedDict
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, TypedDict
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), part) for part in (".", "ci", "lib")]  # "." : run isolated (-I)
 import identity_takes_diff as takes  # noqa: E402
@@ -99,9 +99,9 @@ def bucket_of(move: Move, before: Optional[str], after: Optional[str]) -> str:
     return _wrong_bucket(move, before, after) or ("accepted" if move.get("acceptedLoss") else _judged_bucket(move, before, after))
 
 
-def states_of(rows, cc):
+def states_of(rows: Sequence[Row], cc: str) -> Dict[Tuple[str, str, str], str]:
     """{(venue, rawTitle, film): state} of the wrong rows -- known-wrong, or an undecided suspect -- for `cc`."""
-    out = {}
+    out: Dict[Tuple[str, str, str], str] = {}
     for r in rows:
         if r.country == cc and (r.verdict == "wrong" or r.verdict == "undecided"):
             out[(r.venue, normalise(r.rawTitle), r.film)] = "undecided" if r.verdict == "undecided" else r.state
@@ -133,7 +133,7 @@ UNMEASURED = "not measured (outside the footprint)"
 class Country(TypedDict):
     verdict: List[str]
     base: Optional[str]
-    stages: Dict[str, Dict[str, list]]
+    stages: Dict[str, Dict[str, List[Move]]]
     missing: Optional[str]
     unmeasured: bool
     transient: Optional[Dict[str, Any]]
@@ -191,14 +191,14 @@ def _read_transient(files: Files, root: str, cc: str) -> Optional[Dict[str, Any]
     return {"lines": transient.render(judged), **transient.figures(judged), "judged": True}
 
 
-def read_country(files: Files, directory, cc, rows, conclusions=None) -> Country:
+def read_country(files: Files, directory: str, cc: str, rows: List[Row], conclusions: Optional[Dict[str, str]] = None) -> Country:
     """{"verdict": [lines], "base": sha, "stages": {stage: buckets}, "missing": reason or None, "unmeasured": bool} of one
     country's artifact. `conclusions`, the run's takes rows ({cc: conclusion}), tells a row that never ran from one that
     failed before uploading."""
     root = files.path(directory, f"identity-takes-{cc}")
     if not files.is_dir(root):
         return _absent_country(cc, conclusions)
-    def text(name):
+    def text(name: str) -> str:
         return files.read_text_or(files.path(root, name), "")
     verdict = [l for l in text("verdict.txt").splitlines() if l.strip()]
     unchanged = any("nothing can have moved" in l or "no take can have moved" in l for l in verdict)
@@ -218,9 +218,9 @@ def _country_reasons(cc: str, c: Country) -> List[str]:
                       for b in BLOCKING if buckets[b]]
 
 
-def landable(countries):
+def landable(countries: Mapping[str, Country]) -> Tuple[bool, List[str]]:
     """(landable?, [reason]) over every country's stages."""
-    reasons = []
+    reasons: List[str] = []
     if countries and all(c["unmeasured"] for c in countries.values()):
         reasons.append(f"no country was measured (no takes row of {', '.join(countries)} ran)")
     for cc, c in countries.items():
@@ -228,17 +228,17 @@ def landable(countries):
     return not reasons, reasons
 
 
-def counts(buckets):
+def counts(buckets: Buckets) -> Dict[str, int]:
     moves = [m for ms in buckets.values() for m in ms]
     return {k: sum(1 for m in moves if m["kind"] == k) for k in ("lost", "changed", "gained")}
 
 
-def moved(countries):
+def moved(countries: Mapping[str, Country]) -> List[str]:
     """The countries any of whose takes moved, in either stage: what a cross-country change is judged by."""
     return [cc for cc, c in countries.items() if any(sum(counts(b).values()) for b in c["stages"].values())]
 
 
-def move_line(m):
+def move_line(m: Move) -> str:
     target = f" [target {m['target']}]" if "target" in m else ""
     return f"{m['venue']} | {m['rawTitle']}: {m['before']} -> {m['after']}{target}"
 
@@ -294,7 +294,7 @@ def _transient_lines(countries: Dict[str, Country]) -> List[str]:
     return ["\nTHE TRANSIENT (the cold start's in-between values, scripts/identity_what_if_transient.py):"] + lines if lines else []
 
 
-def render(countries, rows, examples=3):
+def render(countries: Dict[str, Country], rows: Mapping[str, str], examples: int = 3) -> str:
     head = ["cc", "stage", "lost", "chgd", "gain"] + [SHORT[b] for b in BUCKETS] + ["takes row"]
     table = [head]
     for cc, c in countries.items():
@@ -346,7 +346,7 @@ def _write_outputs(files: Files, a: argparse.Namespace, countries: Dict[str, Any
                                                       for cc, c in countries.items() if c["transient"]}, ensure_ascii=False) + "\n")
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]] = None) -> int:
     a = _arguments(argv)
     try:
         files = Files.here()

@@ -15,7 +15,7 @@ import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import partial
-from typing import Callable, Mapping
+from typing import Any, Callable, Mapping
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -86,7 +86,7 @@ def duration(text: str) -> float:
     return int(m.group(1)) * {"s": 1, "": 60, "m": 60, "h": 3600}[m.group(2)]
 
 
-def prometheus_query(env: Mapping[str, str], promql: str) -> list[dict]:
+def prometheus_query(env: Mapping[str, str], promql: str) -> list[dict[str, Any]]:
     """One instant query, through DEPLOY_WATCH_QUERY (a command given the query, printing Prometheus' JSON) or by
     default `ssh monitoring-1 curl` against the fleet's Prometheus (reachable only from the monitoring host)."""
     override = env.get("DEPLOY_WATCH_QUERY")
@@ -106,7 +106,7 @@ def prometheus_query(env: Mapping[str, str], promql: str) -> list[dict]:
     return answer["data"]["result"]
 
 
-def rollout(result: list[dict], tag: str, countries: list[str]) -> dict[str, tuple[int, int]]:
+def rollout(result: list[dict[str, Any]], tag: str, countries: list[str]) -> dict[str, tuple[int, int]]:
     """Per country: (pods on the tag, pods)."""
     state = {cc: (0, 0) for cc in countries}
     for s in result:
@@ -117,8 +117,8 @@ def rollout(result: list[dict], tag: str, countries: list[str]) -> dict[str, tup
     return state
 
 
-def judge(check: Check, result: list[dict], countries: list[str],
-          reported: frozenset = frozenset()) -> tuple[bool, str, set[str]]:
+def judge(check: Check, result: list[dict[str, Any]], countries: list[str],
+          reported: frozenset[str] = frozenset()) -> tuple[bool, str, set[str]]:
     """This reading's verdict, its readings, and the countries NOT REPORTED YET, which judges nothing in this reading: a
     series reading NaN (the worker seeds its gauges NaN at boot until their first report -- the held gauges at the model's
     first batch, ~2 min after a pod starts), or, for a country with no value yet (not in `reported`), no series at all
@@ -150,7 +150,7 @@ def stamp(clock: Callable[[], float]) -> str:
     return datetime.fromtimestamp(clock(), timezone.utc).strftime("%H:%M:%SZ")
 
 
-Query = Callable[[str], list]
+Query = Callable[[str], list[dict[str, Any]]]
 Sleep = Callable[[float], object]
 
 

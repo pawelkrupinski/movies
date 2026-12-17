@@ -27,14 +27,19 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import Iterator
+from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
 from report_fields import cell  # noqa: E402
 
 
-def specs_of(directory, cc):
+Key = Tuple[str, str, str, str]  # (spec, kind, venue, listing)
+Findings = Dict[Key, List[str]]  # what each finding says, per key
+Classified = Dict[str, List[Tuple[Key, str]]]  # new / standing / cured, as (key, what)
+
+
+def specs_of(directory: str, cc: str) -> Dict[str, str]:
     """{spec: path} of every corpus-shape file `directory` holds for `cc`'s recorded corpus -- each spec writes its own,
     findings or none, so a spec absent from it did not run there."""
     prefix = f"corpus-shape-recorded-{cc}-"
@@ -52,24 +57,25 @@ def _spec_findings(spec: str, lines: list[str]) -> Iterator[tuple[tuple[str, str
             yield (spec, cols[0], cols[1], cols[2]), (cols[3] if len(cols) > 3 else "")
 
 
-def findings_of(directory, cc):
+def findings_of(directory: str, cc: str) -> Optional[Findings]:
     """{(spec, kind, venue, listing): [what, ...]} of every corpus-shape file `directory` holds for `cc`'s recorded corpus;
     None when it holds none."""
     specs = specs_of(directory, cc)
     if not specs:
         return None
-    out = {}
+    out: Findings = {}
     for spec, path in sorted(specs.items()):
         for key, what in _spec_findings(spec, _lines_of(path)):
             out.setdefault(key, []).append(what)
     return out
 
 
-def _matched(base, head):
+def _matched(base: Sequence[str], head: Sequence[str]) -> Tuple[List[str], List[str], List[str]]:
     """(standing, new, cured) whats of one key's findings at base and head: the same texts paired first, then the rest in
     order (a finding whose text moved still stands); what is left over at the head is new, at the base cured."""
     left = list(base)
-    same, rest = [], []
+    same: List[str] = []
+    rest: List[str] = []
     for what in head:
         (same if what in left else rest).append(what)
         if what in left:
@@ -78,9 +84,9 @@ def _matched(base, head):
     return same + rest[:paired], rest[paired:], left[paired:]
 
 
-def classify(base, head):
+def classify(base: Mapping[Key, List[str]], head: Mapping[Key, List[str]]) -> Classified:
     """{"new", "standing", "cured"}: (key, what) pairs, sorted."""
-    out = {"new": [], "standing": [], "cured": []}
+    out: Classified = {"new": [], "standing": [], "cured": []}
     for k in base.keys() | head.keys():
         standing, new, cured = _matched(base.get(k, []), head.get(k, []))
         out["standing"] += [(k, w) for w in standing]
@@ -89,7 +95,7 @@ def classify(base, head):
     return {kind: sorted(pairs) for kind, pairs in out.items()}
 
 
-def render(cc, found, base_name, head_name):
+def render(cc: str, found: Classified, base_name: str, head_name: str) -> Tuple[str, str]:
     new, standing, cured = found["new"], found["standing"], found["cured"]
     line = (f"corpus shape ({cc}): base {base_name} vs head {head_name} on one recording -- {len(new)} new (the code's: "
             f"fail), {len(standing)} standing (reported, never failed), {len(cured)} cured")
@@ -109,7 +115,7 @@ def render(cc, found, base_name, head_name):
     return "\n".join(text), "\n".join(md) + "\n"
 
 
-def main(argv=None):
+def main(argv: Optional[Sequence[str]] = None) -> int:
     p = argparse.ArgumentParser()
     p.add_argument("cc")
     p.add_argument("base")

@@ -24,7 +24,7 @@ import argparse
 import csv
 import os
 import sys
-from typing import Dict, Iterable, Mapping, Tuple
+from typing import Any, Callable, Dict, IO, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -33,6 +33,7 @@ import grafana_otlp  # noqa: E402
 SERVICE_NAME = "ci-recording"
 METRIC = "kinowo_ci_http_calls"
 DIRECTORY = os.path.join("target", "ci-http-calls")
+Totals = Dict[Tuple[str, str, str], int]  # {(service, phase, outcome): count}
 
 
 def totals_of(rows: Iterable[Mapping[str, str]]) -> Dict[Tuple[str, str, str], int]:
@@ -46,20 +47,20 @@ def totals_of(rows: Iterable[Mapping[str, str]]) -> Dict[Tuple[str, str, str], i
     return totals
 
 
-def read(directory):
+def read(directory: str) -> Totals:
     """{(service, phase, outcome): count} over every process's TSV."""
-    rows = []
+    rows: List[Dict[str, str]] = []
     for path in ci_machine.glob(os.path.join(directory, "*.tsv")):
         rows += csv.DictReader(ci_machine.lines(path, encoding="utf-8"), delimiter="\t")
     return totals_of(rows)
 
 
-def summary_markdown(totals, title):
+def summary_markdown(totals: Totals, title: str) -> str:
     """One row per service, a column per outcome seen, its total last."""
     if not totals:
         return ""
     outcomes = sorted({o for _, _, o in totals}, key=lambda o: (o != "success", o))
-    services = {}
+    services: Dict[str, Dict[str, int]] = {}
     for (service, _, outcome), count in totals.items():
         services.setdefault(service, {}).setdefault(outcome, 0)
         services[service][outcome] += count
@@ -74,7 +75,7 @@ def summary_markdown(totals, title):
     return "\n".join(lines) + "\n\n"
 
 
-def otlp_payload(totals, country, row, run_id, workflow, now=None):
+def otlp_payload(totals: Totals, country: str, row: str, run_id: str, workflow: str, now: Optional[float] = None) -> Dict[str, Any]:
     stamp = str(int((now if now is not None else ci_machine.wall()) * 1000) * 1000000)
     points = [grafana_otlp.point(stamp, count, {
                   "country": country, "service": service, "phase": phase, "outcome": outcome,
@@ -83,7 +84,7 @@ def otlp_payload(totals, country, row, run_id, workflow, now=None):
     return grafana_otlp.document(SERVICE_NAME, [grafana_otlp.gauge(METRIC, points)])
 
 
-def push(payload, url, token, opener=grafana_otlp.OPEN):
+def push(payload: object, url: Optional[str], token: Optional[str], opener: Callable[..., Any] = grafana_otlp.OPEN) -> str:
     """POST the payload; a message on any failure, never an exception."""
     if not url or not token:
         return "Grafana secrets unset -- external-call counts not pushed."
@@ -94,7 +95,7 @@ def push(payload, url, token, opener=grafana_otlp.OPEN):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv=None, out=sys.stdout):
+def main(argv: Optional[Sequence[str]] = None, out: IO[str] = sys.stdout) -> int:
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("--dir", default=DIRECTORY)
     parser.add_argument("--country", required=True)

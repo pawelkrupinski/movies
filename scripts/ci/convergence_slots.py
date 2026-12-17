@@ -27,7 +27,7 @@ from __future__ import annotations
 import datetime
 import os
 import statistics
-from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 import ci_machine  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -70,10 +70,10 @@ def cost(code: str, phase: str, costs: Costs, drift_twice: bool = False) -> floa
 STARTS_BEFORE = {"takes-base": "takes"}
 
 
-def longest_first(code, phases, costs, drift_twice=False):
+def longest_first(code: str, phases: Sequence[str], costs: Costs, drift_twice: bool = False) -> List[str]:
     """The phases by cost, longest first (a STARTS_BEFORE row just before the row it serves); equal costs keep their given
     order."""
-    def weight(phase):
+    def weight(phase: str) -> Tuple[float, int]:
         served = STARTS_BEFORE.get(phase)
         if served is not None and served in phases:
             return (-cost(code, served, costs, drift_twice), 0)
@@ -81,7 +81,7 @@ def longest_first(code, phases, costs, drift_twice=False):
     return sorted(phases, key=weight)
 
 
-def makespan(minutes, slots):
+def makespan(minutes: Sequence[float], slots: int) -> float:
     """When the last of `minutes` (in start order) ends with `slots` at once, each next row taking the first free slot."""
     free = [0.0] * max(1, min(slots, len(minutes) or 1))
     for m in minutes:

@@ -7,7 +7,7 @@ import datetime
 import hashlib
 import os
 import sys
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -70,16 +70,16 @@ def resolve_sha(rev: str) -> str:
     return tool_git.Git.here().line("rev-parse", "--verify", "-q", rev, timeout=10) or rev
 
 
-def matches(run: dict, workflow: str) -> bool:
+def matches(run: Dict[str, Any], workflow: str) -> bool:
     path = (run.get("path") or "").split("@")[0]
     return workflow in (os.path.basename(path), run.get("name"))
 
 
-def workflow_lines(api: CachedApi, workflows, branch, sha):
+def workflow_lines(api: CachedApi, workflows: Sequence[str], branch: str, sha: str) -> Optional[List[str]]:
     runs = api.get(f"actions/runs?branch={branch}&per_page=60")
     if runs is None:
         return None
-    lines = []
+    lines: List[str] = []
     for workflow in workflows:
         hits = [r for r in runs.get("workflow_runs", []) if matches(r, workflow)
                 and (not sha or r.get("head_sha", "").startswith(sha))]
@@ -191,7 +191,7 @@ def run_lines(api: CachedApi, run_id: str) -> Optional[List[str]]:
     return lines
 
 
-def main(argv):
+def main(argv: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(prog="ci-status", add_help=False)
     parser.add_argument("--sha")
     parser.add_argument("--workflow", action="append")

@@ -17,26 +17,29 @@ A move, of one listing between two sides (a base and a head, two refs):
 The takes check reads the first and judges each move by the judgements; the slice diff tallies the second.
 """
 
+from typing import Dict, Iterable, List, Optional, Tuple
+
 from identity_judgements import lines
 from seams.tool_files import Files  # noqa: E402  (identity_judgements put scripts/lib on the path)
 
 EXPECTED_MATCHES = "test/resources/fixtures/identity-unmatched/expected-matches.tsv"
 
 
-class Record(dict):
+class Record(Dict[str, str]):
     """One row of a table: {column: value} -- a row shorter than the header lacks the columns past its end -- and the
     `line` it stands on."""
     __slots__ = ("line",)
 
-    def __init__(self, fields, line):
+    def __init__(self, fields: Iterable[Tuple[str, str]], line: int) -> None:
         super().__init__(fields)
         self.line = line
 
 
-def table(files: Files, path):
+def table(files: Files, path: str) -> List[Record]:
     """[Record] of a header-led tab-separated file, in file order: blank lines, "#" comments and a repeated header line
     skipped."""
-    header, out = None, []
+    header: Optional[List[str]] = None
+    out: List[Record] = []
     for n, cols in lines(files, path):
         if header is None:
             header = cols
@@ -45,7 +48,7 @@ def table(files: Files, path):
     return out
 
 
-def expected_matches(files: Files, path):
+def expected_matches(files: Files, path: str) -> List[Tuple[int, str, str, str, str, str]]:
     """[(line, country, venue, rawTitle, film, title)]: expected-matches.tsv's expected takes, a row naming no film
     skipped."""
     return [(r.line, r["country"], r["venue"], r["rawTitle"], r["film"], r.get("title", "")) for r in table(files, path)
@@ -54,7 +57,7 @@ def expected_matches(files: Files, path):
 
 # ── a take's move ─────────────────────────────────────────────────────────────────────────
 
-def moved(before, after):
+def moved(before: Optional[str], after: Optional[str]) -> Optional[str]:
     """What a listing's take moving from film `before` to film `after` (None: no film) is: "lost", "changed" or
     "gained" -- None when it did not move."""
     if before == after:
@@ -69,7 +72,7 @@ def moved(before, after):
 OUTCOMES = ("cured", "lost", "new-wrong", "won", "moved (unjudged)")
 
 
-def outcome(was, now):
+def outcome(was: Optional[str], now: Optional[str]) -> str:
     """What a move did by its verdicts, `was` the take's before it and `now` after (RIGHT, WRONG, anything else
     unjudged): one of OUTCOMES, a WRONG take gone first."""
     if was == "WRONG" and now != "WRONG":

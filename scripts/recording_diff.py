@@ -27,7 +27,7 @@ import json
 import os
 import sys
 from collections import Counter, defaultdict
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "ci"))
@@ -46,11 +46,11 @@ FIELD_MOVE_MIN = 2           # a venue's field change needs this many listings t
 # ---------------------------------------------------------------------------------------------------------------------
 # The report
 
-def _quote(s):
+def _quote(s: str) -> str:
     return f"«{s}»"
 
 
-def _value(field, v):
+def _value(field: str, v: Any) -> str:
     if v is None:
         return "—"
     if field == "synopsis":
@@ -271,12 +271,12 @@ def report(cc: str, a: "List[Dict[str, Any]]", b: "List[Dict[str, Any]]", origin
     return "\n".join(lines) + "\n"
 
 
-def _names(items, limit):
+def _names(items: Iterable[str], limit: int) -> str:
     items = list(items)
     return ", ".join(items[:limit]) + (f", … {len(items) - limit} more" if len(items) > limit else "") if items else "—"
 
 
-def _coverage(files: Files, directory, cc):
+def _coverage(files: Files, directory: str, cc: str) -> Dict[str, Any]:
     path = os.path.join(directory, "corpus", f"prod-coverage-{cc}.json")
     return json.loads(files.read_text(path)) if files.is_file(path) else {}
 
@@ -284,7 +284,7 @@ def _coverage(files: Files, directory, cc):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv, files: Files):
+def main(argv: Sequence[str], files: Files) -> int:
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("cc")
     parser.add_argument("dir_a")

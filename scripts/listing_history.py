@@ -34,7 +34,7 @@ import sys
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "scripts", "lib"))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
@@ -55,18 +55,18 @@ TOOLS = os.path.join(REPO, "scripts", "identity-tools")
 DEPLOY_SLACK = 600   # a pod of the previous image logs on for a few minutes while the rollout passes
 
 
-def fold(s):
+def fold(s: Optional[str]) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", s or "") if not unicodedata.combining(c)).casefold()
 
 
-def seconds(since):
+def seconds(since: str) -> int:
     match = re.fullmatch(r"(\d+)([dhm])", since)
     if not match:
         raise ValueError(f"--since: Nd, Nh or Nm, not {since}")
     return int(match.group(1)) * {"d": 86400, "h": 3600, "m": 60}[match.group(2)]
 
 
-def _clock(ts, with_seconds=True):
+def _clock(ts: float, with_seconds: bool = True) -> str:
     return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).strftime("%m-%d %H:%M:%S" if with_seconds else "%m-%d %H:%M")
 
 
@@ -80,12 +80,12 @@ class Deploy:
     last: float
     sha: str = ""
     subject: str = ""
-    changes: list = field(default_factory=list)
+    changes: List[Change] = field(default_factory=list)
 
 
-def deploys(prometheus_json):
+def deploys(prometheus_json: str) -> List[Deploy]:
     """The worker images Prometheus saw, in the order they started: `main-<stamp>-<sha7>` tags."""
-    out = []
+    out: List[Deploy] = []
     for series in json.loads(prometheus_json).get("data", {}).get("result", []):
         tag = series["metric"].get("image", "").rsplit(":", 1)[-1]
         match = re.fullmatch(r"main-\d+-([0-9a-f]{7,})", tag)
@@ -96,7 +96,7 @@ def deploys(prometheus_json):
     return sorted(out, key=lambda d: d.first)
 
 
-def deploy_of(change, known):
+def deploy_of(change: Change, known: List[Deploy]) -> Optional[Deploy]:
     """The deploy that logged a change: its build when the line names one, else the deploy running at its time."""
     if change.build:
         for deploy in known:
@@ -129,7 +129,7 @@ def _remote_curl(url: str, params: list[tuple[str, object]]) -> list[str]:
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def parse_args(argv):
+def parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("cc")
     parser.add_argument("--venue", default="", help="a venue substring; none: every venue")
@@ -304,12 +304,12 @@ def _spellings(changes: "List[Change]", state: "Optional[State]") -> "Set[str]":
     return {c.listing for c in changes} | {t["listing"]["rawTitle"] for t in (state or {}).get("traces", []) if t.get("listing")}
 
 
-def _change_lines(changes):
+def _change_lines(changes: Iterable[Change]) -> List[str]:
     """A deploy's changes, those alike but for the venue (one billing moved at many venues by one tick) as one line."""
-    alike = defaultdict(list)
+    alike: Dict[Tuple[object, ...], List[Change]] = defaultdict(list)
     for c in changes:
         alike[(c.kind, c.listing, c.before, c.after, c.basis, c.projection or round(c.time))].append(c)
-    lines = []
+    lines: List[str] = []
     for group in alike.values():
         line = _change_line(group[0])
         if len(group) > 1:
@@ -318,18 +318,18 @@ def _change_lines(changes):
     return lines
 
 
-def _change_line(c):
+def _change_line(c: Change) -> str:
     where = ", ".join(x for x in (c.mode, f"projection {c.projection}" if c.projection else "", f"pod {c.pod}" if c.pod else "") if x)
     return (f"  {_clock(c.time)} {c.kind:<7} {c.key}: {c.before} → {c.after} " + _change_detail(c)
             + (f" [{where}]" if where else "") + (f"\n      reason: {c.reason[:240]}" if c.reason else ""))
 
 
-def _change_detail(c):
+def _change_detail(c: Change) -> str:
     detail = [f"«{c.title_after}»" if c.title_after else "", f"via {c.basis}" + (f" {c.confidence}" if c.confidence else "")]
     return " ".join(d for d in detail if d)
 
 
-def _film(take_line):
+def _film(take_line: str) -> str:
     """`TAKE <venue>: tmdb:581 'Title' via X — verdict` → `tmdb 581`, as prod's lines write a film; `none` stays."""
     head = take_line.split(": ", 1)[1].split(" ", 1)[0] if ": " in take_line else "?"
     return head.replace(":", " ")

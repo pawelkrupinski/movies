@@ -13,10 +13,12 @@ import ci_machine
 import json
 import sys
 from xml.sax.saxutils import escape, quoteattr
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Sequence, Tuple
+
+Node = Dict[str, Any]  # one node of xcresulttool's test tree
 
 
-def load_tree(argv):
+def load_tree(argv: Sequence[str]) -> Node:
     if len(argv) == 3 and argv[1] == "--json":
         return json.loads(ci_machine.read_text(argv[2], encoding="utf-8"))
     if len(argv) == 2:
@@ -27,9 +29,9 @@ def load_tree(argv):
     sys.exit("usage: xcresult_junit.py <bundle.xcresult> | --json <tests.json>")
 
 
-def message_nodes(node, kind):
+def message_nodes(node: Node, kind: str) -> List[Node]:
     """Every `kind` message node under `node`, however deep (repetitions and arguments nest them)."""
-    found = []
+    found: List[Node] = []
     for child in node.get("children", []):
         if child.get("nodeType") == kind:
             found.append(child)
@@ -38,9 +40,9 @@ def message_nodes(node, kind):
     return found
 
 
-def messages(node, kind):
+def messages(node: Node, kind: str) -> List[str]:
     """Every `kind` message under `node`, with the file:line it fired at."""
-    found = []
+    found: List[str] = []
     for message in message_nodes(node, kind):
         loc = message.get("sourceLocation")
         where = f" ({loc['filePath']}:{loc['lineNumber']})" if loc else ""
@@ -48,7 +50,7 @@ def messages(node, kind):
     return found
 
 
-def collect(node, suite, cases):
+def collect(node: Node, suite: str, cases: List[Tuple[str, Node]]) -> None:
     """(suite, case) pairs for every Test Case under `node`; the suite is its nearest Test Suite."""
     if node.get("nodeType") == "Test Case":
         cases.append((suite, node))
@@ -59,9 +61,9 @@ def collect(node, suite, cases):
         collect(child, suite, cases)
 
 
-def test_cases(tree):
+def test_cases(tree: Node) -> List[Tuple[str, Node]]:
     """(suite, case) for every Test Case in the tree."""
-    cases = []
+    cases: List[Tuple[str, Node]] = []
     for root in tree.get("testNodes", []):
         collect(root, "Uncategorized", cases)
     return cases
@@ -94,9 +96,9 @@ def _testsuite(suite: str, members: List[Dict[str, Any]]) -> List[str]:
     return out + ['  </testsuite>']
 
 
-def junit(tree):
+def junit(tree: Node) -> str:
     cases = test_cases(tree)
-    suites = {}
+    suites: Dict[str, List[Node]] = {}
     for suite, case in cases:
         suites.setdefault(suite, []).append(case)
     total = sum(len(c) for c in suites.values())
@@ -108,7 +110,7 @@ def junit(tree):
     return "\n".join(out) + "\n"
 
 
-def main(argv):
+def main(argv: Sequence[str]) -> None:
     sys.stdout.write(junit(load_tree(argv)))
 
 

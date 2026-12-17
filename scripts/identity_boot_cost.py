@@ -53,7 +53,7 @@ def read_rows(files: Files, path: str) -> Tuple[Dict[str, Row], List[Tuple[Any, 
     return totals, slices
 
 
-def read_baseline(files: Files, path: str) -> Tuple[Optional[float], Dict[str, Row]]:
+def read_baseline(files: Files, path: str) -> Tuple[float, Dict[str, Row]]:
     tolerance: Optional[float] = None
     phases: Dict[str, Row] = {}
     for line in files.read_text(path).splitlines():
@@ -78,7 +78,7 @@ def megabytes(n: int) -> str:
     return f"{n / 1048576:.2f} MB"
 
 
-def compare(totals, slices, tolerance, baseline):
+def compare(totals: Dict[str, Row], slices: List[Tuple[Any, ...]], tolerance: float, baseline: Dict[str, Row]) -> Tuple[List[str], bool]:
     """The report's lines and whether any phase rose past the tolerance."""
     out = [f"# identity-boot-cost: bytes and time a family, against the baseline (tolerance +{tolerance:g}%)", "",
            "| phase | families | bytes / family | baseline | change | time / family | verdict |", "|---|---|---|---|---|---|---|"]
@@ -109,7 +109,7 @@ def phase_row(phase: str, totals: Dict[str, Row], baseline: Dict[str, Row], tole
             f"{nanos_each / 1e6:.2f} ms | {verdict} |"), rose
 
 
-def baseline_text(totals, tolerance):
+def baseline_text(totals: Dict[str, Row], tolerance: float) -> str:
     lines = [HEADER.rstrip("\n"), f"tolerance\t{tolerance:g}"]
     for phase in PHASES:
         families = totals[phase][0]

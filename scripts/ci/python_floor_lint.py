@@ -27,16 +27,17 @@ import re
 import subprocess
 import sys
 import tokenize
-from typing import Any, Callable, Iterable, Iterator, List, Optional, Set, Tuple
+from typing import Any, Callable, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import ci_machine  # noqa: E402
 import tool_git  # noqa: E402
 
 RUNNER = "scripts/run-script-tests"
+Floor = Tuple[int, int]  # (major, minor)
 
 
-def floor_of(root):
+def floor_of(root: str) -> Floor:
     """The (major, minor) the runner states as `PythonFloor="M.N"`."""
     found = re.search(r'^PythonFloor="(\d+)\.(\d+)"', ci_machine.read_text(os.path.join(root, RUNNER), encoding="utf-8"), re.M)
     if not found:
@@ -97,7 +98,7 @@ def _def_annotations(node: Any) -> Iterator[Tuple[int, ast.expr]]:
         yield node.lineno, node.returns
 
 
-def annotations(tree, in_function=False):
+def annotations(tree: ast.AST, in_function: bool = False) -> Iterator[Tuple[int, ast.expr]]:
     """(line, annotation) of every annotation Python evaluates at runtime: a def's (when it runs), and a variable's in a
     module or class body -- a function's local variable annotation is never evaluated (PEP 526)."""
     for node in ast.iter_child_nodes(tree):
@@ -112,7 +113,7 @@ def annotations(tree, in_function=False):
             yield from annotations(node, in_function)
 
 
-def is_floor(interpreter, floor):
+def is_floor(interpreter: str, floor: Floor) -> bool:
     """`interpreter` runs and is Python `floor` (major.minor)."""
     try:
         out = ci_machine.run([interpreter, "-c", "import sys; print('%d.%d' % sys.version_info[:2])"],
@@ -131,7 +132,7 @@ def first_at_floor(candidates: List[str], at_floor: Callable[[str], bool]) -> Op
     return next((c for c in candidates if at_floor(c)), None)
 
 
-def floor_interpreter(floor):
+def floor_interpreter(floor: Floor) -> Optional[str]:
     """An interpreter at the floor, or None: this one, else the first of floor_candidates that runs at it."""
     if tuple(sys.version_info[:2]) == tuple(floor):
         return sys.executable
@@ -166,7 +167,7 @@ def floor_findings(root: str, answer: str) -> List[Tuple[str, int, str]]:
     return [(os.path.relpath(path, root), line, msg) for path, line, msg in json.loads(answer)]
 
 
-def floor_syntax(interpreter, root, paths):
+def floor_syntax(interpreter: str, root: str, paths: List[str]) -> List[Tuple[str, int, str]]:
     """[(path, line, message)] for each of `paths` (relative to `root`) the floor's interpreter cannot compile."""
     done = ci_machine.run([interpreter, "-c", FLOOR_COMPILE], input_text=floor_request(root, paths), capture_output=True, timeout=600, check=True)
     return floor_findings(root, done.stdout)
@@ -206,7 +207,7 @@ def _fstring_problems(tokens: List[tokenize.TokenInfo]) -> Set[Tuple[int, str]]:
     return found
 
 
-def newer_fstrings(source):
+def newer_fstrings(source: str) -> List[Tuple[int, str]]:
     """[(line, what)] for each PEP 701 (3.12) f-string: the tokenizer that reads them is the only one that sees them. An
     older tokenizer ends an f-string at its first own quote and has no FSTRING_* tokens (its parser refuses them)."""
     if not hasattr(tokenize, "FSTRING_START"):
@@ -231,7 +232,7 @@ def _bitor_annotations(tree: ast.Module) -> Set[Tuple[int, str]]:
             if any(isinstance(n, ast.BinOp) and isinstance(n.op, ast.BitOr) for n in ast.walk(ann))}
 
 
-def findings_in(source, floor, syntax=True):
+def findings_in(source: str, floor: Floor, syntax: bool = True) -> List[Tuple[int, str]]:
     """(line, what) for each way `source` outgrows `floor`; with `syntax=False` (an interpreter at the floor compiled it
     already) its annotations alone."""
     try:
@@ -244,11 +245,11 @@ def findings_in(source, floor, syntax=True):
     return [] if _defers_annotations(tree) else sorted(_bitor_annotations(tree))
 
 
-def main(argv):
+def main(argv: Sequence[str]) -> int:
     root = os.path.abspath(argv[0]) if argv else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
     floor = floor_of(root)
     paths = list(python_files(root))
-    bad = []
+    bad: List[str] = []
     interpreter = floor_interpreter(floor)
     if interpreter:
         bad += [f"{path}:{line}: syntax newer than Python {floor[0]}.{floor[1]} (its own compile, {interpreter}): {msg}"

@@ -23,7 +23,7 @@ import os
 import sys
 from collections import Counter
 from itertools import combinations
-from typing import Dict, List, Mapping, Tuple
+from typing import Container, Dict, List, Mapping, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from code_tools.production_scala import PRODUCTION_MODULES, is_production  # noqa: E402
@@ -33,7 +33,7 @@ from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E4
 
 
 def read_files(files: Files, path: str) -> Dict[str, Tuple[int, int]]:
-    out = {}
+    out: Dict[str, Tuple[int, int]] = {}
     for line in files.read_text(path).splitlines():
         if line.strip():
             name, lines, cognitive = line.split("\t")
@@ -56,7 +56,7 @@ def history(log: Captured) -> List[Dict[str, int]]:
 
 def commits_of(log: str) -> List[Dict[str, int]]:
     """`git log --format=%x00 --numstat`'s commits (NUL-separated): each one's production sources and their lines added + deleted."""
-    commits = []
+    commits: List[Dict[str, int]] = []
     for entry in log.split("\x00"):
         changed: Dict[str, int] = {}
         for line in entry.splitlines():
@@ -70,10 +70,10 @@ def commits_of(log: str) -> List[Dict[str, int]]:
 
 def hotspots(files: Dict[str, Tuple[int, int]], commits: List[Dict[str, int]]) -> List[Tuple[str, float, int, int, int, float]]:
     """(path, score, churn, lines, cognitive, relative churn), highest score first."""
-    churn: Counter = Counter()
+    churn: Counter[str] = Counter()
     for changed in commits:
         churn.update(changed)
-    rows = []
+    rows: List[Tuple[str, float, int, int, int, float]] = []
     for path, (lines, cognitive) in files.items():
         if churn[path] and lines:
             relative = churn[path] / lines
@@ -86,11 +86,11 @@ def package_of(path: str) -> Tuple[str, str]:
     return path.split("/")[0], path.rsplit("/", 1)[0]
 
 
-def coupling(commits: List[Dict[str, int]], present, min_shared: int, max_files: int) -> List[Tuple[str, str, int, float]]:
+def coupling(commits: List[Dict[str, int]], present: Container[str], min_shared: int, max_files: int) -> List[Tuple[str, str, int, float]]:
     """(a, b, shared commits, degree %) for pairs of sources still `present`, across modules or packages, most shared
     first."""
-    revisions: Counter = Counter()
-    shared: Counter = Counter()
+    revisions: Counter[str] = Counter()
+    shared: Counter[Tuple[str, str]] = Counter()
     for changed in commits:
         if len(changed) > max_files:
             continue
@@ -102,7 +102,8 @@ def coupling(commits: List[Dict[str, int]], present, min_shared: int, max_files:
     return sorted(rows, key=lambda r: (-r[2], -r[3], r[0], r[1]))
 
 
-def report(files, commits, since, top, pairs, min_shared, max_files) -> List[str]:
+def report(files: Dict[str, Tuple[int, int]], commits: List[Dict[str, int]], since: str, top: int, pairs: int, min_shared: int,
+           max_files: int) -> List[str]:
     out = [f"## Hotspots (production Scala, since {since}: {len(commits)} commits)", "",
            "Relative churn (lines added + deleted / lines today) x the source's summed cognitive complexity.", "",
            "| # | source | score | churn | lines | cognitive |", "|---|---|---|---|---|---|"]

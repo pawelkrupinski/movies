@@ -74,7 +74,7 @@ import os
 import subprocess
 import sys
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nix_path  # noqa: E402  (beside this tool)
@@ -113,7 +113,7 @@ SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
 # address: "this configuration describes no machine" and "this host's address could not be
 # evaluated" are different claims, and reading the second as the first is how a real host goes
 # quietly unstaged.
-NOT_A_MACHINE: set = set()
+NOT_A_MACHINE: Set[str] = set()
 
 
 # SECONDARY GUARD ONLY. The cause is addressed by `prefetch_inputs` below; this exists because
@@ -180,7 +180,7 @@ def prefetch_inputs():
     return error
 
 
-def target(address):
+def target(address: str) -> str:
     # `nixdeploy` by default: the account whose key is a forced command that can receive a signed
     # closure and pin it, and can do nothing else. SSH_USER overrides it for an admin staging by
     # hand from a Linux box, who reaches a normal shell instead.
@@ -188,7 +188,7 @@ def target(address):
     return f"{user}@{address}" if user else address
 
 
-def admin_target(address):
+def admin_target(address: str) -> str:
     """Who a PERSON activates as -- never `nixdeploy`.
 
     The staging account cannot do it, by design and twice over: its key carries
@@ -200,12 +200,12 @@ def admin_target(address):
     return f"{user}@{address}" if user else f"<your-login>@{address}"
 
 
-def endpoint(address, request):
+def endpoint(address: str, request: str) -> Tuple[Optional[str], Optional[str]]:
     """Ask the restricted endpoint for something. It reads the request, it does not run it."""
     return run(["ssh"] + SSH_OPTIONS + [target(address), request])
 
 
-def sign(path):
+def sign(path: str) -> Optional[str]:
     """Sign the closure so an UNTRUSTED account's copy is accepted.
 
     This is what replaces putting the deploy identity in `trusted-users`, and it is the whole
@@ -228,7 +228,7 @@ def configurations():
     return [n for n in json.loads(out) if n not in NOT_A_MACHINE], None
 
 
-def address_of(name):
+def address_of(name: str) -> Tuple[Optional[str], Optional[str]]:
     """Where to reach this host, READ FROM THE FLAKE rather than from a table in this file.
 
     `fleet.publicAddress` is the attribute, and the whole reason it exists (see its option

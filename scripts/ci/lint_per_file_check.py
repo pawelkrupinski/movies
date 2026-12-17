@@ -27,8 +27,9 @@ back as it was (a classpath copy under */target/ too, which a spec reading a tes
 Run from the root, after `scripts/sbt-warm "<module>/Test/compile"` for every module checked.
 """
 import os
+import subprocess
 import sys
-from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
+from typing import Callable, Collection, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lint_reads_trace as trace  # noqa: E402
@@ -65,11 +66,11 @@ def pairs(files: Iterable[str], n: int) -> List[Tuple[str, str]]:
     return out
 
 
-def mentions(output, path):
+def mentions(output: str, path: str) -> bool:
     return path in output or (len(os.path.basename(path)) > 3 and os.path.basename(path) in output)
 
 
-def verdict_of(run, changed, reads):
+def verdict_of(run: "subprocess.CompletedProcess[str]", changed: Collection[str], reads: Iterable[str]) -> Optional[str]:
     """None when the run passed or named only files it changed (their own verdicts); else why it is cross-file."""
     if trace.green(run):
         return None
@@ -100,7 +101,7 @@ def mutated(texts: Dict[str, bytes], created: Dict[str, bytes], action: Callable
             host.remove_if_present(p)
 
 
-def twin(path):
+def twin(path: str) -> str:
     """A new path beside path, of its kind: `a/b.sh` -> `a/b-perfiletwin.sh`."""
     stem, ext = os.path.splitext(path)
     return f"{stem}-perfiletwin{ext}"

@@ -44,6 +44,7 @@ import io
 import json
 import os
 import sys
+from typing import Any, Mapping, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
@@ -84,7 +85,7 @@ def decide(files: Files, head: str, since: str, paths_file: str) -> int:
     return 0
 
 
-def since(run_id: int, runs: list[dict]) -> str:
+def since(run_id: int, runs: list[dict[str, Any]]) -> str:
     earlier = [r for r in runs if int(r.get("databaseId") or 0) < run_id
                and (r.get("conclusion") or "") not in ("cancelled", "skipped")]
     return max(earlier, key=lambda r: int(r["databaseId"]))["headSha"] if earlier else ""
@@ -114,7 +115,7 @@ def judgement(cc: str, code: int, verdict: str) -> tuple[str, int]:
     return f"::error title={title}::the drift check could not run (exit {code}): nothing was judged", 2
 
 
-def takes_of(files: Files, side: str, cc: str) -> tuple[dict, dict]:
+def takes_of(files: Files, side: str, cc: str) -> tuple[dict[str, Any], dict[Tuple[str, str, str], Tuple[Any, Any]]]:
     """A side's takes: the model's {listing key: film} and the final {(country, venue, raw title): (status, film)}."""
     decisions = files.read_text(os.path.join(side, f"decisions-{cc}.jsonl")).splitlines()
     model = {d["key"]: d.get("film") for d in map(json.loads, filter(str.strip, decisions))}
@@ -124,11 +125,11 @@ def takes_of(files: Files, side: str, cc: str) -> tuple[dict, dict]:
     return model, final
 
 
-def differing(a: dict, b: dict) -> list:
+def differing(a: Mapping[Any, Any], b: Mapping[Any, Any]) -> list[Any]:
     return sorted((k for k in a.keys() | b.keys() if a.get(k, "absent") != b.get(k, "absent")), key=str)
 
 
-def takes_differences(files: Files, a: str, b: str, cc: str) -> tuple[list, list] | None:
+def takes_differences(files: Files, a: str, b: str, cc: str) -> tuple[list[Any], list[Any]] | None:
     """The listings whose model take and whose final take differ between the sides; None when a side cannot be read."""
     try:
         (am, af), (bm, bf) = takes_of(files, a, cc), takes_of(files, b, cc)

@@ -14,7 +14,7 @@ import argparse
 import os
 import re
 import sys
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from seams.tool_files import Files  # noqa: E402
@@ -22,8 +22,8 @@ from seams.tool_files import Files  # noqa: E402
 DEFINITION = r"(?:(?:final|sealed|abstract|case|implicit|open|private(?:\[\w+\])?|protected(?:\[\w+\])?|override|inline|transparent|lazy)\s+)*"
 
 
-def read_rows(files: Files, path: str):
-    rows = []
+def read_rows(files: Files, path: str) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
     for line in files.read_text(path).splitlines():
         if line.strip():
             kind, verdict, name, module, source = line.split("\t")
@@ -31,11 +31,11 @@ def read_rows(files: Files, path: str):
     return rows
 
 
-def indent(line):
+def indent(line: str) -> int:
     return len(line) - len(line.lstrip(" "))
 
 
-def span_lines(lines, start):
+def span_lines(lines: Sequence[str], start: int) -> int:
     """The lines a definition at `start` spans: every following line blank or indented deeper, and a closing line at
     its own indent that only closes (`}`, `)`)."""
     own = indent(lines[start])
@@ -53,7 +53,7 @@ def span_lines(lines, start):
     return end - start + 1
 
 
-def size(row, text):
+def size(row: Dict[str, Any], text: str) -> int:
     """The candidate's lines in its source, 0 when its definition is not found by name."""
     lines = text.split("\n")
     simple = row["name"].split(".")[-1].split("$")[-1]
@@ -88,8 +88,8 @@ def ranked_by_size(rows: List[Dict[str, Any]], texts: Dict[str, str]) -> List[Di
     return sorted(rows, key=lambda r: (r["verdict"] != "unreferenced", r["kind"] != "class", -r["lines"], r["name"]))
 
 
-def report(rows):
-    out = []
+def report(rows: Sequence[Dict[str, Any]]) -> List[str]:
+    out: List[str] = []
     unreferenced = [r for r in rows if r["verdict"] == "unreferenced"]
     test_only = [r for r in rows if r["verdict"] == "test-only"]
     out.append(f"# dead-code: {len(unreferenced)} unreferenced, {len(test_only)} test-only")
@@ -109,7 +109,7 @@ def report(rows):
     return out
 
 
-def main(argv, files: Files):
+def main(argv: Sequence[str], files: Files) -> int:
     parser = argparse.ArgumentParser(prog="dead_code.py")
     parser.add_argument("rows")
     parser.add_argument("--root", default=".")

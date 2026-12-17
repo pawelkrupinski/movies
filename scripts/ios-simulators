@@ -43,12 +43,12 @@ import subprocess
 import sys
 import threading
 from types import FrameType
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 AGENT_NAME = re.compile(r"^(agent|red\d+|fixer\d*)-", re.IGNORECASE)
 
 
-def xcrun(*args):
+def xcrun(*args: str) -> "subprocess.CompletedProcess[str]":
     return subprocess.run([os.environ.get("XCRUN", "xcrun"), *args], capture_output=True, text=True, timeout=60)
 
 
@@ -65,16 +65,16 @@ def booted() -> Dict[str, str]:
     return found
 
 
-def ledger_dir():
+def ledger_dir() -> str:
     return os.environ.get("KINOWO_IOS_SIM_LEDGER", os.path.expanduser("~/.cache/movies-ios-simulators"))
 
 
-def processes():
+def processes() -> List[str]:
     command = os.environ.get("IOS_SIM_PS_COMMAND", "ps -axo pid=,etime=,args=")
     return subprocess.run(command, shell=True, capture_output=True, text=True).stdout.splitlines()
 
 
-def seconds(etime):
+def seconds(etime: str) -> int:
     """ps etime ([[dd-]hh:]mm:ss) in seconds."""
     days, _, clock = etime.rpartition("-")
     parts = [int(p) for p in clock.split(":")]
@@ -84,7 +84,7 @@ def seconds(etime):
     return total + (int(days) * 86400 if days else 0)
 
 
-def age_and_users(udid, lines):
+def age_and_users(udid: str, lines: List[str]) -> Tuple[Optional[int], bool]:
     """(seconds up, whether a test process names it) for a Simulator."""
     age, used = None, False
     for line in lines:
@@ -208,7 +208,7 @@ def idle_agent_age(udid: str, name: str, ledger: Set[str], lines: List[str], idl
     return None if age is None or age < idle_hours * 3600 or used else age
 
 
-def sweep(idle_hours, dry_run):
+def sweep(idle_hours: float, dry_run: bool) -> None:
     lines = processes()
     ledger = set(os.listdir(ledger_dir())) if os.path.isdir(ledger_dir()) else set()
     swept = 0

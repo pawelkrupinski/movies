@@ -17,7 +17,7 @@ exit status grades the tests."""
 import os
 import subprocess
 import sys
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional, Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -26,17 +26,17 @@ import xcresult_junit  # noqa: E402
 LEVELS = ("error", "warning")
 
 
-def data(text):
+def data(text: str) -> str:
     """`text` as a workflow command's message: what would end or split the line, escaped."""
     return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 
-def prop(text):
+def prop(text: str) -> str:
     """`text` as a workflow command's property value, where `:` and `,` are syntax too."""
     return data(text).replace(":", "%3A").replace(",", "%2C")
 
 
-def in_checkout(path, checkout):
+def in_checkout(path: Optional[str], checkout: str) -> Optional[str]:
     """`path` relative to `checkout`, or None when it lies outside it (or there is none)."""
     if not path:
         return None
@@ -53,8 +53,8 @@ def _failure_line(level: str, test: str, failure: Dict[str, Any], checkout: str)
     return f"::{level} {where}title={prop(test)}::{data(test + ': ' + failure.get('name', ''))}"
 
 
-def annotations(tree, level, checkout):
-    lines = []
+def annotations(tree: Dict[str, Any], level: str, checkout: str) -> List[str]:
+    lines: List[str] = []
     for suite, case in xcresult_junit.test_cases(tree):
         if case.get("result") != "Failed":
             continue
@@ -64,7 +64,7 @@ def annotations(tree, level, checkout):
     return lines
 
 
-def main(argv, checkout=None):
+def main(argv: Sequence[str], checkout: Optional[str] = None) -> int:
     args = argv[1:]
     level = "error"
     if args[:1] == ["--level"]:

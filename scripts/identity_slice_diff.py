@@ -9,31 +9,31 @@ Each TSV is scripts.IdentitySlice's `--out` (header: selector key venue rawTitle
 blocker runnerUp verdict explanation); the verdicts are its `verdict` column, judged by the slice itself."""
 import os
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), part) for part in ("ci", "lib")]
-from identity_takes import OUTCOMES, outcome, table  # noqa: E402
+from identity_takes import OUTCOMES, Record, outcome, table  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 
-def read(files: Files, path):
+def read(files: Files, path: str) -> Dict[str, Record]:
     return {r["key"]: r for r in table(files, path)}
 
 
-def classify(a, b):
+def classify(a: Optional[Dict[str, str]], b: Optional[Dict[str, str]]) -> str:
     """What a listing's move from take `a` to take `b` (rows; None when the slice did not decide it) did, by the verdicts
     the slice gave each."""
     return outcome(a["verdict"] if a else "-", b["verdict"] if b else "-")
 
 
-def take(r):
+def take(r: Optional[Dict[str, str]]) -> str:
     if r is None:
         return "not decided"
     title = f" '{r['title']}'" if r["title"] else ""
     return f"{r['film']}{title} via {r['basis']} [{r['verdict']}]"
 
 
-def print_move(a: Optional[Dict[str, str]], b: Optional[Dict[str, str]]):
+def print_move(a: Optional[Dict[str, str]], b: Optional[Dict[str, str]]) -> None:
     """A moved listing: its venue and title, the take it left and the one it took, and the slice's explanation."""
     r = a or b or {}
     print(f"  {r['venue']} | {r['rawTitle']}: {take(a)} -> {take(b)}")
@@ -42,7 +42,7 @@ def print_move(a: Optional[Dict[str, str]], b: Optional[Dict[str, str]]):
         print(f"      {why[:220]}")
 
 
-def main(argv, files: Files):
+def main(argv: Sequence[str], files: Files) -> int:
     if len(argv) != 4:
         print("usage: identity_slice_diff.py BASE.tsv HEAD.tsv BASE_NAME HEAD_NAME", file=sys.stderr)
         return 64

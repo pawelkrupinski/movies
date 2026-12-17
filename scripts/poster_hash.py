@@ -110,5 +110,5 @@ def hash_file(path: str, runner: Runner, files: Files, env: Mapping[str, str], v
         return None
 
 
-def distance(a, b):
+def distance(a: int, b: int) -> int:
     return bin(a ^ b).count("1")

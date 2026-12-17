@@ -22,6 +22,7 @@ import argparse
 import os
 import re
 import sys
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -31,7 +32,7 @@ LINE = re.compile(r"^(?P<cmd>(?:\w+/)?(?:Test/)?testOnly)\s+(?P<classes>.*?)(?P<
 CLASS = re.compile(r"^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$")
 
 
-def parse(line):
+def parse(line: str) -> Optional[Tuple[str, List[str], str]]:
     """(command, [classes], args) for a line naming its classes outright, else None."""
     m = LINE.match(line.strip())
     if not m:
@@ -42,9 +43,9 @@ def parse(line):
     return m.group("cmd"), classes, (m.group("args") or "")
 
 
-def read_weights(path):
+def read_weights(path: Optional[str]) -> Dict[str, float]:
     """<class> <seconds> rows. A bare NAME is shard-weights-NAME.tsv beside this tool; absent, no weights."""
-    weights = {}
+    weights: Dict[str, float] = {}
     if not path:
         return weights
     if "/" not in path:
@@ -54,9 +55,10 @@ def read_weights(path):
     return shard_weights.read_rows(path)
 
 
-def assign(lines, n, weights, default_weight, whole_weight):
+def assign(lines: Sequence[str], n: int, weights: Mapping[str, float], default_weight: float,
+           whole_weight: float) -> Dict[Tuple[int, Optional[str]], int]:
     """{(line index, class or None): shard} over every class of every splittable line and every other line whole."""
-    items = []
+    items: List[Tuple[float, int, Optional[str]]] = []
     for i, line in enumerate(lines):
         parsed = parse(line)
         if parsed is None:
@@ -64,7 +66,7 @@ def assign(lines, n, weights, default_weight, whole_weight):
         else:
             items += [(weights.get(c, default_weight), i, c) for c in dict.fromkeys(parsed[1])]
     loads = [0.0] * n
-    where = {}
+    where: Dict[Tuple[int, Optional[str]], int] = {}
     for w, i, c in sorted(items, key=lambda t: (-t[0], t[1], t[2] or "")):
         k = min(range(n), key=lambda s: (loads[s], s))
         loads[k] += w
@@ -72,12 +74,13 @@ def assign(lines, n, weights, default_weight, whole_weight):
     return where
 
 
-def shard(lines, k, n, weights=None, default_weight=3.0, whole_weight=600.0):
+def shard(lines: Iterable[str], k: int, n: int, weights: Optional[Mapping[str, float]] = None, default_weight: float = 3.0,
+          whole_weight: float = 600.0) -> List[str]:
     """The lines shard k (0-based) of n runs, in the input's order."""
-    lines = [l.rstrip("\n") for l in lines if l.strip()]
-    where = assign(lines, n, weights or {}, default_weight, whole_weight)
-    out = []
-    for i, line in enumerate(lines):
+    kept = [l.rstrip("\n") for l in lines if l.strip()]
+    where = assign(kept, n, weights or {}, default_weight, whole_weight)
+    out: List[str] = []
+    for i, line in enumerate(kept):
         parsed = parse(line)
         if parsed is None:
             if where[(i, None)] == k:
@@ -93,7 +96,7 @@ def shard(lines, k, n, weights=None, default_weight=3.0, whole_weight=600.0):
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def main(argv):
+def main(argv: Sequence[str]) -> int:
     ap = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     ap.add_argument("--shard", required=True, help="K/N, 1-based")
     ap.add_argument("--weights", help="a TSV of <class> <seconds> rows (# comments), or NAME: shard-weights-NAME.tsv here")

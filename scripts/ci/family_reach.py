@@ -22,6 +22,7 @@ import argparse
 import os
 import subprocess
 import sys
+from typing import Dict, List, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -48,7 +49,7 @@ CHECK_TOOLS = (
 )
 
 
-def reach(repo, base, head, files: Files):
+def reach(repo: str, base: str, head: str, files: Files) -> Tuple[List[str], Optional[str]]:
     """(patterns, why): `['*']` for ALL, `[]` for none."""
     changes = attribution.changes_between(files, repo, base, head)
     tools = sorted({path for path, *_ in changes if path in CHECK_TOOLS})
@@ -62,11 +63,11 @@ def reach(repo, base, head, files: Files):
     return sorted(patterns), f"rules {' '.join(sorted(patterns))}"
 
 
-def read_walks(path):
+def read_walks(path: str) -> List[Dict[str, str]]:
     return header_tsv.read(path)
 
 
-def price(walks, patterns):
+def price(walks: List[Dict[str, str]], patterns: List[str]) -> Tuple[int, float, int, float]:
     """(families reached, their seconds, every family, every family's seconds)."""
     every = sum(float(w["seconds"].replace(",", ".")) for w in walks)
     if "*" in patterns:
@@ -75,7 +76,7 @@ def price(walks, patterns):
     return len(hit), sum(float(w["seconds"].replace(",", ".")) for w in hit), len(walks), every
 
 
-def main(argv, files: Files):
+def main(argv: Sequence[str], files: Files) -> int:
     p = argparse.ArgumentParser(description="the family check's reach")
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("reach")

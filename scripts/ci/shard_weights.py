@@ -21,7 +21,7 @@ import os
 import statistics
 import sys
 import urllib.parse
-from typing import TYPE_CHECKING, Callable, Dict, Iterator, List, Sequence, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, Iterable, Iterator, List, Mapping, Sequence, Tuple
 
 import ci_machine
 
@@ -52,20 +52,20 @@ def read_rows(path: str) -> Dict[str, float]:
     return parse_rows(ci_machine.read_text(path, encoding="utf-8"))
 
 
-def medians(samples, min_runs):
+def medians(samples: Iterable[Tuple[str, str, float]], min_runs: int) -> Dict[str, float]:
     """{suite: median seconds} of (run id, suite, seconds) samples, a suite once a run (its largest: the telemetry
     reports some twice), only suites seen in min_runs runs or more."""
-    per_run = {}
+    per_run: Dict[Tuple[str, str], float] = {}
     for run_id, suite, seconds in samples:
         key = (suite, run_id)
         per_run[key] = max(per_run.get(key, 0.0), seconds)
-    by_suite = {}
+    by_suite: Dict[str, List[float]] = {}
     for (suite, _run), seconds in per_run.items():
         by_suite.setdefault(suite, []).append(seconds)
     return {s: statistics.median(v) for s, v in by_suite.items() if len(v) >= min_runs}
 
 
-def merge(measured, current, exists):
+def merge(measured: Mapping[str, float], current: Mapping[str, float], exists: Callable[[str], bool]) -> List[Tuple[str, float]]:
     """The new rows: every measured suite, plus a current row not measured enough, less classes that no longer exist;
     heaviest first."""
     rows = {s: v for s, v in current.items() if exists(s)}
@@ -73,7 +73,7 @@ def merge(measured, current, exists):
     return sorted(rows.items(), key=lambda kv: (-kv[1], kv[0]))
 
 
-def render(rows, days, min_runs):
+def render(rows: Iterable[Tuple[str, float]], days: int, min_runs: int) -> str:
     head = [
         "# The identity specs' seconds in the landing check's identity shards: each suite's MEDIAN over the precommit-check",
         f"# identity shard jobs of the last {days} days (ci-metrics `suite` lines, victoria-logs-ci), a suite seen in fewer than",
