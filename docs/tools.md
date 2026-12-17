@@ -939,7 +939,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/cli/tool_conventions.py` | WHAT EVERY BASH TOOL SHARED, THE DECISIONS (scripts/lib; scripts/tool-conventions is the command that runs them, the | `imported` | wf main; 2 tools | - | Python |
 | `scripts/lib/cli/tool_countries.py` | THE COUNTRIES every tool loops over, in one order, and the country flag (scripts/lib; tool-conventions.sh's | `imported` | wf main; 18 tools | - | Python |
 | `scripts/lib/code_tools/clone_groups.py` | THE CLONE GROUPS, over any language's tokens (what the quality measures share: scripts/py-quality/clones.py splits | `imported` | 5 tools | - | Python |
-| `scripts/lib/code_tools/pinned_npm_tools.py` | PINNED NODE TOOLS, installed OUTSIDE the checkout: a tool's package.json and its lock, `npm ci`'d once per lock into | `imported` | 4 tools | - | Python |
+| `scripts/lib/code_tools/pinned_npm_tools.py` | PINNED NODE TOOLS, installed OUTSIDE the checkout: a tool's package.json and its lock, `npm ci`'d once per lock into | `imported` | 4 tools | pinned_npm_tools_test.py | Python |
 | `scripts/lib/code_tools/production_scala.py` | THE DEPLOYED SCALA SOURCES (scripts/lib): the modules whose `src/main` ships (quality.QualityReport.ProductionModules) | `imported` | 2 tools | production_scala_test.py | Python |
 | `scripts/lib/code_tools/scalafix_tree.py` | THE SCALAFIX TREE: what scripts/scalafix-move and scripts/scalafix-organize share -- a worktree KEPT between runs | `imported` | skill test-layers; 2 tools | - | Python |
 | `scripts/lib/code_tools/touched_tree.py` | The touched-code tree: what scripts/mutation-check and scripts/coverage-touched share | `imported` | skill test-layers; 2 tools | touched_tree_test.py | Python |
