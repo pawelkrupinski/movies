@@ -52,6 +52,7 @@ struct FilmDetailView: View {
         .navigationTitle(film.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { shareItem }
+        .fillsFoldableScreen()
     }
 
     @ViewBuilder
@@ -62,6 +63,7 @@ struct FilmDetailView: View {
                 fallbacks: film.fallbackPosterURLs,
                 onClose: { showFullScreenPoster = false }
             )
+            .fillsFoldableScreen()
         }
     }
 

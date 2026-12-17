@@ -67,5 +67,6 @@ struct NameFilterList: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .fillsFoldableScreen()
     }
 }

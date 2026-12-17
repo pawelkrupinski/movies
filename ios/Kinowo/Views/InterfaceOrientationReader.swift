@@ -22,35 +22,20 @@ enum ReportedOrientation {
 /// phone. The iPhone Duo's unfolded inner display (669 x 951 pt) is regular
 /// in both orientations, so it never flipped there and the grid kept the
 /// other orientation's columns: clipped at both edges in portrait.
-struct InterfaceOrientationReader: UIViewRepresentable {
-    let onChange: (Bool) -> Void
+typealias InterfaceOrientationReader = WindowReader<Bool, InterfaceOrientationView>
 
-    func makeUIView(context: Context) -> ReaderView {
-        let view = ReaderView()
-        view.isUserInteractionEnabled = false
-        view.onChange = onChange
-        return view
-    }
+final class InterfaceOrientationView: WindowReaderView<Bool> {
+    private var observation: NSKeyValueObservation?
 
-    func updateUIView(_ view: ReaderView, context: Context) {
-        view.onChange = onChange
-    }
-
-    final class ReaderView: UIView {
-        var onChange: ((Bool) -> Void)?
-        private var observation: NSKeyValueObservation?
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            observation = window?.windowScene?.observe(\.effectiveGeometry, options: [.initial, .new]) {
-                [weak self] scene, _ in
-                // UIKit changes a scene's geometry on the main thread, so its observation is told there.
-                MainActor.assumeIsolated {
-                    let landscape = scene.effectiveGeometry.interfaceOrientation.isLandscape
-                    DispatchQueue.main.async { self?.onChange?(landscape) }
-                }
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        observation = window?.windowScene?.observe(\.effectiveGeometry, options: [.initial, .new]) {
+            [weak self] scene, _ in
+            // UIKit changes a scene's geometry on the main thread, so its observation is told there.
+            MainActor.assumeIsolated {
+                let landscape = scene.effectiveGeometry.interfaceOrientation.isLandscape
+                DispatchQueue.main.async { self?.onChange?(landscape) }
             }
         }
     }
 }
-

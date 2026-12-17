@@ -4,14 +4,6 @@ private let gridColumns = [
     GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 12, alignment: .top)
 ]
 
-/// A paged `TabView` (UIPageViewController) lays its scroll view a fixed 17pt
-/// ABOVE the top of the container it's given — verified identical on iPhone
-/// 17e and 17 Pro Max, so it's a constant offset, not a device-scaled one.
-/// The grids live in a VStack slot below the top bar, so they add this back to
-/// their top padding; otherwise the first poster row tucks 17pt up under the
-/// bar. (See ContentView's VStack and InitialGapUITests.)
-private let pagedTabViewTopOverflow: CGFloat = 17
-
 /// Breathing gap between the top bar's bottom edge and the first poster row.
 /// Slashed to 1.5pt, so the first row sits almost flush under the bar.
 private let breathingGapBelowBar: CGFloat = 1.5
@@ -30,6 +22,52 @@ private extension View {
             withAnimation(.easeOut(duration: 0.25)) {
                 proxy.scrollTo(gridTopAnchorID, anchor: .top)
             }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The top edge, in the window, of the paged `TabView` a grid sits in.
+    @Entry fileprivate var pagerTop: CGFloat? = nil
+}
+
+extension View {
+    /// On a paged `TabView`: tells the grids on its pages where it starts (`PagedGridInset`).
+    func hostsPagedGrids() -> some View { modifier(PagerTopReader()) }
+}
+
+private struct PagerTopReader: ViewModifier {
+    @State private var top: CGFloat?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.pagerTop, top)
+            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { top = $0 }
+    }
+}
+
+/// The scroll view both grids share: its first row rests `gapBelowBar` under the
+/// top bar, and a changed `resetToken` scrolls back to it.
+private struct PagedGridScroll<Content: View>: View {
+    let resetToken: AnyHashable
+    let gapBelowBar: CGFloat
+    @ViewBuilder let content: Content
+    @Environment(\.pagerTop) private var pagerTop
+    @State private var scrollTop: CGFloat?
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                content
+                    .padding(.horizontal, 12)
+                    .padding(.top, PagedGridInset.top(pagerTop: pagerTop, scrollTop: scrollTop, gap: gapBelowBar))
+                    .padding(.bottom, 70)
+                    .id(gridTopAnchorID)
+            }
+            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).minY }) { scrollTop = $0 }
+            .scrollDismissesKeyboard(.immediately)
+            .scrollClipDisabled()
+            .resetsScrollToTop(on: resetToken, using: proxy)
         }
     }
 }
@@ -56,24 +94,12 @@ struct FilmGridView: View {
     /// back to the top. Defaults to a constant so previews / callers that
     /// don't drive a reset opt out cleanly.
     var scrollResetToken: AnyHashable = AnyHashable(0)
-    /// A paged `TabView` lays its scroll view a fixed 17pt above its
-    /// container, so a grid hosted in one adds that back to its top inset.
-    /// The single-page films screen hosts the grid directly in a VStack and
-    /// passes false, so it doesn't over-pad. Defaults true for callers that
-    /// still live inside a paged TabView (the tuning screen).
-    var pagedInTabView: Bool = true
-
-    private var topInset: CGFloat {
-        // Breathing gap below the bar; plus the paged overflow when the grid
-        // sits inside a paged TabView.
-        (pagedInTabView ? pagedTabViewTopOverflow : 0) + breathingGapBelowBar
-    }
 
     var body: some View {
         if films.isEmpty {
             EmptyRepertoireView()
         } else {
-            interactiveGrid()
+            PagedGridScroll(resetToken: scrollResetToken, gapBelowBar: breathingGapBelowBar) { gridContent }
         }
     }
 
@@ -92,22 +118,6 @@ struct FilmGridView: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier(A11y.FilmGrid.cell)
             }
-        }
-        .padding(.horizontal, 12)
-        // First poster row rests just below the bar instead of tucking under it.
-        .padding(.top, topInset)
-        .padding(.bottom, 70)
-    }
-
-    private func interactiveGrid() -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                gridContent
-                    .id(gridTopAnchorID)
-            }
-            .scrollDismissesKeyboard(.immediately)
-            .scrollClipDisabled()
-            .resetsScrollToTop(on: scrollResetToken, using: proxy)
         }
     }
 }
@@ -140,44 +150,33 @@ struct CinemaSectionedGridView<Header: View>: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(spacing: 0) {
-                    header()
-                    if sections.isEmpty {
-                        EmptyRepertoireView()
-                            .frame(minHeight: 300)
-                    } else {
-                        LazyVStack(alignment: .leading, spacing: headerStyle.sectionSpacing) {
-                            ForEach(sections) { section in
-                                VStack(alignment: .leading, spacing: headerStyle.headerToGrid) {
-                                    if showSectionHeaders {
-                                        sectionHeader(CinemaSection.pillName(for: section.cinema))
-                                    }
-                                    LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 12) {
-                                        ForEach(section.films) { film in
-                                            NavigationLink(value: film) {
-                                                FilmCardView(film: film, showCinemaHeaders: false)
-                                            }
-                                            .buttonStyle(.plain)
+        // The header's own vertical padding supplies the gap to the first poster row.
+        PagedGridScroll(resetToken: scrollResetToken, gapBelowBar: 0) {
+            VStack(spacing: 0) {
+                header()
+                if sections.isEmpty {
+                    EmptyRepertoireView()
+                        .frame(minHeight: 300)
+                } else {
+                    LazyVStack(alignment: .leading, spacing: headerStyle.sectionSpacing) {
+                        ForEach(sections) { section in
+                            VStack(alignment: .leading, spacing: headerStyle.headerToGrid) {
+                                if showSectionHeaders {
+                                    sectionHeader(CinemaSection.pillName(for: section.cinema))
+                                }
+                                LazyVGrid(columns: gridColumns, alignment: .leading, spacing: 12) {
+                                    ForEach(section.films) { film in
+                                        NavigationLink(value: film) {
+                                            FilmCardView(film: film, showCinemaHeaders: false)
                                         }
+                                        .buttonStyle(.plain)
                                     }
                                 }
                             }
                         }
                     }
                 }
-                .padding(.horizontal, 12)
-                // Clear the paged TabView's fixed top overflow so the pill-row
-                // header rests just below the bar; the header's own vertical
-                // padding then supplies the gap to the first poster row.
-                .padding(.top, pagedTabViewTopOverflow)
-                .padding(.bottom, 70)
-                .id(gridTopAnchorID)
             }
-            .scrollDismissesKeyboard(.immediately)
-            .scrollClipDisabled()
-            .resetsScrollToTop(on: scrollResetToken, using: proxy)
         }
     }
 

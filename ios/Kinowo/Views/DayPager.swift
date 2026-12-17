@@ -48,6 +48,7 @@ struct DayPager: View {
         // starts at the bar's bottom edge and never reaches up under the pill
         // row to steal the day-pill taps. See ContentView's VStack comment.
         .ignoresSafeArea(edges: ignoredEdges)
+        .hostsPagedGrids()
         // Resolve NavigationLink(value: Film) from the grids to the per-film
         // detail screen — the container owns the destination so the push
         // survives a page change.

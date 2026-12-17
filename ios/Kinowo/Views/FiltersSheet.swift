@@ -77,17 +77,21 @@ struct FiltersSheet: View {
                 }
                 .navigationTitle("filtersheet.title")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("filtersheet.done") { dismiss() }
-                            .accessibilityIdentifier(A11y.FiltersSheet.doneButton)
-                    }
-                }
+                .fillsFoldableScreen()
+                .toolbar { doneButton }
                 .accessibilityIdentifier(A11y.FiltersSheet.root)
                 .onAppear {
                     if currentCityLabel == nil { currentCityLabel = computeCurrentCityLabel() }
                 }
             }
+        }
+        .fillsFoldableScreen()
+    }
+
+    private var doneButton: some ToolbarContent {
+        ToolbarItem(placement: .confirmationAction) {
+            Button("filtersheet.done") { dismiss() }
+                .accessibilityIdentifier(A11y.FiltersSheet.doneButton)
         }
     }
 

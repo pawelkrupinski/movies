@@ -64,6 +64,8 @@ struct ContentView: View {
     /// when it does.
     @State private var listingSafeArea = ListingSafeArea(
         safeWidth: UIScreen.main.bounds.width, leading: 0, trailing: 0)
+    /// Where a foldable's hidden status bar leaves room for the top bar.
+    @Environment(\.topStrip) private var topStrip
     /// Wide screens host search inline on the top bar; narrow ones keep it
     /// as the floating bottom pill. See `TopBarLayout`.
     private var searchInline: Bool { TopBarLayout.searchInline(width: viewportWidth) }
@@ -98,7 +100,7 @@ struct ContentView: View {
 
     var body: some View {
         withLifecycle(
-            NavigationStack(path: $navPath) { withSheets(screen) }
+            NavigationStack(path: $navPath) { withSheets(screen).fillsFoldableScreen() }
                 // Force a full re-layout on every portrait⇄landscape rotation. After a
                 // rotation the SwiftUI hierarchy can stay stuck reporting the previous
                 // orientation's width (the grid then overflows the portrait screen,
@@ -115,14 +117,8 @@ struct ContentView: View {
                 // on its content: the top bar scales with this width, so a content
                 // measurement feeds back — a bar still at landscape scale after
                 // rotating to portrait overflows the screen and keeps the width wide.
-                // The grid bleeds into symmetric horizontal insets (a landscape
-                // phone's) but not a one-sided system column (the iPhone Duo's status
-                // bar); see `ListingSafeArea`.
-                .onGeometryChange(for: ListingSafeArea.self, of: { geo in
-                    ListingSafeArea(safeWidth: geo.size.width,
-                                    leading: geo.safeAreaInsets.leading,
-                                    trailing: geo.safeAreaInsets.trailing)
-                }) { listingSafeArea = $0 }
+                // The grid bleeds into symmetric horizontal insets only (`ListingSafeArea`).
+                .onGeometryChange(for: ListingSafeArea.self, of: { ListingSafeArea($0) }) { listingSafeArea = $0 }
                 .overlay { transientOverlay }
                 .modifier(CitySwitchAlert(suggestion: $citySwitchSuggestion))
         )
@@ -171,7 +167,7 @@ struct ContentView: View {
         // The bottom only: the top bar stays inside the horizontal
         // safe area, clear of a landscape phone's Dynamic Island; the
         // paged grid below bleeds past it itself (`ignoredEdges`).
-        .ignoresSafeArea(edges: .bottom)
+        .ignoresSafeArea(edges: topStrip.isUsed ? [.top, .bottom] : .bottom)
         .toolbar(.hidden, for: .navigationBar)
         // No under-bar treatment: the grid meets the opaque app-background bar with a
         // hard edge — no frost, no separate strip, no gradient fade.
@@ -425,6 +421,8 @@ struct ContentView: View {
             },
             ignoredEdges: listingSafeArea.ignoredEdges
         )
+        // Rebuilt when the Duo's side column goes: the pager keeps its old, narrower frame.
+        .id(listingSafeArea.bleedsIntoHorizontalInsets)
         // Flash the day name and retire the swipe hint whenever the day
         // changes — by a swipe OR a date-pill tap (both move this selection).
         .onChange(of: dateFilter) {

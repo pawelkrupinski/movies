@@ -164,6 +164,8 @@ let package = Package(
                 "Views/Palette.swift",
                 "Views/PosterChainImage.swift",
                 "Views/InterfaceOrientationReader.swift",
+                "Views/FoldableScreen.swift",
+                "Views/WindowReader.swift",
                 "Views/RatingBadgesView.swift",
                 "Views/RatingPillStyle.swift",
                 "Views/ShowingsView.swift",

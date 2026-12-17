@@ -16,7 +16,9 @@ import Foundation
 /// a column down the right edge: a trailing-only inset (84 pt, folded in
 /// portrait and unfolded in landscape) holding live system UI, so the grid
 /// stays out of it as it stays out from under the top status bar. So the grid
-/// bleeds into the horizontal insets only when they are symmetric.
+/// bleeds into the horizontal insets only when they are symmetric. The app turns
+/// that column off (`FoldableScreen`), so it is there only in the first
+/// layouts of a launch.
 ///
 /// A one-sided inset can't be bled into cleanly anyway. Ignoring it made
 /// SwiftUI lay the bar-and-grid stack out wider than the window, which dragged

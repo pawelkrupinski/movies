@@ -26,9 +26,11 @@ struct TopBar: View {
     let filtersActive: Bool
     let onTapFilters: () -> Void
     @Environment(\.listingViewportWidth) private var viewportWidth
+    /// On a foldable the bar sits in this strip, beside the camera and scaled to the room there.
+    @Environment(\.topStrip) private var strip
 
     var body: some View {
-        let scale = TopBarLayout.viewportScale(width: viewportWidth)
+        let scale = TopBarLayout.viewportScale(width: strip.barWidth(windowWidth: viewportWidth))
         // `spacing: 6 * scale` matches the inter-pill gap inside
         // `DatePillsRow`, so every gap on the bar — 🎬 → pills,
         // pills → search/Filtry — reads as the same width as the
@@ -57,6 +59,9 @@ struct TopBar: View {
         // grid scrolling beneath it.
         .padding(.top, 2 * scale)
         .padding(.bottom, 4 * scale)
+        .padding(.leading, strip.leading)
+        .padding(.trailing, strip.trailing)
+        .frame(height: strip.isUsed ? strip.height : nil)
         // No background here on purpose. The bar's backing is the opaque
         // app-background drawn in `ContentView` (`.background(Color(
         // .systemBackground)…)`); the grid meets it with a hard edge — no

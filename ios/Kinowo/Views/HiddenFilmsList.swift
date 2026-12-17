@@ -34,6 +34,7 @@ struct HiddenFilmsList: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("search.placeholder"))
         .navigationTitle("filtersheet.hidden_films")
         .navigationBarTitleDisplayMode(.inline)
+        .fillsFoldableScreen()
         .onChange(of: prefs.hiddenFilms) { _, new in
             if new.isEmpty { dismiss() }
         }

@@ -85,6 +85,7 @@ final class InitialGapUITests: XCTestCase {
     /// 8pt. (Measured relative to the bar's own anchors, so it's independent of
     /// the breathing gap below the bar.)
     func testNavbarBottomPaddingHalved() throws {
+        try XCTSkipIf(XCUIDevice.shared.hinge != nil, "a foldable centres the bar in the camera's taller strip")
         XCTAssertTrue(firstFilmCard().waitForExistence(timeout: 30), "Grid never mounted")
         Thread.sleep(forTimeInterval: 1.0)
         let edgeY = barBottom()

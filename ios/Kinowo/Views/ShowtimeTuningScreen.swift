@@ -58,6 +58,7 @@ struct ShowtimeTuningScreen: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .ignoresSafeArea(edges: .bottom)
+        .hostsPagedGrids()
         // Every page reads the card-level styles too (kina + film embed real
         // cards / pills), so inject them once for the whole pager.
         .environment(\.showtimePillStyle, style)

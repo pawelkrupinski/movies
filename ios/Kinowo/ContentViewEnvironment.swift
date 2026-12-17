@@ -11,6 +11,10 @@ extension EnvironmentValues {
 }
 
 extension ListingSafeArea {
+    init(_ geo: GeometryProxy) {
+        self.init(safeWidth: geo.size.width, leading: geo.safeAreaInsets.leading, trailing: geo.safeAreaInsets.trailing)
+    }
+
     /// The safe-area edges the paged grid ignores: always the bottom (the grid
     /// scrolls under the home indicator), the horizontal ones only when it
     /// bleeds into them.

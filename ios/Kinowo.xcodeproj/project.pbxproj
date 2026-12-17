@@ -113,6 +113,7 @@
 		DD00000000000000000290 /* RoomTooltipUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000290 /* RoomTooltipUITests.swift */; };
 		DD00000000000000000305 /* RotationColumnsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000305 /* RotationColumnsUITests.swift */; };
 		DD00000000000000000404 /* WindowFillsScreenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000404 /* WindowFillsScreenUITests.swift */; };
+		DD0000000000000000D003 /* FoldableScreenUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D003 /* FoldableScreenUITests.swift */; };
 		DD00000000000000000306 /* NavbarFadeUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000306 /* NavbarFadeUITests.swift */; };
 		DD00000000000000000307 /* CityChoiceSearchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000307 /* CityChoiceSearchUITests.swift */; };
 		DD00000000000000000308 /* CityChoiceLocateUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000308 /* CityChoiceLocateUITests.swift */; };
@@ -125,12 +126,16 @@
 		DD00000000000000000044 /* SwipeHint.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000044 /* SwipeHint.swift */; };
 		DD00000000000000000080 /* TopBarLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000080 /* TopBarLayout.swift */; };
 		DD0000000000000000A5E1 /* ListingSafeArea.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5E1 /* ListingSafeArea.swift */; };
+		DD0000000000000000D001 /* TopStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D001 /* TopStrip.swift */; };
+		DD0000000000000000D004 /* PagedGridInset.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D004 /* PagedGridInset.swift */; };
 		DD00000000000000000036 /* FormatTokenFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000036 /* FormatTokenFilter.swift */; };
 		DD00000000000000000050 /* PosterStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000050 /* PosterStore.swift */; };
 		DD00000000000000000051 /* CachedAsyncImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000051 /* CachedAsyncImage.swift */; };
 		DD000000000000000004C1 /* DetailPosterCacheUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000004C1 /* DetailPosterCacheUITests.swift */; };
 		DD00000000000000000052 /* PosterChainImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000052 /* PosterChainImage.swift */; };
 		DD0000000000000000A601 /* InterfaceOrientationReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A601 /* InterfaceOrientationReader.swift */; };
+		DD0000000000000000D002 /* FoldableScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D002 /* FoldableScreen.swift */; };
+		DD0000000000000000D005 /* WindowReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D005 /* WindowReader.swift */; };
 		DD00000000000000000300 /* City.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000300 /* City.swift */; };
 		DD7185CD2ED7C01174CA90 /* CitySearchRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7185CD2ED7C01174CA90 /* CitySearchRows.swift */; };
 		DD00000000000000000304 /* HiddenFilmsFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000304 /* HiddenFilmsFilter.swift */; };
@@ -261,6 +266,7 @@
 		CC00000000000000000290 /* RoomTooltipUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomTooltipUITests.swift; sourceTree = "<group>"; };
 		CC00000000000000000305 /* RotationColumnsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RotationColumnsUITests.swift; sourceTree = "<group>"; };
 		CC00000000000000000404 /* WindowFillsScreenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFillsScreenUITests.swift; sourceTree = "<group>"; };
+		CC0000000000000000D003 /* FoldableScreenUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoldableScreenUITests.swift; sourceTree = "<group>"; };
 		CC00000000000000000306 /* NavbarFadeUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavbarFadeUITests.swift; sourceTree = "<group>"; };
 		CC00000000000000000307 /* CityChoiceSearchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityChoiceSearchUITests.swift; sourceTree = "<group>"; };
 		CC00000000000000000308 /* CityChoiceLocateUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityChoiceLocateUITests.swift; sourceTree = "<group>"; };
@@ -272,12 +278,16 @@
 		CC00000000000000000044 /* SwipeHint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeHint.swift; sourceTree = "<group>"; };
 		CC00000000000000000080 /* TopBarLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopBarLayout.swift; sourceTree = "<group>"; };
 		CC0000000000000000A5E1 /* ListingSafeArea.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListingSafeArea.swift; sourceTree = "<group>"; };
+		CC0000000000000000D001 /* TopStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopStrip.swift; sourceTree = "<group>"; };
+		CC0000000000000000D004 /* PagedGridInset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagedGridInset.swift; sourceTree = "<group>"; };
 		CC00000000000000000036 /* FormatTokenFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormatTokenFilter.swift; sourceTree = "<group>"; };
 		CC00000000000000000050 /* PosterStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosterStore.swift; sourceTree = "<group>"; };
 		CC00000000000000000051 /* CachedAsyncImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CachedAsyncImage.swift; sourceTree = "<group>"; };
 		CC000000000000000004C1 /* DetailPosterCacheUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailPosterCacheUITests.swift; sourceTree = "<group>"; };
 		CC00000000000000000052 /* PosterChainImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosterChainImage.swift; sourceTree = "<group>"; };
 		CC0000000000000000A601 /* InterfaceOrientationReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceOrientationReader.swift; sourceTree = "<group>"; };
+		CC0000000000000000D002 /* FoldableScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoldableScreen.swift; sourceTree = "<group>"; };
+		CC0000000000000000D005 /* WindowReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowReader.swift; sourceTree = "<group>"; };
 		CC00000000000000000300 /* City.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = City.swift; sourceTree = "<group>"; };
 		CC7185CD2ED7C01174CA90 /* CitySearchRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CitySearchRows.swift; sourceTree = "<group>"; };
 		CC00000000000000000304 /* HiddenFilmsFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenFilmsFilter.swift; sourceTree = "<group>"; };
@@ -390,6 +400,8 @@
 				CC00000000000000000044 /* SwipeHint.swift */,
 				CC00000000000000000080 /* TopBarLayout.swift */,
 				CC0000000000000000A5E1 /* ListingSafeArea.swift */,
+				CC0000000000000000D001 /* TopStrip.swift */,
+				CC0000000000000000D004 /* PagedGridInset.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -472,6 +484,8 @@
 				CC00000000000000000051 /* CachedAsyncImage.swift */,
 				CC00000000000000000052 /* PosterChainImage.swift */,
 				CC0000000000000000A601 /* InterfaceOrientationReader.swift */,
+				CC0000000000000000D002 /* FoldableScreen.swift */,
+				CC0000000000000000D005 /* WindowReader.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -507,6 +521,7 @@
 				CC00000000000000000290 /* RoomTooltipUITests.swift */,
 				CC00000000000000000305 /* RotationColumnsUITests.swift */,
 				CC00000000000000000404 /* WindowFillsScreenUITests.swift */,
+				CC0000000000000000D003 /* FoldableScreenUITests.swift */,
 				CC00000000000000000306 /* NavbarFadeUITests.swift */,
 				CC00000000000000000307 /* CityChoiceSearchUITests.swift */,
 				CC00000000000000000308 /* CityChoiceLocateUITests.swift */,
@@ -697,11 +712,15 @@
 				DD00000000000000000044 /* SwipeHint.swift in Sources */,
 				DD00000000000000000080 /* TopBarLayout.swift in Sources */,
 				DD0000000000000000A5E1 /* ListingSafeArea.swift in Sources */,
+				DD0000000000000000D001 /* TopStrip.swift in Sources */,
+				DD0000000000000000D004 /* PagedGridInset.swift in Sources */,
 				DD00000000000000000036 /* FormatTokenFilter.swift in Sources */,
 				DD00000000000000000050 /* PosterStore.swift in Sources */,
 				DD00000000000000000051 /* CachedAsyncImage.swift in Sources */,
 				DD00000000000000000052 /* PosterChainImage.swift in Sources */,
 				DD0000000000000000A601 /* InterfaceOrientationReader.swift in Sources */,
+				DD0000000000000000D002 /* FoldableScreen.swift in Sources */,
+				DD0000000000000000D005 /* WindowReader.swift in Sources */,
 				DD00000000000000000300 /* City.swift in Sources */,
 				DD7185CD2ED7C01174CA90 /* CitySearchRows.swift in Sources */,
 				DD00000000000000000E01 /* Country.swift in Sources */,
@@ -751,6 +770,7 @@
 				DD00000000000000000290 /* RoomTooltipUITests.swift in Sources */,
 				DD00000000000000000305 /* RotationColumnsUITests.swift in Sources */,
 				DD00000000000000000404 /* WindowFillsScreenUITests.swift in Sources */,
+				DD0000000000000000D003 /* FoldableScreenUITests.swift in Sources */,
 				DD00000000000000000306 /* NavbarFadeUITests.swift in Sources */,
 				DD00000000000000000307 /* CityChoiceSearchUITests.swift in Sources */,
 				DD00000000000000000308 /* CityChoiceLocateUITests.swift in Sources */,

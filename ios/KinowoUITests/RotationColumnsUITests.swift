@@ -181,9 +181,7 @@ final class RotationColumnsUITests: XCTestCase {
     /// physical edge, under the island's symmetric insets (the owner,
     /// 2026-11-07). The bar used to run under the island with the grid. The
     /// iPhone's insets are 62 pt, so Filtry ends well over 30 pt before the
-    /// grid's trailing card edge. (The unfolded iPhone Duo's one-sided status
-    /// column is not bled into, see `ListingSafeArea`; its inner display can't
-    /// be rotated from XCUITest anyway.)
+    /// grid's trailing card edge.
     func testLandscapeTopBarStaysInsideTheSafeAreaWhileTheGridSpansTheWindow() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "an iPad has no horizontal insets in landscape")
         try rotateToLandscape()

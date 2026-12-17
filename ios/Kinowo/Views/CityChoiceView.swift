@@ -128,6 +128,7 @@ struct CityChoiceView: View {
             }
             .navigationTitle("citygate.nav_title")
             .navigationBarTitleDisplayMode(.inline)
+            .fillsFoldableScreen()
             // Switching country changes what every step means, so neither a
             // half-typed query nor a state from the country just left survives it.
             .onChange(of: countryCode) {
@@ -138,7 +139,7 @@ struct CityChoiceView: View {
             }
             .accessibilityIdentifier(A11y.CityGate.picker)
             .toolbar { locateToolbarItem }
-            .sheet(isPresented: locatedSheetShown) { locatedSheet }
+            .sheet(isPresented: locatedSheetShown) { locatedSheet.fillsFoldableScreen() }
         }
     }
 

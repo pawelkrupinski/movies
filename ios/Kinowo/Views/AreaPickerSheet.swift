@@ -57,16 +57,20 @@ struct AreaPickerSheet: View {
             }
             .navigationTitle(Text("areapicker.title"))
             .navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge: .bottom) {
-                Button(action: confirm) {
-                    Text("areapicker.confirm").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .padding()
-                .accessibilityIdentifier("areapicker.confirm")
-            }
+            .fillsFoldableScreen()
+            .safeAreaInset(edge: .bottom) { confirmButton }
         }
+        .fillsFoldableScreen()
         .onAppear { if selection.all.isEmpty { selection = AreaSelection(areas: catalog.areas) } }
+    }
+
+    private var confirmButton: some View {
+        Button(action: confirm) {
+            Text("areapicker.confirm").frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .padding()
+        .accessibilityIdentifier("areapicker.confirm")
     }
 
     /// Checked / mixed / empty — the three states of the master row. SwiftUI has

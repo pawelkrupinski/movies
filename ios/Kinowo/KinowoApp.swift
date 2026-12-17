@@ -86,7 +86,7 @@ struct KinowoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            withLaunchTasks(configuredRoot)
+            withLaunchTasks(configuredRoot).detectingFoldable()
         }
     }
 
