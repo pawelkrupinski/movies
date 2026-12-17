@@ -8,11 +8,12 @@ import importlib.machinery
 import importlib.util
 import os
 import sys
-import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
 _loader = importlib.machinery.SourceFileLoader("fleet_ssh", os.path.join(HERE, "fleet-ssh"))
 _spec = importlib.util.spec_from_loader("fleet_ssh", _loader)
 assert _spec is not None
@@ -22,41 +23,48 @@ _loader.exec_module(fleet_ssh)
 
 class InstallSshConfig(unittest.TestCase):
     def setUp(self) -> None:
-        self.dir = tempfile.TemporaryDirectory()
-        self.addCleanup(self.dir.cleanup)
-        self.path = os.path.join(self.dir.name, "config")
+        self.files = Files.in_memory()
+        self.path = "/home/me/.ssh/config"
+        self.config = fleet_ssh.SshConfigFile(self.files, self.path)
 
     def write(self, text: str) -> None:
-        with open(self.path, "w") as f:
-            f.write(text)
+        self.files.write_text(self.path, text)
 
     def read(self) -> str:
-        with open(self.path) as f:
-            return f.read()
+        return self.files.read_text(self.path)
 
     def test_rerun_keeps_the_stanza_after_the_block_on_its_own_line(self) -> None:
         block = fleet_ssh.ssh_config({"a": "1.1.1.1"}, "me")
         self.write("Host before\n    User x\n" + block + "Host zed\n    User z\n")
-        fleet_ssh.install_ssh_config(block, fleet_ssh.SshConfigFile(self.path))
+        fleet_ssh.install_ssh_config(block, self.config)
         self.assertIn("# END fleet-ssh\nHost zed\n", self.read())
 
     def test_rerun_is_idempotent(self) -> None:
         block = fleet_ssh.ssh_config({"a": "1.1.1.1"}, "me")
         self.write("Host before\n" + block + "Host zed\n")
-        fleet_ssh.install_ssh_config(block, fleet_ssh.SshConfigFile(self.path))
+        fleet_ssh.install_ssh_config(block, self.config)
         once = self.read()
-        fleet_ssh.install_ssh_config(block, fleet_ssh.SshConfigFile(self.path))
-        fleet_ssh.install_ssh_config(block, fleet_ssh.SshConfigFile(self.path))
+        fleet_ssh.install_ssh_config(block, self.config)
+        fleet_ssh.install_ssh_config(block, self.config)
         self.assertEqual(once, self.read())
         self.assertEqual(1, once.count(fleet_ssh.SSH_CONFIG_BEGIN))
 
     def test_new_block_replaces_the_old_one(self) -> None:
         self.write(fleet_ssh.ssh_config({"a": "1.1.1.1"}, "me") + "Host zed\n")
-        fleet_ssh.install_ssh_config(fleet_ssh.ssh_config({"b": "2.2.2.2"}, "me"), fleet_ssh.SshConfigFile(self.path))
+        fleet_ssh.install_ssh_config(fleet_ssh.ssh_config({"b": "2.2.2.2"}, "me"), self.config)
         text = self.read()
         self.assertIn("2.2.2.2", text)
         self.assertNotIn("1.1.1.1", text)
         self.assertTrue(text.endswith("Host zed\n"))
+
+
+    def test_a_new_config_is_private_and_an_existing_ones_mode_is_kept(self) -> None:
+        block = fleet_ssh.ssh_config({"a": "1.1.1.1"}, "me")
+        fleet_ssh.install_ssh_config(block, self.config)
+        self.assertEqual(0o600, self.files.mode(self.path))
+        self.files.replace_text(self.path, "Host x\n", 0o640)
+        fleet_ssh.install_ssh_config(block, self.config)
+        self.assertEqual(0o640, self.files.mode(self.path))
 
 
 class WithBlock(unittest.TestCase):

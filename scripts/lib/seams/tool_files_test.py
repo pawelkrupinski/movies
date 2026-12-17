@@ -9,6 +9,7 @@ from __future__ import annotations
 import errno
 import os
 import shutil
+import socket
 import sys
 import tempfile
 import unittest
@@ -45,6 +46,17 @@ class Contract:
             self.f.write_text("d/a.txt", "x")
             self.assertEqual(
                 (os.path.realpath(self.f.path("d")), "", ""), (self.f.physical("d"), self.f.physical("d/a.txt"), self.f.physical("gone")))
+        def test_a_replacement_names_the_mode_a_file_then_has(self) -> None:
+            self.f.replace_text("run.sh", "#!/bin/sh\n", mode=0o750)
+            self.assertEqual(0o750, self.f.mode("run.sh"))
+            with self.assertRaises(FileNotFoundError):
+                self.f.mode("gone")
+
+        def test_a_file_a_directory_and_nothing_are_no_socket(self) -> None:
+            self.f.write_text("a.txt", "x")
+            self.f.make_directories("d")
+            self.assertEqual([False, False, False], [self.f.is_socket(p) for p in ("a.txt", "d", "gone")])
+
         def test_touch_makes_a_files_mtime_now_and_a_missing_file_is_an_error(self) -> None:
             self.f.write_text("a.txt", "x")
             self.age("a.txt", 5.0)
@@ -329,6 +341,13 @@ class LocalDiskContractTest(Contract.FilesContract):
         self.assertEqual([True, True, False], [self.f.is_link(p) for p in ("file-link", "dir-link", "real")])
         self.assertEqual([self.f.path("file-link"), self.f.path("real/x.txt")], self.f.under("."))
 
+    def test_a_unix_socket_file_is_a_socket(self) -> None:
+        with tempfile.TemporaryDirectory(dir="/tmp") as short:  # a socket's path must fit 104 bytes
+            address = os.path.join(short, "s")
+            with socket.socket(socket.AF_UNIX) as listening:
+                listening.bind(address)
+                self.assertTrue(Files(tool_files.LocalDisk(), short).is_socket("s"))
+
     def test_a_copied_entry_that_is_a_link_stays_a_link(self) -> None:
         self.f.write_text("real/x.txt", "x")
         os.symlink(self.f.path("real/x.txt"), self.f.path("file-link"))
@@ -394,6 +413,12 @@ class InMemoryDiskContractTest(Contract.FilesContract):
         self.assertEqual([self.f.path("file-link"), self.f.path("real/x.txt")], self.f.under("."))
         self.f.remove("file-link")
         self.assertFalse(self.f.is_link("file-link"))
+
+    def test_a_socket_is_the_path_a_test_marks_one(self) -> None:
+        self.f.write_text("s", "")
+        assert isinstance(self.f.disk, tool_files.InMemoryDisk)
+        self.f.disk.sockets.add(self.f.path("s"))
+        self.assertEqual([True, False], [self.f.is_socket("s"), self.f.is_socket("t")])
 
     def test_a_write_into_no_directory_or_over_one_fails_as_the_disk_would(self) -> None:
         disk = tool_files.InMemoryDisk()

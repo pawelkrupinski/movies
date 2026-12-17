@@ -31,6 +31,8 @@ class InMemoryDisk:
         self.stamps: Dict[str, float] = {}
         self.directories: Set[str] = {os.sep}
         self.links: Set[str] = set()  # the paths that are symbolic links (a test marks one: the disk makes none itself)
+        self.modes: Dict[str, int] = {}  # the permission bits a replacement named (a file never given one reads 0o644)
+        self.sockets: Set[str] = set()  # the paths that are unix sockets (a test marks one: the disk makes none itself)
         self.scratches = 0
 
     def read(self, path: str) -> bytes:
@@ -58,6 +60,8 @@ class InMemoryDisk:
 
     def replace(self, path: str, data: bytes, mode: Optional[int]) -> None:
         self.write(path, data)
+        if mode is not None:
+            self.modes[path] = mode
 
     def make_directories(self, path: str) -> None:
         while path not in self.directories:
@@ -78,6 +82,9 @@ class InMemoryDisk:
     def is_link(self, path: str) -> bool:
         return path in self.links
 
+    def is_socket(self, path: str) -> bool:
+        return path in self.sockets
+
     def real_path(self, path: str) -> str:
         return path
 
@@ -92,6 +99,7 @@ class InMemoryDisk:
             raise FileNotFoundError(path)
         del self.files[path], self.stamps[path]
         self.links.discard(path)
+        self.modes.pop(path, None)
 
     def size(self, path: str) -> int:
         return len(self.read(path))
@@ -100,6 +108,11 @@ class InMemoryDisk:
         if path not in self.stamps:
             raise FileNotFoundError(path)
         return self.stamps[path]
+
+    def mode(self, path: str) -> int:
+        if path not in self.files:
+            raise FileNotFoundError(path)
+        return self.modes.get(path, 0o644)
 
     def touch(self, path: str) -> None:
         if path not in self.files:
@@ -175,6 +188,7 @@ class InMemoryDisk:
         below = path + os.sep
         self.files = {p: d for p, d in self.files.items() if p != path and not p.startswith(below)}
         self.stamps = {p: t for p, t in self.stamps.items() if p in self.files}
+        self.modes = {p: m for p, m in self.modes.items() if p in self.files}
         self.directories = {p for p in self.directories if p != path and not p.startswith(below)}
 
 

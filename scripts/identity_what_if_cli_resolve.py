@@ -28,7 +28,7 @@ class KeptJvms(KeptJvmFiles):
     """The kept JVMs under <cache>/what-if-serve: `<key>.pid`, `.sock`, `.tree`, `.log`, `.keeper.log` a tree and code."""
 
     def __init__(self, ctx: Context) -> None:
-        super().__init__(ctx.runner, ctx.env, ctx.log, os.path.join(ctx.cache, "what-if-serve"), KEPT_PATTERN)
+        super().__init__(ctx.files, ctx.runner, ctx.env, ctx.log, os.path.join(ctx.cache, "what-if-serve"), KEPT_PATTERN)
         self.ctx = ctx
         self.idle_minutes = ctx.knob("KINOWO_IDENTITY_WHAT_IF_IDLE_MINUTES", "10")
 
@@ -80,7 +80,7 @@ class Resolver:
         return True
 
     def failed(self, cc: str, tree: str, log: str) -> bool:
-        tail_to_stderr(log, 30)
+        tail_to_stderr(self.ctx.files, log, 30)
         self.ctx.log(f"{cc}: WhatIfResolve failed in {tree} (log {log})")
         return False
 
@@ -90,7 +90,7 @@ class Resolver:
         sock = self.kept.path(key, ".sock")
         self.ctx.files.make_directories(self.kept.dir)
         for _ in range(2):
-            if not is_socket(sock) or not self.kept.is_kept(read(self.kept.path(key, ".pid"))):
+            if not is_socket(self.ctx.files, sock) or not self.kept.is_kept(read(self.ctx.files, self.kept.path(key, ".pid"))):
                 code = self.start_kept(tree, key, sock)
                 if code:
                     return code
@@ -110,7 +110,7 @@ class Resolver:
             self.failed(cc, tree, log)
             return 2
         self.ctx.log(f"the kept JVM went away ({rc}): starting another")
-        remove(sock)
+        remove(self.ctx.files, sock)
         return 3
 
     def start_kept(self, tree: str, key: str, sock: str) -> int:
@@ -119,7 +119,7 @@ class Resolver:
         cp = self.classpath(tree)
         if cp is None:
             return 2
-        remove(sock)
+        remove(self.ctx.files, sock)
         self.kept.drop_older(key, tree)
         log = self.kept.path(key, ".log")
         self.ctx.log(f"starting a kept JVM for {tree} (log {log}; stops after {self.kept.idle_minutes} idle minutes)")
@@ -128,9 +128,9 @@ class Resolver:
 
     def listening(self, pid: str, sock: str, log: str) -> int:
         started = self.ctx.seconds()
-        while not is_socket(sock):
+        while not is_socket(self.ctx.files, sock):
             if not alive(pid):
-                tail_to_stderr(log, 20)
+                tail_to_stderr(self.ctx.files, log, 20)
                 self.ctx.log("the kept JVM did not start")
                 return 3
             if self.ctx.seconds() - started >= START_LIMIT:

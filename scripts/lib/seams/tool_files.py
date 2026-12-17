@@ -35,6 +35,7 @@ import fnmatch
 import io
 import os
 import shutil
+import stat
 import tempfile
 from types import TracebackType
 from typing import BinaryIO, Callable, Iterator, List, Optional, Protocol
@@ -65,6 +66,8 @@ class Disk(Protocol):
 
     def is_link(self, path: str) -> bool: ...                              # a symbolic link; False when there is none
 
+    def is_socket(self, path: str) -> bool: ...                            # a unix socket file; False when there is none
+
     def names(self, directory: str) -> List[str]: ...                      # FileNotFoundError; any order
 
     def real_path(self, path: str) -> str: ...                             # links resolved; the disk's own names, so a path as is
@@ -74,6 +77,8 @@ class Disk(Protocol):
     def size(self, path: str) -> int: ...                                  # in bytes, none read; FileNotFoundError
 
     def mtime(self, path: str) -> float: ...                               # FileNotFoundError
+
+    def mode(self, path: str) -> int: ...                                  # the permission bits (0o755); FileNotFoundError
 
     def touch(self, path: str) -> None: ...                                # its modification time now; FileNotFoundError
 
@@ -135,6 +140,12 @@ class LocalDisk:
     def is_link(self, path: str) -> bool:
         return os.path.islink(path)
 
+    def is_socket(self, path: str) -> bool:
+        try:
+            return stat.S_ISSOCK(os.stat(path).st_mode)
+        except OSError:
+            return False
+
     def names(self, directory: str) -> List[str]:
         return os.listdir(directory)
 
@@ -149,6 +160,9 @@ class LocalDisk:
 
     def mtime(self, path: str) -> float:
         return os.path.getmtime(path)
+
+    def mode(self, path: str) -> int:
+        return stat.S_IMODE(os.stat(path).st_mode)
 
     def touch(self, path: str) -> None:
         os.utime(path, None)
@@ -257,6 +271,10 @@ class Files:
 
     def is_link(self, path: str) -> bool:
         return self.disk.is_link(self.path(path))
+
+    def is_socket(self, path: str) -> bool:
+        """A unix socket file stands at `path` (a kept JVM's listening address)."""
+        return self.disk.is_socket(self.path(path))
 
     def copy_entry(self, source: str, target: str) -> None:
         """One file or link copied beside what is there, as `cp -a` does, so a staged tree is merged entry by entry."""
@@ -391,6 +409,10 @@ class Files:
 
     def mtime(self, path: str) -> float:
         return self.disk.mtime(self.path(path))
+
+    def mode(self, path: str) -> int:
+        """A file's permission bits, as `replace_text(..., mode=)` sets them; FileNotFoundError when there is none."""
+        return self.disk.mode(self.path(path))
 
     def touch(self, path: str) -> None:
         """The file's modification time made now; FileNotFoundError when there is none."""

@@ -4,42 +4,37 @@ shared cache -- and the file and process helpers their callers share. What start
 scripts/identity-tools's (identity_kept_jvm_start, identity_kept_jvm_keep), through scripts/lib/processes/tool_shell.py.
 
   KeptJvmFiles(runner, env, log, directory, pattern)  the directory's JVMs, each told by `pattern` in its command line
-  read(path), remove(*paths), is_socket(path), alive(pid), tail_to_stderr(path, n)"""
+  read(files, path), remove(files, *paths), is_socket(files, path), alive(pid), tail_to_stderr(files, path, n)"""
 from __future__ import annotations
 
-import glob
 import os
 import re
 import signal
-import stat
 import sys
 from typing import Callable, Mapping, Optional, Sequence
 
 import tool_process
+from seams.tool_files import Files
 
 
-def read(path: str) -> str:
+def read(files: Files, path: str) -> str:
     """`$(cat path 2>/dev/null)`."""
     try:
-        with open(path) as f:
-            return f.read().rstrip("\n")
+        return files.read_text(path).rstrip("\n")
     except OSError:
         return ""
 
 
-def remove(*paths: str) -> None:
+def remove(files: Files, *paths: str) -> None:
     for path in paths:
         try:
-            os.remove(path)
+            files.remove(path, missing_ok=False)
         except OSError:
             pass
 
 
-def is_socket(path: str) -> bool:
-    try:
-        return stat.S_ISSOCK(os.stat(path).st_mode)
-    except OSError:
-        return False
+def is_socket(files: Files, path: str) -> bool:
+    return files.is_socket(path)
 
 
 def pid_number(pid: str) -> Optional[int]:
@@ -61,11 +56,10 @@ def _signalable(number: int) -> bool:
     return True
 
 
-def tail_to_stderr(path: str, n: int) -> None:
+def tail_to_stderr(files: Files, path: str, n: int) -> None:
     """`tail -<n> <path> >&2`."""
     try:
-        with open(path, errors="replace") as f:
-            text = f.read()
+        text = files.read_text(path, errors="replace")
     except OSError:
         return
     sys.stderr.write(last_lines(text, n))
@@ -84,9 +78,9 @@ class KeptJvmFiles:
     """The kept JVMs whose files lie in `directory`, a JVM told from another process by `pattern` (a regex) in its
     command line: a pid file outlives its process, and the pid comes back as someone else's."""
 
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], log: Callable[[str], None],
+    def __init__(self, files: Files, runner: tool_process.Runner, env: Mapping[str, str], log: Callable[[str], None],
                  directory: str, pattern: str) -> None:
-        self.runner, self.env, self.log, self.dir, self.pattern = runner, env, log, directory, pattern
+        self.files, self.runner, self.env, self.log, self.dir, self.pattern = files, runner, env, log, directory, pattern
 
     def path(self, key: str, suffix: str) -> str:
         return os.path.join(self.dir, key + suffix)
@@ -109,13 +103,13 @@ class KeptJvmFiles:
 
     def stop_all(self, forget: Sequence[str] = (".sock", ".tree")) -> None:
         """--stop-served: every kept JVM stopped, its pid file and its `forget` files removed."""
-        for pidf in sorted(glob.glob(os.path.join(self.dir, "*.pid"))):
-            if not os.path.isfile(pidf):
+        for pidf in self.files.matching(self.dir, "*.pid"):
+            if not self.files.is_file(pidf):
                 continue
-            if self.stop(read(pidf)):
-                self.log(f"stopped the kept JVM {read(pidf)}")
+            if self.stop(read(self.files, pidf)):
+                self.log(f"stopped the kept JVM {read(self.files, pidf)}")
             stem = pidf[:-len(".pid")]
-            remove(pidf, *(stem + suffix for suffix in forget))
+            remove(self.files, pidf, *(stem + suffix for suffix in forget))
 
     def start(self, shell: Callable[[str, Sequence[str]], object], label: str, tree: str, key: str, keeper: str,
               java: Sequence[str]) -> str:
@@ -123,15 +117,14 @@ class KeptJvmFiles:
         to `<keeper> --keep-served <pid>`), its tree noted beside it: the JVM's pid."""
         shell("identity_kept_jvm_start", [label, tree, self.path(key, ".log"), self.path(key, ".pid"),
                                           self.path(key, ".keeper.log"), keeper, *java])
-        with open(self.path(key, ".tree"), "w") as f:
-            f.write(tree + "\n")
-        return read(self.path(key, ".pid"))
+        self.files.write_text(self.path(key, ".tree"), tree + "\n")
+        return read(self.files, self.path(key, ".pid"))
 
     def drop_older(self, key: str, tree: str, said: str = "") -> None:
         """An older code of this tree (an edit of this checkout) keeps no JVM of its own; each one stopped is `said`."""
-        for treef in sorted(glob.glob(os.path.join(self.dir, "*.tree"))):
+        for treef in self.files.matching(self.dir, "*.tree"):
             stem = treef[:-len(".tree")]
-            if os.path.isfile(treef) and os.path.basename(stem) != key and read(treef) == tree:
-                if self.stop(read(stem + ".pid")) and said:
+            if self.files.is_file(treef) and os.path.basename(stem) != key and read(self.files, treef) == tree:
+                if self.stop(read(self.files, stem + ".pid")) and said:
                     self.log(said)
-                remove(treef, stem + ".pid", stem + ".sock")
+                remove(self.files, treef, stem + ".pid", stem + ".sock")

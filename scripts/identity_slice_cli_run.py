@@ -20,7 +20,7 @@ GONE = (111, 112)  # kept_jvm_call: nothing listens at the socket / the JVM went
 class Slicer:
     def __init__(self, ctx: Context, keys: Keys, keeper: str) -> None:
         self.ctx, self.keys, self.keeper = ctx, keys, keeper
-        self.kept = KeptJvmFiles(ctx.runner, ctx.env, ctx.log, os.path.join(ctx.cache, "serve"), KEPT_PATTERN)
+        self.kept = KeptJvmFiles(ctx.files, ctx.runner, ctx.env, ctx.log, os.path.join(ctx.cache, "serve"), KEPT_PATTERN)
         # A kept JVM's idle exit: as sbt-warm's kept server's, 10 minutes, not 30 -- each holds a JVM slot while idle
         self.idle_minutes = ctx.knob("KINOWO_IDENTITY_SLICE_IDLE_MINUTES", "10")
 
@@ -54,7 +54,7 @@ class Slicer:
         key = Keys.serve_key(tree, ref, o.cc, self.ctx.recording, o.families)
         sock = self.kept.path(key, ".sock")
         for _ in range(2):
-            if not is_socket(sock) or not alive(read(self.kept.path(key, ".pid")) or "0"):
+            if not is_socket(self.ctx.files, sock) or not alive(read(self.ctx.files, self.kept.path(key, ".pid")) or "0"):
                 if not self.start(tree, ref, key, sock):
                     return 1
             # this request's cores (the JVM gate): the keeper holds only the memory
@@ -64,7 +64,7 @@ class Slicer:
             if rc not in GONE:
                 return rc
             self.ctx.log(f"the kept JVM went away ({rc}): starting another")
-            remove(sock)
+            remove(self.ctx.files, sock)
         return 1
 
     def start(self, tree: str, ref: str, key: str, sock: str) -> bool:
@@ -73,7 +73,7 @@ class Slicer:
         if cp is None:
             return False
         self.ctx.files.make_directories(self.kept.dir)
-        remove(sock)
+        remove(self.ctx.files, sock)
         # an edit of this checkout is a new ref key, and each kept JVM holds up to 6 GB: the older state's is stopped
         self.kept.drop_older(key, tree, f"stopped the kept JVM of an older state of {tree}")
         log = self.kept.path(key, ".log")
@@ -89,14 +89,14 @@ class Slicer:
         deadline, not waited on forever."""
         limit = int(self.ctx.knob("KINOWO_IDENTITY_SLICE_START_SECONDS", "900"))
         started = self.ctx.clock()
-        while not is_socket(sock):
+        while not is_socket(self.ctx.files, sock):
             if not alive(pid):
                 self.ctx.tail(20, log)
                 self.ctx.log("the kept JVM did not start")
                 return False
             if int(self.ctx.clock()) - int(started) >= limit:
                 self.kept.stop(pid)
-                remove(self.kept.path(os.path.basename(log)[:-len(".log")], ".pid"))
+                remove(self.ctx.files, self.kept.path(os.path.basename(log)[:-len(".log")], ".pid"))
                 self.ctx.tail(20, log)
                 self.ctx.log(f"the kept JVM did not listen within {limit}s: stopped ($KINOWO_IDENTITY_SLICE_START_SECONDS)")
                 return False
