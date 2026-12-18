@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from types import FrameType
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, TextIO, Tuple
 
+from processes import machine
 from seams.tool_files import Files
 from mobile.store_edge import Edge as Edge, after_highest as after_highest, existing as existing  # noqa: F401
 from mobile.store_edge import make_directory as make_directory, naps as naps, next_shot_number as next_shot_number
@@ -179,10 +180,9 @@ def refusal(holder: str, alive: bool, resource: str) -> str:
 
 def _alive(pid: str) -> bool:
     try:
-        os.kill(int(pid), 0)
-    except (OSError, ValueError):
+        return machine.send(int(pid), 0)
+    except ValueError:
         return False
-    return True
 
 
 # ── where shots land ──────────────────────────────────────────────────────────

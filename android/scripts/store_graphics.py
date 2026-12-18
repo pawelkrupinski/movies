@@ -29,7 +29,6 @@ import base64
 import os
 import subprocess
 import sys
-import time
 from string import Template
 from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 
@@ -37,8 +36,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO_ROOT, "scripts", "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 from mobile.store_screenshots_common import COUNTRY, Died, Output, png_size  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 LISTINGS = os.path.join(REPO_ROOT, "android/app/src/main/play/listings")
 # Deliberately OUTSIDE app/src/main/play: gradle-play-publisher validates that
@@ -176,8 +177,8 @@ def card_size_refusal(locale: str, size: Optional[Tuple[int, int]]) -> str:
 class Studio:
     """The disk, the processes and the clock the generator touches, one effect a call: it decides, this does."""
 
-    def __init__(self, env: Mapping[str, str], files: Files) -> None:
-        self.env, self.files = env, files
+    def __init__(self, env: Mapping[str, str], files: Files, runner: Runner, clock: Clock) -> None:
+        self.env, self.files, self.runner, self.clock = env, files, runner, clock
 
     def read_text(self, path: str) -> str:
         return self.files.read_text(path)
@@ -244,16 +245,13 @@ class Studio:
         URI; None when sips could not."""
         small = self.files.temporary_file("shot-", ".png")
         try:
-            subprocess.run(["sips", "-Z", "560", source, "--out", small], stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL, check=True)
-            return self.data_uri(small)
-        except subprocess.CalledProcessError:
-            return None
+            made = self.runner.run(Command(["sips", "-Z", "560", source, "--out", small], self.env, log=os.devnull))
+            return self.data_uri(small) if made == 0 else None
         finally:
             self.files.remove(small, missing_ok=False)
 
     def pause(self) -> None:
-        pause(self.env)
+        self.clock.sleep(nap_seconds(self.env))
 
 
 class Generator:
@@ -322,9 +320,9 @@ class Generator:
         self.output.ok(f"{locale} → {out} ({WIDTH}×{HEIGHT}, {self.studio.kilobytes(out)}KB)")
 
 
-def pause(env: Mapping[str, str]) -> None:
+def nap_seconds(env: Mapping[str, str]) -> float:
     """One second of the render wait; under STORE_NAPS=0 (its test) a twentieth, as Chrome still needs real time."""
-    time.sleep(1 if env.get("STORE_NAPS", "1") != "0" else 0.05)
+    return 1 if env.get("STORE_NAPS", "1") != "0" else 0.05
 
 
 def run(generator: Generator, output: Output, locales: Sequence[str]) -> None:
@@ -359,7 +357,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     files = Files(LocalDisk(), os.sep)
     output = Output("", files)
     try:
-        run(Generator(env, output, Studio(env, files)), output, argv)
+        run(Generator(env, output, Studio(env, files, SubprocessRunner(), SystemClock())), output, argv)
     except Died:
         return 1
     return 0

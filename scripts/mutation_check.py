@@ -37,6 +37,7 @@ from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
 from code_tools import touched_tree  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from code_tools.touched_tree import CommandLine, Failed, TouchedTree, quoted  # noqa: E402
 
@@ -128,7 +129,7 @@ def checked(line: CommandLine) -> CommandLine:
 
 
 def main(argv: List[str]) -> int:
-    return touched_tree.main(TOOL, argv, __doc__ or "", {"--max-specs": "60", "--concurrency": "2"}, measure,
+    return touched_tree.main(TOOL, argv, __doc__ or "", {"--max-specs": "60", "--concurrency": "2"}, measure, machine.environment(),
                              check=checked)
 
 

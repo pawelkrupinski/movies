@@ -48,7 +48,7 @@ from typing import Callable, Dict, List, NoReturn, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))  # run as a script: scripts/lib is not there
 from cli import tool_cli  # noqa: E402
-from processes import tool_python  # noqa: E402
+from processes import machine, tool_python  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner, capture_loudly  # noqa: E402
 
@@ -108,7 +108,7 @@ def _interrupted(_signum: int, _frame: Optional[FrameType]) -> NoReturn:
 
 
 def main(tool: str, argv: List[str], usage: str, defaults: Dict[str, str],
-         measure: Callable[["TouchedTree", CommandLine], int],
+         measure: Callable[["TouchedTree", CommandLine], int], env: Dict[str, str],
          check: Callable[[CommandLine], object] = lambda line: line) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, _interrupted)
@@ -118,7 +118,7 @@ def main(tool: str, argv: List[str], usage: str, defaults: Dict[str, str],
         if line is None:
             return 0
         check(line)
-        tree = TouchedTree(tool, runner, dict(os.environ), Files.here())
+        tree = TouchedTree(tool, runner, dict(env), Files.here())
         try:
             tree.open(line.range, line.keep)
             return measure(tree, line)
@@ -337,13 +337,13 @@ def run_sbt(runner: Runner, env: Dict[str, str], directory: str, log: str, comma
     return runner.run(Command([sbt_of(env), *commands], sbt_env(env), log=log, cwd=directory, timeout=SBT_BOUND))
 
 
-def exec_sbt(directory: str, log: str, commands: Sequence[str]) -> NoReturn:
+def exec_sbt(directory: str, log: str, commands: Sequence[str], inherited: Dict[str, str]) -> NoReturn:
     """run_sbt's command in place of this process (inside a governor ticket: `touched_tree.py sbt ...`)."""
     sink = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
     os.dup2(sink, 1)
     os.dup2(sink, 2)
     os.chdir(directory)
-    env = sbt_env(dict(os.environ))
+    env = sbt_env(dict(inherited))
     os.execve(sbt_of(env), [sbt_of(env), *commands], env)
 
 
@@ -375,4 +375,4 @@ if __name__ == "__main__":
     # inside a governor ticket: python3 touched_tree.py sbt <dir> <log> <command>...
     if len(sys.argv) < 5 or sys.argv[1] != "sbt":
         sys.exit("usage: touched_tree.py sbt <dir> <log> <command>...")
-    exec_sbt(sys.argv[2], sys.argv[3], sys.argv[4:])
+    exec_sbt(sys.argv[2], sys.argv[3], sys.argv[4:], machine.environment())

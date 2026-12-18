@@ -18,7 +18,12 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from harness import cli_harness  # noqa: E402
 from mobile.store_screenshots_fixture import copy_layout, png  # noqa: E402
 from mobile.store_screenshots_common import png_size  # noqa: E402
+from seams.tool_clock import ManualClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Command, RecordingRunner  # noqa: E402
+
+sys.path.insert(0, HERE)
+import store_graphics  # noqa: E402
 
 DISK = Files.here()
 
@@ -289,6 +294,29 @@ class RepositoryTest(unittest.TestCase):
         for locale in ("pl-PL", "en-GB", "de-DE"):
             card = os.path.join(cli_harness.ROOT, LISTINGS, locale, "graphics/feature-graphic/1.png")
             self.assertEqual((1024, 500), png_size(DISK, card), locale)
+
+
+class StudioSeamsTest(unittest.TestCase):
+    """The render wait sleeps on the injected clock and sips runs through the injected runner (no real wait, no process)."""
+
+    def studio(self, env: Dict[str, str], runner: RecordingRunner, clock: ManualClock) -> "store_graphics.Studio":
+        return store_graphics.Studio(env, DISK, runner, clock)
+
+    def test_a_pause_is_a_second_and_a_twentieth_under_store_naps_0(self) -> None:
+        clock = ManualClock()
+        self.studio({}, RecordingRunner(), clock).pause()
+        self.studio({"STORE_NAPS": "0"}, RecordingRunner(), clock).pause()
+        self.assertEqual([1, 0.05], clock.slept)
+
+    def test_sips_downscaling_is_run_through_the_runner_and_a_failed_one_is_none(self) -> None:
+        class Failing(RecordingRunner):
+            def ran(self, command: Command) -> int:
+                return 1
+
+        ok, failed = RecordingRunner(), Failing()
+        self.studio({}, ok, ManualClock()).downscaled_uri(__file__)
+        self.assertIsNone(self.studio({}, failed, ManualClock()).downscaled_uri(__file__))
+        self.assertEqual(["sips", "-Z", "560", __file__], list(ok.commands[0].argv[:4]))
 
 
 def read(relative: str) -> str:

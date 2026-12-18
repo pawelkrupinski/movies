@@ -14,6 +14,7 @@ import sys
 from typing import Callable, Mapping, Optional, Sequence
 
 import tool_process
+from processes import machine
 from seams.tool_files import Files
 
 
@@ -50,10 +51,9 @@ def alive(pid: str) -> bool:
 
 def _signalable(number: int) -> bool:
     try:
-        os.kill(number, 0)
-    except (OSError, OverflowError):
+        return machine.send(number, 0)
+    except OverflowError:  # a number past what a pid can be
         return False
-    return True
 
 
 def tail_to_stderr(files: Files, path: str, n: int) -> None:
@@ -95,11 +95,7 @@ class KeptJvmFiles:
         """The kept JVM <pid> stopped (TERM) -- only while it still is one."""
         if not self.is_kept(pid):
             return False
-        try:
-            os.kill(int(pid), signal.SIGTERM)
-        except OSError:
-            return False
-        return True
+        return machine.send(int(pid), signal.SIGTERM)
 
     def stop_all(self, forget: Sequence[str] = (".sock", ".tree")) -> None:
         """--stop-served: every kept JVM stopped, its pid file and its `forget` files removed."""
