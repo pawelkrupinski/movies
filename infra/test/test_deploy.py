@@ -11,15 +11,37 @@ import importlib.machinery
 import importlib.util
 import io
 import os
+import shlex
 import shutil
 import unittest
-from unittest import mock
 
 _path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "deploy")
 _loader = importlib.machinery.SourceFileLoader("deploy_tool", _path)
 _spec = importlib.util.spec_from_loader("deploy_tool", _loader)
 deploy = importlib.util.module_from_spec(_spec)
 _loader.exec_module(deploy)
+# deploy put scripts/lib on the path when it loaded
+from seams.tool_clock import ManualClock  # noqa: E402
+from tool_process import NOT_FOUND, TIMED_OUT, Captured, Command, RecordingRunner  # noqa: E402
+
+REPO_ENV = {"PATH": "/usr/bin"}
+
+
+class Scripted(RecordingRunner):
+    """A runner answering each captured command from `answer(argv, input) -> (stdout, status)`, every command kept."""
+
+    def __init__(self, answer):
+        super().__init__()
+        self.answer = answer
+
+    def captured(self, command):
+        out, code = self.answer(list(command.argv), command.input)
+        return Captured(code, out, "")
+
+
+def commands_for(answer):
+    runner = Scripted(answer)
+    return deploy.Commands(runner, REPO_ENV), runner
 
 # Shaped like a real switch-to-configuration-ng dry-activate (nixpkgs 26.05) on ci-runner.
 DRY = """Not checking switch inhibitors (action = dry-activate)
@@ -93,8 +115,10 @@ class Candidate(unittest.TestCase):
         self.assertIsNone(deploy.choose_candidate("/e", False, "", "", True))
 
     def test_an_unreadable_revision_is_not_the_same_tree(self):
-        self.assertFalse(deploy.same_flake_tree("unknown"))
-        self.assertFalse(deploy.same_flake_tree(""))
+        commands, runner = commands_for(lambda argv, text: self.fail(f"asked git: {argv}"))
+        self.assertFalse(deploy.same_flake_tree(commands, "unknown"))
+        self.assertFalse(deploy.same_flake_tree(commands, ""))
+        self.assertEqual(runner.commands, [])
 
 
 class DryActivateParsing(unittest.TestCase):
@@ -157,13 +181,9 @@ class Probe(unittest.TestCase):
 
     def test_a_reply_without_the_end_marker_is_not_the_host(self):
         # What the restricted bare-IP key answers: a dashboard reading, exit 0, no marker.
-        original = deploy.run
-        deploy.run = lambda *a, **k: type("R", (), {"stdout": "dashboard: ok\n", "returncode": 0})()
-        try:
-            with self.assertRaises(deploy.Unmeasured):
-                deploy.remote("128.140.49.167", deploy.PROBE)
-        finally:
-            deploy.run = original
+        commands, _ = commands_for(lambda argv, text: ("dashboard: ok\n", 0))
+        with self.assertRaises(deploy.Unmeasured):
+            deploy.remote(commands, "128.140.49.167", deploy.PROBE)
 
 
 class NoCiRunnerGuard(unittest.TestCase):
@@ -172,7 +192,8 @@ class NoCiRunnerGuard(unittest.TestCase):
 
     def test_there_is_no_allow_runner_stop_option(self):
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stderr(io.StringIO()):
-            deploy.main(["monitoring-1", "--apply", "--allow-runner-stop"])
+            deploy.main(["monitoring-1", "--apply", "--allow-runner-stop"], dict(REPO_ENV), RecordingRunner(),
+                        ManualClock(), None)
         self.assertEqual(raised.exception.code, 2)
 
     def test_a_changed_runner_is_listed_as_changed_not_restarted_and_nothing_names_runners(self):
@@ -405,23 +426,17 @@ class FollowSwitch(unittest.TestCase):
     """follow_switch against a scripted host: each reply is a SWITCH_STATUS answer or a dropped ssh."""
 
     def follow(self, replies, **bounds):
-        import contextlib, io
-        clock = {"t": 0.0}
-        calls = []
+        clock = ManualClock()
+        tail = replies[-1] if replies else None
 
-        def fake_remote(target, script, args=(), timeout=0):
-            calls.append(args)
-            reply = replies.pop(0) if replies else replies_tail
-            if reply is None:
-                raise deploy.Unmeasured(f"{target} did not answer as a shell (no end marker)")
-            return reply
+        def answer(argv, text):
+            reply = replies.pop(0) if replies else tail
+            return ("", 255) if reply is None else (reply, 0)  # a dropped ssh answers nothing
 
-        replies_tail = replies[-1] if replies else None
-        sleep = lambda s: clock.__setitem__("t", clock["t"] + s)
+        commands, _ = commands_for(answer)
         out = io.StringIO()
-        with mock.patch.object(deploy, "remote", fake_remote), contextlib.redirect_stdout(out):
-            outcome = deploy.follow_switch("monitoring-1", "deploy-switch-x", clock=lambda: clock["t"],
-                                           sleep=sleep, **bounds)
+        with contextlib.redirect_stdout(out):
+            outcome = deploy.follow_switch(commands, clock, "monitoring-1", "deploy-switch-x", **bounds)
         return outcome, out.getvalue()
 
     @staticmethod
@@ -460,6 +475,82 @@ class FollowSwitch(unittest.TestCase):
             self.follow([self.status("active")], deadline=30, every=5)
 
 
+class FakeNix:
+    """nix_path's reads with nix on PATH already: nothing is added to the environment."""
+
+    def environment(self):
+        return {}
+
+    def which(self, path):
+        return "/usr/bin/nix"
+
+    def is_executable(self, path):
+        return True
+
+
+class AfterPreview(unittest.TestCase):
+    def test_a_host_already_on_the_closure_has_nothing_to_do_whatever_its_dry_run_said(self):
+        self.assertIs(deploy.after_preview("/c", "/c", 1, True), deploy.Step.UP_TO_DATE)
+
+    def test_a_failed_dry_activate_is_refused_with_its_status(self):
+        with self.assertRaisesRegex(deploy.Refused, "dry-activate exited 4: what the switch would do is unknown"):
+            deploy.after_preview("/old", "/c", 4, True)
+
+    def test_only_apply_switches(self):
+        self.assertIs(deploy.after_preview("/old", "/c", 0, False), deploy.Step.PREVIEW_ONLY)
+        self.assertIs(deploy.after_preview("/old", "/c", 0, True), deploy.Step.APPLY)
+
+    def test_a_verified_switch_says_what_is_left_to_reboot(self):
+        self.assertEqual(deploy.applied_report("h", "/c", "r1", 2, ["kernel"], []),
+                         (0, "verified: h runs /c at r1; 2 started/restarted unit(s) healthy; no unit newly failed.\n"
+                             "REBOOT OWED: kernel changed; the host still runs the old one."))
+        self.assertEqual(deploy.applied_report("h", "/c", "", 0, [], [])[1].splitlines()[0],
+                         "verified: h runs /c; 0 started/restarted unit(s) healthy; no unit newly failed.")
+
+    def test_problems_fail_the_deploy_and_hide_the_reboot(self):
+        self.assertEqual(deploy.applied_report("h", "/c", "r", 1, ["kernel"], ["a", "b"]), (1, "VERIFY FAILED:\n  a\n  b"))
+
+
+class CommandsRun(unittest.TestCase):
+    """How a laptop command reaches the runner and what its answer becomes."""
+
+    def test_a_command_runs_in_this_checkout_with_the_environment_and_its_stdin(self):
+        commands, runner = commands_for(lambda argv, text: ("ok\n", 0))
+        commands.run(["ssh", "h"], stdin="script", timeout=90)
+        self.assertEqual(runner.commands, [Command(["ssh", "h"], REPO_ENV, cwd=deploy.REPO, input="script", timeout=90)])
+
+    def test_a_program_that_is_not_there_says_so(self):
+        commands = deploy.Commands(type("Missing", (RecordingRunner,), {
+            "captured": lambda self, c: Captured(NOT_FOUND, "", f"{c.argv[0]}: command not found\n")})(), REPO_ENV)
+        with self.assertRaisesRegex(deploy.Unmeasured, "nix is not on PATH"):
+            commands.run(["nix", "eval"])
+
+    def test_a_remote_exit_127_is_the_hosts_not_a_missing_ssh(self):
+        commands, _ = commands_for(lambda argv, text: ("", 127))
+        with self.assertRaisesRegex(deploy.Unmeasured, "ssh -G h exited 127"):
+            commands.run(["ssh", "-G", "h"])
+
+    def test_a_command_past_its_bound_is_unmeasured(self):
+        commands, _ = commands_for(lambda argv, text: ("", TIMED_OUT))
+        with self.assertRaisesRegex(deploy.Unmeasured, r"git fetch -q\.\.\. did not finish in 300s"):
+            commands.run(["git", "fetch", "-q", "origin", "main"], check=False, timeout=300)
+
+    def test_a_failure_says_the_last_line_it_printed(self):
+        commands, _ = commands_for(lambda argv, text: ("a\nlast words\n", 3))
+        with self.assertRaisesRegex(deploy.Unmeasured, "nix eval exited 3: last words"):
+            commands.run(["nix", "eval"])
+
+    def test_the_build_on_the_host_runs_on_this_terminal_and_copies_before_it_builds(self):
+        runner = RecordingRunner()
+        runner.captured = lambda command: Captured(0, "/nix/store/x.drv\n", "")
+        with contextlib.redirect_stdout(io.StringIO()):
+            deploy.build_on_host(deploy.Commands(runner, REPO_ENV), deploy.Site("h", "10.0.0.1", "/flake"))
+        copy, build = runner.commands[1:]
+        self.assertEqual(copy.argv, ["nix", "copy", "--derivation", "--to", "ssh-ng://10.0.0.1", "/nix/store/x.drv"])
+        self.assertEqual(build.argv[-1], "nix-store --realise /nix/store/x.drv >/dev/null")
+        self.assertEqual((copy.timeout, build.timeout, copy.log, build.log), (3600, 7200, None, None))
+
+
 class ApplyEndToEnd(unittest.TestCase):
     """`deploy monitoring-1 --apply` against a fake git, nix and ssh: the host's switch restarts sshd and
     systemd-networkd, so the ssh session open while it runs DIES (and the next few cannot connect),
@@ -493,7 +584,6 @@ class ApplyEndToEnd(unittest.TestCase):
         self.unreachable = 3  # sshd and the network restarting: the next connections fail
 
     def ssh(self, argv, script):
-        import shlex
         self.ssh_argvs.append(argv)
         args = shlex.split(argv[-1])[3:]
         if self.unreachable:
@@ -518,15 +608,13 @@ class ApplyEndToEnd(unittest.TestCase):
             return "".join(f"unit {u} active success notify\n" for u in args) + "@@ END\n", 0
         raise AssertionError(f"unexpected remote script: {script[:80]!r}")
 
-    def fake_run(self, argv, cwd=None, input=None, text=True, timeout=None, capture_output=True):
-        import subprocess
+    def answer(self, argv, script):
         def done(out, rc=0):
-            return subprocess.CompletedProcess(argv, rc, out, "")
+            return out, rc
         if argv[0] == "ssh" and argv[1] == "-G":
             return done("hostname 203.0.113.7\n")
         if argv[0] == "ssh":
-            out, rc = self.ssh(argv, input)
-            return done(out, rc)
+            return self.ssh(argv, script)
         if argv[0] == "git" and argv[1:2] == ["rev-list"]:
             return done("0\n")
         if argv[0] == "git" and argv[1:2] == ["rev-parse"]:
@@ -542,29 +630,11 @@ class ApplyEndToEnd(unittest.TestCase):
         raise AssertionError(f"unexpected command: {argv}")
 
     def apply(self):
-        import contextlib, io, types
-        test = self
-
-        class FakePopen:  # the streamed switch of the code before the fix
-            def __init__(self, argv, **_):
-                self.argv, self.stdin, self.returncode = argv, io.StringIO(), None
-                self.stdin.close = lambda: None
-
-            @property
-            def stdout(self):
-                out, self.returncode = test.ssh(self.argv, self.stdin.getvalue())
-                return iter(out.splitlines(keepends=True))
-
-            def wait(self, timeout=None):
-                return self.returncode
-
-        fake = types.SimpleNamespace(run=self.fake_run, Popen=FakePopen, PIPE=-1, STDOUT=-2,
-                                     TimeoutExpired=TimeoutError, CompletedProcess=None)
+        self.runner = Scripted(self.answer)
+        self.clock = ManualClock(wall=1_700_000_000.0)
         out, err = io.StringIO(), io.StringIO()
-        with mock.patch.object(deploy, "subprocess", fake), mock.patch.object(deploy.time, "sleep"), \
-                mock.patch.object(deploy.nix_path, "put_nix_on_path"), \
-                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            rc = deploy.main(["monitoring-1", "--apply"])
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = deploy.main(["monitoring-1", "--apply"], dict(REPO_ENV), self.runner, self.clock, FakeNix())
         return rc, out.getvalue() + err.getvalue()
 
     def test_a_switch_that_restarts_sshd_under_the_session_is_read_back_as_a_success(self):
@@ -572,6 +642,8 @@ class ApplyEndToEnd(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn(f"verified: monitoring-1 runs {self.CAND} at {self.REV}", out)
         self.assertIn("the following new units were started: sshd.service", out)
+        launches = [c for c in self.runner.commands if c.input == deploy.LAUNCH]
+        self.assertEqual(shlex.split(launches[0].argv[-1])[-1], "deploy-switch-20231114T221320Z")
 
     def test_a_host_still_restarting_sshd_when_the_verification_probe_asks_is_retried(self):
         self.post_switch_unreachable = 3

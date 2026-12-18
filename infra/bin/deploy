@@ -40,17 +40,22 @@ import json
 import os
 import re
 import shlex
-import subprocess
 import sys
-import time
-from typing import Callable, List, NamedTuple, Optional, Sequence, Set, Tuple
+from datetime import datetime, timezone
+from typing import List, Mapping, MutableMapping, NamedTuple, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nix_path  # noqa: E402  (beside this tool)
+LIB = os.path.normpath(os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "lib"))
+if LIB not in sys.path:
+    sys.path.insert(0, LIB)
+from processes import machine  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 # The decisions, the parsers and the host's scripts live in the deploy_* modules beside this tool; they are named here
 # too, so `deploy` stays the one place its tests and its callers look one up.
-from deploy_decide import (BOOT_CHAIN, Refused, SwitchOutcome, Unmeasured, boot_changes, choose_candidate,  # noqa: E402
-                           checkout_line, choose_target, launch_report, staleness_verdict, switch_ended, switch_problem,
+from deploy_decide import (BOOT_CHAIN, Refused, Step, SwitchOutcome, Unmeasured, after_preview, applied_report, boot_changes, choose_candidate,  # noqa: E402
+                           checkout_line, choose_target, command_failure, launch_report, staleness_verdict, switch_ended, switch_problem,
                            unfetched_checkout, unit_ok, verify_verdict)
 from deploy_parse import (Facts, Preview, parse_dry_activate, parse_probe, parse_switch_status,  # noqa: E402
                           render_preview, unit_fields, watched_units)
@@ -67,84 +72,88 @@ PROFILE = "/nix/var/nix/profiles/system"
 END = "@@ END"
 
 
-def _spawn(argv: Sequence[str], cwd: str, stdin: Optional[str], timeout: float, capture: bool) -> "subprocess.CompletedProcess[str]":
-    return subprocess.run(argv, cwd=cwd, input=stdin, text=True, timeout=timeout, capture_output=capture)
+class Done(NamedTuple):
+    """What a command answered: its exit status and its stdout (empty when it ran on this terminal)."""
+    returncode: int
+    stdout: str
 
 
-def run(argv: Sequence[str], *, cwd: str = REPO, check: bool = True, stdin: Optional[str] = None, timeout: float = 3600,
-        capture: bool = True) -> "subprocess.CompletedProcess[str]":
-    try:
-        done = _spawn(argv, cwd, stdin, timeout, capture)
-    except FileNotFoundError as exc:
-        raise Unmeasured(f"{argv[0]} is not on PATH") from exc
-    except subprocess.TimeoutExpired as exc:
-        raise Unmeasured(f"{' '.join(argv[:3])}... did not finish in {timeout}s") from exc
-    if check and done.returncode != 0:
-        detail = ((done.stderr or "") + (done.stdout or "")).strip().splitlines() if capture else []
-        raise Unmeasured(f"{' '.join(argv[:4])} exited {done.returncode}"
-                         + (f": {detail[-1]}" if detail else ""))
-    return done
+class Commands:
+    """The laptop's commands: the one `Runner`, run in this checkout with the environment main() found nix in."""
+
+    def __init__(self, runner: Runner, env: Mapping[str, str]) -> None:
+        self.runner, self.env = runner, env
+
+    def run(self, argv: Sequence[str], *, check: bool = True, stdin: Optional[str] = None, timeout: float = 3600) -> Done:
+        """The command's status and stdout, its stderr kept for the failure it names."""
+        done = self.runner.capture(Command(argv, self.env, cwd=REPO, input=stdin, timeout=timeout))
+        failure = command_failure(argv, timeout, check, done.code, done.stderr, done.stdout)
+        if failure:
+            raise Unmeasured(failure)
+        return Done(done.code, done.stdout)
+
+    def show(self, argv: Sequence[str], *, timeout: float) -> None:
+        """A command run on this terminal, its output as it comes; it must succeed."""
+        code = self.runner.run(Command(argv, self.env, cwd=REPO, timeout=timeout))
+        failure = command_failure(argv, timeout, True, code, "", "")
+        if failure:
+            raise Unmeasured(failure)
 
 
-def _ssh_user() -> str:
-    return os.environ.get("SSH_USER", "")
-
-
-def _sleep(seconds: float) -> None:
-    time.sleep(seconds)
-
-
-def _now() -> float:
-    return time.time()
+class Site(NamedTuple):
+    """What is being deployed to: the host's name, the address ssh reaches it at, and the flake this checkout is."""
+    host: str
+    target: str
+    flake: str
 
 
 # -------------------------------------------------------------------------------------------------
 # The checkout
 # -------------------------------------------------------------------------------------------------
 
-def check_checkout(allow_stale: bool) -> str:
-    if run(["git", "fetch", "-q", "origin", "main"], check=False, timeout=300).returncode != 0:
+def check_checkout(commands: Commands, allow_stale: bool) -> str:
+    if commands.run(["git", "fetch", "-q", "origin", "main"], check=False, timeout=300).returncode != 0:
         return unfetched_checkout(allow_stale)
-    behind = int(run(["git", "rev-list", "--count", "HEAD..FETCH_HEAD"]).stdout.strip())
-    ahead = int(run(["git", "rev-list", "--count", "FETCH_HEAD..HEAD"]).stdout.strip())
-    dirty = bool(run(["git", "status", "--porcelain", "--untracked-files=no", "."]).stdout.strip())
+    behind = int(commands.run(["git", "rev-list", "--count", "HEAD..FETCH_HEAD"]).stdout.strip())
+    ahead = int(commands.run(["git", "rev-list", "--count", "FETCH_HEAD..HEAD"]).stdout.strip())
+    dirty = bool(commands.run(["git", "status", "--porcelain", "--untracked-files=no", "."]).stdout.strip())
     return checkout_line(staleness_verdict(behind, ahead, dirty), allow_stale)
 
 
-def flake_ref() -> str:
+def flake_ref(commands: Commands) -> str:
     """The flake this checkout is. A SHALLOW repository (a `--depth` clone) needs `shallow=1`, or nix refuses with "'revCount' is not available"; `self.rev` -- and
     so the closure -- is the same either way."""
-    top = run(["git", "rev-parse", "--show-toplevel"]).stdout.strip()
+    top = commands.run(["git", "rev-parse", "--show-toplevel"]).stdout.strip()
     sub = os.path.relpath(REPO, top)
-    shallow = run(["git", "rev-parse", "--is-shallow-repository"]).stdout.strip() == "true"
+    shallow = commands.run(["git", "rev-parse", "--is-shallow-repository"]).stdout.strip() == "true"
     if not shallow:
         return REPO
     query = (f"dir={sub}&" if sub != "." else "") + "shallow=1"
     return f"git+file://{top}?{query}"
 
 
-def nix_eval(flake: str, attr: str, raw: bool = True) -> str:
-    return run(["nix", "eval"] + (["--raw"] if raw else ["--json"])
-               + [f"{flake}#nixosConfigurations.{attr}"], timeout=900).stdout.strip()
+def nix_eval(commands: Commands, flake: str, attr: str, raw: bool = True) -> str:
+    return commands.run(["nix", "eval"] + (["--raw"] if raw else ["--json"])
+                        + [f"{flake}#nixosConfigurations.{attr}"], timeout=900).stdout.strip()
 
 
-def same_flake_tree(rev: str) -> bool:
+def same_flake_tree(commands: Commands, rev: str) -> bool:
     """Whether `rev` and HEAD (clean) have the same files under this flake's directory."""
     if not re.fullmatch(r"[0-9a-f]{40}", rev or ""):
         return False
-    if run(["git", "cat-file", "-e", f"{rev}^{{commit}}"], check=False).returncode != 0:
+    if commands.run(["git", "cat-file", "-e", f"{rev}^{{commit}}"], check=False).returncode != 0:
         return False
-    if run(["git", "status", "--porcelain", "--untracked-files=no", "."]).stdout.strip():
+    if commands.run(["git", "status", "--porcelain", "--untracked-files=no", "."]).stdout.strip():
         return False
-    return run(["git", "diff", "--quiet", rev, "HEAD", "--", "."], check=False).returncode == 0
+    return commands.run(["git", "diff", "--quiet", rev, "HEAD", "--", "."], check=False).returncode == 0
 
 
 # -------------------------------------------------------------------------------------------------
 # Reaching the host
 # -------------------------------------------------------------------------------------------------
 
-def ssh_g_hostname(host: str) -> str:
-    out = run(["ssh", "-G", host], check=False).stdout
+def ssh_g_hostname(commands: Commands, host: str) -> str:
+    out = commands.run(["ssh", "-G", host], check=False).stdout
     for line in out.splitlines():
         if line.startswith("hostname "):
             return line.split(None, 1)[1].strip()
@@ -158,11 +167,11 @@ SSH_OPTS = ("-o", "BatchMode=yes", "-o", "ConnectTimeout=15",
             "-o", "ControlMaster=auto", "-o", "ControlPersist=10m", "-o", "ControlPath=~/.ssh/deploy-%C")
 
 
-def remote(target: str, script: str, args: Sequence[str] = (), timeout: float = 3600) -> str:
+def remote(commands: Commands, target: str, script: str, args: Sequence[str] = (), timeout: float = 3600) -> str:
     """Run a bash script on the host. The reply must END with the marker, or it was not the host's
     shell that answered (a forced command, a banner, a dropped connection)."""
     argv = ["ssh", *SSH_OPTS, target, "bash -s -- " + " ".join(shlex.quote(a) for a in args)]
-    out = run(argv, stdin=script, check=False, timeout=timeout).stdout
+    out = commands.run(argv, stdin=script, check=False, timeout=timeout).stdout
     if END not in out:
         raise Unmeasured(f"{target} did not answer as a shell (no end marker); is this the "
                          f"restricted bare-IP key? Got: {out.strip()[:300]!r}")
@@ -188,64 +197,62 @@ def _print_new(journal: List[str], printed: int) -> int:
     return max(printed, len(journal))
 
 
-def follow_switch(target: str, unit: str, *, deadline: float = 3600, unreachable: float = 900, every: float = 5,
-                  clock: Optional[Callable[[], float]] = None,
-                  sleep: Optional[Callable[[float], None]] = None) -> SwitchOutcome:
+def follow_switch(commands: Commands, clock: Clock, target: str, unit: str, *, deadline: float = 3600,
+                  unreachable: float = 900, every: float = 5) -> SwitchOutcome:
     """Poll the detached switch until it has ended, printing its new journal lines and its state on
     every pass. The host may be unreachable for a while (the switch restarting sshd or the network):
     each failed ssh is said and retried, for `unreachable` seconds in a row at most; the switch as a
     whole gets `deadline` seconds. Either bound running out is Unmeasured, never a verdict."""
-    clock, sleep = clock or time.monotonic, sleep or time.sleep
-    start = clock()
+    start = clock.monotonic()
     last_reached, printed = start, 0
     while True:
-        elapsed = clock() - start
+        elapsed = clock.monotonic() - start
         if elapsed > deadline:
             raise Unmeasured(f"{unit} on {target} had not ended after {deadline}s; "
                              f"see `journalctl -u {unit}` there")
         try:
-            facts = parse_switch_status(remote(target, SWITCH_STATUS, [unit], timeout=90))
+            facts = parse_switch_status(remote(commands, target, SWITCH_STATUS, [unit], timeout=90))
         except Unmeasured as exc:
-            _note_unreachable(exc, target, unit, elapsed, clock() - last_reached, unreachable, every)
-            sleep(every)
+            _note_unreachable(exc, target, unit, elapsed, clock.monotonic() - last_reached, unreachable, every)
+            clock.sleep(every)
             continue
-        last_reached = clock()
+        last_reached = clock.monotonic()
         printed = _print_new(facts["journal"], printed)
         outcome = switch_ended(facts)
         if outcome:
             return outcome
         print(f"   · [{elapsed:5.0f}s] {unit} {facts.get('state', '') or 'state unknown'}; running {facts.get('now', '?')}")
-        sleep(every)
+        clock.sleep(every)
 
 
 def switch_unit_name(now: float) -> str:
-    return "deploy-switch-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now))
+    return "deploy-switch-" + datetime.fromtimestamp(int(now), timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
 # -------------------------------------------------------------------------------------------------
 # Getting the closure onto the host
 # -------------------------------------------------------------------------------------------------
 
-def probe_until_answered(target: str, args: List[str], *, attempts: int = 24, every: int = 5) -> str:
+def probe_until_answered(commands: Commands, clock: Clock, target: str, args: List[str], *, attempts: int = 24,
+                         every: int = 5) -> str:
     """One PROBE, retried while the host does not answer (sshd or the network still restarting after a
     switch): `attempts` x `every` seconds at most, then the last failure is Unmeasured."""
     for _ in range(attempts - 1):
         try:
-            return remote(target, PROBE, args, timeout=300)
+            return remote(commands, target, PROBE, args, timeout=300)
         except Unmeasured as exc:
             print(f"   · {target} not answering the post-switch probe ({str(exc)[:120]}); retrying in {every}s")
-            _sleep(every)
-    return remote(target, PROBE, args, timeout=300)
+            clock.sleep(every)
+    return remote(commands, target, PROBE, args, timeout=300)
 
 
-def build_on_host(flake: str, host: str, target: str) -> None:
+def build_on_host(commands: Commands, site: Site) -> None:
     """Realise the toplevel ON the host: copy the derivation there and build it with the host's own
     store, never the laptop's (aarch64-darwin cannot build these)."""
-    drv = nix_eval(flake, f"{host}.config.system.build.toplevel.drvPath")
-    print(f"   copying {drv} to {target} and building it there")
-    run(["nix", "copy", "--derivation", "--to", f"ssh-ng://{target}", drv], capture=False, timeout=3600)
-    run(["ssh", *SSH_OPTS, target, f"nix-store --realise {shlex.quote(drv)} >/dev/null"],
-        capture=False, timeout=7200)
+    drv = nix_eval(commands, site.flake, f"{site.host}.config.system.build.toplevel.drvPath")
+    print(f"   copying {drv} to {site.target} and building it there")
+    commands.show(["nix", "copy", "--derivation", "--to", f"ssh-ng://{site.target}", drv], timeout=3600)
+    commands.show(["ssh", *SSH_OPTS, site.target, f"nix-store --realise {shlex.quote(drv)} >/dev/null"], timeout=7200)
 
 
 # -------------------------------------------------------------------------------------------------
@@ -260,10 +267,10 @@ class Closure(NamedTuple):
     facts: Facts
 
 
-def _deploy_address(flake: str, host: str) -> str:
+def _deploy_address(commands: Commands, flake: str, host: str) -> str:
     for attr in ("deployAddress", "publicAddress"):
         try:
-            address = nix_eval(flake, f"{host}.config.fleet.{attr}")
+            address = nix_eval(commands, flake, f"{host}.config.fleet.{attr}")
         except Unmeasured:
             continue
         if address:
@@ -271,28 +278,29 @@ def _deploy_address(flake: str, host: str) -> str:
     return ""
 
 
-def _probe(target: str, candidate: str) -> Facts:
-    return parse_probe(remote(target, PROBE, [candidate], timeout=900))
+def _probe(commands: Commands, target: str, candidate: str) -> Facts:
+    return parse_probe(remote(commands, target, PROBE, [candidate], timeout=900))
 
 
-def _stand_in(build: bool, flake: str, host: str, target: str, candidate: str, facts: Facts) -> Optional[Tuple[str, str]]:
+def _stand_in(commands: Commands, build: bool, site: Site, candidate: str, facts: Facts) -> Optional[Tuple[str, str]]:
     """The closure to deploy when this checkout's is not on the host: CI's pin, or one built there."""
     chosen = choose_candidate(candidate, False, facts.get("pinned", ""), facts.get("pinned_rev", ""),
-                              same_flake_tree(facts.get("pinned_rev", "")))
+                              same_flake_tree(commands, facts.get("pinned_rev", "")))
     if chosen is None and build:
-        build_on_host(flake, host, target)
+        build_on_host(commands, site)
         return candidate, "this checkout's closure, built on the host"
     return chosen
 
 
-def _closure_on_host(args: argparse.Namespace, flake: str, host: str, target: str, checkout: str) -> Closure:
-    candidate = nix_eval(flake, f"{host}.config.system.build.toplevel.outPath")
-    expected_rev = nix_eval(flake, f"{host}.config.system.configurationRevision")
+def _closure_on_host(commands: Commands, build: bool, site: Site, checkout: str) -> Closure:
+    host, target = site.host, site.target
+    candidate = nix_eval(commands, site.flake, f"{host}.config.system.build.toplevel.outPath")
+    expected_rev = nix_eval(commands, site.flake, f"{host}.config.system.configurationRevision")
     via = "staged closure, nix-env --set + switch-to-configuration"
-    facts = _probe(target, candidate)
+    facts = _probe(commands, target, candidate)
     if facts.get("candidate_present") == "1":
         return Closure(candidate, expected_rev, via, facts)
-    chosen = _stand_in(args.build, flake, host, target, candidate, facts)
+    chosen = _stand_in(commands, build, site, candidate, facts)
     if chosen is None:
         print(render_preview(host, target, facts, None, candidate, expected_rev, checkout, via))
         raise Refused(f"{candidate} is not on {host}, and CI's pin is not from an identical "
@@ -301,28 +309,28 @@ def _closure_on_host(args: argparse.Namespace, flake: str, host: str, target: st
     chosen_closure, why = chosen
     if chosen_closure == facts.get("pinned"):
         expected_rev = facts.get("pinned_rev", "")
-    return Closure(chosen_closure, expected_rev, f"{via}; {why}", _probe(target, chosen_closure))
+    return Closure(chosen_closure, expected_rev, f"{via}; {why}", _probe(commands, target, chosen_closure))
 
 
-def _launch(target: str, host: str, candidate: str, unit: str) -> None:
+def _launch(commands: Commands, site: Site, candidate: str, unit: str) -> None:
     """Start the switch detached; the ssh session that starts it may die under it, the unit says what happened."""
     try:
-        launched = remote(target, LAUNCH, [candidate, unit], timeout=300)
+        launched = remote(commands, site.target, LAUNCH, [candidate, unit], timeout=300)
     except Unmeasured as exc:
         # The switch may already be restarting sshd under this session: the unit says.
         print(f"   the launch session ended early ({str(exc)[:120]}); reading {unit} itself")
         return
-    said, refusal = launch_report(launched, unit, host)
+    said, refusal = launch_report(launched, unit, site.host)
     print(said, end="")
     if refusal:
         raise Refused(refusal)
 
 
-def _switch(target: str, host: str, candidate: str) -> Optional[str]:
+def _switch(commands: Commands, clock: Clock, site: Site, candidate: str, now: float) -> Optional[str]:
     """Switch and follow it to its end; what its own result says is wrong, if anything."""
-    unit = switch_unit_name(_now())
-    _launch(target, host, candidate, unit)
-    outcome = follow_switch(target, unit)
+    unit = switch_unit_name(now)
+    _launch(commands, site, candidate, unit)
+    outcome = follow_switch(commands, clock, site.target, unit)
     problem = switch_problem(unit, outcome)
     if problem:
         print(f"   {problem}; its journal ends:\n      "
@@ -330,59 +338,49 @@ def _switch(target: str, host: str, candidate: str) -> Optional[str]:
     return problem
 
 
-def _verify(target: str, closure: Closure, watched: List[str], failed_before: Set[str], problem: Optional[str]) -> List[str]:
+def _verify(commands: Commands, clock: Clock, target: str, closure: Closure, watched: List[str],
+            problem: Optional[str]) -> List[str]:
     """The problems after the switch: its own, and what the host's probe and the started units say."""
-    _sleep(5)  # a unit that fails on activation does so within seconds
-    after = parse_probe(probe_until_answered(target, [""]))
-    fields = unit_fields(remote(target, VERIFY_STATES, watched, timeout=120)) if watched else {}
+    failed_before = set(closure.facts.get("failed", "").split())
+    clock.sleep(5)  # a unit that fails on activation does so within seconds
+    after = parse_probe(probe_until_answered(commands, clock, target, [""]))
+    fields = unit_fields(remote(commands, target, VERIFY_STATES, watched, timeout=120)) if watched else {}
     problems = verify_verdict(closure.candidate, after.get("running", ""), closure.expected_rev,
                               after.get("running_rev", ""), failed_before,
                               set(after.get("failed", "").split()), fields)
     return ([problem] if problem else []) + problems
 
 
-def _apply(host: str, target: str, closure: Closure, preview: Optional[Preview]) -> int:
-    print(f"\n== applying to {host}")
+def _apply(commands: Commands, clock: Clock, site: Site, closure: Closure, preview: Optional[Preview]) -> int:
+    print(f"\n== applying to {site.host}")
     watched = watched_units(preview)
-    problems = _verify_after_switch(host, target, closure, watched)
-    if problems:
-        print("VERIFY FAILED:\n  " + "\n  ".join(problems))
-        return 1
-    print(f"verified: {host} runs {closure.candidate}"
-          + (f" at {closure.expected_rev}" if closure.expected_rev else "")
-          + f"; {len(watched)} started/restarted unit(s) healthy; no unit newly failed.")
-    if preview and boot_changes(closure.facts):
-        print(f"REBOOT OWED: {', '.join(boot_changes(closure.facts))} changed; the host still runs the old one.")
-    return 0
+    problem = _switch(commands, clock, site, closure.candidate, clock.wall())
+    problems = _verify(commands, clock, site.target, closure, watched, problem)
+    code, said = applied_report(site.host, closure.candidate, closure.expected_rev, len(watched),
+                                boot_changes(closure.facts) if preview else [], problems)
+    print(said)
+    return code
 
 
-def _verify_after_switch(host: str, target: str, closure: Closure, watched: List[str]) -> List[str]:
-    failed_before = set(closure.facts.get("failed", "").split())
-    problem = _switch(target, host, closure.candidate)
-    return _verify(target, closure, watched, failed_before, problem)
-
-
-def deploy(args: argparse.Namespace) -> int:
+def deploy(commands: Commands, clock: Clock, ssh_user: str, args: argparse.Namespace) -> int:
     host = args.host
-    checkout = check_checkout(args.allow_stale)
+    checkout = check_checkout(commands, args.allow_stale)
     print(checkout)
-    flake = flake_ref()
-    target = choose_target(host, _deploy_address(flake, host), ssh_g_hostname(host), _ssh_user())
-    closure = _closure_on_host(args, flake, host, target, checkout)
+    flake = flake_ref(commands)
+    target = choose_target(host, _deploy_address(commands, flake, host), ssh_g_hostname(commands, host), ssh_user)
+    site = Site(host, target, flake)
+    closure = _closure_on_host(commands, args.build, site, checkout)
     facts = closure.facts
     if facts.get("candidate_present") != "1":
         raise Unmeasured(f"{closure.candidate} is not on {host}")
     preview = parse_dry_activate(facts["dry"]) if "dry" in facts else None
     print(render_preview(host, target, facts, preview, closure.candidate, closure.expected_rev, checkout, closure.via))
-    if facts.get("running") == closure.candidate:
-        return 0
-    if facts.get("dry_rc", 0) != 0:
-        raise Refused(f"dry-activate exited {facts['dry_rc']}: what the switch would do is unknown "
-                      "(a held lock clears by itself; run the preview again)")
-    if not args.apply:
+    step = after_preview(facts.get("running", ""), closure.candidate, facts.get("dry_rc", 0), args.apply)
+    if step is Step.PREVIEW_ONLY:
         print(f"\npreview only. To switch: bin/deploy {host} --apply")
-        return 0
-    return _apply(host, target, closure, preview)
+    if step is Step.APPLY:
+        return _apply(commands, clock, site, closure, preview)
+    return 0
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
@@ -400,27 +398,28 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _run_command(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
-    try:
-        nix_path.put_nix_on_path()
-    except nix_path.NixNotFound as exc:
-        raise Unmeasured(str(exc)) from exc
+def _run_command(args: argparse.Namespace, parser: argparse.ArgumentParser, commands: Commands, clock: Clock,
+                 ssh_user: str) -> int:
     if args.list:
-        hosts = json.loads(run(["nix", "eval", "--json", f"{flake_ref()}#nixosConfigurations",
-                                "--apply", "builtins.attrNames"]).stdout)
+        hosts = json.loads(commands.run(["nix", "eval", "--json", f"{flake_ref(commands)}#nixosConfigurations",
+                                         "--apply", "builtins.attrNames"]).stdout)
         print("\n".join(hosts))
         return 0
     if not args.host:
         parser.error("name a host (bin/deploy --list)")
-    return deploy(args)
+    return deploy(commands, clock, ssh_user, args)
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: Optional[List[str]], env: MutableMapping[str, str], runner: Runner, clock: Clock,
+         reads: nix_path.Reads) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
-    os.chdir(REPO)
     try:
-        return _run_command(args, parser)
+        try:
+            nix_path.put_nix_on_path(env, reads=reads)
+        except nix_path.NixNotFound as exc:
+            raise Unmeasured(str(exc)) from exc
+        return _run_command(args, parser, Commands(runner, env), clock, env.get("SSH_USER", ""))
     except Refused as exc:
         print(f"REFUSED: {exc}", file=sys.stderr)
         return 1
@@ -430,4 +429,4 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:], machine.environment(), SubprocessRunner(), SystemClock(), nix_path.LIVE))

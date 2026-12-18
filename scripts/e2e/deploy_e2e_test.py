@@ -57,7 +57,9 @@ class DeployE2ETest(e2e_world.Scenario):
     def setUp(self) -> None:
         super().setUp()
         files = {rel: self.w.read(self.w.tool(rel)) for rel in ("infra/bin/deploy", "infra/bin/nix_path.py", "infra/bin/deploy_decide.py",
-                                                                      "infra/bin/deploy_parse.py", "infra/bin/deploy_scripts.py")}
+                                                                      "infra/bin/deploy_parse.py", "infra/bin/deploy_scripts.py",
+                                                                      "scripts/lib/tool_process.py", "scripts/lib/seams/tool_clock.py",
+                                                                      "scripts/lib/processes/machine.py")}
         self.repo = self.w.toy_repo("fleet", dict(files, **{"infra/flake.nix": "{ outputs = _: { }; }\n"}))
         self.host_file = os.path.join(self.w.root, "host.json")
         self.host({})

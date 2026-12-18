@@ -4,8 +4,11 @@ healthy. Nothing here reads the host, the checkout or the clock."""
 
 from __future__ import annotations
 
+import enum
 import re
-from typing import Any, List, Mapping, NamedTuple, Optional, Set, Tuple
+from typing import Any, List, Mapping, NamedTuple, Optional, Sequence, Set, Tuple
+
+from tool_process import NOT_FOUND, TIMED_OUT  # (bin/deploy puts scripts/lib on the path before it imports this)
 
 BOOT_CHAIN = ("kernel", "initrd", "kernel-modules", "systemd")
 
@@ -16,6 +19,20 @@ class Refused(Exception):
 
 class Unmeasured(Exception):
     """Something could not be read. Exit 2 -- never the same as "nothing to do"."""
+
+
+def command_failure(argv: Sequence[str], timeout: float, check: bool, code: int, stderr: str, stdout: str) -> Optional[str]:
+    """Why a laptop command's answer is no measurement, or None: the runner says 127 and `<argv0>: command not found` for a
+    program that is missing (a remote ssh's own exit 127 is the host's and a failure only when `check`), 124 for one past
+    its bound, and `check` makes any other nonzero status a failure naming the last line it printed."""
+    if code == NOT_FOUND and stderr == f"{argv[0]}: command not found\n":
+        return f"{argv[0]} is not on PATH"
+    if code == TIMED_OUT:
+        return f"{' '.join(argv[:3])}... did not finish in {timeout}s"
+    if check and code != 0:
+        detail = (stderr + stdout).strip().splitlines()
+        return f"{' '.join(argv[:4])} exited {code}" + (f": {detail[-1]}" if detail else "")
+    return None
 
 
 def staleness_verdict(behind: int, ahead: int, dirty: bool) -> Tuple[bool, str]:
@@ -152,3 +169,33 @@ def switch_problem(unit: str, outcome: SwitchOutcome) -> Optional[str]:
     what = (f"exited {outcome.status}" if outcome.status is not None
             else "ended without an exit status (killed?)")
     return f"switch-to-configuration in {unit} {what}"
+
+
+class Step(enum.Enum):
+    """What a deploy does once the preview is shown."""
+    UP_TO_DATE = "the host already runs the closure"
+    PREVIEW_ONLY = "no --apply: nothing switches"
+    APPLY = "switch, then verify"
+
+
+def after_preview(running: str, candidate: str, dry_rc: int, apply: bool) -> Step:
+    """The step after the preview; a dry-activate that failed is refused, as what the switch would do is unknown."""
+    if running == candidate:
+        return Step.UP_TO_DATE
+    if dry_rc != 0:
+        raise Refused(f"dry-activate exited {dry_rc}: what the switch would do is unknown "
+                      "(a held lock clears by itself; run the preview again)")
+    return Step.APPLY if apply else Step.PREVIEW_ONLY
+
+
+def applied_report(host: str, candidate: str, expected_rev: str, healthy_units: int, reboot: List[str],
+                   problems: List[str]) -> Tuple[int, str]:
+    """(exit status, what is printed) once the switch was followed and the host probed: the problems, or the verified line
+    and the boot-chain components that still need a reboot."""
+    if problems:
+        return 1, "VERIFY FAILED:\n  " + "\n  ".join(problems)
+    said = (f"verified: {host} runs {candidate}" + (f" at {expected_rev}" if expected_rev else "")
+            + f"; {healthy_units} started/restarted unit(s) healthy; no unit newly failed.")
+    if reboot:
+        said += f"\nREBOOT OWED: {', '.join(reboot)} changed; the host still runs the old one."
+    return 0, said
