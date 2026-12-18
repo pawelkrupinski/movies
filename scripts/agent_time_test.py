@@ -298,7 +298,7 @@ class DefaultTasksDirTest(unittest.TestCase):
 
         runner = NoGit()
         self.assertIsNone(agent_time.default_tasks_dir(Files.in_memory(), runner, {"AGENT_TIME_ROOT": "/r"}))
-        self.assertEqual("git", runner.commands[0].argv[0])
+        self.assertEqual(1, len(runner.commands))
 
 
 if __name__ == "__main__":
