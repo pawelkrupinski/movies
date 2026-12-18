@@ -28,7 +28,6 @@ from __future__ import annotations
 import argparse
 import ast
 import os
-import subprocess
 import sys
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Set, Tuple
@@ -85,8 +84,11 @@ def first_line(files: Files, root: str, path: str) -> bytes:
 def tracked(root: str) -> List[str]:
     """The files git tracks under the roots, like the js / mobile / config measures: an untracked file is a transient one
     (a script test's temp output mid-run) and made this measure fail while the script tests ran beside it."""
-    return subprocess.run(["git", "-C", root, "ls-files", "--", *ROOTS],
-                          check=True, capture_output=True, text=True).stdout.split("\n")
+    command = ["git", "-C", root, "ls-files", "--", *ROOTS]
+    code, out = machine.captured(command, quiet=True)
+    if code != 0:
+        raise RuntimeError(f"Command '{command}' returned non-zero exit status {code}.")
+    return out.split("\n")
 
 
 def is_file(files: Files, root: str, path: str) -> bool:
@@ -181,11 +183,11 @@ def kept_families(root: str, files: Files) -> str:
 
 
 def pyright_rows(root: str, paths: List[str], typed: Optional[List[str]], baseline: baseline_ratchet.Rows,
-                 disk: Files) -> List[Row]:
+                 disk: Files, runner: pyright.Runner) -> List[Row]:
     """Every file's strict errors -- or, with `typed` (the push's own files), those files' and the baseline's rows for
     the rest, which nothing in the push can have moved."""
     counts = pyright.errors(root, asked_files(paths, typed), machine.environment(),
-                            (py_quality_ratchet.DEBT, py_quality_ratchet.OTHER), py_quality_ratchet.kind_of, disk)
+                            (py_quality_ratchet.DEBT, py_quality_ratchet.OTHER), py_quality_ratchet.kind_of, disk, runner)
     return pyright_row_set(counts, typed, baseline)
 
 
@@ -210,7 +212,7 @@ def over_limit(rows: List[Row]) -> List[Row]:
     return [("limit", kind, value) for kind, value in LIMITS] + [r for r in rows if r[2] > limits[r[0]] or r[0] in family_rows.KINDS]
 
 
-def measure(root: str, typed: Optional[List[str]], checking: bool, disk: Files) -> Tuple[List[Row], Set[str], List[family_rows.Health]]:
+def measure(root: str, typed: Optional[List[str]], checking: bool, disk: Files, runner: pyright.Runner) -> Tuple[List[Row], Set[str], List[family_rows.Health]]:
     """The rows, and, `checking`, the migrated tools' files (migrated.py: held with no row), and the families measured."""
     files = python_files(root, disk)
     sources = read_sources(root, files, disk)
@@ -221,7 +223,7 @@ def measure(root: str, typed: Optional[List[str]], checking: bool, disk: Files) 
     migrated_files: Set[str] = migrated.files(checkout, sources, p.edges) if checking else set()
     return (function_rows(p.measured) + file_rows(sources, p.tokens, p.edges)
             + family_rows.held(healths, FAMILY_LIMITS, kept_families(root, disk))
-            + pyright_rows(root, files, typed, baseline, disk), migrated_files, healths)
+            + pyright_rows(root, files, typed, baseline, disk, runner), migrated_files, healths)
 
 
 def said_families(out: str, healths: List[family_rows.Health], disk: Files) -> family_rows.Said:
@@ -261,13 +263,13 @@ def paths_in(text: str) -> List[str]:
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
-def run(args: argparse.Namespace, disk: Files) -> int:
+def run(args: argparse.Namespace, disk: Files, runner: pyright.Runner) -> int:
     if args.tools_dir:
         print(pyright.tools_dir(machine.environment(), disk))
         return 0
     machine.enter(args.root)
     checking = args.ratchet == "check"
-    rows, migrated_files, healths = measure(args.root, read_paths(args.paths, disk) if checking else None, checking, disk)
+    rows, migrated_files, healths = measure(args.root, read_paths(args.paths, disk) if checking else None, checking, disk, runner)
     out = out_directory(args, disk)
     current = os.path.join(out, "over-limit.tsv")
     write_rows(current, over_limit(rows), disk)
@@ -278,7 +280,7 @@ def run(args: argparse.Namespace, disk: Files) -> int:
     return 0
 
 
-def main(argv: List[str], disk: Files) -> int:
+def main(argv: List[str], disk: Files, runner: pyright.Runner) -> int:
     parser = argparse.ArgumentParser(prog="py-quality-report", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     quality_report.ratchet_arguments(parser)
@@ -288,14 +290,14 @@ def main(argv: List[str], disk: Files) -> int:
     parser.add_argument("--families", action="store_true")
     try:
         args = parser.parse_args(argv)
-        return (families_report if args.families else run)(args, disk)
+        return families_report(args, disk) if args.families else run(args, disk, runner)
     except pyright.ToolMissing as e:
         print(f"py-quality-report: {e}", file=sys.stderr)
         return 2
-    except (OSError, RuntimeError, subprocess.CalledProcessError, ValueError) as e:
+    except (OSError, RuntimeError, ValueError) as e:
         print(f"py-quality-report: {e}", file=sys.stderr)
         return 2
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], Files.here()))
+    sys.exit(main(sys.argv[1:], Files.here(), pyright.system_runner()))

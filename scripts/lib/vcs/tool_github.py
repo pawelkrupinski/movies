@@ -20,14 +20,14 @@ from __future__ import annotations
 import gzip
 import os
 import json
-import shutil
 import sys
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, cast
+from typing import Any, BinaryIO, Dict, List, Mapping, Optional, Sequence, Tuple, cast
 
 import atomic
 import tool_git
 import tool_process
+from processes import machine
 from seams.tool_files import Files
 
 
@@ -75,7 +75,8 @@ class GitHub:
 
     @classmethod
     def here(cls, files: Files) -> "GitHub":
-        return cls(tool_git.shared_runner(), os.environ, files, os.environ.get("KINOWO_GH") or "gh")
+        env = machine.environment()
+        return cls(tool_git.shared_runner(), env, files, env.get("KINOWO_GH") or "gh")
 
     def call(self, args: Sequence[str], timeout: float, quiet: bool = False, input: Optional[str] = None,
              closed_stdin: bool = False) -> tool_process.Captured:
@@ -133,14 +134,20 @@ def unpacked(packed: str, path: str) -> bool:
     """`packed` gunzipped over `path` atomically: whether it held a whole, non-empty gzip (else `path` is untouched)."""
     temporary = atomic.Temporary(path, None)
     with os.fdopen(temporary.descriptor, "wb") as plain:
-        try:
-            with gzip.open(packed, "rb") as source:
-                shutil.copyfileobj(source, plain)
-            whole = plain.tell() > 0
-        except (OSError, EOFError):
-            whole = False
+        whole = gunzipped(packed, plain)
     temporary.finish(failed=not whole)
     return whole
+
+
+def gunzipped(packed: str, plain: BinaryIO) -> bool:
+    """`packed`'s bytes written into `plain`, a megabyte at a time: whether a whole gzip left something there."""
+    try:
+        with gzip.open(packed, "rb") as source:
+            for chunk in iter(lambda: source.read(1 << 20), b""):
+                plain.write(chunk)
+        return plain.tell() > 0
+    except (OSError, EOFError):
+        return False
 
 
 def jq_step(values: List[Any], step: str, path: str) -> List[Any]:

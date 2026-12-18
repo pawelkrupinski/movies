@@ -91,7 +91,6 @@ effect	scripts/ci/population_walk_base.py	1
 effect	scripts/ci/population_walk_base.py:files	1
 effect	scripts/ci/population_walk_diff.py	1
 effect	scripts/ci/shell_py_progress.py	1
-effect	scripts/claude-hooks/root-checkout-guard:files	1
 effect	scripts/design-rules/design_check.py:files	3
 effect	scripts/design-rules/exemptions.py:files	2
 effect	scripts/design-rules/extractors.py:files	4
@@ -108,12 +107,10 @@ effect	scripts/ios-simulators	2
 effect	scripts/ios_compile_check.py	1
 effect	scripts/ios_compile_check.py:files	2
 effect	scripts/ios_release.py	2
-effect	scripts/lib/code_tools/scalafix_tree.py:files	1
 effect	scripts/lib/code_tools/touched_tree.py	1
 effect	scripts/lib/code_tools/touched_tree.py:files	1
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
-effect	scripts/lib/identity_tooling/identity_what_if_record.py	1
 effect	scripts/lib/mobile/store_screenshots_common.py	1
 effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
@@ -121,8 +118,6 @@ effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	3
 effect	scripts/lib/sbt_warm/sbt_warm_client.py:files	3
 effect	scripts/lib/script_tests/script_tests_linux.py:files	1
 effect	scripts/lib/tool_process.py:files	2
-effect	scripts/lib/vcs/tool_github.py	1
-effect	scripts/lib/vcs/tool_github.py:files	1
 effect	scripts/linux-tree-sync.py	2
 effect	scripts/local-mirror/mirror.py	2
 effect	scripts/local-mirror/mirror.py:files	1
@@ -135,8 +130,6 @@ effect	scripts/poster_eval_images.py	1
 effect	scripts/poster_eval_images.py:network	2
 effect	scripts/poster_eval_images.py:storage	1
 effect	scripts/pure_move_git.py	1
-effect	scripts/py-quality/pyright.py	1
-effect	scripts/py-quality/report.py	1
 effect	scripts/touched_tree_fixture.py	1
 mixed	.github/scripts/convergence_publish.py:Publish.tree	7
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.observeLanguage	4
@@ -495,7 +488,6 @@ mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.calle
 mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.files	4
 mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.lines	4
 mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:changes_between	6
-mixed	scripts/lib/identity_tooling/identity_what_if_record.py:record_verdict	4
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.answers	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.ensure	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.open	4

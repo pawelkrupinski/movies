@@ -91,11 +91,10 @@ def commands(arguments: str) -> List[str]:
     return [f"{c}/scalafix {arguments}" for c in CONFIGURATIONS]
 
 
-def log_lines(path: str) -> List[str]:
+def log_lines(files: Files, path: str) -> List[str]:
     """The lines of a log (each with its newline); none when it was never written."""
     try:
-        with open(path, errors="replace") as f:
-            return f.readlines()
+        return files.read_text_or(path, "", "replace").splitlines(keepends=True)
     except OSError:
         return []
 

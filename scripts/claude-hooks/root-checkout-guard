@@ -27,7 +27,6 @@ import hashlib
 import json
 import os
 import sys
-import tempfile
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -248,7 +247,7 @@ def main(argv: List[str]) -> int:
         event = hook_event.read_event()
         return {"edit": guard_edit, "bash-pre": guard_bash_pre, "bash-post": guard_bash_post,
                 "session-start": guard_session_start}[argv[1]](
-            event, repo, Host(SubprocessRunner(), machine.environment(), os.getcwd(), tempfile.gettempdir()), Files.here())
+            event, repo, Host(SubprocessRunner(), machine.environment(), machine.working_directory(), machine.temporary_directory()), Files.here())
     except Exception as e:  # the guard failing must never block a session
         sys.stderr.write("root_checkout_guard: %s (not blocking)\n" % e)
         return 0

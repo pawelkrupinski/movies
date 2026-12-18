@@ -69,11 +69,13 @@ class SeedsTest(unittest.TestCase):
 class VerdictRecordTest(unittest.TestCase):
     def test_a_verdict_is_appended_and_the_newest_of_each_country_read_back(self) -> None:
         files = Files.in_memory()
-        identity_what_if_record.record_verdict(files, CACHE, "h", "b", "pl", "moved", "diff")
-        identity_what_if_record.record_verdict(files, CACHE, "h", "b", "de", "done", "-")
-        identity_what_if_record.record_verdict(files, CACHE, "h", "b", "pl", "done", "-")
+        identity_what_if_record.record_verdict(files, CACHE, "h", "b", "pl", "moved", "diff", now=0.0)
+        identity_what_if_record.record_verdict(files, CACHE, "h", "b", "de", "done", "-", now=0.0)
+        identity_what_if_record.record_verdict(files, CACHE, "h", "b", "pl", "done", "-", now=0.0)
         self.assertEqual("pl done, de done", identity_what_if_record.verdicts(files, CACHE, "h", "b"))
-        self.assertEqual(3, len(files.read_text(identity_what_if_record.verdicts_file(CACHE, "h", "b")).splitlines()))
+        recorded = files.read_text(identity_what_if_record.verdicts_file(CACHE, "h", "b")).splitlines()
+        self.assertEqual(3, len(recorded))
+        self.assertEqual("1970-01-01T00:00:00Z", recorded[0].split("\t")[2])
         self.assertIsNone(identity_what_if_record.verdicts(files, CACHE, "x", "y"))
 
 

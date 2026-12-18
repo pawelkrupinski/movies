@@ -92,7 +92,7 @@ def move(tree: scalafix_tree.ScalafixTree, source: str, target: str, rule: str) 
     """The rewrite, the source moved, the compile, the patch laid over the checkout; Failed at the first that fails."""
     rewrite_log = tree.path("rewrite.log")
     if tree.sbt(rewrite_log, scalafix_tree.commands(rule)) != 0:
-        sys.stderr.write("".join(scalafix_tree.log_lines(rewrite_log)[-40:]))
+        sys.stderr.write("".join(scalafix_tree.log_lines(tree.files, rewrite_log)[-40:]))
         tree.discard()
         raise scalafix_tree.Failed("the rewrite failed")
     tree.files.make_directories(os.path.join(tree.tree, os.path.dirname(target)))
@@ -100,7 +100,7 @@ def move(tree: scalafix_tree.ScalafixTree, source: str, target: str, rule: str) 
         raise scalafix_tree.Failed(f"cannot move {source} to {target}")
     compile_log = tree.path("compile.log")
     if tree.sbt(compile_log, COMPILES) != 0:
-        sys.stderr.write("".join([l for l in scalafix_tree.log_lines(compile_log) if l.startswith("[error]")][:40]))
+        sys.stderr.write("".join([l for l in scalafix_tree.log_lines(tree.files, compile_log) if l.startswith("[error]")][:40]))
         tree.reset_hard()
         raise scalafix_tree.Failed("the moved code does not compile: the checkout is untouched (fix the rule's gap by "
                                    "hand, or move in two steps)")

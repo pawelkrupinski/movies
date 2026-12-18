@@ -74,7 +74,7 @@ def organize(o: Options, tree: scalafix_tree.ScalafixTree) -> int:
     commands = [c for c in scalafix_tree.commands("") if not o.main or "/Compile/" in c]
     log = tree.path("scalafix.log")
     if tree.sbt(log, commands) != 0:
-        sys.stderr.write("".join(scalafix_tree.log_lines(log)[-30:]))
+        sys.stderr.write("".join(scalafix_tree.log_lines(tree.files, log)[-30:]))
         raise scalafix_tree.Failed("scalafix failed (log above)")
     if o.check:
         return check(tree, started)

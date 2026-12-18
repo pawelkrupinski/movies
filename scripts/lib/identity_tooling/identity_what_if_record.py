@@ -18,11 +18,10 @@ scripts/identity_stamp_carry.py, THE PUBLISHED VERDICT).
 from __future__ import annotations
 
 import os
-import time
+from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from vcs import gh_download
-from processes import machine
 from identity_tooling.base.identity_context import Context, Failed
 from seams.tool_files import Files
 
@@ -32,9 +31,9 @@ def verdicts_file(cache: str, head: str, base: str) -> str:
 
 
 def record_verdict(files: Files, cache: str, head: str, base: str, cc: str, verdict: str, takes_diff: str,
-                   moved: str = "", mode: str = "", asset: str = "") -> None:
+                   moved: str = "", mode: str = "", asset: str = "", *, now: float) -> None:
     path = verdicts_file(cache, head, base)
-    finished = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(machine.wall()))
+    finished = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     line = "\t".join([cc, verdict, finished, takes_diff, moved or "-", mode or "-", asset or "-"])
     files.append_text(path, line + "\n")
 

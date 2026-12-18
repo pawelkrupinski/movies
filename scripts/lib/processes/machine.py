@@ -29,6 +29,7 @@ import os
 import queue
 import signal
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from typing import IO, Any, Callable, Dict, List, Mapping, MutableMapping, NoReturn, Optional, Sequence, Set, Tuple, Union
@@ -276,6 +277,10 @@ def home() -> str:
 
 def working_directory() -> str:
     return os.getcwd()
+
+
+def temporary_directory() -> str:
+    return tempfile.gettempdir()
 
 
 def own_pid() -> int:

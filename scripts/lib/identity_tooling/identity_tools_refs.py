@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import List
 
 from identity_tooling import identity_measure_refs
+from processes import machine
 from identity_tooling import identity_what_if_record
 from identity_tooling.cache.identity_tools_cache import Tools
 
@@ -34,7 +35,7 @@ def verdicts_file(t: Tools, a: List[str]) -> int:
 
 
 def record_verdict(t: Tools, a: List[str]) -> int:
-    identity_what_if_record.record_verdict(t.ctx.files, t.ctx.cache, *a[:8])
+    identity_what_if_record.record_verdict(t.ctx.files, t.ctx.cache, *a[:8], now=machine.wall())
     return 0
 
 
