@@ -26,8 +26,7 @@ limit	dircycle	0
 limit	databag	9
 limit	datafanout	15
 effect	.github/scripts/convergence_release.py	1
-effect	android/scripts/store_graphics.py	2
-effect	infra/bin/backtest-alerts-replay	1
+effect	android/scripts/store_graphics.py	1
 effect	infra/bin/backtest_rules.py:files	2
 effect	infra/bin/cloudflare_ci_edge_allow.py	1
 effect	infra/bin/fleet-ssh	1
@@ -107,11 +106,8 @@ effect	scripts/ios-simulators	2
 effect	scripts/ios_compile_check.py	1
 effect	scripts/ios_compile_check.py:files	2
 effect	scripts/ios_release.py	2
-effect	scripts/lib/code_tools/touched_tree.py	1
 effect	scripts/lib/code_tools/touched_tree.py:files	1
-effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
-effect	scripts/lib/mobile/store_screenshots_common.py	1
 effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
 effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	3
@@ -141,10 +137,10 @@ mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncServ
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.sendPendingOps	5
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.start	3
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.unionFirst	8
-mixed	infra/bin/backtest-alerts-replay:local_verdicts	10
+mixed	infra/bin/backtest-alerts-replay:local_verdicts	9
 mixed	infra/bin/backtest-alerts-replay:log_of_run	3
 mixed	infra/bin/backtest-alerts-replay:remote_verdicts	3
-mixed	infra/bin/backtest-alerts-replay:replay	8
+mixed	infra/bin/backtest-alerts-replay:replay	7
 mixed	infra/bin/backtest-alerts-replay:resolved_revisions	3
 mixed	infra/bin/backtest-alerts-replay:verdict	6
 mixed	infra/bin/nix_update_mongodb.py:_newest_on_docker_hub	3
@@ -478,7 +474,6 @@ mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.dispatch	3
 mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.main_ci_over	5
 mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.record	4
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.drop_older	7
-mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop	3
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop_all	5
 mixed	scripts/lib/identity_tooling/ci/identity_ref_trees.py:RefTrees.run_java	4
 mixed	scripts/lib/identity_tooling/ci/kept_jvm_call.py:call	4
