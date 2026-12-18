@@ -69,8 +69,9 @@ final case class ProjectionDraft(drafts: Seq[FilmDraft], retired: Seq[FilmId], v
    *  only their digest and starts — enough to compare and guard by); a venue whose lean slot differs from the stored
    *  one is built in full from its rows, read a batch of venues at a time. One that matches a stored slot kept
    *  stripped is written lean — the write re-stitches a stripped slot from the stored screenings, which are its
-   *  own — so a film at hundreds of venues that changed at one rebuilds that one. Built by `rebuild` over the `index`
-   *  the draft was drafted over: the draft holds no behaviour of its own. */
+   *  own — so a film at hundreds of venues that changed at one rebuilds that one. Built over the `index` the draft was
+   *  drafted over, from the draft's `venues` (each film's listing keys per venue) alone: this is the draft's one
+   *  behaviour, and the other fields are read by the callers that plan from them. */
   def complete(films: Seq[ProjectedFilm], stored: FilmId => Option[MovieRecord], index: ProjectionIndex,
                slotSource: VenueSlotSource): Seq[ProjectedFilm] = {
     val wanted = films.map { film =>
