@@ -67,8 +67,8 @@ def recordings_of(listing: str) -> List[List[str]]:
 class GitHub(tool_github.GitHub):
     """tool_github's gh (KINOWO_GH, or gh), and the family's own reads: gh-optional.sh, gh_download, the runs."""
 
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
-        super().__init__(runner, env, env.get("KINOWO_GH") or "gh")
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], files: Files) -> None:
+        super().__init__(runner, env, files, env.get("KINOWO_GH") or "gh")
 
     def capture(self, argv: Sequence[str], env: Optional[Mapping[str, str]], bound: Optional[float]) -> tool_process.Captured:
         """`$(argv)`: its stdout and stderr captured; ended past `bound` seconds."""
@@ -127,7 +127,7 @@ class Step:
         self.out = out
         self.clock = clock
         self.files = files
-        self.github = GitHub(runner, env)
+        self.github = GitHub(runner, env, files)
         self.actions = tool_actions.Actions(env, out, files)
 
     def say(self, line: str) -> None:

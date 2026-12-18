@@ -23,7 +23,7 @@ class Wiring:
 
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], timeout: float, baselines: Files,
                  workflow: str, clock: Clock) -> None:
-        gh = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
+        gh = tool_github.GitHub(runner, env, baselines, env.get("KINOWO_GH") or "gh")
         self.reads = Runs(runner, env, gh, timeout, baselines, workflow)
         self.dispatcher = tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env, timeout), clock)
         self.git = tool_git.Git(runner, env, os.getcwd())

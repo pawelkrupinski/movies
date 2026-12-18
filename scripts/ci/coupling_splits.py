@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
-import tempfile
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
@@ -222,10 +220,10 @@ def snapshot() -> str:
     """A commit of the working tree (tracked and untracked, .gitignore respected) on top of HEAD, built in a copy of
     the index: no ref, the index and the tree untouched."""
     index = tool_git.Git.here().text("rev-parse", "--git-path", "index").strip()
-    with tempfile.TemporaryDirectory() as d:
+    with ci_machine.scratch() as d:
         env = dict(ci_machine.environment(), GIT_INDEX_FILE=os.path.join(d, "index"))
         if ci_machine.exists(index):
-            shutil.copy(index, env["GIT_INDEX_FILE"])
+            ci_machine.copy_file(index, env["GIT_INDEX_FILE"])
         git = tool_git.Git(tool_git.shared_runner(), env, ".")
         git.text("add", "-A")
         return git.text("commit-tree", git.text("write-tree").strip(), "-p", "HEAD", "-m",

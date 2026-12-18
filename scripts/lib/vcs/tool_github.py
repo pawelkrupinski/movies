@@ -2,15 +2,15 @@
 answer, never a step waiting out its job's timeout), its stderr passed on unless asked to be quiet, and a read that
 fails told apart from one that answered -- `read` gives None for a failed call, never an empty answer.
 
-  GitHub(runner, env).read(["api", "repos/o/r/commits/x", "--jq", ".sha"], timeout=120) -> stdout, or None
+  GitHub(runner, env, files).read(["api", "repos/o/r/commits/x", "--jq", ".sha"], timeout=120) -> stdout, or None
   .json(["api", ...], timeout, quiet=True)                                               -> the parsed answer, or None when gh failed or said no JSON
-  GitHub.here()                                                                          -> over this process's one subprocess runner and its environment
+  GitHub.here(files)                                                                      -> over this process's one subprocess runner and its environment
   .succeeds([...], timeout, quiet=True)                                                  -> whether gh exited 0
   .download(release, asset, dest, timeout)  `gh release download` of one asset to `dest`: whether it is there now
   .asset_names(release, timeout)            the release's asset names, or None when they could not be listed
   .fetch_gzipped(release, asset, path, timeout)  a gzipped asset unpacked into `path` atomically: whether it is there, non-empty
 
-THE FAKE (CLAUDE.md, "Side effects live at the leaves"): `GitHub(InMemoryGh(api=..., releases=...), {})` -- every rule
+THE FAKE (CLAUDE.md, "Side effects live at the leaves"): `GitHub(InMemoryGh(api=..., releases=...), {}, Files.in_memory())` -- every rule
 above is GitHub's own, shared; only the boundary differs. InMemoryGh is a runner answering `gh` as GitHub would from
 what it holds: `api <path> [--jq <path>]` (a JSON value per path; the jq paths the tools use: `.a.b`, `.[]`,
 `.a[].b`), `release view <tag> --json assets`, `release download <tag> -p <asset> -O <dest>`; anything else exits 1
@@ -67,15 +67,15 @@ def echoed(stderr: str, quiet: bool) -> bool:
 
 
 class GitHub:
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], gh: str = "gh", files: Optional[Files] = None) -> None:
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], files: Files, gh: str = "gh") -> None:
         self.runner = runner
         self.env = env
         self.gh = gh
-        self.process = GhProcess(runner, env, gh, files or Files.here())
+        self.process = GhProcess(runner, env, gh, files)
 
     @classmethod
-    def here(cls) -> "GitHub":
-        return cls(tool_git.shared_runner(), os.environ, os.environ.get("KINOWO_GH") or "gh")
+    def here(cls, files: Files) -> "GitHub":
+        return cls(tool_git.shared_runner(), os.environ, files, os.environ.get("KINOWO_GH") or "gh")
 
     def call(self, args: Sequence[str], timeout: float, quiet: bool = False, input: Optional[str] = None,
              closed_stdin: bool = False) -> tool_process.Captured:

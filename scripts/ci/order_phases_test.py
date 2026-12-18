@@ -65,7 +65,7 @@ def phases(ref: str, sha: str, files: str = "", gh: str = "", repo: str = "o/r",
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
         code = order_phases.main([ref, sha], {"GH_REPO": repo, "ORDER_PATHS": PATHS_FILE}, disk,
-                                 tool_github.GitHub(runner, {}))
+                                 tool_github.GitHub(runner, {}, disk))
     return Phases(out.getvalue(), err.getvalue(), code, runner)
 
 

@@ -40,7 +40,7 @@ class Answering:
 def context(files: Files, runner: Answering) -> ctx_module.Context:
     env = {"GITHUB_STEP_SUMMARY": "/summary.md"}
     return ctx_module.Context(cc="pl", out="/out", here=CHECKOUT, head=HEAD, env=env, temp="/tmp/run", runner=runner,
-                              gh=tool_github.GitHub(runner, env), git=tool_git.Git(runner, env, CHECKOUT), files=files,
+                              gh=tool_github.GitHub(runner, env, files), git=tool_git.Git(runner, env, CHECKOUT), files=files,
                               clock=lambda: 100.0)
 
 

@@ -24,6 +24,7 @@ from processes import machine  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 # The inputs both workflows take (identity-takes.yml's names), as the convergence dispatch set them.
 FORWARDED = ("profile", "jvm-options", "runner", "takes-base", "recording", "takes-no-store", "takes-skip", "drift-twice",
@@ -46,7 +47,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     ref, parent = argv
     # a rate-limit reset is waited out only within the preflight's own budget
     env = {"DISPATCH_RATE_LIMIT_MAX_WAIT": "120", **env}
-    gh = tool_github.GitHub(tool_process.SubprocessRunner(), env, env.get("DISPATCH_GH") or "gh")
+    gh = tool_github.GitHub(tool_process.SubprocessRunner(), env, Files.here(), env.get("DISPATCH_GH") or "gh")
     args = inputs(parent, env)
     if tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env), machine).dispatch("identity-takes.yml", ref, args):
         print(f"dispatched Identity takes on {ref} for convergence run {parent} ({' '.join(args)})")

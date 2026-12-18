@@ -170,7 +170,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     runner = tool_process.SubprocessRunner()
     files = Files.here()
     with files.scratch("archive-") as work:
-        return Archiver(tool_github.GitHub(runner, env), runner, env, work, files).run(argv)
+        return Archiver(tool_github.GitHub(runner, env, files), runner, env, work, files).run(argv)
 
 
 if __name__ == "__main__":

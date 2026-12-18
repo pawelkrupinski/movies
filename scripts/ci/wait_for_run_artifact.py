@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from processes import machine  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 USAGE = "usage: wait-for-run-artifact.sh <artifact name> <producing job name fragment> <timeout seconds>"
 UNSTARTED = ("queued ", "waiting ", "pending ", "requested ")
@@ -37,7 +38,7 @@ class Waiter:
     def __init__(self, gh: tool_github.GitHub, env: Mapping[str, str], name: str, producer: str,
                  clock: Callable[[], float], sleep: Callable[[float], None]) -> None:
         self.gh = gh
-        self.jobs_gh = tool_github.GitHub(gh.runner, {**gh.env, "PRODUCER": producer}, gh.gh)
+        self.jobs_gh = tool_github.GitHub(gh.runner, {**gh.env, "PRODUCER": producer}, gh.process.files, gh.gh)
         self.name = name
         self.producer = producer
         self.run = f"repos/{env.get('GITHUB_REPOSITORY', '')}/actions/runs/{env.get('GITHUB_RUN_ID', '')}"
@@ -117,7 +118,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     if len(argv) < 3 or not all(argv[:3]):
         print(USAGE, file=sys.stderr)
         return 1
-    gh = tool_github.GitHub(tool_process.SubprocessRunner(), env)
+    gh = tool_github.GitHub(tool_process.SubprocessRunner(), env, Files.here())
     return Waiter(gh, env, argv[0], argv[1], time.monotonic, time.sleep).wait(int(argv[2]))
 
 

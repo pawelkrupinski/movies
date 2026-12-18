@@ -195,7 +195,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         return 1
     files = Files.here()
     with files.scratch("convergence-preflight-") as work:
-        gh = tool_github.GitHub(tool_process.SubprocessRunner(), env)
+        gh = tool_github.GitHub(tool_process.SubprocessRunner(), env, files)
         return Preflight(gh, env, work, files).check(argv[0], argv[1] if len(argv) > 1 else "")
 
 

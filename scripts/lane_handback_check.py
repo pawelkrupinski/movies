@@ -332,7 +332,7 @@ def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:
         print(f"lane-handback-check: no worktree or branch {target!r} with a base on origin/main", file=sys.stderr)
         return 2
     repo = tool_git.SubprocessGitRepo(tool_git.Git(runner, env, lane.root))
-    gh = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
+    gh = tool_github.GitHub(runner, env, tool_files.Files(files, os.getcwd()), env.get("KINOWO_GH") or "gh")
     try:
         ev = Evidence(runner, env, files, lane, repo, gh)
         return report(lane, missing(ev, logs), ev.notes)

@@ -238,7 +238,7 @@ def main(argv: Sequence[str], env: Mapping[str, str], files: Files) -> int:
             return 1
         runner = tool_process.SubprocessRunner()
         output = env.get("GITHUB_OUTPUT") or "/dev/stdout"
-        return Outputs(tool_git.Git(runner, env, "."), tool_github.GitHub(runner, env), env, partial(files.append_text, output), files).run()
+        return Outputs(tool_git.Git(runner, env, "."), tool_github.GitHub(runner, env, files), env, partial(files.append_text, output), files).run()
     if argv[0] not in KINDS:
         print(f"unknown kind '{argv[0]}'", file=sys.stderr)
         return 2

@@ -139,7 +139,7 @@ class CiRun:
                  clock: tool_dispatch.Clock) -> None:
         self.o, self.env, self.runner, self.files = o, env, runner, files
         self.gh_timeout = float(env.get("IDENTITY_CI_RUN_GH_TIMEOUT") or 90)
-        self.github = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
+        self.github = tool_github.GitHub(runner, env, files, env.get("KINOWO_GH") or "gh")
         self.git = tool_git.Git(runner, env, files.base)
         dispatcher = tool_dispatch.Dispatcher(self.github, tool_dispatch.Settings.of(env, self.gh_timeout), clock)
         self.ci = identity_dispatch.MeasureCi(runner, env, self.git, dispatcher, files)

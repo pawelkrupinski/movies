@@ -261,7 +261,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
         return 2
     head = env.get("GITHUB_SHA") or (tool_git.Git(runner, env, ROOT).out("rev-parse", "HEAD") or "").strip()
     night = night_of(cc, out, env, head)
-    return Walk(night, runner, env, Cache(night, tool_github.GitHub(runner, env), runner, env, files), files).run()
+    return Walk(night, runner, env, Cache(night, tool_github.GitHub(runner, env, files), runner, env, files), files).run()
 
 
 if __name__ == "__main__":

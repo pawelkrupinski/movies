@@ -54,10 +54,10 @@ from agent_procs_watchers import orphaned_watchers
 from seams.tool_files import Files
 
 
-def root_checkout_warning(root: str) -> str:
+def root_checkout_warning(root: str, files: Files) -> str:
     """scripts/root-checkout-check's warning about the shared root checkout (detached, off main, dirty), or ''."""
     check = os.path.join(os.path.dirname(os.path.realpath(__file__)), "root-checkout-check")
-    return run([check, root]).stdout.strip() if os.path.exists(check) else ""
+    return run([check, root]).stdout.strip() if files.exists(check) else ""
 
 
 def lock_text(tree: Worktree) -> str:
@@ -99,7 +99,7 @@ def print_orphans(files: Files, found: Dict[int, Process]) -> None:
 
 
 def list_command(files: Files, root: str, all_worktrees: List[Worktree], found: Dict[int, Process]) -> None:
-    warning = root_checkout_warning(root)
+    warning = root_checkout_warning(root, files)
     if warning:
         print(warning + "\n")
     for tree in all_worktrees:
@@ -243,7 +243,7 @@ def main() -> None:
         tree.path = os.path.realpath(tree.path)
     found = processes()
     assign_processes(all_worktrees, found)
-    inspect(all_worktrees, root, "origin/main")
+    inspect(all_worktrees, root, "origin/main", files)
     if args.command == "kill":
         kill_command(files, all_worktrees, found, args, here)
     elif args.command == "prune":

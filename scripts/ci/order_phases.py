@@ -101,4 +101,5 @@ def main(argv: List[str], env: Mapping[str, str], files: tool_files.Files, githu
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment(), tool_files.Files.here(), tool_github.GitHub.here()))
+    files = tool_files.Files.here()
+    sys.exit(main(sys.argv[1:], machine.environment(), files, tool_github.GitHub.here(files)))

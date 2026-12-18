@@ -199,8 +199,9 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument("--run")
     parser.add_argument("--no-cache", action="store_true")
     args = parser.parse_args(argv)
-    github = tool_github.GitHub(tool_git.shared_runner(), machine.environment(), gh_binary())
-    api = CachedApi(github, Files.here(), machine.wall, repository(), cache_dir(), use_cache=not args.no_cache)
+    files = Files.here()
+    github = tool_github.GitHub(tool_git.shared_runner(), machine.environment(), files, gh_binary())
+    api = CachedApi(github, files, machine.wall, repository(), cache_dir(), use_cache=not args.no_cache)
     if args.run:
         lines = run_lines(api, args.run)
     else:

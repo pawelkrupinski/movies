@@ -91,9 +91,7 @@ effect	ios/Kinowo/Views/LocalizedCaptions.swift	1
 effect	ios/Kinowo/Views/ShowingsView.swift	1
 effect	ios/scripts/store_screenshots.py:files	4
 effect	scripts/agent-procs	2
-effect	scripts/agent-procs:files	1
 effect	scripts/agent_procs_core.py	3
-effect	scripts/agent_procs_core.py:files	1
 effect	scripts/agent_procs_watchers.py	1
 effect	scripts/agent_time.py	2
 effect	scripts/ci/allow_list_rules.py	1
@@ -101,7 +99,6 @@ effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/cgroup_sampler.py	1
 effect	scripts/ci/ci_trends.py	2
 effect	scripts/ci/close_mongo_tunnel.py:network	1
-effect	scripts/ci/coupling_splits.py:files	2
 effect	scripts/ci/gh_bounded.py	1
 effect	scripts/ci/identity_drift_check_replay.py	1
 effect	scripts/ci/identity_live_drift.py	1
@@ -169,7 +166,6 @@ effect	scripts/local-mirror/mirror.py	2
 effect	scripts/local-mirror/mirror.py:files	1
 effect	scripts/local-mirror/mirror_settings.py	1
 effect	scripts/local-mirror/mirror_supervisor.py	1
-effect	scripts/local-mirror/mirror_supervisor.py:files	1
 effect	scripts/local-mirror/mirror_upkeep.py	1
 effect	scripts/local-mirror/service.py	3
 effect	scripts/local-mirror/start_local_mongo.py	1
@@ -181,10 +177,7 @@ effect	scripts/poster_eval_images.py	1
 effect	scripts/poster_eval_images.py:network	2
 effect	scripts/poster_eval_images.py:storage	1
 effect	scripts/pure_move_git.py	1
-effect	scripts/py-quality/migrated.py	1
-effect	scripts/py-quality/migrated.py:files	2
 effect	scripts/py-quality/pyright.py	1
-effect	scripts/py-quality/pyright.py:files	1
 effect	scripts/py-quality/report.py	1
 effect	scripts/py-quality/report.py:files	1
 effect	scripts/ratchet_diff_cli.py	1
@@ -689,7 +682,7 @@ mixed	scripts/pure_move_check.py:check	5
 mixed	scripts/pure_move_git.py:Blobs.get	5
 mixed	scripts/pure_move_git.py:Blobs.text	3
 mixed	scripts/py-quality/pyright.py:install	3
-mixed	scripts/py-quality/pyright.py:python_directory	4
+mixed	scripts/py-quality/pyright.py:python_directory	3
 mixed	scripts/py-quality/pyright.py:run	4
 mixed	scripts/py-quality/pyright.py:run_staged	4
 mixed	scripts/py-quality/report.py:run	4

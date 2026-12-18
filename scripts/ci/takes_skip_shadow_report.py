@@ -18,6 +18,7 @@ from typing import List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from vcs import tool_github  # noqa: E402
 
 TOOL = "takes-skip-shadow-report"
@@ -123,4 +124,4 @@ def main(argv: List[str], env: Mapping[str, str], github: tool_github.GitHub) ->
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.environment(), tool_github.GitHub.here()))
+    sys.exit(main(sys.argv[1:], machine.environment(), tool_github.GitHub.here(Files.here())))

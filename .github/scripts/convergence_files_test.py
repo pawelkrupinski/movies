@@ -307,7 +307,7 @@ class SetupFilesTest(unittest.TestCase):
                 return True
 
         step = self.setup_of(files)
-        step.github = Present(step.runner, step.env)
+        step.github = Present(step.runner, step.env, files)
         self.assertTrue(convergence_setup_unpack.Corpus(step).from_archive("us", "9"))
         self.assertEqual("z", files.read_text("scrape-archive/scrapes-us.tar.gz"))
         self.assertFalse(files.exists("scrape-archive/from-archive"))
@@ -322,7 +322,7 @@ class SetupFilesTest(unittest.TestCase):
                 return True
 
         step = self.setup_of(files)
-        step.github = Marker(step.runner, step.env)
+        step.github = Marker(step.runner, step.env, files)
         self.assertEqual((0, "9 T tree"), step.read_pin("us"))
 
 

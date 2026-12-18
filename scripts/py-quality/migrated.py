@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
-from typing import Callable, Dict, Iterable, List, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Mapping, Set, Tuple
+
+import tool_git
+from seams.tool_files import Files
 
 TOOLS = "scripts/shell-py-progress/migrate-tools.tsv"
 BASE = re.compile(r"\bits base ([0-9a-f]{7,40})\b")
@@ -41,25 +43,28 @@ class Checkout:
     """The checkout at `root` as the migrated-tool measure reads it, one effect a call: a file's text, whether it is
     there, and the files git has at a commit."""
 
-    def __init__(self, root: str) -> None:
-        self.root = root
+    def __init__(self, root: str, files: Files, git: tool_git.Git) -> None:
+        self.root, self.files, self.git = root, files, git
+
+    @classmethod
+    def of(cls, root: str, files: Files, env: Mapping[str, str]) -> "Checkout":
+        """The checkout at `root` over its files and a git of this process's runner and `env`."""
+        return cls(root, files, tool_git.Git(tool_git.shared_runner(), env, root))
 
     def read(self, path: str) -> str:
         """The file's text under the checkout; "" when it cannot be read."""
         try:
-            with open(os.path.join(self.root, path), encoding="utf-8", errors="replace") as f:
-                return f.read()
+            return self.files.read_text(os.path.join(self.root, path), "replace")
         except OSError:
             return ""
 
     def is_file(self, path: str) -> bool:
-        return os.path.isfile(os.path.join(self.root, path))
+        return self.files.is_file(os.path.join(self.root, path))
 
     def listed_at(self, commit: str) -> Tuple[int, str]:
         """(exit status, stdout) of `git ls-tree -r --name-only <commit>`."""
-        shown = subprocess.run(["git", "-C", self.root, "ls-tree", "-r", "--name-only", commit],
-                               capture_output=True, text=True)
-        return shown.returncode, shown.stdout
+        shown = self.git.call("ls-tree", "-r", "--name-only", commit, quiet=True)
+        return shown.code, shown.stdout
 
 
 def reached(checkout: Checkout, tools: Iterable[str], sources: Dict[str, str], edges: Dict[str, Set[str]],

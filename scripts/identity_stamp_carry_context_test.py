@@ -60,7 +60,7 @@ class Slept:
 
 def context(files: Files, runner: ScriptedRunner, slept: Slept, **env: str) -> Context:
     environment = {"KINOWO_IDENTITY_CACHE": CACHE, **env}
-    return Context(files, tool_git.Git(runner, environment, "."), tool_github.GitHub(runner, environment, "gh"), runner,
+    return Context(files, tool_git.Git(runner, environment, "."), tool_github.GitHub(runner, environment, files, "gh"), runner,
                    environment, slept, "/usr/bin/python3", "/tools")
 
 

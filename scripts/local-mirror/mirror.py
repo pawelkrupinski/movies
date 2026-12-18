@@ -206,7 +206,7 @@ def daemon(argv: List[str], env: Dict[str, str]) -> int:
 def main(argv: List[str]) -> int:
     env = dict(os.environ)
     if argv[:1] == ["--supervise"] and len(argv) == 3:
-        return mirror_supervisor.supervise(env, argv[1], argv[2] == "1")
+        return mirror_supervisor.supervise(env, argv[1], argv[2] == "1", Files.here())
     if argv == ["--keep-tunnel"]:
         return mirror_keeper.keep_tunnel(env)
     return daemon(argv, env)

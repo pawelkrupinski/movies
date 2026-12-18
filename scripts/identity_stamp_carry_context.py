@@ -40,8 +40,9 @@ class Context:
     def here(cls) -> "Context":
         """This process's: the real disk, its one subprocess runner, its environment, its clock's sleep."""
         runner, env = tool_git.shared_runner(), machine.environment()
-        return cls(tool_files.Files.here(), tool_git.Git(runner, env, "."),
-                   tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh"), runner, env, machine.sleep,
+        files = tool_files.Files.here()
+        return cls(files, tool_git.Git(runner, env, "."),
+                   tool_github.GitHub(runner, env, files, env.get("KINOWO_GH") or "gh"), runner, env, machine.sleep,
                    sys.executable, os.path.dirname(os.path.abspath(__file__)))
 
     def git_text(self, *args: str, ok: Sequence[int] = (0,)) -> str:

@@ -20,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.dirname(HERE)
 sys.path.insert(0, LIB)
 from harness import cli_harness  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -100,13 +101,13 @@ class Contract(unittest.TestCase):
 
 class InMemoryGhContractTest(Contract):
     def github(self, directory: str) -> tool_github.GitHub:
-        return tool_github.GitHub(tool_github.InMemoryGh(API, RELEASES), {})
+        return tool_github.GitHub(tool_github.InMemoryGh(API, RELEASES), {}, Files.here())
 
 
 class GhProcessContractTest(Contract):
     def github(self, directory: str) -> tool_github.GitHub:
         gh = real_gh(directory, API, RELEASES)
-        return tool_github.GitHub(tool_process.SubprocessRunner(), cli_harness.isolated_env(os.environ), gh)
+        return tool_github.GitHub(tool_process.SubprocessRunner(), cli_harness.isolated_env(os.environ), Files.here(), gh)
 
 
 class InMemoryGhTest(unittest.TestCase):

@@ -73,7 +73,7 @@ class Context:
         self.files = files
         self.gh_timeout = float(env.get("IDENTITY_MEASURE_GH_TIMEOUT") or 90)
         self.poll = int(env.get("IDENTITY_MEASURE_POLL") or 30)
-        self.github = tool_github.GitHub(runner, env, env.get("KINOWO_GH") or "gh")
+        self.github = tool_github.GitHub(runner, env, files, env.get("KINOWO_GH") or "gh")
         self.git = tool_git.Git(runner, env, os.getcwd())
         self.remote = env.get("IDENTITY_MEASURE_REMOTE") or "origin"
         self.cache = env.get("KINOWO_IDENTITY_CACHE") or os.path.join(env.get("HOME", ""), ".cache", "kinowo-identity")

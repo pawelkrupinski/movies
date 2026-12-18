@@ -16,6 +16,7 @@ import mirror_settings
 from mirror_settings import Pauses, Settings, Stopped, here, say, warn
 from mongo import port_probe
 from mongo.prod_tunnel import shell_status
+from seams.tool_files import Files
 
 RESEED, TAIL = True, False
 
@@ -26,10 +27,9 @@ def fence_holder(settings: Settings, database: str) -> str:
                          "--file", here("fence-rule.js"), "--file", here("fence-check.js")).strip()
 
 
-def published_digest(settings: Settings) -> str:
+def published_digest(settings: Settings, files: Files) -> str:
     try:
-        with open(settings.targets_file) as f:
-            return f.read().strip()
+        return files.read_text(settings.targets_file).strip()
     except OSError:
         return ""
 
@@ -51,8 +51,9 @@ def bounded(pause: Pauses, argv: "list[str]", limit: float) -> int:
 
 
 class Supervisor:
-    def __init__(self, settings: Settings, database: str, force: bool) -> None:
+    def __init__(self, settings: Settings, database: str, force: bool, files: Files) -> None:
         self.settings = settings
+        self.files = files
         self.db = database
         self.force = force
         self.pause = Pauses()
@@ -111,7 +112,7 @@ class Supervisor:
             if not self.reseed_or_wait():
                 return  # a forced re-seed still owes one next cycle
             self.force = False
-        launched_with = published_digest(self.settings)
+        launched_with = published_digest(self.settings, self.files)
         self.tailer = subprocess.Popen(self.settings.mongosh(
             "--quiet", "--eval", f"{self.settings.db_vars(self.db)}; var FENCE_DIR='{self.settings.fence_dir}'",
             "--file", here("mirror-targets.js"), "--file", here("stream-start.js"), "--file", here("fence-rule.js"),
@@ -135,7 +136,7 @@ class Supervisor:
         while tailer.poll() is None:
             self.pause(self.settings.knob("TARGETS_POLL", "60"))
             self.stop_if_orphaned()
-            now = published_digest(self.settings)
+            now = published_digest(self.settings, self.files)
             if now and launched_with and now != launched_with:
                 say(f"{self.db}: mirrored-collection list changed — restarting tailer to pick it up")
                 tailer.terminate()
@@ -188,5 +189,5 @@ class Supervisor:
         return False
 
 
-def supervise(env: "dict[str, str]", database: str, force: bool) -> int:
-    return Supervisor(Settings.for_child(env, port_probe.SocketProbe()), database, force).run()
+def supervise(env: "dict[str, str]", database: str, force: bool, files: Files) -> int:
+    return Supervisor(Settings.for_child(env, port_probe.SocketProbe()), database, force, files).run()

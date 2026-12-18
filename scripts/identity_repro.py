@@ -304,7 +304,7 @@ class Repro:
                  clock: tool_dispatch.Clock) -> None:
         self.o, self.runner, self.files, self.clock = o, runner, files, clock
         self.env = {**env, "IDENTITY_TOOL": TOOL}
-        self.github = tool_github.GitHub(runner, self.env, env.get("KINOWO_GH") or "gh")
+        self.github = tool_github.GitHub(runner, self.env, files, env.get("KINOWO_GH") or "gh")
         self.mirror = Mirror(runner, self.env, o.cc, o.mirror)
 
     def shell(self, function: str, args: Sequence[str]) -> Optional[str]:

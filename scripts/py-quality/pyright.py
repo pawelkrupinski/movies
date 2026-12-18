@@ -125,19 +125,19 @@ def run_staged(root: str, pyright: str, scratch: str, files: Sequence[str], stag
                env: Mapping[str, str], disk: Files) -> Dict[str, Any]:
     """pyright's merged report over `files`, the staged copies of `staged` written into `scratch` first."""
     stage(disk, root, scratch, staged)
-    reports = [run(root, pyright, group, env, project) for group, project in runs(root, files, staged, scratch)]
+    reports = [run(root, pyright, group, env, project, disk) for group, project in runs(root, files, staged, scratch)]
     return {"generalDiagnostics": [d for report in reports for d in report.get("generalDiagnostics", [])]}
 
 
 NUMPY_REQUIREMENTS = "scripts/numpy-requirements.txt"
 
 
-def python_directory(root: str, env: Mapping[str, str]) -> Optional[str]:
+def python_directory(root: str, env: Mapping[str, str], disk: Files) -> Optional[str]:
     """The directory whose python3 imports numpy (the pinned tools venv, scripts/python-venv), which pyright resolves
     `import numpy` in scripts/poster_hash.py through; None when the checkout has no such tool or the venv cannot be had
     (the import then reads as a missing-import warning, which the ratchet does not count)."""
     tool = os.path.join(root, "scripts", "python-venv")
-    if not os.path.isfile(tool):
+    if not disk.is_file(tool):
         return None
     done = subprocess.run([tool, os.path.join(root, NUMPY_REQUIREMENTS), "numpy"], cwd=root, env=dict(env),
                           capture_output=True, text=True)
@@ -145,10 +145,10 @@ def python_directory(root: str, env: Mapping[str, str]) -> Optional[str]:
     return lines[-1] if done.returncode == 0 and lines else None
 
 
-def run(root: str, pyright: str, files: Sequence[str], env: Mapping[str, str], project: str) -> Dict[str, Any]:
+def run(root: str, pyright: str, files: Sequence[str], env: Mapping[str, str], project: str, disk: Files) -> Dict[str, Any]:
     """pyright's --outputjson report over `files`, run under a python3 that has numpy."""
     environment = dict(env)
-    directory = python_directory(root, environment)
+    directory = python_directory(root, environment, disk)
     if directory:
         environment["PATH"] = directory + os.pathsep + environment.get("PATH", "")
     done = subprocess.run(["node", pyright, "--outputjson", "--project", project,

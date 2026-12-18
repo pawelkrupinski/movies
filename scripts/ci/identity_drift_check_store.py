@@ -117,7 +117,7 @@ class Store:
         self.runner = runner
         self.env = env
         self.names: List[str] = []
-        self.github = tool_github.GitHub(runner, env)
+        self.github = tool_github.GitHub(runner, env, files)
 
     def list(self, assets_file: str) -> None:
         """The release's asset names into `assets_file`: an unreadable store is an empty one (every base replayed)."""

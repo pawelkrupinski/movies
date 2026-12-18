@@ -41,6 +41,7 @@ from processes import machine  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 IDENTITY = "Identity model convergence"
 
@@ -93,12 +94,12 @@ class Commands:
 
 class Kick:
     def __init__(self, head: str, ref: str, env: Mapping[str, str], runner: tool_process.Runner,
-                 dispatcher: tool_dispatch.Dispatcher) -> None:
+                 dispatcher: tool_dispatch.Dispatcher, files: Files) -> None:
         self.head, self.ref, self.env, self.runner, self.dispatcher = head, ref, env, runner, dispatcher
         self.paths = env.get("CONVERGENCE_PATHS_FILE") or os.path.join(HERE, "..", "convergence-paths.txt")
         self.matcher = env.get("CHANGED_PATHS_MATCHER") or os.path.join(HERE, "..", "actions", "changed-paths",
                                                                           "matches.sh")
-        self.gh = tool_github.GitHub(runner, env, "gh")
+        self.gh = tool_github.GitHub(runner, env, files, "gh")
         self.commands = Commands(runner, env)
         self.failed = False
 
@@ -151,9 +152,10 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
         print("usage: kick-convergence.sh <head-sha> <ref> <workflow name>...", file=sys.stderr)
         return 2
     runner = tool_process.SubprocessRunner()
-    dispatcher = tool_dispatch.Dispatcher(tool_github.GitHub(runner, env, env.get("DISPATCH_GH") or "gh"),
+    files = Files.here()
+    dispatcher = tool_dispatch.Dispatcher(tool_github.GitHub(runner, env, files, env.get("DISPATCH_GH") or "gh"),
                                           tool_dispatch.Settings.of(env), machine)
-    kick = Kick(argv[0], argv[1], env, runner, dispatcher)
+    kick = Kick(argv[0], argv[1], env, runner, dispatcher, files)
     for workflow in argv[2:]:
         kick.suite(workflow)
         sys.stdout.flush()

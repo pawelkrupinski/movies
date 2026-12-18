@@ -187,7 +187,7 @@ class CachedApiTest(unittest.TestCase):
     def api(self, gh, use_cache=True):
         self.clock = [1000.0]
         self.files = Files.in_memory(now=lambda: self.clock[0])
-        return ci_status.CachedApi(tool_github.GitHub(gh, {}, "gh"), self.files, lambda: self.clock[0], "o/r",
+        return ci_status.CachedApi(tool_github.GitHub(gh, {}, self.files, "gh"), self.files, lambda: self.clock[0], "o/r",
                                    "/cache", use_cache)
 
     def test_an_answer_is_kept_thirty_seconds(self):

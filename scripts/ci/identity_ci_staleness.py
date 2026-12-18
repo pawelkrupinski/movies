@@ -272,7 +272,7 @@ def main(env: Mapping[str, str], out: TextIO, files: Files, wall: Callable[[], f
                     float(env.get("RECORDING_STALE_HOURS", "36")), float(env.get("PIN_STALE_HOURS", "240")))
     git = tool_git.Git(runner, env, os.getcwd())
     paths = env.get("CONVERGENCE_PATHS_FILE") or os.path.join(os.path.dirname(HERE), "..", ".github", "convergence-paths.txt")
-    check = Staleness(tool_github.GitHub(runner, env), git, verdicts, limits, Pipeline(git, files, paths))
+    check = Staleness(tool_github.GitHub(runner, env, files), git, verdicts, limits, Pipeline(git, files, paths))
     recording = env.get("RECORDING_WORKFLOW", "record-scrape-fixtures.yml")
     recording_text = check.listed("recording-stale", recording)
     check.gating("convergence", env.get("CONVERGENCE_WORKFLOW", "identity-model-convergence.yml"))

@@ -1,6 +1,6 @@
 """The process and worktree model behind scripts/agent-procs: the ps / lsof tables read into `Process` records, the
 `git worktree list` read into `Worktree` records, each worktree's state and the suggestion drawn from it. Stdlib
-only; the tool and its test read it from beside scripts/agent-procs."""
+and scripts/lib's Files; the tool and its test read it from beside scripts/agent-procs."""
 from __future__ import annotations
 
 import concurrent.futures
@@ -10,6 +10,8 @@ import shlex
 import subprocess
 import time
 from typing import Dict, List, Optional
+
+from seams.tool_files import Files
 
 GIB_KB = 1024 * 1024
 # Processes that are only somebody's open terminal or agent session: they sit in a worktree without working in it.
@@ -220,8 +222,8 @@ def count_lines(output: str, prefix: str = "") -> int:
     return len([line for line in output.splitlines() if line and line.startswith(prefix)])
 
 
-def read_git_state(tree: Worktree, origin: str) -> None:
-    tree.exists = os.path.isdir(tree.path)
+def read_git_state(tree: Worktree, origin: str, files: Files) -> None:
+    tree.exists = files.is_dir(tree.path)
     if not tree.exists:
         tree.unreadable, tree.dirty, tree.unmerged, tree.commit_age = False, 0, 0, None
         return
@@ -242,8 +244,8 @@ def suggest(tree: Worktree) -> str:
     return "orphan-procs" if any(not p.idle for p in tree.processes) else "removable"
 
 
-def inspect_one(tree: Worktree, main_path: str, origin: str) -> None:
-    read_git_state(tree, origin)
+def inspect_one(tree: Worktree, main_path: str, origin: str, files: Files) -> None:
+    read_git_state(tree, origin, files)
     match = re.search(r"pid (\d+)", tree.lock or "")
     tree.lock_pid = int(match.group(1)) if match else None
     tree.live_owner = tree.lock_pid is not None and alive(tree.lock_pid)
@@ -251,7 +253,8 @@ def inspect_one(tree: Worktree, main_path: str, origin: str) -> None:
     tree.suggestion = suggest(tree)
 
 
-def inspect(all_worktrees: List[Worktree], main_path: str, origin: str) -> None:
+def inspect(all_worktrees: List[Worktree], main_path: str, origin: str, files: Files) -> None:
     # Three git calls per worktree, on a machine that is busy by definition: fan them out.
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(inspect_one, all_worktrees, [main_path] * len(all_worktrees), [origin] * len(all_worktrees)))
+        list(pool.map(inspect_one, all_worktrees, [main_path] * len(all_worktrees), [origin] * len(all_worktrees),
+                            [files] * len(all_worktrees)))

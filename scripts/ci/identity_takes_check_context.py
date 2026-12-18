@@ -113,4 +113,4 @@ def live(cc: str, out: str, env: Mapping[str, str], own_temp: str, files: tool_f
     git = tool_git.Git(runner, env, os.getcwd())
     head = env.get("GITHUB_SHA") or (git.out("rev-parse", "HEAD") or "").strip()
     return Context(cc=cc, out=out, here=os.getcwd(), head=head, env=env, temp=env.get("RUNNER_TEMP") or own_temp,
-                   runner=runner, gh=tool_github.GitHub(runner, env), git=git, files=files)
+                   runner=runner, gh=tool_github.GitHub(runner, env, files), git=git, files=files)

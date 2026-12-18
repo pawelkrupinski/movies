@@ -31,6 +31,7 @@ from processes import machine  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 WALK = 10  # the decided runs read, newest first, for the newest that ran the measured rows
 DECIDED = ("success", "failure", "timed_out")
@@ -186,8 +187,9 @@ def main(tool: str, rule: Rule, workflow: str, covered: Callable[[Jobs], Coverag
     if list(argv) not in (["preflight"], ["tail"]):
         print(f"usage: {tool} preflight|tail (see the header)", file=sys.stderr)
         return 2
-    forge = Forge(tool_github.GitHub.here(), env.get("GITHUB_REPOSITORY", ""), workflow)
+    files = Files.here()
+    forge = Forge(tool_github.GitHub.here(files), env.get("GITHUB_REPOSITORY", ""), workflow)
     if argv[0] == "preflight":
         return preflight(forge, int(env.get("GITHUB_RUN_ID") or 0), machine.wall())
-    gh = tool_github.GitHub(tool_process.SubprocessRunner(), dict(env), env.get("DISPATCH_GH") or "gh")
+    gh = tool_github.GitHub(tool_process.SubprocessRunner(), dict(env), files, env.get("DISPATCH_GH") or "gh")
     return cmd_tail(rule, forge, covered, tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env), machine), machine.wall())

@@ -192,7 +192,7 @@ class Sources:
 
 
 def sources(env: Mapping[str, str], files: tool_files.Files) -> Sources:
-    return Sources(tool_github.GitHub(tool_process.SubprocessRunner(), env), files,
+    return Sources(tool_github.GitHub(tool_process.SubprocessRunner(), env, files), files,
                    env.get("KINOWO_REPO", "pawelkrupinski/movies"),
                    env.get("KINOWO_IDENTITY_CACHE", os.path.expanduser("~/.cache/kinowo-identity")),
                    int(env.get("KINOWO_IDENTITY_DOWNLOAD_TIMEOUT", "1800")))

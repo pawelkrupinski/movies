@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(HERE, os.pardir, "lib"))
 import ci_machine  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from vcs import tool_github  # noqa: E402
 PATHS_FILE = ".github/convergence-paths.txt"
 WORKFLOW = ".github/workflows/identity-model-convergence.yml"
@@ -83,7 +84,7 @@ class LiveReads:
         self.root = root
 
     def call(self, args: Sequence[str]) -> tool_process.Captured:
-        return tool_github.GitHub.here().call(args, GH_SECONDS, quiet=True)
+        return tool_github.GitHub.here(Files.here()).call(args, GH_SECONDS, quiet=True)
 
     def repo_name(self) -> str:
         env = ci_machine.environment()
