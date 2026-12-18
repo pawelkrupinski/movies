@@ -71,16 +71,7 @@ struct ContentView: View {
     /// as the floating bottom pill. See `TopBarLayout`.
     private var searchInline: Bool { TopBarLayout.searchInline(width: viewportWidth) }
 
-    /// Brief day-name label flashed mid-screen on each swipe-driven day change
-    /// (and on launch), so the user gets feedback on which day they landed on.
-    @State private var dayLabel: String? = nil
-    @State private var dayLabelTask: Task<Void, Never>?
-
-    /// Once-a-day swipe onboarding hint (see `SwipeHint`). Evaluated once per
-    /// appearance, the moment the first repertoire load lands.
-    @State private var showSwipeHint = false
-    @State private var swipeHintEvaluated = false
-    @State private var swipeHintTask: Task<Void, Never>?
+    @State private var feedback = TransientFeedback()
 
     /// "You're nearer another city — switch?" prompt (`CitySwitchAlert`).
     /// Populated by the authorized-only location check on open / foreground;
@@ -93,10 +84,12 @@ struct ContentView: View {
     /// `dateFilter`): flash the new day's name and retire the onboarding hint
     /// (`markSwiped()` is idempotent, so running it on every swipe is harmless).
     private func didChangeDay() {
-        showDayLabel(dateFilter.label(locale: locale))
-        swipeHintTask?.cancel()
-        withAnimation(.easeInOut(duration: 0.2)) { showSwipeHint = false }
+        feedback.didChangeDay(label: dateFilter.label(locale: locale))
         prefs.markSwiped()
+    }
+
+    private func showSwipeHintIfDue() {
+        feedback.maybeShowSwipeHint(hasFilms: !store.films.isEmpty, prefs: prefs, now: clock.now())
     }
 
     var body: some View {
@@ -120,7 +113,7 @@ struct ContentView: View {
                 // rotating to portrait overflows the screen and keeps the width wide.
                 // The grid bleeds into symmetric horizontal insets only (`ListingSafeArea`).
                 .onGeometryChange(for: ListingSafeArea.self, of: { ListingSafeArea($0) }) { listingSafeArea = $0 }
-                .overlay { transientOverlay }
+                .overlay { TransientFeedbackOverlay(feedback: feedback) }
                 .modifier(CitySwitchAlert(suggestion: $citySwitchSuggestion))
         )
     }
@@ -198,22 +191,6 @@ struct ContentView: View {
             }
     }
 
-    /// The swipe hint, which takes precedence over the momentary day label so the two
-    /// pills never stack. An overlay on the NavigationStack so it aligns to the device's
-    /// screen centre, not the safe-area-inset content area.
-    @ViewBuilder
-    private var transientOverlay: some View {
-        if showSwipeHint {
-            SwipeHintOverlay()
-                .allowsHitTesting(false)
-                .transition(.opacity.combined(with: .scale(scale: 0.9)))
-        } else if let label = dayLabel {
-            DayLabelOverlay(text: label)
-                .allowsHitTesting(false)
-                .transition(.opacity.combined(with: .scale(scale: 0.9)))
-        }
-    }
-
     /// The load-on-open task and the observers that react to loads, deep links and
     /// foregrounding.
     private func withLifecycle(_ view: some View) -> some View {
@@ -223,7 +200,7 @@ struct ContentView: View {
             // repertoire load completing.
             .onChange(of: store.films.isEmpty) { _, isEmpty in
                 if !isEmpty {
-                    maybeShowSwipeHint()
+                    showSwipeHintIfDue()
                     openFiltersIfRequested()
                 }
             }
@@ -257,15 +234,17 @@ struct ContentView: View {
         details.loadCachedData()
         // A warm cache fills `store.films` synchronously above, before any
         // `films.isEmpty` change can fire — so evaluate the hint here too.
-        maybeShowSwipeHint()
+        showSwipeHintIfDue()
         // The grid renders the moment `store.reload()` lands (synopsis/trailers are
         // non-essential), so details never block the first paint.
         async let repertoire: Void = store.reload(now: now)
         async let detailsLoad: Void = details.reload(now: now)
         _ = await (repertoire, detailsLoad)
-        maybeShowSwipeHint()
+        showSwipeHintIfDue()
         // Once-a-day poster-cache purge: drop cached posters for films that have left.
-        if let day = await store.reconcilePostersIfNeeded(now: now, lastPurgeDay: prefs.posterPurgeDay) { prefs.recordPosterPurge(day: day) }
+        if let purged = await store.reconcilePostersIfNeeded(now: now, lastPurgeDay: prefs.posterPurgeDay) {
+            prefs.recordPosterPurge(day: purged)
+        }
     }
 
     /// App came back from background — drop screenings that slipped into the past while
@@ -462,39 +441,4 @@ struct ContentView: View {
 
     /// The selected city's zone: what "today" means for its listings.
     private var cityZone: TimeZone { catalog.zone(ofSlug: prefs.selectedCity, inCountry: prefs.selectedCountry) }
-
-    /// Flash the given day label in the middle of the screen for ~0.7 s,
-    /// then fade it out over 0.2 s. Cancels any previous fade-out task so
-    /// back-to-back swipes don't leave the label stuck.
-    private func showDayLabel(_ text: String) {
-        dayLabelTask?.cancel()
-        withAnimation(.easeInOut(duration: 0.1)) { dayLabel = text }
-        dayLabelTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
-            if Task.isCancelled { return }
-            withAnimation(.easeInOut(duration: 0.2)) { dayLabel = nil }
-        }
-    }
-
-    /// Evaluate (at most once per appearance) whether to flash the swipe hint,
-    /// and if so show it for ~2.5 s. No-op until the first repertoire load has
-    /// landed; the date gate + first-swipe rule live in `SwipeHint`.
-    private func maybeShowSwipeHint() {
-        guard !swipeHintEvaluated, !store.films.isEmpty else { return }
-        swipeHintEvaluated = true
-        let today = SwipeHint.dayKey(clock.now())
-        guard SwipeHint.shouldShow(
-            hasSwiped: prefs.hasSwipedScreens,
-            lastShownDate: prefs.swipeHintShownDate,
-            today: today
-        ) else { return }
-        prefs.markSwipeHintShown(today)
-        withAnimation(.easeInOut(duration: 0.2)) { showSwipeHint = true }
-        swipeHintTask?.cancel()
-        swipeHintTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(2500))
-            if Task.isCancelled { return }
-            withAnimation(.easeInOut(duration: 0.3)) { showSwipeHint = false }
-        }
-    }
 }

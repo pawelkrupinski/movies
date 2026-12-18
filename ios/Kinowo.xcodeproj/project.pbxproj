@@ -56,6 +56,7 @@
 		DD0000000000000000B811 /* DayPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000B811 /* DayPager.swift */; };
 		DD0000000000000000B803 /* SearchBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000B803 /* SearchBar.swift */; };
 		DD0000000000000000B804 /* ListingOverlays.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000B804 /* ListingOverlays.swift */; };
+		DD0000000000000000B8F1 /* TransientFeedback.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000B8F1 /* TransientFeedback.swift */; };
 		DD0000000000000000B805 /* FiltersSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000B805 /* FiltersSheet.swift */; };
 		DD0000000000000000B806 /* HiddenFilmsList.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000B806 /* HiddenFilmsList.swift */; };
 		DD0000000000000000B807 /* NameFilterList.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000B807 /* NameFilterList.swift */; };
@@ -210,6 +211,7 @@
 		CC0000000000000000B811 /* DayPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayPager.swift; sourceTree = "<group>"; };
 		CC0000000000000000B803 /* SearchBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchBar.swift; sourceTree = "<group>"; };
 		CC0000000000000000B804 /* ListingOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListingOverlays.swift; sourceTree = "<group>"; };
+		CC0000000000000000B8F1 /* TransientFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransientFeedback.swift; sourceTree = "<group>"; };
 		CC0000000000000000B805 /* FiltersSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FiltersSheet.swift; sourceTree = "<group>"; };
 		CC0000000000000000B806 /* HiddenFilmsList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenFilmsList.swift; sourceTree = "<group>"; };
 		CC0000000000000000B807 /* NameFilterList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NameFilterList.swift; sourceTree = "<group>"; };
@@ -469,6 +471,7 @@
 				CC0000000000000000B811 /* DayPager.swift */,
 				CC0000000000000000B803 /* SearchBar.swift */,
 				CC0000000000000000B804 /* ListingOverlays.swift */,
+				CC0000000000000000B8F1 /* TransientFeedback.swift */,
 				CC0000000000000000B805 /* FiltersSheet.swift */,
 				CC0000000000000000B806 /* HiddenFilmsList.swift */,
 				CC0000000000000000B807 /* NameFilterList.swift */,
@@ -683,6 +686,7 @@
 				DD0000000000000000B811 /* DayPager.swift in Sources */,
 				DD0000000000000000B803 /* SearchBar.swift in Sources */,
 				DD0000000000000000B804 /* ListingOverlays.swift in Sources */,
+				DD0000000000000000B8F1 /* TransientFeedback.swift in Sources */,
 				DD0000000000000000B805 /* FiltersSheet.swift in Sources */,
 				DD0000000000000000B806 /* HiddenFilmsList.swift in Sources */,
 				DD0000000000000000B807 /* NameFilterList.swift in Sources */,

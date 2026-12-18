@@ -156,6 +156,7 @@ let package = Package(
                 "Views/FiltersSheet.swift",
                 "Views/HiddenFilmsList.swift",
                 "Views/ListingOverlays.swift",
+                "Views/TransientFeedback.swift",
                 "Views/LocalizedCaptions.swift",
                 "Views/NameFilterList.swift",
                 "Views/SearchBar.swift",
