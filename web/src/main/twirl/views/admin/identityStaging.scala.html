@@ -41,25 +41,15 @@
       changed: "listings whose film moved from one film to another: a late answer or new data"
     };
     var MOVES = ["gained", "lost", "changed"];
-    // The one state object `init` makes and every function below takes as `page`:
-    //   state    code → { name, beat, cursor, clusters: { key → cluster } }
-    //   order    the countries in the server's order
-    //   open     "code|key" → true while its row is open
-    //   skew     client now − server now
-    //   picked   type → true while picked; kept in the URL's #only= so a link keeps it
-    //   country  the countries listed: "" each in a section of its own, one under the other; "all" every country's rows in
-    //            one list, by time; a code that country alone. Kept in the URL's #country= beside #only=.
-    //   query    the title searched (below). Kept in the URL's #q=.
-    //   shown*   what the last render drew, so an unchanged poll leaves the rows as they are
+    // The one state object `init` makes, every function below takes as `page`. state: code → { name, beat, cursor, clusters };
+    // order: the countries in the server's order; open: "code|key" → true while its row is open; skew: client now − server
+    // now; picked: type → true while picked (URL #only=); country: "" each in its own section, "all" one list by time, or
+    // a code alone (URL #country=); query: the title searched (URL #q=); shown*: what the last render drew.
     function newPage(hash) {
       var picked = {};
       (hash.match(/only=([a-z,]*)/) || [, ""])[1].split(",").forEach(function (t) { if (TYPES.indexOf(t) >= 0) picked[t] = true; });
-      return {
-        state: {}, order: [], open: {}, skew: 0, picked: picked,
-        country: (hash.match(/country=([a-z]+)/) || [, ""])[1],
-        query: decodeURIComponent((hash.match(/q=([^&]*)/) || [, ""])[1]),
-        shown: null, shownFilters: null, shownCountryFilters: null
-      };
+      return { state: {}, order: [], open: {}, skew: 0, picked: picked, shown: null, shownFilters: null, shownCountryFilters: null,
+        country: (hash.match(/country=([a-z]+)/) || [, ""])[1], query: decodeURIComponent((hash.match(/q=([^&]*)/) || [, ""])[1]) };
     }
     // the title searched, matched as the city page's search matches it: a row is listed when one of its titles (a
     // listing's, its film's now or before) or one of their other spellings (`searchTitles`: original and alternative
@@ -470,7 +460,6 @@
       var search = document.getElementById("search");
       search.value = page.query;
       search.addEventListener("input", function () { page.query = search.value; keepInUrl(page); render(page); });
-
       document.getElementById("country-filters").addEventListener("click", function (e) {
         var button = e.target.closest && e.target.closest("button.filter");
         if (!button) return;
@@ -478,7 +467,6 @@
         keepInUrl(page);
         render(page);
       });
-
       // A type's filter picks it, or lets it go; "all" lets every type go — the rows listed at once, not on the next poll.
       document.getElementById("filters").addEventListener("click", function (e) {
         var button = e.target.closest && e.target.closest("button.filter");
@@ -488,7 +476,6 @@
         keepInUrl(page);
         render(page);
       });
-
       // A click's toggle event fires after the click, a poll's render may land between the two and redraw the row closed:
       // the row's new state is noted on the click itself, before any render can read it.
       document.addEventListener("click", function (e) {
@@ -503,7 +490,6 @@
           if (el.open) page.open[el.dataset.id] = true; else delete page.open[el.dataset.id];
         }
       }, true);
-
       poll(page);
     }
     init();
