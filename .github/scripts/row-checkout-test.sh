@@ -18,7 +18,11 @@ trap 'rm -rf "$work"' EXIT
 # The step's script, as the step runs it: a file on its own (the workflow gets it from a sparse actions/checkout of
 # scripts, which a local origin has no equivalent of), and the leg is held to do exactly that, with no curl of the API.
 cp "$REPO_ROOT/scripts/ci/checkout_commit.py" "$work/step.py"
-check "the leg runs the script from a sparse checkout of it" "1 1 1" "$(grep -c '^ *scripts$' "$leg") $(grep -c 'run: python3 .checkout-bootstrap/scripts/ci/checkout_commit.py$' "$leg") $(grep -c 'path: .checkout-bootstrap$' "$leg")"
+check "the leg runs the script from a sparse checkout of it" "1 1 1" "$(grep -c 'run: python3 .checkout-bootstrap/scripts/ci/checkout_commit.py$' "$leg") $(grep -c 'path: .checkout-bootstrap$' "$leg" | awk '{print ($1 >= 1)}') $(grep -c '^ *scripts$' "$leg" | awk '{print ($1 >= 1)}')"
+# Identity takes #1117: the bootstrap's lazy blob fetch hung 300 s on "SSL connection timeout" and the row lost every step.
+boot=$(awk '/path: .checkout-bootstrap$/{n++} END{print n}' "$leg")
+check "  ...whose bootstrap is made a second time when it fails" "2 1 1 1" \
+  "$boot $(grep -c 'id: bootstrap$' "$leg") $(grep -c "if: steps.bootstrap.outcome == 'failure'$" "$leg") $(grep -B3 'path: .checkout-bootstrap$' "$leg" | grep -c 'continue-on-error: true')"
 check "  ...and no longer fetches it from the contents API" 0 "$(grep -c 'contents/scripts/ci/checkout_commit.py' "$leg")"
 
 # The origin: one commit on main, served from disk as $GITHUB_SERVER_URL/$GITHUB_REPOSITORY.

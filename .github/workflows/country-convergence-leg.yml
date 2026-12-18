@@ -512,7 +512,19 @@ jobs:
             # No checkout exists yet to hold the script: a sparse actions/checkout of scripts (cone mode, as the other sparse jobs; every import of the script is there; the telemetry action's directory too, which
             # JobTelemetryCoverageSpec asks of every sparse checkout), into a directory of the
             # workspace the script then empties with the rest. scripts/ci/checkout_commit_test.py
-            - uses: actions/checkout@v5
+            # ASKED A SECOND TIME: its sparse checkout fetches the tree's blobs lazily, a request of its own with no retry
+            # (Identity takes #1117: "SSL connection timeout" after 300 s, and the row lost every step after it).
+            - id: bootstrap
+              continue-on-error: true
+              uses: actions/checkout@v5
+              with:
+                  path: .checkout-bootstrap
+                  sparse-checkout: |
+                      scripts
+                      .github/actions/job-telemetry
+                  persist-credentials: false
+            - if: steps.bootstrap.outcome == 'failure'
+              uses: actions/checkout@v5
               with:
                   path: .checkout-bootstrap
                   sparse-checkout: |
