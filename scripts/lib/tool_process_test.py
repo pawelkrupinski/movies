@@ -10,7 +10,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -100,9 +99,7 @@ class SubprocessRunnerTest(unittest.TestCase):
         self.assertEqual((0, ""), (started, self.logged()))  # back before the command had a chance to finish
         with open(marker, "w"):
             pass
-        deadline = time.monotonic() + 20
-        while "late" not in self.logged() and time.monotonic() < deadline:
-            time.sleep(0.05)
+        self.assertTrue(cli_harness.wait_until(lambda: "late" in self.logged()))
         self.assertEqual("late\n", self.logged())
 
     def test_a_detached_command_not_found_is_127(self) -> None:
