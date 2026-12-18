@@ -236,19 +236,18 @@ final class RepertoireStore {
     /// worth keeping; `PosterStore.reconcile` deletes every other cached
     /// poster. Guarded on a non-empty list so a failed cold load (no
     /// network, no disk cache) can't wipe the whole poster cache.
-    func reconcilePostersIfNeeded(now: Date) async {
-        guard !films.isEmpty else { return }
+    /// `lastPurgeDay` is the day the previous purge ran (`UserPreferences.posterPurgeDay`);
+    /// returns the day to record when this call purged, nil when it did nothing.
+    func reconcilePostersIfNeeded(now: Date, lastPurgeDay: String?) async -> String? {
+        guard !films.isEmpty else { return nil }
         let today = DateFilter.iso(now, zone: timeZone)
-        let defaults = UserDefaults.standard
-        guard defaults.string(forKey: Self.posterPurgeDayKey) != today else { return }
+        guard lastPurgeDay != today else { return nil }
         let keepURLs = films.flatMap { film -> [URL] in
             (film.posterURL.map { [$0] } ?? []) + film.fallbackPosterURLs
         }
         await posters.reconcile(keepURLs: keepURLs)
-        defaults.set(today, forKey: Self.posterPurgeDayKey)
+        return today
     }
-
-    private static let posterPurgeDayKey = "posterPurgeLastDay"
 }
 
 // MARK: - UI-test fixture hook

@@ -19,6 +19,21 @@ final class UserPreferencesCityTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func testThePosterPurgeDayStartsNilAndPersists() {
+        let prefs = UserPreferences(store: defaults)
+        XCTAssertNil(prefs.posterPurgeDay)
+        prefs.recordPosterPurge(day: "2026-12-19")
+        XCTAssertEqual(UserPreferences(store: defaults).posterPurgeDay, "2026-12-19")
+    }
+
+    func testPrimingTheNextLaunchLanguageWritesAppleLanguages() {
+        let prefs = UserPreferences(store: defaults)
+        LanguageSelection.select("de", in: defaults)
+        defaults.removeObject(forKey: "AppleLanguages")
+        prefs.primeNextLaunchLanguage(storefrontCountry: nil)
+        XCTAssertEqual(defaults.stringArray(forKey: "AppleLanguages"), ["de"])
+    }
+
     func testSelectedCityStartsNil() {
         let prefs = UserPreferences(store: defaults)
         XCTAssertNil(prefs.selectedCity)

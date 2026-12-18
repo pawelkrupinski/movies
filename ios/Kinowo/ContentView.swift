@@ -265,7 +265,9 @@ struct ContentView: View {
         _ = await (repertoire, detailsLoad)
         maybeShowSwipeHint()
         // Once-a-day poster-cache purge: drop cached posters for films that have left.
-        await store.reconcilePostersIfNeeded(now: now)
+        if let purged = await store.reconcilePostersIfNeeded(now: now, lastPurgeDay: prefs.posterPurgeDay) {
+            prefs.recordPosterPurge(day: purged)
+        }
     }
 
     /// App came back from background — drop screenings that slipped into the past while

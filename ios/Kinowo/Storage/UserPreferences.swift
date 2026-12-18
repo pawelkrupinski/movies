@@ -136,6 +136,7 @@ final class UserPreferences {
     private let kPendingLanguage = "pendingLanguagePush"
     private let kPendingHiddenPrefix = "pendingHiddenFilmsChanges_"
     private let kExplicitPick   = "awaitingExplicitCityPick"
+    private let kPosterPurgeDay = "posterPurgeLastDay"
 
     init(store: UserDefaults = .standard, launch: LaunchEnvironment = .empty) {
         self.store = store
@@ -364,6 +365,18 @@ final class UserPreferences {
         // city too: the re-gated app offers that country's list rather than
         // whatever city the device happens to sit near.
         awaitExplicitCityPick()
+    }
+
+    /// The day the once-a-day poster-cache purge last ran, nil before the first.
+    var posterPurgeDay: String? { store.string(forKey: kPosterPurgeDay) }
+
+    func recordPosterPurge(day: String) { store.set(day, forKey: kPosterPurgeDay) }
+
+    /// Force `AppleLanguages` for the next launch to the language resolved now
+    /// (explicit pick, else device, else `storefrontCountry`'s, else English).
+    func primeNextLaunchLanguage(storefrontCountry: String?) {
+        store.set([LanguageSelection.resolve(storefrontCountry: storefrontCountry, defaults: store)],
+                  forKey: "AppleLanguages")
     }
 
     /// Persist an explicit language pick. iOS reads `AppleLanguages` at

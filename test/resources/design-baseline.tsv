@@ -55,10 +55,8 @@ effect	infra/nix/files/synthetic_probe_targets.py	3
 effect	infra/nix/files/synthetic_probe_targets.py:files	9
 effect	ios/Kinowo/Auth/AuthService.swift:network	1
 effect	ios/Kinowo/Auth/AuthService.swift:storage	2
-effect	ios/Kinowo/KinowoApp.swift:storage	2
 effect	ios/Kinowo/Models/Country.swift	1
 effect	ios/Kinowo/Networking/CatalogStore.swift:files	1
-effect	ios/Kinowo/Networking/RepertoireClient.swift:storage	1
 effect	ios/Kinowo/Views/LocalizedCaptions.swift	1
 effect	ios/Kinowo/Views/ShowingsView.swift	1
 effect	ios/scripts/store_screenshots.py:files	1
@@ -143,9 +141,7 @@ mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.observeUser	3
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.reconcile	5
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.unionFirst	3
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.userChanged	4
-mixed	ios/Kinowo/KinowoApp.swift:KinowoApp.withLaunchTasks	3
 mixed	ios/Kinowo/Networking/CatalogStore.swift:CatalogStore.init	5
-mixed	ios/Kinowo/Networking/RepertoireClient.swift:RepertoireStore.reconcilePostersIfNeeded	4
 mixed	ios/Kinowo/Views/LocalizedCaptions.swift:localizedString	3
 mixed	scripts/agent_time.py:default_tasks_dir	6
 mixed	scripts/ci/archive_recording.py:Archiver.corpus	3

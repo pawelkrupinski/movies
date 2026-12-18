@@ -42,8 +42,8 @@ struct KinowoApp: App {
         // language switch persists the new tag here too and fully lands on
         // relaunch; the root `.environment(\.locale)` below flips SwiftUI
         // `Text` in-session.
-        UserDefaults.standard.set([LanguageSelection.resolve(storefrontCountry: nil)], forKey: "AppleLanguages")
         let preferences = UserPreferences(launch: launch)
+        preferences.primeNextLaunchLanguage(storefrontCountry: nil)
         let authService = AuthService()
         let posters = PosterStore()
         self.posters = posters
@@ -71,8 +71,7 @@ struct KinowoApp: App {
     private func resolveStorefrontLanguage() async {
         let storefrontCountry = await Storefront.current?.countryCode
         guard LanguageSelection.explicit() == nil else { return }
-        let resolved = LanguageSelection.resolve(storefrontCountry: storefrontCountry)
-        UserDefaults.standard.set([resolved], forKey: "AppleLanguages")
+        prefs.primeNextLaunchLanguage(storefrontCountry: storefrontCountry)
     }
 
     #if DEBUG

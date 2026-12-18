@@ -16,12 +16,10 @@ final class PosterStoreInjectionTests: XCTestCase {
         try await super.setUp()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("PosterStoreInjectionTests-\(UUID().uuidString)", isDirectory: true)
-        UserDefaults.standard.removeObject(forKey: "posterPurgeLastDay")
     }
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: directory)
-        UserDefaults.standard.removeObject(forKey: "posterPurgeLastDay")
         URLProtocolStub.handler = nil
         try await super.tearDown()
     }
@@ -37,7 +35,11 @@ final class PosterStoreInjectionTests: XCTestCase {
         defer { ConditionalPayloadCache<Film>.discardScratchDirectory(caches) }
         let store = RepertoireStore(session: URLProtocolStub.session(), cache: .repertoire(in: caches), posters: posters, clock: FixedClock.reference)
         store.films = [film(poster: showing)]
-        await store.reconcilePostersIfNeeded(now: FixedClock.reference.now())
+        let now = FixedClock.reference.now()
+        let skipped = await store.reconcilePostersIfNeeded(now: now, lastPurgeDay: DateFilter.iso(now, zone: .warsaw))
+        XCTAssertNil(skipped, "a purge already recorded for today runs nothing")
+        let purgedDay = await store.reconcilePostersIfNeeded(now: now, lastPurgeDay: nil)
+        XCTAssertEqual(purgedDay, DateFilter.iso(now, zone: .warsaw))
 
         let kept = await posters.data(for: showing)
         let purged = await posters.data(for: finished)
