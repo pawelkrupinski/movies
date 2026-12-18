@@ -98,7 +98,7 @@ class Tree:
     """The checkout at `root` as the measure lists it, one effect a call: the tracked files, whether one is a file, a
     file's first line."""
 
-    def __init__(self, root: str, files: Files = Files.here()) -> None:
+    def __init__(self, root: str, files: Files) -> None:
         self.root, self.files = root, files
 
     def tracked(self) -> List[str]:

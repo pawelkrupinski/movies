@@ -23,6 +23,7 @@ from seams.tool_files import Files  # noqa: E402
 class SettledTest(unittest.TestCase):
     def options(self, **over: object) -> "tool.Options":
         files = Files.in_memory()
+        files.make_directories(os.path.dirname(HERE))  # the checkout root --root's default names
         return dataclasses.replace(tool.parse(["--list"], files) or tool.Options(files, root=HERE, roots=[], constructs=""), **over)
 
     def test_paths_name_their_own_changed_and_only_list(self) -> None:

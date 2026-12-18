@@ -25,7 +25,7 @@ class ReportValuesTest(unittest.TestCase):
         self.assertFalse(report.python_shebang(b""))
 
     def test_a_file_that_cannot_be_read_has_no_first_line(self) -> None:
-        self.assertEqual(b"", report.first_line("/nonexistent", "tool"))
+        self.assertEqual(b"", report.first_line(Files.in_memory(), "/nonexistent", "tool"))
 
     def test_the_pushs_own_files_among_the_known_ones_are_asked(self) -> None:
         files = ["a.py", "b.py", "c.py"]
