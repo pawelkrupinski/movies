@@ -28,15 +28,16 @@ import json
 import os
 import subprocess
 import sys
-import time
 import urllib.parse
-from typing import Any, Dict, List, Mapping, Set, Tuple
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Mapping, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "test"))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))  # machine (Alert backtest #38)
-from processes import machine  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 import promql_selectors  # noqa: E402
 
 OUTPUT = os.path.join(HERE, "..", "test", "label-values.json")
@@ -45,10 +46,23 @@ SOCKS = "127.0.0.1:1080"
 WORKERS = 8
 
 
-def fetch(base: str, path: str, params: Mapping[str, Any]) -> Any:
-    url = "%s%s?%s" % (base, path, urllib.parse.urlencode(params, doseq=True))
-    out = subprocess.run(["curl", "-sfS", "--max-time", "60", "--socks5-hostname", SOCKS, url],
-                         check=True, capture_output=True, text=True).stdout
+class Prometheus:
+    """The fleet's Prometheus, reached with curl through the SOCKS proxy: one runner, one environment."""
+
+    def __init__(self, runner: Runner, env: Mapping[str, str], base: str) -> None:
+        self.runner, self.env, self.base = runner, dict(env), base
+
+    def get(self, path: str, params: Mapping[str, Any]) -> Any:
+        """The `data` of an API answer; a curl failure raises CalledProcessError, a refused query RuntimeError."""
+        url = "%s%s?%s" % (self.base, path, urllib.parse.urlencode(params, doseq=True))
+        argv = ["curl", "-sfS", "--max-time", "60", "--socks5-hostname", SOCKS, url]
+        done = self.runner.capture(Command(argv, self.env))
+        if done.code != 0:
+            raise subprocess.CalledProcessError(done.code, argv, done.stdout, done.stderr)
+        return answer_data(url, done.stdout)
+
+
+def answer_data(url: str, out: str) -> Any:
     body = json.loads(out)
     if body.get("status") != "success":
         raise RuntimeError("%s: %s" % (url, body))
@@ -96,7 +110,7 @@ def write_metric_names(files: Files, names: List[str], days: int, taken: float) 
         "window_days": days,
         # When the window ended: test_metric_names.py refuses a snapshot older than MAX_AGE_DAYS,
         # since a name the fleet STOPPED exporting stays in a stale one and passes for good.
-        "taken": time.strftime("%Y-%m-%d", time.gmtime(taken)),
+        "taken": datetime.fromtimestamp(taken, timezone.utc).strftime("%Y-%m-%d"),
         "names": referenced_names(names),
     }
     files.write_text(NAMES_OUTPUT, json.dumps(document, indent=1, sort_keys=True) + "\n")
@@ -105,12 +119,12 @@ def write_metric_names(files: Files, names: List[str], days: int, taken: float) 
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def _fetch_values(base: str, window: Mapping[str, int], jobs: List[Tuple[str, str]]) -> Dict[str, Dict[str, Any]]:
+def _fetch_values(prometheus: Prometheus, window: Mapping[str, int], jobs: List[Tuple[str, str]]) -> Dict[str, Dict[str, Any]]:
     """{metric: {label: sorted values}} -- the pairs the fleet holds values for -- over a pool of WORKERS curls."""
     snapshot: Dict[str, Dict[str, Any]] = {metric: {} for metric, _ in jobs}
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         futures = {
-            pool.submit(fetch, base, "/api/v1/label/%s/values" % label, dict(window, **{"match[]": metric})): (metric, label)
+            pool.submit(prometheus.get, "/api/v1/label/%s/values" % label, dict(window, **{"match[]": metric})): (metric, label)
             for metric, label in jobs
         }
         for future in concurrent.futures.as_completed(futures):
@@ -144,27 +158,27 @@ def _write_label_values(files: Files, days: int, snapshot: Mapping[str, Any]) ->
     files.write_text(OUTPUT, json.dumps(document, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
 
 
-def main() -> None:
+def main(argv: Sequence[str], env: Mapping[str, str], runner: Runner, files: Files, clock: Clock) -> None:
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("--days", type=int, default=14)
     parser.add_argument("--prometheus", default="http://10.20.0.11:9090")
     parser.add_argument("--names-only", action="store_true",
                         help="refresh only metric-names.json (one query) -- what its age check asks for")
-    args = parser.parse_args()
-    files = Files.here()
+    args = parser.parse_args(argv)
+    prometheus = Prometheus(runner, env, args.prometheus)
 
-    end = int(machine.wall())
+    end = int(clock.wall())
     window = {"start": end - args.days * 86400, "end": end}
-    names = fetch(args.prometheus, "/api/v1/label/__name__/values", window)
+    names = prometheus.get("/api/v1/label/__name__/values", window)
     write_metric_names(files, names, args.days, end)
     print("%d referenced names -> %s" % (len(referenced_names(names)), os.path.relpath(NAMES_OUTPUT)))
     if args.names_only:
         return
     pairs = wanted_pairs(names)
     jobs = [(metric, label) for metric, labels in sorted(pairs.items()) for label in sorted(labels)]
-    started = machine.wall()
-    snapshot = _fetch_values(args.prometheus, window, jobs)
-    elapsed = machine.wall() - started
+    started = clock.monotonic()  # stopwatch: only the fetch's duration, never a point in time
+    snapshot = _fetch_values(prometheus, window, jobs)
+    elapsed = clock.monotonic() - started
     _share_equal_lists(snapshot)
     _write_label_values(files, args.days, snapshot)
     print("%d (metric, label) pairs over %d metrics in %.1fs (%.1f/s) -> %s"
@@ -172,4 +186,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:], os.environ, SubprocessRunner(), Files.here(), SystemClock())
