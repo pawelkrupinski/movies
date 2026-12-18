@@ -11,7 +11,7 @@ import unittest
 from typing import Callable, List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib")]
 from seams.tool_clock import ManualClock  # noqa: E402
 from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 

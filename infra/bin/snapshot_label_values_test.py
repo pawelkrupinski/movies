@@ -12,14 +12,15 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib")]
 from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
-_loader = importlib.machinery.SourceFileLoader("snapshot_label_values", os.path.join(HERE, "snapshot-label-values"))
-_spec = importlib.util.spec_from_loader(_loader.name, _loader)
+_path = os.path.join(HERE, "snapshot-label-values")
+_LOADER = importlib.machinery.SourceFileLoader("snapshot_label_values", _path)
+_spec = importlib.util.spec_from_file_location("snapshot_label_values", _path, loader=_LOADER)
 assert _spec is not None
 snapshot = importlib.util.module_from_spec(_spec)
-_loader.exec_module(snapshot)
+_LOADER.exec_module(snapshot)
 
 
 class Answering(RecordingRunner):

@@ -74,13 +74,12 @@ import os
 import sys
 from typing import Any, Callable, List, Mapping, Optional, Set, Tuple
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
-import nix_path  # noqa: E402  (beside this tool)
-from seams.tool_clock import Clock, SystemClock  # noqa: E402
-from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
-
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for entry in (os.path.join(os.path.dirname(REPO), "scripts", "lib"), os.path.join(REPO, "bin")):
+    sys.path.insert(0, entry)  # the shared seams, and the modules beside this tool
+import nix_path  # noqa: E402
+from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 
 # `accept-new` IS A TRUST-ON-FIRST-USE DECISION AND IT IS WEAKER HERE THAN WHERE THIS CAME FROM.
 # On a runner inside the private network, first contact could not be intercepted by anything

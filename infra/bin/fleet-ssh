@@ -24,7 +24,7 @@ import os
 import pathlib
 import re
 import sys
-from typing import Dict, List, Mapping, Optional, Sequence
+from typing import Dict, List, Mapping, Optional, Protocol, Sequence, Tuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -145,18 +145,24 @@ def write_ssh_config(flake: fleet_hosts.Flake, env: Mapping[str, str], config: S
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
+class HintedFlake(fleet_hosts.Declared, Protocol):
+    """A flake that also answers a host's private address, for the services hint."""
+
+    def private_address_of(self, name: str) -> Tuple[Optional[str], Optional[str]]: ...
+
+
 def ssh_argv(login_name: str, address: str, remote: Sequence[str]) -> List[str]:
     """ssh to `address` as the login (the bare address when there is none), then the remote command."""
     return ["ssh", f"{login_name}@{address}" if login_name else address, *remote]
 
 
-def hint_for(flake: fleet_hosts.Declared, name: str) -> str:
+def hint_for(flake: "HintedFlake", name: str) -> str:
     """The services hint for `name` at its private address, empty when the flake has none or no hint is known."""
     private_address, private_error = flake.private_address_of(name)
     return "" if private_error else service_hint(name, private_address)
 
 
-def ssh_into(runner: Runner, env: Mapping[str, str], flake: fleet_hosts.Declared, name: str, address: str,
+def ssh_into(runner: Runner, env: Mapping[str, str], flake: "HintedFlake", name: str, address: str,
              remote: Sequence[str]) -> int:
     """ssh to `address` as the login, the host's services hinted on stderr first; ssh's own status."""
     hint = hint_for(flake, name)
