@@ -14,6 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Command, RecordingRunner  # noqa: E402
 _loader = importlib.machinery.SourceFileLoader("fleet_ssh", os.path.join(HERE, "fleet-ssh"))
 _spec = importlib.util.spec_from_loader("fleet_ssh", _loader)
 assert _spec is not None
@@ -120,6 +121,25 @@ class WriteSshConfig(unittest.TestCase):
         config = InMemoryConfig()
         self.assertEqual(1, fleet_ssh.write_ssh_config(FakeFlake({"a": ""}), {"USER": "me"}, config))
         self.assertEqual("", config.text)
+
+
+class SshInto(unittest.TestCase):
+    class Flake(FakeFlake):
+        def private_address_of(self, name: str):
+            return "10.20.0.11", None
+
+    def test_ssh_runs_as_the_login_with_the_remote_command_and_its_status_is_the_answer(self) -> None:
+        class Failing(RecordingRunner):
+            def ran(self, command: Command) -> int:
+                return 255
+        runner = Failing()
+        code = fleet_ssh.ssh_into(runner, {"SSH_USER": "me"}, self.Flake({}), "monitoring-1", "1.2.3.4", ["uptime"])
+        self.assertEqual((255, [["ssh", "me@1.2.3.4", "uptime"]]), (code, [list(c.argv) for c in runner.commands]))
+
+    def test_no_login_means_the_bare_address_and_the_environment_is_passed_on(self) -> None:
+        runner = RecordingRunner()
+        fleet_ssh.ssh_into(runner, {"A": "1"}, self.Flake({}), "other", "1.2.3.4", [])
+        self.assertEqual((["ssh", "1.2.3.4"], {"A": "1"}), (list(runner.commands[0].argv), dict(runner.commands[0].env)))
 
 
 if __name__ == "__main__":
