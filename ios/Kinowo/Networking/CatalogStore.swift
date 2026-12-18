@@ -48,7 +48,7 @@ final class CatalogStore {
             bareSlugOwners = parsed.bareSlugOwners
             genreSpellings = parsed.genreSpellings
             etag = persisted.etag
-        } else if let seed = CatalogStore.loadBundledSeed(from: launch.resources) {
+        } else if let seed = CatalogStore.decodeSeed(cache.loadSeed(from: launch.resources)) {
             countries = seed.body.countries
             cities = seed.body.cities
             bareSlugOwners = seed.body.bareSlugOwners
@@ -94,11 +94,8 @@ final class CatalogStore {
         }
     }
 
-    private static func loadBundledSeed(from bundle: Bundle?) -> (etag: String, body: CatalogBody.Resolved)? {
-        guard let url = bundle?.url(forResource: "catalog-seed", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let envelope = try? JSONDecoder().decode(CatalogEnvelope.self, from: data)
-        else { return nil }
+    private static func decodeSeed(_ data: Data?) -> (etag: String, body: CatalogBody.Resolved)? {
+        guard let data, let envelope = try? JSONDecoder().decode(CatalogEnvelope.self, from: data) else { return nil }
         return (envelope.etag, envelope.catalog.resolved())
     }
 

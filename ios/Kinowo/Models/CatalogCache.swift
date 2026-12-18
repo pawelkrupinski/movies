@@ -30,6 +30,13 @@ struct CatalogCache {
         defaults.set(etag, forKey: etagKey)
     }
 
+    /// The bytes of the `catalog-seed.json` bundled in `bundle` (the build's catalog, shipped in the
+    /// distro), or nil when there is no bundle or no such resource. The store decodes them.
+    func loadSeed(from bundle: Bundle?) -> Data? {
+        guard let url = bundle?.url(forResource: "catalog-seed", withExtension: "json") else { return nil }
+        return (try? String(contentsOf: url, encoding: .utf8))?.data(using: .utf8)
+    }
+
     /// Drop the persisted fetch, so the next `CatalogStore.init()` falls back
     /// to the bundled seed. UI-test-only (see `KINOWO_CLEAR_CATALOG_CACHE`): a
     /// prior interactive/test session's live fetch otherwise wins over the

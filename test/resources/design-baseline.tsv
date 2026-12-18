@@ -53,10 +53,7 @@ effect	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:files	1
 effect	infra/nix/files/scheduled_dispatch_parts/dispatch_workflows.py:files	3
 effect	infra/nix/files/synthetic_probe_targets.py	3
 effect	infra/nix/files/synthetic_probe_targets.py:files	9
-effect	ios/Kinowo/Auth/AuthService.swift:network	1
-effect	ios/Kinowo/Auth/AuthService.swift:storage	2
 effect	ios/Kinowo/Models/Country.swift	1
-effect	ios/Kinowo/Networking/CatalogStore.swift:files	1
 effect	ios/Kinowo/Views/LocalizedCaptions.swift	1
 effect	ios/Kinowo/Views/ShowingsView.swift	1
 effect	ios/scripts/store_screenshots.py:files	1
@@ -135,13 +132,11 @@ mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
 mixed	infra/version-dashboard/src/server.ts:routePages	4
-mixed	ios/Kinowo/Auth/AuthService.swift:AuthService.forgetSession	3
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.observeCountryChanges	4
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.observeUser	3
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.reconcile	5
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.unionFirst	3
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.userChanged	4
-mixed	ios/Kinowo/Networking/CatalogStore.swift:CatalogStore.init	5
 mixed	ios/Kinowo/Views/LocalizedCaptions.swift:localizedString	3
 mixed	scripts/agent_time.py:default_tasks_dir	6
 mixed	scripts/ci/archive_recording.py:Archiver.corpus	3

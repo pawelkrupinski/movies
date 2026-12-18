@@ -43,3 +43,25 @@ final class CatalogCacheTests: XCTestCase {
         XCTAssertEqual(loaded?.etag, "\"2\"")
     }
 }
+
+/// The bundled `catalog-seed.json` is read through the cache, so the store holds no file read of its own.
+final class CatalogCacheSeedTests: XCTestCase {
+    private let seed = #"{"etag":"\"seed\"","catalog":{"countries":[],"cities":[]}}"#
+
+    func testReadsTheSeedBundledInTheGivenBundle() throws {
+        let directory = ScratchDirectory.make("CatalogSeed")
+        try seed.write(to: directory.appendingPathComponent("catalog-seed.json"), atomically: true, encoding: .utf8)
+        let bundle = try XCTUnwrap(Bundle(url: directory))
+
+        let data = CatalogCache(defaults: .scratch(suiteName: "CatalogCacheSeedTests")).loadSeed(from: bundle)
+
+        XCTAssertEqual(data.flatMap { String(data: $0, encoding: .utf8) }, seed)
+    }
+
+    func testNoSeedWithoutABundleOrWithoutTheResource() throws {
+        let cache = CatalogCache(defaults: .scratch(suiteName: "CatalogCacheSeedTests"))
+        XCTAssertNil(cache.loadSeed(from: nil))
+        let empty = try XCTUnwrap(Bundle(url: ScratchDirectory.make("CatalogSeed")))
+        XCTAssertNil(cache.loadSeed(from: empty))
+    }
+}

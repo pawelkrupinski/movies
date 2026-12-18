@@ -199,6 +199,7 @@ adapter	kotlin	android/app/src/main/java/pl/kinowo/net/SharedHttpClient.kt	netwo
 adapter	swift	ios/Kinowo/Networking/ConditionalPayloadCache.swift	files
 adapter	swift	ios/Kinowo/Networking/PosterStore.swift	files network
 adapter	swift	ios/Kinowo/Storage/UserPreferences.swift	storage
+adapter	swift	ios/Kinowo/Auth/URLSessionAuthTransport.swift	network storage
 # the iOS app's clock and launch environment (2026-12-18): the one reader of the platform's wall clock and the one reader
 # of the process's environment and main bundle, each built once by the composition root (KinowoApp) and passed down as a value
 adapter	swift	ios/Kinowo/Models/SystemClock.swift	clock

@@ -12,11 +12,15 @@ final class AuthService: NSObject {
     /// the nearer-city prompt the user already answered. Read by `ContentView`.
     let citySwitchSuppressor = CitySwitchSuppressor()
 
-    private let session: URLSession
+    private let account: AccountClient
     @ObservationIgnored private var webAuthSession: ASWebAuthenticationSession?
 
-    override init() {
-        self.session = URLSession.shared
+    /// The app's own: the real transport. Built here, not in `KinowoApp`, so the composition root
+    /// takes on no new collaborator (its fan-out is frozen).
+    static func live() -> AuthService { AuthService(transport: URLSessionAuthTransport()) }
+
+    init(transport: AuthTransport) {
+        self.account = AccountClient(transport: transport)
         super.init()
     }
 
@@ -110,20 +114,11 @@ final class AuthService: NSObject {
 
     /// Sends a sign-in request and adopts the profile the server answers with.
     private func adoptUser(from request: URLRequest) async throws {
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw URLError(.userAuthenticationRequired)
-        }
-        self.user = try JSONDecoder().decode(UserProfile.self, from: data)
+        self.user = try await account.signIn(request)
     }
 
     func fetchMe() async {
-        do {
-            let request = AuthRequests.me(base: kinowoBaseURL)
-            let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
-            self.user = try JSONDecoder().decode(UserProfile.self, from: data)
-        } catch {}
+        if let profile = await account.me(base: kinowoBaseURL) { self.user = profile }
     }
 
     func checkSession() async {
@@ -131,22 +126,15 @@ final class AuthService: NSObject {
     }
 
     func signOut() async {
-        _ = try? await session.data(for: AuthRequests.logout(base: kinowoBaseURL))
-        forgetSession()
-    }
-
-    private func forgetSession() {
+        await account.signOut(base: kinowoBaseURL)
         user = nil
-        if let cookies = HTTPCookieStorage.shared.cookies(for: kinowoBaseURL) {
-            cookies.forEach { HTTPCookieStorage.shared.deleteCookie($0) }
-        }
     }
 
     /// Deletes the account and signs out, or, when the server did not delete it (see
-    /// `AccountDeletion.delete`), keeps the user signed in and returns false.
+    /// `AccountClient.deleteAccount`), keeps the user signed in and returns false.
     func deleteAccount() async -> Bool {
-        guard await AccountDeletion.delete(session: session, base: kinowoBaseURL) else { return false }
-        forgetSession()
+        guard await account.deleteAccount(base: kinowoBaseURL) else { return false }
+        user = nil
         return true
     }
 }

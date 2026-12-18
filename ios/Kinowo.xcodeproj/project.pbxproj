@@ -81,7 +81,9 @@
 		DD0000000000000000A5C2 /* ClientSupportStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5C2 /* ClientSupportStore.swift */; };
 		DD0000000000000000A5D2 /* KinowoUserAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5D2 /* KinowoUserAgent.swift */; };
 		DD0000000000000000A5D1 /* AuthRequests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5D1 /* AuthRequests.swift */; };
-		DD0000000000000000A5D3 /* AccountDeletion.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5D3 /* AccountDeletion.swift */; };
+		DD0000000000000000A5D3 /* AccountClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5D3 /* AccountClient.swift */; };
+		DD0000000000000000A5D4 /* AuthTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5D4 /* AuthTransport.swift */; };
+		DD0000000000000000A5D5 /* URLSessionAuthTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5D5 /* URLSessionAuthTransport.swift */; };
 		DD00000000000000000E06 /* CatalogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E06 /* CatalogStore.swift */; };
 		DD00000000000000000018 /* FilmDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000018 /* FilmDetailView.swift */; };
 		DD79DEBCFCBC8D9E541B381E /* TrailerEmbedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC79DEBCFCBC8D9E541B381E /* TrailerEmbedView.swift */; };
@@ -236,7 +238,9 @@
 		CC0000000000000000A5C2 /* ClientSupportStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientSupportStore.swift; sourceTree = "<group>"; };
 		CC0000000000000000A5D2 /* KinowoUserAgent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KinowoUserAgent.swift; sourceTree = "<group>"; };
 		CC0000000000000000A5D1 /* AuthRequests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthRequests.swift; sourceTree = "<group>"; };
-		CC0000000000000000A5D3 /* AccountDeletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletion.swift; sourceTree = "<group>"; };
+		CC0000000000000000A5D3 /* AccountClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountClient.swift; sourceTree = "<group>"; };
+		CC0000000000000000A5D4 /* AuthTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthTransport.swift; sourceTree = "<group>"; };
+		CC0000000000000000A5D5 /* URLSessionAuthTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = URLSessionAuthTransport.swift; sourceTree = "<group>"; };
 		CC00000000000000000E06 /* CatalogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogStore.swift; sourceTree = "<group>"; };
 		CC00000000000000000018 /* FilmDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmDetailView.swift; sourceTree = "<group>"; };
 		CC79DEBCFCBC8D9E541B381E /* TrailerEmbedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrailerEmbedView.swift; sourceTree = "<group>"; };
@@ -375,7 +379,9 @@
 				CC00000000000000000034 /* HiddenFilmsClient.swift */,
 				CC00000000000000000037 /* LanguageClient.swift */,
 				CC0000000000000000A5D1 /* AuthRequests.swift */,
-				CC0000000000000000A5D3 /* AccountDeletion.swift */,
+				CC0000000000000000A5D3 /* AccountClient.swift */,
+				CC0000000000000000A5D4 /* AuthTransport.swift */,
+				CC0000000000000000A5D5 /* URLSessionAuthTransport.swift */,
 				CC000000000000000000A1 /* PkceVerifier.swift */,
 			);
 			path = Auth;
@@ -711,7 +717,9 @@
 				DD0000000000000000A5C2 /* ClientSupportStore.swift in Sources */,
 				DD0000000000000000A5D2 /* KinowoUserAgent.swift in Sources */,
 				DD0000000000000000A5D1 /* AuthRequests.swift in Sources */,
-				DD0000000000000000A5D3 /* AccountDeletion.swift in Sources */,
+				DD0000000000000000A5D3 /* AccountClient.swift in Sources */,
+				DD0000000000000000A5D4 /* AuthTransport.swift in Sources */,
+				DD0000000000000000A5D5 /* URLSessionAuthTransport.swift in Sources */,
 				DD00000000000000000E06 /* CatalogStore.swift in Sources */,
 				DD00000000000000000018 /* FilmDetailView.swift in Sources */,
 				DD79DEBCFCBC8D9E541B381E /* TrailerEmbedView.swift in Sources */,

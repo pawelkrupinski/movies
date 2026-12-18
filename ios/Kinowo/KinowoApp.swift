@@ -44,7 +44,7 @@ struct KinowoApp: App {
         // `Text` in-session.
         let preferences = UserPreferences(launch: launch)
         preferences.primeNextLaunchLanguage(storefrontCountry: nil)
-        let authService = AuthService()
+        let authService = AuthService.live()
         let posters = PosterStore()
         self.posters = posters
         _store = State(initialValue: RepertoireStore(
