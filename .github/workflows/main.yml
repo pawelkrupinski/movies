@@ -361,6 +361,7 @@ jobs:
                       scripts/lib/tool_process.py
                       scripts/lib/vcs/gh_download.py
                       scripts/lib/vcs/tool_dispatch.py
+                      scripts/lib/vcs/tool_github.py
                       # END GENERATED
 
             # THE OLD REFS' DEPENDENCIES (.github/actions/old-ref-deps): the floors' sbt launcher and libraries, which main's
