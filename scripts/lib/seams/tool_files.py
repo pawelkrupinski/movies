@@ -19,6 +19,10 @@ replacement) or `InMemoryDisk` (a dict), held alike by tool_files_test.py's cont
   files.read_bytes(path) -> bytes / files.size(path) -> int
   files.write_bytes(path, data)                   its directories made (a binary file: a copy of a .gz, an image)
   files.is_link(path)                             a symbolic link (to a file or a directory); `under` never follows one
+  files.symlink(target, path)                     a link to the text `target` (kept as given), its directories made; FileExistsError when taken
+  files.read_link(path) -> str                    the text a link holds; OSError when `path` is no link
+  files.lexists(path)                             a file, a directory or a link (a dangling one too)
+  files.walk_bottom_up(directory)                 (directory, subdirectory names, other names) each real directory below, children first; a link to a directory is among the other names, never followed
   with files.scratch(prefix) as directory:        a new empty directory, removed with all below it after the block
   files.mtime(path) -> float                      seconds since the epoch; FileNotFoundError when there is none
   files.remove_tree(path)                         a directory and all below it; nothing there is fine
@@ -38,7 +42,7 @@ import shutil
 import stat
 import tempfile
 from types import TracebackType
-from typing import BinaryIO, Callable, Iterator, List, Optional, Protocol
+from typing import BinaryIO, Callable, Iterator, List, Optional, Protocol, Tuple
 
 import atomic
 from seams.in_memory_disk import Ignore, InMemoryDisk
@@ -67,6 +71,10 @@ class Disk(Protocol):
     def is_link(self, path: str) -> bool: ...                              # a symbolic link; False when there is none
 
     def is_socket(self, path: str) -> bool: ...                            # a unix socket file; False when there is none
+
+    def symlink(self, target: str, path: str) -> None: ...                 # `path` made a link holding the text `target`; FileExistsError
+
+    def read_link(self, path: str) -> str: ...                             # the text a link holds; OSError when it is none
 
     def names(self, directory: str) -> List[str]: ...                      # FileNotFoundError; any order
 
@@ -139,6 +147,12 @@ class LocalDisk:
 
     def is_link(self, path: str) -> bool:
         return os.path.islink(path)
+
+    def symlink(self, target: str, path: str) -> None:
+        os.symlink(target, path)
+
+    def read_link(self, path: str) -> str:
+        return os.readlink(path)
 
     def is_socket(self, path: str) -> bool:
         try:
@@ -276,6 +290,22 @@ class Files:
         """A unix socket file stands at `path` (a kept JVM's listening address)."""
         return self.disk.is_socket(self.path(path))
 
+    def symlink(self, target: str, path: str) -> None:
+        """`path` made a symbolic link holding the text `target` as given (its directories made); FileExistsError when
+        something is there, a dangling link too."""
+        full = self.path(path)
+        self.disk.make_directories(os.path.dirname(full))
+        self.disk.symlink(target, full)
+
+    def read_link(self, path: str) -> str:
+        """The text a link holds; OSError when `path` is no link."""
+        return self.disk.read_link(self.path(path))
+
+    def lexists(self, path: str) -> bool:
+        """Something stands at `path`, a link whose target is gone too."""
+        full = self.path(path)
+        return self.disk.kind(full) is not None or self.disk.is_link(full)
+
     def copy_entry(self, source: str, target: str) -> None:
         """One file or link copied beside what is there, as `cp -a` does, so a staged tree is merged entry by entry."""
         self.disk.copy_entry(self.path(source), self.path(target))
@@ -382,6 +412,20 @@ class Files:
                     yield from self.walk(full)
             else:
                 yield full
+
+    def walk_bottom_up(self, directory: str) -> Iterator[Tuple[str, List[str], List[str]]]:
+        """Every real directory at and below `directory`, children before their parent, as `os.walk(topdown=False)`
+        lists them, but a link to a directory is among the OTHER names (an entry to prune, never followed): its path,
+        its subdirectory names and the names of every other entry, each sorted. A parent's names are read before its
+        children are visited, so a caller removing entries as it goes reads the state it left with `list`."""
+        yield from self.up(self.path(directory))
+
+    def up(self, directory: str) -> Iterator[Tuple[str, List[str], List[str]]]:
+        names = sorted(self.disk.names(directory))
+        subdirectories = [n for n in names if self.disk.kind(os.path.join(directory, n)) == "directory" and not self.disk.is_link(os.path.join(directory, n))]
+        for name in subdirectories:
+            yield from self.up(os.path.join(directory, name))
+        yield directory, subdirectories, [n for n in names if n not in subdirectories]
 
     def matching(self, directory: str, pattern: str) -> List[str]:
         """The paths below `directory` (taken literally) that the glob `pattern` of `/`-separated segments names, sorted,

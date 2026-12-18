@@ -32,6 +32,7 @@ class InMemoryDisk:
         self.directories: Set[str] = {os.sep}
         self.links: Set[str] = set()  # the paths that are symbolic links (a test marks one: the disk makes none itself)
         self.modes: Dict[str, int] = {}  # the permission bits a replacement named (a file never given one reads 0o644)
+        self.link_targets: Dict[str, str] = {}  # the links `symlink` made, each with the text it holds (never followed: a dangling one)
         self.sockets: Set[str] = set()  # the paths that are unix sockets (a test marks one: the disk makes none itself)
         self.scratches = 0
 
@@ -86,16 +87,33 @@ class InMemoryDisk:
     def is_socket(self, path: str) -> bool:
         return path in self.sockets
 
+    def symlink(self, target: str, path: str) -> None:
+        if os.path.dirname(path) not in self.directories:
+            raise FileNotFoundError(path)
+        if self.kind(path) is not None or path in self.links:
+            raise FileExistsError(path)
+        self.links.add(path)
+        self.link_targets[path] = target
+
+    def read_link(self, path: str) -> str:
+        if path not in self.link_targets:
+            raise OSError(f"{path} is no symbolic link")
+        return self.link_targets[path]
+
     def real_path(self, path: str) -> str:
         return path
 
     def names(self, directory: str) -> List[str]:
         if directory not in self.directories:
             raise FileNotFoundError(directory)
-        inside = [p for p in [*self.files, *self.directories] if p != directory and os.path.dirname(p) == directory]
+        inside = [p for p in [*self.files, *self.directories, *self.link_targets] if p != directory and os.path.dirname(p) == directory]
         return [os.path.basename(p) for p in inside]
 
     def remove(self, path: str) -> None:
+        if path in self.link_targets:
+            del self.link_targets[path]
+            self.links.discard(path)
+            return
         if path not in self.files:
             raise FileNotFoundError(path)
         del self.files[path], self.stamps[path]
@@ -139,6 +157,7 @@ class InMemoryDisk:
         self.stamps = {moved(p, source, target): when for p, when in self.stamps.items()}
         self.modes = {moved(p, source, target): bits for p, bits in self.modes.items()}
         self.links = {moved(p, source, target) for p in self.links}
+        self.link_targets = {moved(p, source, target): text for p, text in self.link_targets.items()}
         self.directories = {moved(p, source, target) for p in self.directories}
 
     def move(self, source: str, target: str) -> None:
@@ -162,8 +181,13 @@ class InMemoryDisk:
                 self.files[copy], self.stamps[copy] = self.files[origin], self.stamps[origin]
 
     def copy_entry(self, source: str, target: str) -> None:
+        if source in self.link_targets:  # as `cp -a`: a link copied as a link
+            self.symlink(self.link_targets[source], target)
+            return
         self.write(target, self.read(source))
         self.stamps[target] = self.stamps[source]
+        if source in self.modes:
+            self.modes[target] = self.modes[source]
         if source in self.links:
             self.links.add(target)
 
@@ -194,6 +218,8 @@ class InMemoryDisk:
         self.files = {p: d for p, d in self.files.items() if p != path and not p.startswith(below)}
         self.stamps = {p: t for p, t in self.stamps.items() if p in self.files}
         self.directories = {p for p in self.directories if p != path and not p.startswith(below)}
+        self.link_targets = {p: t for p, t in self.link_targets.items() if not p.startswith(below)}
+        self.links = {p for p in self.links if p in self.link_targets or p in self.files or p in self.directories}
 
 
 def moved(path: str, source: str, target: str) -> str:

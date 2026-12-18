@@ -52,6 +52,31 @@ class Contract:
             with self.assertRaises(FileNotFoundError):
                 self.f.mode("gone")
 
+        def test_a_made_link_holds_its_text_is_told_from_a_file_and_is_copied_as_a_link(self) -> None:
+            self.f.write_text("real/x.txt", "x")
+            self.f.symlink("real/x.txt", "out/link")
+            self.f.symlink("gone", "dangling")
+            self.assertEqual(
+                ("real/x.txt", True, True, False, True),
+                (self.f.read_link("out/link"), self.f.is_link("out/link"), self.f.lexists("dangling"),
+                 self.f.lexists("none"), self.f.lexists("real/x.txt")))
+            self.f.copy_entry("dangling", "copy")
+            self.assertEqual(("gone", ["copy", "dangling", "out", "real"]), (self.f.read_link("copy"), self.f.list(".")))
+            with self.assertRaises(FileExistsError):
+                self.f.symlink("else", "dangling")
+            with self.assertRaises(OSError):
+                self.f.read_link("real/x.txt")
+            self.f.remove("dangling")
+            self.assertEqual((False, True), (self.f.lexists("dangling"), self.f.exists("real/x.txt")))
+
+        def test_a_bottom_up_walk_lists_children_first_and_names_every_other_entry_beside_the_directories(self) -> None:
+            self.f.write_text("a/b/c.txt", "c")
+            self.f.write_text("a/d.txt", "d")
+            self.f.make_directories("a/empty")
+            self.f.symlink("d.txt", "a/link")
+            walked = [(os.path.relpath(d, self.f.path(".")), subs, names) for d, subs, names in self.f.walk_bottom_up(".")]
+            self.assertEqual([("a/b", [], ["c.txt"]), ("a/empty", [], []), ("a", ["b", "empty"], ["d.txt", "link"]), (".", ["a"], [])], walked)
+
         def test_a_file_a_directory_and_nothing_are_no_socket(self) -> None:
             self.f.write_text("a.txt", "x")
             self.f.make_directories("d")
@@ -354,6 +379,12 @@ class LocalDiskContractTest(Contract.FilesContract):
         os.symlink(self.f.path("real"), self.f.path("dir-link"))
         self.assertEqual([True, True, False], [self.f.is_link(p) for p in ("file-link", "dir-link", "real")])
         self.assertEqual([self.f.path("file-link"), self.f.path("real/x.txt")], self.f.under("."))
+
+    def test_a_bottom_up_walk_never_follows_a_linked_directory(self) -> None:
+        self.f.write_text("real/x.txt", "x")
+        os.symlink(self.f.path("real"), self.f.path("dir-link"))
+        walked = [(os.path.relpath(d, self.f.path(".")), subs, names) for d, subs, names in self.f.walk_bottom_up(".")]
+        self.assertEqual([("real", [], ["x.txt"]), (".", ["real"], ["dir-link"])], walked)
 
     def test_a_unix_socket_file_is_a_socket(self) -> None:
         with tempfile.TemporaryDirectory(dir="/tmp") as short:  # a socket's path must fit 104 bytes
