@@ -90,7 +90,6 @@ effect	ios/scripts/store_screenshots.py:files	1
 effect	scripts/agent-procs	2
 effect	scripts/agent_procs_core.py	3
 effect	scripts/agent_procs_watchers.py	1
-effect	scripts/agent_time.py	2
 effect	scripts/ci/allow_list_rules.py	1
 effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/cgroup_sampler.py	1
@@ -107,7 +106,6 @@ effect	scripts/ci/population_walk_base.py:files	1
 effect	scripts/ci/population_walk_diff.py	1
 effect	scripts/ci/shell_py_progress.py	1
 effect	scripts/ci_sbt.py	1
-effect	scripts/ci_wait.py	2
 effect	scripts/claude-hooks/root-checkout-guard:files	1
 effect	scripts/convergence_local.py	1
 effect	scripts/convergence_local.py:network	1
@@ -118,7 +116,6 @@ effect	scripts/design-rules/extractors.py:files	4
 effect	scripts/design-rules/fanout_lint.py	1
 effect	scripts/design-rules/fanout_lint.py:files	3
 effect	scripts/design-rules/scala_names.py:files	1
-effect	scripts/fail_before.py	1
 effect	scripts/identity_capture.py:files	1
 effect	scripts/identity_measure_cli_fixture.py	1
 effect	scripts/identity_refit.py:files	1
@@ -157,7 +154,6 @@ effect	scripts/local-mirror/mirror_supervisor.py	1
 effect	scripts/local-mirror/mirror_upkeep.py	1
 effect	scripts/local-mirror/service.py	3
 effect	scripts/local-mirror/start_local_mongo.py	1
-effect	scripts/poster_eval_dataset.py	1
 effect	scripts/poster_eval_images.py	1
 effect	scripts/poster_eval_images.py:network	2
 effect	scripts/poster_eval_images.py:storage	1
@@ -166,7 +162,6 @@ effect	scripts/py-quality/pyright.py	1
 effect	scripts/py-quality/report.py	1
 effect	scripts/py-quality/report.py:files	1
 effect	scripts/run-script-tests:files	1
-effect	scripts/stall_watch.py	2
 effect	scripts/touched_tree_fixture.py	1
 mixed	.github/scripts/convergence_publish.py:Publish.tree	7
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.observeLanguage	4
@@ -407,11 +402,6 @@ mixed	scripts/ci_sbt.py:CiSbt.completed	6
 mixed	scripts/ci_sbt.py:CiSbt.main	3
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/ci_status.py:repository	3
-mixed	scripts/ci_wait.py:_poll_all	6
-mixed	scripts/ci_wait.py:gh_runner.run	6
-mixed	scripts/ci_wait.py:resolve_sha	4
-mixed	scripts/ci_wait.py:wait	7
-mixed	scripts/ci_wait.py:wait_for_run	5
 mixed	scripts/class_cycles.py:report	6
 mixed	scripts/convergence_local.py:Leg.keys	5
 mixed	scripts/convergence_local.py:Leg.mongo_uri	3
@@ -640,9 +630,6 @@ mixed	scripts/own_mongod.py:run	3
 mixed	scripts/page_tests_local.py:PageTests.must	3
 mixed	scripts/page_tests_local.py:PageTests.row	4
 mixed	scripts/page_tests_local.py:PageTests.rows	7
-mixed	scripts/poster_eval_dataset.py:check_freshness	3
-mixed	scripts/poster_eval_dataset.py:dataset	6
-mixed	scripts/poster_eval_dataset.py:mirror_synced	4
 mixed	scripts/poster_eval_images.py:Images.__init__	4
 mixed	scripts/poster_eval_images.py:http_get	5
 mixed	scripts/pre_push.py:checkout	4
@@ -690,7 +677,6 @@ mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.sbt_calls	3
 mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.work_left	3
 mixed	scripts/stall_watch.py:declare_stalled	3
 mixed	scripts/stall_watch.py:end_all	3
-mixed	scripts/stall_watch.py:exists	3
 mixed	scripts/stall_watch.py:watch	3
 mixed	scripts/stall_watch.py:watch_loop	3
 mixed	scripts/title_trace.py:Tracer.at_refs	6

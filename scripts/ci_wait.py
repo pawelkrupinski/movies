@@ -29,6 +29,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
+sys.path.insert(0, HERE)  # python3 -I leaves the script's own directory off the path
 from processes import machine  # noqa: E402
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from ci_wait_runners import (Ancestry, GhRun, GitCheck, gh_runner, git_check, max_misses_of, never_asked,  # noqa: E402,F401

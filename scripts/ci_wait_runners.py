@@ -8,7 +8,7 @@ import sys
 from typing import Callable, List, Mapping, Tuple
 
 import tool_process
-from tool_process import Command, Runner
+from tool_process import Captured, Command, Runner
 
 GhRun = Callable[[List[str]], Tuple[int, str]]  # gh's arguments -> (exit status, stdout)
 GitCheck = Callable[[str, str], "Ancestry"]  # (base, head) -> whether head is base or a descendant of it
@@ -22,19 +22,25 @@ def max_misses_of(env: Mapping[str, str]) -> int:
     return int(env.get("CI_WAIT_MAX_MISSES", "10"))
 
 
+def gh_answer(argv: List[str], done: Captured) -> Tuple[int, str, str]:
+    """gh's answer as (exit status, stdout, the line to say, "" for none): a timeout is 124, a gh that cannot be run 127."""
+    if done.code == tool_process.TIMED_OUT:
+        return 124, "", ""
+    if done.code in (tool_process.NOT_FOUND, tool_process.NOT_EXECUTABLE):
+        return 127, done.stderr, ""
+    failed = done.code != 0 and bool(done.stderr.strip())
+    return done.code, done.stdout, f"gh {' '.join(argv[:2])}: {done.stderr.strip().splitlines()[-1]}" if failed else ""
+
+
 def gh_runner(runner: Runner, env: Mapping[str, str]) -> GhRun:
     """(argv) -> (exit status, stdout): gh, ended once it outlasts CI_WAIT_GH_TIMEOUT (124, as `bounded` says it)."""
     gh, gh_timeout = env.get("KINOWO_GH") or "gh", gh_timeout_of(env)
 
     def run(argv: List[str]) -> Tuple[int, str]:
-        done = runner.capture(Command([gh] + argv, env, closed_stdin=True, timeout=gh_timeout))
-        if done.code == tool_process.TIMED_OUT:
-            return 124, ""
-        if done.code in (tool_process.NOT_FOUND, tool_process.NOT_EXECUTABLE):
-            return 127, done.stderr
-        if done.code != 0 and done.stderr.strip():
-            say(f"gh {' '.join(argv[:2])}: {done.stderr.strip().splitlines()[-1]}")
-        return done.code, done.stdout
+        status, out, note = gh_answer(argv, runner.capture(Command([gh] + argv, env, closed_stdin=True, timeout=gh_timeout)))
+        if note:
+            say(note)
+        return status, out
     return run
 
 
