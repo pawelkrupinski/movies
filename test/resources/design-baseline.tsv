@@ -25,8 +25,6 @@ limit	unplaced	0
 limit	dircycle	0
 limit	databag	9
 limit	datafanout	15
-effect	.github/scripts/convergence_bisect.py	2
-effect	.github/scripts/convergence_bisect.py:files	4
 effect	.github/scripts/convergence_release.py	1
 effect	android/scripts/store_graphics.py	2
 effect	android/scripts/store_screenshots.py:files	5
@@ -109,8 +107,6 @@ effect	scripts/ci/population_walk_base.py	1
 effect	scripts/ci/population_walk_base.py:files	1
 effect	scripts/ci/population_walk_diff.py	1
 effect	scripts/ci/shell_py_progress.py	1
-effect	scripts/ci/start_mongo_replset.py	1
-effect	scripts/ci/start_mongo_replset.py:files	4
 effect	scripts/ci_sbt.py	1
 effect	scripts/ci_wait.py	2
 effect	scripts/class_cycles.py	1
@@ -169,9 +165,6 @@ effect	scripts/local-mirror/mirror_supervisor.py	1
 effect	scripts/local-mirror/mirror_upkeep.py	1
 effect	scripts/local-mirror/service.py	3
 effect	scripts/local-mirror/start_local_mongo.py	1
-effect	scripts/ops/dumpheap.py	2
-effect	scripts/ops/dumpheap.py:files	5
-effect	scripts/ops/dumpheap.py:network	1
 effect	scripts/poster_eval_dataset.py	1
 effect	scripts/poster_eval_images.py	1
 effect	scripts/poster_eval_images.py:network	2
@@ -187,12 +180,6 @@ effect	scripts/scalafix_tree_fixture.py:files	2
 effect	scripts/stall_watch.py	2
 effect	scripts/tool_catalogue.py	1
 effect	scripts/touched_tree_fixture.py	1
-effect	web/src/main/twirl/views/_analytics.scala.html.script1.js	1
-effect	web/src/main/twirl/views/_appBanner.scala.html.script1.js	1
-effect	web/src/main/twirl/views/_appBanner.scala.html.script1.js:storage	2
-effect	web/src/main/twirl/views/_repertoireView.scala.html.script1.js	1
-import-io	web/src/main/twirl/views/_analytics.scala.html.script1.js	1
-import-io	web/src/main/twirl/views/_repertoireView.scala.html.script1.js	1
 import-io	web/src/main/twirl/views/review.scala.html.script2.js	1
 mixed	.github/scripts/convergence_publish.py:Publish.tree	7
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.observeLanguage	4
