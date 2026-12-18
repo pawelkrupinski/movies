@@ -33,14 +33,15 @@ import base64
 import json
 import os
 import pathlib
-import subprocess
 import sys
-import time
+from datetime import datetime, timezone
 from typing import List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_clock import SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 SLUG = "pawelkrupinski/movies-gitops"
 GIT_URL = f"ssh://git@github.com/{SLUG}.git"
@@ -72,19 +73,24 @@ def would(text: str) -> None:
 
 
 class Shell:
-    """The commands and the clock of a rotation, one effect a method."""
+    """The commands of a rotation, one effect a method: over the runner and the environment they run with."""
+
+    def __init__(self, runner: Runner, environ: Mapping[str, str]) -> None:
+        self.runner, self.environ = runner, dict(environ)
 
     def run(self, argv: Sequence[str], stdin: Optional[str]) -> Tuple[int, str]:
-        """(status, stdout) of the command."""
-        done = subprocess.run(list(argv), input=stdin, stdin=None if stdin is not None else subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, text=True)
-        return done.returncode, done.stdout
+        """(status, stdout) of the command: no stdin but `stdin`, its stderr this process's."""
+        done = self.runner.capture(Command(list(argv), self.environ, input=stdin, closed_stdin=stdin is None,
+                                           stderr_through=True))
+        return done.code, done.stdout
 
     def succeeds(self, argv: Sequence[str]) -> bool:
-        return subprocess.run(list(argv), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        return self.runner.capture(Command(list(argv), self.environ)).code == 0
 
-    def utc(self, form: str) -> str:
-        return time.strftime(form, time.gmtime())
+
+def utc(form: str, now: float) -> str:
+    """The run's one reading of the clock, `now` (epoch seconds), in UTC as `form`."""
+    return datetime.fromtimestamp(now, timezone.utc).strftime(form)
 
 
 def manifest_problem(gotk_sync: str, automation: str) -> Optional[str]:
@@ -113,8 +119,8 @@ def second_word(shown: Sequence[str]) -> str:
 
 
 class Rotation:
-    def __init__(self, env: Mapping[str, str], apply: bool, work: str, files: Files, shell: Shell) -> None:
-        self.apply, self.work, self.files, self.shell = apply, work, files, shell
+    def __init__(self, env: Mapping[str, str], apply: bool, work: str, files: Files, shell: Shell, now: float) -> None:
+        self.apply, self.work, self.files, self.shell, self.now = apply, work, files, shell, now
         self.server = env.get("K8S_SERVER_HOST") or "monitoring-1"  # k3s server; kubectl runs there
         self.scanner = env.get("KEYSCAN_HOST") or "k3s-worker-1"  # a cluster node: known_hosts as the cluster sees github.com
         self.known_hosts = ""
@@ -236,7 +242,7 @@ class Rotation:
             say()
             say("Dry run: nothing changed. Run again with --apply.")
             return
-        now = self.shell.utc("%Y-%m-%dT%H:%M:%SZ")
+        now = utc("%Y-%m-%dT%H:%M:%SZ", self.now)
         stamp = f"reconcile.fluxcd.io/requestedAt={now}"
         indented(self.kube(f"kubectl -n flux-system annotate --overwrite gitrepository/movies gitrepository/movies-write {stamp}"))
         try:
@@ -256,13 +262,13 @@ class Rotation:
         self.preflight()
         self.host_keys()
         self.generate()
-        self.register(self.shell.utc("%Y%m%dT%H%M%SZ"))
+        self.register(utc("%Y%m%dT%H%M%SZ", self.now))
         self.secrets()
         self.remove_old_keys()
         self.reconcile()
 
 
-def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files, runner: Runner, now: float) -> int:
     if argv[:1] in (["-h"], ["--help"]):
         print(__doc__)
         return 0
@@ -275,7 +281,7 @@ def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
             return 1
     with files.scratch("flux-rotate-") as work:
         try:
-            Rotation(env, argv == ["--apply"], work, files, Shell()).run()
+            Rotation(env, argv == ["--apply"], work, files, Shell(runner, env), now).run()
         except Stop as e:
             if str(e):
                 print(str(e), file=sys.stderr)
@@ -284,4 +290,4 @@ def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], os.environ, Files.here()))
+    sys.exit(main(sys.argv[1:], os.environ, Files.here(), SubprocessRunner(), SystemClock().wall()))

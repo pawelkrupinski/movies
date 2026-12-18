@@ -26,12 +26,12 @@ from __future__ import annotations
 import json
 import os
 import pathlib
-import subprocess
 import sys
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from processes.tool_python import isolated  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from seams.tool_http import Http  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -55,20 +55,23 @@ class Failed(Exception):
 
 
 class Commands:
-    """The commands of the steps, one effect a method: the real machine's."""
+    """The commands of the steps, one effect a method: over the runner and the environment they run with."""
+
+    def __init__(self, runner: Runner, environ: Mapping[str, str]) -> None:
+        self.runner, self.environ = runner, dict(environ)
 
     def captured(self, argv: List[str], stdin: Optional[str]) -> Tuple[int, str]:
-        """(status, stdout) of a command."""
-        done = subprocess.run(argv, input=stdin, text=True, stdout=subprocess.PIPE)
-        return done.returncode, done.stdout
+        """(status, stdout) of a command, its stderr this process's."""
+        done = self.runner.capture(Command(argv, self.environ, input=stdin, stderr_through=True))
+        return done.code, done.stdout
 
     def passed_through(self, argv: List[str], stdin: Optional[str]) -> int:
         """A command's status, its stdout this process's."""
-        return subprocess.run(argv, input=stdin, text=True).returncode
+        return self.runner.run(Command(argv, self.environ, input=stdin))
 
     def run_with(self, argv: List[str], env: Dict[str, str]) -> int:
         """A command's status, run with exactly `env`."""
-        return subprocess.run(argv, env=env).returncode
+        return self.runner.run(Command(argv, env))
 
 
 def secret_names(listing: str) -> List[str]:
@@ -212,7 +215,7 @@ def main(argv: List[str]) -> int:
         Zones(dict(os.environ), Http.here()).apply()
         return 0
     try:
-        Apply(Commands(), os.environ, os.path.realpath(__file__), sys.executable).apply(dry=argv[:1] == ["--dry-run"])
+        Apply(Commands(SubprocessRunner(), os.environ), os.environ, os.path.realpath(__file__), sys.executable).apply(dry=argv[:1] == ["--dry-run"])
     except Failed as failed:
         return failed.code
     return 0

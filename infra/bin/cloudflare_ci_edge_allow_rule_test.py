@@ -11,6 +11,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
 import cloudflare_ci_edge_allow as edge  # noqa: E402
 from seams.tool_http import Http, Request, Response  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 RULE: Dict[str, Any] = {"ref": edge.REF, "action": "block", "enabled": True, "expression": "e1"}
 
@@ -85,6 +86,24 @@ class ScriptedCommands:
     def run_with(self, argv: List[str], env: Dict[str, str]) -> int:
         self.calls.append((argv[:3], env.get("DRY_RUN")))
         return 0
+
+
+class CommandsTest(unittest.TestCase):
+    def test_each_command_runs_through_the_runner_with_its_stdin_and_environment(self) -> None:
+        runner = RecordingRunner()
+        commands = edge.Commands(runner, {"A": "1"})
+        commands.captured(["openssl", "rand"], None)
+        commands.passed_through(["secrets", "set"], "value\n")
+        commands.run_with(["secrets", "run"], {"B": "2"})
+        self.assertEqual([(["openssl", "rand"], {"A": "1"}, None, True), (["secrets", "set"], {"A": "1"}, "value\n", False),
+                          (["secrets", "run"], {"B": "2"}, None, False)],
+                         [(list(c.argv), dict(c.env), c.input, c.stderr_through) for c in runner.commands])
+
+    def test_a_captured_command_answers_its_status_and_stdout(self) -> None:
+        class Answering(RecordingRunner):
+            def captured(self, command: Command) -> Captured:
+                return Captured(3, "out\n", "")
+        self.assertEqual((3, "out\n"), edge.Commands(Answering(), {}).captured(["x"], None))
 
 
 class ApplyTest(unittest.TestCase):
