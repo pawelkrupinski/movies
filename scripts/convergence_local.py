@@ -37,7 +37,6 @@ import fnmatch
 import itertools
 import os
 import signal
-import socket
 import sys
 from functools import partial
 from types import FrameType
@@ -76,13 +75,14 @@ def warn(text: str) -> None:
 
 class Leg:
     def __init__(self, runner: Runner, env: Mapping[str, str], code: str, suite: str, probe: port_probe.PortProbe,
-                 files: Files, sleep: Callable[[float], None] = machine.sleep) -> None:
+                 files: Files, free_port: Callable[[], str], sleep: Callable[[float], None] = machine.sleep) -> None:
         self.runner = runner
         self.files = files
         self.env: Dict[str, str] = dict(env)
         self.code = code
         self.suite = suite
         self.probe = probe
+        self.free_port = free_port
         self.sleep = sleep
         self.pid = os.getpid()
         self.container = f"{CONTAINER_PREFIX}-{self.pid}"
@@ -142,7 +142,7 @@ class Leg:
                 "KINOWO_CONVERGENCE_HERMETIC": "true"}
 
     def mongo_uri(self) -> str:
-        fallback = self.env.get("CONVERGENCE_LOCAL_MONGO_PORT") or free_port()
+        fallback = self.env.get("CONVERGENCE_LOCAL_MONGO_PORT") or self.free_port()
         if self.env.get("MONGODB_URI"):
             say("==> MongoDB from MONGODB_URI")
             return self.env["MONGODB_URI"]
@@ -231,13 +231,6 @@ def copy_enrichment(files: Files, pair: str, code: str) -> None:
     files.copy_tree(f"{pair}/enrichment-{code}", tree)
 
 
-def free_port() -> str:
-    """A port nothing listens on (the kernel's pick), for this run's own container."""
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return str(probe.getsockname()[1])
-
-
 def run_leg(leg: Leg) -> NoReturn:
     leg.lay_pair()
     leg.keys()
@@ -267,7 +260,8 @@ def execute(argv: List[str], env: Mapping[str, str]) -> NoReturn:
         sys.exit(exec_failure_code(e))
 
 
-def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, probe: port_probe.PortProbe) -> int:
+def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, probe: port_probe.PortProbe,
+        free_port: Callable[[], str]) -> int:
     invocation = parse_invocation(argv)
     refusal = refusal_of(invocation)
     if refusal is not None:
@@ -276,7 +270,7 @@ def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, probe: port
     warn("convergence-local: running a local leg (tens of minutes). If you only need take changes, stop and use:")
     sys.stderr.write(FASTER_TOOLS)
     os.chdir(ROOT)
-    return drive(Leg(runner, env, invocation.code, invocation.suite, probe, Files.here()))
+    return drive(Leg(runner, env, invocation.code, invocation.suite, probe, Files.here(), free_port))
 
 
 def drive(leg: Leg) -> int:
@@ -297,7 +291,8 @@ def end_by_signal(signum: int, _frame: Optional[FrameType]) -> NoReturn:
 def main() -> int:
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):  # before the runner, which passes a signal on to this
         signal.signal(sig, end_by_signal)
-    return run(sys.argv[1:], machine.environment(), SubprocessRunner(), port_probe.SocketProbe())
+    return run(sys.argv[1:], machine.environment(), SubprocessRunner(), port_probe.SocketProbe(),
+               port_probe.free_port)
 
 
 if __name__ == "__main__":

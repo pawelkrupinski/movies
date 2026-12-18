@@ -104,7 +104,6 @@ effect	scripts/ci/population_walk_diff.py	1
 effect	scripts/ci/shell_py_progress.py	1
 effect	scripts/claude-hooks/root-checkout-guard:files	1
 effect	scripts/convergence_local.py	1
-effect	scripts/convergence_local.py:network	1
 effect	scripts/design-rules/design_check.py:files	3
 effect	scripts/design-rules/exemptions.py:files	2
 effect	scripts/design-rules/extractors.py:files	4
