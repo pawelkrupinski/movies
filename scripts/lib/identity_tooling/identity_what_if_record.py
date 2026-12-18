@@ -10,7 +10,7 @@ to carry a stamp (only a whole, nothing-moved verdict of every country does, pub
 scripts/identity_stamp_carry.py, THE PUBLISHED VERDICT).
 
   verdicts_file(cache, head, base)                      <cache>/what-if-verdicts/<head>-<base>.tsv
-  record_verdict(files, cache, head, base, cc, verdict, takes_diff, moved, mode, asset)   one line appended
+  record_verdict(files, cache, head, base, cc, verdict, takes_diff, moved, mode, asset, now=)   one line appended
   verdicts(files, cache, head, base) -> `pl done, de done` (each country's newest, in the order first finished), or None
   TakesDownloads(ctx).download(run, cc, diag)           an "Identity model convergence" run's
         convergence-diagnostics-<cc>-convergence artifact's <cc>-takes, as <diag>/<cc>-takes (identity-slice

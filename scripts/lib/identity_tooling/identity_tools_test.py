@@ -102,9 +102,9 @@ class IdentityToolsTest(unittest.TestCase):
     def test_the_verdict_record_keeps_each_countrys_newest_in_the_order_first_finished(self) -> None:
         files, cache = Files.here(), os.path.join(self.work, "cache")
         self.assertIsNone(identity_what_if_record.verdicts(files, cache, "h", "b"))
-        identity_what_if_record.record_verdict(files, cache, "h", "b", "pl", "done", "/x/pl.tsv")
-        identity_what_if_record.record_verdict(files, cache, "h", "b", "de", "verify-failed", "/x/de.tsv", "3", "whole", "asset")
-        identity_what_if_record.record_verdict(files, cache, "h", "b", "pl", "verify-failed", "/x/pl.tsv")
+        identity_what_if_record.record_verdict(files, cache, "h", "b", "pl", "done", "/x/pl.tsv", now=0.0)
+        identity_what_if_record.record_verdict(files, cache, "h", "b", "de", "verify-failed", "/x/de.tsv", "3", "whole", "asset", now=0.0)
+        identity_what_if_record.record_verdict(files, cache, "h", "b", "pl", "verify-failed", "/x/pl.tsv", now=0.0)
         self.assertEqual(identity_what_if_record.verdicts(files, cache, "h", "b"), "pl verify-failed, de verify-failed")
         lines = self.read(identity_what_if_record.verdicts_file(cache, "h", "b")).splitlines()
         self.assertEqual([line.split("\t")[0] for line in lines], ["pl", "de", "pl"])
