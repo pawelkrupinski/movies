@@ -282,153 +282,186 @@
 <script src="@routes.Assets.versioned("js/shared/local-store.js")"></script>
 <script src="@routes.Assets.versioned("js/filmRef.js")"></script>
 <script>
-  (function () {
+  function isAnswered(card) { return !!card.getAttribute('data-answered'); }
+  function applyFilter(page, card) { card.hidden = !(page.filter === 'all' || (page.filter === 'open') === !isAnswered(card)); }
+  function refresh(page) {
+    var total = Number(page.bar.getAttribute('data-total'));
+    var done = Number(page.bar.getAttribute('data-answered'));
+    page.cards.forEach(function (c) { done += (isAnswered(c) ? 1 : 0) - (c.getAttribute('data-was-answered') === 'true' ? 1 : 0); });
+    document.getElementById('count').textContent = total ? done + ' / ' + total + ' answered' : 'nothing to review';
+    document.getElementById('meterFill').style.width = total ? (100 * done / total).toFixed(1) + '%' : '0';
+    var empty = document.getElementById('empty');
+    empty.textContent = page.cards.length ? 'Nothing here. Switch the filter to see the rest.' : 'Nothing to review here.';
+    empty.hidden = page.cards.some(function (c) { return !c.hidden; });
+  }
+  function setFilter(page, f) {
+    page.filter = f;
+    Array.prototype.forEach.call(document.querySelectorAll('.filters button'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-filter') === f));
+    });
+    page.cards.forEach(function (card) { applyFilter(page, card); });
+    refresh(page);
+  }
+
+  function jsonOrThrow(r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); }
+  function post(url, body) {
+    return sendRequest(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(jsonOrThrow);
+  }
+  // The card's buttons as the answer just given leaves them: the chosen one on, the rest off.
+  function mark(card, button, j) {
+    Array.prototype.forEach.call(card.querySelectorAll('.btn.on'), function (b) { b.classList.remove('on'); });
+    Array.prototype.forEach.call(card.querySelectorAll('.cand.picked'), function (c) { c.classList.remove('picked'); });
+    var own = card.querySelector('.picked-own');
+    own.hidden = true;
+    card.querySelector('button[data-verdict=undo]').hidden = !button;
+    if (!button) return;
+    if (button.getAttribute('data-other')) {
+      var link = own.querySelector('a');
+      link.textContent = j.ref || '';
+      link.setAttribute('href', j.url || '#');
+      own.hidden = false;
+      return;
+    }
+    button.classList.add('on');
+    var cand = button.closest('.cands .cand');
+    if (cand) cand.classList.add('picked');
+  }
+  // What an answer the server took leaves on the card, the status line and the export summary.
+  function showAnswer(page, card, button, j) {
+    var status = card.querySelector('.status');
+    var undone = j.verdict === 'undo';
+    card.setAttribute('data-answered', undone ? '' : j.verdict);
+    card.classList.toggle('done', !undone);
+    mark(card, undone ? null : button, j);
+    status.textContent = (undone ? 'undone' : 'saved: ' + button.textContent) + (j.warnings.length ? ' — ⚠ ' + j.warnings.join('; ') : '');
+    // Each answer is written into identity-judgements.tsv as it is given: what that did, or why it could not.
+    var out = document.getElementById('export-summary');
+    if (j.exportError) { status.classList.add('is-error'); status.textContent += ' — ' + j.exportError; out.textContent = j.exportError; }
+    else out.textContent = j.path + '\n' + j.exported;
+    refresh(page);
+    // A warning stays on screen until the reviewer has read it; otherwise the filter takes the card.
+    if (!j.warnings.length) setTimeout(function () { applyFilter(page, card); refresh(page); }, 600);
+  }
+  // The answer a button gives for its card: the verdict, with the candidate it names or the reference typed in.
+  function answerBody(card, button) {
+    var body = { card: JSON.parse(card.getAttribute('data-card')), verdict: button.getAttribute('data-verdict') };
+    if (button.getAttribute('data-ref')) body.ref = button.getAttribute('data-ref');
+    if (button.getAttribute('data-other')) body.ref = card.querySelector('input.other').value;
+    return body;
+  }
+  function answer(page, button) {
+    var card = button.closest('.card');
+    var status = card.querySelector('.status');
+    status.classList.remove('is-error');
+    post('/debug/review/answer', answerBody(card, button)).then(function (j) { showAnswer(page, card, button, j); })
+      .catch(function (err) { status.classList.add('is-error'); status.textContent = String(err.message || err); });
+  }
+
+  // Where choosing filter `wanted` goes: the page that holds the cards it needs, or '' when this page already has them.
+  function filterDestination(bar, wanted) {
+    // The answered cards aren't on this page: load the page that lists them.
+    if (wanted !== 'open' && Number(bar.getAttribute('data-hidden')) > 0) return bar.getAttribute('data-answered-link');
+    // This page's first cards can all be answered ones, the unanswered past its limit: load the page that leaves
+    // the answered out, never hide them into an empty page.
+    if (wanted === 'open' && bar.getAttribute('data-show-answered') === 'true') return bar.getAttribute('data-open-link');
+    return '';
+  }
+  function chooseFilter(page, wanted) {
+    storeFlag('review.filter', wanted);   // storage blocked: not remembered
+    var destination = filterDestination(page.bar, wanted);
+    if (destination) location.href = destination;
+    else setFilter(page, wanted);
+  }
+  function onFilterClick(page, e) {
+    var f = e.target.closest('.filters button');
+    if (f) chooseFilter(page, f.getAttribute('data-filter'));
+  }
+  function onVerdictClick(page, e) {
+    var b = e.target.closest('.card button[data-verdict]');
+    if (b) answer(page, b);
+  }
+  function onSubmit(page, e) {
+    var form = e.target.closest('form.own');
+    if (!form) return;
+    e.preventDefault();
+    answer(page, form.querySelector('button[data-other]'));
+  }
+  function onInput(e) {
+    var form = e.target.closest('form.own');
+    if (!form) return;
+    var ref = FilmRef.parseRef(e.target.value);
+    form.querySelector('.hint').textContent = !e.target.value.trim() ? '' : ref ? 'Reads as ' + ref : 'Not a link or id I recognise.';
+  }
+  // The traces box of the "Why" just opened that has not been read yet, else null.
+  function unreadTraces(why) {
+    if (!why.matches || !why.matches('details.why') || !why.open) return null;
+    var box = why.querySelector('.traces');
+    return box && !box.getAttribute('data-loaded') ? box : null;
+  }
+  function tracesHtml(r) { return r.ok ? r.text() : r.text().then(function (t) { throw new Error(t || r.status); }); }
+  function errorText(err) { return err.message || err; }
+  function loadTraces(box) {
+    box.setAttribute('data-loaded', '1');
+    box.textContent = 'loading the listings\u2019 traces\u2026';
+    sendRequest(box.getAttribute('data-src'))
+      .then(tracesHtml)
+      .then(function (html) { box.innerHTML = html; })
+      .catch(function (err) { box.textContent = 'could not load the traces: ' + errorText(err); });
+  }
+  // A card's full reasoning is read only when its "Why" is opened: the list stays one read of the decisions.
+  function onToggleWhy(e) {
+    var box = unreadTraces(e.target);
+    if (box) loadTraces(box);
+  }
+  // A card's cinemas are listed when their fold is opened, from the card's own listings: a film at hundreds of
+  // venues otherwise sent each of them twice, most of the page.
+  function onToggleListings(e) {
+    var fold = e.target;
+    if (!fold.matches || !fold.matches('details[data-listings]') || !fold.open) return;
+    var list = fold.querySelector('ul');
+    if (list.childElementCount) return;
+    JSON.parse(fold.closest('.card').getAttribute('data-card')).listings.forEach(function (l) {
+      l.venues.forEach(function (venue) {
+        var item = document.createElement('li');
+        if (l.page && /^https?:\/\//.test(l.page)) {
+          var link = document.createElement('a');
+          link.href = l.page;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          link.textContent = venue;
+          item.appendChild(link);
+        } else item.textContent = venue;
+        list.appendChild(item);
+      });
+    });
+  }
+
+  // `page`: the one object the page's state lives in, made by `init` — the filter bar, the cards and the filter in force.
+  function init() {
     var bar = document.querySelector('.bar');
-    var cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
-    var filter = 'open';
-    filter = readStoredFlag('review.filter') || 'open';   // storage blocked: the default filter
+    var showAnswered = bar.getAttribute('data-show-answered') === 'true';
+    var filter = readStoredFlag('review.filter') || 'open';   // storage blocked: the default filter
     // "show answered" asks for the answered cards: don't hide them again behind "To review".
-    if (bar.getAttribute('data-show-answered') === 'true' && filter === 'open') filter = 'all';
+    if (showAnswered && filter === 'open') filter = 'all';
     // A filter remembered from another review page that wants answered cards this page left out loads the page that
     // lists them, as clicking it would — never an empty page.
-    if (filter !== 'open' && bar.getAttribute('data-show-answered') !== 'true' && Number(bar.getAttribute('data-hidden')) > 0) {
+    if (filter !== 'open' && !showAnswered && Number(bar.getAttribute('data-hidden')) > 0) {
       location.replace(bar.getAttribute('data-answered-link'));
       return;
     }
+    var page = { bar: bar, cards: Array.prototype.slice.call(document.querySelectorAll('.card')), filter: filter };
 
-    function isAnswered(card) { return !!card.getAttribute('data-answered'); }
-    function applyFilter(card) { card.hidden = !(filter === 'all' || (filter === 'open') === !isAnswered(card)); }
-    function refresh() {
-      var total = Number(bar.getAttribute('data-total'));
-      var done = Number(bar.getAttribute('data-answered'));
-      cards.forEach(function (c) { done += (isAnswered(c) ? 1 : 0) - (c.getAttribute('data-was-answered') === 'true' ? 1 : 0); });
-      document.getElementById('count').textContent = total ? done + ' / ' + total + ' answered' : 'nothing to review';
-      document.getElementById('meterFill').style.width = total ? (100 * done / total).toFixed(1) + '%' : '0';
-      var empty = document.getElementById('empty');
-      empty.textContent = cards.length ? 'Nothing here. Switch the filter to see the rest.' : 'Nothing to review here.';
-      empty.hidden = cards.some(function (c) { return !c.hidden; });
-    }
-    function setFilter(f) {
-      filter = f;
-      Array.prototype.forEach.call(document.querySelectorAll('.filters button'), function (b) {
-        b.setAttribute('aria-pressed', String(b.getAttribute('data-filter') === f));
-      });
-      cards.forEach(applyFilter);
-      refresh();
-    }
+    document.addEventListener('click', function (e) { onFilterClick(page, e); });
+    document.addEventListener('click', function (e) { onVerdictClick(page, e); });
+    document.addEventListener('submit', function (e) { onSubmit(page, e); });
+    document.addEventListener('input', onInput);
+    document.addEventListener('toggle', onToggleWhy, true);
+    document.addEventListener('toggle', onToggleListings, true);
 
-    function post(url, body) {
-      return sendRequest(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); });
-    }
-    // The card's buttons as the answer just given leaves them: the chosen one on, the rest off.
-    function mark(card, button, j) {
-      Array.prototype.forEach.call(card.querySelectorAll('.btn.on'), function (b) { b.classList.remove('on'); });
-      Array.prototype.forEach.call(card.querySelectorAll('.cand.picked'), function (c) { c.classList.remove('picked'); });
-      var own = card.querySelector('.picked-own');
-      own.hidden = true;
-      card.querySelector('button[data-verdict=undo]').hidden = !button;
-      if (!button) return;
-      if (button.getAttribute('data-other')) {
-        var link = own.querySelector('a');
-        link.textContent = j.ref || '';
-        link.setAttribute('href', j.url || '#');
-        own.hidden = false;
-        return;
-      }
-      button.classList.add('on');
-      var cand = button.closest('.cands .cand');
-      if (cand) cand.classList.add('picked');
-    }
-    function answer(button) {
-      var card = button.closest('.card');
-      var status = card.querySelector('.status');
-      var body = { card: JSON.parse(card.getAttribute('data-card')), verdict: button.getAttribute('data-verdict') };
-      if (button.getAttribute('data-ref')) body.ref = button.getAttribute('data-ref');
-      if (button.getAttribute('data-other')) body.ref = card.querySelector('input.other').value;
-      status.classList.remove('is-error');
-      post('/debug/review/answer', body).then(function (j) {
-        var undone = j.verdict === 'undo';
-        card.setAttribute('data-answered', undone ? '' : j.verdict);
-        card.classList.toggle('done', !undone);
-        mark(card, undone ? null : button, j);
-        status.textContent = (undone ? 'undone' : 'saved: ' + button.textContent) + (j.warnings.length ? ' — ⚠ ' + j.warnings.join('; ') : '');
-        // Each answer is written into identity-judgements.tsv as it is given: what that did, or why it could not.
-        var out = document.getElementById('export-summary');
-        if (j.exportError) { status.classList.add('is-error'); status.textContent += ' — ' + j.exportError; out.textContent = j.exportError; }
-        else out.textContent = j.path + '\n' + j.exported;
-        refresh();
-        // A warning stays on screen until the reviewer has read it; otherwise the filter takes the card.
-        if (!j.warnings.length) setTimeout(function () { applyFilter(card); refresh(); }, 600);
-      }).catch(function (err) { status.classList.add('is-error'); status.textContent = String(err.message || err); });
-    }
-
-    document.addEventListener('click', function (e) {
-      var f = e.target.closest('.filters button');
-      if (f) {
-        var wanted = f.getAttribute('data-filter');
-        storeFlag('review.filter', wanted);   // storage blocked: not remembered
-        // The answered cards aren't on this page: load the page that lists them.
-        if (wanted !== 'open' && Number(bar.getAttribute('data-hidden')) > 0) { location.href = bar.getAttribute('data-answered-link'); return; }
-        // This page's first cards can all be answered ones, the unanswered past its limit: load the page that leaves
-        // the answered out, never hide them into an empty page.
-        if (wanted === 'open' && bar.getAttribute('data-show-answered') === 'true') { location.href = bar.getAttribute('data-open-link'); return; }
-        setFilter(wanted);
-        return;
-      }
-      var b = e.target.closest('.card button[data-verdict]');
-      if (b) answer(b);
-    });
-    document.addEventListener('submit', function (e) {
-      var form = e.target.closest('form.own');
-      if (!form) return;
-      e.preventDefault();
-      answer(form.querySelector('button[data-other]'));
-    });
-    document.addEventListener('input', function (e) {
-      var form = e.target.closest('form.own');
-      if (!form) return;
-      var ref = FilmRef.parseRef(e.target.value);
-      form.querySelector('.hint').textContent = !e.target.value.trim() ? '' : ref ? 'Reads as ' + ref : 'Not a link or id I recognise.';
-    });
-    // A card's full reasoning is read only when its "Why" is opened: the list stays one read of the decisions.
-    document.addEventListener('toggle', function (e) {
-      var why = e.target;
-      if (!why.matches || !why.matches('details.why') || !why.open) return;
-      var box = why.querySelector('.traces');
-      if (!box || box.getAttribute('data-loaded')) return;
-      box.setAttribute('data-loaded', '1');
-      box.textContent = 'loading the listings\u2019 traces\u2026';
-      sendRequest(box.getAttribute('data-src'))
-        .then(function (r) { return r.ok ? r.text() : r.text().then(function (t) { throw new Error(t || r.status); }); })
-        .then(function (html) { box.innerHTML = html; })
-        .catch(function (err) { box.textContent = 'could not load the traces: ' + (err.message || err); });
-    }, true);
-    // A card's cinemas are listed when their fold is opened, from the card's own listings: a film at hundreds of
-    // venues otherwise sent each of them twice, most of the page.
-    document.addEventListener('toggle', function (e) {
-      var fold = e.target;
-      if (!fold.matches || !fold.matches('details[data-listings]') || !fold.open) return;
-      var list = fold.querySelector('ul');
-      if (list.childElementCount) return;
-      JSON.parse(fold.closest('.card').getAttribute('data-card')).listings.forEach(function (l) {
-        l.venues.forEach(function (venue) {
-          var item = document.createElement('li');
-          if (l.page && /^https?:\/\//.test(l.page)) {
-            var link = document.createElement('a');
-            link.href = l.page;
-            link.target = '_blank';
-            link.rel = 'noopener';
-            link.textContent = venue;
-            item.appendChild(link);
-          } else item.textContent = venue;
-          list.appendChild(item);
-        });
-      });
-    }, true);
-
-    setFilter(filter);
-  })();
+    setFilter(page, filter);
+  }
+  init();
 </script>
 </body>
 </html>

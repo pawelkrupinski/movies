@@ -180,7 +180,6 @@ effect	scripts/scalafix_tree_fixture.py:files	2
 effect	scripts/stall_watch.py	2
 effect	scripts/tool_catalogue.py	1
 effect	scripts/touched_tree_fixture.py	1
-import-io	web/src/main/twirl/views/review.scala.html.script2.js	1
 mixed	.github/scripts/convergence_publish.py:Publish.tree	7
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.observeLanguage	4
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.push	4
@@ -799,9 +798,6 @@ mixed	web/src/main/twirl/views/admin/identityStaging.scala.html.script1.js:secti
 mixed	web/src/main/twirl/views/debug.scala.html.script1.js:applyUpsert	9
 mixed	web/src/main/twirl/views/debug.scala.html.script1.js:loadDetails	7
 mixed	web/src/main/twirl/views/debugReadModel.scala.html.script1.js:showDetails	5
-mixed	web/src/main/twirl/views/review.scala.html.script2.js:(anonymous)	31
-mixed	web/src/main/twirl/views/review.scala.html.script2.js:answer	10
-mixed	web/src/main/twirl/views/review.scala.html.script2.js:post	3
 mixed	web/src/main/twirl/views/tasks.scala.html.script1.js:render	15
 fanout	android/app/src/main/java/pl/kinowo/ui/KinowoViewModel.kt	15
 fanout	ios/Kinowo/ContentView.swift	14
