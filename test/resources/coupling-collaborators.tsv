@@ -1029,7 +1029,6 @@ services.auth.FacebookDebugToken	data
 services.auth.FacebookOauthProvider	collaborator
 services.auth.FacebookSignedRequest	data
 services.auth.FacebookTokenValidator	collaborator
-services.auth.FacebookUsageReporting	collaborator
 services.auth.FacebookUserId$package	data
 services.auth.GoogleOauthProvider	collaborator
 services.auth.GoogleTokenValidator	collaborator
@@ -1744,6 +1743,7 @@ services.facebook.FacebookReply	collaborator
 services.facebook.FacebookScrape	data
 services.facebook.FacebookSlots	collaborator
 services.facebook.FacebookUsageBrake	collaborator
+services.facebook.FacebookUsageReporting	collaborator
 services.facebook.GraphErrorWire	data
 services.facebook.HttpFacebookGraph	collaborator
 services.facebook.MongoFacebookFetches	collaborator

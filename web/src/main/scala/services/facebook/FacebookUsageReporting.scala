@@ -1,9 +1,8 @@
-package services.auth
+package services.facebook
 
 import scala.util.{Failure, Success, Try}
 
 import play.api.Logging
-import services.facebook.{AppUsage, FacebookUsageBrake}
 import tools.{ForwardingHttpFetch, HttpFetch, HttpReply, HttpStatusException}
 
 /**
@@ -47,7 +46,7 @@ class FacebookUsageReporting(underlying: HttpFetch, brake: FacebookUsageBrake) e
 
 object FacebookUsageReporting {
   /** One line of the log, at WARN or INFO. */
-  private[auth] enum Notice(val text: String) {
+  private[facebook] enum Notice(val text: String) {
     case Info(line: String) extends Notice(line)
     case Warning(line: String) extends Notice(line)
 
@@ -58,7 +57,7 @@ object FacebookUsageReporting {
   }
 
   /** What a reading's report to the brake says, if anything. */
-  private[auth] def holdReport(usage: AppUsage, observed: Try[Option[java.time.Instant]]): Option[Notice] = observed match {
+  private[facebook] def holdReport(usage: AppUsage, observed: Try[Option[java.time.Instant]]): Option[Notice] = observed match {
     case Success(Some(until)) =>
       Some(Notice.Info(s"Facebook sign-in: Facebook says ${usage.percent}% of the app's hourly allowance is spent — the fleet's re-scrapes wait until $until"))
     case Success(None) => None

@@ -1,9 +1,8 @@
-package services.auth
+package services.facebook
 
 import clients.tools.{FailingHttpFetch, FixedReplyHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.facebook.{AppUsage, FacebookSlots, FacebookUsageBrake}
 import tools.{HttpFetch, HttpReply, HttpStatusException}
 
 import java.time.{Clock, Instant, ZoneOffset}

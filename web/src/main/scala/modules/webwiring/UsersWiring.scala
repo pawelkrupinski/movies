@@ -2,8 +2,8 @@ package modules.webwiring
 
 import controllers.{AccountController, FacebookDataDeletionController, UserStateController}
 import services.UptimeSampling
-import services.auth.{AuthExchangeCodeStore, AuthExchangeCodes, FacebookUsageReporting, InMemoryAuthExchangeCodeStore, MongoAuthExchangeCodeStore}
-import services.facebook.{FacebookUsageBrake, MongoFacebookSlots}
+import services.auth.{AuthExchangeCodeStore, AuthExchangeCodes, InMemoryAuthExchangeCodeStore, MongoAuthExchangeCodeStore}
+import services.facebook.{FacebookUsageBrake, FacebookUsageReporting, MongoFacebookSlots}
 import services.users.{AccountDeletion, MongoUserRepository, MongoUserStateRepository, UserRepository, UserStateRepository}
 import tools.{HttpFetch, HttpTelemetry, RealHttpFetch, TlsTrust}
 

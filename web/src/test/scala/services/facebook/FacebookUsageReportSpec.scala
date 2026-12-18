@@ -1,10 +1,9 @@
-package services.auth
+package services.facebook
 
 import scala.util.{Failure, Success}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.facebook.AppUsage
 
 class FacebookUsageReportSpec extends AnyFlatSpec with Matchers {
   "the Facebook usage report" should "say nothing for no hold, info for a hold, a warning for a failed write" in {
