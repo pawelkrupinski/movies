@@ -66,19 +66,23 @@ class RemoteCommandTest(unittest.TestCase):
 
 
 class ShippingRunner(RecordingRunner):
-    """git answers a tar stream, the host's unpack a directory name; `failing` lists argv[0] words that exit 1."""
+    """git answers a tar stream, the host's unpack a directory name; `failing` lists program or subcommand names that exit 1."""
 
     def __init__(self, failing: List[str]) -> None:
         super().__init__()
         self.failing = failing
 
     def captured(self, command: Command) -> Captured:
-        code = 1 if command.argv[0] in self.failing else 0
-        return Captured(code, "/tmp/backtest-replay.AbC\n" if command.argv[0] == "ssh" else "tar-bytes\xff", "",
+        code = 1 if self.fails(command) else 0
+        return Captured(code, "/srv/backtest-replay.AbC\n" if command.argv[0] == "ssh" else "tar-bytes\xff", "",
                         None if command.argv[0] == "ssh" else b"tar-bytes\xff")
 
     def ran(self, command: Command) -> int:
-        return 1 if command.argv[0] in self.failing else 0
+        return 1 if self.fails(command) else 0
+
+    def fails(self, command: Command) -> bool:
+        """Whether the program or its subcommand (argv[1]) is one of `failing`."""
+        return command.argv[0] in self.failing or command.argv[1] in self.failing
 
 
 class ReplayShipsTheArchiveTest(unittest.TestCase):
@@ -92,16 +96,16 @@ class ReplayShipsTheArchiveTest(unittest.TestCase):
         runner = ShippingRunner([])
         self.assertEqual("PASS", self.replay(runner, []))
         by_argv: Dict[str, Command] = {" ".join(c.argv[:3]): c for c in runner.commands}
-        self.assertEqual(["git", "archive", "a" * 40, "infra", "scripts"], list(runner.commands[0].argv))
+        self.assertEqual(["archive", "a" * 40, "infra", "scripts"], list(runner.commands[0].argv[1:]))
         self.assertEqual(b"tar-bytes\xff", runner.commands[1].input)
         self.assertEqual(replay.UNPACK, runner.commands[1].argv[2])
-        self.assertEqual("ssh host rm -rf /tmp/backtest-replay.AbC", " ".join(runner.commands[-1].argv))
-        self.assertIn("ssh host cat > /tmp/backtest-replay.AbC/red-run.log", by_argv)
+        self.assertEqual("ssh host rm -rf /srv/backtest-replay.AbC", " ".join(runner.commands[-1].argv))
+        self.assertIn("ssh host cat > /srv/backtest-replay.AbC/red-run.log", by_argv)
 
     def test_a_failed_archive_is_an_error_and_nothing_reaches_the_host(self) -> None:
-        runner = ShippingRunner(["git"])
+        runner = ShippingRunner(["archive"])
         self.assertEqual("ERROR", self.replay(runner, []))
-        self.assertEqual(["git"], [c.argv[0] for c in runner.commands])
+        self.assertEqual(["archive"], [c.argv[1] for c in runner.commands])
 
     def test_a_failed_unpack_is_an_error(self) -> None:
         self.assertEqual("ERROR", self.replay(ShippingRunner(["ssh"]), []))
