@@ -2,11 +2,9 @@ package pl.kinowo.ui
 
 import pl.kinowo.runCatchingCancellable
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,10 +28,7 @@ import java.time.Clock
 import pl.kinowo.auth.AuthRepository
 import pl.kinowo.data.PosterCachePurge
 import pl.kinowo.auth.StateSync
-import pl.kinowo.auth.StateSyncService
 import pl.kinowo.auth.UserProfile
-import pl.kinowo.auth.HiddenFilmsClient
-import pl.kinowo.auth.LanguageClient
 import pl.kinowo.data.CatalogRepository
 import pl.kinowo.data.ClientSupportGate
 import pl.kinowo.data.DetailsRepository
@@ -73,7 +68,7 @@ class KinowoViewModel(
     private val prefs: UserPreferences,
     private val authRepository: AuthRepository,
     /** Mirrors prefs to the server while signed in; `init` makes it observe the
-     *  auth state. Built by [Factory] over the same [scope]. */
+     *  auth state. Built by [KinowoViewModelFactory] over the same [scope]. */
     private val sync: StateSync,
     private val catalogApi: CinemaCatalogApi,
     private val catalogRepository: CatalogRepository,
@@ -83,7 +78,7 @@ class KinowoViewModel(
     /** The one clock: each entry point below reads it once and hands the instant down. */
     internal val clock: Clock,
     /** Becomes [viewModelScope] — cancelled when the ViewModel is cleared. Passed
-     *  in so [Factory] can hand the same scope to [sync]. */
+     *  in so [KinowoViewModelFactory] can hand the same scope to [sync]. */
     scope: CoroutineScope,
 ) : ViewModel(scope) {
 
@@ -465,31 +460,5 @@ class KinowoViewModel(
         // server-side row no longer exists, skip the union, and read back an
         // empty hiddenFilms set as if it were authoritative.
         prefs.clearHiddenFilmsSyncState()
-    }
-
-    class Factory(
-        private val repository: RepertoireRepository,
-        private val detailsRepository: DetailsRepository,
-        private val prefs: UserPreferences,
-        internal val authRepository: AuthRepository,
-        internal val hiddenFilmsClient: HiddenFilmsClient,
-        internal val languageClient: LanguageClient,
-        private val catalogApi: CinemaCatalogApi,
-        private val catalogRepository: CatalogRepository,
-        private val location: GrantedLocationSource,
-        private val clientSupportGate: ClientSupportGate,
-        private val clock: Clock,
-    ) : ViewModelProvider.Factory {
-        @Suppress("UNCHECKED_CAST")
-        override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            // What the default `viewModelScope` would be; built here so the sync
-            // service shares it and is cancelled with the ViewModel.
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-            val sync = StateSyncService(prefs, authRepository.user, hiddenFilmsClient, languageClient, scope)
-            return KinowoViewModel(
-                repository, detailsRepository, prefs, authRepository, sync,
-                catalogApi, catalogRepository, location, clientSupportGate, clock, scope,
-            ) as T
-        }
     }
 }

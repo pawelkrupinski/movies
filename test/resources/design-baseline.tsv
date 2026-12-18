@@ -816,8 +816,7 @@ mixed	web/src/main/twirl/views/review.scala.html.script2.js:(anonymous)	31
 mixed	web/src/main/twirl/views/review.scala.html.script2.js:answer	10
 mixed	web/src/main/twirl/views/review.scala.html.script2.js:post	3
 mixed	web/src/main/twirl/views/tasks.scala.html.script1.js:render	15
-fanout	android/app/src/main/java/pl/kinowo/MainActivity.kt	15
-fanout	android/app/src/main/java/pl/kinowo/ui/KinowoViewModel.kt	18
+fanout	android/app/src/main/java/pl/kinowo/ui/KinowoViewModel.kt	15
 fanout	ios/Kinowo/ContentView.swift	14
 fanout	ios/Kinowo/KinowoApp.swift	15
 fanout	scripts/design-rules/design_check.py	10
