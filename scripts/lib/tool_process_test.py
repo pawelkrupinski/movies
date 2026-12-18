@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -86,6 +87,30 @@ class SubprocessRunnerTest(unittest.TestCase):
     def test_capture_returns_the_status_and_both_streams(self) -> None:
         done = self.runner.capture(tool_process.Command([*SH, "echo out; echo err >&2; exit 4"], dict(os.environ)))
         self.assertEqual((4, "out\n", "err\n"), (done.code, done.stdout, done.stderr))
+
+    def test_capture_keeps_stdout_as_bytes_the_text_decoded_lossily(self) -> None:
+        done = self.runner.capture(tool_process.Command([*SH, "printf 'a\\377b'"], dict(os.environ)))
+        self.assertEqual((b"a\xffb", "a\ufffdb"), (done.stdout_bytes, done.stdout))
+
+    def test_a_detached_command_is_not_waited_for_and_keeps_writing_its_log(self) -> None:
+        marker = os.path.join(self.dir.name, "released")
+        started = self.runner.run(tool_process.Command(
+            [*SH, f'while [ ! -e {marker} ]; do sleep 0.05; done; echo late'], dict(os.environ), log=self.log,
+            append=True, closed_stdin=True, detached=True))
+        self.assertEqual((0, ""), (started, self.logged()))  # back before the command had a chance to finish
+        with open(marker, "w"):
+            pass
+        deadline = time.monotonic() + 20
+        while "late" not in self.logged() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertEqual("late\n", self.logged())
+
+    def test_a_detached_command_not_found_is_127(self) -> None:
+        self.assertEqual(127, self.runner.run(tool_process.Command(["no-such-program-here"], dict(os.environ),
+                                                                   log=self.log, detached=True)))
+
+    def test_a_fakes_text_answers_as_its_encoding(self) -> None:
+        self.assertEqual(b"x\xc3\xa9", tool_process.Captured(0, "x\u00e9", "").stdout_bytes)
 
     def test_a_command_past_its_bound_is_ended_with_its_group_124(self) -> None:
         pids = os.path.join(self.dir.name, "pids")

@@ -31,7 +31,7 @@ import signal
 import subprocess
 import time
 from dataclasses import dataclass
-from typing import IO, Any, Callable, Dict, List, MutableMapping, NoReturn, Optional, Sequence, Set, Tuple, Union
+from typing import IO, Any, Callable, Dict, List, Mapping, MutableMapping, NoReturn, Optional, Sequence, Set, Tuple, Union
 
 Sink = Union[int, IO[str], IO[bytes], None]
 QUIET: Sink = subprocess.DEVNULL  # a Sink dropping what is written to it
@@ -365,11 +365,20 @@ def lsof_cwd(pid: int) -> str:
     return next((line[1:] for line in found.splitlines() if line.startswith("n")), "")
 
 
-def replace(argv: Sequence[str], cwd: Optional[str] = None) -> NoReturn:
-    """This process replaced by `argv` (found on the PATH), run from `cwd` when given."""
+def enter(directory: str) -> None:
+    """This process's working directory made `directory`: a tool's main() does it once, so every relative path and every
+    command it starts reads from the repository root (the shell tools' `cd "$ROOT"`)."""
+    os.chdir(directory)
+
+
+def replace(argv: Sequence[str], cwd: Optional[str] = None, env: Optional[Mapping[str, str]] = None) -> NoReturn:
+    """This process replaced by `argv` (found on the PATH), run from `cwd` when given, with exactly `env` as its
+    environment when given (this process's own otherwise). An OSError is the program that could not be run."""
     if cwd is not None:
-        os.chdir(cwd)
-    os.execvp(argv[0], list(argv))
+        enter(cwd)
+    if env is None:
+        os.execvp(argv[0], list(argv))
+    os.execvpe(argv[0], list(argv), dict(env))
 
 
 def on_path(program: str, path: Optional[str]) -> Optional[str]:
