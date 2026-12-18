@@ -673,17 +673,13 @@ object IdentityDrift {
       fresh = false
       projections += 1
       val applied  = started.seconds
-      val now      = decided.iterator.flatMap(d => { val cluster = ModelCluster(scala.util.hashing.MurmurHash3.unorderedHash(d.members), filmOf(d))
-                                                    d.members.iterator.map(_ -> cluster) }).toMap
+      val now      = clustersOf(decided)
       val answered = events.exists(Answering)
       val scraped  = events.exists(ListingEvents)
       val step     = s"$projections ${if (events.isEmpty) "re-apply" else events.distinct.mkString("+")}${if (checkpoint.isEmpty) "" else s" ($checkpoint)"}"
       // the served take's outcome, typed (`AgreementStage.outcomeOf`): no film YET -- the model's or the stage's awaits
       // named -- is no take left (TakeFlips); never read off the explanation's prose
-      val awaiting = r.decisions.iterator.flatMap(d => stage.waits.outcomeOf(d) match {
-        case TakeOutcome.Pending(awaits) => val kinds = awaits.map(kindOf); d.members.iterator.map(_ -> kinds)
-        case _                           => Iterator.empty
-      }).toMap
+      val awaiting = awaitedKinds(r)
       val pending = awaiting.keySet
       // a Pending take on its cluster's last settled film, kept for every listing in it (TakeFlips.Served.standing)
       val standing = r.decisions.iterator.filter(d => stage.waits.standing(d)).flatMap(_.members).toSet
@@ -708,6 +704,27 @@ object IdentityDrift {
           // a title's venues moved: what reads the title across the corpus (the stage's venues.current fill) read new input
           held.get(key).exists(listing => movedTitles(titleOf(listing, reads.normalizer))) ||
           receiptMoved(lastReceipt.get(key).flatten, receiptNow.get(key).flatten))
+      classifyProbed(served, pending, now, step, answered, scraped)
+      movedTitles = Set.empty
+      lastReceipt = receiptNow
+      clusters = now
+      events = Vector.empty
+      logProjection(r, applied, started)
+      r
+    }
+    /** Each member of the model's decisions, with its cluster: the decisions' members hashed and their film. */
+    private def clustersOf(decided: Seq[ResolverDecision]): Map[ListingKey, ModelCluster] =
+      decided.iterator.flatMap(d => { val cluster = ModelCluster(scala.util.hashing.MurmurHash3.unorderedHash(d.members), filmOf(d))
+                                      d.members.iterator.map(_ -> cluster) }).toMap
+    /** Each Pending listing with the kinds of input it awaits. */
+    private def awaitedKinds(r: Resolution): Map[ListingKey, Set[String]] =
+      r.decisions.iterator.flatMap(d => stage.waits.outcomeOf(d) match {
+        case TakeOutcome.Pending(awaits) => val kinds = awaits.map(kindOf); d.members.iterator.map(_ -> kinds)
+        case _                           => Iterator.empty
+      }).toMap
+    /** Classifies each probed listing whose served take moved this step ([[Cause]]), then notes what it served. */
+    private def classifyProbed(served: Map[ListingKey, Take], pending: Set[ListingKey], now: Map[ListingKey, ModelCluster], step: String,
+                               answered: Boolean, scraped: Boolean): Unit = {
       if (probed.nonEmpty) {
         // a probed listing's served take moved: the whole resolve of the inputs as they are now, once a step, says whether
         // the model took what the inputs decide (then the step's events say which inputs), or lagged
@@ -721,15 +738,11 @@ object IdentityDrift {
         }
         lastServed = lastServed ++ probed.iterator.flatMap(key => served.get(key).map(t => key -> (t.film, pending(key))))
       }
-      movedTitles = Set.empty
-      lastReceipt = receiptNow
-      clusters = now
-      events = Vector.empty
+    }
+    private def logProjection(r: Resolution, applied: Double, started: tools.Stopwatch.Started): Unit =
       System.err.println(f"[identity-drift] seed $seed projection $projections: ${held.size} listings, " +
         f"${r.decisions.count(d => d.film.isDefined || d.fallback.isDefined)} clusters taken, backlog ${stage.backlog} (${applied}%.1fs, " +
         f"takes recorded in ${started.seconds - applied}%.2fs)")
-      r
-    }
     def boot(listings: Seq[Listing]): Unit = { event("boot"); held = listings.map(l => l.key -> l).toMap; model.restore(listings) }
     val retained = new KeptListings(reads.normalizer)
     /** The titles whose listings arrived, came back or left since the last projection. */
@@ -1135,8 +1148,39 @@ object IdentityDrift {
     val baseline     = o.flipsBaseline.fold(Seq.empty[BaselineFlip])(flipBaseline).filter(_.country == country.code)
     val seeds   = if (o.only.nonEmpty) o.only.distinct else 1 to o.seeds
     val started = tools.Stopwatch.start()
+    val (listings, findings, lacking) = replayed(o, country, seeds)
+    val divergences = findings.divergences
+    val open        = findings.open(country.code, allowed, flipsAllowed)
+    Files.createDirectories(o.out)
+    Files.writeString(o.out.resolve(s"drift-${country.code}.tsv"), (Header +: divergences.map(_.tsv)).mkString("", "\n", "\n"))
+    println(f"## ${country.code}: ${listings.size} listings, ${seeds.size} seed(s), ${divergences.size} divergence(s) " +
+      f"(${divergences.map(_.key).distinct.size} listings), ${divergences.size - open.divergences.size} allow-listed, in ${started.seconds}%.0fs")
+    reportDivergences(country, open, labels)
+    reportWrongAndScenarios(o, country, findings)
+    val flipped = findings.flips
+    Files.writeString(o.out.resolve(s"flips-${country.code}.tsv"), (FlipHeader +: flipped.map { case (seed, f) =>
+      Seq(country.code, seed.toString, f.key.venue, f.key.rawTitle, f.films, f.reasons.mkString("; "), f.takes.map(_.line).mkString(" -> "),
+        findings.causes.getOrElse((seed, f.key), "unclassified"))
+        .map(_.replace('\t', ' ').replace('\n', ' ')).mkString("\t")
+    }).mkString("", "\n", "\n"))
+    reportPending(o, country, findings)
+    val verdict = flipVerdict(country.code, open.flips, baseline, seeds)
+    reportFlips(country, findings, open, verdict)
+    val inBetween = reportUnsteady(country, findings)
+    if (lacking.nonEmpty) {
+      println(s"## the slice lacks ${lacking.size} answer(s) — cut it again (scripts/identity-slice --emit-drift-slice): ${lacking.take(8).mkString("; ")}")
+      sys.exit(3)
+    }
+    // the explicit verdict line scripts/identity-slice reads: a crash prints none, so it is never read as red or clean
+    val red = open.divergences.nonEmpty || verdict.fresh.nonEmpty || inBetween.nonEmpty
+    println(verdictLine(red))
+    if (red) sys.exit(1)
+  }
+
+  /** The listings, the findings and the requests a slice lacks: a slice's replay (cut closed when widened) or a recording's. */
+  private def replayed(o: Options, country: Country, seeds: Seq[Int]): (Seq[Listing], Findings, Seq[String]) = {
     def filedOf(families: Option[Path]) = families.filter(Files.exists(_)).fold(tools.FiledAnswers.of(country))(tools.FiledAnswers.ofCapture)
-    val (listings, findings, lacking) = o.slice match {
+    o.slice match {
       case Some(dir) =>
         if (o.widen && o.recording.isEmpty) usage("--widen reads what the slice lacks from --recording DIR")
         val run = new SliceRun(dir)
@@ -1167,12 +1211,9 @@ object IdentityDrift {
             reference.values.groupMapReduce(_.basis)(_ => 1)(_ + _).toSeq.sortBy(-_._2).map { case (b, n) => s"$b $n" }.mkString(", ")))
         (listings, found, Nil)
     }
-    val divergences = findings.divergences
-    val open        = findings.open(country.code, allowed, flipsAllowed)
-    Files.createDirectories(o.out)
-    Files.writeString(o.out.resolve(s"drift-${country.code}.tsv"), (Header +: divergences.map(_.tsv)).mkString("", "\n", "\n"))
-    println(f"## ${country.code}: ${listings.size} listings, ${seeds.size} seed(s), ${divergences.size} divergence(s) " +
-      f"(${divergences.map(_.key).distinct.size} listings), ${divergences.size - open.divergences.size} allow-listed, in ${started.seconds}%.0fs")
+  }
+
+  private def reportDivergences(country: Country, open: Findings, labels: Seq[UnmatchedClusters.Label]): Unit =
     open.divergences.groupBy(_.cls).toSeq.sortBy(-_._2.size).foreach { case (cls, ds) =>
       println(s"  ${ds.map(_.key).distinct.size} listing(s)  $cls")
       ds.distinctBy(_.key).sortBy(d => (d.key.rawTitle, d.key.venue)).take(6).foreach { d =>
@@ -1180,6 +1221,9 @@ object IdentityDrift {
         println(s"      ${d.key.venue} | ${d.key.rawTitle}: whole ${d.whole.film}, incremental ${d.incremental.film} [${d.checkpoint}, seed ${d.seed}]$label")
       }
     }
+
+  /** R1's wrong takes and each seed's scenario, printed; the scenarios also written to scenario-<cc>.tsv. */
+  private def reportWrongAndScenarios(o: Options, country: Country, findings: Findings): Unit = {
     // R1, no temporary wrong resolves: every take served while data was missing that the full data does not make
     println(s"## ${country.code} temporary wrong takes (R1): ${findings.wrong.size}")
     findings.wrong.foreach { case (seed, w) => println(s"      WRONG: ${w.line} [seed $seed]") }
@@ -1187,12 +1231,9 @@ object IdentityDrift {
     findings.scenarios.foreach { case (seed, scenario) => println(s"## ${country.code} scenario [seed $seed]: ${scenario.digest}") }
     Files.writeString(o.out.resolve(s"scenario-${country.code}.tsv"),
       (Scenario.Header +: findings.scenarios.flatMap { case (seed, scenario) => scenario.rows(seed) }).mkString("", "\n", "\n"))
-    val flipped = findings.flips
-    Files.writeString(o.out.resolve(s"flips-${country.code}.tsv"), (FlipHeader +: flipped.map { case (seed, f) =>
-      Seq(country.code, seed.toString, f.key.venue, f.key.rawTitle, f.films, f.reasons.mkString("; "), f.takes.map(_.line).mkString(" -> "),
-        findings.causes.getOrElse((seed, f.key), "unclassified"))
-        .map(_.replace('\t', ' ').replace('\n', ' ')).mkString("\t")
-    }).mkString("", "\n", "\n"))
+  }
+
+  private def reportPending(o: Options, country: Country, findings: Findings): Unit = {
     // step 6's price: how often a provisional (Pending) take differed from the final one, by the kind of input it awaited
     println(s"## ${country.code} pending takes vs the final take, by awaited input (listing-projections, all seeds):")
     findings.pending.lines.foreach(line => println(s"      $line"))
@@ -1200,7 +1241,10 @@ object IdentityDrift {
     findings.spans.foreach { case (seed, summary) => println(s"## ${country.code} pending [seed $seed]: ${summary.line}") }
     Files.writeString(o.out.resolve(s"pending-${country.code}.tsv"), ("kind\tpending\tdiffer" +: (findings.pending.byKind.toSeq.sortBy(_._1) :+
       ("any" -> findings.pending.all)).map { case (k, (n, d)) => s"$k\t$n\t$d" }).mkString("", "\n", "\n"))
-    val verdict = flipVerdict(country.code, open.flips, baseline, seeds)
+  }
+
+  private def reportFlips(country: Country, findings: Findings, open: Findings, verdict: FlipVerdict): Unit = {
+    val flipped = findings.flips
     println(s"## ${country.code} flips: ${flipped.size} flip(s) (${flipped.map(_._2.key).distinct.size} listings), ${flipped.size - open.flips.size} allow-listed, " +
       s"${verdict.known.size} known")
     println(s"## ${country.code} known flips: ${verdict.known.size} known flip(s) remaining (${verdict.known.map(_._2.key).distinct.size} listings in " +
@@ -1215,6 +1259,10 @@ object IdentityDrift {
       println(s"  ${fs.map(_._2.key).distinct.size} listing(s)  flip: $reason")
       fs.distinctBy(_._2.key).sortBy { case (_, f) => (f.key.rawTitle, f.key.venue) }.take(6).foreach { case (seed, f) => println(s"      ${f.line} [seed $seed]${cause(seed, f)}") }
     }
+  }
+
+  /** The unsteady and in-between values, printed; the in-between ones come back for the verdict. */
+  private def reportUnsteady(country: Country, findings: Findings): Seq[(Int, TakeFlips.Unsteady)] = {
     // THE IN-BETWEEN VALUES (the owner, 2026-12-04, with R1), HELD since 2026-12-05: a value served in between on the way
     // to the settled take fails, whatever the base did, a deploy's too (the projection holds a waiting cluster's no film
     // until it settles, BlankHolds); only a cluster's settled film standing while it waits is counted (TakeFlips.Unsteady.inBetween)
@@ -1226,14 +1274,7 @@ object IdentityDrift {
     println(s"## ${country.code} in-between: ${inBetween.size} value(s) served in between on the way to the settled take " +
       s"(${inBetween.map(_._2.key).distinct.size} listings)")
     inBetween.distinctBy(_._2.key).take(6).foreach { case (seed, u) => println(s"      ${u.line} [seed $seed]") }
-    if (lacking.nonEmpty) {
-      println(s"## the slice lacks ${lacking.size} answer(s) — cut it again (scripts/identity-slice --emit-drift-slice): ${lacking.take(8).mkString("; ")}")
-      sys.exit(3)
-    }
-    // the explicit verdict line scripts/identity-slice reads: a crash prints none, so it is never read as red or clean
-    val red = open.divergences.nonEmpty || verdict.fresh.nonEmpty || inBetween.nonEmpty
-    println(verdictLine(red))
-    if (red) sys.exit(1)
+    inBetween
   }
 
   /** What the judgements say of the two sides' films, where they judge the listing. */

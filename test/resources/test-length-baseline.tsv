@@ -6,5 +6,3 @@
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: split the test (a fixture builder, a shared
 # spec base, one `it` per behaviour) or keep it as a dated, specific row of test/resources/quality-exceptions.tsv (`Length:`).
 limit	test-method-lines	50
-test-method-lines	worker/src/test/scala/scripts/IdentityDrift.scala:IdentityDrift.Worker.project	65
-test-method-lines	worker/src/test/scala/scripts/IdentityDrift.scala:IdentityDrift.main	109
