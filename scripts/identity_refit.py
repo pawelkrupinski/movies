@@ -216,7 +216,7 @@ def main(argv: List[str]) -> int:
     code, o = tool_cli.parse_call(TOOL, usage(), lambda: options(argv))
     if o is None:
         return code or 0
-    os.chdir(ROOT)
+    machine.enter(ROOT)
     return Refit(o, dict(machine.environment()), tool_process.SubprocessRunner(), Files.here()).main()
 
 

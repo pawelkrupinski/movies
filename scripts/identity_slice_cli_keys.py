@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import subprocess
 import sys
 from typing import List
 
@@ -36,7 +35,7 @@ class Keys:
 
     def git(self, *args: str) -> bytes:
         """git's stdout as bytes: a key hashes what git printed, whatever its encoding."""
-        return subprocess.run(["git", "-C", self.ctx.repo, *args], env=self.ctx.env, stdout=subprocess.PIPE).stdout
+        return self.ctx.git(*args).stdout_bytes
 
     def hash_each(self, nul_separated: bytes) -> bytes:
         """`shasum <path>` of each NUL-separated path (relative to the checkout), nothing for none or an unreadable

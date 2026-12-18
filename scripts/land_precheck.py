@@ -475,7 +475,7 @@ def precheck(argv: Sequence[str], environ: Mapping[str, str]) -> int:
     top = tool_git.Git(runner, environ, ".").out("rev-parse", "--show-toplevel")
     if top is None:
         return 2
-    os.chdir(top.strip())
+    machine.enter(top.strip())
     files = Files.here()
     with files.scratch("land-precheck-") as tmp:
         return Precheck(runner, files, environ, options, tmp).run()

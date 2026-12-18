@@ -265,7 +265,7 @@ def run(args: argparse.Namespace, disk: Files) -> int:
     if args.tools_dir:
         print(pyright.tools_dir(machine.environment(), disk))
         return 0
-    os.chdir(args.root)
+    machine.enter(args.root)
     checking = args.ratchet == "check"
     rows, migrated_files, healths = measure(args.root, read_paths(args.paths, disk) if checking else None, checking, disk)
     out = out_directory(args, disk)

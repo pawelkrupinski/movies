@@ -254,7 +254,7 @@ def execute(argv: List[str], env: Mapping[str, str]) -> NoReturn:
     sys.stdout.flush()
     sys.stderr.flush()
     try:
-        os.execvpe(argv[0], argv, dict(env))
+        machine.replace(argv, env=env)
     except OSError as e:
         warn(f"convergence-local: {argv[0]}: {e.strerror}")
         sys.exit(exec_failure_code(e))
@@ -269,7 +269,7 @@ def run(argv: Sequence[str], env: Mapping[str, str], runner: Runner, probe: port
         return 2
     warn("convergence-local: running a local leg (tens of minutes). If you only need take changes, stop and use:")
     sys.stderr.write(FASTER_TOOLS)
-    os.chdir(ROOT)
+    machine.enter(ROOT)
     return drive(Leg(runner, env, invocation.code, invocation.suite, probe, Files.here(), free_port))
 
 

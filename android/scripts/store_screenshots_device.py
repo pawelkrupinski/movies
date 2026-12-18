@@ -6,7 +6,6 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import os
-import subprocess
 from dataclasses import dataclass, field
 from typing import Generator, List, Mapping, Optional
 
@@ -96,9 +95,10 @@ class Rig:
 
     def launch(self, *extra: str) -> None:
         """The emulator started in the background, detached, its chatter to the noise file."""
-        with open(self.noise, "ab") as noise:
-            subprocess.Popen([self.emulator_path, "-avd", self.avd, *extra], stdout=noise, stderr=noise,
-                             stdin=subprocess.DEVNULL, start_new_session=True, env=dict(self.env))
+        command = Command([self.emulator_path, "-avd", self.avd, *extra], self.env, log=self.noise, append=True,
+                          closed_stdin=True, detached=True)
+        if self.runner.run(command) != 0:
+            raise self.output.die(f"could not start {self.emulator_path}")
 
     def boot_readonly(self, port: str) -> None:
         """ONE read-only clone on `port`: read-only lets several instances share one AVD image."""

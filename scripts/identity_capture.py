@@ -169,7 +169,7 @@ def main(argv: List[str], files: Files) -> int:
         print(__doc__)
         return 0
     env, runner = dict(machine.environment()), tool_process.SubprocessRunner()
-    os.chdir(ROOT)
+    machine.enter(ROOT)
     return Capture(o, env, runner, files).main(argv)
 
 

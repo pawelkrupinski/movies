@@ -425,7 +425,7 @@ def main(argv: List[str], files: Files) -> int:
         o = parse(argv, files)
         if o is None:
             return 0
-        os.chdir(o.root)
+        machine.enter(o.root)
         if o.reads:
             return print_reads(o.files, o.root)
         scratch = files.make_scratch("run-script-tests.")
