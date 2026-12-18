@@ -9,7 +9,6 @@ pause (a wait loop counts its nominal seconds, so it stays bounded without them)
 from __future__ import annotations
 
 import concurrent.futures
-import io
 import math
 import os
 import re
@@ -18,7 +17,7 @@ import sys
 import unicodedata
 from dataclasses import dataclass, field
 from types import FrameType
-from typing import Callable, Dict, List, Mapping, Optional, Sequence, TextIO, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Protocol, Sequence, Tuple
 
 from processes import machine
 from seams.tool_files import Files
@@ -77,31 +76,39 @@ class Died(Exception):
     """A die(): its message already printed; the run (or, in a worker, the city) ends."""
 
 
-class LogStream(io.TextIOBase):
-    """A text stream whose every write lands at the end of the file at once, so a log is on disk while its writer runs."""
+class TextSink(Protocol):
+    """What Output writes to: a console stream or a LogStream."""
+
+    def write(self, text: str, /) -> int: ...
+
+    def flush(self) -> None: ...
+
+
+class LogStream:
+    """A text sink whose every write lands at the end of the file at once, so a log is on disk while its writer runs."""
 
     def __init__(self, files: Files, path: str) -> None:
         self.files = files
         self.path = path
 
-    def writable(self) -> bool:
-        return True
-
-    def write(self, text: str) -> int:
+    def write(self, text: str, /) -> int:
         self.files.append_text(self.path, text)
         return len(text)
+
+    def flush(self) -> None:  # every write is already on disk
+        return None
 
 
 class Output:
     """say / ok / warn / die / step / done_ (scripts/log.sh's), to `out` and `err`; die tails `noise`."""
 
-    def __init__(self, noise: str, files: Files, out: TextIO = sys.stdout, err: TextIO = sys.stderr) -> None:
+    def __init__(self, noise: str, files: Files, out: TextSink = sys.stdout, err: TextSink = sys.stderr) -> None:
         self.noise = noise
         self.files = files
         self.out = out
         self.err = err
 
-    def _write(self, stream: TextIO, text: str) -> None:
+    def _write(self, stream: TextSink, text: str) -> None:
         stream.write(text)
         stream.flush()
 
