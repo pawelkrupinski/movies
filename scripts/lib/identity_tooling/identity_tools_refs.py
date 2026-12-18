@@ -15,7 +15,7 @@ def takes_download(t: Tools, a: List[str]) -> int:
 
 
 def main_ci_over(t: Tools, a: List[str]) -> int:
-    commit = identity_measure_refs.main_ci_over(t.ctx.env, a[0], a[1], a[2])
+    commit = identity_measure_refs.main_ci_over(t.ctx.files, t.ctx.env, a[0], a[1], a[2])
     return t.say(commit) if commit else 1
 
 

@@ -68,7 +68,6 @@ import hashlib
 import os
 import re
 import sys
-import tempfile
 from dataclasses import dataclass, replace
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -237,8 +236,7 @@ class Precheck:
         """`argv` with stdout and stderr in one file of the scratch directory, ended past `seconds`: its exit and text."""
         path = os.path.join(self.tmp, name)
         code = self.runner.run(tool_process.Command(list(argv), env, log=path, timeout=seconds))
-        with open(path, errors="replace") as f:
-            return code, f.read()
+        return code, self.files.read_text(path, errors="replace")
 
     def rebase(self, base_sha: str, head_sha: str, merge_base: str) -> str:
         """The change replayed onto the base in memory, never in the worktree: the commit `agentctl land` would push, which
@@ -478,8 +476,9 @@ def precheck(argv: Sequence[str], environ: Mapping[str, str]) -> int:
     if top is None:
         return 2
     os.chdir(top.strip())
-    with tempfile.TemporaryDirectory() as tmp:
-        return Precheck(runner, Files.here(), environ, options, tmp).run()
+    files = Files.here()
+    with files.scratch("land-precheck-") as tmp:
+        return Precheck(runner, files, environ, options, tmp).run()
 
 
 def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:

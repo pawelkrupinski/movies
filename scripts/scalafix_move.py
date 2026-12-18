@@ -50,35 +50,42 @@ def names(argv: List[str]) -> Tuple[str, str]:
     return argv[0], argv[1]
 
 
-def scala_sources(tree: str) -> List[str]:
-    """Every .scala file under the tree, relative, outside target/ and .git, in a stable order."""
-    found: List[str] = []
-    for directory, subdirectories, files in os.walk(tree):
-        subdirectories[:] = sorted(d for d in subdirectories if d not in ("target", ".git"))
-        relative = os.path.relpath(directory, tree)
-        found.extend(os.path.normpath(os.path.join(relative, f)) for f in sorted(files) if f.endswith(".scala"))
+def scala_sources(files: Files, tree: str, relative: str = ".") -> List[str]:
+    """Every .scala file under the tree, relative, outside target/ and .git, in a stable order (a directory's files
+    before its subdirectories')."""
+    names = files.list(os.path.join(tree, relative))
+    here = [n for n in names if not files.is_dir(os.path.join(tree, relative, n))]
+    below = [n for n in names if n not in ("target", ".git") and files.is_dir(os.path.join(tree, relative, n))
+             and not files.is_link(os.path.join(tree, relative, n))]
+    found = [os.path.normpath(os.path.join(relative, n)) for n in here if n.endswith(".scala")]
+    for n in below:
+        found.extend(scala_sources(files, tree, os.path.join(relative, n)))
     return found
 
 
-def defines(path: str, name: str) -> int:
+def defines(files: Files, path: str, name: str) -> int:
     """How many lines of the source at `path` define `name` (any top-level type with name ""); 0 when unreadable."""
     pattern = re.compile(DEFINITION + (re.escape(name) + r"\b" if name else "[A-Za-z]"), re.M)
     try:
-        with open(path, errors="replace") as f:
-            return len(pattern.findall(f.read()))
+        return len(pattern.findall(files.read_text(path, errors="replace")))
     except OSError:
         return 0
 
 
-def source_of(tree: str, package_dir: str, name: str) -> Optional[str]:
+def taken(files: Files, path: str) -> bool:
+    """Something stands at the path, a dangling link too (as os.path.lexists)."""
+    return files.exists(path) or files.is_link(path)
+
+
+def source_of(files: Files, tree: str, package_dir: str, name: str) -> Optional[str]:
     """The source defining it: <module>/src/<config>/scala/<package path>/<Name>.scala, or a file of the package
     defining it."""
-    sources = scala_sources(tree)
+    sources = scala_sources(files, tree)
     named = [s for s in sources if fnmatch.fnmatchcase(f"./{s}", f"./*/src/*/scala/{package_dir}/{name}.scala")]
     if named:
         return named[0]
     in_package = [s for s in sources if os.path.dirname(f"/{s}").endswith(f"/{package_dir}")]
-    return next((s for s in in_package if defines(os.path.join(tree, s), name)), None)
+    return next((s for s in in_package if defines(files, os.path.join(tree, s), name)), None)
 
 
 def move(tree: scalafix_tree.ScalafixTree, source: str, target: str, rule: str) -> None:
@@ -88,7 +95,7 @@ def move(tree: scalafix_tree.ScalafixTree, source: str, target: str, rule: str) 
         sys.stderr.write("".join(scalafix_tree.log_lines(rewrite_log)[-40:]))
         tree.discard()
         raise scalafix_tree.Failed("the rewrite failed")
-    os.makedirs(os.path.join(tree.tree, os.path.dirname(target)), exist_ok=True)
+    tree.files.make_directories(os.path.join(tree.tree, os.path.dirname(target)))
     if not tree.git_tree.ok("mv", source, target):
         raise scalafix_tree.Failed(f"cannot move {source} to {target}")
     compile_log = tree.path("compile.log")
@@ -115,13 +122,13 @@ def scalafix_move(argv: List[str]) -> int:
         from_package, name = from_name.rsplit(".", 1)
         to_package, new_name = to_name.rsplit(".", 1)
         package_dir = from_package.replace(".", "/")
-        source = source_of(tree.tree, package_dir, name)
+        source = source_of(tree.files, tree.tree, package_dir, name)
         if source is None:
             raise scalafix_tree.Failed(f"no source of {from_package} defines {name}")
-        if defines(os.path.join(tree.tree, source), "") != defines(os.path.join(tree.tree, source), name):
+        if defines(tree.files, os.path.join(tree.tree, source), "") != defines(tree.files, os.path.join(tree.tree, source), name):
             raise scalafix_tree.Failed(f"{source} defines more than {name} (and its companion): split it first")
         target = f"{source[:source.rfind('/' + package_dir + '/')]}/{to_package.replace('.', '/')}/{new_name}.scala"
-        if os.path.lexists(os.path.join(tree.tree, target)):
+        if taken(tree.files, os.path.join(tree.tree, target)):
             raise scalafix_tree.Failed(f"{target} exists already")
         print(f"{TOOL}: {from_name} -> {to_name} ({source} -> {target})", flush=True)
         move(tree, source, target, "--rules=file:scripts/scalafix-rules/MoveSymbol.scala"

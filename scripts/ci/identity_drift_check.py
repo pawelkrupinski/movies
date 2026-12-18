@@ -348,7 +348,7 @@ def main(argv: List[str]) -> int:
     out = os.path.abspath(argv[1])
     root = os.path.dirname(os.path.dirname(HERE))
     env = ci_machine.environment()
-    return Check(argv[0], out, root, env, tool_process.SubprocessRunner(), replay_.SubprocessProcesses(),
+    return Check(argv[0], out, root, env, tool_process.SubprocessRunner(), replay_.SubprocessProcesses(files),
                  tool_actions.Actions(env, sys.stdout, files), files, SystemClock()).run()
 
 

@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 from typing import BinaryIO, Callable, MutableMapping, Optional, Tuple
 
 from vcs import gh_download
@@ -66,11 +65,11 @@ class Context:
         """`fill` writes <path>: whole, or not at all (a failed fill leaves nothing; two writers never interleave)."""
         directory = os.path.dirname(path)
         self.files.make_directories(directory)
-        handle, part = tempfile.mkstemp(prefix=os.path.basename(path) + ".part.", dir=directory)
-        with os.fdopen(handle, "wb") as out:
+        part = self.files.temporary_file(os.path.basename(path) + ".part.", "", parent=directory)
+        with self.files.writer(part) as out:
             done = fill(out)
         if done:
-            os.replace(part, path)
+            self.files.move(part, path)
         else:
             self.files.remove(part)
         return done

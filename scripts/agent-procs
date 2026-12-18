@@ -47,9 +47,11 @@ import signal
 import sys
 from typing import Dict, List, Optional
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
 from agent_procs_core import (GIB_KB, Process, Worktree, ancestors, git, humanize, inspect, notable, owner_of,
                               processes, run, started_by_session, worktrees)
 from agent_procs_watchers import orphaned_watchers
+from seams.tool_files import Files
 
 
 def root_checkout_warning(root: str) -> str:
@@ -86,8 +88,8 @@ def heavy_outside(all_worktrees: List[Worktree], found: Dict[int, Process]) -> L
             (p.rss_kb > GIB_KB or (p.age_seconds > 60 and p.cpu_seconds / p.age_seconds > 0.5))]
 
 
-def print_orphans(found: Dict[int, Process]) -> None:
-    orphans = orphaned_watchers(found)
+def print_orphans(files: Files, found: Dict[int, Process]) -> None:
+    orphans = orphaned_watchers(files, found)
     session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     print("\nOrphaned watchers (poll loops whose agent session ended; `kill --mine` reaps your session's):")
     for process, owner in orphans:
@@ -96,14 +98,14 @@ def print_orphans(found: Dict[int, Process]) -> None:
         print("      none")
 
 
-def list_command(root: str, all_worktrees: List[Worktree], found: Dict[int, Process]) -> None:
+def list_command(files: Files, root: str, all_worktrees: List[Worktree], found: Dict[int, Process]) -> None:
     warning = root_checkout_warning(root)
     if warning:
         print(warning + "\n")
     for tree in all_worktrees:
         print_tree(tree)
     heavy = heavy_outside(all_worktrees, found)
-    print_orphans(found)
+    print_orphans(files, found)
     print("\nHeavy processes (RSS > 1 GB or lifetime CPU > 50%) outside every worktree:")
     for process in sorted(heavy, key=lambda p: -p.rss_kb):
         print(f"      {process.describe()}")
@@ -126,19 +128,19 @@ def terminate(victims: List[Process], args: argparse.Namespace) -> None:
         signal_one(process, args)
 
 
-def reap_orphaned_watchers(found: Dict[int, Process], args: argparse.Namespace) -> None:
+def reap_orphaned_watchers(files: Files, found: Dict[int, Process], args: argparse.Namespace) -> None:
     session = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
-    mine = [p for p, owner in orphaned_watchers(found) if session and owner == session]
+    mine = [p for p, owner in orphaned_watchers(files, found) if session and owner == session]
     if not mine:
         return
     print(f"{len(mine)} orphaned watcher(s) of this session ({session}), its earlier `claude` gone")
     terminate(mine, args)
 
 
-def kill_target(all_worktrees: List[Worktree], found: Dict[int, Process], args: argparse.Namespace,
+def kill_target(files: Files, all_worktrees: List[Worktree], found: Dict[int, Process], args: argparse.Namespace,
                 here: str) -> Worktree:
     if args.mine:
-        reap_orphaned_watchers(found, args)
+        reap_orphaned_watchers(files, found, args)
         target = owner_of(here, all_worktrees)
     else:
         target = owner_of(os.path.realpath(args.worktree), all_worktrees)
@@ -165,9 +167,9 @@ def kill_victims(target: Worktree, found: Dict[int, Process]) -> List[Process]:
             if p.pid not in protected and not p.idle and not started_by_session(p, found)]
 
 
-def kill_command(all_worktrees: List[Worktree], found: Dict[int, Process], args: argparse.Namespace,
+def kill_command(files: Files, all_worktrees: List[Worktree], found: Dict[int, Process], args: argparse.Namespace,
                  here: str) -> None:
-    target = kill_target(all_worktrees, found, args, here)
+    target = kill_target(files, all_worktrees, found, args, here)
     victims = kill_victims(target, found)
     print(f"{len(victims)} process(es) under {target.path}")
     terminate(victims, args)
@@ -234,6 +236,7 @@ def assign_processes(all_worktrees: List[Worktree], found: Dict[int, Process]) -
 
 def main() -> None:
     args = build_parser().parse_args()
+    files = Files.here()
     root, here = locate(os.environ.get("AGENT_PROCS_REPO") or os.getcwd())
     all_worktrees = worktrees(root)
     for tree in all_worktrees:
@@ -242,11 +245,11 @@ def main() -> None:
     assign_processes(all_worktrees, found)
     inspect(all_worktrees, root, "origin/main")
     if args.command == "kill":
-        kill_command(all_worktrees, found, args, here)
+        kill_command(files, all_worktrees, found, args, here)
     elif args.command == "prune":
         prune_command(root, all_worktrees, args, here)
     else:
-        list_command(root, all_worktrees, found)
+        list_command(files, root, all_worktrees, found)
 
 
 if __name__ == "__main__":

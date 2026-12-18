@@ -7,6 +7,7 @@ import re
 from typing import Dict, List, Optional, Set, Tuple
 
 from agent_procs_core import Process, run, table_command
+from seams.tool_files import Files
 
 # A poll loop or a waiting tool, in a command line or a scratchpad script's text.
 WATCHING = re.compile(r"\b(until|while)\b[\s\S]*\bsleep\b|\btail\s+(\S+\s+)*(-[a-zA-Z0-9]*[fF]|--follow)"
@@ -15,19 +16,18 @@ SCRATCH = re.compile(r"^(/private)?/tmp/|^(/private)?/var/folders/|/scratchpad/"
 SESSION_KEYS = ("CLAUDE_PID", "CLAUDE_CODE_SESSION_ID")
 
 
-def environment_line(pid: int) -> str:
+def environment_line(files: Files, pid: int) -> str:
     try:
-        with open(f"/proc/{pid}/environ", "rb") as handle:
-            return f"{pid} " + handle.read().decode(errors="replace").replace("\0", " ")
+        return f"{pid} " + files.read_bytes(f"/proc/{pid}/environ").decode(errors="replace").replace("\0", " ")
     except OSError:
         return f"{pid} " + run(["ps", "eww", "-o", "command=", "-p", str(pid)]).stdout
 
 
-def environment_lines(pids: Set[int]) -> List[str]:
+def environment_lines(files: Files, pids: Set[int]) -> List[str]:
     override = os.environ.get("AGENT_PROCS_ENV_COMMAND")
     if override:
         return run(table_command("AGENT_PROCS_ENV_COMMAND", [])).stdout.splitlines()
-    return [environment_line(pid) for pid in pids]
+    return [environment_line(files, pid) for pid in pids]
 
 
 def session_values(rest: str) -> Dict[str, str]:
@@ -39,9 +39,9 @@ def session_values(rest: str) -> Dict[str, str]:
     return values
 
 
-def session_environments(pids: Set[int]) -> Dict[int, Dict[str, str]]:
+def session_environments(files: Files, pids: Set[int]) -> Dict[int, Dict[str, str]]:
     """{pid: {CLAUDE_PID, CLAUDE_CODE_SESSION_ID}} for those of `pids` started by an agent session."""
-    return environments_in(environment_lines(pids), pids)
+    return environments_in(environment_lines(files, pids), pids)
 
 
 def environments_in(lines: List[str], pids: Set[int]) -> Dict[int, Dict[str, str]]:
@@ -57,32 +57,31 @@ def environments_in(lines: List[str], pids: Set[int]) -> Dict[int, Dict[str, str
     return out
 
 
-def script_is_watching(word: str) -> bool:
-    if not (SCRATCH.search(word) and os.path.isfile(word)):
+def script_is_watching(files: Files, word: str) -> bool:
+    if not (SCRATCH.search(word) and files.is_file(word)):
         return False
     try:
-        with open(word, errors="replace") as handle:
-            return bool(WATCHING.search(handle.read(256 * 1024)))
+        return bool(WATCHING.search(files.read_text(word, errors="replace")[:256 * 1024]))
     except OSError:
         return False
 
 
-def watching(process: Process, found: Dict[int, Process], depth: int = 0) -> bool:
+def watching(files: Files, process: Process, found: Dict[int, Process], depth: int = 0) -> bool:
     """Whether this process is a poll loop / waiting tool, or the `sleep` / `tail` such a loop left behind."""
     if WATCHING.search(process.command):
         return True
-    if any(script_is_watching(word) for word in process.command.split()[1:3]):
+    if any(script_is_watching(files, word) for word in process.command.split()[1:3]):
         return True
     if process.first_word in ("sleep", "tail") and depth == 0:
         parent: Optional[Process] = found.get(process.ppid)
-        return process.ppid == 1 or (parent is not None and watching(parent, found, 1))
+        return process.ppid == 1 or (parent is not None and watching(files, parent, found, 1))
     return False
 
 
-def orphaned_watchers(found: Dict[int, Process]) -> List[Tuple[Process, str]]:
+def orphaned_watchers(files: Files, found: Dict[int, Process]) -> List[Tuple[Process, str]]:
     """[(process, its session id)] for every watcher whose agent session (CLAUDE_PID) has ended."""
-    candidates = {p.pid: p for p in found.values() if p.pid != os.getpid() and watching(p, found)}
-    return orphans_of(candidates, session_environments(set(candidates)), found)
+    candidates = {p.pid: p for p in found.values() if p.pid != os.getpid() and watching(files, p, found)}
+    return orphans_of(candidates, session_environments(files, set(candidates)), found)
 
 
 def orphans_of(candidates: Dict[int, Process], environments: Dict[int, Dict[str, str]],

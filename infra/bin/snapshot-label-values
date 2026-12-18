@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "test"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))  # machine (Alert backtest #38)
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 import promql_selectors  # noqa: E402
 
 OUTPUT = os.path.join(HERE, "..", "test", "label-values.json")
@@ -87,7 +88,7 @@ def referenced_names(all_metric_names: List[str]) -> List[str]:
     return sorted(n for n in wanted & known if not n.startswith("kinowo_") and ":" not in n)
 
 
-def write_metric_names(names: List[str], days: int, taken: float) -> None:
+def write_metric_names(files: Files, names: List[str], days: int, taken: float) -> None:
     document = {
         "comment": "Written by infra/bin/snapshot-label-values from the fleet Prometheus; read by "
                    "infra/test/test_metric_names.py. Do not edit by hand -- re-run the script "
@@ -98,9 +99,7 @@ def write_metric_names(names: List[str], days: int, taken: float) -> None:
         "taken": time.strftime("%Y-%m-%d", time.gmtime(taken)),
         "names": referenced_names(names),
     }
-    with open(NAMES_OUTPUT, "w", encoding="utf-8") as handle:
-        json.dump(document, handle, indent=1, sort_keys=True)
-        handle.write("\n")
+    files.write_text(NAMES_OUTPUT, json.dumps(document, indent=1, sort_keys=True) + "\n")
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
@@ -135,16 +134,14 @@ def _share_equal_lists(snapshot: Dict[str, Dict[str, Any]]) -> None:
                 first_seen[key] = metric
 
 
-def _write_label_values(days: int, snapshot: Mapping[str, Any]) -> None:
+def _write_label_values(files: Files, days: int, snapshot: Mapping[str, Any]) -> None:
     document = {
         "comment": "Written by infra/bin/snapshot-label-values from the fleet Prometheus; read by "
                    "infra/test/test_label_shapes.py. Do not edit by hand -- re-run the script.",
         "window_days": days,
         "metrics": snapshot,
     }
-    with open(OUTPUT, "w", encoding="utf-8") as handle:
-        json.dump(document, handle, indent=1, sort_keys=True, ensure_ascii=False)
-        handle.write("\n")
+    files.write_text(OUTPUT, json.dumps(document, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
 
 
 def main() -> None:
@@ -154,11 +151,12 @@ def main() -> None:
     parser.add_argument("--names-only", action="store_true",
                         help="refresh only metric-names.json (one query) -- what its age check asks for")
     args = parser.parse_args()
+    files = Files.here()
 
     end = int(machine.wall())
     window = {"start": end - args.days * 86400, "end": end}
     names = fetch(args.prometheus, "/api/v1/label/__name__/values", window)
-    write_metric_names(names, args.days, end)
+    write_metric_names(files, names, args.days, end)
     print("%d referenced names -> %s" % (len(referenced_names(names)), os.path.relpath(NAMES_OUTPUT)))
     if args.names_only:
         return
@@ -168,7 +166,7 @@ def main() -> None:
     snapshot = _fetch_values(args.prometheus, window, jobs)
     elapsed = machine.wall() - started
     _share_equal_lists(snapshot)
-    _write_label_values(args.days, snapshot)
+    _write_label_values(files, args.days, snapshot)
     print("%d (metric, label) pairs over %d metrics in %.1fs (%.1f/s) -> %s"
           % (len(jobs), len(pairs), elapsed, len(jobs) / max(elapsed, 0.001), os.path.relpath(OUTPUT)))
 

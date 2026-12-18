@@ -1,7 +1,7 @@
 """THE COMMITS AND BRANCHES A CI MEASURE RUNS ON (scripts/lib; scripts/identity-tools's identity_main_ci_over,
 identity_measure_branch and identity_push_measure_branch).
 
-  main_ci_over(env, remote, commit, prefix) -> a commit whose tree is <commit>'s with <remote>/main's .github/ and
+  main_ci_over(files, env, remote, commit, prefix) -> a commit whose tree is <commit>'s with <remote>/main's .github/ and
         scripts/ci/ laid over it (child of <commit>), for a commit whose own workflows predate a dispatch input.
         <remote>/main must be fetched. Fails, saying nothing, when git does.
   measure_branch(commit, tag="") -> a fresh `measure/<user>/<short sha>[-<tag>]-<random>` branch name: the pre-push hook
@@ -18,10 +18,10 @@ from __future__ import annotations
 import os
 import re
 import secrets
-import tempfile
 from typing import MutableMapping, Optional, Tuple
 
 from processes import machine
+from seams.tool_files import Files
 from processes import tool_python
 from identity_tooling.base.identity_context import Context, Failed
 from identity_tooling.ci.identity_dispatch import main_ci_message, main_ci_steps
@@ -31,13 +31,12 @@ PUSH_BOUND = 300
 REJECTED = re.compile(r"^ ! \[(remote rejected|rejected)\] .* \((.*)\)$")
 
 
-def main_ci_over(env: MutableMapping[str, str], remote: str, commit: str, prefix: str) -> Optional[str]:
-    handle, index = tempfile.mkstemp()
-    os.close(handle)
+def main_ci_over(files: Files, env: MutableMapping[str, str], remote: str, commit: str, prefix: str) -> Optional[str]:
+    index = files.temporary_file("measure-index-", "")
     try:
         return laid_over({**env, "GIT_INDEX_FILE": index}, remote, commit, prefix)
     finally:
-        os.remove(index)
+        files.remove(index)
 
 
 def laid_over(env: MutableMapping[str, str], remote: str, commit: str, prefix: str) -> Optional[str]:

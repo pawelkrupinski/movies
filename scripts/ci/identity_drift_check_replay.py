@@ -8,7 +8,6 @@ from __future__ import annotations
 import fnmatch
 import io
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -35,12 +34,15 @@ class Processes(Protocol):
 class SubprocessProcesses:
     """The real one: a child process, its output into `log` (both streams), or inherited."""
 
+    def __init__(self, files: Files) -> None:
+        self.files = files
+
     def start(self, argv: Sequence[str], env: Mapping[str, str], cwd: str, log: Optional[str]) -> Handle:
         sys.stdout.flush()
         sys.stderr.flush()
         if log is None:
             return subprocess.Popen(list(argv), env=dict(env), cwd=cwd)
-        with open(log, "wb") as sink:
+        with self.files.writer(log) as sink:
             return subprocess.Popen(list(argv), env=dict(env), cwd=cwd, stdout=sink, stderr=subprocess.STDOUT)
 
 
@@ -108,7 +110,7 @@ class Replayer:
         for pattern in ("hs_err_pid*.log", "replay_pid*.log"):
             for name in self.matching(checkout, pattern):
                 # shutil.move, not a rename: the checkout (RUNNER_TEMP) may be on another device than `to`
-                shutil.move(os.path.join(checkout, name), os.path.join(to, name))
+                self.files.move(os.path.join(checkout, name), os.path.join(to, name))
                 kept += " " + name
         if not kept:
             return

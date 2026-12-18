@@ -50,7 +50,6 @@ effect	infra/bin/nix_update_mongodb.py	1
 effect	infra/bin/nix_update_mongodb.py:network	4
 effect	infra/bin/nix_update_selftest.py:files	1
 effect	infra/bin/snapshot-label-values	2
-effect	infra/bin/snapshot-label-values:files	2
 effect	infra/bin/stage-nixos-closures	3
 effect	infra/nix/bin/convert_host.py	3
 effect	infra/nix/files/identity-regressions.py	1
@@ -96,7 +95,6 @@ effect	scripts/agent-procs:files	1
 effect	scripts/agent_procs_core.py	3
 effect	scripts/agent_procs_core.py:files	1
 effect	scripts/agent_procs_watchers.py	1
-effect	scripts/agent_procs_watchers.py:files	3
 effect	scripts/agent_time.py	2
 effect	scripts/ci/allow_list_rules.py	1
 effect	scripts/ci/baseline_ratchet.py:files	5
@@ -106,7 +104,6 @@ effect	scripts/ci/close_mongo_tunnel.py:network	1
 effect	scripts/ci/coupling_splits.py:files	2
 effect	scripts/ci/gh_bounded.py	1
 effect	scripts/ci/identity_drift_check_replay.py	1
-effect	scripts/ci/identity_drift_check_replay.py:files	2
 effect	scripts/ci/identity_live_drift.py	1
 effect	scripts/ci/mirror_pinned_images.py	1
 effect	scripts/ci/mongo-ping.py:network	1
@@ -148,14 +145,12 @@ effect	scripts/ios_compile_check.py:files	5
 effect	scripts/ios_release.py	2
 effect	scripts/ios_release.py:files	9
 effect	scripts/js_quality_report.py	1
-effect	scripts/land_precheck.py:files	3
+effect	scripts/land_precheck.py:files	1
 effect	scripts/lib/code_tools/scalafix_tree.py:files	1
 effect	scripts/lib/code_tools/touched_tree.py	1
 effect	scripts/lib/code_tools/touched_tree.py:files	1
-effect	scripts/lib/identity_tooling/base/identity_context.py:files	2
 effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
-effect	scripts/lib/identity_tooling/identity_measure_refs.py:files	2
 effect	scripts/lib/identity_tooling/identity_what_if_record.py	1
 effect	scripts/lib/mobile/store_screenshots_common.py	1
 effect	scripts/lib/mobile/store_screenshots_common.py:files	9
@@ -195,7 +190,6 @@ effect	scripts/py-quality/report.py:files	1
 effect	scripts/ratchet_diff_cli.py	1
 effect	scripts/run-script-tests:files	1
 effect	scripts/run_script_tests_fixture.py:files	3
-effect	scripts/scalafix_move.py:files	3
 effect	scripts/scalafix_tree_fixture.py:files	2
 effect	scripts/stall_watch.py	2
 effect	scripts/tool_catalogue.py	1
@@ -298,8 +292,6 @@ mixed	scripts/agent_procs_core.py:read_git_state	4
 mixed	scripts/agent_procs_core.py:run	3
 mixed	scripts/agent_procs_watchers.py:environment_lines	3
 mixed	scripts/agent_procs_watchers.py:orphaned_watchers	4
-mixed	scripts/agent_procs_watchers.py:script_is_watching	4
-mixed	scripts/agent_procs_watchers.py:watching	7
 mixed	scripts/agent_time.py:default_tasks_dir	6
 mixed	scripts/ci/archive_recording.py:Archiver.corpus	3
 mixed	scripts/ci/archive_recording.py:Archiver.recording	9
@@ -383,7 +375,6 @@ mixed	scripts/ci/identity_drift_check_judge.py:Judge.conclude	3
 mixed	scripts/ci/identity_drift_check_judge.py:Judge.differential	4
 mixed	scripts/ci/identity_drift_check_judge.py:Judge.scenarios	6
 mixed	scripts/ci/identity_drift_check_judge.py:Judge.seed_diff	3
-mixed	scripts/ci/identity_drift_check_replay.py:Replayer.jvm_crash	6
 mixed	scripts/ci/identity_drift_check_store.py:Keys.code_of	4
 mixed	scripts/ci/identity_drift_check_store.py:Store.keep	6
 mixed	scripts/ci/identity_family_nightly.py:Walk.reach_argument	5
@@ -731,11 +722,7 @@ mixed	scripts/sbt-warm:stop	3
 mixed	scripts/sbt_warm_fixture.py:SbtWarmCase.end_keepers	5
 mixed	scripts/sbt_warm_fixture.py:SbtWarmCase.gone	3
 mixed	scripts/sbt_warm_fixture.py:SbtWarmCase.start	3
-mixed	scripts/scalafix_move.py:defines	3
-mixed	scripts/scalafix_move.py:move	5
-mixed	scripts/scalafix_move.py:scala_sources	6
 mixed	scripts/scalafix_move.py:scalafix_move	7
-mixed	scripts/scalafix_move.py:source_of	8
 mixed	scripts/scalafix_organize.py:check	3
 mixed	scripts/scalafix_organize.py:organize	6
 mixed	scripts/scalafix_tree_fixture.py:ScalafixToolCase.sbt_calls	3
