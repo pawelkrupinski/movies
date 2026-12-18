@@ -96,6 +96,19 @@ class SubprocessRunnerTest(unittest.TestCase):
         done = self.runner.capture(tool_process.Command([*SH, "tr a-z A-Z"], dict(os.environ), input="one\ntwo\n"))
         self.assertEqual((0, "ONE\nTWO\n"), (done.code, done.stdout))
 
+    def test_binary_input_reaches_stdin_untouched_for_capture_and_run(self) -> None:
+        blob = bytes(range(256)) * 400  # not text: a tar stream
+        done = self.runner.capture(tool_process.Command(["cat"], dict(os.environ), input=blob))
+        self.assertEqual(blob, done.stdout_bytes)
+        self.assertEqual(0, self.runner.run(tool_process.Command(["cat"], dict(os.environ), log=self.log, input=blob)))
+        with open(self.log, "rb") as f:
+            self.assertEqual(blob, f.read())
+
+    def test_recording_runner_keeps_the_bytes_of_a_run(self) -> None:
+        runner = tool_process.RecordingRunner()
+        runner.run(tool_process.Command(["tar", "-x"], {}, input=b"\xff\x00"))
+        self.assertEqual(b"\xff\x00", runner.commands[0].input)
+
     def test_capture_returns_the_status_and_both_streams(self) -> None:
         done = self.runner.capture(tool_process.Command([*SH, "echo out; echo err >&2; exit 4"], dict(os.environ)))
         self.assertEqual((4, "out\n", "err\n"), (done.code, done.stdout, done.stderr))
