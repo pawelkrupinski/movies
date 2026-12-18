@@ -2,12 +2,20 @@ package pl.kinowo
 
 import android.content.Context
 import android.os.Build
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import java.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
 import pl.kinowo.auth.AuthRepository
+import pl.kinowo.auth.HiddenFilmsClient
 import pl.kinowo.auth.HttpHiddenFilmsClient
 import pl.kinowo.auth.HttpLanguageClient
+import pl.kinowo.auth.LanguageClient
 import pl.kinowo.auth.SharedPrefsPendingVerifierStore
+import pl.kinowo.auth.StateSyncService
 import pl.kinowo.data.CatalogCache
 import pl.kinowo.data.CatalogRepository
 import pl.kinowo.data.ClientSupportGate
@@ -15,14 +23,16 @@ import pl.kinowo.data.DetailsRepository
 import pl.kinowo.data.JsonListCache
 import pl.kinowo.data.RepertoireRepository
 import pl.kinowo.data.UserPreferences
+import pl.kinowo.location.GrantedLocationSource
 import pl.kinowo.location.LocationCityResolver
 import pl.kinowo.model.Country
 import pl.kinowo.model.Film
 import pl.kinowo.model.FilmDetails
+import pl.kinowo.net.CinemaCatalogApi
 import pl.kinowo.net.KinowoApi
 import pl.kinowo.net.PersistentCookieJar
 import pl.kinowo.net.appUserAgent
-import pl.kinowo.ui.KinowoViewModelFactory
+import pl.kinowo.ui.KinowoViewModel
 
 /**
  * The composition root's object graph for [country]'s deployment, over the
@@ -64,4 +74,31 @@ internal fun kinowoViewModelFactory(
         hiddenFilmsClient, languageClient, api, catalogRepository, LocationCityResolver(context, elapsedRealtimeNanos),
         ClientSupportGate(api, appVersion), clock,
     )
+}
+
+/** Builds the [KinowoViewModel] with the one scope it shares with its [StateSyncService]. */
+class KinowoViewModelFactory(
+    private val repository: RepertoireRepository,
+    private val detailsRepository: DetailsRepository,
+    private val prefs: UserPreferences,
+    internal val authRepository: AuthRepository,
+    internal val hiddenFilmsClient: HiddenFilmsClient,
+    internal val languageClient: LanguageClient,
+    private val catalogApi: CinemaCatalogApi,
+    private val catalogRepository: CatalogRepository,
+    private val location: GrantedLocationSource,
+    private val clientSupportGate: ClientSupportGate,
+    private val clock: Clock,
+) : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+        // What the default `viewModelScope` would be; built here so the sync
+        // service shares it and is cancelled with the ViewModel.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val sync = StateSyncService(prefs, authRepository.user, hiddenFilmsClient, languageClient, scope)
+        return KinowoViewModel(
+            repository, detailsRepository, prefs, authRepository, sync,
+            catalogApi, catalogRepository, location, clientSupportGate, clock, scope,
+        ) as T
+    }
 }
