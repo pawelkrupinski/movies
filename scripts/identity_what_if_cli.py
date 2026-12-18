@@ -105,9 +105,7 @@ scripts/jvm-gate."""
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
-import time
 import traceback
 from typing import Dict, List, NoReturn
 
@@ -115,6 +113,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from seams import tool_files  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import gate_run  # noqa: E402
 import tool_process  # noqa: E402
@@ -131,9 +130,9 @@ def keep_served(pid: str, env: Dict[str, str]) -> NoReturn:
     gate_run.become_keeper(pid, KEPT_PATTERN, TOOL, env)
 
 
-def start(command: tool_process.Command) -> "subprocess.Popen[bytes]":
-    """A command in the background (the head's compile), its stdout dropped, its stderr this tool's."""
-    return subprocess.Popen(list(command.argv), env=dict(command.env), stdout=subprocess.DEVNULL)
+def start(command: tool_process.Command) -> "machine.Process[bytes]":
+    """A command in the background (the head's compile), its stdout dropped, its stderr and stdin this tool's."""
+    return machine.spawn(command.argv, machine.Ran(env=dict(command.env), out=machine.QUIET), stdin=None)
 
 
 def unchecked(e: Exception) -> int:
@@ -165,12 +164,12 @@ def guarded(ctx: Context) -> int:
         return unchecked(e)
 
 
-def main(argv: List[str], env: Dict[str, str], files: tool_files.Files) -> int:
+def main(argv: List[str], env: Dict[str, str], files: tool_files.Files, runner: tool_process.Runner, clock: Clock) -> int:
     sys.stdout.reconfigure(line_buffering=True)  # type: ignore[attr-defined] # in order with stderr, as the shell's
     if argv[:1] == ["--keep-served"] and len(argv) > 1:
         keep_served(argv[1], env)
     if argv[:1] == ["--stop-served"]:
-        KeptJvms(Context(Options(argv=argv), env, tool_process.SubprocessRunner(), time.time, time.sleep, files)).stop_all()
+        KeptJvms(Context(Options(argv=argv), env, runner, clock.wall, clock.sleep, files)).stop_all()
         return 0
     try:
         o = parse(argv, env)
@@ -182,8 +181,9 @@ def main(argv: List[str], env: Dict[str, str], files: tool_files.Files) -> int:
         if e.usage:
             print(__doc__ or "", file=sys.stderr)
         return 2
-    return guarded(Context(o, env, tool_process.SubprocessRunner(), time.time, time.sleep, files))
+    return guarded(Context(o, env, runner, clock.wall, clock.sleep, files))
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], dict(machine.environment()), tool_files.Files.here()))
+    sys.exit(main(sys.argv[1:], dict(machine.environment()), tool_files.Files.here(), tool_process.SubprocessRunner(),
+                  SystemClock()))

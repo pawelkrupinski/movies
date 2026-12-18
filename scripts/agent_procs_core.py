@@ -1,16 +1,16 @@
 """The process and worktree model behind scripts/agent-procs: the ps / lsof tables read into `Process` records, the
-`git worktree list` read into `Worktree` records, each worktree's state and the suggestion drawn from it. Stdlib
-and scripts/lib's Files; the tool and its test read it from beside scripts/agent-procs."""
+`git worktree list` read into `Worktree` records, each worktree's state and the suggestion drawn from it. Commands run
+through an injected `Commands`, files through Files, the environment and the clock are values its main reads once; the
+tool and its test read it from beside scripts/agent-procs."""
 from __future__ import annotations
 
 import concurrent.futures
 import os
 import re
 import shlex
-import subprocess
-import time
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Mapping, Optional
 
+import tool_process
 from seams.tool_files import Files
 
 GIB_KB = 1024 * 1024
@@ -20,13 +20,19 @@ WORK_KEYWORDS = ("sbt", "java", "identity-slice", "identity_slice", "convergence
                  "chrome", "node ")
 
 
-def run(command: List[str], cwd: Optional[str] = None) -> "subprocess.CompletedProcess[str]":
-    environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    return subprocess.run(command, cwd=cwd, env=environment, capture_output=True, text=True)
+class Commands:
+    """Runs `ps`, `lsof` and `git` through the injected runner, in the caller's environment less its GIT_* variables
+    (a hook's GIT_DIR would point `git -C` at the wrong repository)."""
 
+    def __init__(self, runner: tool_process.Runner, environment: Mapping[str, str]) -> None:
+        self.runner = runner
+        self.environment = {k: v for k, v in environment.items() if not k.startswith("GIT_")}
 
-def git(root: str, *args: str) -> str:
-    return run(["git", "-C", root, *args]).stdout
+    def capture(self, argv: List[str]) -> tool_process.Captured:
+        return self.runner.capture(tool_process.Command(argv, self.environment))
+
+    def git(self, root: str, *args: str) -> str:
+        return self.capture(["git", "-C", root, *args]).stdout
 
 
 def parse_clock(text: str) -> float:
@@ -89,16 +95,17 @@ def parse_process_line(line: str) -> Optional[Process]:
         return None
 
 
-def table_command(override_name: str, default: List[str]) -> List[str]:
-    override = os.environ.get(override_name)
+def table_command(environment: Mapping[str, str], override_name: str, default: List[str]) -> List[str]:
+    override = environment.get(override_name)
     return shlex.split(override) if override else default
 
 
-def processes() -> Dict[int, Process]:
-    ps = table_command("AGENT_PROCS_PS_COMMAND",
+def processes(commands: Commands, environment: Mapping[str, str]) -> Dict[int, Process]:
+    ps = table_command(environment, "AGENT_PROCS_PS_COMMAND",
                        ["ps", "-U", str(os.getuid()), "-o", "pid=,ppid=,rss=,cputime=,etime=,command="])
-    lsof = table_command("AGENT_PROCS_CWD_COMMAND", ["lsof", "-a", "-d", "cwd", "-u", str(os.getuid()), "-Fpn"])
-    return with_cwds(run(ps).stdout, run(lsof).stdout)
+    lsof = table_command(environment, "AGENT_PROCS_CWD_COMMAND",
+                         ["lsof", "-a", "-d", "cwd", "-u", str(os.getuid()), "-Fpn"])
+    return with_cwds(commands.capture(ps).stdout, commands.capture(lsof).stdout)
 
 
 def with_cwds(ps_output: str, lsof_output: str) -> Dict[int, Process]:
@@ -117,7 +124,7 @@ def with_cwds(ps_output: str, lsof_output: str) -> Dict[int, Process]:
     return found
 
 
-def ancestors(found: Dict[int, Process]) -> "set[int]":
+def ancestors(found: Dict[int, Process], commands: Commands) -> "set[int]":
     """This process and every parent up the real process tree — the caller's shell and agent session — read from
     the process table already listed (`found`), so a shell where `ps -p <pid>` cannot see a parent (a sandboxed
     agent's) is still spared; ps per hop only for a pid the table lacks."""
@@ -130,7 +137,7 @@ def ancestors(found: Dict[int, Process]) -> "set[int]":
         elif pid in found:
             pid = found[pid].ppid
         else:
-            parent = run(["ps", "-o", "ppid=", "-p", str(pid)]).stdout.strip()
+            parent = commands.capture(["ps", "-o", "ppid=", "-p", str(pid)]).stdout.strip()
             pid = int(parent) if parent.isdigit() else 0
     return chain
 
@@ -178,8 +185,8 @@ def apply_worktree_line(tree: Worktree, line: str) -> None:
         tree.lock = line[6:].strip() or "locked"
 
 
-def worktrees(root: str) -> List[Worktree]:
-    return worktrees_in(git(root, "worktree", "list", "--porcelain"))
+def worktrees(root: str, commands: Commands) -> List[Worktree]:
+    return worktrees_in(commands.git(root, "worktree", "list", "--porcelain"))
 
 
 def worktrees_in(porcelain: str) -> List[Worktree]:
@@ -199,16 +206,6 @@ def worktrees_in(porcelain: str) -> List[Worktree]:
     return found
 
 
-def alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-        return True
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-
-
 def owner_of(worktree: str, found: List[Worktree]) -> Optional[Worktree]:
     """The most specific worktree a process's cwd lies in (the root checkout contains the others)."""
     best: Optional[Worktree] = None
@@ -222,20 +219,20 @@ def count_lines(output: str, prefix: str = "") -> int:
     return len([line for line in output.splitlines() if line and line.startswith(prefix)])
 
 
-def read_git_state(tree: Worktree, origin: str, files: Files) -> None:
+def read_git_state(tree: Worktree, origin: str, files: Files, commands: Commands, now: float) -> None:
     tree.exists = files.is_dir(tree.path)
     if not tree.exists:
         tree.unreadable, tree.dirty, tree.unmerged, tree.commit_age = False, 0, 0, None
         return
-    status = run(["git", "-C", tree.path, "status", "--porcelain"])
-    cherry = run(["git", "-C", tree.path, "cherry", origin, "HEAD"])
+    status = commands.capture(["git", "-C", tree.path, "status", "--porcelain"])
+    cherry = commands.capture(["git", "-C", tree.path, "cherry", origin, "HEAD"])
     # A git that FAILS here is no evidence of a clean, merged tree: read as "0 dirty, 0 unmerged" it made a
     # worktree git could not read `removable`, and prune deleted it with whatever it held.
-    tree.unreadable = status.returncode != 0 or cherry.returncode != 0
+    tree.unreadable = status.code != 0 or cherry.code != 0
     tree.dirty = count_lines(status.stdout)
     tree.unmerged = count_lines(cherry.stdout, "+")
-    stamp = git(tree.path, "log", "-1", "--format=%ct").strip()
-    tree.commit_age = time.time() - int(stamp) if stamp.isdigit() else None
+    stamp = commands.git(tree.path, "log", "-1", "--format=%ct").strip()
+    tree.commit_age = now - int(stamp) if stamp.isdigit() else None
 
 
 def suggest(tree: Worktree) -> str:
@@ -244,8 +241,9 @@ def suggest(tree: Worktree) -> str:
     return "orphan-procs" if any(not p.idle for p in tree.processes) else "removable"
 
 
-def inspect_one(tree: Worktree, main_path: str, origin: str, files: Files) -> None:
-    read_git_state(tree, origin, files)
+def inspect_one(tree: Worktree, main_path: str, origin: str, files: Files, commands: Commands, now: float,
+                alive: Callable[[int], bool]) -> None:
+    read_git_state(tree, origin, files, commands, now)
     match = re.search(r"pid (\d+)", tree.lock or "")
     tree.lock_pid = int(match.group(1)) if match else None
     tree.live_owner = tree.lock_pid is not None and alive(tree.lock_pid)
@@ -253,8 +251,8 @@ def inspect_one(tree: Worktree, main_path: str, origin: str, files: Files) -> No
     tree.suggestion = suggest(tree)
 
 
-def inspect(all_worktrees: List[Worktree], main_path: str, origin: str, files: Files) -> None:
+def inspect(all_worktrees: List[Worktree], main_path: str, origin: str, files: Files, commands: Commands, now: float,
+            alive: Callable[[int], bool]) -> None:
     # Three git calls per worktree, on a machine that is busy by definition: fan them out.
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(inspect_one, all_worktrees, [main_path] * len(all_worktrees), [origin] * len(all_worktrees),
-                            [files] * len(all_worktrees)))
+        list(pool.map(lambda tree: inspect_one(tree, main_path, origin, files, commands, now, alive), all_worktrees))

@@ -29,7 +29,6 @@ import json
 import os
 import re
 import sys
-import time
 from datetime import datetime
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
@@ -40,6 +39,7 @@ from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 TOOL = "ci-sbt"
@@ -187,8 +187,10 @@ def print_file(files: Files, path: str) -> None:
 
 
 class CiSbt:
-    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, files: Files) -> None:
+    def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, files: Files,
+                 clock: Clock) -> None:
         self.o = o
+        self.clock = clock
         self.files = files
         self.env = env
         self.runner = runner
@@ -267,14 +269,14 @@ class CiSbt:
     def completed(self, run: str) -> Dict[str, Any]:
         """The run's view once it completed; NoVerdict past the deadline."""
         timeout = int(self.env.get("KINOWO_CI_SBT_TIMEOUT") or "10800")
-        deadline = int(machine.monotonic()) + timeout
+        deadline = int(self.clock.monotonic()) + timeout
         while True:
             run_view = self.view(run)
             if run_view.get("status") == "completed":
                 return run_view
-            if int(machine.monotonic()) >= deadline:
+            if int(self.clock.monotonic()) >= deadline:
                 raise NoVerdict(f"run {run} did not complete within {timeout}s")
-            time.sleep(int(self.env.get("KINOWO_CI_SBT_POLL") or "30"))
+            self.clock.sleep(int(self.env.get("KINOWO_CI_SBT_POLL") or "30"))
 
     def sbt_log(self, run: str) -> None:
         """The run's sbt log: printed, into --log, or (--quiet) neither."""
@@ -315,7 +317,8 @@ def main() -> int:
     if o is None:
         return code or 0
     try:
-        return CiSbt(o, dict(machine.environment()), tool_process.SubprocessRunner(), Files.here()).main()
+        return CiSbt(o, dict(machine.environment()), tool_process.SubprocessRunner(), Files.here(),
+                      SystemClock()).main()
     except NoVerdict as e:
         say(str(e))
         return 2

@@ -247,6 +247,15 @@ def send(pid: int, signum: int, group: bool = False) -> bool:
     return True
 
 
+def delivery_error(pid: int, signum: int) -> Optional[OSError]:
+    """Why `signum` did not reach `pid` (None when it did)."""
+    try:
+        os.kill(pid, signum)
+    except OSError as error:
+        return error
+    return None
+
+
 def signals_into(signums: Sequence[int]) -> "queue.SimpleQueue[int]":
     """A queue each of `signums` this process gets is put on, for its main loop to read: nothing runs in the handler but the put."""
     received: "queue.SimpleQueue[int]" = queue.SimpleQueue()

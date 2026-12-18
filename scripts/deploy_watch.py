@@ -10,7 +10,6 @@ import operator
 import os
 import re
 import shlex
-import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -19,6 +18,7 @@ from typing import Any, Callable, Mapping
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
+import tool_process  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_clock import SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
@@ -86,7 +86,7 @@ def duration(text: str) -> float:
     return int(m.group(1)) * {"s": 1, "": 60, "m": 60, "h": 3600}[m.group(2)]
 
 
-def prometheus_query(env: Mapping[str, str], promql: str) -> list[dict[str, Any]]:
+def prometheus_query(runner: tool_process.Runner, env: Mapping[str, str], promql: str) -> list[dict[str, Any]]:
     """One instant query, through DEPLOY_WATCH_QUERY (a command given the query, printing Prometheus' JSON) or by
     default `ssh monitoring-1 curl` against the fleet's Prometheus (reachable only from the monitoring host)."""
     override = env.get("DEPLOY_WATCH_QUERY")
@@ -96,11 +96,11 @@ def prometheus_query(env: Mapping[str, str], promql: str) -> list[dict[str, Any]
         url = env.get("DEPLOY_WATCH_PROMETHEUS", PROMETHEUS)
         cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "monitoring-1",
                f"curl -sS --max-time 60 --data-urlencode query={shlex.quote(promql)} {url}/api/v1/query"]
-    done = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    done = runner.capture(tool_process.Command(cmd, env, timeout=120))
     try:
         answer = json.loads(done.stdout)
     except json.JSONDecodeError:
-        raise RuntimeError(f"unreadable answer (exit {done.returncode}): {(done.stderr or done.stdout).strip()[:300]}")
+        raise RuntimeError(f"unreadable answer (exit {done.code}): {(done.stderr or done.stdout).strip()[:300]}")
     if answer.get("status") != "success":
         raise RuntimeError(f"query failed: {answer.get('error', answer)}")
     return answer["data"]["result"]
@@ -300,4 +300,4 @@ def print_verdict(checks: list[Check], countries: list[str], tag: str, failed: d
 
 if __name__ == "__main__":
     system = SystemClock()
-    sys.exit(main(sys.argv[1:], partial(prometheus_query, machine.environment()), system.wall, system.sleep, Files.here()))
+    sys.exit(main(sys.argv[1:], partial(prometheus_query, tool_process.SubprocessRunner(), machine.environment()), system.wall, system.sleep, Files.here()))

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Set, Tuple
 
-from agent_procs_core import Process, run, table_command
+from agent_procs_core import Commands, Process, table_command
 from seams.tool_files import Files
 
 # A poll loop or a waiting tool, in a command line or a scratchpad script's text.
@@ -16,18 +16,17 @@ SCRATCH = re.compile(r"^(/private)?/tmp/|^(/private)?/var/folders/|/scratchpad/"
 SESSION_KEYS = ("CLAUDE_PID", "CLAUDE_CODE_SESSION_ID")
 
 
-def environment_line(files: Files, pid: int) -> str:
+def environment_line(files: Files, commands: Commands, pid: int) -> str:
     try:
         return f"{pid} " + files.read_bytes(f"/proc/{pid}/environ").decode(errors="replace").replace("\0", " ")
     except OSError:
-        return f"{pid} " + run(["ps", "eww", "-o", "command=", "-p", str(pid)]).stdout
+        return f"{pid} " + commands.capture(["ps", "eww", "-o", "command=", "-p", str(pid)]).stdout
 
 
-def environment_lines(files: Files, pids: Set[int]) -> List[str]:
-    override = os.environ.get("AGENT_PROCS_ENV_COMMAND")
-    if override:
-        return run(table_command("AGENT_PROCS_ENV_COMMAND", [])).stdout.splitlines()
-    return [environment_line(files, pid) for pid in pids]
+def environment_lines(files: Files, commands: Commands, environment: Mapping[str, str], pids: Set[int]) -> List[str]:
+    if environment.get("AGENT_PROCS_ENV_COMMAND"):
+        return commands.capture(table_command(environment, "AGENT_PROCS_ENV_COMMAND", [])).stdout.splitlines()
+    return [environment_line(files, commands, pid) for pid in pids]
 
 
 def session_values(rest: str) -> Dict[str, str]:
@@ -39,9 +38,10 @@ def session_values(rest: str) -> Dict[str, str]:
     return values
 
 
-def session_environments(files: Files, pids: Set[int]) -> Dict[int, Dict[str, str]]:
+def session_environments(files: Files, commands: Commands, environment: Mapping[str, str],
+                         pids: Set[int]) -> Dict[int, Dict[str, str]]:
     """{pid: {CLAUDE_PID, CLAUDE_CODE_SESSION_ID}} for those of `pids` started by an agent session."""
-    return environments_in(environment_lines(files, pids), pids)
+    return environments_in(environment_lines(files, commands, environment, pids), pids)
 
 
 def environments_in(lines: List[str], pids: Set[int]) -> Dict[int, Dict[str, str]]:
@@ -78,10 +78,11 @@ def watching(files: Files, process: Process, found: Dict[int, Process], depth: i
     return False
 
 
-def orphaned_watchers(files: Files, found: Dict[int, Process]) -> List[Tuple[Process, str]]:
+def orphaned_watchers(files: Files, commands: Commands, environment: Mapping[str, str],
+                      found: Dict[int, Process]) -> List[Tuple[Process, str]]:
     """[(process, its session id)] for every watcher whose agent session (CLAUDE_PID) has ended."""
     candidates = {p.pid: p for p in found.values() if p.pid != os.getpid() and watching(files, p, found)}
-    return orphans_of(candidates, session_environments(files, set(candidates)), found)
+    return orphans_of(candidates, session_environments(files, commands, environment, set(candidates)), found)
 
 
 def orphans_of(candidates: Dict[int, Process], environments: Dict[int, Dict[str, str]],
