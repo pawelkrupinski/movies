@@ -57,7 +57,6 @@ parallel emulator count · CLEAN_FILM="…" for a clean German detail (showtimes
 lags) · BUILD=1 force rebuild+install · AVD=<name> · NO_OPEN=1 skip the Preview."""
 from __future__ import annotations
 
-import io
 import os
 import queue
 import sys
@@ -69,7 +68,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from mobile.store_screenshots_common import (COUNTRY, Edge, Lock, Output, Store, all_top_counts,  # noqa: E402
+from mobile.store_screenshots_common import (COUNTRY, Edge, Lock, LogStream, Output, Store, all_top_counts,  # noqa: E402
                                       capture_args, cmd_top, countries_of, country_top, effective_k, exit_code, naps,
                                       noise_file, open_preview, preview_all, run_worker, usage_of,
                                       worker_slice)
@@ -253,7 +252,7 @@ class Pool:
         main = self.driver
         code = 0
         files = main.rig.files
-        log = io.StringIO()
+        log = LogStream(files, self.logs.paths[w])
         noise = files.temporary_file("tmp", "", parent=main.rig.env.get("TMPDIR"))
         try:
             output = Output(noise, files, out=log, err=log)
@@ -268,7 +267,6 @@ class Pool:
                 log.write(traceback.format_exc())
                 code = 1
         finally:
-            files.write_text(self.logs.paths[w], log.getvalue())
             files.remove(noise)
         self.ended.put((w, code))
 

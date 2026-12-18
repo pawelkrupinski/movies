@@ -25,6 +25,16 @@ class DecisionsTest(unittest.TestCase):
         self.assertEqual(11, common.after_highest(["009.png", "10.png", "notes.txt", "x.png"]))
         self.assertEqual(1, common.after_highest([]))
 
+    def test_a_log_stream_is_on_disk_after_each_write_not_when_its_writer_ends(self) -> None:
+        files = Files.in_memory()
+        path = files.temporary_file("log", "")
+        stream = common.LogStream(files, path)
+        output = common.Output("/work/noise", files, out=stream, err=stream)
+        output.say("first")
+        self.assertIn("first", files.read_text(path))
+        output.warn("second")
+        self.assertEqual(["first", "second"], [part.split("m ", 1)[1] for part in files.read_text(path).splitlines()])
+
     def test_the_noise_tail_is_the_last_five_lines_or_nothing(self) -> None:
         files = Files.in_memory()
         self.assertEqual("", common.noise_tail(files, "/work/noise"))

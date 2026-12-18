@@ -9,6 +9,7 @@ pause (a wait loop counts its nominal seconds, so it stays bounded without them)
 from __future__ import annotations
 
 import concurrent.futures
+import io
 import math
 import os
 import re
@@ -74,6 +75,21 @@ def fold(text: str) -> str:
 # ── output ────────────────────────────────────────────────────────────────────
 class Died(Exception):
     """A die(): its message already printed; the run (or, in a worker, the city) ends."""
+
+
+class LogStream(io.TextIOBase):
+    """A text stream whose every write lands at the end of the file at once, so a log is on disk while its writer runs."""
+
+    def __init__(self, files: Files, path: str) -> None:
+        self.files = files
+        self.path = path
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, text: str) -> int:
+        self.files.append_text(self.path, text)
+        return len(text)
 
 
 class Output:
