@@ -10,6 +10,9 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ios_compile_check as check  # noqa: E402
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from seams.tool_files import Files  # noqa: E402
+
 RACE = "/w/Foo.swift:12:5: warning: capture of 'self' with non-Sendable type 'Foo' in a '@Sendable' closure"
 
 
@@ -46,6 +49,20 @@ class TargetVerdictTest(unittest.TestCase):
     def test_a_missing_manifest_floor_says_nothing_rather_than_agreeing_with_nothing(self) -> None:
         self.assertEqual((False, "iOS deployment targets disagree: project.pbxproj says nothing, Package.swift nothing"
                                  " — raise both together"), check.target_verdict([], []))
+
+
+class DeploymentTargetFilesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.files = Files.in_memory()
+        self.files.write_text("ios/Kinowo.xcodeproj/project.pbxproj", "x IPHONEOS_DEPLOYMENT_TARGET = 17.0;\n")
+
+    def test_the_floors_are_read_from_the_files_it_holds(self) -> None:
+        self.files.write_text("ios/Package.swift", "platforms: [.iOS(.v17)]\n")
+        self.assertTrue(check.deployment_target(self.files, {}))
+
+    def test_a_missing_file_reads_as_no_floor(self) -> None:
+        self.assertEqual([], check.matches(self.files, "ios/Package.swift", r"(.*)", lambda m: m.group(1)))
+        self.assertFalse(check.deployment_target(self.files, {}))
 
 
 if __name__ == "__main__":

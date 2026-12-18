@@ -2,6 +2,7 @@
 """The decisions of store_screenshots_common.py the drivers' black-box tests reach only through a device or a backend."""
 from __future__ import annotations
 
+import io
 import os
 import sys
 import tempfile
@@ -10,6 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import store_screenshots_common as common  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 class DecisionsTest(unittest.TestCase):
@@ -51,6 +53,36 @@ class DecisionsTest(unittest.TestCase):
                           "   11.  120  london                 London",
                           "   12.   99  leeds                  Leeds"],
                          common.top_table("uk", 2, 11, 40, [(120, "london", "London"), (99, "leeds", "Leeds")]))
+
+
+class LockTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.files = Files.in_memory()
+        self.files.make_directories("/locks")
+        self.err = io.StringIO()
+
+    def lock(self) -> "common.Lock":
+        output = common.Output("", out=io.StringIO(), err=self.err)
+        return common.Lock(self.files, {"LOCK_ROOT": "/locks"}, output, "android")
+
+    def test_the_holder_writes_its_pid_and_release_clears_the_lock(self) -> None:
+        held = self.lock()
+        held.acquire()
+        self.assertEqual(f"{os.getpid()}\n", self.files.read_text("/locks/kinowo-screenshots-android.lock/pid"))
+        held.release()
+        self.assertFalse(self.files.exists("/locks/kinowo-screenshots-android.lock"))
+
+    def test_a_live_holder_refuses_a_second_run(self) -> None:
+        self.lock().acquire()
+        with self.assertRaises(common.Died):
+            self.lock().acquire()
+        self.assertIn(f"pid {os.getpid()}", self.err.getvalue())
+
+    def test_a_killed_runs_lock_is_cleared_and_retaken(self) -> None:
+        self.files.write_text("/locks/kinowo-screenshots-android.lock/pid", "999999999\n")
+        self.lock().acquire()
+        self.assertIn("clearing a stale android lock left by pid 999999999", self.err.getvalue())
+        self.assertEqual(f"{os.getpid()}\n", self.files.read_text("/locks/kinowo-screenshots-android.lock/pid"))
 
 
 if __name__ == "__main__":

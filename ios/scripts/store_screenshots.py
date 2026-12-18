@@ -80,6 +80,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from processes import machine  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from mobile.store_screenshots_common import (COUNTRY, Edge, Lock, Output, Store, all_top_counts,  # noqa: E402
                                       capture_args, city_slug, cmd_top, country_base, countries_of, country_top,
                                       exit_code, get, naps, noise_file, open_preview, preview_all,
@@ -144,8 +145,9 @@ def parsed_devices(listing: str) -> List[Dict[str, str]]:
 class SimHost:
     """The processes and files the simulators touch, one effect a call (Simulators decides, this does)."""
 
-    def __init__(self, runner: Runner, env: Mapping[str, str], noise: str) -> None:
+    def __init__(self, runner: Runner, files: Files, env: Mapping[str, str], noise: str) -> None:
         self.runner = runner
+        self.files = files
         self.env = env
         self.noise = noise
 
@@ -161,13 +163,13 @@ class SimHost:
         return os.access(path, os.X_OK)
 
     def is_dir(self, path: str) -> bool:
-        return os.path.isdir(path)
+        return self.files.is_dir(path)
 
     def has_content(self, path: str) -> bool:
-        return os.path.isfile(path) and os.path.getsize(path) > 0
+        return self.files.is_file(path) and self.files.size(path) > 0
 
     def mtime(self, path: str) -> float:
-        return os.path.getmtime(path)
+        return self.files.mtime(path)
 
     def source_files(self, root: str) -> Iterator[str]:
         """Every file under `root`, the build outputs pruned, as the walk reaches it."""
@@ -356,8 +358,8 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     output = Output(noise)
     store = Store(env, output, os.path.join(REPO_ROOT, "ios/store/listings"), Edge(env), shots_per_city=5,
                   countries=countries_of(env))
-    simulators = Simulators(env, output, noise, SimHost(SubprocessRunner(), env, noise))
-    lock = Lock(env, output, "ios")
+    simulators = Simulators(env, output, noise, SimHost(SubprocessRunner(), Files.here(), env, noise))
+    lock = Lock(Files.here(), env, output, "ios")
     return exit_code(lambda: dispatch(Driver(store, simulators), lock, argv), noise, simulators.shutdown,
                      lock.release)
 

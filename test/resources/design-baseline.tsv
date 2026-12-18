@@ -87,7 +87,7 @@ effect	ios/Kinowo/Views/CityChoiceView.swift	1
 effect	ios/Kinowo/Views/CityGate.swift	1
 effect	ios/Kinowo/Views/LocalizedCaptions.swift	1
 effect	ios/Kinowo/Views/ShowingsView.swift	1
-effect	ios/scripts/store_screenshots.py:files	4
+effect	ios/scripts/store_screenshots.py:files	1
 effect	scripts/agent-procs	2
 effect	scripts/agent_procs_core.py	3
 effect	scripts/agent_procs_watchers.py	1
@@ -132,11 +132,9 @@ effect	scripts/identity_slice_cli_keys.py	1
 effect	scripts/identity_what_if_cli.py	1
 effect	scripts/identity_what_if_cli_fixture.py	1
 effect	scripts/ios-simulators	2
-effect	scripts/ios-simulators:files	5
 effect	scripts/ios_compile_check.py	1
-effect	scripts/ios_compile_check.py:files	5
+effect	scripts/ios_compile_check.py:files	2
 effect	scripts/ios_release.py	2
-effect	scripts/ios_release.py:files	9
 effect	scripts/js_quality_report.py	1
 effect	scripts/land_precheck.py:files	1
 effect	scripts/lib/code_tools/scalafix_tree.py:files	1
@@ -146,7 +144,7 @@ effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
 effect	scripts/lib/identity_tooling/identity_what_if_record.py	1
 effect	scripts/lib/mobile/store_screenshots_common.py	1
-effect	scripts/lib/mobile/store_screenshots_common.py:files	9
+effect	scripts/lib/mobile/store_screenshots_common.py:files	4
 effect	scripts/lib/mobile/store_screenshots_fixture.py:files	4
 effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
@@ -545,9 +543,7 @@ mixed	scripts/ios-simulators:descendants	6
 mixed	scripts/ios-simulators:run	5
 mixed	scripts/ios-simulators:sweep	6
 mixed	scripts/ios-simulators:used_outside	6
-mixed	scripts/ios_compile_check.py:deployment_target	3
 mixed	scripts/ios_compile_check.py:linux_build	4
-mixed	scripts/ios_release.py:build_number	3
 mixed	scripts/ios_release.py:check_sdk	4
 mixed	scripts/ios_release.py:run_logged	4
 mixed	scripts/js_quality_report.py:ensure_tools	5

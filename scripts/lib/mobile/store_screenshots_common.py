@@ -12,7 +12,6 @@ import concurrent.futures
 import math
 import os
 import re
-import shutil
 import signal
 import sys
 import tempfile
@@ -21,6 +20,7 @@ from dataclasses import dataclass, field
 from types import FrameType
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, TextIO, Tuple
 
+from seams.tool_files import Files
 from mobile.store_edge import Edge as Edge, after_highest as after_highest, existing as existing  # noqa: F401
 from mobile.store_edge import make_directory as make_directory, naps as naps, next_shot_number as next_shot_number
 
@@ -130,7 +130,8 @@ def positive(text: str) -> Optional[int]:
 # pkill of the AVD's qemu and deleting its locks, and both allocate device slots from the same end. A directory is the
 # lock (mkdir is atomic, macOS has no flock(1)); the holder's pid inside tells a killed run's lock from a live one.
 class Lock:
-    def __init__(self, env: Mapping[str, str], output: Output, resource: str) -> None:
+    def __init__(self, files: Files, env: Mapping[str, str], output: Output, resource: str) -> None:
+        self.files = files
         root = env.get("LOCK_ROOT") or env.get("TMPDIR") or "/tmp"
         self.dir = os.path.join(root, f"kinowo-screenshots-{resource}.lock")
         self.output = output
@@ -141,8 +142,7 @@ class Lock:
         if not self._made():
             self._take_over()
         self.held = True
-        with open(os.path.join(self.dir, "pid"), "w") as f:
-            f.write(f"{os.getpid()}\n")
+        self.files.write_text(os.path.join(self.dir, "pid"), f"{os.getpid()}\n")
 
     def _take_over(self) -> None:
         """The lock was taken: refused while its holder lives, cleared and retaken when it is a killed run's."""
@@ -154,27 +154,19 @@ class Lock:
         self._retake()
 
     def _retake(self) -> None:
-        shutil.rmtree(self.dir, ignore_errors=True)
+        self.files.remove_tree(self.dir)
         if not self._made():
             raise self.output.die(f"could not take the {self.resource} lock at {self.dir}")
 
     def _made(self) -> bool:
-        try:
-            os.mkdir(self.dir)
-        except OSError:
-            return False
-        return True
+        return self.files.claim_directory(self.dir)
 
     def _holder(self) -> str:
-        try:
-            with open(os.path.join(self.dir, "pid")) as f:
-                return f.read().strip()
-        except OSError:
-            return ""
+        return self.files.read_text_or(os.path.join(self.dir, "pid"), "").strip()
 
     def release(self) -> None:
         if self.held:
-            shutil.rmtree(self.dir, ignore_errors=True)
+            self.files.remove_tree(self.dir)
             self.held = False
 
 

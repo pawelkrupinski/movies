@@ -24,12 +24,14 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
 from types import FrameType
 from typing import List, Mapping, Optional, Sequence, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from seams.tool_files import Files  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEAM_ID = "CQ4YC43YDM"
@@ -81,9 +83,9 @@ def version_key(version: str) -> Tuple[int, ...]:
     return tuple(int(part) if part.isdigit() else -1 for part in version.split("."))
 
 
-def run_logged(argv: Sequence[str], log: str, why: str, env: Optional[Mapping[str, str]] = None) -> None:
+def run_logged(files: Files, argv: Sequence[str], log: str, why: str, env: Optional[Mapping[str, str]] = None) -> None:
     """The command, stdout and stderr into `log`; Died(`<why> — see <log>`) when it fails."""
-    with open(log, "wb") as sink:
+    with files.writer(log) as sink:
         try:
             code = subprocess.run(list(argv), stdout=sink, stderr=subprocess.STDOUT,
                                   env=dict(env) if env is not None else None).returncode
@@ -134,17 +136,16 @@ def require_clean_tree(version: str) -> None:
                    " tag won't match what this build actually contains")
 
 
-def archive_and_export(build: str) -> str:
+def archive_and_export(files: Files, build: str) -> str:
     """The unit tests, the archive and the export: the ipa's path."""
     # The SPM target excludes every SwiftUI file, so this proves the MODEL/parser layer only -- the archive below is
     # what type-checks Views/.
     say("unit tests")
-    run_logged(["swift", "test", "--package-path", f"{REPO_ROOT}/ios"], f"{build}/test.log", "swift test failed")
+    run_logged(files, ["swift", "test", "--package-path", f"{REPO_ROOT}/ios"], f"{build}/test.log", "swift test failed")
     ok("tests green")
-    with open(f"{build}/ExportOptions.plist", "w") as f:
-        f.write(EXPORT_OPTIONS)
+    files.write_text(f"{build}/ExportOptions.plist", EXPORT_OPTIONS)
     say("archive")
-    run_logged(["xcodebuild", "archive",
+    run_logged(files, ["xcodebuild", "archive",
                 "-project", f"{REPO_ROOT}/ios/Kinowo.xcodeproj", "-scheme", "Kinowo", "-configuration", "Release",
                 "-destination", "generic/platform=iOS", "-archivePath", f"{build}/Kinowo.xcarchive",
                 "CODE_SIGN_STYLE=Manual", f"PROVISIONING_PROFILE_SPECIFIER={PROFILE}",
@@ -156,64 +157,60 @@ def archive_and_export(build: str) -> str:
     # dies mid-copy, which the export reports only as "exportArchive Copy failed" (the rsync error is in the
     # .xcdistributionlogs). Pin just rsync, so every other tool still resolves as usual.
     system_rsync = f"{build}/system-rsync"
-    os.makedirs(system_rsync, exist_ok=True)
+    files.make_directories(system_rsync)
     os.symlink("/usr/bin/rsync", f"{system_rsync}/rsync")
     env = {**os.environ, "PATH": f"{system_rsync}:{os.environ.get('PATH', '')}"}
-    run_logged(["xcodebuild", "-exportArchive", "-archivePath", f"{build}/Kinowo.xcarchive", "-exportOptionsPlist",
+    run_logged(files, ["xcodebuild", "-exportArchive", "-archivePath", f"{build}/Kinowo.xcarchive", "-exportOptionsPlist",
                 f"{build}/ExportOptions.plist", "-exportPath", f"{build}/export"],
                f"{build}/export.log", "export failed", env=env)
     ipa = f"{build}/export/Kinowo.ipa"
-    if not os.path.isfile(ipa):
+    if not files.is_file(ipa):
         raise Died(f"no ipa at {ipa}")
     size = subprocess.run(["du", "-h", ipa], capture_output=True, text=True).stdout.split("\t")[0]
     ok(f"exported {size}")
     return ipa
 
 
-def build_number() -> str:
-    try:
-        with open(f"{REPO_ROOT}/ios/Kinowo.xcodeproj/project.pbxproj", errors="replace") as f:
-            found = re.search(r"CURRENT_PROJECT_VERSION = ([0-9]*);", f.read())
-    except OSError:
-        return ""
+def build_number(files: Files) -> str:
+    text = files.read_text_or(f"{REPO_ROOT}/ios/Kinowo.xcodeproj/project.pbxproj", "", errors="replace")
+    found = re.search(r"CURRENT_PROJECT_VERSION = ([0-9]*);", text)
     return found.group(1) if found else ""
 
 
-def release(upload: bool, build: str) -> None:
+def release(files: Files, upload: bool, build: str) -> None:
     check_sdk()
     # Before anything expensive: a locked vault should fail now, not after the archive.
     key, issuer, keys = credentials()
     os.environ["API_PRIVATE_KEYS_DIR"] = keys  # every command after reads its key from there, as the shell exported it
     try:
-        with open(f"{REPO_ROOT}/mobile-version.txt") as f:
-            version = f.read().replace("\n", "")
+        version = files.read_text(f"{REPO_ROOT}/mobile-version.txt").replace("\n", "")
         say(f"iOS release {version}")
         require_clean_tree(version)
-        shutil.rmtree(build, ignore_errors=True)
-        os.makedirs(build)
-        ipa = archive_and_export(build)
+        files.remove_tree(build)
+        files.make_directories(build)
+        ipa = archive_and_export(files, build)
         # altool ships inside the Xcode toolchain and is not on PATH.
         developer = subprocess.run(["xcode-select", "-p"], capture_output=True, text=True).stdout.strip()
         altool = [f"{developer}/usr/bin/altool"]
         credential = ["-f", ipa, "-t", "ios", "--apiKey", key, "--apiIssuer", issuer]
         say("validate")
-        run_logged([*altool, "--validate-app", *credential], f"{build}/validate.log", "validate failed")
+        run_logged(files, [*altool, "--validate-app", *credential], f"{build}/validate.log", "validate failed")
         ok("validated")
         if not upload:
             ok("--no-upload: stopping before upload")
             return
         say("upload")
-        run_logged([*altool, "--upload-app", *credential], f"{build}/upload.log", "upload failed")
+        run_logged(files, [*altool, "--upload-app", *credential], f"{build}/upload.log", "upload failed")
         ok("uploaded")
         # Marks the commit this specific upload was actually built from: force-moved, a later successful upload of
         # the same version superseding whichever commit the tag last pointed to.
         subprocess.run([f"{REPO_ROOT}/scripts/tag-mobile-release.sh", "ios", version])
         # Build processing has taken anywhere from ~1 to ~10 minutes; the build is not in /v1/builds at all until it
         # finishes, so an absent build is not a failure.
-        print(f"\nBuild {build_number()} is processing. It appears in App Store Connect within ~1-10 min;\n"
+        print(f"\nBuild {build_number(files)} is processing. It appears in App Store Connect within ~1-10 min;\n"
               "poll /v1/builds rather than assuming the upload failed.")
     finally:
-        shutil.rmtree(keys, ignore_errors=True)
+        files.remove_tree(keys)
 
 
 def main(argv: List[str]) -> int:
@@ -221,7 +218,7 @@ def main(argv: List[str]) -> int:
     signal.signal(signal.SIGTERM, ended)
     build = os.environ.get("IOS_RELEASE_BUILD_DIR") or f"{REPO_ROOT}/ios/build/release"
     try:
-        release(argv[:1] != ["--no-upload"], build)
+        release(Files.here(), argv[:1] != ["--no-upload"], build)
     except Died as e:
         sys.stdout.flush()
         print(f"\033[31m✗\033[0m {e}", file=sys.stderr, flush=True)

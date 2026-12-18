@@ -68,6 +68,7 @@ from typing import List, Mapping, Optional, Sequence
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from mobile.store_screenshots_common import (COUNTRY, Edge, Lock, Output, Store, all_top_counts,  # noqa: E402
                                       capture_args, cmd_top, countries_of, country_top, effective_k, exit_code, naps,
                                       noise_file, open_preview, preview_all, run_worker, usage_of,
@@ -303,7 +304,7 @@ def main(argv: List[str], env: Mapping[str, str]) -> int:
     store = Store(env, output, os.path.join(REPO_ROOT, "android/app/src/main/play/listings"), Edge(env),
                   countries=countries_of(env))
     rig = Rig(env, output, REPO_ROOT, noise, SubprocessRunner(), sdk=sdk, avd=env.get("AVD") or "kinowo_xl")
-    lock = Lock(env, output, "android")
+    lock = Lock(Files.here(), env, output, "android")
     return exit_code(lambda: dispatch(Driver(store, rig), lock, argv), noise, rig.stop_emulators, lock.release)
 
 

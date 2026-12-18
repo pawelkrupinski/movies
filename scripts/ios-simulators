@@ -45,6 +45,9 @@ import threading
 from types import FrameType
 from typing import Dict, List, Optional, Set, Tuple
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from seams.tool_files import Files  # noqa: E402
+
 AGENT_NAME = re.compile(r"^(agent|red\d+|fixer\d*)-", re.IGNORECASE)
 
 
@@ -98,13 +101,10 @@ def age_and_users(udid: str, lines: List[str]) -> Tuple[Optional[int], bool]:
     return age, used
 
 
-def shutdown(udid: str, why: str) -> None:
+def shutdown(files: Files, udid: str, why: str) -> None:
     print(f"ios-simulators: shutting down {udid} ({why})", flush=True)
     xcrun("simctl", "shutdown", udid)
-    try:
-        os.remove(os.path.join(ledger_dir(), udid))
-    except OSError:
-        pass
+    files.remove(os.path.join(ledger_dir(), udid))
 
 
 def descendants(root: int) -> Set[int]:
@@ -133,26 +133,24 @@ def used_outside(udid: str, tree: Set[int]) -> bool:
     return False
 
 
-def claim(udid: str) -> None:
-    os.makedirs(ledger_dir(), exist_ok=True)
-    with open(os.path.join(ledger_dir(), udid), "w") as entry:
-        entry.write(f"{os.getpid()}\n")
+def claim(files: Files, udid: str) -> None:
+    files.write_text(os.path.join(ledger_dir(), udid), f"{os.getpid()}\n")
 
 
-def claim_fresh(before: Set[str], child_pid: int, claimed: Set[str]) -> None:
+def claim_fresh(files: Files, before: Set[str], child_pid: int, claimed: Set[str]) -> None:
     """Claim each Simulator booted since `before` that no one else's test process names."""
     fresh = [udid for udid in booted() if udid not in before and udid not in claimed]
     tree = descendants(child_pid) if fresh else set()
     for udid in fresh:
         if not used_outside(udid, tree):
             claimed.add(udid)
-            claim(udid)
+            claim(files, udid)
 
 
-def watch_boots(before: Set[str], child_pid: int, claimed: Set[str], stop: threading.Event) -> None:
+def watch_boots(files: Files, before: Set[str], child_pid: int, claimed: Set[str], stop: threading.Event) -> None:
     """While the command runs, claim the Simulators it boots (the ledger: a killed run's are still swept)."""
     while not stop.wait(float(os.environ.get("IOS_SIM_POLL_SECONDS", "1"))):
-        claim_fresh(before, child_pid, claimed)
+        claim_fresh(files, before, child_pid, claimed)
 
 
 def reuse_booted(command: List[str], devices: Dict[str, str]) -> List[str]:
@@ -173,13 +171,13 @@ def governed(command: List[str]) -> List[str]:
     return [gov_run, "--job", "ios-simulator", "--cores", os.environ.get("IOS_SIM_GOV_CORES", "6"), "--", *command]
 
 
-def run(command: List[str]) -> int:
+def run(files: Files, command: List[str]) -> int:
     devices = booted()
     before = set(devices)
     child = subprocess.Popen(governed(reuse_booted(command, devices)))
     claimed: Set[str] = set()
     stop = threading.Event()
-    watcher = threading.Thread(target=watch_boots, args=(before, child.pid, claimed, stop), daemon=True)
+    watcher = threading.Thread(target=watch_boots, args=(files, before, child.pid, claimed, stop), daemon=True)
     watcher.start()
 
     def forward(signum: int, _frame: Optional[FrameType]) -> None:
@@ -195,8 +193,8 @@ def run(command: List[str]) -> int:
         tree = descendants(child.pid)
         for udid, name in booted().items():
             if udid not in before and not used_outside(udid, tree):
-                claim(udid)
-                shutdown(udid, f"{name} was booted by `{command[0]}`")
+                claim(files, udid)
+                shutdown(files, udid, f"{name} was booted by `{command[0]}`")
     return status if status >= 0 else 128 - status
 
 
@@ -208,9 +206,9 @@ def idle_agent_age(udid: str, name: str, ledger: Set[str], lines: List[str], idl
     return None if age is None or age < idle_hours * 3600 or used else age
 
 
-def sweep(idle_hours: float, dry_run: bool) -> None:
+def sweep(files: Files, idle_hours: float, dry_run: bool) -> None:
     lines = processes()
-    ledger = set(os.listdir(ledger_dir())) if os.path.isdir(ledger_dir()) else set()
+    ledger = set(files.list(ledger_dir())) if files.is_dir(ledger_dir()) else set()
     swept = 0
     for udid, name in booted().items():
         age = idle_agent_age(udid, name, ledger, lines, idle_hours)
@@ -219,7 +217,7 @@ def sweep(idle_hours: float, dry_run: bool) -> None:
         if dry_run:
             print(f"ios-simulators: would shut down {name} {udid} (up {age // 3600} h)")
         else:
-            shutdown(udid, f"{name} up {age // 3600} h, an agent's")
+            shutdown(files, udid, f"{name} up {age // 3600} h, an agent's")
         swept += 1
     print(f"ios-simulators: {swept} agent Simulator(s) {'to shut down' if dry_run else 'shut down'}")
 
@@ -233,13 +231,14 @@ def main():
     sweeper.add_argument("--idle-hours", type=float, default=2)
     sweeper.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    files = Files.here()
     if args.command == "run":
         rest = args.rest[1:] if args.rest[:1] == ["--"] else args.rest
         if not rest:
             parser.error("run needs a command")
-        sys.exit(run(rest))
+        sys.exit(run(files, rest))
     if args.command == "sweep":
-        sweep(args.idle_hours, args.dry_run)
+        sweep(files, args.idle_hours, args.dry_run)
         return
     parser.print_help()
     sys.exit(2)
