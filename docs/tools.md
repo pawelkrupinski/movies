@@ -77,7 +77,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/agent_time.py` | Where a Claude Code session's subagents spent their time: hours by bucket, the longest agents, one agent's slowest | `scripts/agent_time.py` | 1 tool | agent_time_test.py | Python |
 | `scripts/ci-sbt` | One sbt command on ci-runner's measure lane, with its verdict: the laptop's heavy test runs off the laptop (a name for ci_sbt.py) | `scripts/ci-sbt` | wf identity-run; skill CLAUDE.md, agent-ops; 4 tools | ci_sbt_test.py | KEEP |
 | `scripts/ci-status` | One line per workflow: where CI stands for main (or a commit) | `scripts/ci-status` | skill agent-ops; 2 tools | ci_status_test.py | KEEP |
-| `scripts/ci-wait` | Wait for GitHub Actions runs, bounded -- the one way a tool or an agent waits on CI. Never a hand-written `while gh run view ... | `scripts/ci-wait` | skill CLAUDE.md, agent-ops; 9 tools | ci_wait_test.py | KEEP |
+| `scripts/ci-wait` | Wait for GitHub Actions runs, bounded -- the one way a tool or an agent waits on CI. Never a hand-written `while gh run view ... | `scripts/ci-wait` | skill CLAUDE.md, agent-ops; 10 tools | ci_wait_test.py | KEEP |
 | `scripts/ci/alert-step.sh` | Alert, not red: run a check whose failure of a given kind is a third PARTY's or a BACKLOG's | `scripts/ci/alert-step.sh` | wf decodo-probe, discover-cinemas, identity-ci-staleness +3; 1 tool | alert-step-test.sh | KEEP |
 | `scripts/ci/allow_list_rules.py` | The drift gate's `allowlists` rule: an allow-list row lands only at a check's birth, a baseline only shrinks | `python3 scripts/ci/allow_list_rules.py` | 3 tools | allow_list_rules_test.py | Python |
 | `scripts/ci/baseline_ratchet.py` | THE BASELINE RATCHET ENGINE every quality ratchet shares (js_quality_ratchet.py, py_quality_ratchet.py, the Scala | `imported` | skill CLAUDE.md; 22 tools | baseline_ratchet_test.py | Python |
@@ -767,8 +767,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
 | `infra/bin/backtest_run.py` | One alert backtest, start to finish (infra/bin/backtest-alerts): the window, the alerts asked for, each alert's | `imported` | 1 tool | - | Python |
 | `infra/bin/backtest_series.py` | The alert backtest's PURE arithmetic over time series (infra/bin/backtest-alerts; unit-tested in | `imported` | 4 tools | - | Python |
-| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 314 tools | check_test.py | MIGRATE |
-| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 314 tools | check_test.py | Python |
+| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 315 tools | check_test.py | MIGRATE |
+| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 315 tools | check_test.py | Python |
 | `infra/bin/check_gate.py` | The running gate of infra/bin/check: how a step's commands run (from infra/, nix's bin first on their PATH), what a | `imported` | 3 tools | check_gate_test.py | Python |
 | `infra/bin/check_hosts.py` | infra/bin/check's steps that ask the flake about each host: its toplevel derivation, then three questions `nix eval` | `imported` | 1 tool | - | Python |
 | `infra/bin/check_steps.py` | infra/bin/check's offline steps: terraform, the dashboard's plists and its lint + tests, and the test/ scripts (what | `imported` | 1 tool | - | Python |
@@ -869,7 +869,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (204)
+## Dev (205)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -879,7 +879,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/aot-class-list.py` | The worker's AOT class list (worker/src/main/resources/aot-classes.txt) from production heap dumps. | `scripts/aot-class-list.py` | by hand | aot_class_list_test.py | Python |
 | `scripts/app-store-credentials.sh` | The App Store Connect API key, out of the Touch ID vault (~/projects/secrets | `bash scripts/app-store-credentials.sh` | 1 tool | app-store-credentials-test.sh | KEEP |
 | `scripts/ci_status.py` | The logic behind scripts/ci-status (its header has the usage); tests: scripts/ci_status_test.py. | `python3 scripts/ci_status.py` | 1 tool | ci_status_test.py | Python |
-| `scripts/ci_wait.py` | Waiting on GitHub Actions runs, bounded: the logic behind scripts/ci-wait (its header has the usage); tests: | `scripts/ci_wait.py` | 4 tools | ci_wait_test.py | Python |
+| `scripts/ci_wait.py` | Waiting on GitHub Actions runs, bounded: the logic behind scripts/ci-wait (its header has the usage); tests: | `scripts/ci_wait.py` | 5 tools | ci_wait_test.py | Python |
+| `scripts/ci_wait_runners.py` | THE EFFECT EDGE of ci-wait (ci_wait.py decides, this runs): gh and git through the injected Runner, each bounded -- | `imported` | 2 tools | - | Python |
 | `scripts/class-cycles` | The class cycles of one package (CLAUDE.md, Design rules; project/ClassCycles.scala, `sbt couplingClassCycles`) (a name for class_cycles.py) | `scripts/class-cycles` | skill CLAUDE.md, identity-investigation; 2 tools | class_cycles_test.py | KEEP |
 | `scripts/class_cycles.py` | The class cycles of one package (CLAUDE.md, Design rules; project/ClassCycles.scala, `sbt couplingClassCycles`) | `scripts/class_cycles.py` | 1 tool | class_cycles_test.py | Python |
 | `scripts/coverage-touched` | Coverage of the methods a change touches (scoverage; a report, never a gate; a name for coverage_touched.py) | `scripts/coverage-touched` | skill test-layers; 5 tools | coverage_touched_test.py | KEEP |
@@ -999,7 +1000,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/seams/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | wf main | - | Python |
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
 | `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md; 89 tools | tool_git_test.py | Python |
-| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 158 tools | tool_process_test.py | Python |
+| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 159 tools | tool_process_test.py | Python |
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 16 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/temp_trees.py` | TEMPORARY WORKTREES a killed tool leaves behind, and the sweep that removes them at the next start (the pre-push hook's | `imported` | 2 tools | temp_trees_test.py | Python |
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 10 tools | tool_dispatch_test.py | Python |
