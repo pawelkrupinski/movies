@@ -67,7 +67,7 @@ final class FilteredForTests: XCTestCase {
         // leaves nothing.
         let result = fixture().filteredFor(
             date: .anytime, format: f, query: "",
-            hidden: [], disabledCinemas: ["Helonki"]
+            hidden: [], disabledCinemas: ["Helonki"], now: now
         )
         XCTAssertTrue(result.isEmpty)
     }
@@ -77,7 +77,7 @@ final class FilteredForTests: XCTestCase {
         f.dimension = "3D"
         let result = fixture().filteredFor(
             date: .anytime, format: f, query: "",
-            hidden: []
+            hidden: [], now: now
         )
         XCTAssertEqual(result.map(\.title), ["Mandalorian and Grogu"])
         let mando = result[0]

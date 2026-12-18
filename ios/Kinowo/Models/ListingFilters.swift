@@ -100,7 +100,7 @@ struct ListingFilters: Equatable {
     /// from the same rule.
     func films(
         from all: [Film], date: DateFilter, query: String,
-        hidden: Set<String>, disabledCinemas: Set<String>, zone: TimeZone
+        hidden: Set<String>, disabledCinemas: Set<String>, now: Date, zone: TimeZone
     ) -> [Film] {
         all.filteredFor(
             date: date,
@@ -112,6 +112,7 @@ struct ListingFilters: Equatable {
             excludedGenres: excludedGenres,
             excludedDirectors: excludedDirectors,
             excludedCast: excludedCast,
+            now: now,
             zone: zone
         )
         .sorted(by: sort)

@@ -28,7 +28,7 @@ enum DateFilter: Hashable {
     /// `zone` — the selected country's local zone. "Today"/"tomorrow" are the
     /// calendar days in that zone, so near midnight a UK user sees the London
     /// day, not the Warsaw one.
-    func matches(date dateString: String, now: Date = Date(), zone: TimeZone = .warsaw) -> Bool {
+    func matches(date dateString: String, now: Date, zone: TimeZone = .warsaw) -> Bool {
         switch self {
         case .anytime:
             return true
@@ -181,7 +181,7 @@ extension Sequence where Element == Film {
     /// they're applied (a slow round trip, a cache entry that predates the
     /// cutoff). That keeps the cutoff correct as wall-clock advances even when
     /// the payload itself hasn't changed.
-    func prunedPastShowings(now: Date = Date(), zone: TimeZone = .warsaw) -> [Film] {
+    func prunedPastShowings(now: Date, zone: TimeZone = .warsaw) -> [Film] {
         compactMap { film in
             let days: [DayShowings] = film.showings.compactMap { day in
                 let kept: [CinemaShowings] = day.cinemas.compactMap { cg in
@@ -234,7 +234,7 @@ extension Sequence where Element == Film {
         excludedGenres: Set<String> = [],
         excludedDirectors: Set<String> = [],
         excludedCast: Set<String> = [],
-        now: Date = Date(),
+        now: Date,
         zone: TimeZone = .warsaw
     ) -> [Film] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -348,7 +348,7 @@ enum ShowtimeClock {
     /// whose `time` doesn't parse are kept (don't silently drop badges
     /// we can't reason about — same defensive stance as
     /// `FormatFilter.matches`).
-    static func isFuture(_ slot: Showtime, on date: String, now: Date = Date(), zone: TimeZone = .warsaw) -> Bool {
+    static func isFuture(_ slot: Showtime, on date: String, now: Date, zone: TimeZone = .warsaw) -> Bool {
         guard let dt = wallClockDate(date: date, time: slot.time, zone: zone) else { return true }
         return dt > now.addingTimeInterval(-30 * 60)
     }

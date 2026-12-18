@@ -125,9 +125,9 @@ final class LocalServerRepertoireTests: LocalServerTestCase {
         XCTAssertEqual(spellings.first, "大红灯笼高高挂", "the original title first")
         XCTAssertTrue(spellings.contains("Raise the Red Lantern"), "TMDB's English title: \(spellings)")
         XCTAssertTrue(spellings.contains("Da hong deng long gao gao gua"), "a source's own romanisation: \(spellings)")
-        let lanternsFound = films.filteredFor(date: .anytime, format: .empty, query: "red lantern", hidden: [])
+        let lanternsFound = films.filteredFor(date: .anytime, format: .empty, query: "red lantern", hidden: [], now: Date())
         XCTAssertTrue(lanternsFound.map(\.title).contains("Zawieście czerwone latarnie"))
-        let found = films.filteredFor(date: .anytime, format: .empty, query: "silence of the lambs", hidden: [])
+        let found = films.filteredFor(date: .anytime, format: .empty, query: "silence of the lambs", hidden: [], now: Date())
         XCTAssertEqual(found.map(\.title), ["Milczenie owiec"])
     }
 
