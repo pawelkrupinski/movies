@@ -48,7 +48,6 @@ family	services.identity.vocabulary.PosterAnswers	0
 family	services.identitymodel.IdentityModelMetrics	0
 family	services.movies.ChangeStreamMetrics	0
 family	services.movies.MovieRepositoryReader	0
-family	services.movies.ScrapeGuardLedger	0
 family	services.movies.SideCollectionChangeMetrics	0
 family	services.movies.SlotKeyedRows	0
 family	services.readmodel.ReadModelWriter	0
@@ -56,6 +55,7 @@ family	services.readmodel.ShareCardLedger	0
 family	services.review.ReviewSource	0
 family	services.schedule.ScheduledRunStore	0
 family	services.scrapes.ScrapeArchiveReader	0
+family	services.scrapes.ScrapeGuardLedger	0
 family	services.sharecards.PosterDownload	0
 family	services.tasks.ChunkScrapeStore	0
 family	services.tasks.ScrapeCostStore	0
