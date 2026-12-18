@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
 from typing import Collection, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -53,10 +52,10 @@ class Tree:
 
     def __init__(self, repo: str, rev: str) -> None:
         self.rev = rev
-        listing = tool_git.Git.here(repo).text("ls-tree", "-r", "--name-only", rev)
+        self._git = tool_git.Git.here(repo)
+        listing = self._git.text("ls-tree", "-r", "--name-only", rev)
         self.paths = [p for p in listing.splitlines() if p]
         self._present = set(self.paths)
-        self._repo = repo
         self._texts: Dict[str, str] = {}
 
     def has(self, path: str) -> bool:
@@ -65,7 +64,7 @@ class Tree:
     def texts(self, paths: Sequence[str]) -> Dict[str, str]:
         wanted = unread_paths(paths, self._texts, self._present)
         if wanted:
-            self._texts.update(zip(wanted, cat_files(self._repo, self.rev, wanted)))
+            self._texts.update(zip(wanted, cat_files(self._git, self.rev, wanted)))
         return texts_of(paths, self._texts)
 
 
@@ -79,13 +78,19 @@ def texts_of(paths: Sequence[str], read: Mapping[str, str]) -> Dict[str, str]:
     return {p: read[p] for p in paths if p in read}
 
 
-def cat_files(repo: str, rev: str, paths: Sequence[str]) -> List[str]:
-    request = "".join(f"{rev}:{p}\n" for p in paths).encode()
-    raw = subprocess.run(["git", "-C", repo, "cat-file", "--batch"], input=request, check=True,
-                         capture_output=True).stdout
+def cat_files(git: tool_git.Git, rev: str, paths: Sequence[str]) -> List[str]:
+    request = "".join(f"{rev}:{p}\n" for p in paths)
+    done = git.call("cat-file", "--batch", quiet=True, input=request)
+    if done.code != 0:
+        raise tool_git.Failed(done.code, ["git", "cat-file", "--batch"], done.stdout, done.stderr)
+    return batch_texts(done.stdout_bytes, len(paths))
+
+
+def batch_texts(raw: bytes, count: int) -> List[str]:
+    """The `count` blobs of a `git cat-file --batch` answer (`<sha> blob <size>`, the content, a newline), in order."""
     texts: List[str] = []
     at = 0
-    for _ in paths:
+    for _ in range(count):
         header_end = raw.index(b"\n", at)
         size = int(raw[at:header_end].split()[2])
         texts.append(raw[header_end + 1:header_end + 1 + size].decode("utf-8", "replace"))

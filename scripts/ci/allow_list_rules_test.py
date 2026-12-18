@@ -4,6 +4,7 @@ is the black-box).
 Run: python3 scripts/ci/allow_list_rules_test.py"""
 from __future__ import annotations
 
+import gzip
 import os
 import sys
 import unittest
@@ -13,7 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import allow_list_rules as rules  # noqa: E402
 from commit_facts import Commit  # noqa: E402
-from tool_git import InMemoryGitRepo  # noqa: E402
+from tool_git import Git, InMemoryGitRepo  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 LIST = rules.DRIFT_LISTS[0]
 HEAD = "country\tvenue\trawTitle\treason\n"
@@ -32,6 +34,17 @@ class TableSlices:
 
     def document(self, rev: str, path: str) -> Optional[Dict[str, Any]]:
         return self.documents.get(rev, {}).get(path)
+
+
+class ShownRunner(RecordingRunner):
+    """A runner answering every `git show` with the given stdout (bytes) and status."""
+
+    def __init__(self, code: int, stdout: bytes) -> None:
+        super().__init__()
+        self.code, self.stdout = code, stdout
+
+    def captured(self, command: Command) -> Captured:
+        return Captured(self.code, self.stdout.decode(errors="replace"), "", self.stdout)
 
 
 def commit_of(repo: InMemoryGitRepo, sha: str, trailers: Optional[Dict[str, List[str]]] = None) -> Commit:
@@ -72,6 +85,15 @@ class AllowListHistory(unittest.TestCase):
         ev = rules.Evidence(self.repo, TableSlices(documents))
         self.assertEqual(set(), rules.slice_listings(head, ev))
         self.assertEqual(set(), rules.slice_listings(self.root, ev))
+
+    def test_git_slices_read_a_gzipped_document_from_the_parent_revision(self) -> None:
+        runner = ShownRunner(0, gzip.compress(b'{"rows": 2}'))
+        self.assertEqual({"rows": 2}, rules.GitSlices(Git(runner, {}, ".")).document("abc", "s.json.gz"))
+        self.assertIn("abc^:s.json.gz", runner.commands[0].argv)
+
+    def test_git_slices_read_a_missing_or_corrupt_document_as_none(self) -> None:
+        self.assertIsNone(rules.GitSlices(Git(ShownRunner(128, b""), {}, ".")).document("abc", "s.json.gz"))
+        self.assertIsNone(rules.GitSlices(Git(ShownRunner(0, b"not gzip"), {}, ".")).document("abc", "s.json.gz"))
 
     def test_the_gate_paths_leave_out_the_lists_and_add_the_convergence_rows(self) -> None:
         sha = self.repo.commit({rules.GATE_PATHS: f"# gate\nscripts/a.sh\n{LIST}\n{rules.BACKLOG}\n"}, "gate")

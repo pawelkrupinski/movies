@@ -108,7 +108,7 @@ def main(argv: Optional[Sequence[str]] = None, now: Optional[float] = None, open
     print(summary(found))
     if not args.push:
         return 0
-    stamp = int((now if now is not None else datetime.datetime.now(datetime.timezone.utc).timestamp()) * 1e9)
+    stamp = int((now if now is not None else ci_machine.wall()) * 1e9)
     failed = push(otlp_payload(found, stamp), ci_machine.environment().get("GRAFANA_URL"), ci_machine.environment().get("GRAFANA_ANNOTATION_TOKEN"),
                   **({"opener": opener} if opener else {}))
     if failed:

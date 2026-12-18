@@ -180,7 +180,7 @@ def dispatch(step: Step, tool: str, table: Dict[str, Usage], overall: str, argv:
 def main(step: Type[Step], tool: str, table: Dict[str, Usage], overall: str, argv: List[str]) -> int:
     """A convergence script's composition point: the environment, the real runner, stdout, the clock and the files."""
     composed = step(machine.environment(), tool_process.SubprocessRunner(), sys.stdout,
-                    lambda: datetime.datetime.now(datetime.timezone.utc), Files.here())
+                    lambda: datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc), Files.here())
     return tool_cli.run_main(lambda: dispatch(composed, tool, table, overall, argv))
 
 

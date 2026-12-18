@@ -17,7 +17,6 @@ so this judges it so too (Main #2515), each missing row printed ready to add.
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 from typing import Callable, List, Mapping, Optional, Tuple
 
@@ -39,14 +38,14 @@ def say(line: str) -> None:
     print(f"population walk: {line}", file=sys.stderr, flush=True)
 
 
-def judge(*args: str, stdout: Optional[str] = None) -> int:
+def judge(runner: tool_process.Runner, env: Mapping[str, str], files: Files, *args: str, stdout: Optional[str] = None) -> int:
     """population_walk_diff.py with `args`, run from the checkout, its stdout into the file `stdout` (None: ours)."""
-    sys.stdout.flush()
-    command = tool_python.isolated(JUDGE, *args)
+    command = tool_process.Command(tool_python.isolated(JUDGE, *args), env, cwd=ROOT, stderr_through=True)
     if stdout is None:
-        return subprocess.run(command, cwd=ROOT).returncode
-    with open(stdout, "w") as sink:
-        return subprocess.run(command, cwd=ROOT, stdout=sink).returncode
+        return runner.run(command)
+    done = runner.capture(command)
+    files.write_text(stdout, done.stdout)
+    return done.code
 
 
 def lines_of(text: str) -> List[str]:
@@ -158,27 +157,28 @@ def walked_parts(walked: List[str], todo: List[str]) -> List[Tuple[str, List[str
     return [(name, [ln for ln in walked if ln.startswith(f"# {name}: ") or ln.split("\t")[0] == name]) for name in todo]
 
 
-def captured_slices(directory: str) -> List[str]:
-    done = subprocess.run(tool_python.isolated(JUDGE, "slices", directory), cwd=ROOT, stdout=subprocess.PIPE, text=True)
+def captured_slices(runner: tool_process.Runner, env: Mapping[str, str], directory: str) -> List[str]:
+    done = runner.capture(tool_process.Command(tool_python.isolated(JUDGE, "slices", directory), env, cwd=ROOT,
+                                               stderr_through=True))
     return lines_of(done.stdout)
 
 
-def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
+def main(argv: List[str], env: Mapping[str, str], files: Files, runner: tool_process.Runner) -> int:
     if len(argv) < 2:
         print(f"population-walk-diff: {len(argv) + 1}: {'candidates dir' if not argv else 'base ref'}", file=sys.stderr)
         return 1
     directory, base_ref = argv[0], argv[1]
-    slices = captured_slices(directory)
+    slices = captured_slices(runner, env, directory)
     if not slices:
         return 0
     sha = tool_git.Git.here(ROOT).line("rev-parse", "--verify", f"{base_ref}^{{commit}}")
     if sha is None:
         say(f"no base commit {base_ref}: judged on the known rows alone")
-        return judge("judge", directory, "/dev/null")
+        return judge(runner, env, files, "judge", directory, "/dev/null")
     brought_file = os.path.join(directory, "brought.txt")
-    if judge("brought", directory, sha, stdout=brought_file) != 0:
+    if judge(runner, env, files, "brought", directory, sha, stdout=brought_file) != 0:
         say("the slices the change brings could not be read: judged on the known rows alone")
-        return judge("judge", directory, "/dev/null")
+        return judge(runner, env, files, "judge", directory, "/dev/null")
     brought = lines_of(files.read_text(brought_file))
     walk = BaseWalk(env, files, directory, sha, brought)
     files.make_directories(walk.cache)
@@ -190,8 +190,8 @@ def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:
         started = ci_machine.wall()
         walk.walk(todo)
         say(f"base side {len(todo)} slice(s) in {int(ci_machine.wall() - started)} s")
-    return judge("judge", directory, walk.rows, "--brought", brought_file)
+    return judge(runner, env, files, "judge", directory, walk.rows, "--brought", brought_file)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], ci_machine.environment(), Files.here()))
+    sys.exit(main(sys.argv[1:], ci_machine.environment(), Files.here(), tool_process.SubprocessRunner()))

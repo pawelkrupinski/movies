@@ -15,6 +15,8 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import shell_py_progress as progress  # noqa: E402
 from harness import cli_harness  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_git import Failed, Git  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 SHELL_TOOL = "#!/usr/bin/env bash\nset -euo pipefail\necho one\necho two\necho three\necho four\necho five\necho six\n"
 FORWARDER = '#!/bin/sh\n# the tool is its .py\nexec python3 "$(dirname "$0")/thin.py" "$@"\n'
@@ -28,6 +30,29 @@ class TreeReadsTest(unittest.TestCase):
 
     def test_the_texts_are_those_read_in_the_paths_order(self) -> None:
         self.assertEqual({"b": "2", "a": "1"}, progress.texts_of(["b", "a", "c"], {"a": "1", "b": "2"}))
+
+
+class BatchRunner(RecordingRunner):
+    """A runner answering `git cat-file --batch` with the given status and stdout."""
+
+    def __init__(self, code: int, stdout: bytes) -> None:
+        super().__init__()
+        self.code, self.stdout = code, stdout
+
+    def captured(self, command: Command) -> Captured:
+        return Captured(self.code, self.stdout.decode(errors="replace"), "fatal: bad", self.stdout)
+
+
+class CatFilesTest(unittest.TestCase):
+    def test_each_requested_path_is_read_from_the_batch_answer_in_order(self) -> None:
+        runner = BatchRunner(0, b"abc blob 3\none\ndef blob 4\ntw\xc3\xb3\n")
+        self.assertEqual(["one", "tw\u00f3"], progress.cat_files(Git(runner, {}, "repo"), "rev", ["a", "b"]))
+        self.assertEqual("rev:a\nrev:b\n", runner.commands[0].input)
+
+    def test_a_failing_git_raises_with_its_status(self) -> None:
+        with self.assertRaises(Failed) as raised:
+            progress.cat_files(Git(BatchRunner(128, b""), {}, "repo"), "rev", ["a"])
+        self.assertEqual(128, raised.exception.returncode)
 
 
 class ReadToolsTest(unittest.TestCase):

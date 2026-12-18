@@ -68,21 +68,27 @@ class Evidence:
 class GitSlices:
     """The slices of this checkout's git (the leaf: each method one read, a revision git cannot answer reads as none)."""
 
+    def __init__(self, git: tool_git.Git) -> None:
+        self.git = git
+
     def paths(self, rev: str) -> list[str]:
         try:
-            return tool_git.Git.here().text("ls-tree", "-r", "--name-only", f"{rev}^", "--", SLICES).split("\n")
+            return self.git.text("ls-tree", "-r", "--name-only", f"{rev}^", "--", SLICES).split("\n")
         except subprocess.CalledProcessError:
             return []
 
     def document(self, rev: str, path: str) -> Optional[dict[str, Any]]:
+        shown = self.git.call("show", f"{rev}^:{path}", quiet=True)
+        if shown.code != 0:
+            return None
         try:
-            return json.loads(gzip.decompress(subprocess.run(["git", "show", f"{rev}^:{path}"], check=True, capture_output=True).stdout))
-        except (subprocess.CalledProcessError, OSError, ValueError):
+            return json.loads(gzip.decompress(shown.stdout_bytes))
+        except (OSError, ValueError):
             return None
 
 
 def git_evidence() -> Evidence:
-    return Evidence(tool_git.SubprocessGitRepo.here(), GitSlices())
+    return Evidence(tool_git.SubprocessGitRepo.here(), GitSlices(tool_git.Git.here()))
 
 
 def before(ev: Evidence, rev: str, path: str) -> list[str]:

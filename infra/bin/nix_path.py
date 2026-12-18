@@ -15,9 +15,11 @@ the same way. Not found anywhere is an ERROR that says what to do -- never a ski
 NIX_PATH_CANDIDATES (colon-separated) overrides the install locations; the tests use it.
 """
 import os
-import shutil
 import sys
 from typing import MutableMapping, Optional, Protocol, Sequence
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
+from processes import machine  # noqa: E402
 
 # Determinate's and the upstream multi-user installer's default profile; a single-user install's profile; NixOS.
 CANDIDATES = ("/nix/var/nix/profiles/default/bin/nix", "~/.nix-profile/bin/nix", "/run/current-system/sw/bin/nix")
@@ -41,13 +43,13 @@ class LiveReads:
     """The real machine: one effect a method."""
 
     def environment(self) -> MutableMapping[str, str]:
-        return os.environ
+        return machine.environment()
 
     def which(self, path: str) -> Optional[str]:
-        return shutil.which("nix", path=path)
+        return machine.on_path("nix", path)
 
     def is_executable(self, path: str) -> bool:
-        return os.path.isfile(path) and os.access(path, os.X_OK)
+        return machine.is_executable(path)
 
 
 LIVE = LiveReads()

@@ -50,6 +50,7 @@ from typing import Collection, Dict, Iterable, List, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 T = TypeVar("T")
@@ -488,4 +489,4 @@ def main(argv: List[str], today: str, files: Files) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], datetime.date.today().isoformat(), Files.here()))
+    sys.exit(main(sys.argv[1:], datetime.date.fromtimestamp(machine.wall()).isoformat(), Files.here()))
