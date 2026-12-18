@@ -1,5 +1,7 @@
 package models
 
+import java.time.LocalDateTime
+
 // A listing names its film, venue and showtimes; whatever else it carries is optional, empty where the venue does
 // not say it (TMDB and the detail enrichment fill the rest downstream).
 case class CinemaMovie(
@@ -27,4 +29,7 @@ case class CinemaMovie(
   // 300 characters name are still identity evidence. Archived with the listing; never reaches a slot, the
   // read model or the page. `None` wherever the venue's synopsis is whole (it is `synopsis` then).
   synopsisExcerpt: Option[String]  = None
-)
+) {
+  /** How many of its showtimes lie after `now`. */
+  def upcomingShowtimes(now: LocalDateTime): Int = showtimes.count(_.dateTime.isAfter(now))
+}

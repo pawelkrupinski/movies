@@ -282,7 +282,7 @@ object VenueSlots {
    *  Horyzonty's "Lalka" at `op.s?id=22790` and `id=23157`, 25 such titles in PL on 2026-10-06) reads one film from each
    *  and keeps its one slot: the exception moves no other key. */
   private[identity] def filmPages(cinema: Cinema, rows: Seq[CinemaMovie], normalizer: TitleNormalizer, venue: VenueRows): Set[String] = {
-    rows.groupBy(cm => ScrapeListing.slotKey(cinema, cm.movie.title, normalizer)).valuesIterator.flatMap { ofTitle =>
+    rows.groupBy(cm => ScrapeListing.slotKey(cinema, cm, normalizer)).valuesIterator.flatMap { ofTitle =>
       val paged = ofTitle.flatMap(VenueRows.page).distinct
       if (paged.sizeIs < 2) Nil
       else {

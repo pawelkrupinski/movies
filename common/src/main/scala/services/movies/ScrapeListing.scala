@@ -178,4 +178,7 @@ object ScrapeListing {
   /** The cinema slot a listing under `title` lands in: `CinemaShowing(cinema, slotKey)`. */
   def slotKey(cinema: Cinema, title: String, normalizer: TitleNormalizer): String =
     normalizer.sanitize(cleanTitle(cinema, title, normalizer)._1)
+
+  /** The slot `cm`'s title lands in at `cinema` ([[slotKey]] over the listing's film). */
+  def slotKey(cinema: Cinema, cm: CinemaMovie, normalizer: TitleNormalizer): String = slotKey(cinema, cm.movie.title, normalizer)
 }

@@ -92,10 +92,10 @@ object ListingIntake {
     ScrapeGuardState(sourceKey = offer.sourceKey.orElse(guard.sourceKey))
 
   /** The showtimes `films` hold after `now`. */
-  private def upcomingShowtimes(films: Seq[CinemaMovie], now: LocalDateTime): Int = films.iterator.map(_.showtimes.count(_.dateTime.isAfter(now))).sum
+  private def upcomingShowtimes(films: Seq[CinemaMovie], now: LocalDateTime): Int = films.iterator.map(_.upcomingShowtimes(now)).sum
   /** The venue slots `films` land in. */
   private def slotCount(cinema: Cinema, films: Seq[CinemaMovie], normalizer: TitleNormalizer): Int =
-    films.map(cm => ScrapeListing.slotKey(cinema, cm.movie.title, normalizer)).distinct.size
+    films.map(cm => ScrapeListing.slotKey(cinema, cm, normalizer)).distinct.size
 
   /** `known` with `fresh` added, a fresh row replacing the known one of its [[ListingKey]]. */
   private def union(cinema: Cinema, known: Seq[CinemaMovie], fresh: Seq[CinemaMovie]): Seq[CinemaMovie] = {
