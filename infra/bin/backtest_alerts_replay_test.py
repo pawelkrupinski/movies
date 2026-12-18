@@ -7,7 +7,10 @@ status and the host's command -- no ssh, no git (backtest-alerts-replay-test.sh 
 import importlib.machinery
 import importlib.util
 import os
+import sys
+import tempfile
 import unittest
+from typing import Dict, List
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _LOADER = importlib.machinery.SourceFileLoader("backtest_alerts_replay", os.path.join(HERE, "backtest-alerts-replay"))
@@ -15,6 +18,10 @@ _SPEC = importlib.util.spec_from_loader(_LOADER.name, _LOADER)
 assert _SPEC is not None  # a SourceFileLoader always yields a spec
 replay = importlib.util.module_from_spec(_SPEC)
 _LOADER.exec_module(replay)
+
+sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 LOG = "  - IdentityFilmListingsLost should not fire\n  - MemoryAvailableLow (fired)\n"
 
@@ -56,6 +63,48 @@ class RemoteCommandTest(unittest.TestCase):
         plain = replay.remote_command("/tmp/d", ["--alert", "A B"], None)
         self.assertEqual("bash -s -- /tmp/d %s --alert 'A B'" % replay.SNAPSHOT, plain)
         self.assertEqual("BACKTEST_REPLAY_PROMETHEUS_BINARY=/x/p " + plain, replay.remote_command("/tmp/d", ["--alert", "A B"], "/x/p"))
+
+
+class ShippingRunner(RecordingRunner):
+    """git answers a tar stream, the host's unpack a directory name; `failing` lists argv[0] words that exit 1."""
+
+    def __init__(self, failing: List[str]) -> None:
+        super().__init__()
+        self.failing = failing
+
+    def captured(self, command: Command) -> Captured:
+        code = 1 if command.argv[0] in self.failing else 0
+        return Captured(code, "/tmp/backtest-replay.AbC\n" if command.argv[0] == "ssh" else "tar-bytes\xff", "",
+                        None if command.argv[0] == "ssh" else b"tar-bytes\xff")
+
+    def ran(self, command: Command) -> int:
+        return 1 if command.argv[0] in self.failing else 0
+
+
+class ReplayShipsTheArchiveTest(unittest.TestCase):
+    def replay(self, runner: RecordingRunner, scope: List[str]) -> str:
+        with tempfile.TemporaryDirectory() as scratch:
+            log = os.path.join(scratch, "red-run.log")
+            Files.here().write_text(log, LOG)
+            return replay.replay("host", "base", "a" * 40, log, scope, Files.here(), None, runner, {"PATH": "/bin"})
+
+    def test_the_tar_stream_goes_to_the_host_as_binary_input_and_the_directory_is_removed(self) -> None:
+        runner = ShippingRunner([])
+        self.assertEqual("PASS", self.replay(runner, []))
+        by_argv: Dict[str, Command] = {" ".join(c.argv[:3]): c for c in runner.commands}
+        self.assertEqual(["git", "archive", "a" * 40, "infra", "scripts"], list(runner.commands[0].argv))
+        self.assertEqual(b"tar-bytes\xff", runner.commands[1].input)
+        self.assertEqual(replay.UNPACK, runner.commands[1].argv[2])
+        self.assertEqual("ssh host rm -rf /tmp/backtest-replay.AbC", " ".join(runner.commands[-1].argv))
+        self.assertIn("ssh host cat > /tmp/backtest-replay.AbC/red-run.log", by_argv)
+
+    def test_a_failed_archive_is_an_error_and_nothing_reaches_the_host(self) -> None:
+        runner = ShippingRunner(["git"])
+        self.assertEqual("ERROR", self.replay(runner, []))
+        self.assertEqual(["git"], [c.argv[0] for c in runner.commands])
+
+    def test_a_failed_unpack_is_an_error(self) -> None:
+        self.assertEqual("ERROR", self.replay(ShippingRunner(["ssh"]), []))
 
 
 if __name__ == "__main__":

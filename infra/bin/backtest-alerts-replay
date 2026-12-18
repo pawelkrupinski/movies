@@ -36,18 +36,17 @@ import importlib.util
 import os
 import re
 import shlex
-import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 from processes import machine  # noqa: E402
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http  # noqa: E402
-from tool_process import SubprocessRunner  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 SNAPSHOT = "/mnt/data/prometheus-snapshot/current"
 TIMESTAMP = re.compile(r"^.*?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
@@ -82,13 +81,9 @@ PATH="$yaml_bin:$PATH" exec infra/bin/backtest-alerts --source snapshot --no-wri
 """
 
 
-def run(command: Sequence[str], **kwargs: Any) -> "subprocess.CompletedProcess[Any]":
-    return subprocess.run(command, **kwargs)
-
-
-def log_of_run(run_id: str) -> str:
-    done = run(["gh", "run", "view", str(run_id), "--log"], capture_output=True, text=True)
-    if done.returncode != 0:
+def log_of_run(run_id: str, runner: Runner, env: Mapping[str, str]) -> str:
+    done = runner.capture(Command(["gh", "run", "view", str(run_id), "--log"], env))
+    if done.code != 0:
         sys.exit("cannot fetch the log of run %s: %s" % (run_id, done.stderr.strip()))
     return "\n".join(TIMESTAMP.sub("", line) for line in done.stdout.splitlines()) + "\n"
 
@@ -123,12 +118,13 @@ def scoped(scope: List[str], reads_from_log: bool, from_log_value: str, read_log
     return rest + [x for name in alerts_named(read_log()) for x in ("--alert", name)]
 
 
-def scope_for(host: str, remote_dir: str, scope: List[str], log_path: str) -> List[str]:
+def scope_for(host: str, remote_dir: str, scope: List[str], log_path: str, runner: Runner,
+              env: Mapping[str, str]) -> List[str]:
     """The scope flags as the unpacked revision's tool takes them: --from-log, or the log's alerts as --alert."""
     if "--from-log" not in scope:
         return scope
-    probe = run(["ssh", host, "grep -q -e --from-log %s/infra/bin/backtest-alerts" % remote_dir])
-    return scoped(scope, probe.returncode == 0, "red-run.log", log_reader(log_path))
+    probe = runner.run(Command(["ssh", host, "grep -q -e --from-log %s/infra/bin/backtest-alerts" % remote_dir], env))
+    return scoped(scope, probe == 0, "red-run.log", log_reader(log_path))
 
 
 def log_reader(log_path: str) -> Callable[[], str]:
@@ -152,27 +148,32 @@ def remote_command(remote_dir: str, scoped_flags: Sequence[str], passthrough: Op
 UNPACK = 'd=$(mktemp -d /tmp/backtest-replay.XXXXXXXX) && echo "$d" && tar -x -C "$d"'
 
 
+def archive_of(sha: str, runner: Runner, env: Mapping[str, str]) -> Optional[bytes]:
+    """The tar stream of `git archive <sha> infra scripts`, None when git could not make it (its stderr this process's)."""
+    made = runner.capture(Command(["git", "archive", sha, "infra", "scripts"], env, stderr_through=True))
+    return made.stdout_bytes if made.code == 0 else None
+
+
 def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str], files: Files,
-           prometheus_binary: Optional[str]) -> str:
+           prometheus_binary: Optional[str], runner: Runner, env: Mapping[str, str]) -> str:
     """PASS, FAIL or ERROR for one revision on the host; the backtest's output streams to ours."""
     remote_dir: Optional[str] = None
     print("== %s (%s) on %s" % (rev, sha[:8], host), flush=True)
     try:
-        archive = subprocess.Popen(["git", "archive", sha, "infra", "scripts"], stdout=subprocess.PIPE)
-        unpack = run(["ssh", host, UNPACK], stdin=archive.stdout, stdout=subprocess.PIPE, text=True)
-        if archive.stdout is not None:
-            archive.stdout.close()
+        archive = archive_of(sha, runner, env)
+        if archive is None:
+            return "ERROR"
+        unpack = runner.capture(Command(["ssh", host, UNPACK], env, input=archive, stderr_through=True))
         remote_dir = unpack.stdout.strip() or None  # the host's own private directory, once it made one
-        if archive.wait() != 0 or unpack.returncode != 0 or remote_dir is None:
+        if unpack.code != 0 or remote_dir is None:
             return "ERROR"
-        if run(["ssh", host, "cat > %s/red-run.log" % remote_dir], input=files.read_bytes(log_path)).returncode != 0:
+        if runner.run(Command(["ssh", host, "cat > %s/red-run.log" % remote_dir], env, input=files.read_bytes(log_path))) != 0:
             return "ERROR"
-        command = remote_command(remote_dir, scope_for(host, remote_dir, scope, log_path),
-                                 prometheus_binary)
-        return verdict_of(run(["ssh", host, command], input=REMOTE.encode()).returncode)
+        command = remote_command(remote_dir, scope_for(host, remote_dir, scope, log_path, runner, env), prometheus_binary)
+        return verdict_of(runner.run(Command(["ssh", host, command], env, input=REMOTE)))
     finally:
         if remote_dir:
-            run(["ssh", host, "rm -rf %s" % shlex.quote(remote_dir)])
+            runner.run(Command(["ssh", host, "rm -rf %s" % shlex.quote(remote_dir)], env))
 
 
 def load_local() -> ModuleType:
@@ -195,18 +196,16 @@ def local_scope(tool: str, scope: List[str], log_path: str) -> List[str]:
 
 
 def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
-                   scratch: str, files: Files, http: Http, clock: Clock, env: Mapping[str, str]) -> Dict[str, str]:
+                   scratch: str, files: Files, http: Http, clock: Clock, env: Mapping[str, str],
+                   runner: Runner) -> Dict[str, str]:
     """{label: PASS|FAIL|ERROR} with both revisions replayed HERE over one synced copy (backtest-alerts-local)."""
     local = load_local()
     trees: Dict[str, str] = {}
     for label, sha in revisions:
         tree = os.path.join(scratch, label)
         files.make_directories(tree)
-        archive = subprocess.Popen(["git", "archive", sha, "infra", "scripts"], stdout=subprocess.PIPE)
-        unpack = run(["tar", "-x", "-C", tree], stdin=archive.stdout)
-        if archive.stdout is not None:
-            archive.stdout.close()
-        if archive.wait() != 0 or unpack.returncode != 0:
+        archive = archive_of(sha, runner, env)
+        if archive is None or runner.run(Command(["tar", "-x", "-C", tree], env, input=archive)) != 0:
             return {label: "ERROR"}
         trees[label] = tree
     options = local.parse(scope + ["--days", str(args.days)] + (["--offline"] if args.offline else []), env)
@@ -226,8 +225,7 @@ def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], l
             print("== %s (%s) locally" % (label, sha[:8]), flush=True)
             flags = local_scope(tools[label], scope, log_path) + ["--days", str(args.days), "--no-write", "--end", copy_end]
             command = local.governed(local.backtest_command(tools[label], snapshot, binary, flags), files)
-            done = run(command, cwd=trees[label])
-            verdicts[label] = verdict_of(done.returncode)
+            verdicts[label] = verdict_of(runner.run(Command(command, env, cwd=trees[label])))
             print("-- %s: %s" % (label, verdicts[label]), flush=True)
     finally:
         files.remove_tree(run_dir)
@@ -254,24 +252,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not (args.from_run or args.alert or args.group):
         parser.error("name what to replay: --from-run, --alert or --group")
     env = machine.environment()
+    runner = SubprocessRunner()
     if args.local:
-        load_local().ensure_yaml(env, SubprocessRunner(), sys.argv)
+        load_local().ensure_yaml(env, runner, sys.argv)
 
     files = Files.here()
     with files.scratch("backtest-replay-") as scratch:
-        return verdict(args, argv, scratch, files, Http.here(), SystemClock(), env)
+        return verdict(args, argv, scratch, files, Http.here(), SystemClock(), env, runner)
 
 
 def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str, files: Files, http: Http, clock: Clock,
-            env: Mapping[str, str]) -> int:
+            env: Mapping[str, str], runner: Runner) -> int:
     log_path = os.path.join(scratch, "red-run.log")
-    files.write_text(log_path, log_of_run(args.from_run) if args.from_run else "")
+    files.write_text(log_path, log_of_run(args.from_run, runner, env) if args.from_run else "")
     scope = scope_flags(args, log_path)
-    revisions = resolved_revisions(args)
+    revisions = resolved_revisions(args, runner, env)
     if revisions is None:
         return 2
-    verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http, clock, env) if args.local
-                else remote_verdicts(args, revisions, log_path, scope, files, env.get("BACKTEST_REPLAY_PROMETHEUS_BINARY")))
+    verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http, clock, env, runner) if args.local
+                else remote_verdicts(args, revisions, log_path, scope, files, env.get("BACKTEST_REPLAY_PROMETHEUS_BINARY"), runner, env))
     if "ERROR" in verdicts.values():
         return 2
     print("Fix-Replay: %s base=%s head=%s" % (invoked(argv), verdicts["base"], verdicts["head"]))
@@ -283,12 +282,12 @@ def scope_flags(args: argparse.Namespace, log_path: str) -> List[str]:
     return scope + (["--from-log", log_path] if args.from_run else [])
 
 
-def resolved_revisions(args: argparse.Namespace) -> Optional[List[Tuple[str, str]]]:
+def resolved_revisions(args: argparse.Namespace, runner: Runner, env: Mapping[str, str]) -> Optional[List[Tuple[str, str]]]:
     """[(label, sha)] of the base and head revisions, None (after saying so) when one is unknown."""
     revisions: List[Tuple[str, str]] = []
     for label, rev in (("base", args.base), ("head", args.head)):
-        parsed = run(["git", "rev-parse", "--verify", "--quiet", rev + "^{commit}"], capture_output=True, text=True)
-        if parsed.returncode != 0:
+        parsed = runner.capture(Command(["git", "rev-parse", "--verify", "--quiet", rev + "^{commit}"], env))
+        if parsed.code != 0:
             print("unknown revision %s" % rev, file=sys.stderr)
             return None
         revisions.append((label, parsed.stdout.strip()))
@@ -296,10 +295,11 @@ def resolved_revisions(args: argparse.Namespace) -> Optional[List[Tuple[str, str
 
 
 def remote_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
-                    files: Files, prometheus_binary: Optional[str]) -> Dict[str, str]:
+                    files: Files, prometheus_binary: Optional[str], runner: Runner,
+                    env: Mapping[str, str]) -> Dict[str, str]:
     verdicts: Dict[str, str] = {}
     for (label, sha), rev in zip(revisions, (args.base, args.head)):
-        verdicts[label] = replay(args.host, rev, sha, log_path, scope, files, prometheus_binary)
+        verdicts[label] = replay(args.host, rev, sha, log_path, scope, files, prometheus_binary, runner, env)
         print("-- %s: %s%s" % (label, verdicts[label], " (harness error: exit 2 or a failed ssh/step)"
                                if verdicts[label] == "ERROR" else ""), flush=True)
     return verdicts
