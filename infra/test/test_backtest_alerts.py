@@ -30,7 +30,9 @@ bt = importlib.util.module_from_spec(_SPEC)
 _LOADER.exec_module(bt)
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
+from seams.tool_clock import ManualClock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured, RecordingRunner, SubprocessRunner  # noqa: E402
 
 FILES = Files.here()
 
@@ -626,31 +628,96 @@ class AlertSelection(unittest.TestCase):
         self.assertEqual(bt.select_alerts(self.ALERTS, groups=["b.rules"]), [])
 
 
+class UnreachableRunner(RecordingRunner):
+    """curl finds nothing listening: every command fails with curl's connection refusal."""
+
+    def captured(self, command):
+        return Captured(7, "", "curl: (7) Failed to connect")
+
+
 class SourceSwitch(unittest.TestCase):
-    def setUp(self):
-        self.constructed = []
-        test = self
-
-        class Unreachable(object):
-            def __init__(self, url, socks):
-                test.constructed.append((url, socks))
-
-            def ready(self):
-                return False
-        self.real = bt.Prometheus
-        bt.Prometheus = Unreachable
-
-    def tearDown(self):
-        bt.Prometheus = self.real
+    def run_tool(self, *argv):
+        runner = UnreachableRunner()
+        code = bt.run(list(argv), {}, ManualClock(), 0.0, runner, Files.in_memory())
+        return code, runner.commands
 
     def test_the_default_is_the_snapshot_and_it_never_asks_production(self):
         missing = os.path.join(tempfile.gettempdir(), "no-such-backtest-snapshot")
-        self.assertEqual(bt.main(["--snapshot", missing]), 2)
-        self.assertEqual(self.constructed, [])
+        code, commands = self.run_tool("--snapshot", missing)
+        self.assertEqual((code, commands), (2, []))
 
     def test_live_asks_production_through_the_tunnel(self):
-        self.assertEqual(bt.main(["--source", "live", "--prometheus", "http://p:9090", "--socks", "s:1"]), 2)
-        self.assertEqual(self.constructed, [("http://p:9090", "s:1")])
+        code, commands = self.run_tool("--source", "live", "--prometheus", "http://p:9090", "--socks", "s:1")
+        self.assertEqual(code, 2)
+        self.assertEqual([list(c.argv) for c in commands],
+                         [["curl", "--socks5-hostname", "s:1", "-s", "--max-time", "5", "http://p:9090/-/ready"]])
+
+    def test_the_environment_gives_the_flags_their_defaults_and_curl_its_environment(self):
+        runner = UnreachableRunner()
+        env = {"BACKTEST_PROMETHEUS": "http://env:9090", "BACKTEST_SOCKS": "", "PROXY": "x"}
+        bt.run(["--source", "live"], env, ManualClock(), 0.0, runner, Files.in_memory())
+        self.assertEqual([(list(c.argv), dict(c.env)) for c in runner.commands],
+                         [(["curl", "-s", "--max-time", "5", "http://env:9090/-/ready"], env)])
+
+
+class PrometheusOverCurl(unittest.TestCase):
+    """The HTTP API over an injected runner and clock: what is asked, how a failure is retried and waited for."""
+
+    def prom(self, *answers):
+        queue = list(answers)
+
+        class Scripted(RecordingRunner):
+            def captured(self, command):
+                return queue.pop(0)
+        self.runner, self.clock = Scripted(), ManualClock()
+        return bt.Prometheus("http://p:9090/", "s:1", self.clock, self.runner, {"K": "v"})
+
+    def test_a_success_is_asked_once_with_the_query_encoded(self):
+        prom = self.prom(Captured(0, '{"status": "success", "data": {"x": 1}}', ""))
+        self.assertEqual(prom.get("/api/v1/query", {"query": "up == 0"}), {"x": 1})
+        (command,) = self.runner.commands
+        self.assertEqual(list(command.argv), ["curl", "-sS", "-G", "--max-time", "180", "--data", "query=up+%3D%3D+0",
+                                              "--socks5-hostname", "s:1", "http://p:9090/api/v1/query"])
+        self.assertEqual(dict(command.env), {"K": "v"})
+        self.assertEqual(self.clock.slept, [])
+
+    def test_a_failed_reply_is_asked_again_after_a_growing_wait(self):
+        prom = self.prom(Captured(56, "", "curl: (56) reset"), Captured(0, '{"status": "error", "error": "busy"}', ""),
+                         Captured(0, '{"status": "success", "data": 7}', ""))
+        self.assertEqual(prom.get("/p", {}), 7)
+        self.assertEqual(self.clock.slept, [2, 4])
+
+    def test_three_failures_raise_the_last_error(self):
+        prom = self.prom(*[Captured(56, "", "curl: (56) reset")] * 3)
+        with self.assertRaisesRegex(RuntimeError, "reset"):
+            prom.get("/p", {})
+        self.assertEqual(self.clock.slept, [2, 4, 6])
+
+    def test_a_timeout_is_not_waited_for_but_raised_for_the_caller_to_split(self):
+        prom = self.prom(Captured(28, "", "curl: (28) Operation timed out"))
+        with self.assertRaises(bt.QueryTimeout):
+            prom.get("/p", {})
+        self.assertEqual(self.clock.slept, [])
+
+    def test_ready_is_curl_s_exit_status(self):
+        self.assertTrue(self.prom(Captured(0, "", "")).ready())
+        self.assertFalse(self.prom(Captured(7, "", "")).ready())
+
+
+class RunFiles(unittest.TestCase):
+    """The run's own files go through the Files it is handed."""
+
+    def test_a_failing_run_s_log_is_read_leniently_for_the_alerts_it_names(self):
+        files = Files.in_memory()
+        files.write_bytes("/logs/red.log", b"  - HostDown (hosts.rules): fired\n\xff")
+        args = argparse.Namespace(alert=[], group=[], from_log="/logs/red.log")
+        selected, refusal = sys.modules["backtest_run"]._selection(args, {"HostDown": {"file": "hosts.rules"}, "Other": {"file": "o.rules"}}, files)
+        self.assertEqual((selected, refusal), (["HostDown"], None))
+
+    def test_the_baseline_is_written_sorted_and_newline_terminated(self):
+        files = Files.in_memory()
+        sys.modules["backtest_run"]._write_baseline({"b": 1, "a": [2]}, files)
+        self.assertEqual(files.read_text(sys.modules["backtest_run"].BASELINE), '{\n  "a": [\n    2\n  ],\n  "b": 1\n}\n')
 
 
 DAY = 86400.0
@@ -670,11 +737,6 @@ class FakeSource(object):
         return bt.History(self.end - 15 * DAY)
 
 
-class FixedClock(object):
-    def now(self):
-        return NOW
-
-
 class Freshness(unittest.TestCase):
     """What a snapshot's age does to a run: nothing, a warning, or the tool's error (exit 2)."""
 
@@ -684,7 +746,7 @@ class Freshness(unittest.TestCase):
                                           "from_log": None, **args})
         with contextlib.redirect_stdout(out):
             try:
-                code = bt.run_backtest(namespace, None, FakeSource(behind), FixedClock())
+                code = bt.run_backtest(namespace, None, FakeSource(behind), Files.in_memory(), ManualClock(), NOW)
             except Exception as err:  # past the freshness check the run needs a Prometheus: it got none
                 code = type(err).__name__
         return code, out.getvalue()
@@ -713,11 +775,11 @@ class Freshness(unittest.TestCase):
 class ACrashIsTheToolsError(unittest.TestCase):
     def test_an_unexpected_exception_exits_2_with_its_summary(self):
         real = bt._replayed
-        bt._replayed = lambda args, files: (_ for _ in ()).throw(ModuleNotFoundError("No module named 'processes'"))
+        bt._replayed = lambda args, files, clock, now, connect: (_ for _ in ()).throw(ModuleNotFoundError("No module named 'processes'"))
         out, err = io.StringIO(), io.StringIO()
         try:
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                code = bt.main([])
+                code = bt.run([], {}, ManualClock(), 0.0, RecordingRunner(), Files.in_memory())
         finally:
             bt._replayed = real
         self.assertEqual(code, 2)
@@ -741,7 +803,7 @@ class MetricNamesFromTheSnapshot(unittest.TestCase):
         try:
             out = os.path.join(work, "metric-names.json")
             end = bt.parse_time("2026-11-19T00:00:00Z")
-            bt.refresh_metric_names({"coredns_dns_responses_total", "up", "no_rule_reads_this_metric"}, 14, end, out)
+            bt.refresh_metric_names({"coredns_dns_responses_total", "up", "no_rule_reads_this_metric"}, 14, end, FILES, out)
             with open(out) as f:
                 written = json.load(f)
             self.assertEqual((written["taken"], written["window_days"]), ("2026-11-19", 14))
@@ -800,9 +862,14 @@ class RealReplay(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.work)
 
+    @staticmethod
+    def effects():
+        clock, runner = SystemClock(), SubprocessRunner()
+        return clock, lambda url: bt.Prometheus(url, None, clock, runner, os.environ)
+
     def test_it_answers_and_tears_down(self):
         write_snapshot(self.work, self.version)
-        replay = bt.Replay(bt.Snapshot(self.work, FILES), self.binary, 4, FILES)
+        replay = bt.Replay(bt.Snapshot(self.work, FILES), self.binary, 4, FILES, *self.effects())
         with replay as prom:
             self.assertTrue(prom.ready())
         self.assertIsNotNone(replay.process.poll())
@@ -812,7 +879,7 @@ class RealReplay(unittest.TestCase):
     def test_another_version_than_production_s_is_refused(self):
         write_snapshot(self.work, "2.0.0")
         with self.assertRaises(RuntimeError):
-            with bt.Replay(bt.Snapshot(self.work, FILES), self.binary, 4, FILES):
+            with bt.Replay(bt.Snapshot(self.work, FILES), self.binary, 4, FILES, *self.effects()):
                 pass
 
 

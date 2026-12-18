@@ -41,17 +41,18 @@ import importlib.machinery
 import importlib.util
 import os
 import re
-import subprocess
 import sys
-import time
 from types import ModuleType
 from typing import Any, Callable, Dict, List, Mapping, NoReturn, Optional, Sequence, Set, TextIO, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # the modules beside this script
 from backtest_local_binary import SyncError, prometheus_for  # noqa: E402
+from processes import machine  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from backtest_local_sync import (Cache, assemble, check_rsync, check_space, copy_blocks, prune, remote_bytes,  # noqa: E402
                                  sync_generation)
 from backtest_local_values import GIB, sync_summary, venv_refusal, window_of  # noqa: E402
@@ -130,18 +131,18 @@ def governed(command: List[str], files: Files, label: str = "backtest-alerts-loc
     return [gov_run, "--job", "backtest", "--cores", "3", "--mem", "5", "--label", label, "--"] + command
 
 
-def prepare(args: argparse.Namespace, backtest_paths: List[str], files: Files, http: Http,
-            out: TextIO = sys.stdout) -> Tuple[str, str, str]:
+def prepare(args: argparse.Namespace, backtest_paths: List[str], files: Files, http: Http, clock: Clock,
+            env: Mapping[str, str], out: TextIO = sys.stdout) -> Tuple[str, str, str]:
     """Bring the cache up to date for this run and assemble its snapshot: (snapshot directory, prometheus binary).
     `backtest_paths` are the backtest-alerts whose rules decide what is needed (a replay's base and head)."""
-    started = time.time()
+    started = clock.monotonic()
     cache = Cache(args.cache)
     generation, metas, needed, missing, copied = bring_up_to_date(args, backtest_paths, out, cache, files)
     run_dir = files.new_directory(cache.root, "run-")
     snapshot = assemble(cache, generation, needed, os.path.join(run_dir, "snapshot"))
     version = cache.read(generation, "buildinfo.json")["data"]["version"]
-    binary = prometheus_for(version, cache.root, os.environ.get("BACKTEST_PROMETHEUS_BINARY"), files, http)
-    print(sync_summary(generation, len(needed), len(missing), copied, window_of(metas, needed), time.time() - started, version), file=out, flush=True)
+    binary = prometheus_for(version, cache.root, env.get("BACKTEST_PROMETHEUS_BINARY"), files, http)
+    print(sync_summary(generation, len(needed), len(missing), copied, window_of(metas, needed), clock.monotonic() - started, version), file=out, flush=True)
     return run_dir, snapshot, binary
 
 
@@ -251,7 +252,7 @@ def backtest_command(tool: str, snapshot: str, binary: str, scope: List[str]) ->
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def parser() -> argparse.ArgumentParser:
+def parser(env: Mapping[str, str]) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     p.add_argument("--alert", action="append", default=[], help="only these alerts (repeatable)")
     p.add_argument("--group", action="append", default=[], help="only the alerts of this rule file (repeatable)")
@@ -264,23 +265,23 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--write", action="store_true", help="write the baseline (only for a run of every alert)")
     p.add_argument("--offline", action="store_true", help="use the cache as it is: no ssh")
     p.add_argument("--keep-free-gb", type=float, default=20, help="refuse a copy leaving less than this free")
-    p.add_argument("--cache", default=os.environ.get("BACKTEST_LOCAL_CACHE", DEFAULT_CACHE))
-    p.add_argument("--remote", default=os.environ.get("BACKTEST_SNAPSHOT_REMOTE", DEFAULT_REMOTE))
+    p.add_argument("--cache", default=env.get("BACKTEST_LOCAL_CACHE", DEFAULT_CACHE))
+    p.add_argument("--remote", default=env.get("BACKTEST_SNAPSHOT_REMOTE", DEFAULT_REMOTE))
     return p
 
 
-def parse(argv: Sequence[str]) -> argparse.Namespace:
-    args = parser().parse_args(argv)
+def parse(argv: Sequence[str], env: Mapping[str, str]) -> argparse.Namespace:
+    args = parser(env).parse_args(argv)
     args.end_time = None
     if args.end:
         args.end_time = datetime.datetime.fromisoformat(args.end.replace("Z", "+00:00")).timestamp()
     return args
 
 
-def ensure_yaml() -> None:
-    """Re-run under a python that imports PyYAML (scripts/python-venv), as CI's job puts one on PATH."""
+def ensure_yaml(env: Mapping[str, str], runner: Runner, argv: Sequence[str]) -> None:
+    """Re-run `argv` under a python that imports PyYAML (scripts/python-venv), as CI's job puts one on PATH."""
     if not has_yaml():
-        reexec_with_yaml()
+        reexec_with_yaml(env, runner, argv)
 
 
 def has_yaml() -> bool:
@@ -296,37 +297,36 @@ def refuse_second_reexec(flag: Optional[str]) -> None:
         sys.exit("PyYAML is still missing after scripts/python-venv: see its output")
 
 
-def reexec_with_yaml() -> NoReturn:
-    refuse_second_reexec(os.environ.get("BACKTEST_LOCAL_REEXEC"))
-    venv = subprocess.run([os.path.join(ROOT, "scripts", "python-venv"),
-                           os.path.join(ROOT, "scripts", "pyyaml-requirements.txt"), "yaml"],
-                          capture_output=True, text=True)
-    refusal = venv_refusal(venv.returncode, venv.stderr)
+def reexec_with_yaml(env: Mapping[str, str], runner: Runner, argv: Sequence[str]) -> NoReturn:
+    refuse_second_reexec(env.get("BACKTEST_LOCAL_REEXEC"))
+    venv = runner.capture(Command([os.path.join(ROOT, "scripts", "python-venv"),
+                                   os.path.join(ROOT, "scripts", "pyyaml-requirements.txt"), "yaml"], env))
+    refusal = venv_refusal(venv.code, venv.stderr)
     if refusal:
         sys.exit(refusal)
-    os.environ["BACKTEST_LOCAL_REEXEC"] = "1"
     python = os.path.join(venv.stdout.strip(), "python3")
-    os.execv(python, [python] + sys.argv)
+    machine.replace([python] + list(argv), env=dict(env, BACKTEST_LOCAL_REEXEC="1"))
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    ensure_yaml()
-    args = parse(sys.argv[1:] if argv is None else argv)
-    tool = os.environ.get("BACKTEST_ALERTS") or os.path.join(HERE, "backtest-alerts")
-    started = time.time()
-    files = Files.here()
+    env, clock, runner, files, http = machine.environment(), SystemClock(), SubprocessRunner(), Files.here(), Http.here()
+    ensure_yaml(env, runner, sys.argv)
+    args = parse(sys.argv[1:] if argv is None else argv, env)
+    tool = env.get("BACKTEST_ALERTS") or os.path.join(HERE, "backtest-alerts")
+    started = clock.monotonic()
     try:
-        run_dir, snapshot, binary = prepare(args, [os.path.join(HERE, "backtest-alerts")], files, Http.here())
+        run_dir, snapshot, binary = prepare(args, [os.path.join(HERE, "backtest-alerts")], files, http, clock, env)
     except (SyncError, OSError) as err:
         print("backtest-alerts-local: %s" % err, file=sys.stderr)
         return 2
     try:
-        done = subprocess.run(governed(backtest_command(tool, snapshot, binary, scope_arguments(args)), files), cwd=ROOT)
+        code = runner.run(Command(governed(backtest_command(tool, snapshot, binary, scope_arguments(args)), files), env,
+                                  cwd=ROOT))
     finally:
         files.remove_tree(run_dir)
-    print("backtest-alerts-local: %.0f s in all (sync %s)" % (time.time() - started, "skipped" if args.offline
+    print("backtest-alerts-local: %.0f s in all (sync %s)" % (clock.monotonic() - started, "skipped" if args.offline
                                                               else "included"))
-    return done.returncode
+    return code
 
 
 if __name__ == "__main__":

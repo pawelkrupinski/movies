@@ -9,10 +9,13 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import sys
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, NamedTuple, Optional, Protocol, Sequence, Set, Tuple
 
-from backtest_clock import SYSTEM, Clock
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
+from seams.tool_clock import Clock  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from backtest_checks import (backtest, check_incidents, conditional_metrics_to_check, excused_windows, metric_rollouts,
                              observed_fraction, rollout_queries, stale_conditional_metrics)
 from backtest_prometheus import Prometheus
@@ -47,11 +50,6 @@ class Result(NamedTuple):
     observed: Optional[float]
 
 
-def _read_text(path: str) -> str:
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        return handle.read()
-
-
 def _window(args: argparse.Namespace, source: Source) -> Window:
     step = args.step
     end = parse_time(args.end) if args.end else source.latest()
@@ -80,12 +78,12 @@ def _normaliser(prom: Prometheus) -> Any:
     return normalise
 
 
-def _selection(args: argparse.Namespace, alerts: Mapping[str, Rule]) -> Tuple[List[str], Optional[str]]:
+def _selection(args: argparse.Namespace, alerts: Mapping[str, Rule], files: Files) -> Tuple[List[str], Optional[str]]:
     """(the alerts to backtest, why the run is refused)."""
     refusal = unknown_selection(args.alert or [], args.group, alerts)
     if refusal:
         return [], refusal
-    log_text = _read_text(args.from_log) if args.from_log else None
+    log_text = files.read_text(args.from_log, "replace") if args.from_log else None
     return select_alerts(alerts, args.alert or [], args.group, log_text) or sorted(alerts), None
 
 
@@ -230,7 +228,7 @@ def _print_notes(selected: Sequence[str], report: Report, budget: Mapping[str, f
             print("  %s: %s" % (name, ", ".join(report[name]["missing_metrics"])))
 
 
-def refresh_metric_names(names: Set[str], days: float, end: float, path: Optional[str] = None) -> None:
+def refresh_metric_names(names: Set[str], days: float, end: float, files: Files, path: Optional[str] = None) -> None:
     """metric-names.json from the window's metric names, as snapshot-label-values --names-only writes it (its own
     writer): the snapshot is a copy of the fleet Prometheus's history, so a conditional_metrics entry whose metric has
     arrived can be struck without asking production (Alert backtest #5/#6: five such entries, the file 9 days old)."""
@@ -241,25 +239,23 @@ def refresh_metric_names(names: Set[str], days: float, end: float, path: Optiona
     loader.exec_module(module)
     if path:
         setattr(module, "NAMES_OUTPUT", path)
-    module.write_metric_names(names, days, end)
+    module.write_metric_names(files, sorted(names), int(days), end)
 
 
-def _write_baseline(document: Mapping[str, Any]) -> None:
-    with open(BASELINE, "w", encoding="utf-8") as handle:
-        json.dump(document, handle, indent=2, sort_keys=True)
-        handle.write("\n")
+def _write_baseline(document: Mapping[str, Any], files: Files) -> None:
+    files.write_text(BASELINE, json.dumps(document, indent=2, sort_keys=True) + "\n")
 
 
 def _save(window: Window, budget: Mapping[str, float], report: Report, incident_report: List[Dict[str, Any]],
-          existing: Set[str], days: float) -> None:
+          existing: Set[str], days: float, files: Files) -> None:
     _write_baseline({
         "window": {"start": iso(window.start), "end": iso(window.end), "step_seconds": window.step},
         "budget": {k: v for k, v in budget.items() if k != "days"},
         "alerts": report,
         "incidents": incident_report,
-    })
+    }, files)
     print("wrote %s" % os.path.relpath(BASELINE))
-    refresh_metric_names(existing, days, window.end)
+    refresh_metric_names(existing, days, window.end, files)
     print("wrote infra/test/metric-names.json from the window's metric names")
 
 
@@ -320,7 +316,7 @@ def redeployed_in_window(redeployed: Mapping[str, Any], start: float) -> Set[str
     return {name for name, entry in redeployed.items() if parse_time(entry["deployed"]) > start}
 
 
-def _prepare(args: argparse.Namespace, prom: Prometheus, source: Source) -> Prepared:
+def _prepare(args: argparse.Namespace, prom: Prometheus, source: Source, files: Files) -> Prepared:
     inputs = _load_inputs(args.days)
     window = _window(args, source)
     existing = prom.metric_names(window.start, window.end)
@@ -330,7 +326,7 @@ def _prepare(args: argparse.Namespace, prom: Prometheus, source: Source) -> Prep
     if stale:
         print("recordings changed in this tree, redeployed or not recorded in the window, evaluated as written: %s"
               % ", ".join(sorted(stale)))
-    selected, refusal = _selection(args, inputs.alerts)
+    selected, refusal = _selection(args, inputs.alerts, files)
     if refusal:
         raise Refused(refusal)
     return Prepared(inputs, window, existing, loaded, selected, bool(args.alert or args.group or args.from_log),
@@ -366,7 +362,7 @@ def _judged(ready: Prepared, results: Mapping[str, Result]) -> Tuple[Report, Lis
     return report, problems
 
 
-def _conclude(args: argparse.Namespace, prom: Prometheus, ready: Prepared, report: Report) -> List[str]:
+def _conclude(args: argparse.Namespace, prom: Prometheus, ready: Prepared, report: Report, files: Files) -> List[str]:
     """Print the table and the notes, replay the incidents, write the baseline; the incidents' problems."""
     inputs, window = ready.inputs, ready.window
     _print_table(ready.selected, report)
@@ -377,21 +373,23 @@ def _conclude(args: argparse.Namespace, prom: Prometheus, ready: Prepared, repor
         incident_report, problems = check_incidents(prom, inputs.alerts, inputs.catalogue, window.step, window.history,
                                                     set(ready.selected) if ready.scoped else None, window.end)
     if not args.no_write and not ready.scoped:
-        _save(window, inputs.budget, report, incident_report, ready.existing, args.days)
+        _save(window, inputs.budget, report, incident_report, ready.existing, args.days, files)
     return problems
 
 
-def run_backtest(args: argparse.Namespace, prom: Prometheus, source: Source, clock: Clock = SYSTEM) -> int:
-    """The backtest proper, against `prom`, with what was deployed and the window from `source`."""
-    started = clock.now()
-    warning, error = (None, None) if args.end else freshness(source.latest(), started, args.days)
+def run_backtest(args: argparse.Namespace, prom: Prometheus, source: Source, files: Files, clock: Clock,
+                 now: float) -> int:
+    """The backtest proper, against `prom`, with what was deployed and the window from `source`. `now` is the run's one
+    reading of the wall clock; `clock` only times the run."""
+    started = clock.monotonic()
+    warning, error = (None, None) if args.end else freshness(source.latest(), now, args.days)
     if error:
         print("TOOL ERROR -- %s" % error)
         return 2
     if warning:
         print("WARNING -- %s" % warning)
     try:
-        ready = _prepare(args, prom, source)
+        ready = _prepare(args, prom, source, files)
     except Refused as refusal:
         print("TOOL ERROR -- %s" % refusal)
         return 2
@@ -403,8 +401,8 @@ def run_backtest(args: argparse.Namespace, prom: Prometheus, source: Source, clo
     runs = AlertRuns(prom, inputs.alerts, window, rollouts, watched, excused_windows(inputs.catalogue, window.step),
                      ready.unexpandable)
     report, verdict_problems = _judged(ready, runs.run_all(ready.selected, args.jobs))
-    problems += verdict_problems + _conclude(args, prom, ready, report)
-    print("backtest took %.0f s with %d parallel queries" % (clock.now() - started, args.jobs))
+    problems += verdict_problems + _conclude(args, prom, ready, report, files)
+    print("backtest took %.0f s with %d parallel queries" % (clock.monotonic() - started, args.jobs))
     if problems:
         return _failure(problems)
     print("\nok")

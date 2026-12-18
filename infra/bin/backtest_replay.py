@@ -16,7 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" /
 from processes import machine  # noqa: E402
 from mongo.port_probe import free_port  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from backtest_clock import SYSTEM, Clock
+from seams.tool_clock import Clock  # noqa: E402
 from backtest_prometheus import Prometheus
 from backtest_series import History, block_spans, holes
 
@@ -28,10 +28,11 @@ def loaded_rules(document: Mapping[str, Any], kind: str) -> Dict[str, str]:
 
 
 class LiveSource(object):
-    """Production's Prometheus itself: what it has loaded now, its retention floor, the window to now."""
+    """Production's Prometheus itself: what it has loaded now, its retention floor, the window to `now` (the one
+    reading of the clock the run takes)."""
 
-    def __init__(self, prom: Prometheus, clock: Clock = SYSTEM) -> None:
-        self.prom, self.clock = prom, clock
+    def __init__(self, prom: Prometheus, now: float) -> None:
+        self.prom, self.now = prom, now
 
     def loaded_alerts(self) -> Set[str]:
         return self.prom.loaded_alerts()
@@ -43,7 +44,7 @@ class LiveSource(object):
         return History(self.prom.lowest_timestamp())
 
     def latest(self) -> float:
-        return self.clock.now()
+        return self.now
 
 
 def read_json(files: Files, path: str) -> Any:
@@ -150,15 +151,15 @@ class Replay(object):
     """A throwaway Prometheus over a PRIVATE copy of a snapshot, for one run: the copy is taken so the
     snapshot itself (read-only on ci-runner) is never touched, and is removed with the process."""
 
-    def __init__(self, snapshot: Snapshot, binary: str, jobs: int, files: Files, ready_timeout: float = 300,
-                 clock: Clock = SYSTEM) -> None:
+    def __init__(self, snapshot: Snapshot, binary: str, jobs: int, files: Files, clock: Clock,
+                 prometheus_at: Callable[[str], Prometheus], ready_timeout: float = 300) -> None:
         self.snapshot, self.binary, self.jobs, self.ready_timeout = snapshot, binary, jobs, ready_timeout
-        self.clock, self.files = clock, files
+        self.clock, self.files, self.prometheus_at = clock, files, prometheus_at
         self.work: Optional[str] = None
         self.process: Optional["subprocess.Popen[bytes]"] = None
 
     def __enter__(self) -> Prometheus:
-        started = self.clock.now()
+        started = self.clock.monotonic()
         self.work = self.files.make_scratch("backtest-replay-")
         log = os.path.join(self.work, "prometheus.log")
         try:
@@ -169,7 +170,7 @@ class Replay(object):
             self.__exit__(None, None, None)
             raise
         print("replay: Prometheus %s over %s, ready in %.0f s"
-              % (self.snapshot.version, self.snapshot.directory, self.clock.now() - started))
+              % (self.snapshot.version, self.snapshot.directory, self.clock.monotonic() - started))
         return prom
 
     def _launch(self, work: str, log: str) -> Prometheus:
@@ -180,14 +181,14 @@ class Replay(object):
         with self.files.writer(log) as handle:  # stdout and stderr share the one open file, as `2>&1` does
             self.process = machine.spawn(replay_arguments(self.binary, config, data, port, self.jobs),
                                          machine.Ran(out=handle, err=handle), stdin=None)
-        return Prometheus("http://127.0.0.1:%d" % port, None)
+        return self.prometheus_at("http://127.0.0.1:%d" % port)
 
     def _await_ready(self, prom: Prometheus, log: str) -> None:
-        deadline = self.clock.now() + self.ready_timeout
+        deadline = self.clock.monotonic() + self.ready_timeout
         while not prom.ready():
-            if (self.process is not None and self.process.poll() is not None) or self.clock.now() > deadline:
+            if (self.process is not None and self.process.poll() is not None) or self.clock.monotonic() > deadline:
                 raise RuntimeError("the replay Prometheus did not become ready:\n" + _tail(log, self.files))
-            self.clock.pause(1)
+            self.clock.sleep(1)
 
     def _check_version(self, prom: Prometheus) -> None:
         version = prom.get("/api/v1/status/buildinfo", {})["version"]

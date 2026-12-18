@@ -27,12 +27,8 @@ limit	databag	9
 limit	datafanout	15
 effect	.github/scripts/convergence_release.py	1
 effect	android/scripts/store_graphics.py	2
-effect	infra/bin/backtest-alerts	1
-effect	infra/bin/backtest-alerts-local	3
-effect	infra/bin/backtest-alerts-replay	2
-effect	infra/bin/backtest_prometheus.py	1
+effect	infra/bin/backtest-alerts-replay	1
 effect	infra/bin/backtest_rules.py:files	2
-effect	infra/bin/backtest_run.py:files	2
 effect	infra/bin/cloudflare_ci_edge_allow.py	2
 effect	infra/bin/deploy	3
 effect	infra/bin/deploy:files	1
@@ -160,11 +156,6 @@ mixed	infra/bin/backtest-alerts-replay:remote_verdicts	3
 mixed	infra/bin/backtest-alerts-replay:replay	8
 mixed	infra/bin/backtest-alerts-replay:resolved_revisions	3
 mixed	infra/bin/backtest-alerts-replay:verdict	6
-mixed	infra/bin/backtest_run.py:_conclude	5
-mixed	infra/bin/backtest_run.py:_prepare	5
-mixed	infra/bin/backtest_run.py:_save	3
-mixed	infra/bin/backtest_run.py:_selection	6
-mixed	infra/bin/backtest_run.py:run_backtest	6
 mixed	infra/bin/deploy:_apply	5
 mixed	infra/bin/deploy:_closure_on_host	4
 mixed	infra/bin/deploy:_deploy_address	4

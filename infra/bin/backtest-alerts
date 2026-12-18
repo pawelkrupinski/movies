@@ -93,7 +93,7 @@ import argparse
 import os
 import sys
 import traceback
-from typing import List, Optional
+from typing import Callable, List, Mapping, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # the modules beside this script, when it is loaded by path (the tests, backtest-alerts-local)
@@ -104,7 +104,10 @@ from backtest_checks import (backtest, check_incidents, conditional_metrics_to_c
                              metric_names, metric_rollouts, observed_fraction, rollout_queries,
                              stale_conditional_metrics)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "scripts", "lib"))
+from processes import machine  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Runner, SubprocessRunner  # noqa: E402
 from backtest_prometheus import Prometheus, QueryTimeout, fetch_range, is_query_timeout  # noqa: E402
 from backtest_replay import LiveSource, Replay, Snapshot, replay_arguments  # noqa: E402
 from backtest_rules import (ALLOWLIST, INCIDENTS, alerts_named_in_log, expand_recordings, grafana_as_prometheus,  # noqa: E402
@@ -129,7 +132,7 @@ DEFAULT_SNAPSHOT = "/var/lib/prometheus-snapshot/current"
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
-def _parser() -> argparse.ArgumentParser:
+def _parser(env: Mapping[str, str]) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=DOCSTRING.split("\n")[0])
     parser.add_argument("--days", type=float, default=14)
     parser.add_argument("--step", type=int, default=60, help="evaluation resolution, seconds")
@@ -143,27 +146,30 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--jobs", type=int, help="parallel queries (default 16 on a snapshot, 6 live)")
     parser.add_argument("--source", choices=("snapshot", "live"), default="snapshot",
                         help="a replay of the pulled copy (default), or production's Prometheus")
-    parser.add_argument("--snapshot", default=os.environ.get("BACKTEST_SNAPSHOT", DEFAULT_SNAPSHOT),
+    parser.add_argument("--snapshot", default=env.get("BACKTEST_SNAPSHOT", DEFAULT_SNAPSHOT),
                         help="the pulled copy (--source snapshot)")
-    parser.add_argument("--prometheus-binary", default=os.environ.get("BACKTEST_PROMETHEUS_BINARY", "prometheus"),
+    parser.add_argument("--prometheus-binary", default=env.get("BACKTEST_PROMETHEUS_BINARY", "prometheus"),
                         help="the replay's Prometheus, the version production runs (--source snapshot)")
-    parser.add_argument("--prometheus", default=os.environ.get("BACKTEST_PROMETHEUS", DEFAULT_PROMETHEUS),
+    parser.add_argument("--prometheus", default=env.get("BACKTEST_PROMETHEUS", DEFAULT_PROMETHEUS),
                         help="production's Prometheus (--source live)")
-    parser.add_argument("--socks", default=os.environ.get("BACKTEST_SOCKS", DEFAULT_SOCKS),
+    parser.add_argument("--socks", default=env.get("BACKTEST_SOCKS", DEFAULT_SOCKS),
                         help="SOCKS5 proxy host:port, empty for a direct connection (--source live)")
     return parser
 
 
-def _live(args: argparse.Namespace) -> int:
-    prom = Prometheus(args.prometheus, args.socks)
+Connect = Callable[[str, Optional[str]], Prometheus]
+
+
+def _live(args: argparse.Namespace, files: Files, clock: Clock, now: float, connect: Connect) -> int:
+    prom = connect(args.prometheus, args.socks)
     if not prom.ready():
         print("TOOL ERROR -- Prometheus at %s is unreachable%s. Open the tunnel with: ssh -f -N kinowo-fleet"
               % (args.prometheus, " via SOCKS " + args.socks if args.socks else ""))
         return 2
-    return run_backtest(args, prom, LiveSource(prom))
+    return run_backtest(args, prom, LiveSource(prom, now), files, clock, now)
 
 
-def _replayed(args: argparse.Namespace, files: Files) -> int:
+def _replayed(args: argparse.Namespace, files: Files, clock: Clock, now: float, connect: Connect) -> int:
     try:
         snapshot = Snapshot(args.snapshot, files)
     except (OSError, ValueError, KeyError) as err:
@@ -173,23 +179,34 @@ def _replayed(args: argparse.Namespace, files: Files) -> int:
               % (args.snapshot, err))
         return 2
     try:
-        with Replay(snapshot, args.prometheus_binary, args.jobs, files) as prom:
-            return run_backtest(args, prom, snapshot)
+        with Replay(snapshot, args.prometheus_binary, args.jobs, files, clock, lambda url: connect(url, None)) as prom:
+            return run_backtest(args, prom, snapshot, files, clock, now)
     except (OSError, RuntimeError) as err:
         print("TOOL ERROR -- could not start the replay: %s" % err)
         return 2
 
 
-def main(argv: Optional[List[str]] = None) -> int:
-    args = _parser().parse_args(argv)
+def run(argv: List[str], env: Mapping[str, str], clock: Clock, now: float, runner: Runner, files: Files) -> int:
+    """The backtest over the effects it is handed: `now` is the one reading of the wall clock, `env` the environment
+    curl is run under and the flags' defaults come from."""
+    args = _parser(env).parse_args(argv)
     if args.jobs is None:
         args.jobs = 16 if args.source == "snapshot" else 6
+
+    def connect(url: str, socks: Optional[str]) -> Prometheus:
+        return Prometheus(url, socks, clock, runner, env)
     try:
-        return _live(args) if args.source == "live" else _replayed(args, Files.here())
+        return (_live if args.source == "live" else _replayed)(args, files, clock, now, connect)
     except Exception as err:  # the composition root: a crash is the tool's error (2), never a verdict (1)
         traceback.print_exc()
         print("TOOL ERROR -- %s: %s" % (type(err).__name__, err))
         return 2
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    clock = SystemClock()
+    return run(sys.argv[1:] if argv is None else argv, machine.environment(), clock, clock.wall(), SubprocessRunner(),
+               Files.here())
 
 
 if __name__ == "__main__":

@@ -4,10 +4,15 @@ curl speaks SOCKS without a dependency, and the range fetch that halves a query 
 from __future__ import annotations
 
 import json
-import subprocess
+import os
+import sys
 import urllib.parse
-from backtest_clock import SYSTEM, Clock
+from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
+from seams.tool_clock import Clock  # noqa: E402
+from tool_process import Captured, Command, Runner  # noqa: E402
 
 
 class QueryTimeout(RuntimeError):
@@ -15,6 +20,7 @@ class QueryTimeout(RuntimeError):
 
 
 _TIMEOUT_MARKERS = ("query timed out", "context deadline exceeded", "curl: (28)")
+ATTEMPTS = 3
 _PERMANENT_MARKERS = ("exceeded maximum resolution", "parse error")
 
 
@@ -78,6 +84,44 @@ def reply_of(returncode: int, stdout: str, stderr: str) -> Tuple[Any, Optional[s
     return None, error
 
 
+@dataclass(frozen=True)
+class Step(object):
+    """What one curl attempt decided: the data, an error to ask again after `wait` seconds, or an error that ends the
+    asking (a query timeout, which a smaller range fixes, or a reply that fails the same way every time)."""
+    data: Any = None
+    error: str = ""
+    wait: float = 0
+    done: bool = False
+    timed_out: bool = False
+
+    def finish(self) -> Any:
+        """The answer of a step that is done; the error it ended on otherwise."""
+        if self.timed_out:
+            raise QueryTimeout(self.error)
+        return self.data
+
+
+def judged(attempt: int, answer: Captured) -> Step:
+    """The step a curl answer is, on the `attempt`th (from 0): a timeout fails the same way again at the same size, so
+    the caller splits the range instead of asking again; anything else is asked again after a growing wait."""
+    data, failure = reply_of(answer.code, answer.stdout, answer.stderr)
+    if failure is None:
+        return Step(data=data, done=True)
+    if is_query_timeout(failure):
+        return Step(error=failure, done=True, timed_out=True)
+    return Step(error=failure, wait=2 * (attempt + 1))
+
+
+def alert_names(rules: Any) -> Set[str]:
+    """The names of the alerting rules of a /api/v1/rules answer."""
+    return {r["name"] for g in rules["groups"] for r in g["rules"]}
+
+
+def recording_queries(rules: Any) -> Dict[str, str]:
+    """{record: its query} of the recording rules of a /api/v1/rules answer."""
+    return {r["name"]: r["query"] for g in rules["groups"] for r in g["rules"]}
+
+
 def get_command(url: str, socks: Optional[str], params: Mapping[str, Any], timeout: float) -> List[str]:
     command = ["curl", "-sS", "-G", "--max-time", str(timeout), "--data", urllib.parse.urlencode(params, doseq=True)]
     if socks:
@@ -92,45 +136,40 @@ def ready_command(url: str, socks: Optional[str]) -> List[str]:
     return command
 
 
-def _curl(command: Sequence[str]) -> "subprocess.CompletedProcess[str]":
-    return subprocess.run(command, capture_output=True, text=True)
-
-
 class Prometheus(object):
-    """Prometheus's HTTP API over curl."""
+    """Prometheus's HTTP API over curl, run by the injected `runner` under the environment `env` (as the tool's own
+    process had it: a proxy variable curl honours), the retry waits taken on the injected `clock`."""
 
-    def __init__(self, url: str, socks: Optional[str], clock: Clock = SYSTEM,
-                 curl: Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"] = _curl) -> None:
-        self.url, self.socks, self.clock, self.curl = url.rstrip("/"), socks, clock, curl
+    def __init__(self, url: str, socks: Optional[str], clock: Clock, runner: Runner, env: Mapping[str, str]) -> None:
+        self.url, self.socks, self.clock, self.runner, self.env = url.rstrip("/"), socks, clock, runner, env
+
+    def curl(self, argv: Sequence[str]) -> Captured:
+        return self.runner.capture(Command(argv, self.env))
 
     def get(self, path: str, params: Mapping[str, Any], timeout: float = 180) -> Any:
-        command = get_command(self.url + path, self.socks, params, timeout)
-        error = "no attempt made"
-        for attempt in range(3):
-            out = self.curl(command)
-            data, failure = reply_of(out.returncode, out.stdout, out.stderr)
-            if failure is None:
-                return data
-            error = failure
-            # A timeout fails the same way again at the same size: the caller splits the range instead.
-            if is_query_timeout(error):
-                raise QueryTimeout(error)
-            self.clock.pause(2 * (attempt + 1))
-        raise RuntimeError(error)
+        return self._asked(get_command(self.url + path, self.socks, params, timeout), 0)
+
+    def _asked(self, command: Sequence[str], attempt: int) -> Any:
+        """The answer, asking again (up to three times in all, after a growing wait) while `judged` says to."""
+        step = judged(attempt, self.curl(command))
+        if step.done:
+            return step.finish()
+        self.clock.sleep(step.wait)
+        if attempt == ATTEMPTS - 1:
+            raise RuntimeError(step.error)
+        return self._asked(command, attempt + 1)
 
     def ready(self) -> bool:
-        return self.curl(ready_command(self.url, self.socks)).returncode == 0
+        return self.curl(ready_command(self.url, self.socks)).code == 0
 
     def metric_names(self, start: float, end: float) -> Set[str]:
         return set(self.get("/api/v1/label/__name__/values", {"start": start, "end": end}))
 
     def loaded_alerts(self) -> Set[str]:
-        data = self.get("/api/v1/rules", {"type": "alert"})
-        return {r["name"] for g in data["groups"] for r in g["rules"]}
+        return alert_names(self.get("/api/v1/rules", {"type": "alert"}))
 
     def loaded_recordings(self) -> Dict[str, str]:
-        data = self.get("/api/v1/rules", {"type": "record"})
-        return {r["name"]: r["query"] for g in data["groups"] for r in g["rules"]}
+        return recording_queries(self.get("/api/v1/rules", {"type": "record"}))
 
     def format_query(self, expr: str) -> str:
         return str(self.get("/api/v1/format_query", {"query": expr}))

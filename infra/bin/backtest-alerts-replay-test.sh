@@ -13,7 +13,7 @@ trap 'rm -rf "$work"' EXIT
 repo="$work/repo"; fakebin="$work/bin"; mkdir -p "$fakebin" "$repo/infra/bin" "$repo/scripts"
 copy_lib() {  # the scripts/lib modules the tools import (the Files and Http seams, the process machine, the port probe)
   mkdir -p "$1/scripts/lib"
-  cp -R "$REPO_ROOT/scripts/lib/seams" "$REPO_ROOT/scripts/lib/processes" "$REPO_ROOT/scripts/lib/mongo" "$REPO_ROOT/scripts/lib/atomic.py" "$1/scripts/lib/"
+  cp "$REPO_ROOT/scripts/lib/tool_process.py" "$1/scripts/lib/"; cp -R "$REPO_ROOT/scripts/lib/seams" "$REPO_ROOT/scripts/lib/processes" "$REPO_ROOT/scripts/lib/mongo" "$REPO_ROOT/scripts/lib/atomic.py" "$1/scripts/lib/"
 }
 scratch_repo "$repo"; copy_lib "$repo"
 cp "$REPO_ROOT/infra/bin/backtest-alerts-replay" "$repo/infra/bin/"
@@ -80,7 +80,7 @@ if [ -n "$nix_bin" ]; then
   scratch_repo "$local_repo"
   mkdir -p "$local_repo/scripts/lib"; : > "$local_repo/scripts/.keep"
   copy_lib "$local_repo"
-  for tool in backtest-alerts backtest-alerts-local backtest-alerts-replay backtest_checks.py backtest_clock.py \
+  for tool in backtest-alerts backtest-alerts-local backtest-alerts-replay backtest_checks.py \
       backtest_local_binary.py backtest_local_binary_values.py backtest_local_sync.py backtest_local_values.py backtest_prometheus.py backtest_replay.py backtest_rules.py backtest_run.py backtest_series.py; do
     cp "$REPO_ROOT/infra/bin/$tool" "$local_repo/infra/bin/"
   done

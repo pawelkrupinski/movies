@@ -40,11 +40,14 @@ import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
+from processes import machine  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http  # noqa: E402
+from tool_process import SubprocessRunner  # noqa: E402
 
 SNAPSHOT = "/mnt/data/prometheus-snapshot/current"
 TIMESTAMP = re.compile(r"^.*?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
@@ -149,7 +152,8 @@ def remote_command(remote_dir: str, scoped_flags: Sequence[str], passthrough: Op
 UNPACK = 'd=$(mktemp -d /tmp/backtest-replay.XXXXXXXX) && echo "$d" && tar -x -C "$d"'
 
 
-def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str], files: Files) -> str:
+def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str], files: Files,
+           prometheus_binary: Optional[str]) -> str:
     """PASS, FAIL or ERROR for one revision on the host; the backtest's output streams to ours."""
     remote_dir: Optional[str] = None
     print("== %s (%s) on %s" % (rev, sha[:8], host), flush=True)
@@ -164,7 +168,7 @@ def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str], files
         if run(["ssh", host, "cat > %s/red-run.log" % remote_dir], input=files.read_bytes(log_path)).returncode != 0:
             return "ERROR"
         command = remote_command(remote_dir, scope_for(host, remote_dir, scope, log_path),
-                                 os.environ.get("BACKTEST_REPLAY_PROMETHEUS_BINARY"))
+                                 prometheus_binary)
         return verdict_of(run(["ssh", host, command], input=REMOTE.encode()).returncode)
     finally:
         if remote_dir:
@@ -191,7 +195,7 @@ def local_scope(tool: str, scope: List[str], log_path: str) -> List[str]:
 
 
 def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
-                   scratch: str, files: Files, http: Http) -> Dict[str, str]:
+                   scratch: str, files: Files, http: Http, clock: Clock, env: Mapping[str, str]) -> Dict[str, str]:
     """{label: PASS|FAIL|ERROR} with both revisions replayed HERE over one synced copy (backtest-alerts-local)."""
     local = load_local()
     trees: Dict[str, str] = {}
@@ -205,10 +209,10 @@ def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], l
         if archive.wait() != 0 or unpack.returncode != 0:
             return {label: "ERROR"}
         trees[label] = tree
-    options = local.parse(scope + ["--days", str(args.days)] + (["--offline"] if args.offline else []))
+    options = local.parse(scope + ["--days", str(args.days)] + (["--offline"] if args.offline else []), env)
     tools = {label: os.path.join(tree, "infra", "bin", "backtest-alerts") for label, tree in trees.items()}
     try:
-        run_dir, snapshot, binary = local.prepare(options, [tools[label] for label, _sha in revisions], files, http)
+        run_dir, snapshot, binary = local.prepare(options, [tools[label] for label, _sha in revisions], files, http, clock, env)
     except (local.SyncError, OSError) as err:
         print("could not prepare the local copy: %s" % err, file=sys.stderr)
         return {"base": "ERROR"}
@@ -249,23 +253,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
     if not (args.from_run or args.alert or args.group):
         parser.error("name what to replay: --from-run, --alert or --group")
+    env = machine.environment()
     if args.local:
-        load_local().ensure_yaml()
+        load_local().ensure_yaml(env, SubprocessRunner(), sys.argv)
 
     files = Files.here()
     with files.scratch("backtest-replay-") as scratch:
-        return verdict(args, argv, scratch, files, Http.here())
+        return verdict(args, argv, scratch, files, Http.here(), SystemClock(), env)
 
 
-def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str, files: Files, http: Http) -> int:
+def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str, files: Files, http: Http, clock: Clock,
+            env: Mapping[str, str]) -> int:
     log_path = os.path.join(scratch, "red-run.log")
     files.write_text(log_path, log_of_run(args.from_run) if args.from_run else "")
     scope = scope_flags(args, log_path)
     revisions = resolved_revisions(args)
     if revisions is None:
         return 2
-    verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http) if args.local
-                else remote_verdicts(args, revisions, log_path, scope, files))
+    verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http, clock, env) if args.local
+                else remote_verdicts(args, revisions, log_path, scope, files, env.get("BACKTEST_REPLAY_PROMETHEUS_BINARY")))
     if "ERROR" in verdicts.values():
         return 2
     print("Fix-Replay: %s base=%s head=%s" % (invoked(argv), verdicts["base"], verdicts["head"]))
@@ -290,10 +296,10 @@ def resolved_revisions(args: argparse.Namespace) -> Optional[List[Tuple[str, str
 
 
 def remote_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
-                    files: Files) -> Dict[str, str]:
+                    files: Files, prometheus_binary: Optional[str]) -> Dict[str, str]:
     verdicts: Dict[str, str] = {}
     for (label, sha), rev in zip(revisions, (args.base, args.head)):
-        verdicts[label] = replay(args.host, rev, sha, log_path, scope, files)
+        verdicts[label] = replay(args.host, rev, sha, log_path, scope, files, prometheus_binary)
         print("-- %s: %s%s" % (label, verdicts[label], " (harness error: exit 2 or a failed ssh/step)"
                                if verdicts[label] == "ERROR" else ""), flush=True)
     return verdicts
