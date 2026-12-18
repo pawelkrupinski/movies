@@ -82,6 +82,7 @@ struct CityGate: View {
 /// `ContentView`, "choose another" drops to the manual list. No fix → the
 /// manual `CityChoiceView` directly.
 struct CityResolverView: View {
+    @Environment(\.launch) private var launch
     @Environment(UserPreferences.self) var prefs
     @Environment(CatalogStore.self) var catalog
     /// The app's one resolver, built in `KinowoApp`.
@@ -118,7 +119,7 @@ struct CityResolverView: View {
             // UI tests reach the confirm screen deterministically — no
             // CoreLocation permission dialog, no 8s resolve timeout — by
             // injecting the "detected" city directly.
-            if let slug = ProcessInfo.processInfo.environment["KINOWO_FORCE_DETECTED_CITY"],
+            if let slug = launch.value("KINOWO_FORCE_DETECTED_CITY"),
                let city = City.all.first(where: { $0.slug == slug }) {
                 detected = city
                 return

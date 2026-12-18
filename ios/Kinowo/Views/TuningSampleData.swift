@@ -176,6 +176,6 @@ enum TuningSampleData {
 }
 
 #Preview {
-    ShowtimeTuningScreen()
+    ShowtimeTuningScreen(clock: SystemClock())
         .environment(UserPreferences())
 }

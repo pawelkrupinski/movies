@@ -27,12 +27,16 @@ struct ShowtimeTuningScreen: View {
     @State private var spacing = CardSpacingStyle()
     @State private var cinemaHeader = CinemaHeaderStyle()
     @State private var filmStyle = FilmDetailStyle()
-    @State private var details = DetailsStore.seeded(TuningSampleData.details)
+    @State private var details: DetailsStore
     @State private var sheetHeight: CGFloat = 360
     @State private var copied = false
     @GestureState private var dragTranslation: CGFloat = 0
 
     private let columns = [GridItem(.adaptive(minimum: 160, maximum: 220), spacing: 12, alignment: .top)]
+
+    init(clock: any Clock) {
+        _details = State(initialValue: DetailsStore.seeded(TuningSampleData.details, clock: clock))
+    }
 
     var body: some View {
         GeometryReader { geo in

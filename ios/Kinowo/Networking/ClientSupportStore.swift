@@ -26,8 +26,8 @@ final class ClientSupportStore {
     private let session: URLSession
     private let appVersion: String
 
-    init(session: URLSession = .shared,
-         appVersion: String = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") {
+    /// `appVersion` is the launch's `CFBundleShortVersionString` (`LaunchEnvironment.appVersion`).
+    init(session: URLSession = .shared, appVersion: String) {
         self.session = session
         self.appVersion = appVersion
     }

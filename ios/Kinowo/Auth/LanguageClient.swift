@@ -82,3 +82,10 @@ final class HttpLanguageClient: LanguageClient {
         let language: String?
     }
 }
+
+extension StateSyncService {
+    /// The app's sync, over the production HTTP clients.
+    convenience init(prefs: UserPreferences, signedInUser: @escaping @MainActor () -> UserProfile?) {
+        self.init(prefs: prefs, signedInUser: signedInUser, client: HttpHiddenFilmsClient(), languageClient: HttpLanguageClient())
+    }
+}

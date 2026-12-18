@@ -8,6 +8,10 @@ extension EnvironmentValues {
     /// The app's one `StateSyncService`, injected at the root by `KinowoApp`;
     /// nil only in views hosted outside it (previews, the tuning screen).
     @Entry var stateSync: StateSyncService? = nil
+    /// The app's clock and launch hooks, injected at the root by `KinowoApp`; the defaults
+    /// (the system clock, no hooks) are only seen by views hosted outside it (previews).
+    @Entry var clock: any Clock = SystemClock()
+    @Entry var launch: LaunchEnvironment = .empty
 }
 
 extension ListingSafeArea {

@@ -1,5 +1,10 @@
 import Foundation
 import Observation
+// See `RepertoireClient.swift`: a no-op in the Xcode app's flat module, true only in the
+// `KinowoAuth` SPM target, where `LaunchEnvironment` lives in `KinowoCore`.
+#if canImport(KinowoCore)
+@testable import KinowoCore
+#endif
 
 /// One local hiddenFilms edit, as `UserPreferences` reports it to its
 /// `editListener` — specific enough that `StateSyncService` can call the
@@ -132,7 +137,7 @@ final class UserPreferences {
     private let kPendingHiddenPrefix = "pendingHiddenFilmsChanges_"
     private let kExplicitPick   = "awaitingExplicitCityPick"
 
-    init(store: UserDefaults = .standard) {
+    init(store: UserDefaults = .standard, launch: LaunchEnvironment = .empty) {
         self.store = store
         disabledCinemas     = Set(store.stringArray(forKey: kDisabled)      ?? [])
         hasSwipedScreens    = store.bool(forKey: kSwiped)
@@ -150,7 +155,7 @@ final class UserPreferences {
         #if DEBUG
         // UI tests force the first-launch city gate by ignoring any persisted
         // city, so the gate's buttons can be measured on a deterministic screen.
-        if ProcessInfo.processInfo.environment["KINOWO_CLEAR_CITY"] != nil {
+        if launch.isSet("KINOWO_CLEAR_CITY") {
             selectedCity = nil
         }
         #endif

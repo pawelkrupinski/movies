@@ -26,11 +26,15 @@ final class DetailsStore {
     private(set) var byTitle: [String: FilmDetails] = [:]
 
     private let endpoint: ConditionalListEndpoint<FilmDetails>
+    /// Asked for `now` only where the store kicks its own reload (a city switch); the callers'
+    /// `reload(now:)` / `reloadIfStale(now:)` pass the time they already read.
+    private let clock: any Clock
 
     /// `base` is the bare host; the fetch URL is `…/{citySlug}/api/details`.
     /// Same city-qualification contract as `RepertoireStore`.
     init(base: URL = kinowoBaseURL, citySlug: String = City.default.slug, session: URLSession = .shared,
-         cache: ConditionalPayloadCache<FilmDetails>) {
+         cache: ConditionalPayloadCache<FilmDetails>, clock: any Clock) {
+        self.clock = clock
         endpoint = ConditionalListEndpoint(
             base: base, citySlug: citySlug, endpoint: "details", cache: cache, session: session)
     }
@@ -40,14 +44,14 @@ final class DetailsStore {
     func use(country: Country) {
         guard endpoint.repoint(base: country.baseURL) else { return }
         resetForCitySwitch()
-        Task { await reload() }
+        Task { await reload(now: clock.now()) }
     }
 
     /// Re-point at a different city and reload (see `RepertoireStore.use`).
     func use(citySlug: String) {
         guard endpoint.repoint(citySlug: citySlug) else { return }
         resetForCitySwitch()
-        Task { await reload() }
+        Task { await reload(now: clock.now()) }
     }
 
     /// Drop the OUTGOING city's details, as `RepertoireStore` drops its films:
@@ -69,7 +73,7 @@ final class DetailsStore {
         }
     }
 
-    func reload(now: Date = Date()) async {
+    func reload(now: Date) async {
         do {
             switch try await endpoint.fetch(now: now, callerIsEmpty: { byTitle.isEmpty }) {
             case .fresh(let decoded):                 byTitle = decoded.keyedByTitle()
@@ -83,7 +87,7 @@ final class DetailsStore {
         }
     }
 
-    func reloadIfStale(now: Date = Date()) async {
+    func reloadIfStale(now: Date) async {
         guard endpoint.isStale(now: now) else { return }
         await reload(now: now)
     }
@@ -93,8 +97,8 @@ final class DetailsStore {
     /// typography has real text to render. Never reached in a shipping run
     /// (only `ShowtimeTuningScreen` calls it), but not `#if DEBUG`-gated
     /// because that screen itself compiles in every configuration.
-    static func seeded(_ details: [FilmDetails]) -> DetailsStore {
-        let store = DetailsStore(cache: .details(in: ConditionalPayloadCache<FilmDetails>.defaultDirectory))
+    static func seeded(_ details: [FilmDetails], clock: any Clock) -> DetailsStore {
+        let store = DetailsStore(cache: .details(in: ConditionalPayloadCache<FilmDetails>.defaultDirectory), clock: clock)
         store.byTitle = details.keyedByTitle()
         return store
     }

@@ -5,22 +5,31 @@ import StoreKit
 @main
 struct KinowoApp: App {
     @State private var store: RepertoireStore
-    @State private var details = DetailsStore(cache: .details(in: ConditionalPayloadCache<FilmDetails>.defaultDirectory))
-    @State private var catalog = CatalogStore()
+    @State private var details: DetailsStore
+    @State private var catalog: CatalogStore
     @State private var prefs: UserPreferences
     @State private var authService: AuthService
     @State private var sync: StateSyncService
     @State private var deepLink = DeepLinkCoordinator()
-    @State private var clientSupport = ClientSupportStore()
+    @State private var clientSupport: ClientSupportStore
     /// The one location resolver: the city gate, the picker's "use my
     /// location" button and `ContentView`'s "switch city?" check share it.
     /// A `@StateObject`, so it (and its `CLLocationManager`) is built once.
-    @StateObject private var locationResolver = LocationCityResolver()
+    @StateObject private var locationResolver: LocationCityResolver
     /// The one poster disk cache: the grid and detail images read it through
     /// the environment, `store` purges it daily.
     private let posters: PosterStore
+    /// The composition root reads the platform's clock and launch environment once, here, and hands
+    /// them down: the stores take them as parameters, the views through the environment.
+    private let clock: any Clock
+    private let launch: LaunchEnvironment
 
     init() {
+        let clock = SystemClock()
+        let launch = LaunchEnvironment.read()
+        self.clock = clock
+        self.launch = launch
+
         // Force the resolved language at process start so the bundle's
         // preferred localization (what `Text`/`String(localized:)` resolve
         // against) matches the choice from the first frame. StoreKit's
@@ -34,22 +43,23 @@ struct KinowoApp: App {
         // relaunch; the root `.environment(\.locale)` below flips SwiftUI
         // `Text` in-session.
         UserDefaults.standard.set([LanguageSelection.resolve(storefrontCountry: nil)], forKey: "AppleLanguages")
-        let preferences = UserPreferences()
+        let preferences = UserPreferences(launch: launch)
         let authService = AuthService()
         let posters = PosterStore()
         self.posters = posters
         _store = State(initialValue: RepertoireStore(
-            cache: .repertoire(in: ConditionalPayloadCache<Film>.defaultDirectory), posters: posters))
+            cache: .repertoire(in: ConditionalPayloadCache<Film>.defaultDirectory), posters: posters,
+            clock: clock, launch: launch))
+        _details = State(initialValue: DetailsStore(
+            cache: .details(in: ConditionalPayloadCache<FilmDetails>.defaultDirectory), clock: clock))
+        _catalog = State(initialValue: CatalogStore(launch: launch))
+        _clientSupport = State(initialValue: ClientSupportStore(appVersion: launch.appVersion))
+        _locationResolver = StateObject(wrappedValue: LocationCityResolver(clock: clock))
         _prefs = State(initialValue: preferences)
         _authService = State(initialValue: authService)
-        _sync = State(initialValue: StateSyncService(
-            prefs: preferences,
-            signedInUser: { authService.user },
-            client: HttpHiddenFilmsClient(),
-            languageClient: HttpLanguageClient()
-        ))
+        _sync = State(initialValue: StateSyncService(prefs: preferences, signedInUser: { authService.user }))
         #if DEBUG
-        Self.seedUITestPoster(into: posters)
+        Self.seedUITestPoster(into: posters, launch: launch)
         #endif
     }
 
@@ -72,8 +82,8 @@ struct KinowoApp: App {
     /// cache renders it; any screen that re-downloads instead shows "Brak
     /// plakatu" — which is how `DetailPosterCacheUITests` tells the two apart
     /// without a network.
-    private static func seedUITestPoster(into posters: PosterStore) {
-        guard RepertoireStore.uiTestPosterSeedEnabled else { return }
+    private static func seedUITestPoster(into posters: PosterStore, launch: LaunchEnvironment) {
+        guard RepertoireStore.uiTestPosterSeedEnabled(in: launch) else { return }
         let size = CGSize(width: 60, height: 90)
         let image = UIGraphicsImageRenderer(size: size).image { context in
             UIColor.systemTeal.setFill()
@@ -102,6 +112,8 @@ struct KinowoApp: App {
             .environment(deepLink)
             .environmentObject(locationResolver)
             .environment(\.posterStore, posters)
+            .environment(\.clock, clock)
+            .environment(\.launch, launch)
             // Follow the selected (country-independent) language for
             // in-session SwiftUI `Text(LocalizedStringKey)` resolution
             // (keyed to the choice so a switch re-localizes the view tree).
@@ -144,7 +156,7 @@ struct KinowoApp: App {
             // one through the same path via a launch-env var (mirrors the
             // KINOWO_UITEST_FIXTURE / KINOWO_FORCE_DETECTED_CITY hooks).
             .task {
-                if let raw = ProcessInfo.processInfo.environment["KINOWO_UITEST_DEEPLINK"],
+                if let raw = launch.value("KINOWO_UITEST_DEEPLINK"),
                    let url = URL(string: raw) {
                     handleDeepLink(url)
                 }
@@ -156,10 +168,7 @@ struct KinowoApp: App {
     /// from a link lands on the linked city's CityGate result) and park the
     /// parsed link for `ContentView` to apply its filters + film push.
     private func handleDeepLink(_ url: URL) {
-        guard let link = DeepLink.parse(url, cities: catalog.cities, bareSlugOwners: catalog.bareSlugOwners,
-                                        genreSpellings: catalog.genreSpellings,
-                                        languageTokensOfCountry: { catalog.versionTokens(ofCountry: $0).accepted })
-        else { return }
+        guard let link = catalog.deepLink(from: url) else { return }
         // A link on another country's deployment (showtimes-uk / showtimes-de)
         // must switch the country too, or the city would resolve against the
         // wrong deployment's catalog — and the stores must be re-pointed at
@@ -196,8 +205,8 @@ struct KinowoApp: App {
     @ViewBuilder
     private var root: some View {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["KINOWO_TUNING"] != nil {
-            ShowtimeTuningScreen()
+        if launch.isSet("KINOWO_TUNING") {
+            ShowtimeTuningScreen(clock: clock)
         } else {
             CityGate()
         }

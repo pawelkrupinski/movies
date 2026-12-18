@@ -52,10 +52,10 @@ final class HeldFix: Sendable {
 
 extension LocationCityResolver {
     /// A resolver over `requester` that reads the fix it holds.
-    convenience init(requester: RecordingLocationRequester, authorizationTimeout: TimeInterval,
-                     fixTimeout: TimeInterval) {
+    convenience init(requester: RecordingLocationRequester, clock: any Clock = SystemClock(),
+                     authorizationTimeout: TimeInterval, fixTimeout: TimeInterval) {
         let heldFix = requester.heldFix
-        self.init(requester: requester, readHeldFix: { heldFix.read() },
+        self.init(requester: requester, readHeldFix: { heldFix.read() }, clock: clock,
                   authorizationTimeout: authorizationTimeout, fixTimeout: fixTimeout)
     }
 }
@@ -330,6 +330,24 @@ final class LocationCityResolverTests: XCTestCase {
 
         let result = await outcome
         XCTAssertEqual(result, .city(cities[0]))
+    }
+
+    /// The deadline is judged on the resolver's clock: a transient miss once that clock has passed the
+    /// armed fix timeout is final, however little real time went by.
+    func testATransientFailureAfterTheDeadlineGivesUp() async {
+        let clock = SteppedClock(start: Date(timeIntervalSince1970: 1_795_262_400))
+        let requester = RecordingLocationRequester(status: granted)
+        let resolver = LocationCityResolver(requester: requester, clock: clock, authorizationTimeout: 30, fixTimeout: 30)
+
+        async let outcome = resolver.resolve(in: "pl", cities: cities)
+        await waitUntil { requester.locationRequests == 1 } // armed at the clock's start, due 30 s on
+        clock.advance(by: 31)
+
+        resolver.fixFailed(transient: true)
+
+        let result = await outcome
+        XCTAssertEqual(result, .unavailable)
+        XCTAssertEqual(requester.locationRequests, 1, "past the deadline a transient miss is not retried")
     }
 
     /// A non-transient CoreLocation error has nothing to retry.

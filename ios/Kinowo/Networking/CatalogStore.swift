@@ -28,7 +28,7 @@ final class CatalogStore {
     /// Revalidate at most hourly on foreground; a cold open always revalidates.
     private let staleAfter: TimeInterval = 60 * 60
 
-    init(session: URLSession = .shared, cache: CatalogCache = CatalogCache()) {
+    init(session: URLSession = .shared, cache: CatalogCache = CatalogCache(), launch: LaunchEnvironment) {
         self.session = session
         self.cache = cache
         #if DEBUG
@@ -36,7 +36,7 @@ final class CatalogStore {
         // — a prior interactive/test run's live fetch otherwise persists indefinitely
         // and silently wins over a freshly-updated seed, since nothing else ever
         // clears `CatalogCache`.
-        if ProcessInfo.processInfo.environment["KINOWO_CLEAR_CATALOG_CACHE"] != nil {
+        if launch.isSet("KINOWO_CLEAR_CATALOG_CACHE") {
             cache.clear()
         }
         #endif
@@ -48,7 +48,7 @@ final class CatalogStore {
             bareSlugOwners = parsed.bareSlugOwners
             genreSpellings = parsed.genreSpellings
             etag = persisted.etag
-        } else if let seed = CatalogStore.loadBundledSeed() {
+        } else if let seed = CatalogStore.loadBundledSeed(from: launch.resources) {
             countries = seed.body.countries
             cities = seed.body.cities
             bareSlugOwners = seed.body.bareSlugOwners
@@ -62,11 +62,11 @@ final class CatalogStore {
     }
 
     /// Cold-open refresh: always revalidates against `baseURL`.
-    func reload(baseURL: URL, now: Date = Date()) async { await fetch(baseURL: baseURL, now: now) }
+    func reload(baseURL: URL, now: Date) async { await fetch(baseURL: baseURL, now: now) }
 
     /// Foreground refresh: revalidates only if the last fetch is older than
     /// [staleAfter], so returning to the app repeatedly doesn't spam the server.
-    func reloadIfStale(baseURL: URL, now: Date = Date()) async {
+    func reloadIfStale(baseURL: URL, now: Date) async {
         if let last = lastFetched, now.timeIntervalSince(last) < staleAfter { return }
         await fetch(baseURL: baseURL, now: now)
     }
@@ -94,8 +94,8 @@ final class CatalogStore {
         }
     }
 
-    private static func loadBundledSeed() -> (etag: String, body: CatalogBody.Resolved)? {
-        guard let url = Bundle.main.url(forResource: "catalog-seed", withExtension: "json"),
+    private static func loadBundledSeed(from bundle: Bundle?) -> (etag: String, body: CatalogBody.Resolved)? {
+        guard let url = bundle?.url(forResource: "catalog-seed", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let envelope = try? JSONDecoder().decode(CatalogEnvelope.self, from: data)
         else { return nil }
@@ -103,6 +103,12 @@ final class CatalogStore {
     }
 
     // MARK: - Per-country query passthroughs (delegating to the pure helpers)
+
+    /// The link `url` names, resolved against the live catalog; nil when it is none of ours.
+    func deepLink(from url: URL) -> DeepLink? {
+        DeepLink.parse(url, cities: cities, bareSlugOwners: bareSlugOwners, genreSpellings: genreSpellings,
+                       languageTokensOfCountry: { versionTokens(ofCountry: $0).accepted })
+    }
 
     func matching(_ query: String, inCountry code: String) -> [City] { cities.matching(query, inCountry: code) }
     func regions(inCountry code: String) -> [String] { cities.regions(inCountry: code) }

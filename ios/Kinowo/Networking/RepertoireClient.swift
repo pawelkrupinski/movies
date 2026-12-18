@@ -43,6 +43,11 @@ final class RepertoireStore {
     /// three hours early. Defaults to Warsaw for the Poland-default init.
     private var timeZone: TimeZone = .warsaw
     private let session: URLSession
+    /// Asked for `now` only where the store acts on its own (a city switch kicking a reload, a zone
+    /// adopted); the callers' `reload(now:)` etc. pass the time they already read.
+    private let clock: any Clock
+    /// The launch hooks (`KINOWO_UITEST_*`), read once at launch by the composition root.
+    private let launch: LaunchEnvironment
     /// The app's one poster disk cache, purged daily by `reconcilePostersIfNeeded`.
     private let posters: PosterStore
     /// The city `catalog` was fetched for, so a static catalog isn't re-fetched
@@ -56,7 +61,10 @@ final class RepertoireStore {
     /// `use(citySlug:)` once the first-launch gate lands. `posters` is the
     /// composition root's `PosterStore`, the one the grid's images read.
     init(base: URL = kinowoBaseURL, citySlug: String = City.default.slug, session: URLSession = .shared,
-         cache: ConditionalPayloadCache<Film>, posters: PosterStore) {
+         cache: ConditionalPayloadCache<Film>, posters: PosterStore,
+         clock: any Clock, launch: LaunchEnvironment = .empty) {
+        self.clock = clock
+        self.launch = launch
         endpoint = ConditionalListEndpoint(
             base: base, citySlug: citySlug, endpoint: "repertoire", cache: cache, session: session)
         self.session = session
@@ -77,7 +85,7 @@ final class RepertoireStore {
         catalog = .empty
         catalogCitySlug = nil
         resetForCitySwitch()
-        Task { await reload() }
+        Task { await reload(now: clock.now()) }
     }
 
     /// Re-point at a different city: rebuild the URL, drop the freshness
@@ -95,7 +103,7 @@ final class RepertoireStore {
         catalog = .empty
         catalogCitySlug = nil
         resetForCitySwitch()
-        Task { await reload() }
+        Task { await reload(now: clock.now()) }
     }
 
     /// Reason in `zone` from now on. The UI-test fixture is dated in the store's
@@ -105,8 +113,8 @@ final class RepertoireStore {
     /// tomorrow, and "Today" read "No showtimes.": Order independence #102).
     private func adopt(zone: TimeZone) {
         timeZone = zone
-        if RepertoireStore.uiTestFixtureEnabled {
-            films = RepertoireStore.uiTestFixture(now: Date(), zone: zone)
+        if uiTestFixtureEnabled {
+            films = RepertoireStore.uiTestFixture(now: clock.now(), zone: zone, launch: launch)
         }
     }
 
@@ -123,14 +131,14 @@ final class RepertoireStore {
     private func resetForCitySwitch() {
         films = []
         loadedCitySlug = nil
-        loadCachedData()
+        loadCachedData(now: clock.now())
     }
 
-    func loadCachedData(now: Date = Date()) {
+    func loadCachedData(now: Date) {
         // Warm-start UI-test hook: deliver the fixture synchronously so the grid
         // mounts at first paint, exactly like a warm disk cache.
-        if RepertoireStore.uiTestFixtureEnabled {
-            films = RepertoireStore.uiTestFixture(now: now, zone: timeZone)
+        if uiTestFixtureEnabled {
+            films = RepertoireStore.uiTestFixture(now: now, zone: timeZone, launch: launch)
             return
         }
         if films.isEmpty, let cached = endpoint.cachedBody() {
@@ -138,7 +146,7 @@ final class RepertoireStore {
         }
     }
 
-    func reload(now: Date = Date()) async {
+    func reload(now: Date) async {
         // A city/country switch mid-fetch re-points the endpoint and kicks its
         // own reload; this one's late response comes back `.superseded` and
         // must neither touch `films` nor clear the NEW request's spinner.
@@ -147,7 +155,7 @@ final class RepertoireStore {
         error = nil
         defer { if endpoint.url == requestURL { isLoading = false } }
         // UI tests run against the in-memory fixture, never the network.
-        if RepertoireStore.uiTestFixtureEnabled {
+        if uiTestFixtureEnabled {
             endpoint.markReloaded(now: now)
             loadedCitySlug = citySlug
             return
@@ -211,12 +219,12 @@ final class RepertoireStore {
         }
     }
 
-    func reloadIfStale(now: Date = Date()) async {
+    func reloadIfStale(now: Date) async {
         guard endpoint.isStale(now: now) else { return }
         await reload(now: now)
     }
 
-    func pruneStaleShowings(now: Date = Date()) {
+    func pruneStaleShowings(now: Date) {
         let pruned = films.prunedPastShowings(now: now, zone: timeZone)
         if pruned != films { films = pruned }
     }
@@ -228,7 +236,7 @@ final class RepertoireStore {
     /// worth keeping; `PosterStore.reconcile` deletes every other cached
     /// poster. Guarded on a non-empty list so a failed cold load (no
     /// network, no disk cache) can't wipe the whole poster cache.
-    func reconcilePostersIfNeeded(now: Date = Date()) async {
+    func reconcilePostersIfNeeded(now: Date) async {
         guard !films.isEmpty else { return }
         let today = DateFilter.iso(now, zone: timeZone)
         let defaults = UserDefaults.standard
@@ -257,9 +265,7 @@ extension RepertoireStore {
     /// mounts at first paint like a warm cache, independent of real network
     /// timing (the live repertoire is empty late at night). `false` in every
     /// normal run, so the production code path is untouched.
-    static var uiTestFixtureEnabled: Bool {
-        ProcessInfo.processInfo.environment["KINOWO_UITEST_FIXTURE"] == "1"
-    }
+    var uiTestFixtureEnabled: Bool { launch.isOn("KINOWO_UITEST_FIXTURE") }
 
     /// A poster URL that can only ever resolve from `PosterStore`'s on-disk
     /// cache: `.invalid` is the reserved TLD that never resolves, so any
@@ -271,9 +277,7 @@ extension RepertoireStore {
     /// Off by default: giving every fixture card a poster changes the grid's
     /// layout, which the spacing/inset suites measure. Only the poster-cache
     /// suite turns it on.
-    static var uiTestPosterSeedEnabled: Bool {
-        ProcessInfo.processInfo.environment["KINOWO_UITEST_SEED_POSTER"] == "1"
-    }
+    static func uiTestPosterSeedEnabled(in launch: LaunchEnvironment) -> Bool { launch.isOn("KINOWO_UITEST_SEED_POSTER") }
 
     /// Deterministic stand-in repertoire served when the fixture hook is on —
     /// enough cards to fill the grid well past the first row so the top
@@ -283,8 +287,8 @@ extension RepertoireStore {
     ///
     /// Its days are `now`'s calendar days in `zone`, the zone the store (and the
     /// grid's "today") reasons in, never Warsaw's: see `adopt(zone:)`.
-    static func uiTestFixture(now: Date, zone: TimeZone) -> [Film] {
-        let poster = uiTestPosterSeedEnabled ? uiTestSeededPosterURL : nil
+    static func uiTestFixture(now: Date, zone: TimeZone, launch: LaunchEnvironment) -> [Film] {
+        let poster = uiTestPosterSeedEnabled(in: launch) ? uiTestSeededPosterURL : nil
         return (1...12).map { n in
             Film(
                 title: "Film \(n)",
@@ -297,7 +301,7 @@ extension RepertoireStore {
                 // grid (CardsVisibleUITests). Absence is covered by the
                 // AgeRatingDecodeTests unit path.
                 ageRating: "15",
-                ratings: uiTestRatings,
+                ratings: uiTestRatings(launch),
                 countries: ["Polska"],
                 // Non-empty so the detail screen's director / cast meta blocks
                 // actually render — `metaBlock` omits a block whose value is
@@ -310,8 +314,8 @@ extension RepertoireStore {
                 // exercised (DaySwipeCardsVisibleUITests). A today-only fixture
                 // left every neighbour empty.
                 showings: [
-                    fixtureDay(offsetDays: 0, label: "Dziś", now: now, zone: zone),
-                    fixtureDay(offsetDays: 1, label: "Jutro", now: now, zone: zone)
+                    fixtureDay(offsetDays: 0, label: "Dziś", now: now, zone: zone, launch: launch),
+                    fixtureDay(offsetDays: 1, label: "Jutro", now: now, zone: zone, launch: launch)
                 ]
             )
         }
@@ -321,8 +325,8 @@ extension RepertoireStore {
     /// `KINOWO_UITEST_PENDING_RATINGS=1` gives each card the links of a new release
     /// whose scores are not in yet: an IMDb page and a Filmweb page, no scores
     /// (RatingLessPillsUITests).
-    private static var uiTestRatings: Film.Ratings {
-        guard ProcessInfo.processInfo.environment["KINOWO_UITEST_PENDING_RATINGS"] == "1" else { return .empty }
+    private static func uiTestRatings(_ launch: LaunchEnvironment) -> Film.Ratings {
+        guard launch.isOn("KINOWO_UITEST_PENDING_RATINGS") else { return .empty }
         return Film.Ratings(
             imdb: nil, imdbURL: URL(string: "https://www.imdb.com/title/tt7654321/"),
             metascore: nil, metacriticURL: nil,
@@ -344,14 +348,15 @@ extension RepertoireStore {
 
     /// One fixture day, `offsetDays` calendar days after `now`'s in `zone`,
     /// carrying a single late slot so it survives `pruneStaleShowings`.
-    private static func fixtureDay(offsetDays: Int, label: String, now: Date, zone: TimeZone) -> DayShowings {
+    private static func fixtureDay(offsetDays: Int, label: String, now: Date, zone: TimeZone,
+                                  launch: LaunchEnvironment) -> DayShowings {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         let day = calendar.date(byAdding: .day, value: offsetDays, to: now) ?? now
         return DayShowings(
             date: DateFilter.iso(day, zone: zone),
             label: label,
-            cinemas: fixtureCinemas
+            cinemas: fixtureCinemas(launch)
         )
     }
 
@@ -366,16 +371,15 @@ extension RepertoireStore {
     /// `KINOWO_UITEST_ROOM_SHOWTIMES=1` gives that cinema a row of format-less
     /// slots, each with its own room, so the pills span the card edge to edge
     /// and each room tooltip is told apart by its text (RoomTooltipUITests).
-    private static var fixtureCinemas: [CinemaShowings] {
-        let environment = ProcessInfo.processInfo.environment
-        if environment["KINOWO_UITEST_ROOM_SHOWTIMES"] == "1" {
+    private static func fixtureCinemas(_ launch: LaunchEnvironment) -> [CinemaShowings] {
+        if launch.isOn("KINOWO_UITEST_ROOM_SHOWTIMES") {
             let slots = uiTestRoomShowtimes.map { time, room in
                 Showtime(time: time, format: "", room: room, bookingURL: nil)
             }
             return [CinemaShowings(cinema: "Kino", cinemaURL: nil, showtimes: slots)]
         }
         let slot = [Showtime(time: "23:59", format: "2D", room: nil, bookingURL: nil)]
-        guard environment["KINOWO_UITEST_SHARED_CINEMA_URL"] == "1" else {
+        guard launch.isOn("KINOWO_UITEST_SHARED_CINEMA_URL") else {
             return [CinemaShowings(cinema: "Kino", cinemaURL: nil, showtimes: slot)]
         }
         let chain = URL(string: "https://www.multikino.example/filmy/fixture")
@@ -391,7 +395,7 @@ extension RepertoireStore {
 #else
 extension RepertoireStore {
     /// Release builds read no UI-test hook: the network always serves the listing.
-    static let uiTestFixtureEnabled = false
-    static func uiTestFixture(now: Date, zone: TimeZone) -> [Film] { [] }
+    var uiTestFixtureEnabled: Bool { false }
+    static func uiTestFixture(now: Date, zone: TimeZone, launch: LaunchEnvironment) -> [Film] { [] }
 }
 #endif

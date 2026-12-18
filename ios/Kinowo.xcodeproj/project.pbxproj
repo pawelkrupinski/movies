@@ -12,6 +12,8 @@
 		DDE64C2451EB16A866BA6D9F /* ContentViewEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE64C2451EB16A866BA6D9F /* ContentViewEnvironment.swift */; };
 		DD00000000000000000220 /* DisplayInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000220 /* DisplayInfo.swift */; };
 		DD00000000000000000004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000004 /* Assets.xcassets */; };
+		DD00000000000000000F1A /* SystemClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000F1A /* SystemClock.swift */; };
+		DD00000000000000000F2A /* LaunchEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000F2A /* LaunchEnvironment.swift */; };
 		DD00000000000000000E01 /* Country.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E01 /* Country.swift */; };
 		DD00000000000000000E07 /* CatalogCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E07 /* CatalogCache.swift */; };
 		DD0000000000000000A5C1 /* ClientSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5C1 /* ClientSupport.swift */; };
@@ -164,6 +166,8 @@
 		CCE64C2451EB16A866BA6D9F /* ContentViewEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentViewEnvironment.swift; sourceTree = "<group>"; };
 		CC00000000000000000220 /* DisplayInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayInfo.swift; sourceTree = "<group>"; };
 		CC00000000000000000004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		CC00000000000000000F1A /* SystemClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemClock.swift; sourceTree = "<group>"; };
+		CC00000000000000000F2A /* LaunchEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchEnvironment.swift; sourceTree = "<group>"; };
 		CC00000000000000000E01 /* Country.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Country.swift; sourceTree = "<group>"; };
 		CC00000000000000000E07 /* CatalogCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCache.swift; sourceTree = "<group>"; };
 		CC0000000000000000A5C1 /* ClientSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientSupport.swift; sourceTree = "<group>"; };
@@ -385,6 +389,8 @@
 				CC00000000000000000300 /* City.swift */,
 				CC7185CD2ED7C01174CA90 /* CitySearchRows.swift */,
 				CC00000000000000000E01 /* Country.swift */,
+				CC00000000000000000F2A /* LaunchEnvironment.swift */,
+				CC00000000000000000F1A /* SystemClock.swift */,
 				CC00000000000000000E07 /* CatalogCache.swift */,
 				CC0000000000000000A5C1 /* ClientSupport.swift */,
 				CC00000000000000000304 /* HiddenFilmsFilter.swift */,
@@ -724,6 +730,8 @@
 				DD00000000000000000300 /* City.swift in Sources */,
 				DD7185CD2ED7C01174CA90 /* CitySearchRows.swift in Sources */,
 				DD00000000000000000E01 /* Country.swift in Sources */,
+				DD00000000000000000F2A /* LaunchEnvironment.swift in Sources */,
+				DD00000000000000000F1A /* SystemClock.swift in Sources */,
 				DD00000000000000000E07 /* CatalogCache.swift in Sources */,
 				DD0000000000000000A5C1 /* ClientSupport.swift in Sources */,
 				DD00000000000000000E02 /* CountrySelection.swift in Sources */,

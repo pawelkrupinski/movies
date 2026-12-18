@@ -104,6 +104,8 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
     /// a transient failure can tell "there is still time to ask again" from
     /// "we are out of time".
     private var fixDeadline: Date?
+    /// Asked once per decision (arming the deadline, judging a failed fix against it).
+    private let clock: any Clock
     private let log = Logger(subsystem: "dev.kinowo.Kinowo", category: "citygate")
 
     /// Production: a real `CLLocationManager`, held through `requester` and
@@ -114,10 +116,10 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
     /// `requester` off the main thread would only move the stall: the main
     /// thread's next `authorizationStatus` waited on that lock instead
     /// (sampled on a fresh simulator clone, 2026-09-25).
-    convenience init(authorizationTimeout: TimeInterval = 60, fixTimeout: TimeInterval = 8,
+    convenience init(clock: any Clock, authorizationTimeout: TimeInterval = 60, fixTimeout: TimeInterval = 8,
                      staleFixReadTimeout: TimeInterval = 2) {
         let manager = CLLocationManager()
-        self.init(requester: manager, readHeldFix: { CLLocationManager().location },
+        self.init(requester: manager, readHeldFix: { CLLocationManager().location }, clock: clock,
                   authorizationTimeout: authorizationTimeout, fixTimeout: fixTimeout,
                   staleFixReadTimeout: staleFixReadTimeout)
         manager.delegate = self
@@ -129,9 +131,10 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
     /// synchronous round trip to locationd, so it is only ever called off the
     /// main thread (see `heldFix()`).
     init(requester: LocationRequesting, readHeldFix: @escaping @Sendable () -> CLLocation?,
-         authorizationTimeout: TimeInterval = 60, fixTimeout: TimeInterval = 8,
+         clock: any Clock = SystemClock(), authorizationTimeout: TimeInterval = 60, fixTimeout: TimeInterval = 8,
          staleFixReadTimeout: TimeInterval = 2) {
         self.requester = requester
+        self.clock = clock
         self.readHeldFix = readHeldFix
         self.authorizationTimeout = authorizationTimeout
         self.fixTimeout = fixTimeout
@@ -262,7 +265,7 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
     }
 
     private func age(of location: CLLocation) -> TimeInterval {
-        max(0, -location.timestamp.timeIntervalSinceNow)
+        max(0, clock.now().timeIntervalSince(location.timestamp))
     }
 
     private func deliver(_ location: CLLocation) {
@@ -316,7 +319,7 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
     /// the first stumble.
     func fixFailed(transient: Bool) {
         guard isAwaitingOutcome else { return }
-        if transient, let deadline = fixDeadline, Date() < deadline {
+        if transient, let deadline = fixDeadline, clock.now() < deadline {
             log.notice("gate: no fix yet — asking again")
             requester.requestLocation()
             return
@@ -350,7 +353,7 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
 
     private func armTimeout(_ seconds: TimeInterval) {
         timeoutTask?.cancel()
-        fixDeadline = Date().addingTimeInterval(seconds)
+        fixDeadline = clock.now().addingTimeInterval(seconds)
         timeoutTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }

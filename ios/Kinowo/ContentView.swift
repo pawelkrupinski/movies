@@ -66,6 +66,7 @@ struct ContentView: View {
         safeWidth: UIScreen.main.bounds.width, leading: 0, trailing: 0)
     /// Where a foldable's hidden status bar leaves room for the top bar.
     @Environment(\.topStrip) private var topStrip
+    @Environment(\.clock) private var clock; @Environment(\.launch) private var launch
     /// Wide screens host search inline on the top bar; narrow ones keep it
     /// as the floating bottom pill. See `TopBarLayout`.
     private var searchInline: Bool { TopBarLayout.searchInline(width: viewportWidth) }
@@ -248,23 +249,23 @@ struct ContentView: View {
 
     /// Revalidate the catalog, show the cached data, then fetch listing + details concurrently.
     private func loadOnOpen() async {
-        // Conditional GET; a 304 costs only headers. Non-blocking — the UI already
-        // renders from the seeded/persisted catalog.
-        Task { await catalog.reload(baseURL: kinowoBaseURL) }
-        store.loadCachedData()
-        store.pruneStaleShowings()
+        // Conditional GET (a 304 costs only headers), non-blocking: the UI renders from the seeded catalog.
+        let now = clock.now()
+        Task { await catalog.reload(baseURL: kinowoBaseURL, now: now) }
+        store.loadCachedData(now: now)
+        store.pruneStaleShowings(now: now)
         details.loadCachedData()
         // A warm cache fills `store.films` synchronously above, before any
         // `films.isEmpty` change can fire — so evaluate the hint here too.
         maybeShowSwipeHint()
         // The grid renders the moment `store.reload()` lands (synopsis/trailers are
         // non-essential), so details never block the first paint.
-        async let repertoire: Void = store.reload()
-        async let detailsLoad: Void = details.reload()
+        async let repertoire: Void = store.reload(now: now)
+        async let detailsLoad: Void = details.reload(now: now)
         _ = await (repertoire, detailsLoad)
         maybeShowSwipeHint()
         // Once-a-day poster-cache purge: drop cached posters for films that have left.
-        await store.reconcilePostersIfNeeded()
+        await store.reconcilePostersIfNeeded(now: now)
     }
 
     /// App came back from background — drop screenings that slipped into the past while
@@ -273,10 +274,11 @@ struct ContentView: View {
     /// `reloadIfStale` fetches when the cached payload is more than 60s old. The local
     /// prune runs first so a time-only update lands before the network roundtrip.
     private func refreshOnForeground() {
-        store.pruneStaleShowings()
-        Task { await store.reloadIfStale() }
-        Task { await details.reloadIfStale() }
-        Task { await catalog.reloadIfStale(baseURL: kinowoBaseURL) }
+        let now = clock.now()
+        store.pruneStaleShowings(now: now)
+        Task { await store.reloadIfStale(now: now) }
+        Task { await details.reloadIfStale(now: now) }
+        Task { await catalog.reloadIfStale(baseURL: kinowoBaseURL, now: now) }
         // Re-check on every foreground so travelling between cities
         // mid-session offers the switch as soon as the app returns.
         Task { await maybeSuggestCitySwitch() }
@@ -343,7 +345,7 @@ struct ContentView: View {
     /// render with empty genre / country / cast lists.
     private func openFiltersIfRequested() {
         #if DEBUG
-        guard ProcessInfo.processInfo.environment["KINOWO_UITEST_OPEN_FILTERS"] != nil else { return }
+        guard launch.isSet("KINOWO_UITEST_OPEN_FILTERS") else { return }
         showFilters = true
         #endif
     }
@@ -406,7 +408,7 @@ struct ContentView: View {
         if store.isLoading && store.films.isEmpty {
             ListingLoadingView()
         } else if let error = store.error, store.films.isEmpty {
-            ListingErrorView(error: error) { Task { await store.reload() } }
+            ListingErrorView(error: error) { Task { await store.reload(now: clock.now()) } }
         } else {
             pager
         }
@@ -417,7 +419,7 @@ struct ContentView: View {
             dateFilter: $dateFilter,
             films: films(for:),
             outsideDays: { preset in
-                preset == .anytime ? searchDay.outsideDays(now: Date(), zone: cityZone) : nil
+                preset == .anytime ? searchDay.outsideDays(now: clock.now(), zone: cityZone) : nil
             },
             ignoredEdges: listingSafeArea.ignoredEdges
         )
@@ -455,7 +457,7 @@ struct ContentView: View {
     /// The listing of one `TabView` page (one per `DateFilter` preset).
     private func films(for date: DateFilter) -> [Film] {
         filters.films(from: store.films, date: date, query: search, hidden: prefs.hiddenFilms,
-                      disabledCinemas: prefs.disabledCinemas, now: Date(), zone: cityZone)
+                      disabledCinemas: prefs.disabledCinemas, now: clock.now(), zone: cityZone)
     }
 
     /// The selected city's zone: what "today" means for its listings.
@@ -480,7 +482,7 @@ struct ContentView: View {
     private func maybeShowSwipeHint() {
         guard !swipeHintEvaluated, !store.films.isEmpty else { return }
         swipeHintEvaluated = true
-        let today = SwipeHint.dayKey(Date())
+        let today = SwipeHint.dayKey(clock.now())
         guard SwipeHint.shouldShow(
             hasSwiped: prefs.hasSwipedScreens,
             lastShownDate: prefs.swipeHintShownDate,

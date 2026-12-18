@@ -24,6 +24,7 @@ struct DayPager: View {
     /// The safe-area edges the pages run under (`ListingSafeArea`).
     let ignoredEdges: Edge.Set
     @Environment(RepertoireStore.self) private var store
+    @Environment(\.clock) private var clock
 
     var body: some View {
         TabView(selection: $dateFilter) {
@@ -35,7 +36,7 @@ struct DayPager: View {
                              scrollResetToken: AnyHashable(dateFilter))
                     // While a search shows every day, the days it brought in are drawn lighter.
                     .environment(\.outsideDays, outsideDays(preset))
-                    .refreshable { await store.reload() }
+                    .refreshable { await store.reload(now: clock.now()) }
                     .tag(preset)
             }
         }

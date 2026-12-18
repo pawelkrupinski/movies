@@ -15,6 +15,7 @@ struct CityChoiceView: View {
     // For `choose(_:)`'s fallback suppression — see there.
     @Environment(AuthService.self) var authService
     @Environment(\.locale) private var locale
+    @Environment(\.launch) private var launch
     /// The location-detected nearest city, when one was found — used only to
     /// pre-suppress the switch prompt for a deliberate pick of another city.
     /// `nil` when location was unavailable (then there's nothing to suppress).
@@ -319,13 +320,12 @@ struct CityChoiceView: View {
         // is checked FIRST so a test can reach the picker via the first-launch
         // hit (`KINOWO_FORCE_DETECTED_CITY`, unaffected by this flag — only
         // `CityResolverView` reads it) and still drive the button's own miss.
-        let env = ProcessInfo.processInfo.environment
-        if env["KINOWO_FORCE_LOCATE_UNAVAILABLE"] == "1" {
+        if launch.isOn("KINOWO_FORCE_LOCATE_UNAVAILABLE") {
             locating = false
             noNearbyLocate = true
             return
         }
-        if let slug = env["KINOWO_FORCE_DETECTED_CITY"], let city = catalog.cities.first(where: { $0.slug == slug }) {
+        if let slug = launch.value("KINOWO_FORCE_DETECTED_CITY"), let city = catalog.cities.first(where: { $0.slug == slug }) {
             locating = false
             located = city
             return

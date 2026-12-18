@@ -33,8 +33,8 @@ final class DetailsStoreCitySwitchTests: XCTestCase {
             return response
         }
 
-        let store = DetailsStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache)
-        let slowReload = Task { await store.reload() }
+        let store = DetailsStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, clock: FixedClock.reference)
+        let slowReload = Task { await store.reload(now: FixedClock.reference.now()) }
         let slowRequestOnTheWire = await pollUntil { URLProtocolStub.requestedURLs.contains { $0.path.contains("/\(slowCity)/") } }
         XCTAssertTrue(slowRequestOnTheWire)
         store.use(citySlug: otherCity)
@@ -53,9 +53,9 @@ final class DetailsStoreCitySwitchTests: XCTestCase {
     /// city's fetch is in flight.
     func testACitySwitchDropsThePreviousCitysDetailsImmediately() async throws {
         let oldCity = [FilmDetails(title: "Shared Title", originalTitle: nil, synopsis: "old city", trailerURLs: [])]
-        let store = DetailsStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache)
+        let store = DetailsStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, clock: FixedClock.reference)
         URLProtocolStub.handler = { _ in URLProtocolStub.Response(statusCode: 200, headers: [:], body: try! JSONEncoder().encode(oldCity)) }
-        await store.reload()
+        await store.reload(now: FixedClock.reference.now())
         XCTAssertEqual(store.details(for: "Shared Title")?.synopsis, "old city")
 
         URLProtocolStub.handler = { _ in

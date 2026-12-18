@@ -37,8 +37,9 @@ final class CountrySwitchTests: XCTestCase {
         let session = URLProtocolStub.session()
         let prefs = UserPreferences(store: defaults)
         let store = RepertoireStore(base: poland.baseURL, citySlug: "poznan", session: session,
-                                    cache: .repertoire(in: directory), posters: .throwaway())
-        let details = DetailsStore(base: poland.baseURL, citySlug: "poznan", session: session, cache: .details(in: directory))
+                                    cache: .repertoire(in: directory), posters: .throwaway(),
+                                    clock: FixedClock.reference)
+        let details = DetailsStore(base: poland.baseURL, citySlug: "poznan", session: session, cache: .details(in: directory), clock: FixedClock.reference)
 
         switchCountry(to: unitedKingdom, prefs: prefs, store: store, details: details)
         store.use(citySlug: "london")

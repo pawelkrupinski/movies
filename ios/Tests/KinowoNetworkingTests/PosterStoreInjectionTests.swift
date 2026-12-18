@@ -35,9 +35,9 @@ final class PosterStoreInjectionTests: XCTestCase {
 
         let caches = ConditionalPayloadCache<Film>.scratchDirectory()
         defer { ConditionalPayloadCache<Film>.discardScratchDirectory(caches) }
-        let store = RepertoireStore(session: URLProtocolStub.session(), cache: .repertoire(in: caches), posters: posters)
+        let store = RepertoireStore(session: URLProtocolStub.session(), cache: .repertoire(in: caches), posters: posters, clock: FixedClock.reference)
         store.films = [film(poster: showing)]
-        await store.reconcilePostersIfNeeded()
+        await store.reconcilePostersIfNeeded(now: FixedClock.reference.now())
 
         let kept = await posters.data(for: showing)
         let purged = await posters.data(for: finished)
