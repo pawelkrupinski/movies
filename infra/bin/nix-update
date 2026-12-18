@@ -58,6 +58,7 @@ from nix_update_mongodb import (MONGODB_FILE, REPO, ROOT, MongodbBump, Refused, 
 import nix_update_selftest  # beside this script: `--self-test`
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http  # noqa: E402
 
 
@@ -102,11 +103,11 @@ def build(drvs: Dict[str, str]) -> Dict[str, Tuple[Optional[str], Optional[str]]
 
 
 
-def pinned_upgrades() -> PinnedUpgrades:
+def pinned_upgrades(http: Http) -> PinnedUpgrades:
     """The pinned package, within its major."""
     result = PinnedUpgrades()
     try:
-        found = bump_mongodb()
+        found = bump_mongodb(http)
     except Refused as e:
         result.failures.append(f"**mongodb**: REFUSED -- {e}")
         result.failed = True
@@ -235,7 +236,7 @@ def _host_names(pinned: PinnedUpgrades, moved: List[str]) -> Optional[List[str]]
 
 
 def update(old_tree: pathlib.Path, out: pathlib.Path, http: Http) -> int:
-    pinned = pinned_upgrades()
+    pinned = pinned_upgrades(http)
     # Container image pins (infra/bin/image_pins.py): this checkout's are rewritten, movies-gitops' only listed
     # (they move in that repository's own PR, image_pins.py --gitops-out).
     image_rows, image_failures = image_pins.update(http, ROOT, image_pins.GITOPS, write={"repo"})
@@ -273,7 +274,7 @@ def main():
     ap.add_argument("--out", type=pathlib.Path, help="where changes.patch, title, body.md, summary.md go")
     args = ap.parse_args()
     if args.self_test:
-        return nix_update_selftest.self_test()
+        return nix_update_selftest.self_test(Files.here())
     if not args.old or not args.out:
         ap.error("--old and --out are required")
     args.out.mkdir(parents=True, exist_ok=True)

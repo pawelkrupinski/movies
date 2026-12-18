@@ -19,7 +19,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import tempfile
 from typing import Dict, List, Mapping, NamedTuple, Optional, TextIO, cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,23 +63,30 @@ class Nix:
 class Stager:
     """The run of bin/stage-nixos-closures over the keys made files: the disk and the process, one block."""
 
-    def __init__(self, infra: str, runner: tool_process.Runner) -> None:
-        self.infra, self.runner = infra, runner
+    def __init__(self, infra: str, runner: tool_process.Runner, files: Files) -> None:
+        self.infra, self.runner, self.files = infra, runner, files
 
     def run(self, workspace_parent: Optional[str], ssh_dir: str, keys: "Keys", env: Mapping[str, str]) -> int:
         # THE SECRETS BECOME FILES, WITH MODES, AND ARE REMOVED ON EVERY EXIT PATH: a private key in a child's
         # environment is visible there, and OpenSSH REFUSES a group- or world-readable one ("Permission denied
         # (publickey)", which looks like the host rejecting it).
-        with tempfile.TemporaryDirectory(prefix="nix-stage.", dir=workspace_parent) as workspace:
-            os.chmod(workspace, 0o700)
-            signing = private_file(os.path.join(workspace, "signing.key"), keys.signing)
+        workspace = self.files.new_directory(workspace_parent, "nix-stage.") if workspace_parent \
+            else self.files.make_scratch("nix-stage.")  # a new directory is made owner-only (mode 700)
+        try:
+            signing = self.private_file(os.path.join(workspace, "signing.key"), keys.signing)
             # THE SSH KEY GOES WHERE A PLAIN `ssh` LOOKS FOR IT: `nix copy --to ssh://...` spawns its OWN ssh, so a key
             # named only on the tool's command lines would not be found by the copy -- the one step that matters.
-            os.makedirs(ssh_dir, exist_ok=True)
-            private_file(os.path.join(ssh_dir, "id_ed25519"), keys.ssh)
+            self.private_file(os.path.join(ssh_dir, "id_ed25519"), keys.ssh)
             staged: Dict[str, str] = dict(env, NIX_SSHOPTS=SSH_OPTIONS, NIX_SIGNING_KEY_FILE=signing)
             return self.runner.run(tool_process.Command(
                 [sys.executable, os.path.join(self.infra, "bin/stage-nixos-closures")], staged, cwd=self.infra))
+        finally:
+            self.files.remove_tree(workspace)
+
+    def private_file(self, path: str, text: str) -> str:
+        """`text` and a newline into `path`, readable by its owner alone from the moment it exists."""
+        self.files.replace_text(path, text + "\n", 0o600)
+        return path
 
 
 class Keys(NamedTuple):
@@ -152,20 +158,11 @@ class Steps:
                                   " unknown. Scroll up for which.")
 
 
-def private_file(path: str, text: str) -> str:
-    """`text` and a newline into `path`, readable by its owner alone from the moment it exists."""
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w") as f:
-        f.write(text + "\n")
-    os.chmod(path, 0o600)
-    return path
-
-
 def main(argv: List[str]) -> int:
     """The composition point: infra/ (this file's parent's), the environment, the real runner and step commands."""
-    infra, env, runner = os.path.dirname(HERE), machine.environment(), tool_process.SubprocessRunner()
-    steps = Steps(env, Nix(infra, env, runner), Stager(infra, runner),
-                  tool_actions.Actions(env, sys.stdout, Files.here()), sys.stdout)
+    infra, env, runner, files = os.path.dirname(HERE), machine.environment(), tool_process.SubprocessRunner(), Files.here()
+    steps = Steps(env, Nix(infra, env, runner), Stager(infra, runner, files),
+                  tool_actions.Actions(env, sys.stdout, files), sys.stdout)
     commands = {"evaluate": steps.evaluate, "stage": steps.stage}
     if len(argv) != 1 or argv[0] not in commands:
         print("usage: nix_stage_steps.py evaluate|stage", file=sys.stderr)

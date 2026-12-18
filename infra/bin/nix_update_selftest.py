@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import json
 import pathlib
-import tempfile
 from typing import Dict, List, Optional, Tuple
 from unittest import mock
 
 import nix_update_mongodb
+from seams.tool_files import Files
+from seams.tool_http import Http, Request, Response
 from nix_update_body import ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, changed, pull_request_body
 from nix_update_inputs import updated_inputs
 from nix_update_mongodb import (MONGODB_FILE, MONGODB_TAG_FILES, MONGODB_VERSION_LINE, PINNED_IMAGES, REPO, ROOT,
@@ -69,8 +70,10 @@ def check_body(failures: List[str]) -> None:
     expect(failures, "body names the pinned package", "Why <code>mongodb</code> is pinned" in body and "> Pinned ahead." in body, True)
 
 
-RELEASES: Dict[str, Dict[str, Optional[str]]] = {"8.3.13": {f"https://h/{p}-8.3.13.tgz": f"{ord(p):064x}" for p in "abcd"}}
+RELEASES: Dict[str, Dict[str, Optional[str]]] = {
+    v: {f"https://h/{p}-{v}.tgz": f"{ord(p):064x}" for p in "abcd"} for v in ("8.3.13", "8.3.14")}
 DOCKER_DIGEST = "sha256:" + "d" * 64
+NO_DOCKER_TAGS = ("8.3.14",)
 
 
 def _lay_out(root: pathlib.Path, files: Dict[str, str]) -> None:
@@ -79,32 +82,58 @@ def _lay_out(root: pathlib.Path, files: Dict[str, str]) -> None:
         (root / name).write_text(text)
 
 
+def _download_entries(urls: Dict[str, Optional[str]]) -> List[Dict[str, Dict[str, Optional[str]]]]:
+    return [{"archive": {"url": u, "sha256": h}} for u, h in urls.items()]
+
+
+def _full_listing() -> Response:
+    versions = [{"version": v, "production_release": True, "downloads": _download_entries(urls)}
+                for v, urls in RELEASES.items()]
+    return Response(200, json.dumps({"versions": versions}).encode())
+
+
+def _tag_document(tag: str) -> Response:
+    return Response(200, json.dumps({"digest": DOCKER_DIGEST}).encode()) if tag not in NO_DOCKER_TAGS else Response(404)
+
+
+def _upstream(request: Request) -> Response:
+    """MongoDB's full.json (RELEASES) and Docker Hub's tag documents (a tag of NO_DOCKER_TAGS has none)."""
+    return _full_listing() if request.url.endswith("/full.json") else _tag_document(request.url.rsplit("/", 1)[1])
+
+
 def _published_hash(url: str) -> str:
     return RELEASES["8.3.13"][url] or ""
 
 
-def _bump_in(files: Dict[str, str]) -> Tuple[MongodbBump, str]:
+def _bump_in(disk: Files, files: Dict[str, str]) -> Tuple[MongodbBump, str]:
     """bump_mongodb over a scratch checkout of `files`, MongoDB and Docker Hub answering from RELEASES and
     DOCKER_DIGEST: (what it found, the pins table afterwards)."""
-    with tempfile.TemporaryDirectory() as tmp:
+    with disk.scratch() as tmp:
         root = pathlib.Path(tmp)
         _lay_out(root, files)
         with mock.patch.object(nix_update_mongodb, "REPO", root / "infra"), mock.patch.object(nix_update_mongodb, "ROOT", root), \
-                mock.patch.object(nix_update_mongodb, "mongodb_releases", lambda: RELEASES), \
-                mock.patch.object(nix_update_mongodb, "docker_hub_digest", lambda version: DOCKER_DIGEST), \
                 mock.patch.object(nix_update_mongodb, "sha256_of", _published_hash):
-            return bump_mongodb(), (root / PINNED_IMAGES).read_text()
+            return bump_mongodb(Http.in_memory(_upstream)), (root / PINNED_IMAGES).read_text()
 
 
-def check_bump(failures: List[str]) -> None:
+def _sample() -> str:
+    return ('  mongodbVersion = "8.3.11";\n'
+            + "".join(f'  x{p} = {{\n    url = "https://h/{p}-${{mongodbVersion}}.tgz";\n    hash = "sha256-{p}=";\n  }};\n'
+                      for p in "abcd"))
+
+
+def _says(bump: MongodbBump, text: str) -> bool:
+    return any(text in note for note in bump.notes)
+
+
+def check_bump(failures: List[str], disk: Files) -> None:
     """A taken bump writes Docker Hub's digest, not a tarball's hash, into the pins table CI pulls `mongo:<tag>` by."""
-    sample = ('  mongodbVersion = "8.3.11";\n'
-              + "".join(f'  x{p} = {{\n    url = "https://h/{p}-${{mongodbVersion}}.tgz";\n    hash = "sha256-{p}=";\n  }};\n'
-                        for p in "abcd"))
-    bump, pins = _bump_in({"infra/" + nix_update_mongodb.MONGODB_FILE: sample,
+    sample = _sample()
+    bump, pins = _bump_in(disk, {"infra/" + nix_update_mongodb.MONGODB_FILE: sample,
                            PINNED_IMAGES: "mongo\tdocker.io/library/mongo:8.3.11@sha256:" + "a" * 64 + "\tghcr.io/o/mongo\n",
                            "scripts/convergence_local.py": "MONGO = 'mongo:8.3.11'\n"})
-    expect(failures, "bump takes", bump.take, "8.3.13")
+    expect(failures, "bump takes the newest release Docker Hub also has", bump.take, "8.3.13")
+    expect(failures, "a release Docker Hub lacks is said", _says(bump, "no `mongo:8.3.14` yet"), True)
     expect(failures, "pins table digest", pins, f"mongo\tdocker.io/library/mongo:8.3.13@{DOCKER_DIGEST}\tghcr.io/o/mongo\n")
 
 
@@ -142,12 +171,21 @@ def check_real_files(failures: List[str]) -> None:
         failures.append(f"infra/{MONGODB_FILE}: {e}")
 
 
-def self_test() -> int:
+def failures_of(disk: Files) -> List[str]:
     failures: List[str] = []
-    for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_bump, check_releases,
+    for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_releases,
                   check_updated_inputs, check_real_files):
         check(failures)
+    check_bump(failures, disk)
+    return failures
+
+
+def report(failures: List[str]) -> int:
     for f in failures:
         print(f"FAIL {f}")
     print(f"{'FAILED' if failures else 'ok'}: self-test, {len(failures)} failure(s)")
     return 1 if failures else 0
+
+
+def self_test(disk: Files) -> int:
+    return report(failures_of(disk))

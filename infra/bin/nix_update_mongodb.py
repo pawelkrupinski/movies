@@ -10,13 +10,15 @@ from __future__ import annotations
 import base64
 import dataclasses
 import hashlib
-import json
 import pathlib
 import re
 import subprocess
-import urllib.error
 import urllib.request
+import sys
 from typing import Any, Dict, List, Optional, Pattern, Sequence, Tuple
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from seams.tool_http import Http, HttpFailed, Response  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[1]  # infra/, the flake root
 ROOT = REPO.parent  # the git checkout
@@ -27,9 +29,15 @@ def request(url: str) -> urllib.request.Request:
     return urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
 
 
-def fetch(url: str) -> bytes:
-    with urllib.request.urlopen(request(url), timeout=300) as response:
-        return response.read()
+def answer_ok(reply: Response, url: str) -> Response:
+    if reply.status >= 400:
+        raise HttpFailed(f"HTTP Error {reply.status} on {url}")
+    return reply
+
+
+def answer(http: Http, url: str, timeout: float) -> Response:
+    """url's reply; HttpFailed for a status urllib's own urlopen raised on (400 and up)."""
+    return answer_ok(http.get(url, timeout, headers={"User-Agent": USER_AGENT}), url)
 
 
 def sha256_of(url: str) -> str:
@@ -105,9 +113,9 @@ def rewrite_tags(text: str, current: str, version: str) -> str:
     return pattern.sub(lambda m: m.group(1) + version, text)
 
 
-def mongodb_releases() -> Dict[str, Dict[str, Optional[str]]]:
+def mongodb_releases(http: Http) -> Dict[str, Dict[str, Optional[str]]]:
     """{version: {archive url: published sha256}} for every production release."""
-    return releases_in(json.loads(fetch("https://downloads.mongodb.org/full.json")))
+    return releases_in(answer(http, "https://downloads.mongodb.org/full.json", 300).json())
 
 
 def releases_in(listing: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Dict[str, Optional[str]]]:
@@ -121,25 +129,18 @@ def releases_in(listing: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Dict[str,
     return out
 
 
-def _get(url: str, timeout: float) -> bytes:
-    with urllib.request.urlopen(request(url), timeout=timeout) as response:
-        return response.read()
-
-
-def _tag_digest(version: str) -> Optional[str]:
+def _tag_digest(http: Http, version: str) -> Optional[str]:
     """The digest field of Docker Hub's tag document, None for a tag it does not have."""
-    try:
-        document = _get(f"https://hub.docker.com/v2/repositories/library/mongo/tags/{version}", 60)
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return None
-        raise
-    return json.loads(document).get("digest") or ""
+    url = f"https://hub.docker.com/v2/repositories/library/mongo/tags/{version}"
+    reply = http.get(url, 60, headers={"User-Agent": USER_AGENT})
+    if reply.status == 404:
+        return None
+    return answer_ok(reply, url).json().get("digest") or ""
 
 
-def docker_hub_digest(version: str) -> Optional[str]:
+def docker_hub_digest(http: Http, version: str) -> Optional[str]:
     """The digest Docker Hub's `mongo:<version>` points at (its index), None when there is no such tag."""
-    digest = _tag_digest(version)
+    digest = _tag_digest(http, version)
     if digest is None:
         return None
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
@@ -186,10 +187,10 @@ class Refused(Exception):
     """A pinned package's new bytes did not match upstream's checksum."""
 
 
-def _newest_on_docker_hub(newer: Sequence[str], notes: List[str]) -> Tuple[Optional[str], Optional[str]]:
+def _newest_on_docker_hub(http: Http, newer: Sequence[str], notes: List[str]) -> Tuple[Optional[str], Optional[str]]:
     """(the newest release Docker Hub also has, its digest); a release it lacks is said in `notes`."""
     for v in newer:
-        digest = docker_hub_digest(v)
+        digest = docker_hub_digest(http, v)
         if digest:
             return v, digest
         notes.append(f"mongodb {v}: Docker Hub has no `mongo:{v}` yet, and CI's mongod must run "
@@ -218,17 +219,17 @@ def _write_bump(text: str, current: str, take: str, digest: str, hashes: Dict[st
         (ROOT / p).write_text(t)
 
 
-def bump_mongodb() -> MongodbBump:
+def bump_mongodb(http: Http) -> MongodbBump:
     """Bump mongod in place when its major has a newer release Docker Hub also has."""
     text = (REPO / MONGODB_FILE).read_text()
     current, pairs = mongodb_shape(text)
-    releases = mongodb_releases()
+    releases = mongodb_releases(http)
     if not releases:
         raise ValueError("upstream listed no releases at all, which is not the same as none being newer")
     newer, later = choose(current, list(releases))
     found = MongodbBump("mongodb", f"infra/{MONGODB_FILE}", current, None, later,
                         header_comment(text, MONGODB_VERSION_LINE), [])
-    take, digest = _newest_on_docker_hub(newer, found.notes)
+    take, digest = _newest_on_docker_hub(http, newer, found.notes)
     if not take or not digest:
         return found
     found.take = take
