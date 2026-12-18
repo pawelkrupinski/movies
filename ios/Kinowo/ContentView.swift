@@ -5,7 +5,6 @@ struct ContentView: View {
     @Environment(DetailsStore.self) var details
     @Environment(UserPreferences.self) var prefs
     @Environment(CatalogStore.self) var catalog
-    @Environment(AuthService.self) var authService
     @Environment(DeepLinkCoordinator.self) var deepLink
     @Environment(\.stateSync) var sync
     @Environment(\.scenePhase) private var scenePhase
@@ -73,13 +72,6 @@ struct ContentView: View {
 
     @State private var feedback = TransientFeedback()
 
-    /// "You're nearer another city — switch?" prompt (`CitySwitchAlert`).
-    /// Populated by the authorized-only location check on open / foreground;
-    /// presenting the alert when non-nil.
-    @State private var citySwitchSuggestion: City.CitySwitchSuggestion?
-    /// The app's one resolver, built in `KinowoApp`.
-    @EnvironmentObject private var locationResolver: LocationCityResolver
-
     /// Run after the carousel commits a day change (it has already advanced
     /// `dateFilter`): flash the new day's name and retire the onboarding hint
     /// (`markSwiped()` is idempotent, so running it on every swipe is harmless).
@@ -114,7 +106,7 @@ struct ContentView: View {
                 // The grid bleeds into symmetric horizontal insets only (`ListingSafeArea`).
                 .onGeometryChange(for: ListingSafeArea.self, of: { ListingSafeArea($0) }) { listingSafeArea = $0 }
                 .overlay { TransientFeedbackOverlay(feedback: feedback) }
-                .modifier(CitySwitchAlert(suggestion: $citySwitchSuggestion))
+                .modifier(CitySwitchAlert())
         )
     }
 
@@ -217,7 +209,6 @@ struct ContentView: View {
                 // A link parked before this view mounted (cold launch via a link):
                 // `onChange` won't fire for a value set before we subscribed.
                 if let link = deepLink.pending { consumeDeepLink(link) }
-                Task { await maybeSuggestCitySwitch() }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { refreshOnForeground() }
@@ -258,9 +249,6 @@ struct ContentView: View {
         Task { await store.reloadIfStale(now: now) }
         Task { await details.reloadIfStale(now: now) }
         Task { await catalog.reloadIfStale(baseURL: kinowoBaseURL, now: now) }
-        // Re-check on every foreground so travelling between cities
-        // mid-session offers the switch as soon as the app returns.
-        Task { await maybeSuggestCitySwitch() }
         // A REMOTE hiddenFilms change (another device, or the web) only reaches this one
         // on the next reconcile; without this it would stay invisible until a cold start.
         Task { await sync?.reconcileCurrentCountry() }
@@ -286,29 +274,6 @@ struct ContentView: View {
         s.formUnion(disabled)
         prefs.setDisabledCinemas(s)
         if let city = prefs.selectedCity { prefs.markAreaPickerSeen(city) }
-    }
-
-    /// Authorized-only "you're nearer another city" check. No-op until a city
-    /// is chosen; never prompts for location permission (`resolveIfAuthorized`
-    /// returns `nil` unless already granted). Remembers the prompted pair the
-    /// moment it decides to show, so the alert fires at most once per
-    /// `chosen→nearest` pair whether the user accepts or declines.
-    private func maybeSuggestCitySwitch() async {
-        // A web / Apple sign-in just returned to the foreground — skip the one
-        // check that would re-surface the prompt the user already answered.
-        if authService.citySwitchSuppressor.consumeShouldSkip() { return }
-        guard let chosen = prefs.selectedCity,
-              citySwitchSuggestion == nil,
-              let fix = await locationResolver.resolveIfAuthorized(),
-              let suggestion = catalog.switchSuggestion(
-                chosenSlug: chosen,
-                lat: fix.lat, lon: fix.lon,
-                lastPromptKey: prefs.citySwitchPromptKey,
-                inCountry: prefs.selectedCountry.code
-              )
-        else { return }
-        prefs.setCitySwitchPromptKey(suggestion.key)
-        citySwitchSuggestion = suggestion
     }
 
     // MARK: Deep link application
