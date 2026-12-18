@@ -71,13 +71,14 @@ connected, which is why losing the ssh key costs a rotation rather than a fleet.
 import concurrent.futures
 import json
 import os
-import subprocess
 import sys
-import time
-from typing import Any, Callable, Optional, Set, Tuple
+from typing import Any, Callable, List, Mapping, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 import nix_path  # noqa: E402  (beside this tool)
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
+from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -126,69 +127,30 @@ FETCH_CACHE_RACE = ("opening Git repository", "tarball-cache")
 FETCH_CACHE_RETRY_DELAYS = (2, 4)
 
 
-def run_once(argv: list[str], kwargs: dict[str, Any]) -> "subprocess.CompletedProcess[str]":
-    return subprocess.run(argv, cwd=REPO, capture_output=True, text=True, **kwargs)
+def fetch_cache_raced(stderr: str) -> bool:
+    return all(marker in stderr for marker in FETCH_CACHE_RACE)
 
 
-def pause(seconds: float) -> None:
-    time.sleep(seconds)
-
-
-def fetch_cache_raced(result: "subprocess.CompletedProcess[str]") -> bool:
-    return all(marker in (result.stderr or "") for marker in FETCH_CACHE_RACE)
-
-
-def outcome(result: "subprocess.CompletedProcess[str]") -> "tuple[str | None, str | None]":
+def outcome(result: Captured) -> "tuple[str | None, str | None]":
     """`(stdout, None)` for a command that succeeded, else `(None, the last line it said)`."""
-    if result.returncode == 0:
+    if result.code == 0:
         return result.stdout.strip(), None
     detail = (result.stderr or result.stdout).strip().splitlines()
-    return None, detail[-1] if detail else f"exit {result.returncode}"
+    return None, detail[-1] if detail else f"exit {result.code}"
 
 
-def run(argv: list[str], **kwargs: Any) -> "tuple[str | None, str | None]":
-    result = run_once(argv, kwargs)
-    for delay in FETCH_CACHE_RETRY_DELAYS:
-        if result.returncode == 0 or not fetch_cache_raced(result):
-            break
-        pause(delay)
-        result = run_once(argv, kwargs)
-    return outcome(result)
+class Process:
+    """The one place a command is started: in the repository, over the runner and the live environment (nix_path puts nix
+    on it before the first command)."""
+
+    def __init__(self, runner: Runner, env: Mapping[str, str]) -> None:
+        self.runner, self.env = runner, env
+
+    def once(self, argv: List[str]) -> Captured:
+        return self.runner.capture(Command(argv, dict(self.env), cwd=REPO))
 
 
-def prefetch_inputs():
-    """Fetch every flake input ONCE, serially, before any worker thread starts.
-
-    WHAT FAILED in run 37968909524 (attempt 1; attempt 2 passed with no code change): `stage` runs
-    one thread per host, each starting with its own `nix eval` against a runner whose ~/.cache/nix
-    is EMPTY (the workflow restores no cache; the nix-evaluate job is a different runner and shares
-    nothing). Concurrent nix processes all go to the github: inputs (nixpkgs, disko, sops-nix,
-    colmena) and so to nix's git tarball cache. monitoring-1 lost that race:
-
-        error: opening Git repository '"/home/runner/.cache/nix/tarball-cache"': could not find
-        repository at '/home/runner/.cache/nix/tarball-cache'
-
-    and the script reported it as `unreachable-by-declaration` -- a claim about the host that was
-    never true. mongo-1 and k3s-worker-1 won the race, which is why it was intermittent. bitcashier
-    never hit it: its copy ran on a long-lived self-hosted runner whose cache was already warm.
-
-    Archiving the flake once, before the pool starts, makes the cache exist and hold every input,
-    so the parallel evals only READ it. Failure here is fatal for the same reason as everywhere in
-    this file: nothing could be evaluated, which is not the same as nothing being wrong.
-    """
-    _, error = run(["nix", "flake", "archive"])
-    return error
-
-
-def target(address: str) -> str:
-    # `nixdeploy` by default: the account whose key is a forced command that can receive a signed
-    # closure and pin it, and can do nothing else. SSH_USER overrides it for an admin staging by
-    # hand from a Linux box, who reaches a normal shell instead.
-    user = os.environ.get("SSH_USER", "nixdeploy").strip()
-    return f"{user}@{address}" if user else address
-
-
-def admin_target(address: str) -> str:
+def admin_target(ssh_user: str, address: str) -> str:
     """Who a PERSON activates as -- never `nixdeploy`.
 
     The staging account cannot do it, by design and twice over: its key carries
@@ -196,75 +158,8 @@ def admin_target(address: str) -> str:
     $SSH_ORIGINAL_COMMAND and is refused, and it has no sudo. So the instruction printed below has
     to name a real login, not the account this tool otherwise talks to.
     """
-    user = os.environ.get("SSH_USER", "").strip()
+    user = ssh_user.strip()
     return f"{user}@{address}" if user else f"<your-login>@{address}"
-
-
-def endpoint(address: str, request: str) -> Tuple[Optional[str], Optional[str]]:
-    """Ask the restricted endpoint for something. It reads the request, it does not run it."""
-    return run(["ssh"] + SSH_OPTIONS + [target(address), request])
-
-
-def sign(path: str) -> Optional[str]:
-    """Sign the closure so an UNTRUSTED account's copy is accepted.
-
-    This is what replaces putting the deploy identity in `trusted-users`, and it is the whole
-    security argument of this mechanism: a trusted user can insert any path, whereas a signature
-    only vouches for paths CI actually built. Absent a key we do not sign and do not pretend to --
-    the copy then fails on the host with a missing-signature error, which is the correct and
-    legible outcome rather than a silent fallback to an unsigned push.
-    """
-    key = os.environ.get("NIX_SIGNING_KEY_FILE", "").strip()
-    if not key:
-        return None
-    return run(["nix", "store", "sign", "--key-file", key, "--recursive", path])[1]
-
-
-def configurations():
-    out, error = run(["nix", "eval", "--json", ".#nixosConfigurations",
-                      "--apply", "builtins.attrNames"])
-    if error or out is None:
-        return None, error
-    return [n for n in json.loads(out) if n not in NOT_A_MACHINE], None
-
-
-def address_of(name: str) -> Tuple[Optional[str], Optional[str]]:
-    """Where to reach this host, READ FROM THE FLAKE rather than from a table in this file.
-
-    `fleet.publicAddress` is the attribute, and the whole reason it exists (see its option
-    documentation) is that CI here is outside the private network. Reading it rather than hardcoding
-    the three IPs is not tidiness: an address written in two places is an address that will
-    disagree with itself the first time a primary IP is replaced, and the failure that produces is
-    an ssh timeout against a machine that is running perfectly -- which reads as "the host is down"
-    for as long as it takes somebody to compare this file with terraform.
-
-    AN EMPTY VALUE IS A FAILURE, NOT A SKIP. A host that declares no public address cannot be
-    staged from here, and saying so loudly is the point: the alternative is a machine that quietly
-    stops tracking main while every run stays green.
-    """
-    address, error = run(["nix", "eval", "--raw",
-                          f".#nixosConfigurations.{name}.config.fleet.publicAddress"])
-    if error:
-        return None, error
-    if not address:
-        return None, ("fleet.publicAddress is empty, so there is no address to copy a closure to. "
-                      "Set it in this host's file from infra/terraform/primary_ips.tf.")
-    return address, None
-
-
-def timed(timings: dict[str, float], label: str, fn: Callable[[], Any]) -> Any:
-    """`fn()`, its duration kept in <timings>.
-
-    PER-STEP TIMING, kept from the port. It exists because raising concurrency on the fleet this
-    came from bought almost nothing (105s -> 95s across 29 hosts) instead of the speedup a
-    CPU-bound job would show -- which only makes sense if the SLOWEST host's own SEQUENTIAL chain
-    sets the floor. Here that chain crosses the public internet twice per host instead of a LAN,
-    so the copy step is expected to dominate far more than it did there, and this is what will
-    say so rather than leaving it to be guessed."""
-    start = time.monotonic()
-    result = fn()
-    timings[label] = time.monotonic() - start
-    return result
 
 
 def eval_verdict(error: str) -> str:
@@ -275,57 +170,164 @@ def eval_verdict(error: str) -> str:
     return "eval-failed" if error.lstrip().startswith("error:") else "unreachable-by-declaration"
 
 
-def stage(name: str) -> "tuple[str, str | None, str, str | None, dict[str, float]]":
-    timings = {}
-    address, error = timed(timings, "eval", lambda: address_of(name))
-    if error:
-        return name, None, eval_verdict(error), error, timings
+class Staging:
+    """One run's staging: every command through the process, the clock and the two settings (SSH_USER, the signing key
+    file) each read once, in `main`."""
 
-    # --no-link so this leaves nothing in the working tree; the GC root on the HOST is what keeps
-    # the closure alive, and a result symlink here would only keep it alive on a runner that is
-    # destroyed minutes later.
-    path, error = timed(timings, "build", lambda: run(["nix", "build", "--no-link", "--print-out-paths",
-                        f".#nixosConfigurations.{name}.config.system.build.toplevel"]))
-    if error:
-        return name, address, "build failed", error, timings
+    def __init__(self, process: Process, clock: Clock, ssh_user: Optional[str], signing_key: str) -> None:
+        self.process, self.clock, self.ssh_user, self.signing_key = process, clock, ssh_user, signing_key
 
-    running, error = timed(timings, "check-current", lambda: endpoint(address, "current"))
-    if error:
-        return name, address, "unreachable", error, timings
+    def run(self, argv: List[str]) -> "tuple[str | None, str | None]":
+        result = self.process.once(argv)
+        for delay in FETCH_CACHE_RETRY_DELAYS:
+            if result.code == 0 or not fetch_cache_raced(result.stderr):
+                break
+            self.clock.sleep(delay)
+            result = self.process.once(argv)
+        return outcome(result)
 
-    error = timed(timings, "sign", lambda: sign(path))
-    if error:
-        return name, address, "signing failed", error, timings
+    def prefetch_inputs(self):
+        """Fetch every flake input ONCE, serially, before any worker thread starts.
 
-    _, error = timed(timings, "copy", lambda: run(["nix", "copy", "--to", f"ssh://{target(address)}", path]))
-    if error:
-        return name, address, "copy failed", error, timings
+        WHAT FAILED in run 37968909524 (attempt 1; attempt 2 passed with no code change): `stage` runs
+        one thread per host, each starting with its own `nix eval` against a runner whose ~/.cache/nix
+        is EMPTY (the workflow restores no cache; the nix-evaluate job is a different runner and shares
+        nothing). Concurrent nix processes all go to the github: inputs (nixpkgs, disko, sops-nix,
+        colmena) and so to nix's git tarball cache. monitoring-1 lost that race:
 
-    # Pinned through the same restricted endpoint, which writes an indirect GC root inside its own
-    # directory. Without this the copied closure is unreferenced and the next collection deletes it
-    # -- the host would stop being staged with nothing saying so. Writing the pin is ALSO what
-    # triggers auto-apply's path unit, so this is the step that makes a merge reach a host.
-    _, error = timed(timings, "pin", lambda: endpoint(address, f"pin {path}"))
-    if error:
-        return name, address, "pin failed", error, timings
+            error: opening Git repository '"/home/runner/.cache/nix/tarball-cache"': could not find
+            repository at '/home/runner/.cache/nix/tarball-cache'
 
-    return name, address, ("already running" if running == path else "staged"), path, timings
+        and the script reported it as `unreachable-by-declaration` -- a claim about the host that was
+        never true. mongo-1 and k3s-worker-1 won the race, which is why it was intermittent. bitcashier
+        never hit it: its copy ran on a long-lived self-hosted runner whose cache was already warm.
+
+        Archiving the flake once, before the pool starts, makes the cache exist and hold every input,
+        so the parallel evals only READ it. Failure here is fatal for the same reason as everywhere in
+        this file: nothing could be evaluated, which is not the same as nothing being wrong.
+        """
+        _, error = self.run(["nix", "flake", "archive"])
+        return error
+
+    def target(self, address: str) -> str:
+        # `nixdeploy` by default: the account whose key is a forced command that can receive a signed
+        # closure and pin it, and can do nothing else. SSH_USER overrides it for an admin staging by
+        # hand from a Linux box, who reaches a normal shell instead.
+        user = ("nixdeploy" if self.ssh_user is None else self.ssh_user).strip()
+        return f"{user}@{address}" if user else address
 
 
-def preflight() -> "str | None":
-    """The reason NOTHING can be staged (no nix, or inputs that cannot be fetched), or None."""
-    try:
-        nix_path.put_nix_on_path()
-    except nix_path.NixNotFound as exc:
-        return f"NOTHING was staged: {exc}"
-    error = prefetch_inputs()
-    return f"could not fetch this flake's inputs, so NOTHING was staged: {error}" if error else None
+    def endpoint(self, address: str, request: str) -> Tuple[Optional[str], Optional[str]]:
+        """Ask the restricted endpoint for something. It reads the request, it does not run it."""
+        return self.run(["ssh"] + SSH_OPTIONS + [self.target(address), request])
 
+    def sign(self, path: str) -> Optional[str]:
+        """Sign the closure so an UNTRUSTED account's copy is accepted.
 
-def hosts_to_stage(wanted: list[str]) -> "tuple[list[str] | None, str | None]":
-    """`(names, None)` or `(None, why not)`: every host the flake declares, or the ones asked for."""
-    names, error = configurations()
-    return host_choice(wanted, names, error)
+        This is what replaces putting the deploy identity in `trusted-users`, and it is the whole
+        security argument of this mechanism: a trusted user can insert any path, whereas a signature
+        only vouches for paths CI actually built. Absent a key we do not sign and do not pretend to --
+        the copy then fails on the host with a missing-signature error, which is the correct and
+        legible outcome rather than a silent fallback to an unsigned push.
+        """
+        key = self.signing_key
+        if not key:
+            return None
+        return self.run(["nix", "store", "sign", "--key-file", key, "--recursive", path])[1]
+
+    def configurations(self):
+        out, error = self.run(["nix", "eval", "--json", ".#nixosConfigurations",
+                          "--apply", "builtins.attrNames"])
+        if error or out is None:
+            return None, error
+        return [n for n in json.loads(out) if n not in NOT_A_MACHINE], None
+
+    def address_of(self, name: str) -> Tuple[Optional[str], Optional[str]]:
+        """Where to reach this host, READ FROM THE FLAKE rather than from a table in this file.
+
+        `fleet.publicAddress` is the attribute, and the whole reason it exists (see its option
+        documentation) is that CI here is outside the private network. Reading it rather than hardcoding
+        the three IPs is not tidiness: an address written in two places is an address that will
+        disagree with itself the first time a primary IP is replaced, and the failure that produces is
+        an ssh timeout against a machine that is running perfectly -- which reads as "the host is down"
+        for as long as it takes somebody to compare this file with terraform.
+
+        AN EMPTY VALUE IS A FAILURE, NOT A SKIP. A host that declares no public address cannot be
+        staged from here, and saying so loudly is the point: the alternative is a machine that quietly
+        stops tracking main while every run stays green.
+        """
+        address, error = self.run(["nix", "eval", "--raw",
+                              f".#nixosConfigurations.{name}.config.fleet.publicAddress"])
+        if error:
+            return None, error
+        if not address:
+            return None, ("fleet.publicAddress is empty, so there is no address to copy a closure to. "
+                          "Set it in this host's file from infra/terraform/primary_ips.tf.")
+        return address, None
+
+    def timed(self, timings: dict[str, float], label: str, fn: Callable[[], Any]) -> Any:
+        """`fn()`, its duration kept in <timings>.
+
+        PER-STEP TIMING, kept from the port. It exists because raising concurrency on the fleet this
+        came from bought almost nothing (105s -> 95s across 29 hosts) instead of the speedup a
+        CPU-bound job would show -- which only makes sense if the SLOWEST host's own SEQUENTIAL chain
+        sets the floor. Here that chain crosses the public internet twice per host instead of a LAN,
+        so the copy step is expected to dominate far more than it did there, and this is what will
+        say so rather than leaving it to be guessed."""
+        start = self.clock.monotonic()
+        result = fn()
+        timings[label] = self.clock.monotonic() - start
+        return result
+
+    def stage(self, name: str) -> "tuple[str, str | None, str, str | None, dict[str, float]]":
+        timings = {}
+        address, error = self.timed(timings, "eval", lambda: self.address_of(name))
+        if error:
+            return name, None, eval_verdict(error), error, timings
+
+        # --no-link so this leaves nothing in the working tree; the GC root on the HOST is what keeps
+        # the closure alive, and a result symlink here would only keep it alive on a runner that is
+        # destroyed minutes later.
+        path, error = self.timed(timings, "build", lambda: self.run(["nix", "build", "--no-link", "--print-out-paths",
+                            f".#nixosConfigurations.{name}.config.system.build.toplevel"]))
+        if error:
+            return name, address, "build failed", error, timings
+
+        running, error = self.timed(timings, "check-current", lambda: self.endpoint(address, "current"))
+        if error:
+            return name, address, "unreachable", error, timings
+
+        error = self.timed(timings, "sign", lambda: self.sign(path))
+        if error:
+            return name, address, "signing failed", error, timings
+
+        _, error = self.timed(timings, "copy", lambda: self.run(["nix", "copy", "--to", f"ssh://{self.target(address)}", path]))
+        if error:
+            return name, address, "copy failed", error, timings
+
+        # Pinned through the same restricted endpoint, which writes an indirect GC root inside its own
+        # directory. Without this the copied closure is unreferenced and the next collection deletes it
+        # -- the host would stop being staged with nothing saying so. Writing the pin is ALSO what
+        # triggers auto-apply's path unit, so this is the step that makes a merge reach a host.
+        _, error = self.timed(timings, "pin", lambda: self.endpoint(address, f"pin {path}"))
+        if error:
+            return name, address, "pin failed", error, timings
+
+        return name, address, ("already running" if running == path else "staged"), path, timings
+
+    def preflight(self) -> "str | None":
+        """The reason NOTHING can be staged (no nix, or inputs that cannot be fetched), or None."""
+        try:
+            nix_path.put_nix_on_path()
+        except nix_path.NixNotFound as exc:
+            return f"NOTHING was staged: {exc}"
+        error = self.prefetch_inputs()
+        return f"could not fetch this flake's inputs, so NOTHING was staged: {error}" if error else None
+
+    def hosts_to_stage(self, wanted: list[str]) -> "tuple[list[str] | None, str | None]":
+        """`(names, None)` or `(None, why not)`: every host the flake declares, or the ones asked for."""
+        names, error = self.configurations()
+        return host_choice(wanted, names, error)
 
 
 def host_choice(wanted: list[str], names: "list[str] | None", error: "str | None") -> "tuple[list[str] | None, str | None]":
@@ -353,7 +355,7 @@ def result_line(name: str, address: "str | None", state: str, detail: "str | Non
     return f"  FAILED       {name:<22} {address or '?'}  {state}: {detail}  {total}  {breakdown}"
 
 
-def activation_help(pending: "list[tuple[str, str]]") -> list[str]:
+def activation_help(pending: "list[tuple[str, str]]", ssh_user: str) -> list[str]:
     """How to activate what was staged, by hand.
 
     BOTH HALVES, AND THE FIRST IS THE ONE THAT IS EASY TO LEAVE OUT.
@@ -375,7 +377,7 @@ def activation_help(pending: "list[tuple[str, str]]") -> list[str]:
     lines = [f"\n{len(pending)} host(s) have a newer closure staged and NOT activated. Nothing on "
              f"them has changed. To activate one, when you mean to:"]
     for address, path in pending:
-        lines += [f"  ssh {admin_target(address)} \\",
+        lines += [f"  ssh {admin_target(ssh_user, address)} \\",
                   f"    'sudo nix-env --profile /nix/var/nix/profiles/system --set {path} && \\",
                   f"     sudo {path}/bin/switch-to-configuration switch'"]
     lines += ["\nThat needs no build and no tree on the host -- the closure is already there. See "
@@ -395,14 +397,14 @@ def staged_hosts(results: "list[tuple[str, str | None, str, str | None, dict[str
             if state == "staged" and address is not None and detail is not None]
 
 
-def report(results: "list[tuple[str, str | None, str, str | None, dict[str, float]]]") -> int:
+def report(results: "list[tuple[str, str | None, str, str | None, dict[str, float]]]", ssh_user: str) -> int:
     """Print one line per host, how to activate what was staged, and the verdict: 1 when a host could not be staged."""
     for result in results:
         print(result_line(*result))
     pending = staged_hosts(results)
     failed = [result for result in results if result[2] not in ("staged", "already running")]
     if pending:
-        print("\n".join(activation_help(pending)))
+        print("\n".join(activation_help(pending, ssh_user)))
     if failed:
         print(f"\n{len(failed)} host(s) could not be staged, so what they would run is not "
               f"prepared and not known.")
@@ -412,10 +414,10 @@ def report(results: "list[tuple[str, str | None, str, str | None, dict[str, floa
     return 0
 
 
-def main():
-    wanted = sys.argv[1:]
-    problem = preflight()
-    names, why_not = (None, problem) if problem else hosts_to_stage(wanted)
+def main(wanted: List[str], env: Mapping[str, str], runner: Runner, clock: Clock) -> int:
+    staging = Staging(Process(runner, env), clock, env.get("SSH_USER"), env.get("NIX_SIGNING_KEY_FILE", "").strip())
+    problem = staging.preflight()
+    names, why_not = (None, problem) if problem else staging.hosts_to_stage(wanted)
     if names is None:
         print(why_not)
         return 2
@@ -432,10 +434,10 @@ def main():
     # are independent, so the only cost of a spare worker is a thread that never gets a task, and
     # the only cost of tuning it to today's fleet size is that a fourth host silently serialises.
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        results = sorted(pool.map(stage, names))
+        results = sorted(pool.map(staging.stage, names))
 
-    return report(results)
+    return report(results, env.get("SSH_USER", ""))
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:], os.environ, SubprocessRunner(), SystemClock()))
