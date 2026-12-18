@@ -32,7 +32,7 @@ class CommandsTest(unittest.TestCase):
         runner = tool_process.RecordingRunner()
         core.Commands(runner, ENV).git("/r", "status")
         self.assertEqual({"HOME": "/h", "AGENT_PROCS_PS_COMMAND": "fake-ps -x"}, dict(runner.commands[0].env))
-        self.assertEqual(["git", "-C", "/r", "status"], list(runner.commands[0].argv))
+        self.assertEqual("git -C /r status", " ".join(runner.commands[0].argv))
 
     def test_the_process_table_comes_from_the_overriding_command_when_the_environment_names_one(self) -> None:
         runner = Answers({"fake-ps": tool_process.Captured(0, "  7  1  2048  0:01.00  05:00 sbt\n", "")})
