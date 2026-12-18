@@ -457,7 +457,6 @@ mixed	scripts/identity_calibrate.py:Calibration.unified	5
 mixed	scripts/identity_calibrate_extract.py:extract	3
 mixed	scripts/identity_capture.py:Capture.classpath	7
 mixed	scripts/identity_capture.py:Capture.main	3
-mixed	scripts/identity_ci_run.py:CiRun.__init__	4
 mixed	scripts/identity_drift_ci_baseline.py:Poll.progress	3
 mixed	scripts/identity_drift_ci_baseline.py:Poll.until_ended	6
 mixed	scripts/identity_fetch_recording.py:Fetch.corpus	3
@@ -798,6 +797,4 @@ mixed	web/src/main/twirl/views/tasks.scala.html.script1.js:render	15
 fanout	android/app/src/main/java/pl/kinowo/ui/KinowoViewModel.kt	15
 fanout	ios/Kinowo/ContentView.swift	14
 fanout	ios/Kinowo/KinowoApp.swift	15
-fanout	scripts/design-rules/design_check.py	10
-fanout	scripts/identity_ci_run.py	10
 distance	scripts/ci	0.32

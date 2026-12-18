@@ -11,9 +11,6 @@ from identity_tooling.ci import identity_dispatch  # noqa: E402
 from identity_drift_ci_runs import Runs  # noqa: E402
 from seams.tool_clock import Clock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from vcs import tool_dispatch  # noqa: E402
-from vcs import tool_github  # noqa: E402
-import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 
 
@@ -23,8 +20,6 @@ class Wiring:
 
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], timeout: float, baselines: Files,
                  workflow: str, clock: Clock) -> None:
-        gh = tool_github.GitHub(runner, env, baselines, env.get("KINOWO_GH") or "gh")
-        self.reads = Runs(runner, env, gh, timeout, baselines, workflow)
-        self.dispatcher = tool_dispatch.Dispatcher(gh, tool_dispatch.Settings.of(env, timeout), clock)
-        self.git = tool_git.Git(runner, env, os.getcwd())
-        self.ci = identity_dispatch.MeasureCi(runner, env, self.git, self.dispatcher, baselines)
+        wired = identity_dispatch.MeasureWiring(runner, env, baselines, clock, timeout, os.getcwd())
+        self.reads = Runs(runner, env, wired.github, timeout, baselines, workflow)
+        self.dispatcher, self.git, self.ci = wired.dispatcher, wired.git, wired.ci

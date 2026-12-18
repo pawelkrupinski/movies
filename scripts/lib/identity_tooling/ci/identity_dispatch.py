@@ -23,10 +23,12 @@ import sys
 from typing import Mapping, Optional, Sequence
 
 from vcs import tool_dispatch
+from vcs import tool_github
 import tool_git
 import tool_process
 from processes import tool_shell
 from seams.tool_files import Files
+from seams.tool_clock import Clock
 
 
 
@@ -48,6 +50,18 @@ def main_ci_steps(remote: str, commit: str) -> Sequence[Sequence[str]]:
 
 def main_ci_message(prefix: str, remote: str, commit: str) -> str:
     return f"{prefix}: {remote}/main's CI over {commit[:9]}"
+
+
+class MeasureWiring:
+    """The collaborators every tool that dispatches a measure/ run builds the same way, once: gh, the dispatcher over it,
+    git in `root` and the MeasureCi over them."""
+
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], files: Files, clock: Clock, timeout: float,
+                 root: str) -> None:
+        self.github = tool_github.GitHub(runner, env, files, env.get("KINOWO_GH") or "gh")
+        self.dispatcher = tool_dispatch.Dispatcher(self.github, tool_dispatch.Settings.of(env, timeout), clock)
+        self.git = tool_git.Git(runner, env, root)
+        self.ci = MeasureCi(runner, env, self.git, self.dispatcher, files)
 
 
 class MeasureCi:

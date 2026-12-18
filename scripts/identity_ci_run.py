@@ -39,10 +39,8 @@ from processes import machine  # noqa: E402
 from identity_tooling.ci import identity_dispatch  # noqa: E402
 import ci_wait  # noqa: E402
 from cli import tool_cli  # noqa: E402
-from vcs import tool_dispatch  # noqa: E402
-import tool_git  # noqa: E402
+from seams.tool_clock import Clock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
 
@@ -136,13 +134,11 @@ def collect(files: Files, jobs: str, out: str) -> bool:
 
 class CiRun:
     def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, files: Files,
-                 clock: tool_dispatch.Clock) -> None:
+                 clock: Clock) -> None:
         self.o, self.env, self.runner, self.files = o, env, runner, files
         self.gh_timeout = float(env.get("IDENTITY_CI_RUN_GH_TIMEOUT") or 90)
-        self.github = tool_github.GitHub(runner, env, files, env.get("KINOWO_GH") or "gh")
-        self.git = tool_git.Git(runner, env, files.base)
-        dispatcher = tool_dispatch.Dispatcher(self.github, tool_dispatch.Settings.of(env, self.gh_timeout), clock)
-        self.ci = identity_dispatch.MeasureCi(runner, env, self.git, dispatcher, files)
+        wired = identity_dispatch.MeasureWiring(runner, env, files, clock, self.gh_timeout, files.base)
+        self.github, self.git, self.ci = wired.github, wired.git, wired.ci
         self.remote = env.get("IDENTITY_MEASURE_REMOTE") or "origin"
         self.branch = ""
 
