@@ -3,7 +3,8 @@ package services.identity
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
-import services.movies.{InMemoryScrapeGuardLedger, ListingIntakeMetrics, SingleCountryNormalizer}
+import services.movies.{ListingIntakeMetrics, SingleCountryNormalizer}
+import services.scrapes.InMemoryScrapeGuardLedger
 import services.scrapes.{InMemoryScrapeArchiveRepository, ScrapeArchiveReader, VersionedScrapeArchive}
 
 /** What the intake specs share: a pinned clock, the evening every film screens from, and an intake over two archives. */

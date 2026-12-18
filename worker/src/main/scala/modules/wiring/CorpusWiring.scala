@@ -89,7 +89,7 @@ trait CorpusWiring { self: WorkerWiring =>
       sleep                  = sleep)
 
   /** Where the scrape guards keep each venue's state (the listing intake's). */
-  lazy val scrapeGuardLedger: services.movies.ScrapeGuardLedger = new services.scrapes.MongoScrapeGuardLedger(mongoConnection.database)
+  lazy val scrapeGuardLedger: services.scrapes.ScrapeGuardLedger = new services.scrapes.MongoScrapeGuardLedger(mongoConnection.database)
 
   // This deployment's badge vocabulary. One instance, shared by every path that
   // writes a `Showtime.format`, so the cache and the two detail-merge paths

@@ -43,7 +43,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   private def intakeOn(clock: java.time.Clock) = {
     val acc  = new InMemoryScrapeArchiveRepository
     val arch = new InMemoryScrapeArchiveRepository
-    new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.movies.InMemoryScrapeGuardLedger,
+    new services.identity.IdentityListingIntake(acc, arch, new services.identity.ScrapeLanding(acc, arch, new services.scrapes.InMemoryScrapeGuardLedger,
       titleNormalizer, 3, services.movies.ListingIntakeMetrics.noop), titleNormalizer, clock)
   }
 

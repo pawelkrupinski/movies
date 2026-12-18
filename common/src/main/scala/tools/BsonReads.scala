@@ -1,0 +1,21 @@
+package tools
+
+import org.bson.{BsonReader, BsonType}
+
+/** The BSON reads the hand-written decoders share. Stateless. */
+object BsonReads {
+  /** Fail the decode of the `what` row `id`: a required field is missing. */
+  def missingRequired(what: String, id: String): Nothing =
+    throw new org.bson.codecs.configuration.CodecConfigurationException(s"$what ${Option(id).getOrElse("?")}: a required field is missing")
+
+  def optionalString(r: BsonReader): Option[String] =
+    if (r.getCurrentBsonType == BsonType.NULL) { r.readNull(); None } else Some(r.readString())
+
+  def strings(r: BsonReader): List[String] = {
+    val out = List.newBuilder[String]
+    r.readStartArray()
+    while (r.readBsonType() != BsonType.END_OF_DOCUMENT) out += r.readString()
+    r.readEndArray()
+    out.result()
+  }
+}

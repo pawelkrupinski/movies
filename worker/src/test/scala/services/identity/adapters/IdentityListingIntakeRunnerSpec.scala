@@ -5,7 +5,8 @@ import models.{CinemaMovie, Movie, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.{CinemaScraper, CinemaScrapeRunner, ListingLedger}
-import services.movies.{DepthGuardTime, InMemoryScrapeGuardLedger}
+import services.movies.DepthGuardTime
+import services.scrapes.InMemoryScrapeGuardLedger
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.scrapes.InMemoryScrapeArchiveRepository
 

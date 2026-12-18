@@ -7,7 +7,7 @@ import org.mongodb.scala.model.Filters
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.ScrapeGuardState
+import models.ScrapeGuardState
 import services.scrapes.{MongoScrapeArchiveRepository, MongoScrapeGuardLedger, ScrapeArchiveRepository}
 
 import java.time.{Instant, LocalDateTime}

@@ -4,7 +4,8 @@ import models.{CinemaMovie, KinoApollo, Movie, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.ListingIntake.{Offer, Outcome}
-import services.movies.{ScrapeGuardState, ScrapeHealth, SingleCountryNormalizer}
+import services.movies.{ScrapeHealth, SingleCountryNormalizer}
+import models.ScrapeGuardState
 
 import java.time.LocalDateTime
 import services.identity.vocabulary.ListingIntake

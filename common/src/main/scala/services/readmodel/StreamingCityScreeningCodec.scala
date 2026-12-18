@@ -3,7 +3,7 @@ package services.readmodel
 import models.{CardId, CityScreening, CitySlug, ScreeningId, Showtime}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}
-import services.movies.ShowtimeCodec
+import models.ShowtimeCodec
 
 /**
  * A `web_screenings` row read field by field, its showtimes through the movies' hand-written

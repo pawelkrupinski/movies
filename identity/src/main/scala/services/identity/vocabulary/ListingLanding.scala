@@ -3,7 +3,7 @@ package services.identity.vocabulary
 import java.time.LocalDateTime
 
 import models.{Cinema, CinemaMovie}
-import services.movies.ScrapeGuardState
+import models.ScrapeGuardState
 import services.titles.TitleNormalizer
 import tools.Versioned
 

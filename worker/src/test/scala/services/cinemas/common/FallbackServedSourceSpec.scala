@@ -7,7 +7,8 @@ import org.scalatest.matchers.should.Matchers
 import services.UptimeMonitor
 import services.fallback.InMemoryFallbackStore
 import services.identity.IdentityListingIntake
-import services.movies.{DepthGuardTime, InMemoryScrapeGuardLedger, ListingIntakeMetrics}
+import services.movies.{DepthGuardTime, ListingIntakeMetrics}
+import services.scrapes.InMemoryScrapeGuardLedger
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.scrapes.InMemoryScrapeArchiveRepository
 

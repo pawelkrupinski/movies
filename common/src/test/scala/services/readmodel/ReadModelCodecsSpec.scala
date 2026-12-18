@@ -77,7 +77,7 @@ class ReadModelCodecsSpec extends AnyFlatSpec with Matchers {
    *  `ShowtimeDecodeSpec` pins to the macro's reading). */
   private val defaulting = {
     import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromProviders, fromRegistries}
-    val macros = fromRegistries(fromCodecs(services.movies.JavaTimeCodecs.localDateTime, services.movies.ShowtimeCodec),
+    val macros = fromRegistries(fromCodecs(tools.JavaTimeCodecs.localDateTime, models.ShowtimeCodec),
       fromProviders(tools.PersistedCodecs.omittingNone[ReadModelCodecs.OmittingNone]*),
       org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY)
     DefaultingCodec(macros.get(classOf[CityScreening]), CityScreening(ScreeningId(""), CardId(""), CitySlug(""), "", None, Seq.empty))

@@ -1,4 +1,4 @@
-package services.movies
+package tools
 
 import java.time.{Instant, LocalDateTime, ZoneOffset}
 
@@ -11,7 +11,7 @@ import org.bson.{BsonReader, BsonWriter}
  * (`MovieCodecs`) and the read-model collections (`ReadModelCodecs`) — so the
  * wire shape is identical across them and defined once.
  */
-private[services] object JavaTimeCodecs {
+object JavaTimeCodecs {
 
   /** `LocalDateTime` ↔ BSON UTC datetime. LocalDateTime carries no zone, so we
    *  pin UTC on the way out and back — matching the long-standing `movies`

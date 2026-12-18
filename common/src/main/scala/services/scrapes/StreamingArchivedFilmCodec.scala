@@ -3,7 +3,8 @@ package services.scrapes
 import models.Movie
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}
-import services.movies.{BsonReads, ShowtimeCodec}
+import tools.BsonReads
+import models.ShowtimeCodec
 
 /**
  * One film of an archived listing, written and read field by field — so its booking URLs can be

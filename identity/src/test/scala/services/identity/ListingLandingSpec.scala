@@ -8,7 +8,8 @@ import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.ListingIntake.{Offer, Outcome}
 import services.identity.vocabulary.ListingLanding
 import services.identity.vocabulary.ListingLanding.{GuardWrite, ListingWrite, Read}
-import services.movies.{ScrapeGuardState, ScrapeHealth, SingleCountryNormalizer}
+import services.movies.{ScrapeHealth, SingleCountryNormalizer}
+import models.ScrapeGuardState
 import tools.Versioned
 
 /** A landing's decision as values: each write carries the version its decision read, a ledger that could not be read is

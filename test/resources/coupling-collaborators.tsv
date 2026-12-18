@@ -830,11 +830,13 @@ models.RosterTables	data
 models.Rybnik	data
 models.Rzeszow	data
 models.ScrapeAttempt	data
+models.ScrapeGuardState	data
 models.ScrapeOutcome	data
 models.ScreeningId$package	data
 models.SeasonWindow	data
 models.SeparateRuns	data
 models.Showtime	collaborator
+models.ShowtimeCodec	collaborator
 models.ShowtimeJson	data
 models.ShowtimePool	collaborator
 models.ShowtimeReading	data
@@ -2255,7 +2257,6 @@ services.metrics.worker.WorkerSourceFilmsMetrics	collaborator
 services.movies.BackwardCompatibleSourceDataCodec	collaborator
 services.movies.BootCorpusReader	collaborator
 services.movies.BootReadEnd	data
-services.movies.BsonReads	data
 services.movies.CacheSyncMetrics	collaborator
 services.movies.CacheWrites	data
 services.movies.CaffeineMovieCache	collaborator
@@ -2279,13 +2280,11 @@ services.movies.FieldUpdate	data
 services.movies.FilmApplication	data
 services.movies.FilmRowsRead	data
 services.movies.FilmWriteFence	collaborator
-services.movies.InMemoryScrapeGuardLedger	collaborator
 services.movies.InMemoryScreeningsRepository	collaborator
 services.movies.InMemorySlotKeyedRows	collaborator
 services.movies.InMemorySlotRows	collaborator
 services.movies.InMemorySlotsRepository	collaborator
 services.movies.InPlaceMovieUpdate	collaborator
-services.movies.JavaTimeCodecs	collaborator
 services.movies.KeyAddressedMovieWrites	collaborator
 services.movies.KeyedWriteTarget	data
 services.movies.ListedShowtimes	data
@@ -2328,8 +2327,6 @@ services.movies.ResumeTokenSave	data
 services.movies.ResumeTokenStore	collaborator
 services.movies.RetiredVenueRows	collaborator
 services.movies.RetriggerKind	collaborator
-services.movies.ScrapeGuardLedger	collaborator
-services.movies.ScrapeGuardState	data
 services.movies.ScrapeHealth	collaborator
 services.movies.ScrapeListing	collaborator
 services.movies.ScrapeSink	collaborator
@@ -2338,7 +2335,6 @@ services.movies.ScreeningsMetrics	collaborator
 services.movies.ScreeningsRepository	collaborator
 services.movies.ScreeningsSplit	collaborator
 services.movies.ScreeningsWrites	data
-services.movies.ShowtimeCodec	collaborator
 services.movies.SideChangeCursor	collaborator
 services.movies.SideCollectionChangeMetrics	collaborator
 services.movies.SideCollectionWatch	collaborator
@@ -2532,6 +2528,7 @@ services.scrapes.BestEffortVenueStore	collaborator
 services.scrapes.ContentStampDto	data
 services.scrapes.ForwardingScrapeArchive	collaborator
 services.scrapes.InMemoryScrapeArchiveRepository	collaborator
+services.scrapes.InMemoryScrapeGuardLedger	collaborator
 services.scrapes.ListingCover	data
 services.scrapes.MongoScrapeArchiveRepository	collaborator
 services.scrapes.MongoScrapeGuardLedger	collaborator
@@ -2541,6 +2538,7 @@ services.scrapes.OwnSiteWire	collaborator
 services.scrapes.ScrapeArchiveCodecs	collaborator
 services.scrapes.ScrapeArchiveReader	collaborator
 services.scrapes.ScrapeArchiveRepository	collaborator
+services.scrapes.ScrapeGuardLedger	collaborator
 services.scrapes.StoredScrapeDto	data
 services.scrapes.StreamingArchivedFilmCodec	collaborator
 services.scrapes.VenueClosure	collaborator
@@ -2908,6 +2906,7 @@ tools.AsciiUrl	data
 tools.BoundedCache	data
 tools.BoundedParallel	collaborator
 tools.BsonField	data
+tools.BsonReads	data
 tools.BsonRoundTrip	collaborator
 tools.CacheOccupancy	data
 tools.CachingDetailFetch	collaborator
@@ -2986,6 +2985,7 @@ tools.IncompleteScanException	data
 tools.IndexSettlement	collaborator
 tools.InstancePool	collaborator
 tools.IssuerCertificateFetching	collaborator
+tools.JavaTimeCodecs	collaborator
 tools.JsonBodies	collaborator
 tools.JsonLdBlocks	data
 tools.JsonLdNodes	data

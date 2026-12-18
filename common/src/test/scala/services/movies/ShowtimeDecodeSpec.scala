@@ -2,14 +2,14 @@ package services.movies
 
 import models.FilmId
 
-import models.{Showtime, SourceData}
+import models.{Showtime, ShowtimeCodec, SourceData}
 import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromProviders, fromRegistries}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonDocument, BsonDocumentReader, BsonDocumentWriter}
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.PersistedCodecs
+import tools.{JavaTimeCodecs, PersistedCodecs}
 
 import java.time.{Instant, LocalDateTime}
 import scala.util.Try

@@ -5,7 +5,7 @@ import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromProviders,
 import org.bson.codecs.configuration.CodecRegistry
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
 import tools.PersistedCodecs
-import services.movies.JavaTimeCodecs
+import tools.JavaTimeCodecs
 
 /**
  * BSON codec wiring for the read-model collections (`web_movies`,
@@ -25,7 +25,7 @@ object ReadModelCodecs extends PersistedCodecs {
   /** The macro-derived registry — the shape `web_movies` is written with (a `web_screenings` row is
    *  written by [[StreamingCityScreeningCodec]], in the same shape). */
   private val macroRegistry: CodecRegistry = fromRegistries(
-    fromCodecs(JavaTimeCodecs.localDateTime, services.movies.ShowtimeCodec),
+    fromCodecs(JavaTimeCodecs.localDateTime, models.ShowtimeCodec),
     fromProviders(PersistedCodecs.omittingNone[OmittingNone]*),
     DEFAULT_CODEC_REGISTRY
   )

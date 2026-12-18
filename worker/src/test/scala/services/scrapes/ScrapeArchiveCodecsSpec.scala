@@ -8,7 +8,8 @@ import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.PersistedCodecs
-import services.movies.{JavaTimeCodecs, ShowtimeCodec}
+import tools.JavaTimeCodecs
+import models.ShowtimeCodec
 
 import scala.util.Try
 import tools.ThePoint.thePoint

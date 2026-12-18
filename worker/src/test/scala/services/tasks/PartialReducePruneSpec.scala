@@ -5,7 +5,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.CinemaScrapeRunner
 import services.identity.IdentityListingIntake
-import services.movies.{InMemoryScrapeGuardLedger, ListingIntakeMetrics}
+import services.movies.ListingIntakeMetrics
+import services.scrapes.InMemoryScrapeGuardLedger
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.{Clock, Instant, ZoneOffset}

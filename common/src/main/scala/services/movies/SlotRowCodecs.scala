@@ -2,9 +2,10 @@ package services.movies
 
 import java.time.Instant
 
-import models.{FilmId, Showtime, SourceData}
+import models.{FilmId, Showtime, ShowtimeCodec, SourceData}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}
+import tools.BsonReads
 
 /** The fields every slot-keyed side row carries — its composite `_id`, `filmId`, `slotKey`, `updatedAt` and
  *  `listingKey` — read field by field as the macro codec reads them (an absent or null `listingKey` is `None`); each

@@ -5,7 +5,8 @@ import models.{CacheKey, StringPool, TmdbId}
 import services.identityprojection.{IdentityProjection, IdentityProjectionMetrics}
 
 import models.{Cinema, CinemaMovie, CinemaShowing, Country, MovieRecord, ScrapeAttempt}
-import services.movies.{CaffeineMovieCache, CinemaSlotBuilder, InMemoryScrapeGuardLedger, ScreeningTokens, SingleCountryNormalizer, VenuePageFacts}
+import services.movies.{CaffeineMovieCache, CinemaSlotBuilder, ScreeningTokens, SingleCountryNormalizer, VenuePageFacts}
+import services.scrapes.InMemoryScrapeGuardLedger
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.{Clock, LocalDateTime}

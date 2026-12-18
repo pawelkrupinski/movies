@@ -3,7 +3,7 @@ package scripts
 
 import models.{Cinema, Country, ScrapeAttempt}
 import services.identity.IdentityListingIntake
-import services.movies.InMemoryScrapeGuardLedger
+import services.scrapes.InMemoryScrapeGuardLedger
 import services.titles.TitleNormalizer
 import services.scrapes.MongoScrapeArchiveRepository
 import services.MongoConnection

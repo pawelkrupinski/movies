@@ -8,7 +8,9 @@ import scala.util.Try
 import models.{ArchivedScrape, Cinema, CinemaMovie, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{InMemoryScrapeGuardLedger, ListingIntakeMetrics, ScrapeGuardLedger, ScrapeGuardState}
+import services.movies.ListingIntakeMetrics
+import services.scrapes.{InMemoryScrapeGuardLedger, ScrapeGuardLedger}
+import models.ScrapeGuardState
 import services.scrapes.InMemoryScrapeArchiveRepository
 import tools.{SpecTimeouts, Versioned, VersionedWrite}
 

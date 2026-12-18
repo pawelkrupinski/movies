@@ -3,7 +3,8 @@ package services.identity.vocabulary
 import java.time.LocalDateTime
 
 import models.{Cinema, CinemaMovie, ListingKey}
-import services.movies.{ScrapeGuardState, ScrapeHealth, ListingIntakeMetrics, ScrapeListing}
+import services.movies.{ScrapeHealth, ListingIntakeMetrics, ScrapeListing}
+import models.ScrapeGuardState
 import services.titles.TitleNormalizer
 
 /**

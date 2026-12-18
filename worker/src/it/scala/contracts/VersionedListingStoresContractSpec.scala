@@ -10,7 +10,8 @@ import org.mongodb.scala.model.{Filters, Updates}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{InMemoryScrapeGuardLedger, ScrapeGuardLedger, ScrapeGuardState}
+import services.scrapes.{InMemoryScrapeGuardLedger, ScrapeGuardLedger}
+import models.ScrapeGuardState
 import services.scrapes.{InMemoryScrapeArchiveRepository, MongoScrapeArchiveRepository, MongoScrapeGuardLedger, ScrapeArchiveRepository, VersionedScrapeArchive}
 import tools.{IsolatedMongoDatabase, SpecTimeouts, Versioned, VersionedWrite}
 

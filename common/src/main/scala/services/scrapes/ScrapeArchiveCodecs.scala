@@ -7,7 +7,8 @@ import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromProviders,
 import org.bson.codecs.configuration.CodecRegistry
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
 import tools.PersistedCodecs
-import services.movies.{JavaTimeCodecs, ShowtimeCodec}
+import tools.JavaTimeCodecs
+import models.ShowtimeCodec
 
 /** Storage mirror of one `CinemaMovie`. Identical to the domain type minus
  *  `cinema` — every film in a row belongs to the row's cinema, so repeating it

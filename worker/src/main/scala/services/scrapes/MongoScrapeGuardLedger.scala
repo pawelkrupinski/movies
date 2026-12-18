@@ -9,7 +9,8 @@ import org.mongodb.scala.bson.BsonDocument
 import org.mongodb.scala.model.{Filters, Projections, Updates}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase}
 import tools.MongoGuard
-import services.movies.{ScrapeGuardLedger, ScrapeGuardState}
+import services.scrapes.ScrapeGuardLedger
+import models.ScrapeGuardState
 import tools.{Versioned, VersionedWrite}
 
 /**

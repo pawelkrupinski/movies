@@ -6,7 +6,8 @@ import scala.util.{Failure, Success, Try}
 
 import models.{Cinema, CinemaMovie, SuccessfulScrape}
 import services.identity.vocabulary.{ListingIntake, ListingLanding}
-import services.movies.{ListingIntakeMetrics, ScrapeGuardLedger}
+import services.movies.ListingIntakeMetrics
+import services.scrapes.ScrapeGuardLedger
 import services.scrapes.{ScrapeArchiveReader, VersionedScrapeArchive}
 import services.titles.TitleNormalizer
 import tools.{GuardedWrite, Versioned, VersionedWrite}
