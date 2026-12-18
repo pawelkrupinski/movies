@@ -44,7 +44,7 @@ import sys
 import time
 from dataclasses import dataclass
 from types import FrameType
-from typing import Callable, Dict, List, NoReturn, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Mapping, NoReturn, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))  # run as a script: scripts/lib is not there
 from cli import tool_cli  # noqa: E402
@@ -108,7 +108,7 @@ def _interrupted(_signum: int, _frame: Optional[FrameType]) -> NoReturn:
 
 
 def main(tool: str, argv: List[str], usage: str, defaults: Dict[str, str],
-         measure: Callable[["TouchedTree", CommandLine], int], env: Dict[str, str],
+         measure: Callable[["TouchedTree", CommandLine], int], env: Mapping[str, str],
          check: Callable[[CommandLine], object] = lambda line: line) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, _interrupted)
@@ -337,7 +337,7 @@ def run_sbt(runner: Runner, env: Dict[str, str], directory: str, log: str, comma
     return runner.run(Command([sbt_of(env), *commands], sbt_env(env), log=log, cwd=directory, timeout=SBT_BOUND))
 
 
-def exec_sbt(directory: str, log: str, commands: Sequence[str], inherited: Dict[str, str]) -> NoReturn:
+def exec_sbt(directory: str, log: str, commands: Sequence[str], inherited: Mapping[str, str]) -> NoReturn:
     """run_sbt's command in place of this process (inside a governor ticket: `touched_tree.py sbt ...`)."""
     sink = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
     os.dup2(sink, 1)
