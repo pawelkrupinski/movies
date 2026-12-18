@@ -11,7 +11,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
  * one venue, or two sources the priority list does not rank — must be read in an order of their own, not the order the
  * slot map happens to iterate in: an immutable map of up to four entries iterates in insertion order, so the same
  * slots assembled differently gave the same film another year, and with it another stored key. The identity
- * projection, re-assembling a film's slots (`ProjectionDraft.complete` appends the rebuilt ones), flipped a film from
+ * projection, re-assembling a film's slots (`FullVenueSlots.complete` appends the rebuilt ones), flipped a film from
  * `belle|2013` to `belle|1979` over an unchanged corpus.
  */
 class MovieRecordSlotOrderSpec extends AnyFlatSpec with Matchers {

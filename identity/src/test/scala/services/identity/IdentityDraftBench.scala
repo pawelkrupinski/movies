@@ -166,8 +166,8 @@ object IdentityDraftBench {
       val ((plan, changed), restS, restMB) = timed {
         val plan = FilmKeys.finish(draft, normalizer, stored.contains)
         // As ProjectionWrite: only the films that differ from the stored (lean) records are completed.
-        val changed = draft.complete(plan.films.filter(f => stored.get(f.id).forall(s =>
-          s.key(normalizer) != f.key || !models.ShowtimesDigest.leanEqual(f.record, s.record))), id => stored.get(id).map(_.record), index, slotSource)
+        val changed = FullVenueSlots.complete(plan.films.filter(f => stored.get(f.id).forall(s =>
+          s.key(normalizer) != f.key || !models.ShowtimesDigest.leanEqual(f.record, s.record))), draft, id => stored.get(id).map(_.record), index, slotSource)
         (plan, changed)
       }
       val size = if (scope.whole) "whole" else s"${scope.films.size} films/${scope.listings.size} listings"

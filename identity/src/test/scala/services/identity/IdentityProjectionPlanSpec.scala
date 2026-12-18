@@ -71,7 +71,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
                    counters: FilmIdCounters = FilmIdCounters.empty, pages: VenuePageFacts = VenuePageFacts.none): ProjectionPlan = {
     val d = draftWhole(listings, r, stored, counters, normalizer, slots, tokens, rowsOf(listings), pages = pages)
     val p = FilmKeys.finish(d, normalizer, id => stored.exists(_.id == id))
-    p.copy(films = d.complete(p.films, id => stored.find(_.id == id).map(_.record),
+    p.copy(films = FullVenueSlots.complete(p.films, d, id => stored.find(_.id == id).map(_.record),
       ProjectionIndexing.index(listings, r, stored, counters, normalizer), new VenueSlots.FromArchive(normalizer, slots, tokens, rowsOf(listings), pages)))
   }
 

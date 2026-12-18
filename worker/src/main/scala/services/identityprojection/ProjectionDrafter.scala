@@ -40,11 +40,11 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlo
     (slotCounts, misses)
   }
 
-  /** `films` of the draft `detailed` completed, their venue slots built in full ([[ProjectionDraft.complete]]) at the
+  /** `films` of the draft `detailed` completed, their venue slots built in full ([[FullVenueSlots.complete]]) at the
    *  projection's instant `at`'s latest title year: what the write stage writes. */
   def complete(detailed: ProjectionDraft, films: Seq[ProjectedFilm], stored: models.FilmId => Option[MovieRecord],
                index: ProjectionIndex, at: java.time.Instant): Seq[ProjectedFilm] =
-    detailed.complete(films, stored, index, slotSources.at(LatestTitleYear.at(at)))
+    FullVenueSlots.complete(films, detailed, stored, index, slotSources.at(LatestTitleYear.at(at)))
 
   /** The drafts of `start`, detailed and titled, and what the venue slot memo reused and built for them (its
    *  fingerprints recorded on a periodic `mode`). A scope is closed again over every stored film outside it under

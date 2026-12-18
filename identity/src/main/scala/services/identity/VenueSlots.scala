@@ -21,7 +21,7 @@ import services.titles.YearWindow
  *
  * Kept LEAN ([[ShowtimesDigest.stripSlot]]: the showtimes' digest and starts, not the showtimes), as
  * the cache keeps them, so the memo holds a fraction of the corpus; a film that turns out to differ
- * from what is stored is built in full before it is written ([[ProjectionDraft.complete]]).
+ * from what is stored is built in full before it is written ([[FullVenueSlots.complete]]).
  * Only what the last tick used is kept.
  *
  * Across a restart the memo is gone, but what it held is in the store: each kept slot set is also a

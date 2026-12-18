@@ -1817,6 +1817,7 @@ services.identity.FilmRecordDrafts	collaborator
 services.identity.FilmShape	data
 services.identity.FilmShapes	collaborator
 services.identity.ForwardingIdentityLookups	collaborator
+services.identity.FullVenueSlots	collaborator
 services.identity.IdAssigner	collaborator
 services.identity.IdSeeding	collaborator
 services.identity.IdentityAnswerBson	collaborator

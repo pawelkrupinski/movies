@@ -1,7 +1,7 @@
 package services.identity
 
-import models.{Cinema, CinemaMovie, CinemaShowing, ListingKey, MovieRecord, Source, SourceData, TmdbId}
-import models.{FilmId, LeanRecords}
+import models.{Cinema, CinemaMovie, ListingKey, MovieRecord, Source, SourceData, TmdbId}
+import models.FilmId
 import services.identity.measures.Listing
 import services.identity.vocabulary.ContentHash
 import services.titles.TitleNormalizer
@@ -58,48 +58,14 @@ final case class ProjectedFilm(id: FilmId, counter: Long, title: String, year: O
 
 /** Everything one projection decides before anything is fetched: the drafts, the ids retired (and
  *  among them the `vanished` ones — stored films no published listing is on any more), the FilmId
- *  map extended over the previous films, and the regroupings. */
+ *  map extended over the previous films, the regroupings, and each film's listings at each of its venues by its counter
+ *  (`venues`), which its full venue slots are built from at write time ([[FullVenueSlots.complete]]). A plain record:
+ *  the slots are built beside the lean ones, in [[LeanVenueSlots]]' file. */
 final case class ProjectionDraft(drafts: Seq[FilmDraft], retired: Seq[FilmId], vanished: Seq[FilmId], counters: FilmIdCounters,
                                  additions: Seq[FilmIdCounter], regroupings: Regroupings,
                                  venues: Map[Long, Map[Cinema, Seq[ListingKey]]] = Map.empty) {
   /** This draft over `films` in place of its drafts: the same retirements, map and venues. */
   def withDrafts(films: Seq[FilmDraft]): ProjectionDraft = copy(drafts = films)
-
-  /** `films` as they are written over the films stored before (`stored`). Every drafted slot is LEAN (no showtimes,
-   *  only their digest and starts — enough to compare and guard by); a venue whose lean slot differs from the stored
-   *  one is built in full from its rows, read a batch of venues at a time. One that matches a stored slot kept
-   *  stripped is written lean — the write re-stitches a stripped slot from the stored screenings, which are its
-   *  own — so a film at hundreds of venues that changed at one rebuilds that one. Built over the `index` the draft was
-   *  drafted over, from the draft's `venues` (each film's listing keys per venue) alone: this is the draft's one
-   *  behaviour, and the other fields are read by the callers that plan from them. */
-  def complete(films: Seq[ProjectedFilm], stored: FilmId => Option[MovieRecord], index: ProjectionIndex,
-               slotSource: VenueSlotSource): Seq[ProjectedFilm] = {
-    val wanted = films.map { film =>
-      // Of a film whose untouched slots are the ones written last ([[ProjectedFilm.touched]]), only the touched can differ.
-      val slots = film.touched.fold(film.record.data.iterator)(_.iterator.flatMap(s => film.record.data.get(s).map(s -> _)))
-      film -> slots.collect {
-        case (showing: CinemaShowing, slot) if slot.isStripped && !stored(film.id).flatMap(_.data.get(showing))
-          .exists(held => held.isStripped && LeanRecords.slotsEqual(slot, held)) => showing.cinema
-      }.toSet
-    }
-    val built = scala.collection.mutable.HashMap.empty[(Long, Cinema), Seq[(Source, SourceData)]]
-    // Each venue's films that differ there, so a batch of venues visits only those, each venue's rows grouped once. Never
-    // a set of the films: a film hashes its whole record, a wide release's thousands of slots.
-    val filmsAt = wanted.flatMap { case (film, differing) => differing.iterator.map(_ -> film) }.groupMap(_._1)(_._2)
-    filmsAt.keys.toSeq.sortBy(_.displayName).grouped(VenueSlotSource.RowBatch).foreach { batch =>
-      val rows = slotSource.rowsOf(batch.toSet)
-      batch.foreach { cinema =>
-        val venue = rows.getOrElse(cinema, VenueSlots.VenueRows.empty)
-        filmsAt(cinema).foreach { film =>
-          built((film.counter, cinema)) = slotSource.build(index, cinema, venues.getOrElse(film.counter, Map.empty).getOrElse(cinema, Nil), venue)
-        }
-      }
-    }
-    wanted.map { case (film, differing) =>
-      if (differing.isEmpty) film
-      else film.copy(record = film.record.copy(data = film.record.data ++ differing.toSeq.flatMap(cinema => built((film.counter, cinema)))))
-    }
-  }
 }
 
 /** A projection ready to write: the films (every key unique, every TMDB id on one film), the ids to

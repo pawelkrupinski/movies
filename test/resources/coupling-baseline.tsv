@@ -118,7 +118,6 @@ ce	tools.concurrent	0
 fanout	services.identity.agreement.AgreementPipeline	19
 fanout	services.identitymodel.IdentityModelService	12
 fanout	services.identityprojection.IdentityProjection	18
-fanout	services.identityprojection.ProjectionDrafter	11
 fanout	services.movies.CaffeineMovieCache	15
 fanout	services.movies.MongoScreeningsRepository	12
 fanout	services.movies.MovieChangeStream	14

@@ -10,7 +10,7 @@ import tools.SpecClock.given
 import java.time.LocalDateTime
 import services.identity.measures.Resolution
 
-class ProjectionDraftCompleteSpec extends AnyFlatSpec with Matchers {
+class FullVenueSlotsSpec extends AnyFlatSpec with Matchers {
 
   /** A cast that counts how often it is read: a film's record hashed reads every slot's cast (`SourceData.hashCode`). */
   private final class CountingCast(names: String*) extends scala.collection.immutable.AbstractSeq[String] {
@@ -39,7 +39,7 @@ class ProjectionDraftCompleteSpec extends AnyFlatSpec with Matchers {
       private[identity] def pagesDigest(cinema: Cinema, keys: Seq[models.ListingKey]) = 0
     }
 
-    val Seq(completed) = draft.complete(Seq(film), _ => None, ProjectionIndexing.index(Nil, Resolution.ofModel(Nil, 0, Map.empty), Nil, FilmIdCounters.empty,
+    val Seq(completed) = FullVenueSlots.complete(Seq(film), draft, _ => None, ProjectionIndexing.index(Nil, Resolution.ofModel(Nil, 0, Map.empty), Nil, FilmIdCounters.empty,
       SingleCountryNormalizer.titleNormalizer), slotSource)
 
     cinemas.map(c => completed.record.data(at(c))) shouldBe cinemas.map(_ => slot(20))
