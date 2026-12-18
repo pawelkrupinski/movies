@@ -146,7 +146,7 @@ object TitleTrace {
       shapeSection(raw, listing, candidates) ++ searchesSection(listing, candidates) ++ findingsSection(country, raw, clean, query)
   }
 
-  private def headerLines(raw: String, country: Country, cinema: Cinema, normalizer: TitleNormalizer, ruleKey: TitleRuleKey): Seq[String] = {
+  private def headerLines(raw: String, country: Country, cinema: Cinema, normalizer: TitleNormalizer, ruleKey: OlderRefTypes.RuleKeys.RefTitleRuleKey): Seq[String] = {
     val ownRules = normalizer.rules.effectiveRules.count(r => r.cinemaId.contains(ruleKey))
     val venueLabel =
       if (cinema.displayName == AnyVenue) "no venue (no venue rules)"
@@ -156,7 +156,7 @@ object TitleTrace {
   }
 
   /** 1. ingest: what the slot carries (ScrapeListing.cleanTitle = TitleNormalizer.listingTitle); also the slot's title. */
-  private def ingestSection(raw: String, country: Country, cinema: Cinema, normalizer: TitleNormalizer, ruleKey: TitleRuleKey): (Seq[String], String) = {
+  private def ingestSection(raw: String, country: Country, cinema: Cinema, normalizer: TitleNormalizer, ruleKey: OlderRefTypes.RuleKeys.RefTitleRuleKey): (Seq[String], String) = {
     val out = Vector.newBuilder[String]
     out += "1. ingest — the slot's title (ScrapeListing.cleanTitle)"
     val tidied = TitleText.tidy(raw)

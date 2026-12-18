@@ -65,6 +65,20 @@ object OlderRefTypes {
     type RefStringMemberDecorator = StringMemberDecorator
   }
 
+  // A venue's title-rule key: `services.titles.rules.TitleRuleKey` since it became an opaque type, or, in a ref from
+  // before that, the raw `String` its object's `of` returned: `RawRuleKeys` is imported outside the rules package, whose
+  // own type shadows it where the ref has one (an object alone, as the older refs have, binds no type).
+  private object RawRuleKeys {
+    type TitleRuleKey = String
+  }
+  import RawRuleKeys.*
+  object RuleKeys {
+    import services.titles.rules.*
+
+    /** A venue's title-rule key, as the ref types it. */
+    type RefTitleRuleKey = TitleRuleKey
+  }
+
   /** A take's judgement as the slice tools print it, from what the ref's `UnmatchedClusters.verdict` returns: a
    *  `TakeJudgements.Verdict` since 2026-12-07 (16810dfe43), an `Option[Boolean]` before (`Some(true)` right). The
    *  ref's type cannot be named in both, so the value is read by shape. */
