@@ -140,11 +140,12 @@ class DeployReportsTheFix(unittest.TestCase):
         spec = importlib.util.spec_from_loader("deploy_for_nix_path_test", loader)
         deploy = importlib.util.module_from_spec(spec)
         loader.exec_module(deploy)
+        from seams.tool_clock import ManualClock  # deploy put scripts/lib on the path
+        from tool_process import RecordingRunner
         err = io.StringIO()
-        with mock.patch.object(deploy.nix_path, "CANDIDATES", ("/nonexistent/nix",)), \
-                mock.patch.dict(os.environ, {"PATH": tempfile.mkdtemp()}), \
-                mock.patch.object(deploy.os, "chdir"), contextlib.redirect_stderr(err):
-            rc = deploy.main(["--list"])
+        reads = FakeReads(environ={"PATH": ""})  # no nix on PATH, none at the install locations
+        with mock.patch.object(deploy.nix_path, "CANDIDATES", ("/nonexistent/nix",)), contextlib.redirect_stderr(err):
+            rc = deploy.main(["--list"], reads.env, RecordingRunner(), ManualClock(), reads)
         self.assertEqual(rc, 2, err.getvalue())
         self.assertIn("COULD NOT MEASURE: nix not found", err.getvalue())
         self.assertIn("export PATH=/nix/var/nix/profiles/default/bin:$PATH", err.getvalue())
