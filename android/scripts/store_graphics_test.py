@@ -18,6 +18,9 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
 from harness import cli_harness  # noqa: E402
 from mobile.store_screenshots_fixture import copy_layout, png  # noqa: E402
 from mobile.store_screenshots_common import png_size  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+
+DISK = Files.here()
 
 TOOL = cli_harness.tool_path("android/scripts/store_graphics.py", "android/scripts/store-graphics.sh")
 LISTINGS = "android/app/src/main/play/listings"
@@ -99,7 +102,7 @@ class EveryLocaleTest(StoreGraphicsCase):
         self.assertIn("feature graphics + icon for every locale", done.stdout)
         self.assertEqual(sorted(LOCALES), sorted(f[:-5] for f in os.listdir(self.cards) if f.endswith(".html")))
         for locale in LOCALES:
-            self.assertEqual((1024, 500), png_size(self.out(locale, "feature-graphic", "1.png")), locale)
+            self.assertEqual((1024, 500), png_size(DISK, self.out(locale, "feature-graphic", "1.png")), locale)
             with open(self.out(locale, "icon", "1.png"), "rb") as f:
                 self.assertEqual(self.icon, f.read(), locale)
             self.assertIn(f"  {locale} feature graphic… \033[32m✓\033[0m\n", done.stdout)
@@ -116,7 +119,7 @@ class EveryLocaleTest(StoreGraphicsCase):
         done = self.generate("de-DE", "xx-XX")
         self.assertEqual(1, done.code, done.output)
         self.assertIn("\033[31m✗\033[0m no listing dir for 'xx-XX'\n", done.stderr)
-        self.assertEqual((1024, 500), png_size(self.out("de-DE", "feature-graphic", "1.png")))
+        self.assertEqual((1024, 500), png_size(DISK, self.out("de-DE", "feature-graphic", "1.png")))
 
     def test_only_the_named_locales_are_generated(self) -> None:
         done = self.generate("es-ES")
@@ -199,7 +202,7 @@ class RenderTest(StoreGraphicsCase):
     def test_a_chrome_that_never_exits_is_ended_once_the_card_is_written(self) -> None:
         done = self.generate("en-GB", "de-DE", FAKE_CHROME="hang")
         self.assertEqual(0, done.code, done.output)
-        self.assertEqual((1024, 500), png_size(self.out("de-DE", "feature-graphic", "1.png")))
+        self.assertEqual((1024, 500), png_size(DISK, self.out("de-DE", "feature-graphic", "1.png")))
         self.assertEqual(0, cli_harness.still_running(os.path.join(self.cards, "chrome.pids")))
 
     def test_a_card_of_another_size_is_refused(self) -> None:
@@ -285,7 +288,7 @@ class RepositoryTest(unittest.TestCase):
     def test_the_committed_cards_are_plays_size(self) -> None:
         for locale in ("pl-PL", "en-GB", "de-DE"):
             card = os.path.join(cli_harness.ROOT, LISTINGS, locale, "graphics/feature-graphic/1.png")
-            self.assertEqual((1024, 500), png_size(card), locale)
+            self.assertEqual((1024, 500), png_size(DISK, card), locale)
 
 
 def read(relative: str) -> str:

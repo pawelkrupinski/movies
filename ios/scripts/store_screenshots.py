@@ -354,13 +354,14 @@ def dispatch(driver: Driver, lock: Lock, args: List[str]) -> None:
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:
-    noise = noise_file(env)
-    output = Output(noise)
+    files = Files.here()
+    noise = noise_file(files, env)
+    output = Output(noise, files)
     store = Store(env, output, os.path.join(REPO_ROOT, "ios/store/listings"), Edge(env), shots_per_city=5,
                   countries=countries_of(env))
-    simulators = Simulators(env, output, noise, SimHost(SubprocessRunner(), Files.here(), env, noise))
-    lock = Lock(Files.here(), env, output, "ios")
-    return exit_code(lambda: dispatch(Driver(store, simulators), lock, argv), noise, simulators.shutdown,
+    simulators = Simulators(env, output, noise, SimHost(SubprocessRunner(), files, env, noise))
+    lock = Lock(files, env, output, "ios")
+    return exit_code(files, lambda: dispatch(Driver(store, simulators), lock, argv), noise, simulators.shutdown,
                      lock.release)
 
 

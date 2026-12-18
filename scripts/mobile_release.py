@@ -132,7 +132,7 @@ class Release:
 
 
 def main(argv: Sequence[str], env: Mapping[str, str], files: tool_files.Files) -> int:
-    release = Release(files, tool_git.Git(tool_git.shared_runner(), env, REPO_ROOT), Output(env.get("NOISE", "")))
+    release = Release(files, tool_git.Git(tool_git.shared_runner(), env, REPO_ROOT), Output(env.get("NOISE", ""), files))
     first = argv[0] if argv else ""
     try:
         if first == "--show":

@@ -26,15 +26,13 @@ class DecisionsTest(unittest.TestCase):
         self.assertEqual(1, common.after_highest([]))
 
     def test_the_noise_tail_is_the_last_five_lines_or_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            noise = os.path.join(directory, "noise")
-            self.assertEqual("", common.noise_tail(noise))
-            with open(noise, "w") as f:
-                f.write("".join(f"line {n}\n" for n in range(8)))
-            self.assertEqual("".join(f"line {n}\n" for n in range(3, 8)), common.noise_tail(noise))
-            open(noise, "w").close()
-            self.assertEqual("", common.noise_tail(noise))
-            self.assertEqual("", common.noise_tail(""))
+        files = Files.in_memory()
+        self.assertEqual("", common.noise_tail(files, "/work/noise"))
+        files.write_text("/work/noise", "".join(f"line {n}\n" for n in range(8)))
+        self.assertEqual("".join(f"line {n}\n" for n in range(3, 8)), common.noise_tail(files, "/work/noise"))
+        files.write_text("/work/noise", "")
+        self.assertEqual("", common.noise_tail(files, "/work/noise"))
+        self.assertEqual("", common.noise_tail(files, ""))
 
     def test_only_the_shots_that_exist_are_kept(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -62,7 +60,7 @@ class LockTest(unittest.TestCase):
         self.err = io.StringIO()
 
     def lock(self) -> "common.Lock":
-        output = common.Output("", out=io.StringIO(), err=self.err)
+        output = common.Output("", self.files, out=io.StringIO(), err=self.err)
         return common.Lock(self.files, {"LOCK_ROOT": "/locks"}, output, "android")
 
     def test_the_holder_writes_its_pid_and_release_clears_the_lock(self) -> None:

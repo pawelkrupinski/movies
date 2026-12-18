@@ -14,7 +14,6 @@ import os
 import re
 import signal
 import sys
-import tempfile
 import unicodedata
 from dataclasses import dataclass, field
 from types import FrameType
@@ -79,8 +78,9 @@ class Died(Exception):
 class Output:
     """say / ok / warn / die / step / done_ (scripts/log.sh's), to `out` and `err`; die tails `noise`."""
 
-    def __init__(self, noise: str, out: TextIO = sys.stdout, err: TextIO = sys.stderr) -> None:
+    def __init__(self, noise: str, files: Files, out: TextIO = sys.stdout, err: TextIO = sys.stderr) -> None:
         self.noise = noise
+        self.files = files
         self.out = out
         self.err = err
 
@@ -105,17 +105,16 @@ class Output:
 
     def die(self, text: str) -> Died:
         self._write(self.err, f"\033[31m✗\033[0m {text}\n")
-        tail = noise_tail(self.noise)
+        tail = noise_tail(self.files, self.noise)
         if tail:
             self._write(self.err, tail)
         return Died(text)
 
 
-def noise_tail(path: str) -> str:
+def noise_tail(files: Files, path: str) -> str:
     """The last five lines of the noise file; nothing when there is none, it is empty or unreadable."""
     try:
-        with open(path, errors="replace") as f:
-            return "".join(f.readlines()[-5:])
+        return "".join(files.read_text(path, "replace").splitlines(keepends=True)[-5:])
     except OSError:
         return ""
 
@@ -321,10 +320,9 @@ def usage_of(docstring: Optional[str]) -> None:
     print("\n" + (docstring or "").rstrip("\n") + "\n")
 
 
-def png_size(path: str) -> Optional[Tuple[int, int]]:
+def png_size(files: Files, path: str) -> Optional[Tuple[int, int]]:
     """A PNG's (width, height) out of its IHDR, the first chunk: big-endian at bytes 16 and 20."""
-    with open(path, "rb") as f:
-        head = f.read(24)
+    head = files.read_bytes(path)[:24]
     if len(head) < 24:
         return None
     return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
@@ -424,15 +422,15 @@ def _ended_by(signum: int, _frame: Optional[FrameType]) -> None:
     raise SystemExit(128 + signum)
 
 
-def noise_file(env: Mapping[str, str]) -> str:
+def noise_file(files: Files, env: Mapping[str, str]) -> str:
     """Where the devices' and builds' chatter goes (die() tails it); INT, TERM and HUP end the run through its
     cleanup from here on, as the shell drivers' EXIT trap did."""
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(signum, _ended_by)
-    return tempfile.mkstemp(dir=env.get("TMPDIR"))[1]
+    return files.temporary_file("tmp", "", parent=env.get("TMPDIR"))
 
 
-def exit_code(run: Callable[[], None], noise: str, *cleanups: Callable[[], None]) -> int:
+def exit_code(files: Files, run: Callable[[], None], noise: str, *cleanups: Callable[[], None]) -> int:
     """`run`'s exit status (1 after a die()), every cleanup run and the noise file gone however it ended."""
     try:
         run()
@@ -440,10 +438,10 @@ def exit_code(run: Callable[[], None], noise: str, *cleanups: Callable[[], None]
     except Died:
         return 1
     finally:
-        cleaned(cleanups, noise)
+        cleaned(files, cleanups, noise)
 
 
-def cleaned(cleanups: Sequence[Callable[[], None]], noise: str) -> None:
+def cleaned(files: Files, cleanups: Sequence[Callable[[], None]], noise: str) -> None:
     for cleanup in cleanups:
         cleanup()
-    os.remove(noise)
+    files.remove(noise)

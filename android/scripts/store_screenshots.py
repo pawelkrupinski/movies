@@ -57,10 +57,10 @@ parallel emulator count · CLEAN_FILM="…" for a clean German detail (showtimes
 lags) · BUILD=1 force rebuild+install · AVD=<name> · NO_OPEN=1 skip the Preview."""
 from __future__ import annotations
 
+import io
 import os
 import queue
 import sys
-import tempfile
 import threading
 import traceback
 from typing import List, Mapping, Optional, Sequence
@@ -229,13 +229,13 @@ class Driver:
 class WorkerLogs:
     """One log file a worker, each shown on the console and removed the moment its worker ends."""
 
-    def __init__(self, directory: Optional[str], k: int) -> None:
-        self.paths = [tempfile.mkstemp(dir=directory)[1] for _ in range(k)]
+    def __init__(self, files: Files, directory: Optional[str], k: int) -> None:
+        self.files = files
+        self.paths = [files.temporary_file("tmp", "", parent=directory) for _ in range(k)]
 
     def show(self, w: int, label: str) -> None:
-        with open(self.paths[w]) as log:
-            print(label + log.read(), end="", flush=True)
-        os.remove(self.paths[w])
+        print(label + self.files.read_text(self.paths[w]), end="", flush=True)
+        self.files.remove(self.paths[w])
 
 
 class Pool:
@@ -247,15 +247,18 @@ class Pool:
         self.n = n
         self.offset = offset
         self.ended: "queue.Queue[tuple[int, int]]" = queue.Queue()
-        self.logs = WorkerLogs(driver.rig.env.get("TMPDIR"), k)
+        self.logs = WorkerLogs(driver.rig.files, driver.rig.env.get("TMPDIR"), k)
 
     def work(self, w: int) -> None:
         main = self.driver
         code = 0
-        with open(self.logs.paths[w], "w") as log, tempfile.NamedTemporaryFile(dir=main.rig.env.get("TMPDIR")) as noise:
-            output = Output(noise.name, out=log, err=log)
+        files = main.rig.files
+        log = io.StringIO()
+        noise = files.temporary_file("tmp", "", parent=main.rig.env.get("TMPDIR"))
+        try:
+            output = Output(noise, files, out=log, err=log)
             env = {**main.rig.env, "NO_OPEN": "1"}
-            rig = main.rig.to(output, noise.name)
+            rig = main.rig.to(output, noise)
             rig.env = env
             store = Store(env, output, main.store.listings, main.store.edge, countries=main.store.countries)
             worker = Driver(store, rig, pool_serial(w))
@@ -264,6 +267,9 @@ class Pool:
             except Exception:
                 log.write(traceback.format_exc())
                 code = 1
+        finally:
+            files.write_text(self.logs.paths[w], log.getvalue())
+            files.remove(noise)
         self.ended.put((w, code))
 
     def run(self) -> None:
@@ -299,13 +305,14 @@ def dispatch(driver: Driver, lock: Lock, args: List[str]) -> None:
 def main(argv: List[str], env: Mapping[str, str]) -> int:
     sdk = env.get("ANDROID_SDK_ROOT") or env.get("ANDROID_HOME") or "/opt/homebrew/share/android-commandlinetools"
     env = {**env, "ANDROID_HOME": sdk}
-    noise = noise_file(env)
-    output = Output(noise)
+    files = Files.here()
+    noise = noise_file(files, env)
+    output = Output(noise, files)
     store = Store(env, output, os.path.join(REPO_ROOT, "android/app/src/main/play/listings"), Edge(env),
                   countries=countries_of(env))
-    rig = Rig(env, output, REPO_ROOT, noise, SubprocessRunner(), sdk=sdk, avd=env.get("AVD") or "kinowo_xl")
-    lock = Lock(Files.here(), env, output, "android")
-    return exit_code(lambda: dispatch(Driver(store, rig), lock, argv), noise, rig.stop_emulators, lock.release)
+    rig = Rig(env, output, REPO_ROOT, noise, SubprocessRunner(), files, sdk=sdk, avd=env.get("AVD") or "kinowo_xl")
+    lock = Lock(files, env, output, "android")
+    return exit_code(files, lambda: dispatch(Driver(store, rig), lock, argv), noise, rig.stop_emulators, lock.release)
 
 
 if __name__ == "__main__":

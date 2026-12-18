@@ -207,7 +207,7 @@ class Studio:
 
     def dimensions(self, path: str) -> Optional[Tuple[int, int]]:
         """The PNG's width and height; None when there is no file or no header yet."""
-        return png_size(path) if self.files.is_file(path) else None
+        return png_size(self.files, path) if self.files.is_file(path) else None
 
     def place_icon(self, graphics: str) -> None:
         """The one shared icon copied into the locale's graphics (derived, gitignored)."""
@@ -356,9 +356,10 @@ def render_plan(locales: Sequence[str]) -> Tuple[List[str], str]:
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:
-    output = Output("")
+    files = Files(LocalDisk(), os.sep)
+    output = Output("", files)
     try:
-        run(Generator(env, output, Studio(env, Files(LocalDisk(), os.sep))), output, argv)
+        run(Generator(env, output, Studio(env, files)), output, argv)
     except Died:
         return 1
     return 0

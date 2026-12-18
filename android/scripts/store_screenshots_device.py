@@ -5,14 +5,12 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-import glob
 import os
-import shutil
 import subprocess
-import tempfile
 from dataclasses import dataclass, field
 from typing import Generator, List, Mapping, Optional
 
+from seams.tool_files import Files
 from mobile.store_screenshots_common import Died, Output, naps, png_size, play_safe_width
 from tool_process import Command, Runner
 
@@ -30,6 +28,7 @@ class Rig:
     repo_root: str
     noise: str
     runner: Runner
+    files: Files
     sdk: str = ""
     avd: str = "kinowo_xl"
     booted: List[str] = field(default_factory=lambda: [])
@@ -53,11 +52,10 @@ class Rig:
 
     def note(self, text: str) -> None:
         """`text` appended to the noise file (a command's stderr that is no answer)."""
-        with open(self.noise, "a") as noise:
-            noise.write(text)
+        self.files.append_text(self.noise, text)
 
     def exists(self, path: str) -> bool:
-        return os.path.isfile(path)
+        return self.files.is_file(path)
 
     def stdout_noisy(self, argv: List[str]) -> str:
         """A command's stdout, its stderr to the noise file."""
@@ -75,18 +73,18 @@ class Rig:
     @contextlib.contextmanager
     def stage(self) -> Generator[str, None, None]:
         """A scratch directory for one city's raw screens, removed when the capture ends."""
-        directory = tempfile.mkdtemp(dir=self.env.get("TMPDIR"))
+        parent = self.env.get("TMPDIR")
+        directory = self.files.new_directory(parent, "tmp") if parent else self.files.make_scratch("tmp")
         try:
             yield directory
         finally:
-            shutil.rmtree(directory, ignore_errors=True)
+            self.files.remove_tree(directory)
 
     def size_of(self, path: str) -> int:
-        return os.path.getsize(path)
+        return self.files.size(path)
 
     def remove_if_present(self, path: str) -> None:
-        if os.path.exists(path):
-            os.remove(path)
+        self.files.remove(path)
 
     def avd_exists(self) -> bool:
         listed = self.runner.capture(Command([self.emulator_path, "-list-avds"], self.env)).stdout
@@ -109,9 +107,9 @@ class Rig:
 
     def gradle(self, task: str) -> int:
         android = os.path.join(self.repo_root, "android")
-        if not os.path.isfile(os.path.join(android, "local.properties")):
-            with open(os.path.join(android, "local.properties"), "w") as f:
-                f.write(f"sdk.dir={self.sdk}\n")
+        properties = os.path.join(android, "local.properties")
+        if not self.files.is_file(properties):
+            self.files.write_text(properties, f"sdk.dir={self.sdk}\n")
         return self.run(["./gradlew", task], cwd=android)
 
     def end_qemu(self) -> None:
@@ -119,8 +117,8 @@ class Rig:
 
     def clear_locks(self) -> None:
         """The AVD's stale locks removed (a read-write instance or a crashed one's lock makes the rest refuse)."""
-        for lock in glob.glob(os.path.join(self.env.get("HOME", ""), ".android", "avd", f"{self.avd}.avd", "*.lock")):
-            os.remove(lock)
+        for lock in self.files.matching(self.env.get("HOME", ""), f".android/avd/{self.avd}.avd/*.lock"):
+            self.files.remove(lock)
 
     def stop_emulators(self) -> None:
         """Every emulator this run booted asked to exit; one the developer already had running survives."""
@@ -258,7 +256,7 @@ class Device:
 
     def pad_playsafe(self, source: str, out: str) -> None:
         """`source` padded (black) to a width keeping long:short at 1.98:1, written to `out`."""
-        size = png_size(source)
+        size = png_size(self.rig.files, source)
         height = size[1] if size else 0
         self.rig.run(["sips", "--padToHeightWidth", str(height), str(play_safe_width(height)), "--padColor",
                       "000000", source, "--out", out])

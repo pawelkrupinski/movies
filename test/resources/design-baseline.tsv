@@ -27,9 +27,8 @@ limit	databag	9
 limit	datafanout	15
 effect	.github/scripts/convergence_release.py	1
 effect	android/scripts/store_graphics.py	2
-effect	android/scripts/store_screenshots.py:files	5
 effect	android/scripts/store_screenshots_device.py	1
-effect	android/scripts/store_screenshots_device.py:files	11
+effect	android/scripts/store_screenshots_device.py:files	1
 effect	infra/bin/backtest-alerts	1
 effect	infra/bin/backtest-alerts-local	3
 effect	infra/bin/backtest-alerts-replay	2
@@ -144,7 +143,6 @@ effect	scripts/lib/identity_tooling/ci/identity_kept_jvms.py	1
 effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
 effect	scripts/lib/identity_tooling/identity_what_if_record.py	1
 effect	scripts/lib/mobile/store_screenshots_common.py	1
-effect	scripts/lib/mobile/store_screenshots_common.py:files	4
 effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
 effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	3
