@@ -160,8 +160,9 @@ class Dispatch:
         c, s = self.c, self.c.state
         if not s.convergence_run or verdict > 1:
             return verdict
-        conclusion: Optional[str] = ci_wait.wait_for_run(s.convergence_run,
-                                                              int(max(deadline - c.clock.monotonic(), 0)), c.poll)
+        conclusion: Optional[str] = ci_wait.wait_for_run(
+            s.convergence_run, int(max(deadline - c.clock.monotonic(), 0)), c.poll,
+            ci_wait.gh_runner(c.runner, c.env), c.clock, c.env)
         if conclusion is None:
             self.waiter.timed_out(s.convergence_run)
         s.convergence_done = True

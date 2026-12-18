@@ -20,51 +20,29 @@ as is any cancelled run under --no-follow.
 from __future__ import annotations
 
 import argparse
-import enum
+import datetime
 import json
 import os
 import re
-import subprocess
 import sys
-import time
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, cast
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
+from ci_wait_runners import (Ancestry, GhRun, GitCheck, gh_runner, git_check, max_misses_of, never_asked,  # noqa: E402,F401
+                             resolve_sha, say)
+from tool_process import Runner, SubprocessRunner  # noqa: E402
 
 EXIT_SUCCESS, EXIT_FAILURE, EXIT_NO_VERDICT, EXIT_CANCELLED = 0, 1, 2, 3
 RUN_FIELDS = "databaseId,headSha,headBranch,status,conclusion,workflowName,createdAt,updatedAt"
 LIST_LIMIT = 50
-GhRun = Callable[[List[str]], Tuple[int, str]]  # gh's arguments -> (exit status, stdout)
-GitCheck = Callable[[str, str], "Ancestry"]  # (base, head) -> whether head is base or a descendant of it
 
 
 def wall_label(clock: Clock) -> str:
     """The clock's wall time as a log line's UTC stamp."""
-    return time.strftime("%H:%M:%SZ", time.gmtime(clock.wall()))
-
-
-def gh_runner(gh_timeout: float) -> GhRun:
-    """(argv) -> (exit status, stdout): gh, ended once it outlasts gh_timeout (124, as `bounded` says it)."""
-
-    def run(argv: List[str]) -> Tuple[int, str]:
-        try:
-            done = subprocess.run([machine.environment().get("KINOWO_GH") or "gh"] + argv, capture_output=True, text=True, timeout=gh_timeout,
-                                  stdin=subprocess.DEVNULL)
-        except subprocess.TimeoutExpired:
-            return 124, ""
-        except OSError as e:
-            return 127, str(e)
-        if done.returncode != 0 and done.stderr.strip():
-            say(f"gh {' '.join(argv[:2])}: {done.stderr.strip().splitlines()[-1]}")
-        return done.returncode, done.stdout
-    return run
-
-
-def say(message: str) -> None:
-    print(f"ci-wait: {message}", file=sys.stderr, flush=True)
+    return datetime.datetime.fromtimestamp(int(clock.wall()), datetime.timezone.utc).strftime("%H:%M:%SZ")
 
 
 class Run:
@@ -101,20 +79,13 @@ def whole_run(raw: Any) -> Run | None:
     return Run(raw)
 
 
-class Ancestry(enum.Enum):
-    """Whether one commit is another or a descendant of it."""
-    DESCENDS = "descends"
-    DIVERGES = "diverges"
-    UNKNOWN = "unknown"  # a commit this checkout lacks, GitHub unreachable: asked again, never taken for no
-
-
 class GitHub:
     """The reads, each None when unreadable. `ancestry(a, b)`: is b a or a descendant of it, as an Ancestry."""
 
-    def __init__(self, gh: GhRun, repo: str | None = None, git: Optional[GitCheck] = None) -> None:
+    def __init__(self, gh: GhRun, repo: str | None, git: GitCheck) -> None:
         self.gh = gh
         self.repo = ["--repo", repo] if repo else []
-        self.git = git or default_git
+        self.git = git
         self.known: Dict[Tuple[str, str], Ancestry] = {}
 
     def _json(self, argv: List[str]) -> Any:
@@ -161,14 +132,6 @@ class GitHub:
         if status != 0 or out not in ("ahead", "identical", "behind", "diverged"):
             return Ancestry.UNKNOWN
         return Ancestry.DESCENDS if out in ("ahead", "identical") else Ancestry.DIVERGES
-
-
-def default_git(base: str, head: str) -> Ancestry:
-    try:
-        done = subprocess.run(["git", "merge-base", "--is-ancestor", base, head], capture_output=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return Ancestry.UNKNOWN
-    return {0: Ancestry.DESCENDS, 1: Ancestry.DIVERGES}.get(done.returncode, Ancestry.UNKNOWN)  # 128: a commit this checkout lacks
 
 
 class Target:
@@ -326,8 +289,8 @@ def exit_status(targets: List[Target]) -> int:
 
 def parent_alive():
     """Whether the process that started this one still runs: a wait left behind by a killed caller ends itself."""
-    parent = os.getppid()
-    return lambda: os.getppid() == parent
+    parent = machine.parent_pid()
+    return lambda: machine.parent_pid() == parent
 
 
 def _poll_all(targets: List[Target], github: GitHub, clock: Clock) -> bool:
@@ -392,15 +355,15 @@ def wait(targets: List[Target], github: GitHub, clock: Clock, timeout_s: float, 
     return exit_status(targets)
 
 
-def wait_for_run(run: str, timeout: int, poll: int, gh: Any = None, clock: Any = None) -> str | None:
+def wait_for_run(run: str, timeout: int, poll: int, gh: GhRun, clock: Clock, env: Mapping[str, str]) -> str | None:
     """A dispatched run waited on, bounded and polled as given (never followed past a cancellation): its conclusion
     (success, failure, cancelled...), or None when it gave none within `timeout` seconds or could not be read (said).
     A deadline already past still reads the run once; a null or partial answer from gh is asked again."""
     timeout = max(timeout, 0)
-    github = GitHub(gh or gh_runner(float(machine.environment().get("CI_WAIT_GH_TIMEOUT", "60"))))
+    github = GitHub(gh, None, never_asked)
     lines: list[str] = []
-    status = wait([Target(run_id=int(run), follow=False)], github, clock or SystemClock(), timeout, poll,
-                  int(machine.environment().get("CI_WAIT_MAX_MISSES", "10")), out=lines.append)
+    status = wait([Target(run_id=int(run), follow=False)], github, clock, timeout, poll,
+                  max_misses_of(env), out=lines.append)
     if status in (EXIT_SUCCESS, EXIT_FAILURE, EXIT_CANCELLED):
         fields = lines[0].split("\t")
         return fields[2] if len(fields) > 2 else ""
@@ -416,20 +379,7 @@ def duration(text: str, unit: str) -> float:
     return float(m.group(1)) * {"s": 1, "m": 60, "h": 3600}[m.group(2) or unit]
 
 
-def resolve_sha(ref: str) -> str:
-    if re.fullmatch(r"[0-9a-f]{40}", ref):
-        return ref
-    try:
-        done = subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref + "^{commit}"], capture_output=True,
-                              text=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        done = None
-    if done is None or done.returncode != 0:
-        raise SystemExit(f"ci-wait: --sha {ref}: not a commit this checkout knows (give the full 40-character sha)")
-    return done.stdout.strip()
-
-
-def parse(argv: Sequence[str]) -> argparse.Namespace:
+def parse(argv: Sequence[str], env: Mapping[str, str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="ci-wait", add_help=False)
     p.add_argument("--run", type=int, action="append", default=[])
     p.add_argument("--workflow", action="append", default=[])
@@ -441,7 +391,7 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     p.add_argument("--no-follow", action="store_true")
     p.add_argument("--timeout", type=lambda s: duration(s, "m"), default=60 * 60)
     p.add_argument("--interval", type=lambda s: duration(s, "s"),
-                   default=float(machine.environment().get("CI_WAIT_POLL_SECONDS", "30")))
+                   default=float(env.get("CI_WAIT_POLL_SECONDS", "30")))
     p.add_argument("--repo")
     args = p.parse_args(argv)
     problem = usage_problem(args)
@@ -481,20 +431,25 @@ def targets_of(args: argparse.Namespace, sha: str) -> list[Target]:
     return targets
 
 
-def main(argv: Optional[Sequence[str]] = None, gh: Optional[GhRun] = None, git: Optional[GitCheck] = None, clock: Optional[Clock] = None) -> int:
+def main(argv: Sequence[str], env: Mapping[str, str], runner: Runner, gh: GhRun, git: GitCheck, clock: Clock) -> int:
     try:
-        args = parse(sys.argv[1:] if argv is None else argv)
+        args = parse(argv, env)
     except SystemExit as e:
         return 2 if e.code else 0
-    github = GitHub(gh or gh_runner(float(machine.environment().get("CI_WAIT_GH_TIMEOUT", "60"))), args.repo, git)
+    github = GitHub(gh, args.repo, git)
     try:
-        targets = targets_of(args, resolve_sha(args.sha) if args.sha else "")
+        targets = targets_of(args, resolve_sha(args.sha, runner, env) if args.sha else "")
     except SystemExit as e:  # a --sha that is no commit: no verdict (2), never "a run failed" (1)
         print(e.code, file=sys.stderr)
         return 2
-    return wait(targets, github, clock or SystemClock(), args.timeout, args.interval,
-                int(machine.environment().get("CI_WAIT_MAX_MISSES", "10")), parent_alive())
+    return wait(targets, github, clock, args.timeout, args.interval, max_misses_of(env), parent_alive())
+
+
+def cli(argv: Sequence[str]) -> int:
+    env = machine.environment()
+    runner = SubprocessRunner()
+    return main(argv, env, runner, gh_runner(runner, env), git_check(runner, env), SystemClock())
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(cli(sys.argv[1:]))

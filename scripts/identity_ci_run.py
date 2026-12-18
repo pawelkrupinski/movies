@@ -135,7 +135,7 @@ def collect(files: Files, jobs: str, out: str) -> bool:
 class CiRun:
     def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, files: Files,
                  clock: Clock) -> None:
-        self.o, self.env, self.runner, self.files = o, env, runner, files
+        self.o, self.env, self.runner, self.files, self.clock = o, env, runner, files, clock
         self.gh_timeout = float(env.get("IDENTITY_CI_RUN_GH_TIMEOUT") or 90)
         wired = identity_dispatch.MeasureWiring(runner, env, files, clock, self.gh_timeout, files.base)
         self.github, self.git, self.ci = wired.github, wired.git, wired.ci
@@ -150,8 +150,9 @@ class CiRun:
             print(run)
             return 0
         minutes = int(self.env.get("IDENTITY_CI_RUN_TIMEOUT_MINUTES") or 660)
-        conclusion = ci_wait.wait_for_run(run, minutes * 60,
-                                               int(self.env.get("IDENTITY_CI_RUN_POLL") or 30))
+        conclusion = ci_wait.wait_for_run(
+            run, minutes * 60, int(self.env.get("IDENTITY_CI_RUN_POLL") or 30),
+            ci_wait.gh_runner(self.runner, self.env), self.clock, self.env)
         if conclusion is None:
             raise Die(f"run {run} gave no conclusion in time")
         say(f"run {run}: {conclusion}")

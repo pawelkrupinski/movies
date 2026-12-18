@@ -19,12 +19,13 @@ import datetime
 import json
 import os
 import re
-import subprocess
 import sys
-from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set, Tuple, Union
+from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Set, Tuple, Union
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 IDLE_GAP_SECONDS = 180
 POLL = re.compile(r"\bsleep\s+\d|(?<!-)\buntil\b(?!-)|\bwhile\b|for \w+ in \$\(seq|\bgh run watch\b|\bci-wait\b"
@@ -442,15 +443,12 @@ def session_roots(forced: Optional[str], uid: int) -> List[str]:
     return [forced] if forced else [f"/private/tmp/claude-{uid}", f"/tmp/claude-{uid}"]
 
 
-def default_tasks_dir(files: Files) -> str | None:
+def default_tasks_dir(files: Files, runner: Runner, env: Mapping[str, str]) -> str | None:
     """The newest session's tasks directory of this checkout's Claude Code project (its main checkout's path)."""
-    try:
-        common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                                capture_output=True, text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        common = ""
-    slug = project_slug(common, os.getcwd)
-    roots = session_roots(os.environ.get("AGENT_TIME_ROOT"), os.getuid())
+    asked = runner.capture(Command(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], env))
+    common = asked.stdout.strip() if asked.code == 0 else ""
+    slug = project_slug(common, machine.working_directory)
+    roots = session_roots(env.get("AGENT_TIME_ROOT"), os.getuid())
     found = [d for root in roots for d in files.matching(os.path.join(root, slug), "*/tasks") if files.is_dir(d)]
     return max(found, key=files.mtime) if found else None
 
@@ -478,9 +476,9 @@ def one_agent(agents: List[Agent], args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: List[str], files: Files) -> int:
+def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
     args = parse_args(argv)
-    tasks_dir = args.tasks_dir or default_tasks_dir(files)
+    tasks_dir = args.tasks_dir or default_tasks_dir(files, runner, env)
     if not tasks_dir or not files.is_dir(tasks_dir):
         print(f"agent-time: no tasks directory ({tasks_dir or 'none found for this checkout'})", file=sys.stderr)
         return 2
@@ -495,4 +493,4 @@ def main(argv: List[str], files: Files) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], Files.here()))
+    sys.exit(main(sys.argv[1:], Files.here(), SubprocessRunner(), machine.environment()))

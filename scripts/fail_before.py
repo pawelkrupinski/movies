@@ -274,10 +274,10 @@ def work_directory(files: tool_files.Files, base: str) -> str:
         raise Died(f"cannot create {base}") from e
 
 
-def stop_kept_server(worktree: str, env: Mapping[str, str]) -> None:
+def stop_kept_server(runner: tool_process.Runner, worktree: str, env: Mapping[str, str]) -> None:
     stop = os.path.join(worktree, "scripts", "sbt-warm")
     if os.access(stop, os.X_OK):
-        subprocess.run([stop, "--stop"], cwd=worktree, env=dict(env), capture_output=True)
+        runner.capture(tool_process.Command([stop, "--stop"], env, cwd=worktree))
 
 
 class Proof:
@@ -362,8 +362,8 @@ class Proof:
     def start_ci(self, ci_sbt: str, commit: str, name: str, logs: str) -> "subprocess.Popen[bytes]":
         sys.stdout.flush()
         with self.files.writer(os.path.join(logs, f"{name}.err")) as err:
-            return subprocess.Popen([ci_sbt, "--commit", commit, "--log", os.path.join(logs, f"{name}.log"), "--",
-                                     self.sbt_command], cwd=self.top, env=dict(self.env), stderr=err)
+            return machine.spawn([ci_sbt, "--commit", commit, "--log", os.path.join(logs, f"{name}.log"), "--",
+                                  self.sbt_command], machine.Ran(self.top, dict(self.env), None, err), stdin=None)
 
     def seed(self) -> str:
         at_head = (self.git.out("rev-parse", "HEAD") or "").strip() == self.sha
@@ -430,7 +430,7 @@ class Proof:
         warm = "sbt-warm" in self.command_line
         for worktree in worktrees:
             if warm:
-                stop_kept_server(worktree, self.env)
+                stop_kept_server(self.runner, worktree, self.env)
             self.git.ok("worktree", "remove", "--force", worktree, quiet=True)
         self.git.ok("worktree", "prune", quiet=True)
         self.files.remove_tree(work)

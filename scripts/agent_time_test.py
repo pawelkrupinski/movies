@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import agent_time  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 T0 = 1_791_000_000  # an epoch second; every event below is T0 + its offset
 
@@ -135,15 +136,15 @@ class AgentTimeTest(unittest.TestCase):
     def test_one_agents_slowest_steps_in_order(self):
         out = io.StringIO()
         with redirect_stdout(out):
-            self.assertEqual(agent_time.main([self.tasks, "--agent", "aone", "--top", "3"], Files.here()), 0)
+            self.assertEqual(agent_time.main([self.tasks, "--agent", "aone", "--top", "3"], Files.here(), RecordingRunner(), {}), 0)
         steps = out.getvalue().splitlines()[2:]
         self.assertEqual([s.split()[3] if "poll" not in s else "poll" for s in steps], ["poll", "idle", "bg"])
         self.assertIn("10m", steps[0])
 
     def test_an_unknown_agent_and_a_missing_directory(self):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            self.assertEqual(agent_time.main([self.tasks, "--agent", "zzz"], Files.here()), 2)
-            self.assertEqual(agent_time.main([os.path.join(self.root, "nowhere")], Files.here()), 2)
+            self.assertEqual(agent_time.main([self.tasks, "--agent", "zzz"], Files.here(), RecordingRunner(), {}), 2)
+            self.assertEqual(agent_time.main([os.path.join(self.root, "nowhere")], Files.here(), RecordingRunner(), {}), 2)
 
 
 class SecondsTest(unittest.TestCase):
@@ -275,8 +276,29 @@ class LandAndWhatIfTest(unittest.TestCase):
         self.assertEqual(dict(cut.buckets), {"model": 20, "pre-push (git push)": 50})
         out = io.StringIO()
         with redirect_stdout(out):
-            self.assertEqual(agent_time.main([tasks, "--since", at(2114)], Files.here()), 0)
+            self.assertEqual(agent_time.main([tasks, "--since", at(2114)], Files.here(), RecordingRunner(), {}), 0)
         self.assertIn("1 agents, 0.0 agent-hours", out.getvalue())
+
+
+class DefaultTasksDirTest(unittest.TestCase):
+    def test_the_newest_session_of_the_checkouts_project_is_found_from_git_common_dir(self) -> None:
+        class Git(RecordingRunner):
+            def captured(self, command: Command) -> Captured:
+                return Captured(0, "/Users/x/projects/movies/.git\n", "")
+
+        with tempfile.TemporaryDirectory() as root:
+            tasks = os.path.join(root, "-Users-x-projects-movies", "s1", "tasks")
+            os.makedirs(tasks)
+            self.assertEqual(tasks, agent_time.default_tasks_dir(Files.here(), Git(), {"AGENT_TIME_ROOT": root}))
+
+    def test_a_git_that_fails_leaves_the_working_directory_to_name_the_project(self) -> None:
+        class NoGit(RecordingRunner):
+            def captured(self, command: Command) -> Captured:
+                return Captured(128, "", "not a git repository")
+
+        runner = NoGit()
+        self.assertIsNone(agent_time.default_tasks_dir(Files.in_memory(), runner, {"AGENT_TIME_ROOT": "/r"}))
+        self.assertEqual("git", runner.commands[0].argv[0])
 
 
 if __name__ == "__main__":

@@ -28,7 +28,7 @@ MUTATIONS: List[Tuple[str, str, str, str, str]] = [
      'DEFAULT_PATTERNS = ("*_test.py", "*-test.sh", "test/resources/*", ".claude/*")',
      'DEFAULT_PATTERNS = ("*",)',
      "BEFORE takes the commit's production files too, so a fix's test passes there"),
-    ("ci_wait_e2e_test", "scripts/ci_wait.py",
+    ("ci_wait_e2e_test", "scripts/lib/ci_wait_runners.py",
      '["git", "merge-base", "--is-ancestor", base, head]',
      '["git", "merge-base", "--is-ancestor", head, base]',
      "the ancestry asked the wrong way round: a cancelled run is never followed to its descendant's"),

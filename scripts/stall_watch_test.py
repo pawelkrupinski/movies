@@ -20,6 +20,7 @@ from typing import List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
+from seams.tool_clock import ManualClock  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/stall_watch.py", "scripts/stall-watch.sh")
 SHELL_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stall-watch")
@@ -304,7 +305,7 @@ class EndAllTest(unittest.TestCase):
 
         with unittest.mock.patch.object(stall_watch.os, "kill", kill_then_ended):
             with self.assertRaises(SystemExit):
-                stall_watch.end_all([c.pid for c in children])
+                stall_watch.end_all([c.pid for c in children], ManualClock())
         for child in children:
             self.assertTrue(cli_harness.wait_until(lambda c=child: c.poll() is not None, bound=3),
                             f"{child.pid} outlived the watchdog's end")

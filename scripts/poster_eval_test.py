@@ -21,7 +21,7 @@ import poster_eval as pe  # noqa: E402
 import poster_hash  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from tool_process import Captured, Command, SubprocessRunner  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner, SubprocessRunner  # noqa: E402
 
 
 def hash_with_vips(path):
@@ -207,6 +207,33 @@ class PureHelpersTest(unittest.TestCase):
         meta, arrays = ds.stored("/cache/dataset.npz", disk) or ({}, {})
         self.assertEqual(({"version": 1}, [1, 2]), (meta, arrays["a"].tolist()))
         self.assertEqual(["dataset.npz"], disk.list("/cache"))
+
+    def test_the_local_mirror_is_read_through_mongosh_its_sync_times_in_seconds_and_a_country_through_a_scratch_file(self):
+        import poster_eval_dataset as ds
+        disk = Files.in_memory()
+
+        class Mongosh(RecordingRunner):
+            def captured(self, command: Command) -> Captured:
+                out = command.env.get("POSTER_EVAL_OUT")
+                if out:
+                    disk.write_text(out, '[{"t": "l"}]')
+                return Captured(0, '{"pl": 90000, "uk": null}', "")
+
+        runner = Mongosh()
+        mirror = ds.LocalMirror(runner, {}, disk)
+        self.assertEqual(("pl", [{"t": "l"}]), mirror.read_country("pl"))
+        self.assertEqual("mongosh", runner.commands[0].argv[0])
+        self.assertEqual([], disk.list(os.path.dirname(runner.commands[0].env["POSTER_EVAL_OUT"])))
+        self.assertEqual({"pl": 90.0, "uk": 0.0}, ds.LocalMirror(runner, {}, Files.here()).synced())
+
+    def test_a_freshness_answer_warns_on_stale_stays_silent_on_fresh_and_ends_the_run_on_anything_else(self):
+        import poster_eval_dataset as ds
+        self.assertEqual("", ds.freshness_warning(Captured(0, "", "")))
+        self.assertIn("WARNING", ds.freshness_warning(Captured(3, "", "")))
+        with self.assertRaises(SystemExit):
+            ds.freshness_warning(Captured(2, "", "down"))
+        with self.assertRaises(SystemExit):
+            ds.synced_seconds(Captured(1, "", "down"))
 
     def test_missing_lists_are_the_uncached_films_sorted_and_posters_rows_default_votes(self):
         import poster_eval_images as images

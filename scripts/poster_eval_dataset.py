@@ -5,8 +5,6 @@ from __future__ import annotations
 import io
 import json
 import os
-import subprocess
-from functools import partial
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
@@ -14,6 +12,7 @@ from poster_eval_common import (Arrays, Countries, Databases, ExtractVersion, He
 from mongo import mongo_local  # noqa: E402  (after poster_eval_common, which puts scripts/lib on sys.path)
 from seams.tool_clock import Clock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured, Command, Runner  # noqa: E402
 
 Rows = List[Dict[str, Any]]
 
@@ -67,39 +66,54 @@ print(JSON.stringify(out));
 """
 
 
-def mirror_synced(env: Mapping[str, str], files: Files) -> Dict[str, float]:
-    """{cc: epoch seconds} the local mirror last synced each country: the change-stream resume token freshness reads
-    (local-mirror/freshness-rule.js), in one quick query -- the full freshness check runs before an extract."""
-    rule = files.read_text(os.path.join(Here, "local-mirror", "freshness-rule.js"))
-    js = f"var CCS={json.dumps(list(Countries))}; var MIRRORS={json.dumps(Databases)};\n{rule}\n{SyncedJs}"
-    done = subprocess.run(["mongosh", "--quiet", mongo_local.local_mongo_uri(env), "--eval", js],
-                          capture_output=True, text=True, timeout=60)
-    if done.returncode != 0:
+def synced_seconds(done: Captured) -> Dict[str, float]:
+    """{cc: epoch seconds} from the sync query's answer; the run ends when the mirror did not answer."""
+    if done.code != 0:
         raise SystemExit(f"poster-eval: the local mirror does not answer (scripts/local-mirror/freshness):\n{done.stderr[-1000:]}")
     return {cc: (ms or 0) / 1000 for cc, ms in json.loads(done.stdout.strip().splitlines()[-1]).items()}
 
 
-def check_freshness() -> None:
-    done = subprocess.run([os.path.join(Here, "local-mirror", "freshness"), "--quiet", *Countries], capture_output=True, text=True)
-    log(done.stdout.strip())
-    if done.returncode == 3:
-        log("poster-eval: WARNING the mirror is not fresh (above); reading it anyway")
-    elif done.returncode != 0:
+def freshness_warning(done: Captured) -> str:
+    """What the freshness check's answer asks to say ("" when the mirror is fresh); the run ends when it did not answer."""
+    if done.code not in (0, 3):
         raise SystemExit(f"poster-eval: the local mirror does not answer:\n{done.stderr}")
+    return "poster-eval: WARNING the mirror is not fresh (above); reading it anyway" if done.code == 3 else ""
 
 
-def read_country(env: Mapping[str, str], files: Files, cc: str) -> Tuple[str, Rows]:
-    uri = mongo_local.local_mongo_uri(env, Databases[cc])
-    path = files.temporary_file("tmp", f"-{cc}.json")
-    try:
-        # one JSON file, not a line a row: mongosh's print takes minutes over a country's ~100k listings
-        done = subprocess.run(["mongosh", "--quiet", uri, "--eval", ExtractJs], capture_output=True, text=True, timeout=1800,
-                              env=dict(env, POSTER_EVAL_OUT=path))
-        if done.returncode != 0:
-            raise SystemExit(f"poster-eval: reading {Databases[cc]} failed:\n{done.stdout[-1000:]}{done.stderr[-2000:]}")
-        return cc, json.loads(files.read_text(path))
-    finally:
-        files.remove(path)
+class LocalMirror:
+    """The local prod mirror, read through mongosh (the runner), its scratch files through `files`."""
+
+    def __init__(self, runner: Runner, env: Mapping[str, str], files: Files) -> None:
+        self.runner, self.env, self.files = runner, env, files
+
+    def synced(self) -> Dict[str, float]:
+        """{cc: epoch seconds} the local mirror last synced each country: the change-stream resume token freshness reads
+        (local-mirror/freshness-rule.js), in one quick query -- the full freshness check runs before an extract."""
+        rule = self.files.read_text(os.path.join(Here, "local-mirror", "freshness-rule.js"))
+        js = f"var CCS={json.dumps(list(Countries))}; var MIRRORS={json.dumps(Databases)};\n{rule}\n{SyncedJs}"
+        done = self.runner.capture(Command(["mongosh", "--quiet", mongo_local.local_mongo_uri(self.env), "--eval", js],
+                                           self.env, timeout=60))
+        return synced_seconds(done)
+
+    def check_freshness(self) -> None:
+        done = self.runner.capture(Command([os.path.join(Here, "local-mirror", "freshness"), "--quiet", *Countries], self.env))
+        log(done.stdout.strip())
+        warned = freshness_warning(done)
+        if warned:
+            log(warned)
+
+    def read_country(self, cc: str) -> Tuple[str, Rows]:
+        uri = mongo_local.local_mongo_uri(self.env, Databases[cc])
+        path = self.files.temporary_file("tmp", f"-{cc}.json")
+        try:
+            # one JSON file, not a line a row: mongosh's print takes minutes over a country's ~100k listings
+            done = self.runner.capture(Command(["mongosh", "--quiet", uri, "--eval", ExtractJs],
+                                               dict(self.env, POSTER_EVAL_OUT=path), timeout=1800))
+            if done.code != 0:
+                raise SystemExit(f"poster-eval: reading {Databases[cc]} failed:\n{done.stdout[-1000:]}{done.stderr[-2000:]}")
+            return cc, json.loads(self.files.read_text(path))
+        finally:
+            self.files.remove(path)
 
 
 class FiledAnswers:
@@ -255,13 +269,13 @@ def stored(path: str, files: Files) -> Optional[Tuple[Meta, Arrays]]:
     return load(path, files) if files.exists(path) else None
 
 
-def extract(path: str, synced: Dict[str, float], env: Mapping[str, str], clock: Clock,
+def extract(path: str, synced: Dict[str, float], mirror: LocalMirror, clock: Clock,
             files: Files) -> Tuple[Meta, Arrays]:
     """The dataset read from the mirror afresh, kept at `path`."""
-    check_freshness()
+    mirror.check_freshness()
     started = clock.wall()
     with ThreadPoolExecutor(2) as pool:  # the mirror is shared: two countries at a time
-        rows = dict(pool.map(partial(read_country, env, files), Countries))
+        rows = dict(pool.map(mirror.read_country, Countries))
     meta, arrays = build(rows)
     meta["synced"] = synced
     save(path, meta, arrays, files)
@@ -269,15 +283,15 @@ def extract(path: str, synced: Dict[str, float], env: Mapping[str, str], clock: 
     return meta, arrays
 
 
-def dataset(cache: str, countries: List[str], refresh: bool, env: Mapping[str, str], clock: Clock,
+def dataset(cache: str, countries: List[str], refresh: bool, mirror: LocalMirror, clock: Clock,
             files: Files) -> Tuple[Meta, Arrays]:
     path = os.path.join(cache, "dataset.npz")
-    synced = mirror_synced(env, files)
+    synced = mirror.synced()
     kept = None if refresh else stored(path, files)
     note = None if kept is None else stale_note(kept[0], synced)
     if kept is not None and note is None:
         return restrict(*kept, countries)
     if note is not None:
         log(note)
-    meta, arrays = extract(path, synced, env, clock, files)
+    meta, arrays = extract(path, synced, mirror, clock, files)
     return restrict(meta, arrays, countries)

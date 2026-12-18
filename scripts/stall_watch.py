@@ -39,16 +39,17 @@ from __future__ import annotations
 
 import os
 import signal
-import subprocess
 import sys
-import time
 from dataclasses import dataclass
 from types import FrameType
 from typing import Callable, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from processes.machine import any_runnable, children_flag, cpu_centis, environment, pid_list, ps, send, tree_pids  # noqa: E402
+from processes.machine import (alive, any_runnable, children_flag, cpu_centis, environment, own_pid, pid_list, ps,  # noqa: E402
+                               send, tree_pids)
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 USAGE = ("usage: stall-watch.sh watch <root pid> <seconds> <label> <stalled file> [<progress file>] [<dir>]")
 REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stall-report.sh")
@@ -72,16 +73,6 @@ def log_written(files: Files, directory: str, mark: float) -> bool:
         return False
 
 
-def exists(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
 def stop(signum: int, frame: Optional[FrameType]) -> None:
     raise SystemExit(0)
 
@@ -99,6 +90,9 @@ class Watch:
     groups: bool
     tmpdir: str  # where the watcher keeps its progress mark, read once by main
     files: Files
+    clock: Clock
+    runner: Runner
+    env: Mapping[str, str]  # handed to the stall report, read once by main
 
 
 def other_groups(root: int, pids: Sequence[int]) -> Tuple[List[int], List[int]]:
@@ -124,10 +118,10 @@ def send_all(pids: Sequence[int], signum: int) -> None:
 
 
 def still_there(pids: Sequence[int]) -> List[int]:
-    return list(filter(exists, pids))
+    return list(filter(alive, pids))
 
 
-def end_all(pids: Sequence[int]) -> None:
+def end_all(pids: Sequence[int], clock: Clock) -> None:
     """TERM to `pids`, then KILL to those still there ten seconds later -- or at once, should the watchdog be ended
     meanwhile: no descendant outlives it."""
     left = list(pids)
@@ -137,15 +131,15 @@ def end_all(pids: Sequence[int]) -> None:
             left = still_there(left)
             if not left:
                 return
-            time.sleep(0.5)
+            clock.sleep(0.5)
     finally:
         send_all(still_there(left), signal.SIGKILL)
 
 
-def report_groups(groups: Sequence[int]) -> None:
+def report_groups(groups: Sequence[int], runner: Runner, env: Mapping[str, str]) -> None:
     """Each process group's report (stall-report.sh): what its processes were doing."""
     for group in groups:
-        subprocess.run(["bash", REPORT, str(group)])
+        runner.run(Command(["bash", REPORT, str(group)], env))
 
 
 def declare_stalled(w: Watch, quiet: int, pids: List[int]) -> None:
@@ -154,8 +148,8 @@ def declare_stalled(w: Watch, quiet: int, pids: List[int]) -> None:
     print(f"STALLED: {w.label} (no progress for {quiet}s: no CPU in its processes, no output, no progress mark)",
           file=sys.stderr, flush=True)
     groups, ended = other_groups(w.root, pids) if w.groups and pids else ([], pids)
-    report_groups(groups)
-    end_all(ended)
+    report_groups(groups, w.runner, w.env)
+    end_all(ended, w.clock)
 
 
 def progressed(last: int, now: int, need: int, runnable: bool, written: bool) -> bool:
@@ -194,9 +188,9 @@ def stalled(moved: bool, quiet: int, bound: float) -> bool:
 def watch_loop(w: Watch, mark: str) -> None:
     flag = children_flag()
     last, quiet = -1, 0
-    while exists(w.root):
-        time.sleep(w.poll)
-        pids = watched_pids(tree_pids(w.root), set(tree_pids(os.getpid())))
+    while alive(w.root):
+        w.clock.sleep(w.poll)
+        pids = watched_pids(tree_pids(w.root), set(tree_pids(own_pid())))
         now = cpu_centis(pids, flag)
         moved = made_progress(w, pids, last, now, w.files.mtime(mark))
         quiet = quiet_after(quiet, w.poll, moved)
@@ -210,7 +204,7 @@ def watch_loop(w: Watch, mark: str) -> None:
 def watch(w: Watch) -> int:
     for signum in ENDING_SIGNALS:
         signal.signal(signum, stop)
-    mark = os.path.join(w.tmpdir, f"stall-mark.{os.getpid()}")
+    mark = os.path.join(w.tmpdir, f"stall-mark.{own_pid()}")
     try:
         w.files.write_text(mark, "")
         watch_loop(w, mark)
@@ -232,7 +226,8 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     args += [""] * (6 - len(args))
     return watch(Watch(int(args[0]), float(args[1]), args[2], args[3], args[4], args[5],
                        float(env.get("KINOWO_STALL_POLL_SECONDS", "30")), int(env.get("KINOWO_STALL_CPU_CENTIS", "100")),
-                       env.get("KINOWO_STALL_GROUPS", "") == "1", env.get("TMPDIR", "/tmp"), Files.here()))
+                       env.get("KINOWO_STALL_GROUPS", "") == "1", env.get("TMPDIR", "/tmp"), Files.here(),
+                       SystemClock(), SubprocessRunner(), env))
 
 
 if __name__ == "__main__":

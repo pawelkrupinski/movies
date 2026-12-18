@@ -20,6 +20,15 @@ sys.path.insert(0, HERE)
 import ci_wait  # noqa: E402
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from seams.tool_clock import ManualClock  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
+
+
+class NoCommitRunner(RecordingRunner):
+    """git knows no commit: every command it is asked fails."""
+
+    def captured(self, command: Command) -> Captured:
+        return Captured(1, "", "")
+
 
 A, B, C = "a" * 40, "b" * 40, "c" * 40  # three commits on main, in order: A, then B, then C
 Y, N = ci_wait.Ancestry.DESCENDS, ci_wait.Ancestry.DIVERGES
@@ -59,7 +68,7 @@ class Gh:
 def wait(argv, gh, git=lambda a, b: DESCENDS.get((a, b), ci_wait.Ancestry.UNKNOWN)):
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
-        status = ci_wait.main(argv + ["--interval", "30s"], gh=gh, git=git, clock=ManualClock())
+        status = ci_wait.main(argv + ["--interval", "30s"], {}, NoCommitRunner(), gh, git, ManualClock())
     return status, out.getvalue().strip().split("\t") if out.getvalue().strip() else [], err.getvalue()
 
 
@@ -101,7 +110,7 @@ class RunTest(unittest.TestCase):
         self.assertIn("timed out after 5 min", err)
 
     def test_a_wait_whose_caller_is_gone_ends_itself(self):
-        github = ci_wait.GitHub(Gh(view=[run(7, status="in_progress")]), git=lambda a, b: ci_wait.Ancestry.UNKNOWN)
+        github = ci_wait.GitHub(Gh(view=[run(7, status="in_progress")]), None, lambda a, b: ci_wait.Ancestry.UNKNOWN)
         alive = [True, False]
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
             status = ci_wait.wait([ci_wait.Target(run_id=7)], github, ManualClock(), 3600, 30, 10, lambda: alive.pop(0))
@@ -228,8 +237,8 @@ class SetTest(unittest.TestCase):
     def wait_set(self, argv, gh):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
-            status = ci_wait.main(argv + ["--interval", "1"], gh=gh, git=lambda a, b: DESCENDS.get((a, b), ci_wait.Ancestry.UNKNOWN),
-                                  clock=ManualClock())
+            status = ci_wait.main(argv + ["--interval", "1"], {}, NoCommitRunner(), gh,
+                                  lambda a, b: DESCENDS.get((a, b), ci_wait.Ancestry.UNKNOWN), ManualClock())
         return status, out.getvalue().strip().splitlines(), err.getvalue()
 
 
@@ -240,7 +249,7 @@ class WaitForRunTest(unittest.TestCase):
     def wait_for_run(self, gh, timeout=600):
         err = io.StringIO()
         with redirect_stderr(err):
-            conclusion = ci_wait.wait_for_run("7", timeout, 30, gh=gh, clock=ManualClock())
+            conclusion = ci_wait.wait_for_run("7", timeout, 30, gh, ManualClock(), {})
         return conclusion, err.getvalue()
 
     def test_a_run_is_waited_on_through_a_null_answer_to_its_conclusion(self):
@@ -263,7 +272,7 @@ class WaitForRunTest(unittest.TestCase):
 class UsageTest(unittest.TestCase):
     def test_a_workflow_needs_a_question(self):
         with redirect_stderr(io.StringIO()):
-            self.assertEqual(ci_wait.main(["--workflow", "main.yml"], gh=Gh(), clock=ManualClock()), 2)
+            self.assertEqual(ci_wait.main(["--workflow", "main.yml"], {}, NoCommitRunner(), Gh(), ci_wait.never_asked, ManualClock()), 2)
 
     def test_durations(self):
         self.assertEqual([ci_wait.duration(t, "m") for t in ("90s", "20m", "2h", "5")], [90, 1200, 7200, 300])
