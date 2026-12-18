@@ -68,6 +68,19 @@ class SubprocessRunnerTest(unittest.TestCase):
         done = self.runner.capture(tool_process.Command(["tr", "a-z", "A-Z"], dict(os.environ), input="paths\n"))
         self.assertEqual((0, "PATHS\n"), (done.code, done.stdout))
 
+    def test_run_feeds_its_input_to_stdin(self) -> None:
+        self.assertEqual(0, self.runner.run(tool_process.Command([*SH, "tr a-z A-Z"], dict(os.environ), log=self.log,
+                                                                 input="one\ntwo\n")))
+        self.assertEqual("ONE\nTWO\n", self.logged())
+
+    def test_run_without_a_log_feeds_its_input_and_a_command_ignoring_it_is_no_error(self) -> None:
+        self.assertEqual(4, self.runner.run(tool_process.Command([*SH, "exit 4"], dict(os.environ), input="x" * 1000)))
+
+    def test_recording_runner_keeps_the_input_of_a_run(self) -> None:
+        runner = tool_process.RecordingRunner()
+        runner.run(tool_process.Command(["secrets", "set"], {}, input="v\n"))
+        self.assertEqual("v\n", runner.commands[0].input)
+
     def test_cwd(self) -> None:
         done = self.runner.capture(tool_process.Command(["pwd"], dict(os.environ), cwd=self.dir.name))
         self.assertEqual(os.path.realpath(self.dir.name), os.path.realpath(done.stdout.strip()))
