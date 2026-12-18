@@ -484,6 +484,7 @@ class MirrorScriptTest(unittest.TestCase):
         # with "[Errno 7] Argument list too long" and 934 reversals were left UNCLASSIFIED
         import flip_timeline_gather as gather
         import flip_timeline_outside as outside
+        import tool_process
         files = Files.here()
         with files.scratch("flip-timeline-test-") as bin_dir:
             fake = os.path.join(bin_dir, "mongosh")
@@ -494,7 +495,7 @@ class MirrorScriptTest(unittest.TestCase):
             try:
                 header = "const IDS = " + json.dumps([f"P\x00Cinema {i}\x00Film {i}\x00" for i in range(120000)]) + ";\n"
                 raw = {"notes": []}
-                run = outside.scripted(outside.run_command, files)
+                run = outside.scripted(outside.process_run(tool_process.SubprocessRunner(), dict(os.environ)), files)
                 got = gather._mongo(run, raw, argparse.Namespace(cc="uk"), header, "// siblings\nprint(1);\n")
             finally:
                 os.environ["PATH"] = path

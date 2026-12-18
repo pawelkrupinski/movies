@@ -45,7 +45,6 @@ import hashlib
 import json
 import os
 import signal
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from typing import List, Mapping, NoReturn
@@ -78,6 +77,7 @@ class Refused(Exception):
 @dataclass
 class Options:
     files: Files
+    runner: tool_process.Runner
     root: str = os.path.dirname(HERE)
     out: str = ""
     args: List[str] = field(default_factory=lambda: [])
@@ -139,7 +139,7 @@ def has_eslint(installed: str) -> bool:
     return os.access(os.path.join(installed, "node_modules", ".bin", "eslint"), os.X_OK)
 
 
-def ensure_tools(installed: str, env: Mapping[str, str], files: Files) -> None:
+def ensure_tools(installed: str, env: Mapping[str, str], files: Files, runner: tool_process.Runner) -> None:
     search = env.get("PATH", os.defpath)
     if machine.on_path("node", search) is None:
         raise Refused(2, "js-quality-report: node is not installed")
@@ -149,7 +149,7 @@ def ensure_tools(installed: str, env: Mapping[str, str], files: Files) -> None:
         raise Refused(2, "js-quality-report: npm is not installed (needed once, to install the tools)")
     print(f"js-quality-report: installing the tools (npm ci in {installed})", file=sys.stderr)
     try:
-        pinned_npm_tools.npm_ci(TOOLS, MANIFESTS, installed, capture=False, runner=tool_process.SubprocessRunner(), env=env, files=files)
+        pinned_npm_tools.npm_ci(TOOLS, MANIFESTS, installed, capture=False, runner=runner, env=env, files=files)
     except pinned_npm_tools.NpmFailed:
         raise Refused(2) from None  # npm said why, on stderr
     if not has_eslint(installed):
@@ -164,15 +164,20 @@ def node_env(installed: str) -> Mapping[str, str]:
             "NODE_PATH": modules + (":" + node_path if node_path else "")}
 
 
+def node_status(o: Options, node: List[str], env: Mapping[str, str]) -> int:
+    """A node run's exit status: its stdout dropped, its stderr this process's."""
+    return o.runner.capture(tool_process.Command(node, env, stderr_through=True)).code
+
+
 def family_facts(o: Options, root: str, where: str, env: Mapping[str, str]) -> js_families.Facts:
     """What a measured pass's families are read from: its files (modules.json) and the tests' git tracks under `root` (none
     in a scratch checkout, where git lists nothing), read by family-facts.js, and the pass's functions.tsv."""
     production = js_families.production_files(o.files.read_text(os.path.join(where, "modules.json")))
-    listed = subprocess.run(["git", "-C", root, "ls-files", "--", *js_families.TEST_ROOTS], capture_output=True, text=True)
+    listed = o.runner.capture(tool_process.Command(["git", "-C", root, "ls-files", "--", *js_families.TEST_ROOTS], env))
     facts = os.path.join(where, "family-facts.json")
     node = ["node", os.path.join(TOOLS, "family-facts.js"), "--root", root, "--out", facts, *production,
             *js_families.test_sources(listed.stdout)]
-    if subprocess.run(node, env=env, stdout=subprocess.DEVNULL).returncode != 0:
+    if node_status(o, node, env) != 0:
         raise Refused(2, "js-quality-report: family-facts.js failed")
     return js_families.Facts(json.loads(o.files.read_text(facts)), frozenset(production),
                              o.files.read_text_or(os.path.join(where, "functions.tsv"), ""))
@@ -206,7 +211,7 @@ def measure_production(o: Options, out: str, env: Mapping[str, str]) -> int:
     def measure(root: str, where: str) -> int:
         node = ["node", os.path.join(TOOLS, "report.js"), "--root", root, "--out", where,
                 "--areas", os.path.join(TOOLS, "ratchet-areas.tsv")]
-        status = subprocess.run(node, env=env, stdout=subprocess.DEVNULL).returncode
+        status = node_status(o, node, env)
         found.extend(family_pass(o, root, where, env, kept) if status == 0 else [])
         return status
 
@@ -216,13 +221,13 @@ def measure_production(o: Options, out: str, env: Mapping[str, str]) -> int:
     return status
 
 
-def ratchet(o: Options, out: str) -> int:
+def ratchet(o: Options, out: str, env: Mapping[str, str]) -> int:
     """`--check` / `--update`: the measured rows held to (or written into) the baseline."""
     current = os.path.join(os.path.abspath(out), "over-limit.tsv")
-    return subprocess.run([sys.executable, RATCHET, o.ratchet, "--current", current, *o.ranges], cwd=o.root).returncode
+    return o.runner.run(tool_process.Command([sys.executable, RATCHET, o.ratchet, "--current", current, *o.ranges], env, cwd=o.root))
 
 
-def print_families(o: Options, out: str) -> int:
+def print_families(o: Options, out: str, _env: Mapping[str, str]) -> int:
     """`--families`: the production areas' families, ranked."""
     print(o.files.read_text(os.path.join(out, "families.md")), end="")
     return 0
@@ -234,19 +239,19 @@ AFTER_MEASURE = {"check": ratchet, "update": ratchet, "families": print_families
 def report(o: Options, out: str, env: Mapping[str, str]) -> int:
     node = ["node", os.path.join(TOOLS, "report.js"), "--root", o.root, "--out", out]
     if not o.ratchet:
-        return subprocess.run(node + o.args, env=env).returncode
+        return o.runner.run(tool_process.Command(node + o.args, env))
     measured = measure_production(o, out, env)
     if measured != 0:
         return measured
-    return AFTER_MEASURE[o.ratchet](o, out)
+    return AFTER_MEASURE[o.ratchet](o, out, env)
 
 
 def ended(signum: int, _frame: object) -> NoReturn:
     sys.exit(128 + signum)  # through the finally that removes a scratch --out
 
 
-def run(argv: List[str], files: Files) -> int:
-    o = Options(files)
+def run(argv: List[str], files: Files, runner: tool_process.Runner) -> int:
+    o = Options(files, runner)
     i = 0
     while i < len(argv):
         if argv[i] in ("-h", "--help"):
@@ -257,7 +262,7 @@ def run(argv: List[str], files: Files) -> int:
     if o.print_tools:
         print(installed)
         return 0
-    ensure_tools(installed, machine.environment(), files)
+    ensure_tools(installed, machine.environment(), files, runner)
     if o.out:
         return report(o, o.out, node_env(installed))
     signal.signal(signal.SIGTERM, ended)
@@ -267,7 +272,7 @@ def run(argv: List[str], files: Files) -> int:
 
 def main() -> int:
     try:
-        return run(sys.argv[1:], Files.here())
+        return run(sys.argv[1:], Files.here(), tool_process.SubprocessRunner())
     except Refused as e:
         if e.line:
             print(e.line, file=sys.stderr)

@@ -49,6 +49,8 @@ from typing import TextIO
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 import flip_timeline_outside as outside  # noqa: E402
+import tool_process  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from flip_timeline_gather import Run, gather, gather_all  # noqa: E402
 from flip_timeline_model import Json, ask_needle, iso as _iso, merge_logged, parse_projection, title_pattern  # noqa: E402
@@ -112,4 +114,4 @@ def main(argv: list[str], run: Run, now: float, files: Files) -> int:
 
 if __name__ == "__main__":
     files = Files.here()
-    sys.exit(main(sys.argv[1:], outside.scripted(outside.run_command, files), outside.wall(), files))
+    sys.exit(main(sys.argv[1:], outside.scripted(outside.process_run(tool_process.SubprocessRunner(), machine.environment()), files), outside.wall(), files))

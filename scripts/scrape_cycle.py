@@ -220,4 +220,6 @@ def main(argv: list[str], run: Run, files: Files, repo: str, mirror_url: Callabl
 
 if __name__ == "__main__":
     import flip_timeline_outside as outside
-    sys.exit(main(sys.argv[1:], outside.run_command, Files.here(), os.path.dirname(HERE), outside.mirror_url))
+    import tool_process
+    from processes import machine
+    sys.exit(main(sys.argv[1:], outside.process_run(tool_process.SubprocessRunner(), machine.environment()), Files.here(), os.path.dirname(HERE), outside.mirror_url))

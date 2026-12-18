@@ -19,12 +19,13 @@ Quote an inline order: `<` is the shell's redirection. Exit 0 with the report on
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Mapping, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import tool_process  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -92,33 +93,34 @@ def sbt_failure(log: str, why: str) -> int:
     return 2
 
 
-def report(o: Options, files: Files) -> int:
+def report(o: Options, files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
     with files.scratch("class-cycles-") as tmp:
         cycles = os.path.join(tmp, "cycles.md")
         task = f"couplingClassCycles {o.package} {cycles}" + (f" {o.order}" if o.order else "")
-        done = subprocess.run([os.path.join(ROOT, "scripts", "sbt-warm"), task], cwd=ROOT, text=True,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if done.returncode != 0:
-            return sbt_failure(done.stdout, "sbt couplingClassCycles failed")
+        log = os.path.join(tmp, "sbt.log")  # stdout and stderr in the order they came
+        status = runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "sbt-warm"), task], env, log=log, cwd=ROOT))
+        if status != 0:
+            return sbt_failure(files.read_text(log), "sbt couplingClassCycles failed")
         if not files.exists(cycles) or files.size(cycles) == 0:
-            return sbt_failure(done.stdout, "sbt couplingClassCycles wrote no report")
+            return sbt_failure(files.read_text(log), "sbt couplingClassCycles wrote no report")
         if o.out:
             files.copy_file(cycles, o.out)  # it measures its own checkout: the copy is made while the file exists
         sys.stdout.write(files.read_text(cycles))
     return 0
 
 
-def main(argv: List[str], files: Files) -> int:
-    own = subprocess.run([os.path.join(ROOT, "scripts", "own-checkout"), os.path.join(ROOT, "scripts", "class-cycles")])
-    if own.returncode != 0:
+def main(argv: List[str], files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
+    own = runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "own-checkout"),
+                                           os.path.join(ROOT, "scripts", "class-cycles")], env))
+    if own != 0:
         return 2  # it measures its own checkout: never another one's
     try:
         o = read_options(argv, files)
     except Usage as e:
         print(e, file=sys.stderr)
         return 2
-    return 0 if o is None else report(o, files)
+    return 0 if o is None else report(o, files, runner, env)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], Files.here()))
+    sys.exit(main(sys.argv[1:], Files.here(), tool_process.SubprocessRunner(), machine.environment()))

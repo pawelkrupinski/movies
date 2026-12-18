@@ -13,6 +13,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import listing_history as history  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import tool_process  # noqa: E402
 
 NOW = time.time()  # the unit of work's one read; the tests do not pin it
 
@@ -248,6 +250,24 @@ class ReportTest(unittest.TestCase):
     def test_no_change_logged_says_so(self):
         out = run(Runner(logs=[]))
         self.assertIn("no take change logged", out)
+
+
+class ProcessRunTest(unittest.TestCase):
+    def answering(self, code, stdout, stderr):
+        class Runner(tool_process.RecordingRunner):
+            def captured(self, command):
+                return tool_process.Captured(code, stdout, stderr)
+        return Runner()
+
+    def test_a_success_is_its_stdout_alone_run_with_the_given_environment_and_the_default_bound(self):
+        runner = self.answering(0, "out", "noise")
+        self.assertEqual((0, "out"), history.process_run(runner, {"K": "v"})(["x"]))
+        self.assertEqual((900, {"K": "v"}), (runner.commands[0].timeout, dict(runner.commands[0].env)))
+
+    def test_a_failure_carries_its_stderr_and_a_given_timeout_is_the_bound(self):
+        runner = self.answering(2, "out", "bad")
+        self.assertEqual((2, "outbad"), history.process_run(runner, {})(["x"], timeout=5))
+        self.assertEqual(5, runner.commands[0].timeout)
 
 
 if __name__ == "__main__":

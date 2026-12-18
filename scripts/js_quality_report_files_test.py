@@ -11,6 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import js_quality_report  # noqa: E402
+import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 
@@ -31,6 +32,23 @@ class JsQualityReportFilesTest(unittest.TestCase):
             with self.assertRaises(js_quality_report.Refused) as caught:
                 js_quality_report.directory(files, bad)
             self.assertEqual((1, f"js-quality-report: no directory {bad}"), (caught.exception.status, caught.exception.line))
+
+    def test_the_ratchet_runs_in_the_root_with_the_measure_environment_and_the_ranges_on_the_given_runner(self) -> None:
+        runner = tool_process.RecordingRunner()
+        o = js_quality_report.Options(Files.in_memory("/"), runner, root="/r", ratchet="check", ranges=["--range", "a..b"])
+        self.assertEqual(0, js_quality_report.ratchet(o, "/out", {"K": "v"}))
+        (command,) = runner.commands
+        self.assertEqual(["check", "--current", "/out/over-limit.tsv", "--range", "a..b"], list(command.argv)[2:])
+        self.assertEqual(("/r", {"K": "v"}), (command.cwd, dict(command.env)))
+
+    def test_a_node_status_is_the_runs_own_and_its_stderr_is_left_through(self) -> None:
+        class Failing(tool_process.RecordingRunner):
+            def captured(self, command: tool_process.Command) -> tool_process.Captured:
+                return tool_process.Captured(3, "", "")
+        runner = Failing()
+        o = js_quality_report.Options(Files.in_memory("/"), runner)
+        self.assertEqual(3, js_quality_report.node_status(o, ["node", "x.js"], {}))
+        self.assertTrue(runner.commands[0].stderr_through)
 
 
 if __name__ == "__main__":

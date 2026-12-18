@@ -29,15 +29,15 @@ import json
 import os
 import re
 import shlex
-import subprocess
 import sys
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "scripts", "lib"))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
+import tool_process  # noqa: E402
 from processes import machine  # noqa: E402
 from mongo import mongo_local  # noqa: E402
 from listing_history_changes import Change, logsql, parse_change, re2_escape  # noqa: E402,F401  (the take-change lines, and the tests' names)
@@ -113,12 +113,13 @@ def deploy_of(change: Change, known: List[Deploy]) -> Optional[Deploy]:
 
 # The report
 
-def run_command(argv: list[str], timeout: float = 900) -> tuple[int, str]:
-    try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
-    except (OSError, subprocess.TimeoutExpired) as error:
-        return 1, str(error)
-    return done.returncode, done.stdout + (done.stderr if done.returncode else "")
+def process_run(runner: tool_process.Runner, env: Mapping[str, str]) -> Callable[..., tuple[int, str]]:
+    """The `Run` over `runner`: a command's exit status and its output (its stderr too when it failed); one that cannot
+    be started or outlives its timeout (900 s) is a failure the runner names (127, 126, 124)."""
+    def run(argv: list[str], timeout: float = 900) -> tuple[int, str]:
+        done = runner.capture(tool_process.Command(argv, env, timeout=timeout))
+        return done.code, done.stdout + (done.stderr if done.code else "")
+    return run
 
 
 def _remote_curl(url: str, params: list[tuple[str, object]]) -> list[str]:
@@ -143,7 +144,7 @@ def parse_args(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     return args
 
 
-Run = Callable[..., Tuple[int, str]]  # run_command's shape: argv (and a timeout) -> (exit code, output)
+Run = Callable[..., Tuple[int, str]]  # process_run's shape: argv (and a timeout) -> (exit code, output)
 
 
 def _logged_changes(args: argparse.Namespace, run: Run) -> "Tuple[List[Change], List[str]]":
@@ -438,10 +439,10 @@ def replay(args: argparse.Namespace, known: "List[Deploy]", run: Run, state: "Op
     return lines + ([f"REPLAY: {skipped} later deploy(s) not replayed (--replay-limit)"] if skipped > 0 else [])
 
 
-def main(argv: "List[str]", now: float) -> int:
-    sys.stdout.write(report(parse_args(argv), run_command, now))
+def main(argv: "List[str]", now: float, run: Run) -> int:
+    sys.stdout.write(report(parse_args(argv), run, now))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], machine.wall()))
+    sys.exit(main(sys.argv[1:], machine.wall(), process_run(tool_process.SubprocessRunner(), machine.environment())))

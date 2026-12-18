@@ -25,12 +25,14 @@ import argparse
 import ast
 import os
 import re
-import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import tool_git  # noqa: E402
+import tool_process  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 import tool_catalogue_inputs as inputs  # noqa: E402
 from tool_catalogue_inputs import CATALOGUE, DATA_DIR, caller_kind, is_test  # noqa: E402
@@ -66,9 +68,9 @@ class Tool:
     migration: str
 
 
-def git_files(root: Files) -> List[str]:
-    out = subprocess.run(["git", "-C", root.base, "ls-files"], capture_output=True, text=True, check=True).stdout
-    return [p for p in out.split("\n") if p and root.is_file(p)]
+def git_files(root: Files, git: tool_git.Git) -> List[str]:
+    """The tracked files that exist on disk: read once per run and handed down (`tracked`)."""
+    return [p for p in git.text("ls-files").split("\n") if p and root.is_file(p)]
 
 
 def first_line(root: Files, path: str) -> str:
@@ -82,8 +84,8 @@ def is_tool(root: Files, path: str) -> bool:
     return inputs.is_tool(path, lambda p: first_line(root, p))
 
 
-def discover(root: Files) -> List[str]:
-    return sorted(p for p in git_files(root) if is_tool(root, p))
+def discover(root: Files, tracked: Sequence[str]) -> List[str]:
+    return sorted(p for p in tracked if is_tool(root, p))
 
 
 def read_text(root: Files, path: str) -> str:
@@ -309,8 +311,7 @@ def migration_of(root: Files, path: str, classes: Dict[str, str]) -> str:
     return classes.get(path, "-")
 
 
-def catalogue(root: Files) -> List[Tool]:
-    tracked = git_files(root)
+def catalogue(root: Files, tracked: Sequence[str]) -> List[Tool]:
     tools = [p for p in tracked if is_tool(root, p)]
     index = CallerIndex(root, tracked, set(tools))
     agentctl = set(read_lines(root, AGENTCTL_CALLERS))
@@ -344,23 +345,23 @@ def render(tools: Sequence[Tool]) -> str:
     return "\n".join(lines)
 
 
-def purpose_problems(root: Files) -> List[str]:
+def purpose_problems(root: Files, tracked: Sequence[str]) -> List[str]:
     """The tools with no purpose line: nobody regenerates one, so every tree is held to it."""
-    return [f"{t.path}: no purpose line (a `# Purpose: <one line>` in its first 40 lines)" for t in catalogue(root) if not t.purpose]
+    return [f"{t.path}: no purpose line (a `# Purpose: <one line>` in its first 40 lines)" for t in catalogue(root, tracked) if not t.purpose]
 
 
-def problems(root: Files) -> List[str]:
+def problems(root: Files, tracked: Sequence[str]) -> List[str]:
     """purpose_problems and a stale page (`agentctl land` regenerates the page itself, scripts/land-before-queue: the
     pre-push `catalogue` check holds it where nothing does, a hand push)."""
     current = read_text(root, CATALOGUE) if root.exists(CATALOGUE) else ""
-    stale = [f"{CATALOGUE} is stale: regenerate it with `python3 scripts/tool_catalogue.py`"] if current != render(catalogue(root)) else []
-    return purpose_problems(root) + stale
+    stale = [f"{CATALOGUE} is stale: regenerate it with `python3 scripts/tool_catalogue.py`"] if current != render(catalogue(root, tracked)) else []
+    return purpose_problems(root, tracked) + stale
 
 
-def agentctl_callers(root: Files, bin_dir: str, read: Callable[[str], str]) -> List[str]:
+def agentctl_callers(root: Files, tracked: Sequence[str], bin_dir: str, read: Callable[[str], str]) -> List[str]:
     """The tools agentctl's own code names: a path or a basename, whole, in ~/bin/agentctl or ~/bin/lib's Python."""
     text = "\n".join(read(p) for p in agentctl_sources(root, bin_dir))
-    return [p for p in discover(root) if p.startswith(("scripts/", "infra/bin/", ".github/")) and named_in(p, text)]
+    return [p for p in discover(root, tracked) if p.startswith(("scripts/", "infra/bin/", ".github/")) and named_in(p, text)]
 
 
 def named_in(path: str, text: str) -> bool:
@@ -382,25 +383,26 @@ def write(root: Files, path: str, text: str) -> None:
     root.write_text(path, text)
 
 
-def main(argv: Sequence[str]) -> int:
+def main(argv: Sequence[str], runner: tool_process.Runner, env: Mapping[str, str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0] if __doc__ else None)
     parser.add_argument("--root", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--refresh-agentctl", nargs="?", const=os.path.expanduser("~/bin"), metavar="BIN")
     args = parser.parse_args(argv)
     root = Files(LocalDisk(), os.path.abspath(args.root))
+    tracked = git_files(root, tool_git.Git(runner, env, root.base))
     if args.refresh_agentctl:
-        found = agentctl_callers(root, args.refresh_agentctl, lambda path: read_text(root, path))
+        found = agentctl_callers(root, tracked, args.refresh_agentctl, lambda path: read_text(root, path))
         write(root, AGENTCTL_CALLERS, "# The tools agentctl (~/bin) names: python3 scripts/tool_catalogue.py "
                                       "--refresh-agentctl\n" + "".join(p + "\n" for p in found))
     if args.check:
-        found = problems(root)
+        found = problems(root, tracked)
         for line in found:
             print("tool-catalogue: " + line, file=sys.stderr)
         return 1 if found else 0
-    write(root, CATALOGUE, render(catalogue(root)))
+    write(root, CATALOGUE, render(catalogue(root, tracked)))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], tool_process.SubprocessRunner(), machine.environment()))

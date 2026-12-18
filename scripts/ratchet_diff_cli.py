@@ -23,14 +23,15 @@ from __future__ import annotations
 
 import os
 import signal
-import subprocess
 import sys
 from dataclasses import dataclass
-from typing import List, NoReturn, Optional
+from typing import List, Mapping, NoReturn, Optional
 
 # ratchet_diff_cli_test.py runs a copy of it in a scratch checkout, beside own-checkout and the Files seam it imports
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+import tool_process  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 # each measure: its name (its --out directory's and the table's --<name>-rows flag), its tool, the rows file it must
 # leave there, and the arguments it takes before --out
@@ -76,27 +77,26 @@ def read(argv: List[str]) -> Optional[Options]:
     return o
 
 
-def rev(ref: str) -> str:
-    return subprocess.run(["git", "rev-parse", ref], stdout=subprocess.PIPE, text=True).stdout.strip()
+def rev(ref: str, runner: tool_process.Runner, env: Mapping[str, str]) -> str:
+    return runner.capture(tool_process.Command(["git", "rev-parse", ref], env, stderr_through=True)).stdout.strip()
 
 
-def guard_checkout(head: str) -> None:
+def guard_checkout(head: str, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
     """The measure reads this script's checkout, the refs come from the current one: they must be the same checkout (a
     worktree calling the root checkout's copy measured main's tree and said "No ratchet row changed")."""
-    if subprocess.run([os.path.join(ROOT, "scripts", "own-checkout"), os.path.abspath(__file__)]).returncode != 0:
+    if runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "own-checkout"), os.path.abspath(__file__)], env)) != 0:
         raise Refused()
-    if head and rev(head) != rev("HEAD"):
+    if head and rev(head, runner, env) != rev("HEAD", runner, env):
         raise Refused("ratchet-diff: --measure measures this working tree: give <base> or <base>..HEAD")
 
 
-def measured_rows(files: Files, work: str) -> List[str]:
+def measured_rows(files: Files, work: str, runner: tool_process.Runner, env: Mapping[str, str]) -> List[str]:
     """Each measure run over this tree, its output in a log; the table's row flags, or Refused naming one that wrote
     none (its log's tail first)."""
     rows: List[str] = []
     for name, tool, _, before_out in MEASURES:
         command = [os.path.join(ROOT, "scripts", tool), *before_out, "--out", os.path.join(work, name)]
-        with files.writer(os.path.join(work, name + ".log")) as log:
-            subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
+        runner.run(tool_process.Command(command, env, log=os.path.join(work, name + ".log")))
     for name, _, rows_file, _ in MEASURES:
         path = os.path.join(work, name, rows_file)
         if not files.is_file(path) or files.size(path) == 0:
@@ -106,16 +106,16 @@ def measured_rows(files: Files, work: str) -> List[str]:
     return rows
 
 
-def table(args: List[str], o: Options) -> int:
+def table(args: List[str], o: Options, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
     command = [sys.executable, os.path.join(ROOT, "scripts", "ci", "ratchet_diff.py"), *args]
-    return subprocess.run(command + (["--tsv"] if o.tsv else [])).returncode
+    return runner.run(tool_process.Command(command + (["--tsv"] if o.tsv else []), env))
 
 
 def ended(signum: int, _frame: object) -> NoReturn:
     sys.exit(128 + signum)  # through the finally that removes the measures' directory
 
 
-def run(argv: List[str], files: Files) -> int:
+def run(argv: List[str], files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
     o = read(argv)
     if o is None:
         print("Purpose: " + (__doc__ or ""), end="")
@@ -123,16 +123,16 @@ def run(argv: List[str], files: Files) -> int:
     base, dots, head = o.range.partition("..")
     args = ["--base", base]
     if not o.measure:
-        return table(args + (["--head", head] if dots and head else []), o)
-    guard_checkout(head)
+        return table(args + (["--head", head] if dots and head else []), o, runner, env)
+    guard_checkout(head, runner, env)
     signal.signal(signal.SIGTERM, ended)
     with files.scratch("ratchet-diff-") as work:
-        return table(args + measured_rows(files, work), o)
+        return table(args + measured_rows(files, work, runner, env), o, runner, env)
 
 
 def main() -> int:
     try:
-        return run(sys.argv[1:], Files.here())
+        return run(sys.argv[1:], Files.here(), tool_process.SubprocessRunner(), machine.environment())
     except Refused as e:
         if str(e):
             print(e, file=sys.stderr)
