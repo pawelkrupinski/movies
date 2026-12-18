@@ -76,9 +76,7 @@ effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/cgroup_sampler.py	1
 effect	scripts/ci/ci_trends.py	2
 effect	scripts/ci/close_mongo_tunnel.py:network	1
-effect	scripts/ci/gh_bounded.py	1
 effect	scripts/ci/identity_drift_check_replay.py	1
-effect	scripts/ci/mirror_pinned_images.py	1
 effect	scripts/ci/mongo-ping.py:network	1
 effect	scripts/ci/no_network.py	1
 effect	scripts/design-rules/design_check.py:files	3
@@ -98,7 +96,6 @@ effect	scripts/ios_compile_check.py	1
 effect	scripts/ios_compile_check.py:files	2
 effect	scripts/ios_release.py	2
 effect	scripts/lib/code_tools/touched_tree.py:files	1
-effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
 effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
 effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	3
@@ -111,8 +108,7 @@ effect	scripts/local-mirror/mirror.py:files	1
 effect	scripts/local-mirror/mirror_settings.py	1
 effect	scripts/local-mirror/mirror_supervisor.py	1
 effect	scripts/local-mirror/mirror_upkeep.py	1
-effect	scripts/local-mirror/service.py	3
-effect	scripts/local-mirror/start_local_mongo.py	1
+effect	scripts/local-mirror/service.py	2
 effect	scripts/poster_eval_images.py	1
 effect	scripts/poster_eval_images.py:network	2
 effect	scripts/poster_eval_images.py:storage	1
@@ -467,7 +463,6 @@ mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.record	4
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.drop_older	7
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop_all	5
 mixed	scripts/lib/identity_tooling/ci/identity_ref_trees.py:RefTrees.run_java	4
-mixed	scripts/lib/identity_tooling/ci/kept_jvm_call.py:call	4
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:MeasurePush.push	4
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:laid_over	5
 mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.callers	4
@@ -674,6 +669,4 @@ mixed	web/src/main/twirl/views/debug.scala.html.script1.js:applyUpsert	9
 mixed	web/src/main/twirl/views/debug.scala.html.script1.js:loadDetails	7
 mixed	web/src/main/twirl/views/debugReadModel.scala.html.script1.js:showDetails	5
 mixed	web/src/main/twirl/views/tasks.scala.html.script1.js:render	15
-fanout	android/app/src/main/java/pl/kinowo/ui/KinowoViewModel.kt	15
 fanout	ios/Kinowo/KinowoApp.swift	13
-distance	scripts/ci	0.32

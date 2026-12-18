@@ -85,3 +85,6 @@ module-edge	web->base	2026-12-18	kept module edge: reached transitively, web rea
 module-edge	web->http	2026-12-18	kept module edge: reached transitively, web reaches http through common's dependsOn for HttpFetch, ReadOutcome and HttpStatusException	1
 module-edge	worker->base	2026-12-18	kept module edge: reached transitively, worker reaches base through common's dependsOn for Stopwatch, FileRead, UrlHost, Sleep and Digest	1
 module-edge	worker->http	2026-12-18	kept module edge: reached transitively, worker reaches http through common's dependsOn for HttpFetch, ReadOutcome, HttpRead, ProxyConfig	1
+copies	infra/nix/files/identity-regressions.py|infra/nix/files/log-rates.py	2026-12-18	NixOS host scripts: Nix's writePython3Bin compiles each script alone, so the shared block cannot be imported from one module	4
+module-edge	identity->http	2026-12-18	kept module edge: declared transitively (identity->common->http); identity's FilmIdCounterStore reads like every repository in common, through MongoRead's ReadOutcome, a type common's API already exposes	1
+module-edge	scrapers->geodata	2026-12-18	kept module edge: declared transitively (scrapers->common->geodata); scrapers' source tables (UK, DE and ES feeds, AMC venues) are geodata's generated resources, read through geodata's one reader for that format, GeneratedTable	1

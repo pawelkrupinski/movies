@@ -140,6 +140,10 @@ adapter	py	scripts/lib/mongo/port_probe.py	network process
 adapter	js	infra/version-dashboard/src/shared/http.ts	network
 adapter	py	scripts/lib/tool_process.py	process clock
 adapter	py	scripts/lib/tool_git.py	process env
+# one kind of IO each, no decisions: the local mongod process and its data dir; the launchd service through launchctl and its plist; the kept JVM's socket
+adapter	py	scripts/local-mirror/start_local_mongo.py	process files
+adapter	py	scripts/local-mirror/service.py	process files
+adapter	py	scripts/lib/identity_tooling/ci/kept_jvm_call.py	network
 adapter	py	scripts/lib/governor/tool_pool.py	process env
 # the JVM gate as a wrapper command: it holds the kernel locks (files) and runs the command (process), the leaf of every caller
 adapter	py	scripts/jvm_gate_cli.py	process env clock files

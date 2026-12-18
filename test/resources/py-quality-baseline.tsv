@@ -31,4 +31,3 @@ limit	cycle	0
 limit	pyright	0
 family	scripts/lib/mongo/port_probe.py:PortProbe	0
 family	scripts/lib/tool_process.py:Runner	0
-copies	infra/nix/files/identity-regressions.py|infra/nix/files/log-rates.py	4
