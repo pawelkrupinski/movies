@@ -22,16 +22,16 @@ The table and its marks: scripts/ci/ratchet_diff.py.
 from __future__ import annotations
 
 import os
-import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass
 from typing import List, NoReturn, Optional
 
-# stdlib only: ratchet_diff_cli_test.py runs a copy of it in a scratch checkout, beside own-checkout and nothing else
+# ratchet_diff_cli_test.py runs a copy of it in a scratch checkout, beside own-checkout and the Files seam it imports
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
 # each measure: its name (its --out directory's and the table's --<name>-rows flag), its tool, the rows file it must
 # leave there, and the arguments it takes before --out
 MEASURES = (("quality", "quality-report", "rows.tsv", ()), ("coupling", "coupling-report", "rows.tsv", ()),
@@ -89,19 +89,18 @@ def guard_checkout(head: str) -> None:
         raise Refused("ratchet-diff: --measure measures this working tree: give <base> or <base>..HEAD")
 
 
-def measured_rows(work: str) -> List[str]:
+def measured_rows(files: Files, work: str) -> List[str]:
     """Each measure run over this tree, its output in a log; the table's row flags, or Refused naming one that wrote
     none (its log's tail first)."""
     rows: List[str] = []
     for name, tool, _, before_out in MEASURES:
         command = [os.path.join(ROOT, "scripts", tool), *before_out, "--out", os.path.join(work, name)]
-        with open(os.path.join(work, name + ".log"), "w") as log:
+        with files.writer(os.path.join(work, name + ".log")) as log:
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
     for name, _, rows_file, _ in MEASURES:
         path = os.path.join(work, name, rows_file)
-        if not os.path.isfile(path) or os.path.getsize(path) == 0:
-            with open(os.path.join(work, name + ".log")) as log:
-                sys.stderr.write("".join(log.readlines()[-20:]))
+        if not files.is_file(path) or files.size(path) == 0:
+            sys.stderr.write("".join(list(files.lines(os.path.join(work, name + ".log")))[-20:]))
             raise Refused(f"ratchet-diff: the {name} measure wrote no rows")
         rows += [f"--{name}-rows", path]
     return rows
@@ -116,7 +115,7 @@ def ended(signum: int, _frame: object) -> NoReturn:
     sys.exit(128 + signum)  # through the finally that removes the measures' directory
 
 
-def run(argv: List[str]) -> int:
+def run(argv: List[str], files: Files) -> int:
     o = read(argv)
     if o is None:
         print("Purpose: " + (__doc__ or ""), end="")
@@ -127,16 +126,13 @@ def run(argv: List[str]) -> int:
         return table(args + (["--head", head] if dots and head else []), o)
     guard_checkout(head)
     signal.signal(signal.SIGTERM, ended)
-    work = tempfile.mkdtemp()
-    try:
-        return table(args + measured_rows(work), o)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+    with files.scratch("ratchet-diff-") as work:
+        return table(args + measured_rows(files, work), o)
 
 
 def main() -> int:
     try:
-        return run(sys.argv[1:])
+        return run(sys.argv[1:], Files.here())
     except Refused as e:
         if str(e):
             print(e, file=sys.stderr)

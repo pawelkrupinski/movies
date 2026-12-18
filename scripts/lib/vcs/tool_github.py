@@ -19,8 +19,8 @@ from __future__ import annotations
 
 import gzip
 import os
-import shutil
 import json
+import shutil
 import sys
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, cast
@@ -28,15 +28,17 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, cast
 import atomic
 import tool_git
 import tool_process
+from seams.tool_files import Files
 
 
 class GhProcess:
     """The `gh` process and the files a download lands in, one effect a call (GitHub decides, this does)."""
 
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], gh: str) -> None:
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], gh: str, files: Files) -> None:
         self.runner = runner
         self.env = env
         self.gh = gh
+        self.files = files
 
     def capture(self, args: Sequence[str], timeout: float, input: Optional[str], closed_stdin: bool) -> tool_process.Captured:
         return self.runner.capture(tool_process.Command([self.gh, *args], self.env, timeout=timeout, input=input,
@@ -47,14 +49,13 @@ class GhProcess:
         sys.stderr.flush()
 
     def make_parent(self, dest: str) -> None:
-        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+        self.files.make_directories(os.path.dirname(dest) or ".")
 
     def is_file(self, path: str) -> bool:
-        return os.path.isfile(path)
+        return self.files.is_file(path)
 
     def discard(self, path: str) -> None:
-        if os.path.exists(path):
-            os.remove(path)
+        self.files.remove(path)
 
     def unpacked(self, packed: str, path: str) -> bool:
         return unpacked(packed, path)
@@ -66,11 +67,11 @@ def echoed(stderr: str, quiet: bool) -> bool:
 
 
 class GitHub:
-    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], gh: str = "gh") -> None:
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], gh: str = "gh", files: Optional[Files] = None) -> None:
         self.runner = runner
         self.env = env
         self.gh = gh
-        self.process = GhProcess(runner, env, gh)
+        self.process = GhProcess(runner, env, gh, files or Files.here())
 
     @classmethod
     def here(cls) -> "GitHub":

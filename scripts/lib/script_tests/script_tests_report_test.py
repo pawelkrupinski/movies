@@ -44,8 +44,8 @@ class KeptLogTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             log = os.path.join(d, "run.log")
             open(log, "w").write("x")
-            one = kept_log(log, d, "scripts/x-test.sh", "stamp", "wt-one")
-            two = kept_log(log, d, "scripts/x-test.sh", "stamp", "wt-two")
+            one = kept_log(Files.here(), log, d, "scripts/x-test.sh", "stamp", "wt-one")
+            two = kept_log(Files.here(), log, d, "scripts/x-test.sh", "stamp", "wt-two")
         self.assertIn("-wt-one-", one or "")
         self.assertIn("-wt-two-", two or "")
         self.assertNotEqual(one, two)

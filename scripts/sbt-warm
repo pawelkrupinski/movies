@@ -127,7 +127,6 @@ from __future__ import annotations
 
 import datetime
 import fcntl
-import glob
 import hashlib
 import os
 import sys
@@ -179,13 +178,13 @@ def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     home = os.path.expanduser("~")
     env.setdefault("KINOWO_IDENTITY_CACHE", os.path.join(home, ".cache/kinowo-identity"))
     state = env.get("KINOWO_SBT_WARM_STATE") or os.path.join(home, ".cache/kinowo-sbt-warm")
-    os.makedirs(state, exist_ok=True)
+    files = Files(LocalDisk(), "/")
+    files.make_directories(state)
     root = checkout_root()
     checkout = Checkout(root, hashlib.sha1(root.encode()).hexdigest()[:12], state)
     now = datetime.datetime.now
     log = say_to_stderr(keeper, now)
     gate = compose_gate(env, lambda: root, raw_stderr, env["KINOWO_IDENTITY_CACHE"])
-    files = Files(LocalDisk(), "/")
     servers = Servers(Procs(), state, log, time.sleep, now, files, lock_busy, home)
     runner = tool_git.shared_runner()
     places = Places(root, os.path.join(env["KINOWO_IDENTITY_CACHE"], "refs"),
@@ -213,13 +212,14 @@ def stop(t: Tools, argv: List[str]) -> int:
 def status(t: Tools) -> int:
     pid = t.servers.pid(t.checkout.root)
     print(f"this checkout ({t.checkout.root}): " + (f"server pid {pid}" if pid is not None else "no server"))
-    for mark in sorted(glob.glob(os.path.join(glob.escape(t.checkout.state), "*.root"))):
+    files = t.servers.files
+    for mark in files.matching(t.checkout.state, "*.root"):
         prefix = mark[: -len(".root")]
         pid_file, keep = prefix + ".pid", prefix + ".keep.flock"
-        kept = t.servers.text(pid_file) if os.path.exists(pid_file) else "?"
+        kept = t.servers.text(pid_file) if files.exists(pid_file) else "?"
         keeper = t.servers.text(keep) if lock_busy(keep) else "none"
         try:
-            used = machine.local_text("%Y-%m-%d %H:%M", os.stat(prefix + ".used").st_mtime)
+            used = machine.local_text("%Y-%m-%d %H:%M", files.mtime(prefix + ".used"))
         except OSError:
             used = ""
         print(f"kept: {t.servers.text(mark)} (pid {kept}, keeper {keeper}, last used {used})")
@@ -262,8 +262,7 @@ def exclusive(t: Tools, argv: List[str]) -> int:
             return 75
         t.sleep(1)
         waited += 1
-    with open(t.checkout.file(".exclusive"), "w") as f:
-        f.write(f"{os.getpid()} {who}\n")
+    t.servers.files.write_text(t.checkout.file(".exclusive"), f"{os.getpid()} {who}\n")
     os.set_inheritable(fd, True)
     machine.replace(command)
 

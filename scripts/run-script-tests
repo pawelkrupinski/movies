@@ -139,10 +139,8 @@
 from __future__ import annotations
 
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, MutableMapping, Optional, Sequence, Tuple
@@ -236,7 +234,7 @@ REFUSALS: Sequence[Tuple[Callable[[Options], bool], str]] = (
 
 
 def checked(o: Options) -> Options:
-    if not os.path.isdir(o.root):
+    if not o.files.is_dir(o.root):
         raise Usage(f"--root {o.root} is no directory")
     o.root = os.path.abspath(o.root)
     return settled(o)
@@ -260,12 +258,12 @@ def say(line: str) -> None:
     sys.stderr.flush()
 
 
-def linked_bash(scratch: str, name: str, bash: str, flag: str) -> str:
+def linked_bash(files: Files, scratch: str, name: str, bash: str, flag: str) -> str:
     """A directory holding `bash` as `bash` (first on a PATH: what a test or tool starts by `bash` runs)."""
-    if not (os.path.isfile(bash) and os.access(bash, os.X_OK)):
+    if not (files.is_file(bash) and os.access(bash, os.X_OK)):
         raise Usage(f"{flag} {bash} is no executable")
     directory = os.path.join(scratch, name)
-    os.makedirs(directory)
+    files.make_directories(directory)
     os.symlink(bash, os.path.join(directory, "bash"))
     return directory
 
@@ -345,10 +343,10 @@ class Floor:
 def floor_scope(o: Options, env: MutableMapping[str, str], scratch: str) -> Floor:
     """--bash first on every PATH; --floor's own scope worked out by its own rules (FLOOR), to run in this run."""
     if o.bash:
-        env["PATH"] = linked_bash(scratch, "bash-bin", o.bash, "--bash") + os.pathsep + env.get("PATH", "")
+        env["PATH"] = linked_bash(o.files, scratch, "bash-bin", o.bash, "--bash") + os.pathsep + env.get("PATH", "")
     if not o.floor:
         return Floor()
-    return Floor(linked_bash(scratch, "floor-bin", o.floor, "--floor"), [t.path for t in select(o, o.floor).tests])
+    return Floor(linked_bash(o.files, scratch, "floor-bin", o.floor, "--floor"), [t.path for t in select(o, o.floor).tests])
 
 
 def listed(chosen: Selection) -> int:
@@ -430,7 +428,7 @@ def main(argv: List[str], files: Files) -> int:
         os.chdir(o.root)
         if o.reads:
             return print_reads(o.files, o.root)
-        scratch = tempfile.mkdtemp(prefix="run-script-tests.")
+        scratch = files.make_scratch("run-script-tests.")
         return run(o, env, scratch, tree_check)
     except Usage as e:
         sys.stderr.write(f"run-script-tests: {e}\n" + usage())
@@ -440,7 +438,7 @@ def main(argv: List[str], files: Files) -> int:
         return 2
     finally:
         if scratch:
-            shutil.rmtree(scratch, ignore_errors=True)
+            files.remove_tree(scratch)
 
 
 if __name__ == "__main__":

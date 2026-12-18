@@ -19,7 +19,8 @@ from harness import cli_harness  # noqa: E402
 
 ROOT = cli_harness.ROOT
 TOOL = cli_harness.tool_path("scripts/ratchet_diff_cli.py", "scripts/ratchet-diff")
-COPIED = ("scripts/ratchet-diff", "scripts/ratchet_diff_cli.py", "scripts/own-checkout")
+COPIED = ("scripts/ratchet-diff", "scripts/ratchet_diff_cli.py", "scripts/own-checkout", "scripts/lib/seams/tool_files.py",
+          "scripts/lib/seams/in_memory_disk.py", "scripts/lib/atomic.py")
 # A stub measure: logs that it ran, writes its rows into --out unless told not to, and fails as the real ones may
 MEASURE = r'''#!/usr/bin/env python3
 import os, sys
@@ -58,6 +59,7 @@ class RatchetDiffTest(cli_harness.ToolCase):
         self.other = self.checkout("other")
         for relative in COPIED:
             if os.path.exists(os.path.join(ROOT, relative)):
+                os.makedirs(os.path.dirname(os.path.join(self.root, relative)), exist_ok=True)
                 shutil.copy(os.path.join(ROOT, relative), os.path.join(self.root, relative))
         for name in ("quality-report", "coupling-report", "js-quality-report", "mobile-quality-report", "config-quality-report", "nosync-report"):
             self.executable(f"root/scripts/{name}", MEASURE)

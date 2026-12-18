@@ -7,7 +7,6 @@ window kept for the report and the tree check."""
 from __future__ import annotations
 
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -140,7 +139,7 @@ class Pool:
         return os.path.join(self.plan.floor_bin, "bash") if path in self.plan.floor_tests else "bash"
 
     def start(self, key: str, path: str) -> Running:
-        log = open(self.file(key, "log"), "w")
+        log = self.files.writer(self.file(key, "log"))
         argv = tool_python.isolated(self.tools.bounded, str(self.plan.timeout), self.interpreter(path), path,
                                     python=sys.executable)
         root = machine.spawn(argv, machine.Ran(cwd=self.plan.root, env=self.test_env(path), out=log, err=log))
@@ -160,7 +159,7 @@ class Pool:
         r.watch.wait()
         code = r.root.returncode if r.root.returncode is not None else r.root.wait()
         return Result(shell_status(code), int(machine.monotonic() - r.began), r.start, int(machine.wall()),
-                      marked(self.file(r.key, "stalled")))
+                      marked(self.files, self.file(r.key, "stalled")))
 
     def cost(self, index: int) -> int:
         """The cores a planned run holds of the budget: its declared width, or one."""
@@ -218,9 +217,12 @@ def shell_status(code: int) -> int:
     return 128 - code if code < 0 else code
 
 
-def marked(path: str) -> bool:
+def marked(files: Files, path: str) -> bool:
     """Whether the mark file holds anything (the stall watchdog wrote its label)."""
-    return os.path.exists(path) and os.path.getsize(path) > 0
+    try:
+        return files.size(path) > 0
+    except OSError:
+        return False
 
 
 def failing_cases(lines: Sequence[str]) -> List[str]:
@@ -245,13 +247,13 @@ def kept_name(stamp: str, checkout: str, pid: int, path: str) -> str:
     return "-".join(part for part in (stamp, checkout, str(pid)) if part) + f"-{os.path.basename(path)}.log"
 
 
-def kept_log(log: str, log_dir: str, path: str, stamp: str, checkout: str = "") -> Optional[str]:
+def kept_log(files: Files, log: str, log_dir: str, path: str, stamp: str, checkout: str = "") -> Optional[str]:
     """The whole log kept under `log_dir`: its path, None when it cannot be. The name carries the CHECKOUT's name: the
     directory is shared by every worktree, and a lane read a neighbour's log for its own failure (2026-12-14)."""
     kept = os.path.join(log_dir, kept_name(stamp, checkout, os.getpid(), path))
     try:
-        os.makedirs(log_dir, exist_ok=True)
-        shutil.copyfile(log, kept)
+        files.make_directories(log_dir)
+        files.copy_file(log, kept)
     except OSError:
         return None
     return kept

@@ -9,11 +9,11 @@ metadata (.metadata_never_index, .DS_Store) is no test's, nor are the build outp
 from __future__ import annotations
 
 import os
-import shutil
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Protocol, Sequence, Set, Tuple
 
 from script_tests.select.script_tests_changed import Git
+from seams.tool_files import Files
 
 MACOS = (".metadata_never_index", ".DS_Store")
 # BUILD OUTPUTS sbt owns, judged by rule and never by timing: the landing check's sbt makes target/ in a fresh worktree
@@ -103,8 +103,9 @@ class Attribution:
     seconds; `wait(seconds)` sleeps; `now()` the wall clock)."""
 
     def __init__(self, root: str, scratch: str, again: Again, wait: Callable[[float], None],
-                 now: Callable[[], float]) -> None:
+                 now: Callable[[], float], files: Files) -> None:
         self.root, self.aside, self.again, self.wait, self.now = root, os.path.join(scratch, "aside"), again, wait, now
+        self.files = files
         self.moved: List[str] = []
 
     def candidates(self, paths: Sequence[str], windows: Dict[int, Window]) -> Dict[str, List[int]]:
@@ -119,8 +120,8 @@ class Attribution:
         for path in paths:
             if present(self.root, path):
                 target = os.path.join(into, path.rstrip("/"))
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                shutil.move(os.path.join(self.root, path.rstrip("/")), target)
+                self.files.make_directories(os.path.dirname(target))
+                self.files.move(os.path.join(self.root, path.rstrip("/")), target)
                 moved.append(path)
         return moved
 
@@ -129,8 +130,8 @@ class Attribution:
         for path in self.moved:
             here = os.path.join(self.root, path.rstrip("/"))
             if not os.path.lexists(here):
-                os.makedirs(os.path.dirname(here), exist_ok=True)
-                shutil.move(os.path.join(self.aside, path.rstrip("/")), here)
+                self.files.make_directories(os.path.dirname(here))
+                self.files.move(os.path.join(self.aside, path.rstrip("/")), here)
         self.moved = []
 
     def made_again(self, path: str, movable: Set[str], since: float) -> bool:

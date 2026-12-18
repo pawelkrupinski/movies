@@ -74,11 +74,10 @@ def python_shebang(first: bytes) -> bool:
     return first.startswith(b"#!") and b"python" in first
 
 
-def first_line(root: str, path: str) -> bytes:
+def first_line(files: Files, root: str, path: str) -> bytes:
     """The file's first (at most 200) bytes up to the newline; none when it cannot be read."""
     try:
-        with open(os.path.join(root, path), "rb") as f:
-            return f.readline(200)
+        return next(iter(files.lines(os.path.join(root, path), "replace")), "").encode()[:200]
     except OSError:
         return b""
 
@@ -90,42 +89,38 @@ def tracked(root: str) -> List[str]:
                           check=True, capture_output=True, text=True).stdout.split("\n")
 
 
-def is_file(root: str, path: str) -> bool:
+def is_file(files: Files, root: str, path: str) -> bool:
     """Whether the path is a file in the checkout (a tracked file deleted in the tree is none)."""
-    return os.path.isfile(os.path.join(root, path))
+    return files.is_file(os.path.join(root, path))
 
 
 class Tree:
     """The checkout at `root` as the measure lists it, one effect a call: the tracked files, whether one is a file, a
     file's first line."""
 
-    def __init__(self, root: str) -> None:
-        self.root = root
+    def __init__(self, root: str, files: Files = Files.here()) -> None:
+        self.root, self.files = root, files
 
     def tracked(self) -> List[str]:
         return tracked(self.root)
 
     def is_file(self, path: str) -> bool:
-        return is_file(self.root, path)
+        return is_file(self.files, self.root, path)
 
     def first_line(self, path: str) -> bytes:
-        return first_line(self.root, path)
+        return first_line(self.files, self.root, path)
 
 
 def python_paths(tree: Tree) -> List[str]:
     return sorted(p for p in set(tree.tracked()) if tree.is_file(p) and is_python(tree, p))
 
 
-def python_files(root: str) -> List[str]:
-    return python_paths(Tree(root))
+def python_files(root: str, files: Files = Files.here()) -> List[str]:
+    return python_paths(Tree(root, files))
 
 
-def read_sources(root: str, paths: Sequence[str]) -> Dict[str, str]:
-    out: Dict[str, str] = {}
-    for p in paths:
-        with open(os.path.join(root, p), encoding="utf-8", errors="replace") as f:
-            out[p] = f.read()
-    return out
+def read_sources(root: str, paths: Sequence[str], files: Files = Files.here()) -> Dict[str, str]:  # the extractor passes none
+    return {p: files.read_text(os.path.join(root, p), "replace") for p in paths}
 
 
 def parse_all(sources: Dict[str, str]) -> Dict[str, ast.AST]:
@@ -217,8 +212,8 @@ def over_limit(rows: List[Row]) -> List[Row]:
 
 def measure(root: str, typed: Optional[List[str]], checking: bool, disk: Files) -> Tuple[List[Row], Set[str], List[family_rows.Health]]:
     """The rows, and, `checking`, the migrated tools' files (migrated.py: held with no row), and the families measured."""
-    files = python_files(root)
-    sources = read_sources(root, files)
+    files = python_files(root, disk)
+    sources = read_sources(root, files, disk)
     p = parsed(sources)
     healths = family_healths(p)
     baseline = baseline_ratchet.parse(disk.read_text_or(os.path.join(root, py_quality_ratchet.BASELINE), ""))
@@ -247,7 +242,7 @@ def out_directory(args: argparse.Namespace, disk: Files) -> str:
 
 def families_report(args: argparse.Namespace, disk: Files) -> int:
     """`--families`: the families alone (no pyright), ranked, into --out or a scratch directory."""
-    p = parsed(read_sources(args.root, python_files(args.root)))
+    p = parsed(read_sources(args.root, python_files(args.root, disk), disk))
     print(said_families(out_directory(args, disk), family_healths(p), disk).report, end="")
     return 0
 

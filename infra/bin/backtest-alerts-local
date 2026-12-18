@@ -41,10 +41,8 @@ import importlib.machinery
 import importlib.util
 import os
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from types import ModuleType
 from typing import Any, Callable, Dict, List, Mapping, NoReturn, Optional, Sequence, Set, TextIO, Tuple
@@ -121,13 +119,13 @@ def blocks_for(metas: Mapping[str, Dict[str, Any]], intervals: Sequence[Tuple[fl
 # ── THE RUN ──────────────────────────────────────────────────────────────────────────────────────
 
 
-def governed(command: List[str], label: str = "backtest-alerts-local") -> List[str]:
+def governed(command: List[str], files: Files, label: str = "backtest-alerts-local") -> List[str]:
     """`command` under a governor ticket (scripts/gov-run, `agentctl gov`) where the governor governs: Prometheus over
     two weeks of blocks takes a few GB and the parallel queries take cores, like an sbt JVM. While the laptop is
     starved it waits for admission, then starts by itself; it rides a parent's ticket and takes none in a check's hook,
     off the Mac or with KINOWO_GOVERNOR=0 (gov-run)."""
     gov_run = os.path.join(ROOT, "scripts", "gov-run")
-    if not os.path.exists(gov_run):
+    if not files.exists(gov_run):
         return command
     return [gov_run, "--job", "backtest", "--cores", "3", "--mem", "5", "--label", label, "--"] + command
 
@@ -138,8 +136,8 @@ def prepare(args: argparse.Namespace, backtest_paths: List[str], files: Files, h
     `backtest_paths` are the backtest-alerts whose rules decide what is needed (a replay's base and head)."""
     started = time.time()
     cache = Cache(args.cache)
-    generation, metas, needed, missing, copied = bring_up_to_date(args, backtest_paths, out, cache)
-    run_dir = tempfile.mkdtemp(prefix="run-", dir=cache.root)
+    generation, metas, needed, missing, copied = bring_up_to_date(args, backtest_paths, out, cache, files)
+    run_dir = files.new_directory(cache.root, "run-")
     snapshot = assemble(cache, generation, needed, os.path.join(run_dir, "snapshot"))
     version = cache.read(generation, "buildinfo.json")["data"]["version"]
     binary = prometheus_for(version, cache.root, os.environ.get("BACKTEST_PROMETHEUS_BINARY"), files, http)
@@ -147,14 +145,14 @@ def prepare(args: argparse.Namespace, backtest_paths: List[str], files: Files, h
     return run_dir, snapshot, binary
 
 
-def bring_up_to_date(args: argparse.Namespace, backtest_paths: List[str], out: TextIO, cache: Cache
+def bring_up_to_date(args: argparse.Namespace, backtest_paths: List[str], out: TextIO, cache: Cache, files: Files
                      ) -> Tuple[str, Dict[str, Any], List[str], List[str], int]:
     """The cache synced (not with --offline) and pruned: (generation, the blocks' metas, the blocks this run needs,
     those it had to copy, the bytes copied)."""
     generation = chosen_generation(cache, args.offline, args.remote)
     pull = cache.read(generation, "pull.json")
     metas = {u: cache.meta(u) for u in pull["blocks"]}
-    needed = needed_blocks(args, backtest_paths, metas, window_end(args.end_time, pull), failing_log(args))
+    needed = needed_blocks(args, backtest_paths, metas, window_end(args.end_time, pull), failing_log(args, files))
     missing = missing_blocks(cache, generation, needed, args.offline)
     copied = copy_missing(args.remote, cache, generation, needed, missing, args.keep_free_gb, out)
     prune_when_online(cache, args.offline)
@@ -193,9 +191,9 @@ def synced_generation(cache: Cache, remote: str) -> str:
     return sync_generation(cache, remote)
 
 
-def failing_log(args: argparse.Namespace) -> Optional[str]:
+def failing_log(args: argparse.Namespace, files: Files) -> Optional[str]:
     """The text of the failing run's log --from-log names, None without one."""
-    return open(args.from_log, encoding="utf-8", errors="replace").read() if args.from_log else None
+    return files.read_text(args.from_log, "replace") if args.from_log else None
 
 
 def needed_blocks(args: argparse.Namespace, backtest_paths: List[str], metas: Dict[str, Any], end: float,
@@ -316,15 +314,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse(sys.argv[1:] if argv is None else argv)
     tool = os.environ.get("BACKTEST_ALERTS") or os.path.join(HERE, "backtest-alerts")
     started = time.time()
+    files = Files.here()
     try:
-        run_dir, snapshot, binary = prepare(args, [os.path.join(HERE, "backtest-alerts")], Files.here(), Http.here())
+        run_dir, snapshot, binary = prepare(args, [os.path.join(HERE, "backtest-alerts")], files, Http.here())
     except (SyncError, OSError) as err:
         print("backtest-alerts-local: %s" % err, file=sys.stderr)
         return 2
     try:
-        done = subprocess.run(governed(backtest_command(tool, snapshot, binary, scope_arguments(args))), cwd=ROOT)
+        done = subprocess.run(governed(backtest_command(tool, snapshot, binary, scope_arguments(args)), files), cwd=ROOT)
     finally:
-        shutil.rmtree(run_dir, ignore_errors=True)
+        files.remove_tree(run_dir)
     print("backtest-alerts-local: %.0f s in all (sync %s)" % (time.time() - started, "skipped" if args.offline
                                                               else "included"))
     return done.returncode

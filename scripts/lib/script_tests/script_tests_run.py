@@ -204,7 +204,7 @@ class Run:
     def attribute(self, before: Sequence[str]) -> None:
         results, plan = self.pool.results, self.pool.plan
         windows = {i: Window(r.start, r.end, r.seconds) for i, r in results.items()}
-        check = Attribution(plan.root, plan.scratch, self.pool.run_alone, self.sleep, machine.wall)
+        check = Attribution(plan.root, plan.scratch, self.pool.run_alone, self.sleep, machine.wall, self.pool.files)
         left = check.attribute(before, tree_state(self.git), windows)
         for index in sorted(left.polluted):
             self.report.pollute(plan.paths[index], left.polluted[index])

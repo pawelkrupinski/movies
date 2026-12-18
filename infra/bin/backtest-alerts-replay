@@ -36,10 +36,8 @@ import importlib.util
 import os
 import re
 import shlex
-import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -151,7 +149,7 @@ def remote_command(remote_dir: str, scoped_flags: Sequence[str], passthrough: Op
 UNPACK = 'd=$(mktemp -d /tmp/backtest-replay.XXXXXXXX) && echo "$d" && tar -x -C "$d"'
 
 
-def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str]) -> str:
+def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str], files: Files) -> str:
     """PASS, FAIL or ERROR for one revision on the host; the backtest's output streams to ours."""
     remote_dir: Optional[str] = None
     print("== %s (%s) on %s" % (rev, sha[:8], host), flush=True)
@@ -163,9 +161,8 @@ def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str]) -> st
         remote_dir = unpack.stdout.strip() or None  # the host's own private directory, once it made one
         if archive.wait() != 0 or unpack.returncode != 0 or remote_dir is None:
             return "ERROR"
-        with open(log_path, "rb") as handle:
-            if run(["ssh", host, "cat > %s/red-run.log" % remote_dir], stdin=handle).returncode != 0:
-                return "ERROR"
+        if run(["ssh", host, "cat > %s/red-run.log" % remote_dir], input=files.read_bytes(log_path)).returncode != 0:
+            return "ERROR"
         command = remote_command(remote_dir, scope_for(host, remote_dir, scope, log_path),
                                  os.environ.get("BACKTEST_REPLAY_PROMETHEUS_BINARY"))
         return verdict_of(run(["ssh", host, command], input=REMOTE.encode()).returncode)
@@ -200,7 +197,7 @@ def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], l
     trees: Dict[str, str] = {}
     for label, sha in revisions:
         tree = os.path.join(scratch, label)
-        os.makedirs(tree)
+        files.make_directories(tree)
         archive = subprocess.Popen(["git", "archive", sha, "infra", "scripts"], stdout=subprocess.PIPE)
         unpack = run(["tar", "-x", "-C", tree], stdin=archive.stdout)
         if archive.stdout is not None:
@@ -224,12 +221,12 @@ def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], l
         for label, sha in revisions:
             print("== %s (%s) locally" % (label, sha[:8]), flush=True)
             flags = local_scope(tools[label], scope, log_path) + ["--days", str(args.days), "--no-write", "--end", copy_end]
-            command = local.governed(local.backtest_command(tools[label], snapshot, binary, flags))
+            command = local.governed(local.backtest_command(tools[label], snapshot, binary, flags), files)
             done = run(command, cwd=trees[label])
             verdicts[label] = verdict_of(done.returncode)
             print("-- %s: %s" % (label, verdicts[label]), flush=True)
     finally:
-        shutil.rmtree(run_dir, ignore_errors=True)
+        files.remove_tree(run_dir)
     return verdicts
 
 
@@ -255,20 +252,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.local:
         load_local().ensure_yaml()
 
-    with tempfile.TemporaryDirectory(prefix="backtest-replay-") as scratch:
-        return verdict(args, argv, scratch, Files.here(), Http.here())
+    files = Files.here()
+    with files.scratch("backtest-replay-") as scratch:
+        return verdict(args, argv, scratch, files, Http.here())
 
 
 def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str, files: Files, http: Http) -> int:
     log_path = os.path.join(scratch, "red-run.log")
-    with open(log_path, "w", encoding="utf-8") as handle:
-        handle.write(log_of_run(args.from_run) if args.from_run else "")
+    files.write_text(log_path, log_of_run(args.from_run) if args.from_run else "")
     scope = scope_flags(args, log_path)
     revisions = resolved_revisions(args)
     if revisions is None:
         return 2
     verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http) if args.local
-                else remote_verdicts(args, revisions, log_path, scope))
+                else remote_verdicts(args, revisions, log_path, scope, files))
     if "ERROR" in verdicts.values():
         return 2
     print("Fix-Replay: %s base=%s head=%s" % (invoked(argv), verdicts["base"], verdicts["head"]))
@@ -292,10 +289,11 @@ def resolved_revisions(args: argparse.Namespace) -> Optional[List[Tuple[str, str
     return revisions
 
 
-def remote_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str]) -> Dict[str, str]:
+def remote_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
+                    files: Files) -> Dict[str, str]:
     verdicts: Dict[str, str] = {}
     for (label, sha), rev in zip(revisions, (args.base, args.head)):
-        verdicts[label] = replay(args.host, rev, sha, log_path, scope)
+        verdicts[label] = replay(args.host, rev, sha, log_path, scope, files)
         print("-- %s: %s%s" % (label, verdicts[label], " (harness error: exit 2 or a failed ssh/step)"
                                if verdicts[label] == "ERROR" else ""), flush=True)
     return verdicts
