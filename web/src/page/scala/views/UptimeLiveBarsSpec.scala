@@ -112,7 +112,7 @@ class UptimeLiveBarsSpec extends AnyFlatSpec with Matchers with ServedPageSuite 
 
       page.evalInt(allBars) shouldBe UptimeMonitor.MaxBuckets
       page.evalBool("__uptime.detailOnlyForBars('TestSvc')") shouldBe true
-      page.evalInt("Object.keys(barSlots).length") should be <= UptimeMonitor.MaxBuckets
+      page.evalInt("Object.keys(uptimePage.barSlots).length") should be <= UptimeMonitor.MaxBuckets
     }
   }
 

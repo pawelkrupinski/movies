@@ -39,7 +39,7 @@
     locateAt: function (lat, lon) {
       navigator.geolocation.getCurrentPosition = function (ok) { ok({ coords: { latitude: lat, longitude: lon } }); };
       window.pickPickerCity = function (city) { panes.picked = city; };
-      window.locatePickerAnywhere();
+      window.locatePickerAnywhere(window.pickerPage);
     },
   };
   window.__panes = panes;

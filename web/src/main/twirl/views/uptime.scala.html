@@ -150,29 +150,30 @@
   <script src="@routes.Assets.versioned("js/adminText.js")"></script>
   <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
   <script>
-    var overlay = document.getElementById('overlay');
     var statusLabels = {green:'All OK',yellow:'Degraded',red:'Unavailable',zero:'No screenings',empty:'No data'};
 
     // Expand the compact payload (controllers.UptimeBarPayload) into the two maps
     // hover and the live feed read: slot labels by timestamp, and each service's
     // recorded buckets by timestamp.
-    var barPayload = JSON.parse(document.getElementById('uptime-bars').textContent);
-    var slotTimestamps = barPayload.slots.map(function(s) { return String(s[0]); });
-    var barSlots = {}, barDetail = {};
-    barPayload.slots.forEach(function(s) {
-      barSlots[String(s[0])] = {timeFrom: s[1], timeTo: s[2], dateLabel: s[3]};
-    });
-    Object.keys(barPayload.data).forEach(function(service) {
-      var buckets = barDetail[service] = {};
-      barPayload.data[service].forEach(function(b) {
-        buckets[slotTimestamps[b[0]]] = {
-          status: barPayload.statuses[b[1]], successes: b[2], failures: b[3], zeroes: b[4],
-          fallback: (b[5] & @controllers.UptimeBarPayload.FallbackFlag) !== 0,
-          thin: (b[5] & @controllers.UptimeBarPayload.ThinFlag) !== 0,
-          errors: b.slice(6).map(function(i) { return barPayload.errors[i]; })
-        };
+    function expandBarPayload(barPayload) {
+      var slotTimestamps = barPayload.slots.map(function(s) { return String(s[0]); });
+      var barSlots = {}, barDetail = {};
+      barPayload.slots.forEach(function(s) {
+        barSlots[String(s[0])] = {timeFrom: s[1], timeTo: s[2], dateLabel: s[3]};
       });
-    });
+      Object.keys(barPayload.data).forEach(function(service) {
+        var buckets = barDetail[service] = {};
+        barPayload.data[service].forEach(function(b) {
+          buckets[slotTimestamps[b[0]]] = {
+            status: barPayload.statuses[b[1]], successes: b[2], failures: b[3], zeroes: b[4],
+            fallback: (b[5] & @controllers.UptimeBarPayload.FallbackFlag) !== 0,
+            thin: (b[5] & @controllers.UptimeBarPayload.ThinFlag) !== 0,
+            errors: b.slice(6).map(function(i) { return barPayload.errors[i]; })
+          };
+        });
+      });
+      return {slotTimestamps: slotTimestamps, barSlots: barSlots, barDetail: barDetail};
+    }
 
     // A bucket with no entry never recorded anything — that IS "no data", and the
     // bar already renders grey for it. Keeps the payload to real activity only.
@@ -200,30 +201,20 @@
     // ONE delegated hover for every bar — per-bar listeners on ~70k bars were most
     // of the page's own load time. `mouseover` bubbles; a bar is a leaf, so the
     // event's target is the bar itself.
-    function showBarDetail(el, ev) {
+    function showBarDetail(page, el, ev) {
       var ts = el.dataset.ts;
       var row = el.closest('.row[data-service]');
       if (!ts || !row) return;
       var service = row.getAttribute('data-service');
-      var slot = barSlots[ts] || {timeFrom:'', timeTo:'', dateLabel:''};
-      var d = (barDetail[service] && barDetail[service][ts]) || EMPTY_BUCKET;
+      var slot = page.barSlots[ts] || {timeFrom:'', timeTo:'', dateLabel:''};
+      var d = (page.barDetail[service] && page.barDetail[service][ts]) || EMPTY_BUCKET;
 
-      overlay.innerHTML = barOverlayHtml(service, slot, d);
-      overlay.classList.add('visible');
-      positionOverlay(ev);
+      page.overlay.innerHTML = barOverlayHtml(service, slot, d);
+      page.overlay.classList.add('visible');
+      positionOverlay(page.overlay, ev);
     }
-    document.addEventListener('mouseover', function(ev) {
-      var el = ev.target;
-      if (el.classList && el.classList.contains('bar') && el.dataset.ts) showBarDetail(el, ev);
-    });
-    document.addEventListener('mousemove', function(ev) {
-      if (overlay.classList.contains('visible')) positionOverlay(ev);
-    });
-    document.addEventListener('mouseout', function(ev) {
-      if (ev.target.classList && ev.target.classList.contains('bar')) overlay.classList.remove('visible');
-    });
 
-    function positionOverlay(ev) {
+    function positionOverlay(overlay, ev) {
       var x = ev.clientX + 12, y = ev.clientY - overlay.offsetHeight - 8;
       if (y < 4) y = ev.clientY + 16;
       if (x + overlay.offsetWidth > window.innerWidth - 8) x = ev.clientX - overlay.offsetWidth - 12;
@@ -235,24 +226,29 @@
     // ONE markup string per row, which the browser parses far faster than ~70k
     // element-by-element appends. Timestamps and class names are digits and
     // letters, so nothing here needs escaping.
-    document.querySelectorAll('.row[data-service] .bars').forEach(function(barsDiv) {
-      var buckets = barDetail[barsDiv.parentNode.getAttribute('data-service')] || {};
-      var html = '';
-      for (var i = 0; i < slotTimestamps.length; i++) {
-        var ts = slotTimestamps[i], d = buckets[ts];
-        html += '<div class="' + (d ? barClass(d) : 'bar empty') + '" data-ts="' + ts + '"></div>';
-      }
-      barsDiv.innerHTML = html;
-    });
+    function renderBars(page) {
+      document.querySelectorAll('.row[data-service] .bars').forEach(function(barsDiv) {
+        var buckets = page.barDetail[barsDiv.parentNode.getAttribute('data-service')] || {};
+        var html = '';
+        for (var i = 0; i < page.slotTimestamps.length; i++) {
+          var ts = page.slotTimestamps[i], d = buckets[ts];
+          html += '<div class="' + (d ? barClass(d) : 'bar empty') + '" data-ts="' + ts + '"></div>';
+        }
+        barsDiv.innerHTML = html;
+      });
+    }
 
     // Index rows by service once so a live update is an O(1) lookup, not a
     // full-document querySelectorAll per message. As the cinema roster grows,
     // batch handling stays cheap.
-    var rowsByService = {};
-    document.querySelectorAll('.row[data-service]').forEach(function(row) {
-      var s = row.getAttribute('data-service');
-      (rowsByService[s] = rowsByService[s] || []).push(row);
-    });
+    function indexRowsByService() {
+      var rowsByService = {};
+      document.querySelectorAll('.row[data-service]').forEach(function(row) {
+        var s = row.getAttribute('data-service');
+        (rowsByService[s] = rowsByService[s] || []).push(row);
+      });
+      return rowsByService;
+    }
 
     // Slot width (ms) — mirrors UptimeMonitor.BucketDurationMs so the live
     // append can tell a one-slot step from a multi-slot idle gap.
@@ -268,11 +264,11 @@
     // A live frame carries the same fields the server-rendered payload holds, so
     // folding it in keeps hover reading from one place whether a bucket arrived
     // in the initial render or over SSE.
-    function recordUpdate(d) {
+    function recordUpdate(page, d) {
       var ts = String(d.bucketTs);
-      if (!barSlots[ts]) slotTimestamps.push(ts);
-      barSlots[ts] = {timeFrom: d.timeFrom, timeTo: d.timeTo, dateLabel: d.dateLabel};
-      (barDetail[d.service] = barDetail[d.service] || {})[ts] = {
+      if (!page.barSlots[ts]) page.slotTimestamps.push(ts);
+      page.barSlots[ts] = {timeFrom: d.timeFrom, timeTo: d.timeTo, dateLabel: d.dateLabel};
+      (page.barDetail[d.service] = page.barDetail[d.service] || {})[ts] = {
         status: d.status, successes: d.successes, failures: d.failures,
         zeroes: d.zeroes, errors: d.errors, fallback: d.fallback, thin: d.thin
       };
@@ -282,15 +278,15 @@
       return 'bar ' + d.status + (d.fallback ? ' fallback' : '') + (d.thin ? ' thin' : '');
     }
 
-    function applyUpdate(d) {
-      var rows = rowsByService[d.service];
+    function applyLiveUpdate(page, d) {
+      var rows = page.rowsByService[d.service];
       if (!rows) return;   // a service with no rendered row appears only on reload
-      recordUpdate(d);
-      rows.forEach(function(row) { upsertBar(row.querySelector('.bars'), d); });
-      forgetSlotsBefore(Number(d.bucketTs) - @UptimeMonitor.MaxBuckets * BUCKET_MS);
+      recordUpdate(page, d);
+      rows.forEach(function(row) { upsertBar(page, row.querySelector('.bars'), d); });
+      forgetSlotsBefore(page, Number(d.bucketTs) - @UptimeMonitor.MaxBuckets * BUCKET_MS);
     }
 
-    function upsertBar(barsDiv, d) {
+    function upsertBar(page, barsDiv, d) {
       var bar = barsDiv.querySelector('.bar[data-ts="' + String(d.bucketTs) + '"]');
       if (bar) {
         bar.className = barClass(d);
@@ -309,51 +305,71 @@
       var last = barsDiv.lastElementChild;
       var lastTs = last && last.dataset.ts ? Number(last.dataset.ts) : null;
       var newTs = Number(d.bucketTs);
-      if (lastTs !== null && newTs < lastTs) insertReplayedBar(barsDiv, d, newTs);
-      else appendLiveBar(barsDiv, d, newTs, lastTs);
+      if (lastTs !== null && newTs < lastTs) insertReplayedBar(page, barsDiv, d, newTs);
+      else appendLiveBar(page, barsDiv, d, newTs, lastTs);
     }
 
     // Older than the newest bar (a reconnect replaying a backlog): it goes at
     // its own slot — or, older than a full row's first bar, nowhere, taking its
     // detail with it.
-    function insertReplayedBar(barsDiv, d, newTs) {
+    function insertReplayedBar(page, barsDiv, d, newTs) {
       var later = barsDiv.firstElementChild;
       while (later && Number(later.dataset.ts) < newTs) later = later.nextElementSibling;
       if (later === barsDiv.firstElementChild && barsDiv.children.length >= @UptimeMonitor.MaxBuckets) {
-        delete barDetail[d.service][String(d.bucketTs)];
+        delete page.barDetail[d.service][String(d.bucketTs)];
         return;
       }
       barsDiv.insertBefore(makeBar(newTs, barClass(d)), later);
     }
 
-    function appendLiveBar(barsDiv, d, newTs, lastTs) {
+    function appendLiveBar(page, barsDiv, d, newTs, lastTs) {
       if (lastTs !== null) {
         var floor = newTs - @UptimeMonitor.MaxBuckets * BUCKET_MS;
         for (var t = Math.max(lastTs + BUCKET_MS, floor); t < newTs; t += BUCKET_MS) barsDiv.appendChild(makeBar(t, 'bar empty'));
       }
       barsDiv.appendChild(makeBar(newTs, barClass(d)));
-      while (barsDiv.children.length > @UptimeMonitor.MaxBuckets) forgetBar(d.service, barsDiv.firstElementChild);
+      while (barsDiv.children.length > @UptimeMonitor.MaxBuckets) forgetBar(page, d.service, barsDiv.firstElementChild);
     }
 
     // A bar that slides off its row takes its hover detail with it, and a slot
     // no row can still show takes its labels — or a tab left open keeps every
     // bucket it was ever sent.
-    function forgetBar(service, bar) {
-      if (barDetail[service]) delete barDetail[service][bar.dataset.ts];
+    function forgetBar(page, service, bar) {
+      if (page.barDetail[service]) delete page.barDetail[service][bar.dataset.ts];
       bar.remove();
     }
-    function forgetSlotsBefore(floor) {
-      while (slotTimestamps.length && Number(slotTimestamps[0]) <= floor) delete barSlots[slotTimestamps.shift()];
+    function forgetSlotsBefore(page, floor) {
+      while (page.slotTimestamps.length && Number(page.slotTimestamps[0]) <= floor) delete page.barSlots[page.slotTimestamps.shift()];
     }
 
     // ── SSE live updates ────────────────────────────────────────
     // Each frame is a BATCH of updates (the server coalesces a poll's changes
     // into one frame), so one parse + one pass applies them all.
-    var es = openEventStream('@routes.UptimeStreamController.stream()');
-    es.onmessage = function(ev) {
-      var batch = JSON.parse(ev.data);
-      batch.forEach(applyUpdate);
-    };
+    // Wires the page up around its one state object: the expanded payload, the rows by service and the hover overlay.
+    function init() {
+      var page = expandBarPayload(JSON.parse(document.getElementById('uptime-bars').textContent));
+      page.overlay = document.getElementById('overlay');
+      renderBars(page);
+      page.rowsByService = indexRowsByService();
+      window.uptimePage = page;                                  // read by the page specs
+      window.applyUpdate = function(d) { applyLiveUpdate(page, d); };   // driven by the page specs
+      document.addEventListener('mouseover', function(ev) {
+        var el = ev.target;
+        if (el.classList && el.classList.contains('bar') && el.dataset.ts) showBarDetail(page, el, ev);
+      });
+      document.addEventListener('mousemove', function(ev) {
+        if (page.overlay.classList.contains('visible')) positionOverlay(page.overlay, ev);
+      });
+      document.addEventListener('mouseout', function(ev) {
+        if (ev.target.classList && ev.target.classList.contains('bar')) page.overlay.classList.remove('visible');
+      });
+      var es = openEventStream('@routes.UptimeStreamController.stream()');
+      es.onmessage = function(ev) {
+        var batch = JSON.parse(ev.data);
+        batch.forEach(function(d) { applyLiveUpdate(page, d); });
+      };
+    }
+    init();
   </script>
 </body>
 </html>

@@ -159,14 +159,14 @@
            `locatePickerAnywhere` searches every deployed country, so it never
            has the "guessed the wrong country with no way to opt out" problem
            the automatic check is deliberately skipped for on the apex. *@
-        <button type="button" id="picker-locate-btn" class="picker-locate-btn js-only" onclick="locatePickerAnywhere()" aria-label="@messages("nav.locateMe")" title="@messages("nav.locateMe")" data-i18n-attr="aria-label:nav.locateMe;title:nav.locateMe">
+        <button type="button" id="picker-locate-btn" class="picker-locate-btn js-only" aria-label="@messages("nav.locateMe")" title="@messages("nav.locateMe")" data-i18n-attr="aria-label:nav.locateMe;title:nav.locateMe">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3c-.46-4.17-3.77-7.48-7.94-7.94V1h-2v2.06C6.83 3.52 3.52 6.83 3.06 11H1v2h2.06c.46 4.17 3.77 7.48 7.94 7.94V23h2v-2.06c4.17-.46 7.48-3.77 7.94-7.94H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/>
           </svg>
         </button>
       </div>
       <div id="picker-locate-status" class="locate-status" role="status" hidden><span class="picker-spinner" aria-hidden="true" hidden></span><span class="locate-status-text"></span><button type="button" class="locate-status-retry" hidden></button></div>
-      <div id="picker-back-row" class="picker-back-row" style="display:none" onclick="pickerBack()">
+      <div id="picker-back-row" class="picker-back-row" style="display:none">
         <span class="picker-back-arrow" aria-hidden="true">&#8249;</span>
         <span data-i18n="back.back">@messages("back.back")</span>
       </div>
@@ -177,10 +177,10 @@
          whichever list is on screen: the script moves `id="picker-list"` to it. *@
       <input class="picker-search js-only" id="picker-search" type="search" inputmode="search"
              autocomplete="off" autocapitalize="off" spellcheck="false"
-             placeholder="@messages("landing.searchCity")" aria-label="@messages("landing.searchCityAria")" aria-controls="picker-list" oninput="filterPicker()">
+             placeholder="@messages("landing.searchCity")" aria-label="@messages("landing.searchCityAria")" aria-controls="picker-list">
       <p class="picker-empty" id="picker-empty" data-i18n="landing.noCity">@messages("landing.noCity")</p>
       <div id="picker-loading" class="picker-loading" role="status" hidden><span class="picker-spinner" aria-hidden="true"></span><span class="visually-hidden" data-i18n="landing.loading">@messages("landing.loading")</span></div>
-      <p id="picker-error" class="picker-error" role="alert" hidden onclick="retryPicker()" data-i18n="landing.loadError">@messages("landing.loadError")</p>
+      <p id="picker-error" class="picker-error" role="alert" hidden data-i18n="landing.loadError">@messages("landing.loadError")</p>
       <ul class="picker-list picker-results" hidden></ul>
       <div id="picker-panes">@picker.pane(opening)</div>
     </div>

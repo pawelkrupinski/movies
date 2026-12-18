@@ -1,5 +1,5 @@
 // The /uptime rows' bars, read and hovered for `UptimeLiveBarsSpec`, as `window.__uptime`.
-/* global barDetail */
+/* global uptimePage */
 (function () {
   function rowSelector(service) { return '.row[data-service="' + service + '"]'; }
 
@@ -18,7 +18,7 @@
     },
     // Every bucket of `service`'s hover payload still has a bar on its row.
     detailOnlyForBars: function (service) {
-      return Object.keys(barDetail[service]).every(function (ts) { return window.__uptime.bar(service, ts); });
+      return Object.keys(uptimePage.barDetail[service]).every(function (ts) { return window.__uptime.bar(service, ts); });
     },
   };
 })();

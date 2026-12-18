@@ -136,12 +136,6 @@
   // single row a change-stream frame just replaced (see `applyUpsert` below)
   // — factored out there rather than inlined so that row gets the same
   // handlers a server-rendered one gets.
-  const { wireRow, filterRows } = wireExpandableTable('#t', showDetails, hideDetails);
-  window.filterRows = filterRows; // referenced by the #q box's oninput=
-
-  const table = document.getElementById('t');
-  const sortBody = table.tBodies[0];
-
   // ── Details rows live OFF-DOM until their row is expanded ───────────────────
   // Each film's `tr.details` is a shell whose heavy subtree (every cinema × day ×
   // showtime) is NOT in the page: rendering all of them server-side built one
@@ -153,10 +147,9 @@
   // collapsed details sibling along too (measured on the full corpus). A
   // collapsed row's DOM position is irrelevant (it isn't rendered), and expand /
   // filter / sort all locate a row's details through this map, never adjacency.
-  const detailsById = new Map();
-  function parkDetails(d) {
+  function parkDetails(page, d) {
     if (!d) return;
-    detailsById.set(d.dataset.rowId, d);
+    page.detailsById.set(d.dataset.rowId, d);
     d.classList.add('hidden');
     d.remove(); // detach — only spliced back in on expand (showDetails)
   }
@@ -174,30 +167,25 @@
       .then(html => { if (cell) cell.innerHTML = html; })
       .catch(() => { if (cell) cell.textContent = '(failed to load details)'; delete d.dataset.loaded; });
   }
-  function showDetails(dataRow) {
-    const d = detailsById.get(dataRow.dataset.rowId);
+  function showDetails(page, dataRow) {
+    const d = page.detailsById.get(dataRow.dataset.rowId);
     if (!d) return;
     dataRow.after(d); // place adjacent to wherever the data row sits now
     d.classList.remove('hidden');
     loadDetails(d);
   }
-  function hideDetails(dataRow) {
-    const d = detailsById.get(dataRow.dataset.rowId);
+  function hideDetails(page, dataRow) {
+    const d = page.detailsById.get(dataRow.dataset.rowId);
     if (!d) return;
     d.classList.add('hidden');
     d.remove(); // park off-DOM again so the next sort stays light
   }
-  sortBody.querySelectorAll('tr.details').forEach(parkDetails);
-
-  table.querySelectorAll('thead th').forEach(th => {
-    th.addEventListener('click', () => sortBy(th.dataset.key, th.dataset.type, th));
-  });
-
   // One shared collator for every string-column sort — building a fresh
   // Intl.Collator per click is needless work (the locale/options never change).
   const strCollator = new Intl.Collator();
 
-  function sortBy(key, type, th) {
+  function sortBy(page, key, type, th) {
+    const { table, sortBody } = page;
     if (!key) return;
     const prevKey = table.dataset.sortKey;
     // First click on a column sorts DESCENDING; clicking the active column again
@@ -225,7 +213,7 @@
     const frag = document.createDocumentFragment();
     rows.forEach(r => {
       frag.appendChild(r);
-      const details = detailsById.get(r.dataset.rowId);
+      const details = page.detailsById.get(r.dataset.rowId);
       if (details && !details.classList.contains('hidden')) frag.appendChild(details);
     });
     sortBody.appendChild(frag);
@@ -239,8 +227,6 @@
     th.appendChild(arrow);
   }
 
-  document.getElementById('q').focus();
-
   // ── Live updates via the Mongo change stream (dev-only SSE) ────────────────
   // The worker mutates the `movies` collection out of band — merges DELETE the
   // losing row, a new film INSERTs a row, an enrichment UPDATEs one — and pushes
@@ -251,33 +237,34 @@
   // apply the batch on a 1s timer: per-frame cost is O(1) (a Map write, last write
   // wins), and the O(corpus) re-filter runs once per flush, not per frame.
   const SSE_FLUSH_MS = 500;
-  const moviePending  = new Map(); // id -> html (upsert) | null (delete)
-  let sseFlushTimer = null;
+  function scheduleSseFlush(page) {
+    if (page.sseFlushTimer === null) page.sseFlushTimer = setTimeout(drainSseBuffer, SSE_FLUSH_MS, page);
+  }
 
-  function scheduleSseFlush() {
-    if (sseFlushTimer === null) sseFlushTimer = setTimeout(flushSse, SSE_FLUSH_MS);
+  function applyPending(page, id, html) {
+    if (html === null) applyDelete(page, id); else applyUpsert(page, id, html);
   }
 
   // Drain the buffer, then run the expensive re-filter AT MOST ONCE.
   // Exposed (not closured) so tests can apply a scripted burst synchronously.
-  function flushSse() {
-    sseFlushTimer = null;
-    let corpusChanged = false;
-    moviePending.forEach((html, id) => { (html === null ? applyDelete : applyUpsert)(id, html); corpusChanged = true; });
-    moviePending.clear();
-    if (corpusChanged) filterRows(document.getElementById('q').value); // re-filter the corpus once
+  function drainSseBuffer(page) {
+    page.sseFlushTimer = null;
+    const pending = Array.from(page.moviePending);
+    page.moviePending.clear();
+    pending.forEach(([id, html]) => applyPending(page, id, html));
+    if (pending.length) page.filterRows(document.getElementById('q').value); // re-filter the corpus once
   }
 
   function rowsFor(id) {
     return document.querySelectorAll('#t tbody tr[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
   }
 
-  function applyDelete(id) {
+  function applyDelete(page, id) {
     rowsFor(id).forEach(el => el.remove());
-    detailsById.delete(id); // also drop the row's parked (off-DOM) details
+    page.detailsById.delete(id); // also drop the row's parked (off-DOM) details
   }
 
-  function applyUpsert(id, html) {
+  function applyUpsert(page, id, html) {
     const tmp = document.createElement('tbody');
     tmp.innerHTML = html.trim();
     const fresh = Array.from(tmp.children); // [data row, details row]
@@ -291,9 +278,9 @@
     // `data-digest` covers the whole record (per-slot showtimes included, which
     // the light data row does NOT show), so an equal digest means nothing the row
     // OR its details would render has changed: drop the frame entirely.
-    const prior = detailsById.get(id);
+    const prior = page.detailsById.get(id);
     if (existing.length && prior && fresh[1] && prior.dataset.digest === fresh[1].dataset.digest) return;
-    const tbody = table.tBodies[0];
+    const tbody = page.table.tBodies[0];
     const wasExpanded = existing.length > 0 && existing[0].classList.contains('expanded');
     if (existing.length) {
       existing[0].replaceWith(fresh[0]);
@@ -301,27 +288,46 @@
     } else {
       tbody.appendChild(fresh[0]); // new film — append the data row (sortable on demand)
     }
-    parkDetails(fresh[1]);   // register + detach the fresh details, like a server-rendered row
-    wireRow(fresh[0]);
-    if (wasExpanded) { fresh[0].classList.add('expanded'); showDetails(fresh[0]); } // re-splice if it was open
+    parkDetails(page, fresh[1]);   // register + detach the fresh details, like a server-rendered row
+    page.wireRow(fresh[0]);
+    if (wasExpanded) { fresh[0].classList.add('expanded'); showDetails(page, fresh[0]); } // re-splice if it was open
   }
 
   // Buffer one SSE frame (coalescing by id, last write wins) and arm the flush.
   // Named (not an inline closure) so tests can drive it without a live EventSource.
-  function applySse(data) {
+  function bufferSseFrame(page, data) {
     let msg;
     try { msg = JSON.parse(data); } catch (e) { return; }
-    if (msg.type === 'delete') moviePending.set(msg.id, null);
-    else if (msg.type === 'upsert' && msg.html) moviePending.set(msg.id, msg.html);
+    if (msg.type === 'delete') page.moviePending.set(msg.id, null);
+    else if (msg.type === 'upsert' && msg.html) page.moviePending.set(msg.id, msg.html);
     else return;
-    scheduleSseFlush();
+    scheduleSseFlush(page);
   }
 
-  try {
-    const es = openEventStream("@routes.DebugStreamController.stream()");
-    es.onmessage = function (ev) { applySse(ev.data); };
-    // EventSource auto-reconnects on a dropped connection; nothing to do on error.
-  } catch (e) { /* SSE unsupported — the static table still works */ }
+  // Wires the page up around its one state object: the parked details, the coalescing buffer and its flush timer.
+  function init() {
+    const table = document.getElementById('t');
+    const page = { table, sortBody: table.tBodies[0], detailsById: new Map(), moviePending: new Map(), sseFlushTimer: null, wireRow: null, filterRows: null };
+    const { wireRow, filterRows } = wireExpandableTable('#t', row => showDetails(page, row), row => hideDetails(page, row));
+    page.wireRow = wireRow;
+    page.filterRows = filterRows;
+    window.filterRows = filterRows; // referenced by the #q box's oninput=
+    window.applySse = data => bufferSseFrame(page, data);   // exposed so tests can drive a scripted burst
+    window.flushSse = () => drainSseBuffer(page);
+
+    page.sortBody.querySelectorAll('tr.details').forEach(d => parkDetails(page, d));
+    table.querySelectorAll('thead th').forEach(th => {
+      th.addEventListener('click', () => sortBy(page, th.dataset.key, th.dataset.type, th));
+    });
+    document.getElementById('q').focus();
+
+    try {
+      const es = openEventStream("@routes.DebugStreamController.stream()");
+      es.onmessage = function (ev) { bufferSseFrame(page, ev.data); };
+      // EventSource auto-reconnects on a dropped connection; nothing to do on error.
+    } catch (e) { /* SSE unsupported — the static table still works */ }
+  }
+  init();
 </script>
 </body>
 </html>
