@@ -532,8 +532,8 @@ class CommandsRun(unittest.TestCase):
 
     def test_a_command_past_its_bound_is_unmeasured(self):
         commands, _ = commands_for(lambda argv, text: ("", TIMED_OUT))
-        with self.assertRaisesRegex(deploy.Unmeasured, r"git fetch -q\.\.\. did not finish in 300s"):
-            commands.run(["git", "fetch", "-q", "origin", "main"], check=False, timeout=300)
+        with self.assertRaisesRegex(deploy.Unmeasured, r"nix copy --derivation\.\.\. did not finish in 300s"):
+            commands.run(["nix", "copy", "--derivation", "x"], check=False, timeout=300)
 
     def test_a_failure_says_the_last_line_it_printed(self):
         commands, _ = commands_for(lambda argv, text: ("a\nlast words\n", 3))
