@@ -145,7 +145,6 @@ effect	scripts/lib/identity_tooling/ci/kept_jvm_call.py:network	1
 effect	scripts/lib/identity_tooling/identity_what_if_record.py	1
 effect	scripts/lib/mobile/store_screenshots_common.py	1
 effect	scripts/lib/mobile/store_screenshots_common.py:files	4
-effect	scripts/lib/mobile/store_screenshots_fixture.py:files	4
 effect	scripts/lib/mongo/prod_tunnel.py	3
 effect	scripts/lib/rules_table.py:files	1
 effect	scripts/lib/sbt_warm/sbt_warm_call.py:files	3
@@ -173,8 +172,6 @@ effect	scripts/py-quality/report.py	1
 effect	scripts/py-quality/report.py:files	1
 effect	scripts/ratchet_diff_cli.py	1
 effect	scripts/run-script-tests:files	1
-effect	scripts/run_script_tests_fixture.py:files	3
-effect	scripts/scalafix_tree_fixture.py:files	2
 effect	scripts/stall_watch.py	2
 effect	scripts/tool_catalogue.py	1
 effect	scripts/touched_tree_fixture.py	1
@@ -581,7 +578,6 @@ mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.files
 mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.lines	4
 mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:changes_between	6
 mixed	scripts/lib/identity_tooling/identity_what_if_record.py:record_verdict	4
-mixed	scripts/lib/mobile/store_screenshots_fixture.py:copy_layout	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.answers	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.ensure	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.open	4
@@ -638,7 +634,6 @@ mixed	scripts/lib/script_tests/script_tests_pool.py:Pool.run_all	7
 mixed	scripts/lib/script_tests/script_tests_run.py:Run.run	6
 mixed	scripts/lib/script_tests/script_tests_run.py:govern	7
 mixed	scripts/linux-tree-sync.py:checkout_paths	7
-mixed	scripts/linux-tree-sync.py:prune	7
 mixed	scripts/listing_history.py:run_command	3
 mixed	scripts/local-mirror/mirror.py:Parent.databases	3
 mixed	scripts/local-mirror/mirror.py:Parent.mirror	4

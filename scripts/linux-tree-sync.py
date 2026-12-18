@@ -16,96 +16,95 @@ empty. The checkout's `.git` comes across as it is in a worktree (the file namin
 in a main checkout: the container mounts the git dir's snapshot there.
 """
 import os
-import shutil
-import stat
 import subprocess
 import sys
 from typing import Callable, Dict, List, Sequence, Set
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 from linux_tree_sync_values import Copy, Parent, Removal, copy_of, parent_of, removal_of  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
-def checkout_paths(root: str) -> Set[str]:
+def checkout_paths(files: Files, root: str) -> Set[str]:
     listed = subprocess.run(["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
                             capture_output=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
     if listed.returncode != 0:
         sys.exit(f"linux-tree-sync: {root} is not a git checkout: {listed.stderr.decode(errors='replace').strip()}")
-    return {p for p in listed.stdout.decode().split("\0") if p and os.path.lexists(os.path.join(root, p))}
+    return {p for p in listed.stdout.decode().split("\0") if p and files.lexists(os.path.join(root, p))}
 
 
-def remove(path: str) -> None:
-    REMOVALS[removal_of(is_real_dir(path), os.path.lexists(path))](path)
+def remove(files: Files, path: str) -> None:
+    REMOVALS[removal_of(is_real_dir(files, path), files.lexists(path))](files, path)
 
 
-def same(source_path: str, source: os.stat_result, target: str) -> bool:
-    try:
-        t = os.lstat(target)
-    except FileNotFoundError:
+def same(files: Files, source_path: str, target: str) -> bool:
+    if not files.lexists(target):
         return False
-    if stat.S_ISLNK(source.st_mode):
-        return stat.S_ISLNK(t.st_mode) and os.readlink(target) == os.readlink(source_path)
-    return (stat.S_ISREG(t.st_mode) and t.st_size == source.st_size and t.st_mtime_ns == source.st_mtime_ns
-            and stat.S_IMODE(t.st_mode) == stat.S_IMODE(source.st_mode))
+    if files.is_link(source_path):
+        return files.is_link(target) and files.read_link(target) == files.read_link(source_path)
+    return (not files.is_link(target) and files.is_file(target) and files.size(target) == files.size(source_path)
+            and files.mtime(target) == files.mtime(source_path) and files.mode(target) == files.mode(source_path))
 
 
-def ensure_parent(dest: str, relative: str) -> None:
+def ensure_parent(files: Files, dest: str, relative: str) -> None:
     """The directories above DEST/relative, any file standing where one belongs removed."""
     parent = dest
     for part in relative.split("/")[:-1]:
         parent = os.path.join(parent, part)
-        PARENTS[parent_of(os.path.lexists(parent), is_real_dir(parent))](parent)
+        PARENTS[parent_of(files.lexists(parent), is_real_dir(files, parent))](files, parent)
 
 
-def make_parent(parent: str) -> None:
-    os.mkdir(parent)
+def make_parent(files: Files, parent: str) -> None:
+    files.make_directories(parent)
 
 
-def replace_parent(parent: str) -> None:
-    os.unlink(parent)
-    os.mkdir(parent)
+def replace_parent(files: Files, parent: str) -> None:
+    files.remove(parent)
+    files.make_directories(parent)
 
 
-def copy_link(source_path: str, target: str, dest: str, relative: str) -> bool:
-    ensure_parent(dest, relative)
-    remove(target)
-    os.symlink(os.readlink(source_path), target)
+def copy_link(files: Files, source_path: str, target: str, dest: str, relative: str) -> bool:
+    ensure_parent(files, dest, relative)
+    remove(files, target)
+    files.symlink(files.read_link(source_path), target)
     return True
 
 
-def copy_file(source_path: str, target: str, dest: str, relative: str) -> bool:
-    ensure_parent(dest, relative)
-    if is_real_dir(target):
-        shutil.rmtree(target)
+def copy_file(files: Files, source_path: str, target: str, dest: str, relative: str) -> bool:
+    ensure_parent(files, dest, relative)
+    if is_real_dir(files, target):
+        files.remove_tree(target)
     temporary = os.path.join(os.path.dirname(target), f".{os.path.basename(target)}.linux-tree-sync")
-    shutil.copy2(source_path, temporary, follow_symlinks=False)
-    os.replace(temporary, target)
+    files.copy_entry(source_path, temporary)
+    if not files.rename(temporary, target):
+        raise OSError(f"linux-tree-sync: {temporary} could not replace {target}")
     return True
 
 
-def copy_one(root: str, dest: str, relative: str) -> bool:
+def copy_one(files: Files, root: str, dest: str, relative: str) -> bool:
     source_path, target = os.path.join(root, relative), os.path.join(dest, relative)
-    source = os.lstat(source_path)
-    action = copy_of(stat.S_ISLNK(source.st_mode), same(source_path, source, target))
-    return COPIERS[action](source_path, target, dest, relative)
+    action = copy_of(files.is_link(source_path), same(files, source_path, target))
+    return COPIERS[action](files, source_path, target, dest, relative)
 
 
-COPIERS: Dict[Copy, Callable[[str, str, str, str], bool]] = {Copy.SKIP: lambda _source, _target, _dest, _relative: False, Copy.LINK: copy_link, Copy.FILE: copy_file}
-PARENTS: Dict[Parent, Callable[[str], None]] = {Parent.KEEP: lambda _parent: None, Parent.REPLACE: replace_parent, Parent.MAKE: make_parent}
-REMOVALS: Dict[Removal, Callable[[str], None]] = {Removal.TREE: shutil.rmtree, Removal.ENTRY: os.unlink, Removal.NONE: lambda _path: None}
+COPIERS: Dict[Copy, Callable[[Files, str, str, str, str], bool]] = {
+    Copy.SKIP: lambda _files, _source, _target, _dest, _relative: False, Copy.LINK: copy_link, Copy.FILE: copy_file}
+PARENTS: Dict[Parent, Callable[[Files, str], None]] = {Parent.KEEP: lambda _files, _parent: None, Parent.REPLACE: replace_parent, Parent.MAKE: make_parent}
+REMOVALS: Dict[Removal, Callable[[Files, str], None]] = {
+    Removal.TREE: lambda files, path: files.remove_tree(path), Removal.ENTRY: lambda files, path: files.remove(path), Removal.NONE: lambda _files, _path: None}
 
 
-def prune(dest: str, keep: Set[str]) -> int:
+def prune(files: Files, dest: str, keep: Set[str]) -> int:
     """Every path under DEST the checkout lacks removed, then the directories left empty (DEST/.git kept)."""
     removed = 0
-    for directory, subdirectories, names in os.walk(dest, topdown=False):
+    for directory, _subdirectories, names in files.walk_bottom_up(dest):
         relative_dir = relative_prefix(directory, dest)
-        links = [d for d in subdirectories if os.path.islink(os.path.join(directory, d))]
-        for name in stale_names(names + links, relative_dir, keep):
-            os.unlink(os.path.join(directory, name))
+        for name in stale_names(names, relative_dir, keep):
+            files.remove(os.path.join(directory, name))
             removed += 1
-        if removable_directory(directory, dest, relative_dir) and not os.listdir(directory):
-            os.rmdir(directory)
+        if removable_directory(directory, dest, relative_dir) and not files.list(directory):
+            files.remove_tree(directory)
     return removed
 
 
@@ -125,44 +124,44 @@ def removable_directory(directory: str, dest: str, relative_dir: str) -> bool:
     return directory != dest and relative_dir != ".git/"
 
 
-def is_real_dir(path: str) -> bool:
-    return os.path.isdir(path) and not os.path.islink(path)
+def is_real_dir(files: Files, path: str) -> bool:
+    return files.is_dir(path) and not files.is_link(path)
 
 
-def clear_directory(path: str) -> None:
-    for name in os.listdir(path):
-        remove(os.path.join(path, name))
+def clear_directory(files: Files, path: str) -> None:
+    for name in files.list(path):
+        remove(files, os.path.join(path, name))
 
 
-def empty_git_dir(git_target: str) -> None:
+def empty_git_dir(files: Files, git_target: str) -> None:
     """DEST/.git as an empty real directory (the checkout's own .git is one: the dest keeps its entries out)."""
-    if not is_real_dir(git_target):
-        remove(git_target)
-        os.mkdir(git_target)
-    clear_directory(git_target)
+    if not is_real_dir(files, git_target):
+        remove(files, git_target)
+        files.make_directories(git_target)
+    clear_directory(files, git_target)
 
 
-def drop_git_dir(git_target: str) -> None:
-    if is_real_dir(git_target):
-        shutil.rmtree(git_target)
+def drop_git_dir(files: Files, git_target: str) -> None:
+    if is_real_dir(files, git_target):
+        files.remove_tree(git_target)
 
 
-def main(argv: Sequence[str]) -> None:
+def main(argv: Sequence[str], files: Files) -> None:
     if len(argv) != 3:
         sys.exit("usage: linux-tree-sync.py <checkout> <dest>")
     root, dest = os.path.abspath(argv[1]), os.path.abspath(argv[2])
-    paths = checkout_paths(root)
-    os.makedirs(dest, exist_ok=True)
+    paths = checkout_paths(files, root)
+    files.make_directories(dest)
     git_target = os.path.join(dest, ".git")
-    if os.path.isdir(os.path.join(root, ".git")):
-        empty_git_dir(git_target)
+    if files.is_dir(os.path.join(root, ".git")):
+        empty_git_dir(files, git_target)
     else:
-        drop_git_dir(git_target)
+        drop_git_dir(files, git_target)
         paths.add(".git")
-    copied = sum(copy_one(root, dest, relative) for relative in sorted(paths))
-    removed = prune(dest, paths)
+    copied = sum(copy_one(files, root, dest, relative) for relative in sorted(paths))
+    removed = prune(files, dest, paths)
     print(f"linux-tree-sync: {dest}: {len(paths)} files, {copied} copied, {removed} removed", file=sys.stderr)
 
 
 if __name__ == "__main__":
-    main(sys.argv)
+    main(sys.argv, Files.here())

@@ -8,10 +8,8 @@ The backend serves what both apps read: `/<cc>/api/catalog` (`{"cities": [{slug,
 or a 500 for a slug the test says is broken."""
 from __future__ import annotations
 
-import glob
 import json
 import os
-import shutil
 import struct
 import threading
 import zlib
@@ -20,10 +18,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Dict, List, Optional, Tuple
 
 from harness import cli_harness
+from seams.tool_files import Files
 
 # What a driver takes with it into the scratch layout, whichever of them exist: the shell drivers and what they
 # source, or the Python drivers and the modules they import
-LAYOUT_GLOBS = ["android/scripts/store*", "ios/scripts/store*", "scripts/store*", "scripts/log.sh", "scripts/lib/**/*.py"]
+LAYOUT_GLOBS = ["android/scripts/store*", "ios/scripts/store*", "scripts/store*", "scripts/log.sh"]
+LAYOUT_TREES = [("scripts/lib", ".py")]  # every file of that suffix below the directory
 
 
 @dataclass
@@ -94,14 +94,20 @@ def city_answer(city: Optional[City], resource: str) -> Tuple[int, object]:
     return 200, {"areas": [{"name": f"Area {n}"} for n in range(city.areas)]}
 
 
+def layout_sources(files: Files, root: str, skip: Tuple[str, ...]) -> List[str]:
+    """The files of LAYOUT_GLOBS and LAYOUT_TREES under `root`, but those of `skip` (repository paths)."""
+    found = [p for pattern in LAYOUT_GLOBS for p in files.matching(root, pattern)]
+    found += [p for tree, suffix in LAYOUT_TREES for p in files.under(os.path.join(root, tree)) if p.endswith(suffix)]
+    return [p for p in found if files.is_file(p) and os.path.relpath(p, root) not in skip]
+
+
 def copy_layout(destination: str, skip: Tuple[str, ...] = ()) -> None:
-    """The drivers' files (LAYOUT_GLOBS) copied under `destination` at their repository paths."""
-    for pattern in LAYOUT_GLOBS:
-        for source in glob.glob(os.path.join(cli_harness.ROOT, pattern), recursive=True):
-            relative = os.path.relpath(source, cli_harness.ROOT)
-            if os.path.isfile(source) and relative not in skip:
-                os.makedirs(os.path.join(destination, os.path.dirname(relative)), exist_ok=True)
-                shutil.copy2(source, os.path.join(destination, relative))
+    """The drivers' files copied under `destination` at their repository paths."""
+    files, root = cli_harness.local(), cli_harness.ROOT
+    for source in layout_sources(files, root, skip):
+        target = os.path.join(destination, os.path.relpath(source, root))
+        files.make_directories(os.path.dirname(target))
+        files.copy_entry(source, target)
 
 
 def png(width: int, height: int, size: int = 0) -> bytes:

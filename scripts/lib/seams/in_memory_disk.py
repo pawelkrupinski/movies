@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import io
 import os
-from typing import BinaryIO, Callable, Dict, Iterable, Iterator, List, Optional, Set
+from typing import BinaryIO, Callable, Dict, Iterable, Iterator, List, Optional, Set, TypeVar
 
+T = TypeVar("T")
 Ignore = Callable[[str, List[str]], Iterable[str]]
 
 
@@ -214,12 +215,16 @@ class InMemoryDisk:
         return path
 
     def remove_tree(self, path: str) -> None:
-        below = path + os.sep
-        self.files = {p: d for p, d in self.files.items() if p != path and not p.startswith(below)}
-        self.stamps = {p: t for p, t in self.stamps.items() if p in self.files}
-        self.directories = {p for p in self.directories if p != path and not p.startswith(below)}
-        self.link_targets = {p: t for p, t in self.link_targets.items() if not p.startswith(below)}
-        self.links = {p for p in self.links if p in self.link_targets or p in self.files or p in self.directories}
+        self.files = outside(path, self.files)
+        self.stamps = outside(path, self.stamps)
+        self.link_targets = outside(path, self.link_targets)
+        self.directories = set(outside(path, dict.fromkeys(self.directories)))
+        self.links = set(outside(path, dict.fromkeys(self.links)))
+
+
+def outside(path: str, entries: Dict[str, T]) -> Dict[str, T]:
+    """`entries` but `path` and everything below it."""
+    return {p: value for p, value in entries.items() if p != path and not p.startswith(path + os.sep)}
 
 
 def moved(path: str, source: str, target: str) -> str:

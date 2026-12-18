@@ -73,15 +73,12 @@ class ScriptTestsCase(cli_harness.ToolCase):
     def put(self, relative: str, text: str, mode: int = 0o644) -> str:
         """A file in the scratch tree, its text and a newline."""
         full = os.path.join(self.tree, relative)
-        os.makedirs(os.path.dirname(full), exist_ok=True)
-        with open(full, "w") as f:
-            f.write(text + "\n")
+        cli_harness.local().write_text(full, text + "\n")
         os.chmod(full, mode)
         return full
 
     def append(self, relative: str, text: str) -> None:
-        with open(os.path.join(self.tree, relative), "a") as f:
-            f.write(text + "\n")
+        cli_harness.local().append_text(os.path.join(self.tree, relative), text + "\n")
 
     def restore(self, *relatives: str) -> None:
         self.git(self.tree, "checkout", "-q", "--", *relatives)

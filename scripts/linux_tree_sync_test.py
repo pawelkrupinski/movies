@@ -3,6 +3,7 @@
 
     python3 scripts/linux_tree_sync_test.py
 """
+import importlib.util
 import os
 import pathlib
 import subprocess
@@ -12,10 +13,18 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).with_name("lib")))
 from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 SCRIPT = pathlib.Path(__file__).with_name("linux-tree-sync.py")
 # under the pre-push hook a GIT_DIR would point the tool at the shared repository, not the scratch one
 CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def tool():
+    spec = importlib.util.spec_from_file_location("linux_tree_sync_tool", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def git(repo, *args):
@@ -108,6 +117,40 @@ class LinuxTreeSyncTest(unittest.TestCase):
         result = sync(self.tmp, self.dest)
         self.assertNotEqual(0, result.returncode)
         self.assertIn("not a git checkout", result.stderr)
+
+
+class InMemorySyncTest(unittest.TestCase):
+    """The copy and prune decisions over the in-memory Files: no disk, no git."""
+
+    def setUp(self):
+        self.tool, self.files = tool(), Files.in_memory("/")
+        self.files.write_text("/src/a.sh", "echo a\n")
+        self.files.symlink("a.sh", "/src/link")
+        self.files.make_directories("/dest")
+
+    def test_a_file_and_a_link_are_copied_then_left_alone_while_they_match(self):
+        copied = [self.tool.copy_one(self.files, "/src", "/dest", name) for name in ("a.sh", "link")]
+        self.assertEqual([True, True], copied)
+        self.assertEqual(("echo a\n", "a.sh"), (self.files.read_text("/dest/a.sh"), self.files.read_link("/dest/link")))
+        self.files.disk.stamps["/src/a.sh"] = 7.0
+        self.assertEqual([True, False], [self.tool.copy_one(self.files, "/src", "/dest", n) for n in ("a.sh", "link")])
+        self.assertEqual(False, self.files.exists("/dest/.a.sh.linux-tree-sync"))
+
+    def test_a_file_standing_where_a_directory_belongs_is_replaced_and_a_directory_where_a_file_belongs_is_removed(self):
+        self.files.write_text("/src/d/x.txt", "x")
+        self.files.write_text("/dest/d", "in the way")
+        self.files.write_text("/dest/a.sh/stale", "s")
+        self.tool.copy_one(self.files, "/src", "/dest", "d/x.txt")
+        self.tool.copy_one(self.files, "/src", "/dest", "a.sh")
+        self.assertEqual(("x", "echo a\n"), (self.files.read_text("/dest/d/x.txt"), self.files.read_text("/dest/a.sh")))
+
+    def test_prune_removes_what_the_checkout_lacks_and_the_directories_left_empty_but_keeps_the_git_dir(self):
+        self.files.write_text("/dest/keep.txt", "k")
+        self.files.write_text("/dest/old/deep/gone.txt", "g")
+        self.files.symlink("keep.txt", "/dest/old/link")
+        self.files.make_directories("/dest/.git")
+        self.assertEqual(2, self.tool.prune(self.files, "/dest", {"keep.txt"}))
+        self.assertEqual([".git", "keep.txt"], self.files.list("/dest"))
 
 
 if __name__ == "__main__":

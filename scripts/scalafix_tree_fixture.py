@@ -49,8 +49,7 @@ class ScalafixToolCase(cli_harness.ToolCase):
 
     def sbt_calls(self) -> List[Dict[str, Any]]:
         """Each sbt call's argv and the directory it ran in."""
-        with open(self.fakes.log) as f:
-            return [e for e in map(json.loads, f) if e["name"] == "sbt"]
+        return [e for e in map(json.loads, cli_harness.local().lines(self.fakes.log)) if e["name"] == "sbt"]
 
     def sbt_env(self) -> List[Dict[str, Optional[str]]]:
         """Each sbt call's KINOWO_SBT_WARM_ROUTE and KINOWO_SBT_WARM_SEED."""
@@ -61,4 +60,4 @@ class ScalafixToolCase(cli_harness.ToolCase):
 
     def work_left(self, tool: str) -> List[str]:
         """The tool's work directories left in TMPDIR."""
-        return [n for n in os.listdir(self.work) if n.startswith(f"{tool}.")]
+        return [n for n in cli_harness.local().list(self.work) if n.startswith(f"{tool}.")]
