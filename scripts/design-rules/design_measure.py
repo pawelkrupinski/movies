@@ -8,8 +8,7 @@ import sys
 from typing import Dict, List, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(1, os.path.join(os.path.dirname(HERE), "lib"))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import collaborators  # noqa: E402
 import design_lint  # noqa: E402
 import extractors  # noqa: E402
