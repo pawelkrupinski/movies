@@ -51,7 +51,7 @@ final class ConditionalGetTests: XCTestCase {
 
     func testErrorStatusesNonHttpAnswersAndBadBodiesFail() {
         let failing: [Result<(Data, URLResponse), Error>] = [
-            .success((rows, httpAnswer(500))), .success((rows, httpAnswer(404))), .success((rows, URLResponse())),
+            .success((rows, httpAnswer(500))), .success((rows, httpAnswer(404))), .success((rows, URLResponse(url: URL(string: "https://kinowo.net")!, mimeType: nil, expectedContentLength: 0, textEncodingName: nil))),
             .success((Data("<html>".utf8), httpAnswer(200))), .failure(URLError(.notConnectedToInternet)),
         ]
         for attempt in failing {

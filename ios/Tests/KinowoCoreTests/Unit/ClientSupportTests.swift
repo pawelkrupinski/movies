@@ -110,7 +110,7 @@ final class ClientSupportTests: XCTestCase {
 
     func testOnlyA2xxWithADecodableBodySaysAnything() {
         XCTAssertNil(ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(503), appVersion: "1.0"), "an error status fails open")
-        XCTAssertNil(ClientSupport.requiredUpdate(data: gatingBody, response: URLResponse(), appVersion: "1.0"), "not an HTTP answer")
+        XCTAssertNil(ClientSupport.requiredUpdate(data: gatingBody, response: URLResponse(url: URL(string: "https://kinowo.net")!, mimeType: nil, expectedContentLength: 0, textEncodingName: nil), appVersion: "1.0"), "not an HTTP answer")
         XCTAssertNil(ClientSupport.requiredUpdate(data: Data("<html>".utf8), response: httpAnswer(200), appVersion: "1.0"))
     }
 }
