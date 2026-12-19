@@ -4,7 +4,7 @@
 # <what it does, and why it stays past the limit>`, 40+ characters, no generic phrase) and its LIMIT, the value it measured
 # (a rise refused, a fall lowering it, a key within its limit striking its row). A row added or loosened carries its kind's
 # trailer: Complexity (cognitive, cyclomatic, inner-defs), Length (method-lines, file-lines), Duplication (copies; a Scala
-# group is a scala-mixed-exceptions.tsv row), Coupling (cycle, ce, module-edge, and databag: a Scala data type past the data-references limit whose width is its job, a registry or a wire codec, kept out of coupling-baseline.tsv), Typing (pyright: a Python file's annotation debt).
+# group is a scala-mixed-exceptions.tsv row), Coupling (cycle, ce, module-edge, databag: a Scala data type past the data-references limit whose width is its job, a registry or a wire codec, and datafanout: a class past the data-types limit whose width is its job, kept out of coupling-baseline.tsv), Typing (pyright: a Python file's annotation debt).
 #   <kind><TAB><key><TAB><added YYYY-MM-DD><TAB><role>: <why><TAB><limit>
 ce	modules.wiring	2026-12-16	composition root: the worker's wiring traits, each builds the services of one concern, so the package's Ce is every package the worker composes; cut tried: the traits are already split by concern, and a further split moves the same edges into sibling wiring packages without removing one	44
 ce	modules.webwiring	2026-12-16	composition root: the web tier's wiring traits build the controllers, read model and caches the web serves, so its Ce is every package the web composes; cut tried: a split by concern moves the same edges into a sibling package without removing one	23

@@ -99,7 +99,7 @@
 # FROZEN kinds, like `fanout`: a row only falls, a new type or class past the limit fails, and -- unlike a fan-out --
 # no exemption admits one (cut it: split the type, or hand its shapes on as one value). The one keep (2026-12-17, "fix all
 # or exempt with reason"): a data type whose width is its job -- a venue roster, a wire codec -- is a dated `databag <type>`
-# row of the quality exceptions, held to its limit there and never a baseline row (coupling_rows.KEPT_KINDS).
+# row (a class's, a registry's or a composition root's data width a dated `datafanout <class>` row) of the quality exceptions, held to its limit there and never a baseline row (coupling_rows.KEPT_KINDS).
 #
 # THE CLASSIFICATION (same date): test/resources/coupling-collaborators.tsv records every top-level type's verdict, `data` or
 # `collaborator` (`update` writes it from couplingReport's collaborators and fanouts). A type measured as data that the
@@ -211,7 +211,7 @@ def kept_edges(table: str) -> Dict[Tuple[str, str], Optional[float]]:
 
 
 def kept_verdicts(current: Rows, table: str) -> List[str]:
-    """Each kept `ce` / `module-edge` / `databag` row against the measure (a module edge counted present, 1, whatever
+    """Each kept `ce` / `module-edge` / `databag` / `datafanout` row against the measure (a module edge counted present, 1, whatever
     its weight)."""
     kinds = EDGE_KINDS + KEPT_KINDS
     measured = {(k, key): (1 if k == "module-edge" else v) for (k, key), v in current.items() if k in kinds}

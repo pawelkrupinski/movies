@@ -69,9 +69,10 @@ def ce_rows(current: Rows, baseline: Rows) -> List[str]:
 def admits(kind: str) -> str:
     """What may admit a row newly past its limit: an exemption row for a fan-out or a distance; a dated `databag` row of
     the quality exceptions for a data type whose width is its job (a registry, a wire codec); for a class's data types
-    nothing -- cut it: a type moved into the data bucket is no way out."""
+    a dated `datafanout` row likewise, when the width is its job."""
     if kind == "datafanout":
-        return "no exemption admits it: split the type or hand its shapes on as one value, never --update"
+        return (f"split the type or hand its shapes on as one value; one whose width is its job (a registry, a composition root)"
+                f" is a dated `datafanout <class>` row of {QUALITY_EXCEPTIONS} (`Coupling: <why>`), never --update")
     if kind == "databag":
         return (f"split the type or hand its shapes on as one value; one whose width is its job (a registry, a wire codec)"
                 f" is a dated `databag <type>` row of {QUALITY_EXCEPTIONS} (`Coupling: <why>`), never --update")

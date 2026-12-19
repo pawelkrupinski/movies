@@ -1077,6 +1077,19 @@ class DataGuardTest(RatchetHarness):
         self.assert_fails(rows("databag\tmodels.Roster\t13"), "databag models.Roster: 13, past its exemption's limit 12")
         self.assert_fails(rows("databag\tmodels.Roster\t11"), "databag models.Roster: fell to 11, below its exemption's limit 12")
 
+    def test_a_kept_data_fan_out_is_held_by_its_quality_exception_row_and_never_reaches_the_baseline(self):
+        """A class whose data width is its job (a registry, a composition root) is a dated `datafanout` row of the quality
+        exceptions (2026-12-19), on the `databag` terms: measured without it, held to its limit, left out by `update`."""
+        self.frozen("datafanout", "services.a.Registry", 30)
+        kept = "datafanout\tservices.a.Registry\t2026-12-19\tcity registry: one object a city, its width is the set of cities\t30\n"
+        self.commit({"test/resources/quality-exceptions.tsv": kept}, "keep it\n\nCoupling: a registry")
+        self.assert_only_unrecorded(rows("datafanout\tservices.a.Registry\t30"))
+        self.assertNotIn("datafanout\tservices.a.Registry", self.update(rows("datafanout\tservices.a.Registry\t30")))
+        self.commit({BASELINE: rows()}, "the kept class leaves the baseline")
+        self.assert_passes(rows("datafanout\tservices.a.Registry\t30"))
+        self.assert_fails(rows("datafanout\tservices.a.Registry\t31"), "datafanout services.a.Registry: 31, past its exemption's limit 30")
+        self.assert_fails(rows("datafanout\tservices.a.Registry\t29"), "datafanout services.a.Registry: fell to 29, below its exemption's limit 30")
+
     def update(self, measured):
         path = os.path.join(self.dir.name, "measured.tsv")
         with open(path, "w") as f:
