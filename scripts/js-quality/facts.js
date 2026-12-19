@@ -284,7 +284,8 @@ function declaredIn(scope) {
       else if (child.type === 'FunctionDeclaration' && child.id) out.add(child.id.name);
     }
   };
-  visit(scope.type === 'Program' ? scope : scope.body);
+  // a body-less function (a TypeScript overload signature, an abstract or declared method) declares nothing
+  if (scope.type === 'Program' || scope.body) visit(scope.type === 'Program' ? scope : scope.body);
   return out;
 }
 

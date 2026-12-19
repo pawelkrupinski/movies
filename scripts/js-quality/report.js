@@ -265,6 +265,8 @@ async function main() {
       ...coupling.packages.map((p) => `directory\t${area}\t${p.dir}\tmodules=${p.modules} ca=${p.ca} ce=${p.ce} I=${fixed(p.instability)} A=${fixed(p.abstractness)} D=${fixed(p.distance)}`),
     ])].join('\n') + '\n');
   process.stdout.write(report);
+  // a file a measure could not read is a file it did not measure: the run refuses, never passes it by
+  if (unparsed.length || unread.length) process.exitCode = 2;
 }
 
 main().catch((error) => {

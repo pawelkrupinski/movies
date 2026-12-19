@@ -350,6 +350,10 @@ def fixture_files() -> Dict[str, str]:
         "app/feature/imports-only-b.js": imports + "export const y = 2;\n",
         "app/feature/clone-b.js": CLONED + "\n",
         "app/types/shape.ts": "export interface Shape { side: number }\nexport type Id = string;\n",
+        # body-less TypeScript functions (an overload signature, an abstract method): facts.js read them as a crash once
+        "app/ts/abstract.ts": "export abstract class Base { abstract run(a: number): void; }\n"
+                              "export function f(a: string): string;\nexport function f(a: number): number;\n"
+                              "export function f(a: any): any { return a; }\n",
         "hub/hub.mjs": "".join(f"import {{ leaf{i} }} from './leaf{i}.mjs';\n" for i in range(1, 11))
                        + "export const all = [leaf1];\n",
         "app/feature/twins.js": twins,
@@ -413,6 +417,19 @@ class EndToEndTest(cli_harness.ToolCase):
         self.assertEqual(["A=1.00"], re.findall(r"A=[0-9.]*", types))
         # ...and the run made no node_modules in the checkout (one an old install left is neither made nor removed)
         self.assertEqual(before, os.path.exists(node_modules))
+
+    def test_a_typescript_file_with_bodyless_functions_is_read_by_every_measure(self) -> None:
+        done = self.run_tool("--root", self.path("checkout"), "--out", self.path("out"), "--area", "app=app")
+        self.assertEqual(0, done.code, done.output)
+        self.assertNotIn("not read", done.output)
+        paths = [m["path"] for m in json.loads(self.read("out/modules.json"))]
+        self.assertIn("app/ts/abstract.ts", paths)  # its facts are in modules.json, which the design rules read
+
+    def test_a_file_a_measure_cannot_read_refuses_the_run_instead_of_being_left_out(self) -> None:
+        self.write("checkout/app/broken.js", "export function (((\n")
+        done = self.run_tool("--root", self.path("checkout"), "--out", self.path("out"), "--area", "app=app")
+        self.assertEqual(2, done.code, done.output)
+        self.assertIn("app/broken.js", done.output)
 
     def test_an_area_of_a_bad_shape_is_refused(self) -> None:
         done = self.run_tool("--root", self.path("checkout"), "--area", "bad shape")
