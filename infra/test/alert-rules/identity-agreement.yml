@@ -160,7 +160,8 @@ tests:
         exp_alerts: []
 
   # A projection every 10 minutes: a day at 30 s / 1.5 GB (the (20,40] and (1e9,2e9] buckets), then 4 hours at
-  # 85 s / 6 GB ((60,90] and (4e9,8e9]). The worker has run since epoch 0.
+  # 85 s / 6 GB ((60,90] and (4e9,8e9]). The worker has run since epoch 0; its start time misses one scrape at 25h20m
+  # (the `stale` gap), while the allocation alert is pending, and the 90-minute hold goes on across it.
   - interval: 10m
     input_series:
       - series: 'kinowo_worker_identity_agreement_phase_seconds_bucket{job="kinowo-worker",country="de",mode="periodic",le="20"}'
@@ -184,7 +185,7 @@ tests:
       - series: 'kinowo_worker_identity_agreement_phase_allocated_bytes_bucket{job="kinowo-worker",country="de",mode="periodic",le="+Inf"}'
         values: '0+1x144 145+1x23'
       - series: 'process_start_time_seconds{job="kinowo-worker",instance="kinowo-worker-de",country="de"}'
-        values: '0x168'
+        values: '0x151 stale 0x15'
     alert_rule_test:
       - eval_time: 23h
         alertname: IdentityAgreementCostRegression
