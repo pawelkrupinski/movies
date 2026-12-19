@@ -1227,10 +1227,10 @@ incidents:
       Hyde + Live Score" at Storyhouse Chester (48747, Agreed) and "Reel Rock 20" at Falmouth and Tyneside (1806478,
       Poster), with Kinema in the Woods' "Virginia Woolf" the other way round; 6 rows on 12-16, 8 on 12-17 with "An Eye
       for an Eye" at two venues (Poster). IdentityIncrementalDrift reads the last check for 26 h, so it fires from night to
-      night. A live-state bug, open: this end is the last check read, set it to the fix.
-    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105)
+      night. A live-state bug, open: it still fired at the 12-17 20:00Z snapshot's end, this end; set it to the fix.
+    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T03:27Z..20:00Z (Alert backtest #110)
     start: 2026-12-15T20:00:00Z
-    end: 2026-12-17T03:27:00Z
+    end: 2026-12-17T20:00:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
 
@@ -1239,12 +1239,14 @@ incidents:
       pl "André Rieu. Pada śnieg!" (tmdb 1707785) left its 12 listings at 12-15 20:57Z and came back at 21:57Z, and its 22
       at 12-16 23:57Z and 12-17 06:57Z, an hour each time: two Biletyna venues' listings stated a running time (180, 170) only in
       the scrape read off their own place page, the national feed being re-read, and the take fell with it. The commit
-      recording this reads no running time there. 22 of the 23 pl rows of the 12-17 live drift check are the same film.
-    source: identity_history kind:take tmdb 1707785 lost / gained 12-15T20:57Z / 21:57Z (build 36d7a2f10c), 12-16T23:57Z / 12-17T00:57Z (597fa0cfc9), 12-17T06:57Z / 07:57Z (d31d41b78a), and kind:listing of Teatr Elektryczny and Koneckie Centrum Kultury at the same seconds, runtime absent -> 180 / 170 -> absent (pl prod mirror); live-drift-pl.tsv of run 49967736086; ALERTS{alertname="IdentityFilmListingsLost",country="pl"} 12-15T21:14Z..21:58Z (Alert backtest #105)
+      recording this reads no running time there (647a00d9fe, deployed in 1c02c58802 at 12-17 ~16:00Z). The same losing and regaining
+      is pl's IdentityTakeOscillating of 12-17 03:05Z..10:00Z, and 22 of the 23 pl rows of the 12-17 live drift checks are
+      the same film: that drift alert held to the 12-17 20:00Z snapshot's end, no recording made after the deploy yet.
+    source: identity_history kind:take tmdb 1707785 lost / gained 12-15T20:57Z / 21:57Z (build 36d7a2f10c), 12-16T23:57Z / 12-17T00:57Z (597fa0cfc9), 12-17T06:57Z / 07:57Z (d31d41b78a), and kind:listing of Teatr Elektryczny and Koneckie Centrum Kultury at the same seconds, runtime absent -> 180 / 170 -> absent (pl prod mirror); live-drift-pl.tsv of run 49967736086; ALERTS{alertname="IdentityFilmListingsLost",country="pl"} 12-15T21:14Z..21:58Z (Alert backtest #105); ALERTS{alertname="IdentityTakeOscillating",country="pl"} 12-17T03:05Z..10:00Z, ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-17T01:25Z..20:00Z, live-drift-pl.tsv of runs 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z) (Alert backtest #110)
     start: 2026-12-15T20:57:00Z
-    end: 2026-12-17T07:57:00Z
+    end: 2026-12-17T20:00:00Z
     grace: 10m
-    expect_firing: [IdentityFilmListingsLost]
+    expect_firing: [IdentityFilmListingsLost, IdentityTakeOscillating, IdentityIncrementalDrift]
 
   - id: identity-de-legend-lost-2026-12-16
     description: >-
@@ -1294,3 +1296,30 @@ incidents:
     end: 2026-12-16T06:20:00Z
     grace: 6h
     expect_firing: [WorkerTaskTypeExhaustingRepeatedly]
+
+  - id: identity-uk-gft-programme-fragment-takes-2026-12-16
+    description: >-
+      Glasgow Film Theatre published its next programme at 12-16 ~17:00Z: 8 new listings titled with a fragment ("Grey Gardens
+      + Introduction", "The Act of Killing + Introduction", "Movie Memories: Shadow of a Doubt", "Good Trip + Directors Q+A"
+      ...), each taking its film by joining an existing cluster (accept:joined), and uk's "fragment" suspect signal rose from
+      46 to 58 and held. IdentitySuspectTakesRising compares with the day before, so it fired from the next morning until
+      the day-old window caught up. New listings taking films, no take moved away from one.
+    source: kinowo_worker_identity_suspect_takes{country="uk",signal="fragment"} 46 at 12-16T16:00Z, 58 from 18:00Z, 55 at 12-17T14:00Z; identity_history kind:take uk 12-16T16:50Z..19:30Z, 8 gained at Glasgow Film Theatre (build 813a8411), 1 each at Ultimate Picture Palace Oxford and Picturehouse Central (uk prod mirror); ALERTS{alertname="IdentitySuspectTakesRising",country="uk"} 12-17T06:40Z..16:20Z (Alert backtest #110)
+    start: 2026-12-16T17:00:00Z
+    end: 2026-12-17T16:20:00Z
+    grace: 10m
+    expect_firing: [IdentitySuspectTakesRising]
+
+  - id: identity-agreement-allocation-re-resolves-2026-12-16
+    description: >-
+      The agreement phase's hourly median allocation doubled twice. On 12-16 pl's agreement re-resolved ~57 clusters
+      10:00Z..11:30Z and 300 at the 813a841 deploy (11:30Z), uk 1145 at it (12:00Z): a whole phase that hour allocated 3 GB in pl
+      and 1.5 GB in uk against a week's median of under 1. From 12-16 ~21:00Z us's "changed" phase allocated 2.2 to 3.1 GB an
+      hour (0.3 to 0.9 before) across seven builds (c704c3e .. 993fcb8), falling back to 0.9 GB with c133e1a (12-17 ~15:00Z);
+      what us's changed clusters held then is not read here (no log access: VictoriaLogs `country:us "identity projection:"`
+      names each projection's phases). us served its takes throughout, no take-loss alert beside it.
+    source: kinowo:identity_agreement_phase_allocated_bytes:p50_1h by country and mode, 12-10..12-17; increase(kinowo_worker_identity_agreement_resolves_total[30m]) pl 17/24/15/300 at 12-16T10:00Z..11:30Z, uk 1145 at 12:00Z; kube_pod_container_info worker images; ALERTS{alertname="IdentityAgreementAllocationRegression"} pl 12-16T10:15Z..11:15Z, uk 12-16T13:35Z..14:20Z, us 12-17T00:25Z..12:30Z (8 episodes) (Alert backtest #110)
+    start: 2026-12-16T10:00:00Z
+    end: 2026-12-17T13:00:00Z
+    grace: 10m
+    expect_firing: [IdentityAgreementAllocationRegression]

@@ -3,6 +3,7 @@
 # IdentityAgreementBackfillStalled fires for PL's 43 incomplete clusters not falling in three hours, and stays quiet for
 # DE's backfill falling 500 an apply and UK's 0 from boot. The cost regressions fire for DE's periodic agreement phase going from 30 s
 # and 1.5 GB a projection to 85 s and 6 GB, and stay quiet for the same move in the hour after a worker start.
+# The allocation one is held 90 minutes, so it stays quiet for a 40-minute burst of 6 GB projections.
 # IdentityStagingEventsDropped fires for PL dropping three events and stays quiet for UK, seeded at 0.
 # IdentityInputGateStuck fires for DE's oldest held listing past the 10-minute bound and for UK holding 1,500, both across
 # a worker restart, and stays quiet for PL, whose held listings are taken in within minutes, a restart's NaN seed
@@ -198,13 +199,41 @@ tests:
       - eval_time: 23h
         alertname: IdentityAgreementAllocationRegression
         exp_alerts: []
+      # The allocation is held 90 minutes: the median turns at ~24h30m, so still quiet at 25h30m, firing by 26h30m.
       - eval_time: 25h30m
+        alertname: IdentityAgreementAllocationRegression
+        exp_alerts: []
+      - eval_time: 26h30m
         alertname: IdentityAgreementAllocationRegression
         exp_alerts:
           - exp_labels: { domain: identity, severity: warning, country: de, mode: periodic }
             exp_annotations:
               summary: "de: the periodic agreement phase's hourly median allocation is 6GB, over twice its week"
               description: "The identity projection's agreement phase allocates twice its weekly median. VictoriaLogs `country:<cc> \"identity projection:\"` names each projection's phases with their MB; compare the build before and after."
+
+  # ONE heavy burst is no regression (Alert backtest #117: 26 of 27 episodes held 12-60 minutes, 13 of them a single
+  # hourly whole projection): four projections at 6 GB (24h10m..24h40m) among a day and more at 1.5 GB hold the hour's
+  # median up for well under 90 minutes, so the allocation alert stays quiet throughout.
+  - interval: 10m
+    input_series:
+      - series: 'kinowo_worker_identity_agreement_phase_allocated_bytes_bucket{job="kinowo-worker",country="de",mode="whole",le="2e+09"}'
+        values: '0+1x144 144x3 145+1x18'
+      - series: 'kinowo_worker_identity_agreement_phase_allocated_bytes_bucket{job="kinowo-worker",country="de",mode="whole",le="8e+09"}'
+        values: '0+1x167'
+      - series: 'kinowo_worker_identity_agreement_phase_allocated_bytes_bucket{job="kinowo-worker",country="de",mode="whole",le="+Inf"}'
+        values: '0+1x167'
+      - series: 'process_start_time_seconds{job="kinowo-worker",instance="kinowo-worker-de",country="de"}'
+        values: '0x167'
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: IdentityAgreementAllocationRegression
+        exp_alerts: []
+      - eval_time: 25h30m
+        alertname: IdentityAgreementAllocationRegression
+        exp_alerts: []
+      - eval_time: 26h30m
+        alertname: IdentityAgreementAllocationRegression
+        exp_alerts: []
 
   # The same move, but the worker restarted at 24h50m (a deploy): its first hour is not judged.
   - interval: 10m

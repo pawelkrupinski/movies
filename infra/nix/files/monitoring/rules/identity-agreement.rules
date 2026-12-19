@@ -202,7 +202,13 @@ groups:
             seconds and MB; the worker diagnostics dashboard draws the hour against the week.
 
       # THE SAME, FOR WHAT IT ALLOCATES: steadier than the wall clock, which CPU contention on the node moves, and the
-      # first to show a change that copies a corpus per verdict. Floor 2 GB.
+      # first to show a change that copies a corpus per verdict. Floor 2 GB. Held 90 minutes, not 10: such a change
+      # costs every projection until it is reverted, while ONE heavy projection is no regression -- and the whole
+      # mode projects once an hour, so one heavy whole projection (a burst of re-resolves, say) is the
+      # hour's median for up to an hour. Alert backtest #117 (12-04..12-18): of the 27 series episodes it fired, the
+      # condition held 12-60 minutes in 26 -- 13 whole-mode projections in pl, uk and us, 13 changed-mode bursts --
+      # and 133 minutes in one, us's changed phase of 12-17 05:51..08:03 (identity-agreement-allocation-re-resolves
+      # -2026-12-16). A 90-minute hold keeps that one and none of the others.
       - alert: IdentityAgreementAllocationRegression
         expr: |
           (
@@ -213,7 +219,7 @@ groups:
           )
           unless on (country)
           (time() - max by (country) (last_over_time(process_start_time_seconds{job="kinowo-worker"}[10m]))) < 3600
-        for: 10m
+        for: 90m
         labels:
           severity: warning
           domain: identity
