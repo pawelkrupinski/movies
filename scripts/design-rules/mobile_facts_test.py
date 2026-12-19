@@ -120,6 +120,28 @@ class MixedTest(unittest.TestCase):
                             "      else -> \"none\"\n    }\n  }\n}\n")
         self.assertEqual({("effect", "app/Repo.kt:files"): 1, ("mixed", "app/Repo.kt:Repo.load"): 3}, lint(found))
 
+    def test_a_call_on_a_value_typed_as_an_adapters_protocol_is_an_effect_and_one_on_its_files_value_type_is_not(self) -> None:
+        found = swift(Store="protocol Saving { func save() }\n"
+                            "final class Store: Saving {\n  func save() { UserDefaults.standard.set(1, forKey: \"k\") }\n}\n"
+                            "struct Snapshot {\n  let n: Int\n  func label() -> String { \"\\(n)\" }\n}\n",
+                      Sync="final class Sync {\n  private let store: Saving\n  private let snapshot: Snapshot\n"
+                           "  init(store: Saving, snapshot: Snapshot) { self.store = store; self.snapshot = snapshot }\n"
+                           "  func push(a: Bool, b: Bool) { if a && b { self.store.save() } }\n"
+                           "  func show(a: Bool, b: Bool) -> String { if a && b { return snapshot.label() }; return \"\" }\n}\n")
+        self.assertEqual({("mixed", "app/Sync.swift:Sync.push"): 3}, lint(found))
+
+    def test_a_kotlin_call_through_an_injected_client_reaching_a_platform_type_is_an_effect_and_one_on_a_data_class_is_not(self) -> None:
+        found = kotlin(Client="interface Client {\n  suspend fun fetch(): String\n}\n"
+                              "class HttpClient(private val http: OkHttpClient) : Client {\n"
+                              "  override suspend fun fetch(): String = http.newCall(request).execute().body.string()\n}\n"
+                              "data class Page(val n: Int) {\n  fun label(): String = \"x\"\n}\n",
+                       Sync="class Sync(private val client: Client, private val page: Page) {\n"
+                            "  suspend fun pull(k: Int): String {\n    return when {\n      k > 1 -> client.fetch()\n"
+                            "      k > 0 -> \"\"\n      else -> \"none\"\n    }\n  }\n"
+                            "  fun show(k: Int): String {\n    return when {\n      k > 1 -> page.label()\n"
+                            "      k > 0 -> \"\"\n      else -> \"none\"\n    }\n  }\n}\n")
+        self.assertEqual({("mixed", "app/Sync.kt:Sync.pull"): 3}, lint(found))
+
 
 class FanoutAndNamesTest(unittest.TestCase):
     def test_fan_out_counts_collaborator_files_and_not_data_ones(self) -> None:

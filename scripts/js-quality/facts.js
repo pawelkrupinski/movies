@@ -420,12 +420,26 @@ function dispatchOf(fn, bindings, free) {
   return heads;
 }
 
+// THE IMPORTED CALLS: `<module>#<name>` of a call of a measured local module's function -- a named import or destructured
+// require called (`save()`), or a whole module's member (`store.save()`) -- so design_lint.py follows the call into the
+// function it names, as it follows a same-file call.
+function importedCall(node, parent, bindings) {
+  if (!parent || parent.type !== 'CallExpression' || parent.callee !== node) return null;
+  if (node.type === 'Identifier') {
+    const bound = bindings.get(node.name);
+    return bound && bound.module && bound.imported && bound.imported !== 'default' ? `${bound.module}#${bound.imported}` : null;
+  }
+  if (node.type !== 'MemberExpression' || node.computed || node.object.type !== 'Identifier' || node.property.type !== 'Identifier') return null;
+  const whole = bindings.get(node.object.name);
+  return whole && whole.module && whole.imported === null ? `${whole.module}#${node.property.name}` : null;
+}
+
 function functionFacts(file, program, known) {
   const bindings = importBindings(file, program, known);
   const records = new Map();
   const topScope = declaredIn(program);
   const recordOf = (name, line) => {
-    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), globalCalls: new Set(), local: [], cyclomatic: 1, dispatch: [] });
+    if (!records.has(name)) records.set(name, { name, line, effects: {}, calls: new Set(), importCalls: new Set(), globalCalls: new Set(), local: [], cyclomatic: 1, dispatch: [] });
     return records.get(name);
   };
   // a call that may name a function of this module, as the qualified names it may resolve to, nearest first: a bare
@@ -465,6 +479,8 @@ function functionFacts(file, program, known) {
       const effect = kind || (bound && bound.effect) || null;
       if (effect) here.effects[effect] = (here.effects[effect] || 0) + 1;
       if (bound && bound.module) here.calls.add(bound.module);
+      const imported = importedCall(node, parent, bindings);
+      if (imported) here.importCalls.add(imported);
       if (isBareCall(node, parent) && freeIn(innerScopes, bindings, node.name)) here.globalCalls.add(node.name);
       const local = localCandidates(node, fns, cls);
       if (local) here.local.push(local);
@@ -474,7 +490,7 @@ function functionFacts(file, program, known) {
   };
   visit(program, null, [], null, [], null, [topScope]);
   const resolved = (r) => [...new Set(r.local.map((options) => options.find((o) => records.has(o))).filter(Boolean))].sort();
-  return [...records.values()].map((r) => ({ name: r.name, line: r.line, effects: r.effects, calls: [...r.calls].sort(), globalCalls: [...r.globalCalls].sort(), localCalls: resolved(r), cyclomatic: r.cyclomatic, dispatch: r.dispatch }));
+  return [...records.values()].map((r) => ({ name: r.name, line: r.line, effects: r.effects, calls: [...r.calls].sort(), importCalls: [...r.importCalls].sort(), globalCalls: [...r.globalCalls].sort(), localCalls: resolved(r), cyclomatic: r.cyclomatic, dispatch: r.dispatch }));
 }
 
 // [module, name] of every name read through an import of a measured local module (a whole module's by its members):

@@ -10,14 +10,23 @@ reads Python's `ast` and scripts/js-quality/facts.js the JS/TS parsers:
   import_io   the effects its top-level code runs (outside every type and function)
   state       its global, `static` or `object` `var`s: a stateful singleton
   imports     the other files of its language whose types it names (Swift has one module, Kotlin's packages are read alike)
-  functions   each `func` / `fun` / `init` (and a Swift computed property): its effects, its cyclomatic complexity (`if`,
+  functions   each `func` / `fun` / `init` (and a Swift computed property): its effects -- its own, and each call through a
+              value whose declared type reaches one (`reaches` below) --, its cyclomatic complexity (`if`,
               `guard`, `for`, `while`, a `case` or `when` arm, `catch`, `&&`, `||`, `??`, `?:`, a ternary), the same-file
               functions it calls and the files whose types it calls into; a nested function is a function of its own and
               left out of its holder's counts, a closure folded into its holder
 
+A type REACHES an effect (the owner, 2026-12-19: calls through injected preferences, clients and stores were invisible) when
+its body performs one, a function of it calls through a value declared as a type that reaches one (`prefs: UserPreferences`,
+`http: OkHttpClient`: a platform type the EFFECTS name), or it is a protocol / interface such a type implements; read to a
+fixed point over the language's files, so `client: HiddenFilmsClient` reaches the network its HTTP implementation's
+transport does. A value type that performs none -- a struct or data class declared beside an adapter -- reaches nothing.
+
 The design rules then hold naming, effects outside an `adapter` row, state, import-time IO, `mixed` and fan-out over them
-(design_check.py). Known limits: no dispatch head is read (a pure dispatch's branches count toward `mixed` as an inline
-decision's do), no data type (no data guard), and a name declared in two files of a language is read as both."""
+(design_check.py). Known limits: only a `switch` / `when` dispatch head is read (an `if` dispatching on a pure decision
+counts toward `mixed` as an inline decision does), no data type (no data guard), a name declared in two files of a language is read as both, and a call
+through a value whose type is inferred (`let x = Store()`) or through a member's value (`vm.films.collect()`) is not
+followed."""
 from __future__ import annotations
 
 import os
@@ -80,6 +89,12 @@ SWITCH = {"swift": re.compile(r"\bswitch\b[^{\n]*\{"), "kotlin": re.compile(r"\b
 ARM = {"swift": re.compile(r"\s*(case\b|default\s*:)"), "kotlin": re.compile(r"[^{\n]*?\s->")}
 DEFAULT_ARM = re.compile(r"\s*(?:default\s*:|else\s*->)")
 CALL = re.compile(r"\b([a-z_]\w*)\s*\(")
+# a value's declared type: a property or parameter `prefs: UserPreferences`, `client: any Client`, `val http: OkHttpClient`
+DECLARATION = re.compile(r"(?<![.\w])([a-z_]\w*)\s*:\s*(?:(?:@\w+|any|some|inout)\s+)*([A-Z]\w*)")
+# a call of a value's own member: `prefs.hide(`, `self.client?.fetch(`, Kotlin's `store.edit {` (not `vm.films.collect(`: a
+# property's value is of a type the declaration does not name; nor Swift's `if feedback.shown {`, a block, not a closure)
+RECEIVER = r"(?:(?<=\bself\.)|(?<=\bthis\.)|(?<![.\w]))(?!(?:self|this)\b)([a-z_]\w*)[?!]?\.\w+\s*"
+RECEIVER_CALL = {"swift": re.compile(RECEIVER + r"\("), "kotlin": re.compile(RECEIVER + r"[({]")}
 TYPE_NAME = re.compile(r"\b([A-Z]\w*)\b")
 Span = Tuple[int, int]
 
@@ -92,6 +107,7 @@ class TypeDecl:
     whole: Span         # from its keyword to its body's end
     line: int
     declared: bool      # False for a Swift extension or a Kotlin companion: its functions are the named type's
+    supertypes: Tuple[str, ...] = ()  # the protocols, interfaces and classes it names after its `:`
 
 
 @dataclasses.dataclass(frozen=True)
@@ -171,8 +187,18 @@ def types_of(language: str, code: str) -> List[TypeDecl]:
         body = (m.end(), m.end()) if brace is None else (brace, closing(code, brace))
         kind, name = ((m.group(1) or "extension", m.group(2)) if language == "swift"
                       else (m.group(1) or m.group(2) or "companion", m.group(3) or ""))
-        out.append(TypeDecl(kind, name, body, (m.start(), body[1]), line_of(code, m.start()), kind not in ("extension", "companion")))
+        out.append(TypeDecl(kind, name, body, (m.start(), body[1]), line_of(code, m.start()), kind not in ("extension", "companion"),
+                            supertypes_in(code[m.end():body[0]])))
     return out
+
+
+def supertypes_in(header: str) -> Tuple[str, ...]:
+    """The types a declaration's header names after its `:` (a Kotlin constructor's and a generic's groups left out)."""
+    for group in (r"\([^()]*\)", r"<[^<>]*>"):
+        while re.search(group, header):
+            header = re.sub(group, " ", header)
+    _, colon, rest = header.partition(":")
+    return tuple(TYPE_NAME.findall(rest.split(" where ")[0])) if colon else ()
 
 
 def inside(at: int, span: Span) -> bool:
@@ -256,27 +282,107 @@ def dispatch_heads(language: str, body: str, candidates: Callable[[str], Candida
     return tuple(heads)
 
 
-def functions_of(language: str, code: str, declared: List[FunctionDecl], defines: Dict[str, str], path: str) -> Tuple[Function, ...]:
-    """Each function's own effects, decisions, same-file calls and the other files whose types it calls (a nested
-    function's body left to itself)."""
-    nested = [f.whole for f in declared]
+def functions_of(language: str, source: Source, defines: Dict[str, str], path: str, reach: Reach) -> Tuple[Function, ...]:
+    """Each function's own effects (and those it reaches through a value's declared type), decisions, same-file calls and the
+    other files whose types it calls (a nested function's body left to itself)."""
     by_short: Dict[str, List[str]] = {}
-    for f in declared:
+    for f in source.declared:
         by_short.setdefault(f.name.rsplit(".", 1)[-1], []).append(f.name)
     out: List[Function] = []
-    for f in declared:
-        body = blanked(code, nested, f.body)
+    for f, body, scope in zip(source.declared, source.bodies, source.scopes):
         local = frozenset(q for call in CALL.findall(body) for q in by_short.get(call, ()) if q != f.name)
         calls = frozenset(defines[t] for t in named_types(body, False) if defines.get(t, path) != path)
 
         def candidates(text: str) -> Candidates:
             """The effect candidates of a stretch of the body: its effects, same-file calls and calls into another file."""
-            effects = tuple(f"effect:{kind}" for kind, n in effects_in(language, text).items() for _ in range(n))
+            effects = tuple(f"effect:{kind}" for kind, n in effects_of(language, text, scope, reach).items() for _ in range(n))
             return effects + tuple(f"local:{c}" for c in CALL.findall(text) if c in by_short) + tuple(
                 defines[t] for t in named_types(text, False) if defines.get(t, path) != path)
-        out.append(Function(f.name, f.line, effects_in(language, body), calls, 1 + len(DECISIONS[language].findall(body)),
-                            dispatch_heads(language, body, candidates), local))
+        out.append(Function(f.name, f.line, effects_of(language, body, scope, reach), calls,
+                            1 + len(DECISIONS[language].findall(body)), dispatch_heads(language, body, candidates), local))
     return tuple(out)
+
+
+Reach = Dict[str, FrozenSet[str]]  # a type name -> the injected effect kinds a call through a value of it reaches
+
+
+@dataclasses.dataclass(frozen=True)
+class Source:
+    """One file's code read once: its types, its functions and, aligned with them, each function's own body (nested ones
+    blanked) and the values it can call through with their declared types (its own parameters and locals over its type's
+    properties)."""
+    code: str
+    types: List[TypeDecl]
+    declared: List[FunctionDecl]
+    bodies: List[str]
+    scopes: List[Dict[str, str]]
+
+
+def declared_values(text: str) -> Dict[str, str]:
+    """Each value `text` declares with a type (`prefs: UserPreferences`), the first declaration of a name."""
+    out: Dict[str, str] = {}
+    for name, type_name in DECLARATION.findall(text):
+        out.setdefault(name, type_name)
+    return out
+
+
+def source_of(language: str, text: str) -> Source:
+    code = code_of(text)
+    types = types_of(language, code)
+    declared = declared_functions(language, code, types)
+    nested = [f.whole for f in declared]
+    members: Dict[str, Dict[str, str]] = {}
+    for t in types:
+        if t.name:
+            members.setdefault(t.name, {}).update(declared_values(blanked(code, nested, t.whole)))
+    scopes = [{**members.get(owner_of(f.whole[0], types), {}), **declared_values(blanked(code, nested, f.whole))} for f in declared]
+    return Source(code, types, declared, [blanked(code, nested, f.body) for f in declared], scopes)
+
+
+def reached_kinds(language: str, type_name: str, reach: Reach) -> FrozenSet[str]:
+    """What a call through a value of `type_name` reaches: a measured type's kinds, or a platform type's own (`URLSession`)."""
+    return reach.get(type_name) or frozenset(kind for kind in effects_in(language, type_name) if kind in INJECTED)
+
+
+def effects_of(language: str, text: str, scope: Dict[str, str], reach: Reach) -> Dict[str, int]:
+    """`text`'s effects: its own, and one of each kind a call through a value whose declared type reaches it adds."""
+    out = dict(effects_in(language, text))
+    for m in RECEIVER_CALL[language].finditer(text):
+        for kind in reached_kinds(language, scope.get(m.group(1), ""), reach):
+            out[kind] = out.get(kind, 0) + 1
+    return out
+
+
+def effect_reach(language: str, sources: Sequence[Source]) -> Reach:
+    """Each type reaching an injected effect (the module docstring's REACHES), read to a fixed point: a pass sees the
+    previous pass's types, a supertype the files declare (a protocol, an interface) takes its implementations' kinds -- a
+    platform one (`Codable`, `View`, `ViewModel`) none."""
+    measured = frozenset(t.name for source in sources for t in source.types if t.declared)
+    reach: Reach = {}
+    while True:
+        found = reach_pass(language, sources, measured, reach)
+        if found == reach:
+            return reach
+        reach = found
+
+
+def reach_pass(language: str, sources: Sequence[Source], measured: FrozenSet[str], reach: Reach) -> Reach:
+    """One pass of `effect_reach`: each named type's kinds, given the previous pass's `reach`, and its measured supertypes'."""
+    found: Dict[str, FrozenSet[str]] = {}
+    for source in sources:
+        for t in (t for t in source.types if t.name):
+            kinds = type_kinds(language, source, t, reach)
+            for name in (t.name, *(n for n in t.supertypes if n in measured)) if kinds else ():
+                found[name] = found.get(name, frozenset()) | kinds
+    return found
+
+
+def type_kinds(language: str, source: Source, t: TypeDecl, reach: Reach) -> FrozenSet[str]:
+    """The injected effect kinds a type's body performs, or its functions reach through a value of a type in `reach`."""
+    own = effects_in(language, source.code[t.body[0]:t.body[1]])
+    through = (effects_of(language, body, scope, reach) for f, body, scope in zip(source.declared, source.bodies, source.scopes)
+               if inside(f.whole[0], t.body))
+    return frozenset(kind for effects in (own, *through) for kind in effects if kind in INJECTED)
 
 
 def state_of(language: str, code: str, types: Sequence[TypeDecl], declared: Sequence[FunctionDecl]) -> Tuple[str, ...]:
@@ -308,11 +414,6 @@ def names_of(types: Sequence[TypeDecl], declared: Sequence[FunctionDecl]) -> Tup
     return tuple(out + [Name("function", name, 0, line) for name, line in short if name not in ("init", "deinit")])
 
 
-def defined_types(language: str, text: str) -> List[str]:
-    """The type names a file declares (not extends): the import index's entries."""
-    return [t.name for t in types_of(language, code_of(text)) if t.declared]
-
-
 DELEGATE = re.compile(r"^[^\n=]*\bva[lr]\s[^\n=]*\bby\s+[\w.]+\s*\(", re.M)
 
 
@@ -331,11 +432,9 @@ def delegated_properties(language: str, code: str) -> List[Span]:
     return spans
 
 
-def module(language: str, path: str, text: str, defines: Dict[str, str], new: bool = False) -> Module:
+def module(language: str, path: str, text: str, source: Source, defines: Dict[str, str], reach: Reach, new: bool = False) -> Module:
     """One Swift or Kotlin file's facts; `defines` maps every type name of the language to the file declaring it."""
-    code = code_of(text)
-    types = types_of(language, code)
-    declared = declared_functions(language, code, types)
+    code, types, declared = source.code, source.types, source.declared
     imports: FrozenSet[str] = frozenset(defines[t] for t in named_types(code, True) if defines.get(t, path) != path)
     load = blanked(code, [t.whole for t in types] + [f.whole for f in declared] + delegated_properties(language, code), (0, len(code)))
     count = optional_booleans.swift_count if language == "swift" else optional_booleans.kotlin_count
@@ -343,13 +442,17 @@ def module(language: str, path: str, text: str, defines: Dict[str, str], new: bo
                   effects=effects_in(language, code), state=state_of(language, code, types, declared),
                   import_io=sum(n for kind, n in effects_in(language, load).items() if kind in INJECTED),
                   abstract_types=len(ABSTRACT[language].findall(code)), imports=imports, new=new, optional_booleans=count(text),
-                  functions=functions_of(language, code, declared, defines, path))
+                  functions=functions_of(language, source, defines, path, reach))
 
 
 def modules(language: str, texts: Dict[str, str], added: FrozenSet[str] = frozenset()) -> Dict[str, Module]:
-    """Every file of one language, read against the index of the types they declare (the first file declaring a name)."""
+    """Every file of one language, read against the index of the types they declare (the first file declaring a name) and
+    the effects each type reaches."""
+    sources = {path: source_of(language, text) for path, text in texts.items()}
     defines: Dict[str, str] = {}
-    for path, text in sorted(texts.items()):
-        for name in defined_types(language, text):
-            defines.setdefault(name, path)
-    return {path: module(language, path, text, defines, path in added) for path, text in texts.items()}
+    for path in sorted(texts):
+        for t in sources[path].types:
+            if t.declared:
+                defines.setdefault(t.name, path)
+    reach = effect_reach(language, list(sources.values()))
+    return {path: module(language, path, text, sources[path], defines, reach, path in added) for path, text in texts.items()}

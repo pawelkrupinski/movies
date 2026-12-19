@@ -174,8 +174,12 @@ effect collaborator) and has a cyclomatic complexity of at least the `mixed-cycl
 `test/resources/design-rules.tsv` (3). Every language follows calls (the owner, 2026-12-11 for Python and JS/TS): Scala
 through any production method; Python and JS/TS through the functions and methods of the same file (a bare `f()`, a
 `self.m()` / `this.m()`), transitively, a cycle reached once -- so moving a file read into a same-file `_read(path)`
-helper leaves the deciding caller a row, while the helper itself, a thin IO leaf under the limit, is none. Calls into
-another file reach an effect only through an `adapter` row's module. The rows are frozen and only fall. A new row, or a row whose number rises, fails
+helper leaves the deciding caller a row, while the helper itself, a thin IO leaf under the limit, is none. Since
+2026-12-19 calls into another file are followed too: JS/TS through a bare call of another classic script's global and a
+call through an import naming the function (`design_lint.reaching`), so moving the IO to another file hides nothing;
+Swift and Kotlin through a call on a value whose declared type reaches an effect (`prefs: UserPreferences`,
+`client: HiddenFilmsClient`, `http: OkHttpClient`), a protocol or interface taking its implementations' effects
+(`mobile_facts.effect_reach`) -- a value type declared beside an adapter, performing none, reaches nothing. The rows are frozen and only fall. A new row, or a row whose number rises, fails
 the push unless its commit carries `Design: <why>`.
 
 **A branch that only dispatches on a pure decision's result does not count** (the owner, 2026-12-04). A `match`, `if`

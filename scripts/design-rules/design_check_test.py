@@ -693,6 +693,21 @@ class GlobalAdapterTest(unittest.TestCase):
         self.assertEqual({("mixed", "src/page.js:mixedCall"): 3, ("mixed", "src/page.js:headOnAdapter"): 4,
                           ("import-io", "src/page.js"): 1}, rows)
 
+    def test_a_bare_call_of_another_files_global_reaching_an_adapter_is_an_effect_and_one_of_a_pure_global_is_not(self) -> None:
+        """A helper moved to another classic script still reaches its IO (the owner, 2026-12-19: day-carousel.js's animateToDay
+        -> swipe-hint.js's storage write): the reach follows bare calls of other files' globals, transitively."""
+        hint = Module(language="js", path="src/hint.js", package="src", globals=("retireHint", "hintDue", "retireLater"),
+                      functions=(Function("retireHint", 1, global_calls=frozenset({"storedFlag"})),
+                                 Function("hintDue", 2),
+                                 Function("retireLater", 3, local_calls=frozenset({"retireHint"}))))
+        carousel = Module(language="js", path="src/carousel.js", package="src",
+                          functions=(Function("toDay", 1, cyclomatic=3, global_calls=frozenset({"retireLater"})),
+                                     Function("label", 2, cyclomatic=3, global_calls=frozenset({"hintDue"})),
+                                     Function("headOnHelper", 3, cyclomatic=4, global_calls=frozenset({"retireHint"}),
+                                              dispatch=(DispatchHead("global:retireHint", 1, ((),), ("global:retireHint",)),))))
+        rows = kinds(design_lint.rows(self.modules()[:2] + [hint, carousel], self.RULES))
+        self.assertEqual({("mixed", "src/carousel.js:toDay"): 3, ("mixed", "src/carousel.js:headOnHelper"): 4}, rows)
+
     def test_a_head_on_a_free_name_that_is_no_adapters_still_dispatches(self) -> None:
         page = self.modules()[2]
         decided = design_lint.through_globals(page.functions[3], {"storedFlag": "src/net.js"})
@@ -776,6 +791,32 @@ class JsFactsTest(unittest.TestCase):
         self.assertEqual({("mixed", "src/page.js:mixedCall"): 3, ("mixed", "src/page.js:headOnAdapter"): 4,
                           ("import-io", "src/page.js"): 2}, {k: v for k, v in rows.items() if k[0] in ("mixed", "import-io")})
         self.assertEqual(("sendRequest", "storedFlag"), found["src/net.js"].globals)
+
+    def test_a_call_through_an_import_reaching_an_effect_is_one_and_a_call_of_a_pure_import_is_not(self) -> None:
+        """The reach follows a call of an imported function into its module, by name (a named import, a namespace's member,
+        a destructured require), transitively; a pure function of the same module reached the same ways is none."""
+        sources = {"src/store.ts": ("import fs from 'node:fs';\nexport function save(p: string) { fs.writeFileSync(p, ''); }\n"
+                                    "export function saveLater(p: string) { save(p); }\nexport function label(p: string) { return p; }\n"),
+                   "src/page.ts": ("import { saveLater, label } from './store';\nimport * as store from './store';\n"
+                                   "export function push(a: string, b: string) { if (a && b) { saveLater(a); } }\n"
+                                   "export function show(a: string, b: string) { if (a && b) { return label(a); } return ''; }\n"
+                                   "export function viaNamespace(a: string, b: string) { if (a && b) { store.save(a); } }\n"
+                                   "export function pureNamespace(a: string, b: string) { return a && b ? store.label(a) : ''; }\n"),
+                   "src/legacy.js": ("const { saveLater } = require('./store');\n"
+                                     "function keep(a, b) { if (a && b) { saveLater(a); } }\nmodule.exports = { keep };\n")}
+        with tempfile.TemporaryDirectory() as root:
+            for path, text in sources.items():
+                os.makedirs(os.path.join(root, os.path.dirname(path)), exist_ok=True)
+                with open(os.path.join(root, path), "w") as f:
+                    f.write(text)
+            out = os.path.join(root, "out")
+            subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
+                            "--out", out], check=True, stdout=subprocess.DEVNULL)
+            found = extractors.read_js(os.path.join(out, "modules.json"), set())
+        rules = rules_table.parse("limit\tmixed-cyclomatic\t3\tjs\n")
+        mixed = {k: v for k, v in kinds(design_lint.rows(found.values(), rules)).items() if k[0] == "mixed"}
+        self.assertEqual({("mixed", "src/page.ts:push"): 3, ("mixed", "src/page.ts:viaNamespace"): 3,
+                          ("mixed", "src/legacy.js:keep"): 3}, mixed)
 
     def test_the_js_extractor_counts_a_boolean_that_may_be_null_undefined_or_optional(self) -> None:
         source = ("export function a(x: boolean | null): boolean | undefined { return x ?? undefined; }\n"
