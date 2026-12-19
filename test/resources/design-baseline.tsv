@@ -119,7 +119,6 @@ mixed	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:run	3
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
-mixed	ios/Kinowo/Views/LocalizedCaptions.swift:localizedString	3
 mixed	scripts/agent_time.py:default_tasks_dir	6
 mixed	scripts/ci/archive_recording.py:Archiver.corpus	3
 mixed	scripts/ci/archive_recording.py:Archiver.recording	9
@@ -551,4 +550,3 @@ mixed	scripts/vault_env.py:ensure_vault_env	3
 mixed	scripts/venue_replay.py:Replay.prod	6
 mixed	scripts/venue_replay.py:Replay.replay	8
 mixed	scripts/wait_for.py:first_match	3
-mixed	web/src/main/assets/js/shared/language-sync.js:reconcileLanguage	4
