@@ -945,18 +945,14 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
       verdict("languagePushOutcome({ok: false, status: 400}, 'de', 'es')") shouldBe "\"owed\""
       verdict("languagePushOutcome({ok: false, status: 403}, 'es', 'es')") shouldBe "\"owed\""
       verdict("languagePushOutcome({ok: false, status: 503}, 'es', 'es')") shouldBe "\"owed\""
-      // The account's pick wins whenever it has one; this device's own becomes the account's unless only adopting.
-      verdict("languageSettlement('de', 'es', false)") shouldBe "\"adopt\""
-      verdict("languageSettlement('de', null, true)") shouldBe "\"adopt\""
-      verdict("languageSettlement('de', 'de', false)") shouldBe "\"keep\""
-      verdict("languageSettlement(null, 'es', false)") shouldBe "\"push\""
-      verdict("languageSettlement(null, 'es', true)") shouldBe "\"keep\""
-      verdict("languageSettlement(null, null, false)") shouldBe "\"keep\""
-      // Blocked storage reads as no own pick (`readStoredFlag` answers null): the account's pick is still applied.
-      verdict("languageSettlement('de', null, false)") shouldBe "\"adopt\""
-      // A pick still owed to the account (made while the fetch was out) is pushed, whatever the account holds.
-      verdict("languageSettlement('de', 'es', false, 'es')") shouldBe "\"push\""
-      verdict("languageSettlement('de', 'es', true, 'es')") shouldBe "\"push\""
+      // The account's pick against this device's own: every case of language-settlement.json, which iOS and Android
+      // read too, so the three clients settle alike.
+      for (settle <- (vectorFile("language-settlement.json") \ "cases").as[Seq[JsObject]]) {
+        val arguments = Seq("account", "local", "adoptOnly", "pending").map(field => Json.stringify(settle(field))).mkString(", ")
+        withClue((settle \ "why").as[String]) {
+          verdict(s"languageSettlement($arguments)") shouldBe Json.stringify(settle("settlement"))
+        }
+      }
       // `/api/me`: a 401 answers "signed out", an error answers nothing.
       verdict("meAnswer({ok: true, status: 200})") shouldBe "\"signedIn\""
       verdict("meAnswer({ok: false, status: 401})") shouldBe "\"signedOut\""
