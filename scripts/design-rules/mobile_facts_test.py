@@ -155,6 +155,17 @@ class MixedTest(unittest.TestCase):
         self.assertNotIn(("mixed", "app/Sync.kt:Sync.send"), lint(kotlin(Client=client, Sync=sync("client.hide(op.t)"))))
         self.assertIn(("mixed", "app/Sync.kt:Sync.send"), lint(kotlin(Client=client, Sync=sync("client.hide(op.t) + client.clear()"))))
 
+    def test_a_call_through_a_store_reaching_several_kinds_is_one_effect_of_its_arm(self) -> None:
+        # `store.save(` reaches the store's storage and its network, but an arm calling it once still only dispatches.
+        def sync(arm: str) -> str:
+            return ("final class Sync {\n  private let store: Store\n  init(store: Store) { self.store = store }\n"
+                    "  func write(_ kept: Kept) {\n    switch kept {\n"
+                    f"    case .yes(let n):\n      {arm}\n    case .no:\n      store.clear()\n    }}\n  }}\n}}\n")
+        store = ("final class Store {\n  func save(_ n: Int) { UserDefaults.standard.set(n, forKey: \"k\") }\n"
+                 "  func clear() { _ = URLSession.shared }\n}\nenum Kept { case yes(Int), no }\n")
+        self.assertNotIn(("mixed", "app/Sync.swift:Sync.write"), lint(swift(Store=store, Sync=sync("store.save(n)"))))
+        self.assertIn(("mixed", "app/Sync.swift:Sync.write"), lint(swift(Store=store, Sync=sync("store.save(n); store.clear()"))))
+
 class FanoutAndNamesTest(unittest.TestCase):
     def test_fan_out_counts_collaborator_files_and_not_data_ones(self) -> None:
         found = swift(A="final class A { func f() { print(1) } }\n", B="final class B { func f() { print(2) } }\n",

@@ -295,9 +295,12 @@ def functions_of(language: str, source: Source, defines: Dict[str, str], path: s
         calls = frozenset(defines[t] for t in named_types(body, False) if defines.get(t, path) != path)
 
         def candidates(text: str) -> Candidates:
-            """The effect candidates of a stretch of the body: its effects, same-file calls and calls into another file."""
-            effects = tuple(f"effect:{kind}" for kind, n in effects_of(language, text, scope, reach).items() for _ in range(n))
-            return effects + tuple(f"local:{c}" for c in CALL.findall(text) if c in by_short) + tuple(
+            """The effect candidates of a stretch of the body: its own effects, each call through a value reaching one (ONE
+            effect, however many kinds its type reaches), same-file calls and calls into another file."""
+            effects = tuple(f"effect:{kind}" for kind, n in effects_in(language, text).items() for _ in range(n))
+            through = tuple(f"reach:{scope[m.group(1)]}" for m in RECEIVER_CALL[language].finditer(text)
+                            if reached_kinds(language, scope.get(m.group(1), ""), reach))
+            return effects + through + tuple(f"local:{c}" for c in CALL.findall(text) if c in by_short) + tuple(
                 defines[t] for t in named_types(text, False) if defines.get(t, path) != path)
         out.append(Function(f.name, f.line, effects_of(language, body, scope, reach), calls,
                             1 + len(DECISIONS[language].findall(body)), dispatch_heads(language, body, candidates), local))
