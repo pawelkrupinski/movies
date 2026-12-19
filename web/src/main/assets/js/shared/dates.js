@@ -3,7 +3,7 @@
 
 /* global wallClockNow */  // clock.js
 /* global pageState */  // page-state.js
-/* exported dateBounds, formatDateLabelShort, highlightDayPill, pageToday, refreshDateLabels, syncDayPills */
+/* exported dateBounds, formatDateLabelShort, highlightDayPill, pageToday, refreshDateLabels, rememberDisplayedDay, syncDayPills */
 
 // ── Date helpers ──────────────────────────────────────────────────────────
 
@@ -109,6 +109,12 @@ function highlightDayPill(value) {
     p.classList.toggle('active', on);
     p.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+}
+
+// The day the boot's first filter pass draws: whatever `#date-filter` says once the URL is applied.
+function rememberDisplayedDay() {
+  const sel = document.getElementById('date-filter');
+  if (sel) pageState.appliedDay = sel.value;
 }
 
 function syncDayPills() {

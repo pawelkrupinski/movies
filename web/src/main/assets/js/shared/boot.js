@@ -4,11 +4,10 @@
 /* global refreshHiddenFilmsControls */  // hidden-films.js
 /* global buildCinemaPanel, maybeShowAreaPicker */  // cinemas.js
 /* global hydrateAuth, settleSignOut */  // auth.js
-/* global syncDayPills */  // dates.js
+/* global rememberDisplayedDay, syncDayPills */  // dates.js
 /* global applyFiltersFromURL, noteFiltersApplied */  // filter-url.js
 /* global bootMergeFromServer */  // hidden-films-sync.js
 /* global reconcileLanguage */  // language-sync.js
-/* global rememberDisplayedDay */  // day-carousel.js
 /* global maybeShowSwipeHint */  // swipe-hint.js
 
 // Client-side language switching (`t`/`applyLanguage`/`onLanguageChange`,

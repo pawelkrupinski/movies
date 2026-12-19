@@ -6,9 +6,8 @@
 /* global undoTruncation */  // showings.js
 /* global highlightDayPill, syncDayPills */  // dates.js
 /* global retireSwipeHint */  // swipe-hint.js
-/* exported armTrack, commitDay, dayTrack, neighborDay, onDateChange, onDateSelect, pagerWidth, pickDay,
-   rememberDisplayedDay, setTrack, slideArmedTo, slideInFlight, stepDateWrap, swipeAnimMs, unmountNeighbors,
-   usesInstantDayChange */
+/* exported armTrack, commitDay, dayTrack, neighborDay, onDateChange, onDateSelect, pagerWidth, pickDay, setTrack,
+   slideArmedTo, slideInFlight, stepDateWrap, swipeAnimMs, unmountNeighbors, usesInstantDayChange */
 
 // ── Keyboard navigation ───────────────────────────────────────────────────
 
@@ -19,12 +18,6 @@ document.addEventListener('keydown', e => {
 });
 
 
-
-// The day the boot's first filter pass draws: whatever `#date-filter` says once the URL is applied.
-function rememberDisplayedDay() {
-  const sel = document.getElementById('date-filter');
-  if (sel) pageState.appliedDay = sel.value;
-}
 
 // The Left/Right keys: step one day and slide there like a swipe. Clamps at
 // the ends (no wrap) — same reach the dropdown gives.
