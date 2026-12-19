@@ -115,6 +115,3 @@ ce	services.venuepages	10
 ce	settings	2
 ce	tools	1
 ce	tools.concurrent	0
-datafanout	models.City	61
-datafanout	modules.wiring.ScrapeWiring	18
-datafanout	settings.ProcessConfiguration	37
