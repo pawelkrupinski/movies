@@ -1,6 +1,6 @@
 // The page's display logic driven by the vector files of `test/resources/` that iOS and Android read too,
 // for `PageJsBehaviourSpec`, as `window.__vectors`. Each call takes one case and answers what the page does.
-/* global ALL_CINEMAS, applyLanguage, buildCinemaPanel, formatDateLabel, pageToday, onDateChange, toggleAllCinemas, searchOriginDay, pageState, badgeAllowed, cardExcluded, compareCards, dayPredicate */
+/* global ALL_CINEMAS, applyLanguage, buildCinemaPanel, formatDateLabel, dateBounds, pageToday, onDateChange, toggleAllCinemas, searchOriginDay, pageState, badgeAllowed, cardExcluded, compareCards, dayPredicate */
 (function () {
   function sel() { return document.getElementById('date-filter'); }
 
@@ -85,7 +85,7 @@
         hasFmt: false, hasFrom: from !== null, fromMin: from, roomSet: null,
       };
       var disabled = setting.disabledCinemas || [];
-      var onDay = dayPredicate(setting.date || 'anytime');
+      var onDay = dayPredicate(setting.date || 'anytime', dateBounds());
       var shown = [];
       films.forEach(function (film, index) {
         var card = {

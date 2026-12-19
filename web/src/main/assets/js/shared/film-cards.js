@@ -11,24 +11,36 @@
 // even `document` as the target, e.g. on synthetic dispatches or when a
 // pointer leaves between hit-test and dispatch. Gate every handler on
 // `Element` so the chain bails cleanly instead of crashing.
-document.addEventListener('click', e => {
-  if (!(e.target instanceof Element)) return;
-  const hide = e.target.closest('.hide-btn');
-  if (hide) { hideFilm(hide); return; }
-  if (e.target.closest('a, button, .showings-more')) return;
-  const card = e.target.closest('.card');
-  if (card) {
-    const col = card.closest('.col[data-title]');
-    // `data-slug` is the server's own `Slugify` output, so card-tap lands on
-    // the canonical address directly instead of bouncing through the legacy
-    // query form's 301. Re-implementing the fold in JS would just give the
-    // rule a second place to drift. Falls back to the query form for a title
-    // that folds to nothing (the server renders that one in place).
-    if (col) window.location.href = col.dataset.slug
-      ? CITY_BASE + '/movie/' + col.dataset.slug
-      : CITY_BASE + '/movie?title=' + encodeURIComponent(col.dataset.title);
+function onCardClick(e) {
+  const tap = cardTap(e.target);
+  switch (tap.kind) {
+    case 'hide': hideFilm(tap.button); break;
+    case 'open': navigateTo(tap.url); break;
+    default: break;
   }
-});
+}
+document.addEventListener('click', onCardClick);
+
+function navigateTo(url) { window.location.href = url; }
+
+// What a click on `target` asks for: `hide` a card (its `button`), `open` the film's page (`url`), or `none`.
+// `data-slug` is the server's own `Slugify` output, so card-tap lands on
+// the canonical address directly instead of bouncing through the legacy
+// query form's 301. Re-implementing the fold in JS would just give the
+// rule a second place to drift. Falls back to the query form for a title
+// that folds to nothing (the server renders that one in place).
+function cardTap(target) {
+  if (!(target instanceof Element)) return { kind: 'none' };
+  const hide = target.closest('.hide-btn');
+  if (hide) return { kind: 'hide', button: hide };
+  if (target.closest('a, button, .showings-more')) return { kind: 'none' };
+  const card = target.closest('.card');
+  const col = card && card.closest('.col[data-title]');
+  if (!col) return { kind: 'none' };
+  return { kind: 'open', url: col.dataset.slug
+    ? CITY_BASE + '/movie/' + col.dataset.slug
+    : CITY_BASE + '/movie?title=' + encodeURIComponent(col.dataset.title) };
+}
 
 // ── Room tooltip ──────────────────────────────────────────────────────────
 

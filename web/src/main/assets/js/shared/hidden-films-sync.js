@@ -181,6 +181,11 @@ async function _settleHiddenFilmsWrite(resp, method, country, title) {
     case 'owed': return _unlandedHiddenFilmsWrite(country, method, title, true);
   }
   _settlePending(country, method, title, false);
+  await _rememberHiddenFilmsValidators(resp, country);
+}
+
+// A landed write's answer carries the account's list: keep the validators only while it vouches for the local one.
+async function _rememberHiddenFilmsValidators(resp, country) {
   const answer = await resp.json().then(body => body.hiddenFilms || [], () => null);
   if (hiddenFilmsValidatorsVouch(answer, getHidden(country), _pendingHiddenFilms(country).length)) {
     _storeHiddenFilmsValidators(country, resp);

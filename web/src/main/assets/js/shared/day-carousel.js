@@ -6,16 +6,23 @@
 /* global undoTruncation */  // showings.js
 /* global highlightDayPill, syncDayPills */  // dates.js
 /* global retireSwipeHint */  // swipe-hint.js
-/* exported armTrack, commitDay, dayTrack, neighborDay, onDateChange, onDateSelect, pagerWidth, pickDay, setTrack,
-   slideArmedTo, slideInFlight, stepDateWrap, swipeAnimMs, unmountNeighbors, usesInstantDayChange */
+/* exported armTrack, commitDay, dayTrack, finishDue, neighborDay, onDateChange, onDateSelect, pagerWidth, pickDay,
+   prefersReducedMotion, setTrack, slideArmedTo, slideInFlight, stepDateWrap, swipeAnimMs, unmountNeighbors,
+   usesInstantDayChange */
 
 // ── Keyboard navigation ───────────────────────────────────────────────────
 
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
-  if (e.key === 'ArrowLeft')  stepDate(-1);
-  if (e.key === 'ArrowRight') stepDate(1);
+  const dir = stepOfKey(e.target.tagName, e.key);
+  if (dir) stepDate(dir);
 });
+
+// The day step a key asks for: -1 / +1 for the arrows, 0 for any other key or while a form field has the focus.
+function stepOfKey(tagName, key) {
+  if (tagName === 'INPUT' || tagName === 'SELECT' || tagName === 'TEXTAREA') return 0;
+  if (key === 'ArrowLeft') return -1;
+  return key === 'ArrowRight' ? 1 : 0;
+}
 
 
 
@@ -24,20 +31,20 @@ document.addEventListener('keydown', e => {
 function stepDate(dir) {
   const sel  = document.getElementById('date-filter');
   if (!sel) return;
-  const ring = dayRing();
-  if (ring.length === 0) return;
-  // Step from the day we're HEADING to (the in-flight / queued destination),
-  // not the day currently rendered — so a second arrow press fired before the
-  // first slide settles advances a further day rather than recomputing the
-  // same one (the press used to be dropped by the `pageState.animating` guard). Falls
-  // back to the displayed day, then the dropdown value, when idle.
-  const from = ring.indexOf(pageState.headDay ?? pageState.appliedDay ?? sel.value);
-  if (from < 0) return;
-  const next = from + dir;
-  if (next < 0 || next >= ring.length) return;   // clamp at the ends — no wrap
-  const targetValue = ring[next];
+  const targetValue = steppedDay(dayRing(), pageState, sel.value, dir);
+  if (!targetValue) return;
   carryPillFocusTo(targetValue);
   animateToDay(targetValue, dir);
+}
+
+// The day `dir` steps to from the one we're HEADING to (the in-flight / queued destination), not the day
+// currently rendered — so a second arrow press fired before the first slide settles advances a further day
+// rather than recomputing the same one. Falls back to the displayed day, then the dropdown value
+// (`selectValue`), when idle. Clamps at the ends of the `ring` (no wrap); null when there is no step.
+function steppedDay(ring, state, selectValue, dir) {
+  const from = ring.indexOf(state.headDay ?? state.appliedDay ?? selectValue);
+  const next = from + dir;
+  return from < 0 || next < 0 || next >= ring.length ? null : ring[next];
 }
 
 // If a day pill currently holds focus (a prior mouse tap), carry that focus
@@ -57,11 +64,14 @@ function carryPillFocusTo(targetValue) {
 // exactly like the old dropdown pick (linear direction from the list order).
 function pickDay(value) {
   const sel = document.getElementById('date-filter');
-  if (!sel || sel.value === value) return;
+  if (!isNewPick(sel, value)) return;
   sel.value = value;
   syncDayPills();   // highlight immediately; the slide commits the grid
   onDateSelect();
 }
+
+// A pick of `value` changes the day: there is a select and it is not already on it.
+function isNewPick(sel, value) { return !!sel && sel.value !== value; }
 
 // The `#date-filter` dropdown changed — slide to the chosen day (one slide
 // toward the index delta, even for a multi-step jump). The select has already
@@ -77,11 +87,16 @@ function pickDay(value) {
 function onDateSelect() {
   const sel = document.getElementById('date-filter');
   if (!sel) return;
-  const ring    = dayRing();
-  const fromIdx = ring.indexOf(pageState.appliedDay);
-  const toIdx   = ring.indexOf(sel.value);
-  const dir = (fromIdx < 0 || toIdx < 0) ? null : (toIdx > fromIdx ? 1 : -1);
-  animateToDay(sel.value, dir);
+  animateToDay(sel.value, linearDir(dayRing(), pageState.appliedDay, sel.value, null));
+}
+
+// The direction along the list order from `fromDay` to `toDay` (+1 right, -1 left), `fallback` when either
+// is not in the `ring`.
+function linearDir(ring, fromDay, toDay, fallback) {
+  const from = ring.indexOf(fromDay);
+  const to   = ring.indexOf(toDay);
+  if (from < 0 || to < 0) return fallback;
+  return to >= from ? 1 : -1;
 }
 
 // "Apply the current day NOW" — no animation. Rebuilds the visible grid the
@@ -155,11 +170,15 @@ function usesInstantDayChange() {
 // gesture and unit tests.
 function stepDateWrap(direction) {
   const sel = document.getElementById('date-filter');
-  if (!sel || sel.options.length === 0) return;
-  const optionCount = sel.options.length;
-  sel.selectedIndex = ((sel.selectedIndex + direction) % optionCount + optionCount) % optionCount;
+  if (!hasOptions(sel)) return;
+  sel.selectedIndex = wrapped(sel.selectedIndex, direction, sel.options.length);
   onDateChange();
 }
+
+function hasOptions(sel) { return !!sel && sel.options.length > 0; }
+
+// `index` moved by `step` around a ring of `count`, wrapping both ways.
+function wrapped(index, step, count) { return ((index + step) % count + count) % count; }
 
 // ── Carousel track plumbing ────────────────────────────────────────────────
 
@@ -183,8 +202,7 @@ function neighborDay(dir) {
   const sel = document.getElementById('date-filter');
   const ring = dayRing();
   if (!sel || ring.length === 0) return null;
-  const ringLength = ring.length;
-  return ring[((sel.selectedIndex + dir) % ringLength + ringLength) % ringLength];
+  return ring[wrapped(sel.selectedIndex, dir, ring.length)];
 }
 
 // Build a carousel column: a `.day-col` wrapper around a clone of `#film-grid`
@@ -264,49 +282,53 @@ function setTrack(dx) {
 // set the dropdown, fire the normal date-change render, scroll to top (the
 // committed-change behaviour), then tear the clones down.
 function commitDay(targetValue) {
-  const sel = document.getElementById('date-filter');
-  if (sel) { sel.value = targetValue; onDateChange(); }   // sets `pageState.appliedDay = targetValue`, re-syncs pills
+  selectDay(targetValue);
   window.scrollTo(0, 0);
   unmountNeighbors();
   pageState.animating = false;
-  // A further day-step was requested mid-slide? Continue toward it now — one
-  // follow-on slide from the just-committed day to the newest requested day —
-  // so a rapid double-press advances twice instead of dropping the second
-  // press. `onDateChange` just reset the pill to the intermediate day, so
-  // re-flip it to the destination (synchronous → no flicker).
-  if (pageState.queuedDay != null && pageState.queuedDay !== pageState.appliedDay) {
-    const next = pageState.queuedDay;
-    pageState.queuedDay = null;
-    highlightDayPill(next);
-    const ring = dayRing();
-    const from = ring.indexOf(pageState.appliedDay);
-    const to   = ring.indexOf(next);
-    const dir  = (from < 0 || to < 0) ? 1 : (to >= from ? 1 : -1);
-    runSlide(next, dir);
-    return;
-  }
+  const next = followOnDay(pageState.queuedDay, pageState.appliedDay);
   pageState.queuedDay = null;
-  pageState.headDay = pageState.appliedDay;
+  if (next != null) slideFollowOn(next);
+  else pageState.headDay = pageState.appliedDay;
+}
+
+// Set the dropdown to `targetValue` and render it (`pageState.appliedDay` becomes it, the pills re-sync).
+function selectDay(targetValue) {
+  const sel = document.getElementById('date-filter');
+  if (sel) { sel.value = targetValue; onDateChange(); }
+}
+
+// A further day-step was requested mid-slide (`queuedDay`)? That is the destination to continue toward now —
+// one follow-on slide from the just-committed day (`appliedDay`) to the newest requested day — so a rapid
+// double-press advances twice instead of dropping the second press. Null when none is owed.
+function followOnDay(queuedDay, appliedDay) {
+  return queuedDay != null && queuedDay !== appliedDay ? queuedDay : null;
+}
+
+// `onDateChange` just reset the pill to the intermediate day, so re-flip it to the destination
+// (synchronous → no flicker) and slide there.
+function slideFollowOn(next) {
+  highlightDayPill(next);
+  runSlide(next, linearDir(dayRing(), pageState.appliedDay, next, 1));
 }
 
 // Animate the armed track to the dir side and commit `targetValue` when it
 // settles. `dir` = +1 (slide to the next/right column) or -1 (previous/left).
 // `fromPx` continues a live drag smoothly from where the finger left off.
-function slideArmedTo(dir, targetValue, fromPx) {
+function slideArmedTo(dir, targetValue, fromPx = 0) {
   const track = dayTrack();
   if (!track) { commitDay(targetValue); return; }
-  const w   = pagerWidth();
-  const end = dir > 0 ? -2 * w : 0;   // -200vw reveals next, 0 reveals previous
+  const end = slideEndPx(dir, pagerWidth());
   const ms  = swipeAnimMs();
   pageState.animating = true;
   track.style.transition = 'none';
-  setTrack(fromPx || 0);
+  setTrack(fromPx);
   void track.offsetWidth;
   let done = false;
   // `transitionend` bubbles: a card's own transition inside the track (the
   // hover lift, as the grid slides under a resting mouse) is not the slide's.
   const finish = (event) => {
-    if (done || (event && event.target !== track)) return;
+    if (!finishDue(done, event, track)) return;
     done = true;
     track.removeEventListener('transitionend', finish);
     commitDay(targetValue);
@@ -327,20 +349,32 @@ function slideArmedTo(dir, targetValue, fromPx) {
   });
 }
 
+// Where the track rests when the slide ends, for a pager `width` wide: -200vw reveals next, 0 reveals previous.
+function slideEndPx(dir, width) { return dir > 0 ? -2 * width : 0; }
+
+// A `transitionend` (or the fallback timer, no event) settles the slide once: not again, and not for a
+// transition of something inside the track.
+function finishDue(done, event, track) { return !done && !(event && event.target !== track); }
+
 // Mount the target day's column on the slide-in side and animate the armed
 // track to it, committing the day when it settles. Reduced motion skips
 // straight to the committed change. The shared tail of every directed slide
 // (keyboard/dropdown entry AND the mid-slide queued continuation).
 function runSlide(targetValue, dir) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (prefersReducedMotion()) {
     commitDay(targetValue);
     return;
   }
-  // Mount only the side we're sliding toward with the TARGET day's grid; the
-  // opposite flank is a spacer (we never reveal it on a directed slide).
-  const armed = dir > 0 ? armTrack(null, targetValue) : armTrack(targetValue, null);
-  if (!armed) { commitDay(targetValue); return; }
-  slideArmedTo(dir, targetValue, 0);
+  if (!armTowards(dir, targetValue)) { commitDay(targetValue); return; }
+  slideArmedTo(dir, targetValue);
+}
+
+function prefersReducedMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+// Mount only the side we're sliding toward with the TARGET day's grid; the opposite flank is a spacer
+// (we never reveal it on a directed slide). False when there is no track to slide.
+function armTowards(dir, targetValue) {
+  return dir > 0 ? armTrack(null, targetValue) : armTrack(targetValue, null);
 }
 
 // THE single entry point every day change funnels through. `targetValue` is a
@@ -411,7 +445,6 @@ function shorterWayRound(ring, fromDay, targetValue) {
   const from = ring.indexOf(fromDay);
   const to   = ring.indexOf(targetValue);
   if (from < 0 || to < 0) return null;
-  const ringLength = ring.length;
-  const forwardSteps = ((to - from) % ringLength + ringLength) % ringLength;   // steps walking forward (right)
-  return forwardSteps <= ringLength - forwardSteps ? 1 : -1;
+  const forwardSteps = wrapped(to, -from, ring.length);   // steps walking forward (right)
+  return forwardSteps <= ring.length - forwardSteps ? 1 : -1;
 }

@@ -164,6 +164,17 @@ document.addEventListener('keydown', e => {
 });
 
 function resetFormatFilter() {
+  resetFormatControls();
+  SUBMENU_KEYS.forEach(resetSubmenu);
+  // Re-enable every cinema in this city and un-hide every hidden film, as the
+  // iOS and Android Wyczyść do.
+  pageState.otherNarrowings.forEach(narrowing => narrowing.clear());
+  setPanelOpen(document.getElementById('format-panel'), false);
+  onFormatChange();
+}
+
+// The panel's own controls back to their defaults: every format, from any hour, the default sort.
+function resetFormatControls() {
   document.querySelector('input[name="format-dim"][value=""]').checked  = true;
   // The version radios are only rendered for a country that MARKS its
   // subtitled/dubbed screenings — see `_navbar`; the UK and US carry no row.
@@ -176,19 +187,16 @@ function resetFormatFilter() {
   document.getElementById('from-minute').value     = '0';
   var sortSel = document.getElementById('sort-by');
   if (sortSel) sortSel.value = 'earliest';
-  SUBMENU_KEYS.forEach(function(key) {
-    var list = document.getElementById(key + '-list');
-    if (list) {
-      list.querySelectorAll('input[type="checkbox"]').forEach(function(checkbox) { checkbox.checked = true; });
-      setFoldOpen(document.getElementById(key + '-row'), list, false);
-    }
-    updateSubmenuCount(key);
-  });
-  // Re-enable every cinema in this city and un-hide every hidden film, as the
-  // iOS and Android Wyczyść do.
-  pageState.otherNarrowings.forEach(narrowing => narrowing.clear());
-  setPanelOpen(document.getElementById('format-panel'), false);
-  onFormatChange();
+}
+
+// One submenu back to all ticked and folded.
+function resetSubmenu(key) {
+  var list = document.getElementById(key + '-list');
+  if (list) {
+    list.querySelectorAll('input[type="checkbox"]').forEach(function(checkbox) { checkbox.checked = true; });
+    setFoldOpen(document.getElementById(key + '-row'), list, false);
+  }
+  updateSubmenuCount(key);
 }
 
 // ── Submenu filters (country / director / cast) ─────────────────────────
@@ -239,16 +247,22 @@ function gridScope() {
 }
 
 function buildSubmenuPanel(key, dataAttr, splitter) {
-  var valueCounts = {};
-  gridScope().querySelectorAll('.col[' + dataAttr + ']').forEach(function(col) {
-    splitter(col.dataset[dataAttr.replace('data-', '')] || '').forEach(function(v) {
-      valueCounts[v] = (valueCounts[v] || 0) + 1;
-    });
+  var valueLists = [...gridScope().querySelectorAll('.col[' + dataAttr + ']')].map(function(col) {
+    return splitter(col.dataset[dataAttr.replace('data-', '')] || '');
   });
-  var entries = Object.keys(valueCounts).sort(function(a, b) {
+  renderSubmenuCheckboxes(key, submenuEntries(valueLists));
+}
+
+// A submenu's entries from each card's list of values: one per distinct value with the number of cards
+// listing it, the most common first, ties alphabetical.
+function submenuEntries(valueLists) {
+  var valueCounts = {};
+  valueLists.forEach(function(values) {
+    values.forEach(function(v) { valueCounts[v] = (valueCounts[v] || 0) + 1; });
+  });
+  return Object.keys(valueCounts).sort(function(a, b) {
     return (valueCounts[b] - valueCounts[a]) || a.localeCompare(b, 'pl');
   }).map(function(v) { return { value: v, label: v, count: valueCounts[v] }; });
-  renderSubmenuCheckboxes(key, entries);
 }
 
 // A submenu's "Wszystkie" row: checking or unchecking it does the same to
@@ -324,16 +338,17 @@ function submenuEntryRow(value, labelText, count, onchange) {
 // eagerly at load. `pageState.panelBuilt` is reset per view (see `bootView`) so each
 // view's grid gets a fresh tally.
 function ensurePanel(key) {
-  if (pageState.panelBuilt[key]) return;
-  switch (key) {
-    case 'country':  buildCountryPanel();  break;
-    case 'genre':    buildGenrePanel();    break;
-    case 'director': buildDirectorPanel(); break;
-    case 'cast':     buildCastPanel();     break;
-    case 'room':     buildRoomPanel();     break;
-    default: return;
-  }
+  const build = unbuiltPanel(key, pageState.panelBuilt);
+  if (!build) return;
+  build();
   pageState.panelBuilt[key] = true;
+}
+
+// The builder of the submenu `key`'s panel, or null when it is built already or is no submenu.
+function unbuiltPanel(key, built) {
+  const builders = { country: buildCountryPanel, genre: buildGenrePanel, director: buildDirectorPanel,
+                     cast: buildCastPanel, room: buildRoomPanel };
+  return built[key] ? null : builders[key] ?? null;
 }
 function ensureSubmenuPanels() {
   SUBMENU_KEYS.forEach(ensurePanel);
@@ -369,11 +384,7 @@ function buildRoomPanel() {
 
   var byCinema = tallyRoomsByCinema();
   var cinemas = Object.keys(byCinema).sort(function(a, b) { return a.localeCompare(b, 'pl'); });
-
-  // Hide the Sale row entirely when no badge on the page carries `data-room`
-  // (e.g. a fixture day where the scrapers returned no rooms).
-  var row = document.getElementById('room-row');
-  if (row) row.style.display = cinemas.length === 0 ? 'none' : '';
+  showRoomRowFor(cinemas);
 
   list.innerHTML = '';
 
@@ -385,6 +396,13 @@ function buildRoomPanel() {
   });
 
   cinemas.forEach(function(cinema) { appendRoomCinemaFold(list, cinema, byCinema[cinema]); });
+}
+
+// Hide the Sale row entirely when no badge on the page carries `data-room`
+// (e.g. a fixture day where the scrapers returned no rooms).
+function showRoomRowFor(cinemas) {
+  var row = document.getElementById('room-row');
+  if (row) row.style.display = cinemas.length === 0 ? 'none' : '';
 }
 
 // { cinema: { room: showtime count } } over the grid's room-carrying badges.

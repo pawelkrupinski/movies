@@ -3,7 +3,7 @@
 
 /* global pageState */  // page-state.js
 /* global highlightDayPill, syncDayPills */  // dates.js
-/* global armTrack, commitDay, dayTrack, neighborDay, pagerWidth, setTrack,
+/* global armTrack, commitDay, dayTrack, finishDue, neighborDay, pagerWidth, prefersReducedMotion, setTrack,
    slideArmedTo, slideInFlight, swipeAnimMs, unmountNeighbors, usesInstantDayChange */  // day-carousel.js
 /* global dismissSwipeHint, retireSwipeHint */  // swipe-hint.js
 
@@ -18,6 +18,7 @@ const SWIPE_DEADZONE_PX = 10;    // horizontal travel before we lock to a swipe
 const SWIPE_VBAIL_PX    = 16;    // vertical must travel at least this far to even consider bailing
 const SWIPE_VBIAS_RATIO = 1.6;   // …and beat horizontal by this factor → it's a real vertical scroll
 
+const SWIPE_DAY_STEP    = { next: 1, previous: -1 };   // the day ring's step for each way a swipe commits
 
 // While a finger drag is in flight, move the day-pill highlight to the day a
 // release RIGHT NOW would land on: past the commit boundary → the neighbour
@@ -33,23 +34,25 @@ function previewDayPillForDrag(dx) {
   highlightDayPill(past ? (neighborDay(dx < 0 ? 1 : -1) || sel.value) : sel.value);
 }
 
-// Swipe commit: 'left' = finger went left → next day (dir +1). The previous/next
+// Swipe commit to the `next` or `previous` day. The previous/next
 // clones are already mounted by the drag (`armTrack` ran at axis-lock), so we
 // slide the existing armed track from the live offset.
-function commitDaySwipe(dir, fromPx) {
-  const sel = document.getElementById('date-filter');
-  if (!sel) return;
-  retireSwipeHint();   // a committed swipe means they've found the gesture
-  const dayDir = dir === 'left' ? 1 : -1;   // swipe-left → next day
+function commitDaySwipe(which, fromPx) {
+  const dayDir = SWIPE_DAY_STEP[which];
   const target = neighborDay(dayDir);
-  if (target == null) { unmountNeighbors(); return; }
+  if (!target) { unmountNeighbors(); return; }   // no day selector, so no neighbour
+  const inPlace = changesDayInPlace();
+  retireSwipeHint();   // a committed swipe means they've found the gesture
   highlightDayPill(target);   // keep the pill on the target through the slide (covers a sub-threshold flick)
-  if (usesInstantDayChange() || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (inPlace) {
     commitDay(target);
     return;
   }
   slideArmedTo(dayDir, target, fromPx);
 }
+
+// A day change with no slide: a large city on touch, or a visitor who asked for reduced motion.
+function changesDayInPlace() { return usesInstantDayChange() || prefersReducedMotion(); }
 
 // A drag that didn't commit: ease the armed track back to its parked centre,
 // then tear the clones down. Scroll is left untouched (no committed change).
@@ -63,7 +66,7 @@ function snapBack() {
   setTrack(0);
   let done = false;
   const clear = (event) => {
-    if (done || (event && event.target !== track)) return;   // a card's own, as in `slideArmedTo`
+    if (!finishDue(done, event, track)) return;   // a card's own, as in `slideArmedTo`
     done = true;
     track.removeEventListener('transitionend', clear);
     unmountNeighbors();
@@ -144,13 +147,24 @@ function lockDragAxis(dx, dy) {
 function endDrag() {
   const drag = pageState.drag;
   pageState.drag = null;
-  if (!drag || drag.axis !== 'x') return;
-  if (!drag.armed) { unmountNeighbors(); return; }   // arming failed — just clean up
+  switch (dragOutcome(drag, pagerWidth())) {
+    case 'unarmed': unmountNeighbors(); break;   // arming failed — just clean up
+    case 'next': commitDaySwipe('next', drag.lastDx); break;
+    case 'previous': commitDaySwipe('previous', drag.lastDx); break;
+    case 'snap': snapBack(); break;
+    default: break;
+  }
+}
+
+// What a lifted drag does, for a pager `width` wide: `ignore` (none, or not a horizontal swipe), `unarmed` (no
+// neighbour mounted), `next` / `previous` (finger left / right past the commit line or flicked), else `snap` back.
+function dragOutcome(drag, width) {
+  if (!drag || drag.axis !== 'x') return 'ignore';
+  if (!drag.armed) return 'unarmed';
   const dx    = drag.lastDx;
-  const w     = pagerWidth();
   const flick = Math.abs(drag.vx) > FLICK_VX && Math.abs(dx) > FLICK_MIN_PX;
-  if (Math.abs(dx) > w * COMMIT_FRACTION || flick) commitDaySwipe(dx < 0 ? 'left' : 'right', dx);
-  else snapBack();
+  if (Math.abs(dx) <= width * COMMIT_FRACTION && !flick) return 'snap';
+  return dx < 0 ? 'next' : 'previous';
 }
 document.addEventListener('pointerup', endDrag, { passive: true });
 document.addEventListener('pointercancel', endDrag, { passive: true });

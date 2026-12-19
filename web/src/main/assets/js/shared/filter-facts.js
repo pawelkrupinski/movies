@@ -7,10 +7,10 @@
 // predicates live here once instead of once per pass, with `readFilters`, the state they read. A slot's `time` ("HH:MM") is the view's
 // `slotTime`, which the view reads at parse time, ahead of this bundle, and so passes in.
 
-/* global badgeFormatMatch, dateBounds, getCastFilter, getCountryFilter, getDirectorFilter, getDisabledCinemas, getFormatFilter,
-   getFromMinutes, getHidden, getSubmenuFilter, searchOriginDay */  // dates.js, filters.js, cinemas.js, hidden-films-store.js, search-day.js
+/* global badgeFormatMatch, getCastFilter, getCountryFilter, getDirectorFilter, getDisabledCinemas, getFormatFilter,
+   getFromMinutes, getHidden, getSubmenuFilter, currentQuery, searchOriginDay */  // dates.js, filters.js, cinemas.js, hidden-films-store.js, search-day.js
 /* exported badgeAllowed, badgeFacts, cardExcluded, cardFacts, dayPredicate, markOutside, needsBadgeLoop,
-   outsideSearchedDay, readFilters */
+   outsideSearchedDay, filterPass, readFilters, shownDayValue */
 
 // Per-card facts, parsed off the DOM. `buildIndex` caches them for the live
 // grid; the preview parses them per pass (it has no index to cache in).
@@ -81,9 +81,9 @@ function needsBadgeLoop(state) {
 }
 
 // Decided per DAY. `value` is a `#date-filter` option (today/tomorrow/week/
-// anytime) or an explicit YYYY-MM-DD.
-function dayPredicate(value) {
-  const { today, tomorrow, in7Days } = dateBounds();
+// anytime) or an explicit YYYY-MM-DD; `bounds` the page's days (`dateBounds`), read once by the pass.
+function dayPredicate(value, bounds) {
+  const { today, tomorrow, in7Days } = bounds;
   if (value === 'today')    return d => d === today;
   if (value === 'tomorrow') return d => d === tomorrow;
   if (value === 'week')     return d => d >= today && d <= in7Days;
@@ -91,12 +91,29 @@ function dayPredicate(value) {
   return _ => true;
 }
 
+// The day the grid shows, as the `#date-filter` option value.
+function shownDayValue() {
+  return document.getElementById('date-filter')?.value || 'anytime';
+}
+
+// What one filter pass decides with, apart from the facts the cards and slots hold: `state` (`readFilters`),
+// the `dateOk` predicate of `dayValue`, the `outside` predicate (only while every day shows) and whether any
+// badge-level filter is on. Both passes -- the live grid's and a neighbour day's preview -- build theirs here.
+function filterPass(state, dayValue, bounds) {
+  return {
+    state,
+    dateOk:   dayPredicate(dayValue, bounds),
+    outside:  dayValue === 'anytime' ? state.outsideDay : null,
+    perBadge: needsBadgeLoop(state)
+  };
+}
+
 // The days a search added: those outside the day the listing showed when the search began,
 // while the search still shows every day. `null` when no day is to be drawn lighter.
-function outsideSearchedDay() {
+function outsideSearchedDay(bounds) {
   const origin = typeof searchOriginDay === 'function' ? searchOriginDay() : null;
   if (origin === null) return null;
-  const keep = dayPredicate(origin);
+  const keep = dayPredicate(origin, bounds);
   return d => !keep(d);
 }
 
@@ -105,16 +122,16 @@ function markOutside(element, outside) {
   if (element.classList.contains('outside-day') !== outside) element.classList.toggle('outside-day', outside);
 }
 
-// Everything the user has chosen, read once per pass.
-function readFilters() {
+// Everything the user has chosen, read once per pass (`bounds`: the page's days, `dateBounds`).
+function readFilters(bounds) {
   const fmtTokens = getFormatFilter();
   const fromMin   = getFromMinutes();
   const roomList  = getSubmenuFilter('room');
   return {
-    query:     (document.getElementById('search-input')?.value || '').trim().toLowerCase(),
+    query:     currentQuery().toLowerCase(),
     // While a search shows every day, the days it brought in that the listing was not on
     // (`searchOriginDay`, `search-day.js`) are drawn lighter; null when nothing is.
-    outsideDay: outsideSearchedDay(),
+    outsideDay: outsideSearchedDay(bounds),
     hidden:    new Set(getHidden()),
     disabled:  new Set(getDisabledCinemas()),
     fmtTokens: fmtTokens,

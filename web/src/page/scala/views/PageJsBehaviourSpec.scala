@@ -1094,6 +1094,105 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     }
   }
 
+  // The day keys, the swipe's release, the filter pass, the submenu entries, the share link and a click on a card:
+  // values in, a verdict out, apart from the DOM and the storage that carry them out.
+  it should "decide the key step, swipe release, filter pass, submenu entries and link verdicts from plain values" in {
+    onLoggedInIndex { page =>
+      def verdict(call: String): String = page.evalString(s"JSON.stringify($call)")
+      val ring = "['d1', 'd2', 'd3', 'd4']"
+      // A key: the arrows step a day, unless a form field has the focus.
+      verdict("stepOfKey('BODY', 'ArrowLeft')") shouldBe "-1"
+      verdict("stepOfKey('BODY', 'ArrowRight')") shouldBe "1"
+      verdict("stepOfKey('BODY', 'Enter')") shouldBe "0"
+      verdict("stepOfKey('INPUT', 'ArrowLeft')") shouldBe "0"
+      verdict("stepOfKey('SELECT', 'ArrowRight')") shouldBe "0"
+      // The day a step reaches: from where we are heading, else the applied day, else the select; clamped at the ends.
+      verdict(s"steppedDay($ring, {headDay: 'd2', appliedDay: 'd1'}, 'd1', 1)") shouldBe "\"d3\""
+      verdict(s"steppedDay($ring, {headDay: null, appliedDay: 'd2'}, 'd1', -1)") shouldBe "\"d1\""
+      verdict(s"steppedDay($ring, {headDay: null, appliedDay: null}, 'd3', 1)") shouldBe "\"d4\""
+      verdict(s"steppedDay($ring, {headDay: 'd1', appliedDay: 'd1'}, 'd1', -1)") shouldBe "null"
+      verdict(s"steppedDay($ring, {headDay: 'd4', appliedDay: 'd4'}, 'd4', 1)") shouldBe "null"
+      verdict(s"steppedDay($ring, {headDay: 'elsewhere', appliedDay: 'd1'}, 'd1', 1)") shouldBe "null"
+      verdict("steppedDay([], {headDay: null, appliedDay: null}, 'd1', 1)") shouldBe "null"
+      // A pick is a change only with a select not already on the day.
+      verdict("isNewPick({value: 'd1'}, 'd2')") shouldBe "true"
+      verdict("isNewPick({value: 'd1'}, 'd1')") shouldBe "false"
+      verdict("isNewPick(null, 'd1')") shouldBe "false"
+      // The list-order direction, the fallback when a day is not in the ring, and the wrap.
+      verdict(s"linearDir($ring, 'd2', 'd4', null)") shouldBe "1"
+      verdict(s"linearDir($ring, 'd3', 'd1', null)") shouldBe "-1"
+      verdict(s"linearDir($ring, 'nope', 'd1', null)") shouldBe "null"
+      verdict(s"linearDir($ring, 'd1', 'nope', 1)") shouldBe "1"
+      verdict("wrapped(3, 1, 4)") shouldBe "0"
+      verdict("wrapped(0, -1, 4)") shouldBe "3"
+      verdict("wrapped(1, 2, 4)") shouldBe "3"
+      verdict("hasOptions({options: {length: 2}})") shouldBe "true"
+      verdict("hasOptions({options: {length: 0}})") shouldBe "false"
+      verdict("hasOptions(null)") shouldBe "false"
+      // A queued day continues the slide only when it is not the day just committed.
+      verdict("followOnDay('d3', 'd2')") shouldBe "\"d3\""
+      verdict("followOnDay('d2', 'd2')") shouldBe "null"
+      verdict("followOnDay(null, 'd2')") shouldBe "null"
+      // The slide: where it ends, and that a transition of something inside the track settles nothing.
+      verdict("slideEndPx(1, 300)") shouldBe "-600"
+      verdict("slideEndPx(-1, 300)") shouldBe "0"
+      verdict("finishDue(false, undefined, {})") shouldBe "true"
+      verdict("finishDue(true, undefined, {})") shouldBe "false"
+      verdict("(() => { const t = {}; return [finishDue(false, {target: t}, t), finishDue(false, {target: {}}, t)]; })()") shouldBe "[true,false]"
+      // A lifted drag: nothing, no neighbour mounted, a commit either way (past the line or flicked), else back.
+      def drag(axis: String, armed: Boolean, dx: Int, vx: Double) =
+        verdict(s"dragOutcome({axis: $axis, armed: $armed, lastDx: $dx, vx: $vx}, 400)")
+      verdict("dragOutcome(null, 400)") shouldBe "\"ignore\""
+      drag("'y'", armed = true, -300, 0) shouldBe "\"ignore\""
+      drag("null", armed = true, -300, 0) shouldBe "\"ignore\""
+      drag("'x'", armed = false, -300, 0) shouldBe "\"unarmed\""
+      drag("'x'", armed = true, -200, 0) shouldBe "\"next\""
+      drag("'x'", armed = true, 200, 0) shouldBe "\"previous\""
+      drag("'x'", armed = true, -100, 0) shouldBe "\"snap\""
+      drag("'x'", armed = true, -100, -0.5) shouldBe "\"next\""
+      drag("'x'", armed = true, -10, -0.5) shouldBe "\"snap\""
+      // The filter pass: the day predicate over the bounds it is handed, the outside predicate only on "all days".
+      val bounds = "{today: '2026-06-08', tomorrow: '2026-06-09', in7Days: '2026-06-14'}"
+      verdict(s"['2026-06-08', '2026-06-09'].map(dayPredicate('today', $bounds))") shouldBe "[true,false]"
+      verdict(s"['2026-06-08', '2026-06-09'].map(dayPredicate('tomorrow', $bounds))") shouldBe "[false,true]"
+      verdict(s"['2026-06-07', '2026-06-14', '2026-06-15'].map(dayPredicate('week', $bounds))") shouldBe "[false,true,false]"
+      verdict(s"['2026-06-10', '2026-06-11'].map(dayPredicate('2026-06-10', $bounds))") shouldBe "[true,false]"
+      verdict(s"['x'].map(dayPredicate('anytime', $bounds))") shouldBe "[true]"
+      val state = "{outsideDay: d => d === 'out', hasFmt: false, hasFrom: false, roomSet: null}"
+      verdict(s"(() => { const p = filterPass($state, 'anytime', $bounds); return [p.perBadge, p.outside('out'), p.dateOk('x')]; })()") shouldBe "[false,true,true]"
+      verdict(s"filterPass($state, 'today', $bounds).outside") shouldBe "null"
+      verdict(s"filterPass({outsideDay: null, hasFmt: true, hasFrom: false, roomSet: null}, 'today', $bounds).perBadge") shouldBe "true"
+      // A submenu: one entry per value with its card count, the most common first, ties alphabetical.
+      verdict("submenuEntries([['b', 'a'], ['b'], ['c', 'a'], ['b']])") shouldBe
+        """[{"value":"b","label":"b","count":3},{"value":"a","label":"a","count":2},{"value":"c","label":"c","count":1}]"""
+      verdict("submenuEntries([])") shouldBe "[]"
+      // The submenu panel to build: none when built already, or for a key that is no submenu.
+      verdict("typeof unbuiltPanel('genre', {})") shouldBe "\"function\""
+      verdict("unbuiltPanel('genre', {genre: true})") shouldBe "null"
+      verdict("unbuiltPanel('nope', {})") shouldBe "null"
+      // The share link names the cinemas on, but none while none is off; the link's own list comes back flattened.
+      verdict("sharedCinemas(['B'], ['A', 'B', 'C'])") shouldBe """["A","C"]"""
+      verdict("sharedCinemas([], ['A', 'B', 'C'])") shouldBe "[]"
+      verdict("enabledCinemasParam({}, new URLSearchParams('cinema=A,B&cinema=C'))") shouldBe """["A","B","C"]"""
+      verdict("enabledCinemasParam({}, new URLSearchParams('date=today'))") shouldBe "null"
+      verdict("enabledCinemasParam(null, new URLSearchParams('cinema=A'))") shouldBe "null"
+      // Back to a page whose controls changed since the last pass redraws; before the first pass nothing is owed.
+      verdict("filtersDrifted(null, 'a')") shouldBe "false"
+      verdict("filtersDrifted('a', 'a')") shouldBe "false"
+      verdict("filtersDrifted('a', 'b')") shouldBe "true"
+      // A click: the hide button hides, a card opens its film (the slug's address, else the title's query), links and buttons nothing.
+      def tap(html: String) = verdict(s"""(() => { const root = document.createElement('div'); root.innerHTML = '$html'; const t = cardTap(root.querySelector('#t')); return t.kind === 'hide' ? {kind: t.kind, button: t.button.id} : t; })()""")
+      val withSlug = """<div class="col" data-title="A b" data-slug="a-b"><div class="card"><span id="t">x</span></div></div>"""
+      tap(withSlug) should include (""""kind":"open"""")
+      tap(withSlug) should include ("/movie/a-b")
+      tap("""<div class="col" data-title="A b"><div class="card"><span id="t">x</span></div></div>""") should include ("/movie?title=A%20b")
+      tap("""<div class="col" data-title="A b"><div class="card"><button class="hide-btn" id="t">x</button></div></div>""") shouldBe """{"kind":"hide","button":"t"}"""
+      tap("""<div class="col" data-title="A b"><div class="card"><a id="t">x</a></div></div>""") shouldBe """{"kind":"none"}"""
+      tap("""<span id="t">x</span>""") shouldBe """{"kind":"none"}"""
+      verdict("cardTap(document)") shouldBe """{"kind":"none"}"""
+    }
+  }
+
   it should "push an explicit language pick to the server for a logged-in user" in {
     onLoggedInIndex { page =>
       awaitOwnReconcile(page)

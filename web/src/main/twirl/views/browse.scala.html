@@ -63,16 +63,12 @@
      copy of the repertoire view's `setVisible`. *@
   function applyFilters() {
     undoTruncation();
-    var cols = document.querySelectorAll('#film-grid > .col[data-title]');
+    var cols = [...document.querySelectorAll('#film-grid > .col[data-title]')];
     var hidden = new Set(getHidden());
-    var visible = 0;
-    cols.forEach(function(col) {
-      var isHidden = hidden.has(col.dataset.title);
-      col.style.display = isHidden ? 'none' : '';
-      if (!isHidden) visible++;
-    });
+    var shown = new Set(cols.filter(function(col) { return !hidden.has(col.dataset.title); }));
+    cols.forEach(function(col) { col.style.display = shown.has(col) ? '' : 'none'; });
     truncateAllShowings(true);
-    updateEmptyState(visible);
+    updateEmptyState(shown.size);
   }
   @* `toggleAuthMenu` + the click-outside close handler come from `overlays.js`
      (loaded above); no inline copy here, or the two drift apart. *@

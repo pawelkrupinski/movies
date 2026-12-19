@@ -60,7 +60,13 @@ function syncDateToURL() {
 // shape `history.replaceState` expects.
 function buildShareURL() {
   const url = new URL(window.location.href);
-  const p   = url.searchParams;
+  writeControlParams(url.searchParams);
+  shareCinemas(url.searchParams);
+  return url.pathname + url.search + url.hash;
+}
+
+// Every control but the cinema picker, onto the params.
+function writeControlParams(p) {
   const setOrDel = (k, v) => { if (v) p.set(k, v); else p.delete(k); };
 
   const dateSel = document.getElementById('date-filter');
@@ -83,9 +89,6 @@ function buildShareURL() {
   setOrDel('sort', sortSel && sortSel.value !== 'earliest' ? sortSel.value : '');
 
   SUBMENU_KEYS.forEach(key => shareSubmenu(p, key));
-  shareCinemas(p);
-
-  return url.pathname + url.search + url.hash;
 }
 
 function checkedRadioValue(name) {
@@ -119,10 +122,12 @@ function shareSubmenu(p, key) {
 function shareCinemas(p) {
   if (!document.getElementById('cinema-list')) return;
   p.delete('cinema');
-  const disabled = getDisabledCinemas();
-  if (disabled.length > 0) {
-    ALL_CINEMAS.filter(c => !disabled.includes(c)).forEach(v => p.append('cinema', v));
-  }
+  sharedCinemas(getDisabledCinemas(), ALL_CINEMAS).forEach(v => p.append('cinema', v));
+}
+
+// The cinemas a link names: those switched on, but none while every one is (the no-filter default).
+function sharedCinemas(disabled, allCinemas) {
+  return disabled.length > 0 ? allCinemas.filter(c => !disabled.includes(c)) : [];
 }
 
 // Filtry-panel "Skopiuj link do schowka" handler: materialise the current
@@ -131,21 +136,26 @@ function shareCinemas(p) {
 function copyFilterLinkToClipboard(button) {
   const path = buildShareURL();
   history.replaceState(rememberedControlsState(), '', path);
-  const url = window.location.origin + path;
-  const done = () => {
-    if (!button) return;
-    const previous = button.textContent;
-    button.textContent = window.t('nav.copied');
-    setTimeout(() => { button.textContent = previous; }, 1500);
-  };
+  copyToClipboard(window.location.origin + path, () => flashCopied(button));
+}
+
+function flashCopied(button) {
+  if (!button) return;
+  const previous = button.textContent;
+  button.textContent = window.t('nav.copied');
+  setTimeout(() => { button.textContent = previous; }, 1500);
+}
+
+// `text` onto the clipboard, then `done` (also when it was refused).
+function copyToClipboard(text, done) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(url).then(done, done);
+    navigator.clipboard.writeText(text).then(done, done);
   } else {
     // Older Safari / non-secure contexts: fall back to the deprecated
     // execCommand path — still ubiquitous enough that "no clipboard" beats
     // a silent failure.
     const ta = document.createElement('textarea');
-    ta.value = url;
+    ta.value = text;
     ta.style.position = 'fixed';
     ta.style.opacity  = '0';
     document.body.appendChild(ta);
@@ -262,9 +272,11 @@ function restoreRememberedControls() {
 function filterSignature() {
   return rememberedElements().map(([, element]) => element.value).join('\u0000');
 }
+// The controls hold other values than the last pass drew (`applied`; null before the first pass).
+function filtersDrifted(applied, signature) { return applied !== null && signature !== applied; }
 function noteFiltersApplied() { pageState.appliedSignature = filterSignature(); }
 window.addEventListener('pageshow', function () {
-  if (pageState.appliedSignature === null || filterSignature() === pageState.appliedSignature) return;
+  if (!filtersDrifted(pageState.appliedSignature, filterSignature())) return;
   applyFilters();
   noteFiltersApplied();
 });
@@ -277,7 +289,19 @@ function applyFiltersFromURL() {
   resetSubmenuPanels();
   resetFilterControls();
   const searchParams = new URLSearchParams(window.location.search);
+  applyControlParams(searchParams);
+  SUBMENU_KEYS.forEach(key => applySubmenuParam(key, searchParams.getAll(key)));
+  applyCinemaParam(searchParams);
 
+  // Last, as the engine's own restore would: what the visitor had on this
+  // entry outranks the `q`/`sort`/`from` the entry was first opened with.
+  restoreRememberedControls();
+  beginSearchAtBoot();
+  updateFormatButton();
+}
+
+// The params of every control but the submenus and the cinema picker, onto the controls.
+function applyControlParams(searchParams) {
   applyDateParam(searchParams.get('date'));
 
   const search = document.getElementById('search-input');
@@ -294,15 +318,6 @@ function applyFiltersFromURL() {
   const sortSel = document.getElementById('sort-by');
   const sortParam = searchParams.get('sort');
   if (sortSel && (sortParam === 'rating' || sortParam === 'earliest')) sortSel.value = sortParam;
-
-  SUBMENU_KEYS.forEach(key => applySubmenuParam(key, searchParams.getAll(key)));
-  applyCinemaParam(searchParams);
-
-  // Last, as the engine's own restore would: what the visitor had on this
-  // entry outranks the `q`/`sort`/`from` the entry was first opened with.
-  restoreRememberedControls();
-  beginSearchAtBoot();
-  updateFormatButton();
 }
 
 // `?date=`: one of the four presets, or an ISO day.
@@ -350,6 +365,11 @@ function applySubmenuParam(key, values) {
   if (checked.length === 0) return;
   ensurePanel(key);   // a shared link references this filter → build it now
                       // so the checkboxes exist for the state to land on
+  tickSubmenuEntries(key, checked);
+}
+
+// Exactly the `checked` values of the submenu `key` ticked, its counts following.
+function tickSubmenuEntries(key, checked) {
   const list = document.getElementById(key + '-list');
   if (!list) return;
   const checkedSet = new Set(checked);
@@ -370,8 +390,13 @@ function applySubmenuParam(key, values) {
 // first render. The internal LS shape still stores DISABLED cinemas, so
 // invert. Pages without the picker have no `#cinema-list` → no-op.
 function applyCinemaParam(searchParams) {
-  if (!document.getElementById('cinema-list') || !searchParams.has('cinema')) return;
-  const enabled = searchParams.getAll('cinema').flatMap(v => v.split(','));
+  const enabled = enabledCinemasParam(document.getElementById('cinema-list'), searchParams);
+  if (!enabled) return;
   setDisabledCinemas(ALL_CINEMAS.filter(c => !enabled.includes(c)));
   buildCinemaPanel();
+}
+
+// The cinemas the link names (comma lists flattened), null when the page has no picker (`picker`) or the link no `cinema`.
+function enabledCinemasParam(picker, searchParams) {
+  return picker && searchParams.has('cinema') ? searchParams.getAll('cinema').flatMap(v => v.split(',')) : null;
 }

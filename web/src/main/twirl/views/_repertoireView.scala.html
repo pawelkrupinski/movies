@@ -190,27 +190,25 @@
     // the `stepDate` arrows, and the URL-driven day-step keyboard shortcut.
     syncDateToURL();
     undoTruncation();
-    const state  = readFilters();
-    const dayValue = document.getElementById('date-filter')?.value || 'anytime';
-    const dateOk = dayPredicate(dayValue);
-    const outside = dayValue === 'anytime' ? state.outsideDay : null;
-    const perBadge = needsBadgeLoop(state);
-
-    let visibleCount = 0;
-    const earlyMap = new Array(INDEX.length);
-
-    for (let i = 0; i < INDEX.length; i++) {
-      earlyMap[i] = filterCard(state, perBadge, dateOk, outside, INDEX[i]);
-      if (INDEX[i].visible) visibleCount++;
-    }
-
+    const bounds = dateBounds();   // the page's days, read once for the whole pass
+    const { state, dateOk, outside, perBadge } = filterPass(readFilters(bounds), shownDayValue(), bounds);
+    const earlyMap = INDEX.map(col => filterCard(state, perBadge, dateOk, outside, col));
     sortByEarliestVisible(earlyMap);
-    // Fold each shown card from the visibility this pass just decided — no
-    // re-query of the DOM it wrote. Cinema labels are always shown, so the
-    // fold always accounts for the per-cinema header line.
-    for (const col of INDEX) if (col.visible) foldShowings(col.more, col.groups, true);
-    updateEmptyState(visibleCount);
+    foldShownCards();
+    updateEmptyState(shownCardCount());
   }
+
+  // Fold each shown card from the visibility the pass just decided — no
+  // re-query of the DOM it wrote. Cinema labels are always shown, so the
+  // fold always accounts for the per-cinema header line.
+  function foldShownCards() {
+    for (const col of INDEX) if (col.visible) foldShowings(col.more, col.groups, true);
+  }
+
+  // The indexed card of that title; none while the index is not built or the title is unknown.
+  function cardTitled(rawTitle) { return INDEX ? INDEX.find(col => col.rawTitle === rawTitle) : undefined; }
+
+  function shownCardCount() { return INDEX.filter(col => col.visible).length; }
 
   // Fast path for hiding ONE film. The full applyFilters() above un-truncates
   // (`undoTruncation`) and re-folds (`foldShowings`) every card's
@@ -222,13 +220,10 @@
   // Returns false — caller falls back to applyFilters() — when the index isn't
   // built yet or the title isn't known.
   function hideOneFilm(rawTitle) {
-    if (!INDEX) return false;
-    const col = INDEX.find(c => c.rawTitle === rawTitle);
+    const col = cardTitled(rawTitle);
     if (!col) return false;
     setVisible(col, false);
-    let visibleCount = 0;
-    for (const c of INDEX) if (c.visible) visibleCount++;
-    updateEmptyState(visibleCount);
+    updateEmptyState(shownCardCount());
     return true;
   }
 
@@ -319,11 +314,12 @@
   // scroll offset.
   function applyFiltersForDay(gridEl, dayValue) {
     if (!gridEl) return;
-    const state  = readFilters();
-    const dateOk = dayPredicate(dayValue);
-    const outside = dayValue === 'anytime' ? state.outsideDay : null;
-    const sortBy = getSortBy();
+    const bounds = dateBounds();   // the page's days, read once for the whole pass
+    previewColumns(gridEl, filterPass(readFilters(bounds), dayValue, bounds), getSortBy());
+  }
 
+  // The clone's cards filtered by `pass` and put in the commit's order (`sortBy`).
+  function previewColumns(gridEl, { state, dateOk, outside }, sortBy) {
     // Visible cards with their commit sort key: earliest visible showtime
     // ("<date>T<HH:MM>", matching applyFilters) + rating + original DOM index.
     const visible = [];

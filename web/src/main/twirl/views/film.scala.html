@@ -107,6 +107,13 @@
   // cinema panel to populate), so it would filter every cinema away.
   function applyFilters() {
     const disabled = new Set(getDisabledCinemas());
+    showShowingsOf(disabled);
+    applyCinemaLinkFold(disabled);
+  }
+
+  // The showings tree, a cinema group at a time: off when its cinema is, a date with them all off
+  // going with its header, and the empty note when no date is left.
+  function showShowingsOf(disabled) {
     let anyVisible = false;
 
     document.querySelectorAll('.date-group[data-date]').forEach(group => {
@@ -124,8 +131,6 @@
 
     const empty = document.getElementById('showings-empty');
     if (empty) empty.style.display = anyVisible ? 'none' : '';
-
-    applyCinemaLinkFold(disabled);
   }
 
   // ── The cinema-link row under the title ───────────────────────────────────

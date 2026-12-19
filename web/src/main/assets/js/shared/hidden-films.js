@@ -22,7 +22,11 @@
 // lands here, and a hidden film lights the funnel (`filtersActive`).
 function refreshHiddenFilmsControls() {
   updateFormatButton();
-  const hidden = getHidden();
+  renderHiddenFilms(getHidden(), restoreFilm);
+}
+
+// The row and the modal's list for the `hidden` titles, each one restoring through `restore`.
+function renderHiddenFilms(hidden, restore) {
   const row     = document.getElementById('hidden-row');
   const divider = document.getElementById('hidden-row-divider');
   const count   = document.getElementById('hidden-row-count');
@@ -38,7 +42,7 @@ function refreshHiddenFilmsControls() {
       item.className = 'panel-item';
       item.textContent = title;
       item.title = title;
-      item.onclick = () => restoreFilm(title);
+      item.onclick = () => restore(title);
       list.appendChild(item);
     });
     // Reapply any in-flight search query so restoring one film from
@@ -95,21 +99,31 @@ function hideFilm(button) {
   // No scrollY snapshot needed: hiding only ever removes a card, never
   // reorders the visible set, so the browser's scroll anchor stays put.
   const title = button.closest('[data-title]').dataset.title;
-  const hidden = getHidden();
-  if (!hidden.includes(title)) {
-    hidden.push(title);
-    setHidden(hidden);
-    hideFilmOnServer(title);
-    maybeShowAnonymousNag();  // hide is the other "this will only stick on this device" action
-  }
-  // Fast path: drop just this card. The full applyFilters() re-walks every
-  // card and un-/re-truncates all their showings (~0.5s on a busy city) —
-  // wasted work when one card leaves view. Fall back to the full pass if the
-  // view didn't expose the single-card hook (e.g. the self-contained browse
-  // view) or the index isn't built.
-  if (!(window.hideOneFilm && window.hideOneFilm(title))) applyFilters();
+  rememberHidden(title);
+  dropHiddenCard(title);
   refreshHiddenFilmsControls();
 }
+
+// The title joins the hidden list, here and on the account, unless it is on it.
+function rememberHidden(title) {
+  const hidden = getHidden();
+  if (hidden.includes(title)) return;
+  setHidden([...hidden, title]);
+  hideFilmOnServer(title);
+  maybeShowAnonymousNag();  // hide is the other "this will only stick on this device" action
+}
+
+// The grid without the card. Fast path: drop just this card. The full applyFilters() re-walks every
+// card and un-/re-truncates all their showings (~0.5s on a busy city) —
+// wasted work when one card leaves view. Fall back to the full pass if the
+// view didn't expose the single-card hook (e.g. the self-contained browse
+// view) or the index isn't built.
+function dropHiddenCard(title) {
+  if (!hidesOneCard(title)) applyFilters();
+}
+
+// The view's single-card hook, when it has one, hid the card.
+function hidesOneCard(title) { return !!window.hideOneFilm && window.hideOneFilm(title); }
 
 function restoreFilm(title) {
   preserveScroll(() => {
