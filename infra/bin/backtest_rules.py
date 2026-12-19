@@ -7,13 +7,11 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 from typing import AbstractSet, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 import yaml
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
-from seams.tool_files import Files  # noqa: E402
+from seams.tool_files import Files  # the callers (backtest-alerts, backtest_run) put scripts/lib on sys.path first
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 INFRA = os.path.dirname(HERE)
