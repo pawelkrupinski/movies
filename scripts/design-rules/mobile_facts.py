@@ -118,6 +118,7 @@ class FunctionDecl:
     whole: Span         # from its keyword (its parameters and their defaults) to its body's end
     line: int
     public: bool
+    parameters: Tuple[str, ...] = ()  # each parameter as written (`_ id: Int`, `prefs: Prefs = x`), top-level commas split
 
 
 def code_of(text: str) -> str:
@@ -229,6 +230,19 @@ def effects_in(language: str, code: str) -> Dict[str, int]:
     return out
 
 
+def parameters_of(code: str, end: int) -> Tuple[str, ...]:
+    """The parameters of the function whose match ends at `end` (its `(` the last character), as written; none when it has no list."""
+    if code[end - 1] != "(":
+        return ()
+    inner, depth, start, out = code[end:closing(code, end - 1, "(", ")") - 1], 0, 0, []
+    for i, c in enumerate(inner + ","):
+        depth += (c in "([{<") - (c in ")]}>" and inner[i - 1:i] != "-")
+        if c == "," and depth <= 0:
+            out.append(" ".join(inner[start:i].split()))
+            start = i + 1
+    return tuple(p for p in out if p)
+
+
 def declared_functions(language: str, code: str, types: Sequence[TypeDecl]) -> List[FunctionDecl]:
     """Each function with a body; one inside another is `outer.inner`."""
     found: List[FunctionDecl] = []
@@ -240,7 +254,8 @@ def declared_functions(language: str, code: str, types: Sequence[TypeDecl]) -> L
         holders = [f for f in found if inside(m.start(), f.body)]
         outer = max(holders, key=lambda f: f.body[0]).name if holders else owner_of(m.start(), types)
         public = not PRIVATE.search(code[code.rfind("\n", 0, m.start()) + 1:m.start()])
-        found.append(FunctionDecl(f"{outer}.{name}" if outer else name, body, (m.start(), body[1]), line_of(code, m.start()), public))
+        found.append(FunctionDecl(f"{outer}.{name}" if outer else name, body, (m.start(), body[1]), line_of(code, m.start()), public,
+                                  parameters_of(code, m.end())))
     return found
 
 
@@ -283,15 +298,47 @@ def dispatch_heads(language: str, body: str, candidates: Callable[[str], Candida
     return tuple(heads)
 
 
+def label_of(language: str, parameter: str) -> str:
+    """A parameter's name: Swift's external label (`_ id: Int` -> `_`), Kotlin's name (`vararg val ids: Int` -> `ids`)."""
+    head = parameter.split(":")[0].split("=")[0].split()
+    return (head[0] if language == "swift" else head[-1]) if head else ""
+
+
+def keyed(language: str, declared: Sequence[FunctionDecl]) -> List[str]:
+    """Each function's key: its qualified name when it is the only one of that name (`Type.method`, the baselines' form),
+    else the name with its parameters' labels (`Type.method(a,b)`), else with their types too (`(a:Int,b)`), else `#n` by order.
+    Overloads are judged apart, never as one function."""
+    names = [f.name for f in declared]
+    out: List[str] = []
+    for f in declared:
+        if names.count(f.name) == 1 or not f.parameters:
+            out.append(f.name)
+            continue
+        labels = ",".join(label_of(language, p) for p in f.parameters)
+        out.append(f"{f.name}({labels})")
+    for level in (lambda f: ",".join(p.replace(" ", "") for p in f.parameters), lambda f: None):
+        counts = {k: out.count(k) for k in out}
+        for i, f in enumerate(declared):
+            if counts[out[i]] > 1 and level(f) is not None:
+                out[i] = f"{f.name}({level(f)})"
+    seen: Dict[str, int] = {}
+    for i, key in enumerate(out):
+        seen[key] = seen.get(key, 0) + 1
+        out[i] = key if seen[key] == 1 and out.count(key) == 1 else f"{key}#{seen[key]}"
+    return out
+
+
 def functions_of(language: str, source: Source, defines: Dict[str, str], path: str, reach: Reach) -> Tuple[Function, ...]:
     """Each function's own effects (and those it reaches through a value's declared type), decisions, same-file calls and the
     other files whose types it calls (a nested function's body left to itself)."""
+    keys = keyed(language, source.declared)
     by_short: Dict[str, List[str]] = {}
-    for f in source.declared:
-        by_short.setdefault(f.name.rsplit(".", 1)[-1], []).append(f.name)
+    for f, key in zip(source.declared, keys):
+        by_short.setdefault(f.name.rsplit(".", 1)[-1], []).append(key)
     out: List[Function] = []
-    for f, body, scope in zip(source.declared, source.bodies, source.scopes):
-        local = frozenset(q for call in CALL.findall(body) for q in by_short.get(call, ()) if q != f.name)
+    for f, key, body, scope in zip(source.declared, keys, source.bodies, source.scopes):
+        # a call of an overloaded name reaches every overload (the union: the text does not tell which), but never the function itself
+        local = frozenset(q for call in CALL.findall(body) for q in by_short.get(call, ()) if q != key)
         calls = frozenset(defines[t] for t in named_types(body, False) if defines.get(t, path) != path)
 
         def candidates(text: str) -> Candidates:
@@ -302,7 +349,7 @@ def functions_of(language: str, source: Source, defines: Dict[str, str], path: s
                             if reached_kinds(language, scope.get(m.group(1), ""), reach))
             return effects + through + tuple(f"local:{c}" for c in CALL.findall(text) if c in by_short) + tuple(
                 defines[t] for t in named_types(text, False) if defines.get(t, path) != path)
-        out.append(Function(f.name, f.line, effects_of(language, body, scope, reach), calls,
+        out.append(Function(key, f.line, effects_of(language, body, scope, reach), calls,
                             1 + len(DECISIONS[language].findall(body)), dispatch_heads(language, body, candidates), local))
     return tuple(out)
 

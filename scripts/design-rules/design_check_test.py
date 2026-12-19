@@ -926,5 +926,17 @@ class TableTest(unittest.TestCase):
         self.assertEqual(RULES.limit("clone-tokens"), float(self.scala_constant("scripts/js-quality/clones.js", r"MinTokens = (\d+)")))
 
 
+class RekeyedOverloadTest(unittest.TestCase):
+    def test_an_overload_row_read_finer_is_a_rekey_only_while_the_merged_row_is_gone_and_at_least_as_high(self) -> None:
+        def fresh(old: Dict[Tuple[str, str], float], new: Dict[Tuple[str, str], float], key: str) -> bool:
+            return design_check.rekeyed_overload("mixed", key, old, new, baseline_ratchet.Renames())
+        merged, split = ("mixed", "a.swift:S.use"), ("mixed", "a.swift:S.use(slug)")
+        self.assertTrue(fresh({merged: 3.0}, {split: 3.0}, split[1]))
+        self.assertFalse(fresh({merged: 3.0}, {split: 4.0}, split[1]))                # a rise is growth
+        self.assertFalse(fresh({merged: 3.0}, {merged: 3.0, split: 3.0}, split[1]))   # the merged row still measured
+        self.assertFalse(fresh({}, {split: 3.0}, split[1]))                           # no old row: a new finding
+        self.assertFalse(fresh({("mixed", "a.swift:S.other"): 3.0}, {("mixed", "a.swift:S.use"): 3.0}, "a.swift:S.use"))
+
+
 if __name__ == "__main__":
     unittest.main()

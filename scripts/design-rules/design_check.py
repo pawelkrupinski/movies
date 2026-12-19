@@ -146,6 +146,13 @@ def fresh_under(scopes: Dict[str, float]):  # -> baseline_ratchet.Spec's fresh
     return fresh
 
 
+def rekeyed_overload(kind: str, key: str, old: baseline_ratchet.Rows, new: baseline_ratchet.Rows, _follows: baseline_ratchet.Follows) -> bool:
+    """A function row NEW as `<path>:<Owner.name>(<labels>)` (an overload told apart, mobile_facts.keyed) is the old merged
+    row `<path>:<Owner.name>` read finer, when that row is gone from the measure and held at least its value: a re-key, no growth."""
+    plain = key.split("(")[0]
+    return "(" in key and (kind, plain) in old and (kind, plain) not in new and old[(kind, plain)] >= new.get((kind, key), 0.0)
+
+
 def pushed_bases(ranges: List[str], fork: Optional[str]) -> List[str]:
     """Where the push starts: each range's base; for `update` (no range), the branch's `fork` from origin/main, else HEAD."""
     return [rng.split("..")[0] for rng in ranges] or [fork or "HEAD"]
@@ -202,7 +209,7 @@ def spec_for(asked: Set[str], git: tool_git.Git, ranges: List[str]) -> baseline_
         return extractors.language_of(part) in asked
 
     return dataclasses.replace(SPEC, held=held, split_check=split_check_for(git, asked),
-                               fresh=fresh_under(introduced_scopes(git, ranges)))
+                               fresh=lambda *a: rekeyed_overload(*a) or fresh_under(introduced_scopes(git, ranges))(*a))
 
 
 def ratchet(git: tool_git.Git, args: argparse.Namespace) -> int:

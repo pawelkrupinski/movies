@@ -166,6 +166,32 @@ class MixedTest(unittest.TestCase):
         self.assertNotIn(("mixed", "app/Sync.swift:Sync.write"), lint(swift(Store=store, Sync=sync("store.save(n)"))))
         self.assertIn(("mixed", "app/Sync.swift:Sync.write"), lint(swift(Store=store, Sync=sync("store.save(n); store.clear()"))))
 
+    def test_overloads_are_judged_apart_each_by_its_own_signature_and_an_overloaded_call_reaches_the_union(self) -> None:
+        # CityGate's pure wiring overload shares a name with its stateful one: only the one performing the effect is mixed.
+        def gate(wiring: str, stateful: str) -> str:
+            return (f"@Composable\nfun CityGate(onPick: (String) -> Unit) {{\n{wiring}\n}}\n"
+                    f"@Composable\nfun CityGate(prefs: Prefs, onPick: (String) -> Unit) {{\n{stateful}\n}}\n")
+        decisions = "  if (a && b || c) { onPick(\"x\") }"
+        effect = "  File(\"x\").readText()"
+        self.assertEqual({}, {k: v for k, v in lint(kotlin(Gate=gate(decisions, effect))).items() if k[0] == "mixed"})
+        self.assertEqual({("mixed", "app/Gate.kt:CityGate(prefs,onPick)"): 4},
+                         {k: v for k, v in lint(kotlin(Gate=gate(effect, decisions + "\n" + effect))).items() if k[0] == "mixed"})
+        # a Swift pair told apart by labels; a call of the name reaches whichever overload does IO (the union)
+        def loader(caller: str) -> str:
+            return ("struct Loader {\n  func load(_ id: Int) -> Int { id }\n"
+                    "  func load(id: Int, now: Date) -> Int { Date().timeIntervalSince1970 > 0 ? id : 0 }\n"
+                    f"  func run(a: Bool, b: Bool) -> Int {{\n    {caller}\n  }}\n}}\n")
+        found = lint(swift(Loader=loader("if a && b { return load(1) }; return 0")))
+        self.assertNotIn(("mixed", "app/Loader.swift:Loader.load(_)"), found)
+        self.assertEqual(3, found[("mixed", "app/Loader.swift:Loader.run")])
+        self.assertNotIn(("mixed", "app/Loader.swift:Loader.load"), found)
+
+    def test_a_name_declared_once_keeps_its_plain_key_and_two_types_methods_of_one_name_stay_apart(self) -> None:
+        found = swift(Two="struct A {\n  func go(a: Bool, b: Bool) { if a && b { _ = Date() } }\n}\n"
+                          "struct B {\n  func go(a: Bool, b: Bool) -> Bool { a && b }\n}\n")
+        self.assertEqual({("mixed", "app/Two.swift:A.go"): 3}, {k: v for k, v in lint(found).items() if k[0] == "mixed"})
+
+
 class FanoutAndNamesTest(unittest.TestCase):
     def test_fan_out_counts_collaborator_files_and_not_data_ones(self) -> None:
         found = swift(A="final class A { func f() { print(1) } }\n", B="final class B { func f() { print(2) } }\n",
