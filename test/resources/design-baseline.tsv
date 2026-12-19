@@ -97,10 +97,8 @@ effect	scripts/poster_eval_images.py:storage	1
 effect	scripts/pure_move_git.py	1
 effect	scripts/touched_tree_fixture.py	1
 mixed	.github/scripts/convergence_publish.py:Publish.tree	7
-mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.push	3
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.reconcile	3
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.sendPendingLanguage	4
-mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.sendPendingOps	5
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.unionFirst	4
 mixed	infra/bin/backtest-alerts-replay:local_verdicts	9
 mixed	infra/bin/backtest-alerts-replay:log_of_run	3
@@ -124,7 +122,6 @@ mixed	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:run	3
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
-mixed	ios/Kinowo/Auth/AccountClient.swift:AccountClient.deleteAccount	3
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.observeCountryChanges	4
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.observeUser	3
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.reconcile	5
@@ -133,11 +130,8 @@ mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.sendPendingChanges
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.sendPendingLanguage	5
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.unionFirst	3
 mixed	ios/Kinowo/Auth/StateSyncService.swift:StateSyncService.userChanged	3
-mixed	ios/Kinowo/KinowoApp.swift:KinowoApp.root	3
-mixed	ios/Kinowo/KinowoApp.swift:KinowoApp.seedUITestPoster	4
-mixed	ios/Kinowo/KinowoApp.swift:KinowoApp.withLaunchTasks	3
-mixed	ios/Kinowo/Location/LocationCityResolver.swift:LocationCityResolver.armTimeout	3
-mixed	ios/Kinowo/Networking/RepertoireClient.swift:RepertoireStore.fixtureCinemas	3
+mixed	ios/Kinowo/KinowoApp.swift:KinowoApp.seedUITestPoster	3
+mixed	ios/Kinowo/Networking/RepertoireClient.swift:RepertoireStore.fetchCatalogIfNeeded	3
 mixed	scripts/agent_time.py:default_tasks_dir	6
 mixed	scripts/ci/archive_recording.py:Archiver.corpus	3
 mixed	scripts/ci/archive_recording.py:Archiver.recording	9
