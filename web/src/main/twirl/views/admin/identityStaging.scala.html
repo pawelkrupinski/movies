@@ -139,50 +139,11 @@
       return "<div class=\"line\"><span class=\"label\">" + (label || "why") + "</span><ul class=\"why\">" +
         t.explanation.map(function (line) { return "<li>" + keyed(line) + "</li>"; }).join("") + "</ul></div>";
     }
-    /** The fields of a listing key a line ends with, by name: a venue page's key (venue, page, title) or a published
-     *  one's (venue, title, year, directors). The resolver's last explanation line names its cluster's first listing so
-     *  (`node Native(venue,page,title)`, the key's case-class text), and the documents hold it as text. */
-    function keyFields(text) {
-      var at = text.search(/(Native|Published)\(.*\)$/);
-      if (at < 0) return null;
-      var kind = text.slice(at).match(/^(Native|Published)/)[1], inner = text.slice(at + kind.length + 1, -1);
-      var fields = kind === "Native" ? nativeKeyFields(inner) : publishedKeyFields(inner);
-      return fields && { at: at, fields: fields };
-    }
-    function nativeKeyFields(inner) {
-      var m = inner.match(/^(.*?),((?:https?:\/\/)[^,]*),(.*)$/) || inner.match(/^([^,]*),([^,]*),(.*)$/);
-      return m && [["venue", m[1]], [/^https?:/.test(m[2]) ? "page" : "id", m[2]], ["title", m[3]]];
-    }
-    function publishedKeyFields(inner) {
-      var m = inner.match(/^(.*?),(.*),(?:Some\((\d+)\)|None),\w*\((.*)\)$/);
-      return m && [["venue", m[1]], ["title", m[2]]].concat(m[3] ? [["year", m[3]]] : [], m[4] ? [["directors", m[4]]] : []);
-    }
     /** A link out, opened beside the page. */
     function out(url, text) { return "<a href=\"" + esc(url) + "\" target=\"_blank\" rel=\"noopener\">" + esc(text) + "</a>"; }
-    function tmdbUrl(id) { return "https://www.themoviedb.org/movie/" + id; }
     /** `text` escaped, each "tmdb N" in it a link to that film on TMDB. */
     function tmdbLinked(text) {
       return esc(text).replace(/tmdb (\d+)/g, function (all, id) { return out(tmdbUrl(id), all); });
-    }
-    /** The page a question asks (`family|kind|subject`): a record's own page — the ratings sites' pages, IMDb's, the
-     *  Wikidata item —, a title's search on that site, the poster itself; null where none is known. */
-    function answerUrl(text) {
-      var parts = text.split("|"), family = parts[0], kind = parts[1], subject = parts.slice(2).join("|"), q = encodeURIComponent(subject);
-      if (!subject) return null;
-      var records = {
-        imdb: "https://www.imdb.com/title/" + subject + "/", filmweb: "https://www.filmweb.pl/Film?id=" + subject,
-        rt: "https://www.rottentomatoes.com/m/" + subject, metacritic: "https://www.metacritic.com/movie/" + subject + "/",
-        wiki: "https://www.wikidata.org/wiki/" + subject, tmdb: tmdbUrl(subject)
-      };
-      var searches = {
-        imdb: "https://www.imdb.com/find/?s=tt&q=" + q, filmweb: "https://www.filmweb.pl/search#/film?query=" + q,
-        rt: "https://www.rottentomatoes.com/search?search=" + q, metacritic: "https://www.metacritic.com/search/" + q + "/?category=2",
-        wiki: "https://www.wikidata.org/w/index.php?search=" + q, tmdb: "https://www.themoviedb.org/search/movie?query=" + q
-      };
-      if (/^https?:\/\//.test(subject)) return subject;
-      if (kind === "record") return records[family] || null;
-      if (kind === "title") return searches[family] || null;
-      return null;
     }
     /** A named value as a facts table shows it: a film's id on TMDB, an IMDb id, a page or poster, a catalogue id, linked. */
     function factValue(name, value) {
@@ -453,14 +414,10 @@
       return "<section class=\"country\" data-country=\"all\"><h2>Every country</h2>" + lists(page, now, staging.sort(byWait), resolved.sort(byNewest), true) + "</section>";
     }
 
-    function dataUrl(since) { return "@routes.IdentityStagingController.data(None)" + (since ? "?since=" + encodeURIComponent(since) : ""); }
-    function okJson(r) {
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return r.json();
-    }
     function poll(page) {
-      sendRequest(dataUrl(since(page)), { credentials: "same-origin" })
-        .then(okJson)
+      var q = since(page);
+      sendRequest("@routes.IdentityStagingController.data(None)" + (q ? "?since=" + encodeURIComponent(q) : ""), { credentials: "same-origin" })
+        .then(jsonOrThrow)
         .then(function (data) {
           var clientNow = wallClockNow();
           apply(page, data, clientNow);
