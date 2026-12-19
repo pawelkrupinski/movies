@@ -53,6 +53,7 @@ effect	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:files	1
 effect	infra/nix/files/scheduled_dispatch_parts/dispatch_workflows.py:files	3
 effect	infra/nix/files/synthetic_probe_targets.py	3
 effect	infra/nix/files/synthetic_probe_targets.py:files	9
+effect	ios/Kinowo/Models/CatalogCache.swift:files	1
 effect	ios/scripts/store_screenshots.py:files	1
 effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/cgroup_sampler.py	1

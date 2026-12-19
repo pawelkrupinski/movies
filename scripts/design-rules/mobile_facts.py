@@ -39,7 +39,8 @@ EFFECTS: Dict[str, Tuple[Tuple[str, str], ...]] = {
         ("process", r"\bProcess\s*\(\s*\)"),
         ("network", r"\bURLSession\b|\bNWPathMonitor\b"),
         ("storage", r"\bUserDefaults\b|\bSecItem\w+|\bNSUbiquitousKeyValueStore\b|\bHTTPCookieStorage\b"),
-        ("files", r"\bFileManager\b|\bData\s*\(\s*contentsOf\b|\.write\s*\(\s*to\s*:|\bFileHandle\b"),
+        ("files", r"\bFileManager\b|\b(?:NS)?(?:Data|String|Dictionary|Array)\s*\(\s*contentsOf(?:File|URL)?\b|"
+                 r"\.write\s*\(\s*to(?:File)?\s*:|\bFileHandle\b"),
         ("random", r"\.random\s*\(|\bUUID\s*\(\s*\)|\bSecRandomCopyBytes\b"),
         ("logging", r"\bprint\s*\(|\bos_log\b|\bLogger\s*\(|\bNSLog\b"),
         ("threads", r"\bDispatchQueue\b|\bThread\.\w+|\bTask\.detached\b"),
@@ -53,7 +54,8 @@ EFFECTS: Dict[str, Tuple[Tuple[str, str], ...]] = {
         ("storage", r"\bgetSharedPreferences\b|\bSharedPreferences\b|\bpreferencesDataStore\b|\bDataStore\b|\bRoom\.\w+|"
                     r"\bCookieManager\b"),
         ("files", r"\bFile\s*\(|\bFileInputStream\b|\bFileOutputStream\b|\bopenFileInput\b|\bopenFileOutput\b|"
-                  r"\.(?:readText|writeText|readBytes|writeBytes)\s*\(|\.(?:cacheDir|filesDir)\b"),
+                  r"\.(?:readText|writeText|readBytes|writeBytes|readLines|useLines|bufferedReader|bufferedWriter|inputStream|"
+                  r"outputStream|appendText)\s*[({]|\bFile(?:Reader|Writer)\b|\.(?:cacheDir|filesDir)\b"),
         ("random", r"\bRandom\.\w+|\bUUID\.randomUUID\b|\bSecureRandom\b|\.random\s*\("),
         ("logging", r"\bLog\.(?:[dviwe]|wtf)\s*\(|\bprintln\s*\("),
         ("threads", r"\bThread\s*\(|\bExecutors\.\w+|\bDispatchers\.\w+"),

@@ -49,6 +49,26 @@ class EffectsTest(unittest.TestCase):
                          "  fun dir() = context.cacheDir\n}\n")["app/Prefs.kt"]
         self.assertEqual({"storage": 1, "files": 1}, m.effects)
 
+    def test_every_swift_file_reading_initialiser_is_a_files_effect_and_a_comment_string_or_describing_is_not(self) -> None:
+        for call in ("String(contentsOf: url, encoding: .utf8)", "String(contentsOfFile: path)", "NSString(contentsOfFile: p)",
+                     "Data(contentsOf: url)", "Data(contentsOfFile: p)", "NSData(contentsOf: url)",
+                     "NSDictionary(contentsOf: url)", "FileHandle(forReadingFrom: url)", "FileHandle(forReadingAtPath: p)",
+                     "data.write(toFile: p)"):
+            m = swift(Reader=f"final class Reader {{\n  func read() {{ _ = try? {call} }}\n}}\n")["app/Reader.swift"]
+            self.assertEqual({"files": 1}, m.effects, call)
+        twin = swift(Reader="final class Reader {\n  // String(contentsOf: url)\n"
+                            "  let doc = \"Data(contentsOf: url)\"\n"
+                            "  func read(x: Int) -> String { String(describing: x) }\n}\n")["app/Reader.swift"]
+        self.assertEqual({}, twin.effects)
+
+    def test_every_kotlin_file_reading_form_is_a_files_effect_and_a_comment_or_string_is_not(self) -> None:
+        for call in ("f.readText()", "f.readBytes()", "f.readLines()", "f.useLines { }", "f.bufferedReader()",
+                     "f.inputStream()", "FileReader(f)", "f.appendText(\"x\")"):
+            m = kotlin(Reader=f"class Reader {{\n  fun read(f: Any) = {call}\n}}\n")["app/Reader.kt"]
+            self.assertEqual({"files": 1}, m.effects, call)
+        twin = kotlin(Reader="class Reader {\n  // f.readText()\n  val s = \"f.bufferedReader()\"\n}\n")["app/Reader.kt"]
+        self.assertEqual({}, twin.effects)
+
     def test_an_adapter_rows_effect_is_its_own(self) -> None:
         found = swift(Store="final class Store {\n  func save() { UserDefaults.standard.set(1, forKey: \"k\") }\n}\n")
         self.assertEqual({}, lint(found))
