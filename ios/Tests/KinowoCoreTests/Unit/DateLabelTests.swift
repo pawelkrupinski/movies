@@ -1,5 +1,6 @@
 import XCTest
 @testable import KinowoCore
+import KinowoTestSupport
 
 /// Regression for the day header staying in the DEPLOYMENT's default
 /// language after a visitor picks a different in-app language

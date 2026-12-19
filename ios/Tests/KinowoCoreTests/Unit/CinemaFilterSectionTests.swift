@@ -1,5 +1,6 @@
 import XCTest
 @testable import KinowoCore
+import KinowoTestSupport
 
 /// The Filtry sheet's "Kina" section, as pure data. This is the single cinema
 /// filter axis on both city shapes since the top-bar cinema bars were retired:

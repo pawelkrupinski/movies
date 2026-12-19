@@ -1,5 +1,6 @@
 import XCTest
 @testable import KinowoCore
+import KinowoTestSupport
 
 /// A search looks through every day: the first letter moves the listing to "All" and remembers
 /// the day it was on; clearing goes back there, unless a day was picked while it ran.

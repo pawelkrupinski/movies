@@ -1,5 +1,6 @@
 import XCTest
 @testable import KinowoCore
+import KinowoTestSupport
 
 final class FormatTokenFilterTests: XCTestCase {
 

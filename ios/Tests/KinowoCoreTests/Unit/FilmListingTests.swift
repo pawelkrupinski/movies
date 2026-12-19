@@ -1,5 +1,6 @@
 import XCTest
 @testable import KinowoCore
+import KinowoTestSupport
 
 /// The listing's filter and sort (`filteredFor`, `sorted`, mirroring the web's `applyFilters` and
 /// `compareCards`), held to `test/resources/film-listing.json`, which Android's FilmListingTest and
