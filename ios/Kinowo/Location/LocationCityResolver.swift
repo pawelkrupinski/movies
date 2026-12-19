@@ -53,6 +53,12 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
         /// No city to offer — denied, restricted, no fix, timed out, or the
         /// nearest city is too far. The caller falls back to manual choice.
         case unavailable
+
+        /// The city found, nil when there is none to offer.
+        var city: City? {
+            guard case .city(let found) = self else { return nil }
+            return found
+        }
     }
 
     /// A single coordinate fix — what the "switch city?" check needs from a
@@ -93,9 +99,9 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
     /// the resolver reflects a server-fetched catalog, not a static list.
     private var cities: [City] = []
     /// A fix CoreLocation already holds is as good as a fresh one for picking a
-    /// CITY if it is this recent — nobody crosses a 100 km radius in a quarter
-    /// of an hour. Older than this we ask for a fresh one, but still fall back
-    /// to the stale fix rather than answering "no city".
+    /// CITY if it is this recent (`HeldFixRoute`). Older than this we ask for a
+    /// fresh one, but still fall back to the stale fix rather than answering
+    /// "no city".
     private let maxCachedFixAge: TimeInterval = 15 * 60
     private var continuation: CheckedContinuation<Outcome, Never>?
     private var coordinateContinuation: CheckedContinuation<Coordinate?, Never>?
@@ -228,13 +234,15 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
         Task {
             let cached = await heldFix()
             guard isAwaitingOutcome else { return }
-            if let cached, age(of: cached) <= maxCachedFixAge {
-                log.notice("gate: using the fix CoreLocation already held (\(Int(self.age(of: cached)), privacy: .public)s old)")
-                deliver(cached)
-                return
+            let held = cached.map { ($0, age(of: $0)) }
+            switch HeldFixRoute.of(held, maxAge: maxCachedFixAge) {
+            case .use(let fix, age: let age):
+                log.notice("gate: using the fix CoreLocation already held (\(Int(age), privacy: .public)s old)")
+                deliver(fix)
+            case .askFresh:
+                log.notice("gate: asking CoreLocation for a fresh fix")
+                requester.requestLocation()
             }
-            log.notice("gate: asking CoreLocation for a fresh fix")
-            requester.requestLocation()
         }
     }
 
@@ -319,12 +327,14 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
     /// the first stumble.
     func fixFailed(transient: Bool) {
         guard isAwaitingOutcome else { return }
-        if transient, let deadline = fixDeadline, clock.now() < deadline {
+        let now = clock.now()
+        switch FixRetry.of(transient: transient, deadline: fixDeadline, now: now) {
+        case .askAgain:
             log.notice("gate: no fix yet — asking again")
             requester.requestLocation()
-            return
+        case .giveUp:
+            deliverNoFix()
         }
-        deliverNoFix()
     }
 
     /// Fail every request in flight: the coordinate request resolves to
@@ -414,6 +424,22 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
         }
     }
 }
+#if DEBUG
+extension LocationCityResolver.Outcome {
+    /// The answer a UI test forces through the launch's hook variables, nil when it forces none — the seam
+    /// the picker's "use my location" button shares with the first-launch gate (`KINOWO_FORCE_DETECTED_CITY`),
+    /// so a test drives it with no CoreLocation dialog and no fix timeout. `KINOWO_FORCE_LOCATE_UNAVAILABLE`
+    /// covers the miss case and is read FIRST, so a test can reach the picker through the first-launch hit
+    /// and still drive the button's own miss.
+    static func forced(by hooks: [String: String], among cities: [City]) -> LocationCityResolver.Outcome? {
+        if hooks["KINOWO_FORCE_LOCATE_UNAVAILABLE"] == "1" { return .unavailable }
+        return hooks["KINOWO_FORCE_DETECTED_CITY"]
+            .flatMap { slug in cities.first { $0.slug == slug } }
+            .map { .city($0) }
+    }
+}
+#endif
+
 /// Resumes a continuation with whichever answer arrives first — the held-fix
 /// read or its deadline — and drops the other.
 private final class FirstAnswer: Sendable {

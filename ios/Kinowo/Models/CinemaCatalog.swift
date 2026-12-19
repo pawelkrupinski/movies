@@ -50,6 +50,11 @@ struct CinemaCatalog: Codable, Hashable {
         seasons?.first { $0.cinema == cinema }
     }
 
+    /// When an out-of-season `cinema` is back, in `language`; nil for one in season.
+    func backInSeasonLine(of cinema: String, language: String) -> String? {
+        isOffSeason(cinema) ? season(of: cinema)?.backInSeasonLine(language: language) : nil
+    }
+
     /// Whether `cinema` is out of season today — the SERVER's verdict, on its own
     /// clock, so the app never disagrees with the web about it.
     func isOffSeason(_ cinema: String) -> Bool {

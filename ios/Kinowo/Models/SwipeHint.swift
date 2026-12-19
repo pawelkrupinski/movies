@@ -14,6 +14,15 @@ enum SwipeHint {
         !hasSwiped && lastShownDate != today
     }
 
+    /// What the listing does with the hint when it asks: wait (it already asked this appearance, or no
+    /// repertoire has landed yet), note that it asked and show nothing, or note it and show the hint.
+    enum Verdict: Equatable { case wait, skip, show }
+
+    static func verdict(evaluated: Bool, hasFilms: Bool, hasSwiped: Bool, lastShownDate: String, today: String) -> Verdict {
+        guard !evaluated, hasFilms else { return .wait }
+        return shouldShow(hasSwiped: hasSwiped, lastShownDate: lastShownDate, today: today) ? .show : .skip
+    }
+
     /// `yyyy-MM-dd` in the given calendar — the granularity of the once-a-day
     /// gate. Built from `DateComponents` rather than a `DateFormatter` so the
     /// key is locale-independent and cheap to compute.

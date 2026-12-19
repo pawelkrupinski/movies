@@ -37,6 +37,21 @@ struct DeepLink: Equatable {
     /// `/us/york/` are two cities.
     let countryCode: String
 
+    /// One change opening a link makes to what the app points at.
+    enum Move: Equatable {
+        /// The link is on another country's deployment: switch to it (and re-point the stores there).
+        case country(code: String)
+        /// The link's city is not the chosen one.
+        case city(slug: String)
+    }
+
+    /// What opening this link changes, in the order to do it: the country first — a city resolves
+    /// against its own country's catalog — then the city, each only when the link differs from what is chosen.
+    func moves(selectedCountry: String, selectedCity: String?) -> [Move] {
+        (countryCode == selectedCountry ? [] : [.country(code: countryCode)])
+            + (citySlug == selectedCity ? [] : [.city(slug: citySlug)])
+    }
+
     /// Every public HOST the site answers on — a link on any of them opens the
     /// app. Two, not five: Poland owns kinowo.net, and the four Showtimes
     /// countries share showtimes.cc, told apart by a leading path segment rather

@@ -18,6 +18,26 @@ final class DeepLinkTests: XCTestCase {
         slugs.map { City(slug: $0, name: $0, lat: 0, lon: 0, country: country) }
     }
 
+    // MARK: what opening a link changes
+
+    func testALinkOnTheChosenCityAndCountryMovesNothing() throws {
+        let link = try XCTUnwrap(parse("https://kinowo.net/poznan/"))
+        XCTAssertEqual(link.moves(selectedCountry: "pl", selectedCity: "poznan"), [])
+    }
+
+    func testAnotherCityOfTheSameCountryMovesTheCityOnly() throws {
+        let link = try XCTUnwrap(parse("https://kinowo.net/poznan/"))
+        XCTAssertEqual(link.moves(selectedCountry: "pl", selectedCity: "krakow"), [.city(slug: "poznan")])
+        XCTAssertEqual(link.moves(selectedCountry: "pl", selectedCity: nil), [.city(slug: "poznan")])
+    }
+
+    func testALinkOnAnotherCountrysDeploymentSwitchesTheCountryBeforeTheCity() throws {
+        let link = try XCTUnwrap(DeepLink.parse(URL(string: "https://showtimes.cc/uk/york/")!, cities: catalog("uk", "york")))
+        XCTAssertEqual(link.moves(selectedCountry: "pl", selectedCity: "poznan"), [.country(code: "uk"), .city(slug: "york")])
+        XCTAssertEqual(link.moves(selectedCountry: "pl", selectedCity: "york"), [.country(code: "uk")],
+                       "the slug is already the chosen one, only the country differs")
+    }
+
     // MARK: city + film identity
 
     func testCityListingLink() {

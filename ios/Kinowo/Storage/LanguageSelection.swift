@@ -32,25 +32,29 @@ enum LanguageSelection {
         defaults.set([code], forKey: "AppleLanguages")
     }
 
-    /// The 4-step resolution algorithm — shared shape with the web/Android
-    /// implementations (Scala/Kotlin can't share code with Swift, so each
-    /// platform carries its own copy):
-    ///
-    /// 1. Explicit persisted pick, if any.
-    /// 2. Device-preferred language, if it's one of `supported`.
-    /// 3. The App Store storefront's region, mapped to a language, if it hits.
-    /// 4. English.
-    ///
-    /// `storefrontCountry` is an injectable parameter rather than a direct
-    /// StoreKit call so this stays a pure, testable function — the caller
-    /// (`KinowoApp`) supplies it once the async `Storefront.current` lookup
-    /// resolves, since a synchronous initializer can't await it.
+    /// The 4-step resolution algorithm over the persisted pick `defaults` holds; see
+    /// `resolved(explicit:preferredLanguages:storefrontCountry:)`. `storefrontCountry` is an
+    /// injectable parameter rather than a direct StoreKit call, since the caller (`KinowoApp`)
+    /// supplies it once the async `Storefront.current` lookup resolves, and a synchronous
+    /// initializer can't await it.
     static func resolve(
         storefrontCountry: String?,
         defaults: UserDefaults = .standard,
         preferredLanguages: [String] = Locale.preferredLanguages
     ) -> String {
-        if let explicit = explicit(defaults) { return explicit }
+        resolved(explicit: explicit(defaults), preferredLanguages: preferredLanguages, storefrontCountry: storefrontCountry)
+    }
+
+    /// The 4-step resolution algorithm — shared shape with the web/Android
+    /// implementations (Scala/Kotlin can't share code with Swift, so each
+    /// platform carries its own copy), pure over what was read:
+    ///
+    /// 1. The explicit persisted pick, if any.
+    /// 2. Device-preferred language, if it's one of `supported`.
+    /// 3. The App Store storefront's region, mapped to a language, if it hits.
+    /// 4. English.
+    static func resolved(explicit: String?, preferredLanguages: [String], storefrontCountry: String?) -> String {
+        if let explicit { return explicit }
         if let devicePreferred = preferredLanguages.first.map(languageSubtag),
            supported.contains(devicePreferred) {
             return devicePreferred

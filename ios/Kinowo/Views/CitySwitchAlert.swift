@@ -27,8 +27,8 @@ struct CitySwitchAlert: ViewModifier {
     private func maybeSuggest() async {
         // A web / Apple sign-in just returned to the foreground — skip the one
         // check that would re-surface the prompt the user already answered.
-        if authService.citySwitchSuppressor.consumeShouldSkip() { return }
-        guard let chosen = prefs.selectedCity,
+        guard !authService.citySwitchSuppressor.consumeShouldSkip(),
+              let chosen = prefs.selectedCity,
               suggestion == nil,
               let fix = await locationResolver.resolveIfAuthorized(),
               let found = catalog.switchSuggestion(
@@ -42,29 +42,32 @@ struct CitySwitchAlert: ViewModifier {
         suggestion = found
     }
 
+    /// The alert's title: the nearer city's name, empty while there is no suggestion.
+    private var alertTitle: String {
+        suggestion.map { String(format: localizedString("switch.nearer_title", locale: locale), $0.target.name) } ?? ""
+    }
+
+    /// Presented while a suggestion is set; dismissing it (either button) clears it.
+    private var isPresented: Binding<Bool> {
+        Binding(get: { suggestion != nil }, set: { if !$0 { suggestion = nil } })
+    }
+
     func body(content: Content) -> some View {
         content
             .onAppear { Task { await maybeSuggest() } }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await maybeSuggest() } }
             }
-            .alert(
-            suggestion.map { String(format: localizedString("switch.nearer_title", locale: locale), $0.target.name) } ?? "",
-            isPresented: Binding(
-                get: { suggestion != nil },
-                set: { if !$0 { suggestion = nil } }
-            ),
-            presenting: suggestion
-        ) { suggestion in
-            Button("switch.confirm") {
-                prefs.setCity(suggestion.target.slug)
-                store.use(citySlug: suggestion.target.slug,
-                          timeZone: suggestion.target.zone(fallback: prefs.selectedCountry.timeZone))
-                details.use(citySlug: suggestion.target.slug)
+            .alert(alertTitle, isPresented: isPresented, presenting: suggestion) { suggestion in
+                Button("switch.confirm") {
+                    prefs.setCity(suggestion.target.slug)
+                    store.use(citySlug: suggestion.target.slug,
+                              timeZone: suggestion.target.zone(fallback: prefs.selectedCountry.timeZone))
+                    details.use(citySlug: suggestion.target.slug)
+                }
+                Button("switch.not_now", role: .cancel) {}
+            } message: { suggestion in
+                Text(String(format: localizedString("switch.question", locale: locale), suggestion.target.name))
             }
-            Button("switch.not_now", role: .cancel) {}
-        } message: { suggestion in
-            Text(String(format: localizedString("switch.question", locale: locale), suggestion.target.name))
-        }
     }
 }

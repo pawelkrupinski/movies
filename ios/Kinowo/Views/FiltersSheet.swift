@@ -261,65 +261,77 @@ struct FormatFilterSections: View {
 struct AccountSection: View {
     var prefs: UserPreferences
     @Environment(AuthService.self) private var authService
+
+    var body: some View {
+        if let user = authService.user {
+            SignedInSection(user: user, prefs: prefs)
+        } else {
+            SignedOutSection()
+        }
+    }
+}
+
+private struct SignedInSection: View {
+    let user: UserProfile
+    var prefs: UserPreferences
+    @Environment(AuthService.self) private var authService
     // Gate the actual sign-out behind a yes/no confirmation.
     @State private var showSignOutConfirm = false
     // The server kept the account (it answered other than 2xx, or never answered).
     @State private var showDeleteAccountFailed = false
 
     var body: some View {
-        if let user = authService.user {
-            Section("filtersheet.account") {
-                HStack {
-                    Image(systemName: providerIcon(user.provider))
-                    Text(user.displayName ?? user.email ?? user.provider)
-                }
-                Button("filtersheet.sign_out") {
-                    showSignOutConfirm = true
-                }
-                .confirmationDialog(
-                    "filtersheet.sign_out_confirm",
-                    isPresented: $showSignOutConfirm,
-                    titleVisibility: .visible
-                ) {
-                    Button("filtersheet.sign_out", role: .destructive) {
-                        Task { await authService.signOut() }
-                    }
-                    Button("filtersheet.cancel", role: .cancel) {}
-                }
-                Button("filtersheet.delete_account", role: .destructive) {
-                    Task {
-                        guard await authService.deleteAccount() else {
-                            showDeleteAccountFailed = true
-                            return
-                        }
-                        prefs.clearAllHiddenFilms()
-                        prefs.setDisabledCinemas([])
-                    }
-                }
-                .alert("filtersheet.delete_account", isPresented: $showDeleteAccountFailed) {
-                    Button("filtersheet.done", role: .cancel) {}
-                } message: {
-                    Text("filtersheet.delete_account_failed")
-                }
+        Section("filtersheet.account") {
+            HStack {
+                Image(systemName: user.providerIcon)
+                Text(user.accountLabel)
             }
-        } else {
-            Section("filtersheet.sign_in") {
-                Button { Task { await authService.signInWithGoogle() } } label: {
-                    Label("filtersheet.sign_in_google", systemImage: "g.circle.fill")
+            Button("filtersheet.sign_out") {
+                showSignOutConfirm = true
+            }
+            .confirmationDialog(
+                "filtersheet.sign_out_confirm",
+                isPresented: $showSignOutConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("filtersheet.sign_out", role: .destructive) {
+                    Task { await authService.signOut() }
                 }
-                Button { Task { await authService.signInWithFacebook() } } label: {
-                    Label("filtersheet.sign_in_facebook", systemImage: "f.circle.fill")
-                }
+                Button("filtersheet.cancel", role: .cancel) {}
+            }
+            Button("filtersheet.delete_account", role: .destructive) {
+                Task { await deleteAccount() }
+            }
+            .alert("filtersheet.delete_account", isPresented: $showDeleteAccountFailed) {
+                Button("filtersheet.done", role: .cancel) {}
+            } message: {
+                Text("filtersheet.delete_account_failed")
             }
         }
     }
 
-    private func providerIcon(_ provider: String) -> String {
-        switch provider {
-        case "apple":    return "apple.logo"
-        case "google":   return "g.circle.fill"
-        case "facebook": return "f.circle.fill"
-        default:         return "person.circle"
+    /// Deletes the account; only when the server did, forgets what the device kept for it.
+    private func deleteAccount() async {
+        guard await authService.deleteAccount() else {
+            showDeleteAccountFailed = true
+            return
+        }
+        prefs.clearAllHiddenFilms()
+        prefs.setDisabledCinemas([])
+    }
+}
+
+private struct SignedOutSection: View {
+    @Environment(AuthService.self) private var authService
+
+    var body: some View {
+        Section("filtersheet.sign_in") {
+            Button { Task { await authService.signInWithGoogle() } } label: {
+                Label("filtersheet.sign_in_google", systemImage: "g.circle.fill")
+            }
+            Button { Task { await authService.signInWithFacebook() } } label: {
+                Label("filtersheet.sign_in_facebook", systemImage: "f.circle.fill")
+            }
         }
     }
 }

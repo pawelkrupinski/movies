@@ -171,19 +171,26 @@ struct KinowoApp: App {
         // A link on another country's deployment (showtimes-uk / showtimes-de)
         // must switch the country too, or the city would resolve against the
         // wrong deployment's catalog — and the stores must be re-pointed at
-        // that deployment too (`switchCountry`), or `use(citySlug:)` below
-        // fetches the new country's city from the old one. The UI language is
+        // that deployment too (`switchCountry`), or `use(citySlug:)` fetches
+        // the new country's city from the old one. The UI language is
         // unaffected — it's a fully independent preference (see
         // `LanguageSelection`), so a cross-country link never changes it.
-        if link.countryCode != prefs.selectedCountry.code {
-            switchCountry(to: catalog.country(code: link.countryCode), prefs: prefs, store: store, details: details)
-        }
-        if link.citySlug != prefs.selectedCity {
-            prefs.setCity(link.citySlug)
-            store.use(citySlug: link.citySlug, timeZone: catalog.zone(ofSlug: link.citySlug, inCountry: prefs.selectedCountry))
-            details.use(citySlug: link.citySlug)
-        }
+        link.moves(selectedCountry: prefs.selectedCountry.code, selectedCity: prefs.selectedCity).forEach(apply)
         deepLink.pending = link
+    }
+
+    private func apply(_ move: DeepLink.Move) {
+        switch move {
+        case .country(let code): switchCountry(to: catalog.country(code: code), prefs: prefs, store: store, details: details)
+        case .city(let slug): switchCity(to: slug)
+        }
+    }
+
+    /// Chooses `slug` and points both stores at it, in the zone the catalog gives it for the country now selected.
+    private func switchCity(to slug: String) {
+        prefs.setCity(slug)
+        store.use(citySlug: slug, timeZone: catalog.zone(ofSlug: slug, inCountry: prefs.selectedCountry))
+        details.use(citySlug: slug)
     }
 
     /// `root`, unless the server says this build is no longer supported —

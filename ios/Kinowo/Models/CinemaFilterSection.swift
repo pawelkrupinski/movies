@@ -15,7 +15,18 @@ import Foundation
 /// `CinemaFilterSection` is the parallel implementation.
 struct CinemaFilterSection {
     /// Tri-state for a checkbox covering one or more cinemas.
-    enum Check: Equatable { case on, off, mixed }
+    enum Check: Equatable {
+        case on, off, mixed
+
+        /// The SF Symbol the checkbox draws.
+        var symbolName: String {
+            switch self {
+            case .on:    "checkmark.square.fill"
+            case .off:   "square"
+            case .mixed: "minus.square.fill"
+            }
+        }
+    }
 
     /// The current city's cinema universe + its optional area grouping.
     let catalog: CinemaCatalog
@@ -56,6 +67,12 @@ struct CinemaFilterSection {
     func setting(area: CinemaArea, enabled: Bool) -> Set<String> {
         setting(cinemas: area.cinemas, enabled: enabled)
     }
+
+    /// The excluded set after a tap on a checkbox: a fully ticked area or master becomes unticked, anything
+    /// else (unticked or mixed) becomes ticked; a cinema only has ticked and unticked.
+    func toggling(cinema: String) -> Set<String> { setting(cinema: cinema, enabled: check(ofCinema: cinema) == .off) }
+    func toggling(area: CinemaArea) -> Set<String> { setting(area: area, enabled: check(ofArea: area) != .on) }
+    func togglingAll() -> Set<String> { settingAll(enabled: allCheck != .on) }
 
     /// The new excluded set after the "all cinemas" master. Scoped to this
     /// city's universe so other cities' entries survive a select-all.

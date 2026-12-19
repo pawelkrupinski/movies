@@ -87,24 +87,24 @@ struct CityResolverView: View {
     @Environment(CatalogStore.self) var catalog
     /// The app's one resolver, built in `KinowoApp`.
     @EnvironmentObject private var resolver: LocationCityResolver
-    @State private var detected: City?
-    @State private var showChoice = false
+    @State private var stage = CityGateStage.resolving
 
     var body: some View {
         Group {
-            if showChoice {
+            switch stage {
+            case .choosing(let nearest):
                 // Carry the detected nearest (if any) into the manual picker so a
                 // deliberate pick of a *different* city can pre-suppress the
                 // "you're nearer …" prompt that would otherwise fire the instant
                 // the gate flips to the repertoire.
-                CityChoiceView(nearest: detected)
-            } else if let city = detected {
+                CityChoiceView(nearest: nearest)
+            case .confirming(let city):
                 CityConfirmView(
                     city: city,
                     onConfirm: { prefs.setCity(city.slug) },
-                    onChooseOther: { showChoice = true }
+                    onChooseOther: { stage = stage.choosingOther() }
                 )
-            } else {
+            case .resolving:
                 VStack(spacing: 16) {
                     ProgressView()
                     Text("citygate.resolving")
@@ -115,31 +115,22 @@ struct CityResolverView: View {
             }
         }
         .task {
-            #if DEBUG
-            // UI tests reach the confirm screen deterministically — no
-            // CoreLocation permission dialog, no 8s resolve timeout — by
-            // injecting the "detected" city directly.
-            if let slug = launch.value("KINOWO_FORCE_DETECTED_CITY"),
-               let city = City.all.first(where: { $0.slug == slug }) {
-                detected = city
-                return
-            }
-            #endif
-            // The user reached this gate by naming a country, so the answer
-            // they are owed is that country's cities — not a location fix, and
-            // not the permission dialog that taking one would raise.
-            if prefs.awaitingExplicitCityPick {
-                showChoice = true
-                return
-            }
-            switch await resolver.resolve(in: prefs.selectedCountry.code, cities: catalog.cities) {
-            case .city(let city):
-                detected = city
-            case .unavailable:
-                showChoice = true
-            }
+            stage = CityGateStage.start(forced: forcedCity, awaitingExplicitPick: prefs.awaitingExplicitCityPick)
+            guard stage == .resolving else { return }
+            stage = .located(await resolver.resolve(in: prefs.selectedCountry.code, cities: catalog.cities).city)
         }
     }
+
+    #if DEBUG
+    /// UI tests reach the confirm screen deterministically — no CoreLocation
+    /// permission dialog, no 8s resolve timeout — by injecting the "detected"
+    /// city directly.
+    private var forcedCity: City? {
+        launch.value("KINOWO_FORCE_DETECTED_CITY").flatMap { slug in City.all.first { $0.slug == slug } }
+    }
+    #else
+    private var forcedCity: City? { nil }
+    #endif
 }
 
 /// Confirmation shown when location detected a nearby city on first launch:

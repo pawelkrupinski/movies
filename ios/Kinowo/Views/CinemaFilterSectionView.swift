@@ -24,26 +24,32 @@ struct CinemaFilterSectionView: View {
         CinemaFilterSection(catalog: catalog, disabled: prefs.disabledCinemas)
     }
 
+    private var languageCode: String { locale.language.languageCode?.identifier ?? "en" }
+
     var body: some View {
         if !catalog.cinemas.isEmpty {
             Section(header: Text("filtersheet.cinemas"), footer: footer) {
-                let all = section.allCheck
                 checkboxRow(
-                    check: all,
+                    check: section.allCheck,
                     label: localizedString("cinemafilter.all_cinemas", locale: locale),
                     bold: true,
                     identifier: A11y.CinemaFilter.all
                 ) {
-                    prefs.setDisabledCinemas(section.settingAll(enabled: all != .on))
+                    prefs.setDisabledCinemas(section.togglingAll())
                 }
+                cinemaList
+            }
+        }
+    }
 
-                if section.isSplit {
-                    ForEach(catalog.areas) { area in areaGroup(area) }
-                } else {
-                    ForEach(catalog.seasonOrdered(catalog.cinemas), id: \.self) { cinema in
-                        cinemaRow(cinema, indent: false)
-                    }
-                }
+    /// Every cinema as its own row (flat city), or the areas that group them (split city).
+    @ViewBuilder
+    private var cinemaList: some View {
+        if section.isSplit {
+            ForEach(catalog.areas) { area in areaGroup(area) }
+        } else {
+            ForEach(catalog.seasonOrdered(catalog.cinemas), id: \.self) { cinema in
+                cinemaRow(cinema, indent: false)
             }
         }
     }
@@ -56,39 +62,20 @@ struct CinemaFilterSectionView: View {
     }
 
     private func areaGroup(_ area: CinemaArea) -> some View {
-        let areaCheck = section.check(ofArea: area)
         let open = openAreas.contains(area.slug)
         return Group {
             HStack(spacing: 8) {
                 Button {
-                    prefs.setDisabledCinemas(section.setting(area: area, enabled: areaCheck != .on))
+                    prefs.setDisabledCinemas(section.toggling(area: area))
                 } label: {
-                    Image(systemName: glyph(areaCheck))
-                        .foregroundColor(areaCheck == .off ? .secondary : .accentColor)
+                    CheckGlyph(check: section.check(ofArea: area))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("\(A11y.CinemaFilter.areaTogglePrefix).\(area.slug)")
 
-                Button {
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        if open { openAreas.remove(area.slug) } else { openAreas.insert(area.slug) }
-                    }
-                } label: {
-                    HStack {
-                        Text(area.name)
-                        Spacer(minLength: 0)
-                        Text("\(area.cinemas.count)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Image(systemName: "chevron.down")
-                            .font(.caption.weight(.semibold))
-                            .rotationEffect(.degrees(open ? 180 : 0))
-                            .foregroundStyle(.secondary)
-                    }
-                    .contentShape(Rectangle())
+                AreaHeaderButton(area: area, open: open) {
+                    withAnimation(.easeInOut(duration: 0.18)) { openAreas.formSymmetricDifference([area.slug]) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("\(A11y.CinemaFilter.areaHeaderPrefix).\(area.slug)")
             }
 
             if open {
@@ -104,16 +91,12 @@ struct CinemaFilterSectionView: View {
             check: section.check(ofCinema: cinema),
             label: CinemaSection.pillName(for: cinema),
             // An out-of-season venue (open-air, drive-in) says when it is back.
-            subtitle: catalog.isOffSeason(cinema)
-                ? catalog.season(of: cinema)?.backInSeasonLine(language: locale.language.languageCode?.identifier ?? "en")
-                : nil,
+            subtitle: catalog.backInSeasonLine(of: cinema, language: languageCode),
             bold: false,
             indent: indent,
             identifier: "\(A11y.CinemaFilter.cinemaPrefix).\(cinema)"
         ) {
-            prefs.setDisabledCinemas(
-                section.setting(cinema: cinema, enabled: section.check(ofCinema: cinema) == .off)
-            )
+            prefs.setDisabledCinemas(section.toggling(cinema: cinema))
         }
     }
 
@@ -128,8 +111,7 @@ struct CinemaFilterSectionView: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: glyph(check))
-                    .foregroundColor(check == .off ? .secondary : .accentColor)
+                CheckGlyph(check: check)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label).fontWeight(bold ? .semibold : .regular)
                     if let subtitle {
@@ -144,12 +126,40 @@ struct CinemaFilterSectionView: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
     }
+}
 
-    private func glyph(_ c: CinemaFilterSection.Check) -> String {
-        switch c {
-        case .on:    return "checkmark.square.fill"
-        case .off:   return "square"
-        case .mixed: return "minus.square.fill"
+/// A tri-state checkbox's symbol, muted while unticked.
+private struct CheckGlyph: View {
+    let check: CinemaFilterSection.Check
+
+    var body: some View {
+        Image(systemName: check.symbolName)
+            .foregroundColor(check == .off ? .secondary : .accentColor)
+    }
+}
+
+/// An area's name, how many cinemas it holds and a chevron that turns while it is open; a tap opens or closes it.
+private struct AreaHeaderButton: View {
+    let area: CinemaArea
+    let open: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack {
+                Text(area.name)
+                Spacer(minLength: 0)
+                Text("\(area.cinemas.count)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .rotationEffect(.degrees(open ? 180 : 0))
+                    .foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("\(A11y.CinemaFilter.areaHeaderPrefix).\(area.slug)")
     }
 }

@@ -100,4 +100,35 @@ final class CinemaFilterSectionTests: XCTestCase {
             XCTAssertEqual(result, Set(t.result), t.name)
         }
     }
+
+    // MARK: - a tap: fully ticked becomes unticked, anything else ticked
+
+    private let london = CinemaCatalog(cinemas: ["A", "B", "C"], areas: [
+        CinemaArea(name: "Central", slug: "central", cinemas: ["A"]),
+        CinemaArea(name: "North", slug: "north", cinemas: ["B", "C"]),
+    ])
+
+    func testATapOnACinemaFlipsIt() {
+        XCTAssertEqual(CinemaFilterSection(catalog: london, disabled: []).toggling(cinema: "A"), ["A"])
+        XCTAssertEqual(CinemaFilterSection(catalog: london, disabled: ["A", "X"]).toggling(cinema: "A"), ["X"])
+    }
+
+    func testATapOnAnAreaUnticksItOnlyWhenFullyTicked() {
+        let north = london.areas[1]
+        XCTAssertEqual(CinemaFilterSection(catalog: london, disabled: []).toggling(area: north), ["B", "C"], "ticked -> unticked")
+        XCTAssertEqual(CinemaFilterSection(catalog: london, disabled: ["B"]).toggling(area: north), [], "mixed -> ticked")
+        XCTAssertEqual(CinemaFilterSection(catalog: london, disabled: ["B", "C", "A"]).toggling(area: north), ["A"], "unticked -> ticked")
+    }
+
+    func testATapOnTheMasterUnticksEverythingOnlyWhenFullyTicked() {
+        XCTAssertEqual(CinemaFilterSection(catalog: london, disabled: []).togglingAll(), ["A", "B", "C"])
+        XCTAssertEqual(CinemaFilterSection(catalog: london, disabled: ["A"]).togglingAll(), [], "mixed -> ticked")
+        XCTAssertEqual(CinemaFilterSection(catalog: london, disabled: ["A", "B", "C", "other-city"]).togglingAll(), ["other-city"])
+    }
+
+    func testEachCheckHasItsSymbol() {
+        XCTAssertEqual(CinemaFilterSection.Check.on.symbolName, "checkmark.square.fill")
+        XCTAssertEqual(CinemaFilterSection.Check.off.symbolName, "square")
+        XCTAssertEqual(CinemaFilterSection.Check.mixed.symbolName, "minus.square.fill")
+    }
 }

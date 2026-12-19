@@ -78,6 +78,13 @@ final class CinemaCatalogTests: XCTestCase {
         XCTAssertEqual(season.backInSeasonLine(language: "es"), "vuelve en temporada · may–sept")
     }
 
+    func testOnlyAnOutOfSeasonVenueSaysWhenItIsBack() throws {
+        let catalog = try JSONDecoder().decode(CinemaCatalog.self, from: berlin)
+        XCTAssertEqual(catalog.backInSeasonLine(of: "Freiluftkino Kreuzberg", language: "en"), "back in season · May–Sept")
+        XCTAssertNil(catalog.backInSeasonLine(of: "Freiluftkino Rehberge", language: "en"), "in season")
+        XCTAssertNil(catalog.backInSeasonLine(of: "Kino Central Berlin", language: "en"), "not seasonal")
+    }
+
     /// A month outside 1...12 from the server reads as the bare "back in season", never a crash.
     func testBackInSeasonLineWithAMonthOutOfRangeDropsTheWindow() {
         for (opens, closes) in [(0, 9), (5, 13), (-1, 12), (13, 0)] {

@@ -16,6 +16,8 @@
 		DD00000000000000000F2A /* LaunchEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000F2A /* LaunchEnvironment.swift */; };
 		DD00000000000000000E01 /* Country.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E01 /* Country.swift */; };
 		DD00000000000000000E07 /* CatalogCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E07 /* CatalogCache.swift */; };
+		DD0000000000000000D106 /* CityGateStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D106 /* CityGateStage.swift */; };
+		DD0000000000000000D105 /* FixPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D105 /* FixPolicy.swift */; };
 		DD0000000000000000D104 /* PosterPurge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D104 /* PosterPurge.swift */; };
 		DD0000000000000000D103 /* ConditionalGet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D103 /* ConditionalGet.swift */; };
 		DD0000000000000000D102 /* CatalogSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D102 /* CatalogSnapshot.swift */; };
@@ -180,6 +182,8 @@
 		CC00000000000000000F2A /* LaunchEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchEnvironment.swift; sourceTree = "<group>"; };
 		CC00000000000000000E01 /* Country.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Country.swift; sourceTree = "<group>"; };
 		CC00000000000000000E07 /* CatalogCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCache.swift; sourceTree = "<group>"; };
+		CC0000000000000000D106 /* CityGateStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityGateStage.swift; sourceTree = "<group>"; };
+		CC0000000000000000D105 /* FixPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixPolicy.swift; sourceTree = "<group>"; };
 		CC0000000000000000D104 /* PosterPurge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosterPurge.swift; sourceTree = "<group>"; };
 		CC0000000000000000D103 /* ConditionalGet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConditionalGet.swift; sourceTree = "<group>"; };
 		CC0000000000000000D102 /* CatalogSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogSnapshot.swift; sourceTree = "<group>"; };
@@ -417,6 +421,8 @@
 				CC00000000000000000F2A /* LaunchEnvironment.swift */,
 				CC00000000000000000F1A /* SystemClock.swift */,
 				CC00000000000000000E07 /* CatalogCache.swift */,
+				CC0000000000000000D106 /* CityGateStage.swift */,
+				CC0000000000000000D105 /* FixPolicy.swift */,
 				CC0000000000000000D104 /* PosterPurge.swift */,
 				CC0000000000000000D103 /* ConditionalGet.swift */,
 				CC0000000000000000D102 /* CatalogSnapshot.swift */,
@@ -770,6 +776,8 @@
 				DD00000000000000000F2A /* LaunchEnvironment.swift in Sources */,
 				DD00000000000000000F1A /* SystemClock.swift in Sources */,
 				DD00000000000000000E07 /* CatalogCache.swift in Sources */,
+				DD0000000000000000D106 /* CityGateStage.swift in Sources */,
+				DD0000000000000000D105 /* FixPolicy.swift in Sources */,
 				DD0000000000000000D104 /* PosterPurge.swift in Sources */,
 				DD0000000000000000D103 /* ConditionalGet.swift in Sources */,
 				DD0000000000000000D102 /* CatalogSnapshot.swift in Sources */,

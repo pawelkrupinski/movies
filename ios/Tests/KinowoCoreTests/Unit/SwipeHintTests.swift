@@ -24,4 +24,20 @@ final class SwipeHintTests: XCTestCase {
         let date = DateComponents(calendar: cal, year: 2026, month: 5, day: 9).date!
         XCTAssertEqual(SwipeHint.dayKey(date, calendar: cal), "2026-05-09")
     }
+
+    // MARK: - what the listing does when it asks
+
+    func testItWaitsUntilARepertoireHasLandedAndOnlyAsksOncePerAppearance() {
+        func verdict(evaluated: Bool, hasFilms: Bool) -> SwipeHint.Verdict {
+            SwipeHint.verdict(evaluated: evaluated, hasFilms: hasFilms, hasSwiped: false, lastShownDate: "", today: "2026-05-31")
+        }
+        XCTAssertEqual(verdict(evaluated: false, hasFilms: false), .wait)
+        XCTAssertEqual(verdict(evaluated: true, hasFilms: true), .wait)
+        XCTAssertEqual(verdict(evaluated: false, hasFilms: true), .show)
+    }
+
+    func testAnAskThatIsNotDueIsStillNotedAsAsked() {
+        XCTAssertEqual(SwipeHint.verdict(evaluated: false, hasFilms: true, hasSwiped: true, lastShownDate: "", today: "2026-05-31"), .skip)
+        XCTAssertEqual(SwipeHint.verdict(evaluated: false, hasFilms: true, hasSwiped: false, lastShownDate: "2026-05-31", today: "2026-05-31"), .skip)
+    }
 }

@@ -23,6 +23,19 @@ final class LanguageSelectionTests: XCTestCase {
         try await super.tearDown()
     }
 
+    // MARK: - resolved(explicit:preferredLanguages:storefrontCountry:), the same four steps over values read
+
+    func testTheFourStepsOverValues() {
+        func resolve(_ explicit: String?, _ preferred: [String], _ storefront: String?) -> String {
+            LanguageSelection.resolved(explicit: explicit, preferredLanguages: preferred, storefrontCountry: storefront)
+        }
+        XCTAssertEqual(resolve("de", ["pl-PL"], "ES"), "de", "the explicit pick wins")
+        XCTAssertEqual(resolve(nil, ["de-DE", "pl"], "ES"), "de", "the FIRST device language, if supported")
+        XCTAssertEqual(resolve(nil, ["fr-FR", "pl"], "ES"), "es", "an unsupported first device language falls to the storefront")
+        XCTAssertEqual(resolve(nil, [], "PL"), "pl")
+        XCTAssertEqual(resolve(nil, [], nil), "en")
+    }
+
     // MARK: - resolve(storefrontCountry:) 4-step algorithm
 
     func testExplicitPickWinsOverDevicePreferredAndStorefront() {

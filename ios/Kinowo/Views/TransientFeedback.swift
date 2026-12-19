@@ -29,10 +29,8 @@ final class TransientFeedback {
     private func showDayLabel(_ text: String) {
         dayLabelTask?.cancel()
         withAnimation(.easeInOut(duration: 0.1)) { dayLabel = text }
-        dayLabelTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
-            if Task.isCancelled { return }
-            withAnimation(.easeInOut(duration: 0.2)) { dayLabel = nil }
+        dayLabelTask = retiring(after: .milliseconds(700)) {
+            withAnimation(.easeInOut(duration: 0.2)) { self.dayLabel = nil }
         }
     }
 
@@ -40,21 +38,35 @@ final class TransientFeedback {
     /// and if so show it for ~2.5 s. No-op until the first repertoire load has
     /// landed; the date gate + first-swipe rule live in `SwipeHint`.
     func maybeShowSwipeHint(hasFilms: Bool, prefs: UserPreferences, now: Date) {
-        guard !swipeHintEvaluated, hasFilms else { return }
-        swipeHintEvaluated = true
         let today = SwipeHint.dayKey(now)
-        guard SwipeHint.shouldShow(
-            hasSwiped: prefs.hasSwipedScreens,
-            lastShownDate: prefs.swipeHintShownDate,
-            today: today
-        ) else { return }
+        let verdict = SwipeHint.verdict(evaluated: swipeHintEvaluated, hasFilms: hasFilms, hasSwiped: prefs.hasSwipedScreens,
+                                        lastShownDate: prefs.swipeHintShownDate, today: today)
+        switch verdict {
+        case .wait:
+            break
+        case .skip:
+            swipeHintEvaluated = true
+        case .show:
+            swipeHintEvaluated = true
+            presentSwipeHint(today: today, prefs: prefs)
+        }
+    }
+
+    private func presentSwipeHint(today: String, prefs: UserPreferences) {
         prefs.markSwipeHintShown(today)
         withAnimation(.easeInOut(duration: 0.2)) { showSwipeHint = true }
         swipeHintTask?.cancel()
-        swipeHintTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(2500))
+        swipeHintTask = retiring(after: .milliseconds(2500)) {
+            withAnimation(.easeInOut(duration: 0.3)) { self.showSwipeHint = false }
+        }
+    }
+
+    /// A task that runs `retire` after `delay` unless it was cancelled meanwhile (a newer flash replaced it).
+    private func retiring(after delay: Duration, _ retire: @escaping @MainActor () -> Void) -> Task<Void, Never> {
+        Task { @MainActor in
+            try? await Task.sleep(for: delay)
             if Task.isCancelled { return }
-            withAnimation(.easeInOut(duration: 0.3)) { showSwipeHint = false }
+            retire()
         }
     }
 }

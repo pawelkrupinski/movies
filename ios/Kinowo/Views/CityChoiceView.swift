@@ -312,34 +312,29 @@ struct CityChoiceView: View {
         guard !locating else { return }
         locating = true
         noNearbyLocate = false
-        #if DEBUG
-        // The same UI-test seam `CityResolverView` uses for the first-launch
-        // flow (`KINOWO_FORCE_DETECTED_CITY`), so a test can drive this
-        // button deterministically too — no CoreLocation dialog, no fix
-        // timeout. `KINOWO_FORCE_LOCATE_UNAVAILABLE` covers the miss case, and
-        // is checked FIRST so a test can reach the picker via the first-launch
-        // hit (`KINOWO_FORCE_DETECTED_CITY`, unaffected by this flag — only
-        // `CityResolverView` reads it) and still drive the button's own miss.
-        if launch.isOn("KINOWO_FORCE_LOCATE_UNAVAILABLE") {
-            locating = false
-            noNearbyLocate = true
-            return
-        }
-        if let slug = launch.value("KINOWO_FORCE_DETECTED_CITY"), let city = catalog.cities.first(where: { $0.slug == slug }) {
-            locating = false
-            located = city
-            return
-        }
-        #endif
-        Task {
-            let outcome = await locateResolver.resolveAnyCountry(cities: catalog.cities)
-            locating = false
-            switch outcome {
-            case .city(let city): located = city
-            case .unavailable: noNearbyLocate = true
-            }
+        Task { finishLocate(await locateOutcome()) }
+    }
+
+    private func locateOutcome() async -> LocationCityResolver.Outcome {
+        if let forced = forcedLocateOutcome { return forced }
+        return await locateResolver.resolveAnyCountry(cities: catalog.cities)
+    }
+
+    private func finishLocate(_ outcome: LocationCityResolver.Outcome) {
+        locating = false
+        switch outcome {
+        case .city(let city): located = city
+        case .unavailable: noNearbyLocate = true
         }
     }
+
+    #if DEBUG
+    private var forcedLocateOutcome: LocationCityResolver.Outcome? {
+        .forced(by: launch.variables, among: catalog.cities)
+    }
+    #else
+    private var forcedLocateOutcome: LocationCityResolver.Outcome? { nil }
+    #endif
 
     /// The localization key(s) for the group level(s) a query from HERE can
     /// still reach — see `City.searchLevelKeys`, computed from this view's

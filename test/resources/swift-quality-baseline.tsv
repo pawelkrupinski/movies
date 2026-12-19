@@ -4,8 +4,8 @@
 #   cognitive / cyclomatic <file>:<function>[#n]                                Complexity:
 #   method-lines <file>:<function>[#n], file-lines <file>                       Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
-# A row may only fall, and the push making a fall records it (--update, no trailer); a row added or raised, or a limit
-# raised, lands only in a commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets").
+# A row may only fall, and the push making a fall records it (--update, no trailer); NO trailer adds or raises one, nor a
+# limit (2026-12-16): a key kept on purpose is a dated row of test/resources/quality-exceptions.tsv.
 limit	cognitive	10
 limit	cyclomatic	10
 limit	method-lines	50
