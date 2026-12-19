@@ -248,14 +248,14 @@ class PureHelpersTest(unittest.TestCase):
 
     def fetch(self, answers):
         """`http_get` of one URL over scripted answers (a Response, or HttpFailed for no answer), its sleeps on a manual clock."""
-        script, clock, pool = list(answers), ManualClock(), pe.Pool(4)
+        import poster_eval_images as images
+        script, clock, pool = list(answers), ManualClock(), images.Pool(4)
 
         def answer(request):
             reply = script.pop(0)
             if isinstance(reply, Exception):
                 raise reply
             return reply
-        import poster_eval_images as images
         body = images.http_get(Http.in_memory(answer), clock, "https://x/p.jpg", [pool])
         return body, clock.monotonic(), pool
 
