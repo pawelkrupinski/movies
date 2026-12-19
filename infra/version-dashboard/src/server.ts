@@ -31,7 +31,8 @@ async function bundle(page: Page<unknown>): Promise<string> {
   return result.outputFiles[0]?.text ?? "";
 }
 
-function streamSnapshots(page: Page<unknown>, request: FastifyRequest, reply: FastifyReply): void {
+/** One page's event stream; `now` stamps each heartbeat (the root's clock, passed down). */
+function streamSnapshots(page: Page<unknown>, request: FastifyRequest, reply: FastifyReply, now: () => number): void {
   reply.hijack();
   const out = reply.raw;
   out.writeHead(200, {
@@ -42,7 +43,7 @@ function streamSnapshots(page: Page<unknown>, request: FastifyRequest, reply: Fa
   const send = (snapshot: unknown) => out.write(`event: snapshot\ndata: ${JSON.stringify(snapshot)}\n\n`);
   send(page.store.get());
   const unsubscribe = page.store.subscribe(send);
-  const heartbeat = setInterval(() => out.write(`: ${systemClock()}\n\n`), HEARTBEAT_MS);
+  const heartbeat = setInterval(() => out.write(`: ${now()}\n\n`), HEARTBEAT_MS);
   request.raw.on("close", () => {
     clearInterval(heartbeat);
     unsubscribe();
@@ -79,14 +80,14 @@ function routeAssets(app: FastifyInstance, assets: ReadonlyMap<string, { type: s
 }
 
 /** Each page's HTML, event stream and own routes; `/` redirects to the first. */
-function routePages(app: FastifyInstance, pages: readonly Page<unknown>[]): void {
+function routePages(app: FastifyInstance, pages: readonly Page<unknown>[], now: () => number): void {
   const [home] = pages;
   if (home) app.get("/", async (_request, reply) => reply.redirect(home.path));
   for (const page of pages) {
     for (const path of [page.path, `${page.path}/`]) {
       app.get(path, async (_request, reply) => reply.type("text/html; charset=utf-8").send(shell(page, pages)));
     }
-    app.get(`/events/${page.name}`, (request, reply) => streamSnapshots(page, request, reply));
+    app.get(`/events/${page.name}`, (request, reply) => streamSnapshots(page, request, reply, now));
     page.routes?.(app);
   }
 }
@@ -114,7 +115,7 @@ async function main(): Promise<void> {
   const app = Fastify({ logger: { level: "warn" }, forceCloseConnections: true });
   guardRequests(app, listenPort);
   routeAssets(app, await loadAssets(assetSources(pages, ROOT)));
-  routePages(app, pages);
+  routePages(app, pages, systemClock);
   serveHealth(app, pages);
 
   let stopping = false;

@@ -8,7 +8,8 @@
 /* global applyFiltersFromURL, noteFiltersApplied */  // filter-url.js
 /* global bootMergeFromServer */  // hidden-films-sync.js
 /* global reconcileLanguage */  // language-sync.js
-/* global maybeShowSwipeHint, rememberDisplayedDay */  // day-carousel.js
+/* global rememberDisplayedDay */  // day-carousel.js
+/* global maybeShowSwipeHint */  // swipe-hint.js
 
 // Client-side language switching (`t`/`applyLanguage`/`onLanguageChange`,
 // the `I18N_PACKS` pack, and the boot-time apply) lives in the standalone

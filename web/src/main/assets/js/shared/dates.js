@@ -26,13 +26,13 @@ const MONTHS = KINOWO_LOCALE.months;
 // language switch matches what the server would have rendered in that
 // language. `KINOWO_LOCALE.daysFull` is Monday-first, matching
 // `LocalDate.getDayOfWeek.getValue - 1`; `getDay()` below is Sunday-first,
-// hence the `+6 % 7` rebase. "This year" is the PAGE's day (`pageToday()`,
-// the city clock the server labelled from), never the device's.
-function formatDateLabel(isoDate) {
+// hence the `+6 % 7` rebase. "This year" is the PAGE's day (`today`, from
+// `pageToday()`: the city clock the server labelled from), never the device's.
+function formatDateLabel(isoDate, today) {
   const [year, month, day] = isoDate.split('-').map(Number);
   const dayOfWeek       = new Date(year, month - 1, day).getDay();
   const mondayFirstIdx  = (dayOfWeek + 6) % 7;
-  const currentYear     = Number(pageToday().slice(0, 4));
+  const currentYear     = Number(today.slice(0, 4));
   const yearSuffix      = year === currentYear ? '' : ' ' + year;
   return KINOWO_LOCALE.daysFull[mondayFirstIdx] + ' ' + day + ' ' + MONTHS[month - 1] + yearSuffix;
 }
@@ -51,10 +51,12 @@ function formatDateLabelShort(isoDate) {
 // day/month arrays above, so the listing's date headers (baked in the
 // deployment's default language at server-render time) actually follow the
 // visitor's picked language instead of staying stuck in the old one.
-function refreshDateLabels() {
+function refreshDateLabels() { renderDateLabels(pageToday()); }
+
+function renderDateLabels(today) {
   document.querySelectorAll('.date-group[data-date]').forEach(group => {
     const label = group.querySelector('.date-label');
-    if (label) label.textContent = formatDateLabel(group.dataset.date);
+    if (label) label.textContent = formatDateLabel(group.dataset.date, today);
   });
   const customOption = document.querySelector('#date-filter option[data-date]');
   if (customOption) customOption.textContent = formatDateLabelShort(customOption.dataset.date);
@@ -76,9 +78,13 @@ function refreshDateLabels() {
 // `window.KINOWO_PINNED_TODAY` is set ONLY in page-test renders (fixture data
 // carries absolute past dates; a live clock would age the day filters out).
 function pageToday() {
-  if (window.KINOWO_PINNED_TODAY) return window.KINOWO_PINNED_TODAY;
   const nowMs = typeof window.showtimeNow === 'function' ? window.showtimeNow() : wallClockNow();
-  return new Date(nowMs).toLocaleDateString('sv', { timeZone: window.CITY_TIMEZONE });
+  return pageDay(window.KINOWO_PINNED_TODAY, nowMs, window.CITY_TIMEZONE);
+}
+
+// The page's day: the pinned one when a page test pinned it, else `nowMs` as a date in the city's zone.
+function pageDay(pinnedDay, nowMs, timeZone) {
+  return pinnedDay || new Date(nowMs).toLocaleDateString('sv', { timeZone });
 }
 
 function dateBounds() {

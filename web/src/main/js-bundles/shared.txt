@@ -40,6 +40,7 @@ js/shared/hidden-films-sync.js
 js/shared/language-sync.js
 js/shared/posters.js
 js/shared/day-carousel.js
+js/shared/swipe-hint.js
 js/shared/day-swipe.js
 js/shared/boot.js
 js/shared/image-uptime.js

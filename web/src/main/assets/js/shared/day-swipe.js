@@ -3,8 +3,9 @@
 
 /* global pageState */  // page-state.js
 /* global highlightDayPill, syncDayPills */  // dates.js
-/* global armTrack, commitDay, dayTrack, dismissSwipeHint, neighborDay, pagerWidth, retireSwipeHint, setTrack,
+/* global armTrack, commitDay, dayTrack, neighborDay, pagerWidth, setTrack,
    slideArmedTo, slideInFlight, swipeAnimMs, unmountNeighbors, usesInstantDayChange */  // day-carousel.js
+/* global dismissSwipeHint, retireSwipeHint */  // swipe-hint.js
 
 // Swipe-gesture tuning.
 const COMMIT_FRACTION   = 0.4;   // drag past this fraction of the width → commit

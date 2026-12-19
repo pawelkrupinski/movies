@@ -111,17 +111,30 @@
     return url.replace(/[?&]_kinowo_t=\d+/, '');
   }
 
-  function record(target, success) {
-    if (!target || target.tagName !== 'IMG') return;
-    var src = target.currentSrc || target.src;
-    if (!src) return;
+  // The src a load or error of `target` reports on, or '' when it is no <img> or has none.
+  function imageSrc(target) {
+    if (!target || target.tagName !== 'IMG') return '';
+    return target.currentSrc || target.src || '';
+  }
+
+  // The event one image's load (`success`) or failure reports: its origin host, and whether it was
+  // proxied, a fallback attempt, or failed (with what src).
+  function imageEvent(target, src, success) {
     var ev = { host: originHost(src), success: success };
     if (isProxied(src)) ev.proxied = true;
     if (isFallback(target)) ev.fallback = true;
-    if (!success) {
-      ev.error = 'img load failed (' + src.substring(0, 120) + ')';
-      probeProxyFault(src);
-    }
+    if (!success) ev.error = 'img load failed (' + src.substring(0, 120) + ')';
+    return ev;
+  }
+
+  function record(target, success) {
+    var src = imageSrc(target);
+    if (!src) return;
+    if (!success) probeProxyFault(src);
+    queue(imageEvent(target, src, success));
+  }
+
+  function queue(ev) {
     pending.push(ev);
     if (pending.length >= BATCH_SIZE_TRIGGER) flush();
   }
@@ -130,6 +143,10 @@
     if (pending.length === 0) return;
     var body = JSON.stringify({ events: pending });
     pending = [];
+    sendQuietly(body);
+  }
+
+  function sendQuietly(body) {
     try { sendBeaconJson(mountPrefix() + '/uptime/img-event', body); }
     catch (e) { /* tracker must never throw into page code */ }
   }

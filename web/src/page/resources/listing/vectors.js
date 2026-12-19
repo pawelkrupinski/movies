@@ -1,6 +1,6 @@
 // The page's display logic driven by the vector files of `test/resources/` that iOS and Android read too,
 // for `PageJsBehaviourSpec`, as `window.__vectors`. Each call takes one case and answers what the page does.
-/* global ALL_CINEMAS, applyLanguage, buildCinemaPanel, formatDateLabel, onDateChange, toggleAllCinemas, searchOriginDay, pageState, badgeAllowed, cardExcluded, compareCards, dayPredicate */
+/* global ALL_CINEMAS, applyLanguage, buildCinemaPanel, formatDateLabel, pageToday, onDateChange, toggleAllCinemas, searchOriginDay, pageState, badgeAllowed, cardExcluded, compareCards, dayPredicate */
 (function () {
   function sel() { return document.getElementById('date-filter'); }
 
@@ -114,7 +114,7 @@
     dateLabel: function (isoDate, language, currentYear) {
       window.KINOWO_PINNED_TODAY = currentYear + '-06-15';
       applyLanguage(language);
-      return formatDateLabel(isoDate);
+      return formatDateLabel(isoDate, pageToday());
     },
   };
 })();

@@ -1022,6 +1022,78 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     }
   }
 
+  // The day change's, the cinema filter's, the swipe hint's and the date labels' decisions, apart from the DOM and
+  // the storage that carry them out: values in, a verdict out.
+  it should "decide the day change, cinema filter, swipe hint and date verdicts from plain values" in {
+    onLoggedInIndex { page =>
+      def verdict(call: String): String = page.evalString(s"JSON.stringify($call)")
+      val ring = "['d1', 'd2', 'd3', 'd4']"
+      def plan(applied: String, animating: Boolean, select: String, instant: Boolean, target: String, dir: String = "undefined") =
+        verdict(s"dayChangePlan({appliedDay: '$applied', animating: $animating, selectValue: '$select', instant: $instant, ring: $ring}, '$target', $dir)")
+      // The day on screen with nothing in flight: nothing to do, or the select put back on it; neither retires the hint.
+      plan("d1", animating = false, "d1", instant = false, "d1") shouldBe """{"kind":"already","retireHint":false}"""
+      plan("d1", animating = false, "d2", instant = false, "d1") shouldBe """{"kind":"resync","retireHint":false}"""
+      // Otherwise the hint retires: an instant page commits in place, a running slide queues, an idle one slides.
+      plan("d1", animating = false, "d2", instant = true, "d2") shouldBe """{"kind":"commit","retireHint":true}"""
+      plan("d1", animating = true, "d1", instant = false, "d1") shouldBe """{"kind":"queue","retireHint":true}"""
+      plan("d1", animating = true, "d1", instant = false, "d3") shouldBe """{"kind":"queue","retireHint":true}"""
+      plan("d1", animating = false, "d2", instant = false, "d2") shouldBe """{"kind":"slide","dir":1,"retireHint":true}"""
+      plan("d1", animating = false, "d2", instant = false, "d2", "-1") shouldBe """{"kind":"slide","dir":-1,"retireHint":true}"""
+      // A day outside the ring has no direction: commit it in place.
+      plan("d1", animating = false, "d2", instant = false, "elsewhere") shouldBe """{"kind":"commit","retireHint":true}"""
+      // The shorter way round the ring: a tie goes forward, a day outside it has none.
+      verdict(s"shorterWayRound($ring, 'd1', 'd2')") shouldBe "1"
+      verdict(s"shorterWayRound($ring, 'd1', 'd4')") shouldBe "-1"
+      verdict(s"shorterWayRound($ring, 'd1', 'd3')") shouldBe "1"
+      verdict(s"shorterWayRound($ring, 'nope', 'd3')") shouldBe "null"
+      // The first-run swipe hint: a touch device, on the listing, not retired, not yet shown today.
+      verdict("swipeHintDue(true, true, null, null, '2026-12-19')") shouldBe "true"
+      verdict("swipeHintDue(true, true, null, '2026-12-18', '2026-12-19')") shouldBe "true"
+      verdict("swipeHintDue(false, true, null, null, '2026-12-19')") shouldBe "false"
+      verdict("swipeHintDue(true, false, null, null, '2026-12-19')") shouldBe "false"
+      verdict("swipeHintDue(true, true, '1', null, '2026-12-19')") shouldBe "false"
+      verdict("swipeHintDue(true, true, null, '2026-12-19', '2026-12-19')") shouldBe "false"
+      // The disabled list after a switch: on drops, off adds once; an area and this city's whole set alike.
+      verdict("withCinemaSwitched(['A', 'B'], 'A', true)") shouldBe """["B"]"""
+      verdict("withCinemaSwitched(['B'], 'A', false)") shouldBe """["B","A"]"""
+      verdict("withCinemaSwitched(['A', 'B'], 'A', false)") shouldBe """["A","B"]"""
+      verdict("withAreaSwitched(['A', 'X'], {cinemas: ['A', 'B']}, true)") shouldBe """["X"]"""
+      verdict("withAreaSwitched(['A', 'X'], {cinemas: ['A', 'B']}, false)") shouldBe """["X","A","B"]"""
+      val here = page.evalString("ALL_CINEMAS[0]")
+      verdict(s"withCityCinemasSwitched(['Elsewhere', '$here'], true)") shouldBe """["Elsewhere"]"""
+      verdict("withCityCinemasSwitched(['Elsewhere'], false)") shouldBe page.evalString("JSON.stringify(['Elsewhere'].concat(ALL_CINEMAS))")
+      // The funnel lights only where the picker is rendered and a cinema of THIS city is off.
+      verdict(s"narrowsListing(true, ['$here'])") shouldBe "true"
+      verdict("narrowsListing(true, ['Elsewhere'])") shouldBe "false"
+      verdict(s"narrowsListing(false, ['$here'])") shouldBe "false"
+      // The first-visit area picker asks in a split city that has not been asked yet.
+      verdict("shouldAskAreas([{slug: 'a'}], null)") shouldBe "true"
+      verdict("shouldAskAreas([{slug: 'a'}], '1')") shouldBe "false"
+      verdict("shouldAskAreas([], null)") shouldBe "false"
+      // The empty state: hidden while films show; the plain message; out-of-season venues when they are all that is left.
+      try {
+        page.eval("window.CINEMA_SEASONS = {[ALL_CINEMAS[0]]: {opens: 5, closes: 9, offSeason: true}}")
+        verdict("emptyStateView(3, [])") shouldBe """{"kind":"hidden"}"""
+        verdict("emptyStateView(0, [])") shouldBe """{"kind":"empty"}"""
+        // Every cinema but the first is switched off, and the one left is out of season.
+        val view = verdict("emptyStateView(0, ALL_CINEMAS.slice(1))")
+        view should include (""""kind":"outOfSeason"""")
+        view should include (""""season":{"opens":5,"closes":9,"offSeason":true}""")
+      } finally page.eval("delete window.CINEMA_SEASONS")
+      // The page's day: the pinned one, else the instant as a date in the city's zone.
+      verdict("pageDay('2026-12-01', 0, 'Europe/Warsaw')") shouldBe "\"2026-12-01\""
+      verdict("pageDay(undefined, Date.UTC(2026, 11, 18, 23, 30), 'Europe/Warsaw')") shouldBe "\"2026-12-19\""
+      verdict("pageDay(undefined, Date.UTC(2026, 11, 18, 23, 30), 'Europe/London')") shouldBe "\"2026-12-18\""
+      // A year label shows only when the date's year is not the page's.
+      verdict("formatDateLabel('2026-06-04', '2026-12-19')") should not include "2026"
+      verdict("formatDateLabel('2025-06-04', '2026-12-19')") should include ("2025")
+      // The language picker's blank value is no pick.
+      verdict("pickedLanguage('')") shouldBe "null"
+      verdict("pickedLanguage(undefined)") shouldBe "null"
+      verdict("pickedLanguage('de')") shouldBe "\"de\""
+    }
+  }
+
   it should "push an explicit language pick to the server for a logged-in user" in {
     onLoggedInIndex { page =>
       awaitOwnReconcile(page)

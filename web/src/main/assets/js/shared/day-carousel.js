@@ -1,14 +1,14 @@
 // Changing the listing's day: the arrow keys, a pill, the hidden select and a swipe (`day-swipe.js`)
-// all slide the grid there through one carousel, with the first-run swipe hint.
+// all slide the grid there through one carousel.
 
 /* global pageState */  // page-state.js
-/* global readStoredFlag, storeFlag */  // local-store.js
 /* global noteDayChange */  // search-day.js
 /* global undoTruncation */  // showings.js
-/* global highlightDayPill, pageToday, syncDayPills */  // dates.js
-/* exported armTrack, commitDay, dayTrack, dismissSwipeHint, maybeShowSwipeHint, neighborDay, onDateChange,
-   onDateSelect, pagerWidth, pickDay, rememberDisplayedDay, retireSwipeHint, setTrack, slideArmedTo, slideInFlight,
-   stepDateWrap, swipeAnimMs, unmountNeighbors, usesInstantDayChange */
+/* global highlightDayPill, syncDayPills */  // dates.js
+/* global retireSwipeHint */  // swipe-hint.js
+/* exported armTrack, commitDay, dayTrack, neighborDay, onDateChange, onDateSelect, pagerWidth, pickDay,
+   rememberDisplayedDay, setTrack, slideArmedTo, slideInFlight, stepDateWrap, swipeAnimMs, unmountNeighbors,
+   usesInstantDayChange */
 
 // ── Keyboard navigation ───────────────────────────────────────────────────
 
@@ -166,42 +166,6 @@ function stepDateWrap(direction) {
   const optionCount = sel.options.length;
   sel.selectedIndex = ((sel.selectedIndex + direction) % optionCount + optionCount) % optionCount;
   onDateChange();
-}
-
-// ── First-run swipe hint ────────────────────────────────────────────────────
-// Reveal "Przesuń, aby zmienić dzień" once per calendar day on a touch device,
-// until the first real swipe retires it for good — the same rule the iOS and
-// Android apps follow. Device-local (plain localStorage, NOT the server-synced
-// store): it's a per-device onboarding nudge, not user state worth syncing.
-const SWIPE_HINT_DAY  = 'kinowoSwipeHintDay';   // last calendar day (Warsaw) it was shown
-const SWIPE_HINT_DONE = 'kinowoSwipeHintDone';  // set on the first swipe → never show again
-const SWIPE_HINT_MS   = 3000;                   // auto-hide after this long if untouched
-
-// Reveal the hint if this is a touch device, the user hasn't swiped before,
-// and it hasn't already shown today. Called once at boot.
-function maybeShowSwipeHint() {
-  if (!matchMedia('(pointer: coarse)').matches) return;   // desktop never sees it
-  const element = document.getElementById('swipe-hint');
-  if (!element) return;                                        // not the listing page
-  if (readStoredFlag(SWIPE_HINT_DONE)) return;                 // retired by a past swipe
-  const today = pageToday();                            // the city's day, see dateBounds
-  if (readStoredFlag(SWIPE_HINT_DAY) === today) return;        // already shown today
-  storeFlag(SWIPE_HINT_DAY, today);
-  element.classList.add('visible');
-  clearTimeout(pageState.swipeHintTimer);
-  pageState.swipeHintTimer = setTimeout(() => element.classList.remove('visible'), SWIPE_HINT_MS);
-}
-
-// Hide the hint without retiring it (the user has started a horizontal drag).
-function dismissSwipeHint() {
-  clearTimeout(pageState.swipeHintTimer);
-  document.getElementById('swipe-hint')?.classList.remove('visible');
-}
-
-// Retire the hint for good (the user committed a day-swipe — they've got it).
-function retireSwipeHint() {
-  dismissSwipeHint();
-  storeFlag(SWIPE_HINT_DONE, '1');
 }
 
 // ── Carousel track plumbing ────────────────────────────────────────────────
@@ -403,31 +367,55 @@ function animateToDay(targetValue, dir) {
   // finger-drag path keeps its own boundary-crossing preview.
   highlightDayPill(targetValue);
   pageState.headDay = targetValue;
-  if (targetValue === pageState.appliedDay && !pageState.animating) {   // already showing, nothing in flight
-    if (sel.value !== targetValue) { sel.value = targetValue; onDateChange(); }
-    pageState.queuedDay = null;
-    return;
+  const plan = dayChangePlan({
+    appliedDay: pageState.appliedDay, animating: pageState.animating, selectValue: sel.value,
+    instant: usesInstantDayChange(), ring: dayRing()
+  }, targetValue, dir);
+  if (plan.retireHint) retireSwipeHint();   // any deliberate day change means they've got the gesture
+  switch (plan.kind) {
+    case 'already': queueDay(null); break;
+    case 'resync': resyncSelect(sel, targetValue); break;
+    case 'queue': queueDay(targetValue); break;
+    case 'slide': runSlide(targetValue, plan.dir); break;
+    default: commitDay(targetValue);
   }
-  retireSwipeHint();   // any deliberate day change means they've got the gesture
-  if (usesInstantDayChange()) { commitDay(targetValue); return; }
-  if (pageState.animating) {
-    // A slide is already running: don't drop this step. Remember the latest
-    // destination; the in-flight commit (`commitDay`) continues the slide on
-    // to it. Rapid presses collapse to "go to the newest day" in one
-    // follow-on slide.
-    pageState.queuedDay = targetValue;
-    return;
-  }
-  const slideDir = dir ?? shorterWayRound(targetValue);
-  if (slideDir == null) { commitDay(targetValue); return; }
-  runSlide(targetValue, slideDir);
 }
 
-// The direction from the displayed day to `targetValue` the shorter way round
-// the day ring (+1 forward/right, -1 back), or null when either is not in it.
-function shorterWayRound(targetValue) {
-  const ring = dayRing();
-  const from = ring.indexOf(pageState.appliedDay);
+// What a day change to `targetValue` does, given what is true now (`appliedDay`, whether a slide is
+// `animating`, the select's value, whether the page changes day `instant`ly, the day `ring`):
+//   already  the day is showing and nothing is in flight — nothing to do
+//   resync   likewise, but the select drifted off it — put it back
+//   commit   change the day in place, no slide
+//   queue    a slide is running: remember this as its newest destination
+//   slide    slide there in `dir`
+// `retireHint` is every case but the first two: a deliberate day change retires the swipe hint.
+function dayChangePlan(now, targetValue, dir) {
+  if (targetValue === now.appliedDay && !now.animating) {
+    return { kind: now.selectValue !== targetValue ? 'resync' : 'already', retireHint: false };
+  }
+  if (now.instant) return { kind: 'commit', retireHint: true };
+  // A slide is already running: don't drop this step. The in-flight commit (`commitDay`)
+  // continues the slide on to the newest destination. Rapid presses collapse to "go to the
+  // newest day" in one follow-on slide.
+  if (now.animating) return { kind: 'queue', retireHint: true };
+  const slideDir = dir ?? shorterWayRound(now.ring, now.appliedDay, targetValue);
+  if (slideDir == null) return { kind: 'commit', retireHint: true };
+  return { kind: 'slide', dir: slideDir, retireHint: true };
+}
+
+// The day is already on screen: put the select on it, render, and drop any queued destination.
+function resyncSelect(sel, targetValue) {
+  sel.value = targetValue;
+  onDateChange();
+  queueDay(null);
+}
+
+function queueDay(targetValue) { pageState.queuedDay = targetValue; }
+
+// The direction from the displayed day (`fromDay`) to `targetValue` the shorter way round
+// the day `ring` (+1 forward/right, -1 back), or null when either is not in it.
+function shorterWayRound(ring, fromDay, targetValue) {
+  const from = ring.indexOf(fromDay);
   const to   = ring.indexOf(targetValue);
   if (from < 0 || to < 0) return null;
   const ringLength = ring.length;

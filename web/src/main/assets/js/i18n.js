@@ -140,12 +140,16 @@ window.applyLanguage = applyLanguage;
 // `/api/me/state`'s `language` field), so it's restored on any device they
 // next sign into — anonymous visitors keep this as a device-local pick only.
 function onLanguageChange(code) {
-  if (!code) return;
-  applyLanguage(code);
-  storeLanguage(code);
+  const pick = pickedLanguage(code);
+  if (!pick) return;
+  applyLanguage(pick);
+  storeLanguage(pick);
   if (typeof window.scheduleServerSync === 'function') window.scheduleServerSync();
 }
 window.onLanguageChange = onLanguageChange;
+
+// The picker's choice, or null when it chose nothing (a blank value).
+function pickedLanguage(code) { return code || null; }
 
 // (`language-store.js`, loaded before this file, is the one place the pick is stored.)
 //

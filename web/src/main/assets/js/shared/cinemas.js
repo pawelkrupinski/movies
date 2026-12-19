@@ -22,10 +22,29 @@ function setDisabledCinemas(l) { storeJson('disabledCinemas', l); }
 // indeterminate right after a city switch. Membership tests against a single
 // card's cinema (e.g. applyFilters) don't need this — a stale name simply
 // never matches — so only the aggregate count/state callers scope here.
-function disabledCinemasInCity() { return getDisabledCinemas().filter(c => ALL_CINEMAS.includes(c)); }
+function disabledCinemasInCity(disabled) { return disabled.filter(c => ALL_CINEMAS.includes(c)); }
 // Entries naming a cinema in some OTHER city — preserved verbatim when this
 // city's select-all toggles the whole set, so a round-trip keeps them.
-function disabledCinemasElsewhere() { return getDisabledCinemas().filter(c => !ALL_CINEMAS.includes(c)); }
+function disabledCinemasElsewhere(disabled) { return disabled.filter(c => !ALL_CINEMAS.includes(c)); }
+
+// The disabled list after one cinema is switched on or off (switching on drops it, switching off
+// adds it once), after an area is, and after this city's whole set is. Pure: the callers read the
+// list once and `commitDisabledCinemas` writes the result.
+function withCinemaSwitched(disabled, cinema, on) {
+  if (on) return disabled.filter(c => c !== cinema);
+  return disabled.includes(cinema) ? disabled : disabled.concat(cinema);
+}
+function withAreaSwitched(disabled, area, on) {
+  const rest = disabled.filter(c => !area.cinemas.includes(c));
+  return on ? rest : rest.concat(area.cinemas);
+}
+function withCityCinemasSwitched(disabled, on) {
+  const others = disabledCinemasElsewhere(disabled);
+  return on ? others : others.concat(ALL_CINEMAS);
+}
+
+// The city's areas (`window.CINEMA_AREAS`), none in a flat city.
+function cinemaAreas() { return window.CINEMA_AREAS || []; }
 
 // ── Seasonal venues ───────────────────────────────────────────────────────
 
@@ -64,27 +83,15 @@ function appendSeasonWindow(parent, season) {
 // The per-cinema checkbox row (`data-cinema` carries the display-name so
 // `refreshCinemaCheckboxes` can re-derive its checked state in place). Shared
 // by the flat list and the per-area groups below.
-function buildCinemaRow(cinema) {
+function buildCinemaRow(cinema, disabled) {
   const label = document.createElement('label');
   label.className = 'panel-label';
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
   checkbox.autocomplete = 'off';
   checkbox.dataset.cinema = cinema;
-  checkbox.checked = !getDisabledCinemas().includes(cinema);
-  checkbox.onchange = () => {
-    const disabled = getDisabledCinemas();
-    if (checkbox.checked) {
-      setDisabledCinemas(disabled.filter(c => c !== cinema));
-    } else {
-      if (!disabled.includes(cinema)) disabled.push(cinema);
-      setDisabledCinemas(disabled);
-    }
-    syncAreaCheckboxes();
-    syncAllCheckbox();
-    updateFormatButton();   // cinema count is part of the Filtry label now
-    applyFilters();
-  };
+  checkbox.checked = !disabled.includes(cinema);
+  checkbox.onchange = () => commitDisabledCinemas(withCinemaSwitched(getDisabledCinemas(), cinema, checkbox.checked));
   label.appendChild(checkbox);
   const name = ' ' + (CINEMA_PILLS[cinema] || cinema);
   if (isOffSeason(cinema)) {
@@ -109,7 +116,7 @@ function buildCinemaRow(cinema) {
 // a `submenu-list` body of the area's cinema rows, collapsed by default. Reuses
 // the country/genre submenu classes so the fold looks native. The area checkbox
 // (de)selects the whole area; clicking anywhere else on the header folds it.
-function buildAreaGroup(area) {
+function buildAreaGroup(area, disabled) {
   const group = document.createElement('div');
   group.className = 'cinema-area-group';
   group.dataset.areaSlug = area.slug;
@@ -122,7 +129,7 @@ function buildAreaGroup(area) {
   areaCb.autocomplete = 'off';
   areaCb.className = 'cinema-area-toggle';
   areaCb.onclick = e => e.stopPropagation();          // toggle the area, don't fold
-  areaCb.onchange = () => toggleArea(area, areaCb.checked);
+  areaCb.onchange = () => commitDisabledCinemas(withAreaSwitched(getDisabledCinemas(), area, areaCb.checked));
 
   const name = document.createElement('span');
   name.textContent = area.name;
@@ -148,7 +155,7 @@ function buildAreaGroup(area) {
   const body = document.createElement('div');
   body.className = 'submenu-list cinema-area-cinemas';
   body.style.display = 'none';                          // collapsed by default
-  seasonOrdered(area.cinemas).forEach(c => body.appendChild(buildCinemaRow(c)));
+  seasonOrdered(area.cinemas).forEach(c => body.appendChild(buildCinemaRow(c, disabled)));
 
   makeFoldHeader(fold, body);
   // The rest of the row (its padding) still folds on a click, as it always did.
@@ -161,27 +168,28 @@ function buildAreaGroup(area) {
 
 // Split cities (`window.CINEMA_AREAS` non-empty — e.g. London) render one
 // collapsible group per area; flat cities render the plain cinema list.
-function buildCinemaPanel() {
+function buildCinemaPanel() { renderCinemaPanel(getDisabledCinemas()); }
+
+function renderCinemaPanel(disabled) {
   const list = document.getElementById('cinema-list');
   // Pages without the picker have no `#cinema-list` — bail instead of
   // throwing on the null `list`.
   if (!list) return;
   list.innerHTML = '';
-  const areas = window.CINEMA_AREAS || [];
+  const areas = cinemaAreas();
   if (areas.length) {
-    areas.forEach(area => list.appendChild(buildAreaGroup(area)));
+    areas.forEach(area => list.appendChild(buildAreaGroup(area, disabled)));
   } else {
-    seasonOrdered(ALL_CINEMAS).forEach(cinema => list.appendChild(buildCinemaRow(cinema)));
+    seasonOrdered(ALL_CINEMAS).forEach(cinema => list.appendChild(buildCinemaRow(cinema, disabled)));
   }
-  syncAreaCheckboxes();
-  syncAllCheckbox();
+  syncAreaCheckboxes(disabled);
+  syncAllCheckbox(disabled);
 }
 
 // Re-derive every rendered cinema checkbox's checked state from the current
 // `disabledCinemas`, in place — so an area/master toggle updates the rows
 // without rebuilding (which would collapse any expanded area folds).
-function refreshCinemaCheckboxes() {
-  const disabled = getDisabledCinemas();
+function refreshCinemaCheckboxes(disabled) {
   document.querySelectorAll('#cinema-list input[data-cinema]').forEach(cb => {
     cb.checked = !disabled.includes(cb.dataset.cinema);
   });
@@ -189,9 +197,8 @@ function refreshCinemaCheckboxes() {
 
 // Each area checkbox is checked when none of its cinemas are disabled,
 // indeterminate when only some are — the area-level mirror of syncAllCheckbox.
-function syncAreaCheckboxes() {
-  const disabled = getDisabledCinemas();
-  const areas = window.CINEMA_AREAS || [];
+function syncAreaCheckboxes(disabled) {
+  const areas = cinemaAreas();
   document.querySelectorAll('.cinema-area-group').forEach(group => {
     const area = areas.find(a => a.slug === group.dataset.areaSlug);
     const cb = group.querySelector('.cinema-area-toggle');
@@ -202,24 +209,23 @@ function syncAreaCheckboxes() {
   });
 }
 
-// (De)select every cinema in one area, leaving other areas / other cities
-// untouched. Updates the rows in place so the fold state survives.
-function toggleArea(area, checked) {
-  const rest = getDisabledCinemas().filter(c => !area.cinemas.includes(c));
-  setDisabledCinemas(checked ? rest : rest.concat(area.cinemas));
-  refreshCinemaCheckboxes();
-  syncAreaCheckboxes();
-  syncAllCheckbox();
-  updateFormatButton();
+// Every change to the disabled list ends here: write it, bring each rendered checkbox in line with
+// it in place (so expanded area folds stay open), refresh the Filtry label and re-filter.
+function commitDisabledCinemas(disabled) {
+  setDisabledCinemas(disabled);
+  refreshCinemaCheckboxes(disabled);
+  syncAreaCheckboxes(disabled);
+  syncAllCheckbox(disabled);
+  updateFormatButton();   // cinema count is part of the Filtry label now
   applyFilters();
 }
 
-function syncAllCheckbox() {
+function syncAllCheckbox(disabled) {
   const allCb = document.getElementById('cinema-all');
   if (!allCb) return;  // pages without the picker have no Wszystkie-kina checkbox.
-  const disabled = disabledCinemasInCity();
-  allCb.checked = disabled.length === 0;
-  allCb.indeterminate = disabled.length > 0 && disabled.length < ALL_CINEMAS.length;
+  const inCity = disabledCinemasInCity(disabled);
+  allCb.checked = inCity.length === 0;
+  allCb.indeterminate = inCity.length > 0 && inCity.length < ALL_CINEMAS.length;
 }
 
 // Cinema picker now lives inside the Filtry dropdown; no standalone
@@ -227,26 +233,22 @@ function syncAllCheckbox() {
 // element (just re-parented into `#format-panel`), so no changes needed
 // there. The cinema-count summary surfaces in `updateFormatButton` instead.
 
+// Only THIS city's cinemas flip; deselections made in other cities stay untouched (the list is
+// global — see `disabledCinemasInCity`). "Select all" drops just this city's entries; "deselect
+// all" adds every cinema of this city on top of whatever other cities already disabled.
 function toggleAllCinemas(checked) {
-  // Only flip THIS city's cinemas; leave deselections made in other cities
-  // untouched (the list is global — see `disabledCinemasInCity`). "Select
-  // all" drops just this city's entries; "deselect all" adds every cinema of
-  // this city on top of whatever other cities already disabled. Update the
-  // rows in place (not a rebuild) so expanded area folds stay open.
-  const others = disabledCinemasElsewhere();
-  setDisabledCinemas(checked ? others : others.concat(ALL_CINEMAS));
-  refreshCinemaCheckboxes();
-  syncAreaCheckboxes();
-  syncAllCheckbox();
-  updateFormatButton();
-  applyFilters();
+  commitDisabledCinemas(withCityCinemasSwitched(getDisabledCinemas(), checked));
 }
 
 // A cinema of THIS city switched off narrows the listing: it lights the funnel,
 // and "Wyczyść" switches every one back on. Only where the picker is rendered.
 registerNarrowing(
-  () => !!document.getElementById('cinema-list') && disabledCinemasInCity().length > 0,
+  () => narrowsListing(!!document.getElementById('cinema-list'), getDisabledCinemas()),
   () => { if (document.getElementById('cinema-list')) toggleAllCinemas(true); });
+
+function narrowsListing(pickerRendered, disabled) {
+  return pickerRendered && disabledCinemasInCity(disabled).length > 0;
+}
 
 // ── First-visit area picker (split cities) ─────────────────────────────────
 //
@@ -266,14 +268,16 @@ registerNarrowing(
 // this app already uses for exactly this job one screen over.
 function areaPickerKey() { return 'areasChosen:' + CURRENT_CITY; }
 
+// Ask only in a split city (a flat one has no areas) that has not been asked yet.
+function shouldAskAreas(areas, alreadyChosen) { return areas.length > 0 && !alreadyChosen; }
+
 function maybeShowAreaPicker() {
-  if (!(window.CINEMA_AREAS || []).length) return;          // flat city
-  if (readStoredFlag(areaPickerKey())) return;
-  showAreaPicker();
+  const alreadyChosen = readStoredFlag(areaPickerKey());
+  if (shouldAskAreas(cinemaAreas(), alreadyChosen)) showAreaPicker();
 }
 
 function showAreaPicker() {
-  const areas = window.CINEMA_AREAS || [];
+  const areas = cinemaAreas();
   if (!areas.length || document.getElementById('area-picker-overlay')) return;
 
   // A `.modal-dialog` (`_sharedStyles`): focus held in it, the page behind
@@ -365,7 +369,7 @@ function areaPickerConfirm(overlay, boxes) {
   btn.onclick = () => {
     const disable = [];
     boxes.forEach(({ cb, area }) => { if (!cb.checked) disable.push(...area.cinemas); });
-    setDisabledCinemas(disabledCinemasElsewhere().concat(disable));
+    setDisabledCinemas(disabledCinemasElsewhere(getDisabledCinemas()).concat(disable));
     storeFlag(areaPickerKey(), '1');
     overlay.remove();
     buildCinemaPanel();
@@ -377,25 +381,45 @@ function areaPickerConfirm(overlay, boxes) {
 
 // ── Empty state ───────────────────────────────────────────────────────────
 
+// What the empty state shows for `visibleCount` cards under the `disabled` cinemas: nothing, the
+// plain "no films", or — when every cinema the filter leaves is out of season — those cinemas, said
+// with when their season runs rather than that there is nothing on.
+function emptyStateView(visibleCount, disabled) {
+  if (visibleCount !== 0) return { kind: 'hidden' };
+  const left = ALL_CINEMAS.filter(c => !disabled.includes(c));
+  if (left.length && left.every(isOffSeason)) {
+    return { kind: 'outOfSeason', names: left.map(c => CINEMA_PILLS[c] || c).join(', '), season: cinemaSeason(left[0]) };
+  }
+  return { kind: 'empty' };
+}
+
 function updateEmptyState(visibleCount) {
   const noFilms = document.getElementById('no-films');
-  // Every cinema the filter leaves is out of season: say so, and when its season runs,
-  // not that there is nothing on.
   const disabled = getDisabledCinemas();
-  const left = ALL_CINEMAS.filter(c => !disabled.includes(c));
-  if (visibleCount === 0 && left.length && left.every(isOffSeason)) {
-    noFilms.removeAttribute('data-i18n');
-    noFilms.textContent = '';
-    noFilms.appendChild(i18nSpan('season.outOfSeason', left.map(c => CINEMA_PILLS[c] || c).join(', ')));
-    noFilms.appendChild(document.createTextNode(' ('));
-    appendSeasonWindow(noFilms, cinemaSeason(left[0]));
-    noFilms.appendChild(document.createTextNode(')'));
-    noFilms.style.display = '';
-  } else if (visibleCount === 0) {
-    noFilms.setAttribute('data-i18n', 'empty.repertoire');
-    noFilms.textContent = window.t('empty.repertoire');
-    noFilms.style.display = '';
-  } else {
-    noFilms.style.display = 'none';
+  const view = emptyStateView(visibleCount, disabled);
+  switch (view.kind) {
+    case 'outOfSeason': showOutOfSeason(noFilms, view); break;
+    case 'empty': showNoFilms(noFilms); break;
+    default: hideNoFilms(noFilms);
   }
+}
+
+function showOutOfSeason(noFilms, view) {
+  noFilms.removeAttribute('data-i18n');
+  noFilms.textContent = '';
+  noFilms.appendChild(i18nSpan('season.outOfSeason', view.names));
+  noFilms.appendChild(document.createTextNode(' ('));
+  appendSeasonWindow(noFilms, view.season);
+  noFilms.appendChild(document.createTextNode(')'));
+  noFilms.style.display = '';
+}
+
+function showNoFilms(noFilms) {
+  noFilms.setAttribute('data-i18n', 'empty.repertoire');
+  noFilms.textContent = window.t('empty.repertoire');
+  noFilms.style.display = '';
+}
+
+function hideNoFilms(noFilms) {
+  noFilms.style.display = 'none';
 }
