@@ -35,6 +35,7 @@ import dataclasses
 from typing import Callable, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 import optional_booleans
+import mobile_overloads
 from model import INJECTED, DispatchHead, Function, Module, Name
 
 NOT_CODE = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*[\s\S]*?\*/')
@@ -233,19 +234,6 @@ def effects_in(language: str, code: str) -> Dict[str, int]:
     return out
 
 
-def parameters_of(code: str, end: int) -> Tuple[str, ...]:
-    """The parameters of the function whose match ends at `end` (its `(` the last character), as written; none when it has no list."""
-    if code[end - 1] != "(":
-        return ()
-    inner, depth, start, out = code[end:closing(code, end - 1, "(", ")") - 1], 0, 0, []
-    for i, c in enumerate(inner + ","):
-        depth += (c in "([{<") - (c in ")]}>" and inner[i - 1:i] != "-")
-        if c == "," and depth <= 0:
-            out.append(" ".join(inner[start:i].split()))
-            start = i + 1
-    return tuple(p for p in out if p)
-
-
 def declared_functions(language: str, code: str, types: Sequence[TypeDecl]) -> List[FunctionDecl]:
     """Each function with a body; one inside another is `outer.inner`."""
     found: List[FunctionDecl] = []
@@ -258,7 +246,7 @@ def declared_functions(language: str, code: str, types: Sequence[TypeDecl]) -> L
         outer = max(holders, key=lambda f: f.body[0]).name if holders else owner_of(m.start(), types)
         public = not PRIVATE.search(code[code.rfind("\n", 0, m.start()) + 1:m.start()])
         found.append(FunctionDecl(f"{outer}.{name}" if outer else name, body, (m.start(), body[1]), line_of(code, m.start()), public,
-                                  parameters_of(code, m.end())))
+                                  mobile_overloads.parameters_of(code, m.end())))
     return found
 
 
@@ -301,40 +289,10 @@ def dispatch_heads(language: str, body: str, candidates: Callable[[str], Candida
     return tuple(heads)
 
 
-def label_of(language: str, parameter: str) -> str:
-    """A parameter's name: Swift's external label (`_ id: Int` -> `_`), Kotlin's name (`vararg val ids: Int` -> `ids`)."""
-    head = parameter.split(":")[0].split("=")[0].split()
-    return (head[0] if language == "swift" else head[-1]) if head else ""
-
-
-def keyed(language: str, declared: Sequence[FunctionDecl]) -> List[str]:
-    """Each function's key: its qualified name when it is the only one of that name (`Type.method`, the baselines' form),
-    else the name with its parameters' labels (`Type.method(a,b)`), else with their types too (`(a:Int,b)`), else `#n` by order.
-    Overloads are judged apart, never as one function."""
-    names = [f.name for f in declared]
-    out: List[str] = []
-    for f in declared:
-        if names.count(f.name) == 1 or not f.parameters:
-            out.append(f.name)
-            continue
-        labels = ",".join(label_of(language, p) for p in f.parameters)
-        out.append(f"{f.name}({labels})")
-    for level in (lambda f: ",".join(p.replace(" ", "") for p in f.parameters), lambda f: None):
-        counts = {k: out.count(k) for k in out}
-        for i, f in enumerate(declared):
-            if counts[out[i]] > 1 and level(f) is not None:
-                out[i] = f"{f.name}({level(f)})"
-    seen: Dict[str, int] = {}
-    for i, key in enumerate(out):
-        seen[key] = seen.get(key, 0) + 1
-        out[i] = key if seen[key] == 1 and out.count(key) == 1 else f"{key}#{seen[key]}"
-    return out
-
-
 def functions_of(language: str, source: Source, defines: Dict[str, str], path: str, reach: Reach) -> Tuple[Function, ...]:
     """Each function's own effects (and those it reaches through a value's declared type), decisions, same-file calls and the
     other files whose types it calls (a nested function's body left to itself)."""
-    keys = keyed(language, source.declared)
+    keys = mobile_overloads.keyed(language, [f.name for f in source.declared], [f.parameters for f in source.declared])
     by_short: Dict[str, List[str]] = {}
     for f, key in zip(source.declared, keys):
         by_short.setdefault(f.name.rsplit(".", 1)[-1], []).append(key)
@@ -348,9 +306,7 @@ def functions_of(language: str, source: Source, defines: Dict[str, str], path: s
             """The effect candidates of a stretch of the body: its own effects, each call through a value reaching one (ONE
             effect, however many kinds its type reaches), same-file calls and calls into another file."""
             effects = tuple(f"effect:{kind}" for kind, n in effects_in(language, text).items() for _ in range(n))
-            through = tuple(f"reach:{scope[m.group(1)]}" for m in RECEIVER_CALL[language].finditer(text)
-                            if reached_kinds(language, scope.get(m.group(1), ""), reach, m.group(2))) + tuple(
-                f"reach:{m.group(1)}" for m in TYPE_CALL.finditer(text) if reach.get(f"{m.group(1)}.{m.group(2)}"))
+            through = through_calls(language, text, scope, reach)
             return effects + through + tuple(f"local:{c}" for c in CALL.findall(text) if c in by_short) + tuple(
                 defines[t] for t in named_types(text, False) if defines.get(t, path) != path)
         out.append(Function(key, f.line, effects_of(language, body, scope, reach), calls,
@@ -394,6 +350,14 @@ def source_of(language: str, text: str) -> Source:
     return Source(code, types, declared, [blanked(code, nested, f.body) for f in declared], scopes)
 
 
+def through_calls(language: str, text: str, scope: Dict[str, str], reach: Reach) -> Candidates:
+    """The effect candidates of the calls in `text` that reach one: each call through a value whose type reaches kinds for the
+    member called (ONE effect, however many kinds), and each static `Type.member(` call whose member reaches some."""
+    return tuple(f"reach:{scope[m.group(1)]}" for m in RECEIVER_CALL[language].finditer(text)
+                 if reached_kinds(language, scope.get(m.group(1), ""), reach, m.group(2))) + tuple(
+        f"reach:{m.group(1)}" for m in TYPE_CALL.finditer(text) if reach.get(f"{m.group(1)}.{m.group(2)}"))
+
+
 def reached_kinds(language: str, type_name: str, reach: Reach, member: str = "") -> FrozenSet[str]:
     """What a call of `member` through a value of `type_name` reaches: that member's own kinds when the type's functions
     declare it (`Type.member` of `reach`: a pure accessor of a value type reaches none), else the measured type's kinds, or a
@@ -428,16 +392,15 @@ def effect_reach(language: str, sources: Sequence[Source]) -> Reach:
 
 
 def reach_pass(language: str, sources: Sequence[Source], measured: FrozenSet[str], reach: Reach) -> Reach:
-    """One pass of `effect_reach`: each named type's kinds, given the previous pass's `reach`, and its measured supertypes'."""
+    """One pass of `effect_reach`: each named type's kinds, and each of its members' (`Type.member`), given the previous pass's
+    `reach`, under its own name and its measured supertypes' too."""
     found: Dict[str, FrozenSet[str]] = {}
     for source in sources:
         for t in (t for t in source.types if t.name):
+            held = (t.name, *(n for n in t.supertypes if n in measured))
             kinds = type_kinds(language, source, t, reach)
-            for name in (t.name, *(n for n in t.supertypes if n in measured)) if kinds else ():
-                found[name] = found.get(name, frozenset()) | kinds
-            for name in (t.name, *(n for n in t.supertypes if n in measured)):
-                for member, member_kinds in member_kinds_of(language, source, t, reach):
-                    found[f"{name}.{member}"] = found.get(f"{name}.{member}", frozenset()) | member_kinds
+            for key, value in [(n, kinds) for n in held if kinds] + [(f"{n}.{m}", k) for n in held for m, k in member_kinds_of(language, source, t, reach)]:
+                found[key] = found.get(key, frozenset()) | value
     return found
 
 

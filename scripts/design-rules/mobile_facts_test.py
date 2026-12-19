@@ -14,6 +14,7 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import collaborators  # noqa: E402
 import design_lint  # noqa: E402
 import mobile_facts  # noqa: E402
+import mobile_overloads  # noqa: E402
 import naming  # noqa: E402
 import rules_table  # noqa: E402
 from model import Module  # noqa: E402
@@ -214,6 +215,15 @@ class MixedTest(unittest.TestCase):
                     f"  func go(a: Bool, b: Bool) {{\n    if a && b {{ _ = {call} }}\n  }}\n}}\n")
         self.assertNotIn(("mixed", "app/App.swift:App.go"), lint(swift(Launch=launch, App=app("launch.isOn(\"X\")"))))
         self.assertEqual(3, lint(swift(Launch=launch, App=app("Launch.read()")))[("mixed", "app/App.swift:App.go")])
+
+
+class OverloadKeysTest(unittest.TestCase):
+    def test_a_name_declared_once_keeps_its_key_and_overloads_take_labels_then_types_then_an_order(self) -> None:
+        keyed = mobile_overloads.keyed
+        self.assertEqual(["T.a", "T.b"], keyed("swift", ["T.a", "T.b"], [("x: Int",), ()]))
+        self.assertEqual(["T.f(_)", "T.f(id,now)"], keyed("swift", ["T.f", "T.f"], [("_ id: Int",), ("id: Int", "now: Date")]))
+        self.assertEqual(["T.f(Int)", "T.f(String)"], keyed("swift", ["T.f", "T.f"], [("_ id: Int",), ("_ id: String",)]))
+        self.assertEqual(["T.f(Int)#1", "T.f(Int)#2"], keyed("kotlin", ["T.f", "T.f"], [("id: Int",), ("id: Int",)]))
 
 
 class FanoutAndNamesTest(unittest.TestCase):
