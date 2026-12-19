@@ -130,52 +130,56 @@
 
     // `page`: the one object the page's state lives in, made by `init` — `timer` (the poll's interval, while it runs),
     // `lastSnap` (the last payload from the server) and `serverSkewMs` ((clientNow - serverNow) at the last fetch, to
-    // tick ages locally).
-    function render(page) {
-      var lastSnap = page.lastSnap;
-      if (!lastSnap) return;
-      var now = wallClockNow() - page.serverSkewMs; // server clock, ticking
-      var counts = lastSnap.counts || {};
+    // tick ages locally). `clientNow` is the browser's clock, read once by whoever asks for the render.
+    function render(page, clientNow) {
+      var snap = page.lastSnap;
+      if (!snap) return;
+      var now = clientNow - page.serverSkewMs; // server clock, ticking
+      document.getElementById("counts").innerHTML = countsHtml(snap);
+      document.getElementById("rows").innerHTML = rowsHtml(snap, now);
+      document.getElementById("status").textContent = statusText(snap, clientNow);
+      document.getElementById("sub").classList.remove("stale");
+      renderLastResults(snap, now);
+    }
 
-      var cEl = document.getElementById("counts");
-      cEl.innerHTML = STATE_ORDER.map(function (st) {
+    function countsHtml(snap) {
+      var counts = snap.counts || {};
+      return STATE_ORDER.map(function (st) {
         var n = counts[st] || 0;
         return '<div class="pill ' + st + '"><div class="n">' + n +
           '</div><div class="l">' + st.replace("_", " ") + '</div></div>';
       }).join("");
+    }
 
-      var rows = lastSnap.active || [];
-      var body = document.getElementById("rows");
-      if (rows.length === 0) {
-        body.innerHTML = '<tr><td colspan="8" class="empty">No active tasks — queue drained.</td></tr>';
-      } else {
-        body.innerHTML = rows.map(function (t) {
-          var age = now - t.submittedAt;
-          var lease = t.leaseExpiresAt != null ? (t.leaseExpiresAt - now) : null;
-          var leaseTxt = lease == null ? '<span class="muted">—</span>'
-            : (lease < 0 ? '<span class="age-bad">expired</span>' : fmtAge(lease));
-          var tries = t.attempts > 1 ? '<span class="retry">' + t.attempts + '</span>' : t.attempts;
-          return '<tr>' +
-            '<td><span class="badge ' + esc(t.state) + '">' + esc(t.state.replace("_", " ")) + '</span></td>' +
-            '<td class="ttype">' + esc(t.taskType) + '</td>' +
-            '<td class="key">' + esc(t.dedupKey) + '</td>' +
-            '<td class="num ' + ageClass(age) + '">' + fmtAge(age) + '</td>' +
-            '<td class="num">' + tries + '</td>' +
-            '<td class="muted">' + (t.workerId ? esc(t.workerId) : '—') + '</td>' +
-            '<td class="num">' + leaseTxt + '</td>' +
-            '<td class="err">' + (t.lastError ? esc(t.lastError) : '') + '</td>' +
-          '</tr>';
-        }).join("");
-      }
+    function rowsHtml(snap, now) {
+      var rows = snap.active || [];
+      if (rows.length === 0) return '<tr><td colspan="8" class="empty">No active tasks — queue drained.</td></tr>';
+      return rows.map(function (t) { return rowHtml(t, now); }).join("");
+    }
 
-      var shown = lastSnap.shown || 0, limit = lastSnap.limit || 0;
+    function rowHtml(t, now) {
+      var age = now - t.submittedAt;
+      var lease = t.leaseExpiresAt != null ? (t.leaseExpiresAt - now) : null;
+      var leaseTxt = lease == null ? '<span class="muted">—</span>'
+        : (lease < 0 ? '<span class="age-bad">expired</span>' : fmtAge(lease));
+      var tries = t.attempts > 1 ? '<span class="retry">' + t.attempts + '</span>' : t.attempts;
+      return '<tr>' +
+        '<td><span class="badge ' + esc(t.state) + '">' + esc(t.state.replace("_", " ")) + '</span></td>' +
+        '<td class="ttype">' + esc(t.taskType) + '</td>' +
+        '<td class="key">' + esc(t.dedupKey) + '</td>' +
+        '<td class="num ' + ageClass(age) + '">' + fmtAge(age) + '</td>' +
+        '<td class="num">' + tries + '</td>' +
+        '<td class="muted">' + (t.workerId ? esc(t.workerId) : '—') + '</td>' +
+        '<td class="num">' + leaseTxt + '</td>' +
+        '<td class="err">' + (t.lastError ? esc(t.lastError) : '') + '</td>' +
+      '</tr>';
+    }
+
+    function statusText(snap, clientNow) {
+      var shown = snap.shown || 0, limit = snap.limit || 0;
       var more = shown >= limit ? (" (showing first " + limit + ")") : "";
-      document.getElementById("status").textContent =
-        "live · " + (rows.length) + " active shown" + more + " · refreshed " +
-        new Date(wallClockNow()).toLocaleTimeString();
-      document.getElementById("sub").classList.remove("stale");
-
-      renderLastResults(lastSnap, now);
+      return "live · " + (snap.active || []).length + " active shown" + more + " · refreshed " +
+        new Date(clientNow).toLocaleTimeString();
     }
 
     // Each Run button's last outcome, from the shared `bulk_task_results` store —
@@ -200,13 +204,19 @@
       });
     }
 
+    function okJson(r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }
+
     function poll(page) {
       sendRequest("@routes.TasksController.data()", { headers: { "Accept": "application/json" } })
-        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+        .then(okJson)
         .then(function (snap) {
+          var clientNow = wallClockNow();
           page.lastSnap = snap;
-          page.serverSkewMs = wallClockNow() - snap.now;
-          render(page);
+          page.serverSkewMs = clientNow - snap.now;
+          render(page, clientNow);
         })
         .catch(function (e) {
           document.getElementById("status").textContent = "disconnected (" + e.message + ") — retrying…";
@@ -226,7 +236,7 @@
         if (document.hidden) stop(page); else start(page);
       });
       // Tick ages locally between polls so the page feels live without extra requests.
-      setInterval(function () { if (!document.hidden) render(page); }, 1000);
+      setInterval(function () { if (!document.hidden) render(page, wallClockNow()); }, 1000);
 
       // Run buttons: POST a corpus-wide refresh, report enqueued / already-running,
       // then poll once so the new task shows up in the table immediately.

@@ -44,11 +44,11 @@
     // The one state object `init` makes, every function below takes as `page`. state: code → { name, beat, cursor, clusters };
     // order: the countries in the server's order; open: "code|key" → true while its row is open; skew: client now − server
     // now; picked: type → true while picked (URL #only=); country: "" each in its own section, "all" one list by time, or
-    // a code alone (URL #country=); query: the title searched (URL #q=); shown*: what the last render drew.
+    // a code alone (URL #country=); query: the title searched (URL #q=); painted: the HTML the last render drew, by element id.
     function newPage(hash) {
       var picked = {};
       (hash.match(/only=([a-z,]*)/) || [, ""])[1].split(",").forEach(function (t) { if (TYPES.indexOf(t) >= 0) picked[t] = true; });
-      return { state: {}, order: [], open: {}, skew: 0, picked: picked, shown: null, shownFilters: null, shownCountryFilters: null,
+      return { state: {}, order: [], open: {}, skew: 0, picked: picked, painted: {},
         country: (hash.match(/country=([a-z]+)/) || [, ""])[1], query: decodeURIComponent((hash.match(/q=([^&]*)/) || [, ""])[1]) };
     }
     // the title searched, matched as the city page's search matches it: a row is listed when one of its titles (a
@@ -76,10 +76,11 @@
 
     function esc(s) { return escapeHtml(s == null ? "" : s); }
     function dur(ms) { return ageText(ms, false); }
-    function serverNow(page) { return wallClockNow() - page.skew; }
 
-    function apply(page, data) {
-      page.skew = wallClockNow() - data.now;
+    // `clientNow` is the browser's clock, read once per poll or redraw by whoever asks, and the server's now follows
+    // from it (`page.skew`): every age below counts from that one instant.
+    function apply(page, data, clientNow) {
+      page.skew = clientNow - data.now;
       page.order = data.countries.map(function (c) { return c.code; });
       data.countries.forEach(function (c) {
         var held = page.state[c.code] || (page.state[c.code] = { clusters: {} });
@@ -115,19 +116,19 @@
       if (cl.resolution === "joined") more = cl.listingCount > 1 ? " +" + (cl.listingCount - 1) + " joined" : "";
       return esc(l.rawTitle) + " <span class=\"meta venue\">@@ " + esc(l.venue) + more + "</span>";
     }
-    function outcomeText(page, q) {
+    function outcomeText(now, q) {
       if (q.outcome === "failed") {
-        var retry = q.nextRetryAt != null ? (q.nextRetryAt > serverNow(page) ? ", next in " + dur(q.nextRetryAt - serverNow(page)) : ", due") : "";
+        var retry = q.nextRetryAt != null ? (q.nextRetryAt > now ? ", next in " + dur(q.nextRetryAt - now) : ", due") : "";
         return "failed " + q.attempts + "×" + retry + (q.host ? " (" + esc(q.host) + ")" : "");
       }
       return q.outcome;
     }
-    function questionsTable(page, cl) {
+    function questionsTable(now, cl) {
       if (!cl.questions.length) return "<div class=\"line label\">no agreement question" +
         (cl.modelGaps ? "; the model waits on " + cl.modelGaps + " gap(s)" : "") + (cl.onTmdb ? "; the fill waits on TMDB" : "") + "</div>";
       var rows = cl.questions.map(function (q) {
         return "<tr class=\"question\"><td>" + esc(q.kind) + "</td><td>" + esc(q.asker) + "</td><td class=\"q-text\">" + (answerUrl(q.text) ? out(answerUrl(q.text), q.text) : esc(q.text)) +
-          "</td><td class=\"o-" + esc(q.outcome) + "\">" + outcomeText(page, q) + "</td></tr>";
+          "</td><td class=\"o-" + esc(q.outcome) + "\">" + outcomeText(now, q) + "</td></tr>";
       }).join("");
       var hidden = cl.questionCount > cl.questions.length ? "<div class=\"line label\">… and " + (cl.questionCount - cl.questions.length) + " more</div>" : "";
       return "<table><tr><th>kind</th><th>asked of</th><th>question</th><th>outcome</th></tr>" + rows + "</table>" + hidden;
@@ -221,7 +222,7 @@
     }
     /** A link to `film` on TMDB beside a line naming it; none for no film. */
     function onTmdb(film) { return film != null ? "<span class=\"out\">" + out(tmdbUrl(film), "TMDB ↗") + "</span>" : ""; }
-    function body(page, cl) {
+    function body(now, cl) {
       var listings = cl.listings.map(atVenue).join("<br>") +
         (cl.listingCount > cl.listings.length ? "<br>… and " + (cl.listingCount - cl.listings.length) + " more" : "");
       var moved = isMove(cl);
@@ -231,7 +232,7 @@
         "<div class=\"line to\"><span class=\"label\">" + (moved ? "to" : "take") + "</span> <span class=\"film\">" + esc(takeText(cl.take)) + "</span>" + onTmdb(cl.take.film) + "</div>" +
         why(cl.take, moved ? "why now" : "why") + evidence(cl, moved) +
         "<div class=\"line\"><span class=\"label\">waits on</span> " + cl.modelGaps + " model gap(s), " + cl.questionCount +
-        " question(s), " + cl.attempted + " attempted" + (cl.onTmdb ? ", the fill's TMDB answers" : "") + "</div>" + questionsTable(page, cl) + "</div>";
+        " question(s), " + cl.attempted + " attempted" + (cl.onTmdb ? ", the fill's TMDB answers" : "") + "</div>" + questionsTable(now, cl) + "</div>";
     }
     /** Named values side by side, a column each ({ head, facts }), a row for every name any column states, in the order
      *  first stated; a value no other column shares is marked where `compared`. */
@@ -334,13 +335,13 @@
         (b.basis === "unknown" ? " · its decision not seen" : " · " + b.basis + (b.film != null ? " " + Math.round(b.confidence * 100) + "%" : ""));
     }
     /** The line under a row's summary: how far a waiting cluster is, or what a decided one did and how long it waited. */
-    function rowMeta(page, cl) {
+    function rowMeta(now, cl) {
       if (cl.resolvedAt == null) {
         return "<span class=\"progress\">" + cl.attempted + "/" + cl.questionCount + " attempted</span>" +
-          (cl.modelGaps ? " · " + cl.modelGaps + " gaps" : "") + (cl.onTmdb ? " · tmdb" : "") + " · waiting " + dur(serverNow(page) - cl.since);
+          (cl.modelGaps ? " · " + cl.modelGaps + " gaps" : "") + (cl.onTmdb ? " · tmdb" : "") + " · waiting " + dur(now - cl.since);
       }
       var answered = cl.questions.filter(function (q) { return q.outcome === "answered"; }).length;
-      return change(cl) + " " + dur(serverNow(page) - cl.resolvedAt) + " ago" +
+      return change(cl) + " " + dur(now - cl.resolvedAt) + " ago" +
         (cl.resolvedAt > cl.since ? " · waited " + dur(cl.resolvedAt - cl.since) : "") +
         (cl.questionCount ? " · " + answered + " answered, " + (cl.questionCount - answered) + " left out" : "");
     }
@@ -350,25 +351,19 @@
         (isMove(cl) ? "<span class=\"move-from\">" + esc(cl.before ? filmText(cl.before) : beforeText(cl)) + "</span> → " : "") +
         "<span class=\"film\">" + esc(takeText(cl.take)) + "</span>";
     }
-    function row(page, code, cl, tagged) {
+    function row(page, now, code, cl, tagged) {
       var id = code + "|" + cl.key;
       // a listing joining a match already on the site: most of the activity, listed quietly
       var quiet = cl.resolution === "joined" ? " quiet" : "";
       return "<details class=\"cluster" + quiet + "\" data-id=\"" + esc(id) + "\"" + (page.open[id] ? " open" : "") + "><summary>" +
         (tagged ? "<span class=\"cc\">" + esc(code) + "</span>" : "") + "<span class=\"title\">" + headline(cl) + "</span>" +
         "<span class=\"meta\">" + summaryMeta(cl) + "</span></summary>" +
-        "<div class=\"body line meta\">" + rowMeta(page, cl) + "</div>" + body(page, cl) + "</details>";
+        "<div class=\"body line meta\">" + rowMeta(now, cl) + "</div>" + body(now, cl) + "</details>";
     }
 
-    function render(page) {
-      var counted = {};
-      // a type's count: of the countries listed
-      page.order.filter(function (code) { return !page.country || page.country === "all" || code === page.country; }).forEach(function (code) {
-        Object.keys(page.state[code].clusters).forEach(function (k) {
-          var cl = page.state[code].clusters[k];
-          if (titled(page, cl)) counted[typeOf(cl)] = (counted[typeOf(cl)] || 0) + 1;   // a type's count: of the rows the search keeps
-        });
-      });
+    // The page's three drawn parts, as the HTML they hold now: the type filters, the country filters and the rows.
+    function pageView(page, now) {
+      var counted = typeCounts(page);
       var filters = "<button class=\"filter" + (Object.keys(page.picked).length ? "" : " on") + "\" data-type=\"\" title=\"" + MEANS[""] + "\">all</button>" +
         TYPES.map(function (t) {
           return "<button class=\"filter" + (page.picked[t] ? " on" : "") + "\" data-type=\"" + t + "\" title=\"" + esc(MEANS[t]) + "\"><span class=\"r-" + t + "\">" + t +
@@ -378,15 +373,35 @@
         .map(function (c) {
           return "<button class=\"filter" + (page.country === c[0] ? " on" : "") + "\" data-country=\"" + esc(c[0]) + "\">" + esc(c[1]) + "</button>";
         }).join("");
-      var html = page.country === "all" ? interspersed(page) :
-        page.order.filter(function (code) { return !page.country || code === page.country; }).map(function (code) { return section(page, code); }).join("");
-      if (filters !== page.shownFilters) document.getElementById("filters").innerHTML = page.shownFilters = filters;
-      if (countryFilters !== page.shownCountryFilters) document.getElementById("country-filters").innerHTML = page.shownCountryFilters = countryFilters;
-      // unchanged since the last poll: the rows stay as they are, a click on one in flight included
-      if (html === page.shown) return;
-      page.shown = html;
-      document.getElementById("countries").innerHTML = html;
+      var html = page.country === "all" ? interspersed(page, now) :
+        page.order.filter(function (code) { return !page.country || code === page.country; }).map(function (code) { return section(page, now, code); }).join("");
+      return { filters: filters, countryFilters: countryFilters, html: html };
     }
+    /** How many rows each type has among the countries listed, the search's keeps alone. */
+    function typeCounts(page) {
+      var counted = {};
+      page.order.filter(function (code) { return !page.country || page.country === "all" || code === page.country; }).forEach(function (code) {
+        Object.keys(page.state[code].clusters).forEach(function (k) {
+          var cl = page.state[code].clusters[k];
+          if (titled(page, cl)) counted[typeOf(cl)] = (counted[typeOf(cl)] || 0) + 1;
+        });
+      });
+      return counted;
+    }
+    /** Draws `html` into the element, unless it is what the last render drew there (`page.painted`): the rows stay as they are
+     *  when nothing changed since the last poll, a click on one in flight included. */
+    function paint(page, id, html) {
+      if (html === page.painted[id]) return;
+      page.painted[id] = html;
+      document.getElementById(id).innerHTML = html;
+    }
+    function render(page, clientNow) {
+      var view = pageView(page, clientNow - page.skew);
+      paint(page, "filters", view.filters);
+      paint(page, "country-filters", view.countryFilters);
+      paint(page, "countries", view.html);
+    }
+    function redraw(page) { render(page, wallClockNow()); }
     /** A country's clusters: those waiting, oldest wait first, and those decided or changed, newest first. */
     function split(page, code) {
       var c = page.state[code];
@@ -400,17 +415,17 @@
     function byNewest(a, b) { return b.cl.resolvedAt - a.cl.resolvedAt; }
     /** The staging and the decided rows ({ code, cl } each), of the picked types alone, a row tagged with its country
      *  where `tagged`. */
-    function lists(page, staging, resolved, tagged) {
+    function lists(page, now, staging, resolved, tagged) {
       var listedStaging = staging.filter(function (r) { return wanted(page, r.cl); }), listedResolved = resolved.filter(function (r) { return wanted(page, r.cl); });
-      var rows = function (rs) { return rs.map(function (r) { return row(page, r.code, r.cl, tagged); }).join(""); };
+      var rows = function (rs) { return rs.map(function (r) { return row(page, now, r.code, r.cl, tagged); }).join(""); };
       return "<h3>Staging</h3>" + (listedStaging.length ? rows(listedStaging) :
           "<div class=\"empty\">" + emptyText(page, staging.length, "nothing waits") + "</div>") +
         "<h3>Decided and changed, last 7 days</h3>" + (listedResolved.length ? rows(listedResolved.slice(0, SHOWN)) +
           (listedResolved.length > SHOWN ? "<div class=\"empty\">… and " + (listedResolved.length - SHOWN) + " older</div>" : "") :
           "<div class=\"empty\">" + emptyText(page, resolved.length, "none lately") + "</div>");
     }
-    function sectionHead(page, c, beat) {
-      var age = beat ? serverNow(page) - beat.at : null;
+    function sectionHead(now, c, beat) {
+      var age = beat ? now - beat.at : null;
       return "<h2>" + esc(c.name) + " <span class=\"age" + (age != null && age > STALE_MS ? " stale" : "") + "\">" +
         (beat ? "published " + dur(age) + " ago" : "no snapshot yet") + "</span></h2>";
     }
@@ -425,28 +440,33 @@
       var kind = function (k) { return "<span class=\"kind\">" + esc(k) + " " + beat.openByKind[k] + "</span>"; };
       return beat ? Object.keys(beat.openByKind).sort().map(kind).join("") : "";
     }
-    function section(page, code) {
+    function section(page, now, code) {
       var c = page.state[code], parts = split(page, code), beat = c.beat;
-      return "<section class=\"country\" data-country=\"" + esc(code) + "\">" + sectionHead(page, c, beat) + sectionCounts(beat, parts) +
+      return "<section class=\"country\" data-country=\"" + esc(code) + "\">" + sectionHead(now, c, beat) + sectionCounts(beat, parts) +
         "<div class=\"kinds\">" + sectionKinds(beat) + "</div>" +
-        lists(page, parts.staging.sort(byWait), parts.resolved.sort(byNewest), false) + "</section>";
+        lists(page, now, parts.staging.sort(byWait), parts.resolved.sort(byNewest), false) + "</section>";
     }
     /** Every country's rows in one list: the waits oldest first, the decisions and changes newest first, each tagged. */
-    function interspersed(page) {
+    function interspersed(page, now) {
       var staging = [], resolved = [];
       page.order.forEach(function (code) { var parts = split(page, code); staging = staging.concat(parts.staging); resolved = resolved.concat(parts.resolved); });
-      return "<section class=\"country\" data-country=\"all\"><h2>Every country</h2>" + lists(page, staging.sort(byWait), resolved.sort(byNewest), true) + "</section>";
+      return "<section class=\"country\" data-country=\"all\"><h2>Every country</h2>" + lists(page, now, staging.sort(byWait), resolved.sort(byNewest), true) + "</section>";
     }
 
+    function dataUrl(since) { return "@routes.IdentityStagingController.data(None)" + (since ? "?since=" + encodeURIComponent(since) : ""); }
+    function okJson(r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }
     function poll(page) {
-      var q = since(page);
-      sendRequest("@routes.IdentityStagingController.data(None)" + (q ? "?since=" + encodeURIComponent(q) : ""), { credentials: "same-origin" })
-        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      sendRequest(dataUrl(since(page)), { credentials: "same-origin" })
+        .then(okJson)
         .then(function (data) {
-          apply(page, data);
-          render(page);
+          var clientNow = wallClockNow();
+          apply(page, data, clientNow);
+          render(page, clientNow);
           document.getElementById("sub").className = "sub";
-          document.getElementById("status").textContent = "live · updated " + new Date(wallClockNow()).toLocaleTimeString();
+          document.getElementById("status").textContent = "live · updated " + new Date(clientNow).toLocaleTimeString();
         })
         .catch(function (e) {
           document.getElementById("sub").className = "sub stale";
@@ -459,13 +479,13 @@
       var page = newPage(location.hash);
       var search = document.getElementById("search");
       search.value = page.query;
-      search.addEventListener("input", function () { page.query = search.value; keepInUrl(page); render(page); });
+      search.addEventListener("input", function () { page.query = search.value; keepInUrl(page); redraw(page); });
       document.getElementById("country-filters").addEventListener("click", function (e) {
         var button = e.target.closest && e.target.closest("button.filter");
         if (!button) return;
         page.country = button.dataset.country;
         keepInUrl(page);
-        render(page);
+        redraw(page);
       });
       // A type's filter picks it, or lets it go; "all" lets every type go — the rows listed at once, not on the next poll.
       document.getElementById("filters").addEventListener("click", function (e) {
@@ -474,7 +494,7 @@
         var t = button.dataset.type;
         if (!t) page.picked = {}; else if (page.picked[t]) delete page.picked[t]; else page.picked[t] = true;
         keepInUrl(page);
-        render(page);
+        redraw(page);
       });
       // A click's toggle event fires after the click, a poll's render may land between the two and redraw the row closed:
       // the row's new state is noted on the click itself, before any render can read it.

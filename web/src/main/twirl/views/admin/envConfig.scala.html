@@ -67,13 +67,15 @@
     function withHuman(value, human) { return human ? value + " (" + human + ")" : value; }
 
     async function load() {
-      try {
-        const r = await sendRequest("@routes.EnvConfigController.data()", { headers: { "Accept": "application/json" } });
-        if (!r.ok) { setStatus("load failed (" + r.status + ")", "err"); return; }
-        const j = await r.json();
-        render(j.rows);
-        setStatus(j.rows.length + " knobs", "");
-      } catch (e) { setStatus("load failed", "err"); }
+      try { await refresh(); } catch (e) { setStatus("load failed", "err"); }
+    }
+
+    async function refresh() {
+      const r = await sendRequest("@routes.EnvConfigController.data()", { headers: { "Accept": "application/json" } });
+      if (!r.ok) { setStatus("load failed (" + r.status + ")", "err"); return; }
+      const j = await r.json();
+      render(j.rows);
+      setStatus(j.rows.length + " knobs", "");
     }
 
     function render(rows) {
@@ -133,12 +135,23 @@
       oc.appendChild(setb);
     }
 
+    // What a key in the editor asks: Enter saves, Escape gives up, any other is typing.
+    function editorKeyAction(key) {
+      if (key === "Enter") return "save";
+      if (key === "Escape") return "cancel";
+      return null;
+    }
+
     function showEditor(oc, row, seed) {
       oc.innerHTML = "";
       const input = document.createElement("input");
       input.className = "val"; input.value = seed == null ? "" : seed;
-      input.onkeydown = (e) => { if (e.key === "Enter") doSet(row.key, input.value);
-                                 if (e.key === "Escape") load(); };
+      input.onkeydown = (e) => {
+        switch (editorKeyAction(e.key)) {
+          case "save": doSet(row.key, input.value); break;
+          case "cancel": load(); break;
+        }
+      };
       const save = document.createElement("button");
       save.className = "save"; save.textContent = "Save"; save.style.marginLeft = "6px";
       save.onclick = () => doSet(row.key, input.value);
@@ -155,16 +168,27 @@
         body: JSON.stringify(body) });
     }
 
+    // What the status line says of the server's answer: `success` when it took the change, else its own error, or `failure`.
+    async function outcomeOf(r, success, failure) {
+      if (r.ok) return { ok: true, message: success };
+      const j = await r.json().catch(() => ({}));
+      return { ok: false, message: j.error || failure };
+    }
+
+    function report(outcome) { setStatus(outcome.message, outcome.ok ? "ok" : "err"); }
+
     async function doSet(key, value) {
       const r = await post("/admin/config/set", { key: key, value: value });
-      if (r.ok) { setStatus("set " + key + " = " + value, "ok"); load(); }
-      else { const j = await r.json().catch(() => ({})); setStatus(j.error || "set failed", "err"); load(); }
+      const outcome = await outcomeOf(r, "set " + key + " = " + value, "set failed");
+      report(outcome);
+      load();
     }
 
     async function doReset(key) {
       const r = await post("/admin/config/reset", { key: key });
-      if (r.ok) { setStatus("reset " + key, "ok"); load(); }
-      else { const j = await r.json().catch(() => ({})); setStatus(j.error || "reset failed", "err"); }
+      const outcome = await outcomeOf(r, "reset " + key, "reset failed");
+      report(outcome);
+      if (outcome.ok) load();
     }
 
     document.getElementById("refresh").onclick = load;

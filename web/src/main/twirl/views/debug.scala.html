@@ -158,15 +158,19 @@
   // re-parks a fresh empty shell, so a CHANGED row refetches up-to-date details —
   // a frame that changed nothing never gets here (applyUpsert's digest guard).
   function loadDetails(d) {
-    if (d.dataset.loaded || !d.dataset.detailsUrl) return;
+    if (!needsDetails(d)) return;
     d.dataset.loaded = '1';
-    const cell = d.querySelector('td');
-    if (cell) cell.textContent = 'loading…';
+    const cell = cellOf(d);
+    cell.textContent = 'loading…';
     sendRequest(d.dataset.detailsUrl)
-      .then(r => r.ok ? r.text() : Promise.reject(r.status))
-      .then(html => { if (cell) cell.innerHTML = html; })
-      .catch(() => { if (cell) cell.textContent = '(failed to load details)'; delete d.dataset.loaded; });
+      .then(textOrReject)
+      .then(html => { cell.innerHTML = html; })
+      .catch(() => { cell.textContent = '(failed to load details)'; delete d.dataset.loaded; });
   }
+  function needsDetails(d) { return !d.dataset.loaded && !!d.dataset.detailsUrl; }
+  // The shell's cell, or a stand-in that takes the writes and drops them.
+  function cellOf(d) { return d.querySelector('td') || { textContent: '', innerHTML: '' }; }
+  function textOrReject(r) { return r.ok ? r.text() : Promise.reject(r.status); }
   function showDetails(page, dataRow) {
     const d = page.detailsById.get(dataRow.dataset.rowId);
     if (!d) return;
@@ -265,10 +269,7 @@
   }
 
   function applyUpsert(page, id, html) {
-    const tmp = document.createElement('tbody');
-    tmp.innerHTML = html.trim();
-    const fresh = Array.from(tmp.children); // [data row, details row]
-    if (!fresh.length) return;
+    const fresh = freshRows(html); // [data row, details row]
     const existing = rowsFor(id);
     // No-op guard. A change-stream frame fires on ANY write to the film's
     // document, and the common one re-asserts an unchanged scrape slot: it bumps
@@ -278,19 +279,33 @@
     // `data-digest` covers the whole record (per-slot showtimes included, which
     // the light data row does NOT show), so an equal digest means nothing the row
     // OR its details would render has changed: drop the frame entirely.
-    const prior = page.detailsById.get(id);
-    if (existing.length && prior && fresh[1] && prior.dataset.digest === fresh[1].dataset.digest) return;
-    const tbody = page.table.tBodies[0];
-    const wasExpanded = existing.length > 0 && existing[0].classList.contains('expanded');
-    if (existing.length) {
-      existing[0].replaceWith(fresh[0]);
-      if (existing[1]) existing[1].remove(); // drop the old (attached) details row
-    } else {
-      tbody.appendChild(fresh[0]); // new film — append the data row (sortable on demand)
-    }
+    if (isNoOpFrame(fresh, existing, page.detailsById.get(id))) return;
+    const wasExpanded = isExpanded(existing);
+    placeRow(page, existing, fresh[0]);
     parkDetails(page, fresh[1]);   // register + detach the fresh details, like a server-rendered row
     page.wireRow(fresh[0]);
     if (wasExpanded) { fresh[0].classList.add('expanded'); showDetails(page, fresh[0]); } // re-splice if it was open
+  }
+
+  function freshRows(html) {
+    const tmp = document.createElement('tbody');
+    tmp.innerHTML = html.trim();
+    return Array.from(tmp.children);
+  }
+
+  // Nothing to apply: the frame carries no row, or an already-shown row's details digest equals the parked one's.
+  function isNoOpFrame(fresh, existing, prior) {
+    if (!fresh.length) return true;
+    return existing.length > 0 && !!prior && !!fresh[1] && prior.dataset.digest === fresh[1].dataset.digest;
+  }
+
+  function isExpanded(existing) { return existing.length > 0 && existing[0].classList.contains('expanded'); }
+
+  // The fresh data row takes the old one's place and drops its (attached) details row; a new film's goes last.
+  function placeRow(page, existing, row) {
+    if (!existing.length) { page.table.tBodies[0].appendChild(row); return; } // new film — append the data row (sortable on demand)
+    existing[0].replaceWith(row);
+    if (existing[1]) existing[1].remove();
   }
 
   // Buffer one SSE frame (coalescing by id, last write wins) and arm the flush.
