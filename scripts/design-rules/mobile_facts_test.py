@@ -192,6 +192,30 @@ class MixedTest(unittest.TestCase):
         self.assertEqual({("mixed", "app/Two.swift:A.go"): 3}, {k: v for k, v in lint(found).items() if k[0] == "mixed"})
 
 
+    def test_a_swift_argument_label_for_and_a_compiler_directive_if_are_no_decisions_and_a_for_loop_and_an_if_are(self) -> None:
+        def tidy(body: str) -> str:
+            return ("final class Tidy {\n  func run(a: Bool, session: Net) async {\n    _ = Date()\n"
+                    f"{body}\n  }}\n}}\n")
+        labels = "    _ = try? await session.data(for: req)\n    try? await Task.sleep(for: d)\n    forget(for: base)\n"
+        directive = "    #if DEBUG\n    print(1)\n    #endif\n"
+        for twin in (labels, directive):
+            self.assertEqual({}, {k: v for k, v in lint(swift(Tidy=tidy(twin))).items() if k[0] == "mixed"}, twin)
+        for counted, body in ((3, "    for x in xs { print(x) }\n    if a { print(1) }\n"),
+                              (3, "    guard a else { return }\n    if let y = z { print(y) }\n")):
+            self.assertEqual({("mixed", "app/Tidy.swift:Tidy.run"): counted},
+                             {k: v for k, v in lint(swift(Tidy=tidy(body))).items() if k[0] == "mixed"}, body)
+
+    def test_a_call_through_a_value_reaches_only_the_effects_of_the_member_called_and_a_static_reader_is_an_effect_where_called(self) -> None:
+        launch = ("struct Launch {\n  let variables: [String: String]\n"
+                  "  func isOn(_ n: String) -> Bool { variables[n] == \"1\" }\n"
+                  "  static func read() -> Launch {\n    let e = ProcessInfo.processInfo.environment\n    return Launch(variables: e)\n  }\n}\n")
+        def app(call: str) -> str:
+            return ("final class App {\n  private let launch: Launch\n  init(launch: Launch) { self.launch = launch }\n"
+                    f"  func go(a: Bool, b: Bool) {{\n    if a && b {{ _ = {call} }}\n  }}\n}}\n")
+        self.assertNotIn(("mixed", "app/App.swift:App.go"), lint(swift(Launch=launch, App=app("launch.isOn(\"X\")"))))
+        self.assertEqual(3, lint(swift(Launch=launch, App=app("Launch.read()")))[("mixed", "app/App.swift:App.go")])
+
+
 class FanoutAndNamesTest(unittest.TestCase):
     def test_fan_out_counts_collaborator_files_and_not_data_ones(self) -> None:
         found = swift(A="final class A { func f() { print(1) } }\n", B="final class B { func f() { print(2) } }\n",

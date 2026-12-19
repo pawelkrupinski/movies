@@ -77,7 +77,8 @@ ABSTRACT = {"swift": re.compile(r"\bprotocol\s+[A-Z]"), "kotlin": re.compile(r"\
 FUNCTION = {"swift": re.compile(r"\bfunc\s+([A-Za-z_]\w*)\s*(?:<[^>{]*>)?\s*\(|\b(init|deinit)\b\s*[?!]?\s*[({]|"
                                 r"\bvar\s+(\w+)\s*:\s*[^={}\n]+\{"),
             "kotlin": re.compile(r"\bfun\s+(?:<[^>]*>\s*)?(?:[\w.<>?, ]+\.)?([A-Za-z_]\w*)\s*\(|\b(init)\s*\{")}
-DECISIONS = {"swift": re.compile(r"\bif\b|\bguard\b|\bfor\b|\bwhile\b|^\s*case\b|\bcatch\b|&&|\|\||\?\?|\s\?\s", re.M),
+# Swift: not `#if` (a compiler directive) nor an argument label `for:` (`session.data(for: req)`); a `for ... in` loop is one
+DECISIONS = {"swift": re.compile(r"(?<!#)\bif\b|\bguard\b|\bfor\b(?!\s*:)|\bwhile\b|^\s*case\b|\bcatch\b|&&|\|\||\?\?|\s\?\s", re.M),
              "kotlin": re.compile(r"\bif\b|\bfor\b|\bwhile\b|\bcatch\b|&&|\|\||\?:|^[^{\n]*?(?<!else)\s->", re.M)}
 STATE = {"swift": re.compile(r"\bstatic\s+(?:private\s+|fileprivate\s+)?var\s+(\w+)"),
          "kotlin": re.compile(r"\bvar\s+(\w+)")}
@@ -94,7 +95,9 @@ CALL = re.compile(r"(?:(?<=\bself\.)|(?<=\bthis\.)|(?<![.\w]))([a-z_]\w*)\s*\(")
 DECLARATION = re.compile(r"(?<![.\w])([a-z_]\w*)\s*:\s*(?:(?:@\w+|any|some|inout)\s+)*([A-Z]\w*)")
 # a call of a value's own member: `prefs.hide(`, `self.client?.fetch(`, Kotlin's `store.edit {` (not `vm.films.collect(`: a
 # property's value is of a type the declaration does not name; nor Swift's `if feedback.shown {`, a block, not a closure)
-RECEIVER = r"(?:(?<=\bself\.)|(?<=\bthis\.)|(?<![.\w]))(?!(?:self|this)\b)([a-z_]\w*)[?!]?\.\w+\s*"
+RECEIVER = r"(?:(?<=\bself\.)|(?<=\bthis\.)|(?<![.\w]))(?!(?:self|this)\b)([a-z_]\w*)[?!]?\.(\w+)\s*"
+# a call of a type's own static or companion member: `LaunchEnvironment.read(`
+TYPE_CALL = re.compile(r"(?<![.\w])([A-Z]\w*)\.(\w+)\s*\(")
 RECEIVER_CALL = {"swift": re.compile(RECEIVER + r"\("), "kotlin": re.compile(RECEIVER + r"[({]")}
 TYPE_NAME = re.compile(r"\b([A-Z]\w*)\b")
 Span = Tuple[int, int]
@@ -346,7 +349,8 @@ def functions_of(language: str, source: Source, defines: Dict[str, str], path: s
             effect, however many kinds its type reaches), same-file calls and calls into another file."""
             effects = tuple(f"effect:{kind}" for kind, n in effects_in(language, text).items() for _ in range(n))
             through = tuple(f"reach:{scope[m.group(1)]}" for m in RECEIVER_CALL[language].finditer(text)
-                            if reached_kinds(language, scope.get(m.group(1), ""), reach))
+                            if reached_kinds(language, scope.get(m.group(1), ""), reach, m.group(2))) + tuple(
+                f"reach:{m.group(1)}" for m in TYPE_CALL.finditer(text) if reach.get(f"{m.group(1)}.{m.group(2)}"))
             return effects + through + tuple(f"local:{c}" for c in CALL.findall(text) if c in by_short) + tuple(
                 defines[t] for t in named_types(text, False) if defines.get(t, path) != path)
         out.append(Function(key, f.line, effects_of(language, body, scope, reach), calls,
@@ -390,16 +394,22 @@ def source_of(language: str, text: str) -> Source:
     return Source(code, types, declared, [blanked(code, nested, f.body) for f in declared], scopes)
 
 
-def reached_kinds(language: str, type_name: str, reach: Reach) -> FrozenSet[str]:
-    """What a call through a value of `type_name` reaches: a measured type's kinds, or a platform type's own (`URLSession`)."""
+def reached_kinds(language: str, type_name: str, reach: Reach, member: str = "") -> FrozenSet[str]:
+    """What a call of `member` through a value of `type_name` reaches: that member's own kinds when the type's functions
+    declare it (`Type.member` of `reach`: a pure accessor of a value type reaches none), else the measured type's kinds, or a
+    platform type's own (`URLSession`)."""
+    if f"{type_name}.{member}" in reach:
+        return reach[f"{type_name}.{member}"]
     return reach.get(type_name) or frozenset(kind for kind in effects_in(language, type_name) if kind in INJECTED)
 
 
 def effects_of(language: str, text: str, scope: Dict[str, str], reach: Reach) -> Dict[str, int]:
     """`text`'s effects: its own, and one of each kind a call through a value whose declared type reaches it adds."""
     out = dict(effects_in(language, text))
-    for m in RECEIVER_CALL[language].finditer(text):
-        for kind in reached_kinds(language, scope.get(m.group(1), ""), reach):
+    reached = [reached_kinds(language, scope.get(m.group(1), ""), reach, m.group(2)) for m in RECEIVER_CALL[language].finditer(text)]
+    reached += [reach.get(f"{m.group(1)}.{m.group(2)}", frozenset()) for m in TYPE_CALL.finditer(text)]
+    for kinds in reached:
+        for kind in kinds:
             out[kind] = out.get(kind, 0) + 1
     return out
 
@@ -425,7 +435,17 @@ def reach_pass(language: str, sources: Sequence[Source], measured: FrozenSet[str
             kinds = type_kinds(language, source, t, reach)
             for name in (t.name, *(n for n in t.supertypes if n in measured)) if kinds else ():
                 found[name] = found.get(name, frozenset()) | kinds
+            for name in (t.name, *(n for n in t.supertypes if n in measured)):
+                for member, member_kinds in member_kinds_of(language, source, t, reach):
+                    found[f"{name}.{member}"] = found.get(f"{name}.{member}", frozenset()) | member_kinds
     return found
+
+
+def member_kinds_of(language: str, source: Source, t: TypeDecl, reach: Reach) -> List[Tuple[str, FrozenSet[str]]]:
+    """Each function `t` itself declares (its short name) with the injected kinds its body performs or reaches: a call of the
+    member through a value of `t` reaches those, not the whole type's (a pure accessor beside a static reader reaches none)."""
+    return [(f.name.rsplit(".", 1)[-1], frozenset(k for k in effects_of(language, body, scope, reach) if k in INJECTED))
+            for f, body, scope in zip(source.declared, source.bodies, source.scopes) if owner_of(f.whole[0], source.types) == t.name]
 
 
 def type_kinds(language: str, source: Source, t: TypeDecl, reach: Reach) -> FrozenSet[str]:
