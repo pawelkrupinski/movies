@@ -23,3 +23,7 @@ fanout	android/app/src/main/java/pl/kinowo/ui/KinowoViewModel.kt	2026-12-18	Andr
 distance	scripts/ci	2026-12-18	CI script directory: about 190 concrete single-purpose tools; lowering D would mean Protocols no caller needs	0.32
 effect	scripts/ci/gh_bounded.py	2026-12-18	stdlib-only CI helper: run on bare runners, its one use is the CalledProcessError it raises	1
 effect	scripts/ci/mirror_pinned_images.py	2026-12-18	stdlib-only CI helper: run on bare runners, it hashes raw manifest bytes, which the stdlib CI machine helper cannot return	1
+effect	ios/Kinowo/Models/Country.swift	2026-12-19	Country value: Country.init reads the UI-test-server launch flag; injecting it would add a parameter to every Country construction across app and tests for a debug-only flag	1
+effect	ios/Kinowo/Views/LocalizedCaptions.swift	2026-12-19	caption lookup: Bundle.main sits behind about 25 caption calls; a bundle parameter in every view for a value fixed at run time adds noise, not testability	1
+effect	ios/Kinowo/Views/ShowingsView.swift	2026-12-19	SwiftUI view: a @State initial value reads the launch environment; @State cannot take an injected value there and onAppear would change the first frame UI tests pin	1
+fanout	ios/Kinowo/KinowoApp.swift	2026-12-19	composition root: the iOS app's one composition root builds every service and store it wires; same role as Android's KinowoGraph exception	12

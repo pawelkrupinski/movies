@@ -53,9 +53,6 @@ effect	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:files	1
 effect	infra/nix/files/scheduled_dispatch_parts/dispatch_workflows.py:files	3
 effect	infra/nix/files/synthetic_probe_targets.py	3
 effect	infra/nix/files/synthetic_probe_targets.py:files	9
-effect	ios/Kinowo/Models/Country.swift	1
-effect	ios/Kinowo/Views/LocalizedCaptions.swift	1
-effect	ios/Kinowo/Views/ShowingsView.swift	1
 effect	ios/scripts/store_screenshots.py:files	1
 effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/cgroup_sampler.py	1
@@ -641,4 +638,3 @@ mixed	web/src/main/twirl/views/debug.scala.html.script1.js:applyUpsert	9
 mixed	web/src/main/twirl/views/debug.scala.html.script1.js:loadDetails	7
 mixed	web/src/main/twirl/views/debugReadModel.scala.html.script1.js:showDetails	5
 mixed	web/src/main/twirl/views/tasks.scala.html.script1.js:render	15
-fanout	ios/Kinowo/KinowoApp.swift	12
