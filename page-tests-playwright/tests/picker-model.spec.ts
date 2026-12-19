@@ -24,6 +24,16 @@ test.describe('picker model', { tag: '@agnostic' }, () => {
     expect(model.isRedundantPick('pl', 'uk', true)).toBe(false);
   });
 
+  test('a query can still reach the group terms below the open level', () => {
+    const uk = { region: 'nation', subregion: 'county' };
+    expect(model.searchLevels(uk, { region: null, subregion: null })).toEqual(['nation', 'county']);
+    expect(model.searchLevels(uk, { region: 'England', subregion: null })).toEqual(['county']);
+    expect(model.searchLevels(uk, { region: 'England', subregion: 'Kent' })).toEqual([]);
+    expect(model.searchLevels({ region: 'state' }, { region: null, subregion: null })).toEqual(['state']);
+    expect(model.searchLevels({ region: 'state' }, { region: 'Texas', subregion: null })).toEqual([]);
+    expect(model.searchLevels(undefined, { region: null, subregion: null })).toEqual([]);
+  });
+
   test('back pops the subregion first, then the region, and is null at the top', () => {
     expect(model.levelAbove({ region: 'England', subregion: 'Kent' })).toEqual({ region: 'England', subregion: null });
     expect(model.levelAbove({ region: 'England', subregion: null })).toEqual({ region: null, subregion: null });

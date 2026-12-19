@@ -26,7 +26,7 @@
     // Every other country's pane, by a URL naming its content version — so a
     // repeat visit takes them from the browser's cache without asking.
     // The picker's pure decisions (`js/pickerModel.js`, loaded above).
-    const { fold, haystack, isRedundantPick, levelAbove, pickerHeader, cityDestination,
+    const { fold, haystack, searchLevels, isRedundantPick, levelAbove, pickerHeader, cityDestination,
             rowClickAction, pillClickAction, locateOutcome } = PickerModel;
     const PICKER_PANE_URLS = {@for(c <- models.Country.switchable if c.code != opening.code && !handsOff(c)) {"@c.code":"@picker.url(c.code)",}};
 
@@ -192,26 +192,12 @@
       return levels[0];
     }
 
-    // The group term(s) a query from THIS level can still reach, deepest
-    // first — never more than the two `pickerGroupLabels` ever carries, and
-    // fewer once a level is already drilled past (once a nation is picked,
-    // "nation" no longer belongs in the box — only its counties and cities
-    // are left to search for). Empty for a flat country (no entry in
-    // `pickerGroupLabels`) or once drilled all the way to city rows.
-    function pickerSearchLevels(page) {
-      const groups = pickerGroupLabels()[page.country];
-      if (!groups) return [];
-      if (page.region === null) return groups.subregion ? [groups.region, groups.subregion] : [groups.region];
-      if (page.subregion === null && groups.subregion) return [groups.subregion];
-      return [];
-    }
-
     // Fills the search box's placeholder — and its aria-label, minus the
     // trailing ellipsis a screen reader shouldn't hear — with the copy for
     // the CURRENT level, so a UK visitor at the root sees "nation, county or
     // city" while one already inside a nation sees just "county or city".
     function updatePickerSearchCopy(page) {
-      const levels = pickerSearchLevels(page);
+      const levels = searchLevels(pickerGroupLabels()[page.country], page);
       const text = levels.length === 2
         ? t('landing.searchLevels2', levels)
         : levels.length === 1

@@ -28,6 +28,19 @@
   // "Köln" is indexed as "koln koeln" and found by köln, koln and koeln alike.
   function haystack(s) { return fold(s) + ' ' + foldExpanded(s); }
 
+  // The group term(s) a query from THIS level can still reach, deepest
+  // first — never more than the two a country's `groups` ever carry, and
+  // fewer once a level is already drilled past (once a nation is picked,
+  // "nation" no longer belongs in the box — only its counties and cities
+  // are left to search for). Empty for a flat country (no `groups`) or
+  // once drilled all the way to city rows.
+  function searchLevels(groups, page) {
+    if (!groups) return [];
+    if (page.region === null) return groups.subregion ? [groups.region, groups.subregion] : [groups.region];
+    if (page.subregion === null && groups.subregion) return [groups.subregion];
+    return [];
+  }
+
   // Picking the country already shown is a no-op — unless its pane never
   // came, when it is the way to ask again.
   function isRedundantPick(shownCode, code, paneArrived) { return code === shownCode && paneArrived; }
@@ -97,7 +110,7 @@
   }
 
   const api = {
-    fold, foldExpanded, haystack, isRedundantPick, levelAbove, pickerHeader, cityDestination,
+    fold, foldExpanded, haystack, searchLevels, isRedundantPick, levelAbove, pickerHeader, cityDestination,
     isModifiedClick, rowClickAction, pillClickAction, locateOutcome,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
