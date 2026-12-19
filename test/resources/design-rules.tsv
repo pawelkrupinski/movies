@@ -198,6 +198,8 @@ adapter	kotlin	android/app/src/main/java/pl/kinowo/auth/SharedPrefsPendingVerifi
 adapter	kotlin	android/app/src/main/java/pl/kinowo/net/SharedHttpClient.kt	network
 adapter	swift	ios/Kinowo/Networking/ConditionalPayloadCache.swift	files
 adapter	swift	ios/Kinowo/Networking/PosterStore.swift	files network
+# the iOS catalog's disk adapter (2026-12-19): it persists the fetched catalog and loads the seed bundled in the app
+adapter	swift	ios/Kinowo/Models/CatalogCache.swift	files
 adapter	swift	ios/Kinowo/Storage/UserPreferences.swift	storage
 adapter	swift	ios/Kinowo/Auth/URLSessionAuthTransport.swift	network storage
 # the iOS app's clock and launch environment (2026-12-18): the one reader of the platform's wall clock and the one reader

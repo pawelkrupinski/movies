@@ -34,7 +34,7 @@ struct CatalogCache {
     /// distro), or nil when there is no bundle or no such resource. The store decodes them.
     func loadSeed(from bundle: Bundle?) -> Data? {
         guard let url = bundle?.url(forResource: "catalog-seed", withExtension: "json") else { return nil }
-        return (try? String(contentsOf: url, encoding: .utf8))?.data(using: .utf8)
+        return try? Data(contentsOf: url)
     }
 
     /// Drop the persisted fetch, so the next `CatalogStore.init()` falls back
