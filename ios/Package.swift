@@ -50,6 +50,7 @@ let authTargets: [Target] = [
             "Auth/AccountClient.swift",
             "Auth/AuthTransport.swift",
             "Storage/UserPreferences.swift",
+            "Storage/HiddenFilmsChange.swift",
             // The country registry + persisted selection: `kinowoBaseURL`
             // (UserProfile) and `UserPreferences` route the API base URL and
             // forced language through these. `Country` also compiles into
