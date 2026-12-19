@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "ci"), os.path.join(os.path.dirname(HERE), "lib")]
 import exemptions  # noqa: E402
 import nosync_measure as measure  # noqa: E402
+import table_files  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
 
@@ -59,13 +60,13 @@ def problems(files: tool_files.Files, uses: Measured, ranges: List[str], root: s
     """Why the rows refuse the tree (exemptions.refusals, the one exception check): a sleeping file with no row, one past
     or below its row, a stale row, a row that is not a sleep's, a row's date or why, and a row added or loosened in
     `ranges` without `Design:`."""
-    return exemptions.refusals(EXCEPTIONS, exemptions.text_of(files, root, TABLE), uses, ranges)
+    return exemptions.refusals(EXCEPTIONS, table_files.text_of(files, root, TABLE), uses, ranges)
 
 
 def concurrency_problems(files: tool_files.Files, ranges: List[str], root: str = ".") -> List[str]:
     """Why the concurrency exceptions' rows do not hold by themselves (their limits are the nosync ratchet's): a row's date or
     why, a row of another kind, a row added or loosened in `ranges` without `Design:`."""
-    return exemptions.refusals(CONCURRENCY, exemptions.text_of(files, root, CONCURRENCY_TABLE), {}, ranges, lambda _: False)
+    return exemptions.refusals(CONCURRENCY, table_files.text_of(files, root, CONCURRENCY_TABLE), {}, ranges, lambda _: False)
 
 
 def check(files: tool_files.Files, uses: Measured, ranges: List[str]) -> bool:

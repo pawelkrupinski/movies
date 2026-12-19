@@ -27,6 +27,7 @@ import collaborators  # noqa: E402
 import design_check  # noqa: E402
 import design_lint  # noqa: E402
 import exemptions  # noqa: E402
+import table_files  # noqa: E402
 import extractors  # noqa: E402
 from code_tools import js_quality_tools  # noqa: E402
 import tool_git  # noqa: E402
@@ -171,9 +172,9 @@ class OptionalBooleanTest(unittest.TestCase):
             self.assertNotEqual((), modules["worker/src/main/scala/P.scala"].names)
 
     def test_a_wire_format_file_is_an_exemption_row_not_a_baseline_row(self) -> None:
-        held = exemptions.keys(Files.here(), ROOT)
+        held = set(exemptions.parse(table_files.text_of(Files.here(), ROOT, exemptions.TABLE)))
         self.assertIn(("optional-boolean", "common/src/main/scala/services/scrapes/ScrapeArchiveCodecs.scala"), held)
-        self.assertEqual([], [p for p in exemptions.row_problems(exemptions.read(Files.here(), ROOT)) if "optional-boolean" in p])
+        self.assertEqual([], [p for p in exemptions.row_problems(exemptions.parse(table_files.text_of(Files.here(), ROOT, exemptions.TABLE))) if "optional-boolean" in p])
 
 
 class CollaboratorTest(unittest.TestCase):
@@ -649,9 +650,9 @@ class ExemptionsTest(unittest.TestCase):
             os.makedirs(os.path.join(root, "rules"))
             with open(os.path.join(root, "rules", "own-exemptions.tsv"), "w") as f:
                 f.write("effect\ttools/t.py\t2026-11-26\tprocess adapter: runs the one git binary for every reader\n")
-            self.assertEqual({("effect", "tools/t.py")}, exemptions.keys(Files.here(), root, "rules/own-exemptions.tsv"))
-            self.assertEqual({}, exemptions.read(Files.here(), root))
-            self.assertEqual([], exemptions.problems(Files.here(), root, [], {}, "rules/own-exemptions.tsv"))
+            self.assertEqual({("effect", "tools/t.py")}, set(exemptions.parse(table_files.text_of(Files.here(), root, "rules/own-exemptions.tsv"))))
+            self.assertEqual({}, exemptions.parse(table_files.text_of(Files.here(), root, exemptions.TABLE)))
+            self.assertEqual([], exemptions.row_problems(exemptions.parse(table_files.text_of(Files.here(), root, "rules/own-exemptions.tsv"))))
 
     def test_the_rules_of_another_repositorys_table_are_loaded_and_its_name_is_in_the_errors(self) -> None:
         with tempfile.TemporaryDirectory() as root:

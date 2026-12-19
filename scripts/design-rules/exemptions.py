@@ -17,17 +17,13 @@ stale), the reason lint, and whether a measured key with no row is refused (the 
 `refusals` is the one check every table's tool runs."""
 from __future__ import annotations
 
-import os
 import re
-import sys
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
-import baseline_ratchet  # noqa: E402
-import coupling_reasons  # noqa: E402
-import trailers  # noqa: E402
-from seams.tool_files import Files  # noqa: E402
+import baseline_ratchet
+import coupling_reasons
+import trailers
 
 TABLE = "test/resources/design-exemptions.tsv"
 Key = Tuple[str, str]
@@ -51,11 +47,6 @@ def measured_rows(text: str) -> Dict[Key, float]:
     return baseline_ratchet.parse_rows(text, float)
 
 
-def text_of(files: Files, root: str, table: str = TABLE) -> str:
-    """The table's text; none where there is no table."""
-    return files.read_text_or(os.path.join(root, table), "")
-
-
 def show(value: float) -> str:
     return str(int(value)) if value == int(value) else str(value)
 
@@ -70,14 +61,6 @@ def limit_problems(table_limits: Mapping[Key, Optional[float]], measured: Mappin
 
 
 limit_verdict = coupling_reasons.limit_verdict  # why one exempted key's measure is refused against its row's limit
-
-
-def read(files: Files, root: str, table: str = TABLE) -> Dict[Key, Tuple[str, str]]:
-    return parse(text_of(files, root, table))
-
-
-def keys(files: Files, root: str, table: str = TABLE) -> Set[Key]:
-    return set(read(files, root, table))
 
 
 def specific_reason(key: str, why: str) -> List[str]:
@@ -140,10 +123,6 @@ def trailer_problems(ranges: Sequence[str], trailer_kinds: Mapping[str, Tuple[st
                 continue
             out += [f"{u} (no `{trailer}:` trailer)" for u in trailers.unjustified_rises(rng, table, trailer, added_rows(kinds))]
     return out
-
-
-def problems(files: Files, root: str, ranges: List[str], trailer_kinds: Dict[str, Tuple[str, ...]], table: str = TABLE) -> List[str]:
-    return row_problems(read(files, root, table)) + trailer_problems(ranges, trailer_kinds, table)
 
 
 @dataclass(frozen=True)

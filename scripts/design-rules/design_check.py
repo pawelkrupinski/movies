@@ -53,6 +53,7 @@ import extractors  # noqa: E402
 import optional_booleans  # noqa: E402
 import rules_table  # noqa: E402
 import splits  # noqa: E402
+import table_files  # noqa: E402
 import thread_locals  # noqa: E402
 import tool_git  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
@@ -105,7 +106,7 @@ def measured_rows(git: tool_git.Git, files: Files, args: argparse.Namespace) -> 
 
 def current_rows(git: tool_git.Git, files: Files, measured: List[Row]) -> List[Row]:
     """The rows the baseline holds: the limits, then every measured row but the exempted ones."""
-    admitted = exemptions.keys(files, git.root)
+    admitted = set(exemptions.parse(table_files.text_of(files, git.root, exemptions.TABLE)))
     return limits(rules_table.load(git.root)) + [r for r in measured if (r[0], r[1]) not in admitted]
 
 
@@ -113,8 +114,8 @@ def exemption_problems(files: Files, args: argparse.Namespace, measured: List[Ro
     """The exemption table's refusals: its rows' lint, rows added or loosened without the kind's trailer, and every
     exempted key of the asked languages measured off its limit; and the introductions' rows' lint and trailers."""
     asked = languages(args)
-    introductions = exemptions.parse(exemptions.text_of(files, args.root, INTRODUCTIONS.path))
-    return (exemptions.refusals(EXEMPTIONS, exemptions.text_of(files, args.root), {(kind, key): value for kind, key, value in measured},
+    introductions = exemptions.parse(table_files.text_of(files, args.root, INTRODUCTIONS.path))
+    return (exemptions.refusals(EXEMPTIONS, table_files.text_of(files, args.root, exemptions.TABLE), {(kind, key): value for kind, key, value in measured},
                                 args.range, lambda key: extractors.language_of(key) in asked)
             + [f"{INTRODUCTIONS.path}: {p}" for p in exemptions.row_problems(introductions)]
             + [f"{INTRODUCTIONS.path}: {kind} {key}: not a {SCOPE} row" for kind, key in sorted(introductions) if kind != SCOPE]
@@ -161,7 +162,7 @@ def pushed_bases(ranges: List[str], fork: Optional[str]) -> List[str]:
 def introduced_scopes(git: tool_git.Git, files: Files, ranges: List[str]) -> Dict[str, float]:
     """The scopes this push introduces (THE INTRODUCTION): the table's rows absent at a base of the push."""
     repo = tool_git.SubprocessGitRepo(git)
-    now = scopes_in(exemptions.text_of(files, git.root, INTRODUCTIONS.path))
+    now = scopes_in(table_files.text_of(files, git.root, INTRODUCTIONS.path))
     bases = pushed_bases(ranges, repo.merge_base("HEAD", "origin/main"))
     return introduced(now, [scopes_in(repo.show(base, INTRODUCTIONS.path)) for base in bases])
 
