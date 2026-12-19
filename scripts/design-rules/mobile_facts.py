@@ -88,7 +88,8 @@ EXPRESSION_BODY = re.compile(r"(?<![=!<>])=(?![=>])")
 SWITCH = {"swift": re.compile(r"\bswitch\b[^{\n]*\{"), "kotlin": re.compile(r"\bwhen\s*\([^{\n]*\)\s*\{")}
 ARM = {"swift": re.compile(r"\s*(case\b|default\s*:)"), "kotlin": re.compile(r"[^{\n]*?\s->")}
 DEFAULT_ARM = re.compile(r"\s*(?:default\s*:|else\s*->)")
-CALL = re.compile(r"\b([a-z_]\w*)\s*\(")
+# a call of a function of the same file: bare, or on `self.` / `this.` (`client.hide(` is the client's, never the file's own `hide`)
+CALL = re.compile(r"(?:(?<=\bself\.)|(?<=\bthis\.)|(?<![.\w]))([a-z_]\w*)\s*\(")
 # a value's declared type: a property or parameter `prefs: UserPreferences`, `client: any Client`, `val http: OkHttpClient`
 DECLARATION = re.compile(r"(?<![.\w])([a-z_]\w*)\s*:\s*(?:(?:@\w+|any|some|inout)\s+)*([A-Z]\w*)")
 # a call of a value's own member: `prefs.hide(`, `self.client?.fetch(`, Kotlin's `store.edit {` (not `vm.films.collect(`: a

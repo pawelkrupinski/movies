@@ -143,6 +143,18 @@ class MixedTest(unittest.TestCase):
         self.assertEqual({("mixed", "app/Sync.kt:Sync.pull"): 3}, lint(found))
 
 
+    def test_a_member_call_named_like_an_own_function_is_one_effect_and_no_call_of_it(self) -> None:
+        # `client.hide(` is the client's `hide`, not the class's own: one effect an arm, so the `when` only dispatches.
+        def sync(call: str) -> str:
+            return ("class Sync(private val client: Client) {\n  fun hide(t: String) = send(Op.Hide(t))\n"
+                    "  suspend fun send(op: Op): String = when (op) {\n"
+                    f"    is Op.Hide -> {call}\n    is Op.Unhide -> client.unhide(op.t)\n    Op.Clear -> client.clear()\n  }}\n}}\n")
+        client = ("interface Client {\n  suspend fun hide(t: String): String\n}\n"
+                  "class HttpClient(private val http: OkHttpClient) : Client {\n"
+                  "  override suspend fun hide(t: String): String = http.newCall(request).execute().body.string()\n}\n")
+        self.assertNotIn(("mixed", "app/Sync.kt:Sync.send"), lint(kotlin(Client=client, Sync=sync("client.hide(op.t)"))))
+        self.assertIn(("mixed", "app/Sync.kt:Sync.send"), lint(kotlin(Client=client, Sync=sync("client.hide(op.t) + client.clear()"))))
+
 class FanoutAndNamesTest(unittest.TestCase):
     def test_fan_out_counts_collaborator_files_and_not_data_ones(self) -> None:
         found = swift(A="final class A { func f() { print(1) } }\n", B="final class B { func f() { print(2) } }\n",

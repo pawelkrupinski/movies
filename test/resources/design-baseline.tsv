@@ -106,7 +106,6 @@ mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncServ
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.reconcile	3
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.reconcileLanguage	7
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.refreshMigrated	5
-mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.send	4
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.sendPendingLanguage	9
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.sendPendingOps	5
 mixed	android/app/src/main/java/pl/kinowo/auth/StateSyncService.kt:StateSyncService.start	3
