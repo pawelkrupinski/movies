@@ -1,5 +1,7 @@
 package pl.kinowo.auth
 
+import pl.kinowo.net.HttpExchange
+import pl.kinowo.net.HttpOutcome
 import pl.kinowo.net.JSON_MEDIA_TYPE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,7 +40,9 @@ interface LanguageClient {
  *  `_languagePickRefused`. */
 class LanguagePushRefused(val statusCode: Int) : IOException("HTTP $statusCode") {
     companion object {
-        fun isPermanent(statusCode: Int): Boolean = statusCode == 400
+        val PERMANENT_STATUSES = setOf(400)
+
+        fun isPermanent(statusCode: Int): Boolean = statusCode in PERMANENT_STATUSES
     }
 }
 
@@ -77,8 +81,11 @@ class HttpLanguageClient(
             .put(payload.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         client.newCall(request).execute().use { response ->
-            if (LanguagePushRefused.isPermanent(response.code)) throw LanguagePushRefused(response.code)
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+            when (HttpExchange.outcomeOf(response.code, LanguagePushRefused.PERMANENT_STATUSES)) {
+                HttpOutcome.Ok -> Unit
+                HttpOutcome.Refused -> throw LanguagePushRefused(response.code)
+                else -> throw IOException("HTTP ${response.code}")
+            }
         }
     }
 

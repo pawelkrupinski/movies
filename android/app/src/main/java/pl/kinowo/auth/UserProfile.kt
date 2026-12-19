@@ -13,4 +13,7 @@ data class UserProfile(
     val email: String? = null,
     val avatarUrl: String? = null,
     val provider: String,
-)
+) {
+    /** How the account reads in the Filtry sheet: the best name the server gave, down to the provider. */
+    val label: String get() = displayName ?: email ?: provider
+}

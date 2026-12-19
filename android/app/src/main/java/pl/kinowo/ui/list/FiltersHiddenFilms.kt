@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import pl.kinowo.R
+import pl.kinowo.filter.HiddenFilmsFilter
 import pl.kinowo.ui.KinowoViewModel
 import pl.kinowo.ui.theme.TextSecondary
 
@@ -93,10 +94,7 @@ internal fun HiddenFilmsCard(viewModel: KinowoViewModel, onBack: () -> Unit) {
         if (hidden.isEmpty()) onBack()
     }
     var query by remember { mutableStateOf("") }
-    val titles = remember(hidden, query) {
-        hidden.sortedWith(String.CASE_INSENSITIVE_ORDER)
-            .filter { query.isBlank() || it.contains(query.trim(), ignoreCase = true) }
-    }
+    val titles = remember(hidden, query) { HiddenFilmsFilter.matching(hidden, query) }
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {

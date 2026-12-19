@@ -9,7 +9,10 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import pl.kinowo.net.HttpExchange
+import pl.kinowo.net.HttpOutcome
 import pl.kinowo.net.LenientJson
+import pl.kinowo.net.validated
 
 /** One country's hiddenFilms set plus the validators the NEXT conditional
  *  fetch should send back — `etag`/`lastModified` are null only when the
@@ -56,7 +59,9 @@ interface HiddenFilmsClient {
  *  `_hiddenFilmsWriteRefused`. */
 class HiddenFilmsWriteRefused(val statusCode: Int) : IOException("HTTP $statusCode") {
     companion object {
-        fun isPermanent(statusCode: Int): Boolean = statusCode == 400 || statusCode == 413
+        val PERMANENT_STATUSES = setOf(400, 413)
+
+        fun isPermanent(statusCode: Int): Boolean = statusCode in PERMANENT_STATUSES
     }
 }
 
@@ -70,19 +75,13 @@ class HttpHiddenFilmsClient(
 
     override suspend fun fetch(country: String, etag: String?, lastModified: String?): HiddenFilmsFetchResult =
         withContext(Dispatchers.IO) {
-            val builder = Request.Builder().url(urlFor(country)).header("User-Agent", userAgent)
-            // If-None-Match, when present, is authoritative over If-Modified-Since
-            // (RFC 7232 §3.3) — only the ETag reflects hiddenFilms specifically, so
-            // only send the date-based validator when there's no ETag to send instead.
-            when {
-                etag != null -> builder.header("If-None-Match", etag)
-                lastModified != null -> builder.header("If-Modified-Since", lastModified)
-            }
-            client.newCall(builder.build()).execute().use { response ->
-                if (response.code == 304) HiddenFilmsFetchResult.NotModified
-                else {
-                    if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                    HiddenFilmsFetchResult.Changed(parse(response))
+            // The ETag alone reflects hiddenFilms specifically, so it is authoritative (see HttpExchange).
+            val request = Request.Builder().url(urlFor(country)).header("User-Agent", userAgent).validated(etag, lastModified).build()
+            client.newCall(request).execute().use { response ->
+                when (HttpExchange.outcomeOf(response.code)) {
+                    HttpOutcome.NotModified -> HiddenFilmsFetchResult.NotModified
+                    HttpOutcome.Ok -> HiddenFilmsFetchResult.Changed(parse(response))
+                    else -> throw IOException("HTTP ${response.code}")
                 }
             }
         }
@@ -99,9 +98,11 @@ class HttpHiddenFilmsClient(
     private suspend fun write(builder: Request.Builder): HiddenFilmsState = withContext(Dispatchers.IO) {
         val request = builder.header("User-Agent", userAgent).build()
         client.newCall(request).execute().use { response ->
-            if (HiddenFilmsWriteRefused.isPermanent(response.code)) throw HiddenFilmsWriteRefused(response.code)
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            parse(response)
+            when (HttpExchange.outcomeOf(response.code, HiddenFilmsWriteRefused.PERMANENT_STATUSES)) {
+                HttpOutcome.Ok -> parse(response)
+                HttpOutcome.Refused -> throw HiddenFilmsWriteRefused(response.code)
+                else -> throw IOException("HTTP ${response.code}")
+            }
         }
     }
 

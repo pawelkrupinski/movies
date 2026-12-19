@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.onEach
 import androidx.compose.runtime.CompositionLocalProvider
 import pl.kinowo.ui.common.LocalClock
 import pl.kinowo.data.UserPreferences
+import pl.kinowo.deeplink.AuthCallback
 import pl.kinowo.model.Country
 import pl.kinowo.model.LanguageDefault
 import pl.kinowo.ui.KinowoApp
@@ -159,10 +160,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleAuthDeepLink(intent: Intent?) {
-        val data = intent?.data ?: return
-        if (data.scheme == "kinowo" && data.host == "auth-done") {
-            data.getQueryParameter("code")?.let { viewModel.handleAuthRedirect(it) }
-        }
+        AuthCallback.codeOf(intent?.data?.toString())?.let { viewModel.handleAuthRedirect(it) }
     }
 
     // A kinowo.net App Link or kinowo://<city>/… link. The ViewModel parses

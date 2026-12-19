@@ -79,15 +79,18 @@ class KinowoApi(
     /** Fetch `/api/catalog` (country-agnostic — any deployment serves the same
      *  bytes) with `If-None-Match`. A 304 returns [FetchedCatalog.notModified]. */
     override suspend fun fetchCatalog(ifNoneMatch: String?): FetchedCatalog = withContext(Dispatchers.IO) {
-        val builder = Request.Builder()
+        val request = Request.Builder()
             .url("$baseUrl/api/catalog")
             .header("User-Agent", userAgent)
             .cacheControl(CacheControl.FORCE_NETWORK)
-        if (ifNoneMatch != null) builder.header("If-None-Match", ifNoneMatch)
-        client.newCall(builder.build()).execute().use { response ->
-            if (response.code == 304) return@withContext FetchedCatalog(null, ifNoneMatch, notModified = true)
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            FetchedCatalog(response.body.string(), response.header("ETag"), notModified = false)
+            .validated(etag = ifNoneMatch)
+            .build()
+        client.newCall(request).execute().use { response ->
+            when (HttpExchange.outcomeOf(response.code)) {
+                HttpOutcome.NotModified -> FetchedCatalog(null, ifNoneMatch, notModified = true)
+                HttpOutcome.Ok -> FetchedCatalog(response.body.string(), response.header("ETag"), notModified = false)
+                else -> throw IOException("HTTP ${response.code}")
+            }
         }
     }
 
@@ -129,20 +132,24 @@ class KinowoApi(
         url: String,
         ifModifiedSince: String?,
     ): Fetched<T> = withContext(Dispatchers.IO) {
-        val builder = Request.Builder()
+        val request = Request.Builder()
             .url(url)
             .header("User-Agent", userAgent)
             .cacheControl(CacheControl.FORCE_NETWORK)
-        if (ifModifiedSince != null) builder.header("If-Modified-Since", ifModifiedSince)
-        client.newCall(builder.build()).execute().use { response ->
-            if (response.code == 304) {
-                return@withContext Fetched<T>(null, ifModifiedSince, notModified = true)
+            .validated(lastModified = ifModifiedSince)
+            .build()
+        client.newCall(request).execute().use { response ->
+            when (HttpExchange.outcomeOf(response.code)) {
+                HttpOutcome.NotModified -> Fetched<T>(null, ifModifiedSince, notModified = true)
+                // Decoded as the bytes arrive: a big city's repertoire is megabytes,
+                // never held whole as a String beside the models it becomes.
+                HttpOutcome.Ok -> Fetched(
+                    LenientJson.decodeFromStream<List<T>>(response.body.byteStream()),
+                    response.header("Last-Modified"),
+                    notModified = false,
+                )
+                else -> throw IOException("HTTP ${response.code}")
             }
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            // Decoded as the bytes arrive: a big city's repertoire is megabytes,
-            // never held whole as a String beside the models it becomes.
-            val items = LenientJson.decodeFromStream<List<T>>(response.body.byteStream())
-            Fetched(items, response.header("Last-Modified"), notModified = false)
         }
     }
 }

@@ -27,22 +27,9 @@ class CatalogRepository(
     private var etag: String?
 
     init {
-        val cached = cache.load()
-        val seed = seedJson?.let { Catalog.parseSeed(it) }
-        when {
-            cached != null -> {
-                _catalog = MutableStateFlow(Catalog.parseBody(cached.body) ?: Catalog.fallback)
-                etag = cached.etag
-            }
-            seed != null -> {
-                _catalog = MutableStateFlow(seed.second)
-                etag = seed.first
-            }
-            else -> {
-                _catalog = MutableStateFlow(Catalog.fallback)
-                etag = null
-            }
-        }
+        val start = CatalogStart.of(cache.load(), seedJson)
+        _catalog = MutableStateFlow(start.catalog)
+        etag = start.etag
     }
 
     /** Revalidate against the server. A 304 keeps the current catalog (no body);
@@ -50,13 +37,11 @@ class CatalogRepository(
      *  so whatever is loaded (persisted, seed, or fallback) stands. */
     suspend fun reload() {
         runCatchingCancellable {
-            val fetched = api.fetchCatalog(etag)
-            if (fetched.notModified) return
-            val body = fetched.body ?: return
-            val parsed = Catalog.parseBody(body) ?: return
-            _catalog.value = parsed
-            etag = fetched.etag
-            cache.save(body, fetched.etag)
+            CatalogRefresh.of(api.fetchCatalog(etag))?.let { refresh ->
+                _catalog.value = refresh.catalog
+                etag = refresh.etag
+                cache.save(refresh.body, refresh.etag)
+            }
         }
     }
 }

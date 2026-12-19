@@ -6,6 +6,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonTransformingSerializer
 import pl.kinowo.net.LenientJson
 
+/** A city's name and the code of the country it is read in. */
+data class CurrentCity(val name: String, val countryCode: String)
+
 /**
  * The live country + city catalog the app runs off — fetched from `/api/catalog`,
  * seeded from the bundled snapshot, and queried by the pickers / nearest-city
@@ -24,6 +27,15 @@ data class Catalog(
      *  validated against, the pair being the linked city's country's own. */
     fun versionTokensOfCountry(countryCode: String): VersionTokens =
         countries.selected(countryCode).versionTokens
+
+    /** The city the Filtry sheet names as current: the one picked in the stored country (the country's default when
+     *  none, or the app's when the country is unknown), as a name plus the country it was read in. */
+    fun currentCity(selectedCountryCode: String?, selectedSlug: String?): CurrentCity {
+        val countryCode = Country.normalizeCode(selectedCountryCode) ?: Country.default.code
+        val inCountry = cities.sortedForPicker(countryCode)
+        val city = inCountry.firstOrNull { it.slug == selectedSlug } ?: cities.defaultCity(countryCode) ?: Cities.DEFAULT
+        return CurrentCity(city.name, countryCode)
+    }
 
     companion object {
         /** Compile-time fallback — used only if the bundled seed ever fails to

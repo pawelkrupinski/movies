@@ -6,6 +6,7 @@ import pl.kinowo.ui.common.LocalOutsideDays
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -79,16 +81,6 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
     // TopBarLayout and LayoutWidth.
     val wide = TopBarLayout.searchInline(viewportWidthDp())
 
-    // Pull-to-refresh indicator state. Driven ONLY by a user pull — NOT by the
-    // background `isLoading`. Binding the indicator to `isLoading` left it stuck:
-    // on a cold start the cache paints films instantly, so the PullToRefreshBox
-    // first composes while the automatic reload already has `isLoading == true`,
-    // and Material3's indicator, shown without a preceding pull gesture, never
-    // retracts. Here a pull flips `refreshing` true and the reload job's
-    // completion (join) flips it back — deterministic, no flow-conflation race.
-    val refreshScope = rememberCoroutineScope()
-    var refreshing by remember { mutableStateOf(false) }
-
     // Backdrop captured by `Modifier.hazeSource` (the grid) and sampled by the
     // floating search pill's `hazeBlur` to blur whatever scrolls under it.
     val hazeState = remember { HazeState() }
@@ -101,24 +93,8 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
     // (mirroring the iOS app):
     //  • a momentary centre label naming the day on each swipe, and
     //  • a once-a-day swipe hint until the user's first-ever swipe.
-    var tabLabel by remember { mutableStateOf<String?>(null) }
+    val tabLabel = rememberDayLabelFlash(viewModel.dateFilter, viewModel.dateFilter.labelText())
     var showSwipeHint by remember { mutableStateOf(false) }
-
-    // Flash the newly-selected day's label on each swipe, then fade it after
-    // 0.7 s. Re-keying on dateFilter cancels the previous delay, so back-to-back
-    // swipes don't leave a stale label stuck. Skips the very first composition
-    // (no swipe happened — just don't flash on arrival).
-    var seenFirstDay by remember { mutableStateOf(false) }
-    val dateLabel = viewModel.dateFilter.labelText()
-    LaunchedEffect(viewModel.dateFilter) {
-        if (!seenFirstDay) {
-            seenFirstDay = true
-            return@LaunchedEffect
-        }
-        tabLabel = dateLabel
-        delay(700)
-        tabLabel = null
-    }
 
     // The centre column's vertical scroll, hoisted so the revealed neighbours can
     // mirror it during a drag — the new day slides in showing the same rows, and
@@ -144,28 +120,9 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
     var previewDay by remember { mutableStateOf(viewModel.dateFilter) }
     LaunchedEffect(viewModel.dateFilter) { previewDay = viewModel.dateFilter }
 
-    // Surface the swipe hint the moment the first repertoire load lands, gated
-    // to once per calendar day until the first swipe. The decision reads
-    // DataStore directly (see KinowoViewModel.shouldShowSwipeHint).
     val moviesLoaded = films.isNotEmpty()
-    val clock = viewModel.clock
-    LaunchedEffect(moviesLoaded) {
-        if (!moviesLoaded) return@LaunchedEffect
-        val today = clock.today().toString()
-        if (viewModel.shouldShowSwipeHint(today)) {
-            showSwipeHint = true
-            viewModel.markSwipeHintShown(today)
-            delay(2500)
-            showSwipeHint = false
-        }
-    }
-
-    // Once a day, after the repertoire lands, drop cached posters for films
-    // that have left it (no future screening). See KinowoViewModel.
-    val context = LocalContext.current
-    LaunchedEffect(moviesLoaded) {
-        if (moviesLoaded) viewModel.purgePostersIfNeeded(context, clock.today().toString())
-    }
+    SwipeHintEffect(viewModel, moviesLoaded) { showSwipeHint = it }
+    PosterPurgeEffect(viewModel, moviesLoaded)
 
     Box(Modifier.fillMaxSize()) {
         // Edge-to-edge: keep the custom top chrome below the status bar and the
@@ -187,8 +144,7 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
 
             // First visit to a split city: ask which areas to show (all
             // pre-selected). Shown once per city; no-op on flat cities.
-            val city = selectedCity
-            if (catalog.isSplit && city != null && city !in areaPickerSeen) {
+            catalog.cityAwaitingAreaPick(selectedCity, areaPickerSeen)?.let { city ->
                 AreaPickerDialog(
                     catalog = catalog,
                     onConfirm = { kept -> viewModel.completeAreaPicker(city, kept) },
@@ -196,77 +152,148 @@ fun ListScreen(viewModel: KinowoViewModel, onOpenFilm: (String) -> Unit) {
             }
 
             // ── content ───────────────────────────────────────────────────────
-            // The search field floats over the grid as a bottom capsule
-            // (mirrors the iOS `SearchBar`) rather than taking its own row.
-            // The grid is the haze source; the pill samples it through
-            // `hazeBlur`, so the cards blur and shift as they scroll under it.
-            // Bottom content padding keeps the last row clear of the pill.
-            Box(Modifier.fillMaxSize()) {
-                // No floating pill on wide screens (search is inline up top), so the
-                // grid only needs to clear it on narrow ones.
-                val gridBottomInset = if (wide) 12.dp else SearchBarBottomInset
-                Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
-                    when {
-                        isLoading && films.isEmpty() -> LoadingState(stringResource(R.string.loading_repertoire))
-                        error != null && films.isEmpty() -> ErrorState(error!!) { viewModel.reload() }
-                        else -> PullToRefreshBox(
-                            isRefreshing = refreshing,
-                            onRefresh = {
-                                refreshing = true
-                                refreshScope.launch {
-                                    viewModel.reload().join()
-                                    refreshing = false
-                                }
-                            },
-                        ) {
-                            DayPages(
-                                viewModel = viewModel, films = films, hidden = hidden,
-                                disabledCinemas = disabledCinemas, sharedScroll = sharedScroll,
-                                onCommitDay = onCommitDay, onPreviewDay = { previewDay = it },
-                                gridBottomInset = gridBottomInset, onOpenFilm = onOpenFilm,
-                            )
-                        }
-                    }
-                }
+            ListBody(
+                viewModel = viewModel, films = films, isLoading = isLoading, error = error, hidden = hidden,
+                disabledCinemas = disabledCinemas, wide = wide, hazeState = hazeState, sharedScroll = sharedScroll,
+                onCommitDay = onCommitDay, onPreviewDay = { previewDay = it }, onRetry = { viewModel.reload() },
+                onOpenFilm = onOpenFilm,
+            )
+        }
 
-                if (!wide) {
-                    FloatingSearchBar(
-                        value = viewModel.search,
-                        onValueChange = { viewModel.search = it },
-                        hazeState = hazeState,
-                        modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
-                    )
-                }
+        CentreOverlay(showSwipeHint, tabLabel)
+    }
+
+    FiltersSheetHost(viewModel, films, showFilters, sheetState) { showFilters = false }
+}
+
+/** Flash the newly-selected day's label on each swipe, then fade it after 0.7 s. Re-keying on [dateFilter] cancels
+ *  the previous delay, so back-to-back swipes don't leave a stale label stuck. Skips the very first composition (no
+ *  swipe happened — just don't flash on arrival). Returns the label to show, or null. */
+@Composable
+private fun rememberDayLabelFlash(dateFilter: DateFilter, label: String): String? {
+    var tabLabel by remember { mutableStateOf<String?>(null) }
+    var seenFirstDay by remember { mutableStateOf(false) }
+    LaunchedEffect(dateFilter) {
+        if (!seenFirstDay) {
+            seenFirstDay = true
+            return@LaunchedEffect
+        }
+        tabLabel = label
+        delay(700)
+        tabLabel = null
+    }
+    return tabLabel
+}
+
+/** Surface the swipe hint the moment the first repertoire load lands, gated to once per calendar day until the first
+ *  swipe. The decision reads DataStore directly (see KinowoViewModel.shouldShowSwipeHint). */
+@Composable
+private fun SwipeHintEffect(viewModel: KinowoViewModel, moviesLoaded: Boolean, onVisible: (Boolean) -> Unit) {
+    val clock = viewModel.clock
+    LaunchedEffect(moviesLoaded) {
+        if (moviesLoaded) flashSwipeHint(viewModel, clock.today().toString(), onVisible)
+    }
+}
+
+private suspend fun flashSwipeHint(viewModel: KinowoViewModel, today: String, onVisible: (Boolean) -> Unit) {
+    if (viewModel.shouldShowSwipeHint(today)) {
+        onVisible(true)
+        viewModel.markSwipeHintShown(today)
+        delay(2500)
+        onVisible(false)
+    }
+}
+
+/** Once a day, after the repertoire lands, drop cached posters for films that have left it (no future screening).
+ *  See KinowoViewModel. */
+@Composable
+private fun PosterPurgeEffect(viewModel: KinowoViewModel, moviesLoaded: Boolean) {
+    val context = LocalContext.current
+    val clock = viewModel.clock
+    LaunchedEffect(moviesLoaded) {
+        if (moviesLoaded) viewModel.purgePostersIfNeeded(context, clock.today().toString())
+    }
+}
+
+/** The grid area under the date bar: the loading, error or films state, and the floating search pill on a narrow screen.
+ *
+ *  The search field floats over the grid as a bottom capsule (mirrors the iOS `SearchBar`) rather than taking its own
+ *  row. The grid is the haze source; the pill samples it through `hazeBlur`, so the cards blur and shift as they scroll
+ *  under it. Bottom content padding keeps the last row clear of the pill. */
+@Composable
+private fun ListBody(
+    viewModel: KinowoViewModel,
+    films: List<Film>,
+    isLoading: Boolean,
+    error: String?,
+    hidden: Set<String>,
+    disabledCinemas: Set<String>,
+    wide: Boolean,
+    hazeState: HazeState,
+    sharedScroll: LazyGridState,
+    onCommitDay: (DateFilter) -> Unit,
+    onPreviewDay: (DateFilter) -> Unit,
+    onRetry: () -> Unit,
+    onOpenFilm: (String) -> Unit,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+            when (val content = ListContent.of(isLoading, error, hasFilms = films.isNotEmpty())) {
+                ListContent.Loading -> LoadingState(stringResource(R.string.loading_repertoire))
+                is ListContent.Failed -> ErrorState(content.message, onRetry)
+                ListContent.Films -> DayPages(
+                    viewModel = viewModel, films = films, hidden = hidden, disabledCinemas = disabledCinemas,
+                    sharedScroll = sharedScroll, onCommitDay = onCommitDay, onPreviewDay = onPreviewDay,
+                    gridBottomInset = gridBottomInset(wide), onOpenFilm = onOpenFilm,
+                )
             }
         }
 
-        // Centre overlays. The hint takes precedence over the momentary label
-        // so the two pills never stack on top of each other.
-        if (showSwipeHint) {
-            SwipeHintOverlay(Modifier.align(Alignment.Center))
-        } else {
-            tabLabel?.let { TabLabelOverlay(it, Modifier.align(Alignment.Center)) }
+        if (!wide) {
+            FloatingSearchBar(
+                value = viewModel.search,
+                onValueChange = { viewModel.search = it },
+                hazeState = hazeState,
+                modifier = Modifier.align(Alignment.BottomCenter).imePadding(),
+            )
         }
     }
+}
 
-    // System back closes the Filtry sheet (the user's "wyjść" gesture). The bare
-    // ModalBottomSheet doesn't intercept back in this window config, so layer an
-    // explicit handler over showFilters — see FilterSheetBackDismissTest.
-    BackHandler(enabled = showFilters) { showFilters = false }
+/** No floating pill on wide screens (search is inline up top), so the grid only needs to clear it on narrow ones. */
+private fun gridBottomInset(wide: Boolean): Dp = if (wide) 12.dp else SearchBarBottomInset
 
+/** Centre overlays. The hint takes precedence over the momentary label so the two pills never stack on top of each
+ *  other. */
+@Composable
+private fun BoxScope.CentreOverlay(showSwipeHint: Boolean, tabLabel: String?) {
+    if (showSwipeHint) {
+        SwipeHintOverlay(Modifier.align(Alignment.Center))
+    } else {
+        tabLabel?.let { TabLabelOverlay(it, Modifier.align(Alignment.Center)) }
+    }
+}
+
+/** System back closes the Filtry sheet (the user's "wyjść" gesture). The bare ModalBottomSheet doesn't intercept back
+ *  in this window config, so layer an explicit handler over [showFilters] — see FilterSheetBackDismissTest. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FiltersSheetHost(
+    viewModel: KinowoViewModel,
+    films: List<Film>,
+    showFilters: Boolean,
+    sheetState: SheetState,
+    onDismiss: () -> Unit,
+) {
+    BackHandler(enabled = showFilters, onBack = onDismiss)
     if (showFilters) {
-        FiltersSheet(
-            viewModel = viewModel,
-            films = films,
-            sheetState = sheetState,
-            onDismiss = { showFilters = false },
-        )
+        FiltersSheet(viewModel = viewModel, films = films, sheetState = sheetState, onDismiss = onDismiss)
     }
 }
 
 /** A finger-following carousel: the selected day's grid is centred; dragging horizontally
  *  reveals the wrap-around previous/next day and commits it on release. The revealed neighbour
- *  mirrors the centre's vertical scroll during the drag. */
+ *  mirrors the centre's vertical scroll during the drag. Pulling it down reloads. */
 @Composable
 private fun DayPages(
     viewModel: KinowoViewModel,
@@ -279,32 +306,56 @@ private fun DayPages(
     gridBottomInset: Dp,
     onOpenFilm: (String) -> Unit,
 ) {
-    DayCarousel(
-        current = viewModel.dateFilter,
-        sharedScroll = sharedScroll,
-        onCommitDay = onCommitDay,
-        onPreviewDay = onPreviewDay,
-    ) { day, state, columnModifier ->
-        val visible = viewModel.filmsFor(day, films, hidden, disabledCinemas)
-        // The mirror lands the new day at the SAME scroll the user was at; ScrollToTopOnChange
-        // then eases that up to the top — so a swipe reads as "land where I was, then roll to
-        // the top". An at-top switch is pinned flat by selectDayKeepingTopFlat, so this is a
-        // no-op there and doesn't jump.
-        if (day == viewModel.dateFilter) ScrollToTopOnChange(state, viewModel.dateFilter)
-        // The per-card cinema label is always shown on the main listing — even when the filter
-        // narrows to one cinema. Only the grouped-by-cinema section view (CinemaGrid) suppresses
-        // it, since its section header already names the cinema. While a search shows every day,
-        // the "All" page draws the days the search brought in lighter.
-        CompositionLocalProvider(LocalOutsideDays provides viewModel.outsideDays(day)) {
-            FilmsGrid(
-                films = visible,
-                state = state,
-                bottomInset = gridBottomInset,
-                showCinemaHeaders = true,
-                onOpen = onOpenFilm,
-                onHide = { viewModel.hide(it) },
-                modifier = columnModifier,
-            )
+    ReloadOnPull(viewModel) {
+        DayCarousel(
+            current = viewModel.dateFilter,
+            sharedScroll = sharedScroll,
+            onCommitDay = onCommitDay,
+            onPreviewDay = onPreviewDay,
+        ) { day, state, columnModifier ->
+            val visible = viewModel.filmsFor(day, films, hidden, disabledCinemas)
+            // The mirror lands the new day at the SAME scroll the user was at; ScrollToTopOnChange
+            // then eases that up to the top — so a swipe reads as "land where I was, then roll to
+            // the top". An at-top switch is pinned flat by selectDayKeepingTopFlat, so this is a
+            // no-op there and doesn't jump.
+            if (day == viewModel.dateFilter) ScrollToTopOnChange(state, viewModel.dateFilter)
+            // The per-card cinema label is always shown on the main listing — even when the filter
+            // narrows to one cinema. Only the grouped-by-cinema section view (CinemaGrid) suppresses
+            // it, since its section header already names the cinema. While a search shows every day,
+            // the "All" page draws the days the search brought in lighter.
+            CompositionLocalProvider(LocalOutsideDays provides viewModel.outsideDays(day)) {
+                FilmsGrid(
+                    films = visible,
+                    state = state,
+                    bottomInset = gridBottomInset,
+                    showCinemaHeaders = true,
+                    onOpen = onOpenFilm,
+                    onHide = { viewModel.hide(it) },
+                    modifier = columnModifier,
+                )
+            }
         }
     }
+}
+
+/** Pull-to-refresh over [content]. The indicator is driven ONLY by a user pull — NOT by the background `isLoading`.
+ *  Binding it to `isLoading` left it stuck: on a cold start the cache paints films instantly, so the PullToRefreshBox
+ *  first composes while the automatic reload already has `isLoading == true`, and Material3's indicator, shown
+ *  without a preceding pull gesture, never retracts. Here a pull flips `refreshing` true and the reload job's
+ *  completion (join) flips it back — deterministic, no flow-conflation race. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReloadOnPull(viewModel: KinowoViewModel, content: @Composable () -> Unit) {
+    val refreshScope = rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            refreshScope.launch {
+                viewModel.reload().join()
+                refreshing = false
+            }
+        },
+    ) { content() }
 }

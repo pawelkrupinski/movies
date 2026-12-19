@@ -37,6 +37,7 @@ import pl.kinowo.model.City
 import pl.kinowo.ui.city.CityChoiceScreen
 import pl.kinowo.ui.city.CityConfirmScreen
 import pl.kinowo.ui.city.CityGateStart
+import pl.kinowo.ui.city.GateStep
 import pl.kinowo.SystemClocks
 import pl.kinowo.ui.common.LocalClock
 import pl.kinowo.ui.common.LocalCitySlug
@@ -57,33 +58,37 @@ fun KinowoApp(viewModel: KinowoViewModel) {
     LaunchedEffect(Unit) { viewModel.start() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
-    // A version the server no longer serves gets the update screen and nothing
-    // else — the gate sits in front of the city gate and the repertoire alike.
+    // The update gate sits in front of the city gate and the repertoire alike.
     val updateStoreUrl = viewModel.updateStoreUrl.collectAsState().value
-    if (updateStoreUrl != null) {
-        val context = LocalContext.current
-        UpdateRequiredScreen(onUpdate = {
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateStoreUrl))) }
-        })
-        return
-    }
-
-    // A non-delegated `val` (not `by`) so the null check smart-casts it to a
-    // non-null slug inside the else branch, which scopes every film share link.
     val city = viewModel.selectedCity.collectAsState().value
-    if (city == null) {
-        CityGate(viewModel)
-    } else {
-        CompositionLocalProvider(
-            LocalCitySlug provides city,
-            // Share links are country-scoped: a Barcelona film lives on
-            // showtimes.cc/es, not on the Polish host.
-            LocalShareOrigin provides viewModel.shareOrigin(),
-            LocalClock provides viewModel.clock,
-        ) {
-            Repertoire(viewModel)
-            NearerCityPrompt(viewModel)
-        }
+    when (val gate = AppGate.of(updateStoreUrl, city)) {
+        is AppGate.UpdateRequired -> UpdateRequired(gate.storeUrl)
+        AppGate.ChooseCity -> CityGate(viewModel)
+        is AppGate.Repertoire -> CityRepertoire(viewModel, gate.city)
+    }
+}
+
+/** A version the server no longer serves gets the update screen and nothing else. */
+@Composable
+private fun UpdateRequired(storeUrl: String) {
+    val context = LocalContext.current
+    UpdateRequiredScreen(onUpdate = {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(storeUrl))) }
+    })
+}
+
+/** The repertoire of the chosen [city], which scopes every film share link. */
+@Composable
+private fun CityRepertoire(viewModel: KinowoViewModel, city: String) {
+    CompositionLocalProvider(
+        LocalCitySlug provides city,
+        // Share links are country-scoped: a Barcelona film lives on
+        // showtimes.cc/es, not on the Polish host.
+        LocalShareOrigin provides viewModel.shareOrigin(),
+        LocalClock provides viewModel.clock,
+    ) {
+        Repertoire(viewModel)
+        NearerCityPrompt(viewModel)
     }
 }
 
@@ -192,12 +197,10 @@ internal fun CityGate(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        val country = start?.countryCode
-        when {
-            // `locating` is only ever true for the chooser's own button (see
-            // GateState), so this branch is the manual flow.
-            granted && gate.locating -> resolveAny()
-            granted && country != null -> resolveIn(country)
+        // `locating` is only ever true for the chooser's own button (see GateState).
+        when (val step = GateStep.afterPermission(granted, gate.locating, start?.countryCode)) {
+            GateStep.ResolveAnywhere -> resolveAny()
+            is GateStep.ResolveIn -> resolveIn(step.countryCode)
             else -> gate.denied()
         }
     }
@@ -214,12 +217,11 @@ internal fun CityGate(
         // The user reached this gate by naming a country, so the answer they are
         // owed is that country's cities — not a location fix, and not the
         // permission dialog that taking one would raise.
-        if (!opening.locate) {
-            gate.showChooser = true
-            return@LaunchedEffect
+        when (val step = GateStep.opening(opening, hasCoarseLocation(context))) {
+            GateStep.ShowChooser -> gate.showChooser = true
+            is GateStep.ResolveIn -> resolveIn(step.countryCode)
+            else -> permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
-        if (hasCoarseLocation(context)) resolveIn(opening.countryCode)
-        else permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
     }
 
     // The chooser's own "use my location" button — re-runs the same check on
@@ -229,8 +231,10 @@ internal fun CityGate(
     fun locateMe() {
         gate.locating = true
         gate.locateFailed = false
-        if (hasCoarseLocation(context)) resolveAny()
-        else permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        when (GateStep.locateMe(hasCoarseLocation(context))) {
+            GateStep.ResolveAnywhere -> resolveAny()
+            else -> permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
     }
 
     GateContent(gate, catalog, start?.countryCode, onPick, onConfirm, onCountry, onLocateMe = ::locateMe)

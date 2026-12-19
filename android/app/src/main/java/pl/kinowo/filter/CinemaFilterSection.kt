@@ -35,6 +35,9 @@ data class CinemaFilterSection(
      */
     val enabledCount: Int get() = cityCinemas.count { it !in disabled }
 
+    /** How many of THIS city's cinemas are switched off. */
+    val offCount: Int get() = cityCinemas.size - enabledCount
+
     /** The "all cinemas" master checkbox. */
     val allCheck: CinemaCheck get() = checkOf(cityCinemas)
 

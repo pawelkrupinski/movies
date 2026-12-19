@@ -1,12 +1,13 @@
 package pl.kinowo.data
 
+import pl.kinowo.runCatchingCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import pl.kinowo.filter.WARSAW
 import pl.kinowo.filter.prunedPastShowings
 import pl.kinowo.model.Film
+import pl.kinowo.net.KinowoApi
 import pl.kinowo.net.RepertoireApi
 import java.time.Instant
 import java.time.ZoneId
@@ -48,40 +49,49 @@ class RepertoireRepository(
     }
 
     suspend fun reload(citySlug: String, now: Instant) {
-        // An actual city switch (not a same-city refresh — foreground restale,
-        // pull-to-refresh, `onResume`'s `reloadIfStale`): drop the OUTGOING
-        // city's films so the grid shows the loading state instead of the
-        // previous city's list while this fetch is in flight. `JsonListCache`
-        // is single-slot (unlike iOS's per-city `RepertoireCache`), so there's
-        // no warm on-disk copy of the NEW city to repaint from instantly —
-        // this always waits on the network fetch below.
-        if (_loadedCity.value != null && _loadedCity.value != citySlug) {
-            _films.value = emptyList()
-            _loadedCity.value = null
-        }
+        dropOutgoingCity(citySlug)
         _isLoading.value = true
         _error.value = null
         try {
-            val result = api.fetchRepertoire(citySlug, cache.lastModifiedFor(citySlug))
-            if (result.notModified) {
-                // 304: `films` already holds this city's data (the conditional
-                // header is city-bound, so a 304 only comes back for the same
-                // city). Mark it loaded so a deep link can proceed.
-                _loadedCity.value = citySlug
-                freshness.markReloaded(now)
-                return
-            }
-            val films = result.items ?: return
-            _films.value = films
-            _loadedCity.value = citySlug
-            freshness.markReloaded(now)
-            cache.save(citySlug, films, result.lastModified)
-        } catch (e: CancellationException) {
-            throw e // a superseded reload (city switch), not a failure
-        } catch (e: Exception) {
-            _error.value = e.message ?: e.toString()
+            // A superseded reload (city switch) is cancelled, not a failure: runCatchingCancellable rethrows it.
+            runCatchingCancellable { applied(api.fetchRepertoire(citySlug, cache.lastModifiedFor(citySlug)), citySlug, now) }
+                .onFailure { _error.value = it.message ?: it.toString() }
         } finally {
             _isLoading.value = false
+        }
+    }
+
+    /** An actual city switch (not a same-city refresh — foreground restale,
+     *  pull-to-refresh, `onResume`'s `reloadIfStale`): drop the OUTGOING
+     *  city's films so the grid shows the loading state instead of the
+     *  previous city's list while this fetch is in flight. `JsonListCache`
+     *  is single-slot (unlike iOS's per-city `RepertoireCache`), so there's
+     *  no warm on-disk copy of the NEW city to repaint from instantly —
+     *  this always waits on the network fetch. */
+    private fun dropOutgoingCity(citySlug: String) {
+        val loaded = _loadedCity.value
+        if (loaded != null && loaded != citySlug) {
+            _films.value = emptyList()
+            _loadedCity.value = null
+        }
+    }
+
+    private fun applied(result: KinowoApi.Fetched<Film>, citySlug: String, now: Instant) {
+        when (val reload = ListReload.of(result)) {
+            // 304: `films` already holds this city's data (the conditional
+            // header is city-bound, so a 304 only comes back for the same
+            // city). Mark it loaded so a deep link can proceed.
+            ListReload.NotModified -> {
+                _loadedCity.value = citySlug
+                freshness.markReloaded(now)
+            }
+            is ListReload.Replaced -> {
+                _films.value = reload.items
+                _loadedCity.value = citySlug
+                freshness.markReloaded(now)
+                cache.save(citySlug, reload.items, reload.lastModified)
+            }
+            ListReload.NoBody -> Unit
         }
     }
 

@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.res.painterResource
@@ -42,10 +44,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.kinowo.R
-import pl.kinowo.model.Cities
+import pl.kinowo.auth.UserProfile
 import pl.kinowo.model.Country
-import pl.kinowo.model.defaultCity
-import pl.kinowo.model.sortedForPicker
 import pl.kinowo.model.selected
 import pl.kinowo.filter.SortOption
 import pl.kinowo.model.Film
@@ -103,17 +103,7 @@ private fun FiltersList(
     val catalogCountries = viewModel.countryCatalog.collectAsState().value.countries
     val selectedCountryCode by viewModel.selectedCountryCode.collectAsState()
     val selectedCountry = catalogCountries.selected(selectedCountryCode)
-    // Kraj / Gatunek / Reżyseria / Obsada: the entries each lists, and the excluded set it edits.
-    val nameFilters = listOf(
-        NameFilter(stringResource(R.string.filter_country), remember(films) { FilterFacets.allCountries(films) },
-            viewModel.excludedCountries) { viewModel.excludedCountries = it },
-        NameFilter(stringResource(R.string.filter_genre), remember(films) { FilterFacets.allGenres(films) },
-            viewModel.excludedGenres) { viewModel.excludedGenres = it },
-        NameFilter(stringResource(R.string.meta_director), remember(films) { FilterFacets.allDirectors(films) },
-            viewModel.excludedDirectors) { viewModel.excludedDirectors = it },
-        NameFilter(stringResource(R.string.meta_cast), remember(films) { FilterFacets.allCast(films) },
-            viewModel.excludedCast) { viewModel.excludedCast = it },
-    )
+    val nameFilters = rememberNameFilters(viewModel, films)
 
     // Drag-to-close must only fire when the gesture STARTS with the list already
     // at the top. Otherwise a downward swipe to scroll back up — which rolls the
@@ -127,11 +117,7 @@ private fun FiltersList(
     // tap after a scroll swallowed).
     val listState = rememberLazyListState()
     val gate = remember(listState) { TopOnlyDismissScrollGate(atTop = { !listState.canScrollBackward }) }
-    LaunchedEffect(gate, listState) {
-        listState.interactionSource.interactions.collect { interaction ->
-            if (interaction is DragInteraction.Start) gate.onDragStart()
-        }
-    }
+    SnapshotDragStartEffect(gate, listState)
 
     Box(Modifier.nestedScroll(gate.connection)) {
         LazyColumn(
@@ -144,21 +130,49 @@ private fun FiltersList(
             // Wymiar/Wersja/IMAX/Od godziny. (Web's "Sale" room picker has no
             // Android equivalent.)
             headerItems(viewModel, films, onClose)
-            if (hidden.isNotEmpty()) {
-                // Ukryte filmy — a nav row that opens its own card (HiddenFilmsCard),
-                // mirroring iOS; the inline list would crowd out every other filter
-                // once the hidden set grows. Stays below Sortuj.
-                item(key = "sec_hidden") { HiddenFilmsRow(count = hidden.size, onClick = onOpenHidden) }
-            }
+            hiddenFilmsItem(hidden.size, onOpenHidden)
             // Kina — the one cinema filter. Flat cities get a plain checkbox
             // list, split cities the same universe grouped into areas.
             item(key = "sec_cinemas") { CinemasSection(viewModel, films) }
-            for (filter in nameFilters) collapsibleNameFilter(this, filter.title, filter.entries, filter.excluded, filter.onChange)
+            nameFilterItems(nameFilters)
             formatItems(viewModel, films, selectedCountry)
             tailItems(viewModel, onClose)
         }
     }
 }
+
+/** The gate's snapshot of "was the list at the top when this drag began?", taken at each real drag's start. */
+@Composable
+private fun SnapshotDragStartEffect(gate: TopOnlyDismissScrollGate, listState: LazyListState) {
+    LaunchedEffect(gate, listState) {
+        listState.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start) gate.onDragStart()
+        }
+    }
+}
+
+/** Ukryte filmy — a nav row that opens its own card (HiddenFilmsCard), mirroring iOS; the inline list would crowd out
+ *  every other filter once the hidden set grows. Stays below Sortuj, and only while there is something hidden. */
+private fun LazyListScope.hiddenFilmsItem(hiddenCount: Int, onOpenHidden: () -> Unit) {
+    if (hiddenCount > 0) item(key = "sec_hidden") { HiddenFilmsRow(count = hiddenCount, onClick = onOpenHidden) }
+}
+
+private fun LazyListScope.nameFilterItems(filters: List<NameFilter>) {
+    for (filter in filters) collapsibleNameFilter(this, filter.title, filter.entries, filter.excluded, filter.onChange)
+}
+
+/** Kraj / Gatunek / Reżyseria / Obsada: the entries each lists, and the excluded set it edits. */
+@Composable
+private fun rememberNameFilters(viewModel: KinowoViewModel, films: List<Film>): List<NameFilter> = listOf(
+    NameFilter(stringResource(R.string.filter_country), remember(films) { FilterFacets.allCountries(films) },
+        viewModel.excludedCountries) { viewModel.excludedCountries = it },
+    NameFilter(stringResource(R.string.filter_genre), remember(films) { FilterFacets.allGenres(films) },
+        viewModel.excludedGenres) { viewModel.excludedGenres = it },
+    NameFilter(stringResource(R.string.meta_director), remember(films) { FilterFacets.allDirectors(films) },
+        viewModel.excludedDirectors) { viewModel.excludedDirectors = it },
+    NameFilter(stringResource(R.string.meta_cast), remember(films) { FilterFacets.allCast(films) },
+        viewModel.excludedCast) { viewModel.excludedCast = it },
+)
 
 /** One collapsible name filter: its [entries] and the [excluded] subset [onChange] edits. */
 private class NameFilter(
@@ -245,51 +259,53 @@ private fun LazyListScope.tailItems(viewModel: KinowoViewModel, onClose: () -> U
 @Composable
 private fun AccountSection(viewModel: KinowoViewModel) {
     val user by viewModel.user.collectAsState()
-    val context = LocalContext.current
     val signedIn = user
 
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        if (signedIn != null) {
-            Text(stringResource(R.string.account), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
-            Text(
-                signedIn.displayName ?: signedIn.email ?: signedIn.provider,
-                fontSize = 14.sp,
-                color = TextSecondary,
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedButton(onClick = { viewModel.signOut() }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.sign_out))
-                }
-                TextButton(onClick = { viewModel.deleteAccount() }) {
-                    Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error)
-                }
-            }
-            if (viewModel.deleteAccountFailed.collectAsState().value) {
-                AlertDialog(
-                    onDismissRequest = { viewModel.dismissDeleteAccountFailure() },
-                    title = { Text(stringResource(R.string.delete_account)) },
-                    text = { Text(stringResource(R.string.delete_account_failed)) },
-                    confirmButton = {
-                        TextButton(onClick = { viewModel.dismissDeleteAccountFailure() }) { Text(stringResource(R.string.close)) }
-                    },
-                )
-            }
-        } else {
-            Text(stringResource(R.string.sign_in), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
-            Button(
-                onClick = { viewModel.signInWithGoogle(context) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(R.string.sign_in_google)) }
-            Button(
-                onClick = { viewModel.signInWithFacebook(context) },
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            ) { Text(stringResource(R.string.sign_in_facebook)) }
+        if (signedIn != null) SignedInAccount(viewModel, signedIn) else SignedOutAccount(viewModel)
+    }
+}
+
+@Composable
+private fun SignedInAccount(viewModel: KinowoViewModel, signedIn: UserProfile) {
+    Text(stringResource(R.string.account), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+    Text(signedIn.label, fontSize = 14.sp, color = TextSecondary)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedButton(onClick = { viewModel.signOut() }, modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.sign_out))
+        }
+        TextButton(onClick = { viewModel.deleteAccount() }) {
+            Text(stringResource(R.string.delete_account), color = MaterialTheme.colorScheme.error)
         }
     }
+    if (viewModel.deleteAccountFailed.collectAsState().value) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissDeleteAccountFailure() },
+            title = { Text(stringResource(R.string.delete_account)) },
+            text = { Text(stringResource(R.string.delete_account_failed)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissDeleteAccountFailure() }) { Text(stringResource(R.string.close)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SignedOutAccount(viewModel: KinowoViewModel) {
+    val context = LocalContext.current
+    Text(stringResource(R.string.sign_in), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+    Button(
+        onClick = { viewModel.signInWithGoogle(context) },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text(stringResource(R.string.sign_in_google)) }
+    Button(
+        onClick = { viewModel.signInWithFacebook(context) },
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+    ) { Text(stringResource(R.string.sign_in_facebook)) }
 }
 
 /**
@@ -306,7 +322,7 @@ private fun collapsibleNameFilter(
 ) {
     if (entries.isEmpty()) return
     scope.item(key = "sec_$title") {
-        CollapsibleSection(title, if (excluded.isNotEmpty()) pluralStringResource(R.plurals.hidden_count, excluded.size, excluded.size) else null) {
+        CollapsibleSection(title, pluralCountOrNull(R.plurals.hidden_count, excluded.size)) {
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
                 items(entries, key = { "${title}_${it.name}" }) { nc ->
                     CheckRow(
@@ -318,6 +334,11 @@ private fun collapsibleNameFilter(
         }
     }
 }
+
+/** A collapsed section's badge ("3 hidden"): the plural of [count], or nothing when there is none. */
+@Composable
+internal fun pluralCountOrNull(@PluralsRes plural: Int, count: Int): String? =
+    if (count > 0) pluralStringResource(plural, count, count) else null
 
 /**
  * Expand/collapse section: a tappable header (bold title, optional count
@@ -374,12 +395,7 @@ private fun CitySection(viewModel: KinowoViewModel, onClose: () -> Unit) {
     // else in this sheet can change the selection while it's open, so one
     // snapshot is enough — mirrors iOS FiltersSheet's `currentCityLabel`.
     val (currentCityName, currentCountryCode) = remember {
-        val catalog = viewModel.countryCatalog.value
-        val countryCode = Country.normalizeCode(viewModel.selectedCountryCode.value) ?: Country.default.code
-        val cities = catalog.cities.sortedForPicker(countryCode)
-        val currentCity = cities.firstOrNull { it.slug == viewModel.selectedCity.value }
-            ?: catalog.cities.defaultCity(countryCode) ?: Cities.DEFAULT
-        currentCity.name to countryCode
+        viewModel.countryCatalog.value.currentCity(viewModel.selectedCountryCode.value, viewModel.selectedCity.value)
     }
     // The country half is a UI-language string (stringResource is a
     // @Composable call, so it can't live inside the `remember` block above)

@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
@@ -56,17 +55,12 @@ internal fun CinemasSection(viewModel: KinowoViewModel, films: List<Film>) {
     val catalog by viewModel.catalog.collectAsState()
     val disabled by viewModel.disabledCinemas.collectAsState()
     val fromFilms = remember(films) { FilterFacets.allCinemas(films) }
-    val effective = remember(catalog, fromFilms) {
-        if (catalog.cinemas.isNotEmpty()) catalog else CinemaCatalog(fromFilms, emptyList())
-    }
-    if (effective.cinemas.isEmpty()) return
+    val effective = remember(catalog, fromFilms) { catalog.withFallbackTo(fromFilms) } ?: return
 
     val section = CinemaFilterSection(effective, disabled)
-    val offCount = section.cityCinemas.size - section.enabledCount
-
     CollapsibleSection(
         stringResource(R.string.filter_cinemas),
-        if (offCount > 0) pluralStringResource(R.plurals.cinemas_off_count, offCount, offCount) else null,
+        pluralCountOrNull(R.plurals.cinemas_off_count, section.offCount),
     ) {
         // A plain Column (not a capped, inner-scrolling LazyColumn) so expanding
         // shows EVERY cinema — the outer sheet scrolls.
@@ -74,27 +68,32 @@ internal fun CinemasSection(viewModel: KinowoViewModel, films: List<Film>) {
             ToggleRow(stringResource(R.string.areabar_all_cinemas), section.allCheck == CinemaCheck.ON) { on ->
                 viewModel.setDisabledCinemas(section.settingAll(on))
             }
-            if (section.isSplit) {
-                effective.areas.forEach { area ->
-                    CinemaAreaGroup(
-                        area = area,
-                        catalog = effective,
-                        section = section,
-                        onSetArea = { on -> viewModel.setDisabledCinemas(section.settingArea(area, on)) },
-                        onSetCinema = { cinema, on ->
-                            viewModel.setDisabledCinemas(section.settingCinema(cinema, on))
-                        },
-                    )
-                }
-            } else {
-                effective.seasonOrdered(section.cityCinemas).forEach { cinema ->
-                    CinemaRow(
-                        cinema = cinema,
-                        catalog = effective,
-                        checked = section.checkOfCinema(cinema) == CinemaCheck.ON,
-                    ) { on -> viewModel.setDisabledCinemas(section.settingCinema(cinema, on)) }
-                }
-            }
+            CinemaRows(section, effective) { viewModel.setDisabledCinemas(it) }
+        }
+    }
+}
+
+/** The cinema checkboxes under the master: grouped into areas for a split city, one flat list otherwise. Each
+ *  toggle hands [onDisabledChange] the new excluded set, worked out by [section]. */
+@Composable
+private fun CinemaRows(section: CinemaFilterSection, catalog: CinemaCatalog, onDisabledChange: (Set<String>) -> Unit) {
+    if (section.isSplit) {
+        catalog.areas.forEach { area ->
+            CinemaAreaGroup(
+                area = area,
+                catalog = catalog,
+                section = section,
+                onSetArea = { on -> onDisabledChange(section.settingArea(area, on)) },
+                onSetCinema = { cinema, on -> onDisabledChange(section.settingCinema(cinema, on)) },
+            )
+        }
+    } else {
+        catalog.seasonOrdered(section.cityCinemas).forEach { cinema ->
+            CinemaRow(
+                cinema = cinema,
+                catalog = catalog,
+                checked = section.checkOfCinema(cinema) == CinemaCheck.ON,
+            ) { on -> onDisabledChange(section.settingCinema(cinema, on)) }
         }
     }
 }

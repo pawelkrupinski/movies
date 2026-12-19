@@ -23,6 +23,18 @@ data class CinemaCatalog(
 ) {
     val isSplit: Boolean get() = areas.isNotEmpty()
 
+    /** The universe the Filtry "Kina" section lists: this catalog once it has loaded cinemas (it includes venues with
+     *  no showings today, so the list does not flicker as the day changes), else a flat one of the cinemas present in
+     *  [fromFilms]; null when there are none to list. */
+    fun withFallbackTo(fromFilms: List<String>): CinemaCatalog? = when {
+        cinemas.isNotEmpty() -> this
+        fromFilms.isNotEmpty() -> CinemaCatalog(fromFilms)
+        else -> null
+    }
+
+    /** The city whose areas the user is still to be asked about: only a split city, and once per city ([seen]). */
+    fun cityAwaitingAreaPick(city: String?, seen: Set<String>): String? = city?.takeIf { isSplit && it !in seen }
+
     /** The season of [cinema], when it is a seasonal venue. */
     fun seasonOf(cinema: String): CinemaSeason? = seasons.firstOrNull { it.cinema == cinema }
 

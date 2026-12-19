@@ -35,14 +35,15 @@ class DetailsRepository(
         // the listing-derived fields (poster, ratings, showings, cinema links).
         runCatchingCancellable {
             val result = api.fetchDetails(citySlug, cache.lastModifiedFor(citySlug))
-            if (result.notModified) {
-                freshness.markReloaded(now)
-                return
+            when (val reload = ListReload.of(result)) {
+                ListReload.NotModified -> freshness.markReloaded(now)
+                is ListReload.Replaced -> {
+                    _byTitle.value = reload.items.associateBy(FilmDetails::title)
+                    freshness.markReloaded(now)
+                    cache.save(citySlug, reload.items, reload.lastModified)
+                }
+                ListReload.NoBody -> Unit
             }
-            val details = result.items ?: return
-            _byTitle.value = details.associateBy(FilmDetails::title)
-            freshness.markReloaded(now)
-            cache.save(citySlug, details, result.lastModified)
         }
     }
 
