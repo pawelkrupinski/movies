@@ -16,22 +16,21 @@ empty. The checkout's `.git` comes across as it is in a worktree (the file namin
 in a main checkout: the container mounts the git dir's snapshot there.
 """
 import os
-import subprocess
 import sys
 from typing import Callable, Dict, List, Sequence, Set
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
 from linux_tree_sync_values import Copy, Parent, Removal, copy_of, parent_of, removal_of  # noqa: E402
+import tool_git  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 
-def checkout_paths(files: Files, root: str) -> Set[str]:
-    listed = subprocess.run(["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-                            capture_output=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
-    if listed.returncode != 0:
-        sys.exit(f"linux-tree-sync: {root} is not a git checkout: {listed.stderr.decode(errors='replace').strip()}")
-    return {p for p in listed.stdout.decode().split("\0") if p and files.lexists(os.path.join(root, p))}
+def checkout_paths(files: Files, git: tool_git.Git) -> Set[str]:
+    listed = git.call("ls-files", "-z", "--cached", "--others", "--exclude-standard", quiet=True)
+    if listed.code != 0:
+        sys.exit(f"linux-tree-sync: {git.root} is not a git checkout: {listed.stderr.strip()}")
+    return {p for p in listed.stdout.split("\0") if p and files.lexists(os.path.join(git.root, p))}
 
 
 def remove(files: Files, path: str) -> None:
@@ -146,11 +145,11 @@ def drop_git_dir(files: Files, git_target: str) -> None:
         files.remove_tree(git_target)
 
 
-def main(argv: Sequence[str], files: Files) -> None:
+def main(argv: Sequence[str], files: Files, git_at: Callable[[str], tool_git.Git]) -> None:
     if len(argv) != 3:
         sys.exit("usage: linux-tree-sync.py <checkout> <dest>")
     root, dest = os.path.abspath(argv[1]), os.path.abspath(argv[2])
-    paths = checkout_paths(files, root)
+    paths = checkout_paths(files, git_at(root))
     files.make_directories(dest)
     git_target = os.path.join(dest, ".git")
     if files.is_dir(os.path.join(root, ".git")):
@@ -164,4 +163,4 @@ def main(argv: Sequence[str], files: Files) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv, Files.here())
+    main(sys.argv, Files.here(), tool_git.Git.here)

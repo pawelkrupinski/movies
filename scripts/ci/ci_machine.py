@@ -35,6 +35,9 @@ class Machine(Protocol):
 
     def wall(self) -> float: ...
 
+    def run(self, argv: Sequence[str], capture_output: bool = False, check: bool = False,
+            timeout: Optional[float] = None) -> "subprocess.CompletedProcess[str]": ...
+
 
 PIPE = subprocess.PIPE
 DEVNULL = subprocess.DEVNULL

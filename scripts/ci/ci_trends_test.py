@@ -4,6 +4,7 @@ VictoriaLogs event round trip, bucketing, trends, regression flags with their pu
 by leg and machine, and the collector's idempotent export.
 Run: python3 scripts/ci/ci_trends_test.py"""
 import io
+import subprocess
 import json
 import os
 import sys
@@ -510,6 +511,35 @@ class ExportDecisionsTest(unittest.TestCase):
         source.fetch = lambda chosen: fetched.extend(chosen) or []  # type: ignore
         source._by_commits("x..y", None)
         self.assertEqual([1], [r["id"] for r in fetched])
+
+
+class FakeMachine:
+    """A machine of a dict environment and a scripted git: no process, no real environment."""
+
+    def __init__(self, env, remote=""):
+        self.env, self.remote = env, remote
+
+    def environment(self):
+        return self.env
+
+    def run(self, argv, capture_output=False, check=False, timeout=None):
+        return subprocess.CompletedProcess(list(argv), 0, stdout=self.remote + "\n", stderr="")
+
+
+class MachineTest(unittest.TestCase):
+    def test_unset_options_take_their_environment_variable(self):
+        args = t.with_environment(t.build_parser().parse_args(["legs", "7"]),
+                                  {"CI_TIMINGS_VL_URL": "http://vl:1", "CI_TIMINGS_SLOTS": "9"})
+        self.assertEqual(("http://vl:1", 9), (args.vl_url, args.slots))
+
+    def test_an_option_given_beats_the_environment(self):
+        args = t.with_environment(t.build_parser().parse_args(["--vl-url", "http://a", "--slots", "3", "legs", "7"]),
+                                  {"CI_TIMINGS_VL_URL": "http://vl:1", "CI_TIMINGS_SLOTS": "9"})
+        self.assertEqual(("http://a", 3), (args.vl_url, args.slots))
+
+    def test_the_repository_is_origins_through_the_machine(self):
+        args = t.build_parser().parse_args(["legs", "7"])
+        self.assertEqual("o/r", t.repo_of(args, FakeMachine({}, "git@github.com:o/r.git")))
 
 
 if __name__ == "__main__":

@@ -9,10 +9,7 @@ import os
 import sqlite3
 import sys
 import threading
-import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
@@ -21,7 +18,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 from processes import machine  # noqa: E402
 import poster_hash  # noqa: E402
 import atomic  # noqa: E402
+from seams.tool_clock import Clock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from seams.tool_http import Http, HttpFailed  # noqa: E402
 from tool_process import Runner  # noqa: E402
 from poster_eval_common import Language, UserAgent, log  # noqa: E402
 
@@ -85,22 +84,20 @@ def api_key(key: Optional[str], uncached: int) -> str:
     return key
 
 
-def http_get(url: str, pools: Sequence[Pool], tries: int = 3) -> Optional[bytes]:
+def http_get(http: Http, clock: Clock, url: str, pools: Sequence[Pool], tries: int = 3) -> Optional[bytes]:
     for attempt in range(tries):
         with Stack(pools):
             try:
-                request = urllib.request.Request(url, headers={"User-Agent": UserAgent, "Accept": "image/*,application/json,*/*"})
-                with urllib.request.urlopen(request, timeout=20) as r:
-                    body: bytes = r.read()
-                    return body
-            except urllib.error.HTTPError as e:
-                if e.code in (429, 503):
-                    pools[0].halve()
-                    time.sleep(2 ** attempt * 2)
-                    continue
+                answer = http.get(url, timeout=20, headers={"User-Agent": UserAgent, "Accept": "image/*,application/json,*/*"})
+            except HttpFailed:  # a network hiccup: tried again
+                clock.sleep(1 + attempt)
+                continue
+            if answer.ok:
+                return answer.body
+            if answer.status not in (429, 503):
                 return None
-            except Exception:  # noqa: BLE001 -- a network hiccup: tried again
-                time.sleep(1 + attempt)
+            pools[0].halve()
+            clock.sleep(2 ** attempt * 2)
     return None
 
 
@@ -127,9 +124,10 @@ class Images:
     """The image cache (<cache>/img/v/<sha1(url)>, img/t/<tmdb path>) and the hash cache (<cache>/hashes.sqlite: each
     image's content sha1 and the hash of that content, so no content is hashed twice)."""
 
-    def __init__(self, cache: str, runner: Runner, files: Files, env: Mapping[str, str]) -> None:
+    def __init__(self, cache: str, runner: Runner, files: Files, env: Mapping[str, str], http: Http, clock: Clock) -> None:
         self.cache = cache
         self.runner, self.files, self.env = runner, files, env  # what vips runs through, writes to and runs in
+        self.http, self.clock = http, clock  # what the images are fetched through, and its retries paced by
         for d in ("v", "t"):
             files.make_directories(os.path.join(cache, "img", d))
         self.db = sqlite3.connect(os.path.join(cache, "hashes.sqlite"), check_same_thread=False)
@@ -208,18 +206,19 @@ class Fetcher:
 
     def __init__(self, images: Images) -> None:
         self.images = images
+        self.http, self.clock = images.http, images.clock
         self.cdn, self.venues = Pool(8), Pool(8)
         self.hosts: Dict[str, Pool] = defaultdict(lambda: Pool(2))
         self.hosts_lock = threading.Lock()
 
     def body(self, name: str, url: str) -> Optional[bytes]:
         if not name.startswith("v/"):
-            return http_get(url, [self.cdn])
+            return http_get(self.http, self.clock, url, [self.cdn])
         parts = urllib.parse.urlsplit(url)
         quoted = parts._replace(path=urllib.parse.quote(parts.path, safe=VenueQuote)).geturl()
         with self.hosts_lock:
             host = self.hosts[parts.netloc]
-        return http_get(quoted, [self.venues, host], tries=2)
+        return http_get(self.http, self.clock, quoted, [self.venues, host], tries=2)
 
     def __call__(self, item: Tuple[str, str]) -> str:
         name, url = item
@@ -248,7 +247,8 @@ def chosen(posters: Iterable[Poster], cc: str, n: int) -> List[str]:
 class TmdbLists:
     """TMDB's /movie/{id}/images poster lists, cached in <cache>/tmdb-images.json ({id: [[path, language, votes]]})."""
 
-    def __init__(self, cache: str, files: Files) -> None:
+    def __init__(self, cache: str, files: Files, http: Http, clock: Clock) -> None:
+        self.http, self.clock = http, clock
         self.path = os.path.join(cache, "tmdb-images.json")
         self.lists: Dict[str, List[List[Any]]] = {}
         if files.exists(self.path):
@@ -264,7 +264,7 @@ class TmdbLists:
         api = Pool(8)
 
         def one(f: str) -> Tuple[str, List[List[Any]]]:
-            body = http_get(f"https://api.themoviedb.org/3/movie/{f}/images?api_key={key}", [api])
+            body = http_get(self.http, self.clock, f"https://api.themoviedb.org/3/movie/{f}/images?api_key={key}", [api])
             return f, poster_rows(body)
         with ThreadPoolExecutor(8) as pool:
             for f, posters in pool.map(one, need):

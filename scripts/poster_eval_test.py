@@ -20,7 +20,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import poster_eval as pe  # noqa: E402
 import poster_hash  # noqa: E402
 from processes import machine  # noqa: E402
+from seams.tool_clock import ManualClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from seams.tool_http import Http, HttpFailed, Response  # noqa: E402
 from tool_process import Captured, Command, RecordingRunner, SubprocessRunner  # noqa: E402
 
 
@@ -117,7 +119,9 @@ class PosterEvalTest(unittest.TestCase):
         self.clusters = {c["keys"][0][1]: i for i, c in enumerate(self.meta["clusters"])}
 
     def run_variant(self, **variant):
-        images, tmdb = pe.Images(self.cache, SubprocessRunner(), Files.here(), machine.environment()), pe.TmdbLists(self.cache, Files.here())
+        http, clock = Http.in_memory(lambda request: Response(404)), ManualClock()
+        images, tmdb = (pe.Images(self.cache, SubprocessRunner(), Files.here(), machine.environment(), http, clock),
+                        pe.TmdbLists(self.cache, Files.here(), http, clock))
         return pe.run_variant(self.meta, self.arrays, images, tmdb, dict(pe.Baseline, **variant))
 
     def test_the_dataset_keeps_real_candidates_and_drops_a_feeds_poster(self):
@@ -241,6 +245,33 @@ class PureHelpersTest(unittest.TestCase):
         body = b'{"posters": [{"file_path": "/a.jpg", "iso_639_1": "pl", "vote_count": 4}, {"file_path": "/b.jpg"}]}'
         self.assertEqual([["/a.jpg", "pl", 4], ["/b.jpg", None, 0]], images.poster_rows(body))
         self.assertEqual([], images.poster_rows(None))
+
+    def fetch(self, answers):
+        """`http_get` of one URL over scripted answers (a Response, or HttpFailed for no answer), its sleeps on a manual clock."""
+        script, clock, pool = list(answers), ManualClock(), pe.Pool(4)
+
+        def answer(request):
+            reply = script.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+        import poster_eval_images as images
+        body = images.http_get(Http.in_memory(answer), clock, "https://x/p.jpg", [pool])
+        return body, clock.monotonic(), pool
+
+    def test_an_image_is_the_body_of_the_first_good_answer(self):
+        self.assertEqual((b"img", 0.0), self.fetch([Response(200, b"img")])[:2])
+
+    def test_an_overloaded_host_halves_its_pool_and_is_asked_again_after_a_pause(self):
+        body, slept, pool = self.fetch([Response(429), Response(200, b"img")])
+        self.assertEqual((b"img", 2.0, 2), (body, slept, pool.n))
+
+    def test_a_missing_image_is_not_retried(self):
+        self.assertEqual((None, 0.0), self.fetch([Response(404)])[:2])
+
+    def test_no_answer_is_retried_with_a_growing_pause_then_given_up(self):
+        down = HttpFailed("down")
+        self.assertEqual((None, 6.0), self.fetch([down, down, down])[:2])
 
     def test_a_missing_tmdb_key_stops_the_run_naming_how_many_lists_wait(self):
         import poster_eval_images as images

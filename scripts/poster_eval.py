@@ -31,7 +31,7 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from poster_eval_common import Arrays, Baseline, Countries, Meta, Root, Variant, log
 from poster_eval_dataset import LocalMirror, build, dataset, load, save  # noqa: F401  (build, load, save: the names the tests import)
-from poster_eval_images import Images, TmdbLists, chosen  # noqa: F401  (chosen: ditto)
+from poster_eval_images import Http, Images, TmdbLists, chosen  # noqa: F401  (chosen: ditto; Http: the port the images are fetched through)
 from poster_eval_report import coverage, labels, report
 from poster_eval_vote import Result, run_variant
 from processes import machine  # noqa: E402
@@ -74,7 +74,7 @@ def _evaluate(args: argparse.Namespace, countries: List[str], meta: Meta, arrays
            {k: (v[0][keep], v[1][keep], v[2][keep]) for k, v in results.items()}, variant)
 
 
-def main(argv: Optional[Sequence[str]], env: Mapping[str, str], clock: Clock, files: Files, runner: Runner) -> None:
+def main(argv: Optional[Sequence[str]], env: Mapping[str, str], clock: Clock, files: Files, runner: Runner, http: Http) -> None:
     args, countries = _parse(argv, env)
     files.make_directories(args.cache)
     started = clock.wall()
@@ -84,9 +84,9 @@ def main(argv: Optional[Sequence[str]], env: Mapping[str, str], clock: Clock, fi
         coverage(meta, rows)
     else:
         _evaluate(args, countries, meta, arrays, rows,
-                  Images(args.cache, runner, files, env), TmdbLists(args.cache, files))
+                  Images(args.cache, runner, files, env, http, clock), TmdbLists(args.cache, files, http, clock))
     log(f"poster-eval: {clock.wall() - started:.1f}s")
 
 
 if __name__ == "__main__":
-    main(None, machine.environment(), SystemClock(), Files.here(), SubprocessRunner())
+    main(None, machine.environment(), SystemClock(), Files.here(), SubprocessRunner(), Http.here())

@@ -43,11 +43,9 @@ Test: python3 scripts/ci/ci_trends_test.py
 from __future__ import annotations
 
 import argparse
-import os
 import re
-import subprocess
 import sys
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TextIO, cast
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, TextIO, cast
 
 # The modules this one was split into; the names below are what the tests and scripts/ci/run_metrics.py import from it.
 from trend_events import commit_change as commit_change, events_of as events_of, post_events as post_events
@@ -55,7 +53,7 @@ from trend_events import records_from_events as records_from_events, vl_query as
 from trend_export import command_export, load_state as load_state, save_state as save_state
 from trend_format import compare_rows, emit, format_compare, format_report, format_trend, leg_tables as leg_tables
 from trend_format import format_runs as format_runs, format_value as format_value, mins as mins, pct as pct
-from trend_github import DropAuthOnRedirect, GitHub, job_windows, latest_attempts as latest_attempts
+from trend_github import DropAuthOnRedirect, GitHub, Machine, job_windows, latest_attempts as latest_attempts, origin_repository, system
 from trend_github import parse_metrics as parse_metrics, record_of
 from trend_measures import SLOTS, bound_by as bound_by, categorize as categorize, critical_path as critical_path
 from trend_measures import gc_summary as gc_summary, job_categories as job_categories, job_resources as job_resources
@@ -135,18 +133,8 @@ def partition(records: Sequence[Record], attribute: str) -> Dict[str, List[Recor
 
 # ── commands ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def repo_of(args: argparse.Namespace) -> str:
-    if args.repo:
-        return args.repo
-    try:
-        url = subprocess.run(["git", "remote", "get-url", "origin"], check=True, capture_output=True, text=True,
-                             timeout=10).stdout.strip()
-        match = re.search(r"github\.com[:/](.+?)(\.git)?$", url)
-        if match:
-            return match.group(1)
-    except (subprocess.CalledProcessError, OSError):
-        pass
-    return "pawelkrupinski/movies"
+def repo_of(args: argparse.Namespace, machine: Machine) -> str:
+    return args.repo or origin_repository(machine)
 
 
 def report_text(records: Sequence[Record], args: argparse.Namespace) -> Tuple[Any, str]:
@@ -249,9 +237,9 @@ def _common_options(target: argparse.ArgumentParser, top: bool) -> None:
     def default(value: Any) -> Any:
         return value if top else argparse.SUPPRESS
     target.add_argument("--repo", default=default(None), help="OWNER/REPO (default: origin's)")
-    target.add_argument("--vl-url", default=default(os.environ.get("CI_TIMINGS_VL_URL")),
+    target.add_argument("--vl-url", default=default(None),
                         help="VictoriaLogs base URL (env CI_TIMINGS_VL_URL); none: the API alone")
-    target.add_argument("--slots", type=int, default=default(int(os.environ.get("CI_TIMINGS_SLOTS") or SLOTS)),
+    target.add_argument("--slots", type=int, default=default(None),
                         help="the account's runner slots, for the saturation figures (env CI_TIMINGS_SLOTS; "
                              "default %d, movies')" % SLOTS)
     target.add_argument("--include-red", action="store_true", default=default(False),
@@ -334,13 +322,20 @@ _COMMANDS: Dict[str, Callable[[argparse.Namespace, Source, TextIO], None]] = {
     "report": command_report, "trend": command_trend, "compare": command_compare, "legs": command_legs}
 
 
-def main(argv: Optional[Sequence[str]] = None, out: TextIO = sys.stdout) -> int:
+def with_environment(args: argparse.Namespace, env: Mapping[str, str]) -> argparse.Namespace:
+    """The options left unset take their environment variable (CI_TIMINGS_VL_URL, CI_TIMINGS_SLOTS), read once here."""
+    args.vl_url = env.get("CI_TIMINGS_VL_URL") if args.vl_url is None else args.vl_url
+    args.slots = int(env.get("CI_TIMINGS_SLOTS") or SLOTS) if args.slots is None else args.slots
+    return args
+
+
+def main(argv: Optional[Sequence[str]] = None, out: TextIO = sys.stdout, machine: Machine = system()) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args = with_environment(parser.parse_args(argv), machine.environment())
     if args.parse_only:
         print("ci-timings: arguments ok (%s)" % args.command, file=out)
         return 0
-    github = GitHub(repo_of(args))
+    github = GitHub(repo_of(args, machine))
     if args.command == "export":
         if not args.dry_run and not args.vl_url:
             parser.error("export needs --vl-url (or --dry-run)")

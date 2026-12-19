@@ -7,6 +7,7 @@ import os
 import shutil
 import socket
 import sys
+import threading
 import unittest
 from typing import Callable, Tuple
 
@@ -55,6 +56,37 @@ class SocketProbeTest(Contract, unittest.TestCase):
 class NcProbeTest(Contract, unittest.TestCase):
     def probe_over(self, taken: str) -> port_probe.PortProbe:
         return port_probe.NcProbe()
+
+
+class MongoWireProbeTest(unittest.TestCase):
+    """The wire probe: a server that sends a reply header answers; one that takes the query and says nothing, and a port
+    nobody listens on, do not."""
+
+    def serve(self, reply: bytes) -> str:
+        server, port = listening()
+        self.addCleanup(server.close)
+
+        def accept() -> None:
+            connection, _ = server.accept()
+            with connection:
+                connection.recv(4096)
+                connection.sendall(reply)
+
+        thread = threading.Thread(target=accept)
+        thread.start()
+        self.addCleanup(thread.join)
+        return port
+
+    def test_a_reply_header_answers(self) -> None:
+        self.assertTrue(port_probe.MongoWireProbe(timeout=2.0).answers(self.serve(b"\x10\x00\x00\x00")))
+
+    def test_a_server_that_says_nothing_does_not(self) -> None:
+        self.assertFalse(port_probe.MongoWireProbe(timeout=0.3).answers(self.serve(b"")))
+
+    def test_a_port_nobody_listens_on_does_not(self) -> None:
+        holder, port = bound_not_listening()
+        self.addCleanup(holder.close)
+        self.assertFalse(port_probe.MongoWireProbe(timeout=0.3).answers(port))
 
 
 class OpenPortsTest(Contract, unittest.TestCase):

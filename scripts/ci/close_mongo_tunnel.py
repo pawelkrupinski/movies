@@ -22,7 +22,6 @@ The workflows run it by the name scripts/ci/close-mongo-tunnel.sh; tested by clo
 from __future__ import annotations
 
 import os
-import socket
 import sys
 import time
 from typing import Callable, List, Mapping
@@ -30,19 +29,12 @@ from typing import Callable, List, Mapping
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import ci_machine  # noqa: E402
+from mongo.port_probe import SocketProbe  # noqa: E402
 from mongo_tunnel import DEFAULT_PORT, TunnelPaths  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 PROOF_SECONDS = 5  # a killed process can hold its socket for a moment; a few seconds, not forever
-
-
-def listening(port: str) -> bool:
-    try:
-        socket.create_connection(("127.0.0.1", int(port)), timeout=1).close()
-        return True
-    except OSError:
-        return False
 
 
 def end_matching(pattern: str, env: Mapping[str, str], runner: Runner) -> None:
@@ -83,7 +75,7 @@ def run(argv: List[str], env: Mapping[str, str], runner: Runner, files: Files,
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:
-    return run(argv, env, SubprocessRunner(), Files.here(), listening, time.sleep)
+    return run(argv, env, SubprocessRunner(), Files.here(), SocketProbe(timeout=1.0).answers, time.sleep)
 
 
 if __name__ == "__main__":

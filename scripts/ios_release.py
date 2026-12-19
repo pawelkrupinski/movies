@@ -25,13 +25,15 @@ from __future__ import annotations
 import os
 import re
 import signal
-import subprocess
 import sys
 from types import FrameType
 from typing import List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import tool_git  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEAM_ID = "CQ4YC43YDM"
@@ -83,38 +85,27 @@ def version_key(version: str) -> Tuple[int, ...]:
     return tuple(int(part) if part.isdigit() else -1 for part in version.split("."))
 
 
-def run_logged(files: Files, argv: Sequence[str], log: str, why: str, env: Optional[Mapping[str, str]] = None) -> None:
+def run_logged(runner: Runner, env: Mapping[str, str], argv: Sequence[str], log: str, why: str) -> None:
     """The command, stdout and stderr into `log`; Died(`<why> — see <log>`) when it fails."""
-    with files.writer(log) as sink:
-        try:
-            code = subprocess.run(list(argv), stdout=sink, stderr=subprocess.STDOUT,
-                                  env=dict(env) if env is not None else None).returncode
-        except OSError as e:
-            sink.write(f"{argv[0]}: {e}\n".encode())
-            code = 127
-    if code != 0:
+    if runner.run(Command(list(argv), env, log=log)) != 0:
         raise Died(f"{why} — see {log}")
 
 
-def check_sdk() -> None:
-    try:
-        found = subprocess.run(["xcrun", "--sdk", "iphoneos", "--show-sdk-version"], capture_output=True, text=True)
-    except OSError:
-        raise Died("no iOS SDK found — is full Xcode selected?") from None
+def check_sdk(runner: Runner, env: Mapping[str, str]) -> None:
+    found = runner.capture(Command(["xcrun", "--sdk", "iphoneos", "--show-sdk-version"], env))
     sdk = found.stdout.strip()
-    if found.returncode != 0:
+    if found.code != 0:
         raise Died("no iOS SDK found — is full Xcode selected?")
     if version_key(sdk) < version_key(MIN_IOS_SDK):
         raise Died(f"iOS SDK {sdk} is older than {MIN_IOS_SDK} — the build would not fill the iPhone Duo screen; select "
                    f"Xcode {MIN_IOS_SDK} or newer")
 
 
-def credentials() -> Tuple[str, str, str]:
+def credentials(runner: Runner, env: Mapping[str, str]) -> Tuple[str, str, str]:
     """APP_STORE_KEY_ID, APP_STORE_ISSUER_ID and the key's directory (API_PRIVATE_KEYS_DIR); exit 1 (said by the
     shell's die) on a locked vault."""
-    done = subprocess.run(["bash", "-c", LOAD_CREDENTIALS, "credentials", REPO_ROOT], stdout=subprocess.PIPE,
-                          text=True)
-    values = credential_lines(done.returncode, done.stdout)
+    done = runner.capture(Command(["bash", "-c", LOAD_CREDENTIALS, "credentials", REPO_ROOT], env, stderr_through=True))
+    values = credential_lines(done.code, done.stdout)
     return values[0], values[1], values[2]
 
 
@@ -127,25 +118,24 @@ def credential_lines(code: int, stdout: str) -> List[str]:
     return values
 
 
-def require_clean_tree(version: str) -> None:
+def require_clean_tree(git: tool_git.Git, version: str) -> None:
     """The tag this pushes after upload (tag-mobile-release.sh) names HEAD as the commit that produced the build. A
     dirty tree makes that a lie: xcodebuild compiles whatever's on disk (log.sh's require_clean_tree)."""
-    status = subprocess.run(["git", "-C", REPO_ROOT, "status", "--porcelain"], capture_output=True, text=True)
-    if status.stdout.strip():
+    if (git.out("status", "--porcelain") or "").strip():
         raise Died(f"working tree has uncommitted changes — commit or stash them first, or the pushed mobile-ios-{version}"
                    " tag won't match what this build actually contains")
 
 
-def archive_and_export(files: Files, build: str) -> str:
+def archive_and_export(files: Files, runner: Runner, env: Mapping[str, str], build: str) -> str:
     """The unit tests, the archive and the export: the ipa's path."""
     # The SPM target excludes every SwiftUI file, so this proves the MODEL/parser layer only -- the archive below is
     # what type-checks Views/.
     say("unit tests")
-    run_logged(files, ["swift", "test", "--package-path", f"{REPO_ROOT}/ios"], f"{build}/test.log", "swift test failed")
+    run_logged(runner, env, ["swift", "test", "--package-path", f"{REPO_ROOT}/ios"], f"{build}/test.log", "swift test failed")
     ok("tests green")
     files.write_text(f"{build}/ExportOptions.plist", EXPORT_OPTIONS)
     say("archive")
-    run_logged(files, ["xcodebuild", "archive",
+    run_logged(runner, env, ["xcodebuild", "archive",
                 "-project", f"{REPO_ROOT}/ios/Kinowo.xcodeproj", "-scheme", "Kinowo", "-configuration", "Release",
                 "-destination", "generic/platform=iOS", "-archivePath", f"{build}/Kinowo.xcarchive",
                 "CODE_SIGN_STYLE=Manual", f"PROVISIONING_PROFILE_SPECIFIER={PROFILE}",
@@ -158,15 +148,15 @@ def archive_and_export(files: Files, build: str) -> str:
     # .xcdistributionlogs). Pin just rsync, so every other tool still resolves as usual.
     system_rsync = f"{build}/system-rsync"
     files.make_directories(system_rsync)
-    os.symlink("/usr/bin/rsync", f"{system_rsync}/rsync")
-    env = {**os.environ, "PATH": f"{system_rsync}:{os.environ.get('PATH', '')}"}
-    run_logged(files, ["xcodebuild", "-exportArchive", "-archivePath", f"{build}/Kinowo.xcarchive", "-exportOptionsPlist",
+    files.symlink("/usr/bin/rsync", f"{system_rsync}/rsync")
+    export_env = {**env, "PATH": f"{system_rsync}:{env.get('PATH', '')}"}
+    run_logged(runner, export_env, ["xcodebuild", "-exportArchive", "-archivePath", f"{build}/Kinowo.xcarchive", "-exportOptionsPlist",
                 f"{build}/ExportOptions.plist", "-exportPath", f"{build}/export"],
-               f"{build}/export.log", "export failed", env=env)
+               f"{build}/export.log", "export failed")
     ipa = f"{build}/export/Kinowo.ipa"
     if not files.is_file(ipa):
         raise Died(f"no ipa at {ipa}")
-    size = subprocess.run(["du", "-h", ipa], capture_output=True, text=True).stdout.split("\t")[0]
+    size = runner.capture(Command(["du", "-h", ipa], env)).stdout.split("\t")[0]
     ok(f"exported {size}")
     return ipa
 
@@ -177,34 +167,34 @@ def build_number(files: Files) -> str:
     return found.group(1) if found else ""
 
 
-def release(files: Files, upload: bool, build: str) -> None:
-    check_sdk()
+def release(files: Files, runner: Runner, env: Mapping[str, str], upload: bool, build: str) -> None:
+    check_sdk(runner, env)
     # Before anything expensive: a locked vault should fail now, not after the archive.
-    key, issuer, keys = credentials()
-    os.environ["API_PRIVATE_KEYS_DIR"] = keys  # every command after reads its key from there, as the shell exported it
+    key, issuer, keys = credentials(runner, env)
+    env = {**env, "API_PRIVATE_KEYS_DIR": keys}  # every command after reads its key from there, as the shell exported it
     try:
         version = files.read_text(f"{REPO_ROOT}/mobile-version.txt").replace("\n", "")
         say(f"iOS release {version}")
-        require_clean_tree(version)
+        require_clean_tree(tool_git.Git(runner, env, REPO_ROOT), version)
         files.remove_tree(build)
         files.make_directories(build)
-        ipa = archive_and_export(files, build)
+        ipa = archive_and_export(files, runner, env, build)
         # altool ships inside the Xcode toolchain and is not on PATH.
-        developer = subprocess.run(["xcode-select", "-p"], capture_output=True, text=True).stdout.strip()
+        developer = runner.capture(Command(["xcode-select", "-p"], env)).stdout.strip()
         altool = [f"{developer}/usr/bin/altool"]
         credential = ["-f", ipa, "-t", "ios", "--apiKey", key, "--apiIssuer", issuer]
         say("validate")
-        run_logged(files, [*altool, "--validate-app", *credential], f"{build}/validate.log", "validate failed")
+        run_logged(runner, env, [*altool, "--validate-app", *credential], f"{build}/validate.log", "validate failed")
         ok("validated")
         if not upload:
             ok("--no-upload: stopping before upload")
             return
         say("upload")
-        run_logged(files, [*altool, "--upload-app", *credential], f"{build}/upload.log", "upload failed")
+        run_logged(runner, env, [*altool, "--upload-app", *credential], f"{build}/upload.log", "upload failed")
         ok("uploaded")
         # Marks the commit this specific upload was actually built from: force-moved, a later successful upload of
         # the same version superseding whichever commit the tag last pointed to.
-        subprocess.run([f"{REPO_ROOT}/scripts/tag-mobile-release.sh", "ios", version])
+        runner.run(Command([f"{REPO_ROOT}/scripts/tag-mobile-release.sh", "ios", version], env))
         # Build processing has taken anywhere from ~1 to ~10 minutes; the build is not in /v1/builds at all until it
         # finishes, so an absent build is not a failure.
         print(f"\nBuild {build_number(files)} is processing. It appears in App Store Connect within ~1-10 min;\n"
@@ -213,12 +203,12 @@ def release(files: Files, upload: bool, build: str) -> None:
         files.remove_tree(keys)
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], env: Mapping[str, str]) -> int:
     signal.signal(signal.SIGINT, ended)
     signal.signal(signal.SIGTERM, ended)
-    build = os.environ.get("IOS_RELEASE_BUILD_DIR") or f"{REPO_ROOT}/ios/build/release"
+    build = env.get("IOS_RELEASE_BUILD_DIR") or f"{REPO_ROOT}/ios/build/release"
     try:
-        release(Files.here(), argv[:1] != ["--no-upload"], build)
+        release(Files.here(), SubprocessRunner(), env, argv[:1] != ["--no-upload"], build)
     except Died as e:
         sys.stdout.flush()
         print(f"\033[31m✗\033[0m {e}", file=sys.stderr, flush=True)
@@ -227,4 +217,4 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], machine.environment()))

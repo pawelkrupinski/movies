@@ -173,9 +173,11 @@ class SimHost:
 
     def source_files(self, root: str) -> Iterator[str]:
         """Every file under `root`, the build outputs pruned, as the walk reaches it."""
-        for folder, dirs, files in os.walk(root):
-            dirs[:] = sources_in(dirs)
-            yield from joined(folder, sources_in(files))
+        for path in joined(root, sources_in(self.files.list(root))):
+            if self.files.is_dir(path) and not self.files.is_link(path):  # as os.walk: a link to a directory is not followed
+                yield from self.source_files(path)
+            else:
+                yield path
 
 
 class Simulators:

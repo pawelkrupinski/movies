@@ -8,6 +8,7 @@ in a unit test, held alike by port_probe_test.py's contract suite.
 from __future__ import annotations
 
 import socket
+import struct
 import subprocess
 from typing import AbstractSet, Protocol
 
@@ -29,6 +30,33 @@ class SocketProbe:
         try:
             with socket.create_connection((self.host, int(port)), timeout=self.timeout):
                 return True
+        except (OSError, ValueError):
+            return False
+
+
+class MongoWireProbe:
+    """Whether a Mongo server ANSWERS: a TCP connect is not enough (`flyctl proxy` binds its local port before it has a
+    working upstream), so this sends a legacy OP_QUERY `{isMaster: 1}` against `admin.$cmd`, the smallest handshake every
+    mongod answers without authentication. Any reply header proves bytes flow end to end; it is not parsed (an auth error
+    or an "unsupported opcode" still proves the tunnel carries traffic)."""
+
+    # BSON for {isMaster: 1}: int32 length, 0x10 = int32 field, name, value, terminator.
+    DOCUMENT = b"\x13\x00\x00\x00\x10isMaster\x00\x01\x00\x00\x00\x00"
+
+    def __init__(self, host: str = "127.0.0.1", timeout: float = 5.0) -> None:
+        self.host = host
+        self.timeout = timeout
+
+    def answers(self, port: str) -> bool:
+        # OP_QUERY body: flags, "admin.$cmd", numberToSkip, numberToReturn, query.
+        body = struct.pack("<i", 0) + b"admin.$cmd\x00" + struct.pack("<ii", 0, -1) + self.DOCUMENT
+        # Standard header: messageLength, requestID, responseTo, opCode (2004 = OP_QUERY).
+        message = struct.pack("<iiii", 16 + len(body), 1, 0, 2004) + body
+        try:
+            with socket.create_connection((self.host, int(port)), timeout=self.timeout) as connection:
+                connection.settimeout(self.timeout)
+                connection.sendall(message)
+                return len(connection.recv(4)) == 4
         except (OSError, ValueError):
             return False
 

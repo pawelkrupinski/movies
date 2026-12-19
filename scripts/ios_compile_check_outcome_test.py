@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""ios_compile_check.build_outcome and started: how one build's log is judged, and a command that cannot start."""
+"""ios_compile_check.build_outcome and built: how one build's log is judged, and what a build runs through."""
 from __future__ import annotations
 
-import io
 import os
 import sys
 import unittest
@@ -12,6 +11,7 @@ import ios_compile_check as check  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 RACE = "/w/Foo.swift:12:5: warning: capture of 'self' with non-Sendable type 'Foo' in a '@Sendable' closure"
 
@@ -30,10 +30,46 @@ class BuildOutcomeTest(unittest.TestCase):
         self.assertFalse(outcome.passed)
         self.assertTrue(outcome.warnings[0].startswith("1 concurrency diagnostic(s)"))
 
-    def test_a_command_that_cannot_start_exits_127_and_says_why_in_its_output(self) -> None:
-        sink = io.BytesIO()
-        self.assertEqual(127, check.started(sink, ["/no/such/command"], None))
-        self.assertTrue(sink.getvalue().startswith(b"/no/such/command: "))
+
+
+class ScriptedRunner(RecordingRunner):
+    """Runs every command to `code`, answering each probe with `probe`."""
+
+    def __init__(self, code: int = 0, probe: int = 0) -> None:
+        super().__init__()
+        self.code, self.probe = code, probe
+
+    def ran(self, command: Command) -> int:
+        return self.code
+
+    def captured(self, command: Command) -> Captured:
+        return Captured(self.probe, "", "")
+
+
+def checkout(runner: ScriptedRunner, files: Files) -> check.Checkout:
+    return check.Checkout(files, runner, {"TMPDIR": "/tmp"}, "/repo")
+
+
+class BuiltTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.files = Files.in_memory()
+        self.files.make_directories("/tmp")
+
+    def test_a_build_runs_in_the_checkouts_top_its_output_into_a_log_that_passing_removes(self) -> None:
+        runner = ScriptedRunner()
+        self.assertTrue(check.built(checkout(runner, self.files), "spm", "ok", "error:", ["swift", "build"], stdin=b"in"))
+        command = runner.commands[0]
+        self.assertEqual((["swift", "build"], "/repo", b"in"), (list(command.argv), command.cwd, command.input))
+        self.assertFalse(self.files.exists(command.log or ""))
+
+    def test_a_failed_build_keeps_its_log(self) -> None:
+        runner = ScriptedRunner(code=65)
+        self.assertFalse(check.built(checkout(runner, self.files), "spm", "ok", "error:", ["swift", "build"]))
+        self.assertTrue(self.files.exists(runner.commands[0].log or ""))
+
+    def test_a_toolchain_that_does_not_answer_its_probe_is_missing(self) -> None:
+        self.assertFalse(checkout(ScriptedRunner(probe=127), self.files).answers(["swift", "--version"]))
+        self.assertTrue(checkout(ScriptedRunner(), self.files).answers(["swift", "--version"]))
 
 
 class TargetVerdictTest(unittest.TestCase):
@@ -58,11 +94,11 @@ class DeploymentTargetFilesTest(unittest.TestCase):
 
     def test_the_floors_are_read_from_the_files_it_holds(self) -> None:
         self.files.write_text("ios/Package.swift", "platforms: [.iOS(.v17)]\n")
-        self.assertTrue(check.deployment_target(self.files, {}))
+        self.assertTrue(check.deployment_target(check.Checkout(self.files, RecordingRunner(), {}, "")))
 
     def test_a_missing_file_reads_as_no_floor(self) -> None:
         self.assertEqual([], check.matches(self.files, "ios/Package.swift", r"(.*)", lambda m: m.group(1)))
-        self.assertFalse(check.deployment_target(self.files, {}))
+        self.assertFalse(check.deployment_target(check.Checkout(self.files, RecordingRunner(), {}, "")))
 
 
 if __name__ == "__main__":

@@ -35,6 +35,27 @@ def cache_dir_in(env: Mapping[str, str]) -> str:
         else os.path.join(env.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "ci-timings"))
 
 
+DEFAULT_REPOSITORY = "pawelkrupinski/movies"
+
+
+Machine = ci_machine.Machine
+
+
+def system() -> Machine:
+    """The machine these tools run on: its environment, its clock, its processes."""
+    return ci_machine
+
+
+def origin_repository(machine: Machine) -> str:
+    """OWNER/REPO of the checkout's `origin`; this project's when there is none to read."""
+    try:
+        done = machine.run(["git", "remote", "get-url", "origin"], capture_output=True, timeout=10)
+    except OSError:
+        return DEFAULT_REPOSITORY
+    match = re.search(r"github\.com[:/](.+?)(\.git)?$", done.stdout.strip()) if done.returncode == 0 else None
+    return match.group(1) if match else DEFAULT_REPOSITORY
+
+
 GH_TIMEOUT_SECONDS = 120
 _NEXT_PAGE = re.compile(r'<([^>]+)>;\s*rel="next"')
 Page = Tuple[Any, Optional[str]]
