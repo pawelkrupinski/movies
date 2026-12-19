@@ -8,19 +8,6 @@ import Foundation
 @testable import KinowoAuth
 #endif
 
-/// What one `ConditionalListEndpoint.fetch` came back with.
-enum ConditionalFetchOutcome<Payload: Sendable>: Sendable {
-    /// A 2xx body, already written to the disk cache.
-    case fresh([Payload])
-    /// 304: the cached body is current. Carries that body when the caller
-    /// said it holds nothing (see `ConditionalPayloadCache.bodyForNotModified`),
-    /// nil when the caller's copy should stand.
-    case notModified(cached: [Payload]?)
-    /// The endpoint was re-pointed (city/country switch) while this request
-    /// was in flight — its answer belongs to the OLD city and must be dropped.
-    case superseded
-}
-
 /// The `/{city}/api/{endpoint}` list fetch `RepertoireStore` and
 /// `DetailsStore` share: which deployment + city it points at, the
 /// Last-Modified conditional GET against a `ConditionalPayloadCache`, the
@@ -84,29 +71,20 @@ final class ConditionalListEndpoint<Payload: Codable & Sendable> {
         let requestURL = url
         let city = citySlug
         let deployment = base
-        do {
-            var request = URLRequest(url: requestURL)
-            request.setValue(KinowoUserAgent.value, forHTTPHeaderField: "User-Agent")
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            if let lm = await cache.lastModified(deployment: deployment, city: city) {
-                request.setValue(lm, forHTTPHeaderField: "If-Modified-Since")
-            }
-            let (data, response) = try await session.data(for: request)
-            guard url == requestURL else { return .superseded }
-            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-            if http.statusCode == 304 {
-                lastReloadedAt = now
-                return .notModified(cached: cache.bodyForNotModified(
-                    callerIsEmpty: callerIsEmpty(), deployment: deployment, city: city))
-            }
-            guard (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
-            let decoded = try JSONDecoder().decode([Payload].self, from: data)
+        let lastModified = await cache.lastModified(deployment: deployment, city: city)
+        let attempt = await Attempt.send(ConditionalGet.request(url: requestURL, lastModified: lastModified), over: session)
+        switch ConditionalGet.reply(attempt, sentURL: requestURL, currentURL: url) as ConditionalGet.Reply<Payload> {
+        case .superseded:
+            return .superseded
+        case .notModified:
             lastReloadedAt = now
-            let lm = http.value(forHTTPHeaderField: "Last-Modified")
-            cache.saveInBackground(body: data, deployment: deployment, city: city, lastModified: lm)
+            return .notModified(cached: cache.bodyForNotModified(
+                callerIsEmpty: callerIsEmpty(), deployment: deployment, city: city))
+        case .fresh(let decoded, body: let body, lastModified: let stamp):
+            lastReloadedAt = now
+            cache.saveInBackground(body: body, deployment: deployment, city: city, lastModified: stamp)
             return .fresh(decoded)
-        } catch {
-            guard url == requestURL else { return .superseded }
+        case .failed(let error):
             throw error
         }
     }

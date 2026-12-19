@@ -45,4 +45,16 @@ struct CatalogCache {
         defaults.removeObject(forKey: bodyKey)
         defaults.removeObject(forKey: etagKey)
     }
+
+    #if DEBUG
+    /// Clears the persisted fetch when the launch asks for it (`KINOWO_CLEAR_CATALOG_CACHE`): UI tests that
+    /// assert on the BUNDLED seed's shape need it deterministically — a prior run's live fetch otherwise
+    /// persists indefinitely and silently wins over a freshly-updated seed.
+    func clearForUITests(_ launch: LaunchEnvironment) {
+        if launch.isSet("KINOWO_CLEAR_CATALOG_CACHE") { clear() }
+    }
+    #else
+    /// Release builds read no UI-test hook.
+    func clearForUITests(_ launch: LaunchEnvironment) {}
+    #endif
 }

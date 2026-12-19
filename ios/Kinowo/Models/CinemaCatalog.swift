@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// A city's cinema universe plus its optional area grouping, as served by
 /// `GET /:city/api/cinemas` (mirrors the web `ApiCityCinemas`). A **flat** city
@@ -19,6 +22,25 @@ struct CinemaCatalog: Codable, Hashable {
     var seasons: [CinemaSeason]?
 
     static let empty = CinemaCatalog(cinemas: [], areas: [])
+
+    /// `GET /{city}/api/cinemas`.
+    static func url(base: URL, slug: String) -> URL { City.apiURL(base: base, slug: slug, endpoint: "cinemas") }
+
+    static func request(url: URL) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.setValue(KinowoUserAgent.value, forHTTPHeaderField: "User-Agent")
+        return request
+    }
+
+    /// The catalog a request's answer carries, or nil when there is none worth keeping: the endpoint was
+    /// re-pointed meanwhile (`sentURL` is no longer `currentURL`, the answer is the old city's), the
+    /// request failed, the status is not 2xx or the body does not decode. Best-effort: the caller's
+    /// prior catalog (or `.empty` = flat) stands then.
+    static func reply(_ attempt: Result<(Data, URLResponse), Error>, sentURL: URL, currentURL: URL) -> CinemaCatalog? {
+        guard sentURL == currentURL, case .success((let data, let response)) = attempt,
+              let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
+        return try? JSONDecoder().decode(CinemaCatalog.self, from: data)
+    }
 
     /// Whether the city is split into areas (vs. a flat cinema list).
     var isSplit: Bool { !areas.isEmpty }

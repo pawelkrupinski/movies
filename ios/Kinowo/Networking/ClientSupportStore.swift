@@ -35,10 +35,7 @@ final class ClientSupportStore {
     func check(baseURL: URL) async {
         var request = URLRequest(url: baseURL.appendingPathComponent("api").appendingPathComponent("client-support"))
         request.setValue(KinowoUserAgent.value, forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await session.data(for: request),
-              let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-              let support = ClientSupport.decode(data)
-        else { return }
-        requiredUpdate = support.ios.updateURL(forVersion: appVersion)
+        let answer = try? await session.data(for: request)
+        requiredUpdate = answer.flatMap { ClientSupport.requiredUpdate(data: $0.0, response: $0.1, appVersion: appVersion) }
     }
 }

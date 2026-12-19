@@ -50,6 +50,7 @@ let authTargets: [Target] = [
             "Auth/PkceVerifier.swift",
             "Auth/AuthRequests.swift",
             "Auth/AccountClient.swift",
+            "Auth/AppleSignIn.swift",
             "Auth/AuthTransport.swift",
             "Storage/UserPreferences.swift",
             "Storage/HiddenFilmsChange.swift",
@@ -59,6 +60,8 @@ let authTargets: [Target] = [
             // `KinowoCore` (where it's unit-tested); the Xcode app target
             // compiles each file exactly once via the pbxproj.
             "Models/Country.swift",
+            // The catalog value `CatalogStore` holds, over `Country` and its wire shape `CountryDTO`.
+            "Models/CatalogSnapshot.swift",
             "Storage/CountrySelection.swift",
             // The independent UI-language preference: `UserPreferences`
             // resolves/persists `selectedLanguage` through it, same reasoning
@@ -208,6 +211,8 @@ let package = Package(
                 // it, and SPM forbids one file in two targets. Tested in
                 // `KinowoAuthTests`. (The Xcode app compiles it once via pbxproj.)
                 "Models/Country.swift",
+                // Same reason: it names `Country`.
+                "Models/CatalogSnapshot.swift",
             ]
         ),
         .testTarget(

@@ -34,6 +34,24 @@ struct LanguagePushRefused: Error, Equatable {
     }
 }
 
+/// What the server's answers to the language sync mean — pure over the response, so the status rules
+/// are tested as values and `HttpLanguageClient` only sends and reads.
+enum LanguageAnswer {
+    /// Throws unless `response` is the 200 that carries the account's pick.
+    static func requireFetched(_ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.userAuthenticationRequired) }
+    }
+
+    /// Throws unless `response` accepted the PUT: `LanguagePushRefused` for a status that never will
+    /// (retrying changes nothing), any other error for one a retry may land.
+    static func requirePushed(_ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard !(200..<300).contains(http.statusCode) else { return }
+        if LanguagePushRefused.isPermanent(http.statusCode) { throw LanguagePushRefused(statusCode: http.statusCode) }
+        throw URLError(.badServerResponse)
+    }
+}
+
 final class HttpLanguageClient: LanguageClient {
     private let session: URLSession
 
@@ -43,9 +61,7 @@ final class HttpLanguageClient: LanguageClient {
 
     func fetch() async throws -> String? {
         let (data, response) = try await session.data(for: Self.stateRequest())
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw URLError(.userAuthenticationRequired)
-        }
+        try LanguageAnswer.requireFetched(response)
         return try JSONDecoder().decode(WireLanguage.self, from: data).language
     }
 
@@ -64,11 +80,7 @@ final class HttpLanguageClient: LanguageClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
         let (_, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        guard (200..<300).contains(http.statusCode) else {
-            if LanguagePushRefused.isPermanent(http.statusCode) { throw LanguagePushRefused(statusCode: http.statusCode) }
-            throw URLError(.badServerResponse)
-        }
+        try LanguageAnswer.requirePushed(response)
     }
 
     /// `/api/me/state`, carrying the app's User-Agent like every other app request.

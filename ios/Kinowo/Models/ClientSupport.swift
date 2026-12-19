@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// Dotted numeric version comparison — the Swift mirror of Scala
 /// `models.ClientVersion` (web/src/main/scala/models/ClientSupport.scala),
@@ -62,5 +65,13 @@ struct ClientSupport: Decodable, Equatable {
 
     static func decode(_ data: Data) -> ClientSupport? {
         try? JSONDecoder().decode(ClientSupport.self, from: data)
+    }
+
+    /// Where to send a build on `appVersion`, from what the server answered: only a 2xx whose body decodes
+    /// and gates this build says anything. Anything else — a non-HTTP answer, an error status, a body that
+    /// doesn't decode — is nil, so an outage of ours never locks anyone out.
+    static func requiredUpdate(data: Data, response: URLResponse, appVersion: String) -> URL? {
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return nil }
+        return decode(data)?.ios.updateURL(forVersion: appVersion)
     }
 }

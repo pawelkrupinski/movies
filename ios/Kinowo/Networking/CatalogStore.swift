@@ -14,16 +14,17 @@ import Observation
 @MainActor
 @Observable
 final class CatalogStore {
-    private(set) var countries: [Country]
-    private(set) var cities: [City]
+    /// What the app runs off now: seeded, persisted or fetched (see `CatalogSnapshot`).
+    private(set) var snapshot: CatalogSnapshot
+    var countries: [Country] { snapshot.countries }
+    var cities: [City] { snapshot.cities }
     /// The server's old-owner table: which country a link naming none means.
-    private(set) var bareSlugOwners: [String: String] = [:]
+    var bareSlugOwners: [String: String] { snapshot.bareSlugOwners }
     /// The server's genre table: what a link's `?genre=` spelling means.
-    private(set) var genreSpellings = GenreSpellings()
+    var genreSpellings: GenreSpellings { snapshot.genreSpellings }
 
     private let session: URLSession
     private let cache: CatalogCache
-    private var etag: String?
     private var lastFetched: Date?
     /// Revalidate at most hourly on foreground; a cold open always revalidates.
     private let staleAfter: TimeInterval = 60 * 60
@@ -31,34 +32,8 @@ final class CatalogStore {
     init(session: URLSession = .shared, cache: CatalogCache = CatalogCache(), launch: LaunchEnvironment) {
         self.session = session
         self.cache = cache
-        #if DEBUG
-        // UI tests that assert on the BUNDLED seed's shape need it deterministically
-        // — a prior interactive/test run's live fetch otherwise persists indefinitely
-        // and silently wins over a freshly-updated seed, since nothing else ever
-        // clears `CatalogCache`.
-        if launch.isSet("KINOWO_CLEAR_CATALOG_CACHE") {
-            cache.clear()
-        }
-        #endif
-        // Prefer the last persisted fetch; else the bundled seed; else the
-        // compile-time fallback registry (should never be needed).
-        if let persisted = cache.load(), let parsed = CatalogBody.decode(persisted.body) {
-            countries = parsed.countries
-            cities = parsed.cities
-            bareSlugOwners = parsed.bareSlugOwners
-            genreSpellings = parsed.genreSpellings
-            etag = persisted.etag
-        } else if let seed = CatalogStore.decodeSeed(cache.loadSeed(from: launch.resources)) {
-            countries = seed.body.countries
-            cities = seed.body.cities
-            bareSlugOwners = seed.body.bareSlugOwners
-            genreSpellings = seed.body.genreSpellings
-            etag = seed.etag
-        } else {
-            countries = Country.all
-            cities = City.all
-            etag = nil
-        }
+        cache.clearForUITests(launch)
+        snapshot = CatalogSnapshot.launch(persisted: cache.load(), seed: cache.loadSeed(from: launch.resources))
     }
 
     /// Cold-open refresh: always revalidates against `baseURL`.
@@ -72,31 +47,17 @@ final class CatalogStore {
     }
 
     private func fetch(baseURL: URL, now: Date) async {
-        var request = URLRequest(url: baseURL.appendingPathComponent("api").appendingPathComponent("catalog"))
-        request.setValue(KinowoUserAgent.value, forHTTPHeaderField: "User-Agent")
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-        if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
-        do {
-            let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { return }
-            if http.statusCode == 304 { lastFetched = now; return }        // unchanged — no body
-            guard (200..<300).contains(http.statusCode) else { return }
-            guard let body = String(data: data, encoding: .utf8), let parsed = CatalogBody.decode(body) else { return }
-            countries = parsed.countries
-            cities = parsed.cities
-            bareSlugOwners = parsed.bareSlugOwners
-            genreSpellings = parsed.genreSpellings
-            etag = http.value(forHTTPHeaderField: "Etag")
+        let attempt = await Attempt.send(CatalogSnapshot.request(baseURL: baseURL, etag: snapshot.etag), over: session)
+        switch CatalogSnapshot.reply(attempt) {
+        case .unchanged:
             lastFetched = now
-            cache.save(body: body, etag: etag)
-        } catch {
-            // Offline / transient: keep whatever's loaded (persisted, seed, or fallback).
+        case .fresh(let fetched, body: let body):
+            snapshot = fetched
+            lastFetched = now
+            cache.save(body: body, etag: fetched.etag)
+        case .ignored:
+            break
         }
-    }
-
-    private static func decodeSeed(_ data: Data?) -> (etag: String, body: CatalogBody.Resolved)? {
-        guard let data, let envelope = try? JSONDecoder().decode(CatalogEnvelope.self, from: data) else { return nil }
-        return (envelope.etag, envelope.catalog.resolved())
     }
 
     // MARK: - Per-country query passthroughs (delegating to the pure helpers)
@@ -152,36 +113,4 @@ final class CatalogStore {
     func currentSlugByFormer(inCountry country: Country) -> [String: String] {
         cities.currentSlugByFormer(inCountry: country.code)
     }
-}
-
-// MARK: - Wire / seed decoding
-
-/// The `/api/catalog` response body (and the `catalog` field of the bundled
-/// seed): `{"countries":[…],"cities":[…],"bareSlugOwners":{…},"genres":{…}}`.
-/// Countries arrive in the wire shape ([CountryDTO]) and are resolved to
-/// [Country]; cities decode directly; `bareSlugOwners` and `genres` are absent
-/// from an older server's catalog.
-struct CatalogBody: Decodable {
-    let countries: [CountryDTO]
-    let cities: [City]
-    let bareSlugOwners: [String: String]?
-    let genres: [String: [String]]?
-
-    typealias Resolved = (countries: [Country], cities: [City], bareSlugOwners: [String: String], genreSpellings: GenreSpellings)
-
-    func resolved() -> Resolved {
-        (countries.compactMap { $0.toCountry() }, cities, bareSlugOwners ?? [:], GenreSpellings(genres ?? [:]))
-    }
-
-    static func decode(_ json: String) -> Resolved? {
-        guard let data = json.data(using: .utf8),
-              let body = try? JSONDecoder().decode(CatalogBody.self, from: data) else { return nil }
-        return body.resolved()
-    }
-}
-
-/// The bundled seed file shape: `{"etag":<server ETag>,"catalog":<body>}`.
-struct CatalogEnvelope: Decodable {
-    let etag: String
-    let catalog: CatalogBody
 }

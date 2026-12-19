@@ -29,4 +29,28 @@ final class PkceVerifierTests: XCTestCase {
         let body = try JSONDecoder().decode([String: String].self, from: NativeSignIn.exchangeBody(code: "c", verifier: verifier))
         XCTAssertEqual(body, ["code": "c", "verifier": verifier])
     }
+
+    private struct Boom: Error {}
+
+    func testTheWebSessionAnswersWithItsURLItsErrorOrACancel() throws {
+        let callback = URL(string: "kinowo://auth-done?code=abc")!
+        XCTAssertEqual(try NativeSignIn.callbackResult(url: callback, error: nil).get(), callback)
+        XCTAssertThrowsError(try NativeSignIn.callbackResult(url: callback, error: Boom()).get(), "an error wins over a URL") {
+            XCTAssertTrue($0 is Boom)
+        }
+        XCTAssertThrowsError(try NativeSignIn.callbackResult(url: nil, error: nil).get()) {
+            XCTAssertEqual(($0 as? URLError)?.code, .cancelled)
+        }
+    }
+
+    func testTheCodeIsTheCallbacksCodeQueryItemOrAThrow() throws {
+        XCTAssertEqual(try NativeSignIn.code(in: URL(string: "kinowo://auth-done?code=abc&x=1")!), "abc")
+        XCTAssertThrowsError(try NativeSignIn.code(in: URL(string: "kinowo://auth-done?error=denied")!))
+        XCTAssertThrowsError(try NativeSignIn.code(in: URL(string: "kinowo://auth-done")!))
+    }
+
+    func testTheStartURLIsRequiredNotOptional() throws {
+        let base = URL(string: "https://kinowo.net")!
+        XCTAssertEqual(try NativeSignIn.requireStartURL(base: base, provider: "google", verifier: "v").path, "/auth/google/start")
+    }
 }

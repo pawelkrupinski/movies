@@ -59,21 +59,29 @@ final class HttpHiddenFilmsClient: HiddenFilmsClient {
     }
 
     func fetch(country: String, etag: String?, lastModified: String?) async throws -> HiddenFilmsFetchResult {
-        var request = URLRequest(url: Self.url(country: country))
-        Self.applyCommonHeaders(&request)
-        if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
-        // Sent alongside If-None-Match too, not just when etag is nil: the
-        // server's own precedence (RFC 7232 §3.3 — If-None-Match wins when
-        // both are present) makes this always safe, and it means a client
-        // that somehow lost its etag but kept lastModified still gets the
-        // cheap path.
-        if let lastModified { request.setValue(lastModified, forHTTPHeaderField: "If-Modified-Since") }
-
+        let request = Self.fetchRequest(country: country, etag: etag, lastModified: lastModified)
         let (data, response) = try await session.data(for: request)
+        return try Self.fetchOutcome(data: data, response: response)
+    }
+
+    /// The conditional GET of a country's state: both validators ride along, not just when the etag is
+    /// nil — the server's own precedence (RFC 7232 §3.3, If-None-Match wins when both are present)
+    /// makes that always safe, and it means a client that somehow lost its etag but kept lastModified
+    /// still gets the cheap path.
+    static func fetchRequest(country: String, etag: String?, lastModified: String?) -> URLRequest {
+        var request = URLRequest(url: url(country: country))
+        applyCommonHeaders(&request)
+        if let etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
+        if let lastModified { request.setValue(lastModified, forHTTPHeaderField: "If-Modified-Since") }
+        return request
+    }
+
+    /// What a GET's answer means: unchanged (304), the current state (200), or a throw.
+    static func fetchOutcome(data: Data, response: URLResponse) throws -> HiddenFilmsFetchResult {
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         if http.statusCode == 304 { return .notModified }
         guard http.statusCode == 200 else { throw URLError(.userAuthenticationRequired) }
-        return .current(try Self.decode(data: data, response: http))
+        return .current(try decode(data: data, response: http))
     }
 
     func hide(country: String, title: String) async throws -> HiddenFilmsResult {
@@ -103,12 +111,17 @@ final class HttpHiddenFilmsClient: HiddenFilmsClient {
         var request = request
         Self.applyCommonHeaders(&request)
         let (data, response) = try await session.data(for: request)
+        return try Self.writeOutcome(data: data, response: response)
+    }
+
+    /// What a write's answer means: the resulting state (200), or the throw `send` documents.
+    static func writeOutcome(data: Data, response: URLResponse) throws -> HiddenFilmsResult {
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard http.statusCode == 200 else {
             if HiddenFilmsWriteRefused.isPermanent(http.statusCode) { throw HiddenFilmsWriteRefused(statusCode: http.statusCode) }
             throw URLError(.userAuthenticationRequired)
         }
-        return try Self.decode(data: data, response: http)
+        return try decode(data: data, response: http)
     }
 
     private static func applyCommonHeaders(_ request: inout URLRequest) {

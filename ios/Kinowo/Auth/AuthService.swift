@@ -44,26 +44,26 @@ final class AuthService: NSObject {
         // leaves the app now; the verifier itself goes to `/auth/exchange`, and
         // lives exactly as long as this sign-in.
         let verifier = PkceVerifier.newVerifier()
-        guard let url = NativeSignIn.startURL(base: kinowoBaseURL, provider: provider, verifier: verifier) else { return }
         do {
-            let callbackURL = try await withCheckedThrowingContinuation { (cont: CheckedContinuation<URL, Error>) in
-                let webAuth = ASWebAuthenticationSession(url: url, callbackURLScheme: "kinowo") { [weak self] url, error in
-                    self?.webAuthSession = nil
-                    if let error { cont.resume(throwing: error); return }
-                    guard let url else { cont.resume(throwing: URLError(.cancelled)); return }
-                    cont.resume(returning: url)
-                }
-                webAuth.presentationContextProvider = self
-                webAuth.prefersEphemeralWebBrowserSession = false
-                self.webAuthSession = webAuth
-                webAuth.start()
-            }
-            if let code = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?
-                .queryItems?.first(where: { $0.name == "code" })?.value {
-                try await exchangeCode(code, verifier: verifier)
-            }
+            let url = try NativeSignIn.requireStartURL(base: kinowoBaseURL, provider: provider, verifier: verifier)
+            let callback = try await webCallback(from: url)
+            try await exchangeCode(try NativeSignIn.code(in: callback), verifier: verifier)
         } catch {
-            // User cancelled
+            // User cancelled, or the callback carried no code: nothing to adopt.
+        }
+    }
+
+    /// Presents the web sign-in sheet at `url` and answers with the `kinowo://` URL it ends on.
+    private func webCallback(from url: URL) async throws -> URL {
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<URL, Error>) in
+            let webAuth = ASWebAuthenticationSession(url: url, callbackURLScheme: "kinowo") { [weak self] url, error in
+                self?.webAuthSession = nil
+                cont.resume(with: NativeSignIn.callbackResult(url: url, error: error))
+            }
+            webAuth.presentationContextProvider = self
+            webAuth.prefersEphemeralWebBrowserSession = false
+            self.webAuthSession = webAuth
+            webAuth.start()
         }
     }
 
@@ -86,17 +86,11 @@ final class AuthService: NSObject {
                 controller.delegate = self
                 controller.performRequests()
             }
-            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
-                  let tokenData = credential.identityToken,
-                  let token = String(data: tokenData, encoding: .utf8) else {
-                return
-            }
-            var fullName: String?
-            if let fn = credential.fullName {
-                let parts = [fn.givenName, fn.familyName].compactMap { $0 }.filter { !$0.isEmpty }
-                if !parts.isEmpty { fullName = parts.joined(separator: " ") }
-            }
-            try await sendToken(provider: "apple", token: token, fullName: fullName)
+            let credential = authorization.credential as? ASAuthorizationAppleIDCredential
+            let name = credential?.fullName
+            let apple = try AppleSignIn.from(identityToken: credential?.identityToken,
+                                             givenName: name?.givenName, familyName: name?.familyName)
+            try await sendToken(provider: "apple", token: apple.token, fullName: apple.fullName)
         } catch {}
     }
 

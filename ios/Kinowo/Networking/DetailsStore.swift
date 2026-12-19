@@ -74,17 +74,10 @@ final class DetailsStore {
     }
 
     func reload(now: Date) async {
-        do {
-            switch try await endpoint.fetch(now: now, callerIsEmpty: { byTitle.isEmpty }) {
-            case .fresh(let decoded):                 byTitle = decoded.keyedByTitle()
-            case .notModified(cached: let cached?):   byTitle = cached.keyedByTitle()
-            case .notModified(cached: nil), .superseded: break
-            }
-        } catch {
-            // Details are non-essential — the listing still renders the
-            // film without synopsis/trailers. Swallow the error rather
-            // than surfacing it; a stale or empty map is acceptable.
-        }
+        // Details are non-essential — the listing still renders the film without synopsis/trailers.
+        // A failed fetch leaves the map as it is: a stale or empty one is acceptable.
+        let outcome = try? await endpoint.fetch(now: now, callerIsEmpty: { byTitle.isEmpty })
+        if case .replaced(let rows)? = outcome?.adoption { byTitle = rows.keyedByTitle() }
     }
 
     func reloadIfStale(now: Date) async {

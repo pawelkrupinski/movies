@@ -16,6 +16,9 @@
 		DD00000000000000000F2A /* LaunchEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000F2A /* LaunchEnvironment.swift */; };
 		DD00000000000000000E01 /* Country.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E01 /* Country.swift */; };
 		DD00000000000000000E07 /* CatalogCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E07 /* CatalogCache.swift */; };
+		DD0000000000000000D104 /* PosterPurge.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D104 /* PosterPurge.swift */; };
+		DD0000000000000000D103 /* ConditionalGet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D103 /* ConditionalGet.swift */; };
+		DD0000000000000000D102 /* CatalogSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D102 /* CatalogSnapshot.swift */; };
 		DD0000000000000000A5C1 /* ClientSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000A5C1 /* ClientSupport.swift */; };
 		DD00000000000000000E02 /* CountrySelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E02 /* CountrySelection.swift */; };
 		DD00000000000000000E09 /* LanguageSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000E09 /* LanguageSelection.swift */; };
@@ -37,6 +40,7 @@
 		DD00000000000000000007 /* RepertoireClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000007 /* RepertoireClient.swift */; };
 		DD00000000000000000F03 /* ConditionalPayloadCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000F03 /* ConditionalPayloadCache.swift */; };
 		DD00000000000000000031 /* AuthService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000031 /* AuthService.swift */; };
+		DD0000000000000000D101 /* AppleSignIn.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D101 /* AppleSignIn.swift */; };
 		DD00000000000000000032 /* StateSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000032 /* StateSyncService.swift */; };
 		DD000000000000000005A1 /* HiddenFilmsReconcile.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000005A1 /* HiddenFilmsReconcile.swift */; };
 		DD000000000000000005A2 /* LanguageSettlement.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000005A2 /* LanguageSettlement.swift */; };
@@ -176,6 +180,9 @@
 		CC00000000000000000F2A /* LaunchEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchEnvironment.swift; sourceTree = "<group>"; };
 		CC00000000000000000E01 /* Country.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Country.swift; sourceTree = "<group>"; };
 		CC00000000000000000E07 /* CatalogCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCache.swift; sourceTree = "<group>"; };
+		CC0000000000000000D104 /* PosterPurge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PosterPurge.swift; sourceTree = "<group>"; };
+		CC0000000000000000D103 /* ConditionalGet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConditionalGet.swift; sourceTree = "<group>"; };
+		CC0000000000000000D102 /* CatalogSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogSnapshot.swift; sourceTree = "<group>"; };
 		CC0000000000000000A5C1 /* ClientSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClientSupport.swift; sourceTree = "<group>"; };
 		CC00000000000000000E02 /* CountrySelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountrySelection.swift; sourceTree = "<group>"; };
 		CC00000000000000000E09 /* LanguageSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSelection.swift; sourceTree = "<group>"; };
@@ -197,6 +204,7 @@
 		CC00000000000000000007 /* RepertoireClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepertoireClient.swift; sourceTree = "<group>"; };
 		CC00000000000000000F03 /* ConditionalPayloadCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConditionalPayloadCache.swift; sourceTree = "<group>"; };
 		CC00000000000000000031 /* AuthService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthService.swift; sourceTree = "<group>"; };
+		CC0000000000000000D101 /* AppleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignIn.swift; sourceTree = "<group>"; };
 		CC00000000000000000032 /* StateSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateSyncService.swift; sourceTree = "<group>"; };
 		CC000000000000000005A1 /* HiddenFilmsReconcile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenFilmsReconcile.swift; sourceTree = "<group>"; };
 		CC000000000000000005A2 /* LanguageSettlement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSettlement.swift; sourceTree = "<group>"; };
@@ -379,6 +387,7 @@
 			isa = PBXGroup;
 			children = (
 				CC00000000000000000031 /* AuthService.swift */,
+				CC0000000000000000D101 /* AppleSignIn.swift */,
 				CC00000000000000000032 /* StateSyncService.swift */,
 				CC000000000000000005A1 /* HiddenFilmsReconcile.swift */,
 				CC000000000000000005A2 /* LanguageSettlement.swift */,
@@ -408,6 +417,9 @@
 				CC00000000000000000F2A /* LaunchEnvironment.swift */,
 				CC00000000000000000F1A /* SystemClock.swift */,
 				CC00000000000000000E07 /* CatalogCache.swift */,
+				CC0000000000000000D104 /* PosterPurge.swift */,
+				CC0000000000000000D103 /* ConditionalGet.swift */,
+				CC0000000000000000D102 /* CatalogSnapshot.swift */,
 				CC0000000000000000A5C1 /* ClientSupport.swift */,
 				CC00000000000000000304 /* HiddenFilmsFilter.swift */,
 				CC00000000000000000303 /* CitySwitchSuppressor.swift */,
@@ -682,6 +694,7 @@
 				DD00000000000000000007 /* RepertoireClient.swift in Sources */,
 				DD00000000000000000F03 /* ConditionalPayloadCache.swift in Sources */,
 				DD00000000000000000031 /* AuthService.swift in Sources */,
+				DD0000000000000000D101 /* AppleSignIn.swift in Sources */,
 				DD00000000000000000032 /* StateSyncService.swift in Sources */,
 				DD000000000000000005A1 /* HiddenFilmsReconcile.swift in Sources */,
 				DD000000000000000005A2 /* LanguageSettlement.swift in Sources */,
@@ -757,6 +770,9 @@
 				DD00000000000000000F2A /* LaunchEnvironment.swift in Sources */,
 				DD00000000000000000F1A /* SystemClock.swift in Sources */,
 				DD00000000000000000E07 /* CatalogCache.swift in Sources */,
+				DD0000000000000000D104 /* PosterPurge.swift in Sources */,
+				DD0000000000000000D103 /* ConditionalGet.swift in Sources */,
+				DD0000000000000000D102 /* CatalogSnapshot.swift in Sources */,
 				DD0000000000000000A5C1 /* ClientSupport.swift in Sources */,
 				DD00000000000000000E02 /* CountrySelection.swift in Sources */,
 				DD00000000000000000E09 /* LanguageSelection.swift in Sources */,

@@ -57,5 +57,26 @@ final class HttpLanguageClientTests: XCTestCase {
         try await client.push("de")
         XCTAssertEqual(agents.withLock { $0 }, [KinowoUserAgent.value, KinowoUserAgent.value])
     }
-}
 
+    // MARK: - What each answer means, as values
+
+    func testAFetchIsOnlyReadFromA200() throws {
+        try LanguageAnswer.requireFetched(httpAnswer(200))
+        XCTAssertThrowsError(try LanguageAnswer.requireFetched(httpAnswer(204)))
+        XCTAssertThrowsError(try LanguageAnswer.requireFetched(httpAnswer(500)))
+        XCTAssertThrowsError(try LanguageAnswer.requireFetched(URLResponse()))
+    }
+
+    func testAPushIsAcceptedOn2xxRefusedOn400AndRetryableOtherwise() throws {
+        try LanguageAnswer.requirePushed(httpAnswer(204))
+        XCTAssertThrowsError(try LanguageAnswer.requirePushed(httpAnswer(400))) {
+            XCTAssertEqual($0 as? LanguagePushRefused, LanguagePushRefused(statusCode: 400))
+        }
+        for status in [401, 403, 500] {
+            XCTAssertThrowsError(try LanguageAnswer.requirePushed(httpAnswer(status))) {
+                XCTAssertNil($0 as? LanguagePushRefused, "\(status) is worth a retry")
+            }
+        }
+        XCTAssertThrowsError(try LanguageAnswer.requirePushed(URLResponse()))
+    }
+}

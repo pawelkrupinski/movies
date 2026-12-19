@@ -48,6 +48,28 @@ enum NativeSignIn {
         return components?.url
     }
 
+    /// `startURL`, or `URLError.badURL` when the base cannot carry one.
+    static func requireStartURL(base: URL, provider: String, verifier: String) throws -> URL {
+        guard let url = startURL(base: base, provider: provider, verifier: verifier) else { throw URLError(.badURL) }
+        return url
+    }
+
+    /// What the web session answered with: the `kinowo://auth-done` URL, the error it failed with, or
+    /// `URLError.cancelled` when it gave neither (the user closed the sheet).
+    static func callbackResult(url: URL?, error: Error?) -> Result<URL, Error> {
+        if let error { return .failure(error) }
+        guard let url else { return .failure(URLError(.cancelled)) }
+        return .success(url)
+    }
+
+    /// The one-shot code a callback URL carries; `URLError.badServerResponse` when it carries none.
+    static func code(in callback: URL) throws -> String {
+        let code = URLComponents(url: callback, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "code" })?.value
+        guard let code else { throw URLError(.badServerResponse) }
+        return code
+    }
+
     /// The `/auth/exchange` body: the deep-link code and the verifier behind it.
     static func exchangeBody(code: String, verifier: String) throws -> Data {
         try JSONEncoder().encode(["code": code, "verifier": verifier])

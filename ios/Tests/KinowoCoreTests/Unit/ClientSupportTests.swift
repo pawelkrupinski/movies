@@ -1,4 +1,5 @@
 import XCTest
+import KinowoTestSupport
 @testable import KinowoCore
 
 /// The Swift mirror of Scala `models.ClientVersion` (web/…/ClientSupport.scala):
@@ -92,5 +93,21 @@ final class ClientSupportTests: XCTestCase {
         XCTAssertEqual(gated.updateURL(forVersion: "2.0"), URL(string: "https://apps.apple.com/app/id1"))
         XCTAssertNil(gated.updateURL(forVersion: "2.1"))
         XCTAssertNil(gated.updateURL(forVersion: "garbage"))
+    }
+
+    // MARK: - What an answer says
+
+    private let gatingBody = Data(#"{"ios":{"minimumVersion":"3.0","storeUrl":"https://apps.apple.com/app/kinowo"}}"#.utf8)
+
+    func testAGatingAnswerSendsAnOldBuildToTheStore() {
+        XCTAssertEqual(ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(200), appVersion: "2.9"),
+                       URL(string: "https://apps.apple.com/app/kinowo"))
+        XCTAssertNil(ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(200), appVersion: "3.0"))
+    }
+
+    func testOnlyA2xxWithADecodableBodySaysAnything() {
+        XCTAssertNil(ClientSupport.requiredUpdate(data: gatingBody, response: httpAnswer(503), appVersion: "1.0"), "an error status fails open")
+        XCTAssertNil(ClientSupport.requiredUpdate(data: gatingBody, response: URLResponse(), appVersion: "1.0"), "not an HTTP answer")
+        XCTAssertNil(ClientSupport.requiredUpdate(data: Data("<html>".utf8), response: httpAnswer(200), appVersion: "1.0"))
     }
 }

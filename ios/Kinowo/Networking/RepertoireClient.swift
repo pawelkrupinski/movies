@@ -95,8 +95,13 @@ final class RepertoireStore {
     /// callers resolve against the catalog. It is adopted even when the URL is
     /// unchanged — re-selecting the same slug on a different country lands here —
     /// so the re-prune always reasons in the city actually being shown.
-    func use(citySlug: String, timeZone: TimeZone? = nil) {
-        if let timeZone { adopt(zone: timeZone) }
+    func use(citySlug: String, timeZone: TimeZone) {
+        adopt(zone: timeZone)
+        use(citySlug: citySlug)
+    }
+
+    /// `use(citySlug:timeZone:)` for a caller with no zone to offer: the one in force stays.
+    func use(citySlug: String) {
         guard endpoint.repoint(citySlug: citySlug) else { return }
         // A new city has its own cinemas/areas — clear so the split panel doesn't
         // briefly show the previous city's areas mid-switch.
@@ -141,12 +146,22 @@ final class RepertoireStore {
             films = RepertoireStore.uiTestFixture(now: now, zone: timeZone, launch: launch)
             return
         }
-        if films.isEmpty, let cached = endpoint.cachedBody() {
-            films = cached
-        }
+        films = films.filledIfEmpty(from: endpoint.cachedBody())
     }
 
     func reload(now: Date) async {
+        // UI tests run against the in-memory fixture, never the network.
+        if uiTestFixtureEnabled { return reloadFromFixture(now: now) }
+        await reloadFromNetwork(now: now)
+    }
+
+    private func reloadFromFixture(now: Date) {
+        error = nil
+        endpoint.markReloaded(now: now)
+        loadedCitySlug = citySlug
+    }
+
+    private func reloadFromNetwork(now: Date) async {
         // A city/country switch mid-fetch re-points the endpoint and kicks its
         // own reload; this one's late response comes back `.superseded` and
         // must neither touch `films` nor clear the NEW request's spinner.
@@ -154,45 +169,33 @@ final class RepertoireStore {
         isLoading = true
         error = nil
         defer { if endpoint.url == requestURL { isLoading = false } }
-        // UI tests run against the in-memory fixture, never the network.
-        if uiTestFixtureEnabled {
-            endpoint.markReloaded(now: now)
-            loadedCitySlug = citySlug
-            return
-        }
         // The cinema catalog (universe + areas) is static per city; fetch it once
         // per city alongside the repertoire, independent of the listing's success.
         await fetchCatalogIfNeeded()
-        do {
-            switch try await endpoint.fetch(now: now, callerIsEmpty: { films.isEmpty }) {
-            case .fresh(let decoded):
-                // Re-prune locally rather than trusting the server's own cutoff:
-                // a foreground reload runs `pruneStaleShowings()` first (see
-                // ContentView's scenePhase handler), and a response generated
-                // even a little earlier than it's applied here would otherwise
-                // silently undo that prune with a payload the server considered
-                // fresh at request time but that has since aged past 30 minutes.
-                films = decoded.prunedPastShowings(now: now, zone: timeZone)
-                loadedCitySlug = citySlug
-            case .notModified(let cached):
-                // 304 says the CACHED body is current — which is only the same
-                // thing as "`films` is current" if the cache was actually read
-                // into it. On a cold launch the disk read happens before the
-                // deep link re-points the store, so it can be skipped for the
-                // wrong city and leave `films` empty; `cached` is then the
-                // entry the conditional header spoke for.
-                //
-                // The disk entry holds the RAW payload from whenever it was
-                // last fetched, so it can carry screenings that have since
-                // crossed the 30-minute cutoff — re-prune it against the
-                // caller's own clock rather than trusting its age.
-                if let cached { films = cached.prunedPastShowings(now: now, zone: timeZone) }
-                loadedCitySlug = citySlug
-            case .superseded:
-                break
-            }
-        } catch {
-            self.error = error
+        let outcome = await Attempt.of { try await endpoint.fetch(now: now, callerIsEmpty: { films.isEmpty }) }
+        switch outcome {
+        case .success(let fetched): adopt(fetched.adoption, now: now)
+        case .failure(let failure): error = failure
+        }
+    }
+
+    /// Takes what a fetch came back with. A reply is re-pruned locally rather than trusted: a foreground
+    /// reload runs `pruneStaleShowings()` first (see ContentView's scenePhase handler), and a response
+    /// generated even a little earlier than it's applied here — or a 304's cached entry, the RAW payload
+    /// from whenever it was last fetched — would otherwise silently undo that prune with screenings that
+    /// have since crossed the 30-minute cutoff.
+    private func adopt(_ adoption: ConditionalFetchOutcome<Film>.Adoption, now: Date) {
+        switch adoption {
+        case .dropped:
+            break
+        case .standing:
+            // 304 says the CACHED body is current, which is the same thing as "`films` is current" only
+            // if the cache was actually read into it — on a cold launch the disk read can happen before
+            // the deep link re-points the store, for the wrong city. `.replaced` carries the entry then.
+            loadedCitySlug = citySlug
+        case .replaced(let rows):
+            films = rows.prunedPastShowings(now: now, zone: timeZone)
+            loadedCitySlug = citySlug
         }
     }
 
@@ -202,21 +205,13 @@ final class RepertoireStore {
     private func fetchCatalogIfNeeded() async {
         guard catalogCitySlug != citySlug else { return }
         let city = citySlug
-        let deployment = base
-        let catalogURL = City.apiURL(base: deployment, slug: city, endpoint: "cinemas")
-        do {
-            var request = URLRequest(url: catalogURL)
-            request.setValue(KinowoUserAgent.value, forHTTPHeaderField: "User-Agent")
-            let (data, response) = try await session.data(for: request)
-            // Same late-landing guard as `reload`: the switch already cleared
-            // `catalog` for the new city, don't refill it with the old one's.
-            guard citySlug == city, base == deployment,
-                  let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return }
-            self.catalog = try JSONDecoder().decode(CinemaCatalog.self, from: data)
-            self.catalogCitySlug = city
-        } catch {
-            // Leave the current catalog; the flat pill-bar path is unaffected.
-        }
+        let sent = CinemaCatalog.url(base: base, slug: city)
+        let attempt = await Attempt.send(CinemaCatalog.request(url: sent), over: session)
+        // Same late-landing guard as `reload`: the switch already cleared `catalog` for the new city,
+        // don't refill it with the old one's.
+        guard let fetched = CinemaCatalog.reply(attempt, sentURL: sent, currentURL: CinemaCatalog.url(base: base, slug: citySlug)) else { return }
+        catalog = fetched
+        catalogCitySlug = city
     }
 
     func reloadIfStale(now: Date) async {
@@ -239,12 +234,8 @@ final class RepertoireStore {
     /// `lastPurgeDay` is the day the previous purge ran (`UserPreferences.posterPurgeDay`);
     /// returns the day to record when this call purged, nil when it did nothing.
     func reconcilePostersIfNeeded(now: Date, lastPurgeDay: String?) async -> String? {
-        guard !films.isEmpty else { return nil }
         let today = DateFilter.iso(now, zone: timeZone)
-        guard lastPurgeDay != today else { return nil }
-        let keepURLs = films.flatMap { film -> [URL] in
-            (film.posterURL.map { [$0] } ?? []) + film.fallbackPosterURLs
-        }
+        guard let keepURLs = PosterPurge.keepURLs(films: films, lastPurgeDay: lastPurgeDay, today: today) else { return nil }
         await posters.reconcile(keepURLs: keepURLs)
         return today
     }
