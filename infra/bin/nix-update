@@ -53,13 +53,15 @@ import image_pins  # beside this script: the container image pins no other bumpe
 import nix_path  # beside this script: where nix is when PATH lacks it
 from nix_update_body import ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, package_rows, pull_request_body  # beside this script: the pull request's body
 from nix_update_inputs import updated_inputs  # beside this script: the flake inputs it moves
-from nix_update_mongodb import (MONGODB_FILE, REPO, ROOT, MongodbBump, Refused, bump_mongodb, is_release,  # beside this script: the pinned package
-                                mongodb_shape, run, version_key)
+from nix_update_mongodb import (MONGODB_FILE, REPO, ROOT, MongodbBump, Refused, Shell, bump_mongodb, is_release,  # beside this script: the pinned package
+                                mongodb_shape, version_key)
 import nix_update_selftest  # beside this script: `--self-test`
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http  # noqa: E402
+from tool_process import SubprocessRunner  # noqa: E402
 
 
 # ---- flake.lock -------------------------------------------------------------------------------
@@ -68,19 +70,19 @@ def locked_inputs(lock: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {name: node["locked"] for name, node in lock["nodes"].items() if "locked" in node}
 
 
-def hosts(tree: pathlib.Path) -> List[str]:
-    code, out, err = run(["nix", "eval", "--json", ".#nixosConfigurations", "--apply", "builtins.attrNames"], tree)
+def hosts(shell: Shell, tree: pathlib.Path) -> List[str]:
+    code, out, err = shell.run(["nix", "eval", "--json", ".#nixosConfigurations", "--apply", "builtins.attrNames"], tree)
     if code != 0:
         raise RuntimeError(err.strip()[-2000:])
     return json.loads(out)
 
 
-def instantiate(tree: pathlib.Path, names: List[str]) -> Tuple[Dict[str, str], Dict[str, str]]:
+def instantiate(shell: Shell, tree: pathlib.Path, names: List[str]) -> Tuple[Dict[str, str], Dict[str, str]]:
     """{host: .drv} from evaluation alone, and {host: error} for those that would not evaluate."""
     drvs, errors = {}, {}
     for name in names:
-        code, out, err = run(["nix", "eval", "--raw",
-                              f".#nixosConfigurations.{name}.config.system.build.toplevel.drvPath"], tree)
+        code, out, err = shell.run(["nix", "eval", "--raw",
+                                    f".#nixosConfigurations.{name}.config.system.build.toplevel.drvPath"], tree)
         if code != 0:
             errors[name] = err.strip()[-1500:]
         else:
@@ -88,15 +90,15 @@ def instantiate(tree: pathlib.Path, names: List[str]) -> Tuple[Dict[str, str], D
     return drvs, errors
 
 
-def build(drvs: Dict[str, str]) -> Dict[str, Tuple[Optional[str], Optional[str]]]:
+def build(shell: Shell, drvs: Dict[str, str]) -> Dict[str, Tuple[Optional[str], Optional[str]]]:
     """Build every .drv in ONE nix process (shared dependencies built once), then ask per host --
     each host's own error comes from its own retry, not the shared run's tail."""
     if not drvs:
         return {}
-    run(["nix", "build", "--keep-going", "--no-link", "--max-jobs", "auto"] + [f"{d}^*" for d in drvs.values()], REPO)
+    shell.run(["nix", "build", "--keep-going", "--no-link", "--max-jobs", "auto"] + [f"{d}^*" for d in drvs.values()], REPO)
     built = {}
     for name, drv in drvs.items():
-        code, out, err = run(["nix", "build", "--no-link", "--print-out-paths", f"{drv}^*"], REPO)
+        code, out, err = shell.run(["nix", "build", "--no-link", "--print-out-paths", f"{drv}^*"], REPO)
         built[name] = (out.strip(), None) if code == 0 else (None, err.strip()[-1500:])
     return built
 
@@ -137,19 +139,19 @@ def moved_inputs(old_in: Dict[str, Dict[str, Any]], new_in: Dict[str, Dict[str, 
     return sorted(n for n in new_in if old_in.get(n, {}).get("narHash") != new_in[n].get("narHash"))
 
 
-def _closure_changes(old_path: str, new_path: str) -> List[str]:
+def _closure_changes(shell: Shell, old_path: str, new_path: str) -> List[str]:
     """The `package: old -> new` lines `nix store diff-closures` prints between two closures."""
-    _, diff, _ = run(["nix", "store", "diff-closures", old_path, new_path], REPO)
+    _, diff, _ = shell.run(["nix", "store", "diff-closures", old_path, new_path], REPO)
     matches = filter(None, (DIFF_LINE.match(ANSI.sub("", line).strip()) for line in diff.splitlines()))
     return [f"{m['pkg']}: {m['change']}" for m in matches]
 
 
-def host_changes(old_tree: pathlib.Path, names: List[str]) -> Tuple[Dict[str, List[str]], Dict[str, str]]:
+def host_changes(shell: Shell, old_tree: pathlib.Path, names: List[str]) -> Tuple[Dict[str, List[str]], Dict[str, str]]:
     """Every host built before and after: ({package change: hosts}, {host: why it fails}); a host broken before
     this change as well has nothing to compare against."""
-    old_drvs, _ = instantiate(old_tree, names)
-    new_drvs, new_eval_errors = instantiate(REPO, names)
-    old_built, new_built = build(old_drvs), build(new_drvs)
+    old_drvs, _ = instantiate(shell, old_tree, names)
+    new_drvs, new_eval_errors = instantiate(shell, REPO, names)
+    old_built, new_built = build(shell, old_drvs), build(shell, new_drvs)
     changes: Dict[str, List[str]] = {}
     failed: Dict[str, str] = {}
     for name in names:
@@ -161,16 +163,16 @@ def host_changes(old_tree: pathlib.Path, names: List[str]) -> Tuple[Dict[str, Li
         if error:
             failed[name] = "does not build:\n" + error
         elif old_path:
-            for change in _closure_changes(old_path, str(new_path)):
+            for change in _closure_changes(shell, old_path, str(new_path)):
                 changes.setdefault(change, []).append(name)
     return changes, failed
 
 
-def caught_up_note(names: List[str], bumped: List[MongodbBump]) -> str:
+def caught_up_note(shell: Shell, names: List[str], bumped: List[MongodbBump]) -> str:
     """When nixpkgs catches up with the pin, mongodb-options.nix says to drop the override."""
     if "mongo-1" not in names:
         return ""
-    code, nixpkgs_mongo, _ = run(["nix", "eval", "--raw", ".#nixosConfigurations.mongo-1.pkgs.mongodb-ce.version"], REPO)
+    code, nixpkgs_mongo, _ = shell.run(["nix", "eval", "--raw", ".#nixosConfigurations.mongo-1.pkgs.mongodb-ce.version"], REPO)
     pinned = (bumped[0].take if bumped else None) or mongodb_shape((REPO / MONGODB_FILE).read_text())[0]
     version = nixpkgs_mongo.strip()
     if code == 0 and is_release(version) and version_key(version) >= version_key(pinned):
@@ -179,10 +181,10 @@ def caught_up_note(names: List[str], bumped: List[MongodbBump]) -> str:
     return ""
 
 
-def write_proposal(out: pathlib.Path, u: Upgrade, summary: List[str]) -> int:
+def write_proposal(shell: Shell, out: pathlib.Path, u: Upgrade, summary: List[str]) -> int:
     """changes.patch, title, body.md and summary.md; 1 when git has no diff to propose."""
     print("\n".join(package_rows(u)))
-    code, diff, err = run(["git", "diff"], ROOT)
+    code, diff, err = shell.run(["git", "diff"], ROOT)
     if code != 0 or not diff:
         print(f"git diff failed or was empty: {err}", file=sys.stderr)
         return 1
@@ -203,11 +205,11 @@ def pinned_summary(pinned: PinnedUpgrades) -> List[str]:
             + [f"{f.name} {f.later} is a newer major, not proposed" for f in pinned.held] + pinned.notes)
 
 
-def refreshed_inputs(old_tree: pathlib.Path) -> Optional[Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], List[str]]]:
+def refreshed_inputs(shell: Shell, old_tree: pathlib.Path) -> Optional[Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], List[str]]]:
     """flake.lock after `nix flake update`: (old inputs, new inputs, those that moved); None when the update failed."""
     old_lock = json.loads((old_tree / "flake.lock").read_text())
     old_in = locked_inputs(old_lock)
-    code, _, err = run(["nix", "flake", "update"] + updated_inputs(old_lock), REPO)
+    code, _, err = shell.run(["nix", "flake", "update"] + updated_inputs(old_lock), REPO)
     if code != 0:
         print(f"nix flake update failed:\n{err}", file=sys.stderr)
         return None
@@ -226,16 +228,16 @@ def _anything_moved(pinned: PinnedUpgrades, moved: List[str], image_rows: List[D
     return bool(pinned.bumped or moved or any(r["action"] == "bumped" and not r["gitops"] for r in image_rows))
 
 
-def _host_names(pinned: PinnedUpgrades, moved: List[str]) -> Optional[List[str]]:
+def _host_names(shell: Shell, pinned: PinnedUpgrades, moved: List[str]) -> Optional[List[str]]:
     """Every host, when anything Nix moved (nothing to build for an image pin alone); None when they cannot be listed."""
     try:
-        return hosts(REPO) if pinned.bumped or moved else []
+        return hosts(shell, REPO) if pinned.bumped or moved else []
     except RuntimeError as e:
         print(f"could not list the hosts: {e}", file=sys.stderr)
         return None
 
 
-def update(old_tree: pathlib.Path, out: pathlib.Path, http: Http) -> int:
+def update(old_tree: pathlib.Path, out: pathlib.Path, http: Http, shell: Shell) -> int:
     pinned = pinned_upgrades(http)
     # Container image pins (infra/bin/image_pins.py): this checkout's are rewritten, movies-gitops' only listed
     # (they move in that repository's own PR, image_pins.py --gitops-out).
@@ -244,7 +246,7 @@ def update(old_tree: pathlib.Path, out: pathlib.Path, http: Http) -> int:
     summary = pinned_summary(pinned) + image_summary(image_rows)
     status = 1 if pinned.failed or image_failures else 0
 
-    inputs = refreshed_inputs(old_tree)
+    inputs = refreshed_inputs(shell, old_tree)
     if inputs is None:
         return 2
     old_in, new_in, moved = inputs
@@ -256,15 +258,15 @@ def update(old_tree: pathlib.Path, out: pathlib.Path, http: Http) -> int:
 
     # Every host, before and after: proves the new tree BUILDS (the PR's own CI only evaluates) and says what actually
     # changes on the machines. Nothing Nix moved (only image pins): nothing to build.
-    names = _host_names(pinned, moved)
+    names = _host_names(shell, pinned, moved)
     if names is None:
         return 2
-    changes, failed = host_changes(old_tree, names)
+    changes, failed = host_changes(shell, old_tree, names)
     if failed:
         summary.append(f"{len(failed)} host(s) do not build: {', '.join(sorted(failed))}")
     upgrade = Upgrade(pinned, old_in, new_in, moved, image_rows, image_failures, names, changes, failed,
-                      caught_up_note(names, pinned.bumped))
-    return write_proposal(out, upgrade, summary) or status
+                      caught_up_note(shell, names, pinned.bumped))
+    return write_proposal(shell, out, upgrade, summary) or status
 
 
 def main():
@@ -283,7 +285,7 @@ def main():
     except nix_path.NixNotFound as exc:
         print(exc, file=sys.stderr)
         return 2
-    return update(args.old.resolve(), args.out, Http.here())
+    return update(args.old.resolve(), args.out, Http.here(), Shell(SubprocessRunner(), machine.environment()))
 
 
 if __name__ == "__main__":

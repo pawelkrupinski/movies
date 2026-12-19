@@ -5,16 +5,20 @@ infra/test/test_backtest_alerts.py). The files are read by `read_yaml` alone; ev
 
 from __future__ import annotations
 
-import glob
 import os
 import re
+import sys
 from typing import AbstractSet, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 import yaml
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
+from seams.tool_files import Files  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 INFRA = os.path.dirname(HERE)
-RULES_GLOB = os.path.join(INFRA, "nix", "files", "monitoring", "rules", "*.rules")
+RULES_DIR = os.path.join(INFRA, "nix", "files", "monitoring", "rules")
+RULES_SUFFIX = ".rules"
 GRAFANA_RULES = os.path.join(INFRA, "nix", "files", "monitoring", "grafana", "alerting", "alert-rules.yaml")
 BASELINE = os.path.join(INFRA, "test", "alert-backtest.json")
 ALLOWLIST = os.path.join(INFRA, "test", "alert-backtest-allowlist.yml")
@@ -24,21 +28,20 @@ Rule = Dict[str, Any]
 Document = Mapping[str, Any]
 
 
-def read_yaml(path: str) -> Any:
+def read_yaml(files: Files, path: str) -> Any:
     """The YAML at `path`; None when there is no such file."""
     try:
-        with open(path, encoding="utf-8") as handle:
-            return yaml.safe_load(handle)
+        return yaml.safe_load(files.read_text(path))
     except FileNotFoundError:
         return None
 
 
-def load_yaml(path: str, default: Any) -> Any:
-    return read_yaml(path) or default
+def load_yaml(files: Files, path: str, default: Any) -> Any:
+    return read_yaml(files, path) or default
 
 
-def rule_files(pattern: str) -> List[str]:
-    return sorted(glob.glob(pattern))
+def rule_files(files: Files, directory: str) -> List[str]:
+    return [os.path.join(directory, name) for name in files.list(directory, RULES_SUFFIX)]
 
 
 def _named(path: str, document: Any) -> Tuple[str, Document]:
@@ -46,8 +49,8 @@ def _named(path: str, document: Any) -> Tuple[str, Document]:
     return os.path.basename(path), document or {}
 
 
-def _documents(paths: Iterable[str]) -> List[Tuple[str, Document]]:
-    return [_named(path, read_yaml(path)) for path in paths]
+def _documents(files: Files, paths: Iterable[str]) -> List[Tuple[str, Document]]:
+    return [_named(path, read_yaml(files, path)) for path in paths]
 
 
 def _rules_of(document: Document) -> Iterable[Rule]:
@@ -80,7 +83,7 @@ def alerts_of(prometheus: Sequence[Tuple[str, Document]], grafana: Sequence[Tupl
     return alerts
 
 
-def load_rules(pattern: str = RULES_GLOB, grafana: Optional[str] = GRAFANA_RULES) -> Dict[str, Rule]:
+def load_rules(files: Files, directory: str = RULES_DIR, grafana: Optional[str] = GRAFANA_RULES) -> Dict[str, Rule]:
     """{alert: rule dict + file} across every Prometheus rule file and the Grafana-managed rules.
 
     A Grafana rule is translated into the Prometheus alert it is equivalent to, keyed by its uid:
@@ -88,7 +91,7 @@ def load_rules(pattern: str = RULES_GLOB, grafana: Optional[str] = GRAFANA_RULES
     `(query) <op> <threshold>`, plus `or absent(query)` when its no-data state is Alerting. Any
     other shape is refused rather than guessed at.
     """
-    return alerts_of(_documents(rule_files(pattern)), _documents([grafana] if grafana else []))
+    return alerts_of(_documents(files, rule_files(files, directory)), _documents(files, [grafana] if grafana else []))
 
 
 def recordings_of(documents: Sequence[Tuple[str, Document]]) -> Dict[str, Rule]:
@@ -114,8 +117,8 @@ def _record(records: Dict[str, Rule], seen: Set[str], rule: Rule) -> None:
     records[name] = {"expr": str(rule["expr"]).strip(), "interval": rule["_interval"] or "1m"}
 
 
-def load_recordings(pattern: str = RULES_GLOB) -> Dict[str, Rule]:
-    return recordings_of(_documents(rule_files(pattern)))
+def load_recordings(files: Files, directory: str = RULES_DIR) -> Dict[str, Rule]:
+    return recordings_of(_documents(files, rule_files(files, directory)))
 
 
 def grafana_as_prometheus(rule: Rule, file: str) -> Rule:

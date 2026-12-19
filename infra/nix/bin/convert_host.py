@@ -22,13 +22,14 @@ from __future__ import annotations
 import json
 import os
 import pathlib
-import subprocess
 import sys
-import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+from processes import machine  # noqa: E402
+from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 FLAKE_DIR = os.path.dirname(os.path.dirname(HERE))
@@ -67,48 +68,56 @@ def say(text: str) -> None:
     print(text, flush=True)
 
 
-def pause() -> None:
-    time.sleep(float(os.environ.get("CONVERT_HOST_POLL_SECONDS", "5")))
+class Outside:
+    """Everything the conversion reaches outside itself, in one value main builds once: the programs it runs (`runner`,
+    under `env`) and the wait between probes (`clock`; CONVERT_HOST_POLL_SECONDS replaces its 5 s)."""
 
+    def __init__(self, runner: Runner, env: Mapping[str, str], clock: Clock) -> None:
+        self.runner, self.env, self.clock = runner, env, clock
 
-def output(argv: List[str], stdin: Optional[str] = None, quiet: bool = False) -> str:
-    """`argv`'s stdout without its trailing newlines (as `$(...)`); a failure ends the run with its status."""
-    done = subprocess.run(argv, input=stdin, text=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL if quiet else None)
-    if done.returncode != 0:
-        raise Stop(done.returncode)
-    return done.stdout.rstrip("\n")
+    def pause(self) -> None:
+        self.clock.sleep(float(self.env.get("CONVERT_HOST_POLL_SECONDS", "5")))
 
+    def probe(self, argv: List[str]) -> Captured:
+        """`argv` run to its end, its stderr kept out of the operator's way: whatever it answered, never a Stop."""
+        return self.runner.capture(Command(argv, self.env))
 
-def api(*args: str) -> str:
-    """curl to the Hetzner API. The bearer header goes in through a curl config on stdin, so the token is never in
-    argv (ps)."""
-    config = 'header = "Authorization: Bearer %s"\n' % os.environ["HETZNER_API_TOKEN"]
-    return output(["curl", "-fsS", "-K", "-", "-H", "Content-Type: application/json", *args], stdin=config)
+    def output(self, argv: List[str], stdin: Optional[str] = None, quiet: bool = False) -> str:
+        """`argv`'s stdout without its trailing newlines (as `$(...)`); a failure ends the run with its status."""
+        done = self.runner.capture(Command(argv, self.env, input=stdin, stderr_through=not quiet))
+        if done.code != 0:
+            raise Stop(done.code)
+        return done.stdout.rstrip("\n")
+
+    def api(self, *args: str) -> str:
+        """curl to the Hetzner API. The bearer header goes in through a curl config on stdin, so the token is never in
+        argv (ps)."""
+        config = 'header = "Authorization: Bearer %s"\n' % self.env["HETZNER_API_TOKEN"]
+        return self.output(["curl", "-fsS", "-K", "-", "-H", "Content-Type: application/json", *args], stdin=config)
 
 
 def ssh(ip: str, command: str) -> List[str]:
     return ["ssh", *SSH_OPTIONS, "root@" + ip, command]
 
 
-def rescue(host: str, server: str) -> None:
+def rescue(outside: Outside, host: str, server: str) -> None:
     """The operator SSH key, looked up by NAME (its id changes every time the key is rotated), injected into the
     rescue system -- NOT into the installed system, which gets its keys from nix/modules/fleet/accounts.nix -- then a
     HARD RESET into it: a machine that declines to shut down cleanly would otherwise sit in the old system
     indefinitely, and there is nothing on these disks to lose."""
-    found: Dict[str, Any] = json.loads(api(API + "/ssh_keys?name=pawel.krupinski%40gmail.com"))
+    found: Dict[str, Any] = json.loads(outside.api(API + "/ssh_keys?name=pawel.krupinski%40gmail.com"))
     keys: List[Dict[str, Any]] = found.get("ssh_keys") or [{}]
     key: Optional[object] = keys[0].get("id")
     if key is None:
         raise Stop(1, "convert-host: no Hetzner SSH key named pawel.krupinski@gmail.com in this project")
     say("==> enabling rescue on %s (%s)" % (host, server))
-    api("-X", "POST", "-d", '{"type":"linux64","ssh_keys":[%s]}' % key, "%s/servers/%s/actions/enable_rescue"
+    outside.api("-X", "POST", "-d", '{"type":"linux64","ssh_keys":[%s]}' % key, "%s/servers/%s/actions/enable_rescue"
         % (API, server))
     say("==> resetting %s into rescue" % host)
-    api("-X", "POST", "%s/servers/%s/actions/reset" % (API, server))
+    outside.api("-X", "POST", "%s/servers/%s/actions/reset" % (API, server))
 
 
-def wait_for_rescue(ip: str) -> None:
+def wait_for_rescue(outside: Outside, ip: str) -> None:
     """THREE CONSECUTIVE `rescue` ANSWERS from `hostname` (Hetzner's rescue system is literally called `rescue`, which
     no Ubuntu image matches by accident). The reset is asynchronous, so the first connection is usually still the old
     system; and the rescue system starts sshd early and carries on initialising, so one answer is routinely followed by
@@ -117,18 +126,17 @@ def wait_for_rescue(ip: str) -> None:
     say("==> waiting for the rescue system on " + ip)
     stable = 0
     for _ in range(PROBES):
-        probe = subprocess.run(ssh(ip, "hostname"), text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        stable = stable + 1 if probe.stdout.rstrip("\n") == "rescue" else 0
+        stable = stable + 1 if outside.probe(ssh(ip, "hostname")).stdout.rstrip("\n") == "rescue" else 0
         if stable >= 3:
             return
-        pause()
+        outside.pause()
     raise Stop(1, "convert-host: %s never came up as the rescue system (waited 5 minutes).\n"
                   "  Check the machine in the Hetzner console; it may have booted the installed system\n"
                   "  instead, which means enable_rescue did not take before the reset." % ip)
 
 
-def declared_disk(host: str) -> str:
-    declared = output(["nix", "--extra-experimental-features", "nix-command flakes", "eval", "--raw",
+def declared_disk(outside: Outside, host: str) -> str:
+    declared = outside.output(["nix", "--extra-experimental-features", "nix-command flakes", "eval", "--raw",
                        "%s#nixosConfigurations.%s.config.disko.devices.disk.main.device" % (FLAKE_DIR, host)])
     say("    layout names: " + declared)
     if "/scsi-0HC_Volume_" in declared:
@@ -139,7 +147,7 @@ def declared_disk(host: str) -> str:
     return declared
 
 
-def check_root_disk(host: str, ip: str) -> None:
+def check_root_disk(outside: Outside, host: str, ip: str) -> None:
     """REFUSE TO INSTALL ONTO A HETZNER VOLUME -- the failure that cost mongo-1 a rebuild on 2026-08-29: its layout
     named `/dev/sda`, an attached volume won the race for that name, and disko formatted the DATABASE'S DISK. The
     layouts now name the root disk by its own serial (scsi-0QEMU_QEMU_HARDDISK_<serial>), which a volume can never be
@@ -147,50 +155,48 @@ def check_root_disk(host: str, ip: str) -> None:
     the declared device is present there (absent: the install would fail late and confusingly) and is not a volume
     (one: it would succeed catastrophically)."""
     say("==> checking the declared root disk on " + host)
-    declared = declared_disk(host)
-    resolved = output(ssh(ip, "readlink -f '%s' 2>/dev/null || true" % declared))
+    declared = declared_disk(outside, host)
+    resolved = outside.output(ssh(ip, "readlink -f '%s' 2>/dev/null || true" % declared))
     if not resolved:
         print("convert-host: REFUSING -- %s does not exist on %s.\n  Disks actually present there:" % (declared, host),
               file=sys.stderr, flush=True)
-        subprocess.run(ssh(ip, "lsblk -dno NAME,SIZE,SERIAL"), stdout=sys.stderr)
+        print(outside.probe(ssh(ip, "lsblk -dno NAME,SIZE,SERIAL")).stdout, end="", file=sys.stderr)
         raise Stop(1)
-    if resolved in output(ssh(ip, VOLUMES)).split():
+    if resolved in outside.output(ssh(ip, VOLUMES)).split():
         raise Stop(1, "convert-host: REFUSING -- %s resolves to %s on %s, which is a Hetzner VOLUME.\n"
                       "  This is the mongo-1 failure of 2026-08-29. Installing would destroy that volume's data."
                    % (declared, resolved, host))
     say("    resolves to %s, which is not a volume -- proceeding" % resolved)
 
 
-def install(host: str, ip: str) -> None:
+def install(outside: Outside, host: str, ip: str) -> None:
     """--build-on-remote because the operator's machine is aarch64-darwin and cannot produce an x86_64-linux closure
     at all; the rescue system has enough disk and RAM to do it. nixos-anywhere REBOOTS as its last act, so this waits
     for the machine to come back BEFORE touching known_hosts: a keyscan racing that reboot records the rescue system's
     key or nothing at all (monitoring-1, 2026-08-29)."""
     say("==> installing NixOS on %s from %s#%s" % (host, FLAKE_DIR, host))
-    output(["nix", "run", "nixpkgs#nixos-anywhere", "--", "--flake", "%s#%s" % (FLAKE_DIR, host), "--build-on-remote",
+    outside.output(["nix", "run", "nixpkgs#nixos-anywhere", "--", "--flake", "%s#%s" % (FLAKE_DIR, host), "--build-on-remote",
             "root@" + ip])
     say("==> waiting for %s to come back up as NixOS" % host)
     for _ in range(PROBES):
-        if subprocess.run(["ssh", *UNPINNED, "-o", "BatchMode=yes", "root@" + ip, "test -e /etc/NIXOS"],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        if outside.probe(["ssh", *UNPINNED, "-o", "BatchMode=yes", "root@" + ip, "test -e /etc/NIXOS"]).code == 0:
             return
-        pause()
+        outside.pause()
 
 
-def refresh_host_key(ip: str, files: Files) -> None:
+def refresh_host_key(outside: Outside, ip: str, files: Files) -> None:
     """THE HOST KEY HAS CHANGED, and every later tool checks it strictly: the machine minted a fresh
     ssh_host_ed25519_key on first boot, so the old entry now looks exactly like a man-in-the-middle and stops
     `nixos-rebuild --target-host`. Re-learning it here is safe: we installed this machine ourselves, seconds ago. A
     keyscan that returns nothing is said loudly -- its silence is what produced the monitoring-1 confusion."""
     say("==> refreshing the host key for %s (it changed during the install)" % ip)
-    subprocess.run(["ssh-keygen", "-R", ip], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    scan = subprocess.run(["ssh-keyscan", "-t", "ed25519", ip], text=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL).stdout
+    outside.probe(["ssh-keygen", "-R", ip])
+    scan = outside.probe(["ssh-keyscan", "-t", "ed25519", ip]).stdout
     if not any(scan.splitlines()):
         print("    WARNING: ssh-keyscan returned nothing for %s.\n    Re-run once it answers:  ssh-keygen -R %s && "
               "ssh-keyscan -t ed25519 %s >> ~/.ssh/known_hosts" % (ip, ip, ip), file=sys.stderr, flush=True)
         return
-    files.append_text(os.path.join(os.environ["HOME"], ".ssh", "known_hosts"), scan)
+    files.append_text(os.path.join(outside.env["HOME"], ".ssh", "known_hosts"), scan)
 
 
 def finished(host: str, ip: str) -> str:
@@ -224,19 +230,19 @@ def chosen(argv: List[str]) -> Tuple[str, str, str]:
     return host, server, ip
 
 
-def main(argv: List[str], files: Files) -> int:
+def main(argv: List[str], files: Files, outside: Outside) -> int:
     # The Hetzner token comes from the operator's Touch ID vault (`movies/HETZNER_API_TOKEN`), never from a file:
     # missing from the environment, the tool re-runs itself under `secrets run` (one Touch ID). Done FIRST, before the
     # irreversible-confirmation prompt, so nobody is asked to confirm twice.
-    if not os.environ.get("HETZNER_API_TOKEN"):
-        os.execvp("secrets", ["secrets", "run", "movies", "HETZNER_API_TOKEN", "--", os.path.realpath(__file__), *argv])
+    if not outside.env.get("HETZNER_API_TOKEN"):
+        machine.replace(["secrets", "run", "movies", "HETZNER_API_TOKEN", "--", os.path.realpath(__file__), *argv])
     try:
         host, server, ip = chosen(argv)
-        rescue(host, server)
-        wait_for_rescue(ip)
-        check_root_disk(host, ip)
-        install(host, ip)
-        refresh_host_key(ip, files)
+        rescue(outside, host, server)
+        wait_for_rescue(outside, ip)
+        check_root_disk(outside, host, ip)
+        install(outside, host, ip)
+        refresh_host_key(outside, ip, files)
     except Stop as stop:
         if stop.message:
             print(stop.message, file=sys.stderr)
@@ -246,4 +252,4 @@ def main(argv: List[str], files: Files) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], Files.here()))
+    sys.exit(main(sys.argv[1:], Files.here(), Outside(SubprocessRunner(), machine.environment(), SystemClock())))

@@ -259,7 +259,7 @@ class Verdict(unittest.TestCase):
         self.assertIn("'episode'", problem)
 
     def test_the_per_host_breaker_alert_is_judged_by_its_episodes(self):
-        allow = (bt.load_yaml(bt.ALLOWLIST, {}).get("allow") or {}).get("WorkerHttpHostCircuitOpen") or {}
+        allow = (bt.load_yaml(FILES, bt.ALLOWLIST, {}).get("allow") or {}).get("WorkerHttpHostCircuitOpen") or {}
         self.assertEqual(bt.verdict(stats(0.118, 3), BUDGET, allow, [], True), ("ok", None))
         self.assertEqual(bt.verdict(stats(0.165, 15), BUDGET, allow, [], True)[0], "noisy")
 
@@ -311,9 +311,18 @@ class GrafanaTranslation(unittest.TestCase):
         self.assertEqual(bt.grafana_as_prometheus(rule, "f")["expr"],
                          "((min(up)) < 1.0) or absent(min(up))")
 
+    def test_the_rules_are_read_through_files_by_suffix_and_a_missing_file_is_its_default(self):
+        files = Files.in_memory()
+        files.write_bytes("/r/a.rules", b"groups:\n- name: g\n  interval: 5m\n  rules:\n  - alert: A\n    expr: up == 0\n"
+                                       b"  - record: r:x\n    expr: sum(up)\n")
+        files.write_bytes("/r/notes.txt", b"groups:\n- name: g\n  rules:\n  - alert: Ignored\n    expr: up\n")
+        self.assertEqual(["A"], sorted(bt.load_rules(files, "/r", None)))
+        self.assertEqual({"r:x": {"expr": "sum(up)", "interval": "5m"}}, bt.load_recordings(files, "/r"))
+        self.assertEqual({"d": 1}, bt.load_yaml(files, "/nope.yml", {"d": 1}))
+
     def test_every_rule_in_the_tree_loads(self):
         # A shape the translation refuses is a loud error here, not a silent skip at run time.
-        alerts = bt.load_rules()
+        alerts = bt.load_rules(FILES)
         self.assertTrue(any(a.get("grafana") for a in alerts.values()))
         self.assertIn("MongodNoPrimary", alerts)
         self.assertEqual("5m", alerts["CityDarkInBothTiers"]["interval"])
@@ -409,7 +418,7 @@ class RecordingRuleExpansion(unittest.TestCase):
             bt.expand_recordings('ci:x:recent{window="2d"}', self.RECORDS, {"ci:x:recent"})
 
     def test_the_tree_s_recordings_load_with_their_group_interval(self):
-        records = bt.load_recordings()
+        records = bt.load_recordings(FILES)
         self.assertEqual(records["ci:job_seconds:baseline"]["interval"], "5m")
 
 

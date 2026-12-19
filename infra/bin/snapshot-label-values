@@ -26,7 +26,6 @@ import argparse
 import concurrent.futures
 import json
 import os
-import subprocess
 import sys
 import urllib.parse
 from datetime import datetime, timezone
@@ -35,6 +34,7 @@ from typing import Any, Dict, List, Mapping, Sequence, Set, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "test"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
+from processes import machine  # noqa: E402
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
@@ -46,6 +46,14 @@ SOCKS = "127.0.0.1:1080"
 WORKERS = 8
 
 
+class CurlFailed(RuntimeError):
+    """curl exited non-zero: its status and what it said."""
+
+    def __init__(self, returncode: int, argv: Sequence[str], stderr: str) -> None:
+        super().__init__("%s exited %d: %s" % (argv[0], returncode, stderr.strip()))
+        self.returncode, self.argv, self.stderr = returncode, list(argv), stderr
+
+
 class Prometheus:
     """The fleet's Prometheus, reached with curl through the SOCKS proxy: one runner, one environment."""
 
@@ -53,12 +61,12 @@ class Prometheus:
         self.runner, self.env, self.base = runner, dict(env), base
 
     def get(self, path: str, params: Mapping[str, Any]) -> Any:
-        """The `data` of an API answer; a curl failure raises CalledProcessError, a refused query RuntimeError."""
+        """The `data` of an API answer; a curl failure raises CurlFailed, a refused query RuntimeError."""
         url = "%s%s?%s" % (self.base, path, urllib.parse.urlencode(params, doseq=True))
         argv = ["curl", "-sfS", "--max-time", "60", "--socks5-hostname", SOCKS, url]
         done = self.runner.capture(Command(argv, self.env))
         if done.code != 0:
-            raise subprocess.CalledProcessError(done.code, argv, done.stdout, done.stderr)
+            raise CurlFailed(done.code, argv, done.stderr)
         return answer_data(url, done.stdout)
 
 
@@ -186,4 +194,4 @@ def main(argv: Sequence[str], env: Mapping[str, str], runner: Runner, files: Fil
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:], os.environ, SubprocessRunner(), Files.here(), SystemClock())
+    main(sys.argv[1:], machine.environment(), SubprocessRunner(), Files.here(), SystemClock())

@@ -7,29 +7,25 @@ convert_host_test.py's): the scanned key lands after the file's own lines, and `
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 import unittest
-from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), "scripts", "lib"))
 import convert_host  # noqa: E402
+from seams.tool_clock import ManualClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Captured, RecordingRunner  # noqa: E402
 
 
 class RefreshHostKey(unittest.TestCase):
     def refresh(self, files: Files, scanned: str) -> "list[list[str]]":
-        calls: "list[list[str]]" = []
-
-        def run(argv: "list[str]", **_kwargs: object) -> "subprocess.CompletedProcess[str]":
-            calls.append(argv)
-            return subprocess.CompletedProcess(argv, 0, stdout=scanned)
-
-        with mock.patch.object(convert_host.subprocess, "run", run), mock.patch.dict(os.environ, {"HOME": "/home/u"}):
-            convert_host.refresh_host_key("1.2.3.4", files)
-        return calls
+        runner = RecordingRunner()
+        runner.captured = lambda command: Captured(0, scanned, "")  # type: ignore[method-assign]
+        outside = convert_host.Outside(runner, {"HOME": "/home/u"}, ManualClock())
+        convert_host.refresh_host_key(outside, "1.2.3.4", files)
+        return [list(command.argv) for command in runner.commands]
 
     def test_the_fresh_key_is_appended_after_what_known_hosts_holds(self) -> None:
         files = Files.in_memory()

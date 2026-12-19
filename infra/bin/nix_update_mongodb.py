@@ -12,21 +12,16 @@ import dataclasses
 import hashlib
 import pathlib
 import re
-import subprocess
-import urllib.request
 import sys
-from typing import Any, Dict, List, Optional, Pattern, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Pattern, Sequence, Tuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from seams.tool_http import Http, HttpFailed, Response  # noqa: E402
+from tool_process import Command, Runner  # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parents[1]  # infra/, the flake root
 ROOT = REPO.parent  # the git checkout
 USER_AGENT = "kinowo-infra-nix-update"
-
-
-def request(url: str) -> urllib.request.Request:
-    return urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
 
 
 def answer_ok(reply: Response, url: str) -> Response:
@@ -40,18 +35,20 @@ def answer(http: Http, url: str, timeout: float) -> Response:
     return answer_ok(http.get(url, timeout, headers={"User-Agent": USER_AGENT}), url)
 
 
-def sha256_of(url: str) -> str:
-    """The sha256 of url's bytes, streamed: a mongod tarball is a few hundred MB."""
-    digest = hashlib.sha256()
-    with urllib.request.urlopen(request(url), timeout=300) as response:
-        for chunk in iter(lambda: response.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def sha256_of(http: Http, url: str) -> str:
+    """The sha256 of url's bytes (a mongod tarball is a few hundred MB, held whole while it is hashed)."""
+    return hashlib.sha256(answer(http, url, 300).body).hexdigest()
 
 
-def run(argv: Sequence[str], cwd: pathlib.Path) -> Tuple[int, str, str]:
-    result = subprocess.run(argv, cwd=cwd, capture_output=True, text=True)
-    return result.returncode, result.stdout, result.stderr
+class Shell:
+    """Commands run to completion under one runner and environment: (exit code, stdout, stderr)."""
+
+    def __init__(self, runner: Runner, env: Mapping[str, str]) -> None:
+        self.runner, self.env = runner, env
+
+    def run(self, argv: Sequence[str], cwd: pathlib.Path) -> Tuple[int, str, str]:
+        done = self.runner.capture(Command(argv, self.env, cwd=str(cwd)))
+        return done.code, done.stdout, done.stderr
 
 
 def version_key(v: str) -> Tuple[int, ...]:
@@ -198,13 +195,13 @@ def _newest_on_docker_hub(http: Http, newer: Sequence[str], notes: List[str]) ->
     return None, None
 
 
-def _verified_hash(template: str, take: str, releases: Dict[str, Dict[str, Optional[str]]]) -> str:
+def _verified_hash(http: Http, template: str, take: str, releases: Dict[str, Dict[str, Optional[str]]]) -> str:
     """The sri hash of the tarball a url template names for `take`, after checking it against MongoDB's own listing."""
     url = template.replace("${mongodbVersion}", take)
     want = releases[take].get(url)
     if not want:
         raise Refused(f"MongoDB's listing for {take} has no {url} (the file's url template no longer matches upstream)")
-    digest = sha256_of(url)
+    digest = sha256_of(http, url)
     if digest != want:
         raise Refused(f"downloaded {url} hashes to {digest} but MongoDB's listing says {want}")
     return "sha256-" + base64.b64encode(bytes.fromhex(digest)).decode()
@@ -233,7 +230,7 @@ def bump_mongodb(http: Http) -> MongodbBump:
     if not take or not digest:
         return found
     found.take = take
-    hashes = {template: _verified_hash(template, take, releases) for template, _ in pairs}
+    hashes = {template: _verified_hash(http, template, take, releases) for template, _ in pairs}
     _write_bump(text, current, take, digest, hashes)
     found.checked = "each tarball matches MongoDB's published sha256; `mongo:` tags in " + \
         ", ".join(f"`{p}`" for p in MONGODB_TAG_FILES) + f" moved with it (CI's pin to Docker Hub's {digest}; " \

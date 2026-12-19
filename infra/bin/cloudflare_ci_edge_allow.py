@@ -30,6 +30,7 @@ import sys
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
+from processes import machine  # noqa: E402
 from processes.tool_python import isolated  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 from seams.tool_http import Http  # noqa: E402
@@ -211,11 +212,12 @@ class Zones:
 
 
 def main(argv: List[str]) -> int:
+    env = machine.environment()
     if argv[:1] == [ZONES_STEP]:
-        Zones(dict(os.environ), Http.here()).apply()
+        Zones(dict(env), Http.here()).apply()
         return 0
     try:
-        Apply(Commands(SubprocessRunner(), os.environ), os.environ, os.path.realpath(__file__), sys.executable).apply(dry=argv[:1] == ["--dry-run"])
+        Apply(Commands(SubprocessRunner(), env), env, os.path.realpath(__file__), sys.executable).apply(dry=argv[:1] == ["--dry-run"])
     except Failed as failed:
         return failed.code
     return 0

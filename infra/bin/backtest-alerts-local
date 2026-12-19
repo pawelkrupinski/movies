@@ -153,7 +153,7 @@ def bring_up_to_date(args: argparse.Namespace, backtest_paths: List[str], out: T
     generation = chosen_generation(cache, args.offline, args.remote)
     pull = cache.read(generation, "pull.json")
     metas = {u: cache.meta(u) for u in pull["blocks"]}
-    needed = needed_blocks(args, backtest_paths, metas, window_end(args.end_time, pull), failing_log(args, files))
+    needed = needed_blocks(args, backtest_paths, metas, window_end(args.end_time, pull), failing_log(args, files), files)
     missing = missing_blocks(cache, generation, needed, args.offline)
     copied = copy_missing(args.remote, cache, generation, needed, missing, args.keep_free_gb, out)
     prune_when_online(cache, args.offline)
@@ -198,15 +198,15 @@ def failing_log(args: argparse.Namespace, files: Files) -> Optional[str]:
 
 
 def needed_blocks(args: argparse.Namespace, backtest_paths: List[str], metas: Dict[str, Any], end: float,
-                  log_text: Optional[str]) -> List[str]:
+                  log_text: Optional[str], files: Files) -> List[str]:
     """The ULIDs of the blocks the rules of every backtest in `backtest_paths` need over the window."""
     needed: Set[str] = set()
     for path in backtest_paths:
         backtest = load_backtest(path)
-        alerts = backtest.load_rules()
-        records = {name: rule["expr"] for name, rule in backtest.load_recordings().items()}
+        alerts = backtest.load_rules(files)
+        records = {name: rule["expr"] for name, rule in backtest.load_recordings(files).items()}
         selected = select(backtest, alerts, args, log_text)
-        catalogue = [] if args.no_incidents else (backtest.load_yaml(backtest.INCIDENTS, {}).get("incidents") or [])
+        catalogue = [] if args.no_incidents else (backtest.load_yaml(files, backtest.INCIDENTS, {}).get("incidents") or [])
         needed |= set(blocks_for(metas, needed_intervals(backtest, selected, alerts, records, catalogue, end, args.days)))
     return sorted(needed)
 

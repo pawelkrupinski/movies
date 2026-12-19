@@ -290,4 +290,4 @@ def main(argv: List[str], env: Mapping[str, str], files: Files, runner: Runner, 
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], os.environ, Files.here(), SubprocessRunner(), SystemClock().wall()))
+    sys.exit(main(sys.argv[1:], machine.environment(), Files.here(), SubprocessRunner(), SystemClock().wall()))

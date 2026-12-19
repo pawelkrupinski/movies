@@ -29,6 +29,7 @@ from typing import Dict, List, Mapping, Optional, Protocol, Sequence, Tuple
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fleet_hosts  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
@@ -193,4 +194,4 @@ def main(args: Sequence[str], env: Mapping[str, str], runner: Runner, files: Fil
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], os.environ, SubprocessRunner(), Files.here()))
+    sys.exit(main(sys.argv[1:], machine.environment(), SubprocessRunner(), Files.here()))

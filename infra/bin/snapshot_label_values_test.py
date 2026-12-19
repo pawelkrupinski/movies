@@ -7,7 +7,6 @@ import importlib.machinery
 import importlib.util
 import json
 import os
-import subprocess
 import sys
 import unittest
 
@@ -47,9 +46,9 @@ class PrometheusTest(unittest.TestCase):
                          (command.argv[0], command.argv[proxy + 1], dict(command.env)))
         self.assertTrue(command.argv[-1].startswith("http://p:9090/api/v1/label/job/values?start=1&match%5B%5D=up"))
 
-    def test_a_curl_failure_raises_called_process_error_with_its_status(self) -> None:
+    def test_a_curl_failure_raises_curl_failed_with_its_status(self) -> None:
         client, _ = prometheus(Captured(22, "", "boom"))
-        with self.assertRaises(subprocess.CalledProcessError) as raised:
+        with self.assertRaises(snapshot.CurlFailed) as raised:
             client.get("/p", {})  # type: ignore[attr-defined]
         self.assertEqual(22, raised.exception.returncode)
 

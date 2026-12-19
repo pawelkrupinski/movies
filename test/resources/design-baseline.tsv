@@ -26,15 +26,6 @@ limit	dircycle	0
 limit	databag	9
 limit	datafanout	15
 effect	android/scripts/store_graphics.py	1
-effect	infra/bin/backtest_rules.py:files	2
-effect	infra/bin/cloudflare_ci_edge_allow.py	1
-effect	infra/bin/fleet-ssh	1
-effect	infra/bin/flux_rotate_deploy_keys.py	1
-effect	infra/bin/nix_update_mongodb.py	1
-effect	infra/bin/nix_update_mongodb.py:network	2
-effect	infra/bin/snapshot-label-values	2
-effect	infra/bin/stage-nixos-closures	1
-effect	infra/nix/bin/convert_host.py	3
 effect	infra/nix/files/identity-regressions.py	1
 effect	infra/nix/files/identity-regressions.py:files	4
 effect	infra/nix/files/identity-regressions.py:network	1
@@ -107,11 +98,6 @@ mixed	infra/bin/nix_update_mongodb.py:_newest_on_docker_hub	3
 mixed	infra/bin/nix_update_mongodb.py:_tag_digest	3
 mixed	infra/bin/nix_update_mongodb.py:_verified_hash	3
 mixed	infra/bin/nix_update_mongodb.py:bump_mongodb	6
-mixed	infra/nix/bin/convert_host.py:check_root_disk	3
-mixed	infra/nix/bin/convert_host.py:install	3
-mixed	infra/nix/bin/convert_host.py:output	3
-mixed	infra/nix/bin/convert_host.py:rescue	3
-mixed	infra/nix/bin/convert_host.py:wait_for_rescue	4
 mixed	infra/nix/files/identity-regressions.py:load_judgements	5
 mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:apply_candidate	3
 mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:classify_and_apply	4

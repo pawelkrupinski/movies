@@ -8,14 +8,17 @@ import pathlib
 from typing import Dict, List, Optional, Tuple
 from unittest import mock
 
+import hashlib
+
 import nix_update_mongodb
+from tool_process import Captured, RecordingRunner
 from seams.tool_files import Files
 from seams.tool_http import Http, Request, Response
 from nix_update_body import ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, changed, pull_request_body
 from nix_update_inputs import updated_inputs
 from nix_update_mongodb import (MONGODB_FILE, MONGODB_TAG_FILES, MONGODB_VERSION_LINE, PINNED_IMAGES, REPO, ROOT,
-                                MongodbBump, bump_mongodb, choose, header_comment, mongodb_shape, rewrite_mongodb,
-                                rewrite_pinned_digest, rewrite_tags)
+                                MongodbBump, Shell, bump_mongodb, choose, header_comment, mongodb_shape, rewrite_mongodb,
+                                rewrite_pinned_digest, rewrite_tags, sha256_of)
 
 def expect(failures: List[str], what: str, got: object, want: object) -> None:
     if got != want:
@@ -101,7 +104,7 @@ def _upstream(request: Request) -> Response:
     return _full_listing() if request.url.endswith("/full.json") else _tag_document(request.url.rsplit("/", 1)[1])
 
 
-def _published_hash(url: str) -> str:
+def _published_hash(_http: Http, url: str) -> str:
     return RELEASES["8.3.13"][url] or ""
 
 
@@ -171,10 +174,23 @@ def check_real_files(failures: List[str]) -> None:
         failures.append(f"infra/{MONGODB_FILE}: {e}")
 
 
+def check_effects_come_in(failures: List[str]) -> None:
+    """The tarball's hash is of the bytes the injected Http answers; a command runs through the injected runner, in its
+    directory and under its environment, its code and both streams handed back."""
+    http = Http.in_memory(lambda request: Response(200, b"tarball") if request.url == "https://h/t.tgz" else Response(404))
+    expect(failures, "sha256_of hashes the answered bytes", sha256_of(http, "https://h/t.tgz"), hashlib.sha256(b"tarball").hexdigest())
+    runner = RecordingRunner()
+    runner.captured = lambda command: Captured(3, "out", "err")  # type: ignore[method-assign]
+    expect(failures, "Shell.run answers code, stdout, stderr", Shell(runner, {"PATH": "/x"}).run(["nix", "eval"], pathlib.Path("/w")),
+           (3, "out", "err"))
+    command = runner.commands[0]
+    expect(failures, "Shell.run's command", (list(command.argv), dict(command.env), command.cwd), (["nix", "eval"], {"PATH": "/x"}, "/w"))
+
+
 def failures_of(disk: Files) -> List[str]:
     failures: List[str] = []
     for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_releases,
-                  check_updated_inputs, check_real_files):
+                  check_updated_inputs, check_real_files, check_effects_come_in):
         check(failures)
     check_bump(failures, disk)
     return failures

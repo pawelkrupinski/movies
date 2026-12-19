@@ -79,6 +79,7 @@ for entry in (os.path.join(os.path.dirname(REPO), "scripts", "lib"), os.path.joi
     sys.path.insert(0, entry)  # the shared seams, and the modules beside this tool
 import nix_path  # noqa: E402
 from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
 
 # `accept-new` IS A TRUST-ON-FIRST-USE DECISION AND IT IS WEAKER HERE THAN WHERE THIS CAME FROM.
@@ -439,4 +440,4 @@ def main(wanted: List[str], env: Mapping[str, str], runner: Runner, clock: Clock
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], os.environ, SubprocessRunner(), SystemClock()))
+    sys.exit(main(sys.argv[1:], machine.environment(), SubprocessRunner(), SystemClock()))

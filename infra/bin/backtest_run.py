@@ -297,15 +297,15 @@ class Refused(Exception):
     """The run is asked for something that does not exist (an unknown alert or rule file)."""
 
 
-def _load_inputs(days: float) -> Inputs:
-    allowlist = load_yaml(ALLOWLIST, {})
-    return Inputs(alerts=load_rules(),
+def _load_inputs(days: float, files: Files) -> Inputs:
+    allowlist = load_yaml(files, ALLOWLIST, {})
+    return Inputs(alerts=load_rules(files),
                   # A recording changed in this tree is evaluated as written, not read from what Prometheus
                   # recorded from the deployed rule (an alert over `ci:*:reference_threshold` would otherwise
                   # be backtested against the old one, or against nothing).
-                  records=load_recordings(),
+                  records=load_recordings(files),
                   allowed=allowlist.get("allow") or {}, conditional=allowlist.get("conditional_metrics") or {},
-                  catalogue=load_yaml(INCIDENTS, {}).get("incidents") or [],
+                  catalogue=load_yaml(files, INCIDENTS, {}).get("incidents") or [],
                   budget=_budget(allowlist.get("defaults") or {}, days),
                   redeployed=allowlist.get("redeployed_recordings") or {})
 
@@ -317,7 +317,7 @@ def redeployed_in_window(redeployed: Mapping[str, Any], start: float) -> Set[str
 
 
 def _prepare(args: argparse.Namespace, prom: Prometheus, source: Source, files: Files) -> Prepared:
-    inputs = _load_inputs(args.days)
+    inputs = _load_inputs(args.days, files)
     window = _window(args, source)
     existing = prom.metric_names(window.start, window.end)
     loaded = source.loaded_alerts()
