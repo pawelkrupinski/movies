@@ -1,6 +1,7 @@
 // The picker's decisions, as pure functions the landing page and its tests read alike (the CommonJS export is inert in a
 // browser): how a typed place name is folded, what a click or a locate result means, where a picked city goes, which
 // level a back-tap returns to. What they decide, the page's inline script (`_landingScript`) does.
+/* global module */
 (function (root) {
   // Fold a place name to the form people actually type it in. Two folds,
   // because one is not enough once the list is not Polish.
