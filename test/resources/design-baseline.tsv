@@ -48,12 +48,7 @@ effect	scripts/ci/baseline_ratchet.py:files	5
 effect	scripts/ci/cgroup_sampler.py	1
 effect	scripts/ci/identity_drift_check_replay.py	1
 effect	scripts/ci/no_network.py	1
-effect	scripts/design-rules/design_check.py:files	3
-effect	scripts/design-rules/exemptions.py:files	2
-effect	scripts/design-rules/extractors.py:files	4
-effect	scripts/design-rules/fanout_lint.py	1
-effect	scripts/design-rules/fanout_lint.py:files	3
-effect	scripts/design-rules/scala_names.py:files	1
+effect	scripts/design-rules/design_check.py:files	1
 effect	scripts/identity_measure_cli_fixture.py	1
 effect	scripts/identity_rule_ablation.py	2
 effect	scripts/identity_rule_ablation.py:files	1
@@ -253,12 +248,6 @@ mixed	scripts/deploy_watch.py:prometheus_query	4
 mixed	scripts/design-rules/design_check.py:ratchet	4
 mixed	scripts/design-rules/extractors.py:by_language	3
 mixed	scripts/design-rules/extractors.py:js_modules	3
-mixed	scripts/design-rules/extractors.py:mobile_modules	3
-mixed	scripts/design-rules/extractors.py:read_js	5
-mixed	scripts/design-rules/extractors.py:scala_modules	3
-mixed	scripts/design-rules/fanout_lint.py:findings	3
-mixed	scripts/design-rules/fanout_lint.py:read_allow	5
-mixed	scripts/design-rules/fanout_lint.py:tool_files	3
 mixed	scripts/fail_before.py:Proof.clean_up	3
 mixed	scripts/fail_before.py:Proof.prove	4
 mixed	scripts/fail_before.py:Proof.route	6

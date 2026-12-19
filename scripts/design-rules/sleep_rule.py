@@ -55,21 +55,21 @@ CONCURRENCY = exemptions.Table(CONCURRENCY_TABLE, trailers={"Design": CONCURRENC
                                standing="Locks, volatiles and hand-made threads kept as exceptions")
 
 
-def problems(uses: Measured, ranges: List[str], root: str = ".") -> List[str]:
+def problems(files: tool_files.Files, uses: Measured, ranges: List[str], root: str = ".") -> List[str]:
     """Why the rows refuse the tree (exemptions.refusals, the one exception check): a sleeping file with no row, one past
     or below its row, a stale row, a row that is not a sleep's, a row's date or why, and a row added or loosened in
     `ranges` without `Design:`."""
-    return exemptions.refusals(EXCEPTIONS, exemptions.text_of(root, TABLE), uses, ranges)
+    return exemptions.refusals(EXCEPTIONS, exemptions.text_of(files, root, TABLE), uses, ranges)
 
 
-def concurrency_problems(ranges: List[str], root: str = ".") -> List[str]:
+def concurrency_problems(files: tool_files.Files, ranges: List[str], root: str = ".") -> List[str]:
     """Why the concurrency exceptions' rows do not hold by themselves (their limits are the nosync ratchet's): a row's date or
     why, a row of another kind, a row added or loosened in `ranges` without `Design:`."""
-    return exemptions.refusals(CONCURRENCY, exemptions.text_of(root, CONCURRENCY_TABLE), {}, ranges, lambda _: False)
+    return exemptions.refusals(CONCURRENCY, exemptions.text_of(files, root, CONCURRENCY_TABLE), {}, ranges, lambda _: False)
 
 
-def check(uses: Measured, ranges: List[str]) -> bool:
-    found = problems(uses, ranges) + concurrency_problems(ranges)
+def check(files: tool_files.Files, uses: Measured, ranges: List[str]) -> bool:
+    found = problems(files, uses, ranges) + concurrency_problems(files, ranges)
     if found:
         print(f"THE SLEEP RULE ({TABLE}, and {CONCURRENCY_TABLE}'s rows) refuses:")
         print("\n".join(f"  - {p}" for p in found))
@@ -86,7 +86,7 @@ def main(argv: List[str]) -> int:
     files, git = tool_files.Files.here(), tool_git.Git.here()  # the composition root: the checkout it runs in
     try:
         uses = measured({p: files.read_text(p) for p in git.lines("ls-files") if measure.holds(p)})
-        return 0 if not args.check or check(uses, args.range) else 1
+        return 0 if not args.check or check(files, uses, args.range) else 1
     except (OSError, ValueError, tool_git.Failed) as e:
         print(f"sleep-rule: {e}", file=sys.stderr)
         return 2

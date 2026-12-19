@@ -165,15 +165,15 @@ class OptionalBooleanTest(unittest.TestCase):
                 os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
                 with open(os.path.join(root, path), "w", encoding="utf-8") as f:
                     f.write(text)
-            modules = extractors.scala_modules(root, set())
+            modules = extractors.scala_modules(Files.here(), root, set())
             self.assertEqual(held, {path: m.optional_booleans for path, m in modules.items()})
             self.assertEqual((), modules["worker/src/fixtures/scala/tools/Fixture.scala"].names)  # naming holds production's names only
             self.assertNotEqual((), modules["worker/src/main/scala/P.scala"].names)
 
     def test_a_wire_format_file_is_an_exemption_row_not_a_baseline_row(self) -> None:
-        held = exemptions.keys(ROOT)
+        held = exemptions.keys(Files.here(), ROOT)
         self.assertIn(("optional-boolean", "common/src/main/scala/services/scrapes/ScrapeArchiveCodecs.scala"), held)
-        self.assertEqual([], [p for p in exemptions.row_problems(exemptions.read(ROOT)) if "optional-boolean" in p])
+        self.assertEqual([], [p for p in exemptions.row_problems(exemptions.read(Files.here(), ROOT)) if "optional-boolean" in p])
 
 
 class CollaboratorTest(unittest.TestCase):
@@ -649,9 +649,9 @@ class ExemptionsTest(unittest.TestCase):
             os.makedirs(os.path.join(root, "rules"))
             with open(os.path.join(root, "rules", "own-exemptions.tsv"), "w") as f:
                 f.write("effect\ttools/t.py\t2026-11-26\tprocess adapter: runs the one git binary for every reader\n")
-            self.assertEqual({("effect", "tools/t.py")}, exemptions.keys(root, "rules/own-exemptions.tsv"))
-            self.assertEqual({}, exemptions.read(root))
-            self.assertEqual([], exemptions.problems(root, [], {}, "rules/own-exemptions.tsv"))
+            self.assertEqual({("effect", "tools/t.py")}, exemptions.keys(Files.here(), root, "rules/own-exemptions.tsv"))
+            self.assertEqual({}, exemptions.read(Files.here(), root))
+            self.assertEqual([], exemptions.problems(Files.here(), root, [], {}, "rules/own-exemptions.tsv"))
 
     def test_the_rules_of_another_repositorys_table_are_loaded_and_its_name_is_in_the_errors(self) -> None:
         with tempfile.TemporaryDirectory() as root:
@@ -733,7 +733,7 @@ class JsFactsTest(unittest.TestCase):
             out = os.path.join(root, "out")
             subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
                             "--out", out], check=True, stdout=subprocess.DEVNULL)
-            m = extractors.read_js(os.path.join(out, "modules.json"), set())["src/page.js"]
+            m = extractors.read_js(Files.here(), os.path.join(out, "modules.json"), set())["src/page.js"]
         self.assertEqual(("count", "seen"), m.state)
         self.assertEqual(1, m.import_io)
         self.assertEqual({"clock": 2, "env": 1, "network": 1, "storage": 1}, m.effects)
@@ -789,7 +789,7 @@ class JsFactsTest(unittest.TestCase):
             out = os.path.join(root, "out")
             subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
                             "--out", out], check=True, stdout=subprocess.DEVNULL)
-            found = extractors.read_js(os.path.join(out, "modules.json"), set())
+            found = extractors.read_js(Files.here(), os.path.join(out, "modules.json"), set())
         rows = kinds(design_lint.rows(found.values(), rules))
         self.assertEqual({("mixed", "src/page.js:mixedCall"): 3, ("mixed", "src/page.js:headOnAdapter"): 4,
                           ("import-io", "src/page.js"): 2}, {k: v for k, v in rows.items() if k[0] in ("mixed", "import-io")})
@@ -815,7 +815,7 @@ class JsFactsTest(unittest.TestCase):
             out = os.path.join(root, "out")
             subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
                             "--out", out], check=True, stdout=subprocess.DEVNULL)
-            found = extractors.read_js(os.path.join(out, "modules.json"), set())
+            found = extractors.read_js(Files.here(), os.path.join(out, "modules.json"), set())
         rules = rules_table.parse("limit\tmixed-cyclomatic\t3\tjs\n")
         mixed = {k: v for k, v in kinds(design_lint.rows(found.values(), rules)).items() if k[0] == "mixed"}
         self.assertEqual({("mixed", "src/page.ts:push"): 3, ("mixed", "src/page.ts:viaNamespace"): 3,
@@ -833,7 +833,7 @@ class JsFactsTest(unittest.TestCase):
             out = os.path.join(root, "out")
             subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
                             "--out", out], check=True, stdout=subprocess.DEVNULL)
-            m = extractors.read_js(os.path.join(out, "modules.json"), set())["src/opts.ts"]
+            m = extractors.read_js(Files.here(), os.path.join(out, "modules.json"), set())["src/opts.ts"]
         self.assertEqual(4, m.optional_booleans)
 
     def test_the_js_extractor_reads_each_functions_effects_adapter_and_local_calls_and_decisions(self) -> None:
@@ -857,7 +857,7 @@ class JsFactsTest(unittest.TestCase):
             out = os.path.join(root, "out")
             subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
                             "--out", out], check=True, stdout=subprocess.DEVNULL)
-            m = extractors.read_js(os.path.join(out, "modules.json"), set())["src/tool.ts"]
+            m = extractors.read_js(Files.here(), os.path.join(out, "modules.json"), set())["src/tool.ts"]
         facts = {f.name: f for f in m.functions}
         self.assertEqual(({"files": 1}, 3), (facts["mixed"].effects, facts["mixed"].cyclomatic))
         self.assertEqual(frozenset({"src/exec.ts"}), facts["viaAdapter"].calls)
@@ -892,7 +892,7 @@ class JsFactsTest(unittest.TestCase):
             out = os.path.join(root, "out")
             subprocess.run([os.path.join(SCRIPTS, "js-quality-report"), "--root", root, "--area", "app=src",
                             "--out", out], check=True, stdout=subprocess.DEVNULL)
-            m = extractors.read_js(os.path.join(out, "modules.json"), set())["src/tool.ts"]
+            m = extractors.read_js(Files.here(), os.path.join(out, "modules.json"), set())["src/tool.ts"]
         facts = {f.name: f for f in m.functions}
         self.assertEqual((DispatchHead("local:plan", 2, ((), (), ()), ("effect:files",)),), facts["thin"].dispatch)
         self.assertEqual(((), (), ("src/exec.ts",)), tuple(tuple(h.call for h in facts[n].dispatch) for n in ("further", "onEffect", "onAdapter")))

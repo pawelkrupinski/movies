@@ -17,6 +17,7 @@ import fanout_lint  # noqa: E402
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(REPO, "scripts", "lib"))
 from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 FILES = {
     "scripts/mutants-test.sh": 'seq 1 9 | xargs -P 4 -I{} bash -c "true"\n',
     "scripts/procs-test.sh": "ls | xargs --max-procs=8 -n1 true\n",
@@ -96,6 +97,14 @@ class FanoutLintTest(unittest.TestCase):
         self.assertTrue(any(f.startswith("scripts/pool.py") for f in found))
         self.assertTrue(any("scripts/serial.sh: within its rule now" in f for f in found))
         self.assertEqual([], fanout_lint.findings_over({"scripts/serial.sh": FILES["scripts/serial.sh"]}, {}))
+
+    def test_files_are_read_through_the_files_it_is_given(self) -> None:
+        files = Files.in_memory("/r")
+        files.write_text("/r/scripts/pool.py", FILES["scripts/pool.py"])
+        files.write_text("/r/scripts/serial.sh", FILES["scripts/serial.sh"])
+        found = fanout_lint.findings(files, "/r", ["scripts/pool.py", "scripts/serial.sh", "scripts/gone.py"], {})
+        self.assertEqual(["scripts/pool.py"], [f.split(":")[0] for f in found])  # the pool only: the serial xargs and the gone file pass
+        self.assertEqual({}, fanout_lint.read_allow(files, "/r"))
 
     def test_an_allow_row_without_a_real_why_or_date_is_malformed(self) -> None:
         r = lint({"infra/bin/fetch": FILES["infra/bin/fetch"]}, "allow\tinfra/bin/fetch\t2026-11-25\tneeded\n")

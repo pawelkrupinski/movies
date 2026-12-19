@@ -19,6 +19,7 @@ import rules_table  # noqa: E402
 import thread_locals  # noqa: E402
 import tool_git  # noqa: E402
 from model import Module  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 Row = Tuple[str, str, float]
 
@@ -43,8 +44,8 @@ def language_rows(language: str, modules: Dict[str, Module], rules: rules_table.
     return out
 
 
-def measured_side(git: tool_git.Git, asked: Set[str], rules: rules_table.Rules) -> Tuple[Dict[str, Module], Set[str], Dict[str, int]]:
+def measured_side(git: tool_git.Git, files: Files, asked: Set[str], rules: rules_table.Rules) -> Tuple[Dict[str, Module], Set[str], Dict[str, int]]:
     """One side of a split commit: its modules, the collaborators among them and each module's fan-out."""
-    modules = {p: m for found in extractors.by_language(git, asked, []).values() for p, m in found.items()}
+    modules = {p: m for found in extractors.by_language(git, files, asked, []).values() for p, m in found.items()}
     collaborating = collaborators.collaborators(modules, rules)
     return modules, collaborating, {p: collaborators.fanout(m, collaborating) for p, m in modules.items()}

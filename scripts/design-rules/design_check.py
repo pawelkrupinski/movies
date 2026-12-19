@@ -40,7 +40,6 @@ import contextlib
 import dataclasses
 import os
 import sys
-import tempfile
 from typing import Dict, Generator, Iterable, List, Optional, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,6 +55,7 @@ import rules_table  # noqa: E402
 import splits  # noqa: E402
 import thread_locals  # noqa: E402
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 BASELINE = "test/resources/design-baseline.tsv"
 TRAILERS: Dict[str, Tuple[str, ...]] = {
@@ -96,25 +96,25 @@ def limits(rules: rules_table.Rules) -> List[Row]:
     return out + [("limit", kind, rules.limit(kind)) for kind in ("fanout", "distance", "databag", "datafanout")]
 
 
-def measured_rows(git: tool_git.Git, args: argparse.Namespace) -> List[Row]:
+def measured_rows(git: tool_git.Git, files: Files, args: argparse.Namespace) -> List[Row]:
     """Every row past a rule of the asked languages, the exempted ones too."""
     rules = rules_table.load(git.root)
-    found = extractors.by_language(git, languages(args), args.range)
+    found = extractors.by_language(git, files, languages(args), args.range)
     return [r for language, modules in found.items() for r in design_measure.language_rows(language, modules, rules)]
 
 
-def current_rows(git: tool_git.Git, measured: List[Row]) -> List[Row]:
+def current_rows(git: tool_git.Git, files: Files, measured: List[Row]) -> List[Row]:
     """The rows the baseline holds: the limits, then every measured row but the exempted ones."""
-    admitted = exemptions.keys(git.root)
+    admitted = exemptions.keys(files, git.root)
     return limits(rules_table.load(git.root)) + [r for r in measured if (r[0], r[1]) not in admitted]
 
 
-def exemption_problems(args: argparse.Namespace, measured: List[Row]) -> List[str]:
+def exemption_problems(files: Files, args: argparse.Namespace, measured: List[Row]) -> List[str]:
     """The exemption table's refusals: its rows' lint, rows added or loosened without the kind's trailer, and every
     exempted key of the asked languages measured off its limit; and the introductions' rows' lint and trailers."""
     asked = languages(args)
-    introductions = exemptions.parse(exemptions.text_of(args.root, INTRODUCTIONS.path))
-    return (exemptions.refusals(EXEMPTIONS, exemptions.text_of(args.root), {(kind, key): value for kind, key, value in measured},
+    introductions = exemptions.parse(exemptions.text_of(files, args.root, INTRODUCTIONS.path))
+    return (exemptions.refusals(EXEMPTIONS, exemptions.text_of(files, args.root), {(kind, key): value for kind, key, value in measured},
                                 args.range, lambda key: extractors.language_of(key) in asked)
             + [f"{INTRODUCTIONS.path}: {p}" for p in exemptions.row_problems(introductions)]
             + [f"{INTRODUCTIONS.path}: {kind} {key}: not a {SCOPE} row" for kind, key in sorted(introductions) if kind != SCOPE]
@@ -158,17 +158,16 @@ def pushed_bases(ranges: List[str], fork: Optional[str]) -> List[str]:
     return [rng.split("..")[0] for rng in ranges] or [fork or "HEAD"]
 
 
-def introduced_scopes(git: tool_git.Git, ranges: List[str]) -> Dict[str, float]:
+def introduced_scopes(git: tool_git.Git, files: Files, ranges: List[str]) -> Dict[str, float]:
     """The scopes this push introduces (THE INTRODUCTION): the table's rows absent at a base of the push."""
     repo = tool_git.SubprocessGitRepo(git)
-    now = scopes_in(exemptions.text_of(git.root, INTRODUCTIONS.path))
+    now = scopes_in(exemptions.text_of(files, git.root, INTRODUCTIONS.path))
     bases = pushed_bases(ranges, repo.merge_base("HEAD", "origin/main"))
     return introduced(now, [scopes_in(repo.show(base, INTRODUCTIONS.path)) for base in bases])
 
 
-def write(rows: Iterable[Row], path: str) -> None:
-    with open(path, "w", encoding="utf-8") as f:
-        f.write("".join(f"{k}\t{key}\t{baseline_ratchet.show(v)}\n" for k, key, v in rows))
+def write(files: Files, rows: Iterable[Row], path: str) -> None:
+    files.write_text(path, "".join(f"{k}\t{key}\t{baseline_ratchet.show(v)}\n" for k, key, v in rows))
 
 
 def languages(args: argparse.Namespace) -> Set[str]:
@@ -191,36 +190,36 @@ def revision_tree(git: tool_git.Git, rev: str) -> Generator[tool_git.Git, None, 
         git.ok("worktree", "remove", "--force", tree, quiet=True)
 
 
-def split_check_for(git: tool_git.Git, asked: Set[str]):  # -> baseline_ratchet.Spec's split_check
+def split_check_for(git: tool_git.Git, files: Files, asked: Set[str]):  # -> baseline_ratchet.Spec's split_check
     """The split credit (splits.py) over both sides of a `split of` commit, measured from its trees."""
     def check(sha: str, values: List[str], grown: List[baseline_ratchet.Grown]) -> List[str]:
         rules = rules_table.load(git.root)
         held = {extractors.language_of(key) for _kind, key, _old, _new in grown} & asked
         with revision_tree(git, f"{sha}^") as before, revision_tree(git, sha) as after:
-            base, head = design_measure.measured_side(before, held, rules), design_measure.measured_side(after, held, rules)
+            base, head = design_measure.measured_side(before, files, held, rules), design_measure.measured_side(after, files, held, rules)
         return splits.refusals_any(values, grown, ((base[0], head[0]), (base[1], head[1]), (base[2], head[2])))
     return check
 
 
-def spec_for(asked: Set[str], git: tool_git.Git, ranges: List[str]) -> baseline_ratchet.Spec:
+def spec_for(asked: Set[str], git: tool_git.Git, files: Files, ranges: List[str]) -> baseline_ratchet.Spec:
     """SPEC holding only the asked languages' rows (a Python push measures no JS, and leaves its rows be), with the
     split credit judging a `split of` commit's importers and the scopes the push introduces freezing their rows."""
     def held(part: str) -> bool:
         return extractors.language_of(part) in asked
 
-    return dataclasses.replace(SPEC, held=held, split_check=split_check_for(git, asked),
-                               fresh=lambda *a: rekeyed_overload(*a) or fresh_under(introduced_scopes(git, ranges))(*a))
+    return dataclasses.replace(SPEC, held=held, split_check=split_check_for(git, files, asked),
+                               fresh=lambda *a: rekeyed_overload(*a) or fresh_under(introduced_scopes(git, files, ranges))(*a))
 
 
-def ratchet(git: tool_git.Git, args: argparse.Namespace) -> int:
-    measured = measured_rows(git, args)
-    problems = exemption_problems(args, measured)
+def ratchet(git: tool_git.Git, files: Files, args: argparse.Namespace) -> int:
+    measured = measured_rows(git, files, args)
+    problems = exemption_problems(files, args, measured)
     for p in problems:
         print(f"DESIGN EXEMPTION REFUSED: {p}")
-    with tempfile.TemporaryDirectory(prefix="design-") as out:
+    with files.scratch("design-") as out:
         current = os.path.join(out, "current.tsv")
-        write(current_rows(git, measured), current)
-        status = baseline_ratchet.run(spec_for(languages(args), git, args.range), args.command, current, args.range)
+        write(files, current_rows(git, files, measured), current)
+        status = baseline_ratchet.run(spec_for(languages(args), git, files, args.range), args.command, current, args.range)
     return 1 if problems and status == 0 else status
 
 
@@ -235,7 +234,7 @@ def main(argv: List[str]) -> int:
     os.chdir(args.root)
     git = tool_git.Git.here(args.root)  # the composition root: the one runner and environment every reader is handed
     try:
-        return ratchet(git, args)
+        return ratchet(git, Files.here(), args)
     except (OSError, ValueError, RuntimeError, tool_git.Failed) as e:
         print(f"design_check: {e}", file=sys.stderr)
         return 2

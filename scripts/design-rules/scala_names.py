@@ -4,13 +4,15 @@ many public defs each holds) and their members' names, read from the text. The S
 the `quality` module from scalameta)."""
 from __future__ import annotations
 
-import itertools
 import os
 import re
-from typing import Iterable, List, Tuple
+import sys
+from typing import List, Tuple
 
-import optional_booleans
-from model import Module, Name
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+import optional_booleans  # noqa: E402
+from model import Module, Name  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 MODULES = ("geodata", "base", "http", "common", "identity", "scrapers", "worker", "web")
 DECLARATION = re.compile(r"^(?:(?:private|protected)(?:\[\w+\])?\s+)?(?:(?:final|sealed|abstract|case|implicit|open|transparent|infix)\s+)*"
@@ -30,22 +32,19 @@ SUPPORT_MODULES = MODULES + ("repochecks",)
 SUPPORT_TREES = tuple(f"{module}/src/fixtures" for module in SUPPORT_MODULES) + ("testkit/src/main", "itkit/src/main")
 
 
-def scala_paths(root: str, walked: Iterable[Tuple[str, List[str], List[str]]]) -> List[str]:
-    """The `.scala` files of os.walk's (directory, subdirectories, files) rows, relative to `root`, sorted."""
-    return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, files in walked for f in files if f.endswith(".scala"))
+def scala_files(files: Files, root: str, trees: Tuple[str, ...]) -> List[str]:
+    """The `.scala` files below `trees` (the ones that exist), relative to `root`, sorted."""
+    below = (path for tree in trees if files.is_dir(os.path.join(root, tree)) for path in files.walk(os.path.join(root, tree)))
+    return sorted(os.path.relpath(path, root) for path in below if path.endswith(".scala"))
 
 
-def scala_files(root: str, trees: Tuple[str, ...]) -> List[str]:
-    return scala_paths(root, itertools.chain.from_iterable(os.walk(os.path.join(root, tree)) for tree in trees))
+def sources(files: Files, root: str) -> List[str]:
+    return scala_files(files, root, tuple(f"{module}/src/main" for module in MODULES))
 
 
-def sources(root: str) -> List[str]:
-    return scala_files(root, tuple(f"{module}/src/main" for module in MODULES))
-
-
-def support_sources(root: str) -> List[str]:
+def support_sources(files: Files, root: str) -> List[str]:
     """The test-support Scala sources: fixtures, testkit and itkit."""
-    return scala_files(root, SUPPORT_TREES)
+    return scala_files(files, root, SUPPORT_TREES)
 
 
 def support_module(path: str, text: str, new: bool = False) -> Module:

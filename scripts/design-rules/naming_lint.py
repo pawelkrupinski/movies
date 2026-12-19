@@ -30,14 +30,15 @@ import extractors  # noqa: E402
 import naming  # noqa: E402
 import tool_git  # noqa: E402
 from model import Module  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 # (package, names): a clash allowed while it is renamed -- its owner and why. Struck once the rename lands.
 ALLOWED_PERMUTATIONS: Dict[Tuple[str, FrozenSet[str]], str] = {
 }
 
 
-def modules(git: tool_git.Git, ranges: List[str], languages: Set[str]) -> List[Module]:
-    return [m for found in extractors.by_language(git, languages, ranges).values() for m in found.values()]
+def modules(git: tool_git.Git, files: Files, ranges: List[str], languages: Set[str]) -> List[Module]:
+    return [m for found in extractors.by_language(git, files, languages, ranges).values() for m in found.values()]
 
 
 def allowed_or_refused(found: List[Module]) -> List[str]:
@@ -58,8 +59,8 @@ def allowed_or_refused(found: List[Module]) -> List[str]:
     return refused
 
 
-def check(git: tool_git.Git, ranges: List[str], languages: Set[str]) -> int:
-    found = modules(git, ranges, languages)
+def check(git: tool_git.Git, files: Files, ranges: List[str], languages: Set[str]) -> int:
+    found = modules(git, files, ranges, languages)
     refused = allowed_or_refused(found)
     for w in naming.action_names(m for m in found if m.new):
         print(f"naming WARNING (rule 2): a new type named for an action with at most one public def: {w} -- fold it"
@@ -82,7 +83,7 @@ def main(argv: List[str]) -> int:
     c.add_argument("--languages", default=",".join(extractors.LANGUAGES), help="the languages read (scala,py,js)")
     args = parser.parse_args(argv)
     try:
-        return check(tool_git.Git.here(os.path.abspath(args.root)), args.range, set(args.languages.split(",")))
+        return check(tool_git.Git.here(os.path.abspath(args.root)), Files.here(), args.range, set(args.languages.split(",")))
     except (OSError, RuntimeError, tool_git.Failed) as e:
         print(f"naming_lint: {e}", file=sys.stderr)
         return 2

@@ -10,7 +10,6 @@ import dataclasses
 import json
 import os
 import sys
-import tempfile
 from typing import Any, Dict, FrozenSet, List, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,23 +80,22 @@ def js_module(row: Dict[str, Any], known: FrozenSet[str], added: Set[str]) -> Mo
         globals=strings(row, "globals"), global_calls_at_load=counts(row, "globalCallsAtLoad"))
 
 
-def read_js(modules_json: str, added: Set[str]) -> Modules:
-    with open(modules_json, encoding="utf-8") as f:
-        rows: List[Dict[str, Any]] = json.load(f)
+def read_js(files: Files, modules_json: str, added: Set[str]) -> Modules:
+    rows: List[Dict[str, Any]] = json.loads(files.read_text(modules_json))
     rows = [r for r in rows if held(str(r["path"]))]
     known = frozenset(str(r["path"]) for r in rows)
     return {str(r["path"]): js_module(r, known, added) for r in rows}
 
 
-def measured_js(git: tool_git.Git, root: str, added: Set[str]) -> Modules:
+def measured_js(git: tool_git.Git, files: Files, root: str, added: Set[str]) -> Modules:
     """The modules of the checkout `root`'s production JS/TS, measured by scripts/js-quality-report (through the root's
     runner)."""
-    with tempfile.TemporaryDirectory(prefix="design-js-") as out:
+    with files.scratch("design-js-") as out:
         argv = [JS_REPORT, "--root", root, "--areas", JS_AREAS, "--out", out]
         done = git.runner.capture(tool_process.Command(argv, git.env))
         if done.code != 0:
             raise RuntimeError(f"scripts/js-quality-report exited {done.code}: {done.stderr.strip()[-400:]}")
-        return read_js(os.path.join(out, "modules.json"), added)
+        return read_js(files, os.path.join(out, "modules.json"), added)
 
 
 def twirl_modules(git: tool_git.Git, files: Files, added: Set[str]) -> Modules:
@@ -106,24 +104,25 @@ def twirl_modules(git: tool_git.Git, files: Files, added: Set[str]) -> Modules:
     with files.scratch("design-twirl-") as scratch:
         if twirl_scripts.materialize(files, git.root, scratch) == 0:
             return {}
-        return measured_js(git, scratch, added)
+        return measured_js(git, files, scratch, added)
 
 
 def js_modules(git: tool_git.Git, files: Files, added: Set[str]) -> Modules:
     """The production JS/TS's modules, the Twirl templates' inline scripts among them."""
-    if not any(os.path.isdir(os.path.join(git.root, d)) for d in JS_ROOTS):
+    if not any(files.is_dir(os.path.join(git.root, d)) for d in JS_ROOTS):
         return {}  # a checkout with no production JS/TS (a scratch repository) has nothing to measure
-    return measured_js(git, git.root, added) | twirl_modules(git, files, added)
+    return measured_js(git, files, git.root, added) | twirl_modules(git, files, added)
 
 
-def read_source(root: str, path: str) -> str:
-    with open(os.path.join(root, path), encoding="utf-8", errors="replace") as f:
-        return f.read()
+def read_source(files: Files, root: str, path: str) -> str:
+    return files.read_text(os.path.join(root, path), errors="replace")
 
 
-def scala_modules(root: str, added: Set[str]) -> Modules:
-    production = {path: scala_names.module(path, read_source(root, path), path in added) for path in scala_names.sources(root)}
-    support = {path: scala_names.support_module(path, read_source(root, path), path in added) for path in scala_names.support_sources(root)}
+def scala_modules(files: Files, root: str, added: Set[str]) -> Modules:
+    production = {path: scala_names.module(path, read_source(files, root, path), path in added)
+                  for path in scala_names.sources(files, root)}
+    support = {path: scala_names.support_module(path, read_source(files, root, path), path in added)
+               for path in scala_names.support_sources(files, root)}
     return production | support
 
 
@@ -138,9 +137,9 @@ def mobile_held(language: str, path: str) -> bool:
     return inside and path.endswith(MOBILE_SUFFIX[language])
 
 
-def mobile_modules(git: tool_git.Git, language: str, added: Set[str]) -> Modules:
+def mobile_modules(git: tool_git.Git, files: Files, language: str, added: Set[str]) -> Modules:
     """The production Swift or Kotlin files, each read by mobile_facts.py against the types the language's files declare."""
-    texts = {path: read_source(git.root, path) for path in git.lines("ls-files") if mobile_held(language, path)}
+    texts = {path: read_source(files, git.root, path) for path in git.lines("ls-files") if mobile_held(language, path)}
     return mobile_facts.modules(language, texts, frozenset(added))
 
 
@@ -161,12 +160,12 @@ def language_of(part: str) -> str:
     return "py"
 
 
-def by_language(git: tool_git.Git, languages: Set[str], ranges: List[str]) -> Dict[str, Modules]:
+def by_language(git: tool_git.Git, files: Files, languages: Set[str], ranges: List[str]) -> Dict[str, Modules]:
     """Each asked language's modules."""
     added = added_files(git, ranges)
-    readers = {"scala": lambda: scala_modules(git.root, added), "py": lambda: python_modules(git.root, added),
-               "js": lambda: js_modules(git, Files.here(), added),
-               "swift": lambda: mobile_modules(git, "swift", added), "kotlin": lambda: mobile_modules(git, "kotlin", added)}
+    readers = {"scala": lambda: scala_modules(files, git.root, added), "py": lambda: python_modules(git.root, added),
+               "js": lambda: js_modules(git, files, added),
+               "swift": lambda: mobile_modules(git, files, "swift", added), "kotlin": lambda: mobile_modules(git, files, "kotlin", added)}
     return {language: readers[language]() for language in LANGUAGES if language in languages}
 
 

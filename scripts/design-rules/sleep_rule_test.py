@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 from harness import cli_harness  # noqa: E402
 import sleep_rule as rule  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 ADAPTER = ("sleep-use\tbase/Sleep.scala\t2026-12-02\tthe sleep adapter: the process's one blocking sleep, which the"
            " composition roots hand down\t1\n")
@@ -52,25 +53,25 @@ def run(call: Callable[[], bool]) -> Tuple[bool, str]:
 class SleepRuleTest(unittest.TestCase):
     def test_a_sleep_with_its_row_passes(self) -> None:
         with checkout(ADAPTER):
-            ok, said = run(lambda: rule.check(uses({"base/Sleep.scala": 1}), []))
+            ok, said = run(lambda: rule.check(Files.here(), uses({"base/Sleep.scala": 1}), []))
         self.assertTrue(ok, said)
 
     def test_a_new_sleep_with_no_row_is_refused_in_any_tree(self) -> None:
         with checkout(ADAPTER):
-            ok, said = run(lambda: rule.check(uses({"base/Sleep.scala": 1, "x/src/test/scala/S.scala": 1}), []))
+            ok, said = run(lambda: rule.check(Files.here(), uses({"base/Sleep.scala": 1, "x/src/test/scala/S.scala": 1}), []))
         self.assertFalse(ok)
         self.assertIn("x/src/test/scala/S.scala: 1 use(s) with no row", said)
 
     def test_a_sleep_past_its_row_is_refused_and_a_fall_must_lower_or_strike_it(self) -> None:
         for counts, expected in (({"base/Sleep.scala": 2}, "past its exemption's limit"), ({}, "strike its exemption")):
             with checkout(ADAPTER):
-                ok, said = run(lambda: rule.check(uses(counts), []))
+                ok, said = run(lambda: rule.check(Files.here(), uses(counts), []))
             self.assertFalse(ok)
             self.assertIn(expected, said)
 
     def test_a_row_with_a_generic_why_or_no_date_is_refused(self) -> None:
         with checkout("sleep-use\tbase/Sleep.scala\tyesterday\tsleep: it is needed\t1\n"):
-            ok, said = run(lambda: rule.check(uses({"base/Sleep.scala": 1}), []))
+            ok, said = run(lambda: rule.check(Files.here(), uses({"base/Sleep.scala": 1}), []))
         self.assertFalse(ok)
         self.assertIn("no YYYY-MM-DD date", said)
         self.assertIn("`needed` is generic", said)
@@ -79,7 +80,7 @@ class SleepRuleTest(unittest.TestCase):
         for trailer, expected in (("", False), ("\nDesign: the adapter is the one sleep the roots hand down", True)):
             with checkout(ADAPTER) as root:
                 cli_harness.commit_all(root, "sleep\n\nwhy" + ("\n" if trailer else "") + trailer + "\nCo-Authored-By: x <x@x>")
-                ok, said = run(lambda: rule.check(uses({"base/Sleep.scala": 1}), ["HEAD~1..HEAD"]))
+                ok, said = run(lambda: rule.check(Files.here(), uses({"base/Sleep.scala": 1}), ["HEAD~1..HEAD"]))
             self.assertEqual(expected, ok, said)
 
     def test_a_concurrency_exception_row_is_linted_and_added_only_under_a_design_trailer(self) -> None:
@@ -93,7 +94,7 @@ class SleepRuleTest(unittest.TestCase):
                 with open(rule.CONCURRENCY_TABLE, "w") as f:
                     f.write(row)
                 cli_harness.commit_all(root, "lock\n\nwhy" + ("\n" if trailer else "") + trailer + "\nCo-Authored-By: x <x@x>")
-                ok, said = run(lambda: rule.check(uses({"base/Sleep.scala": 1}), ["HEAD~1..HEAD"]))
+                ok, said = run(lambda: rule.check(Files.here(), uses({"base/Sleep.scala": 1}), ["HEAD~1..HEAD"]))
             self.assertEqual(expected, ok, said)
             if not expected:
                 self.assertRegex(said, "lock-use a/L.scala: `needed` is generic|concurrency-exceptions.tsv carries `Design:`")

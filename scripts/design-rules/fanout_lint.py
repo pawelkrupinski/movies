@@ -22,13 +22,14 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
 import sys
 from typing import Dict, List, Optional, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "ci")]
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "ci"), os.path.join(os.path.dirname(HERE), "lib")]
 import exemptions  # noqa: E402
+import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 ROOTS = ("scripts/", ".github/scripts/", ".github/actions/", "infra/bin/", "infra/nix/files/", "android/scripts/",
          "ios/scripts/")
@@ -47,17 +48,14 @@ ALLOW_KIND = "allow"
 ALLOW_TABLE = exemptions.Table(ALLOW, only_kinds=(ALLOW_KIND,), limited=False)
 
 
-def tool_files(root: str) -> List[str]:
-    out = subprocess.run(["git", "-C", root, "ls-files", "--", *ROOTS], capture_output=True, text=True, check=True)
-    return [p for p in out.stdout.splitlines() if os.path.isfile(os.path.join(root, p))]
+def tool_files(git: tool_git.Git, files: Files) -> List[str]:
+    return [p for p in git.text("ls-files", "--", *ROOTS).splitlines() if files.is_file(os.path.join(git.root, p))]
 
 
-def read_allow(root: str) -> Dict[str, str]:
+def read_allow(files: Files, root: str) -> Dict[str, str]:
     """The allow rows' files and whys; a malformed row (date, why, kind) raises ValueError."""
-    try:
-        with open(os.path.join(root, ALLOW), encoding="utf-8") as f:
-            text = f.read()
-    except FileNotFoundError:
+    text = files.read_text_or(os.path.join(root, ALLOW), "")
+    if not text:
         return {}
     bad = exemptions.refusals(ALLOW_TABLE, text, {(ALLOW_KIND, key): 1.0 for _, key in exemptions.parse(text)})
     if bad:
@@ -136,16 +134,15 @@ def file_findings(rel: str, text: str, allowed: bool) -> Tuple[bool, List[str]]:
     return bool(fans), [] if allowed else [f"{rel}:{n}: {why}" for n, why in fans if why]
 
 
-def read_text(path: str) -> str:
+def read_text(files: Files, path: str) -> str:
     try:
-        with open(path, encoding="utf-8") as f:
-            return f.read()
+        return files.read_text(path)
     except (OSError, UnicodeDecodeError):
         return ""
 
 
-def findings(root: str, files: List[str], allow: Dict[str, str]) -> List[str]:
-    return findings_over({rel: read_text(os.path.join(root, rel)) for rel in files if rel not in HELPERS}, allow)
+def findings(files: Files, root: str, paths: List[str], allow: Dict[str, str]) -> List[str]:
+    return findings_over({rel: read_text(files, os.path.join(root, rel)) for rel in paths if rel not in HELPERS}, allow)
 
 
 def findings_over(texts: Dict[str, str], allow: Dict[str, str]) -> List[str]:
@@ -162,16 +159,16 @@ def findings_over(texts: Dict[str, str], allow: Dict[str, str]) -> List[str]:
     return out
 
 
-def main(argv: List[str]) -> int:
+def main(argv: List[str], files: Files) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     a = ap.parse_args(argv)
     try:
-        allow = read_allow(a.root)
+        allow = read_allow(files, a.root)
     except ValueError as e:
         print(f"fanout lint: {e}", file=sys.stderr)
         return 2
-    found = findings(a.root, tool_files(a.root), allow)
+    found = findings(files, a.root, tool_files(tool_git.Git.here(a.root), files), allow)
     for line in found:
         print(line)
     if found:
@@ -183,4 +180,4 @@ def main(argv: List[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], Files.here()))
