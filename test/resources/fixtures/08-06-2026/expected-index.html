@@ -88,7 +88,7 @@
 
   <button type="button" class="app-banner-close" onclick="dismissAppBanner()" aria-label="Zamknij" data-i18n-attr="aria-label:appBanner.close">✕</button>
 </div>
-<script>(function () {
+<script>(function init() {
 var banner = document.getElementById('app-banner');
 var DAY = 'kinowoAppBannerDay';
 var SNOOZE = 'kinowoAppBannerSnoozedUntil';
@@ -108,22 +108,29 @@ window.dismissAppBanner = function () {
 set(SNOOZE, String(Date.now() + SNOOZE_MS));
 hide();
 };
-function decide() {
-var forced = /[?&]forceAppBanner=1(&|$)/.test(location.search);
-var snoozedUntil = parseInt(get(SNOOZE) || '0', 10);
-var snoozed = Date.now() < snoozedUntil;
-var today = new Date().toLocaleDateString('sv', { timeZone: banner.dataset.zone });
-var shownDay = get(DAY);
-var isMobile = matchMedia('(pointer: coarse)').matches;
-var intervalDays = isMobile ? INTERVAL_MOBILE : INTERVAL_DESKTOP;
-var dueByInterval = !shownDay || daysBetween(shownDay, today) >= intervalDays;
-var willShow = forced || (!snoozed && dueByInterval);
-console.log('[app-banner]', {
-today: today, shownDay: shownDay, isMobile: isMobile, intervalDays: intervalDays,
-dueByInterval: dueByInterval, snoozed: snoozed, forced: forced, willShow: willShow,
-snoozedUntil: snoozedUntil ? new Date(snoozedUntil).toISOString() : null
-});
-return { forced: forced, willShow: willShow, today: today };
+function readVisit() {
+return {
+forced: /[?&]forceAppBanner=1(&|$)/.test(location.search),
+now: Date.now(),
+snoozedUntil: get(SNOOZE),
+shownDay: get(DAY),
+today: new Date().toLocaleDateString('sv', { timeZone: banner.dataset.zone }),
+isMobile: matchMedia('(pointer: coarse)').matches,
+canDetectInstalledApps: 'getInstalledRelatedApps' in navigator
+};
+}
+function decide(visit) {
+var snoozedUntil = parseInt(visit.snoozedUntil || '0', 10);
+var snoozed = visit.now < snoozedUntil;
+var intervalDays = visit.isMobile ? INTERVAL_MOBILE : INTERVAL_DESKTOP;
+var dueByInterval = !visit.shownDay || daysBetween(visit.shownDay, visit.today) >= intervalDays;
+return {
+forced: visit.forced, today: visit.today, shownDay: visit.shownDay, isMobile: visit.isMobile,
+intervalDays: intervalDays, dueByInterval: dueByInterval, snoozed: snoozed,
+willShow: visit.forced || (!snoozed && dueByInterval),
+snoozedUntil: snoozedUntil ? new Date(snoozedUntil).toISOString() : null,
+checkInstalledApp: !visit.forced && visit.canDetectInstalledApps
+};
 }
 function showStoreBadges() {
 var ua = navigator.userAgent;
@@ -143,15 +150,22 @@ hide(true);
 }
 }, function () { });
 }
-var decision = decide();
-if (!decision.willShow) return;
+function observeHeight() {
+if (window.ResizeObserver) new ResizeObserver(reserve).observe(banner);
+}
+function reveal(decision) {
 set(DAY, decision.today);
 showStoreBadges();
 banner.classList.add('visible');
 reserve();
 document.body.classList.add('has-app-banner');
-if (window.ResizeObserver) new ResizeObserver(reserve).observe(banner);
-if (!decision.forced && 'getInstalledRelatedApps' in navigator) hideWhenInstalled();
+observeHeight();
+}
+var decision = decide(readVisit());
+console.log('[app-banner]', decision);
+if (!decision.willShow) return;
+if (decision.checkInstalledApp) hideWhenInstalled();
+reveal(decision);
 })();</script>
  
 
@@ -12589,9 +12603,10 @@ if (!group.querySelector('.badge-time')) group.remove();
 for (const col of document.querySelectorAll('#film-grid .col[data-title]'))
 if (!col.querySelector('.badge-time')) col.remove();
 }
+function needsReindex(removed, indexed) { return removed > 0 && indexed; }
 function sweepAndReindex() {
 const sweep = sweepExpired(showtimeNow());
-if (sweep.removed > 0 && INDEX) {
+if (needsReindex(sweep.removed, INDEX !== null)) {
 buildIndex();
 applyFilters();
 }
@@ -12616,10 +12631,10 @@ _dayTimer = setTimeout(scheduleDayRollover, Math.min(remaining + 250, 86400000))
 }
 function onClockMoved() { scheduleDayRollover(); scheduleExpiryPrune(); }
 onClockMoved();
-document.addEventListener('visibilitychange', function () {
-if (document.visibilityState === 'visible') onClockMoved();
-});
-window.addEventListener('pageshow', function (event) { if (event.persisted) onClockMoved(); });
+function onVisibilityChange() { if (document.visibilityState === 'visible') onClockMoved(); }
+function onPageShow(event) { if (event.persisted) onClockMoved(); }
+document.addEventListener('visibilitychange', onVisibilityChange);
+window.addEventListener('pageshow', onPageShow);
 window.buildIndex = buildIndex;
 window.applyFilters = applyFilters;
 window.hideOneFilm = hideOneFilm;

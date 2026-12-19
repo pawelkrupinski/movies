@@ -4,6 +4,7 @@
 @(deployment: models.Country, isApex: Boolean, picker: controllers.PickerFragments, opening: models.Country, handsOff: models.Country => Boolean)
   <script src="@routes.Assets.versioned("js/shared/network.js")"></script>
   <script src="@routes.Assets.versioned("js/shared/local-store.js")"></script>
+  <script src="@routes.Assets.versioned("js/pickerModel.js")"></script>
   <script>
     // The country this PROCESS actually serves — decides whether a picked
     // city is a local navigation or a hand-off to another deployment. Unlike
@@ -24,6 +25,9 @@
     const OPENING_COUNTRY = "@opening.code";
     // Every other country's pane, by a URL naming its content version — so a
     // repeat visit takes them from the browser's cache without asking.
+    // The picker's pure decisions (`js/pickerModel.js`, loaded above).
+    const { fold, haystack, isRedundantPick, levelAbove, pickerHeader, cityDestination,
+            rowClickAction, pillClickAction, locateOutcome } = PickerModel;
     const PICKER_PANE_URLS = {@for(c <- models.Country.switchable if c.code != opening.code && !handsOff(c)) {"@c.code":"@picker.url(c.code)",}};
 
     // The search box's copy names what a query can ACTUALLY reach from the
@@ -42,32 +46,6 @@
         es: { region: t('landing.level.es.region') },
       };
     }
-
-    // Fold a place name to the form people actually type it in. Two folds,
-    // because one is not enough once the list is not Polish.
-    //
-    // `fold` is the general one: lower-case, then drop every combining mark NFD
-    // exposes. That covers ó ą ć ę ń ś ź ż, í á é ú ñ, ö ü ä — everything the
-    // Polish, Spanish and German rosters carry except Ł, which has no decomposed
-    // form, and ß, which has no mark to strip.
-    function fold(s) {
-      return (s || '').toLowerCase()
-        .normalize('NFD').replace(/[̀-ͯ]/g, '')
-        .replace(/ł/g, 'l').replace(/ß/g, 'ss');
-    }
-
-    // …and the German one, which a stripped fold gets WRONG. Nobody types
-    // "koln": the umlaut expands, and the slug agrees — `/koeln/`, `/muenchen/`,
-    // `/nuernberg/`. Stripping alone answers "koeln" with nothing. So expand
-    // the umlauts first, then fold what is left the general way.
-    function foldExpanded(s) {
-      return fold((s || '').toLowerCase()
-        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue'));
-    }
-
-    // A row answers to BOTH spellings, so one folded query reaches either:
-    // "Köln" is indexed as "koln koeln" and found by köln, koln and koeln alike.
-    function haystack(s) { return fold(s) + ' ' + foldExpanded(s); }
 
     // ── Dynamic picker state ────────────────────────────────────────
     //
@@ -96,24 +74,41 @@
     function loadPane(page, code) {
       const ready = paneOf(code);
       if (ready) return Promise.resolve(ready);
-      if (!page.paneLoads[code]) {
-        page.paneLoads[code] = sendRequest(PICKER_PANE_URLS[code], { credentials: 'same-origin' })
-          .then(function (response) {
-            if (!response.ok) throw new Error('picker pane ' + code + ': HTTP ' + response.status);
-            return response.text();
-          })
-          .then(function (html) {
-            // Two requests for one country can both land after a retry; the
-            // second finds the first's pane already in.
-            if (!paneOf(code)) document.getElementById('picker-panes').insertAdjacentHTML('beforeend', html);
-            const pane = paneOf(code);
-            if (!pane) throw new Error('picker pane ' + code + ': no pane in the response');
-            delete page.paneLoads[code];
-            return pane;
-          })
-          .catch(function (error) { delete page.paneLoads[code]; throw error; });
-      }
+      return paneLoadFor(page, code);
+    }
+
+    // The load in flight for `code`, started when there is none.
+    function paneLoadFor(page, code) {
+      if (!page.paneLoads[code]) page.paneLoads[code] = fetchPane(page, code);
       return page.paneLoads[code];
+    }
+
+    function fetchPane(page, code) {
+      return sendRequest(PICKER_PANE_URLS[code], { credentials: 'same-origin' })
+        .then(function (response) { return paneHtml(code, response); })
+        .then(function (html) {
+          insertPaneOnce(code, html);
+          const pane = paneOrThrow(code);
+          delete page.paneLoads[code];
+          return pane;
+        })
+        .catch(function (error) { delete page.paneLoads[code]; throw error; });
+    }
+
+    function paneHtml(code, response) {
+      if (!response.ok) throw new Error('picker pane ' + code + ': HTTP ' + response.status);
+      return response.text();
+    }
+
+    // Two requests for one country can both land after a retry; the second finds the first's pane already in.
+    function insertPaneOnce(code, html) {
+      if (!paneOf(code)) document.getElementById('picker-panes').insertAdjacentHTML('beforeend', html);
+    }
+
+    function paneOrThrow(code) {
+      const pane = paneOf(code);
+      if (!pane) throw new Error('picker pane ' + code + ': no pane in the response');
+      return pane;
     }
 
     // Every pane at once, settled — what "nearest city" waits on. Never rejects:
@@ -165,10 +160,8 @@
       });
     }
 
-    // Picking the country already shown is a no-op — unless its pane never
-    // came, when it is the way to ask again.
     function pickPickerCountry(page, code) {
-      if (code === page.country && paneOf(code)) return;
+      if (isRedundantPick(page.country, code, paneOf(code) !== null)) return;
       page.country = code;
       page.region = null;
       page.subregion = null;
@@ -177,12 +170,11 @@
       renderPickerBody(page);
     }
 
-    // Pops one drill level — subregion first, then region — same one-tap-per-
-    // level back as the apps' own back button.
     function pickerBack(page) {
-      if (page.subregion !== null) page.subregion = null;
-      else if (page.region !== null) page.region = null;
-      else return;
+      const above = levelAbove(page);
+      if (!above) return;
+      page.region = above.region;
+      page.subregion = above.subregion;
       renderPickerBody(page);
     }
 
@@ -230,34 +222,30 @@
       input.setAttribute('aria-label', text.replace(/…$/, ''));
     }
 
-    // Puts `page.country`'s pane, at the drilled level, on screen — or, while
-    // that pane is still on its way, the spinner in its place, finishing the
-    // job once it lands (if the visitor is still waiting on that country).
-    function renderPickerBody(page) {
-      const backRow = document.getElementById('picker-back-row');
+    function showPickerHeader(page) {
+      const header = pickerHeader(page);
+      document.getElementById('picker-back-row').style.display = header.backRowDisplay;
       const subtitle = document.getElementById('picker-subtitle');
-      backRow.style.display = page.region !== null ? 'flex' : 'none';
-      const parts = [page.region, page.subregion].filter(Boolean);
-      subtitle.textContent = parts.join(' — ');
-      subtitle.style.display = parts.length ? '' : 'none';
-      updatePickerSearchCopy(page);
-      setLoadError(false);
+      subtitle.textContent = header.subtitle;
+      subtitle.style.display = header.subtitleDisplay;
+    }
 
-      const pane = paneOf(page.country);
-      Array.prototype.forEach.call(document.querySelectorAll('#picker-panes .picker-current'), function (el) {
-        if (el !== pane) el.classList.remove('picker-current');
-      });
-      if (!pane) {
-        const code = page.country;
-        document.getElementById('picker-dynamic').classList.remove('picker-searching');
-        searchResults().hidden = true;
-        setLoading(true);
-        showList(null);
-        loadPane(page, code).then(
-          function () { if (page.country === code) renderPickerBody(page); },
-          function () { if (page.country === code) { setLoading(false); setLoadError(true); } });
-        return;
-      }
+    // The visitor may have moved on to another country while this one's pane was on its way.
+    function whenStillOn(page, code, action) { if (page.country === code) action(); }
+
+    // The spinner in place of a pane that is still on its way, finishing the job once it lands.
+    function showPaneLoading(page) {
+      const code = page.country;
+      document.getElementById('picker-dynamic').classList.remove('picker-searching');
+      searchResults().hidden = true;
+      setLoading(true);
+      showList(null);
+      loadPane(page, code).then(
+        function () { whenStillOn(page, code, function () { renderPickerBody(page); }); },
+        function () { whenStillOn(page, code, function () { setLoading(false); setLoadError(true); }); });
+    }
+
+    function showPane(page, pane) {
       setLoading(false);
       pane.classList.add('picker-current');
       const level = levelOf(page, pane);
@@ -265,6 +253,21 @@
         l.classList.toggle('picker-current', l === level);
       });
       filterPicker(page);
+    }
+
+    // Puts `page.country`'s pane, at the drilled level, on screen — or, while
+    // that pane is still on its way, the spinner in its place.
+    function renderPickerBody(page) {
+      showPickerHeader(page);
+      updatePickerSearchCopy(page);
+      setLoadError(false);
+
+      const pane = paneOf(page.country);
+      Array.prototype.forEach.call(document.querySelectorAll('#picker-panes .picker-current'), function (el) {
+        el.classList.toggle('picker-current', el === pane);
+      });
+      if (!pane) { showPaneLoading(page); return; }
+      showPane(page, pane);
     }
 
     // The list on screen carries `id="picker-list"` — the one the search box's
@@ -363,34 +366,45 @@
         (slug ? '&city=' + encodeURIComponent(slug) : '&' + PICK_CITY_QUERY.slice(1));
     }
 
-    // A city was picked — directly, or as the "use my location" hit. On a
-    // country's own door, a city of ITS OWN navigates straight there. Any
-    // other pick — a different country's city, or ANY city picked from the
-    // apex (even one that happens to share `DEPLOYMENT_COUNTRY_CODE`, since
-    // the apex isn't itself anybody's city site) — goes through
-    // `crossCountryUrl`, which lands directly on the picked city whether or
-    // not that country shares this origin.
-    function pickPickerCity(city) {
-      if (city.handoff) { window.location.href = crossCountryUrl(city.handoff, city.slug); return; }
-      if (!IS_APEX && city.country === DEPLOYMENT_COUNTRY_CODE) { rememberAndGo(city.slug); return; }
-      const pane = paneOf(city.country);
-      if (pane) window.location.href = crossCountryUrl(pane.dataset.baseUrl, city.slug);
+    function paneBaseUrlOf(code) {
+      const pane = paneOf(code);
+      return pane ? pane.dataset.baseUrl : null;
     }
 
-    // One listener for every row, the copies in the search results included: a
-    // place is picked, a heading drills in (a search hit may name another
-    // region than the one open, so it carries its own). A place opened in a new
-    // tab or window is left to the browser — its link is real.
-    function onPickerRowClick(page, event) {
-      const row = event.target.closest('a.picker-item');
-      if (!row) return;
-      if (row.dataset.slug && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) return;
-      event.preventDefault();
-      if (row.dataset.slug) { pickPickerCity(cityOf(row)); return; }
-      page.region = row.dataset.region;
-      page.subregion = row.dataset.subregion === undefined ? null : row.dataset.subregion;
+    function goCrossCountry(baseUrl, slug) { window.location.href = crossCountryUrl(baseUrl, slug); }
+
+    // A city was picked — directly, or as the "use my location" hit. `crossCountryUrl` lands
+    // directly on the picked city whether or not that country shares this origin.
+    function pickPickerCity(city) {
+      const to = cityDestination(city, paneBaseUrlOf(city.country), IS_APEX, DEPLOYMENT_COUNTRY_CODE);
+      switch (to.kind) {
+        case 'home': rememberAndGo(city.slug); break;
+        case 'cross': goCrossCountry(to.baseUrl, city.slug); break;
+      }
+    }
+
+    function drillInto(page, action) {
+      page.region = action.region;
+      page.subregion = action.subregion;
       clearPickerSearch();
       renderPickerBody(page);
+    }
+
+    // One listener for every row, the copies in the search results included.
+    function onPickerRowClick(page, event) {
+      const action = rowClickAction(event);
+      switch (action.kind) {
+        case 'pick': event.preventDefault(); pickPickerCity(cityOf(action.row)); break;
+        case 'drill': event.preventDefault(); drillInto(page, action); break;
+      }
+    }
+
+    function onCountryPillClick(page, event) {
+      const action = pillClickAction(event);
+      switch (action.kind) {
+        case 'handoff': event.preventDefault(); goCrossCountry(action.baseUrl); break;
+        case 'country': event.preventDefault(); pickPickerCountry(page, action.code); break;
+      }
     }
 
     // `onTap`, when given, is what tapping the status does — the load error's
@@ -422,17 +436,26 @@
       setLocateStatus(t('landing.locating'), true);
       const panes = loadAllPanes(page);
       navigator.geolocation.getCurrentPosition(
-        function (pos) {
-          panes.then(function (allArrived) {
-            const c = nearestCityWithinKm(citiesIn(document.getElementById('picker-panes')).concat(handoffPlaces()), pos.coords.latitude, pos.coords.longitude, 100);
-            if (c) { setLocateStatus('', false); pickPickerCity(c); }
-            else if (allArrived) setLocateStatus(t('landing.noNearby'), false);
-            else setLocateStatus(t('landing.loadError'), false, function () { locatePickerAnywhere(page); });
-          });
-        },
+        function (pos) { panes.then(function (allArrived) { settleLocate(page, pos, allArrived); }); },
         function () { setLocateStatus(t('landing.noNearby'), false); },
         { timeout: 5000, maximumAge: 600000 }
       );
+    }
+
+    function settleLocate(page, pos, allArrived) {
+      const places = citiesIn(document.getElementById('picker-panes')).concat(handoffPlaces());
+      const outcome = locateOutcome(nearestCityWithinKm(places, pos.coords.latitude, pos.coords.longitude, 100), allArrived);
+      const retry = function () { locatePickerAnywhere(page); };
+      switch (outcome.kind) {
+        case 'found': goToLocated(outcome.city); break;
+        case 'nothingNearby': setLocateStatus(t('landing.noNearby'), false); break;
+        case 'incomplete': setLocateStatus(t('landing.loadError'), false, retry); break;
+      }
+    }
+
+    function goToLocated(city) {
+      setLocateStatus('', false);
+      pickPickerCity(city);
     }
 
     // Mounts the picker: one level at a time from here on, every tap handled
@@ -447,45 +470,38 @@
       const onRowClick = function (event) { onPickerRowClick(page, event); };
       document.getElementById('picker-panes').addEventListener('click', onRowClick);
       searchResults().addEventListener('click', onRowClick);
-      document.getElementById('picker-countries').addEventListener('click', function (event) {
-        const pill = event.target.closest('.picker-country-pill');
-        if (!pill) return;
-        if (pill.hasAttribute('data-handoff')) {
-          // Its own site's city list, not a pane: a plain tap hands the session over on the way.
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-          event.preventDefault();
-          window.location.href = crossCountryUrl(pill.dataset.baseUrl);
-          return;
-        }
-        event.preventDefault();
-        pickPickerCountry(page, pill.dataset.country);
-      });
+      document.getElementById('picker-countries').addEventListener('click', function (event) { onCountryPillClick(page, event); });
       renderPickerBody(page);
       Object.keys(PICKER_PANE_URLS).forEach(function (code) { loadPane(page, code).catch(function () {}); });
     }
     initPicker();
 
     @if(!isApex) {
-    (function () {
-      // The visitor named this country to get here (`?pick=city`), so the city
-      // is theirs to name too: no fix, and no permission prompt to take one.
-      // The server skips its own cookie bounce on the same marker.
-      if (/(^|[?&])@{controllers.LandingController.PickCityParam}=@{controllers.LandingController.PickCityValue}(&|$)/.test(location.search)) return;
-      if (!navigator.geolocation) return;
-      var note = document.getElementById('locating');
+    // The visitor named this country to get here (`?pick=city`), so the city
+    // is theirs to name too: no fix, and no permission prompt to take one.
+    // The server skips its own cookie bounce on the same marker.
+    function autoLocateWanted(search, geolocation) {
+      const named = /(^|[?&])@{controllers.LandingController.PickCityParam}=@{controllers.LandingController.PickCityValue}(&|$)/.test(search);
+      return !named && !!geolocation;
+    }
+
+    function autoLocate() {
+      if (!autoLocateWanted(location.search, navigator.geolocation)) return;
+      const note = document.getElementById('locating');
       note.textContent = t('landing.locating');
-      var done = false;
-      var finish = function (msg) { if (!done) { done = true; note.textContent = msg || ''; } };
       navigator.geolocation.getCurrentPosition(
-        function (pos) {
-          if (done) return;
-          var c = nearestCityWithinKm(citiesIn(paneOf(DEPLOYMENT_COUNTRY_CODE)), pos.coords.latitude, pos.coords.longitude, 100);
-          if (c) { done = true; rememberAndGo(c.slug); }
-          else { finish(t('landing.noNearby')); }
-        },
-        function () { finish(''); },
+        function (pos) { onAutoLocated(note, pos); },
+        function () { note.textContent = ''; },
         { timeout: 5000, maximumAge: 600000 }
       );
-    })();
+    }
+
+    // A city of this country within reach is gone to; none, the note says so.
+    function onAutoLocated(note, pos) {
+      const c = nearestCityWithinKm(citiesIn(paneOf(DEPLOYMENT_COUNTRY_CODE)), pos.coords.latitude, pos.coords.longitude, 100);
+      if (c) rememberAndGo(c.slug);
+      else note.textContent = t('landing.noNearby');
+    }
+    autoLocate();
     }
   </script>

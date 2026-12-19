@@ -60,7 +60,7 @@
   <button type="button" class="app-banner-close" onclick="dismissAppBanner()" aria-label="@messages("appBanner.close")" data-i18n-attr="aria-label:appBanner.close">✕</button>
 </div>
 <script>
-(function () {
+(function init() {
   var banner = document.getElementById('app-banner');
   var DAY = 'kinowoAppBannerDay';              // last calendar day it was shown
   var SNOOZE = 'kinowoAppBannerSnoozedUntil';  // epoch ms the ✕ sets
@@ -90,24 +90,33 @@
     hide();
   };
 
-  // Whether this visit shows the banner: forced by the URL, or not snoozed by the ✕
-  // and due again after the interval for this kind of device.
-  function decide() {
-    var forced        = /[?&]forceAppBanner=1(&|$)/.test(location.search);
-    var snoozedUntil  = parseInt(get(SNOOZE) || '0', 10);
-    var snoozed       = Date.now() < snoozedUntil;
-    var today         = new Date().toLocaleDateString('sv', { timeZone: banner.dataset.zone });
-    var shownDay      = get(DAY);
-    var isMobile      = matchMedia('(pointer: coarse)').matches;
-    var intervalDays  = isMobile ? INTERVAL_MOBILE : INTERVAL_DESKTOP;
-    var dueByInterval = !shownDay || daysBetween(shownDay, today) >= intervalDays;
-    var willShow      = forced || (!snoozed && dueByInterval);
-    console.log('[app-banner]', {
-      today: today, shownDay: shownDay, isMobile: isMobile, intervalDays: intervalDays,
-      dueByInterval: dueByInterval, snoozed: snoozed, forced: forced, willShow: willShow,
-      snoozedUntil: snoozedUntil ? new Date(snoozedUntil).toISOString() : null
-    });
-    return { forced: forced, willShow: willShow, today: today };
+  // What this visit looks like from the browser: every read of the world the decision needs, made once, here.
+  function readVisit() {
+    return {
+      forced: /[?&]forceAppBanner=1(&|$)/.test(location.search),
+      now: Date.now(),
+      snoozedUntil: get(SNOOZE),
+      shownDay: get(DAY),
+      today: new Date().toLocaleDateString('sv', { timeZone: banner.dataset.zone }),
+      isMobile: matchMedia('(pointer: coarse)').matches,
+      canDetectInstalledApps: 'getInstalledRelatedApps' in navigator
+    };
+  }
+
+  // Pure: whether this visit shows the banner — forced by the URL, or not snoozed by the ✕ and due
+  // again after the interval for this kind of device — and which follow-ups a shown one takes.
+  function decide(visit) {
+    var snoozedUntil  = parseInt(visit.snoozedUntil || '0', 10);
+    var snoozed       = visit.now < snoozedUntil;
+    var intervalDays  = visit.isMobile ? INTERVAL_MOBILE : INTERVAL_DESKTOP;
+    var dueByInterval = !visit.shownDay || daysBetween(visit.shownDay, visit.today) >= intervalDays;
+    return {
+      forced: visit.forced, today: visit.today, shownDay: visit.shownDay, isMobile: visit.isMobile,
+      intervalDays: intervalDays, dueByInterval: dueByInterval, snoozed: snoozed,
+      willShow: visit.forced || (!snoozed && dueByInterval),
+      snoozedUntil: snoozedUntil ? new Date(snoozedUntil).toISOString() : null,
+      checkInstalledApp: !visit.forced && visit.canDetectInstalledApps
+    };
   }
 
   // iPadOS has reported a plain desktop-Mac UA (no "iPad" token) since
@@ -139,14 +148,24 @@
     }, function () { /* a detection error must never hide the nudge */ });
   }
 
-  var decision = decide();
+  // Where the browser can say so, keeps the reserved height in step with the banner.
+  function observeHeight() {
+    if (window.ResizeObserver) new ResizeObserver(reserve).observe(banner);
+  }
+
+  function reveal(decision) {
+    set(DAY, decision.today);
+    showStoreBadges();
+    banner.classList.add('visible');
+    reserve();
+    document.body.classList.add('has-app-banner');
+    observeHeight();
+  }
+
+  var decision = decide(readVisit());
+  console.log('[app-banner]', decision);
   if (!decision.willShow) return;
-  set(DAY, decision.today);
-  showStoreBadges();
-  banner.classList.add('visible');
-  reserve();
-  document.body.classList.add('has-app-banner');
-  if (window.ResizeObserver) new ResizeObserver(reserve).observe(banner);
-  if (!decision.forced && 'getInstalledRelatedApps' in navigator) hideWhenInstalled();
+  if (decision.checkInstalledApp) hideWhenInstalled();   // resolves after reveal, below, has run
+  reveal(decision);
 })();
 </script>
