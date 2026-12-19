@@ -8,9 +8,6 @@
 // What `auth.js` keeps between events.
 function initialAuthState() {
   return {
-    // Ask once per document, and hand every caller the same promise so the boot
-    // order is "hydrate, then everything that depends on knowing".
-    authHydration: null,
     // Whether `/api/me` ANSWERED — signed in (200) or signed out (401) — rather
     // than failing (offline, a 5xx). A page that could not ask renders signed
     // out, the safe way to be wrong about what to SHOW; it must not also act as

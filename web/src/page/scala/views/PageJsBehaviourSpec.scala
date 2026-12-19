@@ -954,14 +954,55 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
       verdict("languageSettlement(null, null, false)") shouldBe "\"keep\""
       // Blocked storage reads as no own pick (`readStoredFlag` answers null): the account's pick is still applied.
       verdict("languageSettlement('de', null, false)") shouldBe "\"adopt\""
+      // A pick still owed to the account (made while the fetch was out) is pushed, whatever the account holds.
+      verdict("languageSettlement('de', 'es', false, 'es')") shouldBe "\"push\""
+      verdict("languageSettlement('de', 'es', true, 'es')") shouldBe "\"push\""
       // `/api/me`: a 401 answers "signed out", an error answers nothing.
-      verdict("meAnswer({ok: true, status: 200})") shouldBe """{"answered":true,"signedIn":true}"""
-      verdict("meAnswer({ok: false, status: 401})") shouldBe """{"answered":true,"signedIn":false}"""
-      verdict("meAnswer({ok: false, status: 502})") shouldBe """{"answered":false,"signedIn":null}"""
-      // A hidden-films write: sent when signed in, owed when the session could not be confirmed, else dropped.
-      verdict("hiddenFilmsWriteRoute(true, false)") shouldBe "\"send\""
-      verdict("hiddenFilmsWriteRoute(false, true)") shouldBe "\"owe\""
-      verdict("hiddenFilmsWriteRoute(false, false)") shouldBe "\"drop\""
+      verdict("meAnswer({ok: true, status: 200})") shouldBe "\"signedIn\""
+      verdict("meAnswer({ok: false, status: 401})") shouldBe "\"signedOut\""
+      verdict("meAnswer({ok: false, status: 502})") shouldBe "\"unanswered\""
+      // A write owed to the account (a hidden film, a language pick): sent when signed in, owed when the session could
+      // not be confirmed, else dropped.
+      verdict("accountWriteRoute(true, false)") shouldBe "\"send\""
+      verdict("accountWriteRoute(false, true)") shouldBe "\"owe\""
+      verdict("accountWriteRoute(false, false)") shouldBe "\"drop\""
+      // The anonymous nag: due once a day has passed since it was last shown, and when it never was.
+      verdict("anonymousNagDue(null, 1766000000000)") shouldBe "true"
+      verdict("anonymousNagDue('1000', 1000 + 86400000 - 1)") shouldBe "false"
+      verdict("anonymousNagDue('1000', 1000 + 86400000)") shouldBe "true"
+      // A finished hidden-films write: landed, refused for good (400, 413), else owed.
+      verdict("hiddenFilmsWriteOutcome({ok: true, status: 200})") shouldBe "\"landed\""
+      verdict("hiddenFilmsWriteOutcome({ok: false, status: 400})") shouldBe "\"refused\""
+      verdict("hiddenFilmsWriteOutcome({ok: false, status: 413})") shouldBe "\"refused\""
+      verdict("hiddenFilmsWriteOutcome({ok: false, status: 403})") shouldBe "\"owed\""
+      verdict("hiddenFilmsWriteOutcome({ok: false, status: 503})") shouldBe "\"owed\""
+      // The writes still owed once one settled: its own op replaces the title's earlier one; a clear replaces them all.
+      verdict("pendingAfterWrite([['PUT', 'A'], ['PUT', 'B']], 'DELETE', 'A', true)") shouldBe """[["PUT","B"],["DELETE","A"]]"""
+      verdict("pendingAfterWrite([['PUT', 'A'], ['PUT', 'B']], 'PUT', 'A', false)") shouldBe """[["PUT","B"]]"""
+      verdict("pendingAfterWrite([['PUT', 'A']], 'DELETE', null, true)") shouldBe """[["DELETE",null]]"""
+      verdict("pendingAfterWrite([['PUT', 'A']], 'DELETE', null, false)") shouldBe "[]"
+      // A reconcile's request: conditional only once synced, by the ETag before the Last-Modified.
+      verdict("hiddenFilmsReadHeaders(true, 'e1', 'lm')") shouldBe """{"Accept":"application/json"}"""
+      verdict("hiddenFilmsReadHeaders(false, 'e1', 'lm')") shouldBe """{"Accept":"application/json","If-None-Match":"e1"}"""
+      verdict("hiddenFilmsReadHeaders(false, null, 'lm')") shouldBe """{"Accept":"application/json","If-Modified-Since":"lm"}"""
+      verdict("hiddenFilmsReadHeaders(false, null, null)") shouldBe """{"Accept":"application/json"}"""
+      // A fetched answer: unchanged (a 304), asked again when edited while it was out, else merged.
+      verdict("hiddenFilmsAnswerUse(null, 1, 1)") shouldBe "\"unchanged\""
+      verdict("hiddenFilmsAnswerUse({hiddenFilms: []}, 1, 2)") shouldBe "\"askAgain\""
+      verdict("hiddenFilmsAnswerUse({hiddenFilms: []}, 1, 1)") shouldBe "\"merge\""
+      // A sync's list: a first sync unions local and server and migrates the local-only titles up; later the server's
+      // list replaces local; the owed writes are played over either.
+      verdict("hiddenFilmsMerge(['B', 'L'], ['B', 'S'], [], true)") shouldBe """{"list":["B","L","S"],"localOnly":["L"]}"""
+      verdict("hiddenFilmsMerge(['B', 'L'], ['B', 'S'], [], false)") shouldBe """{"list":["B","S"],"localOnly":[]}"""
+      verdict("hiddenFilmsMerge(['L'], ['S'], [['DELETE', 'S'], ['PUT', 'P']], false)") shouldBe """{"list":["P"],"localOnly":[]}"""
+      verdict("hiddenFilmsMerge([], undefined, [], false)") shouldBe """{"list":[],"localOnly":[]}"""
+      verdict("hiddenFilmsMerge(['L'], ['S'], [['DELETE', null]], true)") shouldBe """{"list":[],"localOnly":[]}"""
+      // The legacy single list belongs to the country its marker names, when that is a country code, else this page's.
+      verdict("legacyHiddenFilmsOwner('de', 'uk')") shouldBe "\"de\""
+      verdict("legacyHiddenFilmsOwner(null, 'uk')") shouldBe "\"uk\""
+      verdict("legacyHiddenFilmsOwner('garbage', 'uk')") shouldBe "\"uk\""
+      verdict("hiddenFilmsUnion(['A', 'B'], ['B', 'C'])") shouldBe """["A","B","C"]"""
+      verdict("hiddenFilmsUnion(['A'], {not: 'a list'})") shouldBe """["A"]"""
       // Validators vouch only for exactly the local list with no write still owed.
       verdict("hiddenFilmsValidatorsVouch(['A', 'B'], ['B', 'A'], 0)") shouldBe "true"
       verdict("hiddenFilmsValidatorsVouch(['A'], ['A', 'B'], 0)") shouldBe "false"

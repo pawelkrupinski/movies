@@ -7,8 +7,8 @@
 /* global forgetSessionFlag, forgetStored, readSessionFlag, readStoredFlag, storeFlag, storeSessionFlag */  // local-store.js
 /* global sendRequest */  // network.js
 /* global closeDialog, openDialog, toggleAuthMenu */  // overlays.js
-/* exported closeAnonymousNag, closeLoginModal, hydrateAuth, isLoggedIn, maybeShowAnonymousNag, meAnswer,
-   openLoginModal, sessionUnconfirmed, settleSignOut, whoIsLookingIsUnknown */
+/* exported accountWriteRoute, anonymousNagDue, closeAnonymousNag, closeLoginModal, hydrateAuth, isLoggedIn,
+   maybeShowAnonymousNag, meAnswer, openLoginModal, sessionUnconfirmed, settleSignOut, whoIsLookingIsUnknown */
 
 // ── Login modal ──────────────────────────────────────────────────────────
 //
@@ -101,43 +101,47 @@ function buildAuthMenu(me) {
 // offline by someone who was signed in are owed to the account (see
 // `_writeHiddenFilms`), and edits by someone who was not are nobody's.
 const SIGNED_IN_KEY = 'signedIn';
-function sessionUnconfirmed() {
-  if (isLoggedIn() || pageState.authAnswered) return false;
-  return readStoredFlag(SIGNED_IN_KEY) === '1';
-}
+function sessionUnconfirmed() { return whoIsLookingIsUnknown() && readStoredFlag(SIGNED_IN_KEY) === '1'; }
 // Signed out as far as this page can tell, but only because `/api/me` could not be asked.
 function whoIsLookingIsUnknown() { return !isLoggedIn() && !pageState.authAnswered; }
-// What `/api/me`'s response says: whether the question was answered at all, and whether the visitor is signed in
-// (`null` when it says nothing either way: an error is no evidence).
+// What a write owed to the account does, by who is looking: `send` it (signed in); `owe` it, a page that could not
+// confirm the session (offline) of a visitor who was signed in still owing the edit to the account, which the next
+// signed-in load sends; or `drop` it, a page that is sure it is signed out dropping it with the rest. The hidden
+// films' writes and the language pick alike.
+function accountWriteRoute(loggedIn, sessionIsUnconfirmed) {
+  if (loggedIn) return 'send';
+  return sessionIsUnconfirmed ? 'owe' : 'drop';
+}
+// Nothing to sign in to (a deployment with no OAuth secrets), or somebody already is.
+function noSignInToOffer() { return !HAS_OAUTH_PROVIDERS || isLoggedIn(); }
+// What `/api/me`'s response says: `signedIn`, `signedOut` (a 401), or `unanswered` (an error is no evidence either way).
 function meAnswer(response) {
-  const signedOut = response.status === 401;
-  return { answered: response.ok || signedOut, signedIn: response.ok ? true : signedOut ? false : null };
+  if (response.ok) return 'signedIn';
+  return response.status === 401 ? 'signedOut' : 'unanswered';
 }
-function _rememberSignedIn(signedIn) {
-  if (signedIn === true) storeFlag(SIGNED_IN_KEY, '1');
-  else if (signedIn === false) forgetStored(SIGNED_IN_KEY);
-}
-function hydrateAuth() {
-  if (pageState.authHydration) return pageState.authHydration;
-  // Nothing to sign in to (a deployment with no OAuth secrets), or a page that
-  // already carries the menu: either way there is nothing to ask.
-  if (!HAS_OAUTH_PROVIDERS || isLoggedIn()) {
-    pageState.authAnswered = true;
-    return (pageState.authHydration = Promise.resolve());
+function _rememberSignedIn(response) {
+  switch (meAnswer(response)) {
+    case 'signedIn': storeFlag(SIGNED_IN_KEY, '1'); break;
+    case 'signedOut': forgetStored(SIGNED_IN_KEY); break;
   }
-  pageState.authHydration = sendRequest(mountPrefix() + '/api/me', { credentials: 'same-origin' })
-    .then(response => {
-      const answer = meAnswer(response);
-      pageState.authAnswered = answer.answered;
-      _rememberSignedIn(answer.signedIn);
-      return response.ok ? response.json() : null;
-    })
-    .then(me => { if (me) buildAuthMenu(me); })
+}
+// Asked once, at boot. A page with no sign-in to offer has nothing to ask.
+function hydrateAuth() {
+  if (noSignInToOffer()) {
+    pageState.authAnswered = true;
+    return Promise.resolve();
+  }
+  return sendRequest(mountPrefix() + '/api/me', { credentials: 'same-origin' })
+    .then(_settleMeAnswer)
     // Offline, or the request failed: the page stays signed out, which is the
     // safe way to be wrong — it offers the way back in rather than an avatar
     // for a session we could not confirm.
     .catch(() => {});
-  return pageState.authHydration;
+}
+function _settleMeAnswer(response) {
+  pageState.authAnswered = meAnswer(response) !== 'unanswered';
+  _rememberSignedIn(response);
+  if (response.ok) return response.json().then(buildAuthMenu);
 }
 
 // ── Signing out ───────────────────────────────────────────────────────────
@@ -181,6 +185,9 @@ function setSignOutMark(on) {
 // anonymous render of this page would have put there.
 function beginSignOut() {
   setSignOutMark(true);
+  _showSignedOutSlot();
+}
+function _showSignedOutSlot() {
   const menu  = document.getElementById('auth-menu');
   const login = document.getElementById('auth-login');
   if (menu)  menu.style.display = 'none';
@@ -196,9 +203,8 @@ function signedOutPageIsStale() {
 }
 
 function settleSignOut() {
-  if (!signOutMark()) return;
   const stale = signedOutPageIsStale();
-  setSignOutMark(false);
+  setSignOutMark(false);   // forgetting a mark that is not there changes nothing
   if (stale) window.location.reload();
 }
 
@@ -229,19 +235,22 @@ function verifySessionOnReturn() {
   var url = sessionVerifyUrl();
   if (!url) return;
   sendRequest(url, { credentials: 'same-origin' })
-    .then(function (response) { if (response.status === 401) window.location.reload(); })
+    .then(_reloadIfSignedOut)
     // Offline, or the request failed: leave the page exactly as it is. A
     // network blip is not evidence that the visitor signed out.
     .catch(function () {});
+}
+function _reloadIfSignedOut(response) {
+  if (meAnswer(response) === 'signedOut') window.location.reload();
 }
 document.addEventListener('visibilitychange', verifySessionOnReturn);
 
 // Delegated, because the shared scripts load after the navbar on some pages and
 // before it on others, and a `submit` listener on the document catches both.
 document.addEventListener('submit', event => {
-  const form = event.target;
-  if (form && form.classList && form.classList.contains('auth-logout-form')) beginSignOut();
+  if (isSignOutForm(event.target)) beginSignOut();
 });
+function isSignOutForm(form) { return !!(form && form.classList && form.classList.contains('auth-logout-form')); }
 
 // ── Anonymous nag toast (once per day) ──────────────────────────────────
 //
@@ -252,13 +261,17 @@ document.addEventListener('submit', event => {
 // OAuth providers are configured (local dev with no secrets has nothing
 // to log into).
 
+const NAG_SHOWN_AT_KEY = 'lastAnonymousNagAt';
 function maybeShowAnonymousNag() {
-  if (isLoggedIn() || !HAS_OAUTH_PROVIDERS) return;
-  const lastAt = parseInt(readStoredFlag('lastAnonymousNagAt') || '0', 10);
-  const dayMs  = 24 * 60 * 60 * 1000;
-  if (wallClockNow() - lastAt < dayMs) return;
-  storeFlag('lastAnonymousNagAt', wallClockNow().toString());
+  if (noSignInToOffer()) return;
+  const now = wallClockNow();
+  if (!anonymousNagDue(readStoredFlag(NAG_SHOWN_AT_KEY), now)) return;
+  storeFlag(NAG_SHOWN_AT_KEY, now.toString());
   showAnonymousNag();
+}
+// Whether a day has passed since the nag was last shown at `shownAt` (the stored epoch milliseconds; never: null).
+function anonymousNagDue(shownAt, now) {
+  return now - parseInt(shownAt || '0', 10) >= 24 * 60 * 60 * 1000;
 }
 
 function showAnonymousNag() {

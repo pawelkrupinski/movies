@@ -4,13 +4,14 @@
 /* global pageState */  // page-state.js
 /* global currentCountryCode, mountPrefix */  // city.js
 /* global updateFormatButton */  // filters.js
-/* global getHidden, setHidden */  // hidden-films-store.js
-/* global isLoggedIn, sessionUnconfirmed, whoIsLookingIsUnknown */  // auth.js
+/* global getHidden, hiddenFilmsUnion, setHidden */  // hidden-films-store.js
+/* global accountWriteRoute, isLoggedIn, sessionUnconfirmed, whoIsLookingIsUnknown */  // auth.js
 /* global forgetPendingLanguage */  // language-sync.js
 /* global sendRequest */  // network.js
 /* global forgetStored, forgetStoredWithPrefix, readStoredFlag, readStoredJson, storeFlag, storeJson */  // local-store.js
-/* exported bootMergeFromServer, clearHiddenFilmsOnServer, hiddenFilmsBootRoute, hiddenFilmsValidatorsVouch,
-   hiddenFilmsWriteRoute, hideFilmOnServer, unhideFilmOnServer */
+/* exported bootMergeFromServer, clearHiddenFilmsOnServer, hiddenFilmsAnswerUse, hiddenFilmsBootRoute, hiddenFilmsMerge,
+   hiddenFilmsReadHeaders, hiddenFilmsValidatorsVouch, hiddenFilmsWriteOutcome, hideFilmOnServer, pendingAfterWrite,
+   unhideFilmOnServer */
 
 // ── Server sync for logged-in users ──────────────────────────────────────
 //
@@ -75,13 +76,20 @@
 // rule as both apps' `HiddenFilmsWriteRefused`.
 function _hiddenFilmsWriteRefused(status) { return status === 400 || status === 413; }
 
+// What a finished write means: `landed`; `refused` for good, so it is not worth replaying; anything else `owed`, to be
+// sent again. The hidden films' twin of `languagePushOutcome`.
+function hiddenFilmsWriteOutcome(resp) {
+  if (resp.ok) return 'landed';
+  return _hiddenFilmsWriteRefused(resp.status) ? 'refused' : 'owed';
+}
+
 function _hiddenFilmsSyncedKey(country)     { return 'hiddenFilmsSynced:' + country; }
 function _hiddenFilmsEtagKey(country)       { return 'hiddenFilmsEtag:' + country; }
 function _hiddenFilmsLastModifiedKey(country) { return 'hiddenFilmsLastModified:' + country; }
 function _hiddenFilmsPendingKey(country)    { return 'hiddenFilmsPending:' + country; }
 
 // Pending writes for `country`: `[[method, title], …]`, `title` null for a
-// clear. At most one per title, the latest; a clear supersedes them all.
+// clear (as every write here names one). At most one per title, the latest; a clear supersedes them all.
 function _pendingHiddenFilms(country) {
   return readStoredJson(_hiddenFilmsPendingKey(country)) || [];
 }
@@ -90,8 +98,13 @@ function _setPendingHiddenFilms(country, ops) {
   else forgetStored(_hiddenFilmsPendingKey(country));
 }
 function _settlePending(country, method, title, stillPending) {
-  const others = title === null ? [] : _pendingHiddenFilms(country).filter(op => op[1] !== title);
-  _setPendingHiddenFilms(country, stillPending ? others.concat([[method, title]]) : others);
+  _setPendingHiddenFilms(country, pendingAfterWrite(_pendingHiddenFilms(country), method, title, stillPending));
+}
+// The pending writes once a write of `title` settled: its own op, if it is `stillPending`, replaces any earlier one of
+// the same title, and a clear (`title` null) every one.
+function pendingAfterWrite(ops, method, title, stillPending) {
+  const others = title === null ? [] : ops.filter(op => op[1] !== title);
+  return stillPending ? others.concat([[method, title]]) : others;
 }
 // The server's list with the pending ops played over it, in order.
 function _withPending(list, ops) {
@@ -99,9 +112,10 @@ function _withPending(list, ops) {
     title === null ? [] : method === 'PUT' ? [...new Set([...acc, title])] : acc.filter(t => t !== title), list);
 }
 
+// The country's list, or (`title` not null) one title in it.
 function _hiddenFilmsUrl(country, title) {
   const base = mountPrefix() + '/api/me/' + country + '/hidden-films';
-  return title === undefined ? base : base + '/' + encodeURIComponent(title);
+  return title === null ? base : base + '/' + encodeURIComponent(title);
 }
 
 // A successful write's response is the SAME shape a fetch's 200 is (see
@@ -120,14 +134,8 @@ function _forgetHiddenFilmsValidators(country) {
 }
 
 function _editCount(country) { return pageState.hiddenFilmsEdits[country] || 0; }
-
-// What a write does about the server: `send` it (signed in); `owe` it, a page that could not confirm the session
-// (offline) of a visitor who was signed in still owing the edit to the account, which the next signed-in
-// reconcile replays; or `drop` it, a page that is sure it is signed out dropping it with the rest.
-function hiddenFilmsWriteRoute(loggedIn, sessionIsUnconfirmed) {
-  if (loggedIn) return 'send';
-  return sessionIsUnconfirmed ? 'owe' : 'drop';
-}
+// The country's last write, once it has settled.
+function _lastHiddenFilmsWrite(country) { return pageState.hiddenFilmsWrites[country] || Promise.resolve(); }
 
 // Whether a landed write's validators vouch for the server's list as of that write: only when `answer` (the list it
 // answered with, null when unreadable) is exactly the `local` list and no more writes are owed. Otherwise (another
@@ -138,46 +146,50 @@ function hiddenFilmsValidatorsVouch(answer, local, pendingCount) {
   return mirrors && pendingCount === 0;
 }
 
-// The one request shape every hiddenFilms write shares. A write that never
+// The one request shape every hiddenFilms write shares, `title` null for a clear. A write that never
 // landed (offline, 401, 5xx) leaves localStorage ahead of the server, so the
 // cached validators stop describing it — forget them, and the next
 // reconcile takes the server's answer instead of 304-ing onto the drift.
 function _writeHiddenFilms(method, country, title) {
   country = country || currentCountryCode();
   pageState.hiddenFilmsEdits[country] = _editCount(country) + 1;
-  const key = title === undefined ? null : title;
-  const route = hiddenFilmsWriteRoute(isLoggedIn(), sessionUnconfirmed());
-  if (route === 'owe') {
-    _forgetHiddenFilmsValidators(country);
-    _settlePending(country, method, key, true);
+  switch (accountWriteRoute(isLoggedIn(), sessionUnconfirmed())) {
+    case 'owe': return _unlandedHiddenFilmsWrite(country, method, title, true);
+    case 'drop': return;
   }
-  if (route !== 'send') return;
-  const failed = retry => {
-    _forgetHiddenFilmsValidators(country);
-    _settlePending(country, method, key, retry);
-  };
   // One write at a time per country, in the order they were made: two
   // concurrent requests may reach the server either way round, and a clear
   // landing after the hide made just behind it wipes that hide.
-  const previous = pageState.hiddenFilmsWrites[country] || Promise.resolve();
-  const sent = previous.then(() => sendRequest(_hiddenFilmsUrl(country, title), { method: method }))
-    .then(async resp => {
-      // A refusal that will never change is not worth replaying.
-      if (!resp.ok) return failed(!_hiddenFilmsWriteRefused(resp.status));
-      _settlePending(country, method, key, false);
-      const answer = await resp.json().then(body => body.hiddenFilms || [], () => null);
-      if (hiddenFilmsValidatorsVouch(answer, getHidden(country), _pendingHiddenFilms(country).length)) {
-        _storeHiddenFilmsValidators(country, resp);
-      } else _forgetHiddenFilmsValidators(country);
-    })
-    .catch(() => failed(true));
+  const sent = _lastHiddenFilmsWrite(country)
+    .then(() => sendRequest(_hiddenFilmsUrl(country, title), { method: method }))
+    .then(resp => _settleHiddenFilmsWrite(resp, method, country, title))
+    .catch(() => _unlandedHiddenFilmsWrite(country, method, title, true));
   pageState.hiddenFilmsWrites[country] = sent;
   return sent;
 }
 
+// A write the account does not have: the validators no longer describe the local list, and the write stays owed
+// (`retry`) or, refused for good, is dropped.
+function _unlandedHiddenFilmsWrite(country, method, title, retry) {
+  _forgetHiddenFilmsValidators(country);
+  _settlePending(country, method, title, retry);
+}
+
+async function _settleHiddenFilmsWrite(resp, method, country, title) {
+  switch (hiddenFilmsWriteOutcome(resp)) {
+    case 'refused': return _unlandedHiddenFilmsWrite(country, method, title, false);
+    case 'owed': return _unlandedHiddenFilmsWrite(country, method, title, true);
+  }
+  _settlePending(country, method, title, false);
+  const answer = await resp.json().then(body => body.hiddenFilms || [], () => null);
+  if (hiddenFilmsValidatorsVouch(answer, getHidden(country), _pendingHiddenFilms(country).length)) {
+    _storeHiddenFilmsValidators(country, resp);
+  } else _forgetHiddenFilmsValidators(country);
+}
+
 function hideFilmOnServer(title, country)   { _writeHiddenFilms('PUT', country, title); }
 function unhideFilmOnServer(title, country) { _writeHiddenFilms('DELETE', country, title); }
-function clearHiddenFilmsOnServer(country)  { _writeHiddenFilms('DELETE', country); }
+function clearHiddenFilmsOnServer(country)  { _writeHiddenFilms('DELETE', country, null); }
 
 // What a boot does: `wait` when this page cannot tell who is looking (signed out only because `/api/me` could not be
 // asked: nothing here is known to be over, so nothing is forgotten either), `forget` the account's sync state of a
@@ -188,31 +200,46 @@ function hiddenFilmsBootRoute(whoIsUnknown, loggedIn) {
 }
 
 async function bootMergeFromServer(attempt = 0) {
-  const country = currentCountryCode();
-  const edits   = _editCount(country);
-  const route = hiddenFilmsBootRoute(whoIsLookingIsUnknown(), isLoggedIn());
-  if (route === 'forget') _forgetAccountSyncState();
-  if (route !== 'sync') return;
-  try {
-    const firstSync = readStoredFlag(_hiddenFilmsSyncedKey(country)) !== '1';
-    const resp = await sendRequest(_hiddenFilmsUrl(country), { headers: _hiddenFilmsReadHeaders(country, firstSync) });
-    if (!resp.ok) return; // a 304 proves it unchanged — localStorage is already current
-    const remote = await resp.json();
-    // An edit made while the fetch was out is in the local list but maybe not
-    // in this answer, which replacing the list with would undo on screen. Ask
-    // again once the writes queued meanwhile have gone.
-    if (_editCount(country) !== edits) return _mergeAgainAfterWrites(country, attempt);
-    _storeHiddenFilmsValidators(country, resp);
-    _mergeServerHiddenFilms(country, remote.hiddenFilms || [], firstSync);
-    applyFilters();
-    updateFormatButton();   // the merged hidden set may light or clear the funnel
-  } catch (e) { /* network blew up — localStorage is still usable */ }
+  switch (hiddenFilmsBootRoute(whoIsLookingIsUnknown(), isLoggedIn())) {
+    case 'forget': return _forgetAccountSyncState();
+    case 'sync': return _syncHiddenFilms(currentCountryCode(), attempt);
+  }
+}
+
+// One fetch of the account's list for `country` (conditional once synced), its answer then put to its use.
+function _syncHiddenFilms(country, attempt) {
+  const edits = _editCount(country);
+  const firstSync = readStoredFlag(_hiddenFilmsSyncedKey(country)) !== '1';
+  return sendRequest(_hiddenFilmsUrl(country, null), { headers: _hiddenFilmsReadHeaders(country, firstSync) })
+    .then(resp => _useHiddenFilmsAnswer(country, resp, { edits, firstSync, attempt }))
+    .catch(() => { /* network blew up — localStorage is still usable */ });
+}
+
+// What a fetched answer is good for: nothing, when it is a 304 (`remote` null: unchanged, so localStorage is already
+// current); `askAgain` when the visitor edited while it was out — the edit is in the local list but maybe not in the
+// answer, which replacing the list with would undo on screen, so ask again once the writes queued meanwhile have
+// gone; else `merge`.
+function hiddenFilmsAnswerUse(remote, editsBefore, editsNow) {
+  if (remote === null) return 'unchanged';
+  return editsNow === editsBefore ? 'merge' : 'askAgain';
+}
+
+async function _useHiddenFilmsAnswer(country, resp, asked) {
+  const remote = resp.ok ? await resp.json() : null;
+  switch (hiddenFilmsAnswerUse(remote, asked.edits, _editCount(country))) {
+    case 'unchanged': return;
+    case 'askAgain': return _mergeAgainAfterWrites(country, asked.attempt);
+  }
+  _storeHiddenFilmsValidators(country, resp);
+  _mergeServerHiddenFilms(country, remote.hiddenFilms, asked.firstSync);
+  applyFilters();
+  updateFormatButton();   // the merged hidden set may light or clear the funnel
 }
 
 // At most three times: a visitor cannot keep editing faster than a round trip for long.
 async function _mergeAgainAfterWrites(country, attempt) {
   if (attempt >= 3) return;
-  await (pageState.hiddenFilmsWrites[country] || Promise.resolve());
+  await _lastHiddenFilmsWrite(country);
   return bootMergeFromServer(attempt + 1);
 }
 
@@ -224,12 +251,15 @@ function _forgetAccountSyncState() {
   forgetPendingLanguage();
 }
 
-// After the first sync, the server's list is asked for only if it changed since the last answer.
 function _hiddenFilmsReadHeaders(country, firstSync) {
+  return hiddenFilmsReadHeaders(firstSync, readStoredFlag(_hiddenFilmsEtagKey(country)),
+                                readStoredFlag(_hiddenFilmsLastModifiedKey(country)));
+}
+// After the first sync, the server's list is asked for only if it changed since the last answer: by its ETag, else by
+// its Last-Modified.
+function hiddenFilmsReadHeaders(firstSync, etag, lastModified) {
   const headers = { 'Accept': 'application/json' };
   if (firstSync) return headers;
-  const etag = readStoredFlag(_hiddenFilmsEtagKey(country));
-  const lastModified = readStoredFlag(_hiddenFilmsLastModifiedKey(country));
   if (etag) headers['If-None-Match'] = etag;
   else if (lastModified) headers['If-Modified-Since'] = lastModified;
   return headers;
@@ -246,11 +276,18 @@ function _hiddenFilmsReadHeaders(country, firstSync) {
 // union would bring back what they removed. `setHidden` is a pure
 // local write, so nothing is sent back out from here but the above.
 function _mergeServerHiddenFilms(country, serverList, firstSync) {
-  const pending    = _pendingHiddenFilms(country);
-  const list       = _withPending(firstSync ? [...new Set([...getHidden(country), ...serverList])] : serverList, pending).sort();
-  setHidden(list, country);
-  const localOnly  = firstSync ? list.filter(t => !serverList.includes(t)) : [];
-  pending.forEach(([method, title]) => _writeHiddenFilms(method, country, title === null ? undefined : title));
-  localOnly.forEach(title => hideFilmOnServer(title, country));
+  const pending = _pendingHiddenFilms(country);
+  const merged  = hiddenFilmsMerge(getHidden(country), serverList, pending, firstSync);
+  setHidden(merged.list, country);
+  pending.forEach(([method, title]) => _writeHiddenFilms(method, country, title));
+  merged.localOnly.forEach(title => hideFilmOnServer(title, country));
   storeFlag(_hiddenFilmsSyncedKey(country), '1');
+}
+
+// The list a sync leaves (`list`, sorted) and the titles it still has to migrate up (`localOnly`): a first sync's
+// union of the `local` list and the server's, else the server's alone, with the `pending` writes played over it.
+function hiddenFilmsMerge(local, serverList, pending, firstSync) {
+  const server = serverList || [];
+  const list = _withPending(firstSync ? hiddenFilmsUnion(local, server) : server, pending).sort();
+  return { list, localOnly: firstSync ? list.filter(t => !server.includes(t)) : [] };
 }

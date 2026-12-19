@@ -3,7 +3,7 @@
 
 /* global pageState */  // page-state.js
 /* global mountPrefix */  // city.js
-/* global isLoggedIn, sessionUnconfirmed */  // auth.js
+/* global accountWriteRoute, isLoggedIn, sessionUnconfirmed */  // auth.js
 /* global forgetStored, readStoredFlag, storeFlag */  // local-store.js
 /* global sendRequest */  // network.js
 /* exported forgetPendingLanguage, languagePushOutcome, languageSettlement, reconcileLanguage, scheduleServerSync */
@@ -36,10 +36,16 @@ function _setPendingLanguage(lang) {
 // `LanguagePushRefused`.
 function _languagePickRefused(status) { return status === 400; }
 
+// A pick on a page that could not confirm the session (offline) is only owed: the next signed-in load pushes it.
 function scheduleServerSync() {
-  if (!isLoggedIn() && !sessionUnconfirmed()) return;
-  _setPendingLanguage(readStoredFlag(LANGUAGE_KEY));
-  if (!isLoggedIn()) return; // could not confirm the session: the next signed-in load pushes it
+  switch (accountWriteRoute(isLoggedIn(), sessionUnconfirmed())) {
+    case 'send': _sendPickSoon(); break;
+    case 'owe': _owePick(); break;
+  }
+}
+function _owePick() { _setPendingLanguage(readStoredFlag(LANGUAGE_KEY)); }
+function _sendPickSoon() {
+  _owePick();
   clearTimeout(pageState.serverSyncTimer);
   // 400ms — long enough that a rapid run of picker clicks folds into one PUT.
   pageState.serverSyncTimer = setTimeout(pushStateToServer, 400);
@@ -65,9 +71,8 @@ function scheduleServerSync() {
 // "not confirmed", like offline — the pick stays pending and the next push or
 // reconcile resends it.
 const LANGUAGE_PUSH_TIMEOUT_MS = 10000;
-function pushStateToServer(opts) {
+function pushStateToServer() {
   pageState.serverSyncTimer = 0;
-  if (opts && opts.keepalive) return _sendLanguage(true);
   pageState.languagePush = pageState.languagePush.then(() => _sendLanguage(false));
   return pageState.languagePush;
 }
@@ -82,7 +87,7 @@ function _sendLanguage(keepalive) {
     keepalive: keepalive,
     body:    JSON.stringify({ language: lang })
   }, LANGUAGE_PUSH_TIMEOUT_MS)
-    .then(resp => _settlePush(languagePushOutcome(resp, _pendingLanguage(), lang)))
+    .then(resp => _settlePush(resp, lang))
     .catch(() => { /* offline or timed out — still pending, the next reconcile resends it */ });
 }
 
@@ -96,23 +101,27 @@ function languagePushOutcome(resp, pending, sent) {
   return _languagePickRefused(resp.status) ? 'refused' : 'owed';
 }
 
-function _settlePush(outcome) {
-  if (outcome === 'landed') _setPendingLanguage(null);
-  else if (outcome === 'refused') {
-    // Take the account's pick instead, without pushing this one back, which is what was just refused.
-    _setPendingLanguage(null);
-    reconcileLanguage({ adoptOnly: true });
+function _settlePush(resp, sent) {
+  switch (languagePushOutcome(resp, _pendingLanguage(), sent)) {
+    case 'landed': _setPendingLanguage(null); break;
+    case 'refused': _dropRefusedPick(); break;
   }
+}
+// Take the account's pick instead, without pushing this one back, which is what was just refused.
+function _dropRefusedPick() {
+  _setPendingLanguage(null);
+  reconcileLanguage({ adoptOnly: true });
 }
 
 // Flush a still-pending debounced language push synchronously as the page
 // goes away — a pick made <400ms before a navigation must still reach the
 // server. Runs on pagehide and on tab-hide (the reliable signals;
-// beforeunload is unreliable on mobile).
+// beforeunload is unreliable on mobile). Only a signed-in page ever arms the timer.
 function flushServerSync() {
-  if (!isLoggedIn() || !pageState.serverSyncTimer) return;
+  if (!pageState.serverSyncTimer) return;
   clearTimeout(pageState.serverSyncTimer);
-  pushStateToServer({ keepalive: true });
+  pageState.serverSyncTimer = 0;
+  _sendLanguage(true);
 }
 window.addEventListener('pagehide', flushServerSync);
 document.addEventListener('visibilitychange', () => {
@@ -141,23 +150,27 @@ async function reconcileLanguage({ adoptOnly = false } = {}) {
     const resp = await sendRequest(mountPrefix() + '/api/me/state', { headers: { 'Accept': 'application/json' } });
     if (!resp.ok) return;
     const remote = await resp.json();
-    if (_pendingLanguage()) return pushStateToServer(); // picked while the fetch was out
     _settleLanguage(remote.language, adoptOnly);
   } catch (e) { /* network blew up — localStorage is still usable */ }
 }
 
-// What a reconcile does with the account's pick against this device's own: `adopt` the account's (it wins whenever
-// it has one), `push` this device's own pick to the account (it has none, and we are not only adopting), or `keep`.
-function languageSettlement(accountLanguage, localLanguage, adoptOnly) {
+// What a reconcile does with the account's pick against this device's own: `push` a pick still owed to the account
+// (`pending`: made while the fetch was out, newer than its answer), else `adopt` the account's (it wins whenever it
+// has one), `push` this device's own pick to the account (it has none, and we are not only adopting), or `keep`.
+function languageSettlement(accountLanguage, localLanguage, adoptOnly, pending) {
+  if (pending) return 'push';
   if (accountLanguage && accountLanguage !== localLanguage) return 'adopt';
   if (!accountLanguage && localLanguage && !adoptOnly) return 'push';
   return 'keep';
 }
 
 function _settleLanguage(accountLanguage, adoptOnly) {
-  const verdict = languageSettlement(accountLanguage, readStoredFlag(LANGUAGE_KEY), adoptOnly);
-  if (verdict === 'adopt') {
-    storeFlag(LANGUAGE_KEY, accountLanguage);
-    if (typeof window.applyLanguage === 'function') window.applyLanguage(accountLanguage);
-  } else if (verdict === 'push') pushStateToServer();
+  switch (languageSettlement(accountLanguage, readStoredFlag(LANGUAGE_KEY), adoptOnly, _pendingLanguage())) {
+    case 'adopt': _adoptLanguage(accountLanguage); break;
+    case 'push': pushStateToServer(); break;
+  }
+}
+function _adoptLanguage(language) {
+  storeFlag(LANGUAGE_KEY, language);
+  if (typeof window.applyLanguage === 'function') window.applyLanguage(language);
 }
