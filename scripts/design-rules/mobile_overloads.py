@@ -35,20 +35,25 @@ def type_of(parameter: str) -> str:
     return parameter.partition(":")[2].split("=")[0].replace(" ", "")
 
 
+def overload_keys(language: str, name: str, parameters: Sequence[Tuple[str, ...]]) -> List[str]:
+    """The keys of one name's overloads (more than one): by labels, else by types, else numbered."""
+    by_labels = [f"{name}({','.join(label_of(language, p) for p in ps)})" for ps in parameters]
+    by_types = [f"{name}({','.join(type_of(p) for p in ps)})" for ps in parameters]
+    chosen = next((keys for keys in (by_labels, by_types) if len(set(keys)) == len(keys)), by_types)
+    seen: Dict[str, int] = {}
+    out: List[str] = []
+    for key in chosen:
+        seen[key] = seen.get(key, 0) + 1
+        out.append(key if chosen.count(key) == 1 else f"{key}#{seen[key]}")
+    return out
+
+
 def keyed(language: str, names: Sequence[str], parameters: Sequence[Tuple[str, ...]]) -> List[str]:
     """Each function's key, given the qualified `names` and, aligned, the `parameters` of each."""
-    by_name: Dict[str, List[int]] = {}
-    for i, name in enumerate(names):
-        by_name.setdefault(name, []).append(i)
     out = list(names)
-    for name, group in by_name.items():
-        if len(group) == 1:
-            continue
-        by_labels = [f"{name}({','.join(label_of(language, p) for p in parameters[i])})" for i in group]
-        by_types = [f"{name}({','.join(type_of(p) for p in parameters[i])})" for i in group]
-        chosen = next((keys for keys in (by_labels, by_types) if len(set(keys)) == len(keys)), by_types)
-        seen: Dict[str, int] = {}
-        for i, key in zip(group, chosen):
-            seen[key] = seen.get(key, 0) + 1
-            out[i] = key if chosen.count(key) == 1 else f"{key}#{seen[key]}"
+    for name in set(names):
+        group = [i for i, n in enumerate(names) if n == name]
+        if len(group) > 1:
+            for i, key in zip(group, overload_keys(language, name, [parameters[i] for i in group])):
+                out[i] = key
     return out

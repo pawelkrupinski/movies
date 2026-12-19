@@ -397,11 +397,17 @@ def reach_pass(language: str, sources: Sequence[Source], measured: FrozenSet[str
     found: Dict[str, FrozenSet[str]] = {}
     for source in sources:
         for t in (t for t in source.types if t.name):
-            held = (t.name, *(n for n in t.supertypes if n in measured))
-            kinds = type_kinds(language, source, t, reach)
-            for key, value in [(n, kinds) for n in held if kinds] + [(f"{n}.{m}", k) for n in held for m, k in member_kinds_of(language, source, t, reach)]:
+            for key, value in held_kinds(language, source, t, measured, reach):
                 found[key] = found.get(key, frozenset()) | value
     return found
+
+
+def held_kinds(language: str, source: Source, t: TypeDecl, measured: FrozenSet[str], reach: Reach) -> List[Tuple[str, FrozenSet[str]]]:
+    """What `t` holds under each name it answers to (its own and its measured supertypes'): its kinds, and each member's."""
+    held = (t.name, *(n for n in t.supertypes if n in measured))
+    kinds = type_kinds(language, source, t, reach)
+    members = member_kinds_of(language, source, t, reach)
+    return [(n, kinds) for n in held if kinds] + [(f"{n}.{m}", k) for n in held for m, k in members]
 
 
 def member_kinds_of(language: str, source: Source, t: TypeDecl, reach: Reach) -> List[Tuple[str, FrozenSet[str]]]:

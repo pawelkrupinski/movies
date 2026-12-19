@@ -331,7 +331,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/script_tests/select/script_tests_floor.py` | THE FLOOR'S STATIC HALF (scripts/run-script-tests --bash / --floor with --changed): every bash file the change | `imported` | 1 tool | - | Python |
 | `scripts/py-quality-report` | The Python quality report and its ratchet (entry; the measure is scripts/py-quality/report.py) | `scripts/py-quality-report` | hook pre-push; skill CLAUDE.md; 5 tools | - | KEEP |
 | `scripts/py-quality/clones.py` | THE PYTHON CLONE GROUPS (scripts/py-quality/report.py): the clone groups (scripts/lib/code_tools/clone_groups.py) of | `imported` | wf ios; hook pre-push; skill CLAUDE.md, test-layers; 19 tools | - | Python |
-| `scripts/py-quality/functions.py` | THE PYTHON FUNCTION MEASURES (scripts/py-quality/report.py), from the source's own syntax tree (stdlib `ast`): | `imported` | wf ci; hook pre-push; skill CLAUDE.md; 34 tools | - | Python |
+| `scripts/py-quality/functions.py` | THE PYTHON FUNCTION MEASURES (scripts/py-quality/report.py), from the source's own syntax tree (stdlib `ast`): | `imported` | wf ci; hook pre-push; skill CLAUDE.md; 35 tools | - | Python |
 | `scripts/py-quality/imports.py` | THE PYTHON MODULE GRAPH (scripts/py-quality/report.py): which of the measured files each one imports, as | `imported` | wf identity-drift-debounce, identity-model-convergence; hook pre-commit; skill CLAUDE.md, identity-investigation, test-layers; 54 tools | - | Python |
 | `scripts/py-quality/migrated.py` | THE MIGRATED TOOLS (scripts/py-quality/report.py; the owner, 2026-11-23): the files of the shell-to-Python migration's | `imported` | hook pre-push; skill CLAUDE.md; 9 tools | - | Python |
 | `scripts/py-quality/pyright.py` | STRICT PYRIGHT, PINNED (scripts/py-quality/report.py's `pyright` and `pyright-other` rows): the type checker of scripts/py-quality's | `imported` | hook pre-push; skill CLAUDE.md; 10 tools | - | Python |
@@ -868,7 +868,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (205)
+## Dev (206)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -897,7 +897,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/design-rules/extractors.py` | EVERY LANGUAGE'S MODULES, for the general rule core: the Python tools (python_facts.py over the quality report's | `imported` | skill CLAUDE.md; 5 tools | - | Python |
 | `scripts/design-rules/fanout_lint.py` | The fan-out lint: a parallel runner in movies' scripts starts only through the governed fan-out (gov-parallel, tool_pool), or its allow row says why | `scripts/design-rules/fanout_lint.py` | skill CLAUDE.md; 3 tools | fanout_lint_test.py | Python |
 | `scripts/design-rules/mixed_exceptions.py` | The Scala exceptions' check (scala-mixed-exceptions.tsv): a mixed method, clock-read or repeat-read call chain or clone group kept on purpose, with its dated why and limit | `scripts/design-rules/mixed_exceptions.py` | skill CLAUDE.md; 6 tools | mixed_exceptions_test.py | Python |
-| `scripts/design-rules/mobile_facts.py` | THE SWIFT AND KOTLIN EXTRACTOR of the general rule core (the owner, 2026-12-16: "make it a rule for new code (add ratchets | `imported` | skill CLAUDE.md; 4 tools | mobile_facts_test.py | Python |
+| `scripts/design-rules/mobile_facts.py` | THE SWIFT AND KOTLIN EXTRACTOR of the general rule core (the owner, 2026-12-16: "make it a rule for new code (add ratchets | `imported` | skill CLAUDE.md; 5 tools | mobile_facts_test.py | Python |
+| `scripts/design-rules/mobile_overloads.py` | OVERLOADS OF THE SWIFT AND KOTLIN EXTRACTOR (mobile_facts.py): each function's key. A name declared once keeps its | `imported` | 1 tool | - | Python |
 | `scripts/design-rules/model.py` | THE LANGUAGE-AGNOSTIC MODEL the general rule core reads (scripts/design-rules/): every language's extractor | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 126 tools | - | Python |
 | `scripts/design-rules/naming.py` | THE NAMING RULES, for every language (the owner's "names must match behaviour", 2026-11-19; CLAUDE.md, "Design | `imported` | wf ci, country-convergence-leg, identity-drift-explorer +7; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 132 tools | - | Python |
 | `scripts/design-rules/naming_lint.py` | THE NAMING LINT (the owner's "names must match behaviour", 2026-11-19), over EVERY language: the production Scala's | `python3 scripts/design-rules/naming_lint.py` | hook pre-push; skill CLAUDE.md; 6 tools | naming_lint_test.py | Python |
