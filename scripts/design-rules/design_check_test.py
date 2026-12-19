@@ -704,9 +704,12 @@ class GlobalAdapterTest(unittest.TestCase):
                           functions=(Function("toDay", 1, cyclomatic=3, global_calls=frozenset({"retireLater"})),
                                      Function("label", 2, cyclomatic=3, global_calls=frozenset({"hintDue"})),
                                      Function("headOnHelper", 3, cyclomatic=4, global_calls=frozenset({"retireHint"}),
-                                              dispatch=(DispatchHead("global:retireHint", 1, ((),), ("global:retireHint",)),))))
+                                              dispatch=(DispatchHead("global:retireHint", 1, ((),), ("global:retireHint",)),)),
+                                     Function("viaImport", 4, cyclomatic=3, import_calls=frozenset({"src/hint.js#retireLater"})),
+                                     Function("viaPureImport", 5, cyclomatic=3, import_calls=frozenset({"src/hint.js#hintDue"}))))
         rows = kinds(design_lint.rows(self.modules()[:2] + [hint, carousel], self.RULES))
-        self.assertEqual({("mixed", "src/carousel.js:toDay"): 3, ("mixed", "src/carousel.js:headOnHelper"): 4}, rows)
+        self.assertEqual({("mixed", "src/carousel.js:toDay"): 3, ("mixed", "src/carousel.js:headOnHelper"): 4,
+                          ("mixed", "src/carousel.js:viaImport"): 3}, rows)
 
     def test_a_head_on_a_free_name_that_is_no_adapters_still_dispatches(self) -> None:
         page = self.modules()[2]
