@@ -1,0 +1,15 @@
+{
+  "about": "What a reconcile does with the account's language pick against this device's own, the same on every client: `push` a pick still owed to the account (`pending`: newer than the account's answer), else `adopt` the account's pick when it has one that differs from this device's own explicit pick (`local`, null when none), `push` this device's own pick when the account has none (unless only adopting: after the device's pick was refused for good), or `keep`. Read by the web's PageJsBehaviourSpec (languageSettlement in language-sync.js), iOS's LanguageSettlementTests and Android's LanguageSettlementTest.",
+  "cases": [
+    {"why": "the account's pick wins whenever it has one", "account": "de", "local": "es", "adoptOnly": false, "pending": null, "settlement": "adopt"},
+    {"why": "only adopting still adopts", "account": "de", "local": null, "adoptOnly": true, "pending": null, "settlement": "adopt"},
+    {"why": "no explicit pick on this device (or storage blocked): the account's is applied", "account": "de", "local": null, "adoptOnly": false, "pending": null, "settlement": "adopt"},
+    {"why": "the device already holds the account's pick", "account": "de", "local": "de", "adoptOnly": false, "pending": null, "settlement": "keep"},
+    {"why": "the account has none: this device's own pick becomes the account's", "account": null, "local": "es", "adoptOnly": false, "pending": null, "settlement": "push"},
+    {"why": "only adopting never pushes this device's pick back", "account": null, "local": "es", "adoptOnly": true, "pending": null, "settlement": "keep"},
+    {"why": "neither has a pick", "account": null, "local": null, "adoptOnly": false, "pending": null, "settlement": "keep"},
+    {"why": "a pick still owed is pushed, whatever the account holds", "account": "de", "local": "es", "adoptOnly": false, "pending": "es", "settlement": "push"},
+    {"why": "a pick still owed is pushed even when only adopting", "account": "de", "local": "es", "adoptOnly": true, "pending": "es", "settlement": "push"},
+    {"why": "a pick still owed is pushed when the account already holds it", "account": "es", "local": "es", "adoptOnly": false, "pending": "es", "settlement": "push"}
+  ]
+}

@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -109,38 +110,33 @@ class StateSyncService(
      *  from the composition root. */
     override fun start() {
         scope.launch {
-            user.collect { profile ->
-                if (profile != null) {
-                    loggedIn.set(true)
-                    onLogin()
-                } else {
-                    // Clear every country's migration flag only on a GENUINE
-                    // logout, not the initial null the flow holds before a
-                    // session restores — otherwise every cold start would
-                    // re-run the first-login union instead of treating the
-                    // server as authoritative.
-                    // The same goes for an unsent language pick: it is
-                    // persisted precisely so the session restore after a
-                    // relaunch can still push it.
-                    // Stop accepting edits BEFORE the clears suspend: one
-                    // queued behind them would reach the next account.
-                    val wasLoggedIn = loggedIn.getAndSet(false)
-                    if (wasLoggedIn) {
-                        session.incrementAndGet()
-                        queueMutex.withLock { prefs.clearHiddenFilmsSyncState() }
-                        prefs.setPendingLanguagePush(null)
-                    }
-                    syncJob?.cancel()
-                    syncJob = null
-                    languageDebounceJob?.cancel()
-                    languageDebounceJob = null
-                    accountLanguage.set(null)
-                }
-            }
+            user.collect { profile -> if (profile != null) onLogin() else onLogout() }
         }
     }
 
+    private suspend fun onLogout() {
+        // Clear every country's migration flag only on a GENUINE logout, not
+        // the initial null the flow holds before a session restores —
+        // otherwise every cold start would re-run the first-login union
+        // instead of treating the server as authoritative.
+        // The same goes for an unsent language pick: it is persisted
+        // precisely so the session restore after a relaunch can still push it.
+        // Stop accepting edits BEFORE the clears suspend: one queued behind
+        // them would reach the next account.
+        if (loggedIn.getAndSet(false)) {
+            session.incrementAndGet()
+            queueMutex.withLock { prefs.clearHiddenFilmsSyncState() }
+            prefs.setPendingLanguagePush(null)
+        }
+        syncJob?.cancel()
+        syncJob = null
+        languageDebounceJob?.cancel()
+        languageDebounceJob = null
+        accountLanguage.set(null)
+    }
+
     private fun onLogin() {
+        loggedIn.set(true)
         syncJob?.cancel()
         syncJob = scope.launch {
             // Observe local picks BEFORE the login reconcile (UNDISPATCHED, so
@@ -187,15 +183,12 @@ class StateSyncService(
 
     /** An already migrated country: a changed answer REPLACES local; a "not modified" leaves it. */
     private suspend fun refreshMigrated(country: String, startedIn: Int, localBeforeFetch: Set<String>) {
-        val result = client.fetch(country, prefs.hiddenFilmsEtag(country), prefs.hiddenFilmsLastModified(country))
-        if (result !is HiddenFilmsFetchResult.Changed || editedDuringFetch(country, localBeforeFetch)) return
-        val state = result.state
+        val answer = client.fetch(country, prefs.hiddenFilmsEtag(country), prefs.hiddenFilmsLastModified(country))
         // Under the lock a logout clears the sync state under, so a
         // logout mid-write cannot land between the check and the writes.
         queueMutex.withLock {
-            if (endedDuringFetch(startedIn)) return
-            if (state.hiddenFilms != prefs.hiddenFilmsFor(country)) prefs.setHiddenFilms(country, state.hiddenFilms)
-            prefs.setHiddenFilmsValidators(country, state.etag, state.lastModified)
+            if (staleAnswer(country, startedIn, localBeforeFetch)) return
+            write(country, refreshPlan(answer, prefs.hiddenFilmsFor(country)))
         }
     }
 
@@ -203,25 +196,12 @@ class StateSyncService(
      *  queued as a hide, and the country migrated once everything owed has landed. */
     private suspend fun unionFirst(country: String, startedIn: Int, localBeforeFetch: Set<String>) {
         val remote = (client.fetch(country, null, null) as? HiddenFilmsFetchResult.Changed)?.state
-        if (editedDuringFetch(country, localBeforeFetch)) return
-        val remoteFilms = remote?.hiddenFilms ?: emptySet()
-        // Each local-only title is owed to the server as a hide, queued
-        // like any edit — so an unhide made meanwhile is sent after it,
-        // never beside it — and the merge is written under the same lock.
-        // Checked under the lock a logout clears the queue under: a
-        // logout while the fetch was out must find nothing re-queued.
+        // The merge and the hides it owes are written under the lock a
+        // logout clears the queue under: a logout while the fetch was out
+        // must find nothing re-queued.
         queueMutex.withLock {
-            if (endedDuringFetch(startedIn)) return
-            val local = prefs.hiddenFilmsFor(country)
-            if (!local.containsAll(remoteFilms)) prefs.setHiddenFilms(country, local + remoteFilms)
-            val titles = local - remoteFilms
-            if (titles.isNotEmpty()) {
-                prefs.setPendingHiddenFilmsOps(country, prefs.pendingHiddenFilmsOps(country) + titles.map(HiddenFilmsOp::Hide))
-            } else {
-                // Nothing owed: the merged set IS the server's. Otherwise the
-                // flush settles the validators (see [sendPendingOps]).
-                remote?.let { prefs.setHiddenFilmsValidators(country, it.etag, it.lastModified) }
-            }
+            if (staleAnswer(country, startedIn, localBeforeFetch)) return
+            write(country, unionPlan(prefs.hiddenFilmsFor(country), remote, prefs.pendingHiddenFilmsOps(country)))
         }
         // Migrated only once everything owed has landed; until then the
         // next reconcile re-sends the queue and runs the union again. And
@@ -229,15 +209,26 @@ class StateSyncService(
         // next account, whose first sign-in owes the union (an empty queue
         // sends nothing, so [sendPendingOps] alone cannot tell).
         if (sendPendingOps(country)) queueMutex.withLock {
-            if (!endedDuringFetch(startedIn)) prefs.setHiddenFilmsMigrated(country, true)
+            if (!sessionEnded(startedIn)) prefs.setHiddenFilmsMigrated(country, true)
         }
     }
 
-    /** Whether the session the fetch was made in ended while it was on the
-     *  wire. Its answer is the signed-out account's: merged in, it would show
-     *  that account's hides on a signed-out device, and the hides it queued
-     *  would go to whoever signs in next. */
-    private fun endedDuringFetch(startedIn: Int): Boolean = session.get() != startedIn || !loggedIn.get()
+    private suspend fun write(country: String, writes: HiddenFilmsWrites) {
+        writes.films?.let { prefs.setHiddenFilms(country, it) }
+        writes.queue?.let { prefs.setPendingHiddenFilmsOps(country, it) }
+        writes.validators?.let { prefs.setHiddenFilmsValidators(country, it.etag, it.lastModified) }
+    }
+
+    /** Whether a fetch's answer is too old to apply: its session ended, or
+     *  the user edited the set, while it was on the wire. */
+    private suspend fun staleAnswer(country: String, startedIn: Int, localBeforeFetch: Set<String>): Boolean =
+        sessionEnded(startedIn) || editedDuringFetch(country, localBeforeFetch)
+
+    /** Whether the session [startedIn] ended since (a logout does not stop
+     *  a request in flight). An answer from it is the signed-out account's:
+     *  merged in, it would show that account's hides on a signed-out device,
+     *  and the hides it queued would go to whoever signs in next. */
+    private fun sessionEnded(startedIn: Int): Boolean = session.get() != startedIn || !loggedIn.get()
 
     /** Whether the user edited [country]'s set while its fetch was on the wire
      *  (the local set moved, or an edit is still queued). The response then
@@ -250,37 +241,42 @@ class StateSyncService(
     /** Language is a scalar, not a set, so it skips the per-country
      *  migration-flag dance [reconcile] needs entirely — there's no "removed
      *  on another device" case a blind overwrite could wrongly resurrect, so
-     *  every reconcile (first or not) uses the same rule: the ACCOUNT's
-     *  explicit pick wins whenever it has one (restored on login, per spec);
-     *  otherwise this device's own explicit pick, if any, becomes the
-     *  account's. A separate fetch from [reconcile]'s — [HiddenFilmsClient]'s
-     *  response never carries `language` at all, only [LanguageClient]'s does.
+     *  every reconcile (first or not) settles the same way, as the web does
+     *  ([languageSettlement]): the ACCOUNT's explicit pick wins whenever it
+     *  has one (restored on login, per spec); otherwise this device's own
+     *  explicit pick, if any, becomes the account's. A separate fetch from
+     *  [reconcile]'s — [HiddenFilmsClient]'s response never carries
+     *  `language` at all, only [LanguageClient]'s does.
      *
      *  The one exception is a PENDING local pick (see
      *  [SyncPrefs.pendingLanguagePush]): it is newer than anything the account
      *  holds, so it is pushed rather than overwritten — whether it was made
      *  just before this reconcile (a pick recreates the activity, whose
      *  onResume reconciles inside the push debounce), while the fetch was in
-     *  flight, or its push failed — and a pick SENT while the fetch was in
-     *  flight makes its answer stale, so it is dropped. Mirrors iOS
-     *  `reconcileLanguage`. */
+     *  flight, or its push failed. A network error leaves local state
+     *  authoritative: prefs untouched. Mirrors iOS `reconcileLanguage`. */
     private suspend fun reconcileLanguage() {
-        if (!loggedIn.get()) return
-        if (prefs.pendingLanguagePush() != null) return sendPendingLanguage()
-        // A network error leaves local state authoritative: prefs untouched.
+        if (prefs.pendingLanguagePush() == null) runCatchingCancellable { fetchLanguage() }
+        sendPendingLanguage()
+    }
+
+    /** The account's pick, settled against this device's — unless a pick
+     *  SENT while the fetch was on the wire made its answer stale. */
+    private suspend fun fetchLanguage() {
         val confirmedBeforeFetch = languagePushesConfirmed.get()
-        runCatchingCancellable {
-            val remoteLang = languageClient.fetch()
-            if (prefs.pendingLanguagePush() != null) return sendPendingLanguage()
-            // A pick sent while the fetch was on the wire is newer than its answer.
-            if (languagePushesConfirmed.get() != confirmedBeforeFetch) return
-            val localLang = prefs.selectedLanguageTag.first()
-            if (remoteLang != null) {
-                adopt(remoteLang)
-            } else if (localLang != null) {
-                prefs.setPendingLanguagePush(localLang)
-                sendPendingLanguage()
-            }
+        val account = languageClient.fetch()
+        if (languagePushesConfirmed.get() == confirmedBeforeFetch) settleLanguage(account, adoptOnly = false)
+    }
+
+    /** Settle the [account]'s pick against this device's: a pick to push is
+     *  only marked owed here, and its sender sends it. Either way the account
+     *  is known to hold what it answered, so a pick back to it is no change. */
+    private suspend fun settleLanguage(account: String?, adoptOnly: Boolean) {
+        val settlement = languageSettlement(account, prefs.selectedLanguageTag.first(), adoptOnly, prefs.pendingLanguagePush())
+        when (settlement) {
+            is LanguageSettlement.Push -> prefs.setPendingLanguagePush(settlement.language)
+            is LanguageSettlement.Adopt -> adopt(settlement.language)
+            LanguageSettlement.Keep -> accountLanguage.set(account)
         }
     }
 
@@ -299,40 +295,52 @@ class StateSyncService(
         languageSendMutex.withLock {
             while (loggedIn.get()) {
                 val pending = prefs.pendingLanguagePush() ?: return
-                val picksBeforeSend = languagePicks.get()
-                languageSendInFlight.set(true)
-                runCatchingCancellable {
-                    try { languageClient.push(pending) } finally { languageSendInFlight.set(false) }
-                }.onFailure { failure ->
-                    // It may or may not have landed: the account's value is
-                    // unknown until the next fetch, so no pick is a no-op.
-                    accountLanguage.set(null)
-                    // Refused for good: it can never land, so stop owing it, and
-                    // take the account's pick instead — never pushing this one back.
-                    if (failure is LanguagePushRefused && prefs.pendingLanguagePush() == pending) {
-                        prefs.setPendingLanguagePush(null)
-                        val account = runCatchingCancellable { languageClient.fetch() }.getOrNull() ?: return
-                        // A pick made during that fetch is newer: it stays, and is sent next.
-                        if (languagePicks.get() == picksBeforeSend) adopt(account) else accountLanguage.set(account)
-                    }
-                    return
-                }
-                accountLanguage.set(pending)
-                languagePushesConfirmed.incrementAndGet()
-                // A pick made meanwhile is newer than whatever else reached the
-                // account during this push, even when it is the value just sent.
-                if (languagePicks.get() == picksBeforeSend && prefs.pendingLanguagePush() == pending) {
-                    prefs.setPendingLanguagePush(null)
-                    return
-                }
+                if (pushLanguage(pending) != LanguagePushOutcome.Superseded) return
             }
         }
     }
 
+    /** One PUT of [pending], and what the account then holds. */
+    private suspend fun pushLanguage(pending: String): LanguagePushOutcome {
+        val picksBeforeSend = languagePicks.get()
+        languageSendInFlight.set(true)
+        val failure = runCatchingCancellable {
+            try { languageClient.push(pending) } finally { languageSendInFlight.set(false) }
+        }.exceptionOrNull()
+        val outcome = languagePushOutcome(failure, pending, prefs.pendingLanguagePush(), languagePicks.get() != picksBeforeSend)
+        when (outcome) {
+            LanguagePushOutcome.Landed -> {
+                confirmed(pending)
+                prefs.setPendingLanguagePush(null)
+            }
+            LanguagePushOutcome.Superseded -> confirmed(pending)
+            LanguagePushOutcome.Refused -> dropRefusedLanguage()
+            // It may or may not have landed: the account's value is unknown
+            // until the next fetch, so no pick is a no-op.
+            LanguagePushOutcome.Unconfirmed -> accountLanguage.set(null)
+        }
+        return outcome
+    }
+
+    /** The account holds [sent]. */
+    private fun confirmed(sent: String) {
+        accountLanguage.set(sent)
+        languagePushesConfirmed.incrementAndGet()
+    }
+
+    /** Refused for good: it can never land, so stop owing it, and take the
+     *  account's pick instead — never pushing this one back, nor over a pick
+     *  made while that fetch was on the wire. */
+    private suspend fun dropRefusedLanguage() {
+        accountLanguage.set(null)
+        prefs.setPendingLanguagePush(null)
+        runCatchingCancellable { settleLanguage(languageClient.fetch(), adoptOnly = true) }
+    }
+
     /** Take the account's pick as this device's. */
-    private suspend fun adopt(remoteLang: String) {
-        accountLanguage.set(remoteLang)
-        if (remoteLang != prefs.selectedLanguageTag.first()) prefs.setLanguageTag(remoteLang)
+    private suspend fun adopt(language: String) {
+        accountLanguage.set(language)
+        prefs.setLanguageTag(language)
     }
 
     /** React to every local language change after the login reconcile. A
@@ -348,23 +356,27 @@ class StateSyncService(
         prefs.selectedLanguageTag
             .distinctUntilChanged()
             .drop(1)
-            .collect { tag ->
-                if (tag == null) return@collect
-                languagePicks.incrementAndGet()
-                // A push on the wire may already have reached the server, so
-                // a pick back to [accountLanguage] must be sent after it too.
-                languageDebounceJob?.cancel()
-                languageDebounceJob = null
-                if (tag == accountLanguage.get() && !languageSendInFlight.get()) {
-                    prefs.setPendingLanguagePush(null)
-                } else {
-                    prefs.setPendingLanguagePush(tag)
-                    languageDebounceJob = scope.launch {
-                        delay(LANGUAGE_DEBOUNCE_MS)
-                        scope.launch { sendPendingLanguage() }
-                    }
-                }
-            }
+            .filterNotNull()
+            .collect { tag -> languagePicked(tag) }
+    }
+
+    private suspend fun languagePicked(tag: String) {
+        languagePicks.incrementAndGet()
+        languageDebounceJob?.cancel()
+        languageDebounceJob = null
+        when (localPickRoute(tag, accountLanguage.get(), languageSendInFlight.get())) {
+            LocalPickRoute.AlreadyHeld -> prefs.setPendingLanguagePush(null)
+            LocalPickRoute.Owed -> owe(tag)
+        }
+    }
+
+    /** Mark [tag] pending, and send it once the debounce passes. */
+    private suspend fun owe(tag: String) {
+        prefs.setPendingLanguagePush(tag)
+        languageDebounceJob = scope.launch {
+            delay(LANGUAGE_DEBOUNCE_MS)
+            scope.launch { sendPendingLanguage() }
+        }
     }
 
     /** Hide one film in [country] — the one the local edit went to: update
@@ -389,7 +401,7 @@ class StateSyncService(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             queueMutex.withLock {
                 // A logout while it waited forgot what the account was owed.
-                if (session.get() != madeIn || !loggedIn.get()) return@launch
+                if (sessionEnded(madeIn)) return@launch
                 prefs.setPendingHiddenFilmsOps(country, prefs.pendingHiddenFilmsOps(country) + op)
             }
             sendPendingOps(country)
@@ -397,29 +409,23 @@ class StateSyncService(
     }
 
     /** Send [country]'s queued edits in order, one flush at a time. Returns
-     *  whether the queue is now empty. After each accepted edit the response's
-     *  validators are kept only when its set is exactly the local bucket —
-     *  otherwise (another device changed the set, or more edits are still
-     *  queued) they would vouch for a set this device doesn't hold, and are
-     *  dropped so the next fetch is unconditional. An edit refused for good
-     *  ([HiddenFilmsWriteRefused]) is dequeued unsent, and drops the
-     *  validators the same way: the local list now holds what the server
-     *  never will, and the next fetch replaces it. Mirrors iOS
-     *  `sendPendingChanges`. */
+     *  whether the queue is now empty. An edit refused for good
+     *  ([HiddenFilmsWriteRefused]) is dequeued unsent ([leftTheQueue]); after
+     *  each edit leaves the queue its validators are settled by
+     *  [validatorsAfterWrite]. Mirrors iOS `sendPendingChanges`. */
     private suspend fun sendPendingOps(country: String): Boolean = flushMutex.withLock {
         val startedIn = session.get()
         var op = prefs.pendingHiddenFilmsOps(country).firstOrNull()
         while (op != null) {
-            if (!loggedIn.get()) return@withLock false
+            if (sessionEnded(startedIn)) return@withLock false
             val current: HiddenFilmsOp = op
-            val result = runCatchingCancellable { send(current, country) }
-                .getOrElse { failure -> if (failure is HiddenFilmsWriteRefused) null else return@withLock false }
+            val sent = runCatchingCancellable { send(current, country) }
             // A logout while it was on the wire forgot the queue it came from.
-            if (session.get() != startedIn) return@withLock false
+            if (sessionEnded(startedIn) || !leftTheQueue(sent.exceptionOrNull())) return@withLock false
             val remaining = queueMutex.withLock {
                 prefs.pendingHiddenFilmsOps(country).drop(1).also { prefs.setPendingHiddenFilmsOps(country, it) }
             }
-            settleValidators(result, remaining.isEmpty(), country)
+            write(country, HiddenFilmsWrites(validators = validatorsAfterWrite(sent.getOrNull(), remaining, prefs.hiddenFilmsFor(country))))
             op = remaining.firstOrNull()
         }
         true
@@ -429,16 +435,6 @@ class StateSyncService(
         is HiddenFilmsOp.Hide -> client.hide(country, op.title)
         is HiddenFilmsOp.Unhide -> client.unhide(country, op.title)
         HiddenFilmsOp.Clear -> client.clear(country)
-    }
-
-    /** The validators after an op left the queue: the answer's, when it is the last one owed
-     *  and matches the local set; else dropped, so the next fetch is fresh. */
-    private suspend fun settleValidators(result: HiddenFilmsState?, queueEmpty: Boolean, country: String) {
-        if (result != null && queueEmpty && result.hiddenFilms == prefs.hiddenFilmsFor(country)) {
-            prefs.setHiddenFilmsValidators(country, result.etag, result.lastModified)
-        } else {
-            prefs.setHiddenFilmsValidators(country, null, null)
-        }
     }
 
     private companion object {
