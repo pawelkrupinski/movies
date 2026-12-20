@@ -1,5 +1,5 @@
 """THE PURE MOVE CHECK'S GIT (scripts/pure_move_check.py): one `git` call that refuses with `Undecidable`, and `rev:path`
-blob contents read through a git_blobs.BlobSource. Stdlib only, beside pure_move_check.py."""
+blob contents read through a pure_move_blobs.BlobSource. Stdlib only, beside pure_move_check.py."""
 from __future__ import annotations
 
 import os
@@ -7,7 +7,8 @@ import sys
 from typing import Dict, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from vcs import git_blobs  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pure_move_blobs  # noqa: E402
 import tool_git  # noqa: E402
 
 
@@ -25,7 +26,7 @@ def git(*args: str, ok: Tuple[int, ...] = (0,)) -> str:
 class Blobs:
     """`rev:path` contents from a BlobSource (git_blobs.py), each read once."""
 
-    def __init__(self, source: git_blobs.BlobSource) -> None:
+    def __init__(self, source: pure_move_blobs.BlobSource) -> None:
         self.source = source
         self.cache: Dict[str, Optional[bytes]] = {}
 

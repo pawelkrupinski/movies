@@ -1,7 +1,7 @@
-"""GIT BLOB CONTENTS, `rev:path` at a time through ONE `git cat-file --batch` (hundreds of files in a second): the leaf a
-tool's decisions read file contents through (CLAUDE.md, "Side effects live at the leaves"). `BlobSource` is the seam:
-`CatFileBlobs` is the real one, a process it starts on the first read; `InMemoryBlobs` holds the contents in a dict for
-unit tests. Stdlib only."""
+"""THE PURE MOVE CHECK'S BLOB CONTENTS (scripts/pure_move_git.py): `rev:path` at a time through ONE `git cat-file --batch`
+(hundreds of files in a second), the leaf the check's decisions read file contents through (CLAUDE.md, "Side effects live
+at the leaves"). `BlobSource` is the seam: `CatFileBlobs` is the real one, a process it starts on the first read;
+`InMemoryBlobs` holds the contents in a dict for unit tests. Stdlib only, beside pure_move_check.py."""
 from __future__ import annotations
 
 import subprocess

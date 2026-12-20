@@ -9,11 +9,11 @@ from typing import List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vcs import git_blobs  # noqa: E402
+import pure_move_blobs  # noqa: E402
 from pure_move_git import Blobs  # noqa: E402
 
 
-class CountingBlobs(git_blobs.InMemoryBlobs):
+class CountingBlobs(pure_move_blobs.InMemoryBlobs):
     def __init__(self) -> None:
         super().__init__({"r:a.txt": "héllo".encode(), "r:b.bin": b"\xff\xfe"})
         self.asked: List[str] = []
