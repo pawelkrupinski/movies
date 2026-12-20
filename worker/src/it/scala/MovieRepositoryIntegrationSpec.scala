@@ -2114,11 +2114,12 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
       // A unchanged, B changed, "E" mapped to EMPTY showtimes is STORED (never treated as
       // a delete — `showtimesOf` filters empties out upstream, `replaceFilm` does not).
-      screenings.replaceFilm(film, Map("A" -> ListedShowtimes(Seq(show(10)), None), "B" -> ListedShowtimes(Seq(show(12)), None), "E" -> ListedShowtimes(Seq.empty, None)), _root_.tools.SpecClock.PinnedInstant)
+      val rewritten = Map("A" -> ListedShowtimes(Seq(show(10)), None), "B" -> ListedShowtimes(Seq(show(12)), None), "E" -> ListedShowtimes(Seq.empty, None))
+      screenings.replaceFilm(film, rewritten, _root_.tools.SpecClock.PinnedInstant)
       screenings.findForFilm(film) shouldBe Map("A" -> Seq(show(10)), "B" -> Seq(show(12)), "E" -> Seq.empty)
 
-      // repeating the identical write loses nothing (idempotent)
-      screenings.replaceFilm(film, Map("A" -> ListedShowtimes(Seq(show(10)), None), "B" -> ListedShowtimes(Seq(show(12)), None), "E" -> ListedShowtimes(Seq.empty, None)), _root_.tools.SpecClock.PinnedInstant)
+      // repeating the identical write (the same `rewritten` map) loses nothing (idempotent)
+      screenings.replaceFilm(film, rewritten, _root_.tools.SpecClock.PinnedInstant)
       screenings.findForFilm(film) shouldBe Map("A" -> Seq(show(10)), "B" -> Seq(show(12)), "E" -> Seq.empty)
 
       // a separator-carrying filmId is replaced on its own terms
