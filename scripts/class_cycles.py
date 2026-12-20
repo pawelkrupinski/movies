@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The class cycles of one package (CLAUDE.md, Design rules; project/ClassCycles.scala, `sbt couplingClassCycles`)
+"""The class cycles of one package (CLAUDE.md, Design rules; the library's ClassCyclesReport, `sbt couplingClassCycles`)
 
 THE CLASS CYCLES OF ONE PACKAGE: which of a package's classes cannot be pulled apart before it is split -- from the
 coupling report's own graph (Zinc's record and the class files), through this checkout's kept sbt server

@@ -25,7 +25,7 @@ at the range's head, its kept sbt server, the methods the range touches and the 
        inside it, which runs the sbt as its child)
   tree.methods()
        out/paths.txt (the head's changed production sources) and out/touched.tsv (the touched methods:
-       scripts/touched_methods.py over quality.MethodSpans, run in the CALLER's kept server over the worktree's
+       scripts/touched_methods.py over ratchets.quality.MethodSpans, run in the CALLER's kept server over the worktree's
        sources: the quality module reads them as text); False when the range touches no production method
   tree.specs()
        out/specs.txt: `<module> <spec class>` for every spec that reaches a touched method (`touchedSpecs`,
@@ -272,10 +272,10 @@ class TouchedTree:
 
     def touched_among(self, paths: str) -> bool:
         """out/touched.tsv: the touched methods of `paths`' sources; whether there are any."""
-        command = f"quality/runMain quality.MethodSpans --root {self.tree} --out {self.at('spans.tsv')} " + \
+        command = f"quality/runMain ratchets.quality.MethodSpans --root {self.tree} --out {self.at('spans.tsv')} " + \
             " ".join(paths.split())
         if self.sbt(self.at("spans.log"), [command], self.tools) != 0:
-            self.fail_with_log(self.at("spans.log"), 20, f"quality.MethodSpans failed (log: {self.at('spans.log')})")
+            self.fail_with_log(self.at("spans.log"), 20, f"ratchets.quality.MethodSpans failed (log: {self.at('spans.log')})")
         touched = self.touched_methods("cannot meet the range's hunks with the method spans", "touched", self.base,
                                        self.head, "--spans", self.at("spans.tsv"), "--repo", self.repo)
         self.files.write_text(self.at("touched.tsv"), touched)

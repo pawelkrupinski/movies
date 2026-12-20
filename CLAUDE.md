@@ -117,7 +117,7 @@ before the change and passes after. No such test, not committable. `scripts/fail
   (testkit's `tools.ThePoint`, `import tools.ThePoint.thePoint`; a no-op at run time) wraps the assertion(s) a test case exists to
   make, ONCE, as its LAST statement. An UNMARKED test means every assertion in it is essential: a refactor weakens or drops none. A
   MARKED test means only the assertions inside `thePoint` are its point: those outside it may be refactored, folded or dropped. The
-  families measure reads the marked assertions as no logic and no clone of a test member. `quality.PointMarkers` holds the placement
+  families measure reads the marked assertions as no logic and no clone of a test member. `ratchets.quality.PointMarkers` holds the placement
   in `test/resources/scala-point-markers-baseline.tsv`: a misplaced marker (a second one, not last, in a helper) is refused outright
   (`point-marker`, limit 0, no row ever); an unmarked test is no finding.
 - Exploratory spikes may skip test-first but owe the test before commit. Extend a neighbouring test rather than
@@ -286,10 +286,10 @@ probe is a fall recorded in the push (`scripts/ci/estimate_lint.py --update`, no
 
 **Every rule below holds for every language** -- Scala, the Python tools and the production JS/TS (the owner,
 2026-11-26: "same rules as for scala"): written once here, with ONE limits and rules table,
-`test/resources/design-rules.tsv` (limits, forbidden suffixes, abbreviations and allowed idioms, effect adapters,
+`test/resources/design-rules.tsv` (limits, forbidden suffixes, abbreviations and allowed idioms,
 the directories whose D is measured, the Python and JS directories' layers), which every language's measure reads.
-Where each is enforced: Scala's coupling, data guard, quality and `mixed` rows by `project/Coupling.scala`,
-`project/MixedEffects.scala` and the `quality` module (pre-push `sbt`); the Python and JS/TS measures of complexity, length, clones and cycles by `pyquality` / `jsquality`;
+Where each is enforced: Scala's coupling, data guard, quality and `mixed` rows by the shared ratchets library's JVM measures
+(`vendor/ratchets/jvm`, run through `coupling.sbt` and the `quality` module; pre-push `sbt`); the Python and JS/TS measures of complexity, length, clones and cycles by `pyquality` / `jsquality`;
 and the GENERAL rule core, `scripts/design-rules/` (one implementation over every language's extractor: Python `ast`,
 `scripts/js-quality/facts.js`, the Scala text), in all three checks -- the naming lint (permutations block, action
 names warn), frozen rows of `test/resources/design-baseline.tsv` for forbidden suffixes and abbreviations (every
@@ -326,7 +326,7 @@ falling; no trailer admits a new one (2026-12-16): a wire case, a codec or DTO f
 a dated row of `design-exemptions.tsv`. `scripts/ratchet-diff` shows them as `design optional-boolean`.
 
 **Errors are seen, calls are total, signatures are small** (the owner, 2026-12-09: "add ratchets and start fixing the
-code"; "keep going until all is fixed or exempted"; production Scala, `quality.Safety`). Four rules, each counted by the
+code"; "keep going until all is fixed or exempted"; production Scala, `ratchets.quality.Safety`). Four rules, each counted by the
 pre-push `sbt` quality step into `test/resources/scala-safety-baseline.tsv`, which only falls -- no trailer adds or raises a
 row: a new instance is fixed, or kept as a dated, specific row of `scala-mixed-exceptions.tsv` (a wire codec, or a case where
 the alternative is genuinely worse) under `Design: <why>`. (1) **No swallowed errors** (`swallowed-error`, per method): a
@@ -350,14 +350,14 @@ page, the kits, `project/`). An empty List is `Nil` (typed where inference needs
 `foldLeft[List[T]](Nil)`), never `List.empty` or `List()`; a List grows at its head -- `x :: acc`, then one `.reverse` where
 order matters -- never `acc :+ x`, `acc :+= x` or `acc ++ List(x)`; a sequence that must grow at its end is a `Vector`,
 `ListBuffer` or builder. Good: `rows.foldLeft[List[Row]](Nil)((acc, r) => r :: acc).reverse`. Bad: `rows.foldLeft(List.empty[Row])(_ :+ _)`.
-Counted per source by the pre-push `sbt` quality step (`quality.ListIdioms`, scalameta) into `test/resources/scala-safety-baseline.tsv`,
+Counted per source by the pre-push `sbt` quality step (`ratchets.quality.ListIdioms`, scalameta) into `test/resources/scala-safety-baseline.tsv`,
 `list-empty` and `list-append`, limit 0 and no row: no trailer and no exception row admits one. The append measure has no
 types: it counts a left side whose text proves it a List (a literal, `Nil`, `.toList`, a cons, a name the source declares a
 List, a fold seeded with one); a List known only by inference is not seen (the 2026-12-13 sweep read the bytecode for those).
 Vector, Seq and Array appends are fine.
 
 **Typed ids, not strings** (the owner, 2026-12-09: "add ratchets and start fixing the code"; "keep going until all is fixed or
-exempted"; production Scala, `quality.TypedIds`). A parameter or field naming an entity's id -- `filmId`, `tmdbId`, `cinemaIds`,
+exempted"; production Scala, `ratchets.quality.TypedIds`). A parameter or field naming an entity's id -- `filmId`, `tmdbId`, `cinemaIds`,
 `citySlug`, anything ending in `Id` / `Ids` -- is never a bare `String`, `Int` or `Long` (or a collection of one): a film id and
 a venue id must not be silently swappable. THE ONE FORM is a Scala 3 opaque type with its companion, as `models.FilmId` is:
 `opaque type TmdbId = Int; object TmdbId { def apply(value: Int): TmdbId = value; extension (id: TmdbId) def value: Int = id;
@@ -373,7 +373,7 @@ Counted per source by the pre-push `sbt` quality step into `test/resources/scala
 only falls -- no trailer raises it: a new id takes its type, or a file whose whole job is a wire shape (a scraped site's JSON
 DTO, a codec) is a dated `string-id` row of `scala-mixed-exceptions.tsv`, keyed by its source, under `Design: <why>`. Typing a
 parameter types its callers and callees in the same change. `scripts/ratchet-explain string-id <path>` lists each id a row counts. **The crash itself is ratcheted too** (the owner, 2026-12-17, adopted from a sibling repository: "start working on
-reducing it to zero not exempted"; every Scala source, `quality.ValueClassLambdas`): a lambda `x => f(x.value)` over a value class,
+reducing it to zero not exempted"; every Scala source, `ratchets.quality.ValueClassLambdas`): a lambda `x => f(x.value)` over a value class,
 `f` a function VALUE (a parameter or a local val), is eta-reduced and throws ClassCastException -- `quality`'s
 `ValueClassShapes` runs each shape on the compiler and `ValueClassLambdasSpec` holds the measure to it. Counted per source into
 `test/resources/scala-value-class-baseline.tsv` (`value-class-lambda`, frozen 2026-12-17, only falling, no trailer admits a rise);
@@ -381,7 +381,7 @@ the fix is the ONE FORM above or the working shape at the site (a pattern, `xs.m
 opaque type), a kept one a dated row of `scala-mixed-exceptions.tsv` under `Design: <why>`.
 
 **JSON is decoded into classes** (the owner, 2026-12-13: "I want all json to be mapped to classes and then used"; "make it a
-rule and convert"; production Scala, `quality.HandJson`). Every JSON input is decoded with play-json into a case class and used as
+rule and convert"; production Scala, `ratchets.quality.HandJson`). Every JSON input is decoded with play-json into a case class and used as
 that value; nothing walks it by hand. **Always a transition step:** the JSON decodes into WIRE case classes (DTOs) mirroring the
 response (`Json.reads`, or a `(__ \ "x").read[T]` combinator `Reads` where a field is renamed or loosely typed), and a separate
 pure function maps the DTOs to domain objects. The one exception: a domain type may be decoded straight into when that bends it
@@ -404,7 +404,7 @@ stable), named rows of `scala-mixed-exceptions.tsv` (the owner, 2026-12-14); eve
 other source stays at limit 0, no trailer admits a rise. `scripts/ratchet-explain hand-json <path>` lists each instance a row counts.
 
 **A port's cross-cutting concerns are decorators** (the owner, 2026-12-14: "add a rule that would do the HttpFetch refactoring
-generically in the future"; every Scala tree -- production, test, it, fixtures, the kits; `quality.PortDecorators`). A PORT is a
+generically in the future"; every Scala tree -- production, test, it, fixtures, the kits; `ratchets.quality.PortDecorators`). A PORT is a
 trait whose implementations stack as a chain -- `HttpFetch` today -- registered by a `port` row of `test/resources/design-rules.tsv`
 (its trait and variants, its forwarding base, its transports, its pure fakes, the calls that build a transport): adding a port's
 row brings it every rule here. (1) Each cross-cutting concern -- retry, pacing or throttling, caching or memoizing, a request
@@ -458,7 +458,7 @@ after the concept (`InMemoryMovieRepository`, `ProductionLineRegex` — not `Fak
 **Coupling is reviewed on every change, and only falls unless a commit says why.** `scripts/coupling-report` measures
 the production code from Zinc's own class-dependency record and, between the classes of one source file (which Zinc
 does not record), their class files -- which also take off the file's imports Zinc charges to its last class (`sbt
-couplingReport`, `project/Coupling.scala`): the
+couplingReport`, the library's `ratchets.bytecode.CouplingReport`): the
 module matrix, each package's Ca/Ce/instability/abstractness/distance, the package cycles with the class references
 behind every edge (`--out DIR` keeps every reference, `edges.tsv`), the top fan-in/fan-out classes and god hubs, split
 packages. **The package graph has no cycle** (0 since 2026-11-18, the owner's decision): the pre-push `sbt` check
@@ -550,8 +550,8 @@ counted) and no group gaining a copy (`duplication-baseline.tsv`; since 2026-12-
 cognitive 15, file 800, clones 100 tokens) once every row was within the old limits: what was past the new ones is
 frozen, the next work list. **Hand-written data tables stay Scala literals** (the owner, 2026-11-22: never moved to a
 TSV to shrink them) and are an exemption category, not frozen rows: each is declared in
-`test/resources/quality-data-tables.tsv` (a specific why and an `added` date, linted as the coupling exemptions; a row
-added carries `Length: <why>`), and the measure (`quality.DataTables`) reads from the code that it is DATA -- a member
+`quality/baselines/quality-data-tables.tsv` (a specific why and an `added` date, linted as the coupling exemptions; a row
+added carries `Length: <why>`), and the measure (`ratchets.quality.DataTables`) reads from the code that it is DATA -- a member
 `val` of an `object` of literals, constructors and collections, no def, branch, lambda or block, or the push fails
 naming the line. A declared table counts as no method and its lines not toward its source's file length. Move a table
 out of an object holding logic only when it pushes that object's or source's measures past a limit. Each baseline freezes what is over a limit today; a new method or file over
@@ -565,14 +565,14 @@ unrecorded falls), never hand-written numbers; a split is checked with `scripts/
 **The Scala TEST code's clone ratchet** (the owner, 2026-12-09: "add ratchets and start fixing the code"; the `test-duplication` ratchet of
 `scripts/ci/quality_ratchet.py`, run by the pre-push `sbt` check's quality step whenever a `*/src/{test,it,page}/scala`, testkit or itkit source
 changes, beside the production measure, its own thread, no added wall time there): the same PMD CPD measure as the production sources' (50 tokens,
-`package`/`import` lines blanked; `quality.TestClones` over every module's `src/test`, `src/it` and `src/page` Scala and the testkit and itkit
-sources) holds the test code's clone groups to `test/resources/test-duplication-baseline.tsv` (`test-copies <path>|<path>...`, a group inside
-one file one path; frozen 2026-12-09 at 828 groups / 1947 copies, 0 since 2026-12-10 (686b60fb95), a row only falling, NO trailer admits a rise): a new group, or one gaining a copy, is
-extracted (a shared spec base, testkit, an existing fake or builder, "Extract repeated patterns at two uses"; a group that loses a file counts under its old row while that row's budget covers it) or kept as a dated, specific
-`test-copies` row of `scala-mixed-exceptions.tsv` under `Design: <why>`. **Test method length is held too** (the owner, 2026-12-16: "make it a
-rule for new code"; the `test-length` ratchet, same step and trees, `quality.TestClones`): a test method past the production 50-line limit is a
+`package`/`import` lines blanked; `ratchets.quality.TestClones` over every module's `src/test`, `src/it` and `src/page` Scala and the testkit and itkit
+sources) holds the test code's clone groups to `test/resources/test-duplication-baseline.tsv` (`test-clone-lines <path>`, the lines of a test
+file inside a clone copy, one row a file; frozen 2026-12-09 as clone groups, 0 since 2026-12-10 (686b60fb95), a row only falling, NO trailer admits a rise): a new file with clones, or one gaining clone lines, is
+extracted (a shared spec base, testkit, an existing fake or builder, "Extract repeated patterns at two uses") or kept as a dated, specific
+`test-clone-lines` row of `scala-mixed-exceptions.tsv` under `Design: <why>`. **Test method length is held too** (the owner, 2026-12-16: "make it a
+rule for new code"; the `test-length` ratchet, same step and trees, `ratchets.quality.TestClones`): a test method past the production 50-line limit is a
 `test-method-lines <path>:<Owner.method>` row of `test/resources/test-length-baseline.tsv` (75 methods in 64 files frozen 2026-12-16, only
-falling; probe: `quality/runMain quality.QualityReport`'s ms line, base: 2026-12-16 0030163dbb 26.4 / 31.3 s, after: 28.8 / 27.2 s --
+falling; probe: `quality/runMain ratchets.quality.QualityReport`'s ms line, base: 2026-12-16 0030163dbb 26.4 / 31.3 s, after: 28.8 / 27.2 s --
 the test sources are parsed once for the families and the lengths); a new one is split, or kept as a dated `test-method-lines` row of
 `quality-exceptions.tsv` under `Length: <why>`; no trailer adds a baseline row.
 **The JS/TS quality ratchet** (the owner, 2026-11-21; pre-push `jsquality`, ~2-3 s) holds the production JS/TS
@@ -684,7 +684,7 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    real files, real SQLite) are for integration and e2e tests only -- and stay where the filesystem IS the behaviour
    (atomic writes, lock files, SQLite locking, the CLI black-box harness).
 6. **Measured and ratcheted in every language**: a method or function outside an adapter that performs an effect
-   (directly, or by calling an effect collaborator) AND has cyclomatic complexity >= 3 (`mixed-cyclomatic`; a partial-function literal of ONE unguarded case with an irrefutable pattern, `{ case (a, b) => ... }`, destructures and adds no decision, 2026-12-09; for Scala's `mixed` a `for ... yield` sequencing an effect -- its first generator no collection the text proves, `quality.MixedDecisions` -- adds none and a two-arm `match` adds 1, as an if/else, while a `for ... do`, a `for` over a collection and a guard in any `for` still count, the owner 2026-12-17, "2B"; the complexity measures count both as before) is a
+   (directly, or by calling an effect collaborator) AND has cyclomatic complexity >= 3 (`mixed-cyclomatic`; a partial-function literal of ONE unguarded case with an irrefutable pattern, `{ case (a, b) => ... }`, destructures and adds no decision, 2026-12-09; for Scala's `mixed` a `for ... yield` sequencing an effect -- its first generator no collection the text proves, `ratchets.quality.MixedDecisions` -- adds none and a two-arm `match` adds 1, as an if/else, while a `for ... do`, a `for` over a collection and a guard in any `for` still count, the owner 2026-12-17, "2B"; the complexity measures count both as before) is a
    `mixed` row, frozen and only falling. **A branch that only DISPATCHES on a pure decision's result does not count**
    (the owner, 2026-12-04): a `match` / `if` / `switch` whose scrutinee is a call into a non-adapter (or a val bound to
    one, or a parameter taken apart by our own types, or a constructor val typed by its source's own data enum, 2026-12-20) and whose every arm is straight -- values and calls over values, at
@@ -697,11 +697,11 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    2026-12-19 also a call into another measured file's function reaching one -- a classic script's global, an import
    naming it -- and, in Swift and Kotlin, a call through a value declared as a type reaching one: an injected store,
    client or transport, or the protocol it implements). SCALA (2026-11-30): `sbt effectSites`
-   (`project/MixedEffects.scala`) reads from the class files every call that reaches IO -- directly (the coupling
+   (the library's `ratchets.bytecode.EffectSites`, rules in `quality/baselines/effect-rules.tsv`) reads from the class files every call that reaches IO -- directly (the coupling
    report's effect calls, an injected `java.time.Clock`, a driver call that runs a request) or through any production
    method that does, virtual dispatch included -- outside an ADAPTER (a type implementing a production trait and doing
    IO itself, a `clients` type, or an `adapter<TAB>scala<TAB><path>` row of `design-rules.tsv`) and a composition root;
-   `quality.MixedMethods` joins those sites with each method's cyclomatic number: `mixed <path>:<Owner.method>` rows of
+   `ratchets.quality.MixedMethods` joins those sites with each method's cyclomatic number: `mixed <path>:<Owner.method>` rows of
    `test/resources/scala-mixed-baseline.tsv` (`scripts/quality-report --update`; `--out DIR`'s `mixed-ranked.tsv` is
    the work list). **No method stays frozen** (the owner, 2026-12-09): a mixed method is fixed, or kept as a REVIEWED
    EXCEPTION, a dated row of `test/resources/scala-mixed-exceptions.tsv` (`mixed <path>:<Owner.method> <added>
@@ -738,8 +738,8 @@ stateful singleton and a boot-order surprise. Move it to an explicit `start()` o
 the value once at the root and pass it in, or make it a `lazy val` where reading it later is the honest meaning (a lazy val
 the body forces counts). Exempt: the composition roots (`AppLoader`, `modules.*`, a tool's `main`) and the ADAPTERS of
 "Side effects live at the leaves" -- a leaf may build its own resource (a Mongo index, a pool), and building one is no IO of
-its builder's. Measured from the class files (`sbt effectSites <sites> <construction>`, `project/MixedEffects.scala`'s
-`constructionSites`, held by `MixedEffectsSpec`'s construction fixture): `construction-io <path>:<Type>` rows (`Foo$` an
+its builder's. Measured from the class files (`sbt effectSites <sites> <construction>`, the library's `EffectSites`
+construction sites, held by the library's own fixtures): `construction-io <path>:<Type>` rows (`Foo$` an
 object) of `test/resources/scala-construction-baseline.tsv`, the type's sites, frozen 2026-12-09 and only falling; no trailer
 admits a new one, a type kept on purpose is a dated `construction-io` row of `scala-mixed-exceptions.tsv` (`Design: <why>`)
 (`scripts/ratchet-explain construction-io <Type>` lists its sites). A lambda the body keeps (a field, a production
@@ -806,7 +806,7 @@ stub reaching it, production and test (`*/src/{main,test,it,page}`, testkit, itk
 one. One member set under several roots is one family. A registry is no family: most of its members hold no def (a venue
 roster, a source's cases). The smell lives in the family, not the file: HttpFetch's ~160 implementations held five failure
 classifiers, six request journals, four gap leaves and four outcome memories while every file passed every per-file measure.
-Its measures (`quality.Families`), each counting DISTINCT shapes that hold LOGIC (a branch, a loop, a computation):
+Its measures (`ratchets.quality.Families`), each counting DISTINCT shapes that hold LOGIC (a branch, a loop, a computation):
 - its MEMBERS, JUDGED all but the scenario-data stubs (a test member of canned answers, data literals or `???` is no smell);
 - CLONES: CPD over its members only, at 30 tokens, a member set once (a shared constructor header is the family's shape, no clone);
 - repeated CONCEPTS: a helper of one normalised name with similar bodies in several members, once per name (`isOverload` in five);

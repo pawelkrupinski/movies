@@ -7,7 +7,7 @@
 #   scripts/hotspots [--files <files.tsv>] [hotspots.py options: --since "90 days ago" --top 15 --pairs 10
 #                    --min-shared 5 --max-commit-files 40]
 #
-# The per-source complexity comes from `quality/runMain quality.QualityReport --files` (scripts/sbt-warm), unless
+# The per-source complexity comes from `quality/runMain ratchets.quality.QualityReport --files` (scripts/sbt-warm), unless
 # --files names one already written (quality-monthly.yml's run). Needs the history: a shallow clone ranks nothing.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,7 +24,7 @@ done
 cd "$root"
 if [ -z "$files" ]; then
     out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
-    "$root/scripts/sbt-warm" "quality/runMain quality.QualityReport --root $root --rows $out/rows.tsv --files $out/files.tsv" \
+    "$root/scripts/sbt-warm" "quality/runMain ratchets.quality.QualityReport --root $root --rows $out/rows.tsv --files $out/files.tsv" \
         > "$out/sbt.log" 2>&1 \
         || { tail -30 "$out/sbt.log" >&2; echo "hotspots: sbt quality/runMain failed" >&2; exit 2; }
     files="$out/files.tsv"

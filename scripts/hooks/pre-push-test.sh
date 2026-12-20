@@ -212,8 +212,8 @@ check "a production Scala source of every deployed module selects the quality st
   "geodata/src/main/scala/A.scala base/src/main/scala/A.scala http/src/main/scala/A.scala common/src/main/scala/A.scala identity/src/main/scala/A.scala scrapers/src/main/scala/A.scala worker/src/main/scala/A.scala web/src/main/scala/A.scala" \
   "$(qualities geodata/src/main/scala/A.scala base/src/main/scala/A.scala http/src/main/scala/A.scala common/src/main/scala/A.scala identity/src/main/scala/A.scala scrapers/src/main/scala/A.scala worker/src/main/scala/A.scala web/src/main/scala/A.scala)"
 check "...and the measure, its dependencies, the baselines, the data tables, the ratchet and the naming lint do" \
-  "quality/src/main/scala/quality/MethodMeasures.scala project/Dependencies.scala test/resources/complexity-baseline.tsv test/resources/length-baseline.tsv test/resources/duplication-baseline.tsv test/resources/quality-data-tables.tsv scripts/ci/quality_ratchet.py scripts/design-rules/naming_lint.py" \
-  "$(qualities quality/src/main/scala/quality/MethodMeasures.scala project/Dependencies.scala test/resources/complexity-baseline.tsv test/resources/length-baseline.tsv test/resources/duplication-baseline.tsv test/resources/quality-data-tables.tsv scripts/ci/quality_ratchet.py scripts/design-rules/naming_lint.py)"
+  "quality/baselines/measure-rules.tsv project/Dependencies.scala test/resources/complexity-baseline.tsv test/resources/length-baseline.tsv test/resources/duplication-baseline.tsv quality/baselines/quality-data-tables.tsv scripts/ci/quality_ratchet.py scripts/design-rules/naming_lint.py" \
+  "$(qualities quality/baselines/measure-rules.tsv project/Dependencies.scala test/resources/complexity-baseline.tsv test/resources/length-baseline.tsv test/resources/duplication-baseline.tsv quality/baselines/quality-data-tables.tsv scripts/ci/quality_ratchet.py scripts/design-rules/naming_lint.py)"
 check "...and so does every Scala test source and kit (their clone groups are held: the test-duplication ratchet, 2026-12-09)" \
   "worker/src/test/scala/A.scala testkit/src/main/scala/A.scala" "$(qualities worker/src/test/scala/A.scala testkit/src/main/scala/A.scala)"
 check "...and so does every other Scala source: a tool's, a fixture's, the build's (the list idioms, 2026-12-13, read them all)" \
@@ -221,10 +221,10 @@ check "...and so does every other Scala source: a tool's, a fixture's, the build
   "$(qualities e2e/src/main/scala/A.scala repochecks/src/fixtures/scala/A.scala project/StampCarry.scala)"
 check "...but no template, Java source or script does" "" \
   "$(qualities web/src/main/java/A.java web/src/main/twirl/a.scala.html project/build.properties scripts/x.sh)"
-# what the ratchet reads, exactly (landing-speed proposal 1, 2026-11-21): the measure's own tests decide no production row, but their own clones count
-check "...the measure's own tests too" "quality/src/test/scala/quality/MethodMeasuresSpec.scala" "$(qualities quality/src/test/scala/quality/MethodMeasuresSpec.scala)"
+# what the ratchet reads, exactly: the measure is the vendored library's (vendor/ratchets/jvm), judged with the quality step
+check "...the vendored library's measure too" "vendor/ratchets/jvm/src/main/scala/ratchets/quality/MethodMeasures.scala" "$(qualities vendor/ratchets/jvm/src/main/scala/ratchets/quality/MethodMeasures.scala)"
 check "a quality baseline alone runs the sbt check (where the quality step rides)" "sbt" "$(plan test/resources/complexity-baseline.tsv)"
-check "...and so does the data-table declaration" "sbt" "$(plan test/resources/quality-data-tables.tsv)"
+check "...and so does the data-table declaration (quality/baselines)" "sbt" "$(plan quality/baselines/quality-data-tables.tsv)"
 check "...and so does the ratchet (beside its self-tests)" "sbt" "$(plan scripts/ci/quality_ratchet.py | tr ' ' '\n' | grep -x sbt)"
 check "...and the naming lint and the design rules' table and baseline" "sbt|sbt|sbt" "$(plan scripts/design-rules/naming_lint.py | tr ' ' '\n' | grep -x sbt)|$(plan test/resources/design-rules.tsv | tr ' ' '\n' | grep -x sbt)|$(plan test/resources/design-baseline.tsv | tr ' ' '\n' | grep -x sbt)"
 check "the layer table alone runs the sbt check too: an \`allow\` row or a moved layer is judged by the ratchet" "sbt" \

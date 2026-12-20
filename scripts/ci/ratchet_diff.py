@@ -8,7 +8,7 @@
 #   ratchet_diff.py --base A [--head B] [--<family>-rows F ...] [--tsv]
 #       A, B: refs (B defaults to HEAD). --<family>-rows: one flag for each family a measure writes rows for (quality,
 #       coupling, js, swift, kotlin, nix, terraform, twirl, sync: scripts/ci/ratchet_specs.py's registry): the head side
-#       from those measured rows (quality.QualityReport's rows.tsv, couplingReport's rows.tsv, js-quality-report's
+#       from those measured rows (ratchets.quality.QualityReport's rows.tsv, couplingReport's rows.tsv, js-quality-report's
 #       over-limit.tsv, the mobile and config reports' <language>-over-limit.tsv) instead of B's baselines -- what
 #       --measure passes.
 #

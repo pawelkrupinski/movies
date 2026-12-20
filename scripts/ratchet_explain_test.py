@@ -37,7 +37,7 @@ MIXED_BASELINE = "# header\nlimit\tmixed\t0\nlimit\tclock-reads\t1\nmixed\tother
 MIXED_EXCEPTIONS = f"# kind\tkey\tadded\twhy\tlimit\nmixed\t{KEY}\t2026-12-09\tsweep: the store's answer decides the next page\t3\n"
 COUPLING_FILES = {
     "fanouts.tsv": "a.Client\t3\ta.Fetch,a.Shape,a.Parse\nb.Small\t1\ta.Fetch\n",
-    "datauses.tsv": "a.Client\t2\ta.Row,a.Shape\n",
+    "shapes.tsv": "datafanout\ta.Client\t2\ta.Row,a.Shape\nlogic-fanout\ta.Client\t3\ta.Fetch,a.Shape,a.Parse\n",
     "edges.tsv": "a->a\ta.Client->a.Fetch\na->b\ta.Client->b.Small\na->b\ta.Bag->b.Small\na->c\ta.Bag->c.Other\n",
     "collaborators.tsv": "a.Bag\tdata\t\na.Client\tcollaborator\teffect: calls java.net.http.HttpClient#send\n"
                          "a.Fetch\tcollaborator\teffect: calls java.net.http.HttpClient#send\na.Parse\tdata\t\n"
@@ -238,7 +238,7 @@ class Running(unittest.TestCase):
         self.assertIn("scripts/coupling-report failed (2)", err)
         code, _, err = self.ran(tool.Request("fanout", "a.Client", ""), Measuring(self.files, {"fanouts.tsv": ""}, code=0))
         self.assertEqual(2, code)
-        self.assertIn("holds no datauses.tsv, edges.tsv, collaborators.tsv", err)
+        self.assertIn("holds no shapes.tsv, edges.tsv, collaborators.tsv", err)
 
     def test_from_reads_an_earlier_out_and_runs_nothing(self) -> None:
         for name, text in COUPLING_FILES.items():

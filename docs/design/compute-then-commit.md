@@ -194,7 +194,7 @@ or `switch` is a DISPATCH HEAD, and its branches leave the count, when both hold
 Still counted: deciding inline (a condition built from values read in the method itself, `&&` / `||`, a comparison),
 guards, fat arms (two effects, or computation), a decision on an effect's own result (`repo.find(id) match`, `Try { ... }
 match`, a `fold` running IO in its lambda), a head nested in another decision, and a head reached after IO that follows an
-earlier head (IO interleaved between decisions). The head is read from the source (Scala's `quality.ThinDispatch`,
+earlier head (IO interleaved between decisions). The head is read from the source (Scala's `ratchets.quality.ThinDispatch`,
 Python's `python_facts.dispatch_heads`, JS's `facts.js` `dispatchOf`) and its effects from the measure's own facts: in
 Scala the effect sites on its lines, in Python and JS the injected effects, the calls into an adapter module and the calls
 of a function of the same module that reaches an effect. A row's number is the decisions that count.
@@ -230,7 +230,7 @@ RetiredPlan.of(stampsOf(screenings), stampsOf(slots), roster, cutoff) match {
     port) and does IO itself; a type of the `clients` package; or a source that an `adapter<TAB>scala<TAB><path>` row
     of `design-rules.tsv` names (a source, or a directory ending in `/`). The calls of adapters and of composition
     roots (`modules.*`, `AppLoader`, a `main`) are not sites.
-  - `quality.MixedMethods` joins the sites with each method's cyclomatic number, computed by the quality module's
+  - `ratchets.quality.MixedMethods` joins the sites with each method's cyclomatic number, computed by the quality module's
     scalameta measure. The rows go to `test/resources/scala-mixed-baseline.tsv`, except a method or call chain kept on purpose:
     its dated, reasoned row is in `test/resources/scala-mixed-exceptions.tsv` (2026-12-09), which holds it to its limit.
   - The same sites measure read once: a method holding two or more sites whose path ends in a wall-clock read (an

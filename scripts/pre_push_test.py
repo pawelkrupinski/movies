@@ -255,9 +255,9 @@ class RatchetPathsTest(PlanCase):
         self.assertEqual(paths[:2] + paths[3:7], self.plan("--coupling-plan", paths))
 
     def test_quality(self):
-        paths = ["worker/src/main/scala/A.scala", "worker/src/main/java/B.java", "quality/src/main/scala/Q.scala",
+        paths = ["worker/src/main/scala/A.scala", "worker/src/main/java/B.java", "quality/baselines/measure-rules.tsv",
                  "project/Dependencies.scala", "test/resources/length-baseline.tsv", "vendor/ratchets/python/ratchets/naming.py",
-                 "scripts/ratchets_lib/design_rules.py", "project/MixedEffects.scala", "test/resources/scala-mixed-baseline.tsv",
+                 "scripts/ratchets_lib/design_rules.py", "project/Coupling.scala", "test/resources/scala-mixed-baseline.tsv",
                  "docs/a.md"]
         self.assertEqual([paths[0]] + paths[2:9], self.plan("--quality-plan", paths))
 

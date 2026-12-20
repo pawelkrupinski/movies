@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """scripts/class-cycles, black-box, over a stub scripts/sbt-warm (the real one runs `sbt couplingClassCycles`,
-ClassCyclesSpec holds its numbers): the package and the order reach the task as one sbt command, an order table's path
+the library holds its numbers): the package and the order reach the task as one sbt command, an order table's path
 absolute, the report reaches stdout and --out; a usage error, an order with a space, a failed or silent task are exit 2,
 and a copy run from inside another checkout refuses. Ported from class-cycles-test.sh; the same cases hold the shell
 tool and its Python rewrite (the copy is the tool plus whatever it execs, scripts/class_cycles.py once there is one)."""

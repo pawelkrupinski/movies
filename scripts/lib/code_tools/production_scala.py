@@ -1,4 +1,4 @@
-"""THE DEPLOYED SCALA SOURCES (scripts/lib): the modules whose `src/main` ships (quality.QualityReport.ProductionModules)
+"""THE DEPLOYED SCALA SOURCES (scripts/lib): the modules whose `src/main` ships (ratchets.quality.QualityReport.ProductionModules)
 and whether a path is one of their Scala sources, as the tools that measure or judge only what ships read it.
 
   is_production("worker/src/main/scala/services/X.scala") -> True; a test, a resource or a testkit file -> False"""

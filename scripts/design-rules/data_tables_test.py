@@ -13,7 +13,7 @@ sys.path[:0] = [os.path.join(os.path.dirname(HERE), "lib")]
 from harness.cli_harness import ScratchRepositoryCase  # noqa: E402
 
 TOOL = os.environ.get("DATA_TABLES_UNDER_TEST") or os.path.join(HERE, "data_tables.py")
-DATA_TABLES = "test/resources/quality-data-tables.tsv"
+DATA_TABLES = "quality/baselines/quality-data-tables.tsv"
 
 
 def rows(*extra: str) -> str:

@@ -2,7 +2,7 @@
 """The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record.
 
 THE COUPLING REPORT (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record
-and, between the classes of one source file, their class files (`sbt couplingReport`, project/Coupling.scala), through
+and, between the classes of one source file, their class files (`sbt couplingReport`, the ratchets library's CouplingReport, coupling.sbt), through
 this checkout's kept sbt server (scripts/sbt-warm).
 
   scripts/coupling-report             the markdown report (module matrix, packages' Ca/Ce/I/A/D, package cycles with
@@ -19,9 +19,8 @@ this checkout's kept sbt server (scripts/sbt-warm).
   scripts/coupling-report --out DIR   keep rows.tsv, report.md, edges.tsv (every package edge's class references),
                                       fanouts.tsv (every class's held fan-out), collaborators.tsv (every type's
                                       verdict: data, or collaborator and why -- only a collaborator counts) and
-                                      logic.tsv (every type's non-trivial methods and decisions: the data-logic cut's
-                                      distribution) and datauses.tsv (every collaborator class's data types, what a
-                                      datafanout row counts) in DIR
+                                      shapes.tsv (the evidence behind every data-rule value: `kind key value behind`, the data types a
+                                      datafanout row counts among them) in DIR
                                       (default: a temporary directory; a relative DIR is under the checkout)
   scripts/coupling-report --check-split <X> <piece>... [--base REV]
                                       whether the ratchet would accept the WORKING TREE's split of frozen class X
@@ -32,7 +31,7 @@ this checkout's kept sbt server (scripts/sbt-warm).
                                       trailer to use: scripts/ci/coupling_ratchet.py split-check, the ratchet's own
                                       code. Exit 0 accepted, 1 refused.
   scripts/coupling-report --simulate <moves.tsv>
-                                      what moving classes would do, with no code changed (project/CouplingSimulation.scala):
+                                      what moving classes would do, with no code changed (the library's CouplingSimulate):
                                       the graph with each `<class or pattern><TAB><package>` row's classes moved, each
                                       `<class><TAB>into <class>` row's folded into that class (its fan-out the union of
                                       both), each `layer`/`rank`/`allow` row added to the layer table (a `rank` row
@@ -41,7 +40,7 @@ this checkout's kept sbt server (scripts/sbt-warm).
                                       distance, fan-out), the package cycles after, every affected class's fan-out
   scripts/coupling-report --exemption-slack
                                       every `class` exemption row's collaborators, read from its class files' methods
-                                      (project/ExemptionSlack.scala): each pass-through (only forwarded into a
+                                      (the library's ExemptionSlackReport): each pass-through (only forwarded into a
                                       constructor), builder (used only while built), co-used group (the same methods
                                       use them all), reached-through one (used only beside another that hands it
                                       out), and the suggested cut with the fan-out it leaves; a class within the limit
@@ -66,7 +65,7 @@ from coupling_report_values import markdown_task, split_check_args  # noqa: E402
 TOOL = "coupling-report"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RATCHET = os.path.join(ROOT, "scripts", "ci", "coupling_ratchet.py")
-REPORT_FILES = ("rows.tsv", "report.md", "edges.tsv", "fanouts.tsv", "collaborators.tsv", "logic.tsv", "datauses.tsv")
+REPORT_FILES = ("rows.tsv", "report.md", "edges.tsv", "fanouts.tsv", "collaborators.tsv", "shapes.tsv")
 
 
 class Usage(Exception):

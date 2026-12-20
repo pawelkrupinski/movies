@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Purpose: The data tables' check (quality-data-tables.tsv): each row well formed, each table read as data, a row added under Length:
-"""THE DATA TABLES (test/resources/quality-data-tables.tsv; quality.DataTables): the hand-written tables kept as Scala
+# Purpose: The data tables' check (quality/baselines/quality-data-tables.tsv): each row well formed, each table read as data, a row added under Length:
+"""THE DATA TABLES (quality/baselines/quality-data-tables.tsv; ratchets.quality.DataTables): the hand-written tables kept as Scala
 literals that the length ratchet does not hold. The quality measure (scripts/quality-report) writes
 `data-table<TAB>key<TAB>lines` for each declared table it read as data (a member `val` of an object of literals,
 constructors and collections: no def, branch, lambda or block) and `not-data-table<TAB>key<TAB>line` for one it did not
@@ -23,7 +23,7 @@ import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import exemptions  # noqa: E402
 from seams import tool_files  # noqa: E402
 
-DATA_TABLES = "test/resources/quality-data-tables.tsv"
+DATA_TABLES = "quality/baselines/quality-data-tables.tsv"
 KIND = "table"
 # a presence table (a row admits its key whole; the measure's own "read as data" verdict is its staleness), a row added
 # under `Length:`, its why leading with what the table holds

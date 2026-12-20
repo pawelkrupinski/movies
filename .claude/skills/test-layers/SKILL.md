@@ -101,14 +101,11 @@ is that the local toolchain is missing (e.g. no full Xcode for
   verdict against its baseline; the pre-push hook runs the same on any production Scala change. A method you made more
   complex than its row (or a new one over a limit) fails it: split it, or `--update` and commit the baseline with its
   trailer. `--update` after a cleanup records the falls (no trailer). A hand-written literal table is no row: declare
-  it in `test/resources/quality-data-tables.tsv` and the measure checks it is data. A measure change runs `quality/Test/test`
-  (Sonar's published examples) and `scripts/run-script-tests quality` (the ratchet and its mutation test).
+  it in `quality/baselines/quality-data-tables.tsv` and the measure checks it is data. A measure's own specs and fixtures live in the shared ratchets library (fix it there, tag, `scripts/ratchets-library sync`; never
+  edit `vendor/`); a change here runs `scripts/run-script-tests quality` (the ratchet and its mutation test).
   A row you think is a false positive: `scripts/ratchet-explain <kind> <key>` (`--from DIR` over an earlier `--out DIR`)
   prints its effect sites, decisions, a chain's reads and frames, or a coupling row's types with their verdicts. A
-  confirmed one gets its fixture pair in `common/src/test/scala/tools/measurefixture/FalsePositives.scala` (the shape,
-  `// must not count: <kind>`, and its twin, `// must count: <kind>`): `common/testOnly tools.MeasureFixturesSpec`
-  prints the effect sites to write to `test/resources/measure-fixtures/effect-sites.tsv`, then
-  `quality/testOnly quality.MeasureFixturesSpec` fails until the measure is fixed.
+  confirmed one gets its fixture pair in the library's own fixtures (the ratchets repository), then a tag and a sync here.
   `scripts/hotspots` ranks where to clean first (churn × complexity, change-coupled pairs): a report, not a layer.
   `scripts/js-quality-report` takes the same measures (and fan-out, cycles, distance) over the JS/TS, per area
   (`scripts/js-quality/areas.tsv`; `--root DIR --area NAME=PATH` for another checkout): a report, no baseline, no gate.

@@ -205,7 +205,7 @@ def report_lines(c: Check) -> Tuple[List[str], bool, bool]:
             c.repo.files.remove(c.tmp(name))
         # the effect sites from the class files first: the mixed rows join them with each method's complexity
         lines.append(f"effectSites {c.tmp('effects.tsv')} {c.tmp('construction.tsv')}")
-        lines.append(f"quality/runMain quality.QualityReport --root {c.repo.cwd} --rows {c.tmp('quality.rows')} "
+        lines.append(f"quality/runMain ratchets.quality.QualityReport --root {c.repo.cwd} --rows {c.tmp('quality.rows')} "
                      f"--effects {c.tmp('effects.tsv')} --construction {c.tmp('construction.tsv')}")
     return lines, coupling, quality
 
@@ -261,7 +261,7 @@ def quality_ratchet(c: Check) -> bool:
     """The quality ratchet, the data tables, the mixed exceptions and the Scala naming and design rules, every one run and said."""
     rows = c.tmp("quality.rows")
     has_rows = bool(c.repo.files.read_text_or(rows, ""))
-    return worst([0 if ratchet(c, "quality: quality/runMain quality.QualityReport", rows,
+    return worst([0 if ratchet(c, "quality: quality/runMain ratchets.quality.QualityReport", rows,
                                ["python3", "scripts/ci/quality_ratchet.py", "check", "--current", rows]) else 1,
                   *(c.run(["python3", f"scripts/design-rules/{table}", "check", "--current", rows, *c.range_args()],
                           out=STDERR) if has_rows else 0 for table in ("data_tables.py", "mixed_exceptions.py")),

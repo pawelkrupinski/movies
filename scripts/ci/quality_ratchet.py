@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Purpose: The code-quality ratchets (the pre-push sbt check's quality step)
 # THE CODE-QUALITY RATCHETS (the pre-push sbt check's quality step; CLAUDE.md, "Code quality ratchets"): the production
-# code's measures (`quality/runMain quality.QualityReport`, scripts/quality-report) may not grow past their checked-in
+# code's measures (`quality/runMain ratchets.quality.QualityReport`, scripts/quality-report) may not grow past their checked-in
 # baselines -- the coupling ratchet's model (scripts/ci/coupling_ratchet.py) over other measures. Each ratchet holds
 # some row kinds to its own baseline, under its own trailer:
 #
@@ -10,38 +10,38 @@
 #   duplication  copies of the clone groups over a set of files     test/resources/duplication-baseline.tsv  (none: only falls)
 #                (and clone-tokens, a limit only: the shortest clone counted)
 #   test-duplication  copies of the clone groups over a set of Scala TEST files  test/resources/test-duplication-baseline.tsv  Duplication:
-#                (`test-copies`, quality.TestClones: CLAUDE.md, "Extract repeated patterns at two uses"); only falls
+#                (`test-clone-lines`, ratchets.quality.TestClones: CLAUDE.md, "Extract repeated patterns at two uses"); only falls
 #   test-length  test-method-lines of a Scala TEST method past 50 lines  test/resources/test-length-baseline.tsv  (none: only falls)
-#                (quality.TestClones beside the clones; the owner, 2026-12-16)
+#                (ratchets.quality.TestClones beside the clones; the owner, 2026-12-16)
 #   mixed        a method performing an effect and deciding         test/resources/scala-mixed-baseline.tsv  (none: only falls)
-#                (its counted decisions; quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
+#                (its counted decisions; ratchets.quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
 #                and repeat-reads: a call chain fetching one source twice
 #   safety       swallowed-error / boolean-parameter / parameters of test/resources/scala-safety-baseline.tsv  (none: only falls)
-#                a method, partial-call a source (quality.Safety: CLAUDE.md, "Errors are seen, calls are total,
+#                a method, partial-call a source (ratchets.quality.Safety: CLAUDE.md, "Errors are seen, calls are total,
 #                signatures are small"); no trailer admits a rise -- a new instance is fixed, or kept as a dated
 #                exception row (scala-mixed-exceptions.tsv, `Design: <why>`)
-#                and list-empty / list-append of ANY Scala source (quality.ListIdioms: CLAUDE.md, "Lists: Nil, and
+#                and list-empty / list-append of ANY Scala source (ratchets.quality.ListIdioms: CLAUDE.md, "Lists: Nil, and
 #                prepend"), limit 0, which no exception row admits either
 #   typed-ids    string-id of a source: its ids declared a bare String / Int / Long  test/resources/scala-typed-ids-baseline.tsv  (none)
-#                (quality.TypedIds: CLAUDE.md, "Typed ids, not strings"); only falls, as safety
+#                (ratchets.quality.TypedIds: CLAUDE.md, "Typed ids, not strings"); only falls, as safety
 #   hand-json    hand-json of a source: its JSON read by hand  test/resources/scala-hand-json-baseline.tsv  (none)
-#                (quality.HandJson: CLAUDE.md, "JSON is decoded into classes"); only falls, and the two exceptions are the
+#                (ratchets.quality.HandJson: CLAUDE.md, "JSON is decoded into classes"); only falls, and the two exceptions are the
 #                JSON-LD flattening's and TmdbStore's rows of scala-mixed-exceptions.tsv (the owner, 2026-12-14; mixed_exceptions.py refuses
 #                a hand-json row for any other source)
-#   value-class  value-class-lambda of any Scala source (quality.ValueClassLambdas)  test/resources/scala-value-class-baseline.tsv  (none)
-#   point-markers  point-marker of a test source (quality.PointMarkers)  test/resources/scala-point-markers-baseline.tsv  (none)
+#   value-class  value-class-lambda of any Scala source (ratchets.quality.ValueClassLambdas)  test/resources/scala-value-class-baseline.tsv  (none)
+#   point-markers  point-marker of a test source (ratchets.quality.PointMarkers)  test/resources/scala-point-markers-baseline.tsv  (none)
 #   ports        port-bare-impl / private-transport / port-subclass-client of a source  test/resources/scala-ports-baseline.tsv  (none)
-#                (quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
+#                (ratchets.quality.PortDecorators over production, test, it, fixtures and the kits: CLAUDE.md, "A port's
 #                cross-cutting concerns are decorators"); only falls, as safety
 #   family       EVERY family of implementations  test/resources/scala-family-baseline.tsv  (none: only falls)
 #                (`family <root>` its score, `family-clones` / `-concepts` / `-bypass` / `-over-limit` / `-drift` its smells;
-#                quality.Families: CLAUDE.md, "A family of implementations is reviewed as one"); the owner, 2026-12-15: every
+#                ratchets.quality.Families: CLAUDE.md, "A family of implementations is reviewed as one"); the owner, 2026-12-15: every
 #                measured family is recorded, a rise or a new family past `family-score` refused whatever the trailer, a new
 #                family within it recorded components and all, a root git renamed carrying its rows (RootRenames); an exception
 #                row of scala-mixed-exceptions.tsv keyed `family <root>` takes every one of the family's kinds
 #   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  (none: only falls)
-#                (construction-io: its sites; quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
+#                (construction-io: its sites; ratchets.quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
 #                "No IO at construction")
 #
 # THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09): a `mixed` method, a
@@ -115,15 +115,15 @@ def owner(language: str) -> Callable[[str], bool]:
 
 
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
-LIST_KINDS = ("list-empty", "list-append")  # quality.ListIdioms, every Scala source: limit 0, no exception row admits one
+LIST_KINDS = ("list-empty", "list-append")  # ratchets.quality.ListIdioms, every Scala source: limit 0, no exception row admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
-POINT_KINDS = ("point-marker",)  # quality.PointMarkers, every test source: a misplaced marker (limit 0, never kept)
-VALUE_CLASS_KINDS = ("value-class-lambda",)  # quality.ValueClassLambdas, every Scala source: a lambda that crashes, per source
-PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # quality.PortDecorators, per source
+POINT_KINDS = ("point-marker",)  # ratchets.quality.PointMarkers, every test source: a misplaced marker (limit 0, never kept)
+VALUE_CLASS_KINDS = ("value-class-lambda",)  # ratchets.quality.ValueClassLambdas, every Scala source: a lambda that crashes, per source
+PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")  # ratchets.quality.PortDecorators, per source
 FAMILY_COMPONENTS = baseline_ratchet.FAMILY_COMPONENTS
-FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # quality.Families: a family's score, then its smell components
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS
+FAMILY_KINDS = baseline_ratchet.FAMILY_KINDS  # ratchets.quality.Families: a family's score, then its smell components
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines", "family") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + PORT_KINDS + VALUE_CLASS_KINDS
 
 
 def integer(text: str) -> float:
@@ -201,7 +201,7 @@ def landed_root(key: str, in_tree: List[str], landed: List[Optional[str]]) -> Op
 RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
     Ratchet("complexity", "test/resources/complexity-baseline.tsv", "Complexity", ("cognitive", "cyclomatic", "inner-defs"),
             """# THE COMPLEXITY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every production method (*/src/main of a deployed module, quality.MethodMeasures) past a limit, frozen at its value:
+# Every production method (*/src/main of a deployed module, ratchets.quality.MethodMeasures) past a limit, frozen at its value:
 #   limit       cognitive / cyclomatic / inner-defs: a method without a row stays at or below it
 #   cognitive   <path>:<Owner.method>, its cognitive complexity (SonarSource's, nesting increments included)
 #   cyclomatic  <path>:<Owner.method>, its cyclomatic complexity (McCabe)
@@ -226,19 +226,18 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " lines), or keep it as a dated, specific `copies` row of scala-mixed-exceptions.tsv (`Design: <why>`): no"
             " trailer admits a baseline row.",
             unadmitted=("copies", "clone-tokens")),
-    Ratchet("test-duplication", "test/resources/test-duplication-baseline.tsv", "Duplication", ("test-copies", "test-clone-tokens"),
+    Ratchet("test-duplication", "test/resources/test-duplication-baseline.tsv", "Duplication", ("test-clone-lines", "test-clone-tokens"),
             """# THE TEST DUPLICATION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every clone group in the Scala TEST code (`<module>/src/{test,it,page}/scala`, testkit, itkit; PMD CPD, `package`/`import` lines
-# blanked: quality.TestClones; the owner, 2026-12-09), frozen at its introduction to be fixed:
-#   limit       test-copies 0: a file set without a row holds no clone; test-clone-tokens: the shortest token run counted
-#   test-copies <path>|<path>..., the test files a clone group spans (sorted; one path: a group inside one file), and the copies
-#               of every group spanning exactly them: a new group adds a row, a group gaining a copy raises one
+# Every Scala TEST file with a clone (`<module>/src/{test,it,page}/scala`, testkit, itkit; PMD CPD, `package`/`import` lines
+# blanked: ratchets.quality.TestClones; the owner, 2026-12-09), frozen at its introduction to be fixed:
+#   limit            test-clone-lines 0: a file without a row holds no clone; test-clone-tokens: the shortest token run counted
+#   test-clone-lines <path>, the lines of that test file inside a clone copy: a new file adds a row, a file gaining clone lines raises one
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: extract the shared shape (a shared base,
-# a testkit helper, an existing fake) or keep the group as a dated, specific `test-copies` row of scala-mixed-exceptions.tsv.""",
+# a testkit helper, an existing fake) or keep the group as a dated, specific `test-clone-lines` row of scala-mixed-exceptions.tsv.""",
             "Extract the copied block where most callers already see it (a shared spec base, testkit, an existing fake or"
             " builder; CLAUDE.md, \"Extract repeated patterns at two uses\"), named for its concept, the inline copies deleted -- or keep it as a"
-            " dated, specific `test-copies` row of scala-mixed-exceptions.tsv (`Design: <why>`).",
-            unadmitted=("test-copies",)),
+            " dated, specific `test-clone-lines` row of scala-mixed-exceptions.tsv (`Design: <why>`).",
+            unadmitted=("test-clone-lines",)),
     Ratchet("mixed", "test/resources/scala-mixed-baseline.tsv", "Design", ("mixed", "clock-reads", "repeat-reads"),
             """# THE SCALA MIXED BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method (*/src/main of a deployed module) that performs an effect AND decides, frozen at its counted
@@ -247,7 +246,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   mixed  <path>:<Owner.method>, its counted decisions: it holds an effect site (`sbt effectSites`,
 #          project/MixedEffects.scala -- a call reaching IO outside an adapter or composition root) and reaches the limit
 #   limit  clock-reads 1: a method without a row reads the wall clock on one line at most (CLAUDE.md, "Read once")
-#   clock-reads  <path>:<Owner.method>, how many of its effect sites end in a wall-clock read (quality.MixedMethods)
+#   clock-reads  <path>:<Owner.method>, how many of its effect sites end in a wall-clock read (ratchets.quality.MixedMethods)
 #   limit  repeat-reads 1: a call chain reads one source (an adapter's read entry point) on one source line at most
 #   repeat-reads  <path>:<Owner.method>, the chain's root, and how many of its reads repeat one (`// reread: <why>` marks a deliberate one)
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one (the owner, 2026-12-16: new code meets
@@ -258,7 +257,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             unadmitted=("mixed", "clock-reads", "repeat-reads")),
     Ratchet("safety", "test/resources/scala-safety-baseline.tsv", "Design", SAFETY_KINDS + LIST_KINDS,
             """# THE SCALA SAFETY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# What the four safety rules found in the production Scala on 2026-12-09 (quality.Safety; CLAUDE.md, "Errors are seen,
+# What the four safety rules found in the production Scala on 2026-12-09 (ratchets.quality.Safety; CLAUDE.md, "Errors are seen,
 # calls are total, signatures are small"), frozen to be fixed:
 #   swallowed-error    <path>:<Owner.method>, the errors it swallows (a catch-all arm or recover that neither logs, counts,
 #                      rethrows nor carries the error; a `Try(...).toOption` / `.getOrElse`)
@@ -268,7 +267,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   parameters         <path>:<Owner.method|.this>, its explicit parameters past the limit 6
 #   list-empty         <path> of ANY Scala source (tests and project/ too), its `List.empty` / `List()` (write `Nil`)
 #   list-append        <path> of any Scala source, its appends to a certain List (`:+`, `:+=`, `++ List(...)`): prepend and
-#                      reverse, or grow a Vector (quality.ListIdioms; the owner, 2026-12-13: none, and no exception row)
+#                      reverse, or grow a Vector (ratchets.quality.ListIdioms; the owner, 2026-12-13: none, and no exception row)
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
 # dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.""",
             "Fix it: make the error seen (log it at its level, count it, or return an outcome carrying it), make the call"
@@ -278,7 +277,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             unadmitted=SAFETY_KINDS + LIST_KINDS),
     Ratchet("typed-ids", "test/resources/scala-typed-ids-baseline.tsv", "Design", ID_KINDS,
             """# THE SCALA TYPED-IDS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (quality.TypedIds; CLAUDE.md,
+# Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (ratchets.quality.TypedIds; CLAUDE.md,
 # "Typed ids, not strings"), frozen to be fixed:
 #   string-id  <path>, its parameters and fields named `...Id` / `...Ids` (or a city's or venue's slug) declared a bare
 #              String, Int or Long, or a collection of one
@@ -290,7 +289,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             unadmitted=ID_KINDS),
     Ratchet("hand-json", "test/resources/scala-hand-json-baseline.tsv", "Design", JSON_KINDS,
             """# THE SCALA HAND-JSON BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every production source reading JSON by hand on 2026-12-13 (quality.HandJson; CLAUDE.md, "JSON is decoded into classes";
+# Every production source reading JSON by hand on 2026-12-13 (ratchets.quality.HandJson; CLAUDE.md, "JSON is decoded into classes";
 # the owner: "I want all json to be mapped to classes and then used"), frozen to be converted:
 #   limit      hand-json 0: a source without a row reads no JSON by hand
 #   hand-json  <path>, its lookups on a value (`js \\ "x"`, `js \\\\ "x"`, `js \\ 0`), node matches (`case JsObject(...)`,
@@ -307,14 +306,14 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
     Ratchet("value-class", "test/resources/scala-value-class-baseline.tsv", "Design", VALUE_CLASS_KINDS,
             """# THE SCALA VALUE-CLASS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every Scala source holding a lambda `x => f(x.value)` over a value class, `f` a function value, which Scala 3.10.1 eta-reduces
-# into a ClassCastException (quality.ValueClassLambdas; the owner, 2026-12-17), frozen and only falling; no trailer admits a rise:
+# into a ClassCastException (ratchets.quality.ValueClassLambdas; the owner, 2026-12-17), frozen and only falling; no trailer admits a rise:
 #   limit value-class-lambda 0; value-class-lambda <path>, its crashing lambdas (a parameter typed opaque is none)""",
             "Make the value class an opaque type (models.FilmId's ONE FORM), or write the working shape at the site (a pattern,"
             " `xs.map(_.value).map(f)`, a parameter typed with its opaque type) -- or keep a dated scala-mixed-exceptions.tsv row.",
             unadmitted=VALUE_CLASS_KINDS),
     Ratchet("point-markers", "test/resources/scala-point-markers-baseline.tsv", "Design", POINT_KINDS,
             """# THE SCALA POINT-MARKERS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every Scala TEST source's test cases (quality.PointMarkers; the owner, 2026-12-17): `thePoint { }` (testkit's tools.ThePoint) wraps
+# Every Scala TEST source's test cases (ratchets.quality.PointMarkers; the owner, 2026-12-17): `thePoint { }` (testkit's tools.ThePoint) wraps
 # the assertions a test exists to make, once, as its last statement. `point-marker <path>`: misplaced markers, limit 0, never a row.
 # A marker is optional (the owner, 2026-12-17): a test without one has every assertion essential.""",
             "Wrap the assertion(s) the test exists to make in `thePoint { ... }` (`import tools.ThePoint.thePoint`) as its last"
@@ -323,7 +322,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
     Ratchet("ports", "test/resources/scala-ports-baseline.tsv", "Design", PORT_KINDS,
             """# THE SCALA PORTS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every Scala source -- production, test, it, fixtures and the kits -- holding a link of a registered port's chain that
-# bypasses its forwarding base, a transport built by hand, or a client subclassing the port on 2026-12-14 (quality.PortDecorators;
+# bypasses its forwarding base, a transport built by hand, or a client subclassing the port on 2026-12-14 (ratchets.quality.PortDecorators;
 # the ports are the `port` rows of test/resources/design-rules.tsv; CLAUDE.md, "A port's cross-cutting concerns are decorators";
 # the owner: "add a rule that would do the HttpFetch refactoring generically in the future"), frozen to be folded:
 #   limit                 each kind 0: a source without a row holds none
@@ -360,7 +359,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
     Ratchet("family", "test/resources/scala-family-baseline.tsv", "Design", FAMILY_KINDS,
             """# THE SCALA FAMILY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every family of implementations -- an open trait or abstract class and every class, object and anonymous instance reaching it,
-# production and test (quality.Families; CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14) --
+# production and test (ratchets.quality.Families; CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14) --
 # EVERY one, past the design rules' `family-score` or not (the owner, 2026-12-15), frozen with its smells:
 #   limit             family: a NEW family is recorded only at or below it (and its components with it); each component 0
 #   family            <root FQN>, its score: round(100 x smell / max(judged members, 10) + 20 x bypassing / wrapping members), smell =
@@ -383,7 +382,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             unadmitted=FAMILY_KINDS, whole=True),
     Ratchet("test-length", "test/resources/test-length-baseline.tsv", "Length", ("test-method-lines",),
             """# THE TEST LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every Scala TEST method (`<module>/src/{test,it,page}/scala`, testkit, itkit: quality.TestClones) past the production method
+# Every Scala TEST method (`<module>/src/{test,it,page}/scala`, testkit, itkit: ratchets.quality.TestClones) past the production method
 # limit, frozen at its length at its introduction (the owner, 2026-12-16: "make it a rule for new code (add ratchets where missing)"):
 #   limit              test-method-lines 50: a test method without a row stays at or below it
 #   test-method-lines  <path>:<Owner.method>, the lines from its `def` (or member `val`) to its body's end
@@ -427,41 +426,13 @@ def excepted(table_text: str) -> Set[Tuple[str, str]]:
     return held | {(kind, key) for (k, key) in held if k == "family" for kind in FAMILY_COMPONENTS}
 
 
-def _files(key: str) -> Set[str]:
-    return set(key.split("|"))
-
-
-def _ancestor(key: str, value: float, base: Dict[str, float], counted: Rows, kind: str) -> Optional[str]:
-    """The smallest baseline row whose file set holds `key`'s files and whose budget (its value less what already counts under
-    it) covers `value`; None when there is none."""
-    holders = sorted((a for a in base if _files(key) < _files(a)), key=lambda a: (len(_files(a)), a))
-    return next((a for a in holders if base[a] - counted.get((kind, a), 0.0) >= value), None)
-
-
-def folded_into_ancestors(measured: Rows, baseline: Optional[Rows], kind: str = "test-copies") -> Rows:
-    """THE SHRUNK GROUPS (the owner's test clone ratchet, 2026-12-09): a clone group keyed by its file set that LOSES a file (one
-    spec fixed, the others still copy) is measured under a smaller file set the baseline has no row for, which would read as a
-    new group. A measured `kind` row with no baseline row is counted under the smallest baseline row whose file set holds
-    its files, while that row's budget covers it: the fix lowers the old row, the update records the fall under the old key,
-    and a group with no such ancestor, or one past the budget, stays a new row, refused."""
-    if not baseline:
-        return measured
-    base = {key: value for (k, key), value in baseline.items() if k == kind}
-    folded = dict(measured)
-    for key in sorted((key for (k, key) in measured if k == kind and key not in base), key=lambda key: (-len(_files(key)), key)):
-        ancestor = _ancestor(key, folded[(kind, key)], base, folded, kind)
-        if ancestor is not None:
-            folded[(kind, ancestor)] = folded.get((kind, ancestor), 0.0) + folded.pop((kind, key))
-    return folded
-
-
 def chosen(names: List[str], measured: Rows, exceptions: Set[Tuple[str, str]]) -> List[Tuple[Ratchet, Rows]]:
     """Each chosen ratchet (every one when none is named) with the measured rows it holds, without the keys its exceptions
     table holds (the mixed ratchet's and the duplication one's), the test duplication's shrunk groups folded into their
     baseline ancestors."""
     held = [(r, {key: value for key, value in measured.items() if key not in exceptions})
             for r in (RATCHETS[name] for name in (names or sorted(RATCHETS)))]
-    return [(r, folded_into_ancestors(rows, baseline_ratchet.baseline_rows(r.spec)) if r.name == "test-duplication" else rows) for r, rows in held]
+    return held
 
 
 def _check_chosen(ratchets: List[Tuple[Ratchet, Rows]], ranges: List[str]) -> int:

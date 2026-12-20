@@ -112,13 +112,13 @@ def identity_change(paths: Iterable[str]) -> List[str]:
 
 MODULES = "(geodata|base|http|common|identity|scrapers|worker|web)"
 COUPLING = re.compile(
-    rf"^({MODULES}/src/main/.*\.(scala|java)|build\.sbt|coupling\.sbt|project/[^/]*\.scala|"
+    rf"^({MODULES}/src/main/.*\.(scala|java)|build\.sbt|coupling\.sbt|project/[^/]*\.(scala|sbt)|quality/baselines/(measure|effect)-rules\.tsv|vendor/ratchets/(jvm|sbt)/.*|"
     r"test/resources/coupling-(baseline|layers|exemptions|fanout-refs|collaborators)\.tsv|"
     r"scripts/ci/coupling_(ratchet|rows|violations|growth|exemption_table|exemption_history|reasons|renames|splits|"
     r"verdicts)\.py|scripts/design-rules/(coupling_exemptions|exemptions|table_cli)\.py)$")
 QUALITY = re.compile(
-    rf"^({MODULES}/src/main/.*\.scala|[^/]+/src/[^/]+/scala/.*\.scala|quality/src/main/.*|project/[^/]*\.scala|"
-    r"coupling\.sbt|test/resources/(complexity|length|duplication|test-duplication|test-length|scala-mixed|scala-safety|scala-typed-ids|scala-hand-json|scala-value-class|scala-point-markers|scala-ports|scala-family)-baseline\.tsv|test/resources/quality-data-tables\.tsv|"
+    rf"^({MODULES}/src/main/.*\.scala|[^/]+/src/[^/]+/scala/.*\.scala|quality/baselines/.*|project/[^/]*\.scala|"
+    r"coupling\.sbt|test/resources/(complexity|length|duplication|test-duplication|test-length|scala-mixed|scala-safety|scala-typed-ids|scala-hand-json|scala-value-class|scala-point-markers|scala-ports|scala-family)-baseline\.tsv|"
     r"test/resources/scala-mixed-exceptions\.tsv|"
     r"scripts/ci/quality_ratchet\.py|"
     r"scripts/design-rules/(naming_lint|design_check|js_modules|exemptions|data_tables|mixed_exceptions|table_cli)\.py|vendor/ratchets/.*|"

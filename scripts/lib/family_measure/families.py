@@ -1,6 +1,6 @@
 """A FAMILY OF IMPLEMENTATIONS, REVIEWED AS ONE, for Python and JS/TS (CLAUDE.md, "A family of implementations is reviewed as
 one"; the owner, 2026-12-15: "measure families in Python and TypeScript/JS too, with the same density score as Scala"). The
-rule core: ONE implementation of quality.Families' measure over the types an extractor reads (python_families.py from `ast`,
+rule core: ONE implementation of ratchets.quality.Families' measure over the types an extractor reads (python_families.py from `ast`,
 scripts/js-quality/family-facts.js from the parsers ESLint uses), so a Python Protocol and a TS interface are judged exactly as
 a Scala trait is.
 
@@ -32,7 +32,7 @@ from typing import Callable, Dict, FrozenSet, Iterable, List, Mapping, Optional,
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from code_tools import clone_groups  # noqa: E402
 
-CLONE_TOKENS = 30   # quality.Families.CloneTokens: lower than the global 50, a family's members being small and alike by design
+CLONE_TOKENS = 30   # ratchets.quality.Families.CloneTokens: lower than the global 50, a family's members being small and alike by design
 HELPER_TOKENS = 15  # a helper shorter than this is an accessor or a constant, no concept
 SIMILAR = 0.5       # two helper bodies are one concept at this token-bigram Jaccard
 REGISTRY_SHARE = 0.8

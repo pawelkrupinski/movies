@@ -338,7 +338,7 @@ object ClassReferences {
    *  an int (`#5`), `null` -- through a cast. Any other producer (a call's result, arithmetic, a `new`, a branch join) is `?`:
    *  not statically resolved. The text is the receiver (none for a static call) then the arguments, comma-joined, empty when
    *  every operand is `?`. Two reads of one source differ only where both operands are resolved and unequal
-   *  (quality.MixedMethods). */
+   *  (ratchets.quality.MixedMethods). */
   object Operands {
     /** A local's name as the source wrote it: the compiler's copies of one local (a lambda's captured `path$1`, `path$2`) are
      *  one local. */

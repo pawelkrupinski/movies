@@ -320,7 +320,7 @@ function globalCallsAtLoad(program, bindings) {
   return found;
 }
 
-// THE DISPATCH HEADS (CLAUDE.md, "Side effects live at the leaves", item 6; the Scala measure's quality.ThinDispatch, the
+// THE DISPATCH HEADS (CLAUDE.md, "Side effects live at the leaves", item 6; the Scala measure's ratchets.quality.ThinDispatch, the
 // owner's rule of 2026-12-04): the top-level `if` / `switch` statements of a named function that dispatch on a DECIDED value
 // -- a call over values that is no effect itself (its root a measured local module's binding, or a local name), a const
 // bound to one, a member of one, its negation -- with no `else if` and every arm STRAIGHT: values and calls over values, a

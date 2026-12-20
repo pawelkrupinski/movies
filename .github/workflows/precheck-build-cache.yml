@@ -73,10 +73,12 @@ jobs:
                       http/src/**
                       identity/src/**
                       itkit/src/**
-                      quality/src/**
+                      quality/**
                       repochecks/src/**
                       scrapers/src/**
                       testkit/src/**
+                      vendor/ratchets/jvm/**
+                      vendor/ratchets/sbt/**
                       web/src/**
                       worker/src/**
                       build.sbt

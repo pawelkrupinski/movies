@@ -6,7 +6,7 @@
 #   hotspots.py --files <files.tsv> [--since "90 days ago"] [--top 15] [--pairs 10] [--min-shared 5]
 #               [--max-commit-files 40]
 #
-# <files.tsv> is quality.QualityReport's `--files` output: `path<TAB>lines<TAB>cognitive` a production source.
+# <files.tsv> is ratchets.quality.QualityReport's `--files` output: `path<TAB>lines<TAB>cognitive` a production source.
 #
 #   HOTSPOTS  each production source still present, ranked by RELATIVE CHURN x COGNITIVE COMPLEXITY: its lines added and
 #             deleted since --since over its lines today (Nagappan & Ball's relative churn), times its methods' summed

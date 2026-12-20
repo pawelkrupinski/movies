@@ -123,7 +123,7 @@ object ReaderNames {
 
   /** BOOKKEEPING (2026-11-19): the ratchets' and the build's own tables -- the coupling and quality baselines
    *  (`scripts/coupling-report --update`, `scripts/quality-report --update`), the coupling layer and exemption tables
-   *  (the build's couplingReport, CouplingSpec), the identity boot-cost baseline (scripts/identity-boot-cost) -- and the
+   *  (the build's couplingReport), the identity boot-cost baseline (scripts/identity-boot-cost) -- and the
    *  worker's AOT class list (the image's class archive,
    *  AotClassListSpec). Read only by tools and specs outside what the selection is for, they seed nothing: a change to
    *  one moves no take, and is never a resource of unknown reader (46 of 100 common/ commits ran every identity spec
@@ -132,8 +132,8 @@ object ReaderNames {
     "test/resources/coupling-exemptions.tsv", "test/resources/coupling-layers.tsv", "test/resources/complexity-baseline.tsv",
     "test/resources/length-baseline.tsv", "test/resources/duplication-baseline.tsv", "worker/src/main/resources/aot-classes.txt",
     "test/resources/identity-boot-cost-baseline.tsv",
-    // tables the quality module reads (QualityReport, DataTables) and no spec names, whose names are not of a ratchet shape
-    "test/resources/coupling-collaborators.tsv", "test/resources/quality-data-tables.tsv")
+    // a table the quality module reads (QualityReport) and no spec names, whose name is not of a ratchet shape
+    "test/resources/coupling-collaborators.tsv")
 
   /** The what-if records the stamp carry's rows stand on (scripts/identity_stamp_carry.py's VERDICTS): read by that
    *  tool alone, never by a spec or the build. */

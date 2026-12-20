@@ -47,7 +47,7 @@ jobs:
               with:
                   target-cache: 'false'
             - name: Measure the production sources
-              run: sbt "quality/runMain quality.QualityReport --root $PWD --rows $RUNNER_TEMP/rows.tsv --files $RUNNER_TEMP/files.tsv --report $RUNNER_TEMP/quality.md"
+              run: sbt "quality/runMain ratchets.quality.QualityReport --root $PWD --rows $RUNNER_TEMP/rows.tsv --files $RUNNER_TEMP/files.tsv --report $RUNNER_TEMP/quality.md"
             - name: Rank the hotspots
               run: scripts/hotspots --files "$RUNNER_TEMP/files.tsv" > "$RUNNER_TEMP/hotspots.md"
             - name: Publish the report

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Purpose: The code-quality report (CLAUDE.md, "Code quality ratchets"): the production code's method complexity, length and duplication (pmd cpd)
 # THE CODE-QUALITY REPORT (CLAUDE.md, "Code quality ratchets"): the production code's method complexity, length and duplication (PMD CPD), measured from
-# its sources (`quality/runMain quality.QualityReport`, the `quality` module), and its MIXED methods -- an effect and a
+# its sources (`quality/runMain ratchets.quality.QualityReport`, the `quality` module), and its MIXED methods -- an effect and a
 # decision in one (CLAUDE.md, "Side effects live at the leaves": `sbt effectSites` reads the effect sites from the class
 # files, project/MixedEffects.scala) -- through this checkout's kept sbt server (scripts/sbt-warm).
 #
@@ -33,7 +33,7 @@ if [ -z "$out" ]; then out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT; fi
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 cd "$root"
-"$root/scripts/sbt-warm" "effectSites $out/effects.tsv $out/construction.tsv; quality/runMain quality.QualityReport --root $root --rows $out/rows.tsv --files $out/files.tsv --report $out/report.md --effects $out/effects.tsv --construction $out/construction.tsv --mixed $out/mixed-ranked.tsv --explain $out/explain.tsv" \
+"$root/scripts/sbt-warm" "effectSites $out/effects.tsv $out/construction.tsv; quality/runMain ratchets.quality.QualityReport --root $root --rows $out/rows.tsv --files $out/files.tsv --report $out/report.md --effects $out/effects.tsv --construction $out/construction.tsv --mixed $out/mixed-ranked.tsv --explain $out/explain.tsv" \
     > "$out/sbt.log" 2>&1 \
     || { tail -30 "$out/sbt.log" >&2; echo "quality-report: sbt quality/runMain failed (log: $out/sbt.log)" >&2; exit 2; }
 cat "$out/report.md"

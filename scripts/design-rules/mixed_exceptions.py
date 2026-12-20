@@ -3,20 +3,20 @@
 """THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09: no frozen `mixed` or
 `clock-reads` row -- each method or call chain is fixed or a reviewed exception; 2026-12-09, extended to `repeat-reads` and
 clone groups, and to the four safety kinds -- `swallowed-error`, `partial-call` (keyed by its source), `boolean-parameter`,
-`parameters`: "keep going until all is fixed or exempted"; and to `string-id`, keyed by its source, quality.TypedIds; and,
+`parameters`: "keep going until all is fixed or exempted"; and to `string-id`, keyed by its source, ratchets.quality.TypedIds; and,
 2026-12-14, to `hand-json` for the JSON-LD flattening and TmdbStore ALONE, HAND_JSON_SOURCES; and, 2026-12-14, to the ports' kinds,
-keyed by a source, quality.PortDecorators): a `mixed` method (CLAUDE.md, "Side effects live at the leaves"), a `clock-reads` or `repeat-reads` call chain
+keyed by a source, ratchets.quality.PortDecorators): a `mixed` method (CLAUDE.md, "Side effects live at the leaves"), a `clock-reads` or `repeat-reads` call chain
 (CLAUDE.md, "Read once") or a clone group (`copies`, CLAUDE.md, "Code quality ratchets") of the Scala measure kept on purpose:
 
   <mixed|clock-reads|repeat-reads><TAB><path>:<Owner.method><TAB><added YYYY-MM-DD><TAB><role>: <what it does, and why it stays><TAB><limit>
-  test-copies<TAB><path>[|<path>..]<TAB>...   the same, a Scala TEST clone group (quality.TestClones; one path: a group inside one file)
+  test-clone-lines<TAB><path><TAB>...   the same, a Scala TEST file with clone lines (ratchets.quality.TestClones)
   copies<TAB><path>|<path>..<TAB><added YYYY-MM-DD><TAB><role>: <why the clone stays><TAB><limit: the group's copies>
-  <swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method><TAB>...   (the safety kinds, quality.Safety)
+  <swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method><TAB>...   (the safety kinds, ratchets.quality.Safety)
   partial-call<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why the source keeps them><TAB><limit: its partial calls>
   string-id<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why its ids stay strings: a wire shape><TAB><limit: its string ids>
   construction-io<TAB><path>:<Type><TAB><added YYYY-MM-DD><TAB><role>: <why it builds its resource itself><TAB><limit: its sites>
   family<TAB><root FQN><TAB><added YYYY-MM-DD><TAB><role>: <why the family stays as it is><TAB><limit: its score>
-      (a family of implementations kept on purpose, quality.Families: CLAUDE.md, "A family of implementations is reviewed as one";
+      (a family of implementations kept on purpose, ratchets.quality.Families: CLAUDE.md, "A family of implementations is reviewed as one";
       the row keeps the family whole, its smell components too)
   hand-json<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why it walks JSON by hand><TAB><limit: its hand reads>
       (THE TWO HAND-JSON EXCEPTIONS, the owner, 2026-12-14: only a source of HAND_JSON_SOURCES, the JSON-LD flattening, which has
@@ -50,10 +50,10 @@ EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"  # as scripts/ci/qualit
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
-VALUE_CLASS_KINDS = ("value-class-lambda",)  # quality.ValueClassLambdas, keyed by a source
+VALUE_CLASS_KINDS = ("value-class-lambda",)  # ratchets.quality.ValueClassLambdas, keyed by a source
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")
-FAMILY_KINDS = ("family",)  # a family of implementations kept on purpose, keyed by its root's FQN (quality.Families)
-KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + VALUE_CLASS_KINDS + PORT_KINDS + FAMILY_KINDS  # its EXCEPTED_KINDS
+FAMILY_KINDS = ("family",)  # a family of implementations kept on purpose, keyed by its root's FQN (ratchets.quality.Families)
+KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + VALUE_CLASS_KINDS + PORT_KINDS + FAMILY_KINDS  # its EXCEPTED_KINDS
 PER_SOURCE = ("partial-call", "string-id", "hand-json") + VALUE_CLASS_KINDS + PORT_KINDS  # the kinds keyed by a source
 # The JSON-LD flattening (the owner, 2026-12-14). JsonText's `parsed` was named too "if it stays" for JSON-LD alone; it still
 # serves other decoders (callers to move to `JsonText.decoded`), so it stays a frozen baseline row instead.
@@ -63,7 +63,7 @@ TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KIND
                          standing="Mixed methods, read call chains and clone groups kept as exceptions")
 FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | <partial-call|string-id|hand-json|value-class-lambda|port-bare-impl|private-transport|port-subclass-client><TAB><path>"
         " | construction-io<TAB><path>:<Type> | family<TAB><root FQN>"
-        " | test-copies<TAB><path>[|<path>..]"
+        " | test-clone-lines<TAB><path>"
         " | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>")
 
 
@@ -73,9 +73,8 @@ def well_formed(cols: Sequence[str]) -> bool:
         return cols[1].endswith(".scala") and ":" not in cols[1]
     if cols[0] in FAMILY_KINDS:
         return all(part.isidentifier() for part in cols[1].split("."))
-    if cols[0] == "test-copies":
-        paths = cols[1].split("|")  # a group inside one test file has one path
-        return all(p.endswith(".scala") for p in paths) and paths == sorted(paths)
+    if cols[0] == "test-clone-lines":
+        return cols[1].endswith(".scala") and "|" not in cols[1]  # one test file's clone lines
     if cols[0] != "copies":
         return ":" in cols[1]
     paths = cols[1].split("|")

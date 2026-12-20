@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """scripts/coupling-report, black-box, from a scratch copy of its checkout whose scripts/sbt-warm and
-scripts/ci/coupling_ratchet.py are fakes (the real ones run `sbt couplingReport` and the ratchet; CouplingSimulationSpec,
-ExemptionSlackSpec and coupling_ratchet_test.py hold their numbers): the report is printed, then the ratchet's check
+scripts/ci/coupling_ratchet.py are fakes (the real ones run `sbt couplingReport` and the ratchet; the library's specs and coupling_ratchet_test.py hold their numbers): the report is printed, then the ratchet's check
 over the measured files decides the exit; --update records the rows and the reference sets and exits 0; --check-split
 hands its pieces to the ratchet's split-check alone; --simulate and --exemption-slack
 each run their own task and print its markdown, the moves file's path handed on absolute; a failed or silent task, a
@@ -93,12 +92,12 @@ class CouplingReportTest(cli_harness.ToolCase):
         done = self.report("--out", out, RATCHET_EXIT="1")
         self.assertEqual(1, done.code, done.output)
         self.assertEqual("# couplingReport report.md\n\nratchet check\n", done.stdout)
-        files = [f"{out}/{name}" for name in ("rows.tsv", "report.md", "edges.tsv", "fanouts.tsv", "collaborators.tsv", "logic.tsv", "datauses.tsv")]
+        files = [f"{out}/{name}" for name in ("rows.tsv", "report.md", "edges.tsv", "fanouts.tsv", "collaborators.tsv", "shapes.tsv")]
         self.assertEqual([["couplingReport " + " ".join(files)]], self.sbt_called())
         self.assertEqual([["check", "--current", f"{out}/rows.tsv", "--edges", f"{out}/edges.tsv",
                            "--fanouts", f"{out}/fanouts.tsv", "--collaborators", f"{out}/collaborators.tsv"]],
                          self.ratchet_called())
-        self.assertEqual(["collaborators.tsv", "datauses.tsv", "edges.tsv", "fanouts.tsv", "logic.tsv", "report.md", "rows.tsv", "sbt.log"],
+        self.assertEqual(["collaborators.tsv", "edges.tsv", "fanouts.tsv", "report.md", "rows.tsv", "sbt.log", "shapes.tsv"],
                          sorted(os.listdir(out)), "--out keeps every file")
 
     def test_a_relative_out_is_under_the_checkout(self) -> None:

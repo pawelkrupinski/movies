@@ -86,7 +86,7 @@ BY_PATTERN = (
              "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-safety-baseline.tsv", "test/resources/scala-typed-ids-baseline.tsv", "test/resources/scala-hand-json-baseline.tsv", "test/resources/scala-value-class-baseline.tsv", "test/resources/scala-point-markers-baseline.tsv", "test/resources/scala-ports-baseline.tsv",
              "test/resources/scala-family-baseline.tsv", "test/resources/scala-mixed-exceptions.tsv",
              "scripts/design-rules/mixed_exceptions.py",
-             "test/resources/quality-data-tables.tsv", "scripts/ci/quality_ratchet.py", "scripts/design-rules/data_tables.py",
+             "quality/baselines/*", "scripts/ci/quality_ratchet.py", "scripts/design-rules/data_tables.py",
              "scripts/design-rules/naming_lint.py", "vendor/ratchets/*",
              "scripts/design-rules/design_check.py",
              "scripts/design-rules/exemptions.py", "scripts/design-rules/coupling_exemptions.py", "scripts/design-rules/table_cli.py", "scripts/ratchets_lib/design_rules.py", "test/resources/design-rules.tsv",

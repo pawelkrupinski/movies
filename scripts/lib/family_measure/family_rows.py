@@ -1,4 +1,4 @@
-"""THE WORDS AND ROWS BEHIND A PYTHON OR JS/TS FAMILY'S SCORE (families.py; quality.FamilyReport's twin, so the three languages
+"""THE WORDS AND ROWS BEHIND A PYTHON OR JS/TS FAMILY'S SCORE (families.py; ratchets.quality.FamilyReport's twin, so the three languages
 read alike): the ratchet's rows, the ranked report `scripts/family-report --language py|js` prints, the `family` lines
 `scripts/ratchet-explain family <root>` reads, the line a refused push prints per family past the limit, and the families KEPT ON
 PURPOSE -- dated rows of test/resources/family-exceptions.tsv (`family<TAB><root id><TAB><added><TAB><role>: <why><TAB><limit:
@@ -136,7 +136,7 @@ def kind_of(t: TypeDef) -> str:
 
 def explained(healths: Sequence[Health], limits: Limits) -> List[str]:
     """One `family<TAB><root><TAB><what><TAB><where><TAB><detail>` line for each finding behind a measured family (the lines
-    scripts/ratchet-explain family <root> reads, as quality.FamilyReport writes them)."""
+    scripts/ratchet-explain family <root> reads, as ratchets.quality.FamilyReport writes them)."""
     out: List[str] = []
     for h in families.ranked(healths, limits):
         key = h.family.root.id

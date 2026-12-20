@@ -161,9 +161,7 @@ object NoRealDependenciesInUnitSpecsSpec {
       "worker/src/test/scala/tools/RetriedRequestLoggingSpec.scala" ->
         "asserts what RealHttpFetch logs under the retry layer, against a server the spec starts in-process on a free port",
       "scrapers/src/fixtures/scala/clients/tools/RecordMissingFetch.scala" -> ToolOnly,
-      "worker/src/test/scala/scripts/CaptureReplay.scala" -> CaptureReplayLive,
-      "common/src/test/scala/tools/measurefixture/FalsePositives.scala" ->
-        "the measures' negative fixture: names the JDK client's constructor for quality.PortDecorators to count; never called"),
+      "worker/src/test/scala/scripts/CaptureReplay.scala" -> CaptureReplayLive),
     "Hand the code a testkit HttpFetch fake (FakeHttpFetch, FailingHttpFetch, ScriptedByUrlHttpFetch) fed recorded " +
       "responses, or serve it in-process (tools.AnsweringHttpServer) -- or move the spec to an it tree:")
 

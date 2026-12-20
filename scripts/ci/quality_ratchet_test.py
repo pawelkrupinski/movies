@@ -76,11 +76,10 @@ private-transport\ta/src/main/scala/A.scala\t1
 limit\tport-subclass-client\t0
 limit\tconstruction-io\t0
 construction-io\ta/src/main/scala/A.scala:A$\t2
-limit\ttest-copies\t0
+limit\ttest-clone-lines\t0
 limit\ttest-clone-tokens\t50
-test-copies\ta/src/test/scala/ASpec.scala|a/src/test/scala/BSpec.scala\t2
-test-copies\ta/src/test/scala/ASpec.scala\t2
-test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala|a/src/test/scala/ZSpec.scala\t3
+test-clone-lines\ta/src/test/scala/ASpec.scala\t2
+test-clone-lines\ta/src/test/scala/BSpec.scala\t3
 limit\ttest-method-lines\t50
 test-method-lines\ta/src/test/scala/ASpec.scala:ASpec.long\t80
 limit\tfamily\t10
@@ -315,26 +314,26 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_fails(twice, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
 
     def test_a_new_test_clone_group_fails_and_no_trailer_admits_it(self):
-        """The owner, 2026-12-09, "add ratchets and start fixing the code": the Scala TEST code's clone groups (quality.TestClones)
-        are frozen, a group inside one file or spanning two included. A new group, or a group gaining a copy, is refused, a fall
-        must be recorded, and no trailer admits a rise: a group kept on purpose is a `test-copies` row of the exceptions table."""
+        """The owner, 2026-12-09, "add ratchets and start fixing the code": the Scala TEST files' clone lines (ratchets.quality.TestClones)
+        are frozen per file. A new file with clones, or a file gaining clone lines, is refused, a fall must be recorded, and no
+        trailer admits a rise: a file kept on purpose is a `test-clone-lines` row of the exceptions table."""
         spec = "a/src/test/scala/ASpec.scala"
-        grown = rows("test-copies\ta/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala\t2")
-        self.assert_fails(grown, "TEST-DUPLICATION GREW", "test-copies a/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala: 2, past the limit 0")
-        risen = rows(f"test-copies\t{spec}\t3", drop=(f"test-copies\t{spec}\t",))
-        self.assert_fails(risen, f"test-copies {spec}: 3, past its baseline 2")
-        fell = rows(drop=(f"test-copies\t{spec}\t",))
-        self.assert_only_unrecorded(fell, f"test-copies {spec} 2 -> within the limit")
+        grown = rows("test-clone-lines\ta/src/test/scala/CSpec.scala\t2")
+        self.assert_fails(grown, "TEST-DUPLICATION GREW", "test-clone-lines a/src/test/scala/CSpec.scala: 2, past the limit 0")
+        risen = rows(f"test-clone-lines\t{spec}\t3", drop=(f"test-clone-lines\t{spec}\t",))
+        self.assert_fails(risen, f"test-clone-lines {spec}: 3, past its baseline 2")
+        fell = rows(drop=(f"test-clone-lines\t{spec}\t",))
+        self.assert_only_unrecorded(fell, f"test-clone-lines {spec} 2 -> within the limit")
         trailed = self.commit({TEST_DUPLICATION: grown}, "a copied fixture\n\nDuplication: nobody may admit this\n")
         self.assert_fails(grown, "THE TEST-DUPLICATION BASELINE GREW", rng=f"{self.base}..{trailed}")
         self.commit({TEST_DUPLICATION: ROWS}, "back")
         self.commit({"test/resources/scala-mixed-exceptions.tsv":
-                     "test-copies\ta/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala\t2026-12-09\twhy\t2\n"}, "keep one")
+                     "test-clone-lines\ta/src/test/scala/CSpec.scala\t2026-12-09\twhy\t2\n"}, "keep one")
         self.assert_passes(grown)
 
     def test_a_new_long_test_method_fails_and_no_trailer_admits_it_an_exception_row_does(self):
         """The owner, 2026-12-16, "make it a rule for new code": a Scala TEST method past the production 50-line limit is frozen
-        (quality.TestClones). A new one, or a frozen one growing, is refused, a fall must be recorded, no trailer admits a
+        (ratchets.quality.TestClones). A new one, or a frozen one growing, is refused, a fall must be recorded, no trailer admits a
         rise, and a dated `test-method-lines` row of quality-exceptions.tsv holds a kept one to its limit."""
         frozen, new = "a/src/test/scala/ASpec.scala:ASpec.long", "a/src/test/scala/BSpec.scala:BSpec.setUp"
         grown = rows(f"test-method-lines\t{new}\t51")
@@ -350,18 +349,6 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.commit({QUALITY_EXCEPTIONS: f"test-method-lines\t{new}\t2026-12-16\tscenario table: the whole matrix of cities"
                                          " and days the spec walks, read top to bottom\t51\n"}, "keep one")
         self.assert_passes(grown)
-
-    def test_a_test_clone_group_that_loses_a_file_is_a_fall_of_its_old_row_not_a_new_group(self):
-        """Fixing one spec of a three-file clone group leaves a two-file group no baseline row names: it counts under the old row
-        while that row's budget covers it (a fall, recorded under the old key), and a new group past the budget or with no
-        such ancestor is refused."""
-        old = "a/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala|a/src/test/scala/ZSpec.scala"
-        shrunk = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala\t2", drop=(f"test-copies\t{old}",))
-        self.assert_only_unrecorded(shrunk, f"test-copies {old} 3 -> 2")
-        past = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala\t4", drop=(f"test-copies\t{old}",))
-        self.assert_fails(past, "TEST-DUPLICATION GREW")
-        unrelated = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/QSpec.scala\t2", drop=(f"test-copies\t{old}",))
-        self.assert_fails(unrelated, "TEST-DUPLICATION GREW")
 
     def test_a_new_construction_io_fails_no_trailer_admits_it_an_exception_row_does(self):
         """CLAUDE.md, "No IO at construction" (2026-12-09): a type newly reaching IO while built is refused, a frozen one may

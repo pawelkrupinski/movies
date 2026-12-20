@@ -3,7 +3,7 @@
 # THE STUB sbt FOR THE TOUCHED-CODE TOOLS' SPECS (scripts/mutation_check_test.py, scripts/coverage_touched_test.py):
 # KINOWO_TOUCHED_SBT points at it. Each call is logged to $STUB_CALLS as `<cwd>|<command>|<command>...`, and each command
 # answers as the real one would, from the fixtures the spec names:
-#   quality/runMain quality.MethodSpans ... --out <f> ...   $STUB_SPANS copied to <f>
+#   quality/runMain ratchets.quality.MethodSpans ... --out <f> ...   $STUB_SPANS copied to <f>
 #   touchedSpecs <touched> <out>                            $STUB_SPECS copied to <out>
 #   <module>/stryker                                        a Stryker report of $STUB_MUTANTS (`line status mutator
 #                                                           replacement` rows) for $STUB_SOURCE, under target/
@@ -19,7 +19,7 @@ rc=0
 for a in "$@"; do
   case "$a" in *"${STUB_FAIL_ON:-<none>}"*) echo "[error] $a failed"; exit 1 ;; esac
   case "$a" in
-    "quality/runMain quality.MethodSpans "*)
+    "quality/runMain ratchets.quality.MethodSpans "*)
       out=$(echo "$a" | sed -E 's/.*--out ([^ ]+).*/\1/'); cp "$STUB_SPANS" "$out" ;;
     "touchedSpecs "*)
       set -- $a; cp "$STUB_SPECS" "$3" ;;

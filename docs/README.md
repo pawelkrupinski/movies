@@ -39,7 +39,7 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
   read model as a settle would.
 - [design/compute-then-commit.md](design/compute-then-commit.md) — the rule that effects live only in adapters and
   business logic is pure (read, decide, write), with three worked examples (a refresher, a batch plan, a claim) and
-  how the `mixed` rows are measured in every language (Scala: `sbt effectSites` + `quality.MixedMethods`).
+  how the `mixed` rows are measured in every language (Scala: `sbt effectSites` + `ratchets.quality.MixedMethods`).
 - [design/ratchet-unification.md](design/ratchet-unification.md) — every ratchet and exception table inventoried, the
   duplication between them, ONE ratchet core and ONE exception model (`exemptions.Table`), and the staged migration
   (2026-12-02; stage 1 landed: design exemptions, sleep rule, shell keeps).

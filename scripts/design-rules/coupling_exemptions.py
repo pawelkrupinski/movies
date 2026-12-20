@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Purpose: The coupling exemptions' check (coupling-exemptions.tsv): each row's date, specific why and kind, a row added or loosened under Coupling:
-"""THE COUPLING EXEMPTIONS (test/resources/coupling-exemptions.tsv; project/Coupling.scala `Exemptions`): the classes and
+"""THE COUPLING EXEMPTIONS (test/resources/coupling-exemptions.tsv; the library's bytecode/Coupling.scala `Exemptions`): the classes and
 packages the fan-out and distance limits do not hold, in the one exception model's columns (exemptions.Table,
 docs/design/ratchet-unification.md):
 

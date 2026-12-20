@@ -3,7 +3,7 @@
 scripts/coverage-touched).
 
 A change's production lines (every `.scala` under a deployed module's `src/main`, `git diff -U0 <base> <head>`, new
-side) are met with the head's method spans (`quality.MethodSpans`: the outermost `def`s, keyed `<path>:<Owner.method>`
+side) are met with the head's method spans (`ratchets.quality.MethodSpans`: the outermost `def`s, keyed `<path>:<Owner.method>`
 as the quality ratchets key them). A method is TOUCHED when a hunk adds or changes a line in it, or deletes lines next
 to one of its lines; a touched line in no method (a class body, an import) belongs to no method and is said apart.
 

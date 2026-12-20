@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: The class cycles of one package (CLAUDE.md, Design rules; project/ClassCycles.scala, `sbt couplingClassCycles`) (a name for class_cycles.py)
+# Purpose: The class cycles of one package (CLAUDE.md, Design rules; the library's ClassCyclesReport, `sbt couplingClassCycles`) (a name for class_cycles.py)
 # THE CLASS CYCLES OF ONE PACKAGE -- the name its callers run (CLAUDE.md, the identity-investigation skill):
 # scripts/class_cycles.py is the tool, its header (`--help`) says what it does, and how.
 exec python3 -B "$(dirname "$0")/class_cycles.py" "$@"

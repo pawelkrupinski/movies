@@ -7,7 +7,7 @@ have to pin.
   scripts/coverage-touched <base>..<head> [--below <percent>] [--out DIR]
 
 Over a throwaway worktree at <head> (scripts/lib/code_tools/touched_tree.py; the caller's checkout and its build are never
-touched): the touched methods (a hunk's line inside a `def`: scripts/touched_methods.py over quality.MethodSpans), the
+touched): the touched methods (a hunk's line inside a `def`: scripts/touched_methods.py over ratchets.quality.MethodSpans), the
 specs that reach them (`touchedSpecs`: a spec of the method's source, or of a production caller using its name), then
 ONLY the touched methods' modules compiled with coverage on (`set <module>/coverageEnabled := true`: the Scala 3
 compiler's own instrumentation, sbt-scoverage reading it), only those specs run (`<module>/testOnly`, in whichever

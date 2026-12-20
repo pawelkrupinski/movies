@@ -3,7 +3,7 @@
 
 THE RATCHET EXPLAINER (CLAUDE.md, "Code quality ratchets"): WHY a Scala ratchet row counts, read from what the measure
 itself wrote -- never a second reading of the code. A suspected false positive is checked here first; a confirmed one is
-fixed by adding its pair to the measures' negative fixtures (common/src/test/scala/tools/measurefixture/FalsePositives.scala).
+fixed by adding its pair to the measures' negative fixtures (the shared ratchets library's fixtures).
 
   scripts/ratchet-explain <kind> <key> [--from DIR]
 
@@ -11,20 +11,20 @@ fixed by adding its pair to the measures' negative fixtures (common/src/test/sca
                                      task), its decisions (path:line, what) and the dispatch left out of its count
   clock-reads | repeat-reads <key>   the chain's reads: where, the frame (method) making each, its entry and path to IO
   swallowed-error | boolean-parameter | parameters <path>:<Owner.method>, partial-call <path>
-                                     each instance counted: where, and what it is (quality.Safety)
-  list-empty | list-append <path>    each `List.empty` / append to a List: where, and what it is (quality.ListIdioms)
-  string-id <path>                   each id declared a bare String / Int / Long: where, its name and type (quality.TypedIds)
-  hand-json <path>                   each JSON read by hand: where, and how (quality.HandJson)
-  value-class-lambda <path>          each lambda over a value class that crashes once eta-reduced (quality.ValueClassLambdas)
-  point-marker <path>  each misplaced `thePoint { }` (quality.PointMarkers)
+                                     each instance counted: where, and what it is (ratchets.quality.Safety)
+  list-empty | list-append <path>    each `List.empty` / append to a List: where, and what it is (ratchets.quality.ListIdioms)
+  string-id <path>                   each id declared a bare String / Int / Long: where, its name and type (ratchets.quality.TypedIds)
+  hand-json <path>                   each JSON read by hand: where, and how (ratchets.quality.HandJson)
+  value-class-lambda <path>          each lambda over a value class that crashes once eta-reduced (ratchets.quality.ValueClassLambdas)
+  point-marker <path>  each misplaced `thePoint { }` (ratchets.quality.PointMarkers)
   port-bare-impl | private-transport | port-subclass-client <path>
                                      each link of a port's chain off its forwarding base, transport built by hand or client
-                                     subclassing the port: where, and what (quality.PortDecorators)
+                                     subclassing the port: where, and what (ratchets.quality.PortDecorators)
   construction-io <path>:<Type>      the sites its body reaches IO from while it is built: where, the body's method, the path to IO
   family <root FQN>                  a family of implementations: its score and components, its dominant component and why,
                                      its top contributing members, then its bases, members, the clones between members,
                                      repeated concepts, bypassing members, methods over a limit and drifting fakes
-                                     (quality.Families, quality.FamilyReport)
+                                     (ratchets.quality.Families, ratchets.quality.FamilyReport)
   family <path>:<Root>               the same for a Python Protocol / ABC or a JS/TS interface (keyed by its source; the
                                      measure scripts/family-report --language py|js, the language read from the path, its
                                      rows py-quality-baseline.tsv / js-quality-baseline.tsv, kept ones family-exceptions.tsv)
@@ -37,7 +37,7 @@ then the frozen baseline row and any exception-table row covering the key (scala
 coupling-exemptions.tsv). A key may be given by its unique ending (`Owner.method`, a class's simple name).
 
 The measure runs in this checkout's kept sbt server: `scripts/quality-report --out` (explain.tsv, effects.tsv) for the
-first four kinds, `scripts/coupling-report --out` (fanouts.tsv, datauses.tsv, edges.tsv, collaborators.tsv) for the
+first four kinds, `scripts/coupling-report --out` (fanouts.tsv, shapes.tsv, edges.tsv, collaborators.tsv) for the
 rest. `--from DIR` reads an earlier `--out DIR` instead, in a second. Exit 0 explained, 1 the key is no row of that
 kind (the candidates said), 2 a usage error or a failed measure."""
 from __future__ import annotations
@@ -235,15 +235,25 @@ def _referenced(key: str, files: Dict[str, str]) -> List[str]:
     return sorted({r[1].partition("->")[2] for r in rows(files["edges.tsv"]) if len(r) >= 2 and r[1].partition("->")[0] == key})
 
 
+def _datafanout_rows(files: Dict[str, str]) -> List[List[str]]:
+    """shapes.tsv's `datafanout <class> <count> <data types>` lines as the `<class> <count> <types>` rows fanouts.tsv has."""
+    return [r[1:] for r in rows(files["shapes.tsv"]) if r and r[0] == "datafanout"]
+
+
+def _datafanout_targets(key: str, files: Dict[str, str]) -> List[str]:
+    row = next(r for r in _datafanout_rows(files) if r[0] == key)
+    return [t for t in (row[2] if len(row) > 2 else "").split(",") if t]
+
+
 COUPLING = {"fanout": ("fanouts.tsv", "collaborators counted", _targets_of("fanouts.tsv")),
-            "datafanout": ("datauses.tsv", "data types counted", _targets_of("datauses.tsv")),
+            "datafanout": ("shapes.tsv", "data types counted", _datafanout_targets),
             "databag": ("collaborators.tsv", "types referenced", _referenced)}
 
 
 def coupling_keys(kind: str, files: Dict[str, str]) -> List[str]:
     if kind == "ce":
         return sorted({r[0].partition("->")[0] for r in rows(files["edges.tsv"]) if r})
-    keyed = [r[0] for r in rows(files[COUPLING[kind][0]])]
+    keyed = [r[0] for r in (_datafanout_rows(files) if kind == "datafanout" else rows(files[COUPLING[kind][0]]))]
     return [k for k in keyed if kind != "databag" or verdicts(files["collaborators.tsv"]).get(k, ("",))[0] == "data"]
 
 
@@ -310,7 +320,7 @@ def explain(r: Request, files: Dict[str, str], baseline: str, exceptions: str) -
 
 # ── the edges: the measure run, its files read ──
 
-FILES = {"quality": ("explain.tsv",), "coupling": ("fanouts.tsv", "datauses.tsv", "edges.tsv", "collaborators.tsv")}
+FILES = {"quality": ("explain.tsv",), "coupling": ("fanouts.tsv", "shapes.tsv", "edges.tsv", "collaborators.tsv")}
 
 
 MISSING = "\0missing"  # what a measure's file not there reads as

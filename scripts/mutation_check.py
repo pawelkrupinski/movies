@@ -8,7 +8,7 @@ rewrite, BEFORE the refactor: every surviving mutant is a behaviour the pinning 
   scripts/mutation-check <base>..<head> [--out DIR] [--max-specs N] [--concurrency N]
 
 Over a throwaway worktree at <head> (scripts/lib/code_tools/touched_tree.py; the caller's checkout and its build are never
-touched): the touched methods (a hunk's line inside a `def`: scripts/touched_methods.py over quality.MethodSpans) and
+touched): the touched methods (a hunk's line inside a `def`: scripts/touched_methods.py over ratchets.quality.MethodSpans) and
 the specs that reach them (`touchedSpecs`: a spec of the method's source, or of a production caller using its name);
 then, a module at a time, Stryker4s mutates ONLY the sources holding a touched method (`strykerMutate`) and runs ONLY
 that module's reaching specs (`strykerTestFilter`; Stryker's own coverage pass then runs, per mutant, only the specs

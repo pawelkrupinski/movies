@@ -2,7 +2,7 @@
 # Purpose: The coupling ratchet (the pre-push sbt check's coupling step)
 # THE COUPLING RATCHET (the pre-push sbt check's coupling step; CLAUDE.md, Design rules): the production code's coupling,
 # measured from Zinc's class-dependency record and one source file's class files (`sbt couplingReport`,
-# project/Coupling.scala), has NO package cycle --
+# the library's bytecode/Coupling.scala), has NO package cycle --
 # any `cycle-edge` row fails, measured or recorded in the baseline, and no `Coupling:` trailer excuses one -- and may
 # not grow past the checked-in baseline (test/resources/coupling-baseline.tsv): no new cross-module edge kind, no
 # package's Ce (the outside packages its classes use) past its row (or past the new-package limit), no class's fan-out
@@ -109,7 +109,7 @@
 # `--update` records it in the same push (no trailer) -- so an update writes only the rows its own change moved. The
 # baseline's `module-edge` rows hold their pair alone, at 1 (`update` writes no weight: the count is the report's).
 #
-# A row is `kind<TAB>key<TAB>value`; `#` lines are comments (project/Coupling.scala's BaselineHeader has the kinds).from __future__ import annotations
+# A row is `kind<TAB>key<TAB>value`; `#` lines are comments (the library's bytecode/Coupling.scala's BaselineHeader has the kinds).from __future__ import annotations
 
 import argparse
 import os

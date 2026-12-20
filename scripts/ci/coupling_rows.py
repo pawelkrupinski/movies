@@ -31,7 +31,7 @@ FROZEN = (("fanout", "class", "fan-out"), ("distance", "package", "distance D (h
 CLASS_KINDS = ("fanout", "datafanout", "databag")  # the frozen kinds named by a class (the others by a package)
 DEFAULT_LIMITS = {"fanout": 9, "fanout-measure": 1, "new-package-ce": 8, "distance": 20, "distance-min-types": 8,
                   "distance-measure": 1, "datafanout": 15, "databag": 9}
-# How a frozen kind is measured (project/Coupling.scala's FanOutMeasure, PackageMeasure): a baseline without the row is
+# How a frozen kind is measured (the library's bytecode/Coupling.scala's FanOutMeasure, PackageMeasure): a baseline without the row is
 # measure 1. A measurement fix raises it, re-taking the kind's rows at their true values under its `Coupling:` trailer;
 # a distance re-measure keeps every ceiling (THE CEILING): it re-takes the rows, never the owner's caps.
 MEASURES = ("fanout-measure", "distance-measure")
@@ -82,7 +82,7 @@ def moved(key: str, value: int, old: Dict[str, int], new: Dict[str, int]) -> boo
 
 def parse_layers(text: str) -> Layers:
     """The layer table's `layer` rows (prefix -> layer), `allow` edges and `rank` rows (package -> rank)
-    (project/Coupling.scala's Layers.parse is the one that judges the table's shape; this reads only what loosening
+    (the library's bytecode/Coupling.scala's Layers.parse is the one that judges the table's shape; this reads only what loosening
     compares and the violations cite)."""
     rows: Dict[str, int] = {}
     allowed: Set[str] = set()

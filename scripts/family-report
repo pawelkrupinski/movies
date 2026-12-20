@@ -7,7 +7,7 @@ findings. It is the work list: a review lane takes the top family, as was done f
   scripts/family-report [--language scala|py|js] [--top N] [--out DIR]
 
   scala (the default)  an open trait or abstract class and every class, object and anonymous instance reaching it, production
-                       and test, measured by quality.Families through this checkout's kept sbt server (scripts/sbt-warm)
+                       and test, measured by ratchets.quality.Families through this checkout's kept sbt server (scripts/sbt-warm)
   py                   a Protocol or ABC and every class reaching it (named, or implementing a Protocol its source sees), the
                        Python tools and their self-tests (scripts/py-quality-report --families), in seconds
   js                   an interface or abstract class and every class or interface-typed object literal reaching it, the
@@ -52,8 +52,8 @@ def options(argv: Sequence[str]) -> Optional[Tuple[str, int, str]]:
 
 
 def scala_measure(out: str, top: int) -> tool_process.Command:
-    """quality.Families through the kept sbt server, into `out`."""
-    runner = (f"quality/runMain quality.Families --root {ROOT} --rows {out}/rows.tsv --report {out}/report.md"
+    """ratchets.quality.Families through the kept sbt server, into `out`."""
+    runner = (f"quality/runMain ratchets.quality.Families --root {ROOT} --rows {out}/rows.tsv --report {out}/report.md"
               f" --explain {out}/explain.tsv --top {top}")
     return tool_process.Command([os.path.join(HERE, "sbt-warm"), runner], dict(machine.environment()), cwd=ROOT)
 
@@ -73,7 +73,7 @@ def said(code: int, report: str, log: str, measure: str) -> Said:
 def scala(directory: str, top: int, files: Files, runner: tool_process.Runner) -> Said:
     captured = runner.capture(scala_measure(directory, top))
     return said(captured.code, files.read_text_or(os.path.join(directory, "report.md"), ""), captured.stdout + captured.stderr,
-                "quality.Families")
+                "ratchets.quality.Families")
 
 
 def by_report(tool: str) -> Callable[[str, int, Files, tool_process.Runner], Said]:

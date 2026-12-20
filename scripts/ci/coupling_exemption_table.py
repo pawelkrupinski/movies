@@ -1,11 +1,11 @@
 """The coupling exemption table as the weekly list reads it (the one exception model's columns, `kind pattern added why
 limit`: scripts/design-rules/coupling_exemptions.py lints every row and holds each loosening to its trailer;
-project/Coupling.scala's Exemptions.parse judges the shape): the rows an agent added."""
+the library's bytecode/Coupling.scala's Exemptions.parse judges the shape): the rows an agent added."""
 from __future__ import annotations
 
 from typing import Dict, List, Tuple
 
-FAN_OUT_KINDS = ("root", "registry", "config", "class")  # project/Coupling.scala's Exemptions.FanOutKinds
+FAN_OUT_KINDS = ("root", "registry", "config", "class")  # the library's bytecode/Coupling.scala's Exemptions.FanOutKinds
 # The rows held to AN AGENT'S ROW ADDED: every fan-out kind, and `package` (one package's distance, by its role).
 ADMITTED_KINDS = FAN_OUT_KINDS + ("package",)
 ALL_KINDS = FAN_OUT_KINDS + ("foundation", "package")  # every kind the table may hold (Coupling.Exemptions.DistanceKinds too)
