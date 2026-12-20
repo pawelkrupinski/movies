@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from typing import Any, Dict, List
 
 ROOT = os.getcwd()
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
@@ -17,14 +18,15 @@ JS_ROOTS = ("web/src/main/assets/js", "infra/version-dashboard/src", "web/src/ma
 SELF_TESTS = (".test.js", ".test.ts", ".spec.ts")
 
 
-def measured(root: str) -> list:
+def measured(root: str) -> List[Dict[str, Any]]:
     with tempfile.TemporaryDirectory(prefix="design-js-") as out:
         done = subprocess.run([os.path.join(ROOT, "scripts", "js-quality-report"), "--root", root, "--areas", AREAS, "--out", out],
                               capture_output=True, text=True)
         if done.returncode != 0:
             sys.exit(f"scripts/js-quality-report exited {done.returncode}: {done.stderr.strip()[-400:]}")
         with open(os.path.join(out, "modules.json"), encoding="utf-8") as handle:
-            return json.load(handle)
+            rows: List[Dict[str, Any]] = json.load(handle)
+            return rows
 
 
 def main() -> int:

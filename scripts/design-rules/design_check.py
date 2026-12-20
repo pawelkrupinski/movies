@@ -10,22 +10,16 @@ test/resources/design-exemptions.tsv, the introductions test/resources/design-in
   design_check.py update [--root DIR]                                     the baseline rewritten from the measure
 
 The blocking permutation rule and the action-name warning are naming_lint.py's, over the same modules."""
-from __future__ import annotations
-
 import os
 import sys
 from typing import List
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "scripts", "ratchets_lib"))
-import ratchets_path  # noqa: E402
-ratchets_path.enable()  # the shared library (vendor/ratchets)
-from ratchets import design_check  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the entry beside it, under `python3 -I` too
+import design_entry  # noqa: E402
 
 
 def main(argv: List[str]) -> int:
-    """The library's gate, with this repository as the default `--root` (the library's default is the working directory)."""
-    return design_check.main(argv if "--root" in argv else [*argv, "--root", ROOT])
+    return design_entry.main("design_check", argv)
 
 
 if __name__ == "__main__":

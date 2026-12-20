@@ -15,6 +15,7 @@ from typing import Dict, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the tools beside it, under `python3 -I` too
 import coupling_exemptions  # noqa: E402
 import data_tables  # noqa: E402
+import design_entry  # noqa: E402
 import exemptions  # noqa: E402
 import fanout_lint  # noqa: E402
 import family_exceptions  # noqa: E402
@@ -22,14 +23,8 @@ import mixed_exceptions  # noqa: E402
 import shell_gate  # noqa: E402
 import sleep_rule  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "scripts", "ratchets_lib"))
-import ratchets_path  # noqa: E402
-ratchets_path.enable()  # the shared library (vendor/ratchets)
-from ratchets import design_check as library_design  # noqa: E402
-
 BASELINE = "test/resources/design-baseline.tsv"  # the registry's design-baseline
-DESIGN_EXEMPTIONS = exemptions.Table(exemptions.TABLE, trailers=library_design.TRAILERS)  # the library gate's kinds and trailers
+DESIGN_EXEMPTIONS = exemptions.Table(exemptions.TABLE, trailers=design_entry.library("design_check").TRAILERS)  # the library gate's kinds and trailers
 DESIGN_INTRODUCTIONS = exemptions.Table("test/resources/design-introductions.tsv", trailers={"Design": ("scope",)})
 TABLES: Tuple[exemptions.Table, ...] = (
     coupling_exemptions.TABLE, DESIGN_EXEMPTIONS, DESIGN_INTRODUCTIONS, sleep_rule.EXCEPTIONS, sleep_rule.CONCURRENCY, shell_gate.KEEPS_TABLE, data_tables.TABLE,

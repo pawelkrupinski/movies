@@ -8,21 +8,16 @@ quality, pyquality and jsquality checks.
 The frozen naming rows -- a forbidden suffix (Impl, Manager, ...), an abbreviation -- are design_check.py's.
 
   naming_lint.py check [--root DIR] [--range A..B ...] [--languages scala,py,js]"""
-from __future__ import annotations
-
 import os
 import sys
 from typing import List
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, os.path.join(ROOT, "scripts", "ratchets_lib"))
-import ratchets_path  # noqa: E402
-ratchets_path.enable()  # the shared library (vendor/ratchets)
-from ratchets import naming_lint  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the entry beside it, under `python3 -I` too
+import design_entry  # noqa: E402
 
 
 def main(argv: List[str]) -> int:
-    return naming_lint.main(argv)
+    return design_entry.main("naming_lint", argv)
 
 
 if __name__ == "__main__":
