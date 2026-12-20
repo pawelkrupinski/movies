@@ -190,6 +190,9 @@ class CollaboratorTest(unittest.TestCase):
 
     def test_a_reference_alone_is_no_effect_but_an_environment_read_is(self) -> None:
         self.assertEqual({}, py("a.py", "import subprocess\ntry:\n    pass\nexcept subprocess.CalledProcessError:\n    pass\n").effects)
+        raised = "import subprocess\ndef fail(argv):\n    raise subprocess.CalledProcessError(124, argv, '', 'timed out')\n"
+        self.assertEqual({}, py("a.py", raised).effects)  # an exception built and raised runs no process
+        self.assertEqual({"process": 1}, py("a.py", "import subprocess\ndef run(argv):\n    return subprocess.run(argv)\n").effects)
         self.assertEqual({"env": 1}, py("a.py", "import os\nHOME = os.environ\n").effects)
         self.assertEqual({"clock": 1}, py("a.py", "from datetime import datetime\ndef now():\n    return datetime.now()\n").effects)
 
