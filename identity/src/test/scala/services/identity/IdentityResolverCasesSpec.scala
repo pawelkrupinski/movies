@@ -2964,7 +2964,8 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     val films   = Seq(F(1321666, "Lalka", 2026, "Maciej Kawalski", 162))
     val plain   = listing(Helios, "Lalka", Some(2026), Some("Maciej Kawalski"))
     val premier = listing(Multikino, "Oficjalna premiera: Lalka")
-    val anatomy = FamilyAnatomy.largest(Seq(plain, premier), new FilmTable(films, normalizer), normalizer, weights)(1).head
+    val stages  = ResolveStages.over(Seq(plain, premier), new FilmTable(films, normalizer), normalizer, weights, PinConstraints.None, TitleDecorations.resolver)
+    val anatomy = LargestFamilies.largest(stages)(1).head
     anatomy.listings shouldBe 2
     anatomy.nodes shouldBe 2
     val glue = "t:" + normalizer.sanitize("Lalka")

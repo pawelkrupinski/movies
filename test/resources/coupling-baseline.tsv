@@ -158,7 +158,6 @@ logic-fanout	services.identity.ConstraintEdges	15
 logic-fanout	services.identity.CorpusContext	10
 logic-fanout	services.identity.Deciding	12
 logic-fanout	services.identity.Families	12
-logic-fanout	services.identity.FamilyAnatomy	10
 logic-fanout	services.identity.FamilyIndex	14
 logic-fanout	services.identity.FamilyScope	13
 logic-fanout	services.identity.FeedLinkOverrule	13

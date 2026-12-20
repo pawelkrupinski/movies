@@ -56,7 +56,7 @@ import services.titles.TitleForms
  *  - DECIDING ([[Deciding]]): each final cluster's decision, its bills, pieces and uncorroborated members apart.
  * [[ResolverRun]] sequences them per family (clustering, voting, clustering, deciding) and builds the [[Resolution]];
  * this object runs stage A then the run ([[resolve]], [[resolveRegion]] for the incremental model). The reports read the
- * stages through their own types' companions ([[ListingExplanation.of]], [[FamilyAnatomy.largest]], [[NodeCandidates.of]]).
+ * stages through their own types' companions ([[ListingExplanation.of]], [[LargestFamilies.largest]], [[NodeCandidates.of]]).
  *
  * `Mutation` is for the teeth tests only: each variant breaks exactly one of the properties the
  * specs prove, and the specs must catch it.

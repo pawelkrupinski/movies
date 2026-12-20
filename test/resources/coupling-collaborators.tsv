@@ -1839,6 +1839,7 @@ services.identity.IncrementalResolver	collaborator
 services.identity.InterceptedLookups	collaborator
 services.identity.KeyedFilmIdCounterStore	collaborator
 services.identity.KeyedPinStore	collaborator
+services.identity.LargestFamilies	data
 services.identity.LeanStageWorks	data
 services.identity.LeanVenueSlots	collaborator
 services.identity.LearnedCannotLinks	data
