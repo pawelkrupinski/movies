@@ -60,10 +60,10 @@ jobs:
                   vendor/ratchets/bin/parity rows --before "$RUNNER_TEMP/rows-before" --after "$RUNNER_TEMP/rows-after" \
                     --expected parity/expected-diff.tsv
             # Every call measures the whole tree with four gates (~29 s a call on the laptop, 2026-12-20): ~410 calls one at a time
-            # ran past the 120-minute timeout (run 50659837557), so 8 run at once (`--jobs`, library v0.11.3).
+            # ran past the 120-minute timeout (run 50659837557), so 16 run at once (`--jobs`, library v0.11.3; 8 took 76.5 min at 65% CPU on the 32-core movies-measure runner, run 50675916356).
             - name: Verdicts
               run: |
-                  vendor/ratchets/bin/parity verdicts --jobs 8 --branch origin/main --count 200 --fixtures parity/fixtures.tsv \
+                  vendor/ratchets/bin/parity verdicts --jobs 16 --branch origin/main --count 200 --fixtures parity/fixtures.tsv \
                     --before "scripts/library-parity verdict before {range}" --after "scripts/library-parity verdict after {range}"
             - name: Baselines
               run: |
