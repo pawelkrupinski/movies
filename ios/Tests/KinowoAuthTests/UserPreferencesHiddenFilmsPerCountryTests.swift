@@ -87,6 +87,21 @@ final class UserPreferencesHiddenFilmsPerCountryTests: XCTestCase {
         XCTAssertEqual(UserPreferences(store: defaults).hiddenFilms(country: "uk"), ["Legacy"])
     }
 
+    /// What the upgrade writes and forgets is decided apart from the store: the legacy set becomes the country's own only
+    /// where it has none, and nothing at all happens without a legacy set.
+    func testTheLegacySettlementFoldsOnlyIntoACountryWithNoSetOfItsOwn() {
+        let forgotten = ["hiddenFilms", "etags"]
+        let folded = UserPreferences.legacySettlement(legacy: ["A"], ownKey: "hiddenFilms_pl", hasOwn: false, forgotten: forgotten)
+        XCTAssertEqual(folded.writes, ["hiddenFilms_pl": ["A"]])
+        XCTAssertEqual(folded.removals, forgotten)
+        let kept = UserPreferences.legacySettlement(legacy: ["A"], ownKey: "hiddenFilms_pl", hasOwn: true, forgotten: forgotten)
+        XCTAssertTrue(kept.writes.isEmpty)
+        XCTAssertEqual(kept.removals, forgotten)
+        let none = UserPreferences.legacySettlement(legacy: nil, ownKey: "hiddenFilms_pl", hasOwn: false, forgotten: forgotten)
+        XCTAssertTrue(none.writes.isEmpty)
+        XCTAssertTrue(none.removals.isEmpty)
+    }
+
     /// The device-wide set was reconciled against whichever country was
     /// selected, so the per-country validators an older build stored describe
     /// server sets this device never kept apart: replaying them would draw a

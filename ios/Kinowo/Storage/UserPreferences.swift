@@ -113,14 +113,14 @@ final class UserPreferences {
 
     init(store: UserDefaults = .standard, launch: LaunchEnvironment = .empty) {
         self.store = store
-        disabledCinemas     = Set(store.stringArray(forKey: kDisabled)      ?? [])
+        disabledCinemas     = Self.stringSet(store, kDisabled)
         hasSwipedScreens    = store.bool(forKey: kSwiped)
-        swipeHintShownDate  = store.string(forKey: kHintDate)              ?? ""
+        swipeHintShownDate  = Self.text(store, kHintDate)
         selectedCity        = store.string(forKey: kCity)
         citySwitchPromptKey = store.string(forKey: kSwitchPrompt)
-        hiddenFilmsMigratedCountries = Set(store.stringArray(forKey: kHiddenFilmsMigrated) ?? [])
+        hiddenFilmsMigratedCountries = Self.stringSet(store, kHiddenFilmsMigrated)
         awaitingExplicitCityPick = store.bool(forKey: kExplicitPick)
-        areaPickerSeenCities = Set(store.stringArray(forKey: kAreaSeen) ?? [])
+        areaPickerSeenCities = Self.stringSet(store, kAreaSeen)
         selectedCountry     = CountrySelection.current(store)
         selectedLanguage    = LanguageSelection.resolve(storefrontCountry: nil, defaults: store)
         settleLegacyHiddenFilms()
@@ -181,7 +181,7 @@ final class UserPreferences {
     /// `country`'s hidden titles (server code space — `pl`, `uk`, …),
     /// whether or not it is the country being browsed.
     func hiddenFilms(country: String) -> Set<String> {
-        Set(store.stringArray(forKey: kHiddenPrefix + country) ?? [])
+        Self.stringSet(store, kHiddenPrefix + country)
     }
 
     /// Replace `country`'s whole hidden-films set — used by `StateSyncService`
@@ -205,12 +205,20 @@ final class UserPreferences {
     /// country's next reconcile takes a fresh 200 and REPLACES its bucket.
     private func settleLegacyHiddenFilms() {
         store.removeObject(forKey: kHiddenFilmsMirroredLegacy)
-        guard let legacy = store.stringArray(forKey: kHiddenLegacy) else { return }
         let key = kHiddenPrefix + selectedCountry.code
-        if store.object(forKey: key) == nil { store.set(legacy, forKey: key) }
-        store.removeObject(forKey: kHiddenLegacy)
-        store.removeObject(forKey: kHiddenFilmsETags)
-        store.removeObject(forKey: kHiddenFilmsLastModified)
+        let settlement = Self.legacySettlement(legacy: store.stringArray(forKey: kHiddenLegacy), ownKey: key,
+                                               hasOwn: store.object(forKey: key) != nil,
+                                               forgotten: [kHiddenLegacy, kHiddenFilmsETags, kHiddenFilmsLastModified])
+        settlement.writes.forEach { store.set($0.value, forKey: $0.key) }
+        settlement.removals.forEach(store.removeObject(forKey:))
+    }
+
+    /// What folding the device-wide `legacy` set (nil: none stored) into `ownKey` writes and what it forgets: the legacy
+    /// set becomes the country's own unless the country already has one (`hasOwn`); nothing at all without a legacy set.
+    static func legacySettlement(legacy: [String]?, ownKey: String, hasOwn: Bool,
+                                 forgotten: [String]) -> (writes: [String: [String]], removals: [String]) {
+        guard let legacy else { return ([:], []) }
+        return (hasOwn ? [:] : [ownKey: legacy], forgotten)
     }
 
     /// Whether `country` has completed its one-time local→server hiddenFilms
@@ -258,7 +266,7 @@ final class UserPreferences {
     /// Forget `country`'s validators, so its next fetch is unconditional.
     func clearHiddenFilmsValidators(country: String) {
         for key in [kHiddenFilmsETags, kHiddenFilmsLastModified] {
-            var values = store.dictionary(forKey: key) as? [String: String] ?? [:]
+            var values = Self.stringMap(store, key)
             values[country] = nil
             store.set(values, forKey: key)
         }
@@ -269,20 +277,32 @@ final class UserPreferences {
     /// synced that country. Fed back as `If-None-Match`/`If-Modified-Since`
     /// on the next conditional fetch.
     func hiddenFilmsValidators(country: String) -> (etag: String?, lastModified: String?) {
-        let etags         = store.dictionary(forKey: kHiddenFilmsETags)        as? [String: String] ?? [:]
-        let lastModifieds = store.dictionary(forKey: kHiddenFilmsLastModified) as? [String: String] ?? [:]
-        return (etags[country], lastModifieds[country])
+        (Self.stringMap(store, kHiddenFilmsETags)[country], Self.stringMap(store, kHiddenFilmsLastModified)[country])
     }
 
     /// Store the validators a fetch or write just returned for `country`, so
     /// the NEXT fetch can take the conditional-GET fast path.
     func setHiddenFilmsValidators(country: String, etag: String, lastModified: String) {
-        var etags = store.dictionary(forKey: kHiddenFilmsETags) as? [String: String] ?? [:]
-        etags[country] = etag
-        store.set(etags, forKey: kHiddenFilmsETags)
-        var lastModifieds = store.dictionary(forKey: kHiddenFilmsLastModified) as? [String: String] ?? [:]
-        lastModifieds[country] = lastModified
-        store.set(lastModifieds, forKey: kHiddenFilmsLastModified)
+        for (key, value) in [(kHiddenFilmsETags, etag), (kHiddenFilmsLastModified, lastModified)] {
+            var values = Self.stringMap(store, key)
+            values[country] = value
+            store.set(values, forKey: key)
+        }
+    }
+
+    /// The strings stored under `key` as a set — empty when none are.
+    private static func stringSet(_ store: UserDefaults, _ key: String) -> Set<String> {
+        Set(store.stringArray(forKey: key) ?? [])
+    }
+
+    /// The string stored under `key` — empty when none is.
+    private static func text(_ store: UserDefaults, _ key: String) -> String {
+        store.string(forKey: key) ?? ""
+    }
+
+    /// The string-to-string dictionary stored under `key` — empty when none is.
+    private static func stringMap(_ store: UserDefaults, _ key: String) -> [String: String] {
+        store.dictionary(forKey: key) as? [String: String] ?? [:]
     }
 
     func markSwiped() {
