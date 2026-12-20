@@ -263,7 +263,7 @@ def family_limit(baseline: str) -> int:
 
 
 def family_lines(baseline: str, top: int = FAMILY_TOP) -> List[str]:
-    """The `top` families of the frozen baseline past its score limit (ratchets.quality.Families' rows), worst score first, each with its
+    """The `top` families of the frozen baseline past its score limit (quality.Families' rows), worst score first, each with its
     smell components. Every family is frozen (the owner, 2026-12-15); only those past `family-score` are review lanes."""
     values, limit = family_values(baseline), family_limit(baseline)
     scored = sorted(((int(v), key) for (kind, key), v in values.items() if kind == "family" and int(v) > limit),
