@@ -14,16 +14,17 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import Callable, List
+from typing import List
 
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name) for name in ("lib", "ratchets_lib")]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # ratchet_report_cli beside it
 import ratchets_path  # noqa: E402
 from code_tools import quality_report  # noqa: E402
 import ratchet_report_cli  # noqa: E402
+from seams import tool_files  # noqa: E402
 
 ratchets_path.enable()
-from ratchets import baseline_ratchet, file_quality, gate_run, quality_languages, rules_table, tool_git  # noqa: E402
+from ratchets import file_quality, gate_run, quality_languages, rules_table, tool_git  # noqa: E402
 from ratchets.checkout import Checkout  # noqa: E402
 
 
@@ -35,18 +36,14 @@ def parse(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def write_over_limit(git: tool_git.Git, checkout: Checkout, args: argparse.Namespace, languages: str) -> int:
-    """Each selected language's limits and held rows past them, as `scripts/ratchet-diff --measure` reads them."""
+def write_over_limit(git: tool_git.Git, checkout: Checkout, files: tool_files.Files, out: str, languages: str) -> int:
+    """Each selected language's limits and held rows past them, as `scripts/ratchet-diff --measure` reads them (`files` writes them)."""
     pinned = checkout.registry.setting("lizard-version")
     rules = rules_table.load(checkout.files, checkout.registry.setting("design-rules"))
     for row in file_quality.selected(checkout.registry, languages):
-        sources = file_quality.sources_of(git, checkout, row)
-        rows = file_quality.MEASURES[row.name](row, sources, lambda: file_quality.installed_lizard(pinned))
-        spec = file_quality.spec_for(checkout.registry, row)
-        current = ratchet_report_cli.over_limit(rows, quality_languages.limits_of(rules.limit, row.name))
-        checkout.files.write_text(os.path.join(args.out, f"{row.name}-over-limit.tsv"), "".join(
-            f"{kind}\t{key}\t{baseline_ratchet.show(value)}\n" for (kind, key), value in sorted(current.items())
-            if kind == "limit" or baseline_ratchet.gated(spec, key)))
+        rows = file_quality.MEASURES[row.name](row, file_quality.sources_of(git, checkout, row), lambda: file_quality.installed_lizard(pinned))
+        ratchet_report_cli.write_over_limit(files, out, row.name, file_quality.spec_for(checkout.registry, row),
+                                            ratchet_report_cli.over_limit(rows, quality_languages.limits_of(rules.limit, row.name)))
     return 0
 
 
@@ -58,9 +55,8 @@ def main(argv: List[str]) -> int:
     if not args.out:
         print("file-quality-report: --check, --update or --out DIR", file=sys.stderr)
         return 2
-    os.makedirs(args.out, exist_ok=True)
-    action: Callable[[tool_git.Git, Checkout, argparse.Namespace], int] = lambda git, checkout, a: write_over_limit(git, checkout, a, languages)
-    return gate_run.run_in("file quality", argparse.Namespace(root=".", out=args.out), action)
+    files = tool_files.Files.here()  # the composition root: where the rows are written
+    return gate_run.run_in("file quality", argparse.Namespace(root="."), lambda git, checkout, _: write_over_limit(git, checkout, files, args.out, languages))
 
 
 if __name__ == "__main__":
