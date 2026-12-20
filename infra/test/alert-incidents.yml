@@ -1227,10 +1227,11 @@ incidents:
       Hyde + Live Score" at Storyhouse Chester (48747, Agreed) and "Reel Rock 20" at Falmouth and Tyneside (1806478,
       Poster), with Kinema in the Woods' "Virginia Woolf" the other way round; 6 rows on 12-16, 8 on 12-17 with "An Eye
       for an Eye" at two venues (Poster). IdentityIncrementalDrift reads the last check for 26 h, so it fires from night to
-      night. A live-state bug, open: it still fired at the 12-17 20:00Z snapshot's end, this end; set it to the fix.
-    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T03:27Z..20:00Z (Alert backtest #110)
+      night. A live-state bug, open: the same rows are in every check to 12-20 (12-18 00:27Z, 02:36Z, 12-19 00:40Z, 02:30Z,
+      12-20 00:30Z), so it still fired at the 12-19 20:00Z snapshot's end, this end; set it to the fix.
+    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T03:27Z..20:00Z (Alert backtest #110); live-drift-uk.tsv of runs 50192432406 (12-18 00:27Z, 9 rows), 50210761318 (12-18 02:36Z), 50419733564 (12-19 00:40Z) and 50432065466 (12-19 02:30Z), the same rows beside the Snowman ones; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T20:11Z..12-19T20:00Z (Alert backtest #122)
     start: 2026-12-15T20:00:00Z
-    end: 2026-12-17T20:00:00Z
+    end: 2026-12-19T20:00:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
 
@@ -1241,10 +1242,11 @@ incidents:
       the scrape read off their own place page, the national feed being re-read, and the take fell with it. The commit
       recording this reads no running time there (647a00d9fe, deployed in 1c02c58802 at 12-17 ~16:00Z). The same losing and regaining
       is pl's IdentityTakeOscillating of 12-17 03:05Z..10:00Z, and 22 of the 23 pl rows of the 12-17 live drift checks are
-      the same film: that drift alert held to the 12-17 20:00Z snapshot's end, no recording made after the deploy yet.
-    source: identity_history kind:take tmdb 1707785 lost / gained 12-15T20:57Z / 21:57Z (build 36d7a2f10c), 12-16T23:57Z / 12-17T00:57Z (597fa0cfc9), 12-17T06:57Z / 07:57Z (d31d41b78a), and kind:listing of Teatr Elektryczny and Koneckie Centrum Kultury at the same seconds, runtime absent -> 180 / 170 -> absent (pl prod mirror); live-drift-pl.tsv of run 49967736086; ALERTS{alertname="IdentityFilmListingsLost",country="pl"} 12-15T21:14Z..21:58Z (Alert backtest #105); ALERTS{alertname="IdentityTakeOscillating",country="pl"} 12-17T03:05Z..10:00Z, ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-17T01:25Z..20:00Z, live-drift-pl.tsv of runs 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z) (Alert backtest #110)
+      the same film: that drift alert held until the first check of a recording made after the deploy, 12-18 00:27Z, which
+      found no Rieu row (1 pl row, Kino Echo's "Jumanji"), and it ended at 00:50Z.
+    source: identity_history kind:take tmdb 1707785 lost / gained 12-15T20:57Z / 21:57Z (build 36d7a2f10c), 12-16T23:57Z / 12-17T00:57Z (597fa0cfc9), 12-17T06:57Z / 07:57Z (d31d41b78a), and kind:listing of Teatr Elektryczny and Koneckie Centrum Kultury at the same seconds, runtime absent -> 180 / 170 -> absent (pl prod mirror); live-drift-pl.tsv of run 49967736086; ALERTS{alertname="IdentityFilmListingsLost",country="pl"} 12-15T21:14Z..21:58Z (Alert backtest #105); ALERTS{alertname="IdentityTakeOscillating",country="pl"} 12-17T03:05Z..10:00Z, ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-17T01:25Z..20:00Z, live-drift-pl.tsv of runs 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z) (Alert backtest #110); live-drift-pl.tsv of run 50192432406 (12-18 00:27Z, 1 row, no Rieu); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-17T20:11Z..12-18T00:50Z (Alert backtest #122)
     start: 2026-12-15T20:57:00Z
-    end: 2026-12-17T20:00:00Z
+    end: 2026-12-18T00:50:00Z
     grace: 10m
     expect_firing: [IdentityFilmListingsLost, IdentityTakeOscillating, IdentityIncrementalDrift]
 
@@ -1323,3 +1325,49 @@ incidents:
     end: 2026-12-17T13:00:00Z
     grace: 10m
     expect_firing: [IdentityAgreementAllocationRegression]
+
+  - id: identity-uk-snowman-double-bill-vetoed-2026-12-19
+    description: >-
+      From 12-19 00:40Z the uk live drift checks find 96 listings of "The Snowman & The Snowman and the
+      Snowdog" (The Light's houses, Odeon's "THE SNOWMAN(TM) & ...", Hyde Park Picture House) that prod takes as tmdb 185025
+      while a whole resolve vetoes the double bill to none. A live-state divergence, open at the 12-19 20:00Z snapshot's
+      end (the 12-20 00:30Z check still has the 96), this end; set it to the fix.
+    source: live-drift-uk.tsv of Identity live drift runs 50419733564 (12-19 00:40Z, 111 rows, 96 lost tmdb:185025 Vetoed), 50432065466 (12-19 02:30Z, the same) and 50559620838 (12-20 00:30Z, 107 rows, the same 96); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} to 12-19T20:00Z (Alert backtest #122)
+    start: 2026-12-19T00:40:00Z
+    end: 2026-12-19T20:00:00Z
+    grace: 10m
+    expect_firing: [IdentityIncrementalDrift]
+
+  - id: identity-uk-billy-bragg-lost-2026-12-18
+    description: >-
+      uk "Billy Bragg: Which Side Are You On? Plus Live Interview & Performance" (tmdb 1832544) left its 12 listings at The
+      Light's houses at once at 12-18 06:26Z, pooled to no film (BelowThreshold) on an answer and a scrape; none regained by
+      12-19. Not judged; kinowo_identity_film_net_lost named it for its six hours.
+    source: identity_history kind:take tmdb_before 1832544, 12 lost at 12-18T06:26:01Z, build d5fbcbaf42, decided_by pooled:no-film, trigger answer+scrape (uk prod mirror); scripts/identity-slice uk --key 'The Light Addlestone|Billy Bragg  Which Side ...' (the title cut at its colon) --ref d5fbcbaf42; ALERTS{alertname="IdentityFilmListingsLost",country="uk"} 12-18T06:45Z..12:30Z (Alert backtest #122)
+    start: 2026-12-18T06:26:00Z
+    end: 2026-12-18T12:30:00Z
+    grace: 10m
+    expect_firing: [IdentityFilmListingsLost]
+
+  - id: identity-de-mitmachkino-and-grosse-wurf-lost-2026-12-18
+    description: >-
+      Two de films lost their listings on 12-18 (build ee0efdbc47): "Disney Channel Mitmachkino 2027" (tmdb 1394041), vetoed off
+      a listing at a time from 11:16Z (13 by 18:02Z, veto:denied) while venues.current filled two other venues' to it, and "Der
+      große Wurf" (tmdb 1846455), 57 listings at once at 20:48Z, pooled to no film on an answer. Not judged.
+    source: identity_history kind:take tmdb_before 1394041 lost 12-18T11:16Z..18:02Z (veto:denied, 13), tmdb_after 1394041 gained 17:07Z (fill:venues.current, 2); tmdb_before 1846455, 57 lost at 12-18T20:48:37Z (pooled:no-film, trigger answer) (de prod mirror); scripts/identity-slice de --key 'Apollo Kino Center|Der große Wurf' --ref ee0efdbc47; ALERTS{alertname="IdentityFilmListingsLost",country="de"} 1394041 12-18T17:01Z..17:10Z, 1846455 12-18T21:06Z..12-19T02:50Z (Alert backtest #122)
+    start: 2026-12-18T11:16:00Z
+    end: 2026-12-19T02:50:00Z
+    grace: 10m
+    expect_firing: [IdentityFilmListingsLost]
+
+  - id: identity-uk-rbo-alice-moved-to-the-2024-production-2026-12-19
+    description: >-
+      At 12-19 11:21Z a scrape joined flicks.co.uk's new "RBO Cinema Season 2026-27: Alice's Adventures in Wonderland" listing
+      to the family, and its members moved at once: 29 to tmdb 1307003 (the 2024/25 production, judged WRONG for these
+      billings), 33 then withdrawn by those judgements, 5 pooled to none, while 13 gained 1702778 (the 2026/27 one, judged
+      right). The judged-wrong move is a real wrong take the alert rightly caught; open as an identity question.
+    source: identity_history kind:take 12-19T11:21:41Z, build ee0efdbc47, trigger film-change+scrape, decided_by accept:joined (29 changed 1702778 -> 1307003, 12 gained 1702778), withdrawal:judged-wrong (33), pooled:no-film (5) (uk prod mirror); identity-judgements.tsv rows for 1702778 / 1307003; ALERTS{alertname="IdentityFilmListingsLost",country="uk"} 12-19T11:41Z..11:59Z (Alert backtest #122)
+    start: 2026-12-19T11:21:00Z
+    end: 2026-12-19T11:59:00Z
+    grace: 10m
+    expect_firing: [IdentityFilmListingsLost]
