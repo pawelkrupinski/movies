@@ -1,7 +1,7 @@
 package kinowo.build
 
 /**
- * THE CLASSES A COMPILED CLASS USES, read from its class file: what project/CouplingAnalysis.scala adds to Zinc's record
+ * THE CLASSES A COMPILED CLASS USES, read from its class file: what vendor/ratchets/.../bytecode/CouplingAnalysis.scala adds to Zinc's record
  * for the classes of ONE source file. Zinc records a class->class dependency only between DIFFERENT source files (its
  * compiler bridge drops a dependency whose target is defined in the source being compiled, inheritance aside), so two
  * top-level classes sharing a file would otherwise use each other for free -- and moving a collaborator into a class's

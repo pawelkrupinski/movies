@@ -12,7 +12,7 @@ fixed by adding its pair to the measures' negative fixtures (the shared ratchets
   clock-reads | repeat-reads <key>   the chain's reads: where, the frame (method) making each, its entry and path to IO
   swallowed-error | boolean-parameter | parameters <path>:<Owner.method>, partial-call <path>
                                      each instance counted: where, and what it is (ratchets.quality.Safety)
-  list-empty | list-append <path>    each `List.empty` / append to a List: where, and what it is (ratchets.quality.ListIdioms)
+  list-empty | list-append <path>    each `List.empty` / append to a List: where, and what it is (ratchets.quality.ListEmpties, ListAppends)
   string-id <path>                   each id declared a bare String / Int / Long: where, its name and type (ratchets.quality.TypedIds)
   hand-json <path>                   each JSON read by hand: where, and how (ratchets.quality.HandJson)
   value-class-lambda <path>          each lambda over a value class that crashes once eta-reduced (ratchets.quality.ValueClassLambdas)

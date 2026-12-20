@@ -2,8 +2,8 @@ import sbt._
 
 /**
  * DEAD-CODE CANDIDATES (`deadCode`, scripts/dead-code): production classes, objects and methods nothing calls, read from
- * Zinc's own record -- the class dependencies the coupling report and the test-impact selection read (project/
- * CouplingAnalysis.scala, project/TestImpact.scala) -- and from the class files: a source's classes' uses of each other
+ * Zinc's own record -- the class dependencies the coupling report and the test-impact selection read
+ * (vendor/ratchets/.../bytecode/CouplingAnalysis.scala, project/TestImpact.scala) -- and from the class files: a source's classes' uses of each other
  * (which Zinc does not record, `Coupling.sameFileEdges`) and each class's declared methods (`ClassReferences.Shape`).
  *
  *  - A top-level class or object of a deployed module's `src/main` is UNREFERENCED when no other top-level class of any
