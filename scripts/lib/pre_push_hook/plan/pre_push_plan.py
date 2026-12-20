@@ -47,7 +47,7 @@ class Tree:
 # (check, patterns): a path matching one selects the check
 BY_PATTERN = (
     ("jsquality", ("web/src/main/assets/js/*", "infra/version-dashboard/src/*", "test/resources/js-quality-baseline.tsv",
-                   "scripts/ci/js_quality_ratchet.py", "scripts/ci/trailers.py",
+                   "ratchets.tsv", "scripts/ci/trailers.py",
                    "scripts/js-quality/*", "scripts/js-quality-report", "scripts/js_quality_report.py",
                    "scripts/lib/code_tools/pinned_npm_tools.py", "scripts/lib/web_templates/twirl_scripts.py", "scripts/design-rules/js_modules.py", "vendor/ratchets/*",
                    "web/src/main/twirl/*")),

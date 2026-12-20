@@ -4,7 +4,7 @@
 //  - IMPORTS (ES modules, CommonJS, TypeScript): dependency-cruiser resolves every `import` / `require` / `export
 //    ... from`; an edge is a resolved local file (packages from node_modules and node's core modules are not
 //    counted);
-//  - GLOBALS (classic browser scripts sharing one global scope, web/src/main/assets/js): no imports exist, so each
+//  - GLOBALS (classic browser scripts sharing one global scope): no imports exist, so each
 //    file's `/* global a, b */` lines are its import list (ESLint's no-undef / no-redeclare keep them true) and a
 //    name is resolved to the file that offers it -- its `/* exported ... */` line, or a top-level `function` of that
 //    name. A name no file offers comes from the templates (`_sharedJsConfig`, the inline page scripts) and is counted

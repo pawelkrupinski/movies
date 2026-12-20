@@ -13,7 +13,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { parse, walk, children, dotted } = require('./facts');
+const { parse, walk, children, dotted } = require('../../vendor/ratchets/node/js-quality/facts');
 
 // LOGIC: a branch, a loop, or a computation (a binary or logical operator, a compound assignment, a negation)
 const Branches = new Set(['IfStatement', 'ConditionalExpression', 'SwitchStatement', 'SwitchCase', 'TryStatement', 'CatchClause',

@@ -3,14 +3,17 @@
 THE JS/TS QUALITY REPORT: the Scala code-quality and coupling measures (CLAUDE.md, "Code quality ratchets" and
 "Coupling is reviewed") taken over the JavaScript and TypeScript, per area (scripts/js-quality/areas.tsv). Every area
 is REPORTED; the production ones (scripts/js-quality/ratchet-areas.tsv: web/src/main/assets/js and
-infra/version-dashboard/src) are also GATED, by THE JS/TS QUALITY RATCHET (scripts/ci/js_quality_ratchet.py, the
-pre-push `jsquality` check) against test/resources/js-quality-baseline.tsv:
+infra/version-dashboard/src) are also GATED, by the shared library's JS/TS gate (ratchets.js_quality, configured by ratchets.tsv's
+`quality-language js` row; the pre-push `jsquality` check) against test/resources/js-quality-baseline.tsv:
 
   scripts/js-quality-report --check [--range A..B]...   the production rows held to the baseline (exit 1 past it)
   scripts/js-quality-report --update                     the baseline rewritten from them (falls recorded; a rise is
                                                          committed with its kind's trailer)
   scripts/js-quality-report --families [--out DIR]       the production areas' families ranked (scripts/family-report
                                                          --language js); DIR keeps families-explain.tsv
+  scripts/js-quality-report --extra-rows                 the rows the library's gate cannot measure -- every family of
+                                                         implementations and its smells, the Twirl templates' inline
+                                                         scripts -- as `kind<TAB>key<TAB>value` (the registry's `extra-rows`)
 
   scripts/js-quality-report                      the markdown report to stdout
   scripts/js-quality-report --out DIR            also keep report.md, functions.tsv, coupling.tsv and over-limit.tsv
@@ -21,9 +24,10 @@ pre-push `jsquality` check) against test/resources/js-quality-baseline.tsv:
 
   scripts/js-quality-report --tools-dir         where the pinned tools live (installed or not), and nothing else
 
-The measures and their tools (scripts/js-quality/package.json and its lock, pinned; installed by `npm ci` on first run
-OUTSIDE the checkout, in ~/.cache/kinowo/js-quality/<lock hash>/node_modules -- $KINOWO_TOOL_CACHE for ~/.cache/kinowo --
-shared by every worktree: a node_modules left in the tree was read by the next test's `grep -r`, Order independence #99):
+The measures are the library's node package (vendor/ratchets/node/js-quality: report.js, facts.js, coupling.js, clones.js,
+functions.js) and its pinned tools, installed by `npm ci` on first run OUTSIDE the checkout (ratchets.js_tools: $RATCHETS_TOOL_CACHE,
+default ~/.cache/ratchets/js-quality/<lock hash>/node_modules), shared by every worktree: a node_modules left in the tree was read
+by the next test's `grep -r`, Order independence #99:
   cognitive complexity  <= 10   eslint-plugin-sonarjs `cognitive-complexity` (Sonar's own implementation)
   cyclomatic complexity <= 10   ESLint core `complexity`
   inner defs            <= 2    named functions (declarations, `const f = () =>`) a function holds; not callbacks
@@ -41,7 +45,6 @@ A module stands for a class and its directory for a package; fan-out counts ever
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import signal
@@ -51,18 +54,21 @@ from typing import List, Mapping, NoReturn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, "lib"), os.path.join(HERE, "ratchets_lib")]
-from processes import machine  # noqa: E402
-from code_tools import pinned_npm_tools  # noqa: E402
+import ratchets_path  # noqa: E402
+
+ratchets_path.enable()
+from ratchets import js_quality  # noqa: E402
+from ratchets.js_tools import Toolchain  # noqa: E402
 from web_templates import twirl_scripts  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 from family_measure import families, family_rows, js_families  # noqa: E402
 import design_rules  # noqa: E402
 
-TOOLS = os.path.join(HERE, "js-quality")
-MANIFESTS = ("package.json", "package-lock.json")
-RATCHET = os.path.join(HERE, "ci", "js_quality_ratchet.py")
+TOOLS = os.path.join(HERE, "js-quality")  # family-facts.js, areas.tsv, ratchet-areas.tsv (the measures are the library's)
+AREAS = os.path.join(TOOLS, "ratchet-areas.tsv")
 TABLE = design_rules.load(os.path.dirname(HERE))  # the design rules: the method and family limits
+GATE_COMMANDS = ("check", "update")
 
 
 class Refused(Exception):
@@ -78,6 +84,7 @@ class Refused(Exception):
 class Options:
     files: Files
     runner: tool_process.Runner
+    toolchain: Toolchain
     root: str = os.path.dirname(HERE)
     out: str = ""
     args: List[str] = field(default_factory=lambda: [])
@@ -109,8 +116,8 @@ def read_word(o: Options, argv: List[str], i: int) -> int:
         o.args += [word, value(argv, i)]
     elif word == "--range":
         o.ranges += ["--range", value(argv, i)]
-    elif word in ("--check", "--update", "--families"):
-        o.ratchet = word[2:]  # `families`: the production areas measured, their families printed, no ratchet
+    elif word in ("--check", "--update", "--families", "--extra-rows"):
+        o.ratchet = word[2:]  # `families` / `extra-rows`: the production areas measured and said, no ratchet
         return i
     elif word == "--tools-dir":
         o.print_tools = True
@@ -120,53 +127,21 @@ def read_word(o: Options, argv: List[str], i: int) -> int:
     return i + 1
 
 
-def lock_key(files: Files) -> str:
-    """`cat package.json package-lock.json | git hash-object --stdin`'s first 16 digits: the shell tool's key, so an
-    existing install is found where it is."""
-    data = b""
-    for name in MANIFESTS:
-        data += files.read_bytes(os.path.join(TOOLS, name))
-    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()[:16]
-
-
-def tools_dir(files: Files, env: Mapping[str, str]) -> str:
-    """The pinned tools' home: keyed by the manifest and its lock, so a bump installs beside the old set, never over
-    it."""
-    return os.path.join(pinned_npm_tools.cache_root(env), "js-quality", lock_key(files))
-
-
-def has_eslint(installed: str) -> bool:
-    return os.access(os.path.join(installed, "node_modules", ".bin", "eslint"), os.X_OK)
-
-
-def ensure_tools(installed: str, env: Mapping[str, str], files: Files, runner: tool_process.Runner) -> None:
-    search = env.get("PATH", os.defpath)
-    if machine.on_path("node", search) is None:
-        raise Refused(2, "js-quality-report: node is not installed")
-    if has_eslint(installed):
-        return
-    if machine.on_path("npm", search) is None:
-        raise Refused(2, "js-quality-report: npm is not installed (needed once, to install the tools)")
-    print(f"js-quality-report: installing the tools (npm ci in {installed})", file=sys.stderr)
-    try:
-        pinned_npm_tools.npm_ci(TOOLS, MANIFESTS, installed, capture=False, runner=runner, env=env, files=files)
-    except pinned_npm_tools.NpmFailed:
-        raise Refused(2) from None  # npm said why, on stderr
-    if not has_eslint(installed):
-        raise Refused(2, f"js-quality-report: the tools did not install in {installed}")
-
-
-def node_env(installed: str) -> Mapping[str, str]:
-    """report.js finds the tools here: its binaries by JS_QUALITY_NODE_MODULES, its require()s by NODE_PATH."""
-    modules = os.path.join(installed, "node_modules")
-    node_path = machine.environment().get("NODE_PATH")
-    return {**machine.environment(), "JS_QUALITY_NODE_MODULES": modules,
-            "NODE_PATH": modules + (":" + node_path if node_path else "")}
+def limits_file(o: Options, where: str) -> str:
+    """The design rules' limits as the library's report.js reads them, written into `where`."""
+    path = os.path.join(where, "limits.json")
+    o.files.write_text(path, js_quality.limits_json(TABLE))
+    return path
 
 
 def node_status(o: Options, node: List[str], env: Mapping[str, str]) -> int:
     """A node run's exit status: its stdout dropped, its stderr this process's."""
     return o.runner.capture(tool_process.Command(node, env, stderr_through=True)).code
+
+
+def run_report(o: Options, installed: str, root: str, where: str, arguments: List[str]) -> int:
+    """The library's report.js over `root` into `where` under the design rules' limits; its exit status."""
+    return o.toolchain.run_node(installed, ["--root", root, "--out", where, "--limits", limits_file(o, where), *arguments], root)
 
 
 def family_facts(o: Options, root: str, where: str, env: Mapping[str, str]) -> js_families.Facts:
@@ -184,11 +159,11 @@ def family_facts(o: Options, root: str, where: str, env: Mapping[str, str]) -> j
 
 
 def family_pass(o: Options, root: str, where: str, env: Mapping[str, str], kept: str) -> List[families.Health]:
-    """A measured pass's families (js_families.measured), their rows appended to its over-limit.tsv (a family kept on purpose,
+    """A measured pass's families (js_families.measured), their rows appended to its extra.tsv (a family kept on purpose,
     in `kept`, left to its table)."""
     healths, rows = js_families.measured(family_facts(o, root, where, env), TABLE.limits, kept)
-    over = os.path.join(where, "over-limit.tsv")
-    o.files.write_text(over, o.files.read_text(over) + rows)
+    extra = os.path.join(where, "extra.tsv")
+    o.files.write_text(extra, o.files.read_text_or(extra, "") + rows)
     return healths
 
 
@@ -200,79 +175,105 @@ def said_families(o: Options, out: str, found: List[families.Health]) -> None:
     sys.stderr.write("".join(f"js-quality-report: {line}\n" for line in said.lines))
 
 
-def measure_production(o: Options, out: str, env: Mapping[str, str]) -> int:
-    """The production areas measured (their over-limit rows into `out`) with their families (family_pass), then the Twirl
-    templates' inline `<script>`s (web_templates/twirl_scripts.py: the production JS they are, as virtual files of a scratch
-    checkout, their rows appended); the first pass's node status, else the second's. Every pass's families are said
-    (said_families)."""
+def measure_production(o: Options, installed: str, out: str) -> int:
+    """The production areas measured (their families, and the over-limit rows the library's report wrote, into `out`), then the
+    Twirl templates' inline `<script>`s (web_templates/twirl_scripts.py: the production JS they are, as virtual files of a scratch
+    checkout), their rows into `out`'s extra.tsv beside the families' (what the library's gate cannot measure); the first pass's
+    node status, else the second's. Every pass's families are said (said_families)."""
+    env = o.toolchain.node_env(installed)
     kept = o.files.read_text_or(os.path.join(o.root, family_rows.EXCEPTIONS), "")
     found: List[families.Health] = []
 
     def measure(root: str, where: str) -> int:
-        node = ["node", os.path.join(TOOLS, "report.js"), "--root", root, "--out", where,
-                "--areas", os.path.join(TOOLS, "ratchet-areas.tsv")]
-        status = node_status(o, node, env)
+        status = run_report(o, installed, root, where, ["--areas", AREAS])
         found.extend(family_pass(o, root, where, env, kept) if status == 0 else [])
         return status
 
-    status = measure(o.root, out) or twirl_scripts.measure(o.files, o.root, measure,
-                                                            os.path.join(os.path.abspath(out), "over-limit.tsv"))
+    status = measure(o.root, out) or twirl_scripts.measure(o.files, o.root, measure, os.path.join(os.path.abspath(out), "extra.tsv"))
     said_families(o, out, found)
     return status
 
 
-def ratchet(o: Options, out: str, env: Mapping[str, str]) -> int:
-    """`--check` / `--update`: the measured rows held to (or written into) the baseline."""
-    current = os.path.join(os.path.abspath(out), "over-limit.tsv")
-    return o.runner.run(tool_process.Command([sys.executable, RATCHET, o.ratchet, "--current", current, *o.ranges], env, cwd=o.root))
+def print_extra_rows(o: Options, out: str) -> int:
+    """`--extra-rows`: the rows of extra.tsv (never a limit: the library's gate holds those)."""
+    for line in o.files.read_text_or(os.path.join(out, "extra.tsv"), "").splitlines():
+        if line and not line.startswith("limit\t"):
+            print(line)
+    return 0
 
 
-def print_families(o: Options, out: str, _env: Mapping[str, str]) -> int:
+def print_families(o: Options, out: str) -> int:
     """`--families`: the production areas' families, ranked."""
     print(o.files.read_text(os.path.join(out, "families.md")), end="")
     return 0
 
 
-AFTER_MEASURE = {"check": ratchet, "update": ratchet, "families": print_families}
+def print_report(o: Options, out: str) -> int:
+    """The plain report: report.md, as report.js printed it."""
+    print(o.files.read_text(os.path.join(out, "report.md")), end="")
+    return 0
 
 
-def report(o: Options, out: str, env: Mapping[str, str]) -> int:
-    node = ["node", os.path.join(TOOLS, "report.js"), "--root", o.root, "--out", out]
-    if not o.ratchet:
-        return o.runner.run(tool_process.Command(node + o.args, env))
-    measured = measure_production(o, out, env)
-    if measured != 0:
-        return measured
-    return AFTER_MEASURE[o.ratchet](o, out, env)
+AFTER_MEASURE = {"": print_report, "extra-rows": print_extra_rows, "families": print_families}
+
+
+def gate(o: Options) -> int:
+    """`--check` / `--update`: the library's JS/TS gate over `o.root` (it measures, then adds `--extra-rows`' rows)."""
+    return js_quality.main([o.ratchet, "--root", o.root, *o.ranges])
+
+
+def measure(o: Options, installed: str, out: str) -> int:
+    """The report over the given areas, or the production areas with their families and inline scripts for a ratchet mode."""
+    return measure_production(o, installed, out) if o.ratchet else run_report(o, installed, o.root, out, o.args)
+
+
+def report(o: Options, installed: str, out: str) -> int:
+    return measure(o, installed, out) or AFTER_MEASURE[o.ratchet](o, out)
 
 
 def ended(signum: int, _frame: object) -> NoReturn:
     sys.exit(128 + signum)  # through the finally that removes a scratch --out
 
 
-def run(argv: List[str], files: Files, runner: tool_process.Runner) -> int:
-    o = Options(files, runner)
+def read_options(o: Options, argv: List[str]) -> bool:
+    """`argv` read into `o`; whether --help came first (each word is read in turn, as the shell tool did)."""
     i = 0
     while i < len(argv):
         if argv[i] in ("-h", "--help"):
-            print("Purpose: " + (__doc__ or ""), end="")
-            return 0
+            return True
         i = read_word(o, argv, i) + 1
-    installed = tools_dir(files, machine.environment())
-    if o.print_tools:
-        print(installed)
+    return False
+
+
+def installed_tools(toolchain: Toolchain) -> str:
+    """The pinned tools' directory, installed when absent; Refused (exit 2) when node, npm or the install is missing."""
+    try:
+        return toolchain.ensure()
+    except RuntimeError as e:
+        raise Refused(2, f"js-quality-report: {e}") from None
+
+
+def run(argv: List[str], files: Files, runner: tool_process.Runner, toolchain: Toolchain) -> int:
+    o = Options(files, runner, toolchain)
+    if read_options(o, argv):
+        print("Purpose: " + (__doc__ or ""), end="")
         return 0
-    ensure_tools(installed, machine.environment(), files, runner)
+    if o.print_tools:
+        print(toolchain.installed_dir())
+        return 0
+    if o.ratchet in GATE_COMMANDS:
+        return gate(o)
+    installed = installed_tools(toolchain)
     if o.out:
-        return report(o, o.out, node_env(installed))
+        return report(o, installed, o.out)
     signal.signal(signal.SIGTERM, ended)
     with files.scratch() as out:
-        return report(o, out, node_env(installed))
+        return report(o, installed, out)
 
 
 def main() -> int:
     try:
-        return run(sys.argv[1:], Files.here(), tool_process.SubprocessRunner())
+        return run(sys.argv[1:], Files.here(), tool_process.SubprocessRunner(), Toolchain.here())
     except Refused as e:
         if e.line:
             print(e.line, file=sys.stderr)

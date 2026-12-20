@@ -25,13 +25,13 @@ before them (2026-11-17, "B1"). The checks:
   `jsquality`   THE JS/TS QUALITY RATCHET (CLAUDE.md, "Code quality ratchets"), on a change to the production JS/TS
                 (web/src/main/assets/js/**, infra/version-dashboard/src/**), its baseline or the measure (js_quality_paths):
                 scripts/js-quality-report --check measures it (scripts/js-quality/ratchet-areas.tsv; ESLint + sonarjs,
-                jscpd, dependency-cruiser and the /* global */ graph, ~2-3 s) and scripts/ci/js_quality_ratchet.py holds
+                jscpd, dependency-cruiser and the /* global */ graph, ~2-3 s) and the library's `ratchets.js_quality` holds
                 it to test/resources/js-quality-baseline.tsv -- no new function, file, clone set, module or cycle past a
                 limit (cognitive / cyclomatic 10, inner defs 2, function 50 lines, file 500, clones 50 tokens, fan-out 9,
                 D 0.20, no cycle), no frozen row rising -- and the baseline grows only in a commit carrying the kind's
                 trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling: <why>`; scripts/js-quality-report --update
                 writes it; falls need none). Tests, page tests, Playwright and scripts are reported, never gated: they
-                select no check. Its tools: `npm ci` once per lock, outside the tree in ~/.cache/kinowo/js-quality (npm or node missing BLOCKS)
+                select no check. Its tools: `npm ci` once per lock, outside the tree in ~/.cache/ratchets/js-quality (npm or node missing BLOCKS)
   `pyquality`   THE PYTHON QUALITY RATCHET (CLAUDE.md, "Code quality ratchets"), on a change to a Python tool under
                 scripts/, .github/scripts/, infra/bin/, infra/nix/bin/, infra/nix/files/, android/ or ios/scripts/ (a .py, or an
                 extension-less file with a python shebang), its baseline, the

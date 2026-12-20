@@ -7,7 +7,7 @@
 # check). A mutant named `baseline_ratchet.py: ...` mutates the shared library's engine the tool imports (the violations,
 # growth, limits and rename credit: ratchets.baseline_ratchet, renames, git_renames; the attribution rule is the library's
 # too), each mutant in a directory of its own beside its own copy of the package ($RATCHETS_LIBRARY_PYTHON, ratchets_path.py).
-# Row parsing is the engine's (baseline_ratchet.parse_rows), mutated by js-quality-ratchet-mutation-test.sh.
+# Row parsing is the engine's (baseline_ratchet.parse_rows), mutated by the library's test_js_gate_mutation.py (the JS gate's).
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$REPO_ROOT/scripts/shell-spec.sh"

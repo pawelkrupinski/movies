@@ -35,7 +35,6 @@ import coupling_renames  # noqa: E402
 import coupling_rows  # noqa: E402
 import coupling_verdicts  # noqa: E402
 import gating_checks  # noqa: E402
-import js_quality_ratchet  # noqa: E402
 import ci_http_calls  # noqa: E402
 import corpus_shape_diff  # noqa: E402
 import drift_explorer  # noqa: E402
@@ -138,11 +137,6 @@ class ReadsThroughTheMachine(unittest.TestCase):
     def test_coupling_baseline_absent_is_none(self) -> None:
         with InMemoryMachine({}).patched():
             self.assertIsNone(coupling_rows._text_if_present("nothing.tsv"))  # pyright: ignore[reportPrivateUsage]
-
-    def test_js_ratchet_areas_read_in_memory(self) -> None:
-        machine = InMemoryMachine({"areas.tsv": "# area\tkind\tpaths\nweb\tjs\tweb/a web/b/\n"})
-        with machine.patched():
-            self.assertEqual(("web/a/", "web/b/"), js_quality_ratchet.production_paths("areas.tsv"))
 
     def test_python_floor_is_read_in_memory(self) -> None:
         machine = InMemoryMachine({os.path.join("root", python_floor_lint.RUNNER): 'x\nPythonFloor="3.9"\n'})

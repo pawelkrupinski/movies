@@ -139,7 +139,6 @@ mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.python	3
 mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.shadow	4
 mixed	scripts/ci/identity_takes_check_verdict.py:refresh_marker	3
 mixed	scripts/ci/job_metrics.py:_report_paths	3
-mixed	scripts/ci/js_quality_ratchet.py:production_paths	6
 mixed	scripts/ci/mirror_pinned_images.py:Skopeo.call	4
 mixed	scripts/ci/pinned_corpus.py:Pinned.fetch	5
 mixed	scripts/ci/population_walk_diff.py:_judge_walk_command	3
@@ -279,9 +278,7 @@ mixed	scripts/identity_what_if_cli_verdict.py:Verdicts.__init__	5
 mixed	scripts/identity_what_if_cli_verdict.py:pure_move	7
 mixed	scripts/identity_what_if_cli_verdict.py:pure_moved	5
 mixed	scripts/ios_release.py:check_sdk	3
-mixed	scripts/js_quality_report.py:ensure_tools	5
-mixed	scripts/js_quality_report.py:report	3
-mixed	scripts/js_quality_report.py:run	5
+mixed	scripts/js_quality_report.py:run	4
 mixed	scripts/land_precheck.py:Precheck.finish	3
 mixed	scripts/land_precheck.py:Precheck.judged	4
 mixed	scripts/land_precheck.py:Precheck.rebase	3

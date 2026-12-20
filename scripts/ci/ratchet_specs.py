@@ -12,7 +12,6 @@ from typing import Dict, List, Optional, Tuple
 
 import coupling_ratchet
 import estimate_lint
-import js_quality_ratchet
 import nosync_report
 import py_quality_ratchet
 import quality_gates
@@ -64,8 +63,8 @@ def build() -> List[Family]:
         Family("coupling", coupling, ("fanout", "distance", "cycle-edge", "ce", "databag", "datafanout", "module-edge", "logic-fanout",
                                          "collaborator-distance"), prefixed=False, path_keyed=False, scala=True,
                zero_limit=("cycle-edge",)),
-        Family("js", js_quality_ratchet.BASELINE, _frozen(js_quality_ratchet.KINDS), path_keyed=False,
-               zero_limit=js_quality_ratchet.FAMILY_KINDS[1:]),  # a family's smell components: every row is past 0
+        Family("js", quality_gates.js_baseline(), _frozen(quality_gates.JS_KINDS), path_keyed=False,
+               zero_limit=quality_gates.FAMILY_KINDS[1:]),  # a family's smell components: every row is past 0
         *[Family(language, spec.baseline, _frozen(quality_gates.file_kinds(language)), spec)  # the library's file-level gates, by the registry's rows
           for language, spec in sorted(quality_gates.file_specs().items(), key=lambda item: FILE_ORDER.index(item[0]))],
         Family("py", py_quality_ratchet.BASELINE, _frozen(py_quality_ratchet.SPEC.kinds), py_quality_ratchet.SPEC,

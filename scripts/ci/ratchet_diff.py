@@ -15,7 +15,7 @@
 # THE METRICS ARE THE REGISTRY'S (scripts/ci/ratchet_specs.py, one `Family` per baseline file: its kinds, how its rows print
 # and follow a move): a ratchet registered there shows here without a line of this file changing. Today: cognitive, cyclomatic, inner-defs (complexity-baseline.tsv); method-lines, file-lines (length-baseline.tsv);
 # copies (duplication-baseline.tsv); mixed (scala-mixed-baseline.tsv); fanout, distance, cycle-edge (coupling-baseline.tsv); the JS/TS ratchet's, each
-# printed `js <kind>` (js-quality-baseline.tsv, scripts/ci/js_quality_ratchet.py: no move credit); the Swift and Kotlin
+# printed `js <kind>` (js-quality-baseline.tsv, the library's ratchets.js_quality: no move credit); the Swift and Kotlin
 # ratchets', `swift <kind>` / `kotlin <kind>` ({swift,kotlin}-quality-baseline.tsv, the library's ratchets.file_quality);
 # the Nix, Terraform and Twirl-markup ratchets', `nix <kind>` ... ({nix,terraform,twirl}-quality-baseline.tsv, the library's ratchets.file_quality);
 # the Python ratchet's `py <kind>` (py-quality-baseline.tsv, scripts/ci/py_quality_ratchet.py: `py pyright` the annotation debt, `py pyright-other` limit 0 and
@@ -47,7 +47,7 @@ import ci_machine  # noqa: E402
 import trailers  # noqa: E402
 from ratchets import baseline_ratchet  # noqa: E402
 import coupling_ratchet  # noqa: E402
-import js_quality_ratchet  # noqa: E402
+import quality_gates  # noqa: E402  (the library's JS/TS gate as the registry configures it)
 import ratchet_specs  # noqa: E402
 import tool_git  # noqa: E402
 from coupling_rows import parse as scala_rows  # noqa: E402  (the Scala ratchets' integer rows)
@@ -168,15 +168,15 @@ def measured_rows(texts: Dict[str, str], production: Callable[[], Tuple[str, ...
         for family, text in texts.items() if family != "js"}
     if "js" in texts:
         paths = production()
-        measured["js"] = {(k, key): v for (k, key), v in js_quality_ratchet.parse(texts["js"]).items()
-                          if k == "limit" or js_quality_ratchet.gated(key, paths)}
+        measured["js"] = {(k, key): v for (k, key), v in baseline_ratchet.parse(texts["js"]).items()
+                          if k == "limit" or key.startswith(paths) or key + "/" in paths}
     return measured
 
 
 def _measured_rows(files: Dict[str, str]) -> Dict[str, Dict[Tuple[str, str], Any]]:
     """{family: the rows the measure wrote to the given files} (family -> its file; "" for none)."""
     texts = {family: ci_machine.read_text(path) for family, path in files_named(files).items()}
-    return measured_rows(texts, js_quality_ratchet.production_paths)
+    return measured_rows(texts, quality_gates.js_production_paths)
 
 
 def files_named(files: Mapping[str, str]) -> Dict[str, str]:

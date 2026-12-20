@@ -4,10 +4,13 @@ ratchet diff, its registry (scripts/ci/ratchet_specs.py) and the report entries 
 production paths -- comes from here, derived from the registry, so no second list of them exists."""
 from __future__ import annotations
 
+import os
+import sys
 from functools import lru_cache
 from typing import Dict, Tuple
 
-import ratchets_path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # ratchets_path and movies_checkout beside it
+import ratchets_path  # noqa: E402
 
 ratchets_path.enable()
 from ratchets import baseline_ratchet, config, file_quality, js_quality, quality_languages  # noqa: E402
@@ -56,10 +59,3 @@ def js_production_paths() -> Tuple[str, ...]:
     """The path prefixes the JS/TS gate holds: its areas file's, each as a directory."""
     return js_quality.production_paths(checkout().files.read_text(js_row().areas))
 
-
-def js_spec() -> baseline_ratchet.Spec:
-    return js_quality.spec_for(registry(), js_row(), js_production_paths())
-
-
-def js_gated(key: str) -> bool:
-    return baseline_ratchet.gated(js_spec(), key)

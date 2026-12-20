@@ -125,7 +125,7 @@ QUALITY = re.compile(
     r"scripts/ratchets_lib/design_rules\.py|test/resources/design-(rules|baseline|exemptions|introductions)\.tsv)$")
 JS_QUALITY = re.compile(
     r"^(web/src/main/assets/js/.*|infra/version-dashboard/src/.*|test/resources/js-quality-baseline\.tsv|"
-    r"scripts/ci/js_quality_ratchet\.py|scripts/ci/trailers\.py|"
+    r"ratchets\.tsv|scripts/ci/trailers\.py|"
     r"scripts/js-quality/.*|scripts/js-quality-report|scripts/js_quality_report\.py|"
     r"scripts/lib/pinned_npm_tools\.py|scripts/design-rules/[a-z_]+\.py|scripts/ratchets_lib/design_rules\.py|"
     r"test/resources/design-(rules|baseline|exemptions|introductions)\.tsv)$")

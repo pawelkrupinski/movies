@@ -63,3 +63,6 @@ quality-language	kotlin	baseline=test/resources/kotlin-quality-baseline.tsv;sour
 quality-language	nix	baseline=test/resources/nix-quality-baseline.tsv
 quality-language	terraform	baseline=test/resources/terraform-quality-baseline.tsv
 quality-language	twirl	baseline=test/resources/twirl-quality-baseline.tsv;source-prefix=web/src/main/twirl/
+# THE JS/TS GATE (ratchets.js_quality; scripts/js-quality-report): the production areas, the baseline, and the rows only movies measures (every
+# family of implementations, the Twirl templates' inline scripts) from scripts/js-quality-report --extra-rows.
+quality-language	js	baseline=test/resources/js-quality-baseline.tsv;areas=scripts/js-quality/ratchet-areas.tsv;extra-rows=scripts/js-quality-report --extra-rows

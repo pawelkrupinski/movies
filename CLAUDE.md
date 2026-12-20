@@ -246,7 +246,7 @@ every push; never edit a file there: fix it in the library, tag, sync). Vendored
 the pre-push hook, `agentctl land`, ~126 workflow checkouts (sparse ones too) and `git archive` readers would each need the submodule
 initialised. `ratchets.tsv` at the root is movies' registry: every path, table, trailer and setting the library's tools read
 (`vendor/ratchets/python/ratchets/config.py` documents each row). A script reaches the library with `import ratchets_path;
-ratchets_path.enable()` (scripts/ratchets_lib). **Moved onto the library so far:** the Swift, Kotlin, Nix, Terraform and Twirl quality gate (`ratchets.file_quality`; `scripts/ci/file_quality_report.py` is the entry the report scripts share), `nosync_measure`, `shell_measure`, `workflow_runs`, and the design gate (`scripts/design-rules/design_check.py`
+ratchets_path.enable()` (scripts/ratchets_lib). **Moved onto the library so far:** the JS/TS quality gate (`ratchets.js_quality` and its node package; `scripts/js_quality_report.py` is movies' entry and its `extra-rows`), the Swift, Kotlin, Nix, Terraform and Twirl quality gate (`ratchets.file_quality`; `scripts/ci/file_quality_report.py` is the entry the report scripts share), `nosync_measure`, `shell_measure`, `workflow_runs`, and the design gate (`scripts/design-rules/design_check.py`
 and `naming_lint.py` are thin entries over `ratchets.design_check` / `ratchets.naming_lint`; its rules, extractors, naming, collaborators,
 packages, split credit and Swift/Kotlin readers are the library's, the held files and the JS extractor `scripts/design-rules/js_modules.py` are `ratchets.tsv` rows;
 `scripts/ci/trailers.py`, `scripts/design-rules/exemptions.py`, `table_cli.py` and `sleep_rule.py` are thin entries to `ratchets.trailers` / `exemptions` / `table_cli` / `sleep_rule` (they hand the library the one checkout of the run, `scripts/ratchets_lib/movies_checkout.py`); the engine (`ratchets.baseline_ratchet`, 2026-12-21: the movies shim is gone) is imported by each ratchet, which hands it `trailers.checkout()`; the design rules table is the library's `rules_table`, read through `scripts/ratchets_lib/design_rules.py`); their
@@ -291,7 +291,7 @@ the directories whose D is measured, the Python and JS directories' layers), whi
 Where each is enforced: Scala's coupling, data guard, quality and `mixed` rows by the shared ratchets library's JVM measures
 (`vendor/ratchets/jvm`, run through `coupling.sbt` and the `quality` module; pre-push `sbt`); the Python and JS/TS measures of complexity, length, clones and cycles by `pyquality` / `jsquality`;
 and the GENERAL rule core, `scripts/design-rules/` (one implementation over every language's extractor: Python `ast`,
-`scripts/js-quality/facts.js`, the Scala text), in all three checks -- the naming lint (permutations block, action
+`vendor/ratchets/node/js-quality/facts.js`, the Scala text), in all three checks -- the naming lint (permutations block, action
 names warn), frozen rows of `test/resources/design-baseline.tsv` for forbidden suffixes and abbreviations (every
 language), and for Python and JS/TS collaborator-only fan-out, distance D (V2), layers and directory cycles, the data
 guard (`databag`, `datafanout`) and THE DESIGN LINT (`effect`: the clock, a process or the environment touched outside
@@ -582,6 +582,7 @@ the test sources are parsed once for the families and the lengths); a new one is
 `test/resources/js-quality-baseline.tsv` on the same limits -- cognitive / cyclomatic 10, inner defs 2, function 50 lines,
 file 500, clone sets of 50+ tokens, fan-out 9, directory D 0.20, no module or directory cycle -- a key kept past one a
 dated `quality-exceptions.tsv` row, no trailer adding a baseline row (THE NEW-CODE RULE); `scripts/js-quality-report --update`
+(the library's `ratchets.js_quality`, configured by the `quality-language js` row of `ratchets.tsv`; its measure is the library's node package, `vendor/ratchets/node/js-quality`; the families and the Twirl templates' inline scripts, which only movies measures, are its `extra-rows` command, `scripts/js-quality-report --extra-rows`)
 records falls, and `scripts/ratchet-diff` lists its rows as `js <kind>`. Tests, page tests, Playwright and scripts are
 reported (`scripts/js-quality-report`), never gated. No rename credit: a moved file's rows are new rows.
 **The Python quality ratchet** (the owner, 2026-11-22, with the shell-to-Python migration; pre-push `pyquality`) holds every

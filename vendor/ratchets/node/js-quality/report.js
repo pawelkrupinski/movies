@@ -1,13 +1,15 @@
-// THE JS/TS QUALITY REPORT: the Scala ratchets' measures (CLAUDE.md, "Code quality ratchets" and "Coupling is
-// reviewed") taken over a checkout's JavaScript and TypeScript, per AREA. Every area is reported; the production ones
-// are also gated (scripts/js-quality-report --check, THE JS/TS QUALITY RATCHET). Run it through
-// scripts/js-quality-report, which installs the tools first; its header says what each measure is.
+// THE JS/TS QUALITY REPORT: the JVM quality and coupling measures taken over a checkout's JavaScript and TypeScript, per
+// AREA. Every area is reported; the gate (python3 -m ratchets.js_quality) hands in the production ones. Run it through
+// that gate, which installs the pinned tools first and hands in the limits.
 //
-//   node report.js --root DIR [--areas FILE | --area NAME[:globals]=PATH[,PATH...] ...] --out DIR
+//   node report.js --root DIR --limits FILE [--areas FILE | --area NAME[:globals]=PATH[,PATH...] ...] --out DIR
+//
+// --limits is a JSON file: cognitive, cyclomatic, innerDefs, lines, fileLines, fanOut, distance, distanceMinModules (the design
+// rules' limits). An areas file is `name<TAB>kind<TAB>path path ...` (kind `globals` or `imports`), `#` comments.
 //
 // Writes report.md (the markdown), functions.tsv (every function's measures), coupling.tsv (every module's fan-out,
 // every directory's metrics) and over-limit.tsv (`kind<TAB>key<TAB>value`: the limits, then one row for each item over a limit -- the
-// rows scripts/ci/js_quality_ratchet.py holds to its baseline) into --out.
+// rows js_quality.py holds to its baseline) into --out.
 'use strict';
 
 const fs = require('node:fs');
@@ -18,18 +20,17 @@ const { findClones, MinTokens } = require('./clones');
 const { importEdges, globalEdges, measureCoupling } = require('./coupling');
 const { measureFacts } = require('./facts');
 
-// The limits are the design rules table's (test/resources/design-rules.tsv: one table for every language).
-function tableLimits(file) {
-  const limit = new Map(fs.readFileSync(file, 'utf8').split('\n').map((line) => line.split('\t'))
-    .filter((cells) => cells[0] === 'limit').map((cells) => [cells[1], Number(cells[2])]));
-  const of = (kind) => { if (!limit.has(kind)) throw new Error(`${file}: no limit row for ${kind}`); return limit.get(kind); };
-  return { cognitive: of('cognitive'), cyclomatic: of('cyclomatic'), innerDefs: of('inner-defs'), lines: of('method-lines'),
-    fileLines: of('file-lines'), fanOut: of('fanout'), distance: of('distance'), distanceMinModules: of('distance-min-modules') };
+// The limits are the design rules': the gate writes them into the file --limits names.
+const LimitNames = ['cognitive', 'cyclomatic', 'innerDefs', 'lines', 'fileLines', 'fanOut', 'distance', 'distanceMinModules'];
+function readLimits(file) {
+  const limits = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const name of LimitNames) if (typeof limits[name] !== 'number') throw new Error(`${file}: no limit ${name}`);
+  return limits;
 }
-const Limits = tableLimits(path.join(__dirname, '..', '..', 'test', 'resources', 'design-rules.tsv'));
+let Limits = null;
 const Extensions = /\.(js|mjs|cjs|ts|mts|cts|jsx|tsx)$/;
 const Excluded = /(^|\/)(node_modules|dist|build|coverage)\/|\.min\.js$|\.d\.ts$/;
-// the pinned tools, installed outside the checkout by scripts/js-quality-report (JS_QUALITY_NODE_MODULES)
+// the pinned tools, installed outside the checkout by js_quality.py (JS_QUALITY_NODE_MODULES)
 const bin = (name) => path.join(process.env.JS_QUALITY_NODE_MODULES || path.join(__dirname, 'node_modules'), '.bin', name);
 
 function parseArgs(argv) {
@@ -38,12 +39,13 @@ function parseArgs(argv) {
     const value = argv[i + 1];
     if (argv[i] === '--root') options.root = fs.realpathSync(path.resolve(value));
     else if (argv[i] === '--out') options.out = path.resolve(value);
+    else if (argv[i] === '--limits') options.limits = value;
     else if (argv[i] === '--areas') options.areasFile = value;
     else if (argv[i] === '--area') options.areas.push(parseArea(value));
     else throw new Error(`unknown argument ${argv[i]}`);
     i += 1;
   }
-  if (!options.root || !options.out) throw new Error('--root and --out are required');
+  if (!options.root || !options.out || !options.limits) throw new Error('--root, --out and --limits are required');
   return options;
 }
 
@@ -164,8 +166,8 @@ function markdown(areas, summaries, functions, files, clones, couplings) {
   ].join('\n');
 }
 
-// The ratchet's limits (scripts/ci/js_quality_ratchet.py reads them from the rows, as the Scala ratchets do).
-const LimitRows = [['cognitive', Limits.cognitive], ['cyclomatic', Limits.cyclomatic], ['inner-defs', Limits.innerDefs],
+// The ratchet's limits (js_quality.py reads them from the rows, as the JVM ratchets do).
+const limitRows = () => [['cognitive', Limits.cognitive], ['cyclomatic', Limits.cyclomatic], ['inner-defs', Limits.innerDefs],
   ['method-lines', Limits.lines], ['file-lines', Limits.fileLines], ['copies', 0], ['clone-tokens', MinTokens],
   ['cycle', 0]];
 
@@ -187,7 +189,7 @@ function functionKeys(functions) {
 // joins them with `|`: a clone group's files (sorted, each once; the value the copies of every group spanning exactly
 // them), a cycle's members.
 function overLimitRows(functions, files, clones, couplings) {
-  const rows = LimitRows.map(([kind, value]) => ['limit', kind, value]);
+  const rows = limitRows().map(([kind, value]) => ['limit', kind, value]);
   const push = (kind, key, value, limit) => { if (value > limit) rows.push([kind, key, value]); };
   const keys = functionKeys(functions);
   for (const row of functions) {
@@ -205,8 +207,8 @@ function overLimitRows(functions, files, clones, couplings) {
   }
   for (const [key, value] of copies) rows.push(['copies', key, value]);
   for (const { coupling } of couplings) {
-    // fan-out and distance are the general rule core's (scripts/design-rules/design_check.py, collaborators only and
-    // D's V2 abstractness, from modules.json): their rows live in test/resources/design-baseline.tsv, their limits here
+    // fan-out and distance are the design gate's (design_check.py, from modules.json): their rows live in the design
+    // baseline, their limits here
     for (const members of [...coupling.moduleCycles, ...coupling.packageCycles]) rows.push(['cycle', members.join('|'), members.length]);
   }
   return rows.map((row) => row.join('\t')).join('\n') + '\n';
@@ -221,8 +223,8 @@ function couplingOf(area, root, areaFiles, texts, globalsProviders) {
   return { ...measureCoupling(edges, texts), edges };
 }
 
-// modules.json: every file's facts (facts.js), its area, and the modules it uses -- what the general rule core
-// (scripts/design-rules/, js_quality_report.py) reads to classify collaborators and hold the design rules.
+// modules.json: every file's facts (facts.js), its area, and the modules it uses -- what the design gate (design_js.py's
+// `design-modules js` command) reads to classify collaborators and hold the design rules.
 function modulesJson(areaOf, facts, couplings) {
   const edges = new Map(couplings.flatMap(({ coupling }) => [...coupling.edges].map(([file, targets]) => [file, [...targets].sort()])));
   return JSON.stringify(facts.map((f) => ({ ...f, area: areaOf.get(f.path), imports: edges.get(f.path) || [] })), null, 1);
@@ -230,7 +232,9 @@ function modulesJson(areaOf, facts, couplings) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const areas = options.areas.length ? options.areas : readAreasFile(options.areasFile || path.join(__dirname, 'areas.tsv'));
+  Limits = readLimits(options.limits);
+  if (!options.areas.length && !options.areasFile) throw new Error('--areas or --area is required');
+  const areas = options.areas.length ? options.areas : readAreasFile(options.areasFile);
   const areaOf = new Map();
   for (const area of areas) for (const file of sourcesUnder(options.root, area.paths)) if (!areaOf.has(file)) areaOf.set(file, area.name);
   const all = [...areaOf.keys()];

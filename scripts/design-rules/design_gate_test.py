@@ -62,7 +62,7 @@ class TableTest(unittest.TestCase):
             self.assertEqual(RULES.limit(kind), float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/DataCoupling.scala", rf"val {constant} = (\d+)")), kind)
         import clones  # scripts/py-quality's
         self.assertEqual(RULES.limit("clone-tokens"), clones.MIN_TOKENS)
-        self.assertEqual(RULES.limit("clone-tokens"), float(self.scala_constant("scripts/js-quality/clones.js", r"MinTokens = (\d+)")))
+        self.assertEqual(RULES.limit("clone-tokens"), float(self.scala_constant("vendor/ratchets/node/js-quality/clones.js", r"MinTokens = (\d+)")))
 
 
 if __name__ == "__main__":

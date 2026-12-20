@@ -1,7 +1,7 @@
-// THE JS/TS EXTRACTOR of the general rule core (scripts/design-rules/, model.py's `Module`): each file's names, the
+// THE JS/TS EXTRACTOR of the design gate (model.py's `Module`): each file's names, the
 // effects it touches, the effects run when it is loaded, the module-level state its functions write, its stateful
 // and abstract types -- read from the parsers ESLint itself uses (espree for JS, typescript-estree for TS). The
-// RULES are not here: design_check.py and js_quality_report.py read these facts, as they read Python's and Scala's.
+// RULES are not here: design_check.py reads these facts, as they read Python's and Scala's.
 'use strict';
 
 const path = require('node:path');
@@ -320,8 +320,7 @@ function globalCallsAtLoad(program, bindings) {
   return found;
 }
 
-// THE DISPATCH HEADS (CLAUDE.md, "Side effects live at the leaves", item 6; the Scala measure's ratchets.quality.ThinDispatch, the
-// owner's rule of 2026-12-04): the top-level `if` / `switch` statements of a named function that dispatch on a DECIDED value
+// THE DISPATCH HEADS (the JVM measure's quality.ThinDispatch): the top-level `if` / `switch` statements of a named function that dispatch on a DECIDED value
 // -- a call over values that is no effect itself (its root a measured local module's binding, or a local name), a const
 // bound to one, a member of one, its negation -- with no `else if` and every arm STRAIGHT: values and calls over values, a
 // const naming one, one after another (a template literal only formats). Each head carries the call's module (`local:<name>`
@@ -494,7 +493,7 @@ function functionFacts(file, program, known) {
 }
 
 // [module, name] of every name read through an import of a measured local module (a whole module's by its members):
-// the split credit's evidence (vendor/ratchets/python/ratchets/splits.py).
+// the split credit's evidence (splits.py).
 function moduleReferences(file, program, known) {
   const bindings = importBindings(file, program, known);
   const found = new Set();
@@ -511,7 +510,7 @@ function moduleReferences(file, program, known) {
   return [...found].sort().map((pair) => JSON.parse(pair));
 }
 
-// THE OPTIONAL BOOLEANS (the owner, 2026-12-05: "no optional booleans if possible ... use enums"): a TS union of `boolean`
+// THE OPTIONAL BOOLEANS (no optional booleans if possible: use enums): a TS union of `boolean`
 // with `null` or `undefined`, and an optional `?: boolean` property or parameter -- a three-state value that wants a
 // named enum. JS has no types to read, so only TS files hold any.
 const absent = new Set(['TSNullKeyword', 'TSUndefinedKeyword']);

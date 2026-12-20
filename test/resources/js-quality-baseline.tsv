@@ -1,16 +1,14 @@
-# THE JS/TS QUALITY BASELINE (scripts/js-quality-report --update writes it; scripts/ci/js_quality_ratchet.py holds
-# every push touching production JS/TS to it). Every production function, file, clone set, module and directory
-# (scripts/js-quality/ratchet-areas.tsv: web/src/main/assets/js, infra/version-dashboard/src) past a limit, frozen:
+# THE JS/TS QUALITY BASELINE (python3 -m ratchets.js_quality update writes it; the gate holds every push touching production
+# JS/TS to it). Every production function, file, clone set and module cycle (the areas file's production areas) past a limit, frozen:
 #   limit         each kind's limit: a key without a row stays at or below it
 #   cognitive / cyclomatic / inner-defs   <file>:<function>[#n]                 Complexity:
 #   method-lines <file>:<function>[#n], file-lines <file>                       Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
-#   family <file>:<Root> (every family of implementations: its score), family-clones / -concepts / -bypass / -over-limit /
-#     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
-# A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (2026-12-16): a key kept on
-# purpose is a dated row of test/resources/quality-exceptions.tsv (its kind's trailer on the commit adding it; a family's:
-# family-exceptions.tsv). Tests and scripts are reported, not held.
+#   family <file>:<Root> and its family-clones / -concepts / -bypass / -over-limit / -drift smells (a consumer's extra rows):
+#     no trailer admits a rise
+# A row may only fall (update records it, no trailer); NO trailer adds or raises a row, nor a limit: a key kept on purpose is a dated row of the quality
+# exceptions table. Tests and scripts are reported, not held.
 limit	family	20
 limit	family-clones	0
 limit	family-concepts	0
