@@ -228,9 +228,11 @@ def relay(files: Files, argv: Sequence[str], cwd: str, log: str, now: Callable[[
     """Run `argv`, its whole output appended to `log` and its progress -- IdentityRuleAblation's `[ablation <cc>] ...`
     line per configuration and `[<cc>] FAILED: ...` -- printed as it comes, timed: a row cut off mid-run still shows in
     its job log how far it got (run 3559 timed out with every line of it in a log whose upload the timeout cancelled).
-    Past the deadline (read at each line) it ends the run's process group and raises Deadline."""
+    Its stdin is closed, never this process's terminal (a background process group touching the tty, as sbt's launcher
+    does with stty, is stopped); it leads a process group of its own, which past the deadline (read at each line) it ends,
+    raising Deadline."""
     how = machine.Ran(cwd, None, machine.PIPE, machine.STDOUT)
-    with machine.spawn(argv, how, own_group=True, stdin=None) as p:
+    with machine.spawn(argv, how, own_group=True) as p:
         assert p.stdout is not None  # stdout=PIPE
         lines = io.TextIOWrapper(p.stdout, encoding="utf-8", errors="replace")
         if follow(lines, lambda line: files.append_text(log, line), now, past_deadline):

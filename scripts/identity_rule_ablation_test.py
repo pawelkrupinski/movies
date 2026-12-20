@@ -125,6 +125,26 @@ class RelayTest(unittest.TestCase):
                                                              "16:23:20Z [de] FAILED: boom"])
             self.assertEqual(len(open(log, encoding="utf-8").read().splitlines()), 4)
 
+    def test_the_run_does_not_inherit_this_process_s_stdin(self):
+        # an inherited terminal stdin stops a background group that touches it (sbt's launcher runs stty)
+        import contextlib
+        import io
+        import tempfile
+        reader, writer = os.pipe()
+        os.write(writer, b"[ablation pl] leaked\n")
+        os.close(writer)
+        saved = os.dup(0)
+        os.dup2(reader, 0)
+        files = Files.in_memory()
+        try:
+            with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
+                ablation.relay(files, ["cat"], d, "/out/sbt.log")
+        finally:
+            os.dup2(saved, 0)
+            os.close(saved)
+            os.close(reader)
+        self.assertFalse(files.exists("/out/sbt.log"))  # cat read nothing, so nothing was logged
+
     def test_the_log_is_written_through_the_files_seam_and_the_clock_stamps_the_progress_in_utc(self):
         import contextlib
         import io
