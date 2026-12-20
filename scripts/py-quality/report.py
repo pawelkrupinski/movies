@@ -48,7 +48,6 @@ import baseline_ratchet  # noqa: E402
 from family_measure import family_rows, python_families  # noqa: E402
 import py_quality_ratchet  # noqa: E402
 import design_rules  # noqa: E402
-from ratchets import rules_table  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 ROOTS = ("scripts", ".github/scripts", "infra/bin", "infra/nix/bin", "infra/nix/files", "android/scripts", "ios/scripts")

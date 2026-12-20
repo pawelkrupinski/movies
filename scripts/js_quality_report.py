@@ -58,7 +58,6 @@ from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 from family_measure import families, family_rows, js_families  # noqa: E402
 import design_rules  # noqa: E402
-from ratchets import rules_table  # noqa: E402
 
 TOOLS = os.path.join(HERE, "js-quality")
 MANIFESTS = ("package.json", "package-lock.json")
