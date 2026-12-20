@@ -5,10 +5,9 @@ from __future__ import annotations
 
 from typing import Callable, Dict, List, Optional, Tuple
 
-import trailers
-from ratchets import baseline_ratchet
 
 from coupling_rows import EXEMPTIONS_PATH, FROZEN, QUALITY_EXCEPTIONS, Edges, Rows, limits, moved, of_kind
+from ratchets import baseline_ratchet  # on the path since coupling_rows imported trailers
 
 Renamed = Dict[Tuple[str, str], str]
 

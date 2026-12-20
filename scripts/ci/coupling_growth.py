@@ -5,11 +5,10 @@ from __future__ import annotations
 
 from typing import AbstractSet, Dict, List, Optional, Tuple
 
-import trailers
-from ratchets import baseline_ratchet
 
 from coupling_rows import (DISTANCE_CAP, DISTANCE_SPLIT_TOLERANCE, FROZEN, PRESENCE, VALUED, Layers, Rows, ceilings,
                            layer_of, limits, moved, of_kind, refrozen, remeasured_only)
+from ratchets import baseline_ratchet  # on the path since coupling_rows imported trailers
 
 DISTANCE_CUT = ("move a leaf value type down to models or tools, or a trait to the seam"
                 " (84a5db6d1 took services.movies from 0.39 to 0.28 so)")

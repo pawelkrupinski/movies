@@ -10,8 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
-import trailers
-from ratchets import baseline_ratchet
 import config_quality_ratchet
 import coupling_ratchet
 import estimate_lint
@@ -21,7 +19,7 @@ import nosync_report
 import py_quality_ratchet
 import quality_ratchet
 
-from ratchets import nosync_measure  # noqa: E402  (on the path since nosync_report imported ratchets_path)
+from ratchets import baseline_ratchet, nosync_measure  # noqa: E402  (on the path since nosync_report imported trailers)
 
 SHELL_BASELINE = "test/resources/shell-baseline.tsv"
 SHELL_KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")

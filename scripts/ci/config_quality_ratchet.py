@@ -15,8 +15,9 @@ import os
 import sys
 from typing import Dict, Tuple
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
-import trailers  # noqa: E402
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name) for name in ("lib", "ratchets_lib")]  # scripts/lib, the library path
+import ratchets_path  # noqa: E402
+ratchets_path.enable()  # the shared library (vendor/ratchets)
 from ratchets import baseline_ratchet  # noqa: E402
 
 TRAILERS: Dict[str, Tuple[str, ...]] = {"Length": ("file-lines",), "Duplication": ("copies", "clone-tokens")}

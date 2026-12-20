@@ -10,12 +10,11 @@ from __future__ import annotations
 import functools
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
-import trailers
-from ratchets import baseline_ratchet
 import ci_machine
 from coupling_growth import rises_recorded
 from coupling_rows import Fanouts, read_fanouts, update
 from trailers import text_at as file_at
+from ratchets import baseline_ratchet  # on the path since coupling_rows imported trailers
 
 VERDICTS_PATH = "test/resources/coupling-collaborators.tsv"
 RiseRefused = Callable[[str, str, str, List[str], Callable[[str, str], List[str]]], bool]  # the ratchet's `rise_refused(rng, path, header, rises, rose)`
