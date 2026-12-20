@@ -42,39 +42,39 @@ import signal
 import subprocess
 import sys
 import threading
+from dataclasses import dataclass
 from types import FrameType
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "lib"))
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 AGENT_NAME = re.compile(r"^(agent|red\d+|fixer\d*)-", re.IGNORECASE)
+TEST_PROCESS = re.compile(r"xcodebuild|xctest|XCTRunner")
+Spawn = Callable[[Sequence[str]], "subprocess.Popen[bytes]"]
 
 
-def xcrun(*args: str) -> "subprocess.CompletedProcess[str]":
-    return subprocess.run([os.environ.get("XCRUN", "xcrun"), *args], capture_output=True, text=True, timeout=60)
+@dataclass(frozen=True)
+class Settings:
+    """What the run takes from the environment (the test seams of the header), read once by main()."""
+    xcrun: str
+    ps_command: str
+    tree_command: str
+    ledger: str
+    poll: float
+    gov_run: str
+    gov_cores: str
 
-
-def booted() -> Dict[str, str]:
-    """{udid: name} of the booted Simulators."""
-    result = xcrun("simctl", "list", "devices", "-j")
-    if result.returncode != 0:
-        return {}
-    found: Dict[str, str] = {}
-    for devices in json.loads(result.stdout or "{}").get("devices", {}).values():
-        for device in devices:
-            if device.get("state") == "Booted":
-                found[device["udid"]] = device.get("name", "")
-    return found
-
-
-def ledger_dir() -> str:
-    return os.environ.get("KINOWO_IOS_SIM_LEDGER", os.path.expanduser("~/.cache/movies-ios-simulators"))
-
-
-def processes() -> List[str]:
-    command = os.environ.get("IOS_SIM_PS_COMMAND", "ps -axo pid=,etime=,args=")
-    return subprocess.run(command, shell=True, capture_output=True, text=True).stdout.splitlines()
+    @classmethod
+    def read(cls, env: Mapping[str, str], home: str, tools: str) -> "Settings":
+        return cls(env.get("XCRUN", "xcrun"), env.get("IOS_SIM_PS_COMMAND", "ps -axo pid=,etime=,args="),
+                   env.get("IOS_SIM_TREE_COMMAND", "ps -axo pid=,ppid="),
+                   env.get("KINOWO_IOS_SIM_LEDGER", os.path.join(home, ".cache/movies-ios-simulators")),
+                   float(env.get("IOS_SIM_POLL_SECONDS", "1")), env.get("GOV_RUN", os.path.join(tools, "gov-run")),
+                   env.get("IOS_SIM_GOV_CORES", "6"))
 
 
 def seconds(etime: str) -> int:
@@ -96,22 +96,25 @@ def age_and_users(udid: str, lines: List[str]) -> Tuple[Optional[int], bool]:
             continue
         if "launchd_sim" in args:
             age = seconds(etime)
-        elif re.search(r"xcodebuild|xctest|XCTRunner", args):
+        elif TEST_PROCESS.search(args):
             used = True
     return age, used
 
 
-def shutdown(files: Files, udid: str, why: str) -> None:
-    print(f"ios-simulators: shutting down {udid} ({why})", flush=True)
-    xcrun("simctl", "shutdown", udid)
-    files.remove(os.path.join(ledger_dir(), udid))
+def booted_in(listing: str) -> Dict[str, str]:
+    """{udid: name} of the booted Simulators `simctl list devices -j` says."""
+    found: Dict[str, str] = {}
+    for devices in json.loads(listing or "{}").get("devices", {}).values():
+        for device in devices:
+            if device.get("state") == "Booted":
+                found[device["udid"]] = device.get("name", "")
+    return found
 
 
-def descendants(root: int) -> Set[int]:
-    """The pids under `root` (itself included), from the process table's pid and ppid."""
-    command = os.environ.get("IOS_SIM_TREE_COMMAND", "ps -axo pid=,ppid=")
+def tree_of(root: int, table: str) -> Set[int]:
+    """The pids under `root` (itself included), from the process table's `pid ppid` lines."""
     children: Dict[int, List[int]] = {}
-    for line in subprocess.run(command, shell=True, capture_output=True, text=True).stdout.splitlines():
+    for line in table.splitlines():
         fields = line.split()
         if len(fields) == 2:
             children.setdefault(int(fields[1]), []).append(int(fields[0]))
@@ -124,33 +127,13 @@ def descendants(root: int) -> Set[int]:
     return tree
 
 
-def used_outside(udid: str, tree: Set[int]) -> bool:
+def named_outside(udid: str, tree: Set[int], lines: List[str]) -> bool:
     """Whether a test process outside `tree` names the Simulator: someone else's run owns it."""
-    for line in processes():
+    for line in lines:
         pid, _etime, args = (line.split(None, 2) + ["", ""])[:3]
-        if udid in args and re.search(r"xcodebuild|xctest|XCTRunner", args) and pid.isdigit() and int(pid) not in tree:
+        if udid in args and TEST_PROCESS.search(args) and pid.isdigit() and int(pid) not in tree:
             return True
     return False
-
-
-def claim(files: Files, udid: str) -> None:
-    files.write_text(os.path.join(ledger_dir(), udid), f"{os.getpid()}\n")
-
-
-def claim_fresh(files: Files, before: Set[str], child_pid: int, claimed: Set[str]) -> None:
-    """Claim each Simulator booted since `before` that no one else's test process names."""
-    fresh = [udid for udid in booted() if udid not in before and udid not in claimed]
-    tree = descendants(child_pid) if fresh else set()
-    for udid in fresh:
-        if not used_outside(udid, tree):
-            claimed.add(udid)
-            claim(files, udid)
-
-
-def watch_boots(files: Files, before: Set[str], child_pid: int, claimed: Set[str], stop: threading.Event) -> None:
-    """While the command runs, claim the Simulators it boots (the ledger: a killed run's are still swept)."""
-    while not stop.wait(float(os.environ.get("IOS_SIM_POLL_SECONDS", "1"))):
-        claim_fresh(files, before, child_pid, claimed)
 
 
 def reuse_booted(command: List[str], devices: Dict[str, str]) -> List[str]:
@@ -165,37 +148,36 @@ def reuse_booted(command: List[str], devices: Dict[str, str]) -> List[str]:
     return out
 
 
-def governed(command: List[str]) -> List[str]:
-    """`command` under a governor ticket sized for a Simulator boot plus the test run (a boot waits while the laptop is busy)."""
-    gov_run = os.environ.get("GOV_RUN", os.path.join(os.path.dirname(os.path.abspath(__file__)), "gov-run"))
-    return [gov_run, "--job", "ios-simulator", "--cores", os.environ.get("IOS_SIM_GOV_CORES", "6"), "--", *command]
+def fresh_since(devices: Dict[str, str], before: Set[str], claimed: Set[str]) -> List[str]:
+    """The booted Simulators that came up since `before` and are not `claimed` yet."""
+    return [udid for udid in devices if udid not in before and udid not in claimed]
 
 
-def run(files: Files, command: List[str]) -> int:
-    devices = booted()
-    before = set(devices)
-    child = subprocess.Popen(governed(reuse_booted(command, devices)))
-    claimed: Set[str] = set()
-    stop = threading.Event()
-    watcher = threading.Thread(target=watch_boots, args=(files, before, child.pid, claimed, stop), daemon=True)
-    watcher.start()
+def not_named_outside(udids: List[str], tree: Set[int], lines: List[str]) -> List[str]:
+    """The Simulators of `udids` no test process outside `tree` names: the ones this run owns."""
+    return [udid for udid in udids if not named_outside(udid, tree, lines)]
 
-    def forward(signum: int, _frame: Optional[FrameType]) -> None:
-        child.send_signal(signum)
 
-    signal.signal(signal.SIGTERM, forward)
-    signal.signal(signal.SIGINT, forward)
-    try:
-        status = child.wait()
-    finally:
-        stop.set()
-        watcher.join()
-        tree = descendants(child.pid)
-        for udid, name in booted().items():
-            if udid not in before and not used_outside(udid, tree):
-                claim(files, udid)
-                shutdown(files, udid, f"{name} was booted by `{command[0]}`")
-    return status if status >= 0 else 128 - status
+@dataclass(frozen=True)
+class Due:
+    """An agent's Simulator up past the idle bound: its udid, its name and how long it has been up."""
+    udid: str
+    name: str
+    age: int
+
+
+def due_for_sweep(devices: Dict[str, str], ledger: Set[str], lines: List[str], idle_hours: float) -> List[Due]:
+    """The booted Simulators a sweep shuts down."""
+    ages = {udid: idle_agent_age(udid, name, ledger, lines, idle_hours) for udid, name in devices.items()}
+    return [Due(udid, devices[udid], age) for udid, age in ages.items() if age is not None]
+
+
+def would_shut_down(due: List[Due]) -> List[str]:
+    return [f"ios-simulators: would shut down {d.name} {d.udid} (up {d.age // 3600} h)" for d in due]
+
+
+def sweep_summary(count: int, dry_run: bool) -> str:
+    return f"ios-simulators: {count} agent Simulator(s) {'to shut down' if dry_run else 'shut down'}"
 
 
 def idle_agent_age(udid: str, name: str, ledger: Set[str], lines: List[str], idle_hours: float) -> Optional[int]:
@@ -206,23 +188,101 @@ def idle_agent_age(udid: str, name: str, ledger: Set[str], lines: List[str], idl
     return None if age is None or age < idle_hours * 3600 or used else age
 
 
-def sweep(files: Files, idle_hours: float, dry_run: bool) -> None:
-    lines = processes()
-    ledger = set(files.list(ledger_dir())) if files.is_dir(ledger_dir()) else set()
-    swept = 0
-    for udid, name in booted().items():
-        age = idle_agent_age(udid, name, ledger, lines, idle_hours)
-        if age is None:
-            continue
-        if dry_run:
-            print(f"ios-simulators: would shut down {name} {udid} (up {age // 3600} h)")
-        else:
-            shutdown(files, udid, f"{name} up {age // 3600} h, an agent's")
-        swept += 1
-    print(f"ios-simulators: {swept} agent Simulator(s) {'to shut down' if dry_run else 'shut down'}")
+class Simulators:
+    """The Simulators on this machine, through the runner, the files and the process table it is handed."""
+
+    def __init__(self, runner: Runner, files: Files, settings: Settings, env: Mapping[str, str], spawn: Spawn) -> None:
+        self.runner, self.files, self.settings, self.env, self.spawn = runner, files, settings, env, spawn
+
+    def xcrun(self, *args: str) -> str:
+        """The stdout of `xcrun <args>` ("" when it failed)."""
+        done = self.runner.capture(Command([self.settings.xcrun, *args], self.env, timeout=60))
+        return done.stdout if done.code == 0 else ""
+
+    def shell_lines(self, command: str) -> str:
+        return self.runner.capture(Command(["/bin/sh", "-c", command], self.env)).stdout
+
+    def booted(self) -> Dict[str, str]:
+        return booted_in(self.xcrun("simctl", "list", "devices", "-j"))
+
+    def processes(self) -> List[str]:
+        return self.shell_lines(self.settings.ps_command).splitlines()
+
+    def descendants(self, root: int) -> Set[int]:
+        return tree_of(root, self.shell_lines(self.settings.tree_command))
+
+    def not_named_outside(self, udids: List[str], child_pid: int) -> List[str]:
+        """The Simulators of `udids` that no test process outside `child_pid`'s tree names (the process table read once)."""
+        if not udids:
+            return []
+        return not_named_outside(udids, self.descendants(child_pid), self.processes())
+
+    def shutdown(self, udid: str, why: str) -> None:
+        print(f"ios-simulators: shutting down {udid} ({why})", flush=True)
+        self.xcrun("simctl", "shutdown", udid)
+        self.files.remove(os.path.join(self.settings.ledger, udid))
+
+    def claim(self, udid: str) -> None:
+        self.files.write_text(os.path.join(self.settings.ledger, udid), f"{os.getpid()}\n")
+
+    def claim_fresh(self, before: Set[str], child_pid: int, claimed: Set[str]) -> None:
+        """Claim each Simulator booted since `before` that no one else's test process names."""
+        for udid in self.not_named_outside(fresh_since(self.booted(), before, claimed), child_pid):
+            claimed.add(udid)
+            self.claim(udid)
+
+    def watch_boots(self, before: Set[str], child_pid: int, claimed: Set[str], stop: threading.Event) -> None:
+        """While the command runs, claim the Simulators it boots (the ledger: a killed run's are still swept)."""
+        while not stop.wait(self.settings.poll):
+            self.claim_fresh(before, child_pid, claimed)
+
+    def governed(self, command: List[str]) -> List[str]:
+        """`command` under a governor ticket sized for a Simulator boot plus the test run (a boot waits while the laptop is busy)."""
+        return [self.settings.gov_run, "--job", "ios-simulator", "--cores", self.settings.gov_cores, "--", *command]
+
+    def run(self, command: List[str]) -> int:
+        devices = self.booted()
+        before = set(devices)
+        child = self.spawn(self.governed(reuse_booted(command, devices)))
+        claimed: Set[str] = set()
+        stop = threading.Event()
+        watcher = threading.Thread(target=self.watch_boots, args=(before, child.pid, claimed, stop), daemon=True)
+        watcher.start()
+
+        def forward(signum: int, _frame: Optional[FrameType]) -> None:
+            child.send_signal(signum)
+
+        signal.signal(signal.SIGTERM, forward)
+        signal.signal(signal.SIGINT, forward)
+        try:
+            status = child.wait()
+        finally:
+            stop.set()
+            watcher.join()
+            self.shut_down_new(before, child.pid, command[0])
+        return status if status >= 0 else 128 - status
+
+    def shut_down_new(self, before: Set[str], child_pid: int, command: str) -> None:
+        """Shut down each Simulator booted since `before` that no test process outside `child_pid`'s tree names."""
+        devices = self.booted()
+        for udid in self.not_named_outside(fresh_since(devices, before, set()), child_pid):
+            self.claim(udid)
+            self.shutdown(udid, f"{devices[udid]} was booted by `{command}`")
+
+    def ledger(self) -> Set[str]:
+        """The udids of the ledger: the Simulators a run claimed."""
+        return set(self.files.list(self.settings.ledger)) if self.files.is_dir(self.settings.ledger) else set()
+
+    def due(self, idle_hours: float) -> List[Due]:
+        """The agents' Simulators up past `idle_hours` (the ledger, the process table and the Simulators read once)."""
+        return due_for_sweep(self.booted(), self.ledger(), self.processes(), idle_hours)
+
+    def shut_down(self, due: List[Due]) -> None:
+        for d in due:
+            self.shutdown(d.udid, f"{d.name} up {d.age // 3600} h, an agent's")
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command")
     runner = sub.add_parser("run")
@@ -231,14 +291,22 @@ def main():
     sweeper.add_argument("--idle-hours", type=float, default=2)
     sweeper.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
-    files = Files.here()
+    env = machine.environment()  # the composition root: the one environment and runner every method is handed
+    simulators = Simulators(SubprocessRunner(), Files.here(), Settings.read(env, machine.home(), HERE), env,
+                            lambda argv: machine.spawn(argv))
     if args.command == "run":
         rest = args.rest[1:] if args.rest[:1] == ["--"] else args.rest
         if not rest:
             parser.error("run needs a command")
-        sys.exit(run(files, rest))
+        sys.exit(simulators.run(rest))
     if args.command == "sweep":
-        sweep(files, args.idle_hours, args.dry_run)
+        due = simulators.due(args.idle_hours)
+        if args.dry_run:
+            for line in would_shut_down(due):
+                print(line)
+        else:
+            simulators.shut_down(due)
+        print(sweep_summary(len(due), args.dry_run))
         return
     parser.print_help()
     sys.exit(2)
