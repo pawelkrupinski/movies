@@ -149,7 +149,6 @@ mixed	scripts/ci/identity_takes_check_verdict.py:refresh_marker	3
 mixed	scripts/ci/job_metrics.py:_report_paths	3
 mixed	scripts/ci/js_quality_ratchet.py:production_paths	6
 mixed	scripts/ci/mirror_pinned_images.py:Skopeo.call	4
-mixed	scripts/ci/mirror_pinned_images.py:Skopeo.served	3
 mixed	scripts/ci/pinned_corpus.py:Pinned.fetch	5
 mixed	scripts/ci/population_walk_diff.py:_judge_walk_command	3
 mixed	scripts/ci/preflight.py:Preflight.sdkmanager	6

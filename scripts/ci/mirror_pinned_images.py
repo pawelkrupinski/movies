@@ -46,7 +46,7 @@ class Skopeo:
 
     def call(self, argv: Sequence[str], seconds: float, stdin: Optional[str] = None) -> int:
         try:
-            return subprocess.run(["skopeo", *argv], env=self.env, input=stdin, text=True, timeout=seconds,
+            return ci_machine.run(["skopeo", *argv], env=self.env, input_text=stdin, timeout=seconds,
                                   stdin=None if stdin is not None else subprocess.DEVNULL).returncode
         except subprocess.TimeoutExpired:
             return 124
@@ -56,12 +56,10 @@ class Skopeo:
     def served(self, ref: str) -> str:
         """The sha256 of the manifest the registry serves for `ref`, "" when it serves none."""
         try:
-            done = subprocess.run(["skopeo", "inspect", "--raw", "--retry-times", "2", ref], env=self.env,
-                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                  timeout=READ_SECONDS)
-        except (subprocess.TimeoutExpired, OSError):
+            done = ci_machine.capture_bytes(["skopeo", "inspect", "--raw", "--retry-times", "2", ref], READ_SECONDS, self.env)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
             return ""
-        return "sha256:" + hashlib.sha256(done.stdout).hexdigest() if done.returncode == 0 else ""
+        return "sha256:" + hashlib.sha256(done.stdout).hexdigest()
 
     def login(self, registry: str, user: str, token: str) -> None:
         if self.call(["login", registry, "-u", user, "--password-stdin"], 60, stdin=token) != 0:

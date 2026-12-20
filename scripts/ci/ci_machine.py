@@ -100,9 +100,12 @@ def run_while(argv: Sequence[str], env: Mapping[str, str], every: float, keep_go
                     return None
 
 
-def capture_bytes(argv: Sequence[str], timeout: Optional[float] = None) -> "subprocess.CompletedProcess[bytes]":
-    """A command run to completion with its output captured as bytes, raising CalledProcessError on a failure."""
-    return subprocess.run(list(argv), check=True, capture_output=True, timeout=timeout)
+def capture_bytes(argv: Sequence[str], timeout: Optional[float] = None,
+                  env: Optional[Mapping[str, str]] = None) -> "subprocess.CompletedProcess[bytes]":
+    """A command run to completion with its output captured as bytes, raising CalledProcessError on a failure; `env` is
+    the child's whole environment (this process's own when None)."""
+    return subprocess.run(list(argv), check=True, capture_output=True, timeout=timeout,
+                          env=dict(env) if env is not None else None)
 
 
 def stream_lines(argv: Sequence[str], on_line: Callable[[str], None]) -> int:
