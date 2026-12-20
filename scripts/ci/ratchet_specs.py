@@ -62,7 +62,8 @@ def build() -> List[Family]:
     coupling = coupling_ratchet.BASELINE_PATH
     return [
         *_quality(),
-        Family("coupling", coupling, ("fanout", "distance", "cycle-edge", "ce", "databag", "datafanout", "module-edge"), prefixed=False, path_keyed=False, scala=True,
+        Family("coupling", coupling, ("fanout", "distance", "cycle-edge", "ce", "databag", "datafanout", "module-edge", "logic-fanout",
+                                         "collaborator-distance"), prefixed=False, path_keyed=False, scala=True,
                zero_limit=("cycle-edge",)),
         Family("js", js_quality_ratchet.BASELINE, _frozen(js_quality_ratchet.KINDS), path_keyed=False,
                zero_limit=js_quality_ratchet.FAMILY_KINDS[1:]),  # a family's smell components: every row is past 0

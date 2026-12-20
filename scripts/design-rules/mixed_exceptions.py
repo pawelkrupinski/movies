@@ -68,13 +68,18 @@ FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|param
         " | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>")
 
 
+def line_keyed(key: str) -> bool:
+    """A `<path>:<line>` key of a Scala source."""
+    path, _, line = key.rpartition(":")
+    return path.endswith(".scala") and line.isdigit()
+
+
 def well_formed(cols: Sequence[str]) -> bool:
     """A `copies` key is its sorted file set (two or more paths), a `partial-call` or `string-id` key a source; any other kind's a `<path>:<Owner.method>`."""
     if cols[0] in PER_SOURCE:
         return cols[1].endswith(".scala") and ":" not in cols[1]
     if cols[0] in VALUE_CLASS_KINDS:
-        path, _, line = cols[1].rpartition(":")
-        return path.endswith(".scala") and line.isdigit()
+        return line_keyed(cols[1])
     if cols[0] in FAMILY_KINDS:
         return all(part.isidentifier() for part in cols[1].split("."))
     if cols[0] == "test-clone-lines":
