@@ -8,8 +8,9 @@ nix/files/identity-regressions.py -- E302 -- and monitoring-1's closure failed t
 
 This finds every writePython3Bin in nix/, rebuilds the text its builder lints -- the writer's own interpreter line
 prepended, and the file's first line dropped where the expression does (`lib.drop 1`, fleet/auto-apply.nix: that is
-where an E265 hides, invisible to a lint of the source file) -- and runs flake8 over it with exactly that writer's
-ignores. Its flake8 is pinned (scripts/flake8-requirements.txt, via scripts/python-venv).
+where an E265 hides, invisible to a lint of the source file), and the line that finds the modules beside it swapped for
+the store copy's path as the expression swaps it (where an import only that line used turns unused, F401: Stage NixOS
+closures #285, 2026-12-20) -- and runs flake8 over it with exactly that writer's ignores. Its flake8 is pinned (scripts/flake8-requirements.txt, via scripts/python-venv).
 
 Run: python3 infra/test/test_nix_python_writers.py   (also run by infra/bin/check)
 """
@@ -29,8 +30,9 @@ REPO = INFRA.parent
 WRITER = re.compile(r'writePython3Bin\s+"(?P<name>[^"]+)"(?P<body>.*?)builtins\.readFile\s+(?P<path>[^\s)]+)', re.S)
 IGNORE = re.compile(r'flakeIgnore\s*=\s*\[(?P<codes>[^\]]*)\]')
 # the one line a script keeps to find the modules beside it, which its nix expression swaps for the store copy
-SWAPPED = re.compile(r'^sys\.path\.insert\(0, os\.path\.join\(os\.path\.dirname\(os\.path\.realpath\(__file__\)\), '
-                     r'"(?P<folder>[^"]+)"\)\)$', re.M)
+SWAPPED = re.compile(r'^sys\.path\.insert\(0, (?:os\.path\.join\(os\.path\.dirname\(os\.path\.realpath\(__file__\)\), '
+                     r'"(?P<folder>[^"]+)"\)|str\(pathlib\.Path\(__file__\)\.resolve\(\)\.parent / "(?P<path_folder>[^"]+)"\))\)$',
+                     re.M)
 # the line writePython3Bin puts first; flake8 reads any interpreter path alike
 BUILT_SHEBANG = "#! /nix/store/0000000000000000000000000000000-python3/bin/python3\n"
 
@@ -59,6 +61,8 @@ def built_text(writer: Writer) -> str:
     text = writer.source.read_text()
     if writer.drops_first_line:
         text = "\n".join(text.split("\n")[1:])
+    # the nix expression swaps the module-path line for the store copy's path, so an import only it used goes unused
+    text = SWAPPED.sub(lambda m: 'sys.path.insert(0, "/nix/store/%s-%s")' % ("0" * 32, m["folder"] or m["path_folder"]), text)
     return BUILT_SHEBANG + text
 
 
@@ -67,7 +71,7 @@ def module_files(writer: Writer) -> List[pathlib.Path]:
     (nixos-auto-apply.py's `nixos_auto_apply/`), shipped as a store copy that line is swapped for. The build lints only
     the script, so the pieces are linted here with the writer's ignores."""
     named = SWAPPED.search(writer.source.read_text())
-    folder = writer.source.parent / named["folder"] if named else None
+    folder = writer.source.parent / (named["folder"] or named["path_folder"]) if named else None
     return sorted(folder.glob("*.py")) if folder and folder.is_dir() else []
 
 
@@ -136,6 +140,14 @@ class NixPythonWritersTest(unittest.TestCase):
             source.write_text("#!/usr/bin/env python3\nX = 1\n")
             self.assertIn("E265", lint(Writer(source, "kept", source, ["E501"], False), flake8()))
             self.assertEqual("", lint(Writer(source, "dropped", source, ["E501"], True), flake8()))
+
+    def test_the_lint_sees_the_module_path_line_as_the_build_swaps_it(self) -> None:
+        # `os` used only by the line nix swaps for a store path is unused in the built script (Stage NixOS closures #285)
+        line = 'sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "parts"))'
+        with tempfile.TemporaryDirectory() as tmp:
+            source = pathlib.Path(tmp, "swapped.py")
+            source.write_text("import os\nimport sys\n" + line + "\n")
+            self.assertIn("F401 'os' imported but unused", lint(Writer(source, "swapped", source, ["E501"], False), flake8()))
 
 
 if __name__ == "__main__":

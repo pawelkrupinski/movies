@@ -104,14 +104,13 @@ that the build can tell them apart.
 # version floor here is a prover that cannot run, which is the same as no prover.
 from __future__ import annotations
 import argparse
-import os
 import pathlib
 import sys
 
 # The pieces beside it. Run as a script, this file's own directory leads sys.path and `nixos_auto_apply/` is
 # found from it; fleet/auto-apply.nix swaps this one line for the store copy of that directory, because the
 # built script lives in the store and its siblings do not.
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "nixos_auto_apply"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "nixos_auto_apply"))
 from applier_clock import now  # noqa: E402
 from applier_decide import classify_and_apply  # noqa: E402
 from applier_files import pass_lock, seconds_since_modified  # noqa: E402

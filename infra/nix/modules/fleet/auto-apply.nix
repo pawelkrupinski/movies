@@ -63,7 +63,7 @@ let
     # swapped for that copy's path. infra/test/test_nix_python_writers.py lints the modules with this
     # writer's ignores and fails when the line it swaps is no longer in the source.
     (builtins.replaceStrings
-      [ ''sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "nixos_auto_apply"))'' ]
+      [ ''sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "nixos_auto_apply"))'' ]
       [ ''sys.path.insert(0, "${../../files/nixos_auto_apply}")'' ]
       (lib.concatStringsSep "\n"
         (lib.drop 1 (lib.splitString "\n" (builtins.readFile ../../files/nixos-auto-apply.py)))));
