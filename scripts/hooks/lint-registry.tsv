@@ -385,3 +385,4 @@ scrapers:services.cinemas.de.ArsenalBerlinWireSpec	test/resources/fixtures/arsen
 scrapers:services.cinemas.us.SquarespaceEventsWireSpec	test/resources/fixtures/squarespace/www.acmescreeningroom.org/*
 scrapers:services.cinemas.pl.MultikinoWireSpec	test/resources/fixtures/multikino/*
 scrapers:services.cinemas.uk.SpektrixWireSpec	test/resources/fixtures/spektrix/system.spektrix.com/onfife/api/v3/*
+repochecks:deploy.CouplingTablesSpec	scripts/ci/coupling_tables.py scripts/ci/coupling_tables_test.py scripts/ci/coupling_rows.py scripts/ci/coupling_exemption_table.py test/resources/coupling-baseline.tsv test/resources/coupling-layers.tsv test/resources/coupling-exemptions.tsv vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/Coupling.scala vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/DataCoupling.scala */src/main/scala/*

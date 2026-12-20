@@ -68,29 +68,43 @@ def exempt_registries(exemptions_text: str) -> List[str]:
             if cols[0] in FAN_OUT_KINDS and len(cols) > 1 and pattern_matches(cols[1], name)]
 
 
+def _layer_or_rank_problems(cols: List[str], layers: Set[str], seen_ranks: Set[str]) -> List[str]:
+    kind, why = cols[0], cols[-1].strip()
+    if len(cols) != 4 or not cols[1].isdigit():
+        return [f"a `{kind}` row is `{kind} <number> <package> <why>`: {cols}"]
+    if not why:
+        return [f"the {kind} row of {cols[2]} has no why"]
+    if kind != "rank":
+        return []
+    if cols[2] in seen_ranks:
+        return [f"{cols[2]} has two rank rows"]
+    if not any(cols[2] == p or cols[2].startswith(p + ".") for p in layers):
+        return [f"the rank row of {cols[2]} sits in no layer"]
+    return []
+
+
+def _described_row_problems(cols: List[str]) -> List[str]:
+    kind = cols[0]
+    if len(cols) != 3 or not cols[-1].strip():
+        return [f"an `{kind}` row is `{kind} <what> <why>`, and its why is not empty: {cols}"]
+    return []
+
+
 def layer_table_shape(text: str) -> List[str]:
     """The rows the library's Layers.parse refuses, and the ones that would leave a package with no place."""
     problems: List[str] = []
     seen_ranks: Set[str] = set()
-    layers = {cols[2] for cols in rows_of(text) if cols[0] == "layer" and len(cols) > 2}
-    for cols in rows_of(text):
-        kind, why = cols[0], (cols[-1].strip() if len(cols) > 1 else "")
-        if kind in ("layer", "rank"):
-            if len(cols) != 4 or not cols[1].isdigit():
-                problems.append(f"a `{kind}` row is `{kind} <number> <package> <why>`: {cols}")
-            elif not why:
-                problems.append(f"the {kind} row of {cols[2]} has no why")
-            elif kind == "rank" and cols[2] in seen_ranks:
-                problems.append(f"{cols[2]} has two rank rows")
-            elif kind == "rank" and not any(cols[2] == p or cols[2].startswith(p + ".") for p in layers):
-                problems.append(f"the rank row of {cols[2]} sits in no layer")
-            if kind == "rank" and len(cols) > 2:
+    rows = rows_of(text)
+    layers = {cols[2] for cols in rows if cols[0] == "layer" and len(cols) > 2}
+    for cols in rows:
+        if cols[0] in ("layer", "rank"):
+            problems += _layer_or_rank_problems(cols, layers, seen_ranks)
+            if cols[0] == "rank" and len(cols) > 2:
                 seen_ranks.add(cols[2])
-        elif kind in ("allow", "infrastructure"):
-            if len(cols) != 3 or not why:
-                problems.append(f"an `{kind}` row is `{kind} <what> <why>`, and its why is not empty: {cols}")
+        elif cols[0] in ("allow", "infrastructure"):
+            problems += _described_row_problems(cols)
         else:
-            problems.append(f"unknown row kind `{kind}`: {cols}")
+            problems.append(f"unknown row kind `{cols[0]}`: {cols}")
     return problems
 
 
