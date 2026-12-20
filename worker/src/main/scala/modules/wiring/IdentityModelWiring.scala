@@ -231,16 +231,17 @@ trait IdentityModelWiring { self: WorkerWiring =>
   // `KINOWO_IDENTITY_SHADOW_LOOKUP_RATE` per minute, the answers filed in the model's TMDB store.
   lazy val lookupFill: services.lookupfill.LookupFill =
     new services.lookupfill.LookupFill(
-      questions   = now => identityModel.peek(WorkerWiring.IdentityModelPeek, now.toEpochMilli).fold(services.identity.vocabulary.AnswersChanged.Empty)(_.gaps),
+      wanted      = services.lookupfill.LookupFill.Wanted(
+        questions = now => identityModel.peek(WorkerWiring.IdentityModelPeek, now.toEpochMilli).fold(services.identity.vocabulary.AnswersChanged.Empty)(_.gaps),
+        renewals  = identityRenewals.due,
+        ledger    = new services.lookupfill.LookupFillLedger(identityQuestionMemory, identityTmdbNormalizer.recordAbsent)),
       chain       = new services.lookupfill.LookupFillChain(tmdbClientOver, enrichmentFetch, identityTmdbNormalizer, lookupFillTurns),
-      ledger      = new services.lookupfill.LookupFillLedger(identityQuestionMemory, identityTmdbNormalizer.recordAbsent),
-      renewals    = identityRenewals.due,
-      rate        = configuration.identityLookupFillRate(WorkerWiring.DefaultLookupFillRate),
-      window      = identityLookupFillInterval,
-      metrics     = workerMetrics.identityLookupFill.lookupsForCountry(country.code),
+      pacing      = services.lookupfill.LookupFill.Pacing(
+        rate      = () => configuration.identityLookupFillRate(WorkerWiring.DefaultLookupFillRate),
+        window    = () => identityLookupFillInterval),
+      reporting   = services.lookupfill.LookupFill.Reporting(workerMetrics.identityLookupFill.lookupsForCountry(country.code), ticks),
       executor    = lookupFillExecutor,
-      clock       = clock,
-      ticks       = ticks)
+      clock       = clock)
 
   /** Fills the model's gaps as a drain finds them, not only on the period below (which stays for what ages: refreshes
    *  due, gaps remembered as unanswered). A round asks what the rate allows since the last. */

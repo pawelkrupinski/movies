@@ -57,12 +57,13 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
                    ticks: TickRecorder = TickRecorder.Unrecorded,
                    executor: java.util.concurrent.ExecutorService = DaemonExecutors.directExecutor()) = {
     val normalized = new TmdbNormalizer(store)
-    new LookupFill(at => { askedAt += at; gaps(store) }, new LookupFillChain(new clients.HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k"))),
-      service, normalized, LookupFillSpec.recordedTurns(sleeps)), IdentityLookupFillRate(rate), IdentityLookupFillInterval(30.minutes), rounds += _,
-      executor, renewals,
-      // a memory of its own unless the test shares one: nothing remembered, every gap due
-      new LookupFillLedger(memory.getOrElse(new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")), normalized.recordAbsent),
-      fillClock, ticks)
+    new LookupFill(
+      LookupFill.Wanted(at => { askedAt += at; gaps(store) }, renewals,
+        // a memory of its own unless the test shares one: nothing remembered, every gap due
+        new LookupFillLedger(memory.getOrElse(new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")), normalized.recordAbsent)),
+      new LookupFillChain(new clients.HttpTmdbClient(_, apiKey = Some(settings.TmdbApiKey("k"))), service, normalized, LookupFillSpec.recordedTurns(sleeps)),
+      LookupFill.Pacing(() => IdentityLookupFillRate(rate), () => IdentityLookupFillInterval(30.minutes)),
+      LookupFill.Reporting(rounds += _, ticks), executor, fillClock)
   }
 
   /** What the identity model over the store's answers finds unanswered — what a round asks. */

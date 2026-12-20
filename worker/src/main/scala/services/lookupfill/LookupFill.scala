@@ -173,19 +173,16 @@ object LookupFillMetrics {
  * round at a time; a tick that finds one running starts none.
  */
 final class LookupFill(
-  questions:   java.time.Instant => AnswersChanged,
+  // What a round asks: the model's gaps, the renewals due and the ledger of which gaps are due.
+  wanted:      LookupFill.Wanted,
   chain:       LookupFillChain,
-  rate:        => IdentityLookupFillRate,
-  window:      => settings.IdentityLookupFillInterval,
-  metrics:     LookupFillMetrics,
+  pacing:      LookupFill.Pacing,
+  // Where each round is reported: the metrics, and the `ScheduledTickStale` tick ([[LookupFill.Tick]]) of each round that ran
+  // to its end: its schedule ([[LookupFillSchedule]]) only hands a round to `executor`, so a round that hangs or fails every
+  // time is seen here or nowhere.
+  reporting:   LookupFill.Reporting,
   executor:    ExecutorService,
-  renewals:    java.time.Instant => Seq[Question],
-  // What the fill keeps of its questions: which gaps are due, and what each round's asks came to.
-  ledger:      LookupFillLedger,
-  clock:       java.time.Clock,
-  // Where each round that ran to its end is reported (`ScheduledTickStale`, tick [[LookupFill.Tick]]): its schedule
-  // ([[LookupFillSchedule]]) only hands a round to `executor`, so a round that hangs or fails every time is seen here or nowhere.
-  ticks:       tools.TickRecorder
+  clock:       java.time.Clock
 ) extends Logging {
   // When the last round began: a round's allowance is the rate over the time since, never more than a `window` —
   // rounds run as the model finds gaps (`EventTrigger`), not only once a window, and must not ask more for it.
@@ -195,13 +192,13 @@ final class LookupFill(
   private val current = new AtomicReference[Option[IdentityLookupFillRate]](None)
 
   /** The rate the next round runs at: the configured one, less any back-off still in force. */
-  def effectiveRate: IdentityLookupFillRate = LookupFill.effective(current.get, rate)
+  def effectiveRate: IdentityLookupFillRate = LookupFill.effective(current.get, pacing.rate())
 
   /** One round at `now`, the unit's one clock read: its gaps, memory, renewals and tick completion all take it. */
   def round(now: java.time.Instant): LookupFillRound = {
     // the configuration and the window, each read once for the round
-    val configured = rate
-    val every      = window.value
+    val configured = pacing.rate()
+    val every      = pacing.window().value
     val at         = LookupFill.effective(current.get, configured)
     val span       = LookupFill.span(lastRound.getAndSet(Some(now)), now, every)
     // Each ask but the first on a turn of the round's pace; the turns end with the round, however it ends.
@@ -213,15 +210,15 @@ final class LookupFill(
       // Exactly the questions the identity model found unanswered, and the records it lacks — never
       // a walk of every listing's questions: the model knows its gaps. A record a newly answered
       // search names is the model's gap after its next drain, and the next round's question.
-      val outcomes = ledger.askDue(ledger.due(questions(now), now), asker, budget)
-      ledger.remember(outcomes, budget, now)
+      val outcomes = wanted.ledger.askDue(wanted.ledger.due(wanted.questions(now), now), asker, budget)
+      wanted.ledger.remember(outcomes, budget, now)
       renew(asker, budget, now)
-      ledger.roundEnded(budget, now)
+      wanted.ledger.roundEnded(budget, now)
       current.set(Some(LookupFill.next(at, configured, budget.paceOverloaded)))
       val r = LookupFillRound(budget.asked.get(), budget.answered.get(), budget.failed.get(), budget.deferred.get(),
         budget.backedOff, at)
-      metrics.round(r)
-      ticks.completed(LookupFill.Tick, every, now)
+      reporting.metrics.round(r)
+      reporting.ticks.completed(LookupFill.Tick, every, now)
       logger.info(s"identity lookup fill: asked ${r.asked} (${r.answered} answered, ${r.failed} failed), deferred ${r.deferred} " +
         s"at ${at.perMinute}/min${if (r.backedOff) s" — backed off ${budget.overloadedHosts.toSeq.sorted.mkString(", ")}" else ""}")
       r
@@ -233,7 +230,7 @@ final class LookupFill(
 
   /** With what the allowance has left, the aged questions, records and people asked again ([[QuestionRenewals]]). */
   private def renew(asker: LookupFillAsker, budget: LookupFillBudget, now: java.time.Instant): Unit =
-    renewals(now).iterator.takeWhile(_ => budget.remaining > 0).foreach(asker.askAgain)
+    wanted.renewals(now).iterator.takeWhile(_ => budget.remaining > 0).foreach(asker.askAgain)
 
   /** Start a round in the background unless one is running. A worker's shutdown interrupts a round
    *  waiting its turn or mid-fetch: that ends it, interrupt re-asserted, rather than escaping `NonFatal` as an
@@ -252,6 +249,17 @@ final class LookupFill(
 }
 
 object LookupFill {
+  /** What a round asks: the model's `questions` (its unanswered gaps as of an instant), the `renewals` that have aged, and
+   *  the `ledger` of which gaps are due and what each round's asks left in the question memory. */
+  final case class Wanted(questions: java.time.Instant => AnswersChanged, renewals: java.time.Instant => Seq[Question], ledger: LookupFillLedger)
+
+  /** How fast a round asks: the configured `rate` per minute and the `window` (the fill's interval) its allowance is taken
+   *  over, each read once a round (they are the live configuration's). */
+  final case class Pacing(rate: () => IdentityLookupFillRate, window: () => settings.IdentityLookupFillInterval)
+
+  /** Where a round is reported: its `metrics`, and the `ticks` recorder its completion is told to. */
+  final case class Reporting(metrics: LookupFillMetrics, ticks: tools.TickRecorder)
+
   /** The fill's tick: armed by its schedule ([[LookupFillSchedule]]), completed by each round that ran to its end. */
   val Tick = "identity-lookup-refresh"
 
