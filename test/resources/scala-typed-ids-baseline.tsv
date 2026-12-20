@@ -1,5 +1,5 @@
 # THE SCALA TYPED-IDS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (quality.TypedIds; CLAUDE.md,
+# Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (ratchets.quality.TypedIds; CLAUDE.md,
 # "Typed ids, not strings"), frozen to be fixed:
 #   string-id  <path>, its parameters and fields named `...Id` / `...Ids` (or a city's or venue's slug) declared a bare
 #              String, Int or Long, or a collection of one

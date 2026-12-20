@@ -1,5 +1,5 @@
 # THE SCALA HAND-JSON BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every production source reading JSON by hand on 2026-12-13 (quality.HandJson; CLAUDE.md, "JSON is decoded into classes";
+# Every production source reading JSON by hand on 2026-12-13 (ratchets.quality.HandJson; CLAUDE.md, "JSON is decoded into classes";
 # the owner: "I want all json to be mapped to classes and then used"), frozen to be converted:
 #   limit      hand-json 0: a source without a row reads no JSON by hand
 #   hand-json  <path>, its lookups on a value (`js \ "x"`, `js \\ "x"`, `js \ 0`), node matches (`case JsObject(...)`,

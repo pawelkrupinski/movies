@@ -1,5 +1,5 @@
 # THE COMPLEXITY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every production method (*/src/main of a deployed module, quality.MethodMeasures) past a limit, frozen at its value:
+# Every production method (*/src/main of a deployed module, ratchets.quality.MethodMeasures) past a limit, frozen at its value:
 #   limit       cognitive / cyclomatic / inner-defs: a method without a row stays at or below it
 #   cognitive   <path>:<Owner.method>, its cognitive complexity (SonarSource's, nesting increments included)
 #   cyclomatic  <path>:<Owner.method>, its cyclomatic complexity (McCabe)

@@ -1,5 +1,5 @@
 # THE SCALA POINT-MARKERS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every Scala TEST source's test cases (quality.PointMarkers; the owner, 2026-12-17): `thePoint { }` (testkit's tools.ThePoint) wraps
+# Every Scala TEST source's test cases (ratchets.quality.PointMarkers; the owner, 2026-12-17): `thePoint { }` (testkit's tools.ThePoint) wraps
 # the assertions a test exists to make, once, as its last statement. `point-marker <path>`: misplaced markers, limit 0, never a row.
 # A marker is optional (the owner, 2026-12-17): a test without one has every assertion essential.
 limit	point-marker	0

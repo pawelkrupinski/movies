@@ -1,5 +1,5 @@
 # THE TEST LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# Every Scala TEST method (`<module>/src/{test,it,page}/scala`, testkit, itkit: quality.TestClones) past the production method
+# Every Scala TEST method (`<module>/src/{test,it,page}/scala`, testkit, itkit: ratchets.quality.TestClones) past the production method
 # limit, frozen at its length at its introduction (the owner, 2026-12-16: "make it a rule for new code (add ratchets where missing)"):
 #   limit              test-method-lines 50: a test method without a row stays at or below it
 #   test-method-lines  <path>:<Owner.method>, the lines from its `def` (or member `val`) to its body's end

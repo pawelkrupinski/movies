@@ -1,5 +1,5 @@
 # THE SCALA VALUE-CLASS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every Scala source holding a lambda `x => f(x.value)` over a value class, `f` a function value, which Scala 3.10.1 eta-reduces
-# into a ClassCastException (quality.ValueClassLambdas; the owner, 2026-12-17), frozen and only falling; no trailer admits a rise:
+# into a ClassCastException (ratchets.quality.ValueClassLambdas; the owner, 2026-12-17), frozen and only falling; no trailer admits a rise:
 #   limit value-class-lambda 0; value-class-lambda <path>, its crashing lambdas (a parameter typed opaque is none)
 limit	value-class-lambda	0

@@ -1,5 +1,5 @@
 # THE SCALA SAFETY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
-# What the four safety rules found in the production Scala on 2026-12-09 (quality.Safety; CLAUDE.md, "Errors are seen,
+# What the four safety rules found in the production Scala on 2026-12-09 (ratchets.quality.Safety; CLAUDE.md, "Errors are seen,
 # calls are total, signatures are small"), frozen to be fixed:
 #   swallowed-error    <path>:<Owner.method>, the errors it swallows (a catch-all arm or recover that neither logs, counts,
 #                      rethrows nor carries the error; a `Try(...).toOption` / `.getOrElse`)
@@ -9,7 +9,7 @@
 #   parameters         <path>:<Owner.method|.this>, its explicit parameters past the limit 6
 #   list-empty         <path> of ANY Scala source (tests and project/ too), its `List.empty` / `List()` (write `Nil`)
 #   list-append        <path> of any Scala source, its appends to a certain List (`:+`, `:+=`, `++ List(...)`): prepend and
-#                      reverse, or grow a Vector (quality.ListIdioms; the owner, 2026-12-13: none, and no exception row)
+#                      reverse, or grow a Vector (ratchets.quality.ListIdioms; the owner, 2026-12-13: none, and no exception row)
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
 # dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.
 limit	swallowed-error	0

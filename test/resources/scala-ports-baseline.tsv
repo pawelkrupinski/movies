@@ -1,6 +1,6 @@
 # THE SCALA PORTS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every Scala source -- production, test, it, fixtures and the kits -- holding a link of a registered port's chain that
-# bypasses its forwarding base, a transport built by hand, or a client subclassing the port on 2026-12-14 (quality.PortDecorators;
+# bypasses its forwarding base, a transport built by hand, or a client subclassing the port on 2026-12-14 (ratchets.quality.PortDecorators;
 # the ports are the `port` rows of test/resources/design-rules.tsv; CLAUDE.md, "A port's cross-cutting concerns are decorators";
 # the owner: "add a rule that would do the HttpFetch refactoring generically in the future"), frozen to be folded:
 #   limit                 each kind 0: a source without a row holds none

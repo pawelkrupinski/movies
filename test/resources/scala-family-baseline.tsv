@@ -1,6 +1,6 @@
 # THE SCALA FAMILY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every family of implementations -- an open trait or abstract class and every class, object and anonymous instance reaching it,
-# production and test (quality.Families; CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14) --
+# production and test (ratchets.quality.Families; CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14) --
 # EVERY one, past the design rules' `family-score` or not (the owner, 2026-12-15), frozen with its smells:
 #   limit             family: a NEW family is recorded only at or below it (and its components with it); each component 0
 #   family            <root FQN>, its score: round(100 x smell / max(judged members, 10) + 20 x bypassing / wrapping members), smell =

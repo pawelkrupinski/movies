@@ -3,7 +3,7 @@
 # static initialiser, a trait's body -- frozen at its sites (CLAUDE.md, "No IO at construction"; the owner, 2026-12-09):
 #   limit  construction-io 0: a type without a row reaches no IO while it is built
 #   construction-io  <path>:<Type> (`Foo$` an object), the source lines of its body reaching IO (`sbt effectSites`' second
-#          output, project/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
+#          output, vendor/ratchets/.../bytecode/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
 #          environment, a process, a thread pool, a warning or error logged -- directly or through any production
 #          method, a forced lazy val included; the adapters and composition roots left out)
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one (the owner, 2026-12-16): a type kept on
