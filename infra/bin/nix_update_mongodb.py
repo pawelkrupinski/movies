@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import base64
 import dataclasses
-import hashlib
 import pathlib
 import re
 import sys
@@ -36,8 +35,9 @@ def answer(http: Http, url: str, timeout: float) -> Response:
 
 
 def sha256_of(http: Http, url: str) -> str:
-    """The sha256 of url's bytes (a mongod tarball is a few hundred MB, held whole while it is hashed)."""
-    return hashlib.sha256(answer(http, url, 300).body).hexdigest()
+    """The sha256 of url's bytes, hashed as they stream (a mongod tarball is a few hundred MB, never held whole)."""
+    reply = answer_ok(http.sha256(url, 300, headers={"User-Agent": USER_AGENT}), url)
+    return reply.body_sha256 or ""
 
 
 class Shell:

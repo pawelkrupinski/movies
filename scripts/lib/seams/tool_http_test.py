@@ -6,6 +6,7 @@ decoded by its charset, a redirect followed (a POST's turned into a GET) or not 
 nothing answering an HttpFailed."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import socket
@@ -35,6 +36,10 @@ def answer(request: Request) -> Response:
         said = {"method": request.method, "body": (request.body or b"").decode(),
                 "type": dict(request.headers).get("content-type"), "token": dict(request.headers).get("x-token")}
         return Response(200, json.dumps(said).encode(), (("content-type", "application/json"),))
+    if parsed.path == "/big":
+        return Response(200, b"ab" * (1 << 20 | 5), (("content-type", "application/octet-stream"),))
+    if parsed.path == "/moved-big":
+        return Response(302, b"", (("location", "/big"),))
     if parsed.path == "/moved":
         return Response(302, b"", (("location", "/echo"),))
     if parsed.path == "/latin":
@@ -92,6 +97,14 @@ class Contract:
             self.assertEqual(("GET", ""), (followed["method"], followed["body"]))
             kept = self.h.post(self.base + "/moved", 5, body=b"x", follow_redirects=False)
             self.assertEqual((302, "/echo"), (kept.status, kept.header("Location")))
+
+        def test_sha256_hashes_the_body_as_it_streams_over_chunk_edges_and_redirects(self) -> None:
+            want = hashlib.sha256(b"ab" * (1 << 20 | 5)).hexdigest()
+            for path in ("/big", "/moved-big"):
+                got = self.h.sha256(self.base + path, 5)
+                self.assertEqual((200, b"", want), (got.status, got.body, got.body_sha256), path)
+            missing = self.h.sha256(self.base + "/nothing", 5)
+            self.assertEqual((404, hashlib.sha256(b"none here").hexdigest()), (missing.status, missing.body_sha256))
 
         def test_a_timeout_is_required(self) -> None:
             with self.assertRaises(ValueError):

@@ -8,6 +8,8 @@ tool_http_test.py's contract suite (the real one against a local server answerin
 
   http.get(url, timeout, headers=None, query=None, follow_redirects=True) -> Response
   http.post(url, timeout, body=b"", json_body=None, headers=None, follow_redirects=True) -> Response
+  http.sha256(url, timeout, headers=None, follow_redirects=True) -> Response   the answer's body hashed as it streams
+                                (Response.body_sha256, body b""), never held whole: a download of hundreds of MB
   Response.status / .ok (2xx) / .header(name) / .text() / .json()
   HttpFailed   no answer at all (refused, timed out, no such host); a 4xx or 5xx is an answer, never raised
   retry_after_seconds(answer.header("retry-after"), now)   the wait a 429 / 503 asks for, or None"""
@@ -15,15 +17,17 @@ from __future__ import annotations
 
 import dataclasses
 import email.utils
+import hashlib
 import http.client
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Callable, Dict, List, Mapping, Optional, Protocol, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Protocol, Tuple
 
 REDIRECTS = (301, 302, 303, 307, 308)
 MAX_REDIRECTS = 10
+CHUNK_BYTES = 1 << 20   # a streamed body is read this much at a time
 
 
 class HttpFailed(Exception):
@@ -44,6 +48,7 @@ class Response:
     status: int
     body: bytes = b""
     headers: Tuple[Tuple[str, str], ...] = ()   # lower-case names
+    body_sha256: Optional[str] = None   # set (and the body left empty) by a streamed, hashed read
 
     @property
     def ok(self) -> bool:
@@ -62,12 +67,21 @@ class Response:
         return json.loads(self.text())
 
 
+def digest_of(chunks: Iterable[bytes]) -> str:
+    """The sha256 of a body read chunk by chunk: the one rule both transports hash by."""
+    digest = hashlib.sha256()
+    for chunk in chunks:
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
 def lowered(headers: Mapping[str, str]) -> Tuple[Tuple[str, str], ...]:
     return tuple(sorted((k.lower(), v) for k, v in headers.items()))
 
 
 class Transport(Protocol):
     def send(self, request: Request) -> Response: ...   # HttpFailed when nothing answered; never follows a redirect
+    def send_digest(self, request: Request) -> Response: ...   # the same, its body hashed as it streams, never held
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -75,17 +89,33 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class _Errored:
+    """An HTTPError read like an opened answer (`status`, `headers`, `read`)."""
+
+    def __init__(self, error: urllib.error.HTTPError) -> None:
+        self.status, self.headers, self.read = error.code, error.headers, error.read
+
+
 class UrllibTransport:
     def send(self, request: Request) -> Response:
+        return self.read(request, lambda answer: Response(answer.status, answer.read(), lowered(dict(answer.headers.items()))))
+
+    def send_digest(self, request: Request) -> Response:
+        def hashed(answer: Any) -> Response:
+            chunks = iter(lambda: answer.read(CHUNK_BYTES), b"")
+            return Response(answer.status, b"", lowered(dict(answer.headers.items())), digest_of(chunks))
+        return self.read(request, hashed)
+
+    def read(self, request: Request, take: Callable[[Any], Response]) -> Response:
         sent = urllib.request.Request(request.url, data=request.body, headers=dict(request.headers),
                                       method=request.method)
         opener = urllib.request.build_opener(NoRedirect)
         try:
             with opener.open(sent, timeout=request.timeout) as answer:
-                return Response(answer.status, answer.read(), lowered(dict(answer.headers.items())))
+                return take(answer)
         except urllib.error.HTTPError as error:
             with error:
-                return Response(error.code, error.read(), lowered(dict(error.headers.items())))
+                return take(_Errored(error))
         except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as error:
             raise HttpFailed(f"{request.method} {request.url}: {error}") from None
 
@@ -100,6 +130,13 @@ class InMemoryTransport:
     def send(self, request: Request) -> Response:
         self.sent.append(request)
         return self.answer(request)
+
+    def send_digest(self, request: Request) -> Response:
+        """The answer, its body hashed in the chunks the real transport reads."""
+        answered = self.send(request)
+        body = answered.body
+        chunks = (body[i:i + CHUNK_BYTES] for i in range(0, len(body), CHUNK_BYTES))
+        return dataclasses.replace(answered, body=b"", body_sha256=digest_of(chunks))
 
 
 class Http:
@@ -128,13 +165,19 @@ class Http:
             sent.setdefault("Content-Type", "application/json")
         return self.send("POST", url, timeout, sent, body, follow_redirects)
 
+    def sha256(self, url: str, timeout: float, headers: Optional[Mapping[str, str]] = None,
+               follow_redirects: bool = True) -> Response:
+        """A GET whose body is hashed as it streams (`body_sha256`; `body` empty): a big download never held whole."""
+        return self.send("GET", url, timeout, dict(headers or {}), None, follow_redirects, self.transport.send_digest)
+
     def send(self, method: str, url: str, timeout: float, headers: Dict[str, str], body: Optional[bytes],
-             follow_redirects: bool) -> Response:
+             follow_redirects: bool, send: Optional[Callable[[Request], Response]] = None) -> Response:
+        send = send or self.transport.send
         if not timeout > 0:
             raise ValueError(f"a request needs a timeout, not {timeout!r}")
         request = Request(method, url, lowered(headers), body, timeout)
         for _ in range(MAX_REDIRECTS + 1):
-            answer = self.transport.send(request)
+            answer = send(request)
             onward = redirected(request, answer) if follow_redirects else None
             if onward is None:
                 return answer
