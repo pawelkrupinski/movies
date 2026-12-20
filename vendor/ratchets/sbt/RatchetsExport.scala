@@ -1,0 +1,107 @@
+// The one piece of the ratchets library that runs inside a consumer's build: it writes what the compiler recorded about
+// each module (Zinc's relations and APIs) to a plain file, so the measures read that file instead of Zinc's API, whose
+// types differ between sbt 1 and sbt 2. Written in syntax both sbt 1 (Scala 2.12) and sbt 2 (Scala 3) compile: keep it
+// that way (braces, `_` wildcards, no Scala-3-only or 2.12-only constructs) and keep it small.
+//
+// Consume: add this file to the build's `project/` sources (the submodule's `sbt/`), then `ratchetsExport` in any JVM
+// module writes `<build root>/target/ratchets/<module id>.tsv` (`ratchetsExportTest` the same for its Test configuration,
+// `<module id>.test.tsv`). The measures read them back (jvm/.../bytecode/ExportedModule.scala, the format's other half).
+
+package sbt.internal.inc {
+
+  /** Zinc keeps `Relations.names` (the names each class uses) `private[inc]`. */
+  object RatchetsUsedNames {
+    def of(relations: Relations): Seq[(String, String)] =
+      relations.names.toMultiMap.toSeq.flatMap { case (cls, used) => used.toSeq.map(u => cls -> u.name) }
+  }
+}
+
+package ratchets.build {
+
+  import sbt._
+  import sbt.Keys._
+
+  object RatchetsExport extends AutoPlugin {
+    override def trigger = allRequirements
+    override def requires = plugins.JvmPlugin
+
+    /** The first line of every export; `read` refuses any other. Bump it with any change to the rows. */
+    val Format = "ratchets-export\t1"
+
+    object autoImport {
+      val ratchetsExport =
+        taskKey[File]("write this module's Compile analysis to <build root>/target/ratchets/<module id>.tsv")
+      val ratchetsExportTest =
+        taskKey[File]("write this module's Test analysis to <build root>/target/ratchets/<module id>.test.tsv")
+    }
+    import autoImport._
+
+    override def projectSettings = Seq(
+      ratchetsExport := {
+        val out = (ThisBuild / baseDirectory).value / "target" / "ratchets" / s"${thisProject.value.id}.tsv"
+        write(
+          out,
+          thisProject.value.id,
+          (ThisBuild / baseDirectory).value,
+          (Compile / compile).value,
+          fileConverter.value,
+          Seq((Compile / classDirectory).value))
+        out
+      },
+      ratchetsExportTest := {
+        val out = (ThisBuild / baseDirectory).value / "target" / "ratchets" / s"${thisProject.value.id}.test.tsv"
+        write(
+          out,
+          thisProject.value.id,
+          (ThisBuild / baseDirectory).value,
+          (Test / compile).value,
+          fileConverter.value,
+          Seq((Test / classDirectory).value))
+        out
+      }
+    )
+
+    def write(
+        out: File,
+        module: String,
+        root: File,
+        compiled: xsbti.compile.CompileAnalysis,
+        converter: xsbti.FileConverter,
+        classDirectories: Seq[File]): Unit = {
+      val analysis = compiled.asInstanceOf[sbt.internal.inc.Analysis]
+      val relations = analysis.relations
+      val prefix = root.getAbsolutePath + "/"
+      def source(ref: xsbti.VirtualFileRef): String = {
+        val id = ref.id
+        if (id.startsWith("${BASE}/")) id.stripPrefix("${BASE}/")
+        else if (id.startsWith(prefix)) id.stripPrefix(prefix)
+        else converter.toPath(ref).toString
+      }
+      val sources = relations.classes.forwardMap.keys.toSeq
+      val abstractClasses = analysis.apis.internal.toSeq.collect {
+        case (name, analyzed) if isAbstract(analyzed.api().classApi()) => name
+      }
+      val rows: Seq[Seq[String]] =
+        classDirectories.map(d => Seq("class-directory", d.getAbsolutePath)) ++
+          sources.flatMap(s => relations.classes.forward(s).toSeq.map(c => Seq("class", source(s), c))) ++
+          sources.flatMap(s => relations.products(s).toSeq.map(p => Seq("product", source(s), converter.toPath(p).toString))) ++
+          relations.productClassName.all.toSeq.map { case (name, binary) => Seq("binary", name, binary) } ++
+          relations.internalClassDep.all.toSeq.map { case (from, to) => Seq("internal", from, to) } ++
+          relations.externalClassDep.all.toSeq.map { case (from, to) => Seq("external", from, to) } ++
+          abstractClasses.map(c => Seq("abstract", c)) ++
+          sbt.internal.inc.RatchetsUsedNames.of(relations).map { case (cls, name) => Seq("uses", cls, name) }
+      val lines = rows.map { row =>
+        row.foreach(v => if (v.exists(c => c == '\t' || c == '\n')) sys.error(s"ratchetsExport: $v holds a tab or newline"))
+        row.mkString("\t")
+      }
+      val temporary = new File(out.getPath + ".tmp")
+      // Zinc's own order, not sorted: a measure that keeps the first of several (a collaborator's example implementation)
+      // then reads what it read from Zinc directly
+      IO.writeLines(temporary, Format +: (Seq(s"module\t$module") ++ lines), IO.utf8)
+      IO.move(temporary, out)
+    }
+
+    private def isAbstract(cls: xsbti.api.ClassLike): Boolean =
+      cls.definitionType() == xsbti.api.DefinitionType.Trait || cls.modifiers().isAbstract
+  }
+}

@@ -237,6 +237,22 @@ tools for your own confidence, not merge requirements. The merge queue (`agentct
   where every web pod runs, is a ~2 min full web outage, taken with `infra/bin/rolling-reboot --accept-outage --only
   k3s-worker-1` (a second node was declined). Policy: `agent-ops` skill.
 
+## Shared ratchets library (the owner, 2026-12-19/20: one library reused by bitcashier and movies)
+
+The measures and engine movies shares with the other repositories live in the public library github.com/pawelkrupinski/ratchets,
+**vendored** in `vendor/ratchets` at a release tag (`scripts/ratchets-library sync <tag>` writes it and records the tag, its
+commit and every file's sha256 in `VENDORED.tsv`; `check` holds it byte-equal, and `scripts/ratchets_library_test.py` runs that on
+every push; never edit a file there: fix it in the library, tag, sync). Vendored, not a submodule, because every agent's worktree,
+the pre-push hook, `agentctl land`, ~126 workflow checkouts (sparse ones too) and `git archive` readers would each need the submodule
+initialised. `ratchets.tsv` at the root is movies' registry: every path, table, trailer and setting the library's tools read
+(`vendor/ratchets/python/ratchets/config.py` documents each row). A script reaches the library with `import ratchets_path;
+ratchets_path.enable()` (scripts/lib). **Moved onto the library so far:** `nosync_measure`, `shell_measure`, `workflow_runs`; their
+copies are deleted and `ratchets_library.py`'s `MOVED` list refuses one coming back. **A bump is judged first:**
+`.github/workflows/library-parity.yml` (nightly, on dispatch) swaps the candidate tag in and runs the library's `bin/parity` through
+`scripts/library-parity` (rows, verdicts over the newest 200 ranges of main plus `parity/fixtures.tsv`, baselines `--update`); a
+difference the tag's `parity/expected-diff.movies.tsv` does not list fails it. A measure that moves onto the library joins
+`scripts/library_parity.py` in the same commit.
+
 ## Design rules
 
 **Pure and simple** (the owner, 2026-12-04: "testability and ease of reasoning about is still paramount"; "I don't want to

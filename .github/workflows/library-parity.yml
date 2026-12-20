@@ -1,0 +1,67 @@
+# Purpose: Nightly and on dispatch: a newer shared-ratchets-library tag must not move movies' measured rows, verdicts or baselines unless the tag's parity/expected-diff.movies.tsv lists the difference
+name: Library parity
+
+# The shared ratchets library (github.com/pawelkrupinski/ratchets) is vendored in vendor/ratchets at a release tag
+# (scripts/ratchets-library). A newer tag is a CHOICE, judged here before anyone vendors it: the candidate's tree replaces the
+# vendored one in this run's checkout, and the library's own parity harness (vendor/ratchets/bin/parity) compares it with the
+# release this checkout pins, through the contract scripts/library-parity (its header says what each verb does):
+#   rows       every measured TSV, the pinned release's and the candidate's, equal as multisets of lines;
+#   verdicts   the judges over the newest 200 first-parent ranges of main and parity/fixtures.tsv: same exit code, same lines;
+#   baselines  the baseline files `--update` writes, byte-identical.
+# A difference the candidate's parity/expected-diff.movies.tsv does not list fails the run (exit 1; 2 = could not compare).
+# Nothing here can reach production: it reads this repository and the library, and writes nothing back.
+on:
+    schedule:
+        - cron: '17 5 * * *'
+    repository_dispatch:
+        types: [scheduled-library-parity]
+    workflow_dispatch:
+        inputs:
+            tag:
+                description: library tag to check (default the newest vX.Y.Z)
+                required: false
+
+permissions:
+    contents: read
+
+env:
+    LANG: C.UTF-8
+
+jobs:
+    parity:
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  ref: main
+                  fetch-depth: 0
+            - name: Swap vendor/ratchets to the candidate tag
+              env:
+                  INPUT_TAG: ${{ inputs.tag }}
+              run: |
+                  set -euo pipefail
+                  git clone --quiet https://github.com/pawelkrupinski/ratchets "$RUNNER_TEMP/ratchets"
+                  tag="${INPUT_TAG:-$(git -C "$RUNNER_TEMP/ratchets" tag --list 'v*' --sort=-v:refname | head -n 1)}"
+                  [ -n "$tag" ] || { echo "no library tag to check" >&2; exit 2; }
+                  scripts/ratchets-library sync "$tag" --library "$RUNNER_TEMP/ratchets"
+                  echo "candidate: $tag ($(git -C "$RUNNER_TEMP/ratchets" rev-parse --short "$tag^{commit}"))"
+            - name: Rows
+              run: |
+                  set -euo pipefail
+                  scripts/library-parity rows before "$RUNNER_TEMP/rows-before"
+                  scripts/library-parity rows after "$RUNNER_TEMP/rows-after"
+                  vendor/ratchets/bin/parity rows --before "$RUNNER_TEMP/rows-before" --after "$RUNNER_TEMP/rows-after" \
+                    --expected vendor/ratchets/parity/expected-diff.movies.tsv
+            - name: Verdicts
+              run: |
+                  vendor/ratchets/bin/parity verdicts --branch origin/main --count 200 --fixtures parity/fixtures.tsv \
+                    --before "scripts/library-parity verdict before {range}" --after "scripts/library-parity verdict after {range}"
+            - name: Baselines
+              run: |
+                  set -euo pipefail
+                  files=()
+                  while read -r f; do files+=(--file "$f"); done < <(scripts/library-parity baselines)
+                  [ "${#files[@]}" -gt 0 ] || { echo "scripts/library-parity baselines named no file" >&2; exit 2; }
+                  vendor/ratchets/bin/parity updates "${files[@]}" \
+                    --before "scripts/library-parity update before" --after "scripts/library-parity update after"

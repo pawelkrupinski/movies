@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# The parity harness (design: a library release must not move a consumer's rows, verdicts or baselines). Run from the
+# consumer's checkout; see python/ratchets/parity_run.py for rows | verdicts | updates and consumers/ for the workflows.
+set -euo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+PYTHONPATH="$here/python${PYTHONPATH:+:$PYTHONPATH}" exec python3 -B -m ratchets.parity_run "$@"

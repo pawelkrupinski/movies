@@ -23,8 +23,10 @@ from typing import Dict, List, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "ci"), os.path.join(os.path.dirname(HERE), "lib")]
+import ratchets_path  # noqa: E402
+ratchets_path.enable()  # the shared library (vendor/ratchets)
 import exemptions  # noqa: E402
-import nosync_measure as measure  # noqa: E402
+from ratchets import nosync_measure as measure  # noqa: E402
 import table_files  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402

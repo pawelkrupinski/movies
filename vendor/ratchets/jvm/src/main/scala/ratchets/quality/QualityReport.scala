@@ -1,0 +1,383 @@
+package ratchets.quality
+
+import ratchets.config.MeasureRules
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path, Paths}
+import java.util.concurrent.Executors
+
+import scala.jdk.CollectionConverters.*
+
+/** The code-quality measures (bin/quality-report; ci.yml's unit row as `sbt qualityRows`): every production source
+  * (every `.scala` under `<module>/src/main/scala` of a top-level module, but the ones in `ExcludedModules`) read as
+  * text, and the rows bin/quality_ratchet.py holds to quality/baselines/ written out, `kind<TAB>key<TAB>value`. A
+  * method's key is `<path>:<Owner.method>` (a second method of one name in one owner `#2`, and so on, in source order),
+  * never a line number, so an edit elsewhere in the file leaves the key alone:
+  *
+  * scanned sources / methods: how many were measured (the ratchet's vacuity floor) limit <kind>: the limit a key
+  * without a baseline row may not pass cognitive a method's cognitive complexity, past its limit (MethodMeasures)
+  * cyclomatic a method's cyclomatic complexity, past its limit inner-defs the defs nested in a method, past its limit
+  * method-lines a method's length in lines, past its limit file-lines a source's length in lines (key: its path), past
+  * its limit copies the copies of the clone groups spanning exactly the files `<path>|<path>...` (Clones: PMD CPD),
+  * limit 0, so every clone group is a row; limit `clone-tokens` is the shortest clone counted value-class-lambda a
+  * lambda that throws ClassCastException on Scala 3.10.1 (ValueClassLambdas), in a main or test source: key
+  * `<path>:<line>`, limit 0, no baseline row ever (scanned value-class-sources / value-classes: its vacuity floor)
+  * swallowed-error / partial-call / boolean-parameter / parameters the safety rows (SafetyRows, Safety, PartialCalls)
+  *
+  * scanned test-sources / test-clone-lines / test-clone-tokens the clone measure over the test sources, a row per test
+  * file with a clone, its lines inside one (TestClones; limits 0 and 50) string-id a production source's ids declared a
+  * bare String, Int or Long (TypedIds; limit 0) json-cursor a production source's hand-written circe cursor walks
+  * (hcursor, downField..., HCursor/ACursor types; JsonCursors; limit 0)
+  *
+  * family a family of implementations past its score limit (Families: an open trait or abstract class and every member,
+  * production and test), its score; family-clones / -concepts / -bypass / -over-limit / -drift its smell components
+  * (limit 0)
+  *
+  * optional-boolean a main or test source's `Option[Boolean]` types (OptionalBooleans; limit 0)
+  *
+  * list-empty a main or test source's empty Lists not written `Nil` (ListEmpties; limit 0; scanned list-empty-sources)
+  * list-append a source's appends to a List, read from the compiled code of the modules `--tasty-inputs` lists
+  * (ListAppends; limit 0; scanned list-append-tasty-files)
+  *
+  * mixed / clock-reads / repeat-reads a method deciding and doing IO, a call chain reading the clock or one source
+  * twice (MixedMethods, over `--effects`, `sbt effectSites`' sites; limits 0, 1, 1); effect a source touching the
+  * clock, a process or the environment outside an adapter (EffectTouches, over `--touches`; limit 0)
+  *
+  * ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches
+  * <in> [--report <markdown out>] [--files <out>] [--explain <out>]
+  *
+  * `--explain` writes one line for each safety finding, test clone copy, string id, empty List, List append and json
+  * cursor walk (SafetyRows, TestClones, TypedIds, ListEmpties, ListAppends and JsonCursors `explained`), what
+  * bin/ratchet-explain reads.
+  *
+  * `--files` writes every production source as `path<TAB>lines<TAB>cognitive` (its methods' summed cognitive
+  * complexity), what bin/hotspots ranks by churn.
+  */
+object QualityReport {
+
+  /** Top-level modules with a `src/main/scala` that are not production code, each with why. Every other module's
+    * `src/main/scala` is measured, so a new module is covered without editing anything here.
+    */
+  val ExcludedModules: Map[String, String] = Map(
+    "common_test" -> "test support compiled as main code so other modules' tests can depend on it",
+    "quality" -> "this measuring tool; it ships nowhere"
+  )
+
+  /** Each measured kind of a method, and its limit (the playbook's first limits, 2026-11-20; cognitive lowered 15 -> 10
+    * on 2026-12-10, to movies').
+    */
+  val MethodLimits: Seq[(String, Int)] =
+    Seq("cognitive" -> 10, "cyclomatic" -> 10, "inner-defs" -> 2, "method-lines" -> 50)
+
+  /** Each measured kind of a source, and its limit (lowered 800 -> 500 on 2026-12-10, to movies'). */
+  val FileLimits: Seq[(String, Int)] = Seq("file-lines" -> 500)
+
+  /** A production source: its path from the repository root, and its text. */
+  final case class SourceFile(path: String, text: String) {
+    def lineCount: Int = text.linesIterator.size
+  }
+
+  /** One measured method of a source, keyed. */
+  final case class Measured(key: String, method: MethodMeasures.Method)
+
+  /** The consumer's measure rules (quality/baselines/measure-rules.tsv); none when the repository has no such table. */
+  def measureRules(root: java.nio.file.Path): MeasureRules = {
+    val table = root.resolve("quality/baselines/measure-rules.tsv")
+    if (Files.exists(table)) MeasureRules.parse(Files.readAllLines(table).asScala.toSeq) else MeasureRules.Empty
+  }
+
+  private val Usage =
+    "ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches <in> [--report <markdown out>] [--files <out>] [--explain <out>]"
+
+  def main(args: Array[String]): Unit = {
+    val options = args.grouped(2).collect { case Array(key, value) => key -> value }.toMap
+    if (
+      args.length % 2 != 0 || !options.contains("--root") || !options.contains("--rows") ||
+      !options.contains("--tasty-inputs") || !options.contains("--effects") || !options.contains("--touches")
+    )
+      throw new IllegalArgumentException(Usage)
+    val started = System.nanoTime
+    val root = Paths.get(options("--root"))
+    val rules = measureRules(root)
+    val sources = productionSources(root)
+    val testSources = TestClones.testSources(root)
+    // CPD is one thread a run and the measure's longest part: the production and the test runs go beside the (parallel) parse
+    val cpd = Executors.newFixedThreadPool(3)
+    val (measurement, groups, (testGroups, testCloneMillis), (families, familiesUnread)) =
+      try {
+        val clones = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
+        val testClones = cpd.submit { () =>
+          val testStarted = System.nanoTime
+          (TestClones.groups(testSources.map(s => s.path -> s.text)), (System.nanoTime - testStarted) / 1000000)
+        }
+        // the families' test sources are read beside the production parse, whose trees they then reuse
+        val familyTests = cpd.submit(() => Families.testRead(testSources))
+        val all = measureAll(sources, rules.root)
+        (
+          all,
+          clones.get,
+          testClones.get,
+          Families.measureWith(Families.productionRead(sources, all.trees) ++ familyTests.get))
+      } finally cpd.shutdown()
+    if (familiesUnread.nonEmpty)
+      throw new IllegalStateException(
+        s"quality: families cannot read ${familiesUnread.size} source(s):\n${familiesUnread.mkString("\n")}")
+    val familyLimits = Families.Limits.Default
+    val pointMarkers = PointMarkers.of(testSources.map(s => s.path -> s.text)) match {
+      case Right(findings) => findings
+      case Left(unread)    =>
+        throw new IllegalStateException(
+          s"quality: point markers cannot read ${unread.size} source(s):\n${unread.mkString("\n")}")
+    }
+    val measured = measurement.methods
+    val effects =
+      EffectMeasures.of(root, sources, measured, Paths.get(options("--effects")), Paths.get(options("--touches")))
+    val everySource = allSources(root)
+    val valueClassLambdas = ValueClassLambdas.of(everySource.map(s => s.path -> s.text))
+    val listEmpties = ListEmpties.of(everySource.map(s => s.path -> s.text))
+    val optionalBooleans = OptionalBooleans.of(everySource.map(s => s.path -> s.text))
+    val listAppends = ListAppends.of(
+      root,
+      ListAppends.parseModules(Files.readAllLines(Paths.get(options("--tasty-inputs"))).asScala.toSeq),
+      Set.empty)
+    write(
+      options("--rows"),
+      rows(sources, measured) ++ cloneRows(groups) ++ valueClassRows(valueClassLambdas) ++ SafetyRows.rows(
+        measurement) ++
+        TestClones.rows(testSources.size, testGroups) ++ TypedIds.rows(measurement.stringIds) ++
+        ListEmpties.rows(everySource.size, listEmpties) ++ ListAppends.rows(listAppends) ++
+        JsonCursors.rows(measurement.jsonCursors) ++ Families.rows(families, familyLimits) ++
+        PointMarkers.rows(pointMarkers) ++ OptionalBooleans.rows(optionalBooleans) ++ effects.rows
+    )
+    options
+      .get("--explain")
+      .foreach(
+        write(
+          _,
+          SafetyRows.explained(measurement) ++ TestClones.explained(testGroups) ++ TypedIds.explained(
+            measurement.stringIds) ++ ListEmpties.explained(listEmpties) ++ ListAppends.explained(listAppends) ++
+            JsonCursors.explained(measurement.jsonCursors) ++ FamilyReport.explained(families, familyLimits) ++
+            PointMarkers.explained(pointMarkers) ++ OptionalBooleans.explained(optionalBooleans) ++ effects.explained
+        ))
+    options
+      .get("--report")
+      .foreach(
+        write(
+          _,
+          report(sources, measured) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
+            FamilyReport.report(families, familyLimits, FamilyReport.Shown) ++ effects.report
+        ))
+    options.get("--files").foreach(write(_, files(sources, measured)))
+    val methodCount = measured.values.map(_.size).sum
+    val elapsed = (System.nanoTime - started) / 1000000
+    println(
+      s"quality: ${sources.size} sources, $methodCount methods, ${groups.size} clone groups, " +
+        s"${testSources.size} test sources, ${testGroups.size} test clone groups ($testCloneMillis ms), " +
+        s"${valueClassLambdas.hits.size} value-class lambdas in ${valueClassLambdas.sources} sources, " +
+        s"${listEmpties.size} empty Lists, ${listAppends.hits.size} List appends in ${listAppends.tastyFiles} TASTy files, " +
+        s"${Families.ranked(families, familyLimits).size} families, ${Families.past(families, familyLimits).size} " +
+        s"past ${familyLimits.score}, $elapsed ms")
+    FamilyReport.pastLines(families, familyLimits).foreach(println)
+  }
+
+  /** Every production Scala source under `root`, sorted by path. */
+  def productionSources(root: Path): Seq[SourceFile] = {
+    val modules = Files.list(root)
+    val mains =
+      try
+        modules.iterator.asScala.toList
+          .map(_.resolve("src").resolve("main").resolve("scala"))
+          .filter(Files.isDirectory(_))
+      finally modules.close()
+    mains
+      .filterNot(main => ExcludedModules.contains(root.relativize(main).getName(0).toString))
+      .flatMap(scalaFiles)
+      .map(read(root, _))
+      .sortBy(_.path)
+  }
+
+  /** The source at `file`, its path made relative to `root`. */
+  def read(root: Path, file: Path): SourceFile =
+    SourceFile(root.relativize(file).toString, new String(Files.readAllBytes(file), StandardCharsets.UTF_8))
+
+  /** The main and test sources of every top-level module; the value-class check reads all of them. */
+  def allSources(root: Path): Seq[SourceFile] = {
+    val modules = Files.list(root)
+    val sourceRoots =
+      try modules.iterator.asScala.toList.map(_.resolve("src")).filter(Files.isDirectory(_))
+      finally modules.close()
+    sourceRoots
+      .flatMap(scalaFiles)
+      .map(p => SourceFile(root.relativize(p).toString, new String(Files.readAllBytes(p), StandardCharsets.UTF_8)))
+      .sortBy(_.path)
+  }
+
+  /** The vacuity floors' counts, then a row per source line holding a crashing lambda (its count on that line). */
+  def valueClassRows(result: ValueClassLambdas.Result): Seq[String] =
+    Seq(
+      s"scanned\tvalue-class-sources\t${result.sources}",
+      s"scanned\tvalue-classes\t${result.declarations.valueClasses}",
+      "limit\tvalue-class-lambda\t0"
+    ) ++ result.hits
+      .groupBy(h => s"${h.path}:${h.line}")
+      .toSeq
+      .sortBy(_._1)
+      .map((key, hits) => s"value-class-lambda\t$key\t${hits.size}")
+
+  private def scalaFiles(directory: Path): List[Path] = {
+    val walk = Files.walk(directory)
+    try walk.iterator.asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(".scala")).toList
+    finally walk.close()
+  }
+
+  /** What one parse of every source measures: each source's methods (keyed), constructors (keyed `<Owner.Class>.this`)
+    * and partial calls.
+    */
+  final case class Measurement(
+      methods: Map[String, Seq[Measured]],
+      constructors: Map[String, Seq[(String, Safety.Constructor)]],
+      partialCalls: Map[String, Seq[Safety.Finding]],
+      stringIds: Map[String, Seq[Safety.Finding]],
+      jsonCursors: Map[String, Seq[Safety.Finding]],
+      trees: Map[String, scala.meta.Source]
+  )
+
+  /** Each source's methods, keyed; a source scalameta cannot parse fails the measure, naming it (a source left out
+    * would be a hole in the ratchet).
+    */
+  def measure(sources: Seq[SourceFile]): Map[String, Seq[Measured]] = measureAll(sources).methods
+
+  /** Every source parsed once, and measured; the partial calls read against the names all of the sources declare. */
+  def measureAll(sources: Seq[SourceFile], rootPackage: String = ""): Measurement = {
+    val parsed = inParallel(sources)(s => s.path -> MethodMeasures.parse(s.path, s.text))
+    val errors = parsed.collect { case (_, Left(error)) => error }
+    if (errors.nonEmpty)
+      throw new IllegalStateException(s"quality: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
+    val trees = parsed.collect { case (path, Right(tree)) => path -> tree }
+    val declared = PartialCalls.declaredNames(trees.map(_._2))
+    val measured = inParallel(trees) { (path, tree) =>
+      path -> (
+        keyed(path, MethodMeasures.methods(tree)),
+        keyedConstructors(path, Safety.constructors(tree)),
+        PartialCalls.of(tree, declared, rootPackage),
+        TypedIds.of(path, tree),
+        JsonCursors.of(tree)
+      )
+    }
+    Measurement(
+      measured.map((path, each) => path -> each._1).toMap,
+      measured.map((path, each) => path -> each._2).toMap,
+      measured.map((path, each) => path -> each._3).toMap,
+      measured.map((path, each) => path -> each._4).toMap,
+      measured.map((path, each) => path -> each._5).toMap,
+      trees.toMap
+    )
+  }
+
+  /** `<path>:<Owner.Class>.this`, a class's second constructor `#2`, ... in source order. */
+  def keyedConstructors(path: String, constructors: Seq[Safety.Constructor]): Seq[(String, Safety.Constructor)] =
+    constructors
+      .groupBy(_.owner)
+      .toSeq
+      .flatMap((owner, all) =>
+        all.sortBy(_.line).zipWithIndex.map((c, i) => s"$path:$owner.this${if (i == 0) "" else s"#${i + 1}"}" -> c))
+      .sortBy(_._2.line)
+
+  /** `<path>:<Owner.method>`, a repeated name `#2`, `#3`, ... in source order. */
+  def keyed(path: String, methods: Seq[MethodMeasures.Method]): Seq[Measured] = {
+    val seen = scala.collection.mutable.Map.empty[String, Int].withDefaultValue(0)
+    methods.map { m =>
+      seen(m.qualifiedName) += 1
+      val ordinal = seen(m.qualifiedName)
+      Measured(s"$path:${m.qualifiedName}${if (ordinal == 1) "" else s"#$ordinal"}", m)
+    }
+  }
+
+  private def valueOf(kind: String, m: MethodMeasures.Method): Int = kind match {
+    case "cognitive"    => m.cognitive
+    case "cyclomatic"   => m.cyclomatic
+    case "inner-defs"   => m.innerDefs
+    case "method-lines" => m.lines
+    case unknown        => throw new IllegalArgumentException(s"no method measure $unknown")
+  }
+
+  /** The scanned counts and the limit rows, then every method past a limit, then every source past one. */
+  def rows(sources: Seq[SourceFile], measured: Map[String, Seq[Measured]]): Seq[String] = {
+    val all = measured.values.flatten.toSeq
+    Seq(s"scanned\tsources\t${sources.size}", s"scanned\tmethods\t${all.size}") ++
+      (MethodLimits ++ FileLimits).map((kind, limit) => s"limit\t$kind\t$limit") ++
+      MethodLimits.flatMap((kind, limit) => past(kind, limit, all.map(m => m.key -> valueOf(kind, m.method)))) ++
+      FileLimits.flatMap((kind, limit) => past(kind, limit, sources.map(s => s.path -> s.lineCount)))
+  }
+
+  /** Every source, `path<TAB>lines<TAB>cognitive`: its lines and its methods' summed cognitive complexity
+    * (bin/hotspots).
+    */
+  def files(sources: Seq[SourceFile], measured: Map[String, Seq[Measured]]): Seq[String] =
+    sources.map { s =>
+      val cognitive = measured.getOrElse(s.path, Seq.empty).map(_.method.cognitive).sum
+      s"${s.path}\t${s.lineCount}\t$cognitive"
+    }
+
+  /** The clone rows: the limits (none allowed without a row; the shortest clone counted), and one row per file set. */
+  def cloneRows(groups: Seq[Clones.Group]): Seq[String] =
+    Seq("limit\tcopies\t0", s"limit\tclone-tokens\t${Clones.MinimumTokens}") ++
+      Clones.rows(groups).map((files, copies) => s"copies\t$files\t$copies")
+
+  /** Every clone group, largest first. */
+  def cloneReport(groups: Seq[Clones.Group]): Seq[String] =
+    Seq(
+      "",
+      "## Duplication",
+      "",
+      s"${groups.size} clone groups of ${Clones.MinimumTokens} tokens or more (PMD CPD).",
+      "",
+      "| tokens | lines | copies |",
+      "|---|---|---|"
+    ) ++
+      groups.map { g =>
+        val copies = g.copies.map(c => s"`${c.path}:${c.startLine}-${c.endLine}`").mkString(" ")
+        s"| ${g.tokens} | ${g.lines} | $copies |"
+      }
+
+  private def past(kind: String, limit: Int, values: Seq[(String, Int)]): Seq[String] =
+    values.filter(_._2 > limit).sortBy(_._1).map((key, value) => s"$kind\t$key\t$value")
+
+  /** The counts over each limit, the twenty worst methods by cognitive complexity, and the ten longest sources. */
+  def report(sources: Seq[SourceFile], measured: Map[String, Seq[Measured]]): Seq[String] = {
+    val all = measured.values.flatten.toSeq
+    val overMethodLimits = MethodLimits.map { (kind, limit) =>
+      s"| $kind | $limit | ${all.count(m => valueOf(kind, m.method) > limit)} methods |"
+    }
+    val overFileLimits =
+      FileLimits.map((kind, limit) => s"| $kind | $limit | ${sources.count(_.lineCount > limit)} sources |")
+    val worstMethods = all.sortBy(m => (-m.method.cognitive, m.key)).take(20).map { m =>
+      s"| `${m.key}` | ${m.method.cognitive} | ${m.method.cyclomatic} | ${m.method.innerDefs} | ${m.method.lines} |"
+    }
+    val longestSources =
+      sources.sortBy(s => (-s.lineCount, s.path)).take(10).map(s => s"| `${s.path}` | ${s.lineCount} |")
+    Seq(
+      "## Method complexity and length",
+      "",
+      s"${all.size} methods in ${measured.size} production sources.",
+      "",
+      "| measure | limit | over it |",
+      "|---|---|---|"
+    ) ++ overMethodLimits ++ overFileLimits ++
+      Seq("", "| method | cognitive | cyclomatic | inner defs | lines |", "|---|---|---|---|---|") ++ worstMethods ++
+      Seq("", "| source | lines |", "|---|---|") ++ longestSources
+  }
+
+  private def write(path: String, lines: Seq[String]): Unit = {
+    val target = Paths.get(path)
+    Option(target.toAbsolutePath.getParent).foreach(Files.createDirectories(_))
+    Files.write(target, lines.mkString("", "\n", "\n").getBytes(StandardCharsets.UTF_8))
+  }
+
+  /** `f` over every element, on a pool of the measure's own (one thread per core): parsing is its whole cost. */
+  private def inParallel[A, B](elements: Seq[A])(f: A => B): Seq[B] = {
+    val pool = Executors.newFixedThreadPool(Runtime.getRuntime.availableProcessors)
+    try elements.map(a => pool.submit(() => f(a))).map(_.get)
+    finally pool.shutdown()
+  }
+}

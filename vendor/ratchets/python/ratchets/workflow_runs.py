@@ -1,5 +1,5 @@
 """THE WORKFLOWS' `run:` BLOCKS, read as shell (the owner's 2026-11-28 rule: a `run:` is a shell script written inside a
-YAML file, so it is held to the shell gate -- scripts/design-rules/shell_gate.py -- and one past its limit moves to a
+YAML file, so it is held to the shell gate -- shell_gate.py -- and one past its limit moves to a
 script, Python by the migration rule). Read from the text of a workflow (`.github/workflows/*.yml`) or a composite action
 (`.github/actions/<name>/action.yml`): each step's `run:` value, a block scalar dedented and a one-line value as written,
 with every `${{ ... }}` expression replaced by a word (an expression's `&&` is no shell decision).

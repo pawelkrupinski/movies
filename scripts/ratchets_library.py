@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""THE SHARED RATCHETS LIBRARY (github.com/pawelkrupinski/ratchets), VENDORED at a release tag in vendor/ratchets.
+
+  scripts/ratchets-library sync TAG [--library DIR]   replace vendor/ratchets with TAG's trees (`git archive` of a checkout of
+                                                      the library: DIR, default $RATCHETS_LIBRARY or ~/projects/ratchets) and
+                                                      record the tag, its commit and every file's sha256 in vendor/ratchets/VENDORED.tsv
+  scripts/ratchets-library check [--library DIR]      every file still has its recorded digest and nothing else is there (an edit,
+                                                      an added or a missing file fails); with a library checkout, the recorded tag
+                                                      still names the recorded commit, and a newer `vX.Y.Z` tag is SAID (a bump is a choice)
+
+WHY VENDORED, NOT A SUBMODULE (measured 2026-12-20): this repository is worked in by many agents' worktrees at once (each `git worktree
+add` would need `git submodule update --init`, and the pre-push hook, `agentctl land` and ~126 workflow checkout steps, sparse ones included,
+would each fail on an empty directory); ci-runner reads agentctl's own tree through `git archive`, which carries no submodule contents; and
+`git archive` of this repository is what the Docker and Nix builds read. A vendored tree is in every checkout, and `check` holds it
+byte-equal to the release it names. Never edit a file there: fix it in the library, tag, then `sync` the tag (the library's `bin/parity`,
+run by .github/workflows/library-parity.yaml, is how a bump is judged).
+
+vendor/ratchets/VENDORED.tsv: `tag<TAB>vX.Y.Z` and `commit<TAB><40 hex>` rows, then `<path><TAB><sha256>` for every file.
+Exit 0 holds, 1 a difference, 2 could not read."""
+from __future__ import annotations
+
+import hashlib
+import io
+import os
+import re
+import sys
+import tarfile
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import tool_process  # noqa: E402
+from seams import tool_files  # noqa: E402
+
+VENDOR = "vendor/ratchets"
+TABLE = f"{VENDOR}/VENDORED.tsv"
+# What of the library a consumer reads: the Python package, the shared defaults, the sbt export and the Scala measures it compiles,
+# the parity harness and each consumer's expected differences, and the licence.
+PATHS = ("python/ratchets", "defaults", "sbt", "jvm/src/main", "jvm/build.sbt", "bin/parity", "parity", "LICENSE")
+TAG = re.compile(r"^v\d+\.\d+\.\d+$")
+COMMIT = re.compile(r"^[0-9a-f]{40}$")
+IGNORED = ("__pycache__",)
+# Files the library holds now: a copy of one here is a second implementation that drifts (path -> where the one implementation is).
+MOVED: Dict[str, str] = {
+    "scripts/ci/nosync_measure.py": "ratchets.nosync_measure",
+    "scripts/design-rules/shell_measure.py": "ratchets.shell_measure",
+    "scripts/design-rules/workflow_runs.py": "ratchets.workflow_runs",
+}
+HEADER = "# THE SHARED RATCHETS LIBRARY at a release tag, byte for byte (scripts/ratchets-library sync TAG): tag, commit, then every file's sha256.\n"
+
+
+class Unreadable(ValueError):
+    """Something the tool could not read: exit 2, never a verdict."""
+
+
+def digest_of(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def vendored_files(files: tool_files.Files) -> List[str]:
+    """Every file below vendor/ratchets but its table, by path from there, sorted."""
+    base = files.path(VENDOR)
+    found = [os.path.relpath(p, base) for p in files.under(VENDOR) if not any(part in IGNORED for part in p.split(os.sep))]
+    return sorted(p for p in found if p != "VENDORED.tsv")
+
+
+def read_table(files: tool_files.Files) -> Tuple[Dict[str, str], Dict[str, str]]:
+    """({'tag': .., 'commit': ..}, {path: sha256}) of the recorded table."""
+    try:
+        text = files.read_text(TABLE)
+    except OSError as error:
+        raise Unreadable(f"{TABLE} cannot be read: {error}") from error
+    meta: Dict[str, str] = {}
+    digests: Dict[str, str] = {}
+    for line in text.splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        cells = line.split("\t")
+        if len(cells) != 2:
+            raise Unreadable(f"{TABLE}: not `<key><TAB><value>`: {cells!r}")
+        (meta if cells[0] in ("tag", "commit") else digests)[cells[0]] = cells[1]
+    if not TAG.match(meta.get("tag", "")) or not COMMIT.match(meta.get("commit", "")) or not digests:
+        raise Unreadable(f"{TABLE}: needs a `tag vX.Y.Z` row, a `commit <40 hex>` row and the file digests")
+    return meta, digests
+
+
+def problems(files: tool_files.Files) -> List[str]:
+    """Why vendor/ratchets is not as recorded: an added, missing or edited file (one sentence each)."""
+    _, recorded = read_table(files)
+    present = vendored_files(files)
+    out = [f"{VENDOR}/{p}: not in {TABLE} (an added file)" for p in present if p not in recorded]
+    for path, want in sorted(recorded.items()):
+        full = files.path(VENDOR, path)
+        if not files.is_file(full):
+            out.append(f"{VENDOR}/{path}: missing")
+        elif digest_of(files.read_bytes(full)) != want:
+            out.append(f"{VENDOR}/{path}: edited here (digest differs from {TABLE}): fix it in the library, tag, then `sync` the tag")
+    return out
+
+
+def moved_problems(files: tool_files.Files) -> List[str]:
+    """Each file the library holds that is back in this repository, one sentence each."""
+    return [f"{path} is back: {where} (vendor/ratchets) holds it now; delete the copy and fix it in the library"
+            for path, where in sorted(MOVED.items()) if files.exists(path)]
+
+
+class Library:
+    """A checkout of the library, asked through git."""
+
+    def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], directory: str) -> None:
+        self.runner, self.env, self.directory = runner, env, directory
+
+    def git(self, *args: str) -> tool_process.Captured:
+        done = self.runner.capture(tool_process.Command(["git", "-C", self.directory, *args], self.env))
+        if done.code != 0:
+            raise Unreadable(f"git -C {self.directory} {' '.join(args)}: {done.stderr.strip()}")
+        return done
+
+    def commit_of(self, tag: str) -> str:
+        """The commit a release tag names (an annotated tag peeled)."""
+        return self.git("rev-parse", f"{tag}^{{commit}}").stdout.strip()
+
+    def archive(self, tag: str) -> Dict[str, Tuple[bytes, int]]:
+        """{path from the library's root: (bytes, permission bits)} of PATHS at `tag`."""
+        out: Dict[str, Tuple[bytes, int]] = {}
+        with tarfile.open(fileobj=io.BytesIO(self.git("archive", "--format=tar", tag, *PATHS).stdout_bytes)) as tar:
+            for member in tar.getmembers():
+                if member.isfile() and not any(part in IGNORED for part in member.name.split("/")):
+                    extracted = tar.extractfile(member)
+                    out[member.name] = (extracted.read() if extracted else b"", member.mode & 0o777)
+        return out
+
+    def newer_tags(self, tag: str) -> List[str]:
+        """The library's `vX.Y.Z` tags after `tag`, by version."""
+        def version(name: str) -> Tuple[int, ...]:
+            return tuple(int(part) for part in name[1:].split("."))
+        names = [t for t in self.git("tag", "--list", "v*").stdout.split() if TAG.match(t)]
+        return sorted((t for t in names if version(t) > version(tag)), key=version)
+
+
+def sync(files: tool_files.Files, library: Library, tag: str) -> int:
+    """Replace vendor/ratchets with `tag`'s trees and record them; the number of files."""
+    if not TAG.match(tag):
+        raise Unreadable(f"{tag!r} is no release tag (vX.Y.Z)")
+    commit = library.commit_of(tag)
+    archived = library.archive(tag)
+    if not any(p.startswith("python/ratchets/") for p in archived):
+        raise Unreadable(f"{tag} holds no python/ratchets: nothing to vendor")
+    files.remove_tree(VENDOR)
+    for path, (data, mode) in archived.items():
+        files.make_directories(os.path.dirname(files.path(VENDOR, path)))
+        files.replace_bytes(files.path(VENDOR, path), data, mode)
+    rows = [f"tag\t{tag}", f"commit\t{commit}"] + [f"{p}\t{digest_of(archived[p][0])}" for p in sorted(archived)]
+    files.write_text(files.path(TABLE), HEADER + "\n".join(rows) + "\n")
+    return len(archived)
+
+
+def library_problems(files: tool_files.Files, library: Library) -> Tuple[List[str], List[str]]:
+    """(problems, notes) against a library checkout: the recorded tag must still name the recorded commit."""
+    meta, _ = read_table(files)
+    actual = library.commit_of(meta["tag"])
+    bad = [] if actual == meta["commit"] else [f"{meta['tag']} names {actual[:8]} in {library.directory}, {TABLE} records {meta['commit'][:8]}"]
+    newer = library.newer_tags(meta["tag"])
+    return bad, ([f"a newer release exists: {', '.join(newer)} (`sync`, then the library's bin/parity)"] if newer else [])
+
+
+def option(argv: Sequence[str], name: str, default: str) -> str:
+    return argv[argv.index(name) + 1] if name in argv else default
+
+
+def run(argv: Sequence[str], files: tool_files.Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
+    library = Library(runner, env, option(argv, "--library", env.get("RATCHETS_LIBRARY") or os.path.expanduser("~/projects/ratchets")))
+    if argv[:1] == ["sync"] and len(argv) >= 2:
+        print(f"ratchets-library: {sync(files, library, argv[1])} files vendored from {library.directory} at {argv[1]}")
+        return 0
+    if argv[:1] == ["check"]:
+        found: List[str] = problems(files) + moved_problems(files)
+        notes: List[str] = []
+        if files.exists(os.path.join(library.directory, ".git")):
+            extra, notes = library_problems(files, library)
+            found += extra
+        print("\n".join(found + notes) or "ratchets-library: vendor/ratchets as recorded")
+        return 1 if found else 0
+    print(__doc__)
+    return 2
+
+
+def main(argv: Sequence[str]) -> int:
+    """The composition root: this checkout's files, the real runner, this process's environment."""
+    try:
+        return run(argv, tool_files.Files.here(), tool_process.SubprocessRunner(), dict(os.environ))
+    except Unreadable as error:
+        print(f"ratchets-library: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

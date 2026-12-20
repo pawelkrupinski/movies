@@ -11,15 +11,18 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 import baseline_ratchet
+import ratchets_path
 import config_quality_ratchet
 import coupling_ratchet
 import estimate_lint
 import js_quality_ratchet
 import mobile_quality_ratchet
-import nosync_measure
 import nosync_report
 import py_quality_ratchet
 import quality_ratchet
+
+ratchets_path.enable()  # the shared library (vendor/ratchets)
+from ratchets import nosync_measure  # noqa: E402
 
 SHELL_BASELINE = "test/resources/shell-baseline.tsv"
 SHELL_KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")

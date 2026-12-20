@@ -35,12 +35,13 @@ from typing import Dict, List, Sequence, Set, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "ci"), os.path.join(ROOT, "scripts", "lib")]
+import ratchets_path  # noqa: E402
+ratchets_path.enable()  # the shared library (vendor/ratchets)
 import baseline_ratchet  # noqa: E402
 import exemptions  # noqa: E402
 import ratchet_specs  # noqa: E402
 import rules_table  # noqa: E402
-import shell_measure  # noqa: E402
-import workflow_runs  # noqa: E402
+from ratchets import shell_measure, workflow_runs  # noqa: E402
 from script_tests.select import script_tests_found  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402

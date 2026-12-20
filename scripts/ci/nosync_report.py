@@ -22,8 +22,10 @@ import sys
 from typing import Dict, List, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))  # scripts/lib
+import ratchets_path  # noqa: E402
+ratchets_path.enable()  # the shared library (vendor/ratchets)
 import baseline_ratchet  # noqa: E402
-import nosync_measure as measure  # noqa: E402
+from ratchets import nosync_measure as measure  # noqa: E402
 import ratchet_report_cli  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402

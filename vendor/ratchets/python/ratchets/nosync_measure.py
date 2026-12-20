@@ -1,4 +1,4 @@
-"""THE NO-`synchronized` MEASURE (scripts/nosync-report, nosync_report.py): per JVM source file, how many times the code
+"""THE NO-`synchronized` MEASURE (the consumer's nosync report): per JVM source file, how many times the code
 takes a monitor -- `synchronized` (a Scala block or `.synchronized`, a Kotlin `synchronized(` or `@Synchronized`, a Java
 modifier or block) and `wait` / `notify` / `notifyAll` called on one. Comments and string / character literals are blanked
 first, so a word in prose or a message counts nothing. Four more kinds, each admitted only by
@@ -8,8 +8,8 @@ java.util.concurrent structures, a queue drained by one writer, or at the very l
 
 `sleep-use` is THE ONE SLEEP RULE for every JVM source (main, test, it, page, fixtures, testkit, Android, the build):
 `Thread.sleep` called or passed (`sleep: Long => Unit = Thread.sleep` hides one), `TimeUnit.X.sleep(…)` and a bare
-`MILLISECONDS.sleep(…)`. It is held by exception rows (test/resources/sleep-exceptions.tsv, nosync_report.py), not a
-frozen count: production waits on the one adapter, tools.Sleep, which the roots hand down.
+`MILLISECONDS.sleep(…)`. It is held by exception rows (the registry's `sleep-table`, sleep_rule.py), not a
+frozen count: production waits on the one injected sleep adapter, which the roots hand down.
 
 `unexplained-suppression` (2026-12-09) counts the `@unused` / `@nowarn` sites of production Scala (`*/src/main/scala`) with no
 why beside them: a comment of 3+ words on the same line or the line above. Limit 0, no row, no trailer."""

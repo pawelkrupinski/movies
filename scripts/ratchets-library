@@ -1,0 +1,6 @@
+#!/bin/sh
+# Purpose: The shared ratchets library vendored in vendor/ratchets: `sync TAG` replaces it with a release tag, `check` proves it is byte-equal to what VENDORED.tsv records (scripts/ratchets_library.py)
+# THE VENDORED LIBRARY'S TOOL -- the name its callers run (CLAUDE.md, "Shared ratchets library"; the pre-push hook's drift check).
+# It runs from the checkout's root, whatever the caller's directory.
+cd "$(dirname "$0")/.." || exit 2
+exec python3 -B scripts/ratchets_library.py "$@"

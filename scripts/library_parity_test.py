@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+# script-test-reads: scripts/lib/* scripts/ci/* scripts/design-rules/* vendor/ratchets/python/*
+"""THE PARITY CONTRACT (library_parity.py): `before` runs the release HEAD pins, `after` the vendored tree as it is, each side in an
+environment of its own; the verdict is every judge's lines and the worst exit code; a call off the contract's shape is exit 2."""
+from __future__ import annotations
+
+import io
+import os
+import sys
+import tarfile
+import unittest
+from contextlib import redirect_stdout, redirect_stderr
+from typing import List
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import library_parity  # noqa: E402
+import ratchets_path  # noqa: E402
+import tool_process  # noqa: E402
+from seams import tool_files  # noqa: E402
+
+
+def archive(name: str, body: bytes) -> bytes:
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w") as tar:
+        info = tarfile.TarInfo(name)
+        info.size = len(body)
+        tar.addfile(info, io.BytesIO(body))
+    return out.getvalue()
+
+
+class Judges(tool_process.RecordingRunner):
+    """HEAD is `abc`, its vendored python holds one module, and each judge answers by its script's name."""
+
+    def __init__(self, shell_code: int = 0, nosync_code: int = 0) -> None:
+        super().__init__()
+        self.codes = {"shell_gate.py": shell_code, "nosync-report": nosync_code}
+
+    def captured(self, command: tool_process.Command) -> tool_process.Captured:
+        argv = list(command.argv)
+        if argv[:2] == ["git", "rev-parse"]:
+            return tool_process.Captured(0, "abc\n", "")
+        if argv[:2] == ["git", "archive"]:
+            data = archive("vendor/ratchets/python/ratchets/a.py", b"x = 1\n")
+            return tool_process.Captured(0, "", "", raw_stdout=data)
+        for script, code in self.codes.items():
+            if any(os.path.basename(word) == script for word in argv):
+                return tool_process.Captured(code, f"{script} said\n", "")
+        return tool_process.Captured(0, "", "")
+
+    def judges(self) -> List[tool_process.Command]:
+        return [c for c in self.commands if any(os.path.basename(w) in self.codes for w in c.argv)]
+
+
+def verdict(side: str, runner: Judges, files: tool_files.Files) -> "tuple[int, str]":
+    out = io.StringIO()
+    with redirect_stdout(out), redirect_stderr(io.StringIO()):
+        code = library_parity.verdict(side, "A..B", runner, {"HOME": "/h", ratchets_path.OVERRIDE: "/stale"}, files)
+    return code, out.getvalue()
+
+
+class LibraryParityTest(unittest.TestCase):
+    def test_before_runs_the_pinned_release_and_after_the_vendored_tree(self) -> None:
+        runner, files = Judges(), tool_files.Files.in_memory("/work")
+        verdict("before", runner, files)
+        verdict("after", runner, files)
+        before, after = runner.judges()[:2], runner.judges()[2:]
+        self.assertTrue(all(c.env[ratchets_path.OVERRIDE].endswith("/target/library-parity/abc") for c in before))
+        self.assertTrue(all(ratchets_path.OVERRIDE not in c.env for c in after))  # a stale override never reaches the vendored side
+        self.assertTrue(files.is_file(os.path.join(library_parity.ROOT, "target/library-parity/abc/ratchets/a.py")))
+
+    def test_every_judge_runs_over_the_range_and_the_worst_exit_code_wins(self) -> None:
+        code, said = verdict("after", Judges(shell_code=1, nosync_code=2), tool_files.Files.in_memory("/work"))
+        self.assertEqual(2, code)
+        self.assertIn("shell_gate.py said", said)
+        self.assertIn("nosync-report said", said)
+
+    def test_a_judge_that_holds_leaves_exit_zero(self) -> None:
+        self.assertEqual(0, verdict("after", Judges(), tool_files.Files.in_memory("/work"))[0])
+
+    def test_a_call_off_the_contract_is_exit_two(self) -> None:
+        for argv in (["rows", "after"], ["verdict", "sideways", "A..B"], ["update", "before", "extra"], []):
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(2, library_parity.contract(argv, Judges(), {}, tool_files.Files.in_memory("/work")), argv)
+
+    def test_baselines_are_named_one_a_line(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out):
+            library_parity.contract(["baselines"], Judges(), {}, tool_files.Files.in_memory("/work"))
+        self.assertEqual(list(library_parity.BASELINES), out.getvalue().split())
+
+
+if __name__ == "__main__":
+    unittest.main()

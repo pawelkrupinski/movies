@@ -1,0 +1,5 @@
+# scripts/library-parity verdict fixtures (vendor/ratchets/bin/parity verdicts --fixtures): `name<TAB>range<TAB>refused|held`, the judges' answer a library release must keep.
+# Only `held` while test/resources/shell-baseline.tsv and test/resources/synchronized-baseline.tsv freeze no row (measured 2026-12-20: both
+# hold zero frozen rows, so no range of main's history grows them and no judge can refuse one). A `refused` row joins here the day a row is frozen again.
+nosync-falls-recorded	c704c3e660f^..c704c3e660f	held
+shell-falls-recorded	17f4afd72f9^..17f4afd72f9	held
