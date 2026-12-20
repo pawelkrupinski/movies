@@ -21,7 +21,7 @@ class SubprocessProcessesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             log = os.path.join(root, "out", "sbt.log")
             handle = replay.SubprocessProcesses(Files.here()).start(
-                [sys.executable, "-I", "-c", PROGRAM], {"PROBE": "value"}, root, log)
+                [sys.executable, "-I", "-B", "-c", PROGRAM], {"PROBE": "value"}, root, log)
             self.assertEqual(0, handle.wait())
             with open(log, encoding="utf-8") as f:
                 lines = f.read().splitlines()
@@ -30,7 +30,7 @@ class SubprocessProcessesTest(unittest.TestCase):
     def test_an_unlogged_child_runs_and_reports_its_status(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             handle = replay.SubprocessProcesses(Files.here()).start(
-                [sys.executable, "-I", "-c", "raise SystemExit(3)"], {}, root, None)
+                [sys.executable, "-I", "-B", "-c", "raise SystemExit(3)"], {}, root, None)
             self.assertEqual(3, handle.wait())
             self.assertIsNotNone(handle.poll())
 
