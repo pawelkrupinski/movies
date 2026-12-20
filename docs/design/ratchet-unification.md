@@ -64,7 +64,7 @@ The trailer rule is shared by all of them: `trailers.py` (`unjustified_rises`, t
 
 ## 3. Target design
 
-### One ratchet core: the library's `ratchets.baseline_ratchet` (movies' shim `scripts/ci/baseline_ratchet.py` was retired 2026-12-21)
+### One ratchet core: the library's `ratchets.baseline_ratchet` (movies' own shim of it was retired 2026-12-21)
 
 It already is the core. What stays to fold onto it:
 
