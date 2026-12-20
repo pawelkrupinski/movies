@@ -122,6 +122,9 @@ class JsQualityRatchetTest(ScratchRepositoryCase):
                                f"cycle\t{WEB}/c.js|{WEB}/d.js\t2"),
                           f"file-lines {WEB}/big.js: 501", f"copies {WEB}/a.js|{WEB}/c.js: 2", f"cycle {WEB}/c.js|{WEB}/d.js: 2")
 
+    def test_a_row_keyed_by_a_production_directory_itself_is_held(self):
+        self.assert_fails(rows(f"cycle\t{WEB}\t2"), f"cycle {WEB}: 2")
+
     def test_a_clone_set_gaining_a_copy_fails(self):
         self.assert_fails(rows(f"copies\t{WEB}/a.js\t3", drop=("copies",)), f"copies {WEB}/a.js: 3, past its baseline 2")
 

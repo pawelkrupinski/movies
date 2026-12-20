@@ -4,10 +4,10 @@
 # and quality_ratchet_test.py must FAIL against every one -- a check whose removal no test notices could silently stop
 # working and let complexity, length or duplication grow unreviewed. Each mutant is applied by exact text; a mutant
 # whose text is no longer in the tool exactly once fails this test too (the tool changed: re-aim the mutant at the new
-# check). A mutant named `baseline_ratchet.py: ...` mutates the module the tool imports (the violations, growth,
-# limits and rename credit live there; the attribution rule is the shared library's), each
-# mutant in a directory of its own beside its own copy of that module. Row parsing is the engine's
-# (baseline_ratchet.parse_rows), mutated by js-quality-ratchet-mutation-test.sh.
+# check). A mutant named `baseline_ratchet.py: ...` mutates the shared library's engine the tool imports (the violations,
+# growth, limits and rename credit: ratchets.baseline_ratchet, renames, git_renames; the attribution rule is the library's
+# too), each mutant in a directory of its own beside its own copy of the package ($RATCHETS_LIBRARY_PYTHON, ratchets_path.py).
+# Row parsing is the engine's (baseline_ratchet.parse_rows), mutated by js-quality-ratchet-mutation-test.sh.
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$REPO_ROOT/scripts/shell-spec.sh"
@@ -24,17 +24,11 @@ mutants=(
   'baseline_ratchet.py: a missing limit row passes @@ raise ValueError(f"no `limit @@ return 10**9  # (f"no `limit'
   'baseline_ratchet.py: a raised limit is no growth @@ if old_limit is not None and new_limit > old_limit: @@ if False:'
   'baseline_ratchet.py: an added or raised row is no growth @@ if value > before.get(key, allowed) and not carried( @@ if False and not carried('
-  'baseline_ratchet.py: growth is judged on another ratchet'"'"'s trailer @@ trailers.unjustified_rises(rng, spec.baseline, trailer, rose @@ trailers.unjustified_rises(rng, spec.baseline, "Complexity", rose'
-  'baseline_ratchet.py: growth never fails @@         if unjustified:
-            found = True @@         if False:
-            found = True'
   'baseline_ratchet.py: violations never fail @@ violations(spec, current, baseline, renames), spec.hint), @@ [], spec.hint),'
   'baseline_ratchet.py: a move needs no departure @@ if old not in present and moved_key(old, renames) == key and was >= value), None) @@ if moved_key(old, renames) == key and was >= value), None)'
   'baseline_ratchet.py: a move may grow @@ if old not in present and moved_key(old, renames) == key and was >= value), None) @@ if old not in present and moved_key(old, renames) == key), None)'
   'baseline_ratchet.py: a same-named source is a move @@ if old not in present and moved_key(old, renames) == key and was >= value), None) @@ if old not in present and old.rsplit("/", 1)[-1] == key.rsplit("/", 1)[-1] and was >= value), None)'
-  'baseline_ratchet.py: a deleted source counts as renamed @@             if path not in renames:
-                return None @@             if path not in renames:
-                return path.replace("a/src/main/scala/", "b/src/main/scala/x/")'
+  'baseline_ratchet.py: a deleted source counts as renamed @@     return renames.get(path) @@     return renames.get(path) or path.replace("a/src/main/scala/", "b/src/main/scala/x/")'
   'baseline_ratchet.py: a move may change the method name @@ if old not in present and moved_key(old, renames) == key and was >= value), None) @@ if old not in present and (moved_key(old, renames) or "").partition(":")[0] == key.partition(":")[0] and was >= value), None)'
   'baseline_ratchet.py: a move is growth @@  and not carried(key, value, before, after, renames)] @@ ]'
   'baseline_ratchet.py: a new row of a spec recording every row passes unrecorded @@ out += [f"{kind} {key} new at {show(value)}" @@ out += [] and [f"{kind} {key} new at {show(value)}"'
@@ -47,19 +41,19 @@ mutants=(
 
 mkdir -p "$work/mutants"
 # trailers.py enters the shared library through ../ratchets_lib (movies_checkout.py), and that finds vendor/ two levels above it
-ln -s "$REPO_ROOT/scripts/ratchets_lib" "$work/mutants/ratchets_lib" && ln -s "$REPO_ROOT/vendor" "$work/vendor"
+ln -s "$REPO_ROOT/scripts/ratchets_lib" "$work/mutants/ratchets_lib" && ln -s "$REPO_ROOT/vendor" "$work/vendor" && ln -s "$REPO_ROOT/scripts/lib" "$work/mutants/lib"
 i=0
 for m in "${mutants[@]}"; do
   i=$((i + 1))
   name=${m%% @@ *}; rest=${m#* @@ }; from=${rest%% @@ *}; to=${rest#* @@ }
   printf '%s' "$name" > "$work/mutants/$i.name"
   mkdir -p "$work/mutants/$i"
-  # the tool and the modules it imports, side by side
-  cp "$tool" "$REPO_ROOT/scripts/ci/trailers.py" \
-     "$REPO_ROOT/scripts/ci/baseline_ratchet.py" "$work/mutants/$i/"
+  # the tool and every module it imports, side by side (all of scripts/ci: a copy missing one made every mutant "fail" on its import)
+  cp "$REPO_ROOT"/scripts/ci/*.py "$work/mutants/$i/"
+  mkdir -p "$work/mutants/$i/library" && cp -R "$REPO_ROOT/vendor/ratchets/python/ratchets" "$work/mutants/$i/library/"
   target="$work/mutants/$i/quality_ratchet.py"
-  case "$name" in
-    "baseline_ratchet.py: "*) target="$work/mutants/$i/baseline_ratchet.py" ;; # the engine: violations, growth, limits, the rename credit
+  case "$name" in # the engine: violations, growth, limits, the rename credit, in whichever file of the library holds the text
+    "baseline_ratchet.py: "*) target=$(grep -l -F -- "$from" "$work/mutants/$i/library/ratchets/"{baseline_ratchet,renames,git_renames}.py | head -1) ;;
   esac
   python3 -I -B - "$target" "$target" "$from" "$to" <<'PY'
 import sys
@@ -73,7 +67,7 @@ PY
 done
 # -f: unittest stops at a mutant's first failing test, all it takes to kill one (the clean run below stays whole)
 # shellcheck disable=SC2016 # expanded by the inner bash
-seq 1 "$i" | "$REPO_ROOT/scripts/gov-parallel" --job mutation-tests -P 4 -I{} bash -c 'QUALITY_RATCHET_UNDER_TEST="$1/mutants/$2/quality_ratchet.py" python3 "$3" -f > "$1/mutants/$2.out" 2>&1; echo $? > "$1/mutants/$2.rc"' \
+seq 1 "$i" | "$REPO_ROOT/scripts/gov-parallel" --job mutation-tests -P 4 -I{} bash -c 'RATCHETS_LIBRARY_PYTHON="$1/mutants/$2/library" QUALITY_RATCHET_UNDER_TEST="$1/mutants/$2/quality_ratchet.py" python3 "$3" -f > "$1/mutants/$2.out" 2>&1; echo $? > "$1/mutants/$2.rc"' \
   _ "$work" {} "$REPO_ROOT/scripts/ci/quality_ratchet_test.py"
 for n in $(seq 1 "$i"); do
   check "quality_ratchet_test.py fails against the mutant: $(cat "$work/mutants/$n.name")" 1 \

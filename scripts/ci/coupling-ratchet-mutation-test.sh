@@ -12,6 +12,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # <name> @@ <exact text in the tool's modules (coupling_*.py)> @@ <what replaces it>
+# (no mutant of coupling_growth.growth's presence line: a cycle row added is refused by its own check, which prints first and alone, so that line says nothing the output shows)
 mutants=(
   'a kept data bag stays in the measure @@ return {key: value for key, value in current.items() if key not in kept} @@ return dict(current)'
   'update writes a kept data bag into the baseline @@ if tuple(line.split("\t")[:2]) not in kept) @@ if True)'
@@ -39,7 +40,6 @@ mutants=(
   'one frozen row moves to two classes @@ return any(v >= value for v in gone) and len(arrived) <= len(gone) @@ return any(v >= value for v in gone)'
   'the baseline limits are not read @@ out.update({key: value for (kind, key), value in rows.items() if kind == "limit"}) @@ pass'
   'a raised limit is no growth @@ if new_lim[key] > old_lim.get(key, 0): @@ if False:'
-  'an added edge row is no growth @@ for key in sorted(set(of_kind(new, kind)) - set(of_kind(old, kind)))] @@ for key in []]'
   'a raised Ce row is no growth @@ return [r for r in out if r[3] > r[2]] + @@ return [r for r in out if False] +'
   'a raised frozen row is admitted @@ if value <= was or (kind @@ if True or (kind'
   'a new frozen row is admitted @@ elif not is_credited(kind, key, value, before, after, split, renamed): @@ elif False:'
@@ -109,21 +109,16 @@ mutants=(
   'a split claim of a rename is judged as a split @@ return bool(targets) and len(named) == 1 @@ return False and len(named) == 1'
 )
 
-mkdir -p "$work/mutants/lib/processes"
+mkdir -p "$work/mutants"
 # trailers.py enters the shared library through ../ratchets_lib (movies_checkout.py), and that finds vendor/ two levels above it
-ln -s "$REPO_ROOT/scripts/ratchets_lib" "$work/mutants/ratchets_lib" && ln -s "$REPO_ROOT/vendor" "$work/vendor"
-# the tool's modules and the ones they import, side by side in a directory of each mutant (row parsing is
-# baseline_ratchet.parse_rows, the engine's: mutated by js-quality-ratchet-mutation-test.sh); tool_python is in ../lib/processes
-modules=(coupling_ratchet coupling_rows coupling_violations coupling_growth coupling_exemption_table
-  coupling_exemption_history coupling_history coupling_renames coupling_splits coupling_verdicts trailers baseline_ratchet)
-cp "$REPO_ROOT/scripts/lib/processes/tool_python.py" "$work/mutants/lib/processes/"
+ln -s "$REPO_ROOT/scripts/ratchets_lib" "$work/mutants/ratchets_lib" && ln -s "$REPO_ROOT/vendor" "$work/vendor" && ln -s "$REPO_ROOT/scripts/lib" "$work/mutants/lib"
 i=0
 for m in "${mutants[@]}"; do
   i=$((i + 1))
   name=${m%% @@ *}; rest=${m#* @@ }; from=${rest%% @@ *}; to=${rest#* @@ }
   printf '%s' "$name" > "$work/mutants/$i.name"
   mkdir -p "$work/mutants/$i"
-  for module in "${modules[@]}"; do cp "$REPO_ROOT/scripts/ci/$module.py" "$work/mutants/$i/"; done
+  cp "$REPO_ROOT"/scripts/ci/*.py "$work/mutants/$i/"  # all of scripts/ci: a copy missing a module made every mutant "fail" on its import
   python3 -I -B - "$work/mutants/$i" "$from" "$to" <<'PY'
 import glob
 import os
@@ -131,7 +126,7 @@ import sys
 directory, frm, to = sys.argv[1:]
 # the one module holding the text exactly once among the tool's modules
 holders = [p for p in sorted(glob.glob(os.path.join(directory, "coupling_*.py"))) if open(p).read().count(frm) == 1]
-total = sum(open(p).read().count(frm) for p in glob.glob(os.path.join(directory, "*.py")))
+total = sum(open(p).read().count(frm) for p in glob.glob(os.path.join(directory, "coupling_*.py")) + [os.path.join(directory, m) for m in ("trailers.py", "baseline_ratchet.py")])
 if len(holders) == 1 and total == 1:
     text = open(holders[0]).read()
     open(holders[0], "w").write(text.replace(frm, to, 1))

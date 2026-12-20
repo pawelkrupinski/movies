@@ -17,12 +17,18 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(SCRIPTS, "ratchets_lib"), os.path.join(SCRIPTS, "lib")]  # the library's path; scripts/lib, as importing this has always put it
 import movies_checkout  # noqa: E402
 from ratchets import tool_git, trailers as library  # noqa: E402
+from ratchets.checkout import Checkout  # noqa: E402
 from ratchets.trailers import Misplaced as Misplaced, counted as counted, explain as explain, main as main, unread_among as unread_among  # noqa: E402  (re-exported)
+
+
+def checkout() -> Checkout:
+    """The checkout of the working directory (files, repository and registry, built once per run)."""
+    return movies_checkout.here()
 
 
 def repository(repo: Optional[tool_git.GitRepo]) -> tool_git.GitRepo:
     """`repo`, or the working directory's."""
-    return repo if repo is not None else movies_checkout.here().repo
+    return repo if repo is not None else checkout().repo
 
 
 def known_keys() -> Tuple[str, ...]:

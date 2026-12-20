@@ -47,10 +47,6 @@ mixed	scripts/ci/archive_recording.py:Archiver.recording	9
 mixed	scripts/ci/archive_recording.py:Archiver.run	7
 mixed	scripts/ci/archive_recording.py:Archiver.tree	3
 mixed	scripts/ci/archive_recording.py:Archiver.upload	3
-mixed	scripts/ci/baseline_ratchet.py:Renames.trace	7
-mixed	scripts/ci/baseline_ratchet.py:check	4
-mixed	scripts/ci/baseline_ratchet.py:run	4
-mixed	scripts/ci/baseline_ratchet.py:update_saying_rises	5
 mixed	scripts/ci/bounded_step.py:reap	4
 mixed	scripts/ci/bounded_step.py:run	3
 mixed	scripts/ci/build_image.py:ImageBuild.run	4
