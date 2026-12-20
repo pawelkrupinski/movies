@@ -37,6 +37,7 @@ from typing import IO, Any, Callable, Dict, List, Mapping, MutableMapping, NoRet
 Sink = Union[int, IO[str], IO[bytes], None]
 QUIET: Sink = subprocess.DEVNULL  # a Sink dropping what is written to it
 PIPE: Sink = subprocess.PIPE     # a Sink run() hands back as the command's output
+STDOUT: Sink = subprocess.STDOUT  # an stderr Sink: into the command's stdout's
 Process = subprocess.Popen         # what spawn() starts: `machine.Process[bytes]`
 
 

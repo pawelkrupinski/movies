@@ -21,6 +21,7 @@ Run: python3 infra/test/test_auto_apply_classify.py   (also run by infra/bin/che
 """
 
 import contextlib
+import fcntl
 import importlib.util
 import io
 import os
@@ -44,9 +45,11 @@ _spec.loader.exec_module(applier)
 
 # The script finds the modules beside it (`nixos_auto_apply/`) on its own sys.path entry, so they import by name now.
 import applier_classify  # noqa: E402,F401
+import applier_commands  # noqa: E402
 import applier_closure  # noqa: E402
 import applier_decide  # noqa: E402
 import applier_dry_activate  # noqa: E402,F401
+import applier_files  # noqa: E402
 import applier_metrics  # noqa: E402
 import applier_process  # noqa: E402
 import applier_switch  # noqa: E402
@@ -720,6 +723,53 @@ class PublishedMetrics(unittest.TestCase):
         self.assertEqual(len(described), len(set(described)), described)
         components = [line for line in lines if line.startswith("nixos_auto_apply_reboot_component{")]
         self.assertEqual(len(components), len(applier_closure.BOOT_CHAIN))
+
+
+class Commands(unittest.TestCase):
+    """applier_commands: a real child, its output captured, and the two ways it cannot run raised for `run` to name."""
+
+    def test_a_command_is_run_to_its_end_with_its_output_captured(self):
+        done = applier_commands.execute([sys.executable, "-c", "import os, sys; print(os.environ['X']); print('e', file=sys.stderr); sys.exit(3)"],
+                                        None, {"X": "v"}, 30)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (3, "v\n", "e\n"))
+
+    def test_a_missing_program_and_an_overrun_surface_as_the_errors_run_names(self):
+        with self.assertRaises(FileNotFoundError):
+            applier_commands.execute(["/nonexistent/program"], None, None, 30)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            applier_commands.execute([sys.executable, "-c", "import time; time.sleep(30)"], None, None, 1)
+
+
+class Files(unittest.TestCase):
+    """applier_files: the textfile published whole or not at all, and the switch lock asked about without being taken."""
+
+    def setUp(self):
+        self.directory = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.directory)
+
+    def test_a_written_file_replaces_the_old_one_whole_and_leaves_no_temporary(self):
+        target = self.directory / "out" / "x.prom"
+        applier_files.write_atomically(target, "one\n")
+        applier_files.write_atomically(target, "two\n")
+        self.assertEqual(target.read_text(), "two\n")
+        self.assertEqual([path.name for path in target.parent.iterdir()], ["x.prom"])
+
+    def test_a_failed_write_keeps_the_old_file_and_leaves_no_temporary(self):
+        target = self.directory / "x.prom"
+        applier_files.write_atomically(target, "old\n")
+        with self.assertRaises(TypeError):
+            applier_files.write_atomically(target, None)  # type: ignore[arg-type]
+        self.assertEqual(target.read_text(), "old\n")
+        self.assertEqual([path.name for path in self.directory.iterdir()], ["x.prom"])
+
+    def test_a_lock_is_held_only_while_another_open_file_holds_it(self):
+        lock = self.directory / "switch.lock"
+        lock.write_text("")
+        self.assertFalse(applier_files.lock_is_held(lock))
+        with open(lock) as holder:
+            fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertTrue(applier_files.lock_is_held(lock))
+        self.assertFalse(applier_files.lock_is_held(lock))
 
 
 if __name__ == "__main__":

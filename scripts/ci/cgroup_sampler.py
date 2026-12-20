@@ -74,6 +74,8 @@ class Host(Protocol):
 
     def page_size(self) -> int: ...
 
+    def run_detached(self, task: Callable[[], None]) -> None: ...
+
 
 class DiskHost:
     """The machine's answers (the leaf: each method one effect, no decision beyond "it could not be read")."""
@@ -115,6 +117,9 @@ class DiskHost:
 
     def page_size(self) -> int:
         return os.sysconf("SC_PAGESIZE")
+
+    def run_detached(self, task: Callable[[], None]) -> None:
+        ci_machine.run_detached(task)
 
 
 def gb(value: str) -> str:
@@ -425,28 +430,17 @@ def gc_summary(log: str, host: Host) -> str:
             f"{full} full")
 
 
-def detach_stdio() -> None:
-    os.setsid()
-    null = os.open(os.devnull, os.O_RDWR)
-    for fd in (0, 1, 2):
-        os.dup2(null, fd)
-
-
-def start(sampler: Sampler, every: float) -> int:
+def start(sampler: Sampler, every: float, host: Host) -> int:
     """The loop in a detached child, its output nowhere: the step that started it goes on at once."""
-    if os.fork() > 0:
-        return 0
-    detach_stdio()
-    try:
-        sampler.loop(every)
-    finally:
-        os._exit(0)
+    host.run_detached(lambda: sampler.loop(every))
+    return 0
 
 
 def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
-    sampler = Sampler(env, DiskHost())
+    host = DiskHost()
+    sampler = Sampler(env, host)
     if argv[:1] == ["start"]:
-        return start(sampler, float(argv[1]) if len(argv) > 1 and argv[1] else 5.0)
+        return start(sampler, float(argv[1]) if len(argv) > 1 and argv[1] else 5.0, host)
     if argv[:1] == ["report"]:
         sampler.report()
         return 0

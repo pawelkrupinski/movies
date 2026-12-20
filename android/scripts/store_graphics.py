@@ -230,7 +230,7 @@ class Studio:
         return profile
 
     def start_chrome(self, argv: List[str]) -> "subprocess.Popen[bytes]":
-        return subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return machine.spawn(argv, machine.Ran(out=machine.QUIET, err=machine.QUIET), stdin=None)
 
     def has_ended(self, chrome: "subprocess.Popen[bytes]") -> bool:
         return chrome.poll() is not None

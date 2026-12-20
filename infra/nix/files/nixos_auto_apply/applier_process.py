@@ -4,6 +4,7 @@ A part of nix/files/nixos-auto-apply.py, which carries the argument for all of i
 """
 from __future__ import annotations
 import subprocess
+from applier_commands import execute
 
 
 class Undetermined(Exception):
@@ -71,8 +72,7 @@ def checked(argv: list[str], completed: subprocess.CompletedProcess[str], check:
 def run(argv: list[str], *, cwd: str | None = None, env: dict[str, str] | None = None,
         check: bool = True, timeout: int = 3600) -> subprocess.CompletedProcess[str]:
     try:
-        completed = subprocess.run(
-            argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+        completed = execute(argv, cwd, env, timeout)
     except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
         raise Undetermined(unrunnable(argv, exc, timeout)) from exc
     checked(argv, completed, check)

@@ -16,6 +16,7 @@ import mirror_settings
 from mirror_settings import Pauses, Settings, Stopped, here, say, warn
 from mongo import port_probe
 from mongo.prod_tunnel import shell_status
+from processes import machine
 from seams.tool_files import Files
 
 RESEED, TAIL = True, False
@@ -37,7 +38,7 @@ def published_digest(settings: Settings, files: Files) -> str:
 def bounded(pause: Pauses, argv: "list[str]", limit: float) -> int:
     """argv's exit status, or 124 once it outlives `limit` seconds (it is TERMed, then waited for); a stop meanwhile
     TERMs it (Pauses.wait)."""
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
+    child = machine.spawn(argv)
     try:
         return shell_status(pause.wait(child, timeout=limit))
     except subprocess.TimeoutExpired:
@@ -113,10 +114,10 @@ class Supervisor:
                 return  # a forced re-seed still owes one next cycle
             self.force = False
         launched_with = published_digest(self.settings, self.files)
-        self.tailer = subprocess.Popen(self.settings.mongosh(
+        self.tailer = machine.spawn(self.settings.mongosh(
             "--quiet", "--eval", f"{self.settings.db_vars(self.db)}; var FENCE_DIR='{self.settings.fence_dir}'",
             "--file", here("mirror-targets.js"), "--file", here("stream-start.js"), "--file", here("fence-rule.js"),
-            "--file", here("tail.js")), stdin=subprocess.DEVNULL)
+            "--file", here("tail.js")))
         restarted = self.watch(self.tailer, launched_with)
         code = shell_status(self.pause.wait(self.tailer))
         self.pause.check()
@@ -174,12 +175,12 @@ class Supervisor:
 
     def reseed_or_wait(self) -> bool:
         """A seed under a governor ticket (scripts/gov-run: 1 core, 1 GB); a failure is a cycle to retry."""
-        seed = subprocess.Popen([os.path.join(os.path.dirname(mirror_settings.HERE), "gov-run"),
+        seed = machine.spawn([os.path.join(os.path.dirname(mirror_settings.HERE), "gov-run"),
                                  "--label", f"mirror seed {self.db}", "--job", "mirror-seed", "--cores", "1", "--mem", "1", "--",
                                  *self.settings.mongosh("--quiet", "--eval", self.settings.db_vars(self.db),
                                                         "--file", here("mirror-targets.js"),
                                                         "--file", here("seed.js"))],
-                                 stdin=subprocess.DEVNULL, env=self.settings.env)
+                                 machine.Ran(env=self.settings.env))
         code = self.pause.wait(seed)
         self.pause.check()
         if code == 0:

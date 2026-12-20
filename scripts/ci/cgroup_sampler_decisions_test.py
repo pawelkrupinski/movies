@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from typing import Callable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cgroup_sampler as cs  # noqa: E402
@@ -125,6 +126,14 @@ class Decisions(unittest.TestCase):
                       cs.gc_summary("/g", FakeHost(files={"/g": log})))
 
 
+class Start(unittest.TestCase):
+    def test_start_hands_the_loop_to_the_host_and_returns_at_once(self) -> None:
+        host = FakeHost()
+        sampler = cs.Sampler({}, host)
+        self.assertEqual(0, cs.start(sampler, 5.0, host))
+        self.assertEqual(1, len(host.detached))  # a detached child runs it: nothing ran here
+
+
 class FakeHost:
     """cgroup_sampler.Host over a dict of path -> text."""
 
@@ -133,6 +142,7 @@ class FakeHost:
         self.df_output = df
         self.df_targets: "list[str]" = []
         self.now = now
+        self.detached: "list[Callable[[], None]]" = []
 
     def read(self, path: str) -> "str | None":
         return self.files.get(path)
@@ -165,6 +175,9 @@ class FakeHost:
 
     def page_size(self) -> int:
         return 4096
+
+    def run_detached(self, task: "Callable[[], None]") -> None:
+        self.detached.append(task)
 
 
 if __name__ == "__main__":

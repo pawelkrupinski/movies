@@ -6,11 +6,10 @@ from __future__ import annotations
 import base64
 import datetime
 import json
-import subprocess
 import urllib.error
-import urllib.request
 from typing import Any, Dict, List, Mapping, Optional, TypedDict
 from dispatch_clock import epoch
+from dispatch_transport import call, sign
 
 
 API = "https://api.github.com"
@@ -97,9 +96,7 @@ def _signature(returncode: int, stdout: bytes, stderr: bytes) -> bytes:
 
 def app_jwt(app_id: str, key_file: str, now: float) -> str:
     signing = _jwt_signing_input(app_id, now)
-    signed = subprocess.run(["openssl", "dgst", "-sha256", "-sign", key_file], input=signing,
-                            capture_output=True, timeout=30)
-    return f"{signing.decode()}.{_b64url(_signature(signed.returncode, signed.stdout, signed.stderr))}"
+    return f"{signing.decode()}.{_b64url(_signature(*sign(key_file, signing)))}"
 
 
 def _api_error(method: str, path: str, e: BaseException, now: float) -> ApiError:
@@ -112,20 +109,6 @@ def _api_error(method: str, path: str, e: BaseException, now: float) -> ApiError
                     retry_at=rate_limit_reset(e.code, dict(e.headers or {}), body, now))
 
 
-def _request(url: str, method: str, bearer: str, body: Optional[Json]) -> urllib.request.Request:
-    return urllib.request.Request(
-        url, method=method, data=json.dumps(body).encode() if body is not None else None,
-        headers={"Authorization": f"Bearer {bearer}", "Accept": "application/vnd.github+json",
-                 "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "kinowo-scheduled-dispatch",
-                 "Content-Type": "application/json"})
-
-
-def _answer(request: urllib.request.Request) -> bytes:
-    """The body GitHub answered, `null` when it is empty."""
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read() or b"null"
-
-
 class GitHub:
     """The calls the dispatcher makes, as an installation of a GitHub App."""
 
@@ -134,9 +117,8 @@ class GitHub:
         self._token, self._minted = "", 0.0
 
     def _http(self, method: str, path: str, bearer: str, body: Optional[Json] = None) -> Json:
-        request = _request(f"{self.api}/{path}", method, bearer, body)
         try:
-            return json.loads(_answer(request))
+            return json.loads(call(f"{self.api}/{path}", method, bearer, body))
         except (urllib.error.URLError, OSError, ValueError) as e:
             raise _api_error(method, path, e, epoch()) from None
 

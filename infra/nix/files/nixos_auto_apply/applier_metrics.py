@@ -5,8 +5,8 @@ A part of nix/files/nixos-auto-apply.py, which carries the argument for all of i
 from __future__ import annotations
 import os
 import pathlib
-import tempfile
 from applier_closure import CURRENT_SYSTEM
+from applier_files import write_atomically
 from applier_verdict import Verdict
 
 
@@ -79,26 +79,8 @@ class Metrics:
         self.lines.append(f"{name}{{{pairs}}} {value}")
 
     def write(self) -> None:
-        """Write atomically, because node_exporter reads this file whenever it likes.
-
-        A partially written textfile is not ignored by node_exporter -- it is parsed, and a
-        truncated final line makes the whole file fail to parse, which drops EVERY series in it.
-        Rename is the only way to publish a set of numbers that were all true at one moment.
-        """
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        handle = tempfile.NamedTemporaryFile(
-            "w", dir=str(self.path.parent), prefix=self.path.name + ".", delete=False)
-        try:
-            handle.write("\n".join(self.lines) + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-            handle.close()
-            os.chmod(handle.name, 0o644)
-            os.replace(handle.name, self.path)
-        except BaseException:
-            handle.close()
-            pathlib.Path(handle.name).unlink(missing_ok=True)
-            raise
+        """Published whole or not at all (applier_files.write_atomically says why)."""
+        write_atomically(self.path, "\n".join(self.lines) + "\n")
 
 
 def publish_liveness(metrics: Metrics, verdict: Verdict, started: int) -> None:

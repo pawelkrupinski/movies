@@ -17,7 +17,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-from typing import IO, Any, Callable, Generator, List, Mapping, MutableMapping, Optional, Protocol, Sequence, Tuple, Union
+from typing import IO, Any, Callable, Generator, List, Mapping, MutableMapping, NoReturn, Optional, Protocol, Sequence, Tuple, Union
 
 
 
@@ -77,7 +77,7 @@ def run(argv: Sequence[str], capture_output: bool = False, check: bool = False,
                           env=dict(env) if env is not None else {**os.environ, **extra_env} if extra_env else None)
 
 
-def replace_process(argv: Sequence[str], env: Mapping[str, str]) -> None:
+def replace_process(argv: Sequence[str], env: Mapping[str, str]) -> NoReturn:
     """Replaces this process by a command found on the PATH, with exactly `env` as its environment; returns only by
     raising OSError when it cannot start."""
     os.execvpe(argv[0], list(argv), dict(env))
@@ -325,6 +325,21 @@ def spawn_detached(argv: Sequence[str], env: Optional[Mapping[str, str]] = None)
     and does not wait for it."""
     subprocess.Popen(list(argv), env=dict(env) if env is not None else None, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def run_detached(task: Callable[[], None]) -> None:
+    """`task` in a detached child (a session of its own, its stdio on /dev/null): returns in the parent at once, the child
+    ends with the task."""
+    if os.fork() > 0:
+        return
+    os.setsid()
+    null = os.open(os.devnull, os.O_RDWR)
+    for fd in (0, 1, 2):
+        os.dup2(null, fd)
+    try:
+        task()
+    finally:
+        os._exit(0)
 
 
 def run_pipeline(stages: Sequence[Sequence[str]], stdin_path: Optional[str] = None,

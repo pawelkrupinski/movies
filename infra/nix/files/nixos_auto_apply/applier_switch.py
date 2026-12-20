@@ -3,7 +3,6 @@
 A part of nix/files/nixos-auto-apply.py, which carries the argument for all of it (the header there).
 """
 from __future__ import annotations
-import fcntl
 import os
 import pathlib
 import re
@@ -11,6 +10,7 @@ import subprocess
 import sys
 from applier_clock import sleep
 from applier_closure import CURRENT_SYSTEM, SYSTEM_PROFILE, failed_units
+from applier_files import lock_is_held
 from applier_process import LockContended, SwitchFailed, Undetermined, run
 
 
@@ -50,16 +50,6 @@ LOGIND_USER_VANISHED = re.compile(r"^\s*Unknown object '/org/freedesktop/login1/
 ACTIVATION_STARTED = "activating the configuration..."
 
 LOGIND_RACE_RETRY_DELAY_SECONDS = 15  # past logind's UserStopDelaySec (10 s) for the leaving user
-
-
-def lock_is_held(lock: pathlib.Path) -> bool:
-    with open(lock) as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return True
-        fcntl.flock(handle, fcntl.LOCK_UN)
-    return False
 
 
 def switch_in_progress() -> bool:

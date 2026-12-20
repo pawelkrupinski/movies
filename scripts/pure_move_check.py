@@ -45,6 +45,7 @@ from typing import List, Tuple
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]  # the modules beside it: `python3 -I` adds no script directory
 from pure_move_compare import Verdict, compare_scala, compare_text  # noqa: E402
 from pure_move_git import Blobs, Undecidable, git  # noqa: E402
+from vcs import git_blobs  # noqa: E402
 import tool_git  # noqa: E402
 from pure_move_lexer import segments  # noqa: E402
 from pure_move_moves import Moves, find_moves  # noqa: E402
@@ -82,8 +83,7 @@ def _note_unpaired(paths: List[str], reference_tag: str, hunk_text: str, verdict
             verdict.hunks.append(f"{path}: {hunk_text}")
 
 
-def check(base: str, head: str) -> Tuple[Verdict, Moves]:
-    blobs = Blobs()
+def check(base: str, head: str, blobs: Blobs) -> Tuple[Verdict, Moves]:
     for ref in (base, head):
         git("rev-parse", "--verify", f"{ref}^{{commit}}")
     if not tool_git.Git.here().ok("merge-base", "--is-ancestor", base, head, quiet=True):
@@ -137,7 +137,7 @@ def main(argv: List[str]) -> int:
         return 2
     base, head = args[0].split("..", 1)
     try:
-        verdict, moves = check(base, head or "HEAD")
+        verdict, moves = check(base, head or "HEAD", Blobs(git_blobs.CatFileBlobs()))
     except Undecidable as e:
         print(f"pure-move-check: UNDECIDABLE: {e}", file=sys.stderr)
         return 2

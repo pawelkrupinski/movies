@@ -17,7 +17,6 @@ Modes, the strongest the runner allows (NO_NETWORK_MODE forces one; a mode the r
 Tested by no_network_test.py beside it; the name callers use is scripts/ci/no-network, a thin exec of this."""
 from __future__ import annotations
 
-import os
 import platform
 import sys
 from typing import Callable, Dict, List, Mapping, NoReturn, Optional, Tuple
@@ -124,7 +123,7 @@ def exec_failure(program: str, error: OSError) -> Tuple[str, int]:
 
 def exec_command(argv: List[str]) -> NoReturn:
     try:
-        os.execvp(argv[0], argv)
+        ci_machine.replace_process(argv, ci_machine.environment())
     except OSError as error:
         message, code = exec_failure(argv[0], error)
         print(message, file=sys.stderr)

@@ -36,7 +36,6 @@ import re
 import signal
 import subprocess
 import sys
-import time
 from contextlib import redirect_stdout
 from dataclasses import dataclass, field
 from types import FrameType
@@ -44,6 +43,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mongo import port_probe  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_locks import KernelLockFiles, Locks  # noqa: E402
 
 DEFAULT_TARGET = "root@178.105.221.61"  # mongo-1's public address (infra/nix/hosts/mongo-1/default.nix)
@@ -161,13 +161,9 @@ class ProdTunnel:
             return False
         if not self.probe_uri:
             return True  # nothing to authenticate with; TCP is all we have
-        try:
-            done = subprocess.run([*self.mongosh_at, ping_uri(self.probe_uri), "--quiet", "--eval", "db.adminCommand({ping:1})"],
-                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                  timeout=PING_TIMEOUT)
-        except subprocess.TimeoutExpired:
-            return False  # a half-open tunnel: ssh up, mongod stalled
-        return done.returncode == 0
+        ping = [*self.mongosh_at, ping_uri(self.probe_uri), "--quiet", "--eval", "db.adminCommand({ping:1})"]
+        # 124 past the bound: a half-open tunnel, ssh up, mongod stalled
+        return machine.status(ping, out=machine.QUIET, err=machine.QUIET, timeout=PING_TIMEOUT) == 0
 
     def alive(self) -> bool:
         return self.ssh is not None and self.ssh.poll() is None
@@ -207,8 +203,8 @@ class ProdTunnel:
     def open(self, port: str) -> bool:
         where = target(self.env)
         self.say(f"opening ssh tunnel to prod Mongo ({where}) on :{port}")
-        self.ssh = subprocess.Popen(["ssh", "-N", "-L", f"{port}:127.0.0.1:27017", *SSH_OPTIONS, where],
-                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.ssh = machine.spawn(["ssh", "-N", "-L", f"{port}:127.0.0.1:27017", *SSH_OPTIONS, where],
+                                 machine.Ran(out=machine.QUIET, err=machine.QUIET))
         for _ in range(30):
             if self.answers():
                 return True
@@ -280,7 +276,7 @@ def with_plan(args: List[str], env: Mapping[str, str]) -> Optional[Plan]:
 def execute(command: List[str], env: Mapping[str, str]) -> int:
     """The command as a child, a TERM sent to us passed on to it; its status as a shell reports it."""
     try:
-        child = subprocess.Popen(command, env=dict(env))
+        child = machine.spawn(command, machine.Ran(env=dict(env)), stdin=None)
     except OSError as failure:
         print(f"{command[0]}: {failure.strerror}", file=sys.stderr)
         return 127 if isinstance(failure, FileNotFoundError) else 126
@@ -371,5 +367,6 @@ def main(argv: List[str], probe: port_probe.PortProbe, locks: Locks, env: Option
 
 if __name__ == "__main__":
     tunnelled = sys.argv[1:2] in (["run"], ["with"])
-    sys.exit(main(sys.argv[1:], port_probe.NcProbe() if tunnelled else port_probe.SocketProbe(), port_locks(os.environ),
-                  dict(os.environ), lambda seconds: time.sleep(float(seconds))))
+    sys.exit(main(sys.argv[1:], port_probe.NcProbe() if tunnelled else port_probe.SocketProbe(),
+                  port_locks(machine.environment()), dict(machine.environment()),
+                  lambda seconds: machine.sleep(float(seconds))))

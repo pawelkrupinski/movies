@@ -140,6 +140,7 @@ adapter	py	scripts/lib/mongo/port_probe.py	network process
 adapter	js	infra/version-dashboard/src/shared/http.ts	network
 adapter	py	scripts/lib/tool_process.py	process clock
 adapter	py	scripts/lib/tool_git.py	process env
+adapter	py	scripts/lib/vcs/git_blobs.py	process
 # one kind of IO each, no decisions: the local mongod process and its data dir; the launchd service through launchctl and its plist; the kept JVM's socket
 adapter	py	scripts/local-mirror/start_local_mongo.py	process files
 adapter	py	scripts/local-mirror/service.py	process files
@@ -170,7 +171,10 @@ adapter	py	scripts/lib/cli/hook_event.py	clock
 adapter	py	scripts/claude-hooks/governed-kill-guard	env
 adapter	py	scripts/claude-hooks/handback_guard.py	env
 adapter	py	infra/nix/files/nixos_auto_apply/applier_clock.py	clock
+adapter	py	infra/nix/files/nixos_auto_apply/applier_commands.py	process
+adapter	py	infra/nix/files/nixos_auto_apply/applier_files.py	files
 adapter	py	infra/nix/files/scheduled_dispatch_parts/dispatch_clock.py	clock
+adapter	py	infra/nix/files/scheduled_dispatch_parts/dispatch_transport.py	process network
 # the alert backtest's cache sync: rsync from ci-runner's snapshot, the cached blocks' files and links -- its decisions are backtest_local_values.py's
 adapter	py	infra/bin/backtest_local_sync.py	process files
 # the registry pruner ships to its host as ONE store file (writePython3Bin), so its two leaves, the registry's HTTP API and the

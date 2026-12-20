@@ -9,11 +9,11 @@ import fnmatch
 import io
 import os
 import signal
-import subprocess
 import sys
 from typing import List, Mapping, Optional, Protocol, Sequence
 
 from identity_tooling.ci import identity_jvm
+from processes import machine
 from seams.tool_files import Files
 
 
@@ -41,9 +41,9 @@ class SubprocessProcesses:
         sys.stdout.flush()
         sys.stderr.flush()
         if log is None:
-            return subprocess.Popen(list(argv), env=dict(env), cwd=cwd)
+            return machine.spawn(argv, machine.Ran(cwd=cwd, env=dict(env)), stdin=None)
         with self.files.writer(log) as sink:
-            return subprocess.Popen(list(argv), env=dict(env), cwd=cwd, stdout=sink, stderr=subprocess.STDOUT)
+            return machine.spawn(argv, machine.Ran(cwd=cwd, env=dict(env), out=sink, err=machine.STDOUT), stdin=None)
 
 
 class Stop(Exception):
