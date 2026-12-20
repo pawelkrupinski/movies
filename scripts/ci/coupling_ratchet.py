@@ -213,7 +213,7 @@ def kept_edges(table: str) -> Dict[Tuple[str, str], Optional[float]]:
 def kept_verdicts(current: Rows, table: str) -> List[str]:
     """Each kept `ce` / `module-edge` / `databag` / `datafanout` row against the measure (a module edge counted present, 1, whatever
     its weight)."""
-    kinds = tuple(dict.fromkeys(EDGE_KINDS + KEPT_KINDS))
+    kinds = EDGE_KINDS + KEPT_KINDS
     measured = {(k, key): (1 if k == "module-edge" else v) for (k, key), v in current.items() if k in kinds}
     return coupling_reasons.kept_split(measured, table, lambda kind, _key: kind in kinds)[1]
 

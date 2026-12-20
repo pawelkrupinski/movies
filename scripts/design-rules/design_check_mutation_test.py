@@ -48,6 +48,7 @@ MUTANTS: Dict[str, Tuple[str, str, str]] = {
     "python storage not read": ("python_facts.py", '    "storage": ("sqlite3.connect", "dbm.open", "shelve.open", "pymongo.MongoClient"),\n', ""),
     "no state rule": ("design_lint.py", 'out.append(("state", m.path, len(m.state)))', "pass"),
     "a reference is an effect": ("python_facts.py", 'kind and (id(node) in called or kind == "env")', "kind"),
+    "an exception class is an effect": ("python_facts.py", 'if name and name.rsplit(".", 1)[-1].endswith(EXCEPTION_SUFFIXES):', "if False:"),
     "the main guard runs at import": ("python_facts.py", "if isinstance(stmt, DEFINITIONS) or is_main_guard(stmt):", "if isinstance(stmt, DEFINITIONS):"),
     "a local shadows nothing": ("python_facts.py", "visible = module - (local_names(fn) - declared)", "visible = module"),
     "an exemption admits any rise": ("../ci/coupling_reasons.py", "    if value > limit:", "    if False:"),
