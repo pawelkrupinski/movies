@@ -140,17 +140,17 @@ adapter	py	scripts/lib/seams/tool_clock.py	clock
 adapter	py	scripts/lib/mongo/port_probe.py	network process
 adapter	js	infra/version-dashboard/src/shared/http.ts	network
 adapter	py	scripts/lib/tool_process.py	process clock
-adapter	py	scripts/lib/tool_git.py	process env
+adapter	py	scripts/lib/tool_git.py	env
 adapter	py	scripts/pure_move_blobs.py	process
 # one kind of IO each, no decisions: the local mongod process and its data dir; the launchd service through launchctl and its plist; the kept JVM's socket
-adapter	py	scripts/local-mirror/start_local_mongo.py	process files
-adapter	py	scripts/local-mirror/service.py	process files
+adapter	py	scripts/local-mirror/start_local_mongo.py	process
+adapter	py	scripts/local-mirror/service.py	process
 adapter	py	scripts/lib/identity_tooling/ci/kept_jvm_call.py	network
 adapter	py	scripts/lib/governor/tool_pool.py	process env
 # the JVM gate as a wrapper command: it holds the kernel locks (files) and runs the command (process), the leaf of every caller
 adapter	py	scripts/jvm_gate_cli.py	process env clock files
 adapter	py	scripts/worktree_new_cli.py	process env files
-adapter	py	scripts/gate_run.py	process env
+adapter	py	scripts/gate_run.py	process
 # what every Bash tool shares, as a command: it reads the header it is asked for (files) and the environment its callers set
 adapter	py	scripts/tool_conventions_cli.py	files env
 # what the local identity tools share, as a command: the JVM sequences it execs under scripts/jvm-gate (process, env) and the push's reason file (files)
@@ -158,7 +158,7 @@ adapter	py	scripts/identity_tools_cli.py	process env files
 adapter	py	scripts/lib/harness/cli_harness.py	process env clock
 adapter	py	scripts/lib/processes/machine.py	process env clock files
 # the store-screenshot drivers' edge: the network, the disk, the clock and macOS's `open` their shared engine decides over
-adapter	py	scripts/lib/mobile/store_edge.py	process env clock files network
+adapter	py	scripts/lib/mobile/store_edge.py	process clock files network
 adapter	js	web/src/main/assets/js/shared/clock.js	clock
 adapter	js	web/src/main/assets/js/shared/local-store.js	storage
 adapter	js	web/src/main/assets/js/shared/network.js	network
@@ -323,7 +323,7 @@ layer	js	infra/version-dashboard/src/mobile-release	3	the mobile release run, ov
 layer	js	infra/version-dashboard/src	3	the dashboard's server and pages, over everything below
 adapter	py	scripts/ci/ci_machine.py	process env clock files network
 adapter	py	scripts/ci/spec_reads_isolation.py	files process
-adapter	py	scripts/ci/checkout_commit.py	process env clock files
+adapter	py	scripts/ci/checkout_commit.py	process env files
 adapter	py	scripts/ci/runner_scheduling/machine.py	process clock files network
 #
 # The ports (the owner, 2026-12-14: "add a rule that would do the HttpFetch refactoring generically in the future"). HttpFetch:
