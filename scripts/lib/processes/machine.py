@@ -79,11 +79,21 @@ def completed(start: Callable[[], "subprocess.CompletedProcess[str]"], raises: b
         try:
             return start()
         except OSError as e:
-            if e.errno not in TRANSIENT_START or attempt + 1 == START_TRIES:
-                if raises:
-                    raise
-                return None
+            if not retry_start(e, attempt):
+                return refused(e, raises)
             time.sleep(START_PAUSE * 2 ** attempt)
+    return None
+
+
+def retry_start(error: OSError, attempt: int) -> bool:
+    """Whether a start refused for want of a resource is tried again after `attempt` (0-based) tries."""
+    return error.errno in TRANSIENT_START and attempt + 1 < START_TRIES
+
+
+def refused(error: OSError, raises: bool) -> None:
+    """A start that cannot be retried: None, or the error itself when the caller asked for it."""
+    if raises:
+        raise error
     return None
 
 
