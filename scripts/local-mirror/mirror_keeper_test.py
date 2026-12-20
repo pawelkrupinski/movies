@@ -8,6 +8,7 @@ import io
 import os
 import sys
 import unittest
+from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +18,17 @@ from mongo import port_probe, prod_tunnel  # noqa: E402
 from seams.tool_locks import InMemoryLockTable, Locks  # noqa: E402
 
 PORT = "27150"
+
+
+class ParentGoneTest(unittest.TestCase):
+    def test_a_parent_pid_reused_by_another_users_process_reads_as_gone(self) -> None:
+        # os.kill answers EPERM for it: alive to a permission-blind check, but not our parent any more
+        settings = Settings({}, "mongodb://u:p@h/x", "mongodb://127.0.0.1:28017/y", 424242, "", port_probe.OpenPorts(set()),
+                            Locks(InMemoryLockTable()))
+        with mock.patch("os.kill", side_effect=PermissionError(1, "Operation not permitted")):
+            self.assertTrue(settings.parent_gone())
+        with mock.patch("os.kill", return_value=None):
+            self.assertFalse(settings.parent_gone())
 
 
 class KeeperLockTest(unittest.TestCase):

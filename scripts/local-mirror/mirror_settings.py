@@ -158,7 +158,8 @@ class Settings:
         return self.knob("FENCE_DIR", os.path.join(self.env.get("HOME", ""), ".cache/kinowo/mirror-fence"))
 
     def parent_gone(self) -> bool:
-        return parent_is_gone(self.parent, machine.own_pid(), machine.alive)
+        # any refusal means gone, EPERM included: a pid another user's process reused is no parent of ours
+        return parent_is_gone(self.parent, machine.own_pid(), lambda pid: machine.send(pid, 0))
 
     def mongosh(self, *args: str) -> List[str]:
         """mongosh at the tuned source, its URI kept off mongosh's command line (mongosh-at.sh)."""
