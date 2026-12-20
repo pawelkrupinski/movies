@@ -390,6 +390,10 @@ class ToolCase(unittest.TestCase):
         # the tools' modules and shell, and jvm-gate and tool-conventions, the commands every tool runs
         for f in scripts_to_copy(disk, scripts):
             disk.copy_script(f, self.path(relative, "scripts", os.path.relpath(f, scripts)))
+        # the shared library the tools enter through scripts/ratchets_lib (ratchets_path finds vendor/ two levels above it)
+        for source in (*disk.under(os.path.join(scripts, "ratchets_lib")), *disk.under(os.path.join(os.path.dirname(scripts), "vendor", "ratchets"))):
+            if not any(part.startswith(".") or part == "__pycache__" for part in os.path.relpath(source, ROOT).split(os.sep)):
+                disk.copy_script(source, self.path(relative, os.path.relpath(source, ROOT)))
 
     def sandbox(self, relative: str, *tools: str) -> List[str]:
         """THE ONE WAY TO BUILD A SANDBOX: `tools` (paths from the repository root) AND every repository module they

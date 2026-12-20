@@ -36,12 +36,13 @@ MUTANTS: Dict[str, Tuple[str, str, str]] = {
 
 
 def scratch_core(root: str) -> str:
-    """A copy of scripts/design-rules (the mutable one) beside links to scripts/lib and scripts/ci."""
+    """A copy of scripts/design-rules (the mutable one) beside links to scripts/lib, scripts/ci, scripts/ratchets_lib and vendor/."""
     scripts = os.path.join(root, "scripts")
     os.makedirs(scripts)
     shutil.copytree(HERE, os.path.join(scripts, "design-rules"), ignore=shutil.ignore_patterns("__pycache__"))
-    for name in ("lib", "ci"):
+    for name in ("lib", "ci", "ratchets_lib"):
         os.symlink(os.path.join(SCRIPTS, name), os.path.join(scripts, name))
+    os.symlink(os.path.join(os.path.dirname(SCRIPTS), "vendor"), os.path.join(root, "vendor"))  # the library ratchets_lib enables
     return os.path.join(scripts, "design-rules")
 
 

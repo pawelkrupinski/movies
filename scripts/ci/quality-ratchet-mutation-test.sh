@@ -4,8 +4,8 @@
 # and quality_ratchet_test.py must FAIL against every one -- a check whose removal no test notices could silently stop
 # working and let complexity, length or duplication grow unreviewed. Each mutant is applied by exact text; a mutant
 # whose text is no longer in the tool exactly once fails this test too (the tool changed: re-aim the mutant at the new
-# check). A mutant named `trailers.py: ...` or `baseline_ratchet.py: ...` mutates the module the tool imports (the
-# attribution rule, and the violations, growth, limits and rename credit live there), each
+# check). A mutant named `baseline_ratchet.py: ...` mutates the module the tool imports (the violations, growth,
+# limits and rename credit live there; the attribution rule is the shared library's), each
 # mutant in a directory of its own beside its own copy of that module. Row parsing is the engine's
 # (baseline_ratchet.parse_rows), mutated by js-quality-ratchet-mutation-test.sh.
 set -uo pipefail
@@ -24,10 +24,6 @@ mutants=(
   'baseline_ratchet.py: a missing limit row passes @@ raise ValueError(f"no `limit @@ return 10**9  # (f"no `limit'
   'baseline_ratchet.py: a raised limit is no growth @@ if old_limit is not None and new_limit > old_limit: @@ if False:'
   'baseline_ratchet.py: an added or raised row is no growth @@ if value > before.get(key, allowed) and not carried( @@ if False and not carried('
-  'trailers.py: the trailer is not read @@ return any(v.strip().startswith(prefix) and bool(v.strip()) for v in values) @@ return True'
-  'trailers.py: any trailer counts @@ repository(repo).trailer_values(sha, key) @@ [v for _k, v in repository(repo).trailers(sha)]'
-  'trailers.py: any commit of the range justifies a rise @@ if own and not carries(sha, key, repo, prefix) @@ if own and not any(carries(s, key, repo, prefix) for s in changed)'
-  'trailers.py: a step is judged against the range'"'"'s base @@ return rose(text_at(f"{sha}^", path, repo), @@ return rose(text_at("HEAD~1000", path, repo),'
   'baseline_ratchet.py: growth is judged on another ratchet'"'"'s trailer @@ trailers.unjustified_rises(rng, spec.baseline, trailer, rose @@ trailers.unjustified_rises(rng, spec.baseline, "Complexity", rose'
   'baseline_ratchet.py: growth never fails @@         if unjustified:
             found = True @@         if False:
@@ -50,6 +46,8 @@ mutants=(
 )
 
 mkdir -p "$work/mutants"
+# trailers.py enters the shared library through ../ratchets_lib (movies_checkout.py), and that finds vendor/ two levels above it
+ln -s "$REPO_ROOT/scripts/ratchets_lib" "$work/mutants/ratchets_lib" && ln -s "$REPO_ROOT/vendor" "$work/vendor"
 i=0
 for m in "${mutants[@]}"; do
   i=$((i + 1))
@@ -61,7 +59,6 @@ for m in "${mutants[@]}"; do
      "$REPO_ROOT/scripts/ci/baseline_ratchet.py" "$work/mutants/$i/"
   target="$work/mutants/$i/quality_ratchet.py"
   case "$name" in
-    "trailers.py: "*) target="$work/mutants/$i/trailers.py" ;;
     "baseline_ratchet.py: "*) target="$work/mutants/$i/baseline_ratchet.py" ;; # the engine: violations, growth, limits, the rename credit
   esac
   python3 -I -B - "$target" "$target" "$from" "$to" <<'PY'

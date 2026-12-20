@@ -34,6 +34,8 @@ mutants=(
 )
 
 mkdir -p "$work/mutants"
+# trailers.py enters the shared library through ../ratchets_lib (movies_checkout.py), and that finds vendor/ two levels above it
+ln -s "$REPO_ROOT/scripts/ratchets_lib" "$work/mutants/ratchets_lib" && ln -s "$REPO_ROOT/vendor" "$work/vendor"
 i=0
 for m in "${mutants[@]}"; do
   i=$((i + 1))

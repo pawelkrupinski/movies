@@ -110,6 +110,8 @@ mutants=(
 )
 
 mkdir -p "$work/mutants/lib/processes"
+# trailers.py enters the shared library through ../ratchets_lib (movies_checkout.py), and that finds vendor/ two levels above it
+ln -s "$REPO_ROOT/scripts/ratchets_lib" "$work/mutants/ratchets_lib" && ln -s "$REPO_ROOT/vendor" "$work/vendor"
 # the tool's modules and the ones they import, side by side in a directory of each mutant (row parsing is
 # baseline_ratchet.parse_rows, the engine's: mutated by js-quality-ratchet-mutation-test.sh); tool_python is in ../lib/processes
 modules=(coupling_ratchet coupling_rows coupling_violations coupling_growth coupling_exemption_table

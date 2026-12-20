@@ -28,7 +28,9 @@ class Tree(Protocol):
 
 RUNS = "# sandbox-runs:"  # a file naming the commands it runs (no import reaches them): `# sandbox-runs: scripts/jvm-gate ...`
 
-SEARCH = ("scripts/lib", "scripts/ci", "scripts", "scripts/design-rules")
+LIBRARY = "vendor/ratchets"  # the vendored shared library: its modules, their packages' `__init__.py` and its default tables go with them
+SEARCH = ("scripts/lib", "scripts/ci", "scripts", "scripts/design-rules", "scripts/ratchets_lib", f"{LIBRARY}/python")
+LIBRARY_DEFAULTS = {"rules_table.py": f"{LIBRARY}/defaults/design-rules.defaults.tsv"}  # a library module -> the data file it reads
 
 
 def imported_names(source: str) -> Set[str]:
@@ -68,7 +70,16 @@ def reached(is_file: Callable[[str], bool], path: str, text: str) -> List[str]:
     if path.endswith(".py") or python_shebang(text):
         for name in sorted(imported_names(text)):
             imports.extend(found(is_file, path, name)[:1])
-    return [*named_runs(text), *imports]
+    return [*named_runs(text), *imports, *library_companions(is_file, path)]
+
+
+def library_companions(is_file: Callable[[str], bool], path: str) -> List[str]:
+    """What a module of the vendored library needs beside it: its packages' `__init__.py`, and the default table it reads."""
+    if not path.startswith(f"{LIBRARY}/python/"):
+        return []
+    packages = [f"{os.path.dirname(path)}/__init__.py", f"{LIBRARY}/python/ratchets/__init__.py"]
+    data = LIBRARY_DEFAULTS.get(os.path.basename(path), "")
+    return [c for c in dict.fromkeys([*packages, data]) if c and is_file(c)]
 
 
 def closure(read: Callable[[str], str], is_file: Callable[[str], bool], tools: Iterable[str]) -> List[str]:
