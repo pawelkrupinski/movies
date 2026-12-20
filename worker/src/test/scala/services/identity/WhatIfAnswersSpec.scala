@@ -26,6 +26,12 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   // TMDB's answer to a title search, as recorded (test/resources/fixtures/tmdb/search_lalka_2026.json)
   private val search  = FixtureFile.read("test/resources/fixtures/tmdb/search_lalka_2026.json")
   private def scratch(): Path = tempDirectory("what-if-answers")
+  private val old = java.time.Clock.fixed(clock.instant().minus(java.time.Duration.ofDays(400)), java.time.ZoneOffset.UTC)
+  /** A live what-if over `mirror`, no request answered, and the poster store its stage reads through it. */
+  private def postersOver(mirror: InMemoryTmdbDocuments) = {
+    val source = WhatIfAnswers.live(mirror, scratch(), clients.tools.FailingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock)
+    new services.agreementasks.PosterAnswerStore(new services.tmdb.FamilyAnswerStore(source.docs, clock), clock)
+  }
 
   private def modelLookups(source: WhatIfAnswers.Source): IdentityLookups =
     tools.ProdLookupInputs.lookups(source.docs, Nil, Nil, source.live, poland, clock)
@@ -86,8 +92,7 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
       .append("cap", new org.bson.BsonInt32(cap)).append(services.tmdb.TmdbStore.FetchedAt, new org.bson.BsonInt64(clock.millis()))
     val mirror = new InMemoryTmdbDocuments
     mirror.put(TmdbKind.Family, Seq("poster|film|1" -> filed(4, 4), "poster|film|2" -> filed(PosterEvidence.FilmPosters, PosterEvidence.FilmPosters)))
-    val source  = WhatIfAnswers.live(mirror, scratch(), clients.tools.FailingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock)
-    val posters = new services.agreementasks.PosterAnswerStore(new services.tmdb.FamilyAnswerStore(source.docs, clock), clock)
+    val posters = postersOver(mirror)
     // film 1: the mirror's cut document is hidden, so the stage asks again, files into the local store and reads that
     posters.film(TmdbId(1)) shouldBe Answer.Unknown
     posters.fresh(PosterQuestion.Film(TmdbId(1))) shouldBe false
@@ -103,12 +108,10 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
 
   "a live what-if" should "settle a venue poster the mirror holds out of date once it is given up on, asking it no more" in {
     val url    = "https://cdn.example.org/dead.jpg"
-    val old    = java.time.Clock.fixed(clock.instant().minus(java.time.Duration.ofDays(400)), java.time.ZoneOffset.UTC)
     val mirror = new InMemoryTmdbDocuments
     mirror.put(TmdbKind.Family, Seq(s"poster|venue|$url" -> new BsonDocument("hashes", org.bson.BsonNull.VALUE)
       .append("unread", org.bson.BsonBoolean.TRUE).append(services.tmdb.TmdbStore.FetchedAt, new org.bson.BsonInt64(old.millis()))))
-    val source  = WhatIfAnswers.live(mirror, scratch(), clients.tools.FailingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock)
-    val posters = new services.agreementasks.PosterAnswerStore(new services.tmdb.FamilyAnswerStore(source.docs, clock), clock)
+    val posters = postersOver(mirror)
     posters.fresh(PosterQuestion.Venue(url)) shouldBe false
     posters.file(PosterQuestion.Venue(url), Nil)  // its fetch failed for good: given up on, filed as unread
     thePoint {
@@ -117,7 +120,6 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   }
 
   "the mirror's own-fresh view" should "withhold an out-of-date film's posters from every answer read, forward the rest, and refuse a write" in {
-    val old    = java.time.Clock.fixed(clock.instant().minus(java.time.Duration.ofDays(400)), java.time.ZoneOffset.UTC)
     def filed(at: java.time.Clock) = new BsonDocument("hashes", new org.bson.BsonArray(Seq[org.bson.BsonValue](new org.bson.BsonInt64(1L)).asJava))
       .append("cap", new org.bson.BsonInt32(PosterEvidence.FilmPosters)).append(services.tmdb.TmdbStore.FetchedAt, new org.bson.BsonInt64(at.millis()))
     val mirror = new InMemoryTmdbDocuments
