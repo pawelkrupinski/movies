@@ -166,11 +166,6 @@ mixed	scripts/ci/shell_py_progress.py:Tree.__init__	3
 mixed	scripts/ci/shell_py_progress.py:cat_files	3
 mixed	scripts/ci/takes_skip_gate.py:Gate.decide	5
 mixed	scripts/ci/timings_poller.py:Clones.fetched	3
-mixed	scripts/ci/trailers.py:_own_rise	3
-mixed	scripts/ci/trailers.py:lint	5
-mixed	scripts/ci/trailers.py:misplaced_notes	4
-mixed	scripts/ci/trailers.py:refusal	4
-mixed	scripts/ci/trailers.py:unjustified_rises	9
 mixed	scripts/ci/trend_events.py:post_events	3
 mixed	scripts/ci/trend_events.py:vl_query	5
 mixed	scripts/ci/trend_github.py:GitHub._artifact_lines	4
