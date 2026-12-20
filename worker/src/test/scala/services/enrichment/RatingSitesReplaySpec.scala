@@ -44,6 +44,11 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
   private val holland = Map[Source, SourceData](Tmdb -> SourceData(director = Seq("Agnieszka Holland")))
   private val cinemaNolan = Map[Source, SourceData](Multikino -> SourceData(director = Seq("Christopher Nolan"), releaseYear = Some(2008)))
 
+  // Rows no site has a link or a score for, the same in every site's corpus: a refresh looks them up by title, or has nothing to go on.
+  private val darkKnightWithoutYear = Row("The Dark Knight", None, MovieRecord(tmdbId = Some(TmdbId(2))))
+  private val darkKnightFromACinema = Row("The Dark Knight", Some(2009), MovieRecord(data = cinemaNolan))
+  private val topGunNotYetLinked    = Row("Top Gun", Some(1986), MovieRecord(tmdbId = Some(TmdbId(4))))
+
   // ── Metacritic ─────────────────────────────────────────────────────────────
 
   private val mcKnight = "https://www.metacritic.com/movie/the-dark-knight"
@@ -58,11 +63,11 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
     Row("Girl Climber", Some(2024), MovieRecord(tmdbId = None, metacriticUrl = Some(mcClimber), metascore = Some(60))),
     Row("Knight Denied", Some(2008), MovieRecord(tmdbId = None, metacriticUrl = Some(mcKnight), metascore = Some(70), data = holland)),
     Row("Knight Agreed", Some(2008), MovieRecord(tmdbId = None, metacriticUrl = Some(mcKnight), metascore = Some(70), data = nolan)),
-    Row("The Dark Knight", None, MovieRecord(tmdbId = Some(TmdbId(2)))),
+    darkKnightWithoutYear,
     Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(TmdbId(3)), metascore = Some(50))),
-    Row("The Dark Knight", Some(2009), MovieRecord(data = cinemaNolan)),
+    darkKnightFromACinema,
     Row("Broken Page", Some(2020), MovieRecord(tmdbId = None, metacriticUrl = Some("https://www.metacritic.com/movie/broken"), metascore = Some(40))),
-    Row("Top Gun", Some(1986), MovieRecord(tmdbId = Some(TmdbId(4)))))
+    topGunNotYetLinked)
 
   // ── Rotten Tomatoes ────────────────────────────────────────────────────────
 
@@ -79,11 +84,11 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
     Row("Knight Year", Some(1975), MovieRecord(tmdbId = None, rottenTomatoesUrl = Some(rtKnight), rottenTomatoes = Some(70))),
     Row("Knight Year Agreed", Some(1975), MovieRecord(tmdbId = None, rottenTomatoesUrl = Some(rtKnight), rottenTomatoes = Some(70), data = nolan)),
     Row("Knight Denied", None, MovieRecord(tmdbId = None, rottenTomatoesUrl = Some(rtKnight), rottenTomatoes = Some(70), data = holland)),
-    Row("The Dark Knight", None, MovieRecord(tmdbId = Some(TmdbId(2)))),
+    darkKnightWithoutYear,
     Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(TmdbId(3)), rottenTomatoes = Some(50))),
-    Row("The Dark Knight", Some(2009), MovieRecord(data = cinemaNolan)),
+    darkKnightFromACinema,
     Row("Broken Page", Some(2020), MovieRecord(tmdbId = None, rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/broken"), rottenTomatoes = Some(40))),
-    Row("Top Gun", Some(1986), MovieRecord(tmdbId = Some(TmdbId(4)))))
+    topGunNotYetLinked)
 
   // ── Filmweb ────────────────────────────────────────────────────────────────
 
