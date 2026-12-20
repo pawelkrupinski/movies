@@ -26,11 +26,10 @@ import re
 import signal
 import subprocess
 import sys
-import time
 from collections import Counter, defaultdict
 from itertools import filterfalse
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, IO, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -191,7 +190,7 @@ def run_plan(files: Files, repo: str, recording: str, pair: str, configs: List[C
                    f"--full {','.join(wanted)} --corpus-dir {pair}/corpus --fixtures {pair}")
         argv = gate(files, lock) + sbt_argv(repo, command)
         print(f"[ablation] {recording}: chunk {i + 1}/{len(chunks)}, {len(part)} configurations, countries {','.join(wanted)}", flush=True)
-        status = relay(argv, repo, log, past_deadline=past_deadline)
+        status = relay(files, argv, repo, log, past_deadline=past_deadline)
         if status != 0:
             raise SystemExit(f"[ablation] {recording}: sbt run failed (exit {status}), log {log}")
 
@@ -220,25 +219,30 @@ def _write_plan(files: Files, out: str, i: int, part: List[Dict[str, Any]]) -> s
     return plan
 
 
-def relay(argv: Sequence[str], cwd: str, log: str, now: Callable[[], str] = lambda: datetime.now(timezone.utc).strftime("%H:%M:%SZ"),
+def utc_time() -> str:
+    return datetime.fromtimestamp(machine.wall(), timezone.utc).strftime("%H:%M:%SZ")
+
+
+def relay(files: Files, argv: Sequence[str], cwd: str, log: str, now: Callable[[], str] = utc_time,
           past_deadline: Callable[[], bool] = lambda: False) -> int:
     """Run `argv`, its whole output appended to `log` and its progress -- IdentityRuleAblation's `[ablation <cc>] ...`
     line per configuration and `[<cc>] FAILED: ...` -- printed as it comes, timed: a row cut off mid-run still shows in
     its job log how far it got (run 3559 timed out with every line of it in a log whose upload the timeout cancelled).
     Past the deadline (read at each line) it ends the run's process group and raises Deadline."""
-    with open(log, "a", encoding="utf-8") as f, subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                                                  text=True, errors="replace", start_new_session=True) as p:
+    how = machine.Ran(cwd, None, machine.PIPE, machine.STDOUT)
+    with machine.spawn(argv, how, own_group=True, stdin=None) as p:
         assert p.stdout is not None  # stdout=PIPE
-        if follow(p.stdout, f, now, past_deadline):
+        lines = io.TextIOWrapper(p.stdout, encoding="utf-8", errors="replace")
+        if follow(lines, lambda line: files.append_text(log, line), now, past_deadline):
             end_group(p)
             raise Deadline()
         return p.wait()
 
 
-def follow(lines: Iterable[str], log: IO[str], now: Callable[[], str], past_deadline: Callable[[], bool]) -> bool:
-    """Each line of the run to `log`, its progress printed timed; whether the deadline passed (read at each line) first."""
+def follow(lines: Iterable[str], record: Callable[[str], None], now: Callable[[], str], past_deadline: Callable[[], bool]) -> bool:
+    """Each line of the run to the log, its progress printed timed; whether the deadline passed (read at each line) first."""
     for line in lines:
-        log.write(line)
+        record(line)
         shown = progress_text(line)
         if shown:
             print(f"{now()} {shown}", flush=True)
@@ -247,35 +251,30 @@ def follow(lines: Iterable[str], log: IO[str], now: Callable[[], str], past_dead
     return False
 
 
-def end_group(p: "subprocess.Popen[str]", grace: float = 30) -> None:
+def end_group(p: "subprocess.Popen[bytes]", grace: float = 30) -> None:
     """TERM the process group `p` leads, KILL it after `grace` seconds; return once every member is gone, not only `p`:
-    the leader dying first left a member still running (Main #2583: the test's `sleep` alive after relay raised)."""
-    if not send_to_group(p, signal.SIGTERM):
-        return
-    if not group_gone(p, grace) and send_to_group(p, signal.SIGKILL):
+    the leader dying first left a member still running (Main #2583: the test's `sleep` alive after relay raised).."""
+    if send_to_group(p, signal.SIGTERM) and not group_gone(p, grace):
+        send_to_group(p, signal.SIGKILL)
         group_gone(p, 5)
 
 
-def send_to_group(p: "subprocess.Popen[str]", sig: int) -> bool:
-    """Send `sig` to the group `p` leads (it made it: start_new_session, which Python 3.9 has and process_group= lacks); False when none is left to receive it. macOS
-    answers EPERM, not ESRCH, for a group of only zombies (the leader exiting just before the kill, under load), so any
-    OSError means the group is gone, as in tool_process.group_alive."""
-    try:
-        os.killpg(p.pid, sig)
-    except OSError:
-        return False
-    return True
+def send_to_group(p: "subprocess.Popen[bytes]", sig: int) -> bool:
+    """Send `sig` to the group `p` leads (it made it: own_group); False when none is left to receive it. macOS answers
+    EPERM, not ESRCH, for a group of only zombies (the leader exiting just before the kill, under load), so any OSError
+    means the group is gone, as in tool_process.group_alive."""
+    return machine.send(p.pid, sig, group=True)
 
 
-def group_gone(p: "subprocess.Popen[str]", seconds: float) -> bool:
+def group_gone(p: "subprocess.Popen[bytes]", seconds: float) -> bool:
     """Whether the process group `p` leads has no member left within `seconds` (`p` itself reaped)."""
     until = machine.monotonic() + seconds
     while (state := group_state(p, until)) is GroupWait.KEEP_WAITING:
-        time.sleep(0.05)
+        machine.sleep(0.05)
     return state is GroupWait.GONE
 
 
-def group_state(p: "subprocess.Popen[str]", until: float) -> GroupWait:
+def group_state(p: "subprocess.Popen[bytes]", until: float) -> GroupWait:
     p.poll()
     return group_wait(group_alive(p.pid), machine.monotonic(), until)
 

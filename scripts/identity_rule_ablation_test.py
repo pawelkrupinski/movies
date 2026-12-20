@@ -118,12 +118,22 @@ class RelayTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             log, shown = os.path.join(d, "sbt.log"), io.StringIO()
             with contextlib.redirect_stdout(shown):
-                status = ablation.relay(["sh", "-c", script], d, log, now=lambda: "16:23:20Z")
+                status = ablation.relay(Files.here(), ["sh", "-c", script], d, log, now=lambda: "16:23:20Z")
             self.assertEqual(status, 3)
             self.assertEqual(shown.getvalue().splitlines(), ["16:23:20Z [ablation pl] base: 10 listings in 1.0s",
                                                              "16:23:20Z [ablation pl] b001: 2 moved in 3.5s",
                                                              "16:23:20Z [de] FAILED: boom"])
             self.assertEqual(len(open(log, encoding="utf-8").read().splitlines()), 4)
+
+    def test_the_log_is_written_through_the_files_seam_and_the_clock_stamps_the_progress_in_utc(self):
+        import contextlib
+        import io
+        from unittest import mock
+        files, shown = Files.in_memory(), io.StringIO()
+        with contextlib.redirect_stdout(shown), mock.patch.object(ablation.machine, "wall", return_value=3600.0):
+            ablation.relay(files, ["sh", "-c", "echo '[ablation pl] b001: 2 moved in 3.5s'; echo plain"], "/", "/out/sbt.log")
+        self.assertEqual(files.read_text("/out/sbt.log"), "[ablation pl] b001: 2 moved in 3.5s\nplain\n")
+        self.assertEqual(shown.getvalue(), "01:00:00Z [ablation pl] b001: 2 moved in 3.5s\n")
 
     def test_past_the_deadline_the_sbt_run_s_whole_process_group_is_ended_and_the_run_stops(self):
         # run 3583: the default two recordings need ~60 minutes, its row's bounded step 34
@@ -137,7 +147,7 @@ class RelayTest(unittest.TestCase):
             script = (f"sh -c \"{member}\" & while [ ! -s {child} ]; do sleep 0.05; done; "
                       "echo '[ablation pl] b001: 0 moved in 8.0s'; wait")
             with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(ablation.Deadline):
-                ablation.relay(["sh", "-c", script], d, log, past_deadline=lambda: True)
+                ablation.relay(Files.here(), ["sh", "-c", script], d, log, past_deadline=lambda: True)
             # the member, which would loop forever, is gone: the whole group was ended and waited for, not only its leader
             pid = int(open(child).read())
             with self.assertRaises(ProcessLookupError):

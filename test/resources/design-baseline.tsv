@@ -26,9 +26,6 @@ limit	dircycle	0
 limit	databag	9
 limit	datafanout	15
 effect	scripts/design-rules/design_check.py:files	1
-effect	scripts/identity_rule_ablation.py	2
-effect	scripts/identity_rule_ablation.py:files	1
-effect	scripts/local-mirror/service.py	2
 mixed	.github/scripts/convergence_publish.py:Publish.tree	7
 mixed	infra/bin/backtest-alerts-replay:local_verdicts	9
 mixed	infra/bin/backtest-alerts-replay:log_of_run	3

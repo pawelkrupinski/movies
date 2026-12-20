@@ -34,7 +34,6 @@ import re
 import signal
 import subprocess
 import sys
-import time
 from types import FrameType
 from typing import Callable, Dict, List, NoReturn, Optional
 
@@ -125,7 +124,7 @@ class Launchd:
             return 127
 
     def has_uri(self) -> bool:
-        return bool(os.environ.get("MONGODB_URI"))
+        return bool(machine.environment().get("MONGODB_URI"))
 
     def logs(self) -> NoReturn:
         os.execvp("tail", ["tail", "-n", "40", "-f", self.mirror_log()])
@@ -207,7 +206,7 @@ class MirrorLoop:
             self.child = subprocess.Popen([os.path.join(HERE, "mirror.sh")])
             self.child.wait()
             self.child = None
-            print(f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} [service] mirror.sh exited — restarting it in 10s",
+            print(f"{machine.local_text('%Y-%m-%dT%H:%M:%S%z', machine.wall())} [service] mirror.sh exited — restarting it in 10s",
                   flush=True)
             self.launchd.pause(10)
 
