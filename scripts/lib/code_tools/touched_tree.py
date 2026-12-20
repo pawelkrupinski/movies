@@ -22,7 +22,7 @@ at the range's head, its kept sbt server, the methods the range touches and the 
        names another: the tests' seam), output to <log>; its exit status
   tree.governed(job, cores, mem, log, commands)
        the same under a scripts/gov-run ticket of its own (`python3 touched_tree.py sbt <dir> <log> <command>...`
-       inside it, which execs the sbt)
+       inside it, which runs the sbt as its child)
   tree.methods()
        out/paths.txt (the head's changed production sources) and out/touched.tsv (the touched methods:
        scripts/touched_methods.py over quality.MethodSpans, run in the CALLER's kept server over the worktree's
@@ -337,16 +337,6 @@ def run_sbt(runner: Runner, env: Dict[str, str], directory: str, log: str, comma
     return runner.run(Command([sbt_of(env), *commands], sbt_env(env), log=log, cwd=directory, timeout=SBT_BOUND))
 
 
-def exec_sbt(directory: str, log: str, commands: Sequence[str], inherited: Mapping[str, str]) -> NoReturn:
-    """run_sbt's command in place of this process (inside a governor ticket: `touched_tree.py sbt ...`)."""
-    sink = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
-    os.dup2(sink, 1)
-    os.dup2(sink, 2)
-    os.chdir(directory)
-    env = sbt_env(dict(inherited))
-    os.execve(sbt_of(env), [sbt_of(env), *commands], env)
-
-
 def worktree_places(env: Dict[str, str], tools: str, home: str) -> Tuple[str, str]:
     """(the checkout the range is of, the directory its worktree is made in): the environment's, else the tools' own
     checkout and ~/.cache/kinowo-touched-tree."""
@@ -375,4 +365,4 @@ if __name__ == "__main__":
     # inside a governor ticket: python3 touched_tree.py sbt <dir> <log> <command>...
     if len(sys.argv) < 5 or sys.argv[1] != "sbt":
         sys.exit("usage: touched_tree.py sbt <dir> <log> <command>...")
-    exec_sbt(sys.argv[2], sys.argv[3], sys.argv[4:], machine.environment())
+    sys.exit(run_sbt(SubprocessRunner(), machine.environment(), sys.argv[2], sys.argv[3], sys.argv[4:]))

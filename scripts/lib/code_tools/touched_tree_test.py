@@ -3,7 +3,9 @@ Run: python3 scripts/lib/code_tools/touched_tree_test.py"""
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -35,6 +37,25 @@ class SeedTest(unittest.TestCase):
         self.assertIsNone(build_seed("/named", "abc", "abc", "/repo"))
         self.assertIsNone(build_seed(None, "abc", "def", "/repo"))
         self.assertIsNone(build_seed(None, None, "def", "/repo"))
+
+
+class TicketedSbtTest(unittest.TestCase):
+    """`touched_tree.py sbt <dir> <log> <command>...` (what a governor ticket runs): the real script as a child process."""
+
+    def test_the_stand_in_sbt_runs_in_the_directory_with_its_output_in_the_log_and_its_status_returned(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            stub = os.path.join(work, "sbt-stub")
+            with open(stub, "w") as f:
+                f.write('#!/bin/sh\npwd -P\necho "args: $*"\nexit 3\n')
+            os.chmod(stub, 0o755)
+            log = os.path.join(work, "sbt.log")
+            tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "touched_tree.py")
+            done = subprocess.run([sys.executable, "-B", tool, "sbt", work, log, "compile", "test"],
+                                  env={**os.environ, "KINOWO_TOUCHED_SBT": stub}, capture_output=True, check=False)
+            with open(log) as f:
+                text = f.read()
+        self.assertEqual(3, done.returncode)
+        self.assertEqual([os.path.realpath(work), "args: compile test"], text.splitlines())
 
 
 if __name__ == "__main__":

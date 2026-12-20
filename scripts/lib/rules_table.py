@@ -115,12 +115,6 @@ def parse(text: str, table: str = TABLE) -> Rules:
     return rows.rules()
 
 
-def load(root: str, table: str = TABLE) -> Rules:
-    """The rules of `table` (relative to `root`; the checkout's own by default: another repository names its own)."""
-    with open(os.path.join(root, table), encoding="utf-8") as f:
-        return parse(f.read(), table)
-
-
 def checkout_root() -> str:
     """The checkout this library sits in (scripts/lib/..)."""
     return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

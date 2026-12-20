@@ -37,13 +37,14 @@ import naming  # noqa: E402
 import optional_booleans  # noqa: E402
 import packages  # noqa: E402
 import python_facts  # noqa: E402
+import rules_files  # noqa: E402
 import rules_table  # noqa: E402
 import scala_names  # noqa: E402
 import splits  # noqa: E402
 import thread_locals  # noqa: E402
 from model import DataType, DispatchHead, Function, Module, Name  # noqa: E402
 
-RULES = rules_table.load(ROOT)
+RULES = rules_files.load(Files.here(), ROOT)
 EXTRA = rules_table.parse("\n".join([
     "limit\tfanout\t2\tpy", "limit\tdistance\t0.2\tpy", "limit\tdistance-min-modules\t2\tpy",
     "limit\tdata-methods\t4\tpy", "limit\tdata-decisions\t9\tpy", "limit\tdatabag\t9\tpy", "limit\tdatafanout\t2\tpy",
@@ -655,14 +656,12 @@ class ExemptionsTest(unittest.TestCase):
             self.assertEqual([], exemptions.row_problems(exemptions.parse(table_files.text_of(Files.here(), root, "rules/own-exemptions.tsv"))))
 
     def test_the_rules_of_another_repositorys_table_are_loaded_and_its_name_is_in_the_errors(self) -> None:
-        with tempfile.TemporaryDirectory() as root:
-            with open(os.path.join(root, "own-rules.tsv"), "w") as f:
-                f.write("limit\tfanout\t7\tscala py js\n")
-            self.assertEqual(7, rules_table.load(root, "own-rules.tsv").limit("fanout"))
-            with open(os.path.join(root, "bad.tsv"), "w") as f:
-                f.write("limit\n")
-            with self.assertRaisesRegex(ValueError, "bad.tsv:1"):
-                rules_table.load(root, "bad.tsv")
+        files = Files.in_memory("/repo")
+        files.write_text("own-rules.tsv", "limit\tfanout\t7\tscala py js\n")
+        self.assertEqual(7, rules_files.load(files, "/repo", "own-rules.tsv").limit("fanout"))
+        files.write_text("bad.tsv", "limit\n")
+        with self.assertRaisesRegex(ValueError, "bad.tsv:1"):
+            rules_files.load(files, "/repo", "bad.tsv")
 
     def test_a_port_row_is_read_and_the_checkouts_table_registers_httpfetch(self) -> None:
         """A `port` row (quality.PortDecorators reads it in Scala) is a known kind: the table loads, and HttpFetch is a port."""

@@ -134,16 +134,15 @@ class Client:
 
     def thread_dump(self, server: int, dump: str, quiet: float) -> None:
         jcmd = jcmd_of(self.env.get("JAVA_HOME", ""))
-        with open(dump, "w") as f:
-            f.write(f"# server pid {server} of {self.root}, `{self.command}`: no progress for {quiet:g}s\n")
+        files = self.servers.files
+        with files.writer(dump) as f:
+            f.write(f"# server pid {server} of {self.root}, `{self.command}`: no progress for {quiet:g}s\n".encode())
             f.flush()
             if run_into([jcmd, str(server), "Thread.print"], f) != 0:
                 run_into(["jstack", str(server)], f)
         self.say(f"no progress for {quiet:g}s on `{self.command}` (server pid {server} and client at 0% CPU); thread "
                  f"dump: {dump}")
-        with open(dump, errors="replace") as f:
-            text = f.read()
-        queued = queued_behind(text)
+        queued = queued_behind(files.read_text(dump, errors="replace"))
         if queued is not None:
             self.say("...its main thread is running a command: this one was queued behind it " + queued)
 
@@ -163,7 +162,7 @@ def queued_behind(thread_dump: str) -> Optional[str]:
     return f"({'at ' + frame.group(1) if frame else ''})"
 
 
-def run_into(argv: List[str], sink: IO[str]) -> int:
+def run_into(argv: List[str], sink: IO[bytes]) -> int:
     return machine.status(argv, out=sink, err=subprocess.STDOUT)
 
 
@@ -245,6 +244,4 @@ class Watch:
 
     def touch_progress(self) -> None:
         if self.progress:
-            with open(self.progress, "a"):
-                pass
-            os.utime(self.progress)
+            self.client.servers.touch(self.progress)

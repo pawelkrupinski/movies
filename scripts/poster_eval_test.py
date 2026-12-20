@@ -23,6 +23,7 @@ from processes import machine  # noqa: E402
 from seams.tool_clock import ManualClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http, HttpFailed, Response  # noqa: E402
+from seams.tool_state import KeyValue  # noqa: E402
 from tool_process import Captured, Command, RecordingRunner, SubprocessRunner  # noqa: E402
 
 
@@ -120,7 +121,7 @@ class PosterEvalTest(unittest.TestCase):
 
     def run_variant(self, **variant):
         http, clock = Http.in_memory(lambda request: Response(404)), ManualClock()
-        images, tmdb = (pe.Images(self.cache, SubprocessRunner(), Files.here(), machine.environment(), http, clock),
+        images, tmdb = (pe.Images(self.cache, SubprocessRunner(), Files.here(), machine.environment(), http, clock, KeyValue.in_memory()),
                         pe.TmdbLists(self.cache, Files.here(), http, clock))
         return pe.run_variant(self.meta, self.arrays, images, tmdb, dict(pe.Baseline, **variant))
 
@@ -191,6 +192,37 @@ class HashFileOverFakesTest(unittest.TestCase):
 
     def test_a_slot_file_that_is_not_a_vips_image_has_no_hash(self):
         self.assertIsNone(poster_hash.hash_file("/p.jpg", FakeVips(self.files, (b"\xb6\xa6\xf2\x08" + struct.pack("<5i", 2, 2, 1, 0, 7)).ljust(70, b"\0")), self.files, {}))
+
+
+class HashCacheTest(unittest.TestCase):
+    """Images' hash cache over a state store: written once by ensure, read back by the next run, no content hashed twice."""
+
+    def setUp(self):
+        self.files, self.state = Files.in_memory(), KeyValue.in_memory()
+        self.vips = FakeVips(self.files, native_vips(48, 64, [(x * 7 + y * 13) % 256 for y in range(64) for x in range(48)]))
+        self.files.write_bytes("/cache/img/t/a.jpg", b"poster a")
+
+    def images(self):
+        return pe.Images("/cache", self.vips, self.files, {}, Http.in_memory(lambda request: Response(404)), ManualClock(), self.state)
+
+    def test_a_hashed_image_is_remembered_by_the_next_run_which_hashes_nothing(self):
+        first = self.images()
+        first.ensure({"t/a.jpg": "https://t/a.jpg"})
+        hashed = first.hash_of("t/a.jpg")
+        self.assertIsNotNone(hashed)
+        self.assertEqual(1, len(self.vips.commands))
+        second = self.images()
+        self.assertEqual(hashed, second.hash_of("t/a.jpg"))
+        second.ensure({"t/a.jpg": "https://t/a.jpg"})
+        self.assertEqual(1, len(self.vips.commands))
+
+    def test_an_image_with_the_same_content_under_another_name_is_not_hashed_again(self):
+        images = self.images()
+        images.ensure({"t/a.jpg": "https://t/a.jpg"})
+        self.files.write_bytes("/cache/img/t/b.jpg", b"poster a")
+        images.ensure({"t/b.jpg": "https://t/b.jpg"})
+        self.assertEqual(1, len(self.vips.commands))
+        self.assertEqual(images.hash_of("t/a.jpg"), images.hash_of("t/b.jpg"))
 
 
 class PureHelpersTest(unittest.TestCase):

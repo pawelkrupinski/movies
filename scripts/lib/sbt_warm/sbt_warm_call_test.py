@@ -8,7 +8,8 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from sbt_warm.sbt_warm_call import Serving, needs_gitops, recorded_differs, sbt_job, settings_lines  # noqa: E402
+from sbt_warm.sbt_warm_call import Serving, build_digest, build_paths, digest, needs_gitops, recorded_differs, sbt_job, settings_lines  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 class ServingTest(unittest.TestCase):
@@ -53,6 +54,33 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual("testOnly", sbt_job(["web/testOnly x"]))
         self.assertEqual("compile", sbt_job(["reload", "web/compile"]))
         self.assertEqual("job", sbt_job(["web/run"]))
+
+
+class BuildDigestTest(unittest.TestCase):
+    """The build definition a kept server loaded, read through the files it is handed."""
+
+    def setUp(self) -> None:
+        self.files = Files.in_memory("/r")
+        for path, text in (("build.sbt", "b"), ("project/plugins.sbt", "p"), ("project/Deps.scala", "d"),
+                           ("project/.hidden.sbt", "h"), ("project/build.properties", "v"), ("project/notes.txt", "n")):
+            self.files.write_text(path, text)
+
+    def test_the_build_files_come_in_order_and_a_hidden_or_other_file_is_none_of_them(self) -> None:
+        self.assertEqual(["/r/build.sbt", "/r/project/plugins.sbt", "/r/project/Deps.scala", "/r/project/build.properties"],
+                         build_paths(self.files, "/r"))
+
+    def test_the_digest_is_the_files_concatenated_and_a_missing_file_adds_nothing(self) -> None:
+        self.assertEqual(digest(b"bpdv"), build_digest(self.files, "/r"))
+        self.files.remove("project/build.properties")
+        self.assertEqual(digest(b"bpd"), build_digest(self.files, "/r"))
+
+    def bare(self) -> Files:
+        files = Files.in_memory("/e")
+        files.write_text("build.sbt", "b")
+        return files
+
+    def test_a_checkout_with_no_project_directory_digests_what_it_has(self) -> None:
+        self.assertEqual(digest(b"b"), build_digest(self.bare(), "/e"))
 
 
 if __name__ == "__main__":

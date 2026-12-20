@@ -46,12 +46,13 @@ import pyright  # noqa: E402
 import baseline_ratchet  # noqa: E402
 from family_measure import family_rows, python_families  # noqa: E402
 import py_quality_ratchet  # noqa: E402
+import rules_files  # noqa: E402
 import rules_table  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 ROOTS = ("scripts", ".github/scripts", "infra/bin", "infra/nix/bin", "infra/nix/files", "android/scripts", "ios/scripts")
 # the limits are the design rules table's (test/resources/design-rules.tsv: one table for every language)
-TABLE = rules_table.load(rules_table.checkout_root())
+TABLE = rules_files.load(Files.here(), rules_table.checkout_root())
 LIMITS: Tuple[Tuple[str, float], ...] = (
     *((kind, TABLE.limit(kind)) for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines", "file-lines")),
     ("copies", 0), ("clone-tokens", clones.MIN_TOKENS), ("cycle", 0), (py_quality_ratchet.DEBT, 0), (py_quality_ratchet.OTHER, 0),

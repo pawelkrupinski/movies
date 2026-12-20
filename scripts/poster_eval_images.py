@@ -6,7 +6,6 @@ import hashlib
 import itertools
 import json
 import os
-import sqlite3
 import sys
 import threading
 import urllib.parse
@@ -21,11 +20,13 @@ import atomic  # noqa: E402
 from seams.tool_clock import Clock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http, HttpFailed  # noqa: E402
+from seams.tool_state import KeyValue  # noqa: E402
 from tool_process import Runner  # noqa: E402
 from poster_eval_common import Language, UserAgent, log  # noqa: E402
 
 Poster = Tuple[str, Optional[str], int]  # TMDB's file path, its language, its votes
 Hashed = Optional[int]  # the hash; None: unreadable or unfetchable; -1 (Images.hash_of only): not hashed yet
+HASH_CACHE = "hash-cache"  # the state entry: {"files": {name: sha1}, "hashes": {sha1: hash or null}}
 VenueQuote = "/%:@!$&'()*+,;=-._~"
 
 
@@ -121,22 +122,28 @@ class Progress:
 
 
 class Images:
-    """The image cache (<cache>/img/v/<sha1(url)>, img/t/<tmdb path>) and the hash cache (<cache>/hashes.sqlite: each
-    image's content sha1 and the hash of that content, so no content is hashed twice)."""
+    """The image cache (<cache>/img/v/<sha1(url)>, img/t/<tmdb path>) and the hash cache (`state`'s "hash-cache" entry, <cache>/hashes-kv.sqlite
+    in production: each image's content sha1 and the hash of that content, so no content is hashed twice)."""
 
-    def __init__(self, cache: str, runner: Runner, files: Files, env: Mapping[str, str], http: Http, clock: Clock) -> None:
+    def __init__(self, cache: str, runner: Runner, files: Files, env: Mapping[str, str], http: Http, clock: Clock,
+                 state: KeyValue) -> None:
         self.cache = cache
         self.runner, self.files, self.env = runner, files, env  # what vips runs through, writes to and runs in
         self.http, self.clock = http, clock  # what the images are fetched through, and its retries paced by
         for d in ("v", "t"):
             files.make_directories(os.path.join(cache, "img", d))
-        self.db = sqlite3.connect(os.path.join(cache, "hashes.sqlite"), check_same_thread=False)
-        self.db.execute("CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, sha1 TEXT NOT NULL)")
-        self.db.execute("CREATE TABLE IF NOT EXISTS hashes (sha1 TEXT PRIMARY KEY, hash INTEGER)")  # NULL: unreadable
-        by_sha: Dict[str, Hashed] = {s: h for s, h in self.db.execute("SELECT sha1, hash FROM hashes")}
-        self.known: Dict[str, Hashed] = {n: by_sha.get(s, -1) for n, s in self.db.execute("SELECT name, sha1 FROM files")}
-        self.by_sha = by_sha
+        self.state = state  # the hash cache, read once here and written once by ensure
+        cached = state.get(HASH_CACHE, {"files": {}, "hashes": {}})
+        self.by_sha: Dict[str, Hashed] = dict(cached["hashes"])
+        self.shas: Dict[str, str] = dict(cached["files"])  # image name -> its content sha1
+        self.known: Dict[str, Hashed] = {n: self.by_sha.get(s, -1) for n, s in self.shas.items()}
         self.lock = threading.Lock()
+
+    @classmethod
+    def cached_in_sqlite(cls, cache: str, runner: Runner, files: Files, env: Mapping[str, str], http: Http,
+                         clock: Clock) -> "Images":
+        """The images of `cache`, their hash cache kept in <cache>/hashes-kv.sqlite."""
+        return cls(cache, runner, files, env, http, clock, KeyValue.sqlite(os.path.join(cache, "hashes-kv.sqlite")))
 
     @staticmethod
     def venue_name(url: str) -> str:
@@ -173,7 +180,7 @@ class Images:
             for outcome in pool.map(Fetcher(self), _interleaved(missing)):
                 progress.tick(outcome)
         with self.lock:
-            self.db.commit()
+            self.state.put(HASH_CACHE, {"files": self.shas, "hashes": self.by_sha})
         progress.done()
 
     def _add_cached(self, name: str) -> None:
@@ -188,9 +195,8 @@ class Images:
             h = poster_hash.hash_file(path, self.runner, self.files, self.env)
         with self.lock:
             self.by_sha[sha] = h
+            self.shas[name] = sha
             self.known[name] = h
-            self.db.execute("INSERT OR REPLACE INTO hashes VALUES (?, ?)", (sha, h))  # 63 bits: fits SQLite's int64
-            self.db.execute("INSERT OR REPLACE INTO files VALUES (?, ?)", (name, sha))
 
 
 def _interleaved(missing: Iterable[Tuple[str, str]]) -> List[Tuple[str, str]]:

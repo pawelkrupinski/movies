@@ -9,17 +9,17 @@ shared .git/config read as missing in there for most of the next second. The tes
 user has a passwd entry in there as on CI's runner (`pwd.getpwuid`, `getpass.getuser` raise for a uid the image lacks)."""
 from __future__ import annotations
 
-import fcntl
 import getpass
 import os
 import subprocess
 import sys
 from dataclasses import dataclass, replace
-from typing import IO, Callable, List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
 
 from processes import machine
 from processes import tool_python
 from seams.tool_files import Files
+from seams.tool_locks import FileLock
 
 GIT_ENTRIES = ("config", "config.worktree", "HEAD", "ORIG_HEAD", "FETCH_HEAD", "commondir", "gitdir", "index",
                "packed-refs", "refs", "shallow", "info")
@@ -137,7 +137,7 @@ class Slot:
 
     def __init__(self, c: Container, say: Say, sleep: Callable[[float], None], files: Files) -> None:
         self.c, self.say, self.sleep, self.files = c, say, sleep, files
-        self.held: Optional[IO[str]] = None
+        self.held: Optional[FileLock] = None
         self.tree = ""
 
     def take(self) -> Optional[str]:
@@ -163,28 +163,17 @@ class Slot:
 
     def try_slot(self, base: str, n: int) -> Optional[str]:
         """The slot's tree once it is held and synced ("" when the sync failed), None when another run holds it."""
-        lock = locked(os.path.join(base, f"slot-{n}.lock"))
-        if lock is None:
+        lock = FileLock(os.path.join(base, f"slot-{n}.lock"))
+        if not lock.take(os.getpid()):
             return None
         self.held = lock
-        self.files.touch(lock.name)  # the slot's last use, read by linux-tree-slots.py
+        self.files.touch(lock.path)  # the slot's last use, read by linux-tree-slots.py
         tree = self.tree = os.path.join(base, f"slot-{n}")
         return tree if self.synced(tree) else ""
 
     def synced(self, tree: str) -> bool:
         """The slot's tree synced to the checkout (linux-tree-sync.py)."""
         return machine.status([sys.executable, self.c.sync, self.c.root, tree], out=sys.stderr) == 0
-
-
-def locked(path: str) -> Optional[IO[str]]:
-    """The lock file `path`, held exclusively; None when another holds it."""
-    lock = open(path, "a")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        lock.close()
-        return None
-    return lock
 
 
 def answer(ran: Tuple[int, str]) -> str:

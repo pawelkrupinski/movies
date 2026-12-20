@@ -4,7 +4,6 @@ JVM ONE SLOT, ONE CALL ITS CORES, NO PROGRESS). Its collaborators come from scri
 from __future__ import annotations
 
 import fcntl
-import glob
 import hashlib
 import locale
 import os
@@ -23,6 +22,7 @@ from governor.jvm_gate import FileLock, JvmGate, lock_busy
 from sbt_warm.sbt_warm_cache import Builds
 from sbt_warm.sbt_warm_client import STALLED, Client, Ended, Watch, WatchSettings
 from sbt_warm.sbt_warm_servers import Checkout, Servers
+from seams.tool_files import Files
 
 KEEP_FD = 5
 IT_RUN = re.compile(r"(^|[;\s/])itAll([;\s]|$)|IntegrationTest/test")
@@ -60,27 +60,28 @@ def settings_digest(env: Mapping[str, str]) -> str:
     return digest(machine.output(["sort"], settings_lines(env))[1].encode())
 
 
-def build_paths(root: str) -> List[str]:
+def build_paths(files: Files, root: str) -> List[str]:
     """The build definition: build.sbt, project/*.sbt and project/*.scala (each in the locale's collation, as the
     shell's glob), project/build.properties."""
     locale.setlocale(locale.LC_COLLATE, "")
-    found = [sorted(glob.glob(os.path.join(glob.escape(root), pattern)), key=locale.strxfrm)
-             for pattern in ("project/*.sbt", "project/*.scala")]
+    project = os.path.join(root, "project")
+    names = files.list(project) if files.is_dir(project) else []
+    found = [sorted((os.path.join(project, n) for n in names if n.endswith(suffix) and not n.startswith(".")), key=locale.strxfrm)
+             for suffix in (".sbt", ".scala")]
     return [os.path.join(root, "build.sbt"), *found[0], *found[1], os.path.join(root, "project/build.properties")]
 
 
-def read_bytes(path: str) -> bytes:
+def read_bytes(files: Files, path: str) -> bytes:
     """The file's bytes; none when it cannot be read."""
     try:
-        with open(path, "rb") as f:
-            return f.read()
+        return files.read_bytes(path)
     except OSError:
         return b""
 
 
-def build_digest(root: str) -> str:
+def build_digest(files: Files, root: str) -> str:
     """The build definition's digest (a file missing adds nothing)."""
-    return digest(b"".join(map(read_bytes, build_paths(root))))
+    return digest(b"".join(read_bytes(files, path) for path in build_paths(files, root)))
 
 
 @dataclass(frozen=True)
@@ -265,7 +266,7 @@ class Call:
 
     def reload_first(self) -> None:
         """The build changed under a kept server (a rebase onto a new module): `reload` before the commands."""
-        now = build_digest(self.root)
+        now = build_digest(self.t.servers.files, self.root)
         if recorded_differs(self.fresh, self.t.servers.text(self.file(".build")), now):
             self.t.log("the build changed since the server loaded it: reload first")
             self.command = "reload; " + self.command

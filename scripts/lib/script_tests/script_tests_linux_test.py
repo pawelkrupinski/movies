@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from script_tests.script_tests_linux import (Container, alternate_object_dirs, alternate_targets, answer,  # noqa: E402
                                              from_hub, git_mounts, metadata_entries, metadata_tar,
-                                             mirror_lost, passwd_mount)
+                                             mirror_lost, passwd_mount, Slot)
 from seams.tool_files import Files  # noqa: E402
 from script_tests.tree_slots import chosen_base, idle_slots, retired_bases  # noqa: E402
 
@@ -31,6 +32,29 @@ class TreeSlotsTest(unittest.TestCase):
         used = {"a": 100 * day, "b": 98 * day, "c": 97 * day - 1, "d": 90 * day}
         self.assertEqual(["d", "c", "b"], idle_slots(used, 100 * day))
         self.assertEqual([], idle_slots({"a": 99 * day + 1}, 100 * day))
+
+
+class SlotLockTest(unittest.TestCase):
+    """The slot's flock is a kernel lock, so the real filesystem is the behaviour: a held slot is skipped, a freed one taken."""
+
+    def slot(self, base: str) -> Slot:
+        container = Container("/c", "r", "/l", (), "/h", "/sync", "/s", tree_base=base)
+
+        class Synced(Slot):
+            def synced(self, tree: str) -> bool:
+                return True
+
+        return Synced(container, print, lambda _s: None, Files.here())
+
+    def test_a_slot_another_run_holds_is_skipped_and_one_given_up_is_taken_again(self) -> None:
+        with tempfile.TemporaryDirectory() as base:
+            first, second = self.slot(base), self.slot(base)
+            self.assertEqual(os.path.join(base, "slot-0"), first.try_slot(base, 0))
+            self.assertIsNone(second.try_slot(base, 0))
+            self.assertEqual(os.path.join(base, "slot-1"), second.try_slot(base, 1))
+            assert first.held is not None
+            first.held.give()
+            self.assertEqual(os.path.join(base, "slot-0"), self.slot(base).try_slot(base, 0))
 
 
 class AlternatesTest(unittest.TestCase):
