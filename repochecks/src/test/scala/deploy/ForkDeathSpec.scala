@@ -17,11 +17,16 @@ import scala.jdk.CollectionConverters.*
  * test that fills it), runs `sbt -batch test` on it in a subprocess and gives it a bound, so a regression fails this
  * spec instead of hanging CI. The bound runs from the fork's death, which the test stamps as it starts filling the heap:
  * sbt's own boot before it (the project definition compiled, the dependencies resolved) took 57 s of a 108 s run on a
- * CI runner (Main #3435) and is no part of what the watchdog promises.
+ * CI runner (Main #3435) and is no part of what the watchdog promises. The subprocess's kill is that bound past the
+ * longest boot, not a flat 150 s: beside the worker build's own compile, the tiny sbt was still compiling at 114 s, its
+ * fork died about 30 s before the old kill, inside the watchdog's grace, and the spec called it a hang (Main #3905).
  */
 class ForkDeathSpec extends AnyFlatSpec with Matchers {
   /** At most [[ForkDeathWatchdog]]'s grace and one poll after the fork's death, plus sbt's exit. */
   private val SecondsFromDeath = 60L
+
+  /** sbt's cold boot up to the fork's start, on a CI runner busy with the build around it (114+ s in Main #3905). */
+  private val BootSeconds = 240L
 
   /** The ScalaTest jars this spec runs on, handed to the tiny project as unmanaged jars: a managed `scalatest` would be
    *  fetched from Maven Central on every CI run, as the build resolves `scalatest_3` only at scalatestplus-play's
@@ -63,17 +68,18 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers {
     val log     = dir.resolve("sbt.log")
     val started = System.nanoTime
     val sbt     = new ProcessBuilder("sbt", "-batch", "test").directory(dir.toFile).redirectErrorStream(true).redirectOutput(log.toFile).start()
-    val ended   = sbt.waitFor(150, TimeUnit.SECONDS)
+    val ended   = sbt.waitFor(BootSeconds + SecondsFromDeath, TimeUnit.SECONDS)
     val exitedAt = System.currentTimeMillis
     val seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime - started)
     if (!ended) { sbt.descendants.iterator.asScala.foreach(_.destroyForcibly); sbt.destroyForcibly }
     val output = Files.readString(log)
-    withClue(s"hung for $seconds s; sbt's output:\n$output\n")(ended shouldBe true)
+    val sinceDeath = Option.when(Files.exists(deathStamp))(TimeUnit.MILLISECONDS.toSeconds(exitedAt - Files.readString(deathStamp).trim.toLong))
+    val death      = sinceDeath.fold("its fork never started")(s => s"its fork died $s s before")
+    withClue(s"hung for $seconds s ($death); sbt's output:\n$output\n")(ended shouldBe true)
     withClue(s"output:\n$output\n") {
       sbt.exitValue should not be 0
       output should include regex "forked test JVM of \\S+/test exited without finishing its run"
-      Files.exists(deathStamp) shouldBe true
-      TimeUnit.MILLISECONDS.toSeconds(exitedAt - Files.readString(deathStamp).trim.toLong) should be < SecondsFromDeath
+      sinceDeath.getOrElse(Long.MaxValue) should be < SecondsFromDeath
     }
   }
 }
