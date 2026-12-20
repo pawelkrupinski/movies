@@ -46,7 +46,6 @@ import re
 import resource
 import subprocess
 import sys
-import tempfile
 import time
 from typing import Callable, List, Mapping, Optional, Protocol, Sequence, Tuple
 import ci_machine  # noqa: E402
@@ -105,44 +104,40 @@ class ShellHost:
     def output(self, argv: Sequence[str], env: Mapping[str, str], stderr: Optional[int] = None) -> Finished:
         """`argv`'s stdout (and its stderr where `stderr` is STDOUT); a program that cannot start fails with 127."""
         try:
-            return subprocess.run(list(argv), env=dict(env), stdout=subprocess.PIPE, stderr=stderr, text=True)
+            return ci_machine.run(argv, env=env, stdout=subprocess.PIPE, stderr=stderr)
         except OSError as e:
-            return subprocess.CompletedProcess(list(argv), 127, "", str(e))
+            return Finished(list(argv), 127, "", str(e))
 
     def mongosh(self, env: Mapping[str, str], script: str, stdout: Optional[int] = None,
                 stderr: Optional[int] = None) -> Finished:
         """mongosh --eval <script> where the mongod runs (mongo-exec.sh)."""
         argv = [MONGO_EXEC, "mongosh", "--quiet", "--eval", script]
-        return subprocess.run(argv, env=dict(env), stdout=stdout, stderr=stderr, text=True)
+        return ci_machine.run(argv, env=env, stdout=stdout, stderr=stderr)
 
     def run(self, argv: Sequence[str], env: Mapping[str, str], quiet: bool = False) -> int:
-        return subprocess.run(list(argv), env=dict(env), stdout=QUIET if quiet else None).returncode
+        return ci_machine.run(argv, env=env, stdout=QUIET if quiet else None).returncode
 
     def default_log(self) -> str:
-        return os.path.join(tempfile.mkdtemp(prefix="mongod-"), "mongod.log")  # 0700, per run
+        return os.path.join(ci_machine.make_scratch_directory("mongod-"), "mongod.log")  # 0700, per run
 
     def executable(self, path: str) -> bool:
-        return os.access(path, os.X_OK)
+        return ci_machine.is_executable(path)
 
     def remove(self, path: str) -> None:
-        try:
-            os.remove(path)
-        except FileNotFoundError:
-            pass
+        ci_machine.remove_if_present(path)
 
     def write(self, path: str, text: str) -> None:
-        with open(path, "w") as f:
-            f.write(text)
+        ci_machine.write_text(path, text)
 
     def make_directory(self, path: str, env: Mapping[str, str]) -> bool:
         try:
-            os.makedirs(path, exist_ok=True)
+            ci_machine.make_directories(path)
             return True
         except OSError:
             return self.run(["sudo", "mkdir", "-p", path], env) == 0
 
     def writable(self, path: str) -> bool:
-        return os.access(path, os.W_OK)
+        return ci_machine.is_writable_directory(path)
 
     def owner(self) -> Tuple[int, int]:
         return os.getuid(), os.getgid()
