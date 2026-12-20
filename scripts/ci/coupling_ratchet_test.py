@@ -356,6 +356,7 @@ class CouplingRatchetTest(RatchetHarness):
         kept = ("ce\tmodels\t2026-12-16\tclock seam: models reads the one injected clock type, shared by every model\t14\n"
                 "module-edge\tcommon->worker\t2026-12-16\tworker entry: common starts the worker's one scheduler type\t1\n")
         self.commit({"test/resources/quality-exceptions.tsv": kept}, "keep them\n\nCoupling: the clock seam")
+        head = self.commit({BASELINE: rows("module-edge\tcommon->worker\t1", drop=("ce\tmodels",))}, "the kept ce leaves the baseline")
         self.assert_passes(grown, rng=f"{self.base}..{head}")
         self.assert_fails(rows("ce\tmodels\t13", "module-edge\tcommon->worker\t1", drop=("ce\tmodels",)),
                           "ce models: fell to 13, below its exemption's limit 14")
@@ -1089,6 +1090,16 @@ class DataGuardTest(RatchetHarness):
         self.assert_passes(rows("datafanout\tservices.a.Registry\t30"))
         self.assert_fails(rows("datafanout\tservices.a.Registry\t31"), "datafanout services.a.Registry: 31, past its exemption's limit 30")
         self.assert_fails(rows("datafanout\tservices.a.Registry\t29"), "datafanout services.a.Registry: fell to 29, below its exemption's limit 30")
+
+    def test_a_kept_package_ce_is_held_by_its_quality_exception_row_and_never_reaches_the_baseline(self):
+        """A package whose Ce is its job (a composition root) is a dated `ce` row of the quality exceptions, on the
+        `databag` terms (2026-12-20): measured without it, held to its limit, left out by `update`."""
+        kept = "ce\tservices.a\t2026-12-20\tcomposition root: the package wires every concern it builds, its Ce the packages it composes\t20\n"
+        self.commit({"test/resources/quality-exceptions.tsv": kept}, "keep it\n\nCoupling: a root")
+        self.assertNotIn("ce\tservices.a\t", self.update(rows("ce\tservices.a\t20")))
+        self.assert_passes(rows("ce\tservices.a\t20"))
+        self.assert_fails(rows("ce\tservices.a\t21"), "ce services.a: 21, past its exemption's limit 20")
+        self.assert_fails(rows("ce\tservices.a\t19"), "ce services.a: fell to 19, below its exemption's limit 20")
 
     def update(self, measured):
         path = os.path.join(self.dir.name, "measured.tsv")

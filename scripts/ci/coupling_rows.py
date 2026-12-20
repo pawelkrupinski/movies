@@ -15,11 +15,11 @@ EXEMPTIONS_PATH = "test/resources/coupling-exemptions.tsv"
 # THE QUALITY EXCEPTIONS (2026-12-16): a key past a quality limit kept on purpose in any language, a `ce` or `module-edge`
 # row among them (coupling_growth.edge_refusals); quality_ratchet.py names the table for every quality ratchet
 QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
-# A KEPT DATA BAG (2026-12-17) or DATA FAN-OUT (2026-12-19): a data type past the databag limit, or a class past the datafanout
+# A KEPT DATA BAG (2026-12-17), DATA FAN-OUT (2026-12-19) or PACKAGE Ce (2026-12-20): a data type past the databag limit, or a class past the datafanout
 # limit, on purpose -- a venue roster, a wire codec, a registry, a composition root -- is a dated `databag <type>` /
-# `datafanout <class>` row of the quality exceptions, its limit the value kept, held there (coupling_ratchet.kept_verdicts) and
+# `datafanout <class>` / `ce <package>` row of the quality exceptions, its limit the value kept, held there (coupling_ratchet.kept_verdicts) and
 # never a baseline row: `update` leaves it out and the check measures without it (without_kept).
-KEPT_KINDS = ("databag", "datafanout")
+KEPT_KINDS = ("databag", "datafanout", "ce")
 REFS_PATH = "test/resources/coupling-fanout-refs.tsv"
 DISTANCE_SPLIT_TOLERANCE = 2  # hundredths a valid split may raise the distance of a package holding X, a piece, or a use
 DISTANCE_CAP = "distance-cap"  # a frozen distance row's ceiling (THE CEILING): it only falls

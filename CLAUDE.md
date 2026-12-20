@@ -508,7 +508,7 @@ rosters, scraper catalogues) and the foundation packages (`models`, `tools`, `se
 concrete on purpose). Prefer cutting the dependency (a trait at the seam, the class
 moved to the package that owns it or one rank down); when a Ce rise or a new module edge kind is right, keep it as a dated
 `ce <package>` / `module-edge <a->b>` row of `test/resources/quality-exceptions.tsv` (its limit the value kept, its commit
-carrying `Coupling: <why>`): no trailer raises those baseline rows (2026-12-16). A fall needs no trailer: `--update` records it, so the ratchet
+carrying `Coupling: <why>`): no trailer raises those baseline rows (2026-12-16); a kept `ce` row is held there and is no baseline row, like a `databag` (2026-12-20). A fall needs no trailer: `--update` records it, so the ratchet
 tightens. **A frozen class may be split stepwise** (the owner, 2026-11-18): a commit carrying `Coupling: split of <X>`
 (`... into <A>, <B>` when the pieces are ambiguous) with the `--update`d baseline freezes each piece at its own value
 when every piece takes over X's code (git sees its file as a rename or copy of X's, or 2+ of X's members moved into it:
