@@ -162,41 +162,48 @@ object MongoIndex extends Logging {
     }
 
   private def convertToUnique(target: Target, index: String): Outcome = {
-    val Target(database, collection, label, pause) = target
     val ns = target.ns
-    def collMod(flag: String, value: Boolean) =
-      Await.result(database.runCommand(ImmutableDocument(
-        "collMod" -> collection, "index" -> ImmutableDocument("name" -> index, flag -> value))).toFuture(), Timeout)
-    def uniqueNow: Boolean =
-      MongoRead(Timeout)(database.getCollection[Document](collection).listIndexes().toFuture()) match {
-        case ReadOutcome.Answered(specs) => specs.exists { spec =>
-          spec.get("name").exists(_.asString.getValue == index) && spec.get("unique").exists(_.asBoolean.getValue)
-        }
-        case other =>
-          logger.warn(s"$label: whether `$index` on $ns is unique ${other.explain} — read as not unique yet")
-          false
-      }
-    retryRaced(ConversionAttempts, pause)(
-      () => { collMod("prepareUnique", value = true); collMod("unique", value = true) }, () => uniqueNow) match {
+    retryRaced(ConversionAttempts, target.pause)(
+      () => { collMod(target, index, "prepareUnique", value = true); collMod(target, index, "unique", value = true) },
+      () => uniqueNow(target, index)) match {
       case Success(_) =>
-        logger.info(s"$label: converted the plain index `$index` on $ns to unique in place.")
+        logger.info(s"${target.label}: converted the plain index `$index` on $ns to unique in place.")
         Outcome.ConvertedToUnique
       case Failure(duplicates: MongoCommandException) if duplicates.getErrorCode == CannotConvertIndexToUnique =>
-        val groups = Option(duplicates.getResponse.get("violations")).collect { case array: BsonArray => array.getValues.asScala.toSeq }.getOrElse(Nil)
-        val documents = groups.map(_.asDocument.getArray("ids", new BsonArray()).size).sum
-        val reason = afterRollback(s"${groups.size} key value(s) are held by $documents documents",
-          () => { collMod("prepareUnique", value = false); () })
-        logger.error(s"$label: cannot make `$index` on $ns unique — $reason. The non-unique index is kept; " +
-          "remove the duplicates and the next boot converts it.")
-        Outcome.NotInPlace(reason)
+        keptForDuplicates(target, index, duplicates)
       case Failure(denied: MongoCommandException) if denied.getErrorCode == Unauthorized =>
         val reason = "this credential may not run collMod"
-        logger.error(s"$label: cannot convert `$index` on $ns to unique — $reason (`readWrite` does not grant it). " +
-          s"The non-unique index is kept; grant collMod on ${database.name} or run the two collMods by hand.")
+        logger.error(s"${target.label}: cannot convert `$index` on $ns to unique — $reason (`readWrite` does not grant it). " +
+          s"The non-unique index is kept; grant collMod on ${target.database.name} or run the two collMods by hand.")
         Outcome.NotInPlace(reason)
       case Failure(exception) =>
-        logger.error(s"$label: converting `$index` on $ns to unique failed; the non-unique index is kept: ${exception.getMessage}")
+        logger.error(s"${target.label}: converting `$index` on $ns to unique failed; the non-unique index is kept: ${exception.getMessage}")
         Outcome.NotInPlace(exception.getMessage)
     }
+  }
+
+  private def collMod(target: Target, index: String, flag: String, value: Boolean) =
+    Await.result(target.database.runCommand(ImmutableDocument(
+      "collMod" -> target.collection, "index" -> ImmutableDocument("name" -> index, flag -> value))).toFuture(), Timeout)
+
+  private def uniqueNow(target: Target, index: String): Boolean =
+    MongoRead(Timeout)(target.database.getCollection[Document](target.collection).listIndexes().toFuture()) match {
+      case ReadOutcome.Answered(specs) => specs.exists { spec =>
+        spec.get("name").exists(_.asString.getValue == index) && spec.get("unique").exists(_.asBoolean.getValue)
+      }
+      case other =>
+        logger.warn(s"${target.label}: whether `$index` on ${target.ns} is unique ${other.explain} — read as not unique yet")
+        false
+    }
+
+  /** The duplicates the conversion was refused over: the key values and documents holding them, named in the ERROR line. */
+  private def keptForDuplicates(target: Target, index: String, duplicates: MongoCommandException): Outcome = {
+    val groups = Option(duplicates.getResponse.get("violations")).collect { case array: BsonArray => array.getValues.asScala.toSeq }.getOrElse(Nil)
+    val documents = groups.map(_.asDocument.getArray("ids", new BsonArray()).size).sum
+    val reason = afterRollback(s"${groups.size} key value(s) are held by $documents documents",
+      () => { collMod(target, index, "prepareUnique", value = false); () })
+    logger.error(s"${target.label}: cannot make `$index` on ${target.ns} unique — $reason. The non-unique index is kept; " +
+      "remove the duplicates and the next boot converts it.")
+    Outcome.NotInPlace(reason)
   }
 }
