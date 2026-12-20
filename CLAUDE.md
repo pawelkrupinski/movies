@@ -320,7 +320,7 @@ enum whose cases say what they mean, never `Option[Boolean]` (Scala), `Optional[
 serialization or wire format -- a JSON or BSON field, a codec, an external API's shape --, where the enum is converted at
 the adapter edge. Good: `enum PosterLoadResult { case Succeeded, Failed, NotAttempted }`, a reader matches the three cases.
 Bad: `Option[Boolean]` where `Some(true)` is "succeeded", `Some(false)` "failed" and `None` "not attempted", which every reader
-must know by heart. Ratcheted (`scripts/design-rules/optional_booleans.py`; Scala by text, Python by `ast`, TS by
+must know by heart. Ratcheted (`vendor/ratchets/python/ratchets/optional_booleans.py`; Scala by text, Python by `ast`, TS by
 `facts.js`, Swift and Kotlin by text): rows `optional-boolean <file>` of `design-baseline.tsv`, frozen and only
 falling; no trailer admits a new one (2026-12-16): a wire case, a codec or DTO file whose whole job is the wire shape, takes
 a dated row of `design-exemptions.tsv`. `scripts/ratchet-diff` shows them as `design optional-boolean`.
