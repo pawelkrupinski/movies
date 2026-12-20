@@ -62,21 +62,44 @@ object MethodMeasures {
   /** The methods of a parsed tree, in source order. */
   def methods(tree: Tree): Seq[Method] = {
     val found = Seq.newBuilder[Method]
-    def visit(t: Tree, owners: List[String]): Unit = t match {
-      case d: Defn.Def        => found += measure(d.name.value, d, d.body, owners)
-      case v: Defn.Val        => found += measure(patternName(v.pats), v, v.rhs, owners)
-      case v: Defn.Var        => found += measure(patternName(v.pats), v, v.body, owners)
-      case g: Defn.GivenAlias => found += measure(givenName(g.name), g, g.body, owners)
-      case c: Defn.Class      => c.children.foreach(visit(_, c.name.value :: owners))
-      case c: Defn.Trait      => c.children.foreach(visit(_, c.name.value :: owners))
-      case c: Defn.Object     => c.children.foreach(visit(_, c.name.value :: owners))
-      case c: Defn.Enum       => c.children.foreach(visit(_, c.name.value :: owners))
-      case g: Defn.Given      => g.children.foreach(visit(_, givenName(g.name) :: owners))
-      case p: Pkg.Object      => p.children.foreach(visit(_, p.name.value :: owners))
-      case other              => other.children.foreach(visit(_, owners))
+    val enums = dataEnums(tree)
+    // `fields`: the enclosing class's constructor vals typed by one of the source's data enums (ThinDispatch: the caller's decision)
+    def visit(t: Tree, owners: List[String], fields: Set[String]): Unit = t match {
+      case d: Defn.Def        => found += measure(d.name.value, d, d.body, owners, fields)
+      case v: Defn.Val        => found += measure(patternName(v.pats), v, v.rhs, owners, fields)
+      case v: Defn.Var        => found += measure(patternName(v.pats), v, v.body, owners, fields)
+      case g: Defn.GivenAlias => found += measure(givenName(g.name), g, g.body, owners, fields)
+      case c: Defn.Class      => c.children.foreach(visit(_, c.name.value :: owners, enumFields(c, enums)))
+      case c: Defn.Trait      => c.children.foreach(visit(_, c.name.value :: owners, Set.empty))
+      case c: Defn.Object     => c.children.foreach(visit(_, c.name.value :: owners, Set.empty))
+      case c: Defn.Enum       => c.children.foreach(visit(_, c.name.value :: owners, Set.empty))
+      case g: Defn.Given      => g.children.foreach(visit(_, givenName(g.name) :: owners, Set.empty))
+      case p: Pkg.Object      => p.children.foreach(visit(_, p.name.value :: owners, Set.empty))
+      case other              => other.children.foreach(visit(_, owners, fields))
     }
-    visit(tree, Nil)
+    visit(tree, Nil, Set.empty)
     found.result()
+  }
+
+  /** The source's DATA ENUMS, by name: each `enum` declaring no method, its cases plain values (`PeriodicLoop.Pacing`). */
+  private def dataEnums(tree: Tree): Set[String] = {
+    def walk(t: Tree): Seq[String] = t match {
+      case e: Defn.Enum if !e.templ.body.stats.exists(_.isInstanceOf[Defn.Def]) => e.name.value +: t.children.flatMap(walk)
+      case _ => t.children.flatMap(walk)
+    }
+    walk(tree).toSet
+  }
+
+  /** A class's constructor vals (never a `var`) whose type is one of `enums` (by its last name: `PeriodicLoop.Pacing` is `Pacing`). */
+  private def enumFields(c: Defn.Class, enums: Set[String]): Set[String] = {
+    def named(t: Type): Option[String] = t match {
+      case n: Type.Name => Some(n.value)
+      case s: Type.Select => Some(s.name.value)
+      case _ => None
+    }
+    c.ctor.paramClauses.flatMap(_.values).collect {
+      case p if !p.mods.exists(_.isInstanceOf[Mod.VarParam]) && p.decltpe.flatMap(named).exists(enums) => p.name.value
+    }.toSet
   }
 
   private def givenName(name: Name): String = if (name.value.isEmpty) "given" else name.value
@@ -90,11 +113,11 @@ object MethodMeasures {
     Some(patterns.flatMap(bound).mkString(",")).filter(_.nonEmpty).getOrElse("val")
   }
 
-  private def measure(name: String, definition: Tree, body: Tree, owners: List[String]): Method = {
+  private def measure(name: String, definition: Tree, body: Tree, owners: List[String], fields: Set[String]): Method = {
     val score = new Score(MixedDecisions.in(definition))
     score.walk(body, 0)
     Method(owners.reverse.mkString("."), name, definition.pos.startLine + 1, definition.pos.endLine + 1,
-      score.cognitive, 1 + score.decisions.size, score.innerDefs, ThinDispatch.of(parameters(definition), body), score.decisions.toSeq,
+      score.cognitive, 1 + score.decisions.size, score.innerDefs, ThinDispatch.of(parameters(definition), body, fields), score.decisions.toSeq,
       Safety.swallowed(body), definition match {
         case d: Defn.Def => Safety.signatureOf(d)
         case _           => Safety.Signature.Empty

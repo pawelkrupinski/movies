@@ -30,7 +30,7 @@ import scala.jdk.CollectionConverters.*
  *   mixed       a method performing an effect and deciding (MixedMethods: `--effects`, `sbt effectSites`' output), its
  *               cyclomatic complexity; limit 0 -- every mixed method is a row
  *   clock-reads a method reading the wall clock on two lines or more (MixedMethods.clockReads, the same sites), how
- *               many; limit 1 -- a unit of work reads the time once (CLAUDE.md, "Read once")
+ *               many; limit 1 -- a unit of work reads the time once (CLAUDE.md, "Read once"); `// reread: <why>` marks a deliberate one
  *   repeat-reads a call chain reading one source (an adapter's read entry point) on two source lines or more
  *               (MixedMethods.repeatReads), how many reads repeat; limit 1 -- `// reread: <why>` marks a deliberate one
  *   construction-io a type reaching IO while it is built (ConstructionIo: `--construction`, `sbt effectSites`' second
@@ -109,8 +109,8 @@ object QualityReport {
       } finally cpd.shutdown()
     val measured = measurement.methods
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
-    val clockReads = options.get("--effects").map(effects => MixedMethods.clockReadChains(measured, effectSites(effects)))
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
+    val clockReads = options.get("--effects").map(effects => MixedMethods.clockReadChains(measured, effectSites(effects), rereads))
     val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReadChains(measured, effectSites(effects), rereads))
     val construction = options.get("--construction").map(built => ConstructionIo.sites(linesOf(Paths.get(built))))
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ TestClones.lengthRows(longTests) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++

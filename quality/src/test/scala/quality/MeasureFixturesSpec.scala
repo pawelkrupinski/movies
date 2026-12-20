@@ -34,7 +34,7 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
   private lazy val counted: Map[String, Set[String]] = Map(
     "cognitive" -> measured(path).filter(_.method.cognitive > QualityReport.MethodLimits.collectFirst { case ("cognitive", limit) => limit }.getOrElse(fail("no cognitive limit"))).map(_.key).toSet,
     "mixed" -> MixedMethods.of(measured, sites, threshold).map(_.key).toSet,
-    "clock-reads" -> MixedMethods.clockReads(measured, sites).map(_._1).toSet,
+    "clock-reads" -> MixedMethods.clockReads(measured, sites, MixedMethods.rereadLines(path, source)).map(_._1).toSet,
     "repeat-reads" -> MixedMethods.repeatReads(measured, sites, MixedMethods.rereadLines(path, source)).map(_._1).toSet) ++
     SafetyRows.counted(measurement).groupBy(_.kind).map { case (kind, rows) => kind -> rows.flatMap(methodsOf).toSet } +
     ("string-id" -> measurement.stringIds.getOrElse(path, Nil).flatMap(f => methodSpanning(f.line)).toSet) +

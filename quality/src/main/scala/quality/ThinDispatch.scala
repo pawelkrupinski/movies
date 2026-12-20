@@ -8,7 +8,8 @@ import scala.meta.*
  *  - on a DECIDED value: a call (`Refresh.decide(movie, fetched, now)`) -- its receiver a plain path, never another call --,
  *    a val bound to one, a member of one (`outcome.changed`) or its negation; or, for a `match` only, a parameter whose
  *    cases take the user's own types apart (the decision was the caller's: `case Changed(rating, at) =>`, never
- *    `Some`, `None`, a literal);
+ *    `Some`, `None`, a literal) -- or a constructor val of the method's class typed by one of the source's data enums
+ *    (`pacing match { case Pacing.FixedRate => ... }`: the caller decided it when it built the object);
  *  - with no guard, and a scrutinee and arms holding no decision;
  *  - and which sits in no other decision (a loop, a `try`, another `match` or `if`).
  * A head's branches leave the count (MixedMethods.counted) when it is STRAIGHT (the owner, 2026-12-04; one rule, the 2026-12-01
@@ -35,14 +36,16 @@ object ThinDispatch {
 
   /** The dispatch heads of a method's body, in source order: a `match` or `if` on a decided value, no guard, its scrutinee and
    *  arms holding no decision; straight or not. */
-  def of(parameters: Set[String], body: Tree): Seq[Head] = {
+  def of(parameters: Set[String], body: Tree, enumFields: Set[String] = Set.empty): Seq[Head] = {
     val vals = bound(body)
+    // a local val of the field's name hides it
+    val taken = parameters ++ (enumFields -- vals.keySet)
     def lines(t: Tree): (Int, Int) = (t.pos.startLine + 1, t.pos.endLine + 1)
     def head(t: Tree): Option[Head] = t match {
       case m: Term.Match =>
         val cases = m.casesBlock.cases
         val decision = decided(m.expr, vals, 0).map { case (name, at) => (Option(name), at) }
-          .orElse(Option.when(ownTypes(m, parameters))((None, m.expr)))
+          .orElse(Option.when(ownTypes(m, taken))((None, m.expr)))
         decision.filter(_ => !has(m.expr) && cases.forall(c => c.cond.isEmpty && !has(c.body))).map { case (name, at) =>
           val default = cases.lastOption.exists(_.pat.isInstanceOf[Pat.Wildcard])
           Head(name, lines(at)._1, lines(at)._2, cases.map(c => lines(c.body)), cases.size - (if (default) 1 else 0) - (if (MixedDecisions.twoArms(cases)) 1 else 0),

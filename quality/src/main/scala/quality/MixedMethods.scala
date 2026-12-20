@@ -157,13 +157,15 @@ object MixedMethods {
    *  reads are 2 or more (a cycle's least key); a callee under it, and a caller with one read, is none. A `main` is a
    *  composition root, left out. A clock read that is an ADAPTER's own per-operation stamp (`Site.stamping`: the adapter method
    *  performs other IO too -- a paced fetch, a circuit breaker, a write's `touched` time) is no read of the caller's chain;
-   *  a clock PORT (an adapter whose only IO is the clock) is, and the adapter's own methods are measured on their own terms. */
-  def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] =
-    clockReadChains(measured, sites).map(_.row)
+   *  a clock PORT (an adapter whose only IO is the clock) is, and the adapter's own methods are measured on their own terms. A
+   *  read on a line marked `// reread: <why>` ([[rereadLines]]) is a deliberate second one, left out as [[repeatReads]] leaves it. */
+  def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], allowed: Set[(String, Int)] = Set.empty): Seq[(String, Int)] =
+    clockReadChains(measured, sites, allowed).map(_.row)
 
   /** [[clockReads]]' chains, each with the reads it counts. */
-  def clockReadChains(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[ChainRoot] =
-    chainRoots(measured, sites, s => readsClock(s) && !s.stamping && s.task != "through", _ => "", s => (s.path, s.line), _.size, byLine = false, tasks = true)
+  def clockReadChains(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], allowed: Set[(String, Int)] = Set.empty): Seq[ChainRoot] =
+    chainRoots(measured, sites.filterNot(s => allowed((s.path, s.line))), s => readsClock(s) && !s.stamping && s.task != "through", _ => "",
+      s => (s.path, s.line), _.size, byLine = false, tasks = true)
 
   /** A task's own unit of work: its key is the defining method's and this. */
   private val TaskSuffix = "#task"
@@ -184,7 +186,8 @@ object MixedMethods {
   }
 
   /** The lines carrying a `// reread: <why>` marker (or just under one): a deliberate second read -- a read-your-write
-   *  check after our own write, a compare-and-set retry's refetch -- whose sites are no repeat. */
+   *  check after our own write, a compare-and-set retry's refetch, the clock read again after a run -- whose sites are no repeat
+   *  ([[repeatReads]]) and no second clock read ([[clockReads]]). */
   def rereadLines(path: String, text: String): Set[(String, Int)] =
     text.linesIterator.zipWithIndex.collect { case (l, i) if "//\\s*reread:\\s*\\S".r.findFirstIn(l).isDefined => Seq(i + 1, i + 2) }.flatten.map(path -> _).toSet
 
