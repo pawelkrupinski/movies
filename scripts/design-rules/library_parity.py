@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""THE CONSUMER CONTRACT of the shared library's parity harness (vendor/ratchets/bin/parity; scripts/library-parity is its entry
+point, .github/workflows/library-parity.yml runs it on every library tag): what movies hands the harness to compare two releases of
+the library over movies' own tree.
+
+    scripts/library-parity baselines                       the baseline files `--update` writes, one path per line
+    scripts/library-parity rows before|after DIR           write every measured TSV into DIR
+    scripts/library-parity verdict before|after RANGE      the judges over RANGE (A..B): their exit code and lines
+    scripts/library-parity update before|after             rewrite the baselines in place
+
+`after` is the library in vendor/ratchets as checked out (the candidate the workflow swapped in with scripts/ratchets-library sync);
+`before` is the release this checkout PINS: the vendor/ratchets of HEAD, exported by `git archive` into target/library-parity/.
+The judges and the measures are movies' own scripts, run with $RATCHETS_LIBRARY_PYTHON pointing at the side's `python/`:
+the shell gate (shell_gate.py) and the no-synchronized ratchet (scripts/nosync-report), over the shell measure, the workflow
+run-block measure and the monitor-use measure the library holds. A measure that moves onto the library joins `JUDGES`, `UPDATES`
+and `measure_rows` here in the commit that moves it. Spec: library_parity_test.py."""
+from __future__ import annotations
+
+import io
+import os
+import sys
+import tarfile
+from dataclasses import dataclass
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib"), os.path.join(os.path.dirname(HERE), "ci")]
+import ratchets_path  # noqa: E402
+import tool_git  # noqa: E402
+import tool_process  # noqa: E402
+from seams import tool_files  # noqa: E402
+
+ROOT = ratchets_path.ROOT
+BASELINES = ("test/resources/shell-baseline.tsv", "test/resources/synchronized-baseline.tsv")
+SIDES = ("before", "after")
+VERBS = {"rows": 1, "verdict": 1, "update": 0}  # each verb and the arguments it takes after the side
+EXPORTS = os.path.join("target", "library-parity")
+JUDGES: Tuple[Tuple[str, ...], ...] = ((sys.executable, "-B", "scripts/design-rules/shell_gate.py", "check"), ("scripts/nosync-report", "--check"))
+UPDATES: Tuple[Tuple[str, ...], ...] = ((sys.executable, "-B", "scripts/design-rules/shell_gate.py", "update"), ("scripts/nosync-report", "--update"))
+
+
+class CouldNotMeasure(Exception):
+    """Exit 2: no comparison could be made (never an empty one that passes)."""
+
+
+@dataclass(frozen=True)
+class Call:
+    """One contract call: a verb, the side it runs, and its one argument (a directory or a range) when it takes one."""
+    verb: str
+    side: str
+    argument: str
+
+
+def parse(argv: Sequence[str]) -> Optional[Call]:
+    """The call `argv` names, None when it is off the contract's shape."""
+    if len(argv) < 2 or argv[0] not in VERBS or argv[1] not in SIDES or len(argv) - 2 != VERBS[argv[0]]:
+        return None
+    return Call(argv[0], argv[1], argv[2] if len(argv) > 2 else "")
+
+
+def vendored_python(archive: bytes) -> Dict[str, bytes]:
+    """{path below vendor/ratchets/python: bytes} of a `git archive` of it, bytecode caches left out."""
+    out: Dict[str, bytes] = {}
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        for member in tar.getmembers():
+            if member.isfile() and "__pycache__" not in member.name:
+                out[member.name.split("python/", 1)[1]] = (tar.extractfile(member) or io.BytesIO()).read()
+    return out
+
+
+def head_commit(runner: tool_process.Runner, env: Mapping[str, str]) -> str:
+    done = runner.capture(tool_process.Command(["git", "rev-parse", "HEAD"], env, cwd=ROOT))
+    if done.code != 0:
+        raise CouldNotMeasure(f"git rev-parse HEAD: {done.stderr.strip()}")
+    return done.stdout.strip()
+
+
+def head_python(runner: tool_process.Runner, env: Mapping[str, str]) -> bytes:
+    """`git archive` of the vendor/ratchets/python HEAD records (the pinned release)."""
+    done = runner.capture(tool_process.Command(["git", "archive", "--format=tar", "HEAD", "vendor/ratchets/python"], env, cwd=ROOT))
+    if done.code != 0:
+        raise CouldNotMeasure(f"HEAD holds no vendor/ratchets/python: {done.stderr.strip()}")
+    return done.stdout_bytes
+
+
+def pinned_python(runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> str:
+    """The `python/` of the pinned release, exported once per commit; its directory."""
+    target = os.path.join(ROOT, EXPORTS, head_commit(runner, env))
+    if not files.is_dir(os.path.join(target, "ratchets")):
+        for path, data in vendored_python(head_python(runner, env)).items():
+            files.make_directories(os.path.dirname(os.path.join(target, path)))
+            files.write_bytes(os.path.join(target, path), data)
+    return target
+
+
+def without_override(env: Mapping[str, str]) -> Dict[str, str]:
+    return {name: value for name, value in env.items() if name != ratchets_path.OVERRIDE}
+
+
+def environment(side: str, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> Dict[str, str]:
+    """The environment `side` runs under: `before` the pinned release, `after` the vendored tree as checked out."""
+    out = without_override(env)
+    if side == "before":
+        out[ratchets_path.OVERRIDE] = pinned_python(runner, env, files)
+    return out
+
+
+def verdict(side: str, rng: str, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
+    """Every judge over the range, the lines they say and the worst exit code (2 over 1 over 0)."""
+    side_env = environment(side, runner, env, files)
+    done = [runner.capture(tool_process.Command([*words, "--range", rng], side_env, cwd=ROOT)) for words in JUDGES]
+    for each in done:
+        sys.stdout.write(each.stdout)
+        sys.stderr.write(each.stderr)
+    return max(each.code for each in done)
+
+
+def update(side: str, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
+    side_env = environment(side, runner, env, files)
+    return max(runner.capture(tool_process.Command(list(words), side_env, cwd=ROOT)).code for words in UPDATES)
+
+
+def shell_lines(git: tool_git.Git, files: tool_files.Files) -> List[str]:
+    import shell_gate  # noqa: PLC0415 - after ratchets_path.enable(): shell_gate imports the library
+    return [f"{kind}\t{key}\t{value}" for path, text in sorted(shell_gate.shell_files(git, files).items())
+            for kind, key, value in shell_gate.shell_measure.rows(path, text)]
+
+
+def run_lines(git: tool_git.Git, files: tool_files.Files) -> List[str]:
+    import shell_gate  # noqa: PLC0415
+    return [f"{kind}\t{key}\t{value}" for path, text in sorted(shell_gate.run_blocks(git, files).items())
+            for kind, key, value in shell_gate.run_rows(path, text)]
+
+
+def monitor_lines(git: tool_git.Git, files: tool_files.Files) -> List[str]:
+    import ratchet_report_cli  # noqa: PLC0415
+    from ratchets import nosync_measure  # noqa: PLC0415
+    return [f"{kind}\t{key}\t{value}" for kind, key, value in nosync_measure.rows(ratchet_report_cli.sources(git, files, nosync_measure.holds))]
+
+
+def empty_files(named: Mapping[str, Sequence[str]]) -> List[str]:
+    """The files that measured no row at all: nothing to compare there (a measure that read the wrong tree)."""
+    return sorted(name for name, rows in named.items() if not rows)
+
+
+def measure_rows(directory: str, git: tool_git.Git, files: tool_files.Files) -> int:
+    """EVERY row each library measure reads off every tracked file, past a limit or not, into `directory` (the gates' own rows hold
+    only the ones past a limit, which is little to compare); run under a side's environment by `rows`."""
+    ratchets_path.enable()
+    named = {"shell-rows.tsv": shell_lines(git, files), "workflow-run-rows.tsv": run_lines(git, files),
+             "nosync-rows.tsv": monitor_lines(git, files)}
+    if empty_files(named):
+        raise CouldNotMeasure(f"{', '.join(empty_files(named))}: no row measured, nothing to compare")
+    files.make_directories(directory)
+    for name, rows in named.items():
+        files.write_text(os.path.join(directory, name), "\n".join(rows) + "\n")
+    return 0
+
+
+def run_call(call: Call, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
+    if call.verb == "verdict":
+        return verdict(call.side, call.argument, runner, env, files)
+    if call.verb == "update":
+        return update(call.side, runner, env, files)
+    argv = [sys.executable, "-B", os.path.abspath(__file__), "measure-rows", call.argument]
+    return runner.run(tool_process.Command(argv, environment(call.side, runner, env, files), cwd=ROOT))
+
+
+def contract(argv: Sequence[str], git: tool_git.Git, files: tool_files.Files) -> int:
+    """One contract call: `baselines`, the private `measure-rows DIR`, or `<verb> <side> [<argument>]`."""
+    if list(argv) == ["baselines"]:
+        print("\n".join(BASELINES))
+        return 0
+    if len(argv) == 2 and argv[0] == "measure-rows":
+        return measure_rows(argv[1], git, files)
+    call = parse(argv)
+    if call is None:
+        print(__doc__, file=sys.stderr)
+        return 2
+    return run_call(call, git.runner, git.env, files)
+
+
+def main(argv: Sequence[str]) -> int:
+    """The composition root: this checkout's git (its runner and environment) and files."""
+    try:
+        return contract(argv, tool_git.Git.here(ROOT), tool_files.Files(tool_files.LocalDisk(), ROOT))
+    except CouldNotMeasure as error:
+        print(f"library-parity: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

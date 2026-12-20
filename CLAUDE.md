@@ -246,12 +246,12 @@ every push; never edit a file there: fix it in the library, tag, sync). Vendored
 the pre-push hook, `agentctl land`, ~126 workflow checkouts (sparse ones too) and `git archive` readers would each need the submodule
 initialised. `ratchets.tsv` at the root is movies' registry: every path, table, trailer and setting the library's tools read
 (`vendor/ratchets/python/ratchets/config.py` documents each row). A script reaches the library with `import ratchets_path;
-ratchets_path.enable()` (scripts/lib). **Moved onto the library so far:** `nosync_measure`, `shell_measure`, `workflow_runs`; their
+ratchets_path.enable()` (scripts/ci). **Moved onto the library so far:** `nosync_measure`, `shell_measure`, `workflow_runs`; their
 copies are deleted and `ratchets_library.py`'s `MOVED` list refuses one coming back. **A bump is judged first:**
 `.github/workflows/library-parity.yml` (nightly, on dispatch) swaps the candidate tag in and runs the library's `bin/parity` through
 `scripts/library-parity` (rows, verdicts over the newest 200 ranges of main plus `parity/fixtures.tsv`, baselines `--update`); a
 difference the tag's `parity/expected-diff.movies.tsv` does not list fails it. A measure that moves onto the library joins
-`scripts/library_parity.py` in the same commit.
+`scripts/design-rules/library_parity.py` in the same commit.
 
 ## Design rules
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: The consumer contract of the shared ratchets library's parity harness: what movies hands vendor/ratchets/bin/parity to compare two releases of the library over movies' own tree (scripts/library_parity.py)
-# THE NAME ITS CALLERS RUN (.github/workflows/library-parity.yml): scripts/library_parity.py is the tool, its header says what it does.
+# Purpose: The consumer contract of the shared ratchets library's parity harness: what movies hands vendor/ratchets/bin/parity to compare two releases of the library over movies' own tree (scripts/design-rules/library_parity.py)
+# THE NAME ITS CALLERS RUN (.github/workflows/library-parity.yml): scripts/design-rules/library_parity.py is the tool, its header says what it does.
 cd "$(dirname "$0")/.." || exit 2
-exec python3 -B scripts/library_parity.py "$@"
+exec python3 -B scripts/design-rules/library_parity.py "$@"

@@ -10,11 +10,12 @@ import sys
 import tarfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
-from typing import List
+from typing import List, cast
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import library_parity  # noqa: E402
 import ratchets_path  # noqa: E402
+import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 from seams import tool_files  # noqa: E402
 
@@ -77,15 +78,21 @@ class LibraryParityTest(unittest.TestCase):
     def test_a_judge_that_holds_leaves_exit_zero(self) -> None:
         self.assertEqual(0, verdict("after", Judges(), tool_files.Files.in_memory("/work"))[0])
 
-    def test_a_call_off_the_contract_is_exit_two(self) -> None:
+    def test_a_call_off_the_contract_names_no_call(self) -> None:
         for argv in (["rows", "after"], ["verdict", "sideways", "A..B"], ["update", "before", "extra"], []):
-            with redirect_stderr(io.StringIO()):
-                self.assertEqual(2, library_parity.contract(argv, Judges(), {}, tool_files.Files.in_memory("/work")), argv)
+            self.assertIsNone(library_parity.parse(argv), argv)
+
+    def test_a_call_on_the_contract_names_its_verb_side_and_argument(self) -> None:
+        self.assertEqual(library_parity.Call("verdict", "before", "A..B"), library_parity.parse(["verdict", "before", "A..B"]))
+        self.assertEqual(library_parity.Call("update", "after", ""), library_parity.parse(["update", "after"]))
+
+    def test_a_measure_that_read_nothing_is_named_not_compared(self) -> None:
+        self.assertEqual(["b.tsv"], library_parity.empty_files({"a.tsv": ["x"], "b.tsv": []}))
 
     def test_baselines_are_named_one_a_line(self) -> None:
         out = io.StringIO()
         with redirect_stdout(out):
-            library_parity.contract(["baselines"], Judges(), {}, tool_files.Files.in_memory("/work"))
+            library_parity.contract(["baselines"], cast(tool_git.Git, None), tool_files.Files.in_memory("/work"))
         self.assertEqual(list(library_parity.BASELINES), out.getvalue().split())
 
 

@@ -6,7 +6,7 @@ import os
 import sys
 import unittest
 
-sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib")]
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
 import ratchets_path  # noqa: E402
 ratchets_path.enable()
 from ratchets import nosync_measure as measure  # noqa: E402

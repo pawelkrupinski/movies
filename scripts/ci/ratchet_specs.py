@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 import baseline_ratchet
-import ratchets_path
 import config_quality_ratchet
 import coupling_ratchet
 import estimate_lint
@@ -21,8 +20,7 @@ import nosync_report
 import py_quality_ratchet
 import quality_ratchet
 
-ratchets_path.enable()  # the shared library (vendor/ratchets)
-from ratchets import nosync_measure  # noqa: E402
+from ratchets import nosync_measure  # noqa: E402  (on the path since nosync_report imported ratchets_path)
 
 SHELL_BASELINE = "test/resources/shell-baseline.tsv"
 SHELL_KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")

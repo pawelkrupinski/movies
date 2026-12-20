@@ -25,9 +25,10 @@ import os
 import re
 import sys
 import tarfile
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 from seams import tool_files  # noqa: E402
 
@@ -63,21 +64,24 @@ def vendored_files(files: tool_files.Files) -> List[str]:
     return sorted(p for p in found if p != "VENDORED.tsv")
 
 
-def read_table(files: tool_files.Files) -> Tuple[Dict[str, str], Dict[str, str]]:
-    """({'tag': .., 'commit': ..}, {path: sha256}) of the recorded table."""
+def table_rows(files: tool_files.Files) -> List[List[str]]:
+    """The recorded table's rows as cells (comments and blank lines left out); Unreadable when it cannot be read or a row is off its shape."""
     try:
         text = files.read_text(TABLE)
     except OSError as error:
         raise Unreadable(f"{TABLE} cannot be read: {error}") from error
-    meta: Dict[str, str] = {}
-    digests: Dict[str, str] = {}
-    for line in text.splitlines():
-        if not line.strip() or line.startswith("#"):
-            continue
-        cells = line.split("\t")
+    rows = [line.split("\t") for line in text.splitlines() if line.strip() and not line.startswith("#")]
+    for cells in rows:
         if len(cells) != 2:
             raise Unreadable(f"{TABLE}: not `<key><TAB><value>`: {cells!r}")
-        (meta if cells[0] in ("tag", "commit") else digests)[cells[0]] = cells[1]
+    return rows
+
+
+def read_table(files: tool_files.Files) -> Tuple[Dict[str, str], Dict[str, str]]:
+    """({'tag': .., 'commit': ..}, {path: sha256}) of the recorded table."""
+    rows = table_rows(files)
+    meta = {key: value for key, value in rows if key in ("tag", "commit")}
+    digests = {key: value for key, value in rows if key not in ("tag", "commit")}
     if not TAG.match(meta.get("tag", "")) or not COMMIT.match(meta.get("commit", "")) or not digests:
         raise Unreadable(f"{TABLE}: needs a `tag vX.Y.Z` row, a `commit <40 hex>` row and the file digests")
     return meta, digests
@@ -121,20 +125,28 @@ class Library:
 
     def archive(self, tag: str) -> Dict[str, Tuple[bytes, int]]:
         """{path from the library's root: (bytes, permission bits)} of PATHS at `tag`."""
-        out: Dict[str, Tuple[bytes, int]] = {}
-        with tarfile.open(fileobj=io.BytesIO(self.git("archive", "--format=tar", tag, *PATHS).stdout_bytes)) as tar:
-            for member in tar.getmembers():
-                if member.isfile() and not any(part in IGNORED for part in member.name.split("/")):
-                    extracted = tar.extractfile(member)
-                    out[member.name] = (extracted.read() if extracted else b"", member.mode & 0o777)
-        return out
+        return members_of(self.git("archive", "--format=tar", tag, *PATHS).stdout_bytes)
 
-    def newer_tags(self, tag: str) -> List[str]:
-        """The library's `vX.Y.Z` tags after `tag`, by version."""
-        def version(name: str) -> Tuple[int, ...]:
-            return tuple(int(part) for part in name[1:].split("."))
-        names = [t for t in self.git("tag", "--list", "v*").stdout.split() if TAG.match(t)]
-        return sorted((t for t in names if version(t) > version(tag)), key=version)
+    def tags(self) -> List[str]:
+        return self.git("tag", "--list", "v*").stdout.split()
+
+
+def members_of(archive: bytes) -> Dict[str, Tuple[bytes, int]]:
+    """{path: (bytes, permission bits)} of every file of a tar archive, bytecode caches left out."""
+    out: Dict[str, Tuple[bytes, int]] = {}
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        for member in tar.getmembers():
+            extracted = tar.extractfile(member) if member.isfile() and not any(part in IGNORED for part in member.name.split("/")) else None
+            if extracted:
+                out[member.name] = (extracted.read(), member.mode & 0o777)
+    return out
+
+
+def newer_than(names: Sequence[str], tag: str) -> List[str]:
+    """The `vX.Y.Z` names after `tag`, by version."""
+    def version(name: str) -> Tuple[int, ...]:
+        return tuple(int(part) for part in name[1:].split("."))
+    return sorted((name for name in names if TAG.match(name) and version(name) > version(tag)), key=version)
 
 
 def sync(files: tool_files.Files, library: Library, tag: str) -> int:
@@ -159,7 +171,7 @@ def library_problems(files: tool_files.Files, library: Library) -> Tuple[List[st
     meta, _ = read_table(files)
     actual = library.commit_of(meta["tag"])
     bad = [] if actual == meta["commit"] else [f"{meta['tag']} names {actual[:8]} in {library.directory}, {TABLE} records {meta['commit'][:8]}"]
-    newer = library.newer_tags(meta["tag"])
+    newer = newer_than(library.tags(), meta["tag"])
     return bad, ([f"a newer release exists: {', '.join(newer)} (`sync`, then the library's bin/parity)"] if newer else [])
 
 
@@ -168,7 +180,7 @@ def option(argv: Sequence[str], name: str, default: str) -> str:
 
 
 def run(argv: Sequence[str], files: tool_files.Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
-    library = Library(runner, env, option(argv, "--library", env.get("RATCHETS_LIBRARY") or os.path.expanduser("~/projects/ratchets")))
+    library = Library(runner, env, option(argv, "--library", env.get("RATCHETS_LIBRARY") or env["HOME"] + "/projects/ratchets"))
     if argv[:1] == ["sync"] and len(argv) >= 2:
         print(f"ratchets-library: {sync(files, library, argv[1])} files vendored from {library.directory} at {argv[1]}")
         return 0
@@ -185,9 +197,10 @@ def run(argv: Sequence[str], files: tool_files.Files, runner: tool_process.Runne
 
 
 def main(argv: Sequence[str]) -> int:
-    """The composition root: this checkout's files, the real runner, this process's environment."""
+    """The composition root: this checkout's files and its git's runner and environment."""
+    git = tool_git.Git.here(".")
     try:
-        return run(argv, tool_files.Files.here(), tool_process.SubprocessRunner(), dict(os.environ))
+        return run(argv, tool_files.Files.here(), git.runner, git.env)
     except Unreadable as error:
         print(f"ratchets-library: {error}", file=sys.stderr)
         return 2
