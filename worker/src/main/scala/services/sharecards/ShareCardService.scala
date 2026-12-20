@@ -31,8 +31,7 @@ class ShareCardService(
   country:  Country,
   store:    ShareCardStore,
   drawing:  ShareCardDrawing,
-  queue:    TaskProducer,
-  rescrapes: ShareCardRescrapes,
+  outbox:   ShareCardService.Outbox,
   metrics:  ShareCardMetrics,
   clock:    Clock
 ) extends ShareCardLedger with Logging {
@@ -55,7 +54,7 @@ class ShareCardService(
 
   /** Queue a render that tries `next`'s posters again for a card drawn without one. */
   def retryPoster(next: ShareCardInputs): EnqueueResult =
-    queue.enqueue(TaskType.RenderShareCard, s"share-card-poster|${next.filmId}|${next.drawnHash}",
+    outbox.tasks.enqueue(TaskType.RenderShareCard, s"share-card-poster|${next.filmId}|${next.drawnHash}",
       next.toPayload ++ Map(ReasonsKey -> ShareCardReason.Poster) ++ RenderMode.PosterRetry.payload,
       submittedAt = clock.instant())
 
@@ -66,7 +65,7 @@ class ShareCardService(
   def requestFirstCard(movie: ResolvedMovie, until: Instant): Unit = {
     enqueueRender(inputs(movie), Seq(ShareCardReason.NewFilm), RenderMode.FirstCard)
     // One task per hold, keyed by its end, so a hold renewed after a restart gets its own.
-    queue.enqueue(TaskType.ReleaseShareCardHold, s"share-card-hold|${movie._id}|${until.toEpochMilli}",
+    outbox.tasks.enqueue(TaskType.ReleaseShareCardHold, s"share-card-hold|${movie._id}|${until.toEpochMilli}",
       Map("filmId" -> movie._id.value), submittedAt = clock.instant(), notBefore = Some(until))
     ()
   }
@@ -130,7 +129,7 @@ class ShareCardService(
    *  when the card the pages name is on `web_movies`. Into the fleet's queue, never onto the task
    *  queue: the requests are paced there ([[FacebookRescrapeDrain]]), off the render threads. */
   private def rescrape(filmId: CardId): Unit =
-    rescrapes.request(filmId, clock.instant().plusMillis(RescrapeDelay.toMillis))
+    outbox.rescrapes.request(filmId, clock.instant().plusMillis(RescrapeDelay.toMillis))
 
   /** True when the card `now` differs from the card `before` in more than its rating badges.
    *  Ratings alone never re-scrape: Facebook allows the app 45-105 re-scrapes before refusing it
@@ -179,7 +178,7 @@ class ShareCardService(
                     askedAt: Instant = clock.instant()): EnqueueResult = {
     val now = clock.instant()
     ask(next, askedAt)
-    queue.enqueue(TaskType.RenderShareCard, s"share-card|${next.filmId}|${renderKey(next)}",
+    outbox.tasks.enqueue(TaskType.RenderShareCard, s"share-card|${next.filmId}|${renderKey(next)}",
       next.toPayload ++ Map(ReasonsKey -> reasons.mkString(","), AskedAtKey -> askedAt.toEpochMilli.toString) ++ mode.payload,
       submittedAt = now, claimAhead = if (mode == RenderMode.FirstCard) FirstCardHeadStart else Duration.Zero)
   }
@@ -233,6 +232,10 @@ class ShareCardService(
 }
 
 object ShareCardService {
+  /** Where the service sends work: the `tasks` queue its renders and holds ride, and the fleet's `rescrapes` queue (paced
+   *  there, off the render threads), which tells Facebook a card changed. */
+  final case class Outbox(tasks: TaskProducer, rescrapes: ShareCardRescrapes)
+
   private final case class Ask(key: String, at: Instant)
 
   val ReasonsKey = "reasons"

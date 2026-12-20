@@ -84,7 +84,7 @@ object PosterColourSpaceSpec extends Matchers {
   def serviceRendering(store: ShareCardStore, shrinker: PosterShrinker, poster: () => Path): ShareCardService = {
     val posters = new ShareCardPosters(store, serving(poster), shrinker, ShareCardMetrics.noop, _root_.tools.SpecStopwatch.Frozen)
     new ShareCardService(models.Country.default, store, new ShareCardDrawing(store, posters, ShareCardMetrics.noop, clockAt(T0)),
-      new services.tasks.InMemoryTaskQueue, ShareCardRescrapes.disabled(ShareCardMetrics.noop), ShareCardMetrics.noop, clockAt(T0))
+      ShareCardService.Outbox(new services.tasks.InMemoryTaskQueue, ShareCardRescrapes.disabled(ShareCardMetrics.noop)), ShareCardMetrics.noop, clockAt(T0))
   }
 
   def rendersThrough(shrinker: PosterShrinker, poster: () => Path) = {

@@ -66,7 +66,7 @@ trait ShareCardWiring { self: WorkerWiring =>
     country, shareCardStore,
     new ShareCardDrawing(shareCardStore,
       new ShareCardPosters(shareCardStore, posterDownload, posterShrinker, shareCardMetrics, stopwatch), shareCardMetrics, clock),
-    taskQueue, shareCardRescrapes, shareCardMetrics, clock)
+    ShareCardService.Outbox(taskQueue, shareCardRescrapes), shareCardMetrics, clock)
 
   /** The fleet database — one for every country's worker, on the same cluster (and, in a
    *  multi-country process, the same client) as the country's own. Never refuses the boot: refused, it is the
