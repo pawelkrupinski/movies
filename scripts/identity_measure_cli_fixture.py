@@ -251,5 +251,7 @@ class MeasureCase(cli_harness.ToolCase):
 
     def raw_git(self, *args: str) -> bytes:
         """git's stdout as it is (cli_harness's `git` strips it), for what hashes it."""
-        return subprocess.run(["git", "-C", self.checkout, *args], env=cli_harness.isolated_env(machine.environment()),
-                              check=True, capture_output=True).stdout
+        status, out = machine.captured(["git", "-C", self.checkout, *args], env=cli_harness.isolated_env(machine.environment()))
+        if status != 0:
+            raise AssertionError(f"git {' '.join(args)} in {self.checkout} exited {status}")
+        return out.encode()
