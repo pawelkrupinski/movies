@@ -1,4 +1,4 @@
-"""WHAT THE FILE-LEVEL QUALITY REPORTS SHARE (scripts/ci/mobile_quality_report.py, scripts/ci/config_quality_report.py): the
+"""WHAT THE FILE-LEVEL QUALITY REPORTS SHARE (scripts/ci/nosync_report.py, scripts/design-rules/library_parity.py): the
 rows a baseline freezes, one language's verdict / update / markdown, the over-limit file `scripts/ratchet-diff --measure`
 reads, and the command line."""
 from __future__ import annotations

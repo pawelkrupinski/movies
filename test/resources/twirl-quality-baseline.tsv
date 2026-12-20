@@ -1,10 +1,8 @@
-# THE TWIRL QUALITY BASELINE (scripts/config-quality-report --update writes it; scripts/ci/config_quality_ratchet.py
-# holds every push touching Twirl markup files to it). Every Twirl markup file and clone set past a limit of
-# test/resources/design-rules.tsv, frozen:
+# THE TWIRL QUALITY BASELINE (python3 -m ratchets.file_quality update writes it; the gate holds every push touching
+# TWIRL files to it). Every held TWIRL file and clone set past a limit of the design rules, frozen:
 #   file-lines <file>                                                           Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
-# A row may only fall, and the push making a fall records it (--update, no trailer); a row added or raised, or a limit
-# raised, lands only in a commit carrying its kind's trailer (CLAUDE.md, "Design rules").
+# A row may only fall (update records it, no trailer); NO trailer adds or raises a row, nor a limit; a declarative file is never exempt.
 limit	file-lines	500
 limit	copies	0
 limit	clone-tokens	50

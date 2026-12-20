@@ -15,10 +15,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [os.path.join(ROOT, "scripts", name) for name in ("ratchets_lib", "lib", "ci", "py-quality")]
 import ratchets_path  # noqa: E402
 ratchets_path.enable()
-import mobile_quality_ratchet  # noqa: E402
 import design_rules  # noqa: E402
 from ratchets import config  # noqa: E402
 from ratchets import design_languages  # noqa: E402
+from ratchets import quality_languages  # noqa: E402
 from ratchets import tool_process  # noqa: E402
 from ratchets.seams.tool_files import Files  # noqa: E402
 
@@ -32,7 +32,7 @@ class RegistryTest(unittest.TestCase):
         for language, suffix in (("swift", ".swift"), ("kotlin", ".kt")):
             for path in ("ios/Kinowo/A", "ios/Tests/A", "ios/KinowoUITests/A", "android/app/src/main/j/A", "android/app/src/test/j/A",
                          "android/app/src/tuning/j/A", "android/app/src/noTuning/j/A", "android/app/src/androidTest/j/A"):
-                self.assertEqual(mobile_quality_ratchet.held(language, path + suffix),
+                self.assertEqual(quality_languages.enabled(REGISTRY)[language].holds(path + suffix),
                                  design_languages.source_held(REGISTRY, language, path + suffix), (language, path))
 
     def test_the_design_gate_holds_every_language_movies_measures(self) -> None:

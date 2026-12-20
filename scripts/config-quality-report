@@ -1,4 +1,4 @@
 #!/bin/sh
-# Purpose: The Nix, Terraform and Twirl-markup quality report and its ratchet (entry; the measure is scripts/ci/config_quality_report.py)
-# THE DECLARATIVE-CONFIG QUALITY REPORT's entry: scripts/ci/config_quality_report.py (its header says what it measures).
-exec python3 -B "$(cd "$(dirname "$0")" && pwd)/ci/config_quality_report.py" "$@"
+# Purpose: The Nix, Terraform and Twirl-markup quality report and its ratchet (entry; the gate is the shared library's ratchets.file_quality)
+# THE DECLARATIVE-CONFIG QUALITY REPORT's entry: scripts/ci/file_quality_report.py (its header says what it does).
+exec python3 -B "$(cd "$(dirname "$0")" && pwd)/ci/file_quality_report.py" --served nix,terraform,twirl "$@"

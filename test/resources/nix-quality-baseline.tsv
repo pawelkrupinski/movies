@@ -1,10 +1,8 @@
-# THE NIX QUALITY BASELINE (scripts/config-quality-report --update writes it; scripts/ci/config_quality_ratchet.py
-# holds every push touching Nix files to it). Every Nix file and clone set past a limit of
-# test/resources/design-rules.tsv, frozen:
+# THE NIX QUALITY BASELINE (python3 -m ratchets.file_quality update writes it; the gate holds every push touching
+# NIX files to it). Every held NIX file and clone set past a limit of the design rules, frozen:
 #   file-lines <file>                                                           Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
-# A row may only fall, and the push making a fall records it (--update, no trailer); a row added or raised, or a limit
-# raised, lands only in a commit carrying its kind's trailer (CLAUDE.md, "Design rules").
+# A row may only fall (update records it, no trailer); NO trailer adds or raises a row, nor a limit; a declarative file is never exempt.
 limit	file-lines	500
 limit	copies	0
 limit	clone-tokens	50

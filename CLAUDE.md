@@ -246,7 +246,7 @@ every push; never edit a file there: fix it in the library, tag, sync). Vendored
 the pre-push hook, `agentctl land`, ~126 workflow checkouts (sparse ones too) and `git archive` readers would each need the submodule
 initialised. `ratchets.tsv` at the root is movies' registry: every path, table, trailer and setting the library's tools read
 (`vendor/ratchets/python/ratchets/config.py` documents each row). A script reaches the library with `import ratchets_path;
-ratchets_path.enable()` (scripts/ratchets_lib). **Moved onto the library so far:** `nosync_measure`, `shell_measure`, `workflow_runs`, and the design gate (`scripts/design-rules/design_check.py`
+ratchets_path.enable()` (scripts/ratchets_lib). **Moved onto the library so far:** the Swift, Kotlin, Nix, Terraform and Twirl quality gate (`ratchets.file_quality`; `scripts/ci/file_quality_report.py` is the entry the report scripts share), `nosync_measure`, `shell_measure`, `workflow_runs`, and the design gate (`scripts/design-rules/design_check.py`
 and `naming_lint.py` are thin entries over `ratchets.design_check` / `ratchets.naming_lint`; its rules, extractors, naming, collaborators,
 packages, split credit and Swift/Kotlin readers are the library's, the held files and the JS extractor `scripts/design-rules/js_modules.py` are `ratchets.tsv` rows;
 `scripts/ci/trailers.py`, `scripts/design-rules/exemptions.py`, `table_cli.py` and `sleep_rule.py` are thin entries to `ratchets.trailers` / `exemptions` / `table_cli` / `sleep_rule` (they hand the library the one checkout of the run, `scripts/ratchets_lib/movies_checkout.py`); the engine (`ratchets.baseline_ratchet`, 2026-12-21: the movies shim is gone) is imported by each ratchet, which hands it `trailers.checkout()`; the design rules table is the library's `rules_table`, read through `scripts/ratchets_lib/design_rules.py`); their
@@ -609,7 +609,7 @@ reads code it did not (a new scope, a new language), today's findings there are 
 dated `scope <path prefix>` row (its limit the rows it freezes, `Design:`) to `test/resources/design-introductions.tsv`, and in
 that push alone the design baseline takes up to that many new rows under it (`design_check.py`'s `fresh_under`); the row stays,
 so no later push re-freezes the scope. A wholly new measure freezes into its own new baseline file. Swift (`ios/Kinowo/`) and Kotlin (an `android/`
-module's `src/main|tuning|noTuning`) are held on the one limits table by `scripts/mobile-quality-report` (pinned lizard;
+module's `src/main|tuning|noTuning`) are held on the one limits table by `scripts/mobile-quality-report` (the library's `ratchets.file_quality` under the pinned lizard, configured by `ratchets.tsv`'s `quality-language` rows;
 `test/resources/{swift,kotlin}-quality-baseline.tsv`, kept keys in `quality-exceptions.tsv`), and the DESIGN rules hold
 them too (2026-12-16; `vendor/ratchets/python/ratchets/mobile_facts.py`, read from the text: naming, effects outside an `adapter` row --
 the platform seams' rows: the disk caches, preferences and cookie stores --, state, import-time IO, `mixed` with `switch` /
@@ -640,7 +640,7 @@ in `design-baseline.tsv` by THE INTRODUCTION below, only falling).
 (3) **Gradle `.kts`** is held in the Kotlin ratchet (`mobilequality`; `android/**/*.kts` rows in `kotlin-quality-baseline.tsv`).
 (4) **Nix, Terraform and the Twirl templates' markup are declarative** -- no function to be complex, so they are held to what a
 declarative file can grow past, a file of at most 500 lines and no clone group of 50+ tokens, never exempt:
-`scripts/config-quality-report` (pure python3, pre-push `configquality`; no trailer or exception row admits a rise;
+`scripts/config-quality-report` (the library's `ratchets.file_quality`, pure python3, pre-push `configquality`; no trailer or exception row admits a rise;
 `test/resources/{nix,terraform,twirl}-quality-baseline.tsv`: frozen 2026-11-28: Nix 8 files and 2 clone sets, Terraform none, Twirl 5 files and 14 clone sets; the baselines now hold Nix none (6c338ece74), Terraform none, Twirl 1 file and 11 clone sets -- read the files, not this figure). `scripts/ratchet-diff` (through the ratchet registry, `scripts/ci/ratchet_specs.py`: a ratchet is registered there once) and the Grafana code-quality series read all of them.
 the Twirl templates' markup and inline `<script>`, the Gradle `.kts` (measured, not held), workflow `run:` blocks.
 **The naming lint** (`scripts/design-rules/naming_lint.py`, the same step and `pyquality` / `jsquality` for their languages; the owner's "names must match behaviour", 2026-11-19):

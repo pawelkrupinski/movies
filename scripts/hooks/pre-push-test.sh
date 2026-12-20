@@ -101,14 +101,14 @@ check "an Android-only change runs only the Kotlin ratchet" "mobilequality nosyn
 check "a mobile or fleet script runs the shell gate and the self-tests" "shellgate catalogue scripttests shellcheck|shellgate catalogue scripttests shellcheck ios|shellgate scripttests" \
   "$(plan android/scripts/store-graphics.sh)|$(plan ios/scripts/x.sh)|$(plan infra/bin/x)"
 check "the Swift and Kotlin ratchets' baselines and measure run them" "mobilequality|mobilequality|mobilequality" \
-  "$(plan test/resources/swift-quality-baseline.tsv)|$(plan test/resources/kotlin-quality-baseline.tsv)|$(plan scripts/ci/mobile_quality_measure.py | tr ' ' '\n' | grep -x mobilequality)"
+  "$(plan test/resources/swift-quality-baseline.tsv)|$(plan test/resources/kotlin-quality-baseline.tsv)|$(plan scripts/ci/file_quality_report.py | tr ' ' '\n' | grep -x mobilequality)"
 check "the shell gate's baseline and keeps run it" "shellgate|shellgate" \
   "$(plan test/resources/shell-baseline.tsv)|$(plan test/resources/shell-keeps.tsv)"
 check "a roster generator runs the drift check and its self-tests" "drift catalogue scripttests" "$(plan data/uk/scripts/build_pages.py)"
 check "a Nix file and a Terraform file run the declarative-config ratchet" "configquality|configquality" \
   "$(plan infra/nix/modules/fleet/default.nix)|$(plan infra/terraform/outputs.tf)"
 check "the config ratchet's baselines and measure run it" "configquality|configquality" \
-  "$(plan test/resources/nix-quality-baseline.tsv)|$(plan scripts/ci/config_quality_measure.py | tr ' ' '\n' | grep -x configquality)"
+  "$(plan test/resources/nix-quality-baseline.tsv)|$(plan scripts/ci/file_quality_report.py | tr ' ' '\n' | grep -x configquality)"
 check "a design doc runs the checkable-estimates ratchet and the doc-refs guard" "estimates docrefs" "$(plan_all docs/design/x.md)"
 check "CLAUDE.md, a skill and a deleted tool run the doc-refs guard" "docrefs|docrefs|docrefs" "$(plan_all CLAUDE.md | tr ' ' '\n' | grep -x docrefs)|$(plan_all .claude/skills/a/SKILL.md | tr ' ' '\n' | grep -x docrefs)|$(plan_all test/resources/doc-refs-allow.tsv)"
 check "a top-level README runs nothing" "" "$(plan README.md)"

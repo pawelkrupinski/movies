@@ -1,11 +1,8 @@
-# THE SWIFT QUALITY BASELINE (scripts/mobile-quality-report --update writes it; scripts/ci/mobile_quality_ratchet.py
-# holds every push touching the Swift code to it). Every production Swift function, file and clone set past a limit
-# of test/resources/design-rules.tsv, frozen:
-#   cognitive / cyclomatic <file>:<function>[#n]                                Complexity:
-#   method-lines <file>:<function>[#n], file-lines <file>                       Length:
+# THE SWIFT QUALITY BASELINE (python3 -m ratchets.file_quality update writes it; the gate holds every push touching
+# SWIFT files to it). Every held SWIFT function, file and clone set past a limit of the design rules, frozen:
+#   cognitive / cyclomatic <file>:<function>[#n]  Complexity:; method-lines <file>:<function>[#n], file-lines <file>  Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
-# A row may only fall, and the push making a fall records it (--update, no trailer); NO trailer adds or raises one, nor a
-# limit (2026-12-16): a key kept on purpose is a dated row of test/resources/quality-exceptions.tsv.
+# A row may only fall (update records it, no trailer); NO trailer adds or raises a row, nor a limit: a key kept on purpose is a dated row of the quality exceptions table.
 limit	cognitive	10
 limit	cyclomatic	10
 limit	method-lines	50

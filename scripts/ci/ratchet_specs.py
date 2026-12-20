@@ -10,13 +10,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
-import config_quality_ratchet
 import coupling_ratchet
 import estimate_lint
 import js_quality_ratchet
-import mobile_quality_ratchet
 import nosync_report
 import py_quality_ratchet
+import quality_gates
 import quality_ratchet
 
 from ratchets import baseline_ratchet, nosync_measure  # noqa: E402  (on the path since nosync_report imported trailers)
@@ -30,6 +29,7 @@ DESIGN_KINDS = ("suffix", "abbreviation", "optional-boolean", "thread-local", "e
                 "unplaced", "dircycle", "layer", "fanout", "databag", "datafanout", "distance")
 # the kinds the design baseline shares with the coupling one are limited by the design baseline's own `limit` rows, not 0
 DESIGN_LIMITED = ("fanout", "databag", "datafanout", "distance")
+FILE_ORDER = ("swift", "kotlin", "nix", "terraform", "twirl")  # the order the diff prints them in
 CLONE = "clone-tokens"  # a limit row, not a frozen row: never a metric of the diff
 
 
@@ -66,10 +66,8 @@ def build() -> List[Family]:
                zero_limit=("cycle-edge",)),
         Family("js", js_quality_ratchet.BASELINE, _frozen(js_quality_ratchet.KINDS), path_keyed=False,
                zero_limit=js_quality_ratchet.FAMILY_KINDS[1:]),  # a family's smell components: every row is past 0
-        *[Family(language, mobile_quality_ratchet.BASELINES[language], _frozen(mobile_quality_ratchet.KINDS),
-                 mobile_quality_ratchet.SPECS[language]) for language in sorted(mobile_quality_ratchet.BASELINES)],
-        *[Family(language, config_quality_ratchet.BASELINES[language], _frozen(config_quality_ratchet.KINDS),
-                 config_quality_ratchet.SPECS[language]) for language in sorted(config_quality_ratchet.BASELINES)],
+        *[Family(language, spec.baseline, _frozen(quality_gates.file_kinds(language)), spec)  # the library's file-level gates, by the registry's rows
+          for language, spec in sorted(quality_gates.file_specs().items(), key=lambda item: FILE_ORDER.index(item[0]))],
         Family("py", py_quality_ratchet.BASELINE, _frozen(py_quality_ratchet.SPEC.kinds), py_quality_ratchet.SPEC,
                zero_limit=(py_quality_ratchet.DEBT, py_quality_ratchet.OTHER, "copies", "cycle") + py_quality_ratchet.FAMILY_KINDS[1:],
                measured=False),

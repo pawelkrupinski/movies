@@ -16,8 +16,8 @@
 # and follow a move): a ratchet registered there shows here without a line of this file changing. Today: cognitive, cyclomatic, inner-defs (complexity-baseline.tsv); method-lines, file-lines (length-baseline.tsv);
 # copies (duplication-baseline.tsv); mixed (scala-mixed-baseline.tsv); fanout, distance, cycle-edge (coupling-baseline.tsv); the JS/TS ratchet's, each
 # printed `js <kind>` (js-quality-baseline.tsv, scripts/ci/js_quality_ratchet.py: no move credit); the Swift and Kotlin
-# ratchets', `swift <kind>` / `kotlin <kind>` ({swift,kotlin}-quality-baseline.tsv, scripts/ci/mobile_quality_ratchet.py);
-# the Nix, Terraform and Twirl-markup ratchets', `nix <kind>` ... ({nix,terraform,twirl}-quality-baseline.tsv, config_quality_ratchet.py);
+# ratchets', `swift <kind>` / `kotlin <kind>` ({swift,kotlin}-quality-baseline.tsv, the library's ratchets.file_quality);
+# the Nix, Terraform and Twirl-markup ratchets', `nix <kind>` ... ({nix,terraform,twirl}-quality-baseline.tsv, the library's ratchets.file_quality);
 # the Python ratchet's `py <kind>` (py-quality-baseline.tsv, scripts/ci/py_quality_ratchet.py: `py pyright` the annotation debt, `py pyright-other` limit 0 and
 # no row, no trailer admits one; read from the committed baselines only);
 # the no-synchronized ratchet's `sync sync-use` / `sync lock-use` (synchronized-baseline.tsv, scripts/ci/nosync_report.py: limit 0; no trailer for the first, `Design:` for the second);
