@@ -12,7 +12,7 @@ name: Library parity
 # Nothing here can reach production: it reads this repository and the library, and writes nothing back.
 on:
     schedule:
-        - cron: '17 5 * * *'
+        - cron: '17 18 * * *'
     repository_dispatch:
         types: [scheduled-library-parity]
     workflow_dispatch:
@@ -82,7 +82,7 @@ jobs:
     report:
         name: report (scheduled run)
         needs: [parity]
-        if: always() && !cancelled() && github.event_name == 'schedule'
+        if: always() && !cancelled() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch')
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
         timeout-minutes: 5
         permissions:

@@ -628,7 +628,7 @@ takes a reason in the lane's report. A new row is never the shortcut when the fi
 exception. The pre-push `frozenrows` check WARNS (never refuses; `scripts/ci/frozen_rows_warn.py`) with the frozen rows, per
 ratchet, of the files the push touches that did not fall.
 **The last gaps, closed** (the owner, 2026-11-28; every one decided, none left unratcheted): (1) **a workflow's or composite
-action's `run:` block is shell** -- `scripts/design-rules/workflow_runs.py` reads each step's `run:` (keyed
+action's `run:` block is shell** -- `ratchets.workflow_runs` (the vendored shared library) reads each step's `run:` (keyed
 `<file>#<job>/<step>`) into the shell gate, held to the shell limits and to `run-lines` 15 (design-rules.tsv); a block past
 one moves to a script (Python), 16 were frozen 2026-11-28 and `shell-baseline.tsv` holds none since 2026-12-10 (35d3d3095d), a row only falling. (2) **A Twirl template's
 inline `<script>` is production JS** -- `scripts/lib/web_templates/twirl_scripts.py` extracts each as a virtual
