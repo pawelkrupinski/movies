@@ -1,6 +1,7 @@
 package ratchets.bytecode
 
 import java.nio.file.{Files, Path, Paths}
+import ratchets.config.MeasureRules
 
 /** The production class graph (`Coupling.Graph`) read from the modules' Compile analyses -- Zinc's
   * own record, as the build's `ratchetsExport` writes it ([[ExportedModule]]): each module's classes of the sources under its `<module>/src/main/` (generated sources are left out),
@@ -35,7 +36,11 @@ object CouplingAnalysis {
     * files: each source's written code is read beside them and let go with it, so the heap never holds both for the
     * whole tree.
     */
-  def graph(repo: Path, all: Seq[ExportedModule], rootPackage: String): (Coupling.Graph, DataCoupling.Measured) = {
+  def graph(
+      repo: Path,
+      all: Seq[ExportedModule],
+      rules: MeasureRules,
+      infrastructure: Set[String] = Set.empty): (Coupling.Graph, DataCoupling.Measured) = {
     // class -> its top-level class, and top-level class -> (module, abstract), for production sources only
     val topOf = scala.collection.mutable.Map.empty[String, String]
     val types = Seq.newBuilder[Coupling.Type]
@@ -97,7 +102,7 @@ object CouplingAnalysis {
       case (binary, name) if topOf.contains(name) => Coupling.Collaborators.unitOf(binary, name) -> topOf(name)
     }
     val unitOf: String => Option[String] = Coupling.foldBinary(_, unitOfBinary)
-    val reasons = Coupling.Collaborators.classify(compiled, unitOf)
+    val reasons = Coupling.Collaborators.classify(compiled, unitOf, rules.knowledge, infrastructure)
     val classFileUses: Map[String, Set[String]] = compiled
       .flatMap(c => Coupling.foldBinary(c.name, topOfBinary).map(_ -> c.uses.flatMap(u => unitOf(u).toSeq)))
       .groupBy(_._1)
@@ -129,9 +134,10 @@ object CouplingAnalysis {
       reasons,
       Some(coupledBy(reasons.contains)),
       Coupling.supertypeClosure(parents),
-      rootPackage = rootPackage
+      rootPackage = rules.root,
+      abstractness = rules.abstractness
     )
-    (graph, DataCoupling.measure(graph, shapes.result(), coupledBy, topOfNamed))
+    (graph, DataCoupling.measure(graph, shapes.result(), coupledBy, topOfNamed, infrastructure))
   }
 
   /** What the data rules read of one source: `classes`, its class files with their branches, folded into named types.

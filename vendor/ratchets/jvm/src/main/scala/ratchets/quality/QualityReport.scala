@@ -9,7 +9,7 @@ import java.util.concurrent.Executors
 import scala.jdk.CollectionConverters.*
 
 /** The code-quality measures (bin/quality-report; ci.yml's unit row as `sbt qualityRows`): every production source
-  * (every `.scala` under `<module>/src/main/scala` of a top-level module, but the ones in `ExcludedModules`) read as
+  * (every `.scala` under `<module>/src/main/scala` of a top-level module, but the `excluded-module` rows') read as
   * text, and the rows bin/quality_ratchet.py holds to quality/baselines/ written out, `kind<TAB>key<TAB>value`. A
   * method's key is `<path>:<Owner.method>` (a second method of one name in one owner `#2`, and so on, in source order),
   * never a line number, so an edit elsewhere in the file leaves the key alone:
@@ -43,8 +43,16 @@ import scala.jdk.CollectionConverters.*
   * twice (MixedMethods, over `--effects`, `sbt effectSites`' sites; limits 0, 1, 1); effect a source touching the
   * clock, a process or the environment outside an adapter (EffectTouches, over `--touches`; limit 0)
   *
+  * OPT-IN (off unless the consumer asks; with none, the rows above alone): data-table / not-data-table a declared
+  * data table (DataTables, quality/baselines/quality-data-tables.tsv) read as data, its lines, left out of method-lines
+  * and of its source's file-lines; one that is no data, the line where it stops being data (0: not found); hand-json a
+  * source's JSON read by hand (HandJson, when a profile names `json-lookup` rows: `play-json`; limit 0);
+  * port-bare-impl / private-transport / port-subclass-client a port's chain broken (PortDecorators, the `port` rows of
+  * quality/baselines/port-rules.tsv; limit 0); construction-io a type reaching IO while
+  * it is built (ConstructionIo, over `--construction`, `EffectSites`' third output; limit 0)
+  *
   * ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches
-  * <in> [--report <markdown out>] [--files <out>] [--explain <out>]
+  * <in> [--construction <in>] [--report <markdown out>] [--files <out>] [--explain <out>]
   *
   * `--explain` writes one line for each safety finding, test clone copy, string id, empty List, List append and json
   * cursor walk (SafetyRows, TestClones, TypedIds, ListEmpties, ListAppends and JsonCursors `explained`), what
@@ -55,21 +63,13 @@ import scala.jdk.CollectionConverters.*
   */
 object QualityReport {
 
-  /** Top-level modules with a `src/main/scala` that are not production code, each with why. Every other module's
-    * `src/main/scala` is measured, so a new module is covered without editing anything here.
-    */
-  val ExcludedModules: Map[String, String] = Map(
-    "common_test" -> "test support compiled as main code so other modules' tests can depend on it",
-    "quality" -> "this measuring tool; it ships nowhere"
-  )
-
   /** Each measured kind of a method, and its limit (the playbook's first limits, 2026-11-20; cognitive lowered 15 -> 10
-    * on 2026-12-10, to movies').
+    * on 2026-12-10, to the earlier tool's).
     */
   val MethodLimits: Seq[(String, Int)] =
     Seq("cognitive" -> 10, "cyclomatic" -> 10, "inner-defs" -> 2, "method-lines" -> 50)
 
-  /** Each measured kind of a source, and its limit (lowered 800 -> 500 on 2026-12-10, to movies'). */
+  /** Each measured kind of a source, and its limit (lowered 800 -> 500 on 2026-12-10, to the earlier tool's). */
   val FileLimits: Seq[(String, Int)] = Seq("file-lines" -> 500)
 
   /** A production source: its path from the repository root, and its text. */
@@ -87,7 +87,7 @@ object QualityReport {
   }
 
   private val Usage =
-    "ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches <in> [--report <markdown out>] [--files <out>] [--explain <out>]"
+    "ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches <in> [--construction <in>] [--report <markdown out>] [--files <out>] [--explain <out>]"
 
   def main(args: Array[String]): Unit = {
     val options = args.grouped(2).collect { case Array(key, value) => key -> value }.toMap
@@ -99,8 +99,8 @@ object QualityReport {
     val started = System.nanoTime
     val root = Paths.get(options("--root"))
     val rules = measureRules(root)
-    val sources = productionSources(root)
-    val testSources = TestClones.testSources(root)
+    val sources = productionSources(root, rules)
+    val testSources = TestClones.testSources(root, rules)
     // CPD is one thread a run and the measure's longest part: the production and the test runs go beside the (parallel) parse
     val cpd = Executors.newFixedThreadPool(3)
     val (measurement, groups, (testGroups, testCloneMillis), (families, familiesUnread)) =
@@ -111,13 +111,13 @@ object QualityReport {
           (TestClones.groups(testSources.map(s => s.path -> s.text)), (System.nanoTime - testStarted) / 1000000)
         }
         // the families' test sources are read beside the production parse, whose trees they then reuse
-        val familyTests = cpd.submit(() => Families.testRead(testSources))
-        val all = measureAll(sources, rules.root)
+        val familyTests = cpd.submit(() => Families.testRead(testSources, rules.knowledge.sql))
+        val all = measureAll(sources, rules)
         (
           all,
           clones.get,
           testClones.get,
-          Families.measureWith(Families.productionRead(sources, all.trees) ++ familyTests.get))
+          Families.measureWith(Families.productionRead(sources, all.trees, rules.knowledge.sql) ++ familyTests.get))
       } finally cpd.shutdown()
     if (familiesUnread.nonEmpty)
       throw new IllegalStateException(
@@ -136,18 +136,27 @@ object QualityReport {
     val valueClassLambdas = ValueClassLambdas.of(everySource.map(s => s.path -> s.text))
     val listEmpties = ListEmpties.of(everySource.map(s => s.path -> s.text))
     val optionalBooleans = OptionalBooleans.of(everySource.map(s => s.path -> s.text))
+    val ports = PortDecorators.declared(root)
+    val portLinks =
+      if (ports.isEmpty) Map.empty[String, Map[String, Seq[Safety.Finding]]]
+      else PortDecorators.measure(PortDecorators.sources(root, rules), ports)
+    val construction =
+      options.get("--construction").map(sites => ConstructionIo.sites(Files.readAllLines(Paths.get(sites)).asScala.toSeq))
     val listAppends = ListAppends.of(
       root,
       ListAppends.parseModules(Files.readAllLines(Paths.get(options("--tasty-inputs"))).asScala.toSeq),
       Set.empty)
     write(
       options("--rows"),
-      rows(sources, measured) ++ cloneRows(groups) ++ valueClassRows(valueClassLambdas) ++ SafetyRows.rows(
+      rows(sources, measured, dataTables(sources, DataTables.declared(root))) ++ cloneRows(groups) ++ valueClassRows(valueClassLambdas) ++ SafetyRows.rows(
         measurement) ++
         TestClones.rows(testSources.size, testGroups) ++ TypedIds.rows(measurement.stringIds) ++
         ListEmpties.rows(everySource.size, listEmpties) ++ ListAppends.rows(listAppends) ++
         JsonCursors.rows(measurement.jsonCursors) ++ Families.rows(families, familyLimits) ++
-        PointMarkers.rows(pointMarkers) ++ OptionalBooleans.rows(optionalBooleans) ++ effects.rows
+        PointMarkers.rows(pointMarkers) ++ OptionalBooleans.rows(optionalBooleans) ++ effects.rows ++
+        HandJson.rows(measurement.handJson, rules.knowledge.json) ++
+        (if (ports.isEmpty) Nil else PortDecorators.rows(portLinks)) ++
+        construction.toSeq.flatMap(ConstructionIo.rows)
     )
     options
       .get("--explain")
@@ -157,7 +166,9 @@ object QualityReport {
           SafetyRows.explained(measurement) ++ TestClones.explained(testGroups) ++ TypedIds.explained(
             measurement.stringIds) ++ ListEmpties.explained(listEmpties) ++ ListAppends.explained(listAppends) ++
             JsonCursors.explained(measurement.jsonCursors) ++ FamilyReport.explained(families, familyLimits) ++
-            PointMarkers.explained(pointMarkers) ++ OptionalBooleans.explained(optionalBooleans) ++ effects.explained
+            PointMarkers.explained(pointMarkers) ++ OptionalBooleans.explained(optionalBooleans) ++ effects.explained ++
+            HandJson.explained(measurement.handJson) ++ PortDecorators.explained(portLinks) ++
+            construction.toSeq.flatMap(ConstructionIo.explained)
         ))
     options
       .get("--report")
@@ -165,7 +176,8 @@ object QualityReport {
         write(
           _,
           report(sources, measured) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
-            FamilyReport.report(families, familyLimits, FamilyReport.Shown) ++ effects.report
+            FamilyReport.report(families, familyLimits, FamilyReport.Shown) ++ effects.report ++
+            construction.toSeq.flatMap(ConstructionIo.report)
         ))
     options.get("--files").foreach(write(_, files(sources, measured)))
     val methodCount = measured.values.map(_.size).sum
@@ -181,7 +193,7 @@ object QualityReport {
   }
 
   /** Every production Scala source under `root`, sorted by path. */
-  def productionSources(root: Path): Seq[SourceFile] = {
+  def productionSources(root: Path, rules: MeasureRules): Seq[SourceFile] = {
     val modules = Files.list(root)
     val mains =
       try
@@ -190,7 +202,7 @@ object QualityReport {
           .filter(Files.isDirectory(_))
       finally modules.close()
     mains
-      .filterNot(main => ExcludedModules.contains(root.relativize(main).getName(0).toString))
+      .filterNot(main => rules.excludedModules.contains(root.relativize(main).getName(0).toString))
       .flatMap(scalaFiles)
       .map(read(root, _))
       .sortBy(_.path)
@@ -239,16 +251,18 @@ object QualityReport {
       partialCalls: Map[String, Seq[Safety.Finding]],
       stringIds: Map[String, Seq[Safety.Finding]],
       jsonCursors: Map[String, Seq[Safety.Finding]],
-      trees: Map[String, scala.meta.Source]
+      trees: Map[String, scala.meta.Source],
+      handJson: Map[String, Seq[Safety.Finding]] = Map.empty
   )
 
   /** Each source's methods, keyed; a source scalameta cannot parse fails the measure, naming it (a source left out
     * would be a hole in the ratchet).
     */
-  def measure(sources: Seq[SourceFile]): Map[String, Seq[Measured]] = measureAll(sources).methods
+  def measure(sources: Seq[SourceFile], rules: MeasureRules = MeasureRules.Empty): Map[String, Seq[Measured]] =
+    measureAll(sources, rules).methods
 
   /** Every source parsed once, and measured; the partial calls read against the names all of the sources declare. */
-  def measureAll(sources: Seq[SourceFile], rootPackage: String = ""): Measurement = {
+  def measureAll(sources: Seq[SourceFile], rules: MeasureRules = MeasureRules.Empty): Measurement = {
     val parsed = inParallel(sources)(s => s.path -> MethodMeasures.parse(s.path, s.text))
     val errors = parsed.collect { case (_, Left(error)) => error }
     if (errors.nonEmpty)
@@ -257,11 +271,12 @@ object QualityReport {
     val declared = PartialCalls.declaredNames(trees.map(_._2))
     val measured = inParallel(trees) { (path, tree) =>
       path -> (
-        keyed(path, MethodMeasures.methods(tree)),
+        keyed(path, MethodMeasures.methods(tree, rules.knowledge.sql)),
         keyedConstructors(path, Safety.constructors(tree)),
-        PartialCalls.of(tree, declared, rootPackage),
-        TypedIds.of(path, tree),
-        JsonCursors.of(tree)
+        PartialCalls.of(tree, declared, rules),
+        TypedIds.of(path, tree, rules),
+        JsonCursors.of(tree),
+        HandJson.of(tree, rules.knowledge.json)
       )
     }
     Measurement(
@@ -270,7 +285,8 @@ object QualityReport {
       measured.map((path, each) => path -> each._3).toMap,
       measured.map((path, each) => path -> each._4).toMap,
       measured.map((path, each) => path -> each._5).toMap,
-      trees.toMap
+      trees.toMap,
+      measured.map((path, each) => path -> each._6).toMap
     )
   }
 
@@ -302,12 +318,31 @@ object QualityReport {
   }
 
   /** The scanned counts and the limit rows, then every method past a limit, then every source past one. */
-  def rows(sources: Seq[SourceFile], measured: Map[String, Seq[Measured]]): Seq[String] = {
+  def rows(
+      sources: Seq[SourceFile],
+      measured: Map[String, Seq[Measured]],
+      tables: Seq[DataTables.Verdict] = Nil): Seq[String] = {
     val all = measured.values.flatten.toSeq
+    val data = tables.filter(_.isData).map(_.key).toSet
+    val limited = all.filterNot(m => data(m.key))
     Seq(s"scanned\tsources\t${sources.size}", s"scanned\tmethods\t${all.size}") ++
       (MethodLimits ++ FileLimits).map((kind, limit) => s"limit\t$kind\t$limit") ++
-      MethodLimits.flatMap((kind, limit) => past(kind, limit, all.map(m => m.key -> valueOf(kind, m.method)))) ++
-      FileLimits.flatMap((kind, limit) => past(kind, limit, sources.map(s => s.path -> s.lineCount)))
+      MethodLimits.flatMap((kind, limit) => past(kind, limit, limited.map(m => m.key -> valueOf(kind, m.method)))) ++
+      FileLimits.flatMap((kind, limit) => past(kind, limit, sources.map(s => s.path -> countedLines(s, tables)))) ++
+      tables
+        .sortBy(_.key)
+        .map(t =>
+          if (t.isData) s"data-table\t${t.key}\t${t.lines}" else s"not-data-table\t${t.key}\t${t.offence.getOrElse(0)}")
+  }
+
+  /** A source's lines, less the lines of its declared data tables read as data ([[DataTables]]). */
+  private def countedLines(source: SourceFile, tables: Seq[DataTables.Verdict]): Int =
+    source.lineCount - tables.filter(t => t.isData && t.key.startsWith(s"${source.path}:")).map(_.lines).sum
+
+  /** Each declared data table's verdict, read from its source; a key naming no production source is not found. */
+  def dataTables(sources: Seq[SourceFile], declared: Set[String]): Seq[DataTables.Verdict] = {
+    val read = sources.flatMap(s => DataTables.of(s.path, s.text, declared))
+    read ++ (declared -- read.map(_.key)).toSeq.sorted.map(DataTables.Verdict(_, 0, 0, None, found = false))
   }
 
   /** Every source, `path<TAB>lines<TAB>cognitive`: its lines and its methods' summed cognitive complexity

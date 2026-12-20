@@ -1,0 +1,8 @@
+# profile auth0: the Auth0 management and JWK clients
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+stateful	com.auth0.client.
+stateful	com.auth0.jwk.
+client-call	com.auth0.client.
+client-call	com.auth0.net.Request#execute
+client-call	com.auth0.jwk.JwkProvider#get

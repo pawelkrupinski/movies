@@ -1,0 +1,6 @@
+# profile play-ws: the Play WS client: a client is a door to the network, a request's verb sends it
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+stateful	play.api.libs.ws.
+effect-call	play.api.libs.ws.
+driver-run	play.api.libs.ws.*WSRequest*	get,post,put,patch,delete,head,options,execute,stream

@@ -2,7 +2,7 @@ package ratchets.quality
 
 import ratchets.quality.Families.{Family, Health, Limits, TypeDef}
 
-/** The words behind a family's score ([[Families]]; ported from movies' `quality.FamilyReport`, 2026-12-15): the ranked
+/** The words behind a family's score ([[Families]]; ported from the earlier tool's `quality.FamilyReport`, 2026-12-15): the ranked
   * table the report prints and the lines `bin/ratchet-explain family <root>` will read. Every family names its DOMINANT
   * component -- the one giving the most smell points --, why (the shapes behind it) and its top contributing members,
   * so a reader sees at once whether a high score is a real smell or a measure's artefact.

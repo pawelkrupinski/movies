@@ -1,7 +1,7 @@
 package ratchets.quality
 
-/** THE SCALA `mixed`, `clock-reads` AND `repeat-reads` MEASURES (core CLAUDE.md, "Code quality ratchets"; ported from
-  * the movies repository's quality.MixedMethods, 2026-12-17, lane a1). Their effects are the build's EFFECT SITES (`sbt
+/** THE SCALA `mixed`, `clock-reads` AND `repeat-reads` MEASURES (ported from
+  * the earlier standalone tool's MixedMethods, 2026-12-17). Their effects are the build's EFFECT SITES (`sbt
   * effectSites`, project/MixedEffects.scala), read from the class files: each call that performs IO -- directly, or
   * through a production method that reaches it (a repository, a client, the injected clock) -- placed on its source
   * line, the adapters' and composition roots' (quality/baselines/effect-rules.tsv) left out.
@@ -18,7 +18,7 @@ package ratchets.quality
   * row at the chain's root, `clock-reads<TAB><path>:<Owner.method><TAB><reads>`, limit 1. The unit is the CALL CHAIN:
   * the reads a method makes itself and through every method it calls (virtual dispatch, by-name bodies), a read reached
   * twice counted once. A monotonic `nanoTime` is no such read. A TASK handed to a scheduler or executor (a `Runnable`
-  * or `Callable` lambda, a by-name body handed to `common.logging.ScheduledTasks`) is a unit of its own, keyed
+  * or `Callable` lambda, a by-name body handed to a `task-armer` helper) is a unit of its own, keyed
   * `<method>#task`.
   *
   * REPEAT-READS: the same chain rule over the sites that READ a source (the entry's name is a find, get, read, load,
@@ -29,15 +29,14 @@ package ratchets.quality
   * differ.
   *
   * A REQUEST HANDLER (a lambda handed to an endpoint interpreter's `toRoute*` or Tapir's `serverLogic*`; the site's
-  * `task` is `request:<handler>`) is a unit of work of its own in both chain measures, as a Play action is one method
-  * in movies: a controller's `routes` value builds every endpoint's handler, and two endpoints each reading a client
+  * `task` is `request:<handler>`) is a unit of work of its own in both chain measures, as a Play action is one method: a controller's `routes` value builds every endpoint's handler, and two endpoints each reading a client
   * once are no repeat. Its row stays at the member, the heaviest handler's. A call that only BUILDS a route (`serving`)
   * reaches the interpreter's per-request reads, which are no read of the building member and no effect of it.
   */
 object MixedMethods {
 
   /** One effect site: `path:line`, the class file method making the call, how it reaches IO, and its ENTRY -- the
-    * source it reads or writes: the first adapter method on its path (`a.repo.DepositRepo#find`), else the last
+    * source it reads or writes: the first adapter method on its path (`a.repo.OrderRepo#find`), else the last
     * production method before the IO call, else the IO call itself; empty in a file written before the entry column.
     * `stamping`: the entry is an ADAPTER's method that also performs other IO, so a clock read on its path is the
     * adapter's own per-operation stamp (a paced fetch's, a breaker's, a write's `touched` time), not the caller's unit
@@ -101,7 +100,7 @@ object MixedMethods {
   /** Every method holding an effect site at or past `threshold`, by key; a site on the lines of two (a method inside
     * another's span) is the innermost one's. A site whose path only runs INTO a task the call arms (`Site.task`
     * `through`) is none: the task's body is the effect, charged at its lambda in the method defining it, never twice
-    * (movies CLAUDE.md, "Side effects live at the leaves", item 6). Nor is a site that only BUILDS a route
+    * (the "side effects live at the leaves" guideline). Nor is a site that only BUILDS a route
     * ([[Serving]]): the interpreter's reads run per request, not in the method building it.
     */
   def of(measured: Map[String, Seq[QualityReport.Measured]], allSites: Seq[Site], threshold: Int): Seq[Mixed] = {
@@ -227,7 +226,7 @@ object MixedMethods {
   }
 
   /** Every CALL CHAIN reading the wall clock more than once, by the key of its root, with how many reads (the "read
-    * once" rule in ~/.claude/CLAUDE.md): a method's reads are the clock reads its own sites make (one a source line, a
+    * once" rule in the author's guidelines): a method's reads are the clock reads its own sites make (one a source line, a
     * lambda's and a task handed to an executor included) plus those of every method its sites call, transitively
     * (virtual dispatch as the site's shortest path resolves it, a by-name body evaluated in the chain); a read reached
     * by two paths (a diamond) or a cycle counts once. A chain of 2 or more reads is ONE row, at its root: the topmost
@@ -305,7 +304,7 @@ object MixedMethods {
       .toSet
 
   /** Every CALL CHAIN fetching one source twice, by the key of its root, with how many of its reads repeat (the "read
-    * once" rule in ~/.claude/CLAUDE.md): the chain rule of [[clockReads]] over the sites that read ([[readsSource]]), a
+    * once" rule in the author's guidelines): the chain rule of [[clockReads]] over the sites that read ([[readsSource]]), a
     * source being a site's entry -- the same adapter method reached on two source lines (a loop's one line is one read:
     * a paging loop); a site on a line marked `// reread: <why>` ([[rereadLines]]) is left out.
     */

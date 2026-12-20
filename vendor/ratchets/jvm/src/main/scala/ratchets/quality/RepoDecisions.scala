@@ -2,7 +2,7 @@ package ratchets.quality
 
 import java.nio.file.{FileSystems, PathMatcher, Paths}
 
-/** THE `repo-decisions` MEASURE (core CLAUDE.md, "Code quality ratchets"; Paweł, 2026-12-19, option A): a method of the
+/** THE `repo-decisions` MEASURE (Paweł, 2026-12-19, option A): a method of the
   * REPOSITORY LAYER that holds [[Rules.threshold]] counted decisions or more -- a repository decides when it should
   * only read and write rows. The layer is the `repository` rows of quality/baselines/effect-rules.tsv (the same globs
   * the effect measures treat as adapters: `**` `/repo/` `**` and the trader's `dao`), so the two cannot drift. The

@@ -24,7 +24,7 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   * a parameter or val typed `List[..]`, `Seq[..]`, `Map[..]`, `Array[..]`, a vararg, or a val bound to one of those
   * shapes. WHAT IT CANNOT SEE: a field of the class, another file's val, an alias of a collection type, or a call
   * returning one (`repository.all()` returning a `List`): read as an effect, so such a loop counts no decision (a known
-  * undercount: 25 of the 117 `for`s read as sequencing in core's mixed methods, read by hand on 2026-12-17, were all
+  * undercount: 25 of the 117 `for`s read as sequencing in the first codebase measured, read by hand on 2026-12-17, were all
   * effects).
   *
   * A `for ... do` is a loop, a body per element, unless its first generator is PROVEN an Option: then its body runs at

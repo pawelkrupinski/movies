@@ -4,7 +4,7 @@ import scala.meta.*
 import scala.meta.prettyprinters.XtensionSyntax
 import scala.meta.transversers.XtensionCollectionLikeUI
 
-/** THE OPTIONAL BOOLEANS (core standards lane a3, 2026-12-17, adopted from movies' optional_booleans.py; the owner,
+/** THE OPTIONAL BOOLEANS (2026-12-17, adopted from the earlier tool's optional_booleans.py; the owner,
   * 2026-12-05: "no optional booleans if possible (unless for serialization / wire format) - use enums"): a three-state
   * value (yes / no / unknown) is a named type whose cases say what they mean, never a Boolean that may be absent.
   * Counted, in any main or test source, each type `Option[Boolean]`, also spelled `scala.Option[...]`,

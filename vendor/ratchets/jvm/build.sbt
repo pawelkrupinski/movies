@@ -3,7 +3,7 @@
 // below are the ones the measures were written against, not a pin a consumer must match.
 name := "ratchets-jvm"
 organization := "io.github.pawelkrupinski"
-version := "0.3.0"
+version := "0.6.1"
 scalaVersion := "3.10.1"
 
 val scalametaVersion = "4.17.4"
@@ -25,3 +25,12 @@ libraryDependencies ++= Seq(
 )
 
 Test / fork := true
+
+// The measures are compiled by consumers under their own strict flags: a warning here is a consumer's broken build. The main
+// sources are held to the strictest consumer's set (core's sbt-tpolecat flags, read from its CI log 2026-12-20: a
+// non-exhaustive match on scalameta's Parsed failed its compile only there); the specs keep the defaults.
+val consumerStrictness = Seq(
+  "-deprecation", "-feature", "-unchecked", "-Ycheck-all-patmat", "-Wunused:explicits", "-Wunused:imports", "-Wunused:locals",
+  "-Wunused:params", "-Wunused:patvars", "-Wunused:privates", "-Wconf:msg=unused implicit parameter:s", "-Werror")
+Compile / scalacOptions ++= consumerStrictness
+Test / scalacOptions ~= (_.filterNot(consumerStrictness.contains))

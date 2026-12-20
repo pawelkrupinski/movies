@@ -1,0 +1,6 @@
+# profile xchange: XChange and XChange-stream exchange clients
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+stateful	info.bitrich.xchangestream.
+stateful	org.knowm.xchange.Exchange
+client-call	org.knowm.xchange.service.

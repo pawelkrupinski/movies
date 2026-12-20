@@ -1,0 +1,4 @@
+# profile caffeine: Caffeine caches
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+stateful	com.github.benmanes.caffeine.

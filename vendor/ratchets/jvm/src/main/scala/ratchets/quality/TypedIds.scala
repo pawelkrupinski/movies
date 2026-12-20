@@ -1,11 +1,12 @@
 package ratchets.quality
 
+import ratchets.config.MeasureRules
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
 import scala.meta.prettyprinters.XtensionSyntax
 import scala.meta.transversers.XtensionCollectionLikeUI
 
-/** THE STRING IDS (core standards lane R5, 2026-12-10; ported from movies' TypedIds and corrected for core, see "Not
+/** THE STRING IDS (2026-12-10; ported from the earlier tool's TypedIds and corrected for a typed codebase, see "Not
   * counted"): a parameter or a field naming the id of a domain entity -- `walletId`, `transactionId`, `clientIds` --
   * whose declared type is a bare `String`, `Int` or `Long`, or a collection of one (`Seq`, `Set`, `List`, `Vector`,
   * `Option`, `Iterable`, `IndexedSeq`, a repeated `String*`), so a wallet id and a transaction id are silently
@@ -19,7 +20,7 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   *
   * Typed by the declaration only: `val walletId = row.id` names no type and does not count (its source does).
   *
-  * NOT COUNTED (the shapes core's hand-classified sample of 40 hits, 2026-12-10, showed are not a typing choice of the
+  * NOT COUNTED (the shapes a hand-classified sample of 40 hits, 2026-12-10, showed are not a typing choice of the
   * code: each has a test pair in TypedIdsTest, the shape that must not count and its twin that must):
   *
   *   - a WIRE shape: a field of a case class sitting in an endpoints module, package or file, named `...View`,
@@ -59,17 +60,6 @@ object TypedIds {
     case Type.Name(name)                 => name
     case Type.Select(_, Type.Name(name)) => name
     case _                               => ""
-  }
-
-  /** Process identities, not an entity's id: which instance holds a lease or sent a heartbeat. */
-  private val NotEntityIds = Set("instanceId")
-
-  /** Whether a source's case classes are wire shapes wholesale: a module of endpoint types, a package or a file of
-    * them.
-    */
-  def wireSource(path: String): Boolean = {
-    val module = path.takeWhile(_ != '/')
-    module.endsWith("_endpoints") || path.contains("/endpoints/") || path.endsWith("Endpoints.scala")
   }
 
   private val ShapeSuffixes = Seq("Row", "Record", "Config", "Settings", "Configuration", "View", "Request", "Response")
@@ -120,24 +110,28 @@ object TypedIds {
   private def constructorOf(p: Term.Param): Option[Defn.Class] =
     p.parent.flatMap(_.parent).flatMap(_.parent).collect { case c: Defn.Class => c }
 
-  private def notAChoiceOfTheCode(p: Term.Param, path: String, serialisedClasses: Set[String]): Boolean =
+  private def notAChoiceOfTheCode(
+      p: Term.Param,
+      path: String,
+      serialisedClasses: Set[String],
+      rules: MeasureRules): Boolean =
     constructorOf(p).exists { c =>
       c.mods.exists(_.is[Mod.Case]) &&
-      (wireSource(path) || shapeName(c.name.value) || serialisedClasses(c.name.value))
+      (rules.isWireSource(path) || shapeName(c.name.value) || serialisedClasses(c.name.value))
     }
 
   /** Every string id a source declares, in source order. */
-  def of(path: String, tree: Tree): Seq[Safety.Finding] = {
+  def of(path: String, tree: Tree, rules: MeasureRules): Seq[Safety.Finding] = {
     val serialisedClasses = serialised(tree)
     def found(name: String, tpe: Type, at: Tree): Seq[Safety.Finding] =
-      if (isIdName(name) && !NotEntityIds(name) && isBare(tpe))
+      if (isIdName(name) && !rules.notEntityIds(name) && isBare(tpe))
         Seq(Safety.Finding(at.pos.startLine + 1, s"$name: ${tpe.syntax}"))
       else Nil
     def names(pats: Seq[Pat]): Seq[String] = pats.collect { case v: Pat.Var => v.name.value }
     tree
       .collect {
         case p: Term.Param
-            if !overriding(p.mods) && !overrides(p) && !notAChoiceOfTheCode(p, path, serialisedClasses) =>
+            if !overriding(p.mods) && !overrides(p) && !notAChoiceOfTheCode(p, path, serialisedClasses, rules) =>
           p.decltpe.toSeq.flatMap(found(p.name.value, _, p))
         case v: Defn.Val if !overriding(v.mods) => v.decltpe.toSeq.flatMap(t => names(v.pats).flatMap(found(_, t, v)))
         case v: Defn.Var if !overriding(v.mods) => v.decltpe.toSeq.flatMap(t => names(v.pats).flatMap(found(_, t, v)))

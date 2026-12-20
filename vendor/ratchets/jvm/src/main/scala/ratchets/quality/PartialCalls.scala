@@ -1,11 +1,12 @@
 package ratchets.quality
 
+import ratchets.config.{Knowledge, MeasureRules}
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
 import scala.meta.prettyprinters.XtensionSyntax
 import scala.meta.transversers.XtensionCollectionLikeUI
 
-/** PARTIAL OR UNSAFE CALLS (movies' quality.Safety.partialCalls, ported 2026-12-10, corrected for core): per source,
+/** PARTIAL OR UNSAFE CALLS (ported from the earlier tool's `partialCalls` 2026-12-10, corrected for a typed codebase): per source,
   * `.get` with no argument list (Option's), `.head`, `.last`, `.tail`, `.reduce` (and `reduceLeft` / `reduceRight`),
   * `asInstanceOf`, `isInstanceOf` and the `null` literal. Text-level: a collection proven non-empty still counts.
   *
@@ -18,8 +19,7 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   *   - a total `get`: a Java atomic's, a supplier's, a future's (names this source declares with such a type, or the
   *     answer of `submit` / `schedule`).
   *
-  * What is NOT a `null` the rule counts, because core's rule (CLAUDE.md, "Scala style": "Passing `null` into a Java API
-  * is fine") allows it. Syntax cannot tell a Java API from ours, so it reads what the repository declares: a callee or
+  * What is NOT a `null` the rule counts, because the rule that passing `null` into a Java API is fine allows it. Syntax cannot tell a Java API from ours, so it reads what the repository declares: a callee or
   * operand whose name no Scala source of this repository declares as a member (a def, val, class, object, field), or
   * one this source imports from a package outside the repository's root package (a `root-package` row of its measure rules), is external:
   *   - `null` as an argument of a call, `new` or `extends` of an external callee (`new AtomicReference(null)`,
@@ -41,7 +41,7 @@ object PartialCalls {
     * type or constructor a name is declared with starts with one of these.
     */
   private val TotalGetHolders =
-    Seq("Atomic", "Supplier", "ThreadLocal", "CompletableFuture", "Future", "DynamicVariable", "SerialRunner")
+    Seq("Atomic", "Supplier", "ThreadLocal", "CompletableFuture", "Future", "DynamicVariable")
 
   /** The calls whose answer is a Java future, `.get` its blocking (total) wait. */
   private val FutureCalls = Set("submit", "schedule", "supplyAsync", "invokeAny")
@@ -70,14 +70,9 @@ object PartialCalls {
     "fold",
     "traverse",
     "flatTraverse",
-    "traverse_",
-    "mapZIO",
-    "foreachZIO",
-    "mapAsync"
+    "traverse_"
   )
 
-  /** Request builders whose `.get` names the HTTP method. */
-  private val RequestBuilders = Set("basicRequest", "quickRequest", "emptyRequest")
   private val NullComparisons = Set("==", "!=", "eq", "ne")
 
   /** Library types that are Scala's own: a value of one is no Java API's answer. */
@@ -120,10 +115,12 @@ object PartialCalls {
   }
 
   /** Every partial or unsafe call of a source, in source order. `declared` is the repository's [[declaredNames]]. */
-  def of(tree: Tree, declared: Set[String], rootPackage: String): Seq[Safety.Finding] =
-    new Reader(tree, declared, rootPackage).findings
+  def of(tree: Tree, declared: Set[String], rules: MeasureRules): Seq[Safety.Finding] =
+    new Reader(tree, declared, rules).findings
 
-  final private class Reader(tree: Tree, declared: Set[String], rootPackage: String) {
+  final private class Reader(tree: Tree, declared: Set[String], rules: MeasureRules) {
+    private val rootPackage = rules.root
+    private val knowledge = rules.knowledge
     private val holders = totalGetHolders
     private val externalImports = importedFromOutside
     private val endpointNames = endpointValues
@@ -161,7 +158,7 @@ object PartialCalls {
     }
 
     private def builder(receiver: Term): Boolean =
-      spine(receiver).exists(name => endpointName(name) || endpointNames(name) || RequestBuilders(name))
+      spine(receiver, knowledge.endpoints).exists(name => knowledge.endpoints.matches(name) || endpointNames(name) || knowledge.requestBuilders(name))
 
     private def quicklensPath(receiver: Term): Boolean = receiver match {
       case Term.Select(outer, Term.Name(field)) => field == "each" || quicklensPath(outer)
@@ -174,8 +171,8 @@ object PartialCalls {
     private def lookupFunction(s: Term.Select): Boolean = s.parent.exists {
       case args: Term.ArgClause =>
         args.parent.exists {
-          case Term.Apply.After_4_6_0(Term.Select(_, Term.Name(call)), _) => HigherOrder(call)
-          case Term.ApplyInfix.After_4_6_0(_, Term.Name(op), _, _)        => HigherOrder(op)
+          case Term.Apply.After_4_6_0(Term.Select(_, Term.Name(call)), _) => (HigherOrder(call) || knowledge.higherOrder(call))
+          case Term.ApplyInfix.After_4_6_0(_, Term.Name(op), _, _)        => (HigherOrder(op) || knowledge.higherOrder(op))
           case _                                                          => false
         }
       case p: Term.Param => p.decltpe.exists(t => t.is[Type.Function] || t.is[Type.ContextFunction])
@@ -202,7 +199,7 @@ object PartialCalls {
           case other                          => other.syntax
         }
         val simple = head.takeWhile(_ != '[').split('.').lastOption.getOrElse("")
-        TotalGetHolders.exists(simple.startsWith)
+        (TotalGetHolders ++ rules.totalGetHolders).exists(simple.startsWith)
       }
       def names(pats: Seq[Pat]): Seq[String] = pats.collect { case v: Pat.Var => v.name.value }
       tree
@@ -224,12 +221,12 @@ object PartialCalls {
         case d: Defn.Def => (Seq(d.name.value), d.body)
       }
       val endpointParams = tree.collect {
-        case p: Term.Param if p.decltpe.flatMap(typeName).exists(_.endsWith("Endpoint")) => p.name.value
+        case p: Term.Param if p.decltpe.flatMap(typeName).exists(knowledge.endpoints.matches) => p.name.value
       }.toSet
       @scala.annotation.tailrec
       def grow(known: Set[String]): Set[String] = {
         val next = bindings
-          .filter((_, rhs) => spine(rhs).exists(name => endpointName(name) || known(name)))
+          .filter((_, rhs) => spine(rhs, knowledge.endpoints).exists(name => knowledge.endpoints.matches(name) || known(name)))
           .flatMap(_._1)
           .toSet
         if (next.subsetOf(known)) known else grow(known ++ next)
@@ -369,16 +366,15 @@ object PartialCalls {
   }
 
   /** The names along a call chain's receivers: `a.b(c).d` is d, b, a (arguments aside). */
-  private def spine(t: Tree): List[String] = t match {
+  private def spine(t: Tree, endpoints: Knowledge.EndpointNames): List[String] = t match {
     case Term.Name(name)                         => List(name)
     case Term.Select(qualifier, Term.Name(name)) =>
-      val names = spine(qualifier)
-      if (name == "endpoint" && !names.contains("tapir")) names else name :: names // `config.endpoint` is a field
-    case Term.Apply.After_4_6_0(fun, _) => spine(fun)
-    case a: Term.ApplyType              => spine(a.fun)
+      val names = spine(qualifier, endpoints)
+      // `config.endpoint` is a field: an endpoint name selected from a qualifier counts only when it is a qualifier's
+      if (endpoints.names(name) && !names.exists(endpoints.qualifiers)) names else name :: names
+    case Term.Apply.After_4_6_0(fun, _) => spine(fun, endpoints)
+    case a: Term.ApplyType              => spine(a.fun, endpoints)
     case _                              => Nil
   }
 
-  /** `endpoint` (Tapir's), or a name such as `adminEndpoint` and `v1Endpoint`. */
-  private def endpointName(name: String): Boolean = name == "endpoint" || name.endsWith("Endpoint")
 }

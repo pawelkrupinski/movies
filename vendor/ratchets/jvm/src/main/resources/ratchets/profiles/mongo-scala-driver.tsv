@@ -1,0 +1,26 @@
+# profile mongo-scala-driver: the MongoDB drivers (com.mongodb, the Scala driver's org.mongodb.scala): a handle is a door to the database; a handle's call but an accessor, and an Observable run, is a request
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+stateful	com.mongodb.
+stateful	org.mongodb.
+stateful	org.bson.codecs.
+effect-call	com.mongodb.
+effect-call	org.mongodb.
+driver-run	com.mongodb.*MongoCollection	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	com.mongodb.*MongoDatabase	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	com.mongodb.*MongoClient	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	com.mongodb.*MongoClients	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	com.mongodb.*MongoCursor	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	com.mongodb.*MongoChangeStreamCursor	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	com.mongodb.*ClientSession	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	com.mongodb.*Iterable	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	com.mongodb.*Observable*	toFuture,toFutureOption,subscribe,head,headOption,foreach
+driver-run	org.mongodb.*MongoCollection	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	org.mongodb.*MongoDatabase	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	org.mongodb.*MongoClient	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	org.mongodb.*MongoClients	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	org.mongodb.*MongoCursor	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	org.mongodb.*MongoChangeStreamCursor	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	org.mongodb.*ClientSession	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	org.mongodb.*Iterable	*,-with*,-get*,-namespace,-codecRegistry,-documentClass,-readPreference,-writeConcern,-readConcern,-name,-timeout
+driver-run	org.mongodb.*Observable*	toFuture,toFutureOption,subscribe,head,headOption,foreach

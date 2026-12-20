@@ -1,8 +1,8 @@
 package ratchets.bytecode
 
-/** DEAD-CODE CANDIDATES (`deadCode`, bin/dead-code; ported from movies cc9ea2d58): production classes, objects and
+/** DEAD-CODE CANDIDATES (`deadCode`, bin/dead-code; ported from the earlier standalone tool): production classes, objects and
   * methods nothing calls, read from Zinc's own record of every compile analysis -- production, tests, the `*_it`,
-  * `*_e2e`, smoke and post-deploy modules and common_test -- and from the production class files: a source's classes'
+  * `*_e2e`, smoke and post-deploy modules and the test kits -- and from the production class files: a source's classes'
   * uses of each other (which Zinc does not record, `Coupling.sameFileEdges`) and each class's declared methods
   * (`ClassReferences.Shape`). A report for a person to verify, never a gate.
   *

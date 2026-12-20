@@ -1,0 +1,6 @@
+# profile slf4j: SLF4J loggers
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+stateful	org.slf4j.Logger
+effect-call	org.slf4j.
+log-call	org.slf4j.

@@ -1,0 +1,7 @@
+# profile mail: Apache commons-email and javax/jakarta mail
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+stateful	org.apache.commons.mail.
+stateful	javax.mail.
+stateful	jakarta.mail.
+client-call	org.apache.commons.mail.Email#send

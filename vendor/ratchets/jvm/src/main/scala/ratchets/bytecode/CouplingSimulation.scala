@@ -18,7 +18,7 @@ package ratchets.bytecode
   * A moved class keeps its module and its exemption rows (renamed with it). A move cannot express splitting a file or a
   * class: model a split as moves of the classes it leaves.
   *
-  * Ported from the movies repository (4434555da). Compiled twice, as Coupling.scala is: into the build and into
+  * Ported from the earlier standalone tool. Compiled twice, as Coupling.scala is: into the build and into
   * common's tests (CouplingSimulationSpec).
   */
 object CouplingSimulation {

@@ -1,0 +1,14 @@
+# profile sttp3: sttp client 3: a backend is a door to the network, a request sent is IO
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+stateful	sttp.client3.
+effect-call	sttp.client3.SttpBackend#send
+effect-call	sttp.client3.RequestT#send
+effect-call	sttp.client3.HttpURLConnectionBackend
+effect-call	sttp.client3.TryHttpURLConnectionBackend
+effect-call	sttp.client3.HttpClient
+effect-call	sttp.client3.pekkohttp.
+driver-run	sttp.client3.	send,sendAsync
+request-builder	basicRequest
+request-builder	quickRequest
+request-builder	emptyRequest

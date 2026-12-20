@@ -1,5 +1,6 @@
 package ratchets.quality
 
+import ratchets.config.Knowledge
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
 import scala.meta.inputs.Input
@@ -31,7 +32,7 @@ import scala.meta.tokens.Token
   * unguarded `case _ =>` is the default branch and adds none, as Java's `default:`), `case` or `for` guard, and `&&` /
   * `||`.
   *
-  * Adapted from the movies repository's quality module (2026-11-20).
+  * Adapted from the earlier standalone quality module (2026-11-20).
   */
 object MethodMeasures {
 
@@ -77,7 +78,8 @@ object MethodMeasures {
   val DestructuringCase = "destructuring case"
 
   /** A source's methods, or why it could not be parsed. */
-  def of(path: String, text: String): Either[String, Seq[Method]] = parse(path, text).map(methods)
+  def of(path: String, text: String, sql: Knowledge.SqlNames = Knowledge.Base.sql): Either[String, Seq[Method]] =
+    parse(path, text).map(methods(_, sql))
 
   /** A source's tree, or why it could not be parsed. */
   def parse(path: String, text: String): Either[String, Source] =
@@ -88,14 +90,14 @@ object MethodMeasures {
       .map(error => s"$path:${error.pos.startLine + 1}: ${error.message}")
 
   /** The methods of a parsed tree, in source order. */
-  def methods(tree: Tree): Seq[Method] = {
+  def methods(tree: Tree, sql: Knowledge.SqlNames): Seq[Method] = {
     val found = Seq.newBuilder[Method]
     val declared = MixedDecisions.Declared.in(tree)
     def visit(t: Tree, owners: List[String]): Unit = t match {
-      case d: Defn.Def        => found += measure(d.name.value, d, d.body, owners, declared)
-      case v: Defn.Val        => found += measure(patternName(v.pats), v, v.rhs, owners, declared)
-      case v: Defn.Var        => found += measure(patternName(v.pats), v, v.body, owners, declared)
-      case g: Defn.GivenAlias => found += measure(givenName(g.name), g, g.body, owners, declared)
+      case d: Defn.Def        => found += measure(d.name.value, d, d.body, owners, declared, sql)
+      case v: Defn.Val        => found += measure(patternName(v.pats), v, v.rhs, owners, declared, sql)
+      case v: Defn.Var        => found += measure(patternName(v.pats), v, v.body, owners, declared, sql)
+      case g: Defn.GivenAlias => found += measure(givenName(g.name), g, g.body, owners, declared, sql)
       case c: Defn.Class      => c.children.foreach(visit(_, c.name.value :: owners))
       case c: Defn.Trait      => c.children.foreach(visit(_, c.name.value :: owners))
       case c: Defn.Object     => c.children.foreach(visit(_, c.name.value :: owners))
@@ -124,8 +126,9 @@ object MethodMeasures {
       definition: Tree,
       body: Tree,
       owners: List[String],
-      declared: MixedDecisions.Declared): Method = {
-    val score = new Score(MixedDecisions.in(definition, declared))
+      declared: MixedDecisions.Declared,
+      sql: Knowledge.SqlNames): Method = {
+    val score = new Score(MixedDecisions.in(definition, declared), sql)
     score.walk(body, 0)
     Method(
       owners.reverse.mkString("."),
@@ -154,21 +157,21 @@ object MethodMeasures {
   private[quality] val LogicalOperators = Set("&&", "||")
 
   /** The walk over one method's body: its three counts. */
-  final private class Score(comprehensions: MixedDecisions.Reading) {
+  final private class Score(comprehensions: MixedDecisions.Reading, sql: Knowledge.SqlNames) {
     var cognitive = 0
     val decisions = scala.collection.mutable.ArrayBuffer.empty[Decision]
     private def decide(at: Tree, what: String): Unit = decisions += Decision(at.pos.startLine + 1, what)
     var innerDefs = 0
     private var templateDepth = 0
 
-    /** Whether the walk is inside a Quill `quote` (or a lambda lifting a value) and not inside a `lift` of it: a `&&`
+    /** Whether the walk is inside an SQL `quote` (a `sql-quote` row of a profile, as Quill's) (or a lambda lifting a value) and not inside a `lift` of it: a `&&`
       * here is SQL.
       */
     private var inQuote = false
 
-    private def isCall(fun: Term, name: String): Boolean = fun match {
-      case Term.Name(`name`) => true
-      case _                 => false
+    private def isCall(fun: Term, names: Set[String]): Boolean = fun match {
+      case Term.Name(name) => names(name)
+      case _               => false
     }
 
     /** A lambda whose body lifts a value (`lift(..)`) is a quoted one even where the `quote` is out of sight
@@ -185,7 +188,7 @@ object MethodMeasures {
       case other                          => other.children.exists(lifts)
     }
 
-    private def isLift(fun: Term): Boolean = isCall(fun, "lift")
+    private def isLift(fun: Term): Boolean = isCall(fun, sql.lift)
 
     private def walkWithQuote(args: Seq[Tree], nesting: Int, quoted: Boolean): Unit = {
       val outer = inQuote
@@ -240,7 +243,7 @@ object MethodMeasures {
       case g: Enumerator.Guard =>
         decide(g, "guard")
         walk(g.cond, nesting)
-      case a: Term.Apply if isCall(a.fun, "quote") =>
+      case a: Term.Apply if isCall(a.fun, sql.quote) =>
         walk(a.fun, nesting)
         walkWithQuote(a.argClause.values, nesting, quoted = true)
       case a: Term.Apply if isLift(a.fun) =>

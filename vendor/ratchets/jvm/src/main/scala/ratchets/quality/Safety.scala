@@ -4,7 +4,7 @@ import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
 import scala.meta.prettyprinters.XtensionSyntax
 
-/** The safety measures (movies' quality.Safety, ported 2026-12-10 and corrected for core): shapes read from a source's
+/** The safety measures (ported from the earlier tool's Safety 2026-12-10 and corrected for a typed codebase): shapes read from a source's
   * scalameta tree, each a list of FINDINGS (a line and what it is) so bin/ratchet-explain can say why a row counts.
   *
   *   1. SWALLOWED ERRORS, per method: a catch-all arm (`case _`, `case e`, `case _: Throwable` / `Exception`,

@@ -1,0 +1,29 @@
+# profile play-json: Play JSON: a value walked by hand (lookups, node matches, raw decodes, kept parses) instead of decoded (quality.HandJson)
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+# json-*: the hand-parsed JSON measure's names (see ratchets.config.Knowledge).
+json-lookup	\
+json-lookup	\\
+json-path-root	__
+json-path-root	JsPath
+json-node-type	JsValue
+json-node-type	JsObject
+json-node-type	JsArray
+json-node-type	JsString
+json-node-type	JsNumber
+json-node-type	JsBoolean
+json-node-type	JsLookupResult
+json-node-extractor	JsObject
+json-node-extractor	JsArray
+json-node-extractor	JsString
+json-node-extractor	JsNumber
+json-node-extractor	JsBoolean
+json-decode	as
+json-decode	asOpt
+json-decode	validate
+json-decode	validateOpt
+json-decoder-type	Reads
+json-decoder-type	Format
+json-decoder-type	OFormat
+json-decoder-method	reads
+json-parse	Json.parse

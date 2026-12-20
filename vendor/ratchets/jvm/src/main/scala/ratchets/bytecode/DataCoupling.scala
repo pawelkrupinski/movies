@@ -3,7 +3,7 @@ package ratchets.bytecode
 import ratchets.bytecode.Coupling.{Exemptions, Graph}
 
 /** THE DATA SIDE OF COUPLING, beside the rules of project/Coupling.scala and never instead of them: what those rules
-  * leave uncounted because it is DATA. Ported from movies' coupling measure 5 (2026-12-10) over core's own
+  * leave uncounted because it is DATA. Ported from the earlier standalone coupling measure 5 (2026-12-10) over the
   * classification and package cut; each rule is a row kind of its own in quality/baselines/coupling-baseline.tsv, so a
   * class's `fanout` and a package's `distance` are measured and held exactly as before:
   *
@@ -25,7 +25,7 @@ import ratchets.bytecode.Coupling.{Exemptions, Graph}
 object DataCoupling {
 
   /** The deciding methods and the decisions a DATA type may hold; more of either makes it count as a collaborator.
-    * Movies' cut: the 95th percentile of its data types (2026-11-26), three quarters of which hold none.
+    * The earlier tool's cut: the 95th percentile of its data types (2026-11-26), three quarters of which hold none.
     */
   val MethodCut = 4
   val DecisionCut = 9
@@ -60,16 +60,17 @@ object DataCoupling {
     */
   final case class Measured(graph: Graph, collaborators: Set[String], uses: Set[(String, String)])
 
-  /** `graph` (core's own, unchanged) measured again: `coupledBy` gives the edges into a collaborator under a verdict
+  /** `graph` (the repository's own, unchanged) measured again: `coupledBy` gives the edges into a collaborator under a verdict
     * ([[Coupling.Collaborators.coupledEdges]]), `topOf` a named type's top-level type.
     */
   def measure(
       graph: Graph,
       sources: Seq[SourceShape],
       coupledBy: (String => Boolean) => Set[(String, String)],
-      topOf: String => String): Measured = {
+      topOf: String => String,
+      infrastructure: Set[String] = Set.empty): Measured = {
     val logic = sources.flatMap(_.logic).toMap
-    val reasons = withLogic(graph.collaboratorWhy, logic)
+    val reasons = withLogic(graph.collaboratorWhy, logic, infrastructure)
     val namesIn = sources.flatMap(s => s.tops.map(_ -> s.names)).toMap
     val values = sources.flatMap(_.values).toSet
     // a package object's and a file's top-level definitions are named by their own names, not their holder's
@@ -89,11 +90,16 @@ object DataCoupling {
   private val WithLogic = "data type with logic"
 
   /** `reasons` with every data type of too much logic. The reason is the type's own and does not spread: a type holding
-    * such a type stays data.
+    * such a type stays data. An infrastructure type ([[Coupling.Collaborators.infrastructureType]]) is judged by no rule.
     */
-  def withLogic(reasons: Map[String, String], logic: Map[String, WrittenCode.Logic]): Map[String, String] =
+  def withLogic(
+      reasons: Map[String, String],
+      logic: Map[String, WrittenCode.Logic],
+      infrastructure: Set[String] = Set.empty): Map[String, String] =
     reasons ++ logic.collect {
-      case (unit, l) if !reasons.contains(unit) && (l.methods > MethodCut || l.decisions > DecisionCut) =>
+      case (unit, l)
+          if !reasons.contains(unit) && !Coupling.Collaborators.infrastructureType(infrastructure)(unit) &&
+            (l.methods > MethodCut || l.decisions > DecisionCut) =>
         unit -> s"$WithLogic: ${l.methods} deciding methods, ${l.decisions} decisions"
     }
 

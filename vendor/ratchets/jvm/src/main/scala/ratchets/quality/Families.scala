@@ -1,5 +1,6 @@
 package ratchets.quality
 
+import ratchets.config.{Knowledge, MeasureRules}
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 import java.util.concurrent.Executors
@@ -10,15 +11,15 @@ import scala.meta.prettyprinters.XtensionSyntax
 import scala.meta.tokens.Token
 import scala.meta.transversers.XtensionCollectionLikeUI
 
-/** A FAMILY OF IMPLEMENTATIONS, REVIEWED AS ONE (core standards lane fm1, 2026-12-15, ported from movies'
-  * `quality.Families` at 87cb8ab1836; Paweł's "Implementation families rule — for acme"). In movies the HttpFetch
+/** A FAMILY OF IMPLEMENTATIONS, REVIEWED AS ONE (2026-12-15, ported from the earlier tool's
+  * `quality.Families` at 87cb8ab1836; Paweł's "Implementation families rule — for acme"). In the first codebase measured the HttpFetch
   * family had ~70 implementations holding 5 failure classifiers, ~6 request journals, 4 gap leaves and 4 outcome
   * memories, and every file passed every per-file measure: the smell lives in the FAMILY, so it is measured there.
   *
   * A FAMILY is an open abstraction -- a trait or abstract class, not sealed, declaring at least one abstract member --
   * and every type reaching it through `extends` / `with`, read from every production source
   * ([[QualityReport.productionSources]]) and every test source ([[TestClones.testSources]]: each module's
-  * `src/test/scala`, the `*_it`, `*_e2e`, smoke and postdeploy modules included, and `common_test`). Its MEMBERS are
+  * `src/test/scala`, the `*_it`, `*_e2e`, smoke and postdeploy modules included, and the `test-kit-module` rows' main code). Its MEMBERS are
   * the concrete ones: classes, objects, givens and anonymous instances (`new T { ... }`), spec-local stubs included;
   * its BASES the abstract ones in between (a forwarding class, a narrowed trait). A sub-abstraction is folded into the
   * family of the topmost abstraction it reaches, so one family is one row. A parent's name is resolved as the compiler
@@ -40,7 +41,7 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   *     that extend the bare abstraction while the family has a FORWARDING BASE (an abstract base that wraps one)
   *   - over-limit: the members' methods past the method limits (cognitive, cyclomatic, method-lines:
   *     [[QualityReport.MethodLimits]])
-  *   - drift: the clone groups and concepts a test member (a spec's stub, a common_test fake) shares with a production
+  *   - drift: the clone groups and concepts a test member (a spec's stub, a test kit's fake) shares with a production
   *     member: a fake re-implementing the real logic, each shape once
   *
   * Clones and concepts count DISTINCT shapes, and a test member holding no logic -- SCENARIO DATA, a stub of canned
@@ -146,8 +147,8 @@ object Families {
   // ── reading a source ──
 
   /** The type definitions of a source, or why it could not be parsed. */
-  def read(source: Source): Either[String, Seq[TypeDef]] =
-    MethodMeasures.parse(source.path, source.text).map(tree => typesOf(source, tree))
+  def read(source: Source, sql: Knowledge.SqlNames): Either[String, Seq[TypeDef]] =
+    MethodMeasures.parse(source.path, source.text).map(tree => typesOf(source, tree, sql))
 
   /** Where a definition sits: its package, enclosing types and the imports seen before it. */
   final private case class Context(pkg: Vector[String], owners: Vector[String], imports: Vector[String]) {
@@ -155,8 +156,8 @@ object Families {
   }
 
   /** The type definitions of a parsed source. */
-  def typesOf(source: Source, tree: Tree): Seq[TypeDef] = {
-    val methods = MethodMeasures.methods(tree)
+  def typesOf(source: Source, tree: Tree, sql: Knowledge.SqlNames): Seq[TypeDef] = {
+    val methods = MethodMeasures.methods(tree, sql)
     val found = Vector.newBuilder[TypeDef]
     def add(name: String, at: Tree, shape: Shape, closed: Boolean, templ: Template, constructed: Seq[String])(
         context: Context): Unit =
@@ -285,7 +286,7 @@ object Families {
 
   private def placeOf(pos: scala.meta.inputs.Position): Place = Place(pos.startLine + 1, pos.startColumn + 1)
 
-  /** The marker of the assertions a test exists to make (org.example.common_test.ThePoint.thePoint). */
+  /** The marker of the assertions a test exists to make (org.example.testkit.ThePoint.thePoint). */
   val PointMarker = "thePoint"
 
   /** The infix matchers an assertion statement is written with (`x shouldBe y`, `xs should contain(y)`). */
@@ -603,7 +604,7 @@ object Families {
       contributions.filter(_._2 > 0).sortBy((kind, c) => (-c, ComponentOrder.indexOf(kind))).headOption.map(_._1)
   }
 
-  /** The components in the order a tie between them is broken (as movies lists them). */
+  /** The components in the order a tie between them is broken (as the earlier tool lists them). */
   private val ComponentOrder =
     Seq("family-clones", "family-concepts", "family-over-limit", "family-drift", "family-bypass")
 
@@ -659,7 +660,7 @@ object Families {
     Health(family, clones, concepts, bypassing, forwarding, over, driftOf(clones, concepts), wrapping)
   }
 
-  /** A TEST'S POINT IS ITS OWN (lane qm1, Paweł 2026-12-15): the lines of a marked block ([[pointBlocks]]) that CPD
+  /** A TEST'S POINT IS ITS OWN (Paweł, 2026-12-15): the lines of a marked block ([[pointBlocks]]) that CPD
     * finds, at [[CloneTokens]], copied in another marked block of the family's types still count, so the marker never
     * hides a point two tests make alike. Each block is read alone (as `<n>.scala`, its other lines blank), so a run
     * never joins the end of one block to the start of the next. No marked block, no CPD run.
@@ -793,29 +794,30 @@ object Families {
   def ranked(healths: Seq[Health], limits: Limits): Seq[Health] =
     healths.filter(measured(_, limits)).sortBy(h => (-h.score, -h.smell, h.family.root.id))
 
-  /** Every source a family is read from: the production Scala, then the test trees and common_test's. */
-  def sources(root: Path): Seq[Source] =
-    QualityReport.productionSources(root).map(s => Source(s.path, s.text, production = true)) ++
-      TestClones.testSources(root).map(s => Source(s.path, s.text, production = false))
+  /** Every source a family is read from: the production Scala, then the test trees and the test kits' (`test-kit-module` rows). */
+  def sources(root: Path, rules: MeasureRules): Seq[Source] =
+    QualityReport.productionSources(root, rules).map(s => Source(s.path, s.text, production = true)) ++
+      TestClones.testSources(root, rules).map(s => Source(s.path, s.text, production = false))
 
   /** Each source read, on a pool of one thread a core. */
-  def readAll(sources: Seq[Source]): Seq[(Source, Either[String, Seq[TypeDef]])] = {
+  def readAll(sources: Seq[Source], sql: Knowledge.SqlNames): Seq[(Source, Either[String, Seq[TypeDef]])] = {
     val pool = Executors.newFixedThreadPool(Runtime.getRuntime.availableProcessors)
-    try sources.map(s => pool.submit(() => s -> read(s))).map(_.get)
+    try sources.map(s => pool.submit(() => s -> read(s, sql))).map(_.get)
     finally pool.shutdown()
   }
 
   private val Usage =
     "ratchets.quality.Families --root <repository> [--rows <out>] [--report <markdown out>] [--explain <out>] [--top N]"
 
-  /** The families measured alone (before the ratchet is wired: lane fm1's calibration run). */
+  /** The families measured alone (before the ratchet is wired: the calibration run). */
   def main(args: Array[String]): Unit = {
     val options = args.grouped(2).collect { case Array(key, value) => key -> value }.toMap
     if (args.length % 2 != 0 || !options.contains("--root")) throw new IllegalArgumentException(Usage)
     val started = System.nanoTime
     val root = Paths.get(options("--root"))
     val limits = Limits.Default
-    val (healths, unread) = measure(sources(root), readAll)
+    val rules = QualityReport.measureRules(root)
+    val (healths, unread) = measure(sources(root, rules), readAll(_, rules.knowledge.sql))
     options.get("--rows").foreach(write(_, rows(healths, limits)))
     options.get("--explain").foreach(write(_, FamilyReport.explained(healths, limits)))
     val shown = options.get("--top").flatMap(_.toIntOption).getOrElse(10)
@@ -854,17 +856,18 @@ object Families {
     */
   def productionRead(
       sources: Seq[QualityReport.SourceFile],
-      trees: Map[String, Tree]): Seq[(Source, Either[String, Seq[TypeDef]])] =
+      trees: Map[String, Tree],
+      sql: Knowledge.SqlNames): Seq[(Source, Either[String, Seq[TypeDef]])] =
     sources.map { s =>
       val source = Source(s.path, s.text, production = true)
-      source -> trees.get(s.path).map(tree => typesOf(source, tree)).toRight(s"${s.path}: not parsed")
+      source -> trees.get(s.path).map(tree => typesOf(source, tree, sql)).toRight(s"${s.path}: not parsed")
     }
 
   /** The test sources (TestClones.testSources) read as family sources, on a pool of one thread a core. */
-  def testRead(sources: Seq[QualityReport.SourceFile]): Seq[(Source, Either[String, Seq[TypeDef]])] =
-    readAll(sources.map(s => Source(s.path, s.text, production = false)))
+  def testRead(sources: Seq[QualityReport.SourceFile], sql: Knowledge.SqlNames): Seq[(Source, Either[String, Seq[TypeDef]])] =
+    readAll(sources.map(s => Source(s.path, s.text, production = false)), sql)
 
-  /** ONE CLONE GROUP, ONE FAMILY (Paweł, 2026-12-15, after lane fm1's calibration: VendorClient and
+  /** ONE CLONE GROUP, ONE FAMILY (Paweł, 2026-12-15, after the calibration run: VendorClient and
     * VendorAddressBookClient counted the same copies twice). A type implementing two unfolded roots is a member of
     * both families, so a clone between such members is found in each. A group -- the members it spans, as [[merged]]
     * keys it -- is counted in the family holding the most of its copies, a tie going to the root first by name; every

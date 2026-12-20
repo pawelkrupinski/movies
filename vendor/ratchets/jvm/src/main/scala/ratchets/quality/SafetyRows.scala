@@ -48,4 +48,12 @@ object SafetyRows {
   /** One line an instance: why its row counts (bin/ratchet-explain). */
   def explained(m: QualityReport.Measurement): Seq[String] =
     counted(m).flatMap(c => c.found.map(f => s"${c.kind}\t${c.key}\tfinding\t${c.path}:${f.line}\t${f.what}"))
+
+  /** A per-source kind's rows: limit 0, and a source's count (JsonCursors, HandJson, PortDecorators). */
+  def perSource(kind: String, found: Map[String, Seq[Safety.Finding]]): Seq[String] =
+    s"limit\t$kind\t0" +: found.toSeq.filter(_._2.nonEmpty).sortBy(_._1).map((path, each) => s"$kind\t$path\t${each.size}")
+
+  /** A per-source kind's instances, one line each: why its row counts (bin/ratchet-explain). */
+  def perSourceExplained(kind: String, found: Map[String, Seq[Safety.Finding]]): Seq[String] =
+    found.toSeq.sortBy(_._1).flatMap((path, each) => each.map(f => s"$kind\t$path\tfinding\t$path:${f.line}\t${f.what}"))
 }

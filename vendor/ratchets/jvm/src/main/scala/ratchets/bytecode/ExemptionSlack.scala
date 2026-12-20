@@ -13,13 +13,13 @@ package ratchets.bytecode
   *   - BUILDS ANOTHER: used only while the class is built (its constructor or its body's initialisers), held by no
   *     field and used by no method after: it only builds another value the class keeps;
   *   - CO-USED: two or more collaborators used by exactly the same two or more methods -- every method using either
-  *     uses both (a group only ONE method uses is that method's orchestration, not one concept: movies' version cut it,
+  *     uses both (a group only ONE method uses is that method's orchestration, not one concept: the earlier version cut it,
   *     which put a composition root's 40 collaborators at 3);
   *   - REACHED THROUGH: a collaborator used only by methods that also use another one, which hands it out (a method of
   *     that one's returns it): the class reaches through that one, which could answer for it instead;
   *   - ONLY BESIDE (a hint, not cut): used only by methods that also use another one which does not hand it out;
   *   - BUILT HERE (no cut): constructed while the class is built and used by no method after -- the class is wiring it
-  *     (a sub-controller, a client): injecting it instead keeps it counted, so the estimate keeps it. (Movies' version
+  *     (a sub-controller, a client): injecting it instead keeps it counted, so the estimate keeps it. (The earlier version
   *     read such a product as a builder and cut it, which put a controller building two sub-controllers at 0.)
   *   - OWN STATE (no cut): no constructor parameter, yet the class constructs it or a field holds it, and a method uses
   *     it -- a cache, a ref, a client it wraps (VendorDepositReconciler's TtlCaches): wrapping it with another
@@ -41,7 +41,7 @@ package ratchets.bytecode
   * The estimate is the targets left after the suggested cuts (the union rule: what remains, each collaborator once); a
   * fold leaves none. An exemption within the limit after its cut may be stale; a frozen row a candidate cut.
   *
-  * Ported from the movies repository (4434555da), where it read `class` rows only; core has none, so it reads every
+  * Ported from the earlier standalone tool, where it read `class` rows only; core has none, so it reads every
   * fan-out exemption naming one class and every frozen fan-out row. Compiled twice, as Coupling.scala is: into the
   * build and into common's tests (ExemptionSlackSpec, which replays the captured real classes:
   * [[ExemptionSlackCapture]]).

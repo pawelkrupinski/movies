@@ -2,8 +2,8 @@ package ratchets.quality
 
 import scala.meta.*
 
-/** THE DISPATCH HEADS of the Scala `mixed` measure (core CLAUDE.md, "Code quality ratchets"; ported from movies
-  * 2026-12-17, lane a1: a branch that only DISPATCHES on a pure decision's result is not counted; the owner,
+/** THE DISPATCH HEADS of the Scala `mixed` measure (ported from the earlier standalone tool
+  * 2026-12-17: a branch that only DISPATCHES on a pure decision's result is not counted; the owner,
   * 2026-12-04). A HEAD is a `match` or an `if`
   *   - on a DECIDED value: a call (`Refresh.decide(movie, fetched, now)`) -- its receiver a plain path, never another
   *     call --, a val bound to one, a member of one (`outcome.changed`) or its negation; or, for a `match` only, a

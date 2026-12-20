@@ -2,7 +2,7 @@ package ratchets.quality
 
 import scala.collection.mutable
 
-/** The text of a test source as the test-clone measure counts it (core standards lane T6, 2026-12-12; Paweł: "adjust
+/** The text of a test source as the test-clone measure counts it (2026-12-12; Paweł: "adjust
   * criteria so the things that would make the tests less readable are not counted"). A test states its own expectations
   * inline and keeps its argument names, so a repeat of those is no duplication to fold. Before CPD reads a source, each
   * expectation below becomes one token of its own and each label is blank, every line break kept (so every copy's lines

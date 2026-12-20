@@ -2,6 +2,7 @@ package ratchets.quality
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
+import ratchets.config.Knowledge
 
 /** WHERE EACH METHOD OF A SOURCE IS, for the refactoring tools that work on the methods a change touches
   * (bin/mutation-check, bin/coverage-touched: bin/touched_methods.py intersects these spans with a diff's hunks). The
@@ -11,7 +12,7 @@ import java.nio.file.{Files, Path, Paths}
   * ratchets.quality.MethodSpans --root <repository> --out <tsv> <path>...
   *
   * writes `path<TAB>key<TAB>first line<TAB>last line` for every method of each given source (a path from the root); a
-  * source scalameta cannot parse fails the run, naming it. Ported from the movies repository's quality.MethodSpans
+  * source scalameta cannot parse fails the run, naming it. Ported from the earlier standalone tool's MethodSpans
   * (2026-12-10).
   */
 object MethodSpans {
@@ -24,7 +25,7 @@ object MethodSpans {
   /** Every method span of one source's text, keyed as [[QualityReport]] keys a method. */
   def of(path: String, text: String): Either[String, Seq[Span]] =
     MethodMeasures
-      .of(path, text)
+      .of(path, text, Knowledge.Base.sql) // spans are lines and names: no decision count, so no SQL names are needed
       .map(QualityReport.keyed(path, _).map(m => Span(path, m.key, m.method.startLine, m.method.endLine)))
 
   def main(args: Array[String]): Unit = {

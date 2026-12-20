@@ -1,12 +1,13 @@
 package ratchets.quality
 
+import ratchets.config.MeasureRules
 import java.nio.file.{Files, Path}
 
 import scala.jdk.CollectionConverters.*
 
 import ratchets.quality.QualityReport.SourceFile
 
-/** Duplicated blocks across the Scala TEST code (core standards lane R5, 2026-12-10, ported from movies' TestClones):
+/** Duplicated blocks across the Scala TEST code (2026-12-10, ported from the earlier tool's TestClones):
   * the production clone measure ([[Clones]]: PMD CPD, 50 tokens or more, `package` / `import` lines blanked) over every
   * test tree, each source read as [[TestCloneText]] counts it (lane T6, 2026-12-12, Paweł: "adjust criteria so the
   * things that would make the tests less readable are not counted"): its assertions, scalamock verifications and call
@@ -14,7 +15,7 @@ import ratchets.quality.QualityReport.SourceFile
   * own expectations inline and keeps its argument names. Each expectation is read as a token of its own, so it never
   * joins the setup either side of it into one run, and no copy spans an assertion's lines. The test sources are every
   * `<module>/src/test/scala` of a top-level module (the unit, `*_it`, `*_e2e`, smoke and postdeploy modules all keep
-  * theirs there) and `common_test`'s `src/main/scala`, which is test support compiled as main code.
+  * theirs there) and the `src/main/scala` of each `test-kit-module` row's module, which is test support compiled as main code.
   *
   * THE ROW. `test-clone-lines<TAB><path><TAB>N`: the lines of one test file that lie inside a clone copy (every clone
   * group's copy in the file, overlapping ranges counted once). Limit 0, so a file with any clone has a row; the ratchet
@@ -36,9 +37,6 @@ import ratchets.quality.QualityReport.SourceFile
   * The report still lists every group and its copies by set of files, as the plan asked (`## Test duplication`).
   */
 object TestClones {
-
-  /** The sources whose `src/main/scala` is test code. */
-  val Kits: Seq[String] = Seq("common_test")
 
   private val TestTree = "src/test/scala"
   private val MainTree = "src/main/scala"
@@ -100,13 +98,13 @@ object TestClones {
   }
 
   /** Every test Scala source under `root`, sorted by path. */
-  def testSources(root: Path): Seq[SourceFile] = {
+  def testSources(root: Path, rules: MeasureRules): Seq[SourceFile] = {
     val modules = Files.list(root)
     val trees =
       try
         modules.iterator.asScala.toList.flatMap { module =>
           val name = module.getFileName.toString
-          Seq(module.resolve(TestTree)) ++ (if (Kits.contains(name)) Seq(module.resolve(MainTree)) else Nil)
+          Seq(module.resolve(TestTree)) ++ (if (rules.testKitModules.contains(name)) Seq(module.resolve(MainTree)) else Nil)
         }
       finally modules.close()
     trees.filter(Files.isDirectory(_)).flatMap(scalaFiles).map(QualityReport.read(root, _)).sortBy(_.path)

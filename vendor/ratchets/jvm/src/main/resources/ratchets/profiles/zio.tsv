@@ -1,0 +1,20 @@
+# profile zio: ZIO: mutable cells and runtimes are state; the clock, randomness, console, system and runtime are the world
+# rows: kind<TAB>value[<TAB>value]; kinds: stateful, parent, effect-call, log-call, client-call, driver-run, dynamic-run, route-builder,
+# environment-touch, sql-quote, sql-lift, endpoint-name, endpoint-suffix, request-builder (see ratchets.config.Knowledge).
+stateful	zio.Ref
+stateful	zio.Queue
+stateful	zio.Hub
+stateful	zio.Promise
+stateful	zio.Semaphore
+stateful	zio.Fiber
+stateful	zio.Runtime
+stateful	zio.Scope
+stateful	zio.stream.SubscriptionRef
+effect-call	zio.Clock
+effect-call	zio.Random
+effect-call	zio.Console
+effect-call	zio.System
+effect-call	zio.Runtime
+effect-call	zio.Unsafe
+higher-order	mapZIO
+higher-order	foreachZIO

@@ -3,7 +3,7 @@ package ratchets.quality
 import scala.meta.*
 import scala.meta.transversers.XtensionCollectionLikeUI
 
-/** THE JSON CURSOR WALKS (core standards lane J1, 2026-12-13; Paweł: "don't use raw json parsing like that whenever
+/** THE JSON CURSOR WALKS (2026-12-13; Paweł: "don't use raw json parsing like that whenever
   * possible, try to map the content to case class using circe mechanisms"): a hand-written walk of circe's cursor
   * instead of a decoder derived for a case class. Read from a source's scalameta tree, per source, one finding for
   * each:
@@ -35,14 +35,9 @@ object JsonCursors {
       .sortBy(_.line)
 
   /** The `json-cursor` rows: limit 0, and a source's count. */
-  def rows(jsonCursors: Map[String, Seq[Safety.Finding]]): Seq[String] =
-    "limit\tjson-cursor\t0" +: jsonCursors.toSeq.filter(_._2.nonEmpty).sortBy(_._1).map { (path, found) =>
-      s"json-cursor\t$path\t${found.size}"
-    }
+  def rows(jsonCursors: Map[String, Seq[Safety.Finding]]): Seq[String] = SafetyRows.perSource("json-cursor", jsonCursors)
 
   /** One line an instance: why its row counts (bin/ratchet-explain). */
   def explained(jsonCursors: Map[String, Seq[Safety.Finding]]): Seq[String] =
-    jsonCursors.toSeq
-      .sortBy(_._1)
-      .flatMap((path, found) => found.map(f => s"json-cursor\t$path\tfinding\t$path:${f.line}\t${f.what}"))
+    SafetyRows.perSourceExplained("json-cursor", jsonCursors)
 }

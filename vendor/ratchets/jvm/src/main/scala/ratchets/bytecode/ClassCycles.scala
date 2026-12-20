@@ -6,7 +6,7 @@ package ratchets.bytecode
   * package cycles a split would make read the same edges) -- and, for a proposed order of groups of its classes (bottom
   * up), every class edge pointing UP that order: what the split must cut first.
   *
-  * Ported from the movies repository (4434555da). Compiled twice, as Coupling.scala is: into the build and into
+  * Ported from the earlier standalone tool. Compiled twice, as Coupling.scala is: into the build and into
   * common's tests (ClassCyclesSpec).
   */
 object ClassCycles {
@@ -19,7 +19,7 @@ object ClassCycles {
 
   /** A proposed order over groups of a package's classes, bottom (first) up: `groups` in order, and each class's group
     * -- the first whose patterns match it (a class name, full or relative to the package, `*` any run of characters:
-    * `VendorClient,Vendor*Repo`, `*Service`, `sweep.*`). A class no group matches stands outside the order.
+    * `FooClient,Foo*Repo`, `*Service`, `sweep.*`). A class no group matches stands outside the order.
     */
   final case class Order(groups: Seq[(String, Seq[String])]) {
     def groupOf(pkg: String, name: String): Option[String] =

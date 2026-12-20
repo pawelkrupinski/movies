@@ -1,7 +1,7 @@
 package ratchets.quality
 
-/** THE `effect` RULE for Scala (core CLAUDE.md, "Code quality ratchets"; movies' design lint `effect`, ported
-  * 2026-12-17, lane a1): a production source outside the adapters and composition roots of
+/** THE `effect` RULE for Scala (the design lint's `effect`, ported
+  * 2026-12-17): a production source outside the adapters and composition roots of
   * quality/baselines/effect-rules.tsv that touches the clock, a process or the environment directly -- the build's
   * touches (`sbt effectSites`' second output, project/MixedEffects.scala `touches`) -- should be handed it instead (an
   * injected `ClockService` or `java.time.Clock`, the configuration read at the root). One row a source,
