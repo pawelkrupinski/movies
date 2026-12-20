@@ -45,18 +45,9 @@ import tools.{ScheduledTick, Stoppable, TickRecorder}
  * stale-cinema enqueue runs on one machine, rotating — not on every machine.
  */
 class ScrapeReaper(
-  due:       DueScrapes,
-  scrapeTick: ScrapeTick,
-  interval:  ScrapeReaper.TickInterval = ScrapeReaper.TickInterval(1.minute),
-  // A small extra spacing before the (now post-hydrate) first tick, so it doesn't
-  // land on the same instant as the cache hydrate finishing. Defaults to 0 so the
-  // tests that drive `tick()` directly are unaffected.
-  initialDelay: ScrapeInitialDelay = ScrapeInitialDelay(0.seconds),
-  // How long each readiness wait blocks before logging and waiting again. We never
-  // tick against a not-ready mirror (that was the boot storm) — readiness itself
-  // now completes only once a hydrate SUCCEEDS or its bounded retry budget is spent
-  // (see MongoFreshnessStore.hydrateInPhases), so this just paces the holding log.
-  readyTimeout: ScrapeReaper.ReadyTimeout = ScrapeReaper.ReadyTimeout(30.seconds),
+  // The due set (its roster and its readiness) and the tick that does the work of each wake.
+  scrapes:   ScrapeReaper.Scrapes,
+  timing:    ScrapeReaper.Timing = ScrapeReaper.Timing(),
   runStore: ScheduledRunStore = AlwaysClaimScheduledRunStore,
   clock:    Clock,
   // Runs the readiness wait and the ticks; a spec hands in a stepped one to cross the delays by hand.
@@ -66,13 +57,13 @@ class ScrapeReaper(
 ) extends Stoppable with Logging {
 
   def start(): Unit = {
-    if (due.rosterSize == 0) { logger.info("ScrapeReaper: no cinemas; not starting."); return }
+    if (scrapes.due.rosterSize == 0) { logger.info("ScrapeReaper: no cinemas; not starting."); return }
     // Defer onto the scheduler thread so we can block it on the freshness hydrate
     // without holding up boot wiring; it then schedules the periodic ticks.
     scheduler.execute(() => ScheduledTick.logged("ScrapeReaper start", logger)(awaitReadyThenStart()))
     // Armed now, not once the freshness mirror is ready: a hydrate that never finishes is no scraping too.
-    ticks.started(ScrapeTick.Name, interval.value, initialDelay.value)
-    logger.info(s"ScrapeReaper started over ${due.rosterSize} cinemas, first tick after freshness hydrate then ${initialDelay.value.toSeconds}s, every ${interval.value.toSeconds}s.")
+    ticks.started(ScrapeTick.Name, timing.interval.value, timing.initialDelay.value)
+    logger.info(s"ScrapeReaper started over ${scrapes.due.rosterSize} cinemas, first tick after freshness hydrate then ${timing.initialDelay.value.toSeconds}s, every ${timing.interval.value.toSeconds}s.")
   }
 
   // Wait until the scrape freshness stamps are actually loaded, THEN begin the
@@ -84,28 +75,40 @@ class ScrapeReaper(
   // drained the shared-CPU credit balance and slowed the next restart's hydrate,
   // storming again.
   private def awaitReadyThenStart(): Unit = {
-    while (!Try(Await.ready(due.whenReady, readyTimeout.value)).isSuccess)
+    while (!Try(Await.ready(scrapes.due.whenReady, timing.readyTimeout.value)).isSuccess)
       logger.info("ScrapeReaper: freshness mirror still hydrating; holding scrape ticks (no cold re-scrape).")
     // The schedule records only that it started: the tick's work completes it ([[ScrapeTick]]).
-    scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded(ScrapeTick.Name, interval.value, logger,
-      TickRecorder.completedByTheWork(ticks))(tickIfClaimed(clock.instant())), initialDelay.value.toMillis, interval.value.toMillis, TimeUnit.MILLISECONDS)
+    scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded(ScrapeTick.Name, timing.interval.value, logger,
+      TickRecorder.completedByTheWork(ticks))(tickIfClaimed(clock.instant())), timing.initialDelay.value.toMillis, timing.interval.value.toMillis, TimeUnit.MILLISECONDS)
   }
 
   /** Tick only if this machine wins the current minute's occurrence claim —
    *  otherwise another machine is enqueuing this window's stale cinemas, so
    *  skip (a no-op, which completes). Returns the number enqueued (0 when the claim was lost). */
   private[tasks] def tickIfClaimed(now: Instant): Int = {
-    val key = OccurrenceKey.at("scrape", now.toEpochMilli, interval.value, 0.seconds)
-    if (runStore.claim(key)) tick(now) else { scrapeTick.skipped(now); 0 }
+    val key = OccurrenceKey.at("scrape", now.toEpochMilli, timing.interval.value, 0.seconds)
+    if (runStore.claim(key)) tick(now) else { scrapes.tick.skipped(now); 0 }
   }
 
   /** One tick's work ([[ScrapeTick]]). Package-private so tests can drive it directly — bypasses the occurrence claim. */
-  private[tasks] def tick(now: Instant = clock.instant()): Int = scrapeTick.run(now)
+  private[tasks] def tick(now: Instant = clock.instant()): Int = scrapes.tick.run(now)
 
   override def stop(): Unit = { scheduler.shutdown(); () }
 }
 
 object ScrapeReaper {
+  /** What the reaper schedules: the `due` set (the roster it reaps, and when its freshness stamps are loaded) and the `tick`
+   *  whose work each wake does. */
+  final case class Scrapes(due: DueScrapes, tick: ScrapeTick)
+
+  /** When the reaper wakes. `initialDelay`: a small extra spacing before the (now post-hydrate) first tick, so it doesn't land
+   *  on the same instant as the cache hydrate finishing; 0 by default so the tests that drive `tick()` directly are unaffected.
+   *  `readyTimeout`: how long each readiness wait blocks before logging and waiting again. We never tick against a not-ready
+   *  mirror (that was the boot storm) — readiness itself now completes only once a hydrate SUCCEEDS or its bounded retry budget
+   *  is spent (see MongoFreshnessStore.hydrateInPhases), so this just paces the holding log. */
+  final case class Timing(interval: TickInterval = TickInterval(1.minute), initialDelay: ScrapeInitialDelay = ScrapeInitialDelay(0.seconds),
+                          readyTimeout: ReadyTimeout = ReadyTimeout(30.seconds))
+
 
   /** How often the reaper wakes to enqueue what has come due. */
   final case class TickInterval(value: FiniteDuration) extends AnyVal

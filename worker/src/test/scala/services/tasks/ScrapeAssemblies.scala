@@ -47,7 +47,7 @@ object ScrapeReapers {
         override protected def scheduleSlice(delay: FiniteDuration, task: Runnable): Unit = deferred(delay, task)
       }
     }
-    new ScrapeReaper(due, tick, interval, initialDelay, readyTimeout, runStore, clock, scheduler, ticks)
+    new ScrapeReaper(ScrapeReaper.Scrapes(due, tick), ScrapeReaper.Timing(interval, initialDelay, readyTimeout), runStore, clock, scheduler, ticks)
   }
 }
 
