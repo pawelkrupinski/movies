@@ -60,7 +60,7 @@ trait ReadModelWiring { self: Wiring =>
   lazy val readModelStreams: ReadModelStreams = new ReadModelStreams(readModelRepository, webReadModel,
     readModelReloadInterval, readModelColdRetryInterval, webReadModelStreamMetrics, clock)
   lazy val readModelUpkeep: ReadModelUpkeep = managedResources.stopping(new ReadModelUpkeep(webReadModel, readModelStreams,
-    readModelReloadInterval, readModelColdRetryInterval, ticks = ticks, threadPools = threadPools, sleep = sleep))
+    ReadModelUpkeep.Cadence(readModelReloadInterval, readModelColdRetryInterval), ticks = ticks, threadPools = threadPools, sleep = sleep))
 
   // Read at scrape time, so the model (forced at boot) is never built by the metric.
   lazy val webReadModelStreamMetrics = new services.metrics.web.WebReadModelStreamMetrics(webJvmMetrics.registry, country.code,

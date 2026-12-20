@@ -18,10 +18,8 @@ class ReadModelUpkeep(
     model: WebReadModel,
     streams: ReadModelStreams,
     // The backstop reload and the cold-start retry cadences (`KINOWO_READMODEL_RELOAD_SECONDS` /
-    // `…_COLD_RETRY_SECONDS`, resolved by the web root); the compiled-in ones for specs.
-    reloadInterval:    ReadModelReloadInterval,
-    coldRetryInterval: ReadModelColdRetryInterval,
-    driftSettle:       ReadModelUpkeep.DriftSettle = ReadModelUpkeep.DefaultDriftSettle,
+    // `…_COLD_RETRY_SECONDS`, resolved by the web root) and the drift settle; the compiled-in ones for specs.
+    cadence:           ReadModelUpkeep.Cadence,
     // Where each completed backstop and cold-retry tick is reported (`ScheduledTickStale`).
     ticks:             TickRecorder = TickRecorder.Unrecorded,
     threadPools:       ThreadPools,
@@ -46,34 +44,34 @@ class ReadModelUpkeep(
       // same minute as a worker prune burst, never at two consecutive ticks) -- a full corpus
       // decode bought for an event already on its way. A lost event is still missing after
       // the settle; an in-flight one is not.
-      sleep(driftSettle.value)
+      sleep(cadence.driftSettle.value)
       model.drift() match {
         case Some(confirmed) =>
           logger.info(s"WebReadModel backstop: drift detected — reloading ($confirmed).")
           model.reloaded()
         case None =>
-          logger.info(s"WebReadModel backstop: count mismatch settled within ${driftSettle.value} ($first) — no reload.")
+          logger.info(s"WebReadModel backstop: count mismatch settled within ${cadence.driftSettle.value} ($first) — no reload.")
           TickRun.Completed
       }
     }
 
   // lazy: the pool is made when the upkeep starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
   private lazy val scheduler   = threadPools.scheduler("web-read-model")
-  private val BackstopSeconds  = reloadInterval.value.toSeconds
+  private val BackstopSeconds  = cadence.reload.value.toSeconds
   // Far tighter than the backstop because the state it recovers from is a blank site, not
   // drift. Once hydrated a tick is one field read; until then each is a full reload, which is
   // the point — a pod that has not read the corpus whole is not ready (`hydrated`).
-  private val ColdRetrySeconds = coldRetryInterval.value.toSeconds
+  private val ColdRetrySeconds = cadence.coldRetry.value.toSeconds
 
   def start(): Unit = {
     streams.open()
-    ticks.started("read-model-backstop", reloadInterval.value, reloadInterval.value)
-    ticks.started("read-model-cold-retry", coldRetryInterval.value, coldRetryInterval.value)
+    ticks.started("read-model-backstop", cadence.reload.value, cadence.reload.value)
+    ticks.started("read-model-cold-retry", cadence.coldRetry.value, cadence.coldRetry.value)
     scheduler.scheduleAtFixedRate(
-      () => ScheduledTick.recorded("read-model-backstop", reloadInterval.value, logger, ticks)(backstopTick()),
+      () => ScheduledTick.recorded("read-model-backstop", cadence.reload.value, logger, ticks)(backstopTick()),
       BackstopSeconds, BackstopSeconds, TimeUnit.SECONDS)
     scheduler.scheduleAtFixedRate(
-      () => ScheduledTick.recorded("read-model-cold-retry", coldRetryInterval.value, logger, ticks)(streams.coldRetryTick()),
+      () => ScheduledTick.recorded("read-model-cold-retry", cadence.coldRetry.value, logger, ticks)(streams.coldRetryTick()),
       ColdRetrySeconds, ColdRetrySeconds, TimeUnit.SECONDS)
     logger.info(s"WebReadModel started; backstop reload every ${BackstopSeconds}s; " +
       s"cold retry every ${ColdRetrySeconds}s; " +
@@ -91,6 +89,9 @@ class ReadModelUpkeep(
 object ReadModelUpkeep {
   val DefaultReloadInterval: ReadModelReloadInterval       = ReadModelReloadInterval(30.minutes)
   val DefaultColdRetryInterval: ReadModelColdRetryInterval = ReadModelColdRetryInterval(30.seconds)
+
+  /** How often the upkeep ticks and how long its backstop settles a drift: the three durations that travel together. */
+  final case class Cadence(reload: ReadModelReloadInterval, coldRetry: ReadModelColdRetryInterval, driftSettle: DriftSettle = DefaultDriftSettle)
 
   /** How long the backstop waits before re-counting a mismatch (see `backstopTick`): long enough
    *  for a write's change event to reach the model, short enough to hold its one thread briefly. */

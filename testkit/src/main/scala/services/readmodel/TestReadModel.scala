@@ -52,8 +52,8 @@ object TestReadModel {
     val model   = WebReadModel.opened(reader, clock = clock, servingCountry = servingCountry)
     val streams = new ReadModelStreams(reader, model, ReadModelUpkeep.DefaultReloadInterval, ReadModelUpkeep.DefaultColdRetryInterval,
       streamMetrics, clock)
-    new KeptReadModel(model, streams, new ReadModelUpkeep(model, streams, ReadModelUpkeep.DefaultReloadInterval,
-      ReadModelUpkeep.DefaultColdRetryInterval, driftSettle, ticks, tools.ThreadPools.Unmanaged, sleep))
+    new KeptReadModel(model, streams, new ReadModelUpkeep(model, streams,
+      ReadModelUpkeep.Cadence(ReadModelUpkeep.DefaultReloadInterval, ReadModelUpkeep.DefaultColdRetryInterval, driftSettle), ticks, tools.ThreadPools.Unmanaged, sleep))
   }
 
   /** The projected store alone, for a spec that wants its own [[WebReadModel]]
