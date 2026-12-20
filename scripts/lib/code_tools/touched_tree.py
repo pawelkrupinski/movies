@@ -333,8 +333,11 @@ def build_seed(seeded: Optional[str], checkout_head: Optional[str], head: str, r
 
 
 def run_sbt(runner: Runner, env: Dict[str, str], directory: str, log: str, commands: Sequence[str]) -> int:
-    """`commands` in the kept sbt server of `directory` (the caller's scripts/sbt-warm, or $KINOWO_TOUCHED_SBT)."""
-    return runner.run(Command([sbt_of(env), *commands], sbt_env(env), log=log, cwd=directory, timeout=SBT_BOUND))
+    """`commands` in the kept sbt server of `directory` (the caller's scripts/sbt-warm, or $KINOWO_TOUCHED_SBT). Not
+    bounded here: it runs in the caller's own process group, inside the governor ticket whose call is bounded (SBT_BOUND
+    in `governed`), so ending that group ends sbt-warm's client too -- a bound of its own would put it in a session out of
+    that group's reach. A negative status is the signal that ended it."""
+    return runner.run(Command([sbt_of(env), *commands], sbt_env(env), log=log, cwd=directory))
 
 
 def worktree_places(env: Dict[str, str], tools: str, home: str) -> Tuple[str, str]:
@@ -365,4 +368,9 @@ if __name__ == "__main__":
     # inside a governor ticket: python3 touched_tree.py sbt <dir> <log> <command>...
     if len(sys.argv) < 5 or sys.argv[1] != "sbt":
         sys.exit("usage: touched_tree.py sbt <dir> <log> <command>...")
-    sys.exit(run_sbt(SubprocessRunner(), dict(machine.environment()), sys.argv[2], sys.argv[3], sys.argv[4:]))
+    status = run_sbt(SubprocessRunner(), dict(machine.environment()), sys.argv[2], sys.argv[3], sys.argv[4:])
+    if status < 0:  # sbt died of a signal: die of the same one, as the exec this replaced did, not exit 256 - N
+        if -status not in (signal.SIGKILL, signal.SIGSTOP):  # whose disposition cannot be set
+            signal.signal(-status, signal.SIG_DFL)
+        machine.send(machine.own_pid(), -status)
+    sys.exit(status)

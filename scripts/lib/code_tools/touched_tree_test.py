@@ -3,6 +3,7 @@ Run: python3 scripts/lib/code_tools/touched_tree_test.py"""
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -56,6 +57,17 @@ class TicketedSbtTest(unittest.TestCase):
                 text = f.read()
         self.assertEqual(3, done.returncode)
         self.assertEqual([os.path.realpath(work), "args: compile test"], text.splitlines())
+
+    def test_sbt_ended_by_a_signal_ends_the_tool_by_the_same_signal(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            stub = os.path.join(work, "sbt-stub")
+            with open(stub, "w") as f:
+                f.write('#!/bin/sh\nkill -KILL $$\n')
+            os.chmod(stub, 0o755)
+            tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "touched_tree.py")
+            done = subprocess.run([sys.executable, "-B", tool, "sbt", work, os.path.join(work, "sbt.log"), "compile"],
+                                  env={**os.environ, "KINOWO_TOUCHED_SBT": stub}, capture_output=True, check=False)
+        self.assertEqual(-signal.SIGKILL, done.returncode)
 
 
 if __name__ == "__main__":
