@@ -86,7 +86,8 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
     val listing = CorpusListing.read(plStack.movieRepository)
     val stack   = new DebugStack(Country.Poland, plStack.movieRepository,
       plStack.ratingCadenceReader, plStack.attemptReader,
-      corpusListing = Some(() => DebugSnapshot(listing, Some(readAt.minusSeconds(10)), Some(readAt))), clock = tools.SpecClock.Pinned)
+      snapshots = DebugStack.Snapshots(corpusListing = Some(() => DebugSnapshot(listing, Some(readAt.minusSeconds(10)), Some(readAt)))),
+      clock = tools.SpecClock.Pinned)
     val html = contentAsString(TestDebugController.build(Seq.empty, Mode.Dev,
       debugCountries = Some(DebugCountries.single(stack)),
       clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))._1.debug().apply(FakeRequest(GET, "/debug")))

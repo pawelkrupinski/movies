@@ -76,9 +76,8 @@ trait DebugWiring { self: Wiring =>
     ratingCadenceReader.all())
   private lazy val bootDebugStack: DebugStack = new DebugStack(
     country, movieRepository, ratingCadenceReader, enrichmentAttemptReader,
-    mirrorFreshness        = mirrorFreshnessOf(movieMirrorConnection),
-    corpusListing          = Some(() => bootDebugListing.get()),
-    ratingCadenceSnapshot  = Some(() => bootDebugCadence.get()), clock = clock)
+    snapshots = DebugStack.Snapshots(mirrorFreshnessOf(movieMirrorConnection), corpusListing = Some(() => bootDebugListing.get()),
+      ratingCadenceSnapshot = Some(() => bootDebugCadence.get())), clock = clock)
   // One shared client for the extra countries: None in prod, when only one country
   // is deployed, or when MONGODB_URI is unset — then there are no extras and the
   // debug switch stays off. The root's `stop()` closes it.
@@ -107,9 +106,8 @@ trait DebugWiring { self: Wiring =>
         val stack = new DebugStack(country, stores.repository,
           new services.cadence.MongoRatingCadenceReader(conn.database),
           new services.attempts.MongoEnrichmentAttemptStore(conn.database),
-          ratingCadenceSnapshot  = Some(() => cadence.get()),
-          mirrorFreshness        = freshness,
-          corpusListing          = Some(() => listing.get()), clock = clock)
+          snapshots = DebugStack.Snapshots(freshness, corpusListing = Some(() => listing.get()), ratingCadenceSnapshot = Some(() => cadence.get())),
+          clock = clock)
         (country, conn, stack, Seq(listing, cadence))
       }
     }

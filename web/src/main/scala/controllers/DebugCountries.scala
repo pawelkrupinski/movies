@@ -31,27 +31,32 @@ final class DebugStack(
   val movieRepository:       MovieRepositoryReader & MovieChangeFeed,
   val ratingCadenceReader:   RatingCadenceReader,
   val attemptReader:         EnrichmentAttemptReader,
-  // How far behind the local read-mirror this stack reads through is. Defaults
-  // to "not mirrored" — prod, and every test that wires a stack by hand, read
-  // their data straight from the source and so have no copy that could be stale.
-  val mirrorFreshness:        MirrorFreshness = MirrorFreshness.notMirrored,
-  corpusListing:              Option[() => DebugSnapshot[CorpusListing]] = None,
-  ratingCadenceSnapshot:      Option[() => DebugSnapshot[Seq[(String, models.RatingChangeStats)]]] = None,
+  // How its whole-collection reads are served, and how far behind the local read-mirror they are. Defaults to every read
+  // straight from the source: prod, and every test that wires a stack by hand, have no copy that could be stale.
+  snapshots:                  DebugStack.Snapshots = DebugStack.Snapshots(),
   // What the default listing's each read takes the latest title year off, once (CLAUDE.md, "Read once").
   clock:                      java.time.Clock
 ) {
   /** The `movies` corpus without showtimes — the `/debug` table, and the titles
    *  `/debug/cadence` names its films by. */
   val listing: () => DebugSnapshot[CorpusListing] =
-    corpusListing.getOrElse(DebugSnapshot.readNow(mirrorFreshness)(CorpusListing.read(movieRepository)(using services.evidence.LatestTitleYear.of(clock))))
+    snapshots.corpusListing.getOrElse(DebugSnapshot.readNow(snapshots.mirrorFreshness)(CorpusListing.read(movieRepository)(using services.evidence.LatestTitleYear.of(clock))))
 
   /** Every `rating_cadence` record — `/debug/cadence`. */
   val ratingCadence: () => DebugSnapshot[Seq[(String, models.RatingChangeStats)]] =
-    ratingCadenceSnapshot.getOrElse(DebugSnapshot.readNow(mirrorFreshness)(ratingCadenceReader.all()))
+    snapshots.ratingCadenceSnapshot.getOrElse(DebugSnapshot.readNow(snapshots.mirrorFreshness)(ratingCadenceReader.all()))
 
   /** A film's per-source enrichment log, read from this stack's attempt and cadence stores ([[FilmAttemptReport]]). */
   def attemptReport(tmdbId: Option[TmdbId])(using scala.concurrent.ExecutionContext): Seq[SourceAttemptStatus] =
     FilmAttemptReport.buildFrom(tmdbId, attemptReader, ratingCadenceReader)
+}
+
+object DebugStack {
+  /** How a stack's whole-collection reads are served: how far behind the read-mirror they are, and the corpus listing and
+   *  cadence records a wiring serves from a [[RefreshingSnapshot]] in place of reading per request. */
+  final case class Snapshots(mirrorFreshness: MirrorFreshness = MirrorFreshness.notMirrored,
+                             corpusListing: Option[() => DebugSnapshot[CorpusListing]] = None,
+                             ratingCadenceSnapshot: Option[() => DebugSnapshot[Seq[(String, models.RatingChangeStats)]]] = None)
 }
 
 /** The `/debug` corpus table's rows, RENDERED: a row is a pure function of its record,

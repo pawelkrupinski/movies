@@ -77,7 +77,7 @@ class WebWiringClockSpec extends AnyFlatSpec with Matchers {
       override lazy val debugCountries: DebugCountries = DebugCountries.of(
         new DebugStack(models.Country.default, movieRepository, ratingCadenceReader,
           enrichmentAttemptReader,
-          mirrorFreshness = () => Some(Pinned.minusSeconds(300)), clock = clock),
+          snapshots = DebugStack.Snapshots(mirrorFreshness = () => Some(Pinned.minusSeconds(300))), clock = clock),
         Map.empty, play.api.Mode.Dev)
     }
     contentAsString(wiring.cadenceController.cadence()(FakeRequest())) should include ("mirror 5m behind")
