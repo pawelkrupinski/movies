@@ -106,7 +106,7 @@ object IdentityProjectionPlan {
   def draftOf(index: ProjectionIndex, scope: ProjectionScope, normalizer: TitleNormalizer, slotSource: VenueSlotSource,
               memo: VenueSlotMemo = VenueSlotMemo.none, shapes: FilmShapes = FilmShapes.none,
               changed: Set[ListingKey] = Set.empty): ProjectionDraft =
-    new ScopeDrafting(index, scope, normalizer, slotSource, memo, shapes, changed).draft
+    new ScopeDrafting(index, scope, normalizer, slotSource, ScopeDrafting.Carried(memo, shapes, changed)).draft
 }
 
 /** One venue of a drafted film: its listings' keys (not the listings — a venue read again holds new ones, and the old

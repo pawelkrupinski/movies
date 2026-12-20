@@ -8,8 +8,8 @@ import services.titles.TitleNormalizer
  *  ([[LeanVenueSlots]]), each film's record ([[FilmRecordDrafts]]) and the projection's draft as a whole ([[projectionDraft]]).
  *  The mutable state a run reads and writes — the memo of venue slots, the films' shapes — is written in that order. */
 private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: ProjectionScope, normalizer: TitleNormalizer,
-                                                 slotSource: VenueSlotSource, memo: VenueSlotMemo,
-                                                 shapes: FilmShapes, changed: Set[models.ListingKey]) {
+                                                 slotSource: VenueSlotSource, carried: ScopeDrafting.Carried) {
+  import carried.{changed, memo, shapes}
   import index.covered
   import FilmPlans.Planned
 
@@ -58,4 +58,10 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
     venueSlots.buildAll(planned)
     projectionDraft(planned, planned.map(records.filmDraftOf))
   }
+}
+
+private[identity] object ScopeDrafting {
+  /** What the previous run left for this one: the memo of venue slots it built, the films' shapes, and the listings that
+   *  changed since -- the incremental inputs of a draft, none of them needed by a whole-corpus run. */
+  final case class Carried(memo: VenueSlotMemo, shapes: FilmShapes, changed: Set[models.ListingKey])
 }
