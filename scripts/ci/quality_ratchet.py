@@ -21,7 +21,7 @@
 #                a method, partial-call a source (ratchets.quality.Safety: CLAUDE.md, "Errors are seen, calls are total,
 #                signatures are small"); no trailer admits a rise -- a new instance is fixed, or kept as a dated
 #                exception row (scala-mixed-exceptions.tsv, `Design: <why>`)
-#                and list-empty / list-append of ANY Scala source (ratchets.quality.ListIdioms: CLAUDE.md, "Lists: Nil, and
+#                and list-empty / list-append of ANY Scala source (ratchets.quality.ListEmpties / ListAppends: CLAUDE.md, "Lists: Nil, and
 #                prepend"), limit 0, which no exception row admits either
 #   typed-ids    string-id of a source: its ids declared a bare String / Int / Long  test/resources/scala-typed-ids-baseline.tsv  (none)
 #                (ratchets.quality.TypedIds: CLAUDE.md, "Typed ids, not strings"); only falls, as safety
@@ -49,7 +49,7 @@
 # mixed ratchet leaves it out of the measured rows (`check` and `update` alike), and scripts/design-rules/mixed_exceptions.py
 # holds it to its row's limit in the same pre-push step.
 #
-# THE DATA TABLES (test/resources/quality-data-tables.tsv: the hand-written tables the length ratchet does not hold) are
+# THE DATA TABLES (quality/baselines/quality-data-tables.tsv: the hand-written tables the length ratchet does not hold) are
 # checked by scripts/design-rules/data_tables.py, over the same measured rows, in the same pre-push step.
 #
 # A row is `kind<TAB>key<TAB>value`, `limit<TAB>kind<TAB>value` a kind's limit; `#` lines are comments. The measure
@@ -115,7 +115,7 @@ def owner(language: str) -> Callable[[str], bool]:
 
 
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
-LIST_KINDS = ("list-empty", "list-append")  # ratchets.quality.ListIdioms, every Scala source: limit 0, no exception row admits one
+LIST_KINDS = ("list-empty", "list-append")  # ratchets.quality.ListEmpties / ListAppends, every Scala source: limit 0, no exception row admits one
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
 POINT_KINDS = ("point-marker",)  # ratchets.quality.PointMarkers, every test source: a misplaced marker (limit 0, never kept)
@@ -267,7 +267,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   parameters         <path>:<Owner.method|.this>, its explicit parameters past the limit 6
 #   list-empty         <path> of ANY Scala source (tests and project/ too), its `List.empty` / `List()` (write `Nil`)
 #   list-append        <path> of any Scala source, its appends to a certain List (`:+`, `:+=`, `++ List(...)`): prepend and
-#                      reverse, or grow a Vector (ratchets.quality.ListIdioms; the owner, 2026-12-13: none, and no exception row)
+#                      reverse, or grow a Vector (ratchets.quality.ListAppends; the owner, 2026-12-13: none, and no exception row)
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
 # dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.""",
             "Fix it: make the error seen (log it at its level, count it, or return an outcome carrying it), make the call"
@@ -399,7 +399,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #   method-lines  <path>:<Owner.method>, the lines from its `def` (or member `val`/`var`/given alias) to its body's end
 #   file-lines    <path>, the source's lines
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (2026-12-16): a method or
-# source kept on purpose is a dated row of test/resources/quality-exceptions.tsv (a hand-written data table: quality-data-tables.tsv).""",
+# source kept on purpose is a dated row of test/resources/quality-exceptions.tsv (a hand-written data table: quality/baselines/quality-data-tables.tsv).""",
             "Split the method or the source (a class, an object, a file of its own), or keep it as a dated, specific row of"
             " test/resources/quality-exceptions.tsv (`Length: <why>`): no trailer admits a baseline row.",
             unadmitted=("method-lines", "file-lines"), table_kept=True),
