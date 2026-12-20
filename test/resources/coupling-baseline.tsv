@@ -1,47 +1,45 @@
-# THE COUPLING BASELINE (scripts/coupling-report --update writes it; scripts/ci/coupling_ratchet.py holds every push to it).
+# THE COUPLING BASELINE (bin/coupling-report --update writes it; bin/coupling_ratchet.py holds every push to it).
 # Production code only (*/src/main), from Zinc's class-dependency record and, between the classes of one source file,
-# their class files (project/Coupling.scala). One row a fact,
+# their class files (the ratchets library's Coupling). One row a fact,
 # `kind<TAB>key<TAB>value`:
 #   limit        fanout: a class without a fanout row (or an exemption) has at most this fan-out; fanout-measure: how
-#                fan-out is counted (2: a class's uses of its own file's top-level classes too; 3: a file's imports
-#                charged to the classes using them, not to its last class; 4: only collaborators, a data type none);
-#                new-package-ce: a
+#                fan-out is counted (1: only collaborators, a data type none, with a class's uses of its own file's
+#                top-level classes and a file's imports charged to the classes using them); new-package-ce: a
 #                package without a ce row at most this Ce; distance (hundredths) and distance-min-types: a package of
-#                that many types or more without a distance row (or an exemption) has at most this D
-#                distance-measure: how a package is counted (2: one of three or more segments with a layer-table
-#                row of its own apart from its parent)
-#   module-edge  <from>-><to>, the class references across it: a new pair is a new cross-module edge kind (the baseline
-#                holds the pair alone, at 1: scripts/ci/coupling_ratchet.py update writes no count, which nothing holds)
-#   cycle-edge   <from>-><to>, a package edge inside a package cycle (a strongly connected component): never held here --
-#                the package graph has no cycle, and the ratchet fails on any such row, in the code or in this file
-#   ce           <package>, its efferent coupling in packages (distinct outside packages its classes use): it may not rise
-#   fanout       <class>, its fan-out (distinct collaborators it uses) past the
+#                that many types or more without a distance row (or an exemption) has at most this D;
+#                distance-measure: how a package is counted (1: <root>.<service>.<area>, a deeper one with a
+#                layer-table row of its own apart from its parent; 2: the composition roots, `root` exemption rows,
+#                counted toward no package's types, Ca, Ce or D); logic-fanout, datafanout, databag and
+#                collaborator-distance: the data rules' limits, data-measure: how they are counted
+#   module-edge  <from>-><to>, the class references across it: a new pair is a new cross-module edge kind
+#   cycle-edge   <from>-><to>, a package edge inside a package cycle (a strongly connected component): FROZEN --
+#                the cycles the code had on 2026-11-20 may only shrink; a pair not held here fails, no trailer admits one
+#   ce           <package>, its efferent coupling in packages (distinct outside packages its classes use, the `ce-foundation`
+#                packages of quality/baselines/coupling-exemptions.tsv left out): it may not rise
+#   fanout       <class>, its fan-out (distinct collaborators it uses, a declared contract's members one) past the
 #                limit: FROZEN -- it may only fall; a new row is never admitted, only an exemption
-#                (test/resources/coupling-exemptions.tsv, with `Coupling: <why>`) lets a new class past the limit
+#                (quality/baselines/coupling-exemptions.tsv, with `Coupling: <why>`) lets a new class past the limit
 #   distance     <package>, its D in hundredths past the limit: frozen the same way
-#   datafanout   <class>, the DATA types a collaborator class uses (distinct types no fan-out counts) past the limit: frozen
-#                like fanout -- it may only fall, a new class past it fails; an opaque alias of a String, Int or Long (a
-#                typed id) is a primitive, counted neither here nor in a databag
-#   databag      <type>, the other types (any kind) a DATA type references past the limit: frozen the same way; a data type
-#                with more logic than a data type may hold (its class's or its object's) is a collaborator instead and takes
-#                no databag row, its own data uses held by datafanout (Coupling.logicHeavy, the owner, 2026-12-17)
-#   distance-cap <package>, its frozen distance row's CEILING (hundredths): its value on 2026-11-19 + 2; a split's
-#                +0.02 stops there, a fall lowers it with the row (min(ceiling, row + 2)) and nothing raises it;
-#                scripts/ci/coupling_ratchet.py update writes it (not couplingReport, whose rows carry none)
-#   layer-violation <from>-><to>, a package edge into a higher layer (test/resources/coupling-layers.tsv): never
-#                held here -- the ratchet fails on any (cut it, or allow it in the layer table with its why)
+#   distance-cap <package>, its frozen distance row's CEILING (hundredths): its value when frozen + 2; a split's
+#                +0.02 and a cycle trade's rise stop there, a fall lowers it with the row (min(ceiling, row + 2))
+#                and nothing raises it;
+#                bin/coupling_ratchet.py update writes it (not couplingReport, whose rows carry none)
+#   layer-violation <from>-><to>, a package edge into a higher layer (quality/baselines/coupling-layers.tsv), or
+#                <package>->? for a package no `layer` row places: an edge held here may stay and only go; a new one
+#                fails (cut it, or re-layer the table under `Coupling:`); an unplaced package always fails
 #   rank-violation <from>-><to>, inside an ordered layer an edge to a higher-ranked package, or <package>->? for a
-#                package of it with no `rank` row: never held here either -- the ratchet fails on any
-# A row added or raised lands only in a commit carrying `Coupling: <why>` (CLAUDE.md, Design rules); a fall is
+#                package of it with no `rank` row: held the same way
+#   logic-fanout, datafanout, databag <class>, collaborator-distance <package>: THE DATA RULES (the ratchets library's DataCoupling),
+#                frozen the same way: the fan-out counting the data types that hold logic too, the data types a
+#                collaborator uses, the types a data type uses, D over the collaborators alone (hundredths)
+# A row added or raised lands only in a commit carrying `Coupling: <why>` (the Coupling ratchet); a fall is
 # recorded by --update with no trailer. Module-edge weights are information: only the pair is held.
 limit	fanout	9
-limit	fanout-measure	5
+limit	fanout-measure	1
 limit	new-package-ce	8
 limit	distance	20
 limit	distance-min-types	8
 limit	distance-measure	2
-limit	datafanout	15
-limit	databag	9
 module-edge	common->base	1
 module-edge	common->geodata	1
 module-edge	common->http	1
@@ -64,10 +62,7 @@ module-edge	worker->http	1
 module-edge	worker->identity	1
 module-edge	worker->scrapers	1
 ce	clients	3
-ce	diagnostics	5
 ce	models	1
-ce	modules.moviestore	5
-ce	modules.timing	1
 ce	services	3
 ce	services.alerts	7
 ce	services.attempts	2
@@ -99,3 +94,142 @@ ce	services.users	3
 ce	settings	2
 ce	tools	1
 ce	tools.concurrent	0
+distance	services.scrapes	22
+distance-cap	services.scrapes	24
+limit	logic-fanout	9
+limit	datafanout	15
+limit	databag	9
+limit	collaborator-distance	20
+limit	data-measure	2
+collaborator-distance	services.closure	24
+databag	controllers.ApiFilm	10
+databag	controllers.TuneSamples	15
+databag	models.City	62
+databag	models.Country	16
+databag	models.SpanishRoster	11
+databag	services.identity.AcceptanceRuleTable	12
+databag	services.identity.FamilyAnatomy	10
+databag	services.identity.FullVenueSlots	11
+databag	services.identity.StoredIdentityConfidence	10
+databag	services.identity.agreement.PosterReading	14
+databag	services.sharecards.ShareCardInputs	11
+datafanout	services.cinemas.CinemaScraperCatalog	21
+datafanout	services.cinemas.pl.venues.DolnoslaskieVenues	36
+datafanout	services.cinemas.pl.venues.KujawskoPomorskieVenues	20
+datafanout	services.cinemas.pl.venues.LodzkieVenues	26
+datafanout	services.cinemas.pl.venues.LubelskieVenues	21
+datafanout	services.cinemas.pl.venues.MalopolskieVenues	42
+datafanout	services.cinemas.pl.venues.MazowieckieVenues	70
+datafanout	services.cinemas.pl.venues.PodkarpackieVenues	25
+datafanout	services.cinemas.pl.venues.PodlaskieVenues	16
+datafanout	services.cinemas.pl.venues.PomorskieVenues	34
+datafanout	services.cinemas.pl.venues.SlaskieVenues	57
+datafanout	services.cinemas.pl.venues.WarminskoMazurskieVenues	18
+datafanout	services.cinemas.pl.venues.WielkopolskieVenues	45
+datafanout	services.cinemas.pl.venues.ZachodniopomorskieVenues	24
+datafanout	services.readmodel.ReadModelProjection	16
+logic-fanout	diagnostics.FilmwebDiff	18
+logic-fanout	diagnostics.RosterAudit	15
+logic-fanout	modules.AppComponents	47
+logic-fanout	modules.WorkerMain	32
+logic-fanout	modules.moviestore.MongoMovies	24
+logic-fanout	modules.webwiring.AdminWiring	32
+logic-fanout	modules.webwiring.AuthWiring	17
+logic-fanout	modules.webwiring.CityPagesWiring	25
+logic-fanout	modules.webwiring.DebugWiring	42
+logic-fanout	modules.webwiring.MetricsWiring	24
+logic-fanout	modules.webwiring.MovieStoreWiring	18
+logic-fanout	modules.webwiring.ReadModelWiring	25
+logic-fanout	modules.webwiring.ReviewWiring	25
+logic-fanout	modules.webwiring.UsersWiring	23
+logic-fanout	modules.webwiring.Wiring	17
+logic-fanout	modules.wiring.AgreementWiring	76
+logic-fanout	modules.wiring.ChunkScrapeWiring	29
+logic-fanout	modules.wiring.ClosureWiring	18
+logic-fanout	modules.wiring.CorpusWiring	43
+logic-fanout	modules.wiring.DetailWiring	28
+logic-fanout	modules.wiring.EgressWiring	15
+logic-fanout	modules.wiring.HttpWiring	37
+logic-fanout	modules.wiring.IdentityModelWiring	70
+logic-fanout	modules.wiring.IdentityProjectionWiring	72
+logic-fanout	modules.wiring.InvariantAuditWiring	17
+logic-fanout	modules.wiring.MetricsWiring	33
+logic-fanout	modules.wiring.OperatorWiring	24
+logic-fanout	modules.wiring.RatingsWiring	39
+logic-fanout	modules.wiring.ReadModelWiring	24
+logic-fanout	modules.wiring.ResolutionWiring	30
+logic-fanout	modules.wiring.ScrapeWiring	68
+logic-fanout	modules.wiring.ShareCardWiring	53
+logic-fanout	modules.wiring.TaskQueueWiring	27
+logic-fanout	modules.wiring.WorkerMetrics	40
+logic-fanout	modules.wiring.WorkerWiring	63
+logic-fanout	services.cinemas.CinemaScraperCatalog	26
+logic-fanout	services.cinemas.PolishScraperCatalog	20
+logic-fanout	services.cinemas.UkScraperCatalog	82
+logic-fanout	services.cinemas.pl.venues.DolnoslaskieVenues	13
+logic-fanout	services.cinemas.pl.venues.LodzkieVenues	13
+logic-fanout	services.cinemas.pl.venues.LubelskieVenues	12
+logic-fanout	services.cinemas.pl.venues.MalopolskieVenues	11
+logic-fanout	services.cinemas.pl.venues.MazowieckieVenues	26
+logic-fanout	services.cinemas.pl.venues.PodkarpackieVenues	18
+logic-fanout	services.cinemas.pl.venues.PodlaskieVenues	11
+logic-fanout	services.cinemas.pl.venues.PolishTowns	18
+logic-fanout	services.cinemas.pl.venues.PomorskieVenues	13
+logic-fanout	services.cinemas.pl.venues.SlaskieVenues	17
+logic-fanout	services.cinemas.pl.venues.WielkopolskieVenues	11
+logic-fanout	services.identity.Acceptance	10
+logic-fanout	services.identity.AcceptanceFactRules	11
+logic-fanout	services.identity.AcceptanceRuleTable	11
+logic-fanout	services.identity.AcceptanceTitleRules	11
+logic-fanout	services.identity.ClusterVoting	15
+logic-fanout	services.identity.ConstraintEdges	15
+logic-fanout	services.identity.CorpusContext	10
+logic-fanout	services.identity.Deciding	12
+logic-fanout	services.identity.Families	12
+logic-fanout	services.identity.FamilyAnatomy	10
+logic-fanout	services.identity.FamilyIndex	14
+logic-fanout	services.identity.FamilyScope	13
+logic-fanout	services.identity.FeedLinkOverrule	13
+logic-fanout	services.identity.IdentityResolver	12
+logic-fanout	services.identity.IncrementalResolver	15
+logic-fanout	services.identity.ListingCannotLinks	10
+logic-fanout	services.identity.ListingScoring	13
+logic-fanout	services.identity.LiveCorpus	11
+logic-fanout	services.identity.NodeCandidates	11
+logic-fanout	services.identity.PopulationMonotonicity	13
+logic-fanout	services.identity.ResolveStages	12
+logic-fanout	services.identity.ResolverDecisions	13
+logic-fanout	services.identity.ResolverRun	12
+logic-fanout	services.identity.SourceCannotLinks	11
+logic-fanout	services.identity.agreement.Agreement	14
+logic-fanout	services.identity.agreement.AgreementCandidates	17
+logic-fanout	services.identity.agreement.AgreementEvidence	16
+logic-fanout	services.identity.agreement.AgreementPipeline	18
+logic-fanout	services.identity.agreement.AgreementSources	11
+logic-fanout	services.identity.agreement.AgreementStage	12
+logic-fanout	services.identity.agreement.AgreementTakes	11
+logic-fanout	services.identity.agreement.Broadcast	10
+logic-fanout	services.identity.agreement.ClusterVerdicts	10
+logic-fanout	services.identity.agreement.FamilyVerdicts	10
+logic-fanout	services.identity.agreement.FillTake	10
+logic-fanout	services.identity.agreement.SuspectTakes	12
+logic-fanout	services.identity.agreement.UnifiedEvidence	15
+logic-fanout	services.identity.agreement.VerdictSource	11
+logic-fanout	services.identity.measures.IdentityMeasures	13
+logic-fanout	services.identity.measures.Listing	13
+logic-fanout	services.identity.measures.ListingShape	13
+logic-fanout	services.identity.measures.SearchMeasures	10
+logic-fanout	services.identity.measures.TitleRelationMeasures	10
+logic-fanout	services.identity.measures.TitleShapeMeasures	11
+logic-fanout	services.identity.measures.TitleTextMeasures	11
+logic-fanout	services.identitymodel.IdentityModelService	12
+logic-fanout	services.identityprojection.IdentityProjection	16
+logic-fanout	services.identityprojection.ProjectionDrafter	11
+logic-fanout	services.identityprojection.ProjectionWrite	12
+logic-fanout	services.movies.CaffeineMovieCache	15
+logic-fanout	services.movies.MongoMovieChangeFeed	13
+logic-fanout	services.movies.MongoScreeningsRepository	11
+logic-fanout	services.movies.MongoSlotsRepository	10
+logic-fanout	services.movies.MovieChangeStream	13
+logic-fanout	services.readmodel.ReadModelProjector	19
+logic-fanout	services.tmdb.IdentityTmdbLayer	10
