@@ -37,7 +37,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "ci"), os.path.join(ROOT, "scripts", "lib"), os.path.join(ROOT, "scripts", "ratchets_lib")]
 import ratchets_path  # noqa: E402
 ratchets_path.enable()  # the shared library (vendor/ratchets)
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 import exemptions  # noqa: E402
 import ratchet_specs  # noqa: E402
 import design_rules  # noqa: E402
@@ -163,7 +164,7 @@ def check(current: Rows, baseline: Rows, keeps_text: str, ranges: Sequence[str])
     renames = baseline_ratchet.Renames()
     refused = [
         say("SHELL PAST A LIMIT -- migrate to Python:", baseline_ratchet.violations(SPEC, current, baseline, renames), MIGRATE),
-        baseline_ratchet.say_unadmitted_rises(SPEC, baseline_ratchet.unadmitted_rises(SPEC, list(ranges), baseline, renames)),
+        baseline_ratchet.say_unadmitted_rises(SPEC, baseline_ratchet.unadmitted_rises(SPEC, list(ranges), baseline, renames, trailers.checkout().repo)),
         say("THE SHELL KEEPS REFUSED:", keep_refusals(keeps_text, current)),
         baseline_ratchet.refused_falls(SPEC.title, BASELINE, SPEC.update_command,
                                        baseline_ratchet.falls(SPEC, current, baseline)),
@@ -196,7 +197,7 @@ def main(argv: List[str]) -> int:
         baseline = baseline_ratchet.parse(files.read_text_or(BASELINE, ""))
         keeps_text = files.read_text_or(KEEPS, "")
         if args.command == "update":
-            baseline_ratchet.update(SPEC, current)
+            baseline_ratchet.update(SPEC, current, trailers.checkout().files)
             return 0
         if args.command == "queue":
             print("\n".join(queue_lines(baseline, keeps_text)))

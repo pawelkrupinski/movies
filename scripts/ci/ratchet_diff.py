@@ -43,13 +43,13 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple
 # is ignored, and their __pycache__ landed in scripts/ci (Order independence #105).
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import baseline_ratchet  # noqa: E402
 import ci_machine  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 import coupling_ratchet  # noqa: E402
 import js_quality_ratchet  # noqa: E402
 import ratchet_specs  # noqa: E402
 import tool_git  # noqa: E402
-import trailers  # noqa: E402
 from coupling_rows import parse as scala_rows  # noqa: E402  (the Scala ratchets' integer rows)
 
 # metric -> (baseline file, ratchet family): the registry's (scripts/ci/ratchet_specs.py), in the order the tables print

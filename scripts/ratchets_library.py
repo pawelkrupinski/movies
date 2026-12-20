@@ -42,6 +42,7 @@ COMMIT = re.compile(r"^[0-9a-f]{40}$")
 IGNORED = ("__pycache__",)
 # Files the library holds now: a copy of one here is a second implementation that drifts (path -> where the one implementation is).
 MOVED: Dict[str, str] = {
+    "scripts/ci/baseline_ratchet.py": "ratchets.baseline_ratchet (callers import it and hand it trailers.checkout())",
     "scripts/ci/nosync_measure.py": "ratchets.nosync_measure",
     "scripts/design-rules/shell_measure.py": "ratchets.shell_measure",
     "scripts/lib/rules_table.py": "ratchets.rules_table",

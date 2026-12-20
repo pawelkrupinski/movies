@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from typing import AbstractSet, Dict, List, Mapping, Optional, Set, Tuple, TypeVar
 
-import baseline_ratchet
+import trailers
+from ratchets import baseline_ratchet
 import ci_machine
 from ratchets import reasons  # the shared library's, on the path since baseline_ratchet
 
@@ -242,7 +243,7 @@ def without_kept(measured: str, table: str) -> str:
 def update(current_path: str, baseline_path: str) -> Tuple[List[Rows], Rows]:
     """Write the baseline from the measured rows, the kept data bags left out: the baselines it replaced (`sides_of`)
     and the rows it wrote."""
-    measured = without_kept(ci_machine.read_text(current_path), baseline_ratchet.file_text(QUALITY_EXCEPTIONS) or "")
+    measured = without_kept(ci_machine.read_text(current_path), baseline_ratchet.file_text(QUALITY_EXCEPTIONS, trailers.checkout().files) or "")
     sides = sides_of(baseline_path)
     text = with_ceilings(measured, sides)
     ci_machine.write_text(baseline_path, text)

@@ -82,11 +82,12 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 import ci_machine  # noqa: E402
 from coupling_rows import QUALITY_EXCEPTIONS  # noqa: E402  (the one path: coupling_ratchet reads its ce and module-edge rows)
 import tool_git  # noqa: E402  (scripts/lib, put on the path by baseline_ratchet's trailers)
-from baseline_ratchet import Rows  # noqa: E402
+from ratchets.baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
@@ -437,13 +438,13 @@ def chosen(names: List[str], measured: Rows, exceptions: Set[Tuple[str, str]]) -
 
 def _check_chosen(ratchets: List[Tuple[Ratchet, Rows]], ranges: List[str]) -> int:
     """Each chosen ratchet checked by the engine: 0 when all hold, else 1."""
-    return 0 if all([baseline_ratchet.check(ratchet.spec, rows, ranges) for ratchet, rows in ratchets]) else 1
+    return 0 if all([baseline_ratchet.check(ratchet.spec, rows, ranges, trailers.checkout()) for ratchet, rows in ratchets]) else 1
 
 
 def _run(args: argparse.Namespace, rows_text: str, exceptions_text: str) -> int:
     ratchets = chosen(args.ratchet, baseline_ratchet.parse_rows(rows_text, integer), excepted(exceptions_text))
     if args.command == "update":
-        return int(not all([baseline_ratchet.update_saying_rises(ratchet.spec, rows) for ratchet, rows in ratchets]))
+        return int(not all([baseline_ratchet.update_saying_rises(ratchet.spec, rows, trailers.checkout().files) for ratchet, rows in ratchets]))
     return _check_chosen(ratchets, args.range)
 
 

@@ -24,7 +24,8 @@ from typing import Dict, List, Sequence
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name) for name in ("lib", "ratchets_lib")]  # scripts/lib, the library path
 import ratchets_path  # noqa: E402
 ratchets_path.enable()  # the shared library (vendor/ratchets)
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 from ratchets import nosync_measure as measure  # noqa: E402
 import ratchet_report_cli  # noqa: E402
 from seams import tool_files  # noqa: E402
@@ -74,12 +75,12 @@ def totals(rows: Sequence[measure.Row]) -> Dict[str, int]:
 def check(current: baseline_ratchet.Rows, ranges: List[str]) -> bool:
     """The engine's verdict: a use past its row, a file with no row, an unrecorded fall, a kind's rise without its trailer
     and a sync-use rise (no trailer admits one)."""
-    return baseline_ratchet.check(SPEC, current, ranges)
+    return baseline_ratchet.check(SPEC, current, ranges, trailers.checkout())
 
 
 def update(current: baseline_ratchet.Rows) -> bool:
     """Record the measure unless it would raise the baseline's sync-use (a first recording writes freely)."""
-    return baseline_ratchet.update_saying_rises(SPEC, current)  # a rise is refused: a kept one is a concurrency-exceptions row
+    return baseline_ratchet.update_saying_rises(SPEC, current, trailers.checkout().files)  # a rise is refused: a kept one is a concurrency-exceptions row
 
 
 def markdown(rows: Sequence[measure.Row]) -> str:

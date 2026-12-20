@@ -118,11 +118,11 @@ import sys
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]  # baseline_ratchet.py and trailers.py beside it, tool_python in lib
-import baseline_ratchet  # noqa: E402
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]  # trailers.py beside it, tool_python in lib
 import ci_machine  # noqa: E402
 import trailers  # noqa: E402
-from ratchets import reasons  # noqa: E402  (the shared library's, on the path since baseline_ratchet)
+from ratchets import baseline_ratchet  # noqa: E402
+from ratchets import reasons  # noqa: E402  (the shared library's, on the path since trailers)
 from coupling_growth import DISTANCE_CUT, EDGE_KINDS, EDGE_LINES, edge_refusals, falls, frozen_growth, growth, loosening  # noqa: E402
 from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
 from coupling_rows import (QUALITY_EXCEPTIONS, BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, KEPT_KINDS, LAYERS_PATH,  # noqa: E402
@@ -202,7 +202,7 @@ def trailer_growth(old: Rows, new: Rows) -> List[str]:
 
 def quality_exceptions_text() -> str:
     """The quality exceptions' text ("" with no table): read once per check, its `ce` and `module-edge` rows the kept edges."""
-    return baseline_ratchet.file_text(QUALITY_EXCEPTIONS) or ""
+    return baseline_ratchet.file_text(QUALITY_EXCEPTIONS, trailers.checkout().files) or ""
 
 
 def kept_edges(table: str) -> Dict[Tuple[str, str], Optional[float]]:

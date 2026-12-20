@@ -16,7 +16,8 @@ import sys
 from typing import Dict, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 
 TRAILERS: Dict[str, Tuple[str, ...]] = {"Length": ("file-lines",), "Duplication": ("copies", "clone-tokens")}
 KINDS = tuple(kind for kinds in TRAILERS.values() for kind in kinds)

@@ -44,7 +44,8 @@ import functions  # noqa: E402
 import imports  # noqa: E402
 import migrated  # noqa: E402
 import pyright  # noqa: E402
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 from family_measure import family_rows, python_families  # noqa: E402
 import py_quality_ratchet  # noqa: E402
 import design_rules  # noqa: E402
@@ -276,7 +277,7 @@ def run(args: argparse.Namespace, disk: Files, runner: pyright.Runner) -> int:
     write_rows(current, over_limit(rows), disk)
     said_families(out, healths, disk)
     if args.ratchet:
-        return baseline_ratchet.run(py_quality_ratchet.spec_for(migrated_files), args.ratchet, current, args.range)
+        return baseline_ratchet.run(py_quality_ratchet.spec_for(migrated_files), args.ratchet, current, args.range, trailers.checkout())
     print(quality_report.markdown("Python quality report", rows, LIMITS))
     return 0
 

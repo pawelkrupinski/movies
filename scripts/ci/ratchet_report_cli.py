@@ -7,7 +7,8 @@ import argparse
 import os
 from typing import Callable, Dict, Iterable, List, Sequence, Tuple
 
-import baseline_ratchet
+import trailers
+from ratchets import baseline_ratchet
 from code_tools import quality_report
 from seams import tool_files
 import tool_git
@@ -32,9 +33,9 @@ def run_one(spec: baseline_ratchet.Spec, name: str, rows: Sequence[Row], limit: 
     """One language's verdict (check), baseline (update) or report (the `shown` kinds' worst rows): whether it passed."""
     current = over_limit(rows, limit)
     if args.ratchet == "update":
-        return baseline_ratchet.update_saying_rises(spec, current)
+        return baseline_ratchet.update_saying_rises(spec, current, trailers.checkout().files)
     if args.ratchet == "check":
-        return baseline_ratchet.check(spec, current, args.range)
+        return baseline_ratchet.check(spec, current, args.range, trailers.checkout())
     print(quality_report.markdown(f"{name.capitalize()} quality report", rows, [(kind, limit[kind]) for kind in shown]))
     return True
 

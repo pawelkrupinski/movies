@@ -33,7 +33,8 @@ import sys
 from typing import Dict, List, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 import quality_ratchet  # noqa: E402  (the quality exceptions' table, shared by every language)
 import ci_machine  # noqa: E402
 
@@ -105,7 +106,7 @@ def main(argv: List[str]) -> int:
     except OSError as e:
         print(f"js_quality_ratchet: {e}", file=sys.stderr)
         return 2
-    return baseline_ratchet.run(spec(production), args.command, args.current, args.range)
+    return baseline_ratchet.run(spec(production), args.command, args.current, args.range, trailers.checkout())
 
 
 if __name__ == "__main__":

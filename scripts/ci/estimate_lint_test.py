@@ -17,7 +17,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 import estimate_lint as lint  # noqa: E402
 from harness import cli_harness  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
@@ -98,7 +99,7 @@ def checked(recorded_text: str, now_text: str) -> "tuple[bool, str]":
             cli_harness.commit_all(root, "base")
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-                return baseline_ratchet.check(lint.SPEC, estimate_rows(now_text), []), out.getvalue()
+                return baseline_ratchet.check(lint.SPEC, estimate_rows(now_text), [], trailers.checkout()), out.getvalue()
         finally:
             os.chdir(old)
 

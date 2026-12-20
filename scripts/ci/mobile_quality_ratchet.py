@@ -18,7 +18,8 @@ import sys
 from typing import Dict, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 import quality_ratchet  # noqa: E402  (the quality exceptions' table, shared by every language)
 
 TRAILERS: Dict[str, Tuple[str, ...]] = {

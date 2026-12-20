@@ -10,7 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
-import baseline_ratchet
+import trailers
+from ratchets import baseline_ratchet
 import config_quality_ratchet
 import coupling_ratchet
 import estimate_lint

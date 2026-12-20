@@ -10,7 +10,8 @@ from __future__ import annotations
 import functools
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
-import baseline_ratchet
+import trailers
+from ratchets import baseline_ratchet
 import ci_machine
 from coupling_growth import rises_recorded
 from coupling_rows import Fanouts, read_fanouts, update

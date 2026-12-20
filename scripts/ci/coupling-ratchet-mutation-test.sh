@@ -126,7 +126,7 @@ import sys
 directory, frm, to = sys.argv[1:]
 # the one module holding the text exactly once among the tool's modules
 holders = [p for p in sorted(glob.glob(os.path.join(directory, "coupling_*.py"))) if open(p).read().count(frm) == 1]
-total = sum(open(p).read().count(frm) for p in glob.glob(os.path.join(directory, "coupling_*.py")) + [os.path.join(directory, m) for m in ("trailers.py", "baseline_ratchet.py")])
+total = sum(open(p).read().count(frm) for p in glob.glob(os.path.join(directory, "coupling_*.py")) + [os.path.join(directory, m) for m in ("trailers.py",)])
 if len(holders) == 1 and total == 1:
     text = open(holders[0]).read()
     open(holders[0], "w").write(text.replace(frm, to, 1))

@@ -28,7 +28,8 @@ import sys
 from typing import Dict, List, NamedTuple, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 from code_tools import quality_report  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
@@ -115,9 +116,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
     found = lint_paths(Files.here(), args.root, args.paths)
     if args.ratchet == "update":
-        return int(not baseline_ratchet.update_saying_rises(SPEC, rows(found)))
+        return int(not baseline_ratchet.update_saying_rises(SPEC, rows(found), trailers.checkout().files))
     if args.ratchet == "check":
-        return int(not baseline_ratchet.check(SPEC, rows(found), args.range))
+        return int(not baseline_ratchet.check(SPEC, rows(found), args.range, trailers.checkout()))
     print(report(found))
     return 0
 

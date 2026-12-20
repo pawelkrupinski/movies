@@ -13,7 +13,8 @@ import unittest
 from typing import Callable, Dict, Generator, Tuple
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__))]
-import baseline_ratchet  # noqa: E402
+import trailers  # noqa: E402
+from ratchets import baseline_ratchet  # noqa: E402
 from harness import cli_harness  # noqa: E402
 import nosync_report as report  # noqa: E402
 
