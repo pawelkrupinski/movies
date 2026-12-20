@@ -1197,7 +1197,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
         service.drain()
         // the old key is let go -- kept for its facts alone, as every listing that left while its title is billed is
         // (ListingRetention), never billed
-        val now = service.peek(10.seconds).get.listings.filter(l => l.venue == Multikino.displayName && !l.kept).loneElement.key
+        val now = service.peek(10.seconds).get.listings.filter(l => l.venue == Multikino.displayName && !l.isKept).loneElement.key
         now should not be paged
         film(service) shouldBe took
         world.pendingStore.read() shouldBe empty

@@ -32,7 +32,7 @@ class ProvenanceSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "count a backing entry only where its provenance may" in {
-    val kept    = Backer.of(FilmTable.listing(models.KinoMuza, "Eternity").copy(kept = true))
+    val kept    = Backer.of(FilmTable.listing(models.KinoMuza, "Eternity").asKept)
     val present = Backer.of(FilmTable.listing(models.KinoMuza, "Eternity"))
     Authority.counts(kept, Act.Overrule) shouldBe false
     Authority.counts(kept, Act.Corroborate) shouldBe true
@@ -48,7 +48,7 @@ class ProvenanceSpec extends AnyFlatSpec with Matchers {
     val definers = Set("Authority.scala", "Listing.scala", "ListingBson.scala", "ListingRetention.scala", "VenueBacking.scala",
       "Denial.scala", "ListingDenials.scala")
     val Reads = Seq(
-      "a listing's kept mark"           -> """(?<![\w.])(_|l|listing|node\.listings\.head)\.kept\b""".r,
+      "a listing's kept mark"           -> """(?<![\w.])(_|l|listing|node\.listings\.head)\.isKept\b""".r,
       "a backer's kept mark"            -> """Backer\.kept\(""".r,
       "a credit sparing a denial"       -> """creditOverrules\s*&&|NotTheWork\(creditOverrules = true\)|NotTheWork\(true\)""".r,
       "a house sparing a denial"        -> """_\.kind == Denial\.Kind\.AnotherHousesSeason""".r,

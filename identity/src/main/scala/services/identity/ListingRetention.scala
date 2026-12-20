@@ -55,7 +55,7 @@ object ListingRetention {
    *  screens on, and those are facts of it: they date the broadcast a relay screens (UK "Royal Ballet and Opera: Alice's
    *  Adventures in Wonderland" is the 2026/27 staging by its day; kept without its days -- or with its season alone -- it
    *  joined the 2024/25 one and came back: 11 flips in the drift rows, 2026-10-30). The showings drop from the cinema data
-   *  the site serves, not from the facts the model reads. Marked kept ([[Listing.kept]]): an input fact the resolve reads,
+   *  the site serves, not from the facts the model reads. Marked kept ([[Listing.isKept]]): an input fact the resolve reads,
    *  so a kept listing never overrules, nor joins, what the present listings' own sources decide (DE "Eternity"). */
   def kept(listing: Listing): Listing = listing.asKept
 

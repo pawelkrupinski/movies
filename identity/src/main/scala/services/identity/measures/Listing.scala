@@ -85,12 +85,15 @@ final case class Listing(
    *  An input fact, inside equality and hash: its facts keep its film's details alive, but it never counts toward
    *  overruling a present listing's feed link, nor joins a present listing whose link the present sources overrule
    *  toward another film ([[FeedLink]], [[ConstraintEdges.KeptOverruledApart]]). */
-  kept: Boolean = false
+  standing: Listing.Standing = Listing.Standing.Billed
 ) {
   def venue: String = key.venue
 
-  /** The listing as a departed one kept for its facts alone ([[kept]], [[services.identity.ListingRetention.kept]]). */
-  def asKept: Listing = copy(kept = true)
+  /** Is it kept for its facts alone ([[standing]])? */
+  def isKept: Boolean = standing == Listing.Standing.Kept
+
+  /** The listing as a departed one kept for its facts alone ([[standing]], [[services.identity.ListingRetention.kept]]). */
+  def asKept: Listing = copy(standing = Listing.Standing.Kept)
 
   /** The listing as its venue's own detail `page` states it: the page's facts merged in where the listing states none
    *  ([[Evidence.of]]), marked as the page's ([[pageFacts]]) — what the agreement stage and the suspect-take audit read. */
@@ -185,14 +188,14 @@ final case class Listing(
       originalTitle == that.originalTitle && searchTitle == that.searchTitle && properTitle == that.properTitle
   private def sameFacts(that: Listing): Boolean =
     year == that.year && directors == that.directors && runtime == that.runtime && page == that.page && countries == that.countries &&
-      catalogueIds == that.catalogueIds && listedCast == that.listedCast && certificate == that.certificate && kept == that.kept
+      catalogueIds == that.catalogueIds && listedCast == that.listedCast && certificate == that.certificate && standing == that.standing
   private def sameDating(that: Listing): Boolean =
     yearUpperBound == that.yearUpperBound && performanceYear == that.performanceYear && screenedSeason == that.screenedSeason &&
       anniversaryScreeningYear == that.anniversaryScreeningYear && airDays == that.airDays && relayScreeningYear == that.relayScreeningYear
   override def hashCode: Int = {
     import scala.util.hashing.MurmurHash3.{finalizeHash, mix, mixLast}
     val fields = Array(cinema.##, key.##, rawTitle.##, title.##, cleanTitle.##, year.##, directors.##, runtime.##, page.##, originalTitle.##,
-      countries.##, catalogueIds.##, kept.##)
+      countries.##, catalogueIds.##, isKept.##)
     var h = 0x4c697374
     var i = 0
     while (i < fields.length) { h = mix(h, fields(i)); i += 1 }
@@ -216,6 +219,10 @@ final case class Listing(
 }
 
 object Listing {
+  /** Whether a venue bills the listing now ([[Billed]]) or it is a departed one held for its facts alone ([[Kept]],
+   *  [[ListingRetention]]). Stored as `kept: true` on a kept listing and absent on a billed one ([[ListingBson]]). */
+  enum Standing derives CanEqual { case Billed, Kept }
+
   /** How many seasons before the one it screens in a relay's stated year dates its staging with no further test
    *  ([[Listing.airDays]]): UK Aldeburgh's "The Royal Ballet: Romeo & Juliet" [2025] screening in the 2026/27 season. */
   val StagingPredatesSeason = 1

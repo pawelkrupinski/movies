@@ -273,7 +273,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     // logged "still published, no film" by the deploy tick that retired their stores' slots — none was on the site
     val live    = new LiveProjectionIndex(normalizer)
     val Retired(read, f1, decided) = retiredLalka
-    val left    = read.map(p => p.copy(listing = p.listing.copy(kept = true)))
+    val left    = read.map(p => p.copy(listing = p.listing.asKept))
     live.update(Seq(Multikino.displayName -> read), read.map(_.listing.key), decided, Seq(f1), SpecYear)
     live.update(Seq(Multikino.displayName -> left), left.map(_.listing.key), decided, Seq(f1), SpecYear)
     live.written(Nil, Seq(FilmId("f1")), SpecYear) shouldBe empty

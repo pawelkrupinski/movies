@@ -10,7 +10,7 @@ import services.identity.vocabulary.{CatalogueId, TitleDecorations}
 import services.identity.measures.{Listing, Resolution}
 
 /**
- * A kept listing ([[Listing.kept]], [[ListingRetention]]) never joins a present listing whose feed link the PRESENT
+ * A kept listing ([[Listing.isKept]], [[ListingRetention]]) never joins a present listing whose feed link the PRESENT
  * sources overrule toward another film, nor keeps that link standing (the owner, 2026-11-01, "B"; DE "Eternity"),
  * on every seed: however many venues the feed links, however many entries credit the other film, whatever the kept
  * listing states, and whichever order the model is told -- the incremental model deciding as a whole resolve does.

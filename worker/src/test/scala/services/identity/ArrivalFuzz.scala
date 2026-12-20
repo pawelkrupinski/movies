@@ -39,7 +39,7 @@ object ArrivalFuzz {
     def describe: String = {
       val l = listing
       s"$template<${l.rawTitle}${l.year.fold("")(y => s" [$y]")}${if (l.directors.isEmpty) "" else l.directors.mkString(" {", ", ", "}")}" +
-        s"${l.originalTitle.fold("")(o => s" orig=$o")}${if (l.kept) " kept" else ""}>"
+        s"${l.originalTitle.fold("")(o => s" orig=$o")}${if (l.isKept) " kept" else ""}>"
     }
   }
 
@@ -117,7 +117,7 @@ object ArrivalFuzz {
         rawTitle = title, title = normalizer.factFree(title), cleanTitle = ScrapeListing.cleanTitle(venue, title, normalizer)._1,
         year = year, directors = directors.sorted, runtime = None, page = None, originalTitle = original, countries = Nil,
         catalogueIds = Nil, searchTitle = search, poster = None, names = VenueNames.None, words = ProseWords.None, pageFacts = false,
-        properTitle = proper, certificate = None, listedCast = ListedCast.None, yearUpperBound = None, performanceYear = None, kept = false))
+        properTitle = proper, certificate = None, listedCast = ListedCast.None, yearUpperBound = None, performanceYear = None, standing = Listing.Standing.Billed))
     }
     val segments = t.split(" - |: | – ").map(_.trim).filter(_.length >= 3).toSeq
     val decorated = Seq(other, own).flatten.filter(e => norm(e.original) != norm(t)).distinctBy(_.id)

@@ -54,7 +54,7 @@ object ListingEqualitySpec {
   def modelReads(l: Listing): Any =
     (l.key, l.rawTitle, l.title, l.cleanTitle, l.year, l.directors, l.runtime, l.page, l.originalTitle, l.countries, l.catalogueIds,
       l.searchTitle, l.properTitle, l.cinema, l.screenedSeason, l.listedCast, l.certificate, l.yearUpperBound, l.performanceYear,
-      l.anniversaryScreeningYear, l.airDays, l.relayScreeningYear, l.kept)
+      l.anniversaryScreeningYear, l.airDays, l.relayScreeningYear, l.standing)
 
   // Stage works with and without a season or year, an anniversary, a film: what the readings of the days tell apart.
   private val Titles = Seq("Samson i Dalila", "Met Opera 2024-25: Manon", "Royal Ballet & Opera 2024-25: Romeo and Juliet",
@@ -89,7 +89,7 @@ object ListingEqualitySpec {
     Gen.option(Gen.oneOf("12", "18")).map(c => (l: Listing) => l.copy(certificate = c)),
     years.map(y => (l: Listing) => l.copy(yearUpperBound = y)),
     years.map(y => (l: Listing) => l.copy(performanceYear = y)),
-    Gen.oneOf(true, false).map(k => (l: Listing) => l.copy(kept = k)),
+    Gen.oneOf(Listing.Standing.values.toSeq).map(s => (l: Listing) => l.copy(standing = s)),
     Gen.option(Gen.const("https://kino/p.jpg")).map(p => (l: Listing) => l.copy(poster = p)),
     Gen.oneOf(true, false).map(p => (l: Listing) => l.copy(pageFacts = p)))
 

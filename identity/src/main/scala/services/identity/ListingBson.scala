@@ -32,7 +32,7 @@ object ListingBson {
     put(d, "searchTitle", l.searchTitle); put(d, "properTitle", l.properTitle); put(d, "poster", l.poster); put(d, "certificate", l.certificate)
     putInt(d, "yearUpperBound", l.yearUpperBound)
     putInt(d, "performanceYear", l.performanceYear)
-    if (l.kept) d.append("kept", org.bson.BsonBoolean.TRUE)
+    if (l.isKept) d.append("kept", org.bson.BsonBoolean.TRUE)
     d
   }
 
@@ -52,7 +52,7 @@ object ListingBson {
       VenueNames.ofHashes(ints(d, "names")), properTitle = opt(d, "properTitle"),
       certificate = opt(d, "certificate"), listedCast = ListedCast.ofHashes(ints(d, "listedCast")), yearUpperBound = optInt(d, "yearUpperBound"),
       performanceYear = optInt(d, "performanceYear"), words = ProseWords.ofHashes(ints(d, "words")),
-      kept = Option(d.get("kept")).exists(v => v.isBoolean && v.asBoolean.getValue))
+      standing = if (Option(d.get("kept")).exists(v => v.isBoolean && v.asBoolean.getValue)) Listing.Standing.Kept else Listing.Standing.Billed)
   }
 
   /** A day of `season` in `firstYear` (its opening year when the document names none, as one written before it kept the

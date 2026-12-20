@@ -111,7 +111,7 @@ class ListingRetentionSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be marked kept: an input fact the resolve reads" in {
-    ListingRetention.retained(Seq(listing(0, "Black Water")), Seq(listing(1, "Black Water")), normalizer).map(_.kept) shouldBe Seq(true)
+    ListingRetention.retained(Seq(listing(0, "Black Water")), Seq(listing(1, "Black Water")), normalizer).map(_.isKept) shouldBe Seq(true)
   }
 
   it should "be neither kept nor dropped once it is billed again: its current data wins" in {
@@ -128,8 +128,24 @@ class ListingRetentionSpec extends AnyFlatSpec with Matchers {
 
   "a kept listing" should "be the departed listing whole, marked kept" in {
     val gone = listing(0, "Black Water")
-    gone.kept shouldBe false
-    gone.asKept shouldBe gone.copy(kept = true)
-    ListingRetention.kept(gone).kept shouldBe true
+    gone.isKept shouldBe false
+    gone.asKept shouldBe gone.copy(standing = Listing.Standing.Kept)
+    ListingRetention.kept(gone).isKept shouldBe true
+  }
+
+  it should "move a family's persisted content digest, which walks the standing as a product, never by an identity hash" in {
+    (Listing.Standing.Kept: Any) shouldBe a[Product]
+    vocabulary.ContentHash.of(Listing.Standing.Kept) should not be vocabulary.ContentHash.of(Listing.Standing.Billed)
+    vocabulary.ContentHash.of(listing(0, "Black Water").asKept) should not be vocabulary.ContentHash.of(listing(0, "Black Water"))
+  }
+
+  it should "be stored as `kept: true` and a billed one with no such field, as when the mark was a Boolean" in {
+    val gone = listing(0, "Black Water")
+    ListingBson.doc(gone.asKept).get("kept") shouldBe org.bson.BsonBoolean.TRUE
+    ListingBson.doc(gone).containsKey("kept") shouldBe false
+    ListingBson.of(ListingBson.doc(gone.asKept)).standing shouldBe Listing.Standing.Kept
+    ListingBson.of(ListingBson.doc(gone)).standing shouldBe Listing.Standing.Billed
+    // a document written when the mark was a Boolean: `kept: false` reads as billed, as it always did
+    ListingBson.of(ListingBson.doc(gone).append("kept", org.bson.BsonBoolean.FALSE)).standing shouldBe Listing.Standing.Billed
   }
 }

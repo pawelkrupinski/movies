@@ -12,7 +12,7 @@ import services.identity.vocabulary.Denial
  * backed a present listing's feed link toward its overrule).
  *
  * The PROVENANCE of a piece of evidence ([[Provenance]]): the listing's own statement, a present sibling's, a KEPT
- * sibling's ([[Listing.kept]]: it left, its title is still billed), a feed's copy of facts onto every venue it lists.
+ * sibling's ([[Listing.isKept]]: it left, its title is still billed), a feed's copy of facts onto every venue it lists.
  * The ACTS ([[Act]]): back a film for its own node; corroborate a sibling's film (count as a venue backing it); count
  * toward overruling a present listing's feed link; join a present listing whose feed link the present sources overrule;
  * withdraw a member's own match by its denial. The table ([[Table]]) is today's rules written once:
@@ -62,10 +62,10 @@ private[identity] object Authority {
   def may(provenance: Provenance, act: Act): Boolean = Table(provenance)(act)
 
   /** A sibling listing's provenance: kept, or present. */
-  def of(listing: Listing): Provenance = if (listing.kept) Kept else Present
+  def of(listing: Listing): Provenance = if (listing.isKept) Kept else Present
 
   /** A node's provenance as a sibling: kept when every listing of it is kept, else present. */
-  def of(node: EvidenceNode): Provenance = if (node.listings.forall(_.kept)) Kept else Present
+  def of(node: EvidenceNode): Provenance = if (node.listings.forall(_.isKept)) Kept else Present
 
   /** A backing entry's provenance ([[Backer]]): kept when it is a kept listing's. */
   def ofBacker(key: String): Provenance = if (Backer.kept(key)) Kept else Present

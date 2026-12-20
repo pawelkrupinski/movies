@@ -11,14 +11,14 @@ import Measure.Number
  *  by [[Backer.Join]]. */
 object Backer {
   val Join = '\u0001'
-  /** Leads the key of a KEPT listing's entry ([[Listing.kept]]): it backs a film as any other does, but never toward
+  /** Leads the key of a KEPT listing's entry ([[Listing.isKept]]): it backs a film as any other does, but never toward
    *  overruling a present listing's feed link ([[VenueBacking.sources]]). */
   val Kept = '\u0002'
   def apply(venue: String, source: String): String = if (source == venue) venue else s"$venue$Join$source"
   /** `listing`'s entry: its venue and whose claim its facts are, marked when it is kept. */
   def of(listing: services.identity.measures.Listing): String = {
     val key = apply(listing.venue, SourceReliability.claimOf(listing))
-    if (listing.kept) s"$Kept$key" else key
+    if (listing.isKept) s"$Kept$key" else key
   }
   def kept(key: String): Boolean = key.nonEmpty && key.charAt(0) == Kept
   private def unmarked(key: String): String = if (kept(key)) key.substring(1) else key

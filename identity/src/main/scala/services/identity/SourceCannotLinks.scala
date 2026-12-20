@@ -84,7 +84,7 @@ private[identity] final class SourceCannotLinks(scoring: CandidateScoring, famil
             (IdentityMeasures.ownAgreement(s.measures)._1("year") || IdentityMeasures.runtimeGap(s.measures).exists(_ <= YearRuntimeMeasures.RuntimeBand))))
     }
 
-  /** Is `kept` a node of kept listings alone ([[Listing.kept]]) and `other` one whose feed link the present sources
+  /** Is `kept` a node of kept listings alone ([[Listing.isKept]]) and `other` one whose feed link the present sources
    *  overrule toward another film ([[FamilyScope.overruled]])? The kept facts keep their own film's details alive; they
    *  never join a listing whose own sources say it is another film. DE "Eternity", prod-latest 41265286306: Caligari's
    *  kept kinoheld listing of Freyne's 2025 film joined the bare "Eternity" [2025] Cineamo links to it, which Zazie's and

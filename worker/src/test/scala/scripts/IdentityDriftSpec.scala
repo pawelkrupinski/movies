@@ -522,7 +522,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val title  = "Madoka Magica - Der Film: Rebellion"
     replay.scraped("boot", _ => true)
     replay.left("Filmhaus's listing leaves", _ == "Filmhaus (Langerringen)")
-    replay.held.filter(_.venue == "Filmhaus (Langerringen)").map(_.kept).distinct shouldBe Seq(true)   // kept, marked
+    replay.held.filter(_.venue == "Filmhaus (Langerringen)").map(_.isKept).distinct shouldBe Seq(true)   // kept, marked
     replay.takes(title)("Metropol-Kino-Center") shouldBe "tmdb:212162"
     replay.flips.flips.map(_.line) shouldBe empty
   }
