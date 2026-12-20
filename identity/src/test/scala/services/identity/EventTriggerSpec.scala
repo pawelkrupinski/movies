@@ -108,6 +108,19 @@ class EventTriggerSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  // A request on the model's thread landing between a retry's read of the pending run and its own scheduling: the
+  // retry, still seeing only the long run it read, scheduled its backoff as the later change and so cancelled the
+  // request's sooner run -- the burst waited out the backoff (1 to 15 min) instead of its debounce.
+  it should "keep a burst's sooner run when a request lands while a retry is deciding" in {
+    val w = new World
+    w.trigger.request(MovieChangeStream.Debounce(10.minutes, 20.minutes))   // a run due in 10 min is pending
+    w.scheduler.beforeNextDelayRead(w.trigger.request())                    // due in 30 s, asked mid-retry
+    w.trigger.retry()                                                       // backoff 1 min
+    thePoint {
+      w.after(30); w.runs shouldBe 1
+    }
+  }
+
   // KINOWO-31: a drain on a stopping worker asked its trigger for a run after the trigger's scheduler had shut
   // down; the RejectedExecutionException reached the model's `safely`, which logged an error and rebuilt the
   // whole model from its store on the way out.

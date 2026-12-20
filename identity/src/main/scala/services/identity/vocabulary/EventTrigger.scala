@@ -51,10 +51,14 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
     due.foreach(schedule(change, _))
   }
 
-  /** Run after the current backoff, unless a run is already due sooner; the backoff doubles. */
+  /** Run after the current backoff, unless a run is already due sooner; the backoff doubles. "Sooner" weighs the
+   *  bursts inside the same compare-and-set too: the pending run read before it may be stale, a request having
+   *  scheduled a sooner one meanwhile, which this retry, the later change, would otherwise cancel. */
   def retry(): Unit = {
-    val dueIn = pending.get.future.map(_.getDelay(TimeUnit.MILLISECONDS))
+    val now       = clock.millis()
+    val pendingIn = pending.get.future.map(_.getDelay(TimeUnit.MILLISECONDS))
     val (change, in) = state.modify { s =>
+      val dueIn      = (pendingIn ++ EventBursts.dueIn(s.bursts.values, now)).minOption
       val (in, next) = EventBursts.retried(s.backoff, RetryAtMost, dueIn)
       (s.copy(backoff = next, change = s.change + 1), (s.change + 1, in))
     }

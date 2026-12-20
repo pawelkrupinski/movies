@@ -25,7 +25,10 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
         case _                              => phase.compareAndSet(0, 1); false
       }
     }
-    def getDelay(unit: TimeUnit): Long = unit.convert(dueMillis - clock.millis(), TimeUnit.MILLISECONDS)
+    def getDelay(unit: TimeUnit): Long = {
+      delayReadHook.getAndSet(None).foreach(_())
+      unit.convert(dueMillis - clock.millis(), TimeUnit.MILLISECONDS)
+    }
     def compareTo(other: Delayed): Int = java.lang.Long.compare(getDelay(TimeUnit.MILLISECONDS), other.getDelay(TimeUnit.MILLISECONDS))
     def cancel(mayInterrupt: Boolean): Boolean = phase.compareAndSet(0, 2)
     def isCancelled: Boolean = phase.get == 2
@@ -38,6 +41,11 @@ final class ManualScheduler(clock: MutableClock) extends AbstractExecutorService
   private val tasks    = new java.util.concurrent.CopyOnWriteArrayList[Task]
   private val sequence = new java.util.concurrent.atomic.AtomicLong(0L)
   private val stopped = new AtomicBoolean(false)
+  private val delayReadHook = new java.util.concurrent.atomic.AtomicReference[Option[() => Unit]](None)
+
+  /** Run `body` once, the next time any task's delay is read, before it is answered: a spec stepping another
+   *  thread's call into the exact gap between a caller reading a pending task's delay and acting on it. */
+  def beforeNextDelayRead(body: => Unit): Unit = delayReadHook.set(Some(() => body))
 
   /** Move the clock by `by`, running every task that falls due on the way, in due order. */
   def advance(by: Duration): Unit = {
