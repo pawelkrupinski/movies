@@ -230,7 +230,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/host.py` | Our runner instances on ci-runner (Host): <state>/<slot>.env says which class, slice and labels a slot was started | `imported` | wf ci, country-convergence-leg, country-fixture-artifact +11; hook pre-push; skill CLAUDE.md, agent-ops, external-api-rate-limits, identity-investigation; 117 tools | - | Python |
 | `scripts/ci/runner_scheduling/jobs.py` | The queue, pure: the jobs-API's queued jobs as each class's demand and each lane's queued jobs (oldest first, with | `imported` | wf alert-backtest, android, archive-recording +45; skill CLAUDE.md, agent-ops; 100 tools | - | Python |
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 43 tools | - | Python |
-| `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 269 tools | - | Python |
+| `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 271 tools | - | Python |
 | `scripts/ci/runner_scheduling/model.py` | The scheduler's vocabulary: the job classes and their lanes' labels, the config every number of the rule lives in | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 126 tools | - | Python |
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 21 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +5; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 63 tools | - | Python |
@@ -434,7 +434,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/identity_drift_check.py` | THE INCREMENTAL = WHOLE GATE, for one country in its hermetic `takes-drift` row: replay | `scripts/ci/identity_drift_check.py` | 7 tools | identity_drift_check_test.py | Python |
 | `scripts/ci/identity_drift_check_base.py` | THE BASE, per seed (identity_drift_check.py's header): the newest first-parent ancestor whose result for the seed main | `imported` | 1 tool | - | Python |
 | `scripts/ci/identity_drift_check_judge.py` | THE DRIFT CHECK'S JUDGEMENT (identity_drift_check.py): THE SCENARIO GUARD (head and base met the same scenario on each | `imported` | 1 tool | identity_drift_check_judge_test.py | Python |
-| `scripts/ci/identity_drift_check_replay.py` | ONE REPLAY of the drift harness (identity_drift_check.py): scripts.IdentityDrift by sbt in a checkout, over the HEAD's | `imported` | 2 tools | - | Python |
+| `scripts/ci/identity_drift_check_replay.py` | ONE REPLAY of the drift harness (identity_drift_check.py): scripts.IdentityDrift by sbt in a checkout, over the HEAD's | `imported` | 2 tools | identity_drift_check_replay_test.py | Python |
 | `scripts/ci/identity_drift_check_store.py` | THE DRIFT CHECK'S KEYS AND STORE (identity_drift_check.py, "THE STORE" and "THE HEAD'S REPLAY IS A FUNCTION OF ITS | `imported` | 2 tools | - | Python |
 | `scripts/ci/identity_family_nightly.py` | THE FAMILY EXPLORER'S WALK ROW (.github/workflows/identity-family-explorer.yml; the owner, 2026-11-06, option A): one | `scripts/ci/identity_family_nightly.py` | 1 tool | identity_family_nightly_test.py | Python |
 | `scripts/ci/identity_findings_report.py` | THE IDENTITY FINDINGS REPORT: the newest recording's whole-corpus findings, one GitHub issue per country. | `scripts/ci/identity_findings_report.py` | wf identity-findings-report; skill identity-investigation | identity_findings_report_test.py | Python |
@@ -744,7 +744,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/prod-ops.sh` | The shared harness of the prod-ops scripts (scripts/mongo-grants, scripts/fleet-db-finish, and the next one) | `bash scripts/prod-ops.sh` | 3 tools | prod-ops-test.sh | KEEP |
 | `scripts/with-prod-mongo.sh` | Run one command against prod Mongo from a laptop: the credential from the Touch ID vault, the connection through the ssh tunnel | `scripts/with-prod-mongo.sh` | 9 tools | with-prod-mongo-test.sh | KEEP |
 
-## Infra and deploy (92)
+## Infra and deploy (95)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -766,8 +766,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
 | `infra/bin/backtest_run.py` | One alert backtest, start to finish (infra/bin/backtest-alerts): the window, the alerts asked for, each alert's | `imported` | 2 tools | - | Python |
 | `infra/bin/backtest_series.py` | The alert backtest's PURE arithmetic over time series (infra/bin/backtest-alerts; unit-tested in | `imported` | 4 tools | - | Python |
-| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 312 tools | check_test.py | MIGRATE |
-| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 312 tools | check_test.py | Python |
+| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 313 tools | check_test.py | MIGRATE |
+| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +19; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 313 tools | check_test.py | Python |
 | `infra/bin/check_gate.py` | The running gate of infra/bin/check: how a step's commands run (from infra/, nix's bin first on their PATH), what a | `imported` | 3 tools | check_gate_test.py | Python |
 | `infra/bin/check_hosts.py` | infra/bin/check's steps that ask the flake about each host: its toplevel derivation, then three questions `nix eval` | `imported` | 1 tool | - | Python |
 | `infra/bin/check_steps.py` | infra/bin/check's offline steps: terraform, the dashboard's plists and its lint + tests, and the test/ scripts (what | `imported` | 1 tool | - | Python |
@@ -809,12 +809,14 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/nix/files/identity-regressions.py` | Production match regressions, read from the identity take-change log and published as metrics. | `python3 infra/nix/files/identity-regressions.py` | wf nix-stage-closures; 2 tools | - | Python |
 | `infra/nix/files/log-rates.py` | Log-derived gauges: how often the fleet's logs say a thing is wrong, published as metrics for rules/log-rates.rules. | `python3 infra/nix/files/log-rates.py` | 1 tool | - | Python |
 | `infra/nix/files/mongodb-offbox-pull.sh` | The off-box copy of mongo-1'S nightly dump, pulled from A machine that is not mongo-1 | `bash infra/nix/files/mongodb-offbox-pull.sh` | 1 tool | - | KEEP |
-| `infra/nix/files/nixos-auto-apply.py` | Activate the closure CI already staged here, but ONLY when doing so would disturb nothing. | `infra/nix/files/nixos-auto-apply.py` | wf nix-stage-closures; 16 tools | - | Python |
+| `infra/nix/files/nixos-auto-apply.py` | Activate the closure CI already staged here, but ONLY when doing so would disturb nothing. | `infra/nix/files/nixos-auto-apply.py` | wf nix-stage-closures; 18 tools | - | Python |
 | `infra/nix/files/nixos_auto_apply/applier_classify.py` | The table of lines `switch-to-configuration dry-activate` prints and the verdict on a whole output. | `imported` | 2 tools | - | Python |
 | `infra/nix/files/nixos_auto_apply/applier_clock.py` | The clock: the one place the applier reads the time or waits on it. | `imported` | 3 tools | - | Python |
 | `infra/nix/files/nixos_auto_apply/applier_closure.py` | A staged closure read from the host: its unit tree, boot chain, revision and failed units. | `imported` | 3 tools | - | Python |
+| `infra/nix/files/nixos_auto_apply/applier_commands.py` | The commands: the one place the applier starts a process. | `imported` | 1 tool | - | Python |
 | `infra/nix/files/nixos_auto_apply/applier_decide.py` | Deciding whether a pass applies, refuses or only reports. | `imported` | 1 tool | - | Python |
 | `infra/nix/files/nixos_auto_apply/applier_dry_activate.py` | The dry activation, run and classified. | `imported` | 1 tool | - | Python |
+| `infra/nix/files/nixos_auto_apply/applier_files.py` | The files: the one place the applier writes the textfile metric and asks about the switch lock. | `imported` | 2 tools | - | Python |
 | `infra/nix/files/nixos_auto_apply/applier_metrics.py` | The textfile metric, a wire contract with the alert rules. | `imported` | 2 tools | - | Python |
 | `infra/nix/files/nixos_auto_apply/applier_process.py` | Running commands, and the exceptions a pass ends in. | `imported` | 5 tools | - | Python |
 | `infra/nix/files/nixos_auto_apply/applier_switch.py` | The real switch: the profile first, the logind race, the leftover lists, the rollback. | `imported` | 1 tool | - | Python |
@@ -822,11 +824,12 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/nix/files/nixos_auto_apply/applier_verdict.py` | What a pass concludes, and the exit code and message that say it. | `imported` | 3 tools | - | Python |
 | `infra/nix/files/prometheus-reload.sh` | prometheus.service's ExecReload (roles/prometheus.nix): reload a running Prometheus and EXIT NON-ZERO UNLESS IT TOOK THE NEW CONFIGURATION, so a switch that | `infra/nix/files/prometheus-reload.sh` | by hand | - | KEEP |
 | `infra/nix/files/registry-prune.py` | Prune registry.kinowo.net's images, run daily by modules/roles/registry.nix before the garbage collector. | `infra/nix/files/registry-prune.py` | 2 tools | registry_prune_test.py | Python |
-| `infra/nix/files/scheduled_dispatch.py` | The external scheduler for the movies repo's daily and weekly GitHub Actions workflows. | `python3 infra/nix/files/scheduled_dispatch.py` | wf alert-backtest, convergence-daily, country-fixture-artifact +20; hook pre-push; 7 tools | scheduled_dispatch_test.py | Python |
+| `infra/nix/files/scheduled_dispatch.py` | The external scheduler for the movies repo's daily and weekly GitHub Actions workflows. | `python3 infra/nix/files/scheduled_dispatch.py` | wf alert-backtest, convergence-daily, country-fixture-artifact +20; hook pre-push; 8 tools | scheduled_dispatch_test.py | Python |
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_clock.py` | The clock: the one place the dispatcher reads the time or waits on it. | `imported` | 2 tools | - | Python |
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_cron.py` | Cron arithmetic: parsing a schedule, its systemd OnCalendar form, the slots around a moment, and the start-hour spread. | `imported` | 3 tools | - | Python |
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_github.py` | GitHub as the dispatcher sees it: the App's token, the rate limits, the API calls and their errors. | `imported` | 3 tools | - | Python |
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py` | One slot, settled: did GitHub run it, must it be dispatched, and the late duplicate cancelled. | `imported` | 1 tool | - | Python |
+| `infra/nix/files/scheduled_dispatch_parts/dispatch_transport.py` | The transport: the one place the dispatcher runs a process or reaches the network (openssl, GitHub's HTTP API). | `imported` | 1 tool | - | Python |
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_workflows.py` | The workflows' own `on.schedule` crons: reading them, the generated schedule file, and the drift check. | `imported` | 2 tools | - | Python |
 | `infra/nix/files/synthetic_probe_targets.py` | FINDS ONE LIVE FILM PAGE AND ITS SHARE CARD PER COUNTRY, FOR THE BLACKBOX PROBES TO FETCH. | `infra/nix/files/synthetic_probe_targets.py` | by hand | synthetic_probe_targets_test.py | Python |
 | `infra/test/app_metrics_absent.py` | The absent-series alerts for every application metric an alert reads, GENERATED from the alerts themselves. | `python3 infra/test/app_metrics_absent.py` | hook pre-push; 3 tools | - | Python |
@@ -868,7 +871,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (207)
+## Dev (208)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -976,7 +979,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/pre_push_hook/pre_push_tree.py` | WHERE THE HOOK RUNS (scripts/hooks/pre-push's header; the hook's shell entry hands a push over to the PUSHING | `imported` | 1 tool | pre_push_tree_test.py | Python |
 | `scripts/lib/pre_push_hook/precheck_refusals.py` | WHAT A PRECHECK REFUSAL SAYS (scripts/land_precheck.py): pure functions from a step's log to the lines that name what | `imported` | 1 tool | precheck_refusals_test.py | Python |
 | `scripts/lib/pre_push_hook/precheck_scripttests.py` | WHICH SELF-TESTS A PRECHECK RUNS (scripts/land_precheck.py's `scripttests` step): a pure plan over the change's | `imported` | 1 tool | precheck_scripttests_test.py | Python |
-| `scripts/lib/processes/machine.py` | THE MACHINE: the processes, clock and environment the laptop tools touch, in one adapter (the design rules table's | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 269 tools | - | Python |
+| `scripts/lib/processes/machine.py` | THE MACHINE: the processes, clock and environment the laptop tools touch, in one adapter (the design rules table's | `imported` | wf alert-backtest, android, archive-recording +43; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 271 tools | - | Python |
 | `scripts/lib/processes/tool_bounded.py` | BOUNDED: a command ended once it outlasts <seconds> (exit 124), else its own status -- timeout(1)'s contract without | `imported` | wf main; 13 tools | tool_bounded_test.py | Python |
 | `scripts/lib/processes/tool_python.py` | HOW A TOOL LAUNCHES A PYTHON CHILD (scripts/lib; stdlib only): isolated and writing no bytecode. | `imported` | wf main; 33 tools | tool_python_test.py | Python |
 | `scripts/lib/processes/tool_shell.py` | THE SHELL TOOLS' COMMANDS, called from a Python tool (scripts/lib): a command of scripts/tool-conventions (the retried gh | `imported` | wf main; 15 tools | - | Python |
@@ -1023,9 +1026,10 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/pre_push.py` | The pre-push hook's plan modes: which checks, compiles, lints and tests a list of changed paths selects | `python3 scripts/pre_push.py` | hook pre-push; 6 tools | pre_push_test.py | Python |
 | `scripts/pre_push_fixture.py` | The scratch checkout the pre-push hook's black-box tests drive (scripts/pre_push_test.py, pre_push_run_test.py): a git repository holding a copy | `imported` | by hand | - | Python |
 | `scripts/pure-move-check` | The pure move check: whether a range only moves code (files, packages and classes renamed) | `scripts/pure-move-check` | hook pre-push; agentctl; skill CLAUDE.md, identity-investigation, test-layers; 14 tools | pure_move_check_test.py | KEEP |
+| `scripts/pure_move_blobs.py` | THE PURE MOVE CHECK'S BLOB CONTENTS (scripts/pure_move_git.py): `rev:path` at a time through ONE `git cat-file --batch` | `imported` | 2 tools | pure_move_blobs_test.py | Python |
 | `scripts/pure_move_check.py` | THE PURE MOVE CHECK: whether <base>..<head> only moves code -- files renamed, packages and classes renamed -- so no | `scripts/pure_move_check.py` | skill identity-investigation; 12 tools | pure_move_check_test.py | Python |
 | `scripts/pure_move_compare.py` | THE PURE MOVE CHECK'S COMPARISON (scripts/pure_move_check.py): one changed file, old side against new, as findings -- | `imported` | 1 tool | - | Python |
-| `scripts/pure_move_git.py` | THE PURE MOVE CHECK'S GIT (scripts/pure_move_check.py): one `git` call that refuses with `Undecidable`, and `rev:path` | `imported` | 9 tools | - | Python |
+| `scripts/pure_move_git.py` | THE PURE MOVE CHECK'S GIT (scripts/pure_move_check.py): one `git` call that refuses with `Undecidable`, and `rev:path` | `imported` | 10 tools | pure_move_git_test.py | Python |
 | `scripts/pure_move_lexer.py` | THE PURE MOVE CHECK'S SCALA LEXER (scripts/pure_move_check.py): a source as code, string-literal and comment segments, | `imported` | 5 tools | - | Python |
 | `scripts/pure_move_moves.py` | THE PURE MOVE CHECK'S MOVES (scripts/pure_move_check.py): `git diff -M -C --name-status` over every first-parent hop of | `imported` | 4 tools | - | Python |
 | `scripts/pure_move_normalise.py` | THE PURE MOVE CHECK'S NORMAL FORM (scripts/pure_move_check.py): a Scala (or twirl) source with its comments dropped, | `imported` | 2 tools | - | Python |
