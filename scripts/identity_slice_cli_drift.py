@@ -5,9 +5,7 @@ A replay's verdict is its own explicit `## DRIFT VERDICT:` line, never its exit 
 kill, a timeout) exits non-zero too, and was once read as RED."""
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
+import dataclasses
 from typing import List, Tuple
 
 from identity_slice_cli_context import Context, Exit, cat, say
@@ -107,20 +105,7 @@ class Drift:
         drift.log."""
         ctx = self.ctx
         command = ctx.command("identity_java_slotted_to", ["identity-slice", ctx.repo, "-", ctx.path("drift.log"), *java])
-        sys.stdout.flush()
-        proc = subprocess.Popen(list(command.argv), env=dict(command.env), stdout=subprocess.PIPE)
-        assert proc.stdout is not None
-        teed: List[bytes] = []
-        chunk = os.read(proc.stdout.fileno(), 65536)
-        while chunk:
-            sys.stdout.buffer.write(chunk)
-            sys.stdout.buffer.flush()
-            teed.append(chunk)
-            chunk = os.read(proc.stdout.fileno(), 65536)
-        proc.stdout.close()
-        code = proc.wait()
-        ctx.files.write_bytes(ctx.path("drift.out"), b"".join(teed))
-        return code
+        return ctx.runner.run(dataclasses.replace(command, log=ctx.path("drift.out"), tee=True))
 
     def walked(self, cp: str, slice_dir: str) -> None:
         """THE BACKLOG ROWS THE SLICE NEEDS, filed in the same step (Main #2515: a slice committed with its drift row

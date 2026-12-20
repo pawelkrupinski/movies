@@ -269,8 +269,6 @@ mixed	scripts/identity_rule_ablation.py:run_plan	4
 mixed	scripts/identity_slice_cli.py:guarded	5
 mixed	scripts/identity_slice_cli_context.py:Context.need_ref	3
 mixed	scripts/identity_slice_cli_context.py:Context.tree_of	4
-mixed	scripts/identity_slice_cli_drift.py:Drift.closed	4
-mixed	scripts/identity_slice_cli_drift.py:Drift.emit	4
 mixed	scripts/identity_slice_cli_fixture.py:SliceCase._lay_out	5
 mixed	scripts/identity_slice_cli_fixture.py:SliceCase._stubs	3
 mixed	scripts/identity_slice_cli_fixture.py:SliceCase.kill	3
