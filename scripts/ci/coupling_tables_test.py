@@ -10,6 +10,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import coupling_tables as tables  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 LAYERS = ("layer\t0\ttools\tutilities\nlayer\t1\tmodels\tdata\nlayer\t2\tsettings\tconfig\nlayer\t3\tservices\tthe application\n"
@@ -25,7 +26,7 @@ BASELINE = "\n".join(HEADER + ["limit\tfanout\t9", "limit\tdatabag\t9", "ce\tmod
 
 class RealTree(unittest.TestCase):
     def test_the_coupling_tables_are_clean(self) -> None:
-        problems, coverage = tables.check(ROOT)
+        problems, coverage = tables.check(Files.here(), ROOT)
         self.assertEqual([], problems, coverage)
 
 

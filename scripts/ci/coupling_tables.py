@@ -16,7 +16,7 @@ CouplingSpec until the JVM measures moved onto the library, shr-J4b deleted it):
 Run: python3 scripts/ci/coupling_tables.py [<repository root>]; the self-test: coupling_tables_test.py"""
 from __future__ import annotations
 
-import glob
+import itertools
 import os
 import re
 import sys
@@ -25,6 +25,7 @@ from typing import Dict, List, Sequence, Set, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 from coupling_exemption_table import FAN_OUT_KINDS  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from coupling_rows import DISTANCE_CAP, layer_of, layer_units, package_of, parse_layers  # noqa: E402
 
 EXEMPTIONS_PATH = "test/resources/coupling-exemptions.tsv"
@@ -32,8 +33,10 @@ LAYERS_PATH = "test/resources/coupling-layers.tsv"
 BASELINE_PATH = "test/resources/coupling-baseline.tsv"
 COUPLING_SOURCE = "vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/Coupling.scala"
 DATA_COUPLING_SOURCE = "vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/DataCoupling.scala"
+TABLE_KEYS = ("coupling", "data", "layers", "exemptions", "baseline")
 SOURCE_MODULES = ("geodata", "base", "http", "common", "identity", "scrapers", "worker", "web")
 
+TABLE_PATHS = (COUPLING_SOURCE, DATA_COUPLING_SOURCE, LAYERS_PATH, EXEMPTIONS_PATH, BASELINE_PATH)  # TABLE_KEYS, in order
 DATA_REGISTRIES = ("models.City", "models.Country", "services.cinemas.pl.PolishVenueRegistry")
 # The layers every package's place is held to, bottom up: a representative package of each (the table's own 2026-11 order).
 EXPECTED_LAYERS = (("tools", 0), ("models", 1), ("settings", 2), ("services.identity", 3), ("clients", 3), ("controllers", 4),
@@ -205,23 +208,21 @@ def library_header(coupling_source: str) -> List[str]:
     return [literal.replace('\\"', '"') for literal in re.findall(r'^\s*"(.*)",?\s*$', block.group(1), re.M)]
 
 
-def read(root: str, path: str) -> str:
-    with open(os.path.join(root, path), encoding="utf-8") as handle:
-        return handle.read()
+def listing(files: Files, root: str) -> List[str]:
+    """Every file below each module's production Scala tree."""
+    return list(itertools.chain.from_iterable(
+        map(files.under, (files.path(root, module, "src", "main", "scala") for module in SOURCE_MODULES))))
 
 
-def module_sources(root: str, module: str) -> List[str]:
-    return glob.glob(os.path.join(root, module, "src", "main", "scala", "**", "*.scala"), recursive=True)
+def scala_only(paths: Sequence[str]) -> List[str]:
+    return [path for path in paths if path.endswith(".scala")]
 
 
-def production_sources(root: str) -> Dict[str, str]:
-    return {path: read(root, path) for module in SOURCE_MODULES for path in module_sources(root, module)}
-
-
-def load(root: str) -> Dict[str, object]:
-    """Everything the checks judge, read once: the tables, the library's sources, the production sources."""
-    return {"sources": production_sources(root), "coupling": read(root, COUPLING_SOURCE), "data": read(root, DATA_COUPLING_SOURCE),
-            "layers": read(root, LAYERS_PATH), "exemptions": read(root, EXEMPTIONS_PATH), "baseline": read(root, BASELINE_PATH)}
+def load(files: Files, root: str) -> Dict[str, object]:
+    """Everything the checks judge, read once: the production sources, then the tables and the library's sources by name."""
+    paths = scala_only(listing(files, root))
+    named = dict(zip(TABLE_KEYS, (files.read_text(files.path(root, path)) for path in TABLE_PATHS)))
+    return {"sources": dict(zip(paths, map(files.read_text, paths))), **named}
 
 
 def judge(loaded: Dict[str, object]) -> Tuple[List[str], str]:
@@ -236,13 +237,13 @@ def judge(loaded: Dict[str, object]) -> Tuple[List[str], str]:
     return problems, f"{len(sources)} production sources, {len(declared_packages(sources))} packages, {len(constants)} limits"
 
 
-def check(root: str) -> Tuple[List[str], str]:
-    return judge(load(root))
+def check(files: Files, root: str) -> Tuple[List[str], str]:
+    return judge(load(files, root))
 
 
 def main(argv: Sequence[str]) -> int:
     root = argv[1] if len(argv) > 1 else os.path.dirname(os.path.dirname(HERE))
-    problems, coverage = check(root)
+    problems, coverage = check(Files.here(), root)
     for problem in problems:
         print(f"coupling_tables: {problem}")
     print(f"coupling_tables: {len(problems)} problem(s); scanned {coverage}")
