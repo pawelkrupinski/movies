@@ -37,6 +37,7 @@ SIDES = ("before", "after")
 VERBS = {"rows": 1, "verdict": 1, "update": 0}  # each verb and the arguments it takes after the side
 EXPORTS = os.path.join("target", "library-parity")
 LIBRARY_DIRECTORIES = ("python", "defaults")
+LIBRARY_PATHS = ("vendor/ratchets/python", "vendor/ratchets/defaults")  # LIBRARY_DIRECTORIES below vendor/ratchets
 JUDGES: Tuple[Tuple[str, ...], ...] = (
     (sys.executable, "-B", "scripts/design-rules/shell_gate.py", "check"), ("scripts/nosync-report", "--check"),
     (sys.executable, "-B", "scripts/design-rules/design_check.py", "check"), (sys.executable, "-B", "scripts/design-rules/naming_lint.py", "check"))
@@ -84,10 +85,9 @@ def head_commit(runner: tool_process.Runner, env: Mapping[str, str]) -> str:
 
 def head_library(runner: tool_process.Runner, env: Mapping[str, str]) -> bytes:
     """`git archive` of the vendor/ratchets python/ and defaults/ HEAD records (the pinned release)."""
-    paths = [f"vendor/ratchets/{each}" for each in LIBRARY_DIRECTORIES]
-    done = runner.capture(tool_process.Command(["git", "archive", "--format=tar", "HEAD", *paths], env, cwd=ROOT))
+    done = runner.capture(tool_process.Command(["git", "archive", "--format=tar", "HEAD", *LIBRARY_PATHS], env, cwd=ROOT))
     if done.code != 0:
-        raise CouldNotMeasure(f"HEAD holds no {' / '.join(paths)}: {done.stderr.strip()}")
+        raise CouldNotMeasure(f"HEAD holds no vendor/ratchets python/ and defaults/: {done.stderr.strip()}")
     return done.stdout_bytes
 
 
