@@ -306,13 +306,14 @@ class InMemoryMovieRepository(
           // Side rows first: the watcher is told of the row as a reader would see it, slots and showtimes stitched in.
           // As production: a side write that failed means the store does not hold `after`.
           val sideOutcome = plan.applySideWrites(film, updateSides, clock.instant())
-          // A side-collection-only change leaves `movies` alone, row and `updatedAt` and change event, as production's does.
+          // A side-collection-only change leaves the `movies` row and its `updatedAt` alone, as production's does; its
+          // side cursors still re-deliver the film (MovieChangeStream), so the watchers hear of it all the same.
           if (!plan.patch.isEmpty) {
             val merged = plan.patch.applyTo(stored.record)
             put(id, StoredMovieRecord(t, y, merged, film, Some(StoredMovieRecord.keyFor(key))))
             upserts.append((t, y, merged))
             notifyWatcher(id, t, y, merged)
-          }
+          } else if (sideOutcome == WriteOutcome.Written) notifyWatcher(id, t, y, stored.record)
           sideOutcome == WriteOutcome.Written
         }
     }

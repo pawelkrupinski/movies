@@ -185,6 +185,15 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     deliveries.get shouldBe 1
   }
 
+  // The same rule for an in-place update: a showtime-only `updateIfPresent` leaves the `movies` row alone, and
+  // production's screenings cursor still re-delivers the film (MovieChangeStream's side cursors), so the fake must.
+  it should "still announce an in-place update that changed only the film's side rows" in {
+    val (repository, deliveries) = watchedWithOneFilm()
+
+    repository.updateIfPresent(title, year, record(screened), record(screened.copy(showtimes = times :+ Showtime(when.plusHours(2), None))))
+    deliveries.get shouldBe 1
+  }
+
   // Mongo holds `tmdbId` (and `key`) under UNIQUE indexes, and `upsert` refuses a write that
   // would give a film an identity another document already holds — slots and all. The fake
   // stored the second document happily, so every fold/merge spec ran against a store that
