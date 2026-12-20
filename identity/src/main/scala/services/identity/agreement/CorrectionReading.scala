@@ -3,7 +3,7 @@ package services.identity.agreement
 import models.TmdbId
 import scala.collection.mutable
 
-import services.identity.vocabulary.{Dependency, Question, VoterFamily}
+import services.identity.vocabulary.{Dependency, VoterFamily}
 
 /** The evidence against a film the MODEL took, read now ([[Correction]]): the relay its listings bill
  *  ([[RelayCorrection]]), else the venue posters ([[PosterCorrection]]) and — once one questions the take — the venues'
@@ -22,18 +22,18 @@ private[agreement] final class CorrectionReading(evidence: AgreementEvidence, li
   def correctionOf(held: HeldAnswers, model: TmdbId, digested: AgreementEvidence.Cluster, families: Seq[VoterFamily]): CorrectionKeys.Read = {
     val receipt = mutable.Map.empty[Dependency, Long]
     val records = new CorrectionRecords(held, evidence.tmdb, receipt)
-    val reads   = mutable.Map.empty[Dependency, Long]
-    val asked   = mutable.Set.empty[Question]
+    val notes   = new ReadingNotes
+    import notes.asked
     // a search or a record TMDB has not answered yet decides nothing: the correction is read again, not kept as final —
     // kept, a take decided while the model's own record or its candidates' searches were gaps stood uncorrected until its
     // listings moved or a deploy read it again (UK Chichester's "The Ties That Bind Us", identity-slice --drift on 573)
     val outcome =
       if (!records.known(model)) None
-      else new RelayCorrection(records).against(digested, model, asked).orElse(againstTake(digested, model, records, families, reads, asked))
+      else new RelayCorrection(records).against(digested, model, asked).orElse(againstTake(digested, model, records, families, notes))
     // asked on every pass, the attempted ones too; waiting only on what was not attempted yet (the settle rule)
     val waits = Option.when(asked.nonEmpty)(asked.toSet)
     // in the receipt: what it read, and each question asked, read again when its answer is filed
-    val noted = receipt ++= reads ++= asked.iterator.map(question => Dependency.Asked(question) -> 0L)
+    val noted = receipt ++= notes.reads ++= asked.iterator.map(question => Dependency.Asked(question) -> 0L)
     Noted((StoredCorrection(outcome.flatMap(_.film), outcome.map(_.line), !held.allTried(asked) || records.blind), waits),
       reads = noted.toMap)
   }
@@ -41,9 +41,9 @@ private[agreement] final class CorrectionReading(evidence: AgreementEvidence, li
   /** What the evidence against the take `model` decides ([[Correction.decide]]): (a) a venue poster matching another
    *  candidate, (e) the venues' programmes and (b) the families — the last two asked only of a take a poster questions. */
   private def againstTake(digested: AgreementEvidence.Cluster, model: TmdbId, records: CorrectionRecords, families: Seq[VoterFamily],
-                          reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[Correction.Outcome] = {
-    val (vetoed, questioned) = new PosterCorrection(records).against(digested, model, reads, asked)
-    val programme = new ProgrammeCorrection(records).listed(digested, model, listedOn.filter(questioned && families.contains(_)), reads, asked)
-    new FamilyCorrection(records).decided(digested, model, families, listedOn, FamilyCorrection.Evidence(vetoed, questioned, programme), reads, asked)
+                          notes: ReadingNotes): Option[Correction.Outcome] = {
+    val (vetoed, questioned) = new PosterCorrection(records).against(digested, model, notes)
+    val programme = new ProgrammeCorrection(records).listed(digested, model, listedOn.filter(questioned && families.contains(_)), notes)
+    new FamilyCorrection(records).decided(digested, model, families, listedOn, FamilyCorrection.Evidence(vetoed, questioned, programme), notes)
   }
 }

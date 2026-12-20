@@ -1,7 +1,6 @@
 package services.identity.agreement
 
 import models.TmdbId
-import scala.collection.mutable
 
 import services.identity.measures.PosterEvidence
 import services.identity.vocabulary.{Answer, Dependency, PosterHash, PosterQuestion, Question}
@@ -17,10 +16,9 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
    *  the posters question the take: one vetoes it, or one was given up on (its fetch kept failing) or attempted and not
    *  hashed — no evidence, so the take is read as one a poster questions, and corrected only where the rest decides it
    *  without the poster. */
-  def against(digested: AgreementEvidence.Cluster, model: TmdbId, reads: mutable.Map[Dependency, Long],
-              asked: mutable.Set[Question]): (Option[(TmdbId, Int)], Boolean) = {
+  def against(digested: AgreementEvidence.Cluster, model: TmdbId, notes: ReadingNotes): (Option[(TmdbId, Int)], Boolean) = {
     val hashes  = new PosterReading(records.held)
-    val posters = correctionPosters(digested, model, reads, asked, hashes)
+    val posters = correctionPosters(digested, model, notes, hashes)
     val vetoed  = posters.answered.flatten
     val unread  = posters != Answer.Unknown && vetoed.isEmpty && {
       val urls = PosterEvidence.urls(digested.listings)
@@ -39,36 +37,35 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
    *  take's own posters: a venue poster within [[PosterEvidence.VetoBits]] of one of them vetoes nothing, so the other
    *  candidates' posters are hashed only for a take none of them comes near. `Unknown` while the take's own posters, or
    *  every venue poster, are not hashed — or a venue poster is not and those hashed veto nothing: a veto they make stands. */
-  private def correctionPosters(digested: AgreementEvidence.Cluster, model: TmdbId, reads: mutable.Map[Dependency, Long],
-                                asked: mutable.Set[Question], hashes: PosterReading): Answer[Option[(TmdbId, Int)]] = {
+  private def correctionPosters(digested: AgreementEvidence.Cluster, model: TmdbId, notes: ReadingNotes,
+                                hashes: PosterReading): Answer[Option[(TmdbId, Int)]] = {
     val urls = PosterEvidence.urls(digested.listings)
     if (urls.isEmpty || records.tmdb.isEmpty) Answer.Known(None)
     else {
       hashes.hold(urls.map(PosterQuestion.Venue(_)) :+ PosterQuestion.Film(model))
-      val venue = urls.map(url => url -> posterNoted(PosterQuestion.Venue(url), hashes.venue(url), None, reads, asked, hashes))
-      val own   = posterNoted(PosterQuestion.Film(model), hashes.film(model), Nil, reads, asked, hashes)
+      val venue = urls.map(url => url -> posterNoted(PosterQuestion.Venue(url), hashes.venue(url), None, notes, hashes))
+      val own   = posterNoted(PosterQuestion.Film(model), hashes.film(model), Nil, notes, hashes)
       // a venue poster not hashed yet names nothing, but those hashed may: a poster's veto is its own, and a later one only
       // names a nearer film — the correction is read again once it is in (the poster asked: [[StoredCorrection.waiting]])
       // — else a listing joining a corrected take, its poster not hashed yet, took the whole cluster back to the model's
       // film until it was (PL "Ktoś całkiem obcy", 2026-10-25)
       if (own == Answer.Unknown || venue.forall(_._2 == Answer.Unknown)) Answer.Unknown
-      else farVeto(digested, model, venue, own.answered.getOrElse(Nil), reads, asked, hashes)
+      else farVeto(digested, model, venue, own.answered.getOrElse(Nil), notes, hashes)
     }
   }
 
   /** `answer` to the poster `question`, as [[PosterReading.read]] reads it, the question noted in the receipt
-   *  `reads` as asked. */
-  private def posterNoted[A](question: PosterQuestion, answer: Answer[A], absent: A, reads: mutable.Map[Dependency, Long],
-                             asked: mutable.Set[Question], hashes: PosterReading): Answer[A] = {
-    reads(Dependency.Asked(Question.Poster(question))) = 0L
-    hashes.read(question, answer, absent, asked)
+   *  `notes` as asked. */
+  private def posterNoted[A](question: PosterQuestion, answer: Answer[A], absent: A, notes: ReadingNotes,
+                             hashes: PosterReading): Answer[A] = {
+    notes.reads(Dependency.Asked(Question.Poster(question))) = 0L
+    hashes.read(question, answer, absent, notes.asked)
   }
 
   /** The candidate the venue posters none of the take's own (`held`) comes near match instead ([[PosterEvidence.veto]]) —
    *  `Unknown` while it names none and a venue poster of `venue` is not hashed yet. */
   private def farVeto(digested: AgreementEvidence.Cluster, model: TmdbId, venue: Seq[(String, Answer[Option[PosterHash]])], held: Seq[PosterHash],
-                      reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question],
-                      hashes: PosterReading): Answer[Option[(TmdbId, Int)]] = {
+                      notes: ReadingNotes, hashes: PosterReading): Answer[Option[(TmdbId, Int)]] = {
     val pending = venue.exists(_._2 == Answer.Unknown)
     // the venue posters none of the take's own comes near: only they can name another film against it
     val far  = venue.collect { case (url, Answer.Known(Some(poster))) if !PosterEvidence.nearest(Seq(poster), held).exists(_ <= PosterEvidence.VetoBits) => url }.toSet
@@ -79,8 +76,8 @@ private[agreement] final class PosterCorrection(records: CorrectionRecords) {
       val showing = digested.listings.filter(listing => PosterEvidence.shows(listing) && listing.poster.exists(far)).distinctBy(_.poster)
       val films   = records.titledFilms(showing)
       records.hold(films)
-      films.foreach(film => reads(Dependency.Asked(Question.Poster(PosterQuestion.Film(film)))) = 0L)
-      hashes.distances(AgreementEvidence.Tmdb.Present, _ => records.tmdbRecord)(showing, Some(model), asked, films)
+      films.foreach(film => notes.reads(Dependency.Asked(Question.Poster(PosterQuestion.Film(film)))) = 0L)
+      hashes.distances(AgreementEvidence.Tmdb.Present, _ => records.tmdbRecord)(showing, Some(model), notes.asked, films)
         .map(found => PosterEvidence.veto(Some(model), found)) match {
         case Answer.Known(None) if pending => Answer.Unknown
         case read                          => read

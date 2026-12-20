@@ -3,7 +3,7 @@ package services.identity.agreement
 import models.TmdbId
 import scala.collection.mutable
 
-import services.identity.vocabulary.{Answer, Dependency, Question, VoterFamily}
+import services.identity.vocabulary.{Answer, Dependency, VoterFamily}
 
 /** The venues' PROGRAMMES as evidence against a film the MODEL took ([[CorrectionReading]], [[Correction.Filmweb]]):
  *  the record their own programmes on the pass's listings site list under the take's title on its days
@@ -16,17 +16,16 @@ private[agreement] final class ProgrammeCorrection(records: CorrectionRecords) {
   /** The record the venues' programmes on `listedOn`'s site (none where the apply holds no such family, or no poster
    *  questioned the take: a few venues' a day) list against the take `model`. */
   def listed(digested: AgreementEvidence.Cluster, model: TmdbId, listedOn: Option[VoterFamily],
-             reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[SourceRecord] =
+             notes: ReadingNotes): Option[SourceRecord] =
     records.source(model).flatMap { modelRecord =>
-      val listed = listedOn.fold[Answer[Option[SourceRecord]]](Answer.Known(None))(programmeOf(digested, records.held, _, reads, asked))
+      val listed = listedOn.fold[Answer[Option[SourceRecord]]](Answer.Known(None))(programmeOf(digested, records.held, _, notes))
       listed.answered.flatten.filter(record => !SameFilm.sameFilm(record, modelRecord) && records.contradicts(record, model))
     }
 
   /** The film `family`'s programmes of `digested`'s venues list ([[VenueListings.listed]]), over what `held` holds: the
    *  venues' programmes in one round, then the records their showings on the listings' days name in another; what the
    *  listing reads noted ([[FamilyVerdicts.notedAs]]), each answer's freshness held in one more. */
-  private def programmeOf(digested: AgreementEvidence.Cluster, held: HeldAnswers, family: VoterFamily, reads: mutable.Map[Dependency, Long],
-                          asked: mutable.Set[Question]): Answer[Option[SourceRecord]] = {
+  private def programmeOf(digested: AgreementEvidence.Cluster, held: HeldAnswers, family: VoterFamily, notes: ReadingNotes): Answer[Option[SourceRecord]] = {
     val listings = digested.listings
     held.hold(listings.map(listing => FamilyKeys.Programme(family, listing.venue)))
     held.hold(listings.flatMap(listing =>
@@ -38,7 +37,7 @@ private[agreement] final class ProgrammeCorrection(records: CorrectionRecords) {
     held.hold(read.collect { case (key, answer) if answer != Answer.Unknown => FamilyKeys.Fresh(family, key.question) })
     read.foreach { case (key, answer) =>
       FamilyVerdicts.notedAs(family, key.question, Dependency.digest(answer),
-        answer == Answer.Unknown || !held(FamilyKeys.Fresh(family, key.question)), asked, reads)
+        answer == Answer.Unknown || !held(FamilyKeys.Fresh(family, key.question)), notes.asked, notes.reads)
     }
     listed
   }
