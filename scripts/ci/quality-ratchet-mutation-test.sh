@@ -11,7 +11,6 @@
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$REPO_ROOT/scripts/shell-spec.sh"
-tool="$REPO_ROOT/scripts/ci/quality_ratchet.py"
 printf '\033[36m▸\033[0m quality_ratchet.py, mutated\n'
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
