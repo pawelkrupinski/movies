@@ -17,7 +17,7 @@ ONE temp root per scenario (`World`, removed at its end) holds every piece:
   run-script-tests' ticket, one core of it).
 Every step is bounded (step_bound(), $TOOLS_E2E_STEP_BOUND or 240 s): its whole process group is ended past it and the
 step fails, never hangs. Its effects go through the library's seams -- processes through cli_harness.run_bounded, the
-environment through machine, files through tool_files -- but for making and removing the temp root itself.
+environment through machine, files through tool_files (the temp root included).
 
 THE MUTATION PROOF (scripts/e2e/mutations): with $E2E_MUTATION set ({"file", "old", "new"}: one exact replacement,
 which must match once), every tool a scenario runs comes from a copy of the tool trees with it applied -- `tool()`,
@@ -26,9 +26,7 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
-import tempfile
 import unittest
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
@@ -73,7 +71,7 @@ class StepFailed(AssertionError):
 
 class Edge:
     """The machine at the harness's edge, one effect a call: the environment around it, a process run bounded, the
-    executable bit and the temp root (World decides what to ask; this does)."""
+    executable bit (World decides what to ask; this does)."""
 
     def environment(self) -> Mapping[str, str]:
         return machine.environment()
@@ -87,12 +85,6 @@ class Edge:
 
     def is_executable(self, path: str) -> bool:
         return os.access(path, os.X_OK)
-
-    def make_root(self) -> str:
-        return os.path.realpath(tempfile.mkdtemp(prefix="tools-e2e-"))
-
-    def remove_root(self, root: str) -> None:
-        shutil.rmtree(root, ignore_errors=True)
 
 
 def step_bound(env: Mapping[str, str]) -> float:
@@ -133,7 +125,7 @@ class World:
         self.mutation = mutation_of(self.around)
         self.bound = step_bound(self.around)
         self.files = files  # every path here is absolute
-        self.root = edge.make_root()
+        self.root = files.make_scratch("tools-e2e-")
         self.home, self.bin, self.tmp = (os.path.join(self.root, d) for d in ("home", "bin", "tmp"))
         for d in (self.home, self.bin, self.tmp, os.path.join(self.home, "bin")):
             self.files.disk.make_directories(d)
@@ -155,7 +147,7 @@ class World:
         if self._gh_server is not None:
             self._gh_server.shutdown()
             self._gh_server.server_close()
-        self.edge.remove_root(self.root)
+        self.files.remove_tree(self.root)
 
     # --- the stubs
     def github(self):
