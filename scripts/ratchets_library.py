@@ -35,8 +35,8 @@ from seams import tool_files  # noqa: E402
 VENDOR = "vendor/ratchets"
 TABLE = f"{VENDOR}/VENDORED.tsv"
 # What of the library a consumer reads: the Python package, the shared defaults, the sbt export and the Scala measures it compiles,
-# the parity harness and each consumer's expected differences, and the licence.
-PATHS = ("python/ratchets", "defaults", "sbt", "jvm/src/main", "jvm/build.sbt", "bin/parity", "parity", "LICENSE")
+# the parity harness and the licence (the library keeps no consumer's expected differences since v0.9.0).
+PATHS = ("python/ratchets", "defaults", "sbt", "jvm/src/main", "jvm/build.sbt", "bin/parity", "LICENSE")
 TAG = re.compile(r"^v\d+\.\d+\.\d+$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 IGNORED = ("__pycache__",)

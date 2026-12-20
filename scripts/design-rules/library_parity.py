@@ -36,6 +36,7 @@ BASELINES = ("test/resources/shell-baseline.tsv", "test/resources/synchronized-b
 SIDES = ("before", "after")
 VERBS = {"rows": 1, "verdict": 1, "update": 0}  # each verb and the arguments it takes after the side
 EXPORTS = os.path.join("target", "library-parity")
+LIBRARY_DIRECTORIES = ("python", "defaults")
 JUDGES: Tuple[Tuple[str, ...], ...] = (
     (sys.executable, "-B", "scripts/design-rules/shell_gate.py", "check"), ("scripts/nosync-report", "--check"),
     (sys.executable, "-B", "scripts/design-rules/design_check.py", "check"), (sys.executable, "-B", "scripts/design-rules/naming_lint.py", "check"))
@@ -63,13 +64,14 @@ def parse(argv: Sequence[str]) -> Optional[Call]:
     return Call(argv[0], argv[1], argv[2] if len(argv) > 2 else "")
 
 
-def vendored_python(archive: bytes) -> Dict[str, bytes]:
-    """{path below vendor/ratchets/python: bytes} of a `git archive` of it, bytecode caches left out."""
+def vendored_tree(archive: bytes, subdirectory: str) -> Dict[str, bytes]:
+    """{path below vendor/ratchets/<subdirectory>: bytes} of a `git archive` of it, bytecode caches left out."""
     out: Dict[str, bytes] = {}
+    marker = f"vendor/ratchets/{subdirectory}/"
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         for member in tar.getmembers():
-            if member.isfile() and "__pycache__" not in member.name:
-                out[member.name.split("python/", 1)[1]] = (tar.extractfile(member) or io.BytesIO()).read()
+            if member.isfile() and member.name.startswith(marker) and "__pycache__" not in member.name:
+                out[member.name[len(marker):]] = (tar.extractfile(member) or io.BytesIO()).read()
     return out
 
 
@@ -80,11 +82,12 @@ def head_commit(runner: tool_process.Runner, env: Mapping[str, str]) -> str:
     return done.stdout.strip()
 
 
-def head_python(runner: tool_process.Runner, env: Mapping[str, str]) -> bytes:
-    """`git archive` of the vendor/ratchets/python HEAD records (the pinned release)."""
-    done = runner.capture(tool_process.Command(["git", "archive", "--format=tar", "HEAD", "vendor/ratchets/python"], env, cwd=ROOT))
+def head_library(runner: tool_process.Runner, env: Mapping[str, str]) -> bytes:
+    """`git archive` of the vendor/ratchets python/ and defaults/ HEAD records (the pinned release)."""
+    paths = [f"vendor/ratchets/{each}" for each in LIBRARY_DIRECTORIES]
+    done = runner.capture(tool_process.Command(["git", "archive", "--format=tar", "HEAD", *paths], env, cwd=ROOT))
     if done.code != 0:
-        raise CouldNotMeasure(f"HEAD holds no vendor/ratchets/python: {done.stderr.strip()}")
+        raise CouldNotMeasure(f"HEAD holds no {' / '.join(paths)}: {done.stderr.strip()}")
     return done.stdout_bytes
 
 
@@ -94,10 +97,14 @@ def export_file(files: tool_files.Files, target: str, path: str, data: bytes) ->
 
 
 def pinned_python(runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> str:
-    """The `python/` of the pinned release, exported (again) into a directory named by the commit; that directory."""
-    target = os.path.join(ROOT, EXPORTS, head_commit(runner, env))
-    tree = vendored_python(head_python(runner, env))
-    list(map(export_file, repeat(files), repeat(target), tree, tree.values()))
+    """The `python/` of the pinned release, exported (again) into a directory named by the commit; that directory. Its `defaults/` is
+    exported beside the commit's directory, where the library looks for it (python root/../defaults)."""
+    exports = os.path.join(ROOT, EXPORTS)
+    target = os.path.join(exports, head_commit(runner, env))
+    archive = head_library(runner, env)
+    for subdirectory, destination in (("python", target), ("defaults", os.path.join(exports, "defaults"))):
+        tree = vendored_tree(archive, subdirectory)
+        list(map(export_file, repeat(files), repeat(destination), tree, tree.values()))
     return target
 
 

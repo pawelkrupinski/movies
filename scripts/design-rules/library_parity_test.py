@@ -20,12 +20,13 @@ import tool_process  # noqa: E402
 from seams import tool_files  # noqa: E402
 
 
-def archive(name: str, body: bytes) -> bytes:
+def archive(name: str, body: bytes, *more: tuple) -> bytes:
     out = io.BytesIO()
     with tarfile.open(fileobj=out, mode="w") as tar:
-        info = tarfile.TarInfo(name)
-        info.size = len(body)
-        tar.addfile(info, io.BytesIO(body))
+        for member, content in ((name, body), *more):
+            info = tarfile.TarInfo(member)
+            info.size = len(content)
+            tar.addfile(info, io.BytesIO(content))
     return out.getvalue()
 
 
@@ -41,7 +42,7 @@ class Judges(tool_process.RecordingRunner):
         if argv[0] == "git" and argv[1] == "rev-parse":
             return tool_process.Captured(0, "abc\n", "")
         if argv[0] == "git" and argv[1] == "archive":
-            data = archive("vendor/ratchets/python/ratchets/a.py", b"x = 1\n")
+            data = archive("vendor/ratchets/python/ratchets/a.py", b"x = 1\n", ("vendor/ratchets/defaults/d.tsv", b"d\n"))
             return tool_process.Captured(0, "", "", raw_stdout=data)
         for script, code in self.codes.items():
             if any(os.path.basename(word) == script for word in argv):
@@ -68,6 +69,11 @@ class LibraryParityTest(unittest.TestCase):
         self.assertTrue(all(c.env[ratchets_path.OVERRIDE].endswith("/target/library-parity/abc") for c in before))
         self.assertTrue(all(ratchets_path.OVERRIDE not in c.env for c in after))  # a stale override never reaches the vendored side
         self.assertTrue(files.is_file(os.path.join(library_parity.ROOT, "target/library-parity/abc/ratchets/a.py")))
+
+    def test_the_pinned_defaults_are_exported_where_the_library_looks_for_them(self) -> None:
+        runner, files = Judges(), tool_files.Files.in_memory("/work")
+        verdict("before", runner, files)
+        self.assertTrue(files.is_file(os.path.join(library_parity.ROOT, "target/library-parity/defaults/d.tsv")))
 
     def test_every_judge_runs_over_the_range_and_the_worst_exit_code_wins(self) -> None:
         code, said = verdict("after", Judges(shell_code=1, nosync_code=2), tool_files.Files.in_memory("/work"))

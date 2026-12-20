@@ -64,6 +64,10 @@ class VendoredLibraryTest(unittest.TestCase):
         files.write_text("/work/scripts/ci/nosync_measure.py", "")
         self.assertEqual(1, len(ratchets_library.moved_problems(files)))
 
+    def test_the_synced_paths_name_nothing_a_release_dropped(self) -> None:
+        """v0.9.0 deleted parity/ (each consumer owns its expected differences); `git archive` of a path a tag lacks exits 128."""
+        self.assertNotIn("parity", ratchets_library.PATHS)
+        self.assertEqual(len(set(ratchets_library.PATHS)), len(ratchets_library.PATHS))
 
 if __name__ == "__main__":
     unittest.main()
