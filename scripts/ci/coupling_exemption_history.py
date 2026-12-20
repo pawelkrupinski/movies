@@ -7,7 +7,7 @@ from typing import List, Optional
 
 import trailers
 from coupling_exemption_table import exemption_columns
-from coupling_reasons import EXEMPT_TRAILER, REASON_SHAPE, reason_problems
+from ratchets.reasons import EXEMPT_TRAILER, REASON_SHAPE, reason_problems  # the shared library's, on the path since trailers
 from coupling_rows import EXEMPTIONS_PATH
 import tool_git
 

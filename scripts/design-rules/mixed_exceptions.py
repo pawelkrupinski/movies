@@ -44,7 +44,7 @@ from typing import List, Mapping, Optional, Sequence, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import exemptions  # noqa: E402
-from seams import tool_files  # noqa: E402
+from ratchets.seams import tool_files  # noqa: E402  (the library's: table_cli hands it its checkout)
 
 EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"  # as scripts/ci/quality_ratchet.py's MIXED_EXCEPTIONS, which leaves these keys to it
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")

@@ -122,7 +122,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]  # baseline_ratchet.py an
 import baseline_ratchet  # noqa: E402
 import ci_machine  # noqa: E402
 import trailers  # noqa: E402
-import coupling_reasons  # noqa: E402
+from ratchets import reasons  # noqa: E402  (the shared library's, on the path since baseline_ratchet)
 from coupling_growth import DISTANCE_CUT, EDGE_KINDS, EDGE_LINES, edge_refusals, falls, frozen_growth, growth, loosening  # noqa: E402
 from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
 from coupling_rows import (QUALITY_EXCEPTIONS, BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, KEPT_KINDS, LAYERS_PATH,  # noqa: E402
@@ -207,7 +207,7 @@ def quality_exceptions_text() -> str:
 
 def kept_edges(table: str) -> Dict[Tuple[str, str], Optional[float]]:
     """The `ce` and `module-edge` rows of the quality exceptions' `table` text, with their limits."""
-    return {k: v for k, v in coupling_reasons.table_limits(table).items() if k[0] in EDGE_KINDS}
+    return {k: v for k, v in reasons.table_limits(table).items() if k[0] in EDGE_KINDS}
 
 
 def kept_verdicts(current: Rows, table: str) -> List[str]:
@@ -215,7 +215,7 @@ def kept_verdicts(current: Rows, table: str) -> List[str]:
     its weight)."""
     kinds = EDGE_KINDS + KEPT_KINDS
     measured = {(k, key): (1 if k == "module-edge" else v) for (k, key), v in current.items() if k in kinds}
-    return coupling_reasons.kept_split(measured, table, lambda kind, _key: kind in kinds)[1]
+    return reasons.kept_split(measured, table, lambda kind, _key: kind in kinds)[1]
 
 
 def unkept(current: Rows, table: str) -> Rows:

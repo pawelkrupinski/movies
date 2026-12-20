@@ -27,7 +27,7 @@ import exemptions  # noqa: E402
 import trailers  # noqa: E402
 from coupling_exemption_table import ALL_KINDS  # noqa: E402
 from coupling_rows import EXEMPTIONS_PATH  # noqa: E402
-from seams import tool_files  # noqa: E402
+from ratchets.seams import tool_files  # noqa: E402  (the library's: table_cli hands it its checkout)
 
 # a row's limit is a number or `exempt`, which the engine reads as no number: a row added, or a number made `exempt` (or raised),
 # lands under `Coupling:`; `exempt` made a number, or a number lowered, is a fall

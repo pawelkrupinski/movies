@@ -6,35 +6,30 @@ Every exception table of the repository is built on `Table` through here; see do
 from __future__ import annotations
 
 import os
-import sys
 from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 
-SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(SCRIPTS, "ratchets_lib"), os.path.join(SCRIPTS, "lib")]  # the library's path; scripts/lib, as importing this has always put it
-import movies_checkout  # noqa: E402
-from ratchets import exemptions as library, tool_git  # noqa: E402
-from ratchets.exemptions import (DATA_TABLE_SHAPE as DATA_TABLE_SHAPE, Key as Key, Reason as Reason, Table as Table,  # noqa: E402  (re-exported)
+import trailers  # scripts/ci's entry to the library's trailers (the importer has put scripts/ci on the path): the one place the working directory's repository is chosen, and the library's path
+import movies_checkout  # scripts/ratchets_lib, on the path since trailers
+from ratchets import exemptions as library, tool_git
+from ratchets.exemptions import (DATA_TABLE_SHAPE as DATA_TABLE_SHAPE, Key as Key, Reason as Reason, Table as Table,  # re-exported
                                  added_rows as added_rows, data_table_reason as data_table_reason, limit_problems as limit_problems,
                                  limit_verdict as limit_verdict, limits as limits, loosened as loosened, measure_problems as measure_problems,
                                  measured_rows as measured_rows, parse as parse, presence_problems as presence_problems, row_problems as row_problems,
                                  show as show, specific_reason as specific_reason)
 
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 
 def setting(name: str) -> str:
     """The `name` setting of this repository's registry (ratchets.tsv; the checkout these tools are in, whatever the working directory): the path of an exception table."""
-    return movies_checkout.checkout_at(os.path.dirname(SCRIPTS)).registry.setting(name)
-
-
-def repository(ranges: Sequence[str], repo: Optional[tool_git.GitRepo]) -> Optional[tool_git.GitRepo]:
-    """`repo`, or the working directory's when there are ranges to read from it."""
-    return repo if repo is not None or not ranges else movies_checkout.here().repo
+    return movies_checkout.checkout_at(ROOT).registry.setting(name)
 
 
 def trailer_problems(ranges: Sequence[str], trailer_kinds: Mapping[str, Tuple[str, ...]], table: str,
                      repo: Optional[tool_git.GitRepo] = None) -> List[str]:
-    return library.trailer_problems(ranges, trailer_kinds, table, repository(ranges, repo))
+    return library.trailer_problems(ranges, trailer_kinds, table, trailers.repository(repo))
 
 
 def refusals(table: Table, text: str, measured: Mapping[Key, float], ranges: Sequence[str] = (),
              judged: Callable[[str], bool] = lambda _: True, repo: Optional[tool_git.GitRepo] = None) -> List[str]:
-    return library.refusals(table, text, measured, ranges, judged, repository(ranges, repo))
+    return library.refusals(table, text, measured, ranges, judged, trailers.repository(repo))

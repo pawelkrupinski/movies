@@ -20,7 +20,6 @@ its kinds under their trailers, which files it holds -- and gets the one check a
   - a STRICT row (the Python ratchet's migrated tools) past a limit fails whatever the baseline or a trailer says;
   - a `Coupling: split of <X> into <A>[, <B>]` commit's own Coupling rises are judged by the spec's `split_check` (the
     design rules' split credit, splits.py): a proven importer's fan-out is admitted, nothing else (`Spec.trailer_prefix`).
-
 A row is `kind<TAB>key<TAB>value`, `limit<TAB>kind<TAB>value` a kind's limit; `#` lines are comments."""
 from __future__ import annotations
 
@@ -31,8 +30,9 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, Optional, Protocol, Set, Tuple, TypeVar
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # trailers.py beside it, under `python3 -I` too
-import coupling_reasons  # noqa: E402  (an exception table's rows and limits)
-import trailers  # noqa: E402  (puts scripts/lib on the path)
+import trailers  # noqa: E402  (puts scripts/lib and the shared library on the path)
+from ratchets import reasons as coupling_reasons  # noqa: E402  (an exception table's rows and limits: the library's)
+from ratchets.tool_git import GitRepo  # noqa: E402  (the library's: trailers' readings take it)
 import tool_git  # noqa: E402
 
 Rows = Dict[Tuple[str, str], float]
@@ -311,11 +311,11 @@ def unjustified_growth(spec: Spec, rng: str, baseline: Rows, renames: Follows) -
     return found
 
 
-def split_values(sha: str, repo: tool_git.GitRepo) -> List[str]:
+def split_values(sha: str, repo: GitRepo) -> List[str]:
     return [v for v in repo.trailer_values(sha, "Coupling") if v.startswith("split of ")]
 
 
-def commit_split_refusals(spec: Spec, sha: str, values: List[str], renames: Follows, repo: tool_git.GitRepo) -> List[str]:
+def commit_split_refusals(spec: Spec, sha: str, values: List[str], renames: Follows, repo: GitRepo) -> List[str]:
     """What one `split of` commit's own baseline step raised that none of its splits excuses."""
     assert spec.split_check is not None
     old, new = (spec.read(trailers.text_at(rev, spec.baseline, repo)) for rev in (f"{sha}^", sha))
@@ -324,7 +324,7 @@ def commit_split_refusals(spec: Spec, sha: str, values: List[str], renames: Foll
     return [f"{sha[:9]}: {why}" for why in spec.split_check(sha, values, grown)] if grown else []
 
 
-def split_refusals(spec: Spec, rng: str, renames: Follows, repo: tool_git.GitRepo) -> List[str]:
+def split_refusals(spec: Spec, rng: str, renames: Follows, repo: GitRepo) -> List[str]:
     """`<sha9>: <why>` for every Coupling rise of a `split of` commit of `rng` its split does not excuse."""
     if spec.split_check is None or "Coupling" not in spec.trailers:
         return []
@@ -335,9 +335,9 @@ def split_refusals(spec: Spec, rng: str, renames: Follows, repo: tool_git.GitRep
     return out
 
 
-def checkout_repo() -> tool_git.GitRepo:
+def checkout_repo() -> GitRepo:
     """The repository the ratchet runs in (its working directory's)."""
-    return tool_git.SubprocessGitRepo.here()
+    return trailers.repository(None)
 
 
 def say_split_refusals(spec: Spec, ranges: List[str], renames: Follows) -> bool:

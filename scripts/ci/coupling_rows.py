@@ -7,7 +7,7 @@ from typing import AbstractSet, Dict, List, Mapping, Optional, Set, Tuple, TypeV
 
 import baseline_ratchet
 import ci_machine
-import coupling_reasons
+from ratchets import reasons  # the shared library's, on the path since baseline_ratchet
 
 BASELINE_PATH = "test/resources/coupling-baseline.tsv"
 LAYERS_PATH = "test/resources/coupling-layers.tsv"
@@ -230,7 +230,7 @@ def sides_of(path: str) -> List[Rows]:
 
 def kept_keys(table: str) -> Set[Tuple[str, str]]:
     """The keys the quality exceptions' `table` text keeps out of the baseline (KEPT_KINDS)."""
-    return {k for k in coupling_reasons.table_limits(table) if k[0] in KEPT_KINDS}
+    return {k for k in reasons.table_limits(table) if k[0] in KEPT_KINDS}
 
 
 def without_kept(measured: str, table: str) -> str:

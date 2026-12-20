@@ -21,7 +21,7 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import exemptions  # noqa: E402
-from seams import tool_files  # noqa: E402
+from ratchets.seams import tool_files  # noqa: E402  (the library's: table_cli hands it its checkout)
 
 DATA_TABLES = "quality/baselines/quality-data-tables.tsv"
 KIND = "table"

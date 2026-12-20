@@ -17,7 +17,7 @@ from typing import Optional, Sequence
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import data_tables  # noqa: E402
-from seams import tool_files  # noqa: E402
+from ratchets.seams import tool_files  # noqa: E402  (the library's: table_cli hands it its checkout)
 
 TABLE = data_tables.QUALITY_TABLE
 

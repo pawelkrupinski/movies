@@ -19,7 +19,7 @@ scripts past a limit are frozen in test/resources/shell-baseline.tsv, rows that 
 A fall (or a script migrated: its rows gone) is recorded in the push making it (THE FALL LOCK, baseline_ratchet.py).
 THE MIGRATION QUEUE is the frozen scripts less the deliberate keeps (test/resources/shell-keeps.tsv, a presence-only
 table of the one exception model, exemptions.py: `keep<TAB><path><TAB><added YYYY-MM-DD><TAB><why>`, the why a specific
-`<role>: <why>` (coupling_reasons.py); a keep of a script within every limit is stale, and refused).
+`<role>: <why>` (ratchets.reasons); a keep of a script within every limit is stale, and refused).
 
   shell_gate.py check [--range A..B]...   exit 1 on a refusal, 2 on an error (run in the checkout's root)
   shell_gate.py update                    the baseline rewritten from the measure (falls and migrations recorded)

@@ -32,7 +32,7 @@ The trailer rule is shared by all of them: `trailers.py` (`unjustified_rises`, t
 
 | Table | Row | Why lint | Limit | Dated / owner | Trailer | Weekly listing | Reader(s) |
 |---|---|---|---|---|---|---|---|
-| `design-exemptions.tsv` | `kind key added why limit` | specific (`coupling_reasons`) | yes: rise refused, fall refused until lowered, gone = strike | `added` | the kind's (`Design:`, `Naming:`, `Coupling:`) | `design_trailers.py` (as rows a `Design:` commit added) | `exemptions.py` (vendored to agentctl, which reads its own table with it) |
+| `design-exemptions.tsv` | `kind key added why limit` | specific (`ratchets.reasons`) | yes: rise refused, fall refused until lowered, gone = strike | `added` | the kind's (`Design:`, `Naming:`, `Coupling:`) | `design_trailers.py` (as rows a `Design:` commit added) | `exemptions.py` (vendored to agentctl, which reads its own table with it) |
 | `sleep-exceptions.tsv` | `sleep-use file added why uses` | specific | yes, and every measured sleep needs a row | `added` | `Design:` | from this stage on, `design_trailers.py` | `sleep_rule.py` |
 | `shell-keeps.tsv` | `keep path added why` (was `path added why`) | specific | none: presence; a key within every limit is stale | `added` | none | none | `shell_gate.py` |
 | `quality-data-tables.tsv` | `table path:Owner.member added why` | its own variant of the specific lint ("what the table holds") | none: presence, plus "the member must read as data" | `added` | `Length:` | none | `ratchets.quality.DataTables` (Scala) and `quality_ratchet.py` |
@@ -54,7 +54,7 @@ The trailer rule is shared by all of them: `trailers.py` (`unjustified_rises`, t
    and each `update` refusing a rise. It is one property of a kind ("unadmittable"), written three times.
 3. **Five exception parsers and five reason lints.** `exemptions.parse`, `shell_gate.parse_keeps`,
    `quality_ratchet.declared_tables`, Scala `Exemptions` and the coupling ratchet's history reader each parse their own
-   columns. The lints are `coupling_reasons.reason_problems`, `quality_ratchet.table_reason_problems` (the same
+   columns. The lints are `ratchets.reasons.reason_problems`, `quality_ratchet.table_reason_problems` (the same
    patterns, another lead word), the keeps' 40 characters and fan-out allow's 30 characters. Three of them have an
    `ISO_DATE` regex of their own.
 4. **Two staleness rules.** A limit row "within its rule now: strike" (`exemptions.limit_verdict`) and a presence row
