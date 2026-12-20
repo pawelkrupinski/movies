@@ -16,6 +16,7 @@ CouplingSpec until the JVM measures moved onto the library, shr-J4b deleted it):
 Run: python3 scripts/ci/coupling_tables.py [<repository root>]; the self-test: coupling_tables_test.py"""
 from __future__ import annotations
 
+import glob
 import os
 import re
 import sys
@@ -40,6 +41,7 @@ EXPECTED_LAYERS = (("tools", 0), ("models", 1), ("settings", 2), ("services.iden
 ORDERED_LAYERS = (3, 5)
 KNOWN_KINDS = {"limit", "module-edge", "cycle-edge", "ce", "fanout", "distance", DISTANCE_CAP, "datafanout", "databag",
                "logic-fanout", "collaborator-distance", "layer-violation", "rank-violation"}
+MIN_SOURCES = 500
 MAX_CEILING_ABOVE_DISTANCE = 2  # hundredths (coupling_rows.py's THE CEILING)
 LIMIT_CONSTANTS = {  # the baseline's `limit` row -> the library's constant it must equal
     "fanout": (COUPLING_SOURCE, "DefaultFanOutLimit"), "fanout-measure": (COUPLING_SOURCE, "FanOutMeasure"),
@@ -124,24 +126,27 @@ def declared_packages(sources: Dict[str, str]) -> Set[str]:
     return declared
 
 
+def _unplaced_problems(rows: Dict[str, int], ranks: Dict[str, int], units: Set[str], sources: Dict[str, str]) -> List[str]:
+    ordered = {layer_of(rows, package) for package in ranks}
+    measured = sorted({package_of(full + ".X", units) for full in declared_packages(sources)})
+    placed = {package: layer_of(rows, package) for package in measured}
+    return ([f"package {package} has no layer row" for package, layer in placed.items() if layer is None]
+            + [f"package {package} sits in the ordered layer {layer} and has no rank row"
+               for package, layer in placed.items() if layer in ordered and package not in ranks])
+
+
+def _expected_layer_problems(rows: Dict[str, int], ranks: Dict[str, int]) -> List[str]:
+    ordered = {layer_of(rows, package) for package in ranks}
+    return ([f"{package} should sit in layer {expected}, not {layer_of(rows, package)}"
+             for package, expected in EXPECTED_LAYERS if layer_of(rows, package) != expected]
+            + ([] if set(ORDERED_LAYERS) <= ordered
+               else [f"layers {ORDERED_LAYERS} must be ordered (hold rank rows), the table's are {sorted(x for x in ordered if x is not None)}"]))
+
+
 def layer_table_places(text: str, sources: Dict[str, str]) -> List[str]:
     """Every declared package placed in a layer and, in an ordered layer, ranked; the table's order the way CLAUDE.md names it."""
     rows, _, ranks = parse_layers(text)
-    units = layer_units(text)
-    ordered = {layer_of(rows, package) for package in ranks}
-    problems: List[str] = []
-    for package in sorted({package_of(full + ".X", units) for full in declared_packages(sources)}):
-        placed = layer_of(rows, package)
-        if placed is None:
-            problems.append(f"package {package} has no layer row")
-        elif placed in ordered and package not in ranks:
-            problems.append(f"package {package} sits in the ordered layer {placed} and has no rank row")
-    for package, expected in EXPECTED_LAYERS:
-        if layer_of(rows, package) != expected:
-            problems.append(f"{package} should sit in layer {expected}, not {layer_of(rows, package)}")
-    if not set(ORDERED_LAYERS) <= ordered:
-        problems.append(f"layers {ORDERED_LAYERS} must be ordered (hold rank rows), the table's are {sorted(x for x in ordered if x is not None)}")
-    return problems
+    return _unplaced_problems(rows, ranks, layer_units(text), sources) + _expected_layer_problems(rows, ranks)
 
 
 def library_constant(source_text: str, name: str) -> int:
@@ -151,32 +156,43 @@ def library_constant(source_text: str, name: str) -> int:
     return int(found.group(1))
 
 
+def _row_problems(rows: List[List[str]]) -> List[str]:
+    shaped = [cols for cols in rows if len(cols) == 3]
+    keys = [(cols[0], cols[1]) for cols in shaped]
+    return ([f"not `kind key value`: {cols}" for cols in rows if len(cols) != 3]
+            + [f"the value of {cols[0]} {cols[1]} is not a whole number: {cols[2]!r}" for cols in shaped if not re.fullmatch(r"[0-9]+", cols[2])]
+            + [f"unknown kind {kind}" for kind in sorted({cols[0] for cols in shaped} - KNOWN_KINDS)]
+            + [f"two rows for {kind} {key}" for kind, key in sorted({k for k in keys if keys.count(k) > 1})])
+
+
+def _valued(rows: List[List[str]], kind: str) -> Dict[str, int]:
+    return {cols[1]: int(cols[2]) for cols in rows if cols[0] == kind}
+
+
+def _ceiling_problems(rows: List[List[str]]) -> List[str]:
+    distance, ceilings = _valued(rows, "distance"), _valued(rows, DISTANCE_CAP)
+    return ([f"distance {package} has no {DISTANCE_CAP} row" for package in sorted(distance.keys() - ceilings.keys())]
+            + [f"{DISTANCE_CAP} {package} has no distance row" for package in sorted(ceilings.keys() - distance.keys())]
+            + [f"{DISTANCE_CAP} {package} is {ceilings[package] - d} above its distance row, at most {MAX_CEILING_ABOVE_DISTANCE} allowed"
+               for package, d in sorted(distance.items()) if ceilings.get(package, d) - d > MAX_CEILING_ABOVE_DISTANCE])
+
+
+def _limit_problems(rows: List[List[str]], constants: Dict[str, int]) -> List[str]:
+    limits = _valued(rows, "limit")
+    return ([f"limit {key} is {limits.get(key)}, the library's is {value}" for key, value in sorted(constants.items()) if limits.get(key) != value]
+            + [f"limit {key} is no limit the library names" for key in sorted(limits.keys() - constants.keys())])
+
+
 def baseline_shape(text: str, header: Sequence[str], constants: Dict[str, int]) -> List[str]:
     """The baseline's rows: shape, kinds, one row a key, ceilings, and the limits the library's own."""
-    problems: List[str] = []
     lines = text.splitlines()
-    if list(lines[:len(header)]) != list(header):
-        problems.append("the baseline does not open with the library's header (bin/coupling-report --update writes it)")
     rows = [line.split("\t", -1) for line in lines if line.strip() and not line.startswith("#")]
+    opening = [] if list(lines[:len(header)]) == list(header) else ["the baseline does not open with the library's header (bin/coupling-report --update writes it)"]
     if not rows:
-        return problems + ["the baseline holds no row"]
-    problems += [f"not `kind key value`: {cols}" for cols in rows if len(cols) != 3]
-    rows = [cols for cols in rows if len(cols) == 3]
-    problems += [f"the value of {cols[0]} {cols[1]} is not a whole number: {cols[2]!r}" for cols in rows if not re.fullmatch(r"[0-9]+", cols[2])]
-    problems += [f"unknown kind {kind}" for kind in sorted({cols[0] for cols in rows} - KNOWN_KINDS)]
-    keys = [(cols[0], cols[1]) for cols in rows]
-    problems += [f"two rows for {kind} {key}" for kind, key in sorted({k for k in keys if keys.count(k) > 1})]
-    distance = {cols[1]: int(cols[2]) for cols in rows if cols[0] == "distance" and cols[2].isdigit()}
-    ceilings = {cols[1]: int(cols[2]) for cols in rows if cols[0] == DISTANCE_CAP and cols[2].isdigit()}
-    problems += [f"distance {package} has no {DISTANCE_CAP} row" for package in sorted(distance.keys() - ceilings.keys())]
-    problems += [f"{DISTANCE_CAP} {package} has no distance row" for package in sorted(ceilings.keys() - distance.keys())]
-    problems += [f"{DISTANCE_CAP} {package} is {ceilings[package] - d} above its distance row, at most {MAX_CEILING_ABOVE_DISTANCE} allowed"
-                 for package, d in sorted(distance.items()) if package in ceilings and ceilings[package] - d > MAX_CEILING_ABOVE_DISTANCE]
-    limits = {cols[1]: int(cols[2]) for cols in rows if cols[0] == "limit" and cols[2].isdigit()}
-    problems += [f"limit {key} is {limits.get(key)}, the library's is {value}" for key, value in sorted(constants.items())
-                 if limits.get(key) != value]
-    problems += [f"limit {key} is no limit the library names" for key in sorted(limits.keys() - constants.keys())]
-    return problems
+        return opening + ["the baseline holds no row"]
+    shaped = _row_problems(rows)
+    wellformed = [cols for cols in rows if len(cols) == 3 and cols[2].isdigit()]
+    return opening + shaped + _ceiling_problems(wellformed) + _limit_problems(wellformed, constants)
 
 
 def library_header(coupling_source: str) -> List[str]:
@@ -192,28 +208,31 @@ def read(root: str, path: str) -> str:
 
 
 def production_sources(root: str) -> Dict[str, str]:
-    found: Dict[str, str] = {}
-    for module in SOURCE_MODULES:
-        top = os.path.join(root, module, "src", "main", "scala")
-        for directory, _, names in os.walk(top):
-            for name in names:
-                if name.endswith(".scala"):
-                    found[os.path.join(directory, name)] = read(directory, name)
-    return found
+    paths = [path for module in SOURCE_MODULES
+             for path in glob.glob(os.path.join(root, module, "src", "main", "scala", "**", "*.scala"), recursive=True)]
+    return {path: read(root, path) for path in paths}
+
+
+def load(root: str) -> Dict[str, object]:
+    """Everything the checks judge, read once: the tables, the library's sources, the production sources."""
+    return {"sources": production_sources(root), "coupling": read(root, COUPLING_SOURCE), "data": read(root, DATA_COUPLING_SOURCE),
+            "layers": read(root, LAYERS_PATH), "exemptions": read(root, EXEMPTIONS_PATH), "baseline": read(root, BASELINE_PATH)}
+
+
+def judge(loaded: Dict[str, object]) -> Tuple[List[str], str]:
+    """Every problem of what was read, and the coverage said beside the verdict."""
+    sources: Dict[str, str] = loaded["sources"]  # type: ignore[assignment]
+    if len(sources) < MIN_SOURCES:  # a vacuity floor: a tree this small is a wrong root, not a clean one
+        raise SystemExit(f"coupling_tables: only {len(sources)} production sources: wrong root? (exit 2)")
+    layers, coupling, data = str(loaded["layers"]), str(loaded["coupling"]), str(loaded["data"])
+    constants = {key: library_constant(coupling if path == COUPLING_SOURCE else data, name) for key, (path, name) in LIMIT_CONSTANTS.items()}
+    problems = (exempt_registries(str(loaded["exemptions"])) + layer_table_shape(layers) + layer_table_places(layers, sources)
+                + baseline_shape(str(loaded["baseline"]), library_header(coupling), constants))
+    return problems, f"{len(sources)} production sources, {len(declared_packages(sources))} packages, {len(constants)} limits"
 
 
 def check(root: str) -> Tuple[List[str], str]:
-    """Every problem of the real tree, and the coverage said beside the verdict."""
-    sources = production_sources(root)
-    if len(sources) < 500:  # a vacuity floor: a tree this small is a wrong root, not a clean one
-        raise SystemExit(f"coupling_tables: only {len(sources)} production sources under {root}: wrong root? (exit 2)")
-    coupling_source, data_source = read(root, COUPLING_SOURCE), read(root, DATA_COUPLING_SOURCE)
-    constants = {key: library_constant(coupling_source if path == COUPLING_SOURCE else data_source, name)
-                 for key, (path, name) in LIMIT_CONSTANTS.items()}
-    layers = read(root, LAYERS_PATH)
-    problems = (exempt_registries(read(root, EXEMPTIONS_PATH)) + layer_table_shape(layers) + layer_table_places(layers, sources)
-                + baseline_shape(read(root, BASELINE_PATH), library_header(coupling_source), constants))
-    return problems, f"{len(sources)} production sources, {len(declared_packages(sources))} packages, {len(constants)} limits"
+    return judge(load(root))
 
 
 def main(argv: Sequence[str]) -> int:
