@@ -21,7 +21,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import config_quality_measure as measure  # noqa: E402
 import config_quality_ratchet as ratchet  # noqa: E402
 import ratchet_report_cli  # noqa: E402
-import rules_files  # noqa: E402
 import rules_table  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
@@ -37,7 +36,7 @@ def main(argv: List[str]) -> int:
     args = ratchet_report_cli.parse("config-quality-report", __doc__ or "", measure.LANGUAGES, argv)
     files, git = tool_files.Files.here(), tool_git.Git.here()  # the composition root: the checkout it runs in
     try:
-        limit = limits(rules_files.load(files, "."))
+        limit = limits(rules_table.load(files.read_text, "."))
         results: List[bool] = []
         for name in args.language or sorted(measure.LANGUAGES):
             language = measure.LANGUAGES[name]

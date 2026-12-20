@@ -37,14 +37,13 @@ import naming  # noqa: E402
 import optional_booleans  # noqa: E402
 import packages  # noqa: E402
 import python_facts  # noqa: E402
-import rules_files  # noqa: E402
 import rules_table  # noqa: E402
 import scala_names  # noqa: E402
 import splits  # noqa: E402
 import thread_locals  # noqa: E402
 from model import DataType, DispatchHead, Function, Module, Name  # noqa: E402
 
-RULES = rules_files.load(Files.here(), ROOT)
+RULES = rules_table.load(Files.here().read_text, ROOT)
 EXTRA = rules_table.parse("\n".join([
     "limit\tfanout\t2\tpy", "limit\tdistance\t0.2\tpy", "limit\tdistance-min-modules\t2\tpy",
     "limit\tdata-methods\t4\tpy", "limit\tdata-decisions\t9\tpy", "limit\tdatabag\t9\tpy", "limit\tdatafanout\t2\tpy",
@@ -658,10 +657,10 @@ class ExemptionsTest(unittest.TestCase):
     def test_the_rules_of_another_repositorys_table_are_loaded_and_its_name_is_in_the_errors(self) -> None:
         files = Files.in_memory("/repo")
         files.write_text("own-rules.tsv", "limit\tfanout\t7\tscala py js\n")
-        self.assertEqual(7, rules_files.load(files, "/repo", "own-rules.tsv").limit("fanout"))
+        self.assertEqual(7, rules_table.load(files.read_text, "/repo", "own-rules.tsv").limit("fanout"))
         files.write_text("bad.tsv", "limit\n")
         with self.assertRaisesRegex(ValueError, "bad.tsv:1"):
-            rules_files.load(files, "/repo", "bad.tsv")
+            rules_table.load(files.read_text, "/repo", "bad.tsv")
 
     def test_a_port_row_is_read_and_the_checkouts_table_registers_httpfetch(self) -> None:
         """A `port` row (quality.PortDecorators reads it in Scala) is a known kind: the table loads, and HttpFetch is a port."""

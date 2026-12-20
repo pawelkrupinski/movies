@@ -51,7 +51,6 @@ import design_measure  # noqa: E402
 import exemptions  # noqa: E402
 import extractors  # noqa: E402
 import optional_booleans  # noqa: E402
-import rules_files  # noqa: E402
 import rules_table  # noqa: E402
 import splits  # noqa: E402
 import table_files  # noqa: E402
@@ -100,7 +99,7 @@ def limits(rules: rules_table.Rules) -> List[Row]:
 
 def measured_rows(git: tool_git.Git, files: Files, args: argparse.Namespace) -> List[Row]:
     """Every row past a rule of the asked languages, the exempted ones too."""
-    rules = rules_files.load(files, git.root)
+    rules = rules_table.load(files.read_text, git.root)
     found = extractors.by_language(git, files, languages(args), args.range)
     return [r for language, modules in found.items() for r in design_measure.language_rows(language, modules, rules)]
 
@@ -108,7 +107,7 @@ def measured_rows(git: tool_git.Git, files: Files, args: argparse.Namespace) -> 
 def current_rows(git: tool_git.Git, files: Files, measured: List[Row]) -> List[Row]:
     """The rows the baseline holds: the limits, then every measured row but the exempted ones."""
     admitted = set(exemptions.parse(table_files.text_of(files, git.root, exemptions.TABLE)))
-    return limits(rules_files.load(files, git.root)) + [r for r in measured if (r[0], r[1]) not in admitted]
+    return limits(rules_table.load(files.read_text, git.root)) + [r for r in measured if (r[0], r[1]) not in admitted]
 
 
 def exemption_problems(files: Files, args: argparse.Namespace, measured: List[Row]) -> List[str]:
@@ -195,7 +194,7 @@ def revision_tree(git: tool_git.Git, rev: str) -> Generator[tool_git.Git, None, 
 def split_check_for(git: tool_git.Git, files: Files, asked: Set[str]):  # -> baseline_ratchet.Spec's split_check
     """The split credit (splits.py) over both sides of a `split of` commit, measured from its trees."""
     def check(sha: str, values: List[str], grown: List[baseline_ratchet.Grown]) -> List[str]:
-        rules = rules_files.load(files, git.root)
+        rules = rules_table.load(files.read_text, git.root)
         held = {extractors.language_of(key) for _kind, key, _old, _new in grown} & asked
         with revision_tree(git, f"{sha}^") as before, revision_tree(git, sha) as after:
             base, head = design_measure.measured_side(before, files, held, rules), design_measure.measured_side(after, files, held, rules)

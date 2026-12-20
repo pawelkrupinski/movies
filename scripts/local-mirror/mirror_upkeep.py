@@ -22,7 +22,6 @@ import hashlib
 import os
 import re
 import signal
-import subprocess
 import sys
 from typing import Callable, Dict, List, Set, Tuple
 
@@ -30,6 +29,7 @@ from mirror_settings import HERE, Settings, here, say
 
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
 import ps_table  # noqa: E402
+from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 LIB = os.path.join(os.path.dirname(HERE), "lib")
@@ -42,9 +42,7 @@ IMPORT = re.compile(r"^(?:import|from) ([A-Za-z_][A-Za-z0-9_]*)", re.M)
 
 
 def log_path(env: Dict[str, str]) -> str:
-    done = subprocess.run(["bash", "-c", '. "$1"; printf %s "$MIRROR_LOG"', "log-path", here("log-path.sh")],
-                          capture_output=True, text=True, env=env)
-    return done.stdout
+    return machine.output(["bash", "-c", '. "$1"; printf %s "$MIRROR_LOG"', "log-path", here("log-path.sh")], env=env)[1]
 
 
 def rotate_log(path: str) -> None:
@@ -92,10 +90,7 @@ def sweep_orphans(env: Dict[str, str]) -> None:
 
 
 def terminate(pid: int) -> None:
-    try:
-        os.kill(pid, signal.SIGTERM)
-    except OSError:
-        pass
+    machine.send(pid, signal.SIGTERM)
 
 
 def swept(table: ps_table.Table, self_pid: int, stop: Callable[[int], None]) -> None:

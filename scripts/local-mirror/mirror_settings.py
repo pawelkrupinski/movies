@@ -19,6 +19,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from mongo import mongo_local  # noqa: E402
+from processes import machine  # noqa: E402
 from mongo import port_probe  # noqa: E402
 from mongo import prod_tunnel  # noqa: E402
 from seams.tool_locks import Locks  # noqa: E402
@@ -81,7 +82,7 @@ class Pauses:
 
     def __call__(self, how_long: str) -> None:
         self.check()
-        child = subprocess.Popen(["sleep", how_long], stdin=subprocess.DEVNULL)
+        child = machine.spawn(["sleep", how_long])
         try:
             self.wait(child)
         finally:
@@ -110,14 +111,6 @@ def tuned(source: str) -> str:
     if "serverSelectionTimeoutMS=" not in source:
         source = f"{source}{join}serverSelectionTimeoutMS=10000"
     return source
-
-
-def process_exists(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    return True
 
 
 def parent_is_gone(parent: Optional[int], own_pid: int, exists: Callable[[int], bool]) -> bool:
@@ -165,7 +158,7 @@ class Settings:
         return self.knob("FENCE_DIR", os.path.join(self.env.get("HOME", ""), ".cache/kinowo/mirror-fence"))
 
     def parent_gone(self) -> bool:
-        return parent_is_gone(self.parent, os.getpid(), process_exists)
+        return parent_is_gone(self.parent, machine.own_pid(), machine.alive)
 
     def mongosh(self, *args: str) -> List[str]:
         """mongosh at the tuned source, its URI kept off mongosh's command line (mongosh-at.sh)."""
@@ -181,12 +174,7 @@ class Settings:
     def nodb(self, *args: str) -> str:
         """A check that needs no server, under plain node (nodb.js), never mongosh: each mongosh start checks in with
         macOS's window server as a GUI app. Its stdout, or nothing when it could not run ("don't know")."""
-        try:
-            done = subprocess.run(["node", here("nodb.js"), *args], stdin=subprocess.DEVNULL, capture_output=True,
-                                  text=True, env=self.env)
-        except OSError:
-            return ""
-        return done.stdout
+        return machine.output(["node", here("nodb.js"), *args], env=self.env)[1]
 
     def local_mongo(self) -> bool:
         """The local mirror Mongo answers, its idempotent starter re-run only when it does not (local-mongo.sh)."""
@@ -194,4 +182,4 @@ class Settings:
         if self.probe.answers(port):
             return True
         say(f"local Mongo not reachable on :{port} — (re)starting")
-        return subprocess.run([here("start-local-mongo.sh")], stdin=subprocess.DEVNULL, env=self.env).returncode == 0
+        return machine.status([here("start-local-mongo.sh")], env=self.env) == 0

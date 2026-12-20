@@ -57,13 +57,12 @@ from web_templates import twirl_scripts  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 from family_measure import families, family_rows, js_families  # noqa: E402
-import rules_files  # noqa: E402
 import rules_table  # noqa: E402
 
 TOOLS = os.path.join(HERE, "js-quality")
 MANIFESTS = ("package.json", "package-lock.json")
 RATCHET = os.path.join(HERE, "ci", "js_quality_ratchet.py")
-TABLE = rules_files.load(Files.here(), os.path.dirname(HERE))  # the design rules: the method and family limits
+TABLE = rules_table.load(Files.here().read_text, os.path.dirname(HERE))  # the design rules: the method and family limits
 
 
 class Refused(Exception):

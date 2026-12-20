@@ -29,7 +29,6 @@ reads the mirror only when ITS MONGODB_MOVIES_MIRROR_URI is set.
 from __future__ import annotations
 
 import os
-import shutil
 import signal
 import subprocess
 import sys
@@ -41,6 +40,7 @@ import mirror_supervisor
 import mirror_upkeep
 from mirror_settings import Pauses, Settings, Stopped, here, say, warn
 from mongo import port_probe
+from processes import machine
 from seams.tool_files import Files
 
 THREAD_JOIN = 10  # seconds a stop waits for each upkeep thread to reach its next pause
@@ -48,18 +48,17 @@ THREAD_JOIN = 10  # seconds a stop waits for each upkeep thread to reach its nex
 
 def under_the_vault(argv: List[str]) -> int:
     """MONGODB_URI unset: start over under `secrets run` (exec), or 1 when there is no vault CLI to ask."""
-    if not shutil.which("secrets"):
+    if not machine.on_path("secrets", None):
         print("[vault] MONGODB_URI not set, and no `secrets` CLI on PATH to read it from the vault", file=sys.stderr)
         return 1
-    os.execvp("secrets", ["secrets", "run", "movies", "MONGODB_URI", "--", sys.executable, os.path.abspath(__file__),
-                          *argv])
+    machine.replace(["secrets", "run", "movies", "MONGODB_URI", "--", sys.executable, os.path.abspath(__file__), *argv])
 
 
 def stamp_output(env: Dict[str, str]) -> None:
     """Our stdout and stderr, and every child's, through log-path.sh's stamp_lines (a process of its own, so it
     outlives a parent killed outright and dates the children's last lines too)."""
     read, write = os.pipe()
-    subprocess.Popen(["bash", "-c", '. "$1"; stamp_lines', "stamp", here("log-path.sh")], stdin=read, env=env)
+    machine.spawn(["bash", "-c", '. "$1"; stamp_lines', "stamp", here("log-path.sh")], machine.Ran(env=env), stdin=read)
     os.close(read)
     sys.stdout.flush()
     sys.stderr.flush()
@@ -79,8 +78,7 @@ class Parent:
         self.threads: List[threading.Thread] = []
 
     def spawn(self, *role: str) -> "subprocess.Popen[bytes]":
-        child = subprocess.Popen([sys.executable, os.path.abspath(__file__), *role], stdin=subprocess.DEVNULL,
-                                 env=self.settings.child_env())
+        child = machine.spawn([sys.executable, os.path.abspath(__file__), *role], machine.Ran(env=self.settings.child_env()))
         self.children.append(child)
         return child
 
@@ -115,10 +113,9 @@ class Parent:
         configured = self.settings.env.get("KINOWO_MIRROR_DBS", "").replace(",", " ").split()
         if configured:
             return configured
-        listing = subprocess.run(self.settings.mongosh(
+        lines = machine.output(self.settings.mongosh(
             "--quiet", "--eval", "db.adminCommand({listDatabases:1,nameOnly:true}).databases.map(d=>d.name)"
-            '.filter(n=>/^kinowo/.test(n)).join(" ")'), stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        lines = listing.stdout.splitlines()
+            '.filter(n=>/^kinowo/.test(n)).join(" ")'))[1].splitlines()
         return lines[-1].split() if lines else []
 
     def mirror(self, databases: List[str]) -> int:
@@ -177,7 +174,7 @@ class Parent:
             now = mirror_upkeep.code_fingerprint()
             if code and now and now != code:
                 say("sync scripts changed on disk — exiting so the supervisor restarts on them")
-                os.kill(os.getpid(), signal.SIGTERM)
+                machine.send(machine.own_pid(), signal.SIGTERM)
                 return
 
     def await_supervisor_exit(self, supervisors: List["subprocess.Popen[bytes]"]) -> int:
@@ -204,7 +201,7 @@ def daemon(argv: List[str], env: Dict[str, str]) -> int:
 
 
 def main(argv: List[str]) -> int:
-    env = dict(os.environ)
+    env = dict(machine.environment())
     if argv[:1] == ["--supervise"] and len(argv) == 3:
         return mirror_supervisor.supervise(env, argv[1], argv[2] == "1", Files.here())
     if argv == ["--keep-tunnel"]:

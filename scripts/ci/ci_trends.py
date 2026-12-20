@@ -329,7 +329,7 @@ def with_environment(args: argparse.Namespace, env: Mapping[str, str]) -> argpar
     return args
 
 
-def main(argv: Optional[Sequence[str]] = None, out: TextIO = sys.stdout, machine: Machine = system()) -> int:
+def main(argv: Optional[Sequence[str]], out: TextIO, machine: Machine) -> int:
     parser = build_parser()
     args = with_environment(parser.parse_args(argv), machine.environment())
     if args.parse_only:
@@ -347,4 +347,4 @@ def main(argv: Optional[Sequence[str]] = None, out: TextIO = sys.stdout, machine
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:], sys.stdout, system()))  # the composition root: this machine's environment, clock and processes

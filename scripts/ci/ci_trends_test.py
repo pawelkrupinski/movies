@@ -10,6 +10,7 @@ import os
 import sys
 import tempfile
 import threading
+import types
 import unittest
 import unittest.mock
 
@@ -426,6 +427,11 @@ class FetchTest(unittest.TestCase):
         self.assertEqual(list(range(2 * t.FETCH_THREADS)), [r["id"] for r in records])
 
 
+# the machine of a run on a bare host: no CI_TIMINGS_* variable, whatever this one has set, and an `origin` to read
+NO_ENVIRONMENT = types.SimpleNamespace(environment=lambda: {}, run=lambda argv, **_: subprocess.CompletedProcess(
+    argv, 0, "git@github.com:o/r.git\n", ""))
+
+
 class CliTest(unittest.TestCase):
     # The exact argv infra's collector runs (nix/files/ci-metrics-collector/ci-metrics-collector in bitcashier/infra):
     # it failed every pass on ci-runner when `--vl-url` after `export` was refused (2026-11-01).
@@ -438,7 +444,7 @@ class CliTest(unittest.TestCase):
             captured.update(vars(args))
         with unittest.mock.patch.object(t, "command_export", fake), \
                 unittest.mock.patch.object(t, "GitHub", lambda repo: type("G", (), {"repo": repo})()):
-            self.assertEqual(0, t.main(argv, out=io.StringIO()))
+            self.assertEqual(0, t.main(argv, io.StringIO(), NO_ENVIRONMENT))
         return captured
 
     def test_the_collector_argv(self):
@@ -457,12 +463,12 @@ class CliTest(unittest.TestCase):
     def test_parse_only_touches_nothing(self):
         out = io.StringIO()
         with unittest.mock.patch.object(t, "GitHub", side_effect=AssertionError("no API")):
-            self.assertEqual(0, t.main(self.COLLECTOR + ["--parse-only"], out=out))
+            self.assertEqual(0, t.main(self.COLLECTOR + ["--parse-only"], out, NO_ENVIRONMENT))
         self.assertIn("arguments ok (export)", out.getvalue())
 
     def test_an_unknown_option_still_fails(self):
         with self.assertRaises(SystemExit) as raised, unittest.mock.patch("sys.stderr", io.StringIO()):
-            t.main(["export", "--no-such-option"], out=io.StringIO())
+            t.main(["export", "--no-such-option"], io.StringIO(), NO_ENVIRONMENT)
         self.assertEqual(2, raised.exception.code)
 
 

@@ -38,7 +38,6 @@ sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "ci"), os.path.join(ROOT, "s
 import baseline_ratchet  # noqa: E402
 import exemptions  # noqa: E402
 import ratchet_specs  # noqa: E402
-import rules_files  # noqa: E402
 import rules_table  # noqa: E402
 import shell_measure  # noqa: E402
 import workflow_runs  # noqa: E402
@@ -191,7 +190,7 @@ def main(argv: List[str]) -> int:
     args = parser.parse_args(argv)
     files, git = tool_files.Files.here(), tool_git.Git.here()  # the composition root: the checkout it runs in
     try:
-        current = measure(shell_files(git, files), run_blocks(git, files), rules_files.load(files, "."))
+        current = measure(shell_files(git, files), run_blocks(git, files), rules_table.load(files.read_text, "."))
         baseline = baseline_ratchet.parse(files.read_text_or(BASELINE, ""))
         keeps_text = files.read_text_or(KEEPS, "")
         if args.command == "update":
