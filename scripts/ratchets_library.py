@@ -44,6 +44,7 @@ IGNORED = ("__pycache__",)
 MOVED: Dict[str, str] = {
     "scripts/ci/nosync_measure.py": "ratchets.nosync_measure",
     "scripts/design-rules/shell_measure.py": "ratchets.shell_measure",
+    "scripts/lib/rules_table.py": "ratchets.rules_table",
     "scripts/design-rules/workflow_runs.py": "ratchets.workflow_runs",
     "scripts/design-rules/collaborators.py": "ratchets.collaborators",
     "scripts/design-rules/design_lint.py": "ratchets.design_lint",

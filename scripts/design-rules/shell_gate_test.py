@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TOOL = os.path.join(HERE, "shell_gate.py")
 RULES = os.path.join(ROOT, "test", "resources", "design-rules.tsv")
+REGISTRY = os.path.join(ROOT, "ratchets.tsv")  # the library reads the rules table through the registry's `design-rules` setting
 sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 from harness import cli_harness  # noqa: E402  (scratch repositories through the isolating helper)
 
@@ -34,9 +35,9 @@ class ShellGateTest(unittest.TestCase):
         self.dir = tempfile.mkdtemp(prefix="shell-gate-")
         self.addCleanup(shutil.rmtree, self.dir)
         self.git("init", "-q", "-b", "main")
-        with open(RULES) as f:
-            rules = f.read()
-        self.write({"test/resources/design-rules.tsv": rules, "scripts/small.sh": SMALL,
+        with open(RULES) as f, open(REGISTRY) as registry:
+            rules, registry_text = f.read(), registry.read()
+        self.write({"test/resources/design-rules.tsv": rules, "ratchets.tsv": registry_text, "scripts/small.sh": SMALL,
                     "scripts/big": BIG, "scripts/big-test.sh": BIG})
         self.assertEqual(0, self.gate("update").returncode)
         self.base = self.commit("the scripts")

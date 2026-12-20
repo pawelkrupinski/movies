@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ci"))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ratchets_lib"))
 from processes import machine  # noqa: E402
 import clones  # noqa: E402
 from code_tools import quality_report  # noqa: E402
@@ -46,12 +47,13 @@ import pyright  # noqa: E402
 import baseline_ratchet  # noqa: E402
 from family_measure import family_rows, python_families  # noqa: E402
 import py_quality_ratchet  # noqa: E402
-import rules_table  # noqa: E402
+import design_rules  # noqa: E402
+from ratchets import rules_table  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 ROOTS = ("scripts", ".github/scripts", "infra/bin", "infra/nix/bin", "infra/nix/files", "android/scripts", "ios/scripts")
 # the limits are the design rules table's (test/resources/design-rules.tsv: one table for every language)
-TABLE = rules_table.load(Files.here().read_text, rules_table.checkout_root())
+TABLE = design_rules.load(os.path.dirname(os.path.dirname(HERE)))
 LIMITS: Tuple[Tuple[str, float], ...] = (
     *((kind, TABLE.limit(kind)) for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines", "file-lines")),
     ("copies", 0), ("clone-tokens", clones.MIN_TOKENS), ("cycle", 0), (py_quality_ratchet.DEBT, 0), (py_quality_ratchet.OTHER, 0),

@@ -50,19 +50,20 @@ from dataclasses import dataclass, field
 from typing import List, Mapping, NoReturn
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "lib"))
+sys.path[:0] = [os.path.join(HERE, "lib"), os.path.join(HERE, "ratchets_lib")]
 from processes import machine  # noqa: E402
 from code_tools import pinned_npm_tools  # noqa: E402
 from web_templates import twirl_scripts  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 from family_measure import families, family_rows, js_families  # noqa: E402
-import rules_table  # noqa: E402
+import design_rules  # noqa: E402
+from ratchets import rules_table  # noqa: E402
 
 TOOLS = os.path.join(HERE, "js-quality")
 MANIFESTS = ("package.json", "package-lock.json")
 RATCHET = os.path.join(HERE, "ci", "js_quality_ratchet.py")
-TABLE = rules_table.load(Files.here().read_text, os.path.dirname(HERE))  # the design rules: the method and family limits
+TABLE = design_rules.load(os.path.dirname(HERE))  # the design rules: the method and family limits
 
 
 class Refused(Exception):

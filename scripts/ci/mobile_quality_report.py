@@ -21,11 +21,12 @@ import os
 import sys
 from typing import Dict, Iterable, List, Protocol, Tuple, cast
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))  # scripts/lib
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name) for name in ("lib", "ratchets_lib")]  # scripts/lib, the library's path
 import mobile_quality_measure as measure  # noqa: E402
 import mobile_quality_ratchet as ratchet  # noqa: E402
 import ratchet_report_cli  # noqa: E402
-import rules_table  # noqa: E402
+import design_rules  # noqa: E402
+from ratchets import rules_table  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
 
@@ -83,7 +84,7 @@ def main(argv: List[str]) -> int:
     try:
         lizard = PinnedLizard(cast(LizardModule, importlib.import_module("lizard")),
                               cast(LanguagesModule, importlib.import_module("lizard_languages")))
-        limit = limits(rules_table.load(files.read_text, "."))
+        limit = limits(design_rules.load("."))
         results: List[Tuple[str, bool]] = []
         for language in args.language or sorted(measure.LANGUAGES):
             rows = measured(git, files, lizard, language)

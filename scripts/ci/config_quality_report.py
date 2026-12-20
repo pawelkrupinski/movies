@@ -17,11 +17,12 @@ import os
 import sys
 from typing import Dict, List
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))  # scripts/lib
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name) for name in ("lib", "ratchets_lib")]  # scripts/lib, the library's path
 import config_quality_measure as measure  # noqa: E402
 import config_quality_ratchet as ratchet  # noqa: E402
 import ratchet_report_cli  # noqa: E402
-import rules_table  # noqa: E402
+import design_rules  # noqa: E402
+from ratchets import rules_table  # noqa: E402
 from seams import tool_files  # noqa: E402
 import tool_git  # noqa: E402
 
@@ -36,7 +37,7 @@ def main(argv: List[str]) -> int:
     args = ratchet_report_cli.parse("config-quality-report", __doc__ or "", measure.LANGUAGES, argv)
     files, git = tool_files.Files.here(), tool_git.Git.here()  # the composition root: the checkout it runs in
     try:
-        limit = limits(rules_table.load(files.read_text, "."))
+        limit = limits(design_rules.load("."))
         results: List[bool] = []
         for name in args.language or sorted(measure.LANGUAGES):
             language = measure.LANGUAGES[name]

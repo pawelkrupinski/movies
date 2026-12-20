@@ -249,7 +249,7 @@ initialised. `ratchets.tsv` at the root is movies' registry: every path, table, 
 ratchets_path.enable()` (scripts/ratchets_lib). **Moved onto the library so far:** `nosync_measure`, `shell_measure`, `workflow_runs`, and the design gate (`scripts/design-rules/design_check.py`
 and `naming_lint.py` are thin entries over `ratchets.design_check` / `ratchets.naming_lint`; its rules, extractors, naming, collaborators,
 packages, split credit and Swift/Kotlin readers are the library's, the held files and the JS extractor `scripts/design-rules/js_modules.py` are `ratchets.tsv` rows;
-the engine (`scripts/ci/baseline_ratchet.py`, `trailers.py`, `exemptions.py`, `rules_table.py`, `table_cli.py`) is still movies' own); their
+the engine (`scripts/ci/baseline_ratchet.py`, `trailers.py`, `exemptions.py`, `table_cli.py`) is still movies' own; the design rules table is the library's `rules_table`, read through `scripts/ratchets_lib/design_rules.py`); their
 copies are deleted and `ratchets_library.py`'s `MOVED` list refuses one coming back. **A bump is judged first:**
 `.github/workflows/library-parity.yml` (nightly, on dispatch) swaps the candidate tag in and runs the library's `bin/parity` through
 `scripts/library-parity` (rows, verdicts over the newest 200 ranges of main plus `parity/fixtures.tsv`, baselines `--update`); a

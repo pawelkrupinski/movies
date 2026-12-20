@@ -40,7 +40,8 @@ ratchets_path.enable()  # the shared library (vendor/ratchets)
 import baseline_ratchet  # noqa: E402
 import exemptions  # noqa: E402
 import ratchet_specs  # noqa: E402
-import rules_table  # noqa: E402
+import design_rules  # noqa: E402
+from ratchets import rules_table  # noqa: E402
 from ratchets import shell_measure, workflow_runs  # noqa: E402
 from script_tests.select import script_tests_found  # noqa: E402
 from seams import tool_files  # noqa: E402
@@ -191,7 +192,7 @@ def main(argv: List[str]) -> int:
     args = parser.parse_args(argv)
     files, git = tool_files.Files.here(), tool_git.Git.here()  # the composition root: the checkout it runs in
     try:
-        current = measure(shell_files(git, files), run_blocks(git, files), rules_table.load(files.read_text, "."))
+        current = measure(shell_files(git, files), run_blocks(git, files), design_rules.load("."))
         baseline = baseline_ratchet.parse(files.read_text_or(BASELINE, ""))
         keeps_text = files.read_text_or(KEEPS, "")
         if args.command == "update":

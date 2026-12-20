@@ -16,7 +16,7 @@ sys.path[:0] = [os.path.join(ROOT, "scripts", name) for name in ("ratchets_lib",
 import ratchets_path  # noqa: E402
 ratchets_path.enable()
 import mobile_quality_ratchet  # noqa: E402
-import rules_table  # noqa: E402
+import design_rules  # noqa: E402
 from ratchets import config  # noqa: E402
 from ratchets import design_languages  # noqa: E402
 from ratchets import tool_process  # noqa: E402
@@ -24,7 +24,7 @@ from ratchets.seams.tool_files import Files  # noqa: E402
 
 FILES = Files.here()
 REGISTRY = config.load(FILES, ROOT, tool_process.environment())
-RULES = rules_table.load(FILES.read_text, ROOT)
+RULES = design_rules.load(ROOT)
 
 
 class RegistryTest(unittest.TestCase):

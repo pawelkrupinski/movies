@@ -89,7 +89,7 @@ BY_PATTERN = (
              "test/resources/quality-data-tables.tsv", "scripts/ci/quality_ratchet.py", "scripts/design-rules/data_tables.py",
              "scripts/design-rules/naming_lint.py", "vendor/ratchets/*",
              "scripts/design-rules/design_check.py",
-             "scripts/design-rules/exemptions.py", "scripts/design-rules/coupling_exemptions.py", "scripts/design-rules/table_cli.py", "scripts/lib/rules_table.py", "test/resources/design-rules.tsv",
+             "scripts/design-rules/exemptions.py", "scripts/design-rules/coupling_exemptions.py", "scripts/design-rules/table_cli.py", "scripts/ratchets_lib/design_rules.py", "test/resources/design-rules.tsv",
              "test/resources/design-baseline.tsv", "test/resources/design-exemptions.tsv", "test/resources/design-introductions.tsv",
              "geodata/src/main/resources/generated/*", "scripts/*.sh", ".github/*.sh", ".github/*.yml",
              ".github/*.yaml", "infra/*.sh", "infra/*.yml", "infra/*.yaml")),
