@@ -50,8 +50,9 @@ def trends() -> Any:
 def metrics_record(run: Record) -> Union[Record, Exception]:
     """The run as ci_trends reads it (record_of); the error when it cannot be read. Never raises: a chart is no gate."""
     try:
-        repo = run.get("repository", {}).get("full_name") or ci_machine.environment().get("GITHUB_REPOSITORY", "")
-        return cast(Record, trends().record_of(trends().GitHub(repo), dict(run, status="in_progress")))
+        env = ci_machine.environment()
+        repo = run.get("repository", {}).get("full_name") or env.get("GITHUB_REPOSITORY", "")
+        return cast(Record, trends().record_of(trends().GitHub(repo, env), dict(run, status="in_progress")))
     except Exception as error:  # noqa: BLE001
         return error
 

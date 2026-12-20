@@ -16,6 +16,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_trends as t  # noqa: E402
+import trend_github as tg  # noqa: E402
 
 T0 = t.epoch("2026-11-01T10:00:00Z")
 
@@ -443,7 +444,7 @@ class CliTest(unittest.TestCase):
         def fake(args, source, out, **_):
             captured.update(vars(args))
         with unittest.mock.patch.object(t, "command_export", fake), \
-                unittest.mock.patch.object(t, "GitHub", lambda repo: type("G", (), {"repo": repo})()):
+                unittest.mock.patch.object(t, "GitHub", lambda repo, env: type("G", (), {"repo": repo})()):
             self.assertEqual(0, t.main(argv, io.StringIO(), NO_ENVIRONMENT))
         return captured
 
@@ -542,6 +543,15 @@ class MachineTest(unittest.TestCase):
         args = t.with_environment(t.build_parser().parse_args(["--vl-url", "http://a", "--slots", "3", "legs", "7"]),
                                   {"CI_TIMINGS_VL_URL": "http://vl:1", "CI_TIMINGS_SLOTS": "9"})
         self.assertEqual(("http://a", 3), (args.vl_url, args.slots))
+
+    def test_main_hands_the_machine_s_environment_to_the_github_it_builds(self):
+        built = []
+        with unittest.mock.patch.object(t, "command_export", lambda *a, **k: None), \
+                unittest.mock.patch.object(t, "GitHub", lambda repo, env: built.append((repo, env))):
+            t.main(["--repo", "o/r", "export", "--dry-run"], io.StringIO(), FakeMachine({"CI_TIMINGS_CACHE": "/c"}))
+        self.assertEqual([("o/r", {"CI_TIMINGS_CACHE": "/c"})], built)
+        github = tg.GitHub("o/r", {"CI_TIMINGS_CACHE": "/c"}, token="x")
+        self.assertEqual("/c/o_r", github.cache_dir)
 
     def test_the_repository_is_origins_through_the_machine(self):
         args = t.build_parser().parse_args(["legs", "7"])

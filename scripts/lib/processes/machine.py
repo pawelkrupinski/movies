@@ -71,14 +71,17 @@ START_TRIES = 5
 START_PAUSE = 0.2  # seconds, doubled each try
 
 
-def completed(start: Callable[[], "subprocess.CompletedProcess[str]"]
+def completed(start: Callable[[], "subprocess.CompletedProcess[str]"], raises: bool = False
               ) -> Optional["subprocess.CompletedProcess[str]"]:
-    """`start()`'s result, tried again while it is refused for want of a resource; None when it cannot be run."""
+    """`start()`'s result, tried again while it is refused for want of a resource; None when it cannot be run (the
+    OSError itself with `raises`)."""
     for attempt in range(START_TRIES):
         try:
             return start()
         except OSError as e:
             if e.errno not in TRANSIENT_START or attempt + 1 == START_TRIES:
+                if raises:
+                    raise
                 return None
             time.sleep(START_PAUSE * 2 ** attempt)
     return None
@@ -152,6 +155,7 @@ class Ran:
     err: Sink = None
     pass_fds: Tuple[int, ...] = ()
     timeout: Optional[float] = None
+    raises: bool = False   # a command that cannot be started (no such binary) raises its OSError, not status 127
 
 
 def appended_to(argv: Sequence[str], log: str, timeout: Optional[float] = None, cwd: Optional[str] = None,
@@ -170,11 +174,11 @@ def is_executable(path: str) -> bool:
 
 
 def run(argv: Sequence[str], how: Ran, text_in: Optional[str] = None) -> Tuple[int, str]:
-    """(status, stdout when piped) of a command: 124 past its bound, 127 when it cannot be run."""
+    """(status, stdout when piped) of a command: 124 past its bound, 127 when it cannot be run (`how.raises`: its OSError)."""
     try:
         done = completed(lambda: run_child(
             argv, input=text_in, cwd=how.cwd, env=how.env, stdout=how.out, stderr=how.err,
-            stdin=None if text_in is not None else subprocess.DEVNULL, pass_fds=how.pass_fds, timeout=how.timeout))
+            stdin=None if text_in is not None else subprocess.DEVNULL, pass_fds=how.pass_fds, timeout=how.timeout), how.raises)
     except subprocess.TimeoutExpired:
         return 124, ""
     return (127, "") if done is None else (done.returncode, done.stdout or "")

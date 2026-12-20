@@ -25,10 +25,6 @@ from trend_records import Record, job_record, run_record
 METRICS_ARTIFACT_PREFIX = "ci-metrics-"
 # Where completed runs' jobs and metrics are kept: CI_TIMINGS_CACHE, else systemd's STATE_DIRECTORY (the collector),
 # else the user's cache. A cache that cannot be written is skipped, never an error.
-def default_cache_dir() -> str:
-    return cache_dir_in(ci_machine.environment())
-
-
 def cache_dir_in(env: Mapping[str, str]) -> str:
     return env.get("CI_TIMINGS_CACHE") or (
         os.path.join(env["STATE_DIRECTORY"].split(":")[0], "cache") if env.get("STATE_DIRECTORY")
@@ -129,8 +125,7 @@ def runs_in(pages: List[Any], limit: Optional[int]) -> List[Record]:
 class GitHub:
     """The API, with a disk cache for what cannot change any more: a completed run's jobs and metrics artifacts."""
 
-    def __init__(self, repo: str, cache_dir: Optional[str] = None, token: Optional[str] = None) -> None:
-        env = ci_machine.environment()
+    def __init__(self, repo: str, env: Mapping[str, str], cache_dir: Optional[str] = None, token: Optional[str] = None) -> None:
         self.repo = repo
         self.cache_dir = os.path.join(cache_dir or cache_dir_in(env), repo.replace("/", "_"))
         self.token = token_in(env, token)

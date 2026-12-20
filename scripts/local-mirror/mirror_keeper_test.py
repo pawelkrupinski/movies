@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import os
 import sys
+import types
 import unittest
 from unittest import mock
 from contextlib import redirect_stderr, redirect_stdout
@@ -29,6 +30,23 @@ class ParentGoneTest(unittest.TestCase):
             self.assertTrue(settings.parent_gone())
         with mock.patch("os.kill", return_value=None):
             self.assertFalse(settings.parent_gone())
+
+
+class MissingMongoshTest(unittest.TestCase):
+    """A mongosh that cannot start raises, as subprocess.run did; it is not "no answer" nor "no databases"."""
+
+    def test_the_databases_listing_raises_rather_than_reading_a_missing_mongosh_as_no_databases(self) -> None:
+        import mirror
+        settings = types.SimpleNamespace(env={}, mongosh=lambda *args: ["/nonexistent/mongosh-at.sh", *args])
+        with self.assertRaises(FileNotFoundError):
+            mirror.Parent.databases(types.SimpleNamespace(settings=settings))  # pyright: ignore[reportArgumentType]
+
+    def test_the_tunnel_s_ping_raises_rather_than_reading_a_missing_mongosh_as_no_answer(self) -> None:
+        probe = port_probe.OpenPorts({PORT})
+        tunnel = prod_tunnel.ProdTunnel("mirror", f"mongodb://u:p@127.0.0.1:{PORT}/kinowo", {}, ["/nonexistent/mongosh-at.sh"],
+                                        lambda _s: None, probe, Locks(InMemoryLockTable()))
+        with self.assertRaises(FileNotFoundError):
+            tunnel.answers()
 
 
 class KeeperLockTest(unittest.TestCase):

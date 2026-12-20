@@ -331,11 +331,12 @@ def with_environment(args: argparse.Namespace, env: Mapping[str, str]) -> argpar
 
 def main(argv: Optional[Sequence[str]], out: TextIO, machine: Machine) -> int:
     parser = build_parser()
-    args = with_environment(parser.parse_args(argv), machine.environment())
+    env = machine.environment()
+    args = with_environment(parser.parse_args(argv), env)
     if args.parse_only:
         print("ci-timings: arguments ok (%s)" % args.command, file=out)
         return 0
-    github = GitHub(repo_of(args, machine))
+    github = GitHub(repo_of(args, machine), env)
     if args.command == "export":
         if not args.dry_run and not args.vl_url:
             parser.error("export needs --vl-url (or --dry-run)")

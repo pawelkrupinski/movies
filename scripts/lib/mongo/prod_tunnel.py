@@ -163,7 +163,8 @@ class ProdTunnel:
             return True  # nothing to authenticate with; TCP is all we have
         ping = [*self.mongosh_at, ping_uri(self.probe_uri), "--quiet", "--eval", "db.adminCommand({ping:1})"]
         # 124 past the bound: a half-open tunnel, ssh up, mongod stalled
-        return machine.status(ping, out=machine.QUIET, err=machine.QUIET, timeout=PING_TIMEOUT) == 0
+        # a mongosh that cannot start raises (no answer is not "mongosh missing"), as subprocess.run did
+        return machine.run(ping, machine.Ran(out=machine.QUIET, err=machine.QUIET, timeout=PING_TIMEOUT, raises=True))[0] == 0
 
     def alive(self) -> bool:
         return self.ssh is not None and self.ssh.poll() is None
@@ -367,6 +368,7 @@ def main(argv: List[str], probe: port_probe.PortProbe, locks: Locks, env: Option
 
 if __name__ == "__main__":
     tunnelled = sys.argv[1:2] in (["run"], ["with"])
+    environment = dict(machine.environment())  # read once
     sys.exit(main(sys.argv[1:], port_probe.NcProbe() if tunnelled else port_probe.SocketProbe(),
-                  port_locks(machine.environment()), dict(machine.environment()),
+                  port_locks(environment), environment,
                   lambda seconds: machine.sleep(float(seconds))))

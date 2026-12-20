@@ -113,9 +113,11 @@ class Parent:
         configured = self.settings.env.get("KINOWO_MIRROR_DBS", "").replace(",", " ").split()
         if configured:
             return configured
-        lines = machine.output(self.settings.mongosh(
+        listing = self.settings.mongosh(
             "--quiet", "--eval", "db.adminCommand({listDatabases:1,nameOnly:true}).databases.map(d=>d.name)"
-            '.filter(n=>/^kinowo/.test(n)).join(" ")'))[1].splitlines()
+            '.filter(n=>/^kinowo/.test(n)).join(" ")')
+        # a mongosh that cannot start raises: no databases listed is not "mongosh missing"
+        lines = machine.run(listing, machine.Ran(out=machine.PIPE, err=machine.QUIET, raises=True))[1].splitlines()
         return lines[-1].split() if lines else []
 
     def mirror(self, databases: List[str]) -> int:

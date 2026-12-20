@@ -255,7 +255,7 @@ def follow(lines: Iterable[str], record: Callable[[str], None], now: Callable[[]
 
 def end_group(p: "subprocess.Popen[bytes]", grace: float = 30) -> None:
     """TERM the process group `p` leads, KILL it after `grace` seconds; return once every member is gone, not only `p`:
-    the leader dying first left a member still running (Main #2583: the test's `sleep` alive after relay raised).."""
+    the leader dying first left a member still running (Main #2583: the test's `sleep` alive after relay raised)."""
     if send_to_group(p, signal.SIGTERM) and not group_gone(p, grace):
         send_to_group(p, signal.SIGKILL)
         group_gone(p, 5)
