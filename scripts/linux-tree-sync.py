@@ -30,7 +30,8 @@ def checkout_paths(files: Files, git: tool_git.Git) -> Set[str]:
     listed = git.call("ls-files", "-z", "--cached", "--others", "--exclude-standard", quiet=True)
     if listed.code != 0:
         sys.exit(f"linux-tree-sync: {git.root} is not a git checkout: {listed.stderr.strip()}")
-    return {p for p in listed.stdout.split("\0") if p and files.lexists(os.path.join(git.root, p))}
+    # strict UTF-8 as ever (the runner's replacing decode would silently skip a name it cannot read)
+    return {p for p in listed.stdout_bytes.decode().split("\0") if p and files.lexists(os.path.join(git.root, p))}
 
 
 def remove(files: Files, path: str) -> None:
@@ -163,4 +164,4 @@ def main(argv: Sequence[str], files: Files, git_at: Callable[[str], tool_git.Git
 
 
 if __name__ == "__main__":
-    main(sys.argv, Files.here(), tool_git.Git.here)
+    main(sys.argv, Files.here(), lambda root: tool_git.Git.here(root, clean_env=True))

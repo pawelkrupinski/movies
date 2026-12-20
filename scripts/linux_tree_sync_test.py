@@ -6,6 +6,7 @@
 import importlib.util
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,9 +33,9 @@ def git(repo, *args):
     scratch_git(str(repo), *args)
 
 
-def sync(root, dest):
+def sync(root, dest, env=CLEAN_ENV):
     return subprocess.run([sys.executable, str(SCRIPT), str(root), str(dest)], capture_output=True, text=True, timeout=60,
-                          env=CLEAN_ENV)
+                          env=env)
 
 
 def files(tree):
@@ -113,10 +114,35 @@ class LinuxTreeSyncTest(unittest.TestCase):
         self.assertEqual("gone\n", (self.dest / "gone.txt").read_text())
         self.assertEqual("echo a\n", (self.dest / "scripts/a.sh").read_text())
 
+    def test_a_hook_s_exported_git_variables_do_not_redirect_the_listing(self):
+        # a pre-push hook exports GIT_INDEX_FILE (and more) for ITS repository: this tool lists the checkout it is given
+        (self.repo / "target").mkdir()
+        (self.repo / "target/big.class").write_text("ignored here, tracked in the hook's index\n")
+        git(self.repo, "add", "-f", "target/big.class")
+        foreign = self.tmp / "other-index"
+        shutil.copy(self.repo / ".git/index", foreign)
+        git(self.repo, "rm", "-q", "--cached", "target/big.class")
+        result = sync(self.repo, self.dest, {**CLEAN_ENV, "GIT_INDEX_FILE": str(foreign)})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("target/big.class", files(self.dest))
+
     def test_not_a_checkout_fails(self):
         result = sync(self.tmp, self.dest)
         self.assertNotEqual(0, result.returncode)
         self.assertIn("not a git checkout", result.stderr)
+
+
+class NonUtf8NameTest(unittest.TestCase):
+    def test_a_name_that_is_not_utf8_fails_loudly_not_silently_skipped(self):
+        # APFS refuses such a name on disk, so git's answer is faked: bytes the runner's replacing decode would swallow
+        from tool_git import Git
+        from tool_process import Captured, RecordingRunner
+        runner = RecordingRunner()
+        runner.captured = lambda command: Captured(0, "ok.txt\0caf\ufffd.txt\0", "", b"ok.txt\0caf\xe9.txt\0")
+        files = Files.in_memory("/")
+        files.write_text("/r/ok.txt", "x")
+        with self.assertRaises(UnicodeDecodeError):
+            tool().checkout_paths(files, Git(runner, {}, "/r"))
 
 
 class InMemorySyncTest(unittest.TestCase):
