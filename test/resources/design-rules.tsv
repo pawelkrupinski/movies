@@ -131,7 +131,7 @@ idiom	kwargs
 # everyone else (files, storage and the network injected since 2026-11-27: each seam one real and one in-memory
 # implementation sharing the logic, held by one contract suite run against both).
 adapter	py	scripts/lib/atomic.py	files
-adapter	py	scripts/ci/ratchets_path.py	files env
+adapter	py	scripts/ratchets_lib/ratchets_path.py	files env
 adapter	py	scripts/lib/seams/tool_files.py	files
 adapter	py	scripts/lib/seams/tool_state.py	storage
 adapter	py	scripts/lib/seams/tool_http.py	network
@@ -270,6 +270,7 @@ layer	py	scripts/lib	0	the shared library's core, copied byte for byte into agen
 layer	py	scripts/lib/processes	1	the machine every tool runs on: spawning, bounded commands, Python children, shell functions
 layer	py	scripts/lib/cli	1	a tool's command line: usage exits, the countries, Actions' workflow commands, the hooks' event and shell words
 layer	py	scripts/lib/seams	1	the injected files, state and HTTP seams, each one real and one in-memory implementation
+layer	py	scripts/ratchets_lib	1	the vendored shared ratchets library's path (vendor/ratchets): what every script that imports it enables first
 layer	py	scripts/lib/mongo	1	the local password-free Mongo and the tunnel to prod's
 layer	py	scripts/lib/governor	2	the machine's governor: JVM slots, tickets, its queue, governed pools and kills, CPU and memory meters
 layer	py	scripts/lib/vcs	2	GitHub through gh: the API, bounded downloads, workflow dispatches

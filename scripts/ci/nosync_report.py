@@ -21,7 +21,7 @@ import os
 import sys
 from typing import Dict, List, Sequence
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))  # scripts/lib
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name) for name in ("lib", "ratchets_lib")]  # scripts/lib, the library path
 import ratchets_path  # noqa: E402
 ratchets_path.enable()  # the shared library (vendor/ratchets)
 import baseline_ratchet  # noqa: E402

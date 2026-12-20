@@ -34,7 +34,7 @@ from typing import Dict, List, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "ci"), os.path.join(ROOT, "scripts", "lib")]
+sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "ci"), os.path.join(ROOT, "scripts", "lib"), os.path.join(ROOT, "scripts", "ratchets_lib")]
 import ratchets_path  # noqa: E402
 ratchets_path.enable()  # the shared library (vendor/ratchets)
 import baseline_ratchet  # noqa: E402

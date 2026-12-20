@@ -22,7 +22,7 @@ import sys
 from typing import Dict, List, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "ci"), os.path.join(os.path.dirname(HERE), "lib")]
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "ci"), os.path.join(os.path.dirname(HERE), "lib"), os.path.join(os.path.dirname(HERE), "ratchets_lib")]
 import ratchets_path  # noqa: E402
 ratchets_path.enable()  # the shared library (vendor/ratchets)
 import exemptions  # noqa: E402

@@ -21,10 +21,11 @@ import os
 import sys
 import tarfile
 from dataclasses import dataclass
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from itertools import repeat
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple, cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib"), os.path.join(os.path.dirname(HERE), "ci")]
+sys.path[:0] = [HERE, *(os.path.join(os.path.dirname(HERE), name) for name in ("lib", "ci", "ratchets_lib"))]
 import ratchets_path  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
@@ -83,13 +84,16 @@ def head_python(runner: tool_process.Runner, env: Mapping[str, str]) -> bytes:
     return done.stdout_bytes
 
 
+def export_file(files: tool_files.Files, target: str, path: str, data: bytes) -> None:
+    files.make_directories(os.path.dirname(os.path.join(target, path)))
+    files.write_bytes(os.path.join(target, path), data)
+
+
 def pinned_python(runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> str:
-    """The `python/` of the pinned release, exported once per commit; its directory."""
+    """The `python/` of the pinned release, exported (again) into a directory named by the commit; that directory."""
     target = os.path.join(ROOT, EXPORTS, head_commit(runner, env))
-    if not files.is_dir(os.path.join(target, "ratchets")):
-        for path, data in vendored_python(head_python(runner, env)).items():
-            files.make_directories(os.path.dirname(os.path.join(target, path)))
-            files.write_bytes(os.path.join(target, path), data)
+    tree = vendored_python(head_python(runner, env))
+    list(map(export_file, repeat(files), repeat(target), tree, tree.values()))
     return target
 
 
@@ -105,14 +109,29 @@ def environment(side: str, runner: tool_process.Runner, env: Mapping[str, str], 
     return out
 
 
+def judge_commands(rng: str, side_env: Mapping[str, str]) -> List[tool_process.Command]:
+    return [tool_process.Command([*words, "--range", rng], side_env, cwd=ROOT) for words in JUDGES]
+
+
+def transcript(done: Sequence[tool_process.Captured]) -> Tuple[str, str]:
+    """What the judges said: their standard output and their standard error, each in judge order."""
+    return "".join(each.stdout for each in done), "".join(each.stderr for each in done)
+
+
+def worst_code(done: Sequence[tool_process.Captured]) -> int:
+    return max(each.code for each in done)
+
+
+def say(out: str, err: str) -> None:
+    sys.stdout.write(out)
+    sys.stderr.write(err)
+
+
 def verdict(side: str, rng: str, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
     """Every judge over the range, the lines they say and the worst exit code (2 over 1 over 0)."""
-    side_env = environment(side, runner, env, files)
-    done = [runner.capture(tool_process.Command([*words, "--range", rng], side_env, cwd=ROOT)) for words in JUDGES]
-    for each in done:
-        sys.stdout.write(each.stdout)
-        sys.stderr.write(each.stderr)
-    return max(each.code for each in done)
+    done = list(map(runner.capture, judge_commands(rng, environment(side, runner, env, files))))
+    say(*transcript(done))
+    return worst_code(done)
 
 
 def update(side: str, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
@@ -157,27 +176,56 @@ def measure_rows(directory: str, git: tool_git.Git, files: tool_files.Files) -> 
     return 0
 
 
-def run_call(call: Call, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
-    if call.verb == "verdict":
-        return verdict(call.side, call.argument, runner, env, files)
-    if call.verb == "update":
-        return update(call.side, runner, env, files)
+def run_verdict(call: Call, git: tool_git.Git, files: tool_files.Files) -> int:
+    return verdict(call.side, call.argument, git.runner, git.env, files)
+
+
+def run_update(call: Call, git: tool_git.Git, files: tool_files.Files) -> int:
+    return update(call.side, git.runner, git.env, files)
+
+
+def run_rows(call: Call, git: tool_git.Git, files: tool_files.Files) -> int:
+    """`rows` runs the private `measure-rows` below, in a child process whose environment is the side's."""
     argv = [sys.executable, "-B", os.path.abspath(__file__), "measure-rows", call.argument]
-    return runner.run(tool_process.Command(argv, environment(call.side, runner, env, files), cwd=ROOT))
+    return git.runner.run(tool_process.Command(argv, environment(call.side, git.runner, git.env, files), cwd=ROOT))
+
+
+CALLS = {"verdict": run_verdict, "update": run_update, "rows": run_rows}
+
+
+def print_baselines(argv: Sequence[str], git: tool_git.Git, files: tool_files.Files) -> int:
+    print("\n".join(BASELINES))
+    return 0
+
+
+def print_usage(argv: Sequence[str], git: tool_git.Git, files: tool_files.Files) -> int:
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+def run_measure_rows(argv: Sequence[str], git: tool_git.Git, files: tool_files.Files) -> int:
+    return measure_rows(argv[1], git, files)
+
+
+def run_contract_call(argv: Sequence[str], git: tool_git.Git, files: tool_files.Files) -> int:
+    return CALLS[argv[0]](cast(Call, parse(argv)), git, files)  # `entry` sent only an argv `parse` accepts here
+
+
+def entry(argv: Sequence[str]) -> str:
+    """Which entry `argv` names: `baselines`, the private `measure-rows DIR`, a contract call, or `usage` (off the shape)."""
+    if list(argv) == ["baselines"]:
+        return "baselines"
+    if len(argv) == 2 and argv[0] == "measure-rows":
+        return "measure-rows"
+    return "call" if parse(argv) else "usage"
+
+
+ENTRIES = {"baselines": print_baselines, "measure-rows": run_measure_rows, "call": run_contract_call, "usage": print_usage}
 
 
 def contract(argv: Sequence[str], git: tool_git.Git, files: tool_files.Files) -> int:
     """One contract call: `baselines`, the private `measure-rows DIR`, or `<verb> <side> [<argument>]`."""
-    if list(argv) == ["baselines"]:
-        print("\n".join(BASELINES))
-        return 0
-    if len(argv) == 2 and argv[0] == "measure-rows":
-        return measure_rows(argv[1], git, files)
-    call = parse(argv)
-    if call is None:
-        print(__doc__, file=sys.stderr)
-        return 2
-    return run_call(call, git.runner, git.env, files)
+    return ENTRIES[entry(argv)](argv, git, files)
 
 
 def main(argv: Sequence[str]) -> int:
