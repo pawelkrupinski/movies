@@ -8,7 +8,7 @@ import fcntl
 import os
 import pathlib
 import tempfile
-from typing import Iterator
+from typing import Generator
 
 
 def write_atomically(path: pathlib.Path, text: str) -> None:
@@ -45,7 +45,7 @@ def lock_is_held(lock: pathlib.Path) -> bool:
 
 
 @contextlib.contextmanager
-def pass_lock(lock: pathlib.Path) -> Iterator[bool]:
+def pass_lock(lock: pathlib.Path) -> Generator[bool]:
     """Take the pass's flock on `lock` (made if absent) without waiting: yields whether this process now holds it, and
     stamps the file's mtime when it does (how long a holder has held it is read from that). The kernel releases it when
     the block ends or the holder dies, so there is no stale lock."""

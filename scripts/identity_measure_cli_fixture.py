@@ -8,7 +8,6 @@ from __future__ import annotations
 import os
 import pwd
 import re
-import subprocess
 import sys
 from typing import List, Mapping, Optional
 
