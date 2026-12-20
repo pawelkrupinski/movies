@@ -26,7 +26,7 @@ from poster_eval_common import Language, UserAgent, log  # noqa: E402
 
 Poster = Tuple[str, Optional[str], int]  # TMDB's file path, its language, its votes
 Hashed = Optional[int]  # the hash; None: unreadable or unfetchable; -1 (Images.hash_of only): not hashed yet
-HASH_CACHE = "hash-cache"  # the state entry: {"files": {name: sha1}, "hashes": {sha1: hash or null}}
+SHA_KEY, FILE_KEY = "sha/", "file/"  # the state entries: sha/<content sha1> -> hash or null, file/<image name> -> content sha1
 VenueQuote = "/%:@!$&'()*+,;=-._~"
 
 
@@ -122,8 +122,8 @@ class Progress:
 
 
 class Images:
-    """The image cache (<cache>/img/v/<sha1(url)>, img/t/<tmdb path>) and the hash cache (`state`'s "hash-cache" entry, <cache>/hashes-kv.sqlite
-    in production: each image's content sha1 and the hash of that content, so no content is hashed twice)."""
+    """The image cache (<cache>/img/v/<sha1(url)>, img/t/<tmdb path>) and the hash cache (`state`'s "sha/" and "file/" entries, <cache>/hashes-kv.sqlite
+    in production, each written as it is made: each image's content sha1 and the hash of that content, so no content is hashed twice)."""
 
     def __init__(self, cache: str, runner: Runner, files: Files, env: Mapping[str, str], http: Http, clock: Clock,
                  state: KeyValue) -> None:
@@ -132,11 +132,10 @@ class Images:
         self.http, self.clock = http, clock  # what the images are fetched through, and its retries paced by
         for d in ("v", "t"):
             files.make_directories(os.path.join(cache, "img", d))
-        self.state = state  # the hash cache, read once here and written once by ensure
-        cached = state.get(HASH_CACHE, {"files": {}, "hashes": {}})
-        self.by_sha: Dict[str, Hashed] = dict(cached["hashes"])
-        self.shas: Dict[str, str] = dict(cached["files"])  # image name -> its content sha1
-        self.known: Dict[str, Hashed] = {n: self.by_sha.get(s, -1) for n, s in self.shas.items()}
+        self.state = state  # the hash cache: one entry per content and per image, read once here, each written as it is made
+        self.by_sha: Dict[str, Hashed] = {k[len(SHA_KEY):]: state.get(k) for k in state.keys(SHA_KEY)}
+        shas: Dict[str, str] = {k[len(FILE_KEY):]: state.get(k) for k in state.keys(FILE_KEY)}  # image name -> content sha1
+        self.known: Dict[str, Hashed] = {n: self.by_sha.get(s, -1) for n, s in shas.items()}
         self.lock = threading.Lock()
 
     @classmethod
@@ -179,8 +178,6 @@ class Images:
         with ThreadPoolExecutor(16) as pool:
             for outcome in pool.map(Fetcher(self), _interleaved(missing)):
                 progress.tick(outcome)
-        with self.lock:
-            self.state.put(HASH_CACHE, {"files": self.shas, "hashes": self.by_sha})
         progress.done()
 
     def _add_cached(self, name: str) -> None:
@@ -195,8 +192,9 @@ class Images:
             h = poster_hash.hash_file(path, self.runner, self.files, self.env)
         with self.lock:
             self.by_sha[sha] = h
-            self.shas[name] = sha
             self.known[name] = h
+        self.state.put(SHA_KEY + sha, h)  # per entry, so a concurrent run's entries merge with ours (SQLite serialises)
+        self.state.put(FILE_KEY + name, sha)
 
 
 def _interleaved(missing: Iterable[Tuple[str, str]]) -> List[Tuple[str, str]]:

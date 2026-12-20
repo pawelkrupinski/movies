@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import email.utils
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -85,7 +86,7 @@ class UrllibTransport:
         except urllib.error.HTTPError as error:
             with error:
                 return Response(error.code, error.read(), lowered(dict(error.headers.items())))
-        except (urllib.error.URLError, OSError, ValueError) as error:
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as error:
             raise HttpFailed(f"{request.method} {request.url}: {error}") from None
 
 

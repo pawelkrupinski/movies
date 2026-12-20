@@ -195,7 +195,7 @@ class HashFileOverFakesTest(unittest.TestCase):
 
 
 class HashCacheTest(unittest.TestCase):
-    """Images' hash cache over a state store: written once by ensure, read back by the next run, no content hashed twice."""
+    """Images' hash cache over a state store: each entry written as it is made, read back by the next run, no content hashed twice."""
 
     def setUp(self):
         self.files, self.state = Files.in_memory(), KeyValue.in_memory()
@@ -223,6 +223,16 @@ class HashCacheTest(unittest.TestCase):
         images.ensure({"t/b.jpg": "https://t/b.jpg"})
         self.assertEqual(1, len(self.vips.commands))
         self.assertEqual(images.hash_of("t/a.jpg"), images.hash_of("t/b.jpg"))
+
+
+    def test_two_runs_over_one_store_keep_each_others_entries(self):
+        self.files.write_bytes("/cache/img/t/b.jpg", b"poster b")
+        first, second = self.images(), self.images()  # both started before either hashed anything
+        first.ensure({"t/a.jpg": "https://t/a.jpg"})
+        second.ensure({"t/b.jpg": "https://t/b.jpg"})
+        later = self.images()
+        self.assertEqual((first.hash_of("t/a.jpg"), second.hash_of("t/b.jpg")), (later.hash_of("t/a.jpg"), later.hash_of("t/b.jpg")))
+        self.assertNotIn(-1, (later.hash_of("t/a.jpg"), later.hash_of("t/b.jpg")))
 
 
 class PureHelpersTest(unittest.TestCase):

@@ -119,6 +119,13 @@ class Server(BaseHTTPRequestHandler):
         self.wfile.write(got.body)
 
     def do_GET(self) -> None:  # noqa: N802 (http.server's name)
+        if self.path == "/truncated":  # promises 10 bytes, sends 3, closes: http.client.IncompleteRead on the reader
+            self.send_response(200)
+            self.send_header("Content-Length", "10")
+            self.end_headers()
+            self.wfile.write(b"abc")
+            self.close_connection = True
+            return
         self.reply("GET")
 
     def do_POST(self) -> None:  # noqa: N802
@@ -139,6 +146,10 @@ class UrllibContractTest(Contract.HttpContract):
 
     def http(self) -> Http:
         return Http.here()
+
+    def test_an_answer_cut_short_is_http_failed_not_a_raw_http_client_error(self) -> None:
+        with self.assertRaises(HttpFailed):
+            self.h.get(self.base + "/truncated", 5)
 
     def test_the_discard_port_is_really_closed(self) -> None:
         with socket.socket() as s:
