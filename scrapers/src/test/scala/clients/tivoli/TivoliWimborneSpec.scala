@@ -81,6 +81,7 @@ class TivoliWimborneSpec extends AnyFlatSpec with Matchers with OptionValues {
     byTitle("Ink").synopsis.value should startWith("An explosive cinematic rollercoaster")
     byTitle("Ink").synopsis.value should not include "Starring"
     byTitle("Hay Fever – National Theatre Recorded Screening").synopsis.value should include("Filmed live from the West End")
+    byTitle("Hay Fever – National Theatre Recorded Screening").synopsis.value should not include "Cert 12a"
   }
 
   it should "read a recorded play's director, and offer no director, year or genres for a film" in {

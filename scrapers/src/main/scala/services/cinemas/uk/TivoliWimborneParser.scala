@@ -37,7 +37,7 @@ object TivoliWimborneParser {
   private val Stated    = """(?i)\bcert(?:ificate)?\s+(U|PG|12A|12|15|18|R18)\b(\s+TBC\b)?""".r
   private val TypedDay  = """(?i)\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\s+(\d{1,2})""".r
   private val Runtime   = """\(\s*(\d+)\s*mins?\s*\)""".r
-  private val Note      = ("""(?i)^(online ticket|adult:|child under|box office|bookings over|per transaction|please note|seating for|cert\\b|certificate|early bird|""" +
+  private val Note      = ("""(?i)^(online ticket|adult:|child under|box office|bookings over|per transaction|please note|seating for|cert\b|certificate|early bird|""" +
     """tickets will|tickets for|groups of|red programme|blue programme|nt recorded screening|book now)""").r
 
   /** The events of the category page, in page order. */

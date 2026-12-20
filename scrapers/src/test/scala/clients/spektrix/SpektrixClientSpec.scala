@@ -380,7 +380,7 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
     // "15 - 2h32m\r\nWW - No." is the box office's note on certificate, running time and worldwide release
     val worthing = clientOf("worthingtheatres", "ConnaughtTheatreStudioWorthing")
     worthing("Die Hard").synopsis shouldBe None
-    worthing.values.flatMap(_.synopsis).filter(s => s.contains("WW") || s.matches("""(?s).*\\dh\\d*m? - .*""")) shouldBe empty
+    worthing.values.flatMap(_.synopsis).filter(s => s.contains("WW") || s.matches("""(?s).*\dh\d*m? - .*""")) shouldBe empty
     worthing.values.flatMap(_.synopsis).toSet shouldBe Set("French with English Subtitles", "(Contains interval and sneak peak of Dune Part Three)")
   }
 
