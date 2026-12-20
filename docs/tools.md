@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (343)
+## Landing and CI (344)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -342,7 +342,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ratchet_diff_cli.py` | The ratchet diff (CLAUDE.md, the coupling and code-quality ratchets): every frozen row that changed between two refs | `scripts/ratchet_diff_cli.py` | 1 tool | ratchet_diff_cli_test.py | Python |
 | `scripts/ratchet_explain.py` | The ratchet explainer (CLAUDE.md, "Code quality ratchets"): why a Scala measure counts a row, read from the measure's own output. | `scripts/ratchet_explain.py` | 1 tool | ratchet_explain_test.py | Python |
 | `scripts/ratchets-library` | The shared ratchets library vendored in vendor/ratchets: `sync TAG` replaces it with a release tag, `check` proves it is byte-equal to what VENDORED.tsv records (scripts/ratchets_library.py) | `scripts/ratchets-library` | wf library-parity; skill CLAUDE.md; 3 tools | ratchets_library_test.py | - |
-| `scripts/ratchets_lib/ratchets_path.py` | THE SHARED RATCHETS LIBRARY ON THE PATH (vendor/ratchets, vendored at a release tag: scripts/ratchets_library.py): the one place a | `imported` | skill CLAUDE.md; 6 tools | - | Python |
+| `scripts/ratchets_lib/design_rules.py` | THE DESIGN RULES TABLE OF THIS CHECKOUT, read through the shared library (vendor/ratchets): the library's defaults, then the | `imported` | skill CLAUDE.md; 9 tools | - | Python |
+| `scripts/ratchets_lib/ratchets_path.py` | THE SHARED RATCHETS LIBRARY ON THE PATH (vendor/ratchets, vendored at a release tag: scripts/ratchets_library.py): the one place a | `imported` | skill CLAUDE.md; 7 tools | - | Python |
 | `scripts/ratchets_library.py` | THE SHARED RATCHETS LIBRARY (github.com/pawelkrupinski/ratchets), VENDORED at a release tag in vendor/ratchets. | `python3 scripts/ratchets_library.py` | skill CLAUDE.md; 2 tools | ratchets_library_test.py | Python |
 | `scripts/run-script-tests` | Every script self-test, found by its name and run in parallel: the one way CI, the pre-push hook and a person at a terminal run them | `scripts/run-script-tests` | wf tool-self-tests; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, test-layers; 51 tools | run_script_tests_test.py | Python |
 | `scripts/sbt-tree-guard` | Fails an sbt test run that left new files in the source tree: snapshots the checkout before it, diffs after (project/TreeGuard.scala runs it) | `scripts/sbt-tree-guard` | 1 tool | sbt_tree_guard_test.py | - |
@@ -874,7 +875,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (196)
+## Dev (195)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -975,7 +976,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/processes/tool_shell.py` | THE SHELL TOOLS' COMMANDS, called from a Python tool (scripts/lib): a command of scripts/tool-conventions (the retried gh | `imported` | wf main; 15 tools | - | Python |
 | `scripts/lib/proxy_properties.py` | THE RESIDENTIAL PROXY POOL, as the CI probes read it (scripts/lib): the worker's committed residential-proxy.properties | `imported` | 1 tool | proxy_properties_test.py | Python |
 | `scripts/lib/ps_table.py` | THE PROCESS TABLE, the one way the Python tools read `ps` (scripts/lib): every process a `Process` (pid, parent, its | `imported` | 3 tools | ps_table_test.py | Python |
-| `scripts/lib/rules_table.py` | THE DESIGN RULES TABLE, read (test/resources/design-rules.tsv; its header says every row's shape): the limits, the | `imported` | skill CLAUDE.md; 8 tools | - | Python |
 | `scripts/lib/script_tests/script_tests_linux.py` | --linux (scripts/run-script-tests): the selected tests in a container like CI's ubuntu runner. The image is the | `imported` | 1 tool | script_tests_linux_test.py | Python |
 | `scripts/lib/script_tests/script_tests_pool.py` | RUNNING THE SELF-TESTS (scripts/run-script-tests): each from the checkout's root, `bash` for .sh and `python3` for | `imported` | by hand | - | Python |
 | `scripts/lib/script_tests/script_tests_report.py` | WHAT A RUN SAYS (scripts/run-script-tests): a row a test run -- `<STATUS> <seconds>s  <path>[ (run i/N)][ (floor)]`, | `imported` | by hand | script_tests_report_test.py | Python |
@@ -994,7 +994,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/seams/wait_notice.py` | A WAIT THAT SPEAKS: while a blocking call (a governor ticket, a lock) runs, a line every N seconds says what it waits | `imported` | wf main | - | Python |
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
 | `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md; 90 tools | tool_git_test.py | Python |
-| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 181 tools | tool_process_test.py | Python |
+| `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 182 tools | tool_process_test.py | Python |
 | `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 16 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/temp_trees.py` | TEMPORARY WORKTREES a killed tool leaves behind, and the sweep that removes them at the next start (the pre-push hook's | `imported` | 2 tools | temp_trees_test.py | Python |
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 10 tools | tool_dispatch_test.py | Python |
