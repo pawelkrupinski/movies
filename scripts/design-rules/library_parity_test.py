@@ -10,7 +10,7 @@ import sys
 import tarfile
 import unittest
 from contextlib import redirect_stdout, redirect_stderr
-from typing import List, cast
+from typing import List, Optional, cast
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import library_parity  # noqa: E402
@@ -18,6 +18,7 @@ import ratchets_path  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 from seams import tool_files  # noqa: E402
+from seams.in_memory_disk import InMemoryDisk  # noqa: E402
 
 
 def archive(name: str, body: bytes, *more: tuple) -> bytes:
@@ -60,6 +61,27 @@ def verdict(side: str, runner: Judges, files: tool_files.Files) -> "tuple[int, s
     return code, out.getvalue()
 
 
+class WholeWritesOnly(InMemoryDisk):
+    """A disk that refuses a write in place (one `replace` does not make): the parity workflow judges ranges concurrently
+    (`--jobs`), and another `before` call could import a pinned module this one has half written."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.replacing = False
+
+    def replace(self, path: str, data: bytes, mode: Optional[int]) -> None:
+        self.replacing = True
+        try:
+            super().replace(path, data, mode)
+        finally:
+            self.replacing = False
+
+    def write(self, path: str, data: bytes) -> None:
+        if not self.replacing:
+            raise AssertionError(f"{path}: written in place, not replaced whole")
+        super().write(path, data)
+
+
 class LibraryParityTest(unittest.TestCase):
     def test_before_runs_the_pinned_release_and_after_the_vendored_tree(self) -> None:
         runner, files = Judges(), tool_files.Files.in_memory("/work")
@@ -74,6 +96,11 @@ class LibraryParityTest(unittest.TestCase):
         runner, files = Judges(), tool_files.Files.in_memory("/work")
         verdict("before", runner, files)
         self.assertTrue(files.is_file(os.path.join(library_parity.ROOT, "target/library-parity/defaults/d.tsv")))
+
+    def test_the_pinned_release_is_exported_whole_file_by_file_for_concurrent_calls(self) -> None:
+        files = tool_files.Files(WholeWritesOnly(), "/work")
+        self.assertEqual(0, verdict("before", Judges(), files)[0])
+        self.assertTrue(files.is_file(os.path.join(library_parity.ROOT, "target/library-parity/abc/ratchets/a.py")))
 
     def test_every_judge_runs_over_the_range_and_the_worst_exit_code_wins(self) -> None:
         code, said = verdict("after", Judges(shell_code=1, nosync_code=2), tool_files.Files.in_memory("/work"))

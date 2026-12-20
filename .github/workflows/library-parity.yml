@@ -6,7 +6,8 @@ name: Library parity
 # vendored one in this run's checkout, and the library's own parity harness (vendor/ratchets/bin/parity) compares it with the
 # release this checkout pins, through the contract scripts/library-parity (its header says what each verb does):
 #   rows       every measured TSV, the pinned release's and the candidate's, equal as multisets of lines;
-#   verdicts   the judges over the newest 200 first-parent ranges of main and parity/fixtures.tsv: same exit code, same lines;
+#   verdicts   the judges over the newest 200 first-parent ranges of main and parity/fixtures.tsv: same exit code, same lines
+#              (8 calls at a time: a call measures the whole tree);
 #   baselines  the baseline files `--update` writes, byte-identical.
 # A difference movies' own parity/expected-diff.tsv (beside parity/fixtures.tsv; the library keeps no list) does not list fails the run (exit 1; 2 = could not compare).
 # Nothing here can reach production: it reads this repository and the library, and writes nothing back.
@@ -58,9 +59,11 @@ jobs:
                   scripts/library-parity rows after "$RUNNER_TEMP/rows-after"
                   vendor/ratchets/bin/parity rows --before "$RUNNER_TEMP/rows-before" --after "$RUNNER_TEMP/rows-after" \
                     --expected parity/expected-diff.tsv
+            # Every call measures the whole tree with four gates (~29 s a call on the laptop, 2026-12-20): ~410 calls one at a time
+            # ran past the 120-minute timeout (run 50659837557), so 8 run at once (`--jobs`, library v0.11.3).
             - name: Verdicts
               run: |
-                  vendor/ratchets/bin/parity verdicts --branch origin/main --count 200 --fixtures parity/fixtures.tsv \
+                  vendor/ratchets/bin/parity verdicts --jobs 8 --branch origin/main --count 200 --fixtures parity/fixtures.tsv \
                     --before "scripts/library-parity verdict before {range}" --after "scripts/library-parity verdict after {range}"
             - name: Baselines
               run: |

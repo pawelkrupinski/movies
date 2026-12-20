@@ -92,8 +92,9 @@ def head_library(runner: tool_process.Runner, env: Mapping[str, str]) -> bytes:
 
 
 def export_file(files: tool_files.Files, target: str, path: str, data: bytes) -> None:
-    files.make_directories(os.path.dirname(os.path.join(target, path)))
-    files.write_bytes(os.path.join(target, path), data)
+    """Whole or not at all: the workflow judges ranges concurrently (`parity verdicts --jobs`), and every `before` call exports
+    the same pinned release while the others import it."""
+    files.replace_bytes(os.path.join(target, path), data)
 
 
 def pinned_python(runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> str:
