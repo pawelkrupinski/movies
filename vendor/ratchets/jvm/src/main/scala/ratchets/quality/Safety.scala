@@ -3,6 +3,7 @@ package ratchets.quality
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
 import scala.meta.prettyprinters.XtensionSyntax
+import scala.meta.transversers.XtensionCollectionLikeUI
 
 /** The safety measures (ported from the earlier tool's Safety 2026-12-10 and corrected for a typed codebase): shapes read from a source's
   * scalameta tree, each a list of FINDINGS (a line and what it is) so bin/ratchet-explain can say why a row counts.
@@ -146,15 +147,22 @@ object Safety {
     }
   }
 
-  /** Every constructor of a source: each class's primary one, and its secondary `def this` ones. */
-  def constructors(tree: Tree): Seq[Constructor] = {
+  /** Every constructor of a source: each class's primary one, and its secondary `def this` ones. `dataTypes`: the
+    * `collaborators` parameters rule's data type names (besides [[TypeShapes.StandardValues]]), none for the default
+    * `dependencies` rule: what exempts a constructor from the parameter count ([[MeasureRules.parametersRule]]).
+    */
+  def constructors(tree: Tree, dataTypes: Option[Set[String]] = None): Seq[Constructor] = {
+    val exempt: Seq[Term.Param] => Boolean = dataTypes match {
+      case None       => dependenciesOnly
+      case Some(data) => collaboratorsOnly(data ++ TypeShapes.StandardValues)
+    }
     val found = Seq.newBuilder[Constructor]
     def visit(t: Tree, owners: List[String]): Unit = t match {
       case c: Defn.Class =>
         val owner = (c.name.value :: owners).reverse.mkString(".")
-        if (!isPrivate(c.ctor.mods)) found += Constructor(owner, line(c), primary(c))
+        if (!isPrivate(c.ctor.mods)) found += Constructor(owner, line(c), primary(c, exempt))
         c.templ.body.stats.foreach {
-          case s: Ctor.Secondary => found += Constructor(owner, line(s), secondary(s))
+          case s: Ctor.Secondary => found += Constructor(owner, line(s), secondary(s, exempt))
           case _                 => ()
         }
         c.templ.children.foreach(visit(_, c.name.value :: owners))
@@ -173,16 +181,34 @@ object Safety {
     * data-bag rule already limits what a record references), and only the ones its own class reads are switches. A
     * constructor taking only dependencies has no parameters to count (the owner, 2026-12-10).
     */
-  private def primary(c: Defn.Class): Signature = {
+  private def primary(c: Defn.Class, exempt: Seq[Term.Param] => Boolean): Signature = {
     val params = explicit(c.ctor.paramClauses)
     if (c.mods.exists(_.is[Mod.Case])) Signature(0, booleans(params.filter(p => readInside(c.templ, p.name.value))))
-    else Signature(if (dependenciesOnly(params)) 0 else params.size, booleans(params))
+    else Signature(if (exempt(params)) 0 else params.size, booleans(params))
   }
 
-  private def secondary(s: Ctor.Secondary): Signature = {
+  private def secondary(s: Ctor.Secondary, exempt: Seq[Term.Param] => Boolean): Signature = {
     val params = explicit(s.paramClauses)
-    Signature(if (dependenciesOnly(params)) 0 else params.size, booleans(params))
+    Signature(if (exempt(params)) 0 else params.size, booleans(params))
   }
+
+  /** The `collaborators` rule: every parameter is a collaborator ([[TypeShapes.isCollaborator]] over `data`), none
+    * carries data; a parameter with no type is none.
+    */
+  private def collaboratorsOnly(data: Set[String])(params: Seq[Term.Param]): Boolean =
+    params.forall(p => p.decltpe.exists(t => TypeShapes.isCollaborator(t.syntax, data)))
+
+  /** The opaque types a tree declares as an alias of data (`opaque type FilmId = String`, an alias of a `Seq[Int]`):
+    * each stands for the value it is, so a parameter of one is data under the `collaborators` rule. `data`: the data
+    * type names known so far.
+    */
+  def dataAliases(tree: Tree, data: Set[String]): Set[String] =
+    tree
+      .collect {
+        case d: Defn.Type if d.mods.exists(_.is[Mod.Opaque]) && TypeShapes.isDataAlias(d.body.syntax, data) =>
+          d.name.value
+      }
+      .toSet
 
   // What "only dependencies" means, read from the syntax: every parameter is a collaborator the class is wired with, and
   // none carries data. A parameter carries data when it has a default value, or its type is a scalar (a primitive,

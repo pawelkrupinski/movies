@@ -17,7 +17,16 @@ package ratchets.config
   *   - `not-entity-id` a field name ending in `Id` that is no entity's id (a process identity);
   *   - `total-get-holder` a type or constructor name whose `.get` always has a value (an own type, beside the JDK's);
   *   - `abstractness` what a package's abstractness is taken over: `types` (every type, the default) or `collaborators`
-  *     (the collaborator types only, like fan-out: [[AbstractnessBase]]).
+  *     (the collaborator types only, like fan-out: [[AbstractnessBase]]);
+  *   - `id-name` an exact parameter or field name that is an entity's id though it does not end in `Id` or `Ids`
+  *     (a slug naming a city or a venue): the string-id measure counts a bare type on it;
+  *   - `test-tree` a source tree under every top-level module, beside `src/test/scala`, that holds test code
+  *     (`src/it/scala`): the test clone, test length and test family measures read it;
+  *   - `test-method-lines` the line limit of a test method (a number, 1 or more): off unless given, then the
+  *     `test-method-lines` rows list every test method past it, as `method-lines` does the production ones;
+  *   - `parameters-rule` what exempts a class constructor from the `parameters` count: `dependencies` (the default: its
+  *     parameters carry no data by their syntax) or `collaborators` (every parameter is a collaborator by the
+  *     `--collaborators` table's verdicts: [[ParametersRule]]).
   */
 /** What a package's abstractness A is taken over (the measure rules' `abstractness` row): `Types`, every type (the
   * default), or `Collaborators`, the collaborator types only, like fan-out -- a data type (a case class, an enum, an
@@ -25,6 +34,15 @@ package ratchets.config
   */
 enum AbstractnessBase {
   case Types, Collaborators
+}
+
+/** What exempts a class constructor from the `parameters` count (the measure rules' `parameters-rule` row):
+  * `Dependencies` (the default), no parameter carries data by its syntax (a default value, a scalar, an id, a tuple); or
+  * `Collaborators`, every parameter is a collaborator, a type that is no standard value, no data type the
+  * `--collaborators` table records and no opaque alias of one, nor a container of such.
+  */
+enum ParametersRule {
+  case Dependencies, Collaborators
 }
 
 final case class MeasureRules(
@@ -40,7 +58,11 @@ final case class MeasureRules(
     wirePathSuffixes: Seq[String] = Nil,
     notEntityIds: Set[String] = Set.empty,
     totalGetHolders: Seq[String] = Nil,
-    abstractness: AbstractnessBase = AbstractnessBase.Types) {
+    abstractness: AbstractnessBase = AbstractnessBase.Types,
+    idNames: Set[String] = Set.empty,
+    testTrees: Seq[String] = Nil,
+    testMethodLines: Option[Int] = None,
+    parametersRule: ParametersRule = ParametersRule.Dependencies) {
 
   /** The root package, or "" for none (no cut below the top two segments; every import is the repository's own). */
   def root: String = rootPackage.getOrElse("")
@@ -65,13 +87,18 @@ object MeasureRules {
   val Empty: MeasureRules = MeasureRules(None, None, None, None)
 
   private val SingleKinds =
-    Set("root-package", "controller-type", "route-interpreter", "no-auth-route-interpreter", "abstractness")
+    Set(
+      "root-package", "controller-type", "route-interpreter", "no-auth-route-interpreter", "abstractness",
+      "test-method-lines", "parameters-rule")
   private val AbstractnessBases: Map[String, AbstractnessBase] = Map(
     "types" -> AbstractnessBase.Types,
     "collaborators" -> AbstractnessBase.Collaborators)
+  private val ParametersRules: Map[String, ParametersRule] = Map(
+    "dependencies" -> ParametersRule.Dependencies,
+    "collaborators" -> ParametersRule.Collaborators)
   private val ManyKinds = Set(
     "profile", "excluded-module", "test-kit-module", "wire-module-suffix", "wire-path-contains", "wire-path-suffix",
-    "not-entity-id", "total-get-holder")
+    "not-entity-id", "total-get-holder", "id-name", "test-tree")
   private val Kinds = SingleKinds ++ ManyKinds
 
   def parse(lines: Seq[String]): MeasureRules = {
@@ -114,7 +141,19 @@ object MeasureRules {
             value,
             throw new IllegalArgumentException(
               s"measure-rules.tsv: `abstractness` is `types` or `collaborators`, not `$value`")))
-        .getOrElse(AbstractnessBase.Types))
+        .getOrElse(AbstractnessBase.Types),
+      many("id-name").toSet,
+      many("test-tree"),
+      one("test-method-lines").map(value =>
+        value.toIntOption.filter(_ >= 1).getOrElse(
+          throw new IllegalArgumentException(s"measure-rules.tsv: `test-method-lines` is a line limit, 1 or more, not `$value`"))),
+      one("parameters-rule")
+        .map(value =>
+          ParametersRules.getOrElse(
+            value,
+            throw new IllegalArgumentException(
+              s"measure-rules.tsv: `parameters-rule` is `dependencies` or `collaborators`, not `$value`")))
+        .getOrElse(ParametersRule.Dependencies))
     if (Seq(rules.controllerType, rules.routeInterpreter, rules.noAuthRouteInterpreter).count(_.nonEmpty) % 3 != 0)
       throw new IllegalArgumentException(
         "measure-rules.tsv: `controller-type`, `route-interpreter` and `no-auth-route-interpreter` come together")

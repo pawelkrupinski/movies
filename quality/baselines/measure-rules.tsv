@@ -1,0 +1,19 @@
+# THE MEASURE RULES (the shared ratchets library's JVM measures read this; ratchets.config.MeasureRules documents every row kind):
+# the repository's own names and choices, `kind<TAB>value<TAB>why` (the why at least 20 characters).
+profile	mongo-scala-driver,play,play-ws,caffeine,slf4j,prometheus,micrometer,akka,play-json	the libraries the production code uses: what each treats as state, IO, a logger or a quoted body is the profile's
+abstractness	collaborators	the owner, 2026-11-26: a package's abstractness is taken over its collaborator types only, like fan-out, so a data type neither dilutes A nor counts in it
+parameters-rule	collaborators	the owner, 2026-12-10: a constructor whose every parameter is a collaborator counts no parameters, one data parameter and it counts them all
+test-method-lines	50	the owner, 2026-12-16: a test method past the production method limit is held as a production one is, by the `test-length` ratchet
+test-tree	src/it/scala	the integration layer's sources are test code: the test clone, point-marker and family measures read them
+test-tree	src/page/scala	the browser page layer's sources are test code: the test clone, point-marker and family measures read them
+test-kit-module	testkit	the shared test support compiled as main code: its main sources are test code
+test-kit-module	itkit	the shared integration-test support compiled as main code: its main sources are test code
+excluded-module	testkit	test support, not production code: its main sources are measured as test code
+excluded-module	itkit	test support, not production code: its main sources are measured as test code
+excluded-module	quality	the measuring tool (the vendored library compiled in one module): no production code
+id-name	citySlug	a city's slug is its id: a bare String typed one is as swappable as a bare film id
+id-name	citySlugs	a city's slugs are ids: a bare String collection of them is as swappable as film ids
+id-name	venueSlug	a venue's slug is its id: a bare String typed one is as swappable as a bare film id
+id-name	venueSlugs	a venue's slugs are ids: a bare String collection of them is as swappable as film ids
+id-name	cinemaSlug	a cinema's slug is its venue's id: a bare String typed one is as swappable as a bare film id
+id-name	cinemaSlugs	a cinema's slugs are venue ids: a bare String collection of them is as swappable as film ids

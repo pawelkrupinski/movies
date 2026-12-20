@@ -1,6 +1,6 @@
 package ratchets.quality
 
-import ratchets.config.MeasureRules
+import ratchets.config.{MeasureRules, ParametersRule}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
@@ -52,7 +52,12 @@ import scala.jdk.CollectionConverters.*
   * it is built (ConstructionIo, over `--construction`, `EffectSites`' third output; limit 0)
   *
   * ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches
-  * <in> [--construction <in>] [--report <markdown out>] [--files <out>] [--explain <out>]
+  * <in> [--construction <in>] [--collaborators <in>] [--report <markdown out>] [--files <out>] [--explain <out>]
+  *
+  * `--collaborators` is the coupling measure's collaborators table (`type<TAB>data|collaborator` rows): required
+  * when the measure rules' `parameters-rule` is `collaborators` (the data types the parameters count reads), refused
+  * without it ([[ParametersRule]]). The measure rules' `test-method-lines` row adds the `test-method-lines` rows
+  * (TestClones.longMethods), `test-tree` rows the test trees beside `src/test/scala` all the test measures read.
   *
   * `--explain` writes one line for each safety finding, test clone copy, string id, empty List, List append and json
   * cursor walk (SafetyRows, TestClones, TypedIds, ListEmpties, ListAppends and JsonCursors `explained`), what
@@ -86,8 +91,26 @@ object QualityReport {
     if (Files.exists(table)) MeasureRules.parse(Files.readAllLines(table).asScala.toSeq) else MeasureRules.Empty
   }
 
+  /** The data type names the `collaborators` parameters rule reads: the simple names the `--collaborators` table records
+    * as data, none of that name a collaborator. None under the default rule; a table given with no such rule, or the
+    * rule with no table, is an error (a measure silently off is a hole in the ratchet).
+    */
+  def parameterDataTypes(rules: MeasureRules, table: Option[Path]): Option[Set[String]] =
+    (rules.parametersRule, table) match {
+      case (ParametersRule.Dependencies, None)         => None
+      case (ParametersRule.Dependencies, Some(_))      =>
+        throw new IllegalArgumentException("quality: `--collaborators` is read by the `collaborators` parameters rule only")
+      case (ParametersRule.Collaborators, None)        =>
+        throw new IllegalArgumentException("quality: the `collaborators` parameters rule needs `--collaborators <in>`")
+      case (ParametersRule.Collaborators, Some(table)) =>
+        val verdicts = Files.readAllLines(table).asScala.toSeq.filterNot(_.startsWith("#")).map(_.split('\t')).collect {
+          case Array(name, verdict) => name.split('.').last -> verdict
+        }
+        Some(verdicts.groupBy(_._1).collect { case (name, all) if all.forall(_._2 == "data") => name }.toSet)
+    }
+
   private val Usage =
-    "ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches <in> [--construction <in>] [--report <markdown out>] [--files <out>] [--explain <out>]"
+    "ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches <in> [--construction <in>] [--collaborators <in>] [--report <markdown out>] [--files <out>] [--explain <out>]"
 
   def main(args: Array[String]): Unit = {
     val options = args.grouped(2).collect { case Array(key, value) => key -> value }.toMap
@@ -99,6 +122,7 @@ object QualityReport {
     val started = System.nanoTime
     val root = Paths.get(options("--root"))
     val rules = measureRules(root)
+    val dataTypes = parameterDataTypes(rules, options.get("--collaborators").map(Paths.get(_)))
     val sources = productionSources(root, rules)
     val testSources = TestClones.testSources(root, rules)
     // CPD is one thread a run and the measure's longest part: the production and the test runs go beside the (parallel) parse
@@ -112,7 +136,7 @@ object QualityReport {
         }
         // the families' test sources are read beside the production parse, whose trees they then reuse
         val familyTests = cpd.submit(() => Families.testRead(testSources, rules.knowledge.sql))
-        val all = measureAll(sources, rules)
+        val all = measureAll(sources, rules, dataTypes)
         (
           all,
           clones.get,
@@ -132,6 +156,12 @@ object QualityReport {
     val measured = measurement.methods
     val effects =
       EffectMeasures.of(root, sources, measured, Paths.get(options("--effects")), Paths.get(options("--touches")))
+    val testMethods = rules.testMethodLines.map { limit =>
+      limit -> TestClones.longMethods(
+        inParallel(testSources)(s => s.path -> MethodMeasures.parse(s.path, s.text)),
+        limit,
+        rules)
+    }
     val everySource = allSources(root)
     val valueClassLambdas = ValueClassLambdas.of(everySource.map(s => s.path -> s.text))
     val listEmpties = ListEmpties.of(everySource.map(s => s.path -> s.text))
@@ -156,7 +186,8 @@ object QualityReport {
         PointMarkers.rows(pointMarkers) ++ OptionalBooleans.rows(optionalBooleans) ++ effects.rows ++
         HandJson.rows(measurement.handJson, rules.knowledge.json) ++
         (if (ports.isEmpty) Nil else PortDecorators.rows(portLinks)) ++
-        construction.toSeq.flatMap(ConstructionIo.rows)
+        construction.toSeq.flatMap(ConstructionIo.rows) ++
+        testMethods.toSeq.flatMap(TestClones.lengthRows)
     )
     options
       .get("--explain")
@@ -177,7 +208,8 @@ object QualityReport {
           _,
           report(sources, measured) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
             FamilyReport.report(families, familyLimits, FamilyReport.Shown) ++ effects.report ++
-            construction.toSeq.flatMap(ConstructionIo.report)
+            construction.toSeq.flatMap(ConstructionIo.report) ++
+            testMethods.toSeq.flatMap(TestClones.longMethodReport)
         ))
     options.get("--files").foreach(write(_, files(sources, measured)))
     val methodCount = measured.values.map(_.size).sum
@@ -262,17 +294,21 @@ object QualityReport {
     measureAll(sources, rules).methods
 
   /** Every source parsed once, and measured; the partial calls read against the names all of the sources declare. */
-  def measureAll(sources: Seq[SourceFile], rules: MeasureRules = MeasureRules.Empty): Measurement = {
+  def measureAll(
+      sources: Seq[SourceFile],
+      rules: MeasureRules = MeasureRules.Empty,
+      dataTypes: Option[Set[String]] = None): Measurement = {
     val parsed = inParallel(sources)(s => s.path -> MethodMeasures.parse(s.path, s.text))
     val errors = parsed.collect { case (_, Left(error)) => error }
     if (errors.nonEmpty)
       throw new IllegalStateException(s"quality: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
     val trees = parsed.collect { case (path, Right(tree)) => path -> tree }
     val declared = PartialCalls.declaredNames(trees.map(_._2))
+    val data = dataTypes.map(known => known ++ trees.flatMap((_, tree) => Safety.dataAliases(tree, known)))
     val measured = inParallel(trees) { (path, tree) =>
       path -> (
         keyed(path, MethodMeasures.methods(tree, rules.knowledge.sql)),
-        keyedConstructors(path, Safety.constructors(tree)),
+        keyedConstructors(path, Safety.constructors(tree, data)),
         PartialCalls.of(tree, declared, rules),
         TypedIds.of(path, tree, rules),
         JsonCursors.of(tree),
@@ -410,7 +446,7 @@ object QualityReport {
   }
 
   /** `f` over every element, on a pool of the measure's own (one thread per core): parsing is its whole cost. */
-  private def inParallel[A, B](elements: Seq[A])(f: A => B): Seq[B] = {
+  private[quality] def inParallel[A, B](elements: Seq[A])(f: A => B): Seq[B] = {
     val pool = Executors.newFixedThreadPool(Runtime.getRuntime.availableProcessors)
     try elements.map(a => pool.submit(() => f(a))).map(_.get)
     finally pool.shutdown()

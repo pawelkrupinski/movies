@@ -26,8 +26,9 @@ object EffectMeasures {
     if (sites.isEmpty) throw new IllegalStateException(s"quality: $effects holds no effect site")
     val touches = EffectTouches.parse(Files.readAllLines(touchesFile).asScala.toSeq)
     val limit = MixedMethods.threshold(Files.readAllLines(root.resolve(RulesTable)).asScala.toSeq)
-    val repoRules = RepoDecisions.Rules.parse(Files.readAllLines(root.resolve(RulesTable)).asScala.toSeq)
-    val repoDecisions = RepoDecisions.of(measured, repoRules)
+    val repoDecisions = RepoDecisions.Rules
+      .parseIfDeclared(Files.readAllLines(root.resolve(RulesTable)).asScala.toSeq)
+      .map(RepoDecisions.of(measured, _))
     val mixed = MixedMethods.of(measured, sites, limit)
     val clock = MixedMethods.clockReadChains(measured, sites)
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
@@ -35,9 +36,9 @@ object EffectMeasures {
     EffectMeasures(
       MixedMethods.rows(mixed) ++ MixedMethods.clockReadRows(clock.map(_.row)) ++
         MixedMethods.repeatReadRows(repeats.map(_.row)) ++ EffectTouches.rows(touches) ++
-        RepoDecisions.rows(repoDecisions),
+        repoDecisions.toSeq.flatMap(RepoDecisions.rows),
       MixedMethods.explained(mixed, clock, repeats) ++ EffectTouches.explained(touches) ++
-        RepoDecisions.explained(repoDecisions),
+        repoDecisions.toSeq.flatMap(RepoDecisions.explained),
       MixedMethods.report(mixed, limit)
     )
   }

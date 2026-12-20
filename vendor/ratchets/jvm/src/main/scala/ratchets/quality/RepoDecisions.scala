@@ -29,6 +29,10 @@ object RepoDecisions {
 
   object Rules {
 
+    /** The rules when the table names a repository layer, none when it has no `repository` row (the measure is off). */
+    def parseIfDeclared(lines: Seq[String]): Option[Rules] =
+      Option.when(lines.exists(_.startsWith("repository\t")))(parse(lines))
+
     /** The table's `repository<TAB><glob>` and `limit<TAB>repo-decisions<TAB><n>` rows. */
     def parse(lines: Seq[String]): Rules = {
       val rows = lines.filterNot(l => l.trim.isEmpty || l.startsWith("#")).map(_.split("\t", -1).toSeq)

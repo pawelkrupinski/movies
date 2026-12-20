@@ -29,9 +29,10 @@
 //             e2e and web/PageTest depend on it via "test->fixtures" / "page->fixtures"
 //             so they compile only those 5 sources, not worker's full ~320-spec test tree.
 //   e2e     — cross-app end-to-end specs (not deployed). dependsOn(web, worker).
-//   quality — the code-quality ratchets' measures (not deployed; dependsOn nothing): it reads the production sources
+//   quality — the shared ratchets library's measures (not deployed; dependsOn nothing): it reads the production sources
 //             as text -- scalameta for method complexity and length, PMD CPD for duplication -- and writes the rows
-//             scripts/ci/quality_ratchet.py holds to their baselines (scripts/quality-report).
+//             scripts/ci/quality_ratchet.py holds to their baselines (scripts/quality-report); coupling.sbt runs its bytecode
+//             measures over the build's export.
 //
 // `root` is a pure aggregator — no sources of its own. web and worker each
 // depend on common, and their Compile classpaths never see each other: the two
@@ -386,9 +387,9 @@ lazy val common = (project in file("common"))
       scalatestScalaCheck % Test,
     ),
     // The shared time doubles (`sharedTestDoubles`), the test-impact selection's reader names, which
-    // SourceTreeWalksLintSpec reads source-tree declarations with exactly as the build does, and the coupling
-    // numbers `sbt couplingReport` writes (CouplingSpec) and the same-file edges the selection reads (SameFileEdgesSpec), and the Scala mixed measure's effect sites (MixedEffectsSpec).
-    Test / unmanagedSources ++= sharedTestDoubles.value ++ Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala", "ClassCycles.scala", "CouplingSimulation.scala", "ExemptionSlack.scala", "MixedEffects.scala", "ExceptionTable.scala", "TypeShapes.scala").map((LocalRootProject / baseDirectory).value / "project" / _)
+    // SourceTreeWalksLintSpec reads source-tree declarations with exactly as the build does, and the same-file edges the
+    // selection reads (SameFileEdgesSpec).
+    Test / unmanagedSources ++= sharedTestDoubles.value ++ Seq("ReaderNames.scala", "StampCarry.scala", "Coupling.scala", "ClassReferences.scala", "SameFileEdges.scala").map((LocalRootProject / baseDirectory).value / "project" / _)
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
@@ -835,28 +836,34 @@ lazy val e2e = (project in file("e2e"))
 
 // ── Root aggregator (no sources) ─────────────────────────────────────────────
 
-// ── Code-quality ratchets (not deployed) ────────────────────────────────────
+// ── Code-quality and coupling measures (not deployed) ───────────────────────
 //
-// `quality/runMain quality.QualityReport ...` (scripts/quality-report, the pre-push hook's `sbt` check): method
-// complexity, duplication and length of the deployed modules' src/main, read as source text -- no production class is
-// on its classpath, so the measure needs no compile of what it measures.
+// The shared ratchets library's Scala module (vendor/ratchets/jvm, byte-equal to a release tag: scripts/ratchets-library),
+// compiled and run as this module -- `quality/runMain ratchets.quality.QualityReport ...` (scripts/quality-report, the
+// pre-push hook's `sbt` check): method complexity, duplication and length of the deployed modules' src/main, read as
+// source text, and the bytecode measures (coupling.sbt) over the build's export (`ratchetsExport`). No production class is
+// on its classpath. Its tables are quality/baselines/ (measure-rules.tsv, effect-rules.tsv, port-rules.tsv,
+// quality-data-tables.tsv). The library's own specs run on the library's CI, not here.
 lazy val quality = (project in file("quality"))
   .settings(
     name := "quality",
     publish / skip := true,
-    libraryDependencies ++= Seq(scalametaParsers, pmdScala, scalatestPlay % Test),
-    // the one exception table's reader, shared with the build (project/ExceptionTable.scala): quality.DataTables reads
-    // test/resources/quality-data-tables.tsv through it
-    // and "is this type data?" (project/TypeShapes.scala): quality.Safety reads it, as coupling's typed ids do
-    Compile / unmanagedSources ++= Seq("ExceptionTable.scala", "TypeShapes.scala").map(
-      (LocalRootProject / baseDirectory).value / "project" / _),
-    // testkit's point marker (tools.ThePoint): quality's specs mark their points too (quality reaches no other module)
-    Test / unmanagedSources += (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / "ThePoint.scala",
+    Compile / unmanagedSourceDirectories += (LocalRootProject / baseDirectory).value / "vendor" / "ratchets" / "jvm" / "src" / "main" / "scala",
+    // the framework profiles (measure-rules.tsv `profile` rows)
+    Compile / unmanagedResourceDirectories += (LocalRootProject / baseDirectory).value / "vendor" / "ratchets" / "jvm" / "src" / "main" / "resources",
+    libraryDependencies ++= Seq(
+      scalametaParsers, pmdScala,
+      // the list-append rule reads the compiled code typed by the compiler that built it (ratchets.quality.ListAppends)
+      "org.scala-lang" %% "scala3-tasty-inspector" % scalaVersion.value),
+    // the library's sources are compiled under the strictest consumer's flags (vendor/ratchets/jvm/build.sbt); the build's
+    // own -Wshadow:all and -Wunused:all are movies' code rules, not the library's
+    scalacOptions --= Seq("-Wshadow:all", "-Wunused:all"),
+    scalacOptions ++= Seq("-Wunused:explicits", "-Wunused:imports", "-Wunused:locals", "-Wunused:params", "-Wunused:patvars", "-Wunused:privates"),
+    // the measures run forked in the repository root (`--root .`), and hold the whole production class graph
+    Compile / run / fork := true,
+    Compile / run / baseDirectory := (ThisBuild / baseDirectory).value,
+    Compile / run / javaOptions ++= Seq("-Xmx6000M", "-Xss4M")
   )
-  .settings(unitReportSettings, testOrderSettings)
-  .settings(ForkedTests.settings(Test, heap = "512m"))
-  .settings(TreeGuard.settings(Test))
-  .settings(UnitClasspathGuard.settings)
   .settings(noApiDocs)
 
 lazy val root = (project in file("."))
@@ -875,7 +882,7 @@ ForkedTests.forkSlots
 // instead of stopping at the first failing module. `testUnit` is the full local alias; keeping the
 // aggregating aliases means new modules join the existing CI jobs rather than
 // spawning new ones.
-addCommandAlias("testUnit", "; all base/Test/test quality/Test/test http/Test/test common/Test/test identity/Test/test scrapers/Test/test testkit/Test/test repochecks/Test/test web/Test/test worker/Test/test ; e2eShared")
+addCommandAlias("testUnit", "; all base/Test/test http/Test/test common/Test/test identity/Test/test scrapers/Test/test testkit/Test/test repochecks/Test/test web/Test/test worker/Test/test ; e2eShared")
 // The e2e module MINUS the country-scoped specs. Those install a country's
 // TitleRuleSet into the process-global TitleNormalizer, so sharing a JVM with the
 // Polish whole-corpus specs (or with each other) silently normalises the wrong
@@ -891,10 +898,10 @@ addCommandAlias("itLive", "worker/IntegrationTest/test")
 // and the `e2e` module is itself FANNED OUT across four parallel shards (each
 // tagged heavy spec boots the full ~110s pipeline one or more times, so on one
 // runner the module was the long pole). See .github/workflows/ci.yml.
-addCommandAlias("testUnitNoE2e", "all base/Test/test quality/Test/test http/Test/test common/Test/test identity/Test/test scrapers/Test/test testkit/Test/test repochecks/Test/test web/Test/test worker/Test/test")
+addCommandAlias("testUnitNoE2e", "all base/Test/test http/Test/test common/Test/test identity/Test/test scrapers/Test/test testkit/Test/test repochecks/Test/test web/Test/test worker/Test/test")
 addCommandAlias("testUnitWorker", "worker/Test/test")
 addCommandAlias("testUnitWorkerAndWeb", "all worker/Test/test web/Test/test scrapers/Test/test repochecks/Test/test")
-addCommandAlias("testUnitRest", "all base/Test/test quality/Test/test http/Test/test common/Test/test identity/Test/test testkit/Test/test")
+addCommandAlias("testUnitRest", "all base/Test/test http/Test/test common/Test/test identity/Test/test testkit/Test/test")
 
 // e2e CI shards. The two heavy whole-corpus determinism specs (tagged
 // @CorpusReplay) run by name, one per runner; `e2eRest` runs EVERYTHING ELSE in

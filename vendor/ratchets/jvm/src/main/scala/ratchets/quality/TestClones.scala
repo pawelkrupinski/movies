@@ -104,7 +104,7 @@ object TestClones {
       try
         modules.iterator.asScala.toList.flatMap { module =>
           val name = module.getFileName.toString
-          Seq(module.resolve(TestTree)) ++ (if (rules.testKitModules.contains(name)) Seq(module.resolve(MainTree)) else Nil)
+          (TestTree +: rules.testTrees).map(module.resolve(_)) ++ (if (rules.testKitModules.contains(name)) Seq(module.resolve(MainTree)) else Nil)
         }
       finally modules.close()
     trees.filter(Files.isDirectory(_)).flatMap(scalaFiles).map(QualityReport.read(root, _)).sortBy(_.path)
@@ -115,4 +115,26 @@ object TestClones {
     try walk.iterator.asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(".scala")).toList
     finally walk.close()
   }
+
+  /** Each test method past `limit` lines, keyed `<path>:<Owner.method>` with its lines, from the parsed test sources
+    * (path, tree); the `test-method-lines` measure rule's rows are these. A source scalameta cannot read is skipped
+    * (the test clone measure reads every test source as text, and fails there on none it cannot).
+    */
+  def longMethods(
+      parsed: Seq[(String, Either[String, scala.meta.Tree])],
+      limit: Int,
+      rules: MeasureRules): Seq[(String, Int)] =
+    parsed.flatMap { (path, tree) =>
+      tree.toOption.toSeq.flatMap(t => QualityReport.keyed(path, MethodMeasures.methods(t, rules.knowledge.sql)))
+        .filter(_.method.lines > limit).map(m => m.key -> m.method.lines)
+    }
+
+  /** The rows of the test methods' lengths: the limit, then one `test-method-lines` row a method past it. */
+  def lengthRows(limit: Int, longMethods: Seq[(String, Int)]): Seq[String] =
+    s"limit\ttest-method-lines\t$limit" +: longMethods.map((key, lines) => s"test-method-lines\t$key\t$lines")
+
+  /** The long test methods, the longest first (the report's `## Long test methods`). */
+  def longMethodReport(limit: Int, longMethods: Seq[(String, Int)]): Seq[String] =
+    Seq("", "## Long test methods", "", s"${longMethods.size} test methods past $limit lines.", "") ++
+      longMethods.sortBy((key, lines) => (-lines, key)).take(ReportedFiles).map((key, lines) => s"- `$key` $lines lines")
 }

@@ -27,11 +27,10 @@ object ImageInputs {
    * starts building the image leaves this list.
    */
   val buildOnly: Seq[String] = Seq(
-    "AnalysisUnits.scala", "ClassCycles.scala", "ClassReferences.scala", "Coupling.scala", "CouplingAnalysis.scala",
-    "CouplingSimulation.scala", "DeadCode.scala", "ExemptionSlack.scala", "ForkedTests.scala",
-    "HeadlessSafeInteractionMode.scala", "ImageInputs.scala", "MixedEffects.scala", "ReaderNames.scala", "SameFileEdges.scala", "StaleTastyRetry.scala",
+    "AnalysisUnits.scala", "ClassReferences.scala", "Coupling.scala", "DeadCode.scala", "ForkedTests.scala",
+    "HeadlessSafeInteractionMode.scala", "ImageInputs.scala", "ReaderNames.scala", "SameFileEdges.scala", "StaleTastyRetry.scala",
     "TestImpact.scala", "TouchedSpecs.scala", "UnitClasspathGuard.scala", "UsedNamesAccess.scala", "Warmup.scala",
-    "WriteFailureTripwire.scala",
+    "WriteFailureTripwire.scala", "ratchets.sbt",
   ).map("project/" + _)
 
   val stageDefinitions = taskKey[Seq[String]](

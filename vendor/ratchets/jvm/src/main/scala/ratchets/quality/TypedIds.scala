@@ -13,7 +13,7 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   * swappable. Read from a source's scalameta tree, per source:
   *
   *   - an ID NAME ends in `Id` or `Ids` after a lower-case letter or digit (`walletId`, `txIds`; `id`, `uuid` and
-  *     `valid` do not);
+  *     `valid` do not), or is one of the measure rules' `id-name` rows (exact names, a slug that names an entity);
   *   - a PARAMETER is any typed one -- a def's or an abstract def's, a class constructor's, a lambda's -- except an
   *     `override` def's, whose signature is its supertype's, counted there;
   *   - a FIELD is a typed `val` or `var` (abstract or not), except an `override` one.
@@ -124,7 +124,7 @@ object TypedIds {
   def of(path: String, tree: Tree, rules: MeasureRules): Seq[Safety.Finding] = {
     val serialisedClasses = serialised(tree)
     def found(name: String, tpe: Type, at: Tree): Seq[Safety.Finding] =
-      if (isIdName(name) && !rules.notEntityIds(name) && isBare(tpe))
+      if ((isIdName(name) || rules.idNames(name)) && !rules.notEntityIds(name) && isBare(tpe))
         Seq(Safety.Finding(at.pos.startLine + 1, s"$name: ${tpe.syntax}"))
       else Nil
     def names(pats: Seq[Pat]): Seq[String] = pats.collect { case v: Pat.Var => v.name.value }

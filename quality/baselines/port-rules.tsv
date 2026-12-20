@@ -1,0 +1,5 @@
+#
+# The ports (the owner, 2026-12-14: "add a rule that would do the HttpFetch refactoring generically in the future"). HttpFetch:
+# its GET-only variant, its decorators' base, the transports performing its IO (RealHttpFetch over HttpTransport's JDK clients,
+# ZyteFetch over the Zyte API) and its scripted pure fakes (FakeHttpFetch while it still mixes its fixture tree in).
+port	HttpFetch GetOnlyHttpFetch	ForwardingHttpFetch	RealHttpFetch HttpTransport ZyteFetch	ConstantHttpFetch ScriptedByUrlHttpFetch ScriptedWireHttpFetch AnyMethodByUrlHttpFetch FailingHttpFetch QueuedAnswersHttpFetch UrlFragmentHttpFetch RendezvousHttpFetch FakeHttpFetch ScriptedByMethodHttpFetch HeaderRecordingFetch OverlapProbeFetch BytesByUrlHttpFetch RequestLoggingHttpFetch FixedReplyHttpFetch RoutingHttpFetch StoredOnlyFetch RecordingZyteApi HeadersByUrlHttpFetch PostedWithHeadersHttpFetch RecordedAnswersHttpFetch RecordedResponses Replaying	HttpClient.newBuilder HttpClient.newHttpClient	every external call goes through one chain: retry, pacing, caching, journals, telemetry and fixture replay are decorators on ForwardingHttpFetch

@@ -180,15 +180,6 @@ adapter	py	infra/bin/backtest_local_sync.py	process files
 # the registry pruner ships to its host as ONE store file (writePython3Bin), so its two leaves, the registry's HTTP API and the
 # storage's tag links, and the run's one clock read live in it
 adapter	py	infra/nix/files/registry-prune.py	network files clock
-# the identity projection's and the lookup fill's trigger: it schedules runs on an executor by the clock (when a run is due is
-# EventBursts' pure arithmetic, outside it)
-adapter	scala	identity/src/main/scala/services/identity/vocabulary/EventTrigger.scala	clock process
-# the JDK's reading of an IP literal for RedirectGuard (loopback / wildcard / link-local / private): a leaf over InetAddress that
-# decides nothing the JDK does not; whether a redirect to such an address is refused is RedirectGuard's, outside it
-adapter	scala	http/src/main/scala/tools/LiteralAddress.scala	network
-# the Mongo leaves: each reads or writes Mongo through the driver and turns its answers (error codes, failed pages, absent
-# collections) into the outcome its callers dispatch on; what it DECIDES from what it read is outside it
-# (IndexSettlement, TtlIndexDecision) and its callers' (the paging's `onBatch`)
 # the mobile apps' platform seams (mobile_facts.py, 2026-12-16): the leaves that read and write a disk cache, the
 # preferences store or the cookie store for everyone else -- what to cache, keep or send is decided outside them
 adapter	kotlin	android/app/src/main/java/pl/kinowo/data/JsonListCache.kt	files
@@ -209,28 +200,6 @@ adapter	swift	ios/Kinowo/Auth/URLSessionAuthTransport.swift	network storage
 # of the process's environment and main bundle, each built once by the composition root (KinowoApp) and passed down as a value
 adapter	swift	ios/Kinowo/Models/SystemClock.swift	clock
 adapter	swift	ios/Kinowo/Models/LaunchEnvironment.swift	env
-adapter	scala	common/src/main/scala/tools/MongoIndex.scala	storage
-adapter	scala	common/src/main/scala/tools/MongoTtlIndex.scala	storage
-adapter	scala	common/src/main/scala/tools/KeysetScan.scala	process
-adapter	scala	common/src/main/scala/services/movies/MoviesKeysetPages.scala	storage
-adapter	scala	common/src/main/scala/services/movies/MongoMovieReads.scala	storage
-# the resident cache's writes: the repository call, then the cache put back or the film announced, as CacheWrites decided
-adapter	scala	worker/src/main/scala/services/movies/ResidentWrites.scala	storage
-# the identity model's TMDB and IMDb questions answered from the store's documents: the port's implementation over TmdbStore
-adapter	scala	worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala	storage
-# the share-card directory: the leaf that reads, lists, stamps, locks, renames and deletes a country's card, base and poster files
-# (its ask check is ShareCardStore.refusal, its version the stamp it writes); what a render or a prune DECIDES is outside it
-adapter	scala	worker/src/main/scala/services/sharecards/ShareCardStore.scala	files
-# the Telegram page: the leaf that sends one message over the Bot API and answers its own call's result (counts it, logs it);
-# whether an alert is due, and its text, are decided outside it
-adapter	scala	worker/src/main/scala/services/alerts/TelegramNotifier.scala	network
-# the heap dump: the leaf that writes an HPROF file through the JVM's diagnostic bean and answers its own call's result (logs it,
-# Some(path) or None); when a dump is wanted is the watchdog's and the endpoint's, outside it
-adapter	scala	worker/src/main/scala/tools/HeapDumper.scala	files process
-# the temp directories: the leaf that creates, remembers and deletes the JVM's temp directories and files, its whole tree walk
-# (permissions granted back, a link never followed, a file that will not go left quietly) the filesystem's own answers; who
-# needs a directory and when it goes are its callers', outside it
-adapter	scala	common/src/main/scala/tools/TempDirectories.scala	files
 #
 # Distance D: where abstractions exist (the owner, 2026-11-26): the Python library packages and the TypeScript
 # dashboard. Plain browser JS (web/src/main/assets/js) has none, so D measures nothing there: cycles and layers hold it.
@@ -323,8 +292,3 @@ adapter	py	scripts/ci/ci_machine.py	process env clock files network
 adapter	py	scripts/ci/spec_reads_isolation.py	files process
 adapter	py	scripts/ci/checkout_commit.py	process env files
 adapter	py	scripts/ci/runner_scheduling/machine.py	process clock files network
-#
-# The ports (the owner, 2026-12-14: "add a rule that would do the HttpFetch refactoring generically in the future"). HttpFetch:
-# its GET-only variant, its decorators' base, the transports performing its IO (RealHttpFetch over HttpTransport's JDK clients,
-# ZyteFetch over the Zyte API) and its scripted pure fakes (FakeHttpFetch while it still mixes its fixture tree in).
-port	HttpFetch GetOnlyHttpFetch	ForwardingHttpFetch	RealHttpFetch HttpTransport ZyteFetch	ConstantHttpFetch ScriptedByUrlHttpFetch ScriptedWireHttpFetch AnyMethodByUrlHttpFetch FailingHttpFetch QueuedAnswersHttpFetch UrlFragmentHttpFetch RendezvousHttpFetch FakeHttpFetch ScriptedByMethodHttpFetch HeaderRecordingFetch OverlapProbeFetch BytesByUrlHttpFetch RequestLoggingHttpFetch FixedReplyHttpFetch RoutingHttpFetch StoredOnlyFetch RecordingZyteApi HeadersByUrlHttpFetch PostedWithHeadersHttpFetch RecordedAnswersHttpFetch RecordedResponses Replaying	HttpClient.newBuilder HttpClient.newHttpClient	every external call goes through one chain: retry, pacing, caching, journals, telemetry and fixture replay are decorators on ForwardingHttpFetch

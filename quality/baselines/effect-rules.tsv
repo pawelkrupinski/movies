@@ -1,0 +1,50 @@
+# THE EFFECT RULES (the shared ratchets library's `mixed`, `clock-reads`, `repeat-reads`, `effect` and `construction-io` measures read this;
+# before 2026-12-20 the `adapter scala` rows of test/resources/design-rules.tsv and project/MixedEffects.scala's constants): which sources are
+# ADAPTERS (leaves: their calls are no effect site, what they DECIDE from what they read is outside them) and which are COMPOSITION ROOTS.
+#
+#   adapter<TAB><glob over a source's path from the repository root><TAB><why>      (a leaf; reviewed, 20+ characters)
+#   root<TAB><glob><TAB><why>                                                       (a composition root: wires, decides nothing)
+#   adapter-by-shape<TAB>port-with-io<TAB><why>                                     (any top-level type implementing a production port and doing IO itself)
+#   task-armer<TAB><owner#method><TAB><why>                                         (a method keeping a function value to run later: its lambda is a task)
+#   limit<TAB>mixed-cyclomatic<TAB><n><TAB>scala ...                                (a method holding an effect site and reaching this complexity is mixed)
+#
+# The clients layer (test/resources/coupling-layers.tsv: `clients`) is the IO leaves of the external services.
+adapter	*/src/main/scala/clients/**	the clients layer: each client is the leaf over one external service's HTTP or driver calls
+# the identity projection's and the lookup fill's trigger: it schedules runs on an executor by the clock (when a run is due is EventBursts' pure arithmetic, outside it)
+adapter	identity/src/main/scala/services/identity/vocabulary/EventTrigger.scala	the trigger schedules runs on an executor by the clock; when a run is due is EventBursts' pure arithmetic, outside it
+# the JDK's reading of an IP literal for RedirectGuard (loopback / wildcard / link-local / private): a leaf over InetAddress that decides nothing the JDK does not
+adapter	http/src/main/scala/tools/LiteralAddress.scala	the leaf over InetAddress for RedirectGuard; whether a redirect to such an address is refused is RedirectGuard's, outside it
+# the Mongo leaves: each reads or writes Mongo through the driver and turns its answers (error codes, failed pages, absent collections) into the outcome its callers dispatch on
+adapter	common/src/main/scala/tools/MongoIndex.scala	a Mongo leaf: reads or writes through the driver and turns its answers into the outcome its callers dispatch on; IndexSettlement decides outside it
+adapter	common/src/main/scala/tools/MongoTtlIndex.scala	a Mongo leaf: reads or writes through the driver and turns its answers into the outcome its callers dispatch on; TtlIndexDecision decides outside it
+adapter	common/src/main/scala/tools/KeysetScan.scala	a leaf over the driver's paging: what each batch decides is its callers' `onBatch`, outside it
+adapter	common/src/main/scala/services/movies/MoviesKeysetPages.scala	a Mongo leaf: reads one keyset page through the driver; what the pages decide is outside it
+adapter	common/src/main/scala/services/movies/MongoMovieReads.scala	a Mongo leaf: the movie reads through the driver and the outcome its callers dispatch on; what they decide is outside it
+# the resident cache's writes: the repository call, then the cache put back or the film announced, as CacheWrites decided
+adapter	worker/src/main/scala/services/movies/ResidentWrites.scala	the resident cache's writes: the repository call, then the cache put back or the film announced, as CacheWrites decided
+# the identity model's TMDB and IMDb questions answered from the store's documents: the port's implementation over TmdbStore
+adapter	worker/src/main/scala/services/lookupfill/StoredTmdbLookups.scala	the identity model's TMDB and IMDb questions answered from the store's documents: the port's implementation over TmdbStore
+# the share-card directory: the leaf that reads, lists, stamps, locks, renames and deletes a country's card, base and poster files
+adapter	worker/src/main/scala/services/sharecards/ShareCardStore.scala	the share-card directory leaf: reads, lists, stamps, locks, renames and deletes files; what a render or a prune decides is outside it
+# the Telegram page: the leaf that sends one message over the Bot API and answers its own call's result (counts it, logs it)
+adapter	worker/src/main/scala/services/alerts/TelegramNotifier.scala	the Telegram page leaf: sends one message over the Bot API and answers its own result; whether an alert is due is outside it
+# the heap dump: the leaf that writes an HPROF file through the JVM's diagnostic bean and answers its own call's result
+adapter	worker/src/main/scala/tools/HeapDumper.scala	the heap dump leaf: writes an HPROF file through the diagnostic bean; when a dump is wanted is the watchdog's, outside it
+# the temp directories: the leaf that creates, remembers and deletes the JVM's temp directories and files
+adapter	common/src/main/scala/tools/TempDirectories.scala	the temp directories leaf: creates, remembers and deletes the JVM's temp files; who needs one and when it goes are its callers'
+#
+root	*/src/main/scala/modules/**	the composition roots (the `modules` packages): everything is wired here, nothing decides
+root	*/src/main/scala/modules/AppLoader.scala	the web tier's composition root: AppLoader wires the application
+root	**/AppLoader.scala	a composition root named AppLoader: it wires, it decides nothing
+adapter-by-shape	port-with-io	a type implementing a production port (an abstract type declaring an operation beyond start/stop/close) and doing IO itself is that port's adapter, wherever its source is
+task-armer	tools.PeriodicLoop$#repeating	keeps the function value it is handed to run later on a thread of its own (the scheduler it arms)
+task-armer	tools.PeriodicLoop$#rereading	keeps the function value it is handed to run later on a thread of its own (the scheduler it arms)
+task-armer	services.movies.MovieChangeFeed#watchChanges	calls its callbacks once per change on the change stream's thread
+task-armer	services.movies.MovieChangeFeed#watchChangesFenced	calls its callbacks once per change on the change stream's thread
+task-armer	services.movies.MovieChangeFeed#watchChangesWithVenues	calls its callbacks once per change on the change stream's thread
+task-armer	services.movies.MovieChangeFeed#watchChangesFencedWithVenues	calls its callbacks once per change on the change stream's thread
+task-armer	services.movies.MovieChangeFeed#attachChangesWithVenues	calls its callbacks once per change on the change stream's thread
+task-armer	services.movies.MovieChangeStream#watch	calls its callbacks once per change on the change stream's thread
+task-armer	services.movies.MovieChangeStream#watchFenced	calls its callbacks once per change on the change stream's thread
+task-armer	services.movies.MovieChangeStream#attachFenced	calls its callbacks once per change on the change stream's thread
+limit	mixed-cyclomatic	3

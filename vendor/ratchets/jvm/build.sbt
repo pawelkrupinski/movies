@@ -3,7 +3,7 @@
 // below are the ones the measures were written against, not a pin a consumer must match.
 name := "ratchets-jvm"
 organization := "io.github.pawelkrupinski"
-version := "0.6.1"
+version := "0.7.1"
 scalaVersion := "3.10.1"
 
 val scalametaVersion = "4.17.4"
