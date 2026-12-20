@@ -545,7 +545,8 @@ lazy val repochecks = (project in file("repochecks"))
   .settings(
     name := "repochecks",
     publish / skip := true,
-    libraryDependencies ++= Seq(scalatestPlay % Test),
+    // scalameta: BuildListIdiomsSpec parses the build's own project/ sources, which no library measure reads
+    libraryDependencies ++= Seq(scalatestPlay % Test, scalametaParsers % Test),
     inConfig(Fixtures)(Defaults.configSettings),
     Fixtures / scalaSource := baseDirectory.value / "src" / "fixtures" / "scala",
     Test / unmanagedClasspath ++= (Fixtures / exportedProducts).value,

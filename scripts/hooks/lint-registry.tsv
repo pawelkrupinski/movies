@@ -376,6 +376,7 @@ worker:tools.RoundKeyBudgetCoverageSpec	identity/src/main/scala/services/identit
 worker:services.lookupfill.VenueDetailsSpec	test/resources/fixtures/flicks/www.flicks.us/movie/a-night-at-the-opera.html
 worker:services.identity.adapters.IdentityAgreementMetricsSpec	*/src/main/scala/* worker/src/test/resources/logback-test.xml
 repochecks:deploy.HashFilesInputsSpec	.github/workflows/* ios/Package.swift
+repochecks:build.BuildListIdiomsSpec	project/*.scala	the list rule over the build's own project/ sources, which no library measure reads
 worker:services.enrichment.WireBatchOneSpec	test/resources/fixtures/omdb/* test/resources/fixtures/cinemeta/* test/resources/fixtures/rottentomatoes/* worker/src/test/resources/fixtures/facebook-graph/*
 worker:services.enrichment.WireBatchTwoSpec	test/resources/fixtures/imdb/* test/resources/fixtures/filmweb/* test/resources/fixtures/wikidata/*
 worker:services.lookupfill.WireBatchThreeSpec	test/resources/fixtures/tmdb/movie-627671-de.json worker/src/main/resources/closure-notices.json worker/src/main/resources/venue-websites.json

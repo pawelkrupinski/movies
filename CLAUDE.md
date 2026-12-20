@@ -351,9 +351,11 @@ page, the kits, `project/`). An empty List is `Nil` (typed where inference needs
 order matters -- never `acc :+ x`, `acc :+= x` or `acc ++ List(x)`; a sequence that must grow at its end is a `Vector`,
 `ListBuffer` or builder. Good: `rows.foldLeft[List[Row]](Nil)((acc, r) => r :: acc).reverse`. Bad: `rows.foldLeft(List.empty[Row])(_ :+ _)`.
 Counted per source by the pre-push `sbt` quality step (`ratchets.quality.ListEmpties` and `ListAppends`, scalameta) into `test/resources/scala-safety-baseline.tsv`,
-`list-empty` and `list-append`, limit 0 and no row: no trailer and no exception row admits one. The append measure has no
-types: it counts a left side whose text proves it a List (a literal, `Nil`, `.toList`, a cons, a name the source declares a
-List, a fold seeded with one); a List known only by inference is not seen (the 2026-12-13 sweep read the bytecode for those).
+`list-empty` and `list-append`, limit 0 and no row: no trailer and no exception row admits one. The append measure reads
+each source tree's compiled TASTy, typed (`coupling.sbt`'s `qualityTastyInputs` lists every tree, `ListAppendInputsSpec`
+holds it so). The build's own `project/` sources -- Scala 2.12 under sbt 1, no TASTy, outside the library's `src/` walk -- are
+held by `repochecks`' `BuildListIdiomsSpec` from their text: it counts a left side whose text proves it a List (a literal,
+`Nil`, `.toList`, a cons, a name the source declares a List, a fold seeded with one).
 Vector, Seq and Array appends are fine.
 
 **Typed ids, not strings** (the owner, 2026-12-09: "add ratchets and start fixing the code"; "keep going until all is fixed or
