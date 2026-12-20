@@ -76,9 +76,11 @@ class Checkout:
     top: str
 
     def command(self, argv: Sequence[str], log: Optional[str] = None, input: Optional[bytes] = None,
-                env: Optional[Mapping[str, str]] = None) -> Command:
-        """`argv` run in the checkout's top: its output into `log`, `input` on its stdin, `env` its environment."""
-        return Command(list(argv), self.env if env is None else env, log=log, input=input, cwd=self.top)
+                env: Optional[Mapping[str, str]] = None, loud: bool = False) -> Command:
+        """`argv` run in the checkout's top: its output into `log`, `input` on its stdin, `env` its environment, its
+        stderr this process's as it comes with `loud` (captured otherwise)."""
+        return Command(list(argv), self.env if env is None else env, log=log, input=input, cwd=self.top,
+                       stderr_through=loud)
 
     def answers(self, argv: Sequence[str]) -> bool:
         """Whether a toolchain's version probe answers (its output dropped)."""
@@ -189,9 +191,9 @@ def linux_build(checkout: Checkout) -> bool:
         return True
     log(f"swift build --build-tests on Linux ({SWIFT_IMAGE}, as ios.yml)")
     listed = checkout.runner.capture(checkout.command(
-        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "ios"]))
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "ios"], loud=True))
     tar = checkout.runner.capture(checkout.command(["tar", "--no-xattrs", "--null", "-T", "-", "-cf", "-"],
-                                                   input=listed.stdout_bytes, env={**checkout.env, "COPYFILE_DISABLE": "1"}))
+                                                   input=listed.stdout_bytes, env={**checkout.env, "COPYFILE_DISABLE": "1"}, loud=True))
     if listed.code != 0 or tar.code != 0:
         return False
     return built(checkout, "linux", "the package compiles on Linux", "error:", [

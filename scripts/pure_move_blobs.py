@@ -45,4 +45,3 @@ class CatFileBlobs:
         body = proc.stdout.read(int(header[2]))
         proc.stdout.read(1)
         return body
-

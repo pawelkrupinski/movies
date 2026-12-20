@@ -304,7 +304,7 @@ def main() -> None:
     args = parser.parse_args()
     env = machine.environment()  # the composition root: the one environment and runner every method is handed
     simulators = Simulators(SubprocessRunner(), Files.here(), Settings.read(env, machine.home(), HERE), env,
-                            lambda argv: machine.spawn(argv))
+                            lambda argv: machine.spawn(argv, stdin=None))
     if args.command == "run":
         rest = args.rest[1:] if args.rest[:1] == ["--"] else args.rest
         if not rest:

@@ -95,6 +95,12 @@ class IosCompileCheckTest(cli_harness.ToolCase):
         self.assertIn("ios/Package.swift", names)
         self.assertEqual([], [n for n in names if not n.startswith("ios/") or n.startswith("ios/.build/")])
 
+    def test_a_source_archive_that_cannot_be_made_says_why_on_stderr_and_fails(self) -> None:
+        self.fakes.script("tar", 'echo "tar: cannot stat ios/Gone.swift" >&2\nexit 2\n', shell="/usr/bin/env bash")
+        done = self.compile("--linux-only")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("tar: cannot stat ios/Gone.swift", done.stderr)
+
     def test_a_failing_linux_build_shows_its_errors_and_keeps_its_log(self) -> None:
         done = self.compile(STUB_FAIL="docker")
         self.assertEqual(1, done.code, done.output)

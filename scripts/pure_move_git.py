@@ -23,7 +23,7 @@ def git(*args: str, ok: Tuple[int, ...] = (0,)) -> str:
 
 
 class Blobs:
-    """`rev:path` contents from a BlobSource (git_blobs.py), each read once."""
+    """`rev:path` contents from a BlobSource (pure_move_blobs.py), each read once."""
 
     def __init__(self, source: pure_move_blobs.BlobSource) -> None:
         self.source = source
