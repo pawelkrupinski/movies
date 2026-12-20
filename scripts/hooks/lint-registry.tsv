@@ -221,7 +221,7 @@ worker:tools.InMemoryStoresRoundTripSpec	*/src/*/*
 worker:tools.IntegrationDatabaseIsolationSpec	web/src/it/* worker/src/it/*
 worker:tools.ListingCompletenessSpec	scrapers/src/main/scala/services/cinemas/*
 worker:tools.LiveSitesTaggedSpec	web/src/it/* worker/src/it/*
-worker:tools.LoadIndependentTestsSpec	*/src/test/*.scala */src/fixtures/*.scala */src/it/*.scala web/src/page/*.scala testkit/src/*.scala itkit/src/*.scala quality/src/*.scala *-test.sh *_test.py
+worker:tools.LoadIndependentTestsSpec	*/src/test/*.scala */src/fixtures/*.scala */src/it/*.scala web/src/page/*.scala testkit/src/*.scala itkit/src/*.scala *-test.sh *_test.py
 worker:tools.MetricRegistrationsUniqueSpec	*/src/main/*
 worker:tools.ModelReadOnlySpec	*/src/main/* */src/test/* http/src/fixtures/* web/src/it/* web/src/page/* worker/src/fixtures/* worker/src/it/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each source alone: a whole-corpus listing read
 worker:tools.NoCheckedTupleReadSpec	*/src/main/*

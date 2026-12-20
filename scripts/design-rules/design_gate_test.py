@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# script-test-reads: scripts/ci/* scripts/design-rules/* scripts/lib/* scripts/ratchets_lib/* vendor/ratchets/python/* ratchets.tsv test/resources/design-rules.tsv quality/src/main/scala/quality/* project/Coupling.scala scripts/py-quality/* scripts/js-quality/*
+# script-test-reads: scripts/ci/* scripts/design-rules/* scripts/lib/* scripts/ratchets_lib/* vendor/ratchets/python/* ratchets.tsv test/resources/design-rules.tsv vendor/ratchets/jvm/src/main/scala/ratchets/* scripts/py-quality/* scripts/js-quality/*
 """WHAT THE SHARED LIBRARY'S DESIGN GATE CANNOT KNOW ABOUT MOVIES (design_check.py is the library's, vendor/ratchets; the rules, the
 extractors and the engine have their tests there): that the registry's rows (ratchets.tsv) name the same production Swift and Kotlin
 as the mobile quality ratchet, and that every language's constants agree with the one rules table (test/resources/design-rules.tsv)."""
