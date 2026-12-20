@@ -274,7 +274,7 @@ class RunTest(PushCase):
 PYQUALITY_STUBS = {
     # the report's own tools dir holds the pinned pyright (installed), its --check says the quality ratchet's line
     "scripts/py-quality-report": '#!/bin/sh\ncase "$1" in\n  --tools-dir) echo "$(dirname "$0")/pyquality-tools" ;;\n'
-                                 '  *) echo "PYRIGHT-OR-RATCHET said ${STUB_PYRIGHT_SAYS:-ok}" >&2; exit "${STUB_PYRIGHT_EXIT:-0}" ;;\nesac\n',
+                                 '  *) echo "PYRIGHT-OR-RATCHET said ${STUB_PYRIGHT_SAYS:-ok} (asked: $*)" >&2; exit "${STUB_PYRIGHT_EXIT:-0}" ;;\nesac\n',
     "scripts/pyquality-tools/node_modules/pyright/index.js": "// pinned pyright, installed\n",
     "scripts/design-rules/naming_lint.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n",
     "scripts/design-rules/family_exceptions.py": "#!/usr/bin/env python3\nimport sys\nsys.exit(0)\n",
@@ -303,6 +303,16 @@ class PyqualityTest(PushCase):
         self.assertIn("pyright-failed", done.stderr)
         self.assertIn("distance scripts/ci 0.46 -> 0.47", done.stderr)
         self.assertIn("pyquality FAILED", done.stderr)
+
+    def test_a_push_changing_the_shared_library_type_checks_every_file_not_only_the_changed_ones(self):
+        """2026-12-20: the trailers move changed a type every tool passes the library; the push held only its own files to strict
+        pyright (--paths), so 15 errors in files it never touched reached main unseen."""
+        library = self.change("the library", {**PYQUALITY_STUBS, "vendor/ratchets/python/ratchets/x.py": "X = 1\n", "pyrightconfig.json": "{}"})
+        wide = self.run_pyquality("--range", f"{self.base}..{library}", STUB_PYRIGHT_EXIT="1")
+        tool = self.change("a Python tool", {**PYQUALITY_STUBS, "scripts/a_tool.py": "X = 1\n", "pyrightconfig.json": "{}"})
+        narrow = self.run_pyquality("--range", f"{library}..{tool}", STUB_PYRIGHT_EXIT="1")
+        self.assertNotIn("--paths", wide.stderr, wide.output)
+        self.assertIn("--paths", narrow.stderr, narrow.output)
 
     def test_a_design_rise_alone_fails_the_check(self):
         done = self.run_pyquality("--range", self.range_of(), STUB_DESIGN_EXIT="1", STUB_DESIGN_SAYS="a design row rose")

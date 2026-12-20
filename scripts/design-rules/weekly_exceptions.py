@@ -41,6 +41,7 @@ import row_moves  # noqa: E402
 import fix_replay_exemptions  # noqa: E402  (its weekly command line)
 import tool_git  # noqa: E402
 import trailers  # noqa: E402
+from ratchets.tool_git import GitRepo  # noqa: E402  (the library's: the trailers readings take it, the seams' own GitRepo is another type)
 
 SCRIPTS = table_cli.SCRIPTS  # table_cli is imported for the path it sets up; this is the name that keeps the import read
 ROWS_SHOWN = 8  # a commit freezing a whole measure adds hundreds: the first ones, then a count
@@ -80,7 +81,7 @@ def keyed_additions(before: str, after: str, now: str) -> List[str]:
             for line in added_lines(before, after) if tuple(line.split("\t")[:2]) in keys and line not in moved]
 
 
-def table_rows(sha: str, table: exemptions.Table, rev: str, repo: tool_git.GitRepo, touched: Set[str]) -> List[str]:
+def table_rows(sha: str, table: exemptions.Table, rev: str, repo: GitRepo, touched: Set[str]) -> List[str]:
     """The rows commit `sha` adds to `table` (all of them, in the commit creating it), as the report's lines."""
     if table.path not in touched:
         return []
@@ -112,7 +113,7 @@ def marked(row: str, now: str) -> str:
     return row + ("" if tuple(row.split("\t")[:2]) in keys else STRUCK)
 
 
-def watched_rows(sha: str, trailer: str, rev: str, repo: tool_git.GitRepo, touched: Set[str]) -> List[str]:
+def watched_rows(sha: str, trailer: str, rev: str, repo: GitRepo, touched: Set[str]) -> List[str]:
     out: List[str] = []
     for path in (p for p in exception_tables.WATCHED.get(trailer, ()) if p in touched):
         before, after, now = trailers.text_at(f"{sha}^", path, repo), trailers.text_at(sha, path, repo), trailers.text_at(rev, path, repo)
@@ -129,7 +130,7 @@ REASON_SHOWN = 300
 TRAILER_LINE = re.compile(r"^[A-Za-z][A-Za-z-]*: ")
 
 
-def adapter_rows(sha: str, rev: str, repo: tool_git.GitRepo, touched: Set[str]) -> List[str]:
+def adapter_rows(sha: str, rev: str, repo: GitRepo, touched: Set[str]) -> List[str]:
     """The `adapter` rows commit `sha` adds to the design rules: an adapter is a module allowed to touch the world directly,
     so each new one is listed whatever trailer the commit carries (the owner, 2026-12-03), to be struck."""
     if ADAPTER_RULES not in touched:
@@ -139,7 +140,7 @@ def adapter_rows(sha: str, rev: str, repo: tool_git.GitRepo, touched: Set[str]) 
     return [f"{os.path.basename(ADAPTER_RULES)}: {marked(row, now)}" for row in added if row.startswith("adapter\t")]
 
 
-def reason_of(sha: str, repo: tool_git.GitRepo) -> str:
+def reason_of(sha: str, repo: GitRepo) -> str:
     """The first paragraph of the commit's message body (its subject and trailers aside), on one line."""
     blocks = repo.message(sha).strip().split("\n\n")[1:]
     if blocks and all(TRAILER_LINE.match(line) for line in blocks[-1].splitlines()):
@@ -148,7 +149,7 @@ def reason_of(sha: str, repo: tool_git.GitRepo) -> str:
     return body if len(body) <= REASON_SHOWN else body[:REASON_SHOWN - 1] + "…"
 
 
-def admitting(sha: str, trailer_names: Sequence[str], repo: tool_git.GitRepo) -> List[str]:
+def admitting(sha: str, trailer_names: Sequence[str], repo: GitRepo) -> List[str]:
     """`<Trailer>: <value>` for each of the commit's final-block trailers named."""
     return [f"{name}: {'; '.join(v.strip() for v in repo.trailer_values(sha, name) if v.strip())}"
             for name in trailer_names if " ".join(repo.trailer_values(sha, name)).strip()]
@@ -160,14 +161,14 @@ def trailer_names(escapes: List[str], by_table: Dict[str, List[str]]) -> List[st
 
 
 def listed_rows(sha: str, rev: str, by_table: Dict[str, List[str]], escapes: List[str], adapters: List[str],
-                repo: tool_git.GitRepo, touched: Set[str]) -> List[str]:
+                repo: GitRepo, touched: Set[str]) -> List[str]:
     """Every row a commit is listed for: each table's, the escape trailers' watched baselines', then its adapter rows (once)."""
     rows = [row for t in exception_tables.TABLES for row in by_table[t.path]]
     rows += [row for name in escapes for row in watched_rows(sha, name, rev, repo, touched)]
     return rows + [row for row in adapters if row not in rows]
 
 
-def listed(sha: str, day: str, touched: Set[str], rev: str, repo: tool_git.GitRepo) -> "Listed | None":
+def listed(sha: str, day: str, touched: Set[str], rev: str, repo: GitRepo) -> "Listed | None":
     """`sha` as a Listed when it adds a row to an exception table or carries an escape trailer, else None."""
     by_table = {t.path: table_rows(sha, t, rev, repo, touched) for t in exception_tables.TABLES}
     escapes = [name for name in exception_tables.ESCAPE_TRAILERS if trailers.carries(sha, name, repo)]
@@ -232,7 +233,7 @@ def commits_since(git: tool_git.Git, since: str, rev: str) -> List[Tuple[str, st
     return out
 
 
-def standing_listing(rev: str, repo: tool_git.GitRepo) -> str:
+def standing_listing(rev: str, repo: GitRepo) -> str:
     """THE MONTHLY LISTING (the owner, 2026-12-03): every row standing in the tables that keep an exception on purpose
     (`Table.standing`: the mixed rows kept as thin dispatch), each with its date and reason, so he can strike one."""
     lines = [f"# Standing kept exceptions (on {rev})", ""]
@@ -272,7 +273,7 @@ def family_lines(baseline: str, top: int = FAMILY_TOP) -> List[str]:
             for score, key in scored[:top]]
 
 
-def family_listing(rev: str, repo: tool_git.GitRepo) -> str:
+def family_listing(rev: str, repo: GitRepo) -> str:
     """THE FAMILY WORK LIST (CLAUDE.md, "A family of implementations is reviewed as one"; the owner, 2026-12-14): the frozen
     families past the score limit worst first, read from the baseline at `rev` (no sbt run), for a review lane per top family."""
     listed = family_lines(trailers.text_at(rev, FAMILY_BASELINE, repo))
@@ -284,7 +285,7 @@ def family_listing(rev: str, repo: tool_git.GitRepo) -> str:
 SPLIT_PREFIX = "split of"
 
 
-def reviewable_trailers(sha: str, repo: tool_git.GitRepo) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
+def reviewable_trailers(sha: str, repo: GitRepo) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
     """(the escape trailers a reviewer reads, the skipped ones) of `sha`, each `{trailer, reason}` / `{class, detail}`: a
     `Coupling: split of ...` value is the split rule's own proof, so it is skipped (pure but for the commit's message)."""
     escapes: List[Dict[str, str]] = []
@@ -298,7 +299,7 @@ def reviewable_trailers(sha: str, repo: tool_git.GitRepo) -> Tuple[List[Dict[str
     return escapes, skipped
 
 
-def moved_changes(sha: str, touched: Set[str], repo: tool_git.GitRepo) -> List[Dict[str, str]]:
+def moved_changes(sha: str, touched: Set[str], repo: GitRepo) -> List[Dict[str, str]]:
     """The renames and falls of `sha` in every table and watched baseline it touched: rows no escape lists."""
     paths = [t.path for t in exception_tables.TABLES] + [p for ps in exception_tables.WATCHED.values() for p in ps]
     out: List[Dict[str, str]] = []
@@ -308,7 +309,7 @@ def moved_changes(sha: str, touched: Set[str], repo: tool_git.GitRepo) -> List[D
     return out
 
 
-def escape_record(sha: str, day: str, touched: Set[str], rev: str, repo: tool_git.GitRepo) -> Dict[str, Any]:
+def escape_record(sha: str, day: str, touched: Set[str], rev: str, repo: GitRepo) -> Dict[str, Any]:
     """`sha`'s escapes as the exception review reads them (`--commit SHA --json`): its trailers with reasons and the rows it
     added or raised in every registered table and baseline, with what is skipped and why -- a `Pure-Move:` commit, a split,
     a renamed row, a fall -- named under `skipped`, never silently dropped."""
@@ -326,7 +327,7 @@ def escape_record(sha: str, day: str, touched: Set[str], rev: str, repo: tool_gi
     return record
 
 
-def commit_records(shas: Sequence[str], rev: str, git: tool_git.Git, repo: tool_git.GitRepo) -> "List[Dict[str, Any]] | None":
+def commit_records(shas: Sequence[str], rev: str, git: tool_git.Git, repo: GitRepo) -> "List[Dict[str, Any]] | None":
     """`escape_record` of each of `shas` (any rev a commit is named by), None when one names no commit."""
     out: List[Dict[str, Any]] = []
     for name in shas:
@@ -359,7 +360,7 @@ def parse_arguments(argv: List[str]) -> argparse.Namespace:
 def main(argv: List[str]) -> int:
     args = parse_arguments(argv)
     rev = args.rev or fix_replay_exemptions.default_rev()
-    git, repo = tool_git.Git.here(), tool_git.SubprocessGitRepo.here()
+    git, repo = tool_git.Git.here(), trailers.repository(None)
     if args.standing:
         sys.stdout.write(standing_listing(rev, repo))
         return 0

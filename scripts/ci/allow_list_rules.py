@@ -16,6 +16,8 @@ from typing import Any, Optional, Protocol
 import ci_machine
 import tool_git
 from commit_facts import SLICES, Commit, Opts
+from ratchets.tool_git import GitRepo  # the library's: trailers' readings take it, the seams' own GitRepo is another type
+import trailers
 from trailers import text_at
 
 REGISTRY = ".github/allow-lists.txt"
@@ -61,7 +63,7 @@ class Slices(Protocol):
 @dataclass(frozen=True)
 class Evidence:
     """What the rules read of history, handed in: the commit graph and the committed slices."""
-    repo: tool_git.GitRepo
+    repo: GitRepo
     slices: Slices
 
 
@@ -88,7 +90,7 @@ class GitSlices:
 
 
 def git_evidence() -> Evidence:
-    return Evidence(tool_git.SubprocessGitRepo.here(), GitSlices(tool_git.Git.here()))
+    return Evidence(trailers.repository(None), GitSlices(tool_git.Git.here()))
 
 
 def before(ev: Evidence, rev: str, path: str) -> list[str]:

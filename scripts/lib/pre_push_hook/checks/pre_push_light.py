@@ -56,13 +56,19 @@ def jsquality(c: Check) -> int:
                   design_rules(c, "js")])
 
 
+SHARED_LIBRARY = ("vendor/ratchets/", "scripts/ratchets_lib/")  # what every ratchet tool gets its types from
+
+
 def pyquality(c: Check) -> int:
     # pyright is py-quality-report's to install, once per lock and OUTSIDE the checkout (--tools-dir), as js-quality's
     if not quality_tools(c, "pyquality", "scripts/py-quality-report", "node_modules/pyright/index.js"):
         return 1
     paths = c.tmp("pyquality-paths")  # strict pyright over the push's own files; the rest keep their rows
     c.repo.files.write_text(paths, c.text("changed") + "\n")
-    return worst([c.run(["scripts/py-quality-report", "--check", "--paths", paths, *c.range_args()], out=STDERR),
+    # ...unless the push changes the shared library or its path: every tool passes it types, so a change there reaches files the push
+    # does not list (2026-12-20: 15 errors in weekly_exceptions.py after the trailers move, unseen until a later push touched it)
+    only_changed = [] if any(p.startswith(SHARED_LIBRARY) for p in c.changed()) else ["--paths", paths]
+    return worst([c.run(["scripts/py-quality-report", "--check", *only_changed, *c.range_args()], out=STDERR),
                   design_rules(c, "py")])
 
 
