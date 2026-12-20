@@ -1,4 +1,4 @@
-# Purpose: Nightly and on dispatch: a newer shared-ratchets-library tag must not move movies' measured rows, verdicts or baselines unless the tag's parity/expected-diff.movies.tsv lists the difference
+# Purpose: Nightly and on dispatch: a newer shared-ratchets-library tag must not move movies' measured rows, verdicts or baselines unless movies' own parity/expected-diff.tsv lists the difference
 name: Library parity
 
 # The shared ratchets library (github.com/pawelkrupinski/ratchets) is vendored in vendor/ratchets at a release tag
@@ -8,7 +8,7 @@ name: Library parity
 #   rows       every measured TSV, the pinned release's and the candidate's, equal as multisets of lines;
 #   verdicts   the judges over the newest 200 first-parent ranges of main and parity/fixtures.tsv: same exit code, same lines;
 #   baselines  the baseline files `--update` writes, byte-identical.
-# A difference the candidate's parity/expected-diff.movies.tsv does not list fails the run (exit 1; 2 = could not compare).
+# A difference movies' own parity/expected-diff.tsv (beside parity/fixtures.tsv; the library keeps no list) does not list fails the run (exit 1; 2 = could not compare).
 # Nothing here can reach production: it reads this repository and the library, and writes nothing back.
 on:
     schedule:
@@ -57,7 +57,7 @@ jobs:
                   scripts/library-parity rows before "$RUNNER_TEMP/rows-before"
                   scripts/library-parity rows after "$RUNNER_TEMP/rows-after"
                   vendor/ratchets/bin/parity rows --before "$RUNNER_TEMP/rows-before" --after "$RUNNER_TEMP/rows-after" \
-                    --expected vendor/ratchets/parity/expected-diff.movies.tsv
+                    --expected parity/expected-diff.tsv
             - name: Verdicts
               run: |
                   vendor/ratchets/bin/parity verdicts --branch origin/main --count 200 --fixtures parity/fixtures.tsv \

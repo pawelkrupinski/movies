@@ -253,7 +253,7 @@ the engine (`scripts/ci/baseline_ratchet.py`, `trailers.py`, `exemptions.py`, `t
 copies are deleted and `ratchets_library.py`'s `MOVED` list refuses one coming back. **A bump is judged first:**
 `.github/workflows/library-parity.yml` (nightly, on dispatch) swaps the candidate tag in and runs the library's `bin/parity` through
 `scripts/library-parity` (rows, verdicts over the newest 200 ranges of main plus `parity/fixtures.tsv`, baselines `--update`); a
-difference the tag's `parity/expected-diff.movies.tsv` does not list fails it. A measure that moves onto the library joins
+difference movies' own `parity/expected-diff.tsv` does not list fails it. A measure that moves onto the library joins
 `scripts/design-rules/library_parity.py` in the same commit.
 
 ## Design rules
