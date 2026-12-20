@@ -214,7 +214,7 @@ RetiredPlan.of(stampsOf(screenings), stampsOf(slots), roster, cutoff) match {
   case Plan.Delete(screeningRows, slotRows) => deleteFrom(screenings, screeningRows); deleteFrom(slots, slotRows)
 ```
 
-- **Python and JS/TS:** `scripts/design-rules/design_lint.py` writes the `mixed <file>:<function>` rows of
+- **Python and JS/TS:** `vendor/ratchets/python/ratchets/design_lint.py` writes the `mixed <file>:<function>` rows of
   `test/resources/design-baseline.tsv`. An effect there is an injected one used directly, or a call into the module
   of an `adapter` row.
 - **Scala:** the measure has two halves, both run by `scripts/quality-report` and by the pre-push `sbt` check.

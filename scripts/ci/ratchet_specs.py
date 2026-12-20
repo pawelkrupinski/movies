@@ -26,7 +26,7 @@ SHELL_BASELINE = "test/resources/shell-baseline.tsv"
 SHELL_KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")
 DESIGN_BASELINE = "test/resources/design-baseline.tsv"
 # every row kind the design baseline holds (its header lists them; `limit` rows are limits, never a metric; optional-boolean:
-# scripts/design-rules/optional_booleans.py): a kind left out shows a fall of its rows as "No ratchet row changed"
+# vendor/ratchets/python/ratchets/optional_booleans.py): a kind left out shows a fall of its rows as "No ratchet row changed"
 DESIGN_KINDS = ("suffix", "abbreviation", "optional-boolean", "thread-local", "effect", "state", "import-io", "mixed",
                 "unplaced", "dircycle", "layer", "fanout", "databag", "datafanout", "distance")
 # the kinds the design baseline shares with the coupling one are limited by the design baseline's own `limit` rows, not 0

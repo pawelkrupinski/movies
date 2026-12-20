@@ -11,8 +11,8 @@ the library over movies' own tree.
 `after` is the library in vendor/ratchets as checked out (the candidate the workflow swapped in with scripts/ratchets-library sync);
 `before` is the release this checkout PINS: the vendor/ratchets of HEAD, exported by `git archive` into target/library-parity/.
 The judges and the measures are movies' own scripts, run with $RATCHETS_LIBRARY_PYTHON pointing at the side's `python/`:
-the shell gate (shell_gate.py) and the no-synchronized ratchet (scripts/nosync-report), over the shell measure, the workflow
-run-block measure and the monitor-use measure the library holds. A measure that moves onto the library joins `JUDGES`, `UPDATES`
+the shell gate (shell_gate.py), the no-synchronized ratchet (scripts/nosync-report) and the design gate and naming lint (design_check.py,
+naming_lint.py), over the shell measure, the workflow run-block measure, the monitor-use measure and the design measure the library holds. A measure that moves onto the library joins `JUDGES`, `UPDATES`
 and `measure_rows` here in the commit that moves it. Spec: library_parity_test.py."""
 from __future__ import annotations
 
@@ -32,12 +32,16 @@ import tool_process  # noqa: E402
 from seams import tool_files  # noqa: E402
 
 ROOT = ratchets_path.ROOT
-BASELINES = ("test/resources/shell-baseline.tsv", "test/resources/synchronized-baseline.tsv")
+BASELINES = ("test/resources/shell-baseline.tsv", "test/resources/synchronized-baseline.tsv", "test/resources/design-baseline.tsv")
 SIDES = ("before", "after")
 VERBS = {"rows": 1, "verdict": 1, "update": 0}  # each verb and the arguments it takes after the side
 EXPORTS = os.path.join("target", "library-parity")
-JUDGES: Tuple[Tuple[str, ...], ...] = ((sys.executable, "-B", "scripts/design-rules/shell_gate.py", "check"), ("scripts/nosync-report", "--check"))
-UPDATES: Tuple[Tuple[str, ...], ...] = ((sys.executable, "-B", "scripts/design-rules/shell_gate.py", "update"), ("scripts/nosync-report", "--update"))
+JUDGES: Tuple[Tuple[str, ...], ...] = (
+    (sys.executable, "-B", "scripts/design-rules/shell_gate.py", "check"), ("scripts/nosync-report", "--check"),
+    (sys.executable, "-B", "scripts/design-rules/design_check.py", "check"), (sys.executable, "-B", "scripts/design-rules/naming_lint.py", "check"))
+UPDATES: Tuple[Tuple[str, ...], ...] = (
+    (sys.executable, "-B", "scripts/design-rules/shell_gate.py", "update"), ("scripts/nosync-report", "--update"),
+    (sys.executable, "-B", "scripts/design-rules/design_check.py", "update"))
 
 
 class CouldNotMeasure(Exception):
@@ -157,6 +161,17 @@ def monitor_lines(git: tool_git.Git, files: tool_files.Files) -> List[str]:
     return [f"{kind}\t{key}\t{value}" for kind, key, value in nosync_measure.rows(ratchet_report_cli.sources(git, files, nosync_measure.holds))]
 
 
+def design_lines(git: tool_git.Git, files: tool_files.Files) -> List[str]:
+    """Every design-measure row of every language the registry enables, as the gate reads them (the library's own git and files)."""
+    from ratchets import config, design_languages, design_measure, rules_table, tool_git as library_git, tool_process as library_process  # noqa: PLC0415
+    from ratchets.seams import tool_files as library_files  # noqa: PLC0415
+    reader, library = library_files.Files.here(), library_git.Git.here(ROOT)
+    registry = config.load(reader, ROOT, library_process.environment())
+    rules = rules_table.load(reader, registry.setting("design-rules"))
+    found = design_languages.read(library, reader, registry, set(design_languages.enabled(registry)), [])
+    return [f"{kind}\t{key}\t{value}" for kind, key, value in design_measure.rows_of(found, rules)]
+
+
 def empty_files(named: Mapping[str, Sequence[str]]) -> List[str]:
     """The files that measured no row at all: nothing to compare there (a measure that read the wrong tree)."""
     return sorted(name for name, rows in named.items() if not rows)
@@ -167,7 +182,7 @@ def measure_rows(directory: str, git: tool_git.Git, files: tool_files.Files) -> 
     only the ones past a limit, which is little to compare); run under a side's environment by `rows`."""
     ratchets_path.enable()
     named = {"shell-rows.tsv": shell_lines(git, files), "workflow-run-rows.tsv": run_lines(git, files),
-             "nosync-rows.tsv": monitor_lines(git, files)}
+             "nosync-rows.tsv": monitor_lines(git, files), "design-rows.tsv": design_lines(git, files)}
     if empty_files(named):
         raise CouldNotMeasure(f"{', '.join(empty_files(named))}: no row measured, nothing to compare")
     files.make_directories(directory)

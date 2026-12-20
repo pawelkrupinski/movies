@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+# script-test-reads: scripts/ci/* scripts/design-rules/* scripts/lib/* scripts/ratchets_lib/* vendor/ratchets/python/* ratchets.tsv test/resources/design-rules.tsv quality/src/main/scala/quality/* project/Coupling.scala scripts/py-quality/* scripts/js-quality/*
+"""WHAT THE SHARED LIBRARY'S DESIGN GATE CANNOT KNOW ABOUT MOVIES (design_check.py is the library's, vendor/ratchets; the rules, the
+extractors and the engine have their tests there): that the registry's rows (ratchets.tsv) name the same production Swift and Kotlin
+as the mobile quality ratchet, and that every language's constants agree with the one rules table (test/resources/design-rules.tsv)."""
+from __future__ import annotations
+
+import os
+import re
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path[:0] = [os.path.join(ROOT, "scripts", name) for name in ("ratchets_lib", "lib", "ci", "py-quality")]
+import ratchets_path  # noqa: E402
+ratchets_path.enable()
+import mobile_quality_ratchet  # noqa: E402
+import rules_table  # noqa: E402
+from ratchets import config  # noqa: E402
+from ratchets import design_languages  # noqa: E402
+from ratchets import tool_process  # noqa: E402
+from ratchets.seams.tool_files import Files  # noqa: E402
+
+FILES = Files.here()
+REGISTRY = config.load(FILES, ROOT, tool_process.environment())
+RULES = rules_table.load(FILES.read_text, ROOT)
+
+
+class RegistryTest(unittest.TestCase):
+    def test_the_registry_names_the_mobile_quality_ratchets_production_code(self) -> None:
+        for language, suffix in (("swift", ".swift"), ("kotlin", ".kt")):
+            for path in ("ios/Kinowo/A", "ios/Tests/A", "ios/KinowoUITests/A", "android/app/src/main/j/A", "android/app/src/test/j/A",
+                         "android/app/src/tuning/j/A", "android/app/src/noTuning/j/A", "android/app/src/androidTest/j/A"):
+                self.assertEqual(mobile_quality_ratchet.held(language, path + suffix),
+                                 design_languages.source_held(REGISTRY, language, path + suffix), (language, path))
+
+    def test_the_design_gate_holds_every_language_movies_measures(self) -> None:
+        self.assertEqual(("scala", "py", "js", "swift", "kotlin"), design_languages.enabled(REGISTRY))
+        self.assertTrue(FILES.is_file(os.path.join(ROOT, REGISTRY.setting("design-baseline"))))
+        self.assertEqual("js", design_languages.language_of(REGISTRY, "web/src/main/twirl/x.scala.html.script0.js"))
+
+
+class TableTest(unittest.TestCase):
+    def scala_constant(self, path: str, pattern: str) -> str:
+        with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+            found = re.search(pattern, f.read())
+        self.assertIsNotNone(found, f"{pattern} in {path}")
+        return found.group(1) if found else ""
+
+    def test_every_languages_constants_agree_with_the_one_table(self) -> None:
+        report = "quality/src/main/scala/quality/QualityReport.scala"
+        for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines"):
+            self.assertEqual(RULES.limit(kind), float(self.scala_constant(report, rf'"{kind}" -> (\d+)')), kind)
+        self.assertEqual(RULES.limit("file-lines"), float(self.scala_constant(report, r'"file-lines" -> (\d+)')))
+        self.assertEqual(RULES.limit("clone-tokens"), float(self.scala_constant("quality/src/main/scala/quality/Clones.scala", r"MinimumTokens = (\d+)")))
+        self.assertEqual(RULES.limit("fanout"), float(self.scala_constant("project/Coupling.scala", r"DefaultFanOutLimit = (\d+)")))
+        self.assertEqual(RULES.limit("distance") * 100, float(self.scala_constant("project/Coupling.scala", r"DefaultDistanceLimit = (\d+)")))
+        # the data guard: the Scala one (project/Coupling.scala, landed 2026-11-26) and the design gate share its thresholds
+        for kind, constant in (("data-methods", "DataMethodCut"), ("data-decisions", "DataDecisionCut"),
+                               ("datafanout", "DefaultDataFanOutLimit"), ("databag", "DefaultDataBagLimit")):
+            self.assertEqual(RULES.limit(kind), float(self.scala_constant("project/Coupling.scala", rf"{constant} = (\d+)")), kind)
+        import clones  # scripts/py-quality's
+        self.assertEqual(RULES.limit("clone-tokens"), clones.MIN_TOKENS)
+        self.assertEqual(RULES.limit("clone-tokens"), float(self.scala_constant("scripts/js-quality/clones.js", r"MinTokens = (\d+)")))
+
+
+if __name__ == "__main__":
+    unittest.main()

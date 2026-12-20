@@ -12,6 +12,23 @@ setting	baselines-dir	test/resources
 setting	python-library	scripts/lib
 setting	scala-modules	geodata base http common identity scrapers worker web
 setting	scala-support-trees	geodata/src/fixtures base/src/fixtures http/src/fixtures common/src/fixtures identity/src/fixtures scrapers/src/fixtures worker/src/fixtures web/src/fixtures repochecks/src/fixtures testkit/src/main itkit/src/main
+# THE DESIGN GATE (vendor/ratchets ratchets.design_check, ratchets.naming_lint; shr-L6): where it reads and what it holds.
+setting	design-baseline	test/resources/design-baseline.tsv
+setting	design-languages	py scala js swift kotlin
+setting	design-introductions	test/resources/design-introductions.tsv
+setting	design-split-credit	yes
+setting	python-roots	scripts .github/scripts infra/bin infra/nix/bin infra/nix/files android/scripts ios/scripts
+setting	python-test-markers	_test.py
+setting	python-extensionless	yes
+design-source	swift:prefix	ios/Kinowo/
+design-source	kotlin:prefix	android/
+design-source	kotlin:contains	/src/main/
+design-source	kotlin:contains	/src/tuning/
+design-source	kotlin:contains	/src/noTuning/
+design-source	js:prefix	web/src/main/assets/js
+design-source	js:prefix	infra/version-dashboard/src
+design-source	js:prefix	web/src/main/twirl
+design-modules	js	python3 scripts/design-rules/js_modules.py
 # The trailer keys movies' commit rules, the red gate and agentctl read beside the library's defaults (scripts/ci/trailers.py KNOWN_KEYS).
 trailer	Pure-Move	a move with no change of behaviour
 trailer	Fixes-Red	a commit fixing a red build

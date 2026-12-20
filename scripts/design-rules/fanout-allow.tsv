@@ -13,6 +13,5 @@ allow	scripts/identity_stamp_carry_proof.py	2026-11-28	stamp digest builder: eac
 allow	scripts/lib/mobile/store_screenshots_common.py	2026-11-28	network-bound: the repertoire API of each city over HTTP
 allow	scripts/poster_eval_dataset.py	2026-11-25	local-mirror reader: runs two countries at a time over the local mongod, so the shared local database is not swamped
 allow	scripts/poster_eval_images.py	2026-11-25	network-bound: poster and TMDB list fetches over HTTP
-allow	scripts/design-rules/python_facts.py	2026-11-26	no pool: the process-pool module is named as an effect the extractor reads, never run
 allow	scripts/identity-tools-test.sh	2026-11-26	a race under test: twelve racers contend for one identity lock, the point of the test
 allow	scripts/local-mirror/mongosh-at-test.sh	2026-11-26	kill-and-reap test: one background mongosh per shell under test is the very behaviour the test asserts, so no governor ticket applies

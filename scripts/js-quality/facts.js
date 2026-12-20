@@ -494,7 +494,7 @@ function functionFacts(file, program, known) {
 }
 
 // [module, name] of every name read through an import of a measured local module (a whole module's by its members):
-// the split credit's evidence (scripts/design-rules/splits.py).
+// the split credit's evidence (vendor/ratchets/python/ratchets/splits.py).
 function moduleReferences(file, program, known) {
   const bindings = importBindings(file, program, known);
   const found = new Set();

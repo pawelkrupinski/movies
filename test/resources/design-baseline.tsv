@@ -1,15 +1,13 @@
-# THE DESIGN BASELINE (scripts/design-rules/design_check.py update writes it; the pre-push pyquality, jsquality and
-# quality checks hold every push to it). Every module, name and directory of the Scala, Python and JS/TS past a
-# general rule (test/resources/design-rules.tsv), frozen:
+# THE DESIGN BASELINE (python3 -m ratchets.design_check update writes it; the `ratchets` CI job holds every push to it).
+# Every module, name and directory of the held Python past a general rule (the registry's design rules), frozen:
 #   suffix / abbreviation <file>:<name>                 Naming:
 #   effect / state / import-io <file>, effect <file>:<files|storage|network>, mixed <file>:<function>,
-#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`, `Bool?`, `Boolean?`),
-#   thread-local <file> (Python's `threading.local`, `contextvars.ContextVar`)   Design:
+#   optional-boolean <file>, thread-local <file>        Design:
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
-# A row may only fall (update records it, no trailer); NO trailer adds or raises one (2026-12-16) -- a key kept on purpose
-# is a dated row of test/resources/design-exemptions.tsv (its kind's trailer above on the commit adding it), and only a
-# `Coupling: split of` commit's proven split credit raises an importer's fanout.
+#   scanned python-files: how many files the measure read (its vacuity floor)
+# A row may only fall (update records it, no trailer); NO trailer raises suffix, abbreviation, effect, state, import-io, mixed, optional-boolean, thread-local; the other kinds rise only in a commit carrying their trailer: a key kept on purpose is a dated row
+# of the design exemptions table (its kind's trailer above on the commit adding it).
 limit	suffix	0
 limit	abbreviation	0
 limit	effect	0
@@ -197,9 +195,6 @@ mixed	scripts/coupling_report.py:CouplingReport.report	4
 mixed	scripts/coupling_report.py:CouplingReport.sbt	4
 mixed	scripts/coupling_report.py:CouplingReport.update	3
 mixed	scripts/deploy_watch.py:prometheus_query	4
-mixed	scripts/design-rules/design_check.py:ratchet	4
-mixed	scripts/design-rules/extractors.py:by_language	3
-mixed	scripts/design-rules/extractors.py:js_modules	3
 mixed	scripts/fail_before.py:Proof.clean_up	3
 mixed	scripts/fail_before.py:Proof.prove	4
 mixed	scripts/fail_before.py:Proof.route	6

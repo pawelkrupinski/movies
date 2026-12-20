@@ -45,6 +45,20 @@ MOVED: Dict[str, str] = {
     "scripts/ci/nosync_measure.py": "ratchets.nosync_measure",
     "scripts/design-rules/shell_measure.py": "ratchets.shell_measure",
     "scripts/design-rules/workflow_runs.py": "ratchets.workflow_runs",
+    "scripts/design-rules/collaborators.py": "ratchets.collaborators",
+    "scripts/design-rules/design_lint.py": "ratchets.design_lint",
+    "scripts/design-rules/design_measure.py": "ratchets.design_measure",
+    "scripts/design-rules/model.py": "ratchets.model",
+    "scripts/design-rules/naming.py": "ratchets.naming",
+    "scripts/design-rules/optional_booleans.py": "ratchets.optional_booleans",
+    "scripts/design-rules/packages.py": "ratchets.packages",
+    "scripts/design-rules/python_facts.py": "ratchets.python_facts",
+    "scripts/design-rules/mobile_facts.py": "ratchets.mobile_facts",
+    "scripts/design-rules/mobile_overloads.py": "ratchets.mobile_overloads",
+    "scripts/design-rules/scala_names.py": "ratchets.scala_names",
+    "scripts/design-rules/splits.py": "ratchets.splits",
+    "scripts/design-rules/thread_locals.py": "ratchets.thread_locals",
+    "scripts/design-rules/extractors.py": "ratchets.design_languages (the registry's design-source and design-modules rows)",
 }
 HEADER = "# THE SHARED RATCHETS LIBRARY at a release tag, byte for byte (scripts/ratchets-library sync TAG): tag, commit, then every file's sha256.\n"
 

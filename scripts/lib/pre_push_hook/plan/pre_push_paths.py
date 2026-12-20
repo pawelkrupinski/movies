@@ -121,7 +121,7 @@ QUALITY = re.compile(
     r"coupling\.sbt|test/resources/(complexity|length|duplication|test-duplication|test-length|scala-mixed|scala-safety|scala-typed-ids|scala-hand-json|scala-value-class|scala-point-markers|scala-ports|scala-family)-baseline\.tsv|test/resources/quality-data-tables\.tsv|"
     r"test/resources/scala-mixed-exceptions\.tsv|"
     r"scripts/ci/quality_ratchet\.py|"
-    r"scripts/design-rules/(naming_lint|naming|scala_names|extractors|design_check|model|exemptions|data_tables|mixed_exceptions|table_cli)\.py|"
+    r"scripts/design-rules/(naming_lint|design_check|js_modules|exemptions|data_tables|mixed_exceptions|table_cli)\.py|vendor/ratchets/.*|"
     r"scripts/lib/rules_table\.py|test/resources/design-(rules|baseline|exemptions|introductions)\.tsv)$")
 JS_QUALITY = re.compile(
     r"^(web/src/main/assets/js/.*|infra/version-dashboard/src/.*|test/resources/js-quality-baseline\.tsv|"

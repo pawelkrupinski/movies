@@ -256,14 +256,14 @@ class RatchetPathsTest(PlanCase):
 
     def test_quality(self):
         paths = ["worker/src/main/scala/A.scala", "worker/src/main/java/B.java", "quality/src/main/scala/Q.scala",
-                 "project/Dependencies.scala", "test/resources/length-baseline.tsv", "scripts/design-rules/naming.py",
+                 "project/Dependencies.scala", "test/resources/length-baseline.tsv", "vendor/ratchets/python/ratchets/naming.py",
                  "scripts/lib/rules_table.py", "project/MixedEffects.scala", "test/resources/scala-mixed-baseline.tsv",
                  "docs/a.md"]
         self.assertEqual([paths[0]] + paths[2:9], self.plan("--quality-plan", paths))
 
     def test_js_quality(self):
         paths = ["web/src/main/assets/js/a.js", "infra/version-dashboard/src/a.ts", "scripts/js-quality-report",
-                 "scripts/design-rules/model.py", "page-tests-playwright/tests/a.ts", "web/src/page/resources/a.js"]
+                 "scripts/design-rules/design_check.py", "page-tests-playwright/tests/a.ts", "web/src/page/resources/a.js"]
         self.assertEqual(paths[:4], self.plan("--js-quality-plan", paths))
 
     def test_py_quality(self):

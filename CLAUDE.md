@@ -246,7 +246,10 @@ every push; never edit a file there: fix it in the library, tag, sync). Vendored
 the pre-push hook, `agentctl land`, ~126 workflow checkouts (sparse ones too) and `git archive` readers would each need the submodule
 initialised. `ratchets.tsv` at the root is movies' registry: every path, table, trailer and setting the library's tools read
 (`vendor/ratchets/python/ratchets/config.py` documents each row). A script reaches the library with `import ratchets_path;
-ratchets_path.enable()` (scripts/ratchets_lib). **Moved onto the library so far:** `nosync_measure`, `shell_measure`, `workflow_runs`; their
+ratchets_path.enable()` (scripts/ratchets_lib). **Moved onto the library so far:** `nosync_measure`, `shell_measure`, `workflow_runs`, and the design gate (`scripts/design-rules/design_check.py`
+and `naming_lint.py` are thin entries over `ratchets.design_check` / `ratchets.naming_lint`; its rules, extractors, naming, collaborators,
+packages, split credit and Swift/Kotlin readers are the library's, the held files and the JS extractor `scripts/design-rules/js_modules.py` are `ratchets.tsv` rows;
+the engine (`scripts/ci/baseline_ratchet.py`, `trailers.py`, `exemptions.py`, `rules_table.py`, `table_cli.py`) is still movies' own); their
 copies are deleted and `ratchets_library.py`'s `MOVED` list refuses one coming back. **A bump is judged first:**
 `.github/workflows/library-parity.yml` (nightly, on dispatch) swaps the candidate tag in and runs the library's `bin/parity` through
 `scripts/library-parity` (rows, verdicts over the newest 200 ranges of main plus `parity/fixtures.tsv`, baselines `--update`); a
@@ -296,12 +299,7 @@ an `adapter` row's module -- inject it; `state`: module-level names a function w
 `import-io`: IO when a module loads). Its exemptions (`test/resources/design-exemptions.tsv`) take the coupling
 exemptions' dated, specific why and their limit (the value exempted: a rise past it refused, a fall recorded by
 lowering it); a row added carries `Naming:`, `Design:` or `Coupling:`, and no trailer adds a baseline row (only a
-`Coupling: split of` commit's split credit raises one). A movies change to a vendored
-`import-io`: IO when a module loads; `mixed`: below, for Scala the build's own measure). Its exemptions (`test/resources/design-exemptions.tsv`) take the coupling
-exemptions' dated, specific why; a row added carries `Naming:`, `Design:` or `Coupling:`. A movies change to a vendored
-file (`scripts/design-rules/*`, `scripts/ci/baseline_ratchet.py`, `scripts/ci/trailers.py`, `scripts/lib/ps_table.py`,
-`scripts/lib/atomic.py`) is followed by agentctl's mechanical sync, with no agent (copy, scoped tests, push; a `VENDOR_DRIFT` agent
-only when that fails, e.g. a copy also edited there). No manual follow-up is needed. **The split credit for importers** (the owner, 2026-11-27; `scripts/design-rules/splits.py`,
+`Coupling: split of` commit's split credit raises one). Only the pinned pyright's `scripts/py-quality/package.json` and lock are copied to agentctl now (its `devtools/vendor.py`, a mechanical sync); the design rules and the ratchet engine are the shared library's. **The split credit for importers** (the owner, 2026-11-27; `vendor/ratchets/python/ratchets/splits.py`,
 every language): a commit whose final trailer block says `Coupling: split of <X> into <A>[, <B>]` may raise an
 importer's `fanout` row by at most the pieces it newly imports, only where its reads of each piece were reads of X's
 own names at the base and it gained no other collaborator; the row is re-frozen there and falls as callers move to
@@ -611,7 +609,7 @@ that push alone the design baseline takes up to that many new rows under it (`de
 so no later push re-freezes the scope. A wholly new measure freezes into its own new baseline file. Swift (`ios/Kinowo/`) and Kotlin (an `android/`
 module's `src/main|tuning|noTuning`) are held on the one limits table by `scripts/mobile-quality-report` (pinned lizard;
 `test/resources/{swift,kotlin}-quality-baseline.tsv`, kept keys in `quality-exceptions.tsv`), and the DESIGN rules hold
-them too (2026-12-16; `scripts/design-rules/mobile_facts.py`, read from the text: naming, effects outside an `adapter` row --
+them too (2026-12-16; `vendor/ratchets/python/ratchets/mobile_facts.py`, read from the text: naming, effects outside an `adapter` row --
 the platform seams' rows: the disk caches, preferences and cookie stores --, state, import-time IO, `mixed` with `switch` /
 `when` dispatch, and fan-out; no data guard, packages or layers): 64 findings frozen by THE INTRODUCTION (40 Swift, 24 Kotlin:
 30 effects, 29 mixed functions, 4 fan-outs, 1 import-time IO). Bash is MEASURED, never ratcheted:
@@ -693,7 +691,7 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    most one effect, no guard, no lambda, no computation. Inline deciding, guards, fat arms, a decision on an effect's
    result and IO between two decisions still count (`docs/design/compute-then-commit.md`, "The measure": an example and a
    counterexample). One rule in every language (Scala's 2026-12-01 "whole thin dispatch" exemption, which hid arms with several effects, IO lambdas and effect-result scrutinees like `Try { }`, was retired 2026-12-04). The row's number is the decisions that count; a NEW one fails the push whatever the commit says: fixed, or a dated exception row (`design-exemptions.tsv`, Scala's `scala-mixed-exceptions.tsv`) under `Design: <why>`. Python and
-   JS/TS: `scripts/design-rules/design_lint.py`, `mixed <file>:<function>` rows of `design-baseline.tsv` (an effect is
+   JS/TS: `vendor/ratchets/python/ratchets/design_lint.py`, `mixed <file>:<function>` rows of `design-baseline.tsv` (an effect is
    an injected one used directly, a call into an `adapter` row's module, or -- since 2026-12-11, as Scala follows calls --
    a call to a same-file function reaching either, transitively: IO tucked into a same-file helper still counts; since
    2026-12-19 also a call into another measured file's function reaching one -- a classic script's global, an import
