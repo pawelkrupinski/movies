@@ -307,10 +307,10 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
       val js = Json.parse(http.get(url, Map.empty[String, String]))
       val cast = (js \ "credits" \ "cast").asOpt[JsArray].map(_.value).getOrElse(Nil)
       Meta(
-        title = (js \ "title").asOpt[String].getOrElse(""),
+        title = titleOf(js),
         origTitle = (js \ "original_title").asOpt[String],
-        year = (js \ "release_date").asOpt[String].filter(_.length >= 4).flatMap(s => Try(s.take(4).toInt).toOption),
-        overview = (js \ "overview").asOpt[String].getOrElse(""),
+        year = releaseYearOf(js),
+        overview = overviewOf(js),
         directors = (js \ "credits" \ "crew").asOpt[JsArray].map(_.value).getOrElse(Nil)
           .filter(c => (c \ "job").asOpt[String].contains("Director")).flatMap(c => (c \ "name").asOpt[String]).toSet,
         cast = cast.flatMap(c => (c \ "name").asOpt[String]).take(10).toSet,
@@ -318,6 +318,11 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
       )
     }.toOption
   }
+  // The fields a TMDB movie object carries in the bundle and in a search hit alike.
+  private def titleOf(js: JsValue): String = (js \ "title").asOpt[String].getOrElse("")
+  private def releaseYearOf(js: JsValue): Option[Int] =
+    (js \ "release_date").asOpt[String].filter(_.length >= 4).flatMap(s => Try(s.take(4).toInt).toOption)
+  private def overviewOf(js: JsValue): String = (js \ "overview").asOpt[String].getOrElse("")
   private def tmdbEnOverview(tmdbId: Int): String = tmdbMeta(tmdbId).map(_.overview).getOrElse("")
 
   private def tmdbSearch(q: String, year: Option[Int]): Seq[Cand] = {
@@ -326,9 +331,7 @@ private final class GateReport(http: RealHttpFetch, filmweb: FilmwebClient, conf
     Try {
       (Json.parse(http.get(url, Map.empty[String, String])) \ "results").asOpt[JsArray].map(_.value).getOrElse(Nil).flatMap { js =>
         (js \ "id").asOpt[Int].map { id =>
-          Cand(id.toString, s"https://www.themoviedb.org/movie/$id", (js \ "title").asOpt[String].getOrElse(""),
-            (js \ "release_date").asOpt[String].filter(_.length >= 4).flatMap(s => Try(s.take(4).toInt).toOption),
-            (js \ "overview").asOpt[String].getOrElse(""), Set.empty, Set.empty)
+          Cand(id.toString, s"https://www.themoviedb.org/movie/$id", titleOf(js), releaseYearOf(js), overviewOf(js), Set.empty, Set.empty)
         }
       }.toSeq
     }.getOrElse(Seq.empty)
