@@ -156,12 +156,15 @@ def library_constant(source_text: str, name: str) -> int:
     return int(found.group(1))
 
 
+def _value_problems(rows: List[List[str]]) -> List[str]:
+    return ([f"the value of {cols[0]} {cols[1]} is not a whole number: {cols[2]!r}" for cols in rows if not re.fullmatch(r"[0-9]+", cols[2])]
+            + [f"unknown kind {kind}" for kind in sorted({cols[0] for cols in rows} - KNOWN_KINDS)])
+
+
 def _row_problems(rows: List[List[str]]) -> List[str]:
     shaped = [cols for cols in rows if len(cols) == 3]
     keys = [(cols[0], cols[1]) for cols in shaped]
-    return ([f"not `kind key value`: {cols}" for cols in rows if len(cols) != 3]
-            + [f"the value of {cols[0]} {cols[1]} is not a whole number: {cols[2]!r}" for cols in shaped if not re.fullmatch(r"[0-9]+", cols[2])]
-            + [f"unknown kind {kind}" for kind in sorted({cols[0] for cols in shaped} - KNOWN_KINDS)]
+    return ([f"not `kind key value`: {cols}" for cols in rows if len(cols) != 3] + _value_problems(shaped)
             + [f"two rows for {kind} {key}" for kind, key in sorted({k for k in keys if keys.count(k) > 1})])
 
 
@@ -207,10 +210,12 @@ def read(root: str, path: str) -> str:
         return handle.read()
 
 
+def module_sources(root: str, module: str) -> List[str]:
+    return glob.glob(os.path.join(root, module, "src", "main", "scala", "**", "*.scala"), recursive=True)
+
+
 def production_sources(root: str) -> Dict[str, str]:
-    paths = [path for module in SOURCE_MODULES
-             for path in glob.glob(os.path.join(root, module, "src", "main", "scala", "**", "*.scala"), recursive=True)]
-    return {path: read(root, path) for path in paths}
+    return {path: read(root, path) for module in SOURCE_MODULES for path in module_sources(root, module)}
 
 
 def load(root: str) -> Dict[str, object]:
