@@ -102,25 +102,39 @@ effectSites := Def.inputTaskDyn {
       "--measure-rules", "quality/baselines/measure-rules.tsv"), args)
 }.evaluated
 
-// THE LIST-APPEND RULE'S INPUTS (the library's ListAppends, `qualityRows`): every module whose code CI's unit row compiles, main and
-// test, as `<module><TAB><Compile and Test class directories><TAB><its Test classpath>`, written to target/quality/tasty-inputs.tsv.
-// The rule reads each module's TASTy typed against that classpath.
-lazy val qualityTastyInputs = taskKey[Unit]("write target/quality/tasty-inputs.tsv: every unit-row module's compiled code")
+// THE LIST-APPEND RULE'S INPUTS (the library's ListAppends, `qualityRows`): every Scala source tree movies' rule holds (CLAUDE.md,
+// "Lists: Nil, and prepend": production, tests, it, page, the kits), as `<module><TAB><class directories><TAB><their classpath>`,
+// written to target/quality/tasty-inputs.tsv. The rule reads each line's TASTy typed against that classpath. Beside each module's
+// Compile and Test code: the `it`, `page` and `fixtures` configurations and the e2e module, which the library leaves to the
+// caller; the build's own project/ sources are no TASTy here and are not read.
+// build.sbt's own configurations, named again here: one .sbt file's vals are not another's.
+lazy val QualityIt       = config("it")
+lazy val QualityPage     = config("page")
+lazy val QualityFixtures = config("fixtures")
+lazy val qualityTastyInputs = taskKey[Unit]("write target/quality/tasty-inputs.tsv: every Scala source tree's compiled code")
 qualityTastyInputs := {
-  def tastyLine(module: String, main: File, test: File, classpath: Classpath): String =
-    Seq(module, Seq(main, test).mkString(java.io.File.pathSeparator), classpath.map(_.data.getAbsolutePath).mkString(java.io.File.pathSeparator)).mkString("\t")
+  def tastyLine(module: String, directories: Seq[File], classpath: Classpath): String =
+    Seq(module, directories.mkString(java.io.File.pathSeparator), classpath.map(_.data.getAbsolutePath).mkString(java.io.File.pathSeparator)).mkString("\t")
   val lines = Seq(
-    tastyLine("geodata", (LocalProject("geodata") / Compile / classDirectory).value, (LocalProject("geodata") / Test / classDirectory).value, (LocalProject("geodata") / Test / fullClasspath).value),
-    tastyLine("base", (LocalProject("base") / Compile / classDirectory).value, (LocalProject("base") / Test / classDirectory).value, (LocalProject("base") / Test / fullClasspath).value),
-    tastyLine("http", (LocalProject("http") / Compile / classDirectory).value, (LocalProject("http") / Test / classDirectory).value, (LocalProject("http") / Test / fullClasspath).value),
-    tastyLine("common", (LocalProject("common") / Compile / classDirectory).value, (LocalProject("common") / Test / classDirectory).value, (LocalProject("common") / Test / fullClasspath).value),
-    tastyLine("identity", (LocalProject("identity") / Compile / classDirectory).value, (LocalProject("identity") / Test / classDirectory).value, (LocalProject("identity") / Test / fullClasspath).value),
-    tastyLine("scrapers", (LocalProject("scrapers") / Compile / classDirectory).value, (LocalProject("scrapers") / Test / classDirectory).value, (LocalProject("scrapers") / Test / fullClasspath).value),
-    tastyLine("worker", (LocalProject("worker") / Compile / classDirectory).value, (LocalProject("worker") / Test / classDirectory).value, (LocalProject("worker") / Test / fullClasspath).value),
-    tastyLine("web", (LocalProject("web") / Compile / classDirectory).value, (LocalProject("web") / Test / classDirectory).value, (LocalProject("web") / Test / fullClasspath).value),
-    tastyLine("testkit", (LocalProject("testkit") / Compile / classDirectory).value, (LocalProject("testkit") / Test / classDirectory).value, (LocalProject("testkit") / Test / fullClasspath).value),
-    tastyLine("itkit", (LocalProject("itkit") / Compile / classDirectory).value, (LocalProject("itkit") / Test / classDirectory).value, (LocalProject("itkit") / Test / fullClasspath).value),
-    tastyLine("repochecks", (LocalProject("repochecks") / Compile / classDirectory).value, (LocalProject("repochecks") / Test / classDirectory).value, (LocalProject("repochecks") / Test / fullClasspath).value))
+    tastyLine("geodata", Seq((LocalProject("geodata") / Compile / classDirectory).value, (LocalProject("geodata") / Test / classDirectory).value), (LocalProject("geodata") / Test / fullClasspath).value),
+    tastyLine("base", Seq((LocalProject("base") / Compile / classDirectory).value, (LocalProject("base") / Test / classDirectory).value), (LocalProject("base") / Test / fullClasspath).value),
+    tastyLine("http", Seq((LocalProject("http") / Compile / classDirectory).value, (LocalProject("http") / Test / classDirectory).value), (LocalProject("http") / Test / fullClasspath).value),
+    tastyLine("common", Seq((LocalProject("common") / Compile / classDirectory).value, (LocalProject("common") / Test / classDirectory).value), (LocalProject("common") / Test / fullClasspath).value),
+    tastyLine("identity", Seq((LocalProject("identity") / Compile / classDirectory).value, (LocalProject("identity") / Test / classDirectory).value), (LocalProject("identity") / Test / fullClasspath).value),
+    tastyLine("scrapers", Seq((LocalProject("scrapers") / Compile / classDirectory).value, (LocalProject("scrapers") / Test / classDirectory).value), (LocalProject("scrapers") / Test / fullClasspath).value),
+    tastyLine("worker", Seq((LocalProject("worker") / Compile / classDirectory).value, (LocalProject("worker") / Test / classDirectory).value), (LocalProject("worker") / Test / fullClasspath).value),
+    tastyLine("web", Seq((LocalProject("web") / Compile / classDirectory).value, (LocalProject("web") / Test / classDirectory).value), (LocalProject("web") / Test / fullClasspath).value),
+    tastyLine("testkit", Seq((LocalProject("testkit") / Compile / classDirectory).value, (LocalProject("testkit") / Test / classDirectory).value), (LocalProject("testkit") / Test / fullClasspath).value),
+    tastyLine("itkit", Seq((LocalProject("itkit") / Compile / classDirectory).value, (LocalProject("itkit") / Test / classDirectory).value), (LocalProject("itkit") / Test / fullClasspath).value),
+    tastyLine("repochecks", Seq((LocalProject("repochecks") / Compile / classDirectory).value, (LocalProject("repochecks") / Test / classDirectory).value), (LocalProject("repochecks") / Test / fullClasspath).value),
+    tastyLine("worker-it", Seq((LocalProject("worker") / QualityIt / classDirectory).value), (LocalProject("worker") / QualityIt / fullClasspath).value),
+    tastyLine("web-it", Seq((LocalProject("web") / QualityIt / classDirectory).value), (LocalProject("web") / QualityIt / fullClasspath).value),
+    tastyLine("web-page", Seq((LocalProject("web") / QualityPage / classDirectory).value), (LocalProject("web") / QualityPage / fullClasspath).value),
+    tastyLine("http-fixtures", Seq((LocalProject("http") / QualityFixtures / classDirectory).value), (LocalProject("http") / QualityFixtures / fullClasspath).value),
+    tastyLine("scrapers-fixtures", Seq((LocalProject("scrapers") / QualityFixtures / classDirectory).value), (LocalProject("scrapers") / QualityFixtures / fullClasspath).value),
+    tastyLine("worker-fixtures", Seq((LocalProject("worker") / QualityFixtures / classDirectory).value), (LocalProject("worker") / QualityFixtures / fullClasspath).value),
+    tastyLine("repochecks-fixtures", Seq((LocalProject("repochecks") / QualityFixtures / classDirectory).value), (LocalProject("repochecks") / QualityFixtures / fullClasspath).value),
+    tastyLine("e2e", Seq((LocalProject("e2e") / Test / classDirectory).value), (LocalProject("e2e") / Test / fullClasspath).value))
   IO.writeLines((ThisBuild / baseDirectory).value / "target" / "quality" / "tasty-inputs.tsv", lines.sorted, IO.utf8)
 }
 
