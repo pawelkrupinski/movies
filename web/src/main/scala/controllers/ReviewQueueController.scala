@@ -15,18 +15,18 @@ class ReviewQueueController(cc: ControllerComponents, environment: Mode, queues:
 
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 
-  private def render(page: ReviewPage, country: Option[String], selected: ReviewQueues.Selected, limit: Int, answered: Boolean): Result =
-    pages.render(page, country, selected, limit, if (answered) AnsweredCards.Shown else AnsweredCards.Hidden)
+  private def render(page: ReviewPage, country: Option[String], selected: ReviewQueues.Selected, limit: Int, answered: AnsweredCards): Result =
+    pages.render(page, country, selected, limit, answered)
 
-  def queue(country: Option[String], limit: Int, answered: Boolean): Action[AnyContent] = Action {
+  def queue(country: Option[String], limit: Int, answered: AnsweredCards): Action[AnyContent] = Action {
     devOnly(render(ReviewPage.Queue, country, queues.queue(country), limit, answered))
   }
 
-  def matchable(country: Option[String], min: Double, basis: Option[String], limit: Int, answered: Boolean): Action[AnyContent] = Action {
+  def matchable(country: Option[String], min: Double, basis: Option[String], limit: Int, answered: AnsweredCards): Action[AnyContent] = Action {
     devOnly(render(ReviewPage.Matchable, country, queues.matchable(country, min, basis), limit, answered))
   }
 
-  def recent(country: Option[String], hours: Int, limit: Int, answered: Boolean): Action[AnyContent] = Action {
+  def recent(country: Option[String], hours: Int, limit: Int, answered: AnsweredCards): Action[AnyContent] = Action {
     devOnly(render(ReviewPage.Recent, country, queues.recent(country, hours), limit, answered))
   }
 }

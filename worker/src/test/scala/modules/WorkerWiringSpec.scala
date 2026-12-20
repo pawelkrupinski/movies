@@ -429,15 +429,10 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
   class ConcurrencyRecordingWiring(budget: tools.ExecutionBudget) extends RatingRefreshStubbedWiring {
     override lazy val backgroundBudget: tools.ExecutionBudget = budget
 
-    private val inFlight = new java.util.concurrent.atomic.AtomicInteger(0)
-    private val peak     = new java.util.concurrent.atomic.AtomicInteger(0)
-    def peakInFlight: Int = peak.get()
+    private val running = new tools.ExecutorProbes.InFlight
+    def peakInFlight: Int = running.peak
 
-    protected def droveSource(name: String): Option[String] = {
-      val now = inFlight.incrementAndGet()
-      peak.updateAndGet(seen => math.max(seen, now))
-      try { Thread.sleep(120); None } finally { inFlight.decrementAndGet(); () }
-    }
+    protected def droveSource(name: String): Option[String] = running.holding(120)(None)
 
     // Four films rather than one: a single film's four sources would let a serial
     // drain look concurrent if the queue ever handed the same task out twice.

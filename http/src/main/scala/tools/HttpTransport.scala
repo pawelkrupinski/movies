@@ -44,6 +44,12 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
   // depends on it — the homepage hands out a session cookie that the
   // API call must carry — and other clients are unaffected (cookies
   // are domain-scoped, and the APIs we talk to are otherwise stateless).
+  private def acceptAllCookies(): CookieManager = {
+    val jar = new CookieManager()
+    jar.setCookiePolicy(CookiePolicy.ACCEPT_ALL)
+    jar
+  }
+
   private def buildClient(connectTimeout: Duration, version: HttpClient.Version): HttpClient = {
     val builder = HttpClient.newBuilder()
       .version(version)
@@ -57,7 +63,7 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
       // TlsTrust. (AIA intermediate fetching is a JVM-wide switch each main sets once, through
       // IssuerCertificateFetching.applyToJvm.)
       .sslContext(tls)
-      .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
+      .cookieHandler(acceptAllCookies())
     // Route through an authenticated residential proxy when configured (the
     // Decodo static-ISP egress for the cinema sites that Cloudflare-block our
     // datacenter IP). Only the proxied instance carries this; everything else

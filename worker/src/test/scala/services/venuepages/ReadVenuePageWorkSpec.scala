@@ -42,6 +42,15 @@ class ReadVenuePageWorkSpec extends AnyFlatSpec with Matchers {
     uptime.history(EnrichmentUptimeService.forCinema(KinoApollo.displayName)).map(_.successes).sum shouldBe 1
   }
 
+  it should "record a read on /uptime at the moment the read itself took, not at the monitor's own clock" in {
+    val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", Some(Detail))
+    val uptime   = new UptimeMonitor(clock = Clock.fixed(clock.instant().plusSeconds(6 * 60 * 60), ZoneOffset.UTC), sleep = _ => ())
+    handlerOver(Map("kino-apollo" -> enricher), new InMemoryVenuePageStore, new InMemoryFreshnessStore, _ => (), uptime)
+      .handle(taskFor(enricher)) shouldBe HandlerOutcome.Done
+    uptime.history(EnrichmentUptimeService.forCinema(KinoApollo.displayName)).map(_.timestamp) shouldBe
+      Seq(UptimeMonitor.bucketTimestamp(clock.millis()))
+  }
+
   it should "leave a page that failed for now unread, and record the failure" in {
     val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo", None)
     val store    = new InMemoryVenuePageStore

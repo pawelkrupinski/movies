@@ -1,6 +1,7 @@
 package integration
 
 import org.scalatest.Assertions.cancel
+import tools.Sleep
 
 import scala.concurrent.duration._
 import scala.util.{Failure, Success, Try}
@@ -53,7 +54,7 @@ object LiveUpstream {
     probe:       () => Unit,
     stopwatch:   _root_.tools.Stopwatch,
     totalBudget: FiniteDuration = 30.seconds,
-    sleep:       Long => Unit   = Thread.sleep
+    sleep:       Long => Unit   = Sleep.BlockingMillis
   )(body: => T): T =
     try RetryWithBackoff(stopwatch, totalBudget, sleep = sleep)(body)
     catch {

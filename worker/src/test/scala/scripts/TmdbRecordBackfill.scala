@@ -7,7 +7,7 @@ import org.bson.{BsonDocument, BsonValue}
 import org.mongodb.scala.model.{Filters, Projections, Sorts}
 import org.mongodb.scala.{MongoDatabase, ObservableFuture}
 
-import tools.{CommandLine, HttpStatusException, ReplyTap, Stopwatch}
+import tools.{CommandLine, HttpStatusException, ReplyTap, Sleep, Stopwatch}
 
 import java.time.Clock
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -236,7 +236,7 @@ object TmdbRecordBackfill {
       language = country.language)
     val total  = selection.toRead.size
     val timer  = Stopwatch.start()
-    val outcome = readAll(selection.toRead, client.readRecordAgain, clock, millis => Thread.sleep(millis),
+    val outcome = readAll(selection.toRead, client.readRecordAgain, clock, Sleep.BlockingMillis,
       progress = n => if (n % 500 == 0) println(f"  $n / $total read, ${n / timer.seconds}%.1f req/s"))
     outcome.failed.take(20).foreach { case (id, why) => println(s"  FAILED tmdb:$id — $why") }
     println(f"${country.code}: read ${outcome.read} of $total in ${timer.seconds}%.1fs, ~${outcome.read / math.max(timer.seconds, 0.001)}%.1f req/s; " +

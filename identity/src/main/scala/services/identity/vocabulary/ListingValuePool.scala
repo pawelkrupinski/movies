@@ -22,10 +22,7 @@ private[identity] final class ListingValuePool {
   private val ids      = table[Map[String, String]]
   private val instants = table[LocalDateTime]
 
-  private def held[A <: AnyRef](in: java.util.HashMap[A, A], value: A): A = {
-    val prior = in.putIfAbsent(value, value)
-    if (prior == null) value else prior
-  }
+  private def held[A <: AnyRef](in: java.util.HashMap[A, A], value: A): A = in.computeIfAbsent(value, v => v)
   private def text(value: Option[String]): Option[String] = if (value.isEmpty) None else held(texts, value)
   private def list(value: Seq[String]): Seq[String] = if (value.isEmpty) value else held(lists, value)
 

@@ -82,13 +82,7 @@ class CountrySwitchRewiresApiTest {
 
             // Wait for the self-triggered recreate to settle, then read the current
             // activity's VM. Poll rather than fixed-sleep so the test isn't racy.
-            var after = before
-            var tries = 0
-            while (after === before && tries < 50) {
-                Thread.sleep(200)
-                after = currentViewModel(scenario)
-                tries++
-            }
+            val after = pollUntil({ currentViewModel(scenario) }) { it !== before }
 
             assertNotSame(
                 "Switching country must rebuild the ViewModel so KinowoApi re-points " +

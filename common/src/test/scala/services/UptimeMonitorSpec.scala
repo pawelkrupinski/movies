@@ -50,6 +50,19 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     history.head.failures shouldBe 1
   }
 
+  it should "stamp a record at the moment its caller read, not at its own clock" in {
+    val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
+    val earlier = specClock.instant().minusSeconds(2 * 60 * 60)
+    monitor.recordSuccessAt("Kino Rialto", earlier)
+    monitor.recordFailureAt("Kino Rialto", "boom", earlier)
+
+    val history = monitor.history("Kino Rialto")
+    history.map(_.timestamp) shouldBe Seq(UptimeMonitor.bucketTimestamp(earlier.toEpochMilli))
+    thePoint {
+      history.map(b => (b.successes, b.failures)) shouldBe Seq((1, 1))
+    }
+  }
+
   // `recentStatuses` is the cheap classification input the /uptime page reads
   // instead of building every service's 96-slot bar series — see the method's own
   // note for the OOM that motivated it.

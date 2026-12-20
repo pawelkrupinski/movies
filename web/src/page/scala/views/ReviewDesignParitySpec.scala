@@ -3,7 +3,7 @@ package views
 import com.sun.net.httpserver.HttpExchange
 import controllers.ReviewPages
 import models.Country
-import controllers.CspFilter
+import controllers.{AnsweredCards, CspFilter}
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.scalatest.flatspec.AnyFlatSpec
@@ -67,7 +67,7 @@ class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with ServedPageSu
   /** The local page with every header the app would send: the controller's, then the CSP filter's. */
   private def local(exchange: HttpExchange): Boolean =
     exchange.getRequestURI.getPath == "/local" && {
-      val result = Await.result(new CspFilter().apply(_ => controller.queue(Some("pl"), 60, false)(FakeRequest()))(FakeRequest()),
+      val result = Await.result(new CspFilter().apply(_ => controller.queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest()))(FakeRequest()),
         tools.SpecTimeouts.Io)
       TestHttpServer.respondWith(exchange, scala.concurrent.Future.successful(result))
     }

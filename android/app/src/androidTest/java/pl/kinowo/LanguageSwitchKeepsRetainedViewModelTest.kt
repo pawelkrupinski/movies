@@ -76,13 +76,7 @@ class LanguageSwitchKeepsRetainedViewModelTest {
 
             // Wait for the locale to actually flip, polling rather than a fixed
             // sleep so the test isn't racy.
-            var label = currentLanguageLabel(scenario)
-            var tries = 0
-            while (label != "Sprache" && tries < 50) {
-                Thread.sleep(200)
-                label = currentLanguageLabel(scenario)
-                tries++
-            }
+            val label = pollUntil({ currentLanguageLabel(scenario) }) { it == "Sprache" }
             assertEquals("the new locale must be forced after the recreate", "Sprache", label)
 
             assertSame(

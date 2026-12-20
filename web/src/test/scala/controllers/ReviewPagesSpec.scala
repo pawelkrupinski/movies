@@ -40,7 +40,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
 
   "every review page" should "404 in production" in {
     val prod = controller(Mode.Prod)
-    Seq(prod.queue(None, 60, false), prod.matchable(None, 0.5, None, 60, false), prod.recent(None, 48, 60, false), prod.history(),
+    Seq(prod.queue(None, 60, AnsweredCards.Hidden), prod.matchable(None, 0.5, None, 60, AnsweredCards.Hidden), prod.recent(None, 48, 60, AnsweredCards.Hidden), prod.history(),
       prod.exportLabels()).foreach(action => status(action(FakeRequest())) shouldBe NOT_FOUND)
     status(prod.answer()(FakeRequest().withBody(Json.obj()))) shouldBe NOT_FOUND
     status(controller(Mode.Prod, tmdbPosters = Some(howlsLookup)).tmdbPoster(4935, Some("pl"))(FakeRequest())) shouldBe NOT_FOUND
@@ -68,9 +68,9 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
       "agent judged 2026-10-22 (test): Miyazaki's, the venue's year 2004", judged = "2026-10-22")))
     Files.writeString(ReviewDigest.candidatesPath(labels), ReviewDigest.CandidatesHeader +
       "\nde\tRaststätte\tLatcho Drom\ttmdb:1247239\tLatcho Drom - Good Road (2024)\t2026-10-23\tlooks wrong: a 19′ short\n")
-    status(controller(Mode.Prod, labels = labels).agentJudged(None, None, 20, false)(FakeRequest())) shouldBe NOT_FOUND
+    status(controller(Mode.Prod, labels = labels).agentJudged(None, None, 20, AnsweredCards.Hidden)(FakeRequest())) shouldBe NOT_FOUND
     val dev  = controller(Mode.Dev, labels = labels, tmdbPosters = Some(howlsLookup))
-    val html = contentAsString(dev.agentJudged(None, None, 20, false)(FakeRequest()))
+    val html = contentAsString(dev.agentJudged(None, None, 20, AnsweredCards.Hidden)(FakeRequest()))
     html.indexOf("Ruchomy zamek Hauru") should (be > 0 and be < html.indexOf("Latcho Drom"))   // Poland's before Germany's
     html should include("<b>Howl&#x27;s Moving Castle</b>")   // the row files no title: TMDB's
     html should include("<b>Latcho Drom - Good Road</b>")
@@ -80,12 +80,12 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     html should include("looks wrong: a 19′ short")
     html should include("/debug/review/listing?country=de&amp;venue=Rastst%C3%A4tte&amp;title=Latcho")
     html should include("/debug/review/tmdb-poster/1247239?country=de")
-    contentAsString(dev.agentJudged(Some("de"), None, 20, false)(FakeRequest())) should not include "Ruchomy zamek Hauru"
+    contentAsString(dev.agentJudged(Some("de"), None, 20, AnsweredCards.Hidden)(FakeRequest())) should not include "Ruchomy zamek Hauru"
     // answered: the agent's row becomes the user's, and leaves the digest
     val item = ReviewDigest.pending(LabelsTsv.read(labels), Nil).head
     status(dev.answer()(FakeRequest().withBody(Json.obj("card" -> item.payload, "verdict" -> "right")))) shouldBe OK
     LabelsTsv.read(labels).head.note should startWith("review page: right: tmdb:4935 (was: right: agent judged")
-    contentAsString(dev.agentJudged(None, None, 20, false)(FakeRequest())) should (not include "Ruchomy zamek Hauru" and include("Latcho Drom"))
+    contentAsString(dev.agentJudged(None, None, 20, AnsweredCards.Hidden)(FakeRequest())) should (not include "Ruchomy zamek Hauru" and include("Latcho Drom"))
   }
 
   it should "offer to confirm or reject only a right or wrong verdict, and ask an undecided one for its verdict" in {
@@ -94,7 +94,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
       LabelRow("pl", "Kino Opalenica", "Ruchomy zamek Hauru", "tmdb:4935", "right", "AGENT-JUDGED 2026-10-22 (test): Miyazaki's", judged = "2026-10-22"),
       LabelRow("pl", "Kino Opalenica", "Psy 3", "tmdb:77", "wrong", "AGENT-JUDGED 2026-10-22 (test): another Psy", judged = "2026-10-22"),
       LabelRow("pl", "Kino Opalenica", "Seans niespodzianka", "tmdb:88", "undecided", "AGENT-JUDGED 2026-10-22 (test): no facts either way", judged = "2026-10-22")))
-    val html = contentAsString(controller(Mode.Dev, labels = labels).agentJudged(None, Some("agent"), 20, false)(FakeRequest()))
+    val html = contentAsString(controller(Mode.Dev, labels = labels).agentJudged(None, Some("agent"), 20, AnsweredCards.Hidden)(FakeRequest()))
     // each card's verdict buttons, as (label, data-verdict) pairs, by billing
     val Card    = """(?s)<article class="card.*?</article>""".r
     val Button  = """<button type="button" class="btn (?:yes|none)[^"]*" data-verdict="(right|wrong)">([^<]+)</button>""".r
@@ -120,11 +120,11 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     Files.createDirectories(cards.getParent)
     Files.writeString(cards, "# cards\n\n## pl · «Ruchomy zamek Hauru» → tmdb:4935 Howl's Moving Castle\nsuggested: right, decisive\n\n## pl · «Other» → tmdb:1 Other\nnot this\n")
     val dev = controller(Mode.Dev, labels = labels)
-    val agent = contentAsString(dev.agentJudged(None, Some("agent"), 20, false)(FakeRequest()))
+    val agent = contentAsString(dev.agentJudged(None, Some("agent"), 20, AnsweredCards.Hidden)(FakeRequest()))
     agent should (include("Ruchomy zamek Hauru") and not include "Latcho Drom")
     agent should (include("Confirm right") and include("data-verdict=\"wrong\"") and include("Other film"))
     agent should (include("Kino Inne") and include("tmdb:77") and include("suggested: right, decisive") and not include "not this")
-    contentAsString(dev.agentJudged(None, Some("candidate"), 20, false)(FakeRequest())) should (include("Latcho Drom") and not include "Ruchomy zamek Hauru")
+    contentAsString(dev.agentJudged(None, Some("candidate"), 20, AnsweredCards.Hidden)(FakeRequest())) should (include("Latcho Drom") and not include "Ruchomy zamek Hauru")
     // another film: the chosen one right, the agent's row in place its own, the file lint-clean in its keys (one row per key)
     val item = ReviewDigest.pending(LabelsTsv.read(labels), Nil).head
     val reply = dev.answer()(FakeRequest().withBody(Json.obj("card" -> item.payload, "verdict" -> "film", "ref" -> "tmdb:999")))
@@ -142,7 +142,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     Files.writeString(ReviewDigest.candidatesPath(labels), ReviewDigest.CandidatesHeader +
       "\nde\tRaststätte\tLatcho Drom\ttmdb:1247239\tLatcho Drom - Good Road (2024)\t2026-10-23\tlooks wrong: a 19′ short\n")
     val c = new ReviewServer(Mode.Dev, new ReviewAnswers(new InMemoryReviewAnswerStore), labels, clock, labelsFile = LabelsFile.Unconfigured)
-    def kinds = "Agent-judged \\d+|Candidates \\d+".r.findAllIn(contentAsString(c.agentJudged(None, None, 20, false)(FakeRequest()))).toSeq
+    def kinds = "Agent-judged \\d+|Candidates \\d+".r.findAllIn(contentAsString(c.agentJudged(None, None, 20, AnsweredCards.Hidden)(FakeRequest()))).toSeq
     kinds shouldBe Seq("Agent-judged 1", "Candidates 1")
     val item = ReviewDigest.pending(LabelsTsv.read(labels), Nil).head
     status(c.answer()(FakeRequest().withBody(Json.obj("card" -> item.payload, "verdict" -> "right")))) shouldBe OK
@@ -159,7 +159,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     status(dev.answer()(FakeRequest().withBody(Json.obj("card" -> queue, "verdict" -> "right")))) shouldBe OK
     // the queue's answer wrote Franz right and left the agent's tmdb:77 row the agent's: still awaiting the user
     LabelsTsv.read(labels).map(r => (r.film, r.verdict)) shouldBe Seq(("tmdb:77", "wrong"), ("tmdb:1157322", "right"))
-    val html = contentAsString(dev.agentJudged(Some("pl"), None, 20, false)(FakeRequest()))
+    val html = contentAsString(dev.agentJudged(Some("pl"), None, 20, AnsweredCards.Hidden)(FakeRequest()))
     html should include("FRANZ KAFKA")
     html should include("agent judged wrong · 2026-10-22")
   }
@@ -168,7 +168,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val labels = tempDirectory("agent-judged-limit").resolve("identity-judgements.tsv")
     LabelsTsv.write(labels, (1 to 5).map(i => LabelRow("pl", "Kino Opalenica", s"Film $i", s"tmdb:$i", "right",
       s"AGENT-JUDGED 2026-11-13 (test, confidence ${if (i == 5) "medium" else "high"}): x", judged = "2026-11-13")))
-    val html = contentAsString(controller(Mode.Dev, labels = labels).agentJudged(Some("pl"), None, 2, false)(FakeRequest()))
+    val html = contentAsString(controller(Mode.Dev, labels = labels).agentJudged(Some("pl"), None, 2, AnsweredCards.Hidden)(FakeRequest()))
     html should include("2 shown of 5")
     html should include("3 more beyond the limit")
     html should include("limit=4")
@@ -186,7 +186,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
   }
 
   "the queue" should "render the unmatched clusters with the venue's facts, the candidates and the explanation" in {
-    val html = contentAsString(controller(Mode.Dev).queue(Some("pl"), 60, false)(FakeRequest()))
+    val html = contentAsString(controller(Mode.Dev).queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest()))
     html should include("FRANZ KAFKA")
     html should include("""href="https://www.bilety24.pl/kino/967-franz-kafka-165208"""")
     html should include("Biografia Kafki.")                                 // the venue's synopsis
@@ -200,12 +200,12 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
   }
 
   it should "send the policy that lets it load the published review pages' Google fonts" in {
-    val result = controller(Mode.Dev).queue(Some("pl"), 60, false)(FakeRequest())
+    val result = controller(Mode.Dev).queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest())
     headers(result).get("Content-Security-Policy") shouldBe Some(controllers.CspFilter.WithGoogleFonts)
   }
 
   it should "badge an unmatched card with its best candidate's probability, the no-match confidence named in the fold-out" in {
-    val html = contentAsString(controller(Mode.Dev).queue(Some("pl"), 60, false)(FakeRequest()))
+    val html = contentAsString(controller(Mode.Dev).queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest()))
     html should include("""<span class="conf" title="best candidate">86.4%</span>""")
     html should not include "no match 14.0%"
     html should include("<li>BelowThreshold · no-match confidence 14.0%</li>")
@@ -217,7 +217,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     def queueOver(films: Map[TmdbId, FilmCard], records: Map[TmdbId, FilmCard]) = contentAsString(new ReviewPages(
       Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> new InMemoryReviewSource(Seq(heldDecision),
         filmsHeld = films, recordsHeld = records)), new ReviewAnswers(new InMemoryReviewAnswerStore),
-      tempFile("labels", ".tsv"), clock).queue(Some("pl"), 60, false)(FakeRequest()))
+      tempFile("labels", ".tsv"), clock).queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest()))
     val record = FilmCard(kafka.tmdb, Some(ImdbId("tt22963134")), Some("Franz (TMDB)"), Some("Franz"), Some(2025), Seq("Agnieszka Holland"), Some(127), None, None)
 
     val recordOnly = queueOver(Map.empty, Map(kafka.tmdb -> record))
@@ -245,7 +245,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
       slotsHeld = Map(Held -> SlotFacts(VenueFacts(cast = venue), now), fed -> SlotFacts(VenueFacts(year = Some(2025), cast = catalog), now)),
       feedsHeld = ReviewFixtures.webediaFeedOf(fed),
       recordsHeld = Map(kafka.tmdb -> kafka.copy(cast = tmdb)))), new ReviewAnswers(new InMemoryReviewAnswerStore),
-      tempFile("labels", ".tsv"), clock).queue(Some("pl"), 60, false)(FakeRequest()))
+      tempFile("labels", ".tsv"), clock).queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest()))
     // the venue's: its first five, the other three behind "+3 more", every name escaped
     html should include("<summary>Venue Actor 1, Venue Actor 2, Venue Actor 3, Venue Actor 4, Venue Actor 5 <span class=\"more\">+3 more</span></summary>")
     html should include("Venue Actor 6, Venue Actor 7, &lt;b&gt;Bold&lt;/b&gt; &amp; Co")
@@ -258,20 +258,20 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
 
   "the matchable page" should "show the basis and the veto's reason, filterable by basis" in {
     val c = controller(Mode.Dev)
-    val all = contentAsString(c.matchable(Some("pl"), 0.5, None, 60, false)(FakeRequest()))
+    val all = contentAsString(c.matchable(Some("pl"), 0.5, None, 60, AnsweredCards.Hidden)(FakeRequest()))
     all should include("BelowThreshold (1)")
     all should include("Vetoed (1)")
     all should include("denied: another house&#x27;s season production")
-    val vetoed = contentAsString(c.matchable(Some("pl"), 0.5, Some("Vetoed"), 60, false)(FakeRequest()))
+    val vetoed = contentAsString(c.matchable(Some("pl"), 0.5, Some("Vetoed"), 60, AnsweredCards.Hidden)(FakeRequest()))
     vetoed should include("Macbeth")
     vetoed should not include "FRANZ KAFKA"
   }
 
   "the recently matched page" should "list the clusters matched in the window, by the slot write time" in {
-    val html = contentAsString(controller(Mode.Dev).recent(Some("pl"), 48, 60, false)(FakeRequest()))
+    val html = contentAsString(controller(Mode.Dev).recent(Some("pl"), 48, 60, AnsweredCards.Hidden)(FakeRequest()))
     html should include("Klondike")
     html should include("2026-10-06 09:00 UTC")
-    contentAsString(controller(Mode.Dev).recent(Some("pl"), 0, 60, false)(FakeRequest())) should not include "Klondike"
+    contentAsString(controller(Mode.Dev).recent(Some("pl"), 0, 60, AnsweredCards.Hidden)(FakeRequest())) should not include "Klondike"
   }
 
   "an answer" should "take its cluster out of the queue, an undo bring it back, each written into identity-judgements.tsv as it is given" in {
@@ -284,8 +284,8 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     (reply \ "path").as[String] shouldBe labels.toString
     // in the file at once, in the review page's own words: no export step
     LabelsTsv.read(labels) shouldBe Seq(LabelRow("pl", "Kino Opalenica", "FRANZ KAFKA", "tmdb:1157322", "right", "review page: right: Franz (2025)"))
-    contentAsString(c.queue(Some("pl"), 60, false)(FakeRequest())) should not include "FRANZ KAFKA"
-    contentAsString(c.queue(Some("pl"), 60, true)(FakeRequest())) should include("""class="btn yes right on" data-verdict="right">Right film""")
+    contentAsString(c.queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest())) should not include "FRANZ KAFKA"
+    contentAsString(c.queue(Some("pl"), 60, AnsweredCards.Shown)(FakeRequest())) should include("""class="btn yes right on" data-verdict="right">Right film""")
     (contentAsJson(c.exportLabels()(FakeRequest())) \ "alreadyUsed").as[Int] shouldBe 1   // written once: not again
 
     // the undo a minute later takes the undone answer's row back as it is given
@@ -293,7 +293,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val undone = contentAsJson(later.answer()(FakeRequest().withBody(Json.obj("card" -> card, "verdict" -> "undo"))))
     (undone \ "exported").as[String] should include("1 row of withdrawn answers taken back")
     LabelsTsv.read(labels) shouldBe empty
-    contentAsString(c.queue(Some("pl"), 60, false)(FakeRequest())) should include("FRANZ KAFKA")
+    contentAsString(c.queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest())) should include("FRANZ KAFKA")
     status(c.answer()(FakeRequest().withBody(Json.obj("card" -> card, "verdict" -> "film")))) shouldBe BAD_REQUEST
   }
 
@@ -315,7 +315,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val c = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev,
       Map(Country.Poland -> new InMemoryReviewSource(Seq(heldDecision, crowded, matchedDecision, pooled))),
       new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), clock)
-    val html = contentAsString(c.queue(Some("pl"), 60, false)(FakeRequest()))
+    val html = contentAsString(c.queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest()))
     val order = Seq("Kandydaci śmierci", "FRANZ KAFKA", "Dolly").map(t => html.indexOf(s"""<span class="raw-title">$t</span>"""))
     order should not contain -1
     order shouldBe order.sorted
@@ -329,10 +329,10 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val answers = new ReviewAnswers(new InMemoryReviewAnswerStore)
     val labels  = tempFile("labels", ".tsv")
     val c       = controller(Mode.Dev, answers, labels)
-    contentAsString(c.queue(Some("pl"), 60, false)(FakeRequest())) should include("""data-verdict="unsure">Can't determine""")
+    contentAsString(c.queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest())) should include("""data-verdict="unsure">Can't determine""")
     val card    = heldCard
     val reply = contentAsJson(c.answer()(FakeRequest().withBody(Json.obj("card" -> card, "verdict" -> "unsure"))))
-    contentAsString(c.queue(Some("pl"), 60, false)(FakeRequest())) should not include "FRANZ KAFKA"
+    contentAsString(c.queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest())) should not include "FRANZ KAFKA"
 
     (reply \ "exported").as[String] should startWith("identity-judgements.tsv: 0 added")
     (reply \ "exported").as[String] should not include "not exported"   // no film to label is the answer, not a gap
@@ -350,7 +350,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val c = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev,
       Map(Country.Poland -> meeting(Seq(heldDecision)), Country.UnitedKingdom -> meeting(Nil)),
       new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), clock)
-    val html = contentAsString(c.queue(None, 60, false)(FakeRequest()))
+    val html = contentAsString(c.queue(None, 60, AnsweredCards.Hidden)(FakeRequest()))
     html should not include "could not read"
     html should include("FRANZ KAFKA")
   }
@@ -371,7 +371,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
       def updatedSince(since: Instant)      = meet(source.updatedSince(since))
     }
     val html = contentAsString(new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> meeting),
-      new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), clock).recent(Some("pl"), 48, 60, false)(FakeRequest()))
+      new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), clock).recent(Some("pl"), 48, 60, AnsweredCards.Hidden)(FakeRequest()))
     html should not include "could not read"
     html should include("Klondike")
   }
@@ -401,9 +401,9 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     }
     val c = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> rereading),
       new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), clock)
-    contentAsString(c.queue(Some("pl"), 60, false)(FakeRequest())) should include("FRANZ KAFKA")
+    contentAsString(c.queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest())) should include("FRANZ KAFKA")
     held = Seq(vetoedDecision)
-    val html = contentAsString(c.queue(Some("pl"), 60, false)(FakeRequest()))
+    val html = contentAsString(c.queue(Some("pl"), 60, AnsweredCards.Hidden)(FakeRequest()))
     html should include("Macbeth")
     html should not include "FRANZ KAFKA"
   }

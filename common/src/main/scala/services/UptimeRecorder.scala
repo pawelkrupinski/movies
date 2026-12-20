@@ -14,6 +14,9 @@ trait UptimeRecorder {
   /** A successful call that was not timed (a browser image-load event). */
   def recordSuccess(service: String): Unit
 
+  /** `recordSuccess` stamped at `at`, a moment the caller already read: a call chain reads the clock once. */
+  def recordSuccessAt(service: String, at: java.time.Instant): Unit
+
   /** Record a successful call along with how long it took, so the uptime page
    *  can show per-service average latency (1h + total). For a cinema scrape,
    *  `thin` says the listing held screenings but none in the near term (see
@@ -38,6 +41,9 @@ trait UptimeRecorder {
   def recordEmpty(service: String, durationMs: Long): Unit
 
   def recordFailure(service: String, error: String): Unit
+
+  /** `recordFailure` stamped at `at`, a moment the caller already read. */
+  def recordFailureAt(service: String, error: String, at: java.time.Instant): Unit
 
   /** Attach `tags` to `service`, replacing any existing set; returns whether a
    *  Mongo write was made. The rules — and why a no-op set must NOT write — are

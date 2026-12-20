@@ -139,16 +139,18 @@ class UptimeMonitor(
   def addListener(f: BucketListener): Unit = { listeners.add(f); () }
   def removeListener(f: BucketListener): Unit = { listeners.remove(f); () }
 
-  def recordSuccess(service: String): Unit = countSuccess(service, None, fallback = false, ListingThinness.Ordinary)
+  def recordSuccess(service: String): Unit = recordSuccessAt(service, clock.instant())
+
+  def recordSuccessAt(service: String, at: java.time.Instant): Unit = countSuccess(service, at, None, fallback = false, ListingThinness.Ordinary)
 
   def recordSuccess(service: String, durationMs: Long, thin: ListingThinness): Unit =
-    countSuccess(service, Some(durationMs), fallback = false, thin)
+    countSuccess(service, clock.instant(), Some(durationMs), fallback = false, thin)
 
   def recordFallbackSuccess(service: String, durationMs: Long, thin: ListingThinness): Unit =
-    countSuccess(service, Some(durationMs), fallback = true, thin)
+    countSuccess(service, clock.instant(), Some(durationMs), fallback = true, thin)
 
-  private def countSuccess(service: String, durationMs: Option[Long], fallback: Boolean, thin: ListingThinness): Unit = {
-    val bucket = currentBucket(service)
+  private def countSuccess(service: String, at: java.time.Instant, durationMs: Option[Long], fallback: Boolean, thin: ListingThinness): Unit = {
+    val bucket = currentBucket(service, at)
     bucket.successes.incrementAndGet()
     durationMs.foreach { ms =>
       bucket.durationSumMs.addAndGet(ms)
@@ -161,7 +163,7 @@ class UptimeMonitor(
   }
 
   def recordEmpty(service: String, durationMs: Long): Unit = {
-    val bucket = currentBucket(service)
+    val bucket = currentBucket(service, clock.instant())
     bucket.zeroes.incrementAndGet()
     bucket.durationSumMs.addAndGet(durationMs)
     bucket.durationCount.incrementAndGet()
@@ -188,8 +190,10 @@ class UptimeMonitor(
     }
   }
 
-  def recordFailure(service: String, error: String): Unit = {
-    val bucket = currentBucket(service)
+  def recordFailure(service: String, error: String): Unit = recordFailureAt(service, error, clock.instant())
+
+  def recordFailureAt(service: String, error: String, at: java.time.Instant): Unit = {
+    val bucket = currentBucket(service, at)
     bucket.failures.incrementAndGet()
     if (bucket.errors.size() < MaxErrorsPerBucket) bucket.errors.add(error)
     bucket.dirty.set(true)
@@ -264,8 +268,8 @@ class UptimeMonitor(
 
   def serviceTagsSnapshot(): Map[String, Set[String]] = serviceTags.snapshot()
 
-  private def currentBucket(service: String): Bucket = {
-    val timestamp = bucketTimestamp(clock.millis())
+  private def currentBucket(service: String, at: java.time.Instant): Bucket = {
+    val timestamp = bucketTimestamp(at.toEpochMilli)
     val buckets = bucketsOf(bucketStore, service)
     val bucket = bucketAt(buckets, timestamp)
     dropExpired(buckets, timestamp)

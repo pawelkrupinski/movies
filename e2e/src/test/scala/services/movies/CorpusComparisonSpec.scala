@@ -1,6 +1,6 @@
 package services.movies
 
-import tools.SpecPool
+import tools.{ExecutorProbes, SpecPool}
 import tools.SpecTimeouts
 
 import controllers.FilmSchedule
@@ -9,7 +9,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.TestReadModel
 
-import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.{Await, ExecutionContext, Future}
 
 /**
@@ -50,24 +49,20 @@ class CorpusComparisonSpec extends AnyFlatSpec with Matchers {
   it should
     "materialise one pass's corpus at a time, so the heap never holds more than the baseline and one other" in {
     val comparison = new CorpusComparison
-    val live = new AtomicInteger()
-    val peak = new AtomicInteger()
+    val running = new ExecutorProbes.InFlight
 
     SpecPool.usingContext(4) { context =>
       implicit val ec: ExecutionContext = context
       Await.result(Future.sequence((0 until 4).map(pass => Future {
         comparison.submit(pass) { () =>
-          peak.updateAndGet(_ max live.incrementAndGet())
-          // Wide enough that four passes arriving together would overlap if the
+          // Held wide enough that four passes arriving together would overlap if the
           // materialisation were not the thing being serialised.
-          Thread.sleep(100)
-          live.decrementAndGet()
-          corpus("Ghost in the Shell")
+          running.holding(100)(corpus("Ghost in the Shell"))
         }
       })), SpecTimeouts.Io)
     }
 
-    peak.get() shouldBe 1
+    running.peak shouldBe 1
     comparison.divergences shouldBe empty
     comparison.reference.rows.map(_.movie.title) shouldBe Seq("Ghost in the Shell")
   }

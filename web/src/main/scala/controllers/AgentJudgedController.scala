@@ -16,19 +16,19 @@ class AgentJudgedController(cc: ControllerComponents, environment: Mode, takes: 
 
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 
-  def agentJudged(country: Option[String], kind: Option[String], limit: Int, answered: Boolean): Action[AnyContent] = Action {
+  def agentJudged(country: Option[String], kind: Option[String], limit: Int, answered: AnsweredCards): Action[AnyContent] = Action {
     devOnly {
       val taken = takes.read(country, kind)
       val (clusters, errors) = reads.clustersOf(taken.items)
       val selected = ReviewQueues.Selected(clusters.map { case (c, _) => c -> None }, errors ++ taken.errors,
         ReviewView.Controls.ofKind(taken.shownKind, taken.open), taken.labelsRead,
         cards.dressed(clusters, taken.labelsRead._1, taken.judgeCards))
-      pages.render(ReviewPage.Digest, country, selected, limit, if (answered) AnsweredCards.Shown else AnsweredCards.Hidden)
+      pages.render(ReviewPage.Digest, country, selected, limit, answered)
     }
   }
 
   /** The Agent-judged tab's old address. */
   def digestMoved(country: Option[String]): Action[AnyContent] = Action {
-    devOnly(Redirect(routes.AgentJudgedController.agentJudged(country, None, ReviewView.DefaultLimit, false)))
+    devOnly(Redirect(routes.AgentJudgedController.agentJudged(country, None, ReviewView.DefaultLimit, AnsweredCards.Hidden)))
   }
 }

@@ -69,30 +69,22 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "default the concurrency cap to 2" in {
-    val active    = new AtomicInteger(0)
-    val maxActive = new AtomicInteger(0)
+    val running = new ExecutorProbes.InFlight
     ParallelDetailFetch("test-default-cap", (1 to 8).map(_.toString), 5.seconds) { url =>
-      val cur = active.incrementAndGet()
-      maxActive.updateAndGet(m => math.max(m, cur))
-      try Thread.sleep(40) finally active.decrementAndGet()
-      url
+      running.holding(40)(url)
     }
-    maxActive.get should be <= 2
+    running.peak should be <= 2
   }
 
   it should "run strictly serially at maxConcurrent = 1 (the day-axis setting)" in {
     // The two-axis clients set maxConcurrent = 1 on their day/event fetch so days
     // are fetched one at a time. Lock that 1 means truly serial — never two at
     // once — since that's the guarantee those call sites now depend on.
-    val active    = new AtomicInteger(0)
-    val maxActive = new AtomicInteger(0)
+    val running = new ExecutorProbes.InFlight
     ParallelDetailFetch("test-serial", (1 to 6).map(_.toString), 5.seconds, maxConcurrent = 1) { url =>
-      val cur = active.incrementAndGet()
-      maxActive.updateAndGet(m => math.max(m, cur))
-      try Thread.sleep(20) finally active.decrementAndGet()
-      url
+      running.holding(20)(url)
     }
-    maxActive.get shouldBe 1
+    running.peak shouldBe 1
   }
 
   it should "propagate exceptions from the fetch function" in {
@@ -107,17 +99,13 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
   it should "cap concurrent fetches at maxConcurrent" in {
     // Without the cap a cinema with many films spins up one parsing thread per
     // film at once, spiking the (single) vCPU on a cold-start scrape.
-    val active    = new AtomicInteger(0)
-    val maxActive = new AtomicInteger(0)
+    val running = new ExecutorProbes.InFlight
     val urls      = (1 to 8).map(_.toString)
     val result = ParallelDetailFetch("test-cap", urls, 10.seconds, maxConcurrent = 2) { url =>
-      val cur = active.incrementAndGet()
-      maxActive.updateAndGet(m => math.max(m, cur))
-      try Thread.sleep(40) finally active.decrementAndGet()
-      url
+      running.holding(40)(url)
     }
     result.size  shouldBe 8
-    maxActive.get should be <= 2
+    running.peak should be <= 2
   }
 
   // `keyed` is the shape every cinema client uses: keep the caller's domain key
@@ -149,16 +137,12 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "cap concurrent fetches at maxConcurrent regardless of key count" in {
-    val active    = new AtomicInteger(0)
-    val maxActive = new AtomicInteger(0)
+    val running = new ExecutorProbes.InFlight
     val keys      = (1 to 30).map(i => s"film-$i")
     val result = ParallelDetailFetch.keyed("test-keyed-cap", keys, 10.seconds, maxConcurrent = 6)(k => s"https://x/$k") { _ =>
-      val cur = active.incrementAndGet()
-      maxActive.updateAndGet(m => math.max(m, cur))
-      try Thread.sleep(20) finally active.decrementAndGet()
-      "ok"
+      running.holding(20)("ok")
     }
     result.size shouldBe 30
-    maxActive.get should be <= 6
+    running.peak should be <= 6
   }
 }

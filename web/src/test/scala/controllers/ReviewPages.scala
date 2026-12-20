@@ -21,11 +21,11 @@ final class ReviewPages(cc: ControllerComponents, environment: Mode, sources: Ma
   val listings    = new ReviewListingController(cc, environment, listingReads, labels, notices)
   val posters     = new TmdbPosterController(cc, environment, tmdbPosters)
 
-  def queue(country: Option[String], limit: Int, answered: Boolean) = queues.queue(country, limit, answered)
-  def matchable(country: Option[String], min: Double, basis: Option[String], limit: Int, answered: Boolean) =
+  def queue(country: Option[String], limit: Int, answered: AnsweredCards) = queues.queue(country, limit, answered)
+  def matchable(country: Option[String], min: Double, basis: Option[String], limit: Int, answered: AnsweredCards) =
     queues.matchable(country, min, basis, limit, answered)
-  def recent(country: Option[String], hours: Int, limit: Int, answered: Boolean) = queues.recent(country, hours, limit, answered)
-  def agentJudged(country: Option[String], kind: Option[String], limit: Int, answered: Boolean) =
+  def recent(country: Option[String], hours: Int, limit: Int, answered: AnsweredCards) = queues.recent(country, hours, limit, answered)
+  def agentJudged(country: Option[String], kind: Option[String], limit: Int, answered: AnsweredCards) =
     agentJudgedPages.agentJudged(country, kind, limit, answered)
   def digestMoved(country: Option[String]) = agentJudgedPages.digestMoved(country)
   def why(country: String, cluster: String) = listings.why(country, cluster)

@@ -14,7 +14,7 @@ import scala.util.{Failure, Success, Try}
  * its [[HostPacing.share]] of one budget (`KINOWO_IDENTITY_LIVE_PER_HOST`), so together they ask no more at once than
  * one run did.
  */
-final class HostPacing(budget: Int, retries: Int = 6, backOffMillis: Long = 5000L, sleep: Long => Unit = Thread.sleep) {
+final class HostPacing(budget: Int, retries: Int = 6, backOffMillis: Long = 5000L, sleep: Long => Unit = Sleep.BlockingMillis) {
 
   private val hosts = new ConcurrentHashMap[String, AdaptiveLimit]()
 

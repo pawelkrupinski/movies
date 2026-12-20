@@ -205,12 +205,14 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
 
   // One at a time, a US boot's first projection waited on ~2,250 films' round-trips in a row.
   it should "write films nothing else holds or takes side by side" in {
-    val inFlight = new java.util.concurrent.atomic.AtomicInteger
-    val most     = new java.util.concurrent.atomic.AtomicInteger
+    // Two writes meet inside `upsert`: they overlap, or the first one's wait times out and the test fails.
+    val pair  = new java.util.concurrent.CountDownLatch(2)
+    val met   = new java.util.concurrent.atomic.AtomicBoolean(false)
     val slow = new InMemoryMovieRepository(normalizer = normalizer) {
       override def upsert(film: models.FilmId, key: CacheKey, e: models.MovieRecord): services.movies.WriteOutcome = {
-        most.accumulateAndGet(inFlight.incrementAndGet(), math.max)
-        try { Thread.sleep(50); super.upsert(film, key, e) } finally { inFlight.decrementAndGet(); () }
+        pair.countDown()
+        if (pair.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) met.set(true)
+        super.upsert(film, key, e)
       }
     }
     val w = World(slow)
@@ -218,7 +220,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.projection.tick().written shouldBe 3
     w.repository.findAll().map(_.title).sorted shouldBe Seq("Diuna", "Lalka", "Obcy")
     w.showtimes shouldBe allShowtimes
-    most.get should be > 1
+    met.get shouldBe true
   }
 
   "The films a projection writes side by side" should "be only those no other film holds or takes" in {

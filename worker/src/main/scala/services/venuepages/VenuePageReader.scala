@@ -26,7 +26,7 @@ final class VenuePageReader(store: VenuePageStore, schedule: DetailSchedule, ann
     val filing  = VenuePage.answered(key, outcome, now).fold[PageFiling](PageFiling.NotFiled)(file(_, now))
     // After the stamps, so a reader of the store sees the answer this announces.
     if (filing == PageFiling.Filed) announce(VenueDetailRead(key.detailGroup, page))
-    VenuePageRead(outcome, filing)
+    VenuePageRead(outcome, filing, now)
   }
 
   /** File the answer, and only then schedule on it; whether it was filed. */
@@ -39,8 +39,9 @@ enum PageFiling {
   case Filed, NotFiled
 }
 
-/** What reading a page did: what the venue answered, and whether `venue_pages` holds that answer now. */
-final case class VenuePageRead(outcome: DetailFetchOutcome, filing: PageFiling) {
+/** What reading a page did: what the venue answered, whether `venue_pages` holds that answer now, and the moment of
+ *  the read (`at`, its one reading of the clock, which the caller's records share). */
+final case class VenuePageRead(outcome: DetailFetchOutcome, filing: PageFiling, at: java.time.Instant) {
   /** The venue answered and the store did not take it — a write Mongo applied and never acknowledged within its
    *  wait, on a loaded server. Nothing is stamped or announced, so the caller must ask for the page again: done
    *  with, its film is decided without the page's year and director until the page is next due. */

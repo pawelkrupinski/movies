@@ -1,5 +1,7 @@
 package tools
 
+import scala.util.control.NoStackTrace
+
 /**
  * The host a failed request went to, carried BY ITS FAILURE: an `HttpTimeoutException`, a refused connection or another
  * `IOException` names no URL, and the identity questions' memory releases a failed ask by the host it failed against
@@ -8,7 +10,7 @@ package tools
  * to the ask that reads it ([[of]]; `FailedAskHost.of`).
  */
 final class RequestedHost private (val host: String)
-    extends RuntimeException(s"requested host $host", null, false, false)
+    extends RuntimeException(s"requested host $host") with NoStackTrace
 
 object RequestedHost {
   /** `failure`, a request to `host`'s: marked once, by the innermost breaker it passed. */

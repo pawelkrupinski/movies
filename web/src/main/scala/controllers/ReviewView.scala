@@ -1,11 +1,24 @@
 package controllers
 
+import play.api.mvc.QueryStringBindable
 import services.identity.measures.ResolverDecision
 import services.review.*
 
 /** Whether a review page lists the clusters already answered. */
 enum AnsweredCards {
   case Shown, Hidden
+}
+
+object AnsweredCards {
+  /** The routes' `answered` query flag: `answered=true` shows them, absent or any other value hides them; unbinds as `answered=true` / `answered=false`. */
+  given QueryStringBindable[AnsweredCards] = new QueryStringBindable[AnsweredCards] {
+    private val booleans = QueryStringBindable.bindableBoolean
+
+    override def bind(key: String, params: Map[String, Seq[String]]): Option[Either[String, AnsweredCards]] =
+      booleans.bind(key, params).map(_.map(shown => if (shown) Shown else Hidden))
+
+    override def unbind(key: String, value: AnsweredCards): String = booleans.unbind(key, value == Shown)
+  }
 }
 
 /** Everything `review.scala.html` renders. */

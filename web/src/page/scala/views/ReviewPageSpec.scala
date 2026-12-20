@@ -1,7 +1,7 @@
 package views
 
 import com.sun.net.httpserver.HttpExchange
-import controllers.{ReviewAnswerController, ReviewPages, ReviewView}
+import controllers.{AnsweredCards, ReviewAnswerController, ReviewPages, ReviewView}
 import models.{Country, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -144,22 +144,22 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite with
 
   /** The pages served at a fixed address, each rendered by its controller when asked. */
   private lazy val fixedPages: Map[String, () => String] = Map(
-    "/debug/review?country=pl" -> (() => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
-    "/debug/review?country=pl&answered=true" -> (() => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, true)(FakeRequest()))),
-    "/debug/review/recent?country=pl" -> (() => contentAsString(controller.recent(Some("pl"), 48, ReviewView.DefaultLimit, false)(FakeRequest()))),
-    "/de/review"      -> (() => contentAsString(german.queue(Some("de"), ReviewView.DefaultLimit, false)(FakeRequest()))),
-    "/cast/review"    -> (() => contentAsString(cast.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
-    "/listed/review"  -> (() => contentAsString(listed.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
-    "/crowded/review" -> (() => contentAsString(crowded.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
-    "/digest/review"  -> (() => contentAsString(digest.agentJudged(None, None, 20, false)(FakeRequest()))),
-    "/odblask/review" -> (() => contentAsString(odblask.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))),
+    "/debug/review?country=pl" -> (() => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, AnsweredCards.Hidden)(FakeRequest()))),
+    "/debug/review?country=pl&answered=true" -> (() => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, AnsweredCards.Shown)(FakeRequest()))),
+    "/debug/review/recent?country=pl" -> (() => contentAsString(controller.recent(Some("pl"), 48, ReviewView.DefaultLimit, AnsweredCards.Hidden)(FakeRequest()))),
+    "/de/review"      -> (() => contentAsString(german.queue(Some("de"), ReviewView.DefaultLimit, AnsweredCards.Hidden)(FakeRequest()))),
+    "/cast/review"    -> (() => contentAsString(cast.queue(Some("pl"), ReviewView.DefaultLimit, AnsweredCards.Hidden)(FakeRequest()))),
+    "/listed/review"  -> (() => contentAsString(listed.queue(Some("pl"), ReviewView.DefaultLimit, AnsweredCards.Hidden)(FakeRequest()))),
+    "/crowded/review" -> (() => contentAsString(crowded.queue(Some("pl"), ReviewView.DefaultLimit, AnsweredCards.Hidden)(FakeRequest()))),
+    "/digest/review"  -> (() => contentAsString(digest.agentJudged(None, None, 20, AnsweredCards.Hidden)(FakeRequest()))),
+    "/odblask/review" -> (() => contentAsString(odblask.queue(Some("pl"), ReviewView.DefaultLimit, AnsweredCards.Hidden)(FakeRequest()))),
     "/sample/listing" -> (() => {
       val rise = ProdReviewSample.traces("kinowo_uk").find(_.listing.rawTitle == "Rise Fly Fishing Film Tour").get.listing
       contentAsString(sample.listing("uk", Some(rise.venue), rise.rawTitle)(FakeRequest()))
     }),
-    "/sample/review"           -> (() => contentAsString(sample.queue(Some("all"), 200, false)(FakeRequest()))),
-    "/sample/review/matchable" -> (() => contentAsString(sample.matchable(Some("all"), 0.0, None, 200, false)(FakeRequest()))),
-    "/sample/review/recent"    -> (() => contentAsString(sample.recent(Some("all"), 24 * 365, 200, false)(FakeRequest()))))
+    "/sample/review"           -> (() => contentAsString(sample.queue(Some("all"), 200, AnsweredCards.Hidden)(FakeRequest()))),
+    "/sample/review/matchable" -> (() => contentAsString(sample.matchable(Some("all"), 0.0, None, 200, AnsweredCards.Hidden)(FakeRequest()))),
+    "/sample/review/recent"    -> (() => contentAsString(sample.recent(Some("all"), 24 * 365, 200, AnsweredCards.Hidden)(FakeRequest()))))
 
   /** The why page of a cluster, its country and cluster read off the query. */
   private def whyPage(why: String): String = {

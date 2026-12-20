@@ -1,5 +1,7 @@
 package integration
 
+import tools.Sleep
+
 import scala.concurrent.duration._
 import scala.util.control.NonFatal
 
@@ -15,7 +17,7 @@ object RetryWithBackoff {
     stopwatch: _root_.tools.Stopwatch,   // the budget is elapsed time, not a date
     totalBudget: FiniteDuration = 30.seconds,
     initialDelay: FiniteDuration = 100.millis,
-    sleep: Long => Unit = Thread.sleep,
+    sleep: Long => Unit = Sleep.BlockingMillis,
   )(block: => T): T = {
     val started = stopwatch.start()
     var delayMs = initialDelay.toMillis

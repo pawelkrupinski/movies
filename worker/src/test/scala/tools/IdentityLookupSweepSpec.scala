@@ -32,12 +32,11 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
    *  at once counted in `mostInFlight`. */
   private final class Recording(latency: Long = 0) extends IdentityLookups {
     private val asks     = java.util.concurrent.ConcurrentLinkedQueue[String]()
-    private val inFlight = java.util.concurrent.atomic.AtomicInteger()
-    val mostInFlight     = java.util.concurrent.atomic.AtomicInteger()
+    private val running  = new ExecutorProbes.InFlight
+    def mostInFlight: Int = running.peak
     def asked: Seq[String] = scala.jdk.CollectionConverters.IterableHasAsScala(asks).asScala.toSeq
     private def ask(name: String): Unit = {
-      mostInFlight.accumulateAndGet(inFlight.incrementAndGet(), math.max)
-      try { if (latency > 0) Thread.sleep(latency); asks.add(name); () } finally { inFlight.decrementAndGet(); () }
+      running.holding(latency) { asks.add(name); () }
     }
     override def hasDetail(l: Listing): Boolean = l.page.isDefined
     override def detail(l: Listing): Answer[Option[DetailFacts]] = {
@@ -107,8 +106,8 @@ class IdentityLookupSweepSpec extends AnyFlatSpec with Matchers {
     // Named on the pool's threads, as they ask.
     val sideNames = java.util.concurrent.ConcurrentLinkedQueue[String]()
     val sideSummary = IdentityLookupSweep.run(listed, side, titleNormalizer, name => { sideNames.add(name); () }, pool = Some(pool))
-    serial.mostInFlight.get shouldBe 1
-    side.mostInFlight.get should be > 1
+    serial.mostInFlight shouldBe 1
+    side.mostInFlight should be > 1
     side.asked.sorted shouldBe serial.asked.sorted
     scala.jdk.CollectionConverters.IterableHasAsScala(sideNames).asScala.toSeq.sorted shouldBe serialNames.sorted
     sideSummary shouldBe serialSummary

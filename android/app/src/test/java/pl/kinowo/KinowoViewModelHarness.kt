@@ -95,16 +95,19 @@ class KinowoViewModelHarness : ExternalResource() {
         pumpUntil("$millis ms to pass") { System.currentTimeMillis() >= end }
     }
 
-    fun pumpUntil(what: String, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
-        while (!condition()) {
-            check(System.currentTimeMillis() < deadline) { "Timed out after ${TIMEOUT_MS}ms waiting for $what" }
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(5)
-        }
-    }
+    fun pumpUntil(what: String, condition: () -> Boolean) = pumpMainLooperUntil(what, TIMEOUT_MS, condition)
 
     private companion object {
         const val TIMEOUT_MS = 5_000L
+    }
+}
+
+/** Idles Robolectric's main looper until [condition] holds, failing after [timeoutMs] naming what it waited for. */
+fun pumpMainLooperUntil(what: String, timeoutMs: Long, condition: () -> Boolean) {
+    val deadline = System.currentTimeMillis() + timeoutMs
+    while (!condition()) {
+        check(System.currentTimeMillis() < deadline) { "Timed out after ${timeoutMs}ms waiting for $what" }
+        shadowOf(Looper.getMainLooper()).idle()
+        Thread.sleep(5)
     }
 }

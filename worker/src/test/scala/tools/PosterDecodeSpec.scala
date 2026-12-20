@@ -47,7 +47,7 @@ class PosterDecodeSpec extends AnyFlatSpec with Matchers with ScratchDirectories
       reader
     }
     counted.reads.get() shouldBe 8
-    counted.peak.get() should be <= 2
+    counted.peak should be <= 2
   }
 
   // The counter was once an object shared by every test and zeroed by hand, so a test that forgot
@@ -91,15 +91,13 @@ class PosterDecodeSpec extends AnyFlatSpec with Matchers with ScratchDirectories
  *  registry is JVM-wide, so the SPI is registered only for the test's body. */
 private final class CountingReader {
   val reads    = new AtomicInteger(0)
-  val peak     = new AtomicInteger(0)
-  private val inFlight = new AtomicInteger(0)
+  private val running = new ExecutorProbes.InFlight
+  def peak: Int = running.peak
   val spi: ImageReaderSpi = new CountingReader.Spi(this)
 
-  private[tools] def counting[A](body: => A): A = {
+  private[tools] def counting[A](holdMillis: Long)(body: => A): A = {
     reads.incrementAndGet()
-    val now = inFlight.incrementAndGet()
-    peak.updateAndGet(prev => math.max(prev, now))
-    try body finally inFlight.decrementAndGet()
+    running.holding(holdMillis)(body)
   }
 }
 
@@ -150,7 +148,7 @@ private object CountingReader {
     def getStreamMetadata: javax.imageio.metadata.IIOMetadata = null
     def getImageMetadata(imageIndex: Int): javax.imageio.metadata.IIOMetadata = null
     def read(imageIndex: Int, param: ImageReadParam): BufferedImage =
-      counter.counting { Thread.sleep(100); new BufferedImage(40, 60, BufferedImage.TYPE_INT_RGB) }
+      counter.counting(100)(new BufferedImage(40, 60, BufferedImage.TYPE_INT_RGB))
   }
 }
 
