@@ -29,7 +29,7 @@ DESIGN_KINDS = ("suffix", "abbreviation", "optional-boolean", "thread-local", "e
                 "unplaced", "dircycle", "layer", "fanout", "databag", "datafanout", "distance")
 # the kinds the design baseline shares with the coupling one are limited by the design baseline's own `limit` rows, not 0
 DESIGN_LIMITED = ("fanout", "databag", "datafanout", "distance")
-FILE_ORDER = ("swift", "kotlin", "nix", "terraform", "twirl")  # the order the diff prints them in
+FILE_ORDER = ("kotlin", "swift", "nix", "terraform", "twirl")  # the order the diff prints them in
 CLONE = "clone-tokens"  # a limit row, not a frozen row: never a metric of the diff
 
 

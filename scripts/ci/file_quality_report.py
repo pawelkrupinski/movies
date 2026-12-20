@@ -16,8 +16,11 @@ import os
 import sys
 from typing import Callable, List
 
-sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ratchets_lib")]
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name) for name in ("lib", "ratchets_lib")]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # ratchet_report_cli beside it
 import ratchets_path  # noqa: E402
+from code_tools import quality_report  # noqa: E402
+import ratchet_report_cli  # noqa: E402
 
 ratchets_path.enable()
 from ratchets import baseline_ratchet, file_quality, gate_run, quality_languages, rules_table, tool_git  # noqa: E402
@@ -26,11 +29,8 @@ from ratchets.checkout import Checkout  # noqa: E402
 
 def parse(argv: List[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="file-quality-report", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", dest="ratchet", action="store_const", const="check")
-    parser.add_argument("--update", dest="ratchet", action="store_const", const="update")
-    parser.add_argument("--range", action="append", default=[])
+    quality_report.ratchet_arguments(parser)  # --check, --update, --range, --out
     parser.add_argument("--language", action="append", default=[])
-    parser.add_argument("--out")
     parser.add_argument("--served", required=True, help="the languages this entry serves, comma separated (its wrapper's)")
     return parser.parse_args(argv)
 
@@ -41,12 +41,12 @@ def write_over_limit(git: tool_git.Git, checkout: Checkout, args: argparse.Names
     rules = rules_table.load(checkout.files, checkout.registry.setting("design-rules"))
     for row in file_quality.selected(checkout.registry, languages):
         sources = file_quality.sources_of(git, checkout, row)
-        rows = file_quality.kept_rows(file_quality.MEASURES[row.name](row, sources, lambda: file_quality.installed_lizard(pinned)),
-                                      quality_languages.limits_of(rules.limit, row.name))
+        rows = file_quality.MEASURES[row.name](row, sources, lambda: file_quality.installed_lizard(pinned))
         spec = file_quality.spec_for(checkout.registry, row)
-        text = "".join(f"{kind}\t{key}\t{baseline_ratchet.show(value)}\n" for kind, key, value in sorted(rows, key=lambda r: (r[0], r[1]))
-                       if kind == "limit" or baseline_ratchet.gated(spec, key))
-        checkout.files.write_text(os.path.join(args.out, f"{row.name}-over-limit.tsv"), text)
+        current = ratchet_report_cli.over_limit(rows, quality_languages.limits_of(rules.limit, row.name))
+        checkout.files.write_text(os.path.join(args.out, f"{row.name}-over-limit.tsv"), "".join(
+            f"{kind}\t{key}\t{baseline_ratchet.show(value)}\n" for (kind, key), value in sorted(current.items())
+            if kind == "limit" or baseline_ratchet.gated(spec, key)))
     return 0
 
 
