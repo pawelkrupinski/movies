@@ -50,18 +50,19 @@ EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"  # as scripts/ci/qualit
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
 ID_KINDS = ("string-id",)
 JSON_KINDS = ("hand-json",)
-VALUE_CLASS_KINDS = ("value-class-lambda",)  # ratchets.quality.ValueClassLambdas, keyed by a source
+VALUE_CLASS_KINDS = ("value-class-lambda",)  # ratchets.quality.ValueClassLambdas, keyed by `<path>:<line>` (the library, 2026-12-20)
 PORT_KINDS = ("port-bare-impl", "private-transport", "port-subclass-client")
 FAMILY_KINDS = ("family",)  # a family of implementations kept on purpose, keyed by its root's FQN (ratchets.quality.Families)
 KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-clone-lines") + SAFETY_KINDS + ID_KINDS + JSON_KINDS + VALUE_CLASS_KINDS + PORT_KINDS + FAMILY_KINDS  # its EXCEPTED_KINDS
-PER_SOURCE = ("partial-call", "string-id", "hand-json") + VALUE_CLASS_KINDS + PORT_KINDS  # the kinds keyed by a source
+PER_SOURCE = ("partial-call", "string-id", "hand-json") + PORT_KINDS  # the kinds keyed by a source
 # The JSON-LD flattening (the owner, 2026-12-14). JsonText's `parsed` was named too "if it stays" for JSON-LD alone; it still
 # serves other decoders (callers to move to `JsonText.decoded`), so it stays a frozen baseline row instead.
 # And TmdbStore's `bsonOf` (the owner, 2026-12-14): an arbitrary JSON tree converted to BSON for storage, the stored format kept stable.
 HAND_JSON_SOURCES = ("common/src/main/scala/tools/JsonLdNodes.scala", "worker/src/main/scala/services/tmdb/TmdbStore.scala")
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
                          standing="Mixed methods, read call chains and clone groups kept as exceptions")
-FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | <partial-call|string-id|hand-json|value-class-lambda|port-bare-impl|private-transport|port-subclass-client><TAB><path>"
+FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | <partial-call|string-id|hand-json|port-bare-impl|private-transport|port-subclass-client><TAB><path>"
+        " | value-class-lambda<TAB><path>:<line>"
         " | construction-io<TAB><path>:<Type> | family<TAB><root FQN>"
         " | test-clone-lines<TAB><path>"
         " | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>")
@@ -71,6 +72,9 @@ def well_formed(cols: Sequence[str]) -> bool:
     """A `copies` key is its sorted file set (two or more paths), a `partial-call` or `string-id` key a source; any other kind's a `<path>:<Owner.method>`."""
     if cols[0] in PER_SOURCE:
         return cols[1].endswith(".scala") and ":" not in cols[1]
+    if cols[0] in VALUE_CLASS_KINDS:
+        path, _, line = cols[1].rpartition(":")
+        return path.endswith(".scala") and line.isdigit()
     if cols[0] in FAMILY_KINDS:
         return all(part.isidentifier() for part in cols[1].split("."))
     if cols[0] == "test-clone-lines":

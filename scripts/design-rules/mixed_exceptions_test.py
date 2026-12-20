@@ -67,6 +67,14 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.except_(kind="test-clone-lines", key="common/src/test/scala/B.scala|common/src/test/scala/A.scala", limit="2")
         self.fails(rows("test-clone-lines\tcommon/src/test/scala/B.scala|common/src/test/scala/A.scala\t2"), "not `<mixed|clock-reads|repeat-reads|")
 
+    def test_a_value_class_lambda_is_keyed_by_its_line(self) -> None:
+        line = "common/src/test/scala/models/IdsSpec.scala:21"
+        self.except_(kind="value-class-lambda", key=line, limit="1",
+                     why="boxing regression spec: the lambda unwraps a value class on purpose, the shape that once threw")
+        self.assertEqual(0, self.check(rows(f"value-class-lambda\t{line}\t1"))[0])
+        self.except_(kind="value-class-lambda", key="common/src/test/scala/models/IdsSpec.scala", limit="1")
+        self.fails(rows("value-class-lambda\tcommon/src/test/scala/models/IdsSpec.scala\t1"), "not `<mixed|clock-reads|repeat-reads|")
+
     def test_a_safety_kind_is_held_too_a_partial_call_keyed_by_its_source(self) -> None:
         source = "common/a/Codec.scala"
         self.except_(kind="partial-call", key=source, limit="3", why="BSON wire codec: the driver hands absent fields over as null, read at this edge")

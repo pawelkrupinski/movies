@@ -249,8 +249,8 @@ RetiredPlan.of(stampsOf(screenings), stampsOf(slots), roster, cutoff) match {
     round); a deliberate second read -- a read-your-write check after our own write, a compare-and-set retry's refetch --
     carries `// reread: <why>` on its line (or the line above). The measure sees the method, never its arguments: `find(a)`
     and `find(b)` on two lines are a row too -- fetch them in one call.
-  - `scripts/quality-report --out DIR` keeps `mixed-ranked.tsv`: every mixed method by module, most complex first,
-    with the path by which it reaches IO. That file is the work list.
+  - `scripts/quality-report --out DIR` keeps `explain.tsv`: each mixed row with the path by which it reaches
+    IO (the ratchets library ranks none since 2026-12-20; `scripts/ratchet-explain` reads it). That file is the work list.
 
 The Scala measure has known limits. A call through a `Function` value that the method was handed is not followed. Mutable
 shared state is not detected as an effect. A type that implements a port and also does IO itself counts as an adapter

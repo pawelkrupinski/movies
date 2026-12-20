@@ -702,8 +702,8 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    method that does, virtual dispatch included -- outside an ADAPTER (a type implementing a production trait and doing
    IO itself, a `clients` type, or an `adapter<TAB>scala<TAB><path>` row of `design-rules.tsv`) and a composition root;
    `ratchets.quality.MixedMethods` joins those sites with each method's cyclomatic number: `mixed <path>:<Owner.method>` rows of
-   `test/resources/scala-mixed-baseline.tsv` (`scripts/quality-report --update`; `--out DIR`'s `mixed-ranked.tsv` is
-   the work list). **No method stays frozen** (the owner, 2026-12-09): a mixed method is fixed, or kept as a REVIEWED
+   `test/resources/scala-mixed-baseline.tsv` (`scripts/quality-report --update`; `--out DIR`'s `explain.tsv`, each mixed
+   row with the path by which it reaches IO, is the work list). **No method stays frozen** (the owner, 2026-12-09): a mixed method is fixed, or kept as a REVIEWED
    EXCEPTION, a dated row of `test/resources/scala-mixed-exceptions.tsv` (`mixed <path>:<Owner.method> <added>
    <role>: <specific why> <limit>`, linted like the other exception tables, its limit the value it measured: a rise refused, a
    fall lowering it; a row added or loosened needs `Design: <why>`; listed weekly and every standing row monthly), and the

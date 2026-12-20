@@ -201,12 +201,15 @@ def report_lines(c: Check) -> Tuple[List[str], bool, bool]:
                      f"{c.tmp('coupling.fanouts')} {c.tmp('coupling.collaborators')}")
     quality = ratchet_rows(c, "quality", "--quality-plan", "-d", "quality")
     if quality:
-        for name in ("quality.rows", "effects.tsv", "construction.tsv"):
+        for name in ("quality.rows", "effects.tsv", "touches.tsv", "construction.tsv"):
             c.repo.files.remove(c.tmp(name))
-        # the effect sites from the class files first: the mixed rows join them with each method's complexity
-        lines.append(f"effectSites {c.tmp('effects.tsv')} {c.tmp('construction.tsv')}")
+        # the compiled modules and the effect sites from the class files first: the mixed rows join the sites with each
+        # method's complexity, the list rules read the TASTy (coupling.sbt's `qualityRows` alias, its files kept here)
+        lines.append(f"qualityTastyInputs; effectSites {c.tmp('effects.tsv')} {c.tmp('touches.tsv')} {c.tmp('construction.tsv')}")
         lines.append(f"quality/runMain ratchets.quality.QualityReport --root {c.repo.cwd} --rows {c.tmp('quality.rows')} "
-                     f"--effects {c.tmp('effects.tsv')} --construction {c.tmp('construction.tsv')}")
+                     f"--tasty-inputs target/quality/tasty-inputs.tsv --effects {c.tmp('effects.tsv')} "
+                     f"--touches {c.tmp('touches.tsv')} --construction {c.tmp('construction.tsv')} "
+                     f"--collaborators test/resources/coupling-collaborators.tsv")
     return lines, coupling, quality
 
 
