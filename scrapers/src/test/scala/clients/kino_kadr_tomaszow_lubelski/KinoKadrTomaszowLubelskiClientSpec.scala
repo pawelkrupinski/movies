@@ -62,4 +62,23 @@ class KinoKadrTomaszowLubelskiClientSpec extends AnyFlatSpec with Matchers with 
   it should "carry the age badge off the movie-age span" in {
     movies.find(_.movie.title == "Mistyczka").value.ageRating shouldBe Some("13+")
   }
+
+  /** The 2026-12-20 redesign (captured that evening): LiteSpeed now ships the page's inline script as a base64
+   *  `data:` URI, so the nonce is no longer in the page's text; the script publishes its own day list
+   *  (`krpDatesWithFilms`), and a film's title is an `h2`. Only the two listed days are recorded. */
+  private val redesignedClient = new KinoKadrTomaszowLubelskiClient(
+    new FakeHttpFetch("kino-kadr-tomaszow-lubelski-2026-12"), today = LocalDate.of(2026, 12, 20)
+  )
+  private val redesigned = redesignedClient.fetch()
+
+  it should "read the redesigned page: its nonce from the encoded script, its own day list and h2 titles" in {
+    redesigned.map(_.movie.title) should contain theSameElementsAs Seq("Hokus: Królestwo Magii", "Diuna: Część trzecia")
+    val hokus = redesigned.find(_.movie.title == "Hokus: Królestwo Magii").value
+    hokus.showtimes.map(_.dateTime.toString) shouldBe Seq("2026-12-30T16:00", "2027-01-02T16:00")
+    hokus.ageRating shouldBe Some("6+")
+  }
+
+  it should "plan exactly the days the page lists, probing no other day" in {
+    redesignedClient.planChunks() shouldBe Seq("2026-12-30,2027-01-02")
+  }
 }

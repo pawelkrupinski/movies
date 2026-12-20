@@ -1,0 +1,43 @@
+                <article class="movie-card">
+                  <div class="movie-poster">
+                    <img src="https://kinokadr.pl/wp-content/uploads/2026/11/hokus_krolestwo_magii_main_2.jpg" alt="Plakat filmu Hokus: Królestwo Magii" width="440" height="650" loading="lazy" decoding="async">
+                                      </div>
+                  <div class="movie-content">
+                    <h2 class="movie-title">Hokus: Królestwo Magii</h2>
+                    <div class="movie-info">
+                      <span>109 min</span>                                          </div>
+                                            <div class="movie-extra">
+                          <span class="movie-genre">Animowany, Przygodowy</span>                          <span class="movie-audio">Dubbing</span>                          <span class="movie-age">6+</span>                        </div>
+                                        <div class="movie-description collapsed"><p>Nastoletnia dziewczyna odkrywa, że różni się od rówieśników. To początek przygody jej oraz jej mamy w magicznym świecie.</p>
+</div>
+                    <button type="button" class="toggle-desc" aria-expanded="false">Czytaj więcej</button>
+                                            <div class="showtimes-header">Godziny seansów</div>
+                        <div class="showtimes">
+                                                      <div class="showtime"><span>16:00</span></div>
+                                                  </div>
+                                        <div class="ticket-container">
+                                            <a href="https://www.youtube.com/watch?v=rRbrs-FWXwk" class="trailer-btn" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Zwiastun</a>                    </div>
+                  </div>
+                </article>
+                                <article class="movie-card">
+                  <div class="movie-poster">
+                    <img src="https://kinokadr.pl/wp-content/uploads/2026/11/diuna_czesc_trzecia_main_2.jpg" alt="Plakat filmu Diuna: Część trzecia" width="440" height="650" loading="lazy" decoding="async">
+                                      </div>
+                  <div class="movie-content">
+                    <h2 class="movie-title">Diuna: Część trzecia</h2>
+                    <div class="movie-info">
+                      <span>140 min</span>                                          </div>
+                                            <div class="movie-extra">
+                          <span class="movie-genre">Dramat, Sci-Fi</span>                          <span class="movie-audio">Dubbing</span>                          <span class="movie-age">13+</span>                        </div>
+                                        <div class="movie-description collapsed"><p>Muad&#8217;Dib, dziedzic niewyobrażalnej mocy, urzeczywistnia starożytny plan stworzenia superistoty, władcy wśród ludzi, a nie w niebiosach.</p>
+</div>
+                    <button type="button" class="toggle-desc" aria-expanded="false">Czytaj więcej</button>
+                                            <div class="showtimes-header">Godziny seansów</div>
+                        <div class="showtimes">
+                                                      <div class="showtime"><span>18:00</span></div>
+                                                  </div>
+                                        <div class="ticket-container">
+                                            <a href="https://www.youtube.com/watch?v=uJqaGLmZpGo" class="trailer-btn" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Zwiastun</a>                    </div>
+                  </div>
+                </article>
+                

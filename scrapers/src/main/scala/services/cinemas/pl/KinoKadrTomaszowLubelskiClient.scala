@@ -1,7 +1,9 @@
 package services.cinemas.pl
 
+import java.nio.charset.StandardCharsets
 import java.time.format.DateTimeFormatter
 import java.time.{LocalDate, LocalDateTime}
+import java.util.Base64
 
 import scala.jdk.CollectionConverters.*
 
@@ -10,7 +12,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino KADR (Tomaszowski Dom Kultury, Tomaszów Lubelski) — not to be confused
@@ -30,8 +32,15 @@ import tools.{HttpFetch, HttpRead}
  * isn't shared state across chunk tasks) rather than trusting one scraped at
  * `planChunks` time to still be valid whenever `fetchChunk` runs.
  *
+ * Since the 2026-12-20 redesign the site's LiteSpeed cache ships that inline
+ * script as a base64 `data:text/javascript` URI, so the script is read from the
+ * page's text AND its decoded data scripts. The script now also publishes the
+ * days that have films (`krpDatesWithFilms = ["30-12-2026", …]`): the plan is
+ * exactly those days, and only a page without that list is walked day by day.
+ *
  * Per film:
- *   - `h3.movie-title`                        → title
+ *   - `.movie-title`                          → title (an `h3` until the
+ *                                                redesign, an `h2` since)
  *   - `.movie-info` first `span`               → "NN min" runtime
  *   - `.movie-extra span.movie-genre`          → comma-list genres
  *   - `.movie-extra span.movie-audio`          → dub/subtitle badge ("Dubbing")
@@ -58,18 +67,18 @@ class KinoKadrTomaszowLubelskiClient(
   protected def siteUrl: String = RepertoireUrl
 
   def planChunks()(using ListingLedger): Seq[String] = {
-    val nonce = fetchNonce()
-    DayChunks.keys(ScrapeHorizon.liveDays(today) { day => parseDay(postDay(nonce, day), day, cinema).nonEmpty })
+    val script = pageScript()
+    val nonce  = nonceIn(script)
+    DayChunks.keys(listedDays(script, today).getOrElse(
+      ScrapeHorizon.liveDays(today) { day => parseDay(postDay(nonce, day), day, cinema).nonEmpty }))
   }
 
   def fetchChunk(key: String)(using ListingLedger): Seq[CinemaMovie] = {
-    val nonce = fetchNonce()
+    val nonce = nonceIn(pageScript())
     DayChunks.days(key).flatMap(day => parseDay(postDay(nonce, day), day, cinema))
   }
 
-  private def fetchNonce(): String =
-    NoncePat.findFirstMatchIn(HttpRead.page(http, RepertoireUrl)).map(_.group(1))
-      .getOrElse(throw new RuntimeException(s"KinoKadrTomaszowLubelskiClient: no AJAX nonce found on $RepertoireUrl"))
+  private def pageScript(): String = withDataScripts(HttpRead.page(http, RepertoireUrl))
 
   private def postDay(nonce: String, day: LocalDate): String =
     HttpRead.postPage(http, AjaxUrl, s"action=$Action&date=${DateFormat.format(day)}&security=$nonce",
@@ -86,6 +95,27 @@ object KinoKadrTomaszowLubelskiClient {
   private val DateFormat = DateTimeFormatter.ofPattern("dd-MM-yyyy")
 
   private val NoncePat   = """data\.append\(\s*"security"\s*,\s*"([0-9a-f]+)"\s*\)""".r
+  private val DataScript = """data:text/javascript;base64,([A-Za-z0-9+/]+=*)""".r
+  private val DayList    = """krpDatesWithFilms\s*=\s*\[([^\]]*)\]""".r
+  private val ListedDay  = """"(\d{2})-(\d{2})-(\d{4})"""".r
+
+  /** The page's text followed by every base64 `data:` script it carries, decoded: LiteSpeed moves an inline script
+   *  into one. A run whose length no base64 text can have (4n + 1) is not one, and is left out. */
+  private def withDataScripts(html: String): String =
+    (html +: DataScript.findAllMatchIn(html).map(_.group(1)).filter(_.length % 4 != 1).toSeq
+      .map(encoded => new String(Base64.getDecoder.decode(encoded), StandardCharsets.UTF_8))).mkString("\n")
+
+  private def nonceIn(script: String): String =
+    NoncePat.findFirstMatchIn(script).map(_.group(1))
+      .getOrElse(throw new RuntimeException(s"KinoKadrTomaszowLubelskiClient: no AJAX nonce found on $RepertoireUrl"))
+
+  /** The days the page says have films, from `today` on within the horizon; none when the page publishes no list. */
+  private def listedDays(script: String, today: LocalDate): Option[Seq[LocalDate]] =
+    DayList.findFirstMatchIn(script).map { list =>
+      ListedDay.findAllMatchIn(list.group(1)).toSeq
+        .flatMap(day => TimeValue.of(LocalDate.of(day.group(3).toInt, day.group(2).toInt, day.group(1).toInt)))
+        .filter(ScrapeHorizon.includes(today)).distinct.sortBy(_.toEpochDay)
+    }
 
   private[cinemas] def parseDay(html: String, day: LocalDate, cinema: Cinema): Seq[CinemaMovie] =
     Jsoup.parse(html, BaseUrl).select("article.movie-card").asScala.toSeq.flatMap(parseFilm(_, day, cinema))
@@ -99,7 +129,7 @@ object KinoKadrTomaszowLubelskiClient {
       .map(t => Showtime(LocalDateTime.of(day, t), None, format = format))
 
     for {
-      title <- Option(article.selectFirst("h3.movie-title")).map(_.text.trim).filter(_.nonEmpty)
+      title <- Option(article.selectFirst(".movie-title")).map(_.text.trim).filter(_.nonEmpty)
       if showtimes.nonEmpty
     } yield CinemaMovie(
       movie     = Movie(
