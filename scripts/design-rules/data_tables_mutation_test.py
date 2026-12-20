@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """THE DATA TABLES' CHECK FAILS CLOSED, proved by mutation (design_check_mutation_test.py's model): each mutant below is
-scripts/design-rules/ with ONE check of data_tables.py, or of the exception model it asks (exemptions.py), taken out, and
+scripts/design-rules/ with ONE check of data_tables.py taken out (the exception model it asks, and the table command line, are the shared library's, held by its tests), and
 data_tables_test.py must FAIL against every one. A mutant is applied by exact text; a mutant whose text is not in its file
 exactly once fails this test too (re-aim it). The mutated copy runs beside links to the real scripts/lib and scripts/ci."""
 from __future__ import annotations
@@ -21,17 +21,7 @@ TEST = os.path.join(HERE, "data_tables_test.py")
 # name -> (file, exact text in it, what replaces it)
 MUTANTS: Dict[str, Tuple[str, str, str]] = {
     "a table holding logic passes": ("data_tables.py", "        if key in data:\n            continue", "        if True:\n            continue"),
-    "a malformed row is skipped": ("table_cli.py", "if len(cols) != columns or not well_formed(cols):", "if False:"),
-    "a key declared twice passes": ("table_cli.py", "elif (cols[0], cols[1]) in seen:", "elif False:"),
-    "the tables never fail": ("table_cli.py", "        if found:\n            print(title)", "        if False:\n            print(title)"),
     "the exception model is not asked": ("data_tables.py", "    found += exemptions.refusals(TABLE, text, {(KIND, key): 1.0 for key in declared}, ranges)", "    pass"),
-    "a row's why is not linted": ("exemptions.py", 'out += [f"{kind} {key}: {p}" for p in reason(key, why)]', "pass"),
-    "a row needs no date": ("exemptions.py", "if not coupling_reasons.ISO_DATE.match(added):", "if False:"),
-    "a row of another kind passes": ("exemptions.py", "for kind, key in sorted(rows) if kind not in table.kinds]", "for kind, key in sorted(rows) if False]"),
-    "a row added needs no trailer": ("exemptions.py", 'out += [f"{u} (no `{trailer}:` trailer)"', 'out += [] and [f"{u} (no `{trailer}:` trailer)"'),
-    "a why needs no lead": ("exemptions.py", 'if not text.partition(":")[1] or not text.partition(":")[0].strip():', "if False:"),
-    "a short why passes": ("exemptions.py", "if len(rest.strip()) < coupling_reasons.REASON_MIN_CHARS or len(rest.split()) < coupling_reasons.REASON_MIN_WORDS:", "if False:"),
-    "a generic why passes": ("exemptions.py", "for rx, phrase in coupling_reasons.GENERIC_REASONS if re.search(rx, lowered)]", "for rx, phrase in () if re.search(rx, lowered)]"),
 }
 
 

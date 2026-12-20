@@ -24,10 +24,12 @@ import shell_gate  # noqa: E402
 import sleep_rule  # noqa: E402
 
 BASELINE = "test/resources/design-baseline.tsv"  # the registry's design-baseline
-DESIGN_EXEMPTIONS = exemptions.Table(exemptions.TABLE, trailers=design_entry.library("design_check").TRAILERS)  # the library gate's kinds and trailers
+DESIGN_EXEMPTIONS = exemptions.Table(exemptions.setting("design-exemptions"), trailers=design_entry.library("design_check").TRAILERS)  # the library gate's kinds and trailers
+SLEEP_EXCEPTIONS = sleep_rule.sleep_table(exemptions.setting("sleep-table"))
+CONCURRENCY_EXCEPTIONS = sleep_rule.concurrency_table(exemptions.setting("concurrency-table"))
 DESIGN_INTRODUCTIONS = exemptions.Table("test/resources/design-introductions.tsv", trailers={"Design": ("scope",)})
 TABLES: Tuple[exemptions.Table, ...] = (
-    coupling_exemptions.TABLE, DESIGN_EXEMPTIONS, DESIGN_INTRODUCTIONS, sleep_rule.EXCEPTIONS, sleep_rule.CONCURRENCY, shell_gate.KEEPS_TABLE, data_tables.TABLE,
+    coupling_exemptions.TABLE, DESIGN_EXEMPTIONS, DESIGN_INTRODUCTIONS, SLEEP_EXCEPTIONS, CONCURRENCY_EXCEPTIONS, shell_gate.KEEPS_TABLE, data_tables.TABLE,
     fanout_lint.ALLOW_TABLE, mixed_exceptions.TABLE, family_exceptions.TABLE, data_tables.QUALITY_TABLE)
 # a commit carrying one is listed whether or not it adds a table row (the owner, 2026-12-07: every trailer that admits a rise)
 ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming")

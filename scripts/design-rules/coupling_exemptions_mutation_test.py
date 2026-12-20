@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """THE COUPLING EXEMPTIONS' CHECK FAILS CLOSED, proved by mutation (data_tables_mutation_test.py's model): each mutant below is
-scripts/design-rules/ and scripts/ci/ with ONE check of coupling_exemptions.py, of the exception model it asks (exemptions.py),
-of the reason lint (coupling_reasons.py) or of the `Coupling: exempt` trailer rule (coupling_exemption_history.py) taken out, and
+scripts/design-rules/ and scripts/ci/ with ONE check of coupling_exemptions.py (the exception model it asks is the shared library's, held by its tests),
+or of the `Coupling: exempt` trailer rule (coupling_exemption_history.py) taken out, and
 coupling_exemptions_test.py must FAIL against every one. A mutant is applied by exact text; a mutant whose text is not in its
 file exactly once fails this test too (re-aim it). The mutated copy runs beside a link to the real scripts/lib."""
 from __future__ import annotations
@@ -23,15 +23,6 @@ TEST = os.path.join(HERE, "coupling_exemptions_test.py")
 MUTANTS: Dict[str, Tuple[str, str, str]] = {
     "the exception model is not asked": ("design-rules/coupling_exemptions.py", "    return exemptions.refusals(TABLE, text, {}, ranges, judged=nothing_measured)", "    return []"),
     "the table never fails": ("design-rules/coupling_exemptions.py", "    if found or admitted:", "    if False:"),
-    "a row's why is not linted": ("design-rules/exemptions.py", 'out += [f"{kind} {key}: {p}" for p in reason(key, why)]', "pass"),
-    "a row needs no date": ("design-rules/exemptions.py", "if not coupling_reasons.ISO_DATE.match(added):", "if False:"),
-    "a row of another kind passes": ("design-rules/exemptions.py", "for kind, key in sorted(rows) if kind not in table.kinds]", "for kind, key in sorted(rows) if False]"),
-    "a row added needs no trailer": ("design-rules/exemptions.py", 'out += [f"{u} (no `{trailer}:` trailer)"', 'out += [] and [f"{u} (no `{trailer}:` trailer)"'),
-    "a limit raised needs no trailer": ("design-rules/exemptions.py", "return before is not None and (after is None or after > before)", "return False"),
-    "a generic why passes": ("ci/coupling_reasons.py", "for rx, phrase in GENERIC_REASONS if re.search(rx, lowered)]", "for rx, phrase in GENERIC_REASONS if False]"),
-    "a short why passes": ("ci/coupling_reasons.py", "elif len(rest.strip()) < REASON_MIN_CHARS or len(rest.split()) < REASON_MIN_WORDS:", "elif False:"),
-    "the class name alone passes": ("ci/coupling_reasons.py", r'if not re.sub(r"[\W_]+", "", rest):', "if False:"),
-    "a why without its role passes": ("ci/coupling_reasons.py", "if not sep or not role.strip() or len(role.split()) > ROLE_MAX_WORDS:", "if False:"),
     "a row needs no exempt trailer": ("ci/coupling_exemption_history.py", "    if reason is None:", "    if False:"),
     "the trailer reason is not linted": ("ci/coupling_exemption_history.py", 'return [f"{where}: its trailer\'s reason ({reason!r}): {p}" for p in reason_problems(pattern, reason)]', "return []"),
     "an unadmitted row never fails": ("ci/coupling_exemption_history.py", "    return bool(unadmitted)", "    return False"),
