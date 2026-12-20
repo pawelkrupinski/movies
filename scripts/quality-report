@@ -3,7 +3,7 @@
 # THE CODE-QUALITY REPORT (CLAUDE.md, "Code quality ratchets"): the production code's method complexity, length and duplication (PMD CPD), measured from
 # its sources (`quality/runMain ratchets.quality.QualityReport`, the `quality` module), and its MIXED methods -- an effect and a
 # decision in one (CLAUDE.md, "Side effects live at the leaves": `sbt effectSites` reads the effect sites from the class
-# files, project/MixedEffects.scala) -- through this checkout's kept sbt server (scripts/sbt-warm).
+# files, vendor/ratchets/.../bytecode/MixedEffects.scala) -- through this checkout's kept sbt server (scripts/sbt-warm).
 #
 #   scripts/quality-report             the markdown report (the counts over each limit, the worst methods) to stdout,
 #                                      then each ratchet's verdict against its baseline (scripts/ci/quality_ratchet.py)

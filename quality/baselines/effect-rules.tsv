@@ -47,4 +47,7 @@ task-armer	services.movies.MovieChangeFeed#attachChangesWithVenues	calls its cal
 task-armer	services.movies.MovieChangeStream#watch	calls its callbacks once per change on the change stream's thread
 task-armer	services.movies.MovieChangeStream#watchFenced	calls its callbacks once per change on the change stream's thread
 task-armer	services.movies.MovieChangeStream#attachFenced	calls its callbacks once per change on the change stream's thread
+site-rule	typed-thunks	movies' own measure since 2026-12-20 (312e6d19d93): an applied by-name `interval` evaluates the interval thunk, never the `run` thunk beside it
+site-rule	bridged-task-bodies	movies' own measure since 2026-12-20 (312e6d19d93): a task's body behind an `$anonfun$adapted$` boxing bridge is still the task (CorpusMirror's start lambdas)
+site-rule	built-lambdas	movies' own measure since 2026-12-20 (312e6d19d93): a bare lambda a method builds is that method's code, never the constructor's whose lines span it
 limit	mixed-cyclomatic	3

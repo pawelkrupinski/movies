@@ -30,8 +30,8 @@ object EffectMeasures {
       .parseIfDeclared(Files.readAllLines(root.resolve(RulesTable)).asScala.toSeq)
       .map(RepoDecisions.of(measured, _))
     val mixed = MixedMethods.of(measured, sites, limit)
-    val clock = MixedMethods.clockReadChains(measured, sites)
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
+    val clock = MixedMethods.clockReadChains(measured, sites, rereads)
     val repeats = MixedMethods.repeatReadChains(measured, sites, rereads)
     EffectMeasures(
       MixedMethods.rows(mixed) ++ MixedMethods.clockReadRows(clock.map(_.row)) ++

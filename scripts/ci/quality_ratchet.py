@@ -244,7 +244,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 # decisions (CLAUDE.md, "Side effects live at the leaves"; docs/design/compute-then-commit.md):
 #   limit  mixed 0: a method without a row performs no effect, or stays under the design rules' `mixed-cyclomatic`
 #   mixed  <path>:<Owner.method>, its counted decisions: it holds an effect site (`sbt effectSites`,
-#          project/MixedEffects.scala -- a call reaching IO outside an adapter or composition root) and reaches the limit
+#          vendor/ratchets/.../bytecode/MixedEffects.scala -- a call reaching IO outside an adapter or composition root) and reaches the limit
 #   limit  clock-reads 1: a method without a row reads the wall clock on one line at most (CLAUDE.md, "Read once")
 #   clock-reads  <path>:<Owner.method>, how many of its effect sites end in a wall-clock read (ratchets.quality.MixedMethods)
 #   limit  repeat-reads 1: a call chain reads one source (an adapter's read entry point) on one source line at most
@@ -346,7 +346,7 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 # static initialiser, a trait's body -- frozen at its sites (CLAUDE.md, "No IO at construction"; the owner, 2026-12-09):
 #   limit  construction-io 0: a type without a row reaches no IO while it is built
 #   construction-io  <path>:<Type> (`Foo$` an object), the source lines of its body reaching IO (`sbt effectSites`' second
-#          output, project/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
+#          output, vendor/ratchets/.../bytecode/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
 #          environment, a process, a thread pool, a warning or error logged -- directly or through any production
 #          method, a forced lazy val included; the adapters and composition roots left out)
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one (the owner, 2026-12-16): a type kept on

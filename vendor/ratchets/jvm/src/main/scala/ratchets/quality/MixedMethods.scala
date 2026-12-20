@@ -234,16 +234,24 @@ object MixedMethods {
     * one read, is none. A `main` is a composition root, left out. A clock read that is an ADAPTER's own per-operation
     * stamp (`Site.stamping`: the adapter method performs other IO too -- a paced fetch, a circuit breaker, a write's
     * `touched` time) is no read of the caller's chain; a clock PORT (an adapter whose only IO is the clock) is, and the
-    * adapter's own methods are measured on their own terms.
+    * adapter's own methods are measured on their own terms. A read on a line marked `// reread: <why>`
+    * ([[rereadLines]]: the clock read again after a run) is a deliberate second one, left out as [[repeatReads]] leaves
+    * it.
     */
-  def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] =
-    clockReadChains(measured, sites).map(_.row)
+  def clockReads(
+      measured: Map[String, Seq[QualityReport.Measured]],
+      sites: Seq[Site],
+      allowed: Set[(String, Int)] = Set.empty): Seq[(String, Int)] =
+    clockReadChains(measured, sites, allowed).map(_.row)
 
   /** [[clockReads]]' chains, each with the reads it counts. */
-  def clockReadChains(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[ChainRoot] =
+  def clockReadChains(
+      measured: Map[String, Seq[QualityReport.Measured]],
+      sites: Seq[Site],
+      allowed: Set[(String, Int)] = Set.empty): Seq[ChainRoot] =
     chainRoots(
       measured,
-      sites.filterNot(_.task == Serving),
+      sites.filterNot(s => s.task == Serving || allowed((s.path, s.line))),
       s => readsClock(s) && !s.stamping && s.task != "through",
       _ => "",
       s => (s.path, s.line),
@@ -294,7 +302,8 @@ object MixedMethods {
   }
 
   /** The lines carrying a `// reread: <why>` marker (or just under one): a deliberate second read -- a read-your-write
-    * check after our own write, a compare-and-set retry's refetch -- whose sites are no repeat.
+    * check after our own write, a compare-and-set retry's refetch, the clock read again after a run -- whose sites are no
+    * repeat ([[repeatReads]]) and no second clock read ([[clockReads]]).
     */
   def rereadLines(path: String, text: String): Set[(String, Int)] =
     text.linesIterator.zipWithIndex

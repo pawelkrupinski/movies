@@ -218,7 +218,7 @@ RetiredPlan.of(stampsOf(screenings), stampsOf(slots), roster, cutoff) match {
   `test/resources/design-baseline.tsv`. An effect there is an injected one used directly, or a call into the module
   of an `adapter` row.
 - **Scala:** the measure has two halves, both run by `scripts/quality-report` and by the pre-push `sbt` check.
-  - `sbt effectSites` (`project/MixedEffects.scala`) reads the production class files. An effect site is a call that
+  - `sbt effectSites` (`vendor/ratchets/.../bytecode/MixedEffects.scala`) reads the production class files. An effect site is a call that
     reaches IO, placed on its source line. The call can reach IO directly: the coupling report's effect calls (the
     system clock, environment, files, processes, threads, randomness), a call on an injected `java.time.Clock`,
     `Random` or executor, or a driver call that runs a request (a Mongo collection's or an Observable's run, an HTTP

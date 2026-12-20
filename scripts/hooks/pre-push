@@ -110,7 +110,7 @@ before them (2026-11-17, "B1"). The checks:
                 500), and its clone groups (PMD CPD, 50+ tokens, beside the parse: ~7 s together) to
                 duplication-baseline.tsv -- no new group, no group gaining a copy -- and its MIXED methods (an effect
                 and cyclomatic 3+ in one: `sbt effectSites` reads the effect sites from the class files,
-                project/MixedEffects.scala) to scala-mixed-baseline.tsv, and its SAFETY rows (ratchets.quality.Safety:
+                vendor/ratchets/.../bytecode/MixedEffects.scala) to scala-mixed-baseline.tsv, and its SAFETY rows (ratchets.quality.Safety:
                 swallowed errors, partial calls, Boolean parameters, more than 6 parameters) to
                 scala-safety-baseline.tsv, with every Scala source's LIST IDIOMS (ratchets.quality.ListIdioms; limit 0), its STRING IDS
                 (ratchets.quality.TypedIds) to scala-typed-ids-baseline.tsv, its HAND-PARSED JSON (ratchets.quality.HandJson) to scala-hand-json-baseline.tsv, its VALUE-CLASS LAMBDAS (ratchets.quality.ValueClassLambdas, every Scala source: a lambda eta-reduced into a ClassCastException) to scala-value-class-baseline.tsv, its TEST POINTS (ratchets.quality.PointMarkers, every test source: a misplaced `thePoint { }`) to scala-point-markers-baseline.tsv, its PORT LINKS (ratchets.quality.PortDecorators: a bare HttpFetch, a private transport, a client subclassing the port) to scala-ports-baseline.tsv, which no trailer raises either; a baseline grows only in a commit

@@ -43,7 +43,7 @@ object ClassReferences {
    *  `branches`: the decisions its body takes (every conditional jump, every switch once) and `size`: its code's bytes --
    *  what Coupling.Collaborators.logic reads to tell a data type's logic from its accessors. `sites`: each call its body
    *  makes (`owner#name`) with the source line it is on (the LineNumberTable's; 0 without one) -- what
-   *  project/MixedEffects.scala places in the source's methods. `tasks`: the lambda methods its body builds as a `java.lang.Runnable`
+   *  vendor/ratchets/.../bytecode/MixedEffects.scala places in the source's methods. `tasks`: the lambda methods its body builds as a `java.lang.Runnable`
    *  or `java.util.concurrent.Callable` (what a scheduler or executor is handed), by name. `thunks`: the lambda methods its body builds as a
    *  `scala.Function0` (a by-name argument, a `() => ...`), by name -- what MixedEffects charges where they are evaluated.
    *  `operands`: for a call of `sites` (its `(owner#name, line)`), what its receiver and arguments read, [[Operands]]'s text
