@@ -44,6 +44,7 @@ common:services.PersistedCodecsLintSpec	*/src/main/scala/* e2e/src/* repochecks/
 common:services.movies.ListingKeyWritePathLintSpec	*/src/main/scala/* e2e/src/* repochecks/src/*
 common:services.movies.SideCollectionDeleteOwnershipSpec	*/src/main/scala/* e2e/src/* repochecks/src/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each production source alone: deletes and names a side collection
 common:testsupport.ModuleSourcesSpec	*/src/main/scala/* e2e/src/* repochecks/src/*
+common:testsupport.ListAppendInputsSpec	coupling.sbt */src/*/scala/*	coupling.sbt's list-append inputs against every source tree the walk finds
 common:tools.SameFileEdgesSpec	common/src/test/scala/tools/impactfixture/* project/SameFileEdges.scala project/ClassReferences.scala project/Coupling.scala	the test-impact selection's same-file edges over its fixture's compiled classes (read from the test classpath)
 common:tools.DeepExpressionLintSpec	*/src/*/scala/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each source alone: its longest operator chain
 common:tools.JvmDefaultsLintSpec	*/src/fixtures/scala/* */src/test/scala/* geodata/src/* itkit/src/* web/src/it/scala/* web/src/page/scala/* worker/src/it/scala/* @per-file	per-file (lint_per_file_check.py, 2026-11-21): each spec alone: a default locale, zone or property set
