@@ -365,4 +365,4 @@ if __name__ == "__main__":
     # inside a governor ticket: python3 touched_tree.py sbt <dir> <log> <command>...
     if len(sys.argv) < 5 or sys.argv[1] != "sbt":
         sys.exit("usage: touched_tree.py sbt <dir> <log> <command>...")
-    sys.exit(run_sbt(SubprocessRunner(), machine.environment(), sys.argv[2], sys.argv[3], sys.argv[4:]))
+    sys.exit(run_sbt(SubprocessRunner(), dict(machine.environment()), sys.argv[2], sys.argv[3], sys.argv[4:]))

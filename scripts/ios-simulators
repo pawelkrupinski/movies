@@ -282,6 +282,17 @@ class Simulators:
             self.shutdown(d.udid, f"{d.name} up {d.age // 3600} h, an agent's")
 
 
+def sweep(simulators: Simulators, idle_hours: float, dry_run: bool) -> None:
+    """The sweep command: the due Simulators said (a dry run) or shut down, and counted."""
+    due = simulators.due(idle_hours)
+    if dry_run:
+        for line in would_shut_down(due):
+            print(line)
+    else:
+        simulators.shut_down(due)
+    print(sweep_summary(len(due), dry_run))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command")
@@ -300,13 +311,7 @@ def main() -> None:
             parser.error("run needs a command")
         sys.exit(simulators.run(rest))
     if args.command == "sweep":
-        due = simulators.due(args.idle_hours)
-        if args.dry_run:
-            for line in would_shut_down(due):
-                print(line)
-        else:
-            simulators.shut_down(due)
-        print(sweep_summary(len(due), args.dry_run))
+        sweep(simulators, args.idle_hours, args.dry_run)
         return
     parser.print_help()
     sys.exit(2)
