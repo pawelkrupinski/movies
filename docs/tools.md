@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (345)
+## Landing and CI (344)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -114,7 +114,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/coupling_growth.py` | How the coupling baseline and the layer table moved between two revisions (coupling_ratchet.py, its module | `imported` | 2 tools | - | Python |
 | `scripts/ci/coupling_history.py` | WHAT GIT SAYS OF A RANGE, for the coupling ratchet's rename and split evidence (coupling_renames.py, coupling_splits.py): a | `imported` | 2 tools | - | Python |
 | `scripts/ci/coupling_ratchet.py` | The coupling ratchet (the pre-push sbt check's coupling step) | `scripts/ci/coupling_ratchet.py` | hook pre-push; agentctl; skill CLAUDE.md; 13 tools | coupling_ratchet_test.py | Python |
-| `scripts/ci/coupling_reasons.py` | THE ONE REASON LINT every exception table shares, movies' entry to the shared library's `ratchets.reasons` (vendor/ratchets; the | `imported` | 6 tools | - | Python |
 | `scripts/ci/coupling_renames.py` | What git says a range renamed, for the coupling ratchet's RENAME CREDIT (coupling_ratchet.py, A RENAME): the range's | `imported` | 3 tools | coupling_renames_test.py | Python |
 | `scripts/ci/coupling_rows.py` | The coupling ratchet's rows (coupling_ratchet.py, its module docstring): the `kind<TAB>key<TAB>value` rows the | `imported` | 11 tools | - | Python |
 | `scripts/ci/coupling_splits.py` | The coupling ratchet's SPLIT rule (coupling_ratchet.py, A SPLIT): which `Coupling: split of <X>` claims of a range are | `imported` | 2 tools | - | Python |
@@ -232,7 +231,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 39 tools | - | Python |
 | `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +44; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 271 tools | - | Python |
 | `scripts/ci/runner_scheduling/model.py` | The scheduler's vocabulary: the job classes and their lanes' labels, the config every number of the rule lives in | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 114 tools | - | Python |
-| `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 22 tools | - | Python |
+| `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 25 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +5; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 63 tools | - | Python |
 | `scripts/ci/sbt-deps-resolve.sh` | Resolve every dependency of the sbt build once (`sbt update` over the root aggregate | `scripts/ci/sbt-deps-resolve.sh` | wf ci; 2 tools | sbt-deps-resolve-test.sh | KEEP |
 | `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +19; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 197 tools | - | KEEP |
@@ -256,7 +255,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/stress-races.sh` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets | `scripts/ci/stress-races.sh` | wf nightly-stress; 1 tool | stress_races_test.py | KEEP |
 | `scripts/ci/stress_races.py` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets. | `scripts/ci/stress_races.py` | 1 tool | stress_races_test.py | Python |
 | `scripts/ci/timings_poller.py` | Report every completed GitHub Actions run's timings to Prometheus from outside Actions (monitoring-1's timer) | `scripts/ci/timings_poller.py` | wf identity-drift-explorer; 3 tools | timings_poller_test.py | Python |
-| `scripts/ci/trailers.py` | The commit-trailer readings every ratchet shares (THE ATTRIBUTION RULE), over the shared library's ratchets.trailers | `python3 scripts/ci/trailers.py` | wf ci; hook commit-msg, post-commit, pre-push; skill CLAUDE.md; 38 tools | - | Python |
+| `scripts/ci/trailers.py` | The commit-trailer readings every ratchet shares (THE ATTRIBUTION RULE), over the shared library's ratchets.trailers | `python3 scripts/ci/trailers.py` | wf ci; hook commit-msg, post-commit, pre-push; skill CLAUDE.md; 39 tools | - | Python |
 | `scripts/ci/tree-unchanged.sh` | A test run must leave every checked-in file exactly as it found it | `scripts/ci/tree-unchanged.sh` | wf ci | - | KEEP |
 | `scripts/ci/trend_events.py` | A run as flat JSON events for VictoriaLogs and back (scripts/ci/ci_trends.py's `export`; the schema is in | `imported` | 3 tools | - | Python |
 | `scripts/ci/trend_export.py` | The collector (scripts/ci/ci_trends.py `export`, run on ci-runner every few minutes): every completed run of the | `imported` | 1 tool | - | Python |
@@ -344,7 +343,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ratchets-library` | The shared ratchets library vendored in vendor/ratchets: `sync TAG` replaces it with a release tag, `check` proves it is byte-equal to what VENDORED.tsv records (scripts/ratchets_library.py) | `scripts/ratchets-library` | wf library-parity; skill CLAUDE.md, test-layers; 3 tools | ratchets_library_test.py | - |
 | `scripts/ratchets_lib/design_rules.py` | THE DESIGN RULES TABLE OF THIS CHECKOUT, read through the shared library (vendor/ratchets): the library's defaults, then the | `imported` | skill CLAUDE.md; 8 tools | - | Python |
 | `scripts/ratchets_lib/movies_checkout.py` | THE CHECKOUT THIS PROCESS JUDGES, built once (the shared library's engine takes its checkout, never fetches one: | `imported` | skill CLAUDE.md; 3 tools | - | Python |
-| `scripts/ratchets_lib/ratchets_path.py` | THE SHARED RATCHETS LIBRARY ON THE PATH (vendor/ratchets, vendored at a release tag: scripts/ratchets_library.py): the one place a | `imported` | skill CLAUDE.md; 9 tools | - | Python |
+| `scripts/ratchets_lib/ratchets_path.py` | THE SHARED RATCHETS LIBRARY ON THE PATH (vendor/ratchets, vendored at a release tag: scripts/ratchets_library.py): the one place a | `imported` | skill CLAUDE.md; 8 tools | - | Python |
 | `scripts/ratchets_library.py` | THE SHARED RATCHETS LIBRARY (github.com/pawelkrupinski/ratchets), VENDORED at a release tag in vendor/ratchets. | `python3 scripts/ratchets_library.py` | skill CLAUDE.md; 2 tools | ratchets_library_test.py | Python |
 | `scripts/run-script-tests` | Every script self-test, found by its name and run in parallel: the one way CI, the pre-push hook and a person at a terminal run them | `scripts/run-script-tests` | wf tool-self-tests; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, test-layers; 50 tools | run_script_tests_test.py | Python |
 | `scripts/sbt-tree-guard` | Fails an sbt test run that left new files in the source tree: snapshots the checkout before it, diffs after (project/TreeGuard.scala runs it) | `scripts/sbt-tree-guard` | 1 tool | sbt_tree_guard_test.py | - |
@@ -910,7 +909,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/design-rules/sleep_rule.py` | THE ONE SLEEP RULE (the owner, 2026-12-02; run by `scripts/nosync-report --check`, the pre-push `nosync` check): movies' entry | `python3 scripts/design-rules/sleep_rule.py` | skill CLAUDE.md; 4 tools | - | Python |
 | `scripts/design-rules/table_cli.py` | THE COMMAND LINE the exception tables' checks share (data_tables.py, family_exceptions.py, ...), movies' entry to the shared | `imported` | skill CLAUDE.md; 8 tools | - | Python |
 | `scripts/design-rules/table_files.py` | AN EXCEPTION TABLE'S TEXT, read through the files a tool is handed (movies-only: exemptions.py is vendored to agentctl, | `imported` | by hand | - | Python |
-| `scripts/design-rules/weekly_exceptions.py` | The weekly exception report: every row added to an exception table and every `Design:` trailer of the week, one list (a report, never a gate) | `scripts/design-rules/weekly_exceptions.py` | wf coupling-exemptions; skill CLAUDE.md; 4 tools | weekly_exceptions_test.py | Python |
+| `scripts/design-rules/weekly_exceptions.py` | The weekly exception report: every row added to an exception table and every `Design:` trailer of the week, one list (a report, never a gate) | `scripts/design-rules/weekly_exceptions.py` | wf coupling-exemptions; skill CLAUDE.md; 5 tools | weekly_exceptions_test.py | Python |
 | `scripts/dev-server.sh` | Local dev server, run under a deliberately smaller heap than the rest of sbt | `scripts/dev-server.sh` | 3 tools | dev-server-test.sh | KEEP |
 | `scripts/e2e/e2e_world.py` | THE TOOLS' END-TO-END HARNESS (the owner, 2026-11-27: "for the important Python scripts, also add end-to-end tests"). | `imported` | 4 tools | e2e_world_test.py | Python |
 | `scripts/e2e/gh_shim.py` | The tools' e2e `gh` (first on every tool's PATH as `gh`, scripts/e2e/e2e_world.py): each call goes to the scenario's | `scripts/e2e/gh_shim.py` | 2 tools | - | Python |
