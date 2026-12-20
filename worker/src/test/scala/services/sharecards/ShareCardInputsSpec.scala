@@ -10,23 +10,23 @@ import tools.ThePoint.thePoint
 
 class ShareCardInputsSpec extends AnyFlatSpec with Matchers {
 
-  private val inputs = ShareCardInputs.of(film(), Country.default)
+  private val inputs = MovieCardInputs.of(film(), Country.default)
 
   "Card inputs" should "hash to the same name for the same picture and a new one for any drawn change" in {
-    ShareCardInputs.of(film(), Country.default).drawnHash shouldBe inputs.drawnHash
+    MovieCardInputs.of(film(), Country.default).drawnHash shouldBe inputs.drawnHash
     inputs.drawnHash should have length 10
     Seq(
       film(title = "Diuna 2"), film(ratings = ratings.copy(metascore = Some(80))), film().copy(synopsis = Some("Inny opis.")),
       film().copy(releaseYear = Some(2022)), film().copy(genres = Seq("Dramat")), film().copy(directors = Seq("Ktoś"))
-    ).map(ShareCardInputs.of(_, Country.default).drawnHash) should not contain inputs.drawnHash
+    ).map(MovieCardInputs.of(_, Country.default).drawnHash) should not contain inputs.drawnHash
     inputs.copy(template = inputs.template + 1).drawnHash should not be inputs.drawnHash
-    ShareCardInputs.of(film(), Country.UnitedKingdom).drawnHash should not be inputs.drawnHash
+    MovieCardInputs.of(film(), Country.UnitedKingdom).drawnHash should not be inputs.drawnHash
   }
 
   it should "hash ratings at the precision the card draws them, so an invisible change is no new card" in {
     val drawnAlike = film(ratings = ratings.copy(imdb = Some(7.84)))           // still "7.8"
-    ShareCardInputs.of(drawnAlike, Country.default).drawnHash shouldBe inputs.drawnHash
-    ShareCardInputs.of(film(ratings = ratings.copy(imdb = Some(7.86))), Country.default).drawnHash should not be inputs.drawnHash
+    MovieCardInputs.of(drawnAlike, Country.default).drawnHash shouldBe inputs.drawnHash
+    MovieCardInputs.of(film(ratings = ratings.copy(imdb = Some(7.86))), Country.default).drawnHash should not be inputs.drawnHash
   }
 
   // Posters rank cinema-first, TMDB and IMDb last, so a film listed by many cinemas had its TMDB
@@ -36,13 +36,13 @@ class ShareCardInputsSpec extends AnyFlatSpec with Matchers {
     val cinemas = (1 to 9).map(i => s"https://cinema$i.example/poster.jpg")
     val tmdb    = "https://image.tmdb.org/t/p/w500/x.jpg"
     val imdb    = "https://m.media-amazon.com/images/M/MV5Bx@._V1_.jpg"
-    val urls    = ShareCardInputs.of(film(poster = cinemas.head).copy(fallbackPosterUrls = cinemas.tail :+ tmdb :+ imdb), Country.default).posterUrls
-    urls should have size ShareCardInputs.MaxPosterCandidates.toLong
-    urls shouldBe cinemas.take(ShareCardInputs.MaxPosterCandidates - 2) :+ tmdb :+ imdb
+    val urls    = MovieCardInputs.of(film(poster = cinemas.head).copy(fallbackPosterUrls = cinemas.tail :+ tmdb :+ imdb), Country.default).posterUrls
+    urls should have size MovieCardInputs.MaxPosterCandidates.toLong
+    urls shouldBe cinemas.take(MovieCardInputs.MaxPosterCandidates - 2) :+ tmdb :+ imdb
   }
 
   it should "version the card by the poster it was drawn from, not by the whole candidate list" in {
-    val churned = ShareCardInputs.of(film().copy(fallbackPosterUrls = Seq("https://cinema.example/other.jpg")), Country.default)
+    val churned = MovieCardInputs.of(film().copy(fallbackPosterUrls = Seq("https://cinema.example/other.jpg")), Country.default)
     churned.drawnHash shouldBe inputs.drawnHash
     churned.candidateVersions.head shouldBe inputs.candidateVersions.head // drawn from the primary: same card
     inputs.version(Some("https://cdn.example/poster-a.jpg")) shouldBe inputs.candidateVersions.head
@@ -51,7 +51,7 @@ class ShareCardInputsSpec extends AnyFlatSpec with Matchers {
 
   it should "draw the director label in the deployment's language" in {
     inputs.director shouldBe Some("Reżyseria: Denis Villeneuve")
-    ShareCardInputs.of(film(), Country.Germany).director shouldBe Some("Regie: Denis Villeneuve")
+    MovieCardInputs.of(film(), Country.Germany).director shouldBe Some("Regie: Denis Villeneuve")
   }
 
   it should "survive the task payload unchanged" in {

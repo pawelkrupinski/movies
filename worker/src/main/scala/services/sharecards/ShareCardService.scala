@@ -37,7 +37,7 @@ class ShareCardService(
 ) extends ShareCardLedger with Logging {
   import ShareCardService.*
 
-  def inputs(movie: ResolvedMovie): ShareCardInputs = ShareCardInputs.of(movie, country)
+  def inputs(movie: ResolvedMovie): ShareCardInputs = MovieCardInputs.of(movie, country)
 
   // What each card last rendered was drawn from, so the next render can name the parts that moved.
   private val fingerprints = new ConcurrentHashMap[CardId, ShareCardFingerprint]()

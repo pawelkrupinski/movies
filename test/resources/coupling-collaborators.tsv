@@ -2562,6 +2562,7 @@ services.sharecards.HttpPosterDownload	collaborator
 services.sharecards.JpegHeader	collaborator
 services.sharecards.LiveShareCards	collaborator
 services.sharecards.MongoFacebookRescrapeStore	collaborator
+services.sharecards.MovieCardInputs	data
 services.sharecards.NewerAskOnDisk	data
 services.sharecards.NoRoomForShareCard	data
 services.sharecards.PosterAttempt	data
