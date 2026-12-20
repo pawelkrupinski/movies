@@ -771,6 +771,17 @@ class Files(unittest.TestCase):
             self.assertTrue(applier_files.lock_is_held(lock))
         self.assertFalse(applier_files.lock_is_held(lock))
 
+    def test_the_pass_lock_is_taken_once_stamped_and_given_back(self):
+        lock = self.directory / "run" / "pass.lock"
+        with applier_files.pass_lock(lock) as first:
+            self.assertTrue(first)
+            self.assertTrue(applier_files.lock_is_held(lock))
+            with applier_files.pass_lock(lock) as second:
+                self.assertFalse(second)
+            self.assertTrue(applier_files.lock_is_held(lock))
+            self.assertEqual(applier_files.seconds_since_modified(lock, lock.stat().st_mtime + 7), 7)
+        self.assertFalse(applier_files.lock_is_held(lock))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

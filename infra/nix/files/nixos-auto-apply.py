@@ -104,7 +104,6 @@ that the build can tell them apart.
 # version floor here is a prover that cannot run, which is the same as no prover.
 from __future__ import annotations
 import argparse
-import fcntl
 import os
 import pathlib
 import sys
@@ -115,6 +114,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "nixos_auto_apply"))
 from applier_clock import now  # noqa: E402
 from applier_decide import classify_and_apply  # noqa: E402
+from applier_files import pass_lock, seconds_since_modified  # noqa: E402
 from applier_metrics import Metrics, publish  # noqa: E402
 from applier_verdict import Verdict, exit_code, failure_verdict, undetermined, verdict_message  # noqa: E402
 
@@ -163,10 +163,6 @@ def pass_verdict(args: argparse.Namespace, metrics: Metrics) -> Verdict:
         return failure_verdict(exc)
 
 
-def seconds_held(lock_path: pathlib.Path) -> int:
-    return int(now() - lock_path.stat().st_mtime)
-
-
 def locked_pass(args: argparse.Namespace, metrics: Metrics) -> Verdict:
     """THE LOCK IS HELD FOR THE WHOLE PASS AND IS NEVER STOLEN. Two rebuilds on one host is the
     failure this fleet has already had -- a host reverted three times in an afternoon by parallel
@@ -175,19 +171,11 @@ def locked_pass(args: argparse.Namespace, metrics: Metrics) -> Verdict:
     kured's lesson is that an un-expiring lock wedges silently. A pass that cannot take the lock
     publishes how long the holder has held it and returns "undetermined" rather than nothing."""
     lock_path = pathlib.Path(args.lock_file)
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    lock_handle = open(lock_path, "a+")
-    try:
-        fcntl.flock(lock_handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return undetermined("already_running",
-                            f"another pass has held the lock for {seconds_held(lock_path)}s")
-    os.utime(lock_path, None)
-    try:
+    with pass_lock(lock_path) as taken:
+        if not taken:
+            return undetermined("already_running",
+                                f"another pass has held the lock for {seconds_since_modified(lock_path, now())}s")
         return pass_verdict(args, metrics)
-    finally:
-        fcntl.flock(lock_handle, fcntl.LOCK_UN)
-        lock_handle.close()
 
 
 def main() -> int:
