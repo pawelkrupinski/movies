@@ -16,6 +16,8 @@ from typing import Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import jvm_gate_cli  # noqa: E402
 
 SLEEPS = "import os, signal, sys; open(sys.argv[1], 'w').write(str(os.getpid())); signal.pause()"
 RODE = """
@@ -168,6 +170,49 @@ class JvmGateCliTest(cli_harness.ToolCase):
     def test_a_command_that_cannot_be_run_says_so_as_a_shell_does(self) -> None:
         done = self.run_tool("slot", "t", "--", self.path("none"), env=self.environment())
         self.assertEqual((127, True), (done.code, "command not found" in done.stderr), done.output)
+
+
+class DecisionsTest(unittest.TestCase):
+    """The pure decisions of the command: how its arguments are read, how long a waiter waits and what it says, what a
+    keeper reports."""
+
+    def test_arguments_are_exactly_the_words_options_and_command_asked_for(self) -> None:
+        read = jvm_gate_cli.parsed(["label", "--", "echo", "hi"], 1)
+        self.assertEqual((["label"], {}, ["echo", "hi"]), read and tuple(read))
+        self.assertIsNone(jvm_gate_cli.parsed(["a", "b", "--", "x"], 1))
+        self.assertIsNone(jvm_gate_cli.parsed(["a"], 1), "a command is required")
+        self.assertIsNotNone(jvm_gate_cli.parsed(["a"], 1, command=False))
+        self.assertIsNone(jvm_gate_cli.parsed(["a", "--nope"], 1, command=False), "an unknown option")
+        self.assertIsNone(jvm_gate_cli.parsed(["a", "--", "x"], 1, ("--log",), required=("--log",)), "a required option")
+
+    def test_a_lock_request_reads_its_options_over_the_environment(self) -> None:
+        env = {"KINOWO_IDENTITY_LOCK_WAIT": "7", "KINOWO_GATE_LOCK_POLL": "0.5"}
+        request = jvm_gate_cli.lock_request(["/x/y.lock", "--tool", "t"], env)
+        self.assertEqual(("/x/y.lock", "y.lock", "t", 7.0, 0.5, []), request and tuple(request))
+        self.assertEqual(3.0, (jvm_gate_cli.lock_request(["/x", "--wait", "3"], env) or request).wait)
+        self.assertIsNone(jvm_gate_cli.lock_request([], env))
+
+    def test_a_waiter_tries_at_each_poll_until_the_first_at_or_past_the_deadline(self) -> None:
+        request = jvm_gate_cli.LockRequest("/l", "n", "t", 1.0, 0.5, [])
+        self.assertEqual([0.0, 0.5, 1.0], jvm_gate_cli.wait_rounds(request))
+        self.assertEqual([0.0], jvm_gate_cli.wait_rounds(request._replace(wait=0.0)))
+
+    def test_a_waiter_announces_each_minute_and_gives_up_at_the_deadline(self) -> None:
+        request = jvm_gate_cli.LockRequest("/l", "n", "t", 120.0, 2.0, [])
+        self.assertEqual(("[t] waiting for another agent's n (pid 42)", 2.0), jvm_gate_cli.wait_step(request, 60.0, "42\n"))
+        self.assertEqual((None, 2.0), jvm_gate_cli.wait_step(request, 62.0, "42"))
+        self.assertEqual(("[t] gave up after 120s waiting for n (held by pid ?; /l)", 0.0), jvm_gate_cli.wait_step(request, 120.0, ""))
+
+    def test_a_keeper_speaks_only_when_asked_and_says_whether_it_holds_a_slot(self) -> None:
+        quiet = jvm_gate_cli.KeeperRequest(5, "p", "tool", False)
+        loud = quiet._replace(says=True)
+        self.assertIsNone(jvm_gate_cli.keeper_greeting(quiet, 9, "/s/slot-1", True))
+        self.assertIsNone(jvm_gate_cli.keeper_farewell(quiet))
+        self.assertEqual("[tool] keeper of kept JVM 5: pid 9, holding JVM slot slot-1", jvm_gate_cli.keeper_greeting(loud, 9, "/s/slot-1", True))
+        self.assertEqual("[tool] keeper of kept JVM 5: pid 9, no JVM slot yet", jvm_gate_cli.keeper_greeting(loud, 9, "", False))
+        self.assertEqual("[tool] kept JVM 5 gone: done", jvm_gate_cli.keeper_farewell(loud))
+        self.assertEqual((7, "pat", "identity", True), tuple(jvm_gate_cli.keeper_request(["7", "pat", "--says"]) or ()))
+        self.assertIsNone(jvm_gate_cli.keeper_request(["x", "pat"]), "the pid is digits")
 
 
 if __name__ == "__main__":

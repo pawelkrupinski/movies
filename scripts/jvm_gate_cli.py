@@ -31,7 +31,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from typing import Dict, List, MutableMapping, Optional, Sequence, Tuple
+from typing import Dict, List, Mapping, MutableMapping, NamedTuple, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import gov_run  # noqa: E402
@@ -39,9 +39,11 @@ from governor import kept_keeper  # noqa: E402
 from gate_run import compose_gate, run_child  # noqa: E402
 from governor.jvm_gate import FileLock, JvmGate, lock_busy, write_pid  # noqa: E402
 from processes import machine  # noqa: E402
+from seams import tool_files  # noqa: E402
 
 TOOL = "jvm-gate"
 EX_USAGE = 64
+ANNOUNCE_EVERY = 60  # seconds between "waiting for another agent's lock" lines
 
 
 def split(argv: Sequence[str], valued: Sequence[str], flags: Sequence[str] = ()) -> Optional[Tuple[List[str], Dict[str, str], List[str]]]:
@@ -66,78 +68,139 @@ def split(argv: Sequence[str], valued: Sequence[str], flags: Sequence[str] = ())
     return words, options, []
 
 
+class Parsed(NamedTuple):
+    words: List[str]
+    options: Dict[str, str]
+    command: List[str]
+
+
+def parsed(argv: Sequence[str], words: int, valued: Sequence[str] = (), flags: Sequence[str] = (),
+           command: bool = True, required: Sequence[str] = ()) -> Optional[Parsed]:
+    """`argv` read as exactly `words` words, the `valued` options and `flags`, a command after `--` unless `command` is
+    False and every `required` option; None when it is anything else."""
+    read = split(argv, valued, flags)
+    if read is None or len(read[0]) != words or (command and not read[2]) or not set(required) <= set(read[1]):
+        return None
+    return Parsed(*read)
+
+
 def usage() -> int:
     print("\n".join((__doc__ or "").split("\n\n")[1].splitlines()), file=sys.stderr)
     return EX_USAGE
 
 
 def slot(argv: Sequence[str], gate: JvmGate) -> int:
-    read = split(argv, ())
-    if read is None or len(read[0]) != 1 or not read[2]:
+    read = parsed(argv, 1)
+    if read is None:
         return usage()
-    gate.slot_take(read[0][0])
+    gate.slot_take(read.words[0])
     try:
-        return run_child(TOOL, read[2])
+        return run_child(TOOL, read.command)
     finally:
         gate.release()
 
 
 def cpu(argv: Sequence[str], gate: JvmGate) -> int:
-    read = split(argv, ())
-    if read is None or len(read[0]) != 2 or not read[2]:
+    read = parsed(argv, 2)
+    if read is None:
         return usage()
-    gate.cpu_take(read[0][0], read[0][1])
+    gate.cpu_take(read.words[0], read.words[1])
     try:
-        return run_child(TOOL, read[2])
+        return run_child(TOOL, read.command)
     finally:
         gate.release()
 
 
-def lock(argv: Sequence[str], env: MutableMapping[str, str]) -> int:
-    read = split(argv, ("--name", "--wait", "--tool"))
-    if read is None or len(read[0]) != 1:
-        return usage()
-    path, options = read[0][0], read[1]
-    name, tool = options.get("--name", os.path.basename(path)), options.get("--tool", TOOL)
-    held = FileLock(path)
-    if not wait_for(held, name, tool, float(options.get("--wait", env.get("KINOWO_IDENTITY_LOCK_WAIT", "3600"))),
-                    float(env.get("KINOWO_GATE_LOCK_POLL", "2"))):
+class LockRequest(NamedTuple):
+    path: str
+    name: str
+    tool: str
+    wait: float  # seconds to wait for it at most
+    poll: float
+    command: List[str]  # none: this process holds the lock until it is ended
+
+
+def lock_request(argv: Sequence[str], env: Mapping[str, str]) -> Optional[LockRequest]:
+    read = parsed(argv, 1, ("--name", "--wait", "--tool"), command=False)
+    if read is None:
+        return None
+    path, options = read.words[0], read.options
+    return LockRequest(path, options.get("--name", os.path.basename(path)), options.get("--tool", TOOL),
+                       float(options.get("--wait", env.get("KINOWO_IDENTITY_LOCK_WAIT", "3600"))),
+                       float(env.get("KINOWO_GATE_LOCK_POLL", "2")), read.command)
+
+
+def lock(argv: Sequence[str], env: Mapping[str, str], files: tool_files.Files) -> int:
+    request = lock_request(argv, env)
+    return usage() if request is None else locked(request, files)
+
+
+def locked(request: LockRequest, files: tool_files.Files) -> int:
+    """The command run holding the lock, once taken; 1 when it was not taken in time."""
+    held = FileLock(request.path)
+    files.make_directories(os.path.dirname(os.path.abspath(request.path)))
+    if not wait_for(held, request, files):
         return 1
     try:
-        return run_child(TOOL, read[2], (held.fd,)) if read[2] else hold_until_ended()
+        return run_holding(held, request.command)
     finally:
         held.give()
 
 
+def run_holding(held: FileLock, command: Sequence[str]) -> int:
+    """The command run with the lock's descriptor inherited; with none, this process holds the lock until it is ended
+    (a holder to test the others against)."""
+    return run_child(TOOL, command, (held.fd,)) if command else hold_until_ended()
+
+
 def hold_until_ended() -> int:
-    """No command: this process itself holds the lock until it is ended (a holder to test the others against)."""
     while True:
         machine.sleep(3600)
 
 
-def wait_for(held: FileLock, name: str, tool: str, deadline: float, poll: float) -> bool:
-    """Whether the lock is now held: waited for at most `deadline` seconds, saying so every minute."""
-    waited = 0.0
-    os.makedirs(os.path.dirname(os.path.abspath(held.path)), exist_ok=True)
-    while not held.take(machine.own_pid()):
-        holder = open_text(held.path).strip() or "?"
-        if waited >= deadline:
-            print(f"[{tool}] gave up after {int(waited)}s waiting for {name} (held by pid {holder}; {held.path})",
-                  file=sys.stderr)
-            return False
-        if waited % 60 == 0:
-            print(f"[{tool}] waiting for another agent's {name} (pid {holder})", file=sys.stderr, flush=True)
-        machine.sleep(poll)
-        waited += poll
-    return True
+class WaitStep(NamedTuple):
+    message: Optional[str]  # what to say to the waiter, if anything
+    pause: float  # seconds to wait before the next try; none after the last
 
 
-def open_text(path: str) -> str:
-    try:
-        with open(path) as f:
-            return f.read()
-    except OSError:
-        return ""
+def wait_rounds(request: LockRequest) -> List[float]:
+    """The seconds waited at each try: none, then one poll more each time, the last the first at or past the deadline."""
+    rounds = [0.0]
+    while rounds[-1] < request.wait:
+        rounds.append(rounds[-1] + request.poll)
+    return rounds
+
+
+def wait_step(request: LockRequest, waited: float, holder_text: str) -> WaitStep:
+    """What a waiter does after `waited` seconds with the lock held by the pid in `holder_text` (`?` when none): give up
+    past the deadline, say so every minute."""
+    holder = holder_text.strip() or "?"
+    if waited >= request.wait:
+        return WaitStep(f"[{request.tool}] gave up after {int(waited)}s waiting for {request.name} (held by pid {holder}; "
+                        f"{request.path})", 0.0)
+    announce = waited % ANNOUNCE_EVERY == 0
+    return WaitStep(f"[{request.tool}] waiting for another agent's {request.name} (pid {holder})" if announce else None,
+                    request.poll)
+
+
+def say(message: Optional[str]) -> None:
+    if message is not None:
+        print(message, file=sys.stderr, flush=True)
+
+
+def wait_for(held: FileLock, request: LockRequest, files: tool_files.Files) -> bool:
+    """Whether the lock is now held: tried at each of `wait_rounds`, waited for at most `request.wait` seconds."""
+    return any(try_once(held, request, files, waited) for waited in wait_rounds(request))
+
+
+def try_once(held: FileLock, request: LockRequest, files: tool_files.Files, waited: float) -> bool:
+    """One try at the lock; when it is not taken, what the waiter says and the pause it takes."""
+    if held.take(machine.own_pid()):
+        return True
+    step = wait_step(request, waited, files.read_text_or(held.path, ""))
+    say(step.message)
+    machine.sleep(step.pause)
+    return False
 
 
 def busy(argv: Sequence[str]) -> int:
@@ -148,36 +211,56 @@ def busy(argv: Sequence[str]) -> int:
     return 0 if held else 1
 
 
-def keep(argv: Sequence[str], gate: JvmGate, env: MutableMapping[str, str]) -> int:
-    read = split(argv, ("--tree", "--log", "--pid-file", "--keeper-log", "--keeper", "--dir"))
-    if read is None or len(read[0]) != 1 or not read[2] or not {"--tree", "--log", "--pid-file", "--keeper-log",
-                                                               "--keeper"} <= set(read[1]):
+KEEP_OPTIONS = ("--tree", "--log", "--pid-file", "--keeper-log", "--keeper", "--dir")
+
+
+def keep(argv: Sequence[str], gate: JvmGate, env: MutableMapping[str, str], files: tool_files.Files) -> int:
+    read = parsed(argv, 1, KEEP_OPTIONS, required=KEEP_OPTIONS[:5])
+    if read is None:
         return usage()
-    label, o, java = read[0][0], read[1], read[2]
+    label, o, java = read.words[0], read.options, read.command
     env["KINOWO_GOV_JOB"] = "keeper"  # the kept JVM's memory; each request its cores
     gate.slot_take(label)
-    with open(o["--log"], "w") as out:
+    with files.disk.writer(o["--log"]) as out:
         jvm = machine.spawn(["nohup", *java], machine.Ran(o["--tree"], None, out, subprocess.STDOUT), own_group=True)
     write_pid(o["--pid-file"], jvm.pid)
     gate.keeper_start(o.get("--dir", os.getcwd()), o["--keeper-log"], [o["--keeper"], "--keep-served", str(jvm.pid)], ())
     return 0
 
 
-def keeper(argv: Sequence[str], gate: JvmGate, env: MutableMapping[str, str]) -> int:
-    read = split(argv, ("--tool", "--keep-served"), ("--says",))  # --keep-served <pid>: the keeper's name in a process listing
-    if read is None or len(read[0]) != 2 or not read[0][0].isdigit():
-        return usage()
-    pid, pattern, tool = int(read[0][0]), read[0][1], read[1].get("--tool", "identity")
+class KeeperRequest(NamedTuple):
+    pid: int
+    pattern: str
+    tool: str
+    says: bool  # --says: the keeper reports its start and its end
 
-    def say(text: str) -> None:
-        print(f"[{tool}] {text}", file=sys.stderr, flush=True)
-    if "--says" in read[1]:
-        slot_name = os.path.basename(env.get("KINOWO_JVM_SLOT_HELD", ""))
-        say(f"keeper of kept JVM {pid}: pid {machine.own_pid()}, "
-            + (f"holding JVM slot {slot_name}" if gate.riding() else "no JVM slot yet"))
-    kept_keeper.keep(gate, pid, pattern, say, float(env.get("KINOWO_IDENTITY_SLICE_KEEPER_POLL", "10")))
-    if "--says" in read[1]:
-        say(f"kept JVM {pid} gone: done")
+
+def keeper_request(argv: Sequence[str]) -> Optional[KeeperRequest]:
+    # --keep-served <pid>: the keeper's name in a process listing
+    read = parsed(argv, 2, ("--tool", "--keep-served"), ("--says",), command=False)
+    if read is None or not read.words[0].isdigit():
+        return None
+    return KeeperRequest(int(read.words[0]), read.words[1], read.options.get("--tool", "identity"), "--says" in read.options)
+
+
+def keeper_greeting(request: KeeperRequest, own_pid: int, slot_held: str, riding: bool) -> Optional[str]:
+    """What the keeper says as it starts (nothing without --says)."""
+    holding = f"holding JVM slot {os.path.basename(slot_held)}" if riding else "no JVM slot yet"
+    return f"[{request.tool}] keeper of kept JVM {request.pid}: pid {own_pid}, {holding}" if request.says else None
+
+
+def keeper_farewell(request: KeeperRequest) -> Optional[str]:
+    return f"[{request.tool}] kept JVM {request.pid} gone: done" if request.says else None
+
+
+def keeper(argv: Sequence[str], gate: JvmGate, env: MutableMapping[str, str]) -> int:
+    request = keeper_request(argv)
+    if request is None:
+        return usage()
+    say(keeper_greeting(request, machine.own_pid(), env.get("KINOWO_JVM_SLOT_HELD", ""), gate.riding()))
+    kept_keeper.keep(gate, request.pid, request.pattern, lambda text: say(f"[{request.tool}] {text}"),
+                     float(env.get("KINOWO_IDENTITY_SLICE_KEEPER_POLL", "10")))
+    say(keeper_farewell(request))
     return 0
 
 
@@ -206,14 +289,15 @@ def main(argv: Sequence[str], env: MutableMapping[str, str]) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         return usage()
     command, rest = argv[0], argv[1:]
+    files = tool_files.Files(tool_files.LocalDisk(), os.sep)
     if command == "hold":
         return gov_run.main(rest, env)
     if command == "busy":
         return busy(rest)
     if command == "lock":
-        return lock(rest, env)
+        return lock(rest, env, files)
     gate = compose_gate(env)
-    handlers = {"slot": lambda: slot(rest, gate), "cpu": lambda: cpu(rest, gate), "keep": lambda: keep(rest, gate, env),
+    handlers = {"slot": lambda: slot(rest, gate), "cpu": lambda: cpu(rest, gate), "keep": lambda: keep(rest, gate, env, files),
                 "keeper": lambda: keeper(rest, gate, env), "width": lambda: width(rest, gate),
                 "route": lambda: route(rest, gate)}
     if command == "cpu-options":
