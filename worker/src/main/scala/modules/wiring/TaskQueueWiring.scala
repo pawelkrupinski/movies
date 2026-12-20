@@ -89,7 +89,7 @@ trait TaskQueueWiring { self: WorkerWiring =>
   def heapDumpDirectory: HeapDumpDirectory   = configuration.heapDumpDirectory
   lazy val livenessWatchdog = managedResources.stopping(new LivenessWatchdog(
     lastBeatMillis     = () => workerHeartbeat.lastTickMillis,
-    stalenessThreshold = livenessStaleAfter,
+    timing             = LivenessWatchdog.Timing(livenessStaleAfter),
     onWedged           = () => { tools.HeapDumper.dump(heapDumpDirectory.value, tools.HeapDumper.Wedged, clock); sys.exit(70) },
     now                = () => clock.millis(),
     ticks              = ticks, threadPools = threadPools))

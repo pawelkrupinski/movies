@@ -14,7 +14,7 @@ import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
  * Last-resort backstop against a WEDGED-but-alive JVM. The worker's
  * [[WorkerHeartbeat]] stamps a wall-clock pulse every minute from its own
  * scheduler thread; this watchdog watches that pulse and, if it goes stale past
- * `stalenessThreshold`, exits the process (non-zero) so the pod is rescheduled. A
+ * `timing.staleAfter`, exits the process (non-zero) so the pod is rescheduled. A
  * fresh boot re-establishes Mongo/HTTP and clears the heap — the same recovery the
  * manual restart gave on 2026-06-23.
  *
@@ -32,15 +32,14 @@ import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
  *
  * `now` and `onWedged` are injectable so a test drives the decision without a
  * clock or a real `sys.exit`; `lastBeatMillis` is a supplier so the test feeds a
- * pulse without a live [[WorkerHeartbeat]]. `stalenessThreshold` sits several
+ * pulse without a live [[WorkerHeartbeat]]. `timing.staleAfter` sits several
  * heartbeat intervals above the 1-min pulse so GC jitter or a single slow tick
  * never trips it — it's a deep safety net, not a control loop.
  */
 class LivenessWatchdog(
   lastBeatMillis:     () => Long,
-  stalenessThreshold: LivenessStaleAfter,
+  timing:             LivenessWatchdog.Timing,
   onWedged:           () => Unit,
-  checkEvery:         LivenessWatchdog.CheckInterval = LivenessWatchdog.CheckInterval(1.minute),
   now:                () => Long,
   // Where each check is reported (`ScheduledTickStale`): a dead watchdog restarts nothing.
   ticks:              TickRecorder = TickRecorder.Unrecorded,
@@ -51,13 +50,13 @@ class LivenessWatchdog(
   // lazy: the pool is made when the watchdog starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
   private lazy val scheduler: ScheduledExecutorService = threadPools.scheduler("liveness-watchdog")
 
-  /** True once the heartbeat pulse has been stale for at least `stalenessThreshold`.
+  /** True once the heartbeat pulse has been stale for at least `timing.staleAfter`.
    *  A non-positive pulse (never stamped) is treated as alive — the heartbeat seeds
    *  itself at construction, so 0 only means "not wired", not "wedged". Pure given
    *  `now` and `lastBeatMillis` — the unit under test. */
   private[tasks] def isWedged(): Boolean = {
     val last = lastBeatMillis()
-    last > 0L && (now() - last) >= stalenessThreshold.value.toMillis
+    last > 0L && (now() - last) >= timing.staleAfter.value.toMillis
   }
 
   /** True while the worker's heartbeat is fresh — read by `/health`. */
@@ -67,22 +66,25 @@ class LivenessWatchdog(
   private[tasks] def check(): Unit =
     if (isWedged() && fired.compareAndSet(false, true)) {
       val staleSeconds = (now() - lastBeatMillis()) / 1000
-      logger.error(s"Worker heartbeat stale for ${staleSeconds}s (> ${stalenessThreshold.value.toSeconds}s) — the JVM is " +
+      logger.error(s"Worker heartbeat stale for ${staleSeconds}s (> ${timing.staleAfter.value.toSeconds}s) — the JVM is " +
         s"wedged (heartbeat thread starved/dead, e.g. a heap death-spiral); restarting the machine so Fly reschedules " +
         s"on the non-zero exit and a fresh boot clears the heap and reconnects Mongo.")
       onWedged()
     }
 
   def start(): Unit = {
-    PeriodicLoop.repeating("liveness-watchdog", () => { check(); TickRun.Completed }, checkEvery.value, checkEvery.value, ticks, logger,
+    PeriodicLoop.repeating("liveness-watchdog", () => { check(); TickRun.Completed }, timing.checkEvery.value, timing.checkEvery.value, ticks, logger,
       scheduler, pacing = PeriodicLoop.Pacing.FixedDelay).start()
-    logger.info(s"LivenessWatchdog armed: restart if the heartbeat is stale > ${stalenessThreshold.value.toSeconds}s (checked every ${checkEvery.value.toSeconds}s).")
+    logger.info(s"LivenessWatchdog armed: restart if the heartbeat is stale > ${timing.staleAfter.value.toSeconds}s (checked every ${timing.checkEvery.value.toSeconds}s).")
   }
 
   def stop(): Unit = { scheduler.shutdownNow(); () }
 }
 
 object LivenessWatchdog {
+  /** When the watchdog acts: the heartbeat pulse may be `staleAfter` old, and is checked every `checkEvery`. */
+  final case class Timing(staleAfter: LivenessStaleAfter, checkEvery: CheckInterval = CheckInterval(1.minute))
+
   /** How often the watchdog checks the heartbeat. */
   final case class CheckInterval(value: FiniteDuration) extends AnyVal
 }
