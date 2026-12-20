@@ -83,20 +83,20 @@ class TmdbRecordBackfillSpec extends AnyFlatSpec with Matchers {
 
   "the reads" should "ask a refused record again later, give one up after its attempts, and not retry any other failure" in {
     val time     = clock
-    val asked    = new ConcurrentHashMap[Int, AtomicInteger]()
-    def refuse(id: Int, code: Int) = throw new HttpStatusException(code, "GET", s"https://api.themoviedb.org/3/movie/$id", None)
-    val read: Int => Unit = id => asked.computeIfAbsent(id, _ => new AtomicInteger).incrementAndGet() match {
-      case n if id == 1 && n <= 2 => refuse(id, 429)
-      case _ if id == 2           => refuse(id, 503)
-      case _ if id == 3           => refuse(id, 404)
-      case _                      => ()
+    val asked    = new ConcurrentHashMap[TmdbId, AtomicInteger]()
+    def refuse(id: TmdbId, code: Int) = throw new HttpStatusException(code, "GET", s"https://api.themoviedb.org/3/movie/${id.value}", None)
+    val read: TmdbId => Unit = id => asked.computeIfAbsent(id, _ => new AtomicInteger).incrementAndGet() match {
+      case n if id == TmdbId(1) && n <= 2 => refuse(id, 429)
+      case _ if id == TmdbId(2)           => refuse(id, 503)
+      case _ if id == TmdbId(3)           => refuse(id, 404)
+      case _                              => ()
     }
-    val outcome = readAll((1 to 20).map(TmdbId(_)), (id: TmdbId) => read(id.value), time, time.advanceMillis, workers = 4)
+    val outcome = readAll((1 to 20).map(TmdbId(_)), read, time, time.advanceMillis, workers = 4)
     outcome.read shouldBe 18
     outcome.refusals shouldBe 2 + MaxAttempts
     outcome.failed.map(_._1) shouldBe Seq(2, 3).map(TmdbId(_))
-    asked.get(1).get shouldBe 3
-    asked.get(3).get shouldBe 1
+    asked.get(TmdbId(1)).get shouldBe 3
+    asked.get(TmdbId(3)).get shouldBe 1
     outcome.finalConcurrency should be < 4
   }
 
