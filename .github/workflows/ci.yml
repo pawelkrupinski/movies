@@ -1251,7 +1251,8 @@ jobs:
             contents: write
             actions: read
         steps:
-            # the whole history (the range, and the lists' earlier revisions the ratchet reads), no blob it does not read
+            # the whole history (the range, and the lists' earlier revisions the ratchet reads), no blob it does not read; the
+            # shared ratchets library the trailers are read through (vendor/ratchets: Main #3930 exited 2 without it)
             - uses: actions/checkout@v5
               with:
                   fetch-depth: 0
@@ -1259,6 +1260,7 @@ jobs:
                   sparse-checkout: |
                       .github
                       scripts
+                      vendor/ratchets
             # The job's measurements (machine, resources, GC, tests) for ci-timings and VictoriaLogs; never fails it.
             - uses: ./.github/actions/job-telemetry
               with:

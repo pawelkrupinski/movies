@@ -6,7 +6,9 @@ execs it (`exec python3 "$(dirname "$0")/x.py"`) -- must check out every reposit
 transitively: Identity model convergence #1390 went red when dispatch-takes.sh became an exec of dispatch_takes.py,
 which imported scripts/lib/tool_dispatch, and the preflight checked out only scripts/ci and .github
 (ModuleNotFoundError, no takes run). A module is looked up where the tools put it on sys.path: the importing file's own
-directory, scripts/lib and scripts/ci."""
+directory, scripts/lib, scripts/ci, scripts/ratchets_lib and the vendored shared library (vendor/ratchets/python,
+ratchets_path.enable): Main #3930's commit rules exited 2 when scripts/ci/trailers.py moved onto `ratchets.trailers` and
+the job checked out only .github and scripts."""
 from __future__ import annotations
 
 import ast
@@ -17,7 +19,7 @@ from typing import Dict, List, Set, Tuple
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 WORKFLOWS = os.path.join(ROOT, ".github", "workflows")
-SEARCHED = ("scripts/lib", "scripts/ci")
+SEARCHED = ("scripts/lib", "scripts/ci", "scripts/ratchets_lib", "vendor/ratchets/python")
 NAMED = re.compile(r"(?<![\w./-])((?:scripts|\.github/scripts)/[\w./-]*[\w])")
 EXEC = re.compile(r'exec python3 (?:-\w+ )*"\$\(dirname "\$0"\)/([\w.]+\.py)"')
 
@@ -42,7 +44,7 @@ def jobs(workflow: str) -> Dict[str, str]:
 
 
 def sparse_paths(job: str) -> List[str]:
-    found = re.search(r"sparse-checkout: \|\n((?: +[^\s:]+\n?)+)", job)
+    found = re.search(r"sparse-checkout: \|\n((?: +[^\s:-][^\s:]*\n?)+)", job)
     return [p.strip().rstrip("/") for p in found.group(1).split("\n") if p.strip()] if found else []
 
 
@@ -63,16 +65,19 @@ def python_of(path: str) -> str:
 
 
 def imported(path: str) -> Set[str]:
-    """The repository modules `path` imports, as repository paths."""
+    """The repository modules `path` imports, as repository paths, and the Python tools beside it that it runs by name
+    (`os.path.join(HERE, "commit_rules.py")`, a string naming a sibling file): their imports must be checked out too."""
     with open(os.path.join(ROOT, path)) as f:
         tree = ast.parse(f.read())
+    run = {os.path.join(os.path.dirname(path), node.value) for node in ast.walk(tree)
+           if isinstance(node, ast.Constant) and isinstance(node.value, str) and re.fullmatch(r"[\w]+\.py", node.value)}
     names: Set[str] = set()  # dotted as written: `from vcs import tool_dispatch` may name scripts/lib/vcs/tool_dispatch.py
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             names |= {alias.name for alias in node.names}
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
             names |= {node.module, *(f"{node.module}.{alias.name}" for alias in node.names)}
-    out: Set[str] = set()
+    out: Set[str] = {tool for tool in run if os.path.isfile(os.path.join(ROOT, tool))}
     for name in names:
         for directory in (os.path.dirname(path), *SEARCHED):
             candidate = os.path.join(directory, name.replace(".", "/") + ".py")
@@ -117,6 +122,14 @@ class SparseCheckoutImportsTest(unittest.TestCase):
         self.assertEqual("scripts/ci/dispatch_takes.py", python_of("scripts/ci/dispatch-takes.sh"))
         self.assertIn("scripts/lib/vcs/tool_dispatch.py", closure("scripts/ci/dispatch_takes.py"))
         self.assertFalse(covered("scripts/lib/vcs/tool_dispatch.py", ["scripts/ci", ".github"]))
+
+    def test_it_follows_a_tool_run_by_name_into_the_shared_library(self) -> None:
+        # Main #3930: commit_rules_ci.py runs commit_rules.py, whose trailers import the vendored `ratchets`
+        rules = jobs(os.path.join(WORKFLOWS, "ci.yml"))["commit-rules"]
+        self.assertNotIn("- uses", sparse_paths(rules))
+        reached = closure("scripts/ci/commit_rules_ci.py")
+        self.assertIn("scripts/ci/commit_rules.py", reached)
+        self.assertIn("vendor/ratchets/python/ratchets/trailers.py", reached)
 
 
 if __name__ == "__main__":
