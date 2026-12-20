@@ -101,6 +101,21 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     }
   }
 
+  "a live what-if" should "settle a venue poster the mirror holds out of date once it is given up on, asking it no more" in {
+    val url    = "https://cdn.example.org/dead.jpg"
+    val old    = java.time.Clock.fixed(clock.instant().minus(java.time.Duration.ofDays(400)), java.time.ZoneOffset.UTC)
+    val mirror = new InMemoryTmdbDocuments
+    mirror.put(TmdbKind.Family, Seq(s"poster|venue|$url" -> new BsonDocument("hashes", org.bson.BsonNull.VALUE)
+      .append("unread", org.bson.BsonBoolean.TRUE).append(services.tmdb.TmdbStore.FetchedAt, new org.bson.BsonInt64(old.millis()))))
+    val source  = WhatIfAnswers.live(mirror, scratch(), clients.tools.FailingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock)
+    val posters = new services.agreementasks.PosterAnswerStore(new services.tmdb.FamilyAnswerStore(source.docs, clock), clock)
+    posters.fresh(PosterQuestion.Venue(url)) shouldBe false
+    posters.file(PosterQuestion.Venue(url), Nil)  // its fetch failed for good: given up on, filed as unread
+    thePoint {
+      posters.fresh(PosterQuestion.Venue(url)) shouldBe true
+    }
+  }
+
   "the mirror's own-fresh view" should "withhold an out-of-date film's posters from every answer read, forward the rest, and refuse a write" in {
     val old    = java.time.Clock.fixed(clock.instant().minus(java.time.Duration.ofDays(400)), java.time.ZoneOffset.UTC)
     def filed(at: java.time.Clock) = new BsonDocument("hashes", new org.bson.BsonArray(Seq[org.bson.BsonValue](new org.bson.BsonInt64(1L)).asJava))

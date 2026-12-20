@@ -139,8 +139,16 @@ class Sides:
         self.ctx.harness_error(
             f"{self.ctx.cc}: answers failed: {failed} of {asked} live ask(s) of the {label} side failed (more than "
             f"{self.max_failed}, KINOWO_WHAT_IF_MAX_FAILED_ASKS): their questions are gaps the side took as pending, "
-            "not moves -- the mirror not ready, or a service refusing; the side is not kept")
+            "not moves -- the mirror not ready, or a service refusing; the side is not kept"
+            + failed_asks(self.read(os.path.join(directory, "run.log"))))
         return False
+
+
+def failed_asks(run_log: str) -> str:
+    """The distinct `host url` of the final failures WhatIfAnswers.Throttled logged (`[what-if] failed host url ...`), as
+    a line each after the harness error's text; "" when the log names none."""
+    seen = sorted({" ".join(line.split()[2:4]) for line in run_log.splitlines() if line.startswith("[what-if] failed ")})
+    return "".join(f"\n  failed: {ask}" for ask in seen)
 
 
 def dead(holder: str) -> bool:

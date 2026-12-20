@@ -13,7 +13,7 @@ from identity_what_if_cli_context import Context  # noqa: E402
 from identity_what_if_cli_mirror import Mirror  # noqa: E402
 from identity_what_if_cli_options import Options  # noqa: E402
 from identity_what_if_cli_resolve import Resolver  # noqa: E402
-from identity_what_if_cli_sides import SideKey, Sides  # noqa: E402
+from identity_what_if_cli_sides import SideKey, Sides, failed_asks  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -62,6 +62,13 @@ class SidesFilesTest(unittest.TestCase):
         self.assertFalse(self.sides.answers_ok(self.directory, "base"))
         self.files.write_text(self.directory + "/answers.txt", "40 live request(s) (x; 2 failed) y\n")
         self.assertTrue(self.sides.answers_ok(self.directory, "base"))
+
+    def test_a_refused_sides_error_names_the_urls_whose_final_ask_failed(self) -> None:
+        log = ("[what-if] failed a.example https://a.example/x.jpg HttpStatusException: HTTP 404\n"
+               "[what-if] failed a.example https://a.example/x.jpg HttpStatusException: HTTP 404\n"
+               "[what-if] a.example answered 429: at most 2 request(s)\n")
+        self.assertEqual("\n  failed: a.example https://a.example/x.jpg", failed_asks(log))
+        self.assertEqual("", failed_asks("nothing failed\n"))
 
 
 class MirrorFilesTest(unittest.TestCase):

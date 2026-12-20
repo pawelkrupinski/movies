@@ -128,10 +128,14 @@ object WhatIfAnswers {
    *  it there. So a change that needs answers prod has not filed (a raised poster cap) is measured on them, while a side
    *  whose code calls the mirror's document fresh (the base) reads the mirror's, never the other side's re-ask. Read only. */
   final class OwnFreshPosters(mirror: TmdbDocuments, clock: java.time.Clock) extends ForwardingTmdbDocuments(mirror) {
-    private val FilmPrefix = "poster|film|"
-    private val own        = new PosterAnswerStore(new FamilyAnswerStore(mirror, clock), clock)
-    override protected def withheld(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Family && id.startsWith(FilmPrefix) &&
-      id.substring(FilmPrefix.length).toIntOption.exists(film => !own.fresh(agreement.AgreementStage.PosterQuestion.Film(tmdbId(film))))
+    private val FilmPrefix  = "poster|film|"
+    private val VenuePrefix = "poster|venue|"
+    private val own         = new PosterAnswerStore(new FamilyAnswerStore(mirror, clock), clock)
+    // a venue poster too: one the mirror holds out of date (a dead link, given up on and asked again after its unread age)
+    // would else shadow the fresh give-up the stage files locally, and be asked again every settle round
+    override protected def withheld(kind: TmdbKind, id: String): Boolean = kind == TmdbKind.Family && (
+      (id.startsWith(FilmPrefix) && id.substring(FilmPrefix.length).toIntOption.exists(film => !own.fresh(agreement.AgreementStage.PosterQuestion.Film(tmdbId(film))))) ||
+      (id.startsWith(VenuePrefix) && !own.fresh(agreement.AgreementStage.PosterQuestion.Venue(id.substring(VenuePrefix.length)))))
     override def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit =
       throw new UnsupportedOperationException("the mirror is read, never written")
   }
@@ -302,9 +306,9 @@ object WhatIfAnswers {
     protected def around[T](url: String)(call: tools.HttpFetch => T): T = {
       val host = hostOf(url)
       asked.computeIfAbsent(host, _ => new AtomicLong).incrementAndGet()
-      asking(host, AskRetry.Retries)(call)
+      asking(host, url, AskRetry.Retries)(call)
     }
-    private def asking[T](host: String, left: Int)(call: tools.HttpFetch => T): T =
+    private def asking[T](host: String, url: String, left: Int)(call: tools.HttpFetch => T): T =
       try once(host)(call)
       catch {
         case scala.util.control.NonFatal(e) =>
@@ -313,9 +317,11 @@ object WhatIfAnswers {
               retried.incrementAndGet()
               System.err.println(s"[what-if] $host unreachable (${e.getMessage}): asked again in ${millis / 1000}s")
               pause(millis)
-              asking(host, left - 1)(call)
+              asking(host, url, left - 1)(call)
             case None =>
-              failed.computeIfAbsent(host, _ => new AtomicLong).incrementAndGet(); throw e
+              failed.computeIfAbsent(host, _ => new AtomicLong).incrementAndGet()
+              System.err.println(s"[what-if] failed $host $url ${e.getClass.getSimpleName}: ${e.getMessage}") // the side's run.log names what failed
+              throw e
           }
       }
     private def once[T](host: String)(call: tools.HttpFetch => T): T = {
