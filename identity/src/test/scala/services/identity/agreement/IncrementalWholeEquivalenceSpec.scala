@@ -181,7 +181,7 @@ class IncrementalWholeEquivalenceSpec extends AnyFlatSpec with Matchers {
 object IncrementalWholeEquivalenceSpec {
 
   /** What `d` serves: its TMDB film, its fallback's `source:id`, or none -- whatever its outcome. */
-  def servedOf(d: ResolverDecision): String = d.film.map(id => s"tmdb:$id").orElse(d.fallback.map(f => s"${f.source}:${f.id}")).getOrElse("none")
+  def servedOf(d: ResolverDecision): String = d.served.getOrElse("none")
   /** An outcome as the properties compare it: a decided film, "none", or "pending:<what it serves meanwhile>". */
   def outcomeString(outcome: services.identity.measures.TakeOutcome, d: ResolverDecision): String = outcome match {
     case services.identity.measures.TakeOutcome.Pending(_)  => s"pending:${servedOf(d)}"
@@ -608,7 +608,7 @@ object IncrementalWholeEquivalenceSpec {
       // a Pending take, its cluster's settled film standing (TakeFlips.Served.standing) or none, is no take
       def served(resolution: Resolution, waits: StageWaits) =
         resolution.decisions.filter(_.members.nonEmpty).flatMap { d =>
-          val film    = d.film.map(id => s"tmdb:$id").orElse(d.fallback.map(f => s"${f.source}:${f.id}")).getOrElse(TakeFlips.NoFilm)
+          val film    = d.served.getOrElse(TakeFlips.NoFilm)
           val pending = waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Pending]
           d.members.map(_ -> TakeFlips.Served(film, d.basis.toString, pending, waits.standing(d)))
         }

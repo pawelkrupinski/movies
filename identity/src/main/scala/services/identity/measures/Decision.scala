@@ -55,8 +55,9 @@ final case class ResolverDecision(members: Seq[ListingKey], film: Option[TmdbId]
    *  served all the same, but interim (P1) -- else a film taken (TMDB's or a fallback's), or no film ([[TakeOutcome.NoFilm]]). */
   def outcome: TakeOutcome =
     if (awaits.nonEmpty) TakeOutcome.Pending(awaits)
-    else film.map(id => TakeOutcome.Taken(s"tmdb:$id")).orElse(fallback.map(f => TakeOutcome.Taken(s"${f.source}:${f.id}")))
-      .getOrElse(TakeOutcome.NoFilm(basis))
+    else served.map(TakeOutcome.Taken(_)).getOrElse(TakeOutcome.NoFilm(basis))
+  /** The film it serves as `source:id`: its TMDB film (`tmdb:<id>`), else its fallback's, none when it took neither. */
+  def served: Option[String] = film.map(id => s"tmdb:$id").orElse(fallback.map(f => s"${f.source}:${f.id}"))
   def tmdbId: Option[TmdbId]            = film
   /** The verdict in one line, as every screen and script names it: its film (for a no-match, the fallback's `source:id`
    *  it takes, if any), its confidence and its basis. */
