@@ -36,6 +36,11 @@ jobs:
               with:
                   ref: main
                   fetch-depth: 0
+            # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
             - name: Swap vendor/ratchets to the candidate tag
               env:
                   INPUT_TAG: ${{ inputs.tag }}
@@ -65,3 +70,37 @@ jobs:
                   [ "${#files[@]}" -gt 0 ] || { echo "scripts/library-parity baselines named no file" >&2; exit 2; }
                   vendor/ratchets/bin/parity updates "${files[@]}" \
                     --before "scripts/library-parity update before" --after "scripts/library-parity update after"
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
+
+    # A failed scheduled parity run becomes an issue assigned to the owner, closed on the next pass --
+    # see .github/actions/report-scheduled-run.
+    report:
+        name: report (scheduled run)
+        needs: [parity]
+        if: always() && !cancelled() && github.event_name == 'schedule'
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
+        timeout-minutes: 5
+        permissions:
+            contents: read
+            issues: write
+        steps:
+            - uses: actions/checkout@v5
+            # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
+            - uses: ./.github/actions/report-scheduled-run
+              with:
+                  failed: ${{ contains(needs.*.result, 'failure') }}
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}

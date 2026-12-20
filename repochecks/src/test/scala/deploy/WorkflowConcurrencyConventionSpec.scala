@@ -47,7 +47,7 @@ class WorkflowConcurrencyConventionSpec extends AnyFlatSpec with Matchers {
   private val NamedOutsideTheScheme = Map("main" -> "deploy-${{ github.ref }}")
   /** Not reusable, and no lane — unreviewed as of 2026-10-15; giving one a lane is a change of its own. */
   private val LaneLess = Set("discover-cinemas", "country-fixture-artifact", "filmweb-diff", "order-independence",
-    "renovate", "roster-audit", "security-headers", "scala-steward", "decodo-probe")
+    "renovate", "roster-audit", "security-headers", "scala-steward", "decodo-probe", "library-parity")
 
   /** Dispatched on their own (a lane of their own) AND called -- once a caller run, from one job. */
   private val DispatchedAndCalled = Set("identity-takes")

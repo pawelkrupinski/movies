@@ -38,9 +38,9 @@ class Judges(tool_process.RecordingRunner):
 
     def captured(self, command: tool_process.Command) -> tool_process.Captured:
         argv = list(command.argv)
-        if argv[:2] == ["git", "rev-parse"]:
+        if argv[0] == "git" and argv[1] == "rev-parse":
             return tool_process.Captured(0, "abc\n", "")
-        if argv[:2] == ["git", "archive"]:
+        if argv[0] == "git" and argv[1] == "archive":
             data = archive("vendor/ratchets/python/ratchets/a.py", b"x = 1\n")
             return tool_process.Captured(0, "", "", raw_stdout=data)
         for script, code in self.codes.items():
