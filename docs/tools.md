@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (344)
+## Landing and CI (345)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -110,13 +110,14 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/config_quality_report.py` | THE DECLARATIVE-CONFIG QUALITY REPORT (scripts/config-quality-report): Nix, Terraform and the Twirl templates' markup held | `scripts/ci/config_quality_report.py` | 3 tools | - | Python |
 | `scripts/ci/countries_disagree.py` | COUNTRIES DISAGREE: a title billed in two or more countries in the same week that one country takes as a film NO | `python3 scripts/ci/countries_disagree.py` | skill identity-investigation; 2 tools | countries_disagree_test.py | Python |
 | `scripts/ci/coupling_exemption_history.py` | The exemption rows commits added, and the trailer that admits them (AN AGENT'S ROW ADDED): the commit's own | `imported` | 1 tool | - | Python |
-| `scripts/ci/coupling_exemption_table.py` | The coupling exemption table as the weekly list reads it (the one exception model's columns, `kind pattern added why | `imported` | 2 tools | - | Python |
+| `scripts/ci/coupling_exemption_table.py` | The coupling exemption table as the weekly list reads it (the one exception model's columns, `kind pattern added why | `imported` | 3 tools | - | Python |
 | `scripts/ci/coupling_growth.py` | How the coupling baseline and the layer table moved between two revisions (coupling_ratchet.py, its module | `imported` | 2 tools | - | Python |
 | `scripts/ci/coupling_history.py` | WHAT GIT SAYS OF A RANGE, for the coupling ratchet's rename and split evidence (coupling_renames.py, coupling_splits.py): a | `imported` | 2 tools | - | Python |
 | `scripts/ci/coupling_ratchet.py` | The coupling ratchet (the pre-push sbt check's coupling step) | `scripts/ci/coupling_ratchet.py` | hook pre-push; agentctl; skill CLAUDE.md; 12 tools | coupling_ratchet_test.py | Python |
 | `scripts/ci/coupling_renames.py` | What git says a range renamed, for the coupling ratchet's RENAME CREDIT (coupling_ratchet.py, A RENAME): the range's | `imported` | 3 tools | coupling_renames_test.py | Python |
-| `scripts/ci/coupling_rows.py` | The coupling ratchet's rows (coupling_ratchet.py, its module docstring): the `kind<TAB>key<TAB>value` rows the | `imported` | 11 tools | - | Python |
+| `scripts/ci/coupling_rows.py` | The coupling ratchet's rows (coupling_ratchet.py, its module docstring): the `kind<TAB>key<TAB>value` rows the | `imported` | 12 tools | - | Python |
 | `scripts/ci/coupling_splits.py` | The coupling ratchet's SPLIT rule (coupling_ratchet.py, A SPLIT): which `Coupling: split of <X>` claims of a range are | `imported` | 2 tools | - | Python |
+| `scripts/ci/coupling_tables.py` | The movies-only checks over the coupling tables (data registries never exempt, every package placed, the baseline's row shape) | `python3 scripts/ci/coupling_tables.py` | by hand | coupling_tables_test.py | Python |
 | `scripts/ci/coupling_verdicts.py` | Which types the coupling measure calls DATA and which COLLABORATORS, as the ratchet holds them (coupling_ratchet.py, | `imported` | 1 tool | - | Python |
 | `scripts/ci/coupling_violations.py` | The measured rows the coupling ratchet refuses (coupling_ratchet.py, its module docstring): a package cycle edge, a | `imported` | 1 tool | - | Python |
 | `scripts/ci/coursier-forget-errors.sh` | Delete coursier's negative cache records so a retried fetch asks the repository again | `scripts/ci/coursier-forget-errors.sh` | wf main; 2 tools | - | KEEP |
@@ -287,7 +288,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/claude-hooks/root-checkout-guard` | Keep agents out of the ROOT checkout: every change is made in a worktree of its own. | `scripts/claude-hooks/root-checkout-guard` | hook pre-commit; skill CLAUDE.md, agent-ops | root-checkout-guard-test.sh | Python |
 | `scripts/claude-hooks/unbounded-poll-guard` | Refuse a background poll loop that has no bound: it outlives the agent that started it. | `scripts/claude-hooks/unbounded-poll-guard` | skill CLAUDE.md, agent-ops; 2 tools | unbounded-poll-guard-test.sh | Python |
 | `scripts/config-quality-report` | The Nix, Terraform and Twirl-markup quality report and its ratchet (entry; the measure is scripts/ci/config_quality_report.py) | `scripts/config-quality-report` | hook pre-push; skill CLAUDE.md; 6 tools | - | - |
-| `scripts/coupling-report` | The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record (a name for coupling_report.py) | `scripts/coupling-report` | wf coupling-exemptions; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, identity-investigation; 11 tools | coupling_report_test.py | KEEP |
+| `scripts/coupling-report` | The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record (a name for coupling_report.py) | `scripts/coupling-report` | wf coupling-exemptions; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, identity-investigation; 12 tools | coupling_report_test.py | KEEP |
 | `scripts/coupling_report.py` | The coupling report (CLAUDE.md, Design rules): the production code's coupling, from Zinc's class-dependency record. | `scripts/coupling_report.py` | 2 tools | coupling_report_test.py | Python |
 | `scripts/coupling_report_values.py` | THE VALUES of scripts/coupling_report.py: which sbt task a markdown command runs and the split-check's arguments. No IO here. | `imported` | 1 tool | coupling_report_values_test.py | Python |
 | `scripts/design-rules/coupling_exemptions.py` | The coupling exemptions' check (coupling-exemptions.tsv): each row's date, specific why and kind, a row added or loosened under Coupling: | `python3 scripts/design-rules/coupling_exemptions.py` | 7 tools | coupling_exemptions_test.py | Python |
@@ -770,8 +771,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
 | `infra/bin/backtest_run.py` | One alert backtest, start to finish (infra/bin/backtest-alerts): the window, the alerts asked for, each alert's | `imported` | 2 tools | - | Python |
 | `infra/bin/backtest_series.py` | The alert backtest's PURE arithmetic over time series (infra/bin/backtest-alerts; unit-tested in | `imported` | 4 tools | - | Python |
-| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +20; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 313 tools | check_test.py | MIGRATE |
-| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +20; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 313 tools | check_test.py | Python |
+| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +20; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 314 tools | check_test.py | MIGRATE |
+| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +20; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 314 tools | check_test.py | Python |
 | `infra/bin/check_gate.py` | The running gate of infra/bin/check: how a step's commands run (from infra/, nix's bin first on their PATH), what a | `imported` | 3 tools | check_gate_test.py | Python |
 | `infra/bin/check_hosts.py` | infra/bin/check's steps that ask the flake about each host: its toplevel derivation, then three questions `nix eval` | `imported` | 1 tool | - | Python |
 | `infra/bin/check_steps.py` | infra/bin/check's offline steps: terraform, the dashboard's plists and its lint + tests, and the test/ scripts (what | `imported` | 1 tool | - | Python |
