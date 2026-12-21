@@ -3,6 +3,7 @@
 scripts/design-rules/coupling_exemptions.py). The weekly list of the rows added is scripts/design-rules/weekly_exceptions.py's."""
 from __future__ import annotations
 
+from itertools import chain
 from typing import List, Optional
 
 import trailers
@@ -12,10 +13,15 @@ from coupling_rows import EXEMPTIONS_PATH
 import tool_git
 
 
+def split_trailers(out: str) -> List[str]:
+    """The non-blank values of git's `\\x1e`-separated trailer output."""
+    return [v.strip() for v in out.split("\x1e") if v.strip()]
+
+
 def coupling_trailers(sha: str) -> List[str]:
     """The `Coupling:` trailers of `sha` as git reads them (the final trailer block)."""
     out = tool_git.Git.here().text("log", "-1", "--format=%(trailers:key=Coupling,valueonly,unfold,separator=%x1e)", sha)
-    return [v.strip() for v in out.split("\x1e") if v.strip()]
+    return split_trailers(out)
 
 
 def exempt_trailer(pattern: str, values: List[str]) -> Optional[str]:
@@ -46,26 +52,36 @@ def row_problems(where: str, cols: List[str], values: List[str]) -> List[str]:
 def unadmitted_exemptions(rng: str) -> List[str]:
     """Each fan-out or package exemption row a commit of `rng` adds without its own `Coupling: exempt <Class> — <reason>`
     trailer, or with a generic reason in it (AN AGENT'S ROW ADDED)."""
-    out: List[str] = []
-    for sha in tool_git.Git.here().text("rev-list", "--reverse", rng, "--", EXEMPTIONS_PATH).split():
-        added = rows_added(sha)
-        if not added:
-            continue
-        values = coupling_trailers(sha)
-        subject = tool_git.Git.here().text("log", "-1", "--format=%s", sha).strip()
-        for cols in added:
-            out += row_problems(f"{sha[:9]} {subject}: {cols[0]} {cols[1]}", cols, values)
-    return out
+    shas = tool_git.Git.here().text("rev-list", "--reverse", rng, "--", EXEMPTIONS_PATH).split()
+    return list(chain.from_iterable(map(commit_problems, shas)))
+
+
+def commit_problems(sha: str) -> List[str]:
+    """What is wrong with the exemption rows `sha` adds (none when it adds none)."""
+    added = rows_added(sha)
+    return added_problems(sha, added) if added else []
+
+
+def added_problems(sha: str, added: List[List[str]]) -> List[str]:
+    """Each added row's problems against the commit's own `Coupling:` trailers."""
+    values = coupling_trailers(sha)
+    subject = tool_git.Git.here().text("log", "-1", "--format=%s", sha).strip()
+    return list(chain.from_iterable(row_problems(f"{sha[:9]} {subject}: {cols[0]} {cols[1]}", cols, values)
+                                    for cols in added))
+
+
+def refusal_text(rng: str, exemptions_path: str, unadmitted: List[str]) -> str:
+    """What the refusal says: the rule, each unadmitted row, the reason's shape."""
+    lines = [f"AN EXEMPTION ROW IS NOT ADMITTED in {rng} ({exemptions_path}): a row added carries the commit's own"
+             " `Coupling: exempt <Class> — <reason>` trailer, its reason specific:",
+             *(f"  - {item}" for item in unadmitted), f"  The reason: {REASON_SHAPE}."]
+    return "".join(f"{line}\n" for line in lines)
 
 
 def unadmitted_refused(rng: str, exemptions_path: str) -> bool:
     """Whether a commit of `rng` adds an exemption row with no admitting trailer; says each."""
     unadmitted = unadmitted_exemptions(rng)
     if unadmitted:
-        print(f"AN EXEMPTION ROW IS NOT ADMITTED in {rng} ({exemptions_path}): a row added carries the commit's own"
-              " `Coupling: exempt <Class> — <reason>` trailer, its reason specific:")
-        for item in unadmitted:
-            print(f"  - {item}")
-        print(f"  The reason: {REASON_SHAPE}.")
+        print(refusal_text(rng, exemptions_path, unadmitted), end="")
         trailers.print_misplaced(rng, "Coupling", EXEMPTIONS_PATH)
     return bool(unadmitted)

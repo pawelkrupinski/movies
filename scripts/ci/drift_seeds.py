@@ -102,12 +102,18 @@ def resolve(run_number: int = 1, pins: str | None = "", drift_only: bool = False
 SEEDS_PATH = "test/resources/fixtures/drift-gate-seeds.tsv"
 
 
+def seeds_source(path: str | None, checkout_holds_it: bool) -> str:
+    """The file to read the seeds from: the one given, else the checkout's; "" when the checkout lacks it (HEAD's is read)."""
+    return path or (SEEDS_FILE if checkout_holds_it else "")
+
+
 def seeds_text(path: str | None = None) -> str:
     """The seed file's text: `path`, else the checkout's -- or, where a sparse checkout left test/resources out (the
     convergence preflight checks out scripts/ci and .github alone: #987 died planning its drift rows), the committed
     file as HEAD holds it."""
-    if path or ci_machine.exists(SEEDS_FILE):
-        return ci_machine.read_text(path or SEEDS_FILE, newline="")
+    source = seeds_source(path, ci_machine.exists(SEEDS_FILE))
+    if source:
+        return ci_machine.read_text(source, newline="")
     return ci_machine.run(["git", "-C", os.path.join(HERE, "..", ".."), "show", f"HEAD:{SEEDS_PATH}"],
                           check=True, capture_output=True).stdout
 
@@ -171,10 +177,14 @@ def group_number(group: str | None) -> int | None:
     return int(label)
 
 
+def pinned_seeds(pins: str | None) -> list[int]:
+    """The seeds a dispatch pins."""
+    return [seed for seed in resolve(1, pins) if seed is not None]
+
+
 def seeds_of(cc: str, group: str | None = "", pins: str | None = "", path: str | None = None) -> list[int]:
     """What CC's row replays: the pinned seeds, else its group's fixed seeds (every group's for none or `all`)."""
-    pinned = [seed for seed in resolve(1, pins) if seed is not None]
-    return pinned or fixed(cc, group_number(group), path)
+    return pinned_seeds(pins) or fixed(cc, group_number(group), path)
 
 
 def next_group(previous: Optional[Tuple[str, str]]) -> str:
@@ -219,12 +229,12 @@ def format_groups(groups: Mapping[str, str]) -> str:
 def add(cc: str, seed: int, why: str, date: str, path: str | None = None) -> bool:
     """Append `seed` to CC's fixed set, in the group of CC's holding fewest of its seeds (the lowest on a tie); False when
     there."""
-    path = path or SEEDS_FILE
-    text = ci_machine.read_text(path, newline="")
+    target = path or SEEDS_FILE
+    text = ci_machine.read_text(target, newline="")
     appended = row_to_append(text, cc, seed, why, date)
-    if appended is None:
+    if not appended:
         return False
-    ci_machine.append_text(path, appended)
+    ci_machine.append_text(target, appended)
     return True
 
 
@@ -266,13 +276,18 @@ def matching_slices(root: str, named: set[tuple[str, str]], cores: dict[str, lis
     return [os.path.join(root, name) for name, core in cores.items() if any(_core_listing(entry) in named for entry in core)]
 
 
+def slice_cores(root: str) -> dict[str, list[object]]:
+    """The core listings of each drift slice under `root`."""
+    return {name: _core_of(os.path.join(root, name, "slice.json.gz")) for name in _slice_names(root)}
+
+
 def slices(cc: str, fixtures: str, tsvs: list[str]) -> list[str]:
     """The drift slices of `cc` whose core listings a TSV row (columns venue, rawTitle) names."""
-    named = named_listings([_text_if_file(path) for path in tsvs])
+    named = named_listings(list(map(_text_if_file, tsvs)))
     if not named:
         return []
     root = os.path.join(fixtures, "drift-slices", cc)
-    return matching_slices(root, named, {name: _core_of(os.path.join(root, name, "slice.json.gz")) for name in _slice_names(root)})
+    return matching_slices(root, named, slice_cores(root))
 
 
 def _outputs(opts: Dict[str, str], rest: List[str]) -> None:
@@ -289,13 +304,24 @@ def _gate(opts: Dict[str, str], rest: List[str]) -> None:
     print(" ".join(map(str, fixed(opts["cc"], None, opts.get("file")))))
 
 
-def add_seed(opts: Dict[str, str], today: str) -> str:
-    """`add`'s options applied (the date `today` unless given): what it says, "added" or "already there"."""
-    seed = int(opts["seed"])
+def positive_seed(text: str) -> int:
+    """The seed a command line names; ValueError unless positive."""
+    seed = int(text)
     if seed < 1:
         raise ValueError(f"seed {seed}: seeds are positive")
-    added = add(opts["cc"], seed, opts.get("why", ""), opts.get("date") or today, opts.get("file"))
+    return seed
+
+
+def added_said(added: bool) -> str:
+    """What `add`'s answer says."""
     return "added" if added else "already there"
+
+
+def add_seed(opts: Dict[str, str], today: str) -> str:
+    """`add`'s options applied (the date `today` unless given): what it says, "added" or "already there"."""
+    seed = positive_seed(opts["seed"])
+    added = add(opts["cc"], seed, opts.get("why", ""), opts.get("date") or today, opts.get("file"))
+    return added_said(added)
 
 
 def _add(opts: Dict[str, str], rest: List[str]) -> None:

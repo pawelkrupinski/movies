@@ -55,9 +55,6 @@ mixed	scripts/ci/commit_rules_ci.py:CommitRules.finish	4
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.rule_sets	5
 mixed	scripts/ci/convergence_rows.py:cmd_costs	4
 mixed	scripts/ci/convergence_rows.py:cmd_plan	6
-mixed	scripts/ci/coupling_exemption_history.py:coupling_trailers	3
-mixed	scripts/ci/coupling_exemption_history.py:unadmitted_exemptions	4
-mixed	scripts/ci/coupling_exemption_history.py:unadmitted_refused	3
 mixed	scripts/ci/coupling_ratchet.py:check	7
 mixed	scripts/ci/coupling_ratchet.py:refs	4
 mixed	scripts/ci/coupling_ratchet.py:split_check	4
@@ -66,12 +63,6 @@ mixed	scripts/ci/decodo-probe.py:probe	5
 mixed	scripts/ci/drift_guard_rules.py:gauges_before_behaviour	9
 mixed	scripts/ci/drift_guard_rules.py:shipped_gauge_problem	6
 mixed	scripts/ci/drift_guard_rules.py:unmet_gauge_claims	6
-mixed	scripts/ci/drift_seeds.py:add	3
-mixed	scripts/ci/drift_seeds.py:add_seed	4
-mixed	scripts/ci/drift_seeds.py:seeds_of	4
-mixed	scripts/ci/drift_seeds.py:seeds_text	4
-mixed	scripts/ci/drift_seeds.py:slices	4
-mixed	scripts/ci/gh_bounded.py:gh	6
 mixed	scripts/ci/harness_aa.py:_run	5
 mixed	scripts/ci/harness_aa.py:decide	6
 mixed	scripts/ci/identity_drift_check.py:Check.explore	3
@@ -118,13 +109,7 @@ mixed	scripts/ci/run_drift_row.py:drift_row	5
 mixed	scripts/ci/run_fill_gaps.py:fill	6
 mixed	scripts/ci/run_metrics.py:metrics_record	3
 mixed	scripts/ci/takes_skip_gate.py:Gate.decide	5
-mixed	scripts/ci/trend_github.py:GitHub._artifact_lines	4
 mixed	scripts/ci/trend_github.py:GitHub._get	6
-mixed	scripts/ci/trend_github.py:GitHub._get_once	5
-mixed	scripts/ci/trend_github.py:GitHub.api	5
-mixed	scripts/ci/trend_github.py:GitHub.jobs	3
-mixed	scripts/ci/trend_github.py:GitHub.jobs.fetch	4
-mixed	scripts/ci/trend_github.py:GitHub.metrics.fetch	3
 mixed	scripts/ci_sbt.py:CiSbt.completed	6
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/class_cycles.py:report	4

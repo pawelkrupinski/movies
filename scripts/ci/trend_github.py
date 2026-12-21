@@ -14,6 +14,7 @@ import subprocess
 import urllib.parse
 import sys
 import zipfile
+from functools import partial
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
@@ -122,6 +123,56 @@ def runs_in(pages: List[Any], limit: Optional[int]) -> List[Record]:
     return found[:limit] if limit else found
 
 
+def page_of(body: bytes, link: str, raw: bool) -> Page:
+    """A response as a page: its body (decoded unless `raw`) and the `rel=next` link's URL, if any."""
+    following = _NEXT_PAGE.search(link)
+    return body if raw else json.loads(body.decode() or "null"), (following.group(1) if following else None)
+
+
+def first(page: Page) -> Any:
+    """A page's document."""
+    return page[0]
+
+
+def single_document(raw: bool, pages: int) -> bool:
+    """Whether a request is one GET: a raw download, or one page asked."""
+    return raw or pages == 1
+
+
+def more_pages(following: Optional[str], documents: List[Any], pages: int) -> bool:
+    """Whether to follow the next link: there is one, and fewer than `pages` documents are held."""
+    return bool(following) and len(documents) < pages
+
+
+def attempt_of(run: Record) -> Any:
+    """The run's attempt number (the first when it names none)."""
+    return run.get("run_attempt") or 1
+
+
+def is_completed(run: Record) -> bool:
+    return run.get("status") == "completed"
+
+
+def jobs_cache_name(run: Record) -> str:
+    """The cache file of a completed run's jobs."""
+    return "jobs-%s-%s.json" % (run["id"], attempt_of(run))
+
+
+def job_items(pages: Iterable[Record]) -> List[Record]:
+    """The jobs of every page."""
+    return [job for page in pages for job in page["jobs"]]
+
+
+def named_runner(lines: List[Record]) -> Optional[List[Record]]:
+    """The metrics lines when one names a runner, else None."""
+    return lines if any(line.get("runner_name") for line in lines) else None
+
+
+def with_lines(named: Iterable[Tuple[str, Optional[List[Record]]]]) -> Dict[str, List[Record]]:
+    """The artifacts that gave metrics lines, by name."""
+    return {name: lines for name, lines in named if lines}
+
+
 class GitHub:
     """The API, with a disk cache for what cannot change any more: a completed run's jobs and metrics artifacts."""
 
@@ -150,17 +201,17 @@ class GitHub:
     def _get_once(self, url: str, raw: bool = False) -> Page:
         self.calls += 1
         body, link = _api_request(url, self.token) if self.token else _gh_cli(url)
-        following = _NEXT_PAGE.search(link)
-        return body if raw else json.loads(body.decode() or "null"), (following.group(1) if following else None)
+        return page_of(body, link, raw)
 
     def api(self, path: str, raw: bool = False, pages: int = 1) -> Any:
         """One document; with pages > 1, a list of up to that many pages, following `Link: rel=next`."""
         url = self._url(path)
-        if raw or pages == 1:
-            return self._get(url, raw)[0]
+        single = single_document(raw, pages)
+        if single:
+            return first(self._get(url, raw))
         documents: List[Any] = []
         following: Optional[str] = url
-        while following and len(documents) < pages:
+        while more_pages(following, documents, pages):
             document, following = self._get(following)
             documents.append(document)
         return documents
@@ -183,13 +234,15 @@ class GitHub:
         return self.api("actions/runs/%s" % run_id)
 
     def jobs(self, run: Record) -> List[Record]:
-        def fetch() -> List[Record]:
-            pages = self.api("actions/runs/%s/attempts/%s/jobs?per_page=100" % (run["id"], run.get("run_attempt") or 1),
-                             pages=5)
-            return [job for page in pages for job in page["jobs"]]
-        if run.get("status") == "completed":
-            return self.cached("jobs-%s-%s.json" % (run["id"], run.get("run_attempt") or 1), fetch)
+        fetch = partial(self._fetch_jobs, run)
+        done = is_completed(run)
+        if done:
+            return self.cached(jobs_cache_name(run), fetch)
         return fetch()
+
+    def _fetch_jobs(self, run: Record) -> List[Record]:
+        pages = self.api("actions/runs/%s/attempts/%s/jobs?per_page=100" % (run["id"], attempt_of(run)), pages=5)
+        return job_items(pages)
 
     def _artifact_lines(self, artifact: Record) -> Optional[List[Record]]:
         """The metrics lines of one `ci-metrics-*` artifact; None when it is unreadable or names no runner."""
@@ -199,22 +252,19 @@ class GitHub:
                 text = archive.read("metrics.jsonl").decode(errors="replace")
         except Exception:  # noqa: BLE001 -- one unreadable artifact never loses the run
             return None
-        lines = parse_metrics(text)
-        return lines if any(line.get("runner_name") for line in lines) else None
+        return named_runner(parse_metrics(text))
 
     def metrics(self, run: Record) -> Dict[str, List[Record]]:
         """Every job's metrics lines from the run's `ci-metrics-*` artifacts, by artifact name (one runner can upload
         several: metrics_for picks a job's by its runner and start)."""
-        def fetch() -> Dict[str, List[Record]]:
-            found: Dict[str, List[Record]] = {}
-            pages = self.api("actions/runs/%s/artifacts?per_page=100" % run["id"], pages=3)
-            for artifact in metrics_artifacts(pages):
-                lines = self._artifact_lines(artifact)
-                if lines:
-                    found[artifact["name"]] = lines
-            return found
         cache_name = metrics_cache_name(run)
+        fetch = partial(self._fetch_metrics, run)
         return self.cached(cache_name, fetch) if cache_name else fetch()
+
+    def _fetch_metrics(self, run: Record) -> Dict[str, List[Record]]:
+        pages = self.api("actions/runs/%s/artifacts?per_page=100" % run["id"], pages=3)
+        artifacts = metrics_artifacts(pages)
+        return with_lines([(artifact["name"], self._artifact_lines(artifact)) for artifact in artifacts])
 
 
 def metrics_artifacts(pages: Iterable[Record]) -> List[Record]:

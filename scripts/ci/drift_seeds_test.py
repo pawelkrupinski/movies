@@ -243,5 +243,23 @@ class SliceSelectionTest(unittest.TestCase):
         self.assertEqual(ds.matching_slices("r", {("v", "T")}, cores), [os.path.join("r", "a")])
 
 
+class SeedHelpersTest(unittest.TestCase):
+    def test_a_seed_must_be_positive_and_adding_says_what_happened(self) -> None:
+        self.assertEqual(5, ds.positive_seed("5"))
+        with self.assertRaises(ValueError):
+            ds.positive_seed("0")
+        self.assertEqual("added", ds.added_said(True))
+        self.assertEqual("already there", ds.added_said(False))
+
+    def test_the_seed_file_is_the_one_given_else_the_checkouts_else_heads(self) -> None:
+        self.assertEqual("x.tsv", ds.seeds_source("x.tsv", False))
+        self.assertEqual(ds.SEEDS_FILE, ds.seeds_source(None, True))
+        self.assertEqual("", ds.seeds_source(None, False))
+
+    def test_pins_are_the_seeds_a_dispatch_names(self) -> None:
+        self.assertEqual([37, 38], ds.pinned_seeds("37,38"))
+        self.assertEqual([], ds.pinned_seeds(""))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -38,5 +38,32 @@ class TrendGithubPureTest(unittest.TestCase):
         self.assertEqual([1, 2], tg.runs_in(pages, 2))
 
 
+class PagesTest(unittest.TestCase):
+    def test_a_response_is_its_decoded_body_and_the_next_link(self) -> None:
+        link = '<https://api.github.com/x?page=2>; rel="next"'
+        self.assertEqual(({"a": 1}, "https://api.github.com/x?page=2"), tg.page_of(b'{"a": 1}', link, False))
+        self.assertEqual((b"raw", None), tg.page_of(b"raw", "", True))
+        self.assertEqual((None, None), tg.page_of(b"", "", False))
+
+    def test_one_request_for_a_raw_download_or_one_page_and_more_pages_until_the_cap(self) -> None:
+        self.assertTrue(tg.single_document(True, 5))
+        self.assertTrue(tg.single_document(False, 1))
+        self.assertFalse(tg.single_document(False, 2))
+        self.assertTrue(tg.more_pages("next", [1], 2))
+        self.assertFalse(tg.more_pages("next", [1, 2], 2))
+        self.assertFalse(tg.more_pages(None, [], 2))
+
+    def test_a_runs_jobs_cache_name_follows_its_attempt(self) -> None:
+        self.assertEqual("jobs-7-1.json", tg.jobs_cache_name({"id": 7}))
+        self.assertEqual("jobs-7-3.json", tg.jobs_cache_name({"id": 7, "run_attempt": 3}))
+        self.assertTrue(tg.is_completed({"status": "completed"}))
+        self.assertEqual(["a", "b"], tg.job_items([{"jobs": ["a"]}, {"jobs": ["b"]}]))
+
+    def test_metrics_lines_count_only_when_one_names_a_runner(self) -> None:
+        self.assertIsNone(tg.named_runner([{"x": 1}]))
+        self.assertEqual([{"runner_name": "r"}], tg.named_runner([{"runner_name": "r"}]))
+        self.assertEqual({"a": [1]}, tg.with_lines([("a", [1]), ("b", None)]))
+
+
 if __name__ == "__main__":
     unittest.main()

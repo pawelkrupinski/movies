@@ -75,5 +75,20 @@ class GhBoundedTest(unittest.TestCase):
             gh_bounded.gh(["api", "x"])
 
 
+class PureGhTest(unittest.TestCase):
+    def test_the_binary_and_the_bound_default_when_unset(self) -> None:
+        self.assertEqual("gh", gh_bounded.gh_binary({}))
+        self.assertEqual("/x/gh", gh_bounded.gh_binary({"KINOWO_GH": "/x/gh"}))
+        self.assertEqual(gh_bounded.LIMIT, gh_bounded.bound_of(None))
+        self.assertEqual(0.0, gh_bounded.bound_of(0.0))
+
+    def test_a_failed_gh_raises_and_a_finished_one_gives_its_output(self) -> None:
+        ok = subprocess.CompletedProcess(["gh"], 0, "out", "")
+        self.assertEqual("out", gh_bounded.stdout_of(ok, ["gh"]))
+        self.assertEqual("", gh_bounded.stdout_of(subprocess.CompletedProcess(["gh"], 0, None, ""), ["gh"]))
+        with self.assertRaises(subprocess.CalledProcessError):
+            gh_bounded.stdout_of(subprocess.CompletedProcess(["gh"], 1, "", "no"), ["gh"])
+
+
 if __name__ == "__main__":
     unittest.main()
