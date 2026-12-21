@@ -123,26 +123,41 @@ class Walk:
 
     def reach_argument(self) -> str:
         """` --reach <file>` when the families to walk again are known; else "" (every family walks)."""
-        out, night = self.night.out, self.night
-        if not (self.cache.fetch(night.stem + ".json.gz", self.cache_file)
-                and self.cache.fetch(night.stem + ".sha.gz", self.sha_file)):
+        night = self.night
+        if not self.cache_fetched():
             print(night.say("no verdict cache stored -- every family walks"), flush=True)
             self._forget(self.cache_file, self.sha_file)
             return ""
         cached = "".join(self.files.read_text(self.sha_file).split())
-        # a commit not fetched leaves the reach to say ALL (it cannot compare), so every family walks again
-        if not self.git.ok("cat-file", "-e", f"{cached}^{{commit}}", quiet=True):
-            self.git.ok("fetch", "-q", "--no-tags", "--depth=1", "origin", cached, timeout=300, quiet=True)
-        why = os.path.join(out, "reach-why.txt")
+        self.have_commit(cached)
+        why = os.path.join(night.out, "reach-why.txt")
         reached = self.runner.run(tool_process.Command(
             ["python3", os.path.join(HERE, "family_reach.py"), "reach", "--repo", ROOT, "--base", cached,
-             "--head", night.head_sha, "--out", os.path.join(out, "reach.txt")], self.env, log=why)) == 0
+             "--head", night.head_sha, "--out", os.path.join(night.out, "reach.txt")], self.env, log=why)) == 0
+        self.say_reach(reached, cached)
+        self._cat(why)
+        return reach_flag(reached, os.path.join(night.out, "reach.txt"))
+
+    def cache_fetched(self) -> bool:
+        """Whether the stored verdict cache and the sha it was made at were both fetched."""
+        stem = self.night.stem
+        if not self.cache.fetch(stem + ".json.gz", self.cache_file):
+            return False
+        return self.cache.fetch(stem + ".sha.gz", self.sha_file)
+
+    def have_commit(self, cached: str) -> None:
+        """The commit the cache was made at, fetched when missing (a commit not fetched leaves the reach to say ALL: it
+        cannot compare, so every family walks again)."""
+        if not self.git.ok("cat-file", "-e", f"{cached}^{{commit}}", quiet=True):
+            self.git.ok("fetch", "-q", "--no-tags", "--depth=1", "origin", cached, timeout=300, quiet=True)
+
+    def say_reach(self, reached: bool, cached: str) -> None:
+        """When the reach could not be read: say so and drop the cache."""
         if not reached:
-            print(night.say(f"the reach of {cached[:12]}..{night.head_sha[:12]} could not be read -- every family walks again"),
+            head = self.night.head_sha
+            print(self.night.say(f"the reach of {cached[:12]}..{head[:12]} could not be read -- every family walks again"),
                   flush=True)
             self._forget(self.cache_file)
-        self._cat(why)
-        return f" --reach {os.path.join(out, 'reach.txt')}" if reached else ""
 
     def _forget(self, *paths: str) -> None:
         for path in paths:
@@ -186,6 +201,11 @@ class Walk:
         self.cache.keep(self.sha_file, self.night.stem + ".sha.gz")
         self._forget(self.cache_file)  # the cache is a store's, not an artifact
         return 0
+
+
+def reach_flag(reached: bool, reach_file: str) -> str:
+    """The sbt argument naming the reach file when the families to walk again are known; "" (every family walks)."""
+    return f" --reach {reach_file}" if reached else ""
 
 
 def holds(listed: Optional[str], asset: str) -> bool:

@@ -27,7 +27,7 @@ import subprocess
 import sys
 from typing import List, Mapping, Optional, Sequence, Tuple
 
-from pull_pinned_image import SHA256, Pin
+from pull_pinned_image import SHA256, Pin, failure_code, stdin_of
 import ci_machine  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,16 +36,6 @@ READ_SECONDS = 120
 
 def say(line: str) -> None:
     print(line, flush=True)
-
-
-def stdin_of(text: Optional[str]) -> Optional[int]:
-    """Nothing to read when there is no input text: /dev/null; else the text's pipe (None)."""
-    return None if text is not None else subprocess.DEVNULL
-
-
-def failure_code(error: Exception) -> int:
-    """The shell's exit code for a command that timed out (124) or could not start (127)."""
-    return 124 if isinstance(error, subprocess.TimeoutExpired) else 127
 
 
 class Skopeo:

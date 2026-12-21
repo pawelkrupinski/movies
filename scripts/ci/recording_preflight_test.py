@@ -134,5 +134,25 @@ class RecordingPreflightTest(cli_harness.ToolCase):
         self.assertEqual(1, self.said("(Movie not found!)"))
 
 
+class TmdbAnswerTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import recording_preflight
+        self.preflight = recording_preflight
+
+    def test_200_is_accepted_401_and_403_refuse_anything_else_goes_ahead(self) -> None:
+        accepted = self.preflight.tmdb_answer("200")
+        self.assertEqual(("TMDB: key accepted", False), tuple(accepted))
+        self.assertEqual(("TMDB refuses the key (HTTP 401)", True), tuple(self.preflight.tmdb_answer("401")))
+        self.assertTrue(self.preflight.tmdb_answer("403").refused)
+        silent = self.preflight.tmdb_answer("000")
+        self.assertFalse(silent.refused)
+        self.assertIn("HTTP 000", silent.text)
+
+    def test_no_status_reads_000(self) -> None:
+        self.assertEqual("000", self.preflight.answered(""))
+        self.assertEqual("200", self.preflight.answered("200"))
+
+
 if __name__ == "__main__":
     unittest.main()

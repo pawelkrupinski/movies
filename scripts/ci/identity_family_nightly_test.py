@@ -154,5 +154,13 @@ class PureDecisionsTest(unittest.TestCase):
         self.assertIsNone(self.nightly.verdict_lines(kept, "uk", True))
 
 
+class ReachFlagTest(unittest.TestCase):
+    def test_the_reach_file_is_named_only_when_the_reach_was_read(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import identity_family_nightly as nightly
+        self.assertEqual(" --reach /o/reach.txt", nightly.reach_flag(True, "/o/reach.txt"))
+        self.assertEqual("", nightly.reach_flag(False, "/o/reach.txt"))
+
+
 if __name__ == "__main__":
     unittest.main()

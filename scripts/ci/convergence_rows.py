@@ -264,25 +264,39 @@ def leg_rows_text(workflow_text: str) -> str:
 # ── the slots tool's two commands (they read these rows, so they live here and convergence_slots imports nothing of them) ─
 
 
+def job_records(out: str) -> List[Dict[str, Any]]:
+    """The JSON job objects of `gh api --jq .jobs[]`'s output, one a line."""
+    return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
+def run_jobs(run: str) -> List[Dict[str, Any]]:
+    """Every job of a workflow run."""
+    out = gh_bounded.gh(["api", "--paginate", f"repos/{{owner}}/{{repo}}/actions/runs/{run}/jobs?per_page=100",
+                         "--jq", ".jobs[]"], cwd=ROOT)
+    return job_records(out)
+
+
 def cmd_costs(run_ids: List[str]) -> int:
     codes = dict(countries(ci_machine.read_text(os.path.join(ROOT, WORKFLOW))))
-    runs: List[List[Dict[str, Any]]] = []
-    for run in run_ids:
-        out = gh_bounded.gh(["api", "--paginate", f"repos/{{owner}}/{{repo}}/actions/runs/{run}/jobs?per_page=100",
-                             "--jq", ".jobs[]"], cwd=ROOT)
-        runs.append([json.loads(line) for line in out.splitlines() if line.strip()])
+    runs = [run_jobs(run) for run in run_ids]
     convergence_slots.write_costs(convergence_slots.COSTS_FILE, convergence_slots.costs_of(runs, codes), run_ids)
     return 0
+
+
+def plan_report(plans: Mapping[str, Any]) -> str:
+    """Each suite's shares described, then the runners all of them take."""
+    lines: List[str] = []
+    for suite, shares in plans.items():
+        lines += [f"{suite}:", *(f"  {line}" for line in convergence_slots.describe(shares))]
+    lines.append(f"{sum(s['max-parallel'] for shares in plans.values() for s in shares.values())} of "
+                 f"{convergence_slots.RUNNERS} runners for both")
+    return "\n".join(lines)
 
 
 def cmd_plan(drift_twice: bool) -> int:
     rows = matrix_rows(ci_machine.read_text(os.path.join(ROOT, WORKFLOW)))
     plans = main_plan(rows, {"drift-twice": "true" if drift_twice else "false"})
-    for suite, shares in plans.items():
-        print(f"{suite}:")
-        print("\n".join(f"  {line}" for line in convergence_slots.describe(shares)))
-    print(f"{sum(s['max-parallel'] for shares in plans.values() for s in shares.values())} of {convergence_slots.RUNNERS} "
-          "runners for both")
+    print(plan_report(plans))
     return 0
 
 

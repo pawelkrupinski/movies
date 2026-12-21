@@ -63,6 +63,17 @@ def require(holds: bool, reason: str) -> None:
         raise Run(reason)
 
 
+def invocation_problem(mode: str, argv: Sequence[str]) -> str:
+    """Why the gate cannot run on this mode and command line (the first of them); "" when it can."""
+    if (mode or "off") not in ("shadow", "enforce"):
+        return f"TAKES_SKIP_MODE is {mode or 'unset'}"
+    if not (len(argv) >= 5 and argv[3] == "--"):
+        return "usage: <base> <head> <trace> -- <proof command...>"
+    if not (FULL_NAME.match(argv[0]) and FULL_NAME.match(argv[1])):
+        return "base and head must be full commit names"
+    return "base and head are one commit" if argv[0] == argv[1] else ""
+
+
 def eligible(path: str) -> bool:
     if path == PLACEHOLDERS:
         return False
@@ -160,12 +171,9 @@ class Gate:
 
     def decide(self, argv: Sequence[str]) -> str:
         """The SKIP line's reasons, or Run."""
-        mode = self.env.get("TAKES_SKIP_MODE") or "off"
-        require(mode in ("shadow", "enforce"), f"TAKES_SKIP_MODE is {self.env.get('TAKES_SKIP_MODE') or 'unset'}")
-        require(len(argv) >= 5 and argv[3] == "--", "usage: <base> <head> <trace> -- <proof command...>")
+        problem = invocation_problem(self.env.get("TAKES_SKIP_MODE", ""), argv)
+        require(not problem, problem)
         base, head, trace, command = argv[0], argv[1], argv[2], argv[4:]
-        require(bool(FULL_NAME.match(base) and FULL_NAME.match(head)), "base and head must be full commit names")
-        require(base != head, "base and head are one commit")
         changed = self.changed_files(base, head)
         self.tooling_unchanged(base, head)
         rules = only_rules(changed)

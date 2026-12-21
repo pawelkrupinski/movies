@@ -337,5 +337,19 @@ class TakesSkipGateTest(cli_harness.ToolCase):
                                     f"{self.because('the proof exited 127')}")
 
 
+class InvocationProblemTest(unittest.TestCase):
+    def test_the_first_problem_with_the_mode_the_arguments_or_the_commits_is_named(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import takes_skip_gate as gate
+        a, b = "a" * 40, "b" * 40
+        argv = [a, b, "trace", "--", "proof"]
+        self.assertEqual("", gate.invocation_problem("enforce", argv))
+        self.assertEqual("TAKES_SKIP_MODE is unset", gate.invocation_problem("", argv))
+        self.assertEqual("TAKES_SKIP_MODE is off", gate.invocation_problem("off", argv))
+        self.assertIn("usage", gate.invocation_problem("shadow", [a, b, "trace"]))
+        self.assertIn("full commit names", gate.invocation_problem("shadow", ["x", b, "trace", "--", "p"]))
+        self.assertIn("one commit", gate.invocation_problem("shadow", [a, a, "trace", "--", "p"]))
+
+
 if __name__ == "__main__":
     unittest.main()

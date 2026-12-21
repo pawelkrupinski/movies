@@ -24,7 +24,7 @@ from __future__ import annotations
 import os
 import sys
 import time
-from typing import Callable, List, Mapping
+from typing import Callable, List, Mapping, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
@@ -42,12 +42,22 @@ def end_matching(pattern: str, env: Mapping[str, str], runner: Runner) -> None:
     runner.capture(Command(["pkill", "-f", pattern], env))
 
 
+def end_all(patterns: Sequence[str], env: Mapping[str, str], runner: Runner) -> None:
+    """Every process of each pattern ended, in order."""
+    for pattern in patterns:
+        end_matching(pattern, env, runner)
+
+
+def remove_all(paths: Sequence[str], files: Files) -> None:
+    """Each file removed (one already gone is fine)."""
+    for path in paths:
+        files.remove(path)
+
+
 def close(port: str, env: Mapping[str, str], runner: Runner, files: Files) -> None:
     paths = TunnelPaths.of(env)
-    for pattern in (paths.supervisor, f"TCP4-LISTEN:{port}", paths.key):
-        end_matching(pattern, env, runner)
-    for path in (paths.key, paths.known_hosts, paths.relay, paths.supervisor):
-        files.remove(path)
+    end_all((paths.supervisor, f"TCP4-LISTEN:{port}", paths.key), env, runner)
+    remove_all((paths.key, paths.known_hosts, paths.relay, paths.supervisor), files)
     github_env = env.get("GITHUB_ENV")
     if github_env:
         files.write_text(github_env, files.read_text_or(github_env, "") + "KINOWO_CONVERGENCE_SCRAPES_URI=\n")

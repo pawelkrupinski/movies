@@ -114,5 +114,25 @@ class CloseMongoTunnelTest(cli_harness.ToolCase):
         self.assertIn(f"closed: nothing listens on :{self.port}", done.output)
 
 
+class CloseHelpersTest(unittest.TestCase):
+    def test_each_pattern_is_ended_and_each_file_removed_in_order(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import close_mongo_tunnel as tunnel
+        ended: List[str] = []
+        removed: List[str] = []
+
+        class Runner:
+            def capture(self, command: object) -> None:
+                ended.append(command.argv[-1])  # type: ignore[attr-defined]
+
+        class Files:
+            def remove(self, path: str) -> None:
+                removed.append(path)
+
+        tunnel.end_all(["a", "b"], {}, Runner())  # type: ignore[arg-type]
+        tunnel.remove_all(["x", "y"], Files())  # type: ignore[arg-type]
+        self.assertEqual((["a", "b"], ["x", "y"]), (ended, removed))
+
+
 if __name__ == "__main__":
     unittest.main()

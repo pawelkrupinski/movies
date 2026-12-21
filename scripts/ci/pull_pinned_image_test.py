@@ -292,5 +292,16 @@ class PullClockTest(unittest.TestCase):
         self.assertIn(f"the pull of {GHCR} ended (status 0) after 7s", said.getvalue())
 
 
+class DockerCodesTest(unittest.TestCase):
+    def test_a_timeout_is_124_a_missing_binary_127_and_no_input_reads_dev_null(self) -> None:
+        import subprocess
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import pull_pinned_image as pull
+        self.assertEqual(124, pull.failure_code(subprocess.TimeoutExpired("docker", 1)))
+        self.assertEqual(127, pull.failure_code(FileNotFoundError("docker")))
+        self.assertIsNone(pull.stdin_of("text"))
+        self.assertEqual(subprocess.DEVNULL, pull.stdin_of(None))
+
+
 if __name__ == "__main__":
     unittest.main()

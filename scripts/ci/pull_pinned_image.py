@@ -54,6 +54,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FIELDS = "image|repository|tag|digest|mirror"
 SHA256 = re.compile(r"^sha256:[0-9a-f]{64}$")
 TIMED_OUT = 124
+
+
+def stdin_of(text: Optional[str]) -> Optional[int]:
+    """Nothing to read when there is no input text: /dev/null; else the text's pipe (None)."""
+    return None if text is not None else ci_machine.DEVNULL
+
+
+def failure_code(error: Exception) -> int:
+    """The shell's exit code for a command that timed out (124) or could not start (127)."""
+    return TIMED_OUT if isinstance(error, subprocess.TimeoutExpired) else 127
 STARVED_DISK_PERCENT = 50.0
 FULL_AVG300 = re.compile(r"^full\b.*\bavg300=([0-9.]+)", re.M)
 FULL_AVG60 = re.compile(r"^full\b.*\bavg60=([0-9.]+)", re.M)
@@ -131,11 +141,9 @@ class Docker:
     def call(self, argv: Sequence[str], seconds: Optional[float] = None, stdin: Optional[str] = None) -> int:
         try:
             done = ci_machine.run(["docker", *argv], env=self.env, input_text=stdin, stdout=sys.stderr,
-                                  stdin=None if stdin is not None else ci_machine.DEVNULL, timeout=seconds)
-        except subprocess.TimeoutExpired:
-            return TIMED_OUT
-        except OSError:
-            return 127
+                                  stdin=stdin_of(stdin), timeout=seconds)
+        except (subprocess.TimeoutExpired, OSError) as error:
+            return failure_code(error)
         return done.returncode
 
     def pull(self, ref: str, seconds: float, keep_going: Callable[[float], bool]) -> int:
@@ -305,8 +313,18 @@ def pull_and_run(pins: str, name: str, command: List[str], env: Mapping[str, str
     pin = pinned(pins, name)
     ref = Puller(name, pin, env, Docker(env), monotonic).ref()
     if not ref:
-        say(unserved(name, pin, ci_machine.read_text_if_present(pressure_path(env))))
-        return 1
+        return refused(name, pin, env)
+    return delivered(name, ref, command, env)
+
+
+def refused(name: str, pin: Pin, env: Mapping[str, str]) -> int:
+    """Say no source served the pin; the exit status of a pull that failed."""
+    say(unserved(name, pin, ci_machine.read_text_if_present(pressure_path(env))))
+    return 1
+
+
+def delivered(name: str, ref: str, command: List[str], env: Mapping[str, str]) -> int:
+    """Say the pulled ref, then run the command with it, else print it."""
     say(f"{name}: {ref}")
     if command:
         return run_command(command, ref, env)

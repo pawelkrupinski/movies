@@ -30,7 +30,7 @@ from __future__ import annotations
 import os
 import re
 import sys
-from typing import List, Mapping, Sequence, Tuple
+from typing import List, Mapping, NamedTuple, Sequence, Tuple
 import ci_machine  # noqa: E402
 
 OMDB_ERROR = re.compile(r'"Error" *: *"([^"]*)"')
@@ -44,6 +44,31 @@ def say(line: str) -> None:
     print(line, flush=True)
 
 
+def answered(status: str) -> str:
+    """The HTTP status, 000 when there was no answer."""
+    return status or "000"
+
+
+def body_of(path: str) -> str:
+    """The whole body without its newlines; "" when curl wrote none."""
+    return ci_machine.read_text(path, errors="replace").replace("\n", "") if ci_machine.exists(path) else ""
+
+
+class Answer(NamedTuple):
+    """What to say of a probe: the text, and whether it refuses the run."""
+    text: str
+    refused: bool
+
+
+def tmdb_answer(status: str) -> Answer:
+    """What TMDB's configuration probe answered: accepted, refused (401/403), or no answer to go ahead on."""
+    if status == "200":
+        return Answer("TMDB: key accepted", False)
+    if status in ("401", "403"):
+        return Answer(f"TMDB refuses the key (HTTP {status})", True)
+    return Answer(f"::warning::TMDB did not answer the probe (HTTP {status}); going ahead, its clients retry", False)
+
+
 def probe(url: str, *headers: str) -> Tuple[str, str]:
     """(http status, the WHOLE body without its newlines): status 000 when there was no answer. The whole body: OMDb
     puts "Response" last, after the plot and the ratings, and a record cut at 400 bytes read as no record."""
@@ -55,10 +80,8 @@ def probe(url: str, *headers: str) -> Tuple[str, str]:
             status = ci_machine.run(argv, stdout=ci_machine.PIPE, stderr=ci_machine.DEVNULL).stdout.strip()
         except OSError:
             status = ""
-        text = ""
-        if ci_machine.exists(body):
-            text = ci_machine.read_text(body, errors="replace").replace("\n", "")
-    return status or "000", text
+        text = body_of(body)
+    return answered(status), text
 
 
 class Preflight:
@@ -102,12 +125,11 @@ class Preflight:
         # read token each authenticate through one of the two.
         status, _ = probe(f"https://api.themoviedb.org/3/configuration?api_key={key}", "-H",
                           f"Authorization: Bearer {key}")
-        if status == "200":
-            say("TMDB: key accepted")
-        elif status in ("401", "403"):
-            self.refused(f"TMDB refuses the key (HTTP {status})")
+        answer = tmdb_answer(status)
+        if answer.refused:
+            self.refused(answer.text)
         else:
-            say(f"::warning::TMDB did not answer the probe (HTTP {status}); going ahead, its clients retry")
+            say(answer.text)
 
 
 def main(_argv: Sequence[str], env: Mapping[str, str]) -> int:
