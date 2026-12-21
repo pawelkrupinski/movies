@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import datetime
 import os
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 import identity_takes_check_context as ctx_module
 import identity_takes_check_runs as runs
@@ -27,6 +27,36 @@ import tool_process
 from identity_tooling import identity_what_if_transient as transient
 
 Context = ctx_module.Context
+
+
+def teed(tee: bool, stdout: str) -> bool:
+    """Whether a command's stdout goes to the verdict: asked for, and not empty."""
+    return bool(tee and stdout)
+
+
+def refreshes_marker(store: str, ref: str) -> bool:
+    """Whether a takes diff refreshes the daily full row's marker: a store is named and the run is on main."""
+    return bool(store) and ref == "refs/heads/main"
+
+
+def settled_answer(stdout: str, answer: str, line: str) -> Tuple[str, str]:
+    """The gate's (answer, line) from its stdout: SKIP and its proof's line, else the answer as it was."""
+    words = stdout.split("\n") + [""]
+    return ("SKIP", words[1]) if words[0] == "SKIP" else (answer, line)
+
+
+def enforcing(answer: str, mode: str) -> bool:
+    """Whether the gate's answer is acted on: a SKIP in enforce mode."""
+    return answer == "SKIP" and mode == "enforce"
+
+
+def not_yet_diffed(status: int) -> bool:
+    """Whether a side's diff has not been made (its status is still 0): else the replay's failure stands."""
+    return status == 0
+
+
+def agree_word(agree: bool) -> str:
+    return "yes" if agree else "no"
 
 
 class Gate:
@@ -49,17 +79,19 @@ class Gate:
             return
         self.ctx.files.make_directories(self.ctx.path("gate"))
         trace = self.base_trace()
-        command = self.ctx.env.get("TAKES_SKIP_GATE_CMD") or os.path.join(self.ctx.here, "scripts/ci/takes_skip_gate.py")
+        command = self.command()
         done = self.ctx.runner.capture(tool_process.Command(
             [command, self.s.base, self.ctx.head, trace, "--", os.path.join(self.ctx.here, "scripts/ci/takes-skip-proof.sh")],
             self.ctx.with_env({"TAKES_SKIP_MODE": self.mode}), timeout=self.ctx.seconds("TAKES_SKIP_GATE_TIMEOUT", "1200")))
         self.ctx.files.write_text(self.ctx.path("gate", "reasons.txt"), done.stderr)
-        answer = done.stdout.split("\n") + [""]
-        if answer[0] == "SKIP":
-            self.answer, self.line = "SKIP", answer[1]
+        self.answer, self.line = settled_answer(done.stdout, self.answer, self.line)
         self.ctx.say(f"{self.ctx.label}: skip gate ({self.mode}): {self.answer} -- {last_reason(done.stderr)}")
-        if self.answer == "SKIP" and self.mode == "enforce":
+        if enforcing(self.answer, self.mode):
             self.enforce()
+
+    def command(self) -> str:
+        """The gate's command: TAKES_SKIP_GATE_CMD, else its script."""
+        return self.ctx.env.get("TAKES_SKIP_GATE_CMD") or os.path.join(self.ctx.here, "scripts/ci/takes_skip_gate.py")
 
     def base_trace(self) -> str:
         """The base's trace under its exact inputs, fetched for the gate (none stored: no file)."""
@@ -125,11 +157,14 @@ class Verdict:
     def python(self, script: str, args: List[str], tee: bool = True) -> int:
         done = self.ctx.runner.capture(tool_process.Command(
             ["python3", os.path.join(self.ctx.here, script), *args], self.ctx.env))
-        if done.stderr:
-            self.ctx.warn(done.stderr.rstrip("\n"))
-        if tee and done.stdout:
-            self.ctx.tee(done.stdout.rstrip("\n"), self.part)
+        self.ctx.note(done.stderr)
+        self.show(tee, done.stdout)
         return done.code
+
+    def show(self, tee: bool, stdout: str) -> None:
+        """The command's stdout to the verdict, when asked for and there is any."""
+        if teed(tee, stdout):
+            self.ctx.tee(stdout.rstrip("\n"), self.part)
 
     def named(self) -> List[str]:
         summary = self.ctx.env.get("GITHUB_STEP_SUMMARY", "")
@@ -160,26 +195,50 @@ class Verdict:
 
     def judge(self, refresh: Callable[[], None]) -> None:
         self.ctx.files.write_text(self.part, "")
-        cc = self.ctx.cc
-        if self.s.takes_moves:
-            self.s.model = self.diff_takes(self.ctx.path("base", f"decisions-{cc}.jsonl"),
-                                           self.ctx.path("head", f"decisions-{cc}.jsonl"), False)
-            refresh()
-            if self.s.final == 0:
-                self.s.final = self.diff_takes(self.ctx.path("base", "ratchet-takes.tsv"),
-                                               self.ctx.path("head", "ratchet-takes.tsv"), True)
-            else:
-                self.ctx.tee(f"::error::{self.ctx.label}: the final takes could not be replayed (the ratchet wrote no takes; "
-                             f"{self.ctx.out}/*/ratchet-takes.tsv.log)", self.part)
-        if self.s.shape_moves:
-            if self.s.shape == 0:
-                self.s.shape = self.python("scripts/ci/corpus_shape_diff.py", [cc, self.ctx.path("base", "shape"),
-                                                                    self.ctx.path("head", "shape"), *self.named()])
-            else:
-                self.ctx.tee(f"::error::{self.ctx.label}: the corpus-shape specs wrote no findings (their log: "
-                             f"{self.ctx.out}/*/shape.log)", self.part)
+        self.judge_takes(refresh)
+        self.judge_shape()
         self.s.transient = self.judge_transient()
         self.close()
+
+    def judge_takes(self, refresh: Callable[[], None]) -> None:
+        """When the takes can move: the model's diffed, then the final ones when the ratchet replayed them."""
+        if not self.s.takes_moves:
+            return
+        cc = self.ctx.cc
+        self.s.model = self.diff_takes(self.ctx.path("base", f"decisions-{cc}.jsonl"),
+                                       self.ctx.path("head", f"decisions-{cc}.jsonl"), False)
+        refresh()
+        to_diff = not_yet_diffed(self.s.final)
+        if to_diff:
+            self.diff_final()
+        else:
+            self.say_no_final()
+
+    def diff_final(self) -> None:
+        self.s.final = self.diff_takes(self.ctx.path("base", "ratchet-takes.tsv"),
+                                       self.ctx.path("head", "ratchet-takes.tsv"), True)
+
+    def say_no_final(self) -> None:
+        self.ctx.tee(f"::error::{self.ctx.label}: the final takes could not be replayed (the ratchet wrote no takes; "
+                     f"{self.ctx.out}/*/ratchet-takes.tsv.log)", self.part)
+
+    def judge_shape(self) -> None:
+        """When the shape can move: its findings diffed, if the specs wrote them."""
+        if not self.s.shape_moves:
+            return
+        to_diff = not_yet_diffed(self.s.shape)
+        if to_diff:
+            self.diff_shape()
+        else:
+            self.say_no_shape()
+
+    def diff_shape(self) -> None:
+        self.s.shape = self.python("scripts/ci/corpus_shape_diff.py", [self.ctx.cc, self.ctx.path("base", "shape"),
+                                                                       self.ctx.path("head", "shape"), *self.named()])
+
+    def say_no_shape(self) -> None:
+        self.ctx.tee(f"::error::{self.ctx.label}: the corpus-shape specs wrote no findings (their log: "
+                     f"{self.ctx.out}/*/shape.log)", self.part)
 
     def judge_transient(self) -> int:
         """THE TRANSIENT: 1 when the head newly serves a listing more than one value on the way; 0 otherwise, or unjudged."""
@@ -198,10 +257,9 @@ class Verdict:
         actual = moved_actual(done.code, done.stdout, (self.s.model, self.s.final))
         agree = gate_agrees(self.gate.answer, actual)
         self.ctx.verdict(f"takes-skip-shadow ({self.ctx.cc}): mode={self.gate.mode} gate={self.gate.answer} actual={actual} "
-                         f"agree={'yes' if agree else 'no'} base={self.s.base[:9]} head={self.ctx.head[:9]}", summary=True)
+                         f"agree={agree_word(agree)} base={self.s.base[:9]} head={self.ctx.head[:9]}", summary=True)
         self.post(actual, agree)
-        for error in unsound_error(self.ctx.cc, agree, actual, self.ctx.path("gate", "reasons.txt")):
-            self.ctx.verdict(error)
+        list(map(self.ctx.verdict, unsound_error(self.ctx.cc, agree, actual, self.ctx.path("gate", "reasons.txt"))))
         return int(not agree)
 
     def post(self, actual: str, agree: bool) -> None:
@@ -231,7 +289,8 @@ def last_reason(stderr: str) -> str:
 def refresh_marker(ctx: Context) -> None:
     """THE DAILY FULL ROW: a full takes diff on main refreshes `takes-full-<cc>.txt` (best effort)."""
     store = ctx.env.get("TAKES_STORE", "")
-    if not store or ctx.env.get("GITHUB_REF", "") != "refs/heads/main":
+    refreshes = refreshes_marker(store, ctx.env.get("GITHUB_REF", ""))
+    if not refreshes:
         return
     marker = os.path.join(ctx.temp, f"takes-full-{ctx.cc}.txt")
     now = datetime.datetime.fromtimestamp(ctx.clock(), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

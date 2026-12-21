@@ -20,6 +20,36 @@ FETCH_ATTEMPTS = 3
 FETCH_SECONDS = 120
 
 
+def history_depth(env: Mapping[str, str]) -> int:
+    """How many commits of history to fetch: DRIFT_BASE_DEPTH, 60 by default."""
+    return int(env.get("DRIFT_BASE_DEPTH") or "60")
+
+
+def step_limit(env: Mapping[str, str]) -> int:
+    """How many parents back a base that does not compile may be stepped: DRIFT_BASE_STEPS, 3 by default."""
+    return int(env.get("DRIFT_BASE_STEPS") or "3")
+
+
+def stepping_ends(replayed: bool, steps: int, limit: int) -> bool:
+    """Whether to stop stepping back: the seed's flips are there (the base compiled), or the steps are used up."""
+    return replayed or steps >= limit
+
+
+def off_main(env: Mapping[str, str]) -> bool:
+    """Whether the run is on any ref but main."""
+    return env.get("GITHUB_REF", "") != "refs/heads/main"
+
+
+def no_parent_said(cc: str, fetched: str) -> str:
+    """Why no base could be named: what the history fetch said, else that the head has no parent."""
+    return f"identity drift ({cc}): could not name a base commit: {fetched or 'no parent in the fetched history'}"
+
+
+def no_base(base: str, head_sha: str) -> bool:
+    """Whether a merge base names no base: none, or the head itself."""
+    return not base or base == head_sha
+
+
 class Bases:
     def __init__(self, keys: store_.Keys, store: store_.Store, replayer: replay_.Replayer, env: Mapping[str, str],
                  out: str, files: Files) -> None:
@@ -51,16 +81,30 @@ class Bases:
         """The base no stored green names; `fetched`: why the history behind the head is missing ("": it is not)."""
         named = self.env.get("DRIFT_BASE", "")
         if named:
-            self.git("fetch", "-q", "--no-tags", "--depth=1", "origin", named, timeout=300)
-            return self.commit(named) or self.fail(f"identity drift ({self.cc}): no base commit {named}")
-        base = ""
-        if self.env.get("GITHUB_REF", "") != "refs/heads/main" and self.git(
-                "fetch", "-q", "--no-tags", "--filter=blob:none", f"--depth={depth}", "origin", "main", timeout=300).code == 0:
-            base = self.git("merge-base", "HEAD", "FETCH_HEAD").stdout.strip()
-        if not base or base == head_sha:
-            base = self.commit("HEAD~1") or self.fail(f"identity drift ({self.cc}): could not name a base commit: "
-                                                      f"{fetched or 'no parent in the fetched history'}")
+            return self.named_base(named)
+        base = self.merge_base(depth)
+        unusable = no_base(base, head_sha)
+        if unusable:
+            base = self.parent_base(fetched)
         return base
+
+    def named_base(self, named: str) -> str:
+        """The base DRIFT_BASE names, fetched."""
+        self.git("fetch", "-q", "--no-tags", "--depth=1", "origin", named, timeout=300)
+        return self.commit(named) or self.fail(f"identity drift ({self.cc}): no base commit {named}")
+
+    def merge_base(self, depth: int) -> str:
+        """Off main: where the head left main ("" on main, or when main could not be fetched)."""
+        if not off_main(self.env):
+            return ""
+        fetched = self.git("fetch", "-q", "--no-tags", "--filter=blob:none", f"--depth={depth}", "origin", "main", timeout=300)
+        if fetched.code != 0:
+            return ""
+        return self.git("merge-base", "HEAD", "FETCH_HEAD").stdout.strip()
+
+    def parent_base(self, fetched: str) -> str:
+        """The head's parent, the base when no better one is named; the check fails (said) when it has none."""
+        return self.commit("HEAD~1") or self.fail(no_parent_said(self.cc, fetched))
 
     def fail(self, said: str) -> str:
         raise self.stop(said)
@@ -73,11 +117,11 @@ class Bases:
 
     def choose(self, seeds: Sequence[str], head_code: str) -> None:
         """Each seed's base and how it was had -- and the bases nothing stored, resolved here."""
-        depth = int(self.env.get("DRIFT_BASE_DEPTH") or "60")
+        depth = history_depth(self.env)
         head_sha = self.git("rev-parse", "HEAD").stdout.strip()
         default = self.default_base(head_sha, depth, self.fetch_history(head_sha, depth))
         ancestors = self.ancestors(depth)
-        resolve = [s for s in seeds if self.choose_seed(s, default, ancestors, head_code)]
+        resolve = list(filter(lambda seed: self.choose_seed(seed, default, ancestors, head_code), seeds))
         if resolve:
             self.resolve(resolve, default)
 
@@ -127,18 +171,21 @@ class Bases:
     def checkout_dir(self) -> str:
         return os.path.join(self.env.get("RUNNER_TEMP") or self.out, "drift-base-checkout")
 
+    def compiling_base(self, base: str, steps: int, seeds: List[str]) -> str:
+        """The base the first seed's replay compiles at: `base`, or its nearest ancestor that does (the parent, again)."""
+        first = seeds[0]
+        self.check_out(base, steps, seeds)
+        self.replayer.replay(self.checkout_dir(), self.seed_dir(first), first)
+        parent = self.broken_parent(base, first, steps)
+        if not parent:
+            return base
+        print(f"::warning title=identity drift ({self.cc})::the base {base[:12]} does not compile; judged against its "
+              f"parent {parent[:12]} instead", flush=True)
+        return self.compiling_base(parent, steps + 1, seeds)
+
     def resolve(self, seeds: List[str], default: str) -> None:
         """The bases not stored, replayed here: the first seed decides whether the base compiles."""
-        base, steps, first = default, 0, seeds[0]
-        while True:
-            self.check_out(base, steps, seeds)
-            self.replayer.replay(self.checkout_dir(), self.seed_dir(first), first)
-            parent = self.broken_parent(base, first, steps)
-            if not parent:
-                break
-            print(f"::warning title=identity drift ({self.cc})::the base {base[:12]} does not compile; judged against its "
-                  f"parent {parent[:12]} instead", flush=True)
-            base, steps = parent, steps + 1
+        base = self.compiling_base(default, 0, seeds)
         for seed in seeds:
             self.store_seed(base, seed, first)
         self.git("worktree", "remove", "--force", self.checkout_dir())
@@ -158,7 +205,9 @@ class Bases:
     def broken_parent(self, base: str, seed: str, steps: int) -> str:
         """The parent to step back to when the base did not compile (and steps are left), else ""."""
         seed_dir = self.seed_dir(seed)
-        if self.files.is_file(os.path.join(seed_dir, f"flips-{self.cc}.tsv")) or steps >= int(self.env.get("DRIFT_BASE_STEPS") or "3"):
+        replayed = self.files.is_file(os.path.join(seed_dir, f"flips-{self.cc}.tsv"))
+        done = stepping_ends(replayed, steps, step_limit(self.env))
+        if done:
             return ""
         if "Compilation failed" not in replay_.tail(self.files, os.path.join(seed_dir, "sbt.log"), 10 ** 9):
             return ""

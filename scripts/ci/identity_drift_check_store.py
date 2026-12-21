@@ -65,8 +65,7 @@ class Keys:
 
     def code_of(self, sha: str) -> str:
         listed = self.git("-c", "core.quotePath=false", "ls-tree", "-r", sha).stdout
-        kept = [line for line in listed.split("\n") if line and replay_input(line.split("\t", 1)[-1])]
-        return lines_key(*kept)
+        return lines_key(*replay_lines(listed))
 
     def recording_key(self, fixtures: str) -> str:
         cc = self.cc
@@ -86,6 +85,21 @@ def recording_digest(cc: str, env_values: List[str], blobs: List[bytes], listing
     data = "".join(f"{v}\n" for v in (cc, *env_values)).encode() + b"".join(blobs)
     data += "".join(f"{line}\n" for line in listing).encode()
     return hashlib.sha256(data).hexdigest()[:24]
+
+
+def temp_directory(env: Mapping[str, str]) -> str:
+    """Actions' RUNNER_TEMP, else /tmp."""
+    return env.get("RUNNER_TEMP") or "/tmp"
+
+
+def replay_lines(listed: str) -> List[str]:
+    """The `git ls-tree -r` lines of the replay's inputs."""
+    return [line for line in listed.split("\n") if line and replay_input(line.split("\t", 1)[-1])]
+
+
+def size_of(files: Files, path: str) -> int:
+    """The file's size, 0 when it is not there."""
+    return files.size(path) if files.is_file(path) else 0
 
 
 def worth_keeping(release: str, exists: bool, size: int, already: bool) -> bool:
@@ -135,24 +149,31 @@ class Store:
             return False
         return self.github.fetch_gzipped(self.release, asset, path, 300)
 
+    def ensure_release(self) -> None:
+        """The store's release, created when it is not there."""
+        if not self.github.succeeds(["release", "view", self.release], 120):
+            self.script("gh-release.sh", "create", self.release, "--prerelease", "--title", "Identity drift store (rolling)",
+                        "--notes", "The drift gate's flips per seed, keyed by identity code, recording and seed "
+                        "(scripts/ci/identity-drift-check.sh). A cache, not a version of anything.")
+
+    def prune(self, asset: str) -> None:
+        """Room made for one more of the asset's kind (GitHub's 1000-asset cap)."""
+        self.runner.run(tool_process.Command([os.path.join(self.root, "scripts/ci/release-store-prune.sh"), self.release,
+                                              f"drift-{asset_kind(asset)}-{self.cc}-", "48",
+                                              self.env.get("DRIFT_STORE_ASSETS") or "900"], self.env))
+
     def script(self, name: str, *args: str, timeout: Optional[float] = None) -> int:
         command = [os.path.join(self.root, "scripts/ci", name), *args]
         return self.runner.capture(tool_process.Command(command, self.env, timeout=timeout)).code
 
     def keep(self, path: str, asset: str) -> None:
         """Store a result -- room made first (release-store-prune.sh: GitHub's 1000-asset cap) -- never failing."""
-        exists = self.files.is_file(path)
-        if not worth_keeping(self.release, exists, self.files.size(path) if exists else 0, self.stored(asset)):
+        kept = worth_keeping(self.release, self.files.is_file(path), size_of(self.files, path), self.stored(asset))
+        if not kept:
             return
-        if not self.github.succeeds(["release", "view", self.release], 120):
-            self.script("gh-release.sh", "create", self.release, "--prerelease", "--title", "Identity drift store (rolling)",
-                        "--notes", "The drift gate's flips per seed, keyed by identity code, recording and seed "
-                        "(scripts/ci/identity-drift-check.sh). A cache, not a version of anything.")
-        kind = asset_kind(asset)
-        self.runner.run(tool_process.Command([os.path.join(self.root, "scripts/ci/release-store-prune.sh"), self.release,
-                                              f"drift-{kind}-{self.cc}-", "48",
-                                              self.env.get("DRIFT_STORE_ASSETS") or "900"], self.env))
-        packed = os.path.join(self.env.get("RUNNER_TEMP") or "/tmp", asset)
+        self.ensure_release()
+        self.prune(asset)
+        packed = os.path.join(temp_directory(self.env), asset)
         with gzip.open(packed, "wb") as out:  # a gzip file written for the upload: the one disk use left here
             out.write(self.files.read_bytes(path))
         if self.script("gh-release.sh", "upload", self.release, packed, "--clobber") != 0:

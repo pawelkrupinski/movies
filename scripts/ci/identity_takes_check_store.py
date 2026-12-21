@@ -168,7 +168,7 @@ class Store:
         done = self.ctx.runner.capture(tool_process.Command(
             [os.path.join(self.ctx.here, "scripts/ci/gh-release.sh"), "upload", self.store, packed, "--clobber"],
             self.ctx.env))
-        self.note(done.stderr)
+        self.ctx.note(done.stderr)
         return done.code == 0
 
     def packed(self, path: str, packed: str) -> bool:
@@ -179,10 +179,6 @@ class Store:
             return False
         return True
 
-    def note(self, stderr: str) -> None:
-        """Say what the upload printed, when it printed anything."""
-        if stderr:
-            self.ctx.warn(stderr.rstrip("\n"))
 
     def raced(self, asset: str) -> None:
         listed = self.ctx.gh.read(["release", "view", self.store, "--json", "assets", "--jq",

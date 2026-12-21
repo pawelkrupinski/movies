@@ -57,6 +57,11 @@ class Context:
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
 
+    def note(self, stderr: str) -> None:
+        """Say what a command printed on stderr, when it printed anything."""
+        if stderr:
+            self.warn(stderr.rstrip("\n"))
+
     def warn(self, line: str) -> None:
         sys.stderr.write(line + "\n")
         sys.stderr.flush()
