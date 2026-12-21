@@ -305,7 +305,7 @@ def exit_status_of(failure: OSError) -> int:
     return 127 if isinstance(failure, FileNotFoundError) else 126
 
 
-def restore_handlers(held: List[Tuple[int, Any]]) -> None:
+def restore_handlers(held: Sequence[Tuple[signal.Signals, Any]]) -> None:
     for number, handler in held:
         signal.signal(number, handler)
 

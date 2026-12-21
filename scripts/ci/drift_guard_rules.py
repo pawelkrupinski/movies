@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import subprocess
 from functools import partial
+from typing import Iterable
 
 import tool_git
 from commit_facts import SLICES, Commit, Opts, at
@@ -153,7 +154,7 @@ def serves(c: Commit, path: str) -> bool:
     return bool(SERVING_FILES.match(path)) and not retypes_only(c, path)
 
 
-def needs_gauges(behaviour: list[str], changed: list[str]) -> bool:
+def needs_gauges(behaviour: list[str], changed: Iterable[str]) -> bool:
     """Whether a behaviour change comes without a gauge file in the same commit."""
     return bool(behaviour) and not any(GAUGE_FILES.match(p) for p in changed)
 
