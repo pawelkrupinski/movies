@@ -228,10 +228,16 @@ tools for your own confidence, not merge requirements. The merge queue (`agentct
   secret (credentials, API keys — stage by explicit path); a diff so large a reviewer would balk. Everything else —
   green code, CSS, docs, refactors, pinning a k3s deployment to a known-good image during an incident — just do it.
   If a push's CI fails, fix forward; don't undo the push.
-- **A disproven agentctl-blame revert is re-landed with its file count** (the owner, 2026-12-21): a `Rework-Of:` re-land of an
-  agentctl-blame revert whose OWN Main run failed identically may set `AGENTCTL_MAX_FOREIGN` to exactly the number of files the
-  revert touched -- only then, the re-land a `Rework-Of` with no other change, and the report names the count, both Main runs and
-  their identical first error line. Any other use of `AGENTCTL_MAX_FOREIGN` stays a bypass.
+- **A disproven agentctl-blame revert undoes itself** (the owner, 2026-12-21): agentctl blames a change only when its parent's
+  tree passes a CI probe run beside the red (a green run before the red judged older inputs: Main #3948 vs the 04:12Z pin move),
+  and when a blame revert's OWN Main run fails with the red's key (identical first error line) agentctl re-lands the change itself
+  -- one `git revert` of the revert, no other change, `Rework-Of:` and `Relands-Change:`, both runs, the line and the file count
+  in its message and in `RED RELAND: ... blame DISPROVEN` -- before any fixer or owner takes the red (agentctl's AGENTCTL.md, "blame").
+  It needs no `AGENTCTL_MAX_FOREIGN`: its `This reverts commit` line exempts exactly the revert's files. Never re-land one by hand
+  while agentctl's reland is due or landing; where it could not apply (a conflict: the red stays with its fixer) re-land with `git
+  revert <revert>` plus the fix, again with no cap. Only a hand re-land that cannot be a revert of the revert may set
+  `AGENTCTL_MAX_FOREIGN` to exactly the revert's file count, naming the count, both Main runs and their first error line; any
+  other use stays a bypass.
 - **Batch pushes to main:** Main's run in flight always finishes and publishes; a newer push queues, and an even newer
   push replaces the queued run (it shows as cancelled). Every run that starts still costs ~20 min of runners:
   push when a coherent change is locally green, not per commit; if your previous push's run is under ~10 minutes
