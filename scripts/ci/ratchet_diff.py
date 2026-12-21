@@ -127,10 +127,15 @@ def table_texts(ref: Optional[str]) -> Dict[str, str]:
     return {path: trailers.text_at(ref or "HEAD", path) for path in EXCEPTION_TABLES}
 
 
+# the coupling exemptions name WHO is exempt (a class, a root, a registry, a package), not the measure; the baseline kind each exempts
+COUPLING_EXEMPTED = {"class": "fanout", "root": "fanout", "registry": "fanout", "foundation": "fanout", "package": "distance"}
+
+
 def held_rows(texts: Mapping[str, str]) -> Dict[Tuple[str, str], str]:
-    """{(kind, key): the exception table's file name} of every dated row the tables hold."""
+    """{(baseline kind, key): the exception table's file name} of every dated row the tables hold."""
     rows = [(line.split("\t"), path) for path, text in texts.items() for line in text.splitlines() if not line.startswith("#")]
-    return {(cols[0], cols[1]): os.path.basename(path) for cols, path in reversed(rows) if len(cols) > 1}
+    return {(COUPLING_EXEMPTED.get(cols[0], cols[0]) if path.endswith("/coupling-exemptions.tsv") else cols[0], cols[1]): os.path.basename(path)
+            for cols, path in reversed(rows) if len(cols) > 1}
 
 
 def kept_marks(rows: List[Row], held: Mapping[Tuple[str, str], str]) -> List[Row]:
