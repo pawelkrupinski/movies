@@ -870,7 +870,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (199)
+## Dev (195)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -953,10 +953,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/pre_push_hook/plan/pre_push_lints.py` | WHICH LINT SPECS THE PRE-PUSH HOOK'S SBT CHECK RUNS, read off THE LINT REGISTRY (scripts/hooks/lint-registry.tsv; its | `imported` | 3 tools | - | Python |
 | `scripts/lib/pre_push_hook/plan/pre_push_modes.py` | THE PRE-PUSH HOOK'S PLAN MODES (scripts/hooks/pre-push; pre_push_test.py holds every one): each reads changed paths | `imported` | 5 tools | - | Python |
 | `scripts/lib/pre_push_hook/plan/pre_push_paths.py` | THE PRE-PUSH HOOK'S PATH CLASSES (scripts/hooks/pre-push; its header says what each check guards): which changed path | `imported` | 3 tools | - | Python |
-| `scripts/lib/pre_push_hook/plan/pre_push_paths.py` | THE PRE-PUSH HOOK'S PATH CLASSES (scripts/hooks/pre-push; its header says what each check guards): which changed path | `imported` | 3 tools | - | Python |
-| `scripts/lib/pre_push_hook/plan/pre_push_paths.py` | THE PRE-PUSH HOOK'S PATH CLASSES (scripts/hooks/pre-push; its header says what each check guards): which changed path | `imported` | 3 tools | - | Python |
-| `scripts/lib/pre_push_hook/plan/pre_push_plan.py` | WHICH CHECKS A SET OF CHANGED PATHS SELECTS (scripts/hooks/pre-push --plan; the hook's header says what each check | `imported` | 2 tools | pre_push_plan_test.py | Python |
-| `scripts/lib/pre_push_hook/plan/pre_push_plan.py` | WHICH CHECKS A SET OF CHANGED PATHS SELECTS (scripts/hooks/pre-push --plan; the hook's header says what each check | `imported` | 2 tools | pre_push_plan_test.py | Python |
 | `scripts/lib/pre_push_hook/plan/pre_push_plan.py` | WHICH CHECKS A SET OF CHANGED PATHS SELECTS (scripts/hooks/pre-push --plan; the hook's header says what each check | `imported` | 2 tools | pre_push_plan_test.py | Python |
 | `scripts/lib/pre_push_hook/plan/pre_push_repo.py` | THE PRE-PUSH HOOK'S RUN, its two ends (scripts/lib/pre_push_hook/pre_push_run.py composes them): `Repo`, the checkout the run | `imported` | by hand | - | Python |
 | `scripts/lib/pre_push_hook/plan/pre_push_units.py` | WHAT THE PRE-PUSH HOOK COMPILES AND UNIT-TESTS (scripts/hooks/pre-push `--compile-plan`, `--unit-plan`, | `imported` | 2 tools | - | Python |
