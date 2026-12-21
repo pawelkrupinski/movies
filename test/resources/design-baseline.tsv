@@ -166,8 +166,6 @@ mixed	scripts/land_precheck.py:Precheck.rebase	3
 mixed	scripts/land_precheck.py:Precheck.steps	5
 mixed	scripts/land_precheck.py:Precheck.with_gitops	5
 mixed	scripts/lane_handback_check.py:Evidence.ran_for_head	3
-mixed	scripts/lib/code_tools/js_quality_tools.py:ready	4
-mixed	scripts/lib/code_tools/pinned_npm_tools.py:npm_ci	4
 mixed	scripts/lib/identity_tooling/base/identity_context.py:Context.__init__	10
 mixed	scripts/lib/identity_tooling/base/identity_lock.py:Locks.wait_for	5
 mixed	scripts/lib/identity_tooling/cache/identity_classpath.py:Classpaths.sbt	4
@@ -181,12 +179,7 @@ mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.record	4
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.drop_older	7
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop_all	5
 mixed	scripts/lib/identity_tooling/ci/identity_ref_trees.py:RefTrees.run_java	4
-mixed	scripts/lib/identity_tooling/identity_measure_refs.py:MeasurePush.push	4
 mixed	scripts/lib/identity_tooling/identity_measure_refs.py:laid_over	5
-mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.callers	4
-mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.files	4
-mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:Sources.lines	4
-mixed	scripts/lib/identity_tooling/identity_what_if_attribution.py:changes_between	6
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.answers	4
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.ensure	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.open	4

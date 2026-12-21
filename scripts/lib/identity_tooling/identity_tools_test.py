@@ -205,5 +205,19 @@ class SignalTest(unittest.TestCase):
         os.kill(os.getpid(), signal.SIGTERM)
 
 
+class PureIdentityToolingTest(unittest.TestCase):
+    def test_a_failed_push_has_the_remotes_reason_and_a_good_one_none(self) -> None:
+        self.assertEqual("", identity_measure_refs.failure_reason(0, "noise"))
+        self.assertEqual("git push exited 7", identity_measure_refs.failure_reason(7, ""))
+
+    def test_what_if_source_listings_and_untracked_files(self) -> None:
+        from identity_tooling import identity_what_if_attribution as attribution
+        self.assertEqual("ls-files", attribution.listing_command(".", ["a"])[0])
+        self.assertEqual(["ls-tree", "-r", "--name-only", "abc", "--", "a"], attribution.listing_command("abc", ["a"]))
+        self.assertEqual(["A.scala"], attribution.scala_paths("A.scala\nB.txt\n"))
+        self.assertEqual("\ndiff --git a/n b/n\n@@ -0,0 +1 @@\n+x\n+y", attribution.added_file_diff("n", "x\ny"))
+        self.assertIn("A.scala", attribution.changed_untracked("A.scala\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

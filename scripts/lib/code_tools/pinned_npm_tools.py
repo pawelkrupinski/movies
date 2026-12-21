@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Mapping, Sequence
+from typing import Mapping, Optional, Sequence
 
 import tool_process
 from seams.tool_files import Files
@@ -31,6 +31,18 @@ def cache_root(env: Mapping[str, str]) -> str:
         env.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "kinowo")
 
 
+def copy_manifests(files: Files, sources: str, build: str, manifests: Sequence[str]) -> None:
+    """Each manifest copied from `sources` into the build directory."""
+    for name in manifests:
+        files.copy_file(os.path.join(sources, name), os.path.join(build, name))
+
+
+def require_installed(code: int, stderr: Optional[str], build: str) -> None:
+    """NpmFailed (with the end of npm's stderr) unless `npm ci` exited 0."""
+    if code != 0:
+        raise NpmFailed(build, (stderr or "").strip()[-400:])
+
+
 def npm_ci(sources: str, manifests: Sequence[str], installed: str, *, capture: bool, runner: tool_process.Runner,
            env: Mapping[str, str], files: Files) -> None:
     """`npm ci` of `sources`' `manifests` into a directory beside `installed`, renamed into place. `capture`: npm's
@@ -38,13 +50,11 @@ def npm_ci(sources: str, manifests: Sequence[str], installed: str, *, capture: b
     `env` and the files through `files` (the caller's composition root hands them)."""
     build = files.new_directory(os.path.dirname(installed), os.path.basename(installed) + ".build.")
     try:
-        for name in manifests:
-            files.copy_file(os.path.join(sources, name), os.path.join(build, name))
+        copy_manifests(files, sources, build, manifests)
         sys.stderr.flush()
         done = runner.capture(tool_process.Command(["npm", "ci", "--no-audit", "--no-fund", "--silent"], env, cwd=build,
                                                    stderr_through=not capture))
-        if done.code != 0:
-            raise NpmFailed(build, (done.stderr or "").strip()[-400:])
+        require_installed(done.code, done.stderr, build)
         files.rename(build, installed)  # False: another install won the rename
     finally:
         files.remove_tree(build)

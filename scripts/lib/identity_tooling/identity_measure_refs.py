@@ -66,6 +66,11 @@ def reason(err: str, code: int) -> str:
     return fatal[-1] if fatal else f"git push exited {code}"
 
 
+def failure_reason(code: int, err: str) -> str:
+    """The remote's words for a push that failed; none when it did not."""
+    return "" if code == 0 else reason(err, code)
+
+
 class MeasurePush:
     def __init__(self, ctx: Context, locks: Locks) -> None:
         self.ctx, self.locks = ctx, locks
@@ -77,9 +82,13 @@ class MeasurePush:
                 code, err = self.bounded_push(remote, commit, branch)
         except Failed as failed:
             return failed.code, reason("", failed.code)
+        self.say_error(err)
+        return code, failure_reason(code, err)
+
+    def say_error(self, err: str) -> None:
+        """What git's push said on stderr, when it said anything."""
         if err:
             self.ctx.say(err.rstrip("\n"))
-        return code, "" if code == 0 else reason(err, code)
 
     def bounded_push(self, remote: str, commit: str, branch: str) -> Tuple[int, str]:
         tool = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "processes", "tool_bounded.py")

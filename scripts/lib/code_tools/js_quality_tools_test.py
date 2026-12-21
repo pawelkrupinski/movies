@@ -47,5 +47,12 @@ class Ready(unittest.TestCase):
         self.assertFalse(self.ready_with(["node"], {}))
 
 
+class RunnableTest(unittest.TestCase):
+    def test_the_tools_can_be_had_when_installed_or_npm_is_here(self) -> None:
+        self.assertTrue(js_quality_tools.runnable(True, None))
+        self.assertTrue(js_quality_tools.runnable(False, "/usr/bin/npm"))
+        self.assertFalse(js_quality_tools.runnable(False, None))
+
+
 if __name__ == "__main__":
     unittest.main()

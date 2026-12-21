@@ -54,5 +54,12 @@ class NpmCiTest(unittest.TestCase):
         self.assertEqual([], self.files.list("/cache/py-quality"))
 
 
+class NpmCiStepsTest(unittest.TestCase):
+    def test_a_failed_npm_ci_raises_with_the_end_of_its_stderr(self) -> None:
+        pinned_npm_tools.require_installed(0, None, "/b")
+        with self.assertRaises(pinned_npm_tools.NpmFailed):
+            pinned_npm_tools.require_installed(1, "x" * 500, "/b")
+
+
 if __name__ == "__main__":
     unittest.main()

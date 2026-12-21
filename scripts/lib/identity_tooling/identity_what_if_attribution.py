@@ -110,6 +110,18 @@ def hunks(diff_text: str) -> List[Change]:
     return out
 
 
+def listing_command(ref: str, roots: Sequence[str]) -> List[str]:
+    """The git command listing the files under `roots` at `ref` ("." the working tree, its untracked ones too)."""
+    if ref == ".":
+        return ["ls-files", "--cached", "--others", "--exclude-standard", "--", *roots]
+    return ["ls-tree", "-r", "--name-only", ref, "--", *roots]
+
+
+def scala_paths(listing: str) -> List[str]:
+    """The Scala sources among a file listing."""
+    return [p for p in listing.splitlines() if p.endswith(".scala")]
+
+
 class Sources:
     """The identity sources at the base and the head, read once: what the caller walk greps."""
 
@@ -118,33 +130,40 @@ class Sources:
         self.cache = {}
 
     def files(self, side: str, roots: Sequence[str] = (IDENTITY_SOURCES,)) -> List[str]:
-        ref = self.sides[side]
-        if ref == ".":
-            out = tool_git.Git.here(self.repo).text("ls-files", "--cached", "--others", "--exclude-standard", "--", *roots)
-        else:
-            out = tool_git.Git.here(self.repo).text("ls-tree", "-r", "--name-only", ref, "--", *roots)
-        return [p for p in out.splitlines() if p.endswith(".scala")]
+        out = tool_git.Git.here(self.repo).text(*listing_command(self.sides[side], roots))
+        return scala_paths(out)
 
     def lines(self, side: str, path: str) -> List[str]:
         key = (side, path)
         if key not in self.cache:
-            ref = self.sides[side]
-            try:
-                if ref == ".":
-                    text = self.disk.read_text(os.path.join(self.repo, path))
-                else:
-                    text = tool_git.Git.here(self.repo).text("show", f"{ref}:{path}")
-            except (OSError, subprocess.CalledProcessError):
-                text = ""
-            self.cache[key] = text.splitlines()
+            self.cache[key] = self.text(self.sides[side], path).splitlines()
         return self.cache[key]
+
+    def text(self, ref: str, path: str) -> str:
+        """A source file at `ref` ("." the working tree); "" when it is not there."""
+        try:
+            return self.read(ref, path)
+        except (OSError, subprocess.CalledProcessError):
+            return ""
+
+    def read(self, ref: str, path: str) -> str:
+        if ref == ".":
+            return self.disk.read_text(os.path.join(self.repo, path))
+        return tool_git.Git.here(self.repo).text("show", f"{ref}:{path}")
 
     def callers(self, name: str) -> Set[str]:
         """{definition holding a line that names `name`} over the identity sources and the worker's (the model's callers),
         at both sides, its own definition lines aside; a worker definition is named `worker:<name>`."""
-        return {qualified(path, holder) for side in ("-", "+")
-                for path in self.files(side, (IDENTITY_SOURCES, WORKER_SOURCES))
-                for holder in holders_naming(self.lines(side, path), name)}
+        return self.side_callers("-", name) | self.side_callers("+", name)
+
+    def side_callers(self, side: str, name: str) -> Set[str]:
+        """The callers of `name` at one side."""
+        return set().union(*(self.path_callers(side, path, name)
+                             for path in self.files(side, (IDENTITY_SOURCES, WORKER_SOURCES))))
+
+    def path_callers(self, side: str, path: str, name: str) -> Set[str]:
+        """The definitions of one file at one side holding a line that names `name`."""
+        return {qualified(path, holder) for holder in holders_naming(self.lines(side, path), name)}
 
 
 def holders_naming(lines: List[str], name: str) -> Set[str]:
@@ -271,11 +290,23 @@ def select(rows: Sequence[Dict[str, str]], patterns: Collection[str]) -> Tuple[L
 
 
 def changes_between(files: Files, repo: str, base: str, head: str) -> List[Change]:
-    if head == ".":
-        text = tool_git.Git.here(repo).text("diff", "-U0", "--no-color", "--no-ext-diff", base)
-        for path in tool_git.Git.here(repo).text("ls-files", "--others", "--exclude-standard").splitlines():
-            if path.endswith(".scala") or not inert_path(path):
-                added = files.read_text(os.path.join(repo, path), errors="replace")
-                text += f"\ndiff --git a/{path} b/{path}\n@@ -0,0 +1 @@\n" + "".join("+" + l for l in added.splitlines(True))
-        return hunks(text)
-    return hunks(tool_git.Git.here(repo).text("diff", "-U0", "--no-color", "--no-ext-diff", base, head))
+    text = working_tree_diff(files, repo, base) if head == "." else tool_git.Git.here(repo).text(
+        "diff", "-U0", "--no-color", "--no-ext-diff", base, head)
+    return hunks(text)
+
+
+def working_tree_diff(files: Files, repo: str, base: str) -> str:
+    """The working tree's diff against `base`, each new source file as one added hunk."""
+    text = tool_git.Git.here(repo).text("diff", "-U0", "--no-color", "--no-ext-diff", base)
+    new = changed_untracked(tool_git.Git.here(repo).text("ls-files", "--others", "--exclude-standard"))
+    return text + "".join(added_file_diff(path, files.read_text(os.path.join(repo, path), errors="replace")) for path in new)
+
+
+def changed_untracked(listing: str) -> List[str]:
+    """The untracked files that count: Scala sources, and whatever is not inert."""
+    return [path for path in listing.splitlines() if path.endswith(".scala") or not inert_path(path)]
+
+
+def added_file_diff(path: str, added: str) -> str:
+    """A new file's contents as one added hunk."""
+    return f"\ndiff --git a/{path} b/{path}\n@@ -0,0 +1 @@\n" + "".join("+" + l for l in added.splitlines(True))
