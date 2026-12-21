@@ -122,7 +122,8 @@ def unmet_gauge_claims(c: Commit, in_push: set[str]) -> list[str] | None:
     gauges = c.trailers.get("gauges", [])
     if declares_none(gauges):
         return None
-    problems = list(map(partial(shipped_gauge_problem, c, in_push=in_push), c.trailers.get("gauges-shipped", [])))
+    # lazy: each check reads git, and none is asked after one shows its gauges
+    problems = map(partial(shipped_gauge_problem, c, in_push=in_push), c.trailers.get("gauges-shipped", []))
     return unmet_reasons(gauges, problems)
 
 
@@ -131,13 +132,15 @@ def declares_none(gauges: list[str]) -> bool:
     return any(SLICE_NONE.match(value) for value in gauges)
 
 
-def unmet_reasons(gauges: list[str], problems: list[str | None]) -> list[str] | None:
+def unmet_reasons(gauges: list[str], problems: Iterable[str | None]) -> list[str] | None:
     """The reasons no trailer answers (a `Gauges:` with no why, each shipped-gauge problem); None when one shipped
-    trailer shows its gauges (it has no problem)."""
-    if None in problems:
-        return None
-    return [f"'Gauges: {value}' gives no why (write 'Gauges: none -- <why>')" for value in gauges] + [
-        p for p in problems if p is not None]
+    trailer shows its gauges (it has no problem) -- `problems` read no further than that one."""
+    found: list[str] = []
+    for problem in problems:
+        if problem is None:
+            return None
+        found.append(problem)
+    return [f"'Gauges: {value}' gives no why (write 'Gauges: none -- <why>')" for value in gauges] + found
 
 
 def gauges_before_behaviour(c: Commit, opts: Opts) -> list[str]:

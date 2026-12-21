@@ -8,6 +8,9 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from types import SimpleNamespace
+from typing import Any, cast
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -27,6 +30,17 @@ class GaugeRuleTest(unittest.TestCase):
         self.assertEqual(["'Gauges: x' gives no why (write 'Gauges: none -- <why>')", "bad"],
                          rules.unmet_reasons(["x"], ["bad"]))
         self.assertEqual([], rules.unmet_reasons([], []))
+
+    def test_no_shipped_trailer_is_checked_after_one_that_shows_its_gauges(self) -> None:
+        checked: list[str] = []
+
+        def problem(_c: object, value: str, in_push: set[str]) -> str | None:
+            checked.append(value)
+            return "bad" if value == "a" else None
+        commit = cast(Any, SimpleNamespace(trailers={"gauges-shipped": ["a", "b", "c"]}))
+        with mock.patch.object(rules, "shipped_gauge_problem", problem):
+            self.assertIsNone(rules.unmet_gauge_claims(commit, set()))
+        self.assertEqual(["a", "b"], checked)  # each check reads git: "c" is never asked
 
     def test_a_finding_names_the_files_and_each_reason_and_none_when_a_claim_is_met(self) -> None:
         self.assertEqual([], rules.missing_gauges(["w.scala"], None))
