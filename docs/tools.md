@@ -225,7 +225,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +44; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 268 tools | - | Python |
 | `scripts/ci/runner_scheduling/model.py` | The scheduler's vocabulary: the job classes and their lanes' labels, the config every number of the rule lives in | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 113 tools | - | Python |
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 24 tools | - | Python |
-| `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +5; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 63 tools | - | Python |
+| `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +5; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 64 tools | - | Python |
 | `scripts/ci/sbt-deps-resolve.sh` | Resolve every dependency of the sbt build once (`sbt update` over the root aggregate | `scripts/ci/sbt-deps-resolve.sh` | wf ci; 2 tools | sbt-deps-resolve-test.sh | KEEP |
 | `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +19; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 200 tools | - | KEEP |
 | `scripts/ci/sbt-invalidate-exporters.sh` | Delete the compiled classes of every Scala source holding a wildcard export (`export X.*`, `export x.{a as _, *}`) | `scripts/ci/sbt-invalidate-exporters.sh` | skill CLAUDE.md; 2 tools | sbt-invalidate-exporters-test.sh | KEEP |
@@ -270,7 +270,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/workflow_steps.py` | The `uses: <action>` steps of the workflows and composite actions, each with its `with:` block, for the lint tests | `imported` | by hand | - | Python |
 | `scripts/ci/xcresult_annotations.py` | Every failed test of an .xcresult bundle as a GitHub annotation that carries its own assertion. | `scripts/ci/xcresult_annotations.py` | wf ios; 1 tool | xcresult_annotations_test.py | Python |
 | `scripts/ci/xcresult_junit.py` | Turn an .xcresult bundle's test tree into JUnit XML, using only what Xcode ships. | `python3 scripts/ci/xcresult_junit.py` | wf ios; 1 tool | xcresult_junit_test.py | Python |
-| `scripts/ci_sbt.py` | One sbt command on ci-runner's measure lane, with its verdict: the laptop's heavy test runs off the laptop. | `scripts/ci_sbt.py` | 3 tools | ci_sbt_test.py | Python |
+| `scripts/ci_sbt.py` | One sbt command on ci-runner's measure lane, with its verdict: the laptop's heavy test runs off the laptop. | `scripts/ci_sbt.py` | 2 tools | ci_sbt_test.py | Python |
 | `scripts/claude-hooks/foreground-wait-guard` | Refuse a long wait run in the foreground: start it with run_in_background and end the turn instead. | `scripts/claude-hooks/foreground-wait-guard` | skill CLAUDE.md, agent-ops; 1 tool | foreground-wait-guard-test.sh | Python |
 | `scripts/claude-hooks/gh-run-guard` | Steer `gh run ...` calls to the tools that already answer them, and refuse `gh run rerun`. | `scripts/claude-hooks/gh-run-guard` | skill agent-ops | gh-run-guard-test.sh | Python |
 | `scripts/claude-hooks/governed-kill-guard` | Refuse a Bash command that kills a governed `run-script-tests` / `sbt-warm` run while it may be queued, not hung. | `scripts/claude-hooks/governed-kill-guard` | 1 tool | - | Python |
@@ -862,7 +862,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (197)
+## Dev (198)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -902,7 +902,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/e2e/gh_shim.py` | The tools' e2e `gh` (first on every tool's PATH as `gh`, scripts/e2e/e2e_world.py): each call goes to the scenario's | `scripts/e2e/gh_shim.py` | 2 tools | - | Python |
 | `scripts/e2e/gh_stub.py` | THE STUB GITHUB of the tools' end-to-end layer (scripts/e2e/e2e_world.py): a local HTTP server holding a toy | `imported` | 2 tools | - | Python |
 | `scripts/e2e/mutations.py` | The tools' e2e layer's mutation proof: each scenario fails when the behaviour it holds is broken | `scripts/e2e/mutations.py` | 6 tools | - | Python |
-| `scripts/fail_before.py` | Proves the commit gate: a test that fails before the change and passes after it | `scripts/fail_before.py` | 3 tools | fail_before_test.py | Python |
+| `scripts/fail_before.py` | Proves the commit gate: a test that fails before the change and passes after it | `scripts/fail_before.py` | 4 tools | fail_before_test.py | Python |
+| `scripts/fail_before_seed.py` | The build both of scripts/fail_before.py's trees start from: which one to seed them with. Reads files only through the injected `files`. | `imported` | 1 tool | - | Python |
 | `scripts/file_content.py` | A file a command was to write: there, and not empty. | `imported` | 5 tools | file_content_test.py | Python |
 | `scripts/fleet_db_finish.py` | Count the fleet's three old collections in Poland's kinowo and drop them on an exact request (fleet DB migration, step 9) | `scripts/fleet_db_finish.py` | 1 tool | fleet_db_finish_test.py | Python |
 | `scripts/gate_run.py` | THE GATE RUN AS A WRAPPER (scripts/gov-run, scripts/jvm-gate, scripts/gov-parallel; scripts/lib/governor holds the gate itself): the composition root's one gate | `imported` | wf main; 7 tools | - | Python |
@@ -976,7 +977,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/script_tests/tree_slots.py` | Where --linux keeps its tree slots and which of them to drop (pure: values in, values out). | `imported` | 2 tools | - | Python |
 | `scripts/lib/seams/in_memory_disk.py` | The in-memory `Disk` of seams/tool_files.py (its contract suite, tool_files_test.py, holds it to the real one's rules): | `imported` | wf main | - | Python |
 | `scripts/lib/seams/tool_clock.py` | THE CLOCK, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the clock is an injected effect): a poll or wait loop | `imported` | wf main; 1 tool | tool_clock_test.py | Python |
-| `scripts/lib/seams/tool_files.py` | FILES, INJECTED (scripts/lib; CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool | `imported` | wf main; skill CLAUDE.md; 54 tools | tool_files_test.py | Python |
+| `scripts/lib/seams/tool_files.py` | FILES, INJECTED (scripts/lib; CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool | `imported` | wf main; skill CLAUDE.md; 55 tools | tool_files_test.py | Python |
 | `scripts/lib/seams/tool_http.py` | HTTP, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the network is an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 3 tools | tool_http_test.py | Python |
 | `scripts/lib/seams/tool_locks.py` | LOCKS, INJECTED (scripts/lib; CLAUDE.md, "Design rules": side effects at the leaves): a named lock one holder at a | `imported` | wf main; skill CLAUDE.md; 2 tools | tool_locks_test.py | Python |
 | `scripts/lib/seams/tool_state.py` | STATE AND KEY-VALUE STORAGE, INJECTED (scripts/lib; CLAUDE.md, "Design rules": storage is an injected effect since | `imported` | skill CLAUDE.md; 1 tool | tool_state_test.py | Python |
