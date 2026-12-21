@@ -1,11 +1,11 @@
 {
-  "_comment": "The long day header of a listing: weekday, day and month in the picked language, the year only when it is not `currentYear`'s. Polish keeps its genitive months. Read by iOS DateLabelTests, Android DateLabelTest, the web's server DateFormatter (DateFormatterSpec) and the page's formatDateLabel (PageJsBehaviourSpec).",
+  "_comment": "The long day header of a listing: weekday, day and month in the picked language, the year only when it is not `currentYear`'s. Polish keeps its genitive months. `short` is the custom-date option\u0027s short label, which only the web page shows (read by its PageJsBehaviourSpec alone). Read by iOS DateLabelTests, Android DateLabelTest, the web's server DateFormatter (DateFormatterSpec) and the page's formatDateLabel (PageJsBehaviourSpec).",
   "currentYear": 2026,
   "cases": [
-    {"date": "2026-06-04", "labels": {"pl": "Czwartek 4 czerwca", "en": "Thursday 4 June", "de": "Donnerstag 4 Juni", "es": "Jueves 4 junio"}},
-    {"date": "2026-01-05", "labels": {"pl": "Poniedziałek 5 stycznia", "en": "Monday 5 January", "de": "Montag 5 Januar", "es": "Lunes 5 enero"}},
-    {"date": "2026-12-27", "labels": {"pl": "Niedziela 27 grudnia", "en": "Sunday 27 December", "de": "Sonntag 27 Dezember", "es": "Domingo 27 diciembre"}},
-    {"date": "2027-03-02", "labels": {"pl": "Wtorek 2 marca 2027", "en": "Tuesday 2 March 2027", "de": "Dienstag 2 März 2027", "es": "Martes 2 marzo 2027"}},
-    {"date": "2025-09-30", "labels": {"pl": "Wtorek 30 września 2025", "en": "Tuesday 30 September 2025", "de": "Dienstag 30 September 2025", "es": "Martes 30 septiembre 2025"}}
+    {"date": "2026-06-04", "labels": {"pl": "Czwartek 4 czerwca", "en": "Thursday 4 June", "de": "Donnerstag 4 Juni", "es": "Jueves 4 junio"}, "short": {"pl": "Czw 4 czerwca", "en": "Thu 4 June"}},
+    {"date": "2026-01-05", "labels": {"pl": "Poniedziałek 5 stycznia", "en": "Monday 5 January", "de": "Montag 5 Januar", "es": "Lunes 5 enero"}, "short": {"pl": "Pon 5 stycznia", "en": "Mon 5 January"}},
+    {"date": "2026-12-27", "labels": {"pl": "Niedziela 27 grudnia", "en": "Sunday 27 December", "de": "Sonntag 27 Dezember", "es": "Domingo 27 diciembre"}, "short": {"pl": "Nie 27 grudnia", "en": "Sun 27 December"}},
+    {"date": "2027-03-02", "labels": {"pl": "Wtorek 2 marca 2027", "en": "Tuesday 2 March 2027", "de": "Dienstag 2 März 2027", "es": "Martes 2 marzo 2027"}, "short": {"pl": "Wto 2 marca", "en": "Tue 2 March"}},
+    {"date": "2025-09-30", "labels": {"pl": "Wtorek 30 września 2025", "en": "Tuesday 30 September 2025", "de": "Dienstag 30 September 2025", "es": "Martes 30 septiembre 2025"}, "short": {"pl": "Wto 30 września", "en": "Tue 30 September"}}
   ]
 }

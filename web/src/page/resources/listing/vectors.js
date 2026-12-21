@@ -1,6 +1,6 @@
 // The page's display logic driven by the vector files of `test/resources/` that iOS and Android read too,
 // for `PageJsBehaviourSpec`, as `window.__vectors`. Each call takes one case and answers what the page does.
-/* global ALL_CINEMAS, applyLanguage, buildCinemaPanel, formatDateLabel, dateBounds, pageToday, onDateChange, toggleAllCinemas, searchOriginDay, pageState, badgeAllowed, cardExcluded, compareCards, dayPredicate */
+/* global ALL_CINEMAS, applyLanguage, buildCinemaPanel, formatDateLabel, formatDateLabelShort, dateBounds, pageToday, onDateChange, toggleAllCinemas, searchOriginDay, pageState, badgeAllowed, cardExcluded, compareCards, dayPredicate */
 (function () {
   function sel() { return document.getElementById('date-filter'); }
 
@@ -115,6 +115,12 @@
       window.KINOWO_PINNED_TODAY = currentYear + '-06-15';
       applyLanguage(language);
       return formatDateLabel(isoDate, pageToday());
+    },
+
+    // The short day label of `isoDate` in `language` (the custom-date option's), which the apps do not show.
+    dateLabelShort: function (isoDate, language) {
+      applyLanguage(language);
+      return formatDateLabelShort(isoDate);
     },
   };
 })();

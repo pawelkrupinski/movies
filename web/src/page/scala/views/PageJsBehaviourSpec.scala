@@ -6802,6 +6802,20 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     }
   }
 
+  "the custom-date option" should "read as date-label.json's short labels say, in every language the page speaks" in {
+    val vectors = vectorFile("date-label.json")
+    onPath("/") { page =>
+      try
+        for (c <- (vectors \ "cases").as[Seq[JsObject]]; (language, label) <- (c \ "short").as[Map[String, String]]) {
+          val date = (c \ "date").as[String]
+          withClue(s"$date in $language: ") {
+            page.evalString(s"__vectors.dateLabelShort('$date', '$language')") shouldBe label
+          }
+        }
+      finally page.eval("localStorage.removeItem('kinowo_lang')")
+    }
+  }
+
   "the listing's filters and sort" should "keep and order the films as film-listing.json says" in {
     val vectors = vectorFile("film-listing.json")
     val today   = (vectors \ "now").as[String].take(10)
