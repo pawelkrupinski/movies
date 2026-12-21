@@ -1130,6 +1130,19 @@ class DataGuardTest(RatchetHarness):
         self.assert_passes(rows("collaborator-distance\tservices.a\t24"))
         self.assert_fails(rows("collaborator-distance\tservices.a\t25"), "collaborator-distance services.a: 25, past its exemption's limit 24")
 
+    def test_a_class_exemption_is_held_to_its_class_s_measured_fan_out(self):
+        """THE CLASS EXEMPTIONS HELD (2026-12-21: 54 of 63 `class` rows had gone stale unseen once the library's fan-out
+        stopped counting the data types holding logic): a class at or within the fan-out limit, or gone, strikes its row;
+        one below its row's limit lowers it; one at it passes; a row of no number (`exempt`) is not judged."""
+        wide = "class\tservices.a.Wide\t2026-12-21\tpipeline stage: sequences the reads, scoring and writes of one round\t12\n"
+        self.commit({EXEMPTIONS: EXEMPTION_ROWS + wide}, "exempt it\n\nCoupling: exempt services.a.Wide — a pipeline stage")
+        self.assert_passes(rows(), fanouts={"services.a.Wide": 12, "modules.Root": 40})
+        self.assert_fails(rows(), "class services.a.Wide: fell to 11, below its exemption's limit 12", fanouts={"services.a.Wide": 11})
+        self.assert_fails(rows(), "class services.a.Wide: within its rule now (or gone): strike its exemption",
+                          fanouts={"services.a.Wide": 9})
+        self.assert_fails(rows(), "class services.a.Wide: within its rule now (or gone)", fanouts={"services.a.Other": 3})
+        self.assert_passes(rows())  # no fanouts measured: nothing to judge against
+
     def update(self, measured):
         path = os.path.join(self.dir.name, "measured.tsv")
         with open(path, "w") as f:

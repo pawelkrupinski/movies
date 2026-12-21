@@ -128,7 +128,7 @@ from ratchets import reasons  # noqa: E402  (the shared library's, on the path s
 from coupling_growth import DISTANCE_CUT, EDGE_KINDS, EDGE_LINES, edge_refusals, falls, frozen_growth, growth, loosening  # noqa: E402
 from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
 from coupling_rows import (QUALITY_EXCEPTIONS, BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, KEPT_KINDS, LAYERS_PATH,  # noqa: E402
-                           REFS_PATH, kept_keys, Edges, Fanouts, Rows, ceilings, layer_units, of_kind, package_of, parse,
+                           REFS_PATH, kept_keys, stale_class_rows, Edges, Fanouts, Rows, ceilings, layer_units, of_kind, package_of, parse,
                            parse_layers, read_edges, read_fanouts, with_ceilings)
 from coupling_splits import (SPLIT_RULE, SplitExplanation, default_base, resolve, resolved_names, snapshot, split_claims,  # noqa: E402
                              split_credit)  # noqa: E402
@@ -338,6 +338,8 @@ def check(current_path: str, baseline_path: str, ranges: List[str], layers_path:
     table = quality_exceptions_text()
     failed |= baseline_ratchet.say_lines(f"THE KEPT CE, MODULE EDGES AND DATA BAGS ({QUALITY_EXCEPTIONS}) do not hold:",
                                          kept_verdicts(current, table), "A kept row stays at its limit: lower it with a fall.")
+    failed |= baseline_ratchet.say_lines(f"THE CLASS EXEMPTIONS ({EXEMPTIONS_PATH}) do not hold:", stale_class_rows(fanouts, baseline),
+                                         "Strike a row its class is within the limit again; lower one that fell to its fan-out.")
     current = unkept(current, table)
     renamed, rename_notes, rename_refused = renames_of(ranges, current, baseline)
     say_lines(rename_notes, "coupling: ")
@@ -350,7 +352,6 @@ def check(current_path: str, baseline_path: str, ranges: List[str], layers_path:
     if not failed:
         print(f"coupling: within {baseline_path} ({len(current)} rows)")
     return exit_code(failed)
-
 
 
 def piece_line(piece: str, value: Optional[int], frozen: int) -> str:
