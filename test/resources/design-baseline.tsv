@@ -135,8 +135,6 @@ mixed	scripts/lib/processes/tool_bounded.py:bounded	4
 mixed	scripts/lib/processes/tool_bounded.py:finish	6
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.progressed	4
 mixed	scripts/lib/sbt_warm/sbt_warm_client.py:Watch.tick	6
-mixed	scripts/lib/script_tests/script_tests_linux.py:Slot.try_slot	3
-mixed	scripts/lib/script_tests/script_tests_linux.py:ready	5
 mixed	scripts/lib/script_tests/script_tests_run.py:govern	7
 mixed	scripts/local-mirror/mirror.py:Parent.databases	3
 mixed	scripts/local-mirror/mirror.py:Parent.mirror	4

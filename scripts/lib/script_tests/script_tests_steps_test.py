@@ -33,6 +33,16 @@ class SlotStepsTest(unittest.TestCase):
         self.assertTrue(script_tests_linux.held(""))
         self.assertFalse(script_tests_linux.held(None))
 
+    def test_a_synced_slot_is_its_tree_and_a_failed_sync_the_empty_string(self) -> None:
+        self.assertEqual("/t", script_tests_linux.held_tree("/t", True))
+        self.assertEqual("", script_tests_linux.held_tree("/t", False))
+
+    def test_the_triple_is_returned_only_when_a_slot_was_taken(self) -> None:
+        free = type("S", (), {"take": lambda self: "/t"})()
+        busy = type("S", (), {"take": lambda self: None})()
+        self.assertEqual(("d", "i", free), script_tests_linux.claimed("d", "i", free))  # type: ignore[arg-type]
+        self.assertIsNone(script_tests_linux.claimed("d", "i", busy))  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

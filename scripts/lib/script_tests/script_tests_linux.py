@@ -97,6 +97,11 @@ def image_present(docker: str, image: str) -> bool:
     return machine.status([docker, "image", "inspect", image], out=subprocess.DEVNULL, err=subprocess.DEVNULL) == 0
 
 
+def held_tree(tree: str, synced: bool) -> str:
+    """The slot's tree once synced; "" (still held) when the sync failed."""
+    return tree if synced else ""
+
+
 def held(tree: Optional[str]) -> bool:
     """Whether a slot attempt got a slot (its tree, "" when the sync failed) rather than None."""
     return tree is not None
@@ -185,7 +190,7 @@ class Slot:
         self.held = lock
         self.files.touch(lock.path)  # the slot's last use, read by linux-tree-slots.py
         tree = self.tree = os.path.join(base, f"slot-{n}")
-        return tree if self.synced(tree) else ""
+        return held_tree(tree, self.synced(tree))
 
     def synced(self, tree: str) -> bool:
         """The slot's tree synced to the checkout (linux-tree-sync.py)."""
@@ -235,14 +240,24 @@ def docker_answers(docker: str) -> bool:
 
 def ready(c: Container, say: Say, sleep: Callable[[float], None], files: Files) -> Optional[Tuple[str, str, Slot]]:
     """(docker, image, the slot holding the tree) once Docker answers, the image is built and a slot is held."""
-    docker = docker_binary(c.home)
-    if docker is None or not docker_answers(docker):
+    answering = next(filter(docker_answers, filter(None, [docker_binary(c.home)])), None)
+    if answering is None:
         say("run-script-tests: --linux needs a running Docker (docker info failed) -- start Docker / Rancher Desktop")
         return None
+    return ready_with(c, say, sleep, files, answering)
+
+
+def ready_with(c: Container, say: Say, sleep: Callable[[float], None], files: Files,
+               docker: str) -> Optional[Tuple[str, str, Slot]]:
+    """The answering Docker, its image built and a slot held; None when the image will not build."""
     image = image_name(c.recipe)
     if not build(c, docker, image, say, files):
         return None
-    slot = Slot(c, say, sleep, files)
+    return claimed(docker, image, Slot(c, say, sleep, files))
+
+
+def claimed(docker: str, image: str, slot: Slot) -> Optional[Tuple[str, str, Slot]]:
+    """The slot's take: the triple when a slot was held, None when none was free in time."""
     return (docker, image, slot) if slot.take() is not None else None
 
 
