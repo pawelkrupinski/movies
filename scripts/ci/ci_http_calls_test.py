@@ -73,5 +73,10 @@ class CiHttpCallsTest(unittest.TestCase):
         self.assertIn("::warning::", calls.push({}, "https://g", "t", opener=refuse))
 
 
+class OtlpStampTest(unittest.TestCase):
+    def test_a_stamp_is_unix_nanoseconds_at_millisecond_precision(self) -> None:
+        self.assertEqual("1500000000", calls.otlp_stamp(1.5))
+
+
 if __name__ == "__main__":
     unittest.main()

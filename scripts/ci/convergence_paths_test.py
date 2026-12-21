@@ -133,5 +133,11 @@ class Uncovered(unittest.TestCase):
         self.assertEqual(cp.uncovered(paths, hand), ["docs/y.md", "scripts/ci/a.py"])
 
 
+class PlainCandidatesTest(unittest.TestCase):
+    def test_references_become_candidates_then_the_names_beside_the_file(self) -> None:
+        found = cp.plain_candidates(["scripts/ci/x.sh"], "a.yml", "")
+        self.assertEqual(list(cp.candidates("scripts/ci/x.sh")), found)
+
+
 if __name__ == "__main__":
     unittest.main()

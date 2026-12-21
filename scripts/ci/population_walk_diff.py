@@ -423,12 +423,17 @@ def _verdict_line(refusals: List[str], clean: str) -> str:
     return f"REFUSED, {len(refusals)} row(s)" if refusals else clean
 
 
+def _walk_report(notes: List[str], refusals: List[str]) -> str:
+    """A line for each note and refusal, then the verdict line."""
+    lines = [f"population walk: {line}" for line in notes + refusals]
+    lines.append(f"population walk: {len(notes)} slice(s) the change brings, judged on the known rows: "
+                 f"{_verdict_line(refusals, 'every flip known')}")
+    return "".join(f"{line}\n" for line in lines)
+
+
 def _judge_walk_command(argv: List[str], today: str, files: Files) -> int:
     refusals, notes = judge_walk(files, _lines(files, argv[1]), today)
-    for line in notes + refusals:
-        print(f"population walk: {line}")
-    print(f"population walk: {len(notes)} slice(s) the change brings, judged on the known rows: "
-          f"{_verdict_line(refusals, 'every flip known')}")
+    print(_walk_report(notes, refusals), end="")
     return 1 if refusals else 0
 
 

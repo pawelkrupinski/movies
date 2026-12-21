@@ -205,5 +205,29 @@ class OutputsTest(ScopeCase):
         self.assertEqual(50, sum(1 for line in self.log.split("\n") if line.startswith("  docs/many/")))
 
 
+class PureScopeTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import ci_row_scope
+        self.scope = ci_row_scope
+
+    def test_the_newest_green_commit_is_read_from_gh_or_every_row_runs(self) -> None:
+        self.assertEqual("abc", self.scope.green_sha(0, "abc\n", ""))
+        with self.assertRaises(self.scope.EveryRow):
+            self.scope.green_sha(1, "", "boom")
+        with self.assertRaises(self.scope.EveryRow):
+            self.scope.green_sha(0, "\n", "")
+
+    def test_an_unfetchable_commit_runs_every_row(self) -> None:
+        self.scope.require_fetched(True, "abc")
+        with self.assertRaises(self.scope.EveryRow):
+            self.scope.require_fetched(False, "abc")
+
+    def test_listed_paths_stop_at_the_listing_limit(self) -> None:
+        paths = [f"p{n}" for n in range(self.scope.LISTED + 3)]
+        self.assertEqual(self.scope.LISTED, self.scope.listed_paths(paths).count("\n"))
+        self.assertEqual("  a\n", self.scope.listed_paths(["a"]))
+
+
 if __name__ == "__main__":
     unittest.main()

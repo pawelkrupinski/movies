@@ -26,6 +26,7 @@ import os
 import re
 import sys
 from collections.abc import Callable, Iterable
+from functools import partial
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
@@ -138,6 +139,11 @@ def candidates(ref: str) -> list[str]:
     return [ref, f"{ref}/action.yml"]
 
 
+def plain_candidates(plain: Iterable[str], path: str, text: str) -> list[str]:
+    """The file names a file's plain references may mean, then those named beside it."""
+    return [c for ref in plain for c in candidates(ref)] + sorted(beside_names(path, text))
+
+
 def referenced_by(root: str, path: str) -> set[str]:
     try:
         text = read(root, path)
@@ -145,8 +151,8 @@ def referenced_by(root: str, path: str) -> set[str]:
         return set()
     refs, out = named(text, path)
     plain, wild = split_wildcards(refs, path.endswith(".yml"))
-    plain_names = [c for ref in plain for c in candidates(ref)] + sorted(beside_names(path, text))
-    return {c for c in plain_names if is_file(root, c)} | globbed(root, wild, out)
+    plain_names = plain_candidates(plain, path, text)
+    return set(filter(lambda c: is_file(root, c), plain_names)) | globbed(root, wild, out)
 
 
 def globbed(root: str, wild: list[str], excluded_patterns: list[str]) -> set[str]:
@@ -190,9 +196,7 @@ def run_by_workflows(root: str) -> set[str]:
     seen: set[str] = set(ROOTS)
     frontier: set[str] = set(ROOTS)
     while frontier:
-        nxt: set[str] = set()
-        for f in frontier - AFTER_THE_VERDICT - READ_AS_DATA - NAMES_IN_PROSE:
-            nxt |= referenced_by(root, f)
+        nxt = set().union(*map(partial(referenced_by, root), frontier - AFTER_THE_VERDICT - READ_AS_DATA - NAMES_IN_PROSE))
         nxt |= imported_by(lambda p: read(root, p), lambda p: is_file(root, p), frontier - AFTER_THE_VERDICT)
         frontier = nxt - seen - AFTER_THE_VERDICT
         seen |= frontier

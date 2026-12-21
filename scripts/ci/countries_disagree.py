@@ -29,7 +29,7 @@ import argparse
 import collections
 import os
 import sys
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence
 
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")]
 import cross_country as X  # noqa: E402
@@ -129,15 +129,26 @@ def section(found: List[Title], country: Optional[str] = None, limit: int = 30) 
     return lines
 
 
+class ExportJob(NamedTuple):
+    """One mongosh run: the command, its environment, and the file its output goes to."""
+    command: List[str]
+    env: Dict[str, str]
+    target: str
+
+
+def export_jobs(mirror: str, data: str, countries: Sequence[str]) -> List[ExportJob]:
+    """A job for each country's traces, listings and films."""
+    return [ExportJob(["mongosh", "--quiet", f"{mirror.rstrip('/')}/{mongo_local.mirror_database(cc)}", os.path.abspath(EXPORT)],
+                      {"CC": cc, "MODE": mode, "LIGHT": "1"}, os.path.join(data, f"{mode}-{cc}.jsonl"))
+            for cc in countries for mode in ("traces", "listings", "films")]
+
+
 def export(mirror: str, data: str, countries: Sequence[str]) -> None:
     """The light export of each country's mirror database into `data`."""
     ci_machine.make_directories(data)
-    for cc in countries:
-        database = mongo_local.mirror_database(cc)
-        for mode in ("traces", "listings", "films"):
-            with ci_machine.open_text(os.path.join(data, f"{mode}-{cc}.jsonl"), "w", encoding="utf-8") as out:
-                ci_machine.run(["mongosh", "--quiet", f"{mirror.rstrip('/')}/{database}", os.path.abspath(EXPORT)],
-                               stdout=out, check=True, extra_env={"CC": cc, "MODE": mode, "LIGHT": "1"})
+    for job in export_jobs(mirror, data, countries):
+        with ci_machine.open_text(job.target, "w", encoding="utf-8") as out:
+            ci_machine.run(job.command, stdout=out, check=True, extra_env=job.env)
 
 
 def read_found(files: Files, data: str, judgements: str, countries: Sequence[str] = COUNTRIES) -> List[Title]:

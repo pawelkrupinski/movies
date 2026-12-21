@@ -129,5 +129,15 @@ class FilmsInTest(unittest.TestCase):
         self.assertEqual((films[7]["t"], films[7]["y"], films[9]["y"]), ("A", 1999, None))
 
 
+class ExportJobsTest(unittest.TestCase):
+    def test_each_country_gets_a_job_per_mode_into_its_own_file(self) -> None:
+        jobs = cd.export_jobs("mongodb://m/", "/data", ["pl", "de"])
+        self.assertEqual(6, len(jobs))
+        self.assertEqual("/data/traces-pl.jsonl", jobs[0].target)
+        self.assertEqual({"CC": "pl", "MODE": "traces", "LIGHT": "1"}, jobs[0].env)
+        self.assertEqual(["mongosh", "--quiet"], jobs[0].command[:2])
+        self.assertEqual("/data/films-de.jsonl", jobs[-1].target)
+
+
 if __name__ == "__main__":
     unittest.main()

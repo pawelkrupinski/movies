@@ -37,6 +37,7 @@ import os
 import re
 import sys
 from functools import partial
+from itertools import chain
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
@@ -159,6 +160,27 @@ class EveryRow(Exception):
     """Something the scope cannot judge: every row runs, saying why."""
 
 
+def green_sha(code: int, stdout: str, stderr: str) -> str:
+    """The newest green Main run's commit from `gh run list`'s answer; EveryRow when it cannot be read or there is none."""
+    if code != 0:
+        raise EveryRow(f"could not read Main's runs ({stderr[:200].rstrip(chr(10))})")
+    green = stdout.rstrip("\n")
+    if not green:
+        raise EveryRow("no green Main run to diff from")
+    return green
+
+
+def require_fetched(fetched: bool, green: str) -> None:
+    """EveryRow unless the newest green Main run's commit could be fetched."""
+    if not fetched:
+        raise EveryRow(f"could not fetch the newest green Main run's commit {green}")
+
+
+def listed_paths(paths: Sequence[str]) -> str:
+    """The first LISTED paths, a line each."""
+    return "".join(f"  {p}\n" for p in paths[:LISTED])
+
+
 class Outputs:
     """--outputs: each row's verdict over what moved since the newest green Main run, into $GITHUB_OUTPUT."""
 
@@ -178,19 +200,21 @@ class Outputs:
     def newest_green(self) -> str:
         done = self.gh.call(["run", "list", "--workflow", "main.yml", "--branch", "main", "--status", "success",
                              "--limit", "1", "--json", "headSha", "--jq", ".[0].headSha // empty"], 60, quiet=True)
-        if done.code != 0:
-            raise EveryRow(f"could not read Main's runs ({done.stderr[:200].rstrip(chr(10))})")
-        green = done.stdout.rstrip("\n")
-        if not green:
-            raise EveryRow("no green Main run to diff from")
+        green = green_sha(done.code, done.stdout, done.stderr)
+        self.have_commit(green)
+        return green
+
+    def have_commit(self, green: str) -> None:
+        """The commit is here, fetched when the checkout lacks it."""
         # GIT_NO_LAZY_FETCH: the checkout is a blob:none partial clone, so a plain `cat-file -e` of a commit it lacks
         # asks the promisor remote for it, one lazy fetch spawning the next: 60-140 s of the job's ~88 s (2026-10-22).
         # The explicit depth-1 fetch brings the same commit in under a second.
         unlazy = tool_git.Git(self.git.runner, {**self.git.env, "GIT_NO_LAZY_FETCH": "1"}, self.git.root)
-        if not unlazy.ok("cat-file", "-e", f"{green}^{{commit}}", quiet=True) and not self.git.ok(
-                "fetch", "--no-tags", *self.git.depth_flags(), "--filter=blob:none", "origin", green, timeout=120, quiet=True):
-            raise EveryRow(f"could not fetch the newest green Main run's commit {green}")
-        return green
+        if unlazy.ok("cat-file", "-e", f"{green}^{{commit}}", quiet=True):
+            return
+        fetched = self.git.ok("fetch", "--no-tags", *self.git.depth_flags(), "--filter=blob:none", "origin", green,
+                              timeout=120, quiet=True)
+        require_fetched(fetched, green)
 
     def verdicts(self) -> None:
         not_a_push = not_a_push_reason(self.env.get("PULL_REQUEST", ""), self.env.get("BEFORE", ""))
@@ -199,16 +223,17 @@ class Outputs:
         head = self.env["GITHUB_SHA"]
         green = self.newest_green()
         since_green = self.changed(green, head)
-        e2e = list(since_green)
-        # A tier still to ship: whatever moved since its deployed marker (deployed-base) builds in `e2e (corpus)`.
-        for tier in ("web", "worker"):
-            tag = f"refs/tags/deployed-{tier}"
-            if self.git.ok("fetch", "--no-tags", *self.git.depth_flags(), "--filter=blob:none", "origin", f"+{tag}:{tag}",
-                           timeout=60, quiet=True):
-                e2e += self.changed(tag, head)
+        e2e = since_green + list(chain.from_iterable(self.moved_since_deployed(tier, head) for tier in ("web", "worker")))
         print(f"since the newest green Main run ({green}): {len(since_green)} paths")
-        print("".join(f"  {p}\n" for p in since_green[:LISTED]), end="")
+        print(listed_paths(since_green), end="")
         self.decide(since_green, e2e)
+
+    def moved_since_deployed(self, tier: str, head: str) -> List[str]:
+        """A tier still to ship: whatever moved since its deployed marker (deployed-base) builds in `e2e (corpus)`."""
+        tag = f"refs/tags/deployed-{tier}"
+        fetched = self.git.ok("fetch", "--no-tags", *self.git.depth_flags(), "--filter=blob:none", "origin",
+                              f"+{tag}:{tag}", timeout=60, quiet=True)
+        return self.changed(tag, head) if fetched else []
 
     def decide(self, since_green: List[str], e2e: List[str]) -> None:
         for row in ("e2e", "pages", "browsers"):

@@ -209,5 +209,12 @@ class QualityMetricsTest(unittest.TestCase):
                     ("quality", "nix", "file-lines"), ("quality", "twirl", "copies")):
             self.assertIn(key, totals)
 
+class UnsetCredentialsTest(unittest.TestCase):
+    def test_nothing_is_sent_without_both_the_url_and_the_token(self) -> None:
+        self.assertEqual("", qm.unset_credentials("u", "t"))
+        self.assertIn("unset", qm.unset_credentials(None, "t"))
+        self.assertIn("unset", qm.unset_credentials("u", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

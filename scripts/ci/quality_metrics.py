@@ -329,11 +329,17 @@ def options(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def unset_credentials(url: Optional[str], token: Optional[str]) -> str:
+    """Why nothing can be sent ("" when both are set)."""
+    return "" if url and token else "GRAFANA_URL / GRAFANA_ANNOTATION_TOKEN unset"
+
+
 def send(batch: List[Sample]) -> Optional[str]:
     environment = ci_machine.environment()
     url, token = environment.get("GRAFANA_URL"), environment.get("GRAFANA_ANNOTATION_TOKEN")
-    if not url or not token:
-        return "GRAFANA_URL / GRAFANA_ANNOTATION_TOKEN unset"
+    unset = unset_credentials(url, token)
+    if unset:
+        return unset
     return grafana_otlp.post(payload(batch), url, token)
 
 

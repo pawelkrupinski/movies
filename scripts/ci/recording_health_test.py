@@ -329,5 +329,10 @@ class PureCountsTest(unittest.TestCase):
                           ("s.md", "a", "r\n")])
 
 
+class BeneathTest(unittest.TestCase):
+    def test_names_are_joined_under_the_tree(self) -> None:
+        self.assertEqual(["/t/a", "/t/b"], health.beneath("/t", ["a", "b"]))
+
+
 if __name__ == "__main__":
     unittest.main()

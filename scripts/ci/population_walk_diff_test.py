@@ -382,5 +382,13 @@ class PureDecisionsTest(unittest.TestCase):
         self.assertIn("2026-12-10", refusals[0])
 
 
+class WalkReportTest(unittest.TestCase):
+    def test_every_note_and_refusal_is_a_line_then_the_verdict(self) -> None:
+        report = t._walk_report(["note"], ["refused"])
+        self.assertEqual(["population walk: note", "population walk: refused"], report.splitlines()[:2])
+        self.assertEqual(3, len(report.splitlines()))
+        self.assertTrue(report.endswith("\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,18 @@ def at(rev: str, path: str) -> str:
     return here.text("show", f"{rev}:{path}") if here.text("ls-tree", "--name-only", rev, "--", path).strip() else ""
 
 
+def names_command(sha: str, has_parent: bool) -> list[str]:
+    """The git command listing a commit's changed files: against its parent, or all of a root commit's."""
+    if has_parent:
+        return ["diff", "--name-only", "--no-renames", f"{sha}^", sha]
+    return ["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha]
+
+
+def name_set(names: str) -> set[str]:
+    """The distinct non-blank lines of a name list."""
+    return {name for name in names.splitlines() if name}
+
+
 def trailers_of(text: str) -> dict[str, list[str]]:
     """The trailers git printed (`key: value` lines, unfolded), by lower-cased key; a line with no value names none."""
     trailers: dict[str, list[str]] = {}
@@ -46,11 +58,10 @@ class Commit:
     def read(sha: str) -> "Commit":
         git = tool_git.Git.here()
         has_parent = git.ok("rev-parse", "-q", "--verify", f"{sha}^", quiet=True)
-        names = git.text("diff", "--name-only", "--no-renames", f"{sha}^", sha) if has_parent \
-            else git.text("diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha)
+        names = git.text(*names_command(sha, has_parent))
         return Commit(sha, git.text("log", "-1", "--format=%s", sha).strip(),
                       trailers_of(git.text("log", "-1", "--format=%(trailers:only,unfold)", sha)),
-                      {name for name in names.splitlines() if name}, git.text("log", "-1", "--format=%B", sha))
+                      name_set(names), git.text("log", "-1", "--format=%B", sha))
 
     def has(self, key: str) -> bool:
         return bool(self.trailers.get(key.lower()))

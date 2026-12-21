@@ -75,11 +75,21 @@ def summary_markdown(totals: Totals, title: str) -> str:
     return "\n".join(lines) + "\n\n"
 
 
+def otlp_stamp(seconds: float) -> str:
+    """A unix-nanosecond timestamp string, at millisecond precision."""
+    return str(int(seconds * 1000) * 1000000)
+
+
 def otlp_payload(totals: Totals, country: str, row: str, run_id: str, workflow: str, now: Optional[float] = None) -> Dict[str, Any]:
-    stamp = str(int((now if now is not None else ci_machine.wall()) * 1000) * 1000000)
+    stamp = otlp_stamp(now if now is not None else ci_machine.wall())
+    return otlp_document(totals, stamp, {"country": country, "row": row, "run_id": run_id, "workflow": workflow})
+
+
+def otlp_document(totals: Totals, stamp: str, labels: Dict[str, str]) -> Dict[str, Any]:
+    """The gauge document: a point for each (service, phase, outcome) total, under the shared labels."""
     points = [grafana_otlp.point(stamp, count, {
-                  "country": country, "service": service, "phase": phase, "outcome": outcome,
-                  "row": row, "run_id": run_id, "workflow": workflow})
+                  "country": labels["country"], "service": service, "phase": phase, "outcome": outcome,
+                  "row": labels["row"], "run_id": labels["run_id"], "workflow": labels["workflow"]})
               for (service, phase, outcome), count in sorted(totals.items())]
     return grafana_otlp.document(SERVICE_NAME, [grafana_otlp.gauge(METRIC, points)])
 

@@ -153,10 +153,16 @@ def add_responses(origins: dict[str, OriginCounts], mtimes: dict[str, list[list[
             counts["answered"] += sum(m >= since for m in written)
 
 
+def beneath(tree: str, names: list[str]) -> list[str]:
+    """The paths of `names` under `tree`."""
+    return [os.path.join(tree, name) for name in names]
+
+
 def _count_responses(tree: str, since: float, origins: dict[str, OriginCounts]) -> None:
     """Count each origin's files under `tree`: all of them held, and those written at or after `since` answered."""
-    hosts = host_names({name: ci_machine.is_directory(os.path.join(tree, name)) for name in ci_machine.list_directory(tree)})
-    add_responses(origins, {host: _response_mtimes(os.path.join(tree, host)) for host in hosts}, since)
+    names = ci_machine.list_directory(tree)
+    hosts = host_names(dict(zip(names, map(ci_machine.is_directory, beneath(tree, names)))))
+    add_responses(origins, dict(zip(hosts, map(_response_mtimes, beneath(tree, hosts)))), since)
 
 
 def _response_mtimes(top: str) -> list[list[float]]:

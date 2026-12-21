@@ -27,7 +27,8 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from typing import Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
+from itertools import chain
+from typing import Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -57,17 +58,27 @@ def _spec_findings(spec: str, lines: list[str]) -> Iterator[tuple[tuple[str, str
             yield (spec, cols[0], cols[1], cols[2]), (cols[3] if len(cols) > 3 else "")
 
 
+def _findings_in(spec_path: Tuple[str, str]) -> Iterator[Tuple[Tuple[str, str, str, str], str]]:
+    """The findings of one (spec, path) corpus-shape file."""
+    spec, path = spec_path
+    return _spec_findings(spec, _lines_of(path))
+
+
+def grouped(findings: Iterable[Tuple[Tuple[str, str, str, str], str]]) -> Findings:
+    """Each finding's `what` under its key, in order."""
+    out: Findings = {}
+    for key, what in findings:
+        out.setdefault(key, []).append(what)
+    return out
+
+
 def findings_of(directory: str, cc: str) -> Optional[Findings]:
     """{(spec, kind, venue, listing): [what, ...]} of every corpus-shape file `directory` holds for `cc`'s recorded corpus;
     None when it holds none."""
     specs = specs_of(directory, cc)
     if not specs:
         return None
-    out: Findings = {}
-    for spec, path in sorted(specs.items()):
-        for key, what in _spec_findings(spec, _lines_of(path)):
-            out.setdefault(key, []).append(what)
-    return out
+    return grouped(chain.from_iterable(map(_findings_in, sorted(specs.items()))))
 
 
 def _matched(base: Sequence[str], head: Sequence[str]) -> Tuple[List[str], List[str], List[str]]:

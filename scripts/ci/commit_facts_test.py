@@ -16,5 +16,14 @@ class CommitFactsTest(unittest.TestCase):
         self.assertEqual({"fixes-red": ["1", "2"], "coupling": ["why: more"]}, commit_facts.trailers_of(text))
 
 
+class NamesTest(unittest.TestCase):
+    def test_a_root_commit_lists_through_diff_tree_and_the_rest_against_the_parent(self) -> None:
+        self.assertEqual(["diff", "--name-only", "--no-renames", "abc^", "abc"], commit_facts.names_command("abc", True))
+        self.assertEqual("diff-tree", commit_facts.names_command("abc", False)[0])
+
+    def test_names_are_the_distinct_nonblank_lines(self) -> None:
+        self.assertEqual({"a", "b"}, commit_facts.name_set("a\n\nb\na\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

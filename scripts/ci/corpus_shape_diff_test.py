@@ -89,5 +89,12 @@ class CorpusShapeDiffTest(unittest.TestCase):
         self.assertEqual(1, self.run_diff("uk", head, base)[0])
 
 
+class GroupedTest(unittest.TestCase):
+    def test_each_finding_is_kept_under_its_key_in_order(self) -> None:
+        key = ("s", "k", "v", "l")
+        self.assertEqual({key: ["a", "b"], ("s", "k", "v", "m"): ["c"]},
+                         d.grouped([(key, "a"), (("s", "k", "v", "m"), "c"), (key, "b")]))
+
+
 if __name__ == "__main__":
     unittest.main()
