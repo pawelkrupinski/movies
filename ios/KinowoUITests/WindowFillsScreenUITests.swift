@@ -77,7 +77,7 @@ final class WindowFillsScreenUITests: XCTestCase {
     /// edge, a couple of points apart). On the iPhone Duo the bar ends at the
     /// camera instead and the grid runs on below it: `FoldableScreenUITests`.
     func testGridStaysWithinTheTopBarInPortrait() throws {
-        try XCTSkipIf(XCUIDevice.shared.hinge != nil, "a foldable's bar ends at its camera")
+        try XCTSkipIf(Foldable.isDevice, "a foldable's bar ends at its camera")
         let filtry = app.buttons[A11y.TopBar.filtryButton]
         XCTAssertTrue(filtry.waitForExistence(timeout: 10), "Filtry button never appeared")
         let barRight = filtry.frame.maxX

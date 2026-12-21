@@ -11,7 +11,7 @@ final class FoldableScreenUITests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        try XCTSkipIf(XCUIDevice.shared.hinge == nil, "this device has no hinge")
+        try XCTSkipIf(!Foldable.isDevice, "this device has no hinge")
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         FixtureLaunch.intoGrid(app, environment: ["KINOWO_UITEST_SEED_POSTER": "1"])

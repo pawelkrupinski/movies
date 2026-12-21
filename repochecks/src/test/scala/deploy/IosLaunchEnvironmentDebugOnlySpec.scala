@@ -22,24 +22,7 @@ class IosLaunchEnvironmentDebugOnlySpec extends AnyFlatSpec with Matchers {
     """\.environment\b(?!\s*\()|\b(secure_)?getenv\s*\(|\benviron\b|\bCommandLine\.arguments\b|\bprocessInfo\.arguments\b""".r
 
   /** The lines of `source` that read the environment or launch arguments outside an `#if DEBUG` branch (1-based). */
-  private def releaseReads(source: String): Seq[Int] = {
-    // One entry per open `#if`: whether the branch being read is a DEBUG-only one.
-    var stack: List[Boolean] = Nil
-    source.linesIterator.zipWithIndex.flatMap { case (raw, index) =>
-      val line = raw.trim
-      if (line.startsWith("#if ")) { stack = (line == "#if DEBUG") :: stack; None }
-      else if (line.startsWith("#elseif") || line == "#else") { stack = false :: stack.drop(1); None }
-      else if (line.startsWith("#endif")) { stack = stack.drop(1); None }
-      else if (line.startsWith("//")) None
-      else if (Reads.findFirstIn(line).isDefined && !stack.contains(true)) Some(index + 1)
-      else None
-    }.toSeq
-  }
-
-  private def swiftSources(dir: java.io.File): Seq[java.io.File] =
-    Option(dir.listFiles()).toSeq.flatten.sortBy(_.getName).flatMap { f =>
-      if (f.isDirectory) swiftSources(f) else if (f.getName.endsWith(".swift")) Seq(f) else Nil
-    }
+  private def releaseReads(source: String): Seq[Int] = SwiftBranches.linesOutside(source, "DEBUG", Reads)
 
   "the rule" should "tell a DEBUG branch from a release one" in {
     releaseReads(
@@ -69,7 +52,7 @@ class IosLaunchEnvironmentDebugOnlySpec extends AnyFlatSpec with Matchers {
   }
 
   "ios/Kinowo" should "read the launch environment only inside #if DEBUG" in {
-    val sources = swiftSources(new java.io.File("ios/Kinowo"))
+    val sources = SwiftBranches.sources(new java.io.File("ios/Kinowo"))
     sources should not be empty
     val offenders = sources.flatMap(f => releaseReads(RepoFile.read(f.getPath)).map(n => s"${f.getPath}:$n"))
     withClue("a launch-environment hook compiled into release builds; wrap it in #if DEBUG with a fixed-off #else: ") {
