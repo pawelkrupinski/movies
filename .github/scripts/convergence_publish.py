@@ -145,8 +145,7 @@ class Publish(convergence_release.Step):
         return self.github.asset_names(self.tag(), 120, quiet)
 
     def kept_runs(self, code: str) -> Optional[List[str]]:
-        """The runs pruning must keep: the hermetic pair's (and the one its last move replaced: the marker's second
-        line, convergence_publish_pin.py), prod-latest's and the kept landing recordings. None when a
+        """The runs pruning must keep: the hermetic pair's, prod-latest's and the kept landing recordings. None when a
         marker could not be READ: a keep-list missing the hermetic pair would delete the tree every hermetic leg replays."""
         kept: List[str] = []
         with self.files.scratch("markers-") as directory:

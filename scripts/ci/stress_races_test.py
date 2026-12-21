@@ -15,9 +15,6 @@ from typing import List
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import stress_races  # noqa: E402
-
 TOOL = cli_harness.tool_path("scripts/ci/stress_races.py", "scripts/ci/stress-races.sh")
 MISSING = re.compile(r"^::error::stress-races\.sh lists ([\w.]+) under (\S+), but no such class is in (\S+)$")
 
@@ -31,10 +28,6 @@ counter = env["STUB_COUNTER"]
 calls = (int(open(counter).read()) if os.path.exists(counter) else 0) + 1
 open(counter, "w").write(str(calls))
 print("sbt ran " + argv[-1])
-if str(calls) in env.get("STUB_HANG", "").split(","):
-    print("the hung call's own log", flush=True)
-    import signal
-    signal.pause()  # hangs until the tool's limit kills it
 if str(calls) in env.get("STUB_FAIL", "").split(","):
     first = argv[-1].split()[1]
     reports = "target/test-reports/it" if "IntegrationTest" in argv[-1] else "target/test-reports/unit"
@@ -43,16 +36,6 @@ if str(calls) in env.get("STUB_FAIL", "").split(","):
         f.write('<testsuite><testcase classname="%s" name="races"><failure/></testcase></testsuite>' % first)
     print("the failing call's own log")
     exit(1)
-"""
-
-
-# jcmd -l lists the sbt server and itself; Thread.print answers with a thread parked in the harness
-JCMD = r"""
-if argv == ["-l"]:
-    print("4242 xsbt.boot.Boot --server")
-    print("5151 sun.tools.jcmd.JCmd -l")
-else:
-    print('"pool-1-thread-3" waiting on HarnessUnderTest.races in pid ' + argv[0])
 """
 
 
@@ -141,29 +124,6 @@ class StressRacesTest(cli_harness.ToolCase):
         self.assertTrue(os.path.isfile(self.path("checkout/target/stress-races/iteration-1/unit", f"TEST-{first}.xml")))
         self.assertFalse(os.path.exists(self.path("checkout/target/stress-races/iteration-2")))
 
-    def test_a_hung_command_names_itself_with_every_jvms_threads_and_the_run_goes_on(self) -> None:
-        # Nightly stress #115: a hung harness sat until the job's cap cancelled it, leaving no word of which or where
-        self.fakes.program("jcmd", JCMD)
-        self.fakes.program("kill", "")
-        unit_targets = len({line.split()[0] for line in self.listed if line.split()[0].endswith("/Test")})
-        code = self.runs("2", "unit", STUB_HANG="1", STRESS_COMMAND_LIMIT_SECONDS="2")
-        first = self.sbt_commands()[0]
-        hung = self.read("checkout/target/stress-races/hung-1.txt")
-        self.assertEqual(1, code, self.out)
-        self.assertIn(f"`sbt --client {first}` still running after 2 s: killed", hung)
-        self.assertIn("the hung call's own log", hung)
-        self.assertIn("waiting on HarnessUnderTest.races in pid 4242", hung)
-        self.assertIn(hung, self.out)
-        self.assertEqual([["-9", "4242"]], self.fakes.calls("kill"))
-        self.assertEqual([f"1\tHUNG\t{first}"], self.failures())
-        self.assertEqual(2 * unit_targets + 1, len(self.sbt_commands()))
-        self.assertEqual(["iteration 1/2: FAILED", "iteration 2/2: ok"],
-                         [line for line in self.out.splitlines() if line.startswith("iteration ")])
-
-    def test_the_command_limit_must_be_a_number_of_seconds(self) -> None:
-        self.assertEqual(2, self.runs("1", "unit", STRESS_COMMAND_LIMIT_SECONDS="soon"))
-        self.assertEqual([], self.sbt_commands())
-
     def test_the_summary_goes_to_stdout_too(self) -> None:
         self.runs("1", "unit")
         self.assertIn("1/1 iterations passed.", self.out)
@@ -199,13 +159,9 @@ class StressRacesTest(cli_harness.ToolCase):
 class InMemoryHost:
     """stress_races.Host over tables: which classes are declared, which sbt calls fail, what the reports say failed."""
 
-    def __init__(self, declared: bool = True, failing: "tuple[int, ...]" = (), failed_tests: "tuple[str, ...]" = (),
-                 hanging: "tuple[int, ...]" = ()) -> None:
+    def __init__(self, declared: bool = True, failing: "tuple[int, ...]" = (), failed_tests: "tuple[str, ...]" = ()) -> None:
         self.declared = declared
         self.failing = failing
-        self.hanging = hanging
-        self.hangs_kept: List[int] = []
-        self.stopped = 0
         self.failing_tests = failed_tests
         self.kept: List[int] = []
         self.calls: List[str] = []
@@ -220,20 +176,9 @@ class InMemoryHost:
     def reset(self) -> None:
         self.was_reset = True
 
-    def run_sbt(self, command: str, limit_seconds: int) -> "stress_races.Outcome":
+    def run_sbt(self, command: str) -> bool:
         self.calls.append(command)
-        if len(self.calls) in self.hanging:
-            return stress_races.Outcome.HUNG
-        return stress_races.Outcome.FAILED if len(self.calls) in self.failing else stress_races.Outcome.PASSED
-
-    def dump_jvms(self) -> str:
-        return "--- the threads\n"
-
-    def stop_jvms(self) -> None:
-        self.stopped += 1
-
-    def keep_hang(self, number: int, report: str) -> None:
-        self.hangs_kept.append(number)
+        return len(self.calls) not in self.failing
 
     def log_tail(self) -> str:
         return "the tail\n"
@@ -259,25 +204,9 @@ class InMemoryHost:
 
 class StressDecisions(unittest.TestCase):
     def stress(self, host: InMemoryHost, iterations: int = 2, scope: str = "unit", env: "dict[str, str] | None" = None) -> int:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import stress_races
         return stress_races.stress(iterations, scope, env or {}, host)
-
-    def test_a_hung_command_fails_its_iteration_with_a_hung_row_and_the_next_still_runs(self) -> None:
-        host = InMemoryHost(hanging=(1,))
-        self.assertEqual(1, self.stress(host, iterations=2))
-        commands = len(stress_races.commands(stress_races.UNIT))
-        self.assertEqual(2 * commands, len(host.calls))
-        self.assertEqual([f"1\tHUNG\t{host.calls[0]}"], host.recorded)
-        self.assertEqual(([1], 1), (host.hangs_kept, host.stopped))
-
-    def test_a_hang_with_no_jvm_listed_says_so_and_a_status_reads_as_its_outcome(self) -> None:
-        self.assertEqual("--- no JVM listed by jcmd -l\n", stress_races.dumps_text([], []))
-        self.assertEqual("--- jcmd 7 Thread.print\nthreads\n", stress_races.dumps_text(["7"], ["threads\n"]))
-        self.assertEqual([stress_races.Outcome.HUNG, stress_races.Outcome.PASSED, stress_races.Outcome.FAILED],
-                         [stress_races.outcome_of(status) for status in (None, 0, 1)])
-
-    def test_jvm_pids_are_jcmds_listing_without_jcmd_itself(self) -> None:
-        listing = "4242 xsbt.boot.Boot --server\n5151 sun.tools.jcmd.JCmd -l\n\n77 ForkMain 4567\n"
-        self.assertEqual(["4242", "77"], stress_races.jvm_pids(listing))
 
     def test_a_listed_class_that_is_gone_fails_before_anything_runs(self) -> None:
         host = InMemoryHost(declared=False)

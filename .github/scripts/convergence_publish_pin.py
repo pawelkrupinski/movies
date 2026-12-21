@@ -10,11 +10,6 @@ convergence-setup, convergence-preflight.sh and identity-fetch-recording.sh read
 ONE DEADLINE, VERIFIED_PIN_SECONDS (default 1200) from the start, kept under the pin step's `timeout-minutes`: each
 corpus download gets what is left of it (600 s at most), and a country with none left is refused.
 
-THE REPLACED PAIR STAYS ONE MOVE: a leg replays the pair it was planned on, hours before it may run (Identity drift
-explorer #94: the germany leg planned at 20:56Z restored at 04:12Z, a minute after the pin moved de off 49180713205 and
-the prune took that pair, sixth newest, with its fills). So a move writes the run it left as the marker's second line,
-`<old run> replaced by <new run>`, which the prune keeps (every line's run) until the next move; readers take line one.
-
 THE MOVE LOG: every country whose pin moves to another run appends `<UTC time> <code> <old run> <new run>` (tab-separated,
 `none` for a first pin) to the release's pin-moves.tsv, AFTER its marker: the pin stands even if the log could not be
 written (a warning). Identity takes' summary and `scripts/ci/identity_ci_staleness.py` (a pin older than 10 days) point
@@ -100,9 +95,8 @@ class Pin:
                           f"{self.publish.tag()}")
         self.archive_corpus(code)
         marker = f"hermetic-{code}.txt"
-        previous = self.marker_text(marker)
-        before = pinned_run(previous)
-        self.put(marker, marker_text(f"{self.run} {self.recorded(code) or 'unknown'} {tree}", previous))
+        before = self.pinned_run(marker)
+        self.put(marker, f"{self.run} {self.recorded(code) or 'unknown'} {tree}\n")
         self.publish.say(f"pinned recording {self.run} ({tree}) as {code}'s hermetic pair: its verify on main's code was"
                          " green with no finding")
         if before != self.run:
@@ -123,12 +117,12 @@ class Pin:
                 return ""
             return self.publish.files.read_text(os.path.join(directory, name))
 
-    def marker_text(self, marker: str) -> str:
-        """The country's marker as it stands (empty: a first pin, or a marker that could not be read)."""
+    def pinned_run(self, marker: str) -> str:
+        """The run the country's pair is pinned at now (`none`: a first pin, or a marker that could not be read)."""
         try:
-            return self.asset_text(marker)
+            return f"{self.asset_text(marker)} none".split()[0]
         except convergence_release.ReadFailed:
-            return ""
+            return "none"
 
     def log_move(self, code: str, before: str) -> None:
         stamp = datetime.datetime.fromtimestamp(self.now(), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -189,19 +183,6 @@ class Pin:
         except convergence_release.ReadFailed:
             text = ""
         return recorded_in(text, self.run) or self.publish.github.created_at(self.run)
-
-
-def pinned_run(previous: str) -> str:
-    """The run a marker pins (`none`: no marker)."""
-    return f"{previous} none".split()[0]
-
-
-def marker_text(pin: str, previous: str) -> str:
-    """The marker: the pin's line, then the run of the pair it replaced (`<run> replaced by <new run>`), kept on a move
-    and carried while the pin stays. Every reader takes the first line; the prune keeps every line's run."""
-    run, before = pin.split()[0], pinned_run(previous)
-    replaced = previous.splitlines()[1:2] if before == run else [f"{before} replaced by {run}"] * (before != "none")
-    return "\n".join([pin] + replaced) + "\n"
 
 
 def pinned_tree(names: Sequence[str], code: str, run: str) -> str:

@@ -192,31 +192,6 @@ class ConvergencePublishTest(cli_harness.ToolCase):
         self.assertEqual(" ".join(sorted(kept)), self.assets())
         self.assertRegex(self.read("release/pin-moves.tsv"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\tpl\tnone\t7\n$")
 
-    def test_the_pair_a_pin_replaces_stays_until_the_next_move(self) -> None:
-        # Identity drift explorer #94 (run 50678830548): de moved 49180713205 -> 50696589858 at 04:12:56Z, the prune right
-        # after took the old pair (sixth newest) and its fills, and the germany leg planned at 20:56Z on that pair found
-        # none of its three fills. A leg replays the pair it was planned on, so the pin keeps the one it replaced.
-        for n in range(1, 8):
-            for name in (f"enrichment-pl-{n}.tar.zst", f"fill-pl-{n}-900-1-convergence.tar.zst"):
-                self.asset(name, f"2026-10-0{n}T00:00:00Z")
-        self.asset("hermetic-pl.txt", text="1 2026-10-01T00:00:00Z enrichment-pl-1.tar.zst\n")
-        for run in ("7", "6"):
-            self.clean_verify("pl", run)
-            self.corpus_artifact("pl", run, "corpus" + run)
-        self.assertEqual(0, self.pin("7", "pl", "success", self.path("diag"), KINOWO_KEPT_RECORDINGS=""), self.output)
-        self.assertEqual("7", self.first_word("hermetic-pl.txt"))
-        for name in ("enrichment-pl-1.tar.zst", "fill-pl-1-900-1-convergence.tar.zst"):
-            self.assertIn(name, self.assets().split(), "the pair the pin replaced, which a planned leg may still replay")
-        self.assertNotIn("enrichment-pl-2.tar.zst", self.assets().split(), "a pair neither pinned nor newest is pruned")
-        self.assertEqual(0, self.pin("6", "pl", "success", self.path("diag"), KINOWO_KEPT_RECORDINGS=""), self.output)
-        self.assertEqual(("6", ["7 replaced by 6"]), (self.first_word("hermetic-pl.txt"),
-                                                      self.read("release/hermetic-pl.txt").splitlines()[1:]))
-        self.assertNotIn("enrichment-pl-1.tar.zst", self.assets().split(), "kept for one move only")
-        self.assertNotIn("fill-pl-1-900-1-convergence.tar.zst", self.assets().split())
-        self.assertEqual(0, self.pin("6", "pl", "success", self.path("diag"), KINOWO_KEPT_RECORDINGS=""), self.output)
-        self.assertEqual(["7 replaced by 6"], self.read("release/hermetic-pl.txt").splitlines()[1:],
-                         "a pin at the run it already names keeps the pair it replaced")
-
     def test_a_first_pin_with_no_fills_to_prune_passes(self) -> None:
         # record run 161, Spain: the prune's grep found nothing, which under pipefail failed the step after the pin
         self.asset("enrichment-es-161.tar.zst")
@@ -312,7 +287,7 @@ class ConvergencePublishTest(cli_harness.ToolCase):
                    "# corpus-run 900\nvenue slot(s) whose own year AND director both deny the film they are served under"
                    "\tx\tAcktan at Kino X\n")
         self.assertEqual(1, self.pin("900", "pl,de", "success", diag))
-        self.assertEqual(("900 2026-11-15T00:02:11Z enrichment-pl-900.tar.zst\n573 replaced by 900\n", "573"),
+        self.assertEqual(("900 2026-11-15T00:02:11Z enrichment-pl-900.tar.zst\n", "573"),
                          (self.read("release/hermetic-pl.txt"), self.first_word("hermetic-de.txt")))
         self.assertIn("Acktan at Kino X", self.output)
         shutil.rmtree(self.path("diag/convergence-diagnostics-de-convergence"))
@@ -331,8 +306,7 @@ class ConvergencePublishTest(cli_harness.ToolCase):
         self.assertEqual(2, self.output.count("pin's deadline"), self.output)
         self.assertEqual(0, cli_harness.still_running(hung), "the hung download is ended with it")
         self.assertEqual(0, self.pin("900", "de", "success", diag), self.output)
-        self.assertEqual("900 2026-11-14T23:31:00Z enrichment-de-900.tar.zst\n573 replaced by 900\n",
-                         self.read("release/hermetic-de.txt"),
+        self.assertEqual("900 2026-11-14T23:31:00Z enrichment-de-900.tar.zst\n", self.read("release/hermetic-de.txt"),
                          "timed by the run's start when prod-latest names another recording")
 
     def moves(self) -> list[str]:
