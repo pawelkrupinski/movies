@@ -105,7 +105,11 @@ class TakePaths:
 
     def answers(self, b0: str, stored: Tuple[str, str, int], base: str, head: str, patterns: str) -> bool:
         run, h0, at = stored
-        return self.current(run, at) and self.unmoved_from(b0, h0, base, head, patterns)
+        return self.current(run, at) and self.holds_commits(b0, h0) and self.unmoved_from(b0, h0, base, head, patterns)
+
+    def holds_commits(self, b0: str, h0: str) -> bool:
+        """This clone still holds the stored base and head commits (a path missing at a revision is no answer)."""
+        return all(self.c.git.ok("cat-file", "-e", f"{sha}^{{commit}}", quiet=True) for sha in (b0, h0))
 
     def current(self, run: str, at: int) -> bool:
         """The stored run is young enough (IDENTITY_MEASURE_REUSE_HOURS) and measured every country asked."""
@@ -113,8 +117,7 @@ class TakePaths:
         return int(self.c.clock.wall()) - at <= max_age and self.holds_every_country(run)
 
     def unmoved_from(self, b0: str, h0: str, base: str, head: str, patterns: str) -> bool:
-        """No take-moving file differs between the stored base and this base, nor between the stored head and this head
-        (a commit this clone no longer holds is a diff that fails, so it is no answer either)."""
+        """No take-moving file differs between the stored base and this base, nor between the stored head and this head."""
         return self.unmoved(b0, base, patterns) and self.unmoved(h0, head, patterns)
 
     def holds_every_country(self, run: str) -> bool:

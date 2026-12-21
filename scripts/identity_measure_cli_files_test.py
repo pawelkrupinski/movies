@@ -29,16 +29,17 @@ CACHE = "/home/.cache/kinowo-identity"
 
 
 class Said:
-    """A runner whose every command succeeds, answering `stdout`."""
+    """A runner whose every command succeeds, answering `stdout`; one naming `missing` among its arguments fails."""
 
-    def __init__(self, stdout: str = "") -> None:
-        self.stdout = stdout
+    def __init__(self, stdout: str = "", missing: str = "") -> None:
+        self.stdout, self.missing = stdout, missing
 
     def run(self, command: tool_process.Command) -> int:
-        return 0
+        return self.capture(command).code
 
     def capture(self, command: tool_process.Command) -> tool_process.Captured:
-        return tool_process.Captured(0, self.stdout, "")
+        failed = bool(self.missing) and self.missing in command.argv
+        return tool_process.Captured(1 if failed else 0, "" if failed else self.stdout, "")
 
 
 def context(files: Files, stdout: str = "") -> Context:
@@ -79,6 +80,16 @@ class ReuseStoreTest(unittest.TestCase):
         self.files.write_text(f"{artifacts}/identity-takes-pl/recording.txt", "named 123\n")
         self.assertTrue(named_recording(self.files, f"{artifacts}/identity-takes-pl/recording.txt"))
         self.assertFalse(paths.holds_every_country("9"))
+
+    def test_a_stored_run_whose_commits_this_clone_no_longer_holds_answers_nothing(self) -> None:
+        ctx = Context(Options(), {"HOME": "/home"}, Said(missing="cat-file"), "/scratch", ManualClock(wall=1000.0), self.files)
+        ctx.state.countries = "pl"
+        self.files.write_text(ctx.measured("9", "downloaded"), "")
+        self.files.write_text(f"{ctx.measured('9', 'artifacts')}/identity-takes-pl/recording.txt", "pinned\n")
+        paths = TakePaths(ctx)
+        stored = ("9", "h0", 999)
+        self.assertFalse(paths.answers("b0", stored, "base", "head", "/patterns"))
+        self.assertTrue(TakePaths(context(self.files)).holds_commits("b0", "h0"))
 
     def test_the_take_paths_of_a_ref_are_written_once_into_a_scratch_directory_of_their_own(self) -> None:
         ctx = context(self.files, "src/\n")
