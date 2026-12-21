@@ -39,8 +39,20 @@ function headLine(node, sourceCode) {
 
 const clip = (text) => (text.length > 40 ? `${text.slice(0, 37)}...` : text).replace(/\s+/g, ' ');
 
-// What a reader calls the function: its own name, the variable, property or assignment it is bound to, or, for a
-// callback, the call it is handed to (`test('shows the banner')`, `items.forEach`).
+// The markup attribute or directive a Svelte template function is bound to (`onclick`, `bind:value`), or null.
+function svelteBinding(node) {
+  for (let up = node.parent; up && up.type.startsWith('Svelte'); up = up.parent) {
+    if (up.type === 'SvelteAttribute' || up.type === 'SvelteDirective') {
+      const key = up.key;
+      const name = key.name && typeof key.name === 'object' ? key.name.name : key.name;
+      return key.modifiers !== undefined && up.kind ? `${up.kind.toLowerCase()}:${name}` : String(name);
+    }
+  }
+  return null;
+}
+
+// What a reader calls the function: its own name, the variable, property or assignment it is bound to, the markup
+// attribute it handles (Svelte), or, for a callback, the call it is handed to (`test('shows the banner')`, `items.forEach`).
 function labelOf(node, sourceCode) {
   const parent = node.parent;
   if (node.id) return node.id.name;
@@ -51,6 +63,8 @@ function labelOf(node, sourceCode) {
     const title = parent.arguments.find((argument) => argument.type === 'Literal' && typeof argument.value === 'string');
     return `${clip(sourceCode.getText(parent.callee))}(${title ? `'${clip(title.value)}'` : ''}) callback`;
   }
+  const binding = svelteBinding(node);
+  if (binding) return `${binding} handler`;
   return isIife(node) ? 'IIFE' : 'anonymous';
 }
 
@@ -83,29 +97,41 @@ const measureRules = {
   'max-lines-per-function': ['error', { max: 0 }],
   'js-quality/functions': 'error',
 };
+// the top-level parameter count (core `max-params`: a destructured object or array, a rest and a defaulted parameter each count 1),
+// read only when asked for (the scoped areas file's `parameters` limit)
+const parameterRule = { 'max-params': ['error', { max: 0 }] };
 
 // Each message's value, by its rule: what the message says, the number in it.
 const readers = [
   ['sonarjs/cognitive-complexity', 'cognitive', /Complexity from (\d+) to/],
   ['complexity', 'cyclomatic', /has a complexity of (\d+)/],
   ['max-lines-per-function', 'lines', /has too many lines \((\d+)\)/],
+  ['max-params', 'parameters', /has too many parameters \((\d+)\)/],
   ['js-quality/functions', 'innerDefs', /^inner defs (\d+)/],
   ['js-quality/functions', 'name', /^name (.+)$/],
 ];
 
 const isModuleSource = (text) => /^\s*(import|export)\b/m.test(text);
 
-// The flat config for the given files: TypeScript through typescript-eslint's parser (no type information needed),
+const isSvelte = (file) => file.endsWith('.svelte');
+
+// The flat config for the given files: a .svelte file through svelte-eslint-parser (its `<script>` blocks by typescript-eslint's
+// parser, so `lang="ts"` parses too; the functions of its scripts and of its markup are measured; the parser is loaded
+// only when a .svelte file is measured), TypeScript through typescript-eslint's parser (no type information needed),
 // JavaScript through espree, each file parsed as a module when it imports or exports and as CommonJS otherwise
 // (sloppy mode, so a classic browser script parses as it runs).
-function configFor(files, texts) {
+function configFor(files, texts, rules) {
   const plugins = { sonarjs, 'js-quality': { rules: { functions: functionsRule } } };
+  const svelte = files.filter(isSvelte);
   const ts = files.filter((file) => /\.(ts|mts|cts|tsx)$/.test(file));
-  const js = files.filter((file) => !ts.includes(file));
+  const js = files.filter((file) => !isSvelte(file) && !ts.includes(file));
   const modules = js.filter((file) => isModuleSource(texts.get(file)));
   const scripts = js.filter((file) => !modules.includes(file));
-  const block = (list, languageOptions) => ({ files: list, plugins, languageOptions, rules: measureRules });
+  const block = (list, languageOptions) => ({ files: list, plugins, languageOptions, rules });
   return [
+    svelte.length && block(svelte, {
+      parser: require('svelte-eslint-parser'), parserOptions: { parser: tseslint.parser }, sourceType: 'module', ecmaVersion: 'latest',
+    }),
     ts.length && block(ts, { parser: tseslint.parser, sourceType: 'module', ecmaVersion: 'latest' }),
     modules.length && block(modules, { sourceType: 'module', ecmaVersion: 'latest' }),
     scripts.length && block(scripts, { sourceType: 'commonjs', ecmaVersion: 'latest' }),
@@ -120,7 +146,7 @@ function rowsOf(result, relative) {
     const [, field, pattern] = reader;
     const match = pattern.exec(message.message);
     const key = `${relative}:${message.line}`;
-    const row = rows.get(key) || { file: relative, line: message.line, name: 'function', cognitive: 0, cyclomatic: 1, lines: 0, innerDefs: 0 };
+    const row = rows.get(key) || { file: relative, line: message.line, name: 'function', cognitive: 0, cyclomatic: 1, lines: 0, innerDefs: 0, parameters: 0 };
     if (field === 'name') row.name = row.name === 'function' ? match[1] : `${row.name} / ${match[1]}`;
     else row[field] = Math.max(row[field], Number(match[1]));
     rows.set(key, row);
@@ -128,23 +154,28 @@ function rowsOf(result, relative) {
   return [...rows.values()];
 }
 
-// Every function of `files` (relative to `root`), with its measures, and the files ESLint could not parse.
-async function measureFunctions(root, files, texts) {
-  if (files.length === 0) return { functions: [], unparsed: [] };
+// Every function of `files` (relative to `root`), with its measures; the files ESLint parsed (`scanned`) and those it could not
+// (`unparsed`, each with why). A file given but neither scanned nor unparsed was skipped by ESLint itself.
+async function measureFunctions(root, files, texts, { parameters = false } = {}) {
+  if (files.length === 0) return { functions: [], scanned: new Set(), unparsed: [] };
   const eslint = new ESLint({
-    cwd: root, overrideConfigFile: true, overrideConfig: configFor(files, texts),
+    cwd: root, overrideConfigFile: true, overrideConfig: configFor(files, texts, parameters ? { ...measureRules, ...parameterRule } : measureRules),
     allowInlineConfig: false, warnIgnored: false, errorOnUnmatchedPattern: false,
   });
   const results = await eslint.lintFiles(files.map((file) => path.join(root, file)));
   const functions = [];
   const unparsed = [];
+  const scanned = new Set();
   for (const result of results) {
     const relative = path.relative(root, result.filePath);
     const fatal = result.messages.find((message) => message.fatal);
     if (fatal) unparsed.push({ file: relative, why: `${fatal.line}: ${fatal.message}` });
-    else functions.push(...rowsOf(result, relative));
+    else {
+      scanned.add(relative);
+      functions.push(...rowsOf(result, relative));
+    }
   }
-  return { functions, unparsed };
+  return { functions, scanned, unparsed };
 }
 
 module.exports = { measureFunctions };

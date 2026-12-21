@@ -1,5 +1,5 @@
 // The library's JVM measures (src/main) and their specs (src/test), built on their own for the library's CI. A consumer does not
-// run this build: it compiles these source trees inside one of its own modules (core: its `quality` module), so the versions
+// run this build: it compiles these source trees inside one of its own modules (for example a `quality` module), so the versions
 // below are the ones the measures were written against, not a pin a consumer must match.
 name := "ratchets-jvm"
 organization := "io.github.pawelkrupinski"

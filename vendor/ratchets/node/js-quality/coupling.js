@@ -1,9 +1,10 @@
 // MODULE COUPLING: a module (one file) stands for the Scala class, its directory for the package.
 //
 // Two graphs, by how an area's files reach each other:
-//  - IMPORTS (ES modules, CommonJS, TypeScript): dependency-cruiser resolves every `import` / `require` / `export
+//  - IMPORTS (ES modules, CommonJS, TypeScript, Svelte): dependency-cruiser resolves every `import` / `require` / `export
 //    ... from`; an edge is a resolved local file (packages from node_modules and node's core modules are not
-//    counted);
+//    counted); a scoped areas file's .svelte files compile through the pinned `svelte` and its `alias` rows map a
+//    workspace import (`@scope/pkg/...`) that only node_modules would resolve;
 //  - GLOBALS (classic browser scripts sharing one global scope): no imports exist, so each
 //    file's `/* global a, b */` lines are its import list (ESLint's no-undef / no-redeclare keep them true) and a
 //    name is resolved to the file that offers it -- its `/* exported ... */` line, or a top-level `function` of that
@@ -15,6 +16,8 @@
 // A directory isolated from every other (Ca + Ce = 0) has no distance.
 'use strict';
 
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
@@ -54,21 +57,94 @@ function cycles(nodes, edges) {
   return found;
 }
 
-function importEdges(root, files, depcruise) {
-  if (files.length === 0) return new Map();
-  const output = execFileSync(depcruise, [
-    '--no-config', '--output-type', 'json', '--ts-pre-compilation-deps',
-    '--do-not-follow', 'node_modules', '--exclude', 'node_modules', ...files,
-  ], { cwd: root, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
-  const wanted = new Set(files);
+const ResolvedExtensions = ['', '.ts', '.js', '.svelte', '.mjs', '.cjs', '/index.ts', '/index.js'];
+
+// The measured file a dependency names: dependency-cruiser's resolution, or an alias's (`prefix` -> `directory`, resolved as a
+// bundler does: the path itself, with an extension, or its index module).
+function targetOf(dependency, aliases, wanted) {
+  if (wanted.has(dependency.resolved)) return dependency.resolved;
+  for (const { prefix, directory } of aliases) {
+    if (dependency.module === prefix || dependency.module.startsWith(`${prefix}/`)) {
+      const mapped = path.posix.join(directory, dependency.module.slice(prefix.length));
+      const found = ResolvedExtensions.map((extension) => mapped + extension).find((candidate) => wanted.has(candidate));
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+// The npm package an import names (`@scope/name/deep` -> `@scope/name`), or null for a relative or absolute path.
+const packageOf = (specifier) => (/^[./]/.test(specifier) ? null : specifier.split('/').slice(0, specifier.startsWith('@') ? 2 : 1).join('/'));
+
+// An asset (`./logo.png?inline`, `./app.css`) is the bundler's, no module.
+const isAsset = (specifier) => {
+  const extension = path.extname(specifier.replace(/\?.*$/, ''));
+  return extension !== '' && !/^\.(js|mjs|cjs|ts|mts|cts|jsx|tsx|svelte)$/.test(extension);
+};
+
+// An import no measured file answers and no package or node module explains: a missing alias row, or a broken path. The graph
+// would silently lose that edge, so the report refuses it.
+const isUnexplained = (dependency, packages) =>
+  !dependency.coreModule && !isAsset(dependency.module) && !dependency.module.startsWith('node:') && !packages.has(packageOf(dependency.module));
+
+function runDepcruise(cwd, files, depcruise) {
+  try {
+    return execFileSync(depcruise, [
+      '--no-config', '--output-type', 'json', '--ts-pre-compilation-deps',
+      '--do-not-follow', 'node_modules', '--exclude', 'node_modules', ...files,
+    ], { cwd, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+  } catch (error) {
+    const why = String(error.stderr || '').trim().split('\n').filter((line) => line.trim()).slice(-4);
+    throw new Error(`dependency-cruiser could not read the imports: ${why.join(' ')}`, { cause: error });
+  }
+}
+
+const StyleBlock = /<style\b[^>]*>[\s\S]*?<\/style>/g;
+
+// A copy of `files` under `scratch`, each .svelte file's style blocks blanked (line numbers kept): the svelte compiler fails on
+// `lang="scss"`, and styles import no module.
+function copyWithoutStyles(files, texts, scratch) {
+  for (const file of files) {
+    const text = texts.get(file);
+    const copy = file.endsWith('.svelte') ? text.replace(StyleBlock, (block) => block.replace(/[^\n]/g, '')) : text;
+    fs.mkdirSync(path.join(scratch, path.dirname(file)), { recursive: true });
+    fs.writeFileSync(path.join(scratch, file), copy);
+  }
+}
+
+// dependency-cruiser's JSON for the measured `files`, read where they are (`root`), or, given `texts`, from a scratch copy with
+// the .svelte style blocks blanked.
+function cruise(root, files, texts, depcruise) {
+  if (!texts) return runDepcruise(root, files, depcruise);
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'js-quality-imports-'));
+  try {
+    copyWithoutStyles(files, texts, scratch);
+    return runDepcruise(scratch, files, depcruise);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+// Every measured file's edges to the measured files it imports, and the imports nothing explains (`file: specifier`; only when
+// `scoped.packages` names the npm packages the repository depends on). `scoped` ({ texts, aliases, packages }) is the scoped areas
+// file's way: the .svelte files compile (styles blanked), a workspace import resolved only through node_modules is mapped by the
+// `alias` rows, and an unexplained import is reported. Without it (`undefined`) the imports are read as dependency-cruiser resolves them.
+function importEdges(root, files, depcruise, scoped) {
   const edges = new Map(files.map((file) => [file, new Set()]));
+  const unexplained = [];
+  if (files.length === 0) return { edges, unexplained };
+  const output = cruise(root, files, scoped && scoped.texts, depcruise);
+  const wanted = new Set(files);
+  const aliases = (scoped && scoped.aliases) || [];
   for (const module of JSON.parse(output).modules) {
     if (!wanted.has(module.source)) continue;
     for (const dependency of module.dependencies) {
-      if (wanted.has(dependency.resolved) && dependency.resolved !== module.source) edges.get(module.source).add(dependency.resolved);
+      const target = targetOf(dependency, aliases, wanted);
+      if (target && target !== module.source) edges.get(module.source).add(target);
+      else if (!target && scoped && isUnexplained(dependency, scoped.packages)) unexplained.push(`${module.source}: ${dependency.module}`);
     }
   }
-  return edges;
+  return { edges, unexplained };
 }
 
 const namesIn = (text, kind) => {

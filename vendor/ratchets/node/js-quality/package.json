@@ -2,14 +2,19 @@
   "name": "ratchets-js-quality",
   "version": "1.0.0",
   "private": true,
-  "description": "The tools behind the ratchets library's JS/TS quality gate (python3 -m ratchets.js_quality): ESLint with eslint-plugin-sonarjs and typescript-eslint for complexity and length, jscpd for duplication, dependency-cruiser for module coupling. The library ships the sources; a consumer's run installs the pinned set once, outside its checkout.",
+  "description": "The tools behind the ratchets library's JS/TS quality gate (python3 -m ratchets.js_quality): ESLint with eslint-plugin-sonarjs and typescript-eslint for complexity and length, jscpd for duplication, dependency-cruiser for module coupling, svelte-eslint-parser and svelte to read .svelte files (a scoped areas file). minimatch is overridden past GHSA-g3hv-75wg-m249 in the 10.x eslint and sonarjs pull. The library ships the sources; a consumer's run installs the pinned set once, outside its checkout.",
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "dependency-cruiser": "18.8.0",
     "eslint": "10.14.0",
     "eslint-plugin-sonarjs": "4.2.2",
     "jscpd": "5.4.3",
+    "svelte": "5.57.3",
+    "svelte-eslint-parser": "1.10.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0"
+  },
+  "overrides": {
+    "minimatch": "^11.0.8"
   }
 }

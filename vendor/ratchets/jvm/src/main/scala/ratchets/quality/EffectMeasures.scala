@@ -25,10 +25,9 @@ object EffectMeasures {
     // a vacuity floor: core has thousands of effect sites; none means `sbt effectSites` read nothing
     if (sites.isEmpty) throw new IllegalStateException(s"quality: $effects holds no effect site")
     val touches = EffectTouches.parse(Files.readAllLines(touchesFile).asScala.toSeq)
-    val limit = MixedMethods.threshold(Files.readAllLines(root.resolve(RulesTable)).asScala.toSeq)
-    val repoDecisions = RepoDecisions.Rules
-      .parseIfDeclared(Files.readAllLines(root.resolve(RulesTable)).asScala.toSeq)
-      .map(RepoDecisions.of(measured, _))
+    val ruleLines = Files.readAllLines(root.resolve(RulesTable)).asScala.toSeq
+    val limit = MixedMethods.threshold(ruleLines)
+    val repoDecisions = RepoDecisions.Rules.parseIfDeclared(ruleLines).map(RepoDecisions.of(measured, _))
     val mixed = MixedMethods.of(measured, sites, limit)
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
     val clock = MixedMethods.clockReadChains(measured, sites, rereads)

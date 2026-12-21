@@ -1,6 +1,0 @@
-# The intended differences between core's own measuring code and this library at the tagged release (bin/parity: rows
-# `file<TAB>-|+<TAB>line<TAB>why`, - = only the consumer's code, + = only the library). Empty: the release must be parity-identical.
-# Each row's why leads with the unification item's role and says what changes and why rows only fall (reasons.py lints it).
-# v0.3.0 moved core's JVM measures here (jvm/). The one difference by design is the why-example of a collaborator row and of an
-# exemption-slack line: it is picked by sorted class name, where it followed the compile order. Keys, kinds and verdicts are unchanged.
-# The one-off record of that move lives with the consumer that ran it (it names that consumer's classes).
