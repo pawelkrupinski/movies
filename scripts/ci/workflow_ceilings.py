@@ -123,6 +123,11 @@ def job_entries(jobs: Dict[str, Tuple[Attributes, object]]) -> List[JobEntry]:
     return entries
 
 
+def calling(entries: Sequence[JobEntry]) -> List[JobEntry]:
+    """The entries that call a workflow."""
+    return [entry for entry in entries if entry.calls]
+
+
 def with_called(entries: Sequence[JobEntry], called: Sequence[List[Ceiling]]) -> List[Ceiling]:
     """The entries' ceilings, each call's own jobs' ceilings (in order of the calls) just before the call's."""
     found: List[Ceiling] = []
@@ -137,11 +142,12 @@ def workflow_ceilings(path: str, root: str = WORKFLOWS, seen: Tuple[str, ...] = 
     """(name pattern, its literal length, ceiling) for each job of a workflow and of the workflows it calls. The
     ceiling is minutes, or None for a call (it runs no steps itself) or an expression (its job echoes it)."""
     file = os.path.join(root, os.path.basename(path))
-    unreadable = unreadable_workflow(file, seen, ci_machine.is_file(file))
+    present = ci_machine.is_file(file)
+    unreadable = unreadable_workflow(file, seen, present)
     if unreadable:
         return []
     entries = job_entries(workflow_jobs(ci_machine.read_text(file, encoding="utf-8")))
-    called = [workflow_ceilings(entry.calls, root, seen + (file,)) for entry in entries if entry.calls]
+    called = [workflow_ceilings(entry.calls, root, seen + (file,)) for entry in calling(entries)]
     return with_called(entries, called)
 
 

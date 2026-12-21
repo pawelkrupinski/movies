@@ -125,7 +125,6 @@ mixed	scripts/ci/trend_github.py:GitHub.api	5
 mixed	scripts/ci/trend_github.py:GitHub.jobs	3
 mixed	scripts/ci/trend_github.py:GitHub.jobs.fetch	4
 mixed	scripts/ci/trend_github.py:GitHub.metrics.fetch	3
-mixed	scripts/ci/workflow_ceilings.py:workflow_ceilings	3
 mixed	scripts/ci_sbt.py:CiSbt.completed	6
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/class_cycles.py:report	4
