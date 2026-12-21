@@ -6,14 +6,13 @@ from __future__ import annotations
 import contextlib
 import io
 import os
-import shutil
 import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "lib")]
+sys.path[:0] = [os.path.join(ROOT, "scripts", "lib"), HERE]
 import file_quality_report  # noqa: E402
 from harness import cli_harness  # noqa: E402
 
@@ -25,24 +24,19 @@ BASELINE = "limit\tfile-lines\t500\nlimit\tcopies\t0\nlimit\tclone-tokens\t50\n"
 class FileQualityReportTest(unittest.TestCase):
     def setUp(self) -> None:
         self.where = os.getcwd()
-        self.root = tempfile.mkdtemp(prefix="file-quality-report-")
-        self.addCleanup(shutil.rmtree, self.root, True)
+        scratch = tempfile.TemporaryDirectory(prefix="file-quality-report-")
+        self.addCleanup(scratch.cleanup)
+        self.root = scratch.name
         self.addCleanup(os.chdir, self.where)
         os.makedirs(os.path.join(self.root, "test", "resources"))
-        shutil.copy(os.path.join(ROOT, "test", "resources", "design-rules.tsv"), os.path.join(self.root, "test", "resources"))
-        self.write("ratchets.tsv", REGISTRY)
-        self.write("test/resources/nix-quality-baseline.tsv", BASELINE)
-        self.write("a.nix", "{ }\n")
+        rules = os.path.join("test", "resources", "design-rules.tsv")
+        cli_harness.local().write_text(os.path.join(self.root, rules), cli_harness.local().read_text(os.path.join(ROOT, rules)))
         cli_harness.scratch_repo(self.root)
-        cli_harness.commit_all(self.root, "x")
+        cli_harness.commit_files(self.root, {"ratchets.tsv": REGISTRY, "test/resources/nix-quality-baseline.tsv": BASELINE, "a.nix": "{ }\n"}, "x")
         os.chdir(self.root)
 
-    def write(self, path: str, text: str) -> None:
-        with open(os.path.join(self.root, path), "w", encoding="utf-8") as handle:
-            handle.write(text)
-
     def track(self, path: str, text: str) -> None:
-        self.write(path, text)
+        cli_harness.local().write_text(os.path.join(self.root, path), text)
         cli_harness.scratch_git(self.root, "add", path)
 
     def run_entry(self, *argv: str) -> int:
