@@ -268,5 +268,13 @@ class ThresholdsMatchTheRules(unittest.TestCase):
         self.assertIn(f"for: {ir.THRESHOLDS['flip_for_seconds'] // 60}m", r)
 
 
+class JudgementLines(unittest.TestCase):
+    def test_comments_and_the_header_are_left_out_and_titles_are_normalised(self):
+        lines = ["country\tvenue\trawTitle\tfilm\tverdict\n", "# note\n", "pl\t*\tFilm  X\ttmdb:1\tRIGHT\n", "short\n"]
+        got = ir.parse_judgements(lines)
+        self.assertEqual(["RIGHT"], list(got.values()))
+        self.assertEqual(("pl", "*"), got and list(got)[0][:2])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

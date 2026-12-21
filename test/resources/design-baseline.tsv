@@ -29,12 +29,9 @@ mixed	infra/bin/backtest-alerts-replay:replay	7
 mixed	infra/bin/backtest-alerts-replay:resolved_revisions	3
 mixed	infra/bin/backtest-alerts-replay:verdict	5
 mixed	infra/bin/nix_update_mongodb.py:_newest_on_docker_hub	3
-mixed	infra/bin/nix_update_mongodb.py:_tag_digest	3
 mixed	infra/bin/nix_update_mongodb.py:bump_mongodb	6
-mixed	infra/nix/files/identity-regressions.py:load_judgements	5
 mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:apply_candidate	3
 mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:classify_and_apply	4
-mixed	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:run	3
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
@@ -113,7 +110,7 @@ mixed	scripts/identity_precision_sample.py:cmd_sample	3
 mixed	scripts/identity_ratchet_report.py:Sources.download	3
 mixed	scripts/identity_ratchet_report.py:Sources.of_run	5
 mixed	scripts/identity_refit.py:Refit.classpath	3
-mixed	scripts/identity_refit.py:Refit.main	8
+mixed	scripts/identity_refit.py:Refit.main	4
 mixed	scripts/identity_refit.py:Refit.measure	4
 mixed	scripts/identity_refit_checks.py:Checks.hard_clusters	3
 mixed	scripts/identity_refit_checks.py:Checks.run	3

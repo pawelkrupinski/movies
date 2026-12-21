@@ -118,8 +118,13 @@ def load_judgements(path: Optional[str]) -> Dict[Tuple[str, str, str, str], str]
     if not path:
         return {}
     with open(path, encoding="utf-8") as f:
-        rows = (_judgement_row(raw) for raw in f)
-        return dict(row for row in rows if row)
+        return parse_judgements(f)
+
+
+def parse_judgements(lines: Iterable[str]) -> Dict[Tuple[str, str, str, str], str]:
+    """The judgements of identity-judgements.tsv's lines, comments and the header left out."""
+    rows = (_judgement_row(raw) for raw in lines)
+    return dict(row for row in rows if row)
 
 
 def _judgement_row(raw: str) -> Optional[Tuple[Tuple[str, str, str, str], str]]:

@@ -164,10 +164,9 @@ def _print_line(line: str) -> None:
     print(line, flush=True)
 
 
-def run(args: argparse.Namespace, clock: Optional[Clock] = None, sleep: Sleep = dispatch_clock.sleep,
-        log: Optional[Log] = None) -> int:
+def run(args: argparse.Namespace, clock: Clock = dispatch_clock.now_utc, sleep: Sleep = dispatch_clock.sleep,
+        log: Log = _print_line) -> int:
     entry = _schedule_entry(args.schedule, args.workflow)
-    clock = clock or dispatch_clock.now_utc
     github = GitHub(args.repository, args.app_id, _key_file(args.key_file))
     return settle(github, entry["file"], entry["crons"], clock(), args.grace_minutes, args.guard_hours,
-                  log or _print_line, clock, sleep)
+                  log, clock, sleep)

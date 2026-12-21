@@ -126,13 +126,18 @@ def releases_in(listing: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Dict[str,
     return out
 
 
+def digest_field(tag_document: Dict[str, Any]) -> str:
+    """The tag document's digest, "" when the field is absent or null."""
+    return tag_document.get("digest") or ""
+
+
 def _tag_digest(http: Http, version: str) -> Optional[str]:
     """The digest field of Docker Hub's tag document, None for a tag it does not have."""
     url = f"https://hub.docker.com/v2/repositories/library/mongo/tags/{version}"
     reply = http.get(url, 60, headers={"User-Agent": USER_AGENT})
     if reply.status == 404:
         return None
-    return answer_ok(reply, url).json().get("digest") or ""
+    return digest_field(answer_ok(reply, url).json())
 
 
 def docker_hub_digest(http: Http, version: str) -> Optional[str]:

@@ -31,6 +31,9 @@ def check_choice(failures: List[str]) -> None:
     expect(failures, "nothing newer", choose("8.3.11", ["8.3.11", "8.2.9"]), ([], None))
     expect(failures, "prereleases ignored", choose("8.3.11", ["8.3.12-rc0", "8.3.12"]), (["8.3.12"], None))
     expect(failures, "major only newer", choose("8.3.13", ["8.3.13", "9.0.0"]), ([], "9.0.0"))
+    expect(failures, "digest field", [nix_update_mongodb.digest_field({"digest": "sha256:ab"}),
+                                      nix_update_mongodb.digest_field({"digest": None}), nix_update_mongodb.digest_field({})],
+           ["sha256:ab", "", ""])
 
 
 def check_mongodb_rewrites(failures: List[str]) -> None:

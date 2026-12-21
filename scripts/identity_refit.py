@@ -93,6 +93,25 @@ def usage() -> str:
     return (__doc__ or "") + "\n"
 
 
+def thread_count(given: str, cpus: Optional[int]) -> str:
+    """The measure's thread count: the one given, else every processor."""
+    return given or str(cpus or 1)
+
+
+def report_directory(report: str) -> str:
+    """Where the report is written (the working directory for a bare file name)."""
+    return os.path.dirname(report) or "."
+
+
+def nothing_to_check(weights_unchanged: bool, skip_checks: bool, report: str) -> Optional[str]:
+    """Why the kept changes are not checked (said), None when they are."""
+    if weights_unchanged:
+        return f"nothing kept: identity-weights.json unchanged, no checks to run. Report: {report}"
+    if skip_checks:
+        return f"kept changes written to {WEIGHTS}; checks skipped (--skip-checks). Report: {report}"
+    return None
+
+
 class Refit:
     def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, files: Files) -> None:
         self.o, self.env, self.runner, self.files = o, env, runner, files
@@ -171,8 +190,8 @@ class Refit:
         if why:
             print(f"{TOOL}: {why}", file=sys.stderr)
             return 1
-        self.o.threads = self.o.threads or str(os.cpu_count() or 1)
-        self.files.make_directories(os.path.dirname(self.o.report) or ".")
+        self.o.threads = thread_count(self.o.threads, os.cpu_count())
+        self.files.make_directories(report_directory(self.o.report))
         self.say_tmdb()
         classpath = self.classpath()
         if classpath is None:
@@ -180,14 +199,16 @@ class Refit:
         measured = self.measure(classpath)
         if measured != 0 or self.o.shard:
             return measured
+        return self.conclude()
+
+    def conclude(self) -> int:
+        """The report summarised; the kept changes (the weights file moved) checked unless there are none or --skip-checks."""
         tool_actions.Actions(self.env, sys.stdout, self.files).summary(self.files.read_text(self.o.report, errors="replace"))
-        if self.git.ok("diff", "--quiet", "--", WEIGHTS):
-            log(f"nothing kept: identity-weights.json unchanged, no checks to run. Report: {self.o.report}")
-            return 0
-        if self.o.skip_checks:
-            log(f"kept changes written to {WEIGHTS}; checks skipped (--skip-checks). Report: {self.o.report}")
-            return 0
-        return self.checks.run(self.o.report)
+        said = nothing_to_check(self.git.ok("diff", "--quiet", "--", WEIGHTS), self.o.skip_checks, self.o.report)
+        if said is None:
+            return self.checks.run(self.o.report)
+        log(said)
+        return 0
 
     def say_tmdb(self) -> None:
         if self.env.get("TMDB_API_KEY"):
