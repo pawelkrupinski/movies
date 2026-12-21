@@ -35,5 +35,10 @@ class FinalLineTest(unittest.TestCase):
         self.assertEqual(("PRECHECK PASS (3 s)", 0), final_line("", "", 3))
 
 
+class GitopsEnvironmentTest(unittest.TestCase):
+    def test_an_inherited_gitops_flag_is_dropped(self) -> None:
+        self.assertEqual({"PATH": "/bin"}, p.without_gitops_flag({"PATH": "/bin", "PREPUSH_GITOPS": "1"}))
+
+
 if __name__ == "__main__":
     unittest.main()

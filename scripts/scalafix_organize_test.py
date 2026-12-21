@@ -113,5 +113,19 @@ class ScalafixOrganizeTest(ScalafixToolCase):
         self.assertIn("\n  scripts/scalafix-organize [--check] [--main]\n", done.stdout)
 
 
+class OrganizeDecisionsTest(unittest.TestCase):
+    def test_the_changed_sources_are_the_paths_of_the_porcelain_status(self) -> None:
+        import scalafix_organize
+        self.assertEqual([SOURCE, "b/C.scala"], scalafix_organize.changed_sources(f" M {SOURCE}\n M b/C.scala\n"))
+        self.assertEqual([], scalafix_organize.changed_sources(None))
+
+    def test_main_keeps_only_the_compile_configurations_commands(self) -> None:
+        import scalafix_organize
+        every = scalafix_organize.scalafix_commands(scalafix_organize.Options())
+        main = scalafix_organize.scalafix_commands(scalafix_organize.Options(main=True))
+        self.assertTrue(main and set(main) < set(every))
+        self.assertTrue(all("/Compile/" in c for c in main))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -53,6 +53,11 @@ def options(argv: List[str]) -> Optional[Options]:
     return o
 
 
+def changed_sources(porcelain: Optional[str]) -> List[str]:
+    """The paths of `git status --porcelain` text (None when git said nothing)."""
+    return [line[3:] for line in (porcelain or "").splitlines()]
+
+
 def check_report(files: List[str], seconds: int) -> Tuple[List[str], int]:
     """The lines `--check` prints for the files scalafix changed, and its exit: 1 when any."""
     if not files:
@@ -62,28 +67,41 @@ def check_report(files: List[str], seconds: int) -> Tuple[List[str], int]:
 
 def check(tree: scalafix_tree.ScalafixTree, started: int) -> int:
     """What scalafix changed in the tree, listed and dropped: 1 when anything."""
-    status = tree.git_tree.out("status", "--porcelain") or ""
+    status = tree.git_tree.out("status", "--porcelain")
     tree.discard()
-    lines, code = check_report([line[3:] for line in status.splitlines()], int(machine.wall()) - started)
+    lines, code = check_report(changed_sources(status), int(machine.wall()) - started)
     print("\n".join(lines))
     return code
 
 
-def organize(o: Options, tree: scalafix_tree.ScalafixTree) -> int:
-    started = int(machine.wall())
-    commands = [c for c in scalafix_tree.commands("") if not o.main or "/Compile/" in c]
+def scalafix_commands(o: Options) -> List[str]:
+    """The sbt commands one run sends: every configuration's, or --main's compile one."""
+    return [c for c in scalafix_tree.commands("") if not o.main or "/Compile/" in c]
+
+
+def run_scalafix(tree: scalafix_tree.ScalafixTree, commands: List[str]) -> None:
+    """The commands run in the tree's sbt; the log's tail said and the run failed when sbt did."""
     log = tree.path("scalafix.log")
     if tree.sbt(log, commands) != 0:
         sys.stderr.write("".join(scalafix_tree.log_lines(tree.files, log)[-30:]))
         raise scalafix_tree.Failed("scalafix failed (log above)")
-    if o.check:
-        return check(tree, started)
+
+
+def lay_over(tree: scalafix_tree.ScalafixTree, started: int) -> int:
+    """What scalafix changed laid over the checkout and its index, said."""
     if not tree.apply():
         print(f"{TOOL}: every source's imports are in order ({int(machine.wall()) - started} s)")
         return 0
     print(tree.staged_stat())
     print(f"{TOOL}: laid over the checkout and its index ({int(machine.wall()) - started} s)")
     return 0
+
+
+def organize(o: Options, tree: scalafix_tree.ScalafixTree) -> int:
+    started = int(machine.wall())
+    run_scalafix(tree, scalafix_commands(o))
+    return check(tree, started) if o.check else lay_over(tree, started)
+
 
 
 def main() -> int:

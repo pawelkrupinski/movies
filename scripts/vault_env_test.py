@@ -43,5 +43,12 @@ class VaultTest(unittest.TestCase):
         self.assertEqual([], self.execs)
 
 
+class NotSetMessageTest(unittest.TestCase):
+    def test_names_the_variables_of_the_missing_specs_not_their_vault_keys(self) -> None:
+        from vault_env import not_set_message
+        self.assertEqual("A B not set, and no `secrets` CLI on PATH to read it from the Touch ID vault",
+                         not_set_message(["A", "B=KEY_B"]))
+
+
 if __name__ == "__main__":
     unittest.main()

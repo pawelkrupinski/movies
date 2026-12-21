@@ -26,7 +26,7 @@ import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Mapping, Optional, Set
+from typing import Any, Callable, Dict, List, Mapping, Optional, Set
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -108,6 +108,16 @@ def options(argv: List[str]) -> Options:
 
 # ── the sources ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
+def why_failed(done: tool_process.Captured) -> str:
+    """What a failed gh call said, or its exit when it said nothing."""
+    return done.stderr.strip() or f"exit {done.code}"
+
+
+def pull_request_job(jobs: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The run's pull-request job (its log holds the findings), None when it has none."""
+    return next((j for j in jobs if j["name"] == "pull-request"), None)
+
+
 @dataclass
 class Sources:
     """Where findings come from: a capture run (its artifact, else its pull-request job's log), cached under `cache`."""
@@ -127,8 +137,7 @@ class Sources:
     def read(self, *args: str) -> str:
         done = self.gh(*args)
         if done.code != 0:
-            raise Failed(f"[identity-ratchet-report] could not read gh {' '.join(args[:2])}: "
-                         f"{done.stderr.strip() or f'exit {done.code}'}")
+            raise Failed(f"[identity-ratchet-report] could not read gh {' '.join(args[:2])}: {why_failed(done)}")
         return done.stdout
 
     def of(self, source: str) -> List[Row]:
@@ -162,7 +171,7 @@ class Sources:
         # only an artifact gh says is not there sends the read to the log: a failed download is not an absent artifact
         if done.code != 0 and not ABSENT.search(done.stderr):
             raise Failed(f"[identity-ratchet-report] could not download run {run}'s identity-ratchet artifact: "
-                         f"{done.stderr.strip() or f'exit {done.code}'}")
+                         f"{why_failed(done)}")
         rows = self.of_log(run)
         out = io.StringIO()
         findings.write_tsv(rows, out)
@@ -184,8 +193,7 @@ class Sources:
     def of_log(self, run: str) -> List[Row]:
         print(f"[identity-ratchet-report] run {run} has no identity-ratchet artifact: reading its pull-request job's log",
               file=sys.stderr)
-        jobs = json.loads(self.read("run", "view", run, "-R", self.repo, "--json", "jobs"))["jobs"]
-        job = next((j for j in jobs if j["name"] == "pull-request"), None)
+        job = pull_request_job(json.loads(self.read("run", "view", run, "-R", self.repo, "--json", "jobs"))["jobs"])
         if job is None:
             raise Failed(f"run {run} has no pull-request job")
         return findings.parse_log(self.read("run", "view", "-R", self.repo, "--job", str(job["databaseId"]), "--log"))

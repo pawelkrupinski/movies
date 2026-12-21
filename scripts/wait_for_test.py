@@ -91,5 +91,14 @@ class WaitForTest(cli_harness.ToolCase):
         self.assertIn("Prints the first matching line", done.stdout)
 
 
+class WaitDecisionTest(unittest.TestCase):
+    def test_a_line_is_looked_for_only_with_contains_or_a_pattern(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import wait_for
+        self.assertFalse(wait_for.Wait("f").matches_text)
+        self.assertTrue(wait_for.Wait("f", pattern="x").matches_text)
+        self.assertTrue(wait_for.Wait("f", fixed="x").matches_text)
+
+
 if __name__ == "__main__":
     unittest.main()

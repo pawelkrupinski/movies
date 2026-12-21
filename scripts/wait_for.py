@@ -51,6 +51,11 @@ class Wait:
     pid: Optional[int] = None
 
     @property
+    def matches_text(self) -> bool:
+        """Whether a line is looked for (--contains or a pattern), not just any content."""
+        return bool(self.fixed or self.pattern)
+
+    @property
     def what(self) -> str:
         if self.fixed:
             return f"line containing '{self.fixed}'"
@@ -130,7 +135,7 @@ def grep_line(wait: Wait) -> Optional[str]:
 
 def first_match(wait: Wait, files: tool_files.Files) -> Optional[str]:
     """The first line that answers, None when none does yet."""
-    return grep_line(wait) if wait.fixed or wait.pattern else any_line(files, wait.file)
+    return grep_line(wait) if wait.matches_text else any_line(files, wait.file)
 
 
 def run(wait: Wait, look: Callable[[], Optional[str]], alive: Callable[[int], bool],

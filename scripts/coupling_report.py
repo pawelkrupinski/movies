@@ -139,6 +139,11 @@ def options(argv: List[str], files: Files) -> Optional[Options]:
     return o
 
 
+def report_paths(out: str) -> List[str]:
+    """The files the coupling report writes under `out`, the first the one that proves the run wrote any."""
+    return [os.path.join(out, name) for name in REPORT_FILES]
+
+
 class CouplingReport:
     def __init__(self, o: Options, env: Dict[str, str], runner: tool_process.Runner, out: str, files: Files) -> None:
         self.files = files
@@ -172,7 +177,7 @@ class CouplingReport:
         return 0
 
     def report(self) -> int:
-        files = [os.path.join(self.out, name) for name in REPORT_FILES]
+        files = report_paths(self.out)
         if not self.sbt("couplingReport " + " ".join(files), files[0]):
             return 2
         return self.checker()(files)
@@ -190,17 +195,22 @@ class CouplingReport:
         code = self.ratchet("check", "--current", rows, "--edges", edges, "--fanouts", fanouts, "--collaborators", collaborators)
         return self.update(rows, fanouts, collaborators) if self.o.update else code
 
+    def write_fanout_refs(self, rows: str, fanouts: str) -> int:
+        """The references behind every frozen fan-out row, written beside the baseline; the ratchet's exit."""
+        refs = self.runner.capture(tool_process.Command(
+            ["python3", RATCHET, "refs", "--current", rows, "--fanouts", fanouts], self.env, cwd=ROOT))
+        sys.stderr.write(refs.stderr)
+        self.files.write_text(os.path.join(ROOT, "test", "resources", "coupling-fanout-refs.tsv"), refs.stdout)
+        return refs.code
+
     def update(self, rows: str, fanouts: str, collaborators: str) -> int:
         code = self.ratchet("update", "--current", rows, "--baseline", "test/resources/coupling-baseline.tsv",
                             "--fanouts", fanouts, "--collaborators", collaborators)
         if code not in (0, 1):  # 1: rises recorded and said; the companion files are still written
             return code
-        refs = self.runner.capture(tool_process.Command(
-            ["python3", RATCHET, "refs", "--current", rows, "--fanouts", fanouts], self.env, cwd=ROOT))
-        sys.stderr.write(refs.stderr)
-        self.files.write_text(os.path.join(ROOT, "test", "resources", "coupling-fanout-refs.tsv"), refs.stdout)
-        if refs.code != 0:
-            return refs.code
+        refs_code = self.write_fanout_refs(rows, fanouts)
+        if refs_code != 0:
+            return refs_code
         print(f"{TOOL}: wrote test/resources/coupling-baseline.tsv, coupling-fanout-refs.tsv and coupling-collaborators.tsv -- a rise is committed "
               "with a `Coupling: <why>` trailer")
         return code

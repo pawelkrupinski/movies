@@ -148,5 +148,17 @@ class InMemoryFilesTest(unittest.TestCase):
         self.assertEqual("[1, 2]", files.read_text("/work/run/prod.json"))
 
 
+class MirrorFreshnessTest(unittest.TestCase):
+    def test_freshness_exits_map_to_absent_warned_or_fresh(self) -> None:
+        import venue_replay
+        self.assertEqual(
+            [venue_replay.Mirror.FRESH, venue_replay.Mirror.ABSENT, venue_replay.Mirror.WARNED],
+            [venue_replay.mirror_state(code) for code in (0, 2, 1)])
+
+    def test_polands_database_has_no_suffix(self) -> None:
+        import venue_replay
+        self.assertEqual(("kinowo", "kinowo_uk"), (venue_replay.database_of("pl"), venue_replay.database_of("uk")))
+
+
 if __name__ == "__main__":
     unittest.main()

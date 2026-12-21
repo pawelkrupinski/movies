@@ -61,5 +61,13 @@ class WorkingTreeTest(unittest.TestCase):
         self.assertIsNone(c.spec_names(c.Options(specs=False), groups))
 
 
+class GroupInvocationTest(unittest.TestCase):
+    def test_the_it_group_runs_through_its_script_in_the_top_the_others_in_sbt_warm(self) -> None:
+        argv, cwd = c.local_invocation("it", "itRest/test", "/repo")
+        self.assertEqual((os.path.basename(argv[0]), argv[1:], cwd), ("it-local.sh", ["itRest/test"], "/repo"))
+        argv, cwd = c.local_invocation("unit", "testUnit", "/repo")
+        self.assertEqual((os.path.basename(argv[0]), argv[1:], cwd), ("sbt-warm", ["testUnit"], None))
+
+
 if __name__ == "__main__":
     unittest.main()

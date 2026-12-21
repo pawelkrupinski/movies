@@ -128,10 +128,7 @@ class Build:
             source = f"{work}/bash-{VERSION}"
             self.configure(source, work)
             self.compile(source, work, stage)
-            built = version_of(f"{stage}/bin/bash")
-            if built != VERSION:
-                sys.stderr.write(f"floor-bash: the build reports bash {built or 'nothing'}, not {VERSION}\n")
-                raise BuildFailed("version", 1)
+            require_built_version(version_of(f"{stage}/bin/bash"))
             self.files.remove_tree(self.directory)
             if not self.files.rename(stage, self.directory):
                 raise BuildFailed(f"the rename into {self.directory}", 1)
@@ -150,6 +147,13 @@ def fetched(fetcher: str, archive: str, url: str, sha256: str) -> int:
 
 def available(tool: str, path: str) -> bool:
     return machine.on_path(tool, path) is not None
+
+
+def require_built_version(built: str) -> None:
+    """The build's own bash version must be the floor's VERSION: said and BuildFailed otherwise."""
+    if built != VERSION:
+        sys.stderr.write(f"floor-bash: the build reports bash {built or 'nothing'}, not {VERSION}\n")
+        raise BuildFailed("version", 1)
 
 
 def missing_tool(path: str) -> Optional[str]:

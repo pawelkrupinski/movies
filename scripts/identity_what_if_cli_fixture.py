@@ -96,6 +96,13 @@ mkdir -p "$STUB/release" && cp "$4" "$STUB/release/"
 '''
 
 
+def joined_calls(text: str, labels: Mapping[str, str]) -> str:
+    """The stubs' call log `|`-joined, each commit named by its label (the base, a head)."""
+    for commit, label in labels.items():
+        text = text.replace(commit, label)
+    return "|".join(text.splitlines())
+
+
 class WhatIfCase(cli_harness.ToolCase):
     """A scratch repository with the tool's copy and commits c0..c6 (`self.c`), the stubs, and `what_if`."""
 
@@ -175,11 +182,7 @@ class WhatIfCase(cli_harness.ToolCase):
     def calls(self) -> str:
         """What the stubs ran, in order, `|`-joined; the base c0 and the heads c1 / c4 named so."""
         text = cli_harness.local().read_text_or(self.path("calls"), "")
-        if not text:
-            return ""
-        for name, label in (("c0", "base"), ("c1", "head"), ("c4", "head")):
-            text = text.replace(self.c[name], label)
-        return "|".join(text.splitlines())
+        return joined_calls(text, {self.c[name]: label for name, label in (("c0", "base"), ("c1", "head"), ("c4", "head"))})
 
     def side_dir(self, sha: str, snapshot: str) -> str:
         return self.path("cache/what-if/uk", f"{sha}-{self.hash}-live-mirror{GENERATION}", snapshot)

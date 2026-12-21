@@ -164,5 +164,12 @@ class MutationRowsInMemoryTest(unittest.TestCase):
         self.assertEqual((1, 1, 1), (parse["Killed"], parse["Survived"], outside))
 
 
+class ProductionFilterTest(unittest.TestCase):
+    def test_paths_and_lines_keep_only_the_production_sources(self) -> None:
+        test_source = "scrapers/src/test/scala/services/cinemas/GenresSpec.scala"
+        self.assertEqual([GENRES], touched_methods.production_paths(f"{GENRES}\n{test_source}\nREADME.md\n"))
+        self.assertEqual({GENRES: {3}}, touched_methods.production_lines({GENRES: {3}, test_source: {5}}))
+
+
 if __name__ == "__main__":
     unittest.main()

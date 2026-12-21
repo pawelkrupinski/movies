@@ -54,8 +54,13 @@ def exec_under_vault(specs: Sequence[str], command: Optional[Sequence[str]] = No
     return Vault.here().exec_under_vault(specs, command)
 
 
+def not_set_message(missing: Sequence[str]) -> str:
+    """What the exit says when the specs' variables are unset and there is no vault to read them from."""
+    names = " ".join(spec.split("=", 1)[0] for spec in missing)
+    return f"{names} not set, and no `secrets` CLI on PATH to read it from the Touch ID vault"
+
+
 def ensure_vault_env(*specs: str) -> None:
     vault = Vault.here()
     if not vault.exec_under_vault(specs):
-        names = " ".join(spec.split("=", 1)[0] for spec in vault.missing_specs(specs))
-        sys.exit(f"{names} not set, and no `secrets` CLI on PATH to read it from the Touch ID vault")
+        sys.exit(not_set_message(vault.missing_specs(specs)))

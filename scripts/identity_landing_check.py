@@ -258,6 +258,14 @@ def drift_wanted(o: Options, change: Change, runner: tool_process.Runner, env: M
     return said_true(matched)
 
 
+def local_invocation(name: str, command: str, top: str) -> Tuple[List[str], Optional[str]]:
+    """What --local runs for a group, and where: the `it` group through its own script in the checkout's top, the
+    others in sbt-warm."""
+    if name == "it":
+        return [os.path.join(HERE, "it-local.sh"), command], top
+    return [os.path.join(HERE, "sbt-warm"), command], None
+
+
 class Checks:
     """The spec groups, the measure and the drift group, run side by side, each a command by path whose output lands
     under the change's out directory."""
@@ -274,26 +282,31 @@ class Checks:
         return self.runner.run(tool_process.Command(argv, self.env, log=log, stderr_log=errors, closed_stdin=True,
                                                     cwd=cwd))
 
+    def on_ci(self, folder: str, log: str, command: str) -> None:
+        """The group on a CI run, its artifact's sbt.log (identity-run.yml tees it) copied to `log`; a run that never
+        made one is no answer."""
+        run = os.path.join(folder, "run")
+        self.logged([self.tool("IDENTITY_LANDING_CI_RUN", "identity-ci-run"), "--head", self.change.commit,
+                     "--out", run, "--", command], os.path.join(folder, "ci-run.log"))
+        if self.files.is_file(os.path.join(run, "sbt.log")):
+            self.files.write_bytes(log, self.files.read_bytes(os.path.join(run, "sbt.log")))
+
+    def exit_of(self, log: str) -> int:
+        """THE SBT LOG DECIDES, not the run's conclusion: the run's tail (its timings job) fails now and then and turns
+        a run whose every spec passed red (runs 1635, 1641, 1642 on 2026-10-23); no log is 2 (not run)."""
+        return sbt.verdict(self.files, log) if self.files.is_file(log) else 2
+
     def group(self, name: str, command: str) -> None:
         """Its sbt output in <out>/<name>/sbt.log, its exit in <out>/<name>/exit (0 passed, 1 failed, 2 not run)."""
         folder = os.path.join(self.change.out, name)
         self.files.make_directories(folder)
         log = os.path.join(folder, "sbt.log")
-        if self.o.local and name == "it":
-            self.logged([os.path.join(HERE, "it-local.sh"), command], log, cwd=self.change.top)
-        elif self.o.local:
-            self.logged([os.path.join(HERE, "sbt-warm"), command], log)
+        if self.o.local:
+            argv, cwd = local_invocation(name, command, self.change.top)
+            self.logged(argv, log, cwd=cwd)
         else:
-            run = os.path.join(folder, "run")
-            self.logged([self.tool("IDENTITY_LANDING_CI_RUN", "identity-ci-run"), "--head", self.change.commit,
-                         "--out", run, "--", command], os.path.join(folder, "ci-run.log"))
-            # the artifact's sbt.log (identity-run.yml tees it); a run that never made one is no answer
-            if self.files.is_file(os.path.join(run, "sbt.log")):
-                self.files.write_bytes(log, self.files.read_bytes(os.path.join(run, "sbt.log")))
-        # THE SBT LOG DECIDES, not the run's conclusion: the run's tail (its timings job) fails now and then and turns
-        # a run whose every spec passed red (runs 1635, 1641, 1642 on 2026-10-23)
-        self.files.write_text(os.path.join(folder, "exit"),
-                              f"{sbt.verdict(self.files, log) if self.files.is_file(log) else 2}\n")
+            self.on_ci(folder, log, command)
+        self.files.write_text(os.path.join(folder, "exit"), f"{self.exit_of(log)}\n")
 
     def measure_flags(self) -> List[str]:
         flags = ["--head", self.change.commit, "--base", self.change.base, f"--{self.o.mode}"]
@@ -357,6 +370,18 @@ def spec_names(o: Options, groups: List[Group]) -> Optional[List[str]]:
     return [name for name, _ in groups] if o.specs else None
 
 
+def head_of(git: tool_git.Git) -> str:
+    """The commit the working tree stands at."""
+    return (git.out("rev-parse", "HEAD") or "").rstrip("\n")
+
+
+def refuse_stale_tree(o: Options, git: tool_git.Git, commit: str) -> None:
+    """Die when --local would test a working tree that is not `commit`."""
+    stale = stale_working_tree(o, head_of(git), commit)
+    if stale:
+        raise Die(stale)
+
+
 def check(argv: List[str], runner: tool_process.Runner, env: Mapping[str, str], files: Files) -> int:
     o = parse(argv)
     if not o:
@@ -364,9 +389,7 @@ def check(argv: List[str], runner: tool_process.Runner, env: Mapping[str, str], 
     git = tool_git.Git(runner, env, ".")
     change = resolve(o, git, env, files)
     groups = groups_of(change, runner, env)
-    stale = stale_working_tree(o, (git.out("rev-parse", "HEAD") or "").rstrip("\n"), change.commit)
-    if stale:
-        raise Die(stale)
+    refuse_stale_tree(o, git, change.commit)
     drift = drift_wanted(o, change, runner, env)
     measure_rc, drift_rc = Checks(o, change, runner, env, files).run(groups, drift)
     return verdict.Verdict(change.commit, change.base, change.out, files).of(

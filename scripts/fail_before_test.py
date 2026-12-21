@@ -361,5 +361,15 @@ class VerdictReportTest(unittest.TestCase):
         self.assertEqual(1, fail_before.verdict_report(1, 1, "", "")[1])
 
 
+class FoundAndEnvironmentTest(unittest.TestCase):
+    def test_git_output_is_trimmed_and_none_dies_with_the_reason(self) -> None:
+        self.assertEqual("abc", fail_before.found("abc\n", "no commit"))
+        with self.assertRaises(fail_before.Died):
+            fail_before.found(None, "no commit")
+
+    def test_the_proof_environment_drops_git_variables_only(self) -> None:
+        self.assertEqual({"PATH": "/bin"}, fail_before.without_git_variables({"PATH": "/bin", "GIT_DIR": "x", "GIT_INDEX_FILE": "y"}))
+
+
 if __name__ == "__main__":
     unittest.main()

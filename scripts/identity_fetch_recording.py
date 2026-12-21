@@ -31,7 +31,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Union
+from typing import Dict, List, Optional, Sequence, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -128,38 +128,32 @@ class Fetch:
     def tree(self, cc: str) -> None:
         """The enrichment tree (the convergence release's, else the archive's), its overlay, the fills named."""
         prefix = f"enrichment-{cc}-{self.o.run}"
-        found = self.fetch(prefix, self.release)
-        if found == UNREADABLE:
-            raise Failed(f"{cc}: could not read release {self.release} (see gh's error above)")
+        found = readable(cc, self.release, self.fetch(prefix, self.release))
         if found == ABSENT:
-            found = self.fetch(prefix, self.archive_tag)
-            if found == UNREADABLE:
-                raise Failed(f"{cc}: could not read release {self.archive_tag} (see gh's error above)")
-            if found == ABSENT:
-                raise Failed(f"{cc}: neither release {self.release} nor {self.archive_tag} holds {prefix}")
-            print(f"{cc}: tree from the archive release {self.archive_tag}", file=sys.stderr)
+            found = self.archived_tree(cc, prefix)
         self.unpack(str(found), self.pair)
         self.overlay(cc)
-        for fill in self.o.fills:
-            if fill.startswith(f"fill-{cc}-"):
-                self.fill(cc, fill)
+        for fill in fills_of(cc, self.o.fills):
+            self.fill(cc, fill)
+
+    def archived_tree(self, cc: str, prefix: str) -> Union[str, int]:
+        """The tree the convergence release lacks, from the archive release's; Failed when neither holds it."""
+        found = readable(cc, self.archive_tag, self.fetch(prefix, self.archive_tag))
+        if found == ABSENT:
+            raise Failed(f"{cc}: neither release {self.release} nor {self.archive_tag} holds {prefix}")
+        print(f"{cc}: tree from the archive release {self.archive_tag}", file=sys.stderr)
+        return found
 
     def overlay(self, cc: str) -> None:
         """The overlay is optional: absent is fine, a failed read is not."""
         if not self.o.overlay:
             return
-        found = self.fetch(f"identity-overlay-{cc}-{self.o.run}", self.release)
-        if found == UNREADABLE:
-            raise Failed(f"{cc}: could not read release {self.release} (see gh's error above)")
+        found = readable(cc, self.release, self.fetch(f"identity-overlay-{cc}-{self.o.run}", self.release))
         if isinstance(found, str):
             self.unpack(found, self.pair)
 
     def fill(self, cc: str, fill: str) -> None:
-        status = self.release_download(self.release, fill)
-        if status == ABSENT:
-            raise Failed(f"{cc}: release {self.release} holds no fill {fill}")
-        if status != GOT:
-            raise Failed(f"{cc}: could not read release {self.release} for fill {fill} (see gh's error above)")
+        refuse_fill(cc, self.release, fill, self.release_download(self.release, fill))
         self.unpack(os.path.join(self.archive, fill), self.pair)
         print(f"{cc}: laid fill {fill} over the tree", file=sys.stderr)
 
@@ -169,9 +163,7 @@ class Fetch:
         scrape = os.path.join(self.archive, f"scrape-{cc}")
         self.files.remove_tree(scrape)
         self.files.make_directories(scrape)
-        found = self.fetch(f"scrapes-{cc}-{self.o.run}", self.archive_tag)
-        if found == UNREADABLE:
-            raise Failed(f"{cc}: could not read release {self.archive_tag} (see gh's error above)")
+        found = readable(cc, self.archive_tag, self.fetch(f"scrapes-{cc}-{self.o.run}", self.archive_tag))
         if isinstance(found, str):
             print(f"{cc}: corpus from the archive release {self.archive_tag}", file=sys.stderr)
             return found
@@ -193,13 +185,14 @@ class Fetch:
         last = f"cinema-scrapes-{cc}.json.gz"
         if not self.files.is_file(os.path.join(unpacked, last)):
             raise Failed(f"{cc}: run {self.o.run}'s scrapes-{cc} archive holds no {last}")
-        corpus = os.path.join(self.pair, FIXTURES, "corpus")
-        self.files.make_directories(corpus)
-        for name in self.files.list(unpacked):
-            if name != last:
-                move(self.files, os.path.join(unpacked, name), os.path.join(corpus, name))
-        move(self.files, os.path.join(unpacked, last), os.path.join(corpus, last))
+        self.move_in(unpacked, os.path.join(self.pair, FIXTURES, "corpus"), last)
         self.files.remove_tree(beside)
+
+    def move_in(self, unpacked: str, corpus: str, last: str) -> None:
+        """Every unpacked file moved into the corpus, `last` after the rest."""
+        self.files.make_directories(corpus)
+        for name in last_after(self.files.list(unpacked), last):
+            move(self.files, os.path.join(unpacked, name), os.path.join(corpus, name))
 
     def size(self) -> str:
         done = self.runner.capture(tool_process.Command(["du", "-sh", self.pair], self.env))
@@ -218,6 +211,31 @@ class Fetch:
             print(failed, file=sys.stderr)
             return 1
         return 0
+
+
+def readable(cc: str, tag: str, found: Union[str, int]) -> Union[str, int]:
+    """`found` (an asset's path, or ABSENT) when the release could be read; Failed when it could not."""
+    if found == UNREADABLE:
+        raise Failed(f"{cc}: could not read release {tag} (see gh's error above)")
+    return found
+
+
+def refuse_fill(cc: str, tag: str, fill: str, status: int) -> None:
+    """Failed unless the fill asset was downloaded: absent from the release, or the release could not be read."""
+    if status == ABSENT:
+        raise Failed(f"{cc}: release {tag} holds no fill {fill}")
+    if status != GOT:
+        raise Failed(f"{cc}: could not read release {tag} for fill {fill} (see gh's error above)")
+
+
+def fills_of(cc: str, fills: Sequence[str]) -> List[str]:
+    """The fill assets named for this country."""
+    return [fill for fill in fills if fill.startswith(f"fill-{cc}-")]
+
+
+def last_after(names: Sequence[str], last: str) -> List[str]:
+    """`names` with `last` moved to the end (the file whose arrival marks the corpus complete)."""
+    return [name for name in names if name != last] + [last]
 
 
 def move(files: Files, source: str, target: str) -> None:

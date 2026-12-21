@@ -69,6 +69,11 @@ def state_word(pid: int) -> str:
     return "running" if cli_harness.alive(pid) else "stopped"
 
 
+def child_with(servers: List["subprocess.Popen[bytes]"], pid: int) -> Optional["subprocess.Popen[bytes]"]:
+    """The server this case started with that pid, None when it is not a child of the case."""
+    return next((proc for proc in servers if proc.pid == pid), None)
+
+
 class SbtWarmCase(cli_harness.ToolCase):
     TOOL = TOOL
 
@@ -191,10 +196,10 @@ class SbtWarmCase(cli_harness.ToolCase):
 
     def gone(self, pid: int) -> bool:
         """Whether `pid` has ended (reaped here when it is a child of this case)."""
-        for proc in self.servers:
-            if proc.pid == pid:
-                return proc.poll() is not None
-        return not cli_harness.alive(pid)
+        child = child_with(self.servers, pid)
+        if child is None:
+            return not cli_harness.alive(pid)
+        return child.poll() is not None
 
     def wait_gone(self, pid: int, what: str) -> None:
         self.assertTrue(cli_harness.wait_until(lambda: self.gone(pid)), f"{what}: pid {pid} still runs")

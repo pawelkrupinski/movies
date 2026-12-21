@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -22,6 +22,16 @@ NOTE_ENV = '''
 with open(env["SBT_ENV_LOG"], "a") as log:
     log.write(json.dumps({"route": env.get("KINOWO_SBT_WARM_ROUTE"), "seed": env.get("KINOWO_SBT_WARM_SEED")}) + "\\n")
 '''
+
+
+def sbt_entries(lines: Iterable[str]) -> List[Dict[str, Any]]:
+    """The fake log's JSON lines that are sbt's calls."""
+    return [e for e in map(json.loads, lines) if e["name"] == "sbt"]
+
+
+def named_for(tool: str, names: Iterable[str]) -> List[str]:
+    """The names a tool's work directories carry (`<tool>.<random>`)."""
+    return [n for n in names if n.startswith(f"{tool}.")]
 
 
 class ScalafixToolCase(cli_harness.ToolCase):
@@ -49,7 +59,7 @@ class ScalafixToolCase(cli_harness.ToolCase):
 
     def sbt_calls(self) -> List[Dict[str, Any]]:
         """Each sbt call's argv and the directory it ran in."""
-        return [e for e in map(json.loads, cli_harness.local().lines(self.fakes.log)) if e["name"] == "sbt"]
+        return sbt_entries(cli_harness.local().lines(self.fakes.log))
 
     def sbt_env(self) -> List[Dict[str, Optional[str]]]:
         """Each sbt call's KINOWO_SBT_WARM_ROUTE and KINOWO_SBT_WARM_SEED."""
@@ -60,4 +70,4 @@ class ScalafixToolCase(cli_harness.ToolCase):
 
     def work_left(self, tool: str) -> List[str]:
         """The tool's work directories left in TMPDIR."""
-        return [n for n in cli_harness.local().list(self.work) if n.startswith(f"{tool}.")]
+        return named_for(tool, cli_harness.local().list(self.work))

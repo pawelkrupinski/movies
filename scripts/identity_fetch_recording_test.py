@@ -171,6 +171,30 @@ class FetchRecordingTest(cli_harness.ToolCase):
         self.assertEqual(2, self.fetch("--fills").code)
 
 
+class ReleaseAnswersTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import identity_fetch_recording
+        self.f = identity_fetch_recording
+
+    def test_an_unreadable_release_fails_an_absent_or_found_asset_passes(self) -> None:
+        self.assertEqual("/a.tar.zst", self.f.readable("uk", "tag", "/a.tar.zst"))
+        self.assertEqual(self.f.ABSENT, self.f.readable("uk", "tag", self.f.ABSENT))
+        with self.assertRaisesRegex(self.f.Failed, "uk: could not read release tag"):
+            self.f.readable("uk", "tag", self.f.UNREADABLE)
+
+    def test_a_fill_must_be_downloaded_absent_and_unread_are_told_apart(self) -> None:
+        self.f.refuse_fill("uk", "tag", "fill-uk-1", self.f.GOT)
+        with self.assertRaisesRegex(self.f.Failed, "holds no fill fill-uk-1"):
+            self.f.refuse_fill("uk", "tag", "fill-uk-1", self.f.ABSENT)
+        with self.assertRaisesRegex(self.f.Failed, "could not read release tag for fill"):
+            self.f.refuse_fill("uk", "tag", "fill-uk-1", 7)
+
+    def test_fills_are_the_countrys_and_the_marker_file_moves_last(self) -> None:
+        self.assertEqual(["fill-uk-1"], self.f.fills_of("uk", ["fill-uk-1", "fill-pl-2"]))
+        self.assertEqual(["a", "c", "m"], self.f.last_after(["a", "m", "c"], "m"))
+
+
 if __name__ == "__main__":
     shutil.which("zstd") or sys.exit("needs zstd")
     unittest.main()

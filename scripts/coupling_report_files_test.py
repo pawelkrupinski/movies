@@ -73,5 +73,12 @@ class FilesTest(unittest.TestCase):
         self.assertEqual("A\tB\n", files.read_text(target))
 
 
+class ReportPathsTest(unittest.TestCase):
+    def test_the_report_files_sit_under_the_out_directory(self) -> None:
+        paths = coupling_report.report_paths("/out")
+        self.assertEqual(len(coupling_report.REPORT_FILES), len(paths))
+        self.assertTrue(all(p.startswith("/out/") for p in paths))
+
+
 if __name__ == "__main__":
     unittest.main()

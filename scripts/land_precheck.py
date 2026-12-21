@@ -222,6 +222,11 @@ def marked(status: str, wanted: str, step: str) -> str:
     return f" {step}" if status == wanted else ""
 
 
+def without_gitops_flag(env: Mapping[str, str]) -> Dict[str, str]:
+    """The environment minus an inherited PREPUSH_GITOPS (the checkout's own manifests decide it)."""
+    return {k: v for k, v in env.items() if k != "PREPUSH_GITOPS"}
+
+
 class Precheck:
     def __init__(self, runner: tool_process.Runner, files: Files, env: Mapping[str, str], options: Options, tmp: str) -> None:
         self.runner, self.files, self.env, self.options, self.tmp = runner, files, dict(env), options, tmp
@@ -249,12 +254,16 @@ class Precheck:
         code = self.runner.run(tool_process.Command(list(argv), env, log=path, timeout=seconds))
         return code, self.files.read_text(path, errors="replace")
 
+    def replay(self, base_sha: str, head_sha: str, merge_base: str) -> Replayed:
+        """The head itself when the branch already sits on the base, else its replay onto it."""
+        return Replayed(head_sha) if merge_base == base_sha else self.replayed(base_sha, head_sha, merge_base)
+
     def rebase(self, base_sha: str, head_sha: str, merge_base: str) -> str:
         """The change replayed onto the base in memory, never in the worktree: the commit `agentctl land` would push, which
         every later step judges (else main's newer ratchet-table rows read as reversed by a branch cut before them,
         2026-12-11). The head itself when nothing moved; "" when the replay refused."""
         since = machine.monotonic()
-        rebased = Replayed(head_sha) if merge_base == base_sha else self.replayed(base_sha, head_sha, merge_base)
+        rebased = self.replay(base_sha, head_sha, merge_base)
         if rebased.ok:
             self.report("rebase", "PASS", since)
             return rebased.sha
@@ -362,14 +371,19 @@ class Precheck:
         manifests infra/bin/fetch-gitops put in THIS checkout, as the hook does: an inherited PREPUSH_GITOPS=1 over a
         checkout without them failed every such spec and refused a sound change (2026-11-08). A fetch that fails leaves
         them to the hook, which fetches and blocks itself."""
-        env = {k: v for k, v in self.env.items() if k != "PREPUSH_GITOPS"}
-        fetch = "infra/bin/fetch-gitops"
-        if os.access(fetch, os.X_OK):
-            fetched = {**env, "KINOWO_GITOPS_DEST": os.path.join(os.getcwd(), "infra/kubernetes")}
-            code, _ = self.logged("fetch-gitops", [fetch], fetched, self.bound("PRECHECK_GITOPS_SECONDS", "90"))
-            if code == 0:
-                env["PREPUSH_GITOPS"] = "1"
+        env = without_gitops_flag(self.env)
+        if self.fetched_gitops(env):
+            env["PREPUSH_GITOPS"] = "1"
         return env
+
+    def fetched_gitops(self, env: Dict[str, str]) -> bool:
+        """Whether this checkout has the GitOps manifests now: the fetch ran (its script is here) and succeeded."""
+        fetch = "infra/bin/fetch-gitops"
+        if not os.access(fetch, os.X_OK):
+            return False
+        fetched = {**env, "KINOWO_GITOPS_DEST": os.path.join(os.getcwd(), "infra/kubernetes")}
+        code, _ = self.logged("fetch-gitops", [fetch], fetched, self.bound("PRECHECK_GITOPS_SECONDS", "90"))
+        return code == 0
 
     def lints(self, names: str) -> None:
         """The registry's selection for the pushed paths, in the checkout's kept sbt server."""

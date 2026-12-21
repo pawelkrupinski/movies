@@ -150,6 +150,16 @@ def user() -> str:
     return pwd.getpwuid(os.getuid()).pw_name
 
 
+def gate_args(gate: bool) -> List[str]:
+    """Every case but the gate's own passes the what-if gate by its override."""
+    return [] if gate else ["--no-what-if", "the measure spec"]
+
+
+def branch_names(origin: str, paths: List[str]) -> List[str]:
+    """The refs/heads/... names of the branch files under the origin."""
+    return [os.path.relpath(path, origin) for path in paths]
+
+
 class MeasureCase(cli_harness.ToolCase):
     """A scratch origin + checkout: `old` (main before takes-only), `parent` (main learning it), `tip` (a resolver
     change); `measure` runs the tool from the checkout as identity-measure-test.sh's `measure` did."""
@@ -209,8 +219,7 @@ class MeasureCase(cli_harness.ToolCase):
         if not keep_cache:
             files.remove_tree(self.path("cache"))
         self.fakes.clear()
-        gate_args = [] if gate else ["--no-what-if", "the measure spec"]
-        done = self.run_tool(*gate_args, *args, cwd=self.checkout, env={**self.stub_env(art), **(env or {})})
+        done = self.run_tool(*gate_args(gate), *args, cwd=self.checkout, env={**self.stub_env(art), **(env or {})})
         self.out = done.stdout + done.stderr
         return done.code
 
@@ -229,7 +238,7 @@ class MeasureCase(cli_harness.ToolCase):
     def measure_branches(self) -> List[str]:
         """Every measure/ branch on origin (they nest: measure/<user>/<sha>-<random>), as refs/heads/... names."""
         files, measured = cli_harness.local(), os.path.join(self.origin, "refs", "heads", "measure")
-        return [os.path.relpath(path, self.origin) for path in files.under(measured)] if files.is_dir(measured) else []
+        return branch_names(self.origin, files.under(measured) if files.is_dir(measured) else [])
 
     def drop_measure_branches(self) -> None:
         for ref in self.measure_branches():

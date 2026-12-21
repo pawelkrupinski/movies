@@ -55,7 +55,7 @@ import shlex
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from typing import List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -427,39 +427,49 @@ class Proof:
     def clean_up(self, work: str, worktrees: Sequence[str]) -> None:
         """The worktrees removed (each one's kept sbt server stopped first, when the command used one), then the work
         directory."""
-        warm = "sbt-warm" in self.command_line
         for worktree in worktrees:
-            if warm:
-                stop_kept_server(self.runner, worktree, self.env)
-            self.git.ok("worktree", "remove", "--force", worktree, quiet=True)
+            self.remove_worktree(worktree)
         self.git.ok("worktree", "prune", quiet=True)
         self.files.remove_tree(work)
+
+    def remove_worktree(self, worktree: str) -> None:
+        """One proof worktree removed, the kept sbt server stopped first when the command used one."""
+        if "sbt-warm" in self.command_line:
+            stop_kept_server(self.runner, worktree, self.env)
+        self.git.ok("worktree", "remove", "--force", worktree, quiet=True)
 
     def run(self) -> int:
         return self.on_ci() if self.route() == "ci" else self.locally()
 
 
+def without_git_variables(environ: Mapping[str, str]) -> Dict[str, str]:
+    """The environment minus git's own variables (a hook's GIT_DIR must not steer the proof's repositories)."""
+    return {k: v for k, v in environ.items() if not k.startswith("GIT_")}
+
+
+def found(git_output: Optional[str], otherwise: str) -> str:
+    """What git printed, trimmed; Died with `otherwise` when it printed nothing (its command failed)."""
+    if git_output is None:
+        raise Died(otherwise)
+    return git_output.strip()
+
+
 def prove(argv: Sequence[str], environ: Mapping[str, str]) -> int:
-    env = {k: v for k, v in environ.items() if not k.startswith("GIT_")}
+    env = without_git_variables(environ)
     options = parse(argv, env.get("KINOWO_FAIL_BEFORE_ROUTE", "auto"))
     if options.help:
         print(f"Purpose: {PURPOSE}\n\n{__doc__}")
         return 0
     runner = tool_git.shared_runner()
     git = tool_git.Git(runner, env, ".")
-    top = git.out("rev-parse", "--show-toplevel", quiet=True)
-    if top is None:
-        raise Died("not inside a git checkout")
-    git = tool_git.Git(runner, env, top.strip())
-    sha = git.out("rev-parse", "--verify", "-q", f"{options.commit}^{{commit}}", quiet=True)
-    if sha is None:
-        raise Died(f"no such commit: {options.commit}")
-    parent = git.out("rev-parse", "--verify", "-q", f"{sha.strip()}^", quiet=True)
-    if parent is None:
-        raise Died(f"{options.commit} has no parent")
+    top = found(git.out("rev-parse", "--show-toplevel", quiet=True), "not inside a git checkout")
+    git = tool_git.Git(runner, env, top)
+    sha = found(git.out("rev-parse", "--verify", "-q", f"{options.commit}^{{commit}}", quiet=True),
+                f"no such commit: {options.commit}")
+    parent = found(git.out("rev-parse", "--verify", "-q", f"{sha}^", quiet=True), f"{options.commit} has no parent")
     files = tool_files.Files.here()
-    code = Proof(runner, env, top.strip(), sha.strip(), parent.strip(), options, files).run()
-    return recorded(code, files.disk, proven_path(env), sha.strip())
+    code = Proof(runner, env, top, sha, parent, options, files).run()
+    return recorded(code, files.disk, proven_path(env), sha)
 
 
 def main(argv: Sequence[str], environ: Mapping[str, str]) -> int:

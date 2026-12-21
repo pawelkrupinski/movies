@@ -40,6 +40,7 @@ recording with. The trees, classpath and recording come from scripts/identity-to
 until that library moves. Tested by scripts/venue_replay_test.py."""
 from __future__ import annotations
 
+import enum
 import json
 import os
 import sys
@@ -121,6 +122,25 @@ def options(argv: List[str], files: Files) -> Options:
     return o
 
 
+class Mirror(enum.Enum):
+    """What the freshness check says of the local prod mirror."""
+    ABSENT = "absent"
+    WARNED = "warned"
+    FRESH = "fresh"
+
+
+def mirror_state(freshness_code: int) -> Mirror:
+    """scripts/local-mirror/freshness' exit: 2 no mirror, any other failure a warning, 0 fresh."""
+    if freshness_code == 2:
+        return Mirror.ABSENT
+    return Mirror.FRESH if freshness_code == 0 else Mirror.WARNED
+
+
+def database_of(cc: str) -> str:
+    """The country's Mongo database (Poland's has no suffix)."""
+    return "kinowo" if cc == "pl" else f"kinowo_{cc}"
+
+
 class Replay:
     def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, work: str, files: Files) -> None:
         self.o, self.env, self.runner, self.work, self.files = o, env, runner, work, files
@@ -146,14 +166,14 @@ class Replay:
         fresh = self.runner.run(tool_process.Command(
             ["sh", "-c", 'exec "$@" >&2', "sh", os.path.join(REPO, "scripts", "local-mirror", "freshness"), cc,
              "--need", PROD_NEEDS, "--quiet"], self.env))
-        if fresh == 2:
+        mirror = mirror_state(fresh)
+        if mirror is Mirror.ABSENT:
             self.refs.log(f"no local prod mirror for {cc}: --prod skipped")
             return []
-        if fresh != 0:
+        if mirror is Mirror.WARNED:
             self.refs.log("the freshness check WARNed (above): read prod's rows below with it in mind")
-        db = "kinowo" if cc == "pl" else f"kinowo_{cc}"
         uri = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "local-mongo-uri",
-                                       [f"{db}_prod_mirror"]).stdout.strip()
+                                       [f"{database_of(cc)}_prod_mirror"]).stdout.strip()
         seconds = self.env.get("KINOWO_VENUE_REPLAY_MONGOSH_SECONDS") or "120"
         # bounded: a mongod that stops answering must not hold the tool forever
         read = self.runner.capture(tool_process.Command(

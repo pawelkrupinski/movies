@@ -119,12 +119,25 @@ def ended(signum: int, _frame: object) -> NoReturn:
 def run(argv: List[str], files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
     o = read(argv)
     if o is None:
-        print("Purpose: " + (__doc__ or ""), end="")
+        print(PURPOSE, end="")
         return 0
+    return diff(o, files, runner, env)
+
+
+PURPOSE = "Purpose: " + (__doc__ or "")
+
+
+def head_flags(dots: str, head: str) -> List[str]:
+    """`--head <head>` for a `base..head` range; none for a bare base (the working tree)."""
+    return ["--head", head] if dots and head else []
+
+
+def diff(o: Options, files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
+    """The table of the range's rows: the head's, or (--measure) this working tree's own measured now."""
     base, dots, head = o.range.partition("..")
     args = ["--base", base]
     if not o.measure:
-        return table(args + (["--head", head] if dots and head else []), o, runner, env)
+        return table(args + head_flags(dots, head), o, runner, env)
     guard_checkout(head, runner, env)
     signal.signal(signal.SIGTERM, ended)
     with files.scratch("ratchet-diff-") as work:

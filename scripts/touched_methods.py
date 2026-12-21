@@ -39,10 +39,14 @@ from code_tools.production_scala import is_production  # noqa: E402
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
+def production_paths(name_only: str) -> List[str]:
+    """The production sources among the paths of `git diff --name-only` text."""
+    return [p for p in name_only.splitlines() if is_production(p)]
+
+
 def changed_paths(repo: str, base: str, head: str) -> List[str]:
     """The production sources the head has and the range changed (added, modified or renamed to)."""
-    out = tool_git.Git.here(repo).text("diff", "--name-only", "--diff-filter=AMR", "-M", base, head)
-    return [p for p in out.splitlines() if is_production(p)]
+    return production_paths(tool_git.Git.here(repo).text("diff", "--name-only", "--diff-filter=AMR", "-M", base, head))
 
 
 def changed_lines(diff_text: str) -> Lines:
@@ -58,6 +62,11 @@ def changed_lines(diff_text: str) -> Lines:
     return lines
 
 
+def production_lines(lines: Lines) -> Lines:
+    """The production sources' lines of a diff (a rename's old side can name a path that is none)."""
+    return {p: ls for p, ls in lines.items() if is_production(p)}
+
+
 def _hunk_lines(match: Match[str]) -> Iterable[int]:
     start, count = int(match.group(1)), int(match.group(2) if match.group(2) is not None else 1)
     return range(start, start + count) if count else (start, start + 1)
@@ -67,7 +76,7 @@ def range_lines(repo: str, base: str, head: str) -> Lines:
     paths = changed_paths(repo, base, head)
     if not paths:
         return {}
-    return {p: ls for p, ls in changed_lines(tool_git.Git.here(repo).text("diff", "-U0", "-M", base, head, "--", *paths)).items() if is_production(p)}
+    return production_lines(changed_lines(tool_git.Git.here(repo).text("diff", "-U0", "-M", base, head, "--", *paths)))
 
 
 def spans_of(rows: Iterable[str]) -> List[Span]:

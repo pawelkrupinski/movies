@@ -174,5 +174,17 @@ class IdentityRatchetReportTest(cli_harness.ToolCase):
         self.assertIn("unknown argument --bogus", unknown.output)
 
 
+class GhFailureTest(unittest.TestCase):
+    def test_a_failure_says_its_stderr_else_its_exit_and_the_pull_request_job_is_found_by_name(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import identity_ratchet_report as r
+        from tool_process import Captured
+        self.assertEqual("boom", r.why_failed(Captured(1, "", "boom\n")))
+        self.assertEqual("exit 4", r.why_failed(Captured(4, "", "")))
+        jobs = [{"name": "build", "databaseId": 1}, {"name": "pull-request", "databaseId": 2}]
+        self.assertEqual(2, (r.pull_request_job(jobs) or {})["databaseId"])
+        self.assertIsNone(r.pull_request_job(jobs[:1]))
+
+
 if __name__ == "__main__":
     unittest.main()
