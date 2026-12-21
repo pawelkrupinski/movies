@@ -83,5 +83,12 @@ class BuildDigestTest(unittest.TestCase):
         self.assertEqual(digest(b"b"), build_digest(self.bare(), "/e"))
 
 
+class MeterPollTest(unittest.TestCase):
+    def test_the_poll_is_the_environments_else_two_seconds(self) -> None:
+        from sbt_warm.sbt_warm_call import meter_poll
+        self.assertEqual(2.0, meter_poll({}))
+        self.assertEqual(5.0, meter_poll({"KINOWO_CPU_METER_POLL": "5"}))
+
+
 if __name__ == "__main__":
     unittest.main()

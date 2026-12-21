@@ -54,5 +54,14 @@ class BoundedInterruptTest(cli_harness.ToolCase):
         self.assertNotIn("survived", done.stdout)
 
 
+class InterruptedAtTerminalTest(unittest.TestCase):
+    def test_only_a_terminal_command_ended_by_ctrl_c_or_ctrl_backslash_passes_it_on(self) -> None:
+        from processes import tool_bounded
+        self.assertTrue(tool_bounded.interrupted_at_terminal(3, -signal.SIGINT))
+        self.assertTrue(tool_bounded.interrupted_at_terminal(3, -signal.SIGQUIT))
+        self.assertFalse(tool_bounded.interrupted_at_terminal(None, -signal.SIGINT))
+        self.assertFalse(tool_bounded.interrupted_at_terminal(3, 0))
+
+
 if __name__ == "__main__":
     unittest.main()

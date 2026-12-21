@@ -142,14 +142,21 @@ class Client:
                 run_into(["jstack", str(server)], f)
         self.say(f"no progress for {quiet:g}s on `{self.command}` (server pid {server} and client at 0% CPU); thread "
                  f"dump: {dump}")
-        queued = queued_behind(files.read_text(dump, errors="replace"))
-        if queued is not None:
-            self.say("...its main thread is running a command: this one was queued behind it " + queued)
+        written = files.read_text(dump, errors="replace")
+        queued = queued_note(written)
+        if queued:
+            self.say(queued)
 
 
 def jcmd_of(java_home: str) -> str:
     """The JDK's jcmd when JAVA_HOME names one, else whichever jcmd the PATH has."""
     return os.path.join(java_home, "bin/jcmd") if java_home else "jcmd"
+
+
+def queued_note(thread_dump: str) -> str:
+    """What to say of a thread dump whose main thread is running a command ("" when it is not)."""
+    queued = queued_behind(thread_dump)
+    return "" if queued is None else "...its main thread is running a command: this one was queued behind it " + queued
 
 
 def queued_behind(thread_dump: str) -> Optional[str]:
@@ -171,12 +178,16 @@ def signal_all(pids: List[int], signum: int) -> None:
         machine.send(pid, signum)
 
 
+def live_states(ps_stat: str) -> bool:
+    """Whether `ps -o stat=` shows a process that is not a zombie."""
+    return any(line.strip() and not line.startswith("Z") for line in ps_stat.splitlines())
+
+
 def tree_running(pids: List[int]) -> bool:
     """Whether one of `pids` runs (an ended one not yet waited for, a zombie, does not)."""
     if not pids:
         return False
-    out = command_out(["ps", "-o", "stat=", "-p", machine.pid_list(pids)])
-    return any(line.strip() and not line.startswith("Z") for line in out.splitlines())
+    return live_states(command_out(["ps", "-o", "stat=", "-p", machine.pid_list(pids)]))
 
 
 class Watch:

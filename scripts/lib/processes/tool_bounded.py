@@ -130,14 +130,25 @@ def finish(group: Group, seconds: float, on_timeout: Optional[str], held: Set[in
     return passed_on(group, code)
 
 
+def interrupted_at_terminal(tty: Optional[int], code: int) -> bool:
+    """Whether the command ended on a Ctrl-C or Ctrl-\\ from the terminal it ran in the foreground of."""
+    return tty is not None and code in (-signal.SIGINT, -signal.SIGQUIT)
+
+
+def pass_on_interrupt(group: Group, code: int) -> None:
+    """End what the command left running, then send its interrupt on to the group this was called from."""
+    group.end()
+    for signum in (signal.SIGINT, signal.SIGQUIT):
+        signal.signal(signum, signal.SIG_DFL)
+    machine.send(group.home, -code, group=True)
+
+
 def passed_on(group: Group, code: int) -> int:
     """A Ctrl-C at the terminal reached only the command, the foreground: what it left running is ended with it, and
     the signal passed on to the group this was called from, as the terminal would have sent it."""
-    if group.tty is not None and code in (-signal.SIGINT, -signal.SIGQUIT):
-        group.end()
-        for signum in (signal.SIGINT, signal.SIGQUIT):
-            signal.signal(signum, signal.SIG_DFL)
-        machine.send(group.home, -code, group=True)
+    interrupted = interrupted_at_terminal(group.tty, code)
+    if interrupted:
+        pass_on_interrupt(group, code)
     return status_of(code)
 
 

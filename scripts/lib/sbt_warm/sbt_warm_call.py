@@ -134,6 +134,11 @@ class Tools:
     sleep: Callable[[float], None]
 
 
+def meter_poll(env: Mapping[str, str]) -> float:
+    """Seconds between CPU meter polls: KINOWO_CPU_METER_POLL, else 2."""
+    return float(env.get("KINOWO_CPU_METER_POLL") or 2)
+
+
 class Call:
     def __init__(self, tools: Tools, commands: List[str], serve: bool) -> None:
         self.t, self.commands, self.serve = tools, commands, serve
@@ -238,17 +243,23 @@ class Call:
         self.stall_noted(f"sbt-warm blocked by serving {held.command}")
         return STALLED
 
-    def settle_server(self) -> None:
-        """Which server the call runs in: this checkout's own, restarted when its KINOWO_* settings differ."""
-        pid = self.t.servers.pid(self.root)
+    def note_server(self, pid: Optional[int]) -> None:
+        """Say which server the call finds; with none, a fresh one is due (its stale active.json removed)."""
         if pid is not None:
             self.t.log(f"checkout {self.root}, server pid {pid}")
         else:
             self.fresh = True
             self.t.servers.remove(os.path.join(self.root, "project/target/active.json"))
             self.t.log(f"checkout {self.root}, server none: starting one")
+
+    def settle_server(self) -> None:
+        """Which server the call runs in: this checkout's own, restarted when its KINOWO_* settings differ."""
+        pid = self.t.servers.pid(self.root)
+        self.note_server(pid)
         settings = settings_digest(self.t.env)
-        if recorded_differs(self.fresh, self.t.servers.text(self.file(".env")), settings):
+        recorded = self.t.servers.text(self.file(".env"))
+        differs = recorded_differs(self.fresh, recorded, settings)
+        if differs:
             self.restart(pid)
         if self.fresh:
             self.t.servers.write(self.file(".env"), settings)
@@ -348,11 +359,15 @@ class Call:
             self.stall_noted(f"sbt-warm {self.command}")
         return again.code
 
+    def lock_unless_served(self) -> None:
+        """The start lock, taken when this checkout has no server yet."""
+        if self.t.servers.pid(self.root) is None:
+            self.lock_start()
+
     def prepare(self) -> Optional[int]:
         """Everything before the command runs; a status when the call ends here."""
         self.share_busy()
-        if self.t.servers.pid(self.root) is None:
-            self.lock_start()
+        self.lock_unless_served()
         self.t.servers.reap(None)
         self.t.servers.dedupe(self.root)
         self.t.builds.seed()
@@ -387,24 +402,39 @@ class Call:
         gate, servers = self.t.gate, self.t.servers
         gate.cpu_take(f"sbt-warm {self.job}", self.job)
         started = machine.monotonic()
-        meter = CpuMeter(lambda: [p for p in [servers.pid(self.root)] if p is not None],
-                         float(self.t.env.get("KINOWO_CPU_METER_POLL") or 2), servers.procs.alive)
-        if self.serve:
-            self.mark_serving()
-        else:
-            meter.start()
+        meter = CpuMeter(self.server_pids, meter_poll(self.t.env), servers.procs.alive)
+        self.begin(meter)
         signal.signal(signal.SIGTERM, self.terminated)
         signal.signal(signal.SIGINT, self.terminated)
         code = self.run_watched()
         self.client = None
-        if not self.serve:
-            self.passed(code, meter.stop(), int(machine.monotonic() - started))
+        self.record_use(code, meter, started)
         self.ended.set()
         gate.release()
         self.t.servers.touch(self.file(".used"))
-        pid = servers.pid(self.root)
+        self.keep_server(servers.pid(self.root))
+        return code
+
+    def server_pids(self) -> List[int]:
+        """The pids of this checkout's server (none while it has none)."""
+        pid = self.t.servers.pid(self.root)
+        return [] if pid is None else [pid]
+
+    def begin(self, meter: CpuMeter) -> None:
+        """A serving call marks itself; any other starts metering its cores."""
+        if self.serve:
+            self.mark_serving()
+        else:
+            meter.start()
+
+    def record_use(self, code: int, meter: CpuMeter, started: float) -> None:
+        """A command's call (not a serving one) records its cores and wall time."""
+        if not self.serve:
+            self.passed(code, meter.stop(), int(machine.monotonic() - started))
+
+    def keep_server(self, pid: Optional[int]) -> None:
+        """A server this call started is kept: its pid recorded."""
         if self.fresh and pid is not None:
             self.t.servers.write(self.file(".pid"), str(pid))
             self.t.log(f"kept sbt server pid {pid} for {self.root}")
-        return code
 
