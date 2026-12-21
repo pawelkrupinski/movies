@@ -274,5 +274,24 @@ class JudgementsLintTest(unittest.TestCase):
         self.assertEqual([], [m for _, m in lint.lint(Files.here(), REPO)])
 
 
+class SliceReplayStepsTest(unittest.TestCase):
+    def test_the_batch_is_one_venue_title_line_a_listing(self) -> None:
+        self.assertEqual("v1\tt1\nv2\tt2\n", lint.batch_text([("v1", "t1"), ("v2", "t2")]))
+
+    def test_a_slice_run_that_failed_or_wrote_nothing_raises_with_the_end_of_its_stderr(self) -> None:
+        lint.require_replayed(0, None, True)
+        lint.require_replayed(3, "x", True)
+        with self.assertRaises(RuntimeError) as failed:
+            lint.require_replayed(1, "a\nlast line", True)
+        self.assertIn("last line", str(failed.exception))
+        with self.assertRaises(RuntimeError):
+            lint.require_replayed(0, "", False)
+
+    def test_each_row_is_keyed_by_venue_and_normalised_raw_title(self) -> None:
+        taken = lint.takes_by_listing([{"venue": "v", "rawTitle": "Film", "film": "f1"}])
+        self.assertEqual(["f1"], list(taken.values()))
+        self.assertEqual("v", next(iter(taken))[0])
+
+
 if __name__ == "__main__":
     unittest.main()

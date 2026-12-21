@@ -1342,5 +1342,14 @@ class RatchetLinesTest(unittest.TestCase):
         self.assertEqual({}, self.ratchet.edges_of(""))
 
 
+class SplitCheckNamesTest(unittest.TestCase):
+    def test_the_ratchets_resolved_names_win_else_the_given_ones(self) -> None:
+        sys.path.insert(0, HERE)
+        import coupling_ratchet
+        explained = type("E", (), {"original": "a.A", "pieces": ["a.B"]})()
+        self.assertEqual(("a.A", ["a.B"]), coupling_ratchet.resolved_names("A", ["B"], [explained]))
+        self.assertEqual(("A", ["B"]), coupling_ratchet.resolved_names("A", ["B"], []))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -35,10 +35,7 @@ mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:classify_and_apply	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
-mixed	scripts/ci/coupling_ratchet.py:split_check	4
 mixed	scripts/ci/identity_drift_check.py:Check.judged	8
-mixed	scripts/ci/identity_judgements_lint.py:slice_replay.replay	7
-mixed	scripts/ci/identity_takes_check_head.py:Head.run_session	5
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/class_cycles.py:report	4
 mixed	scripts/convergence_local.py:Leg.keys	5

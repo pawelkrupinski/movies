@@ -244,16 +244,31 @@ def at_head(found: List[Served], replay: Replay) -> List[Finding]:
     return out
 
 
+def batch_text(listings: List[Tuple[str, str]]) -> str:
+    """The slice batch file: one `venue<TAB>title` line a listing."""
+    return "".join(f"{venue}\t{title}\n" for venue, title in listings)
+
+
+def require_replayed(code: int, stderr: Optional[str], takes_written: bool) -> None:
+    """RuntimeError (with the end of identity-slice's stderr) unless it exited 0 or 3 and wrote its takes."""
+    if code not in (0, 3) or not takes_written:
+        raise RuntimeError(f"identity-slice exited {code}: {(stderr or '').strip().splitlines()[-1:] or ''}")
+
+
+def takes_by_listing(rows: Iterable[Mapping[str, str]]) -> Dict[Tuple[str, str], str]:
+    """The film each (venue, normalised raw title) took."""
+    return {(row["venue"], normalise(row["rawTitle"])): row["film"] for row in rows}
+
+
 def slice_replay(files: Files, runner: tool_process.Runner, env: Mapping[str, str], command: str) -> Replay:
     """A replay by scripts/identity-slice at the checked-out code: one --batch per country, its takes read off --out."""
     def replay(cc: str, listings: List[Tuple[str, str]]) -> Dict[Tuple[str, str], str]:
         with files.scratch("slice-replay-") as d:
             batch, takes = files.path(d, "batch.tsv"), files.path(d, "takes.tsv")
-            files.write_text(batch, "".join(f"{venue}\t{title}\n" for venue, title in listings))
+            files.write_text(batch, batch_text(listings))
             r = runner.capture(tool_process.Command([command, cc, "--batch", batch, "--out", takes], env, timeout=1800))
-            if r.code not in (0, 3) or not files.exists(takes):
-                raise RuntimeError(f"identity-slice exited {r.code}: {(r.stderr or '').strip().splitlines()[-1:] or ''}")
-            return {(row["venue"], normalise(row["rawTitle"])): row["film"] for row in identity_takes.table(files, takes)}
+            require_replayed(r.code, r.stderr, files.exists(takes))
+            return takes_by_listing(identity_takes.table(files, takes))
     return replay
 
 

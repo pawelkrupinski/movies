@@ -110,11 +110,20 @@ class Head:
             pass
         return heap
 
+    def say_all_stored(self) -> None:
+        """Every head result was stored, so no session runs (said only when a take or shape could have moved)."""
+        if self.s.takes_moves or self.s.shape_moves:
+            self.ctx.say(f"{self.ctx.label}: every head result was stored -- no head session")
+
+    def report_population(self, population: List[str]) -> None:
+        """Report only: families whose take returns to a value it left."""
+        for line in population:
+            self.ctx.verdict(line)
+
     def run_session(self) -> None:
         commands = self.commands()
         if not commands:
-            if self.s.takes_moves or self.s.shape_moves:
-                self.ctx.say(f"{self.ctx.label}: every head result was stored -- no head session")
+            self.say_all_stored()
             return
         self.clear_here()
         self.ctx.restart()
@@ -126,8 +135,7 @@ class Head:
         self.took, population = session_readings(self.ctx.files.read_text_or(log, "", "replace"))
         self.ctx.say(f"{self.ctx.label}: the head's session ran {' '.join(self.names)} in {self.ctx.elapsed()}s "
                      f"(sbt exit {self.session})")
-        for line in population:  # report only: families whose take returns to a value it left
-            self.ctx.verdict(line)
+        self.report_population(population)
 
     def clear_here(self) -> None:
         """What an earlier session left in the checkout, gone: its outputs say this one ran."""

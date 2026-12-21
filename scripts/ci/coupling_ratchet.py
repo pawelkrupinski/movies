@@ -406,6 +406,16 @@ def say_distances(before: Rows, measured: Rows, packages: Set[str], reached: Set
             print(f"  distance {pkg}: {a} -- {headroom(pkg, a, b, caps)}")
 
 
+def resolved_names(original: str, pieces: List[str], explain: List[SplitExplanation]) -> Tuple[str, List[str]]:
+    """The names as the ratchet resolved them (a simple name to its one class), else as given."""
+    return (explain[0].original, explain[0].pieces) if explain else (original, pieces)
+
+
+def say_explanations(explain: List[SplitExplanation], fanouts: Optional[Fanouts]) -> None:
+    for e in explain:
+        say_explanation(e, fanouts)
+
+
 def split_check(current_path: str, fanouts_path: str, original: str, pieces: List[str], base: str = "") -> int:
     """`split-check` (the module docstring): the ratchet's own split_credit and frozen_growth over base..<the working
     tree>, explained."""
@@ -416,11 +426,9 @@ def split_check(current_path: str, fanouts_path: str, original: str, pieces: Lis
     rng = f"{base}..{snapshot()}"
     explain: List[SplitExplanation] = []
     admitted, packages, notes, refused = split_credit(rng, before, measured, fanouts, [(original, pieces)], explain)
-    if explain:  # the names as the ratchet resolved them (a simple name to its one class)
-        original, pieces = explain[0].original, explain[0].pieces
+    original, pieces = resolved_names(original, pieces, explain)
     print(f"split-check: {original} into {', '.join(pieces)}, the working tree against {base[:12]}")
-    for e in explain:
-        say_explanation(e, fanouts)
+    say_explanations(explain, fanouts)
     return say_split(before, measured, rng, (original, pieces), (admitted, packages), notes, refused)
 
 
