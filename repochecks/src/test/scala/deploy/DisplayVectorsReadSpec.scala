@@ -2,6 +2,9 @@ package deploy
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import testsupport.SourceTrees
+
+import java.nio.file.Path
 
 /** The display rules the web, iOS and Android all implement are each held by ONE vector file of `test/resources/`
  *  that every client's tests read (the owner, 2026-11-22: a display change goes to all three clients in the same
@@ -13,13 +16,20 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
 
   private val Clients = Seq("web", "ios", "android")
 
-  /** Each client's test trees. The web's include `testkit`, which holds the sync contract's Scala loader. */
-  private val Trees = Map(
-    "web"     -> Seq("web/src/test", "web/src/page", "testkit/src/main"),
-    "ios"     -> Seq("ios/Tests"),
-    "android" -> Seq("android/app/src/test"))
+  /** Each client's test trees (declared as literals, SourceTrees' rule). The web's include `testkit`, which holds
+   *  the sync contract's Scala loader. */
+  private val Trees: Map[String, SourceTrees] = Map(
+    "web"     -> SourceTrees("web/src/test", "web/src/page", "testkit/src/main/scala/tools/contracts"),
+    "ios"     -> SourceTrees("ios/Tests"),
+    "android" -> SourceTrees("android/app/src/test"))
 
-  private val Sources = Set("scala", "js", "swift", "kt")
+  private val Suffixes = Seq(".scala", ".js", ".swift", ".kt")
+
+  /** A client's test source files, each as its path and its text. */
+  private val sources: Map[String, Seq[(Path, String)]] =
+    Trees.map { (client, trees) =>
+      client -> Suffixes.flatMap(trees.files).distinct.map(path => path -> RepoFile.read(path.toString))
+    }
 
   private case class Row(vector: String, cells: Map[String, String])
 
@@ -37,8 +47,7 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
 
   /** Source files of a client's test trees that name `vector`. */
   private def readersIn(client: String, vector: String): Seq[String] =
-    Trees(client).flatMap(RepoFile.filesUnder).filter(f => Sources(f.substring(f.lastIndexOf('.') + 1)))
-      .filter(f => RepoFile.read(f).contains(vector))
+    sources(client).collect { case (path, text) if text.contains(vector) => path.toString }
 
   private def vectorFiles: Seq[String] =
     RepoFile.filesUnder("test/resources").filter(f => f.endsWith(".json") && f.count(_ == '/') == 2).map(_.split('/').last).sorted
@@ -67,8 +76,10 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
         files should not be empty
         for (file <- files) {
           withClue(s"$file of $client: ") {
-            Trees(client).exists(file.startsWith) shouldBe true
-            RepoFile.read(file) should include(row.vector)
+            sources(client).find(entry => entry._1.toString == file || entry._1.toString.endsWith("/" + file)).map(_._2) match {
+              case Some(text) => text should include(row.vector)
+              case None       => fail(s"$file is no test source of $client")
+            }
           }
         }
       }
