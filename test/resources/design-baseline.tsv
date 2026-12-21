@@ -85,7 +85,7 @@ mixed	scripts/floor-bash:install	4
 mixed	scripts/floor-bash:missing_tool	3
 mixed	scripts/identity_boot_cost_cli.py:BootCost.measure	4
 mixed	scripts/identity_calibrate.py:Calibration.main	8
-mixed	scripts/identity_calibrate.py:Calibration.unified	5
+mixed	scripts/identity_calibrate.py:Calibration.unified	3
 mixed	scripts/identity_calibrate_extract.py:extract	3
 mixed	scripts/identity_capture.py:Capture.main	3
 mixed	scripts/identity_drift_ci_baseline.py:Poll.progress	3
@@ -190,7 +190,6 @@ mixed	scripts/local-mirror/mirror.py:Parent.databases	3
 mixed	scripts/local-mirror/mirror.py:Parent.mirror	4
 mixed	scripts/local-mirror/mirror_supervisor.py:bounded	3
 mixed	scripts/own_mongod.py:run	3
-mixed	scripts/page_tests_local.py:PageTests.must	3
 mixed	scripts/pre_push.py:checkout	4
 mixed	scripts/pure_move_check.py:check	5
 mixed	scripts/python-venv:serve	3

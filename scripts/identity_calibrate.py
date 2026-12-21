@@ -54,7 +54,7 @@ from __future__ import annotations
 import datetime
 import os
 import sys
-from typing import Dict, List, Sequence
+from typing import Dict, List, Mapping, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -80,6 +80,15 @@ NEEDS = {"CORPORA": "set CORPORA to the dir of cinema-scrapes-<cc>.json.gz",
 
 class Missing(Exception):
     """An input the mode needs is not given: the tool stops, naming it."""
+
+
+def unified_environment(env: Mapping[str, str], countries: str, corpora: str, fixtures: str) -> Dict[str, str]:
+    """The unified dataset's sbt environment: the run's own, the countries and directories, the seed and poster cache if set."""
+    merged = {**env, "KINOWO_IDENTITY_FULL": countries, "KINOWO_IDENTITY_CORPUS_DIR": corpora, "KINOWO_FIXTURE_ROOT": fixtures}
+    for name in ("FAMILY_SEED", "POSTER_CACHE"):
+        if env.get(name):
+            merged[f"KINOWO_IDENTITY_{name}"] = env[name]
+    return merged
 
 
 class Calibration:
@@ -118,11 +127,7 @@ class Calibration:
         report = self.value("REPORT", DEFAULT_REPORT)
         out = f"{report}/unified"
         self.files.make_directories(out)
-        env = {**self.env, "KINOWO_IDENTITY_FULL": self.value("COUNTRIES", "pl,uk,de,es,us"),
-               "KINOWO_IDENTITY_CORPUS_DIR": corpora, "KINOWO_FIXTURE_ROOT": fixtures}
-        for name in ("FAMILY_SEED", "POSTER_CACHE"):
-            if self.env.get(name):
-                env[f"KINOWO_IDENTITY_{name}"] = self.env[name]
+        env = unified_environment(self.env, self.value("COUNTRIES", "pl,uk,de,es,us"), corpora, fixtures)
         emitted = self.sbt("12g", ["worker/IntegrationTest/runMain integration.IdentityUnifiedDataset", "--out", out], env)
         if emitted != 0:
             return emitted

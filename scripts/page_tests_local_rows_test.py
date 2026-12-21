@@ -39,5 +39,13 @@ class FinishedLineTest(unittest.TestCase):
         self.assertEqual("==> r FAILED (7s)", p.finished_line("r", 1, 7))
 
 
+class RequireOkTest(unittest.TestCase):
+    def test_a_nonzero_exit_fails_with_its_code(self) -> None:
+        p.require_ok(0)
+        with self.assertRaises(p.Failed) as raised:
+            p.require_ok(3)
+        self.assertEqual((3,), raised.exception.args)
+
+
 if __name__ == "__main__":
     unittest.main()

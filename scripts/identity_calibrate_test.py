@@ -258,5 +258,13 @@ class CheckInTest(unittest.TestCase):
         self.assertEqual({ROOT}, {c.cwd for c in runner.commands})
 
 
+class UnifiedEnvironmentTest(unittest.TestCase):
+    def test_the_seed_and_poster_cache_pass_only_when_set(self) -> None:
+        env = identity_calibrate.unified_environment({"FAMILY_SEED": "7", "X": "1"}, "pl,uk", "/c", "/f")
+        self.assertEqual(("7", "pl,uk", "/c", "/f", "1"), (env["KINOWO_IDENTITY_FAMILY_SEED"], env["KINOWO_IDENTITY_FULL"],
+                                                           env["KINOWO_IDENTITY_CORPUS_DIR"], env["KINOWO_FIXTURE_ROOT"], env["X"]))
+        self.assertNotIn("KINOWO_IDENTITY_POSTER_CACHE", env)
+
+
 if __name__ == "__main__":
     unittest.main()

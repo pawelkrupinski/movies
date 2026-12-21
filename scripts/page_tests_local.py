@@ -117,6 +117,12 @@ def prepare_plan(env: Mapping[str, str], which: str, modules_installed: bool) ->
     return env.get("PW_WORKERS") or CI_WORKERS, ([] if modules_installed else npm) + (on_ci if env.get("CI") else [])
 
 
+def require_ok(code: int) -> None:
+    """Failed with the exit code of a step that did not succeed."""
+    if code != 0:
+        raise Failed(code)
+
+
 class PageTests:
     """One run: the fixture server up, the rows `which` selects against it, the server down however it ends."""
 
@@ -139,9 +145,7 @@ class PageTests:
                 self.stop(state)
 
     def must(self, argv: Sequence[str], cwd: str, env: Optional[Mapping[str, str]] = None) -> None:
-        code = self.runner.run(tool_process.Command(argv, env or self.env, cwd=cwd))
-        if code != 0:
-            raise Failed(code)
+        require_ok(self.runner.run(tool_process.Command(argv, env or self.env, cwd=cwd)))
 
     def serve(self, state: str) -> None:
         owned = {**self.env, "KINOWO_SBT_WARM_SERVE_OWNER": str(self.pid)}
