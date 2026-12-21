@@ -35,5 +35,24 @@ class JudgedLineTest(unittest.TestCase):
                          coupling_splits.judged_line("p.Big", self.explanation(["r1", "r2"])))
 
 
+class ClaimJudgementStepsTest(unittest.TestCase):
+    def test_a_claim_names_its_pieces_else_takes_the_rows_the_range_adds(self) -> None:
+        self.assertEqual(["a.A", "x.Missing"], coupling_splits.chosen_pieces(["A", "x.Missing"], {"a.A"}, ["z.Z"]))
+        self.assertEqual(["z.Z"], coupling_splits.chosen_pieces([], {"a.A"}, ["z.Z"]))
+
+    def test_an_honest_claim_admits_its_pieces_and_a_dishonest_one_only_its_refusal(self) -> None:
+        admitted = coupling_splits.admission(True, "note", ["p"], {"pkg"})
+        refused = coupling_splits.admission(False, "why", ["p"], {"pkg"})
+        self.assertEqual((["p"], {"pkg"}, "note", ""), tuple(admitted))
+        self.assertEqual(([], set(), "", "why"), tuple(refused))
+
+    def test_the_claims_fold_into_unions_and_ordered_notes_and_refusals(self) -> None:
+        one = coupling_splits.Judged(["a"], {"p"}, "n1", "")
+        two = coupling_splits.Judged([], set(), "", "r1")
+        three = coupling_splits.Judged(["b"], {"q"}, "n2", "")
+        self.assertEqual(({"a", "b"}, {"p", "q"}, ["n1", "n2"], ["r1"]), coupling_splits.folded([one, two, three]))
+        self.assertEqual((set(), set(), [], []), coupling_splits.folded([]))
+
+
 if __name__ == "__main__":
     unittest.main()

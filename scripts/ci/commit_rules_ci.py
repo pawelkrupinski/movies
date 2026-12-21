@@ -62,6 +62,39 @@ def options(argv: Sequence[str]) -> Tuple[str, Tuple[str, ...]]:
     return found.get("--base", ""), rules
 
 
+def start_of(code: int, verified: str, before: Optional[str]) -> Optional[str]:
+    """The range's start: the verified ref's, else $BEFORE ("" for none, a zero sha too); None when the ref was unreadable."""
+    if code != 0:
+        return None
+    start = before or ZERO
+    return verified.strip() or ("" if start == ZERO else start)
+
+
+def set_line(rules: str, status: int) -> str:
+    """What to say of one rule set's status: 0 holds, 1 a commit breaks it, any other the range could not be read."""
+    if status == 0:
+        return f"  {rules}: every commit holds"
+    if status == 1:
+        return f"::error title=commit rules ({rules})::a commit breaks the drift gate's {rules} rule -- see the step log"
+    return f"::error title=commit rules ({rules})::the range could not be read"
+
+
+def merged_status(rc: int, status: int) -> int:
+    """The run's status after one more rule set: a break (1) stays, an unreadable range (2) only when no break."""
+    if status == 0:
+        return rc
+    return 1 if status == 1 else (rc if rc == 1 else 2)
+
+
+def pushed_to_main(ref: Optional[str], event: Optional[str]) -> bool:
+    return ref == "refs/heads/main" and event == "push"
+
+
+def advances(rc: int, on_main: bool) -> bool:
+    """Whether a clean run on a push to main moves the green marker."""
+    return rc == 0 and on_main
+
+
 class CommitRules:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], files: Files) -> None:
         self.runner = runner
@@ -78,14 +111,13 @@ class CommitRules:
 
     def base(self, named: str) -> Optional[str]:
         """The range's start: named, else the verified ref's, else $BEFORE; "" for none; None when unreadable."""
-        if named:
-            return named
+        return named or self.verified_base()
+
+    def verified_base(self) -> Optional[str]:
+        """The verified ref's base, else $BEFORE; None when the ref could not be read."""
         done = self.verified_ref("base")
         sys.stderr.write(done.stderr)
-        if done.code != 0:
-            return None
-        before = self.env.get("BEFORE") or ZERO
-        return done.stdout.strip() or ("" if before == ZERO else before)
+        return start_of(done.code, done.stdout, self.env.get("BEFORE"))
 
     def reachable(self, base: str) -> Optional[int]:
         """A checkout that can read base..HEAD, else the exit; None when it can."""
@@ -110,17 +142,14 @@ class CommitRules:
     def rule_sets(self, base: str, sets: Sequence[str]) -> int:
         rc = 0
         for rules in sets:
-            r = self.python(os.path.join(HERE, "commit_rules.py"), rules, "--range", f"{base}..HEAD")
-            if r == 0:
-                print(f"  {rules}: every commit holds", flush=True)
-            elif r == 1:
-                print(f"::error title=commit rules ({rules})::a commit breaks the drift gate's {rules} rule -- see the "
-                      "step log", flush=True)
-                rc = 1
-            else:
-                print(f"::error title=commit rules ({rules})::the range could not be read", flush=True)
-                rc = rc if rc == 1 else 2
+            rc = merged_status(rc, self.rule_set(base, rules))
         return rc
+
+    def rule_set(self, base: str, rules: str) -> int:
+        """One rule set over the range: its status, said."""
+        r = self.python(os.path.join(HERE, "commit_rules.py"), rules, "--range", f"{base}..HEAD")
+        print(set_line(rules, r), flush=True)
+        return r
 
     def gating_checks(self) -> int:
         if not self.files.is_file(".github/gating-checks.tsv"):
@@ -164,8 +193,8 @@ class CommitRules:
         return self.finish(1 if self.gating_checks() else rc)
 
     def finish(self, rc: int) -> int:
-        on_main = self.env.get("GITHUB_REF") == "refs/heads/main" and self.env.get("GITHUB_EVENT_NAME") == "push"
-        return self.advance() if rc == 0 and on_main else rc
+        on_main = pushed_to_main(self.env.get("GITHUB_REF"), self.env.get("GITHUB_EVENT_NAME"))
+        return self.advance() if advances(rc, on_main) else rc
 
 
 def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:

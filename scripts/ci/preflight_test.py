@@ -146,5 +146,17 @@ class LicenceLinesTest(unittest.TestCase):
         self.assertEqual([f"line {n}" for n in range(10, 30)], lines[1].split("\n"))
 
 
+class SdkmanagerChoiceTest(unittest.TestCase):
+    def test_the_one_on_path_wins_else_the_sdks_own_when_it_is_executable(self) -> None:
+        self.assertEqual("/bin/sdkmanager", preflight.chosen_sdkmanager("/bin/sdkmanager", "/sdk/x", True))
+        self.assertEqual("/sdk/x", preflight.chosen_sdkmanager(None, "/sdk/x", True))
+        self.assertIsNone(preflight.chosen_sdkmanager(None, "/sdk/x", False))
+        self.assertIsNone(preflight.chosen_sdkmanager(None, "", True))
+
+    def test_the_sdks_own_is_under_the_root_the_environment_names(self) -> None:
+        self.assertEqual("/s/cmdline-tools/latest/bin/sdkmanager", preflight.beside_sdk({"ANDROID_HOME": "/s"}))
+        self.assertEqual("", preflight.beside_sdk({}))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from functools import partial
 
 import tool_git
 from commit_facts import SLICES, Commit, Opts, at
@@ -118,22 +119,47 @@ def shipped_gauge_problem(c: Commit, value: str, in_push: set[str]) -> str | Non
 def unmet_gauge_claims(c: Commit, in_push: set[str]) -> list[str] | None:
     """Why the commit's `Gauges:` and `Gauges-Shipped:` trailers do not answer for its gauges, None when one does."""
     gauges = c.trailers.get("gauges", [])
-    if any(SLICE_NONE.match(value) for value in gauges):
+    if declares_none(gauges):
         return None
-    why = [f"'Gauges: {value}' gives no why (write 'Gauges: none -- <why>')" for value in gauges]
-    for value in c.trailers.get("gauges-shipped", []):
-        problem = shipped_gauge_problem(c, value, in_push)
-        if problem is None:
-            return None
-        why.append(problem)
-    return why
+    problems = list(map(partial(shipped_gauge_problem, c, in_push=in_push), c.trailers.get("gauges-shipped", [])))
+    return unmet_reasons(gauges, problems)
+
+
+def declares_none(gauges: list[str]) -> bool:
+    """Whether a `Gauges: none -- <why>` trailer answers for the gauges."""
+    return any(SLICE_NONE.match(value) for value in gauges)
+
+
+def unmet_reasons(gauges: list[str], problems: list[str | None]) -> list[str] | None:
+    """The reasons no trailer answers (a `Gauges:` with no why, each shipped-gauge problem); None when one shipped
+    trailer shows its gauges (it has no problem)."""
+    if None in problems:
+        return None
+    return [f"'Gauges: {value}' gives no why (write 'Gauges: none -- <why>')" for value in gauges] + [
+        p for p in problems if p is not None]
 
 
 def gauges_before_behaviour(c: Commit, opts: Opts) -> list[str]:
-    behaviour = sorted(p for p in c.changed if SERVING_FILES.match(p) and not retypes_only(c, p))
-    if not behaviour or any(GAUGE_FILES.match(p) for p in c.changed):
+    behaviour = sorted(filter(partial(serves, c), c.changed))
+    ungauged = needs_gauges(behaviour, c.changed)
+    if not ungauged:
         return []
     why = unmet_gauge_claims(c, opts["in_push"])
+    return missing_gauges(behaviour, why)
+
+
+def serves(c: Commit, path: str) -> bool:
+    """Whether the path changes what the worker serves (not a retyping only)."""
+    return bool(SERVING_FILES.match(path)) and not retypes_only(c, path)
+
+
+def needs_gauges(behaviour: list[str], changed: list[str]) -> bool:
+    """Whether a behaviour change comes without a gauge file in the same commit."""
+    return bool(behaviour) and not any(GAUGE_FILES.match(p) for p in changed)
+
+
+def missing_gauges(behaviour: list[str], why: list[str] | None) -> list[str]:
+    """The finding for a behaviour change whose gauge claims are unmet; none when one is met (`why` is None)."""
     if why is None:
         return []
     return [f"changes what the worker serves over time ({' '.join(behaviour)}) without its gauges.\n"

@@ -31,6 +31,17 @@ LICENCE = re.compile(r"[0-9]/[0-9]*: License ([A-Za-z0-9._-]*):")
 VERDICT = re.compile(r"All SDK package licenses accepted|licenses not accepted")
 
 
+def beside_sdk(env: Mapping[str, str]) -> str:
+    """Where the Android SDK's own sdkmanager would be ("" when no SDK root is set)."""
+    sdk = env.get("ANDROID_SDK_ROOT") or env.get("ANDROID_HOME") or ""
+    return os.path.join(sdk, "cmdline-tools", "latest", "bin", "sdkmanager") if sdk else ""
+
+
+def chosen_sdkmanager(found: Optional[str], beside: str, beside_executable: bool) -> Optional[str]:
+    """The sdkmanager on PATH, else the SDK's own when it is there and executable."""
+    return found or (beside if beside and beside_executable else None)
+
+
 class Preflight:
     def __init__(self, env: Mapping[str, str]) -> None:
         self.env = env
@@ -50,11 +61,8 @@ class Preflight:
 
     def sdkmanager(self) -> Optional[str]:
         found = ci_machine.which("sdkmanager", path=self.env.get("PATH"))
-        sdk = self.env.get("ANDROID_SDK_ROOT") or self.env.get("ANDROID_HOME") or ""
-        beside = os.path.join(sdk, "cmdline-tools", "latest", "bin", "sdkmanager")
-        if not found and sdk and ci_machine.is_executable(beside):
-            return beside
-        return found
+        beside = beside_sdk(self.env)
+        return chosen_sdkmanager(found, beside, ci_machine.is_executable(beside))
 
     def licences(self) -> None:
         sdkmanager = self.sdkmanager()

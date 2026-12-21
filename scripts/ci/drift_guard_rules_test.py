@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""drift_guard_rules.py: the pure readings behind the gauge rule (which changes need gauges, which trailers answer).
+
+    python3 scripts/ci/drift_guard_rules_test.py
+"""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+import drift_guard_rules as rules  # noqa: E402
+
+
+class GaugeRuleTest(unittest.TestCase):
+    def test_a_behaviour_change_needs_gauges_only_without_a_gauge_file_in_the_commit(self) -> None:
+        gauge = "worker/src/main/scala/services/metrics/X.scala"
+        self.assertFalse(rules.needs_gauges([], ["a"]))
+        self.assertTrue(rules.needs_gauges(["a"], ["a"]))
+        self.assertFalse(rules.needs_gauges(["a"], ["a", gauge]))
+
+    def test_unmet_claims_are_none_when_one_shipped_trailer_has_no_problem(self) -> None:
+        self.assertIsNone(rules.unmet_reasons(["x"], [None, "bad"]))
+        self.assertEqual(["'Gauges: x' gives no why (write 'Gauges: none -- <why>')", "bad"],
+                         rules.unmet_reasons(["x"], ["bad"]))
+        self.assertEqual([], rules.unmet_reasons([], []))
+
+    def test_a_finding_names_the_files_and_each_reason_and_none_when_a_claim_is_met(self) -> None:
+        self.assertEqual([], rules.missing_gauges(["w.scala"], None))
+        found = rules.missing_gauges(["w.scala"], ["why one"])
+        self.assertEqual(1, len(found))
+        self.assertIn("(w.scala) without its gauges", found[0])
+        self.assertIn("  why one.\n", found[0])
+
+    def test_a_gauges_none_trailer_with_a_why_answers_for_the_gauges(self) -> None:
+        self.assertTrue(rules.declares_none(["none -- the existing series see it"]))
+        self.assertFalse(rules.declares_none(["tbd"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -45,15 +45,9 @@ mixed	scripts/ci/check-security-headers.py:_opener	3
 mixed	scripts/ci/check-security-headers.py:check_host	4
 mixed	scripts/ci/check-security-headers.py:fetch	5
 mixed	scripts/ci/check-security-headers.py:redact	4
-mixed	scripts/ci/commit_rules_ci.py:CommitRules.base	6
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.check	9
-mixed	scripts/ci/commit_rules_ci.py:CommitRules.finish	4
-mixed	scripts/ci/commit_rules_ci.py:CommitRules.rule_sets	5
 mixed	scripts/ci/coupling_ratchet.py:split_check	4
-mixed	scripts/ci/coupling_splits.py:split_credit	9
-mixed	scripts/ci/drift_guard_rules.py:gauges_before_behaviour	9
 mixed	scripts/ci/drift_guard_rules.py:shipped_gauge_problem	6
-mixed	scripts/ci/drift_guard_rules.py:unmet_gauge_claims	6
 mixed	scripts/ci/identity_drift_check.py:Check.explore	3
 mixed	scripts/ci/identity_drift_check.py:Check.judged	8
 mixed	scripts/ci/identity_drift_check.py:Check.run	4
@@ -65,7 +59,6 @@ mixed	scripts/ci/identity_drift_check_judge.py:Judge.seed_diff	3
 mixed	scripts/ci/identity_judgements_lint.py:slice_replay.replay	7
 mixed	scripts/ci/identity_takes_check_base.py:LocalHistory.walk	5
 mixed	scripts/ci/identity_takes_check_head.py:Head.run_session	5
-mixed	scripts/ci/preflight.py:Preflight.sdkmanager	6
 mixed	scripts/ci/run_alert_backtest.py:backtest	6
 mixed	scripts/ci/run_convergence_bisect.py:bisect	7
 mixed	scripts/ci/run_drift_row.py:drift_row	5

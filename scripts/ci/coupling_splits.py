@@ -6,7 +6,8 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from functools import partial
+from typing import Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 import ci_machine
 from coupling_history import GitHistory, History
@@ -184,28 +185,55 @@ def split_credit(rng: str, before: Rows, after: Rows, fanouts: Optional[Fanouts]
     carries one); `explain` collects, per claim, what the judgement read."""
     claims = split_claims(rng) if claims is None else claims
     ctx = SplitContext(rng, before, after, fanouts, bool(claims), GitHistory())
-    admitted: Set[str] = set()
-    packages: Set[str] = set()
-    notes: List[str] = []
-    refused: List[str] = []
-    for name, named in claims:
-        original, refusal = claim_refusal(ctx, name, named, claims)
-        if original is None:
-            refused.append(refusal)
-            continue
-        known = set(ctx.now) | set(ctx.counts)
-        pieces = [resolve(n, known) or n for n in named] or ctx.added()
-        verdict = ctx.judge(original, pieces)
-        if explain is not None:
-            explain.append(verdict)
-        honest, line = judged_line(original, verdict)
-        if not honest:
-            refused.append(line)
-            continue
-        admitted |= set(pieces)
-        packages |= reached_packages(ctx.head, pieces, original, verdict.union)
-        notes.append(line)
-    return admitted, packages, notes, refused
+    judged = list(map(partial(judge_claim, ctx, claims, explain), claims))
+    return folded(judged)
+
+
+class Judged(NamedTuple):
+    """One claim's judgement: the pieces and packages it admits and its note, or its refusal ("" when admitted)."""
+    pieces: List[str]
+    packages: Set[str]
+    note: str
+    refusal: str
+
+
+def judge_claim(ctx: SplitContext, claims: Claims, explain: Optional[List[SplitExplanation]],
+                claim: Tuple[str, List[str]]) -> Judged:
+    name, named = claim
+    original, refusal = claim_refusal(ctx, name, named, claims)
+    if original is None:
+        return Judged([], set(), "", refusal)
+    return judged_claim(ctx, original, named, explain)
+
+
+def judged_claim(ctx: SplitContext, original: str, named: List[str], explain: Optional[List[SplitExplanation]]) -> Judged:
+    """A claim on a frozen class: its pieces judged (and explained, when asked), admitted when honest."""
+    pieces = chosen_pieces(named, set(ctx.now) | set(ctx.counts), ctx.added())
+    verdict = ctx.judge(original, pieces)
+    record_explained(explain, verdict)
+    honest, line = judged_line(original, verdict)
+    return admission(honest, line, pieces, reached_packages(ctx.head, pieces, original, verdict.union))
+
+
+def chosen_pieces(named: List[str], known: Set[str], added: List[str]) -> List[str]:
+    """The pieces a claim names (each resolved among the known classes), else the rows the range adds."""
+    return [resolve(n, known) or n for n in named] or added
+
+
+def record_explained(explain: Optional[List[SplitExplanation]], verdict: SplitExplanation) -> None:
+    if explain is not None:
+        explain.append(verdict)
+
+
+def admission(honest: bool, line: str, pieces: List[str], packages: Set[str]) -> Judged:
+    """The claim's outcome: its pieces, packages and note when honest, else its refusal."""
+    return Judged(pieces, packages, line, "") if honest else Judged([], set(), "", line)
+
+
+def folded(judged: List[Judged]) -> Tuple[Set[str], Set[str], List[str], List[str]]:
+    """All claims' admitted pieces, packages and notes, and every refusal, in claim order."""
+    return (set[str]().union(*(j.pieces for j in judged)), set[str]().union(*(j.packages for j in judged)),
+            [j.note for j in judged if j.note], [j.refusal for j in judged if j.refusal])
 
 
 def reached_packages(head: str, pieces: List[str], original: str, union: Set[str]) -> Set[str]:

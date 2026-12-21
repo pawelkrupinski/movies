@@ -183,5 +183,32 @@ class CommitRulesCiTest(cli_harness.ToolCase):
         self.assertNotEqual(0, self.ci("--base"))
 
 
+class RuleDecisionsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import commit_rules_ci
+        self.rules = commit_rules_ci
+
+    def test_the_range_starts_at_the_verified_ref_else_before_and_a_zero_before_is_none(self) -> None:
+        start = self.rules.start_of
+        self.assertIsNone(start(1, "abc\n", "b"))
+        self.assertEqual("abc", start(0, "abc\n", "b"))
+        self.assertEqual("b", start(0, "", "b"))
+        self.assertEqual("", start(0, "", None))
+        self.assertEqual("", start(0, "", self.rules.ZERO))
+
+    def test_each_rule_sets_status_is_said_and_merged_with_a_break_outranking_an_unreadable_range(self) -> None:
+        self.assertIn("every commit holds", self.rules.set_line("drift", 0))
+        self.assertIn("breaks the drift gate's drift rule", self.rules.set_line("drift", 1))
+        self.assertIn("could not be read", self.rules.set_line("drift", 2))
+        merged = self.rules.merged_status
+        self.assertEqual((0, 1, 2, 1, 1), (merged(0, 0), merged(0, 1), merged(0, 2), merged(1, 2), merged(1, 0)))
+
+    def test_only_a_clean_run_on_a_push_to_main_advances(self) -> None:
+        self.assertTrue(self.rules.advances(0, self.rules.pushed_to_main("refs/heads/main", "push")))
+        self.assertFalse(self.rules.advances(1, True))
+        self.assertFalse(self.rules.pushed_to_main("refs/heads/main", "pull_request"))
+
+
 if __name__ == "__main__":
     unittest.main()
