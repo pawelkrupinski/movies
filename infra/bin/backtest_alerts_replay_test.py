@@ -22,7 +22,9 @@ replay = importlib.util.module_from_spec(_SPEC)
 _LOADER.exec_module(replay)
 
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts", "lib"))
+from seams.tool_clock import SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from seams.tool_http import Http  # noqa: E402
 from tool_process import Captured, Command, RecordingRunner  # noqa: E402
 
 LOG = "  - IdentityFilmListingsLost should not fire\n  - MemoryAvailableLow (fired)\n"
@@ -144,6 +146,29 @@ class LocalReplayValuesTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             with self.assertRaises(replay.StepFailed):
                 replay.unpacked_trees([("base", "a" * 40)], scratch, Files.here(), ShippingRunner(["archive"]), {"PATH": "/bin"})
+
+
+class HeadArchiveRefusingRunner(ShippingRunner):
+    """git names each revision as its own commit but cannot archive the head's (`b` * 40); every other command succeeds."""
+
+    def captured(self, command: Command) -> Captured:
+        if command.argv[1] == "rev-parse":
+            return Captured(0, command.argv[-1].split("^")[0] + "\n", "")
+        return super().captured(command)
+
+    def fails(self, command: Command) -> bool:
+        return command.argv[:3] == ["git", "archive", "b" * 40]
+
+
+class LocalStepFailedTest(unittest.TestCase):
+    def test_a_local_step_failing_for_the_head_names_the_head(self) -> None:
+        args = replay.argparse.Namespace(from_run=None, alert=["A"], group=[], local=True, base="a" * 40, head="b" * 40,
+                                         days=14.0, offline=False, host="host")
+        runner = HeadArchiveRefusingRunner([])
+        err = io.StringIO()
+        with tempfile.TemporaryDirectory() as scratch, contextlib.redirect_stderr(err):
+            status = replay.verdict(args, ["x"], scratch, Files.here(), Http.here(), SystemClock(), {"PATH": "/bin"}, runner)
+        self.assertEqual((2, "replay failed (harness error, exit 2) for: head\n"), (status, err.getvalue()))
 
 
 class VerdictTextTest(unittest.TestCase):

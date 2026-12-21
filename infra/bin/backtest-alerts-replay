@@ -173,19 +173,24 @@ UNPACK = 'd=$(mktemp -d /tmp/backtest-replay.XXXXXXXX) && echo "$d" && tar -x -C
 
 
 class StepFailed(Exception):
-    """A replay step did not finish: its revision's verdict is ERROR (the message names the step)."""
+    """A replay step did not finish: the verdict of `label`'s revision is ERROR (the message names the step). A step of no
+    one revision (the local copy's preparation) fails the base."""
+
+    def __init__(self, step: str, label: str = "base") -> None:
+        super().__init__(step)
+        self.label = label
 
 
-def required(done: bool, step: str) -> None:
-    """StepFailed(`step`) unless the step `done`."""
+def required(done: bool, step: str, label: str = "base") -> None:
+    """StepFailed(`step`, `label`) unless the step `done`."""
     if not done:
-        raise StepFailed(step)
+        raise StepFailed(step, label)
 
 
-def archive_of(sha: str, runner: Runner, env: Mapping[str, str]) -> bytes:
-    """The tar stream of `git archive <sha> infra scripts`; StepFailed when git could not make it (its stderr this process's)."""
+def archive_of(sha: str, runner: Runner, env: Mapping[str, str], label: str = "base") -> bytes:
+    """The tar stream of `git archive <sha> infra scripts`; StepFailed for `label` when git cannot (its stderr ours)."""
     made = runner.capture(Command(["git", "archive", sha, "infra", "scripts"], env, stderr_through=True))
-    required(made.code == 0, "git archive %s" % sha)
+    required(made.code == 0, "git archive %s" % sha, label)
     return made.stdout_bytes
 
 
@@ -272,13 +277,14 @@ def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], l
 def unpacked_trees(revisions: List[Tuple[str, str]], scratch: str, files: Files, runner: Runner,
                    env: Mapping[str, str]) -> Dict[str, str]:
     """{label: directory} of each revision's `git archive`, unpacked under `scratch`; StepFailed when one cannot be."""
-    return {label: unpacked_tree(os.path.join(scratch, label), sha, files, runner, env) for label, sha in revisions}
+    return {label: unpacked_tree(label, os.path.join(scratch, label), sha, files, runner, env) for label, sha in revisions}
 
 
-def unpacked_tree(tree: str, sha: str, files: Files, runner: Runner, env: Mapping[str, str]) -> str:
+def unpacked_tree(label: str, tree: str, sha: str, files: Files, runner: Runner, env: Mapping[str, str]) -> str:
+    """`label`'s revision unpacked into `tree`; StepFailed for `label` when git cannot archive it or tar unpack it."""
     files.make_directories(tree)
-    untarred = runner.run(Command(["tar", "-x", "-C", tree], env, input=archive_of(sha, runner, env)))
-    required(untarred == 0, "unpack %s" % sha)
+    untarred = runner.run(Command(["tar", "-x", "-C", tree], env, input=archive_of(sha, runner, env, label)))
+    required(untarred == 0, "unpack %s" % sha, label)
     return tree
 
 
@@ -347,8 +353,8 @@ def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str, files: 
     try:
         verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http, clock, env, runner) if args.local
                     else remote_verdicts(args, revisions, log_path, scope, files, env.get("BACKTEST_REPLAY_PROMETHEUS_BINARY"), runner, env))
-    except StepFailed:  # a local step failed: no revision has a verdict
-        verdicts = {"base": "ERROR"}
+    except StepFailed as failed:  # a local step failed: the revision it failed for is the harness error
+        verdicts = {failed.label: "ERROR"}
     return reported(argv, verdicts)
 
 
