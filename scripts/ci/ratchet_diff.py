@@ -18,8 +18,8 @@
 # printed `js <kind>` (js-quality-baseline.tsv, the library's ratchets.js_quality: no move credit); the Swift and Kotlin
 # ratchets', `swift <kind>` / `kotlin <kind>` ({swift,kotlin}-quality-baseline.tsv, the library's ratchets.file_quality);
 # the Nix, Terraform and Twirl-markup ratchets', `nix <kind>` ... ({nix,terraform,twirl}-quality-baseline.tsv, the library's ratchets.file_quality);
-# the Python ratchet's `py <kind>` (py-quality-baseline.tsv, scripts/ci/py_quality_ratchet.py: `py pyright` the annotation debt, `py pyright-other` limit 0 and
-# no row, no trailer admits one; read from the committed baselines only);
+# the Python ratchets', `py <kind>` (py-quality-baseline.tsv, the library's ratchets.py_quality) and `types <kind>` (py-types-baseline.tsv, ratchets.py_types:
+# `types pyright` the annotation debt, `types pyright-other` limit 0 and no row, no trailer admits one; read from the committed baselines only);
 # the no-synchronized ratchet's `sync sync-use` / `sync lock-use` (synchronized-baseline.tsv, scripts/ci/nosync_report.py: limit 0; no trailer for the first, `Design:` for the second);
 # and the shell migration gate's shell-* rows (shell-baseline.tsv, scripts/design-rules/shell_gate.py). Each changed row is marked
 #   fell      its value fell

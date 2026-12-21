@@ -1,7 +1,7 @@
 """PINNED NODE TOOLS, installed OUTSIDE the checkout: a tool's package.json and its lock, `npm ci`'d once per lock into
 ~/.cache/kinowo/<tool>/<lock hash> ($KINOWO_TOOL_CACHE for ~/.cache/kinowo, else $XDG_CACHE_HOME/kinowo) and shared by
 every worktree -- a node_modules left in the tree was read by the next self-test's `grep -r` (Order independence #99).
-Used by scripts/js_quality_report.py (ESLint, jscpd, dependency-cruiser) and scripts/py-quality/pyright.py (pyright);
+Used by scripts/js_quality_report.py (ESLint, jscpd, dependency-cruiser) and the library's pyright_run;
 each keys its own directory and says its own errors.
 
   cache_root(env)                              ~/.cache/kinowo, or where the environment moves it

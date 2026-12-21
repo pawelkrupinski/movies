@@ -1,6 +1,6 @@
 """A FAMILY OF IMPLEMENTATIONS, REVIEWED AS ONE, for Python and JS/TS (CLAUDE.md, "A family of implementations is reviewed as
 one"; the owner, 2026-12-15: "measure families in Python and TypeScript/JS too, with the same density score as Scala"). The
-rule core: ONE implementation of ratchets.quality.Families' measure over the types an extractor reads (python_families.py from `ast`,
+rule core: ONE implementation of ratchets.quality.Families' measure over the types an extractor reads (the library's family_python from `ast`,
 scripts/js-quality/family-facts.js from the parsers ESLint uses), so a Python Protocol and a TS interface are judged exactly as
 a Scala trait is.
 

@@ -1,4 +1,4 @@
-"""WHAT THE QUALITY REPORTS SHARE (scripts/py-quality/report.py, the shared library's file-level gate): a function's key in
+"""WHAT THE QUALITY REPORTS SHARE (the shared library's file-level gate): a function's key in
 a baseline, the worst rows as markdown, and the ratchet's command line."""
 from __future__ import annotations
 

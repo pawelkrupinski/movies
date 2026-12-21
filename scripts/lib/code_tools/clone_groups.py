@@ -1,4 +1,4 @@
-"""THE CLONE GROUPS, over any language's tokens (what the quality measures share: scripts/py-quality/clones.py splits
+"""THE CLONE GROUPS, over any language's tokens (what the quality measures share: the library's py_clones splits
 Python, the shared library's Swift and Kotlin measure through lizard): every run of MIN_TOKENS or more tokens
 appearing twice or more -- in one file or across files -- as jscpd's `mild` mode finds them for the JS ratchet, names
 kept as written (two copies differing only in a name are no clone). Copies whose spans overlap are joined into one

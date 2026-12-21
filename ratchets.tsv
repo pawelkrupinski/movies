@@ -20,6 +20,16 @@ setting	design-split-credit	yes
 setting	python-roots	scripts .github/scripts infra/bin infra/nix/bin infra/nix/files android/scripts ios/scripts
 setting	python-test-markers	_test.py
 setting	python-extensionless	yes
+# THE PYTHON QUALITY AND TYPING GATES (ratchets.py_quality, ratchets.py_types; scripts/py-quality-report is their entry): the families
+# and the migrated tools' files are what only movies measures, from scripts/py-quality-report; pyright finds numpy in the pinned venv.
+setting	quality-baseline	test/resources/py-quality-baseline.tsv
+setting	python-extra-rows	python3 -B scripts/py_quality_report.py --extra-rows
+setting	python-strict-files	python3 -B scripts/py_quality_report.py --strict-files
+setting	pyright-baseline	test/resources/py-types-baseline.tsv
+setting	pyright-config	pyrightconfig.json
+setting	pyright-skip-markers	_test.py
+setting	pyright-roots	scripts .github/scripts infra/bin infra/nix/bin infra/nix/files android/scripts ios/scripts
+setting	pyright-python-env	scripts/python-venv scripts/numpy-requirements.txt numpy
 design-source	swift:prefix	ios/Kinowo/
 design-source	kotlin:prefix	android/
 design-source	kotlin:contains	/src/main/

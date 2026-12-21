@@ -12,7 +12,7 @@ the library over movies' own tree.
 `before` is the release this checkout PINS: the vendor/ratchets of HEAD, exported by `git archive` into target/library-parity/.
 The judges and the measures are movies' own scripts, run with $RATCHETS_LIBRARY_PYTHON pointing at the side's `python/`:
 the shell gate (shell_gate.py), the no-synchronized ratchet (scripts/nosync-report) and the design gate and naming lint (design_check.py,
-naming_lint.py), over the shell measure, the workflow run-block measure, the monitor-use measure and the design measure the library holds. A measure that moves onto the library joins `JUDGES`, `UPDATES`
+naming_lint.py) and the Python quality gate (py_quality_report.py --check-quality; the typing gate's pyright is the library's pinned one, its baseline compared by `update`), over the shell measure, the workflow run-block measure, the monitor-use measure and the design measure the library holds. A measure that moves onto the library joins `JUDGES`, `UPDATES`
 and `measure_rows` here in the commit that moves it. Spec: library_parity_test.py."""
 from __future__ import annotations
 
@@ -32,7 +32,8 @@ import tool_process  # noqa: E402
 from seams import tool_files  # noqa: E402
 
 ROOT = ratchets_path.ROOT
-BASELINES = ("test/resources/shell-baseline.tsv", "test/resources/synchronized-baseline.tsv", "test/resources/design-baseline.tsv")
+BASELINES = ("test/resources/shell-baseline.tsv", "test/resources/synchronized-baseline.tsv", "test/resources/design-baseline.tsv",
+             "test/resources/py-quality-baseline.tsv", "test/resources/py-types-baseline.tsv")
 SIDES = ("before", "after")
 VERBS = {"rows": 1, "verdict": 1, "update": 0}  # each verb and the arguments it takes after the side
 EXPORTS = os.path.join("target", "library-parity")
@@ -40,10 +41,11 @@ LIBRARY_DIRECTORIES = ("python", "defaults", "node")  # what a gate reads of the
 LIBRARY_PATHS = tuple(f"vendor/ratchets/{directory}" for directory in LIBRARY_DIRECTORIES)
 JUDGES: Tuple[Tuple[str, ...], ...] = (
     (sys.executable, "-B", "scripts/design-rules/shell_gate.py", "check"), ("scripts/nosync-report", "--check"),
-    (sys.executable, "-B", "scripts/design-rules/design_check.py", "check"), (sys.executable, "-B", "scripts/design-rules/naming_lint.py", "check"))
+    (sys.executable, "-B", "scripts/design-rules/design_check.py", "check"), (sys.executable, "-B", "scripts/design-rules/naming_lint.py", "check"),
+    (sys.executable, "-B", "scripts/py_quality_report.py", "--check-quality"))
 UPDATES: Tuple[Tuple[str, ...], ...] = (
     (sys.executable, "-B", "scripts/design-rules/shell_gate.py", "update"), ("scripts/nosync-report", "--update"),
-    (sys.executable, "-B", "scripts/design-rules/design_check.py", "update"))
+    (sys.executable, "-B", "scripts/design-rules/design_check.py", "update"), ("scripts/py-quality-report", "--update"))
 
 
 class CouldNotMeasure(Exception):

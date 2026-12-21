@@ -379,11 +379,6 @@ mixed	scripts/page_tests_local.py:PageTests.row	4
 mixed	scripts/page_tests_local.py:PageTests.rows	7
 mixed	scripts/pre_push.py:checkout	4
 mixed	scripts/pure_move_check.py:check	5
-mixed	scripts/py-quality/pyright.py:install	3
-mixed	scripts/py-quality/pyright.py:python_directory	3
-mixed	scripts/py-quality/pyright.py:run	4
-mixed	scripts/py-quality/pyright.py:run_staged	4
-mixed	scripts/py-quality/report.py:run	4
 mixed	scripts/python-venv:serve	3
 mixed	scripts/python-venv:settle	3
 mixed	scripts/ratchet_diff_cli.py:guard_checkout	4

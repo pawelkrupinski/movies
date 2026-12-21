@@ -268,9 +268,9 @@ class RatchetPathsTest(PlanCase):
 
     def test_py_quality(self):
         paths = ["scripts/x.py", "scripts/x_test.py", "scripts/a-python-tool", "scripts/a-tool", "infra/bin/y.py",
-                 "test/resources/py-quality-baseline.tsv", "pyrightconfig.json", "docs/z.py"]
+                 "test/resources/py-quality-baseline.tsv", "test/resources/py-types-baseline.tsv", "pyrightconfig.json", "docs/z.py"]
         self.assertEqual(["scripts/x.py", "scripts/a-python-tool", "infra/bin/y.py",
-                          "test/resources/py-quality-baseline.tsv", "pyrightconfig.json"],
+                          "test/resources/py-quality-baseline.tsv", "test/resources/py-types-baseline.tsv", "pyrightconfig.json"],
                          self.plan("--py-quality-plan", paths))
 
 

@@ -13,7 +13,6 @@ from typing import Dict, List, Optional, Tuple
 import coupling_ratchet
 import estimate_lint
 import nosync_report
-import py_quality_ratchet
 import quality_gates
 import quality_ratchet
 
@@ -67,9 +66,10 @@ def build() -> List[Family]:
                zero_limit=quality_gates.FAMILY_KINDS[1:]),  # a family's smell components: every row is past 0
         *[Family(language, spec.baseline, _frozen(quality_gates.file_kinds(language)), spec)  # the library's file-level gates, by the registry's rows
           for language, spec in sorted(quality_gates.file_specs().items(), key=lambda item: FILE_ORDER.index(item[0]))],
-        Family("py", py_quality_ratchet.BASELINE, _frozen(py_quality_ratchet.SPEC.kinds), py_quality_ratchet.SPEC,
-               zero_limit=(py_quality_ratchet.DEBT, py_quality_ratchet.OTHER, "copies", "cycle") + py_quality_ratchet.FAMILY_KINDS[1:],
-               measured=False),
+        Family("py", quality_gates.py_spec().baseline, quality_gates.py_kinds(), quality_gates.py_spec(),
+               zero_limit=("copies", "cycle") + quality_gates.FAMILY_KINDS[1:], measured=False),
+        Family("types", quality_gates.types_spec().baseline, quality_gates.types_kinds(), quality_gates.types_spec(),
+               zero_limit=quality_gates.types_kinds(), measured=False),
         Family("sync", nosync_report.SPEC.baseline, nosync_measure.KINDS, nosync_report.SPEC, zero_limit=nosync_measure.KINDS),
         Family("design", DESIGN_BASELINE, DESIGN_KINDS, zero_limit=tuple(k for k in DESIGN_KINDS if k not in DESIGN_LIMITED), measured=False),
         Family("estimates", estimate_lint.BASELINE, (estimate_lint.KIND,), estimate_lint.SPEC, zero_limit=(estimate_lint.KIND,), measured=False),

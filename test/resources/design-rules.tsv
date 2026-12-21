@@ -243,7 +243,7 @@ layer	py	scripts/lib/governor	2	the machine's governor: JVM slots, tickets, its 
 layer	py	scripts/lib/vcs	2	GitHub through gh: the API, bounded downloads, workflow dispatches
 layer	py	scripts/lib/harness	2	the black-box test harness and the sandbox closure a self-test copies
 layer	py	scripts/lib/web_templates	2	what reads the web tier's Twirl templates as the code they hold: the inline <script>s as virtual JavaScript files
-layer	py	scripts/lib/family_measure	2	the family measure (CLAUDE.md, "A family of implementations is reviewed as one") the Python and JS/TS quality reports share: the core, its rows and the two extractors
+layer	py	scripts/lib/family_measure	2	the family measure (CLAUDE.md, "A family of implementations is reviewed as one") the JS/TS quality report shares: the core, its rows and the JS extractor (the Python one is the library's)
 layer	py	scripts/lib/code_tools	2	what the quality and refactoring tools share: the pinned node tools, the deployed Scala, the scalafix and touched-code trees
 layer	py	scripts/lib/script_tests/select	2	which self-tests run-script-tests runs: found, changed, floored, selected
 layer	py	scripts/lib/pre_push_hook/plan	2	the pre-push hook's plan: the paths a push changes, its modes, units, lints and the repository it reads
@@ -259,7 +259,7 @@ layer	py	scripts/lib/identity_tooling	5	identity-tools.sh's Python: the refs mea
 layer	py	scripts	6	the repository's tools, beside the CI gates they share code with
 layer	py	scripts/ci/runner_scheduling	0	ci-runner's movies runner scheduler, fetched file by file at a pinned commit: it imports nothing of the repository
 layer	py	scripts/ci	6	the CI and pre-push gates and the measures they hold, beside the tools
-layer	py	scripts/py-quality	7	the Python quality measure, over the ratchet engine in scripts/ci
+layer	py	scripts/py-quality	7	the migrated tools' list (the rest of the Python quality measure is the shared library's)
 layer	py	.github/scripts	7	the workflows' own steps, over the tools and the library
 layer	py	scripts/ml-identity	7	the identity model experiments, over the CI readers
 layer	py	infra/bin	7	the fleet's operator tools, over the library

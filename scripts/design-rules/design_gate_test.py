@@ -12,7 +12,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [os.path.join(ROOT, "scripts", name) for name in ("ratchets_lib", "lib", "ci", "py-quality")]
+sys.path[:0] = [os.path.join(ROOT, "scripts", name) for name in ("ratchets_lib", "lib", "ci")]
 import ratchets_path  # noqa: E402
 ratchets_path.enable()
 import design_rules  # noqa: E402
@@ -60,8 +60,8 @@ class TableTest(unittest.TestCase):
         for kind, constant in (("data-methods", "MethodCut"), ("data-decisions", "DecisionCut"),
                                ("datafanout", "DataFanOutLimit"), ("databag", "DataBagLimit")):
             self.assertEqual(RULES.limit(kind), float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/DataCoupling.scala", rf"val {constant} = (\d+)")), kind)
-        import clones  # scripts/py-quality's
-        self.assertEqual(RULES.limit("clone-tokens"), clones.MIN_TOKENS)
+        from ratchets import clone_groups  # the library's Python clone groups
+        self.assertEqual(RULES.limit("clone-tokens"), clone_groups.MIN_TOKENS)
         self.assertEqual(RULES.limit("clone-tokens"), float(self.scala_constant("vendor/ratchets/node/js-quality/clones.js", r"MinTokens = (\d+)")))
 
 

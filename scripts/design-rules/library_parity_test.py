@@ -36,7 +36,7 @@ class Judges(tool_process.RecordingRunner):
 
     def __init__(self, shell_code: int = 0, nosync_code: int = 0) -> None:
         super().__init__()
-        self.codes = {"shell_gate.py": shell_code, "nosync-report": nosync_code}
+        self.codes = {"shell_gate.py": shell_code, "nosync-report": nosync_code, "py_quality_report.py": 0}
 
     def captured(self, command: tool_process.Command) -> tool_process.Captured:
         argv = list(command.argv)
@@ -88,7 +88,8 @@ class LibraryParityTest(unittest.TestCase):
         runner, files = Judges(), tool_files.Files.in_memory("/work")
         verdict("before", runner, files)
         verdict("after", runner, files)
-        before, after = runner.judges()[:2], runner.judges()[2:]
+        each = len(runner.judges()) // 2  # one run of the judges per side
+        before, after = runner.judges()[:each], runner.judges()[each:]
         self.assertTrue(all(c.env[ratchets_path.OVERRIDE].endswith("/target/library-parity/abc") for c in before))
         self.assertTrue(all(ratchets_path.OVERRIDE not in c.env for c in after))  # a stale override never reaches the vendored side
         self.assertTrue(files.is_file(os.path.join(library_parity.ROOT, "target/library-parity/abc/ratchets/a.py")))

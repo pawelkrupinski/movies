@@ -23,7 +23,7 @@ GH_RELEASE = os.path.join(ROOT, "scripts/ci/gh-release.sh")
 TOOL_CONVENTIONS = os.path.join(ROOT, "scripts/tool-conventions")  # a release write, retried on GitHub's transient answers
 
 
-class Discard(io.TextIOBase):
+class Discard(io.StringIO):
     """A stdout that keeps nothing: what `> /dev/null` was, no file opened and no output held."""
 
     def write(self, text: str) -> int:

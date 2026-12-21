@@ -1,4 +1,4 @@
-"""THE MIGRATED TOOLS (scripts/py-quality/report.py; the owner, 2026-11-23): the files of the shell-to-Python migration's
+"""THE MIGRATED TOOLS (scripts/py_quality_report.py `--strict-files`; the owner, 2026-11-23): the files of the shell-to-Python migration's
 tools, held to every limit with NO baseline row -- a row there is refused even under its kind's trailer ("migrated tools
 stay under the bar -- split it"). They are every tool scripts/shell-py-progress/migrate-tools.tsv lists (its path, and
 its path now), and every `.py` file new since the migration's base (the list's header, `its base <sha>`) that one of
@@ -11,8 +11,8 @@ import os
 import re
 from typing import Callable, Dict, Iterable, List, Mapping, Set, Tuple
 
-import tool_git
-from seams.tool_files import Files
+from ratchets import tool_git
+from ratchets.seams.tool_files import Files
 
 TOOLS = "scripts/shell-py-progress/migrate-tools.tsv"
 BASE = re.compile(r"\bits base ([0-9a-f]{7,40})\b")

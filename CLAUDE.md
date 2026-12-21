@@ -299,7 +299,7 @@ an `adapter` row's module -- inject it; `state`: module-level names a function w
 `import-io`: IO when a module loads). Its exemptions (`test/resources/design-exemptions.tsv`) take the coupling
 exemptions' dated, specific why and their limit (the value exempted: a rise past it refused, a fall recorded by
 lowering it); a row added carries `Naming:`, `Design:` or `Coupling:`, and no trailer adds a baseline row (only a
-`Coupling: split of` commit's split credit raises one). Only the pinned pyright's `scripts/py-quality/package.json` and lock are copied to agentctl now (its `devtools/vendor.py`, a mechanical sync); the design rules and the ratchet engine are the shared library's. **The split credit for importers** (the owner, 2026-11-27; `vendor/ratchets/python/ratchets/splits.py`,
+`Coupling: split of` commit's split credit raises one). The pinned pyright is the library's (`vendor/ratchets/node/pyright`, nothing of it copied to agentctl any more); the design rules and the ratchet engine are the shared library's. **The split credit for importers** (the owner, 2026-11-27; `vendor/ratchets/python/ratchets/splits.py`,
 every language): a commit whose final trailer block says `Coupling: split of <X> into <A>[, <B>]` may raise an
 importer's `fanout` row by at most the pieces it newly imports, only where its reads of each piece were reads of X's
 own names at the base and it gained no other collaborator; the row is re-frozen there and falls as callers move to
@@ -585,9 +585,9 @@ dated `quality-exceptions.tsv` row, no trailer adding a baseline row (THE NEW-CO
 (the library's `ratchets.js_quality`, configured by the `quality-language js` row of `ratchets.tsv`; its measure is the library's node package, `vendor/ratchets/node/js-quality`; the families and the Twirl templates' inline scripts, which only movies measures, are its `extra-rows` command, `scripts/js-quality-report --extra-rows`)
 records falls, and `scripts/ratchet-diff` lists its rows as `js <kind>`. Tests, page tests, Playwright and scripts are
 reported (`scripts/js-quality-report`), never gated. No rename credit: a moved file's rows are new rows.
-**The Python quality ratchet** (the owner, 2026-11-22, with the shell-to-Python migration; pre-push `pyquality`) holds every
+**The Python quality ratchet** (the owner, 2026-11-22, with the shell-to-Python migration; pre-push `pyquality`; the shared library's `ratchets.py_quality` and `ratchets.py_types`, run through `scripts/py_quality_report.py`, with this repository's families, strict files and Python environment given as `ratchets.tsv` settings) holds every
 Python tool (`scripts/`, `.github/scripts/`, `infra/bin/`, `infra/nix/files/`, `android/` / `ios/scripts/`) to
-`test/resources/py-quality-baseline.tsv` on the same limits and trailers, plus strict pyright in two kinds (the Unknown{Variable,Argument,Member,Lambda}Type cascade rules and reportMissingImports are warnings, not counted: `docs/pyright-rules-review.md`):
+`test/resources/py-quality-baseline.tsv` on the same limits and trailers, plus strict pyright (its own `test/resources/py-types-baseline.tsv`) in two kinds (the Unknown{Variable,Argument,Member,Lambda}Type cascade rules and reportMissingImports are warnings, not counted: `docs/pyright-rules-review.md`):
 **annotation debt** (`pyright <file>`: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument), frozen per-file rows that only fall (a file kept past it: a dated `pyright` row of `quality-exceptions.tsv` under `Typing:`; no trailer raises a row), and **every other error rule** (`pyright-other`: an argument, a return, an attribute, an unused name, ...), limit 0 and NO row, ever -- refused outright like nosync's `sync-use`: no `Typing:` trailer, exemption or `--update` admits one (the owner, 2026-12-07: "don't allow these to raise for any reason in the future"; agentctl's `quality/` holds the same split); `scripts/py-quality-report --update` records falls. **A migrated tool has no row** (the owner, 2026-11-23): a
 tool of `scripts/shell-py-progress/migrate-tools.tsv` and every `.py` file new since the migration's base that it reaches
 (`scripts/py-quality/migrated.py`) past a limit is refused even with a trailer -- "migrated tools stay under the bar --
@@ -844,7 +844,7 @@ The ONLY way in for a family kept on purpose is a dated `family` row of `scala-m
 the ones past it (`weekly_exceptions.py --families`). `scripts/ratchet-explain family <root>` lists the members,
 clones, concepts, bypasses and drift behind a row. **Python and JS/TS too** (the owner, 2026-12-15: "measure families in Python
 and TypeScript/JS too ... with the same density score"): one measure, `scripts/lib/family_measure/families.py`, over two extractors --
-`python_families.py` (`ast`: a `Protocol` or ABC, its members the classes naming it AND, Protocols being structural, every concrete
+the library's `ratchets.family_python` (`ast`: a `Protocol` or ABC, its members the classes naming it AND, Protocols being structural, every concrete
 class defining all its defs in a source that sees it; where a value is passed in its place is not read) and
 `scripts/js-quality/family-facts.js` (an `interface` declaring a method, or an abstract class; its members by `implements` /
 `extends` and every object literal typed as it: `const x: I = {..}`, `satisfies` / `as I`, a function returning `I`) -- with the

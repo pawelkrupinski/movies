@@ -1,33 +1,27 @@
-# THE PYTHON QUALITY BASELINE (scripts/py-quality-report --update writes it; scripts/ci/py_quality_ratchet.py holds
-# every push touching the Python tools to it). Every function, file, clone set and module of the Python under scripts/
-# and .github/scripts/ past a limit, frozen, and every file's strict pyright errors:
+# THE PYTHON QUALITY BASELINE (python3 -m ratchets.py_quality update writes it; the `ratchets` CI job holds every push to
+# it). Every function, file, clone set and import cycle of the held Python past a limit, frozen at its value:
 #   limit         each kind's limit: a key without a row stays at or below it
 #   cognitive / cyclomatic / inner-defs   <file>:<function>[#n]                 Complexity:
 #   method-lines <file>:<function>[#n], file-lines <file>                       Length:
-#   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
+#   copies <file>|<file>... (clone groups spanning exactly them)                Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
-#   pyright <file> (annotation debt: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument)   Typing:
-#   pyright-other <file> (every other strict error rule): limit 0, never a row -- no trailer admits one
-#   family <file>:<Root> (every family of implementations: its score), family-clones / -concepts / -bypass / -over-limit /
-#     -drift its smells: no trailer admits a rise (scripts/lib/family_measure/families.py; kept on purpose: family-exceptions.tsv)
-# A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (2026-12-16): a key kept on
-# purpose is a dated row of test/resources/quality-exceptions.tsv (its kind's trailer on the commit adding it; a family's:
-# family-exceptions.tsv). Self-tests are reported, not held.
-limit	pyright-other	0
-limit	family	20
-limit	family-clones	0
-limit	family-concepts	0
-limit	family-bypass	0
-limit	family-over-limit	0
-limit	family-drift	0
+#   scanned python-files: how many files the measure read (its vacuity floor)
+#   family <file>:<Root> and its family-clones / -concepts / -bypass / -over-limit / -drift smells (the extra rows): every
+#     family frozen with its smells, no trailer admits a rise
+# A row may only fall (update records it, no trailer); NO trailer adds or raises a row, nor a limit; a key kept on purpose is
+# a dated row of the quality exceptions table (its kind's trailer on the commit adding it). Self-tests are not held.
 limit	cognitive	10
 limit	cyclomatic	10
 limit	inner-defs	2
 limit	method-lines	50
 limit	file-lines	500
 limit	copies	0
-limit	clone-tokens	50
 limit	cycle	0
-limit	pyright	0
+limit	family	20
+limit	family-clones	0
+limit	family-concepts	0
+limit	family-bypass	0
+limit	family-over-limit	0
+limit	family-drift	0
 family	scripts/lib/mongo/port_probe.py:PortProbe	0
 family	scripts/lib/tool_process.py:Runner	0

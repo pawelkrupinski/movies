@@ -1,0 +1,8 @@
+# THE STRICT TYPING BASELINE (python3 -m ratchets.py_types update writes it; the `ratchets` CI job holds every push to it).
+# Every tracked Python file with strict pyright errors, frozen at today's count:
+#   limit          each kind's limit (0): a file without a row holds none (a limit is never raised)
+#   pyright        <key>, its annotation debt: missing or unknown parameter types, bare generics. Only falls.
+#   pyright-other  <key>, every other error rule: kept at zero, so no row is ever written
+# A row may only fall (update records it, no trailer); a row added or raised is refused whatever a commit says; no exceptions row admits either kind.
+limit	pyright	0
+limit	pyright-other	0

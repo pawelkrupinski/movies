@@ -96,6 +96,7 @@ MOVIES = Repo("movies", (
     Baseline("test/resources/duplication-baseline.tsv", "quality", "scala"),
     Baseline("test/resources/coupling-baseline.tsv", "quality", "scala"),
     Baseline("test/resources/py-quality-baseline.tsv", "quality", "py"),
+    Baseline("test/resources/py-types-baseline.tsv", "quality", "py"),
     Baseline("test/resources/js-quality-baseline.tsv", "quality", "js"),
     Baseline("test/resources/swift-quality-baseline.tsv", "quality", "swift"),
     Baseline("test/resources/kotlin-quality-baseline.tsv", "quality", "kotlin"),

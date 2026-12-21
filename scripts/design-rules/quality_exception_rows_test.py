@@ -2,7 +2,7 @@
 """THE QUALITY EXCEPTIONS' ROWS (quality_exception_rows.py): a row with a date and a specific why, added under its kind's
 trailer, passes; a generic why, a missing date, a row of a kind the table does not hold, or a row added without its kind's
 trailer (another kind's does not count) is refused. The limits are the quality ratchets' to hold (quality_ratchet_test.py,
-py_quality_ratchet_test.py, and the library's test_js_gate_verdicts.py)."""
+the library's py_quality tests, and the library's test_js_gate_verdicts.py)."""
 from __future__ import annotations
 
 import contextlib

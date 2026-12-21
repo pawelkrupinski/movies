@@ -43,5 +43,5 @@ WATCHED: Dict[str, Tuple[str, ...]] = {
                    "test/resources/py-quality-baseline.tsv"),
     "Length": ("test/resources/length-baseline.tsv",),
     "Duplication": ("test/resources/duplication-baseline.tsv",),
-    "Typing": ("test/resources/py-quality-baseline.tsv",),
+    "Typing": ("test/resources/py-types-baseline.tsv",),
     "Naming": (BASELINE,)}
