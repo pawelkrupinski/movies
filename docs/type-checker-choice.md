@@ -3,7 +3,7 @@
 The owner, 2026-11-29: "switch if it's better otherwise switch the other way" -- movies (strict pyright, `pyquality`)
 and agentctl (`mypy --strict`, its `types` ratchet) use ONE checker, whichever the evidence favours.
 
-**Verdict: strict pyright**, at the library's pin (`vendor/ratchets/node/pyright`; movies' own `scripts/py-quality/package.json`, pyright 1.1.414, was its origin) and rule set
+**Verdict: strict pyright**, at the library's pin (`vendor/ratchets/node/pyright`; movies' own pinned package, pyright 1.1.414, was its origin) and rule set
 (`pyrightconfig.json`: strict; the Unknown{Variable,Argument,Member,Lambda}Type cascade and reportMissingImports are
 warnings, `pyright-rules-review.md`). agentctl switches. movies is unchanged.
 
