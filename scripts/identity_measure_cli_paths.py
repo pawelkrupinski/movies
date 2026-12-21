@@ -105,7 +105,9 @@ class TakePaths:
 
     def answers(self, b0: str, stored: Tuple[str, str, int], base: str, head: str, patterns: str) -> bool:
         run, h0, at = stored
-        return self.current(run, at) and self.holds_commits(b0, h0) and self.unmoved_from(b0, h0, base, head, patterns)
+        checks = (partial(self.current, run, at), partial(self.holds_commits, b0, h0),
+                  partial(self.unmoved_from, b0, h0, base, head, patterns))
+        return all(check() for check in checks)  # in order, each asked only when the ones before it held
 
     def holds_commits(self, b0: str, h0: str) -> bool:
         """This clone still holds the stored base and head commits (a path missing at a revision is no answer)."""
