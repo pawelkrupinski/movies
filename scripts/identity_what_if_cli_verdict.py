@@ -102,15 +102,16 @@ class Verdicts:
 def pure_move(ctx: Context) -> bool:
     """A range that only moves code (scripts/pure-move-check) resolves nothing: True when it did, its verdicts
     recorded. Not for --bisect, nor a `.` head with uncommitted edits (the check reads commits)."""
+    if skips_pure_move(ctx.o.bisect_good, ctx.env.get("KINOWO_PURE_MOVE_CHECKED", "")):
+        return False
     moved = pure_moved_head(ctx)
-    ctx.env["KINOWO_PURE_MOVE_CHECKED"] = "1"  # asked once: the vault's re-run of this tool asks no second time
+    if not moved:
+        ctx.env["KINOWO_PURE_MOVE_CHECKED"] = "1"  # asked and not a pure move: the vault's re-run asks no second time
     return moved
 
 
 def pure_moved_head(ctx: Context) -> bool:
-    """The head checkable as a commit, when the run asks at all, checked as a pure move."""
-    if skips_pure_move(ctx.o.bisect_good, ctx.env.get("KINOWO_PURE_MOVE_CHECKED", "")):
-        return False
+    """The head checkable as a commit, checked as a pure move."""
     head = checkable_head(ctx)
     return bool(head) and pure_moved(ctx, head)
 

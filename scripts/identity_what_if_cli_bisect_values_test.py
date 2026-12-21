@@ -6,6 +6,8 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -42,6 +44,18 @@ class PureMoveTest(unittest.TestCase):
     def test_a_command_that_failed_gives_no_text(self) -> None:
         self.assertEqual("name", verdict.succeeded_text(tool_process.Captured(0, "name\n", "")))
         self.assertEqual("", verdict.succeeded_text(tool_process.Captured(1, "name\n", "")))
+
+    def asked(self, bisect_good: str, checked: str, moved: bool) -> tuple[bool, dict[str, str]]:
+        """pure_move over a stub context whose check answers `moved`: its answer and the environment it left."""
+        ctx = SimpleNamespace(o=SimpleNamespace(bisect_good=bisect_good, head="head"), env={"KINOWO_PURE_MOVE_CHECKED": checked} if checked else {})
+        with mock.patch.object(verdict, "checkable_head", return_value="head"), \
+                mock.patch.object(verdict, "pure_moved", return_value=moved):
+            return verdict.pure_move(ctx), ctx.env  # type: ignore[arg-type]
+
+    def test_the_run_is_marked_asked_only_when_the_check_found_no_pure_move(self) -> None:
+        self.assertEqual((False, {"KINOWO_PURE_MOVE_CHECKED": "1"}), self.asked("", "", False))
+        self.assertEqual((True, {}), self.asked("", "", True))
+        self.assertEqual((False, {}), self.asked("good", "", False))
 
 
 if __name__ == "__main__":
