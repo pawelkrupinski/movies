@@ -1,0 +1,54 @@
+{
+  "_comment": "The by-cinema pivot of a film list (the apps' Kina tab): one section per cinema, sorted by its name, holding each film that screens there with only that cinema's showings, in the input order of the films. Films and showings are rows of (date, cinema, times). Read by iOS GroupedByCinemaTests and Android GroupedByCinemaTest. The web renders no whole-listing by-cinema view, so it holds no reader.",
+  "cases": [
+    {"name": "an empty list has no sections", "films": [], "expect": []},
+    {
+      "name": "sections are sorted alphabetically by cinema name",
+      "films": [{"title": "F1", "showings": [
+        {"date": "2026-05-22", "cinema": "Muza", "times": ["10:00"]},
+        {"date": "2026-05-22", "cinema": "Apollo", "times": ["11:00"]},
+        {"date": "2026-05-22", "cinema": "Helonki", "times": ["12:00"]}]}],
+      "expect": [
+        {"cinema": "Apollo", "films": [{"title": "F1", "showings": [{"date": "2026-05-22", "cinema": "Apollo", "times": ["11:00"]}]}]},
+        {"cinema": "Helonki", "films": [{"title": "F1", "showings": [{"date": "2026-05-22", "cinema": "Helonki", "times": ["12:00"]}]}]},
+        {"cinema": "Muza", "films": [{"title": "F1", "showings": [{"date": "2026-05-22", "cinema": "Muza", "times": ["10:00"]}]}]}
+      ]
+    },
+    {
+      "name": "a film at two cinemas appears in both sections, each carrying only its own slots",
+      "films": [{"title": "Dune", "showings": [
+        {"date": "2026-05-22", "cinema": "Apollo", "times": ["18:00", "21:00"]},
+        {"date": "2026-05-22", "cinema": "Helonki", "times": ["20:00"]}]}],
+      "expect": [
+        {"cinema": "Apollo", "films": [{"title": "Dune", "showings": [{"date": "2026-05-22", "cinema": "Apollo", "times": ["18:00", "21:00"]}]}]},
+        {"cinema": "Helonki", "films": [{"title": "Dune", "showings": [{"date": "2026-05-22", "cinema": "Helonki", "times": ["20:00"]}]}]}
+      ]
+    },
+    {
+      "name": "a film across days keeps each day a cinema screens it",
+      "films": [{"title": "Belle", "showings": [
+        {"date": "2026-05-22", "cinema": "Apollo", "times": ["18:00"]},
+        {"date": "2026-05-23", "cinema": "Apollo", "times": ["19:00"]},
+        {"date": "2026-05-23", "cinema": "Helonki", "times": ["20:00"]}]}],
+      "expect": [
+        {"cinema": "Apollo", "films": [{"title": "Belle", "showings": [
+          {"date": "2026-05-22", "cinema": "Apollo", "times": ["18:00"]},
+          {"date": "2026-05-23", "cinema": "Apollo", "times": ["19:00"]}]}]},
+        {"cinema": "Helonki", "films": [{"title": "Belle", "showings": [{"date": "2026-05-23", "cinema": "Helonki", "times": ["20:00"]}]}]}
+      ]
+    },
+    {
+      "name": "films inside a section keep the input order",
+      "films": [
+        {"title": "Zebra", "showings": [{"date": "2026-05-22", "cinema": "Apollo", "times": ["18:00"]}]},
+        {"title": "Alpha", "showings": [{"date": "2026-05-22", "cinema": "Apollo", "times": ["19:00"]}]},
+        {"title": "Middle", "showings": [{"date": "2026-05-22", "cinema": "Apollo", "times": ["20:00"]}]}],
+      "expect": [
+        {"cinema": "Apollo", "films": [
+          {"title": "Zebra", "showings": [{"date": "2026-05-22", "cinema": "Apollo", "times": ["18:00"]}]},
+          {"title": "Alpha", "showings": [{"date": "2026-05-22", "cinema": "Apollo", "times": ["19:00"]}]},
+          {"title": "Middle", "showings": [{"date": "2026-05-22", "cinema": "Apollo", "times": ["20:00"]}]}]}
+      ]
+    }
+  ]
+}

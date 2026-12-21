@@ -45,6 +45,16 @@
       ]
     },
     {
+      "name": "earliest: a film with no showings has nothing to list, whatever its ratings",
+      "axis": "sort",
+      "filter": {"sort": "earliest"},
+      "films": [
+        {"title": "First", "showings": [], "ratings": {"imdb": 1.0}},
+        {"title": "Second", "showings": [], "ratings": {"imdb": 9.0}}
+      ],
+      "expect": []
+    },
+    {
       "name": "rating: highest weighted first, the unrated last",
       "axis": "sort",
       "filter": {"sort": "rating"},

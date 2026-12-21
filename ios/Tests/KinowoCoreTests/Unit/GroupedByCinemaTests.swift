@@ -1,103 +1,46 @@
 import XCTest
 @testable import KinowoCore
+import KinowoTestSupport
 
+/// `[Film].groupedByCinema()`, held to `test/resources/cinema-grouping.json`, which Android's
+/// GroupedByCinemaTest reads too (the web renders no whole-listing by-cinema view).
 final class GroupedByCinemaTests: XCTestCase {
 
-    private func slot(_ time: String) -> Showtime {
-        Showtime(time: time, format: "2D NAP", room: nil, bookingURL: nil)
+    private struct Row: Decodable, Equatable { let date: String; let cinema: String; let times: [String] }
+    private struct Entry: Decodable, Equatable { let title: String; let showings: [Row] }
+    private struct Section: Decodable, Equatable { let cinema: String; let films: [Entry] }
+    private struct Vectors: Decodable {
+        struct Case: Decodable { let name: String; let films: [Entry]; let expect: [Section] }
+        let cases: [Case]
     }
 
-    private func cinema(_ name: String, _ times: [Showtime]) -> CinemaShowings {
-        CinemaShowings(cinema: name, cinemaURL: nil, showtimes: times)
+    private func film(_ entry: Entry) -> Film {
+        var days: [DayShowings] = []
+        for row in entry.showings {
+            let showtimes = row.times.map { Showtime(time: $0, format: "2D NAP", room: nil, bookingURL: nil) }
+            let group = CinemaShowings(cinema: row.cinema, cinemaURL: nil, showtimes: showtimes)
+            if let d = days.firstIndex(where: { $0.date == row.date }) {
+                days[d] = DayShowings(date: row.date, label: row.date, cinemas: days[d].cinemas + [group])
+            } else {
+                days.append(DayShowings(date: row.date, label: row.date, cinemas: [group]))
+            }
+        }
+        return Film(title: entry.title, posterURL: nil, fallbackPosterURLs: [],
+                    runtimeMinutes: 100, releaseYear: nil, genres: [], ratings: .empty, countries: [], directors: [], cast: [], showings: days)
     }
 
-    private func day(_ date: String, _ cinemas: [CinemaShowings]) -> DayShowings {
-        DayShowings(date: date, label: date, cinemas: cinemas)
+    private func entry(_ film: Film) -> Entry {
+        Entry(title: film.title, showings: film.showings.flatMap { day in
+            day.cinemas.map { Row(date: day.date, cinema: $0.cinema, times: $0.showtimes.map(\.time)) }
+        })
     }
 
-    private func film(_ title: String, _ days: [DayShowings]) -> Film {
-        Film(title: title, posterURL: nil, fallbackPosterURLs: [],
-             runtimeMinutes: 100, releaseYear: nil, genres: [], ratings: .empty, countries: [], directors: [], cast: [], showings: days)
-    }
-
-    func testEmptyInputReturnsEmptyArray() {
-        XCTAssertTrue([Film]().groupedByCinema().isEmpty)
-    }
-
-    func testSectionsSortedAlphabeticallyByCinemaName() {
-        let films = [
-            film("F1", [day("2026-05-22", [
-                cinema("Muza",    [slot("10:00")]),
-                cinema("Apollo",  [slot("11:00")]),
-                cinema("Helonki", [slot("12:00")]),
-            ])]),
-        ]
-        let sections = films.groupedByCinema()
-        XCTAssertEqual(sections.map(\.cinema), ["Apollo", "Helonki", "Muza"])
-    }
-
-    func testFilmAtTwoCinemasAppearsInBothSections() {
-        let films = [
-            film("Dune", [day("2026-05-22", [
-                cinema("Apollo",  [slot("18:00")]),
-                cinema("Helonki", [slot("20:00")]),
-            ])]),
-        ]
-        let sections = films.groupedByCinema()
-        XCTAssertEqual(sections.count, 2)
-        XCTAssertEqual(sections.map(\.cinema), ["Apollo", "Helonki"])
-        XCTAssertEqual(sections[0].films.map(\.title), ["Dune"])
-        XCTAssertEqual(sections[1].films.map(\.title), ["Dune"])
-    }
-
-    func testEachOutputFilmCarriesOnlyThatCinemasSlots() {
-        let films = [
-            film("Dune", [day("2026-05-22", [
-                cinema("Apollo",  [slot("18:00"), slot("21:00")]),
-                cinema("Helonki", [slot("20:00")]),
-            ])]),
-        ]
-        let sections = films.groupedByCinema()
-        let apollo = sections.first { $0.cinema == "Apollo" }!
-        let helonki = sections.first { $0.cinema == "Helonki" }!
-
-        XCTAssertEqual(apollo.films[0].showings.count, 1)
-        XCTAssertEqual(apollo.films[0].showings[0].cinemas.map(\.cinema), ["Apollo"])
-        XCTAssertEqual(apollo.films[0].showings[0].cinemas[0].showtimes.map(\.time), ["18:00", "21:00"])
-
-        XCTAssertEqual(helonki.films[0].showings.count, 1)
-        XCTAssertEqual(helonki.films[0].showings[0].cinemas.map(\.cinema), ["Helonki"])
-        XCTAssertEqual(helonki.films[0].showings[0].cinemas[0].showtimes.map(\.time), ["20:00"])
-    }
-
-    func testFilmAcrossMultipleDaysGroupsByCinema() {
-        let films = [
-            film("Belle", [
-                day("2026-05-22", [cinema("Apollo", [slot("18:00")])]),
-                day("2026-05-23", [
-                    cinema("Apollo",  [slot("19:00")]),
-                    cinema("Helonki", [slot("20:00")]),
-                ]),
-            ]),
-        ]
-        let sections = films.groupedByCinema()
-        XCTAssertEqual(sections.map(\.cinema), ["Apollo", "Helonki"])
-
-        let apollo = sections[0].films[0]
-        XCTAssertEqual(apollo.showings.map(\.date), ["2026-05-22", "2026-05-23"])
-
-        let helonki = sections[1].films[0]
-        XCTAssertEqual(helonki.showings.map(\.date), ["2026-05-23"])
-    }
-
-    func testFilmsInSectionPreserveInputOrder() {
-        let films = [
-            film("Zebra", [day("2026-05-22", [cinema("Apollo", [slot("18:00")])])]),
-            film("Alpha", [day("2026-05-22", [cinema("Apollo", [slot("19:00")])])]),
-            film("Middle", [day("2026-05-22", [cinema("Apollo", [slot("20:00")])])]),
-        ]
-        let sections = films.groupedByCinema()
-        XCTAssertEqual(sections.count, 1)
-        XCTAssertEqual(sections[0].films.map(\.title), ["Zebra", "Alpha", "Middle"])
+    func testEveryCaseOfTheSharedVectors() throws {
+        let v = try SharedVectors.load("cinema-grouping.json", as: Vectors.self)
+        XCTAssertFalse(v.cases.isEmpty)
+        for c in v.cases {
+            let sections = c.films.map(film).groupedByCinema().map { Section(cinema: $0.cinema, films: $0.films.map(entry)) }
+            XCTAssertEqual(sections, c.expect, c.name)
+        }
     }
 }
