@@ -306,7 +306,7 @@ class Proof:
 
     def route(self) -> str:
         route = self.options.route
-        sbt_required_for_ci(route, self.sbt_command, self.command_line)
+        sbt_required_for_ci(route, bool(self.sbt_command), self.command_line)
         return route if route != "auto" else self.auto_route()
 
     def auto_route(self) -> str:

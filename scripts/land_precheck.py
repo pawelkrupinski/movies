@@ -448,7 +448,7 @@ class Precheck:
         self.compile(names)
         self.after_compile(base_sha, head_sha, merge_base, names)
 
-    def after_compile(self, base_sha: str, head_sha: str, merge_base: str, names: Sequence[str]) -> None:
+    def after_compile(self, base_sha: str, head_sha: str, merge_base: str, names: str) -> None:
         if " compile" in self.failed:
             # the ratchets and the lints would meet the same compile error, minutes of sbt later
             self.skip_refused(("ratchets", "lints"))

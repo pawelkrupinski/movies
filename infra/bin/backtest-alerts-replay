@@ -198,13 +198,13 @@ def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str], files
     """PASS, FAIL or ERROR for one revision on the host; the backtest's output streams to ours."""
     print("== %s (%s) on %s" % (rev, sha[:8], host), flush=True)
     try:
-        return replay_archive(host, archive_of(sha, runner, env), log_path, scope, files, prometheus_binary, runner, env)
+        return replay_archive(host, archive_of(sha, runner, env), runner, env, files, log_path, scope, prometheus_binary)
     except StepFailed:
         return "ERROR"
 
 
-def replay_archive(host: str, archive: bytes, log_path: str, scope: List[str], files: Files,
-                   prometheus_binary: Optional[str], runner: Runner, env: Mapping[str, str]) -> str:
+def replay_archive(host: str, archive: bytes, runner: Runner, env: Mapping[str, str], files: Files, log_path: str,
+                   scope: List[str], prometheus_binary: Optional[str]) -> str:
     """The revision's archive unpacked on the host and replayed there; the host's directory is removed whatever the
     verdict. StepFailed when the unpack or the log's shipping fails."""
     unpack = runner.capture(Command(["ssh", host, UNPACK], env, input=archive, stderr_through=True))
@@ -240,19 +240,10 @@ def local_scope(tool: str, scope: List[str], log_path: str) -> List[str]:
 
 
 def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
-                   scratch: str, files: Files, http: Http, clock: Clock, env: Mapping[str, str],
-                   runner: Runner) -> Dict[str, str]:
-    """{label: PASS|FAIL|ERROR} with both revisions replayed HERE over one synced copy (backtest-alerts-local)."""
-    try:
-        return replayed_locally(args, revisions, log_path, scope, scratch, files, http, clock, env, runner)
-    except StepFailed:
-        return {"base": "ERROR"}
-
-
-def replayed_locally(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
                      scratch: str, files: Files, http: Http, clock: Clock, env: Mapping[str, str],
                      runner: Runner) -> Dict[str, str]:
-    """local_verdicts' replay; StepFailed when a revision cannot be unpacked or the local copy prepared."""
+    """{label: PASS|FAIL|ERROR} with both revisions replayed HERE over one synced copy (backtest-alerts-local);
+    StepFailed when a revision cannot be unpacked or the local copy prepared."""
     local = load_local()
     trees = unpacked_trees(revisions, scratch, files, runner, env)
     tools = tool_paths(trees)
@@ -347,8 +338,11 @@ def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str, files: 
     files.write_text(log_path, red_run_log(args, runner, env))
     scope = scope_flags(args, log_path)
     revisions = resolved_revisions(args, runner, env)
-    verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http, clock, env, runner) if args.local
-                else remote_verdicts(args, revisions, log_path, scope, files, env.get("BACKTEST_REPLAY_PROMETHEUS_BINARY"), runner, env))
+    try:
+        verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http, clock, env, runner) if args.local
+                    else remote_verdicts(args, revisions, log_path, scope, files, env.get("BACKTEST_REPLAY_PROMETHEUS_BINARY"), runner, env))
+    except StepFailed:  # a local step failed: no revision has a verdict
+        verdicts = {"base": "ERROR"}
     return reported(argv, verdicts)
 
 
