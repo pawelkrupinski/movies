@@ -71,7 +71,6 @@ mixed	scripts/ci/run_convergence_bisect.py:bisect	7
 mixed	scripts/ci/run_drift_row.py:drift_row	5
 mixed	scripts/ci/run_fill_gaps.py:fill	6
 mixed	scripts/ci/trend_github.py:GitHub._get	6
-mixed	scripts/ci_sbt.py:CiSbt.completed	6
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/class_cycles.py:report	4
 mixed	scripts/convergence_local.py:Leg.keys	5
@@ -90,7 +89,6 @@ mixed	scripts/identity_calibrate.py:Calibration.unified	5
 mixed	scripts/identity_calibrate_extract.py:extract	3
 mixed	scripts/identity_capture.py:Capture.main	3
 mixed	scripts/identity_drift_ci_baseline.py:Poll.progress	3
-mixed	scripts/identity_drift_ci_baseline.py:Poll.until_ended	6
 mixed	scripts/identity_fetch_recording.py:Fetch.main	4
 mixed	scripts/identity_fetch_recording.py:Fetch.tree	3
 mixed	scripts/identity_impact_check_modes.py:hook_row	3
@@ -190,12 +188,6 @@ mixed	scripts/lib/script_tests/script_tests_linux.py:ready	5
 mixed	scripts/lib/script_tests/script_tests_run.py:govern	7
 mixed	scripts/local-mirror/mirror.py:Parent.databases	3
 mixed	scripts/local-mirror/mirror.py:Parent.mirror	4
-mixed	scripts/local-mirror/mirror.py:Parent.run	5
-mixed	scripts/local-mirror/mirror.py:Parent.watch_code	5
-mixed	scripts/local-mirror/mirror_supervisor.py:Supervisor.cycle	7
-mixed	scripts/local-mirror/mirror_supervisor.py:Supervisor.needs_reseed	3
-mixed	scripts/local-mirror/mirror_supervisor.py:Supervisor.run	4
-mixed	scripts/local-mirror/mirror_supervisor.py:Supervisor.watch	7
 mixed	scripts/local-mirror/mirror_supervisor.py:bounded	3
 mixed	scripts/own_mongod.py:run	3
 mixed	scripts/page_tests_local.py:PageTests.must	3
@@ -221,7 +213,6 @@ mixed	scripts/run-script-tests:too_old_python	4
 mixed	scripts/sbt-warm:checkout_root	3
 mixed	scripts/sbt-warm:command_call	6
 mixed	scripts/sbt-warm:compose	3
-mixed	scripts/sbt-warm:exclusive	6
 mixed	scripts/sbt-warm:status	6
 mixed	scripts/sbt-warm:stop	3
 mixed	scripts/sbt_warm_fixture.py:SbtWarmCase.end_keepers	5
@@ -230,7 +221,6 @@ mixed	scripts/scalafix_move.py:scalafix_move	7
 mixed	scripts/stall_watch.py:declare_stalled	3
 mixed	scripts/stall_watch.py:end_all	3
 mixed	scripts/stall_watch.py:watch	3
-mixed	scripts/stall_watch.py:watch_loop	3
 mixed	scripts/title_trace.py:Tracer.at_refs	6
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.assert_signal_cleans_up	4
 mixed	scripts/touched_tree_fixture.py:TouchedTreeCase.tools_copy	4
