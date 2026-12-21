@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import List, Tuple
+from typing import List, Mapping, Tuple
 
 from identity_what_if_cli_bisect import Bisect
 from identity_what_if_cli_context import TOOL_FILES, Context, Exit, tools_hash
@@ -16,6 +16,31 @@ from identity_what_if_cli_resolve import KeptJvms, Resolver
 from identity_what_if_cli_sides import SideKey, Sides
 from identity_what_if_cli_verdict import Verdicts, pure_move
 import tool_process  # (scripts/lib, on the path the context put it on)
+
+
+def answer_arguments(answers: str, answers_dir: str, cache: str) -> List[str]:
+    """identity-slice's answer arguments: the mode, and for any but offline the directory the answers are kept in."""
+    if answers == "offline":
+        return ["--answers", answers]
+    return ["--answers", answers, "--answers-dir", answers_dir or os.path.join(cache, "what-if-answers")]
+
+
+def side_mode(answers: str) -> str:
+    return "offline" if answers == "offline" else "live"
+
+
+def latest_failure(code: int, so_far: int) -> int:
+    """The exit status after one more country: its own when it failed, else the earlier one."""
+    return code if code != 0 else so_far
+
+
+def vault_wanted(answers: str, env: Mapping[str, str]) -> bool:
+    """Live answers with no TMDB key at hand and the vault not yet tried (the run again under `secrets run`)."""
+    return answers == "live" and not env.get("TMDB_API_KEY") and not env.get("KINOWO_WHAT_IF_NO_VAULT")
+
+
+def keyless_live(answers: str, env: Mapping[str, str]) -> bool:
+    return answers == "live" and not env.get("TMDB_API_KEY")
 
 
 class WhatIf:
@@ -37,14 +62,12 @@ class WhatIf:
         if o.recording:
             self.recording()
         answers = self.answers()
-        answer_args = ["--answers", answers]
-        if answers != "offline":
-            answer_args += ["--answers-dir", o.answers_dir or os.path.join(self.ctx.cache, "what-if-answers")]
+        answer_args = answer_arguments(answers, o.answers_dir, self.ctx.cache)
         base = self.commit(o.base)
         head, head_label = self.head()
         out = o.out or os.path.join(self.ctx.repo, "target", "identity-what-if", head_label)
         self.ctx.files.make_directories(out)
-        key = SideKey(tools_hash(self.ctx.files, self.ctx.repo, TOOL_FILES), "offline" if answers == "offline" else "live")
+        key = SideKey(tools_hash(self.ctx.files, self.ctx.repo, TOOL_FILES), side_mode(answers))
         sides = Sides(self.ctx, self.resolver, key, answer_args)
         if o.bisect_good:
             return Bisect(self.ctx, self.mirror, sides, key).run()
@@ -55,8 +78,7 @@ class WhatIf:
         status = 0
         try:
             for cc in o.ccs:
-                rc = country.run(cc)
-                status = rc if rc != 0 else status
+                status = latest_failure(country.run(cc), status)
         finally:
             self.summarise(o.ccs, country.ran, stale)
         return status
@@ -108,7 +130,7 @@ class WhatIf:
     def answers(self) -> str:
         """live, offline or cached: TMDB's key from the vault for the live asks only, the whole run under it."""
         env, answers = self.ctx.env, self.ctx.o.answers
-        if answers == "live" and not env.get("TMDB_API_KEY") and not env.get("KINOWO_WHAT_IF_NO_VAULT"):
+        if vault_wanted(answers, env):
             rc = self.ctx.runner.run(tool_process.Command(
                 ["secrets", "run", "movies", "TMDB_API_KEY", "--", "env", "KINOWO_WHAT_IF_NO_VAULT=1", self.me,
                  *self.ctx.o.argv], env))
@@ -117,7 +139,7 @@ class WhatIf:
             self.ctx.log("the vault did not give TMDB_API_KEY (secrets unlock movies, then run again): answering from "
                          "the local store only, nothing asked live")
             answers = "cached"
-        if answers == "live" and not env.get("TMDB_API_KEY"):
+        if keyless_live(answers, env):
             self.ctx.log("no TMDB_API_KEY: answering from the local store only")
             answers = "cached"
         return answers

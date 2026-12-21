@@ -36,6 +36,7 @@ PAGE_TESTS_SBT_WARM / PAGE_TESTS_NPX / PAGE_TESTS_NPM / PAGE_TESTS_INSTALL / PAG
 scripts/sbt-warm, npx, npm, scripts/ci/install-playwright.sh and node (page_tests_local_test.py's fakes)."""
 from __future__ import annotations
 
+import itertools
 import os
 import signal
 import sys
@@ -56,6 +57,23 @@ USAGE = "usage: scripts/page-tests-local [chromium|webkit|all]"
 CHOICES = ("chromium", "webkit", "all")
 CI_WORKERS = "5"
 NOT_AXE = "axe-core|@agnostic"
+
+
+def selected_rows(which: str) -> List["Row"]:
+    """The rows of one engine, or all of them."""
+    return [row for row in ROWS if which == "all" or row.engine == which]
+
+
+def governed_command(row: "Row", env: Mapping[str, str]) -> Tuple[str, List[str]]:
+    """The row's worker figure (its own, else PW_WORKERS) and the playwright command under a governor ticket charged it."""
+    workers = row.workers or env["PW_WORKERS"]
+    return workers, [os.path.join(ROOT, "scripts", "gov-run"), "--job", "page-tests", "--cores", workers, "--mem", "2",
+                     "--label", f"page-tests {row.name}", "--", env.get("PAGE_TESTS_NPX") or "npx", "playwright", "test",
+                     *row.args]
+
+
+def finished_line(name: str, code: int, seconds: int) -> str:
+    return f"==> {name} {'ok' if code == 0 else 'FAILED'} ({seconds}s)"
 
 
 @dataclass(frozen=True)
@@ -142,19 +160,15 @@ class PageTests:
             self.must(argv, PLAYWRIGHT)
 
     def rows(self, which: str) -> int:
-        selected = [row for row in ROWS if which == "all" or row.engine == which]
-        return 1 if [row for row in selected if not self.row(row)] else 0
+        return 1 if list(itertools.filterfalse(self.row, selected_rows(which))) else 0
 
     def row(self, row: Row) -> bool:
         """The row under a governor ticket of its own, charged its workers (THE GOVERNOR, above): whether it passed."""
-        workers = row.workers or self.env["PW_WORKERS"]
-        npx = self.env.get("PAGE_TESTS_NPX") or "npx"
+        workers, governed = governed_command(row, self.env)
         started = self.clock()
         print(f"==> {row.name}: playwright test {' '.join(row.args)}", flush=True)
-        governed = [os.path.join(ROOT, "scripts", "gov-run"), "--job", "page-tests", "--cores", workers, "--mem", "2",
-                    "--label", f"page-tests {row.name}", "--", npx, "playwright", "test", *row.args]
         code = self.runner.run(tool_process.Command(governed, {**self.env, "PW_WORKERS": workers}, cwd=PLAYWRIGHT))
-        print(f"==> {row.name} {'ok' if code == 0 else 'FAILED'} ({int(self.clock() - started)}s)", flush=True)
+        print(finished_line(row.name, code, int(self.clock() - started)), flush=True)
         return code == 0
 
     def stop(self, state: str) -> None:

@@ -200,35 +200,62 @@ def merge_base(commit: str, git: tool_git.Git, remote: str) -> str:
     return git.call("rev-parse", f"{commit}^").stdout.rstrip("\n") if base == commit else base
 
 
+def passed_on(stderr: str, quiet: bool) -> str:
+    """The script's stderr as this tool passes it on: nothing when `quiet`."""
+    return "" if quiet else stderr
+
+
+def said_by(paths_code: int, done: tool_process.Captured) -> Optional[str]:
+    """What the script printed, None when it or the diff that fed it failed (`set -o pipefail`)."""
+    return done.stdout if paths_code == 0 and done.code == 0 else None
+
+
 def changed_paths_say(change: Change, runner: tool_process.Runner, env: Mapping[str, str], argv: List[str],
                       quiet: bool = False) -> Optional[str]:
     """What a script reading the change's paths on stdin prints; None when it or the diff failed (`set -o pipefail`).
     Its stderr is passed on unless `quiet`."""
     done = runner.capture(tool_process.Command(argv, env, input=change.paths.stdout))
-    if not quiet:
-        sys.stderr.write(done.stderr)
-        sys.stderr.flush()
-    return done.stdout if change.paths.code == 0 and done.code == 0 else None
+    sys.stderr.write(passed_on(done.stderr, quiet))
+    sys.stderr.flush()
+    return said_by(change.paths.code, done)
+
+
+def e2e_wanted(scope: Optional[str]) -> bool:
+    """Main's `ci-row-scope.sh e2e` answer: the rows run when it says true, or could not be read (fail open)."""
+    return scope is None or scope.rstrip("\n") == "true"
+
+
+def spec_groups(e2e: bool) -> List[Group]:
+    return GROUPS + E2E_GROUPS if e2e else list(GROUPS)
 
 
 def groups_of(change: Change, runner: tool_process.Runner, env: Mapping[str, str]) -> List[Group]:
     """The spec groups: the e2e rows only when Main's scope would run them for this change."""
     e2e = changed_paths_say(change, runner, env, [os.path.join(HERE, "ci", "ci-row-scope.sh"), "e2e"], quiet=True)
-    if e2e is None or e2e.rstrip("\n") == "true":
-        return GROUPS + E2E_GROUPS
-    say("e2e rows: Main's scope skips them for this change (scripts/ci/ci-row-scope.sh e2e) -- not run")
-    return list(GROUPS)
+    wanted = e2e_wanted(e2e)
+    if not wanted:
+        say("e2e rows: Main's scope skips them for this change (scripts/ci/ci-row-scope.sh e2e) -- not run")
+    return spec_groups(wanted)
+
+
+def drift_by_paths(o: Options) -> bool:
+    """Whether the drift group waits on the change's paths: asked by paths, and no --full measure running the rows itself."""
+    return o.drift is DriftGroup.BY_PATHS and o.mode != "full"
+
+
+def said_true(matched: Optional[str]) -> bool:
+    return matched is not None and "true" in matched.split("\n")
 
 
 def drift_wanted(o: Options, change: Change, runner: tool_process.Runner, env: Mapping[str, str]) -> bool:
     """THE DRIFT GROUP (the header): on when the change touches a drift path; a --full measure runs the drift rows
     itself."""
-    if o.drift is not DriftGroup.BY_PATHS or o.mode == "full":
+    if not drift_by_paths(o):
         return o.drift is DriftGroup.ALWAYS
     github = os.path.join(HERE, "..", ".github")
     matched = changed_paths_say(change, runner, env, [os.path.join(github, "actions", "changed-paths", "matches.sh"),
                                                       os.path.join(github, "identity-drift-paths.txt")])
-    return matched is not None and "true" in matched.split("\n")
+    return said_true(matched)
 
 
 class Checks:
@@ -318,19 +345,32 @@ class Checks:
         return pool.submit(job)
 
 
+def stale_working_tree(o: Options, head: str, commit: str) -> Optional[str]:
+    """Why --local cannot test `commit` from a working tree at `head`, None when it can."""
+    if o.local and o.specs and head != commit:
+        return f"--local tests the working tree: check out {commit[:9]} first (or run on CI, without --local)"
+    return None
+
+
+def spec_names(o: Options, groups: List[Group]) -> Optional[List[str]]:
+    """The spec groups' names the verdict expects, None when no specs were asked."""
+    return [name for name, _ in groups] if o.specs else None
+
+
 def check(argv: List[str], runner: tool_process.Runner, env: Mapping[str, str], files: Files) -> int:
     o = parse(argv)
-    if o is None:
+    if not o:
         return 0
     git = tool_git.Git(runner, env, ".")
     change = resolve(o, git, env, files)
     groups = groups_of(change, runner, env)
-    if o.local and o.specs and (git.out("rev-parse", "HEAD") or "").rstrip("\n") != change.commit:
-        raise Die(f"--local tests the working tree: check out {change.commit[:9]} first (or run on CI, without --local)")
+    stale = stale_working_tree(o, (git.out("rev-parse", "HEAD") or "").rstrip("\n"), change.commit)
+    if stale:
+        raise Die(stale)
     drift = drift_wanted(o, change, runner, env)
     measure_rc, drift_rc = Checks(o, change, runner, env, files).run(groups, drift)
     return verdict.Verdict(change.commit, change.base, change.out, files).of(
-        measure_rc, drift_rc, [name for name, _ in groups] if o.specs else None)
+        measure_rc, drift_rc, spec_names(o, groups))
 
 
 def main() -> int:

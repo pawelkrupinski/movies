@@ -195,6 +195,25 @@ def replayed_head(output: str, ref: str) -> Optional[str]:
     return None
 
 
+def final_line(failed: str, unchecked: str, took: int) -> Tuple[str, int]:
+    """The last line of the precheck and its exit: FAIL (1) over UNCHECKED (2) over PASS (0)."""
+    if failed:
+        return f"PRECHECK FAIL:{failed} ({took} s)", 1
+    if unchecked:
+        return f"PRECHECK UNCHECKED:{unchecked} ({took} s)", 2
+    return f"PRECHECK PASS ({took} s)", 0
+
+
+def sbt_verdict(code: int, text: str) -> Tuple[str, str]:
+    """An sbt step's status and detail: PASS, UNCHECKED (its bound ran out or sbt never came up; the text), else FAIL (the
+    failure's own lines)."""
+    if code == 0:
+        return "PASS", ""
+    if code in BOUND_ENDED or sbt_never_ran(text):
+        return "UNCHECKED", text
+    return "FAIL", refusal_detail(text)
+
+
 def sbt_never_ran(log: str) -> bool:
     return not REAL_FAILURE.search(log) and bool(SBT_NEVER_RAN.search(log))
 
@@ -300,12 +319,8 @@ class Precheck:
     def judged(self, step: str, code: int, text: str, since: float) -> None:
         """An sbt step's verdict: PASS, UNCHECKED when its bound ran out or sbt never came up, else FAIL with the
         failure's own lines."""
-        if code == 0:
-            self.report(step, "PASS", since)
-        elif code in BOUND_ENDED or sbt_never_ran(text):
-            self.report(step, "UNCHECKED", since, text)
-        else:
-            self.report(step, "FAIL", since, refusal_detail(text))
+        status, detail = sbt_verdict(code, text)
+        self.report(step, status, since, detail)
 
     def ratchets(self, base_sha: str, head_sha: str, names: str) -> None:
         """The coupling and quality ratchets alone, when the pushed paths select them, in the checkout's kept sbt server."""
@@ -408,15 +423,9 @@ class Precheck:
                     "a check rewrote checked-in files, regenerate and commit them:\n" + after.names)
 
     def finish(self) -> int:
-        took = self.seconds(self.started)
-        if self.failed:
-            print(f"PRECHECK FAIL:{self.failed} ({took} s)")
-            return 1
-        if self.unchecked:
-            print(f"PRECHECK UNCHECKED:{self.unchecked} ({took} s)")
-            return 2
-        print(f"PRECHECK PASS ({took} s)")
-        return 0
+        line, code = final_line(self.failed, self.unchecked, self.seconds(self.started))
+        print(line)
+        return code
 
     def commit(self, ref: str) -> str:
         sha = self.git.out("rev-parse", "--verify", "-q", f"{ref}^{{commit}}", quiet=True)

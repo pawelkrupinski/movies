@@ -11,10 +11,21 @@ from typing import List, Optional, Tuple
 
 from cli import tool_countries
 import tool_process
-from identity_measure_cli_context import HERE, Context, Die, csv_and, say
+from identity_measure_cli_context import HERE, Context, Die, State, csv_and, say
+from identity_measure_cli_options import Options
 from identity_measure_cli_results import read_stripped
 
 Recording = Tuple[str, str]  # (run, the countries it holds)
+
+
+def one_recording_arguments(o: Options, s: State, run: str, countries: str) -> List[str]:
+    """What a child measure of one recording is asked: this change, that recording (the pinned one when "pinned"), the
+    countries, and the options the parent was given."""
+    return ["--head", s.commit, "--base", s.base, *([] if run == "pinned" else ["--recording", run]),
+            "--countries", countries, "--one-recording", *(["--json"] if o.json else []),
+            *(["--timeout", str(o.timeout_min)] if o.timeout_set else []),
+            *(["--cancel-on-timeout"] if o.cancel_on_timeout else []),
+            *(["--no-what-if", o.no_what_if] if o.no_what_if else [])]
 
 
 class Recordings:
@@ -116,11 +127,7 @@ class Recordings:
 
     def one(self, run: str, countries: str, log: str) -> int:
         o, s = self.c.o, self.c.state
-        argv = [sys.executable, os.path.join(HERE, "identity_measure_cli.py"), "--head", s.commit, "--base", s.base,
-                *([] if run == "pinned" else ["--recording", run]), "--countries", countries, "--one-recording",
-                *(["--json"] if o.json else []), *(["--timeout", str(o.timeout_min)] if o.timeout_set else []),
-                *(["--cancel-on-timeout"] if o.cancel_on_timeout else []),
-                *(["--no-what-if", o.no_what_if] if o.no_what_if else [])]
+        argv = [sys.executable, os.path.join(HERE, "identity_measure_cli.py"), *one_recording_arguments(o, s, run, countries)]
         return self.c.runner.run(tool_process.Command(argv, self.c.env, log=log))
 
 

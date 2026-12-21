@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts", "lib"))
 import tool_process  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from file_content import has_content  # noqa: E402
 # each measure: its name (its --out directory's and the table's --<name>-rows flag), its tool, the rows file it must
 # leave there, and the arguments it takes before --out
 MEASURES = (("quality", "quality-report", "rows.tsv", ()), ("coupling", "coupling-report", "rows.tsv", ()),
@@ -99,7 +100,7 @@ def measured_rows(files: Files, work: str, runner: tool_process.Runner, env: Map
         runner.run(tool_process.Command(command, env, log=os.path.join(work, name + ".log")))
     for name, _, rows_file, _ in MEASURES:
         path = os.path.join(work, name, rows_file)
-        if not files.is_file(path) or files.size(path) == 0:
+        if not has_content(files, path):
             sys.stderr.write("".join(list(files.lines(os.path.join(work, name + ".log")))[-20:]))
             raise Refused(f"ratchet-diff: the {name} measure wrote no rows")
         rows += [f"--{name}-rows", path]

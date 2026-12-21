@@ -10,9 +10,9 @@ import sys
 from typing import List, Optional, Tuple
 
 from identity_what_if_cli_context import Context, Exit, alive
-from identity_what_if_cli_mirror_values import (DIGITS, FenceFate, behind_of_state, fence_fate, generation_of,
-                                                is_expired, is_fence_name, needs_drain, parse_fence, tail_position_and_behind,
-                                                tail_state_of, unparsed_lines)
+from identity_what_if_cli_mirror_values import (DIGITS, FenceFate, behind_of_state, fence_fate, generation_drift,
+                                                generation_of, is_expired, is_fence_name, needs_drain, not_ready,
+                                                parse_fence, tail_position_and_behind, tail_state_of, unparsed_lines)
 import tool_process  # (scripts/lib, on the path the context put it on)
 
 
@@ -51,34 +51,18 @@ class Mirror:
     def ready(self, cc: str) -> str:
         """The generation a run of `cc` pins itself to; exit 2 while a seed is in flight or due."""
         gen = self.generation(cc)
-        if gen == "seeding":
-            self.ctx.harness_error(f"{cc}: mirror not ready: a seed is in flight (or died, leaving a torn copy): its "
-                                   "collections are fragments until it finishes -- wait for scripts/local-mirror/"
-                                   f"freshness {cc} to stop warning, then run again")
-            raise Exit(2)
-        if gen == "reseed-due":
-            self.ctx.harness_error(f"{cc}: mirror not ready: its stream state is gone and a re-seed is due -- wait for "
-                                   f"it to finish (scripts/local-mirror/freshness {cc}), then run again")
+        problem = not_ready(cc, gen)
+        if problem:
+            self.ctx.harness_error(problem)
             raise Exit(2)
         return gen
 
     def unchanged(self, cc: str, pinned: str, when: str) -> bool:
         """Whether the mirror is still at `pinned`; said as a HARNESS ERROR when it re-seeded or tailed a write since."""
-        now = self.generation(cc)
-        if now == pinned:
-            return True
-        if now.split("-tail")[0] == pinned.split("-tail")[0]:
-            self.ctx.harness_error(
-                f"{cc}: the mirror tailed a write during the run (generation {pinned} before the base, {now} {when}): "
-                "the sides read different corpora, so no take is reported moved and nothing is recorded -- its fence "
-                "did not hold (is the mirror service running a checkout with scripts/local-mirror/fence-rule.js? a "
-                "fence older than its limits?); run again")
-        else:
-            self.ctx.harness_error(
-                f"{cc}: the mirror was re-seeded during the run (generation {pinned} before the base, {now} {when}): "
-                "the sides read different corpora, so no take is reported moved and nothing is recorded -- run again "
-                f"once scripts/local-mirror/freshness {cc} is quiet")
-        return False
+        problem = generation_drift(cc, pinned, self.generation(cc), when)
+        if problem:
+            self.ctx.harness_error(problem)
+        return not problem
 
     def tail_state(self, cc: str) -> Optional[Tuple[str, str]]:
         """(tail position, seconds behind or `?`) from freshness's report whatever its exit (a warning still reports)."""

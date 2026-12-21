@@ -84,18 +84,30 @@ def with_vault_key(argv: List[str], env: Mapping[str, str], replace: Callable[[S
     replace(["secrets", "run", "movies", "TMDB_API_KEY", "--", os.path.join(HERE, TOOL), *argv])
 
 
+def lacks_key(o: Options, env: Mapping[str, str]) -> bool:
+    """A live read with no TMDB key at hand: what the capture never read stays unknown."""
+    return not o.offline and not env.get("TMDB_API_KEY")
+
+
+def countries_of(o: Options) -> List[str]:
+    """The countries asked, every country when none."""
+    return o.countries or list(tool_countries.CODES)
+
+
+def country_args(o: Options) -> List[str]:
+    return ["--country", ",".join(o.countries)] if o.countries else []
+
+
 def cards(o: Options, env: Mapping[str, str]) -> int:
     refs = identity_ref_trees.RefTrees(env, tool_process.SubprocessRunner(), TOOL)
-    if not o.offline and not env.get("TMDB_API_KEY"):
+    if lacks_key(o, env):
         refs.log("no TMDB_API_KEY: a record the capture never read stays unknown (--live reads the key from the vault)")
-    ccs = o.countries or list(tool_countries.CODES)
-    captured = refs.call("identity_capture", [o.fixtures, *ccs])
+    captured = refs.call("identity_capture", [o.fixtures, *countries_of(o)])
     if captured.code != 0:
         return captured.code
     capture = captured.stdout.rstrip("\n")
     judgements = refs.function("identity_judgements", [capture]) or ""
-    country = ["--country", ",".join(o.countries)] if o.countries else []
-    return refs.run_java(REPO, ["scripts.IdentityJudgeCards", "--fixtures", capture, "--labels", judgements, *country,
+    return refs.run_java(REPO, ["scripts.IdentityJudgeCards", "--fixtures", capture, "--labels", judgements, *country_args(o),
                                 *o.passed])
 
 

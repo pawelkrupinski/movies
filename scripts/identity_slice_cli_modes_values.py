@@ -2,7 +2,33 @@
 the commits `git ls-remote` printed. No IO here."""
 from __future__ import annotations
 
-from typing import Iterable, List
+from typing import Iterable, List, NamedTuple
+
+
+NEED = "identity_family_answers,identity_model_families,identity_traces,identity_agreements"
+
+
+def freshness_arguments(cc: str, max_lag_hours: str, recorded: str) -> List[str]:
+    """What `local-mirror/freshness` is asked: the prod views the slice reads, a lag bound and, when the recording's
+    moment is known, that the mirror is not older than it."""
+    return [cc, "--quiet", "--max-lag-hours", max_lag_hours, "--need", NEED, *(["--not-before", recorded] if recorded else [])]
+
+
+class MirrorNotice(NamedTuple):
+    """What the mirror's freshness says to do: a line to log (empty: nothing) and whether to refuse the run."""
+    message: str
+    refuse: bool
+
+
+def mirror_notice(status: int) -> MirrorNotice:
+    """Freshness exit 3 WARNs (the mirror is not the recording's moment), any other nonzero refuses: no mirror to read."""
+    if status == 3:
+        return MirrorNotice("WARNING — THE PROD MIRROR IS NOT FRESH (above): prod's state it reads is not the recording's "
+                            "moment; read every PROD line with that in mind", False)
+    if status != 0:
+        return MirrorNotice("no local prod mirror to read (above): scripts/local-mirror/service.sh install — --prod-mirror "
+                            "never reads prod itself", True)
+    return MirrorNotice("", False)
 
 
 def summary_lines(lines: Iterable[str]) -> List[str]:

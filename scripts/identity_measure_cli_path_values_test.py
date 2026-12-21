@@ -55,6 +55,16 @@ class PathValuesTest(unittest.TestCase):
         self.assertTrue(v.names_recording(["x", "named foo"]))
         self.assertFalse(v.names_recording(["pinned"]))
 
+    def test_a_run_answers_a_change_only_once_downloaded_and_where_the_ref_has_patterns(self) -> None:
+        self.assertTrue(v.storable(True, "/p"))
+        self.assertFalse(v.storable(False, "/p"))
+        self.assertFalse(v.storable(True, None))
+
+    def test_a_stored_measurement_is_looked_up_only_with_patterns_and_a_change_id(self) -> None:
+        self.assertTrue(v.reusable("/p", "abc"))
+        self.assertFalse(v.reusable(None, "abc"))
+        self.assertFalse(v.reusable("/p", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

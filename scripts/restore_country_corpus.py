@@ -61,6 +61,21 @@ class Pair:
     tree: str
 
 
+def pinned_pair(done: tool_process.Captured, code: str, tag: str) -> Pair:
+    """The pair `convergence-setup.sh pinned` printed (corpus run, tree asset, fill asset: trailing ones may be missing);
+    Failed when it said the pin is malformed, could not be read, or holds none."""
+    marker = f"hermetic-{code}.txt"
+    if done.code == 2:
+        raise Failed(f"{marker} is malformed")
+    if done.code != 0:
+        raise Failed(f"could not read release {tag} for {marker} (gh auth?)")
+    words = done.stdout.split()
+    if not words:
+        raise Failed(f"no recorded pair pinned for {code} ({marker} in release {tag}). {RECORD}")
+    words += [""] * (3 - len(words))
+    return Pair(words[0], words[1], words[2])
+
+
 class Restorer:
     """One country's pair into `root`, each read one of the CLIs CI's convergence-setup runs."""
 
@@ -86,17 +101,8 @@ class Restorer:
 
     def pinned(self, code: str) -> Pair:
         """The pin's one reader, shared with CI's convergence-setup."""
-        marker = f"hermetic-{code}.txt"
         done = self.capture([self.script(".github/scripts/convergence-setup.sh"), "pinned", code])
-        if done.code == 2:
-            raise Failed(f"{marker} is malformed")
-        if done.code != 0:
-            raise Failed(f"could not read release {self.tag} for {marker} (gh auth?)")
-        words = done.stdout.split()
-        if not words:
-            raise Failed(f"no recorded pair pinned for {code} ({marker} in release {self.tag}). {RECORD}")
-        words += [""] * (3 - len(words))
-        return Pair(words[0], words[1], words[2])
+        return pinned_pair(done, code, self.tag)
 
     def lay_corpus(self, code: str, pair: Pair, work: str) -> None:
         artifact = f"scrape-fixtures-{code}"

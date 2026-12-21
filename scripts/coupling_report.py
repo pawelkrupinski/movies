@@ -54,12 +54,13 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from file_content import has_content  # noqa: E402
 from coupling_report_values import markdown_task, split_check_args  # noqa: E402
 
 TOOL = "coupling-report"
@@ -156,7 +157,7 @@ class CouplingReport:
         log = os.path.join(self.out, "sbt.log")
         code = self.runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "sbt-warm"), task], self.env,
                                                     log=log, cwd=ROOT))
-        if code == 0 and self.files.is_file(written) and self.files.size(written) > 0:
+        if code == 0 and has_content(self.files, written):
             return True
         sys.stderr.write("".join(self.files.read_text(log, errors="replace").splitlines(keepends=True)[-30:]))
         print(f"{TOOL}: sbt {task.split(' ')[0]} failed (log: {log})", file=sys.stderr)
@@ -174,7 +175,11 @@ class CouplingReport:
         files = [os.path.join(self.out, name) for name in REPORT_FILES]
         if not self.sbt("couplingReport " + " ".join(files), files[0]):
             return 2
-        return (self.check_split if self.o.split else self.check)(files)
+        return self.checker()(files)
+
+    def checker(self) -> Callable[[List[str]], int]:
+        """The check this run makes of the report: the split one under --check-split, else the ratchet's."""
+        return self.check_split if self.o.split else self.check
 
     def check_split(self, files: List[str]) -> int:
         return self.ratchet(*split_check_args(files[0], files[3], self.o.split, self.o.pieces, self.o.base))

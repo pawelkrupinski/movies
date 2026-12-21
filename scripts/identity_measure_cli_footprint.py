@@ -14,6 +14,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import tool_process
 from processes import tool_python
+from file_content import has_content
 from seams import tool_files
 from identity_measure_cli_context import HERE, Context, say
 from identity_measure_cli_footprint_values import (Channel, Emission, Readings, cached_trace_name, check_report,
@@ -103,7 +104,7 @@ class Footprint:
 
     def given_trace(self, cc: str, given: str) -> Optional[str]:
         path = os.path.join(given, f"{cc}.jsonl.gz")
-        if not usable_file(self.c.files, path):
+        if not has_content(self.c.files, path):
             say(f"footprint: no {path} -- the full measure")
             return None
         say(f"footprint: {cc}'s base readings: {path} (--traces: you vouch they are {self.c.state.base[:9]}'s)")
@@ -133,11 +134,12 @@ class Footprint:
 
     def released(self) -> Optional[List[Tuple[str, str]]]:
         code = self.code()
+        if not code:
+            return None
         names = self.c.gh(["release", "view", self.release, "--json", "assets", "--jq",
-                           '.assets | sort_by(.createdAt) | reverse | .[] | "\\(.name) \\(.size)"']) if code else None
-        if code and names is None:
+                           '.assets | sort_by(.createdAt) | reverse | .[] | "\\(.name) \\(.size)"'])
+        if names is None:
             say("footprint: could not list the release's traces -- the full measure")
-        if not code or names is None:
             return None
         return self.each_country(partial(self.trace, code=code, names=names))
 
@@ -156,7 +158,7 @@ class Footprint:
         return trace
 
     def cached_or_downloaded(self, asset: str, trace: str) -> bool:
-        return usable_file(self.c.files, trace) or self.download(asset, trace)
+        return has_content(self.c.files, trace) or self.download(asset, trace)
 
     def download(self, asset: str, trace: str) -> bool:
         part = trace + ".part.gz"
@@ -211,10 +213,6 @@ class Footprint:
         rc = self.c.classify(out, judgements, rows, table, ["--kind", "footprint"])
         self.results.store("footprint", rc, "footprint", table)
         return rc
-
-
-def usable_file(files: tool_files.Files, path: str) -> bool:
-    return files.is_file(path) and files.size(path) > 0
 
 
 def write_files(files: tool_files.Files, out: str, contents: Dict[str, str]) -> None:

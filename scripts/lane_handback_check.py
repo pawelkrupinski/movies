@@ -87,19 +87,33 @@ class Evidence:
     def patch_id(self, base: str, head: str) -> Optional[str]:
         """`git patch-id --stable` of the diff base..head: the same for the same patch over any parent."""
         diff = self.run("git", "diff", base, head).stdout
-        said = self.run("git", "patch-id", "--stable", input=diff).stdout.split() if diff else []
-        return said[0] if said else None
+        if not diff:
+            return None
+        return first_word(self.run("git", "patch-id", "--stable", input=diff).stdout)
 
     def carries(self, old: str, new_base: str, new_head: str) -> bool:
         """Whether a proof made for `old` still stands for `new_head` (based on `new_base`): the lane's own patch is the same
         (patch-id of its range), and what main gained between the two bases is out of its scope."""
         old_base = self.repo.merge_base(old, "origin/main")
-        wanted = self.patch_id(old_base, old) if old_base else None
-        if wanted is None or old_base is None or wanted != self.patch_id(new_base, new_head):
+        if not old_base:
             return False
-        gained = [p for p in self.repo.changed(old_base, new_base) if not TOOLING_ONLY.search(p)]
-        return not gained or not self.in_scope(gained, set(self.repo.changed(new_base, new_head))) \
-            and not self.reached(old_base, new_base, gained) & self.reached(new_base, new_head, None)
+        if not self.same_patch(old_base, old, new_base, new_head):
+            return False
+        return self.main_gain_apart(old_base, new_base, new_head)
+
+    def same_patch(self, old_base: str, old: str, new_base: str, new_head: str) -> bool:
+        """Whether the lane's own patch (patch-id of its range) is the same on the new base."""
+        wanted = self.patch_id(old_base, old)
+        return wanted is not None and wanted == self.patch_id(new_base, new_head)
+
+    def main_gain_apart(self, old_base: str, new_base: str, new_head: str) -> bool:
+        """Whether what main gained between the two bases is out of the lane's scope and reaches no country it reaches."""
+        gained = non_tooling(self.repo.changed(old_base, new_base))
+        if not gained:
+            return True
+        if self.in_scope(gained, set(self.repo.changed(new_base, new_head))):
+            return False
+        return not self.reached(old_base, new_base, gained) & self.reached(new_base, new_head, None)
 
     @staticmethod
     def in_scope(gained: Sequence[str], mine: set[str]) -> bool:
@@ -108,8 +122,8 @@ class Evidence:
         return any(p in mine or (p.split("/")[0] in modules and (PRODUCTION.search(p) or TEST_SIDE.search(p))) for p in gained)
 
     def reached(self, base: str, head: str, paths: Optional[List[str]]) -> set[str]:
-        said = self.run("python3", "scripts/ci/identity_impact.py", "countries", base, head, input="".join(f"{p}\n" for p in paths) if paths else None)
-        return set(said.stdout.strip().split(",")) - {""}
+        said = self.run("python3", "scripts/ci/identity_impact.py", "countries", base, head, input=lines_input(paths))
+        return countries_of(said.stdout)
 
     def commit_time(self) -> float:
         done = self.run("git", "log", "-1", "--format=%ct", self.lane.head)
@@ -122,6 +136,27 @@ class Evidence:
             return True
         lines = self.run("git", "reflog", "-n", "50", "--format=%H %ct").stdout.splitlines()
         return any(self.carries(old, self.lane.base, self.lane.head) for old in earlier_heads(lines, written, self.lane.head))
+
+
+def non_tooling(paths: Sequence[str]) -> List[str]:
+    """The paths that are not tooling-only (TOOLING_ONLY): what can matter to a proof."""
+    return [p for p in paths if not TOOLING_ONLY.search(p)]
+
+
+def first_word(text: str) -> Optional[str]:
+    """The first word of `text`, None when it has none."""
+    words = text.split()
+    return words[0] if words else None
+
+
+def lines_input(paths: Optional[List[str]]) -> Optional[str]:
+    """`paths` one to a line, as a script reads them on stdin; None for none (the script reads its own range)."""
+    return "".join(f"{p}\n" for p in paths) if paths else None
+
+
+def countries_of(said: str) -> set[str]:
+    """The countries of `identity_impact.py countries`' comma-separated answer."""
+    return set(said.strip().split(",")) - {""}
 
 
 def earlier_heads(reflog: List[str], written: float, head: str) -> List[str]:

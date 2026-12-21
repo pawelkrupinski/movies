@@ -81,11 +81,29 @@ PATH="$yaml_bin:$PATH" exec infra/bin/backtest-alerts --source snapshot --no-wri
 """
 
 
+def without_timestamps(log: str) -> str:
+    """The run's log, one line to a line, each without its leading timestamp."""
+    return "\n".join(TIMESTAMP.sub("", line) for line in log.splitlines()) + "\n"
+
+
+def verdict_line(label: str, verdict: str) -> str:
+    return "-- %s: %s%s" % (label, verdict, " (harness error: exit 2 or a failed ssh/step)" if verdict == "ERROR" else "")
+
+
+def fix_replay_result(argv: Sequence[str], verdicts: Dict[str, str]) -> Tuple[Optional[str], int]:
+    """The Fix-Replay line to print and the exit status: 2 (no line) when a replay hit a harness error, 0 when the base
+    fails and the head passes, else 1."""
+    if "ERROR" in verdicts.values():
+        return None, 2
+    line = "Fix-Replay: %s base=%s head=%s" % (invoked(argv), verdicts["base"], verdicts["head"])
+    return line, 0 if (verdicts["base"], verdicts["head"]) == ("FAIL", "PASS") else 1
+
+
 def log_of_run(run_id: str, runner: Runner, env: Mapping[str, str]) -> str:
     done = runner.capture(Command(["gh", "run", "view", str(run_id), "--log"], env))
     if done.code != 0:
         sys.exit("cannot fetch the log of run %s: %s" % (run_id, done.stderr.strip()))
-    return "\n".join(TIMESTAMP.sub("", line) for line in done.stdout.splitlines()) + "\n"
+    return without_timestamps(done.stdout)
 
 
 def alerts_named(log_text: str) -> List[str]:
@@ -271,10 +289,10 @@ def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str, files: 
         return 2
     verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http, clock, env, runner) if args.local
                 else remote_verdicts(args, revisions, log_path, scope, files, env.get("BACKTEST_REPLAY_PROMETHEUS_BINARY"), runner, env))
-    if "ERROR" in verdicts.values():
-        return 2
-    print("Fix-Replay: %s base=%s head=%s" % (invoked(argv), verdicts["base"], verdicts["head"]))
-    return 0 if (verdicts["base"], verdicts["head"]) == ("FAIL", "PASS") else 1
+    line, status = fix_replay_result(argv, verdicts)
+    if line:
+        print(line)
+    return status
 
 
 def scope_flags(args: argparse.Namespace, log_path: str) -> List[str]:
@@ -300,8 +318,7 @@ def remote_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], 
     verdicts: Dict[str, str] = {}
     for (label, sha), rev in zip(revisions, (args.base, args.head)):
         verdicts[label] = replay(args.host, rev, sha, log_path, scope, files, prometheus_binary, runner, env)
-        print("-- %s: %s%s" % (label, verdicts[label], " (harness error: exit 2 or a failed ssh/step)"
-                               if verdicts[label] == "ERROR" else ""), flush=True)
+        print(verdict_line(label, verdicts[label]), flush=True)
     return verdicts
 
 

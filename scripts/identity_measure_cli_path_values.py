@@ -30,6 +30,16 @@ def present(text: Optional[str]) -> str:
     return text if text is not None else ""
 
 
+def storable(downloaded: bool, patterns: Optional[str]) -> bool:
+    """A run can answer a change only once downloaded, and where the ref has take-moving patterns."""
+    return downloaded and patterns is not None
+
+
+def reusable(patterns: Optional[str], change: str) -> bool:
+    """A stored measurement can be looked up only with patterns and a change id made."""
+    return bool(patterns) and bool(change)
+
+
 def patterns_text(listed: Optional[str]) -> Optional[str]:
     """The take-moving patterns of a ref's convergence-paths.txt (matches.sh's dialect), None when it has none: the
     plumbing left out, the takes check's own scripts and what it reads added."""

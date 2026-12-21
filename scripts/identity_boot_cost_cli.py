@@ -79,6 +79,17 @@ def tail(files: Files, path: str, lines: int) -> str:
     return "".join(files.read_text(path, errors="replace").splitlines(keepends=True)[-lines:])
 
 
+def sbt_of(env: Mapping[str, str]) -> str:
+    """KINOWO_BOOT_COST_SBT, else this checkout's sbt-warm."""
+    return env.get("KINOWO_BOOT_COST_SBT") or os.path.join(ROOT, "scripts", "sbt-warm")
+
+
+def last_path_line(log: str) -> str:
+    """The last line of sbt's `export` output (a path, so starting with /); empty when it printed none."""
+    paths = [line for line in log.splitlines() if line.startswith("/")]
+    return paths[-1] if paths else ""
+
+
 class BootCost:
     def __init__(self, env: Mapping[str, str], runner: tool_process.Runner, files: Files, out: str) -> None:
         self.env, self.runner, self.files, self.out = env, runner, files, out
@@ -92,14 +103,13 @@ class BootCost:
 
     def classpath(self) -> str:
         """worker's test classpath, compiled and exported by the checkout's sbt."""
-        sbt = self.env.get("KINOWO_BOOT_COST_SBT") or os.path.join(ROOT, "scripts", "sbt-warm")
-        self.logged([sbt, "worker/Test/compile", "export worker/Test/fullClasspath"], "sbt.log",
+        self.logged([sbt_of(self.env), "worker/Test/compile", "export worker/Test/fullClasspath"], "sbt.log",
                     "sbt worker/Test/compile failed")
         log = self.files.read_text(os.path.join(self.out, "sbt.log"), errors="replace")
-        exported = [line for line in log.splitlines() if line.startswith("/")]
+        exported = last_path_line(log)
         if not exported:
             raise NoVerdict(f"no classpath in sbt's export (log: {self.out}/sbt.log)")
-        return exported[-1]
+        return exported
 
     def measure(self, o: Options) -> int:
         """The rows measured in a JVM of their own, under one governor ticket, then held to the baseline."""

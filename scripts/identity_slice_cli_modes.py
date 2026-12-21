@@ -13,7 +13,8 @@ from identity_slice_cli_context import Context, Exit, cat, say
 import tool_process  # (scripts/lib, on the path the context put it on)
 from seams.tool_files import Files  # (scripts/lib, on the path the context put it on)
 from identity_slice_cli_keys import Keys
-from identity_slice_cli_modes_values import recording_of_inputs, summary_lines, tag_commits
+from identity_slice_cli_modes_values import (freshness_arguments, mirror_notice, recording_of_inputs, summary_lines,
+                                              tag_commits)
 from identity_slice_cli_run import Slicer
 
 
@@ -149,16 +150,12 @@ class Modes:
             return
         recorded = recorded_at(ctx.files, f"{ctx.recording}/corpus/prod-coverage-{o.cc}.json")
         ctx.log(f"prod mirror: the local mirror's freshness (recording made {recorded or 'at an unknown time'}):")
-        status = ctx.to_stderr([f"{ctx.repo}/scripts/local-mirror/freshness", o.cc, "--quiet", "--max-lag-hours",
-                                ctx.knob("KINOWO_MIRROR_MAX_LAG_HOURS", "6"), "--need",
-                                "identity_family_answers,identity_model_families,identity_traces,identity_agreements",
-                                *(["--not-before", recorded] if recorded else [])])
-        if status == 3:
-            ctx.log("WARNING — THE PROD MIRROR IS NOT FRESH (above): prod's state it reads is not the recording's "
-                    "moment; read every PROD line with that in mind")
-        elif status != 0:
-            ctx.log("no local prod mirror to read (above): scripts/local-mirror/service.sh install — --prod-mirror "
-                    "never reads prod itself")
+        status = ctx.to_stderr([f"{ctx.repo}/scripts/local-mirror/freshness",
+                                *freshness_arguments(o.cc, ctx.knob("KINOWO_MIRROR_MAX_LAG_HOURS", "6"), recorded)])
+        notice = mirror_notice(status)
+        if notice.message:
+            ctx.log(notice.message)
+        if notice.refuse:
             raise Exit(2)
         ctx.mirror_args = ["--prod-mirror", self.mongo_uri()]
         self.deployed_worker()

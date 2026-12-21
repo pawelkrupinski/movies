@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass
-from typing import List, Mapping, Optional, Sequence
+from typing import List, Mapping, NamedTuple, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -48,6 +48,22 @@ def csv_and(a: str, b: str) -> str:
     return ",".join(cc for cc in a.split(",") if cc and cc in theirs)
 
 
+class Knobs(NamedTuple):
+    """What the environment sets for one measurement: the gh timeout (seconds), the poll interval (seconds), the gh
+    binary, the git remote and the identity cache directory."""
+    gh_timeout: float
+    poll: int
+    gh: str
+    remote: str
+    cache: str
+
+
+def knobs_of(env: Mapping[str, str]) -> Knobs:
+    return Knobs(float(env.get("IDENTITY_MEASURE_GH_TIMEOUT") or 90), int(env.get("IDENTITY_MEASURE_POLL") or 30),
+                 env.get("KINOWO_GH") or "gh", env.get("IDENTITY_MEASURE_REMOTE") or "origin",
+                 env.get("KINOWO_IDENTITY_CACHE") or os.path.join(env.get("HOME", ""), ".cache", "kinowo-identity"))
+
+
 @dataclass
 class State:
     commit: str = ""
@@ -71,12 +87,10 @@ class Context:
                  clock: tool_dispatch.Clock, files: tool_files.Files) -> None:
         self.o, self.env, self.runner, self.scratch, self.clock = o, env, runner, scratch, clock
         self.files = files
-        self.gh_timeout = float(env.get("IDENTITY_MEASURE_GH_TIMEOUT") or 90)
-        self.poll = int(env.get("IDENTITY_MEASURE_POLL") or 30)
-        self.github = tool_github.GitHub(runner, env, files, env.get("KINOWO_GH") or "gh")
+        knobs = knobs_of(env)
+        self.gh_timeout, self.poll, self.remote, self.cache = knobs.gh_timeout, knobs.poll, knobs.remote, knobs.cache
+        self.github = tool_github.GitHub(runner, env, files, knobs.gh)
         self.git = tool_git.Git(runner, env, os.getcwd())
-        self.remote = env.get("IDENTITY_MEASURE_REMOTE") or "origin"
-        self.cache = env.get("KINOWO_IDENTITY_CACHE") or os.path.join(env.get("HOME", ""), ".cache", "kinowo-identity")
         self.state = State(recording=o.recording)
         self.scratches = 0
 

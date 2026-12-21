@@ -20,5 +20,24 @@ class EarlierHeadsTest(unittest.TestCase):
         self.assertEqual([], check.earlier_heads(["ccc 300"], 100.0, "head"))
 
 
+class ScriptAnswersTest(unittest.TestCase):
+    def test_the_patch_id_is_the_first_word_or_none(self) -> None:
+        self.assertEqual("abc", check.first_word("abc def\n"))
+        self.assertIsNone(check.first_word("\n"))
+
+    def test_paths_go_one_to_a_line_and_none_means_the_script_reads_its_own_range(self) -> None:
+        self.assertEqual("a\nb\n", check.lines_input(["a", "b"]))
+        self.assertIsNone(check.lines_input(None))
+        self.assertIsNone(check.lines_input([]))
+
+    def test_tooling_only_paths_are_left_out_of_what_main_gained(self) -> None:
+        self.assertEqual(["worker/src/main/scala/A.scala"],
+                         check.non_tooling(["docs/x.md", "worker/src/main/scala/A.scala", ".github/w.yml", "README.md"]))
+
+    def test_the_countries_are_the_comma_separated_answer_without_the_empty_one(self) -> None:
+        self.assertEqual({"pl", "uk"}, check.countries_of("pl,uk\n"))
+        self.assertEqual(set(), check.countries_of("\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

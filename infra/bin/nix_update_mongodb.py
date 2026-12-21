@@ -195,15 +195,26 @@ def _newest_on_docker_hub(http: Http, newer: Sequence[str], notes: List[str]) ->
     return None, None
 
 
-def _verified_hash(http: Http, template: str, take: str, releases: Dict[str, Dict[str, Optional[str]]]) -> str:
-    """The sri hash of the tarball a url template names for `take`, after checking it against MongoDB's own listing."""
-    url = template.replace("${mongodbVersion}", take)
+def _listed_hash(releases: Dict[str, Dict[str, Optional[str]]], take: str, url: str) -> str:
+    """The sha256 MongoDB's listing gives for `url` in release `take`; Refused when it lists none."""
     want = releases[take].get(url)
     if not want:
         raise Refused(f"MongoDB's listing for {take} has no {url} (the file's url template no longer matches upstream)")
-    digest = sha256_of(http, url)
+    return want
+
+
+def _check_digest(url: str, digest: str, want: str) -> None:
+    """Refused unless the downloaded tarball's digest is the listed one."""
     if digest != want:
         raise Refused(f"downloaded {url} hashes to {digest} but MongoDB's listing says {want}")
+
+
+def _verified_hash(http: Http, template: str, take: str, releases: Dict[str, Dict[str, Optional[str]]]) -> str:
+    """The sri hash of the tarball a url template names for `take`, after checking it against MongoDB's own listing."""
+    url = template.replace("${mongodbVersion}", take)
+    want = _listed_hash(releases, take, url)
+    digest = sha256_of(http, url)
+    _check_digest(url, digest, want)
     return "sha256-" + base64.b64encode(bytes.fromhex(digest)).decode()
 
 

@@ -25,6 +25,16 @@ class ModesValuesTest(unittest.TestCase):
         self.assertEqual("abc\ndef", v.tag_commits("abc\trefs/tags/a\ndef\trefs/tags/b\n"))
         self.assertEqual("", v.tag_commits(""))
 
+    def test_the_freshness_arguments_add_not_before_only_for_a_known_recording_moment(self) -> None:
+        known = v.freshness_arguments("pl", "6", "2026-12-01T10:00")
+        self.assertEqual(["pl", "--quiet", "--max-lag-hours", "6", "--need", v.NEED, "--not-before", "2026-12-01T10:00"], known)
+        self.assertEqual(["pl", "--quiet", "--max-lag-hours", "6", "--need", v.NEED], v.freshness_arguments("pl", "6", ""))
+
+    def test_a_stale_mirror_warns_an_absent_one_refuses_a_fresh_one_says_nothing(self) -> None:
+        self.assertEqual((True, False), (v.mirror_notice(3).message.startswith("WARNING"), v.mirror_notice(3).refuse))
+        self.assertEqual((True, True), (v.mirror_notice(2).message.startswith("no local prod mirror"), v.mirror_notice(2).refuse))
+        self.assertEqual(v.MirrorNotice("", False), v.mirror_notice(0))
+
 
 if __name__ == "__main__":
     unittest.main()

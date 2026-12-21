@@ -61,6 +61,18 @@ class MirrorValuesTest(unittest.TestCase):
         self.assertIs(v.FenceFate.KEEP, fate(False, "linger", True, False))
         self.assertTrue(v.is_fence_name("what-if-12") and not v.is_fence_name("other"))
 
+    def test_a_mirror_mid_seed_or_due_a_reseed_cannot_be_pinned_to(self) -> None:
+        self.assertIn("a seed is in flight", v.not_ready("pl", "seeding"))
+        self.assertIn("a re-seed is due", v.not_ready("pl", "reseed-due"))
+        self.assertEqual("", v.not_ready("pl", "12-tail9"))
+
+    def test_what_the_mirror_did_since_it_was_pinned(self) -> None:
+        self.assertEqual("", v.generation_drift("pl", "12-tail9", "12-tail9", "after the base"))
+        self.assertIn("tailed a write during the run (generation 12-tail9 before the base, 12-tail10 after the head)",
+                      v.generation_drift("pl", "12-tail9", "12-tail10", "after the head"))
+        self.assertIn("re-seeded during the run (generation 12-tail9 before the base, 13-tail1 after the base)",
+                      v.generation_drift("pl", "12-tail9", "13-tail1", "after the base"))
+
 
 if __name__ == "__main__":
     unittest.main()

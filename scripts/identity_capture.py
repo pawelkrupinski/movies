@@ -71,6 +71,16 @@ PROD_SPEC = f"{PROD}=MONGODB_URI"
 CAPTURE_CLASSES = re.compile(r"/worker/target/[^/]+/test-classes$")
 
 
+def capture_class_file(classpath: str) -> str:
+    """The IdentityCapture class file under the first test-classes entry of `classpath`; empty (no file) when it has none."""
+    classes = [entry for entry in classpath.split(":") if CAPTURE_CLASSES.search(entry)]
+    return os.path.join(classes[0], "scripts", "IdentityCapture.class") if classes else ""
+
+
+def file_line(line: str) -> str:
+    return line + "\n" if line else ""
+
+
 @dataclass
 class Options:
     dry: bool = False
@@ -134,9 +144,8 @@ class Capture:
         if compiled != 0:
             return self.failed(log, "sbt failed to compile the integration classpath (log above)")
         line = tool_shell.identity_capture(self.runner, self.env, "identity-capture", "classpath-line", [log]).stdout.strip()
-        self.files.write_text(os.path.join(self.work, "classpath"), line + "\n" if line else "")
-        classes = [entry for entry in line.split(":") if CAPTURE_CLASSES.search(entry)]
-        if not classes or not self.files.is_file(os.path.join(classes[0], "scripts", "IdentityCapture.class")):
+        self.files.write_text(os.path.join(self.work, "classpath"), file_line(line))
+        if not self.files.is_file(capture_class_file(line)):
             return self.failed(log, "no classpath holding scripts.IdentityCapture in sbt's output (log above)")
         return line
 

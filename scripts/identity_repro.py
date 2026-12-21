@@ -214,6 +214,13 @@ def prod_said(out: str) -> str:
     return "; prod's take not compared (no mirror)"
 
 
+def slice_arguments(o: Options, key: str, run: str, mirror_answers: bool) -> List[str]:
+    """identity-slice's arguments: the listing at the recording, at --ref when named, beside the prod mirror when it
+    answers, emitting the case when asked."""
+    return [o.cc, "--key", key, "--recording", run, *(["--ref", o.ref] if o.ref else []),
+            *(["--prod-mirror", o.cc] if mirror_answers else []), *(["--emit-case"] if o.emit else [])]
+
+
 def judged(out: str, run: str, key: str, emit: bool) -> Verdict:
     """identity-slice's output read: the verdict."""
     gaps = re.sub(r"^UNANSWERED by the recording[^:]*: ", "", first_line(out, "UNANSWERED by the recording") or "")
@@ -360,9 +367,7 @@ class Repro:
         return key
 
     def sliced(self, run: str, key: str) -> Verdict:
-        args = [self.o.cc, "--key", key, "--recording", run] + (["--ref", self.o.ref] if self.o.ref else [])
-        args += ["--prod-mirror", self.o.cc] if self.mirror.answers() else []
-        args += ["--emit-case"] if self.o.emit else []
+        args = slice_arguments(self.o, key, run, self.mirror.answers())
         slicer = self.env.get("IDENTITY_REPRO_SLICE") or os.path.join(os.path.dirname(HERE), "scripts", "identity-slice")
         with self.files.scratch(f"{TOOL}.") as scratch:
             out = os.path.join(scratch, "slice.log")

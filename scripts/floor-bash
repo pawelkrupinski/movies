@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Dict, Mapping, Optional, Sequence
+from typing import Dict, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
@@ -166,6 +166,12 @@ def built_here(directory: str) -> bool:
     return version_of(f"{directory}/bin/bash") == VERSION
 
 
+def tarball_of(env: Mapping[str, str]) -> Tuple[str, str]:
+    """The bash tarball's URL and sha256: FLOOR_BASH_TARBALL_URL / _SHA256 (the tests' seam), else GNU's."""
+    return (env.get("FLOOR_BASH_TARBALL_URL") or f"https://ftp.gnu.org/gnu/bash/bash-{VERSION}.tar.gz",
+            env.get("FLOOR_BASH_TARBALL_SHA256") or SHA256)
+
+
 def install(root: str, directory: str, env: Mapping[str, str]) -> int:
     """The build, one builder at a time (a kernel flock, held to this process's end); the next finds its build."""
     absent = missing_tool(env.get("PATH", ""))
@@ -176,9 +182,9 @@ def install(root: str, directory: str, env: Mapping[str, str]) -> int:
     if built_here(directory):
         print(f"{directory}/bin/bash")
         return 0
-    url = env.get("FLOOR_BASH_TARBALL_URL") or f"https://ftp.gnu.org/gnu/bash/bash-{VERSION}.tar.gz"
+    url, sha256 = tarball_of(env)
     try:
-        print(Build(root, directory, url, env.get("FLOOR_BASH_TARBALL_SHA256") or SHA256, env).run())
+        print(Build(root, directory, url, sha256, env).run())
     except BuildFailed as failed:
         report(failed, env.get("GITHUB_ACTIONS") == "true")
         return 1

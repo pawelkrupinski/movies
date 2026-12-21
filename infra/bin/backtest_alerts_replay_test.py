@@ -111,5 +111,25 @@ class ReplayShipsTheArchiveTest(unittest.TestCase):
         self.assertEqual("ERROR", self.replay(ShippingRunner(["ssh"]), []))
 
 
+class VerdictTextTest(unittest.TestCase):
+    def test_the_log_loses_each_lines_timestamp(self) -> None:
+        self.assertEqual("a\nb\n", replay.without_timestamps("2026-12-21T10:00:00.1234567Z a\n2026-12-21T10:00:01.0000000Z b\n"))
+
+    def test_a_harness_error_is_said_so_beside_its_label(self) -> None:
+        self.assertEqual("-- base: FAIL", replay.verdict_line("base", "FAIL"))
+        self.assertEqual("-- head: ERROR (harness error: exit 2 or a failed ssh/step)", replay.verdict_line("head", "ERROR"))
+
+    def test_a_base_that_fails_and_a_head_that_passes_is_the_fix_replay_and_exits_0(self) -> None:
+        line, status = replay.fix_replay_result(["x"], {"base": "FAIL", "head": "PASS"})
+        self.assertEqual((0, True), (status, "base=FAIL head=PASS" in (line or "")))
+
+    def test_any_other_pair_exits_1_with_its_line(self) -> None:
+        line, status = replay.fix_replay_result(["x"], {"base": "PASS", "head": "PASS"})
+        self.assertEqual((1, True), (status, "base=PASS head=PASS" in (line or "")))
+
+    def test_a_harness_error_exits_2_with_no_line(self) -> None:
+        self.assertEqual((None, 2), replay.fix_replay_result(["x"], {"base": "ERROR", "head": "PASS"}))
+
+
 if __name__ == "__main__":
     unittest.main()

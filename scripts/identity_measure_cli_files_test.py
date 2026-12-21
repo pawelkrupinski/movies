@@ -15,7 +15,8 @@ from typing import Dict, Optional, Tuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from identity_measure_cli_context import Context  # noqa: E402
 from identity_measure_cli_collect import first_base, phase_lines, takes_files  # noqa: E402
-from identity_measure_cli_footprint import Footprint, usable_file, write_files  # noqa: E402
+from file_content import has_content  # noqa: E402
+from identity_measure_cli_footprint import Footprint, write_files  # noqa: E402
 from identity_measure_cli_options import Options  # noqa: E402
 from identity_measure_cli_paths import (TakePaths, artifact_directories, named_recording, read_entry, stored_bases,  # noqa: E402
                                         write_entry)
@@ -150,11 +151,11 @@ class FootprintFilesTest(unittest.TestCase):
         self.files = Files.in_memory()
 
     def test_a_trace_is_usable_when_it_is_a_file_with_bytes(self) -> None:
-        self.assertFalse(usable_file(self.files, "/t/pl.gz"))
+        self.assertFalse(has_content(self.files, "/t/pl.gz"))
         self.files.write_bytes("/t/pl.gz", b"")
-        self.assertFalse(usable_file(self.files, "/t/pl.gz"))
+        self.assertFalse(has_content(self.files, "/t/pl.gz"))
         self.files.write_bytes("/t/pl.gz", b"x")
-        self.assertTrue(usable_file(self.files, "/t/pl.gz"))
+        self.assertTrue(has_content(self.files, "/t/pl.gz"))
 
     def test_the_proved_files_are_written_under_the_output_directory_with_their_directories(self) -> None:
         write_files(self.files, "/out", {"base.txt": "b", "pl/rows.tsv": "r"})

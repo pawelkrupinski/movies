@@ -40,6 +40,7 @@ from tool_process import group_alive  # noqa: E402
 import identity_measure as measure  # noqa: E402
 from identity_judgements import read as read_judgements  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from file_content import has_content  # noqa: E402
 from identity_ablation_shards import merge, shard_of, shard_states  # noqa: E402
 from identity_rule_ablation_values import (  # noqa: E402
     GroupWait, countries_in, gate_argv, group_wait, moves_paths, noisy_labels, parse_fired, parse_moves,
@@ -322,11 +323,7 @@ def require_present(files: Files, paths: List[str]) -> None:
 def determinism(files: Files, round_dir: str, recordings: Mapping[str, str]) -> List[str]:
     """Moves of the second baseline: any is noise the whole ablation would read as moves."""
     countries = {rec: recording_countries(files, pair) for rec, pair in recordings.items()}
-    return noisy_labels(round_dir, countries, lambda path: nonempty(files, path))
-
-
-def nonempty(files: Files, path: str) -> bool:
-    return files.exists(path) and files.size(path) > 0
+    return noisy_labels(round_dir, countries, lambda path: has_content(files, path))
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO

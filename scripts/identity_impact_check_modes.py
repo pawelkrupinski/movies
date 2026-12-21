@@ -108,6 +108,15 @@ def hook(c: Checkout, out: str, only: Set[str]) -> Outcome:
     return over_mutations(c, only, "hook", Outcome(header), lambda name: hook_row(c, out, name))
 
 
+def hook_verdict(summary: Optional[str], same_classes: bool) -> str:
+    """The hook's plan against this tool's: NO AREA (the hook ran none), NO SELECTION, AGREES or DISAGREES."""
+    if summary is None:
+        return "NO AREA"
+    if summary.startswith("no test-impact selection"):
+        return "NO SELECTION"
+    return "AGREES" if same_classes else "DISAGREES"
+
+
 def hook_row(c: Checkout, out: str, name: str) -> Tuple[Row, bool]:
     c.git("-c", "user.name=identity-impact-check", "-c", "user.email=identity-impact-check@localhost",
           "commit", "-qam", f"identity-impact-check: {name}")  # a detached commit: the hook's range, as a check's
@@ -116,8 +125,7 @@ def hook_row(c: Checkout, out: str, name: str) -> Tuple[Row, bool]:
                                                      every_test=s.every if s.why else None))
     summary, lines = hook_plan(c, f"{out}/{name}")
     theirs = tree_module.plan_classes(lines)
-    verdict = "NO AREA" if summary is None else "NO SELECTION" if summary.startswith("no test-impact selection") \
-        else ("AGREES" if theirs == mine else "DISAGREES")
+    verdict = hook_verdict(summary, theirs == mine)
     said = (NO_AREA if summary is None else summary)[:160]
     row = [name, verdict, str(len(flat(theirs))), str(len(flat(mine))), said]
     say(f"  {verdict}: the hook {row[2]} classes, this tool {row[3]}; {said}")

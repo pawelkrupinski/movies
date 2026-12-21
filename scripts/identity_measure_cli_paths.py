@@ -18,7 +18,7 @@ import tool_process
 from identity_measure_cli_context import HERE, Context
 from identity_measure_cli_path_values import (PathMatch, footprint_countries, holds_countries, lines_of, names_recording,
                                               parse_entry, patch_id, path_match, patterns_text, present, reuse_hours,
-                                              visible)
+                                              reusable, storable, visible)
 
 MATCHES = os.path.join(os.path.dirname(HERE), ".github", "actions", "changed-paths", "matches.sh")
 class TakePaths:
@@ -75,13 +75,15 @@ class TakePaths:
     def storable_change(self, base: str, head: str, downloaded: bool) -> str:
         """The change id a downloaded run can answer, "" when it answers nothing."""
         patterns = self.patterns(base)
-        return self.change_id(base, head, patterns) if downloaded and patterns is not None else ""
+        if not storable(downloaded, patterns):
+            return ""
+        return self.change_id(base, head, patterns)
 
     def find(self, base: str, head: str) -> Optional[Tuple[str, str]]:
         """(run, stored base) of a stored measurement answering base..head; None when none does."""
         patterns = self.patterns(base)
-        change = self.change_id(base, head, patterns) if patterns else ""
-        if not patterns or not change:
+        change = self.storable_change(base, head, downloaded=True)  # every stored run was downloaded
+        if not reusable(patterns, change):
             return None
         directory = os.path.join(self.reuse_root(), change)
         return self.first_answer(directory, stored_bases(self.c.files, directory), base, head, patterns)

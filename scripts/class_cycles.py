@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 import tool_process  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from file_content import has_content  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 USAGE = "usage: scripts/class-cycles <package> [--order 'a<b<c' | --order FILE] [--out FILE]"
@@ -93,15 +94,20 @@ def sbt_failure(log: str, why: str) -> int:
     return 2
 
 
+def cycles_task(o: Options, cycles: str) -> str:
+    """The sbt task: the package's class cycles into `cycles`, in the proposed order when one is given."""
+    return f"couplingClassCycles {o.package} {cycles}" + (f" {o.order}" if o.order else "")
+
+
 def report(o: Options, files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
     with files.scratch("class-cycles-") as tmp:
         cycles = os.path.join(tmp, "cycles.md")
-        task = f"couplingClassCycles {o.package} {cycles}" + (f" {o.order}" if o.order else "")
+        task = cycles_task(o, cycles)
         log = os.path.join(tmp, "sbt.log")  # stdout and stderr in the order they came
         status = runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "sbt-warm"), task], env, log=log, cwd=ROOT))
         if status != 0:
             return sbt_failure(files.read_text(log), "sbt couplingClassCycles failed")
-        if not files.exists(cycles) or files.size(cycles) == 0:
+        if not has_content(files, cycles):
             return sbt_failure(files.read_text(log), "sbt couplingClassCycles wrote no report")
         if o.out:
             files.copy_file(cycles, o.out)  # it measures its own checkout: the copy is made while the file exists

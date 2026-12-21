@@ -31,6 +31,31 @@ def generation_of(report: str, cc: str) -> Tuple[str, str]:
     return f"{gen}-tail{hashlib.sha1(tail.encode()).hexdigest()[:12]}", ""
 
 
+def not_ready(cc: str, generation: str) -> str:
+    """Why a mirror at `generation` cannot be pinned to, empty when it can: a seed is in flight, or a re-seed is due."""
+    if generation == "seeding":
+        return (f"{cc}: mirror not ready: a seed is in flight (or died, leaving a torn copy): its collections are "
+                f"fragments until it finishes -- wait for scripts/local-mirror/freshness {cc} to stop warning, then run again")
+    if generation == "reseed-due":
+        return (f"{cc}: mirror not ready: its stream state is gone and a re-seed is due -- wait for it to finish "
+                f"(scripts/local-mirror/freshness {cc}), then run again")
+    return ""
+
+
+def generation_drift(cc: str, pinned: str, now: str, when: str) -> str:
+    """What the mirror did since `pinned`, as a harness error; empty when it is still at `pinned`."""
+    if now == pinned:
+        return ""
+    if now.split("-tail")[0] == pinned.split("-tail")[0]:
+        return (f"{cc}: the mirror tailed a write during the run (generation {pinned} before the base, {now} {when}): "
+                "the sides read different corpora, so no take is reported moved and nothing is recorded -- its fence "
+                "did not hold (is the mirror service running a checkout with scripts/local-mirror/fence-rule.js? a "
+                "fence older than its limits?); run again")
+    return (f"{cc}: the mirror was re-seeded during the run (generation {pinned} before the base, {now} {when}): "
+            "the sides read different corpora, so no take is reported moved and nothing is recorded -- run again "
+            f"once scripts/local-mirror/freshness {cc} is quiet")
+
+
 def unparsed_lines(report: str) -> str:
     """The report's lines that are no GENERATION or TAIL line: what freshness said besides, to be shown as it said it."""
     return "".join(line + "\n" for line in report.rstrip("\n").split("\n")

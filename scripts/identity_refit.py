@@ -39,7 +39,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib")]
@@ -120,23 +120,19 @@ class Refit:
     def classpath(self) -> Optional[str]:
         """Step 1: the refit's own spec, and the classpath the measure runs on -- one sbt call (a shard only the
         classpath: the run that merges it tests the refit, and a shard's proposals are checked against that run's)."""
-        commands = ["export worker/Test/fullClasspath"]
-        if self.o.shard:
-            log(f"shard {self.o.shard}: the classpath")
-        else:
-            log("unit-testing the refit")
-            commands.insert(0, "worker/testOnly scripts.IdentityRefitSpec")
+        commands, step = classpath_steps(self.o.shard)
+        log(step)
         with self.files.scratch("identity-refit-sbt.") as scratch:
             sbt_log = os.path.join(scratch, "sbt.log")
             exported = self.sbt_run(commands, sbt_log)
             lines = self.files.read_text_or(sbt_log, "").splitlines()
         if exported != 0:
             return die_with(lines[-60:], "the refit's spec failed (above): its proposals are not trusted")
-        for line in lines:
-            if re.search(r"Tests:|All tests passed", line):
-                print(line, file=sys.stderr)
-        found = [line for line in (ANSI.sub("", line) for line in lines) if CLASSPATH_LINE.search(line)]
-        return found[-1] if found else die_with(lines[-20:], "sbt exported no worker/Test classpath (above)")
+        sys.stderr.write(test_summary(lines))
+        found = exported_classpath(lines)
+        if not found:
+            return die_with(lines[-20:], "sbt exported no worker/Test classpath (above)")
+        return found
 
     def java(self, classpath: str, args: Sequence[str], before: Sequence[str] = ()) -> List[str]:
         """The measure's JVM: its own heap, headless and en-US, on the exported classpath."""
@@ -164,11 +160,11 @@ class Refit:
 
     def cpu(self) -> str:
         lscpu = self.runner.capture(tool_process.Command(["lscpu"], self.env))
-        for line in lscpu.stdout.splitlines() if lscpu.code == 0 else []:
-            if line.startswith("Model name:"):
-                return line[len("Model name:"):].strip()
+        model = lscpu_model(lscpu)
+        if model:
+            return model
         brand = self.runner.capture(tool_process.Command(["sysctl", "-n", "machdep.cpu.brand_string"], self.env))
-        return brand.stdout.strip().splitlines()[0] if brand.code == 0 and brand.stdout.strip() else ""
+        return brand_string(brand)
 
     def main(self) -> int:
         why = self.refused()
@@ -203,6 +199,36 @@ class Refit:
 
 def log(line: str) -> None:
     identity_refit_checks.log(line)
+
+
+def lscpu_model(lscpu: tool_process.Captured) -> str:
+    """`Model name:` of lscpu's output, empty when it failed or names none."""
+    lines = lscpu.stdout.splitlines() if lscpu.code == 0 else []
+    return next((line[len("Model name:"):].strip() for line in lines if line.startswith("Model name:")), "")
+
+
+def brand_string(brand: tool_process.Captured) -> str:
+    """The first line of `sysctl -n machdep.cpu.brand_string`, empty when it failed or printed nothing."""
+    return brand.stdout.strip().splitlines()[0] if brand.code == 0 and brand.stdout.strip() else ""
+
+
+def classpath_steps(shard: str) -> Tuple[List[str], str]:
+    """The sbt commands of step 1 and the line saying it: a shard only exports the classpath, else the refit's spec runs too."""
+    export = "export worker/Test/fullClasspath"
+    if shard:
+        return [export], f"shard {shard}: the classpath"
+    return ["worker/testOnly scripts.IdentityRefitSpec", export], "unit-testing the refit"
+
+
+def test_summary(lines: Sequence[str]) -> str:
+    """sbt's test-summary lines, one per line."""
+    return "".join(f"{line}\n" for line in lines if re.search(r"Tests:|All tests passed", line))
+
+
+def exported_classpath(lines: Sequence[str]) -> str:
+    """The last line of sbt's output that is a classpath (colour codes stripped), empty when none is."""
+    found = [line for line in (ANSI.sub("", line) for line in lines) if CLASSPATH_LINE.search(line)]
+    return found[-1] if found else ""
 
 
 def die_with(lines: List[str], why: str) -> None:
