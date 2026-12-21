@@ -41,5 +41,22 @@ class PruneTest(unittest.TestCase):
         self.assertEqual(["x.retired-1-2", "z.part-3"], pruned(ages, 8))
 
 
+class SeedStepsTest(unittest.TestCase):
+    def test_a_project_item_seeds_as_it_is_and_a_module_by_what_was_found(self) -> None:
+        from sbt_warm import sbt_warm_cache
+        self.assertEqual(["project/target"], sbt_warm_cache.copy_parts("project/target", "/src", ["/src/x"]))
+        self.assertEqual(["web/target/scala-3"], sbt_warm_cache.copy_parts("web", "/src", ["/src/web/target/scala-3"]))
+
+    def test_active_json_goes_only_with_a_seeded_project_target(self) -> None:
+        from sbt_warm import sbt_warm_cache
+        self.assertEqual(["/r/project/target/active.json"], sbt_warm_cache.stale_active("/r", ["project/target", "web"]))
+        self.assertEqual([], sbt_warm_cache.stale_active("/r", ["web"]))
+
+    def test_publishing_is_off_only_for_a_zero(self) -> None:
+        from sbt_warm import sbt_warm_cache
+        self.assertTrue(sbt_warm_cache.publish_disabled({"KINOWO_SBT_CACHE_PUBLISH": "0"}))
+        self.assertFalse(sbt_warm_cache.publish_disabled({}))
+
+
 if __name__ == "__main__":
     unittest.main()

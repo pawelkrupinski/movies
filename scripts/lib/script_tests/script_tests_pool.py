@@ -105,6 +105,11 @@ class Widening:
             self.give(self.held.pop())
 
 
+def pending(running: Sequence[Running], upcoming: Sequence[int]) -> bool:
+    """Whether any run is going or still to start."""
+    return bool(running or upcoming)
+
+
 @dataclass
 class Pool:
     """The run: its plan, the environment its tests get, and each finished run's result."""
@@ -182,26 +187,49 @@ class Pool:
 
     def reap(self, running: List[Running], report: Callable[[int, Result], None]) -> None:
         """Each run that has ended: out of `running`, its result kept and reported."""
-        for r in [r for r in running if r.root.poll() is not None]:
-            running.remove(r)
-            self.results[int(r.key)] = self.finish(r)
-            report(int(r.key), self.results[int(r.key)])
+        for r in filter(self.ended, list(running)):
+            self.settle(running, r, report)
+
+    def ended(self, run: Running) -> bool:
+        return run.root.poll() is not None
+
+    def settle(self, running: List[Running], r: Running, report: Callable[[int, Result], None]) -> None:
+        """One ended run: out of `running`, its result kept and reported."""
+        running.remove(r)
+        self.results[int(r.key)] = self.finish(r)
+        report(int(r.key), self.results[int(r.key)])
 
     def run_all(self, report: Callable[[int, Result], None]) -> None:
         """Every planned run, at most `jobs` at once, each reported as it ends."""
         running: List[Running] = []
         upcoming = list(range(len(self.plan.paths)))
-        while running or upcoming:
-            if self.widening:
-                self.widening.tick(bool(upcoming))
-            while self.room(running, upcoming):
-                i = upcoming.pop(0)
-                running.append(self.start(str(i), self.plan.paths[i]))
-            self.reap(running, report)
-            if running:
-                self.sleep(0.2)
+        while pending(running, upcoming):
+            self.round(running, upcoming, report)
+        self.release_widening()
+
+    def round(self, running: List[Running], upcoming: List[int], report: Callable[[int, Result], None]) -> None:
+        """One pass: widen when due, start what fits, reap what ended, and give the runs a moment."""
+        self.tick_widening(bool(upcoming))
+        self.start_fitting(running, upcoming)
+        self.reap(running, report)
+        self.rest(running)
+
+    def tick_widening(self, more: bool) -> None:
+        if self.widening:
+            self.widening.tick(more)
+
+    def release_widening(self) -> None:
         if self.widening:
             self.widening.release()
+
+    def start_fitting(self, running: List[Running], upcoming: List[int]) -> None:
+        while self.room(running, upcoming):
+            i = upcoming.pop(0)
+            running.append(self.start(str(i), self.plan.paths[i]))
+
+    def rest(self, running: Sequence[Running]) -> None:
+        if running:
+            self.sleep(0.2)
 
     def run_alone(self, index: int) -> int:
         """One planned run again, alone (the tree check's): its seconds."""

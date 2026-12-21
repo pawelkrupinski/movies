@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import Callable, List, Optional, Sequence, Tuple
 
 from processes import machine
@@ -96,18 +97,33 @@ def image_present(docker: str, image: str) -> bool:
     return machine.status([docker, "image", "inspect", image], out=subprocess.DEVNULL, err=subprocess.DEVNULL) == 0
 
 
+def held(tree: Optional[str]) -> bool:
+    """Whether a slot attempt got a slot (its tree, "" when the sync failed) rather than None."""
+    return tree is not None
+
+
 def build(c: Container, docker: str, image: str, say: Say, files: Files) -> bool:
     """The image built (once): from Docker Hub when the mirror answered "not found" for a blob it served before."""
-    if image_present(docker, image):
-        return True
+    return image_present(docker, image) or build_missing(c, docker, image, say, files)
+
+
+def build_missing(c: Container, docker: str, image: str, say: Say, files: Files) -> bool:
     say(f"run-script-tests: building {image} (once)")
     code, err = build_once(c, docker, image, c.recipe, files)
-    if code != 0:
-        sys.stderr.write(err)
-        code = rebuilt_from_hub(c, docker, image, say, files) if mirror_lost(err) else code
-    if code != 0:
+    built = code == 0 or rebuilt_after_failure(c, docker, image, err, say, files)
+    say_unbuilt(built, image, say)
+    return built
+
+
+def rebuilt_after_failure(c: Container, docker: str, image: str, err: str, say: Say, files: Files) -> bool:
+    """A failed build's stderr shown; when it was the mirror losing a blob, the image built from Docker Hub."""
+    sys.stderr.write(err)
+    return mirror_lost(err) and rebuilt_from_hub(c, docker, image, say, files) == 0
+
+
+def say_unbuilt(built: bool, image: str, say: Say) -> None:
+    if not built:
         say(f"run-script-tests: could not build {image}")
-    return code == 0
 
 
 def rebuilt_from_hub(c: Container, docker: str, image: str, say: Say, files: Files) -> int:
@@ -159,7 +175,7 @@ class Slot:
             self.sleep(2)
 
     def first_free(self, base: str, slots: int) -> Optional[str]:
-        return next((t for t in (self.try_slot(base, n) for n in range(slots)) if t is not None), None)
+        return next(filter(held, map(partial(self.try_slot, base), range(slots))), None)
 
     def try_slot(self, base: str, n: int) -> Optional[str]:
         """The slot's tree once it is held and synced ("" when the sync failed), None when another run holds it."""

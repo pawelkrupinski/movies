@@ -160,6 +160,17 @@ def pool_shape(plan: Plan) -> str:
     return f"{plan.jobs} at a time" + (f", within {plan.budget} cores" if plan.budget else "")
 
 
+def burner_count(burn: str, core_count: int) -> int:
+    """How many CPU burners: `burn` when given, else one a core (two when the cores are unknown)."""
+    return int(burn) if burn else (core_count or 2)
+
+
+def stop_burners(load: Sequence["subprocess.Popen[bytes]"]) -> None:
+    for burner in load:
+        machine.send(burner.pid, signal.SIGTERM)
+        burner.wait()
+
+
 def burners(count: int) -> List["subprocess.Popen[bytes]"]:
     """STRESS's load: busy loops, each ending once this run is gone (a killed run strands none)."""
     return [machine.spawn(["bash", "-c", BURNER, "run-script-tests-burner", str(os.getpid())],
@@ -181,23 +192,31 @@ class Run:
         return (self.s.tree_check and not self.s.stress and os.access(root, os.W_OK)
                 and self.git(["rev-parse", "--is-inside-work-tree"])[1].strip() == "true")
 
+    def start_load(self, tests: int) -> List["subprocess.Popen[bytes]"]:
+        """The CPU burners a stress run starts beside the tests (none otherwise)."""
+        if not self.s.stress:
+            return []
+        burn = burner_count(self.s.burn, cores())
+        print(f"  stress: each of {tests} test(s) {self.s.stress} times at once, beside {burn} CPU burner(s)", flush=True)
+        return burners(burn)
+
+    def tree_before(self, checked: bool) -> Sequence[str]:
+        """The checkout's state before the tests, when it is checked."""
+        return tree_state(self.git) if checked else []
+
+    def attribute_when(self, checked: bool, before: Sequence[str]) -> None:
+        if checked:
+            self.attribute(before)
+
     def run(self, tests: int, changed: bool, heavy: Sequence[str], findings: Sequence[str]) -> int:
         plan, started = self.pool.plan, machine.monotonic()
         print(f"\033[36m▸\033[0m {len(plan.paths)} script test(s), {pool_shape(plan)}", flush=True)
-        load = []
-        if self.s.stress:
-            burn = int(self.s.burn) if self.s.burn else (cores() or 2)
-            print(f"  stress: each of {tests} test(s) {self.s.stress} times at once, beside {burn} CPU burner(s)",
-                  flush=True)
-            load = burners(burn)
+        load = self.start_load(tests)
         checked = self.tree_check_on()
-        before = tree_state(self.git) if checked else []
+        before = self.tree_before(checked)
         self.pool.run_all(lambda i, result: self.report.add(i, result, self.pool.file(i, "log")))
-        for burner in load:
-            machine.send(burner.pid, signal.SIGTERM)
-            burner.wait()
-        if checked:
-            self.attribute(before)
+        stop_burners(load)
+        self.attribute_when(checked, before)
         keep_times(self.pool.files, self.s.durations, self.report.seconds)
         return self.summary(tests, changed, heavy, findings, started)
 

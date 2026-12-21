@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import subprocess
 from dataclasses import dataclass
+from functools import partial
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from processes import machine
@@ -57,6 +58,21 @@ def unbuilt_of(project_built: bool, modules: Mapping[str, bool]) -> List[str]:
     (`modules`: each module's name, whether it has)."""
     project = [] if project_built else ["project/target", "project/project/target"]
     return project + [module for module, built in modules.items() if not built]
+
+
+def copy_parts(item: str, src: str, found: List[str]) -> List[str]:
+    """What of `src` seeds one item: project/target as it is, a module the target/scala-* directories found for it."""
+    return [item] if item.startswith("project/") else [os.path.relpath(d, src) for d in found]
+
+
+def stale_active(root: str, missing: Sequence[str]) -> List[str]:
+    """The sbt server's active.json a seeded project/target must not keep."""
+    return [os.path.join(root, "project/target/active.json")] if "project/target" in missing else []
+
+
+def publish_disabled(env: Mapping[str, str]) -> bool:
+    """Whether KINOWO_SBT_CACHE_PUBLISH=0 turns publishing off."""
+    return env.get("KINOWO_SBT_CACHE_PUBLISH", "1") == "0"
 
 
 def worth_publishing(zincs: int, have: int) -> bool:
@@ -180,26 +196,41 @@ class Builds:
 
     def seed(self) -> None:
         missing = self.unbuilt()
-        src = (self.env.get("KINOWO_SBT_WARM_SEED") or self.source()) if missing else None
-        if missing and not src:
-            self.say("no local build of main to seed from: the first compile is cold")
-        if missing and src:
+        if missing:
+            self.seed_missing(missing)
+
+    def seed_source(self) -> Optional[str]:
+        """The build to seed from: KINOWO_SBT_WARM_SEED, else the newest local build of main."""
+        return self.env.get("KINOWO_SBT_WARM_SEED") or self.source()
+
+    def seed_missing(self, missing: List[str]) -> None:
+        src = self.seed_source()
+        if src:
             self.seed_from(src, missing)
+        else:
+            self.say("no local build of main to seed from: the first compile is cold")
+
+    def copy_all(self, src: str, missing: List[str]) -> None:
+        for item in missing:
+            self.copy(src, item)
+
+    def clear_stale(self, paths: List[str]) -> None:
+        for path in paths:
+            self.files.remove(path)
 
     def seed_from(self, src: str, missing: List[str]) -> None:
         started, root = self.monotonic(), self.places.root
         self.say(f"seeding {' '.join(missing)} in {root} from {src}'s build")
-        for item in missing:
-            self.copy(src, item)
-        if "project/target" in missing:
-            self.files.remove(os.path.join(root, "project/target/active.json"))
+        self.copy_all(src, missing)
+        self.clear_stale(stale_active(root, missing))
         drop_zinc_orphans(root)
         self.say(f"seeded in {int(self.monotonic() - started)}s")
 
     def copy(self, src: str, item: str) -> None:
         """One unbuilt item seeded from `src`: project/target as it is, a module its target/scala-* directories."""
-        parts = [item] if item.startswith("project/") else [os.path.relpath(d, src) for d in under(self.files, src, f"{item}/target/scala-*")]
-        for part in directories(self.files, [os.path.join(src, p) for p in parts]):
+        found = under(self.files, src, f"{item}/target/scala-*")
+        parts = copy_parts(item, src, found)
+        for part in directories(self.files, list(map(partial(os.path.join, src), parts))):
             replace_tree(self.files, part, os.path.join(self.places.root, os.path.relpath(part, src)))
 
     def publishable(self, sha: str) -> bool:
@@ -215,13 +246,28 @@ class Builds:
 
     def publish(self) -> None:
         """This checkout's build as its HEAD's cache entry (the caller holds $key.busy exclusively)."""
-        if self.env.get("KINOWO_SBT_CACHE_PUBLISH", "1") == "0":
-            return
-        head = line(self.here, "rev-parse", "-q", "--verify", "HEAD")
-        zincs = built_zincs(self.files, self.places.root) if head and self.publishable(head) else 0
-        if head and worth_publishing(zincs, read_int(self.files, os.path.join(self.places.cache, head, ".zincs"))):
-            self.publish_entry(head, zincs)
+        head = self.publish_head()
+        zincs = self.publishable_zincs(head)
+        due = self.due_head(head, zincs)
+        if due is not None:
+            self.publish_entry(due, zincs)
             self.prune()
+
+    def due_head(self, head: Optional[str], zincs: int) -> Optional[str]:
+        """HEAD's sha when its entry is worth writing over the cached one, else None."""
+        return head if self.due(head, zincs) else None
+
+    def publish_head(self) -> Optional[str]:
+        """HEAD's sha, or None when publishing is switched off (or HEAD is unknown)."""
+        return None if publish_disabled(self.env) else line(self.here, "rev-parse", "-q", "--verify", "HEAD")
+
+    def publishable_zincs(self, head: Optional[str]) -> int:
+        """The Zinc states of this build when HEAD is publishable; 0 otherwise."""
+        return built_zincs(self.files, self.places.root) if head and self.publishable(head) else 0
+
+    def due(self, head: Optional[str], zincs: int) -> bool:
+        """Whether HEAD's entry is worth writing over the cached one."""
+        return bool(head) and worth_publishing(zincs, read_int(self.files, os.path.join(self.places.cache, head or "", ".zincs")))
 
     def publish_entry(self, head: str, zincs: int) -> None:
         """The build copied aside (`<entry>.part-<pid>`), the old entry retired, and the copy renamed in."""
