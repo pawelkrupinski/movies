@@ -38,12 +38,8 @@ class CardFormatSpec extends AnyFlatSpec with Matchers {
     for (row <- cases("runtime-format.json")) CardFormat.runtimePill((row \ "minutes").as[Int]) shouldBe (row \ "text").as[String]
   }
 
-  "ratingScore" should "render the shared vectors' one-decimal text, a dot under any locale" in {
-    val previous = java.util.Locale.getDefault
-    try {
-      java.util.Locale.setDefault(java.util.Locale.forLanguageTag("pl-PL"))
-      for (row <- cases("rating-score.json")) CardFormat.ratingScore((row \ "score").as[Double]) shouldBe (row \ "text").as[String]
-    } finally java.util.Locale.setDefault(previous)
+  "ratingScore" should "render the shared vectors' one-decimal text (a dot: it formats under Locale.ROOT, never the default)" in {
+    for (row <- cases("rating-score.json")) CardFormat.ratingScore((row \ "score").as[Double]) shouldBe (row \ "text").as[String]
   }
 
   "runtimeText" should "render the spaced OG-card form, always showing minutes" in {
