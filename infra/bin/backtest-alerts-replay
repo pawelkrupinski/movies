@@ -99,6 +99,12 @@ def fix_replay_result(argv: Sequence[str], verdicts: Dict[str, str]) -> Tuple[Op
     return line, 0 if (verdicts["base"], verdicts["head"]) == ("FAIL", "PASS") else 1
 
 
+def failed_line(verdicts: Dict[str, str]) -> Optional[str]:
+    """The line naming the revisions whose replay hit a harness error; None when none did."""
+    failed = sorted(label for label, verdict in verdicts.items() if verdict == "ERROR")
+    return "replay failed (harness error, exit 2) for: %s" % ", ".join(failed) if failed else None
+
+
 def log_of_run(run_id: str, runner: Runner, env: Mapping[str, str]) -> str:
     done = runner.capture(Command(["gh", "run", "view", str(run_id), "--log"], env))
     if done.code != 0:
@@ -356,6 +362,9 @@ def reported(argv: Sequence[str], verdicts: Dict[str, str]) -> int:
     line, status = fix_replay_result(argv, verdicts)
     if line:
         print(line)
+    failed = failed_line(verdicts)
+    if failed:
+        print(failed, file=sys.stderr)
     return status
 
 

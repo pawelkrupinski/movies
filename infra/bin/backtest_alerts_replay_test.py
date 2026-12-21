@@ -4,7 +4,9 @@ status and the host's command -- no ssh, no git (backtest-alerts-replay-test.sh 
 
     python3 infra/bin/backtest_alerts_replay_test.py
 """
+import contextlib
 import importlib.machinery
+import io
 import importlib.util
 import os
 import sys
@@ -162,6 +164,18 @@ class VerdictTextTest(unittest.TestCase):
 
     def test_a_harness_error_exits_2_with_no_line(self) -> None:
         self.assertEqual((None, 2), replay.fix_replay_result(["x"], {"base": "ERROR", "head": "PASS"}))
+
+    def test_the_revisions_that_hit_a_harness_error_are_named(self) -> None:
+        self.assertEqual("replay failed (harness error, exit 2) for: base", replay.failed_line({"base": "ERROR"}))
+        self.assertEqual("replay failed (harness error, exit 2) for: base, head",
+                         replay.failed_line({"head": "ERROR", "base": "ERROR"}))
+        self.assertIsNone(replay.failed_line({"base": "FAIL", "head": "PASS"}))
+
+    def test_a_failed_step_exits_non_zero_and_names_the_revision_on_stderr(self) -> None:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            status = replay.reported(["x"], {"base": "ERROR"})
+        self.assertEqual((2, "replay failed (harness error, exit 2) for: base\n"), (status, err.getvalue()))
 
 
 if __name__ == "__main__":
