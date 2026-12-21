@@ -28,6 +28,7 @@
 #   measured  a new quality row whose every source the range left unchanged: the code was already like this, and a
 #             change to the measure (2026-11-21: member vals and given aliases) or a limit is what froze it
 #   removed   gone from the baseline: within the limit now (or its code gone)
+#   kept as exception (<table>)  gone from the baseline into a dated row of an exception table (scripts/design-rules/exception_tables.py)
 #   moved     re-keyed with the same value or lower (a renamed source: git -M; a moved class: the same simple name) --
 #             the ratchets' own move rules (baseline_ratchet.moved_key, coupling_ratchet.moved)
 # then, per metric, the rows and the summed value before -> after and how many rows are still over the limit at head.
@@ -44,6 +45,8 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../design-rules"))
+import exception_tables  # noqa: E402
 import trailers  # noqa: E402
 from ratchets import baseline_ratchet  # noqa: E402
 import coupling_ratchet  # noqa: E402
@@ -112,7 +115,29 @@ class Untouched:
         return all(p in self.paths for p in key.partition(":")[0].split("|"))
 
 
-MARKS = ("fell", "rose", "new", "measured", "removed (within the limit)", "moved")
+KEPT = "kept as exception"  # the mark's start; the table's file name follows in brackets
+MARKS = ("fell", "rose", "new", "measured", "removed (within the limit)", KEPT, "moved")
+
+
+def held_rows(ref: str) -> Dict[Tuple[str, str], str]:
+    """{(kind, key): the exception table's file name} of every dated row the exception tables (scripts/design-rules/
+    exception_tables.py, the registry of them all) hold at `ref`."""
+    held: Dict[Tuple[str, str], str] = {}
+    for table in exception_tables.TABLES:
+        for line in trailers.text_at(ref, table.path).splitlines():
+            kind, _, rest = line.partition("\t")
+            if not line.startswith("#") and kind in table.kinds and rest:
+                held.setdefault((kind, rest.partition("\t")[0]), os.path.basename(table.path))
+    return held
+
+
+def kept_marks(rows: List[Row], held: Mapping[Tuple[str, str], str]) -> List[Row]:
+    """Rows gone from a baseline marked `kept as exception (<table>)` where an exception table holds their kind and key now."""
+    def marked(row: Row) -> Row:
+        metric, key, before, after, mark = row
+        table = held.get((metric.rpartition(" ")[2], key))
+        return (metric, key, before, after, f"{KEPT} ({table})") if table and mark.startswith("removed") else row
+    return [marked(row) for row in rows]
 
 
 def limit_of(rows: Any, metric: str, family: str) -> int:
@@ -189,7 +214,7 @@ def _total(label: str, metric: str, family: str, before: Mapping[str, float], af
     """(metric, rows, sum, rows over the limit before and after, the limit, per-mark counts) of one family's kind."""
     def over(values: Mapping[str, float], lim: float) -> int:
         return sum(1 for v in values.values() if v > lim)
-    marks = {m: sum(1 for r in rows if r[4] == m) for m in MARKS}
+    marks = {m: sum(1 for r in rows if r[4].startswith(m)) for m in MARKS}
     return (label, len(before), len(after), sum(before.values()), sum(after.values()),
             over(before, limit_of(old, metric, family)), over(after, limit_of(new, metric, family)), limit_of(new, metric, family), marks)
 
@@ -207,7 +232,8 @@ def head_rows(measured: Mapping[str, Dict[Tuple[str, str], Any]], family: str, h
     return measured[family] if family in measured else rows_at(head or "HEAD", baseline, family)
 
 
-def changes(sides: List[Tuple[str, str, str, Any, Any]], moves: RefRenames, untouched: Untouched) -> Tuple[List[Row], List[Total]]:
+def changes(sides: List[Tuple[str, str, str, Any, Any]], moves: RefRenames, untouched: Untouched,
+            held: Mapping[Tuple[str, str], str]) -> Tuple[List[Row], List[Total]]:
     """Every changed row, and per metric (rows, sum, over the limit) before and after, over each metric's
     (metric, baseline, family, old rows, new rows)."""
     changed: List[Row] = []
@@ -216,7 +242,7 @@ def changes(sides: List[Tuple[str, str, str, Any, Any]], moves: RefRenames, unto
         before, after = coupling_ratchet.of_kind(old, metric), coupling_ratchet.of_kind(new, metric)
         rows = diff_metric(metric, family, before, after, moves, untouched)
         label = f"{family} {metric}" if ratchet_specs.family_named(family).prefixed else metric
-        rows = [(label, *row[1:]) for row in rows]
+        rows = kept_marks([(label, *row[1:]) for row in rows], held)
         changed += rows
         totals.append(_total(label, metric, family, before, after, old, new, rows))
     return changed, totals
@@ -231,7 +257,7 @@ def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, st
     measured = _measured_rows(files)
     sides = [(metric, baseline, family, rows_at(base, baseline, family), head_rows(measured, family, head, baseline))
              for metric, baseline, family in METRICS]
-    return changes(sides, moves, untouched)
+    return changes(sides, moves, untouched, held_rows(head or "HEAD"))
 
 
 def show(v: Optional[float]) -> str:
@@ -247,8 +273,8 @@ def markdown(base: str, head: str, changed: List[Row], totals: List[Total]) -> s
         lines += [f"| {m} | `{k}` | {show(a)} | {show(b)} | {mark} |" for m, k, a, b, mark in changed]
     else:
         lines.append("No ratchet row changed.")
-    lines += ["", "| metric | limit | rows | sum | fell | rose | new | measured | removed | moved | over the limit |",
-              "|---|---:|---|---|---:|---:|---:|---:|---:|---:|---|"]
+    lines += ["", "| metric | limit | rows | sum | fell | rose | new | measured | removed | kept | moved | over the limit |",
+              "|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---|"]
     for metric, n0, n1, s0, s1, o0, o1, lim, marks in totals:
         lines.append(f"| {metric} | {show(lim)} | {n0} -> {n1} | {show(s0)} -> {show(s1)} | " + " | ".join(str(marks[m]) for m in MARKS) + f" | {o0} -> {o1} |")
     return "\n".join(lines) + "\n"

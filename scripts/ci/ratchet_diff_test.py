@@ -27,6 +27,7 @@ JS_LIMITS = "limit\tcognitive\t10\nlimit\tcopies\t0\n"
 SWIFT = "test/resources/swift-quality-baseline.tsv"
 SHELL = "test/resources/shell-baseline.tsv"
 DESIGN = "test/resources/design-baseline.tsv"
+EXCEPTIONS = "test/resources/quality-exceptions.tsv"
 OLD_SRC = "web/src/main/scala/services/Old.scala"
 NEW_SRC = "web/src/main/scala/services/moved/Old.scala"
 UNTOUCHED_SRC = "web/src/main/scala/services/Untouched.scala"
@@ -46,7 +47,7 @@ BASE_FILES = {
                            "cyclomatic\tweb/src/main/scala/A.scala:A.gone\t14"),
     LENGTH: "limit\tmethod-lines\t50\nlimit\tfile-lines\t800\nmethod-lines\tweb/src/main/scala/A.scala:A.fall\t60\n",
     DUPLICATION: "limit\tcopies\t0\n",
-    COUPLING: coupling("ce\tservices.tasktypes\t4", "fanout\tservices.web.Hub\t20", "fanout\tservices.web.Shrunk\t15", "distance\tservices.web\t30"),
+    COUPLING: coupling("ce\tservices.tasktypes\t4", "logic-fanout\tservices.kept.Big\t12", "fanout\tservices.web.Hub\t20", "fanout\tservices.web.Shrunk\t15", "distance\tservices.web\t30"),
     OLD_SRC: "package services\n\nobject Old {\n" + SOURCE + "}\n",
     UNTOUCHED_SRC: "package services\n\nobject Untouched {\n  val table: Seq[Int] = Seq(1)\n}\n",
     JS: JS_LIMITS + "cognitive\tweb/src/main/assets/js/a.js:render\t15\ncopies\tweb/src/main/assets/js/a.js\t2\n",
@@ -60,6 +61,7 @@ HEAD_FILES = {
     LENGTH: BASE_FILES[LENGTH] + f"method-lines\t{UNTOUCHED_SRC}:Untouched.table\t70\n",
     COUPLING: coupling("fanout\tservices.movies.Hub\t20", "fanout\tservices.web.Shrunk\t12", "distance\tservices.web\t31",
                        "cycle-edge\tservices.a->services.b\t2"),
+    EXCEPTIONS: "# the exception table\nlogic-fanout\tservices.kept.Big\t2026-12-17\tpipeline stage: sequences the stages it needs\t12\n",
     OLD_SRC: None,
     NEW_SRC: "package services.moved\n\nobject Old {\n" + SOURCE + "}\n",
     JS: JS_LIMITS + "cognitive\tweb/src/main/assets/js/a.js:render\t12\ncopies\tweb/src/main/assets/js/a.js\t3\n",
@@ -109,6 +111,8 @@ class RatchetDiffTest(unittest.TestCase):
         self.assertNotIn(("fanout", "scripts/a.py"), rows)
         self.assertEqual(["30", "31", "rose"], rows[("distance", "services.web")])
         self.assertEqual(["4", "-", "removed (within the limit)"], rows[("ce", "services.tasktypes")])
+        self.assertEqual(["12", "-", "kept as exception (quality-exceptions.tsv)"], rows[("logic-fanout", "services.kept.Big")],
+                         "a row that moved from the baseline into an exception table is kept, not within the limit")
         self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design suffix", "web/A.scala:AHandler")])
         self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design abbreviation", "web/A.scala:cfg")])
         self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design import-io", "scripts/x.py")])
@@ -133,8 +137,8 @@ class RatchetDiffTest(unittest.TestCase):
         out = self.run_tool("--head", self.head)
         self.assertIn("| metric | row | before | after | change |", out)
         self.assertIn("| fanout | `services.web.Shrunk` | 15 | 12 | fell |", out)
-        self.assertIn("| method-lines | 50 | 1 -> 2 | 60 -> 130 | 0 | 0 | 0 | 1 | 0 | 0 | 1 -> 2 |", out)
-        self.assertIn("| cognitive | 15 | 2 -> 2 | 55 -> 48 | 1 | 0 | 0 | 0 | 0 | 1 | 2 -> 2 |", out)
+        self.assertIn("| method-lines | 50 | 1 -> 2 | 60 -> 130 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 1 -> 2 |", out)
+        self.assertIn("| cognitive | 15 | 2 -> 2 | 55 -> 48 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 2 -> 2 |", out)
 
     def test_measured_rows_show_a_fall_the_baselines_never_recorded(self):
         measured = os.path.join(self.dir.name, "coupling-rows.tsv")
