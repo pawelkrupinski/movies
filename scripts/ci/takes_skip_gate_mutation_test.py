@@ -27,10 +27,10 @@ GATE = os.path.join(ROOT, GATE_PATH)
 TEST = os.path.join(HERE, "takes_skip_gate_test.py")
 # name -> (exact text in the gate, what replaces it)
 MUTANTS: Dict[str, Tuple[str, str]] = {
-    "the mode is not checked": ('require(mode in ("shadow", "enforce"),', "require(True,"),
-    "the proof command is not required": ('require(len(argv) >= 5 and argv[3] == "--",', "require(True,"),
-    "commit names are not checked": ("require(bool(FULL_NAME.match(base) and FULL_NAME.match(head)),", "require(True,"),
-    "one commit is allowed": ("require(base != head,", "require(True,"),
+    "the mode is not checked": ('if (mode or "off") not in ("shadow", "enforce"):', "if False:"),
+    "the proof command is not required": ('if not (len(argv) >= 5 and argv[3] == "--"):', "if False:"),
+    "commit names are not checked": ("if not (FULL_NAME.match(argv[0]) and FULL_NAME.match(argv[1])):", "if False:"),
+    "one commit is allowed": ('return "base and head are one commit" if argv[0] == argv[1] else ""', 'return ""'),
     "a failed diff reads as no change": ('require(diff.code == 0, f"git could not diff {base}',
                                          'require(True, f"git could not diff {base}'),
     "an empty change is allowed": ("require(bool(changed),", "require(True,"),
