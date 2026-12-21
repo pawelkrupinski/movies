@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 import urllib.request
+from itertools import chain
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, TypedDict
 import ci_machine  # noqa: E402
 from ci_junit import junit_lines  # noqa: E402
@@ -307,7 +308,8 @@ def _glob(root: str, pattern: str) -> List[str]:
 
 
 def _report_paths(root: str) -> List[str]:
-    return sorted({path for pattern in JUNIT_GLOBS for path in _glob(root, pattern)})
+    found = [_glob(root, pattern) for pattern in JUNIT_GLOBS]
+    return sorted(set(chain.from_iterable(found)))
 
 
 def _parsed_reports(paths: List[str]) -> List[Tuple[str, Any]]:

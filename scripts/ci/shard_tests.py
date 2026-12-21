@@ -22,7 +22,7 @@ import argparse
 import os
 import re
 import sys
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
@@ -43,16 +43,33 @@ def parse(line: str) -> Optional[Tuple[str, List[str], str]]:
     return m.group("cmd"), classes, (m.group("args") or "")
 
 
+class WeightsTarget(NamedTuple):
+    """The weights file to read ("" for none) and whether it may be absent (a bare NAME beside this tool)."""
+    file: str
+    optional: bool
+
+
+def weights_target(path: Optional[str], here: str) -> WeightsTarget:
+    """A bare NAME is `shard-weights-NAME.tsv` in `here` (and may be absent); a path is read as given."""
+    if not path:
+        return WeightsTarget("", False)
+    if "/" not in path:
+        return WeightsTarget(os.path.join(here, f"shard-weights-{path}.tsv"), True)
+    return WeightsTarget(path, False)
+
+
+def weights_absent(target: WeightsTarget, present: bool) -> bool:
+    """Whether there are no weights: no file named, or an optional one that is not there."""
+    return not target.file or (target.optional and not present)
+
+
 def read_weights(path: Optional[str]) -> Dict[str, float]:
     """<class> <seconds> rows. A bare NAME is shard-weights-NAME.tsv beside this tool; absent, no weights."""
-    weights: Dict[str, float] = {}
-    if not path:
-        return weights
-    if "/" not in path:
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"shard-weights-{path}.tsv")
-        if not ci_machine.exists(path):
-            return weights
-    return shard_weights.read_rows(path)
+    target = weights_target(path, os.path.dirname(os.path.abspath(__file__)))
+    skipped = weights_absent(target, ci_machine.exists(target.file))
+    if skipped:
+        return dict()
+    return shard_weights.read_rows(target.file)
 
 
 def assign(lines: Sequence[str], n: int, weights: Mapping[str, float], default_weight: float,

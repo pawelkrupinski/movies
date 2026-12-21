@@ -31,6 +31,7 @@ import os
 import re
 import sys
 from dataclasses import asdict, dataclass
+from itertools import chain
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -63,10 +64,20 @@ class Ranked:
     witness: str
 
 
+def require_backlog_header(path: str, header: Sequence[str]) -> None:
+    """Raise unless the file's header is the backlog's columns."""
+    if list(header) != BACKLOG_COLUMNS:
+        raise ValueError(f"{path}: header {list(header) or None}, not {BACKLOG_COLUMNS}")
+
+
+def present_shards(found: Mapping[int, Sequence[str]]) -> Tuple[List[str], List[int]]:
+    """(the first file of each shard that has one, the shards (1-based) that have none)."""
+    return ([files[0] for files in found.values() if files], [i for i, files in found.items() if not files])
+
+
 def read_rows(path: str) -> List[Row]:
     header, rows = header_tsv.table(ci_machine.lines(path, encoding="utf-8"))
-    if header != BACKLOG_COLUMNS:
-        raise ValueError(f"{path}: header {header or None}, not {BACKLOG_COLUMNS}")
+    require_backlog_header(path, header)
     return rows
 
 
@@ -106,15 +117,10 @@ def ranked(rows: Sequence[Row]) -> List[Ranked]:
 
 def joined(shards_dir: str, code: str, count: int) -> Tuple[List[Row], List[int]]:
     """(rows, missing): the country's shards' flips, and which shards (1-based) are not here."""
-    rows: List[Row] = []
-    missing: List[int] = []
-    for i in range(1, count + 1):
-        found = ci_machine.glob(os.path.join(shards_dir, "**", f"identity-family-{code}-{i}of{count}", f"family-flips-{code}.tsv"), recursive=True)
-        if not found:
-            missing.append(i)
-            continue
-        rows += read_rows(found[0])
-    return sorted(rows, key=key), missing
+    found = {i: ci_machine.glob(os.path.join(shards_dir, "**", f"identity-family-{code}-{i}of{count}",
+                                             f"family-flips-{code}.tsv"), recursive=True) for i in range(1, count + 1)}
+    files, missing = present_shards(found)
+    return sorted(chain.from_iterable(map(read_rows, files)), key=key), missing
 
 
 def _new_rows_of(rows: List[Row], previous: List[Row]) -> List[Row]:

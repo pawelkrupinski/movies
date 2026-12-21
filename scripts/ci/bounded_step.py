@@ -195,13 +195,28 @@ def reaped(env: Mapping[str, str]) -> Tuple[List[str], bool]:
     return Reaper(LiveProcesses(machine.own_pid()), Files(LocalDisk(), "/"), steps_directory(env)).reap()
 
 
+def joined_lines(lines: Sequence[str]) -> str:
+    """Each line on a line of its own."""
+    return "".join(f"{line}\n" for line in lines)
+
+
+def reap_exit_code(gone: bool) -> int:
+    """0 when everything a timed-out step left is gone."""
+    return 0 if gone else 1
+
+
+def grace_seconds(env: Mapping[str, str]) -> float:
+    """The grace a step's end gets before KILL: BOUNDED_STEP_GRACE, else the default."""
+    return float(env.get("BOUNDED_STEP_GRACE") or DEFAULT_GRACE)
+
+
 def reap(env: Mapping[str, str]) -> int:
     lines, gone = reaped(env)
-    sys.stdout.write("".join(f"{line}\n" for line in lines))
+    sys.stdout.write(joined_lines(lines))
     sys.stdout.flush()
     if not gone:
         sys.stderr.write("::error::a process a timed-out step left survived KILL\n")
-    return 0 if gone else 1
+    return reap_exit_code(gone)
 
 
 def bash_command(errexit: bool, pipefail: bool, script: str, args: Sequence[str]) -> List[str]:
@@ -291,7 +306,7 @@ def run(errexit: bool, pipefail: bool, script: str, args: Sequence[str], env: Ma
         record(directory, step_id, child, script)
     finally:
         release(release_end)
-    code = supervise(child, received, float(env.get("BOUNDED_STEP_GRACE") or DEFAULT_GRACE))
+    code = supervise(child, received, grace_seconds(env))
     forget(directory, step_id)
     return code
 

@@ -38,8 +38,6 @@ mixed	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:run	3
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
-mixed	scripts/ci/bounded_step.py:reap	4
-mixed	scripts/ci/bounded_step.py:run	3
 mixed	scripts/ci/build_image.py:ImageBuild.run	4
 mixed	scripts/ci/build_image.py:RegistryWait.answer	3
 mixed	scripts/ci/build_image.py:RegistryWait.back	4
@@ -77,8 +75,6 @@ mixed	scripts/ci/coupling_ratchet.py:check	7
 mixed	scripts/ci/coupling_ratchet.py:refs	4
 mixed	scripts/ci/coupling_ratchet.py:split_check	4
 mixed	scripts/ci/coupling_splits.py:split_credit	9
-mixed	scripts/ci/cross_country.py:jsonl	3
-mixed	scripts/ci/cross_country.py:read_listings	4
 mixed	scripts/ci/decodo-probe.py:probe	5
 mixed	scripts/ci/drift_guard_rules.py:gauges_before_behaviour	9
 mixed	scripts/ci/drift_guard_rules.py:shipped_gauge_problem	6
@@ -88,14 +84,10 @@ mixed	scripts/ci/drift_seeds.py:add_seed	4
 mixed	scripts/ci/drift_seeds.py:seeds_of	4
 mixed	scripts/ci/drift_seeds.py:seeds_text	4
 mixed	scripts/ci/drift_seeds.py:slices	4
-mixed	scripts/ci/family_flips_report.py:joined	3
-mixed	scripts/ci/family_flips_report.py:read_rows	3
 mixed	scripts/ci/gh_bounded.py:gh	6
 mixed	scripts/ci/grafana_otlp.py:sent	3
 mixed	scripts/ci/harness_aa.py:_run	5
 mixed	scripts/ci/harness_aa.py:decide	6
-mixed	scripts/ci/header_tsv.py:read	3
-mixed	scripts/ci/header_tsv.py:write	3
 mixed	scripts/ci/identity_drift_check.py:Check.explore	3
 mixed	scripts/ci/identity_drift_check.py:Check.judged	8
 mixed	scripts/ci/identity_drift_check.py:Check.run	4
@@ -129,7 +121,6 @@ mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.judge	5
 mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.python	3
 mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.shadow	4
 mixed	scripts/ci/identity_takes_check_verdict.py:refresh_marker	3
-mixed	scripts/ci/job_metrics.py:_report_paths	3
 mixed	scripts/ci/mirror_pinned_images.py:Skopeo.call	4
 mixed	scripts/ci/pinned_corpus.py:Pinned.fetch	5
 mixed	scripts/ci/population_walk_diff.py:_judge_walk_command	3
@@ -145,7 +136,6 @@ mixed	scripts/ci/run_convergence_bisect.py:bisect	7
 mixed	scripts/ci/run_drift_row.py:drift_row	5
 mixed	scripts/ci/run_fill_gaps.py:fill	6
 mixed	scripts/ci/run_metrics.py:metrics_record	3
-mixed	scripts/ci/shard_tests.py:read_weights	4
 mixed	scripts/ci/shell_py_progress.py:Tree.__init__	3
 mixed	scripts/ci/shell_py_progress.py:cat_files	3
 mixed	scripts/ci/takes_skip_gate.py:Gate.decide	5
@@ -161,7 +151,6 @@ mixed	scripts/ci/trend_github.py:GitHub.jobs.fetch	4
 mixed	scripts/ci/trend_github.py:GitHub.metrics.fetch	3
 mixed	scripts/ci/trend_records.py:parse_when	5
 mixed	scripts/ci/workflow_ceilings.py:workflow_ceilings	5
-mixed	scripts/ci/xcresult_junit.py:load_tree	4
 mixed	scripts/ci_sbt.py:CiSbt.completed	6
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/class_cycles.py:report	4

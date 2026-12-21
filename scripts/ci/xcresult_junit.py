@@ -13,18 +13,31 @@ import ci_machine
 import json
 import sys
 from xml.sax.saxutils import escape, quoteattr
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, NamedTuple, Sequence, Tuple
 
 Node = Dict[str, Any]  # one node of xcresulttool's test tree
 
 
-def load_tree(argv: Sequence[str]) -> Node:
+class TreeSource(NamedTuple):
+    """Where the test tree comes from: a saved JSON file, or an .xcresult bundle ("" for the one not given)."""
+    json_path: str
+    bundle: str
+
+
+def tree_source(argv: Sequence[str]) -> TreeSource:
+    """The source the command line names; both empty when it names none."""
     if len(argv) == 3 and argv[1] == "--json":
-        return json.loads(ci_machine.read_text(argv[2], encoding="utf-8"))
-    if len(argv) == 2:
-        out = ci_machine.run(
-            ["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", argv[1]],
-            check=True, capture_output=True).stdout
+        return TreeSource(argv[2], "")
+    return TreeSource("", argv[1] if len(argv) == 2 else "")
+
+
+def load_tree(argv: Sequence[str]) -> Node:
+    source = tree_source(argv)
+    if source.json_path:
+        return json.loads(ci_machine.read_text(source.json_path, encoding="utf-8"))
+    if source.bundle:
+        out = ci_machine.run(["xcrun", "xcresulttool", "get", "test-results", "tests", "--path", source.bundle],
+                             check=True, capture_output=True).stdout
         return json.loads(out)
     sys.exit("usage: xcresult_junit.py <bundle.xcresult> | --json <tests.json>")
 

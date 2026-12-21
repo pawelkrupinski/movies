@@ -79,5 +79,12 @@ class XcresultJunitTest(unittest.TestCase):
         self.assertIn("did not surface", failure.get("message"))
 
 
+class TreeSourceTest(unittest.TestCase):
+    def test_the_command_line_names_a_json_file_a_bundle_or_nothing(self) -> None:
+        self.assertEqual(xcresult_junit.TreeSource("t.json", ""), xcresult_junit.tree_source(["x", "--json", "t.json"]))
+        self.assertEqual(xcresult_junit.TreeSource("", "b.xcresult"), xcresult_junit.tree_source(["x", "b.xcresult"]))
+        self.assertEqual(xcresult_junit.TreeSource("", ""), xcresult_junit.tree_source(["x"]))
+
+
 if __name__ == "__main__":
     unittest.main()

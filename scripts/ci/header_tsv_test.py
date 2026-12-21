@@ -32,5 +32,15 @@ class HeaderTsvTest(unittest.TestCase):
             self.assertEqual([{"a": "1 2", "b": "x y"}, {"a": "3", "b": ""}], header_tsv.read(path))
 
 
+class PureCellsTest(unittest.TestCase):
+    def test_a_missing_file_reads_as_no_rows_only_when_that_is_fine(self) -> None:
+        self.assertTrue(header_tsv.absent_is_fine(True, False))
+        self.assertFalse(header_tsv.absent_is_fine(True, True))
+        self.assertFalse(header_tsv.absent_is_fine(False, False))
+
+    def test_render_writes_the_header_then_each_row_on_one_line(self) -> None:
+        self.assertEqual("a\tb\n1\tx y\n", header_tsv.render(["a", "b"], [{"a": 1, "b": "x\ty"}]))
+
+
 if __name__ == "__main__":
     unittest.main()

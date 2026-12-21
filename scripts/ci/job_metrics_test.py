@@ -262,5 +262,15 @@ class Darwin(unittest.TestCase):
         self.assertIn(row["mem_pressure_level"], (1, 2, 4))
 
 
+class ReportPathsTest(unittest.TestCase):
+    def test_the_paths_of_every_glob_are_sorted_and_unique(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            for name in ("b.xml", "a.xml"):
+                with open(os.path.join(root, name), "w", encoding="utf-8") as out:
+                    out.write("<testsuite/>")
+            with unittest.mock.patch.object(jm, "_glob", side_effect=lambda r, p: [os.path.join(r, "b.xml"), os.path.join(r, "a.xml")]):
+                self.assertEqual([os.path.join(root, "a.xml"), os.path.join(root, "b.xml")], jm._report_paths(root))
+
+
 if __name__ == "__main__":
     unittest.main()

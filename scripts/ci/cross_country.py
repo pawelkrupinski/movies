@@ -17,6 +17,7 @@ import json
 import os
 import re
 import unicodedata
+from itertools import chain
 from typing import Any, Dict, Iterable, Iterator, List, Optional, Set, Tuple, TypedDict
 
 import ci_machine
@@ -94,10 +95,27 @@ def person(s: Optional[str]) -> str:
     return re.sub(r"[^a-z]", "", fold(s))
 
 
+def nonblank(lines: Iterable[str]) -> Iterator[str]:
+    return (line for line in lines if line.strip())
+
+
 def jsonl(path: str) -> Iterator[Json]:
-    for line in ci_machine.lines(path, encoding="utf-8"):
-        if line.strip():
-            yield json.loads(line)
+    return (json.loads(line) for line in nonblank(ci_machine.lines(path, encoding="utf-8")))
+
+
+def facts_by_trace(rows: Iterable[Json]) -> Dict[Tuple[str, str], List[Json]]:
+    """The listing facts under the (venue, raw title) they state."""
+    facts: Dict[Tuple[str, str], List[Json]] = collections.defaultdict(list)
+    for row in rows:
+        facts[(row["v"], row["t"])].append(row)
+    return facts
+
+
+def country_listings(data: str, cc: str, films: Dict[int, Film]) -> List[Listing]:
+    """One country's listings: each trace with the facts stated under its venue and raw title."""
+    facts = facts_by_trace(jsonl(os.path.join(data, f"listings-{cc}.jsonl")))
+    return [_listing(cc, t, facts.get((t["v"], t["r"]), []), films)
+            for t in jsonl(os.path.join(data, f"traces-{cc}.jsonl"))]
 
 
 def _film_record(f: Json) -> Optional[Tuple[int, Film]]:
@@ -189,14 +207,7 @@ def read_listings(data: str, countries: Iterable[str], films: Dict[int, Film]) -
     """One dict per trace, with the facts its billing states: cc, v (venue), r (raw title), f (taken film), b (basis),
     rules, year, dirs, rt, o, s0, s1, shows (showtimes), backed (a fact of its own agreeing with the taken record:
     director / year / None), bare, strict_bare, keys (its title keys), cands."""
-    listings: List[Listing] = []
-    for cc in countries:
-        facts: Dict[Tuple[str, str], List[Json]] = collections.defaultdict(list)
-        for row in jsonl(os.path.join(data, f"listings-{cc}.jsonl")):
-            facts[(row["v"], row["t"])].append(row)
-        listings += [_listing(cc, t, facts.get((t["v"], t["r"]), []), films)
-                     for t in jsonl(os.path.join(data, f"traces-{cc}.jsonl"))]
-    return listings
+    return list(chain.from_iterable(country_listings(data, cc, films) for cc in countries))
 
 
 def index_by_title(listings: Iterable[Listing]) -> Dict[str, List[Listing]]:

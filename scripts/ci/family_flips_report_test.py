@@ -103,5 +103,15 @@ class PublishedTest(unittest.TestCase):
         self.assertIn("| de | 1 | 2 | 1 |", summary)
 
 
+class ShardsTest(unittest.TestCase):
+    def test_present_shards_name_their_first_file_and_the_missing_ones(self) -> None:
+        self.assertEqual((["a1", "c3"], [2]), report.present_shards({1: ["a1", "a2"], 2: [], 3: ["c3"]}))
+
+    def test_a_header_other_than_the_backlogs_is_refused(self) -> None:
+        report.require_backlog_header("f", report.BACKLOG_COLUMNS)
+        with self.assertRaises(ValueError):
+            report.require_backlog_header("f", ["x"])
+
+
 if __name__ == "__main__":
     unittest.main()

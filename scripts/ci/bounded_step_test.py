@@ -21,6 +21,8 @@ from typing import Dict, List, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 from harness import cli_harness  # noqa: E402
 from harness.cli_harness import Done, ToolCase  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bounded_step  # noqa: E402
 
 WRAPPER = os.path.join(cli_harness.ROOT, "scripts/ci/bounded-step.sh")
 RUNNER_BASH = ["bash", "--noprofile", "--norc", "-eo", "pipefail"]
@@ -264,6 +266,14 @@ class RecordFirstTest(StepCase):
             bounded_step.record = written
         self.assertEqual(0, code)
         self.assertRegex(self.read("seen"), r"^[0-9]+ .*reads\.sh\n$")
+
+
+class ReapHelpersTest(unittest.TestCase):
+    def test_lines_each_end_a_line_and_the_exit_code_and_grace_follow_the_values(self) -> None:
+        self.assertEqual("a\nb\n", bounded_step.joined_lines(["a", "b"]))
+        self.assertEqual((0, 1), (bounded_step.reap_exit_code(True), bounded_step.reap_exit_code(False)))
+        self.assertEqual(2.5, bounded_step.grace_seconds({"BOUNDED_STEP_GRACE": "2.5"}))
+        self.assertEqual(bounded_step.DEFAULT_GRACE, bounded_step.grace_seconds({}))
 
 
 if __name__ == "__main__":

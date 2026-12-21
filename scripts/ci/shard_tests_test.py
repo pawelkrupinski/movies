@@ -91,5 +91,18 @@ class ShardsTest(unittest.TestCase):
         self.assertNotEqual(bad.returncode, 0)
 
 
+class WeightsTargetTest(unittest.TestCase):
+    def test_no_name_no_file_a_bare_name_beside_the_tool_and_a_path_as_given(self) -> None:
+        self.assertEqual(t.WeightsTarget("", False), t.weights_target(None, "/here"))
+        self.assertEqual(t.WeightsTarget("/here/shard-weights-ci.tsv", True), t.weights_target("ci", "/here"))
+        self.assertEqual(t.WeightsTarget("/x/w.tsv", False), t.weights_target("/x/w.tsv", "/here"))
+
+    def test_no_weights_when_no_file_or_an_optional_one_is_missing(self) -> None:
+        self.assertTrue(t.weights_absent(t.WeightsTarget("", False), True))
+        self.assertTrue(t.weights_absent(t.WeightsTarget("w", True), False))
+        self.assertFalse(t.weights_absent(t.WeightsTarget("w", True), True))
+        self.assertFalse(t.weights_absent(t.WeightsTarget("w", False), False))
+
+
 if __name__ == "__main__":
     unittest.main()
