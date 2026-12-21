@@ -41,10 +41,4 @@ class CardFormatSpec extends AnyFlatSpec with Matchers {
   "ratingScore" should "render the shared vectors' one-decimal text (a dot: it formats under Locale.ROOT, never the default)" in {
     for (row <- cases("rating-score.json")) CardFormat.ratingScore((row \ "score").as[Double]) shouldBe (row \ "text").as[String]
   }
-
-  "runtimeText" should "render the spaced OG-card form, always showing minutes" in {
-    CardFormat.runtimeText(55)  shouldBe "0h 55min"
-    CardFormat.runtimeText(102) shouldBe "1h 42min"
-    CardFormat.runtimeText(120) shouldBe "2h 0min"
-  }
 }

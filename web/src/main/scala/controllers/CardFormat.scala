@@ -35,9 +35,4 @@ object CardFormat {
   /** The IMDb / Filmweb pill's score: one decimal, always, with a dot in every locale -- the cases of
    *  `test/resources/rating-score.json`, which iOS and Android read too. */
   def ratingScore(score: Double): String = "%.1f".formatLocal(java.util.Locale.ROOT, score)
-
-  /** The spaced runtime text ("0h 55min" / "1h 42min") the OG city card draws —
-   *  always shows the minutes part, distinct from [[runtimePill]] only at a whole
-   *  hour, where this keeps the "2h 0min" form. */
-  def runtimeText(mins: Int): String = s"${mins / 60}h ${mins % 60}min"
 }
