@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (334)
+## Landing and CI (335)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -223,7 +223,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/jobs.py` | The queue, pure: the jobs-API's queued jobs as each class's demand and each lane's queued jobs (oldest first, with | `imported` | wf alert-backtest, android, archive-recording +46; skill CLAUDE.md, agent-ops; 100 tools | - | Python |
 | `scripts/ci/runner_scheduling/loop.py` | The loop: a tick reads bitcashier's runners, GitHub's queue, ours and the host, decides, says what it saw and did in | `imported` | wf country-convergence-leg, nix-stage-closures, order-independence; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 38 tools | - | Python |
 | `scripts/ci/runner_scheduling/machine.py` | THE SCHEDULER'S ONE ADAPTER (test/resources/design-rules.tsv's `adapter` row): ci-runner's files (the cgroup tree, | `imported` | wf alert-backtest, android, archive-recording +44; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 268 tools | - | Python |
-| `scripts/ci/runner_scheduling/model.py` | The scheduler's vocabulary: the job classes and their lanes' labels, the config every number of the rule lives in | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 112 tools | - | Python |
+| `scripts/ci/runner_scheduling/model.py` | The scheduler's vocabulary: the job classes and their lanes' labels, the config every number of the rule lives in | `imported` | wf ci, convergence-bisect, country-convergence-leg +13; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 113 tools | - | Python |
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 24 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +5; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 63 tools | - | Python |
 | `scripts/ci/sbt-deps-resolve.sh` | Resolve every dependency of the sbt build once (`sbt update` over the root aggregate | `scripts/ci/sbt-deps-resolve.sh` | wf ci; 2 tools | sbt-deps-resolve-test.sh | KEEP |
@@ -304,7 +304,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/jvm-gate` | The JVM gate as a command: a JVM slot, governor ticket or lock held for a command it runs (slot, cpu, hold, lock, keep, keeper, width, route) | `scripts/jvm-gate` | agentctl; skill CLAUDE.md, agent-ops, identity-investigation; 28 tools | - | - |
 | `scripts/land-before-queue` | What `agentctl land` runs after its rebase, before it queues the change (~/bin/lib/agentctl/queue.py enqueue) | `scripts/land-before-queue` | agentctl; skill CLAUDE.md, identity-investigation; 4 tools | land-before-queue-test.sh | KEEP |
 | `scripts/land-precheck` | The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here | `scripts/land-precheck` | wf precommit-check; hook pre-push; agentctl; skill CLAUDE.md; 4 tools | land_precheck_test.py | MIGRATE |
-| `scripts/land_precheck.py` | The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here | `scripts/land_precheck.py` | 5 tools | land_precheck_test.py | Python |
+| `scripts/land_precheck.py` | The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here | `scripts/land_precheck.py` | 6 tools | land_precheck_test.py | Python |
+| `scripts/land_precheck_lines.py` | The last line scripts/land_precheck.py prints, and the exit it ends with. | `imported` | 1 tool | - | Python |
 | `scripts/lib/code_tools/js_quality_tools.py` | WHETHER scripts/js-quality-report CAN RUN HERE (scripts/lib; stdlib only): node on PATH, and its pinned tools either | `imported` | by hand | js_quality_tools_test.py | Python |
 | `scripts/lib/code_tools/quality_report.py` | WHAT THE QUALITY REPORTS SHARE (the shared library's file-level gate): a function's key in | `imported` | 4 tools | - | Python |
 | `scripts/lib/governor/cpu_meter.py` | THE CPU METER (scripts/jvm-gate's cpu_meter_start / cpu_meter_stop, for the Python tools): the CPU time of the | `imported` | wf main; 4 tools | - | Python |
@@ -497,7 +498,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity-replay` | The identity model's take at a past moment, resolved again from the identity history (identity_history, a month of it) | `scripts/identity-replay` | skill identity-investigation; 1 tool | - | KEEP |
 | `scripts/identity-repro` | Turn a production listing — one a regression alert, a drift-check line or the user names — into a slice case on the freshest recording (a name for identity_repro.py) | `scripts/identity-repro` | wf record-scrape-fixtures; 4 tools | identity_repro_test.py | KEEP |
 | `scripts/identity-rule-ablation` | Rule ablation: which identity and title rules move takes when switched off, over the recorded corpora | `scripts/identity-rule-ablation` | wf identity-rule-ablation | identity_rule_ablation_test.py | KEEP |
-| `scripts/identity-slice` | Reproduce one listing's identity take — matched or not, model and agreement — from a recording, in seconds | `scripts/identity-slice` | wf archive-recording, identity-run, main +2; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 48 tools | - | MIGRATE |
+| `scripts/identity-slice` | Reproduce one listing's identity take — matched or not, model and agreement — from a recording, in seconds | `scripts/identity-slice` | wf archive-recording, identity-run, main +2; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 49 tools | - | MIGRATE |
 | `scripts/identity-slice-coverage` | Slice answer coverage: every pinned slice decided again from its own answers, naming each missing request | `scripts/identity-slice-coverage` | hook pre-push; 1 tool | identity_slice_coverage_test.py | MIGRATE |
 | `scripts/identity-slice-refresh` | Re-pin identity slice cases on this checkout's code, in place, keeping each case's expected.tsv | `scripts/identity-slice-refresh` | skill identity-investigation; 2 tools | identity_slice_refresh_test.py | KEEP |
 | `scripts/identity-stage-works.py` | Rebuild the identity resolver's table of stage works — every opera and ballet Wikidata knows with five or more | `scripts/identity-stage-works.py` | by hand | identity_stage_works_test.py | Python |
@@ -537,7 +538,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/identity_measure_cli_flow.py` | identity-measure's course (scripts/identity_measure_cli.py, its header): the commit, base and countries measured, | `imported` | 1 tool | - | Python |
 | `scripts/identity_measure_cli_footprint.py` | THE FOOTPRINT MEASURE of identity-measure (--footprint; scripts/identity_measure_cli.py, its header): a title-rule | `imported` | 2 tools | - | Python |
 | `scripts/identity_measure_cli_footprint_values.py` | THE VALUES of scripts/identity_measure_cli_footprint.py: which trace asset serves a country, the key of the base's | `imported` | 1 tool | identity_measure_cli_footprint_values_test.py | Python |
-| `scripts/identity_measure_cli_options.py` | identity-measure's command line (scripts/identity_measure_cli.py, whose header is the usage): the options, checked -- | `imported` | 3 tools | - | Python |
+| `scripts/identity_measure_cli_options.py` | identity-measure's command line (scripts/identity_measure_cli.py, whose header is the usage): the options, checked -- | `imported` | 4 tools | - | Python |
 | `scripts/identity_measure_cli_path_values.py` | THE VALUES of scripts/identity_measure_cli_paths.py: which convergence patterns a ref keeps, what matches.sh's answer | `imported` | 1 tool | identity_measure_cli_path_values_test.py | Python |
 | `scripts/identity_measure_cli_paths.py` | THE PATHS THAT CAN MOVE A TAKE, and what identity-measure (scripts/identity_measure_cli.py) reads off them: REUSE (an | `imported` | 4 tools | - | Python |
 | `scripts/identity_measure_cli_recordings.py` | THE RECORDINGS of identity-measure (scripts/identity_measure_cli.py, its header): which countries a recording holds | `imported` | 1 tool | - | Python |
@@ -703,11 +704,11 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/mongo/mongo_local.py` | THE LOCAL, PASSWORD-FREE MONGO the prod mirror, the it/ suites and the identity tools share (scripts/lib; | `imported` | 12 tools | - | Python |
 | `scripts/lib/mongo/port_probe.py` | WHETHER SOMETHING ANSWERS ON A LOCAL PORT, injected (scripts/lib; CLAUDE.md, "Injected effects": the network reaches a | `imported` | 9 tools | port_probe_test.py | Python |
 | `scripts/lib/mongo/prod_tunnel.py` | HOW A LAPTOP REACHES PROD MONGO (scripts/lib; CLAUDE.md, "Injected effects"): the tool scripts/local-mirror/prod-tunnel.sh | `scripts/lib/mongo/prod_tunnel.py` | 10 tools | prod_tunnel_test.py | Python |
-| `scripts/local-mirror/freshness` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (a name for freshness.py) | `scripts/local-mirror/freshness` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 31 tools | freshness_test.py | KEEP |
-| `scripts/local-mirror/freshness.py` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (identity-slice --prod-mirror, listing-history, ...) | `scripts/local-mirror/freshness.py` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 31 tools | freshness_test.py | Python |
+| `scripts/local-mirror/freshness` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (a name for freshness.py) | `scripts/local-mirror/freshness` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 32 tools | freshness_test.py | KEEP |
+| `scripts/local-mirror/freshness.py` | How current the local prod mirror (:28017) is, per country, for every tool that reads it (identity-slice --prod-mirror, listing-history, ...) | `scripts/local-mirror/freshness.py` | wf country-convergence-leg; skill CLAUDE.md, identity-investigation; 32 tools | freshness_test.py | Python |
 | `scripts/local-mirror/local-mongo.sh` | The one place that knows how to make the local mirror Mongo reachable | `scripts/local-mirror/local-mongo.sh` | 1 tool | - | KEEP |
 | `scripts/local-mirror/log-path.sh` | Where the launchd agent's stdout/stderr land | `sourced` | 3 tools | - | KEEP |
-| `scripts/local-mirror/mirror.py` | Keep a local mirror of prod's /debug data in sync, continuously, so the dev `/debug` pages read from a fast LAN Mongo | `scripts/local-mirror/mirror.py` | wf ci, mirror-pinned-images; skill CLAUDE.md, agent-ops, identity-investigation; 76 tools | mirror_test.py | Python |
+| `scripts/local-mirror/mirror.py` | Keep a local mirror of prod's /debug data in sync, continuously, so the dev `/debug` pages read from a fast LAN Mongo | `scripts/local-mirror/mirror.py` | wf ci, mirror-pinned-images; skill CLAUDE.md, agent-ops, identity-investigation; 77 tools | mirror_test.py | Python |
 | `scripts/local-mirror/mirror.sh` | Keep a local mirror of prod's /debug data in sync, continuously (mirror.py beside it; this name is what service.sh and the README run) | `scripts/local-mirror/mirror.sh` | 11 tools | mirror_test.py | KEEP |
 | `scripts/local-mirror/mirror_keeper.py` | THE PROD TUNNEL'S ONE OWNER (mirror.py --keep-tunnel), a child process of the daemon: the only thing that opens, | `imported` | 1 tool | mirror_keeper_test.py | Python |
 | `scripts/local-mirror/mirror_settings.py` | WHAT EVERY PROCESS OF THE MIRROR DAEMON SHARES (mirror.py): its endpoints and knobs, read once from the environment | `imported` | 4 tools | - | Python |
@@ -861,7 +862,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (195)
+## Dev (196)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -902,6 +903,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/e2e/gh_stub.py` | THE STUB GITHUB of the tools' end-to-end layer (scripts/e2e/e2e_world.py): a local HTTP server holding a toy | `imported` | 2 tools | - | Python |
 | `scripts/e2e/mutations.py` | The tools' e2e layer's mutation proof: each scenario fails when the behaviour it holds is broken | `scripts/e2e/mutations.py` | 6 tools | - | Python |
 | `scripts/fail_before.py` | Proves the commit gate: a test that fails before the change and passes after it | `scripts/fail_before.py` | 3 tools | fail_before_test.py | Python |
+| `scripts/file_content.py` | A file a command was to write: there, and not empty. | `imported` | 5 tools | file_content_test.py | Python |
 | `scripts/fleet_db_finish.py` | Count the fleet's three old collections in Poland's kinowo and drop them on an exact request (fleet DB migration, step 9) | `scripts/fleet_db_finish.py` | 1 tool | fleet_db_finish_test.py | Python |
 | `scripts/gate_run.py` | THE GATE RUN AS A WRAPPER (scripts/gov-run, scripts/jvm-gate, scripts/gov-parallel; scripts/lib/governor holds the gate itself): the composition root's one gate | `imported` | wf main; 7 tools | - | Python |
 | `scripts/hooks-path.sh` | What an absolute core.hooksPath names, for the two tools that mend one: scripts/install-hooks.sh and the pre-push hook | `bash scripts/hooks-path.sh` | hook pre-push; agentctl; 3 tools | - | KEEP |
