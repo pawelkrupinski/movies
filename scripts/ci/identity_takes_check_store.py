@@ -15,7 +15,8 @@ import enum
 import gzip
 import hashlib
 import os
-from typing import Callable, Iterable, Optional, Tuple
+from functools import partial
+from typing import Callable, Iterable, List, Optional, Tuple
 
 import identity_takes_check_context as ctx_module
 import identity_takes_check_paths as paths
@@ -33,6 +34,23 @@ def sha256(data: bytes) -> str:
 
 def lines(*items: str) -> bytes:
     return "".join(f"{i}\n" for i in items).encode()
+
+
+def trace_name(cc: str, code: str, named: str, pin: str) -> str:
+    """The trace asset of a side's identity code: by the named recording, else by the pinned run, else none ("")."""
+    if named:
+        return f"takes-trace-{cc}-{code}-n{named}.gz"
+    return f"takes-trace-{cc}-{code}-p{pin}.gz" if pin else ""
+
+
+def storable(store: str, asset: str, base: bool, on_main: bool, held: bool) -> bool:
+    """Whether a result is stored: a store and a key, a base row's or main's, and something in the result."""
+    return bool(store and asset and (base or on_main) and held)
+
+
+def trace_parts(traces: str, side: str) -> List[str]:
+    """A side's two trace files (model and final) under `traces`."""
+    return [os.path.join(traces, f"{side}-{kind}.jsonl.gz") for kind in ("model", "final")]
 
 
 class Keys:
@@ -58,11 +76,8 @@ class Keys:
 
     def capture(self, sha: str) -> str:
         data = lines(self.code_of(sha), self.ctx.cc)
-        for suffix in (".json.gz", ".inputs"):
-            path = self.ctx.fixtures("identity-unmatched", self.ctx.cc + suffix)
-            if self.ctx.files.is_file(path):
-                data += self.ctx.files.read_bytes(path)
-        return sha256(data)
+        paths = [self.ctx.fixtures("identity-unmatched", self.ctx.cc + suffix) for suffix in (".json.gz", ".inputs")]
+        return sha256(data + b"".join(map(self.ctx.files.read_bytes, filter(self.ctx.files.is_file, paths))))
 
     def shape(self, sha: str) -> str:
         return sha256(lines(self.tree_hash(sha, paths.SHAPE_PATHS), self.ctx.cc, self.pin))
@@ -75,9 +90,7 @@ class Keys:
 
     def trace(self, sha: str) -> str:
         """A side's normalizer trace, named so the laptop finds it: its identity code and the recording."""
-        if self.named:
-            return f"takes-trace-{self.ctx.cc}-{self.code_of(sha)}-n{self.named}.gz"
-        return f"takes-trace-{self.ctx.cc}-{self.code_of(sha)}-p{self.pin}.gz" if self.pin else ""
+        return trace_name(self.ctx.cc, self.code_of(sha), self.named, self.pin)
 
     def exact_trace(self, sha: str) -> str:
         """The trace under the side's EXACT inputs, for the skip gate; none without a pinned recording."""
@@ -136,7 +149,8 @@ class Store:
     def keep(self, path: str, asset: str, base: bool = False) -> None:
         """Store a result, never failing the check."""
         on_main = self.ctx.env.get("GITHUB_REF", "") == "refs/heads/main"
-        if not (self.store and asset and (base or on_main) and ctx_module.nonempty(self.ctx.files, path)):
+        stored = storable(self.store, asset, base, on_main, ctx_module.nonempty(self.ctx.files, path))
+        if not stored:
             return
         self.release()
         kind = asset[len("takes-"):].split("-", 1)[0]
@@ -149,16 +163,26 @@ class Store:
 
     def upload(self, path: str, asset: str) -> bool:
         packed = os.path.join(self.ctx.temp, asset)
-        try:
-            self.ctx.files.write_bytes(packed, gzip.compress(self.ctx.files.read_bytes(path)))
-        except OSError:
+        if not self.packed(path, packed):
             return False
         done = self.ctx.runner.capture(tool_process.Command(
             [os.path.join(self.ctx.here, "scripts/ci/gh-release.sh"), "upload", self.store, packed, "--clobber"],
             self.ctx.env))
-        if done.stderr:
-            self.ctx.warn(done.stderr.rstrip("\n"))
+        self.note(done.stderr)
         return done.code == 0
+
+    def packed(self, path: str, packed: str) -> bool:
+        """Whether `path` was gzipped into `packed`."""
+        try:
+            self.ctx.files.write_bytes(packed, gzip.compress(self.ctx.files.read_bytes(path)))
+        except OSError:
+            return False
+        return True
+
+    def note(self, stderr: str) -> None:
+        """Say what the upload printed, when it printed anything."""
+        if stderr:
+            self.ctx.warn(stderr.rstrip("\n"))
 
     def raced(self, asset: str) -> None:
         listed = self.ctx.gh.read(["release", "view", self.store, "--json", "assets", "--jq",
@@ -191,11 +215,11 @@ class Store:
 
     def keep_trace(self, traces: str, side: str, sha: str, base: bool = False) -> None:
         """Both of a side's traces, as one gzip stream, stored -- one alone proves nothing."""
-        parts = [os.path.join(traces, f"{side}-{kind}.jsonl.gz") for kind in ("model", "final")]
-        if not all(ctx_module.nonempty(self.ctx.files, p) for p in parts):
+        parts = trace_parts(traces, side)
+        if not all(map(partial(ctx_module.nonempty, self.ctx.files), parts)):
             return
         joined = os.path.join(traces, f"{side}.jsonl.gz")
-        self.ctx.files.write_bytes(joined, b"".join(self.ctx.files.read_bytes(part) for part in parts))
+        self.ctx.files.write_bytes(joined, b"".join(map(self.ctx.files.read_bytes, parts)))
         self.keep(joined, self.keys.trace(sha), base)
         self.keep(joined, self.keys.exact_trace(sha), base)
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 import re
 import threading
-from typing import Callable, List
+from typing import Callable, List, Mapping, Tuple
 
 import identity_takes_check_context as ctx_module
 from identity_tooling.ci import identity_jvm
@@ -38,18 +38,21 @@ def corpus(ctx: Context) -> str:
     return ctx.fixtures("corpus")
 
 
+def resolve_invocation(ctx: Context, checkout: str, out: str, trace: str) -> Tuple[str, Mapping[str, str]]:
+    """The sbt command and environment of a checkout's resolve: its own tool when it has one, else the integration spec."""
+    if ctx.files.is_file(os.path.join(checkout, RESOLVE_TOOL)):
+        return (RESOLVE.format(out=out, cc=ctx.cc, corpus=corpus(ctx), fixtures=ctx.fixtures())
+                + traced(ctx, os.path.join(checkout, RESOLVE_TOOL), trace), dict(ctx.env))
+    return ("worker/IntegrationTest/testOnly integration.IdentityResolveDumpIntegrationSpec",
+            ctx.with_env({"KINOWO_IDENTITY_DUMP": out, "KINOWO_IDENTITY_FULL": ctx.cc,
+                          "KINOWO_IDENTITY_CORPUS_DIR": corpus(ctx), "KINOWO_FIXTURE_ROOT": ctx.fixtures()}))
+
+
 def dump(ctx: Context, checkout: str, out: str, trace: str = "") -> bool:
     """The resolve of one checkout over the recording: its exit and its decisions both say it ran."""
     heap = ctx.setting("HEAP", "6g")
     log = out + ".log"
-    if ctx.files.is_file(os.path.join(checkout, RESOLVE_TOOL)):
-        command = RESOLVE.format(out=out, cc=ctx.cc, corpus=corpus(ctx), fixtures=ctx.fixtures()) + traced(
-            ctx, os.path.join(checkout, RESOLVE_TOOL), trace)
-        env = dict(ctx.env)
-    else:
-        command = "worker/IntegrationTest/testOnly integration.IdentityResolveDumpIntegrationSpec"
-        env = ctx.with_env({"KINOWO_IDENTITY_DUMP": out, "KINOWO_IDENTITY_FULL": ctx.cc,
-                            "KINOWO_IDENTITY_CORPUS_DIR": corpus(ctx), "KINOWO_FIXTURE_ROOT": ctx.fixtures()})
+    command, env = resolve_invocation(ctx, checkout, out, trace)
     crash = out + ".hs_err.log"
     status = ctx.runner.run(tool_process.Command(
         ctx.sbt(f"-J-Xmx{heap}", *identity_jvm.crash_report_options(crash), command), env, log=log, cwd=checkout))
@@ -81,28 +84,50 @@ def ratchet_scope(source: str, cc: str) -> str:
 def ratchet(ctx: Context, checkout: str, out_file: str, trace: str, say: Callable[[str], None]) -> bool:
     """The final takes replayed in <checkout>, copied to <out_file> (its capture gaps beside it): whether they were."""
     target = os.path.join(checkout, "target/identity-unmatched")
+    clear_outputs(ctx, target)
+    ctx.files.make_directories(os.path.dirname(out_file))
+    if not measured(ctx, checkout, out_file, trace, say):
+        return False
+    return copied_outputs(ctx, target, out_file)
+
+
+def clear_outputs(ctx: Context, target: str) -> None:
+    """Remove what an earlier ratchet run left under `target`."""
     for name in ("ratchet-takes.tsv", "capture-gaps.tsv", TRANSIENT):
         ctx.files.remove(os.path.join(target, name))
-    ctx.files.make_directories(os.path.dirname(out_file))
-    tool = os.path.join(checkout, RATCHET_TOOL)
-    heap = ctx.setting("TAKES_RATCHET_HEAP", "3g")
-    log = out_file + ".log"
-    if ctx.files.is_file(tool):
-        scope = ratchet_scope(ctx.files.read_text_or(tool, "", "replace"), ctx.cc) + traced(ctx, tool, trace)
-        # unforked, whatever the base's build says: a forked tool in worker/ misses the repo-relative judgements (run 195)
-        status = ctx.runner.run(tool_process.Command(
-            ["sbt", f"-J-Xmx{heap}", "set worker / Test / run / fork := false", "set worker / Test / runMain / fork := false",
-             f"worker/Test/runMain scripts.UnmatchedClustersRatchet --measure --out target/identity-unmatched{scope}"],
-            ctx.env, log=log, cwd=checkout))
-        if status != 0:
-            say(f"::warning::{ctx.label}: the ratchet exited {status} ({log})")
-            return False
-    else:
-        ctx.runner.run(tool_process.Command(["sbt", f"-J-Xmx{heap}", "worker/Test/testOnly services.identity.UnmatchedClustersRatchetSpec"],
-                                            ctx.with_env({"KINOWO_RATCHET_CAPTURE_GAPS_UNKNOWN": "1"}), log=log, cwd=checkout))
+
+
+def copied_outputs(ctx: Context, target: str, out_file: str) -> bool:
+    """The capture gaps and transient copied beside `out_file`, then the takes to it: whether the takes were."""
     for name in ("capture-gaps.tsv", TRANSIENT):
         copy(ctx, os.path.join(target, name), os.path.join(os.path.dirname(out_file), name))
     return copy(ctx, os.path.join(target, "ratchet-takes.tsv"), out_file)
+
+
+def ratchet_warning(label: str, status: int, log: str) -> str:
+    """What to say of the ratchet's exit status ("" when it was 0)."""
+    return f"::warning::{label}: the ratchet exited {status} ({log})" if status != 0 else ""
+
+
+def measured(ctx: Context, checkout: str, out_file: str, trace: str, say: Callable[[str], None]) -> bool:
+    """The checkout's ratchet run over the takes: its own tool when it has one (False, said, when it failed), else the spec."""
+    tool = os.path.join(checkout, RATCHET_TOOL)
+    heap = ctx.setting("TAKES_RATCHET_HEAP", "3g")
+    log = out_file + ".log"
+    if not ctx.files.is_file(tool):
+        ctx.runner.run(tool_process.Command(["sbt", f"-J-Xmx{heap}", "worker/Test/testOnly services.identity.UnmatchedClustersRatchetSpec"],
+                                            ctx.with_env({"KINOWO_RATCHET_CAPTURE_GAPS_UNKNOWN": "1"}), log=log, cwd=checkout))
+        return True
+    scope = ratchet_scope(ctx.files.read_text_or(tool, "", "replace"), ctx.cc) + traced(ctx, tool, trace)
+    # unforked, whatever the base's build says: a forked tool in worker/ misses the repo-relative judgements (run 195)
+    status = ctx.runner.run(tool_process.Command(
+        ["sbt", f"-J-Xmx{heap}", "set worker / Test / run / fork := false", "set worker / Test / runMain / fork := false",
+         f"worker/Test/runMain scripts.UnmatchedClustersRatchet --measure --out target/identity-unmatched{scope}"],
+        ctx.env, log=log, cwd=checkout))
+    warning = ratchet_warning(ctx.label, status, log)
+    if warning:
+        say(warning)
+    return status == 0
 
 
 def shape_found(ctx: Context, checkout: str, out: str) -> bool:

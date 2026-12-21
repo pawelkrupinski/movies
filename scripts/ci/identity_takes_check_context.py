@@ -106,11 +106,21 @@ def nonempty(files: tool_files.Files, path: str) -> bool:
     return files.is_file(path) and files.size(path) > 0
 
 
+def temp_directory(env: Mapping[str, str], own_temp: str) -> str:
+    """Actions' RUNNER_TEMP, else the run's own."""
+    return env.get("RUNNER_TEMP") or own_temp
+
+
+def head_sha(env: Mapping[str, str], git: tool_git.Git) -> str:
+    """The commit under test: Actions' GITHUB_SHA, else the checkout's HEAD."""
+    return env.get("GITHUB_SHA") or (git.out("rev-parse", "HEAD") or "").strip()
+
+
 def live(cc: str, out: str, env: Mapping[str, str], own_temp: str, files: tool_files.Files) -> Context:
     """The check's Context over the real runner, gh and git in the working directory; `own_temp` is the temp directory
     of this run's own, used when Actions gave none."""
     runner = tool_process.SubprocessRunner()
     git = tool_git.Git(runner, env, os.getcwd())
-    head = env.get("GITHUB_SHA") or (git.out("rev-parse", "HEAD") or "").strip()
-    return Context(cc=cc, out=out, here=os.getcwd(), head=head, env=env, temp=env.get("RUNNER_TEMP") or own_temp,
+    head = head_sha(env, git)
+    return Context(cc=cc, out=out, here=os.getcwd(), head=head, env=env, temp=temp_directory(env, own_temp),
                    runner=runner, gh=tool_github.GitHub(runner, env, files), git=git, files=files)

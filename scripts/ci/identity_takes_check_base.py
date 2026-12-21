@@ -135,10 +135,14 @@ class LocalHistory:
     def base(self) -> Optional[str]:
         self.ctx.warn(f"{self.ctx.label}: GraphQL gave no history; reading the head's from git, each commit's status by REST")
         try:
-            history = self.fetch()
-            return self.walk(history) if history else None
+            return self.walk_fetched()
         except Deadline:
             return None
+
+    def walk_fetched(self) -> Optional[str]:
+        """The walk over the history fetched from git; None when none was."""
+        history = self.fetch()
+        return self.walk(history) if history else None
 
     def auth(self) -> List[str]:
         """The checkout's own credentials (actions/checkout's http.<server>/.extraheader)."""
@@ -147,21 +151,26 @@ class LocalHistory:
 
     def fetch(self) -> Optional[str]:
         url = self.ctx.git.out("remote", "get-url", "origin")
-        if url is None:
-            return None
+        return self.fetched_from(url) if url is not None else None
+
+    def fetched_from(self, url: str) -> Optional[str]:
+        """The bare repository holding the head's history fetched from `url`; None (said) when it could not be."""
         history = os.path.join(self.ctx.temp, "takes-history.git")
         self.ctx.files.remove_tree(history)
-        made = self.ctx.git.ok("init", "-q", "--bare", history)
-        if made:
-            left = self.within(self.ctx.seconds("IDENTITY_TAKES_DOWNLOAD_TIMEOUT", "600"))
-            fetched = tool_git.Git(self.ctx.runner, self.ctx.env, history).call(
-                "fetch", "-q", "--no-tags", "--filter=tree:0", f"--depth={self.depth + 1}", url.strip(), self.ctx.head,
-                timeout=left, options=tuple(self.auth()))
-            made = fetched.code == 0
-        if not made:
+        if not self.pulled(url, history):
             self.ctx.warn(f"{self.ctx.label}: could not fetch the head's history from git either")
             return None
         return history
+
+    def pulled(self, url: str, history: str) -> bool:
+        """Whether a bare repository was made at `history` and the head's history fetched into it."""
+        if not self.ctx.git.ok("init", "-q", "--bare", history):
+            return False
+        left = self.within(self.ctx.seconds("IDENTITY_TAKES_DOWNLOAD_TIMEOUT", "600"))
+        fetched = tool_git.Git(self.ctx.runner, self.ctx.env, history).call(
+            "fetch", "-q", "--no-tags", "--filter=tree:0", f"--depth={self.depth + 1}", url.strip(), self.ctx.head,
+            timeout=left, options=tuple(self.auth()))
+        return fetched.code == 0
 
     def walk(self, history: str) -> Optional[str]:
         listed = tool_git.Git(self.ctx.runner, self.ctx.env, history).out(

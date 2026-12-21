@@ -135,5 +135,31 @@ class ListingTest(unittest.TestCase):
         self.assertEqual([], sides.listing(files, "/none"))
 
 
+class StorePlansTest(unittest.TestCase):
+    def test_a_trace_is_named_by_the_recording_else_the_pin_else_none(self) -> None:
+        import identity_takes_check_store as store
+        self.assertEqual("takes-trace-pl-abc-nr1.gz", store.trace_name("pl", "abc", "r1", "9"))
+        self.assertEqual("takes-trace-pl-abc-p9.gz", store.trace_name("pl", "abc", "", "9"))
+        self.assertEqual("", store.trace_name("pl", "abc", "", ""))
+
+    def test_a_result_is_stored_only_with_a_store_a_key_a_base_or_main_and_content(self) -> None:
+        import identity_takes_check_store as store
+        self.assertTrue(store.storable("s", "a", True, False, True))
+        self.assertTrue(store.storable("s", "a", False, True, True))
+        self.assertFalse(store.storable("s", "a", False, False, True))
+        self.assertFalse(store.storable("", "a", True, True, True))
+        self.assertFalse(store.storable("s", "", True, True, True))
+        self.assertFalse(store.storable("s", "a", True, True, False))
+        self.assertEqual(["/t/b-model.jsonl.gz", "/t/b-final.jsonl.gz"], store.trace_parts("/t", "b"))
+
+    def test_the_temp_directory_and_head_are_the_environments_else_the_runs_own(self) -> None:
+        self.assertEqual("/r", ctx_module.temp_directory({"RUNNER_TEMP": "/r"}, "/own"))
+        self.assertEqual("/own", ctx_module.temp_directory({}, "/own"))
+
+    def test_the_ratchets_exit_is_said_only_when_it_failed(self) -> None:
+        self.assertEqual("", runs.ratchet_warning("lbl", 0, "log"))
+        self.assertEqual("::warning::lbl: the ratchet exited 3 (log)", runs.ratchet_warning("lbl", 3, "log"))
+
+
 if __name__ == "__main__":
     unittest.main()
