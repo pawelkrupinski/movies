@@ -133,6 +133,15 @@ def verdict(run_view: Mapping[str, Any]) -> str:
     return f"none {','.join(steps) or 'no command step'} (run {run_view.get('conclusion')})"
 
 
+def outcome(found: str, run: str, command: str) -> Tuple[str, int]:
+    """The verdict line and exit status of a run's `verdict`: 0 passed, 1 failed, 2 no verdict."""
+    if found == "pass":
+        return f"run {run}: PASSED `{command}`", 0
+    if found == "fail":
+        return f"run {run}: FAILED `{command}`", 1
+    return f"run {run}: NO VERDICT: the command step is {found[len('none '):]}", 2
+
+
 def left_out(untracked: List[str]) -> List[str]:
     """The first five untracked files a snapshot leaves out: those outside */src/."""
     return [path for path in untracked if not re.match(r"[^/]*/src/", path)][:5]
@@ -302,14 +311,9 @@ class CiSbt:
         run = self.dispatch(self.commit())
         found = verdict(self.completed(run))
         self.sbt_log(run)
-        if found == "pass":
-            say(f"run {run}: PASSED `{self.o.command}`")
-            return 0
-        if found == "fail":
-            say(f"run {run}: FAILED `{self.o.command}`")
-            return 1
-        say(f"run {run}: NO VERDICT: the command step is {found[len('none '):]}")
-        return 2
+        line, status = outcome(found, run, self.o.command)
+        say(line)
+        return status
 
 
 def main() -> int:

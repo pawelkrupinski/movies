@@ -91,14 +91,22 @@ def run_logged(runner: Runner, env: Mapping[str, str], argv: Sequence[str], log:
         raise Died(f"{why} — see {log}")
 
 
+def sdk_refusal(code: int, stdout: str) -> Optional[str]:
+    """Why the iOS SDK `xcrun --show-sdk-version` answered is refused, None when it is new enough."""
+    sdk = stdout.strip()
+    if code != 0:
+        return "no iOS SDK found — is full Xcode selected?"
+    if version_key(sdk) < version_key(MIN_IOS_SDK):
+        return (f"iOS SDK {sdk} is older than {MIN_IOS_SDK} — the build would not fill the iPhone Duo screen; select "
+                f"Xcode {MIN_IOS_SDK} or newer")
+    return None
+
+
 def check_sdk(runner: Runner, env: Mapping[str, str]) -> None:
     found = runner.capture(Command(["xcrun", "--sdk", "iphoneos", "--show-sdk-version"], env))
-    sdk = found.stdout.strip()
-    if found.code != 0:
-        raise Died("no iOS SDK found — is full Xcode selected?")
-    if version_key(sdk) < version_key(MIN_IOS_SDK):
-        raise Died(f"iOS SDK {sdk} is older than {MIN_IOS_SDK} — the build would not fill the iPhone Duo screen; select "
-                   f"Xcode {MIN_IOS_SDK} or newer")
+    refusal = sdk_refusal(found.code, found.stdout)
+    if refusal:
+        raise Died(refusal)
 
 
 def credentials(runner: Runner, env: Mapping[str, str]) -> Tuple[str, str, str]:

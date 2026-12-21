@@ -7,7 +7,7 @@ import datetime
 import hashlib
 import os
 import sys
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -25,17 +25,16 @@ NO_RUNNER = "not acquired by Runner"
 PEER_LOOKBACK = datetime.timedelta(hours=6)
 
 
-def gh_binary() -> str:
-    return machine.environment().get("KINOWO_GH") or "gh"
+def gh_binary(env: Mapping[str, str]) -> str:
+    return env.get("KINOWO_GH") or "gh"
 
 
-def repository() -> str:
-    env = machine.environment()
+def repository_of(env: Mapping[str, str]) -> str:
     return env.get("KINOWO_GH_REPO") or env.get("KINOWO_REPO") or "pawelkrupinski/movies"
 
 
-def cache_dir() -> str:
-    return machine.environment().get("CI_STATUS_CACHE_DIR") or os.path.expanduser("~/.cache/ci-status")
+def cache_dir(env: Mapping[str, str]) -> str:
+    return env.get("CI_STATUS_CACHE_DIR") or os.path.expanduser("~/.cache/ci-status")
 
 
 class CachedApi:
@@ -200,8 +199,9 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument("--no-cache", action="store_true")
     args = parser.parse_args(argv)
     files = Files.here()
-    github = tool_github.GitHub(tool_git.shared_runner(), machine.environment(), files, gh_binary())
-    api = CachedApi(github, files, machine.wall, repository(), cache_dir(), use_cache=not args.no_cache)
+    env = machine.environment()
+    github = tool_github.GitHub(tool_git.shared_runner(), env, files, gh_binary(env))
+    api = CachedApi(github, files, machine.wall, repository_of(env), cache_dir(env), use_cache=not args.no_cache)
     if args.run:
         lines = run_lines(api, args.run)
     else:

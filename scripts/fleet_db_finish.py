@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Callable, List, Mapping, NoReturn, Optional, Sequence, Tuple
+from typing import Callable, List, Mapping, NamedTuple, NoReturn, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -98,6 +98,16 @@ def verdict(counts: Mapping[str, Mapping[str, Mapping[str, Optional[int]]]], pro
     return lines, True
 
 
+class Next(NamedTuple):
+    """What follows the table: only look (no --drop), refuse (--drop while the table says unsafe), or drop."""
+    read_only: bool
+    refused: bool
+
+
+def next_step(drop: bool, safe: bool) -> Next:
+    return Next(read_only=not drop, refused=drop and not safe)
+
+
 class Finish:
     def __init__(self, env: Mapping[str, str], runner: tool_process.Runner) -> None:
         self.env, self.runner = env, runner
@@ -123,17 +133,21 @@ class Finish:
         counts = self.as_root(COUNTS_JS)
         lines, safe = verdict(json.loads(counts), self.as_app(APP_PROBE_JS))
         print("\n".join(lines), flush=True)
-        if not drop:
+        step = next_step(drop, safe)
+        if step.read_only:
             print(f"read-only; to drop the three from kinowo: scripts/fleet-db-finish --drop {' '.join(COLLECTIONS)}")
             return 0
-        if not safe:
+        if step.refused:
             print(f"[{TOOL}] not dropping anything", file=sys.stderr)
             return 1
+        self.drop_all()
+        return 0
+
+    def drop_all(self) -> None:
         for c in COLLECTIONS:
             print(self.as_root(DROP_JS, {"G_COLL": c}))
         print("== after")
         print(self.as_root(COUNTS_JS))
-        return 0
 
 
 def main(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn]) -> int:

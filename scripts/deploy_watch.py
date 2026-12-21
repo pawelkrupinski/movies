@@ -86,17 +86,19 @@ def duration(text: str) -> float:
     return int(m.group(1)) * {"s": 1, "": 60, "m": 60, "h": 3600}[m.group(2)]
 
 
-def prometheus_query(runner: tool_process.Runner, env: Mapping[str, str], promql: str) -> list[dict[str, Any]]:
-    """One instant query, through DEPLOY_WATCH_QUERY (a command given the query, printing Prometheus' JSON) or by
-    default `ssh monitoring-1 curl` against the fleet's Prometheus (reachable only from the monitoring host)."""
+def query_command(env: Mapping[str, str], promql: str) -> list[str]:
+    """DEPLOY_WATCH_QUERY (a command given the query, printing Prometheus' JSON) or by default `ssh monitoring-1 curl`
+    against the fleet's Prometheus (reachable only from the monitoring host)."""
     override = env.get("DEPLOY_WATCH_QUERY")
     if override:
-        cmd = [*shlex.split(override), promql]
-    else:
-        url = env.get("DEPLOY_WATCH_PROMETHEUS", PROMETHEUS)
-        cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "monitoring-1",
-               f"curl -sS --max-time 60 --data-urlencode query={shlex.quote(promql)} {url}/api/v1/query"]
-    done = runner.capture(tool_process.Command(cmd, env, timeout=120))
+        return [*shlex.split(override), promql]
+    url = env.get("DEPLOY_WATCH_PROMETHEUS", PROMETHEUS)
+    return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "monitoring-1",
+            f"curl -sS --max-time 60 --data-urlencode query={shlex.quote(promql)} {url}/api/v1/query"]
+
+
+def query_result(done: tool_process.Captured) -> list[dict[str, Any]]:
+    """The result vector of a Prometheus instant-query answer; RuntimeError when it is unreadable or not a success."""
     try:
         answer = json.loads(done.stdout)
     except json.JSONDecodeError:
@@ -104,6 +106,11 @@ def prometheus_query(runner: tool_process.Runner, env: Mapping[str, str], promql
     if answer.get("status") != "success":
         raise RuntimeError(f"query failed: {answer.get('error', answer)}")
     return answer["data"]["result"]
+
+
+def prometheus_query(runner: tool_process.Runner, env: Mapping[str, str], promql: str) -> list[dict[str, Any]]:
+    """One instant query."""
+    return query_result(runner.capture(tool_process.Command(query_command(env, promql), env, timeout=120)))
 
 
 def rollout(result: list[dict[str, Any]], tag: str, countries: list[str]) -> dict[str, tuple[int, int]]:

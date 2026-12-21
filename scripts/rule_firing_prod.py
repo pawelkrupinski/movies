@@ -32,7 +32,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib")]
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from tool_process import TIMED_OUT, Command, Runner, SubprocessRunner  # noqa: E402
+from tool_process import TIMED_OUT, Captured, Command, Runner, SubprocessRunner  # noqa: E402
 
 Rule = Tuple[str, str]  # a title rule: its kind and its season
 Classified = Tuple[str, str, str, str, int, str]  # class, rule id, kind, season, prod firings, recordings column
@@ -129,17 +129,24 @@ def class_lines(cls: str, members: List[Classified]) -> List[str]:
     return lines
 
 
-def ask(runner: Runner, host: str, query: str) -> str:
-    # BatchMode: a passphrase / Touch ID prompt fails at once instead of hanging; curl -f fails on an HTTP error
-    # (a plain -s swallowed it into an empty answer) and --max-time bounds the query inside the ssh timeout.
-    command = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
-               f"curl -sf --max-time 30 {PROMETHEUS} --data-urlencode {shlex.quote('query=' + query)}"]
-    done = runner.capture(Command(command, {}, timeout=120))
+def ask_command(host: str, query: str) -> List[str]:
+    """BatchMode: a passphrase / Touch ID prompt fails at once instead of hanging; curl -f fails on an HTTP error
+    (a plain -s swallowed it into an empty answer) and --max-time bounds the query inside the ssh timeout."""
+    return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
+            f"curl -sf --max-time 30 {PROMETHEUS} --data-urlencode {shlex.quote('query=' + query)}"]
+
+
+def answer_of(host: str, done: Captured) -> str:
+    """The query's answer text; RuntimeError when ssh timed out or failed."""
     if done.code == TIMED_OUT:
         raise RuntimeError(f"ssh {host} timed out after 120 s")
     if done.code != 0:
         raise RuntimeError(f"ssh {host} failed: {done.stderr.strip()[:300]}")
     return done.stdout
+
+
+def ask(runner: Runner, host: str, query: str) -> str:
+    return answer_of(host, runner.capture(Command(ask_command(host, query), {}, timeout=120)))
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO

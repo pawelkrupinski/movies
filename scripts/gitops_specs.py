@@ -23,7 +23,7 @@ from __future__ import annotations
 import os
 import re
 import sys
-from typing import Dict, List, Mapping, Optional
+from typing import Dict, List, Mapping, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -60,6 +60,25 @@ def plan_of(registry_text: str) -> List[str]:
     return [f"{module}/testOnly " + " ".join(names) for module, names in specs.items()]
 
 
+def refusal_of(done: tool_process.Captured, message: str, code: int) -> Optional[CannotRun]:
+    """The refusal a failed git command is (its `message`, exiting `code`), None when it succeeded."""
+    return CannotRun(message, code) if done.code != 0 else None
+
+
+def worktree_args(laid: bool, movies: str, check: str) -> List[str]:
+    """The git arguments that put the check worktree at origin/main: a checkout where it is laid, else `worktree add`."""
+    if laid:
+        return ["-C", check, "checkout", "--quiet", "--detach", "origin/main"]
+    return ["-C", movies, "worktree", "add", "--quiet", "--detach", check, "origin/main"]
+
+
+def locations(env: Mapping[str, str]) -> Tuple[str, str]:
+    """The movies checkout and the check worktree, KINOWO_MOVIES_REPO / KINOWO_GITOPS_CHECK_WORKTREE or under HOME."""
+    home = env.get("HOME", "")
+    return (env.get("KINOWO_MOVIES_REPO") or os.path.join(home, "projects", "movies"),
+            env.get("KINOWO_GITOPS_CHECK_WORKTREE") or os.path.join(home, "projects", "movies-gitops-check"))
+
+
 class Check:
     """The tree under test, run through main's specs in the check worktree."""
 
@@ -70,14 +89,14 @@ class Check:
         return tool_process.capture_loudly(self.runner, tool_process.Command(["git", *args], self.env))
 
     def worktree_at_main(self) -> None:
-        if self.git("-C", self.movies, "fetch", "--quiet", "origin", "main").code != 0:
-            raise CannotRun("gitops-specs: cannot fetch movies origin/main")
-        if not self.files.exists(os.path.join(self.check, ".git")):
-            done = self.git("-C", self.movies, "worktree", "add", "--quiet", "--detach", self.check, "origin/main")
-        else:
-            done = self.git("-C", self.check, "checkout", "--quiet", "--detach", "origin/main")
-        if done.code != 0:
-            raise CannotRun("", done.code)
+        fetched = self.git("-C", self.movies, "fetch", "--quiet", "origin", "main")
+        refused = refusal_of(fetched, "gitops-specs: cannot fetch movies origin/main", 2)
+        if refused:
+            raise refused
+        done = self.git(*worktree_args(self.files.exists(os.path.join(self.check, ".git")), self.movies, self.check))
+        refused = refusal_of(done, "", done.code)
+        if refused:
+            raise refused
         short = self.git("-C", self.check, "rev-parse", "--short", "HEAD").stdout.strip()
         print(f"gitops-specs: movies {short} (origin/main) in {self.check}", flush=True)
 
@@ -115,10 +134,8 @@ def spec_verdict(status: int, lines: List[str], log: str) -> tuple[str, str, int
 def manifests_run(manifests: str, env: Mapping[str, str], files: Files) -> int:
     if not files.is_dir(manifests):
         raise CannotRun(f"gitops-specs: no directory {manifests}")
-    home = env.get("HOME", "")
-    movies = env.get("KINOWO_MOVIES_REPO") or os.path.join(home, "projects", "movies")
-    check = Check(tool_process.SubprocessRunner(), env, movies,
-                  env.get("KINOWO_GITOPS_CHECK_WORKTREE") or os.path.join(home, "projects", "movies-gitops-check"), files)
+    movies, worktree = locations(env)
+    check = Check(tool_process.SubprocessRunner(), env, movies, worktree, files)
     check.worktree_at_main()
     check.lay_manifests(os.path.realpath(manifests))
     return check.run_specs()

@@ -41,7 +41,6 @@ mixed	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:run	3
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
-mixed	scripts/agent_time.py:default_tasks_dir	6
 mixed	scripts/ci/archive_recording.py:Archiver.corpus	3
 mixed	scripts/ci/archive_recording.py:Archiver.recording	9
 mixed	scripts/ci/archive_recording.py:Archiver.run	7
@@ -172,9 +171,7 @@ mixed	scripts/ci/trend_records.py:parse_when	5
 mixed	scripts/ci/workflow_ceilings.py:workflow_ceilings	5
 mixed	scripts/ci/xcresult_junit.py:load_tree	4
 mixed	scripts/ci_sbt.py:CiSbt.completed	6
-mixed	scripts/ci_sbt.py:CiSbt.main	3
 mixed	scripts/ci_status.py:CachedApi.get	6
-mixed	scripts/ci_status.py:repository	3
 mixed	scripts/class_cycles.py:report	6
 mixed	scripts/convergence_local.py:Leg.keys	5
 mixed	scripts/convergence_local.py:Leg.mongo_uri	3
@@ -182,18 +179,14 @@ mixed	scripts/coupling_report.py:CouplingReport.main	3
 mixed	scripts/coupling_report.py:CouplingReport.report	4
 mixed	scripts/coupling_report.py:CouplingReport.sbt	4
 mixed	scripts/coupling_report.py:CouplingReport.update	3
-mixed	scripts/deploy_watch.py:prometheus_query	4
 mixed	scripts/fail_before.py:Proof.clean_up	3
 mixed	scripts/fail_before.py:Proof.prove	4
 mixed	scripts/fail_before.py:Proof.route	6
 mixed	scripts/fail_before.py:prove	6
-mixed	scripts/fleet_db_finish.py:Finish.run	4
 mixed	scripts/floor-bash:Build.run	4
 mixed	scripts/floor-bash:find	3
 mixed	scripts/floor-bash:install	6
 mixed	scripts/floor-bash:missing_tool	3
-mixed	scripts/gitops_specs.py:Check.worktree_at_main	3
-mixed	scripts/gitops_specs.py:manifests_run	3
 mixed	scripts/identity_boot_cost_cli.py:BootCost.classpath	5
 mixed	scripts/identity_boot_cost_cli.py:BootCost.measure	4
 mixed	scripts/identity_calibrate.py:Calibration.main	8
@@ -277,7 +270,6 @@ mixed	scripts/identity_what_if_cli_mirror.py:Mirror.unchanged	3
 mixed	scripts/identity_what_if_cli_verdict.py:Verdicts.__init__	5
 mixed	scripts/identity_what_if_cli_verdict.py:pure_move	7
 mixed	scripts/identity_what_if_cli_verdict.py:pure_moved	5
-mixed	scripts/ios_release.py:check_sdk	3
 mixed	scripts/land_precheck.py:Precheck.finish	3
 mixed	scripts/land_precheck.py:Precheck.judged	4
 mixed	scripts/land_precheck.py:Precheck.rebase	3
@@ -394,7 +386,6 @@ mixed	scripts/reset_corpus.py:Reset.wipe	3
 mixed	scripts/restore_country_corpus.py:Restorer.lay_corpus	5
 mixed	scripts/restore_country_corpus.py:Restorer.lay_tree	5
 mixed	scripts/restore_country_corpus.py:Restorer.pinned	3
-mixed	scripts/rule_firing_prod.py:ask	3
 mixed	scripts/run-script-tests:parse	4
 mixed	scripts/run-script-tests:run	8
 mixed	scripts/run-script-tests:too_old_python	4
