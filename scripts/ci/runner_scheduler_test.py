@@ -836,10 +836,19 @@ class DecideTest(unittest.TestCase):
         self.assertEqual(d.starts, ((11, "light"), (12, "light"), (13, "light")))
         self.assertEqual(d.room, CFG.max_slots - CFG.check_lane_jobs)  # the heavy slots are untouched
 
-    def test_the_light_lane_never_starts_on_a_full_cpu(self):
-        # 95 % of 32 = 30.4 cores: 30 busy leaves under one
-        self.assertEqual(rs.decide(CFG, IDLE, queued(light=1), [], NOW, readings(cpu_busy=30, cores=CORES)).starts, ())
-        self.assertEqual(rs.decide(CFG, IDLE, queued(light=1), [], NOW, readings(cpu_busy=None, cores=CORES)).starts, ())
+    def test_the_light_lane_starts_on_a_full_cpu(self):
+        # Decodo probe #155 (run 50694687130): its seconds-long report job queued 30+ min "held by cpu" while the light
+        # cpuset (the measure CPUs) read 14/14 busy and the host 26/32 (2026-12-21 00:00:44Z tick). A busy core slows a
+        # 1-core light job under its slice's weight, never queues it: the light lane's slots and memory bound it.
+        tick = readings(cpu_busy=26, cores=CORES, class_free={"measure": 80}, class_cpu=on_cpusets(12, 14))
+        ours = [inst(2, "measure", busy=True), inst(3, "check", busy=True), inst(4, "check", busy=True),
+                inst(7, "measure", busy=True)]
+        d = rs.decide(CFG, IDLE, queued(measure=23, check=2, light=3), ours, NOW, tick)
+        self.assertEqual([c for _, c in d.starts if c == "light"], ["light"] * 3)
+        self.assertEqual(rs.decide(CFG, IDLE, queued(light=1), [], NOW, readings(cpu_busy=32, cores=CORES)).starts,
+                         ((11, "light"),))
+        self.assertEqual(rs.decide(CFG, IDLE, queued(light=1), [], NOW, readings(cpu_busy=None, cores=CORES)).starts,
+                         ((11, "light"),))
 
     def test_the_light_lane_needs_its_size_free(self):
         # bitcashier saturated, 6.5 GiB less the 6 margin: half a light job
@@ -1285,8 +1294,11 @@ class WarmLightRunnerTest(unittest.TestCase):
         self.assertEqual(self.at([warm, extra], 0).stops, (12,))
 
     def test_the_warm_runner_is_admitted_as_a_light_job_is(self):
-        full = rs.Readings(117, 104, {}, 31, CORES, (), 300, {}, {})
-        self.assertEqual(rs.decide(WARM_LIGHT, IDLE, queued(), [], NOW, full).starts, ())
+        # a full CPU never holds it (Decodo probe #155: the light cpuset 14/14 busy), its memory does
+        full_cpu = rs.Readings(117, 104, {}, 31, CORES, (), 300, {}, {})
+        self.assertEqual(rs.decide(WARM_LIGHT, IDLE, queued(), [], NOW, full_cpu).warm, (WARM_LIGHT.max_slots + 1,))
+        no_memory = readings(available=6.5, ci_free=6.5, cpu_busy=0, cores=CORES)
+        self.assertEqual(rs.decide(WARM_LIGHT, rs.Bitcashier(12, 6), queued(), [], NOW, no_memory).warm, ())
 
 
 class StarvedTest(unittest.TestCase):

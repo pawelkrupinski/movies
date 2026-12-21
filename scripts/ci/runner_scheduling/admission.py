@@ -114,10 +114,13 @@ class Admission:
                 keep_cpus + keep_measurements * self.cfg.job_cpus["measure"])
 
     def cpu_holds(self, cls: str, keep_cpus: float) -> bool:
-        """The CPUs hold the job -- or it is a check inside the lane, which the CPU never holds: a lane check waits for
-        nothing (2026-11-08 18:55-18:57Z: lane checks queued 57 min "held by cpu" on 5-8 of 12 busy cores; a busy
-        core slows it, under its slice's weight, but never queues it)."""
-        return self.cpu[cls] - keep_cpus >= self.cfg.job_cpus[cls] or (cls == "check" and self.lane()[0] > 0)
+        """The CPUs hold the job -- or it is one the CPU never holds, which waits for nothing: a busy core slows it,
+        under its slice's weight, but never queues it. A check inside the lane (2026-11-08 18:55-18:57Z: lane checks
+        queued 57 min "held by cpu" on 5-8 of 12 busy cores), and a light job or the warm light runner in the light
+        lane's own slots, which bound it (Decodo probe #155, 2026-12-20 23:27Z-00:01Z: its 1-core report job queued
+        34 min "held by cpu", the light cpuset 14/14 busy, the host 26/32)."""
+        return (self.cpu[cls] - keep_cpus >= self.cfg.job_cpus[cls] or cls == "light"
+                or (cls == "check" and self.lane()[0] > 0))
 
     def peak_holds(self, cls: str) -> bool:
         return cls != "check" or (room := self.peak_room()) is None or room > 0

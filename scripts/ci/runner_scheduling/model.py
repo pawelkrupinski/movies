@@ -99,7 +99,10 @@ class Config:
     # Four (the owner, 2026-11-17, "A3": more than 2): the cores and the kept measurement bind first.
     borrow_max_checks: int = 4
     measure_reserve_jobs: int = 1
-    light_cpu_start_below: float = 0.95  # the light lane's CPU ceiling: a light job starts on a busy host, not a full one
+    # Read for the light lane's spare cores alone: since Decodo probe #155 (2026-12-21) no CPU reading holds a light job
+    # (Admission.cpu_holds). Kept while ci-runner's config (bitcashier infra, movies-runners.nix) still sets it: parse
+    # refuses an unknown key.
+    light_cpu_start_below: float = 0.95
     memory_margin_gib: float = 6  # left free beyond every reserve, for the running jobs' growth
     # A builder's reserve: the median working set of the busy builder units, within [per_idle_builder_gib,
     # per_busy_builder_cap_gib] (2026-11-07: 34 GiB for 7 busy, ~4.9 each), for builder_burst of the idle builders

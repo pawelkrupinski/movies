@@ -38,9 +38,10 @@ WHAT IT DECIDES, every tick (30 s): how many movies runners may exist now, and w
         11g). The working set alone let settled measurements at 7 GiB admit more than the slice holds at their peaks;
         with what a job may take charged, the slice's OOM killer cannot fire on movies' own growth.
       - CPU: the busy cores over `cpu_window_seconds` (/proc/stat) OF THE CPUS THE CLASS'S SLICE RUNS ON (its
-        cpuset.cpus.effective; unread, the host's), up to `cpu_start_below` of them (`light_cpu_start_below` for a
-        light job), must hold a job of the class at the cores it CAN BURN, `job_cpus` (the JVM's
-        ActiveProcessorCount=4 of a check or measurement container; 1 for a light job) -- and every SETTLING runner
+        cpuset.cpus.effective; unread, the host's), up to `cpu_start_below` of them, must hold a job of the class
+        (never a light job, nor a check inside its lane: a busy core slows them, never queues them) at the cores it
+        CAN BURN, `job_cpus` (the JVM's ActiveProcessorCount=4 of a check or measurement container; 1 for a light
+        job) -- and every SETTLING runner
         of ours on those CPUs is charged the same cap, less what the busy reading already holds of it (cpu.stat: its
         CPU time over the window's span). Charging new jobs what jobs USED (their median, 2026-11-07..09) fed back
         on itself: on 11-09 20:32-20:34Z a burst of drift rows was charged the 1.3 cores contended measurements had
