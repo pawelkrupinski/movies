@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import BinaryIO, Callable, MutableMapping, Optional, Tuple
+from typing import BinaryIO, Callable, Mapping, MutableMapping, NamedTuple, Optional, Tuple
 
 from vcs import gh_download
 import tool_git
@@ -29,19 +29,40 @@ class Failed(Exception):
         self.code = code
 
 
+class Settings(NamedTuple):
+    """What the shim's environment says of the cache, the tool, the fills, gh and the bounds."""
+    cache: str
+    tool: str
+    fills: str
+    repository: str
+    gh_binary: str
+    gh_read: int
+    gh_download: int
+    lock_wait: int
+
+
+def settings_of(env: Mapping[str, str], home: str) -> Settings:
+    """The environment's settings, each with its default."""
+    return Settings(
+        cache=env.get("KINOWO_IDENTITY_CACHE") or os.path.join(home, ".cache/kinowo-identity"),
+        tool=env.get("IDENTITY_TOOL") or "identity",
+        fills=env.get("IDENTITY_FILLS") or "",
+        repository=env.get("KINOWO_GH_REPO") or "pawelkrupinski/movies",
+        gh_binary=env.get("KINOWO_GH") or "gh",
+        gh_read=int(env.get("KINOWO_IDENTITY_GH_TIMEOUT") or 60),
+        gh_download=int(env.get("KINOWO_IDENTITY_DOWNLOAD_TIMEOUT") or 1800),
+        lock_wait=int(env.get("KINOWO_IDENTITY_LOCK_WAIT") or 3600))
+
+
 class Context:
     def __init__(self, env: MutableMapping[str, str], repo: str, files: Optional[Files] = None) -> None:
         self.env = env
         self.repo = repo
         self.files = files or Files.here()
-        self.cache = env.get("KINOWO_IDENTITY_CACHE") or os.path.join(os.path.expanduser("~"), ".cache/kinowo-identity")
-        self.tool = env.get("IDENTITY_TOOL") or "identity"
-        self.fills = env.get("IDENTITY_FILLS") or ""
-        self.repository = env.get("KINOWO_GH_REPO") or "pawelkrupinski/movies"
-        self.gh_binary = env.get("KINOWO_GH") or "gh"
-        self.gh_read = int(env.get("KINOWO_IDENTITY_GH_TIMEOUT") or 60)
-        self.gh_download = int(env.get("KINOWO_IDENTITY_DOWNLOAD_TIMEOUT") or 1800)
-        self.lock_wait = int(env.get("KINOWO_IDENTITY_LOCK_WAIT") or 3600)
+        settings = settings_of(env, os.path.expanduser("~"))
+        self.cache, self.tool, self.fills, self.repository = settings.cache, settings.tool, settings.fills, settings.repository
+        self.gh_binary, self.gh_read, self.gh_download = settings.gh_binary, settings.gh_read, settings.gh_download
+        self.lock_wait = settings.lock_wait
 
     @classmethod
     def from_environment(cls, env: MutableMapping[str, str], repo: str) -> "Context":

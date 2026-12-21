@@ -15,10 +15,24 @@ tool_shell; each failure None, said on stderr by the library itself.
 from __future__ import annotations
 
 import sys
-from typing import List, Mapping, Optional, Sequence
+from typing import List, Mapping, Optional, Sequence, Tuple
 
 import tool_process
 from processes import tool_shell
+
+
+def both_found(classpath: Optional[str], java: Optional[List[str]]) -> Optional[Tuple[str, List[str]]]:
+    """(classpath, java command) when both were found."""
+    return (classpath, java) if classpath is not None and java is not None else None
+
+
+def java_argv(java: Sequence[str], options: Sequence[str], classpath: str, args: Sequence[str],
+              stdout: Optional[str]) -> List[str]:
+    """The java command line, its stdout redirected into a file when one is named."""
+    argv = [*java, *options, "-cp", classpath, *args]
+    if stdout is not None:
+        return ["sh", "-c", 'out=$1; shift; exec "$@" > "$out"', "sh", stdout, *argv]
+    return argv
 
 
 class RefTrees:
@@ -45,11 +59,10 @@ class RefTrees:
     def run_java(self, tree: str, args: Sequence[str], options: Sequence[str] = (),
                  stdout: Optional[str] = None) -> int:
         classpath, java = self.classpath(tree), self.java()
-        if classpath is None or java is None:
+        found = both_found(classpath, java)
+        if found is None:
             return 1
-        argv = [*java, *options, "-cp", classpath, *args]
-        if stdout is not None:
-            argv = ["sh", "-c", 'out=$1; shift; exec "$@" > "$out"', "sh", stdout, *argv]
+        argv = java_argv(found[1], options, found[0], args, stdout)
         return self.runner.run(tool_process.Command(argv, self.env, cwd=tree))
 
     def log(self, line: str) -> None:

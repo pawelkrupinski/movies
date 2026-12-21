@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from typing import BinaryIO, Callable
+from typing import BinaryIO, Callable, List
 
 from processes import machine
 from seams.tool_files import Files
@@ -49,6 +49,16 @@ def is_newer(files: Files, path: str, reference: float) -> bool:
         return files.mtime(path) > reference
     except OSError:
         return False
+
+
+def sbt_argv(cpu_options: str) -> List[str]:
+    """sbt's command line: its JVM options (none when the gate gives none) and the classpath commands."""
+    return ["sbt", *([f"-J{cpu_options}"] if cpu_options else []), *SBT_COMMANDS]
+
+
+def wants_seed(tree: str, repo: str, executable: bool) -> bool:
+    """Whether the checkout itself (not another tree) has sbt-warm to seed from."""
+    return tree == repo and executable
 
 
 class Classpaths:
@@ -91,7 +101,9 @@ class Classpaths:
         """A checkout never compiled (a fresh worktree) gets sbt-warm's seed first -- the nearest local build of main, APFS
         clones: its first compile is incremental (2026-11-15: 72 s cold, 2 s seed + 10 s compile seeded)."""
         warm = os.path.join(tree, "scripts", "sbt-warm")
-        if tree == self.ctx.repo and os.access(warm, os.X_OK):
+        executable = os.access(warm, os.X_OK)
+        wanted = wants_seed(tree, self.ctx.repo, executable)
+        if wanted:
             machine.status([warm, "--seed"], cwd=tree, out=2)
 
     def sbt(self, tree: str, log: str) -> bool:
@@ -99,8 +111,8 @@ class Classpaths:
         gate.slot_take(self.ctx.tool)
         try:
             options = gate.cpu_options()
-            argv = ["sbt", *([f"-J{options}"] if options else []), *SBT_COMMANDS]
-            held = tuple(fd for fd in (SLOT_FD,) if descriptor_open(fd))
+            argv = sbt_argv(options)
+            held = tuple(filter(descriptor_open, (SLOT_FD,)))
             with self.ctx.files.writer(log) as out:
                 # PWD named as a shell's `cd` names it: the classpath sbt prints is read back as paths of this tree
                 return machine.status(argv, cwd=tree, env={**self.ctx.env, "PWD": tree}, out=out, err=subprocess.STDOUT,

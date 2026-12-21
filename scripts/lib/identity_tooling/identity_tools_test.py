@@ -219,5 +219,44 @@ class PureIdentityToolingTest(unittest.TestCase):
         self.assertIn("A.scala", attribution.changed_untracked("A.scala\n"))
 
 
+class IdentityToolingDecisionsTest(unittest.TestCase):
+    def test_settings_default_each_variable_and_read_the_ones_set(self) -> None:
+        from identity_tooling.base import identity_context
+        defaults = identity_context.settings_of({}, "/home/x")
+        self.assertEqual(("/home/x/.cache/kinowo-identity", "identity", "", "gh", 60, 1800, 3600),
+                         (defaults.cache, defaults.tool, defaults.fills, defaults.gh_binary, defaults.gh_read,
+                          defaults.gh_download, defaults.lock_wait))
+        self.assertEqual(7, identity_context.settings_of({"KINOWO_IDENTITY_LOCK_WAIT": "7"}, "/h").lock_wait)
+
+    def test_a_lock_wait_reminds_every_minute_gives_up_past_the_bound_and_is_quiet_between(self) -> None:
+        from identity_tooling.base import identity_lock
+        step = identity_lock.wait_step
+        self.assertEqual(("", False), tuple(step(2, 3600, "n", "7", "/p")))
+        self.assertTrue(step(0, 3600, "n", "7", "/p").text.startswith("waiting for another agent's n (pid 7)"))
+        self.assertTrue(step(3600, 3600, "n", "7", "/p").give_up)
+        self.assertEqual("?", identity_lock.holder_of(" \n"))
+
+    def test_the_fills_key_is_sorted_words_and_a_checksum(self) -> None:
+        from identity_tooling.cache import identity_recordings
+        self.assertEqual("a\nb\n", identity_recordings.fills_text("b,a"))
+        self.assertEqual("-fills-123", identity_recordings.fills_label(0, "123 9 -"))
+        self.assertEqual("-fills-", identity_recordings.fills_label(1, "123 9 -"))
+        self.assertIn("no successful", identity_recordings.missing_message([], "pl"))
+        self.assertIn("holds a pl corpus", identity_recordings.missing_message(["1"], "pl"))
+        self.assertIn("skipped", identity_recordings.held_line(False, "1", "pl"))
+
+    def test_sbt_and_java_command_lines(self) -> None:
+        from identity_tooling.cache import identity_classpath
+        from identity_tooling.ci import identity_ref_trees
+        self.assertEqual("-Jx", identity_classpath.sbt_argv("x")[1])
+        self.assertEqual("sbt", identity_classpath.sbt_argv("")[0])
+        self.assertTrue(identity_classpath.wants_seed("/r", "/r", True))
+        self.assertFalse(identity_classpath.wants_seed("/o", "/r", True))
+        self.assertIsNone(identity_ref_trees.both_found(None, ["java"]))
+        self.assertEqual(("cp", ["java"]), identity_ref_trees.both_found("cp", ["java"]))
+        self.assertEqual(["java", "-cp", "cp", "M"], identity_ref_trees.java_argv(["java"], [], "cp", ["M"], None))
+        self.assertEqual("sh", identity_ref_trees.java_argv(["java"], [], "cp", ["M"], "/out")[0])
+
+
 if __name__ == "__main__":
     unittest.main()

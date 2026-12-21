@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import re
+from functools import partial
 from typing import List, Tuple
 
 from processes import machine
@@ -36,17 +37,43 @@ def fetch_request(repo: str, fills: str, run: str, cc: str, what: str, directory
                  *(["--corpus-only"] if what else []), *(["--fills", fills] if fills else []), run, directory, cc]
 
 
+def fills_text(fills: str) -> str:
+    """The fills named, comma or space separated, one a line, sorted."""
+    words = sorted(re.sub(" +", "\n", fills.replace(",", " ")).split("\n"))
+    return "\n".join(words) + "\n"
+
+
+def fills_label(code: int, cksum_out: str) -> str:
+    """The cache-key part for the fills: their checksum (empty when cksum gave none)."""
+    words = cksum_out.split()
+    return f"-fills-{words[0] if code == 0 and words else ''}"
+
+
+def missing_message(ids: List[str], cc: str) -> str:
+    """Why no recording was found: none succeeded, or none of the newest holds the country's corpus."""
+    if not ids:
+        return 'no successful "Record scrape fixtures" run'
+    return f"none of the newest {NEWEST_WITH_COUNTRY} successful recordings holds a {cc} corpus: name one with --recording"
+
+
+def held_line(holds: bool, run: str, cc: str) -> str:
+    if holds:
+        return f"recording {run}: the newest holding a {cc} corpus"
+    return f"recording {run} skipped: it holds no {cc} corpus (no live scrape-fixtures-{cc} artifact)"
+
+
 class Recordings:
     def __init__(self, ctx: Context, locks: Locks) -> None:
         self.ctx, self.locks = ctx, locks
 
     def key(self, run: str) -> str:
         """The run's cache key: the run, and with IDENTITY_FILLS a digest of the fills it names."""
-        if not self.ctx.fills:
-            return run
-        words = sorted(re.sub(" +", "\n", self.ctx.fills.replace(",", " ")).split("\n"))
-        code, out = machine.output(["cksum"], text_in="\n".join(words) + "\n")
-        return f"{run}-fills-{out.split()[0] if code == 0 and out.split() else ''}"
+        fills = self.ctx.fills
+        return run + (self.fills_suffix(fills) if fills else "")
+
+    def fills_suffix(self, fills: str) -> str:
+        code, out = machine.output(["cksum"], text_in=fills_text(fills))
+        return fills_label(code, out)
 
     def fixtures(self, run: str) -> str:
         return os.path.join(self.ctx.cache, "recordings", self.key(run), "pair", "test", "resources", "fixtures")
@@ -83,8 +110,9 @@ class Recordings:
             raise Failed(1)
 
     def run_named(self, spec: str, cc: str) -> str:
-        if spec != "prod-latest":
-            return spec
+        return self.prod_latest(cc) if spec == "prod-latest" else spec
+
+    def prod_latest(self, cc: str) -> str:
         script = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "vcs", "gh_download.py")
         status, out = machine.captured(tool_python.isolated(script, "prod-latest", cc), env=self.ctx.env)
         if status != 0:
@@ -95,18 +123,24 @@ class Recordings:
 
     def newest(self, cc: str = "") -> str:
         ids = self.listed(NEWEST_WITH_COUNTRY if cc else 1)
-        if not ids:
-            self.ctx.log('no successful "Record scrape fixtures" run')
+        run = self.pick(ids, cc)
+        self.require_found(run, ids, cc)
+        return run
+
+    def pick(self, ids: List[str], cc: str) -> str:
+        """The newest run (holding a `cc` corpus when one is asked for); "" when there is none."""
+        return next(filter(partial(self.holding, cc), ids), "") if cc else next(iter(ids), "")
+
+    def holding(self, cc: str, run: str) -> bool:
+        """Whether the run holds a `cc` corpus, saying so either way."""
+        holds = self.holds(run, cc)
+        self.ctx.log(held_line(holds, run, cc))
+        return holds
+
+    def require_found(self, run: str, ids: List[str], cc: str) -> None:
+        if not run:
+            self.ctx.log(missing_message(ids, cc))
             raise Failed(1)
-        if not cc:
-            return ids[0]
-        for run in ids:
-            if self.holds(run, cc):
-                self.ctx.log(f"recording {run}: the newest holding a {cc} corpus")
-                return run
-            self.ctx.log(f"recording {run} skipped: it holds no {cc} corpus (no live scrape-fixtures-{cc} artifact)")
-        self.ctx.log(f"none of the newest {NEWEST_WITH_COUNTRY} successful recordings holds a {cc} corpus: name one with --recording")
-        raise Failed(1)
 
     def listed(self, count: int) -> List[str]:
         """The newest runs by CREATION time, not listing order: GitHub's status-filtered listing is not in creation
