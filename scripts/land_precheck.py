@@ -79,7 +79,7 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
-from land_precheck_lines import final_line  # noqa: E402
+from land_precheck_lines import final_line, replayed_head, without_gitops_flag  # noqa: E402
 from pre_push_hook.precheck_refusals import (refusal_detail, script_test_detail, touches_specs_or_registry,
                                                   registry_verdict)  # noqa: E402
 from pre_push_hook.precheck_scripttests import Limits, Runs, durations_path, script_test_plan  # noqa: E402
@@ -187,15 +187,6 @@ def refusal_why(base: str, conflict_lines: Sequence[str], stderr: str) -> str:
             f"-- rebase onto {base} and resolve them before landing")
 
 
-def replayed_head(output: str, ref: str) -> Optional[str]:
-    """The rebased commit `git replay --ref-action=print` names for `ref`: its `update <ref> <new> <old>` line."""
-    for line in output.splitlines():
-        words = line.split()
-        if len(words) == 4 and words[:2] == ["update", ref]:
-            return words[2]
-    return None
-
-
 def sbt_verdict(code: int, text: str) -> Tuple[str, str]:
     """An sbt step's status and detail: PASS, UNCHECKED (its bound ran out or sbt never came up; the text), else FAIL (the
     failure's own lines)."""
@@ -220,11 +211,6 @@ def shown_detail(status: str, detail: str) -> str:
 def marked(status: str, wanted: str, step: str) -> str:
     """` <step>` for the list of the steps ended as `wanted`, "" for any other status."""
     return f" {step}" if status == wanted else ""
-
-
-def without_gitops_flag(env: Mapping[str, str]) -> Dict[str, str]:
-    """The environment minus an inherited PREPUSH_GITOPS (the checkout's own manifests decide it)."""
-    return {k: v for k, v in env.items() if k != "PREPUSH_GITOPS"}
 
 
 class Precheck:

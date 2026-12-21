@@ -9,7 +9,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import land_precheck as p  # noqa: E402
-from land_precheck_lines import final_line  # noqa: E402
+from land_precheck_lines import final_line, without_gitops_flag  # noqa: E402
 
 
 class SbtVerdictTest(unittest.TestCase):
@@ -37,7 +37,7 @@ class FinalLineTest(unittest.TestCase):
 
 class GitopsEnvironmentTest(unittest.TestCase):
     def test_an_inherited_gitops_flag_is_dropped(self) -> None:
-        self.assertEqual({"PATH": "/bin"}, p.without_gitops_flag({"PATH": "/bin", "PREPUSH_GITOPS": "1"}))
+        self.assertEqual({"PATH": "/bin"}, without_gitops_flag({"PATH": "/bin", "PREPUSH_GITOPS": "1"}))
 
 
 if __name__ == "__main__":
