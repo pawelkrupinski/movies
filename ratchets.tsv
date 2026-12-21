@@ -5,6 +5,25 @@ setting	design-rules	test/resources/design-rules.tsv
 setting	design-exemptions	test/resources/design-exemptions.tsv
 setting	sleep-table	test/resources/sleep-exceptions.tsv
 setting	concurrency-table	test/resources/concurrency-exceptions.tsv
+# What each registered table holds (library v0.31.0 `table-language`; `python3 -m ratchets.tables languages` refuses a table
+# with none): the languages its rows' keys name, the commonest first (a key naming no file takes the first).
+table-language	test/resources/coupling-exemptions.tsv	JVM
+table-language	quality/baselines/quality-data-tables.tsv	Scala
+table-language	test/resources/quality-exceptions.tsv	JVM,Python,JavaScript,Swift,Kotlin
+table-language	test/resources/design-exemptions.tsv	Python,Scala,JavaScript,Swift,Kotlin,Twirl
+table-language	test/resources/design-introductions.tsv	Swift,Kotlin,JavaScript,Twirl
+table-language	test/resources/family-exceptions.tsv	Python,JavaScript
+table-language	scripts/design-rules/fanout-allow.tsv	Python,Shell
+table-language	test/resources/scala-mixed-exceptions.tsv	Scala
+table-language	test/resources/shell-keeps.tsv	Shell
+table-language	test/resources/sleep-exceptions.tsv	Scala,Kotlin
+table-language	test/resources/concurrency-exceptions.tsv	Scala
+table-language	test/resources/swift-quality-baseline.tsv	Swift
+table-language	test/resources/kotlin-quality-baseline.tsv	Kotlin
+table-language	test/resources/nix-quality-baseline.tsv	Nix
+table-language	test/resources/terraform-quality-baseline.tsv	Terraform
+table-language	test/resources/twirl-quality-baseline.tsv	Twirl
+table-language	test/resources/js-quality-baseline.tsv	JavaScript
 setting	gate-workflow	main.yml
 setting	main-branch	main
 setting	main-ref	origin/main

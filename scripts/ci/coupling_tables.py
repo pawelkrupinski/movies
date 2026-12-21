@@ -33,10 +33,11 @@ LAYERS_PATH = "test/resources/coupling-layers.tsv"
 BASELINE_PATH = "test/resources/coupling-baseline.tsv"
 COUPLING_SOURCE = "vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/Coupling.scala"
 DATA_COUPLING_SOURCE = "vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/DataCoupling.scala"
-TABLE_KEYS = ("coupling", "data", "layers", "exemptions", "baseline")
+BASELINE_SOURCE = "vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/CouplingBaseline.scala"  # BaselineHeader (library v0.30.0)
+TABLE_KEYS = ("coupling", "data", "header", "layers", "exemptions", "baseline")
 SOURCE_MODULES = ("geodata", "base", "http", "common", "identity", "scrapers", "worker", "web")
 
-TABLE_PATHS = (COUPLING_SOURCE, DATA_COUPLING_SOURCE, LAYERS_PATH, EXEMPTIONS_PATH, BASELINE_PATH)  # TABLE_KEYS, in order
+TABLE_PATHS = (COUPLING_SOURCE, DATA_COUPLING_SOURCE, BASELINE_SOURCE, LAYERS_PATH, EXEMPTIONS_PATH, BASELINE_PATH)  # TABLE_KEYS, in order
 DATA_REGISTRIES = ("models.City", "models.Country", "services.cinemas.pl.PolishVenueRegistry")
 # The layers every package's place is held to, bottom up: a representative package of each (the table's own 2026-11 order).
 EXPECTED_LAYERS = (("tools", 0), ("models", 1), ("settings", 2), ("services.identity", 3), ("clients", 3), ("controllers", 4),
@@ -201,10 +202,10 @@ def baseline_shape(text: str, header: Sequence[str], constants: Dict[str, int]) 
     return opening + shaped + _ceiling_problems(wellformed) + _limit_problems(wellformed, constants)
 
 
-def library_header(coupling_source: str) -> List[str]:
-    block = re.search(r"val BaselineHeader: Seq\[String\] = Seq\((.*?)\n  \)", coupling_source, re.S)
+def library_header(baseline_source: str) -> List[str]:
+    block = re.search(r"val BaselineHeader: Seq\[String\] = Seq\((.*?)\n  \)", baseline_source, re.S)
     if block is None:
-        raise ValueError("no BaselineHeader in the library's Coupling.scala")
+        raise ValueError("no BaselineHeader in the library's CouplingBaseline.scala")
     return [literal.replace('\\"', '"') for literal in re.findall(r'^\s*"(.*)",?\s*$', block.group(1), re.M)]
 
 
@@ -233,7 +234,7 @@ def judge(loaded: Dict[str, object]) -> Tuple[List[str], str]:
     layers, coupling, data = str(loaded["layers"]), str(loaded["coupling"]), str(loaded["data"])
     constants = {key: library_constant(coupling if path == COUPLING_SOURCE else data, name) for key, (path, name) in LIMIT_CONSTANTS.items()}
     problems = (exempt_registries(str(loaded["exemptions"])) + layer_table_shape(layers) + layer_table_places(layers, sources)
-                + baseline_shape(str(loaded["baseline"]), library_header(coupling), constants))
+                + baseline_shape(str(loaded["baseline"]), library_header(str(loaded["header"])), constants))
     return problems, f"{len(sources)} production sources, {len(declared_packages(sources))} packages, {len(constants)} limits"
 
 
