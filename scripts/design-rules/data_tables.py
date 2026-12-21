@@ -32,7 +32,7 @@ TABLE = exemptions.Table(DATA_TABLES, trailers={"Length": (KIND,)}, limited=Fals
 # quality limit kept on purpose in any language; its rows are checked by quality_exception_rows.py, its limits by the ratchets
 QUALITY_TABLE = exemptions.Table("test/resources/quality-exceptions.tsv", trailers={
     "Complexity": ("cognitive", "cyclomatic", "inner-defs"), "Length": ("method-lines", "file-lines", "test-method-lines"), "Duplication": ("copies",),
-    "Coupling": ("cycle", "ce", "module-edge", "databag", "datafanout"), "Typing": ("pyright",)}, standing="Functions, files, clone groups and cycles kept past a quality limit")
+    "Coupling": ("cycle", "ce", "module-edge", "databag", "datafanout", "logic-fanout", "collaborator-distance"), "Typing": ("pyright",)}, standing="Functions, files, clone groups and cycles kept past a quality limit")
 
 
 def shape_problems(text: str) -> List[str]:

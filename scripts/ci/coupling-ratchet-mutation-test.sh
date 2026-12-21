@@ -49,8 +49,10 @@ mutants=(
   'admitted frozen rows never fail @@ return bool(frozen) @@ return False'
   'the trailer is not read @@ return trailers.unjustified_rises(rng, path, "Coupling", rose, net_grew=net_grew) @@ return []'
   'growth never fails @@ rise_refused(rng, BASELINE_PATH, @@ False and rise_refused(rng, BASELINE_PATH,'
-  'a data bag or a data fan-out is no frozen kind @@ ,
-          ("datafanout", "class", "data fan-out"), ("databag", "type", "data references")) @@ )'
+  'the data rules (bag, data fan-out, logic fan-out, collaborator distance) are no frozen kinds @@ ,
+          ("datafanout", "class", "data fan-out"), ("databag", "type", "data references"),
+          ("logic-fanout", "class", "logic fan-out"),
+          ("collaborator-distance", "package", "collaborator distance D (hundredths)")) @@ )'
   'a type moved into the data bucket passes @@ bool(behind) or bool(to_data) @@ bool(behind) or False'
   'the classification may lag the code @@ bool(behind) or bool(to_data) @@ bool(to_data)'
   'update writes a module edge with its weight @@ if kind in PRESENCE else line @@ if False else line'

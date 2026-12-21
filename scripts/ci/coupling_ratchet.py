@@ -100,6 +100,8 @@
 # no exemption admits one (cut it: split the type, or hand its shapes on as one value). The one keep (2026-12-17, "fix all
 # or exempt with reason"): a data type whose width is its job -- a venue roster, a wire codec -- is a dated `databag <type>`
 # row (a class's, a registry's or a composition root's data width a dated `datafanout <class>` row) of the quality exceptions, held to its limit there and never a baseline row (coupling_rows.KEPT_KINDS).
+# The library's `logic-fanout` <class> and `collaborator-distance` <package> (2026-12-20) are frozen and kept on the same terms
+# (2026-12-21): a dated row of the quality exceptions for a class or package past its limit by its role.
 #
 # THE CLASSIFICATION (same date): test/resources/coupling-collaborators.tsv records every top-level type's verdict, `data` or
 # `collaborator` (`update` writes it from couplingReport's collaborators and fanouts). A type measured as data that the

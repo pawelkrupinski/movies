@@ -73,6 +73,13 @@ def admits(kind: str) -> str:
     if kind == "datafanout":
         return (f"split the type or hand its shapes on as one value; one whose width is its job (a registry, a composition root)"
                 f" is a dated `datafanout <class>` row of {QUALITY_EXCEPTIONS} (`Coupling: <why>`), never --update")
+    if kind == "logic-fanout":
+        return (f"cut a collaborator (a pass-through, a duplicate folded into its home); one whose width is its role (a composition"
+                f" root, a registry, a class with a fan-out exemption) is a dated `logic-fanout <class>` row of {QUALITY_EXCEPTIONS}"
+                f" (`Coupling: <why>`), never --update")
+    if kind == "collaborator-distance":
+        return (f"balance the package's abstract and concrete collaborators; one whose balance is right is a dated"
+                f" `collaborator-distance <package>` row of {QUALITY_EXCEPTIONS} (`Coupling: <why>`), never --update")
     if kind == "databag":
         return (f"split the type or hand its shapes on as one value; one whose width is its job (a registry, a wire codec)"
                 f" is a dated `databag <type>` row of {QUALITY_EXCEPTIONS} (`Coupling: <why>`), never --update")

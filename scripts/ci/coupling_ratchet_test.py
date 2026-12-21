@@ -49,6 +49,8 @@ limit\tdistance\t20
 limit\tdistance-min-types\t8
 limit\tdatafanout\t15
 limit\tdatabag\t9
+limit\tlogic-fanout\t9
+limit\tcollaborator-distance\t20
 module-edge\tworker->common\t40
 ce\tmodels\t12
 ce\tservices.movies\t20
@@ -1100,6 +1102,33 @@ class DataGuardTest(RatchetHarness):
         self.assert_passes(rows("ce\tservices.a\t20"))
         self.assert_fails(rows("ce\tservices.a\t21"), "ce services.a: 21, past its exemption's limit 20")
         self.assert_fails(rows("ce\tservices.a\t19"), "ce services.a: fell to 19, below its exemption's limit 20")
+
+    def test_a_class_newly_past_the_logic_fan_out_limit_fails_and_only_a_kept_row_admits_it(self):
+        """The library's `logic-fanout` (2026-12-20: a class's collaborators plus the data types holding logic) is a frozen
+        kind (2026-12-21): a new class past the limit fails, a frozen row only falls, and one whose width is its role is a
+        dated `logic-fanout` row of the quality exceptions, held there and never a baseline row."""
+        self.assert_fails(rows("logic-fanout\tservices.a.Wide\t10"), "class services.a.Wide: logic fan-out 10 past the limit 9",
+                          "a dated `logic-fanout <class>` row of test/resources/quality-exceptions.tsv")
+        self.frozen("logic-fanout", "services.a.Wide", 12)
+        self.assert_only_unrecorded(rows("logic-fanout\tservices.a.Wide\t11"))
+        self.assert_fails(rows("logic-fanout\tservices.a.Wide\t13"), "logic fan-out 13 past its frozen row 12")
+        kept = "logic-fanout\tservices.a.Wide\t2026-12-21\tpipeline stage: sequences the reads, scoring and writes of one round\t12\n"
+        self.commit({"test/resources/quality-exceptions.tsv": kept}, "keep it\n\nCoupling: a pipeline stage")
+        self.assertNotIn("logic-fanout\tservices.a.Wide", self.update(rows("logic-fanout\tservices.a.Wide\t12")))
+        self.commit({BASELINE: rows()}, "the kept class leaves the baseline")
+        self.assert_passes(rows("logic-fanout\tservices.a.Wide\t12"))
+        self.assert_fails(rows("logic-fanout\tservices.a.Wide\t13"), "logic-fanout services.a.Wide: 13, past its exemption's limit 12")
+
+    def test_a_package_newly_past_the_collaborator_distance_limit_fails_and_only_a_kept_row_admits_it(self):
+        """The library's `collaborator-distance` (a package's D with A over its collaborators alone) is frozen the same way
+        (2026-12-21), a package's kept row a dated `collaborator-distance` row of the quality exceptions."""
+        self.assert_fails(rows("collaborator-distance\tservices.a\t24"),
+                          "package services.a: collaborator distance D (hundredths) 24 past the limit 20",
+                          "a dated `collaborator-distance <package>` row of test/resources/quality-exceptions.tsv")
+        kept = "collaborator-distance\tservices.a\t2026-12-21\tvenue closure sweep: its ports are the ledger and the dispatch it is tested through\t24\n"
+        self.commit({"test/resources/quality-exceptions.tsv": kept}, "keep it\n\nCoupling: a sweep")
+        self.assert_passes(rows("collaborator-distance\tservices.a\t24"))
+        self.assert_fails(rows("collaborator-distance\tservices.a\t25"), "collaborator-distance services.a: 25, past its exemption's limit 24")
 
     def update(self, measured):
         path = os.path.join(self.dir.name, "measured.tsv")
