@@ -66,9 +66,8 @@ mutants=(
   'the layer table judged by the baseline'"'"'s commits @@ rise_refused(rng, LAYERS_PATH, @@ rise_refused(rng, BASELINE_PATH,'
   'a split piece is never admitted @@ or (kind == "fanout" and key in split) or @@ or False or'
   'a split claim needs no frozen original @@ if original is None:
-            refused.append @@ if original is None:
-            admitted |= set(named); continue
-            refused.append'
+        return Judged([], set(), "", refusal) @@ if original is None:
+        return Judged(list(named), set(), "", "")'
   'a piece at the original passes @@ if value >= self.frozen[original]: @@ if value > self.frozen[original]:'
   'a piece adding a dependency passes @@ new = sorted(t for t in union if t not in was) @@ new = []'
   'what the original keeps is not held @@ return self.targets[original], [] @@ return set(), []'
