@@ -235,6 +235,7 @@ class IdentityDriftCheckTest(cli_harness.ToolCase):
 
     def test_divergences_and_runs_with_no_verdict(self) -> None:
         self.assertEqual(2, self.drift(), self.said)  # no recorded corpus to replay
+        self.assertEqual("1\n2\n", self.out("seed"))  # the row still names its seeds (scripts/identity-drift-ci reads them)
         self.corpus()
         self.assertEqual(0, self.drift(), self.said)
         self.assertEqual(1, self.drift(FAKE_FOUND="3"))

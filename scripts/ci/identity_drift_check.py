@@ -87,15 +87,6 @@ IN_BETWEEN = re.compile(r"^## [a-z]+ in-between: ([0-9]+) ")
 REPORTED = re.compile(r"^(## |  [0-9]+ listing|      )")
 
 
-def start_refusal(seeds: List[str], corpus_recorded: bool, cc: str, fixtures: str) -> str:
-    """Why the check cannot start ("" when it can): no seed to replay, or no recorded corpus of the country."""
-    if not seeds:
-        return f"identity drift ({cc}): no seed to replay"
-    if not corpus_recorded:
-        return f"identity drift ({cc}): no recorded corpus in {fixtures}/corpus"
-    return ""
-
-
 def explorer_said(cc: str, stdout: str, seed_said: str) -> str:
     """The explorer's verdict line: how many flips no backlog row names (its output less the header line)."""
     return (f"explorer ({cc}): {len(stdout.splitlines()) - 1} flip(s) no backlog row names, on seed(s) "
@@ -162,13 +153,19 @@ class Check:
     def run(self) -> int:
         self.files.make_directories(self.path("base"))
         self.seeds = seeds_of(self.env)
-        corpus = self.files.is_file(os.path.join(self.fixtures, f"corpus/cinema-scrapes-{self.cc}.json.gz"))
-        refusal = start_refusal(self.seeds, corpus, self.cc, self.fixtures)
-        if refusal:
-            self.say(refusal, to_stderr=True)
+        if not self.seeds:
+            self.say(f"identity drift ({self.cc}): no seed to replay", to_stderr=True)
             return 2
         self.seed_list, self.seed_said = ",".join(self.seeds), " ".join(self.seeds)
+        # named before the corpus is looked for: a row that cannot start still says its seeds (scripts/identity-drift-ci)
         self.files.write_text(self.path("seed"), "".join(s + "\n" for s in self.seeds))
+        return self.started()
+
+    def started(self) -> int:
+        """The judgement over the recorded corpus; 2 when the country has none."""
+        if not self.files.is_file(os.path.join(self.fixtures, f"corpus/cinema-scrapes-{self.cc}.json.gz")):
+            self.say(f"identity drift ({self.cc}): no recorded corpus in {self.fixtures}/corpus", to_stderr=True)
+            return 2
         self.keys.recording_key(self.fixtures)
         self.store.list(self.path("base", "assets.txt"))
         return self.judged_or_stopped()

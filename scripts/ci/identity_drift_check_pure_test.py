@@ -113,12 +113,7 @@ class DriftBasePlansTest(unittest.TestCase):
         self.assertEqual("/r", self.store.temp_directory({"RUNNER_TEMP": "/r"}))
 
 
-class StartRefusalTest(unittest.TestCase):
-    def test_no_seed_or_no_corpus_refuses_with_its_reason_else_nothing(self) -> None:
-        self.assertIn("no seed to replay", check.start_refusal([], True, "pl", "fx"))
-        self.assertIn("no recorded corpus in fx/corpus", check.start_refusal(["1"], False, "pl", "fx"))
-        self.assertEqual("", check.start_refusal(["1"], True, "pl", "fx"))
-
+class ExplorerLineTest(unittest.TestCase):
     def test_the_explorers_verdict_counts_its_output_less_the_header(self) -> None:
         self.assertIn("2 flip(s) no backlog row names, on seed(s) 1 2", check.explorer_said("pl", "h\na\nb\n", "1 2"))
 
