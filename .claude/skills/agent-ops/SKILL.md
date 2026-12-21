@@ -50,6 +50,8 @@ The rules themselves are in `CLAUDE.md`; this skill holds the mechanics. Dated i
     at once), never `git push origin main` from the shared root (others detach it).
 - **Subagents** commit on their own branch, rebase, and hand back to the agent that spawned them. A subagent lands
   only when every gate is already green locally; it never waits on CI — the lead (one landing agent) does.
+  Subagents of one session share its scratchpad: each lane writes its temp output (logs, probes, fixtures in progress) under its
+  own subdirectory of it (`<scratchpad>/<lane>/`), never loose in the scratchpad root, or lanes overwrite each other's files.
 - **Never yield with a dirty tree you own:** commit (preferred) or `git stash push -u -m "<what + why>"`. An
   interrupted task still owes a checkpoint: a `wip: <state>` commit on your own branch or a labelled stash. Note
   `git stash` is shared by every worktree of the clone.
