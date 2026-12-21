@@ -276,5 +276,33 @@ class PingUriTest(unittest.TestCase):
         self.assertEqual("mongodb://h/db?tls=true&serverSelectionTimeoutMS=3000",
                          prod_tunnel.ping_uri("mongodb://h/db?serverSelectionTimeoutMS=90000&tls=true"))
 
+class TunnelDecisionsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        from mongo import prod_tunnel
+        self.tunnel = prod_tunnel
+
+    def test_the_child_gets_defaults_under_what_it_inherits_less_the_stripped_over_the_exports(self) -> None:
+        plan = self.tunnel.Plan("t", {"URI": "mongodb://h:1/db"}, ["cmd"], "hint", strip=["DROP"], defaults={"A": "d", "B": "d"})
+        exports = self.tunnel.tunnel_exports(plan, "28000")
+        self.assertEqual(["URI"], list(exports))
+        env = self.tunnel.child_environment(plan, {"B": "inherited", "DROP": "x", "URI": "old"}, exports, "28000")
+        self.assertEqual("d", env["A"])
+        self.assertEqual("inherited", env["B"])
+        self.assertNotIn("DROP", env)
+        self.assertEqual("28000", env["PROD_TUNNEL_PORT"])
+        self.assertEqual(exports["URI"], env["URI"])
+
+    def test_a_command_that_is_missing_exits_127_and_one_that_will_not_run_126(self) -> None:
+        self.assertEqual(127, self.tunnel.exit_status_of(FileNotFoundError(2, "no")))
+        self.assertEqual(126, self.tunnel.exit_status_of(PermissionError(13, "denied")))
+
+    def test_the_tunnels_lines_go_to_stderr_only_when_the_plan_keeps_stdout_for_the_command(self) -> None:
+        quiet = self.tunnel.Plan("t", {}, [], "", lines_to_stderr=True)
+        loud = self.tunnel.Plan("t", {}, [], "")
+        self.assertIs(sys.stderr, self.tunnel.tunnel_stream(quiet))
+        self.assertIs(sys.stdout, self.tunnel.tunnel_stream(loud))
+
+
 if __name__ == "__main__":
     unittest.main()

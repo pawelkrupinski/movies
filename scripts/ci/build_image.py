@@ -27,7 +27,7 @@ import os
 import re
 import sys
 import time
-from typing import Callable, List, Mapping, Optional, Sequence
+from typing import Callable, List, Mapping, NamedTuple, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
@@ -71,6 +71,27 @@ PRUNE_WHY = "the image registry was stopped by its daily 04:00 UTC registry-prun
 OUTAGE_WHY = "the image registry was down or restarting (a host switch, or its daily prune's garbage collect)"
 
 
+def http_code(code: int, stdout: str) -> str:
+    """curl's printed HTTP status; 000 when curl failed or printed none."""
+    return stdout.strip() if code == 0 and stdout.strip() else "000"
+
+
+def outage_reason(hhmm: str) -> str:
+    """The registry prune by name inside its 04:00-04:20 UTC window, any other time an outage."""
+    return PRUNE_WHY if hhmm.isdigit() and 400 <= int(hhmm) < 420 else OUTAGE_WHY
+
+
+class Recovery(NamedTuple):
+    """What a failed build's log says to do: wait for a lost registry (`lost`), rebuild from Docker Hub (`mirror`), or nothing."""
+    lost: Optional[str]
+    mirror: Optional[str]
+
+
+def recovery_of(said: str, registry: str) -> Recovery:
+    lost = registry_lost(said, registry)
+    return Recovery(lost, None if lost else mirror_failed(said))
+
+
 class RegistryWait:
     """A lost registry waited for, bounded (IMAGE_PUSH_WAIT_SECONDS, 600; polled every IMAGE_PUSH_POLL_SECONDS, 15),
     until its /v2/ answers 200, or 401 asking for the login docker/login-action already did; the build then runs once
@@ -91,12 +112,12 @@ class RegistryWait:
     def why(self) -> str:
         """The prune by name in its 04:00-04:20 UTC window (the time read as `date -u`, as the run's log reads it)."""
         hhmm = self.runner.capture(Command(["date", "-u", "+%H%M"], self.env)).stdout.strip()
-        return PRUNE_WHY if hhmm.isdigit() and 400 <= int(hhmm) < 420 else OUTAGE_WHY
+        return outage_reason(hhmm)
 
     def answer(self) -> str:
         done = self.runner.capture(Command(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "10",
                                             f"https://{self.registry}/v2/"], self.env))
-        return done.stdout.strip() if done.code == 0 and done.stdout.strip() else "000"
+        return http_code(done.code, done.stdout)
 
     def back(self, lost: str) -> bool:
         """Whether the registry answered again within the limit; the wait and its verdict said on the run."""
@@ -144,14 +165,21 @@ class ImageBuild:
             return 0
         said = self.files.read_text(log, errors="replace")
         registry = self.repository.split("/", 1)[0]
-        lost = registry_lost(said, registry)
-        if lost:
-            if not RegistryWait(self.image, registry, self.runner, self.env).back(lost):
-                return status
-            return self.runner.run(Command(self.argv(cache), self.env))
-        mirror = mirror_failed(said)
-        if not mirror:
+        recovery = recovery_of(said, registry)
+        if recovery.lost:
+            return self.after_lost(registry, recovery.lost, cache, status)
+        if recovery.mirror:
+            return self.from_docker_hub(work, recovery.mirror)
+        return status
+
+    def after_lost(self, registry: str, lost: str, cache: List[str], status: int) -> int:
+        """The build run again once the lost registry answers; the failed status when it does not."""
+        if not RegistryWait(self.image, registry, self.runner, self.env).back(lost):
             return status
+        return self.runner.run(Command(self.argv(cache), self.env))
+
+    def from_docker_hub(self, work: str, mirror: str) -> int:
+        """The build run again with the bases from Docker Hub, the mirror having failed."""
         print(f"::warning::the {self.image} image's build {mirror}: building it again from Docker Hub", flush=True)
         # the context's .dockerignore still applies (there is no Dockerfile.dockerignore beside this copy)
         dockerfile = os.path.join(work, "Dockerfile")

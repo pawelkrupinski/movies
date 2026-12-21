@@ -93,6 +93,10 @@ class Terminal:
         self.err.flush()
 
 
+def nonblank(lines: List[str]) -> List[str]:
+    return list(filter(None, lines))
+
+
 @dataclass
 class Repo:
     """The checkout the run is in: commands run at `cwd` (its root, then the checked tree) with `env`."""
@@ -109,7 +113,7 @@ class Repo:
         return out if code == 0 else ""
 
     def lines(self, *args: str) -> List[str]:
-        return [line for line in self.git_out(*args).split("\n") if line]
+        return nonblank(self.git_out(*args).split("\n"))
 
     def output(self, argv: Sequence[str], text_in: Optional[str] = None, timeout: Optional[float] = None,
                quiet: bool = False) -> Tuple[int, str]:

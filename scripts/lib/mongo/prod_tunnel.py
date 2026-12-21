@@ -39,7 +39,7 @@ import sys
 from contextlib import redirect_stdout
 from dataclasses import dataclass, field
 from types import FrameType
-from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from mongo import port_probe  # noqa: E402
@@ -157,10 +157,16 @@ class ProdTunnel:
         return found.group(2) if found else free_port(self.env, os.getpid(), self.probe, self.locks)
 
     def answers(self) -> bool:
-        if not self.probe.answers(self.current_port() or "27017"):
-            return False
+        return self.probe.answers(self.listening_port()) and self.authenticated()
+
+    def listening_port(self) -> str:
+        """The port to probe: ours, else mongod's own."""
+        return self.current_port() or "27017"
+
+    def authenticated(self) -> bool:
+        """Whether mongosh pings through the tunnel; true without a probe URI (nothing to authenticate with: TCP is all we have)."""
         if not self.probe_uri:
-            return True  # nothing to authenticate with; TCP is all we have
+            return True
         ping = [*self.mongosh_at, ping_uri(self.probe_uri), "--quiet", "--eval", "db.adminCommand({ping:1})"]
         # 124 past the bound: a half-open tunnel, ssh up, mongod stalled
         # a mongosh that cannot start raises (no answer is not "mongosh missing"), as subprocess.run did
@@ -187,19 +193,34 @@ class ProdTunnel:
         if port is None:
             self.warn(f"no free local port in {PORT_LOW}-{PORT_HIGH - 1} for the prod tunnel")
             return False
-        if not self.claim():
-            return False
-        if self.answers():
-            return True
+        return self.claimed(port)
+
+    def claimed(self, port: str) -> bool:
+        """Prod answering through `port`, once this process holds the tunnel's claim."""
+        return self.claim() and self.up_or_open(port)
+
+    def up_or_open(self, port: str) -> bool:
+        return self.answers() or self.restart_or_open(port)
+
+    def restart_or_open(self, port: str) -> bool:
+        """prod does not answer: our own tunnel restarted, else a port held by a stranger refused, else one opened."""
         if self.ssh is not None:
             self.say("tunnel to prod Mongo is down — restarting it")
             self.end_forward()
-        elif self.probe.answers(port):
-            self.warn(f":{port} is held by another process but prod does NOT answer through it.")
-            self.warn(f"Find the holder with 'lsof -nP -iTCP:{port} -sTCP:LISTEN' and stop that one pid yourself,")
-            self.warn("or unset PROD_TUNNEL_PORT to take a free port.")
+            return self.open(port)
+        return self.open_unless_held(port)
+
+    def open_unless_held(self, port: str) -> bool:
+        held = self.probe.answers(port)
+        if held:
+            self.warn_held(port)
             return False
         return self.open(port)
+
+    def warn_held(self, port: str) -> None:
+        self.warn(f":{port} is held by another process but prod does NOT answer through it.")
+        self.warn(f"Find the holder with 'lsof -nP -iTCP:{port} -sTCP:LISTEN' and stop that one pid yourself,")
+        self.warn("or unset PROD_TUNNEL_PORT to take a free port.")
 
     def open(self, port: str) -> bool:
         where = target(self.env)
@@ -274,13 +295,27 @@ def with_plan(args: List[str], env: Mapping[str, str]) -> Optional[Plan]:
                 defaults={"MONGODB_DB": env.get("MONGODB_DB") or "kinowo"}, lines_to_stderr=True)
 
 
+def say_not_started(command: List[str], failure: OSError) -> int:
+    """The command that would not start, said; the status a shell gives (127 not found, 126 not executable)."""
+    print(f"{command[0]}: {failure.strerror}", file=sys.stderr)
+    return exit_status_of(failure)
+
+
+def exit_status_of(failure: OSError) -> int:
+    return 127 if isinstance(failure, FileNotFoundError) else 126
+
+
+def restore_handlers(held: List[Tuple[int, Any]]) -> None:
+    for number, handler in held:
+        signal.signal(number, handler)
+
+
 def execute(command: List[str], env: Mapping[str, str]) -> int:
     """The command as a child, a TERM sent to us passed on to it; its status as a shell reports it."""
     try:
         child = machine.spawn(command, machine.Ran(env=dict(env)), stdin=None)
     except OSError as failure:
-        print(f"{command[0]}: {failure.strerror}", file=sys.stderr)
-        return 127 if isinstance(failure, FileNotFoundError) else 126
+        return say_not_started(command, failure)
 
     def pass_term(signum: int, _frame: Optional[FrameType]) -> None:
         child.send_signal(signum)
@@ -292,8 +327,7 @@ def execute(command: List[str], env: Mapping[str, str]) -> int:
     try:
         return shell_status(child.wait())
     finally:
-        for number, handler in held:
-            signal.signal(number, handler)
+        restore_handlers(held)
 
 
 def serve(plan: Plan, probe: port_probe.PortProbe, locks: Locks, env: Mapping[str, str],
@@ -302,20 +336,40 @@ def serve(plan: Plan, probe: port_probe.PortProbe, locks: Locks, env: Mapping[st
     if port is None:
         print(f"[{plan.tag}] no free local port in {PORT_LOW}-{PORT_HIGH - 1} for the prod tunnel", file=sys.stderr)
         return 1
-    exports = {var: tunnel_uri(uri, port) for var, uri in plan.uris.items()}
+    exports = tunnel_exports(plan, port)
     tunnel = ProdTunnel(plan.tag, next(iter(exports.values())), env, [MONGOSH_AT], pause, probe, locks)
     before = signal.signal(signal.SIGTERM, lambda signum, _frame: sys.exit(128 + signum))  # the `finally` runs on TERM
     try:
-        with redirect_stdout(sys.stderr if plan.lines_to_stderr else sys.stdout):
-            answered = tunnel.ensure()
-        if not answered:
-            print(plan.hint, file=sys.stderr)
-            return 1
-        inherited = {key: value for key, value in env.items() if key not in plan.strip}
-        return execute(plan.command, {**plan.defaults, **inherited, **exports, "PROD_TUNNEL_PORT": tunnel.port})
+        return run_through(plan, tunnel, env, exports)
     finally:
         tunnel.close()
         signal.signal(signal.SIGTERM, before)
+
+
+def tunnel_exports(plan: Plan, port: str) -> Dict[str, str]:
+    """Each URI variable of the plan, pointed through the local tunnel port."""
+    return {var: tunnel_uri(uri, port) for var, uri in plan.uris.items()}
+
+
+def child_environment(plan: Plan, env: Mapping[str, str], exports: Mapping[str, str], port: str) -> Dict[str, str]:
+    """The command's environment: the plan's defaults under the inherited variables (less the stripped), over them the exports."""
+    inherited = {key: value for key, value in env.items() if key not in plan.strip}
+    return {**plan.defaults, **inherited, **exports, "PROD_TUNNEL_PORT": port}
+
+
+def tunnel_stream(plan: Plan) -> Any:
+    """Where the tunnel's own lines go: stderr when the plan keeps stdout for the command's."""
+    return sys.stderr if plan.lines_to_stderr else sys.stdout
+
+
+def run_through(plan: Plan, tunnel: ProdTunnel, env: Mapping[str, str], exports: Mapping[str, str]) -> int:
+    """The command run once prod answers through the tunnel; 1 (with the hint) when it does not."""
+    with redirect_stdout(tunnel_stream(plan)):
+        answered = tunnel.ensure()
+    if not answered:
+        print(plan.hint, file=sys.stderr)
+        return 1
+    return execute(plan.command, child_environment(plan, env, exports, tunnel.port))
 
 
 def pure_main(argv: List[str], probe: port_probe.PortProbe, locks: Locks) -> int:

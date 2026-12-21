@@ -203,5 +203,25 @@ class BuildImageTest(cli_harness.ToolCase):
         self.assertIn("usage:", self.out)
 
 
+class RecoveryDecisionsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import build_image
+        self.image = build_image
+
+    def test_curls_status_is_000_when_it_failed_or_printed_none(self) -> None:
+        self.assertEqual("401", self.image.http_code(0, "401\n"))
+        self.assertEqual("000", self.image.http_code(0, " "))
+        self.assertEqual("000", self.image.http_code(7, "200"))
+
+    def test_a_registry_that_went_quiet_in_the_prune_window_is_named_the_prune_else_an_outage(self) -> None:
+        self.assertEqual(self.image.PRUNE_WHY, self.image.outage_reason("0410"))
+        self.assertEqual(self.image.OUTAGE_WHY, self.image.outage_reason("0420"))
+        self.assertEqual(self.image.OUTAGE_WHY, self.image.outage_reason(""))
+
+    def test_a_log_with_neither_failure_asks_for_no_recovery(self) -> None:
+        self.assertEqual((None, None), tuple(self.image.recovery_of("all fine", "ghcr.io")))
+
+
 if __name__ == "__main__":
     unittest.main()

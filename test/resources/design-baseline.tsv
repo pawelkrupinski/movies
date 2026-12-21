@@ -35,10 +35,7 @@ mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:classify_and_apply	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
-mixed	scripts/ci/build_image.py:ImageBuild.run	4
-mixed	scripts/ci/build_image.py:RegistryWait.answer	3
 mixed	scripts/ci/build_image.py:RegistryWait.back	4
-mixed	scripts/ci/build_image.py:RegistryWait.why	3
 mixed	scripts/ci/check-security-headers.py:DirectThenProxy.open	5
 mixed	scripts/ci/check-security-headers.py:ProxyPool.open	7
 mixed	scripts/ci/check-security-headers.py:_opener	3
@@ -139,16 +136,11 @@ mixed	scripts/identity_what_if_cli_verdict.py:pure_move	7
 mixed	scripts/identity_what_if_cli_verdict.py:pure_moved	5
 mixed	scripts/land_precheck.py:Precheck.steps	5
 mixed	scripts/lane_handback_check.py:Evidence.ran_for_head	3
-mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.answers	4
-mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.ensure	5
 mixed	scripts/lib/mongo/prod_tunnel.py:ProdTunnel.open	4
-mixed	scripts/lib/mongo/prod_tunnel.py:execute	4
-mixed	scripts/lib/mongo/prod_tunnel.py:serve	7
 mixed	scripts/lib/pre_push_hook/checks/pre_push_scripttests.py:floor_bash	8
 mixed	scripts/lib/pre_push_hook/checks/pre_push_scripttests.py:linux	3
 mixed	scripts/lib/pre_push_hook/checks/pre_push_scripttests.py:linux_run	4
 mixed	scripts/lib/pre_push_hook/checks/pre_push_scripttests.py:scripttests	9
-mixed	scripts/lib/pre_push_hook/plan/pre_push_repo.py:Repo.lines	3
 mixed	scripts/lib/pre_push_hook/pre_push_checks.py:Processes.start	3
 mixed	scripts/lib/pre_push_hook/pre_push_checks.py:run_all	3
 mixed	scripts/lib/pre_push_hook/pre_push_checks.py:run_one	6
