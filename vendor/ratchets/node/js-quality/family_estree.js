@@ -19,14 +19,23 @@ const isLogic = (node) => Branches.has(node.type) || (node.type === 'AssignmentE
   || (node.type === 'UnaryExpression' && node.operator === '!');
 const isFunctionValue = (node) => node && /FunctionExpression$/.test(node.type);
 
+const isLocatedNode = (value) => Boolean(value) && typeof value.type === 'string' && Boolean(value.loc);
+
+// The nodes under `at`, TypeScript's type annotations left out.
+function valueChildren(at) {
+  const out = [];
+  for (const [key, value] of Object.entries(at)) {
+    if (TypeKeys.has(key) || key === 'parent' || !value || typeof value !== 'object') continue;
+    out.push(...(Array.isArray(value) ? value : [value]).filter(isLocatedNode));
+  }
+  return out;
+}
+
 function logicLines(node) {
   const lines = new Set();
   const visit = (at) => {
     if (isLogic(at)) lines.add(at.loc.start.line);
-    for (const [key, value] of Object.entries(at)) {
-      if (TypeKeys.has(key) || key === 'parent' || !value || typeof value !== 'object') continue;
-      for (const child of Array.isArray(value) ? value : [value]) if (child && typeof child.type === 'string' && child.loc) visit(child);
-    }
+    valueChildren(at).forEach(visit);
   };
   visit(node);
   return [...lines].sort((a, b) => a - b);
@@ -96,17 +105,21 @@ function literalTyping(node, parent, returning) {
   return '';
 }
 
+// The type facts one node declares (an interface, a class, an interface-typed object literal), or null.
+function typeFactsOf(node, parent, returning, tokens) {
+  if (node.type === 'TSInterfaceDeclaration') return interfaceType(node);
+  if (/^Class(Declaration|Expression)$/.test(node.type)) return classType(node, tokens);
+  if (node.type !== 'ObjectExpression' || !parent) return null;
+  const typed = literalTyping(node, parent, returning);
+  return typed ? literalType(node, typed, tokens) : null;
+}
+
 function typesOf(file, program) {
   const tokens = program.tokens || [];
   const found = [];
-  const add = (node, facts) => found.push({ ...facts, start: node.loc.start.line, end: node.loc.end.line });
   const visit = (node, parent, returning) => {
-    if (node.type === 'TSInterfaceDeclaration') add(node, interfaceType(node));
-    else if (/^Class(Declaration|Expression)$/.test(node.type)) add(node, classType(node, tokens));
-    else if (node.type === 'ObjectExpression' && parent) {
-      const typed = literalTyping(node, parent, returning);
-      if (typed) add(node, literalType(node, typed, tokens));
-    }
+    const facts = typeFactsOf(node, parent, returning, tokens);
+    if (facts) found.push({ ...facts, start: node.loc.start.line, end: node.loc.end.line });
     const inner = /Function/.test(node.type) ? referenced(node.returnType && node.returnType.typeAnnotation) : returning;
     for (const child of children(node)) visit(child, node, inner);
   };

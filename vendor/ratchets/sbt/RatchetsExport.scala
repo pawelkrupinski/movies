@@ -73,9 +73,12 @@ package ratchets.build {
       val prefix = root.getAbsolutePath + "/"
       def source(ref: xsbti.VirtualFileRef): String = {
         val id = ref.id
-        if (id.startsWith("${BASE}/")) id.stripPrefix("${BASE}/")
+        val resolved = converter.toPath(ref).toString
+        // under `root` (a build whose sbt root sits below the repository, `ThisBuild / baseDirectory` set to the repository)
+        if (resolved.startsWith(prefix)) resolved.stripPrefix(prefix)
+        else if (id.startsWith("${BASE}/")) id.stripPrefix("${BASE}/")
         else if (id.startsWith(prefix)) id.stripPrefix(prefix)
-        else converter.toPath(ref).toString
+        else resolved
       }
       val sources = relations.classes.forwardMap.keys.toSeq
       val abstractClasses = analysis.apis.internal.toSeq.collect {

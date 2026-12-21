@@ -23,10 +23,15 @@ object DataTables {
   /** The declared table file, under the repository root. */
   val DeclaredPath: String = "quality/baselines/quality-data-tables.tsv"
 
+  /** Whether the source holds a member val by a declared key. */
+  enum Presence {
+    case Found, Missing
+  }
+
   /** A declared table as read from its source: its lines, or where it stops being data (`offence`, a 1-based line;
-   *  `found` false when the source holds no member val of an object by its key). */
-  final case class Verdict(key: String, startLine: Int, endLine: Int, offence: Option[Int], found: Boolean = true) {
-    def isData: Boolean = found && offence.isEmpty
+   *  `presence` is Missing when the source holds no member val of an object by its key). */
+  final case class Verdict(key: String, startLine: Int, endLine: Int, offence: Option[Int], presence: Presence = Presence.Found) {
+    def isData: Boolean = presence == Presence.Found && offence.isEmpty
     def lines: Int = endLine - startLine + 1
   }
 
@@ -36,7 +41,7 @@ object DataTables {
     if (!Files.isRegularFile(file)) Set.empty
     else {
       // a row off its shape is the exception tables' lint's to say, not the measure's: read the rows that hold
-      val (rows, _) = ExceptionTable.read(DeclaredPath, new String(Files.readAllBytes(file), StandardCharsets.UTF_8).linesIterator.toSeq, limited = false)
+      val (rows, _) = ExceptionTable.read(DeclaredPath, new String(Files.readAllBytes(file), StandardCharsets.UTF_8).linesIterator.toSeq, ExceptionTable.Layout.Presence)
       rows.collect { case row if row.kind == "table" => row.key }.toSet
     }
   }

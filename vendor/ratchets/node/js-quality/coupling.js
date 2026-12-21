@@ -134,17 +134,20 @@ function importEdges(root, files, depcruise, scoped) {
   const unexplained = [];
   if (files.length === 0) return { edges, unexplained };
   const output = cruise(root, files, scoped && scoped.texts, depcruise);
-  const wanted = new Set(files);
-  const aliases = (scoped && scoped.aliases) || [];
-  for (const module of JSON.parse(output).modules) {
-    if (!wanted.has(module.source)) continue;
-    for (const dependency of module.dependencies) {
-      const target = targetOf(dependency, aliases, wanted);
-      if (target && target !== module.source) edges.get(module.source).add(target);
-      else if (!target && scoped && isUnexplained(dependency, scoped.packages)) unexplained.push(`${module.source}: ${dependency.module}`);
-    }
+  const context = { edges, unexplained, aliases: aliasesOf(scoped), wanted: new Set(files), scoped };
+  for (const module of JSON.parse(output).modules.filter((entry) => context.wanted.has(entry.source))) {
+    for (const dependency of module.dependencies) recordDependency(module.source, dependency, context);
   }
   return { edges, unexplained };
+}
+
+const aliasesOf = (scoped) => (scoped && scoped.aliases) || [];
+
+// One import of `source`: an edge to the measured file it names, or (in a scoped run) an import nothing explains.
+function recordDependency(source, dependency, { edges, unexplained, aliases, wanted, scoped }) {
+  const target = targetOf(dependency, aliases, wanted);
+  if (target && target !== source) edges.get(source).add(target);
+  else if (!target && scoped && isUnexplained(dependency, scoped.packages)) unexplained.push(`${source}: ${dependency.module}`);
 }
 
 const namesIn = (text, kind) => {
@@ -155,24 +158,36 @@ const namesIn = (text, kind) => {
   return names;
 };
 
-// The globals graph of `files`, each name read resolved against what every file in `providers` offers.
-function globalEdges(files, providers, texts) {
+// name -> the first file of `providers` offering it (its `/* exported ... */` line, or a top-level `function` of that name).
+function providersByName(providers, texts) {
   const offeredBy = new Map();
   for (const file of providers) {
     const text = texts.get(file);
     const offered = [...namesIn(text, 'exported'), ...[...text.matchAll(/^function\s+(\w+)/gm)].map((match) => match[1])];
     for (const name of offered) if (!offeredBy.has(name)) offeredBy.set(name, file);
   }
+  return offeredBy;
+}
+
+// The files a file's `/* global ... */` names come from, and the names no file offers (the templates').
+function globalUse(file, offeredBy, texts) {
+  const used = new Set();
+  const fromTemplates = new Set();
+  for (const name of namesIn(texts.get(file), 'global')) {
+    const provider = offeredBy.get(name);
+    if (provider && provider !== file) used.add(provider);
+    else if (!provider) fromTemplates.add(name);
+  }
+  return { used, fromTemplates };
+}
+
+// The globals graph of `files`, each name read resolved against what every file in `providers` offers.
+function globalEdges(files, providers, texts) {
+  const offeredBy = providersByName(providers, texts);
   const edges = new Map();
   const templateNames = new Map();
   for (const file of files) {
-    const used = new Set();
-    const fromTemplates = new Set();
-    for (const name of namesIn(texts.get(file), 'global')) {
-      const provider = offeredBy.get(name);
-      if (provider && provider !== file) used.add(provider);
-      else if (!provider) fromTemplates.add(name);
-    }
+    const { used, fromTemplates } = globalUse(file, offeredBy, texts);
     edges.set(file, used);
     templateNames.set(file, fromTemplates.size);
   }
@@ -184,31 +199,34 @@ const exportsOnlyTypes = (text) => {
   return exports.length > 0 && exports.every((line) => /export\s+(?:declare\s+)?(type|interface)\b/.test(line));
 };
 
+// The measured files of each directory.
+function groupByDirectory(files) {
+  const byDir = new Map();
+  for (const file of files) byDir.set(path.dirname(file), [...(byDir.get(path.dirname(file)) || []), file]);
+  return byDir;
+}
+
+// A directory's afferent (Ca) and efferent (Ce) module counts, over every edge as a [from, to] pair.
+function reach(members, pairs) {
+  const inside = new Set(members);
+  const efferent = new Set(pairs.filter(([from, to]) => inside.has(from) && !inside.has(to)).map(([, to]) => to));
+  const afferent = new Set(pairs.filter(([from, to]) => !inside.has(from) && inside.has(to)).map(([from]) => from));
+  return { ca: afferent.size, ce: efferent.size };
+}
+
+function packageMetrics(dir, members, pairs, texts) {
+  const { ca, ce } = reach(members, pairs);
+  // A directory no other uses and that uses none (Ca + Ce = 0) has no instability: its distance is not measured.
+  const instability = ca + ce === 0 ? null : ce / (ca + ce);
+  const abstractness = members.filter((file) => /\.(ts|mts|cts)$/.test(file) && exportsOnlyTypes(texts.get(file))).length / members.length;
+  const distance = instability === null ? null : Math.abs(abstractness + instability - 1);
+  return { dir, modules: members.length, ca, ce, instability, abstractness, distance };
+}
+
 // Each directory's Ca, Ce, I, A and D (Martin's metrics, a module counted for a class), for the modules in `edges`.
 function packages(edges, texts) {
-  const dirOf = (file) => path.dirname(file);
-  const byDir = new Map();
-  for (const file of edges.keys()) byDir.set(dirOf(file), [...(byDir.get(dirOf(file)) || []), file]);
-  const result = [];
-  for (const [dir, members] of byDir) {
-    const inside = new Set(members);
-    const efferent = new Set();
-    const afferent = new Set();
-    for (const [from, targets] of edges) {
-      for (const to of targets) {
-        if (inside.has(from) && !inside.has(to)) efferent.add(to);
-        if (!inside.has(from) && inside.has(to)) afferent.add(from);
-      }
-    }
-    const ce = efferent.size;
-    const ca = afferent.size;
-    // A directory no other uses and that uses none (Ca + Ce = 0) has no instability: its distance is not measured.
-    const instability = ca + ce === 0 ? null : ce / (ca + ce);
-    const abstractness = members.filter((file) => /\.(ts|mts|cts)$/.test(file) && exportsOnlyTypes(texts.get(file))).length / members.length;
-    const distance = instability === null ? null : Math.abs(abstractness + instability - 1);
-    result.push({ dir, modules: members.length, ca, ce, instability, abstractness, distance });
-  }
-  return result;
+  const pairs = [...edges].flatMap(([from, targets]) => [...targets].map((to) => [from, to]));
+  return [...groupByDirectory(edges.keys())].map(([dir, members]) => packageMetrics(dir, members, pairs, texts));
 }
 
 function packageEdges(edges) {

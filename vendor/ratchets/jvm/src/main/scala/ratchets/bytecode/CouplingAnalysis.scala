@@ -56,7 +56,7 @@ object CouplingAnalysis {
       }
       val branching = read(a, source.file)
       val text = new String(Files.readAllBytes(pathOf(repo, source.file)), "UTF-8")
-      shapes += shapeOf(source, branching, new WrittenCode.Source(text, isJava = source.file.endsWith(".java")))
+      shapes += shapeOf(source, branching, new WrittenCode.Source(text, WrittenCode.Language.of(source.file)))
       val compiled = branching.map(_.withoutBodies)
       compiledAll ++= compiled
       if (tops.values.toSet.size > 1) {

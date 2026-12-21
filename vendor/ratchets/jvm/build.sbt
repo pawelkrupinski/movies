@@ -34,3 +34,41 @@ val consumerStrictness = Seq(
   "-Wunused:params", "-Wunused:patvars", "-Wunused:privates", "-Wconf:msg=unused implicit parameter:s", "-Werror")
 Compile / scalacOptions ++= consumerStrictness
 Test / scalacOptions ~= (_.filterNot(consumerStrictness.contains))
+
+// THE LIBRARY HOLDS ITSELF TO ITS OWN JVM MEASURES (bin/ratchets, ci.yaml job `ratchets`): `sbt measureSelf` runs the quality and
+// coupling measures a consumer runs (QualityReport, EffectSites, CouplingReport) over this build's own production code and writes
+// their rows under <repository>/target/self/, which `python3 -m ratchets.jvm_gate` judges against quality/baselines/jvm-*.tsv. The
+// repository root is the measures' root (the library's tree is its one module, `jvm`), the export is the build root's `target/ratchets`.
+val measureSelf = taskKey[Unit]("write the library's own quality and coupling rows to <repository>/target/self/")
+// the export records each source relative to the build root: the repository root, so a path reads jvm/src/main/scala/..., as the measures expect
+ThisBuild / baseDirectory := file("..").getCanonicalFile
+val selfRoot = settingKey[File]("the repository root, the root the measures read")
+selfRoot := baseDirectory.value.getParentFile
+measureSelf := Def.taskDyn {
+  val root = selfRoot.value
+  val out = root / "target" / "self"
+  val exports = root / "target" / "ratchets"
+  val id = thisProject.value.id
+  val rules = root / "quality" / "baselines"
+  val classes = (Compile / classDirectory).value
+  val converter = fileConverter.value
+  val classpath = (Test / dependencyClasspath).value.map(entry => converter.toPath(entry.data).toString).mkString(java.io.File.pathSeparator)
+  ratchetsExport.value
+  // main classes only for the list-append rule: the tests hold that rule's own positive fixtures (ListAppendShapes), which would be rows
+  IO.createDirectory(out)
+  IO.writeLines(exports / "coupling-modules.tsv", Seq(s"$id\t"), IO.utf8)
+  IO.writeLines(out / "tasty-inputs.tsv", Seq(s"$id\t${classes.getAbsolutePath}\t$classpath"), IO.utf8)
+  def words(files: Seq[(String, File)]) = files.flatMap { case (name, file) => Seq(name, file.getAbsolutePath) }
+  def paths(files: File*) = files.map(_.getAbsolutePath)
+  def run(main: String, args: Seq[String]) = (Compile / runMain).toTask(args.mkString(s" $main ", " ", ""))
+  val shared = words(Seq("--root" -> root, "--exports" -> exports, "--measure-rules" -> (rules / "measure-rules.tsv")))
+  val effects = run("ratchets.bytecode.EffectSites",
+    shared ++ words(Seq("--effect-rules" -> (rules / "effect-rules.tsv"))) ++ paths(out / "sites.tsv", out / "touches.tsv"))
+  val coupling = run("ratchets.bytecode.CouplingReport",
+    shared ++ words(Seq("--layers" -> (rules / "coupling-layers.tsv"), "--exemptions" -> (rules / "coupling-exemptions.tsv"))) ++
+      paths(out / "coupling-rows.tsv", out / "coupling-report.md", out / "coupling-edges.tsv", out / "coupling-fanouts.tsv"))
+  val quality = run("ratchets.quality.QualityReport", words(Seq("--root" -> root, "--rows" -> (out / "quality-rows.tsv"),
+    "--tasty-inputs" -> (out / "tasty-inputs.tsv"), "--effects" -> (out / "sites.tsv"), "--touches" -> (out / "touches.tsv"),
+    "--report" -> (out / "quality-report.md"))))
+  Def.sequential(effects, coupling, quality)  // in order: the quality rows read the effect sites the first writes
+}.value

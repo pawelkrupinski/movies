@@ -378,7 +378,7 @@ object QualityReport {
   /** Each declared data table's verdict, read from its source; a key naming no production source is not found. */
   def dataTables(sources: Seq[SourceFile], declared: Set[String]): Seq[DataTables.Verdict] = {
     val read = sources.flatMap(s => DataTables.of(s.path, s.text, declared))
-    read ++ (declared -- read.map(_.key)).toSeq.sorted.map(DataTables.Verdict(_, 0, 0, None, found = false))
+    read ++ (declared -- read.map(_.key)).toSeq.sorted.map(DataTables.Verdict(_, 0, 0, None, DataTables.Presence.Missing))
   }
 
   /** Every source, `path<TAB>lines<TAB>cognitive`: its lines and its methods' summed cognitive complexity

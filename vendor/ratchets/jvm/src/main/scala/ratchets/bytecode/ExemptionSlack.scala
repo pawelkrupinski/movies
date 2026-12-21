@@ -203,6 +203,50 @@ object ExemptionSlack {
       named
   }
 
+  /** The controller side of the slack report: which classes are controllers, the seams every one needs and the report's
+    * preface saying how many controllers hold each. `names` is the measure rules' (controller type, route interpreter,
+    * no-auth interpreter); a repository naming none (its rows are all three or none) has no controller: no class is
+    * one, nothing is a seam and the report has no preface. `own(cls)`: a class's own class files; `supertypes(cls)`:
+    * its supertypes; `types`: every class the graph read; `holds(controller, seam)`: whether the controller counts the
+    * seam as a target. Refuses (IllegalStateException) a named controller type no class extends, or seams no controller
+    * holds: every seam verdict would be hollow.
+    */
+  def controllerSide(
+      names: Option[(String, String, String)],
+      own: String => Seq[ClassReferences.Compiled],
+      supertypes: String => Set[String],
+      types: Seq[String],
+      holds: (String, String) => Boolean): ControllerSide =
+    names.fold(ControllerSide.None) { case (controllerType, routeInterpreter, noAuthInterpreter) =>
+      val seams = controllerSeams(own(routeInterpreter), routeInterpreter, noAuthInterpreter)
+      val isController: String => Boolean = cls => supertypes(cls)(controllerType)
+      val controllers = types.filter(isController)
+      if (controllers.isEmpty)
+        throw new IllegalStateException(s"couplingExemptionSlack: no subtype of $controllerType read")
+      val coverage = seams.flatMap { s =>
+        val holding = controllers.count(holds(_, s.binary))
+        Option.when(holding > 0)(s"- `${s.binary}`: held by $holding of ${controllers.size} controllers -- ${s.why}")
+      }
+      if (coverage.isEmpty)
+        throw new IllegalStateException("couplingExemptionSlack: no controller holds a seam of the route interpreter")
+      val preface = ("Required controller seams (never cut), read from the class file of " +
+        s"`$routeInterpreter` (the interpreter and what its public route methods take):") +: coverage :+
+        ("- a controller's endpoint contract: a collaborator handing out a data type those methods take " +
+          "(tapir's `Endpoint`, behind `StreamingEndpoint`)")
+      ControllerSide(isController, seams, preface, Some(routeInterpreter))
+    }
+
+  /** [[controllerSide]]'s answer; `interpreter` the route interpreter whose class file was read, if any. */
+  final case class ControllerSide(
+      isController: String => Boolean,
+      seams: Seq[Seam],
+      preface: Seq[String],
+      interpreter: Option[String])
+
+  object ControllerSide {
+    val None: ControllerSide = ControllerSide(_ => false, Nil, Nil, scala.None)
+  }
+
   /** The required seams of a class (`controller`: whether it is a subtype of the controller type), as its targets: each
     * seam's binary name mapped by `targetOf`, with its reason, and each target handing out a data type the route
     * methods take (`returns(target, binary)`: a public method of it returns that type) -- the endpoint contract the

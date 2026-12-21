@@ -9,6 +9,7 @@ from typing import Callable, List, Mapping, Optional, Tuple
 
 from ratchets import baseline_ratchet
 from ratchets import config
+from ratchets import measured_rows
 from ratchets import tool_git
 from ratchets import tool_process
 from ratchets.checkout import Checkout
@@ -55,8 +56,10 @@ def run_in(name: str, args: argparse.Namespace, ratchet: Callable[[tool_git.Git,
     os.chdir(root)
     try:
         files, git = Files.here(), tool_git.Git.here(root)
-        registry = config.load(files, root, tool_process.environment())
-        return ratchet(git, Checkout(files, tool_git.SubprocessGitRepo(git), registry), args)
+        environment = tool_process.environment()
+        registry = config.load(files, root, environment)
+        results = environment.get(measured_rows.ENVIRONMENT) or None
+        return ratchet(git, Checkout(files, tool_git.SubprocessGitRepo(git), registry, results), args)
     except (OSError, ValueError, RuntimeError, tool_git.Failed) as e:
         print(f"{name}: {e}", file=sys.stderr)
         return 2

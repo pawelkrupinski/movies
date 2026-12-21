@@ -44,20 +44,25 @@ const Excluded = /(^|\/)(node_modules|dist|build|coverage)\/|\.min\.js$|\.d\.ts$
 // the pinned tools, installed outside the checkout by js_quality.py (JS_QUALITY_NODE_MODULES)
 const bin = (name) => path.join(process.env.JS_QUALITY_NODE_MODULES || path.join(__dirname, 'node_modules'), '.bin', name);
 
+// flag -> how it reads its value into the options (every flag but --production-only takes the next argument)
+const ValueFlags = new Map([
+  ['--root', (options, value) => { options.root = fs.realpathSync(path.resolve(value)); }],
+  ['--out', (options, value) => { options.out = path.resolve(value); }],
+  ['--limits', (options, value) => { options.limits = value; }],
+  ['--areas', (options, value) => { options.areasFile = value; }],
+  ['--area', (options, value) => { options.areas.push(parseArea(value)); }],
+]);
+
 function parseArgs(argv) {
   const options = { areas: [], productionOnly: false };
   for (let i = 0; i < argv.length; i += 1) {
-    const value = argv[i + 1];
     if (argv[i] === '--production-only') {
       options.productionOnly = true;
       continue;
     }
-    if (argv[i] === '--root') options.root = fs.realpathSync(path.resolve(value));
-    else if (argv[i] === '--out') options.out = path.resolve(value);
-    else if (argv[i] === '--limits') options.limits = value;
-    else if (argv[i] === '--areas') options.areasFile = value;
-    else if (argv[i] === '--area') options.areas.push(parseArea(value));
-    else throw new Error(`unknown argument ${argv[i]}`);
+    const read = ValueFlags.get(argv[i]);
+    if (!read) throw new Error(`unknown argument ${argv[i]}`);
+    read(options, argv[i + 1]);
     i += 1;
   }
   if (!options.root || !options.out || !options.limits) throw new Error('--root, --out and --limits are required');
@@ -266,37 +271,50 @@ function functionKeys(functions) {
   return keys;
 }
 
-// The rows a ratchet freezes, `kind<TAB>key<TAB>value`: the limits, then every item over one. A key naming several files
-// joins them with `|`: a clone group's files (sorted, each once; the value the copies of every group spanning exactly
-// them), a cycle's members.
-function overLimitRows(functions, files, clones, couplings, scoped) {
-  const rows = limitRows(scoped).map(([kind, value]) => ['limit', kind, value]);
-  const push = (kind, key, value, limit) => { if (value > limit) rows.push([kind, key, value]); };
+// [kind, key, value] when `value` is past `limit`, else no row.
+const exceeding = (kind, key, value, limit) => (value > limit ? [[kind, key, value]] : []);
+
+// each function measure held: [row kind, the function row's field, the limit's name]
+const functionMeasures = (scoped) => [['cognitive', 'cognitive'], ['cyclomatic', 'cyclomatic'], ['inner-defs', 'innerDefs'],
+  ...(scoped ? [['parameters', 'parameters']] : []), ['method-lines', 'lines']];
+
+function functionRows(functions, scoped) {
   const keys = functionKeys(functions);
-  for (const row of functions) {
-    const key = keys.get(row);
-    push('cognitive', key, row.cognitive, Limits.cognitive);
-    push('cyclomatic', key, row.cyclomatic, Limits.cyclomatic);
-    push('inner-defs', key, row.innerDefs, Limits.innerDefs);
-    if (scoped) push('parameters', key, row.parameters, Limits.parameters);
-    push('method-lines', key, row.lines, Limits.lines);
-  }
-  for (const file of files) push('file-lines', file.file, file.lines, Limits.fileLines);
+  const measures = functionMeasures(scoped);
+  return functions.flatMap((row) => measures.flatMap(([kind, field]) => exceeding(kind, keys.get(row), row[field], Limits[field])));
+}
+
+// a clone group's files joined (sorted, each once), the value the copies of every group spanning exactly them
+function copyRows(clones) {
   const copies = new Map();
   for (const group of clones) {
     const key = [...new Set(group.copies.map((c) => c.file))].sort().join('|');
     copies.set(key, (copies.get(key) || 0) + group.copies.length);
   }
-  for (const [key, value] of copies) rows.push(['copies', key, value]);
-  for (const { coupling } of couplings) {
-    // fan-out and distance are the design gate's (design_check.py, from modules.json): their rows live in the design
-    // baseline, their limits here -- unless the areas file is scoped, whose rows they are
-    if (scoped) {
-      for (const row of coupling.modules) push('fanout', row.file, row.fanOut, Limits.fanOut);
-      for (const row of coupling.packages.filter(isDistanceMeasured)) push('distance', row.dir, Number(row.distance.toFixed(2)), Limits.distance);
-    }
-    for (const members of [...coupling.moduleCycles, ...coupling.packageCycles]) rows.push(['cycle', members.join('|'), members.length]);
-  }
+  return [...copies].map(([key, value]) => ['copies', key, value]);
+}
+
+// fan-out and distance are the design gate's (design_check.py, from modules.json): their rows live in the design
+// baseline, their limits here -- unless the areas file is scoped, whose rows they are
+const scopedCouplingRows = (coupling) => [
+  ...coupling.modules.flatMap((row) => exceeding('fanout', row.file, row.fanOut, Limits.fanOut)),
+  ...coupling.packages.filter(isDistanceMeasured).flatMap((row) => exceeding('distance', row.dir, Number(row.distance.toFixed(2)), Limits.distance)),
+];
+
+const cycleRows = (coupling) => [...coupling.moduleCycles, ...coupling.packageCycles].map((members) => ['cycle', members.join('|'), members.length]);
+
+const couplingRows = ({ coupling }, scoped) => [...(scoped ? scopedCouplingRows(coupling) : []), ...cycleRows(coupling)];
+
+// The rows a ratchet freezes, `kind<TAB>key<TAB>value`: the limits, then every item over one. A key naming several files
+// joins them with `|`: a clone group's files, a cycle's members.
+function overLimitRows(functions, files, clones, couplings, scoped) {
+  const rows = [
+    ...limitRows(scoped).map(([kind, value]) => ['limit', kind, value]),
+    ...functionRows(functions, scoped),
+    ...files.flatMap((file) => exceeding('file-lines', file.file, file.lines, Limits.fileLines)),
+    ...copyRows(clones),
+    ...couplings.flatMap((coupling) => couplingRows(coupling, scoped)),
+  ];
   return rows.map((row) => row.join('\t')).join('\n') + '\n';
 }
 
@@ -358,38 +376,66 @@ function areasOf(options) {
   return checkedDialect('--area', { areas: options.areas, aliases: [] });
 }
 
-async function main() {
-  const options = parseArgs(process.argv.slice(2));
-  Limits = readLimits(options.limits);
+// The areas to measure, their aliases and the dialect (--production-only drops the report-only areas).
+function selectedAreas(options) {
   if (!options.areas.length && !options.areasFile) throw new Error('--areas or --area is required');
   const { areas: allAreas, aliases, scoped } = areasOf(options);
   if (scoped && typeof Limits.parameters !== 'number') throw new Error(`${options.limits}: no limit parameters (a scoped areas file holds them)`);
-  const areas = allAreas.filter((area) => !options.productionOnly || area.kind !== 'report');
+  return { areas: allAreas.filter((area) => !options.productionOnly || area.kind !== 'report'), aliases, scoped };
+}
+
+// Every measured file: its area (the first area whose paths hold it), its text and its line count.
+function readSources(root, areas, scoped) {
   const areaOf = new Map();
   for (const area of areas) {
-    for (const file of sourcesUnder(options.root, area.paths, scoped ? ScopedExtensions : Extensions)) if (!areaOf.has(file)) areaOf.set(file, area.name);
+    for (const file of sourcesUnder(root, area.paths, scoped ? ScopedExtensions : Extensions)) if (!areaOf.has(file)) areaOf.set(file, area.name);
   }
   const all = [...areaOf.keys()];
-  const texts = new Map(all.map((file) => [file, fs.readFileSync(path.join(options.root, file), 'utf8')]));
+  const texts = new Map(all.map((file) => [file, fs.readFileSync(path.join(root, file), 'utf8')]));
   const files = all.map((file) => ({ file, area: areaOf.get(file), lines: lineCount(texts.get(file)) }));
+  return { areaOf, all, texts, files };
+}
+
+// Each area's coupling, and the imports nothing explains (the scoped dialect reads every area's imports as one graph).
+function measureCouplings(options, { areas, aliases, scoped }, { areaOf, all, texts }) {
+  if (scoped) {
+    const found = importEdges(options.root, all, bin('depcruise'), { texts, aliases, packages: dependedPackages(options.root) });
+    return { couplings: scopedCouplings(areas, areaOf, found.edges, texts), unexplained: found.unexplained };
+  }
+  const globalsProviders = all.filter((file) => areas.find((area) => area.name === areaOf.get(file)).kind === 'globals');
+  const couplings = areas.map((area) => ({
+    area: area.name,
+    coupling: couplingOf(area, options.root, all.filter((file) => areaOf.get(file) === area.name), texts, globalsProviders),
+  }));
+  return { couplings, unexplained: [] };
+}
+
+const functionsTsv = (functions, scoped) => ['file\tline\tname\tarea\tcognitive\tcyclomatic\tinner-defs\tlines' + (scoped ? '\tparameters' : ''),
+  ...functions.map((r) => [r.file, r.line, r.name, r.area, r.cognitive, r.cyclomatic, r.innerDefs, r.lines, ...(scoped ? [r.parameters] : [])].join('\t'))]
+  .join('\n') + '\n';
+
+const couplingTsv = (couplings) => ['kind\tarea\tkey\tvalues',
+  ...couplings.flatMap(({ area, coupling }) => [
+    ...coupling.modules.map((m) => `module\t${area}\t${m.file}\tfan-out=${m.fanOut} template-globals=${m.fromTemplates}`),
+    ...coupling.packages.map((p) => `directory\t${area}\t${p.dir}\tmodules=${p.modules} ca=${p.ca} ce=${p.ce} I=${fixed(p.instability)} A=${fixed(p.abstractness)} D=${fixed(p.distance)}`),
+  ])].join('\n') + '\n';
+
+const coverageTsv = (coverage) => ['area\ttype\tpresent\tscanned\tunparsed',
+  ...coverage.rows.map((r) => [r.area, r.type, r.present, r.scanned, r.unparsed].join('\t'))].join('\n') + '\n';
+
+async function main() {
+  const options = parseArgs(process.argv.slice(2));
+  Limits = readLimits(options.limits);
+  const selected = selectedAreas(options);
+  const { areas, scoped } = selected;
+  const sources = readSources(options.root, areas, scoped);
+  const { areaOf, all, texts, files } = sources;
 
   const { functions, scanned, unparsed } = await measureFunctions(options.root, all, texts, { parameters: scoped });
   functions.forEach((row) => { row.area = areaOf.get(row.file); });
   const clones = findClones(options.root, all, texts, bin('jscpd'))
     .map((group) => ({ ...group, areas: [...new Set(group.copies.map((copy) => areaOf.get(copy.file)))] }));
-  let unexplained = [];
-  let couplings;
-  if (scoped) {
-    const found = importEdges(options.root, all, bin('depcruise'), { texts, aliases, packages: dependedPackages(options.root) });
-    unexplained = found.unexplained;
-    couplings = scopedCouplings(areas, areaOf, found.edges, texts);
-  } else {
-    const globalsProviders = all.filter((file) => areas.find((area) => area.name === areaOf.get(file)).kind === 'globals');
-    couplings = areas.map((area) => ({
-      area: area.name,
-      coupling: couplingOf(area, options.root, all.filter((file) => areaOf.get(file) === area.name), texts, globalsProviders),
-    }));
-  }
+  const { couplings, unexplained } = measureCouplings(options, selected, sources);
   const summaries = new Map(areas.map((area) => [area.name,
     overLimit(area.name, functions, files.filter((file) => file.area === area.name), clones, couplings.find((c) => c.area === area.name).coupling)]));
   const coverage = scoped ? coverageOf(areas, areaOf, scanned, unparsed) : null;
@@ -408,17 +454,9 @@ async function main() {
   const { facts, unparsed: unread } = measureFacts(all.filter((file) => !file.endsWith('.svelte')), texts);
   fs.writeFileSync(path.join(options.out, 'modules.json'), modulesJson(areaOf, facts, couplings));
   for (const u of unread) process.stderr.write(`js-quality-report: ${u.file}: facts not read (${u.why})\n`);
-  fs.writeFileSync(path.join(options.out, 'functions.tsv'), ['file\tline\tname\tarea\tcognitive\tcyclomatic\tinner-defs\tlines' + (scoped ? '\tparameters' : ''),
-    ...functions.map((r) => [r.file, r.line, r.name, r.area, r.cognitive, r.cyclomatic, r.innerDefs, r.lines, ...(scoped ? [r.parameters] : [])].join('\t'))].join('\n') + '\n');
-  fs.writeFileSync(path.join(options.out, 'coupling.tsv'), ['kind\tarea\tkey\tvalues',
-    ...couplings.flatMap(({ area, coupling }) => [
-      ...coupling.modules.map((m) => `module\t${area}\t${m.file}\tfan-out=${m.fanOut} template-globals=${m.fromTemplates}`),
-      ...coupling.packages.map((p) => `directory\t${area}\t${p.dir}\tmodules=${p.modules} ca=${p.ca} ce=${p.ce} I=${fixed(p.instability)} A=${fixed(p.abstractness)} D=${fixed(p.distance)}`),
-    ])].join('\n') + '\n');
-  if (coverage) {
-    fs.writeFileSync(path.join(options.out, 'coverage.tsv'), ['area\ttype\tpresent\tscanned\tunparsed',
-      ...coverage.rows.map((r) => [r.area, r.type, r.present, r.scanned, r.unparsed].join('\t'))].join('\n') + '\n');
-  }
+  fs.writeFileSync(path.join(options.out, 'functions.tsv'), functionsTsv(functions, scoped));
+  fs.writeFileSync(path.join(options.out, 'coupling.tsv'), couplingTsv(couplings));
+  if (coverage) fs.writeFileSync(path.join(options.out, 'coverage.tsv'), coverageTsv(coverage));
   process.stdout.write(report);
   // a file a measure could not read is a file it did not measure: the run refuses, never passes it by
   if (unparsed.length || unread.length || (coverage && refusals(options.root, coverage, unexplained))) process.exitCode = 2;

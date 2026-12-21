@@ -121,8 +121,12 @@ function writtenType(node) {
   if (ts.isVariableDeclaration(parent) && parent.initializer === at) return referenced(parent.type);
   if (ts.isSatisfiesExpression(parent) || ts.isAsExpression(parent)) return referenced(parent.type);
   if (ts.isArrowFunction(parent) && parent.body === at) return referenced(parent.type);
-  if (!ts.isReturnStatement(parent)) return null;
-  for (let up = parent.parent; up; up = up.parent) if (ts.isFunctionLike(up)) return referenced(up.type);
+  return ts.isReturnStatement(parent) ? returnedType(parent) : null;
+}
+
+// The type of the function a `return` statement is in, or null.
+function returnedType(statement) {
+  for (let up = statement.parent; up; up = up.parent) if (ts.isFunctionLike(up)) return referenced(up.type);
   return null;
 }
 

@@ -28,10 +28,19 @@ object WrittenCode {
   private val OpaqueAlias = """\bopaque\s+type\s+(\w+)""".r
   private val Named = """[A-Za-z_$][\w$]*""".r
 
+  /** The language a source is written in: Java writes every method it compiles to. */
+  enum Language {
+    case Scala, Java
+  }
+
+  object Language {
+    def of(file: String): Language = if (file.endsWith(".java")) Java else Scala
+  }
+
   /** One source, its comments, strings and character literals blanked: each line's decisions, the methods it defines
     * and the names it writes.
     */
-  final class Source(text: String, isJava: Boolean = false) {
+  final class Source(text: String, language: Language = Language.Scala) {
     private val code: String = blanked(text)
     private val lines: Vector[String] = code.split("\n", -1).toVector
 
@@ -41,7 +50,7 @@ object WrittenCode {
     /** Whether the source writes a method of that name, as a class file spells it (`+` as `$plus`). Java has no macro:
       * it writes every method it compiles to.
       */
-    def defines(method: String): Boolean = isJava || defined(method)
+    def defines(method: String): Boolean = language == Language.Java || defined(method)
 
     /** Every name the source writes, an import's included. */
     val names: Set[String] = Named.findAllIn(code).toSet

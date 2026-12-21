@@ -204,7 +204,7 @@ object CouplingSimulate {
 /** `<inputs> --baseline B <markdown out> [<capture dir>]`: for every fan-out exemption naming one class and every
   * frozen `fanout` row, the collaborators its class could give up, read from its class files' methods, and its
   * estimated fan-out after that cut; a controller's framework seams (read from the route interpreter's class file,
-  * named by the measure rules) are required. With a capture dir, each class's inputs are also written there
+  * named by the measure rules) are required; a repository whose rules name no controller has none. With a capture dir, each class's inputs are also written there
   * ([[ExemptionSlackCapture]]).
   */
 object ExemptionSlackReport {
@@ -214,22 +214,22 @@ object ExemptionSlackReport {
     val root = a.path("--root")
     val in = couplingInputs(a, root, "couplingExemptionSlack")
     val (graph, exemptions) = (in.coupling.graph, in.coupling.exemptions)
-    val (controllerType, routeInterpreter, noAuthInterpreter) = in.rules.controllers.getOrElse(
-      throw new IllegalStateException("couplingExemptionSlack: the measure rules name no controller-type and route interpreters"))
     val baseline = readLines(a.path("--baseline"))
     val subjects = ExemptionSlack.subjects(graph, exemptions, baseline)
     val held = Coupling.heldTargets(graph, exemptions)
+    val interpreter = in.rules.controllers.map(_._2)
     // the classes' class files, their collaborators' (what each hands out) and the route interpreter's (the seams)
     val (files, topOfBinary) = CouplingAnalysis.classFiles(
       in.units,
-      subjects.map(_._1).toSet ++ subjects.flatMap(s => held.getOrElse(s._1, Set.empty[String])) + routeInterpreter)
+      subjects.map(_._1).toSet ++ subjects.flatMap(s => held.getOrElse(s._1, Set.empty[String])) ++ interpreter)
     val topOf: String => Option[String] = b => Coupling.foldBinary(b, topOfBinary)
     def own(cls: String) = files.getOrElse(cls, Nil).filter(c => c.name == cls || c.name == cls + "$")
-    val seams = ExemptionSlack.controllerSeams(own(routeInterpreter), routeInterpreter, noAuthInterpreter)
-    def isController(cls: String) = graph.supertypes.getOrElse(cls, Set.empty[String])(controllerType)
-    val controllers = graph.types.map(_.name).filter(isController)
-    // a vacuity floor: no controller read would make every seam verdict hollow
-    if (controllers.isEmpty) throw new IllegalStateException(s"couplingExemptionSlack: no subtype of $controllerType read")
+    val side = ExemptionSlack.controllerSide(
+      in.rules.controllers,
+      own,
+      cls => graph.supertypes.getOrElse(cls, Set.empty[String]),
+      graph.types.map(_.name),
+      (controller, seam) => held.getOrElse(controller, Set.empty[String])(topOf(seam).getOrElse(seam)))
     val subjectsRead = subjects.map { case (cls, source) =>
       val targets = held.getOrElse(cls, Set.empty[String])
       ExemptionSlack.gather(
@@ -239,31 +239,23 @@ object ExemptionSlackReport {
         ExemptionSlack.target(cls, targets, graph, exemptions, topOf),
         (provider, collaborator) => ExemptionSlack.handsOut(own(provider), topOf, collaborator),
         (provider, binary) => ExemptionSlack.handsOut(own(provider), b => Some(b), binary),
-        isController(cls),
-        seams,
+        side.isController(cls),
+        side.seams,
         held
       )
     }
-    // how many controllers hold each seam that is a collaborator: what makes it a seam of every controller, measured
-    val coverage = seams.flatMap { s =>
-      val holding = controllers.count(c => held.getOrElse(c, Set.empty[String])(topOf(s.binary).getOrElse(s.binary)))
-      Option.when(holding > 0)(s"- `${s.binary}`: held by $holding of ${controllers.size} controllers -- ${s.why}")
-    }
-    if (coverage.isEmpty) throw new IllegalStateException("couplingExemptionSlack: no controller holds a seam of the route interpreter")
-    val preface = (s"Required controller seams (never cut), read from the class file of " +
-      s"`$routeInterpreter` (the interpreter and what its public route methods take):") +: coverage :+
-      ("- a controller's endpoint contract: a collaborator handing out a data type those methods take " +
-        "(tapir's `Endpoint`, behind `StreamingEndpoint`)")
     val why: String => String =
       t => graph.collaboratorWhy.getOrElse(t, if (t.startsWith("contract:")) "a declared contract" else "")
     write(
       Paths.get(a.positional(0)),
-      ExemptionSlack.report(subjectsRead.map(ExemptionSlack.of), why, preface = preface))
+      ExemptionSlack.report(subjectsRead.map(ExemptionSlack.of), why, preface = side.preface))
     a.positional.drop(1).headOption.foreach { dir =>
       subjectsRead.foreach { s => writeLines(Paths.get(dir).resolve(s"${s.cls}.tsv"), ExemptionSlackCapture.write(s)) }
-      writeLines(
-        Paths.get(dir).resolve("EndpointInterpreter.tsv"),
-        ExemptionSlackCapture.compiledLines(own(routeInterpreter), _ => false))
+      side.interpreter.foreach { i =>
+        writeLines(
+          Paths.get(dir).resolve("EndpointInterpreter.tsv"),
+          ExemptionSlackCapture.compiledLines(own(i), _ => false))
+      }
     }
   }
 }

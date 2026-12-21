@@ -448,13 +448,22 @@ object Coupling {
 
   // ── modules ──
 
-  /** Cross-module edges: (from module, to module) -> the class->class references across them. */
-  def moduleEdges(g: Graph): Map[(String, String), Int] =
+  /** Cross-module edges: (from module, to module) -> the class->class references across them. `foundations`: the
+    * modules a consumer names as its stable foundation ([[Exemptions.moduleFoundations]]): an edge into one is the
+    * dependency the stable-dependencies principle asks for, so it is no module-edge row. A name that is no module of the
+    * graph is an error: a row naming nothing is a typo or a stale row.
+    */
+  def moduleEdges(g: Graph, foundations: Set[String] = Set.empty): Map[(String, String), Int] = {
+    val unknown = foundations -- g.types.map(_.module).toSet
+    if (unknown.nonEmpty)
+      throw new IllegalArgumentException(
+        s"coupling-exemptions.tsv: `module-foundation` rows name no module of the code: ${unknown.toSeq.sorted.mkString(", ")}")
     g.known.toSeq
       .map { case (from, to) => (g.byName(from).module, g.byName(to).module) }
-      .filter { case (a, b) => a != b }
+      .filter { case (a, b) => a != b && !foundations(b) }
       .groupBy(identity)
       .map { case (k, v) => k -> v.size }
+  }
 
   // ── packages ──
 
@@ -805,6 +814,9 @@ object Coupling {
     /** The packages a `ce-foundation` row names: left out of every package's Ce ([[packages]]). */
     def ceFoundations: Set[String] = rows.filter(_.kind == Exemptions.CeFoundationKind).map(_.pattern).toSet
 
+    /** The modules a `module-foundation` row names: no module-edge row points at them ([[moduleEdges]]). */
+    def moduleFoundations: Set[String] = rows.filter(_.kind == Exemptions.ModuleFoundationKind).map(_.pattern).toSet
+
     /** The limit a data rule ([[Exemptions.DataKinds]]) holds `name` to: None when exempt, by a row of that kind or, a
       * class, by a `root` row naming it itself -- `*Wiring` would let an ordinary class named so past.
       */
@@ -862,8 +874,21 @@ object Coupling {
       */
     val CeFoundationKind = "ce-foundation"
 
+    /** `module-foundation`: one module (no `*`) every module may depend on without a `module-edge` row: the modules the
+      * consumer's code rests on (a common module, a shared base), named like `ce-foundation` rows (Paweł 2026-12-21).
+      * Only the module-edge rows read it. A row naming no module of the code is an error ([[moduleEdges]]).
+      */
+    val ModuleFoundationKind = "module-foundation"
+
+    /** `ce`: one package (no `*`) past the new-package Ce limit by its role, its value the Ce it is held to: the row's
+      * reason, for the results artifact and the page (the frozen `ce` baseline row still holds it, may only fall). The
+      * measure never reads it.
+      */
+    val CeKind = "ce"
+
     /** The kinds naming one class or package (or pair), never a `*`. */
-    val SingleKinds: Set[String] = DataKinds ++ Set("class", "package", ModulePairKind, CeFoundationKind)
+    val SingleKinds: Set[String] =
+      DataKinds ++ Set("class", "package", ModulePairKind, CeFoundationKind, ModuleFoundationKind, CeKind)
     val ContractKinds: Set[String] = Set("contract", "member")
 
     /** `contract-size`: a contract declared before the member cap (bin/coupling_ratchet.py's CONTRACT_MAX_MEMBERS,
@@ -872,7 +897,8 @@ object Coupling {
     val ContractSizeKind = "contract-size"
 
     private val KnownKinds: Set[String] =
-      FanOutKinds ++ DistanceKinds ++ DataKinds ++ ContractKinds + ContractSizeKind + ModulePairKind + CeFoundationKind
+      FanOutKinds ++ DistanceKinds ++ DataKinds ++ ContractKinds + ContractSizeKind + ModulePairKind + CeFoundationKind +
+        ModuleFoundationKind + CeKind
     val empty: Exemptions = Exemptions(Nil)
 
     def matches(pattern: String, name: String): Boolean =
@@ -1001,7 +1027,8 @@ object Coupling {
       s"limit\tdistance-min-types\t$distanceMinTypes",
       s"limit\tdistance-measure\t$PackageMeasure"
     )
-    val modules = moduleEdges(g).toSeq.sorted.map { case ((a, b), n) => s"module-edge\t$a->$b\t$n" }
+    val modules =
+      moduleEdges(g, exemptions.moduleFoundations).toSeq.sorted.map { case ((a, b), n) => s"module-edge\t$a->$b\t$n" }
     val cycleEdges =
       cycles(g).flatMap(_.edges).map { case ((a, b), refs) => s"cycle-edge\t$a->$b\t${refs.size}" }.sorted
     val pkgs = packages(g, exemptions.isRoot, exemptions.ceFoundations)

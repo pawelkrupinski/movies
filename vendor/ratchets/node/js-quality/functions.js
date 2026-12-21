@@ -42,27 +42,37 @@ const clip = (text) => (text.length > 40 ? `${text.slice(0, 37)}...` : text).rep
 // The markup attribute or directive a Svelte template function is bound to (`onclick`, `bind:value`), or null.
 function svelteBinding(node) {
   for (let up = node.parent; up && up.type.startsWith('Svelte'); up = up.parent) {
-    if (up.type === 'SvelteAttribute' || up.type === 'SvelteDirective') {
-      const key = up.key;
-      const name = key.name && typeof key.name === 'object' ? key.name.name : key.name;
-      return key.modifiers !== undefined && up.kind ? `${up.kind.toLowerCase()}:${name}` : String(name);
-    }
+    if (up.type === 'SvelteAttribute' || up.type === 'SvelteDirective') return bindingName(up);
   }
   return null;
+}
+
+function bindingName(attribute) {
+  const key = attribute.key;
+  const name = key.name && typeof key.name === 'object' ? key.name.name : key.name;
+  return key.modifiers !== undefined && attribute.kind ? `${attribute.kind.toLowerCase()}:${name}` : String(name);
+}
+
+// `callee('title') callback`: the call a function is handed to, with its first string argument.
+function callbackLabel(call, sourceCode) {
+  const title = call.arguments.find((argument) => argument.type === 'Literal' && typeof argument.value === 'string');
+  return `${clip(sourceCode.getText(call.callee))}(${title ? `'${clip(title.value)}'` : ''}) callback`;
+}
+
+// The label a function's parent gives it (the variable, property, assignment or call it is bound to), or null.
+function boundLabel(node, parent, sourceCode) {
+  if (parent.type === 'VariableDeclarator' && parent.id.type === 'Identifier') return parent.id.name;
+  if (['Property', 'MethodDefinition', 'PropertyDefinition'].includes(parent.type)) return clip(sourceCode.getText(parent.key));
+  if (parent.type === 'AssignmentExpression') return clip(sourceCode.getText(parent.left));
+  return parent.type === 'CallExpression' && parent.callee !== node ? callbackLabel(parent, sourceCode) : null;
 }
 
 // What a reader calls the function: its own name, the variable, property or assignment it is bound to, the markup
 // attribute it handles (Svelte), or, for a callback, the call it is handed to (`test('shows the banner')`, `items.forEach`).
 function labelOf(node, sourceCode) {
-  const parent = node.parent;
   if (node.id) return node.id.name;
-  if (parent.type === 'VariableDeclarator' && parent.id.type === 'Identifier') return parent.id.name;
-  if (['Property', 'MethodDefinition', 'PropertyDefinition'].includes(parent.type)) return clip(sourceCode.getText(parent.key));
-  if (parent.type === 'AssignmentExpression') return clip(sourceCode.getText(parent.left));
-  if (parent.type === 'CallExpression' && parent.callee !== node) {
-    const title = parent.arguments.find((argument) => argument.type === 'Literal' && typeof argument.value === 'string');
-    return `${clip(sourceCode.getText(parent.callee))}(${title ? `'${clip(title.value)}'` : ''}) callback`;
-  }
+  const bound = boundLabel(node, node.parent, sourceCode);
+  if (bound !== null) return bound;
   const binding = svelteBinding(node);
   if (binding) return `${binding} handler`;
   return isIife(node) ? 'IIFE' : 'anonymous';

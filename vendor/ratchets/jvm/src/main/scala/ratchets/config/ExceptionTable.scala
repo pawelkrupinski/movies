@@ -13,6 +13,11 @@ package ratchets.config
   */
 object ExceptionTable {
 
+  /** The columns a table's rows have: a limited table's rows end in their limit, a presence table's in their why. */
+  enum Layout {
+    case Limited, Presence
+  }
+
   /** One row: its kind, the key it admits, the day it was added, why, its limit (None in a presence table) and the
     * 1-based line it is on (for the reader's own messages).
     */
@@ -22,7 +27,8 @@ object ExceptionTable {
   def isDate(text: String): Boolean = text.matches("""\d{4}-\d{2}-\d{2}""")
 
   /** The rows of `lines` that hold their shape, and a sentence (`<file> line N: ...`) for each line that does not. */
-  def read(file: String, lines: Seq[String], limited: Boolean): (Seq[Row], Seq[String]) = {
+  def read(file: String, lines: Seq[String], layout: Layout): (Seq[Row], Seq[String]) = {
+    val limited = layout == Layout.Limited
     val columns = if (limited) 5 else 4
     val shape = if (limited) "kind<TAB>key<TAB>added<TAB>why<TAB>limit" else "kind<TAB>key<TAB>added<TAB>why"
     val read: Seq[Either[String, Row]] = lines.zipWithIndex.flatMap { case (line, index) =>
@@ -42,8 +48,8 @@ object ExceptionTable {
   }
 
   /** The rows of `lines`; the first line that breaks the shape is an IllegalArgumentException naming it. */
-  def parse(file: String, lines: Seq[String], limited: Boolean): Seq[Row] = {
-    val (rows, problems) = read(file, lines, limited)
+  def parse(file: String, lines: Seq[String], layout: Layout): Seq[Row] = {
+    val (rows, problems) = read(file, lines, layout)
     problems.headOption.foreach(problem => throw new IllegalArgumentException(problem))
     rows
   }
