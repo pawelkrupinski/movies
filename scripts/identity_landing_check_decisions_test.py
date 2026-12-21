@@ -47,13 +47,25 @@ class GroupsTest(unittest.TestCase):
 
 class WorkingTreeTest(unittest.TestCase):
     def test_local_specs_need_the_working_tree_at_the_commit(self) -> None:
-        said = c.stale_working_tree(c.Options(local=True), "aaaaaaaaaaaa", "bbbbbbbbbbbb")
+        said = c.stale_working_tree(c.Options(local=True), lambda: "aaaaaaaaaaaa", "bbbbbbbbbbbb")
         self.assertEqual("--local tests the working tree: check out bbbbbbbbb first (or run on CI, without --local)", said)
 
     def test_no_complaint_at_the_commit_off_local_or_without_specs(self) -> None:
-        self.assertIsNone(c.stale_working_tree(c.Options(local=True), "b", "b"))
-        self.assertIsNone(c.stale_working_tree(c.Options(), "a", "b"))
-        self.assertIsNone(c.stale_working_tree(c.Options(local=True, specs=False), "a", "b"))
+        self.assertIsNone(c.stale_working_tree(c.Options(local=True), lambda: "b", "b"))
+        self.assertIsNone(c.stale_working_tree(c.Options(), lambda: "a", "b"))
+        self.assertIsNone(c.stale_working_tree(c.Options(local=True, specs=False), lambda: "a", "b"))
+
+    def test_the_working_tree_is_asked_its_commit_only_for_local_specs(self) -> None:
+        asked = []
+
+        def head() -> str:
+            asked.append("HEAD")
+            return "a"
+        c.stale_working_tree(c.Options(), head, "b")
+        c.stale_working_tree(c.Options(local=True, specs=False), head, "b")
+        self.assertEqual([], asked)
+        c.stale_working_tree(c.Options(local=True), head, "b")
+        self.assertEqual(["HEAD"], asked)
 
     def test_the_verdict_expects_the_spec_group_names_only_when_specs_were_asked(self) -> None:
         groups = c.spec_groups(False)

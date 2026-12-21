@@ -358,9 +358,10 @@ class Checks:
         return pool.submit(job)
 
 
-def stale_working_tree(o: Options, head: str, commit: str) -> Optional[str]:
-    """Why --local cannot test `commit` from a working tree at `head`, None when it can."""
-    if o.local and o.specs and head != commit:
+def stale_working_tree(o: Options, head: Callable[[], str], commit: str) -> Optional[str]:
+    """Why --local cannot test `commit` from the working tree, None when it can; the tree's commit (`head`) is asked only
+    for --local specs."""
+    if o.local and o.specs and head() != commit:
         return f"--local tests the working tree: check out {commit[:9]} first (or run on CI, without --local)"
     return None
 
@@ -377,7 +378,7 @@ def head_of(git: tool_git.Git) -> str:
 
 def refuse_stale_tree(o: Options, git: tool_git.Git, commit: str) -> None:
     """Die when --local would test a working tree that is not `commit`."""
-    stale = stale_working_tree(o, head_of(git), commit)
+    stale = stale_working_tree(o, lambda: head_of(git), commit)
     if stale:
         raise Die(stale)
 
