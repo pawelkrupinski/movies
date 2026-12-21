@@ -39,11 +39,13 @@ object DataTables {
   def declared(root: Path): Set[String] = {
     val file = root.resolve(DeclaredPath)
     if (!Files.isRegularFile(file)) Set.empty
-    else {
-      // a row off its shape is the exception tables' lint's to say, not the measure's: read the rows that hold
-      val (rows, _) = ExceptionTable.read(DeclaredPath, new String(Files.readAllBytes(file), StandardCharsets.UTF_8).linesIterator.toSeq, ExceptionTable.Layout.Presence)
-      rows.collect { case row if row.kind == "table" => row.key }.toSet
-    }
+    else keysOf(new String(Files.readAllBytes(file), StandardCharsets.UTF_8).linesIterator.toSeq)
+  }
+
+  // a row off its shape is the exception tables' lint's to say, not the measure's: read the rows that hold
+  private def keysOf(lines: Seq[String]): Set[String] = {
+    val (rows, _) = ExceptionTable.read(DeclaredPath, lines, ExceptionTable.Layout.Presence)
+    rows.collect { case row if row.kind == "table" => row.key }.toSet
   }
 
   /** The verdict of each key of `keys` naming a member val of an object in the source at `path` (a key no member

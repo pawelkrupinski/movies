@@ -44,6 +44,15 @@ val measureSelf = taskKey[Unit]("write the library's own quality and coupling ro
 ThisBuild / baseDirectory := file("..").getCanonicalFile
 val selfRoot = settingKey[File]("the repository root, the root the measures read")
 selfRoot := baseDirectory.value.getParentFile
+// The library's public Scala surface (ratchets.ApiSurface), which `python3 -m ratchets.api_guard` compares with api-snapshot.txt: it reads
+// target/self/api-surface.txt and recomputes the fingerprint of the sources the file opens with, so bin/test and measureSelf both write it.
+val apiSurface = taskKey[Unit]("write the library's public Scala surface to <repository>/target/self/api-surface.txt")
+apiSurface := Def.taskDyn {
+  val root = selfRoot.value
+  val args = Seq("--root", (root / "jvm" / "src" / "main" / "scala").getAbsolutePath, "--out", (root / "target" / "self" / "api-surface.txt").getAbsolutePath)
+  IO.createDirectory(root / "target" / "self")
+  (Compile / runMain).toTask(args.mkString(" ratchets.ApiSurface ", " ", ""))
+}.value
 measureSelf := Def.taskDyn {
   val root = selfRoot.value
   val out = root / "target" / "self"
@@ -70,5 +79,5 @@ measureSelf := Def.taskDyn {
   val quality = run("ratchets.quality.QualityReport", words(Seq("--root" -> root, "--rows" -> (out / "quality-rows.tsv"),
     "--tasty-inputs" -> (out / "tasty-inputs.tsv"), "--effects" -> (out / "sites.tsv"), "--touches" -> (out / "touches.tsv"),
     "--report" -> (out / "quality-report.md"))))
-  Def.sequential(effects, coupling, quality)  // in order: the quality rows read the effect sites the first writes
+  Def.sequential(effects, coupling, quality, apiSurface)  // in order: the quality rows read the effect sites the first writes
 }.value

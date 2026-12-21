@@ -3,7 +3,6 @@ package ratchets.quality
 import ratchets.config.MeasureRules
 import java.nio.file.{Files, Path}
 
-import scala.jdk.CollectionConverters.*
 
 import ratchets.quality.QualityReport.SourceFile
 
@@ -99,21 +98,11 @@ object TestClones {
 
   /** Every test Scala source under `root`, sorted by path. */
   def testSources(root: Path, rules: MeasureRules): Seq[SourceFile] = {
-    val modules = Files.list(root)
-    val trees =
-      try
-        modules.iterator.asScala.toList.flatMap { module =>
-          val name = module.getFileName.toString
-          (TestTree +: rules.testTrees).map(module.resolve(_)) ++ (if (rules.testKitModules.contains(name)) Seq(module.resolve(MainTree)) else Nil)
-        }
-      finally modules.close()
-    trees.filter(Files.isDirectory(_)).flatMap(scalaFiles).map(QualityReport.read(root, _)).sortBy(_.path)
-  }
-
-  private def scalaFiles(tree: Path): List[Path] = {
-    val walk = Files.walk(tree)
-    try walk.iterator.asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(".scala")).toList
-    finally walk.close()
+    val trees = QualityReport.topLevel(root).flatMap { module =>
+      val name = module.getFileName.toString
+      (TestTree +: rules.testTrees).map(module.resolve(_)) ++ (if (rules.testKitModules.contains(name)) Seq(module.resolve(MainTree)) else Nil)
+    }
+    trees.filter(Files.isDirectory(_)).flatMap(QualityReport.scalaFiles).map(QualityReport.read(root, _)).sortBy(_.path)
   }
 
   /** Each test method past `limit` lines, keyed `<path>:<Owner.method>` with its lines, from the parsed test sources

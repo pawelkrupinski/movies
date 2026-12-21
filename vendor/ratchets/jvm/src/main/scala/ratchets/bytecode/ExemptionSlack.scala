@@ -48,19 +48,38 @@ package ratchets.bytecode
   */
 object ExemptionSlack {
 
-  /** One collaborator of the class: the methods using it (the constructor's own uses apart), whether the constructor
-    * takes it, calls it, names it at all or constructs it (`new`), whether a field holds it, and why it is required
-    * when it is a framework seam the class cannot do without.
+  /** How a class touches a collaborator besides calling it in a method. */
+  enum Contact {
+
+    /** The constructor takes it. */
+    case Parameter
+
+    /** The constructor calls it while the class is built. */
+    case CalledWhileBuilt
+
+    /** The constructor names it at all. */
+    case BuiltWith
+
+    /** A field holds it. */
+    case Held
+
+    /** The class constructs it (`new`). */
+    case Constructed
+  }
+
+  /** One collaborator of the class: the methods using it (the constructor's own uses apart), the `contacts` it has
+    * with the class (see [[Contact]]), and why it is required when it is a framework seam the class cannot do without.
     */
   final case class Use(
       target: String,
       methods: Set[String],
-      parameter: Boolean,
-      calledWhileBuilt: Boolean,
-      builtWith: Boolean,
-      held: Boolean,
-      constructed: Boolean = false,
+      contacts: Set[Contact],
       required: Option[String] = None) {
+    def parameter: Boolean = contacts(Contact.Parameter)
+    def calledWhileBuilt: Boolean = contacts(Contact.CalledWhileBuilt)
+    def builtWith: Boolean = contacts(Contact.BuiltWith)
+    def held: Boolean = contacts(Contact.Held)
+    def constructed: Boolean = contacts(Contact.Constructed)
     def passThrough: Boolean = methods.isEmpty && parameter && !calledWhileBuilt && !held
     def buildsAnother: Boolean = methods.isEmpty && !passThrough && builtWith && !held && !constructed
 
@@ -110,7 +129,7 @@ object ExemptionSlack {
     def falls: Boolean = sum < 0
     def effect: String =
       (s"class -${removed.size}" +: elsewhere.filter(_._2 != 0).map { case (c, n) =>
-        s"${if (c.contains(' ')) c else s"`${short(c)}`"} ${if (n > 0) "+" else ""}$n"
+        s"${if (c.contains(' ')) c else s"`${BinaryNames.simple(c)}`"} ${if (n > 0) "+" else ""}$n"
       }).mkString(", ") + s": sum ${if (sum > 0) "+" else ""}$sum"
   }
 
@@ -139,8 +158,6 @@ object ExemptionSlack {
     def sum: Int = suggested.map(_.sum).sum
   }
 
-  private val Constructors = Set("<init>", "<clinit>", "$init$")
-
   /** The methods a group must be used by, all of them by each, to count as co-used. */
   val MinimumCoUsingMethods = 2
 
@@ -160,119 +177,6 @@ object ExemptionSlack {
     exempt ++ frozen
   }
 
-  /** A framework seam: a binary name (dotted) every controller needs, and why. */
-  final case class Seam(binary: String, why: String)
-
-  /** What a controller is (its routes served by the repository's api) and the route interpreter every route of one is
-    * built through are the repository's (`controller-type`, `route-interpreter` and `no-auth-route-interpreter` rows of
-    * its measure rules): the required seams are derived from them. A controller serving only unauthenticated endpoints
-    * takes the interpreter's narrower parent, `noAuthInterpreterName`, a seam as well.
-    *
-    * The seams every controller needs, read from the route interpreter's own class file (`interpreter`): the
-    * interpreter itself, and each class its public route methods' descriptors name (the authenticator a route checks,
-    * the audit mapper it records with; data types among them map to no target and drop out). Refuses
-    * (IllegalArgumentException) when the interpreter's class file is not among them: nothing would be required.
-    * `interpreterName` is the interpreter's binary name where it was read (a capture keeps the name of its commit).
-    */
-  def controllerSeams(
-      interpreter: Seq[ClassReferences.Compiled],
-      interpreterName: String,
-      noAuthInterpreterName: String): Seq[Seam] = {
-    val own = interpreter.filter(_.name == interpreterName)
-    if (own.isEmpty) throw new IllegalArgumentException(s"no class file of $interpreterName was read")
-    val named = own
-      .flatMap(_.shape.methods)
-      .filter(m => !m.isPrivate && !Constructors(m.name) && !m.name.contains("$"))
-      .flatMap(m => ClassReferences.Signatures.types(m.descriptor).map(t => t.replace('/', '.') -> m.name))
-      .filter(t => t._1 != interpreterName && t._1 != noAuthInterpreterName)
-      .groupBy(_._1)
-      .toSeq
-      .sortBy(_._1)
-      .map { case (t, ms) =>
-        val methods = ms.map(_._2).distinct.sorted
-        Seam(
-          t,
-          s"controller seam: ${short(interpreterName)}'s ${methods.take(3).mkString(", ")}" +
-            (if (methods.size > 3) s" and ${methods.size - 3} more" else "") + " take it; every route goes through them"
-        )
-      }
-    Seam(interpreterName, "controller seam: the interpreter every route of a controller is built through") +:
-      Seam(
-        noAuthInterpreterName,
-        "controller seam: the interpreter an unauthenticated controller's routes are built through") +:
-      named
-  }
-
-  /** The controller side of the slack report: which classes are controllers, the seams every one needs and the report's
-    * preface saying how many controllers hold each. `names` is the measure rules' (controller type, route interpreter,
-    * no-auth interpreter); a repository naming none (its rows are all three or none) has no controller: no class is
-    * one, nothing is a seam and the report has no preface. `own(cls)`: a class's own class files; `supertypes(cls)`:
-    * its supertypes; `types`: every class the graph read; `holds(controller, seam)`: whether the controller counts the
-    * seam as a target. Refuses (IllegalStateException) a named controller type no class extends, or seams no controller
-    * holds: every seam verdict would be hollow.
-    */
-  def controllerSide(
-      names: Option[(String, String, String)],
-      own: String => Seq[ClassReferences.Compiled],
-      supertypes: String => Set[String],
-      types: Seq[String],
-      holds: (String, String) => Boolean): ControllerSide =
-    names.fold(ControllerSide.None) { case (controllerType, routeInterpreter, noAuthInterpreter) =>
-      val seams = controllerSeams(own(routeInterpreter), routeInterpreter, noAuthInterpreter)
-      val isController: String => Boolean = cls => supertypes(cls)(controllerType)
-      val controllers = types.filter(isController)
-      if (controllers.isEmpty)
-        throw new IllegalStateException(s"couplingExemptionSlack: no subtype of $controllerType read")
-      val coverage = seams.flatMap { s =>
-        val holding = controllers.count(holds(_, s.binary))
-        Option.when(holding > 0)(s"- `${s.binary}`: held by $holding of ${controllers.size} controllers -- ${s.why}")
-      }
-      if (coverage.isEmpty)
-        throw new IllegalStateException("couplingExemptionSlack: no controller holds a seam of the route interpreter")
-      val preface = ("Required controller seams (never cut), read from the class file of " +
-        s"`$routeInterpreter` (the interpreter and what its public route methods take):") +: coverage :+
-        ("- a controller's endpoint contract: a collaborator handing out a data type those methods take " +
-          "(tapir's `Endpoint`, behind `StreamingEndpoint`)")
-      ControllerSide(isController, seams, preface, Some(routeInterpreter))
-    }
-
-  /** [[controllerSide]]'s answer; `interpreter` the route interpreter whose class file was read, if any. */
-  final case class ControllerSide(
-      isController: String => Boolean,
-      seams: Seq[Seam],
-      preface: Seq[String],
-      interpreter: Option[String])
-
-  object ControllerSide {
-    val None: ControllerSide = ControllerSide(_ => false, Nil, Nil, scala.None)
-  }
-
-  /** The required seams of a class (`controller`: whether it is a subtype of the controller type), as its targets: each
-    * seam's binary name mapped by `targetOf`, with its reason, and each target handing out a data type the route
-    * methods take (`returns(target, binary)`: a public method of it returns that type) -- the endpoint contract the
-    * controller serves (an `AdminUserEndpoints` object handing out the `StreamingEndpoint`s it routes). Library types
-    * (`scala.`, `java.`: the logic's function types) make no contract.
-    */
-  def required(
-      controller: Boolean,
-      seams: Seq[Seam],
-      targetOf: String => Option[String],
-      targets: Set[String] = Set.empty,
-      returns: (String, String) => Boolean = (_, _) => false): Map[String, String] =
-    if (!controller) Map.empty
-    else {
-      val data = seams.filter(s =>
-        targetOf(s.binary).isEmpty && !s.binary.startsWith("scala.") &&
-          !s.binary.startsWith("java."))
-      val contracts = targets.toSeq.sorted.flatMap { t =>
-        data
-          .find(d => returns(t, d.binary))
-          .map(d => t -> s"endpoint contract: hands out `${short(d.binary)}`, which the route methods take")
-      }
-      val seamTargets = seams.flatMap(s => targetOf(s.binary).map(_ -> s.why))
-      (contracts ++ seamTargets).toMap // a later pair for the same target wins, as the last of its group did
-    }
-
   /** Every binary name `compiled` names that ExemptionSlack reads: methods' uses and call owners, fields' types and the
     * constructors' descriptors.
     */
@@ -284,22 +188,22 @@ object ExemptionSlack {
       }
     }.toSet
 
-  /** `cls`'s [[Subject]] from the live graph: `compiled` its class files, `target` what a binary name they name counts
-    * as, `handsOut(provider, collaborator)` whether the provider returns it (asked of every pair of its targets),
-    * `returns(provider, binary)` whether it returns that type (the endpoint contracts, [[required]]), `seams` the
-    * controller seams when `controller`, `held` every class's held targets (the sum reads its holders' and its
-    * targets').
+  /** What the task reads of the live graph for every class: `target` what a binary name counts as,
+    * `handsOut(provider, collaborator)` whether the provider returns it (asked of every pair of its targets),
+    * `returns(provider, binary)` whether it returns that type (the endpoint contracts, [[ControllerSeams.required]]), `held` every
+    * class's held targets (the sum reads its holders' and its targets').
     */
-  def gather(
-      cls: String,
-      source: Source,
-      compiled: Seq[ClassReferences.Compiled],
+  final case class Live(
       target: String => Option[String],
       handsOut: (String, String) => Boolean,
       returns: (String, String) => Boolean,
-      controller: Boolean,
-      seams: Seq[Seam],
-      held: Map[String, Set[String]]): Subject = {
+      held: Map[String, Set[String]])
+
+  /** `cls`'s [[Subject]] from the live graph: `compiled` its class files, `live` what the graph answers, `seams` the
+    * controller seams when the class is a controller, none otherwise.
+    */
+  def gather(cls: String, source: Source, compiled: Seq[ClassReferences.Compiled], live: Live, seams: Seq[ControllerSeams.Seam]): Subject = {
+    val Live(target, handsOut, returns, held) = live
     val targets = held.getOrElse(cls, Set.empty[String])
     val targetOf = (namedBy(compiled) ++ seams.map(_.binary)).toSeq.flatMap(b => target(b).map(b -> _)).toMap
     Subject(
@@ -312,7 +216,7 @@ object ExemptionSlack {
         p <- targets
         c <- targets if p != c && handsOut(p, c)
       } yield p -> c,
-      required(controller, seams, targetOf.get(_), targets, returns),
+      ControllerSeams.required(seams, targetOf.get(_), targets, returns),
       held.filter { case (c, ts) => targets(c) || (c != cls && ts(cls)) }
     )
   }
@@ -335,6 +239,24 @@ object ExemptionSlack {
     else m
   }
 
+  /** Each cuttable collaborator not in a group whose methods another's strictly cover, with that other and whether it
+    * hands the first out.
+    */
+  private def coveredBy(s: Subject, used: Seq[Use], grouped: Set[String]): Seq[(String, String, Boolean)] =
+    used
+      .filter(u => u.cuttable && !grouped(u.target))
+      .flatMap { u =>
+        val covers = used
+          .filter(o =>
+            o.target != u.target && !grouped(o.target) && u.methods.subsetOf(o.methods) && u.methods != o.methods)
+          .sortBy(o => (o.methods.size, o.target))
+        covers
+          .find(o => s.handsOut((o.target, u.target)))
+          .map(o => (u.target, o.target, true))
+          .orElse(covers.headOption.map(o => (u.target, o.target, false)))
+      }
+      .sortBy(_._1)
+
   /** `s.cls`'s slack. Refuses (IllegalArgumentException) a class whose own class files are not among `s.compiled`: its
     * slack cannot be read.
     */
@@ -350,13 +272,13 @@ object ExemptionSlack {
         .map(m => (if (own(c)) enclosing(cls, m.name) else c.name.stripPrefix(cls), m))
     }
     def targetsOf(names: Iterable[String]): Set[String] = names.flatMap(s.targetOf.get).toSet
-    val building = methods.filter { case (n, _) => Constructors(n) }.map(_._2)
+    val building = methods.filter { case (n, _) => BinaryNames.Initialisers(n) }.map(_._2)
     val constructors = s.compiled.filter(_.name == cls).flatMap(_.shape.methods.filter(_.name == "<init>"))
     val parameters =
       targetsOf(constructors.flatMap(m => ClassReferences.Signatures.types(m.descriptor).map(_.replace('/', '.'))))
     val held = targetsOf(s.compiled.filter(own).flatMap(_.shape.fields).flatMap(_.types))
     val usedBy: Map[String, Set[String]] = methods
-      .filterNot { case (n, _) => Constructors(n) }
+      .filterNot { case (n, _) => BinaryNames.Initialisers(n) }
       .flatMap { case (n, m) => targetsOf(m.uses).map(_ -> n) }
       .groupBy(_._1)
       .map { case (t, ns) => t -> ns.map(_._2).toSet }
@@ -364,16 +286,20 @@ object ExemptionSlack {
       Use(
         t,
         usedBy.getOrElse(t, Set.empty[String]),
-        parameters(t),
-        building.exists(m => targetsOf(m.calls.map(_.takeWhile(_ != '#')))(t)),
-        building.exists(m => targetsOf(m.uses)(t)),
-        held(t),
-        building.exists(m =>
-          targetsOf(m.calls.collect { case c if c.endsWith("#<init>") => c.stripSuffix("#<init>") })(t)),
+        Set(
+          Option.when(parameters(t))(Contact.Parameter),
+          Option.when(building.exists(m => targetsOf(m.calls.map(_.takeWhile(_ != '#')))(t)))(Contact.CalledWhileBuilt),
+          Option.when(building.exists(m => targetsOf(m.uses)(t)))(Contact.BuiltWith),
+          Option.when(held(t))(Contact.Held),
+          Option.when(
+            building.exists(m =>
+              targetsOf(m.calls.collect { case c if c.endsWith("#<init>") => c.stripSuffix("#<init>") })(t)))(
+            Contact.Constructed)
+        ).flatten,
         s.required.get(t)
       )
     }
-    val ownMethods = methods.map(_._1).filterNot(Constructors).toSet
+    val ownMethods = methods.map(_._1).filterNot(BinaryNames.Initialisers).toSet
     val used = uses.filter(_.methods.nonEmpty)
     // a group used by one method only is that method's orchestration, no evidence of one concept: not co-used; a
     // required seam or the class's own state is in no group (wrapping it into a helper only moves it)
@@ -387,19 +313,7 @@ object ExemptionSlack {
     val grouped = groupCuts.filter(_._2.falls).flatMap(_._2.removed).toSet
     // each cuttable collaborator whose methods another's strictly cover: that one hands it out (reached through), or
     // does not
-    val covered = used
-      .filter(u => u.cuttable && !grouped(u.target))
-      .flatMap { u =>
-        val covers = used
-          .filter(o =>
-            o.target != u.target && !grouped(o.target) && u.methods.subsetOf(o.methods) && u.methods != o.methods)
-          .sortBy(o => (o.methods.size, o.target))
-        covers
-          .find(o => s.handsOut((o.target, u.target)))
-          .map(o => (u.target, o.target, true))
-          .orElse(covers.headOption.map(o => (u.target, o.target, false)))
-      }
-      .sortBy(_._1)
+    val covered = coveredBy(s, used, grouped)
     val through = covered.collect { case (a, b, true) => (a, b) }
     val products = uses.filter(_.builtHere).map(_.target).toSet
     def build(holder: String): Int = (products -- s.fanOuts.getOrElse(holder, Set.empty[String])).size
@@ -416,9 +330,9 @@ object ExemptionSlack {
            ))) ++
         uses
           .filter(u => u.cuttable && u.buildsAnother)
-          .map(u => Cut(s"take what `${short(u.target)}` builds, not `${short(u.target)}`", Set(u.target))) ++
+          .map(u => Cut(s"take what `${BinaryNames.simple(u.target)}` builds, not `${BinaryNames.simple(u.target)}`", Set(u.target))) ++
         groupCuts.map(_._2) ++
-        through.map { case (a, b) => Cut(s"ask `${short(b)}` for what `${short(a)}` answers", Set(a)) }
+        through.map { case (a, b) => Cut(s"ask `${BinaryNames.simple(b)}` for what `${BinaryNames.simple(a)}` answers", Set(a)) }
     // only forwards: every collaborator a pass-through or a product built here, and no method of its own
     val forwardsOnly = uses.nonEmpty && uses.forall(u => u.passThrough || u.builtHere) && ownMethods.isEmpty
     val fold = Option.when(forwardsOnly)(
@@ -452,7 +366,7 @@ object ExemptionSlack {
       case Some(keeper) =>
         val rest = group.filter(_ != keeper)
         Cut(
-          s"move ${methods.toSeq.sorted.mkString(", ")} into `${short(keeper)}`, which already holds ${quoted(rest)}",
+          s"move ${methods.toSeq.sorted.mkString(", ")} into `${BinaryNames.simple(keeper)}`, which already holds ${quoted(rest)}",
           rest.toSet)
       case None =>
         Cut(
@@ -469,7 +383,7 @@ object ExemptionSlack {
       target: String => Option[String],
       collaborator: String): Boolean =
     compiled.exists(_.shape.methods.exists { m =>
-      !m.isPrivate && !Constructors(m.name) && !m.name.contains("$anonfun") &&
+      !m.isPrivate && !BinaryNames.Initialisers(m.name) && !m.name.contains("$anonfun") &&
       ClassReferences.Signatures
         .types(m.descriptor.substring(m.descriptor.indexOf(')') + 1))
         .exists(t => target(t.replace('/', '.')).contains(collaborator))
@@ -495,8 +409,7 @@ object ExemptionSlack {
           .orElse(targets.toSeq.sorted.find(t => g.supertypes.getOrElse(t, Set.empty[String])(top)))
     }
 
-  private def short(name: String): String = name.substring(name.lastIndexOf('.') + 1)
-  private def quoted(ts: Seq[String]): String = ts.map(t => s"`${short(t)}`").mkString(", ")
+  private def quoted(ts: Seq[String]): String = ts.map(t => s"`${BinaryNames.simple(t)}`").mkString(", ")
 
   /** The markdown report of every class's slack; `why`: each collaborator's verdict (collaborators.tsv's); `preface`:
     * lines after the summary (the required seams and how many controllers hold each). Refuses
@@ -521,7 +434,7 @@ object ExemptionSlack {
       s"read (${slacks.count(_.source != Frozen)} exemptions, ${slacks.count(_.source == Frozen)} frozen rows); " +
       s"${within.size} would come within the limit ($limit)" +
       (if (within.isEmpty) "."
-       else ": " + within.map(s => s"`${short(s.cls)}` ${estimate(s)}").mkString(", ") + ".")
+       else ": " + within.map(s => s"`${BinaryNames.simple(s.cls)}` ${estimate(s)}").mkString(", ") + ".")
     if (preface.nonEmpty) { out += ""; out ++= preface }
     slacks.sortBy(s => (s.after - s.fanOut, s.cls)).foreach { s =>
       val verdict =
@@ -554,8 +467,8 @@ object ExemptionSlack {
                            .map(g => s"**co-used** with ${quoted(g.filter(_ != u.target))}"),
                          s.through
                            .find(_._1 == u.target)
-                           .map(b => s"**reached through** `${short(b._2)}`, which hands it out"),
-                         s.beside.find(_._1 == u.target).map(b => s"only beside `${short(b._2)}`")
+                           .map(b => s"**reached through** `${BinaryNames.simple(b._2)}`, which hands it out"),
+                         s.beside.find(_._1 == u.target).map(b => s"only beside `${BinaryNames.simple(b._2)}`")
                        ).flatten)
         val where = if (u.methods.isEmpty) "no method" else u.methods.toSeq.sorted.mkString(", ")
         out += s"- `${u.target}` (${why(u.target)}): $where${if (flags.isEmpty) "" else " -- " + flags.mkString("; ")}"

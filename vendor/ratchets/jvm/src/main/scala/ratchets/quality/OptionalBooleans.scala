@@ -14,28 +14,20 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   */
 object OptionalBooleans {
 
-  /** One three-state Boolean: where it is, and how it was written. */
-  final case class Hit(path: String, line: Int, written: String)
+  import SourceHits.Hit
 
   /** The hits of `sources` (path -> text), in path and line order; a source scalameta cannot parse fails, naming it. */
-  def of(sources: Seq[(String, String)]): Seq[Hit] =
-    sources.flatMap { (path, text) =>
-      MethodMeasures.parse(path, text) match {
-        case Left(error) => throw new IllegalStateException(s"optional-boolean: cannot parse $path: $error")
-        case Right(tree) => hitsIn(path, tree)
-      }
-    }
+  def of(sources: Seq[(String, String)]): Seq[Hit] = SourceHits.in("optional-boolean", sources)(hitsIn)
 
   /** The rows bin/quality_ratchet.py holds: the limit, then a row per source holding one (its count). */
   def rows(hits: Seq[Hit]): Seq[String] =
     "limit\toptional-boolean\t0" +:
-      hits.groupBy(_.path).toSeq.sortBy(_._1).map((path, found) => s"optional-boolean\t$path\t${found.size}")
+      SourceHits.countRows("optional-boolean", hits)
 
   /** One line a three-state Boolean for bin/ratchet-explain:
     * `optional-boolean<TAB><path><TAB>finding<TAB><path>:<line><TAB><as written>`.
     */
-  def explained(hits: Seq[Hit]): Seq[String] =
-    hits.map(hit => s"optional-boolean\t${hit.path}\tfinding\t${hit.path}:${hit.line}\t${hit.written}")
+  def explained(hits: Seq[Hit]): Seq[String] = SourceHits.explained("optional-boolean", hits)
 
   private def hitsIn(path: String, tree: Tree): Seq[Hit] =
     tree

@@ -12,30 +12,22 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   */
 object ListEmpties {
 
-  /** One empty List: where it is, and how it was written. */
-  final case class Hit(path: String, line: Int, written: String)
+  import SourceHits.Hit
 
   /** The hits of `sources` (path -> text), in path and line order; a source scalameta cannot parse fails, naming it. */
-  def of(sources: Seq[(String, String)]): Seq[Hit] =
-    sources.flatMap { (path, text) =>
-      MethodMeasures.parse(path, text) match {
-        case Left(error) => throw new IllegalStateException(s"list-empty: cannot parse $path: $error")
-        case Right(tree) => hitsIn(path, tree)
-      }
-    }
+  def of(sources: Seq[(String, String)]): Seq[Hit] = SourceHits.in("list-empty", sources)(hitsIn)
 
   /** The rows bin/quality_ratchet.py holds: the vacuity floor's count, the limit, then a row per source holding an
     * empty List (its count).
     */
   def rows(sources: Int, hits: Seq[Hit]): Seq[String] =
     Seq(s"scanned\tlist-empty-sources\t$sources", "limit\tlist-empty\t0") ++
-      hits.groupBy(_.path).toSeq.sortBy(_._1).map((path, found) => s"list-empty\t$path\t${found.size}")
+      SourceHits.countRows("list-empty", hits)
 
   /** One line an empty List for bin/ratchet-explain:
     * `list-empty<TAB><path><TAB>finding<TAB><path>:<line><TAB><as written>`.
     */
-  def explained(hits: Seq[Hit]): Seq[String] =
-    hits.map(hit => s"list-empty\t${hit.path}\tfinding\t${hit.path}:${hit.line}\t${hit.written}")
+  def explained(hits: Seq[Hit]): Seq[String] = SourceHits.explained("list-empty", hits)
 
   private def hitsIn(path: String, tree: Tree): Seq[Hit] =
     tree

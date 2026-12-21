@@ -32,6 +32,15 @@ object CouplingAnalysis {
       compiled: Seq[ClassReferences.Compiled],
       text: String)
 
+  /** One production source read: its class files (without bodies), what the data rules read of it, and, for a source of
+    * two or more top-level classes, what corrects Zinc's record of it.
+    */
+  final private case class SourceRead(
+      source: ProductionSource,
+      compiled: Seq[ClassReferences.Compiled],
+      shape: DataCoupling.SourceShape,
+      shared: Option[SharedSource])
+
   /** The graph, and what the data rules measure over it (project/DataCoupling.scala), from one reading of the class
     * files: each source's written code is read beside them and let go with it, so the heap never holds both for the
     * whole tree.
@@ -40,50 +49,108 @@ object CouplingAnalysis {
       repo: Path,
       all: Seq[ExportedModule],
       rules: MeasureRules,
-      infrastructure: Set[String] = Set.empty): (Coupling.Graph, DataCoupling.Measured) = {
-    // class -> its top-level class, and top-level class -> (module, abstract), for production sources only
-    val topOf = scala.collection.mutable.Map.empty[String, String]
-    val types = Seq.newBuilder[Coupling.Type]
-    val shared = Seq.newBuilder[SharedSource]
-    val compiledAll = Seq.newBuilder[ClassReferences.Compiled]
-    val shapes = Seq.newBuilder[DataCoupling.SourceShape]
-    productionSources(all).foreach { source =>
-      import source.{unit => a, names, tops}
-      names.foreach(n => topOf(n) = tops(Coupling.normalize(n)))
-      // a type is abstract when its recorded API says so, under its own name or its object's
-      tops.values.toSeq.distinct.foreach { t =>
-        types += Coupling.Type(t, source.module, names.exists(n => Coupling.normalize(n) == t && a.abstractClasses(n)))
-      }
-      val branching = read(a, source.file)
-      val text = new String(Files.readAllBytes(pathOf(repo, source.file)), "UTF-8")
-      shapes += shapeOf(source, branching, new WrittenCode.Source(text, WrittenCode.Language.of(source.file)))
-      val compiled = branching.map(_.withoutBodies)
-      compiledAll ++= compiled
-      if (tops.values.toSet.size > 1) {
-        val binaries = names
-          .flatMap(n => a.binariesOf.getOrElse(n, Nil).map(_ -> tops(Coupling.normalize(n))))
-          .toMap
-        shared += SharedSource(binaries, compiled, text)
-      }
+      infrastructure: Set[String] = Set.empty): (Coupling.Graph, DataCoupling.Measured) =
+    assemble(productionSources(all).map(readSource(repo, _)), all, rules, infrastructure)
+
+  /** The only reads of [[graph]]: a source's class files and its text. */
+  private def readSource(repo: Path, source: ProductionSource): SourceRead = {
+    val branching = read(source.unit, source.file)
+    val text = new String(Files.readAllBytes(pathOf(repo, source.file)), "UTF-8")
+    sourceRead(source, branching, text)
+  }
+
+  private def sourceRead(source: ProductionSource, branching: Seq[ClassReferences.Compiled], text: String): SourceRead = {
+    val compiled = branching.map(_.withoutBodies)
+    val shared = Option.when(source.tops.values.toSet.size > 1) {
+      val binaries = source.names
+        .flatMap(n => source.unit.binariesOf.getOrElse(n, Nil).map(_ -> source.tops(Coupling.normalize(n))))
+        .toMap
+      SharedSource(binaries, compiled, text)
     }
+    val shape = shapeOf(source, branching, new WrittenCode.Source(text, WrittenCode.Language.of(source.file)))
+    SourceRead(source, compiled, shape, shared)
+  }
+
+  /** Each type of a source: abstract when its recorded API says so, under its own name or its object's. */
+  private def typesOf(source: ProductionSource): Seq[Coupling.Type] =
+    source.tops.values.toSeq.distinct.map { t =>
+      Coupling.Type(
+        t,
+        source.module,
+        source.names.exists(n => Coupling.normalize(n) == t && source.unit.abstractClasses(n)))
+    }
+
+  private def assemble(
+      reads: Seq[SourceRead],
+      all: Seq[ExportedModule],
+      rules: MeasureRules,
+      infrastructure: Set[String]): (Coupling.Graph, DataCoupling.Measured) = {
+    // class -> its top-level class, for production sources only
+    val topOf: Map[String, String] =
+      reads.flatMap(r => r.source.names.map(n => n -> r.source.tops(Coupling.normalize(n)))).toMap
+    val sources = reads.flatMap(_.shared)
     val sourceNameOf: Map[String, String] = binarySources(all)
     val topOfBinary: Map[String, String] = sourceNameOf.collect {
       case (binary, name) if topOf.contains(name) => binary -> topOf(name)
     }
-    val raw = all
-      .flatMap { a =>
-        a.internalDependencies ++
-          a.externalDependencies.map { case (from, to) => from -> sourceNameOf.getOrElse(to, to) }
-      }
-      .filter { case (from, to) => topOf.contains(from) && topOf.contains(to) && topOf(from) != topOf(to) }
+    val raw = dependenciesOf(all, sourceNameOf, topOf)
     val zinc = raw.map { case (from, to) => topOf(from) -> topOf(to) }.toSet
     // the named types (a nested one too: `Outer.Row`) each edge's target side is, as Zinc records them
     val zincUses: Map[(String, String), Set[String]] =
       raw.groupBy { case (from, to) => (topOf(from), topOf(to)) }.map { case (k, v) =>
         k -> v.map(e => Coupling.normalize(e._2)).toSet
       }
-    val sources = shared.result()
-    val edges = sources.foldLeft(zinc) { (edges, s) =>
+    val edges = withoutImportCharges(zinc, sources, topOfBinary)
+    // DATA OR COLLABORATOR, judged per named type -- a nested one by itself, an object apart from its companion class: a
+    // binary name's named type (a local or anonymous class folds into its enclosing one), and each one's top-level type
+    val compiled = reads.flatMap(_.compiled)
+    val (unitOfBinary, topOfUnit) = unitsOf(sourceNameOf, topOf)
+    val unitOf: String => Option[String] = Coupling.foldBinary(_, unitOfBinary)
+    val reasons = Coupling.Collaborators.classify(compiled, unitOf, rules.knowledge, infrastructure)
+    val classFileUses = classFileUsesOf(compiled, topOfBinary, unitOf)
+    val graphEdges = edges ++ sources.flatMap(s => Coupling.sameFileEdges(s.compiled, s.tops))
+    val topOfNamed: String => String = u => topOfUnit.getOrElse(u, u)
+    def coupledBy(collaborator: String => Boolean): Set[(String, String)] =
+      Coupling.Collaborators.coupledEdges(graphEdges, classFileUses, zincUses, topOfNamed, collaborator)
+    val graph = Coupling.Graph(
+      reads.flatMap(r => typesOf(r.source)).sortBy(_.name),
+      graphEdges,
+      Coupling.Collaborators.data(topOfUnit.keys.toSeq, reasons),
+      reasons,
+      Some(coupledBy(reasons.contains)),
+      Coupling.supertypeClosure(parentsOf(compiled, unitOfBinary, topOfUnit, topOfBinary)),
+      rootPackage = rules.root,
+      abstractness = rules.abstractness
+    )
+    (graph, DataCoupling.measure(graph, reads.map(_.shape), coupledBy, topOfNamed, infrastructure))
+  }
+
+  /** Each binary name's named type (`unitOfBinary`) and each named type's top-level type (`topOfUnit`). */
+  private def unitsOf(
+      sourceNameOf: Map[String, String],
+      topOf: Map[String, String]): (Map[String, String], Map[String, String]) = {
+    val named = sourceNameOf.collect { case (binary, name) if topOf.contains(name) => (binary, name, Coupling.Collaborators.unitOf(binary, name)) }
+    (named.map { case (binary, _, unit) => binary -> unit }.toMap, named.map { case (_, name, unit) => unit -> topOf(name) }.toMap)
+  }
+
+  /** The class -> class dependencies between two top-level classes of the production sources, Zinc's record. */
+  private def dependenciesOf(
+      all: Seq[ExportedModule],
+      sourceNameOf: Map[String, String],
+      topOf: Map[String, String]): Seq[(String, String)] =
+    all
+      .flatMap { a =>
+        a.internalDependencies ++
+          a.externalDependencies.map { case (from, to) => from -> sourceNameOf.getOrElse(to, to) }
+      }
+      .filter { case (from, to) => topOf.contains(from) && topOf.contains(to) && topOf(from) != topOf(to) }
+
+  /** `zinc` with a file's import charge taken off the classes it was wrongly charged to. */
+  private def withoutImportCharges(
+      zinc: Set[(String, String)],
+      sources: Seq[SharedSource],
+      topOfBinary: Map[String, String]): Set[(String, String)] =
+    sources.foldLeft(zinc) { (edges, s) =>
       Coupling.importOwner(s.text, s.tops.values.toSet).fold(edges) { owner =>
         Coupling.withoutImportCharge(
           edges,
@@ -92,28 +159,24 @@ object CouplingAnalysis {
           s.tops.values.toSet)
       }
     }
-    // DATA OR COLLABORATOR, judged per named type -- a nested one by itself, an object apart from its companion class: a
-    // binary name's named type (a local or anonymous class folds into its enclosing one), and each one's top-level type
-    val compiled = compiledAll.result()
-    val unitOfBinary: Map[String, String] = sourceNameOf.collect {
-      case (binary, name) if topOf.contains(name) => binary -> Coupling.Collaborators.unitOf(binary, name)
-    }
-    val topOfUnit: Map[String, String] = sourceNameOf.collect {
-      case (binary, name) if topOf.contains(name) => Coupling.Collaborators.unitOf(binary, name) -> topOf(name)
-    }
-    val unitOf: String => Option[String] = Coupling.foldBinary(_, unitOfBinary)
-    val reasons = Coupling.Collaborators.classify(compiled, unitOf, rules.knowledge, infrastructure)
-    val classFileUses: Map[String, Set[String]] = compiled
+
+  /** Each top-level class -> the named types its class files use. */
+  private def classFileUsesOf(
+      compiled: Seq[ClassReferences.Compiled],
+      topOfBinary: Map[String, String],
+      unitOf: String => Option[String]): Map[String, Set[String]] =
+    compiled
       .flatMap(c => Coupling.foldBinary(c.name, topOfBinary).map(_ -> c.uses.flatMap(u => unitOf(u).toSeq)))
       .groupBy(_._1)
       .map { case (k, v) => k -> v.flatMap(_._2).toSet }
-    val typed = types.result().sortBy(_.name)
-    val graphEdges = edges ++ sources.flatMap(s => Coupling.sameFileEdges(s.compiled, s.tops))
-    val topOfNamed: String => String = u => topOfUnit.getOrElse(u, u)
-    def coupledBy(collaborator: String => Boolean): Set[(String, String)] =
-      Coupling.Collaborators.coupledEdges(graphEdges, classFileUses, zincUses, topOfNamed, collaborator)
-    // each top-level type's own parents (its class's and its object's, not a nested class's), as top-level types
-    val parents: Map[String, Set[String]] = compiled
+
+  /** Each top-level type's own parents (its class's and its object's, not a nested class's), as top-level types. */
+  private def parentsOf(
+      compiled: Seq[ClassReferences.Compiled],
+      unitOfBinary: Map[String, String],
+      topOfUnit: Map[String, String],
+      topOfBinary: Map[String, String]): Map[String, Set[String]] =
+    compiled
       .flatMap { c =>
         unitOfBinary
           .get(c.name)
@@ -127,18 +190,6 @@ object CouplingAnalysis {
       }
       .groupBy(_._1)
       .map { case (k, v) => k -> v.flatMap(_._2).toSet }
-    val graph = Coupling.Graph(
-      typed,
-      graphEdges,
-      Coupling.Collaborators.data(topOfUnit.keys.toSeq, reasons),
-      reasons,
-      Some(coupledBy(reasons.contains)),
-      Coupling.supertypeClosure(parents),
-      rootPackage = rules.root,
-      abstractness = rules.abstractness
-    )
-    (graph, DataCoupling.measure(graph, shapes.result(), coupledBy, topOfNamed, infrastructure))
-  }
 
   /** What the data rules read of one source: `classes`, its class files with their branches, folded into named types.
     */
@@ -176,18 +227,30 @@ object CouplingAnalysis {
   def classFiles(
       all: Seq[ExportedModule],
       tops: Set[String]): (Map[String, Seq[ClassReferences.Compiled]], Map[String, String]) = {
+    val (needed, topOfBinary) = neededFor(all, tops)
+    val files = needed.flatMap(source => read(source.unit, source.file))
+    (groupedByTop(files, tops, topOfBinary), topOfBinary)
+  }
+
+  /** The sources holding one of the production classes `tops`, and every production binary name's top-level class. */
+  private def neededFor(all: Seq[ExportedModule], tops: Set[String]): (Seq[ProductionSource], Map[String, String]) = {
     val sources = productionSources(all)
     val topOf: Map[String, String] =
       sources.flatMap(source => source.names.map(n => n -> source.tops(Coupling.normalize(n)))).toMap
     val topOfBinary = binarySources(all).collect {
       case (binary, name) if topOf.contains(name) => binary -> topOf(name)
     }
-    val files = sources
-      .filter(_.tops.values.exists(tops))
-      .flatMap(source => read(source.unit, source.file))
-      .flatMap(c => Coupling.foldBinary(c.name, topOfBinary).filter(tops).map(_ -> c))
-    (files.groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }, topOfBinary)
+    (sources.filter(_.tops.values.exists(tops)), topOfBinary)
   }
+
+  private def groupedByTop(
+      files: Seq[ClassReferences.Compiled],
+      tops: Set[String],
+      topOfBinary: Map[String, String]): Map[String, Seq[ClassReferences.Compiled]] =
+    files
+      .flatMap(c => Coupling.foldBinary(c.name, topOfBinary).filter(tops).map(_ -> c))
+      .groupBy(_._1)
+      .map { case (k, v) => k -> v.map(_._2) }
 
   /** A production source (under its module's `src/main/`; generated ones left out): its module, the module's export,
     * the source's path from the repository root, its class names and each one's top-level class (normalized).

@@ -3,7 +3,6 @@ package ratchets.quality
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
-import scala.jdk.CollectionConverters.*
 import scala.meta.*
 import scala.meta.transversers.XtensionCollectionLikeUI
 
@@ -64,16 +63,18 @@ object PortDecorators {
 
   /** Every source measured: the production ones and the test trees', the measures' fixtures aside. Sorted by path. */
   def sources(root: Path, rules: MeasureRules): Seq[SourceFile] = {
-    val listed = Files.list(root)
-    val modules = try listed.iterator.asScala.filter(Files.isDirectory(_)).toList finally listed.close()
+    val modules = QualityReport.topLevel(root)
+    (QualityReport.productionFiles(root, modules, rules) ++ testFiles(root, modules, rules)).distinct
+      .map(QualityReport.read(root, _))
+      .distinctBy(_.path)
+      .sortBy(_.path)
+  }
+
+  /** Every test Scala file: the test trees of each module and the test kits' main trees. */
+  private def testFiles(root: Path, modules: Seq[Path], rules: MeasureRules): Seq[Path] = {
     val trees = modules.flatMap(m => TestTrees.map(m.resolve(_))) ++
       rules.testKitModules.map(k => root.resolve(k).resolve("src/main/scala"))
-    val tests = trees.distinct.filter(Files.isDirectory(_)).flatMap { tree =>
-      val walk = Files.walk(tree)
-      try walk.iterator.asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(".scala")).toList
-      finally walk.close()
-    }.map(p => SourceFile(root.relativize(p).toString, new String(Files.readAllBytes(p), StandardCharsets.UTF_8)))
-    (QualityReport.productionSources(root, rules) ++ tests).distinctBy(_.path).sortBy(_.path)
+    trees.distinct.filter(Files.isDirectory(_)).flatMap(QualityReport.scalaFiles)
   }
 
   /** The registered ports of the port table under `root`; none when it is absent. */

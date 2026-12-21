@@ -96,10 +96,12 @@ object BytecodeMeasures {
 
 import BytecodeMeasures.*
 
-/** `--root R --exports E --layers L --exemptions X [--measure-rules M] <rows out> [<markdown out> [<edges out>
+/** `--root R --exports E --layers L --exemptions X [--measure-rules M] [--exempted OUT] <rows out> [<markdown out> [<edges out>
   * [<fanouts out> [<collaborators out> [<shapes out>]]]]]`: the production code's coupling rows (the shape of the
   * consumer's coupling baseline) and, given more paths, the human report, every class reference, every class's held
-  * fan-out, every type's verdict, and what is behind every value of the data rules.
+  * fan-out, every type's verdict, and what is behind every value of the data rules. `--exempted OUT` writes each
+  * exemption row's measured value, limit and verdict ([[ExemptionStatus]]); a stale or gone row is refused after every
+  * output is written (stderr, exit 1), a row that cannot be measured is exit 2.
   */
 object CouplingReport {
   def main(args: Array[String]): Unit = {
@@ -116,19 +118,24 @@ object CouplingReport {
     val dataRows = DataCoupling.all(inputs.data, exemptions)
     writeLines(
       outs(0),
-      Coupling.BaselineHeader ++
-        Coupling.baselineRows(graph, layers = Some(layers), exemptions = exemptions) ++
+      CouplingBaseline.BaselineHeader ++
+        CouplingBaseline.baselineRows(graph, layers = Some(layers), exemptions = exemptions) ++
         DataCoupling.baselineRows(dataRows, exemptions))
     if (outs.size >= 2)
-      write(outs(1), Coupling.report(graph, in.declared, layers = Some(layers), exemptions = exemptions))
+      write(outs(1), CouplingBaseline.report(graph, in.declared, layers = Some(layers), exemptions = exemptions))
     if (outs.size >= 3) writeLines(outs(2), Coupling.edgeRows(graph))
     if (outs.size >= 4) writeLines(outs(3), Coupling.fanOutRows(graph, exemptions))
     if (outs.size >= 5) writeLines(outs(4), Coupling.collaboratorRows(graph))
     if (outs.size == 6) writeLines(outs(5), DataCoupling.evidenceRows(inputs.data, dataRows))
+    val statuses = ExemptionStatus.statuses(ExemptionStatus.Measure(graph, inputs.data, dataRows), exemptions)
+    a.options.get("--exempted").foreach(out => writeLines(Paths.get(out), ExemptionStatus.lines(statuses)))
     println(
       s"couplingReport: ${graph.types.size} classes (${graph.data.size} data), ${graph.known.size} dependencies " +
         s"(${graph.coupled.size} on collaborators), ${milliseconds(started)} ms after the compiles, " +
-        s"to ${a.positional.mkString(" and ")}")
+        s"to ${a.positional.mkString(" and ")}; ${exemptions.rows.size} exemption rows, ${statuses.count(_.refusal.isDefined)} refused")
+    ExemptionStatus.refusals(statuses).foreach(System.err.println)
+    val code = ExemptionStatus.exitCode(statuses)
+    if (code != 0) sys.exit(code)
   }
 }
 
@@ -148,7 +155,7 @@ object EffectSites {
     val sources = CouplingAnalysis.sourceClasses(units)
     val rules = MixedEffects.Rules.parse(readLines(a.path("--effect-rules"))).copy(knowledge = measureRules(a).knowledge)
     val sites = MixedEffects.sites(sources, rules)
-    val touches = MixedEffects.touches(sources, rules)
+    val touches = DirectTouches.touches(sources, rules)
     // a vacuity floor: a measure that saw no site in the whole production code read nothing
     if (sites.isEmpty)
       throw new IllegalStateException(s"effectSites: no effect site in ${sources.size} sources: the class files were not read")
@@ -196,7 +203,7 @@ object CouplingSimulate {
     if (a.positional.size == 3)
       writeLines(
         Paths.get(a.positional(2)),
-        Coupling.BaselineHeader ++
+        CouplingBaseline.BaselineHeader ++
           CouplingSimulation.simulate(inputs.graph, inputs.layerLines, inputs.exemptions, moves).rowsAfter)
   }
 }
@@ -224,7 +231,7 @@ object ExemptionSlackReport {
       subjects.map(_._1).toSet ++ subjects.flatMap(s => held.getOrElse(s._1, Set.empty[String])) ++ interpreter)
     val topOf: String => Option[String] = b => Coupling.foldBinary(b, topOfBinary)
     def own(cls: String) = files.getOrElse(cls, Nil).filter(c => c.name == cls || c.name == cls + "$")
-    val side = ExemptionSlack.controllerSide(
+    val side = ControllerSeams.controllerSide(
       in.rules.controllers,
       own,
       cls => graph.supertypes.getOrElse(cls, Set.empty[String]),
@@ -236,12 +243,12 @@ object ExemptionSlackReport {
         cls,
         source,
         files.getOrElse(cls, Nil),
-        ExemptionSlack.target(cls, targets, graph, exemptions, topOf),
-        (provider, collaborator) => ExemptionSlack.handsOut(own(provider), topOf, collaborator),
-        (provider, binary) => ExemptionSlack.handsOut(own(provider), b => Some(b), binary),
-        side.isController(cls),
-        side.seams,
-        held
+        ExemptionSlack.Live(
+          ExemptionSlack.target(cls, targets, graph, exemptions, topOf),
+          (provider, collaborator) => ExemptionSlack.handsOut(own(provider), topOf, collaborator),
+          (provider, binary) => ExemptionSlack.handsOut(own(provider), b => Some(b), binary),
+          held),
+        if (side.isController(cls)) side.seams else Nil
       )
     }
     val why: String => String =
@@ -271,12 +278,12 @@ object DeadCodeReport {
     val exports = a.path("--exports")
     val modules = readLines(exports.resolve("dead-code-modules.tsv")).filter(_.nonEmpty).map { line =>
       val Array(module, kind) = line.split("\t", -1)
-      module -> (kind == "production")
+      module -> (if (kind == "production") DeadCode.SourceSide.Main else DeadCode.SourceSide.Test)
     }
-    val units = modules.flatMap { case (module, production) =>
+    val units = modules.flatMap { case (module, side) =>
       Seq(
-        DeadCodeAnalysis.Analysed(module, testSide = !production, ExportedModule.read(exports.resolve(s"$module.tsv"))),
-        DeadCodeAnalysis.Analysed(module, testSide = true, ExportedModule.read(exports.resolve(s"$module.test.tsv"))))
+        DeadCodeAnalysis.Analysed(module, side, ExportedModule.read(exports.resolve(s"$module.tsv"))),
+        DeadCodeAnalysis.Analysed(module, DeadCode.SourceSide.Test, ExportedModule.read(exports.resolve(s"$module.test.tsv"))))
     }
     // a guard on the unit list itself: every module is read, production and test-side
     val missing = modules.map(_._1).diff(units.map(_.module).distinct)

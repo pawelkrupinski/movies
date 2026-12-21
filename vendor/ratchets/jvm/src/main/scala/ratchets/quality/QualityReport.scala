@@ -112,13 +112,15 @@ object QualityReport {
   private val Usage =
     "ratchets.quality.QualityReport --root <repository> --rows <out> --tasty-inputs <in> --effects <in> --touches <in> [--construction <in>] [--collaborators <in>] [--report <markdown out>] [--files <out>] [--explain <out>]"
 
+  /** The `--key value` pairs of a command line; refuses (IllegalArgumentException, `usage`) an odd count or a missing `required` key. */
+  private[quality] def options(args: Array[String], required: Seq[String], usage: String): Map[String, String] = {
+    val pairs = args.grouped(2).collect { case Array(key, value) => key -> value }.toMap
+    if (args.length % 2 != 0 || !required.forall(pairs.contains)) throw new IllegalArgumentException(usage)
+    pairs
+  }
+
   def main(args: Array[String]): Unit = {
-    val options = args.grouped(2).collect { case Array(key, value) => key -> value }.toMap
-    if (
-      args.length % 2 != 0 || !options.contains("--root") || !options.contains("--rows") ||
-      !options.contains("--tasty-inputs") || !options.contains("--effects") || !options.contains("--touches")
-    )
-      throw new IllegalArgumentException(Usage)
+    val options = this.options(args, Seq("--root", "--rows", "--tasty-inputs", "--effects", "--touches"), Usage)
     val started = System.nanoTime
     val root = Paths.get(options("--root"))
     val rules = measureRules(root)
@@ -225,20 +227,23 @@ object QualityReport {
   }
 
   /** Every production Scala source under `root`, sorted by path. */
-  def productionSources(root: Path, rules: MeasureRules): Seq[SourceFile] = {
-    val modules = Files.list(root)
-    val mains =
-      try
-        modules.iterator.asScala.toList
-          .map(_.resolve("src").resolve("main").resolve("scala"))
-          .filter(Files.isDirectory(_))
-      finally modules.close()
-    mains
+  def productionSources(root: Path, rules: MeasureRules): Seq[SourceFile] =
+    productionFiles(root, topLevel(root), rules).map(read(root, _)).sortBy(_.path)
+
+  /** The entries of `root` itself: its modules' directories and the files beside them. */
+  def topLevel(root: Path): List[Path] = {
+    val listed = Files.list(root)
+    try listed.iterator.asScala.toList
+    finally listed.close()
+  }
+
+  /** Every production Scala file of the `modules` (entries of `root`), unread. */
+  def productionFiles(root: Path, modules: Seq[Path], rules: MeasureRules): Seq[Path] =
+    modules
+      .map(_.resolve("src").resolve("main").resolve("scala"))
+      .filter(Files.isDirectory(_))
       .filterNot(main => rules.excludedModules.contains(root.relativize(main).getName(0).toString))
       .flatMap(scalaFiles)
-      .map(read(root, _))
-      .sortBy(_.path)
-  }
 
   /** The source at `file`, its path made relative to `root`. */
   def read(root: Path, file: Path): SourceFile =
@@ -246,11 +251,9 @@ object QualityReport {
 
   /** The main and test sources of every top-level module; the value-class check reads all of them. */
   def allSources(root: Path): Seq[SourceFile] = {
-    val modules = Files.list(root)
-    val sourceRoots =
-      try modules.iterator.asScala.toList.map(_.resolve("src")).filter(Files.isDirectory(_))
-      finally modules.close()
-    sourceRoots
+    topLevel(root)
+      .map(_.resolve("src"))
+      .filter(Files.isDirectory(_))
       .flatMap(scalaFiles)
       .map(p => SourceFile(root.relativize(p).toString, new String(Files.readAllBytes(p), StandardCharsets.UTF_8)))
       .sortBy(_.path)
@@ -268,7 +271,8 @@ object QualityReport {
       .sortBy(_._1)
       .map((key, hits) => s"value-class-lambda\t$key\t${hits.size}")
 
-  private def scalaFiles(directory: Path): List[Path] = {
+  /** Every `.scala` file under `directory`. */
+  def scalaFiles(directory: Path): List[Path] = {
     val walk = Files.walk(directory)
     try walk.iterator.asScala.filter(p => Files.isRegularFile(p) && p.toString.endsWith(".scala")).toList
     finally walk.close()
@@ -439,7 +443,7 @@ object QualityReport {
       Seq("", "| source | lines |", "|---|---|") ++ longestSources
   }
 
-  private def write(path: String, lines: Seq[String]): Unit = {
+  private[quality] def write(path: String, lines: Seq[String]): Unit = {
     val target = Paths.get(path)
     Option(target.toAbsolutePath.getParent).foreach(Files.createDirectories(_))
     Files.write(target, lines.mkString("", "\n", "\n").getBytes(StandardCharsets.UTF_8))

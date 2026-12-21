@@ -11,7 +11,7 @@ import java.nio.file.{Files, Path}
 object DeadCodeAnalysis {
 
   /** One compile analysis: its module and whether every source in it is test-side. */
-  final case class Analysed(module: String, testSide: Boolean, analysis: ExportedModule)
+  final case class Analysed(module: String, side: DeadCode.SourceSide, analysis: ExportedModule)
 
   def model(repo: Path, units: Seq[Analysed]): DeadCode.Model = {
     val sourceNameOf: Map[String, String] =
@@ -20,7 +20,7 @@ object DeadCodeAnalysis {
     val sources = units.flatMap { u =>
       val a = u.analysis
       a.classesBySource.map { case (path, names) =>
-        val source = DeadCode.Source(u.module, path, u.testSide, names)
+        val source = DeadCode.Source(u.module, path, u.side, names)
         if (!source.production) { if (path.endsWith(".java")) source.copy(text = text(path)) else source }
         else
           source.copy(
@@ -73,21 +73,30 @@ object DeadCodeAnalysis {
   def libraryMethods(jars: Seq[File]): (String => Set[String], () => Unit) = {
     val loader = new java.net.URLClassLoader(jars.map(_.toURI.toURL).toArray, ClassLoader.getPlatformClassLoader)
     val cache = scala.collection.mutable.Map.empty[String, Set[String]]
-    val methods = (binary: String) =>
-      cache.getOrElseUpdate(
-        binary,
-        scala.util.Try(Class.forName(binary, false, loader)).toOption match {
-          case None    => Set.empty[String]
-          case Some(c) =>
-            Iterator
-              .unfold[Class[?], Option[Class[?]]](Some(c))(_.map(k => (k, Option(k.getSuperclass))))
-              .flatMap(k => allInterfaces(k) + k)
-              .flatMap(i => scala.util.Try((i.getDeclaredMethods ++ i.getMethods).map(_.getName).toSeq).getOrElse(Nil))
-              .toSet
-        }
-      )
+    val methods = (binary: String) => cache.getOrElseUpdate(binary, declaredMethods(loadClass(binary, loader)))
     (methods, () => loader.close())
   }
+
+  /** The class `binary` names in the consumer's jars; none for a class they do not hold (a JDK or library class absent
+    * from them is no dead-code finding) or one whose own dependencies are missing.
+    */
+  private def loadClass(binary: String, loader: ClassLoader): Option[Class[?]] =
+    try Some(Class.forName(binary, false, loader))
+    catch { case _: ClassNotFoundException | _: LinkageError => None }
+
+  /** The method names `c` and its supertypes declare; none for a type whose members cannot be linked. */
+  private def declaredMethods(c: Option[Class[?]]): Set[String] =
+    c.fold(Set.empty[String]) { c =>
+      Iterator
+        .unfold[Class[?], Option[Class[?]]](Some(c))(_.map(k => (k, Option(k.getSuperclass))))
+        .flatMap(k => allInterfaces(k) + k)
+        .flatMap(namesOf)
+        .toSet
+    }
+
+  private def namesOf(i: Class[?]): Seq[String] =
+    try (i.getDeclaredMethods ++ i.getMethods).map(_.getName).toSeq
+    catch { case _: LinkageError => Nil }
 
   private def allInterfaces(c: Class[?]): Set[Class[?]] =
     c.getInterfaces.toSet.flatMap((i: Class[?]) => allInterfaces(i) + i)

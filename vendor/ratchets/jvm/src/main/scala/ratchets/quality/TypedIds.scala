@@ -124,7 +124,7 @@ object TypedIds {
   def of(path: String, tree: Tree, rules: MeasureRules): Seq[Safety.Finding] = {
     val serialisedClasses = serialised(tree)
     def found(name: String, tpe: Type, at: Tree): Seq[Safety.Finding] =
-      if ((isIdName(name) || rules.idNames(name)) && !rules.notEntityIds(name) && isBare(tpe))
+      if ((isIdName(name) || rules.idNames(name)) && !rules.notEntityIdNames(name) && isBare(tpe))
         Seq(Safety.Finding(at.pos.startLine + 1, s"$name: ${tpe.syntax}"))
       else Nil
     def names(pats: Seq[Pat]): Seq[String] = pats.collect { case v: Pat.Var => v.name.value }

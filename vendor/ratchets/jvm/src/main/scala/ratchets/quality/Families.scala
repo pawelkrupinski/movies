@@ -1,8 +1,7 @@
 package ratchets.quality
 
 import ratchets.config.{Knowledge, MeasureRules}
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path, Paths}
+import java.nio.file.Path
 
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
@@ -105,6 +104,11 @@ object Families {
     case Open, Closed
   }
 
+  /** Which tree a type is read from: the production code, or a test source (a spec, a test kit). */
+  enum Origin {
+    case Production, Test
+  }
+
   /** A type definition read from a source: a named class, trait, object or given, or an anonymous instance. `id` is its
     * fully qualified name (`<path>:<line>` for an anonymous instance); `parents` and `wrapped` the type names it
     * extends and wraps (constructor parameters and abstract members), as written; `scope` its package and enclosing
@@ -119,7 +123,7 @@ object Families {
       endLine: Int,
       shape: Shape,
       openness: Openness,
-      production: Boolean,
+      origin: Origin,
       parents: Seq[String],
       wrapped: Seq[String],
       abstractMembers: Int,
@@ -132,6 +136,8 @@ object Families {
       pointBlocks: Seq[Seq[Int]]
   ) {
     def where: String = s"$path:$startLine"
+
+    def production: Boolean = origin == Origin.Production
 
     /** The lines of its test points' assertions ([[pointBlocks]]). */
     def pointLines: Set[Int] = pointBlocks.flatten.toSet
@@ -158,9 +164,8 @@ object Families {
   def typesOf(source: Source, tree: Tree, sql: Knowledge.SqlNames): Seq[TypeDef] = {
     val methods = MethodMeasures.methods(tree, sql)
     val found = Vector.newBuilder[TypeDef]
-    def add(name: String, at: Tree, shape: Shape, closed: Boolean, templ: Template, constructed: Seq[String])(
-        context: Context): Unit =
-      found += typeDef(source, name, context, at, shape, closed, templ, constructed, methods)
+    def add(declaration: Declaration)(context: Context): Unit =
+      found += typeDef(source, declaration, context, methods)
     def visitStats(stats: Seq[Stat], context: Context): Unit =
       stats.foldLeft(context.imports) { (seen, stat) =>
         val now = seen ++ importsOf(stat)
@@ -173,27 +178,29 @@ object Families {
       case c: Defn.Class =>
         val shape = if (c.mods.exists(_.is[Mod.Abstract])) Shape.AbstractClass else Shape.ConcreteClass
         val closed = c.mods.exists(m => m.is[Mod.Case] || m.is[Mod.Sealed])
-        add(c.name.value, c, shape, closed, c.templ, constructorTypes(c.ctor.paramClauses))(context)
+        add(Declaration(c.name.value, c, shape, opennessOf(closed), c.templ, constructorTypes(c.ctor.paramClauses)))(
+          context)
         visitStats(c.templ.body.stats, context.inside(c.name.value))
       case declared: Defn.Trait =>
         val closed = declared.mods.exists(_.is[Mod.Sealed])
         add(
-          declared.name.value,
-          declared,
-          Shape.Trait,
-          closed,
-          declared.templ,
-          constructorTypes(declared.ctor.paramClauses))(context)
+          Declaration(
+            declared.name.value,
+            declared,
+            Shape.Trait,
+            opennessOf(closed),
+            declared.templ,
+            constructorTypes(declared.ctor.paramClauses)))(context)
         visitStats(declared.templ.body.stats, context.inside(declared.name.value))
       case o: Defn.Object =>
-        add(o.name.value, o, Shape.ObjectDef, o.mods.exists(_.is[Mod.Case]), o.templ, Nil)(context)
+        add(Declaration(o.name.value, o, Shape.ObjectDef, opennessOf(o.mods.exists(_.is[Mod.Case])), o.templ, Nil))(context)
         visitStats(o.templ.body.stats, context.inside(o.name.value))
       case g: Defn.Given =>
         // `given Name: T with { ... }` is an object implementing T; an unnamed one is read as an anonymous instance
-        add(g.name.value, g, Shape.ObjectDef, false, g.templ, Nil)(context)
+        add(Declaration(g.name.value, g, Shape.ObjectDef, Openness.Open, g.templ, Nil))(context)
         visitStats(g.templ.body.stats, if (g.name.value.isEmpty) context else context.inside(g.name.value))
       case n: Term.NewAnonymous =>
-        add("", n, Shape.Anonymous, false, n.templ, Nil)(context)
+        add(Declaration("", n, Shape.Anonymous, Openness.Open, n.templ, Nil))(context)
         visitStats(n.templ.body.stats, context)
       case e: Defn.Enum =>
         e.templ.children.foreach(visit(_, context.inside(e.name.value)))
@@ -204,17 +211,24 @@ object Families {
     found.result()
   }
 
-  private def typeDef(
-      source: Source,
+  private def opennessOf(closed: Boolean): Openness = if (closed) Openness.Closed else Openness.Open
+
+  /** A type definition as the tree gives it: its name, tree, shape, openness, template and the types its constructor takes. */
+  final private case class Declaration(
       name: String,
-      context: Context,
       at: Tree,
       shape: Shape,
-      closed: Boolean,
+      openness: Openness,
       templ: Template,
-      constructed: Seq[String],
+      constructed: Seq[String])
+
+  private def typeDef(
+      source: Source,
+      declaration: Declaration,
+      context: Context,
       methods: Seq[MethodMeasures.Method]
   ): TypeDef = {
+    val Declaration(name, at, shape, openness, templ, constructed) = declaration
     val start = at.pos.startLine + 1
     val end = at.pos.endLine + 1
     val stats = templ.body.stats
@@ -246,8 +260,8 @@ object Families {
       startLine = start,
       endLine = end,
       shape = shape,
-      openness = if (closed) Openness.Closed else Openness.Open,
-      production = source.production,
+      openness = openness,
+      origin = if (source.production) Origin.Production else Origin.Test,
       parents = templ.inits.map(i => typeName(i.tpe)),
       wrapped = constructed ++ abstractTypes.map(typeName),
       abstractMembers = abstractTypes.size,
@@ -801,36 +815,6 @@ object Families {
   /** Each source read, on a pool of one thread a core. */
   def readAll(sources: Seq[Source], sql: Knowledge.SqlNames): Seq[(Source, Either[String, Seq[TypeDef]])] = {
     QualityReport.inParallel(sources)(s => s -> read(s, sql))
-  }
-
-  private val Usage =
-    "ratchets.quality.Families --root <repository> [--rows <out>] [--report <markdown out>] [--explain <out>] [--top N]"
-
-  /** The families measured alone (before the ratchet is wired: the calibration run). */
-  def main(args: Array[String]): Unit = {
-    val options = args.grouped(2).collect { case Array(key, value) => key -> value }.toMap
-    if (args.length % 2 != 0 || !options.contains("--root")) throw new IllegalArgumentException(Usage)
-    val started = System.nanoTime
-    val root = Paths.get(options("--root"))
-    val limits = Limits.Default
-    val rules = QualityReport.measureRules(root)
-    val (healths, unread) = measure(sources(root, rules), readAll(_, rules.knowledge.sql))
-    options.get("--rows").foreach(write(_, rows(healths, limits)))
-    options.get("--explain").foreach(write(_, FamilyReport.explained(healths, limits)))
-    val shown = options.get("--top").flatMap(_.toIntOption).getOrElse(10)
-    options.get("--report").foreach(write(_, FamilyReport.report(healths, limits, shown)))
-    println(
-      s"families: ${healths.size} abstractions, ${ranked(healths, limits).size} families measured, " +
-        s"${past(healths, limits).size} past ${limits.score}, ${unread.size} sources unread, " +
-        s"${(System.nanoTime - started) / 1000000} ms")
-    unread.foreach(error => println(s"unread: $error"))
-    FamilyReport.pastLines(healths, limits).foreach(println)
-  }
-
-  private def write(path: String, lines: Seq[String]): Unit = {
-    val target = Paths.get(path)
-    Option(target.toAbsolutePath.getParent).foreach(Files.createDirectories(_))
-    Files.write(target, lines.mkString("", "\n", "\n").getBytes(StandardCharsets.UTF_8))
   }
 
   /** Every family of the sources measured; the sources scalameta cannot read are left out and named. */

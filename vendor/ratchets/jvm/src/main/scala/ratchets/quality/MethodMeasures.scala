@@ -92,15 +92,15 @@ object MethodMeasures {
   /** The methods of a parsed tree, in source order. */
   def methods(tree: Tree, sql: Knowledge.SqlNames): Seq[Method] = {
     val found = Seq.newBuilder[Method]
-    val declared = MixedDecisions.Declared.in(tree)
+    val reading = SourceFacts(MixedDecisions.Declared.in(tree), sql)
     val enums = dataEnums(tree)
     // `fields`: the enclosing class's constructor vals typed by one of the source's data enums (ThinDispatch: the
     // caller's decision)
     def visit(t: Tree, owners: List[String], fields: Set[String]): Unit = t match {
-      case d: Defn.Def        => found += measure(d.name.value, d, d.body, owners, declared, sql, fields)
-      case v: Defn.Val        => found += measure(patternName(v.pats), v, v.rhs, owners, declared, sql, fields)
-      case v: Defn.Var        => found += measure(patternName(v.pats), v, v.body, owners, declared, sql, fields)
-      case g: Defn.GivenAlias => found += measure(givenName(g.name), g, g.body, owners, declared, sql, fields)
+      case d: Defn.Def        => found += measure(d.name.value, d, d.body, owners, reading, fields)
+      case v: Defn.Val        => found += measure(patternName(v.pats), v, v.rhs, owners, reading, fields)
+      case v: Defn.Var        => found += measure(patternName(v.pats), v, v.body, owners, reading, fields)
+      case g: Defn.GivenAlias => found += measure(givenName(g.name), g, g.body, owners, reading, fields)
       case c: Defn.Class      => c.children.foreach(visit(_, c.name.value :: owners, enumFields(c, enums)))
       case c: Defn.Trait      => c.children.foreach(visit(_, c.name.value :: owners, Set.empty))
       case c: Defn.Object     => c.children.foreach(visit(_, c.name.value :: owners, Set.empty))
@@ -150,15 +150,17 @@ object MethodMeasures {
     Some(patterns.flatMap(bound).mkString(",")).filter(_.nonEmpty).getOrElse("val")
   }
 
+  /** What a source is read with: the names it declares and the SQL names its repositories use. */
+  private final case class SourceFacts(declared: MixedDecisions.Declared, sql: Knowledge.SqlNames)
+
   private def measure(
       name: String,
       definition: Tree,
       body: Tree,
       owners: List[String],
-      declared: MixedDecisions.Declared,
-      sql: Knowledge.SqlNames,
+      reading: SourceFacts,
       enumFields: Set[String]): Method = {
-    val score = new Score(MixedDecisions.in(definition, declared), sql)
+    val score = new Score(MixedDecisions.in(definition, reading.declared), reading.sql)
     score.walk(body, 0)
     Method(
       owners.reverse.mkString("."),

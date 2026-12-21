@@ -49,21 +49,28 @@ object ListAppends {
     * left out would be a hole in the ratchet.
     */
   def of(root: Path, modules: Seq[Module], excluded: Set[String]): Result = {
-    val read = modules.map { module =>
-      val tastyFiles = module.classDirectories.filter(Files.isDirectory(_)).flatMap(tastyUnder)
-      val collector = new Collector(root)
-      if (
-        tastyFiles.nonEmpty && !TastyInspector.inspectAllTastyFiles(
-          tastyFiles.map(_.toString).toList,
-          Nil,
-          module.classpath.map(_.toString).toList
-        )(collector)
-      )
-        throw new IllegalStateException(s"list-append: the TASTy of module ${module.name} could not be read")
-      (collector.result.filterNot(hit => excluded.contains(hit.path)), tastyFiles.size)
-    }
-    Result(read.flatMap(_._1).distinct.sortBy(hit => (hit.path, hit.line, hit.call)), read.map(_._2).sum)
+    val read = modules.map(inspectModule(root, _))
+    val hits = read.flatMap(_._1).filterNot(hit => excluded.contains(hit.path))
+    Result(hits.distinct.sortBy(hit => (hit.path, hit.line, hit.call)), read.map(_._2).sum)
   }
+
+  /** One module's hits and the count of its TASTy files; a module whose TASTy cannot be read fails, naming it. */
+  private def inspectModule(root: Path, module: Module): (Vector[Hit], Int) = {
+    val tastyFiles = module.classDirectories.filter(Files.isDirectory(_)).flatMap(tastyUnder)
+    val collector = new Collector(root)
+    inspectAll(tastyFiles, module, collector)
+    (collector.result, tastyFiles.size)
+  }
+
+  private def inspectAll(tastyFiles: Seq[Path], module: Module, collector: Collector): Unit =
+    if (
+      tastyFiles.nonEmpty && !TastyInspector.inspectAllTastyFiles(
+        tastyFiles.map(_.toString).toList,
+        Nil,
+        module.classpath.map(_.toString).toList
+      )(collector)
+    )
+      throw new IllegalStateException(s"list-append: the TASTy of module ${module.name} could not be read")
 
   /** The rows bin/quality_ratchet.py holds: the vacuity floor's count, the limit, then a row per source holding an
     * append (its count).

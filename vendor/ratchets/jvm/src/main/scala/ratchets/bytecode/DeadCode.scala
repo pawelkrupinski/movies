@@ -43,13 +43,17 @@ object DeadCode {
   final case class Source(
       module: String,
       path: String,
-      testSide: Boolean,
+      side: SourceSide,
       names: Seq[String],
       binaries: Map[String, String] = Map.empty,
       compiled: Seq[ClassReferences.Compiled] = Nil,
       text: String = "") {
+    def testSide: Boolean = side == SourceSide.Test
     def production: Boolean = !testSide && path.startsWith(s"$module/src/main/")
   }
+
+  /** Which side of the build a source is on: the production code, or the tests that use it. */
+  enum SourceSide { case Main, Test }
 
   /** Every analysis read: its sources, its class -> class dependencies (source names; another module's class mapped
     * back to its source name) and each class's used names.

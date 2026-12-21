@@ -1,5 +1,7 @@
 package ratchets.quality
 
+import ratchets.config.TsvRows
+
 import java.nio.file.{FileSystems, PathMatcher, Paths}
 
 /** THE `repo-decisions` MEASURE (Paweł, 2026-12-19, option A): a method of the
@@ -35,7 +37,7 @@ object RepoDecisions {
 
     /** The table's `repository<TAB><glob>` and `limit<TAB>repo-decisions<TAB><n>` rows. */
     def parse(lines: Seq[String]): Rules = {
-      val rows = lines.filterNot(l => l.trim.isEmpty || l.startsWith("#")).map(_.split("\t", -1).toSeq)
+      val rows = TsvRows.of(lines)
       val repositories = rows.collect { case r if r.headOption.contains("repository") => r(1) }
       if (repositories.isEmpty)
         throw new IllegalStateException(s"${EffectMeasures.RulesTable} names no `repository` row")

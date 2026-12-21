@@ -37,6 +37,9 @@ object DataCoupling {
   private val ClassLimits: Map[String, Int] =
     Map("logic-fanout" -> LogicFanOutLimit, "datafanout" -> DataFanOutLimit, "databag" -> DataBagLimit)
 
+  /** The limit a class kind (`logic-fanout`, `datafanout`, `databag`) holds without an exemption. */
+  def classLimit(kind: String): Int = ClassLimits(kind)
+
   /** Hundredths, over the packages the `distance` rule judges ([[Coupling.DefaultDistanceMinTypes]]). */
   val CollaboratorDistanceLimit = 20
 
@@ -133,8 +136,8 @@ object DataCoupling {
         "collaborator-distance",
         p.name,
         Coupling.hundredths(math.abs(abstractness + p.instability - 1)),
-        s"A ${Coupling.f2(abstractness)} ($abstracts abstract of ${ts.size} collaborators, ${p.types} types), " +
-          s"I ${Coupling.f2(p.instability)} (Ce ${p.ce}, Ca ${p.ca})"
+        s"A ${CouplingBaseline.f2(abstractness)} ($abstracts abstract of ${ts.size} collaborators, ${p.types} types), " +
+          s"I ${CouplingBaseline.f2(p.instability)} (Ce ${p.ce}, Ca ${p.ca})"
       )
     }
   }
