@@ -9,6 +9,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import land_precheck as p  # noqa: E402
+from land_precheck_lines import final_line  # noqa: E402
 
 
 class SbtVerdictTest(unittest.TestCase):
@@ -25,13 +26,13 @@ class SbtVerdictTest(unittest.TestCase):
 
 class FinalLineTest(unittest.TestCase):
     def test_a_failed_step_wins_over_an_unchecked_one(self) -> None:
-        self.assertEqual(("PRECHECK FAIL: a (3 s)", 1), p.final_line(" a", " b", 3))
+        self.assertEqual(("PRECHECK FAIL: a (3 s)", 1), final_line(" a", " b", 3))
 
     def test_an_unchecked_step_without_a_failure_exits_2(self) -> None:
-        self.assertEqual(("PRECHECK UNCHECKED: b (3 s)", 2), p.final_line("", " b", 3))
+        self.assertEqual(("PRECHECK UNCHECKED: b (3 s)", 2), final_line("", " b", 3))
 
     def test_nothing_failed_or_unchecked_passes(self) -> None:
-        self.assertEqual(("PRECHECK PASS (3 s)", 0), p.final_line("", "", 3))
+        self.assertEqual(("PRECHECK PASS (3 s)", 0), final_line("", "", 3))
 
 
 if __name__ == "__main__":

@@ -79,6 +79,7 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
+from land_precheck_lines import final_line  # noqa: E402
 from pre_push_hook.precheck_refusals import (refusal_detail, script_test_detail, touches_specs_or_registry,
                                                   registry_verdict)  # noqa: E402
 from pre_push_hook.precheck_scripttests import Limits, Runs, durations_path, script_test_plan  # noqa: E402
@@ -193,15 +194,6 @@ def replayed_head(output: str, ref: str) -> Optional[str]:
         if len(words) == 4 and words[:2] == ["update", ref]:
             return words[2]
     return None
-
-
-def final_line(failed: str, unchecked: str, took: int) -> Tuple[str, int]:
-    """The last line of the precheck and its exit: FAIL (1) over UNCHECKED (2) over PASS (0)."""
-    if failed:
-        return f"PRECHECK FAIL:{failed} ({took} s)", 1
-    if unchecked:
-        return f"PRECHECK UNCHECKED:{unchecked} ({took} s)", 2
-    return f"PRECHECK PASS ({took} s)", 0
 
 
 def sbt_verdict(code: int, text: str) -> Tuple[str, str]:

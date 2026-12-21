@@ -445,7 +445,6 @@ def session_roots(forced: Optional[str], uid: int) -> List[str]:
 
 
 def common_dir_of(asked: Captured) -> str:
-    """The git common dir `git rev-parse --git-common-dir` answered, empty when it failed."""
     return asked.stdout.strip() if asked.code == 0 else ""
 
 
