@@ -41,13 +41,7 @@ mixed	scripts/ci/check-security-headers.py:check_host	4
 mixed	scripts/ci/check-security-headers.py:fetch	5
 mixed	scripts/ci/check-security-headers.py:redact	4
 mixed	scripts/ci/coupling_ratchet.py:split_check	4
-mixed	scripts/ci/identity_drift_check.py:Check.explore	3
 mixed	scripts/ci/identity_drift_check.py:Check.judged	8
-mixed	scripts/ci/identity_drift_check.py:Check.run	4
-mixed	scripts/ci/identity_drift_check_judge.py:Judge.conclude	3
-mixed	scripts/ci/identity_drift_check_judge.py:Judge.differential	4
-mixed	scripts/ci/identity_drift_check_judge.py:Judge.scenarios	6
-mixed	scripts/ci/identity_drift_check_judge.py:Judge.seed_diff	3
 mixed	scripts/ci/identity_judgements_lint.py:slice_replay.replay	7
 mixed	scripts/ci/identity_takes_check_head.py:Head.run_session	5
 mixed	scripts/ci_status.py:CachedApi.get	6

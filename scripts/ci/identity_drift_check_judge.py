@@ -8,6 +8,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass, field
+from functools import partial
 from typing import List, Mapping, Optional, Tuple
 
 from cli import tool_actions
@@ -36,6 +37,32 @@ class Differential:
             return None
         return (f"{self.pre} pre-existing (backlog) flip(s) on seed(s) {seed_said} -- in the base too, "
                 "not failed (identity-flip-backlog.tsv; the explorer files new ones)")
+
+
+def judged_seeds(red: List[str], seed_said: str) -> str:
+    """The seeds a red names, else every seed judged."""
+    return " ".join(red) or seed_said
+
+
+def is_red(open_divergences: int, in_between: int, new_flips: int) -> bool:
+    """Whether the judgement is red: a divergence, a value served in between, or a flip the change adds."""
+    return open_divergences + in_between + new_flips > 0
+
+
+def diff_lines(log: str) -> Tuple[str, str]:
+    """(the differential's lines but the last, as written to diff.txt; the last line, its counts summary)."""
+    lines = log.rstrip("\n").split("\n")
+    return "".join(line + "\n" for line in lines[:-1]), lines[-1]
+
+
+def differing(seed: str, code: int) -> List[str]:
+    """The seed, when its scenarios differ (status 1)."""
+    return [seed] if code == 1 else []
+
+
+def unreadable_code(code: int) -> bool:
+    """Whether a scenario comparison's status says the scenarios could not be read (not 0 same, not 1 different)."""
+    return code not in (0, 1)
 
 
 def scenario_lines(text: str) -> str:
@@ -103,18 +130,29 @@ class Judge:
         report = self.path("scenario.txt")
         self.files.write_text(report, "")
         harness: List[str] = []
-        for s in seeds:
-            if self.how(s) == "same-code":
-                self.files.append_text(
-                    report, f"scenario: the base's identity code and harness are the head's on seed {s} -- the same scenario\n")
-                continue
-            code = self.python("drift_scenario.py", ["compare", "--seed", s, "--head", self.path(f"scenario-{self.cc}.tsv"),
-                                                     "--base", self.path("base", f"scenario-{s}.tsv")], report, append=True)
-            if code == 1:
-                harness.append(s)
-            elif code != 0:
-                sys.stdout.write(self.files.read_text(report, errors="replace"))
-                return self.no_verdict(f"identity drift ({self.cc}): the scenarios of seed {s} could not be read")
+        unreadable = next(filter(partial(self.unreadable_scenario, report, harness), seeds), None)
+        if unreadable is not None:
+            sys.stdout.write(self.files.read_text(report, errors="replace"))
+            return self.no_verdict(f"identity drift ({self.cc}): the scenarios of seed {unreadable} could not be read")
+        return self.scenario_verdict(report, harness)
+
+    def unreadable_scenario(self, report: str, harness: List[str], seed: str) -> bool:
+        """Compare one seed's scenarios (appending the seed to `harness` when they differ); whether they could not be read."""
+        code = self.scenario_code(report, seed)
+        harness.extend(differing(seed, code))
+        return unreadable_code(code)
+
+    def scenario_code(self, report: str, seed: str) -> int:
+        """drift_scenario.py's status comparing the seed's head and base scenarios: 0 the same, 1 different, else unreadable."""
+        if self.how(seed) == "same-code":
+            self.files.append_text(
+                report, f"scenario: the base's identity code and harness are the head's on seed {seed} -- the same scenario\n")
+            return 0
+        return self.python("drift_scenario.py", ["compare", "--seed", seed, "--head", self.path(f"scenario-{self.cc}.tsv"),
+                                                 "--base", self.path("base", f"scenario-{seed}.tsv")], report, append=True)
+
+    def scenario_verdict(self, report: str, harness: List[str]) -> int:
+        """The scenario report said; a harness error (2) when any seed's head and base replayed different scenarios."""
         text = self.files.read_text(report, errors="replace")
         sys.stdout.write(scenario_lines(text))
         return self.harness_error(harness, text) if harness else 0
@@ -139,9 +177,9 @@ class Judge:
         if code > 1:
             sys.stdout.write(self.files.read_text(log, errors="replace"))
             return self.no_verdict(f"identity drift ({self.cc}): the differential of seed {seed} could not be read")
-        lines = self.files.read_text(log, errors="replace").rstrip("\n").split("\n")
-        self.files.append_text(self.path("diff.txt"), "".join(line + "\n" for line in lines[:-1]))
-        result.add(seed, *diff_counts(lines[-1]))
+        body, summary = diff_lines(self.files.read_text(log, errors="replace"))
+        self.files.append_text(self.path("diff.txt"), body)
+        result.add(seed, *diff_counts(summary))
         return 0
 
     def diff_run(self, seed: str, side: List[str], said: str, log: str) -> int:
@@ -158,15 +196,17 @@ class Judge:
     def differential(self, seeds: List[str], seed_said: str) -> Tuple[int, Differential]:
         self.files.write_text(self.path("diff.txt"), "")
         result = Differential()
-        for s in seeds:
-            if self.seed_diff(s, result):
-                return 2, result
+        unreadable = any(map(partial(self.seed_diff, result=result), seeds))
+        if unreadable:
+            return 2, result
         sys.stdout.write(self.files.read_text(self.path("diff.txt"), errors="replace"))
         self.files.write_text(self.path("seed"), result.seed_lines())
-        notice = result.backlog_notice(seed_said)
+        self.annotate_backlog(result.backlog_notice(seed_said))
+        return 0, result
+
+    def annotate_backlog(self, notice: Optional[str]) -> None:
         if notice is not None:
             self.actions.annotate("notice", f"identity drift ({self.cc})", notice)
-        return 0, result
 
     # ── the verdict, the reproducer, the summary ────────────────────────────────────────────
 
@@ -176,7 +216,7 @@ class Judge:
         self.verdict(f"{open_divergences} divergence(s) from a whole resolve, {in_between} value(s) served in between on the "
                      f"way to a settled take, and {result.new} flip(s) on the way the change adds over its base, beyond the "
                      f"allow-lists; {result.pre} pre-existing (backlog) flip(s) not failed -- seed(s) {seed_said}")
-        judged = " ".join(result.red) or seed_said
+        judged = judged_seeds(result.red, seed_said)
         repro = self.reproducer(judged.replace(" ", ","))
         self.files.write_text(self.path("reproduce.txt"), repro + "\n")
         verdict = self.files.read_text(self.path("verdict.txt"), errors="replace")
@@ -186,7 +226,8 @@ class Judge:
             f"### identity drift ({self.cc}, seed(s) {seed_said}): incremental vs whole, and the flips the change adds "
             f"over its base\n**{verdict.rstrip()}**\n```\n{diff}```\n"
             f"<details><summary>the head's full report</summary>\n\n```\n{report}```\n</details>\n")
-        if open_divergences + in_between + result.new > 0:
+        red = is_red(open_divergences, in_between, result.new)
+        if red:
             print(f"identity drift ({self.cc}): red on seed(s) {judged} -- reproduce: {repro}", flush=True)
             self.actions.summary(f"**red on seed(s) {judged}** -- reproduce: `{repro}`\n")
 

@@ -87,6 +87,21 @@ IN_BETWEEN = re.compile(r"^## [a-z]+ in-between: ([0-9]+) ")
 REPORTED = re.compile(r"^(## |  [0-9]+ listing|      )")
 
 
+def start_refusal(seeds: List[str], corpus_recorded: bool, cc: str, fixtures: str) -> str:
+    """Why the check cannot start ("" when it can): no seed to replay, or no recorded corpus of the country."""
+    if not seeds:
+        return f"identity drift ({cc}): no seed to replay"
+    if not corpus_recorded:
+        return f"identity drift ({cc}): no recorded corpus in {fixtures}/corpus"
+    return ""
+
+
+def explorer_said(cc: str, stdout: str, seed_said: str) -> str:
+    """The explorer's verdict line: how many flips no backlog row names (its output less the header line)."""
+    return (f"explorer ({cc}): {len(stdout.splitlines()) - 1} flip(s) no backlog row names, on seed(s) "
+            f"{seed_said} (main, head alone; never red)")
+
+
 def seeds_of(env: Mapping[str, str]) -> List[str]:
     if env.get("DRIFT_SEED_LIST"):
         return env["DRIFT_SEED_LIST"].replace(",", " ").split()
@@ -125,19 +140,26 @@ class Check:
     def say(line: str, to_stderr: bool = False) -> None:
         print(line, file=sys.stderr if to_stderr else sys.stdout, flush=True)
 
+    def say_all(self, lines: List[str]) -> None:
+        for line in lines:
+            self.say(line)
+
     def run(self) -> int:
         self.files.make_directories(self.path("base"))
         self.seeds = seeds_of(self.env)
-        if not self.seeds:
-            self.say(f"identity drift ({self.cc}): no seed to replay", to_stderr=True)
+        corpus = self.files.is_file(os.path.join(self.fixtures, f"corpus/cinema-scrapes-{self.cc}.json.gz"))
+        refusal = start_refusal(self.seeds, corpus, self.cc, self.fixtures)
+        if refusal:
+            self.say(refusal, to_stderr=True)
             return 2
         self.seed_list, self.seed_said = ",".join(self.seeds), " ".join(self.seeds)
         self.files.write_text(self.path("seed"), "".join(s + "\n" for s in self.seeds))
-        if not self.files.is_file(os.path.join(self.fixtures, f"corpus/cinema-scrapes-{self.cc}.json.gz")):
-            self.say(f"identity drift ({self.cc}): no recorded corpus in {self.fixtures}/corpus", to_stderr=True)
-            return 2
         self.keys.recording_key(self.fixtures)
         self.store.list(self.path("base", "assets.txt"))
+        return self.judged_or_stopped()
+
+    def judged_or_stopped(self) -> int:
+        """The judgement's status; 2 when a step stopped the check (its reason already said)."""
         try:
             return self.judged()
         except replay_.Stop:
@@ -247,10 +269,8 @@ class Check:
         self.files.write_text(target, done.stdout)
         if done.code != 0:
             return self.judge.no_verdict(f"identity drift ({self.cc}): the explorer could not read the head's flips")
-        for line in explored_lines(done.stdout):
-            self.say(line)
-        said = (f"explorer ({self.cc}): {len(done.stdout.splitlines()) - 1} flip(s) no backlog row names, on seed(s) "
-                f"{self.seed_said} (main, head alone; never red)")
+        self.say_all(explored_lines(done.stdout))
+        said = explorer_said(self.cc, done.stdout, self.seed_said)
         self.say(said)
         self.judge.verdict(said)
         self.actions.summary(f"### explorer ({self.cc}), seed(s) {self.seed_said}\n\n```\n{done.stdout}```\n")
