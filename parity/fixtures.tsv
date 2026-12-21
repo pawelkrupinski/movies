@@ -1,7 +1,8 @@
 # scripts/library-parity verdict fixtures (vendor/ratchets/bin/parity verdicts --fixtures): `name<TAB>range<TAB>refused|held`, the judges' answer a library release must keep.
 # The shell and nosync judges hold every range while test/resources/shell-baseline.tsv and test/resources/synchronized-baseline.tsv freeze no
-# row (measured 2026-12-20: both hold zero frozen rows). The design gate (a judge since cb6de3001e) refuses ranges older than the design
-# baseline's rows: shell-falls-recorded (2026-12-07) is refused by it, 181 `mixed` rows its base never held (measured 2026-12-20, and
-# 1306a6b5b6 and 35d3d3095d alike), so its row says `refused`; nosync-falls-recorded (2026-12-16) is held by all four judges.
+# row (measured 2026-12-20: both hold zero frozen rows). The design gate (a judge since cb6de3001e) refused a range whose base's design
+# baseline lacked rows of today's; since 5e56c6212e (2026-12-21) the design baseline freezes no `mixed` row (0 of any general rule), so
+# shell-falls-recorded (2026-12-07) is held too (measured 2026-12-21: `scripts/library-parity verdict before` exits 1 at 5e56c6212e^, 0 at
+# 2abf35fad2); nosync-falls-recorded (2026-12-16) is held by all four judges.
 nosync-falls-recorded	c704c3e660f^..c704c3e660f	held
-shell-falls-recorded	17f4afd72f9^..17f4afd72f9	refused
+shell-falls-recorded	17f4afd72f9^..17f4afd72f9	held
