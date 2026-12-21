@@ -558,5 +558,29 @@ class MachineTest(unittest.TestCase):
         self.assertEqual("o/r", t.repo_of(args, FakeMachine({}, "git@github.com:o/r.git")))
 
 
+class TrendEventsPureTest(unittest.TestCase):
+    def setUp(self) -> None:
+        import trend_events
+        import trend_records
+        self.events = trend_events
+        self.records = trend_records
+
+    def test_events_become_compact_json_lines(self) -> None:
+        self.assertEqual(b'{"a":1}\n{"b":2}\n', self.events.jsonline_body([{"a": 1}, {"b": 2}]))
+
+    def test_a_logsql_form_carries_a_bound_only_when_given(self) -> None:
+        self.assertEqual({"query": "q", "limit": "5"}, self.events.query_form("q", 5, None, None))
+        form = self.events.query_form("q", 5, 0.0, 60.0)
+        self.assertEqual(("1970-01-01T00:00:00Z", "1970-01-01T00:01:00Z"), (form["start"], form["end"]))
+
+    def test_only_the_json_object_lines_of_an_answer_are_records(self) -> None:
+        self.assertEqual([{"a": 1}], self.events.result_records('noise\n {"a": 1}\n'))
+
+    def test_a_relative_time_counts_back_from_now(self) -> None:
+        self.assertEqual(1000.0 - 7 * 86400, self.records.parsed_when("7d", 1000.0))
+        self.assertEqual(1000.0, self.records.parsed_when("now", 1000.0))
+        self.assertEqual(self.records.parsed_when("2026-11-01T00:00:00Z", 1.0), self.records.parsed_when("2026-11-01", 1.0))
+
+
 if __name__ == "__main__":
     unittest.main()

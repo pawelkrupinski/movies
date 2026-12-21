@@ -76,7 +76,11 @@ def iso(seconds: float) -> str:
 
 def parse_when(text: str, now: Optional[float] = None) -> float:
     """`2026-11-01`, `2026-11-01T10:00:00Z`, `7d`/`12h`/`30m` ago, or `now`, as epoch seconds."""
-    now = ci_machine.wall() if now is None else now
+    return parsed_when(text, ci_machine.wall() if now is None else now)
+
+
+def parsed_when(text: str, now: float) -> float:
+    """parse_when at the moment `now`."""
     text = text.strip()
     if text == "now":
         return now

@@ -283,5 +283,11 @@ class CliTest(cli_harness.ToolCase):
         self.assertIn("ci-timings-poller: pass failed: CalledProcessError", done.stdout)
 
 
+class LinesTest(unittest.TestCase):
+    def test_each_blob_is_a_line(self) -> None:
+        self.assertEqual("a\nb\n", poller.lines_of(["a", "b"]))
+        self.assertEqual("", poller.lines_of([]))
+
+
 if __name__ == "__main__":
     unittest.main()

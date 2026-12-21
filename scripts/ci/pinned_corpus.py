@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Dict, List, Mapping, Optional, Sequence
+from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -40,6 +40,19 @@ FETCH = os.path.join(ROOT, "identity-fetch-recording.sh")
 
 class Unreadable(Exception):
     """The pinned corpus could not be had: said as an infrastructure error."""
+
+
+def pins_or(given: Optional[Dict[str, str]], load: Callable[[], Dict[str, str]]) -> Dict[str, str]:
+    """The pins given, else the ones `load` reads."""
+    return load() if given is None else given
+
+
+def pinned_run(pins: Mapping[str, str], code: str) -> str:
+    """The run a country's recording is pinned to; Unreadable when none is."""
+    run = pins.get(code)
+    if not run:
+        raise Unreadable(f"no recording is pinned for {code} (hermetic-{code}.txt)")
+    return run
 
 
 class Pinned:
@@ -68,14 +81,15 @@ class Pinned:
 
     def fetch(self, codes: Sequence[str], pins: Optional[Dict[str, str]]) -> str:
         """The directory holding every country's pinned corpus: each laid in unless it already is."""
-        pins = pins if pins is not None else self.pins()
+        pinned = pins_or(pins, self.pins)
         for code in codes:
-            run = pins.get(code)
-            if not run:
-                raise Unreadable(f"no recording is pinned for {code} (hermetic-{code}.txt)")
-            if not self.laid(code, run):
-                self.lay(code, run)
+            self.ensure_laid(code, pinned_run(pinned, code))
         return self.corpus
+
+    def ensure_laid(self, code: str, run: str) -> None:
+        """The country's corpus of the pinned run, laid in unless it already is."""
+        if not self.laid(code, run):
+            self.lay(code, run)
 
     def marker(self, code: str) -> str:
         """The file saying which run's corpus of the country is laid."""

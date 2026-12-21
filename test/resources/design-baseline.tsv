@@ -48,11 +48,6 @@ mixed	scripts/ci/check-security-headers.py:_opener	3
 mixed	scripts/ci/check-security-headers.py:check_host	4
 mixed	scripts/ci/check-security-headers.py:fetch	5
 mixed	scripts/ci/check-security-headers.py:redact	4
-mixed	scripts/ci/ci_timings.py:GitHub.completed_runs	3
-mixed	scripts/ci/ci_timings.py:GitHub.jobs	3
-mixed	scripts/ci/ci_timings.py:GitHub.json	4
-mixed	scripts/ci/ci_timings.py:GitHub.log	3
-mixed	scripts/ci/ci_timings.py:handle	7
 mixed	scripts/ci/close_mongo_tunnel.py:close	4
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.base	6
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.check	9
@@ -112,8 +107,6 @@ mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.judge	5
 mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.python	3
 mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.shadow	4
 mixed	scripts/ci/identity_takes_check_verdict.py:refresh_marker	3
-mixed	scripts/ci/mirror_pinned_images.py:Skopeo.call	4
-mixed	scripts/ci/pinned_corpus.py:Pinned.fetch	5
 mixed	scripts/ci/preflight.py:Preflight.sdkmanager	6
 mixed	scripts/ci/pull_pinned_image.py:Docker.call	4
 mixed	scripts/ci/pull_pinned_image.py:pull_and_run	3
@@ -124,12 +117,7 @@ mixed	scripts/ci/run_convergence_bisect.py:bisect	7
 mixed	scripts/ci/run_drift_row.py:drift_row	5
 mixed	scripts/ci/run_fill_gaps.py:fill	6
 mixed	scripts/ci/run_metrics.py:metrics_record	3
-mixed	scripts/ci/shell_py_progress.py:Tree.__init__	3
-mixed	scripts/ci/shell_py_progress.py:cat_files	3
 mixed	scripts/ci/takes_skip_gate.py:Gate.decide	5
-mixed	scripts/ci/timings_poller.py:Clones.fetched	3
-mixed	scripts/ci/trend_events.py:post_events	3
-mixed	scripts/ci/trend_events.py:vl_query	5
 mixed	scripts/ci/trend_github.py:GitHub._artifact_lines	4
 mixed	scripts/ci/trend_github.py:GitHub._get	6
 mixed	scripts/ci/trend_github.py:GitHub._get_once	5
@@ -137,8 +125,7 @@ mixed	scripts/ci/trend_github.py:GitHub.api	5
 mixed	scripts/ci/trend_github.py:GitHub.jobs	3
 mixed	scripts/ci/trend_github.py:GitHub.jobs.fetch	4
 mixed	scripts/ci/trend_github.py:GitHub.metrics.fetch	3
-mixed	scripts/ci/trend_records.py:parse_when	5
-mixed	scripts/ci/workflow_ceilings.py:workflow_ceilings	5
+mixed	scripts/ci/workflow_ceilings.py:workflow_ceilings	3
 mixed	scripts/ci_sbt.py:CiSbt.completed	6
 mixed	scripts/ci_status.py:CachedApi.get	6
 mixed	scripts/class_cycles.py:report	4

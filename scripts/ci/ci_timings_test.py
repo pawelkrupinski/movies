@@ -582,5 +582,30 @@ def mock_environ_path(directory):
     return mock.patch.dict(os.environ, {"PATH": directory + os.pathsep + os.environ["PATH"]})
 
 
+class PureTimingsTest(unittest.TestCase):
+    def test_paginated_output_is_one_json_document_per_page(self) -> None:
+        self.assertEqual([{"a": 1}, [2]], timings.json_documents('{"a": 1}\n [2]\n'))
+        self.assertEqual([], timings.json_documents(" \n"))
+
+    def test_items_are_taken_from_every_page(self) -> None:
+        self.assertEqual([1, 2, 3], timings.items_of([{"jobs": [1, 2]}, {"jobs": [3]}], "jobs"))
+
+    def test_a_failed_command_prints_nothing_and_a_push_needs_a_pusher_and_a_payload(self) -> None:
+        self.assertEqual("out", timings.stdout_when_ok(0, "out"))
+        self.assertEqual("", timings.stdout_when_ok(1, "out"))
+        pusher = lambda payload: None  # noqa: E731
+        self.assertEqual((pusher, {"a": 1}), timings.push_target(pusher, {"a": 1}))
+        self.assertIsNone(timings.push_target(None, {"a": 1}))
+        self.assertIsNone(timings.push_target(pusher, None))
+
+    def test_a_step_summary_is_written_only_when_the_step_has_one(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "summary.md")
+            timings.write_summary(None, "x", "y")
+            timings.write_summary(path, "one\n", "two\n")
+            with open(path, encoding="utf-8") as read:
+                self.assertEqual("one\ntwo\n", read.read())
+
+
 if __name__ == "__main__":
     unittest.main()

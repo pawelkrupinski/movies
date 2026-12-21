@@ -127,5 +127,11 @@ class ShellPyProgressTest(cli_harness.ToolCase):
         self.assertEqual(64, self.run_tool("--bogus").code)
 
 
+class ListingTest(unittest.TestCase):
+    def test_names_skip_blank_lines_and_a_batch_request_asks_for_each_path_at_the_rev(self) -> None:
+        self.assertEqual(["a", "b"], progress.names_of("a\n\nb\n"))
+        self.assertEqual("r:a\nr:b\n", progress.batch_request("r", ["a", "b"]))
+
+
 if __name__ == "__main__":
     unittest.main()

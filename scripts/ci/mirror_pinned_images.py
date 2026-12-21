@@ -38,6 +38,16 @@ def say(line: str) -> None:
     print(line, flush=True)
 
 
+def stdin_of(text: Optional[str]) -> Optional[int]:
+    """Nothing to read when there is no input text: /dev/null; else the text's pipe (None)."""
+    return None if text is not None else subprocess.DEVNULL
+
+
+def failure_code(error: Exception) -> int:
+    """The shell's exit code for a command that timed out (124) or could not start (127)."""
+    return 124 if isinstance(error, subprocess.TimeoutExpired) else 127
+
+
 class Skopeo:
     """`skopeo`, each call bounded as `timeout -k` bounds it."""
 
@@ -47,11 +57,9 @@ class Skopeo:
     def call(self, argv: Sequence[str], seconds: float, stdin: Optional[str] = None) -> int:
         try:
             return ci_machine.run(["skopeo", *argv], env=self.env, input_text=stdin, timeout=seconds,
-                                  stdin=None if stdin is not None else subprocess.DEVNULL).returncode
-        except subprocess.TimeoutExpired:
-            return 124
-        except OSError:
-            return 127
+                                  stdin=stdin_of(stdin)).returncode
+        except (subprocess.TimeoutExpired, OSError) as error:
+            return failure_code(error)
 
     def served(self, ref: str) -> str:
         """The sha256 of the manifest the registry serves for `ref`, "" when it serves none."""

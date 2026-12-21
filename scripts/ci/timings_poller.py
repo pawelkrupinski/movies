@@ -226,6 +226,11 @@ def wanted_blobs(listing: str, roots: Sequence[str]) -> List[str]:
     return found
 
 
+def lines_of(blobs: Sequence[str]) -> str:
+    """Each blob on a line of its own."""
+    return "".join(blob + "\n" for blob in blobs)
+
+
 class Clones:
     """Blobless clones of movies (one commit deep per fetch) and agentctl, kept under `root` between passes: what
     quality_metrics reads a revision's baselines from, its blobs fetched in one request (MOVIES_READS)."""
@@ -248,7 +253,7 @@ class Clones:
         self.git("-C", name, "fetch", "-q", "--filter=blob:none", "origin", *refs)
         blobs = wanted_blobs(self.git("-C", name, "ls-tree", "-r", rev), roots)
         self.git("-C", name, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags", "--no-write-fetch-head",
-                 "--filter=blob:none", "--stdin", "origin", input="".join(blob + "\n" for blob in blobs))
+                 "--filter=blob:none", "--stdin", "origin", input=lines_of(blobs))
         return os.path.join(self.root, name)
 
     def at(self, sha: str) -> Tuple[str, str]:

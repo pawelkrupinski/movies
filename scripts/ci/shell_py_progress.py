@@ -47,6 +47,16 @@ class Tool:
         return self.now if self.now and tree.has(self.now) else self.path
 
 
+def names_of(listing: str) -> List[str]:
+    """The non-blank lines of a name listing."""
+    return [p for p in listing.splitlines() if p]
+
+
+def batch_request(rev: str, paths: Sequence[str]) -> str:
+    """The `git cat-file --batch` request for each path at `rev`."""
+    return "".join(f"{rev}:{p}\n" for p in paths)
+
+
 class Tree:
     """One revision's files, read through a single `git cat-file --batch`."""
 
@@ -54,7 +64,7 @@ class Tree:
         self.rev = rev
         self._git = tool_git.Git.here(repo)
         listing = self._git.text("ls-tree", "-r", "--name-only", rev)
-        self.paths = [p for p in listing.splitlines() if p]
+        self.paths = names_of(listing)
         self._present = set(self.paths)
         self._texts: Dict[str, str] = {}
 
@@ -79,7 +89,7 @@ def texts_of(paths: Sequence[str], read: Mapping[str, str]) -> Dict[str, str]:
 
 
 def cat_files(git: tool_git.Git, rev: str, paths: Sequence[str]) -> List[str]:
-    request = "".join(f"{rev}:{p}\n" for p in paths)
+    request = batch_request(rev, paths)
     done = git.call("cat-file", "--batch", quiet=True, input=request)
     if done.code != 0:
         raise tool_git.Failed(done.code, ["git", "cat-file", "--batch"], done.stdout, done.stderr)

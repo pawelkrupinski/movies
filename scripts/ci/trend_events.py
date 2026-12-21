@@ -141,8 +141,28 @@ def commit_change(github: GitHub, sha: Optional[str]) -> Optional[Record]:
             "deletions": stats.get("deletions"), "parents": len(commit.get("parents") or [])}
 
 
+def jsonline_body(events: Iterable[Record]) -> bytes:
+    """The events as JSON lines, one compact object a line."""
+    return "".join(json.dumps(event, separators=(",", ":"), default=str) + "\n" for event in events).encode()
+
+
+def query_form(query: str, limit: int, start: Optional[float], end: Optional[float]) -> Dict[str, str]:
+    """The LogsQL request's form fields; a bound only when given."""
+    form = {"query": query, "limit": str(limit)}
+    if start is not None:
+        form["start"] = iso(start)
+    if end is not None:
+        form["end"] = iso(end)
+    return form
+
+
+def result_records(text: str) -> List[Record]:
+    """The JSON objects among a LogsQL answer's lines."""
+    return [json.loads(line) for line in text.splitlines() if line.strip().startswith("{")]
+
+
 def post_events(url: str, events: Iterable[Record], opener: Opener = ci_machine.open_following) -> None:
-    body = "".join(json.dumps(event, separators=(",", ":"), default=str) + "\n" for event in events).encode()
+    body = jsonline_body(events)
     query = urllib.parse.urlencode({"_stream_fields": VL_STREAM_FIELDS, "_time_field": "_time", "_msg_field": "_msg"})
     request = ci_machine.http_request(url.rstrip("/") + "/insert/jsonline?" + query, data=body, method="POST",
                                       headers={"Content-Type": "application/stream+json"})
@@ -154,16 +174,12 @@ def post_events(url: str, events: Iterable[Record], opener: Opener = ci_machine.
 def vl_query(url: str, query: str, start: Optional[float] = None, end: Optional[float] = None, limit: int = 200000,
              opener: Opener = ci_machine.open_following) -> List[Record]:
     """LogsQL over VictoriaLogs' /select/logsql/query: one JSON object per line."""
-    form = {"query": query, "limit": str(limit)}
-    if start is not None:
-        form["start"] = iso(start)
-    if end is not None:
-        form["end"] = iso(end)
+    form = query_form(query, limit, start, end)
     request = ci_machine.http_request(url.rstrip("/") + "/select/logsql/query",
                                       data=urllib.parse.urlencode(form).encode(), method="POST")
     with opener(request, timeout=120) as response:
         text = response.read().decode(errors="replace")
-    return [json.loads(line) for line in text.splitlines() if line.strip().startswith("{")]
+    return result_records(text)
 
 
 def _number(value: Any) -> Optional[float]:

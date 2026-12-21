@@ -161,5 +161,16 @@ class MirrorPinnedImagesTest(cli_harness.ToolCase):
         self.assertEqual(1, self.said(r"::error::.*pins no image"), self.out)
 
 
+class SkopeoCodesTest(unittest.TestCase):
+    def test_a_timeout_is_124_and_a_missing_binary_127(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import subprocess
+        import mirror_pinned_images as mirror
+        self.assertEqual(124, mirror.failure_code(subprocess.TimeoutExpired("skopeo", 1)))
+        self.assertEqual(127, mirror.failure_code(FileNotFoundError("skopeo")))
+        self.assertIsNone(mirror.stdin_of("text"))
+        self.assertEqual(subprocess.DEVNULL, mirror.stdin_of(None))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -334,16 +334,7 @@ class GitHub:
     def json(self, path: str, paginate: bool = True) -> List[Any]:
         out = ci_machine.run(["gh", "api"] + (["--paginate"] if paginate else []) + ["repos/%s/%s" % (self.repo, path)],
                              check=True, capture_output=True, timeout=GH_TIMEOUT_SECONDS).stdout
-        # --paginate concatenates one JSON document per page.
-        decoder, index = json.JSONDecoder(), 0
-        documents: List[Any] = []
-        while index < len(out):
-            if out[index].isspace():
-                index += 1
-                continue
-            document, index = decoder.raw_decode(out, index)
-            documents.append(document)
-        return documents
+        return json_documents(out)
 
     def run(self, run_id: str) -> Record:
         return self.json("actions/runs/%s" % run_id)[0]
@@ -360,10 +351,10 @@ class GitHub:
     def completed_runs(self, created_since: str) -> List[Record]:
         """Every completed run created at or after `created_since` (ISO 8601, UTC), newest first (the CI timings poller)."""
         query = "actions/runs?status=completed&per_page=100&created=%s" % urllib.parse.quote(">=" + created_since)
-        return [run for page in self.json(query) for run in page["workflow_runs"]]
+        return items_of(self.json(query), "workflow_runs")
 
     def jobs(self, run_id: Any) -> List[Record]:
-        return [job for page in self.json("actions/runs/%s/jobs?per_page=100" % run_id) for job in page["jobs"]]
+        return items_of(self.json("actions/runs/%s/jobs?per_page=100" % run_id), "jobs")
 
     def log(self, job_id: Any) -> str:
         # sbt colours its output, and `gh` refuses to print escape sequences unless told to.
@@ -372,9 +363,7 @@ class GitHub:
                                   capture_output=True, timeout=GH_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
             return ""
-        return done.stdout if done.returncode == 0 else ""
-
-
+        return stdout_when_ok(done.returncode, done.stdout)
 
 def named(github: GitHub, run: Record) -> Record:
     """The run, named by its workflow: a workflow with a `run-name:` titles each run its own way, and GitHub names the run
@@ -393,6 +382,50 @@ def pushed(pusher: Pusher, payload: Dict[str, Any], out: TextIO) -> Optional[str
     return failed
 
 
+def write_summary(summary: Optional[str], markdown: str, leg: str) -> None:
+    """Append the run's summaries to the step summary file, when the step has one."""
+    if summary:
+        ci_machine.append_text(summary, markdown, encoding="utf-8")
+        ci_machine.append_text(summary, leg, encoding="utf-8")
+
+
+def runner_ready(github: GitHub, run: Record, out: TextIO) -> Optional[float]:
+    """When the run's runner was ready; None (said, never fatal) when it cannot be measured."""
+    try:
+        return ready_at(run, github.recent_runs(run["head_branch"])) if run.get("head_branch") else None
+    except Exception as error:  # noqa: BLE001 -- see the header: never fail the job
+        print("::warning::runner wait not measured: %s" % error, file=out)
+        return None
+
+
+def json_documents(out: str) -> List[Any]:
+    """The JSON documents of `gh api --paginate`'s output, which concatenates one document per page."""
+    decoder, index = json.JSONDecoder(), 0
+    documents: List[Any] = []
+    while index < len(out):
+        if out[index].isspace():
+            index += 1
+            continue
+        document, index = decoder.raw_decode(out, index)
+        documents.append(document)
+    return documents
+
+
+def items_of(pages: Iterable[Any], key: str) -> List[Record]:
+    """The `key` items of every page, in order."""
+    return [item for page in pages for item in page[key]]
+
+
+def stdout_when_ok(code: int, stdout: str) -> str:
+    """What a command printed, or "" when it failed."""
+    return stdout if code == 0 else ""
+
+
+def push_target(pusher: Optional[Pusher], payload: Optional[Dict[str, Any]]) -> Optional[Tuple[Pusher, Dict[str, Any]]]:
+    """The (pusher, payload) to push: None unless there is both somewhere to push and something to push."""
+    return (pusher, payload) if pusher and payload else None
+
+
 def handle(github: GitHub, run: Record, pusher: Optional[Pusher], out: TextIO = sys.stdout) -> Optional[str]:
     """Report one run: printed, and pushed when a pusher is given. Why the push failed, or None."""
     run = named(github, run)
@@ -400,17 +433,13 @@ def handle(github: GitHub, run: Record, pusher: Optional[Pusher], out: TextIO = 
     record = run_metrics.metrics_record(run)
     run_metrics.attach(jobs, run_metrics.job_cpu(record))
     report(run, jobs, out)
-    summary = ci_machine.environment().get("GITHUB_STEP_SUMMARY")
-    if summary:
-        ci_machine.append_text(summary, summary_markdown(run, jobs), encoding="utf-8")
-        ci_machine.append_text(summary, run_metrics.leg_summary(record), encoding="utf-8")
-    try:
-        ready = ready_at(run, github.recent_runs(run["head_branch"])) if run.get("head_branch") else None
-    except Exception as error:  # noqa: BLE001 -- see the header: never fail the job
-        print("::warning::runner wait not measured: %s" % error, file=out)
-        ready = None
-    payload = otlp_payload(run, jobs, ready)
-    return pushed(pusher, payload, out) if pusher and payload else None
+    write_summary(ci_machine.environment().get("GITHUB_STEP_SUMMARY"), summary_markdown(run, jobs),
+                  run_metrics.leg_summary(record))
+    payload = otlp_payload(run, jobs, runner_ready(github, run, out))
+    target = push_target(pusher, payload)
+    if target:
+        return pushed(*target, out)
+    return None
 
 
 def grafana_pusher() -> Pusher:

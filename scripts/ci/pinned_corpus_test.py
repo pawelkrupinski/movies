@@ -112,5 +112,22 @@ class PinnedCorpusTest(cli_harness.ToolCase):
         self.assertEqual(64, self.run_pinned().code)
 
 
+class PinsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import pinned_corpus
+        self.pinned = pinned_corpus
+
+    def test_the_pins_given_win_over_the_ones_loaded(self) -> None:
+        self.assertEqual({"pl": "1"}, self.pinned.pins_or({"pl": "1"}, lambda: {"pl": "2"}))
+        self.assertEqual({}, self.pinned.pins_or({}, lambda: {"pl": "2"}))
+        self.assertEqual({"pl": "2"}, self.pinned.pins_or(None, lambda: {"pl": "2"}))
+
+    def test_a_country_without_a_pin_is_unreadable(self) -> None:
+        self.assertEqual("528", self.pinned.pinned_run({"pl": "528"}, "pl"))
+        with self.assertRaises(self.pinned.Unreadable):
+            self.pinned.pinned_run({"pl": ""}, "pl")
+
+
 if __name__ == "__main__":
     unittest.main()
