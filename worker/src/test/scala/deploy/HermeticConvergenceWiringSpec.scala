@@ -178,9 +178,9 @@ class HermeticConvergenceWiringSpec extends AnyFlatSpec with Matchers {
     treeStep should include("COMPLETE: ${{ inputs.complete }}")
     treeStep should include("""convergence-publish.sh tree "$CODE" "$COMPLETE" "$LOG"""")
     // The decision is taken where the pinned tree is uploaded, and handed to the marker's step.
-    publishFunction("publish_tree") should include("""self.boot_completed(code, log)""")
+    RepoFile.pythonFunction(".github/scripts/convergence_publish.py", "pinned_copy") should include("""self.boot_completed(code, log)""")
     RepoFile.pythonFunction(".github/scripts/convergence_publish.py", "boot_completed") should include("boot complete")
-    publishFunction("publish_tree") should include("""complete == "true"""")
+    RepoFile.pythonFunction(".github/scripts/convergence_publish.py", "pinned_tree_name") should include("""complete == "true"""")
     // The pinned copy is published only then, and the pin guard pins nothing that has none.
     RepoFile.pythonFunction(".github/scripts/convergence_publish_pin.py", "pinned_tree") should include("""rf"^enrichment-{code}-{run}\.tar\.(zst|gz)$"""")
     publishFunction("verified_pin") should include("pinned_tree(self.names, code, self.run)")

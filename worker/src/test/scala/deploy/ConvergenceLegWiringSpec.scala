@@ -758,9 +758,10 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
     val tree = RepoFile.pythonFunction(".github/scripts/convergence_publish.py", "tree")
     thePoint {
       tree should include("""archive = f"enrichment-upload/enrichment-{code}.tar.zst"""")
-      tree should include("""pinned = f"enrichment-{code}-{run}.tar.zst"""")
-      tree should include("""legacy = f"enrichment-{code}.tar.gz"""")
-      tree should include("""self.release("delete-asset", tag, legacy, "-y")""")
+      publish should include("""f"enrichment-{code}-{corpus_run}.tar.zst"""")
+      publish should include("""legacy = f"enrichment-{code}.tar.gz"""")
+      tree should include("self.delete_assets(gzip_tree_to_retire(code, self.asset_names()))")
+      publish should include("""self.release("delete-asset", self.tag(), asset, "-y")""")
       publish should include("""rf"^enrichment-{code}-[0-9]+\.tar\.(gz|zst)$"""")
     }
   }
