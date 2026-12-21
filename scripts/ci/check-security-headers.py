@@ -62,7 +62,8 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Callable, Collection, Dict, Iterable, List, Protocol, Sequence, Tuple, Union
+from itertools import chain
+from typing import Any, Callable, Collection, Dict, Iterable, List, NamedTuple, Protocol, Sequence, Tuple, Union
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import ci_machine  # noqa: E402
@@ -171,11 +172,14 @@ def redact(text: str) -> str:
     """`text` with any URL userinfo, the proxy credentials and the edge key (raw or URL-quoted)
     masked. A failed fetch's text goes into an `::error::` line of a public run log, and the proxy
     URL carries the Decodo user and password."""
+    return masked(text, _proxy_credentials() + (_edge_check_key(),))
+
+
+def masked(text: str, secrets: Iterable[str]) -> str:
+    """`text` with URL userinfo and each non-empty secret (raw or URL-quoted) replaced by ***."""
     text = re.sub(r"(\w+://)[^/@\s]+@", r"\1***@", text)
-    for secret in _proxy_credentials() + (_edge_check_key(),):
-        if secret:
-            for form in {secret, urllib.parse.quote(secret, safe="")}:
-                text = text.replace(form, "***")
+    for form in {form for secret in secrets if secret for form in (secret, urllib.parse.quote(secret, safe=""))}:
+        text = text.replace(form, "***")
     return text
 
 
@@ -205,6 +209,21 @@ class ProxyPool:
             "%s: %s" % (port, self.dead[port]) for port in self.ports)))
 
 
+def fallback_note(request: urllib.request.Request, error: urllib.error.URLError) -> str:
+    """What to say of a direct answer that is retried through the proxy (a 403 or no connection); any other HTTP status is raised."""
+    if isinstance(error, urllib.error.HTTPError):
+        return challenge_note(request, error)
+    return "direct %s %s: %s -- retrying through the proxy" % (request.get_method(), request.full_url, _describe(error))
+
+
+def challenge_note(request: urllib.request.Request, error: urllib.error.HTTPError) -> str:
+    """The note for a direct 403 (with Cloudflare's mitigation, when named); any other status is raised."""
+    if error.code != 403:
+        raise error
+    mitigated = "".join(" (cf-mitigated: %s)" % v for v in header(list(error.headers.items()), "cf-mitigated"))
+    return "direct %s %s: HTTP 403%s -- retrying through the proxy" % (request.get_method(), request.full_url, mitigated)
+
+
 class DirectThenProxy:
     """Direct first; a direct answer that is not the origin's -- a 403 (Cloudflare's challenge or
     the edge-key rule's block) or no connection at all -- is tried once more through the proxy.
@@ -216,32 +235,41 @@ class DirectThenProxy:
     def open(self, request: urllib.request.Request, timeout: float) -> Any:
         try:
             return self.direct.open(request, timeout=timeout)
-        except urllib.error.HTTPError as error:
-            if error.code != 403:
-                raise
-            print("direct %s %s: HTTP 403%s -- retrying through the proxy"
-                  % (request.get_method(), request.full_url, "".join(
-                      " (cf-mitigated: %s)" % v for v in header(list(error.headers.items()), "cf-mitigated"))))
-        except urllib.error.URLError as error:
-            print("direct %s %s: %s -- retrying through the proxy"
-                  % (request.get_method(), request.full_url, _describe(error)))
+        except urllib.error.URLError as error:  # an HTTPError is one: a 403 or no connection is retried, any other raised
+            print(fallback_note(request, error))
         return self.proxy.open(request, timeout)
 
 
 def _opener() -> Opener:
     direct = ci_machine.no_redirect_opener()
     user, password = _proxy_credentials()
-    if not (user and password):
-        return direct
-    host, ports = proxy_pool()
-    openers: Dict[str, Any] = {}
+    return DirectThenProxy(direct, proxy_pool_of(user, password)) if has_credentials(user, password) else direct
 
-    def open_via(port: str, request: urllib.request.Request, timeout: float) -> Any:
-        if port not in openers:
-            proxy = "http://%s:%s@%s:%s" % (urllib.parse.quote(user, safe=""), urllib.parse.quote(password, safe=""), host, port)
-            openers[port] = ci_machine.no_redirect_opener(proxy)
-        return openers[port].open(request, timeout=timeout)
-    return DirectThenProxy(direct, ProxyPool(host, ports, open_via))
+
+def has_credentials(user: str, password: str) -> bool:
+    return bool(user and password)
+
+
+def proxy_url(user: str, password: str, host: str, port: str) -> str:
+    return "http://%s:%s@%s:%s" % (urllib.parse.quote(user, safe=""), urllib.parse.quote(password, safe=""), host, port)
+
+
+class ProxyOpeners:
+    """One opener a proxy port, made on first use."""
+
+    def __init__(self, user: str, password: str, host: str) -> None:
+        self.user, self.password, self.host = user, password, host
+        self.openers: Dict[str, Any] = {}
+
+    def open_via(self, port: str, request: urllib.request.Request, timeout: float) -> Any:
+        if port not in self.openers:
+            self.openers[port] = ci_machine.no_redirect_opener(proxy_url(self.user, self.password, self.host, port))
+        return self.openers[port].open(request, timeout=timeout)
+
+
+def proxy_pool_of(user: str, password: str) -> ProxyPool:
+    host, ports = proxy_pool()
+    return ProxyPool(host, ports, ProxyOpeners(user, password, host).open_via)
 
 
 def is_proxy_side(error: BaseException) -> bool:
@@ -260,50 +288,73 @@ def _describe(error: BaseException) -> str:
     return redact("%s: %s" % (type(error).__name__, error))
 
 
+def request_headers(key: str, headers: Dict[str, str]) -> Dict[str, str]:
+    """The check's request headers: its user agent, the edge key when there is one, then the probe's own."""
+    return {"User-Agent": "kinowo-security-headers-check", **({EDGE_CHECK_HEADER: key} if key else {}), **headers}
+
+
+def failed_answer(error: Exception) -> Tuple[Status, Headers]:
+    """A failed request as an answer: an HTTP status is the origin's, a dead proxy pool and any other failure are unreached."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code, list(error.headers.items())
+    if isinstance(error, ProxyPoolUnavailable):
+        return "%s): %s" % (PROXY_UNAVAILABLE, redact(str(error))), []
+    return "unreachable (%s)" % _describe(error), []
+
+
 def fetch(opener: Opener, method: str, url: str, headers: Dict[str, str]) -> Tuple[Status, Headers]:
-    key = _edge_check_key()
-    request = ci_machine.http_request(url, method=method, headers={
-        "User-Agent": "kinowo-security-headers-check", **({EDGE_CHECK_HEADER: key} if key else {}), **headers})
+    request = ci_machine.http_request(url, method=method, headers=request_headers(_edge_check_key(), headers))
     try:
         with opener.open(request, timeout=30) as response:
             return response.status, list(response.headers.items())
-    except urllib.error.HTTPError as error:
-        return error.code, list(error.headers.items())
-    except ProxyPoolUnavailable as error:
-        return "%s): %s" % (PROXY_UNAVAILABLE, redact(str(error))), []
     except Exception as error:  # noqa: BLE001 -- any failure is "unreachable", never a traceback
-        return "unreachable (%s)" % _describe(error), []
+        return failed_answer(error)
+
+
+class Probe(NamedTuple):
+    """One request of a host's check, and how its answer is judged: `expected` statuses, a CORS read or the session cookie's."""
+    what: str
+    method: str
+    url: str
+    headers: Dict[str, str]
+    expected: Collection[int]
+    session: bool
+
+
+def host_probes(host: str) -> List[Probe]:
+    """The three requests a host is checked by: a CORS read, a CORS preflight and the sign-in redirect's session cookie."""
+    origin = {"Origin": FOREIGN_ORIGIN}
+    return [
+        Probe("%s GET /api/me" % host, "GET", "https://%s/api/me" % host, origin, {401}, False),
+        Probe("%s OPTIONS /api/me/… (preflight)" % host, "OPTIONS", "https://%s/api/me/pl/hidden-films/x" % host,
+              dict(origin, **{"Access-Control-Request-Method": "PUT"}), {200, 204}, False),
+        Probe("%s GET /auth/google/start" % host, "GET", "https://%s/auth/google/start" % host, {}, {303}, True)]
+
+
+def judge_answer(probe: Probe, answer: Tuple[Status, Headers], require_secure: bool) -> Tuple[List[str], List[str], List[str]]:
+    """(failures, warnings, unreached) of one answer: unreached when the origin never answered, else its CORS or cookie findings."""
+    status, headers = answer
+    if status not in probe.expected and unreached(status, headers):
+        return [], [], reachability_failures(probe.what, status, probe.expected, headers)
+    if probe.session:
+        failures, warnings = evaluate_session_cookie(probe.what, status, headers, require_secure)
+        return failures, warnings, []
+    return evaluate_cors(probe.what, status, probe.expected, headers), [], []
 
 
 def check_host(opener: Opener, host: str, require_secure: bool) -> Tuple[List[str], List[str], List[str]]:
     """(failures, warnings, unreached): a request the origin never answered goes to `unreached`, judged no further."""
-    origin = {"Origin": FOREIGN_ORIGIN}
-    failures: List[str] = []
-    warnings: List[str] = []
-    missed: List[str] = []
+    probes = host_probes(host)
+    answers = [fetch(opener, p.method, p.url, p.headers) for p in probes]
+    return judge_all(probes, answers, require_secure)
 
-    def answered(what: str, status: Status, expected: Collection[int], headers: Headers) -> bool:
-        if status not in expected and unreached(status, headers):
-            missed.extend(reachability_failures(what, status, expected, headers))
-            return False
-        return True
 
-    what = "%s GET /api/me" % host
-    status, headers = fetch(opener, "GET", "https://%s/api/me" % host, origin)
-    if answered(what, status, {401}, headers):
-        failures += evaluate_cors(what, status, {401}, headers)
-    what = "%s OPTIONS /api/me/… (preflight)" % host
-    status, headers = fetch(opener, "OPTIONS", "https://%s/api/me/pl/hidden-films/x" % host,
-                            dict(origin, **{"Access-Control-Request-Method": "PUT"}))
-    if answered(what, status, {200, 204}, headers):
-        failures += evaluate_cors(what, status, {200, 204}, headers)
-    what = "%s GET /auth/google/start" % host
-    status, headers = fetch(opener, "GET", "https://%s/auth/google/start" % host, {})
-    if answered(what, status, {303}, headers):
-        session_failures, session_warnings = evaluate_session_cookie(what, status, headers, require_secure)
-        failures += session_failures
-        warnings += session_warnings
-    return failures, warnings, missed
+def judge_all(probes: Sequence[Probe], answers: Sequence[Tuple[Status, Headers]],
+              require_secure: bool) -> Tuple[List[str], List[str], List[str]]:
+    """Every probe's findings, joined in probe order: (failures, warnings, unreached)."""
+    judged = [judge_answer(p, a, require_secure) for p, a in zip(probes, answers)]
+    return (list(chain.from_iterable(j[0] for j in judged)), list(chain.from_iterable(j[1] for j in judged)),
+            list(chain.from_iterable(j[2] for j in judged)))
 
 
 def main(argv: Sequence[str]) -> int:

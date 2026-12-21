@@ -349,5 +349,34 @@ class EdgeKeyTest(unittest.TestCase):
         self.assertNotIn("s3cr3t", check.redact("failed with s3cr3t-edge/key and s3cr3t-edge%2Fkey"))
 
 
+class PureStepsTest(unittest.TestCase):
+    def test_masking_hides_userinfo_and_each_secret_raw_or_quoted(self) -> None:
+        text = "GET http://u:p@h/x with s3cr3t and s%2Fcr3t"
+        self.assertEqual("GET http://***@h/x with *** and ***", check.masked(text, ["s3cr3t", "", "s/cr3t"]))
+
+    def test_the_request_carries_its_agent_the_edge_key_when_set_and_the_probes_headers(self) -> None:
+        self.assertEqual({"User-Agent": "kinowo-security-headers-check", "Origin": "o"}, check.request_headers("", {"Origin": "o"}))
+        self.assertEqual("k", check.request_headers("k", {})[check.EDGE_CHECK_HEADER])
+
+    def test_a_failed_request_is_an_unreached_answer_and_an_http_error_its_status(self) -> None:
+        self.assertEqual(("unreachable (OSError: x)", []), check.failed_answer(OSError("x")))
+        self.assertEqual(403, check.failed_answer(urllib.error.HTTPError("u", 403, "m", {}, None))[0])  # type: ignore[arg-type]
+        self.assertTrue(str(check.failed_answer(check.ProxyPoolUnavailable("none"))[0]).startswith(check.PROXY_UNAVAILABLE))
+
+    def test_credentials_need_both_a_user_and_a_password(self) -> None:
+        self.assertTrue(check.has_credentials("u", "p"))
+        self.assertFalse(check.has_credentials("u", ""))
+        self.assertEqual("http://u%40:p@h:1", check.proxy_url("u@", "p", "h", "1"))
+
+    def test_a_host_is_probed_three_ways_and_findings_join_in_probe_order(self) -> None:
+        probes = check.host_probes("kinowo.net")
+        self.assertEqual([False, False, True], [p.session for p in probes])
+        failures, warnings, missed = check.judge_all(probes, [(503, [])] * 3, True)
+        self.assertEqual((3, [], []), (len(failures), warnings, missed))
+        self.assertTrue(failures[1].startswith("kinowo.net OPTIONS"))
+        failures, warnings, missed = check.judge_all(probes, [("unreachable (x)", [])] * 3, True)
+        self.assertEqual(([], [], 3), (failures, warnings, len(missed)))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
