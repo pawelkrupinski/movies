@@ -119,16 +119,16 @@ KEPT = "kept as exception"  # the mark's start; the table's file name follows in
 MARKS = ("fell", "rose", "new", "measured", "removed (within the limit)", KEPT, "moved")
 
 
-def held_rows(ref: str) -> Dict[Tuple[str, str], str]:
-    """{(kind, key): the exception table's file name} of every dated row the exception tables (scripts/design-rules/
-    exception_tables.py, the registry of them all) hold at `ref`."""
-    held: Dict[Tuple[str, str], str] = {}
-    for table in exception_tables.TABLES:
-        for line in trailers.text_at(ref, table.path).splitlines():
-            kind, _, rest = line.partition("\t")
-            if not line.startswith("#") and kind in table.kinds and rest:
-                held.setdefault((kind, rest.partition("\t")[0]), os.path.basename(table.path))
-    return held
+def table_texts(ref: Optional[str]) -> Dict[str, str]:
+    """{path: text} of every exception table (scripts/design-rules/exception_tables.py, the registry of them all) at `ref` (HEAD when none)."""
+    return {table.path: trailers.text_at(ref or "HEAD", table.path) for table in exception_tables.TABLES}
+
+
+def held_rows(texts: Mapping[str, str]) -> Dict[Tuple[str, str], str]:
+    """{(kind, key): the exception table's file name} of every dated row the tables hold, a row's kind one its table may hold."""
+    rows = [(line.split("\t"), table) for table in exception_tables.TABLES for line in texts[table.path].splitlines()
+            if not line.startswith("#") and line.partition("\t")[0] in table.kinds]
+    return {(cols[0], cols[1]): os.path.basename(table.path) for cols, table in reversed(rows) if len(cols) > 1}
 
 
 def kept_marks(rows: List[Row], held: Mapping[Tuple[str, str], str]) -> List[Row]:
@@ -257,7 +257,7 @@ def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, st
     measured = _measured_rows(files)
     sides = [(metric, baseline, family, rows_at(base, baseline, family), head_rows(measured, family, head, baseline))
              for metric, baseline, family in METRICS]
-    return changes(sides, moves, untouched, held_rows(head or "HEAD"))
+    return changes(sides, moves, untouched, held_rows(table_texts(head)))
 
 
 def show(v: Optional[float]) -> str:
