@@ -11,6 +11,8 @@ ratchets_path.enable()  # the shared library (vendor/ratchets)
 from ratchets import config, rules_table, tool_process  # noqa: E402
 from ratchets.seams.tool_files import Files, LocalDisk  # noqa: E402
 
+FAMILY_EXCEPTIONS = "test/resources/family-exceptions.tsv"  # the families kept on purpose (their rows left to this table)
+
 
 def load(root: str) -> rules_table.Rules:
     """The rules of the checkout at `root` (read from its disk: the rules are the checkout's, whatever the working directory)."""

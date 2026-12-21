@@ -5,8 +5,8 @@ is reviewed as one"): a family of implementations past `family-score` whose shap
 
   family<TAB><root: path:Name><TAB><added YYYY-MM-DD><TAB><role>: <why the family stays as it is><TAB><limit: its score>
 
-The quality ratchets leave such a family's rows to the table while its score stays within the limit (scripts/lib/code_tools/
-family_rows.py, left_to_table: past it, the rows are held again, a new row refused outright). This check holds the rows
+The quality ratchets leave such a family's rows to the table while its score stays within the limit (the library's
+ratchets.family_rows, left_to_table: past it, the rows are held again, a new row refused outright). This check holds the rows
 themselves, as every exception table's (exemptions.refusals): a row's date and SPECIFIC why, its kind, and a row added or
 loosened carrying `Design: <why>` in its commit's final trailer block. The weekly and monthly reports list the rows
 (exception_tables.py). Run by the pre-push `pyquality` and `jsquality` checks beside the design rules.
@@ -23,7 +23,7 @@ import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import exemptions  # noqa: E402
 from ratchets.seams import tool_files  # noqa: E402  (the library's: table_cli hands it its checkout)
 
-EXCEPTIONS = "test/resources/family-exceptions.tsv"  # scripts/lib/family_measure/family_rows.py's EXCEPTIONS
+EXCEPTIONS = "test/resources/family-exceptions.tsv"  # scripts/ratchets_lib/design_rules.py's FAMILY_EXCEPTIONS
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": ("family",)}, standing="Python and JS/TS families kept on purpose")
 
 

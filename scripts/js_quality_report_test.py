@@ -24,7 +24,7 @@ from code_tools import js_quality_tools  # noqa: E402
 import tool_git  # noqa: E402
 
 ROOT = cli_harness.ROOT
-TOOLS = os.path.join(ROOT, "scripts", "js-quality")  # family-facts.js, the areas files
+TOOLS = os.path.join(ROOT, "scripts", "js-quality")  # the areas files
 LIBRARY_NODE = os.path.join(ROOT, "vendor", "ratchets", "node", "js-quality")  # the library's report.js and its manifests
 TOOL = cli_harness.tool_path("scripts/js_quality_report.py", "scripts/js-quality-report")
 # What the tool itself runs on, linked into a PATH of its own so a case can leave out node or npm
@@ -47,7 +47,7 @@ LIMITS = "".join(f"limit\t{kind}\t{value}\n" for kind, value in (
 PAST = "cognitive\tweb/src/main/assets/js/a.js:f\t14\n"
 
 # A fake node: logs its argv, cwd and the two variables report.js reads, and plays report.js's part where asked (and
-# family-facts.js's: no type read)
+# family_facts.js's: no type read)
 FAKE_NODE = r'''
 import json, os
 if argv[:1] == ["--version"]:  # the library's toolchain asks the machine for node before it runs one
@@ -243,12 +243,12 @@ class CommandLineTest(cli_harness.ToolCase):
         self.install_tools()
         done = self.run_tool("--extra-rows", env=self.tool_env(FAKE_OVER_LIMIT=LIMITS))
         self.assertEqual(0, done.code, done.output)
-        # report.js, then family-facts.js over what it measured; the same two over the Twirl templates' inline scripts
+        # report.js, then the library's family_facts.js over what it measured; the same two over the Twirl templates' inline scripts
         [run, families, inline_run, inline_families] = self.node_runs()
         self.assertEqual(os.path.join(LIBRARY_NODE, "report.js"), node_argv(inline_run)[0])
-        self.assertEqual(os.path.join(TOOLS, "family-facts.js"), node_argv(inline_families)[0])
+        self.assertEqual(os.path.join(LIBRARY_NODE, "family_facts.js"), node_argv(inline_families)[0])
         self.assertEqual(os.path.join(LIBRARY_NODE, "report.js"), node_argv(run)[0])
-        self.assertEqual(os.path.join(TOOLS, "family-facts.js"), node_argv(families)[0])
+        self.assertEqual(os.path.join(LIBRARY_NODE, "family_facts.js"), node_argv(families)[0])
         self.assertEqual(os.path.join(TOOLS, "ratchet-areas.tsv"), node_argv(run)[node_argv(run).index("--areas") + 1])
         self.assertEqual("", done.stdout, "no family, no inline script: no row, and a limit is the library's")
 
@@ -277,6 +277,14 @@ class ExtraRowsEndToEndTest(cli_harness.ToolCase):
         self.assertIn(["cognitive", "web/src/main/twirl/views/page.scala.html.script1.js:inlineBranchy", "18"], rows)
         self.assertIn(["cyclomatic", "web/src/main/twirl/views/page.scala.html.script1.js:inlineBranchy", "13"], rows)
         self.assertEqual([], [row for row in rows if row[0] == "limit"])
+
+    def test_a_family_of_production_implementations_is_a_row_the_library_s_measure_found(self) -> None:
+        self.write("checkout/infra/version-dashboard/src/source.ts", "export interface Source { fetch(): string }\n")
+        for n in range(1, 6):
+            self.write(f"checkout/infra/version-dashboard/src/source{n}.ts",
+                       f'import {{ Source }} from "./source";\nexport class Source{n} implements Source {{ fetch(): string {{ return "{n}"; }} }}\n')
+        rows = self.rows()
+        self.assertIn(["family", "infra/version-dashboard/src/source.ts:Source", "0"], rows)
 
 
 if __name__ == "__main__":

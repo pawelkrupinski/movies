@@ -43,7 +43,6 @@ import design_rules  # noqa: E402
 import migrated  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
-FAMILY_EXCEPTIONS = "test/resources/family-exceptions.tsv"
 ACTIONS = ("check", "update", "report", "families", "extra-rows", "strict-files", "tools-dir", "check-quality")
 
 
@@ -96,7 +95,7 @@ def family_limits() -> families.Limits:
 
 def kept_families(args: argparse.Namespace, files: Files) -> str:
     """The families kept on purpose (test/resources/family-exceptions.tsv), its text."""
-    return files.read_text_or(os.path.join(args.root, FAMILY_EXCEPTIONS), "")
+    return files.read_text_or(os.path.join(args.root, design_rules.FAMILY_EXCEPTIONS), "")
 
 
 def extra_rows(args: argparse.Namespace, files: Files) -> int:

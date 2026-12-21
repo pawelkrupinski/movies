@@ -49,7 +49,12 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+sys.path[:0] = [os.path.join(os.path.dirname(os.path.abspath(__file__)), name) for name in ("lib", "ratchets_lib")]
+import ratchets_path  # noqa: E402
+
+ratchets_path.enable()
+import design_rules  # noqa: E402
+from ratchets import family_rows  # noqa: E402
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
@@ -90,17 +95,15 @@ class Request:
         return "quality" if self.kind in QUALITY_KINDS else "coupling"
 
 
-JS_EXTENSIONS = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx")  # scripts/lib/family_measure/family_rows.py's
 # a Python or JS/TS family's measure, baseline and table of kept ones
 FAMILY_BASELINES = {"py": "test/resources/py-quality-baseline.tsv", "js": "test/resources/js-quality-baseline.tsv"}
-FAMILY_EXCEPTIONS = "test/resources/family-exceptions.tsv"
 
 
 def family_language(kind: str, key: str) -> str:
     """A family key's language: a source path's (`scripts/lib/tool_process.py:Runner` py, `src/a.ts:Api` js), else Scala's FQN."""
     if kind != "family" or ":" not in key:
         return "scala"
-    return "js" if key.split(":", 1)[0].endswith(JS_EXTENSIONS) else "py"
+    return family_rows.language_of(key)
 
 
 def request(argv: Sequence[str]) -> Optional[Request]:
@@ -368,7 +371,7 @@ def tables_of(r: Request) -> Tuple[str, str]:
     """The baseline and the exception table holding the request's rows."""
     language = family_language(r.kind, r.key)
     if language != "scala":
-        return FAMILY_BASELINES[language], FAMILY_EXCEPTIONS
+        return FAMILY_BASELINES[language], design_rules.FAMILY_EXCEPTIONS
     _, measured_baseline, exceptions = MEASURES[r.measure]
     return BASELINES.get(r.kind, measured_baseline), exceptions
 

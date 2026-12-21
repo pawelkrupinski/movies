@@ -278,7 +278,6 @@ mixed	scripts/identity_what_if_cli_verdict.py:Verdicts.__init__	5
 mixed	scripts/identity_what_if_cli_verdict.py:pure_move	7
 mixed	scripts/identity_what_if_cli_verdict.py:pure_moved	5
 mixed	scripts/ios_release.py:check_sdk	3
-mixed	scripts/js_quality_report.py:run	4
 mixed	scripts/land_precheck.py:Precheck.finish	3
 mixed	scripts/land_precheck.py:Precheck.judged	4
 mixed	scripts/land_precheck.py:Precheck.rebase	3

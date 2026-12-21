@@ -39,12 +39,13 @@ by the next test's `grep -r`, Order independence #99:
                                 the `/* global */` lines resolved to the file whose `/* exported */` offers the name
 Each JS function is measured by itself, a callback as a function of its own (Scala folds lambdas into their
 method). The ratchet also holds every FAMILY of implementations -- an interface or abstract class and every class or
-interface-typed object literal reaching it, the tests' too (scripts/js-quality/family-facts.js, scripts/lib/family_measure/families.py)
+interface-typed object literal reaching it, the tests' too (the library's family_js_run: ratchets.family_facts.js, ratchets.families)
 -- past the design rules' `family-score`: a rise refused outright (families.md, families-explain.tsv beside over-limit.tsv).
 A module stands for a class and its directory for a package; fan-out counts every module used.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import signal
@@ -62,10 +63,12 @@ from ratchets.js_tools import Toolchain  # noqa: E402
 from web_templates import twirl_scripts  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 import tool_process  # noqa: E402
-from family_measure import families, family_rows, js_families  # noqa: E402
+from ratchets import families, family_js_run, family_rows  # noqa: E402
+from ratchets.seams.tool_files import Files as LibraryFiles, LocalDisk  # noqa: E402
 import design_rules  # noqa: E402
 
-TOOLS = os.path.join(HERE, "js-quality")  # family-facts.js, areas.tsv, ratchet-areas.tsv (the measures are the library's)
+TOOLS = os.path.join(HERE, "js-quality")  # areas.tsv, ratchet-areas.tsv (the measures are the library's)
+TEST_ROOTS = ("infra/version-dashboard/test", "web/src/page", "page-tests-playwright")  # read for drift: a fake copying a member
 AREAS = os.path.join(TOOLS, "ratchet-areas.tsv")
 TABLE = design_rules.load(os.path.dirname(HERE))  # the design rules: the method and family limits
 GATE_COMMANDS = ("check", "update")
@@ -144,26 +147,41 @@ def run_report(o: Options, installed: str, root: str, where: str, arguments: Lis
     return o.toolchain.run_node(installed, ["--root", root, "--out", where, "--limits", limits_file(o, where), *arguments], root)
 
 
-def family_facts(o: Options, root: str, where: str, env: Mapping[str, str]) -> js_families.Facts:
-    """What a measured pass's families are read from: its files (modules.json) and the tests' git tracks under `root` (none
-    in a scratch checkout, where git lists nothing), read by family-facts.js, and the pass's functions.tsv."""
-    production = js_families.production_files(o.files.read_text(os.path.join(where, "modules.json")))
-    listed = o.runner.capture(tool_process.Command(["git", "-C", root, "ls-files", "--", *js_families.TEST_ROOTS], env))
-    facts = os.path.join(where, "family-facts.json")
-    node = ["node", os.path.join(TOOLS, "family-facts.js"), "--root", root, "--out", facts, *production,
-            *js_families.test_sources(listed.stdout)]
-    if node_status(o, node, env) != 0:
-        raise Refused(2, "js-quality-report: family-facts.js failed")
-    return js_families.Facts(json.loads(o.files.read_text(facts)), frozenset(production),
-                             o.files.read_text_or(os.path.join(where, "functions.tsv"), ""))
+def module_paths(modules_json: str) -> List[str]:
+    """The files a measured pass read (the JS/TS report's modules.json)."""
+    modules: List[Mapping[str, str]] = json.loads(modules_json)
+    return [str(m["path"]) for m in modules]
+
+
+class GitListing:
+    """`git -C root <args>` lines, the library's Tracked: a scratch checkout (the Twirl templates' inline scripts) lists nothing."""
+
+    def __init__(self, runner: tool_process.Runner, root: str, env: Mapping[str, str]) -> None:
+        self.runner, self.root, self.env = runner, root, env
+
+    def lines(self, *args: str) -> List[str]:
+        done = self.runner.capture(tool_process.Command(["git", "-C", self.root, *args], self.env))
+        return done.stdout.splitlines() if done.code == 0 else []
 
 
 def family_pass(o: Options, root: str, where: str, env: Mapping[str, str], kept: str) -> List[families.Health]:
-    """A measured pass's families (js_families.measured), their rows appended to its extra.tsv (a family kept on purpose,
-    in `kept`, left to its table)."""
-    healths, rows = js_families.measured(family_facts(o, root, where, env), TABLE.limits, kept)
+    """A measured pass's families (the library's family_js_run over this pass's files, modules.json, and the pass's functions.tsv),
+    their rows appended to its extra.tsv (a family kept on purpose, in `kept`, left to its table). The Twirl pass's scratch checkout
+    may hold few sources: no floor."""
+    production = os.path.join(where, "production-files.txt")
+    o.files.write_text(production, "".join(f"{path}\n" for path in module_paths(o.files.read_text(os.path.join(where, "modules.json")))))
+    functions = os.path.join(where, "functions.tsv")
+    arguments = argparse.Namespace(dialect="estree", areas=None, production_files=production, test_root=list(TEST_ROOTS),
+                                   functions_tsv=functions if o.files.is_file(functions) else None, clones=None, floor=0)
+    library_files = LibraryFiles(LocalDisk(), root)
+    try:
+        healths = family_js_run.measure(family_js_run.Node(o.toolchain, library_files, root), arguments, library_files,
+                                      GitListing(o.runner, root, env), where)
+    except family_js_run.CouldNotMeasure as e:
+        raise Refused(2, f"js-quality-report: {e}") from None
     extra = os.path.join(where, "extra.tsv")
-    o.files.write_text(extra, o.files.read_text_or(extra, "") + rows)
+    rows = family_rows.held(healths, families.limits_of(TABLE.limits), kept)
+    o.files.write_text(extra, o.files.read_text_or(extra, "") + family_rows.text_of(rows))
     return healths
 
 
@@ -181,7 +199,7 @@ def measure_production(o: Options, installed: str, out: str) -> int:
     checkout), their rows into `out`'s extra.tsv beside the families' (what the library's gate cannot measure); the first pass's
     node status, else the second's. Every pass's families are said (said_families)."""
     env = o.toolchain.node_env(installed)
-    kept = o.files.read_text_or(os.path.join(o.root, family_rows.EXCEPTIONS), "")
+    kept = o.files.read_text_or(os.path.join(o.root, design_rules.FAMILY_EXCEPTIONS), "")
     found: List[families.Health] = []
 
     def measure(root: str, where: str) -> int:
