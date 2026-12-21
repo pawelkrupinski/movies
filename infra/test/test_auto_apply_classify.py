@@ -702,6 +702,28 @@ class RebootAlreadyOwed(unittest.TestCase):
                          "a reload the host does not permit is still refused by dry-activate")
 
 
+class ActivationOutcome(unittest.TestCase):
+    """What a switch's outcome blocks: a failed verification and a switch that stopped midway are different verdicts."""
+
+    FACTS = applier_verdict.PassFacts("rev", "/nix/store/c", (), False)
+
+    def test_a_verification_failure_blocks_and_an_empty_one_does_not(self):
+        self.assertEqual(applier_decide.verification_blocker("unit x failed"), ("verification_failed", "unit x failed"))
+        self.assertIsNone(applier_decide.verification_blocker(""))
+
+    def test_a_switch_that_stopped_midway_blocks_as_switch_failed(self):
+        def stops(_candidate, _rollback):
+            raise applier_process.SwitchFailed("exited 4")
+        rebind(self, "activate", stops)
+        args = type("Args", (), {"rollback_on_failure": True})()
+        self.assertEqual(applier_decide.activation_blocker(args, self.FACTS), ("switch_failed", "exited 4"))
+
+    def test_a_switch_that_held_blocks_nothing(self):
+        rebind(self, "activate", lambda _candidate, _rollback: "")
+        args = type("Args", (), {"rollback_on_failure": False})()
+        self.assertIsNone(applier_decide.activation_blocker(args, self.FACTS))
+
+
 class PublishedMetrics(unittest.TestCase):
     """The textfile node_exporter reads. ONE malformed line drops EVERY series in it.
 

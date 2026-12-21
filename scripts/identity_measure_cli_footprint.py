@@ -100,7 +100,9 @@ class Footprint:
 
     def given_traces(self, given: str) -> Optional[List[Tuple[str, str]]]:
         found = self.each_country(partial(self.given_trace, given=given))
-        return found if found is not None and self.code() else None
+        if not found:
+            return None
+        return found if self.code() else None
 
     def given_trace(self, cc: str, given: str) -> Optional[str]:
         path = os.path.join(given, f"{cc}.jsonl.gz")

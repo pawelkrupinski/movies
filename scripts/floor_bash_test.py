@@ -8,12 +8,15 @@ Run: python3 scripts/floor_bash_test.py"""
 from __future__ import annotations
 
 import hashlib
+import importlib.machinery
+import importlib.util
 import os
 import shutil
 import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import threading
 import unittest
 from typing import List, Optional
@@ -210,6 +213,26 @@ class InstallTest(FloorBashCase):
         done = self.floor("--install", PATH=bare)
         self.assertEqual((1, ""), (done.code, done.stdout))
         self.assertEqual("floor-bash: --install needs cc\n", done.stderr)
+
+
+def floor_module():
+    loader = importlib.machinery.SourceFileLoader("floor_bash_under_test", os.path.join(ROOT, "scripts", "floor-bash"))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+class MissingToolTest(unittest.TestCase):
+    def test_the_first_tool_not_available_is_named_in_the_order_given(self):
+        floor = floor_module()
+        self.assertEqual(["make", None], [floor.first_absent({"cc": True, "make": False, "bison": False}),
+                                          floor.first_absent({"cc": True, "make": True})])
+
+    def test_a_tool_is_missing_when_the_path_does_not_give_it(self):
+        floor = floor_module()
+        with tempfile.TemporaryDirectory() as bare:
+            self.assertEqual("cc", floor.missing_tool(bare))
 
 
 class OneFloorEverywhereTest(unittest.TestCase):

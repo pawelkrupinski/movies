@@ -25,5 +25,14 @@ class HookVerdictTest(unittest.TestCase):
         self.assertEqual("DISAGREES", modes.hook_verdict("3 classes", False))
 
 
+class HookSaidTest(unittest.TestCase):
+    def test_no_summary_is_said_as_no_area(self) -> None:
+        self.assertEqual(modes.NO_AREA, modes.hook_said(None))
+
+    def test_a_summary_is_cut_at_160_characters(self) -> None:
+        self.assertEqual("3 classes", modes.hook_said("3 classes"))
+        self.assertEqual("x" * 160, modes.hook_said("x" * 200))
+
+
 if __name__ == "__main__":
     unittest.main()

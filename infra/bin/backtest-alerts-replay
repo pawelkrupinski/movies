@@ -46,7 +46,7 @@ from processes import machine  # noqa: E402
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_http import Http  # noqa: E402
-from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
+from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
 
 SNAPSHOT = "/mnt/data/prometheus-snapshot/current"
 TIMESTAMP = re.compile(r"^.*?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
@@ -166,27 +166,53 @@ def remote_command(remote_dir: str, scoped_flags: Sequence[str], passthrough: Op
 UNPACK = 'd=$(mktemp -d /tmp/backtest-replay.XXXXXXXX) && echo "$d" && tar -x -C "$d"'
 
 
-def archive_of(sha: str, runner: Runner, env: Mapping[str, str]) -> Optional[bytes]:
-    """The tar stream of `git archive <sha> infra scripts`, None when git could not make it (its stderr this process's)."""
+class StepFailed(Exception):
+    """A replay step did not finish: its revision's verdict is ERROR (the message names the step)."""
+
+
+def required(done: bool, step: str) -> None:
+    """StepFailed(`step`) unless the step `done`."""
+    if not done:
+        raise StepFailed(step)
+
+
+def archive_of(sha: str, runner: Runner, env: Mapping[str, str]) -> bytes:
+    """The tar stream of `git archive <sha> infra scripts`; StepFailed when git could not make it (its stderr this process's)."""
     made = runner.capture(Command(["git", "archive", sha, "infra", "scripts"], env, stderr_through=True))
-    return made.stdout_bytes if made.code == 0 else None
+    required(made.code == 0, "git archive %s" % sha)
+    return made.stdout_bytes
+
+
+def remote_directory(unpack: Captured) -> str:
+    """The host's own private directory, once its unpack made one ("" when it made none)."""
+    return unpack.stdout.strip()
+
+
+def unpacked(unpack: Captured) -> bool:
+    """Whether the host's unpack finished and named the directory it made."""
+    return unpack.code == 0 and remote_directory(unpack) != ""
 
 
 def replay(host: str, rev: str, sha: str, log_path: str, scope: List[str], files: Files,
            prometheus_binary: Optional[str], runner: Runner, env: Mapping[str, str]) -> str:
     """PASS, FAIL or ERROR for one revision on the host; the backtest's output streams to ours."""
-    remote_dir: Optional[str] = None
     print("== %s (%s) on %s" % (rev, sha[:8], host), flush=True)
     try:
-        archive = archive_of(sha, runner, env)
-        if archive is None:
-            return "ERROR"
-        unpack = runner.capture(Command(["ssh", host, UNPACK], env, input=archive, stderr_through=True))
-        remote_dir = unpack.stdout.strip() or None  # the host's own private directory, once it made one
-        if unpack.code != 0 or remote_dir is None:
-            return "ERROR"
-        if runner.run(Command(["ssh", host, "cat > %s/red-run.log" % remote_dir], env, input=files.read_bytes(log_path))) != 0:
-            return "ERROR"
+        return replay_archive(host, archive_of(sha, runner, env), log_path, scope, files, prometheus_binary, runner, env)
+    except StepFailed:
+        return "ERROR"
+
+
+def replay_archive(host: str, archive: bytes, log_path: str, scope: List[str], files: Files,
+                   prometheus_binary: Optional[str], runner: Runner, env: Mapping[str, str]) -> str:
+    """The revision's archive unpacked on the host and replayed there; the host's directory is removed whatever the
+    verdict. StepFailed when the unpack or the log's shipping fails."""
+    unpack = runner.capture(Command(["ssh", host, UNPACK], env, input=archive, stderr_through=True))
+    remote_dir = remote_directory(unpack)
+    try:
+        required(unpacked(unpack), "unpack on %s" % host)
+        shipped = runner.run(Command(["ssh", host, "cat > %s/red-run.log" % remote_dir], env, input=files.read_bytes(log_path)))
+        required(shipped == 0, "ship the log to %s" % host)
         command = remote_command(remote_dir, scope_for(host, remote_dir, scope, log_path, runner, env), prometheus_binary)
         return verdict_of(runner.run(Command(["ssh", host, command], env, input=REMOTE)))
     finally:
@@ -217,27 +243,23 @@ def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], l
                    scratch: str, files: Files, http: Http, clock: Clock, env: Mapping[str, str],
                    runner: Runner) -> Dict[str, str]:
     """{label: PASS|FAIL|ERROR} with both revisions replayed HERE over one synced copy (backtest-alerts-local)."""
-    local = load_local()
-    trees: Dict[str, str] = {}
-    for label, sha in revisions:
-        tree = os.path.join(scratch, label)
-        files.make_directories(tree)
-        archive = archive_of(sha, runner, env)
-        if archive is None or runner.run(Command(["tar", "-x", "-C", tree], env, input=archive)) != 0:
-            return {label: "ERROR"}
-        trees[label] = tree
-    options = local.parse(scope + ["--days", str(args.days)] + (["--offline"] if args.offline else []), env)
-    tools = {label: os.path.join(tree, "infra", "bin", "backtest-alerts") for label, tree in trees.items()}
     try:
-        run_dir, snapshot, binary = local.prepare(options, [tools[label] for label, _sha in revisions], files, http, clock, env)
-    except (local.SyncError, OSError) as err:
-        print("could not prepare the local copy: %s" % err, file=sys.stderr)
+        return replayed_locally(args, revisions, log_path, scope, scratch, files, http, clock, env, runner)
+    except StepFailed:
         return {"base": "ERROR"}
+
+
+def replayed_locally(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],
+                     scratch: str, files: Files, http: Http, clock: Clock, env: Mapping[str, str],
+                     runner: Runner) -> Dict[str, str]:
+    """local_verdicts' replay; StepFailed when a revision cannot be unpacked or the local copy prepared."""
+    local = load_local()
+    trees = unpacked_trees(revisions, scratch, files, runner, env)
+    tools = tool_paths(trees)
+    options = local.parse(local_flags(scope, args.days, args.offline), env)
+    run_dir, snapshot, binary = prepared_copy(local, options, list(tools.values()), files, http, clock, env)
+    copy_end = window_end(snapshot, files)
     verdicts: Dict[str, str] = {}
-    # Both revisions replay ONE copy: its own end is the window's end, so its age (a stale copy warns, an uncovered window
-    # is a tool error) is no part of the comparison.
-    from backtest_replay import Snapshot  # beside this script on a laptop; the host's copy of it has no siblings
-    copy_end = datetime.datetime.fromtimestamp(Snapshot(snapshot, files).latest(), datetime.timezone.utc).isoformat()
     try:
         for label, sha in revisions:
             print("== %s (%s) locally" % (label, sha[:8]), flush=True)
@@ -248,6 +270,46 @@ def local_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], l
     finally:
         files.remove_tree(run_dir)
     return verdicts
+
+
+def unpacked_trees(revisions: List[Tuple[str, str]], scratch: str, files: Files, runner: Runner,
+                   env: Mapping[str, str]) -> Dict[str, str]:
+    """{label: directory} of each revision's `git archive`, unpacked under `scratch`; StepFailed when one cannot be."""
+    return {label: unpacked_tree(os.path.join(scratch, label), sha, files, runner, env) for label, sha in revisions}
+
+
+def unpacked_tree(tree: str, sha: str, files: Files, runner: Runner, env: Mapping[str, str]) -> str:
+    files.make_directories(tree)
+    untarred = runner.run(Command(["tar", "-x", "-C", tree], env, input=archive_of(sha, runner, env)))
+    required(untarred == 0, "unpack %s" % sha)
+    return tree
+
+
+def tool_paths(trees: Mapping[str, str]) -> Dict[str, str]:
+    """Each unpacked revision's own backtest-alerts."""
+    return {label: os.path.join(tree, "infra", "bin", "backtest-alerts") for label, tree in trees.items()}
+
+
+def local_flags(scope: List[str], days: float, offline: bool) -> List[str]:
+    """The flags backtest-alerts-local's parser takes: the scope over `days`, the cached copy as it is when `offline`."""
+    return scope + ["--days", str(days)] + (["--offline"] if offline else [])
+
+
+def prepared_copy(local: ModuleType, options: object, tools: List[str], files: Files, http: Http, clock: Clock,
+                  env: Mapping[str, str]) -> Tuple[str, str, str]:
+    """(run directory, snapshot, Prometheus binary) of the synced copy; StepFailed when it could not be prepared."""
+    try:
+        return local.prepare(options, tools, files, http, clock, env)
+    except (local.SyncError, OSError) as err:
+        print("could not prepare the local copy: %s" % err, file=sys.stderr)
+        raise StepFailed("prepare the local copy") from err
+
+
+def window_end(snapshot: str, files: Files) -> str:
+    """Both revisions replay ONE copy: its own end is the window's end, so its age (a stale copy warns, an uncovered
+    window is a tool error) is no part of the comparison."""
+    from backtest_replay import Snapshot  # beside this script on a laptop; the host's copy of it has no siblings
+    return datetime.datetime.fromtimestamp(Snapshot(snapshot, files).latest(), datetime.timezone.utc).isoformat()
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
@@ -282,13 +344,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 def verdict(args: argparse.Namespace, argv: Sequence[str], scratch: str, files: Files, http: Http, clock: Clock,
             env: Mapping[str, str], runner: Runner) -> int:
     log_path = os.path.join(scratch, "red-run.log")
-    files.write_text(log_path, log_of_run(args.from_run, runner, env) if args.from_run else "")
+    files.write_text(log_path, red_run_log(args, runner, env))
     scope = scope_flags(args, log_path)
     revisions = resolved_revisions(args, runner, env)
-    if revisions is None:
-        return 2
     verdicts = (local_verdicts(args, revisions, log_path, scope, scratch, files, http, clock, env, runner) if args.local
                 else remote_verdicts(args, revisions, log_path, scope, files, env.get("BACKTEST_REPLAY_PROMETHEUS_BINARY"), runner, env))
+    return reported(argv, verdicts)
+
+
+def red_run_log(args: argparse.Namespace, runner: Runner, env: Mapping[str, str]) -> str:
+    """The red run's log, or "" when the replay is scoped by --alert / --group alone."""
+    return log_of_run(args.from_run, runner, env) if args.from_run else ""
+
+
+def reported(argv: Sequence[str], verdicts: Dict[str, str]) -> int:
+    """Prints the Fix-Replay line the verdicts make, if any; the exit status."""
     line, status = fix_replay_result(argv, verdicts)
     if line:
         print(line)
@@ -300,16 +370,17 @@ def scope_flags(args: argparse.Namespace, log_path: str) -> List[str]:
     return scope + (["--from-log", log_path] if args.from_run else [])
 
 
-def resolved_revisions(args: argparse.Namespace, runner: Runner, env: Mapping[str, str]) -> Optional[List[Tuple[str, str]]]:
-    """[(label, sha)] of the base and head revisions, None (after saying so) when one is unknown."""
-    revisions: List[Tuple[str, str]] = []
-    for label, rev in (("base", args.base), ("head", args.head)):
-        parsed = runner.capture(Command(["git", "rev-parse", "--verify", "--quiet", rev + "^{commit}"], env))
-        if parsed.code != 0:
-            print("unknown revision %s" % rev, file=sys.stderr)
-            return None
-        revisions.append((label, parsed.stdout.strip()))
-    return revisions
+def resolved_revisions(args: argparse.Namespace, runner: Runner, env: Mapping[str, str]) -> List[Tuple[str, str]]:
+    """[(label, sha)] of the base and head revisions; exits 2 (after saying so) when one is unknown."""
+    return [(label, resolved_revision(rev, runner, env)) for label, rev in (("base", args.base), ("head", args.head))]
+
+
+def resolved_revision(rev: str, runner: Runner, env: Mapping[str, str]) -> str:
+    parsed = runner.capture(Command(["git", "rev-parse", "--verify", "--quiet", rev + "^{commit}"], env))
+    if parsed.code != 0:
+        print("unknown revision %s" % rev, file=sys.stderr)
+        sys.exit(2)
+    return parsed.stdout.strip()
 
 
 def remote_verdicts(args: argparse.Namespace, revisions: List[Tuple[str, str]], log_path: str, scope: List[str],

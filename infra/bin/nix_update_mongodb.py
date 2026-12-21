@@ -189,15 +189,15 @@ class Refused(Exception):
     """A pinned package's new bytes did not match upstream's checksum."""
 
 
-def _newest_on_docker_hub(http: Http, newer: Sequence[str], notes: List[str]) -> Tuple[Optional[str], Optional[str]]:
-    """(the newest release Docker Hub also has, its digest); a release it lacks is said in `notes`."""
+def _newest_on_docker_hub(http: Http, newer: Sequence[str], notes: List[str]) -> Optional[Tuple[str, str]]:
+    """(the newest release Docker Hub also has, its digest), None when it has none; a release it lacks is said in `notes`."""
     for v in newer:
         digest = docker_hub_digest(http, v)
         if digest:
             return v, digest
         notes.append(f"mongodb {v}: Docker Hub has no `mongo:{v}` yet, and CI's mongod must run "
                      "the same release (MongoServerVersionParitySpec) -- not proposed")
-    return None, None
+    return None
 
 
 def _listed_hash(releases: Dict[str, Dict[str, Optional[str]]], take: str, url: str) -> str:
@@ -232,27 +232,52 @@ def _write_bump(text: str, current: str, take: str, digest: str, hashes: Dict[st
         (ROOT / p).write_text(t)
 
 
+def _listed_releases(http: Http) -> Dict[str, Dict[str, Optional[str]]]:
+    """MongoDB's production releases; ValueError for an empty listing (upstream listing nothing is not none being newer)."""
+    releases = mongodb_releases(http)
+    if not releases:
+        raise ValueError("upstream listed no releases at all, which is not the same as none being newer")
+    return releases
+
+
+def _verified_hashes(http: Http, pairs: List[Tuple[str, str]], take: str,
+                     releases: Dict[str, Dict[str, Optional[str]]]) -> Dict[str, str]:
+    """{url template: sri hash} for each platform's tarball of `take`, each checked against MongoDB's own listing."""
+    return {template: _verified_hash(http, template, take, releases) for template, _ in pairs}
+
+
+def checked_summary(digest: str) -> str:
+    """The PR's account of what the bump verified and moved."""
+    return ("each tarball matches MongoDB's published sha256; `mongo:` tags in "
+            + ", ".join(f"`{p}`" for p in MONGODB_TAG_FILES) + f" moved with it (CI's pin to Docker Hub's {digest}; "
+            "mirror-pinned-images.yml copies it to GHCR once this lands, CI pulling it from mirror.gcr.io until then)")
+
+
+def job_image_note(current: str, take: str) -> str:
+    """start_mongo_replset.py looks for a job image's native mongod at /opt/mongodb/<the pin's tag>."""
+    return (f"mongodb {take}: a CI job image baking its native mongod at `/opt/mongodb/{current}` "
+            "(bitcashier/infra `nix/files/movies-job-image/Dockerfile`) must bake "
+            f"`/opt/mongodb/{take}` too; until then CI starts the `mongo:{take}` container (slower, same release)")
+
+
+def _taken(http: Http, found: MongodbBump, text: str, pairs: List[Tuple[str, str]],
+           releases: Dict[str, Dict[str, Optional[str]]], proposal: Tuple[str, str]) -> MongodbBump:
+    """`found` with the proposed release written into the pinned files, its tarballs verified first."""
+    take, digest = proposal
+    found.take = take
+    _write_bump(text, found.current, take, digest, _verified_hashes(http, pairs, take, releases))
+    found.checked = checked_summary(digest)
+    found.notes.append(job_image_note(found.current, take))
+    return found
+
+
 def bump_mongodb(http: Http) -> MongodbBump:
     """Bump mongod in place when its major has a newer release Docker Hub also has."""
     text = (REPO / MONGODB_FILE).read_text()
     current, pairs = mongodb_shape(text)
-    releases = mongodb_releases(http)
-    if not releases:
-        raise ValueError("upstream listed no releases at all, which is not the same as none being newer")
+    releases = _listed_releases(http)
     newer, later = choose(current, list(releases))
     found = MongodbBump("mongodb", f"infra/{MONGODB_FILE}", current, None, later,
                         header_comment(text, MONGODB_VERSION_LINE), [])
-    take, digest = _newest_on_docker_hub(http, newer, found.notes)
-    if not take or not digest:
-        return found
-    found.take = take
-    hashes = {template: _verified_hash(http, template, take, releases) for template, _ in pairs}
-    _write_bump(text, current, take, digest, hashes)
-    found.checked = "each tarball matches MongoDB's published sha256; `mongo:` tags in " + \
-        ", ".join(f"`{p}`" for p in MONGODB_TAG_FILES) + f" moved with it (CI's pin to Docker Hub's {digest}; " \
-        "mirror-pinned-images.yml copies it to GHCR once this lands, CI pulling it from mirror.gcr.io until then)"
-    # start_mongo_replset.py looks for a job image's native mongod at /opt/mongodb/<the pin's tag>
-    found.notes.append(f"mongodb {take}: a CI job image baking its native mongod at `/opt/mongodb/{current}` "
-                       "(bitcashier/infra `nix/files/movies-job-image/Dockerfile`) must bake "
-                       f"`/opt/mongodb/{take}` too; until then CI starts the `mongo:{take}` container (slower, same release)")
-    return found
+    proposal = _newest_on_docker_hub(http, newer, found.notes)
+    return found if proposal is None else _taken(http, found, text, pairs, releases, proposal)

@@ -67,6 +67,17 @@ def stamp_output(env: Dict[str, str]) -> None:
     os.close(write)
 
 
+def last_line_words(output: str) -> List[str]:
+    """The words of the output's last line (mongosh's answer, after anything it printed first); none for no output."""
+    lines = output.splitlines()
+    return lines[-1].split() if lines else []
+
+
+def reseed_flag(force: bool) -> str:
+    """The supervise role's third argument: "1" to re-seed from scratch, "0" to resume."""
+    return "1" if force else "0"
+
+
 class Parent:
     def __init__(self, settings: Settings, force: bool, files: Files) -> None:
         self.files = files
@@ -110,25 +121,29 @@ class Parent:
         return self.mirror(databases)
 
     def databases(self) -> List[str]:
-        configured = self.settings.env.get("KINOWO_MIRROR_DBS", "").replace(",", " ").split()
-        if configured:
-            return configured
+        return self.configured_databases() or self.listed_databases()
+
+    def configured_databases(self) -> List[str]:
+        """The databases KINOWO_MIRROR_DBS names (space or comma separated), none when it is unset."""
+        return self.settings.env.get("KINOWO_MIRROR_DBS", "").replace(",", " ").split()
+
+    def listed_databases(self) -> List[str]:
+        """The tunnel's kinowo* databases, as mongosh lists them."""
         listing = self.settings.mongosh(
             "--quiet", "--eval", "db.adminCommand({listDatabases:1,nameOnly:true}).databases.map(d=>d.name)"
             '.filter(n=>/^kinowo/.test(n)).join(" ")')
         # a mongosh that cannot start raises: no databases listed is not "mongosh missing"
-        lines = machine.run(listing, machine.Ran(out=machine.PIPE, err=machine.QUIET, raises=True))[1].splitlines()
-        return lines[-1].split() if lines else []
+        return last_line_words(machine.run(listing, machine.Ran(out=machine.PIPE, err=machine.QUIET, raises=True))[1])
 
     def mirror(self, databases: List[str]) -> int:
-        path = self.files.temporary_file("kinowo-mirror-targets.", "", parent=self.settings.env.get("TMPDIR") or "/tmp")
+        path = self.files.temporary_file("kinowo-mirror-targets.", "", parent=self.temporary_parent())
         self.settings = Settings(self.settings.env, self.settings.source, self.settings.target, self.settings.parent,
                                  path, self.settings.probe, self.settings.locks)
         self.publish(mirror_upkeep.targets_fingerprint(self.settings))
         code = mirror_upkeep.code_fingerprint()
         poll = self.settings.knob("TARGETS_POLL", "60")
         say(f"watching mirror-targets.js for collection changes, and the sync scripts for edits (every {poll}s)")
-        supervisors = [self.spawn("--supervise", db, "1" if self.force else "0") for db in databases]
+        supervisors = self.spawn_supervisors(databases)
         say(f"{len(supervisors)} tailer(s) running (Ctrl-C to stop)…")
         log = mirror_upkeep.log_path(self.settings.env)
         mirror_upkeep.rotate_log(log)
@@ -136,6 +151,15 @@ class Parent:
         self.background(self.upkeep, log)
         self.background(self.watch_code, code, poll)
         return self.await_supervisor_exit(supervisors)
+
+    def temporary_parent(self) -> str:
+        """The directory the targets file is made in: $TMPDIR, else /tmp."""
+        return self.settings.env.get("TMPDIR") or "/tmp"
+
+    def spawn_supervisors(self, databases: List[str]) -> List["subprocess.Popen[bytes]"]:
+        """One supervisor per database, each re-seeding from scratch when --reseed was given."""
+        flag = reseed_flag(self.force)
+        return [self.spawn("--supervise", db, flag) for db in databases]
 
     def background(self, work: Callable[..., None], *args: str) -> None:
         """`work` in a thread that stop() joins: no thread may be writing when the process exits. One still writing at

@@ -61,8 +61,11 @@ class Checkout:
         return tool_git.Git(self.runner, self.env, self.root)
 
     def top(self) -> Optional[str]:
-        self.root = self.git().line("rev-parse", "--show-toplevel") or self.root
-        return self.root if self.root != "." else None
+        found = self.git().line("rev-parse", "--show-toplevel")
+        if not found:
+            return None  # outside a checkout: the root stays "."
+        self.root = found
+        return found
 
     def merge_base(self, base: str) -> Optional[str]:
         return self.git().line("merge-base", base, "HEAD") or None

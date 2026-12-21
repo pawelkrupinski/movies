@@ -79,9 +79,14 @@ def tail(files: Files, path: str, lines: int) -> str:
     return "".join(files.read_text(path, errors="replace").splitlines(keepends=True)[-lines:])
 
 
+def setting(env: Mapping[str, str], name: str, default: str) -> str:
+    """The environment's KINOWO_BOOT_COST_<name>, else the default."""
+    return env.get(f"KINOWO_BOOT_COST_{name}") or default
+
+
 def sbt_of(env: Mapping[str, str]) -> str:
     """KINOWO_BOOT_COST_SBT, else this checkout's sbt-warm."""
-    return env.get("KINOWO_BOOT_COST_SBT") or os.path.join(ROOT, "scripts", "sbt-warm")
+    return setting(env, "SBT", os.path.join(ROOT, "scripts", "sbt-warm"))
 
 
 def last_path_line(log: str) -> str:
@@ -113,16 +118,20 @@ class BootCost:
 
     def measure(self, o: Options) -> int:
         """The rows measured in a JVM of their own, under one governor ticket, then held to the baseline."""
-        java = self.env.get("KINOWO_BOOT_COST_JAVA") or "java"
+        java = setting(self.env, "JAVA", "java")
         rows = os.path.join(self.out, "rows.tsv")
         self.logged([os.path.join(ROOT, "scripts", "gov-run"), "--job", TOOL, "--cores", "1", "--mem", "3", "--",
                      java, *JVM_FLAGS, "-cp", self.classpath(), "scripts.IdentityBootCost", rows, o.runs], "jvm.log",
                     "the measure failed")
         sys.stdout.write(tail(self.files, os.path.join(self.out, "jvm.log"), 1))
         sys.stdout.flush()
-        baseline = (self.env.get("KINOWO_BOOT_COST_BASELINE")
-                    or os.path.join(ROOT, "test", "resources", "identity-boot-cost-baseline.tsv"))
-        ratchet = tool_python.isolated(os.path.join(HERE, "identity_boot_cost.py"), "update" if o.update else "check",
+        return self.held_to_baseline(rows, o.update)
+
+    def held_to_baseline(self, rows: str, update: bool) -> int:
+        """The measured rows checked against the baseline, or recorded as the new one."""
+        baseline = setting(self.env, "BASELINE",
+                           os.path.join(ROOT, "test", "resources", "identity-boot-cost-baseline.tsv"))
+        ratchet = tool_python.isolated(os.path.join(HERE, "identity_boot_cost.py"), "update" if update else "check",
                                        "--current", rows, "--baseline", baseline)
         return self.runner.run(tool_process.Command(ratchet, self.env, cwd=ROOT))
 

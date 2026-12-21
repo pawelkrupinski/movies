@@ -64,6 +64,7 @@ TOOL_FILES = ("worker/src/test/scala/scripts/VenueReplay.scala", "worker/src/fix
               "worker/src/fixtures/scala/tools/SearchQueryMarkers.scala",
               "worker/src/fixtures/scala/services/identity/measures/OlderRefsPackage.scala",
               "worker/src/fixtures/scala/services/identityadapters/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/tmdb/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/agreementasks/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/identitystaging/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/lookupfill/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/identityvenuepages/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/identityprojection/OlderRefsPackage.scala", "worker/src/fixtures/scala/services/identitymodel/OlderRefsPackage.scala")
+REPORTED_EXITS = (0, 3)  # a replay's exits that leave a report to print; any other ends the tool with it
 PROD_NEEDS = "cinema_scrapes,identity_listings,venue_pages"
 
 
@@ -136,6 +137,21 @@ def mirror_state(freshness_code: int) -> Mirror:
     return Mirror.FRESH if freshness_code == 0 else Mirror.WARNED
 
 
+def mongosh_seconds(env: Mapping[str, str]) -> str:
+    """The bound on the prod mirror's mongosh read, in seconds: KINOWO_VENUE_REPLAY_MONGOSH_SECONDS, else 120."""
+    return env.get("KINOWO_VENUE_REPLAY_MONGOSH_SECONDS") or "120"
+
+
+def replayed_refs(asked: List[str]) -> List[str]:
+    """The refs to replay: those asked for, else the working tree (`.`)."""
+    return asked or ["."]
+
+
+def exit_status(codes: List[int]) -> int:
+    """The tool's exit over its steps' exits in order (each replay, then the diff): the last that is not 0, else 0."""
+    return next((code for code in reversed(codes) if code), 0)
+
+
 def database_of(cc: str) -> str:
     """The country's Mongo database (Poland's has no suffix)."""
     return "kinowo" if cc == "pl" else f"kinowo_{cc}"
@@ -162,19 +178,32 @@ class Replay:
     def prod(self) -> List[str]:
         """The venue's current prod rows from the local mirror, read beside the replay (how current the mirror is
         first: a stale mirror is shown, but said to be stale); none, said, with no mirror."""
-        cc = self.o.country
-        fresh = self.runner.run(tool_process.Command(
-            ["sh", "-c", 'exec "$@" >&2', "sh", os.path.join(REPO, "scripts", "local-mirror", "freshness"), cc,
-             "--need", PROD_NEEDS, "--quiet"], self.env))
-        mirror = mirror_state(fresh)
+        mirror = self.mirror()
         if mirror is Mirror.ABSENT:
-            self.refs.log(f"no local prod mirror for {cc}: --prod skipped")
+            self.refs.log(f"no local prod mirror for {self.o.country}: --prod skipped")
             return []
+        self.say_if_stale(mirror)
+        path = os.path.join(self.work, "prod.json")
+        self.files.write_text(path, self.mirror_rows())
+        return ["--prod", path]
+
+    def mirror(self) -> Mirror:
+        """How current the local prod mirror is, by scripts/local-mirror/freshness (its words go to stderr)."""
+        fresh = self.runner.run(tool_process.Command(
+            ["sh", "-c", 'exec "$@" >&2', "sh", os.path.join(REPO, "scripts", "local-mirror", "freshness"), self.o.country,
+             "--need", PROD_NEEDS, "--quiet"], self.env))
+        return mirror_state(fresh)
+
+    def say_if_stale(self, mirror: Mirror) -> None:
         if mirror is Mirror.WARNED:
             self.refs.log("the freshness check WARNed (above): read prod's rows below with it in mind")
+
+    def mirror_rows(self) -> str:
+        """The venue's rows of the mirror's prod database, mongosh's output; the tool ends when it fails or times out."""
+        cc = self.o.country
         uri = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "local-mongo-uri",
                                        [f"{database_of(cc)}_prod_mirror"]).stdout.strip()
-        seconds = self.env.get("KINOWO_VENUE_REPLAY_MONGOSH_SECONDS") or "120"
+        seconds = mongosh_seconds(self.env)
         # bounded: a mongod that stops answering must not hold the tool forever
         read = self.runner.capture(tool_process.Command(
             ["mongosh", "--quiet", uri, "--eval", f"var SELECTOR={json.dumps(self.o.venue)}",
@@ -184,9 +213,7 @@ class Replay:
             print(f"{TOOL}: the prod mirror's mongosh read failed or took over {seconds}s "
                   "(KINOWO_VENUE_REPLAY_MONGOSH_SECONDS)", file=sys.stderr)
             raise Exit(1)
-        path = os.path.join(self.work, "prod.json")
-        self.files.write_text(path, read.stdout)
-        return ["--prod", path]
+        return read.stdout
 
     def run_at(self, tree: str, ref: str, recording: str, out: str, printed: str, passed: List[str]) -> int:
         """That tree's VenueReplay, in one JVM, its stdout into `printed`."""
@@ -207,25 +234,34 @@ class Replay:
 
     def replay(self) -> int:
         recording = self.recording()
-        passed = self.o.passed + (self.prod() if self.o.prod else [])
-        refs = self.o.refs or ["."]
-        status = 0
-        for i, ref in enumerate(refs):
-            tree = self.tree_of(ref)
-            printed = os.path.join(self.work, f"{i}.txt")
-            code = self.run_at(tree, ref, recording, os.path.join(self.work, f"{i}.tsv"), printed, passed)
-            sys.stdout.write(self.files.read_text(printed, errors="replace"))
-            sys.stdout.flush()
-            status = code or status
-            if code not in (0, 3):
-                return code
-        if len(refs) == 2:
-            diff = self.runner.run(tool_process.Command(
-                tool_python.isolated(os.path.join(REPO, "scripts", "venue_replay_diff.py"),
-                                     os.path.join(self.work, "0.tsv"), os.path.join(self.work, "1.tsv"), refs[0], refs[1]), self.env))
-            if diff != 0:
-                return diff
-        return status
+        passed = self.o.passed + self.prod_flags()
+        refs = replayed_refs(self.o.refs)
+        codes = [self.replay_ref(i, ref, recording, passed) for i, ref in enumerate(refs)]
+        return exit_status(codes + self.diff_codes(refs))
+
+    def prod_flags(self) -> List[str]:
+        """The prod rows' flags with --prod, none without."""
+        return self.prod() if self.o.prod else []
+
+    def replay_ref(self, i: int, ref: str, recording: str, passed: List[str]) -> int:
+        """The replay at `ref` (the i-th), its report printed; the tool ends with its exit when it is no report's."""
+        tree = self.tree_of(ref)
+        printed = os.path.join(self.work, f"{i}.txt")
+        code = self.run_at(tree, ref, recording, os.path.join(self.work, f"{i}.tsv"), printed, passed)
+        sys.stdout.write(self.files.read_text(printed, errors="replace"))
+        sys.stdout.flush()
+        if code not in REPORTED_EXITS:
+            raise Exit(code)
+        return code
+
+    def diff_codes(self, refs: List[str]) -> List[int]:
+        """The exit of the diff of two refs' replays; none for one ref."""
+        return [self.diff_exit(refs)] if len(refs) == 2 else []
+
+    def diff_exit(self, refs: List[str]) -> int:
+        return self.runner.run(tool_process.Command(
+            tool_python.isolated(os.path.join(REPO, "scripts", "venue_replay_diff.py"),
+                                 os.path.join(self.work, "0.tsv"), os.path.join(self.work, "1.tsv"), refs[0], refs[1]), self.env))
 
 
 def main(argv: List[str], env: Mapping[str, str]) -> int:

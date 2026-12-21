@@ -31,6 +31,26 @@ class TreeValuesTest(unittest.TestCase):
     def test_a_failing_report_without_a_name_is_the_empty_class(self) -> None:
         self.assertEqual("", tree.failed_class(b'<testsuite failures="1"/>'))
 
+    def test_a_failed_run_with_no_failing_report_says_so(self) -> None:
+        self.assertEqual({"(the run failed with no failing report: a.log)"}, tree.with_unexplained(1, set(), "a.log"))
+
+    def test_a_run_that_passed_or_names_its_failures_adds_nothing(self) -> None:
+        self.assertEqual(set(), tree.with_unexplained(0, set(), "a.log"))
+        self.assertEqual({"a.Failing"}, tree.with_unexplained(1, {"a.Failing"}, "a.log"))
+
+    def test_a_step_that_was_not_done_raises_its_failure(self) -> None:
+        tree.required(True, "unused")
+        with self.assertRaisesRegex(RuntimeError, "no impact"):
+            tree.required(False, "no impact")
+
+    def test_a_selection_of_all_runs_every_class_of_the_area_else_the_chosen_ones(self) -> None:
+        area = {"worker": {"a.A", "a.B"}}
+        chosen = {"worker": {"a.A", "c.C"}}
+        every = tree.Selection(["x"], chosen, area, [])
+        some = tree.Selection([], chosen, area, [])
+        self.assertEqual(area, every.selected_of(area))
+        self.assertEqual({"worker": {"a.A"}}, some.selected_of(area))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -257,7 +257,13 @@ def follow(lines: Iterable[str], record: Callable[[str], None], now: Callable[[]
 def end_group(p: "subprocess.Popen[bytes]", grace: float = 30) -> None:
     """TERM the process group `p` leads, KILL it after `grace` seconds; return once every member is gone, not only `p`:
     the leader dying first left a member still running (Main #2583: the test's `sleep` alive after relay raised)."""
-    if send_to_group(p, signal.SIGTERM) and not group_gone(p, grace):
+    if send_to_group(p, signal.SIGTERM):
+        kill_group_unless_gone(p, grace)
+
+
+def kill_group_unless_gone(p: "subprocess.Popen[bytes]", grace: float) -> None:
+    """The group `p` leads, TERMed, KILLed when `grace` seconds did not end it."""
+    if not group_gone(p, grace):
         send_to_group(p, signal.SIGKILL)
         group_gone(p, 5)
 
@@ -441,22 +447,42 @@ def resolve_rounds(files: Files, a: argparse.Namespace, repo: str, recordings: D
                    save: Callable[[], None], past_deadline: Callable[[], bool]) -> None:
     """Resolve the pending rounds, up to --max-rounds, saving the state after each."""
     rounds = 0
-    while state["pending"] and (not a.max_rounds or rounds < a.max_rounds):
+    while another_round(state["pending"], a.max_rounds, rounds):
         rounds += 1
-        configs = state["pending"]
-        rd = os.path.join(a.out, f"round-{state['round']}")
-        print(f"[ablation] round {state['round']}: {len(configs)} configurations, {sum(len(c['rules']) for c in configs)} rules", flush=True)
-        run_recordings(files, repo, recordings, configs, rd, a.lock, a.chunk, a.out, past_deadline)
-        noisy = determinism(files, rd, recordings)
-        if noisy:
-            raise SystemExit(f"[ablation] round {state['round']}: the baseline moved on a second resolve in {noisy}")
-        results = outcomes(files, configs, rd, recordings, rows)
-        nxt, settled, interactions = next_round(results, configs)
-        state["settled"].update(settled)
-        state["interactions"] += [{"rules": rs, "outcome": o} for rs, o in interactions]
-        state["pending"] = nxt
-        state["round"] += 1
+        resolve_round(files, a, repo, recordings, rows, state, past_deadline)
         save()
+
+
+def another_round(pending: List[Any], max_rounds: int, rounds_done: int) -> bool:
+    """Whether a round is left to resolve: configurations pending, and under --max-rounds (0: no limit)."""
+    return bool(pending) and (not max_rounds or rounds_done < max_rounds)
+
+
+def round_header(round_number: int, configs: List[Any]) -> str:
+    """The line announcing a round: its configurations and the rules they ablate."""
+    return f"[ablation] round {round_number}: {len(configs)} configurations, {sum(len(c['rules']) for c in configs)} rules"
+
+
+def record_round(state: Dict[str, Any], settled: Dict[str, Outcome], interactions: List[Any], pending: List[Any]) -> None:
+    """The round's findings into the state, the next round's configurations pending."""
+    state["settled"].update(settled)
+    state["interactions"] += [{"rules": rs, "outcome": o} for rs, o in interactions]
+    state["pending"] = pending
+    state["round"] += 1
+
+
+def resolve_round(files: Files, a: argparse.Namespace, repo: str, recordings: Dict[str, str], rows: List[Any],
+                  state: Dict[str, Any], past_deadline: Callable[[], bool]) -> None:
+    """Resolve the pending configurations over every recording, held to the baseline's determinism, into the state."""
+    configs = state["pending"]
+    rd = os.path.join(a.out, f"round-{state['round']}")
+    print(round_header(state["round"], configs), flush=True)
+    run_recordings(files, repo, recordings, configs, rd, a.lock, a.chunk, a.out, past_deadline)
+    noisy = determinism(files, rd, recordings)
+    if noisy:
+        raise SystemExit(f"[ablation] round {state['round']}: the baseline moved on a second resolve in {noisy}")
+    nxt, settled, interactions = next_round(outcomes(files, configs, rd, recordings, rows), configs)
+    record_round(state, settled, interactions, nxt)
 
 
 def write_report(files: Files, state: Dict[str, Any], path: str) -> None:

@@ -18,6 +18,22 @@ def minute_now() -> str:
     return datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:00Z")
 
 
+def chosen_snapshot(asked: str, cached: str, now: str) -> str:
+    """The moment to resolve at: the one asked for (--at), else the newest the base was already resolved at, else now."""
+    return asked or cached or now
+
+
+def commits_between(good: str, listed: str) -> List[str]:
+    """GOOD, then the commits `git rev-list --reverse GOOD..BAD` listed, one a line."""
+    return [good, *[c for c in listed.split("\n") if c]]
+
+
+def bisect_heading(cc: str, commits: List[str], bad: str, snapshot: str, listing: str) -> str:
+    """The line that opens a bisect: its country, how many commits from GOOD to BAD, the snapshot, the listing if one."""
+    return (f"{cc} bisect: {len(commits)} commit(s) from {commits[0][:12]} to {bad[:12]} at {snapshot}"
+            + (f", listing {listing}" if listing else ""))
+
+
 def day_before(snapshot: str) -> str:
     moment = datetime.datetime.fromisoformat(snapshot.replace("Z", "+00:00"))
     return (moment - datetime.timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:00Z")
@@ -48,20 +64,23 @@ class Bisect:
     def wall(self) -> str:
         return f"{self.ctx.clock() - self.started:.0f}"
 
-    def run(self) -> int:
-        o = self.ctx.o
-        if len(o.ccs) != 1:
+    def one_country(self) -> str:
+        ccs = self.ctx.o.ccs
+        if len(ccs) != 1:
             print("--bisect: one country", file=sys.stderr)
             raise Exit(2)
-        self.cc = self.ctx.cc = o.ccs[0]
+        return ccs[0]
+
+    def run(self) -> int:
+        o = self.ctx.o
+        self.cc = self.ctx.cc = self.one_country()
         good, bad = self.commit(o.bisect_good), self.commit(o.bisect_bad)
         self.mirror.fence(self.cc)
         self.key.mirror_gen = self.mirror.ready(self.cc)
-        snapshot = o.at or self.sides.cached_at(self.cc, bad) or minute_now()
+        snapshot = chosen_snapshot(o.at, self.sides.cached_at(self.cc, bad), minute_now())
         listed = self.ctx.git("rev-list", "--first-parent", "--reverse", f"{good}..{bad}").stdout
-        commits = [good, *[c for c in listed.split("\n") if c]]
-        self.ctx.log(f"{self.cc} bisect: {len(commits)} commit(s) from {good[:12]} to {bad[:12]} at {snapshot}"
-                     + (f", listing {o.listing}" if o.listing else ""))
+        commits = commits_between(good, listed)
+        self.ctx.log(bisect_heading(self.cc, commits, bad, snapshot, o.listing))
         self.started = float(f"{self.ctx.clock():.1f}")
         first, last = self.take_at(good, snapshot), self.take_at(bad, snapshot)
         print(f"  {good[:12]} (good): {first}")

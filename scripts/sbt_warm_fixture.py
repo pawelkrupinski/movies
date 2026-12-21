@@ -11,7 +11,7 @@ import hashlib
 import os
 import subprocess
 import sys
-from typing import Dict, List, Mapping, Optional
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -57,6 +57,16 @@ def checkout_key(root: str) -> str:
 def lock_state(path: str) -> str:
     """"held" while some process holds `path`'s kernel lock, else "free" (shell-spec.sh's spec_lock_state)."""
     return "held" if tool_locks.lock_busy(path) else "free"
+
+
+def keeper_locks(names: Iterable[str]) -> List[str]:
+    """The names among `names` of a checkout's keeper lock file."""
+    return [name for name in names if name.endswith(".keep.flock")]
+
+
+def pids_in(texts: Iterable[str]) -> List[int]:
+    """The pids the lock files' texts name, an empty or non-numeric text (no keeper behind it) set aside."""
+    return [int(text) for text in texts if text.isdigit()]
 
 
 def kill_group(pid: int) -> None:
@@ -164,11 +174,19 @@ class SbtWarmCase(cli_harness.ToolCase):
     def start(self, cwd: str, *args: str, env: Optional[Mapping[str, Optional[str]]] = None,
               stderr: Optional[str] = None) -> "subprocess.Popen[bytes]":
         """The tool in the background (stdout dropped, stderr to the file `stderr` or dropped)."""
-        sink = os.open(stderr, os.O_WRONLY | os.O_CREAT | os.O_TRUNC) if stderr else subprocess.DEVNULL
+        if not stderr:
+            return self.spawned(cwd, args, env, subprocess.DEVNULL)
+        sink = os.open(stderr, os.O_WRONLY | os.O_CREAT | os.O_TRUNC)  # the child holds its own copy once spawned
+        try:
+            return self.spawned(cwd, args, env, sink)
+        finally:
+            os.close(sink)
+
+    def spawned(self, cwd: str, args: Sequence[str], env: Optional[Mapping[str, Optional[str]]],
+                sink: int) -> "subprocess.Popen[bytes]":
+        """The tool started in the background with its stderr to `sink`, kept to end with the case."""
         how = machine.Ran(cwd, self.env(self.environment(env)), subprocess.DEVNULL, sink)
         proc = machine.spawn([self.TOOL, *args], how)
-        if stderr:
-            os.close(sink)
         self.servers.append(proc)
         return proc
 
@@ -212,13 +230,19 @@ class SbtWarmCase(cli_harness.ToolCase):
 
     def end_keepers(self) -> None:
         """Every keeper a case's calls left (each its checkout's lock file names), ended with its group."""
+        for pid in self.keeper_pids():
+            kill_group(pid)
+
+    def keeper_pids(self) -> List[int]:
+        """The pids the held keeper lock files of the state directory name."""
         files = cli_harness.local()
-        if not files.is_dir(self.state):
-            return
-        for name in files.list(self.state):
-            path = os.path.join(self.state, name)
-            if name.endswith(".keep.flock") and lock_state(path) == "held" and self.text(path).isdigit():
-                kill_group(int(self.text(path)))
+        names = files.list(self.state) if files.is_dir(self.state) else []
+        return pids_in(map(self.held_text, keeper_locks(names)))
+
+    def held_text(self, name: str) -> str:
+        """The text of the lock file `name` of the state directory while its lock is held, else ""."""
+        path = os.path.join(self.state, name)
+        return self.text(path) if lock_state(path) == "held" else ""
 
     @staticmethod
     def args_of(pid: int) -> str:

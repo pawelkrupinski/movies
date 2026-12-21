@@ -61,7 +61,7 @@ from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from file_content import has_content  # noqa: E402
-from coupling_report_values import markdown_task, split_check_args  # noqa: E402
+from coupling_report_values import asks_task_markdown, markdown_task, ratchet_recorded, sbt_succeeded, split_check_args  # noqa: E402
 
 TOOL = "coupling-report"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -162,7 +162,7 @@ class CouplingReport:
         log = os.path.join(self.out, "sbt.log")
         code = self.runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "sbt-warm"), task], self.env,
                                                     log=log, cwd=ROOT))
-        if code == 0 and has_content(self.files, written):
+        if sbt_succeeded(code, has_content(self.files, written)):
             return True
         sys.stderr.write("".join(self.files.read_text(log, errors="replace").splitlines(keepends=True)[-30:]))
         print(f"{TOOL}: sbt {task.split(' ')[0]} failed (log: {log})", file=sys.stderr)
@@ -206,7 +206,7 @@ class CouplingReport:
     def update(self, rows: str, fanouts: str, collaborators: str) -> int:
         code = self.ratchet("update", "--current", rows, "--baseline", "test/resources/coupling-baseline.tsv",
                             "--fanouts", fanouts, "--collaborators", collaborators)
-        if code not in (0, 1):  # 1: rises recorded and said; the companion files are still written
+        if not ratchet_recorded(code):
             return code
         refs_code = self.write_fanout_refs(rows, fanouts)
         if refs_code != 0:
@@ -217,7 +217,7 @@ class CouplingReport:
 
     def main(self) -> int:
         self.files.make_directories(self.out)
-        if self.o.simulate or self.o.slack:
+        if asks_task_markdown(self.o.simulate, self.o.slack):
             return self.task_markdown()
         return self.report()
 

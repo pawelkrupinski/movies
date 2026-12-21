@@ -54,6 +54,21 @@ class ChecksFilesTest(unittest.TestCase):
         self.assertEqual("# report\n\n### Films the whole-corpus read model moved (expected-schedules.txt)\n\nNone.\n",
                          files.read_text("report.md"))
 
+    def test_the_warm_sbt_server_is_stopped_before_it_local_runs_unless_ci_has_none(self) -> None:
+        ran: List[List[str]] = []
+
+        class Recording(CleanTreeRunner):
+            def run(self, command: tool_process.Command) -> int:
+                ran.append(list(command.argv))
+                return 3
+
+        def release(env: dict[str, str]) -> int:
+            return checks.Checks(Recording(), env, tool_git.Git(CleanTreeRunner(), env, "."), lambda commands: 0,
+                                 Files.in_memory()).release_warm_server()
+
+        self.assertEqual((0, []), (release({"CI": "true"}), ran))
+        self.assertEqual((3, [["scripts/sbt-warm", "--stop", "--root"]]), (release({}), ran))
+
 
 if __name__ == "__main__":
     unittest.main()

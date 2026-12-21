@@ -62,6 +62,12 @@ class RefitDecisionsTest(unittest.TestCase):
         self.assertIn("checks skipped", identity_refit.nothing_to_check(False, True, "r") or "")
         self.assertIsNone(identity_refit.nothing_to_check(False, False, "r"))
 
+    def test_only_a_successful_unsharded_measure_goes_on_to_the_checks(self) -> None:
+        import identity_refit
+        self.assertEqual([True, False, False, False],
+                         [identity_refit.concludes(0, ""), identity_refit.concludes(1, ""),
+                          identity_refit.concludes(0, "1/4"), identity_refit.concludes(2, "1/4")])
+
 
 if __name__ == "__main__":
     unittest.main()

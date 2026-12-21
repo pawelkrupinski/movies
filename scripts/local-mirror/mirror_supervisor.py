@@ -46,9 +46,14 @@ def bounded(pause: Pauses, argv: "list[str]", limit: float) -> int:
         child.wait()
         return 124
     finally:
-        if child.poll() is None:
-            child.kill()
-            child.wait()
+        reap(child)
+
+
+def reap(child: "subprocess.Popen[bytes]") -> None:
+    """A child still running is killed and waited for."""
+    if child.poll() is None:
+        child.kill()
+        child.wait()
 
 
 class Supervisor:

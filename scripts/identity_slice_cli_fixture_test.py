@@ -3,6 +3,8 @@ command, what a stand-in Zinc build writes -- over values, no process table and 
 from __future__ import annotations
 
 import os
+import signal
+import subprocess
 import unittest
 
 import identity_slice_cli_fixture as fixture
@@ -31,6 +33,21 @@ class ChildrenAmongTest(unittest.TestCase):
     def test_children_running_the_command_by_its_first_word(self) -> None:
         table = [proc(2, 1, "/bin/bash -c x"), proc(3, 1, "sleep 5"), proc(4, 9, "bash"), proc(1, 0, "init")]
         self.assertEqual({2}, fixture.children_among(table, 1, "bash"))
+
+
+class KillIfRunningTest(unittest.TestCase):
+    def test_a_pid_already_gone_is_no_failure(self) -> None:
+        gone = subprocess.Popen(["true"])
+        gone.wait()
+        fixture.kill_if_running(gone.pid)
+
+    def test_a_running_process_is_ended(self) -> None:
+        running = subprocess.Popen(["sleep", "30"])
+        fixture.kill_if_running(running.pid)
+        self.assertEqual(-signal.SIGKILL, running.wait(timeout=10))
+
+    def test_the_real_xargs_is_a_path(self) -> None:
+        self.assertTrue(fixture.real_xargs().endswith("xargs"))
 
 
 class ZincStandInTest(unittest.TestCase):

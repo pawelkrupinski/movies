@@ -73,10 +73,15 @@ class Options:
         return i
 
 
+def wants_vault_key(argv: Sequence[str], env: Mapping[str, str]) -> bool:
+    """A --live read with no TMDB_API_KEY in the environment: the key is then the vault's to give."""
+    return "--live" in argv and not env.get("TMDB_API_KEY")
+
+
 def with_vault_key(argv: List[str], env: Mapping[str, str], replace: Callable[[Sequence[str]], NoReturn]) -> Optional[int]:
     """--live with no TMDB_API_KEY: this tool again under `secrets run` (vault-env.sh's ensure_vault_env); 1 when there
     is no secrets CLI to read it with. None: go on."""
-    if "--live" not in argv or env.get("TMDB_API_KEY"):
+    if not wants_vault_key(argv, env):
         return None
     if machine.on_path("secrets", env.get("PATH")) is None:
         print("[vault] TMDB_API_KEY not set, and no `secrets` CLI on PATH to read it from the vault", file=sys.stderr)
@@ -105,7 +110,11 @@ def cards(o: Options, env: Mapping[str, str]) -> int:
     captured = refs.call("identity_capture", [o.fixtures, *countries_of(o)])
     if captured.code != 0:
         return captured.code
-    capture = captured.stdout.rstrip("\n")
+    return judged(refs, o, captured.stdout.rstrip("\n"))
+
+
+def judged(refs: identity_ref_trees.RefTrees, o: Options, capture: str) -> int:
+    """The cards over the capture, against the judgements its ref carries (none: an empty labels path)."""
     judgements = refs.function("identity_judgements", [capture]) or ""
     return refs.run_java(REPO, ["scripts.IdentityJudgeCards", "--fixtures", capture, "--labels", judgements, *country_args(o),
                                 *o.passed])

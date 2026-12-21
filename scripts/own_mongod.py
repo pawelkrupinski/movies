@@ -212,8 +212,13 @@ def run(tag: str, command: Sequence[str], env: MutableMapping[str, str], files: 
             return 1
         return served(server, command, env)
     finally:
-        for server in spawned:
-            stop(server.pid, server.data, files, world)
+        stop_all(spawned, files, world)
+
+
+def stop_all(spawned: Sequence[Server], files: tool_files.Files, world: World) -> None:
+    """Every server this run started, ended with its data directory."""
+    for server in spawned:
+        stop(server.pid, server.data, files, world)
 
 
 def stop(pid: int, data: str, files: tool_files.Files, world: World) -> int:

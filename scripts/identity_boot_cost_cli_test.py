@@ -176,5 +176,14 @@ class ClasspathInMemoryTest(unittest.TestCase):
         self.assertEqual("ok \ufffd\n", cost.tail(files, "/log", 5))
 
 
+class SettingTest(unittest.TestCase):
+    def test_a_set_variable_wins_over_the_default(self) -> None:
+        self.assertEqual("/jdk/java", cost.setting({"KINOWO_BOOT_COST_JAVA": "/jdk/java"}, "JAVA", "java"))
+
+    def test_an_unset_or_empty_variable_falls_back_to_the_default(self) -> None:
+        self.assertEqual(("java", "java"), (cost.setting({}, "JAVA", "java"),
+                                            cost.setting({"KINOWO_BOOT_COST_JAVA": ""}, "JAVA", "java")))
+
+
 if __name__ == "__main__":
     unittest.main()

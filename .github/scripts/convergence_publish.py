@@ -74,23 +74,24 @@ class Publish(convergence_release.Step):
             self.say(f"nothing to publish — no {archive}")
             return 0
         self.ensure_release()
-        # The PINNED copy rides the same upload: `gh release upload` sends its files side by side, and a second,
-        # sequential upload of the same bytes was 18 s of the UK recording's critical path (run 37071880312).
-        pin: List[str] = []
-        run = self.env.get("KINOWO_CONVERGENCE_CORPUS_RUN", "")
-        if complete == "true" and run and self.boot_completed(code, log):
-            pinned = f"enrichment-{code}-{run}.tar.zst"
-            self.files.link_file(archive, f"enrichment-upload/{pinned}")
-            pin = [f"enrichment-upload/{pinned}"]
-            self.actions.export("KINOWO_PINNED_TREE", pinned)
+        pin = self.pinned_copy(code, complete, log, archive)
         if self.release("upload", tag, archive, *pin, "--clobber") != 0:
             return 1
         self.say(f"published {archive} {' '.join(pin)} to release {tag}")
         # The gzip working tree this zstd one replaces: left beside it, readers' glob would download both.
-        legacy = f"enrichment-{code}.tar.gz"
-        if legacy in (self.asset_names() or []):
-            self.release("delete-asset", tag, legacy, "-y")
+        self.delete_assets(gzip_tree_to_retire(code, self.asset_names()))
         return 0
+
+    def pinned_copy(self, code: str, complete: str, log: str, archive: str) -> List[str]:
+        """The PINNED copy rides the same upload: `gh release upload` sends its files side by side, and a second,
+        sequential upload of the same bytes was 18 s of the UK recording's critical path (run 37071880312). Made only
+        for a leg whose boot completed."""
+        pinned = pinned_tree_name(code, complete, self.env.get("KINOWO_CONVERGENCE_CORPUS_RUN", ""))
+        if pinned is None or not self.boot_completed(code, log):
+            return []
+        self.files.link_file(archive, f"enrichment-upload/{pinned}")
+        self.actions.export("KINOWO_PINNED_TREE", pinned)
+        return [f"enrichment-upload/{pinned}"]
 
     def latest(self, code: str) -> int:
         """prod-latest: the marker only, LAST (a reader sees the old recording or the new one), then the pruning."""
@@ -185,6 +186,17 @@ class Publish(convergence_release.Step):
         if names is not None:  # pruning is housekeeping: a listing that fails prunes nothing now, the next leg's does
             self.delete_assets(dead_assets(code, names, self.tag() == self.env.get("TAKES_RELEASE_TAG", "")))
         return 0
+
+
+def pinned_tree_name(code: str, complete: str, corpus_run: str) -> Optional[str]:
+    """The pinned copy's name when the leg finished (`complete` = "true") over a known corpus run, else None."""
+    return f"enrichment-{code}-{corpus_run}.tar.zst" if complete == "true" and corpus_run else None
+
+
+def gzip_tree_to_retire(code: str, names: Optional[List[str]]) -> List[str]:
+    """The country's gzip working tree when the release (`names`, None when not listed) still holds it."""
+    legacy = f"enrichment-{code}.tar.gz"
+    return [legacy] if legacy in (names or []) else []
 
 
 def pair_assets_to_prune(code: str, stale: List[str], protected: List[str], names: Optional[List[str]]) -> List[str]:

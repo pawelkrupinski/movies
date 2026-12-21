@@ -9,7 +9,7 @@ import subprocess
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple
 
-from identity_what_if_cli_bisect import minute_now
+from identity_what_if_cli_bisect import chosen_snapshot, minute_now
 from identity_what_if_cli_context import Context, Exit, lines_of
 from identity_what_if_cli_mirror import Mirror
 from identity_what_if_cli_resolve import Resolver
@@ -20,6 +20,7 @@ from identity_tooling import identity_what_if_transient as transient
 from seams import tool_files
 import tool_process  # (scripts/lib, on the path the context put it on)
 
+BASE_SIDE = {True: "kept", False: "resolved"}  # how the base side was had, said in the wall line
 Starter = Callable[[tool_process.Command], "subprocess.Popen[bytes]"]
 
 
@@ -86,7 +87,7 @@ class Country:
         self.mirror.fence(cc)
         gen = self.key.mirror_gen = self.mirror.ready(cc)
         started = self.clock()
-        snapshot = self.ctx.o.at or self.sides.cached_at(cc, self.change.base) or minute_now()
+        snapshot = chosen_snapshot(self.ctx.o.at, self.sides.cached_at(cc, self.change.base), minute_now())
         kept = self.base_kept(snapshot)
         if not kept:
             self.compile.beside(self.change)
@@ -109,7 +110,7 @@ class Country:
         self.verdicts.recorded(cc, rc, whole, transient_failed)
         self.summary(selected, base_dir, head_dir)
         print(f"  snapshot {snapshot}; answers {self.change.answers}; wall: base {base_seconds}s "
-              f"({'kept' if kept else 'resolved'}), head {head_seconds}s, total {self.since(started)}s; rows "
+              f"({BASE_SIDE[kept]}), head {head_seconds}s, total {self.since(started)}s; rows "
               f"{self.change.out}/takes-diff-{cc}.tsv")
         return max(rc, int(transient_failed))
 

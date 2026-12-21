@@ -52,7 +52,7 @@ from pure_move_moves import Moves, find_moves  # noqa: E402
 from pure_move_risks import literal_hits, name_risks  # noqa: E402
 from pure_move_source import REFERENCE_LISTS, is_scala, is_twirl  # noqa: E402
 
-__all__ = ["Undecidable", "git", "segments", "literal_hits", "check", "report", "main"]
+__all__ = ["Undecidable", "Moves", "Verdict", "git", "segments", "literal_hits", "compared_pairs", "check", "report", "main"]
 
 
 def _both_scala_or_twirl(old: str, new: str) -> bool:
@@ -83,19 +83,37 @@ def _note_unpaired(paths: List[str], reference_tag: str, hunk_text: str, verdict
             verdict.hunks.append(f"{path}: {hunk_text}")
 
 
-def check(base: str, head: str, blobs: Blobs) -> Tuple[Verdict, Moves]:
-    for ref in (base, head):
-        git("rev-parse", "--verify", f"{ref}^{{commit}}")
-    if not tool_git.Git.here().ok("merge-base", "--is-ancestor", base, head, quiet=True):
-        raise Undecidable(f"{base} is not an ancestor of {head}")
-    moves = find_moves(base, head, blobs)
-    verdict = Verdict(moved=sorted(moves.files.items()))
-    for old, new in sorted(moves.files.items()) + [(p, p) for p in sorted(moves.modified)]:
+def compared_pairs(moves: Moves) -> List[Tuple[str, str]]:
+    """(old, new) of every file to compare: each moved file, then each one changed in place (its own old and new)."""
+    return sorted(moves.files.items()) + [(p, p) for p in sorted(moves.modified)]
+
+
+def _compare_all(blobs: Blobs, base: str, head: str, moves: Moves, verdict: Verdict) -> None:
+    for old, new in compared_pairs(moves):
         _compare_pair(blobs, base, head, old, new, moves, verdict)
+
+
+def _note_unmatched(moves: Moves, verdict: Verdict) -> None:
+    """The added and deleted paths no move pairs, and a range that moves no file at all (not a move)."""
     _note_unpaired(list(moves.added), "added", "added (no file it was moved from)", verdict)
     _note_unpaired(list(moves.deleted), "deleted", "deleted (no file it was moved to)", verdict)
     if not moves.files:
         verdict.hunks.append("(the range) moves no file: not a move")
+
+
+def _require_ancestor(base: str, head: str) -> None:
+    if not tool_git.Git.here().ok("merge-base", "--is-ancestor", base, head, quiet=True):
+        raise Undecidable(f"{base} is not an ancestor of {head}")
+
+
+def check(base: str, head: str, blobs: Blobs) -> Tuple[Verdict, Moves]:
+    for ref in (base, head):
+        git("rev-parse", "--verify", f"{ref}^{{commit}}")
+    _require_ancestor(base, head)
+    moves = find_moves(base, head, blobs)
+    verdict = Verdict(moved=sorted(moves.files.items()))
+    _compare_all(blobs, base, head, moves, verdict)
+    _note_unmatched(moves, verdict)
     verdict.risks = name_risks(base, head, moves, blobs)
     return verdict, moves
 

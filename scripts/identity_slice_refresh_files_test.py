@@ -66,6 +66,15 @@ class RefreshFilesTest(unittest.TestCase):
         self.files.remove(f"{CASE}/expected.tsv")
         self.assertFalse(self.refresh(PinningRunner(self.files)).case(CASE))
 
+    def test_each_listing_key_is_asked_for_with_its_own_key_flag_in_order(self) -> None:
+        self.assertEqual(["--key", "A|a", "--key", "B|b"], identity_slice_refresh.key_arguments(["A|a", "B|b"]))
+        self.assertEqual([], identity_slice_refresh.key_arguments([]))
+
+    def test_a_step_not_done_leaves_the_case_as_it_was_for_its_reason(self) -> None:
+        identity_slice_refresh.left_unless(True, "unused")
+        with self.assertRaisesRegex(identity_slice_refresh.LeftAsItWas, "no reason"):
+            identity_slice_refresh.left_unless(False, "no reason")
+
 
 if __name__ == "__main__":
     unittest.main()

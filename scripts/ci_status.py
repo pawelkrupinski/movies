@@ -37,6 +37,11 @@ def cache_dir(env: Mapping[str, str]) -> str:
     return env.get("CI_STATUS_CACHE_DIR") or os.path.expanduser("~/.cache/ci-status")
 
 
+def is_fresh(use_cache: bool, now: float, written: float) -> bool:
+    """Whether a cache entry written at `written` serves a read at `now`: the cache is on and the entry under CACHE_SECONDS."""
+    return use_cache and now - written < CACHE_SECONDS
+
+
 class CachedApi:
     """gh api's answers for one repository, each kept CACHE_SECONDS in <cache>/<sha1 of the repository and path>, read
     and written through the injected files; `use_cache` off asks gh every time (and still refreshes the cache)."""
@@ -50,19 +55,34 @@ class CachedApi:
         """The JSON gh api answers for `path`, from the cache when it is fresh; None when unreachable."""
         kept = tool_state.JsonState(self.files, os.path.join(
             self.cache, hashlib.sha1(f"{self.repository} {path}".encode()).hexdigest()))
+        cached = self.cached(kept)
+        if cached is not None:  # a fetched answer is never None, so none is never kept
+            return cached
+        return self.fetched(kept, path)
+
+    def cached(self, kept: tool_state.JsonState) -> Any:
+        """The kept answer when fresh; None when stale, unreadable or the cache is off."""
         try:
-            if self.use_cache and self.wall() - self.files.mtime(kept.path) < CACHE_SECONDS:
+            if is_fresh(self.use_cache, self.wall(), self.files.mtime(kept.path)):
                 return kept.load()
         except (OSError, ValueError):
             pass
+        return None
+
+    def fetched(self, kept: tool_state.JsonState, path: str) -> Any:
+        """gh api's answer for `path`, kept for the next ask; None when unreachable."""
         data = self.github.json(["api", f"repos/{self.repository}/{path}"], GH_TIMEOUT, quiet=True, closed_stdin=True)
-        if data is None:
-            return None
+        if data is not None:
+            self.keep(kept, data)
+        return data
+
+    @staticmethod
+    def keep(kept: tool_state.JsonState, data: Any) -> None:
+        """Save the answer; a cache that cannot be written is only a cache not kept."""
         try:
             kept.save(data)
         except OSError:
             pass
-        return data
 
 
 def resolve_sha(rev: str) -> str:

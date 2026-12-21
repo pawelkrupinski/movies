@@ -213,15 +213,19 @@ class MeasureCase(cli_harness.ToolCase):
                 env: Optional[Mapping[str, str]] = None) -> int:
         """The tool over the `art` artifacts, from the checkout: its exit; stdout and stderr in self.out. Every case
         but the gate's own passes the what-if gate (its override); `gate` leaves the gate to judge."""
+        self.reset_scratch(keep_cache)
+        done = self.run_tool(*gate_args(gate), *args, cwd=self.checkout, env={**self.stub_env(art), **(env or {})})
+        self.out = done.stdout + done.stderr
+        return done.code
+
+    def reset_scratch(self, keep_cache: bool) -> None:
+        """Every mark and fake of the last run gone, and the cache unless `keep_cache`."""
         files = cli_harness.local()
         files.remove_tree(self.path("stub"))
         files.make_directories(self.path("stub"))
         if not keep_cache:
             files.remove_tree(self.path("cache"))
         self.fakes.clear()
-        done = self.run_tool(*gate_args(gate), *args, cwd=self.checkout, env={**self.stub_env(art), **(env or {})})
-        self.out = done.stdout + done.stderr
-        return done.code
 
     def stub_env(self, art: str) -> Mapping[str, str]:
         # HOME the case's own: no fake run is recorded with the real agentctl (identity_record_dispatch)

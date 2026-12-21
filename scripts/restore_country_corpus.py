@@ -54,6 +54,17 @@ class Failed(Exception):
         self.code = code
 
 
+def noting(lead: str, text: str, tail: str = "") -> str:
+    """` lead text tail` when there is a `text`, else nothing."""
+    return f"{lead} {text}{tail}" if text else ""
+
+
+def required(done: bool, message: str, code: int = 1) -> None:
+    """Failed(`message`) unless the step `done`."""
+    if not done:
+        raise Failed(message, code)
+
+
 @dataclass(frozen=True)
 class Pair:
     corpus: str
@@ -108,39 +119,33 @@ class Restorer:
         artifact = f"scrape-fixtures-{code}"
         done = self.capture([self.script("scripts/ci/gh-optional.sh"), "run", "download", pair.corpus, "--name",
                              artifact, "--dir", os.path.join(work, "corpus")])
-        if done.code != 0:
-            raise Failed(f"could not download {artifact} from run {pair.corpus}")
+        required(done.code == 0, f"could not download {artifact} from run {pair.corpus}")
         archive = os.path.join(work, "corpus", f"scrapes-{code}.tar.gz")
-        if done.stdout != "present" or not self.files.is_file(archive):
-            raise Failed(f"recording run {pair.corpus}'s {artifact} artifact is gone (14-day retention). {RECORD}")
+        required(done.stdout == "present" and self.files.is_file(archive),
+                 f"recording run {pair.corpus}'s {artifact} artifact is gone (14-day retention). {RECORD}")
         status = self.runner.run(tool_process.Command(
             [self.script(".github/scripts/unpack-fixture-archive.sh"), archive, self.root], self.env))
-        if status != 0:
-            raise Failed("", status)
+        required(status == 0, "", status)
         scrapes = f"{FIXTURES}/corpus/cinema-scrapes-{code}.json.gz"
-        if not self.files.is_file(os.path.join(self.root, scrapes)):
-            raise Failed(f"{archive} held no {scrapes}")
+        required(self.files.is_file(os.path.join(self.root, scrapes)), f"{archive} held no {scrapes}")
         size = self.capture(["du", "-h", os.path.join(self.root, scrapes)]).stdout.split("\t")[0]
         print(f"    corpus: {size} {scrapes}", flush=True)
 
     def lay_tree(self, code: str, pair: Pair, stage: str) -> None:
         done = self.capture([self.script(".github/scripts/convergence-fill.sh"), "fills", code, pair.corpus],
                             cwd=self.repo)
-        if done.code != 0:
-            raise Failed(f"could not list the fills published over {pair.tree}")
+        required(done.code == 0, f"could not list the fills published over {pair.tree}")
         fills = done.stdout
         status = self.runner.run(tool_process.Command(
             [self.script(".github/scripts/restore-enrichment-tree.sh"), code, "hermetic", stage],
             {**self.env, "KINOWO_CONVERGENCE_TREE_ASSET": pair.tree, "KINOWO_CONVERGENCE_FILL_ASSETS": fills},
             cwd=self.repo))
-        if status != 0:
-            raise Failed(f"could not restore the pinned tree {pair.tree}" + (f" and its fills {fills}" if fills else ""))
+        required(status == 0, f"could not restore the pinned tree {pair.tree}" + noting(" and its fills", fills))
         tree = f"{FIXTURES}/enrichment-{code}"
-        if not self.files.is_dir(os.path.join(stage, tree)):
-            raise Failed(f"{pair.tree} held no enrichment-{code} tree")
+        required(self.files.is_dir(os.path.join(stage, tree)), f"{pair.tree} held no enrichment-{code} tree")
         replace_tree(self.files, os.path.join(stage, FIXTURES), os.path.join(self.root, FIXTURES), f"enrichment-{code}")
         count = count_files(self.files, os.path.join(self.root, tree))
-        print(f"    tree:   {count} files in {tree}" + (f" (fills: {fills})" if fills else ""), flush=True)
+        print(f"    tree:   {count} files in {tree}" + noting(" (fills:", fills, ")"), flush=True)
 
 
 def replace_tree(files: Files, staged: str, fixtures: str, tree: str) -> None:

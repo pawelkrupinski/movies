@@ -46,6 +46,30 @@ class Selection:
     every: Classes  # every test class
     countries: List[str]
 
+    def plan_lines(self, set_lines: List[str]) -> List[str]:
+        """The sbt lines the identity set runs for this selection: every test narrowed to `every` when it selected ALL."""
+        return PLAN(set_lines, self.why, self.chosen, self.countries, every_test=self.every if self.why else None)
+
+    def selected_of(self, area: Classes) -> Classes:
+        """The classes of `area` this selection runs: all of them when it selected ALL, else the ones it chose."""
+        return area if self.why else within(self.chosen, area)
+
+
+def required(done: bool, failure: str) -> None:
+    """Nothing when `done`, else the failure said: a step that must have worked."""
+    if not done:
+        raise RuntimeError(failure)
+
+
+def run_lines(classes: Classes, countries: Optional[List[str]]) -> List[str]:
+    """The sbt lines running every class of `classes`, country-scoped with `countries`."""
+    return PLAN([f"{m}/testOnly *" for m in classes], [], classes, countries)
+
+
+def with_unexplained(code: int, failed: Set[str], log: str) -> Set[str]:
+    """`failed` -- plus, when the run failed with no failing report, a note naming its log: a failure never goes unsaid."""
+    return failed | {f"(the run failed with no failing report: {log})"} if code != 0 and not failed else failed
+
 
 class Checkout:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], repo: str, tree: str, files: Files) -> None:
@@ -90,8 +114,8 @@ class Checkout:
     def select(self, base: str, head: Optional[str], out: str) -> Selection:
         changed = self.git("diff", "--name-only", "--no-renames", base, *([head] if head else [])).split()
         self.files.write_text(out + ".changed", "\n".join(changed) + "\n")
-        if self.sbt(out + ".impact.log", f"identityImpact {out}.changed {out}.impact") != 0:
-            raise RuntimeError(f"identityImpact failed: {out}.impact.log")
+        required(self.sbt(out + ".impact.log", f"identityImpact {out}.changed {out}.impact") == 0,
+                 f"identityImpact failed: {out}.impact.log")
         why, chosen = READ_IMPACT(self.files, out + ".impact")
         _, every = READ_IMPACT(self.files, out + ".impact.tests")
         return Selection(why, chosen, every, self.countries(base, head, changed))
@@ -113,14 +137,11 @@ class Checkout:
         """Run `classes` (country-scoped with `countries`), the reports cleared first: the classes that failed."""
         reports = os.path.join(self.tree, "target", "test-reports", "unit")
         self.files.remove_tree(reports)
-        lines = PLAN([f"{m}/testOnly *" for m in classes], [], classes, countries)
+        lines = run_lines(classes, countries)
         if not lines:
             return set()
         rc = self.sbt(log, *lines)
-        failed = failed_reports(self.files, reports)
-        if rc != 0 and not failed:
-            failed.add(f"(the run failed with no failing report: {log})")
-        return failed
+        return with_unexplained(rc, failed_reports(self.files, reports), log)
 
 
 def set_lines_in(lines: List[str]) -> List[str]:

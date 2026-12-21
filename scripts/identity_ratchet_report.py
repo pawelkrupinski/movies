@@ -43,6 +43,12 @@ DEFAULT_STATUSES = "WRONG,UNJUDGED,MOVED,LOST"
 ABSENT = re.compile(r"no artifact matches|no valid artifacts found|HTTP 404")
 
 
+def refused_download(done: tool_process.Captured) -> bool:
+    """A failed gh download that does not say the artifact is not there: only an absent artifact sends the read to
+    the log, a failed download is not an absent artifact."""
+    return done.code != 0 and not ABSENT.search(done.stderr)
+
+
 class Failed(Exception):
     """The report could not be made: its line on stderr, the exit 1."""
 
@@ -164,14 +170,21 @@ class Sources:
         cached = os.path.join(folder, "ratchet-takes.tsv")
         if self.files.exists(cached):
             return findings.read_tsv(self.files, cached)
+        return self.fetched(run, folder, cached)
+
+    def fetched(self, run: str, folder: str, cached: str) -> List[Row]:
+        """The run's findings from its artifact, else its log; either way now cached."""
         self.files.make_directories(folder)
         done = self.download(run, folder, cached)
-        if done.code == 0 and self.files.exists(cached):
-            return findings.read_tsv(self.files, cached)
-        # only an artifact gh says is not there sends the read to the log: a failed download is not an absent artifact
-        if done.code != 0 and not ABSENT.search(done.stderr):
+        if refused_download(done):
             raise Failed(f"[identity-ratchet-report] could not download run {run}'s identity-ratchet artifact: "
                          f"{why_failed(done)}")
+        if self.files.exists(cached):
+            return findings.read_tsv(self.files, cached)
+        return self.cached_from_log(run, cached)
+
+    def cached_from_log(self, run: str, cached: str) -> List[Row]:
+        """The run's pull-request job's log read, its findings written to the cache."""
         rows = self.of_log(run)
         out = io.StringIO()
         findings.write_tsv(rows, out)
@@ -184,11 +197,16 @@ class Sources:
         part = self.files.new_directory(folder, "dl.")
         try:
             done = self.gh("run", "download", run, "-R", self.repo, "--name", "identity-ratchet", "--dir", part)
-            if done.code == 0 and self.files.exists(os.path.join(part, "ratchet-takes.tsv")):
-                self.files.move(os.path.join(part, "ratchet-takes.tsv"), cached)
+            if done.code == 0:
+                self.keep_findings(part, cached)
             return done
         finally:
             self.files.remove_tree(part)
+
+    def keep_findings(self, part: str, cached: str) -> None:
+        """The findings of a finished download moved to the cache, when the artifact carries them."""
+        if self.files.exists(os.path.join(part, "ratchet-takes.tsv")):
+            self.files.move(os.path.join(part, "ratchet-takes.tsv"), cached)
 
     def of_log(self, run: str) -> List[Row]:
         print(f"[identity-ratchet-report] run {run} has no identity-ratchet artifact: reading its pull-request job's log",

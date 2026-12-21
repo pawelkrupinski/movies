@@ -88,10 +88,18 @@ def read_options(argv: List[str], files: Files) -> Optional[Options]:
     return o
 
 
-def sbt_failure(log: str, why: str) -> int:
-    print("\n".join(log.splitlines()[-LOG_TAIL:]), file=sys.stderr)
+def sbt_failure(files: Files, log: str, why: str) -> int:
+    """Say the tail of sbt's log at `log` and `why`; the usage-class exit 2."""
+    print("\n".join(files.read_text(log).splitlines()[-LOG_TAIL:]), file=sys.stderr)
     print(f"class-cycles: {why}", file=sys.stderr)
     return 2
+
+
+def sbt_failure_reason(status: int, wrote_report: bool) -> str:
+    """Why the sbt task gave no report (its exit status first, then an empty file); "" when it gave one."""
+    if status != 0:
+        return "sbt couplingClassCycles failed"
+    return "" if wrote_report else "sbt couplingClassCycles wrote no report"
 
 
 def cycles_task(o: Options, cycles: str) -> str:
@@ -101,17 +109,22 @@ def cycles_task(o: Options, cycles: str) -> str:
 
 def report(o: Options, files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
     with files.scratch("class-cycles-") as tmp:
-        cycles = os.path.join(tmp, "cycles.md")
-        task = cycles_task(o, cycles)
-        log = os.path.join(tmp, "sbt.log")  # stdout and stderr in the order they came
-        status = runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "sbt-warm"), task], env, log=log, cwd=ROOT))
-        if status != 0:
-            return sbt_failure(files.read_text(log), "sbt couplingClassCycles failed")
-        if not has_content(files, cycles):
-            return sbt_failure(files.read_text(log), "sbt couplingClassCycles wrote no report")
-        if o.out:
-            files.copy_file(cycles, o.out)  # it measures its own checkout: the copy is made while the file exists
-        sys.stdout.write(files.read_text(cycles))
+        return report_in(tmp, o, files, runner, env)
+
+
+def report_in(tmp: str, o: Options, files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> int:
+    """The sbt task run, its report printed (and copied to --out); sbt's log in `tmp` says why it failed."""
+    cycles = os.path.join(tmp, "cycles.md")
+    task = cycles_task(o, cycles)
+    log = os.path.join(tmp, "sbt.log")  # stdout and stderr in the order they came
+    status = runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "sbt-warm"), task], env, log=log, cwd=ROOT))
+    wrote = has_content(files, cycles)
+    failure = sbt_failure_reason(status, wrote)
+    if failure:
+        return sbt_failure(files, log, failure)
+    if o.out:
+        files.copy_file(cycles, o.out)  # it measures its own checkout: the copy is made while the file exists
+    sys.stdout.write(files.read_text(cycles))
     return 0
 
 

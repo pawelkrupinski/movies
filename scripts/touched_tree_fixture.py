@@ -29,6 +29,11 @@ object Genres {
 SPANS = f"{SOURCE}\t{SOURCE}:Genres.parse\t4\t5\n{SOURCE}\t{SOURCE}:Genres.label\t7\t7\n"
 # What a scratch copy of the tools holds (each file there, of either version): the tools, their libraries, the
 # overlay laid over the worktree, and the stub sbt
+def in_repository(relative: str) -> bool:
+    """Whether the repository has `relative` (a tool the scratch copy takes only where it exists)."""
+    return cli_harness.local().exists(os.path.join(ROOT, relative))
+
+
 def without_bytecode(_directory: str, names: List[str]) -> List[str]:
     """The names of a copied directory that are Python's bytecode caches: left out of the copy."""
     return [n for n in names if n == "__pycache__"]
@@ -107,38 +112,54 @@ class TouchedTreeCase(cli_harness.ToolCase):
 
     def tools_copy(self) -> str:
         tools, files = self.path("tools"), cli_harness.local()
-        for relative in COPIED:
-            if files.exists(os.path.join(ROOT, relative)):
-                files.copy_script(os.path.join(ROOT, relative), os.path.join(tools, relative))
+        for relative in filter(in_repository, COPIED):
+            files.copy_script(os.path.join(ROOT, relative), os.path.join(tools, relative))
         files.copy_tree(os.path.join(ROOT, "scripts/lib"), os.path.join(tools, "scripts/lib"),
                         without_bytecode)
-        for name, body in (("sbt-warm", SBT_WARM), ("gov-run", GOV_RUN)):
-            files.write_text(os.path.join(tools, "scripts", name), body)
-            os.chmod(os.path.join(tools, "scripts", name), 0o755)
+        self.write_stubs(tools)
         return tools
 
-    def assert_signal_cleans_up(self, sig: signal.Signals, hang_on: str, *args: str) -> None:
-        """The tool, hung in `hang_on`'s sbt command, signalled with `sig` (its whole group, as a terminal's Ctrl-C
-        is): it exits 130 with its worktree removed, its sbt server stopped and its temporary directory gone."""
-        tools = self.tools_copy()
+    @staticmethod
+    def write_stubs(tools: str) -> None:
+        """The stub sbt-warm and gov-run of the scratch copy, executable."""
+        for name, body in (("sbt-warm", SBT_WARM), ("gov-run", GOV_RUN)):
+            cli_harness.local().write_text(os.path.join(tools, "scripts", name), body)
+            os.chmod(os.path.join(tools, "scripts", name), 0o755)
+
+    def hung(self) -> bool:
+        """Whether the stub sbt-warm wrote the pid of the command it hangs in."""
+        pid_file = self.path("hang.pid")
+        return cli_harness.local().exists(pid_file) and cli_harness.local().size(pid_file) > 0
+
+    def signalled_run(self, sig: signal.Signals, hang_on: str, args: Tuple[str, ...]) -> Tuple["subprocess.Popen[bytes]", str]:
+        """The tool run from a scratch copy, hung in `hang_on`'s sbt command, its whole group signalled with `sig`:
+        the process and its output."""
         env = self.env(self.stub_env({"KINOWO_TOUCHED_SBT": None, "WARM_CALLS": self.path("warm"),
                                       "HANG_ON": hang_on, "HANG_PID": self.path("hang.pid")}))
-        tool = os.path.join(tools, os.path.relpath(self.TOOL, ROOT))
+        tool = os.path.join(self.tools_copy(), os.path.relpath(self.TOOL, ROOT))
         proc = subprocess.Popen([tool, *args], env=env, cwd=self.scratch, start_new_session=True,
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try:
-            self.assertTrue(cli_harness.wait_until(lambda: cli_harness.local().exists(self.path("hang.pid"))
-                                                   and cli_harness.local().size(self.path("hang.pid")) > 0))
+            self.assertTrue(cli_harness.wait_until(self.hung))
             os.killpg(proc.pid, sig)
             out, _ = proc.communicate(timeout=cli_harness.wait_bound())
         finally:
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.communicate()
-        output = out.decode(errors="replace")
-        self.assertEqual(130, proc.returncode, output)
+        return proc, out.decode(errors="replace")
+
+    def assert_cleaned_up(self, output: str) -> None:
+        """No worktree, temporary directory or hung command left; sbt-warm was told to stop."""
         self.assertEqual([], self.trees_left(), output)
         self.assertEqual(1, len(self.git(self.scratch, "worktree", "list").splitlines()))
         self.assertEqual([], cli_harness.local().list(self.path("tmp")), output)
         self.assertTrue(any(line.endswith("|--stop") for line in self.read("warm").splitlines()), self.read("warm"))
         self.assertEqual(0, cli_harness.still_running(self.path("hang.pid")))
+
+    def assert_signal_cleans_up(self, sig: signal.Signals, hang_on: str, *args: str) -> None:
+        """The tool, hung in `hang_on`'s sbt command, signalled with `sig` (its whole group, as a terminal's Ctrl-C
+        is): it exits 130 with its worktree removed, its sbt server stopped and its temporary directory gone."""
+        proc, output = self.signalled_run(sig, hang_on, args)
+        self.assertEqual(130, proc.returncode, output)
+        self.assert_cleaned_up(output)

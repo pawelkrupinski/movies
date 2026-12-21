@@ -55,17 +55,20 @@ class WhatIf:
         self.mirror.linger()
 
     def main(self) -> int:
-        o = self.ctx.o
         stale = self.stale_base()
         if pure_move(self.ctx):
             return 0
-        if o.recording:
-            self.recording()
+        self.replay_recording()
+        return self.resolved(stale)
+
+    def resolved(self, stale: str) -> int:
+        """The refs resolved and the sides keyed, then --bisect or every country's what-if."""
+        o = self.ctx.o
         answers = self.answers()
         answer_args = answer_arguments(answers, o.answers_dir, self.ctx.cache)
         base = self.commit(o.base)
         head, head_label = self.head()
-        out = o.out or os.path.join(self.ctx.repo, "target", "identity-what-if", head_label)
+        out = self.out_directory(head_label)
         self.ctx.files.make_directories(out)
         key = SideKey(tools_hash(self.ctx.files, self.ctx.repo, TOOL_FILES), side_mode(answers))
         sides = Sides(self.ctx, self.resolver, key, answer_args)
@@ -75,12 +78,21 @@ class WhatIf:
         change = self.change(base, head, head_label, out, answers, answer_args)
         country = Country(self.ctx, change, sides, key, self.mirror, self.compile, verdicts)
         self.ctx.log(f"countries: {' '.join(o.ccs)}")
+        return self.each_country(country, stale)
+
+    def out_directory(self, head_label: str) -> str:
+        """Where the diffs go: --out, else target/identity-what-if/<head label> in the checkout."""
+        return self.ctx.o.out or os.path.join(self.ctx.repo, "target", "identity-what-if", head_label)
+
+    def each_country(self, country: Country, stale: str) -> int:
+        """Every country's what-if in turn: the last failing status, each country's line said on every exit."""
+        ccs = self.ctx.o.ccs
         status = 0
         try:
-            for cc in o.ccs:
+            for cc in ccs:
                 status = latest_failure(country.run(cc), status)
         finally:
-            self.summarise(o.ccs, country.ran, stale)
+            self.summarise(ccs, country.ran, stale)
         return status
 
     def stale_base(self) -> str:
@@ -115,9 +127,12 @@ class WhatIf:
             print(f"SUMMARY {cc}: " + (f"ran, {done[cc]} take(s) moved" if cc in done else "NOT RUN") + stale,
                   flush=True)
 
-    def recording(self) -> None:
-        """A CI recording, replayed by CI's own two tools (scripts/identity-measure-local): the measure's numbers."""
+    def replay_recording(self) -> None:
+        """--recording: a CI recording, replayed by CI's own two tools (scripts/identity-measure-local): the measure's
+        numbers; this process becomes that tool. Nothing without --recording."""
         o = self.ctx.o
+        if not o.recording:
+            return
         if o.head == ".":
             print("--recording measures commits: name --head REF (commit the change first)", file=sys.stderr)
             raise Exit(2)
@@ -131,18 +146,23 @@ class WhatIf:
         """live, offline or cached: TMDB's key from the vault for the live asks only, the whole run under it."""
         env, answers = self.ctx.env, self.ctx.o.answers
         if vault_wanted(answers, env):
-            rc = self.ctx.runner.run(tool_process.Command(
-                ["secrets", "run", "movies", "TMDB_API_KEY", "--", "env", "KINOWO_WHAT_IF_NO_VAULT=1", self.me,
-                 *self.ctx.o.argv], env))
-            if rc != 64:  # 64: the vault refused (locked, a Touch ID prompt timed out)
-                raise Exit(rc)
-            self.ctx.log("the vault did not give TMDB_API_KEY (secrets unlock movies, then run again): answering from "
-                         "the local store only, nothing asked live")
-            answers = "cached"
+            answers = self.vaulted()
         if keyless_live(answers, env):
             self.ctx.log("no TMDB_API_KEY: answering from the local store only")
             answers = "cached"
         return answers
+
+    def vaulted(self) -> str:
+        """The run again under `secrets run` (it ends this process with that run's status); `cached` when the vault
+        refused."""
+        rc = self.ctx.runner.run(tool_process.Command(
+            ["secrets", "run", "movies", "TMDB_API_KEY", "--", "env", "KINOWO_WHAT_IF_NO_VAULT=1", self.me,
+             *self.ctx.o.argv], self.ctx.env))
+        if rc != 64:  # 64: the vault refused (locked, a Touch ID prompt timed out)
+            raise Exit(rc)
+        self.ctx.log("the vault did not give TMDB_API_KEY (secrets unlock movies, then run again): answering from the "
+                     "local store only, nothing asked live")
+        return "cached"
 
     def commit(self, ref: str) -> str:
         sha = self.ctx.commit_of(ref)

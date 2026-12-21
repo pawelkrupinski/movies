@@ -165,11 +165,19 @@ class Capture:
     def main(self, argv: List[str]) -> int:
         if not self.secrets(argv):
             return 2
-        self.work = self.files.path(self.env.get("KINOWO_IDENTITY_CAPTURE_WORK") or "target/identity-capture")
-        self.files.make_directories(self.work)
+        return self.compiled_and_captured()
+
+    def compiled_and_captured(self) -> int:
+        """The work directory made, the newest recording looked up, the classpath compiled, then the capture JVM run."""
+        self.make_work_directory()
         self.newest()
         classpath = self.classpath()
         return 1 if classpath is None else self.capture(classpath)
+
+    def make_work_directory(self) -> None:
+        """KINOWO_IDENTITY_CAPTURE_WORK, else target/identity-capture, made."""
+        self.work = self.files.path(self.env.get("KINOWO_IDENTITY_CAPTURE_WORK") or "target/identity-capture")
+        self.files.make_directories(self.work)
 
 
 def main(argv: List[str], files: Files) -> int:

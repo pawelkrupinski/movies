@@ -55,6 +55,12 @@ class JudgeCardsFiles(unittest.TestCase):
         self.assertEqual([["secrets", "run", "movies", "TMDB_API_KEY", "--",
                            os.path.join(identity_judge_cards.HERE, "identity-judge-cards"), "--live", "--offline"]], replaced)
 
+    def test_only_a_live_read_without_a_tmdb_key_wants_the_vault(self) -> None:
+        wants = identity_judge_cards.wants_vault_key
+        self.assertEqual([True, False, False, False],
+                         [wants(["--live"], {}), wants(["--live"], {"TMDB_API_KEY": "k"}), wants(["--all"], {}),
+                          wants([], {"TMDB_API_KEY": "k"})])
+
 
 if __name__ == "__main__":
     unittest.main()

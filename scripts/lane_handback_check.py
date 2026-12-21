@@ -132,8 +132,10 @@ class Evidence:
     def ran_for_head(self, written: float) -> bool:
         """Whether a run finished at `written` is of the head: after its commit, or after an earlier head (the reflog's)
         whose proof carries over the rebase (`carries`)."""
-        if written >= self.commit_time():
-            return True
+        return written >= self.commit_time() or self.carried_from_earlier_head(written)
+
+    def carried_from_earlier_head(self, written: float) -> bool:
+        """Whether a run finished at `written` is of an earlier head (the reflog's) whose proof carries over the rebase."""
         lines = self.run("git", "reflog", "-n", "50", "--format=%H %ct").stdout.splitlines()
         return any(self.carries(old, self.lane.base, self.lane.head) for old in earlier_heads(lines, written, self.lane.head))
 

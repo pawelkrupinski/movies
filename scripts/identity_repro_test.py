@@ -160,5 +160,25 @@ class IdentityReproTest(cli_harness.ToolCase):
         self.assertEqual(2, self.wait_repro([], "--recording", "42"), "--wait with a named recording")
 
 
+
+class IdentityReproPureTest(unittest.TestCase):
+    """The pure decisions: the mirror's lookup read as rows, identity-slice's exit read as a verdict."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+    def test_the_mirror_lookup_is_one_row_a_line_and_none_when_not_read(self) -> None:
+        import identity_repro  # noqa: E402
+        self.assertEqual([["a", "t1", "x / y"], ["b", "t2", "z"]], identity_repro.scrape_rows("a\tt1\tx / y\nb\tt2\tz\n"))
+        self.assertEqual([], identity_repro.scrape_rows("\n"))
+        self.assertIsNone(identity_repro.scrape_rows(None))
+
+    def test_a_failed_slice_is_a_failed_verdict_naming_its_arguments(self) -> None:
+        import identity_repro  # noqa: E402
+        verdict = identity_repro.sliced_verdict(3, ["--key", "k"], "", "42", "k", False)
+        self.assertEqual(("FAILED", 1), (verdict.name, verdict.code))
+        self.assertIn("identity-slice --key k exited 3", verdict.why)
+
+
 if __name__ == "__main__":
     unittest.main()

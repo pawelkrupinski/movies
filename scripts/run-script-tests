@@ -143,6 +143,7 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Callable, Dict, List, MutableMapping, Optional, Sequence, Tuple
 
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -194,15 +195,22 @@ def usage() -> str:
 
 def parse(argv: Sequence[str], files: Files) -> Optional[Options]:
     """The options, None for --help (printed)."""
-    o = Options(files, root=os.path.dirname(HERE), roots=[str(r) for r in ROOTS.split()], constructs=os.path.join(HERE, "floor-constructs.tsv"))
+    o = Options(files, root=os.path.dirname(HERE), roots=ROOTS.split(), constructs=os.path.join(HERE, "floor-constructs.tsv"))
+    if read_words(o, argv):
+        sys.stdout.write(usage())
+        return None
+    o.jobs_given = "--jobs" in argv
+    return checked(o)
+
+
+def read_words(o: Options, argv: Sequence[str]) -> bool:
+    """argv read into `o`, word by word; True when --help came up first (the rest unread)."""
     i = 0
     while i < len(argv):
         if argv[i] in ("-h", "--help"):
-            sys.stdout.write(usage())
-            return None
+            return True
         i = read_word(o, argv, i) + 1
-    o.jobs_given = "--jobs" in argv
-    return checked(o)
+    return False
 
 
 def read_word(o: Options, argv: Sequence[str], i: int) -> int:
@@ -268,9 +276,19 @@ def linked_bash(files: Files, scratch: str, name: str, bash: str, flag: str) -> 
     return directory
 
 
+def runs_python(tests: Sequence[Found]) -> bool:
+    """Whether any of the tests is a Python one."""
+    return any(t.path.endswith(".py") for t in tests)
+
+
 def too_old_python(tests: Sequence[Found]) -> bool:
-    if not any(t.path.endswith(".py") for t in tests):
-        return False
+    """Whether the tests need a python3 and the PATH's is below the floor (said)."""
+    if runs_python(tests):
+        return python_below_floor()
+    return False
+
+
+def python_below_floor() -> bool:
     floor_version = PythonFloor.replace(".", ", ")
     if machine.status(["python3", "-c", f"import sys; sys.exit(sys.version_info < ({floor_version}))"],
                       out=subprocess.DEVNULL, err=subprocess.DEVNULL) == 0:
@@ -363,6 +381,24 @@ def chosen_for(o: Options) -> Tuple[Selection, Optional[int]]:
     return chosen, stop
 
 
+class Route(Enum):
+    """Where a selected run goes."""
+    LINUX = "the Linux container"
+    NOTHING = "nowhere: nothing was selected"
+    HERE = "this machine"
+
+
+def route_of(o: Options, chosen: Selection) -> Route:
+    """--linux runs in the container (saying so when it has nothing); otherwise nothing selected is said, else it runs here."""
+    if o.linux:
+        return Route.LINUX
+    return Route.HERE if chosen.tests else Route.NOTHING
+
+
+def paths_of(chosen: Selection) -> List[str]:
+    return [t.path for t in chosen.tests]
+
+
 def run(o: Options, env: MutableMapping[str, str], scratch: str, tree_check: bool) -> int:
     """Everything after the options: select, then list, run on Linux, or run here."""
     s = settings(o, env, tree_check)
@@ -370,18 +406,23 @@ def run(o: Options, env: MutableMapping[str, str], scratch: str, tree_check: boo
     chosen, stop = chosen_for(o)
     if stop is not None:
         return stop
-    if o.linux:
-        return run_on_linux(o, s, env, scratch, [t.path for t in chosen.tests])
-    if not chosen.tests:
-        return nothing_selected(o, chosen.findings)
+    routes: Dict[Route, Callable[[], int]] = {
+        Route.LINUX: lambda: run_on_linux(o, s, env, scratch, paths_of(chosen)),
+        Route.NOTHING: lambda: nothing_selected(o, chosen.findings),
+        Route.HERE: lambda: run_here(o, s, env, scratch, scope, chosen)}
+    return routes[route_of(o, chosen)]()
+
+
+def refused_toolchain(o: Options, env: MutableMapping[str, str], chosen: Selection, bins: Dict[str, str]) -> bool:
+    """Whether the tests' python is too old or a package one requires cannot be had (said); else `bins` has each test's python."""
+    return too_old_python(chosen.tests) or unprovided(o, env, paths_of(chosen), bins)
+
+
+def run_here(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, scope: Floor, chosen: Selection) -> int:
     bins: Dict[str, str] = {}
-    refused = too_old_python(chosen.tests) or unprovided(o, env, [t.path for t in chosen.tests], bins)
-    return 1 if refused else run_here(o, s, env, scratch, scope, chosen, bins)
-
-
-def run_here(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, scope: Floor,
-             chosen: Selection, bins: Dict[str, str]) -> int:
-    tests = [t.path for t in chosen.tests]
+    if refused_toolchain(o, env, chosen, bins):
+        return 1
+    tests = paths_of(chosen)
     gate = compose_gate(env, lambda: o.root, say)
     try:
         width = govern(o.files, gate, env, o.root, s.jobs, tests)

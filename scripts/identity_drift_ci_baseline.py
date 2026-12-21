@@ -184,7 +184,11 @@ class Poll:
     def progress(self) -> None:
         path = self.env.get("KINOWO_PROGRESS_FILE")
         if path:
-            try:
-                self.files.append_text(path, f"{int(machine.wall())}\n")
-            except OSError:
-                pass
+            self.stamp_progress(path)
+
+    def stamp_progress(self, path: str) -> None:
+        """The wall clock's second appended to the progress file the caller watches, for a poll that still lives."""
+        try:
+            self.files.append_text(path, f"{int(machine.wall())}\n")
+        except OSError:
+            pass

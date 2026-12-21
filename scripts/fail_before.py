@@ -55,7 +55,7 @@ import shlex
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Mapping, NoReturn, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -65,6 +65,7 @@ import tool_process  # noqa: E402
 from code_tools import production_scala  # noqa: E402
 from vcs import temp_trees  # noqa: E402
 from seams import tool_files  # noqa: E402
+from fail_before_seed import built, seed_of  # noqa: E402
 
 PURPOSE = "Proves the commit gate: a test that fails before the change and passes after it"
 USAGE = "usage: scripts/fail-before [<commit>] [--files <glob>]... [--ci | --local] -- <test command...>"
@@ -212,6 +213,18 @@ def verdict(files: tool_files.Files, before_rc: int, after_rc: int, before_log: 
     return code
 
 
+def sbt_required_for_ci(route: str, sbt_command: bool, command_line: str) -> None:
+    """Died when --ci is asked for a command that is not one scripts/sbt-warm call."""
+    if route == "ci" and not sbt_command:
+        raise Died("--ci runs a command that is one scripts/sbt-warm call (its sbt commands go to sbt -batch on CI); "
+                   f"this is not: {command_line}")
+
+
+def hung(before_rc: int, after_rc: int) -> bool:
+    """Whether a run timed out: a hang gives no verdict (is not a failure)."""
+    return tool_process.TIMED_OUT in (before_rc, after_rc)
+
+
 def verdict_report(before_rc: int, after_rc: int, before_tail: str, after_tail: str) -> "tuple[str, int]":
     """The verdict said over the two runs' exits and last lines, and the exit code: 0 only when BEFORE failed and AFTER passed."""
     fail_before, pass_after = before_rc != 0, after_rc == 0
@@ -244,19 +257,6 @@ def no_verdict_on_ci(before_rc: int, after_rc: int) -> None:
     if 2 in (before_rc, after_rc):
         raise Died(f"a CI run gave no verdict (BEFORE exit {before_rc}, AFTER exit {after_rc}: a setup step failed, "
                    "cancelled or timed out) -- no verdict, as a local timeout")
-
-
-def seed_of(asked: str, top: str, at_head: bool, has_build: bool) -> str:
-    """The build both trees start from: the one asked for, else the caller's own checkout when it is at the commit and
-    has built it, else none."""
-    return top if not asked and at_head and has_build else asked
-
-
-def built(files: tool_files.Files, top: str) -> bool:
-    """Whether some module of `top` holds zinc's analysis (`*/target/scala-*/zinc`): a build to seed from."""
-    targets = (os.path.join(top, module, "target") for module in files.list(top))
-    return any(files.exists(os.path.join(target, name, "zinc"))
-               for target in targets if files.is_dir(target) for name in files.list(target) if name.startswith("scala-"))
 
 
 def said_errors(files: tool_files.Files, logs: str) -> None:
@@ -297,18 +297,21 @@ class Proof:
         return (self.git.out("rev-parse", "--short", rev) or "").strip()
 
     def governor_route(self) -> str:
-        """Where the gate would run a whole-module testUnit now: `ci` or `local` (scripts/jvm-gate route)."""
+        """Where the gate would run a whole-module testUnit now: `ci` or `local` (scripts/jvm-gate route); a command
+        that is no sbt call always runs `local`."""
+        if not self.sbt_command:
+            return "local"
         gate = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jvm-gate")
         return self.runner.capture(tool_process.Command([gate, "route", "testUnit"], self.env)).stdout.strip()
 
     def route(self) -> str:
         route = self.options.route
-        if route == "ci" and not self.sbt_command:
-            raise Died("--ci runs a command that is one scripts/sbt-warm call (its sbt commands go to sbt -batch on CI); "
-                       f"this is not: {self.command_line}")
-        if route != "auto":
-            return route
-        if self.sbt_command and self.governor_route() == "ci":
+        sbt_required_for_ci(route, self.sbt_command, self.command_line)
+        return route if route != "auto" else self.auto_route()
+
+    def auto_route(self) -> str:
+        """`ci` when the governor would hold two local runs now and ci-runner's measure lane is free, else `local`."""
+        if self.governor_route() == "ci":
             print("fail-before: the governor would hold two local runs now and ci-runner's measure lane is free: both run "
                   "there (--local runs here)", file=sys.stderr)
             return "ci"
@@ -377,6 +380,18 @@ class Proof:
         return self.runner.run(tool_process.Command(["bash", "-c", self.command_line], env, log=log, cwd=worktree,
                                                     timeout=timeout))
 
+    def after_run(self, before_rc: int, after: str, log: str, seed: str) -> int:
+        """The AFTER run's exit; a BEFORE run that hung gives no verdict whatever AFTER does: not another timeout's worth of sbt."""
+        return before_rc if before_rc == tool_process.TIMED_OUT else self.run_in(after, log, seed)
+
+    def no_verdict(self, logs: Tuple[str, str], before_rc: int, after_rc: int) -> NoReturn:
+        """Say each run's last lines (AFTER's only when it ran), then Died: a hang is not a failure."""
+        print(f"\n--- BEFORE (exit {before_rc}) ---\n{last_lines(self.files, logs[0])}", end="")
+        if self.files.exists(logs[1]):  # not run when BEFORE already had no verdict
+            print(f"\n--- AFTER (exit {after_rc}) ---\n{last_lines(self.files, logs[1])}", end="", flush=True)
+        raise Died(f"a run timed out after {self.env.get('KINOWO_FAIL_BEFORE_TIMEOUT', '3000')}s (exit 124): no verdict "
+                   "— a hang is not a failure")
+
     def copy_test_files(self, before: str, after: str) -> None:
         for path in self.test_paths:
             self.copy_test_file(path, os.path.join(after, path), os.path.join(before, path))
@@ -414,14 +429,9 @@ class Proof:
         logs = (os.path.join(work, "before.log"), os.path.join(work, "after.log"))
         seed = self.seed()
         before_rc = self.run_in(before, logs[0], seed)
-        # a BEFORE run that hung gives no verdict whatever AFTER does: not another timeout's worth of sbt to learn it
-        after_rc = before_rc if before_rc == tool_process.TIMED_OUT else self.run_in(after, logs[1], seed)
-        if tool_process.TIMED_OUT in (before_rc, after_rc):
-            print(f"\n--- BEFORE (exit {before_rc}) ---\n{last_lines(self.files, logs[0])}", end="")
-            if self.files.exists(logs[1]):  # not run when BEFORE already had no verdict
-                print(f"\n--- AFTER (exit {after_rc}) ---\n{last_lines(self.files, logs[1])}", end="", flush=True)
-            raise Died(f"a run timed out after {self.env.get('KINOWO_FAIL_BEFORE_TIMEOUT', '3000')}s (exit 124): no verdict "
-                       "— a hang is not a failure")
+        after_rc = self.after_run(before_rc, after, logs[1], seed)
+        if hung(before_rc, after_rc):
+            self.no_verdict(logs, before_rc, after_rc)
         return verdict(self.files, before_rc, after_rc, logs[0], logs[1])
 
     def clean_up(self, work: str, worktrees: Sequence[str]) -> None:

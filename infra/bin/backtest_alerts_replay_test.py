@@ -85,6 +85,13 @@ class ShippingRunner(RecordingRunner):
         return command.argv[0] in self.failing or command.argv[1] in self.failing
 
 
+class LogRefusingRunner(ShippingRunner):
+    """The host unpacks, then refuses the red run's log."""
+
+    def fails(self, command: Command) -> bool:
+        return command.argv[2].startswith("cat >")
+
+
 class ReplayShipsTheArchiveTest(unittest.TestCase):
     def replay(self, runner: RecordingRunner, scope: List[str]) -> str:
         with tempfile.TemporaryDirectory() as scratch:
@@ -109,6 +116,32 @@ class ReplayShipsTheArchiveTest(unittest.TestCase):
 
     def test_a_failed_unpack_is_an_error(self) -> None:
         self.assertEqual("ERROR", self.replay(ShippingRunner(["ssh"]), []))
+
+    def test_a_log_that_cannot_be_shipped_is_an_error_and_the_directory_is_still_removed(self) -> None:
+        runner = LogRefusingRunner([])
+        self.assertEqual("ERROR", self.replay(runner, []))
+        self.assertEqual("ssh host rm -rf /srv/backtest-replay.AbC", " ".join(runner.commands[-1].argv))
+
+
+class UnpackTest(unittest.TestCase):
+    def test_an_unpack_that_exits_0_and_names_its_directory_is_done(self) -> None:
+        self.assertEqual(([True, False, False], "/srv/d"),
+                         ([replay.unpacked(Captured(0, "/srv/d\n", "")), replay.unpacked(Captured(1, "/srv/d\n", "")),
+                           replay.unpacked(Captured(0, "\n", ""))], replay.remote_directory(Captured(1, "/srv/d\n", ""))))
+
+
+class LocalReplayValuesTest(unittest.TestCase):
+    def test_the_scope_takes_the_window_and_offline_only_when_asked(self) -> None:
+        self.assertEqual([["--alert", "A", "--days", "0.2"], ["--alert", "A", "--days", "14", "--offline"]],
+                         [replay.local_flags(["--alert", "A"], 0.2, False), replay.local_flags(["--alert", "A"], 14, True)])
+
+    def test_each_revision_runs_its_own_unpacked_tool(self) -> None:
+        self.assertEqual({"base": os.path.join("/s/base", "infra", "bin", "backtest-alerts")}, replay.tool_paths({"base": "/s/base"}))
+
+    def test_a_revision_git_cannot_archive_stops_the_unpack(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            with self.assertRaises(replay.StepFailed):
+                replay.unpacked_trees([("base", "a" * 40)], scratch, Files.here(), ShippingRunner(["archive"]), {"PATH": "/bin"})
 
 
 class VerdictTextTest(unittest.TestCase):

@@ -171,5 +171,24 @@ class RestoreCountryCorpusTest(cli_harness.ToolCase):
             self.assertEqual([], self.fakes.calls("gh"), "nothing read")
 
 
+
+class RestoreStepsTest(unittest.TestCase):
+    """The pure parts of the restore: what a failed step raises, how the fills are noted."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+    def test_a_step_that_is_not_done_fails_with_its_message_and_status(self) -> None:
+        import restore_country_corpus as restore  # noqa: E402
+        restore.required(True, "never said")
+        with self.assertRaises(restore.Failed) as failed:
+            restore.required(False, "no corpus", 3)
+        self.assertEqual(("no corpus", 3), (str(failed.exception), failed.exception.code))
+
+    def test_fills_are_noted_only_when_there_are_some(self) -> None:
+        import restore_country_corpus as restore  # noqa: E402
+        self.assertEqual([" (fills: a b)", ""], [restore.noting(" (fills:", "a b", ")"), restore.noting(" (fills:", "", ")")])
+
+
 if __name__ == "__main__":
     unittest.main()

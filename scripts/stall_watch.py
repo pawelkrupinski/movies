@@ -96,7 +96,9 @@ class Watch:
 
 
 def other_groups(root: int, pids: Sequence[int]) -> Tuple[List[int], List[int]]:
-    """The groups of `pids` other than the root's own, and the `pids` in them."""
+    """The groups of `pids` other than the root's own, and the `pids` in them (none for no pids)."""
+    if not pids:
+        return [], []
     return groups_apart(ps("-o", "pgid=", "-p", str(root)).strip(), ps("-o", "pid=,pgid=", "-p", pid_list(pids)))
 
 
@@ -147,7 +149,7 @@ def declare_stalled(w: Watch, quiet: int, pids: List[int]) -> None:
     w.files.append_text(w.stalled, w.label + "\n")
     print(f"STALLED: {w.label} (no progress for {quiet}s: no CPU in its processes, no output, no progress mark)",
           file=sys.stderr, flush=True)
-    groups, ended = other_groups(w.root, pids) if w.groups and pids else ([], pids)
+    groups, ended = other_groups(w.root, pids) if w.groups else ([], pids)
     report_groups(groups, w.runner, w.env)
     end_all(ended, w.clock)
 
@@ -201,9 +203,14 @@ def watch_loop(w: Watch, mark: str) -> None:
             return
 
 
-def watch(w: Watch) -> int:
+def end_on_signals() -> None:
+    """The watchdog ends (through its finally clauses) on each of ENDING_SIGNALS."""
     for signum in ENDING_SIGNALS:
         signal.signal(signum, stop)
+
+
+def watch(w: Watch) -> int:
+    end_on_signals()
     mark = os.path.join(w.tmpdir, f"stall-mark.{own_pid()}")
     try:
         w.files.write_text(mark, "")

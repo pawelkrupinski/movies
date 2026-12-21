@@ -342,6 +342,15 @@ class DecisionsTest(unittest.TestCase):
         with self.assertRaisesRegex(fail_before.Died, "no verdict"):
             fail_before.no_verdict_on_ci(0, 2)
 
+    def test_a_timed_out_run_on_either_side_is_a_hang(self) -> None:
+        self.assertEqual([True, True, False], [fail_before.hung(124, 0), fail_before.hung(1, 124), fail_before.hung(1, 0)])
+
+    def test_ci_is_refused_for_a_command_that_is_no_sbt_call(self) -> None:
+        fail_before.sbt_required_for_ci("ci", True, "scripts/sbt-warm x")
+        fail_before.sbt_required_for_ci("local", False, "pytest")
+        with self.assertRaisesRegex(fail_before.Died, "this is not: pytest"):
+            fail_before.sbt_required_for_ci("ci", False, "pytest")
+
     def test_the_seed_is_the_asked_one_else_the_callers_built_checkout_at_the_commit(self) -> None:
         self.assertEqual("/asked", fail_before.seed_of("/asked", "/top", True, True))
         self.assertEqual("/top", fail_before.seed_of("", "/top", True, True))

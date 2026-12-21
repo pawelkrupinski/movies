@@ -39,7 +39,7 @@ class MissingMongoshTest(unittest.TestCase):
         import mirror
         settings = types.SimpleNamespace(env={}, mongosh=lambda *args: ["/nonexistent/mongosh-at.sh", *args])
         with self.assertRaises(FileNotFoundError):
-            mirror.Parent.databases(types.SimpleNamespace(settings=settings))  # pyright: ignore[reportArgumentType]
+            mirror.Parent.listed_databases(types.SimpleNamespace(settings=settings))  # pyright: ignore[reportArgumentType]
 
     def test_the_tunnel_s_ping_raises_rather_than_reading_a_missing_mongosh_as_no_answer(self) -> None:
         probe = port_probe.OpenPorts({PORT})
@@ -47,6 +47,29 @@ class MissingMongoshTest(unittest.TestCase):
                                         lambda _s: None, probe, Locks(InMemoryLockTable()))
         with self.assertRaises(FileNotFoundError):
             tunnel.answers()
+
+
+class DatabaseSelectionTest(unittest.TestCase):
+    def test_the_databases_the_environment_names_are_mirrored_comma_or_space_separated(self) -> None:
+        import mirror
+        parent = types.SimpleNamespace(settings=types.SimpleNamespace(env={"KINOWO_MIRROR_DBS": "kinowo,kinowo_uk kinowo_us"}))
+        self.assertEqual(["kinowo", "kinowo_uk", "kinowo_us"],
+                         mirror.Parent.configured_databases(parent))  # pyright: ignore[reportArgumentType]
+        self.assertEqual([], mirror.Parent.configured_databases(types.SimpleNamespace(settings=types.SimpleNamespace(env={}))))  # pyright: ignore[reportArgumentType]
+
+    def test_the_last_line_mongosh_printed_lists_the_databases(self) -> None:
+        import mirror
+        self.assertEqual([["kinowo", "kinowo_uk"], []],
+                         [mirror.last_line_words("Warning: noise\nkinowo kinowo_uk\n"), mirror.last_line_words("")])
+
+    def test_the_supervise_role_is_told_whether_to_reseed(self) -> None:
+        import mirror
+        self.assertEqual(["1", "0"], [mirror.reseed_flag(True), mirror.reseed_flag(False)])
+
+    def test_the_targets_file_goes_in_tmpdir_else_tmp(self) -> None:
+        import mirror
+        for env, parent in (({"TMPDIR": "/scratch"}, "/scratch"), ({}, "/tmp")):
+            self.assertEqual(parent, mirror.Parent.temporary_parent(types.SimpleNamespace(settings=types.SimpleNamespace(env=env))))  # pyright: ignore[reportArgumentType]
 
 
 class KeeperLockTest(unittest.TestCase):

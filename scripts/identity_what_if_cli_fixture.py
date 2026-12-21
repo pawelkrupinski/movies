@@ -10,7 +10,7 @@ import hashlib
 import os
 import subprocess
 import sys
-from typing import Dict, List, Mapping, Optional, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -19,6 +19,8 @@ from harness import cli_harness  # noqa: E402
 TOOL = cli_harness.tool_path("scripts/identity_what_if_cli.py", "scripts/identity-what-if")
 ROOT = cli_harness.ROOT
 JUDGEMENTS = os.path.join(ROOT, "test/resources/fixtures/identity-judgements.tsv")
+# the what-if tool's own files and what it reads, copied beside the tool files into every scratch repository
+COPIED_SCRIPTS = ("scripts/identity-what-if", "scripts/pure-move-check", "scripts/identity-what-if-roots.tsv")
 # the files the tool keys its kept sides by (its TOOL_FILES), copied in as the checkout holds them
 TOOL_FILES = (
     "worker/src/test/scala/services/identity/OlderRefs.scala", "worker/src/test/scala/services/identity/WhatIfResolve.scala",
@@ -126,11 +128,12 @@ class WhatIfCase(cli_harness.ToolCase):
 
     def _copy_scripts(self) -> None:
         self.copy_scripts("repo")
-        scripts = os.path.join(ROOT, "scripts")
-        for name in ("identity-what-if", "pure-move-check", "identity-what-if-roots.tsv"):
-            cli_harness.local().copy_script(os.path.join(scripts, name), self.path("repo/scripts", name))
-        for f in TOOL_FILES:
-            cli_harness.local().copy_script(os.path.join(ROOT, f), self.path("repo", f))
+        self._copy_each([*COPIED_SCRIPTS, *TOOL_FILES])
+
+    def _copy_each(self, relatives: Sequence[str]) -> None:
+        """Each checkout file copied to the same place in the scratch repository."""
+        for relative in relatives:
+            cli_harness.local().copy_script(os.path.join(ROOT, relative), self.path("repo", relative))
 
     def _stubs(self) -> None:
         for name, text in (("repo/scripts/local-mirror/freshness", FRESHNESS), ("bin/sbt", SBT), ("bin/java", JAVA),

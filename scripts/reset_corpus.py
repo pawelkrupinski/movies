@@ -29,6 +29,7 @@ Usage:  scripts/reset-corpus.sh [--dry-run] [--yes]
 from __future__ import annotations
 
 import os
+from itertools import filterfalse
 import sys
 from dataclasses import dataclass
 from typing import List, Mapping
@@ -102,12 +103,27 @@ class Fatal(Exception):
         self.code = code
 
 
+def required(done: bool, line: str, code: int = 1) -> None:
+    """Fatal(`line`, `code`) unless the step `done`."""
+    if not done:
+        raise Fatal(line, code)
+
+
+def setting(env: Mapping[str, str], name: str, default: str) -> str:
+    """The environment's `name`, or `default` when it is unset or empty."""
+    return env.get(name) or default
+
+
+def dry_label(dry: bool) -> str:
+    return "[dry-run] " if dry else ""
+
+
 class Reset:
     def __init__(self, env: Mapping[str, str], options: Options, uri: str, runner: tool_process.Runner,
                  probe: port_probe.PortProbe, locks: Locks) -> None:
         self.env, self.options, self.runner = env, options, runner
-        self.namespace = env.get("KUBE_NAMESPACE") or "kinowo"
-        self.country = env.get("KINOWO_RESET_COUNTRY") or "pl"
+        self.namespace = setting(env, "KUBE_NAMESPACE", "kinowo")
+        self.country = setting(env, "KINOWO_RESET_COUNTRY", "pl")
         self.database = country_database(self.country)
         self.tunnel = prod_tunnel.ProdTunnel("reset", uri, env, [MONGOSH_AT], lambda seconds: machine.sleep(float(seconds)),
                                          probe, locks)
@@ -121,12 +137,15 @@ class Reset:
         """Fatal on failure: the point of scaling to zero is that nothing writes while collections are dropped, so a
         scale that silently failed would leave the worker racing the wipe."""
         say_out(f"scaling {name} to {replicas}...")
-        if self.kubectl("scale", f"deploy/{name}", f"--replicas={replicas}") != 0:
-            raise Fatal(f"could not scale {name} -- is your kubeconfig pointed at the cluster?")
+        required(self.kubectl("scale", f"deploy/{name}", f"--replicas={replicas}") == 0,
+                 f"could not scale {name} -- is your kubeconfig pointed at the cluster?")
         if replicas == 0:
-            code = self.kubectl("rollout", "status", f"deploy/{name}", "--timeout=120s")
-            if code != 0:
-                raise Fatal("", code)
+            self.settled(name)
+
+    def settled(self, name: str) -> None:
+        """Fatal unless the scaled-down deployment's pods are gone (the rollout reports it)."""
+        code = self.kubectl("rollout", "status", f"deploy/{name}", "--timeout=120s")
+        required(code == 0, "", code)
 
     def confirmed(self) -> bool:
         if sys.stdin.isatty():
@@ -135,33 +154,37 @@ class Reset:
         return sys.stdin.readline().rstrip("\n") == "wipe"
 
     def wipe(self) -> None:
-        say_out(f"{'[dry-run] ' if self.options.dry else ''}collections in '{self.database}':")
+        say_out(f"{dry_label(self.options.dry)}collections in '{self.database}':")
         code = self.runner.run(tool_process.Command(
             [MONGOSH_AT, self.uri, "--quiet", "--eval", wipe_script(self.database, self.options.dry)], self.env))
-        if code != 0:
-            raise Fatal("", code)
+        required(code == 0, "", code)
 
     def scale_back_up(self) -> None:
         """Web FIRST (serving matters most), then the worker; every deployment is attempted even when one fails, and
         `scaled_down` stays True until all are up so the failure path retries them. Fatal naming what stayed down."""
-        failed: List[str] = []
-        for tier in ("web", "worker"):
-            try:
-                self.scale(f"{tier}-{self.country}", 1)
-            except Fatal as e:
-                say_error(str(e))
-                failed.append(f"{tier}-{self.country}")
-        if failed:
-            raise Fatal(f"could not scale back up: {' '.join(failed)}")
+        failed = list(filterfalse(self.scaled_up, (f"web-{self.country}", f"worker-{self.country}")))
+        required(not failed, f"could not scale back up: {' '.join(failed)}")
         self.scaled_down = False
+
+    def scaled_up(self, name: str) -> bool:
+        """`name` scaled to one replica; its failure said, not raised (the other deployment is still to be tried)."""
+        try:
+            self.scale(name, 1)
+        except Fatal as e:
+            say_error(str(e))
+            return False
+        return True
 
     def scale_back_up_after_a_failure(self) -> None:
         if self.scaled_down:
             say_error(f"the reset did not finish -- scaling web-{self.country} and worker-{self.country} back up")
-            try:
-                self.scale_back_up()
-            except Fatal as e:
-                say_error(f"{e} -- scale them up by hand")
+            self.scale_back_up_or_say()
+
+    def scale_back_up_or_say(self) -> None:
+        try:
+            self.scale_back_up()
+        except Fatal as e:
+            say_error(f"{e} -- scale them up by hand")
 
     def run(self) -> int:
         dry = self.options.dry
@@ -187,15 +210,14 @@ class Reset:
         # The tunnel FIRST: scaled to zero and then finding prod unreachable, the tool exited with the web tier down.
         # Fatal, unlike the mirror daemon's retry: doing a drop against the wrong (or no) database is not a thing to
         # keep retrying into.
-        if not self.tunnel.ensure():
-            raise Fatal("prod Mongo not reachable via the tunnel")
-        if not self.options.dry:
-            self.scaled_down = True
-            self.scale(f"web-{self.country}", 0)
-            self.scale(f"worker-{self.country}", 0)
+        required(self.tunnel.ensure(), "prod Mongo not reachable via the tunnel")
+        if self.options.dry:
+            return self.wipe()
+        self.scaled_down = True
+        self.scale(f"web-{self.country}", 0)
+        self.scale(f"worker-{self.country}", 0)
         self.wipe()
-        if not self.options.dry:
-            self.scale_back_up()
+        self.scale_back_up()
 
 
 def tunnel_form(uri: str, env: Mapping[str, str], probe: port_probe.PortProbe, locks: Locks) -> str:

@@ -190,19 +190,23 @@ class Fetcher:
         self.body = os.path.join(work, "body")
         self.agent = os.environ.get("PROBE_USER_AGENT", "kinowo-synthetic-probe/1")
         self.origin_address = os.environ.get("PROBE_ORIGIN_ADDRESS", "")
+        self.origin_ca = os.environ.get("PROBE_ORIGIN_CA", "")
         self.status = "000"
         self.edge_status = "000"
 
-    def fetch(self, url: str, origin: bool = False) -> Optional[str]:
-        """The page's body on a 2xx (its status in .status either way)."""
+    def curl_command(self, url: str, origin: bool) -> List[str]:
+        """curl's command for `url`; with `origin` the page is asked of the origin address, over the origin's own CA."""
         args = ["curl", "-sS", "--compressed", "--max-time", "20", "-A", self.agent, "-o", self.body, "-w",
                 "%{http_code}"]
         if origin:
             host = re.sub(r"^https?://([^/:]+).*", r"\1", url, flags=re.S)
-            args += ["--resolve", "%s:443:%s" % (host, self.origin_address),
-                     "--cacert", os.environ.get("PROBE_ORIGIN_CA", "")]
+            args += ["--resolve", "%s:443:%s" % (host, self.origin_address), "--cacert", self.origin_ca]
+        return args + [url]
+
+    def fetch(self, url: str, origin: bool = False) -> Optional[str]:
+        """The page's body on a 2xx (its status in .status either way)."""
         open(self.body, "w").close()
-        done = subprocess.run(args + [url], stdout=subprocess.PIPE)
+        done = subprocess.run(self.curl_command(url, origin), stdout=subprocess.PIPE)
         self.status = done.stdout.decode(errors="replace") or "000"
         if not self.status.startswith("2"):
             return None
@@ -288,30 +292,49 @@ class Discovery:
         if self.failed:
             say("keeping the previous %s (discovery failed above)" % self.out)
             return 0
+        return self.publish_targets()
+
+    def publish_targets(self) -> int:
+        """The targets into the output file (exit 1 when it cannot be written), then the discovery's own heartbeat."""
         if not publish(self.out, json.dumps(self.targets, indent=2, ensure_ascii=False) + "\n"):
             say("could not write " + self.out)
             return 1
         print("%s: wrote %d target(s) to %s" % (NAME, len(self.targets), self.out))
-        textfile = os.environ.get("PROBE_TEXTFILE")
-        if textfile:
-            publish(textfile, DISCOVERY_METRIC % int(time.time()), mode=0o644)
+        stamp_discovery()
         return 0
+
+
+def stamp_discovery() -> None:
+    """The textfile metric saying when discovery last wrote, when PROBE_TEXTFILE names one."""
+    textfile = os.environ.get("PROBE_TEXTFILE")
+    if textfile:
+        publish(textfile, DISCOVERY_METRIC % int(time.time()), mode=0o644)
 
 
 def publish(path: str, text: str, mode: Optional[int] = None) -> bool:
     """`text` into `path` through a temporary beside it, renamed into place (file_sd reads it on write)."""
     temporary = "%s.tmp.%d" % (path, os.getpid())
     try:
-        with open(temporary, "w") as f:
-            f.write(text)
-        if mode is not None:
-            os.chmod(temporary, mode)
+        write_file(temporary, text, mode)
         os.replace(temporary, path)
     except OSError:
-        if os.path.exists(temporary):
-            os.remove(temporary)
+        discard(temporary)
         return False
     return True
+
+
+def write_file(path: str, text: str, mode: Optional[int]) -> None:
+    """`text` into `path`, its permissions made `mode` when one is given."""
+    with open(path, "w") as f:
+        f.write(text)
+    if mode is not None:
+        os.chmod(path, mode)
+
+
+def discard(path: str) -> None:
+    """Removes `path` if it is there."""
+    if os.path.exists(path):
+        os.remove(path)
 
 
 def main(argv: List[str]) -> int:

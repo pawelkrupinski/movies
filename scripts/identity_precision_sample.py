@@ -308,9 +308,14 @@ def countries_of(text: Optional[str]) -> List[str]:
     return ccs
 
 
-def cmd_sample(a: argparse.Namespace, files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
-    if runner.run(tool_process.Command([os.path.join(HERE, "local-mirror", "freshness"), *a.countries, "--quiet"], env)) != 0:
+def require_fresh_mirror(countries: List[str], runner: tool_process.Runner, env: Mapping[str, str]) -> None:
+    """Stops the run, saying so, unless the local prod mirror holds every country's current corpus."""
+    if runner.run(tool_process.Command([os.path.join(HERE, "local-mirror", "freshness"), *countries, "--quiet"], env)) != 0:
         raise SystemExit("the local prod mirror is not fresh (scripts/local-mirror/freshness): not sampling a stale corpus")
+
+
+def cmd_sample(a: argparse.Namespace, files: Files, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
+    require_fresh_mirror(a.countries, runner, env)
     files.make_directories(a.out)
     labels = labels_by_country(read(files, a.judgements))
     mirror = mongo_local.local_mongo_server(env)

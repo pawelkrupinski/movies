@@ -15,6 +15,7 @@ from harness import cli_harness  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 SBT = 'echo "$PWD/worker/target/scala-3.x/test-classes:/lib/a.jar"'
+SOURCE_TREES = ("common/src", "identity/src", "testkit/src")
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,12 @@ def tools_held(files: Files, scripts: Sequence[str]) -> List[str]:
                    if p.endswith(".py") and not p.endswith("_test.py") and "__pycache__" not in p]
 
 
+def make_source_trees(files: Files, checkout: str) -> None:
+    """The empty trees identity_classpath looks at for a ref's code."""
+    for tree in SOURCE_TREES:
+        files.make_directories(os.path.join(checkout, tree))
+
+
 def tool_repo(case: cli_harness.ToolCase, scripts: Sequence[str], tool_files: Sequence[str], base_build: str,
               head_build: str) -> ToolRepo:
     """The repository at `case.path("repo")`: `scripts` (paths under scripts/) copied from this checkout, `tool_files`
@@ -43,8 +50,7 @@ def tool_repo(case: cli_harness.ToolCase, scripts: Sequence[str], tool_files: Se
     case.sandbox("repo", *tools_held(files, scripts))
     for relative in tool_files:
         case.write(f"repo/{relative}", f"// {relative}\n")
-    for tree in ("common/src", "identity/src", "testkit/src"):
-        files.make_directories(os.path.join(checkout, tree))
+    make_source_trees(files, checkout)
     case.write("repo/build.sbt", base_build)
     case.repo("repo")
     case.git(checkout, "add", "-A")

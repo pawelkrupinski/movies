@@ -39,14 +39,21 @@ class Mirror:
         code, report, err = self.freshness(cc, "--generation")
         sys.stderr.write(err)
         sys.stderr.write(unparsed_lines(report))
+        self.must_answer(code, cc)
+        gen, problem = generation_of(report, cc)
+        self.must_parse(problem)
+        return gen
+
+    def must_answer(self, code: int, cc: str) -> None:
         if code == 2:
             self.ctx.log(f"{cc}: the local prod mirror does not answer (scripts/local-mirror/freshness)")
             raise Exit(2)
-        gen, problem = generation_of(report, cc)
+
+    def must_parse(self, problem: str) -> None:
+        """The freshness report named no generation (`problem`): a harness error, the tool ends."""
         if problem:
             self.ctx.harness_error(problem)
             raise Exit(2)
-        return gen
 
     def ready(self, cc: str) -> str:
         """The generation a run of `cc` pins itself to; exit 2 while a seed is in flight or due."""

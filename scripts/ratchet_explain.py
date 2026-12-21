@@ -376,12 +376,22 @@ def tables_of(r: Request) -> Tuple[str, str]:
     return BASELINES.get(r.kind, measured_baseline), exceptions
 
 
+def captured_runs(r: Request, out: str, runner: tool_process.Runner, env: Dict[str, str]) -> List[tool_process.Captured]:
+    """Each command the request runs, over the scratch directory `out`, with its output captured."""
+    return [runner.capture(c) for c in commands(r, out, env)]
+
+
+def read_outputs(r: Request, where: str, files: Files) -> Dict[str, str]:
+    """The measure's output files under `where`, each read (MISSING for one it did not write)."""
+    return {n: files.read_text_or(os.path.join(where, n), MISSING) for n in FILES[r.measure]}
+
+
 def run(r: Request, files: Files, runner: tool_process.Runner, env: Dict[str, str]) -> int:
     """Read (the measure run in a scratch directory, or --from), decide (outcome), write."""
     with files.scratch(f"{TOOL}-") as out:
-        captured = [runner.capture(c) for c in commands(r, out, env)]
-        read = {n: files.read_text_or(os.path.join(where_of(r, out), n), MISSING) for n in FILES[r.measure]}
+        captured = captured_runs(r, out, runner, env)
         where = where_of(r, out)
+        read = read_outputs(r, where, files)
     baseline, exceptions = tables_of(r)
     code, said, err = outcome(r, captured, read, where, files.read_text_or(baseline, ""), files.read_text_or(exceptions, ""))
     sys.stdout.write(said)

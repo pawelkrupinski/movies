@@ -11,14 +11,20 @@ from __future__ import annotations
 
 import json
 import os
+import pathlib
 import shutil
 import sys
+import tempfile
 import unittest
+import unittest.mock
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))), "scripts", "lib"))
 from harness import cli_harness  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import synthetic_probe_targets as probes  # noqa: E402
 
 TOOL = cli_harness.tool_path("infra/nix/files/synthetic_probe_targets.py", "infra/nix/files/synthetic-probe-targets.sh")
 
@@ -294,6 +300,36 @@ class SyntheticProbeTargetsTest(cli_harness.ToolCase):
         done = self.run_tool()
         self.assertNotEqual(0, done.code, done.output)
         self.assertIn("usage: synthetic-probe-targets <output.json> <country>=<city url> ...", done.stderr)
+
+
+class FetcherCommandTest(unittest.TestCase):
+    def fetcher(self) -> "probes.Fetcher":
+        with unittest.mock.patch.dict(os.environ, {"PROBE_ORIGIN_ADDRESS": "10.0.0.7", "PROBE_ORIGIN_CA": "/ca.pem",
+                                                   "PROBE_USER_AGENT": "agent"}):
+            return probes.Fetcher("/work")
+
+    def test_a_page_asked_of_the_edge_names_no_origin(self) -> None:
+        command = self.fetcher().curl_command("https://kinowo.net/x", False)
+        self.assertEqual(("https://kinowo.net/x", False), (command[-1], "--resolve" in command))
+
+    def test_a_page_asked_of_the_origin_is_pinned_to_its_address_over_its_own_ca(self) -> None:
+        command = self.fetcher().curl_command("https://kinowo.net:8443/x", True)
+        self.assertEqual((["--resolve", "kinowo.net:443:10.0.0.7", "--cacert", "/ca.pem"], "https://kinowo.net:8443/x"),
+                         (command[-5:-1], command[-1]))
+
+
+class PublishTest(unittest.TestCase):
+    def test_the_text_replaces_the_file_with_the_mode_asked_and_no_temporary_is_left(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            target = os.path.join(directory, "t.json")
+            self.assertEqual((True, "[]\n", 0o644, ["t.json"]),
+                             (probes.publish(target, "[]\n", mode=0o644), pathlib.Path(target).read_text(),
+                              os.stat(target).st_mode & 0o777, os.listdir(directory)))
+
+    def test_a_target_that_cannot_be_replaced_fails_and_leaves_no_temporary(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            os.mkdir(os.path.join(directory, "t.json"))
+            self.assertEqual((False, ["t.json"]), (probes.publish(os.path.join(directory, "t.json"), "x"), os.listdir(directory)))
 
 
 if __name__ == "__main__":

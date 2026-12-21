@@ -181,6 +181,19 @@ def children_among(processes: Sequence[ps_table.Process], pid: int, command: str
     return {p.pid for p in processes if p.ppid == pid and os.path.basename(p.words[0]) == command}
 
 
+def kill_if_running(pid: int) -> None:
+    """SIGKILL to `pid`; one already gone is no failure."""
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
+
+
+def real_xargs() -> str:
+    """The xargs the `bin/xargs` stub hands over to: the first on the PATH."""
+    return machine.on_path("xargs", os.environ.get("PATH")) or "/usr/bin/xargs"
+
+
 def process_table() -> Iterable[ps_table.Process]:
     return ps_table.ProcessTable.here(os.environ).read().values()
 
@@ -204,15 +217,30 @@ class SliceCase(cli_harness.ToolCase):
         self.tool = os.path.join(self.repo_dir, os.path.relpath(TOOL, ROOT))
 
     def _lay_out(self) -> None:
+        self._lay_scripts()
+        self._lay_sources()
+        self._lay_directories()
+        self._lay_inputs()
+
+    def _lay_scripts(self) -> None:
+        """The tool and its extensionless siblings, as this checkout has them."""
         self.copy_scripts("repo")
         for name in EXTENSIONLESS:
             cli_harness.local().copy_script(os.path.join(ROOT, "scripts", name), self.path("repo/scripts", name))
+
+    def _lay_sources(self) -> None:
+        """The tool files dropped into every ref, and the two modules the compile stubs look for."""
         for f in tool_files():
             self.write("repo/" + f, f"// {f}\n")
-        for module in ("scrapers", "geodata"):
-            self.write(f"repo/{module}/src/main/Module.scala", f"// {module}\n")
+        self.write("repo/scrapers/src/main/Module.scala", "// scrapers\n")
+        self.write("repo/geodata/src/main/Module.scala", "// geodata\n")
+
+    def _lay_directories(self) -> None:
         for d in ("common/src", "identity/src", "testkit/src", "test/resources/fixtures/identity-unmatched"):
             cli_harness.local().make_directories(self.path("repo", d))
+
+    def _lay_inputs(self) -> None:
+        """The build file, the freshness check and the two tables the tool reads."""
         self.write("repo/build.sbt", "build\n")
         os.chmod(self.write("repo/scripts/local-mirror/freshness", FRESHNESS), 0o755)
         self.write("repo/" + JUDGEMENTS, "country\tvenue\trawTitle\tfilm\tverdict\tstate\tscope\tfilmTitle\treason\t"
@@ -220,8 +248,7 @@ class SliceCase(cli_harness.ToolCase):
         self.write("repo/" + BACKLOG, "kind\tcountry\tseed\tslice\tvenue\trawTitle\ttakes\tfirstSeen\towner\tnote\n")
 
     def _stubs(self) -> None:
-        xargs = machine.on_path("xargs", os.environ.get("PATH")) or "/usr/bin/xargs"
-        for name, text in (("bin/java", JAVA), ("bin/sbt", SBT), ("bin/xargs", XARGS % xargs)):
+        for name, text in (("bin/java", JAVA), ("bin/sbt", SBT), ("bin/xargs", XARGS % real_xargs())):
             os.chmod(self.write(name, text), 0o755)
         self.write("serve.py", SERVE)
 
@@ -247,10 +274,7 @@ class SliceCase(cli_harness.ToolCase):
     @staticmethod
     def kill(pid: str) -> None:
         if pid.isdigit():
-            try:
-                os.kill(int(pid), signal.SIGKILL)
-            except OSError:
-                pass
+            kill_if_running(int(pid))
 
     def tool_env(self, extra: Optional[Mapping[str, Optional[str]]] = None) -> Dict[str, str]:
         env: Dict[str, Optional[str]] = {
@@ -260,10 +284,14 @@ class SliceCase(cli_harness.ToolCase):
         env.update(extra or {})
         return self.env(env)
 
+    def program(self, tool: Optional[str]) -> str:
+        """`tool`, else the tool this case is of."""
+        return tool or self.tool
+
     def slice(self, *args: str, env: Optional[Mapping[str, Optional[str]]] = None, cwd: Optional[str] = None,
               tool: Optional[str] = None) -> cli_harness.Done:
         """The tool (or `tool`) with `args`, from `cwd` (the scratch directory by default); its stderr in `self.err`."""
-        done = cli_harness.run_bounded([tool or self.tool, *args], env=self.tool_env(env), cwd=cwd or self.work,
+        done = cli_harness.run_bounded([self.program(tool), *args], env=self.tool_env(env), cwd=cwd or self.work,
                                        stdin=None)
         self.err = done.stderr
         return done
@@ -272,7 +300,7 @@ class SliceCase(cli_harness.ToolCase):
               tool: Optional[str] = None) -> "subprocess.Popen[str]":
         """The tool in the background, in a process group of its own, its stdout dropped and its stderr into <work>/err."""
         with cli_harness.local().writer(self.path("err")) as err:
-            return subprocess.Popen([tool or self.tool, *args], env=self.tool_env(env), cwd=self.work, text=True,
+            return subprocess.Popen([self.program(tool), *args], env=self.tool_env(env), cwd=self.work, text=True,
                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
                                     start_new_session=True)
 

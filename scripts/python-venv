@@ -123,6 +123,11 @@ def settle(built: bool, aside: str, request: Request, version: str, venv: str) -
     if not built:
         sys.stderr.write(tail_of(f"{aside}/log") + failure_lines(build_failure(request, version)))
         return 1
+    return move_into_place(aside, venv)
+
+
+def move_into_place(aside: str, venv: str) -> int:
+    """The venv built aside renamed into `venv` and its bin printed; said and 1 when it could not be."""
     if not placed(aside, venv):
         sys.stderr.write(failure_lines(f"could not move the venv into {venv}"))
         return 1
@@ -149,6 +154,11 @@ def serve(request: Request, python: str, env: Mapping[str, str]) -> int:
     if imports(python, request.module):
         print(os.path.dirname(python))
         return 0
+    return serve_venv(request, python, env)
+
+
+def serve_venv(request: Request, python: str, env: Mapping[str, str]) -> int:
+    """The directory of the lock's venv: the one built before, else one built now."""
     version, venvs, venv = locate(python, request, env)
     if imports(f"{venv}/bin/python3", request.module):
         print(f"{venv}/bin")

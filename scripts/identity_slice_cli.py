@@ -139,7 +139,7 @@ def compiles(argv: List[str], ctx: Context) -> int:
     return 0
 
 
-def unchecked(e: Exception) -> int:
+def unchecked(e: BaseException) -> int:
     """An exception nothing expected: said, never a bare status."""
     frame = traceback.extract_tb(e.__traceback__)[-1]
     say(f"HARNESS ERROR: {TOOL} stopped at an unchecked failure, {os.path.basename(frame.filename)}:{frame.lineno}: "
@@ -156,18 +156,23 @@ def usage(e: Usage) -> int:
     return 2
 
 
+def ended(e: BaseException) -> int:
+    """The status of a flow's end: an Exit's own, a usage error's 2 (said), 128 + a signal's, an unexpected failure said."""
+    if isinstance(e, Exit):
+        return e.code
+    if isinstance(e, Usage):
+        return usage(e)
+    if isinstance(e, tool_cli.Interrupted):
+        return 128 + e.signum
+    return unchecked(e)
+
+
 def guarded(o: Options, env: Dict[str, str], files: Files) -> int:
     flow = Flow(Context(o, env, tool_process.SubprocessRunner(), files), ME)
     try:
         return flow.main()
-    except Exit as e:
-        return e.code
-    except Usage as e:
-        return usage(e)
-    except tool_cli.Interrupted as e:
-        return 128 + e.signum
-    except Exception as e:  # noqa: BLE001 -- the one place an unexpected failure is said
-        return unchecked(e)
+    except (Exit, tool_cli.Interrupted, Exception) as e:  # the one place an unexpected failure is said
+        return ended(e)
     finally:
         flow.clean_up()
 

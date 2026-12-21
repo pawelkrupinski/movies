@@ -98,6 +98,11 @@ def thread_count(given: str, cpus: Optional[int]) -> str:
     return given or str(cpus or 1)
 
 
+def concludes(measured: int, shard: str) -> bool:
+    """The refit goes on to its report and checks only after a measure that succeeded and was no shard's."""
+    return measured == 0 and not shard
+
+
 def report_directory(report: str) -> str:
     """Where the report is written (the working directory for a bare file name)."""
     return os.path.dirname(report) or "."
@@ -141,16 +146,25 @@ class Refit:
         classpath: the run that merges it tests the refit, and a shard's proposals are checked against that run's)."""
         commands, step = classpath_steps(self.o.shard)
         log(step)
+        exported, lines = self.sbt_output(commands)
+        if exported != 0:
+            return die_with(lines[-60:], "the refit's spec failed (above): its proposals are not trusted")
+        return self.exported_from(lines)
+
+    def sbt_output(self, commands: Sequence[str]) -> Tuple[int, List[str]]:
+        """sbt's exit status and the lines it printed, its log kept in a scratch directory only while it is read."""
         with self.files.scratch("identity-refit-sbt.") as scratch:
             sbt_log = os.path.join(scratch, "sbt.log")
             exported = self.sbt_run(commands, sbt_log)
-            lines = self.files.read_text_or(sbt_log, "").splitlines()
-        if exported != 0:
-            return die_with(lines[-60:], "the refit's spec failed (above): its proposals are not trusted")
+            return exported, self.files.read_text_or(sbt_log, "").splitlines()
+
+    @staticmethod
+    def exported_from(lines: Sequence[str]) -> Optional[str]:
+        """The classpath sbt exported, its test summary shown; None, the lines said, when it exported none."""
         sys.stderr.write(test_summary(lines))
         found = exported_classpath(lines)
         if not found:
-            return die_with(lines[-20:], "sbt exported no worker/Test classpath (above)")
+            return die_with(list(lines[-20:]), "sbt exported no worker/Test classpath (above)")
         return found
 
     def java(self, classpath: str, args: Sequence[str], before: Sequence[str] = ()) -> List[str]:
@@ -163,11 +177,21 @@ class Refit:
     def measure(self, classpath: str) -> int:
         """Step 2: the measure, in its own JVM, the processor named (hosted runners differ in it, and a run's time is
         read against it). A shard measures round 1's share and stops there."""
-        on = f"on {self.o.threads} thread(s) of {os.cpu_count()} processors ({self.cpu() or 'cpu unknown'})"
+        on = self.threads_on()
         if self.o.shard:
-            log(f"measuring round 1, shard {self.o.shard}, {on}")
-            shard = ["--shard", self.o.shard, "--shard-out", self.o.shard_out]
-            return self.runner.run(tool_process.Command(self.java(classpath, shard), self.env))
+            return self.measure_shard(classpath, on)
+        return self.measure_everything(classpath, on)
+
+    def threads_on(self) -> str:
+        """The threads the measure runs on, of how many processors, and which."""
+        return f"on {self.o.threads} thread(s) of {os.cpu_count()} processors ({self.cpu() or 'cpu unknown'})"
+
+    def measure_shard(self, classpath: str, on: str) -> int:
+        log(f"measuring round 1, shard {self.o.shard}, {on}")
+        shard = ["--shard", self.o.shard, "--shard-out", self.o.shard_out]
+        return self.runner.run(tool_process.Command(self.java(classpath, shard), self.env))
+
+    def measure_everything(self, classpath: str, on: str) -> int:
         report_dir = os.path.dirname(self.o.report)
         measure_log = os.path.join(report_dir, "refit.log")
         # every collection with its pause and CPU, to tell a thread count's GC cost
@@ -197,7 +221,7 @@ class Refit:
         if classpath is None:
             return 1
         measured = self.measure(classpath)
-        if measured != 0 or self.o.shard:
+        if not concludes(measured, self.o.shard):
             return measured
         return self.conclude()
 

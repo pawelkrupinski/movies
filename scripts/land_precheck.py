@@ -79,7 +79,7 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
-from land_precheck_lines import final_line, replayed_head, without_gitops_flag  # noqa: E402
+from land_precheck_lines import final_line, marked, replayed_head, shown_detail, without_gitops_flag  # noqa: E402
 from pre_push_hook.precheck_refusals import (refusal_detail, script_test_detail, touches_specs_or_registry,
                                                   registry_verdict)  # noqa: E402
 from pre_push_hook.precheck_scripttests import Limits, Runs, durations_path, script_test_plan  # noqa: E402
@@ -97,7 +97,6 @@ GATE_CHECKS = "pyquality jsquality mobilequality configquality nosync shellgate 
 MODULES = ("common", "scrapers", "repochecks", "worker", "web")
 BOUND_ENDED = (124, 137)
 BOUNDS = {"PRECHECK_RULES_SECONDS": "300", "PRECHECK_GATES_SECONDS": "240"}
-DETAIL_LINES = 40
 REAL_FAILURE = re.compile(r"\*\*\* FAILED|Failed tests:|\[error\].*\.scala:[0-9]+")
 SBT_NEVER_RAN = re.compile(r"failed to connect to server|sbt server did not start|server disconnected|JVM slot")
 
@@ -201,18 +200,6 @@ def sbt_never_ran(log: str) -> bool:
     return not REAL_FAILURE.search(log) and bool(SBT_NEVER_RAN.search(log))
 
 
-def shown_detail(status: str, detail: str) -> str:
-    """The last lines of a step's detail, indented, for a step that did not pass ("" for a pass or a blank detail)."""
-    if not detail.strip() or status == "PASS":
-        return ""
-    return "".join(f"    {line}\n" for line in detail.splitlines()[-DETAIL_LINES:])
-
-
-def marked(status: str, wanted: str, step: str) -> str:
-    """` <step>` for the list of the steps ended as `wanted`, "" for any other status."""
-    return f" {step}" if status == wanted else ""
-
-
 class Precheck:
     def __init__(self, runner: tool_process.Runner, files: Files, env: Mapping[str, str], options: Options, tmp: str) -> None:
         self.runner, self.files, self.env, self.options, self.tmp = runner, files, dict(env), options, tmp
@@ -247,14 +234,14 @@ class Precheck:
     def rebase(self, base_sha: str, head_sha: str, merge_base: str) -> str:
         """The change replayed onto the base in memory, never in the worktree: the commit `agentctl land` would push, which
         every later step judges (else main's newer ratchet-table rows read as reversed by a branch cut before them,
-        2026-12-11). The head itself when nothing moved; "" when the replay refused."""
+        2026-12-11). The head itself when nothing moved or the replay refused (the refusal fails the step)."""
         since = machine.monotonic()
         rebased = self.replay(base_sha, head_sha, merge_base)
         if rebased.ok:
             self.report("rebase", "PASS", since)
             return rebased.sha
         self.report("rebase", "FAIL", since, rebased.why)
-        return ""
+        return head_sha
 
     def replayed(self, base_sha: str, head_sha: str, merge_base: str) -> Replayed:
         """The change replayed onto the base: its rebased commit, or why git refused (a conflict names its files)."""
@@ -446,7 +433,10 @@ class Precheck:
     def steps(self, base_sha: str, head_sha: str, merge_base: str) -> None:
         if self.options.gates_only:
             return self.gates(base_sha, head_sha)
-        head_sha = self.rebase(base_sha, head_sha, merge_base) or head_sha  # a refused rebase ends the checks below
+        self.landing_steps(base_sha, self.rebase(base_sha, head_sha, merge_base), merge_base)
+
+    def landing_steps(self, base_sha: str, head_sha: str, merge_base: str) -> None:
+        """The commit rules over the rebased head, then every check but only when they passed."""
         self.rules(base_sha, head_sha)
         # A change the rebase or the commit rules refuse comes back now, in seconds: the lints wait on sbt (and on a
         # JVM slot first), so a missing trailer came back 308 s after queueing (2026-11-17). Fix it and land again.
@@ -456,6 +446,9 @@ class Precheck:
         self.gates(base_sha, head_sha)
         self.registry(names)
         self.compile(names)
+        self.after_compile(base_sha, head_sha, merge_base, names)
+
+    def after_compile(self, base_sha: str, head_sha: str, merge_base: str, names: Sequence[str]) -> None:
         if " compile" in self.failed:
             # the ratchets and the lints would meet the same compile error, minutes of sbt later
             self.skip_refused(("ratchets", "lints"))

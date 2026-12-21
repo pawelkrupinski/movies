@@ -54,7 +54,7 @@ from __future__ import annotations
 import datetime
 import os
 import sys
-from typing import Dict, List, Mapping, Sequence
+from typing import Callable, Dict, List, Mapping, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
@@ -132,6 +132,10 @@ class Calibration:
         if emitted != 0:
             return emitted
         self.check_in(out, "takes")
+        return self.fitted(out, report, takes_only)
+
+    def fitted(self, out: str, report: str, takes_only: bool) -> int:
+        """The rows checked in and refitted, unless only the takes were asked (--takes)."""
         if takes_only:
             return 0
         self.check_in(out, "training")
@@ -173,24 +177,33 @@ class Calibration:
                                 *self.flag("--countries", "COUNTRIES"), *self.flag("--cases", "CASES"),
                                 *self.flag("--weights", "WEIGHTS"), *self.flag("--labels", "LABELS")], self.env)
 
+    def inputs(self) -> List[str]:
+        """The corpora, fixtures and prod-snapshot directories the calibration reads, each named when missing."""
+        return ["--corpora", self.need("CORPORA"), "--fixtures", self.need("FIXTURES"), "--prod", self.need("PROD")]
+
+    def unified_mode(self, takes_only: bool) -> int:
+        return self.unified(self.need("CORPORA"), self.need("FIXTURES"), takes_only)
+
+    def refit_signal_mode(self, argv: List[str]) -> int:
+        return self.refit_signal(argv[1:2], self.inputs())
+
+    def extract_prod_mode(self, argv: List[str]) -> int:
+        """The prod snapshot re-read (its inputs checked first, as the calibration's are), then the calibration over it."""
+        inputs = self.inputs()
+        extracted = self.extract_prod(argv, inputs[-1])
+        return extracted if extracted != 0 else self.calibrate(inputs)
+
+    def modes(self) -> Dict[str, Callable[[List[str]], int]]:
+        """Each mode's flag and what it runs; no flag (or an unknown one) is the calibration itself."""
+        return {"--refit": lambda argv: self.refit(),
+                "--unified": lambda argv: self.unified_mode(False),
+                "--takes": lambda argv: self.unified_mode(True),
+                "--decorations-only": lambda argv: self.decorations(self.need("CORPORA"), self.need("FIXTURES")),
+                "--refit-signal": self.refit_signal_mode,
+                "--extract-prod": self.extract_prod_mode}
+
     def main(self, argv: List[str]) -> int:
-        mode = argv[0] if argv else ""
-        if mode == "--refit":
-            return self.refit()
-        corpora, fixtures = self.need("CORPORA"), self.need("FIXTURES")
-        if mode in ("--unified", "--takes"):
-            return self.unified(corpora, fixtures, mode == "--takes")
-        if mode == "--decorations-only":
-            return self.decorations(corpora, fixtures)
-        prod = self.need("PROD")
-        inputs = ["--corpora", corpora, "--fixtures", fixtures, "--prod", prod]
-        if mode == "--refit-signal":
-            return self.refit_signal(argv[1:2], inputs)
-        if mode == "--extract-prod":
-            extracted = self.extract_prod(argv, prod)
-            if extracted != 0:
-                return extracted
-        return self.calibrate(inputs)
+        return self.modes().get(argv[0] if argv else "", lambda argv: self.calibrate(self.inputs()))(argv)
 
 
 def main(argv: List[str], env: Dict[str, str], now: datetime.datetime, files: Files) -> int:

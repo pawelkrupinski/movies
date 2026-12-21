@@ -37,12 +37,17 @@ class Checks:
     def hard_clusters(self) -> int:
         if self.env.get("MONGODB_URI"):
             return self.sbt_run([HARD_CLUSTERS])
-        # a mongod of the run's own; it-local.sh runs plain sbt, which must not share target/ with a live warm server
-        if not self.env.get("CI"):
-            stopped = self.runner.run(tool_process.Command(["scripts/sbt-warm", "--stop", "--root"], self.env))
-            if stopped != 0:
-                return stopped
+        stopped = self.release_warm_server()
+        if stopped != 0:
+            return stopped
         return self.runner.run(tool_process.Command(["scripts/it-local.sh", HARD_CLUSTERS], self.env))
+
+    def release_warm_server(self) -> int:
+        """A mongod of the run's own: it-local.sh runs plain sbt, which must not share target/ with a live warm server
+        (a CI run has none)."""
+        if self.env.get("CI"):
+            return 0
+        return self.runner.run(tool_process.Command(["scripts/sbt-warm", "--stop", "--root"], self.env))
 
     def regenerated(self, files: Sequence[str], spec: str) -> int:
         """`files` deleted and written again by `spec`, which then runs once more over them: they must be stable."""

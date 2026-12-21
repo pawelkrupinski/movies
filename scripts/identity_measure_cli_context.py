@@ -39,6 +39,15 @@ class Exit(BaseException):
         self.code = code
 
 
+def exit_code(e: BaseException) -> int:
+    """The status an expected end gives: a Die's 2, an Exit's own, else (INT or TERM) 130."""
+    if isinstance(e, Die):
+        return 2
+    if isinstance(e, Exit):
+        return e.code
+    return 130
+
+
 say = tool_cli.say_as(TOOL)
 
 

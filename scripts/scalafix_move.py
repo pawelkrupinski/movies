@@ -108,6 +108,35 @@ def move(tree: scalafix_tree.ScalafixTree, source: str, target: str, rule: str) 
         raise scalafix_tree.Failed("the rewrite changed nothing")
 
 
+def located(tree: scalafix_tree.ScalafixTree, from_package: str, name: str) -> str:
+    """The source defining `name` of `from_package`, alone in its file (it moves with its companion); Failed otherwise."""
+    source = source_of(tree.files, tree.tree, from_package.replace(".", "/"), name)
+    if source is None:
+        raise scalafix_tree.Failed(f"no source of {from_package} defines {name}")
+    path = os.path.join(tree.tree, source)
+    scalafix_tree.required(defines(tree.files, path, "") == defines(tree.files, path, name),
+                           f"{source} defines more than {name} (and its companion): split it first")
+    return source
+
+
+def moved(tree: scalafix_tree.ScalafixTree, from_name: str, to_name: str) -> int:
+    """`from_name` moved to `to_name`: located, the target free, rewritten, compiled, staged."""
+    started = int(machine.wall())
+    from_package, name = from_name.rsplit(".", 1)
+    to_package, new_name = to_name.rsplit(".", 1)
+    package_dir = from_package.replace(".", "/")
+    source = located(tree, from_package, name)
+    target = f"{source[:source.rfind('/' + package_dir + '/')]}/{to_package.replace('.', '/')}/{new_name}.scala"
+    scalafix_tree.required(not taken(tree.files, os.path.join(tree.tree, target)), f"{target} exists already")
+    print(f"{TOOL}: {from_name} -> {to_name} ({source} -> {target})", flush=True)
+    move(tree, source, target, "--rules=file:scripts/scalafix-rules/MoveSymbol.scala"
+                               f" --settings.MoveSymbol.from={from_name} --settings.MoveSymbol.to={to_name}")
+    print(tree.staged_stat())
+    print(f"{TOOL}: compiled and staged in the checkout ({int(machine.wall()) - started} s); now grep -rn "
+          f"'{name}' for strings and docs")
+    return 0
+
+
 def scalafix_move(argv: List[str]) -> int:
     if argv[:1] in (["-h"], ["--help"]):
         print((__doc__ or "").split("\n\n", 1)[1], end="\n")
@@ -118,25 +147,7 @@ def scalafix_move(argv: List[str]) -> int:
         return tool_cli.usage_failed(TOOL, e)
     tree = scalafix_tree.ScalafixTree.opened(TOOL, tool_process.SubprocessRunner(), machine.environment(), Files.here())
     try:
-        started = int(machine.wall())
-        from_package, name = from_name.rsplit(".", 1)
-        to_package, new_name = to_name.rsplit(".", 1)
-        package_dir = from_package.replace(".", "/")
-        source = source_of(tree.files, tree.tree, package_dir, name)
-        if source is None:
-            raise scalafix_tree.Failed(f"no source of {from_package} defines {name}")
-        if defines(tree.files, os.path.join(tree.tree, source), "") != defines(tree.files, os.path.join(tree.tree, source), name):
-            raise scalafix_tree.Failed(f"{source} defines more than {name} (and its companion): split it first")
-        target = f"{source[:source.rfind('/' + package_dir + '/')]}/{to_package.replace('.', '/')}/{new_name}.scala"
-        if taken(tree.files, os.path.join(tree.tree, target)):
-            raise scalafix_tree.Failed(f"{target} exists already")
-        print(f"{TOOL}: {from_name} -> {to_name} ({source} -> {target})", flush=True)
-        move(tree, source, target, "--rules=file:scripts/scalafix-rules/MoveSymbol.scala"
-                                   f" --settings.MoveSymbol.from={from_name} --settings.MoveSymbol.to={to_name}")
-        print(tree.staged_stat())
-        print(f"{TOOL}: compiled and staged in the checkout ({int(machine.wall()) - started} s); now grep -rn "
-              f"'{name}' for strings and docs")
-        return 0
+        return moved(tree, from_name, to_name)
     finally:
         tree.close()
 

@@ -26,6 +26,21 @@ class PruneTest(unittest.TestCase):
         self.assertEqual([], publish.pair_assets_to_prune("uk", [], [], None))
 
 
+class PinnedTreeNameTest(unittest.TestCase):
+    def test_a_complete_leg_over_a_known_corpus_run_names_its_pinned_copy(self) -> None:
+        self.assertEqual("enrichment-uk-573.tar.zst", publish.pinned_tree_name("uk", "true", "573"))
+
+    def test_an_incomplete_leg_or_an_unknown_run_pins_nothing(self) -> None:
+        self.assertEqual([None, None], [publish.pinned_tree_name("uk", "false", "573"), publish.pinned_tree_name("uk", "true", "")])
+
+
+class GzipTreeToRetireTest(unittest.TestCase):
+    def test_the_gzip_tree_goes_only_when_the_release_holds_it(self) -> None:
+        self.assertEqual([["enrichment-uk.tar.gz"], [], []],
+                         [publish.gzip_tree_to_retire("uk", ["enrichment-uk.tar.gz", "enrichment-uk.tar.zst"]),
+                          publish.gzip_tree_to_retire("uk", ["enrichment-uk.tar.zst"]), publish.gzip_tree_to_retire("uk", None)])
+
+
 class DeadTest(unittest.TestCase):
     NAMES = ["enrichment-uk-573.tar.zst", "identity-overlay-uk-573.tar.gz", "identity-overlay-uk-36691290304.tar.gz",
              "identity-overlay-us-36691290304.tar.gz", "takes-uk-uk-1.tsv", "takes-us-us-1.tsv"]

@@ -164,13 +164,23 @@ def record_deployment(metrics: Metrics) -> None:
                   help_text="When this host last actually switched to a new closure.")
 
 
-def apply_candidate(args: argparse.Namespace, metrics: Metrics, facts: PassFacts, forgiven: tuple[str, ...]) -> Verdict:
+def verification_blocker(failure: str) -> tuple[str, str] | None:
+    """`(reason, detail)` blocking a switch that finished but left the host worse off, None when `failure` is empty."""
+    return ("verification_failed", failure) if failure else None
+
+
+def activation_blocker(args: argparse.Namespace, facts: PassFacts) -> tuple[str, str] | None:
+    """Switches to the candidate: `(reason, detail)` of what blocked it, None when it took and held."""
     try:
-        failure = activate(pathlib.Path(facts.candidate), args.rollback_on_failure)
+        return verification_blocker(activate(pathlib.Path(facts.candidate), args.rollback_on_failure))
     except SwitchFailed as exc:
-        return blocked_verdict(facts, "switch_failed", str(exc), forgiven)
-    if failure:
-        return blocked_verdict(facts, "verification_failed", failure, forgiven)
+        return "switch_failed", str(exc)
+
+
+def apply_candidate(args: argparse.Namespace, metrics: Metrics, facts: PassFacts, forgiven: tuple[str, ...]) -> Verdict:
+    blocker = activation_blocker(args, facts)
+    if blocker is not None:
+        return blocked_verdict(facts, blocker[0], blocker[1], forgiven)
     record_deployment(metrics)
     return Verdict("applied", "", applied_detail(forgiven), facts.revision, facts.candidate,
                    bool(facts.reboot), facts.activation_changed, facts.reboot, forgiven)
@@ -189,6 +199,11 @@ def early_verdict(running: pathlib.Path, candidate: pathlib.Path, revision: str)
     return None
 
 
+def refused_verdict(facts: PassFacts, reason: str, units: list[str], chain: BootChain, dry: DryActivate) -> Verdict:
+    """The blocked verdict of a refusal; a reboot the host owes is reported whatever else was refused."""
+    return blocked_verdict(facts, reason, refusal_detail(reason, units, chain, dry), owed_regardless=reason == "reboot_owed")
+
+
 def classify_and_apply(args: argparse.Namespace, metrics: Metrics) -> Verdict:
     running = pathlib.Path(CURRENT_SYSTEM).resolve()
     candidate = staged_system(pathlib.Path(args.staged_system))
@@ -196,16 +211,20 @@ def classify_and_apply(args: argparse.Namespace, metrics: Metrics) -> Verdict:
     early = early_verdict(running, candidate, revision)
     if early is not None:
         return early
+    return classified_verdict(args, metrics, running, candidate, revision)
 
+
+def classified_verdict(args: argparse.Namespace, metrics: Metrics, running: pathlib.Path, candidate: pathlib.Path,
+                       revision: str) -> Verdict:
+    """What a pass over a candidate that needs real classifying does: refuses it, only reports it (--dry-run) or applies it."""
     chain = boot_chain(pathlib.Path("/run/booted-system").resolve(), running, candidate)
     # Reported on every verdict; refuses only via chain.introduced.
     facts = PassFacts(revision, str(candidate), tuple(chain.owed),
                       activation_script_changed(running, candidate))
     units, dry, forgiven = inspect_switch(args, running, candidate)
     reason = refusal(units, chain, dry, args.reloadable, args.never)
-    if reason is not None:
-        return blocked_verdict(facts, reason, refusal_detail(reason, units, chain, dry),
-                               owed_regardless=reason == "reboot_owed")
+    if reason:
+        return refused_verdict(facts, reason, units, chain, dry)
     if args.dry_run:
         return dry_run_verdict(facts, forgiven)
     return apply_candidate(args, metrics, facts, forgiven)

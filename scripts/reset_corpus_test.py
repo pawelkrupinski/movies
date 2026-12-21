@@ -132,5 +132,30 @@ class ResetPauseTest(unittest.TestCase):
         slept.assert_called_once_with(2.0)
 
 
+
+class ResetStepsTest(unittest.TestCase):
+    """The pure parts of the reset: what a failed step raises, which label a dry run carries."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+    def test_a_step_that_is_not_done_is_fatal_with_its_line_and_status(self) -> None:
+        import reset_corpus  # noqa: E402
+        reset_corpus.required(True, "never said")
+        with self.assertRaises(reset_corpus.Fatal) as failed:
+            reset_corpus.required(False, "could not scale", 7)
+        self.assertEqual(("could not scale", 7), (str(failed.exception), failed.exception.code))
+
+    def test_a_setting_unset_or_empty_takes_its_default(self) -> None:
+        import reset_corpus  # noqa: E402
+        self.assertEqual(["x", "pl", "pl"], [reset_corpus.setting({"A": "x"}, "A", "d"),
+                                             reset_corpus.setting({}, "KINOWO_RESET_COUNTRY", "pl"),
+                                             reset_corpus.setting({"KINOWO_RESET_COUNTRY": ""}, "KINOWO_RESET_COUNTRY", "pl")])
+
+    def test_a_dry_run_is_labelled(self) -> None:
+        import reset_corpus  # noqa: E402
+        self.assertEqual(["[dry-run] ", ""], [reset_corpus.dry_label(True), reset_corpus.dry_label(False)])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -313,5 +313,28 @@ class PureMoveCheckTest(unittest.TestCase):
                          pure_move_check.literal_hits('val k = "services.old.Foo"', {"services.old.Foo"}))
 
 
+class UnmatchedPathsTest(unittest.TestCase):
+    def moves(self, files, modified=(), added=(), deleted=()):
+        moves = pure_move_check.Moves()
+        moves.files, moves.modified = dict(files), set(modified)
+        moves.added, moves.deleted = set(added), set(deleted)
+        return moves
+
+    def test_the_pairs_are_the_moved_files_then_those_changed_in_place(self):
+        moves = self.moves({"b/Y.scala": "c/Y.scala", "a/X.scala": "c/X.scala"}, modified=["z.py", "m.py"])
+        self.assertEqual([("a/X.scala", "c/X.scala"), ("b/Y.scala", "c/Y.scala"), ("m.py", "m.py"), ("z.py", "z.py")],
+                         pure_move_check.compared_pairs(moves))
+
+    def test_a_range_with_no_moved_file_says_it_is_not_a_move(self):
+        verdict = pure_move_check.Verdict()
+        pure_move_check._note_unmatched(self.moves({}, added=["new.scala"]), verdict)
+        self.assertEqual(["new.scala: added (no file it was moved from)", "(the range) moves no file: not a move"], verdict.hunks)
+
+    def test_a_range_with_a_moved_file_notes_only_its_unpaired_paths(self):
+        verdict = pure_move_check.Verdict()
+        pure_move_check._note_unmatched(self.moves({"a": "b"}, deleted=["gone.scala"]), verdict)
+        self.assertEqual(["gone.scala: deleted (no file it was moved to)"], verdict.hunks)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -126,14 +126,24 @@ class Leg:
         return self.runner.capture(Command(["secrets", "get", "movies", key], self.env)).stdout.rstrip("\n")
 
     def keys(self) -> None:
-        if not self.env.get("TMDB_API_KEY"):
-            self.env["TMDB_API_KEY"] = self.vault("TMDB_API_KEY")
-            if not self.env["TMDB_API_KEY"]:
-                warn("no TMDB_API_KEY in the environment or the vault (secrets get movies TMDB_API_KEY) — "
-                     "the leg would resolve nothing")
-                raise Stop(1)
-        self.env["OMDB_API_KEY"] = self.env.get("OMDB_API_KEY") or self.vault("OMDB_API_KEY")
-        if not self.env["OMDB_API_KEY"]:
+        self.tmdb_key()
+        self.omdb_key()
+
+    def keyed(self, name: str) -> str:
+        """The environment's `name`, else the vault's, kept in the environment (empty when neither has it)."""
+        self.env[name] = self.env.get(name) or self.vault(name)
+        return self.env[name]
+
+    def tmdb_key(self) -> None:
+        """No TMDB_API_KEY in the environment or the vault stops the leg."""
+        if not self.keyed("TMDB_API_KEY"):
+            warn("no TMDB_API_KEY in the environment or the vault (secrets get movies TMDB_API_KEY) — "
+                 "the leg would resolve nothing")
+            raise Stop(1)
+
+    def omdb_key(self) -> None:
+        """No OMDB_API_KEY only warns: the OMDb rung runs absent."""
+        if not self.keyed("OMDB_API_KEY"):
             warn("    no OMDB_API_KEY — the OMDb rung runs absent, as it does not in CI")
 
     def hermetic(self) -> Dict[str, str]:
@@ -142,19 +152,26 @@ class Leg:
                 "KINOWO_CONVERGENCE_HERMETIC": "true"}
 
     def mongo_uri(self) -> str:
-        fallback = self.env.get("CONVERGENCE_LOCAL_MONGO_PORT") or self.free_port()
+        fallback = self.own_mongo_port()
         if self.env.get("MONGODB_URI"):
             say("==> MongoDB from MONGODB_URI")
             return self.env["MONGODB_URI"]
         if self.probe.answers(mongo_local.local_mongo_port(self.env)):
             say(f"==> reusing the itAll MongoDB on :{mongo_local.local_mongo_port(self.env)}")
             return mongo_local.local_mongo_uri(self.env)
-        if self.probe.answers(fallback):
-            # REUSE whatever already answers on the port: `docker run -p` fails outright when it is taken.
-            say(f"==> reusing the MongoDB already listening on :{fallback}")
-        else:
-            self.throwaway(fallback)
+        self.reuse_or_throwaway(fallback)
         return f"mongodb://127.0.0.1:{fallback}/?directConnection=true"
+
+    def own_mongo_port(self) -> str:
+        """The port of this leg's own MongoDB: the one asked for, else a free one."""
+        return self.env.get("CONVERGENCE_LOCAL_MONGO_PORT") or self.free_port()
+
+    def reuse_or_throwaway(self, port: str) -> None:
+        if self.probe.answers(port):
+            # REUSE whatever already answers on the port: `docker run -p` fails outright when it is taken.
+            say(f"==> reusing the MongoDB already listening on :{port}")
+        else:
+            self.throwaway(port)
 
     def docker_bound(self) -> float:
         """A docker call that stalls (a wedged Docker Desktop) ends at this many seconds, as a failure."""

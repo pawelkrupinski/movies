@@ -44,6 +44,24 @@ def say(line: str) -> None:
     print(line, file=sys.stderr, flush=True)
 
 
+def exit_unless(done: bool, code: int = 1) -> None:
+    """Nothing when `done`, else the tool ends with `code`."""
+    if not done:
+        raise Exit(code)
+
+
+def required(done: bool, line: str, code: int = 1) -> None:
+    """Nothing when `done`, else `line` said and the tool ends with `code`."""
+    if not done:
+        say(line)
+        raise Exit(code)
+
+
+def missing_ref_line(ref: str, shallow: bool) -> str:
+    """What is said of a ref the clone lacks: a shallow clone's is named as such, with its fix."""
+    return f"no commit {ref} in this SHALLOW clone: git fetch --unshallow" if shallow else f"no commit {ref}"
+
+
 def cat(files: Files, path: str) -> None:
     """The file onto stdout, as `cat`."""
     sys.stdout.flush()
@@ -114,18 +132,16 @@ class Context:
                                                  '> /dev/null', "sh", self.repo, ref], self.env)) == 0:
             return True
         shallow = self.git("rev-parse", "--is-shallow-repository").stdout.strip() == "true"
-        say(f"no commit {ref} in this SHALLOW clone: git fetch --unshallow" if shallow else f"no commit {ref}")
+        say(missing_ref_line(ref, shallow))
         return False
 
     def tree_of(self, ref: str) -> str:
         """This checkout for `.`, else the ref's laid-out tree with this checkout's tool files dropped in; exit 1."""
         if ref == ".":
             return self.repo
-        if not self.need_ref(ref):
-            raise Exit(1)
+        exit_unless(self.need_ref(ref))
         done = self.shell("identity_tree", [ref, *TOOL_FILES])
-        if done.code != 0:
-            raise Exit(1)
+        exit_unless(done.code == 0)
         return done.stdout.rstrip("\n")
 
     def classpath(self, tree: str) -> Optional[str]:

@@ -10,6 +10,7 @@ expected-matches.tsv is the ratchet's output, regenerated from the judgements)."
 from __future__ import annotations
 
 import os
+from functools import partial
 from typing import Dict, List, Optional, Tuple
 
 from cli import tool_countries
@@ -51,7 +52,11 @@ class TakePaths:
 
     def moving(self, a: str, b: str, patterns: str) -> List[str]:
         """The files a..b changed that can move a take."""
-        return [f for f in self.changed(a, b) or [] if self.matches(patterns, [f]) is PathMatch.MOVES]
+        return list(filter(partial(self.moves, patterns), self.changed(a, b) or []))
+
+    def moves(self, patterns: str, path: str) -> bool:
+        """Whether `path` can move a take."""
+        return self.matches(patterns, [path]) is PathMatch.MOVES
 
     def change_id(self, base: str, head: str, patterns: str) -> str:
         """base..head as one patch-id over its take-moving files; "empty" when it touches none; "" when none is made."""
@@ -100,11 +105,16 @@ class TakePaths:
 
     def answers(self, b0: str, stored: Tuple[str, str, int], base: str, head: str, patterns: str) -> bool:
         run, h0, at = stored
+        return self.current(run, at) and self.unmoved_from(b0, h0, base, head, patterns)
+
+    def current(self, run: str, at: int) -> bool:
+        """The stored run is young enough (IDENTITY_MEASURE_REUSE_HOURS) and measured every country asked."""
         max_age = reuse_hours(self.c.env.get("IDENTITY_MEASURE_REUSE_HOURS")) * 3600
-        if int(self.c.clock.wall()) - at > max_age or not self.holds_every_country(run):
-            return False
-        if not all(self.c.git.ok("cat-file", "-e", f"{sha}^{{commit}}", quiet=True) for sha in (b0, h0)):
-            return False
+        return int(self.c.clock.wall()) - at <= max_age and self.holds_every_country(run)
+
+    def unmoved_from(self, b0: str, h0: str, base: str, head: str, patterns: str) -> bool:
+        """No take-moving file differs between the stored base and this base, nor between the stored head and this head
+        (a commit this clone no longer holds is a diff that fails, so it is no answer either)."""
         return self.unmoved(b0, base, patterns) and self.unmoved(h0, head, patterns)
 
     def holds_every_country(self, run: str) -> bool:

@@ -143,6 +143,13 @@ def check_bump(failures: List[str], disk: Files) -> None:
     expect(failures, "pins table digest", pins, f"mongo\tdocker.io/library/mongo:8.3.13@{DOCKER_DIGEST}\tghcr.io/o/mongo\n")
 
 
+def check_bump_wording(failures: List[str]) -> None:
+    """The PR's account names the digest the CI pin moved to, and the job image's native mongod the bump leaves behind."""
+    expect(failures, "the summary names the digest", f"Docker Hub's {DOCKER_DIGEST}" in nix_update_mongodb.checked_summary(DOCKER_DIGEST), True)
+    expect(failures, "the job image note names both mongod paths",
+           [f"`/opt/mongodb/{v}`" in nix_update_mongodb.job_image_note("8.3.11", "8.3.13") for v in ("8.3.11", "8.3.13")], [True, True])
+
+
 def check_releases(failures: List[str]) -> None:
     """Only production releases are listed, each archive with the sha256 MongoDB published (None when it gave none)."""
     listing = {"versions": [
@@ -192,7 +199,7 @@ def check_effects_come_in(failures: List[str]) -> None:
 
 def failures_of(disk: Files) -> List[str]:
     failures: List[str] = []
-    for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_releases,
+    for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_bump_wording, check_releases,
                   check_updated_inputs, check_real_files, check_effects_come_in):
         check(failures)
     check_bump(failures, disk)

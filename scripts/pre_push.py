@@ -34,6 +34,13 @@ from seams.tool_files import Files, LocalDisk  # noqa: E402
 GIT_VARIABLES = pre_push_run.GIT_VARIABLES
 
 
+def checkout_refusal(mode: str, code: int, root: str, err: str) -> str:
+    """Why git found no checkout (its `rev-parse --show-toplevel` exit, root and stderr); "" when it found one."""
+    if code == 0 and root:
+        return ""
+    return no_checkout(mode, code, err)
+
+
 def no_checkout(mode: str, code: int, err: str) -> str:
     said = err.strip().replace("\n", "; ") or ("it could not be started" if code == 127 else "no answer")
     return f"pre-push {mode}: no checkout: git rev-parse --show-toplevel exited {code} ({said})\n"
@@ -46,8 +53,9 @@ def checkout(hook: str, mode: str, env: MutableMapping[str, str]) -> modes.Check
         env.pop(name, None)
     code, root, err = machine.both(["git", "rev-parse", "--show-toplevel"], env=env)
     root = root.strip()
-    if code != 0 or not root:
-        sys.stderr.write(no_checkout(mode, code, err))
+    refusal = checkout_refusal(mode, code, root, err)
+    if refusal:
+        sys.stderr.write(refusal)
         raise SystemExit(1)
 
     def run(argv: Sequence[str], text: str) -> Tuple[int, str]:

@@ -347,6 +347,9 @@ class DecisionsTest(unittest.TestCase):
         listed = "  11   10\n  12   20\n  13   20\n  14   30\n  garbage\n"
         self.assertEqual(([20, 30], [12, 13, 14]), self.sw.groups_apart("10", listed))
 
+    def test_no_pids_have_no_other_groups_and_ask_ps_nothing(self) -> None:
+        self.assertEqual(([], []), self.sw.other_groups(1, []))
+
 
 if __name__ == "__main__":
     unittest.main()

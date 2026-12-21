@@ -15,6 +15,7 @@ import unittest
 from typing import List, Mapping, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import pre_push  # noqa: E402
 from pre_push_fixture import FILES, HOOK, PlanCase, lines  # noqa: E402
 
 ALL_COMPILES = ["common/Test/compile", "identity/Test/compile", "testkit/Test/compile", "scrapers/Test/compile",
@@ -455,6 +456,15 @@ class AgentctlReadsTest(PlanCase):
             self.assertIn(literal, text)
         for mode in ("--plan", "--per-file-lints", "--failure-summary"):  # and each arm answers
             self.assertEqual(0, self.hook(mode, *(["/dev/null"] if mode == "--failure-summary" else [])).code, mode)
+
+
+class CheckoutRefusalTest(unittest.TestCase):
+    def test_a_found_root_is_no_refusal(self) -> None:
+        self.assertEqual("", pre_push.checkout_refusal("--plan", 0, "/repo", ""))
+
+    def test_a_failed_git_or_an_empty_root_is_refused_saying_the_exit(self) -> None:
+        self.assertIn("exited 128 (fatal: not a git repository)", pre_push.checkout_refusal("--plan", 128, "", "fatal: not a git repository\n"))
+        self.assertIn("exited 0 (no answer)", pre_push.checkout_refusal("--plan", 0, "", ""))
 
 
 if __name__ == "__main__":

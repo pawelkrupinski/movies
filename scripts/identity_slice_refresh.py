@@ -50,6 +50,17 @@ def say(line: str) -> None:
     print(f"{TOOL}: {line}", file=sys.stderr, flush=True)
 
 
+def left_unless(done: bool, why: str) -> None:
+    """Nothing when `done`, else the case is left as it was, for `why`."""
+    if not done:
+        raise LeftAsItWas(why)
+
+
+def key_arguments(keys: List[str]) -> List[str]:
+    """`--key K` for each listing key, in order."""
+    return [a for key in keys for a in ("--key", key)]
+
+
 def tail(text: str, lines: int) -> str:
     return "".join(text.splitlines(keepends=True)[-lines:])
 
@@ -85,18 +96,21 @@ class Refresh:
 
     def repin(self, case: str) -> int:
         expected = os.path.join(case, "expected.tsv")
-        if not self.files.is_file(expected):
-            raise LeftAsItWas("no expected.tsv -- not a slice case")
+        left_unless(self.files.is_file(expected), "no expected.tsv -- not a slice case")
         keys = listing_keys(read(self.files, expected))
         if not keys:
             raise LeftAsItWas("its expected.tsv names no listing")
         name = os.path.basename(case)
         pinned = pinned_directory(self.files, self.emit(name, name.split("-", 1)[0], keys))
         for f in SLICE_FILES:
-            self.files.remove(os.path.join(case, f))
-            if self.files.is_file(os.path.join(pinned, f)):
-                self.files.copy_file(os.path.join(pinned, f), os.path.join(case, f))
+            self.replace_file(case, pinned, f)
         return len(keys)
+
+    def replace_file(self, case: str, pinned: str, name: str) -> None:
+        """The case's `name` replaced by the re-emitted one; dropped when the re-emit has none."""
+        self.files.remove(os.path.join(case, name))
+        if self.files.is_file(os.path.join(pinned, name)):
+            self.files.copy_file(os.path.join(pinned, name), os.path.join(case, name))
 
     def emit(self, name: str, cc: str, keys: List[str]) -> str:
         """identity-slice's output (stdout and stderr as they came) re-emitting the case's listings into its own
@@ -104,7 +118,7 @@ class Refresh:
         root = os.path.join(self.scratch, name)
         self.files.make_directories(root)
         log = os.path.join(self.scratch, f"{name}.log")
-        argv = [self.slice, cc, *self.recording, *[a for key in keys for a in ("--key", key)], "--emit-case"]
+        argv = [self.slice, cc, *self.recording, *key_arguments(keys), "--emit-case"]
         env = {**self.env, "KINOWO_IDENTITY_SLICE_EMIT_ROOT": root}
         code = self.runner.run(tool_process.Command(argv, env, log=log))
         out = read(self.files, log)

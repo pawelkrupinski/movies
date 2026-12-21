@@ -153,6 +153,18 @@ MIRROR_LOOKUP = '''
     })'''
 
 
+def scrape_rows(out: Optional[str]) -> Optional[List[List[str]]]:
+    """The mirror's lookup output as one row of tab-separated fields a line; None when it was not read."""
+    return None if out is None else [line.split("\t") for line in out.rstrip("\n").split("\n") if line]
+
+
+def sliced_verdict(rc: int, args: List[str], said: str, run: str, key: str, emit: bool) -> Verdict:
+    """identity-slice's exit and output as the verdict: FAILED when it exited nonzero, else what its output judges."""
+    if rc != 0:
+        return Verdict("FAILED", f"identity-slice {' '.join(args)} exited {rc} (above)", 1)
+    return judged(said, run, key, emit)
+
+
 class Mirror:
     """prod's own scrape NOW, from the local prod mirror (mongosh) -- never prod itself."""
 
@@ -169,8 +181,7 @@ class Mirror:
         """Each matching venue's `id, scrapedAt, titles` (" / " between); None when the mirror was not read."""
         if not self.usable:
             return None
-        out = self._eval(MIRROR_LOOKUP, {**self.env, "REPRO_VENUE": venue, "REPRO_TITLE": title})
-        return None if out is None else [line.split("\t") for line in out.rstrip("\n").split("\n") if line]
+        return scrape_rows(self._eval(MIRROR_LOOKUP, {**self.env, "REPRO_VENUE": venue, "REPRO_TITLE": title}))
 
     def answers(self) -> bool:
         return self.usable and self._eval("db.runCommand({ping: 1}).ok", self.env) is not None
@@ -325,10 +336,14 @@ class Repro:
     def sleep(self, seconds: int) -> None:
         self.runner.run(tool_process.Command(["sleep", str(seconds)], self.env))
 
-    def main(self) -> Verdict:
+    def waited(self) -> None:
+        """With --wait: held until a recording newer than the latest one exists."""
         if self.o.wait:
             latest = self.latest_run() or "0"
             RecordingWait(self.github, self.env, self.clock, self.sleep).wait(int(latest))
+
+    def main(self) -> Verdict:
+        self.waited()
         run = self.recording_run()
         fixtures = self.shell("recording", [run, self.o.cc])
         if fixtures is None:
@@ -373,9 +388,7 @@ class Repro:
             out = os.path.join(scratch, "slice.log")
             rc = self.runner.run(tool_process.Command([slicer, *args], self.env, log=out, tee=True))
             said = self.files.read_text(out, errors="replace")
-        if rc != 0:
-            return Verdict("FAILED", f"identity-slice {' '.join(args)} exited {rc} (above)", 1)
-        return judged(said, run, key, self.o.emit)
+        return sliced_verdict(rc, args, said, run, key, self.o.emit)
 
 
 def main(argv: List[str], env: Dict[str, str], files: Files) -> int:

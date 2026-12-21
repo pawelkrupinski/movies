@@ -129,7 +129,7 @@ class Fetch:
         """The enrichment tree (the convergence release's, else the archive's), its overlay, the fills named."""
         prefix = f"enrichment-{cc}-{self.o.run}"
         found = readable(cc, self.release, self.fetch(prefix, self.release))
-        if found == ABSENT:
+        if lacking(found):
             found = self.archived_tree(cc, prefix)
         self.unpack(str(found), self.pair)
         self.overlay(cc)
@@ -139,7 +139,7 @@ class Fetch:
     def archived_tree(self, cc: str, prefix: str) -> Union[str, int]:
         """The tree the convergence release lacks, from the archive release's; Failed when neither holds it."""
         found = readable(cc, self.archive_tag, self.fetch(prefix, self.archive_tag))
-        if found == ABSENT:
+        if lacking(found):
             raise Failed(f"{cc}: neither release {self.release} nor {self.archive_tag} holds {prefix}")
         print(f"{cc}: tree from the archive release {self.archive_tag}", file=sys.stderr)
         return found
@@ -198,19 +198,31 @@ class Fetch:
         done = self.runner.capture(tool_process.Command(["du", "-sh", self.pair], self.env))
         return done.stdout.split("\t", 1)[0].strip()
 
-    def main(self) -> int:
+    def country(self, cc: str) -> None:
+        """`cc`'s tree (unless only the corpus is wanted) and corpus laid out, the size so far said."""
+        if not self.o.corpus_only:
+            self.tree(cc)
+        self.corpus(cc)
+        print(f"{cc}: {self.size()} laid out so far", flush=True)
+
+    def lay_out(self) -> None:
         self.files.make_directories(self.pair)
         self.files.make_directories(self.archive)
+        for cc in self.o.countries:
+            self.country(cc)
+
+    def main(self) -> int:
         try:
-            for cc in self.o.countries:
-                if not self.o.corpus_only:
-                    self.tree(cc)
-                self.corpus(cc)
-                print(f"{cc}: {self.size()} laid out so far", flush=True)
+            self.lay_out()
         except Failed as failed:
             print(failed, file=sys.stderr)
             return 1
         return 0
+
+
+def lacking(found: Union[str, int]) -> bool:
+    """The release does not hold the asset (readable said so)."""
+    return found == ABSENT
 
 
 def readable(cc: str, tag: str, found: Union[str, int]) -> Union[str, int]:

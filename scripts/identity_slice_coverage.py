@@ -73,7 +73,7 @@ class Coverage:
             sys.stderr.write("".join(read(self.files, self.log).splitlines(keepends=True)[-40:]))
             say(f"the coverage did not run (sbt exit {rc}) -- no verdict")
             return 2
-        return 0 if rc == 0 else 1
+        return int(rc != 0)
 
     def shown(self) -> None:
         sys.stdout.write(short(read(self.files, self.report)))
@@ -83,14 +83,19 @@ class Coverage:
         """Which recordings the lacking slices were cut from, each laid out in the shared cache, then the top-up."""
         needs = os.path.join(self.work, "needs")
         rc = self.run("--needs", needs)
-        if rc == 2:
-            return 2
+        if rc != 1:
+            return self.settled(rc)
+        self.lay_out(needs)
+        return self.topped_up()
+
+    def settled(self, rc: int) -> int:
+        """The needs run ended the re-pin: it did not run (2), or no slice lacks an answer (0: shown, said)."""
         if rc == 0:
             self.shown()
             say("nothing to re-pin")
-            return 0
-        if self.files.exists(needs):
-            self.lay_out(needs)
+        return rc
+
+    def topped_up(self) -> int:
         rc = self.run("--repin", "--recordings", os.path.join(self.identity_cache(), "recordings"))
         if rc != 2:
             self.shown()
@@ -98,15 +103,30 @@ class Coverage:
 
     def lay_out(self, needs: str) -> None:
         for line in read(self.files, needs).splitlines():
-            key, _, cc = line.partition("\t")
-            if not key or self.identity("identity_recording_cached", key, cc, quiet=True) == 0:
-                continue
-            if not key.isdigit():
-                cache = self.identity_cache()
-                say(f"recording {key} ({cc}) is not in {cache}/recordings and carries fills: fetch it with "
-                    f"scripts/identity-fetch-recording.sh --fills <its fill assets> <run> {cache}/recordings/{key} {cc}")
-            elif self.identity("identity_recording", key, cc) != 0:
-                say(f"could not download recording {key} ({cc})")
+            self.lay_out_need(line)
+
+    def lay_out_need(self, line: str) -> None:
+        """The recording a `<key><TAB><country>` need names, fetched when the cache lacks it."""
+        key, _, cc = line.partition("\t")
+        if not self.nothing_to_fetch(key, cc):
+            self.fetch(key, cc)
+
+    def nothing_to_fetch(self, key: str, cc: str) -> bool:
+        """The need names no recording, or the cache holds it."""
+        return not key or self.identity("identity_recording_cached", key, cc, quiet=True) == 0
+
+    def fetch(self, key: str, cc: str) -> None:
+        """A plain run id is downloaded; a recording with fills is named for the fetch script."""
+        if key.isdigit():
+            self.download(key, cc)
+        else:
+            cache = self.identity_cache()
+            say(f"recording {key} ({cc}) is not in {cache}/recordings and carries fills: fetch it with "
+                f"scripts/identity-fetch-recording.sh --fills <its fill assets> <run> {cache}/recordings/{key} {cc}")
+
+    def download(self, key: str, cc: str) -> None:
+        if self.identity("identity_recording", key, cc) != 0:
+            say(f"could not download recording {key} ({cc})")
 
     def identity(self, function: str, key: str, cc: str, quiet: bool = False) -> int:
         command = tool_shell.identity_command(self.env, TOOL, function, [key, cc])

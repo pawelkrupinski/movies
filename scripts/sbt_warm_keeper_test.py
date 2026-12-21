@@ -11,7 +11,7 @@ import subprocess
 import unittest
 from typing import List
 
-from sbt_warm_fixture import SbtWarmCase, lock_state, state_word
+from sbt_warm_fixture import SbtWarmCase, keeper_locks, lock_state, pids_in, state_word
 from harness import cli_harness
 
 
@@ -134,6 +134,14 @@ class StopKeeperTest(SbtWarmCase):
         self.warm(restopped, "--reap", env={"KINOWO_SBT_WARM_IDLE_MINUTES": "0"})
         self.wait_gone(server, "the reaped server")
         self.assertEqual([], self.keepers_of(restopped))
+
+
+class KeeperLockFilesTest(unittest.TestCase):
+    def test_only_a_keeper_lock_file_is_a_keeper_lock(self) -> None:
+        self.assertEqual(["a1b2.keep.flock"], keeper_locks(["a1b2.keep.flock", "a1b2.used", "a1b2.flock", "stops.log"]))
+
+    def test_a_lock_file_text_is_a_pid_only_when_it_is_digits(self) -> None:
+        self.assertEqual([4242, 7], pids_in(["4242", "", "not a pid", "7"]))
 
 
 if __name__ == "__main__":

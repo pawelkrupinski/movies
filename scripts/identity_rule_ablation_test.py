@@ -318,5 +318,23 @@ class ValuesTest(unittest.TestCase):
         self.assertIn("- `r0` (fired 0)", text)
 
 
+class RoundsTest(unittest.TestCase):
+    def test_a_round_is_left_while_configurations_are_pending_and_under_max_rounds(self):
+        self.assertEqual([True, True, False, False, True],
+                         [ablation.another_round([1], 0, 99), ablation.another_round([1], 3, 2),
+                          ablation.another_round([1], 3, 3), ablation.another_round([], 0, 0),
+                          ablation.another_round([1, 2], 1, 0)])
+
+    def test_a_round_is_announced_with_its_configurations_and_the_rules_they_ablate(self):
+        configs = [{"rules": ["a", "b"]}, {"rules": ["c"]}]
+        self.assertEqual("[ablation] round 2: 2 configurations, 3 rules", ablation.round_header(2, configs))
+
+    def test_a_recorded_round_settles_its_rules_adds_its_interactions_and_advances(self):
+        state = {"round": 1, "settled": {"r0": "zero"}, "interactions": [], "pending": [{"id": "old"}]}
+        ablation.record_round(state, {"r1": "moves"}, [(["r1", "r2"], "harm")], [{"id": "next"}])
+        self.assertEqual({"round": 2, "settled": {"r0": "zero", "r1": "moves"},
+                          "interactions": [{"rules": ["r1", "r2"], "outcome": "harm"}], "pending": [{"id": "next"}]}, state)
+
+
 if __name__ == "__main__":
     unittest.main()

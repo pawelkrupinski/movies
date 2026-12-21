@@ -158,7 +158,7 @@ from seams import tool_files  # noqa: E402
 import identity_measure_cli_options as options_  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
-from identity_measure_cli_context import TOOL, Context, Die, Exit  # noqa: E402
+from identity_measure_cli_context import TOOL, Context, Die, Exit, exit_code  # noqa: E402
 from identity_measure_cli_flow import Measure  # noqa: E402
 
 
@@ -170,20 +170,26 @@ def interrupted(_signum: int, _frame: Optional[FrameType]) -> None:
     raise Interrupted()
 
 
+def install_handlers() -> None:
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, interrupted)
+
+
+def reported(e: BaseException) -> int:
+    """The exit status of an expected end: a Die said first."""
+    if isinstance(e, Die):
+        print(f"{TOOL}: {e}", file=sys.stderr)
+    return exit_code(e)
+
+
 def measured(o: options_.Options, env: Dict[str, str], files: tool_files.Files) -> int:
     with files.scratch("identity-measure.") as scratch:
         tool = Measure(Context(o, env, tool_process.SubprocessRunner(), scratch, machine, files))
         try:
-            for sig in (signal.SIGINT, signal.SIGTERM):
-                signal.signal(sig, interrupted)
+            install_handlers()
             return tool.main()
-        except Die as e:
-            print(f"{TOOL}: {e}", file=sys.stderr)
-            return 2
-        except Exit as e:
-            return e.code
-        except Interrupted:
-            return 130
+        except (Die, Exit, Interrupted) as e:
+            return reported(e)
         finally:
             tool.clean_up()
 

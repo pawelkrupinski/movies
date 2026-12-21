@@ -6,9 +6,12 @@ Run: python3 scripts/sbt_warm_test.py
 from __future__ import annotations
 
 import glob
+import importlib.machinery
+import importlib.util
 import os
 import subprocess
 import unittest
+from typing import Any
 
 from sbt_warm_fixture import ROOT, SbtWarmCase, checkout_key
 
@@ -138,6 +141,31 @@ class UsageTest(SbtWarmCase):
             self.assertEqual(2, done.code, done.output)
             self.assertIn(f"[sbt-warm] {said}", done.stderr)
         self.assertEqual(checkout_key(self.main), checkout_key(os.path.realpath(self.main)))
+
+
+def sbt_warm_module() -> Any:
+    loader = importlib.machinery.SourceFileLoader("sbt_warm_under_test", os.path.join(ROOT, "scripts", "sbt-warm"))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    assert spec is not None
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+class DecisionsOverValuesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.warm = sbt_warm_module()
+
+    def test_what_git_printed_counts_only_when_it_succeeded(self) -> None:
+        self.assertEqual(["/repo", ""], [self.warm.git_answer(0, "/repo\n"), self.warm.git_answer(128, "fatal\n")])
+
+    def test_the_state_and_sbt_cache_are_the_environments_or_under_the_home(self) -> None:
+        self.assertEqual(("/state", "/cache"), self.warm.directories({"KINOWO_SBT_WARM_STATE": "/state", "KINOWO_SBT_CACHE": "/cache"}, "/h"))
+        self.assertEqual(("/h/.cache/kinowo-sbt-warm", "/h/.cache/sbt-movies-cache"), self.warm.directories({}, "/h"))
+
+    def test_ci_sbt_is_the_one_beside_it_unless_the_environment_names_another(self) -> None:
+        self.assertEqual(["/x/ci-sbt", os.path.join(ROOT, "scripts", "ci-sbt")],
+                         [self.warm.ci_sbt_path({"KINOWO_CI_SBT": "/x/ci-sbt"}), self.warm.ci_sbt_path({})])
 
 
 if __name__ == "__main__":

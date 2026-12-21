@@ -46,17 +46,34 @@ def verdict_of(diff_code: int, transient_failed: bool) -> str:
     return "transient-failed" if transient_failed else "done"
 
 
+def succeeded_text(done: tool_process.Captured) -> str:
+    """The command's stdout without its last newline when it succeeded, else empty."""
+    return done.stdout.rstrip("\n") if done.code == 0 else ""
+
+
+def skips_pure_move(bisecting: str, checked: str) -> bool:
+    """A --bisect resolves commits one by one, and a run already asked (the vault's re-run) asks no second time."""
+    return bool(bisecting or checked)
+
+
 class Verdicts:
     def __init__(self, ctx: Context, head: str, base: str, out: str) -> None:
         self.ctx, self.base, self.out = ctx, base, out
-        self.head = head if head != "." or not ctx.clean_tree() else ctx.git("rev-parse", "HEAD").stdout.strip()
+        self.head = self.worktree_commit() if head == "." else head
         stamp = datetime.datetime.fromtimestamp(machine.wall(), datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.publish_args = [self.head, base, ",".join(ctx.o.ccs),
                              tools_hash(ctx.files, ctx.repo, [*TOOL_FILES, *own_files(ctx.repo)]), f"{stamp}-{ctx.pid}"]
-        self.asset = ""
-        if self.head != ".":
-            done = self.carry("asset-name", self.publish_args)
-            self.asset = done.stdout.rstrip("\n") if done.code == 0 else ""
+        self.asset = self.asset_name()
+
+    def worktree_commit(self) -> str:
+        """What a `.` head counts as: HEAD's commit when no tracked file has uncommitted edits, else the worktree (`.`)."""
+        return self.ctx.git("rev-parse", "HEAD").stdout.strip() if self.ctx.clean_tree() else "."
+
+    def asset_name(self) -> str:
+        """The name the run's published asset has; empty for the worktree, which publishes nothing."""
+        if self.head == ".":
+            return ""
+        return succeeded_text(self.carry("asset-name", self.publish_args))
 
     def carry(self, command: str, args: Sequence[str]) -> tool_process.Captured:
         return self.ctx.capture(tool_python.isolated("scripts/identity_stamp_carry.py", command, *args), cwd=self.ctx.repo)
@@ -85,29 +102,53 @@ class Verdicts:
 def pure_move(ctx: Context) -> bool:
     """A range that only moves code (scripts/pure-move-check) resolves nothing: True when it did, its verdicts
     recorded. Not for --bisect, nor a `.` head with uncommitted edits (the check reads commits)."""
-    o = ctx.o
-    if o.bisect_good or ctx.env.get("KINOWO_PURE_MOVE_CHECKED"):
+    moved = pure_moved_head(ctx)
+    ctx.env["KINOWO_PURE_MOVE_CHECKED"] = "1"  # asked once: the vault's re-run of this tool asks no second time
+    return moved
+
+
+def pure_moved_head(ctx: Context) -> bool:
+    """The head checkable as a commit, when the run asks at all, checked as a pure move."""
+    if skips_pure_move(ctx.o.bisect_good, ctx.env.get("KINOWO_PURE_MOVE_CHECKED", "")):
         return False
-    head = o.head if o.head != "." else ("HEAD" if ctx.clean_tree() else "")
-    if head and pure_moved(ctx, head):
-        return True
-    ctx.env["KINOWO_PURE_MOVE_CHECKED"] = "1"  # the vault's re-run of this tool asks no second time
-    return False
+    head = checkable_head(ctx)
+    return bool(head) and pure_moved(ctx, head)
+
+
+def checkable_head(ctx: Context) -> str:
+    """The ref to check: the head, or HEAD for a `.` head with no uncommitted edits; empty for a dirty worktree."""
+    return ctx.o.head if ctx.o.head != "." else ("HEAD" if ctx.clean_tree() else "")
 
 
 def pure_moved(ctx: Context, head: str) -> bool:
     """base..head checked (scripts/pure-move-check): a pure move's verdicts recorded, else said."""
-    o = ctx.o
-    check = [os.path.join(ctx.repo, "scripts/pure-move-check"), f"{o.base}..{head}", "--quiet"]
+    if not pure_move_verified(ctx, head):
+        return False
+    record_pure_move(ctx, committed(ctx, ctx.o.base), committed(ctx, head))
+    return True
+
+
+def pure_move_verified(ctx: Context, head: str) -> bool:
+    """scripts/pure-move-check over base..head: said when it is a pure move, said why not otherwise."""
+    check = [os.path.join(ctx.repo, "scripts/pure-move-check"), f"{ctx.o.base}..{head}", "--quiet"]
     done = ctx.runner.capture(tool_process.Command(["sh", "-c", 'exec "$@" 2>&1', "sh", *check], ctx.env))
     if done.code != 0:
         said = done.stdout.rstrip("\n").split("\n")[-1]
         ctx.log(f"not a pure move (scripts/pure-move-check exit {done.code}: {said}): resolving as before")
         return False
     print("PURE MOVE: what-if skipped (scripts/pure-move-check)", flush=True)
-    base, sha = ctx.commit_of(o.base), ctx.commit_of(head)
-    if base is None or sha is None:
-        raise Exit(2)
-    for cc in o.ccs:
-        record(ctx, sha, base, cc, "pure-move", "-")
     return True
+
+
+def committed(ctx: Context, ref: str) -> str:
+    """The commit `ref` names; the tool ends (exit 2) when it names none."""
+    sha = ctx.commit_of(ref)
+    if sha is None:
+        raise Exit(2)
+    return sha
+
+
+def record_pure_move(ctx: Context, base: str, sha: str) -> None:
+    """The `pure-move` verdict of each country, under (head, base)."""
+    for cc in ctx.o.ccs:
+        record(ctx, sha, base, cc, "pure-move", "-")

@@ -27,6 +27,13 @@ class KnobsTest(unittest.TestCase):
         self.assertEqual((5.0, 2, "/x/gh", "up", "/c"), (knobs.gh_timeout, knobs.poll, knobs.gh, knobs.remote, knobs.cache))
 
 
+class ExitCodeTest(unittest.TestCase):
+    def test_a_die_is_2_an_exit_its_own_code_and_anything_else_a_signal_130(self) -> None:
+        self.assertEqual(2, context.exit_code(context.Die("no")))
+        self.assertEqual(3, context.exit_code(context.Exit(3)))
+        self.assertEqual(130, context.exit_code(KeyboardInterrupt()))
+
+
 class OneRecordingArgumentsTest(unittest.TestCase):
     def state(self) -> context.State:
         return context.State(commit="h", base="b")

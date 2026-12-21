@@ -131,7 +131,7 @@ import hashlib
 import os
 import sys
 import time
-from typing import Callable, List, MutableMapping, Optional, Tuple
+from typing import Callable, List, Mapping, MutableMapping, Optional, Tuple
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 SELF = os.path.join(HERE, "sbt-warm")
@@ -170,14 +170,25 @@ def raw_stderr(line: str) -> None:
 
 def checkout_root() -> str:
     code, out = machine.output(["git", "rev-parse", "--show-toplevel"])
-    return os.path.realpath(out.strip() if code == 0 and out.strip() else os.getcwd())
+    return os.path.realpath(git_answer(code, out) or os.getcwd())
+
+
+def git_answer(code: int, out: str) -> str:
+    """What git printed, trimmed ("" when it failed)."""
+    return out.strip() if code == 0 else ""
+
+
+def directories(env: Mapping[str, str], home: str) -> Tuple[str, str]:
+    """(the state directory, the sbt cache): $KINOWO_SBT_WARM_STATE and $KINOWO_SBT_CACHE, else under `home`'s .cache."""
+    return (env.get("KINOWO_SBT_WARM_STATE") or os.path.join(home, ".cache/kinowo-sbt-warm"),
+            env.get("KINOWO_SBT_CACHE") or os.path.join(home, ".cache/sbt-movies-cache"))
 
 
 def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     """THE COMPOSITION ROOT: every collaborator a call (or the keeper) uses."""
     home = os.path.expanduser("~")
     env.setdefault("KINOWO_IDENTITY_CACHE", os.path.join(home, ".cache/kinowo-identity"))
-    state = env.get("KINOWO_SBT_WARM_STATE") or os.path.join(home, ".cache/kinowo-sbt-warm")
+    state, sbt_cache = directories(env, home)
     files = Files(LocalDisk(), "/")
     files.make_directories(state)
     root = checkout_root()
@@ -187,43 +198,68 @@ def compose(env: MutableMapping[str, str], keeper: bool) -> Tools:
     gate = compose_gate(env, lambda: root, raw_stderr, env["KINOWO_IDENTITY_CACHE"])
     servers = Servers(Procs(), state, log, time.sleep, now, files, lock_busy, home)
     runner = tool_git.shared_runner()
-    places = Places(root, os.path.join(env["KINOWO_IDENTITY_CACHE"], "refs"),
-                    env.get("KINOWO_SBT_CACHE") or os.path.join(home, ".cache/sbt-movies-cache"))
+    places = Places(root, os.path.join(env["KINOWO_IDENTITY_CACHE"], "refs"), sbt_cache)
     builds = Builds(places, lambda where: tool_git.Git(runner, env, where), env, log, os.getpid(), files)
     return Tools(checkout, env, servers, builds, gate, log, SELF, time.sleep)
 
 
 def git_dir(flag: str) -> str:
     code, out = machine.output(["git", "rev-parse", "--path-format=absolute", flag])
-    return out.strip() if code == 0 else ""
+    return git_answer(code, out)
 
 
 def stop(t: Tools, argv: List[str]) -> int:
     root = t.checkout.root
-    if argv[1:2] != ["--root"] and git_dir("--git-dir") == git_dir("--git-common-dir"):
+    if refused_root_stop(argv):
         t.log(f"refusing --stop in the root checkout ({root}): cd into your own worktree first, or --stop --root to stop "
               "the root's server")
         return 2
-    if not t.servers.stop_checkout(t.checkout, root, "--stop"):
-        t.log(f"no server of {root} to stop")
+    return stopped_server(t)
+
+
+def refused_root_stop(argv: List[str]) -> bool:
+    """--stop inside the root checkout (not a worktree) without --root: it would stop the root's server."""
+    return argv[1:2] != ["--root"] and git_dir("--git-dir") == git_dir("--git-common-dir")
+
+
+def stopped_server(t: Tools) -> int:
+    """This checkout's server stopped, saying so when it has none."""
+    if not t.servers.stop_checkout(t.checkout, t.checkout.root, "--stop"):
+        t.log(f"no server of {t.checkout.root} to stop")
     return 0
 
 
 def status(t: Tools) -> int:
-    pid = t.servers.pid(t.checkout.root)
-    print(f"this checkout ({t.checkout.root}): " + (f"server pid {pid}" if pid is not None else "no server"))
-    files = t.servers.files
-    for mark in files.matching(t.checkout.state, "*.root"):
-        prefix = mark[: -len(".root")]
-        pid_file, keep = prefix + ".pid", prefix + ".keep.flock"
-        kept = t.servers.text(pid_file) if files.exists(pid_file) else "?"
-        keeper = t.servers.text(keep) if lock_busy(keep) else "none"
-        try:
-            used = machine.local_text("%Y-%m-%d %H:%M", files.mtime(prefix + ".used"))
-        except OSError:
-            used = ""
-        print(f"kept: {t.servers.text(mark)} (pid {kept}, keeper {keeper}, last used {used})")
+    print(checkout_line(t))
+    for mark in t.servers.files.matching(t.checkout.state, "*.root"):
+        print(kept_line(t, mark, mark[: -len(".root")]))
     return 0
+
+
+def checkout_line(t: Tools) -> str:
+    pid = t.servers.pid(t.checkout.root)
+    return f"this checkout ({t.checkout.root}): " + (f"server pid {pid}" if pid is not None else "no server")
+
+
+def kept_line(t: Tools, mark: str, prefix: str) -> str:
+    """One kept server: its checkout (the `.root` mark's text), its pid, its keeper's, and when it was last used."""
+    return (f"kept: {t.servers.text(mark)} (pid {kept_pid(t, prefix + '.pid')}, keeper {keeper_pid(t, prefix + '.keep.flock')}, "
+            f"last used {last_used(t.servers.files, prefix + '.used')})")
+
+
+def kept_pid(t: Tools, pid_file: str) -> str:
+    return t.servers.text(pid_file) if t.servers.files.exists(pid_file) else "?"
+
+
+def keeper_pid(t: Tools, keep: str) -> str:
+    return t.servers.text(keep) if lock_busy(keep) else "none"
+
+
+def last_used(files: Files, used_file: str) -> str:
+    try:
+        return machine.local_text("%Y-%m-%d %H:%M", files.mtime(used_file))
+    except OSError:
+        return ""
 
 
 def busy_descriptor(t: Tools) -> int:
@@ -292,20 +328,37 @@ def routed(t: Tools, call: Call, route: str) -> str:
 def command_call(t: Tools, argv: List[str]) -> int:
     try:
         route, commands, serve = parsed(t, argv)
-        call = Call(t, commands, serve)
-        refused = call.refused()
-        if refused is not None:
-            return refused
-        if routed(t, call, route) == "ci":
-            if serve:
-                raise UsageError("--ci cannot serve")
-            ci_sbt = t.env.get("KINOWO_CI_SBT") or os.path.join(HERE, "ci-sbt")
-            machine.replace([ci_sbt, "--", call.command])
+        return run_call(t, Call(t, commands, serve), route, serve)
     except UsageError as e:
         t.log(str(e))
         return 2
+
+
+def run_call(t: Tools, call: Call, route: str, serve: bool) -> int:
+    """The call's refusal (its server is blocked: its exit status), else the call run where `route` says."""
+    refused = call.refused()
+    if refused is not None:
+        return refused
+    return run_routed(t, call, route, serve)
+
+
+def run_routed(t: Tools, call: Call, route: str, serve: bool) -> int:
+    if routed(t, call, route) == "ci":
+        hand_to_ci(t, call, serve)
     call.fetch_gitops()
     return call.run()
+
+
+def hand_to_ci(t: Tools, call: Call, serve: bool) -> None:
+    """This process replaced by scripts/ci-sbt running the call's command; UsageError for a --serve call (it cannot serve there)."""
+    if serve:
+        raise UsageError("--ci cannot serve")
+    machine.replace([ci_sbt_path(t.env), "--", call.command])
+
+
+def ci_sbt_path(env: Mapping[str, str]) -> str:
+    """scripts/ci-sbt, or the one $KINOWO_CI_SBT names (the tests' seam)."""
+    return env.get("KINOWO_CI_SBT") or os.path.join(HERE, "ci-sbt")
 
 
 def keep(t: Tools) -> int:

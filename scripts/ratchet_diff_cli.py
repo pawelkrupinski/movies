@@ -82,27 +82,53 @@ def rev(ref: str, runner: tool_process.Runner, env: Mapping[str, str]) -> str:
     return runner.capture(tool_process.Command(["git", "rev-parse", ref], env, stderr_through=True)).stdout.strip()
 
 
+def require_own_checkout(runner: tool_process.Runner, env: Mapping[str, str]) -> None:
+    """Refused (scripts/own-checkout says why) when this script is not the current checkout's own copy."""
+    if runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "own-checkout"), os.path.abspath(__file__)], env)) != 0:
+        raise Refused()
+
+
+def require_working_tree(head: str, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
+    """Refused unless `head` is the commit the working tree is at: --measure measures the working tree."""
+    if rev(head, runner, env) != rev("HEAD", runner, env):
+        raise Refused("ratchet-diff: --measure measures this working tree: give <base> or <base>..HEAD")
+
+
 def guard_checkout(head: str, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
     """The measure reads this script's checkout, the refs come from the current one: they must be the same checkout (a
     worktree calling the root checkout's copy measured main's tree and said "No ratchet row changed")."""
-    if runner.run(tool_process.Command([os.path.join(ROOT, "scripts", "own-checkout"), os.path.abspath(__file__)], env)) != 0:
-        raise Refused()
-    if head and rev(head, runner, env) != rev("HEAD", runner, env):
-        raise Refused("ratchet-diff: --measure measures this working tree: give <base> or <base>..HEAD")
+    require_own_checkout(runner, env)
+    if head:
+        require_working_tree(head, runner, env)
+
+
+def run_measures(work: str, runner: tool_process.Runner, env: Mapping[str, str]) -> None:
+    """Each measure over this tree, its output in <work>/<name> and its log in <work>/<name>.log."""
+    for name, tool, _, before_out in MEASURES:
+        command = [os.path.join(ROOT, "scripts", tool), *before_out, "--out", os.path.join(work, name)]
+        runner.run(tool_process.Command(command, env, log=os.path.join(work, name + ".log")))
+
+
+def require_rows(files: Files, work: str, name: str, path: str) -> None:
+    """Refused, its log's tail said first, when the `name` measure wrote no rows at `path`."""
+    if not has_content(files, path):
+        sys.stderr.write("".join(list(files.lines(os.path.join(work, name + ".log")))[-20:]))
+        raise Refused(f"ratchet-diff: the {name} measure wrote no rows")
 
 
 def measured_rows(files: Files, work: str, runner: tool_process.Runner, env: Mapping[str, str]) -> List[str]:
     """Each measure run over this tree, its output in a log; the table's row flags, or Refused naming one that wrote
     none (its log's tail first)."""
+    run_measures(work, runner, env)
+    return row_flags(files, work)
+
+
+def row_flags(files: Files, work: str) -> List[str]:
+    """`--<name>-rows <file>` for each measure, once every one wrote its rows."""
     rows: List[str] = []
-    for name, tool, _, before_out in MEASURES:
-        command = [os.path.join(ROOT, "scripts", tool), *before_out, "--out", os.path.join(work, name)]
-        runner.run(tool_process.Command(command, env, log=os.path.join(work, name + ".log")))
     for name, _, rows_file, _ in MEASURES:
         path = os.path.join(work, name, rows_file)
-        if not has_content(files, path):
-            sys.stderr.write("".join(list(files.lines(os.path.join(work, name + ".log")))[-20:]))
-            raise Refused(f"ratchet-diff: the {name} measure wrote no rows")
+        require_rows(files, work, name, path)
         rows += [f"--{name}-rows", path]
     return rows
 

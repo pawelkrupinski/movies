@@ -13,7 +13,7 @@ from typing import Callable, List, Optional, Set, Tuple
 import identity_impact_check_mutations as mutation_list
 import identity_impact_check_tree as tree_module
 import tool_process
-from identity_impact_check_tree import Checkout, Classes, flat, minus, restricted, say, within
+from identity_impact_check_tree import Checkout, Classes, flat, minus, restricted, say
 
 Row = List[str]
 SCOPED = {"services.identity.UnmatchedClustersRatchetSpec", "services.identity.NonFilmEventsFixtureSpec",
@@ -81,7 +81,7 @@ def mutations(c: Checkout, out: str, only: Set[str]) -> Outcome:
 def mutation_row(c: Checkout, prefix: str, head: str) -> Tuple[Row, bool]:
     s = c.select(head, None, prefix)
     area = c.area(s.every)
-    selected = area if s.why else within(s.chosen, area)
+    selected = s.selected_of(area)
     failed = c.run_classes(f"{prefix}.full.log", area)
     missed = failed - flat(selected)
     out_of_scope = out_of_scope_failed(c, prefix, selected, s.countries)
@@ -117,16 +117,20 @@ def hook_verdict(summary: Optional[str], same_classes: bool) -> str:
     return "AGREES" if same_classes else "DISAGREES"
 
 
+def hook_said(summary: Optional[str]) -> str:
+    """The hook's summary as the table says it: cut at 160 characters, NO_AREA when the hook ran none."""
+    return (NO_AREA if summary is None else summary)[:160]
+
+
 def hook_row(c: Checkout, out: str, name: str) -> Tuple[Row, bool]:
     c.git("-c", "user.name=identity-impact-check", "-c", "user.email=identity-impact-check@localhost",
           "commit", "-qam", f"identity-impact-check: {name}")  # a detached commit: the hook's range, as a check's
     s = c.select("HEAD~1", "HEAD", f"{out}/{name}")
-    mine = tree_module.plan_classes(tree_module.PLAN(c.set_lines(), s.why, s.chosen, s.countries,
-                                                     every_test=s.every if s.why else None))
+    mine = tree_module.plan_classes(s.plan_lines(c.set_lines()))
     summary, lines = hook_plan(c, f"{out}/{name}")
     theirs = tree_module.plan_classes(lines)
     verdict = hook_verdict(summary, theirs == mine)
-    said = (NO_AREA if summary is None else summary)[:160]
+    said = hook_said(summary)
     row = [name, verdict, str(len(flat(theirs))), str(len(flat(mine))), said]
     say(f"  {verdict}: the hook {row[2]} classes, this tool {row[3]}; {said}")
     return row, verdict != "AGREES"
@@ -182,7 +186,7 @@ def replay_row(c: Checkout, out: str, sha: str, counter: str) -> Tuple[Row, bool
     except RuntimeError as e:
         return [short, "NOT MADE", "-", "-", "-", "-", str(e)[:200], subject], False
     area = c.area(s.every)
-    selected = area if s.why else within(s.chosen, area)
+    selected = s.selected_of(area)
     left = minus(area, selected)
     failed: Set[str] = c.run_classes(f"{out}/{short}.left.log", left) if left else set()
     changed = changed_outcome(c, f"{out}/{short}", sha, left, failed)

@@ -5,6 +5,21 @@ import os
 from typing import List, Sequence, Tuple
 
 
+def asks_task_markdown(simulate: str, slack: bool) -> bool:
+    """Whether the run is a simulation or the exemption slack: a task whose markdown is the answer, no ratchet check."""
+    return bool(simulate) or slack
+
+
+def sbt_succeeded(status: int, wrote: bool) -> bool:
+    """An sbt task succeeded when it exited 0 and left its output file with content."""
+    return status == 0 and wrote
+
+
+def ratchet_recorded(status: int) -> bool:
+    """The ratchet's exit says its update ran: 0, or 1 (rises recorded and said): the companion files are still written."""
+    return status in (0, 1)
+
+
 def markdown_task(simulate: str, out: str) -> Tuple[str, str]:
     """(the markdown file, the sbt task writing it): the simulation of <simulate>'s moves, else the exemption slack."""
     if simulate:

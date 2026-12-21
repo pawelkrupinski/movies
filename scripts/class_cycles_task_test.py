@@ -20,6 +20,15 @@ class CyclesTaskTest(unittest.TestCase):
     def test_a_proposed_order_is_appended(self) -> None:
         self.assertEqual("couplingClassCycles services.x /t/c.md a<b", c.cycles_task(c.Options(package="services.x", order="a<b"), "/t/c.md"))
 
+    def test_a_failed_task_is_named_before_an_empty_report(self) -> None:
+        self.assertEqual("sbt couplingClassCycles failed", c.sbt_failure_reason(1, False))
+
+    def test_a_clean_exit_with_no_report_is_named(self) -> None:
+        self.assertEqual("sbt couplingClassCycles wrote no report", c.sbt_failure_reason(0, False))
+
+    def test_a_clean_exit_with_a_report_is_no_failure(self) -> None:
+        self.assertEqual("", c.sbt_failure_reason(0, True))
+
 
 if __name__ == "__main__":
     unittest.main()

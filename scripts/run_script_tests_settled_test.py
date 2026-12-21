@@ -44,5 +44,31 @@ class SettledTest(unittest.TestCase):
             tool.settled(self.options(jobs="x"))
 
 
+class RoutedTest(unittest.TestCase):
+    def options(self, *argv: str) -> "tool.Options":
+        files = Files.in_memory()
+        files.make_directories(os.path.dirname(HERE))
+        return tool.parse(list(argv), files) or tool.Options(files, root=HERE, roots=[], constructs="")
+
+    def test_linux_runs_in_the_container_even_with_nothing_selected(self) -> None:
+        none, some = tool.Selection([]), tool.Selection([tool.Found("scripts/a_test.py")])
+        self.assertEqual([tool.Route.LINUX, tool.Route.LINUX], [tool.route_of(self.options("--linux", "x"), c) for c in (none, some)])
+
+    def test_otherwise_nothing_selected_is_said_and_something_runs_here(self) -> None:
+        options = self.options("--list")
+        self.assertEqual([tool.Route.NOTHING, tool.Route.HERE],
+                         [tool.route_of(options, tool.Selection(t)) for t in ([], [tool.Found("scripts/a_test.py")])])
+
+    def test_a_python_test_among_the_selected_is_what_asks_for_the_floor(self) -> None:
+        self.assertEqual([True, False], [tool.runs_python([tool.Found("a.sh"), tool.Found("scripts/b_test.py")]),
+                                         tool.runs_python([tool.Found("a.sh")])])
+        self.assertEqual(["scripts/a_test.py"], tool.paths_of(tool.Selection([tool.Found("scripts/a_test.py")])))
+
+    def test_reading_stops_at_help_and_reads_each_word_before_it(self) -> None:
+        options = self.options("--list")
+        self.assertEqual((False, True), (tool.read_words(options, ["--jobs", "3", "filter"]), tool.read_words(options, ["--jobs", "3", "--help", "--bogus"])))
+        self.assertEqual("3", options.jobs)
+
+
 if __name__ == "__main__":
     unittest.main()

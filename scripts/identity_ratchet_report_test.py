@@ -185,6 +185,16 @@ class GhFailureTest(unittest.TestCase):
         self.assertEqual(2, (r.pull_request_job(jobs) or {})["databaseId"])
         self.assertIsNone(r.pull_request_job(jobs[:1]))
 
+    def test_only_a_failed_download_that_does_not_say_the_artifact_is_absent_is_refused(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import identity_ratchet_report as r
+        from tool_process import Captured
+        self.assertEqual([False, False, True, True],
+                         [r.refused_download(Captured(0, "", "")),
+                          r.refused_download(Captured(1, "", "no artifact matches any of the names")),
+                          r.refused_download(Captured(1, "", "HTTP 500")),
+                          r.refused_download(Captured(1, "", ""))])
+
 
 if __name__ == "__main__":
     unittest.main()
