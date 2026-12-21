@@ -77,6 +77,14 @@ def run(argv: Sequence[str], capture_output: bool = False, check: bool = False,
                           env=dict(env) if env is not None else {**os.environ, **extra_env} if extra_env else None)
 
 
+def run_bounded(argv: Sequence[str], timeout: float, sink: IO[str]) -> Optional[int]:
+    """The exit status (output and errors into `sink`), or None: still running at `timeout` seconds, so killed."""
+    try:
+        return subprocess.run(list(argv), text=True, timeout=timeout, stdout=sink, stderr=subprocess.STDOUT).returncode
+    except subprocess.TimeoutExpired:
+        return None
+
+
 def replace_process(argv: Sequence[str], env: Mapping[str, str]) -> NoReturn:
     """Replaces this process by a command found on the PATH, with exactly `env` as its environment; returns only by
     raising OSError when it cannot start."""

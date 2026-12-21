@@ -94,8 +94,9 @@ jobs:
                   ITERATIONS=$(( (ITERATIONS + HALVES - 1) / HALVES ))
                   scripts/ci/stress-races.sh "$ITERATIONS" all
 
+            # cancelled() too: a job its cap ends is cancelled, and its hung-<n>.txt thread dumps are the evidence
             - name: Upload the failing iterations' reports
-              if: failure()
+              if: failure() || cancelled()
               uses: actions/upload-artifact@v6
               with:
                   # a rerun (--failed) re-uploads the same name: without this it fails "already exists"
