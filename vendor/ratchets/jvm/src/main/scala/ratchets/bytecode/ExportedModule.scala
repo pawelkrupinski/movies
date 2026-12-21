@@ -47,7 +47,7 @@ object ExportedModule {
       throw new IllegalStateException(s"$file: not a $Format file (first line ${lines.headOption.getOrElse("<empty>")})")
     val rows = lines.drop(1).map(_.split("\t", -1).toSeq)
     rows
-      .find(r => !Known(r.head) || r.size != (if (TwoColumns(r.head)) 2 else 3))
+      .find(r => !r.headOption.exists(Known) || r.size != (if (r.headOption.exists(TwoColumns)) 2 else 3))
       .foreach(r => throw new IllegalStateException(s"$file: malformed row ${r.mkString("\t")}"))
     def pairs(kind: String): Seq[(String, String)] = rows.collect { case Seq(`kind`, a, b) => a -> b }
     def singles(kind: String): Seq[String] = rows.collect { case Seq(`kind`, a) => a }

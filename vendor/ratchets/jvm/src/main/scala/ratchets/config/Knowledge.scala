@@ -161,7 +161,7 @@ object Knowledge {
 
   /** The knowledge of the profiles `names` and the always-on one; an unknown name is an error. */
   def of(names: Seq[String]): Knowledge =
-    (AlwaysOn +: names.filterNot(_ == AlwaysOn)).distinct.map(profile).reduce(_ ++ _)
+    (AlwaysOn +: names.filterNot(_ == AlwaysOn)).distinct.map(profile).reduceOption(_ ++ _).getOrElse(profile(AlwaysOn))
 
   /** What no profile adds: the JDK's alone. */
   lazy val Base: Knowledge = of(Nil)
@@ -172,13 +172,14 @@ object Knowledge {
   def parse(name: String, lines: Seq[String]): Knowledge = {
     val rows = lines.zipWithIndex.filterNot { case (l, _) => l.trim.isEmpty || l.startsWith("#") }.map { case (l, i) =>
       val row = l.split("\t", -1).toSeq
-      if (!Kinds(row.head)) throw new IllegalArgumentException(s"profile $name line ${i + 1}: unknown row kind `${row.head}`")
-      val width = if (row.head == "driver-run") 3 else 2
+      val kind = row.headOption.getOrElse("")
+      if (!Kinds(kind)) throw new IllegalArgumentException(s"profile $name line ${i + 1}: unknown row kind `$kind`")
+      val width = if (kind == "driver-run") 3 else 2
       if (row.size != width || row.drop(1).exists(_.trim.isEmpty))
         throw new IllegalArgumentException(s"profile $name line ${i + 1}: expected $width tab-separated fields in `${l.trim}`")
       row
     }
-    def values(kind: String): Seq[String] = rows.collect { case r if r.head == kind => r(1) }
+    def values(kind: String): Seq[String] = rows.collect { case r if r.headOption.contains(kind) => r(1) }
     Knowledge(
       Seq(name),
       values("stateful"),
@@ -186,7 +187,7 @@ object Knowledge {
       values("effect-call"),
       values("log-call"),
       values("client-call"),
-      rows.collect { case r if r.head == "driver-run" => DriverRun(r(1), r(2).split(',').toSeq) },
+      rows.collect { case r if r.headOption.contains("driver-run") => DriverRun(r(1), r(2).split(',').toSeq) },
       values("dynamic-run"),
       values("route-builder"),
       values("environment-touch"),

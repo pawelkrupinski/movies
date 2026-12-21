@@ -136,7 +136,7 @@ object ListAppends {
         selected match {
           case Select(receiver, name) if AppendCalls.contains(name) && isList(receiver) => Some(name)
           case Select(receiver, name)
-              if ConcatenateCalls.contains(name) && arguments.size == 1 && isOneElement(arguments.head) &&
+              if ConcatenateCalls.contains(name) && arguments.size == 1 && arguments.headOption.exists(isOneElement) &&
                 isList(receiver) =>
             Some(s"$name of one element")
           case _ => None

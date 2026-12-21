@@ -76,7 +76,7 @@ object FamilyReport {
 
   /** A member as a reader names it: its simple name, an anonymous one by its parents. */
   def label(t: TypeDef): String =
-    if (t.name.isEmpty) s"new ${t.parents.mkString(" with ")}@${t.path.split('/').last}:${t.startLine}" else t.name
+    if (t.name.isEmpty) s"new ${t.parents.mkString(" with ")}@${t.path.substring(t.path.lastIndexOf('/') + 1)}:${t.startLine}" else t.name
 
   /** One line for each family past the score limit, naming its rows and what to fix first. */
   def pastLines(healths: Seq[Health], limits: Limits): Seq[String] =

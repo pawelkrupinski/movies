@@ -46,7 +46,7 @@ object Clones {
       }
       val found = Seq.newBuilder[Group]
       analysis.performAnalysis((report: CPDReport) => found ++= groupsOf(report))
-      found.result().sortBy(g => (-g.tokens, g.copies.head.path, g.copies.head.startLine))
+      found.result().sortBy(g => (-g.tokens, g.copies.headOption.map(c => (c.path, c.startLine))))
     } finally analysis.close()
   }
 

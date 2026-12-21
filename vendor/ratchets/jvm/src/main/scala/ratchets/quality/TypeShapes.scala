@@ -38,7 +38,7 @@ object TypeShapes {
   /** Whether `body` (the right side of an opaque alias) is data: the alias stands for the value it is. */
   def isDataAlias(body: String, data: Set[String]): Boolean = !isCollaborator(body, data ++ StandardValues)
 
-  private def simpleName(t: String): String = t.trim.split('.').last.trim
+  private def simpleName(t: String): String = t.trim.split('.').lastOption.getOrElse("").trim
 
   private def depthAt(text: String): Seq[Int] =
     text.scanLeft(0)((d, c) => if (c == '[' || c == '(') d + 1 else if (c == ']' || c == ')') d - 1 else d)

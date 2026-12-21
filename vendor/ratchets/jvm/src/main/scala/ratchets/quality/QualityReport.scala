@@ -104,7 +104,7 @@ object QualityReport {
         throw new IllegalArgumentException("quality: the `collaborators` parameters rule needs `--collaborators <in>`")
       case (ParametersRule.Collaborators, Some(table)) =>
         val verdicts = Files.readAllLines(table).asScala.toSeq.filterNot(_.startsWith("#")).map(_.split('\t')).collect {
-          case Array(name, verdict) => name.split('.').last -> verdict
+          case Array(name, verdict) => name.substring(name.lastIndexOf('.') + 1) -> verdict
         }
         Some(verdicts.groupBy(_._1).collect { case (name, all) if all.forall(_._2 == "data") => name }.toSet)
     }
@@ -139,9 +139,9 @@ object QualityReport {
         val all = measureAll(sources, rules, dataTypes)
         (
           all,
-          clones.get,
-          testClones.get,
-          Families.measureWith(Families.productionRead(sources, all.trees, rules.knowledge.sql) ++ familyTests.get))
+          clones.get(),
+          testClones.get(),
+          Families.measureWith(Families.productionRead(sources, all.trees, rules.knowledge.sql) ++ familyTests.get()))
       } finally cpd.shutdown()
     if (familiesUnread.nonEmpty)
       throw new IllegalStateException(
@@ -448,7 +448,7 @@ object QualityReport {
   /** `f` over every element, on a pool of the measure's own (one thread per core): parsing is its whole cost. */
   private[quality] def inParallel[A, B](elements: Seq[A])(f: A => B): Seq[B] = {
     val pool = Executors.newFixedThreadPool(Runtime.getRuntime.availableProcessors)
-    try elements.map(a => pool.submit(() => f(a))).map(_.get)
+    try elements.map(a => pool.submit(() => f(a))).map(_.get())
     finally pool.shutdown()
   }
 }

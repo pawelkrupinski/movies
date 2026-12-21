@@ -84,7 +84,7 @@ object ClassCycles {
     val (nodes, edges) = within(g, pkg)
     if (nodes.isEmpty) throw new IllegalArgumentException(s"no production class is in `$pkg` or below it")
     val s: String => String = short(pkg)
-    val sccs = Coupling.components(nodes, edges).sortBy(c => (-c.size, c.head))
+    val sccs = Coupling.components(nodes, edges).sortBy(c => (-c.size, c.min))
     val out = Seq.newBuilder[String]
     out += s"# Class cycles in `$pkg`"
     out += ""

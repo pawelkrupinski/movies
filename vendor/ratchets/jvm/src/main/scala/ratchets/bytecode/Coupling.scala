@@ -701,7 +701,7 @@ object Coupling {
     def up(a: String, b: String): Boolean = {
       val from: Option[Int] = layers.layerOf(a)
       val to: Option[Int] = layers.layerOf(b)
-      from.isDefined && to.isDefined && to.get > from.get && !layers.allowed((a, b))
+      from.zip(to).exists { case (f, t) => t > f } && !layers.allowed((a, b))
     }
     val upward: Seq[((String, String), Seq[(String, String)])] = packageEdges(g).toSeq.filter { case ((a, b), _) =>
       up(a, b)
@@ -720,7 +720,7 @@ object Coupling {
       .map(p => ((p, "?"), Seq.empty[(String, String)]))
     def up(a: String, b: String): Boolean = {
       val (la, lb, ra, rb) = (layers.layerOf(a), layers.layerOf(b), layers.rankOf(a), layers.rankOf(b))
-      la.isDefined && la == lb && ra.isDefined && rb.isDefined && rb.get > ra.get && !layers.allowed((a, b))
+      la.isDefined && la == lb && ra.zip(rb).exists { case (x, y) => y > x } && !layers.allowed((a, b))
     }
     val upward: Seq[((String, String), Seq[(String, String)])] = packageEdges(g).toSeq.filter { case ((a, b), _) =>
       up(a, b)

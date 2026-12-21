@@ -191,7 +191,7 @@ object MixedEffects {
     steps.init
       .find(step => adapter(topOf(step.takeWhile(_ != '#'))))
       .orElse(steps.init.lastOption)
-      .getOrElse(steps.last)
+      .getOrElse(steps.lastOption.getOrElse(reaches))
   }
 
   /** A binary name's top-level class: the name to its first `$` past the package (`a.Foo$Bar$` -> `a.Foo`). */
@@ -276,22 +276,22 @@ object MixedEffects {
       */
     def parse(lines: Seq[String]): Rules = {
       val rows = lines.filterNot(l => l.trim.isEmpty || l.startsWith("#")).map(_.split("\t", -1).toSeq)
+      def valuesOf(kinds: String*): Seq[String] = rows.collect { case r if r.headOption.exists(kinds.contains) => r(1) }
       val bad = rows.filter(r =>
-        Set("adapter", "repository", "root", "task-armer", "route-builder", "adapter-by-shape", "site-rule")(r.head) &&
+        r.headOption.exists(Set("adapter", "repository", "root", "task-armer", "route-builder", "adapter-by-shape", "site-rule")) &&
           (r.size < 3 || r(2).trim.length < 20))
       if (bad.nonEmpty)
         throw new IllegalArgumentException(s"effect-rules.tsv: rows without a reason: ${bad.map(_.mkString(" "))}")
       val rules = Rules(
-        rows.collect { case r if r.head == "adapter" || r.head == "repository" => r(1) },
-        rows.collect { case r if r.head == "root" => r(1) },
-        rows.collect { case r if r.head == "task-armer" => r(1) }.toSet,
-        rows.collect { case r if r.head == "route-builder" => r(1) },
-        adapterShapes = rows.collect { case r if r.head == "adapter-by-shape" =>
+        valuesOf("adapter", "repository"),
+        valuesOf("root"), valuesOf("task-armer").toSet,
+        valuesOf("route-builder"),
+        adapterShapes = rows.collect { case r if r.headOption.contains("adapter-by-shape") =>
           AdapterShape.values
             .find(_.name == r(1))
             .getOrElse(throw new IllegalArgumentException(s"effect-rules.tsv: no adapter shape `${r(1)}`"))
         }.toSet,
-        siteRules = rows.collect { case r if r.head == "site-rule" =>
+        siteRules = rows.collect { case r if r.headOption.contains("site-rule") =>
           SiteRule.values
             .find(_.name == r(1))
             .getOrElse(throw new IllegalArgumentException(s"effect-rules.tsv: no site rule `${r(1)}`"))
@@ -680,7 +680,7 @@ object MixedEffects {
 
   /** The method a site's path starts with: `a.Stamps#now -> java.time.Clock#instant` is `now`. */
   def calledName(reaches: String): String = {
-    val first = reaches.split(" -> ").head
+    val first = reaches.split(" -> ").headOption.getOrElse(reaches)
     first.substring(first.indexOf('#') + 1).stripSuffix("()")
   }
 

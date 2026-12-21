@@ -255,7 +255,7 @@ object PartialCalls {
     /** `null` as an argument (possibly named or ascribed) of a call, `new` or `extends` of an external callee. */
     private def handedToExternal(n: Lit.Null): Boolean = {
       def argument(t: Tree): Option[Tree] = t.parent.flatMap {
-        case _: Term.Ascribe | _: Term.Assign => argument(t.parent.get)
+        case wrapper @ (_: Term.Ascribe | _: Term.Assign) => argument(wrapper)
         case clause: Term.ArgClause           => clause.parent
         case _                                => None
       }

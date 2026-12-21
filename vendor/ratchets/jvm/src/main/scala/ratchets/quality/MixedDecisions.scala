@@ -1,6 +1,7 @@
 package ratchets.quality
 
 import scala.meta.*
+import scala.meta.classifiers.XtensionClassifiable
 import scala.meta.transversers.XtensionCollectionLikeUI
 
 /** The cyclomatic decisions the `mixed` measure does NOT count (Paweł, 2026-12-17, "2B"; MixedMethods.counted). The
@@ -64,7 +65,10 @@ object MixedDecisions {
 
   /** Whether a match's cases are TWO ARMS: exactly two, the last no default (an unguarded `case _`). */
   def twoArms(cases: Seq[Case]): Boolean =
-    cases.size == 2 && !(cases.last.pat.isInstanceOf[Pat.Wildcard] && cases.last.cond.isEmpty)
+    cases match {
+      case Seq(_, second) => !(second.pat.is[Pat.Wildcard] && second.cond.isEmpty)
+      case _              => false
+    }
 
   /** The collection types a generator can walk (their simple names; a qualified `collection.Seq` is `Seq`). */
   val CollectionTypes: Set[String] = Set(
@@ -299,7 +303,7 @@ object MixedDecisions {
     /** A collection type's companion: `List`, `Seq`, `scala.collection.immutable.Vector`. */
     private def companion(t: Term): Boolean = t match {
       case n: Term.Name   => CollectionTypes(n.value)
-      case s: Term.Select => CollectionTypes(s.name.value) && s.qual.isInstanceOf[Term.Ref]
+      case s: Term.Select => CollectionTypes(s.name.value) && s.qual.is[Term.Ref]
       case _              => false
     }
 

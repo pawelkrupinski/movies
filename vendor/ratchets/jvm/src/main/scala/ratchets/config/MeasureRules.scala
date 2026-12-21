@@ -106,17 +106,17 @@ object MeasureRules {
       (l.split("\t", -1).toSeq, i + 1)
     }
     rows.foreach { case (row, n) =>
-      if (!Kinds(row.head)) throw new IllegalArgumentException(s"measure-rules.tsv line $n: unknown row kind `${row.head}`")
+      if (!row.headOption.exists(Kinds)) throw new IllegalArgumentException(s"measure-rules.tsv line $n: unknown row kind `${row(0)}`")
       if (row.size != 3 || row(1).trim.isEmpty || row(2).trim.length < 20)
-        throw new IllegalArgumentException(s"measure-rules.tsv line $n: expected `${row.head}<TAB>value<TAB>why`, the why at least 20 characters")
+        throw new IllegalArgumentException(s"measure-rules.tsv line $n: expected `${row(0)}<TAB>value<TAB>why`, the why at least 20 characters")
     }
-    def one(kind: String): Option[String] = rows.filter(_._1.head == kind).map(_._1(1)) match {
+    def one(kind: String): Option[String] = rows.filter(_._1.headOption.contains(kind)).map(_._1(1)) match {
       case Seq()      => None
       case Seq(value) => Some(value)
       case _          => throw new IllegalArgumentException(s"measure-rules.tsv: `$kind` is given twice")
     }
     def many(kind: String): Seq[String] = {
-      val values = rows.filter(_._1.head == kind).flatMap(r => if (kind == "profile") r._1(1).split(",", -1).toSeq.map(_.trim) else Seq(r._1(1)))
+      val values = rows.filter(_._1.headOption.contains(kind)).flatMap(r => if (kind == "profile") r._1(1).split(",", -1).toSeq.map(_.trim) else Seq(r._1(1)))
       values.diff(values.distinct).headOption.foreach(v =>
         throw new IllegalArgumentException(s"measure-rules.tsv: `$kind` `$v` is given twice"))
       if (values.exists(_.isEmpty)) throw new IllegalArgumentException(s"measure-rules.tsv: `$kind` names an empty value")

@@ -118,7 +118,7 @@ object MixedMethods {
       .groupBy(_._2.key)
       .toSeq
       .flatMap { case (key, held) =>
-        val m = held.head._2
+        val m = held.values.minBy(_.method.startLine) // one method holds every site of the key
         val path = key.takeWhile(_ != ':')
         val dispatched = dispatching(path, m.method, called)
         val decisions = counted(m.method) - dispatched.map(_.branches).sum
@@ -157,7 +157,7 @@ object MixedMethods {
 
   /** The method a site's path starts with (`a.Stamps#now -> java.time.Clock#instant` is `now`). */
   private def calledName(reaches: String): String = {
-    val first = reaches.split(" -> ").head
+    val first = reaches.split(" -> ").headOption.getOrElse(reaches)
     first.substring(first.indexOf('#') + 1).stripSuffix("()")
   }
 
@@ -203,7 +203,7 @@ object MixedMethods {
 
   /** Whether a site's path to IO ends in a wall-clock read: a [[ClockReads]] call or a `java.time` type's `now`. */
   def readsClock(site: Site): Boolean = {
-    val io = site.reaches.split(" -> ").last.stripSuffix("()")
+    val io = site.reaches.split(" -> ").takeRight(1).mkString.stripSuffix("()")
     ClockReads.contains(io) || io.startsWith("java.time.") && io.endsWith("#now")
   }
 
@@ -298,7 +298,7 @@ object MixedMethods {
   def readsSource(site: Site): Boolean = {
     val name = site.entry.substring(site.entry.indexOf('#') + 1).stripSuffix("()")
     site.entry.nonEmpty && !readsClock(site) && !WaitMarkers(
-      site.reaches.split(" -> ").last.stripSuffix("()")) && ReadNames.exists(name.startsWith)
+      site.reaches.split(" -> ").takeRight(1).mkString.stripSuffix("()")) && ReadNames.exists(name.startsWith)
   }
 
   /** The lines carrying a `// reread: <why>` marker (or just under one): a deliberate second read -- a read-your-write
@@ -345,7 +345,7 @@ object MixedMethods {
     * as a repeat on the line calling it). A method also reading the entry unmarked stays one the caller reaches.
     */
   private def unmarked(sites: Seq[Site], allowed: Set[(String, Int)]): Seq[Site] = {
-    def head(site: Site): String = lambdaless(site.reaches.split(" -> ").head.stripSuffix("()"))
+    def head(site: Site): String = lambdaless(site.reaches.split(" -> ").headOption.getOrElse(site.reaches).stripSuffix("()"))
     def readOf(site: Site): (String, String) = lambdaless(site.method) -> site.entry
     var kept = sites.filterNot(s => allowed((s.path, s.line)))
     var marked = sites.filter(s => allowed((s.path, s.line))).map(readOf).toSet -- kept.map(readOf)
@@ -451,7 +451,7 @@ object MixedMethods {
       val leaves = direct(key) ++ ss.collect {
         case (site, path @ Seq(callee, rest @ _*)) if rest.nonEmpty && !holders.contains(lambdaless(callee)) =>
           readThrough(path).getOrElse(
-            Set(Leaf(if (byLine) s"$key@${site.line}" else s"$callee>${rest.last}", source(site))(site)))
+            Set(Leaf(if (byLine) s"$key@${site.line}" else s"$callee>${rest.lastOption.getOrElse("")}", source(site))(site)))
       }.flatten
       key -> Chain(
         leaves,
@@ -538,7 +538,7 @@ object MixedMethods {
   /** A long path to IO cut to its first two steps and its IO call. */
   def shortened(reaches: String): String = {
     val steps = reaches.split(" -> ").toSeq
-    if (steps.size <= 3) reaches else (steps.take(2) :+ "..." :+ steps.last).mkString(" -> ")
+    if (steps.size <= 3) reaches else (steps.take(2) :+ "..." :+ steps.lastOption.getOrElse(reaches)).mkString(" -> ")
   }
 
   /** The report's section: how many, per module. */

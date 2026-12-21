@@ -253,7 +253,7 @@ object TestCloneText {
 
     private def wordEndingAt(i: Int): String =
       if (!Code.isWordChar(masked(i))) ""
-      else text.substring((i to 0 by -1).takeWhile(j => Code.isWordChar(masked(j))).last, i + 1)
+      else text.substring((i to 0 by -1).takeWhile(j => Code.isWordChar(masked(j))).lastOption.getOrElse(i), i + 1)
 
     private def wordStartingAt(i: Int): String =
       text.substring(i, (i until masked.length).find(j => !Code.isWordChar(masked(j))).getOrElse(masked.length))

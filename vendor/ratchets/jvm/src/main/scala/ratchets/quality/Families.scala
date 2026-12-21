@@ -3,7 +3,6 @@ package ratchets.quality
 import ratchets.config.{Knowledge, MeasureRules}
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
-import java.util.concurrent.Executors
 
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
@@ -394,7 +393,7 @@ object Families {
     private val bySimpleName: Map[String, Seq[TypeDef]] = named.groupBy(_.name)
 
     def resolve(written: String, from: TypeDef): Option[TypeDef] = {
-      val simple = written.split('.').last
+      val simple = written.substring(written.lastIndexOf('.') + 1)
       val candidates =
         bySimpleName.getOrElse(simple, Nil).filter(c => c.id == written || c.id.endsWith(s".$written"))
       candidates match {
@@ -406,7 +405,7 @@ object Families {
 
     /** Among several candidates: the one in the type's own scope (innermost first), else the one its source imports. */
     private def narrowed(written: String, from: TypeDef, many: Seq[TypeDef]): Option[TypeDef] = {
-      val head = written.split('.').head
+      val head = written.takeWhile(_ != '.')
       val scoped = from.scope.indices.reverse.iterator
         .map(n => from.scope.take(n + 1).mkString("."))
         .map(prefix => many.filter(_.id == s"$prefix.$written"))
@@ -709,7 +708,7 @@ object Families {
   /** Whether a type wraps another of the family: a constructor parameter or an abstract member of a family type. */
   private def wraps(t: TypeDef, family: Family): Boolean = {
     val names = (family.root +: family.bases).flatMap(b => Seq(b.name, b.id)).toSet
-    t.wrapped.exists(w => names(w) || names(w.split('.').last))
+    t.wrapped.exists(w => names(w) || names(w.substring(w.lastIndexOf('.') + 1)))
   }
 
   /** The family's types reaching `base` (itself included), by their written parents' names. */
@@ -717,7 +716,7 @@ object Families {
     val all = family.bases ++ family.members
     @annotation.tailrec
     def walk(frontier: Set[String], found: Set[TypeDef]): Set[TypeDef] = {
-      val next = all.filter(t => !found(t) && t.parents.exists(p => frontier(p) || frontier(p.split('.').last)))
+      val next = all.filter(t => !found(t) && t.parents.exists(p => frontier(p) || frontier(p.substring(p.lastIndexOf('.') + 1))))
       if (next.isEmpty) found
       else walk(frontier ++ next.flatMap(t => Seq(t.name, t.id)).filter(_.nonEmpty), found ++ next)
     }
@@ -801,9 +800,7 @@ object Families {
 
   /** Each source read, on a pool of one thread a core. */
   def readAll(sources: Seq[Source], sql: Knowledge.SqlNames): Seq[(Source, Either[String, Seq[TypeDef]])] = {
-    val pool = Executors.newFixedThreadPool(Runtime.getRuntime.availableProcessors)
-    try sources.map(s => pool.submit(() => s -> read(s, sql))).map(_.get)
-    finally pool.shutdown()
+    QualityReport.inParallel(sources)(s => s -> read(s, sql))
   }
 
   private val Usage =

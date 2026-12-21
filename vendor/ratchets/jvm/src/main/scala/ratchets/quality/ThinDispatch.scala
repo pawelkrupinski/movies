@@ -1,6 +1,7 @@
 package ratchets.quality
 
 import scala.meta.*
+import scala.meta.classifiers.XtensionClassifiable
 
 /** THE DISPATCH HEADS of the Scala `mixed` measure (ported from the earlier standalone tool
   * 2026-12-17: a branch that only DISPATCHES on a pure decision's result is not counted; the owner,
@@ -62,7 +63,7 @@ object ThinDispatch {
           .map { case (name, at) => (Option(name), at) }
           .orElse(ownTypes(m, taken).map(member => (member, m.expr)))
         decision.filter(_ => !has(m.expr) && cases.forall(c => c.cond.isEmpty && !has(c.body))).map { case (name, at) =>
-          val default = cases.lastOption.exists(_.pat.isInstanceOf[Pat.Wildcard])
+          val default = cases.lastOption.exists(_.pat.is[Pat.Wildcard])
           Head(
             name,
             lines(at)._1,
@@ -106,8 +107,8 @@ object ThinDispatch {
     def flatten(t: Term): (Seq[String], Seq[Term]) = t match {
       case op: Term.ApplyInfix if logical(op) =>
         val (leftOps, leftOperands) = flatten(op.lhs)
-        val (rightOps, rightOperands) = flatten(op.argClause.values.head)
-        ((leftOps :+ op.op.value) ++ rightOps, leftOperands ++ rightOperands)
+        val rights = op.argClause.values.map(flatten) // exactly one operand: `logical` holds
+        ((leftOps :+ op.op.value) ++ rights.flatMap(_._1), leftOperands ++ rights.flatMap(_._2))
       case operand => (Nil, Seq(operand))
     }
     def operand(t: Term): Boolean = t match {
@@ -118,7 +119,7 @@ object ThinDispatch {
       case op: Term.ApplyInfix if logical(op) =>
         val (operators, operands) = flatten(op)
         Option.when(operands.forall(operand))(
-          Head(Some(operators.head), t.pos.startLine + 1, t.pos.endLine + 1, Nil, operators.size, straight = true))
+          Head(operators.headOption, t.pos.startLine + 1, t.pos.endLine + 1, Nil, operators.size, straight = true))
       case _ => None
     }
     def walk(t: Tree): Seq[Head] =
@@ -137,7 +138,7 @@ object ThinDispatch {
   private def straight(t: Tree): Boolean = t match {
     case b: Term.Block =>
       b.stats.forall {
-        case v: Defn.Val => v.pats.forall(_.isInstanceOf[Pat.Var]) && value(v.rhs)
+        case v: Defn.Val => v.pats.forall(_.is[Pat.Var]) && value(v.rhs)
         case stat        => value(stat)
       }
     case _ => value(t)
@@ -215,7 +216,7 @@ object ThinDispatch {
     */
   private def swapped(a: Term.Apply): Option[(String, Term.Apply)] = {
     def carried(fun: Term): Boolean = fun match {
-      case s: Term.Select => s.qual.isInstanceOf[Term.Placeholder] || stable(s.qual)
+      case s: Term.Select => s.qual.is[Term.Placeholder] || stable(s.qual)
       case _              => false
     }
     val function = a.fun match {

@@ -31,6 +31,8 @@ object CouplingSimulation {
 
   private val LayerKinds = Set("layer", "rank", "allow")
 
+  private def isLayerRow(cols: Seq[String]): Boolean = cols.headOption.exists(LayerKinds)
+
   object Moves {
 
     /** Refuses (IllegalArgumentException, the task's exit 2) a row of no known shape, a class or host no production
@@ -40,8 +42,8 @@ object CouplingSimulation {
       val rows = lines.zipWithIndex.filterNot { case (l, _) => l.trim.isEmpty || l.startsWith("#") }.map {
         case (l, i) => (l.split("\t", -1).toSeq, i + 1)
       }
-      val layerRows = rows.collect { case (cols, _) if LayerKinds(cols.head) => cols.mkString("\t") }
-      val moves = rows.filterNot { case (cols, _) => LayerKinds(cols.head) }.flatMap { case (cols, n) =>
+      val layerRows = rows.collect { case (cols, _) if isLayerRow(cols) => cols.mkString("\t") }
+      val moves = rows.filterNot { case (cols, _) => isLayerRow(cols) }.flatMap { case (cols, n) =>
         if (cols.size != 2 || cols(0).trim.isEmpty || cols(1).trim.isEmpty)
           throw new IllegalArgumentException(
             s"moves line $n: not `<class><TAB><package>`, `<class><TAB>into <class>` or a layer-table row")

@@ -36,11 +36,11 @@ object RepoDecisions {
     /** The table's `repository<TAB><glob>` and `limit<TAB>repo-decisions<TAB><n>` rows. */
     def parse(lines: Seq[String]): Rules = {
       val rows = lines.filterNot(l => l.trim.isEmpty || l.startsWith("#")).map(_.split("\t", -1).toSeq)
-      val repositories = rows.collect { case r if r.head == "repository" => r(1) }
+      val repositories = rows.collect { case r if r.headOption.contains("repository") => r(1) }
       if (repositories.isEmpty)
         throw new IllegalStateException(s"${EffectMeasures.RulesTable} names no `repository` row")
       val threshold = rows
-        .collectFirst { case r if r.size >= 3 && r.head == "limit" && r(1) == "repo-decisions" => r(2).toInt }
+        .collectFirst { case r if r.size >= 3 && r.headOption.contains("limit") && r(1) == "repo-decisions" => r(2).toInt }
         .getOrElse(throw new IllegalStateException(s"${EffectMeasures.RulesTable} holds no `limit repo-decisions` row"))
       Rules(repositories, threshold)
     }

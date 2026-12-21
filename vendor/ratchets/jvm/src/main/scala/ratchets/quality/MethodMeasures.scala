@@ -116,7 +116,7 @@ object MethodMeasures {
   /** The source's DATA ENUMS, by name: each `enum` declaring no method, its cases plain values (`PeriodicLoop.Pacing`). */
   private def dataEnums(tree: Tree): Set[String] = {
     def walk(t: Tree): Seq[String] = t match {
-      case e: Defn.Enum if !e.templ.body.stats.exists(_.isInstanceOf[Defn.Def]) => e.name.value +: t.children.flatMap(walk)
+      case e: Defn.Enum if !e.templ.body.stats.exists(_.is[Defn.Def]) => e.name.value +: t.children.flatMap(walk)
       case _                                                                    => t.children.flatMap(walk)
     }
     walk(tree).toSet
@@ -134,7 +134,7 @@ object MethodMeasures {
     c.ctor.paramClauses
       .flatMap(_.values)
       .collect {
-        case p if !p.mods.exists(_.isInstanceOf[Mod.VarParam]) && p.decltpe.flatMap(named).exists(enums) => p.name.value
+        case p if !p.mods.exists(_.is[Mod.VarParam]) && p.decltpe.flatMap(named).exists(enums) => p.name.value
       }
       .toSet
   }
@@ -359,7 +359,7 @@ object MethodMeasures {
           flatten(op.lhs)
           operators += op.op.value
           decide(op.op, if (inQuote) MixedDecisions.SqlPredicatePrefix + op.op.value else op.op.value)
-          flatten(op.argClause.values.head)
+          op.argClause.values.foreach(flatten)
         case operand => walk(operand, nesting)
       }
       flatten(root)

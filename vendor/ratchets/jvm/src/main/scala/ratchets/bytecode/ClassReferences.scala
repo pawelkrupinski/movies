@@ -483,7 +483,7 @@ object ClassReferences {
     val found = calls.flatMap { case (call, offset) =>
       at.get(offset).map(text => (call, sorted.takeWhile(_._1 <= offset).lastOption.map(_._2).getOrElse(0)) -> text)
     }
-    found.groupBy(_._1).collect { case (key, texts) if texts.map(_._2).distinct.size == 1 => key -> texts.head._2 }
+    found.groupBy(_._1).view.mapValues(_.map(_._2).distinct).collect { case (key, Seq(only)) => key -> only }.toMap
   }
 
   /** Every constant-pool index a method body's instructions name, handed to `constant` (each instruction's offset to

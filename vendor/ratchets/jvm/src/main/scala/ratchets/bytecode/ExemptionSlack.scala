@@ -270,7 +270,7 @@ object ExemptionSlack {
           .map(d => t -> s"endpoint contract: hands out `${short(d.binary)}`, which the route methods take")
       }
       val seamTargets = seams.flatMap(s => targetOf(s.binary).map(_ -> s.why))
-      (contracts ++ seamTargets).groupBy(_._1).map { case (t, ws) => t -> ws.last._2 }
+      (contracts ++ seamTargets).toMap // a later pair for the same target wins, as the last of its group did
     }
 
   /** Every binary name `compiled` names that ExemptionSlack reads: methods' uses and call owners, fields' types and the
@@ -312,7 +312,7 @@ object ExemptionSlack {
         p <- targets
         c <- targets if p != c && handsOut(p, c)
       } yield p -> c,
-      required(controller, seams, targetOf.get, targets, returns),
+      required(controller, seams, targetOf.get(_), targets, returns),
       held.filter { case (c, ts) => targets(c) || (c != cls && ts(cls)) }
     )
   }
@@ -382,8 +382,8 @@ object ExemptionSlack {
       .groupBy(_.methods)
       .collect { case (ms, group) if ms.size >= MinimumCoUsingMethods && group.size > 1 => group.map(_.target).sorted }
       .toSeq
-      .sortBy(_.head)
-    val groupCuts = coUsed.map(g => g -> groupCut(s, g, usedBy.getOrElse(g.head, Set.empty)))
+      .sortBy(_.min) // each group is sorted: its first is its minimum
+    val groupCuts = coUsed.map(g => g -> groupCut(s, g, usedBy.getOrElse(g.min, Set.empty)))
     val grouped = groupCuts.filter(_._2.falls).flatMap(_._2.removed).toSet
     // each cuttable collaborator whose methods another's strictly cover: that one hands it out (reached through), or
     // does not
@@ -457,7 +457,7 @@ object ExemptionSlack {
       case None =>
         Cut(
           s"one new collaborator holding ${quoted(group)}",
-          group.tail.toSet,
+          group.drop(1).toSet,
           ("a new holder" -> group.size) +: s.holders.map(_ -> 1))
     }
 
