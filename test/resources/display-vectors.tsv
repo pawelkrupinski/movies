@@ -1,0 +1,16 @@
+# THE DISPLAY VECTORS (the owner, 2026-11-22: a display change goes to all three clients in one change, held together by shared
+# vectors). Every vector file of test/resources/ that a client test reads, and the file(s) of each client that read it: a cell
+# is reader files, comma-separated, each naming the vector; or `n/a: <why>` for a client that does not implement the rule.
+# repochecks' DisplayVectorsReadSpec holds the table to the trees: a reader that does not name its vector, a vector a test
+# tree reads with no row, and a vector one client reads alone without saying why fail.
+# vector	web	ios	android
+cinema-filter-section.json	web/src/page/scala/views/PageJsBehaviourSpec.scala	ios/Tests/KinowoCoreTests/Unit/CinemaFilterSectionTests.swift	android/app/src/test/java/pl/kinowo/filter/CinemaFilterSectionTest.kt
+cinema-grouping.json	n/a: the web renders no whole-listing by-cinema view	ios/Tests/KinowoCoreTests/Unit/GroupedByCinemaTests.swift	android/app/src/test/java/pl/kinowo/GroupedByCinemaTest.kt
+date-label.json	web/src/test/scala/controllers/DateFormatterSpec.scala,web/src/page/scala/views/PageJsBehaviourSpec.scala	ios/Tests/KinowoCoreTests/Unit/DateLabelTests.swift	android/app/src/test/java/pl/kinowo/DateLabelTest.kt
+film-listing.json	web/src/test/scala/controllers/FilmListingVectorsSpec.scala,web/src/page/scala/views/PageJsBehaviourSpec.scala	ios/Tests/KinowoCoreTests/Unit/FilmListingTests.swift	android/app/src/test/java/pl/kinowo/FilmListingTest.kt
+format-token-strip.json	web/src/test/scala/controllers/FilmFormatSpec.scala	ios/Tests/KinowoCoreTests/Unit/FormatTokenFilterTests.swift	android/app/src/test/java/pl/kinowo/FormatTokenFilterTest.kt
+language-settlement.json	web/src/page/scala/views/PageJsBehaviourSpec.scala	ios/Tests/KinowoAuthTests/LanguageSettlementTests.swift	android/app/src/test/java/pl/kinowo/auth/LanguageSettlementTest.kt
+rating-score.json	web/src/test/scala/controllers/CardFormatSpec.scala	ios/Tests/KinowoCoreTests/Unit/RatingFormatTests.swift	android/app/src/test/java/pl/kinowo/ui/common/RatingFormatTest.kt
+retry-classification.json	testkit/src/main/scala/tools/contracts/RetryClassificationTable.scala	ios/Tests/KinowoTestSupport/RetryClassificationTable.swift	android/app/src/test/java/pl/kinowo/contracts/RetryClassificationTable.kt
+runtime-format.json	web/src/test/scala/controllers/CardFormatSpec.scala	ios/Tests/KinowoCoreTests/Unit/RuntimeFormatTests.swift	android/app/src/test/java/pl/kinowo/ui/common/RuntimeFormatTest.kt
+search-day-transitions.json	web/src/page/scala/views/PageJsBehaviourSpec.scala	ios/Tests/KinowoCoreTests/Unit/SearchDayTests.swift	android/app/src/test/java/pl/kinowo/filter/SearchDayTest.kt
