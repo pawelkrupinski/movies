@@ -261,3 +261,8 @@ def snapshot() -> str:
 def default_base() -> str:
     git = tool_git.Git.here()
     return git.line("merge-base", "HEAD", "origin/main") or git.text("rev-parse", "HEAD").strip()
+
+
+def resolved_names(original: str, pieces: List[str], explain: List[SplitExplanation]) -> Tuple[str, List[str]]:
+    """The names as the ratchet resolved them (a simple name to its one class), else as given."""
+    return (explain[0].original, explain[0].pieces) if explain else (original, pieces)

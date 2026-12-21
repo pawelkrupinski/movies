@@ -128,7 +128,8 @@ from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
 from coupling_rows import (QUALITY_EXCEPTIONS, BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, KEPT_KINDS, LAYERS_PATH,  # noqa: E402
                            REFS_PATH, kept_keys, Edges, Fanouts, Rows, ceilings, layer_units, of_kind, package_of, parse,
                            parse_layers, read_edges, read_fanouts, with_ceilings)
-from coupling_splits import SPLIT_RULE, SplitExplanation, default_base, resolve, snapshot, split_claims, split_credit  # noqa: E402
+from coupling_splits import (SPLIT_RULE, SplitExplanation, default_base, resolve, resolved_names, snapshot, split_claims,  # noqa: E402
+                             split_credit)  # noqa: E402
 from coupling_verdicts import check_verdicts, risen_fanouts, update_all  # noqa: E402
 from coupling_violations import violations  # noqa: E402
 from trailers import text_at as file_at  # noqa: E402
@@ -406,16 +407,6 @@ def say_distances(before: Rows, measured: Rows, packages: Set[str], reached: Set
             print(f"  distance {pkg}: {a} -- {headroom(pkg, a, b, caps)}")
 
 
-def resolved_names(original: str, pieces: List[str], explain: List[SplitExplanation]) -> Tuple[str, List[str]]:
-    """The names as the ratchet resolved them (a simple name to its one class), else as given."""
-    return (explain[0].original, explain[0].pieces) if explain else (original, pieces)
-
-
-def say_explanations(explain: List[SplitExplanation], fanouts: Optional[Fanouts]) -> None:
-    for e in explain:
-        say_explanation(e, fanouts)
-
-
 def split_check(current_path: str, fanouts_path: str, original: str, pieces: List[str], base: str = "") -> int:
     """`split-check` (the module docstring): the ratchet's own split_credit and frozen_growth over base..<the working
     tree>, explained."""
@@ -428,7 +419,7 @@ def split_check(current_path: str, fanouts_path: str, original: str, pieces: Lis
     admitted, packages, notes, refused = split_credit(rng, before, measured, fanouts, [(original, pieces)], explain)
     original, pieces = resolved_names(original, pieces, explain)
     print(f"split-check: {original} into {', '.join(pieces)}, the working tree against {base[:12]}")
-    say_explanations(explain, fanouts)
+    list(map(lambda e: say_explanation(e, fanouts), explain))  # said, in order
     return say_split(before, measured, rng, (original, pieces), (admitted, packages), notes, refused)
 
 
