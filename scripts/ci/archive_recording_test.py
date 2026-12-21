@@ -12,6 +12,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import archive_recording  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/ci/archive_recording.py", "scripts/ci/archive-recording.sh")
 GH = r"""
@@ -115,6 +117,43 @@ class ArchiveRecordingTest(cli_harness.ToolCase):
     def test_no_run_is_a_usage_error(self) -> None:
         self.assertEqual(64, self.archive())
         self.assertIn("usage: ", self.out)
+
+
+class PlansTest(unittest.TestCase):
+    """The pure decisions of the archiver, over values."""
+
+    def test_a_failed_require_raises_and_a_held_one_does_not(self) -> None:
+        archive_recording.require(True, "fine")
+        with self.assertRaises(archive_recording.Failed):
+            archive_recording.require(False, "broke")
+
+    def test_a_recording_is_archived_when_every_country_held_and_one_was_copied(self) -> None:
+        held = archive_recording.CountryResult(archived=True, ok=True)
+        skipped = archive_recording.CountryResult(archived=False, ok=True)
+        broken = archive_recording.CountryResult(archived=True, ok=False)
+        self.assertEqual((True, False), archive_recording.recording_verdict([held, skipped]))
+        self.assertEqual((False, True), archive_recording.recording_verdict([skipped]))
+        self.assertEqual((False, False), archive_recording.recording_verdict([held, broken]))
+
+    def test_a_present_country_is_ok_only_when_tree_and_corpus_held(self) -> None:
+        self.assertEqual(archive_recording.CountryResult(True, True), archive_recording.CountryResult.with_corpus(True, True))
+        self.assertEqual(archive_recording.CountryResult(True, False), archive_recording.CountryResult.with_corpus(True, False))
+        self.assertEqual(archive_recording.CountryResult(False, False), archive_recording.CountryResult.with_corpus(False, True))
+
+    def test_the_first_unreadable_release_is_named(self) -> None:
+        self.assertEqual("b", archive_recording.unreadable_release(["a", "b"], [{}, None]))
+        self.assertEqual("", archive_recording.unreadable_release(["a", "b"], [{}, {"x": "1"}]))
+
+    def test_exit_code_and_assets(self) -> None:
+        self.assertEqual(0, archive_recording.exit_code([True, True]))
+        self.assertEqual(1, archive_recording.exit_code([True, False]))
+        self.assertEqual({}, archive_recording.held_assets(None))
+
+    def test_a_country_tree_plan_and_the_corpus_held_check(self) -> None:
+        plan = archive_recording.tree_plan("pl", "5", ("src", "arch"), {"enrichment-pl-5.tar.zst": "3"}, {})
+        self.assertEqual(("", "enrichment-pl-5.tar.zst", True), tuple(plan))
+        self.assertTrue(archive_recording.corpus_archived({"scrapes-pl-5.tar.gz": "1"}, "pl", "5"))
+        self.assertFalse(archive_recording.corpus_archived({"scrapes-de-5.tar.gz": "1"}, "pl", "5"))
 
 
 if __name__ == "__main__":

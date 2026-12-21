@@ -38,11 +38,6 @@ mixed	infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py:run	3
 mixed	infra/nix/files/synthetic_probe_targets.py:Discovery.write	4
 mixed	infra/nix/files/synthetic_probe_targets.py:Fetcher.fetch	3
 mixed	infra/nix/files/synthetic_probe_targets.py:publish	4
-mixed	scripts/ci/archive_recording.py:Archiver.corpus	3
-mixed	scripts/ci/archive_recording.py:Archiver.recording	9
-mixed	scripts/ci/archive_recording.py:Archiver.run	7
-mixed	scripts/ci/archive_recording.py:Archiver.tree	3
-mixed	scripts/ci/archive_recording.py:Archiver.upload	3
 mixed	scripts/ci/bounded_step.py:reap	4
 mixed	scripts/ci/bounded_step.py:run	3
 mixed	scripts/ci/build_image.py:ImageBuild.run	4
