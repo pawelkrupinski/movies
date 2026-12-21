@@ -1,5 +1,5 @@
 {
-  "_comment": "The runtime pill's text: whole hours and minutes, `Nh Mmin`, the hours dropped under an hour (`55min`) and the minutes dropped on a whole hour (`2h`). Callers guard on a runtime above zero. Read by the web's CardFormatSpec (CardFormat.runtimePill), iOS RuntimeFormatTests (FilmCardView.formatRuntime) and Android RuntimeFormatTest (formatRuntime).",
+  "_comment": "The runtime pill's text: whole hours and minutes, `Nh Mmin`, the hours dropped under an hour (`55min`) and the minutes dropped on a whole hour (`2h`). Callers guard on a runtime above zero. Read by the web's CardFormatSpec (CardFormat.runtimePill), iOS RuntimeFormatTests (Film.runtimeText) and Android RuntimeFormatTest (formatRuntime).",
   "cases": [
     {"minutes": 148, "text": "2h 28min"},
     {"minutes": 110, "text": "1h 50min"},
