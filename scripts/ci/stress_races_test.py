@@ -33,8 +33,8 @@ open(counter, "w").write(str(calls))
 print("sbt ran " + argv[-1])
 if str(calls) in env.get("STUB_HANG", "").split(","):
     print("the hung call's own log", flush=True)
-    import time
-    time.sleep(60)
+    import signal
+    signal.pause()  # hangs until the tool's limit kills it
 if str(calls) in env.get("STUB_FAIL", "").split(","):
     first = argv[-1].split()[1]
     reports = "target/test-reports/it" if "IntegrationTest" in argv[-1] else "target/test-reports/unit"
