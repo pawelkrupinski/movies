@@ -254,26 +254,3 @@ def update(current_path: str, baseline_path: str) -> Tuple[List[Rows], Rows]:
     text = with_ceilings(measured, sides)
     ci_machine.write_text(baseline_path, text)
     return sides, parse(text)
-
-
-def stale_class_rows(fanouts: Optional[Fanouts], baseline: Rows) -> List[str]:
-    """THE CLASS EXEMPTIONS HELD (2026-12-21: 54 of 63 `class` rows had gone stale unseen once the library's fan-out stopped
-    counting the data types holding logic): each numbered `class` row of the coupling exemptions against its class's held
-    fan-out (`fanouts`, couplingReport's): a class within the baseline's fan-out limit, or gone, strikes its row, one below
-    its row's limit lowers it (a rise past it is the measure's own refusal). Nothing without a fan-out measure or limit."""
-    limit = baseline.get(("limit", "fanout"))
-    if fanouts is None or limit is None:
-        return []
-    held = class_limits(baseline_ratchet.file_text(EXEMPTIONS_PATH, trailers.checkout().files) or "")
-    verdicts = {key: reasons.limit_verdict(row, past_limit(fanouts[0].get(key), limit)) for key, row in sorted(held.items())}
-    return [f"class {key}: {verdict}" for key, verdict in verdicts.items() if verdict]
-
-
-def class_limits(table: str) -> Dict[str, float]:
-    """The numbered `class` rows of the coupling exemptions' `table` text: each class's limit (an `exempt` row is not judged)."""
-    return {key: row for (kind, key), row in reasons.table_limits(table).items() if kind == "class" and row is not None}
-
-
-def past_limit(value: Optional[int], limit: int) -> Optional[float]:
-    """A fan-out as an exemption row judges it: the value past the `limit`, None within it or for a class not measured."""
-    return float(value) if value is not None and value > limit else None

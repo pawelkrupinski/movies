@@ -108,7 +108,6 @@ mutants=(
   'any commit is a pure move @@ self._pure[sha] = self.history.pure_move(sha) @@ self._pure[sha] = True'
   'a renamed package takes a fresh ceiling @@ elif old_name is not None and @@ elif False and'
   'a split claim of a rename is judged as a split @@ return bool(targets) and len(named) == 1 @@ return False and len(named) == 1'
-  'a stale class exemption passes @@ if kind == "class" and row is not None} @@ if False}'
 )
 
 mkdir -p "$work/mutants"

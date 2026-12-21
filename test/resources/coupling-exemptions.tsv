@@ -39,7 +39,6 @@
 # column 5 (the limit): `exempt`, or a number -- a limit of the class's own, above the shared one.
 root	modules.*	2026-11-18	composition root: the composition roots (AppLoader, WorkerMain, AppComponents and the modules.wiring / modules.webwiring traits): every collaboration is wired here (DIP), so their fan-out is the application's size, and their D is a top layer's	exempt
 root	diagnostics.*	2026-11-18	composition root: command-line programs built from the whole stack like a composition root (FilmwebDiff, RosterAudit)	exempt
-root	services.review.ReviewLabelsCli	2026-11-18	composition root: the review answers' command-line program (`web/runMain services.review.ReviewLabelsCli`): its main wires the mirror client, the answer store and every country's review source like a composition root	exempt
 registry	services.cinemas.*Venues	2026-11-18	registry: a city's or chain's venue roster: one entry a venue, each naming the scraper class that reads it -- data, its fan-out is its row count	exempt
 registry	services.cinemas.*ScraperCatalog	2026-11-18	a country's scraper catalogue: one entry a source, each naming its client class -- data, its fan-out is its row count	exempt
 registry	services.cinemas.pl.venues.PolishTowns	2026-11-18	registry: the Polish towns in scrape order: one reference a town's venue roster (pl.venues.*Venues) -- data, its fan-out is its row count	exempt
