@@ -100,7 +100,7 @@ struct MetaPillsView: View {
     var ageRating: String? = nil
 
     var body: some View {
-        let runtime = (runtimeMinutes ?? 0) > 0 ? Self.formatRuntime(runtimeMinutes!) : nil
+        let runtime = (runtimeMinutes ?? 0) > 0 ? Film.runtimeText(minutes: runtimeMinutes!) : nil
         let year = releaseYear.map(String.init)
         let certificate = ageRating
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -151,13 +151,6 @@ struct MetaPillsView: View {
             .font(.system(size: 13, weight: .medium))
             .foregroundColor(Color(white: 0.53))
             .padding(.vertical, 3)
-    }
-
-    static func formatRuntime(_ totalMinutes: Int) -> String {
-        let hours = totalMinutes / 60, minutes = totalMinutes % 60
-        if hours == 0 { return "\(minutes)min" }
-        if minutes == 0 { return "\(hours)h" }
-        return "\(hours)h \(minutes)min"
     }
 }
 

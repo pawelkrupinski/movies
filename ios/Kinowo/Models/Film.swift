@@ -192,6 +192,18 @@ struct Film: Identifiable, Hashable, Codable {
     }
 }
 
+extension Film {
+    /// The runtime pill's text: "2h 28min", "2h" on a whole hour, "55min" under an hour.
+    /// `test/resources/runtime-format.json` holds it (Android's `formatRuntime` and the web's
+    /// `CardFormat.runtimePill` read the same cases).
+    static func runtimeText(minutes totalMinutes: Int) -> String {
+        let hours = totalMinutes / 60, minutes = totalMinutes % 60
+        if hours == 0 { return "\(minutes)min" }
+        if minutes == 0 { return "\(hours)h" }
+        return "\(hours)h \(minutes)min"
+    }
+}
+
 extension Film.Ratings {
     /// The wire's optional `filmwebRatingPending` (omitted by the server unless true) read as a plain flag: absent is `false`.
     init(from decoder: Decoder) throws {

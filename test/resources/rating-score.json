@@ -1,0 +1,12 @@
+{
+  "_comment": "The IMDb / Filmweb pill's score text: one decimal, always (a whole 7.0 keeps its \".0\"), a dot separator in every locale, a raw score rounded. Read by the web's CardFormatSpec (CardFormat.ratingScore), iOS RatingFormatTests (Film.Ratings.scoreText) and Android RatingFormatTest (oneDecimal).",
+  "cases": [
+    {"score": 7.0, "text": "7.0"},
+    {"score": 8.0, "text": "8.0"},
+    {"score": 7.7, "text": "7.7"},
+    {"score": 6.97571, "text": "7.0"},
+    {"score": 7.84, "text": "7.8"},
+    {"score": 10.0, "text": "10.0"},
+    {"score": 0.0, "text": "0.0"}
+  ]
+}

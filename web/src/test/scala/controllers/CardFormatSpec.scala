@@ -1,7 +1,10 @@
 package controllers
 
+import deploy.RepoFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+
+import play.api.libs.json.{JsObject, Json}
 
 import java.time.{LocalDate, LocalDateTime}
 
@@ -9,6 +12,10 @@ import java.time.{LocalDate, LocalDateTime}
  *  duplicates in the controllers and Twirl partials, so the assertions capture
  *  the pre-refactor output byte-for-byte (the snapshot-stability guard). */
 class CardFormatSpec extends AnyFlatSpec with Matchers {
+
+  /** The `cases` of a vector file of `test/resources/`, which iOS and Android read too. */
+  private def cases(file: String): Seq[JsObject] =
+    (Json.parse(RepoFile.read(RepoFile.locate(s"test/resources/$file"))) \ "cases").as[Seq[JsObject]]
 
   "time" should "render a showtime clock as HH:mm" in {
     CardFormat.time(LocalDateTime.of(2026, 6, 4, 17, 30)) shouldBe "17:30"
@@ -27,12 +34,16 @@ class CardFormatSpec extends AnyFlatSpec with Matchers {
     CardFormat.date(d, LocalDate.of(2026, 12, 30), java.util.Locale.ENGLISH) should endWith (" 2027")
   }
 
-  "runtimePill" should "render the pill form, dropping a whole-hour minutes part" in {
-    CardFormat.runtimePill(148) shouldBe "2h 28min"
-    CardFormat.runtimePill(110) shouldBe "1h 50min"
-    CardFormat.runtimePill(120) shouldBe "2h"
-    CardFormat.runtimePill(55)  shouldBe "0h 55min"
-    CardFormat.runtimePill(60)  shouldBe "1h"
+  "runtimePill" should "render the shared vectors' text for every runtime" in {
+    for (row <- cases("runtime-format.json")) CardFormat.runtimePill((row \ "minutes").as[Int]) shouldBe (row \ "text").as[String]
+  }
+
+  "ratingScore" should "render the shared vectors' one-decimal text, a dot under any locale" in {
+    val previous = java.util.Locale.getDefault
+    try {
+      java.util.Locale.setDefault(java.util.Locale.forLanguageTag("pl-PL"))
+      for (row <- cases("rating-score.json")) CardFormat.ratingScore((row \ "score").as[Double]) shouldBe (row \ "text").as[String]
+    } finally java.util.Locale.setDefault(previous)
   }
 
   "runtimeText" should "render the spaced OG-card form, always showing minutes" in {

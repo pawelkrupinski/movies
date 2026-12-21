@@ -336,6 +336,8 @@ web:controllers.CityTrailingSlashRedirectSpec	web/src/main/resources/routes
 web:controllers.FilmFormatSpec	test/resources/format-token-strip.json
 web:controllers.DateFormatterSpec	test/resources/date-label.json
 web:controllers.FilmListingVectorsSpec	test/resources/film-listing.json
+web:controllers.CardFormatSpec	test/resources/runtime-format.json test/resources/rating-score.json
+repochecks:deploy.DisplayVectorsReadSpec	test/resources/*.json test/resources/display-vectors.tsv web/src/test/* web/src/page/* testkit/src/main/scala/tools/contracts/* ios/Tests/* android/app/src/test/*
 web:controllers.LegalControllerSpec	web/src/main/resources/routes
 web:controllers.RenamedFilmPathRedirectSpec	web/src/main/resources/routes
 web:controllers.ReviewPagesSpec	web/src/test/resources/review/tmdb-movie-4935.json test/resources/fixtures/* web/src/main/resources/routes

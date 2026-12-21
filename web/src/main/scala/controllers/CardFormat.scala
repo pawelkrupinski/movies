@@ -24,11 +24,17 @@ object CardFormat {
   def date(d: LocalDate, today: LocalDate, locale: java.util.Locale): String = DateFormatter.format(d, today, locale)
 
   /** The compact runtime pill text the card / detail templates render between
-   *  `<span class="pill runtime">…</span>` — "2h" when the minutes part is zero,
-   *  otherwise "1h 50min" (matching the inline Twirl conditional this replaced,
-   *  whose `@if` block carries the leading space). Callers guard on `> 0`. */
-  def runtimePill(mins: Int): String =
-    s"${mins / 60}h" + (if (mins % 60 != 0) s" ${mins % 60}min" else "")
+   *  `<span class="pill runtime">…</span>`: "2h" on a whole hour, "55min" under an hour,
+   *  otherwise "1h 50min" -- the cases of `test/resources/runtime-format.json`, which iOS and
+   *  Android read too. Callers guard on `> 0`. */
+  def runtimePill(mins: Int): String = {
+    val (hours, minutes) = (mins / 60, mins % 60)
+    if (hours == 0) s"${minutes}min" else if (minutes == 0) s"${hours}h" else s"${hours}h ${minutes}min"
+  }
+
+  /** The IMDb / Filmweb pill's score: one decimal, always, with a dot in every locale -- the cases of
+   *  `test/resources/rating-score.json`, which iOS and Android read too. */
+  def ratingScore(score: Double): String = "%.1f".formatLocal(java.util.Locale.ROOT, score)
 
   /** The spaced runtime text ("0h 55min" / "1h 42min") the OG city card draws —
    *  always shows the minutes part, distinct from [[runtimePill]] only at a whole

@@ -1,5 +1,5 @@
 @import models.ResolvedRatings
-@import controllers.WebHref
+@import controllers.{CardFormat, WebHref}
 @import controllers.RatingPendingLabel
 @(ratings: Option[ResolvedRatings], pendingLabel: String => String = RatingPendingLabel.english)
 @* No per-pill `onclick` — the /debug data-row's expand-on-click handler
@@ -28,7 +28,7 @@
   <div class="ratings">
     @if(e.imdb.isDefined || e.imdbLinked) {
       <a@for(href <- e.imdbUrl.flatMap(WebHref.of)){ href="@href"} target="_blank" rel="nofollow noopener" class="rating-imdb" @if(e.imdb.isEmpty){title="@pendingLabel(RatingPendingLabel.Imdb)" aria-label="@pendingLabel(RatingPendingLabel.Imdb)" data-i18n-attr="aria-label:@RatingPendingLabel.Imdb;title:@RatingPendingLabel.Imdb"} else {title="IMDb"}>
-        <span class="rating-imdb-label">IMDb</span>@for(r <- e.imdb){<span class="rating-imdb-value">@{f"$r%.1f"}</span>}
+        <span class="rating-imdb-label">IMDb</span>@for(r <- e.imdb){<span class="rating-imdb-value">@CardFormat.ratingScore(r)</span>}
       </a>
     }
     @e.metascore.map { m =>
@@ -41,7 +41,7 @@
     }
     @if(e.filmweb.isDefined || e.filmwebLinked) {
       <a@for(href <- WebHref.of(e.filmwebUrl)){ href="@href"} target="_blank" rel="nofollow noopener" class="rating-fw" @if(e.filmweb.isEmpty){title="@pendingLabel(RatingPendingLabel.Filmweb)" aria-label="@pendingLabel(RatingPendingLabel.Filmweb)" data-i18n-attr="aria-label:@RatingPendingLabel.Filmweb;title:@RatingPendingLabel.Filmweb"} else {title="Filmweb"}>
-        <span class="rating-fw-label">FW</span>@for(r <- e.filmweb){<span class="rating-fw-value">@{f"$r%.1f"}</span>}
+        <span class="rating-fw-label">FW</span>@for(r <- e.filmweb){<span class="rating-fw-value">@CardFormat.ratingScore(r)</span>}
       </a>
     }
   </div>

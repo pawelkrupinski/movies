@@ -1,7 +1,10 @@
 package pl.kinowo.ui.common
 
+import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.kinowo.contracts.SharedVectors
 import java.util.Locale
 
 /**
@@ -12,22 +15,18 @@ import java.util.Locale
  */
 class RatingFormatTest {
 
-    @Test
-    fun `whole-number score keeps the tenths place`() {
-        assertEquals("7.0", oneDecimal(7.0))
-        assertEquals("8.0", oneDecimal(8.0))
+    @Serializable
+    private data class Vectors(val cases: List<Case>) {
+        @Serializable
+        data class Case(val score: Double, val text: String)
     }
 
+    // `test/resources/rating-score.json`, which iOS's RatingFormatTests and the web's CardFormatSpec read too.
     @Test
-    fun `fractional score is shown to one decimal`() {
-        assertEquals("7.7", oneDecimal(7.7))
-    }
-
-    @Test
-    fun `raw score is rounded to one decimal`() {
-        // A real filmweb value: rounds to 7.0 and must still show the ".0".
-        assertEquals("7.0", oneDecimal(6.97571))
-        assertEquals("7.8", oneDecimal(7.84))
+    fun `every case of the shared vectors`() {
+        val v = SharedVectors.load("rating-score.json", Vectors.serializer())
+        assertTrue(v.cases.isNotEmpty())
+        for (case in v.cases) assertEquals("${case.score}", case.text, oneDecimal(case.score))
     }
 
     @Test
