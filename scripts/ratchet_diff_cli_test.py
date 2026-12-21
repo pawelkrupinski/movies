@@ -19,7 +19,7 @@ from harness import cli_harness  # noqa: E402
 
 ROOT = cli_harness.ROOT
 TOOL = cli_harness.tool_path("scripts/ratchet_diff_cli.py", "scripts/ratchet-diff")
-COPIED = ("scripts/ratchet-diff", "scripts/ratchet_diff_cli.py", "scripts/own-checkout", "scripts/lib/seams/tool_files.py",
+COPIED = ("scripts/ratchet-diff", "scripts/ratchet_diff_cli.py", "scripts/file_content.py", "scripts/own-checkout", "scripts/lib/seams/tool_files.py",
           "scripts/lib/seams/in_memory_disk.py", "scripts/lib/atomic.py", "scripts/lib/tool_process.py",
           "scripts/lib/processes/machine.py")
 # A stub measure: logs that it ran, writes its rows into --out unless told not to, and fails as the real ones may
