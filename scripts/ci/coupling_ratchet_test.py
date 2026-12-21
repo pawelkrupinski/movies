@@ -358,10 +358,18 @@ class CouplingRatchetTest(RatchetHarness):
         kept = ("ce\tmodels\t2026-12-16\tclock seam: models reads the one injected clock type, shared by every model\t14\n"
                 "module-edge\tcommon->worker\t2026-12-16\tworker entry: common starts the worker's one scheduler type\t1\n")
         self.commit({"test/resources/quality-exceptions.tsv": kept}, "keep them\n\nCoupling: the clock seam")
-        head = self.commit({BASELINE: rows("module-edge\tcommon->worker\t1", drop=("ce\tmodels",))}, "the kept ce leaves the baseline")
+        head = self.commit({BASELINE: rows(drop=("ce\tmodels",))}, "the kept ce and module edge leave the baseline")
         self.assert_passes(grown, rng=f"{self.base}..{head}")
         self.assert_fails(rows("ce\tmodels\t13", "module-edge\tcommon->worker\t1", drop=("ce\tmodels",)),
                           "ce models: fell to 13, below its exemption's limit 14")
+
+    def test_a_kept_module_edge_is_held_by_its_exception_alone(self):
+        """FROZEN OR EXEMPTED, NEVER BOTH (the owner, 2026-12-21): a `module-edge` kept in the quality exceptions leaves the
+        baseline -- the check holds it without its frozen row (one left frozen beside it is an unrecorded fall: the test above)."""
+        kept = "module-edge\tworker->common\t2026-12-18\tkept module edge: declared sbt dependsOn, worker builds on common\t1\n"
+        self.commit({"test/resources/quality-exceptions.tsv": kept}, "keep it\n\nCoupling: the declared module graph")
+        head = self.commit({BASELINE: rows(drop=("module-edge\tworker->common",))}, "the kept edge leaves the baseline")
+        self.assert_passes(rows(), rng=f"{self.base}..{head}")
 
     def test_a_raised_limit_is_growth(self):
         grown = rows("limit\tfanout\t40", drop=("limit\tfanout",))

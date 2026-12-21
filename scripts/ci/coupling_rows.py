@@ -23,7 +23,7 @@ QUALITY_EXCEPTIONS = "test/resources/quality-exceptions.tsv"
 # two other data rules are kept the same way: a `logic-fanout <class>` (a class's collaborators plus the data types holding
 # logic, past its limit by its role: a composition root, a registry, a class with a fan-out exemption) and a
 # `collaborator-distance <package>` (its D with A over its collaborators alone).
-KEPT_KINDS = ("databag", "datafanout", "ce", "logic-fanout", "collaborator-distance")
+KEPT_KINDS = ("databag", "datafanout", "ce", "module-edge", "logic-fanout", "collaborator-distance")
 REFS_PATH = "test/resources/coupling-fanout-refs.tsv"
 DISTANCE_SPLIT_TOLERANCE = 2  # hundredths a valid split may raise the distance of a package holding X, a piece, or a use
 DISTANCE_CAP = "distance-cap"  # a frozen distance row's ceiling (THE CEILING): it only falls
