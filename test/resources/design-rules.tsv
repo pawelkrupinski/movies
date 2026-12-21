@@ -259,7 +259,6 @@ layer	py	scripts/lib/identity_tooling	5	identity-tools.sh's Python: the refs mea
 layer	py	scripts	6	the repository's tools, beside the CI gates they share code with
 layer	py	scripts/ci/runner_scheduling	0	ci-runner's movies runner scheduler, fetched file by file at a pinned commit: it imports nothing of the repository
 layer	py	scripts/ci	6	the CI and pre-push gates and the measures they hold, beside the tools
-layer	py	scripts/py-quality	7	the migrated tools' list (the rest of the Python quality measure is the shared library's)
 layer	py	.github/scripts	7	the workflows' own steps, over the tools and the library
 layer	py	scripts/ml-identity	7	the identity model experiments, over the CI readers
 layer	py	infra/bin	7	the fleet's operator tools, over the library

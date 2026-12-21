@@ -9,7 +9,7 @@ held by the shared library's gates -- every `.py` and extension-less Python tool
   ratchets.py_types     strict pyright: annotation debt per file (frozen rows, only falling) and every other rule (0), held to
                         test/resources/py-types-baseline.tsv; pyright is the library's pinned one, installed on first use OUTSIDE
                         the checkout; scripts/python-venv's numpy venv is first on its PATH (`pyright-python-env`)
-  the migrated tools    scripts/py-quality/migrated.py: their files are held with NO row (`python-strict-files`: `--strict-files`)
+  the migrated tools    scripts/ratchets_lib/migrated.py: their files are held with NO row (`python-strict-files`: `--strict-files`)
   (fan-out, distance, layers, the data guard, the design lint and the names are the design rules': scripts/design-rules/)
 
   scripts/py-quality-report --check [--range A..B]... [--paths FILE]   both gates' verdicts (exit 1 past a baseline, 2 could not
@@ -29,14 +29,14 @@ import argparse
 import ast
 import os
 import sys
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "py-quality"), os.path.join(HERE, "lib"), os.path.join(HERE, "ratchets_lib")]
+sys.path.insert(0, os.path.join(HERE, "ratchets_lib"))  # the shared library's path and the design rules reader; the tool reads nothing of scripts/lib
 import ratchets_path  # noqa: E402
 
 ratchets_path.enable()
-from ratchets import config, family_python, family_python_run, family_rows, families, imports, js_tools, py_measure, py_quality  # noqa: E402
+from ratchets import config, family_python_run, family_rows, families, imports, js_tools, py_measure, py_quality  # noqa: E402
 from ratchets import py_sources, py_types, pyright_run, tool_git, tool_process  # noqa: E402
 from ratchets.seams.tool_files import Files  # noqa: E402
 import design_rules  # noqa: E402
@@ -86,9 +86,8 @@ def sources_of(args: argparse.Namespace, files: Files) -> Dict[str, str]:
 
 
 def healths_of(args: argparse.Namespace, files: Files) -> List[families.Health]:
-    """Every family of the Python tools and their self-tests, measured in movies' dialect (a Protocol of scripts/lib is seen by the
-    classes importing it)."""
-    return family_python_run.measure(sources_of(args, files), family_python.STRUCTURAL, registry_of(args.root, files).setting("python-library"))
+    """Every family of the Python tools and their self-tests, measured by the library's one rule set."""
+    return family_python_run.measure(sources_of(args, files), registry_of(args.root, files).setting("python-library"))
 
 
 def family_limits() -> families.Limits:

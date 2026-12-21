@@ -132,7 +132,7 @@ JS_QUALITY = re.compile(
 PYTHON_TREES = ("scripts/*", ".github/scripts/*", "infra/bin/*", "infra/nix/bin/*", "infra/nix/files/*",
                 "android/scripts/*", "ios/scripts/*")
 PY_QUALITY = tuple(tree + ".py" for tree in PYTHON_TREES) + (
-    "test/resources/py-quality-baseline.tsv", "test/resources/py-types-baseline.tsv", "scripts/py-quality/*", "scripts/py-quality-report",
+    "test/resources/py-quality-baseline.tsv", "test/resources/py-types-baseline.tsv", "scripts/ratchets_lib/migrated.py", "scripts/py-quality-report",
     "ratchets.tsv",
     "test/resources/design-rules.tsv", "test/resources/design-baseline.tsv", "test/resources/design-exemptions.tsv",
     "test/resources/design-introductions.tsv",

@@ -92,7 +92,7 @@ class EntryTest(unittest.TestCase):
 
 
 class StrictFilesTest(cli_harness.ToolCase):
-    """The migrated tools (scripts/py-quality/migrated.py) through the library's quality gate, in a scratch checkout."""
+    """The migrated tools (scripts/ratchets_lib/migrated.py) through the library's quality gate, in a scratch checkout."""
 
     def setUp(self) -> None:
         super().setUp()
