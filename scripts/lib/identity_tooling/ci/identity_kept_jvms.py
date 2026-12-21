@@ -11,7 +11,7 @@ import os
 import re
 import signal
 import sys
-from typing import Callable, Mapping, Optional, Sequence
+from typing import Callable, List, Mapping, Optional, Sequence
 
 import tool_process
 from processes import machine
@@ -24,6 +24,21 @@ def read(files: Files, path: str) -> str:
         return files.read_text(path).rstrip("\n")
     except OSError:
         return ""
+
+
+def is_older_tree(present: bool, stem_name: str, key: str, text: str, tree: str) -> bool:
+    """Whether a `.tree` file is an older code of this tree: there, under another key, naming this tree."""
+    return present and stem_name != key and text == tree
+
+
+def stop_note(stopped: bool, said: str) -> str:
+    """What to say of an older JVM: `said` when one was running."""
+    return said if stopped else ""
+
+
+def forgotten(pidf: str, forget: Sequence[str]) -> List[str]:
+    """The files that go with a pid file: its stem plus each suffix."""
+    return [pidf[:-len(".pid")] + suffix for suffix in forget]
 
 
 def remove(files: Files, *paths: str) -> None:
@@ -100,12 +115,16 @@ class KeptJvmFiles:
     def stop_all(self, forget: Sequence[str] = (".sock", ".tree")) -> None:
         """--stop-served: every kept JVM stopped, its pid file and its `forget` files removed."""
         for pidf in self.files.matching(self.dir, "*.pid"):
-            if not self.files.is_file(pidf):
-                continue
-            if self.stop(read(self.files, pidf)):
-                self.log(f"stopped the kept JVM {read(self.files, pidf)}")
-            stem = pidf[:-len(".pid")]
-            remove(self.files, pidf, *(stem + suffix for suffix in forget))
+            self.stop_served(pidf, forget)
+
+    def stop_served(self, pidf: str, forget: Sequence[str]) -> None:
+        """One kept JVM stopped (a pid file that is no file is skipped), its pid file and `forget` files removed."""
+        if not self.files.is_file(pidf):
+            return
+        pid = read(self.files, pidf)
+        stopped = self.stop(pid)
+        self.say(f"stopped the kept JVM {pid}" if stopped else "")
+        remove(self.files, pidf, *forgotten(pidf, forget))
 
     def start(self, shell: Callable[[str, Sequence[str]], object], label: str, tree: str, key: str, keeper: str,
               java: Sequence[str]) -> str:
@@ -119,8 +138,22 @@ class KeptJvmFiles:
     def drop_older(self, key: str, tree: str, said: str = "") -> None:
         """An older code of this tree (an edit of this checkout) keeps no JVM of its own; each one stopped is `said`."""
         for treef in self.files.matching(self.dir, "*.tree"):
-            stem = treef[:-len(".tree")]
-            if self.files.is_file(treef) and os.path.basename(stem) != key and read(self.files, treef) == tree:
-                if self.stop(read(self.files, stem + ".pid")) and said:
-                    self.log(said)
-                remove(self.files, treef, stem + ".pid", stem + ".sock")
+            self.drop_if_older(treef, key, tree, said)
+
+    def drop_if_older(self, treef: str, key: str, tree: str, said: str) -> None:
+        stem = treef[:-len(".tree")]
+        present = self.files.is_file(treef)
+        text = read(self.files, treef) if present else ""
+        older = is_older_tree(present, os.path.basename(stem), key, text, tree)
+        if older:
+            self.drop(stem, treef, said)
+
+    def drop(self, stem: str, treef: str, said: str) -> None:
+        """One older JVM stopped (`said` when it was running), its files removed."""
+        stopped = self.stop(read(self.files, stem + ".pid"))
+        self.say(stop_note(stopped, said))
+        remove(self.files, treef, stem + ".pid", stem + ".sock")
+
+    def say(self, text: str) -> None:
+        if text:
+            self.log(text)

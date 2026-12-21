@@ -18,7 +18,8 @@ from __future__ import annotations
 import os
 import re
 import secrets
-from typing import MutableMapping, Optional, Tuple
+from functools import partial
+from typing import MutableMapping, Optional, Sequence, Tuple
 
 from processes import machine
 from seams.tool_files import Files
@@ -40,13 +41,22 @@ def main_ci_over(files: Files, env: MutableMapping[str, str], remote: str, commi
 
 
 def laid_over(env: MutableMapping[str, str], remote: str, commit: str, prefix: str) -> Optional[str]:
-    if any(machine.status(["git", *step], env=env) != 0 for step in main_ci_steps(remote, commit)):
-        return None
+    laid = all(map(partial(step_succeeded, env), main_ci_steps(remote, commit)))
+    return tree_committed(env, commit, main_ci_message(prefix, remote, commit)) if laid else None
+
+
+def step_succeeded(env: MutableMapping[str, str], step: Sequence[str]) -> bool:
+    return machine.status(["git", *step], env=env) == 0
+
+
+def tree_committed(env: MutableMapping[str, str], commit: str, message: str) -> Optional[str]:
+    """The index's tree committed over `commit`; None when git made no tree."""
     code, tree = machine.captured(["git", "write-tree"], env=env)
-    if code != 0:
-        return None
-    code, out = machine.captured(["git", "commit-tree", tree.strip(), "-p", commit, "-m",
-                                  main_ci_message(prefix, remote, commit)], env=env)
+    return commit_made(env, tree.strip(), commit, message) if code == 0 else None
+
+
+def commit_made(env: MutableMapping[str, str], tree: str, commit: str, message: str) -> Optional[str]:
+    code, out = machine.captured(["git", "commit-tree", tree, "-p", commit, "-m", message], env=env)
     return out.strip() if code == 0 else None
 
 

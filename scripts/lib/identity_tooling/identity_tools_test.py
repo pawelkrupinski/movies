@@ -258,5 +258,27 @@ class IdentityToolingDecisionsTest(unittest.TestCase):
         self.assertEqual("sh", identity_ref_trees.java_argv(["java"], [], "cp", ["M"], "/out")[0])
 
 
+class DispatchAndJvmDecisionsTest(unittest.TestCase):
+    def test_a_dispatch_without_a_run_or_a_start_is_a_named_failure(self) -> None:
+        from identity_tooling.ci import identity_dispatch
+        identity_dispatch.require_dispatched(True, "w.yml", "b")
+        with self.assertRaises(identity_dispatch.DispatchFailed):
+            identity_dispatch.require_dispatched(False, "w.yml", "b")
+        self.assertEqual("1", identity_dispatch.required_run("1", "p" * 40, "b"))
+        with self.assertRaises(identity_dispatch.DispatchFailed) as caught:
+            identity_dispatch.required_run(None, "p" * 40, "b")
+        self.assertTrue(caught.exception.run_may_exist)
+
+    def test_an_older_tree_file_is_one_there_under_another_key_naming_this_tree(self) -> None:
+        from identity_tooling.ci import identity_kept_jvms as jvms
+        self.assertTrue(jvms.is_older_tree(True, "old", "new", "t", "t"))
+        self.assertFalse(jvms.is_older_tree(False, "old", "new", "t", "t"))
+        self.assertFalse(jvms.is_older_tree(True, "new", "new", "t", "t"))
+        self.assertFalse(jvms.is_older_tree(True, "old", "new", "u", "t"))
+        self.assertEqual("said", jvms.stop_note(True, "said"))
+        self.assertEqual("", jvms.stop_note(False, "said"))
+        self.assertEqual(["/d/a.sock", "/d/a.tree"], jvms.forgotten("/d/a.pid", [".sock", ".tree"]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -187,7 +187,7 @@ class Bases:
         """The bases not stored, replayed here: the first seed decides whether the base compiles."""
         base = self.compiling_base(default, 0, seeds)
         for seed in seeds:
-            self.store_seed(base, seed, first)
+            self.store_seed(base, seed, seeds[0])
         self.git("worktree", "remove", "--force", self.checkout_dir())
 
     def seed_dir(self, seed: str) -> str:
