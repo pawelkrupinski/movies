@@ -7,15 +7,15 @@ import contextlib
 import io
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [HERE]
+sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "lib")]
 import file_quality_report  # noqa: E402
+from harness import cli_harness  # noqa: E402
 
 REGISTRY = ("setting\tdesign-rules\ttest/resources/design-rules.tsv\nsetting\tbaselines-dir\ttest/resources\n"
             "quality-language\tnix\tbaseline=test/resources/nix-quality-baseline.tsv\n")
@@ -33,8 +33,8 @@ class FileQualityReportTest(unittest.TestCase):
         self.write("ratchets.tsv", REGISTRY)
         self.write("test/resources/nix-quality-baseline.tsv", BASELINE)
         self.write("a.nix", "{ }\n")
-        for command in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
-            subprocess.run(["git", *command], cwd=self.root, check=True)
+        cli_harness.scratch_repo(self.root)
+        cli_harness.commit_all(self.root, "x")
         os.chdir(self.root)
 
     def write(self, path: str, text: str) -> None:
@@ -43,7 +43,7 @@ class FileQualityReportTest(unittest.TestCase):
 
     def track(self, path: str, text: str) -> None:
         self.write(path, text)
-        subprocess.run(["git", "add", path], cwd=self.root, check=True)
+        cli_harness.scratch_git(self.root, "add", path)
 
     def run_entry(self, *argv: str) -> int:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
