@@ -115,7 +115,7 @@ import argparse
 import os
 import subprocess
 import sys
-from typing import Callable, Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "lib")]  # trailers.py beside it, tool_python in lib
@@ -136,14 +136,16 @@ from trailers import text_at as file_at  # noqa: E402
 Renamed = Dict[Tuple[str, str], str]
 
 
+def ref_lines(frozen: Iterable[str], targets: Mapping[str, Iterable[str]]) -> List[str]:
+    """`<class><TAB><target>` for each frozen class and each of its references, sorted."""
+    return [f"{cls}\t{target}" for cls in sorted(frozen) for target in sorted(targets.get(cls, ()))]
+
+
 def refs(current_path: str, fanouts_path: str) -> int:
     """Each frozen class's reference set, `<class><TAB><target>` a line, sorted (the module docstring's `refs`)."""
     frozen = of_kind(parse(ci_machine.read_text(current_path)), "fanout")
     fanouts = read_fanouts(fanouts_path)
-    targets = fanouts[1] if fanouts else {}
-    for cls in sorted(frozen):
-        for target in sorted(targets.get(cls, ())):
-            print(f"{cls}\t{target}")
+    say_lines(ref_lines(frozen, fanouts[1] if fanouts else {}))
     return 0
 
 
@@ -294,31 +296,62 @@ def check_range(rng: str, baseline: Rows, fanouts: Optional[Fanouts], renamed: R
     return failed
 
 
+def ranks_of(layers_path: str) -> Dict[str, int]:
+    """The package ranks of the layers table; none when the table is not there."""
+    return parse_layers(ci_machine.read_text(layers_path))[2] if ci_machine.exists(layers_path) else {}
+
+
+def edges_of(edges_path: str) -> Edges:
+    """The class-reference edges the report kept; none when no file is named."""
+    return read_edges(ci_machine.read_text(edges_path)) if edges_path else {}
+
+
+def prefixed(prefix: str, lines: List[str]) -> List[str]:
+    """Each line under the prefix."""
+    return [f"{prefix}{line}" for line in lines]
+
+
+def say_lines(lines: List[str]) -> None:
+    """Each line to stdout."""
+    sys.stdout.write("".join(f"{line}\n" for line in lines))
+
+
+def exit_code(failed: bool) -> int:
+    """1 when anything failed."""
+    return 1 if failed else 0
+
+
+def check_ranges(ranges: List[str], baseline: Rows, fanouts: Optional[Fanouts], renamed: Renamed, layers_path: str,
+                 table: str) -> bool:
+    """Whether any pushed range's commits break a rule."""
+    failed = False
+    for rng in ranges:
+        failed |= check_range(rng, baseline, fanouts, renamed, layers_path, table)
+    return failed
+
+
 def check(current_path: str, baseline_path: str, ranges: List[str], layers_path: str = LAYERS_PATH,
           edges_path: str = "", fanouts_path: str = "", collaborators_path: str = "") -> int:
     current, baseline = parse(ci_machine.read_text(current_path)), parse(ci_machine.read_text(baseline_path))
-    ranks = parse_layers(ci_machine.read_text(layers_path))[2] if ci_machine.exists(layers_path) else {}
+    ranks = ranks_of(layers_path)
     fanouts = read_fanouts(fanouts_path)
-    edges: Edges = read_edges(ci_machine.read_text(edges_path)) if edges_path else {}
+    edges = edges_of(edges_path)
     failed = recorded_cycles(baseline, baseline_path)
     table = quality_exceptions_text()
     failed |= baseline_ratchet.say_lines(f"THE KEPT CE, MODULE EDGES AND DATA BAGS ({QUALITY_EXCEPTIONS}) do not hold:",
                                          kept_verdicts(current, table), "A kept row stays at its limit: lower it with a fall.")
     current = unkept(current, table)
     renamed, rename_notes, rename_refused = renames_of(ranges, current, baseline)
-    for note in rename_notes:
-        print(f"coupling: {note}")
+    say_lines(prefixed("coupling: ", rename_notes))
     failed |= say_violations(violations(current, baseline, ranks, edges, renamed), baseline_path)
-    for r in rename_refused:
-        print(f"  no rename credit: {r}")
-    for rng in ranges:
-        failed |= check_range(rng, baseline, fanouts, renamed, layers_path, table)
+    say_lines(prefixed("  no rename credit: ", rename_refused))
+    failed |= check_ranges(ranges, baseline, fanouts, renamed, layers_path, table)
     failed |= check_verdicts(rise_refused, ranges, collaborators_path, fanouts_path, risen_fanouts(current, baseline))
     failed |= baseline_ratchet.refused_falls("COUPLING", baseline_path, "scripts/coupling-report --update",
                                              falls(current, baseline))
     if not failed:
         print(f"coupling: within {baseline_path} ({len(current)} rows)")
-    return 1 if failed else 0
+    return exit_code(failed)
 
 
 

@@ -175,5 +175,25 @@ class HarnessAaTest(unittest.TestCase):
         self.assertIn("scripts/ci/identity-takes-check.sh", paths, "the takes harness is a harness path too")
 
 
+class DispatchAndLinesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, HERE)
+        import harness_aa
+        self.aa = harness_aa
+
+    def test_every_command_has_a_handler_and_an_unknown_one_is_judge(self) -> None:
+        self.assertEqual({"decide", "since", "takes", "moved", "judge"}, set(self.aa.COMMANDS))
+
+    def test_an_unknown_since_is_said_only_when_given_and_not_an_ancestor(self) -> None:
+        self.assertEqual("", self.aa.unknown_since("", "h" * 40, False))
+        self.assertEqual("", self.aa.unknown_since("s" * 40, "h" * 40, True))
+        self.assertIn("is unknown here or no ancestor of", self.aa.unknown_since("s" * 40, "h" * 40, False))
+        self.assertFalse(self.aa.is_ancestor("", "h"))
+
+    def test_the_verdict_lines_say_whether_and_which(self) -> None:
+        self.assertEqual("harness-aa=true\nharness-aa-paths=a b", self.aa.verdict_lines(["a", "b"]))
+        self.assertEqual("harness-aa=false\nharness-aa-paths=", self.aa.verdict_lines([]))
+
+
 if __name__ == "__main__":
     unittest.main()

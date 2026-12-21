@@ -52,16 +52,11 @@ mixed	scripts/ci/commit_rules_ci.py:CommitRules.base	6
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.check	9
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.finish	4
 mixed	scripts/ci/commit_rules_ci.py:CommitRules.rule_sets	5
-mixed	scripts/ci/coupling_ratchet.py:check	7
-mixed	scripts/ci/coupling_ratchet.py:refs	4
 mixed	scripts/ci/coupling_ratchet.py:split_check	4
 mixed	scripts/ci/coupling_splits.py:split_credit	9
-mixed	scripts/ci/decodo-probe.py:probe	5
 mixed	scripts/ci/drift_guard_rules.py:gauges_before_behaviour	9
 mixed	scripts/ci/drift_guard_rules.py:shipped_gauge_problem	6
 mixed	scripts/ci/drift_guard_rules.py:unmet_gauge_claims	6
-mixed	scripts/ci/harness_aa.py:_run	5
-mixed	scripts/ci/harness_aa.py:decide	6
 mixed	scripts/ci/identity_drift_check.py:Check.explore	3
 mixed	scripts/ci/identity_drift_check.py:Check.judged	8
 mixed	scripts/ci/identity_drift_check.py:Check.run	4

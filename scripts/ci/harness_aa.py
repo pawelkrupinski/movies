@@ -44,7 +44,7 @@ import io
 import json
 import os
 import sys
-from typing import Any, Mapping, Tuple
+from typing import Any, Callable, Mapping, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
@@ -68,20 +68,36 @@ def watched_hits(diff_stdout: str, watched: list[str]) -> list[str]:
     return sorted(p for p in diff_stdout.split("\n") if p and any(p.startswith(w) for w in watched))
 
 
-def decide(files: Files, head: str, since: str, paths_file: str) -> int:
-    ancestor = bool(since) and tool_git.Git.here().ok("merge-base", "--is-ancestor", since, head, quiet=True)
-    base = range_base(head, since, ancestor)
+def is_ancestor(since: str, head: str) -> bool:
+    """Whether `since` names a commit that is an ancestor of the head."""
+    return bool(since) and tool_git.Git.here().ok("merge-base", "--is-ancestor", since, head, quiet=True)
+
+
+def unknown_since(since: str, head: str, ancestor: bool) -> str:
+    """What to say of a `since` that is unknown here or no ancestor ("" when it is fine or none)."""
     if since and not ancestor:
-        print(f"harness-aa: {since[:12]} is unknown here or no ancestor of {head[:12]}: judging the parent alone",
-              file=sys.stderr)
+        return f"harness-aa: {since[:12]} is unknown here or no ancestor of {head[:12]}: judging the parent alone"
+    return ""
+
+
+def verdict_lines(hit: list[str]) -> str:
+    """The two output lines: whether a watched path changed, and which."""
+    return f"harness-aa={'true' if hit else 'false'}\nharness-aa-paths={' '.join(hit)}"
+
+
+def decide(files: Files, head: str, since: str, paths_file: str) -> int:
+    ancestor = is_ancestor(since, head)
+    base = range_base(head, since, ancestor)
+    unknown = unknown_since(since, head, ancestor)
+    if unknown:
+        print(unknown, file=sys.stderr)
     diff = tool_git.Git.here().call("diff", "--name-only", "--no-renames", base, head, quiet=True)
     if diff.code != 0:
         print(f"harness-aa: could not diff {base}..{head}: {diff.stderr.strip()}", file=sys.stderr)
         return 2
     watched = prefixes(files, paths_file)
     hit = watched_hits(diff.stdout, watched)
-    print(f"harness-aa={'true' if hit else 'false'}")
-    print(f"harness-aa-paths={' '.join(hit)}")
+    print(verdict_lines(hit))
     return 0
 
 
@@ -175,17 +191,34 @@ def _options(rest: list[str]) -> dict[str, str]:
     return opts
 
 
-def _run(command: str, opts: dict[str, str], files: Files) -> int:
-    if command == "decide":
-        return decide(files, opts["head"], opts.get("since", ""), opts.get("paths", PATHS))
-    if command == "since":
-        print(since(int(opts["run-id"]), json.load(sys.stdin)))
-        return 0
-    if command == "takes":
-        return takes(files, opts["cc"], opts["a"], opts["b"])
-    if command == "moved":
-        return moved(files, opts["cc"], opts["a"], opts["b"])
+def _decide(opts: dict[str, str], files: Files) -> int:
+    return decide(files, opts["head"], opts.get("since", ""), opts.get("paths", PATHS))
+
+
+def _since(opts: dict[str, str], files: Files) -> int:
+    print(since(int(opts["run-id"]), json.load(sys.stdin)))
+    return 0
+
+
+def _takes(opts: dict[str, str], files: Files) -> int:
+    return takes(files, opts["cc"], opts["a"], opts["b"])
+
+
+def _moved(opts: dict[str, str], files: Files) -> int:
+    return moved(files, opts["cc"], opts["a"], opts["b"])
+
+
+def _judge(opts: dict[str, str], files: Files) -> int:
     return judge(files, opts["cc"], int(opts["code"]), opts["verdict"])
+
+
+COMMANDS: dict[str, Callable[[dict[str, str], Files], int]] = {
+    "decide": _decide, "since": _since, "takes": _takes, "moved": _moved, "judge": _judge}
+
+
+def _run(command: str, opts: dict[str, str], files: Files) -> int:
+    """The command's handler (any other name is `judge`'s, as before)."""
+    return COMMANDS.get(command, _judge)(opts, files)
 
 
 def main(argv: list[str], files: Files) -> int:

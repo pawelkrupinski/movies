@@ -1324,5 +1324,24 @@ class VerdictReportTest(unittest.TestCase):
         self.assertEqual([], coupling_verdicts.unrecorded_lines([]))
 
 
+class RatchetLinesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        sys.path.insert(0, HERE)
+        import coupling_ratchet
+        self.ratchet = coupling_ratchet
+
+    def test_references_are_listed_class_then_target_each_sorted(self) -> None:
+        lines = self.ratchet.ref_lines({"b.B", "a.A"}, {"a.A": {"z.Z", "y.Y"}, "b.B": set()})
+        self.assertEqual(["a.A\ty.Y", "a.A\tz.Z"], lines)
+
+    def test_lines_are_prefixed_and_the_exit_code_follows_the_failure(self) -> None:
+        self.assertEqual(["p: a", "p: b"], self.ratchet.prefixed("p: ", ["a", "b"]))
+        self.assertEqual((0, 1), (self.ratchet.exit_code(False), self.ratchet.exit_code(True)))
+
+    def test_no_layers_table_or_edges_file_means_no_ranks_and_no_edges(self) -> None:
+        self.assertEqual({}, self.ratchet.ranks_of("/nonexistent/layers.tsv"))
+        self.assertEqual({}, self.ratchet.edges_of(""))
+
+
 if __name__ == "__main__":
     unittest.main()

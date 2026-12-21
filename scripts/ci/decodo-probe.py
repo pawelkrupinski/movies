@@ -12,7 +12,7 @@ import os
 import sys
 import urllib.error
 import urllib.parse
-from typing import Tuple
+from typing import Any, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -26,19 +26,35 @@ URL = "https://kinowo.net/"
 TIMEOUT = 20
 
 
+def status_of(opener: Any, request: Any, timeout: float) -> int:
+    """The HTTP status of the request through the proxy (an error status is an answer too)."""
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            return int(response.status)
+    except urllib.error.HTTPError as error:
+        return int(error.code)
+
+
+def failure_text(error: Exception) -> str:
+    """A failure to reach the origin through the proxy, its credentials redacted."""
+    return "FAIL " + headers.redact("%s" % (getattr(error, "reason", None) or error))
+
+
+def answer(status: int) -> Tuple[bool, str]:
+    """(passed, text) of an origin's status: below 500 passes."""
+    return (True, "ok %s" % status) if status < 500 else (False, "FAIL origin answered %s" % status)
+
+
 def probe(host: str, port: int, user: str, password: str, url: str = URL, timeout: float = TIMEOUT) -> Tuple[bool, str]:
     """(passed, text) for one port."""
     proxy = "http://%s:%s@%s:%s" % (urllib.parse.quote(user, safe=""), urllib.parse.quote(password, safe=""), host, port)
     opener = ci_machine.no_redirect_opener(proxy)
     request = ci_machine.http_request(url, method="HEAD", headers={"User-Agent": "kinowo-decodo-probe"})
     try:
-        with opener.open(request, timeout=timeout) as response:
-            status = response.status
-    except urllib.error.HTTPError as error:
-        status = error.code
+        status = status_of(opener, request, timeout)
     except Exception as error:  # noqa: BLE001 -- any failure is a proxy-side failure, never a traceback
-        return False, "FAIL " + headers.redact("%s" % (getattr(error, "reason", None) or error))
-    return (True, "ok %s" % status) if status < 500 else (False, "FAIL origin answered %s" % status)
+        return False, failure_text(error)
+    return answer(status)
 
 
 def main():

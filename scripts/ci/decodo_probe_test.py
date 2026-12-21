@@ -48,5 +48,13 @@ class DecodoProbeTest(unittest.TestCase):
         self.assertTrue(out.getvalue().startswith("::error::DECODO_PROXY_USER"))
 
 
+class AnswerTest(unittest.TestCase):
+    def test_an_origin_status_below_500_passes_and_a_failure_hides_its_credentials(self) -> None:
+        self.assertEqual((True, "ok 200"), probe.answer(200))
+        self.assertEqual((True, "ok 404"), probe.answer(404))
+        self.assertEqual((False, "FAIL origin answered 502"), probe.answer(502))
+        self.assertTrue(probe.failure_text(OSError("refused")).startswith("FAIL "))
+
+
 if __name__ == "__main__":
     unittest.main()
