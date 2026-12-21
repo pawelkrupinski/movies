@@ -10,6 +10,7 @@ scripts/lib/pre_push_hook/plan/pre_push_lints.py
 scripts/lib/pre_push_hook/plan/pre_push_modes.py
 scripts/lib/pre_push_hook/pre_push_names.py
 scripts/lib/pre_push_hook/pre_push_run.py
+scripts/lib/pre_push_hook/pre_push_steps.py
 scripts/lib/pre_push_hook/plan/pre_push_repo.py
 scripts/lib/pre_push_hook/pre_push_push.py
 scripts/lib/pre_push_hook/pre_push_reuse.py

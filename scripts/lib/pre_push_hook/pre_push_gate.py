@@ -27,7 +27,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Protocol, Sequence, Tuple
+from typing import Dict, List, NamedTuple, Optional, Protocol, Sequence, Tuple
 
 from processes import machine
 from pre_push_hook.plan import pre_push_paths as paths_of
@@ -215,50 +215,55 @@ class Gate:
         return self.fixes(ranges, reading), reading.state
 
     def read_workflow(self, index: int, reading: "Reading") -> None:
-        workflow = GATING_WORKFLOWS[index]
         code, out, errors = self.read_verdict(index)
-        if code != 0:
-            self.say.warn(unread_warning(workflow, code, errors, self.asking.seconds, self.attempts))
-            reading.unread.append(f"{workflow}'s verdict unread")
-            reading.state += f" {index}:unread"
-            return
-        verdict = self.complete(index, parsed(out))
-        if verdict is None:
-            reading.state += f" {index}:none"
-            return
-        reading.state += f" {index}:{verdict.conclusion}:{verdict.run}"
-        if verdict.conclusion == "success":
-            return
-        only = self.unproven_only(index, verdict.run)
-        if only is not None:
-            self.say.warn(f"{workflow}'s run {verdict.run} is red only in checks no green run has proven yet: it "
-                          f"REPORTS, it does not gate ({only}; {REGISTRY})")
-            reading.state += ":report-only"
-            return
-        reading.reds.append(verdict.run)
-        reading.episodes[index] = verdict.episode
-        self.say.warn(f"{workflow} is RED on main: run {verdict.run} ({verdict.conclusion}) {verdict.url}")
-        note = episode_note(verdict.episode)
-        if note:
-            self.say.log(note, True)
+        verdict = self.completed(index, code, out)
+        read = workflow_read(index, WorkflowAsked(code, errors, verdict, self.reported_only(index, verdict)),
+                             self.asking.seconds, self.attempts)
+        reading.absorb(index, read)
+        self.tell(read.said)
 
-    def complete(self, index: int, verdict: Optional[Verdict]) -> Optional[Verdict]:
+    def tell(self, said: Sequence["Said"]) -> None:
+        for line in said:
+            line.deliver(self.say)
+
+    def completed(self, index: int, code: int, out: str) -> Optional[Verdict]:
+        """The workflow's newest decided run, an incomplete one passed over; none when gh did not answer."""
+        if code != 0:
+            return None
+        return self.complete(index, parsed(out))
+
+    def reported_only(self, index: int, verdict: Optional[Verdict]) -> Optional[str]:
+        """Why a red run only reports (`unproven_only`); none for no run, a green one or a run that gates."""
+        if verdict is None or verdict.conclusion == "success":
+            return None
+        return self.unproven_only(index, verdict.run)
+
+    def complete(self, index: int, verdict: Optional[Verdict], passed: Tuple[str, ...] = ()) -> Optional[Verdict]:
         """AN INCOMPLETE RUN IS NO VERDICT (the owner, 2026-11-08: read main's verdict as agentctl does). A red run whose
         failed jobs are aggregates alone -- a run whose takes rows did not all decide, failing only `verdict complete`
         (Identity model convergence #1063) -- is passed over, and the complete run before it decides (at most three).
         Jobs gh cannot say: it stays red (the gate fails closed)."""
-        passed: List[str] = []
-        file = GATING_WORKFLOW_FILES[index]
-        while verdict is not None and verdict.conclusion != "success" and len(passed) < 3:
-            everything = self.failed_jobs(verdict.run, file, everything=True)
-            if not everything or self.failed_jobs(verdict.run, file) != []:
-                break
-            self.say.log(f"{GATING_WORKFLOWS[index]}'s run {verdict.run} is NO VERDICT: only an aggregate failed (an "
-                         "incomplete run); the complete run before it decides", True)
-            passed.append(verdict.run)
-            code, out, _ = self.read_verdict(index, passed)
-            verdict = parsed(out) if code == 0 else None
-        return verdict
+        red = may_pass_over(verdict, len(passed))
+        if red is None:
+            return verdict
+        return self.passed_over(index, red, passed)
+
+    def passed_over(self, index: int, verdict: Verdict, passed: Tuple[str, ...]) -> Optional[Verdict]:
+        if not self.aggregates_only(verdict.run, GATING_WORKFLOW_FILES[index]):
+            return verdict
+        self.say.log(f"{GATING_WORKFLOWS[index]}'s run {verdict.run} is NO VERDICT: only an aggregate failed (an "
+                     "incomplete run); the complete run before it decides", True)
+        passed = (*passed, verdict.run)
+        return self.complete(index, self.verdict_before(index, passed), passed)
+
+    def aggregates_only(self, run: str, file: str) -> bool:
+        """Whether the run failed in aggregates alone (jobs gh cannot say: it did not)."""
+        everything = self.failed_jobs(run, file, everything=True)
+        return bool(everything) and self.failed_jobs(run, file) == []
+
+    def verdict_before(self, index: int, passed: Tuple[str, ...]) -> Optional[Verdict]:
+        code, out, _ = self.read_verdict(index, passed)
+        return parsed(out) if code == 0 else None
 
     def unread(self, ranges: Sequence[str], unread: str) -> bool:
         production = self.production_commits(ranges)
@@ -355,6 +360,66 @@ class Reading:
     unread: List[str] = field(default_factory=no_words)
     reds: List[str] = field(default_factory=no_words)
     episodes: Dict[int, List[str]] = field(default_factory=no_episodes)
+
+    def absorb(self, index: int, read: "WorkflowRead") -> None:
+        self.state += read.state
+        if read.unread:
+            self.unread.append(read.unread)
+        if read.red is not None:
+            self.reds.append(read.red.run)
+            self.episodes[index] = read.red.episode
+
+
+class Said(NamedTuple):
+    """A line the gate says of a workflow: a warning, or a note shown only when the run is verbose."""
+    warning: bool
+    text: str
+
+    def deliver(self, say: Say) -> None:
+        if self.warning:
+            say.warn(self.text)
+        else:
+            say.log(self.text, True)
+
+
+class WorkflowAsked(NamedTuple):
+    """What gh and the registry answered of one gate workflow."""
+    code: int
+    errors: str
+    verdict: Optional[Verdict]
+    only: Optional[str]  # why a red run only reports, when it does
+
+
+class WorkflowRead(NamedTuple):
+    """What reading one gate workflow adds to the Reading: its state, its unread note, its red verdict, the lines to say."""
+    state: str
+    unread: str
+    red: Optional[Verdict]
+    said: List[Said]
+
+
+def may_pass_over(verdict: Optional[Verdict], passed: int) -> Optional[Verdict]:
+    """The verdict when it is a red run still to be looked at for an aggregate-only failure (at most three are passed over)."""
+    return verdict if verdict is not None and verdict.conclusion != "success" and passed < 3 else None
+
+
+def workflow_read(index: int, asked: WorkflowAsked, seconds: int, attempts: int) -> WorkflowRead:
+    """The reading of gate workflow `index` from what was asked of it: unread, none, green, red but report-only, or red."""
+    workflow, verdict = GATING_WORKFLOWS[index], asked.verdict
+    if asked.code != 0:
+        return WorkflowRead(f" {index}:unread", f"{workflow}'s verdict unread", None,
+                            [Said(True, unread_warning(workflow, asked.code, asked.errors, seconds, attempts))])
+    if verdict is None:
+        return WorkflowRead(f" {index}:none", "", None, [])
+    state = f" {index}:{verdict.conclusion}:{verdict.run}"
+    if verdict.conclusion == "success":
+        return WorkflowRead(state, "", None, [])
+    if asked.only is not None:
+        return WorkflowRead(f"{state}:report-only", "", None, [Said(True, f"{workflow}'s run {verdict.run} is red only "
+                            f"in checks no green run has proven yet: it REPORTS, it does not gate ({asked.only}; {REGISTRY})")])
+    note = episode_note(verdict.episode)
+    red = Said(True, f"{workflow} is RED on main: run {verdict.run} ({verdict.conclusion}) {verdict.url}")
+    return WorkflowRead(state, "", verdict, [red, Said(False, note)] if note else [red])
 
 
 def gh_found(path: Optional[str]) -> bool:

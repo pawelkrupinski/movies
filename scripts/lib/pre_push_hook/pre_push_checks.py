@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Dict, List, Mapping, MutableMapping, Optional, Protocol, Sequence, Union
 
 from processes import machine
@@ -30,6 +31,11 @@ def no_state() -> Dict[str, Value]:
 
 def no_names() -> List[str]:
     return []
+
+
+def overridden(base: Mapping[str, str], extra: Optional[Mapping[str, str]]) -> Dict[str, str]:
+    """`base` with `extra`'s variables over it (none: as it is)."""
+    return dict(base, **(extra or {}))
 
 
 class Starter(Protocol):
@@ -56,7 +62,7 @@ class Processes:
         if check not in self.names:
             return UNKNOWN
         self.files.replace_text(self.state_file, json.dumps(self.state))
-        return self.started(self.argv(check, output), dict(self.env, **(env or {})))
+        return self.started(self.argv(check, output), overridden(self.env, env))
 
     def argv(self, check: str, output: Optional[str]) -> List[str]:
         script = f"{os.path.dirname(self.hook)}/../pre_push.py"
@@ -115,32 +121,68 @@ def step_mark(loop: Loop, check: str, edge: str, epoch: float, verdict: str = ""
     loop.say.log(f"STEP {check} {edge} {epoch:.1f}" + (f" {verdict}" if verdict else ""))
 
 
+def output_path(loop: Loop, check: str) -> Optional[str]:
+    """Where a check's output is captured: only under a known-red baseline, which reads it."""
+    return f"{loop.tmp}/output.{check}" if loop.baseline else None
+
+
+def replayed(loop: Loop, output: Optional[str]) -> None:
+    """The captured output said as the check printed it."""
+    if output:
+        loop.say.raw(loop.files.read_text_or(output, ""))
+
+
+class Outcome(Enum):
+    """How a check's process ended."""
+    OK = "status 0"
+    STALLED = "the watchdog left a stall note"
+    FAILED = "any other status"
+
+
+def outcome_of(code: int, stall_note: str) -> Outcome:
+    if code == 0:
+        return Outcome.OK
+    return Outcome.STALLED if stall_note else Outcome.FAILED
+
+
+def settle(loop: Loop, check: str, code: int, took: int, ended: float, stall: str, output: Optional[str]) -> None:
+    """The check's end said and marked, a failure kept in the loop's lists."""
+    note = loop.files.read_text_or(stall, "")
+    saying = {Outcome.OK: lambda: ok(loop, check, took, ended), Outcome.STALLED: lambda: stalled(loop, check, took, ended, note),
+              Outcome.FAILED: lambda: failed_end(loop, check, took, ended, output)}
+    saying[outcome_of(code, note)]()
+
+
+def ok(loop: Loop, check: str, took: int, ended: float) -> None:
+    loop.say.log(f"{check} ok ({took}s)")
+    step_mark(loop, check, "END", ended, "ok")
+
+
+def failed_end(loop: Loop, check: str, took: int, ended: float, output: Optional[str]) -> None:
+    failed(loop, check, took, output)
+    step_mark(loop, check, "END", ended, "FAILED")
+
+
+def stalled(loop: Loop, check: str, took: int, ended: float, note: str) -> None:
+    said = ";".join(note.rstrip("\n").split("\n"))
+    loop.say.raw(f"pre-push STALLED: {check} (no progress for {loop.stall_seconds}s: {said}; ended after {took}s)\n")
+    loop.failed.append(check)
+    loop.stalled.append(check)
+    step_mark(loop, check, "END", ended, "STALLED")
+
+
 def run_one(loop: Loop, check: str) -> None:
     started = machine.monotonic()
     step_mark(loop, check, "START", machine.wall())
     stall, progress = f"{loop.tmp}/stalled.{check}", f"{loop.tmp}/progress.{check}"
     marks = {"KINOWO_PROGRESS_FILE": progress, "KINOWO_STALL_FILE": stall, "KINOWO_GOV_ADMIT_SECONDS": admit_bound(loop)}
     dog = watchdog(loop, check, stall, progress)
-    output = f"{loop.tmp}/output.{check}" if loop.baseline else None
+    output = output_path(loop, check)
     loop.say.flush()
     code = loop.checks.start(check, env=marks, output=output)
-    if output:
-        loop.say.raw(loop.files.read_text_or(output, ""))
+    replayed(loop, output)
     took = int(machine.monotonic() - started)
-    ended = machine.wall()
-    if code == 0:
-        loop.say.log(f"{check} ok ({took}s)")
-        step_mark(loop, check, "END", ended, "ok")
-    elif loop.files.read_text_or(stall, ""):
-        said = ";".join(loop.files.read_text_or(stall, "").rstrip("\n").split("\n"))
-        loop.say.raw(f"pre-push STALLED: {check} (no progress for {loop.stall_seconds}s: {said}; ended after "
-                     f"{took}s)\n")
-        loop.failed.append(check)
-        loop.stalled.append(check)
-        step_mark(loop, check, "END", ended, "STALLED")
-    else:
-        failed(loop, check, took, output)
-        step_mark(loop, check, "END", ended, "FAILED")
+    settle(loop, check, code, took, machine.wall(), stall, output)
     if dog is not None:
         stop_watchdog(dog)
 
@@ -156,9 +198,13 @@ def failed(loop: Loop, check: str, took: int, output: Optional[str]) -> None:
         loop.failed.append(check)
 
 
+def run_unless_skipped(loop: Loop, check: str, skipped: Sequence[str]) -> None:
+    if check in skipped:
+        loop.say.warn(f"{check} SKIPPED (PREPUSH_SKIP)")
+    else:
+        run_one(loop, check)
+
+
 def run_all(loop: Loop, checks: Sequence[str], skipped: Sequence[str]) -> None:
     for check in checks:
-        if check in skipped:
-            loop.say.warn(f"{check} SKIPPED (PREPUSH_SKIP)")
-            continue
-        run_one(loop, check)
+        run_unless_skipped(loop, check, skipped)

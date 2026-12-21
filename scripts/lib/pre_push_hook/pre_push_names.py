@@ -7,6 +7,8 @@ PLAN_MODES = ("--plan", "--compile-plan", "--coupling-plan", "--quality-plan", "
               "--py-quality-plan", "--identity-change", "--unit-plan", "--unit-universe", "--source-lints",
               "--lint-plan", "--per-file-lints", "--script-test-plan", "--failure-summary")
 # the dry runs: each names the file it means, so none is handed over to the pushing checkout's own copy
+# the dry runs that name their own ranges or checks (a push of git's makes none of them)
+DRY_RUNS = ("--range", "--checks-only", "--fast-only", "--verify-only")
 DRY_RUN_MODES = ("--range", "--checks-only", "--fast-only", "--verify-only", "--check")
 # git exports these for the repository being pushed (for a worktree, ITS git dir): cleared once, for every check
 GIT_VARIABLES = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY",

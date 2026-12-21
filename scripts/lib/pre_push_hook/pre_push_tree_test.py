@@ -10,8 +10,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from vcs.temp_trees import abandoned_trees  # noqa: E402
-from pre_push_hook.pre_push_run import long_run_note, remote_and_url  # noqa: E402
-from pre_push_hook.pre_push_tree import cwd_of, hooks_path_moved, is_hook_tree, isolation_of, works_in  # noqa: E402
+from pre_push_hook.pre_push_steps import long_run_note, remote_and_url  # noqa: E402
+from pre_push_hook.pre_push_tree import (cwd_of, first_working_in, hooks_path_moved, is_hook_tree, isolation_of,  # noqa: E402
+                                         sbt_to_find, works_in)
 
 HEAD = "0123456789abcdef"
 
@@ -28,6 +29,23 @@ class IsolationTest(unittest.TestCase):
 
     def test_any_other_live_sbt_sharing_target_needs_a_temporary_checkout(self) -> None:
         self.assertEqual(("a live sbt (pid 42) shares this checkout's target/", False), isolation_of(HEAD, True, 42, False))
+
+
+class LiveSbtTest(unittest.TestCase):
+    def test_the_first_jvm_working_in_the_checkout_is_taken_and_later_ones_are_not_asked(self) -> None:
+        asked = []
+
+        def jvms():
+            for pid, cwd in (("4", "/other"), ("7", os.path.realpath("/tmp")), ("9", "/never")):
+                asked.append(pid)
+                yield pid, cwd
+        self.assertEqual(7, first_working_in(os.path.realpath("/tmp"), jvms()))
+        self.assertEqual(["4", "7"], asked)
+        self.assertIsNone(first_working_in("/x", [("4", "/other"), ("5", "")]))
+
+    def test_a_live_sbt_is_looked_for_only_in_place_and_when_sbt_is_asked(self) -> None:
+        self.assertEqual([True, False, False, False], [sbt_to_find(True, True), sbt_to_find(True, False),
+                                                      sbt_to_find(False, True), sbt_to_find(False, False)])
 
 
 class AbandonedTreesTest(unittest.TestCase):

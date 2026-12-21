@@ -17,6 +17,7 @@ from pre_push_hook.plan import pre_push_modes as modes
 from pre_push_hook.plan import pre_push_plan as planning
 from pre_push_hook import pre_push_push as pushed
 from pre_push_hook import pre_push_reuse as reuse
+from pre_push_hook import pre_push_steps as steps
 from pre_push_hook import pre_push_tree as where
 from pre_push_hook.pre_push_names import GIT_VARIABLES
 from pre_push_hook.plan.pre_push_repo import Recorded, Repo, Say, Terminal
@@ -80,27 +81,35 @@ class Run:
         return check in self.env.get("PREPUSH_SKIP", "").split()
 
     # ── what is pushed ──
-    def read_push(self) -> None:
-        if not (self.args[:1] and self.args[0] in pushed.DRY_RUNS):
-            self.push = pushed.from_stdin(self.repo, self.say, self.stdin.read())
-            self.squash_guard()
-            return
-        if len(self.args) < 2:
-            self.say.raw(f"{self.hook}: line 1: 2: {self.args[0]} A..B\n")
-            raise Ended(1)
-        self.push = pushed.dry_run(self.args)
+    def read_push(self) -> pushed.Push:
+        reading = {steps.PushSource.GIT_STDIN: self.push_from_stdin, steps.PushSource.DRY_WITHOUT_RANGE: self.refuse_dry_run,
+                   steps.PushSource.DRY_RANGE: lambda: pushed.dry_run(self.args)}
+        return reading[steps.push_source(self.args)]()
 
-    def squash_guard(self) -> None:
+    def refuse_dry_run(self) -> pushed.Push:
+        self.say.raw(f"{self.hook}: line 1: 2: {self.args[0]} A..B\n")
+        raise Ended(1)
+
+    def push_from_stdin(self) -> pushed.Push:
+        push = pushed.from_stdin(self.repo, self.say, self.stdin.read())
+        self.squash_guard(push)
+        return push
+
+    def squash_guard(self, push: pushed.Push) -> None:
         """THE SQUASH GUARD: agentctl refuses a push to main returning files to an older main (where it is installed)."""
         agentctl = f"{self.env.get('HOME', '')}/bin/agentctl"
-        if self.push.to_main and where.runnable(agentctl):
-            self.say.flush()
-            if self.squash_check(agentctl) != 0:
-                raise Ended(1)
+        installed = where.runnable(agentctl)
+        if steps.squash_guarded(push.to_main, installed):
+            self.refuse_squash(agentctl, push)
 
-    def squash_check(self, agentctl: str) -> int:
-        return machine.run([agentctl, "prepush-check", "--hook", *remote_and_url(self.args)],
-                           machine.Ran(self.repo.cwd, self.env), self.push.pushed)[0]
+    def refuse_squash(self, agentctl: str, push: pushed.Push) -> None:
+        self.say.flush()
+        if self.squash_check(agentctl, push) != 0:
+            raise Ended(1)
+
+    def squash_check(self, agentctl: str, push: pushed.Push) -> int:
+        return machine.run([agentctl, "prepush-check", "--hook", *steps.remote_and_url(self.args)],
+                           machine.Ran(self.repo.cwd, self.env), push.pushed)[0]
 
     def nothing_pushed(self) -> None:
         if self.push.ranges:
@@ -207,15 +216,26 @@ class Run:
         else:
             self.baseline = path
 
+    def planned_checks(self) -> List[str]:
+        """What the paths select (the checks so far when none changed); the push is blocked when the selection fails."""
+        if not self.paths:
+            return self.checks
+        return self.answered(self.plan(self.paths))
+
+    def answered(self, planned: Optional[List[str]]) -> List[str]:
+        if planned is None:
+            self.say.warn("the selection (scripts/pre_push.py --plan) failed: the push is BLOCKED")
+            raise Ended(1)
+        return planned
+
+    def fast_checks(self) -> List[str]:
+        if not self.push.fast_only:
+            return self.checks
+        return pushed.fast_select(self.repo, self.plan, self.checks, self.paths, self.head)
+
     def select(self) -> None:
-        if self.paths:
-            planned = self.plan(self.paths)
-            if planned is None:
-                self.say.warn("the selection (scripts/pre_push.py --plan) failed: the push is BLOCKED")
-                raise Ended(1)
-            self.checks = planned
-        if self.push.fast_only:
-            self.checks = pushed.fast_select(self.repo, self.plan, self.checks, self.paths, self.head)
+        self.checks = self.planned_checks()
+        self.checks = self.fast_checks()
         self.verify_extras()
         asked = planning.asked_for(self.env.get("PREPUSH_AFTER_LANDING", ""))
         # the checks a message brings (a Fixes-Red's drift guards and drift rows) run after landing too, unless asked for
@@ -227,19 +247,20 @@ class Run:
     def verify_extras(self) -> None:
         """--verify-only: THE REPO-WIDE SELF-TESTS a changed path's readers hold, and the touched modules' unit tests."""
         self.state["scripttests_readers"] = ""
-        if not self.push.verify_only:
-            return
-        if self.readers_hold():
-            self.state["scripttests_readers"] = "1"
-            self.checks.append("scripttests")
-        if self.ask("--unit-plan", self.paths) and "sbt" not in self.checks:
-            self.checks.insert(0, "sbt")
+        if self.push.verify_only:
+            self.add_verify_checks()
+
+    def add_verify_checks(self) -> None:
+        held = self.readers_hold()
+        extras = steps.verify_extras(held, self.ask("--unit-plan", self.paths), self.checks)
+        self.state["scripttests_readers"] = extras.readers
+        self.checks = extras.checks
 
     def readers_hold(self) -> bool:
         """Whether a changed path is one a REPO-WIDE self-test reads (run-script-tests --reads: their globs), when the
         script tests are not run anyway."""
         runner = "scripts/run-script-tests"
-        if "scripttests" in self.checks or not self.paths or "--readers" not in self.files.read_text_or(runner, ""):
+        if not steps.readers_wanted(self.checks, self.paths, self.files.read_text_or(runner, "")):
             return False
         return pushed.readers_selected(self.reader_globs(runner), self.paths)
 
@@ -338,20 +359,22 @@ class Run:
                 self.state[name] = self.env.pop(name)
 
     def run_checks(self, key: Optional[str]) -> int:
-        self.check_state()
         cwd = self.place()
-        self.state["tree"] = self.tree or ""
+        self.check_state()
         self.starter.cwd = cwd
-        scripts = os.path.realpath(f"{os.path.dirname(self.hook)}/..")
-        watch = f"{scripts}/stall-watch"
-        loop = running.Loop(self.starter, self.say, self.files, cwd, self.env, self.tmp,
+        loop = self.check_loop(cwd)
+        self.say.log(steps.run_banner(self.checks, self.paths))
+        running.run_all(loop, self.checks, self.env.get("PREPUSH_SKIP", "").split())
+        return self.verdict(loop, key)
+
+    def check_loop(self, cwd: str) -> running.Loop:
+        """What the check loop runs with: the stall watchdog (this hook's own, else the checkout's) and the baseline's text."""
+        watch = f"{os.path.realpath(f'{os.path.dirname(self.hook)}/..')}/stall-watch"
+        return running.Loop(self.starter, self.say, self.files, cwd, self.env, self.tmp,
                             watch if self.files.is_file(watch) else f"{self.repo.cwd}/scripts/stall-watch",
                             self.env.get("PREPUSH_STALL_SECONDS", "1200"),
                             self.files.read_text_or(self.baseline, "") if self.baseline else "", self.base_commit,
                             self.temp_roots())
-        self.say.log(f"{' '.join(self.checks)} — for {len(self.paths) or 1} changed path(s)")
-        running.run_all(loop, self.checks, self.env.get("PREPUSH_SKIP", "").split())
-        return self.verdict(loop, key)
 
     def temp_roots(self) -> List[str]:
         tmpdir = self.env.get("TMPDIR", "")
@@ -364,13 +387,20 @@ class Run:
     def verdict(self, loop: running.Loop, key: Optional[str]) -> int:
         self.failed_checks = list(loop.failed)
         seconds = self.seconds()
-        if loop.failed:
-            for note in blocked_notes(loop.failed, seconds, self.baseline_note):
-                self.say.warn(note)
-            self.keep_tmp = True
-            return 75 if loop.stalled else 1
+        status = steps.blocked_status(loop.failed, loop.stalled)
+        if status:
+            return self.blocked(loop.failed, seconds, status)
+        return self.cleared(loop, key, seconds)
+
+    def blocked(self, failed: Sequence[str], seconds: int, status: int) -> int:
+        for note in steps.blocked_notes(failed, seconds, self.baseline_note):
+            self.say.warn(note)
+        self.keep_tmp = True
+        return status
+
+    def cleared(self, loop: running.Loop, key: Optional[str], seconds: int) -> int:
         self.store(key)
-        self.say.log(clear_note(loop.known, seconds))
+        self.say.log(steps.clear_note(loop.known, seconds))
         self.long_run_warning()
         return 0
 
@@ -387,22 +417,26 @@ class Run:
         machine.output(["find", folder, "-type", "f", "-mtime", "+14", "-delete"])
 
     def long_run_warning(self) -> None:
-        note = long_run_note(self.args, self.seconds(), int(self.env.get("PREPUSH_LONG_SECONDS", "300")))
+        note = steps.long_run_note(self.args, self.seconds(), int(self.env.get("PREPUSH_LONG_SECONDS", "300")))
         if note:
             self.say.warn(note)
 
     def go(self) -> int:
-        self.read_push()
+        self.push = self.read_push()
         self.nothing_pushed()
         self.gate()
         self.read_changed()
         self.read_baseline()
         self.select()
-        if self.env.get("PREPUSH_LIST") == "1":
-            self.say.raw("".join(c + "\n" for c in self.checks if c), False)
-            return 0
-        if not self.checks and not self.push.fast_only:
-            return 0
+        following = {steps.Next.LIST_CHECKS: self.list_checks, steps.Next.NOTHING_TO_RUN: lambda: 0,
+                     steps.Next.RUN_CHECKS: self.run_selected}
+        return following[steps.next_after_selection(self.env.get("PREPUSH_LIST"), self.checks, self.push.fast_only)]()
+
+    def list_checks(self) -> int:
+        self.say.raw("".join(c + "\n" for c in self.checks if c), False)
+        return 0
+
+    def run_selected(self) -> int:
         self.hold_split()
         return self.run_checks(self.reused())
 
@@ -413,37 +447,6 @@ class Run:
 
     def temporary_left(self) -> bool:
         return bool(self.tmp) and not self.keep_tmp
-
-
-def blocked_notes(failed: Sequence[str], seconds: int, baseline_note: str) -> List[str]:
-    """What to warn of a blocked push: the baseline's note when there is one, then the failed checks and how to bypass."""
-    blocked = (f"blocked by:{''.join(' ' + c for c in failed)} ({seconds}s). Fix, or bypass "
-               f"with PREPUSH_SKIP=\"{' '.join(failed)}\" / --no-verify.")
-    return [baseline_note, blocked] if baseline_note else [blocked]
-
-
-def clear_note(known: Sequence[str], seconds: int) -> str:
-    """The pass's line: all clear, naming main's own known red checks when some failed only there."""
-    if known:
-        return f"all clear but main's own known red:{''.join(' ' + c for c in known)} ({seconds}s)"
-    return f"all clear ({seconds}s)"
-
-
-def long_run_note(args: Sequence[str], took: int, limit: int) -> str:
-    """What to say of a hook that held the push's connection open `took` seconds, `limit` or more; nothing (empty) for a
-    dry run (--range, --checks-only: no connection) or a quick one."""
-    if args[:1] and args[0] in ("--range", "--checks-only") or took < limit:
-        return ""
-    remote = args[0] if args else "<remote>"
-    return (f"this hook ran {took}s with the push's connection open (git connects first): if the push now "
-            "dies with \"closed by remote host\" / \"Broken pipe\" / \"unexpected disconnect\", run the same "
-            "git push again -- this pass is stored and is reused in seconds. Next time check first: "
-            f"scripts/hooks/pre-push --range {remote}/main..HEAD, then git push")
-
-
-def remote_and_url(args: Sequence[str]) -> List[str]:
-    """The remote and URL git hands the hook (`origin` and none when it hands none)."""
-    return [args[0] if args else "origin", args[1] if len(args) > 1 else ""]
 
 
 def main(hook: str, args: List[str], env: MutableMapping[str, str], stdin: IO[str], out: IO[str],

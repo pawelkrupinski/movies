@@ -11,9 +11,9 @@ from fnmatch import fnmatchcase
 from typing import IO, Callable, List, Mapping, MutableMapping, Optional, Sequence, Set, Tuple
 
 from pre_push_hook.plan.pre_push_repo import Repo, Say
+from pre_push_hook.pre_push_names import DRY_RUNS
 
 ZERO = "0" * 40
-DRY_RUNS = ("--range", "--checks-only", "--fast-only", "--verify-only")
 FAST_CHECKS = ("sbt", "shellcheck", "actionlint")
 AREA_CHECKS = ("identity", "itrest", "itidentity", "e2ecorpus")
 PURE_MOVE_AREAS = ("identity", "itidentity", "e2ecorpus")

@@ -1,0 +1,81 @@
+"""How a check's end is read and said (pre_push_checks): its status and stall note become one outcome, said as the shell hook
+said it and kept in the loop's lists; a skipped check is said, not run. Over values and a recording `Say`.
+Run: python3 scripts/lib/pre_push_hook/pre_push_checks_test.py"""
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from typing import List, Optional
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pre_push_hook import pre_push_checks as checks  # noqa: E402
+from pre_push_hook.plan.pre_push_repo import Recorded  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
+
+
+class Starting:
+    """The check loop's starter: every check ends with the same status."""
+    state: dict = {}
+
+    def __init__(self, code: int) -> None:
+        self.code, self.started = code, []  # type: int, List[str]
+
+    def start(self, check: str, env: Optional[dict] = None, output: Optional[str] = None) -> int:
+        self.started.append(check)
+        return self.code
+
+
+class OutcomeTest(unittest.TestCase):
+    def test_status_zero_is_ok_a_stall_note_a_stall_and_anything_else_a_failure(self) -> None:
+        self.assertEqual(checks.Outcome.OK, checks.outcome_of(0, "a note"))
+        self.assertEqual(checks.Outcome.STALLED, checks.outcome_of(75, "no progress"))
+        self.assertEqual(checks.Outcome.FAILED, checks.outcome_of(1, ""))
+
+    def test_the_variables_a_check_adds_go_over_the_runs_own(self) -> None:
+        self.assertEqual({"A": "2", "B": "3"}, checks.overridden({"A": "1"}, {"A": "2", "B": "3"}))
+        self.assertEqual({"A": "1"}, checks.overridden({"A": "1"}, None))
+
+
+class SettleTest(unittest.TestCase):
+    def loop(self, baseline: str = "") -> checks.Loop:
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+        self.tmp = tmp
+        return checks.Loop(Starting(0), Recorded(), Files(LocalDisk(), tmp), tmp, {}, tmp, "stall-watch", "1200", baseline)
+
+    def texts(self, loop: checks.Loop) -> List[str]:
+        return [text for _, text, _ in loop.say.lines]  # type: ignore[attr-defined]
+
+    def test_an_ok_check_is_said_and_marked(self) -> None:
+        loop = self.loop()
+        checks.settle(loop, "lint", 0, 3, 100.0, f"{self.tmp}/none", None)
+        self.assertEqual(["lint ok (3s)", "STEP lint END 100.0 ok"], self.texts(loop))
+        self.assertEqual([], loop.failed)
+
+    def test_a_stalled_check_is_failed_and_stalled_with_the_watchdog_s_note(self) -> None:
+        loop = self.loop()
+        with open(f"{self.tmp}/stalled.lint", "w") as note:
+            note.write("no CPU\nno output\n")
+        checks.settle(loop, "lint", 75, 9, 5.0, f"{self.tmp}/stalled.lint", None)
+        self.assertEqual(["pre-push STALLED: lint (no progress for 1200s: no CPU;no output; ended after 9s)\n",
+                          "STEP lint END 5.0 STALLED"], self.texts(loop))
+        self.assertEqual((["lint"], ["lint"]), (loop.failed, loop.stalled))
+
+    def test_a_failed_check_is_failed_and_marked(self) -> None:
+        loop = self.loop()
+        checks.settle(loop, "lint", 1, 2, 7.0, f"{self.tmp}/none", None)
+        self.assertEqual(["lint FAILED (2s)", "STEP lint END 7.0 FAILED"], self.texts(loop))
+        self.assertEqual(([], ["lint"]), (loop.stalled, loop.failed))
+
+    def test_a_skipped_check_is_said_and_never_started(self) -> None:
+        loop = self.loop()
+        checks.run_all(loop, ["a", "b"], ["a"])
+        self.assertEqual(["a SKIPPED (PREPUSH_SKIP)"], [t for t in self.texts(loop) if "SKIPPED" in t])
+        self.assertEqual(["b"], loop.checks.started)  # type: ignore[attr-defined]
+
+
+if __name__ == "__main__":
+    unittest.main()

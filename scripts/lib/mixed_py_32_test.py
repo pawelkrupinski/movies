@@ -15,7 +15,7 @@ LIB = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, LIB)
 sys.path.insert(0, os.path.join(LIB, "processes"))
 from identity_tooling.ci import kept_jvm_call  # noqa: E402
-from pre_push_hook import pre_push_run  # noqa: E402
+from pre_push_hook import pre_push_steps  # noqa: E402
 from script_tests.select import script_tests_floor  # noqa: E402
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(LIB)), "infra", "bin")
@@ -35,13 +35,13 @@ def loaded(name: str, file: str) -> Any:
 class PushVerdictNotesTest(unittest.TestCase):
     def test_a_block_names_the_failed_checks_and_the_bypass_after_the_baseline_note(self) -> None:
         self.assertEqual(['blocked by: a b (7s). Fix, or bypass with PREPUSH_SKIP="a b" / --no-verify.'],
-                         pre_push_run.blocked_notes(["a", "b"], 7, ""))
+                         pre_push_steps.blocked_notes(["a", "b"], 7, ""))
         self.assertEqual(["red since x", 'blocked by: a (1s). Fix, or bypass with PREPUSH_SKIP="a" / --no-verify.'],
-                         pre_push_run.blocked_notes(["a"], 1, "red since x"))
+                         pre_push_steps.blocked_notes(["a"], 1, "red since x"))
 
     def test_a_pass_says_clear_and_names_the_known_red_when_main_has_one(self) -> None:
-        self.assertEqual("all clear (3s)", pre_push_run.clear_note([], 3))
-        self.assertEqual("all clear but main's own known red: x y (3s)", pre_push_run.clear_note(["x", "y"], 3))
+        self.assertEqual("all clear (3s)", pre_push_steps.clear_note([], 3))
+        self.assertEqual("all clear but main's own known red: x y (3s)", pre_push_steps.clear_note(["x", "y"], 3))
 
 
 class StreamedTest(unittest.TestCase):

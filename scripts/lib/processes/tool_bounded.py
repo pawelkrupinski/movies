@@ -89,43 +89,93 @@ def foreground_tty() -> Optional[int]:
         return None
 
 
+def ignore_background_writes(tty: Optional[int]) -> None:
+    """A group out of the foreground may then move it, as a shell does (SIGTTOU ignored)."""
+    if tty is not None:
+        signal.signal(signal.SIGTTOU, signal.SIG_IGN)
+
+
+def end_on_interrupt() -> None:
+    for signum in ENDING:
+        signal.signal(signum, interrupted)
+
+
+def armed(tty: Optional[int]) -> Set[int]:
+    """The signals ready for the command: the terminal's SIGTTOU ignored, an ending one raised as Interrupted -- and held
+    back until finish can end the group: a Ctrl-C landing while Popen returns raised past it (#665). Returns the held set."""
+    ignore_background_writes(tty)
+    end_on_interrupt()
+    return signal.pthread_sigmask(signal.SIG_BLOCK, ENDING)
+
+
+def spawned(command: List[str], env: MutableMapping[str, str], tty: Optional[int], held: Set[int],
+            home: int) -> Optional[Group]:
+    """The command in a group of its own; none when it cannot be started."""
+    try:
+        return Group(machine.spawn_group(command, env, tty, held), tty, home)
+    except OSError:
+        return None
+
+
 def bounded(seconds: float, command: List[str], env: MutableMapping[str, str]) -> int:
     on_timeout = env.pop("BOUNDED_ON_TIMEOUT", None)
     home, tty = os.getpgrp(), foreground_tty()
-    if tty is not None:
-        signal.signal(signal.SIGTTOU, signal.SIG_IGN)  # a group out of the foreground may then move it, as a shell does
-    for signum in ENDING:
-        signal.signal(signum, interrupted)
-    # held back until finish can end the group: a Ctrl-C landing while Popen returns raised past it (#665)
-    held = signal.pthread_sigmask(signal.SIG_BLOCK, ENDING)
-    try:
-        group = Group(machine.spawn_group(command, env, tty, held), tty, home)
-    except OSError:
+    held = armed(tty)
+    group = spawned(command, env, tty, held, home)
+    if group is None:
         signal.pthread_sigmask(signal.SIG_SETMASK, held)
         return 127
     return finish(group, seconds, on_timeout, held)
 
 
+def take_over(pid: int, tty: int) -> None:
+    try:  # whichever of the two runs first
+        os.setpgid(pid, pid)
+        os.tcsetpgrp(tty, pid)
+    except OSError:
+        pass
+
+
+def claim_terminal(group: Group) -> None:
+    """The terminal's foreground handed to the command's group, when it was run in the terminal's."""
+    if group.tty is not None:
+        take_over(group.proc.pid, group.tty)
+
+
+def waited(group: Group, seconds: float, held: Set[int]) -> Optional[int]:
+    """The command's raw status (None past `seconds`); an interrupt held back is raised here, inside finish's try."""
+    signal.pthread_sigmask(signal.SIG_SETMASK, held)
+    claim_terminal(group)
+    return group.wait(seconds)
+
+
+def interrupted_end(group: Group, stop: Interrupted) -> int:
+    """The command's group ended, the interrupt passed on as the signal: the caller sees it interrupted."""
+    group.end()
+    signal.signal(stop.signum, signal.SIG_DFL)
+    machine.send(os.getpid(), stop.signum)
+    return 128 + stop.signum
+
+
+def timed_out(group: Group, on_timeout: Optional[str]) -> int:
+    """The group ended at the deadline, `on_timeout` told its id first to say what it was stuck on."""
+    if on_timeout:
+        machine.status([on_timeout, str(group.proc.pid)])
+    group.end()
+    return 124
+
+
 def finish(group: Group, seconds: float, on_timeout: Optional[str], held: Set[int]) -> int:
     try:
-        signal.pthread_sigmask(signal.SIG_SETMASK, held)  # an interrupt held back is raised here, inside the try
-        if group.tty is not None:
-            try:  # whichever of the two runs first
-                os.setpgid(group.proc.pid, group.proc.pid)
-                os.tcsetpgrp(group.tty, group.proc.pid)
-            except OSError:
-                pass
-        code = group.wait(seconds)
+        code = waited(group, seconds, held)
     except Interrupted as stop:
-        group.end()
-        signal.signal(stop.signum, signal.SIG_DFL)  # passed on as the signal: the caller sees it interrupted
-        machine.send(os.getpid(), stop.signum)
-        return 128 + stop.signum
+        return interrupted_end(group, stop)
+    return concluded(group, code, on_timeout)
+
+
+def concluded(group: Group, code: Optional[int], on_timeout: Optional[str]) -> int:
     if code is None:
-        if on_timeout:
-            machine.status([on_timeout, str(group.proc.pid)])
-        group.end()
-        return 124
+        return timed_out(group, on_timeout)
     group.take_back()
     return passed_on(group, code)
 

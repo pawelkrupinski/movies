@@ -105,22 +105,44 @@ def queue_seconds(env: MutableMapping[str, str]) -> float:
         return 30.0
 
 
+def governing(want: int, gate: Optional[Gate]) -> Optional[Gate]:
+    """The gate when this run is governed: it has tests to run and a governor that governs here."""
+    return gate if want >= 1 and gate is not None and gate.governs() else None
+
+
+def spare_cores(widths: Sequence[int], want: int, available: int) -> int:
+    """The cores the wide tests ask beyond one each; none when they could not all be had on this machine."""
+    extra = sum(w - 1 for w in widths)
+    return 0 if want + extra > available else extra
+
+
+def declared_widths(files: Files, root: str, tests: Sequence[str]) -> List[int]:
+    return [declared_width(files, os.path.join(root, t)) for t in tests]
+
+
 def govern(files: Files, gate: Optional[Gate], env: MutableMapping[str, str], root: str, jobs: int, tests: Sequence[str]) -> Width:
     """THE GOVERNED FAN-OUT's width for min(--jobs, tests): each test then runs one core of the ticket (its declared
     width when the run's own ticket counts it), and sees no ticket of the run's."""
     want = min(jobs, len(tests))
-    if want < 1 or gate is None or not gate.governs():
+    governed = governing(want, gate)
+    if governed is None:
         return Width(jobs)
-    widths = [declared_width(files, os.path.join(root, t)) for t in tests]
-    extra = sum(w - 1 for w in widths)
-    if want + extra > cores():
-        extra = 0
+    return governed_width(governed, env, jobs, want, declared_widths(files, root, tests))
+
+
+def governed_width(gate: Gate, env: MutableMapping[str, str], jobs: int, want: int, widths: Sequence[int]) -> Width:
+    extra = spare_cores(widths, want, cores())
+    granted = grant(gate, env, want + extra)
+    env.pop("KINOWO_JVM_SLOT_HELD", None)
+    return within(jobs, want, extra, granted, bool(gate.slot), max(widths, default=1))
+
+
+def grant(gate: Gate, env: MutableMapping[str, str], asked: int) -> int:
+    """The width the governor grants for `asked` cores, its queue wait reported."""
     with gov_queue.reporting("run-script-tests", lambda args: gate.governor_output(args), os.getpid(),
                              gate.gov_class("run-script-tests"), lambda line: print(line, file=sys.stderr, flush=True),
                              queue_seconds(env)):
-        granted = gate.width("run-script-tests", "script-tests", want + extra, "2")
-    env.pop("KINOWO_JVM_SLOT_HELD", None)
-    return within(jobs, want, extra, granted, bool(gate.slot), max(widths, default=1))
+        return gate.width("run-script-tests", "script-tests", asked, "2")
 
 
 def within(jobs: int, want: int, extra: int, granted: int, own_ticket: bool, widest: int = 1) -> Width:

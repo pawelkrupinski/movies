@@ -102,6 +102,21 @@ def explorer_said(cc: str, stdout: str, seed_said: str) -> str:
             f"{seed_said} (main, head alone; never red)")
 
 
+def exploring(env: Mapping[str, str]) -> bool:
+    """DRIFT_EXPLORE set: the nightly explorer (the head alone, never red) rather than the gate that judges the change."""
+    return bool(env.get("DRIFT_EXPLORE"))
+
+
+def replays_twice(env: Mapping[str, str]) -> bool:
+    """DRIFT_TWICE=true: the head's seeds replayed a second time, the two runs compared."""
+    return env.get("DRIFT_TWICE", "false") == "true"
+
+
+def keeps_green(red: int, env: Mapping[str, str]) -> bool:
+    """A green head on main is the base of what follows."""
+    return red == 0 and env.get("GITHUB_REF", "") == "refs/heads/main"
+
+
 def seeds_of(env: Mapping[str, str]) -> List[str]:
     if env.get("DRIFT_SEED_LIST"):
         return env["DRIFT_SEED_LIST"].replace(",", " ").split()
@@ -168,25 +183,47 @@ class Check:
     def judged(self) -> int:
         self.head_code = self.keys.code_of("HEAD")
         self.head_replay()
-        found = self.read_report()
+        return self.reported(self.read_report())
+
+    def reported(self, found: Optional[Tuple[int, int]]) -> int:
+        """The head's report read (open divergences, values served in between); 2 when it gave no verdict."""
         if found is None:
             return 2
-        open_divergences, in_between = found
-        if self.env.get("DRIFT_EXPLORE"):
+        return self.explored_or_differential(*found)
+
+    def explored_or_differential(self, open_divergences: int, in_between: int) -> int:
+        if exploring(self.env):
             return self.explore()
+        return self.differential(open_divergences, in_between)
+
+    def differential(self, open_divergences: int, in_between: int) -> int:
+        """THE DIFFERENTIAL GATE: the scenarios of head and base must agree, then the flips the change adds."""
         self.bases.choose(self.seeds, self.head_code)
         if self.judge.scenarios(self.seeds, self.seed_said):
             return 2
+        return self.compared(open_divergences, in_between)
+
+    def compared(self, open_divergences: int, in_between: int) -> int:
         code, result = self.judge.differential(self.seeds, self.seed_said)
         if code:
             return code
         self.judge.conclude(open_divergences, in_between, result, self.seed_said)
-        if self.env.get("DRIFT_TWICE", "false") == "true":
-            twice = self.twice()
-            if twice:
-                return twice
-        red = open_divergences + in_between + result.new
-        if red == 0 and self.env.get("GITHUB_REF", "") == "refs/heads/main":
+        return self.twice_or_green(open_divergences + in_between + result.new)
+
+    def twice_or_green(self, red: int) -> int:
+        """DRIFT_TWICE's second replay when asked, its status when it is not clean; else the verdict (1 red, 0 green)."""
+        twice = self.twice_asked()
+        if twice:
+            return twice
+        return self.green_or_red(red)
+
+    def twice_asked(self) -> int:
+        if replays_twice(self.env):
+            return self.twice()
+        return 0
+
+    def green_or_red(self, red: int) -> int:
+        if keeps_green(red, self.env):
             self.keep_green()
         return 1 if red else 0
 
@@ -198,8 +235,8 @@ class Check:
         return f"drift-head-{self.cc}-{self.seed_list.replace(',', '_')}-{key}.tar.gz"
 
     def memo(self) -> bool:
-        return bool(self.store.release) and self.env.get("DRIFT_TWICE", "false") != "true" and \
-            not self.env.get("DRIFT_EXPLORE") and self.env.get("DRIFT_FRESH", "false") != "true"
+        return bool(self.store.release) and not replays_twice(self.env) and not exploring(self.env) and \
+            self.env.get("DRIFT_FRESH", "false") != "true"
 
     def head_replay(self) -> None:
         asset = self.head_asset()

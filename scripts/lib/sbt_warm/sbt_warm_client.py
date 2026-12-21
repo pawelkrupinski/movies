@@ -190,6 +190,11 @@ def tree_running(pids: List[int]) -> bool:
     return live_states(command_out(["ps", "-o", "stat=", "-p", machine.pid_list(pids)]))
 
 
+def stall_reached(polled: bool, quiet: float, stall: float) -> bool:
+    """A poll that found the client running, quiet for the whole stall bound."""
+    return polled and quiet >= stall
+
+
 class Watch:
     """The poll loop over a running client (sbt-warm's watch_client): its status, or a stall's Ended."""
 
@@ -210,8 +215,17 @@ class Watch:
         return self.gone_checks >= 2 if self.server_seen else waited >= self.settings.start
 
     def progressed(self, last: int, now: int, before: List[int], pids: List[int]) -> bool:
-        return (now - last >= self.settings.need or machine.any_runnable(pids)
-                or machine.tree_shrank(before, pids) or machine.any_gone(machine.kept_pids(before, pids)))
+        """Progress: CPU used since the last poll, else a runnable process, else a tree winding down (each asked only when
+        the one before found none)."""
+        return now - last >= self.settings.need or self.moving(before, pids)
+
+    def moving(self, before: List[int], pids: List[int]) -> bool:
+        return machine.any_runnable(pids) or self.winding_down(before, pids)
+
+    @staticmethod
+    def winding_down(before: List[int], pids: List[int]) -> bool:
+        """The tree shrank since the last poll, or one of the processes it kept has ended."""
+        return machine.tree_shrank(before, pids) or machine.any_gone(machine.kept_pids(before, pids))
 
     def run(self) -> Ended:
         self.started = self.clock()
@@ -227,15 +241,32 @@ class Watch:
 
     def tick(self) -> Optional[Ended]:
         """Half a second's look: the server's liveness when due, a progress poll when due; a stall's Ended."""
-        s = self.settings
-        if self.clock() >= self.live:
-            self.live = self.clock() + s.live
-            if self.server_gone(self.clock() - self.started):
-                return self.client.gone_ended()
+        gone = self.liveness_check()
+        if gone is not None:
+            return gone
+        return self.progress_check()
+
+    def liveness_check(self) -> Optional[Ended]:
+        if self.clock() < self.live:
+            return None
+        return self.liveness()
+
+    def liveness(self) -> Optional[Ended]:
+        self.live = self.clock() + self.settings.live
+        if self.server_gone(self.clock() - self.started):
+            return self.client.gone_ended()
+        return None
+
+    def progress_check(self) -> Optional[Ended]:
         if self.clock() < self.due:
             return None
+        return self.polled()
+
+    def polled(self) -> Optional[Ended]:
+        s = self.settings
         self.due = self.clock() + s.poll
-        if self.poll() and self.quiet >= s.stall:
+        found = self.poll()
+        if stall_reached(found, self.quiet, s.stall):
             return self.client.stalled(self.quiet, s.stall)
         return None
 

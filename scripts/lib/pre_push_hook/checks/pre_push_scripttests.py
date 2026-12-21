@@ -6,6 +6,7 @@ read by grep) is called as it was then. Run as a light check (pre_push_checks.Pr
 from __future__ import annotations
 
 import re
+from enum import Enum
 from typing import List, Optional, Sequence
 
 from processes import machine
@@ -46,24 +47,67 @@ def skipped(c: Check, name: str) -> bool:
     return name in c.repo.env.get("PREPUSH_SKIP", "").split()
 
 
+class FloorRun(Enum):
+    """Whether the self-tests also run under the floor bash."""
+    NOT_ASKED = "a pushed runner from before --bash"
+    SKIPPED = "PREPUSH_SKIP=floor"
+    ASKED = "the floor run is made"
+
+
+def floor_run_asked(runner_has_bash: bool, floor_skipped: bool) -> FloorRun:
+    if not runner_has_bash:
+        return FloorRun.NOT_ASKED
+    return FloorRun.SKIPPED if floor_skipped else FloorRun.ASKED
+
+
 def floor_bash(c: Check) -> "tuple[bool, str]":
     """(found, path) of the floor bash 3.2 (scripts/floor-bash; PREPUSH_FLOOR_BASH names one); "" for no floor run
     (PREPUSH_SKIP=floor, or a pushed runner from before --bash). No floor bash BLOCKS, as any missing tool does:
     ci-runner's Linux landing checks, whose missing bash 3 once passed in silence, let ed160b94b land a construct 3.2
     cannot parse (Order independence #72)."""
-    if not supports(c, "--bash"):
-        return True, ""
-    if skipped(c, "floor"):
-        c.say.warn("scripttests under the floor bash 3.2 SKIPPED (PREPUSH_SKIP=floor)")
-        return True, ""
+    running = {FloorRun.NOT_ASKED: lambda: (True, ""), FloorRun.SKIPPED: lambda: floor_skipped(c),
+               FloorRun.ASKED: lambda: asked_floor(c)}
+    return running[floor_run_asked(supports(c, "--bash"), skipped(c, "floor"))]()
+
+
+def floor_skipped(c: Check) -> "tuple[bool, str]":
+    c.say.warn("scripttests under the floor bash 3.2 SKIPPED (PREPUSH_SKIP=floor)")
+    return True, ""
+
+
+def named_floor(c: Check) -> "tuple[str, str]":
+    """(the floor bash named by PREPUSH_FLOOR_BASH or scripts/floor-bash, "") or ("", why scripts/floor-bash found none);
+    /bin/bash for a pushed tree from before scripts/floor-bash."""
     floor = c.repo.env.get("PREPUSH_FLOOR_BASH", "")
-    if not floor and c.holds("-x", "scripts/floor-bash"):
-        code, out, err = c.both(["scripts/floor-bash"])
-        if code != 0:
-            return c.missing("floor", f"bash 3.2 ({err.replace(chr(10), ' ')})", FLOOR_FIX) == 0, ""
-        floor = out.strip()
-    floor = floor or "/bin/bash"  # a pushed tree from before scripts/floor-bash
-    major = bash_major(c, floor) if c.holds("-x", floor) else ""
+    if floor or not c.holds("-x", "scripts/floor-bash"):
+        return floor or "/bin/bash", ""
+    return floor_reported(*c.both(["scripts/floor-bash"]))
+
+
+def floor_reported(code: int, out: str, err: str) -> "tuple[str, str]":
+    """What scripts/floor-bash said: (its path, "") or ("", the missing-floor reason)."""
+    if code != 0:
+        return "", f"bash 3.2 ({err.replace(chr(10), ' ')})"
+    return out.strip() or "/bin/bash", ""
+
+
+def asked_floor(c: Check) -> "tuple[bool, str]":
+    floor, why = named_floor(c)
+    if why:
+        return c.missing("floor", why, FLOOR_FIX) == 0, ""
+    return judged_floor(c, floor)
+
+
+def judged_floor(c: Check, floor: str) -> "tuple[bool, str]":
+    return floor_verdict(c, floor, floor_major(c, floor))
+
+
+def floor_major(c: Check, floor: str) -> str:
+    return bash_major(c, floor) if c.holds("-x", floor) else ""
+
+
+def floor_verdict(c: Check, floor: str, major: str) -> "tuple[bool, str]":
+    """(found, path): the floor when it is bash 3, else blocked, said."""
     if major == "3":
         return True, floor
     found = f"bash {major}" if major else "no bash"
@@ -115,8 +159,12 @@ def native(c: Check, floor_args: List[str]) -> int:
 
 
 def linux(c: Check, run: "machine.Process[bytes]") -> int:
+    return linux_said(c, passed(run))
+
+
+def linux_said(c: Check, ran_clean: bool) -> int:
     log = c.tmp("scripttests-linux.log")
-    if passed(run):
+    if ran_clean:
         c.printed([f"on Linux: {last_line(c, log)}"])
         return 0
     if "--linux needs a running Docker" in c.repo.files.read_text_or(log, ""):
@@ -155,16 +203,53 @@ def scripttests(c: Check) -> int:
     said."""
     if c.text("scripttests_readers"):
         return readers(c)
-    found, floor = floor_bash(c)
+    return floored(c, floor_bash(c))
+
+
+def floored(c: Check, floor_found: "tuple[bool, str]") -> int:
+    found, floor = floor_found
     if not found:
         return 1
-    floor_args = ["--floor", floor] if floor and supports(c, "--floor)") else []
-    apart = floor_run(c, floor) if floor and not floor_args else None
+    return passes(c, floor)
+
+
+def floor_arguments(c: Check, floor: str) -> List[str]:
+    """The runner's own --floor when it has one; none for no floor or a runner from before it."""
+    return ["--floor", floor] if floor and supports(c, "--floor)") else []
+
+
+def apart_wanted(floor: str, floor_args: List[str]) -> bool:
+    """A runner from before --floor gets its own floor run, beside the native one."""
+    return bool(floor) and not floor_args
+
+
+def apart_run(c: Check, floor: str, floor_args: List[str]) -> Optional["machine.Process[bytes]"]:
+    if apart_wanted(floor, floor_args):
+        return floor_run(c, floor)
+    return None
+
+
+def passes(c: Check, floor: str) -> int:
+    floor_args = floor_arguments(c, floor)
+    apart = apart_run(c, floor, floor_args)
     on_linux = linux_run(c)
-    code = native(c, floor_args)
-    code |= linux(c, on_linux) if on_linux is not None else 0
+    return finished(c, native(c, floor_args), on_linux, apart, floor)
+
+
+def finished(c: Check, native_code: int, on_linux: Optional["machine.Process[bytes]"],
+             apart: Optional["machine.Process[bytes]"], floor: str) -> int:
+    """The native run's status with the Linux pass, the stress runs (only after a clean run) and the floor run beside it."""
+    code = native_code | linux_awaited(c, on_linux)
     code |= stressed(c) if code == 0 else 0
-    return code | (floor_apart(c, apart, floor) if apart is not None else 0)
+    return code | floor_awaited(c, apart, floor)
+
+
+def linux_awaited(c: Check, run: Optional["machine.Process[bytes]"]) -> int:
+    return linux(c, run) if run is not None else 0
+
+
+def floor_awaited(c: Check, run: Optional["machine.Process[bytes]"], floor: str) -> int:
+    return floor_apart(c, run, floor) if run is not None else 0
 
 
 def stressed(c: Check) -> int:
@@ -178,11 +263,33 @@ def floor_run(c: Check, floor: str) -> "machine.Process[bytes]":
     return background(c, [RUNNER, "--changed", c.text("base_sha"), "--bash", floor], c.tmp("scripttests-floor.log"))
 
 
+class LinuxPass(Enum):
+    """What the Docker pass beside the native run is."""
+    IS_NATIVE = "the host is Linux: the native run is Linux's"
+    NONE = "skipped, or a runner from before --linux"
+    DOCKER = "run-script-tests --linux in the background"
+
+
+def linux_pass_kind(system_name: str, linux_skipped: bool, runner_has_linux: bool) -> LinuxPass:
+    if system_name == "Linux":
+        return LinuxPass.IS_NATIVE
+    return LinuxPass.NONE if linux_skipped or not runner_has_linux else LinuxPass.DOCKER
+
+
 def linux_run(c: Check) -> Optional["machine.Process[bytes]"]:
     """The Docker pass beside the native run; none on Linux (said: the native run is Linux's) or when skipped."""
-    if system(c) == "Linux":
-        c.printed(["on Linux: this run is Linux's (the Docker pass, run-script-tests --linux, would repeat it)"])
-        return None
-    if skipped(c, "linux") or not supports(c, "--linux"):
-        return None
+    return linux_pass(c, system(c))
+
+
+def native_is_linux(c: Check) -> None:
+    c.printed(["on Linux: this run is Linux's (the Docker pass, run-script-tests --linux, would repeat it)"])
+
+
+def docker_pass(c: Check) -> "machine.Process[bytes]":
     return background(c, [RUNNER, "--linux", "--changed", c.text("base_sha")], c.tmp("scripttests-linux.log"))
+
+
+def linux_pass(c: Check, system_name: str) -> Optional["machine.Process[bytes]"]:
+    passing = {LinuxPass.IS_NATIVE: lambda: native_is_linux(c), LinuxPass.NONE: lambda: None,
+               LinuxPass.DOCKER: lambda: docker_pass(c)}
+    return passing[linux_pass_kind(system_name, skipped(c, "linux"), supports(c, "--linux"))]()

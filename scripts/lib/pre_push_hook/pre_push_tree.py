@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import List, Optional, Tuple
+from typing import Iterable, Iterator, List, Optional, Tuple
 
 from processes import machine
 from vcs import temp_trees
@@ -85,10 +85,19 @@ def works_in(cwd: str, here: str) -> bool:
     return bool(cwd) and real(cwd) == here
 
 
+def sbt_cwds() -> Iterator[Tuple[str, str]]:
+    """Each live sbt JVM's pid and working directory, asked of lsof one at a time as the caller takes them."""
+    return ((pid, cwd_of(cwd_listed(pid))) for pid in sbt_pids())
+
+
+def first_working_in(here: str, jvms: Iterable[Tuple[str, str]]) -> Optional[int]:
+    """The first of the JVMs (pid, working directory) that works in `here`."""
+    return next((int(pid) for pid, cwd in jvms if works_in(cwd, here)), None)
+
+
 def live_sbt(repo: Repo) -> Optional[int]:
     """The first live sbt JVM whose working directory is this checkout (ONE sbt PER target/)."""
-    here = real(repo.cwd)
-    return next((int(pid) for pid in sbt_pids() if works_in(cwd_of(cwd_listed(pid)), here)), None)
+    return first_working_in(real(repo.cwd), sbt_cwds())
 
 
 def kept_server(pid: int) -> bool:
@@ -107,11 +116,27 @@ def isolation_of(head: str, placed: bool, pid: Optional[int], kept: bool) -> Tup
     return ("", True) if kept else (f"a live sbt (pid {pid}) shares this checkout's target/", False)
 
 
+def sbt_to_find(placed: bool, sbt_asked: bool) -> bool:
+    """A live sbt sharing target/ is looked for only where the checks run in place and sbt is asked."""
+    return placed and sbt_asked
+
+
+def sbt_sharing(repo: Repo, placed: bool, sbt_asked: bool) -> Optional[int]:
+    """The live sbt JVM sharing the checkout's target/, when one is looked for."""
+    if sbt_to_find(placed, sbt_asked):
+        return live_sbt(repo)
+    return None
+
+
+def kept_pid(pid: Optional[int]) -> bool:
+    return pid is not None and kept_server(pid)
+
+
 def isolation(repo: Repo, say: Say, head: str, changed: List[str], sbt_asked: bool) -> Tuple[str, bool]:
     """(why the checks need a temporary checkout or "", whether sbt runs through the checkout's kept server)."""
     placed = in_place(repo, head, changed)
-    pid = live_sbt(repo) if placed and sbt_asked else None
-    why, warm = isolation_of(head, placed, pid, pid is not None and kept_server(pid))
+    pid = sbt_sharing(repo, placed, sbt_asked)
+    why, warm = isolation_of(head, placed, pid, kept_pid(pid))
     if warm:
         say.log(f"the sbt check runs through this checkout's kept sbt server (pid {pid}), warm")
     return why, warm
@@ -193,6 +218,10 @@ def on_exit(repo: Repo, say: Say, tree: Optional[str], area_tests: bool, at_star
     """The temporary checkout removed (its kept sbt server stopped first), and core.hooksPath proved unmoved."""
     if tree:
         remove_temporary(repo, tree, area_tests)
+    restore_if_moved(repo, say, at_start)
+
+
+def restore_if_moved(repo: Repo, say: Say, at_start: str) -> None:
     now = hooks_path_now(repo)
     if now != at_start:
         say.raw(hooks_path_moved(at_start, now, process_table()))
