@@ -97,16 +97,19 @@ def export_file(files: tool_files.Files, target: str, path: str, data: bytes) ->
     files.replace_bytes(os.path.join(target, path), data)
 
 
+def pinned_trees(archive: bytes, exports: str, target: str) -> List[Tuple[str, Dict[str, bytes]]]:
+    """(directory, tree) for each LIBRARY_DIRECTORIES entry of the archive: `python/` into `target`, the others beside it in `exports`."""
+    return [(target if directory == "python" else os.path.join(exports, directory), vendored_tree(archive, directory))
+            for directory in LIBRARY_DIRECTORIES]
+
+
 def pinned_python(runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> str:
     """The `python/` of the pinned release, exported (again) into a directory named by the commit; that directory. Its `defaults/` is
     exported beside the commit's directory, where the library looks for it (python root/../defaults), and so is `node/`
     (python root/../node/js-quality, which js_modules.py reads)."""
     exports = os.path.join(ROOT, EXPORTS)
     target = os.path.join(exports, head_commit(runner, env))
-    archive = head_library(runner, env)
-    for subdirectory in LIBRARY_DIRECTORIES:
-        destination = target if subdirectory == "python" else os.path.join(exports, subdirectory)
-        tree = vendored_tree(archive, subdirectory)
+    for destination, tree in pinned_trees(head_library(runner, env), exports, target):
         list(map(export_file, repeat(files), repeat(destination), tree, tree.values()))
     return target
 
