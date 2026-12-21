@@ -28,7 +28,7 @@
 #   measured  a new quality row whose every source the range left unchanged: the code was already like this, and a
 #             change to the measure (2026-11-21: member vals and given aliases) or a limit is what froze it
 #   removed   gone from the baseline: within the limit now (or its code gone)
-#   kept as exception (<table>)  gone from the baseline into a dated row of an exception table (scripts/design-rules/exception_tables.py)
+#   kept as exception (<table>)  gone from the baseline into a dated row of an exception table 
 #   moved     re-keyed with the same value or lower (a renamed source: git -M; a moved class: the same simple name) --
 #             the ratchets' own move rules (baseline_ratchet.moved_key, coupling_ratchet.moved)
 # then, per metric, the rows and the summed value before -> after and how many rows are still over the limit at head.
@@ -45,8 +45,6 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../design-rules"))
-import exception_tables  # noqa: E402
 import trailers  # noqa: E402
 from ratchets import baseline_ratchet  # noqa: E402
 import coupling_ratchet  # noqa: E402
@@ -119,16 +117,20 @@ KEPT = "kept as exception"  # the mark's start; the table's file name follows in
 MARKS = ("fell", "rose", "new", "measured", "removed (within the limit)", KEPT, "moved")
 
 
+# the exception tables a baseline row moves into (scripts/design-rules/exception_tables.py lists them all; scripts/ci may not import it)
+EXCEPTION_TABLES = tuple(f"test/resources/{name}.tsv" for name in (
+    "quality-exceptions", "scala-mixed-exceptions", "design-exemptions", "coupling-exemptions", "family-exceptions"))
+
+
 def table_texts(ref: Optional[str]) -> Dict[str, str]:
-    """{path: text} of every exception table (scripts/design-rules/exception_tables.py, the registry of them all) at `ref` (HEAD when none)."""
-    return {table.path: trailers.text_at(ref or "HEAD", table.path) for table in exception_tables.TABLES}
+    """{path: text} of every exception table at `ref` (HEAD when none)."""
+    return {path: trailers.text_at(ref or "HEAD", path) for path in EXCEPTION_TABLES}
 
 
 def held_rows(texts: Mapping[str, str]) -> Dict[Tuple[str, str], str]:
-    """{(kind, key): the exception table's file name} of every dated row the tables hold, a row's kind one its table may hold."""
-    rows = [(line.split("\t"), table) for table in exception_tables.TABLES for line in texts[table.path].splitlines()
-            if not line.startswith("#") and line.partition("\t")[0] in table.kinds]
-    return {(cols[0], cols[1]): os.path.basename(table.path) for cols, table in reversed(rows) if len(cols) > 1}
+    """{(kind, key): the exception table's file name} of every dated row the tables hold."""
+    rows = [(line.split("\t"), path) for path, text in texts.items() for line in text.splitlines() if not line.startswith("#")]
+    return {(cols[0], cols[1]): os.path.basename(path) for cols, path in reversed(rows) if len(cols) > 1}
 
 
 def kept_marks(rows: List[Row], held: Mapping[Tuple[str, str], str]) -> List[Row]:
