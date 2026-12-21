@@ -43,7 +43,8 @@ class Judges(tool_process.RecordingRunner):
         if argv[0] == "git" and argv[1] == "rev-parse":
             return tool_process.Captured(0, "abc\n", "")
         if argv[0] == "git" and argv[1] == "archive":
-            data = archive("vendor/ratchets/python/ratchets/a.py", b"x = 1\n", ("vendor/ratchets/defaults/d.tsv", b"d\n"))
+            data = archive("vendor/ratchets/python/ratchets/a.py", b"x = 1\n", ("vendor/ratchets/defaults/d.tsv", b"d\n"),
+                           ("vendor/ratchets/node/js-quality/package.json", b"{}\n"))
             return tool_process.Captured(0, "", "", raw_stdout=data)
         for script, code in self.codes.items():
             if any(os.path.basename(word) == script for word in argv):
@@ -96,6 +97,11 @@ class LibraryParityTest(unittest.TestCase):
         runner, files = Judges(), tool_files.Files.in_memory("/work")
         verdict("before", runner, files)
         self.assertTrue(files.is_file(os.path.join(library_parity.ROOT, "target/library-parity/defaults/d.tsv")))
+
+    def test_the_pinned_js_quality_package_is_exported_where_the_library_looks_for_it(self) -> None:
+        runner, files = Judges(), tool_files.Files.in_memory("/work")
+        verdict("before", runner, files)
+        self.assertTrue(files.is_file(os.path.join(library_parity.ROOT, "target/library-parity/node/js-quality/package.json")))
 
     def test_the_pinned_release_is_exported_whole_file_by_file_for_concurrent_calls(self) -> None:
         files = tool_files.Files(WholeWritesOnly(), "/work")

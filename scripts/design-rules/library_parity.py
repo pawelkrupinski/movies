@@ -36,8 +36,8 @@ BASELINES = ("test/resources/shell-baseline.tsv", "test/resources/synchronized-b
 SIDES = ("before", "after")
 VERBS = {"rows": 1, "verdict": 1, "update": 0}  # each verb and the arguments it takes after the side
 EXPORTS = os.path.join("target", "library-parity")
-LIBRARY_DIRECTORIES = ("python", "defaults")
-LIBRARY_PATHS = ("vendor/ratchets/python", "vendor/ratchets/defaults")  # LIBRARY_DIRECTORIES below vendor/ratchets
+LIBRARY_DIRECTORIES = ("python", "defaults", "node")  # what a gate reads of the pinned release: the package, the shared defaults, js-quality's node package
+LIBRARY_PATHS = tuple(f"vendor/ratchets/{directory}" for directory in LIBRARY_DIRECTORIES)
 JUDGES: Tuple[Tuple[str, ...], ...] = (
     (sys.executable, "-B", "scripts/design-rules/shell_gate.py", "check"), ("scripts/nosync-report", "--check"),
     (sys.executable, "-B", "scripts/design-rules/design_check.py", "check"), (sys.executable, "-B", "scripts/design-rules/naming_lint.py", "check"))
@@ -84,10 +84,10 @@ def head_commit(runner: tool_process.Runner, env: Mapping[str, str]) -> str:
 
 
 def head_library(runner: tool_process.Runner, env: Mapping[str, str]) -> bytes:
-    """`git archive` of the vendor/ratchets python/ and defaults/ HEAD records (the pinned release)."""
+    """`git archive` of the LIBRARY_DIRECTORIES of vendor/ratchets that HEAD records (the pinned release)."""
     done = runner.capture(tool_process.Command(["git", "archive", "--format=tar", "HEAD", *LIBRARY_PATHS], env, cwd=ROOT))
     if done.code != 0:
-        raise CouldNotMeasure(f"HEAD holds no vendor/ratchets python/ and defaults/: {done.stderr.strip()}")
+        raise CouldNotMeasure(f"HEAD holds no vendor/ratchets python/, defaults/ and node/: {done.stderr.strip()}")
     return done.stdout_bytes
 
 
@@ -99,11 +99,13 @@ def export_file(files: tool_files.Files, target: str, path: str, data: bytes) ->
 
 def pinned_python(runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> str:
     """The `python/` of the pinned release, exported (again) into a directory named by the commit; that directory. Its `defaults/` is
-    exported beside the commit's directory, where the library looks for it (python root/../defaults)."""
+    exported beside the commit's directory, where the library looks for it (python root/../defaults), and so is `node/`
+    (python root/../node/js-quality, which js_modules.py reads)."""
     exports = os.path.join(ROOT, EXPORTS)
     target = os.path.join(exports, head_commit(runner, env))
     archive = head_library(runner, env)
-    for subdirectory, destination in (("python", target), ("defaults", os.path.join(exports, "defaults"))):
+    for subdirectory in LIBRARY_DIRECTORIES:
+        destination = target if subdirectory == "python" else os.path.join(exports, subdirectory)
         tree = vendored_tree(archive, subdirectory)
         list(map(export_file, repeat(files), repeat(destination), tree, tree.values()))
     return target
