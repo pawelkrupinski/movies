@@ -120,7 +120,15 @@ class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
     AllowedListing.anywhere("RBO Cinema Season 2026-27: Alice's Adventures in W") -> (
       "Veezi cuts a film's name at 50 characters: the venue's sessions page (Gateway Ross-on-Wye, read live 2026-12-14) " +
         "serves only the cut name, in its heading and its poster's alt text alike: the source's own spelling, nothing to read better"),
+    // The 2026-12-20 recording (run 50696589858, the convergence pin since 2026-12-21):
+    AllowedListing.anywhere("Tragedy of W") -> tragedyOfW,
+    AllowedListing("Institute of Contemporary Arts", "JFTFP: The Tragedy of W") -> tragedyOfW,
+    AllowedListing("Queen's Film Theatre Belfast", "JFTFP27: Tragedy of W") -> tragedyOfW,
   ) ++ recordedBeforeFix
+
+  private def tragedyOfW =
+    "Shinji Sômai's 1984 film 'W's Tragedy' (W no higeki), toured by the Japan Foundation Touring Film Programme as " +
+      "'The Tragedy of W': its own title ends on the 'W', not a cut-off phrase"
 
   "the invariants" should "catch each wrong-node read the clients shipped" in {
     violations(SourceData(director = Seq("75’"))) shouldBe Seq("person-is-runtime: 75’")
