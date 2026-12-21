@@ -28,7 +28,7 @@ class ClassCyclesTest(cli_harness.ToolCase):
         super().setUp()
         scripts = self.path("root", "scripts")
         os.makedirs(scripts)
-        for name in ("class-cycles", "class_cycles.py", "own-checkout"):
+        for name in ("class-cycles", "class_cycles.py", "own-checkout", "file_content.py"):
             source = os.path.join(cli_harness.ROOT, "scripts", name)
             if os.path.exists(source):
                 shutil.copy2(source, scripts)
