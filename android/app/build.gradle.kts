@@ -318,7 +318,7 @@ dependencies {
     // honest: we ask for a floor without pretending the app depends on it.
     // `verifyBundledSdkFloors` below is what stops this drifting back.
     constraints {
-        implementation("androidx.fragment:fragment:1.9.1") {
+        implementation("androidx.fragment:fragment:1.9.2") {
             because("play-services-basement pulls fragment 1.1.0, which Google Play flags as an outdated SDK")
         }
     }
