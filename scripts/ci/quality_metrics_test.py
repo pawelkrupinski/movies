@@ -211,9 +211,9 @@ class QualityMetricsTest(unittest.TestCase):
 
 class UnsetCredentialsTest(unittest.TestCase):
     def test_nothing_is_sent_without_both_the_url_and_the_token(self) -> None:
-        self.assertEqual("", qm.unset_credentials("u", "t"))
-        self.assertIn("unset", qm.unset_credentials(None, "t"))
-        self.assertIn("unset", qm.unset_credentials("u", ""))
+        self.assertEqual("", qm.credentials_of("u", "t").unset)
+        self.assertIn("unset", qm.credentials_of(None, "t").unset)
+        self.assertIn("unset", qm.credentials_of("u", "").unset)
 
 
 if __name__ == "__main__":

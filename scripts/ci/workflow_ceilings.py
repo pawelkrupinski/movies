@@ -6,7 +6,7 @@ Read by indentation, not a YAML parser: the runners' python has no PyYAML.
 """
 import os
 import re
-from typing import Dict, Iterable, List, NamedTuple, Optional, Pattern, Sequence, Tuple
+from typing import Dict, Iterable, List, Mapping, NamedTuple, Optional, Pattern, Sequence, Tuple
 
 import ci_machine
 
@@ -112,7 +112,7 @@ def unreadable_workflow(file: str, seen: Tuple[str, ...], is_file: bool) -> bool
     return file in seen or not is_file
 
 
-def job_entries(jobs: Dict[str, Tuple[Attributes, object]]) -> List[JobEntry]:
+def job_entries(jobs: Mapping[str, Tuple[Attributes, object]]) -> List[JobEntry]:
     """An entry for each job: a call to a local workflow has no ceiling of its own, any other job its `timeout-minutes`."""
     entries: List[JobEntry] = []
     for key, (attrs, _) in jobs.items():

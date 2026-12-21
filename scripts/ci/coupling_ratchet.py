@@ -306,14 +306,9 @@ def edges_of(edges_path: str) -> Edges:
     return read_edges(ci_machine.read_text(edges_path)) if edges_path else {}
 
 
-def prefixed(prefix: str, lines: List[str]) -> List[str]:
-    """Each line under the prefix."""
-    return [f"{prefix}{line}" for line in lines]
-
-
-def say_lines(lines: List[str]) -> None:
-    """Each line to stdout."""
-    sys.stdout.write("".join(f"{line}\n" for line in lines))
+def say_lines(lines: List[str], prefix: str = "") -> None:
+    """Each line to stdout, under the prefix."""
+    sys.stdout.write("".join(f"{prefix}{line}\n" for line in lines))
 
 
 def exit_code(failed: bool) -> int:
@@ -342,9 +337,9 @@ def check(current_path: str, baseline_path: str, ranges: List[str], layers_path:
                                          kept_verdicts(current, table), "A kept row stays at its limit: lower it with a fall.")
     current = unkept(current, table)
     renamed, rename_notes, rename_refused = renames_of(ranges, current, baseline)
-    say_lines(prefixed("coupling: ", rename_notes))
+    say_lines(rename_notes, "coupling: ")
     failed |= say_violations(violations(current, baseline, ranks, edges, renamed), baseline_path)
-    say_lines(prefixed("  no rename credit: ", rename_refused))
+    say_lines(rename_refused, "  no rename credit: ")
     failed |= check_ranges(ranges, baseline, fanouts, renamed, layers_path, table)
     failed |= check_verdicts(rise_refused, ranges, collaborators_path, fanouts_path, risen_fanouts(current, baseline))
     failed |= baseline_ratchet.refused_falls("COUPLING", baseline_path, "scripts/coupling-report --update",

@@ -1334,8 +1334,7 @@ class RatchetLinesTest(unittest.TestCase):
         lines = self.ratchet.ref_lines({"b.B", "a.A"}, {"a.A": {"z.Z", "y.Y"}, "b.B": set()})
         self.assertEqual(["a.A\ty.Y", "a.A\tz.Z"], lines)
 
-    def test_lines_are_prefixed_and_the_exit_code_follows_the_failure(self) -> None:
-        self.assertEqual(["p: a", "p: b"], self.ratchet.prefixed("p: ", ["a", "b"]))
+    def test_the_exit_code_follows_the_failure(self) -> None:
         self.assertEqual((0, 1), (self.ratchet.exit_code(False), self.ratchet.exit_code(True)))
 
     def test_no_layers_table_or_edges_file_means_no_ranks_and_no_edges(self) -> None:

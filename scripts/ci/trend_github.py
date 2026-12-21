@@ -15,7 +15,7 @@ import urllib.parse
 import sys
 import zipfile
 from functools import partial
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Tuple, TypeGuard
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import atomic  # noqa: E402
@@ -139,7 +139,7 @@ def single_document(raw: bool, pages: int) -> bool:
     return raw or pages == 1
 
 
-def more_pages(following: Optional[str], documents: List[Any], pages: int) -> bool:
+def more_pages(following: Optional[str], documents: List[Any], pages: int) -> TypeGuard[str]:
     """Whether to follow the next link: there is one, and fewer than `pages` documents are held."""
     return bool(following) and len(documents) < pages
 

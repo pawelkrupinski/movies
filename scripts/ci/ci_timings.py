@@ -389,7 +389,7 @@ def write_summary(summary: Optional[str], markdown: str, leg: str) -> None:
         ci_machine.append_text(summary, leg, encoding="utf-8")
 
 
-def runner_ready(github: GitHub, run: Record, out: TextIO) -> Optional[float]:
+def runner_ready(github: GitHub, run: Record, out: TextIO) -> Optional[datetime.datetime]:
     """When the run's runner was ready; None (said, never fatal) when it cannot be measured."""
     try:
         return ready_at(run, github.recent_runs(run["head_branch"])) if run.get("head_branch") else None

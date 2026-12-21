@@ -46,7 +46,7 @@ import ast
 import os
 import sys
 from dataclasses import dataclass
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple, cast
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Tuple, cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -329,18 +329,26 @@ def options(argv: Optional[Sequence[str]]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def unset_credentials(url: Optional[str], token: Optional[str]) -> str:
-    """Why nothing can be sent ("" when both are set)."""
-    return "" if url and token else "GRAFANA_URL / GRAFANA_ANNOTATION_TOKEN unset"
+class Credentials(NamedTuple):
+    """The Grafana URL and token, or why there are none (`unset`, "" when both are set)."""
+    url: str
+    token: str
+    unset: str
+
+
+def credentials_of(url: Optional[str], token: Optional[str]) -> Credentials:
+    if url and token:
+        return Credentials(url, token, "")
+    return Credentials("", "", "GRAFANA_URL / GRAFANA_ANNOTATION_TOKEN unset")
 
 
 def send(batch: List[Sample]) -> Optional[str]:
     environment = ci_machine.environment()
     url, token = environment.get("GRAFANA_URL"), environment.get("GRAFANA_ANNOTATION_TOKEN")
-    unset = unset_credentials(url, token)
-    if unset:
-        return unset
-    return grafana_otlp.post(payload(batch), url, token)
+    credentials = credentials_of(url, token)
+    if credentials.unset:
+        return credentials.unset
+    return grafana_otlp.post(payload(batch), credentials.url, credentials.token)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
