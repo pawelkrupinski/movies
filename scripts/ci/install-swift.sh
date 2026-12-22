@@ -25,7 +25,8 @@ trap 'rm -rf "$work"' EXIT
 tarball="$work/$name.tar.gz"
 
 echo "downloading $url"
-curl -sSfL --retry 3 --retry-delay 5 "$url" -o "$tarball" ||
+# The file is checked too: macOS's curl 8.14 exits 0 after a failed download whenever --retry is set (a 404 included).
+{ curl -sSfL --retry 3 --retry-delay 5 "$url" -o "$tarball" && [ -s "$tarball" ]; } ||
   { echo "::error::could not download Swift $version for $platform from $url"; exit 1; }
 
 actual=$( (sha256sum "$tarball" 2>/dev/null || shasum -a 256 "$tarball") | cut -d' ' -f1)
