@@ -248,9 +248,8 @@ document.addEventListener('visibilitychange', verifySessionOnReturn);
 // Delegated, because the shared scripts load after the navbar on some pages and
 // before it on others, and a `submit` listener on the document catches both.
 document.addEventListener('submit', event => {
-  if (isSignOutForm(event.target)) beginSignOut();
+  if (event.target.classList.contains('auth-logout-form')) beginSignOut();
 });
-function isSignOutForm(form) { return !!(form && form.classList && form.classList.contains('auth-logout-form')); }
 
 // ── Anonymous nag toast (once per day) ──────────────────────────────────
 //
