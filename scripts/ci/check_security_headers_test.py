@@ -354,6 +354,10 @@ class PureStepsTest(unittest.TestCase):
         text = "GET http://u:p@h/x with s3cr3t and s%2Fcr3t"
         self.assertEqual("GET http://***@h/x with *** and ***", check.masked(text, ["s3cr3t", "", "s/cr3t"]))
 
+    def test_a_secret_holding_another_is_masked_whole_not_left_with_its_tail_showing(self) -> None:
+        nested = ["k" + "x" * n for n in range(1, 13)]  # each one the next one's prefix
+        self.assertEqual("token ***", check.masked(f"token {nested[-1]}", nested))
+
     def test_the_request_carries_its_agent_the_edge_key_when_set_and_the_probes_headers(self) -> None:
         self.assertEqual({"User-Agent": "kinowo-security-headers-check", "Origin": "o"}, check.request_headers("", {"Origin": "o"}))
         self.assertEqual("k", check.request_headers("k", {})[check.EDGE_CHECK_HEADER])

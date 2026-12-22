@@ -176,9 +176,10 @@ def redact(text: str) -> str:
 
 
 def masked(text: str, secrets: Iterable[str]) -> str:
-    """`text` with URL userinfo and each non-empty secret (raw or URL-quoted) replaced by ***."""
+    """`text` with URL userinfo and each non-empty secret (raw or URL-quoted, longest first) replaced by ***."""
     text = re.sub(r"(\w+://)[^/@\s]+@", r"\1***@", text)
-    for form in {form for secret in secrets if secret for form in (secret, urllib.parse.quote(secret, safe=""))}:
+    forms = {form for secret in secrets if secret for form in (secret, urllib.parse.quote(secret, safe=""))}
+    for form in sorted(forms, key=len, reverse=True):  # longest first: a secret inside another must not leave its tail
         text = text.replace(form, "***")
     return text
 
