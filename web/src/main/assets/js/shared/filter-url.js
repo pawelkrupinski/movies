@@ -122,7 +122,7 @@ function shareSubmenu(p, key) {
 function shareCinemas(p) {
   if (!document.getElementById('cinema-list')) return;
   p.delete('cinema');
-  sharedCinemas(getDisabledCinemas(), ALL_CINEMAS).forEach(v => p.append('cinema', v));
+  for (const cinema of sharedCinemas(getDisabledCinemas(), ALL_CINEMAS)) p.append('cinema', cinema);
 }
 
 // The cinemas a link names: those switched on, but none while every one is (the no-filter default).

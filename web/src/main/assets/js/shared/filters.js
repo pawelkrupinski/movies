@@ -300,15 +300,9 @@ function renderSubmenuCheckboxes(key, entries) {
   if (!list) return;
   list.innerHTML = '';
 
-  appendAllToggle(list, function() {
-    updateSubmenuCount(key); updateFormatButton(); applyFilters();
-  });
-
-  entries.forEach(function(entry) {
-    list.appendChild(submenuEntryRow(entry.value, entry.label, entry.count, function() {
-      updateSubmenuCount(key); updateFormatButton(); applyFilters();
-    }));
-  });
+  var refresh = function() { updateSubmenuCount(key); updateFormatButton(); applyFilters(); };
+  appendAllToggle(list, refresh);
+  for (const entry of entries) list.appendChild(submenuEntryRow(entry.value, entry.label, entry.count, refresh));
 }
 
 // One submenu entry, checked: its checkbox carrying `value`, its label and its
