@@ -13,10 +13,6 @@ def _ws(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _case(s: str) -> str:
-    return s.casefold()
-
-
 def strip_accents(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
 
@@ -27,7 +23,7 @@ def _punct(s: str) -> str:
 
 
 # applied in this order, so the whitespace a removed punctuation mark leaves is collapsed
-_TRANSFORMS: List[Tuple[str, Callable[[str], str]]] = [("case", _case), ("accents", strip_accents), ("punctuation", _punct), ("whitespace", _ws)]
+_TRANSFORMS: List[Tuple[str, Callable[[str], str]]] = [("case", str.casefold), ("accents", strip_accents), ("punctuation", _punct), ("whitespace", _ws)]
 _ORDER: List[str] = ["whitespace", "case", "accents", "punctuation"]
 
 

@@ -52,10 +52,6 @@ def js_row() -> LanguageRow:
     return js_quality.js_row(registry())
 
 
-def js_baseline() -> str:
-    return js_row().baseline
-
-
 def js_production_paths() -> Tuple[str, ...]:
     """The path prefixes the JS/TS gate holds: its areas file's, each as a directory."""
     return js_quality.production_paths(checkout().files.read_text(js_row().areas))
@@ -65,10 +61,6 @@ def js_production_paths() -> Tuple[str, ...]:
 def py_spec() -> baseline_ratchet.Spec:
     """The Python quality gate's spec: its families (the registry's `python-extra-rows`) frozen, and its baseline."""
     return py_quality.spec_for(registry(), bool(registry().setting("python-extra-rows")))
-
-
-def py_kinds() -> Tuple[str, ...]:
-    return py_spec().kinds
 
 
 def types_spec() -> baseline_ratchet.Spec:

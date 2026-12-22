@@ -109,10 +109,6 @@ def _discard(target: str, files: Files) -> bool:
     return False
 
 
-def _no_clone(source: str, target: str, files: Files) -> bool:
-    return False
-
-
 _CLONERS: Dict[str, Callable[[str, str, Files], bool]] = {"darwin": _clone}
 
 
@@ -121,7 +117,8 @@ def private_copy(source: str, target: str, files: Files, platform: str = sys.pla
     links its cached blocks in). On macOS a copy-on-write clone (`cp -c`, APFS clonefile): two weeks of blocks cost
     no time and no space, and the replay's writes land in the clone, never in the cache. Elsewhere, or when the clone
     fails (another volume), a plain copy, as CI's run has always taken."""
-    if not _CLONERS.get(platform, _no_clone)(source, target, files):
+    clone = _CLONERS.get(platform)
+    if clone is None or not clone(source, target, files):
         files.copy_tree(source, target)
 
 

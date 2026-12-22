@@ -23,18 +23,10 @@ def package_directory(env: Mapping[str, str], root: str = ROOT) -> str:
     return env.get(OVERRIDE) or os.path.join(root, VENDOR, "python")
 
 
-def has_package(directory: str) -> bool:
-    return os.path.isdir(os.path.join(directory, "ratchets"))
-
-
-def process_environment() -> Mapping[str, str]:
-    return os.environ
-
-
 def enable(env: Optional[Mapping[str, str]] = None, root: str = ROOT) -> None:
     """Puts the library's package on sys.path; exits 2, saying how to restore it, when the vendored tree is not there."""
-    directory = package_directory(process_environment() if env is None else env, root)
-    if not has_package(directory):
+    directory = package_directory(os.environ if env is None else env, root)
+    if not os.path.isdir(os.path.join(directory, "ratchets")):
         print(f"{VENDOR} has no python/ratchets, so the shared ratchets cannot run: `git checkout -- {VENDOR}` or "
               "`scripts/ratchets-library sync <tag>`", file=sys.stderr)
         raise SystemExit(2)

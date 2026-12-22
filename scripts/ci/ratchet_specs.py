@@ -62,11 +62,11 @@ def build() -> List[Family]:
         Family("coupling", coupling, ("fanout", "distance", "cycle-edge", "ce", "databag", "datafanout", "module-edge", "logic-fanout",
                                          "collaborator-distance"), prefixed=False, path_keyed=False, scala=True,
                zero_limit=("cycle-edge",)),
-        Family("js", quality_gates.js_baseline(), _frozen(quality_gates.JS_KINDS), path_keyed=False,
+        Family("js", quality_gates.js_row().baseline, _frozen(quality_gates.JS_KINDS), path_keyed=False,
                zero_limit=quality_gates.FAMILY_KINDS[1:]),  # a family's smell components: every row is past 0
         *[Family(language, spec.baseline, _frozen(quality_gates.file_kinds(language)), spec)  # the library's file-level gates, by the registry's rows
           for language, spec in sorted(quality_gates.file_specs().items(), key=lambda item: FILE_ORDER.index(item[0]))],
-        Family("py", quality_gates.py_spec().baseline, quality_gates.py_kinds(), quality_gates.py_spec(),
+        Family("py", quality_gates.py_spec().baseline, quality_gates.py_spec().kinds, quality_gates.py_spec(),
                zero_limit=("copies", "cycle") + quality_gates.FAMILY_KINDS[1:], measured=False),
         Family("types", quality_gates.types_spec().baseline, quality_gates.types_kinds(), quality_gates.types_spec(),
                zero_limit=quality_gates.types_kinds(), measured=False),

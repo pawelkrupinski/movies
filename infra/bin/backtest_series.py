@@ -103,16 +103,12 @@ def firing_steps(present: Set[float], grid: Sequence[float], hold: float, keep_f
             if _kept_firing(t, last_fired, keep_firing_for):
                 firing.add(t)
             continue
-        run_start = _run_start(run_start, t)
+        if run_start is None:
+            run_start = t  # an unbroken run starts here
         if t - run_start >= hold:
             firing.add(t)
             last_fired = t
     return firing
-
-
-def _run_start(run_start: Optional[float], t: float) -> float:
-    """The start of the unbroken run `t` belongs to: the open one, or `t` itself when none is."""
-    return t if run_start is None else run_start
 
 
 def _kept_firing(t: float, last_fired: Optional[float], keep_firing_for: float) -> bool:
@@ -137,12 +133,8 @@ def episodes(steps: Iterable[float], grid: Sequence[float]) -> List[Run]:
     return runs
 
 
-def _inside(t: float, windows: Sequence[Run]) -> bool:
-    return any(a <= t <= b for a, b in windows)
-
-
 def _outside(steps: Iterable[float], windows: Sequence[Run]) -> Set[float]:
-    return {t for t in steps if not _inside(t, windows)}
+    return {t for t in steps if not any(a <= t <= b for a, b in windows)}
 
 
 def _series_runs(fired: Mapping[str, Set[float]], excused: Sequence[Run], in_window: Sequence[float]) -> List[Tuple[str, float, float]]:
