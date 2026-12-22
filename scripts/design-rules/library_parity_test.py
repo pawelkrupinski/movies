@@ -143,29 +143,36 @@ class LibraryParityTest(unittest.TestCase):
         self.assertEqual(list(library_parity.BASELINES), out.getvalue().split())
 
 
+def workflow_step(name: str) -> str:
+    """The text of library-parity.yml's step `name`."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(root, ".github", "workflows", "library-parity.yml"), encoding="utf-8") as workflow:
+        steps = workflow.read().split("- name: ")
+    return next(step for step in steps if step.startswith(name + "\n"))
+
+
 class WorkflowDeclaresDifferences(unittest.TestCase):
     """A release that changes the measure moves rows, verdicts and baselines: each comparison of the workflow reads movies'
     declared differences, or a declared change can never pass its Verdicts or Baselines step."""
 
     def test_rows_verdicts_and_baselines_all_read_the_expected_differences(self) -> None:
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        with open(os.path.join(root, ".github", "workflows", "library-parity.yml"), encoding="utf-8") as workflow:
-            steps = workflow.read().split("- name: ")
         for name in ("Rows", "Verdicts", "Baselines"):
             with self.subTest(step=name):
-                step = next(step for step in steps if step.startswith(name + "\n"))
-                self.assertIn("--expected parity/expected-diff.tsv", step)
-
+                self.assertIn("--expected parity/expected-diff.tsv", workflow_step(name))
 
     def test_verdicts_and_baselines_run_when_an_earlier_comparison_fails(self) -> None:
         """One run reports every stage: a release that changes the measure once took four rounds, each red stage hiding the next."""
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-        with open(os.path.join(root, ".github", "workflows", "library-parity.yml"), encoding="utf-8") as workflow:
-            steps = workflow.read().split("- name: ")
         for name in ("Verdicts", "Baselines"):
             with self.subTest(step=name):
-                step = next(step for step in steps if step.startswith(name + "\n"))
-                self.assertIn("if: ${{ !cancelled() && steps.swap.outcome == 'success' }}", step)
+                self.assertIn("if: ${{ !cancelled() && steps.swap.outcome == 'success' }}", workflow_step(name))
+
+    def test_baselines_install_the_typing_tools_before_the_updates_compare(self) -> None:
+        """The first update run installs the pinned pyright and builds the numpy venv, saying so on its side alone: an
+        unexplained line under --expected (run 51153530198). One typed file checked first installs both for either side."""
+        step = workflow_step("Baselines")
+        self.assertIn("scripts/py-quality-report --check --paths", step)
+        self.assertLess(step.index("scripts/py-quality-report --check --paths"), step.index("parity updates"))
+
 
 if __name__ == "__main__":
     unittest.main()
