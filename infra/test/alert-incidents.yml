@@ -1228,10 +1228,13 @@ incidents:
       Poster), with Kinema in the Woods' "Virginia Woolf" the other way round; 6 rows on 12-16, 8 on 12-17 with "An Eye
       for an Eye" at two venues (Poster). IdentityIncrementalDrift reads the last check for 26 h, so it fires from night to
       night. A live-state bug, open: the same rows are in every check to 12-20 (12-18 00:27Z, 02:36Z, 12-19 00:40Z, 02:30Z,
-      12-20 00:30Z), so it still fired at the 12-19 20:00Z snapshot's end, this end; set it to the fix.
-    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T03:27Z..20:00Z (Alert backtest #110); live-drift-uk.tsv of runs 50192432406 (12-18 00:27Z, 9 rows), 50210761318 (12-18 02:36Z), 50419733564 (12-19 00:40Z) and 50432065466 (12-19 02:30Z), the same rows beside the Snowman ones; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T20:11Z..12-19T20:00Z (Alert backtest #122)
+      12-20 00:30Z), so it still fired at the 12-19 20:00Z snapshot's end. Still open to the 12-21 18:00Z snapshot's end:
+      Storyhouse Chester's "Jekyll & Hyde + Live Score", Kinema in the Woods' "Virginia Woolf" and the two "An Eye for an Eye"
+      rows are in every check of 12-20 and 12-21 (00:30Z, 02:10Z, 01:34Z, 02:28Z), and to 12-22 bar the Eye rows; this end,
+      set it to the fix.
+    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T03:27Z..20:00Z (Alert backtest #110); live-drift-uk.tsv of runs 50192432406 (12-18 00:27Z, 9 rows), 50210761318 (12-18 02:36Z), 50419733564 (12-19 00:40Z) and 50432065466 (12-19 02:30Z), the same rows beside the Snowman ones; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T20:11Z..12-19T20:00Z (Alert backtest #122); live-drift-uk.tsv of runs 50559620838 (12-20 00:30Z), 50568874835 (12-20 02:10Z), 50708375285 (12-21 01:34Z), 50714529767 (12-21 02:28Z), 50951285267 (12-22 02:09Z) and 50968780871 (12-22 04:04Z), the same rows; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-19T20:11Z..12-21T18:00Z (Alert backtest #129)
     start: 2026-12-15T20:00:00Z
-    end: 2026-12-19T20:00:00Z
+    end: 2026-12-21T18:00:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
 
@@ -1331,10 +1334,11 @@ incidents:
       From 12-19 00:40Z the uk live drift checks find 96 listings of "The Snowman & The Snowman and the
       Snowdog" (The Light's houses, Odeon's "THE SNOWMAN(TM) & ...", Hyde Park Picture House) that prod takes as tmdb 185025
       while a whole resolve vetoes the double bill to none. A live-state divergence, open at the 12-19 20:00Z snapshot's
-      end (the 12-20 00:30Z check still has the 96), this end; set it to the fix.
-    source: live-drift-uk.tsv of Identity live drift runs 50419733564 (12-19 00:40Z, 111 rows, 96 lost tmdb:185025 Vetoed), 50432065466 (12-19 02:30Z, the same) and 50559620838 (12-20 00:30Z, 107 rows, the same 96); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} to 12-19T20:00Z (Alert backtest #122)
+      end (the 12-20 00:30Z check still has the 96), and to the 12-21 18:00Z snapshot's end: 96 rows in both 12-20 checks, 92
+      in both 12-21 checks and in the 12-22 ones; this end, set it to the fix.
+    source: live-drift-uk.tsv of Identity live drift runs 50419733564 (12-19 00:40Z, 111 rows, 96 lost tmdb:185025 Vetoed), 50432065466 (12-19 02:30Z, the same) and 50559620838 (12-20 00:30Z, 107 rows, the same 96); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} to 12-19T20:00Z (Alert backtest #122); live-drift-uk.tsv of runs 50568874835 (12-20 02:10Z, 96), 50708375285 (12-21 01:34Z, 92), 50714529767 (12-21 02:28Z, 92), 50951285267 and 50968780871 (12-22); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-19T20:11Z..12-21T18:00Z (Alert backtest #129)
     start: 2026-12-19T00:40:00Z
-    end: 2026-12-19T20:00:00Z
+    end: 2026-12-21T18:00:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
 
@@ -1366,8 +1370,47 @@ incidents:
       to the family, and its members moved at once: 29 to tmdb 1307003 (the 2024/25 production, judged WRONG for these
       billings), 33 then withdrawn by those judgements, 5 pooled to none, while 13 gained 1702778 (the 2026/27 one, judged
       right). The judged-wrong move is a real wrong take the alert rightly caught; open as an identity question.
-    source: identity_history kind:take 12-19T11:21:41Z, build ee0efdbc47, trigger film-change+scrape, decided_by accept:joined (29 changed 1702778 -> 1307003, 12 gained 1702778), withdrawal:judged-wrong (33), pooled:no-film (5) (uk prod mirror); identity-judgements.tsv rows for 1702778 / 1307003; ALERTS{alertname="IdentityFilmListingsLost",country="uk"} 12-19T11:41Z..11:59Z (Alert backtest #122)
+      kinowo_identity_film_net_lost counts what was lost over the last 6 hours, so this one move holds it past 10 until
+      11:21Z + 6 h: the alert fired again 12:10Z..17:25Z on the same series (tmdb 1702778, build ee0efdbc47) though no take
+      of 1702778 changed between 11:25Z and 18:30Z.
+    source: identity_history kind:take 12-19T11:21:41Z, build ee0efdbc47, trigger film-change+scrape, decided_by accept:joined (29 changed 1702778 -> 1307003, 12 gained 1702778), withdrawal:judged-wrong (33), pooled:no-film (5) (uk prod mirror); identity-judgements.tsv rows for 1702778 / 1307003; ALERTS{alertname="IdentityFilmListingsLost",country="uk"} 12-19T11:41Z..11:59Z (Alert backtest #122); identity_history kind:take with tmdb_before or tmdb_after 1702778, 12-19T11:25Z..18:30Z: none (uk prod mirror); ALERTS{alertname="IdentityFilmListingsLost",country="uk",tmdb="1702778"} 12-19T12:10Z..17:25Z (Alert backtest #129)
     start: 2026-12-19T11:21:00Z
-    end: 2026-12-19T11:59:00Z
+    end: 2026-12-19T17:30:00Z
     grace: 10m
     expect_firing: [IdentityFilmListingsLost]
+
+  - id: us-flicks-us-timeouts-2026-12-20
+    description: >-
+      flicks.us timed out and its circuit opened on 12-20 from 14:19Z: the us worker gave up 26 chunk runs ("abandoned ...
+      partial reduce", ChunkRunDeadlines) and 7 fetches (RetryWithBackoff) by 14:24Z, enough ERROR lines for one episode.
+      A source outage the worker handles; it recovered within the hour.
+    source: VictoriaLogs `_time:[2026-12-20T00:00:00Z,2026-12-22T23:59:00Z] tier:="worker" level:="ERROR" | stats by (_time:1h,country) count()` us 14h 33; logger ChunkRunDeadlines 26 and RetryWithBackoff 7 at 14:19Z..14:24Z, build ce90cad; ALERTS{alertname="WorkerErrorLogRate",country="us"} 12-20T14:54Z..15:21Z (Alert backtest #129)
+    start: 2026-12-20T14:19:00Z
+    end: 2026-12-20T15:21:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: uk-imc-ie-520-2026-12-20
+    description: >-
+      imc.ie answered the uk worker HTTP 520 again (IMC Enniskillen and Ballymena): 24 fetch give-ups (RetryWithBackoff)
+      22:36Z..22:55Z, one episode. The 520s recur 12-19..12-22 below the floor otherwise, as in
+      uk-imc-ie-520-toward-the-worker-2026-12-10.
+    source: VictoriaLogs `_time:[2026-12-20T00:00:00Z,2026-12-22T23:59:00Z] tier:="worker" level:="ERROR" | stats by (_time:1h,country) count()` uk 22h 26, RetryWithBackoff give-ups for imc.ie 22:36Z..22:55Z; ALERTS{alertname="WorkerErrorLogRate",country="uk"} 12-20T23:26Z..23:36Z (Alert backtest #129)
+    start: 2026-12-20T22:36:00Z
+    end: 2026-12-20T23:36:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
+
+  - id: tmdb-changes-sweep-stuck-past-last-page-2026-12-21
+    description: >-
+      12-20's TMDB change list reported more than 1000 pages; TMDB serves 1000 and answers page 1001 with HTTP 400, which
+      the sweep did not take for a pause, so every country's `tmdb-changes-sweep` tick failed with an ERROR once a minute
+      (~60 an hour) from its own phase on 12-21 (de 01:42Z, us 02:19Z, pl 05:47Z, es 08:47Z, uk 08:50Z) and no later day was
+      swept. Data-triggered across builds 59c528b, 035cec6 and 89338f9, not a deploy. Fixed in code by "TmdbChangesSweep: read a
+      change list to TMDB's last page, 1000" (the commit before this entry's); open at the 12-21 18:00Z snapshot's end, this end; set it to the
+      fix's deploy.
+    source: VictoriaLogs `_time:[2026-12-21T00:00:00Z,2026-12-21T18:00:00Z] tier:="worker" level:="ERROR" | stats by (country,logger) count()` ClaimedPeriodicTask de 975, us 938, pl 731, es 551, uk 548 (3743 lines, all "tmdb-changes-sweep tick failed" with HttpStatusException HTTP 400 for "/3/movie/changes?start_date=2026-12-20&end_date=2026-12-20&page=1001"), still logging 12-22 14:12Z; ALERTS{alertname="WorkerErrorLogRate"} de 12-21T02:32Z, us 03:10Z, pl 06:38Z, uk 09:36Z, es 09:38Z ..18:00Z (Alert backtest #129)
+    start: 2026-12-21T01:42:00Z
+    end: 2026-12-21T18:00:00Z
+    grace: 10m
+    expect_firing: [WorkerErrorLogRate]
