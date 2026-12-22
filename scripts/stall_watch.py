@@ -45,7 +45,8 @@ from types import FrameType
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from processes.machine import (alive, any_runnable, children_flag, cpu_each, cpu_moved, environment, own_pid, pid_list, ps,  # noqa: E402
+from processes.cpu_progress import cpu_moved  # noqa: E402
+from processes.machine import (alive, any_runnable, children_flag, cpu_each, environment, own_pid, pid_list, ps,  # noqa: E402
                                send, tree_pids)
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402

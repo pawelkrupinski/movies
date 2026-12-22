@@ -459,13 +459,6 @@ def cpu_each(pids: Sequence[int], flag: Sequence[str]) -> Dict[int, int]:
     return {int(row[0]): centis(row[1]) for row in rows if len(row) == 2}
 
 
-def cpu_moved(last: Dict[int, int], now: Dict[int, int], need: int) -> bool:
-    """Whether the processes there at both polls used `need` centiseconds between them. Per process, never the sum of
-    the live ones: a worker that ended took its CPU out of that sum, and a step made of short workers replacing one
-    another (the coupling ratchet's mutants, each ~30 s of mostly waiting on git) read as no CPU for minutes."""
-    return sum(max(0, used - last[pid]) for pid, used in now.items() if pid in last) >= need
-
-
 def any_runnable(pids: Sequence[int]) -> bool:
     """Whether one of the live `pids` is runnable (ps state R): running, or ready and waiting for a CPU."""
     return bool(pids) and any(line.startswith("R") for line in ps("-o", "stat=", "-p", pid_list(pids)).splitlines())

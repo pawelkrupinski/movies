@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import IO, Callable, Dict, List, Mapping, Optional
 
 from processes import machine
+from processes.cpu_progress import cpu_moved
 from sbt_warm.sbt_warm_servers import Checkout, Servers, command_out
 
 STALLED = 75
@@ -218,7 +219,7 @@ class Watch:
     def progressed(self, last: Dict[int, int], now: Dict[int, int], before: List[int], pids: List[int]) -> bool:
         """Progress: CPU used since the last poll, else a runnable process, else a tree winding down (each asked only when
         the one before found none)."""
-        return machine.cpu_moved(last, now, self.settings.need) or self.moving(before, pids)
+        return cpu_moved(last, now, self.settings.need) or self.moving(before, pids)
 
     def moving(self, before: List[int], pids: List[int]) -> bool:
         return machine.any_runnable(pids) or self.winding_down(before, pids)
