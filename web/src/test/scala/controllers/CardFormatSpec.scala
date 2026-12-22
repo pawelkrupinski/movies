@@ -38,7 +38,7 @@ class CardFormatSpec extends AnyFlatSpec with Matchers {
     for (row <- cases("runtime-format.json")) CardFormat.runtimePill((row \ "minutes").as[Int]) shouldBe (row \ "text").as[String]
   }
 
-  "ratingScore" should "render the shared vectors' one-decimal text (a dot: it formats under Locale.ROOT, never the default)" in {
+  "ratingScore" should "render the shared vectors' one-decimal text (under a Polish default too: CardFormatLocaleIntegrationSpec)" in {
     for (row <- cases("rating-score.json")) CardFormat.ratingScore((row \ "score").as[Double]) shouldBe (row \ "text").as[String]
   }
 }
