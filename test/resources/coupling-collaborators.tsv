@@ -76,6 +76,7 @@ controllers.FilmPageMeta	data
 controllers.FilmPreviewText	data
 controllers.FilmSchedule	data
 controllers.FilmStructuredData	data
+controllers.FilmTagPills	data
 controllers.FilterDescription	collaborator
 controllers.FixedBody	data
 controllers.FlaggedRow	data
@@ -162,6 +163,8 @@ controllers.StartedShowtimeCut	data
 controllers.StreamedHtml	collaborator
 controllers.StructuredData	data
 controllers.SupportController	data
+controllers.TagKind	data
+controllers.TagRow	data
 controllers.TaskRunController	collaborator
 controllers.TasksController	collaborator
 controllers.TmdbFilmNames	collaborator
