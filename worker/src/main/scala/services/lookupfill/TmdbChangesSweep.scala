@@ -59,7 +59,7 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
     val client  = tmdb(counted)
     val window  = pending.orElse(nextWindow)
     val run =
-      try { window.foreach(w => if (w.listed) check(w, client, counted) else list(w, client, counted)); tools.TickRun.Completed }
+      try { window.foreach(w => if (w.rated) check(w, client, counted) else list(w, client, counted)); tools.TickRun.Completed }
       catch {
         case e if NonFatal(e) && LookupFillLiveFetch.isOverload(e) =>
           logger.info(s"identity store: TMDB changes sweep paused this minute (${e.getClass.getSimpleName})")
@@ -68,18 +68,23 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
     Tick(counted.asked, window.map(w => w.from -> w.to), run)
   }
 
-  /** Reads the window's change-list pages, one request each, persisting each; read to the last, it
-   *  fixes the window's rate: its films over the spread. */
+  /** Reads the window's change-list pages, one request each, persisting each; read to the last TMDB serves, it
+   *  fixes the window's rate: its films over the spread. A window persisted at TMDB's last page before its rate was
+   *  fixed (a list past [[LastListPage]]) gets its rate here, asking nothing. */
   private def list(window: Window, client: TmdbClient, counted: CountingFetch): Unit = {
     var w = window
     while (!w.listed && counted.asked < schedule.listingPerMinute) {
       val (ids, pages) = client.changedMovies(w.from, w.to, w.pagesRead + 1)
       w = w.copy(ids = w.ids ++ ids, pagesRead = w.pagesRead + 1, pages = pages.max(1))
-      if (w.listed) {
-        val films = w.ids.distinct
-        w = w.copy(ids = films, perMinute = schedule.perMinuteFor(films.size))
-        logger.info(s"identity store: TMDB changes ${w.from}..${w.to} — ${films.size} films edited, checked at ${w.perMinute}/min")
-      }
+      if (!w.listed) docs.put(TmdbKind.Query, Seq(WindowKey -> w.document))
+    }
+    if (w.listed) {
+      val films = w.ids.distinct
+      w = w.copy(ids = films, perMinute = schedule.perMinuteFor(films.size))
+      logger.info(s"identity store: TMDB changes ${w.from}..${w.to} — ${films.size} films edited, checked at ${w.perMinute}/min")
+      if (w.pages > LastListPage)
+        logger.warn(s"identity store: TMDB changes ${w.from}..${w.to} lists ${w.pages} pages, TMDB serves $LastListPage: " +
+          s"the films of the other ${w.pages - LastListPage} are not checked")
       docs.put(TmdbKind.Query, Seq(WindowKey -> w.document))
     }
   }
@@ -172,7 +177,10 @@ object TmdbChangesSweep {
   /** A window in progress: its days, the films its change list named, the pages read of how many, and its rate. */
   private final case class Window(from: LocalDate, to: LocalDate, ids: Vector[TmdbId] = Vector.empty, pagesRead: Int = 0,
                                   pages: Int = 0, perMinute: Int = 0) {
-    def listed: Boolean = pages > 0 && pagesRead >= pages
+    /** Read to its last page TMDB serves. */
+    def listed: Boolean = pages > 0 && pagesRead >= pages.min(LastListPage)
+    /** Listed, and its rate fixed: its films are next. */
+    def rated: Boolean = listed && perMinute > 0
     def document: BsonDocument = new BsonDocument("from", BsonString(from.toString)).append("to", BsonString(to.toString))
       .append("ids", new BsonArray(ids.map(i => new BsonInt32(i.value): org.bson.BsonValue).asJava))
       .append("pagesRead", new BsonInt32(pagesRead)).append("pages", new BsonInt32(pages)).append("perMinute", new BsonInt32(perMinute))
@@ -209,6 +217,8 @@ object TmdbChangesSweep {
   val WindowKey       = "meta|changes-sweep-window"
   val CursorKey       = "meta|changes-sweep-cursor"
   val MaxWindowDays   = 14
+  /** The last page of a change list TMDB serves: page 1001 answers 400, whatever its `total_pages` says (12-20's said more). */
+  val LastListPage    = 1000
   /** The record's fields, as TMDB names its edits (release dates move the year). */
   val RecordKeys = Set("title", "original_title", "release_date", "release_dates", "runtime", "alternative_titles",
     "production_countries", "origin_country", "imdb_id", "crew")

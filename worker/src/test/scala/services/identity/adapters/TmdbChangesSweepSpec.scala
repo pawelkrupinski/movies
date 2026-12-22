@@ -167,6 +167,33 @@ class TmdbChangesSweepSpec extends AnyFlatSpec with Matchers {
     w.sweptThrough shouldBe Some(LocalDate.parse("2026-09-27"))
   }
 
+  // TMDB serves a change list's first 1000 pages and answers 400 for page 1001 (12-20: every country's sweep asked for it
+  // once a minute for a day and more, ERROR each time, and no later day was swept).
+  "a change list past TMDB's last page" should "be listed to that page, its films checked, the day swept" in {
+    val days = new Days(perDay = 100100)
+    val w    = new World(days, Instant.parse("2026-09-28T00:00:00Z"))
+    w.tickUntil("2026-09-28T01:00:00Z")
+    days.asked.exists(_.contains("page=1001")) shouldBe false
+    thePoint {
+      days.checked should not be empty
+    }
+  }
+
+  it should "resume a window persisted at TMDB's last page, as prod holds it, by checking its films" in {
+    val days  = new Days(perDay = 100100)
+    val w     = new World(days, Instant.parse("2026-09-28T00:00:00Z"))
+    val films = days.of(LocalDate.parse("2026-09-27")).take(5)
+    w.docs.put(TmdbKind.Query, Seq(TmdbChangesSweep.WindowKey -> new BsonDocument("from", BsonString("2026-09-27"))
+      .append("to", BsonString("2026-09-27")).append("ids", new org.bson.BsonArray(films.map(i => new org.bson.BsonInt32(i): org.bson.BsonValue).asJava))
+      .append("pagesRead", new org.bson.BsonInt32(1000)).append("pages", new org.bson.BsonInt32(1001)).append("perMinute", new org.bson.BsonInt32(0))))
+    w.tickUntil("2026-09-28T00:10:00Z")
+    days.asked.exists(_.contains("/3/movie/changes")) shouldBe false
+    thePoint {
+      days.checked.sorted shouldBe films
+      w.sweptThrough shouldBe Some(LocalDate.parse("2026-09-27"))
+    }
+  }
+
   "a catch-up after downtime" should "go at a paced rate for longer, never a burst" in {
     val days     = new Days(perDay = 6000)
     val schedule = TmdbChangesSweep.Schedule(0.hours)
@@ -217,6 +244,8 @@ object TmdbChangesSweepSpec {
     private val Window = "start_date=([0-9-]+)&end_date=([0-9-]+)&page=([0-9]+)".r.unanchored
     def answer(path: String, url: String): String =
       if (path == "/3/movie/changes") url match {
+        case Window(_, _, page) if page.toInt > TmdbChangesSweep.LastListPage =>
+          throw new HttpStatusException(400, "GET", url, None)
         case Window(from, to, page) =>
           if (page == "1") windows += from -> to
           val films = LocalDate.parse(from).datesUntil(LocalDate.parse(to).plusDays(1)).iterator().asScala.toSeq.flatMap(of)
