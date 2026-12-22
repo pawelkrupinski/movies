@@ -39,13 +39,24 @@ class BacktestTest(unittest.TestCase):
 
     def test_the_backtest_runs_with_the_yaml_venv_first_on_path(self) -> None:
         _, _, _, streamed = self.run_it()
-        self.assertEqual([["env", "PATH=/venv/bin:/usr/bin", "infra/bin/backtest-alerts", "--source", "snapshot"]], streamed)
+        self.assertEqual([["env", "PYTHONUNBUFFERED=1", "PATH=/venv/bin:/usr/bin", "infra/bin/backtest-alerts", "--source", "snapshot"]], streamed)
 
     def test_the_log_is_kept_shown_and_the_results_copied_for_the_artifact(self) -> None:
         _, files, said, _ = self.run_it()
         self.assertEqual("\n".join(LOG) + "\n", files.read_text("/tmp/r/backtest.log"))
-        self.assertEqual(["\n".join(LOG)], said)
+        self.assertEqual(list(LOG), said)
         self.assertEqual(("{}", "[]"), (files.read_text("/tmp/r/alert-backtest.json"), files.read_text("/tmp/r/metric-names.json")))
+
+    def test_each_line_is_shown_as_it_comes_so_a_run_the_timeout_cancels_leaves_its_progress(self) -> None:
+        said: List[str] = []
+
+        def cancelled(argv: Sequence[str], on_line: Callable[[str], None]) -> int:
+            on_line("  slow: HostDown took 70 s")
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            rab.backtest(ENV, Files.in_memory(), lambda argv: (0, "/venv/bin\n"), cancelled, said.append)
+        self.assertEqual(["  slow: HostDown took 70 s"], said)
 
     def test_the_summary_carries_the_headlines_and_the_diff_against_the_baseline(self) -> None:
         _, files, _, _ = self.run_it()

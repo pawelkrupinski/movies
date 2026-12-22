@@ -8,7 +8,7 @@ import os
 import sys
 import urllib.parse
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 from seams.tool_clock import Clock  # noqa: E402
@@ -21,6 +21,10 @@ class QueryTimeout(RuntimeError):
 
 _TIMEOUT_MARKERS = ("query timed out", "context deadline exceeded", "curl: (28)")
 ATTEMPTS = 3
+# How long curl waits for an answer: past the replay's own --query.timeout=10m (backtest_replay.replay_arguments), so a
+# query is cut by Prometheus saying so, never by curl at 180 s while Prometheus goes on evaluating it -- which under a
+# busy runner turned every slow day into a halved retry of work already half done.
+REQUEST_SECONDS = 660
 _PERMANENT_MARKERS = ("exceeded maximum resolution", "parse error")
 
 
@@ -53,12 +57,29 @@ def fetch_range(get_chunk: Callable[[float, float], Sequence[Mapping[str, Any]]]
             key = json.dumps(result["metric"], sort_keys=True)
             series.setdefault(key, set()).update(float(v[0]) for v in result["values"])
 
+    for t0, t1 in chunk_ranges(start, end, step, chunk):
+        fetch(t0, t1)
+    return series
+
+
+def chunk_ranges(start: float, end: float, step: float, chunk: float = 86400) -> List[Tuple[float, float]]:
+    """[start, end] cut into `chunk`-second ranges on the `step` grid, each as the (first, last) timestamp asked for."""
+    ranges: List[Tuple[float, float]] = []
     t = start
     while t <= end:
         chunk_end = min(t + chunk - step, end)
-        fetch(t, chunk_end)
+        ranges.append((t, chunk_end))
         t = chunk_end + step
-    return series
+    return ranges
+
+
+def merged_series(parts: Iterable[Mapping[str, Set[float]]]) -> Dict[str, Set[float]]:
+    """The series of several ranges of one query as one: a series' timestamps are the union over the ranges."""
+    merged: Dict[str, Set[float]] = {}
+    for part in parts:
+        for key, stamps in part.items():
+            merged.setdefault(key, set()).update(stamps)
+    return merged
 
 
 def _json_body(stdout: str) -> Mapping[str, Any]:
@@ -146,7 +167,7 @@ class Prometheus(object):
     def curl(self, argv: Sequence[str]) -> Captured:
         return self.runner.capture(Command(argv, self.env))
 
-    def get(self, path: str, params: Mapping[str, Any], timeout: float = 180) -> Any:
+    def get(self, path: str, params: Mapping[str, Any], timeout: float = REQUEST_SECONDS) -> Any:
         return self._asked(get_command(self.url + path, self.socks, params, timeout), 0)
 
     def _asked(self, command: Sequence[str], attempt: int) -> Any:
@@ -183,3 +204,7 @@ class Prometheus(object):
         def get_chunk(t0: float, t1: float) -> Sequence[Mapping[str, Any]]:
             return self.get("/api/v1/query_range", {"query": expr, "start": t0, "end": t1, "step": step})["result"]
         return fetch_range(get_chunk, start, end, step, chunk=chunk, min_chunk=min(3600, chunk))
+
+    def presence_of_range(self, expr: str, first: float, last: float, step: float) -> Dict[str, Set[float]]:
+        """`presence` over one range of `chunk_ranges`: a task of its own for a pool (one query, halved on a timeout)."""
+        return self.presence(expr, first, last, step, chunk=last - first + step)

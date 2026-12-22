@@ -43,11 +43,15 @@ def backtest(env: Mapping[str, str], files: Files, capture: Callable[[Sequence[s
         files.append_text(env["GITHUB_STEP_SUMMARY"], summary(error, "", 2))
         return 2
     lines: List[str] = []
-    status = stream(["env", f"PATH={venv_bin.rstrip(chr(10))}:{env['PATH']}", "infra/bin/backtest-alerts", "--source",
-                     "snapshot"], lines.append)
+
+    def shown(line: str) -> None:
+        lines.append(line)
+        say(line)  # as it comes: a run the timeout cancels leaves its progress in the job log, not nothing
+    # PYTHONUNBUFFERED: the tool's stdout is a pipe here, which Python would otherwise hold back in blocks
+    status = stream(["env", "PYTHONUNBUFFERED=1", f"PATH={venv_bin.rstrip(chr(10))}:{env['PATH']}", "infra/bin/backtest-alerts",
+                     "--source", "snapshot"], shown)
     log = "\n".join(lines) + "\n" if lines else ""
     files.write_text(files.path(env["RUNNER_TEMP"], "backtest.log"), log)
-    say(log.rstrip("\n"))
     status = status if status in (0, 1) else 2
     stat = ""
     if status != 2:

@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -685,7 +686,7 @@ class PrometheusOverCurl(unittest.TestCase):
         prom = self.prom(Captured(0, '{"status": "success", "data": {"x": 1}}', ""))
         self.assertEqual(prom.get("/api/v1/query", {"query": "up == 0"}), {"x": 1})
         (command,) = self.runner.commands
-        self.assertEqual(list(command.argv), ["curl", "-sS", "-G", "--max-time", "180", "--data", "query=up+%3D%3D+0",
+        self.assertEqual(list(command.argv), ["curl", "-sS", "-G", "--max-time", "660", "--data", "query=up+%3D%3D+0",
                                               "--socks5-hostname", "s:1", "http://p:9090/api/v1/query"])
         self.assertEqual(dict(command.env), {"K": "v"})
         self.assertEqual(self.clock.slept, [])
@@ -890,6 +891,91 @@ class RealReplay(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             with bt.Replay(bt.Snapshot(self.work, FILES), self.binary, 4, FILES, *self.effects()):
                 pass
+
+
+class EveryQueryRangeIsATask(unittest.TestCase):
+    """Alert backtest #124-#132: two alerts reading `[7d]` of a recording cost 1336 s and 1366 s of a 1500 s run, because
+    an alert's fourteen day-long ranges ran back to back on ONE pool worker while the others idled; past an hour once
+    the runner was busy. Every range of every alert is a task of the one pool."""
+
+    DAY = 86400
+    WINDOW = (0, 4 * 86400, 60, bt.History())
+
+    class Fleet(object):
+        """A Prometheus answering one series at every step of each range, recording the ranges it was asked and, when
+        `meet` is given, holding each asking until that many are in flight at once."""
+
+        def __init__(self, meet=0, failing=None):
+            self.clock = ManualClock()
+            self.asked = []
+            self.failing = failing
+            self.barrier = threading.Barrier(meet, timeout=20) if meet else None
+
+        def presence_of_range(self, expr, first, last, step):
+            self.asked.append((expr, first, last))
+            if self.barrier:
+                self.barrier.wait()
+            if expr == self.failing:
+                raise RuntimeError("parse error")
+            return {"{}": {t for t in bt.grid_of(first, last, step) if t % 600 == 0}}
+
+    def runs(self, fleet, rollouts=None):
+        run = sys.modules["backtest_run"]
+        alerts = {"A": {"expr": "a", "for": "10m"}, "B": {"expr": "b", "for": "0s"}}
+        return run.AlertRuns(fleet, alerts, run.Window(*self.WINDOW), rollouts or {}, {"A": set(), "B": set()}, {}, {})
+
+    def test_an_alert_s_ranges_are_asked_together_not_one_after_another(self):
+        fleet = self.Fleet(meet=5)  # B's five ranges (four days and the window's last step): a serial alert would wait for a barrier no one else reaches
+        results = self.runs(fleet).run_all(["B"], 4)
+        self.assertEqual(["B"], list(results))
+        self.assertEqual(10, len(fleet.asked))  # five ranges of its own expression and five of its ALERTS
+
+    def test_the_results_are_what_asking_each_alert_whole_gives(self):
+        fleet = self.Fleet()
+        results = self.runs(fleet).run_all(["A", "B"], 4)
+        window = bt.History()
+        for name, rule in (("A", {"expr": "a", "for": "10m"}), ("B", {"expr": "b", "for": "0s"})):
+            serial = bt.backtest(self.Whole(), rule, 0, 4 * self.DAY, 60, window)
+            self.assertEqual(serial, {k: v for k, v in results[name].stats.items() if k in serial})
+            self.assertEqual(bt.observed_fraction(self.Whole(), name, 0, 4 * self.DAY, 60, window), results[name].observed)
+
+    class Whole(object):
+        def presence(self, expr, start, end, step, chunk=86400):
+            return {"{}": {t for t in bt.grid_of(start, end, step) if t % 600 == 0}}
+
+    def test_a_range_that_fails_is_its_alert_s_error_and_no_other_s(self):
+        results = self.runs(self.Fleet(failing="a")).run_all(["A", "B"], 4)
+        self.assertEqual(({"error": "parse error", "returned_data": False}, None), (results["A"].stats, results["A"].observed))
+        self.assertTrue(results["B"].stats["returned_data"])
+
+    def test_an_alert_is_clipped_to_the_rollout_of_what_it_reads(self):
+        run = sys.modules["backtest_run"]
+        runs = run.AlertRuns(self.Fleet(), {"A": {"expr": "a", "for": "0s"}}, run.Window(*self.WINDOW), {"m": 2 * self.DAY},
+                             {"A": {"m"}}, {}, {})
+        result = runs.run_all(["A"], 2)["A"]
+        self.assertEqual(2 * self.DAY, result.clipped)
+
+    def test_the_slowest_alerts_are_named_by_their_query_time(self):
+        run = sys.modules["backtest_run"]
+        results = {n: run.Result(0, {}, None, secs) for n, secs in (("a", 5.0), ("b", 90.0), ("c", 20.0))}
+        self.assertEqual(["      90 s  b", "      20 s  c"],
+                         run.slowest(["a", "b", "c"], results, count=2))
+
+
+class CurlOutwaitsPrometheus(unittest.TestCase):
+    def test_curl_waits_past_the_replay_s_own_query_timeout(self):
+        timeout = [a for a in bt.replay_arguments("p", "c", "d", 1, 4) if a.startswith("--query.timeout=")]
+        self.assertEqual(["--query.timeout=10m"], timeout)
+        self.assertGreater(sys.modules["backtest_prometheus"].REQUEST_SECONDS, 10 * 60)
+
+
+class ArePresenceRangesCut(unittest.TestCase):
+    def test_a_window_is_cut_into_day_long_ranges_on_the_step_grid(self):
+        self.assertEqual([(0, 86340), (86400, 129540)], bt.chunk_ranges(0, 129540, 60))
+
+    def test_the_series_of_several_ranges_are_one(self):
+        merged = sys.modules["backtest_prometheus"].merged_series([{"a": {1}}, {"a": {2}, "b": {3}}])
+        self.assertEqual({"a": {1, 2}, "b": {3}}, merged)
 
 
 if __name__ == "__main__":

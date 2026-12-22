@@ -16,9 +16,10 @@ from typing import Any, Dict, List, Mapping, NamedTuple, Optional, Protocol, Seq
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "scripts", "lib"))
 from seams.tool_clock import Clock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from backtest_checks import (backtest, check_incidents, conditional_metrics_to_check, excused_windows, metric_rollouts,
-                             observed_fraction, rollout_queries, stale_conditional_metrics)
-from backtest_prometheus import Prometheus
+from backtest_checks import (Plan, check_incidents, conditional_metrics_to_check, excused_windows, metric_rollouts,
+                             observed_of, observed_query, plan_backtest, rollout_queries, stale_conditional_metrics,
+                             stats_of)
+from backtest_prometheus import Prometheus, chunk_ranges, merged_series
 from backtest_rules import (ALLOWLIST, BASELINE, HERE, INCIDENTS, Rule, expand_recordings, load_recordings, load_rules,
                             load_yaml, select_alerts, stale_recordings, unknown_selection)
 from backtest_series import History, Stats, freshness, iso, noisy_episodes, parse_time, snap_up, verdict
@@ -26,6 +27,7 @@ from backtest_series import History, Stats, freshness, iso, noisy_episodes, pars
 from promql_selectors import metric_names  # noqa: E402  (infra/test, put on the path by backtest_checks)
 
 Report = Dict[str, Dict[str, Any]]
+SLOW_QUERY_SECONDS = 60  # a query range taking this long is named as it ends: a hung run's log says where it was
 
 
 class Source(Protocol):
@@ -48,6 +50,7 @@ class Result(NamedTuple):
     clipped: float
     stats: Stats
     observed: Optional[float]
+    seconds: float = 0.0
 
 
 def _window(args: argparse.Namespace, source: Source) -> Window:
@@ -117,29 +120,98 @@ def _budget(defaults: Mapping[str, Any], days: float) -> Dict[str, float]:
     }
 
 
+class Ask(NamedTuple):
+    """One query range of one alert: a task of the pool. `observed` asks for what Prometheus had firing (ALERTS), else
+    the alert's own expression."""
+    name: str
+    observed: bool
+    expr: str
+    first: float
+    last: float
+    step: float
+
+
+class Asked(NamedTuple):
+    ask: Ask
+    series: Dict[str, Set[float]]
+    error: str
+    seconds: float
+
+
 class AlertRuns(object):
-    """Backtests of the selected alerts, each over the part of the window its metrics existed in."""
+    """Backtests of the selected alerts, each over the part of the window its metrics existed in.
+
+    EVERY QUERY RANGE OF EVERY ALERT IS A TASK OF ONE POOL (`run_all`): an alert is its day-long ranges, not one
+    worker's serial loop. A rule reading `[7d]` of a recording costs minutes a day, and fourteen of them back to back
+    held the run to that one worker while the others sat idle (Alert backtest #124-#132: two such alerts took 1336 s
+    and 1366 s of a 1500 s run, and past an hour once the runner was busy)."""
 
     def __init__(self, prom: Prometheus, alerts: Mapping[str, Rule], window: Window, rollouts: Mapping[str, float],
                  watched: Mapping[str, Set[str]], excused: Mapping[str, Any], unexpandable: Mapping[str, str]) -> None:
         self.prom, self.alerts, self.window = prom, alerts, window
         self.rollouts, self.watched, self.excused, self.unexpandable = rollouts, watched, excused, unexpandable
 
-    def run(self, name: str) -> Tuple[str, Result]:
-        start, end, step, history = self.window
-        if name in self.unexpandable:
-            return name, Result(start, {"error": self.unexpandable[name], "returned_data": False}, None)
-        clipped = snap_up(max([start] + [self.rollouts[m] for m in self.watched[name] if m in self.rollouts]), step)
-        if clipped >= end - step:
-            return name, Result(clipped, _nothing_fired(), None)
-        rule = self.alerts[name]
-        stats = backtest(self.prom, rule, clipped, end, step, history, self.excused.get(name, ()), lead_in=clipped == start)
-        observed = None if rule.get("grafana") else observed_fraction(self.prom, name, clipped, end, step, history)
-        return name, Result(clipped, stats, observed)
+    def _clipped(self, name: str) -> float:
+        start, _, step, _ = self.window
+        return snap_up(max([start] + [self.rollouts[m] for m in self.watched[name] if m in self.rollouts]), step)
+
+    def _asks(self, name: str, plan: Plan, clipped: float) -> List[Ask]:
+        asks = [Ask(name, False, plan.expr, first, last, plan.step)
+                for first, last in chunk_ranges(plan.lead, plan.end, plan.step)]
+        if not self.alerts[name].get("grafana"):
+            asks += [Ask(name, True, observed_query(name), first, last, self.window.step)
+                     for first, last in chunk_ranges(clipped, plan.end, self.window.step)]
+        return asks
+
+    def _ask(self, ask: Ask) -> Asked:
+        """One range, timed; a slow one names itself as it ends (a hung run's log says where it was)."""
+        began = self.prom.clock.monotonic()
+        series: Dict[str, Set[float]] = {}
+        error = ""
+        try:
+            series = self.prom.presence_of_range(ask.expr, ask.first, ask.last, ask.step)
+        except RuntimeError as err:
+            error = str(err)
+        seconds = self.prom.clock.monotonic() - began
+        if seconds >= SLOW_QUERY_SECONDS:
+            print("  slow: %s %s .. %s took %.0f s" % (ask.name, iso(ask.first), iso(ask.last), seconds), flush=True)
+        return Asked(ask, series, error, seconds)
 
     def run_all(self, selected: Sequence[str], jobs: int) -> Dict[str, Result]:
+        start, end, step, history = self.window
+        results: Dict[str, Result] = {}
+        plans: Dict[str, Tuple[Plan, float]] = {}
+        asks: List[Ask] = []
+        for name in selected:
+            clipped = self._clipped(name)
+            if name in self.unexpandable:
+                results[name] = Result(start, {"error": self.unexpandable[name], "returned_data": False}, None)
+            elif clipped >= end - step:
+                results[name] = Result(clipped, _nothing_fired(), None)
+            else:
+                plan = plan_backtest(self.alerts[name], clipped, end, step, history, lead_in=clipped == start)
+                plans[name] = (plan, clipped)
+                asks += self._asks(name, plan, clipped)
         with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-            return dict(pool.map(self.run, selected))
+            answered = list(pool.map(self._ask, asks))
+        for name, (plan, clipped) in plans.items():
+            results[name] = self._result(name, plan, clipped, [a for a in answered if a.ask.name == name])
+        return results
+
+    def _result(self, name: str, plan: Plan, clipped: float, answered: Sequence[Asked]) -> Result:
+        own = [a for a in answered if not a.ask.observed]
+        seconds = sum(a.seconds for a in answered)
+        failures = [a.error for a in own if a.error]
+        if failures:
+            return Result(clipped, {"error": failures[0], "returned_data": False}, None, seconds)
+        stats = stats_of(plan, merged_series(a.series for a in own), self.window.history, self.excused.get(name, ()))
+        return Result(clipped, stats, self._observed(plan, clipped, [a for a in answered if a.ask.observed]), seconds)
+
+    def _observed(self, plan: Plan, clipped: float, theirs: Sequence[Asked]) -> Optional[float]:
+        """What Prometheus had of the alert firing; none for a Grafana rule or when a range of it could not be read."""
+        if not theirs or any(a.error for a in theirs):
+            return None
+        return observed_of(merged_series(a.series for a in theirs), clipped, plan.end, self.window.step, self.window.history)
 
 
 def _nothing_fired() -> Stats:
@@ -211,6 +283,12 @@ def _print_table(selected: Sequence[str], report: Report) -> None:
                  "-" if obs is None else "%.2f%%" % (100 * obs), e["episodes"], e["peak_series"],
                  "  [since %s]" % e["metrics_rolled_out_at"] if "metrics_rolled_out_at" in e else "",
                  "  [allowlisted]" if "allowlisted" in e else ""))
+
+
+def slowest(selected: Sequence[str], results: Mapping[str, Result], count: int = 8) -> List[str]:
+    """The `count` alerts that took longest, as `seconds name` lines, slowest first: where a run's time went."""
+    ranked = sorted(selected, key=lambda n: (-results[n].seconds, n))[:count]
+    return ["  %6.0f s  %s" % (results[n].seconds, n) for n in ranked]
 
 
 def _print_notes(selected: Sequence[str], report: Report, budget: Mapping[str, float]) -> None:
@@ -400,7 +478,10 @@ def run_backtest(args: argparse.Namespace, prom: Prometheus, source: Source, fil
           % (len(ready.selected), iso(window.start), iso(window.end), window.step))
     runs = AlertRuns(prom, inputs.alerts, window, rollouts, watched, excused_windows(inputs.catalogue, window.step),
                      ready.unexpandable)
-    report, verdict_problems = _judged(ready, runs.run_all(ready.selected, args.jobs))
+    results = runs.run_all(ready.selected, args.jobs)
+    report, verdict_problems = _judged(ready, results)
+    print("slowest alerts (query time, summed over the alert's queries):")
+    print("\n".join(slowest(ready.selected, results)))
     problems += verdict_problems + _conclude(args, prom, ready, report, files)
     print("backtest took %.0f s with %d parallel queries" % (clock.monotonic() - started, args.jobs))
     if problems:

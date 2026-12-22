@@ -8,7 +8,7 @@ import concurrent.futures
 import json
 import os
 import sys
-from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, NamedTuple, Optional, Sequence, Set, Tuple
 
 from backtest_prometheus import Prometheus
 from backtest_rules import ALLOWLIST, Rule
@@ -20,9 +20,19 @@ from promql_selectors import metric_names, selectors  # noqa: E402  (shared with
 Problems = List[str]
 
 
-def backtest(prom: Prometheus, rule: Rule, start: float, end: float, step: float, history: History,
-             excused: Sequence[Tuple[float, float]] = (), lead_in: bool = True) -> Stats:
-    """Statistics for one alert over [start, end], at `step` or its group's interval if longer.
+class Plan(NamedTuple):
+    """What one alert's backtest asks: `expr` over [lead, end] on `step`, judged from `start` with its hold and keep."""
+    expr: str
+    lead: float
+    start: float
+    end: float
+    step: float
+    hold: float
+    keep: float
+
+
+def plan_backtest(rule: Rule, start: float, end: float, step: float, history: History, lead_in: bool = True) -> Plan:
+    """The question one alert's statistics need over [start, end], at `step` or its group's interval if longer.
 
     Prometheus asks a rule its question once per group interval; a finer grid only asks the same
     one again, and a rule in a slow group is slow because each evaluation is costly
@@ -37,13 +47,39 @@ def backtest(prom: Prometheus, rule: Rule, start: float, end: float, step: float
         # same step grid so every chunk lines up.
         lead = max(start - hold - step, history.floor or 0)
         lead = start - ((start - lead) // step) * step
+    return Plan(rule["expr"], lead, start, end, step, hold, keep)
+
+
+def stats_of(plan: Plan, present: Mapping[str, Set[float]], history: History,
+             excused: Sequence[Tuple[float, float]] = ()) -> Stats:
+    """Statistics for one alert from the series its plan's query returned."""
+    stats = summarise(present, history.judged(grid_of(plan.lead, plan.end, plan.step)), plan.hold, plan.keep, plan.start,
+                      excused)
+    stats["days"] = (plan.end - plan.start - sum(b - a for a, b in history.missing_in(plan.start, plan.end))) / 86400.0
+    return stats
+
+
+def backtest(prom: Prometheus, rule: Rule, start: float, end: float, step: float, history: History,
+             excused: Sequence[Tuple[float, float]] = (), lead_in: bool = True) -> Stats:
+    """Statistics for one alert over [start, end] (`plan_backtest`), asking Prometheus for its series."""
+    plan = plan_backtest(rule, start, end, step, history, lead_in)
     try:
-        present = prom.presence(rule["expr"], lead, end, step)
+        present = prom.presence(plan.expr, plan.lead, plan.end, plan.step)
     except RuntimeError as err:
         return {"error": str(err), "returned_data": False}
-    stats = summarise(present, history.judged(grid_of(lead, end, step)), hold, keep, start, excused)
-    stats["days"] = (end - start - sum(b - a for a, b in history.missing_in(start, end))) / 86400.0
-    return stats
+    return stats_of(plan, present, history, excused)
+
+
+def observed_query(name: str) -> str:
+    """What Prometheus ITSELF had of this alert firing: its ALERTS series."""
+    return 'max(ALERTS{alertname="%s",alertstate="firing"})' % name
+
+
+def observed_of(present: Mapping[str, Set[float]], start: float, end: float, step: float, history: History) -> float:
+    """The fraction of the judged window `observed_query`'s series are present in."""
+    grid = history.judged(grid_of(start, end, step))
+    steps: Set[float] = set().union(*present.values())
+    return len(steps & set(grid)) / float(max(len(grid), 1))
 
 
 def observed_fraction(prom: Prometheus, name: str, start: float, end: float, step: float,
@@ -54,13 +90,10 @@ def observed_fraction(prom: Prometheus, name: str, start: float, end: float, ste
     alert did not exist yet -- which is the point of printing both.
     """
     try:
-        present = prom.presence('max(ALERTS{alertname="%s",alertstate="firing"})' % name,
-                                start, end, step)
+        present = prom.presence(observed_query(name), start, end, step)
     except RuntimeError:
         return None
-    grid = history.judged(grid_of(start, end, step))
-    steps: Set[float] = set().union(*present.values())
-    return len(steps & set(grid)) / float(max(len(grid), 1))
+    return observed_of(present, start, end, step, history)
 
 
 def _matcher_text(matcher: Any) -> str:
