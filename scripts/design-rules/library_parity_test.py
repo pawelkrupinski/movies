@@ -118,6 +118,13 @@ class LibraryParityTest(unittest.TestCase):
     def test_a_judge_that_holds_leaves_exit_zero(self) -> None:
         self.assertEqual(0, verdict("after", Judges(), tool_files.Files.in_memory("/work"))[0])
 
+    def test_every_update_says_what_it_refused_and_the_worst_exit_code_wins(self) -> None:
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(io.StringIO()):
+            code = library_parity.update("after", Judges(shell_code=1), {"HOME": "/h"}, tool_files.Files.in_memory("/work"))
+        self.assertEqual(1, code)
+        self.assertIn("shell_gate.py said", out.getvalue())  # `parity updates --expected` reads the refused rows off it
+
     def test_a_call_off_the_contract_names_no_call(self) -> None:
         for argv in (["rows", "after"], ["verdict", "sideways", "A..B"], ["update", "before", "extra"], []):
             self.assertIsNone(library_parity.parse(argv), argv)

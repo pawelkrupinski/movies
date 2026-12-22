@@ -154,8 +154,12 @@ def verdict(side: str, rng: str, runner: tool_process.Runner, env: Mapping[str, 
 
 
 def update(side: str, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
+    """Every update, the lines they say (what a refusing one refused: `parity updates --expected` reads them) and the worst
+    exit code."""
     side_env = environment(side, runner, env, files)
-    return max(runner.capture(tool_process.Command(list(words), side_env, cwd=ROOT)).code for words in UPDATES)
+    done = [runner.capture(tool_process.Command(list(words), side_env, cwd=ROOT)) for words in UPDATES]
+    say(*transcript(done))
+    return worst_code(done)
 
 
 def shell_lines(git: tool_git.Git, files: tool_files.Files) -> List[str]:
