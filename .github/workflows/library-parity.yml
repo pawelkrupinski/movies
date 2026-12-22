@@ -44,6 +44,7 @@ jobs:
                   phase: start
                   token: ${{ github.token }}
             - name: Swap vendor/ratchets to the candidate tag
+              id: swap
               env:
                   INPUT_TAG: ${{ inputs.tag }}
               run: |
@@ -63,11 +64,16 @@ jobs:
             # Every call measures the whole tree with four gates (~29 s a call on the laptop, 2026-12-20): ~410 calls one at a time
             # ran past the 120-minute timeout (run 50659837557), so 16 run at once (`--jobs`, library v0.11.3; 8 took 76.5 min at 65% CPU on the 32-core movies-measure runner, run 50675916356).
             - name: Verdicts
+              # Runs after a red earlier comparison too (only a failed swap skips it): one run reports every stage, as a release that
+              # changes the measure once took four rounds, each red stage hiding the next (v0.36.0-v0.37.3, 2026-12-22).
+              if: ${{ !cancelled() && steps.swap.outcome == 'success' }}
               run: |
                   vendor/ratchets/bin/parity verdicts --jobs 16 --branch origin/main --count 200 --fixtures parity/fixtures.tsv \
                     --expected parity/expected-diff.tsv \
                     --before "scripts/library-parity verdict before {range}" --after "scripts/library-parity verdict after {range}"
             - name: Baselines
+              # As Verdicts: runs after a red earlier comparison.
+              if: ${{ !cancelled() && steps.swap.outcome == 'success' }}
               run: |
                   set -euo pipefail
                   files=()

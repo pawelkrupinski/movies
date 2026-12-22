@@ -150,5 +150,15 @@ class WorkflowDeclaresDifferences(unittest.TestCase):
                 self.assertIn("--expected parity/expected-diff.tsv", step)
 
 
+    def test_verdicts_and_baselines_run_when_an_earlier_comparison_fails(self) -> None:
+        """One run reports every stage: a release that changes the measure once took four rounds, each red stage hiding the next."""
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(root, ".github", "workflows", "library-parity.yml"), encoding="utf-8") as workflow:
+            steps = workflow.read().split("- name: ")
+        for name in ("Verdicts", "Baselines"):
+            with self.subTest(step=name):
+                step = next(step for step in steps if step.startswith(name + "\n"))
+                self.assertIn("if: ${{ !cancelled() && steps.swap.outcome == 'success' }}", step)
+
 if __name__ == "__main__":
     unittest.main()
