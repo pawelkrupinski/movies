@@ -146,7 +146,8 @@ final class RepertoireStore {
             films = RepertoireStore.uiTestFixture(now: now, zone: timeZone, launch: launch)
             return
         }
-        films = films.filledIfEmpty(from: endpoint.cachedBody())
+        // A warm start fills an empty listing from the disk cache, never replaces one already showing.
+        if films.isEmpty, let cached = endpoint.cachedBody() { films = cached }
     }
 
     func reload(now: Date) async {

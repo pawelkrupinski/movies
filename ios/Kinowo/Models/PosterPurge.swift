@@ -11,11 +11,3 @@ enum PosterPurge {
         return films.flatMap { film -> [URL] in (film.posterURL.map { [$0] } ?? []) + film.fallbackPosterURLs }
     }
 }
-
-extension Array {
-    /// `self`, or `cached` when `self` is empty — asked only then, it is a disk read (a warm start fills an
-    /// empty listing from the cache, never replaces one already showing).
-    func filledIfEmpty(from cached: @autoclosure () -> [Element]?) -> [Element] {
-        isEmpty ? (cached() ?? self) : self
-    }
-}

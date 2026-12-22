@@ -25,16 +25,6 @@ final class RepertoireDecisionsTests: XCTestCase {
         XCTAssertNotNil(PosterPurge.keepURLs(films: [film("A", poster: poster)], lastPurgeDay: nil, today: "2026-12-19"))
     }
 
-    func testAWarmStartFillsOnlyAnEmptyListingAndReadsTheCacheOnlyThen() {
-        var reads = 0
-        func cached() -> [Int]? { reads += 1; return [7] }
-        XCTAssertEqual([1].filledIfEmpty(from: cached()), [1])
-        XCTAssertEqual(reads, 0)
-        XCTAssertEqual([Int]().filledIfEmpty(from: cached()), [7])
-        XCTAssertEqual(reads, 1)
-        XCTAssertEqual([Int]().filledIfEmpty(from: nil), [])
-    }
-
     func testTheCinemaCatalogIsKeptOnlyFromACurrentDecodable2xx() {
         let base = URL(string: "https://kinowo.net")!
         let sent = CinemaCatalog.url(base: base, slug: "warszawa")

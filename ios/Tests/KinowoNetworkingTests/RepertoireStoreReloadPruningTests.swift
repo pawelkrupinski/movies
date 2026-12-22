@@ -90,6 +90,24 @@ final class RepertoireStoreReloadPruningTests: XCTestCase {
                         "a screening only 10 minutes in the past is still inside the 30-minute grace and must survive")
     }
 
+    // MARK: - A warm start from the disk cache
+
+    /// A warm start fills an empty listing from the disk cache, and never replaces one already showing.
+    func testAWarmStartFillsOnlyAnEmptyListing() {
+        let now = Date()
+        let (date, time) = warsawDateAndTime(now.addingTimeInterval(60 * 60))
+        let first = [film(date: date, time: time, title: "First")]
+        cache.save(first, deployment: deployment, city: city, lastModified: "first-tag")
+        let store = RepertoireStore(base: deployment, citySlug: city, session: URLProtocolStub.session(), cache: cache, posters: .throwaway(), clock: FixedClock.reference)
+
+        store.loadCachedData(now: now)
+        XCTAssertEqual(store.films.map(\.title), ["First"], "an empty listing is filled from the cache")
+
+        cache.save([film(date: date, time: time, title: "Second")], deployment: deployment, city: city, lastModified: "second-tag")
+        store.loadCachedData(now: now)
+        XCTAssertEqual(store.films.map(\.title), ["First"], "a listing already showing is never replaced")
+    }
+
     // MARK: - A cached body replayed via 304
 
     /// A 304 response vouches only for the BODY being unchanged since it was
