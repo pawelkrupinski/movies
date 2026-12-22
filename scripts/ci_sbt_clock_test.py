@@ -43,6 +43,20 @@ class CompletedTest(unittest.TestCase):
             waiting(clock, runner).completed("9")
         self.assertEqual([7.0, 7.0, 7.0], clock.slept)
 
+    def test_the_poll_interval_is_read_once_however_many_passes(self) -> None:
+        reads: List[str] = []
+
+        class Counting(dict):  # type: ignore[type-arg]
+            def get(self, key, default=None):  # type: ignore[no-untyped-def]
+                reads.append(key)
+                return super().get(key, default)
+
+        runner = Statuses(["in_progress", "queued", "completed"])
+        sbt = ci_sbt.CiSbt(ci_sbt.options(["--", "true"]), Counting(KINOWO_CI_SBT_POLL="7", KINOWO_CI_SBT_TIMEOUT="20"),
+                           runner, Files.in_memory(), ManualClock())
+        sbt.completed("9")
+        self.assertEqual(1, reads.count("KINOWO_CI_SBT_POLL"))
+
 
 if __name__ == "__main__":
     unittest.main()

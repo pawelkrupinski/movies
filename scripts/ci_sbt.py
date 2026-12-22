@@ -278,6 +278,7 @@ class CiSbt:
     def completed(self, run: str) -> Dict[str, Any]:
         """The run's view once it completed; NoVerdict past the deadline."""
         timeout = int(self.env.get("KINOWO_CI_SBT_TIMEOUT") or "10800")
+        poll = int(self.env.get("KINOWO_CI_SBT_POLL") or "30")
         deadline = int(self.clock.monotonic()) + timeout
         while True:
             run_view = self.view(run)
@@ -285,7 +286,7 @@ class CiSbt:
                 return run_view
             if int(self.clock.monotonic()) >= deadline:
                 raise NoVerdict(f"run {run} did not complete within {timeout}s")
-            self.clock.sleep(int(self.env.get("KINOWO_CI_SBT_POLL") or "30"))
+            self.clock.sleep(poll)
 
     def sbt_log(self, run: str) -> None:
         """The run's sbt log: printed, into --log, or (--quiet) neither."""

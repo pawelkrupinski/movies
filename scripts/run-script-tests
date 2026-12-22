@@ -195,7 +195,7 @@ def usage() -> str:
 
 def parse(argv: Sequence[str], files: Files) -> Optional[Options]:
     """The options, None for --help (printed)."""
-    o = Options(files, root=os.path.dirname(HERE), roots=[str(r) for r in ROOTS.split()], constructs=os.path.join(HERE, "floor-constructs.tsv"))
+    o = Options(files, root=os.path.dirname(HERE), roots=ROOTS.split(), constructs=os.path.join(HERE, "floor-constructs.tsv"))
     if read_words(o, argv):
         sys.stdout.write(usage())
         return None

@@ -146,11 +146,12 @@ class Poll:
         deadline, delay = self.clock() + minutes * 60, int(self.env.get("IDENTITY_DRIFT_FIRST_WAIT") or 60)
         cap = int(self.env.get("DISPATCH_BACKOFF_CAP") or 300)
         while True:
+            now = self.clock()  # read once a pass: the line, the deadline and the minutes all see the same instant
             self.progress()
-            rows = self.poll()
+            rows = self.poll(now)
             if rows is not None:
                 return rows
-            if self.clock() >= deadline:
+            if now >= deadline:
                 # --timeout only stops the WAITING: the run (and its branch, the run's to delete) goes on
                 say(f"run {self.run}: the drift rows did not end within --timeout {minutes} minutes -- STILL RUNNING, "
                     "left running (no verdict)")
@@ -159,7 +160,7 @@ class Poll:
             self.sleep(delay)
             delay = tool_dispatch.backoff_next(delay, cap)
 
-    def poll(self) -> Optional[List[Row]]:
+    def poll(self, now: float) -> Optional[List[Row]]:
         """The rows once every wanted one (or the run) has ended; None while not, or while the run cannot be read --
         ten unreadable reads in a row end the wait."""
         rows = self.reads.drift_jobs(self.run)
@@ -170,15 +171,15 @@ class Poll:
                 raise Unread(f"run {self.run}: ten unreadable reads in a row")
             return None
         self.unread = 0
-        return rows if self.said(rows, status) or status == "completed" else None
+        return rows if self.said(rows, status, now) or status == "completed" else None
 
-    def said(self, rows: List[Row], status: str) -> bool:
+    def said(self, rows: List[Row], status: str, now: float) -> bool:
         """Whether every wanted row has ended, said either way."""
         want = self.expected or [row.name for row in rows if row.name]
         ended = {row.name for row in rows if row.status == "completed"}
         still = sorted(set(want) - ended)
         say(f"run {self.run}: {len(want) - len(still)}/{len(want)} drift row(s) ended, run {status}, "
-            f"{int(self.clock() - self.started) // 60} min")
+            f"{int(now - self.started) // 60} min")
         return bool(want) and not still
 
     def progress(self) -> None:
