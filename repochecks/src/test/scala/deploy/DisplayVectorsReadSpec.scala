@@ -9,7 +9,7 @@ import java.nio.file.Path
 /** The display rules the web, iOS and Android all implement are each held by ONE vector file of `test/resources/`
  *  that every client's tests read (the owner, 2026-11-22: a display change goes to all three clients in the same
  *  change). `test/resources/display-vectors.tsv` names, per vector, the reader file(s) of each client, or `n/a: <why>`
- *  for a client without the rule. This holds the table to the trees: a listed reader that does not name its vector,
+ *  for a client without the rule. This holds the table to the trees: a listed reader that does not load its vector,
  *  a vector a client's tests read with no row (or a row saying `n/a` for a client that reads it), and a vector one
  *  client reads alone without saying why, all fail -- so a new vector read by only some clients cannot land. */
 class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
@@ -45,9 +45,9 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
 
   private def readerFiles(cell: String): Seq[String] = cell.split(',').map(_.trim).filter(_.nonEmpty).toSeq
 
-  /** Source files of a client's test trees that name `vector`. */
+  /** Source files of a client's test trees that LOAD `vector`. */
   private def readersIn(client: String, vector: String): Seq[String] =
-    sources(client).collect { case (path, text) if text.contains(vector) => path.toString }
+    sources(client).collect { case (path, text) if DisplayVectorsReadSpec.loads(text, vector) => path.toString }
 
   private def vectorFiles: Seq[String] =
     RepoFile.filesUnder("test/resources").filter(f => f.endsWith(".json") && f.count(_ == '/') == 2).map(_.split('/').last).sorted
@@ -71,13 +71,13 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
         readersIn(client, row.vector) shouldBe empty
       }
     } else {
-      s"${row.vector}'s $client cell" should "list reader files in the client's trees that name the vector" in {
+      s"${row.vector}'s $client cell" should "list reader files in the client's trees that load the vector" in {
         val files = readerFiles(cell)
         files should not be empty
         for (file <- files) {
           withClue(s"$file of $client: ") {
             sources(client).find(entry => entry._1.toString == file || entry._1.toString.endsWith("/" + file)).map(_._2) match {
-              case Some(text) => text should include(row.vector)
+              case Some(text) => DisplayVectorsReadSpec.loads(text, row.vector) shouldBe true
               case None       => fail(s"$file is no test source of $client")
             }
           }
@@ -85,4 +85,17 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
       }
     }
   }
+}
+
+object DisplayVectorsReadSpec {
+  private val BlockComments = "(?s)/\\*.*?\\*/".r
+  private val LineComments  = "(?m)(?<!:)//.*$".r
+
+  /** `text` with its block and line comments removed (every client language here uses `/* */` and `//`). */
+  def withoutComments(text: String): String = LineComments.replaceAllIn(BlockComments.replaceAllIn(text, ""), "")
+
+  /** Whether `text` LOADS `vector`: its file name ends a string literal (`"x.json"`, `"test/resources/x.json"`),
+   *  the form every client's loader call and resource path takes. A comment or a test title naming it is no load. */
+  def loads(text: String, vector: String): Boolean =
+    ("\"([^\"\\n]*/)?" + java.util.regex.Pattern.quote(vector) + "\"").r.findFirstIn(withoutComments(text)).isDefined
 }
