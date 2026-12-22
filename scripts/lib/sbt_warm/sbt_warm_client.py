@@ -11,7 +11,7 @@ import signal
 import subprocess
 import time
 from dataclasses import dataclass
-from typing import IO, Callable, List, Mapping, Optional
+from typing import IO, Callable, Dict, List, Mapping, Optional
 
 from processes import machine
 from sbt_warm.sbt_warm_servers import Checkout, Servers, command_out
@@ -204,7 +204,8 @@ class Watch:
         self.flag = machine.children_flag()
         self.server_seen, self.gone_checks = False, 0
         self.before: List[int] = []
-        self.last, self.quiet = 0, 0.0
+        self.last: Dict[int, int] = {}
+        self.quiet = 0.0
         self.started = self.due = self.live = 0.0
 
     def server_gone(self, waited: float) -> bool:
@@ -214,10 +215,10 @@ class Watch:
         self.gone_checks += 1
         return self.gone_checks >= 2 if self.server_seen else waited >= self.settings.start
 
-    def progressed(self, last: int, now: int, before: List[int], pids: List[int]) -> bool:
+    def progressed(self, last: Dict[int, int], now: Dict[int, int], before: List[int], pids: List[int]) -> bool:
         """Progress: CPU used since the last poll, else a runnable process, else a tree winding down (each asked only when
         the one before found none)."""
-        return now - last >= self.settings.need or self.moving(before, pids)
+        return machine.cpu_moved(last, now, self.settings.need) or self.moving(before, pids)
 
     def moving(self, before: List[int], pids: List[int]) -> bool:
         return machine.any_runnable(pids) or self.winding_down(before, pids)
@@ -231,7 +232,7 @@ class Watch:
         self.started = self.clock()
         self.due, self.live = self.started + self.settings.poll, self.started + self.settings.live
         self.before = self.client.tree()
-        self.last, self.quiet = machine.cpu_centis(self.before, self.flag), 0.0
+        self.last, self.quiet = machine.cpu_each(self.before, self.flag), 0.0
         while self.client.running():
             self.sleep(0.5)
             ended = self.tick()
@@ -273,7 +274,7 @@ class Watch:
     def poll(self) -> bool:
         """One progress poll; false when the client ended meanwhile (a poll that finds it ended judges nothing)."""
         pids = self.client.tree()
-        now = machine.cpu_centis(pids, self.flag)
+        now = machine.cpu_each(pids, self.flag)
         if not self.client.running():
             return False
         if self.progressed(self.last, now, self.before, pids):

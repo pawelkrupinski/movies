@@ -45,7 +45,7 @@ from types import FrameType
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from processes.machine import (alive, any_runnable, children_flag, cpu_each, environment, own_pid, pid_list, ps,  # noqa: E402
+from processes.machine import (alive, any_runnable, children_flag, cpu_each, cpu_moved, environment, own_pid, pid_list, ps,  # noqa: E402
                                send, tree_pids)
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
@@ -152,13 +152,6 @@ def declare_stalled(w: Watch, quiet: int, pids: List[int]) -> None:
     groups, ended = other_groups(w.root, pids) if w.groups else ([], pids)
     report_groups(groups, w.runner, w.env)
     end_all(ended, w.clock)
-
-
-def cpu_moved(last: Dict[int, int], now: Dict[int, int], need: int) -> bool:
-    """Whether the processes there at both polls used `need` centiseconds between them. Per process, never the sum of
-    the live ones: a worker that ended took its CPU out of that sum, and a step made of short workers replacing one
-    another (the coupling ratchet's mutants, each ~30 s of mostly waiting on git) read as no CPU for minutes."""
-    return sum(max(0, used - last[pid]) for pid, used in now.items() if pid in last) >= need
 
 
 def progressed(last: Optional[Dict[int, int]], now: Dict[int, int], need: int, runnable: bool, written: bool) -> bool:

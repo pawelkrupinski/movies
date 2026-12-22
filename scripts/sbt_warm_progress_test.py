@@ -6,10 +6,29 @@ Run: python3 scripts/sbt_warm_progress_test.py
 from __future__ import annotations
 
 import os
+import sys
 import unittest
 from typing import Mapping, Optional
 
 from sbt_warm_stall_fixture import BUSY, WINDING, SLOW_PS, StallCase
+
+
+class CpuProgressTest(unittest.TestCase):
+    """The CPU judgement of the poll: per process, so a child that ended takes no progress from the ones still working."""
+
+    def test_a_child_that_ended_takes_no_cpu_progress_from_the_ones_still_working(self) -> None:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+        from sbt_warm import sbt_warm_client
+        probe = _Probe(sbt_warm_client, type("S", (), {"need": 100})())
+        # pid 1 ended with 300 centis, pid 2 used 110 more, pid 3 is new: the live sum fell 310 -> 125
+        self.assertTrue(probe.progressed({1: 300, 2: 10}, {2: 120, 3: 5}, [1, 2], [2, 3]))
+
+
+class _Probe:
+    def __init__(self, module: object, settings: object) -> None:
+        self.settings = settings
+        self.progressed = lambda *a: module.Watch.progressed(self, *a)  # type: ignore[attr-defined]
+        self.moving = lambda before, pids: False
 
 
 class ProgressTest(StallCase):
