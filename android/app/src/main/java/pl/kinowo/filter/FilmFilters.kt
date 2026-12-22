@@ -216,3 +216,73 @@ object FormatTokenFilter {
         return format.split(" ").filter { it.isNotEmpty() && it !in common }.joinToString(" ")
     }
 }
+
+/**
+ * The film detail screen's tag pills: a row per kind of showtime token —
+ * dimension, language version, screen format, accessibility — that the film's
+ * showtimes actually VARY in (the owner, 2026-12-22: "only show options if
+ * showtimes on the page actually vary in values of that tag"). Tapping pills
+ * narrows the showings to the slots carrying them: OR within a kind, AND across
+ * kinds. Same rule as the web's and iOS's `FilmTagPills`, held to
+ * `test/resources/format-tag-pills.json`.
+ */
+object FilmTagPills {
+
+    /** What a token says about its screening. Declared in the order the rows show. */
+    enum class Kind(val key: String) { DIMENSION("dimension"), VERSION("version"), SCREEN("screen"), ACCESS("access") }
+
+    /** A kind the showtimes vary in, and every token of it they carry, sorted. */
+    data class Row(val kind: Kind, val tokens: List<String>)
+
+    /** The screen formats of the server's vocabulary (`ScreeningTokens`). */
+    val SCREEN_TOKENS: Set<String> = setOf(
+        "IMAX", "4DX", "4DE", "4D", "SCREENX", "ICE", "ISENSE", "PLF", "EPIC", "INFINITY", "DBOX",
+        "LASER", "HDR", "HFR", "ATMOS", "DOLBY", "4K", "70MM", "35MM", "16MM", "VIP", "PREMIUM",
+    )
+
+    /** The per-screening accessibility features of the vocabulary. */
+    val ACCESS_TOKENS: Set<String> = setOf("AD", "OC")
+
+    /** Anything not a dimension, screen format or accessibility feature is a language version
+     *  (NAP, DUB, VOSE, OmU, a language's own name). */
+    fun kindOf(token: String): Kind = when (token) {
+        in FormatTokenFilter.DIMENSION_TOKENS -> Kind.DIMENSION
+        in SCREEN_TOKENS -> Kind.SCREEN
+        in ACCESS_TOKENS -> Kind.ACCESS
+        else -> Kind.VERSION
+    }
+
+    /** A slot's tokens; one naming no dimension (a token-less one too) is the implied 2D. */
+    fun slotTokens(format: String): Set<String> {
+        val tokens = format.split(" ").filter(String::isNotEmpty).toSet()
+        return if (tokens.none(FormatTokenFilter.DIMENSION_TOKENS::contains)) tokens + FormatTokenFilter.IMPLIED_DIMENSION else tokens
+    }
+
+    /** The rows for slots of these [formats]: a kind is offered when the slots' tokens of it differ
+     *  (carrying none of it is a value too); a token-less slot sits out of the variation. */
+    fun rows(formats: List<String>): List<Row> {
+        val slots = formats.filter { it.isNotBlank() }.map(::slotTokens)
+        return Kind.entries.mapNotNull { kind ->
+            val ofKind = slots.map { tokens -> tokens.filter { kindOf(it) == kind }.toSet() }
+            if (ofKind.toSet().size > 1) Row(kind, ofKind.flatten().distinct().sorted()) else null
+        }
+    }
+
+    fun rowsOf(days: List<DayShowings>): List<Row> =
+        rows(days.flatMap { it.cinemas }.flatMap { it.showtimes }.map { it.format })
+
+    /** Whether a slot of [format] shows under [selected]: it carries one selected token of every kind
+     *  that has one selected. Nothing selected shows everything. */
+    fun shows(format: String, selected: Set<String>): Boolean {
+        val tokens = slotTokens(format)
+        return selected.groupBy(::kindOf).values.all { picked -> picked.any(tokens::contains) }
+    }
+
+    /** [days] with only the slots [selected] shows; a cinema or day left with none goes. */
+    fun filtered(days: List<DayShowings>, selected: Set<String>): List<DayShowings> =
+        if (selected.isEmpty()) days
+        else days.mapNotNull { day ->
+            day.cinemas.mapNotNull { it.keeping { slot -> shows(slot.format, selected) } }
+                .takeIf { it.isNotEmpty() }?.let { day.copy(cinemas = it) }
+        }
+}

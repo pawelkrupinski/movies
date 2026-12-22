@@ -55,6 +55,8 @@ enum A11y {
 
     /// Per-film detail screen.
     enum FilmDetail {
+        /// One tag pill over the showings (`FilmTagPills`), by its token: `2D`, `DUB`, `IMAX`…
+        static func tagPill(_ token: String) -> String { "filmdetail.tagPill.\(token)" }
         /// The header poster — tap or long-press opens the full-screen viewer.
         static let poster      = "filmdetail.poster"
         /// The full-screen poster cover, present only while it's shown.

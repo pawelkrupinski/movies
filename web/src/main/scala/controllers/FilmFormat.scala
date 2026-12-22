@@ -36,6 +36,7 @@ object FilmFormat {
     fmts.reduceOption(_ intersect _).getOrElse(Set.empty)
   }
 
-  private def withDimension(tokens: Set[String]): Set[String] =
+  /** `tokens` with [[ImpliedDimension]] added when they name no dimension. */
+  def withDimension(tokens: Set[String]): Set[String] =
     if (tokens.exists(DimensionTokens.contains)) tokens else tokens + ImpliedDimension
 }

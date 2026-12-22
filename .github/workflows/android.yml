@@ -10,6 +10,7 @@ on:
             - 'test/resources/retry-classification.json'
             # The pill-format vectors FormatTokenFilter's tests hold the app's rule to (with the web's).
             - 'test/resources/format-token-strip.json'
+            - 'test/resources/format-tag-pills.json'
             - 'test/resources/search-day-transitions.json'
             - 'test/resources/cinema-filter-section.json'
             - 'test/resources/date-label.json'
@@ -50,6 +51,7 @@ on:
             - 'test/resources/retry-classification.json'
             # The pill-format vectors FormatTokenFilter's tests hold the app's rule to (with the web's).
             - 'test/resources/format-token-strip.json'
+            - 'test/resources/format-tag-pills.json'
             - 'test/resources/search-day-transitions.json'
             - 'test/resources/cinema-filter-section.json'
             - 'test/resources/date-label.json'

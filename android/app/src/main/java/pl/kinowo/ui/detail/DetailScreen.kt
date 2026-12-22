@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import pl.kinowo.R
+import pl.kinowo.filter.FilmTagPills
 import pl.kinowo.model.Film
 import pl.kinowo.model.FilmDetails
 import pl.kinowo.ui.common.FullScreenPoster
@@ -81,6 +84,8 @@ fun DetailScreen(film: Film?, details: FilmDetails?, onBack: () -> Unit) {
     val shareOrigin = LocalShareOrigin.current
     // Whether the poster is currently shown full-screen (tap / long-press on it).
     var showFullPoster by remember { mutableStateOf(false) }
+    // The tag pills pressed over the showings (`FilmTagPills`); a new film starts with none.
+    var selectedTags by remember(film?.title) { mutableStateOf(emptySet<String>()) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -194,7 +199,13 @@ fun DetailScreen(film: Film?, details: FilmDetails?, onBack: () -> Unit) {
             if (film.showings.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.showings_header), fontSize = style.showingsHeaderFontSize, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    Showings(film = film, showCinemaHeaders = true, maxChips = null)
+                    TagPills(FilmTagPills.rowsOf(film.showings), selectedTags) { token ->
+                        selectedTags = if (token in selectedTags) selectedTags - token else selectedTags + token
+                    }
+                    Showings(film = film, showCinemaHeaders = true, maxChips = null, selectedTags = selectedTags)
+                    if (FilmTagPills.filtered(film.showings, selectedTags).isEmpty()) {
+                        Text(stringResource(R.string.no_showings), color = TextSecondary, fontSize = 13.sp)
+                    }
                 }
             }
         }
@@ -205,6 +216,40 @@ fun DetailScreen(film: Film?, details: FilmDetails?, onBack: () -> Unit) {
                 contentDescription = film.title,
                 onDismiss = { showFullPoster = false },
             )
+        }
+    }
+}
+
+/** testTag of the tag pill for [token] over the detail screen's showings. */
+fun tagPillTag(token: String) = "tagPill:$token"
+
+/** A group per tag kind the showtimes vary in (2D/3D, NAP/DUB, IMAX…); a tap toggles the tag, and
+ *  the showings keep only the slots carrying the tags pressed — the web film page's
+ *  `_filmTagPills`, the same rows. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagPills(rows: List<FilmTagPills.Row>, selected: Set<String>, onToggle: (String) -> Unit) {
+    if (rows.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in rows) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (token in row.tokens) {
+                    val pressed = token in selected
+                    Text(
+                        token,
+                        color = if (pressed) Color.Black else CinemaBlue,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .testTag(tagPillTag(token))
+                            .semantics { this.selected = pressed }
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (pressed) Brand else CardElevated)
+                            .clickable { onToggle(token) }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
         }
     }
 }

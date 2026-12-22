@@ -334,6 +334,7 @@ web:controllers.ApiRepertoireUsWireSpec	android/app/src/test/resources/fixtures/
 web:controllers.BrowseFilterParamsSpec	web/src/main/resources/routes
 web:controllers.CityTrailingSlashRedirectSpec	web/src/main/resources/routes
 web:controllers.FilmFormatSpec	test/resources/format-token-strip.json
+web:controllers.FilmTagPillsSpec	test/resources/format-tag-pills.json
 web:controllers.DateFormatterSpec	test/resources/date-label.json
 web:controllers.FilmListingVectorsSpec	test/resources/film-listing.json
 web:controllers.CardFormatSpec	test/resources/runtime-format.json test/resources/rating-score.json

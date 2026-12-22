@@ -14,6 +14,9 @@ struct ShowingsView: View {
     /// NavigationLink), matching the web's "więcej" behavior.
     var truncatable: Bool = false
     var maxVisibleLines: Int = 13
+    /// The tag pills pressed on the film detail screen (`FilmTagPills`): only
+    /// the slots carrying them show. Empty everywhere else, which shows all.
+    var selectedTags: Set<String> = []
 
     /// Pill rendering parameters. Defaults to `ShowtimePillMetrics`; the
     /// non-prod `ShowtimeTuningScreen` overrides it through the environment.
@@ -34,9 +37,12 @@ struct ShowingsView: View {
         // One strip set for the whole card: a token every slot on it carries
         // separates no slot from any other, whichever cinema or day it sits in.
         let strippedTokens = FormatTokenFilter.tokensToStrip(allDays)
-        let (visibleDays, hiddenShowtimes) = truncated(allDays, commonTokens: strippedTokens)
+        // Narrowed after the strip, so pressing a tag never changes what the
+        // remaining pills say — as on the web, whose pills are rendered once.
+        let shownDays = FilmTagPills.filtered(allDays, selected: selectedTags)
+        let (visibleDays, hiddenShowtimes) = truncated(shownDays, commonTokens: strippedTokens)
         let shouldTruncate = truncatable && hiddenShowtimes > 0
-        let days = shouldTruncate ? visibleDays : allDays
+        let days = shouldTruncate ? visibleDays : shownDays
 
         VStack(alignment: .leading, spacing: spacing.showingsBlock) {
             ForEach(days, id: \.date) { dayBlock($0, strippedTokens: strippedTokens) }

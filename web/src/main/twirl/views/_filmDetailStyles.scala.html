@@ -145,6 +145,21 @@
       margin-top: 1.2rem;
     }
     .cinema-group { margin-bottom: .6rem; }
+    /* The tag pills over the showings (`_filmTagPills`): a group per tag kind the showtimes vary in, a gap between
+       groups. Pressed reads like the open trailer's pill, so "what narrows the list" shows at a glance. */
+    .tag-pills { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin-top: .6rem; }
+    .tag-pill-group { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .tag-pill {
+      background: #3a3a6e;
+      color: #aad4ff;
+      border: none;
+      border-radius: 8px;
+      padding: .35rem .8rem;
+      font-size: .85rem;
+      cursor: pointer;
+    }
+    .tag-pill:hover { background: #5a5a9e; color: #fff; }
+    .tag-pill[aria-pressed="true"] { background: #aad4ff; color: #1a1a2e; }
     /* Cinema-link pills past the tenth, hidden until the `.cinemas-more`
        button beside them is clicked (`unfoldCinemas` in
        `_filmDetailContent`). Its own class, NOT the listing's `.truncated`:
@@ -234,7 +249,7 @@
       .film-title { font-size: calc(1.6 * var(--mobile-scale)); }
       .meta-label { font-size: calc(.75 * var(--mobile-scale)); }
       .meta-value { font-size: calc(.9 * var(--mobile-scale)); }
-      .cinema-link, .trailer-link {
+      .cinema-link, .trailer-link, .tag-pill {
         font-size: calc(.85 * var(--mobile-scale));
         padding:   calc(.35 * var(--mobile-scale)) calc(.8 * var(--mobile-scale));
       }

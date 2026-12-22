@@ -25,6 +25,8 @@ struct FilmDetailView: View {
     @Environment(\.listingViewportWidth) private var viewportWidth
     @State private var playingTrailerIndex: Int? = nil
     @State private var showFullScreenPoster = false
+    /// The tag pills pressed over the showings (`FilmTagPills`).
+    @State private var selectedTags: Set<String> = []
 
     var body: some View {
         ScrollView {
@@ -310,10 +312,50 @@ struct FilmDetailView: View {
                 // `store.films`, undoing the grid's per-day prune), so
                 // `ShowingsView` renders the complete schedule across every day.
                 // The full schedule: no day of it is "brought in" by a search.
-                ShowingsView(film: film)
+                tagPills(FilmTagPills.rows(film.showings))
+                ShowingsView(film: film, selectedTags: selectedTags)
                     .environment(\.outsideDays, nil)
+                if FilmTagPills.filtered(film.showings, selected: selectedTags).isEmpty {
+                    Text("grid.empty")
+                        .font(.system(size: 13))
+                        .foregroundColor(.secondary)
+                }
             }
             .padding(.top, 4)
         }
+    }
+
+    /// A group per tag kind the showtimes vary in (2D/3D, NAP/DUB, IMAX…); a tap
+    /// toggles the tag, and the showings keep only the slots carrying the tags
+    /// pressed — the web film page's `_filmTagPills`, the same rows.
+    @ViewBuilder
+    private func tagPills(_ rows: [FilmTagPills.Row]) -> some View {
+        if !rows.isEmpty {
+            FlowLayout(spacing: 16, lineSpacing: 8) {
+                ForEach(rows, id: \.kind) { row in
+                    FlowLayout(spacing: 8, lineSpacing: 8) {
+                        ForEach(row.tokens, id: \.self) { tagPill($0) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func tagPill(_ token: String) -> some View {
+        let pressed = selectedTags.contains(token)
+        return Button {
+            if pressed { selectedTags.remove(token) } else { selectedTags.insert(token) }
+        } label: {
+            Text(token)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(pressed ? Color(red: 0.10, green: 0.10, blue: 0.18) : Color.kinowoLinkAccent)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(pressed ? Color.kinowoLinkAccent : Color.kinowoButtonFill,
+                            in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(A11y.FilmDetail.tagPill(token))
+        .accessibilityAddTraits(pressed ? .isSelected : [])
     }
 }

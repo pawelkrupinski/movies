@@ -1,0 +1,16 @@
+@(rows: List[controllers.TagRow])
+@*
+   The film page's tag pills: a group per kind of showtime tag the film's showtimes actually vary in (2D/3D, NAP/DUB,
+   IMAX, AD...; `FilmTagPills.rows`, the same rows as the apps'). A pill toggles (`aria-pressed`) and `applyFilters`
+   in `film.scala.html` keeps only the slots carrying a pressed tag of every kind with one pressed. Nothing pressed
+   narrows nothing; nothing varying renders nothing.
+*@
+@if(rows.nonEmpty) {
+  <div class="tag-pills">
+    @for(row <- rows) {
+      <div class="tag-pill-group" data-kind="@row.kind.key">
+        @for(token <- row.tokens) {<button type="button" class="tag-pill" data-token="@token" aria-pressed="false" onclick="toggleTagPill(this)">@token</button>}
+      </div>
+    }
+  </div>
+}

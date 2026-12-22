@@ -8,6 +8,7 @@ cinema-filter-section.json	web/src/page/scala/views/PageJsBehaviourSpec.scala	io
 cinema-grouping.json	n/a: the web renders no whole-listing by-cinema view	ios/Tests/KinowoCoreTests/Unit/GroupedByCinemaTests.swift	android/app/src/test/java/pl/kinowo/GroupedByCinemaTest.kt
 date-label.json	web/src/test/scala/controllers/DateFormatterSpec.scala,web/src/page/scala/views/PageJsBehaviourSpec.scala	ios/Tests/KinowoCoreTests/Unit/DateLabelTests.swift	android/app/src/test/java/pl/kinowo/DateLabelTest.kt
 film-listing.json	web/src/test/scala/controllers/FilmListingVectorsSpec.scala,web/src/page/scala/views/PageJsBehaviourSpec.scala	ios/Tests/KinowoCoreTests/Unit/FilmListingTests.swift	android/app/src/test/java/pl/kinowo/FilmListingTest.kt
+format-tag-pills.json	web/src/test/scala/controllers/FilmTagPillsSpec.scala,web/src/page/scala/views/PageJsBehaviourSpec.scala	ios/Tests/KinowoCoreTests/Unit/FilmTagPillsTests.swift	android/app/src/test/java/pl/kinowo/FilmTagPillsTest.kt
 format-token-strip.json	web/src/test/scala/controllers/FilmFormatSpec.scala	ios/Tests/KinowoCoreTests/Unit/FormatTokenFilterTests.swift	android/app/src/test/java/pl/kinowo/FormatTokenFilterTest.kt
 language-settlement.json	web/src/page/scala/views/PageJsBehaviourSpec.scala	ios/Tests/KinowoAuthTests/LanguageSettlementTests.swift	android/app/src/test/java/pl/kinowo/auth/LanguageSettlementTest.kt
 rating-score.json	web/src/test/scala/controllers/CardFormatSpec.scala	ios/Tests/KinowoCoreTests/Unit/RatingFormatTests.swift	android/app/src/test/java/pl/kinowo/ui/common/RatingFormatTest.kt

@@ -51,3 +51,82 @@ enum FormatTokenFilter {
             .joined(separator: " ")
     }
 }
+
+/// The film detail screen's tag pills: a row per kind of showtime token —
+/// dimension, language version, screen format, accessibility — that the
+/// film's showtimes actually VARY in (the owner, 2026-12-22: "only show
+/// options if showtimes on the page actually vary in values of that tag").
+/// Tapping pills narrows the showings to the slots carrying them: OR within a
+/// kind, AND across kinds. Same rule as the web's `FilmTagPills` and Android's
+/// `FilmTagPills`, held to `test/resources/format-tag-pills.json`.
+enum FilmTagPills {
+
+    /// What a token says about its screening. Declared in the order the rows show.
+    enum Kind: String, CaseIterable {
+        case dimension, version, screen, access
+    }
+
+    struct Row: Equatable {
+        let kind: Kind
+        /// Every token of `kind` the showtimes carry, sorted.
+        let tokens: [String]
+    }
+
+    /// The screen formats of the server's vocabulary (`ScreeningTokens`).
+    static let screenTokens: Set<String> = [
+        "IMAX", "4DX", "4DE", "4D", "SCREENX", "ICE", "ISENSE", "PLF", "EPIC", "INFINITY", "DBOX",
+        "LASER", "HDR", "HFR", "ATMOS", "DOLBY", "4K", "70MM", "35MM", "16MM", "VIP", "PREMIUM",
+    ]
+
+    /// The per-screening accessibility features of the vocabulary.
+    static let accessTokens: Set<String> = ["AD", "OC"]
+
+    /// Anything not a dimension, screen format or accessibility feature is a
+    /// language version (NAP, DUB, VOSE, OmU, a language's own name).
+    static func kind(of token: String) -> Kind {
+        if FormatTokenFilter.dimensionTokens.contains(token) { return .dimension }
+        if screenTokens.contains(token) { return .screen }
+        if accessTokens.contains(token) { return .access }
+        return .version
+    }
+
+    /// A slot's tokens; one naming no dimension (a token-less one too) is the implied 2D.
+    static func slotTokens(_ format: String) -> Set<String> {
+        let tokens = Set(format.split(separator: " ").map(String.init))
+        return tokens.isDisjoint(with: FormatTokenFilter.dimensionTokens)
+            ? tokens.union([FormatTokenFilter.impliedDimension]) : tokens
+    }
+
+    /// The rows for slots of these `formats`: a kind is offered when the slots'
+    /// tokens of it differ (carrying none of it is a value too); a token-less
+    /// slot sits out of the variation.
+    static func rows(formats: [String]) -> [Row] {
+        let slots = formats.filter { !$0.split(separator: " ").isEmpty }.map(slotTokens)
+        return Kind.allCases.compactMap { rowKind in
+            let ofKind = slots.map { $0.filter { Self.kind(of: $0) == rowKind } }
+            guard Set(ofKind).count > 1 else { return nil }
+            return Row(kind: rowKind, tokens: ofKind.reduce(Set<String>()) { $0.union($1) }.sorted())
+        }
+    }
+
+    static func rows(_ days: [DayShowings]) -> [Row] {
+        rows(formats: days.flatMap(\.cinemas).flatMap(\.showtimes).map(\.format))
+    }
+
+    /// Whether a slot of `format` shows under `selected`: it carries one selected
+    /// token of every kind that has one selected. Nothing selected shows everything.
+    static func shows(_ format: String, selected: Set<String>) -> Bool {
+        let tokens = slotTokens(format)
+        return Dictionary(grouping: selected, by: kind(of:)).values
+            .allSatisfy { !tokens.isDisjoint(with: $0) }
+    }
+
+    /// `days` with only the slots `selected` shows; a cinema or day left with none goes.
+    static func filtered(_ days: [DayShowings], selected: Set<String>) -> [DayShowings] {
+        guard !selected.isEmpty else { return days }
+        return days.compactMap { day in
+            let cinemas = day.cinemas.compactMap { $0.keeping { shows($0.format, selected: selected) } }
+            return cinemas.isEmpty ? nil : DayShowings(date: day.date, label: day.label, cinemas: cinemas)
+        }
+    }
+}

@@ -337,6 +337,16 @@ extension RepertoireStore {
         ("23:59", "Sala 4 – Dolby Atmos IMAX Laser"),
     ]
 
+    /// The `KINOWO_UITEST_TAGGED_SHOWTIMES` slots as (time, format): a mix that
+    /// varies in dimension AND version, so the detail screen offers both rows
+    /// of tag pills (FilmTagPillsUITests). Late, to survive `pruneStaleShowings`.
+    private static let uiTestTaggedShowtimes: [(time: String, format: String)] = [
+        ("23:55", "2D NAP"),
+        ("23:56", "2D DUB"),
+        ("23:57", "3D DUB"),
+        ("23:58", "3D NAP"),
+    ]
+
     /// One fixture day, `offsetDays` calendar days after `now`'s in `zone`,
     /// carrying a single late slot so it survives `pruneStaleShowings`.
     private static func fixtureDay(offsetDays: Int, label: String, now: Date, zone: TimeZone,
@@ -362,10 +372,19 @@ extension RepertoireStore {
     /// `KINOWO_UITEST_ROOM_SHOWTIMES=1` gives that cinema a row of format-less
     /// slots, each with its own room, so the pills span the card edge to edge
     /// and each room tooltip is told apart by its text (RoomTooltipUITests).
+    ///
+    /// `KINOWO_UITEST_TAGGED_SHOWTIMES=1` gives it 2D/3D x NAP/DUB slots for the
+    /// detail screen's tag pills (FilmTagPillsUITests).
     private static func fixtureCinemas(_ launch: LaunchEnvironment) -> [CinemaShowings] {
         if launch.isOn("KINOWO_UITEST_ROOM_SHOWTIMES") {
             let slots = uiTestRoomShowtimes.map { time, room in
                 Showtime(time: time, format: "", room: room, bookingURL: nil)
+            }
+            return [CinemaShowings(cinema: "Kino", cinemaURL: nil, showtimes: slots)]
+        }
+        if launch.isOn("KINOWO_UITEST_TAGGED_SHOWTIMES") {
+            let slots = uiTestTaggedShowtimes.map { time, format in
+                Showtime(time: time, format: format, room: nil, bookingURL: nil)
             }
             return [CinemaShowings(cinema: "Kino", cinemaURL: nil, showtimes: slots)]
         }

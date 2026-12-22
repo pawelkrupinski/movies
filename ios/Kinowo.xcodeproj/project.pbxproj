@@ -133,6 +133,7 @@
 		DD00000000000000000307 /* CityChoiceSearchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000307 /* CityChoiceSearchUITests.swift */; };
 		DD00000000000000000308 /* CityChoiceLocateUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC00000000000000000308 /* CityChoiceLocateUITests.swift */; };
 		DD000000000000000004A1 /* DetailShowsAllDaysUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000004A1 /* DetailShowsAllDaysUITests.swift */; };
+		DD0000000000000000D107 /* FilmTagPillsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000D107 /* FilmTagPillsUITests.swift */; };
 		DD000000000000000004B1 /* CinemaLinkRowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000004B1 /* CinemaLinkRowUITests.swift */; };
 		DD0000000000000000FF01 /* RatingLessPillsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000FF01 /* RatingLessPillsUITests.swift */; };
 		DD0000000000000000001F /* AccessibilityIdentifiers.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000001B /* AccessibilityIdentifiers.swift */; };
@@ -301,6 +302,7 @@
 		CC00000000000000000307 /* CityChoiceSearchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityChoiceSearchUITests.swift; sourceTree = "<group>"; };
 		CC00000000000000000308 /* CityChoiceLocateUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CityChoiceLocateUITests.swift; sourceTree = "<group>"; };
 		CC000000000000000004A1 /* DetailShowsAllDaysUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailShowsAllDaysUITests.swift; sourceTree = "<group>"; };
+		CC0000000000000000D107 /* FilmTagPillsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilmTagPillsUITests.swift; sourceTree = "<group>"; };
 		CC000000000000000004B1 /* CinemaLinkRowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CinemaLinkRowUITests.swift; sourceTree = "<group>"; };
 		CC0000000000000000FF01 /* RatingLessPillsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingLessPillsUITests.swift; sourceTree = "<group>"; };
 
@@ -571,6 +573,7 @@
 				CC00000000000000000307 /* CityChoiceSearchUITests.swift */,
 				CC00000000000000000308 /* CityChoiceLocateUITests.swift */,
 				CC000000000000000004A1 /* DetailShowsAllDaysUITests.swift */,
+				CC0000000000000000D107 /* FilmTagPillsUITests.swift */,
 				CC000000000000000004B1 /* CinemaLinkRowUITests.swift */,
 				CC0000000000000000FF01 /* RatingLessPillsUITests.swift */,
 				CC000000000000000004C1 /* DetailPosterCacheUITests.swift */,
@@ -835,6 +838,7 @@
 				DD00000000000000000307 /* CityChoiceSearchUITests.swift in Sources */,
 				DD00000000000000000308 /* CityChoiceLocateUITests.swift in Sources */,
 				DD000000000000000004A1 /* DetailShowsAllDaysUITests.swift in Sources */,
+				DD0000000000000000D107 /* FilmTagPillsUITests.swift in Sources */,
 				DD000000000000000004B1 /* CinemaLinkRowUITests.swift in Sources */,
 				DD0000000000000000FF01 /* RatingLessPillsUITests.swift in Sources */,
 				DD000000000000000004C1 /* DetailPosterCacheUITests.swift in Sources */,

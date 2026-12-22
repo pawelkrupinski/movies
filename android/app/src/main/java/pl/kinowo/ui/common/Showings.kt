@@ -45,6 +45,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import pl.kinowo.R
+import pl.kinowo.filter.FilmTagPills
 import pl.kinowo.filter.FormatTokenFilter
 import pl.kinowo.model.CinemaShowings
 import pl.kinowo.model.DateLabel
@@ -129,12 +130,15 @@ fun ShowtimeChipStyle.scaledBy(scale: Float): ShowtimeChipStyle =
  *   names the cinema (Kina-tab sections).
  * @param maxChips truncate to roughly this many chips on cards, appending a
  *   "+N seansów" hint; `null` shows everything (detail screen).
+ * @param selectedTags the tag pills pressed on the detail screen ([FilmTagPills]): only the
+ *   slots carrying them show. Empty everywhere else, which shows all.
  */
 @Composable
 fun Showings(
     film: Film,
     showCinemaHeaders: Boolean = true,
     maxChips: Int? = null,
+    selectedTags: Set<String> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
     // Chips (and the showings-internal gaps) scale with the device's PORTRAIT
@@ -145,8 +149,11 @@ fun Showings(
     val scale = ShowtimeChipMetrics.scale(layoutWidthDp())
     val chipStyle = LocalShowtimeChipStyle.current.scaledBy(scale)
     val showingsBlock = LocalCardSpacingStyle.current.showingsBlock * scale
-    val total = film.showings.sumOf { d -> d.cinemas.sumOf { it.showtimes.size } }
-    val days = visibleDays(film.showings, maxChips)
+    // Narrowed after the strip below reads the whole film, so pressing a tag never changes what
+    // the remaining chips say — as on the web, whose pills are rendered once.
+    val shownDays = FilmTagPills.filtered(film.showings, selectedTags)
+    val total = shownDays.sumOf { d -> d.cinemas.sumOf { it.showtimes.size } }
+    val days = visibleDays(shownDays, maxChips)
     // One strip set for the whole card: a token every slot on it carries
     // separates no slot from any other, whichever cinema or day it sits in.
     val common = FormatTokenFilter.tokensToStrip(film.showings)

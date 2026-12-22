@@ -161,6 +161,10 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   private lazy val manyCinemasHtml: String = views.html.film(
     tools.ManyCinemaFilm(schedules.head), "http://test.local/movie-many",
     ogDescription = "", minifier = tools.Minify, pinnedToday = wiring.pinnedToday).body
+  // A /movie render whose showtimes vary in dimension AND version, for the tag pills.
+  private lazy val taggedFormatsHtml: String = views.html.film(
+    tools.TaggedFormatsFilm(schedules.head), "http://test.local/movie-tags",
+    ogDescription = "", minifier = tools.Minify, pinnedToday = wiring.pinnedToday).body
   // Isolated /movie render carrying two sibling-city links — drives the
   // "W innych miastach" popup without depending on the fixture corpus
   // actually having a cross-city duplicate on hand.
@@ -312,6 +316,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
     // miastach" popup) and a share card drawn.
     cityPrefix + "/movie-many"         -> manyCinemasHtml,
     cityPrefix + "/movie-other-cities" -> otherCitiesHtml,
+    cityPrefix + "/movie-tags"         -> taggedFormatsHtml,
     cityPrefix + "/movie-share-card"   -> shareCardFilmHtml,
     // A large city's listing — crosses the instant-day-swap threshold.
     cityPrefix + "/many-showtimes"     -> manyShowtimesHtml,
@@ -6742,6 +6747,59 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   // page's own code (`window.__vectors`, page/resources/listing/vectors.js) and must answer as the apps do.
 
   private def vectorFile(name: String): JsValue = Json.parse(RepoFile.read(RepoFile.locate(s"test/resources/$name")))
+
+  /** The formats of the `/movie-tags` slots the page shows, in page order. */
+  private def shownSlotFormats(page: CdpPage): Seq[String] =
+    page.eval("[...document.querySelectorAll('.cinema-group .badge-time')].filter(s => s.offsetParent !== null)" +
+      ".map(s => s.dataset.format || '')").as[Seq[String]]
+
+  private def pressTag(page: CdpPage, token: String): Unit =
+    page.eval(s"document.querySelector('.tag-pill[data-token=\"$token\"]').click()")
+
+  "the film page's tag pills" should "offer a group per tag kind the showtimes vary in, nothing pressed" in {
+    onPath("/movie-tags") { page =>
+      page.eval("[...document.querySelectorAll('.tag-pill-group')].map(g => g.dataset.kind + ':' + " +
+        "[...g.querySelectorAll('.tag-pill')].map(p => p.dataset.token).join(','))").as[Seq[String]] shouldBe
+        Seq("dimension:2D,3D", "version:DUB,NAP")
+      page.evalInt("document.querySelectorAll('.tag-pill[aria-pressed=\"true\"]').length") shouldBe 0
+      shownSlotFormats(page) should have size (2 * tools.TaggedFormatsFilm.Formats.size + 1).toLong
+    }
+  }
+
+  it should "keep only the slots carrying a pressed tag of every kind pressed, and give them all back" in {
+    val all = tools.TaggedFormatsFilm.Formats ++ tools.TaggedFormatsFilm.Formats :+ tools.TaggedFormatsFilm.LoneFormat
+    onPath("/movie-tags") { page =>
+      pressTag(page, "3D")
+      shownSlotFormats(page) shouldBe all.filter(_.startsWith("3D"))
+      pressTag(page, "DUB")
+      // The lone 3D NAP cinema has nothing left: its whole group goes, not an empty label.
+      shownSlotFormats(page) shouldBe Seq("3D DUB", "3D DUB")
+      page.evalInt("[...document.querySelectorAll('.cinema-group')].filter(g => g.offsetParent !== null).length") shouldBe 2
+      pressTag(page, "NAP")
+      shownSlotFormats(page) shouldBe all.filter(_.startsWith("3D"))
+      page.evalString("document.querySelector('.tag-pill[data-token=\"3D\"]').getAttribute('aria-pressed')") shouldBe "true"
+      pressTag(page, "3D"); pressTag(page, "DUB"); pressTag(page, "NAP")
+      shownSlotFormats(page) shouldBe all
+    }
+  }
+
+  it should "show a slot exactly as format-tag-pills.json says, selection by selection" in {
+    onPath("/movie-tags") { page =>
+      for (tagCase <- (vectorFile("format-tag-pills.json") \ "cases").as[Seq[JsObject]]) {
+        val kindOf = (tagCase \ "rows").as[Seq[JsObject]]
+          .flatMap(row => (row \ "tokens").as[Seq[String]].map(_ -> (row \ "kind").as[String])).toMap
+        val formats = (tagCase \ "formats").as[Seq[String]]
+        for (selection <- (tagCase \ "selections").as[Seq[JsObject]]) {
+          val picked = (selection \ "selected").as[Seq[String]]
+          val byKind = Json.stringify(Json.toJson(picked.groupBy(kindOf)))
+          val shown  = page.eval(s"${Json.stringify(Json.toJson(formats))}.map(f => slotShows(slotTokens(f), $byKind))")
+          withClue(s"${(tagCase \ "name").as[String]}, ${picked.mkString("+")}: ") {
+            shown.as[Seq[Boolean]] shouldBe (selection \ "visible").as[Seq[Boolean]]
+          }
+        }
+      }
+    }
+  }
 
   "the search's day" should "move the listing as search-day-transitions.json says, step by step" in {
     for (searchCase <- (vectorFile("search-day-transitions.json") \ "cases").as[Seq[JsObject]]) {
