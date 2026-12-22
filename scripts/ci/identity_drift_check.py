@@ -108,6 +108,11 @@ def keeps_green(red: int, env: Mapping[str, str]) -> bool:
     return red == 0 and env.get("GITHUB_REF", "") == "refs/heads/main"
 
 
+def seed_lines(seeds: List[str]) -> str:
+    """The `seed` file: one seed a line (scripts/identity-drift-ci reads which seeds a row judged)."""
+    return "".join(seed + "\n" for seed in seeds)
+
+
 def seeds_of(env: Mapping[str, str]) -> List[str]:
     if env.get("DRIFT_SEED_LIST"):
         return env["DRIFT_SEED_LIST"].replace(",", " ").split()
@@ -158,7 +163,7 @@ class Check:
             return 2
         self.seed_list, self.seed_said = ",".join(self.seeds), " ".join(self.seeds)
         # named before the corpus is looked for: a row that cannot start still says its seeds (scripts/identity-drift-ci)
-        self.files.write_text(self.path("seed"), "".join(s + "\n" for s in self.seeds))
+        self.files.write_text(self.path("seed"), seed_lines(self.seeds))
         return self.started()
 
     def started(self) -> int:
