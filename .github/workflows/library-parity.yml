@@ -75,10 +75,6 @@ jobs:
               if: ${{ !cancelled() && steps.swap.outcome == 'success' }}
               run: |
                   set -euo pipefail
-                  # The first typing run installs the pinned pyright and builds the numpy venv, saying so on one side alone:
-                  # one file checked here installs both first (1 = a verdict, fine here; 2 = could not measure).
-                  echo scripts/ratchets_lib/ratchets_path.py > "$RUNNER_TEMP/warm-paths"
-                  scripts/py-quality-report --check --paths "$RUNNER_TEMP/warm-paths" > /dev/null || [ $? -eq 1 ]
                   files=()
                   while read -r f; do files+=(--file "$f"); done < <(scripts/library-parity baselines)
                   [ "${#files[@]}" -gt 0 ] || { echo "scripts/library-parity baselines named no file" >&2; exit 2; }

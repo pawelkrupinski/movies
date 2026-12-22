@@ -118,12 +118,28 @@ class LibraryParityTest(unittest.TestCase):
     def test_a_judge_that_holds_leaves_exit_zero(self) -> None:
         self.assertEqual(0, verdict("after", Judges(), tool_files.Files.in_memory("/work"))[0])
 
-    def test_every_update_says_what_it_refused_and_the_worst_exit_code_wins(self) -> None:
-        out = io.StringIO()
-        with redirect_stdout(out), redirect_stderr(io.StringIO()):
-            code = library_parity.update("after", Judges(shell_code=1), {"HOME": "/h"}, tool_files.Files.in_memory("/work"))
+    def test_an_update_says_only_what_a_refusing_gate_refused_never_the_tools_setup(self) -> None:
+        """The first update of a run installs the pinned pyright and builds the numpy venv and says so, on one side alone;
+        `parity updates --expected` must read only the refusal (run 51153530198 named the setup lines unexplained)."""
+        setup = ("python-venv: building the pinned numpy venv (once) at /cache/py3.12-abc\n"
+                 "widget store: warming the cache (first use)\n")  # any tool's chatter, known or not
+        refusal = ("design rules: refusing to record a rise -- no trailer admits one of mixed; cut the code back"
+                   " (or keep it as a dated row of its exception table):\n  - mixed scripts/a.py:f raised <=0 -> 3\n")
+
+        class Refusing(Judges):
+            def captured(self, command: tool_process.Command) -> tool_process.Captured:
+                argv = list(command.argv)
+                if any(os.path.basename(word) == "py-quality-report" for word in argv):
+                    return tool_process.Captured(0, "py quality: wrote the baseline\n", setup)
+                if any(os.path.basename(word) == "design_check.py" for word in argv):
+                    return tool_process.Captured(1, "", setup + refusal)
+                return super().captured(command)
+
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = library_parity.update("after", Refusing(), {"HOME": "/h"}, tool_files.Files.in_memory("/work"))
         self.assertEqual(1, code)
-        self.assertIn("shell_gate.py said", out.getvalue())  # `parity updates --expected` reads the refused rows off it
+        self.assertEqual(refusal, out.getvalue() + err.getvalue())
 
     def test_a_call_off_the_contract_names_no_call(self) -> None:
         for argv in (["rows", "after"], ["verdict", "sideways", "A..B"], ["update", "before", "extra"], []):
@@ -165,13 +181,6 @@ class WorkflowDeclaresDifferences(unittest.TestCase):
         for name in ("Verdicts", "Baselines"):
             with self.subTest(step=name):
                 self.assertIn("if: ${{ !cancelled() && steps.swap.outcome == 'success' }}", workflow_step(name))
-
-    def test_baselines_install_the_typing_tools_before_the_updates_compare(self) -> None:
-        """The first update run installs the pinned pyright and builds the numpy venv, saying so on its side alone: an
-        unexplained line under --expected (run 51153530198). One typed file checked first installs both for either side."""
-        step = workflow_step("Baselines")
-        self.assertIn("scripts/py-quality-report --check --paths", step)
-        self.assertLess(step.index("scripts/py-quality-report --check --paths"), step.index("parity updates"))
 
 
     def test_parity_runs_only_on_a_bump_and_judges_ten_ranges_beside_the_fixtures(self) -> None:

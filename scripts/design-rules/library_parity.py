@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import sys
 import tarfile
 from dataclasses import dataclass
@@ -153,12 +154,27 @@ def verdict(side: str, rng: str, runner: tool_process.Runner, env: Mapping[str, 
     return worst_code(done)
 
 
+# A gate's refusal, by the shape the library's engine prints it in: a header ending in `:`, then its indented items (`  - <row>`)
+# and advice. A line outside such a block (a tool installing or building itself on first use, a progress note) is none of it.
+REFUSAL_BLOCK = re.compile(r"^[^ \n][^\n]*:\n(?:  [^\n]*\n)+", re.MULTILINE)
+
+
+def refusal_blocks(text: str) -> str:
+    return "".join(REFUSAL_BLOCK.findall(text if text.endswith("\n") else text + "\n"))
+
+
+def refused(done: Sequence[tool_process.Captured]) -> Tuple[str, str]:
+    """What the refusing updates' gates said, standard output and error, each in update order: their refusal blocks alone."""
+    return ("".join(refusal_blocks(each.stdout) for each in done if each.code),
+            "".join(refusal_blocks(each.stderr) for each in done if each.code))
+
+
 def update(side: str, runner: tool_process.Runner, env: Mapping[str, str], files: tool_files.Files) -> int:
-    """Every update, the lines they say (what a refusing one refused: `parity updates --expected` reads them) and the worst
-    exit code."""
+    """Every update, what a refusing one refused (`parity updates --expected` reads it; nothing else: an update that wrote
+    its baseline and a tool's first-use setup say what one side alone may say) and the worst exit code."""
     side_env = environment(side, runner, env, files)
     done = [runner.capture(tool_process.Command(list(words), side_env, cwd=ROOT)) for words in UPDATES]
-    say(*transcript(done))
+    say(*refused(done))
     return worst_code(done)
 
 
