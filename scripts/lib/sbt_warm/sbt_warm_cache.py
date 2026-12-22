@@ -6,7 +6,6 @@ from __future__ import annotations
 import os
 import subprocess
 from dataclasses import dataclass
-from functools import partial
 from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from processes import machine
@@ -230,7 +229,7 @@ class Builds:
         """One unbuilt item seeded from `src`: project/target as it is, a module its target/scala-* directories."""
         found = under(self.files, src, f"{item}/target/scala-*")
         parts = copy_parts(item, src, found)
-        for part in directories(self.files, list(map(partial(os.path.join, src), parts))):
+        for part in directories(self.files, [os.path.join(src, part) for part in parts]):
             replace_tree(self.files, part, os.path.join(self.places.root, os.path.relpath(part, src)))
 
     def publishable(self, sha: str) -> bool:

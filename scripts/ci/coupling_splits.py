@@ -6,7 +6,6 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from functools import partial
 from typing import Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 import ci_machine
@@ -185,7 +184,7 @@ def split_credit(rng: str, before: Rows, after: Rows, fanouts: Optional[Fanouts]
     carries one); `explain` collects, per claim, what the judgement read."""
     claims = split_claims(rng) if claims is None else claims
     ctx = SplitContext(rng, before, after, fanouts, bool(claims), GitHistory())
-    judged = list(map(partial(judge_claim, ctx, claims, explain), claims))
+    judged = [judge_claim(ctx, claims, explain, claim) for claim in claims]
     return folded(judged)
 
 

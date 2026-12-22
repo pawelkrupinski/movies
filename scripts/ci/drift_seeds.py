@@ -283,7 +283,7 @@ def slice_cores(root: str) -> dict[str, list[object]]:
 
 def slices(cc: str, fixtures: str, tsvs: list[str]) -> list[str]:
     """The drift slices of `cc` whose core listings a TSV row (columns venue, rawTitle) names."""
-    named = named_listings(list(map(_text_if_file, tsvs)))
+    named = named_listings([_text_if_file(tsv) for tsv in tsvs])
     if not named:
         return []
     root = os.path.join(fixtures, "drift-slices", cc)
