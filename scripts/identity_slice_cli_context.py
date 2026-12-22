@@ -57,11 +57,6 @@ def required(done: bool, line: str, code: int = 1) -> None:
         raise Exit(code)
 
 
-def missing_ref_line(ref: str, shallow: bool) -> str:
-    """What is said of a ref the clone lacks: a shallow clone's is named as such, with its fix."""
-    return f"no commit {ref} in this SHALLOW clone: git fetch --unshallow" if shallow else f"no commit {ref}"
-
-
 def cat(files: Files, path: str) -> None:
     """The file onto stdout, as `cat`."""
     sys.stdout.flush()
@@ -132,7 +127,7 @@ class Context:
                                                  '> /dev/null', "sh", self.repo, ref], self.env)) == 0:
             return True
         shallow = self.git("rev-parse", "--is-shallow-repository").stdout.strip() == "true"
-        say(missing_ref_line(ref, shallow))
+        say(f"no commit {ref} in this SHALLOW clone: git fetch --unshallow" if shallow else f"no commit {ref}")
         return False
 
     def tree_of(self, ref: str) -> str:

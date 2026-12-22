@@ -29,11 +29,6 @@ from identity_tooling import identity_what_if_transient as transient
 Context = ctx_module.Context
 
 
-def refreshes_marker(store: str, ref: str) -> bool:
-    """Whether a takes diff refreshes the daily full row's marker: a store is named and the run is on main."""
-    return bool(store) and ref == "refs/heads/main"
-
-
 def settled_answer(stdout: str, answer: str, line: str) -> Tuple[str, str]:
     """The gate's (answer, line) from its stdout: SKIP and its proof's line, else the answer as it was."""
     words = stdout.split("\n") + [""]
@@ -48,10 +43,6 @@ def enforcing(answer: str, mode: str) -> bool:
 def not_yet_diffed(status: int) -> bool:
     """Whether a side's diff has not been made (its status is still 0): else the replay's failure stands."""
     return status == 0
-
-
-def agree_word(agree: bool) -> str:
-    return "yes" if agree else "no"
 
 
 class Gate:
@@ -252,9 +243,10 @@ class Verdict:
         actual = moved_actual(done.code, done.stdout, (self.s.model, self.s.final))
         agree = gate_agrees(self.gate.answer, actual)
         self.ctx.verdict(f"takes-skip-shadow ({self.ctx.cc}): mode={self.gate.mode} gate={self.gate.answer} actual={actual} "
-                         f"agree={agree_word(agree)} base={self.s.base[:9]} head={self.ctx.head[:9]}", summary=True)
+                         f"agree={'yes' if agree else 'no'} base={self.s.base[:9]} head={self.ctx.head[:9]}", summary=True)
         self.post(actual, agree)
-        list(map(self.ctx.verdict, unsound_error(self.ctx.cc, agree, actual, self.ctx.path("gate", "reasons.txt"))))
+        for line in unsound_error(self.ctx.cc, agree, actual, self.ctx.path("gate", "reasons.txt")):
+            self.ctx.verdict(line)
         return int(not agree)
 
     def post(self, actual: str, agree: bool) -> None:
@@ -284,8 +276,7 @@ def last_reason(stderr: str) -> str:
 def refresh_marker(ctx: Context) -> None:
     """THE DAILY FULL ROW: a full takes diff on main refreshes `takes-full-<cc>.txt` (best effort)."""
     store = ctx.env.get("TAKES_STORE", "")
-    refreshes = refreshes_marker(store, ctx.env.get("GITHUB_REF", ""))
-    if not refreshes:
+    if not store or ctx.env.get("GITHUB_REF", "") != "refs/heads/main":  # a store is named and the run is on main
         return
     marker = os.path.join(ctx.temp, f"takes-full-{ctx.cc}.txt")
     now = datetime.datetime.fromtimestamp(ctx.clock(), datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

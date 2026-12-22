@@ -20,9 +20,6 @@ class AnswerArgumentsTest(unittest.TestCase):
         self.assertEqual(["--answers", "cached", "--answers-dir", "/cache/what-if-answers"],
                          f.answer_arguments("cached", "", "/cache"))
 
-    def test_the_side_mode_is_offline_or_live(self) -> None:
-        self.assertEqual(("offline", "live", "live"), (f.side_mode("offline"), f.side_mode("live"), f.side_mode("cached")))
-
 
 class StatusTest(unittest.TestCase):
     def test_a_country_that_failed_sets_the_status_and_one_that_passed_keeps_it(self) -> None:

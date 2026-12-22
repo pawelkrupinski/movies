@@ -14,19 +14,9 @@ def freshness_arguments(cc: str, max_lag_hours: str, recorded: str) -> List[str]
     return [cc, "--quiet", "--max-lag-hours", max_lag_hours, "--need", NEED, *(["--not-before", recorded] if recorded else [])]
 
 
-def mirror_heading(recorded: str) -> str:
-    """The line that heads the mirror's freshness: when the recording was made, if known."""
-    return f"prod mirror: the local mirror's freshness (recording made {recorded or 'at an unknown time'}):"
-
-
 def capture_inputs(families: str) -> str:
     """The inputs file beside an unmatched-cluster capture (`<stem>.json.gz`): the recording it was made from."""
     return families.removesuffix(".json.gz") + ".inputs"
-
-
-def first_ref(refs: List[str]) -> str:
-    """The first ref asked for, this checkout (`.`) when none is."""
-    return refs[0] if refs else "."
 
 
 class MirrorNotice(NamedTuple):

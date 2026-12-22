@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The pure decisions of scripts/identity_landing_check.py: stderr passed on, what a script said, the drift and e2e groups, a stale working tree."""
+"""The pure decisions of scripts/identity_landing_check.py: stderr passed on, the e2e groups, a stale working tree."""
 from __future__ import annotations
 
 import os
@@ -9,7 +9,6 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import identity_landing_check as c  # noqa: E402
-from tool_process import Captured  # noqa: E402
 
 
 class ScriptAnswerTest(unittest.TestCase):
@@ -17,24 +16,8 @@ class ScriptAnswerTest(unittest.TestCase):
         self.assertEqual("warn\n", c.passed_on("warn\n", False))
         self.assertEqual("", c.passed_on("warn\n", True))
 
-    def test_stdout_counts_only_when_the_diff_and_the_script_both_succeeded(self) -> None:
-        self.assertEqual("true\n", c.said_by(0, Captured(0, "true\n", "")))
-        self.assertIsNone(c.said_by(1, Captured(0, "true\n", "")))
-        self.assertIsNone(c.said_by(0, Captured(2, "true\n", "")))
-
-    def test_the_drift_group_is_wanted_when_a_line_says_true(self) -> None:
-        self.assertTrue(c.said_true("false\ntrue\n"))
-        self.assertFalse(c.said_true("false\n"))
-        self.assertFalse(c.said_true(None))
-
 
 class GroupsTest(unittest.TestCase):
-    def test_the_drift_group_waits_on_paths_only_when_asked_by_paths_and_not_a_full_measure(self) -> None:
-        by_paths = c.Options(drift=c.DriftGroup.BY_PATHS)
-        self.assertTrue(c.drift_by_paths(by_paths))
-        self.assertFalse(c.drift_by_paths(c.Options(drift=c.DriftGroup.BY_PATHS, mode="full")))
-        self.assertFalse(c.drift_by_paths(c.Options(drift=c.DriftGroup.ALWAYS)))
-
     def test_the_e2e_rows_run_when_main_s_scope_says_true_or_cannot_be_read(self) -> None:
         self.assertTrue(c.e2e_wanted("true\n"))
         self.assertTrue(c.e2e_wanted(None))
@@ -66,11 +49,6 @@ class WorkingTreeTest(unittest.TestCase):
         self.assertEqual([], asked)
         c.stale_working_tree(c.Options(local=True), head, "b")
         self.assertEqual(["HEAD"], asked)
-
-    def test_the_verdict_expects_the_spec_group_names_only_when_specs_were_asked(self) -> None:
-        groups = c.spec_groups(False)
-        self.assertEqual([name for name, _ in groups], c.spec_names(c.Options(), groups))
-        self.assertIsNone(c.spec_names(c.Options(specs=False), groups))
 
 
 class GroupInvocationTest(unittest.TestCase):

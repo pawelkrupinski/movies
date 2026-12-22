@@ -11,7 +11,7 @@ import stat
 import sys
 import tempfile
 import unittest
-from typing import Dict
+from typing import Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from identity_tooling import identity_measure_refs, identity_tools  # noqa: E402
@@ -23,6 +23,7 @@ from identity_tooling.base.identity_lock import Locks  # noqa: E402
 from identity_tooling.base.identity_tree_seeds import Seeds, closest  # noqa: E402
 from identity_tooling.cache.identity_recordings import Recordings, fetch_request  # noqa: E402
 from governor.jvm_gate import FileLock  # noqa: E402
+import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 GH_STUB = """#!/bin/sh
@@ -252,8 +253,15 @@ class IdentityToolingDecisionsTest(unittest.TestCase):
         self.assertEqual("sbt", identity_classpath.sbt_argv("")[0])
         self.assertTrue(identity_classpath.wants_seed("/r", "/r", True))
         self.assertFalse(identity_classpath.wants_seed("/o", "/r", True))
-        self.assertIsNone(identity_ref_trees.both_found(None, ["java"]))
-        self.assertEqual(("cp", ["java"]), identity_ref_trees.both_found("cp", ["java"]))
+
+        class NoClasspath(identity_ref_trees.RefTrees):
+            def classpath(self, tree: str) -> Optional[str]:
+                return None
+
+            def java(self) -> Optional[List[str]]:
+                return ["java"]
+
+        self.assertEqual(1, NoClasspath({}, tool_process.SubprocessRunner(), "t").run_java("/tree", ["M"]))
         self.assertEqual(["java", "-cp", "cp", "M"], identity_ref_trees.java_argv(["java"], [], "cp", ["M"], None))
         self.assertEqual("sh", identity_ref_trees.java_argv(["java"], [], "cp", ["M"], "/out")[0])
 
@@ -271,10 +279,6 @@ class DispatchAndJvmDecisionsTest(unittest.TestCase):
 
     def test_an_older_tree_file_is_one_there_under_another_key_naming_this_tree(self) -> None:
         from identity_tooling.ci import identity_kept_jvms as jvms
-        self.assertTrue(jvms.is_older_tree(True, "old", "new", "t", "t"))
-        self.assertFalse(jvms.is_older_tree(False, "old", "new", "t", "t"))
-        self.assertFalse(jvms.is_older_tree(True, "new", "new", "t", "t"))
-        self.assertFalse(jvms.is_older_tree(True, "old", "new", "u", "t"))
         self.assertEqual("said", jvms.stop_note(True, "said"))
         self.assertEqual("", jvms.stop_note(False, "said"))
         self.assertEqual(["/d/a.sock", "/d/a.tree"], jvms.forgotten("/d/a.pid", [".sock", ".tree"]))

@@ -205,11 +205,6 @@ def passed_on(stderr: str, quiet: bool) -> str:
     return "" if quiet else stderr
 
 
-def said_by(paths_code: int, done: tool_process.Captured) -> Optional[str]:
-    """What the script printed, None when it or the diff that fed it failed (`set -o pipefail`)."""
-    return done.stdout if paths_code == 0 and done.code == 0 else None
-
-
 def changed_paths_say(change: Change, runner: tool_process.Runner, env: Mapping[str, str], argv: List[str],
                       quiet: bool = False) -> Optional[str]:
     """What a script reading the change's paths on stdin prints; None when it or the diff failed (`set -o pipefail`).
@@ -217,7 +212,7 @@ def changed_paths_say(change: Change, runner: tool_process.Runner, env: Mapping[
     done = runner.capture(tool_process.Command(argv, env, input=change.paths.stdout))
     sys.stderr.write(passed_on(done.stderr, quiet))
     sys.stderr.flush()
-    return said_by(change.paths.code, done)
+    return done.stdout if change.paths.code == 0 and done.code == 0 else None
 
 
 def e2e_wanted(scope: Optional[str]) -> bool:
@@ -238,24 +233,15 @@ def groups_of(change: Change, runner: tool_process.Runner, env: Mapping[str, str
     return spec_groups(wanted)
 
 
-def drift_by_paths(o: Options) -> bool:
-    """Whether the drift group waits on the change's paths: asked by paths, and no --full measure running the rows itself."""
-    return o.drift is DriftGroup.BY_PATHS and o.mode != "full"
-
-
-def said_true(matched: Optional[str]) -> bool:
-    return matched is not None and "true" in matched.split("\n")
-
-
 def drift_wanted(o: Options, change: Change, runner: tool_process.Runner, env: Mapping[str, str]) -> bool:
     """THE DRIFT GROUP (the header): on when the change touches a drift path; a --full measure runs the drift rows
     itself."""
-    if not drift_by_paths(o):
+    if o.drift is not DriftGroup.BY_PATHS or o.mode == "full":  # waits on the paths only when asked by paths and no --full measure runs the rows
         return o.drift is DriftGroup.ALWAYS
     github = os.path.join(HERE, "..", ".github")
     matched = changed_paths_say(change, runner, env, [os.path.join(github, "actions", "changed-paths", "matches.sh"),
                                                       os.path.join(github, "identity-drift-paths.txt")])
-    return said_true(matched)
+    return matched is not None and "true" in matched.split("\n")
 
 
 def local_invocation(name: str, command: str, top: str) -> Tuple[List[str], Optional[str]]:
@@ -366,11 +352,6 @@ def stale_working_tree(o: Options, head: Callable[[], str], commit: str) -> Opti
     return None
 
 
-def spec_names(o: Options, groups: List[Group]) -> Optional[List[str]]:
-    """The spec groups' names the verdict expects, None when no specs were asked."""
-    return [name for name, _ in groups] if o.specs else None
-
-
 def head_of(git: tool_git.Git) -> str:
     """The commit the working tree stands at."""
     return (git.out("rev-parse", "HEAD") or "").rstrip("\n")
@@ -394,7 +375,7 @@ def check(argv: List[str], runner: tool_process.Runner, env: Mapping[str, str], 
     drift = drift_wanted(o, change, runner, env)
     measure_rc, drift_rc = Checks(o, change, runner, env, files).run(groups, drift)
     return verdict.Verdict(change.commit, change.base, change.out, files).of(
-        measure_rc, drift_rc, spec_names(o, groups))
+        measure_rc, drift_rc, [name for name, _ in groups] if o.specs else None)
 
 
 def main() -> int:

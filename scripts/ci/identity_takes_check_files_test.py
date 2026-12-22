@@ -162,11 +162,6 @@ class VerdictPlansTest(unittest.TestCase):
         import identity_takes_check_verdict as verdict
         self.verdict = verdict
 
-    def test_the_marker_is_refreshed_on_main_with_a_store(self) -> None:
-        self.assertTrue(self.verdict.refreshes_marker("store", "refs/heads/main"))
-        self.assertFalse(self.verdict.refreshes_marker("", "refs/heads/main"))
-        self.assertFalse(self.verdict.refreshes_marker("store", "refs/pull/1/merge"))
-
     def test_the_gate_answers_skip_with_its_proofs_line_else_keeps_its_answer(self) -> None:
         self.assertEqual(("SKIP", "proof"), self.verdict.settled_answer("SKIP\nproof\n", "RUN", ""))
         self.assertEqual(("SKIP", ""), self.verdict.settled_answer("SKIP", "RUN", ""))
@@ -180,8 +175,6 @@ class VerdictPlansTest(unittest.TestCase):
     def test_a_diff_is_still_to_make_while_its_status_is_zero(self) -> None:
         self.assertTrue(self.verdict.not_yet_diffed(0))
         self.assertFalse(self.verdict.not_yet_diffed(2))
-        self.assertEqual("yes", self.verdict.agree_word(True))
-        self.assertEqual("no", self.verdict.agree_word(False))
 
 
 if __name__ == "__main__":

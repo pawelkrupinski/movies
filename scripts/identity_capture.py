@@ -77,10 +77,6 @@ def capture_class_file(classpath: str) -> str:
     return os.path.join(classes[0], "scripts", "IdentityCapture.class") if classes else ""
 
 
-def file_line(line: str) -> str:
-    return line + "\n" if line else ""
-
-
 @dataclass
 class Options:
     dry: bool = False
@@ -144,7 +140,7 @@ class Capture:
         if compiled != 0:
             return self.failed(log, "sbt failed to compile the integration classpath (log above)")
         line = tool_shell.identity_capture(self.runner, self.env, "identity-capture", "classpath-line", [log]).stdout.strip()
-        self.files.write_text(os.path.join(self.work, "classpath"), file_line(line))
+        self.files.write_text(os.path.join(self.work, "classpath"), line + "\n" if line else "")
         if not self.files.is_file(capture_class_file(line)):
             return self.failed(log, "no classpath holding scripts.IdentityCapture in sbt's output (log above)")
         return line

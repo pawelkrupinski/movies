@@ -15,15 +15,10 @@ tool_shell; each failure None, said on stderr by the library itself.
 from __future__ import annotations
 
 import sys
-from typing import List, Mapping, Optional, Sequence, Tuple
+from typing import List, Mapping, Optional, Sequence
 
 import tool_process
 from processes import tool_shell
-
-
-def both_found(classpath: Optional[str], java: Optional[List[str]]) -> Optional[Tuple[str, List[str]]]:
-    """(classpath, java command) when both were found."""
-    return (classpath, java) if classpath is not None and java is not None else None
 
 
 def java_argv(java: Sequence[str], options: Sequence[str], classpath: str, args: Sequence[str],
@@ -59,10 +54,9 @@ class RefTrees:
     def run_java(self, tree: str, args: Sequence[str], options: Sequence[str] = (),
                  stdout: Optional[str] = None) -> int:
         classpath, java = self.classpath(tree), self.java()
-        found = both_found(classpath, java)
-        if found is None:
+        if classpath is None or java is None:
             return 1
-        argv = java_argv(found[1], options, found[0], args, stdout)
+        argv = java_argv(java, options, classpath, args, stdout)
         return self.runner.run(tool_process.Command(argv, self.env, cwd=tree))
 
     def log(self, line: str) -> None:

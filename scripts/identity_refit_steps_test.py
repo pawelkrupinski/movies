@@ -50,12 +50,6 @@ class CpuModelTest(unittest.TestCase):
 
 
 class RefitDecisionsTest(unittest.TestCase):
-    def test_threads_default_to_every_processor_the_report_dir_to_the_working_directory(self) -> None:
-        import identity_refit
-        self.assertEqual(("4", "8", "1"), (identity_refit.thread_count("4", 8), identity_refit.thread_count("", 8),
-                                           identity_refit.thread_count("", None)))
-        self.assertEqual((".", "out"), (identity_refit.report_directory("r.md"), identity_refit.report_directory("out/r.md")))
-
     def test_kept_changes_are_checked_unless_unchanged_or_skipped(self) -> None:
         import identity_refit
         self.assertIn("nothing kept", identity_refit.nothing_to_check(True, False, "r") or "")

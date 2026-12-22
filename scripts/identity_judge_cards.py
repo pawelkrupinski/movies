@@ -94,16 +94,11 @@ def lacks_key(o: Options, env: Mapping[str, str]) -> bool:
     return not o.offline and not env.get("TMDB_API_KEY")
 
 
-def countries_of(o: Options) -> List[str]:
-    """The countries asked, every country when none."""
-    return o.countries or list(tool_countries.CODES)
-
-
 def cards(o: Options, env: Mapping[str, str]) -> int:
     refs = identity_ref_trees.RefTrees(env, tool_process.SubprocessRunner(), TOOL)
     if lacks_key(o, env):
         refs.log("no TMDB_API_KEY: a record the capture never read stays unknown (--live reads the key from the vault)")
-    captured = refs.call("identity_capture", [o.fixtures, *countries_of(o)])
+    captured = refs.call("identity_capture", [o.fixtures, *(o.countries or list(tool_countries.CODES))])
     if captured.code != 0:
         return captured.code
     return judged(refs, o, captured.stdout.rstrip("\n"))

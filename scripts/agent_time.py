@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Mapping, NamedTuple, Optional, Set
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from tool_process import Captured, Command, Runner, SubprocessRunner  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
 
 IDLE_GAP_SECONDS = 180
 POLL = re.compile(r"\bsleep\s+\d|(?<!-)\buntil\b(?!-)|\bwhile\b|for \w+ in \$\(seq|\bgh run watch\b|\bci-wait\b"
@@ -444,14 +444,11 @@ def session_roots(forced: Optional[str], uid: int) -> List[str]:
     return [forced] if forced else [f"/private/tmp/claude-{uid}", f"/tmp/claude-{uid}"]
 
 
-def common_dir_of(asked: Captured) -> str:
-    return asked.stdout.strip() if asked.code == 0 else ""
-
-
 def default_tasks_dir(files: Files, runner: Runner, env: Mapping[str, str]) -> str | None:
     """The newest session's tasks directory of this checkout's Claude Code project (its main checkout's path)."""
     asked = runner.capture(Command(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], env))
-    slug = project_slug(common_dir_of(asked), machine.working_directory)
+    common_dir = asked.stdout.strip() if asked.code == 0 else ""
+    slug = project_slug(common_dir, machine.working_directory)
     roots = session_roots(env.get("AGENT_TIME_ROOT"), os.getuid())
     found = filter(files.is_dir, itertools.chain.from_iterable(files.matching(os.path.join(root, slug), "*/tasks") for root in roots))
     return max(found, key=files.mtime, default=None)

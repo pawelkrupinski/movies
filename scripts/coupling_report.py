@@ -54,7 +54,7 @@ from __future__ import annotations
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional
+from typing import Dict, List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -180,11 +180,7 @@ class CouplingReport:
         files = report_paths(self.out)
         if not self.sbt("couplingReport " + " ".join(files), files[0]):
             return 2
-        return self.checker()(files)
-
-    def checker(self) -> Callable[[List[str]], int]:
-        """The check this run makes of the report: the split one under --check-split, else the ratchet's."""
-        return self.check_split if self.o.split else self.check
+        return (self.check_split if self.o.split else self.check)(files)
 
     def check_split(self, files: List[str]) -> int:
         return self.ratchet(*split_check_args(files[0], files[3], self.o.split, self.o.pieces, self.o.base))

@@ -13,7 +13,7 @@ from identity_slice_cli_context import Context, Exit, cat, exit_unless, required
 import tool_process  # (scripts/lib, on the path the context put it on)
 from seams.tool_files import Files  # (scripts/lib, on the path the context put it on)
 from identity_slice_cli_keys import Keys
-from identity_slice_cli_modes_values import (capture_inputs, first_ref, freshness_arguments, mirror_heading,
+from identity_slice_cli_modes_values import (capture_inputs, freshness_arguments,
                                               mirror_notice, recording_of_inputs, summary_lines, tag_commits)
 from identity_slice_cli_run import Slicer
 
@@ -90,7 +90,7 @@ class Modes:
         required(bool(o.run), f"no recording named beside {o.families} ({inputs}): name it with --recording")
         ctx.recording = ctx.recording_of(o.run, o.cc)
         self.use_mirror()
-        ref = first_ref(o.refs)
+        ref = o.refs[0] if o.refs else "."  # the first ref asked for, this checkout when none is
         ctx.log(f"faithfulness of the agreement takes: {o.families} at {ref} on recording {o.run}, {o.sample} listing(s)")
         return self.slicer.run_at(ctx.tree_of(ref), self.keys.sha_of(ref), ctx.path("faith.tsv"),
                                   ["--faithfulness", o.families, "--sample", o.sample, "--seed", o.seed])
@@ -158,7 +158,7 @@ class Modes:
         if not o.mirror:
             return
         recorded = recorded_at(ctx.files, f"{ctx.recording}/corpus/prod-coverage-{o.cc}.json")
-        ctx.log(mirror_heading(recorded))
+        ctx.log(f"prod mirror: the local mirror's freshness (recording made {recorded or 'at an unknown time'}):")
         status = ctx.to_stderr([f"{ctx.repo}/scripts/local-mirror/freshness",
                                 *freshness_arguments(o.cc, ctx.knob("KINOWO_MIRROR_MAX_LAG_HOURS", "6"), recorded)])
         notice = mirror_notice(status)

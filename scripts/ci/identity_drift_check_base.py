@@ -20,11 +20,6 @@ FETCH_ATTEMPTS = 3
 FETCH_SECONDS = 120
 
 
-def history_depth(env: Mapping[str, str]) -> int:
-    """How many commits of history to fetch: DRIFT_BASE_DEPTH, 60 by default."""
-    return int(env.get("DRIFT_BASE_DEPTH") or "60")
-
-
 def step_limit(env: Mapping[str, str]) -> int:
     """How many parents back a base that does not compile may be stepped: DRIFT_BASE_STEPS, 3 by default."""
     return int(env.get("DRIFT_BASE_STEPS") or "3")
@@ -38,16 +33,6 @@ def stepping_ends(replayed: bool, steps: int, limit: int) -> bool:
 def off_main(env: Mapping[str, str]) -> bool:
     """Whether the run is on any ref but main."""
     return env.get("GITHUB_REF", "") != "refs/heads/main"
-
-
-def no_parent_said(cc: str, fetched: str) -> str:
-    """Why no base could be named: what the history fetch said, else that the head has no parent."""
-    return f"identity drift ({cc}): could not name a base commit: {fetched or 'no parent in the fetched history'}"
-
-
-def no_base(base: str, head_sha: str) -> bool:
-    """Whether a merge base names no base: none, or the head itself."""
-    return not base or base == head_sha
 
 
 class Bases:
@@ -83,8 +68,7 @@ class Bases:
         if named:
             return self.named_base(named)
         base = self.merge_base(depth)
-        unusable = no_base(base, head_sha)
-        if unusable:
+        if not base or base == head_sha:  # the merge base names no base: none, or the head itself
             base = self.parent_base(fetched)
         return base
 
@@ -104,7 +88,8 @@ class Bases:
 
     def parent_base(self, fetched: str) -> str:
         """The head's parent, the base when no better one is named; the check fails (said) when it has none."""
-        return self.commit("HEAD~1") or self.fail(no_parent_said(self.cc, fetched))
+        return self.commit("HEAD~1") or self.fail(
+            f"identity drift ({self.cc}): could not name a base commit: {fetched or 'no parent in the fetched history'}")
 
     def fail(self, said: str) -> str:
         raise self.stop(said)
@@ -117,7 +102,7 @@ class Bases:
 
     def choose(self, seeds: Sequence[str], head_code: str) -> None:
         """Each seed's base and how it was had -- and the bases nothing stored, resolved here."""
-        depth = history_depth(self.env)
+        depth = int(self.env.get("DRIFT_BASE_DEPTH") or "60")  # commits of history to fetch
         head_sha = self.git("rev-parse", "HEAD").stdout.strip()
         default = self.default_base(head_sha, depth, self.fetch_history(head_sha, depth))
         ancestors = self.ancestors(depth)

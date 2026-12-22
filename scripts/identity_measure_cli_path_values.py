@@ -30,11 +30,6 @@ def present(text: Optional[str]) -> str:
     return text if text is not None else ""
 
 
-def reusable(patterns: Optional[str], change: str) -> Optional[Tuple[str, str]]:
-    """The (patterns, change id) a stored measurement is looked up by; None when the ref has no patterns or no id is made."""
-    return (patterns, change) if patterns and change else None
-
-
 def patterns_text(listed: Optional[str]) -> Optional[str]:
     """The take-moving patterns of a ref's convergence-paths.txt (matches.sh's dialect), None when it has none: the
     plumbing left out, the takes check's own scripts and what it reads added."""

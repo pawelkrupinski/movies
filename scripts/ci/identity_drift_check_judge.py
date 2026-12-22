@@ -39,16 +39,6 @@ class Differential:
                 "not failed (identity-flip-backlog.tsv; the explorer files new ones)")
 
 
-def judged_seeds(red: List[str], seed_said: str) -> str:
-    """The seeds a red names, else every seed judged."""
-    return " ".join(red) or seed_said
-
-
-def is_red(open_divergences: int, in_between: int, new_flips: int) -> bool:
-    """Whether the judgement is red: a divergence, a value served in between, or a flip the change adds."""
-    return open_divergences + in_between + new_flips > 0
-
-
 def diff_lines(log: str) -> Tuple[str, str]:
     """(the differential's lines but the last, as written to diff.txt; the last line, its counts summary)."""
     lines = log.rstrip("\n").split("\n")
@@ -207,7 +197,7 @@ class Judge:
         self.verdict(f"{open_divergences} divergence(s) from a whole resolve, {in_between} value(s) served in between on the "
                      f"way to a settled take, and {result.new} flip(s) on the way the change adds over its base, beyond the "
                      f"allow-lists; {result.pre} pre-existing (backlog) flip(s) not failed -- seed(s) {seed_said}")
-        judged = judged_seeds(result.red, seed_said)
+        judged = " ".join(result.red) or seed_said  # the seeds a red names, else every seed judged
         repro = self.reproducer(judged.replace(" ", ","))
         self.files.write_text(self.path("reproduce.txt"), repro + "\n")
         verdict = self.files.read_text(self.path("verdict.txt"), errors="replace")
@@ -217,8 +207,7 @@ class Judge:
             f"### identity drift ({self.cc}, seed(s) {seed_said}): incremental vs whole, and the flips the change adds "
             f"over its base\n**{verdict.rstrip()}**\n```\n{diff}```\n"
             f"<details><summary>the head's full report</summary>\n\n```\n{report}```\n</details>\n")
-        red = is_red(open_divergences, in_between, result.new)
-        if red:
+        if open_divergences + in_between + result.new > 0:  # a divergence, a value served in between, or a flip the change adds
             print(f"identity drift ({self.cc}): red on seed(s) {judged} -- reproduce: {repro}", flush=True)
             self.actions.summary(f"**red on seed(s) {judged}** -- reproduce: `{repro}`\n")
 

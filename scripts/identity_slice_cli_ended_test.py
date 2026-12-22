@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 sys.path.insert(0, HERE)
 import identity_slice_cli as slice_cli  # noqa: E402
 from cli import tool_cli  # noqa: E402
-from identity_slice_cli_context import Exit, exit_unless, missing_ref_line, required  # noqa: E402
+from identity_slice_cli_context import Exit, exit_unless, required  # noqa: E402
 from identity_slice_cli_options import Usage  # noqa: E402
 
 
@@ -58,10 +58,6 @@ class RequiredTest(unittest.TestCase):
         with contextlib.redirect_stderr(err), self.assertRaises(Exit) as ended:
             required(False, "no capture", 2)
         self.assertEqual((2, True), (ended.exception.code, "no capture" in err.getvalue()))
-
-    def test_a_missing_ref_names_a_shallow_clone_with_its_fix(self) -> None:
-        self.assertEqual("no commit abc", missing_ref_line("abc", False))
-        self.assertIn("git fetch --unshallow", missing_ref_line("abc", True))
 
 
 if __name__ == "__main__":

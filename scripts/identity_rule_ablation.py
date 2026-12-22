@@ -445,17 +445,12 @@ def main(argv: Optional[Sequence[str]], files: Files) -> int:
 
 def resolve_rounds(files: Files, a: argparse.Namespace, repo: str, recordings: Dict[str, str], rows: List[Any], state: Dict[str, Any],
                    save: Callable[[], None], past_deadline: Callable[[], bool]) -> None:
-    """Resolve the pending rounds, up to --max-rounds, saving the state after each."""
+    """Resolve the pending rounds, up to --max-rounds (0: no limit), saving the state after each."""
     rounds = 0
-    while another_round(state["pending"], a.max_rounds, rounds):
+    while state["pending"] and (not a.max_rounds or rounds < a.max_rounds):
         rounds += 1
         resolve_round(files, a, repo, recordings, rows, state, past_deadline)
         save()
-
-
-def another_round(pending: List[Any], max_rounds: int, rounds_done: int) -> bool:
-    """Whether a round is left to resolve: configurations pending, and under --max-rounds (0: no limit)."""
-    return bool(pending) and (not max_rounds or rounds_done < max_rounds)
 
 
 def round_header(round_number: int, configs: List[Any]) -> str:

@@ -26,11 +26,6 @@ def read(files: Files, path: str) -> str:
         return ""
 
 
-def is_older_tree(present: bool, stem_name: str, key: str, text: str, tree: str) -> bool:
-    """Whether a `.tree` file is an older code of this tree: there, under another key, naming this tree."""
-    return present and stem_name != key and text == tree
-
-
 def stop_note(stopped: bool, said: str) -> str:
     """What to say of an older JVM: `said` when one was running."""
     return said if stopped else ""
@@ -144,8 +139,7 @@ class KeptJvmFiles:
         stem = treef[:-len(".tree")]
         present = self.files.is_file(treef)
         text = read(self.files, treef) if present else ""
-        older = is_older_tree(present, os.path.basename(stem), key, text, tree)
-        if older:
+        if present and os.path.basename(stem) != key and text == tree:  # an older code of this tree: under another key, naming this tree
             self.drop(stem, treef, said)
 
     def drop(self, stem: str, treef: str, said: str) -> None:

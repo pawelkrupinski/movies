@@ -84,9 +84,7 @@ class DriftBasePlansTest(unittest.TestCase):
         self.base = base
         self.store = store
 
-    def test_history_depth_and_step_limit_default_when_unset(self) -> None:
-        self.assertEqual(60, self.base.history_depth({}))
-        self.assertEqual(7, self.base.history_depth({"DRIFT_BASE_DEPTH": "7"}))
+    def test_the_step_limit_defaults_when_unset(self) -> None:
         self.assertEqual(3, self.base.step_limit({}))
         self.assertEqual(1, self.base.step_limit({"DRIFT_BASE_STEPS": "1"}))
 
@@ -95,22 +93,13 @@ class DriftBasePlansTest(unittest.TestCase):
         self.assertTrue(self.base.stepping_ends(False, 3, 3))
         self.assertFalse(self.base.stepping_ends(False, 2, 3))
 
-    def test_a_merge_base_names_no_base_when_empty_or_the_head(self) -> None:
-        self.assertTrue(self.base.no_base("", "h"))
-        self.assertTrue(self.base.no_base("h", "h"))
-        self.assertFalse(self.base.no_base("b", "h"))
+    def test_a_run_is_off_main_on_any_ref_but_main(self) -> None:
         self.assertTrue(self.base.off_main({"GITHUB_REF": "refs/pull/1/merge"}))
         self.assertFalse(self.base.off_main({"GITHUB_REF": "refs/heads/main"}))
 
-    def test_no_base_says_what_the_fetch_said_else_that_the_head_has_no_parent(self) -> None:
-        self.assertIn("no parent in the fetched history", self.base.no_parent_said("pl", ""))
-        self.assertIn("fetch failed", self.base.no_parent_said("pl", "fetch failed"))
-
-    def test_the_replay_lines_are_the_listed_inputs_and_the_temp_directory_defaults(self) -> None:
+    def test_the_replay_lines_are_the_listed_inputs(self) -> None:
         listed = "100644 blob a1\tbuild.sbt\n\n100644 blob b2\tweb/README.md\n"
         self.assertTrue(all(line.endswith("build.sbt") for line in self.store.replay_lines(listed)))
-        self.assertEqual("/tmp", self.store.temp_directory({}))
-        self.assertEqual("/r", self.store.temp_directory({"RUNNER_TEMP": "/r"}))
 
 
 class ExplorerLineTest(unittest.TestCase):

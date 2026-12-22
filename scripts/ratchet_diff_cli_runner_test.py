@@ -39,12 +39,5 @@ class RatchetDiffRunnerTest(unittest.TestCase):
         self.assertEqual(1, len(runner.commands))
 
 
-class HeadFlagsTest(unittest.TestCase):
-    def test_a_range_names_its_head_a_bare_base_means_the_working_tree(self) -> None:
-        self.assertEqual(["--head", "HEAD"], ratchet_diff_cli.head_flags("..", "HEAD"))
-        self.assertEqual([], ratchet_diff_cli.head_flags("..", ""))
-        self.assertEqual([], ratchet_diff_cli.head_flags("", ""))
-
-
 if __name__ == "__main__":
     unittest.main()

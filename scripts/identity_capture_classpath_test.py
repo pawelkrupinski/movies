@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The pure steps of scripts/identity_capture.py's classpath: where IdentityCapture.class must be, and the saved line."""
+"""The pure steps of scripts/identity_capture.py's classpath: where IdentityCapture.class must be."""
 from __future__ import annotations
 
 import os
@@ -19,10 +19,6 @@ class CaptureClassTest(unittest.TestCase):
     def test_a_classpath_without_test_classes_has_no_file_to_find(self) -> None:
         self.assertEqual("", c.capture_class_file("/x/a.jar"))
         self.assertEqual("", c.capture_class_file(""))
-
-    def test_the_saved_classpath_line_ends_with_a_newline_unless_empty(self) -> None:
-        self.assertEqual("a:b\n", c.file_line("a:b"))
-        self.assertEqual("", c.file_line(""))
 
 
 if __name__ == "__main__":

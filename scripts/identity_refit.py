@@ -93,19 +93,9 @@ def usage() -> str:
     return (__doc__ or "") + "\n"
 
 
-def thread_count(given: str, cpus: Optional[int]) -> str:
-    """The measure's thread count: the one given, else every processor."""
-    return given or str(cpus or 1)
-
-
 def concludes(measured: int, shard: str) -> bool:
     """The refit goes on to its report and checks only after a measure that succeeded and was no shard's."""
     return measured == 0 and not shard
-
-
-def report_directory(report: str) -> str:
-    """Where the report is written (the working directory for a bare file name)."""
-    return os.path.dirname(report) or "."
 
 
 def nothing_to_check(weights_unchanged: bool, skip_checks: bool, report: str) -> Optional[str]:
@@ -214,8 +204,8 @@ class Refit:
         if why:
             print(f"{TOOL}: {why}", file=sys.stderr)
             return 1
-        self.o.threads = thread_count(self.o.threads, os.cpu_count())
-        self.files.make_directories(report_directory(self.o.report))
+        self.o.threads = self.o.threads or str(os.cpu_count() or 1)  # the one given, else every processor
+        self.files.make_directories(os.path.dirname(self.o.report) or ".")  # a bare file name: the working directory
         self.say_tmdb()
         classpath = self.classpath()
         if classpath is None:

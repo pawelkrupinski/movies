@@ -9,6 +9,8 @@ import json
 import os
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import identity_rule_ablation as ablation  # noqa: E402
@@ -319,11 +321,23 @@ class ValuesTest(unittest.TestCase):
 
 
 class RoundsTest(unittest.TestCase):
-    def test_a_round_is_left_while_configurations_are_pending_and_under_max_rounds(self):
-        self.assertEqual([True, True, False, False, True],
-                         [ablation.another_round([1], 0, 99), ablation.another_round([1], 3, 2),
-                          ablation.another_round([1], 3, 3), ablation.another_round([], 0, 0),
-                          ablation.another_round([1, 2], 1, 0)])
+    def test_rounds_run_while_configurations_are_pending_and_under_max_rounds(self):
+        def rounds_run(pending, max_rounds, settles_after=None):
+            state, ran, saved = {"pending": list(pending)}, [], []
+
+            def one_round(*args):
+                ran.append(1)
+                if len(ran) == settles_after:
+                    state["pending"] = []
+
+            with mock.patch.object(ablation, "resolve_round", one_round):
+                ablation.resolve_rounds(None, SimpleNamespace(max_rounds=max_rounds), "", {}, [], state, lambda: saved.append(1),
+                                        lambda: False)
+            self.assertEqual(len(ran), len(saved))
+            return len(ran)
+
+        self.assertEqual([4, 3, 0, 1], [rounds_run([1], 0, settles_after=4), rounds_run([1], 3), rounds_run([], 0),
+                                        rounds_run([1, 2], 1)])
 
     def test_a_round_is_announced_with_its_configurations_and_the_rules_they_ablate(self):
         configs = [{"rules": ["a", "b"]}, {"rules": ["c"]}]

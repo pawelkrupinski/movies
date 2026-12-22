@@ -155,10 +155,6 @@ class MirrorFreshnessTest(unittest.TestCase):
             [venue_replay.Mirror.FRESH, venue_replay.Mirror.ABSENT, venue_replay.Mirror.WARNED],
             [venue_replay.mirror_state(code) for code in (0, 2, 1)])
 
-    def test_polands_database_has_no_suffix(self) -> None:
-        import venue_replay
-        self.assertEqual(("kinowo", "kinowo_uk"), (venue_replay.database_of("pl"), venue_replay.database_of("uk")))
-
 
 class ReplayExitTest(unittest.TestCase):
     def test_the_tool_exits_with_the_last_step_that_is_not_zero(self) -> None:
@@ -168,15 +164,6 @@ class ReplayExitTest(unittest.TestCase):
     def test_a_diff_that_fails_outranks_a_replay_that_found_something(self) -> None:
         import venue_replay
         self.assertEqual(2, venue_replay.exit_status([3, 3, 2]))
-
-    def test_no_ref_asked_replays_the_working_tree(self) -> None:
-        import venue_replay
-        self.assertEqual([["."], ["a", "b"]], [venue_replay.replayed_refs([]), venue_replay.replayed_refs(["a", "b"])])
-
-    def test_the_mongosh_bound_is_the_variable_else_120_seconds(self) -> None:
-        import venue_replay
-        self.assertEqual(("120", "5"), (venue_replay.mongosh_seconds({}),
-                                        venue_replay.mongosh_seconds({"KINOWO_VENUE_REPLAY_MONGOSH_SECONDS": "5"})))
 
 
 if __name__ == "__main__":

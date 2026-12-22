@@ -19,7 +19,7 @@ import tool_process
 from identity_measure_cli_context import HERE, Context
 from identity_measure_cli_path_values import (PathMatch, footprint_countries, holds_countries, lines_of, names_recording,
                                               parse_entry, patch_id, path_match, patterns_text, present, reuse_hours,
-                                              reusable, visible)
+                                              visible)
 
 MATCHES = os.path.join(os.path.dirname(HERE), ".github", "actions", "changed-paths", "matches.sh")
 class TakePaths:
@@ -88,10 +88,9 @@ class TakePaths:
     def find(self, base: str, head: str) -> Optional[Tuple[str, str]]:
         """(run, stored base) of a stored measurement answering base..head; None when none does."""
         patterns = self.patterns(base)
-        lookup = reusable(patterns, self.change_for(base, head, patterns))
-        if lookup is None:
+        change = self.change_for(base, head, patterns)
+        if not patterns or not change:  # a stored measurement is looked up by both
             return None
-        patterns, change = lookup
         directory = os.path.join(self.reuse_root(), change)
         return self.first_answer(directory, stored_bases(self.c.files, directory), base, head, patterns)
 

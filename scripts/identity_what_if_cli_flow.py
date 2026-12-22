@@ -25,10 +25,6 @@ def answer_arguments(answers: str, answers_dir: str, cache: str) -> List[str]:
     return ["--answers", answers, "--answers-dir", answers_dir or os.path.join(cache, "what-if-answers")]
 
 
-def side_mode(answers: str) -> str:
-    return "offline" if answers == "offline" else "live"
-
-
 def latest_failure(code: int, so_far: int) -> int:
     """The exit status after one more country: its own when it failed, else the earlier one."""
     return code if code != 0 else so_far
@@ -70,7 +66,7 @@ class WhatIf:
         head, head_label = self.head()
         out = self.out_directory(head_label)
         self.ctx.files.make_directories(out)
-        key = SideKey(tools_hash(self.ctx.files, self.ctx.repo, TOOL_FILES), side_mode(answers))
+        key = SideKey(tools_hash(self.ctx.files, self.ctx.repo, TOOL_FILES), "offline" if answers == "offline" else "live")
         sides = Sides(self.ctx, self.resolver, key, answer_args)
         if o.bisect_good:
             return Bisect(self.ctx, self.mirror, sides, key).run()

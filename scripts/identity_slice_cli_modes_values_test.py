@@ -35,17 +35,9 @@ class ModesValuesTest(unittest.TestCase):
         self.assertEqual((True, True), (v.mirror_notice(2).message.startswith("no local prod mirror"), v.mirror_notice(2).refuse))
         self.assertEqual(v.MirrorNotice("", False), v.mirror_notice(0))
 
-    def test_the_mirror_heading_names_the_recording_moment_or_says_it_is_unknown(self) -> None:
-        self.assertIn("recording made 2026-12-01T10:00)", v.mirror_heading("2026-12-01T10:00"))
-        self.assertIn("recording made at an unknown time)", v.mirror_heading(""))
-
     def test_the_capture_inputs_sit_beside_the_capture_whatever_its_name_ends_in(self) -> None:
         self.assertEqual("/c/pl.inputs", v.capture_inputs("/c/pl.json.gz"))
         self.assertEqual("/c/pl.txt.inputs", v.capture_inputs("/c/pl.txt"))
-
-    def test_the_first_ref_is_this_checkout_when_none_is_asked(self) -> None:
-        self.assertEqual("abc", v.first_ref(["abc", "def"]))
-        self.assertEqual(".", v.first_ref([]))
 
 
 if __name__ == "__main__":

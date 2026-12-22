@@ -87,11 +87,6 @@ def recording_digest(cc: str, env_values: List[str], blobs: List[bytes], listing
     return hashlib.sha256(data).hexdigest()[:24]
 
 
-def temp_directory(env: Mapping[str, str]) -> str:
-    """Actions' RUNNER_TEMP, else /tmp."""
-    return env.get("RUNNER_TEMP") or "/tmp"
-
-
 def replay_lines(listed: str) -> List[str]:
     """The `git ls-tree -r` lines of the replay's inputs."""
     return [line for line in listed.split("\n") if line and replay_input(line.split("\t", 1)[-1])]
@@ -173,7 +168,7 @@ class Store:
             return
         self.ensure_release()
         self.prune(asset)
-        packed = os.path.join(temp_directory(self.env), asset)
+        packed = os.path.join(self.env.get("RUNNER_TEMP") or "/tmp", asset)
         with gzip.open(packed, "wb") as out:  # a gzip file written for the upload: the one disk use left here
             out.write(self.files.read_bytes(path))
         if self.script("gh-release.sh", "upload", self.release, packed, "--clobber") != 0:

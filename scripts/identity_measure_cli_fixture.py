@@ -150,11 +150,6 @@ def user() -> str:
     return pwd.getpwuid(os.getuid()).pw_name
 
 
-def gate_args(gate: bool) -> List[str]:
-    """Every case but the gate's own passes the what-if gate by its override."""
-    return [] if gate else ["--no-what-if", "the measure spec"]
-
-
 def branch_names(origin: str, paths: List[str]) -> List[str]:
     """The refs/heads/... names of the branch files under the origin."""
     return [os.path.relpath(path, origin) for path in paths]
@@ -214,7 +209,7 @@ class MeasureCase(cli_harness.ToolCase):
         """The tool over the `art` artifacts, from the checkout: its exit; stdout and stderr in self.out. Every case
         but the gate's own passes the what-if gate (its override); `gate` leaves the gate to judge."""
         self.reset_scratch(keep_cache)
-        done = self.run_tool(*gate_args(gate), *args, cwd=self.checkout, env={**self.stub_env(art), **(env or {})})
+        done = self.run_tool(*([] if gate else ["--no-what-if", "the measure spec"]), *args, cwd=self.checkout, env={**self.stub_env(art), **(env or {})})
         self.out = done.stdout + done.stderr
         return done.code
 

@@ -137,24 +137,9 @@ def mirror_state(freshness_code: int) -> Mirror:
     return Mirror.FRESH if freshness_code == 0 else Mirror.WARNED
 
 
-def mongosh_seconds(env: Mapping[str, str]) -> str:
-    """The bound on the prod mirror's mongosh read, in seconds: KINOWO_VENUE_REPLAY_MONGOSH_SECONDS, else 120."""
-    return env.get("KINOWO_VENUE_REPLAY_MONGOSH_SECONDS") or "120"
-
-
-def replayed_refs(asked: List[str]) -> List[str]:
-    """The refs to replay: those asked for, else the working tree (`.`)."""
-    return asked or ["."]
-
-
 def exit_status(codes: List[int]) -> int:
     """The tool's exit over its steps' exits in order (each replay, then the diff): the last that is not 0, else 0."""
     return next((code for code in reversed(codes) if code), 0)
-
-
-def database_of(cc: str) -> str:
-    """The country's Mongo database (Poland's has no suffix)."""
-    return "kinowo" if cc == "pl" else f"kinowo_{cc}"
 
 
 class Replay:
@@ -201,9 +186,10 @@ class Replay:
     def mirror_rows(self) -> str:
         """The venue's rows of the mirror's prod database, mongosh's output; the tool ends when it fails or times out."""
         cc = self.o.country
+        database = "kinowo" if cc == "pl" else f"kinowo_{cc}"  # Poland's has no suffix
         uri = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "local-mongo-uri",
-                                       [f"{database_of(cc)}_prod_mirror"]).stdout.strip()
-        seconds = mongosh_seconds(self.env)
+                                       [f"{database}_prod_mirror"]).stdout.strip()
+        seconds = self.env.get("KINOWO_VENUE_REPLAY_MONGOSH_SECONDS") or "120"  # the bound on the read, in seconds
         # bounded: a mongod that stops answering must not hold the tool forever
         read = self.runner.capture(tool_process.Command(
             ["mongosh", "--quiet", uri, "--eval", f"var SELECTOR={json.dumps(self.o.venue)}",
@@ -235,7 +221,7 @@ class Replay:
     def replay(self) -> int:
         recording = self.recording()
         passed = self.o.passed + self.prod_flags()
-        refs = replayed_refs(self.o.refs)
+        refs = self.o.refs or ["."]  # those asked for, else the working tree
         codes = [self.replay_ref(i, ref, recording, passed) for i, ref in enumerate(refs)]
         return exit_status(codes + self.diff_codes(refs))
 

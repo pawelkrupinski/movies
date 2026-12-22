@@ -118,13 +118,6 @@ class OverFilesTest(unittest.TestCase):
 
 
 class JudgementSteps(unittest.TestCase):
-    def test_a_red_names_its_seeds_else_every_seed_and_any_failure_makes_it_red(self) -> None:
-        self.assertEqual("3 4", judge.judged_seeds(["3", "4"], "1 2"))
-        self.assertEqual("1 2", judge.judged_seeds([], "1 2"))
-        self.assertFalse(judge.is_red(0, 0, 0))
-        self.assertTrue(judge.is_red(0, 1, 0))
-        self.assertTrue(judge.is_red(0, 0, 2))
-
     def test_the_differential_log_is_its_lines_and_the_counts_summary_last(self) -> None:
         self.assertEqual(("a\nb\n", "## pl: 1, 2, 3"), judge.diff_lines("a\nb\n## pl: 1, 2, 3\n"))
 
