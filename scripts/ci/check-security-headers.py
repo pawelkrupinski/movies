@@ -244,11 +244,7 @@ class DirectThenProxy:
 def _opener() -> Opener:
     direct = ci_machine.no_redirect_opener()
     user, password = _proxy_credentials()
-    return DirectThenProxy(direct, proxy_pool_of(user, password)) if has_credentials(user, password) else direct
-
-
-def has_credentials(user: str, password: str) -> bool:
-    return bool(user and password)
+    return DirectThenProxy(direct, proxy_pool_of(user, password)) if user and password else direct
 
 
 def proxy_url(user: str, password: str, host: str, port: str) -> str:

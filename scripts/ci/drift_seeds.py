@@ -312,16 +312,11 @@ def positive_seed(text: str) -> int:
     return seed
 
 
-def added_said(added: bool) -> str:
-    """What `add`'s answer says."""
-    return "added" if added else "already there"
-
-
 def add_seed(opts: Dict[str, str], today: str) -> str:
     """`add`'s options applied (the date `today` unless given): what it says, "added" or "already there"."""
     seed = positive_seed(opts["seed"])
     added = add(opts["cc"], seed, opts.get("why", ""), opts.get("date") or today, opts.get("file"))
-    return added_said(added)
+    return "added" if added else "already there"
 
 
 def _add(opts: Dict[str, str], rest: List[str]) -> None:

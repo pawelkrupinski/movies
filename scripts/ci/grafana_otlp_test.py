@@ -59,11 +59,5 @@ class PostTest(unittest.TestCase):
                          (sent[0].full_url, sent[0].get_header("Authorization"), json.loads(sent[0].data)))
 
 
-class RefusalTest(unittest.TestCase):
-    def test_only_a_200_answer_is_no_refusal(self) -> None:
-        self.assertIsNone(grafana_otlp.refusal(200))
-        self.assertEqual("HTTP 503", grafana_otlp.refusal(503))
-
-
 if __name__ == "__main__":
     unittest.main()

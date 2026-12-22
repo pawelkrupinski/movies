@@ -363,7 +363,7 @@ class GitHub:
                                   capture_output=True, timeout=GH_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
             return ""
-        return stdout_when_ok(done.returncode, done.stdout)
+        return done.stdout if done.returncode == 0 else ""  # what the command printed, or "" when it failed
 
 def named(github: GitHub, run: Record) -> Record:
     """The run, named by its workflow: a workflow with a `run-name:` titles each run its own way, and GitHub names the run
@@ -416,16 +416,6 @@ def items_of(pages: Iterable[Any], key: str) -> List[Record]:
     return [item for page in pages for item in page[key]]
 
 
-def stdout_when_ok(code: int, stdout: str) -> str:
-    """What a command printed, or "" when it failed."""
-    return stdout if code == 0 else ""
-
-
-def push_target(pusher: Optional[Pusher], payload: Optional[Dict[str, Any]]) -> Optional[Tuple[Pusher, Dict[str, Any]]]:
-    """The (pusher, payload) to push: None unless there is both somewhere to push and something to push."""
-    return (pusher, payload) if pusher and payload else None
-
-
 def handle(github: GitHub, run: Record, pusher: Optional[Pusher], out: TextIO = sys.stdout) -> Optional[str]:
     """Report one run: printed, and pushed when a pusher is given. Why the push failed, or None."""
     run = named(github, run)
@@ -436,9 +426,8 @@ def handle(github: GitHub, run: Record, pusher: Optional[Pusher], out: TextIO = 
     write_summary(ci_machine.environment().get("GITHUB_STEP_SUMMARY"), summary_markdown(run, jobs),
                   run_metrics.leg_summary(record))
     payload = otlp_payload(run, jobs, runner_ready(github, run, out))
-    target = push_target(pusher, payload)
-    if target:
-        return pushed(*target, out)
+    if pusher and payload:  # somewhere to push and something to push
+        return pushed(pusher, payload, out)
     return None
 
 

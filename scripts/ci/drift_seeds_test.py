@@ -248,8 +248,6 @@ class SeedHelpersTest(unittest.TestCase):
         self.assertEqual(5, ds.positive_seed("5"))
         with self.assertRaises(ValueError):
             ds.positive_seed("0")
-        self.assertEqual("added", ds.added_said(True))
-        self.assertEqual("already there", ds.added_said(False))
 
     def test_the_seed_file_is_the_one_given_else_the_checkouts_else_heads(self) -> None:
         self.assertEqual("x.tsv", ds.seeds_source("x.tsv", False))

@@ -23,7 +23,7 @@ A job with no artifact (none uploaded, expired, cancelled) has none of these ser
 Test: python3 scripts/ci/ci_timings_test.py (CpuTest, SummaryTest)
 """
 import importlib
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union, cast
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union, cast
 
 import ci_machine
 
@@ -47,16 +47,11 @@ def trends() -> Any:
     return importlib.import_module("ci_trends")
 
 
-def repository_of(run: Record, env: Mapping[str, str]) -> str:
-    """The run's repository: its own full name, else the environment's."""
-    return run.get("repository", {}).get("full_name") or env.get("GITHUB_REPOSITORY", "")
-
-
 def metrics_record(run: Record) -> Union[Record, Exception]:
     """The run as ci_trends reads it (record_of); the error when it cannot be read. Never raises: a chart is no gate."""
     try:
         env = ci_machine.environment()
-        repo = repository_of(run, env)
+        repo = run.get("repository", {}).get("full_name") or env.get("GITHUB_REPOSITORY", "")  # its own, else the environment's
         return cast(Record, trends().record_of(trends().GitHub(repo, env), dict(run, status="in_progress")))
     except Exception as error:  # noqa: BLE001
         return error

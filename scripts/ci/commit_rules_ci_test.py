@@ -204,11 +204,6 @@ class RuleDecisionsTest(unittest.TestCase):
         merged = self.rules.merged_status
         self.assertEqual((0, 1, 2, 1, 1), (merged(0, 0), merged(0, 1), merged(0, 2), merged(1, 2), merged(1, 0)))
 
-    def test_only_a_clean_run_on_a_push_to_main_advances(self) -> None:
-        self.assertTrue(self.rules.advances(0, self.rules.pushed_to_main("refs/heads/main", "push")))
-        self.assertFalse(self.rules.advances(1, True))
-        self.assertFalse(self.rules.pushed_to_main("refs/heads/main", "pull_request"))
-
 
 if __name__ == "__main__":
     unittest.main()

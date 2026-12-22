@@ -269,11 +269,9 @@ class RecordFirstTest(StepCase):
 
 
 class ReapHelpersTest(unittest.TestCase):
-    def test_lines_each_end_a_line_and_the_exit_code_and_grace_follow_the_values(self) -> None:
+    def test_lines_each_end_a_line_and_the_exit_code_follows_the_value(self) -> None:
         self.assertEqual("a\nb\n", bounded_step.joined_lines(["a", "b"]))
         self.assertEqual((0, 1), (bounded_step.reap_exit_code(True), bounded_step.reap_exit_code(False)))
-        self.assertEqual(2.5, bounded_step.grace_seconds({"BOUNDED_STEP_GRACE": "2.5"}))
-        self.assertEqual(bounded_step.DEFAULT_GRACE, bounded_step.grace_seconds({}))
 
 
 if __name__ == "__main__":

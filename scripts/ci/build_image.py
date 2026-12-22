@@ -71,11 +71,6 @@ PRUNE_WHY = "the image registry was stopped by its daily 04:00 UTC registry-prun
 OUTAGE_WHY = "the image registry was down or restarting (a host switch, or its daily prune's garbage collect)"
 
 
-def http_code(code: int, stdout: str) -> str:
-    """curl's printed HTTP status; 000 when curl failed or printed none."""
-    return stdout.strip() if code == 0 and stdout.strip() else "000"
-
-
 def outage_reason(hhmm: str) -> str:
     """The registry prune by name inside its 04:00-04:20 UTC window, any other time an outage."""
     return PRUNE_WHY if hhmm.isdigit() and 400 <= int(hhmm) < 420 else OUTAGE_WHY
@@ -117,7 +112,8 @@ class RegistryWait:
     def answer(self) -> str:
         done = self.runner.capture(Command(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "--max-time", "10",
                                             f"https://{self.registry}/v2/"], self.env))
-        return http_code(done.code, done.stdout)
+        status = done.stdout.strip()
+        return status if done.code == 0 and status else "000"  # curl's HTTP status; 000 when curl failed or printed none
 
     def back(self, lost: str) -> bool:
         """Whether the registry answered again within the limit; the wait and its verdict said on the run."""

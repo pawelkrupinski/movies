@@ -13,6 +13,7 @@ import ssl
 import sys
 import unittest
 import urllib.error
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -368,8 +369,9 @@ class PureStepsTest(unittest.TestCase):
         self.assertTrue(str(check.failed_answer(check.ProxyPoolUnavailable("none"))[0]).startswith(check.PROXY_UNAVAILABLE))
 
     def test_credentials_need_both_a_user_and_a_password(self) -> None:
-        self.assertTrue(check.has_credentials("u", "p"))
-        self.assertFalse(check.has_credentials("u", ""))
+        for credentials, proxied in ((("u", "p"), True), (("u", ""), False), (("", "p"), False)):
+            with mock.patch.object(check, "_proxy_credentials", return_value=credentials):
+                self.assertEqual(proxied, isinstance(check._opener(), check.DirectThenProxy), credentials)
         self.assertEqual("http://u%40:p@h:1", check.proxy_url("u@", "p", "h", "1"))
 
     def test_a_host_is_probed_three_ways_and_findings_join_in_probe_order(self) -> None:

@@ -422,7 +422,8 @@ def split_check(current_path: str, fanouts_path: str, original: str, pieces: Lis
     admitted, packages, notes, refused = split_credit(rng, before, measured, fanouts, [(original, pieces)], explain)
     original, pieces = resolved_names(original, pieces, explain)
     print(f"split-check: {original} into {', '.join(pieces)}, the working tree against {base[:12]}")
-    list(map(lambda e: say_explanation(e, fanouts), explain))  # said, in order
+    for explanation in explain:  # said, in order
+        say_explanation(explanation, fanouts)
     return say_split(before, measured, rng, (original, pieces), (admitted, packages), notes, refused)
 
 

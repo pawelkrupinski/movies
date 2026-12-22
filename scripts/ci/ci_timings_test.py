@@ -401,6 +401,24 @@ class SummaryTest(unittest.TestCase):
                 timings.handle(self.Github(), dict(RUN, workflow_id=1), None, io.StringIO())
             return summary.read_text()
 
+    def test_a_failed_log_command_prints_nothing(self):
+        for code, printed in ((0, "out"), (1, "")):
+            done = subprocess.CompletedProcess([], code, "out", "")
+            with unittest.mock.patch.object(timings.ci_machine, "run", return_value=done):
+                self.assertEqual(printed, timings.GitHub("o/r").log(1))
+
+    def test_a_push_needs_a_pusher_and_a_payload(self):
+        pushes = []
+
+        def pusher(payload):
+            pushes.append(payload)
+            return None
+
+        with unittest.mock.patch.dict(os.environ, {"GITHUB_SERVER_URL": "https://github.com"}):
+            timings.handle(self.Github(), dict(RUN, workflow_id=1), pusher, io.StringIO())
+            timings.handle(self.Github(), dict(RUN, workflow_id=1), None, io.StringIO())
+        self.assertEqual(1, len(pushes))
+
     def test_github_gets_the_summary(self):
         self.assertIn("united-kingdom / convergence", self.summary_on("https://github.com"))
 
@@ -589,14 +607,6 @@ class PureTimingsTest(unittest.TestCase):
 
     def test_items_are_taken_from_every_page(self) -> None:
         self.assertEqual([1, 2, 3], timings.items_of([{"jobs": [1, 2]}, {"jobs": [3]}], "jobs"))
-
-    def test_a_failed_command_prints_nothing_and_a_push_needs_a_pusher_and_a_payload(self) -> None:
-        self.assertEqual("out", timings.stdout_when_ok(0, "out"))
-        self.assertEqual("", timings.stdout_when_ok(1, "out"))
-        pusher = lambda payload: None  # noqa: E731
-        self.assertEqual((pusher, {"a": 1}), timings.push_target(pusher, {"a": 1}))
-        self.assertIsNone(timings.push_target(None, {"a": 1}))
-        self.assertIsNone(timings.push_target(pusher, None))
 
     def test_a_step_summary_is_written_only_when_the_step_has_one(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -147,7 +147,6 @@ class PlansTest(unittest.TestCase):
     def test_exit_code_and_assets(self) -> None:
         self.assertEqual(0, archive_recording.exit_code([True, True]))
         self.assertEqual(1, archive_recording.exit_code([True, False]))
-        self.assertEqual({}, archive_recording.held_assets(None))
 
     def test_a_country_tree_plan_and_the_corpus_held_check(self) -> None:
         plan = archive_recording.tree_plan("pl", "5", ("src", "arch"), {"enrichment-pl-5.tar.zst": "3"}, {})

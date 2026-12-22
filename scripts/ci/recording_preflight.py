@@ -44,11 +44,6 @@ def say(line: str) -> None:
     print(line, flush=True)
 
 
-def answered(status: str) -> str:
-    """The HTTP status, 000 when there was no answer."""
-    return status or "000"
-
-
 def body_of(path: str) -> str:
     """The whole body without its newlines; "" when curl wrote none."""
     return ci_machine.read_text(path, errors="replace").replace("\n", "") if ci_machine.exists(path) else ""
@@ -81,7 +76,7 @@ def probe(url: str, *headers: str) -> Tuple[str, str]:
         except OSError:
             status = ""
         text = body_of(body)
-    return answered(status), text
+    return status or "000", text
 
 
 class Preflight:

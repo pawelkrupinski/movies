@@ -86,15 +86,6 @@ def merged_status(rc: int, status: int) -> int:
     return 1 if status == 1 else (rc if rc == 1 else 2)
 
 
-def pushed_to_main(ref: Optional[str], event: Optional[str]) -> bool:
-    return ref == "refs/heads/main" and event == "push"
-
-
-def advances(rc: int, on_main: bool) -> bool:
-    """Whether a clean run on a push to main moves the green marker."""
-    return rc == 0 and on_main
-
-
 class CommitRules:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], files: Files) -> None:
         self.runner = runner
@@ -193,8 +184,8 @@ class CommitRules:
         return self.finish(1 if self.gating_checks() else rc)
 
     def finish(self, rc: int) -> int:
-        on_main = pushed_to_main(self.env.get("GITHUB_REF"), self.env.get("GITHUB_EVENT_NAME"))
-        return self.advance() if advances(rc, on_main) else rc
+        on_main = self.env.get("GITHUB_REF") == "refs/heads/main" and self.env.get("GITHUB_EVENT_NAME") == "push"
+        return self.advance() if rc == 0 and on_main else rc  # a clean run on a push to main moves the green marker
 
 
 def main(argv: List[str], env: Mapping[str, str], files: Files) -> int:

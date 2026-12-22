@@ -10,6 +10,7 @@ import os
 import sys
 import unittest
 from typing import Optional
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
@@ -149,9 +150,9 @@ class TmdbAnswerTest(unittest.TestCase):
         self.assertFalse(silent.refused)
         self.assertIn("HTTP 000", silent.text)
 
-    def test_no_status_reads_000(self) -> None:
-        self.assertEqual("000", self.preflight.answered(""))
-        self.assertEqual("200", self.preflight.answered("200"))
+    def test_a_curl_that_cannot_run_reads_status_000(self) -> None:
+        with mock.patch.object(self.preflight.ci_machine, "run", side_effect=OSError("no curl")):
+            self.assertEqual(("000", ""), self.preflight.probe("https://example.invalid/"))
 
 
 if __name__ == "__main__":

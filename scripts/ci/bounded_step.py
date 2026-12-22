@@ -205,11 +205,6 @@ def reap_exit_code(gone: bool) -> int:
     return 0 if gone else 1
 
 
-def grace_seconds(env: Mapping[str, str]) -> float:
-    """The grace a step's end gets before KILL: BOUNDED_STEP_GRACE, else the default."""
-    return float(env.get("BOUNDED_STEP_GRACE") or DEFAULT_GRACE)
-
-
 def reap(env: Mapping[str, str]) -> int:
     lines, gone = reaped(env)
     sys.stdout.write(joined_lines(lines))
@@ -306,7 +301,7 @@ def run(errexit: bool, pipefail: bool, script: str, args: Sequence[str], env: Ma
         record(directory, step_id, child, script)
     finally:
         release(release_end)
-    code = supervise(child, received, grace_seconds(env))
+    code = supervise(child, received, float(env.get("BOUNDED_STEP_GRACE") or DEFAULT_GRACE))  # the grace before KILL
     forget(directory, step_id)
     return code
 

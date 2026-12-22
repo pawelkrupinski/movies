@@ -34,11 +34,6 @@ def post_receiver(payload: object, endpoint: str, opener: Callable[..., Any] = O
     return sent(endpoint, payload, {}, opener)
 
 
-def refusal(status: int) -> Optional[str]:
-    """None when the push was answered 200, else why not."""
-    return None if status == 200 else "HTTP %s" % status
-
-
 def sent(url: str, payload: object, headers: Mapping[str, str], opener: Callable[..., Any]) -> Optional[str]:
     """POST the payload as JSON, bounded: None when answered 200, else why not."""
     request = ci_machine.http_request(url, data=json.dumps(payload).encode(), method="POST",
@@ -48,7 +43,7 @@ def sent(url: str, payload: object, headers: Mapping[str, str], opener: Callable
             status = response.status
     except Exception as error:  # noqa: BLE001 -- a push never fails its job: the caller says why
         return str(error)
-    return refusal(status)
+    return None if status == 200 else "HTTP %s" % status
 
 
 def point(stamp: str, value: float, labels: Mapping[str, object]) -> Json:

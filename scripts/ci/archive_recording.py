@@ -73,11 +73,6 @@ def unreadable_release(releases: Sequence[str], sizes: Sequence[Optional[Dict[st
     return next((release for release, listed in zip(releases, sizes) if listed is None), "")
 
 
-def held_assets(listed: Optional[Dict[str, str]]) -> Dict[str, str]:
-    """A release's assets as read ({} for a release that could not be)."""
-    return listed or {}
-
-
 def exit_code(settled: Sequence[bool]) -> int:
     """0 when every run was archived, else 1."""
     return 0 if all(settled) else 1
@@ -218,7 +213,7 @@ class Archiver:
         if unreadable:
             print(f"::error::could not read release {unreadable}")
             return 1
-        self.source_assets, self.archived = held_assets(source), held_assets(archive)
+        self.source_assets, self.archived = source or {}, archive or {}  # both were read: {} only satisfies the types
         return exit_code([self.settle(run) for run in runs])
 
 
