@@ -451,6 +451,14 @@ def cpu_centis(pids: Sequence[int], flag: Sequence[str]) -> int:
                if line.strip())
 
 
+def cpu_each(pids: Sequence[int], flag: Sequence[str]) -> Dict[int, int]:
+    """The CPU each live pid of `pids` has used, in centiseconds, with its exited children's where ps can add it."""
+    if not pids:
+        return {}
+    rows = [line.split() for line in ps(*flag, "-o", "pid=,time=", "-p", pid_list(pids)).splitlines()]
+    return {int(row[0]): centis(row[1]) for row in rows if len(row) == 2}
+
+
 def any_runnable(pids: Sequence[int]) -> bool:
     """Whether one of the live `pids` is runnable (ps state R): running, or ready and waiting for a CPU."""
     return bool(pids) and any(line.startswith("R") for line in ps("-o", "stat=", "-p", pid_list(pids)).splitlines())

@@ -42,10 +42,10 @@ import signal
 import sys
 from dataclasses import dataclass
 from types import FrameType
-from typing import Callable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from processes.machine import (alive, any_runnable, children_flag, cpu_centis, environment, own_pid, pid_list, ps,  # noqa: E402
+from processes.machine import (alive, any_runnable, children_flag, cpu_each, environment, own_pid, pid_list, ps,  # noqa: E402
                                send, tree_pids)
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
@@ -154,10 +154,17 @@ def declare_stalled(w: Watch, quiet: int, pids: List[int]) -> None:
     end_all(ended, w.clock)
 
 
-def progressed(last: int, now: int, need: int, runnable: bool, written: bool) -> bool:
+def cpu_moved(last: Dict[int, int], now: Dict[int, int], need: int) -> bool:
+    """Whether the processes there at both polls used `need` centiseconds between them. Per process, never the sum of
+    the live ones: a worker that ended took its CPU out of that sum, and a step made of short workers replacing one
+    another (the coupling ratchet's mutants, each ~30 s of mostly waiting on git) read as no CPU for minutes."""
+    return sum(max(0, used - last[pid]) for pid, used in now.items() if pid in last) >= need
+
+
+def progressed(last: Optional[Dict[int, int]], now: Dict[int, int], need: int, runnable: bool, written: bool) -> bool:
     """Whether a step moved since the last poll: its first poll (no baseline yet), CPU of `need` centiseconds or more,
     a runnable process, or a progress mark or log written."""
-    return last < 0 or now - last >= need or runnable or written
+    return last is None or cpu_moved(last, now, need) or runnable or written
 
 
 def written_since(path: str, mark: float, written: Callable[[str, float], bool]) -> bool:
@@ -165,7 +172,7 @@ def written_since(path: str, mark: float, written: Callable[[str, float], bool])
     return bool(path) and written(path, mark)
 
 
-def made_progress(w: Watch, pids: Sequence[int], last: int, now: int, mark: float) -> bool:
+def made_progress(w: Watch, pids: Sequence[int], last: Optional[Dict[int, int]], now: Dict[int, int], mark: float) -> bool:
     """Whether the step moved since the last poll (the first poll, with no baseline yet, counts)."""
     written = (written_since(w.progress, mark, lambda path, at: newer_than(w.files, path, at))
                or written_since(w.directory, mark, lambda path, at: log_written(w.files, path, at)))
@@ -189,11 +196,11 @@ def stalled(moved: bool, quiet: int, bound: float) -> bool:
 
 def watch_loop(w: Watch, mark: str) -> None:
     flag = children_flag()
-    last, quiet = -1, 0
+    last, quiet = None, 0
     while alive(w.root):
         w.clock.sleep(w.poll)
         pids = watched_pids(tree_pids(w.root), set(tree_pids(own_pid())))
-        now = cpu_centis(pids, flag)
+        now = cpu_each(pids, flag)
         moved = made_progress(w, pids, last, now, w.files.mtime(mark))
         quiet = quiet_after(quiet, w.poll, moved)
         w.files.touch(mark)

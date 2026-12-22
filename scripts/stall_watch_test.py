@@ -320,11 +320,16 @@ class DecisionsTest(unittest.TestCase):
         self.sw = stall_watch
 
     def test_progress_is_the_first_poll_enough_cpu_a_runnable_process_or_a_write(self) -> None:
-        self.assertTrue(self.sw.progressed(-1, 0, 100, False, False))
-        self.assertTrue(self.sw.progressed(50, 150, 100, False, False))
-        self.assertFalse(self.sw.progressed(50, 149, 100, False, False))
-        self.assertTrue(self.sw.progressed(50, 50, 100, True, False))
-        self.assertTrue(self.sw.progressed(50, 50, 100, False, True))
+        self.assertTrue(self.sw.progressed(None, {}, 100, False, False))
+        self.assertTrue(self.sw.progressed({1: 50}, {1: 150}, 100, False, False))
+        self.assertFalse(self.sw.progressed({1: 50}, {1: 149}, 100, False, False))
+        self.assertTrue(self.sw.progressed({1: 50}, {1: 50}, 100, True, False))
+        self.assertTrue(self.sw.progressed({1: 50}, {1: 50}, 100, False, True))
+
+    def test_a_worker_that_ended_takes_no_cpu_progress_from_the_ones_still_working(self) -> None:
+        # pid 1 ended with 300 centis; pid 2 used 110 more; pid 3 is new. The live sum fell 310 -> 125: no progress by the sum
+        self.assertTrue(self.sw.progressed({1: 300, 2: 10}, {2: 120, 3: 5}, 100, False, False))
+        self.assertFalse(self.sw.progressed({1: 300, 2: 10}, {2: 50, 3: 500}, 100, False, False))
 
     def test_no_path_named_is_nothing_written(self) -> None:
         self.assertFalse(self.sw.written_since("", 0, lambda path, mark: True))
