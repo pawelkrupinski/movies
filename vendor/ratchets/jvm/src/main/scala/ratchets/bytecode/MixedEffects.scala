@@ -85,12 +85,12 @@ object MixedEffects {
   }
 
   /** The prefix of a site's `task` naming the request handler (`owner#lambda`) its method is or is nested in. */
-  val RequestPrefix = "request:"
+  val RequestPrefix: String = "request:"
 
   /** The `task` of a site that only BUILDS a route: its path runs into a [[isRouteBuilder]] call, whose reads run per
     * request, in the interpreter, never in the method building the route.
     */
-  val Serving = "serving"
+  val Serving: String = "serving"
 
   /** How a site relates to a REQUEST HANDLER: `request:<handler>` when its own method is a handler's lambda (or the
     * `$anonfun$adapted$N` bridge calling it, [[Index]]'s requestHandlers) or nested in one, [[Serving]] when its path

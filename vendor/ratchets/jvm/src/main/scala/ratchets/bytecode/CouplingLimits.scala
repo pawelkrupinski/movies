@@ -14,7 +14,7 @@ import ratchets.bytecode.CouplingBaseline.Limits
   */
 object CouplingLimits {
 
-  val FileName = "limits.tsv"
+  val FileName: String = "limits.tsv"
 
   /** Where the file goes: beside the fan-outs output (the fourth), else beside the rows output (the first). */
   def target(rows: Path, fanOuts: Option[Path]): Path = fanOuts.getOrElse(rows).resolveSibling(FileName)

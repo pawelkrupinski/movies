@@ -13,7 +13,7 @@ final case class EffectMeasures(rows: Seq[String], explained: Seq[String], repor
 object EffectMeasures {
 
   /** The effect rules table: the adapters and roots (project/MixedEffects.scala) and the `mixed-cyclomatic` limit. */
-  val RulesTable = "quality/baselines/effect-rules.tsv"
+  val RulesTable: String = "quality/baselines/effect-rules.tsv"
 
   def of(
       root: Path,

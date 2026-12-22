@@ -31,6 +31,7 @@ from ratchets import design_scopes
 from ratchets import design_split
 from ratchets import exemptions
 from ratchets import gate_run
+from ratchets import measured_rows
 from ratchets import optional_booleans
 from ratchets import overlap
 from ratchets import rules_table
@@ -95,8 +96,20 @@ def judged_spec(registry: config.Config, run: "Run") -> baseline_ratchet.Spec:
         spec, held=lambda part: design_languages.language_of(registry, part) in run.asked,
         split_check=design_split.split_check_for(run.git, run.checkout.files, registry, run.rules, run.asked) if credit else None,
         trailer_prefix=design_split.SPLIT_PREFIX if credit else (),
-        fresh=fresh_of(registry, design_scopes.fresh_under(design_scopes.introduced_scopes(run.checkout, scopes, run.ranges)
-                                                           if scopes else {})))
+        fresh=fresh_of(registry, design_scopes.fresh_introduced(
+            design_scopes.introductions(run.checkout, scopes, run.ranges, measured_at(run)) if scopes else {})))
+
+
+def measured_at(run: "Run") -> design_scopes.Measure:
+    """The asked languages' design rows the baseline at a commit holds (an introduction's own state): measured in a detached
+    worktree of it, less the keys that commit's exemptions table keeps (`kept_rows`, as `update` writes it there)."""
+    table = table_for(run.checkout.registry)
+    def measure(sha: str) -> baseline_ratchet.Rows:
+        with design_split.revision_tree(run.git, sha) as tree:
+            found = design_languages.read(tree, run.checkout.files, run.checkout.registry, run.asked, [])
+        text = run.checkout.repo.show(sha, table.path) or ""
+        return {(kind, key): value for kind, key, value in kept_rows(table, text, design_measure.rows_of(found, run.rules))}
+    return measure
 
 
 @dataclasses.dataclass(frozen=True)
@@ -176,9 +189,23 @@ def ratchet_of_gate(git: tool_git.Git, checkout: Checkout, command: str, ranges:
     if command == "check":  # `update` writes the baseline without the exempted keys: it is the cure
         problems += overlap.refusals_of_files(checkout.files, registry.setting("design-baseline"), table.path)
     say_refused(problems)
-    status = gate_run.judge(judged_spec(registry, run), limits(rules) + kept_rows(table, text, measured), scanned_of(found),
-                            command, ranges, checkout)
+    spec = judged_spec(registry, run)
+    record_measured(checkout, spec, table.path, limits(rules) + measured, scanned_of(found))
+    status = gate_run.judge(spec, limits(rules) + kept_rows(table, text, measured), scanned_of(found), command, ranges,
+                            dataclasses.replace(checkout, results=None))
     return verdict(problems, status)
+
+
+def record_measured(checkout: Checkout, spec: baseline_ratchet.Spec, exceptions: str, rows: List[Row],
+                    scanned: Mapping[str, int]) -> None:
+    """The rows the gate measured, the keys its exemptions table keeps too, recorded for the results artifact (measured_rows.py)
+    under the table's name. The engine judges only the kept rows (`kept_rows`), so its own record would leave the kept keys
+    out: a release that strikes an exemption (the key falls within its rule) then changed no recorded row, and `parity rows`
+    called the declared difference stale while `parity verdicts` refused the undeclared strike. Nothing when the run records
+    nowhere (`checkout.results` None)."""
+    if checkout.results is None:
+        return
+    measured_rows.record(checkout.files, checkout.results, spec.tool, spec.baseline, exceptions, gate_run.current_text(rows, scanned))
 
 
 def main(argv: List[str]) -> int:

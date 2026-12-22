@@ -32,7 +32,7 @@ final case class ExportedModule(
 object ExportedModule {
 
   /** The first line of every export; [[read]] refuses any other. The sbt side writes the same line. */
-  val Format = "ratchets-export\t1"
+  val Format: String = "ratchets-export\t1"
 
   private val TwoColumns = Set("module", "class-directory", "abstract")
   private val Known = TwoColumns ++ Set("class", "product", "binary", "internal", "external", "uses")

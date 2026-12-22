@@ -11,6 +11,7 @@ from typing import Dict, FrozenSet, List, Optional, Set, Tuple
 
 from ratchets import optional_booleans
 from ratchets import thread_locals
+from ratchets import python_choices
 from ratchets.model import DataType, DispatchHead, Function, Module, Name
 
 # dotted-name prefixes of each effect: `p.` matches what starts with it, `p` that name or its members
@@ -55,11 +56,18 @@ def effect_of(dotted: str) -> Optional[str]:
 
 
 def alias_of(node: ast.stmt) -> Dict[str, str]:
+    """The local names one import binds -> the dotted names they stand for; a relative import's keep its leading dots
+    (`from .b import f`: `.b.f`, `from .. import c`: `..c`), which design_lint resolves against the importing file."""
     if isinstance(node, ast.Import):
         return {(a.asname or a.name).split(".")[0]: a.name if a.asname else a.name.split(".")[0] for a in node.names}
-    if isinstance(node, ast.ImportFrom) and node.module and not node.level:
-        return {a.asname or a.name: f"{node.module}.{a.name}" for a in node.names}
+    if isinstance(node, ast.ImportFrom) and (node.module or node.level):
+        return {a.asname or a.name: f"{imported_from(node)}{a.name}" for a in node.names}
     return {}
+
+
+def imported_from(node: ast.ImportFrom) -> str:
+    """The dotted prefix of the names a `from` import binds: `a.b.` for `from a.b`, `..b.` for `from ..b`, `.` for `from .`."""
+    return "." * node.level + (f"{node.module}." if node.module else "")
 
 
 def aliases(tree: ast.Module) -> Dict[str, str]:
@@ -399,6 +407,17 @@ def dispatch_heads(fn: ast.AST, names: Dict[str, str]) -> Tuple[DispatchHead, ..
     return tuple(heads)
 
 
+CACHES = ("functools.lru_cache", "functools.cache")
+
+
+def cached(tree: ast.Module, names: Dict[str, str]) -> Tuple[str, ...]:
+    """Its top-level functions under a `functools.lru_cache` / `cache` decorator (bare or called: `@lru_cache(maxsize=None)`)."""
+    def caches(decorator: ast.expr) -> bool:
+        name = dotted(decorator.func if isinstance(decorator, ast.Call) else decorator, names)
+        return name in CACHES
+    return tuple(fn.name for fn in tree.body if isinstance(fn, FUNCTIONS) and any(map(caches, fn.decorator_list)))
+
+
 def references(tree: ast.Module, names: Dict[str, str]) -> FrozenSet[Tuple[str, str]]:
     """(module, name) of each dotted name read through an import, at every prefix (`a.b.f`: (a, b), (a.b, f)) -- which
     prefix is the module splits.py tells by matching it to a file."""
@@ -442,7 +461,8 @@ def functions(tree: ast.Module, names: Dict[str, str]) -> Tuple[Function, ...]:
                 own = own_nodes(child)
                 name = prefix + child.name
                 out.append((Function(name, child.lineno, effects_of(own, names), imported_calls(own, names),
-                                     cyclomatic(own), dispatch_heads(child, names)),
+                                     cyclomatic(own), dispatch_heads(child, names),
+                                     choices=python_choices.Reader(names, candidates, plain_value).choices(own)),
                             local_call_candidates(own, names, (*scopes, name), owner)))
                 visit(child, f"{name}.", (*scopes, name), owner)
             elif isinstance(child, ast.ClassDef):
@@ -468,5 +488,5 @@ def module(path: str, tree: ast.Module, imports: FrozenSet[str]) -> Module:
         abstract_types=sum(1 for c in plain if base_names(c) & ABSTRACT_BASES),
         data_types=tuple(data_type(c) for c in types if is_dataclass(c)), imports=imports,
         optional_booleans=optional_booleans.python_count(tree), thread_locals=thread_locals.python_count(tree),
-        functions=functions(tree, local), references=references(tree, local))
+        functions=functions(tree, local), references=references(tree, local), cached=cached(tree, local))
 

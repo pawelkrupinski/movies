@@ -865,25 +865,25 @@ object Coupling {
     /** `module-pair`: a NEW module pair (`a->b`: two modules with no `module-edge` row before) admitted by name, dated
       * and reasoned (bin/coupling_check.py holds it; Paweł 2026-12-19). The measure never reads it.
       */
-    val ModulePairKind = "module-pair"
+    val ModulePairKind: String = "module-pair"
 
     /** `ce-foundation`: one package (no `*`) the consumer's packages may depend on without it counting toward their Ce: a
       * stable base the dependency principle points at (a shared vocabulary, a common module). Only the `ce` rows read
       * it. A row naming no package of the code is an error ([[Coupling.packages]]).
       */
-    val CeFoundationKind = "ce-foundation"
+    val CeFoundationKind: String = "ce-foundation"
 
     /** `module-foundation`: one module (no `*`) every module may depend on without a `module-edge` row: the modules the
       * consumer's code rests on (a common module, a shared base), named like `ce-foundation` rows (Paweł 2026-12-21).
       * Only the module-edge rows read it. A row naming no module of the code is an error ([[moduleEdges]]).
       */
-    val ModuleFoundationKind = "module-foundation"
+    val ModuleFoundationKind: String = "module-foundation"
 
     /** `ce`: one package (no `*`) past the new-package Ce limit by its role, its value the Ce it is held to: the row's
       * reason, for the results artifact and the page (the frozen `ce` baseline row still holds it, may only fall). The
       * measure never reads it.
       */
-    val CeKind = "ce"
+    val CeKind: String = "ce"
 
     /** The kinds naming one class or package (or pair), never a `*`. */
     val SingleKinds: Set[String] =
@@ -893,7 +893,7 @@ object Coupling {
     /** `contract-size`: a contract declared before the member cap (bin/coupling_ratchet.py's CONTRACT_MAX_MEMBERS,
       * which holds it), grandfathered at its size -- `pattern` the contract, `value` its members at most.
       */
-    val ContractSizeKind = "contract-size"
+    val ContractSizeKind: String = "contract-size"
 
     val AllKinds: Set[String] =
       FanOutKinds ++ DistanceKinds ++ DataKinds ++ ContractKinds + ContractSizeKind + ModulePairKind + CeFoundationKind +
@@ -978,30 +978,30 @@ object Coupling {
 
   /** The fan-out above which a class needs a row of its own: a frozen baseline row (it may only fall) or an exemption.
     */
-  val DefaultFanOutLimit = 9
+  val DefaultFanOutLimit: Int = 9
 
   /** How fan-out is measured, held as a limit row so a measurement fix re-takes the frozen rows (coupling_ratchet.py's
     * `refrozen`, with its `Coupling:` trailer): 1 (2026-11-20), only COLLABORATORS counted ([[Collaborators]], a nested
     * type judged by itself), a class's uses of its own file's top-level classes counted ([[sameFileEdges]]), a file's
     * imports charged to the classes using them ([[withoutImportCharge]]). Raise it with any change to what counts.
     */
-  val FanOutMeasure = 1
+  val FanOutMeasure: Int = 1
 
   /** How a package is measured, held as a limit row so a measurement fix re-takes the frozen distance rows (keeping
     * their ceilings): 1 (2026-11-20), [[packageDepth]] segments, a deeper package with a layer-table row of its own
     * measured apart ([[Layers.units]]); 2 (2026-11-20), the composition roots (`root` exemption rows) counted toward no
     * package's types, Ca, Ce or D ([[packages]]).
     */
-  val PackageMeasure = 2
+  val PackageMeasure: Int = 2
 
   /** The outside packages a package with no row may depend on. */
-  val DefaultNewPackageCeLimit = 8
+  val DefaultNewPackageCeLimit: Int = 8
 
   /** The distance from the main sequence, in hundredths, above which a package needs a frozen row or an exemption. */
-  val DefaultDistanceLimit = 20
+  val DefaultDistanceLimit: Int = 20
 
   /** The types a package needs before its distance is held: a smaller one's D swings on one class. */
-  val DefaultDistanceMinTypes = 8
+  val DefaultDistanceMinTypes: Int = 8
 
   /** A package's distance D in hundredths, as the baseline holds it. */
   def hundredths(d: Double): Int = math.round(d * 100).toInt

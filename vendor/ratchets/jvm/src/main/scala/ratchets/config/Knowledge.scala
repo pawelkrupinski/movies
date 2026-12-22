@@ -141,7 +141,7 @@ object Knowledge {
   }
 
   /** The always-on profile. */
-  val AlwaysOn = "jdk"
+  val AlwaysOn: String = "jdk"
 
   private val Kinds =
     Set(

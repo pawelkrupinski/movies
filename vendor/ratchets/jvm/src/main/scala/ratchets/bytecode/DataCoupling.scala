@@ -27,12 +27,12 @@ object DataCoupling {
   /** The deciding methods and the decisions a DATA type may hold; more of either makes it count as a collaborator.
     * The earlier tool's cut: the 95th percentile of its data types (2026-11-26), three quarters of which hold none.
     */
-  val MethodCut = 4
-  val DecisionCut = 9
+  val MethodCut: Int = 4
+  val DecisionCut: Int = 9
 
-  val LogicFanOutLimit = 9
-  val DataFanOutLimit = 15
-  val DataBagLimit = 9
+  val LogicFanOutLimit: Int = 9
+  val DataFanOutLimit: Int = 15
+  val DataBagLimit: Int = 9
 
   private val ClassLimits: Map[String, Int] =
     Map("logic-fanout" -> LogicFanOutLimit, "datafanout" -> DataFanOutLimit, "databag" -> DataBagLimit)
@@ -41,12 +41,12 @@ object DataCoupling {
   def classLimit(kind: String): Int = ClassLimits(kind)
 
   /** Hundredths, over the packages the `distance` rule judges ([[Coupling.DefaultDistanceMinTypes]]). */
-  val CollaboratorDistanceLimit = 20
+  val CollaboratorDistanceLimit: Int = 20
 
   /** How the four kinds are measured, a limit row: raise it with any change to what counts, which re-takes the rows. 2:
     * the `X$package` a top-level opaque alias compiles into counts as the alias does, not at all.
     */
-  val DataMeasure = 2
+  val DataMeasure: Int = 2
 
   /** One source file as the data rules read it: its top-level types, the names it writes, the types of it that only
     * wrap a value, and the logic it wrote into each of its named types.

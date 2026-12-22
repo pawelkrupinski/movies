@@ -159,7 +159,7 @@ object ExemptionSlack {
   }
 
   /** The methods a group must be used by, all of them by each, to count as co-used. */
-  val MinimumCoUsingMethods = 2
+  val MinimumCoUsingMethods: Int = 2
 
   /** The classes to read: every fan-out exemption row naming one class the graph holds (its kind as the source) and
     * every frozen `fanout` row of the baseline (`baseline`: its lines) not already exempt. Patterns (`*`) name no one

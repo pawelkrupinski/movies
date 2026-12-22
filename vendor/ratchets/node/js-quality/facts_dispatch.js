@@ -147,4 +147,4 @@ function dispatchOf(fn, bindings, free) {
   return heads;
 }
 
-module.exports = { dispatchOf };
+module.exports = { dispatchOf, plainValue };

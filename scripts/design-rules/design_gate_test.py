@@ -41,6 +41,10 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual("js", design_languages.language_of(REGISTRY, "web/src/main/twirl/x.scala.html.script0.js"))
 
 
+# a Scala constant's `= value`, past the type the library states on every public val since v0.37.0 (`val X: Int = 9`)
+ASSIGNED = r"(?::\s*\w+)?\s*=\s*"
+
+
 class TableTest(unittest.TestCase):
     def scala_constant(self, path: str, pattern: str) -> str:
         with open(os.path.join(ROOT, path), encoding="utf-8") as f:
@@ -53,13 +57,13 @@ class TableTest(unittest.TestCase):
         for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines"):
             self.assertEqual(RULES.limit(kind), float(self.scala_constant(report, rf'"{kind}" -> (\d+)')), kind)
         self.assertEqual(RULES.limit("file-lines"), float(self.scala_constant(report, r'"file-lines" -> (\d+)')))
-        self.assertEqual(RULES.limit("clone-tokens"), float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/quality/Clones.scala", r"MinimumTokens = (\d+)")))
-        self.assertEqual(RULES.limit("fanout"), float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/Coupling.scala", r"DefaultFanOutLimit = (\d+)")))
-        self.assertEqual(RULES.limit("distance") * 100, float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/Coupling.scala", r"DefaultDistanceLimit = (\d+)")))
+        self.assertEqual(RULES.limit("clone-tokens"), float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/quality/Clones.scala", rf"MinimumTokens{ASSIGNED}(\d+)")))
+        self.assertEqual(RULES.limit("fanout"), float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/Coupling.scala", rf"DefaultFanOutLimit{ASSIGNED}(\d+)")))
+        self.assertEqual(RULES.limit("distance") * 100, float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/Coupling.scala", rf"DefaultDistanceLimit{ASSIGNED}(\d+)")))
         # the data guard: the Scala one (the library's bytecode/DataCoupling.scala, landed 2026-11-26) and the design gate share its thresholds
         for kind, constant in (("data-methods", "MethodCut"), ("data-decisions", "DecisionCut"),
                                ("datafanout", "DataFanOutLimit"), ("databag", "DataBagLimit")):
-            self.assertEqual(RULES.limit(kind), float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/DataCoupling.scala", rf"val {constant} = (\d+)")), kind)
+            self.assertEqual(RULES.limit(kind), float(self.scala_constant("vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/DataCoupling.scala", rf"val {constant}{ASSIGNED}(\d+)")), kind)
         from ratchets import clone_groups  # the library's Python clone groups
         self.assertEqual(RULES.limit("clone-tokens"), clone_groups.MIN_TOKENS)
         self.assertEqual(RULES.limit("clone-tokens"), float(self.scala_constant("vendor/ratchets/node/js-quality/clones.js", r"MinTokens = (\d+)")))

@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Mapping, Optional, Tuple, TypeVar
 
 from ratchets import floors
+from ratchets import frame_text
 from ratchets import measured_rows
 from ratchets import overlap
 from ratchets.checkout import Checkout
@@ -41,6 +42,11 @@ from ratchets.git_renames import Renames
 from ratchets.renames import FAMILY_COMPONENTS, FAMILY_KINDS, Follows, moved_family, moved_from, moved_key, new_family_within_limit
 
 __all__ = ["FAMILY_COMPONENTS", "FAMILY_KINDS", "Follows", "moved_family", "moved_from", "moved_key", "new_family_within_limit"]  # re-exported
+
+# admission_sentence's three answers (gate_frames.py reads them back out of a printed hint)
+ADMITS_NOTHING = "NO trailer adds or raises a row, nor a limit"
+ADMITS_EVERY_KIND = "a row or a limit rises only in a commit carrying its kind's trailer"
+ADMITS_SOME_KINDS = "NO trailer raises {kinds}; the other kinds rise only in a commit carrying their trailer"
 
 Rows = Dict[Tuple[str, str], float]
 Grown = Tuple[str, str, Optional[float], float]   # kind, key, its row before (None: none), its row after
@@ -73,6 +79,7 @@ class Spec:
     exception_owns: Callable[[str], bool] = lambda key: True  # whether a table row's key is this spec's language's
     trailer_prefix: Tuple[Tuple[str, str], ...] = ()  # (trailer, prefix): only a value starting so counts (`Coupling`, `split of`)
     held_everywhere: Tuple[str, ...] = ()     # kinds held wherever their key lies, `held` aside (a family's rows, tests included)
+    order: Tuple[str, ...] = ()               # the kinds in the order `update` writes them, whatever the trailers admit (default: `kinds`)
 
     def read(self, text: str) -> "Rows":
         """The rows of a baseline's (or a measure's) text, each value read by the spec's `number`."""
@@ -80,8 +87,8 @@ class Spec:
 
     @property
     def kinds(self) -> Tuple[str, ...]:
-        """Every kind the baseline holds: the unadmitted ones, then the trailers' (each once)."""
-        return tuple(dict.fromkeys(self.unadmitted + tuple(kind for kinds in self.trailers.values() for kind in kinds)))
+        """Every kind the baseline holds: those `order` names first, then the unadmitted ones, then the trailers' (each once)."""
+        return tuple(dict.fromkeys(self.order + self.unadmitted + tuple(kind for kinds in self.trailers.values() for kind in kinds)))
 
     @property
     def admitted(self) -> Dict[str, Tuple[str, ...]]:
@@ -307,11 +314,10 @@ def refused_falls(title: str, baseline: str, update_command: str, down: List[str
     that records it). Every ratchet refuses it: a fall is recorded in the push making it, so the row cannot creep back."""
     if not down:
         return False
-    print(f"{title} FELL BELOW {baseline}, UNRECORDED ({len(down)} rows): lock the fall in -- run `{update_command}`"
-          " and commit the baseline with the change (a fall needs no trailer):")
-    print("\n".join(f"  - {d}" for d in down[:20]))
+    print(frame_text.FELL_BELOW.format(title=title, baseline=baseline, rows=len(down), update_command=update_command))
+    print("\n".join(f"{frame_text.ITEM}{d}" for d in down[:20]))
     if len(down) > 20:
-        print(f"  - ... and {len(down) - 20} more")
+        print(f"{frame_text.ITEM}... and {len(down) - 20} more")
     return True
 
 
@@ -350,8 +356,8 @@ def say_lines(title: str, lines: List[str], hint: str) -> bool:
     """Whether `lines` holds any; says them under `title`, then the hint."""
     if lines:
         print(title)
-        print("\n".join(f"  - {v}" for v in lines))
-        print(f"  {hint}")
+        print("\n".join(f"{frame_text.ITEM}{v}" for v in lines))
+        print(f"{frame_text.ADVICE}{hint}")
     return len(lines) > 0
 
 
@@ -369,28 +375,26 @@ def check(spec: Spec, measured: Rows, ranges: List[str], checkout: Checkout) -> 
     ok = not any([
         say_lines(f"THE {spec.title} BASELINE AND ITS EXCEPTION TABLE OVERLAP:", both_held(spec, checkout.files),
                   f"`{spec.update_command}` leaves the key to the exception table (it never writes an excepted key to the baseline)."),
-        say_lines(f"{spec.title} GREW past {spec.baseline}:", violations(spec, current, baseline, renames), spec.hint),
-        say_lines(f"{spec.title} PAST A LIMIT where no row is admitted:", strict_violations(spec, measured), spec.strict_hint),
-        say_lines(f"THE {spec.title} EXCEPTION ROWS ({spec.exceptions}) do not hold:", refused,
-                  "A kept key stays at its row's limit: a fall lowers it, a key within its rule strikes its row, a rise is cut"
-                  " back or the limit raised (a row loosened, under its kind's trailer)."),
+        say_lines(frame_text.GREW_PAST.format(title=spec.title, baseline=spec.baseline), violations(spec, current, baseline, renames), spec.hint),
+        say_lines(frame_text.PAST_A_LIMIT.format(title=spec.title), strict_violations(spec, measured), spec.strict_hint),
+        say_lines(frame_text.EXCEPTION_ROWS.format(title=spec.title, exceptions=spec.exceptions), refused, frame_text.EXCEPTION_ROWS_HINT),
         ranges_refused(spec, ranges, baseline, renames, checkout.repo),
         say_unadmitted_rises(spec, unadmitted_rises(spec, ranges, baseline, renames, checkout.repo)),
         refused_falls(spec.title, spec.baseline, spec.update_command, falls(spec, current, baseline)),
     ])
     if ok:
         held = sum(len(of_kind(spec, current, kind)) for kind in spec.kinds)
-        print(f"{spec.tool}: within {spec.baseline} ({held} {spec.held_rows})")
+        print(frame_text.SUMMARY.format(tool=spec.tool, baseline=spec.baseline, held=held, held_rows=spec.held_rows))
     return ok
 
 
 def admission_sentence(unadmitted: Tuple[str, ...], kinds: Tuple[str, ...]) -> str:
     """What the consumer's `*-unadmitted` setting says about trailers, for the header and hint `update` writes."""
     if set(kinds) <= set(unadmitted):
-        return "NO trailer adds or raises a row, nor a limit"
+        return ADMITS_NOTHING
     if not unadmitted:
-        return "a row or a limit rises only in a commit carrying its kind's trailer"
-    return f"NO trailer raises {', '.join(unadmitted)}; the other kinds rise only in a commit carrying their trailer"
+        return ADMITS_EVERY_KIND
+    return ADMITS_SOME_KINDS.format(kinds=", ".join(unadmitted))
 
 
 def baseline_text(spec: Spec, current: Rows) -> str:
@@ -403,7 +407,7 @@ def baseline_text(spec: Spec, current: Rows) -> str:
 
 def update(spec: Spec, current: Rows, files: Files) -> None:
     files.write_text(spec.baseline, baseline_text(spec, current))
-    print(f"{spec.tool}: wrote {spec.baseline} -- a rise is committed with its kind's trailer")
+    print(frame_text.WROTE.format(tool=spec.tool, baseline=spec.baseline))
 
 
 def say_rises(tool: str, baseline: str, rises: List[str]) -> bool:
@@ -411,9 +415,8 @@ def say_rises(tool: str, baseline: str, rises: List[str]) -> bool:
     only in a commit carrying its kind's trailer, so it exits non-zero on one: the agent sees it now, not at the push."""
     if not rises:
         return False
-    print(f"{tool}: RISES RECORDED IN {baseline} ({len(rises)}) -- each needs its kind's trailer in the commit's final"
-          " block, or cut the code back and run update again:", file=sys.stderr)
-    print("\n".join(f"  - {r}" for r in rises), file=sys.stderr)
+    print(frame_text.RISES_RECORDED.format(tool=tool, baseline=baseline, rows=len(rises)), file=sys.stderr)
+    print("\n".join(f"{frame_text.ITEM}{r}" for r in rises), file=sys.stderr)
     return True
 
 
@@ -424,9 +427,8 @@ def update_saying_rises(spec: Spec, measured: Rows, files: Files) -> bool:
     old = baseline_rows(spec, files)
     refused = growth(spec, spec.unadmitted, old, current, spec.follows()) if old else []
     if refused:
-        print(f"{spec.tool}: refusing to record a rise -- no trailer admits one of {', '.join(spec.unadmitted)}; cut the code back"
-              " (or keep it as a dated row of its exception table):", file=sys.stderr)
-        print("\n".join(f"  - {r}" for r in refused), file=sys.stderr)
+        print(frame_text.REFUSED_RISE.format(tool=spec.tool, kinds=", ".join(spec.unadmitted)), file=sys.stderr)
+        print("\n".join(f"{frame_text.ITEM}{r}" for r in refused), file=sys.stderr)
         return False
     rises = growth(spec, spec.kinds, old, current, spec.follows()) if old else []
     update(spec, current, files)

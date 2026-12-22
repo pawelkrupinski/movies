@@ -8,9 +8,11 @@
 
 const path = require('node:path');
 const {
-  children, dotted, isFunction, effectOfModule, moduleSource, effectAt, decisionsAt, loadStatements, isBareCall, boundAt,
+  children, dotted, isFunction, effectOfModule, moduleSource, effectAt, decisionsAt, loadStatements, isBareCall, boundAt, importedCall,
+  patternNames,
 } = require('./facts_syntax');
 const { dispatchOf } = require('./facts_dispatch');
+const { choiceAt } = require('./facts_choices');
 
 const Extensions = ['', '.ts', '.js', '.mjs', '.cjs', '.tsx', '/index.ts', '/index.js'];
 
@@ -83,15 +85,6 @@ function nameOf(node, parent) {
 // (design_lint.py knows which names the adapters define: the facts only say where a free name is called). A name a function
 // declares -- a parameter, a variable, a nested function, a class, a caught error -- or the file's own top level declares
 // shadows it.
-function patternNames(id, out) {
-  if (!id) return out;
-  if (id.type === 'Identifier') out.add(id.name);
-  else if (id.type === 'ObjectPattern') id.properties.forEach((p) => patternNames(p.type === 'RestElement' ? p.argument : p.value, out));
-  else if (id.type === 'ArrayPattern') id.elements.forEach((e) => patternNames(e, out));
-  else if (id.type === 'RestElement') patternNames(id.argument, out);
-  else if (id.type === 'AssignmentPattern') patternNames(id.left, out);
-  return out;
-}
 
 // The names a function (or the program) declares itself: not those of the functions nested in it, but their own names.
 function declaredIn(scope) {
@@ -141,28 +134,8 @@ function globalCallsAtLoad(program, bindings) {
   return found;
 }
 
-// THE IMPORTED CALLS: `<module>#<name>` of a call of a measured local module's function -- a named import or destructured
-// require called (`save()`), or a whole module's member (`store.save()`) -- so design_lint.py follows the call into the
-// function it names, as it follows a same-file call.
-function namedImportCall(node, bindings) {
-  const bound = bindings.get(node.name);
-  return bound && bound.module && bound.imported && bound.imported !== 'default' ? `${bound.module}#${bound.imported}` : null;
-}
-
-function memberImportCall(node, bindings) {
-  if (node.computed || node.object.type !== 'Identifier' || node.property.type !== 'Identifier') return null;
-  const whole = bindings.get(node.object.name);
-  return whole && whole.module && whole.imported === null ? `${whole.module}#${node.property.name}` : null;
-}
-
-function importedCall(node, parent, bindings) {
-  if (!parent || parent.type !== 'CallExpression' || parent.callee !== node) return null;
-  if (node.type === 'Identifier') return namedImportCall(node, bindings);
-  return node.type === 'MemberExpression' ? memberImportCall(node, bindings) : null;
-}
-
 const newRecord = (name, line) => ({
-  name, line, effects: {}, calls: new Set(), importCalls: new Set(), globalCalls: new Set(), local: [], cyclomatic: 1, dispatch: [],
+  name, line, effects: {}, calls: new Set(), importCalls: new Set(), globalCalls: new Set(), local: [], cyclomatic: 1, dispatch: [], choices: [],
 });
 
 function recordIn(records, name, line) {
@@ -227,6 +200,8 @@ function recordNode(node, parent, frame, bindings) {
   if (bound && bound.module) here.calls.add(bound.module);
   recordCalls(node, parent, frame, bindings);
   here.cyclomatic += decisionsAt(node);
+  const choice = choiceAt(node, { bindings, free: (name) => freeIn(frame.scopes, bindings, name) });
+  if (choice) here.choices.push(choice);
 }
 
 function visitFunctions(node, parent, frame, context) {
@@ -241,7 +216,7 @@ const resolvedLocals = (record, records) => sorted(new Set(record.local.map((opt
 
 const recordFacts = (r, records) => ({
   name: r.name, line: r.line, effects: r.effects, calls: sorted(r.calls), importCalls: sorted(r.importCalls), globalCalls: sorted(r.globalCalls),
-  localCalls: resolvedLocals(r, records), cyclomatic: r.cyclomatic, dispatch: r.dispatch,
+  localCalls: resolvedLocals(r, records), cyclomatic: r.cyclomatic, dispatch: r.dispatch, choices: r.choices,
 });
 
 function functionFacts(file, program, known) {

@@ -75,7 +75,7 @@ object MethodMeasures {
   }
 
   /** The `what` of a partial function's one unguarded irrefutable case: no decision for the `mixed` measure. */
-  val DestructuringCase = "destructuring case"
+  val DestructuringCase: String = "destructuring case"
 
   /** A source's methods, or why it could not be parsed. */
   def of(path: String, text: String, sql: Knowledge.SqlNames = Knowledge.Base.sql): Either[String, Seq[Method]] =

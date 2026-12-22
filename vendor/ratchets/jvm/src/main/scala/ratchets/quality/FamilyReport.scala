@@ -10,10 +10,10 @@ import ratchets.quality.Families.{Family, Health, Limits, TypeDef}
 object FamilyReport {
 
   /** The families the report's table shows. */
-  val Shown = 10
+  val Shown: Int = 10
 
   /** The members shown as a family's top contributors. */
-  val Contributors = 3
+  val Contributors: Int = 3
 
   /** A component's name as a reader says it (`family-concepts` is "concepts"). */
   def said(kind: String): String = kind.stripPrefix("family-")

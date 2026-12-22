@@ -14,7 +14,7 @@ package ratchets.quality
   */
 object SafetyRows {
 
-  val ParameterLimit = 6
+  val ParameterLimit: Int = 6
   val Limits: Seq[(String, Int)] =
     Seq("swallowed-error" -> 0, "partial-call" -> 0, "boolean-parameter" -> 0, "parameters" -> ParameterLimit)
 

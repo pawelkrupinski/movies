@@ -101,7 +101,38 @@ const isBareCall = (node, parent) => node.type === 'Identifier' && parent && par
 // What an identifier read as a name is bound to by an import (`{ effect }` or `{ module, imported }`), or null.
 const boundAt = (node, parent, bindings) => (node.type === 'Identifier' && isReference(node, parent) ? bindings.get(node.name) : null);
 
+// THE IMPORTED CALLS: `<module>#<name>` of a call of a measured local module's function -- a named import or destructured
+// require called (`save()`), or a whole module's member (`store.save()`) -- so design_lint.py follows the call into the
+// function it names, as it follows a same-file call.
+function namedImportCall(node, bindings) {
+  const bound = bindings.get(node.name);
+  return bound && bound.module && bound.imported && bound.imported !== 'default' ? `${bound.module}#${bound.imported}` : null;
+}
+
+function memberImportCall(node, bindings) {
+  if (node.computed || node.object.type !== 'Identifier' || node.property.type !== 'Identifier') return null;
+  const whole = bindings.get(node.object.name);
+  return whole && whole.module && whole.imported === null ? `${whole.module}#${node.property.name}` : null;
+}
+
+function importedCall(node, parent, bindings) {
+  if (!parent || parent.type !== 'CallExpression' || parent.callee !== node) return null;
+  if (node.type === 'Identifier') return namedImportCall(node, bindings);
+  return node.type === 'MemberExpression' ? memberImportCall(node, bindings) : null;
+}
+
+// The names a binding pattern declares (`x`, `{ a, b: c }`, `[d, ...e]`, `f = 1`), added to `out`.
+function patternNames(id, out = new Set()) {
+  if (!id) return out;
+  if (id.type === 'Identifier') out.add(id.name);
+  else if (id.type === 'ObjectPattern') id.properties.forEach((p) => patternNames(p.type === 'RestElement' ? p.argument : p.value, out));
+  else if (id.type === 'ArrayPattern') id.elements.forEach((e) => patternNames(e, out));
+  else if (id.type === 'RestElement') patternNames(id.argument, out);
+  else if (id.type === 'AssignmentPattern') patternNames(id.left, out);
+  return out;
+}
+
 module.exports = {
   children, walk, dotted, isFunction, effectOf, effectOfModule, moduleSource, effectAt, decisionsAt, declarationOf, loadStatements,
-  isReference, isBareCall, boundAt,
+  isReference, isBareCall, boundAt, importedCall, patternNames,
 };

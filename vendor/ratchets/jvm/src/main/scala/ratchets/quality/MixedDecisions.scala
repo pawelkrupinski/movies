@@ -40,18 +40,18 @@ import scala.meta.transversers.XtensionCollectionLikeUI
 object MixedDecisions {
 
   /** A `for ... yield` sequencing an effect: no decision for `mixed`. */
-  val SequencingFor = "sequencing for"
+  val SequencingFor: String = "sequencing for"
 
   /** The second arm of a two-arm `match`: its else, no decision for `mixed`. */
-  val TwoArmCase = "second of two cases"
+  val TwoArmCase: String = "second of two cases"
 
   /** A `for ... do` over an Option: its body runs at most once, no decision for `mixed`. */
-  val OptionalFor = "for over an option"
+  val OptionalFor: String = "for over an option"
 
   /** The first of a type-test partial function's two cases (`{ case _: T => true; case _ => false }`): an
     * `isInstanceOf` written long, deciding nothing but the value's type; no decision for `mixed`.
     */
-  val TypeTestCase = "type test case"
+  val TypeTestCase: String = "type test case"
 
   /** A `&&` or `||` inside a Quill `quote { ... }`: a clause of the WHERE the database evaluates, no decision of the
     * method for `mixed` or `repo-decisions` (Paweł, 2026-12-19, "2 fix"). So is a lambda that lifts a value
@@ -59,7 +59,7 @@ object MixedDecisions {
     * quote). The argument of a `lift(..)` is Scala again: its operators stay decisions. The `what` is `sql &&` /
     * `sql ||`, so bin/ratchet-explain names it.
     */
-  val SqlPredicatePrefix = "sql "
+  val SqlPredicatePrefix: String = "sql "
 
   def isSqlPredicate(what: String): Boolean = what.startsWith(SqlPredicatePrefix)
 

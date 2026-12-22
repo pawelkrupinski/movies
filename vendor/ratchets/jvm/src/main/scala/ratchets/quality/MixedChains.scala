@@ -33,7 +33,7 @@ object MixedChains {
   private val RequestPrefix = "request:"
 
   /** A site's `task` when its call only builds a route: the interpreter's per-request reads are none of its chain. */
-  val Serving = "serving"
+  val Serving: String = "serving"
 
   /** A request handler's own unit of work, inside the member defining it: the member's key, this, the handler. */
   private val RequestSuffix = "#request:"

@@ -24,7 +24,7 @@ object ApiSurface {
 
   /** The first line of the output: `# sources <fingerprint>`, which `api_guard` recomputes from the tree, so a surface written from older
     * sources is refused rather than trusted. */
-  val SourcesHeader = "# sources"
+  val SourcesHeader: String = "# sources"
 
   def main(args: Array[String]): Unit = {
     val options = args.grouped(2).collect { case Array(flag, value) => flag -> value }.toMap
@@ -38,7 +38,17 @@ object ApiSurface {
   }
 
   /** The public lines of one source's text, or why it does not parse. */
-  def of(path: String, text: String): Either[String, Seq[String]] =
+  def of(path: String, text: String): Either[String, Seq[String]] = entries(path, text).map(_.map(_.text))
+
+  /** The public members whose type the source leaves to inference, as `<path>:<line> <member line>`: the surface does not guard
+    * their type, so a release could change it unseen; the library's own spec refuses any. */
+  def inferred(path: String, text: String): Either[String, Seq[String]] =
+    entries(path, text).map(_.filter(_.text.endsWith(": _")).map(entry => s"$path:${entry.stat.pos.startLine + 1} ${entry.text}"))
+
+  /** One surface line and the statement it comes from (for its position). */
+  private case class Entry(text: String, stat: Stat)
+
+  private def entries(path: String, text: String): Either[String, Seq[Entry]] =
     MethodMeasures.parse(path, text).map(source => visit(source.stats, ""))
 
   private def usage(): Nothing = sys.error("ApiSurface --root <directory of scala sources> --out <file>")
@@ -57,22 +67,24 @@ object ApiSurface {
     digest.digest().map(byte => f"$byte%02x").mkString
   }
 
-  private def visit(stats: List[Stat], owner: String): Seq[String] = stats.flatMap(visitOne(_, owner))
+  private def visit(stats: List[Stat], owner: String): Seq[Entry] = stats.flatMap(visitOne(_, owner))
 
-  private def visitOne(stat: Stat, owner: String): Seq[String] = stat match {
+  private def visitOne(stat: Stat, owner: String): Seq[Entry] = stat match {
     case p: Pkg                 => visit(p.body.stats, dotted(owner, p.ref.syntax))
     case e: Defn.ExtensionGroup => visitBody(e.body, owner)
-    case other if isPublic(other) => types(other, owner) ++ callables(other, owner) ++ values(other, owner) ++ aliases(other, owner)
+    case other if isPublic(other) =>
+      (types(other, owner) ++ callables(other, owner) ++ values(other, owner) ++ aliases(other, owner)).map(Entry(_, other)) ++
+        members(other, owner)
     case _                      => Nil
   }
 
   private def types(stat: Stat, owner: String): Seq[String] = stat match {
-    case t: Defn.Object => typeLines(owner, t.name.value, "object", "", t.templ)
-    case t: Defn.Trait  => typeLines(owner, t.name.value, "trait", tparams(t.tparamClause), t.templ)
-    case t: Defn.Enum   => typeLines(owner, t.name.value, "enum", tparams(t.tparamClause), t.templ) ++ constructor(dotted(owner, t.name.value), t.ctor)
+    case t: Defn.Object => typeLine(owner, t.name.value, "object", "", t.templ)
+    case t: Defn.Trait  => typeLine(owner, t.name.value, "trait", tparams(t.tparamClause), t.templ)
+    case t: Defn.Enum   => typeLine(owner, t.name.value, "enum", tparams(t.tparamClause), t.templ) ++ constructor(dotted(owner, t.name.value), t.ctor)
     case t: Defn.Class =>
       val kind = if (t.mods.exists { case _: Mod.Case => true; case _ => false }) "case class" else "class"
-      typeLines(owner, t.name.value, kind, tparams(t.tparamClause), t.templ) ++ constructor(dotted(owner, t.name.value), t.ctor)
+      typeLine(owner, t.name.value, kind, tparams(t.tparamClause), t.templ) ++ constructor(dotted(owner, t.name.value), t.ctor)
     case _ => Nil
   }
 
@@ -101,17 +113,25 @@ object ApiSurface {
     case _                        => Nil
   }
 
-  private def visitBody(body: Stat, owner: String): Seq[String] = body match {
+  private def visitBody(body: Stat, owner: String): Seq[Entry] = body match {
     case block: Term.Block => visit(block.stats, owner)
     case single            => visitOne(single, owner)
   }
 
-  /** The type's own line, then its members (an object's under `Owner.Name`). */
-  private def typeLines(owner: String, name: String, kind: String, typeParams: String, template: Template): Seq[String] = {
-    val here = dotted(owner, name)
+  /** The type's own line. */
+  private def typeLine(owner: String, name: String, kind: String, typeParams: String, template: Template): Seq[String] = {
     val parents = template.inits.map(init => flat(init.syntax))
     val extending = if (parents.isEmpty) "" else " extends " + parents.mkString(" with ")
-    s"jvm $here$typeParams $kind$extending" +: visit(template.body.stats, here)
+    Seq(s"jvm ${dotted(owner, name)}$typeParams $kind$extending")
+  }
+
+  /** A type's members (an object's under `Owner.Name`). */
+  private def members(stat: Stat, owner: String): Seq[Entry] = stat match {
+    case t: Defn.Object => visit(t.templ.body.stats, dotted(owner, t.name.value))
+    case t: Defn.Trait  => visit(t.templ.body.stats, dotted(owner, t.name.value))
+    case t: Defn.Enum   => visit(t.templ.body.stats, dotted(owner, t.name.value))
+    case t: Defn.Class  => visit(t.templ.body.stats, dotted(owner, t.name.value))
+    case _              => Nil
   }
 
   private def constructor(owner: String, ctor: Ctor.Primary): Seq[String] =

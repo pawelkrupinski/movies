@@ -21,7 +21,7 @@ import scala.jdk.CollectionConverters.*
 object Clones {
 
   /** The shortest token run counted as a clone: the `limit<TAB>clone-tokens` row. */
-  val MinimumTokens = 50
+  val MinimumTokens: Int = 50
 
   /** One place a clone occurs: its first and last line, and the column its first token starts at and the column after
     * its last token ends (1-based, as CPD reports them; the end exclusive).

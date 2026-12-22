@@ -61,13 +61,13 @@ object Families {
   /** The shortest token run counted as a clone between two members of one family: lower than the global 50, a family's
     * members being small and alike by design.
     */
-  val CloneTokens = 30
+  val CloneTokens: Int = 30
 
   /** A helper shorter than this (in tokens) is an accessor or a constant, no concept. */
-  val HelperTokens = 15
+  val HelperTokens: Int = 15
 
   /** Two helper bodies are one concept when their token-bigram sets overlap this much (Jaccard). */
-  val Similar = 0.5
+  val Similar: Double = 0.5
 
   /** The limits: a family is measured from `minimum` members (`minimumCloned` when two share a clone), and is a row
     * past `score`.
@@ -300,7 +300,7 @@ object Families {
   private def placeOf(pos: scala.meta.inputs.Position): Place = Place(pos.startLine + 1, pos.startColumn + 1)
 
   /** The marker of the assertions a test exists to make (org.example.testkit.ThePoint.thePoint). */
-  val PointMarker = "thePoint"
+  val PointMarker: String = "thePoint"
 
   /** The infix matchers an assertion statement is written with (`x shouldBe y`, `xs should contain(y)`). */
   private val MatcherWords =
@@ -480,10 +480,10 @@ object Families {
     f.members.nonEmpty && f.members.count(_.defs == 0) >= RegistryShare * f.members.size
 
   /** The share of def-less members making a family a registry. */
-  val RegistryShare = 0.8
+  val RegistryShare: Double = 0.8
 
   /** The share of a family's members another family must hold to be the same family. */
-  val SameMembers = 0.9
+  val SameMembers: Double = 0.9
 
   /** One family under several roots (a queue implementing Consumer and Producer alike) is one family: a family is
     * folded into another (the larger, ties by root) holding at least [[SameMembers]] of its members while it holds as
@@ -623,7 +623,7 @@ object Families {
 
   /** What a family whose every wrapper bypasses its forwarding base adds to its score: at the score limit, not past it.
     */
-  val BypassWeight = 20.0
+  val BypassWeight: Double = 20.0
 
   /** Each component's weight in the smell: drift most (tests pass while the real code is broken), then a shape written
     * twice, then a method past a limit (already held one by one).
@@ -632,10 +632,10 @@ object Families {
     Map("family-drift" -> 3, "family-clones" -> 2, "family-concepts" -> 2, "family-over-limit" -> 1)
 
   /** The score is the smell per this many judged members. */
-  val PerMembers = 100
+  val PerMembers: Int = 100
 
   /** A family is read as at least this many judged members, so a small one's few shapes are not magnified. */
-  val DensityFloor = 10
+  val DensityFloor: Int = 10
 
   /** The family's measure. `clonesOf` finds the clone groups among the members' texts (`name -> text`, every other line
     * blank). Scenario-data members are left out of the clones and the concepts.
