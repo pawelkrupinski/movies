@@ -1,63 +1,613 @@
 {
-  "about": "THE rule for the film page's tag pills, as input -> output vectors that the web's FilmTagPillsSpec (Scala, which renders the pills) and film-tag-pills test (JS, which applies a selection), iOS's FilmTagPillsTests (Swift) and Android's FilmTagPillsTest (Kotlin) each hold their implementation to, case by case, so the three clients cannot drift. Every showtime token has one KIND: a dimension (dimensionTokens), a screen format (screenTokens), an accessibility feature (accessTokens), or else a language version (NAP, DUB, LEK, ORG, VOSE, OmU, HINDI, ...). A kind gets a row of pills only when the film's showtimes actually VARY in it (the owner, 2026-12-22: 'only show options if showtimes on the page actually vary in values of that tag'): the slots' token sets of that kind are not all the same, where having none of the kind is a value too (some slots IMAX, the rest not, varies; every slot 2D does not). A slot naming no dimension is impliedDimension, as format-token-strip.json says; a slot with no tokens at all sits out of the variation, as there. Rows come in kindOrder, each kind's pills sorted by token. A selection is a set of tokens: a slot shows when, for every kind with a selected token, it carries at least one of that kind's selected tokens (OR within a kind, AND across kinds); a kind with nothing selected does not narrow. A token-less slot counts as impliedDimension when matching. formats are space-joined as the API sends them.",
-  "dimensionTokens": ["2D", "3D"],
+  "about": "THE rule for the film page's tag pills, as input -> output vectors that the web's FilmTagPillsSpec (Scala, which renders the pills) and film-tag-pills test (JS, which applies a selection), iOS's FilmTagPillsTests (Swift) and Android's FilmTagPillsTest (Kotlin) each hold their implementation to, case by case, so the three clients cannot drift. Every showtime token has one KIND: a dimension (dimensionTokens), a screen format (screenTokens), an accessibility feature (accessTokens), or else a language version (NAP, DUB, LEK, ORG, VOSE, OmU, HINDI, ...). A kind gets a row of pills only when the film's showtimes actually VARY in it (the owner, 2026-12-22: 'only show options if showtimes on the page actually vary in values of that tag'): the slots' token sets of that kind are not all the same, where having none of the kind is a value too (some slots IMAX, the rest not, varies; every slot 2D does not). A slot naming no dimension is impliedDimension, as format-token-strip.json says, and one naming no language version takes its country's impliedVersions entry where it has one (the owner, 2026-12-22: 'assume 2d and nap as defaults if a cinema / showtime doesn't carry the tag value (like multikino - only tags dub and not nap)'; only Poland: an unmarked screening is the original version in the UK and the US, and the apps' other countries are not assumed); a slot with no tokens at all sits out of the variation, as there. Rows come in kindOrder, each kind's pills sorted by token. A selection is a set of tokens: a slot shows when, for every kind with a selected token, it carries at least one of that kind's selected tokens (OR within a kind, AND across kinds); a kind with nothing selected does not narrow. A token-less slot counts as impliedDimension (and the implied version) when matching. A case's country (none: no implied version) names whose impliedVersions entry applies. formats are space-joined as the API sends them.",
+  "dimensionTokens": [
+    "2D",
+    "3D"
+  ],
   "impliedDimension": "2D",
-  "screenTokens": ["IMAX", "4DX", "4DE", "4D", "SCREENX", "ICE", "ISENSE", "PLF", "EPIC", "INFINITY", "DBOX", "LASER", "HDR", "HFR", "ATMOS", "DOLBY", "4K", "70MM", "35MM", "16MM", "VIP", "PREMIUM"],
-  "accessTokens": ["AD", "OC"],
-  "kindOrder": ["dimension", "version", "screen", "access"],
+  "impliedVersions": {
+    "pl": "NAP"
+  },
+  "screenTokens": [
+    "IMAX",
+    "4DX",
+    "4DE",
+    "4D",
+    "SCREENX",
+    "ICE",
+    "ISENSE",
+    "PLF",
+    "EPIC",
+    "INFINITY",
+    "DBOX",
+    "LASER",
+    "HDR",
+    "HFR",
+    "ATMOS",
+    "DOLBY",
+    "4K",
+    "70MM",
+    "35MM",
+    "16MM",
+    "VIP",
+    "PREMIUM"
+  ],
+  "accessTokens": [
+    "AD",
+    "OC"
+  ],
+  "kindOrder": [
+    "dimension",
+    "version",
+    "screen",
+    "access"
+  ],
   "cases": [
-    { "name": "Poznan's Avengers: 2D/3D and NAP/DUB both vary, an unmarked slot among them",
-      "formats": ["2D NAP", "2D DUB", "2D", "3D DUB", "3D NAP"],
-      "rows": [ { "kind": "dimension", "tokens": ["2D", "3D"] }, { "kind": "version", "tokens": ["DUB", "NAP"] } ],
+    {
+      "name": "Poznan's Avengers without a country: an unmarked slot is no version, so no version pill keeps it",
+      "formats": [
+        "2D NAP",
+        "2D DUB",
+        "2D",
+        "3D DUB",
+        "3D NAP"
+      ],
+      "rows": [
+        {
+          "kind": "dimension",
+          "tokens": [
+            "2D",
+            "3D"
+          ]
+        },
+        {
+          "kind": "version",
+          "tokens": [
+            "DUB",
+            "NAP"
+          ]
+        }
+      ],
       "selections": [
-        { "selected": [], "visible": [true, true, true, true, true] },
-        { "selected": ["3D"], "visible": [false, false, false, true, true] },
-        { "selected": ["DUB"], "visible": [false, true, false, true, false] },
-        { "selected": ["DUB", "NAP"], "visible": [true, true, false, true, true] },
-        { "selected": ["3D", "NAP"], "visible": [false, false, false, false, true] },
-        { "selected": ["2D", "3D", "DUB"], "visible": [false, true, false, true, false] }
-      ] },
-    { "name": "every slot 2D NAP: nothing varies, no row",
-      "formats": ["2D NAP", "2D NAP", "2D NAP"],
+        {
+          "selected": [],
+          "visible": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "3D"
+          ],
+          "visible": [
+            false,
+            false,
+            false,
+            true,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "DUB"
+          ],
+          "visible": [
+            false,
+            true,
+            false,
+            true,
+            false
+          ]
+        },
+        {
+          "selected": [
+            "DUB",
+            "NAP"
+          ],
+          "visible": [
+            true,
+            true,
+            false,
+            true,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "3D",
+            "NAP"
+          ],
+          "visible": [
+            false,
+            false,
+            false,
+            false,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "2D",
+            "3D",
+            "DUB"
+          ],
+          "visible": [
+            false,
+            true,
+            false,
+            true,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Poznan's Avengers in Poland: Multikino's unmarked 2D is NAP, so NAP keeps it and DUB does not",
+      "country": "pl",
+      "formats": [
+        "2D NAP",
+        "2D DUB",
+        "2D",
+        "3D DUB",
+        "3D NAP"
+      ],
+      "rows": [
+        {
+          "kind": "dimension",
+          "tokens": [
+            "2D",
+            "3D"
+          ]
+        },
+        {
+          "kind": "version",
+          "tokens": [
+            "DUB",
+            "NAP"
+          ]
+        }
+      ],
+      "selections": [
+        {
+          "selected": [],
+          "visible": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "NAP"
+          ],
+          "visible": [
+            true,
+            false,
+            true,
+            false,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "DUB"
+          ],
+          "visible": [
+            false,
+            true,
+            false,
+            true,
+            false
+          ]
+        },
+        {
+          "selected": [
+            "2D",
+            "NAP"
+          ],
+          "visible": [
+            true,
+            false,
+            true,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "in Poland a cinema marking only its dubbed slots varies in version: NAP gets a pill though no slot says it",
+      "country": "pl",
+      "formats": [
+        "2D DUB",
+        "2D",
+        "2D"
+      ],
+      "rows": [
+        {
+          "kind": "version",
+          "tokens": [
+            "DUB",
+            "NAP"
+          ]
+        }
+      ],
+      "selections": [
+        {
+          "selected": [
+            "NAP"
+          ],
+          "visible": [
+            false,
+            true,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "DUB"
+          ],
+          "visible": [
+            true,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "in Poland NAP beside unmarked slots does not vary: no row",
+      "country": "pl",
+      "formats": [
+        "2D NAP",
+        "2D",
+        "3D NAP"
+      ],
+      "rows": [
+        {
+          "kind": "dimension",
+          "tokens": [
+            "2D",
+            "3D"
+          ]
+        }
+      ],
+      "selections": [
+        {
+          "selected": [
+            "3D"
+          ],
+          "visible": [
+            false,
+            false,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "name": "in Poland a slot naming only its accessibility is NAP too; a token-less one matches NAP",
+      "country": "pl",
+      "formats": [
+        "2D AD",
+        "2D DUB",
+        ""
+      ],
+      "rows": [
+        {
+          "kind": "version",
+          "tokens": [
+            "DUB",
+            "NAP"
+          ]
+        },
+        {
+          "kind": "access",
+          "tokens": [
+            "AD"
+          ]
+        }
+      ],
+      "selections": [
+        {
+          "selected": [
+            "NAP"
+          ],
+          "visible": [
+            true,
+            false,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a country with no implied version (the UK) keeps unmarked slots out of a version pick",
+      "country": "uk",
+      "formats": [
+        "2D SUB",
+        "2D"
+      ],
+      "rows": [
+        {
+          "kind": "version",
+          "tokens": [
+            "SUB"
+          ]
+        }
+      ],
+      "selections": [
+        {
+          "selected": [
+            "SUB"
+          ],
+          "visible": [
+            true,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "every slot 2D NAP: nothing varies, no row",
+      "formats": [
+        "2D NAP",
+        "2D NAP",
+        "2D NAP"
+      ],
       "rows": [],
-      "selections": [ { "selected": [], "visible": [true, true, true] } ] },
-    { "name": "a slot naming no dimension is 2D, so 2D DUB beside DUB does not vary",
-      "formats": ["2D DUB", "DUB", "2D DUB"],
+      "selections": [
+        {
+          "selected": [],
+          "visible": [
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a slot naming no dimension is 2D, so 2D DUB beside DUB does not vary",
+      "formats": [
+        "2D DUB",
+        "DUB",
+        "2D DUB"
+      ],
       "rows": [],
-      "selections": [ { "selected": [], "visible": [true, true, true] } ] },
-    { "name": "a dimensionless slot matches 2D, never 3D",
-      "formats": ["3D DUB", "DUB", "2D NAP"],
-      "rows": [ { "kind": "dimension", "tokens": ["2D", "3D"] }, { "kind": "version", "tokens": ["DUB", "NAP"] } ],
       "selections": [
-        { "selected": ["2D"], "visible": [false, true, true] },
-        { "selected": ["3D"], "visible": [true, false, false] }
-      ] },
-    { "name": "some slots IMAX, the rest not: IMAX varies and gets its pill alone",
-      "formats": ["2D IMAX", "2D", "2D"],
-      "rows": [ { "kind": "screen", "tokens": ["IMAX"] } ],
-      "selections": [ { "selected": ["IMAX"], "visible": [true, false, false] } ] },
-    { "name": "a token-less slot sits out of the variation but counts as 2D when matching",
-      "formats": ["3D", "", "2D"],
-      "rows": [ { "kind": "dimension", "tokens": ["2D", "3D"] } ],
+        {
+          "selected": [],
+          "visible": [
+            true,
+            true,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a dimensionless slot matches 2D, never 3D",
+      "formats": [
+        "3D DUB",
+        "DUB",
+        "2D NAP"
+      ],
+      "rows": [
+        {
+          "kind": "dimension",
+          "tokens": [
+            "2D",
+            "3D"
+          ]
+        },
+        {
+          "kind": "version",
+          "tokens": [
+            "DUB",
+            "NAP"
+          ]
+        }
+      ],
       "selections": [
-        { "selected": ["2D"], "visible": [false, true, true] },
-        { "selected": ["3D"], "visible": [true, false, false] }
-      ] },
-    { "name": "a slot of two versions matches either; a language name is a version",
-      "formats": ["2D HINDI SUB", "2D TELUGU", "2D AD SUB"],
-      "rows": [ { "kind": "version", "tokens": ["HINDI", "SUB", "TELUGU"] }, { "kind": "access", "tokens": ["AD"] } ],
+        {
+          "selected": [
+            "2D"
+          ],
+          "visible": [
+            false,
+            true,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "3D"
+          ],
+          "visible": [
+            true,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "some slots IMAX, the rest not: IMAX varies and gets its pill alone",
+      "formats": [
+        "2D IMAX",
+        "2D",
+        "2D"
+      ],
+      "rows": [
+        {
+          "kind": "screen",
+          "tokens": [
+            "IMAX"
+          ]
+        }
+      ],
       "selections": [
-        { "selected": ["SUB"], "visible": [true, false, true] },
-        { "selected": ["SUB", "AD"], "visible": [false, false, true] },
-        { "selected": ["TELUGU", "HINDI"], "visible": [true, true, false] }
-      ] },
-    { "name": "IMAX 3D among 2D: both the dimension and the screen vary",
-      "formats": ["IMAX 3D", "2D", "3D"],
-      "rows": [ { "kind": "dimension", "tokens": ["2D", "3D"] }, { "kind": "screen", "tokens": ["IMAX"] } ],
-      "selections": [ { "selected": ["3D"], "visible": [true, false, true] } ] },
-    { "name": "no slots at all: no row",
+        {
+          "selected": [
+            "IMAX"
+          ],
+          "visible": [
+            true,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a token-less slot sits out of the variation but counts as 2D when matching",
+      "formats": [
+        "3D",
+        "",
+        "2D"
+      ],
+      "rows": [
+        {
+          "kind": "dimension",
+          "tokens": [
+            "2D",
+            "3D"
+          ]
+        }
+      ],
+      "selections": [
+        {
+          "selected": [
+            "2D"
+          ],
+          "visible": [
+            false,
+            true,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "3D"
+          ],
+          "visible": [
+            true,
+            false,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a slot of two versions matches either; a language name is a version",
+      "formats": [
+        "2D HINDI SUB",
+        "2D TELUGU",
+        "2D AD SUB"
+      ],
+      "rows": [
+        {
+          "kind": "version",
+          "tokens": [
+            "HINDI",
+            "SUB",
+            "TELUGU"
+          ]
+        },
+        {
+          "kind": "access",
+          "tokens": [
+            "AD"
+          ]
+        }
+      ],
+      "selections": [
+        {
+          "selected": [
+            "SUB"
+          ],
+          "visible": [
+            true,
+            false,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "SUB",
+            "AD"
+          ],
+          "visible": [
+            false,
+            false,
+            true
+          ]
+        },
+        {
+          "selected": [
+            "TELUGU",
+            "HINDI"
+          ],
+          "visible": [
+            true,
+            true,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "name": "IMAX 3D among 2D: both the dimension and the screen vary",
+      "formats": [
+        "IMAX 3D",
+        "2D",
+        "3D"
+      ],
+      "rows": [
+        {
+          "kind": "dimension",
+          "tokens": [
+            "2D",
+            "3D"
+          ]
+        },
+        {
+          "kind": "screen",
+          "tokens": [
+            "IMAX"
+          ]
+        }
+      ],
+      "selections": [
+        {
+          "selected": [
+            "3D"
+          ],
+          "visible": [
+            true,
+            false,
+            true
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no slots at all: no row",
       "formats": [],
       "rows": [],
-      "selections": [ { "selected": [], "visible": [] } ] }
+      "selections": [
+        {
+          "selected": [],
+          "visible": []
+        }
+      ]
+    }
   ]
 }

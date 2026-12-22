@@ -17,6 +17,9 @@ struct ShowingsView: View {
     /// The tag pills pressed on the film detail screen (`FilmTagPills`): only
     /// the slots carrying them show. Empty everywhere else, which shows all.
     var selectedTags: Set<String> = []
+    /// The country's version of a slot naming none (`FilmTagPills.impliedVersions`),
+    /// which `selectedTags` reads slots with.
+    var impliedVersion: String? = nil
 
     /// Pill rendering parameters. Defaults to `ShowtimePillMetrics`; the
     /// non-prod `ShowtimeTuningScreen` overrides it through the environment.
@@ -39,7 +42,7 @@ struct ShowingsView: View {
         let strippedTokens = FormatTokenFilter.tokensToStrip(allDays)
         // Narrowed after the strip, so pressing a tag never changes what the
         // remaining pills say — as on the web, whose pills are rendered once.
-        let shownDays = FilmTagPills.filtered(allDays, selected: selectedTags)
+        let shownDays = FilmTagPills.filtered(allDays, selected: selectedTags, impliedVersion: impliedVersion)
         let (visibleDays, hiddenShowtimes) = truncated(shownDays, commonTokens: strippedTokens)
         let shouldTruncate = truncatable && hiddenShowtimes > 0
         let days = shouldTruncate ? visibleDays : shownDays

@@ -143,10 +143,12 @@ data class FormatFilter(
     fun applicable(films: List<Film>): FormatFilter =
         if (imax && !films.hasImaxShowtime()) copy(imax = false) else this
 
-    fun matches(showtime: Showtime): Boolean {
+    /** [impliedVersion] is the country's version of a slot naming none ([FilmTagPills.IMPLIED_VERSIONS]:
+     *  Poland's NAP), and a slot naming no dimension is 2D — read as the detail screen's tag pills read it. */
+    fun matches(showtime: Showtime, impliedVersion: String?): Boolean {
         val tokens = requiredTokens
         if (tokens.isNotEmpty()) {
-            val badge = showtime.format.split(" ").filter { it.isNotEmpty() }.toSet()
+            val badge = FilmTagPills.slotTokens(showtime.format, impliedVersion)
             for (t in tokens) if (t !in badge) return false
         }
         val from = fromMinutes

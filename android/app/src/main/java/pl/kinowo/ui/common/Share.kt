@@ -8,6 +8,8 @@ import android.os.Build
 import android.widget.Toast
 import androidx.compose.runtime.compositionLocalOf
 import pl.kinowo.R
+import pl.kinowo.filter.FilmTagPills
+import pl.kinowo.model.Country
 import java.net.URLEncoder
 
 /**
@@ -31,6 +33,13 @@ val LocalCitySlug = compositionLocalOf { "" }
  * outside the provider still yields a valid Polish link rather than a broken one.
  */
 val LocalShareOrigin = compositionLocalOf { "https://kinowo.net" }
+
+/**
+ * The selected country's version of a showtime naming none ([FilmTagPills.IMPLIED_VERSIONS]: Poland's NAP,
+ * Multikino tagging only its dubbed slots), which the detail screen's tag pills read slots with. Provided by
+ * `KinowoApp`'s city gate beside [LocalShareOrigin]; the default, like that one's, is `Country.default`'s.
+ */
+val LocalImpliedVersion = compositionLocalOf<String?> { FilmTagPills.IMPLIED_VERSIONS[Country.default.code] }
 
 /**
  * Canonical public URL for a film's page — the Android counterpart of the

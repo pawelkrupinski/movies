@@ -103,6 +103,12 @@ sealed abstract class Country(
    *  a country whose every screening is in one language would be. */
   def versionTokens: Option[VersionTokens] = None
 
+  /** The language version a showtime naming none is taken to be, or `None` where an unmarked screening says nothing
+   *  (the original version, in the UK and the US). Poland's is NAP: Multikino tags only its dubbed screenings, and its
+   *  others are subtitled (the owner, 2026-12-22). Read by the film page's tag pills (`FilmTagPills`), and by the
+   *  apps' from `test/resources/format-tag-pills.json`. */
+  def impliedVersionToken: Option[String] = None
+
   /** How this country's visitors read a showtime's clock — see [[ClockStyle]]. */
   def clockStyle: ClockStyle = ClockStyle.TwentyFourHour
 
@@ -247,6 +253,7 @@ object Country {
     override lazy val cityGroups: Seq[CityGroup] = CityPickerGroups.polishVoivodeships
     override val versionTokens: Option[VersionTokens] = Some(VersionTokens("NAP", "DUB"))
     val voiceoverToken: Option[String] = Some("LEK")
+    override val impliedVersionToken: Option[String] = versionTokens.map(_.subtitled)
   }
 
   /** The United Kingdom — an English-language country on its own `kinowo_uk`

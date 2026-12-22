@@ -104,10 +104,13 @@ struct FormatFilter: Equatable {
         return f
     }
 
-    func matches(showtime: Showtime) -> Bool {
+    /// `impliedVersion` is the country's version of a slot naming none
+    /// (`FilmTagPills.impliedVersions`: Poland's NAP), and a slot naming no
+    /// dimension is 2D — read as the film screen's tag pills read it.
+    func matches(showtime: Showtime, impliedVersion: String?) -> Bool {
         let tokens = requiredTokens
         if !tokens.isEmpty {
-            let badge = Set(showtime.format.split(separator: " ").map(String.init))
+            let badge = FilmTagPills.slotTokens(showtime.format, impliedVersion: impliedVersion)
             for t in tokens where !badge.contains(t) { return false }
         }
         if let from = fromMinutes {
@@ -235,7 +238,8 @@ extension Sequence where Element == Film {
         excludedDirectors: Set<String> = [],
         excludedCast: Set<String> = [],
         now: Date,
-        zone: TimeZone = .warsaw
+        zone: TimeZone = .warsaw,
+        impliedVersion: String? = nil
     ) -> [Film] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let excluded = ExcludedAxes(countries: excludedCountries, genres: excludedGenres,
@@ -248,7 +252,7 @@ extension Sequence where Element == Film {
                 if !date.matches(date: day.date, now: now, zone: zone) { return nil }
                 let cinemas: [CinemaShowings] = day.cinemas.compactMap { cg in
                     if disabledCinemas.contains(cg.cinema) { return nil }
-                    return cg.keeping { format.isEmpty || format.matches(showtime: $0) }
+                    return cg.keeping { format.isEmpty || format.matches(showtime: $0, impliedVersion: impliedVersion) }
                 }
                 guard !cinemas.isEmpty else { return nil }
                 return DayShowings(date: day.date, label: day.label, cinemas: cinemas)

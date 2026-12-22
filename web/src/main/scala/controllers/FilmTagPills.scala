@@ -27,6 +27,10 @@ object FilmTagPills {
   /** The per-screening accessibility features of the vocabulary. */
   val AccessTokens: Set[String] = Set("AD", "OC")
 
+  /** Every token that is not a language version: what the browser's `slotTokensOf` reads a slot's version against
+   *  (`_sharedJsConfig`'s `NON_VERSION_TOKENS`). */
+  val NonVersionTokens: Set[String] = FilmFormat.DimensionTokens ++ ScreenTokens ++ AccessTokens
+
   /** A token's kind: anything not a dimension, screen format or accessibility feature is a language version
    *  (NAP, DUB, VOSE, OmU, a language's own name). */
   def kindOf(token: String): TagKind =
@@ -35,17 +39,24 @@ object FilmTagPills {
     else if (AccessTokens.contains(token)) TagKind.Access
     else TagKind.Version
 
+  /** A slot's tokens as the pills read them: one naming no dimension is `FilmFormat.ImpliedDimension`, and one naming
+   *  no language version is the country's `impliedVersion` where it has one (Poland's NAP). */
+  def slotTokens(tokens: Set[String], impliedVersion: Option[String]): Set[String] = {
+    val dimensioned = FilmFormat.withDimension(tokens)
+    if (dimensioned.exists(kindOf(_) == TagKind.Version)) dimensioned else dimensioned ++ impliedVersion
+  }
+
   /** The rows for slots of these `formats`: a kind is offered when the slots' tokens of it differ (carrying none of
-   *  it is a value too); a token-less slot sits out, and a slot naming no dimension is `FilmFormat.ImpliedDimension`. */
-  def rows(formats: Seq[Seq[String]]): List[TagRow] = {
-    val slots = formats.filter(_.nonEmpty).map(tokens => FilmFormat.withDimension(tokens.toSet))
+   *  it is a value too), each slot read by [[slotTokens]]; a token-less slot sits out. */
+  def rows(formats: Seq[Seq[String]], impliedVersion: Option[String]): List[TagRow] = {
+    val slots = formats.filter(_.nonEmpty).map(tokens => slotTokens(tokens.toSet, impliedVersion))
     TagKind.values.toList.flatMap { kind =>
       val ofKind = slots.map(_.filter(kindOf(_) == kind))
       Option.when(ofKind.distinct.sizeIs > 1)(TagRow(kind, ofKind.flatten.distinct.sorted.toList))
     }
   }
 
-  /** The rows for every slot of `film`, every cinema and day. */
-  def rows(film: FilmSchedule): List[TagRow] =
-    rows(film.showings.flatMap(_._2).flatMap(_.showtimes).map(_.format))
+  /** The rows for every slot of `film`, every cinema and day, in `country`. */
+  def rows(film: FilmSchedule, country: models.Country): List[TagRow] =
+    rows(film.showings.flatMap(_._2).flatMap(_.showtimes).map(_.format), country.impliedVersionToken)
 }

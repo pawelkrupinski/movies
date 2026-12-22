@@ -1,6 +1,6 @@
 // The listing's film grid, read and driven for `PageJsBehaviourSpec`, as
 // `window.__grid`. "Visible" is the filter's own verdict: no inline `display: none`.
-/* global applyFilters, slotTime, hideFilm */
+/* global applyFilters, slotTime, hideFilm, slotTokensOf, IMPLIED_VERSION */
 (function () {
   function all(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); }
   function unfiltered(element) { return element.style.display !== 'none'; }
@@ -31,6 +31,18 @@
     // Pipe-joined titles of the visible grid cards, in DOM order.
     titleOrder: function () {
       return visibleCards().map(function (c) { return c.dataset.title; }).join('|');
+    },
+    // Every visible badge READS as each of `tokens` (`slotTokensOf`: no dimension is 2D, no version the country's
+    // implied one), what the Filtry axes match on.
+    badgesAllRead: function (tokens) {
+      return visibleBadges().every(function (b) {
+        var read = slotTokensOf(b.dataset.format, IMPLIED_VERSION);
+        return tokens.every(function (t) { return read.includes(t); });
+      });
+    },
+    // How many visible badges carry exactly `format` as their `data-format`.
+    badgesShowing: function (format) {
+      return visibleBadges().filter(function (b) { return (b.dataset.format || '') === format; }).length;
     },
     // Every visible badge carries each of `tokens` among its format tokens.
     badgesAllCarry: function (tokens) {

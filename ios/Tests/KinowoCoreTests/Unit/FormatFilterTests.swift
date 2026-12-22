@@ -10,24 +10,24 @@ final class FormatFilterTests: XCTestCase {
     func testEmptyFilterMatchesEverything() {
         let f = FormatFilter()
         XCTAssertTrue(f.isEmpty)
-        XCTAssertTrue(f.matches(showtime: slot("10:00", "2D NAP")))
-        XCTAssertTrue(f.matches(showtime: slot("23:59", "3D DUB IMAX")))
-        XCTAssertTrue(f.matches(showtime: slot("abc", "")))
+        XCTAssertTrue(f.matches(showtime: slot("10:00", "2D NAP"), impliedVersion: nil))
+        XCTAssertTrue(f.matches(showtime: slot("23:59", "3D DUB IMAX"), impliedVersion: nil))
+        XCTAssertTrue(f.matches(showtime: slot("abc", ""), impliedVersion: nil))
     }
 
     func testDimensionConstraint() {
         var f = FormatFilter()
         f.dimension = "3D"
         XCTAssertFalse(f.isEmpty)
-        XCTAssertTrue(f.matches(showtime: slot("18:00", "3D NAP")))
-        XCTAssertFalse(f.matches(showtime: slot("18:00", "2D NAP")))
+        XCTAssertTrue(f.matches(showtime: slot("18:00", "3D NAP"), impliedVersion: nil))
+        XCTAssertFalse(f.matches(showtime: slot("18:00", "2D NAP"), impliedVersion: nil))
     }
 
     func testLanguageConstraint() {
         var f = FormatFilter()
         f.language = "NAP"
-        XCTAssertTrue(f.matches(showtime: slot("18:00", "2D NAP")))
-        XCTAssertFalse(f.matches(showtime: slot("18:00", "2D DUB")))
+        XCTAssertTrue(f.matches(showtime: slot("18:00", "2D NAP"), impliedVersion: nil))
+        XCTAssertFalse(f.matches(showtime: slot("18:00", "2D DUB"), impliedVersion: nil))
     }
 
     func testLanguageConstraintOnAnotherCountrysToken() {
@@ -36,16 +36,16 @@ final class FormatFilterTests: XCTestCase {
         // Poland's `NAP` which no German screening carries.
         var f = FormatFilter()
         f.language = "OmU"
-        XCTAssertTrue(f.matches(showtime: slot("18:00", "2D OmU")))
-        XCTAssertFalse(f.matches(showtime: slot("18:00", "2D DF")))
-        XCTAssertFalse(f.matches(showtime: slot("18:00", "2D NAP")))
+        XCTAssertTrue(f.matches(showtime: slot("18:00", "2D OmU"), impliedVersion: nil))
+        XCTAssertFalse(f.matches(showtime: slot("18:00", "2D DF"), impliedVersion: nil))
+        XCTAssertFalse(f.matches(showtime: slot("18:00", "2D NAP"), impliedVersion: nil))
     }
 
     func testImaxRequiresImaxToken() {
         var f = FormatFilter()
         f.imax = true
-        XCTAssertTrue(f.matches(showtime: slot("20:00", "IMAX 3D")))
-        XCTAssertFalse(f.matches(showtime: slot("20:00", "3D NAP")))
+        XCTAssertTrue(f.matches(showtime: slot("20:00", "IMAX 3D"), impliedVersion: nil))
+        XCTAssertFalse(f.matches(showtime: slot("20:00", "3D NAP"), impliedVersion: nil))
     }
 
     private func film(_ formatsByDay: [String]...) -> Film {
@@ -85,11 +85,11 @@ final class FormatFilterTests: XCTestCase {
         f.fromHour = 18
         f.fromMinute = 30
         XCTAssertEqual(f.fromMinutes, 18 * 60 + 30)
-        XCTAssertTrue(f.matches(showtime: slot("18:30", "2D NAP")))
-        XCTAssertFalse(f.matches(showtime: slot("18:29", "2D NAP")))
-        XCTAssertTrue(f.matches(showtime: slot("19:00", "2D NAP")))
+        XCTAssertTrue(f.matches(showtime: slot("18:30", "2D NAP"), impliedVersion: nil))
+        XCTAssertFalse(f.matches(showtime: slot("18:29", "2D NAP"), impliedVersion: nil))
+        XCTAssertTrue(f.matches(showtime: slot("19:00", "2D NAP"), impliedVersion: nil))
         // Unparseable time is kept — mirrors the web's `timeMin < 0` guard.
-        XCTAssertTrue(f.matches(showtime: slot("abc", "2D NAP")))
+        XCTAssertTrue(f.matches(showtime: slot("abc", "2D NAP"), impliedVersion: nil))
     }
 
     func testFromHourDowolnaIsNoConstraint() {
@@ -98,7 +98,7 @@ final class FormatFilterTests: XCTestCase {
         f.fromMinute = 30
         XCTAssertNil(f.fromMinutes)
         XCTAssertTrue(f.isEmpty)
-        XCTAssertTrue(f.matches(showtime: slot("00:00", "2D NAP")))
+        XCTAssertTrue(f.matches(showtime: slot("00:00", "2D NAP"), impliedVersion: nil))
     }
 
     func testMultipleConstraintsCombine() {
@@ -107,10 +107,26 @@ final class FormatFilterTests: XCTestCase {
         f.language = "NAP"
         f.fromHour = 18
         f.fromMinute = 30
-        XCTAssertTrue(f.matches(showtime: slot("19:00", "3D NAP")))
-        XCTAssertFalse(f.matches(showtime: slot("18:00", "3D NAP")))
-        XCTAssertFalse(f.matches(showtime: slot("19:00", "2D NAP")))
-        XCTAssertFalse(f.matches(showtime: slot("19:00", "3D DUB")))
-        XCTAssertTrue(f.matches(showtime: slot("18:30", "3D NAP IMAX")))
+        XCTAssertTrue(f.matches(showtime: slot("19:00", "3D NAP"), impliedVersion: nil))
+        XCTAssertFalse(f.matches(showtime: slot("18:00", "3D NAP"), impliedVersion: nil))
+        XCTAssertFalse(f.matches(showtime: slot("19:00", "2D NAP"), impliedVersion: nil))
+        XCTAssertFalse(f.matches(showtime: slot("19:00", "3D DUB"), impliedVersion: nil))
+        XCTAssertTrue(f.matches(showtime: slot("18:30", "3D NAP IMAX"), impliedVersion: nil))
+    }
+
+    // MARK: – no tag means 2D, and in Poland NAP (the owner, 2026-12-22: Multikino tags only its dubbed slots)
+
+    func testASlotNamingNoVersionIsTheCountrysImpliedOne() {
+        let nap = FormatFilter(language: "NAP")
+        XCTAssertTrue(nap.matches(showtime: slot("18:00", "2D"), impliedVersion: "NAP"))
+        XCTAssertFalse(nap.matches(showtime: slot("18:00", "2D"), impliedVersion: nil))
+        XCTAssertFalse(FormatFilter(language: "DUB").matches(showtime: slot("18:00", "2D"), impliedVersion: "NAP"))
+        // A slot naming a version of its own is never also the implied one.
+        XCTAssertFalse(nap.matches(showtime: slot("18:00", "2D LEK"), impliedVersion: "NAP"))
+    }
+
+    func testASlotNamingNoDimensionIs2D() {
+        XCTAssertTrue(FormatFilter(dimension: "2D").matches(showtime: slot("18:00", "NAP"), impliedVersion: "NAP"))
+        XCTAssertFalse(FormatFilter(dimension: "3D").matches(showtime: slot("18:00", "NAP"), impliedVersion: "NAP"))
     }
 }

@@ -132,6 +132,7 @@ fun ShowtimeChipStyle.scaledBy(scale: Float): ShowtimeChipStyle =
  *   "+N seansów" hint; `null` shows everything (detail screen).
  * @param selectedTags the tag pills pressed on the detail screen ([FilmTagPills]): only the
  *   slots carrying them show. Empty everywhere else, which shows all.
+ * @param impliedVersion the country's version of a slot naming none, which [selectedTags] reads slots with.
  */
 @Composable
 fun Showings(
@@ -139,6 +140,7 @@ fun Showings(
     showCinemaHeaders: Boolean = true,
     maxChips: Int? = null,
     selectedTags: Set<String> = emptySet(),
+    impliedVersion: String? = null,
     modifier: Modifier = Modifier,
 ) {
     // Chips (and the showings-internal gaps) scale with the device's PORTRAIT
@@ -151,7 +153,7 @@ fun Showings(
     val showingsBlock = LocalCardSpacingStyle.current.showingsBlock * scale
     // Narrowed after the strip below reads the whole film, so pressing a tag never changes what
     // the remaining chips say — as on the web, whose pills are rendered once.
-    val shownDays = FilmTagPills.filtered(film.showings, selectedTags)
+    val shownDays = FilmTagPills.filtered(film.showings, selectedTags, impliedVersion)
     val total = shownDays.sumOf { d -> d.cinemas.sumOf { it.showtimes.size } }
     val days = visibleDays(shownDays, maxChips)
     // One strip set for the whole card: a token every slot on it carries

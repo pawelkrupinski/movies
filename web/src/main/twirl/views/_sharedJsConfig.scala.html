@@ -49,6 +49,12 @@
      on every page, and the `/` picker, the one page that browses it, embeds its
      own (`landing.scala.html`). *@
   const CURRENT_COUNTRY     = "@city.country.code";
+  @* How a showtime naming no version reads (`slotTokensOf`, filter-facts.js): the country's implied version
+     (Poland's NAP: Multikino tags only its dubbed slots; null elsewhere), and the tokens that are NOT a version
+     (dimensions, screen formats, accessibility), so any other token on a slot says it names one. The same rule as
+     `controllers.FilmTagPills.slotTokens` and the apps' (`format-tag-pills.json`). *@
+  const IMPLIED_VERSION     = @controllers.ScriptJson.embed(play.api.libs.json.Json.toJson(city.country.impliedVersionToken));
+  const NON_VERSION_TOKENS  = @controllers.ScriptJson.embed(play.api.libs.json.Json.toJson(controllers.FilmTagPills.NonVersionTokens.toSeq.sorted));
   @* Per-deployment locale for the shared scripts: weekday/month arrays and the
      showtime plural rule + forms — for EVERY deployed language (`locales`),
      not just this deployment's default, so `i18n.js`'s `applyLanguage` can

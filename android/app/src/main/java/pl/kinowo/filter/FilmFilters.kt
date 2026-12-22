@@ -110,6 +110,7 @@ fun List<Film>.filteredFor(
     excludedCast: Set<String> = emptySet(),
     now: Instant,
     zone: ZoneId = WARSAW,
+    impliedVersion: String? = null,
 ): List<Film> {
     val trimmedQuery = query.trim().lowercase()
     val excluded = ExcludedAxes(excludedCountries, excludedGenres, excludedDirectors, excludedCast)
@@ -122,7 +123,7 @@ fun List<Film>.filteredFor(
             if (!date.matches(day.date, now, zone)) return@mapNotNull null
             val cinemas = day.cinemas.mapNotNull { cg ->
                 if (cg.cinema in disabledCinemas) return@mapNotNull null
-                cg.keeping { format.isEmpty || format.matches(it) }
+                cg.keeping { format.isEmpty || format.matches(it, impliedVersion) }
             }
             if (cinemas.isEmpty()) null else day.copy(cinemas = cinemas)
         }
@@ -252,37 +253,46 @@ object FilmTagPills {
         else -> Kind.VERSION
     }
 
-    /** A slot's tokens; one naming no dimension (a token-less one too) is the implied 2D. */
-    fun slotTokens(format: String): Set<String> {
-        val tokens = format.split(" ").filter(String::isNotEmpty).toSet()
-        return if (tokens.none(FormatTokenFilter.DIMENSION_TOKENS::contains)) tokens + FormatTokenFilter.IMPLIED_DIMENSION else tokens
+    /** The language version a slot naming none is taken to be, by country code: Poland's NAP (Multikino
+     *  tags only its dubbed slots). An unmarked slot in the UK or the US is the original version, so nothing
+     *  is implied there. */
+    val IMPLIED_VERSIONS: Map<String, String> = mapOf("pl" to "NAP")
+
+    /** A slot's tokens as every filter reads them — the tag pills and the Filtry format axes alike: one
+     *  naming no dimension (a token-less one too) is the implied 2D, and one naming no language version is
+     *  [impliedVersion] where the country has one. */
+    fun slotTokens(format: String, impliedVersion: String?): Set<String> {
+        var tokens = format.split(" ").filter(String::isNotEmpty).toSet()
+        if (tokens.none(FormatTokenFilter.DIMENSION_TOKENS::contains)) tokens = tokens + FormatTokenFilter.IMPLIED_DIMENSION
+        if (impliedVersion != null && tokens.none { kindOf(it) == Kind.VERSION }) tokens = tokens + impliedVersion
+        return tokens
     }
 
     /** The rows for slots of these [formats]: a kind is offered when the slots' tokens of it differ
-     *  (carrying none of it is a value too); a token-less slot sits out of the variation. */
-    fun rows(formats: List<String>): List<Row> {
-        val slots = formats.filter { it.isNotBlank() }.map(::slotTokens)
+     *  (carrying none of it is a value too), each slot read by [slotTokens]; a token-less slot sits out. */
+    fun rows(formats: List<String>, impliedVersion: String?): List<Row> {
+        val slots = formats.filter { it.isNotBlank() }.map { slotTokens(it, impliedVersion) }
         return Kind.entries.mapNotNull { kind ->
             val ofKind = slots.map { tokens -> tokens.filter { kindOf(it) == kind }.toSet() }
             if (ofKind.toSet().size > 1) Row(kind, ofKind.flatten().distinct().sorted()) else null
         }
     }
 
-    fun rowsOf(days: List<DayShowings>): List<Row> =
-        rows(days.flatMap { it.cinemas }.flatMap { it.showtimes }.map { it.format })
+    fun rowsOf(days: List<DayShowings>, impliedVersion: String?): List<Row> =
+        rows(days.flatMap { it.cinemas }.flatMap { it.showtimes }.map { it.format }, impliedVersion)
 
     /** Whether a slot of [format] shows under [selected]: it carries one selected token of every kind
      *  that has one selected. Nothing selected shows everything. */
-    fun shows(format: String, selected: Set<String>): Boolean {
-        val tokens = slotTokens(format)
+    fun shows(format: String, selected: Set<String>, impliedVersion: String?): Boolean {
+        val tokens = slotTokens(format, impliedVersion)
         return selected.groupBy(::kindOf).values.all { picked -> picked.any(tokens::contains) }
     }
 
     /** [days] with only the slots [selected] shows; a cinema or day left with none goes. */
-    fun filtered(days: List<DayShowings>, selected: Set<String>): List<DayShowings> =
+    fun filtered(days: List<DayShowings>, selected: Set<String>, impliedVersion: String?): List<DayShowings> =
         if (selected.isEmpty()) days
         else days.mapNotNull { day ->
-            day.cinemas.mapNotNull { it.keeping { slot -> shows(slot.format, selected) } }
+            day.cinemas.mapNotNull { it.keeping { slot -> shows(slot.format, selected, impliedVersion) } }
                 .takeIf { it.isNotEmpty() }?.let { day.copy(cinemas = it) }
         }
 }

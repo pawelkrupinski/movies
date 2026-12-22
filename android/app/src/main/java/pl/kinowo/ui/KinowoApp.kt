@@ -40,6 +40,7 @@ import pl.kinowo.ui.city.CityGateStart
 import pl.kinowo.ui.city.GateStep
 import pl.kinowo.SystemClocks
 import pl.kinowo.ui.common.LocalClock
+import pl.kinowo.ui.common.LocalImpliedVersion
 import pl.kinowo.ui.common.LocalCitySlug
 import pl.kinowo.ui.common.LocalShareOrigin
 import pl.kinowo.ui.detail.DetailScreen
@@ -86,6 +87,7 @@ private fun CityRepertoire(viewModel: KinowoViewModel, city: String) {
         // showtimes.cc/es, not on the Polish host.
         LocalShareOrigin provides viewModel.shareOrigin(),
         LocalClock provides viewModel.clock,
+        LocalImpliedVersion provides viewModel.impliedVersion(),
     ) {
         Repertoire(viewModel)
         NearerCityPrompt(viewModel)

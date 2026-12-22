@@ -3695,7 +3695,25 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
       val after = visibleBadgeCount(page)
       after should be > 0
       after should be < before
-      page.evalBool("__grid.badgesAllCarry(['NAP'])") shouldBe true
+      page.evalBool("__grid.badgesAllRead(['NAP'])") shouldBe true
+    }
+  }
+
+  // A showtime naming no version is NAP in Poland, one naming no dimension 2D (the owner, 2026-12-22: "no tag means
+  // 2d and nap"): Multikino tags only its dubbed slots. The fixture has both shapes: `2D` alone, and `NAP` alone.
+  it should "keep a slot naming no version under Wersja = NAP, and one naming no dimension under Wymiar = 2D" in {
+    onPath("/") { page =>
+      clearLocalStorage(page)
+      pinDateFilterAnytime(page)
+      page.eval("document.querySelector('input[name=\"format-lang\"][value=\"NAP\"]').click()")
+      page.evalInt("__grid.badgesShowing('2D')") should be > 0
+      page.eval("document.querySelector('input[name=\"format-lang\"][value=\"DUB\"]').click()")
+      page.evalInt("__grid.badgesShowing('2D')") shouldBe 0
+      page.eval("document.querySelector('input[name=\"format-lang\"][value=\"\"]').click()")
+      page.eval("document.querySelector('input[name=\"format-dim\"][value=\"2D\"]').click()")
+      page.evalInt("__grid.badgesShowing('NAP')") should be > 0
+      page.eval("document.querySelector('input[name=\"format-dim\"][value=\"3D\"]').click()")
+      page.evalInt("__grid.badgesShowing('NAP')") shouldBe 0
     }
   }
 
@@ -3734,7 +3752,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
       page.eval("__dom.click('input[name=\"format-dim\"][value=\"2D\"]', 'input[name=\"format-lang\"][value=\"NAP\"]')")
       val after = visibleBadgeCount(page)
       after should be > 0
-      page.evalBool("__grid.badgesAllCarry(['2D', 'NAP'])") shouldBe true
+      page.evalBool("__grid.badgesAllRead(['2D', 'NAP'])") shouldBe true
     }
   }
 
@@ -6785,14 +6803,17 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
 
   it should "show a slot exactly as format-tag-pills.json says, selection by selection" in {
     onPath("/movie-tags") { page =>
-      for (tagCase <- (vectorFile("format-tag-pills.json") \ "cases").as[Seq[JsObject]]) {
+      val vectors  = vectorFile("format-tag-pills.json")
+      val implied  = (vectors \ "impliedVersions").as[Map[String, String]]
+      for (tagCase <- (vectors \ "cases").as[Seq[JsObject]]) {
+        val impliedVersion = Json.stringify(Json.toJson((tagCase \ "country").asOpt[String].flatMap(implied.get)))
         val kindOf = (tagCase \ "rows").as[Seq[JsObject]]
           .flatMap(row => (row \ "tokens").as[Seq[String]].map(_ -> (row \ "kind").as[String])).toMap
         val formats = (tagCase \ "formats").as[Seq[String]]
         for (selection <- (tagCase \ "selections").as[Seq[JsObject]]) {
           val picked = (selection \ "selected").as[Seq[String]]
           val byKind = Json.stringify(Json.toJson(picked.groupBy(kindOf)))
-          val shown  = page.eval(s"${Json.stringify(Json.toJson(formats))}.map(f => slotShows(slotTokens(f), $byKind))")
+          val shown  = page.eval(s"${Json.stringify(Json.toJson(formats))}.map(f => slotShows(slotTokensOf(f, $impliedVersion), $byKind))")
           withClue(s"${(tagCase \ "name").as[String]}, ${picked.mkString("+")}: ") {
             shown.as[Seq[Boolean]] shouldBe (selection \ "visible").as[Seq[Boolean]]
           }

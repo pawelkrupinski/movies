@@ -90,18 +90,28 @@ enum FilmTagPills {
         return .version
     }
 
-    /// A slot's tokens; one naming no dimension (a token-less one too) is the implied 2D.
-    static func slotTokens(_ format: String) -> Set<String> {
-        let tokens = Set(format.split(separator: " ").map(String.init))
-        return tokens.isDisjoint(with: FormatTokenFilter.dimensionTokens)
-            ? tokens.union([FormatTokenFilter.impliedDimension]) : tokens
+    /// The language version a slot naming none is taken to be, by country code:
+    /// Poland's NAP (Multikino tags only its dubbed slots). An unmarked slot in
+    /// the UK or the US is the original version, so nothing is implied there.
+    static let impliedVersions: [String: String] = ["pl": "NAP"]
+
+    /// A slot's tokens as every filter reads them — the tag pills and the Filtry
+    /// format axes alike: one naming no dimension (a token-less one too) is the
+    /// implied 2D, and one naming no language version is `impliedVersion` where
+    /// the country has one.
+    static func slotTokens(_ format: String, impliedVersion: String?) -> Set<String> {
+        var tokens = Set(format.split(separator: " ").map(String.init))
+        if tokens.isDisjoint(with: FormatTokenFilter.dimensionTokens) { tokens.insert(FormatTokenFilter.impliedDimension) }
+        if let impliedVersion, !tokens.contains(where: { kind(of: $0) == .version }) { tokens.insert(impliedVersion) }
+        return tokens
     }
 
     /// The rows for slots of these `formats`: a kind is offered when the slots'
-    /// tokens of it differ (carrying none of it is a value too); a token-less
-    /// slot sits out of the variation.
-    static func rows(formats: [String]) -> [Row] {
-        let slots = formats.filter { !$0.split(separator: " ").isEmpty }.map(slotTokens)
+    /// tokens of it differ (carrying none of it is a value too), each slot read
+    /// by `slotTokens`; a token-less slot sits out of the variation.
+    static func rows(formats: [String], impliedVersion: String?) -> [Row] {
+        let slots = formats.filter { !$0.split(separator: " ").isEmpty }
+            .map { slotTokens($0, impliedVersion: impliedVersion) }
         return Kind.allCases.compactMap { rowKind in
             let ofKind = slots.map { $0.filter { Self.kind(of: $0) == rowKind } }
             guard Set(ofKind).count > 1 else { return nil }
@@ -109,23 +119,25 @@ enum FilmTagPills {
         }
     }
 
-    static func rows(_ days: [DayShowings]) -> [Row] {
-        rows(formats: days.flatMap(\.cinemas).flatMap(\.showtimes).map(\.format))
+    static func rows(_ days: [DayShowings], impliedVersion: String?) -> [Row] {
+        rows(formats: days.flatMap(\.cinemas).flatMap(\.showtimes).map(\.format), impliedVersion: impliedVersion)
     }
 
     /// Whether a slot of `format` shows under `selected`: it carries one selected
     /// token of every kind that has one selected. Nothing selected shows everything.
-    static func shows(_ format: String, selected: Set<String>) -> Bool {
-        let tokens = slotTokens(format)
+    static func shows(_ format: String, selected: Set<String>, impliedVersion: String?) -> Bool {
+        let tokens = slotTokens(format, impliedVersion: impliedVersion)
         return Dictionary(grouping: selected, by: kind(of:)).values
             .allSatisfy { !tokens.isDisjoint(with: $0) }
     }
 
     /// `days` with only the slots `selected` shows; a cinema or day left with none goes.
-    static func filtered(_ days: [DayShowings], selected: Set<String>) -> [DayShowings] {
+    static func filtered(_ days: [DayShowings], selected: Set<String>, impliedVersion: String?) -> [DayShowings] {
         guard !selected.isEmpty else { return days }
         return days.compactMap { day in
-            let cinemas = day.cinemas.compactMap { $0.keeping { shows($0.format, selected: selected) } }
+            let cinemas = day.cinemas.compactMap {
+                $0.keeping { shows($0.format, selected: selected, impliedVersion: impliedVersion) }
+            }
             return cinemas.isEmpty ? nil : DayShowings(date: day.date, label: day.label, cinemas: cinemas)
         }
     }

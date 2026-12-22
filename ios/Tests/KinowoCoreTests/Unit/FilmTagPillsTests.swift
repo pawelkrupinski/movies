@@ -10,8 +10,11 @@ final class FilmTagPillsTests: XCTestCase {
     private struct Vectors: Decodable {
         struct Row: Decodable { let kind: String; let tokens: [String] }
         struct Selection: Decodable { let selected: [String]; let visible: [Bool] }
-        struct Case: Decodable { let name: String; let formats: [String]; let rows: [Row]; let selections: [Selection] }
+        struct Case: Decodable {
+            let name: String; let country: String?; let formats: [String]; let rows: [Row]; let selections: [Selection]
+        }
         let dimensionTokens: Set<String>
+        let impliedVersions: [String: String]
         let screenTokens: Set<String>
         let accessTokens: Set<String>
         let kindOrder: [String]
@@ -28,22 +31,26 @@ final class FilmTagPillsTests: XCTestCase {
         XCTAssertEqual(FilmTagPills.screenTokens, v.screenTokens)
         XCTAssertEqual(FilmTagPills.accessTokens, v.accessTokens)
         XCTAssertEqual(FilmTagPills.Kind.allCases.map(\.rawValue), v.kindOrder)
+        XCTAssertEqual(FilmTagPills.impliedVersions, v.impliedVersions)
     }
 
     func testEveryCaseOffersTheSharedVectorsRows() throws {
         let v = try vectors()
         XCTAssertFalse(v.cases.isEmpty)
         for c in v.cases {
-            let rows = FilmTagPills.rows(formats: c.formats)
+            let rows = FilmTagPills.rows(formats: c.formats, impliedVersion: c.country.flatMap { v.impliedVersions[$0] })
             XCTAssertEqual(rows.map(\.kind.rawValue), c.rows.map(\.kind), c.name)
             XCTAssertEqual(rows.map(\.tokens), c.rows.map(\.tokens), c.name)
         }
     }
 
     func testEveryCaseShowsTheSharedVectorsSlots() throws {
-        for c in try vectors().cases {
+        let v = try vectors()
+        for c in v.cases {
+            let implied = c.country.flatMap { v.impliedVersions[$0] }
             for s in c.selections {
-                XCTAssertEqual(c.formats.map { FilmTagPills.shows($0, selected: Set(s.selected)) }, s.visible,
+                XCTAssertEqual(c.formats.map { FilmTagPills.shows($0, selected: Set(s.selected), impliedVersion: implied) },
+                               s.visible,
                                "\(c.name), \(s.selected)")
             }
         }
@@ -60,10 +67,10 @@ final class FilmTagPillsTests: XCTestCase {
                 CinemaShowings(cinema: "A", cinemaURL: nil, showtimes: [slot("2D NAP")]),
             ]),
         ]
-        let kept = FilmTagPills.filtered(days, selected: ["3D"])
+        let kept = FilmTagPills.filtered(days, selected: ["3D"], impliedVersion: "NAP")
         XCTAssertEqual(kept.map(\.date), ["2026-12-22"])
         XCTAssertEqual(kept.first?.cinemas.map(\.cinema), ["A"])
         XCTAssertEqual(kept.first?.cinemas.first?.showtimes.map(\.format), ["3D NAP"])
-        XCTAssertEqual(FilmTagPills.filtered(days, selected: []), days)
+        XCTAssertEqual(FilmTagPills.filtered(days, selected: [], impliedVersion: "NAP"), days)
     }
 }

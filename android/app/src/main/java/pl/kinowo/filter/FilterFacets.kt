@@ -45,7 +45,8 @@ object FilterFacets {
             .sortedWith(compareByDescending<NameCount> { it.count }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
-    /** The filtered, sorted listing of one [date] page. */
+    /** The filtered, sorted listing of one [date] page; [impliedVersion] is the country's version of a slot
+     *  naming none ([FilmTagPills.IMPLIED_VERSIONS]). */
     fun filmsFor(
         all: List<Film>,
         date: DateFilter,
@@ -54,6 +55,7 @@ object FilterFacets {
         disabledCinemas: Set<String>,
         now: Instant,
         zone: ZoneId,
+        impliedVersion: String?,
     ): List<Film> =
         all.filteredFor(
             date = date,
@@ -67,6 +69,7 @@ object FilterFacets {
             excludedCast = axes.excludedCast,
             now = now,
             zone = zone,
+            impliedVersion = impliedVersion,
         ).sortedFor(axes.sort)
 
     /**

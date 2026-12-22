@@ -401,7 +401,8 @@ struct ContentView: View {
     /// The listing of one `TabView` page (one per `DateFilter` preset).
     private func films(for date: DateFilter) -> [Film] {
         filters.films(from: store.films, date: date, query: search, hidden: prefs.hiddenFilms,
-                      disabledCinemas: prefs.disabledCinemas, now: clock.now(), zone: cityZone)
+                      disabledCinemas: prefs.disabledCinemas, now: clock.now(), zone: cityZone,
+                      impliedVersion: FilmTagPills.impliedVersions[prefs.selectedCountry.code])
     }
 
     /// The selected city's zone: what "today" means for its listings.

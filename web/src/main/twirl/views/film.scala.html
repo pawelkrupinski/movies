@@ -126,13 +126,6 @@
     return selection;
   }
 
-  // A slot's tokens, as `data-format` spells them; one naming no dimension is 2D (`FilmFormat.ImpliedDimension`).
-  function slotTokens(format) {
-    const tokens = (format || '').split(' ').filter(Boolean);
-    if (!tokens.includes('2D') && !tokens.includes('3D')) tokens.push('2D');
-    return tokens;
-  }
-
   function slotShows(tokens, selection) {
     return Object.keys(selection).every(kind => selection[kind].some(token => tokens.includes(token)));
   }
@@ -165,10 +158,12 @@
   }
 
   // A cinema group's slots, each shown when it carries the tags `selection` asks for; whether any is left.
+  // A slot is read as the listing's Filtry reads it (`slotTokensOf`, js/shared/filter-facts.js): no dimension
+  // is 2D, no version is the country's IMPLIED_VERSION (Poland's NAP).
   function showSlotsOf(cinemaGroup, selection) {
     let anyShown = false;
     cinemaGroup.querySelectorAll('.badge-time').forEach(slot => {
-      const show = slotShows(slotTokens(slot.dataset.format), selection);
+      const show = slotShows(slotTokensOf(slot.dataset.format, IMPLIED_VERSION), selection);
       slot.style.display = show ? '' : 'none';
       if (show) anyShown = true;
     });

@@ -51,6 +51,8 @@ module.exports = [
         CINEMA_PILLS: 'readonly',
         CURRENT_CITY: 'readonly',
         CURRENT_COUNTRY: 'readonly',
+        IMPLIED_VERSION: 'readonly',
+        NON_VERSION_TOKENS: 'readonly',
         KINOWO_LOCALE: 'readonly',
 
         // From the per-page inline `<script>` block.

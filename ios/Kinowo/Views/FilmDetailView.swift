@@ -312,10 +312,11 @@ struct FilmDetailView: View {
                 // `store.films`, undoing the grid's per-day prune), so
                 // `ShowingsView` renders the complete schedule across every day.
                 // The full schedule: no day of it is "brought in" by a search.
-                tagPills(FilmTagPills.rows(film.showings))
-                ShowingsView(film: film, selectedTags: selectedTags)
+                let implied = FilmTagPills.impliedVersions[prefs.selectedCountry.code]
+                tagPills(FilmTagPills.rows(film.showings, impliedVersion: implied))
+                ShowingsView(film: film, selectedTags: selectedTags, impliedVersion: implied)
                     .environment(\.outsideDays, nil)
-                if FilmTagPills.filtered(film.showings, selected: selectedTags).isEmpty {
+                if FilmTagPills.filtered(film.showings, selected: selectedTags, impliedVersion: implied).isEmpty {
                     Text("grid.empty")
                         .font(.system(size: 13))
                         .foregroundColor(.secondary)

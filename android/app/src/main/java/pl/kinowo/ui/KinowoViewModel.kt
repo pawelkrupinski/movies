@@ -52,6 +52,7 @@ import pl.kinowo.filter.SearchDay
 import pl.kinowo.filter.FormatFilter
 import pl.kinowo.filter.SortOption
 import pl.kinowo.model.Film
+import pl.kinowo.filter.FilmTagPills
 import pl.kinowo.filter.FilterFacets
 
 /**
@@ -123,6 +124,9 @@ class KinowoViewModel(
      *  copy). `byCode` maps a null or unknown code onto Poland, the same default
      *  the API base uses, so this can never be empty. */
     fun shareOrigin(): String = Country.byCode(selectedCountryCode.value).baseUrl
+
+    /** The selected country's version of a showtime naming none ([FilmTagPills.IMPLIED_VERSIONS]: Poland's NAP). */
+    fun impliedVersion(): String? = FilmTagPills.IMPLIED_VERSIONS[selectedCountryCode.value]
 
     /** BCP-47 UI language tag, independent of [selectedCountryCode] (see
      *  [pl.kinowo.data.UserPreferences.selectedLanguageTag]). Never null: a
@@ -221,7 +225,7 @@ class KinowoViewModel(
         all: List<Film>,
         hidden: Set<String>,
         disabledCinemas: Set<String> = emptySet(),
-    ): List<Film> = FilterFacets.filmsFor(all, date, filters.axes, hidden, disabledCinemas, clock.instant(), currentZone())
+    ): List<Film> = FilterFacets.filmsFor(all, date, filters.axes, hidden, disabledCinemas, clock.instant(), currentZone(), impliedVersion())
 
     /** The selected CITY's local zone — its own where the catalog gave it one,
      *  else its country's (live catalog entry when present, else the compile-time

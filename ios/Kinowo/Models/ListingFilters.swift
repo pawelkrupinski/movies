@@ -97,10 +97,12 @@ struct ListingFilters: Equatable {
     }
 
     /// The filtered, sorted listing of one day page — every `TabView` page
-    /// from the same rule.
+    /// from the same rule. `impliedVersion` is the country's version of a slot
+    /// naming none (`FilmTagPills.impliedVersions`: Poland's NAP).
     func films(
         from all: [Film], date: DateFilter, query: String,
-        hidden: Set<String>, disabledCinemas: Set<String>, now: Date, zone: TimeZone
+        hidden: Set<String>, disabledCinemas: Set<String>, now: Date, zone: TimeZone,
+        impliedVersion: String?
     ) -> [Film] {
         all.filteredFor(
             date: date,
@@ -113,7 +115,8 @@ struct ListingFilters: Equatable {
             excludedDirectors: excludedDirectors,
             excludedCast: excludedCast,
             now: now,
-            zone: zone
+            zone: zone,
+            impliedVersion: impliedVersion
         )
         .sorted(by: sort)
     }

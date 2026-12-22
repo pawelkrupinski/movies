@@ -9,7 +9,7 @@
 
 /* global badgeFormatMatch, getCastFilter, getCountryFilter, getDirectorFilter, getDisabledCinemas, getFormatFilter,
    getFromMinutes, getHidden, getSubmenuFilter, currentQuery, searchOriginDay */  // dates.js, filters.js, cinemas.js, hidden-films-store.js, search-day.js
-/* exported badgeAllowed, badgeFacts, cardExcluded, cardFacts, dayPredicate, markOutside, needsBadgeLoop,
+/* exported badgeAllowed, badgeFacts, slotTokensOf, cardExcluded, cardFacts, dayPredicate, markOutside, needsBadgeLoop,
    outsideSearchedDay, filterPass, readFilters, shownDayValue */
 
 // Per-card facts, parsed off the DOM. `buildIndex` caches them for the live
@@ -30,6 +30,17 @@ function cardFacts(col) {
   };
 }
 
+// A slot's tokens as every filter reads them: one naming no dimension is 2D, and one naming no language version is
+// `impliedVersion` where the country has one (Poland's NAP: Multikino tags only its dubbed slots). A version is any
+// token outside NON_VERSION_TOKENS (`_sharedJsConfig`). The same rule as the server's `FilmTagPills.slotTokens` and
+// the apps', held to `format-tag-pills.json`.
+function slotTokensOf(format, impliedVersion) {
+  const tokens = (format || '').split(' ').filter(Boolean);
+  if (!tokens.includes('2D') && !tokens.includes('3D')) tokens.push('2D');
+  if (impliedVersion && tokens.every(token => NON_VERSION_TOKENS.includes(token))) tokens.push(impliedVersion);
+  return tokens;
+}
+
 // Per-slot facts. Re-reading dataset.format / re-parsing "HH:MM" on every
 // pass adds up over ~1500 badges, and none of it ever changes.
 function badgeFacts(badge, cinema, time) {
@@ -40,7 +51,7 @@ function badgeFacts(badge, cinema, time) {
     timeMin: colon > 0
       ? parseInt(time.slice(0, colon), 10) * 60 + parseInt(time.slice(colon + 1), 10)
       : -1,
-    formats: new Set((badge.dataset.format || '').split(' ').filter(Boolean)),
+    formats: new Set(slotTokensOf(badge.dataset.format, IMPLIED_VERSION)),
     // Pre-composed so the inner loop doesn't pay a string-concat per badge per
     // pass. Empty when the badge carries no `data-room` — those fall out of
     // view as soon as any room is picked (the filter is an include-list and
