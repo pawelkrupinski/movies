@@ -43,12 +43,14 @@ object CouplingLimits {
     ) ++ kindRows
   }
 
-  /** The row kinds of [[CouplingBaseline.BaselineHeader]]: each entry's head (the text up to two spaces or a colon). */
-  def kinds: Seq[String] =
-    CouplingBaseline.BaselineHeader.collect { case line if line.matches("""#   \S.*""") =>
-      val text = line.drop(4).replaceAll("<[^>]*>", "")
-      text.split("""  |: """, 2).toSeq.take(1).flatMap("""[a-z][a-z-]+""".r.findAllIn(_))
-    }.flatten.distinct
+  /** The row kinds a coupling baseline holds, in the order [[CouplingBaseline.BaselineHeader]] documents them: what
+    * [[CouplingBaseline.baselineRows]] and [[DataCoupling.baselineRows]] write, and `distance-cap` (the consumer's ratchet
+    * writes it on update). Declared, not parsed out of the header's prose (v0.35.0 read words such as `an` as kinds); the
+    * spec holds it to the kinds the code writes and the header documents.
+    */
+  val kinds: Seq[String] =
+    Seq("limit", "module-edge", "cycle-edge", "ce", "fanout", "distance", "distance-cap", "layer-violation", "rank-violation",
+      "logic-fanout", "datafanout", "databag", "collaborator-distance")
 
   private def kindRows: Seq[String] = kinds.map(kind => s"kind\t$kind\t\theader")
 }

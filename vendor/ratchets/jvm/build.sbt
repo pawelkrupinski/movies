@@ -25,6 +25,10 @@ libraryDependencies ++= Seq(
 )
 
 Test / fork := true
+// THE SPECS RUN FROM A DIRECTORY THAT HOLDS NO SOURCE: a consumer runs them from its own module, never from jvm/, so a spec that reads a
+// path relative to the working directory (v0.35.1's CouplingLimitsSpec read src/main/scala/... and failed core's unit job) goes red
+// here first. A spec finds library files with ratchets.LibraryTree, which searches upward from wherever it runs.
+Test / baseDirectory := { val directory = (ThisProject / baseDirectory).value / "target" / "consumer-cwd"; IO.createDirectory(directory); directory }
 
 // The measures are compiled by consumers under their own strict flags: a warning here is a consumer's broken build. The main
 // sources are held to the strictest consumer's set (core's sbt-tpolecat flags, read from its CI log 2026-12-20: a
