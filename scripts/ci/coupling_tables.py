@@ -12,6 +12,10 @@ CouplingSpec until the JVM measures moved onto the library, shr-J4b deleted it):
      fact CLAUDE.md names holds (tools lowest, models, settings, the application, the web tier, the composition roots top).
   3. THE COUPLING BASELINE'S ROW SHAPE: its header, three columns a row, a whole-number value, one row a key, only known kinds,
      every frozen distance row with its ceiling at most 0.02 above it, and its `limit` rows the library's constants.
+  4. A KEY IS FROZEN OR EXEMPTED, NEVER BOTH (the library's v0.34.0 rule; no library gate reads this pair): no `kind key` of the
+     coupling baseline is also a row of the quality exceptions, which keep the coupling kinds held there (ce, module-edge,
+     databag, datafanout, logic-fanout, collaborator-distance). The coupling ratchet would only see such a key as an unrecorded
+     fall; this names it.
 
 Run: python3 scripts/ci/coupling_tables.py [<repository root>]; the self-test: coupling_tables_test.py"""
 from __future__ import annotations
@@ -26,7 +30,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 from coupling_exemption_table import FAN_OUT_KINDS  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from coupling_rows import DISTANCE_CAP, layer_of, layer_units, package_of, parse_layers  # noqa: E402
+from coupling_rows import DISTANCE_CAP, QUALITY_EXCEPTIONS, layer_of, layer_units, package_of, parse_layers  # noqa: E402
+from ratchets import overlap  # noqa: E402  (the shared library's, on the path since coupling_rows)
 
 EXEMPTIONS_PATH = "test/resources/coupling-exemptions.tsv"
 LAYERS_PATH = "test/resources/coupling-layers.tsv"
@@ -34,10 +39,10 @@ BASELINE_PATH = "test/resources/coupling-baseline.tsv"
 COUPLING_SOURCE = "vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/Coupling.scala"
 DATA_COUPLING_SOURCE = "vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/DataCoupling.scala"
 BASELINE_SOURCE = "vendor/ratchets/jvm/src/main/scala/ratchets/bytecode/CouplingBaseline.scala"  # BaselineHeader (library v0.30.0)
-TABLE_KEYS = ("coupling", "data", "header", "layers", "exemptions", "baseline")
+TABLE_KEYS = ("coupling", "data", "header", "layers", "exemptions", "baseline", "kept")
 SOURCE_MODULES = ("geodata", "base", "http", "common", "identity", "scrapers", "worker", "web")
 
-TABLE_PATHS = (COUPLING_SOURCE, DATA_COUPLING_SOURCE, BASELINE_SOURCE, LAYERS_PATH, EXEMPTIONS_PATH, BASELINE_PATH)  # TABLE_KEYS, in order
+TABLE_PATHS = (COUPLING_SOURCE, DATA_COUPLING_SOURCE, BASELINE_SOURCE, LAYERS_PATH, EXEMPTIONS_PATH, BASELINE_PATH, QUALITY_EXCEPTIONS)  # TABLE_KEYS, in order
 DATA_REGISTRIES = ("models.City", "models.Country", "services.cinemas.pl.PolishVenueRegistry")
 # The layers every package's place is held to, bottom up: a representative package of each (the table's own 2026-11 order).
 EXPECTED_LAYERS = (("tools", 0), ("models", 1), ("settings", 2), ("services.identity", 3), ("clients", 3), ("controllers", 4),
@@ -234,7 +239,8 @@ def judge(loaded: Dict[str, object]) -> Tuple[List[str], str]:
     layers, coupling, data = str(loaded["layers"]), str(loaded["coupling"]), str(loaded["data"])
     constants = {key: library_constant(coupling if path == COUPLING_SOURCE else data, name) for key, (path, name) in LIMIT_CONSTANTS.items()}
     problems = (exempt_registries(str(loaded["exemptions"])) + layer_table_shape(layers) + layer_table_places(layers, sources)
-                + baseline_shape(str(loaded["baseline"]), library_header(str(loaded["header"])), constants))
+                + baseline_shape(str(loaded["baseline"]), library_header(str(loaded["header"])), constants)
+                + overlap.refusals(BASELINE_PATH, str(loaded["baseline"]), QUALITY_EXCEPTIONS, str(loaded["kept"])))
     return problems, f"{len(sources)} production sources, {len(declared_packages(sources))} packages, {len(constants)} limits"
 
 

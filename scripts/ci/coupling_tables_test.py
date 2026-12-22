@@ -104,5 +104,17 @@ class BaselineShape(unittest.TestCase):
                 self.assertTrue(any(fragment in problem for problem in self.problems(bad)), (fragment, self.problems(bad)))
 
 
+class FrozenOrExempted(unittest.TestCase):
+    def test_a_baseline_key_also_kept_as_a_quality_exception_is_named(self) -> None:
+        loaded = tables.load(Files.here(), ROOT)
+        frozen = next(line for line in str(loaded["baseline"]).splitlines()
+                      if line and not line.startswith(("#", "limit\t", "distance-cap\t")))
+        kind, key = frozen.split("\t")[:2]
+        loaded["kept"] = str(loaded["kept"]) + f"{kind}\t{key}\t2026-12-22\tplanted: frozen and exempted at once\t1\n"
+        problems, _ = tables.judge(loaded)
+        self.assertEqual([f"{tables.BASELINE_PATH} and {tables.QUALITY_EXCEPTIONS} both hold {kind} {key}"],
+                         [problem.split(":")[0] for problem in problems])
+
+
 if __name__ == "__main__":
     unittest.main()
