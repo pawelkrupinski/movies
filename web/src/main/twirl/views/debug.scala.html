@@ -158,19 +158,16 @@
   // re-parks a fresh empty shell, so a CHANGED row refetches up-to-date details —
   // a frame that changed nothing never gets here (applyUpsert's digest guard).
   function loadDetails(d) {
-    if (!needsDetails(d)) return;
+    if (d.dataset.loaded || !d.dataset.detailsUrl) return;
     d.dataset.loaded = '1';
-    const cell = cellOf(d);
+    // The shell's cell, or a stand-in that takes the writes and drops them.
+    const cell = d.querySelector('td') || { textContent: '', innerHTML: '' };
     cell.textContent = 'loading…';
     sendRequest(d.dataset.detailsUrl)
-      .then(textOrReject)
+      .then(r => r.ok ? r.text() : Promise.reject(r.status))
       .then(html => { cell.innerHTML = html; })
       .catch(() => { cell.textContent = '(failed to load details)'; delete d.dataset.loaded; });
   }
-  function needsDetails(d) { return !d.dataset.loaded && !!d.dataset.detailsUrl; }
-  // The shell's cell, or a stand-in that takes the writes and drops them.
-  function cellOf(d) { return d.querySelector('td') || { textContent: '', innerHTML: '' }; }
-  function textOrReject(r) { return r.ok ? r.text() : Promise.reject(r.status); }
   function showDetails(page, dataRow) {
     const d = page.detailsById.get(dataRow.dataset.rowId);
     if (!d) return;
@@ -280,7 +277,7 @@
     // the light data row does NOT show), so an equal digest means nothing the row
     // OR its details would render has changed: drop the frame entirely.
     if (isNoOpFrame(fresh, existing, page.detailsById.get(id))) return;
-    const wasExpanded = isExpanded(existing);
+    const wasExpanded = existing.length > 0 && existing[0].classList.contains('expanded');
     placeRow(page, existing, fresh[0]);
     parkDetails(page, fresh[1]);   // register + detach the fresh details, like a server-rendered row
     page.wireRow(fresh[0]);
@@ -298,8 +295,6 @@
     if (!fresh.length) return true;
     return existing.length > 0 && !!prior && !!fresh[1] && prior.dataset.digest === fresh[1].dataset.digest;
   }
-
-  function isExpanded(existing) { return existing.length > 0 && existing[0].classList.contains('expanded'); }
 
   // The fresh data row takes the old one's place and drops its (attached) details row; a new film's goes last.
   function placeRow(page, existing, row) {

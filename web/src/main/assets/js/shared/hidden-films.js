@@ -119,11 +119,8 @@ function rememberHidden(title) {
 // view didn't expose the single-card hook (e.g. the self-contained browse
 // view) or the index isn't built.
 function dropHiddenCard(title) {
-  if (!hidesOneCard(title)) applyFilters();
+  if (!window.hideOneFilm || !window.hideOneFilm(title)) applyFilters();
 }
-
-// The view's single-card hook, when it has one, hid the card.
-function hidesOneCard(title) { return !!window.hideOneFilm && window.hideOneFilm(title); }
 
 function restoreFilm(title) {
   preserveScroll(() => {

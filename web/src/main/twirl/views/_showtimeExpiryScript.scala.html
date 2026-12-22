@@ -76,14 +76,12 @@
       if (!col.querySelector('.badge-time')) col.remove();
   }
 
-  // Cards dropped out of the grid only matter to an index that exists. Before `js/shared/`'s deferred
-  // boot there's none — and none of the `js/shared/` helpers `applyFilters` calls exist yet either.
-  // `bootView` will index and filter the already-pruned DOM itself a moment later.
-  function needsReindex(removed, indexed) { return removed > 0 && indexed; }
-
   function sweepAndReindex() {
     const sweep = sweepExpired(showtimeNow());
-    if (needsReindex(sweep.removed, INDEX !== null)) {
+    // Cards dropped out of the grid only matter to an index that exists. Before `js/shared/`'s deferred
+    // boot there's none — and none of the `js/shared/` helpers `applyFilters` calls exist yet either.
+    // `bootView` will index and filter the already-pruned DOM itself a moment later.
+    if (sweep.removed > 0 && INDEX !== null) {
       // Cards dropped out of the middle of the grid: `buildIndex` renumbers
       // them and forgets both the applied sort order and every remembered
       // visibility, so the pass below re-decides the whole grid from scratch.

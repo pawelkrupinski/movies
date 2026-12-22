@@ -205,9 +205,6 @@
     for (const col of INDEX) if (col.visible) foldShowings(col.more, col.groups, true);
   }
 
-  // The indexed card of that title; none while the index is not built or the title is unknown.
-  function cardTitled(rawTitle) { return INDEX ? INDEX.find(col => col.rawTitle === rawTitle) : undefined; }
-
   function shownCardCount() { return INDEX.filter(col => col.visible).length; }
 
   // Fast path for hiding ONE film. The full applyFilters() above un-truncates
@@ -220,7 +217,7 @@
   // Returns false — caller falls back to applyFilters() — when the index isn't
   // built yet or the title isn't known.
   function hideOneFilm(rawTitle) {
-    const col = cardTitled(rawTitle);
+    const col = INDEX && INDEX.find(c => c.rawTitle === rawTitle);
     if (!col) return false;
     setVisible(col, false);
     updateEmptyState(shownCardCount());

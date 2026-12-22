@@ -196,18 +196,16 @@
     if (!d) return;
     d.classList.remove('hidden');
     const slot = d.querySelector('.screenings-slot');
-    if (needsScreenings(slot)) loadScreenings(slot);
+    if (slot && !slot.dataset.loaded) loadScreenings(slot);
   }
-  function needsScreenings(slot) { return !!slot && !slot.dataset.loaded; }
   function loadScreenings(slot) {
     slot.dataset.loaded = '1';
     slot.textContent = 'loading screenings…';
     sendRequest('@routes.DebugReadModelController.debugReadModelScreenings("")' + encodeURIComponent(slot.dataset.filmId) + '&country=@current.code')
-      .then(textOrError)
+      .then(r => r.ok ? r.text() : r.text().then(t => { throw new Error(t || r.status); }))
       .then(html => { slot.innerHTML = html; })
       .catch(e => { slot.textContent = 'could not load screenings: ' + e.message; delete slot.dataset.loaded; });
   }
-  function textOrError(r) { return r.ok ? r.text() : r.text().then(t => { throw new Error(t || r.status); }); }
   function hideDetails(tr) {
     const d = detailsFor(tr);
     if (d) d.classList.add('hidden');

@@ -41,7 +41,8 @@ function commitDaySwipe(which, fromPx) {
   const dayDir = SWIPE_DAY_STEP[which];
   const target = neighborDay(dayDir);
   if (!target) { unmountNeighbors(); return; }   // no day selector, so no neighbour
-  const inPlace = changesDayInPlace();
+  // No slide: a large city on touch, or a visitor who asked for reduced motion.
+  const inPlace = usesInstantDayChange() || prefersReducedMotion();
   retireSwipeHint();   // a committed swipe means they've found the gesture
   highlightDayPill(target);   // keep the pill on the target through the slide (covers a sub-threshold flick)
   if (inPlace) {
@@ -50,9 +51,6 @@ function commitDaySwipe(which, fromPx) {
   }
   slideArmedTo(dayDir, target, fromPx);
 }
-
-// A day change with no slide: a large city on touch, or a visitor who asked for reduced motion.
-function changesDayInPlace() { return usesInstantDayChange() || prefersReducedMotion(); }
 
 // A drag that didn't commit: ease the armed track back to its parked centre,
 // then tear the clones down. Scroll is left untouched (no committed change).

@@ -12482,10 +12482,9 @@ updateEmptyState(shownCardCount());
 function foldShownCards() {
 for (const col of INDEX) if (col.visible) foldShowings(col.more, col.groups, true);
 }
-function cardTitled(rawTitle) { return INDEX ? INDEX.find(col => col.rawTitle === rawTitle) : undefined; }
 function shownCardCount() { return INDEX.filter(col => col.visible).length; }
 function hideOneFilm(rawTitle) {
-const col = cardTitled(rawTitle);
+const col = INDEX && INDEX.find(c => c.rawTitle === rawTitle);
 if (!col) return false;
 setVisible(col, false);
 updateEmptyState(shownCardCount());
@@ -12600,10 +12599,9 @@ if (!group.querySelector('.badge-time')) group.remove();
 for (const col of document.querySelectorAll('#film-grid .col[data-title]'))
 if (!col.querySelector('.badge-time')) col.remove();
 }
-function needsReindex(removed, indexed) { return removed > 0 && indexed; }
 function sweepAndReindex() {
 const sweep = sweepExpired(showtimeNow());
-if (needsReindex(sweep.removed, INDEX !== null)) {
+if (sweep.removed > 0 && INDEX !== null) {
 buildIndex();
 applyFilters();
 }

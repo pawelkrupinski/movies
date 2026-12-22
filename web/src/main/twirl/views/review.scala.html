@@ -399,15 +399,13 @@
     var box = why.querySelector('.traces');
     return box && !box.getAttribute('data-loaded') ? box : null;
   }
-  function tracesHtml(r) { return r.ok ? r.text() : r.text().then(function (t) { throw new Error(t || r.status); }); }
-  function errorText(err) { return err.message || err; }
   function loadTraces(box) {
     box.setAttribute('data-loaded', '1');
     box.textContent = 'loading the listings\u2019 traces\u2026';
     sendRequest(box.getAttribute('data-src'))
-      .then(tracesHtml)
+      .then(function (r) { return r.ok ? r.text() : r.text().then(function (t) { throw new Error(t || r.status); }); })
       .then(function (html) { box.innerHTML = html; })
-      .catch(function (err) { box.textContent = 'could not load the traces: ' + errorText(err); });
+      .catch(function (err) { box.textContent = 'could not load the traces: ' + (err.message || err); });
   }
   // A card's full reasoning is read only when its "Why" is opened: the list stays one read of the decisions.
   function onToggleWhy(e) {
