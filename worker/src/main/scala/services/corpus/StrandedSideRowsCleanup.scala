@@ -67,12 +67,14 @@ class StrandedSideRowsCleanup(
   def removeStranded(): StrandedSideRows = repository.deleteStrandedSideRows()
 
   /** The stranded backstop, when it is due or still owed: owed until it completes. */
-  private def backstopIfDue(): Unit = if (backstopDue()) removeOwedStranded()
+  private def backstopIfDue(): Unit = if (backstopDue()) {
+    backstopOwed = true
+    removeStranded()
+    backstopOwed = false
+  }
 
   /** Owed, or due today (asked only when not owed: the question spends the day's claim). */
   private def backstopDue(): Boolean = backstopOwed || strandedDue()
-
-  private def removeOwedStranded(): Unit = { backstopOwed = true; removeStranded(); backstopOwed = false }
 
   /** One retired-venue sweep, on demand — the daily tick runs it after [[removeStranded]]'s turn. */
   def removeRetiredVenues(): RetiredVenueRows = retiredVenues()
