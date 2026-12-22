@@ -157,7 +157,7 @@ class HeadArchiveRefusingRunner(ShippingRunner):
         return super().captured(command)
 
     def fails(self, command: Command) -> bool:
-        return command.argv[:3] == ["git", "archive", "b" * 40]
+        return command.argv[1:3] == ["archive", "b" * 40]
 
 
 class LocalStepFailedTest(unittest.TestCase):
