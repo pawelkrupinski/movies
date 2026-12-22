@@ -101,7 +101,8 @@ import BytecodeMeasures.*
   * consumer's coupling baseline) and, given more paths, the human report, every class reference, every class's held
   * fan-out, every type's verdict, and what is behind every value of the data rules. `--exempted OUT` writes each
   * exemption row's measured value, limit and verdict ([[ExemptionStatus]]); a stale or gone row is refused after every
-  * output is written (stderr, exit 1), a row that cannot be measured is exit 2.
+  * output is written (stderr, exit 1), a row that cannot be measured is exit 2. `limits.tsv` ([[CouplingLimits]]) is
+  * written beside the fan-outs output (the rows output without one) before any gate judges.
   */
 object CouplingReport {
   def main(args: Array[String]): Unit = {
@@ -116,6 +117,7 @@ object CouplingReport {
     val (graph, layers, exemptions) = (inputs.graph, inputs.layers, inputs.exemptions)
     val outs = a.positional.map(Paths.get(_))
     val dataRows = DataCoupling.all(inputs.data, exemptions)
+    writeLines(CouplingLimits.target(outs(0), outs.lift(3)), CouplingLimits.rows())
     writeLines(
       outs(0),
       CouplingBaseline.BaselineHeader ++
