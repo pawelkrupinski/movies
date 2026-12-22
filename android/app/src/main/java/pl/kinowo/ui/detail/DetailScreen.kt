@@ -233,25 +233,28 @@ private fun TagPills(rows: List<FilmTagPills.Row>, selected: Set<String>, onTogg
     FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in rows) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (token in row.tokens) {
-                    val pressed = token in selected
-                    Text(
-                        token,
-                        color = if (pressed) Color.Black else CinemaBlue,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .testTag(tagPillTag(token))
-                            .semantics { this.selected = pressed }
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (pressed) Brand else CardElevated)
-                            .clickable { onToggle(token) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                }
+                for (token in row.tokens) TagPill(token, pressed = token in selected) { onToggle(token) }
             }
         }
     }
+}
+
+/** One tag pill: pressed reads like the playing trailer's pill. */
+@Composable
+private fun TagPill(token: String, pressed: Boolean, onToggle: () -> Unit) {
+    Text(
+        token,
+        color = if (pressed) Color.Black else CinemaBlue,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .testTag(tagPillTag(token))
+            .semantics { selected = pressed }
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (pressed) Brand else CardElevated)
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
 }
 
 /** testTag the UI/unit tests use to find the detail-header poster. */
