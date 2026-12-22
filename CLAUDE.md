@@ -261,8 +261,8 @@ and `naming_lint.py` are thin entries over `ratchets.design_check` / `ratchets.n
 packages, split credit and Swift/Kotlin readers are the library's, the held files and the JS extractor `scripts/design-rules/js_modules.py` are `ratchets.tsv` rows;
 `scripts/ci/trailers.py`, `scripts/design-rules/exemptions.py`, `table_cli.py` and `sleep_rule.py` are thin entries to `ratchets.trailers` / `exemptions` / `table_cli` / `sleep_rule` (they hand the library the one checkout of the run, `scripts/ratchets_lib/movies_checkout.py`); the engine (`ratchets.baseline_ratchet`, 2026-12-21: the movies shim is gone) is imported by each ratchet, which hands it `trailers.checkout()`; the design rules table is the library's `rules_table`, read through `scripts/ratchets_lib/design_rules.py`); their
 copies are deleted and `ratchets_library.py`'s `MOVED` list refuses one coming back. **A bump is judged first:**
-`.github/workflows/library-parity.yml` (nightly, on dispatch) swaps the candidate tag in and runs the library's `bin/parity` through
-`scripts/library-parity` (rows, verdicts over the newest 200 ranges of main plus `parity/fixtures.tsv`, baselines `--update`); a
+`.github/workflows/library-parity.yml` (run only by a bump's dispatch) swaps the candidate tag in and runs the library's `bin/parity` through
+`scripts/library-parity` (rows, verdicts over the 10 newest ranges of main plus `parity/fixtures.tsv`, baselines `--update`); a
 difference movies' own `parity/expected-diff.tsv` does not list fails it. A measure that moves onto the library joins
 `scripts/design-rules/library_parity.py` in the same commit.
 

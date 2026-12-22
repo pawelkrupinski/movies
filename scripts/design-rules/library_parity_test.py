@@ -174,5 +174,17 @@ class WorkflowDeclaresDifferences(unittest.TestCase):
         self.assertLess(step.index("scripts/py-quality-report --check --paths"), step.index("parity updates"))
 
 
+    def test_parity_runs_only_on_a_bump_and_judges_ten_ranges_beside_the_fixtures(self) -> None:
+        """Much simpler, much faster (the owner, 2026-12-22): a bump dispatches the check, nothing runs it nightly, and Verdicts
+        judge the curated fixtures plus the 10 newest ranges -- 200 took ~55 of each run's ~65 minutes, and a measure change
+        moves every range alike."""
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        with open(os.path.join(root, ".github", "workflows", "library-parity.yml"), encoding="utf-8") as workflow:
+            text = workflow.read()
+        self.assertNotIn("schedule:", text)
+        self.assertNotIn("repository_dispatch", text)
+        verdicts = next(step for step in text.split("- name: ") if step.startswith("Verdicts\n"))
+        self.assertIn("--count 10 --fixtures parity/fixtures.tsv", verdicts)
+
 if __name__ == "__main__":
     unittest.main()

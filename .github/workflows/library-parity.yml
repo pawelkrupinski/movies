@@ -1,4 +1,4 @@
-# Purpose: Nightly and on dispatch: a newer shared-ratchets-library tag must not move movies' measured rows, verdicts or baselines unless movies' own parity/expected-diff.tsv lists the difference
+# Purpose: On a bump's dispatch: a newer shared-ratchets-library tag must not move movies' measured rows, verdicts or baselines unless movies' own parity/expected-diff.tsv lists the difference
 name: Library parity
 
 # The shared ratchets library (github.com/pawelkrupinski/ratchets) is vendored in vendor/ratchets at a release tag
@@ -6,17 +6,16 @@ name: Library parity
 # vendored one in this run's checkout, and the library's own parity harness (vendor/ratchets/bin/parity) compares it with the
 # release this checkout pins, through the contract scripts/library-parity (its header says what each verb does):
 #   rows       every measured TSV, the pinned release's and the candidate's, equal as multisets of lines;
-#   verdicts   the judges over the newest 200 first-parent ranges of main and parity/fixtures.tsv: same exit code, same lines, unless
+#   verdicts   the judges over parity/fixtures.tsv's curated ranges and the 10 newest first-parent ranges of main: same exit code, same lines, unless
 #              parity/expected-diff.tsv's declared row differences explain the change (library v0.37.1)
 #              (8 calls at a time: a call measures the whole tree);
 #   baselines  the baseline files `--update` writes, byte-identical.
 # A difference movies' own parity/expected-diff.tsv (beside parity/fixtures.tsv; the library keeps no list) does not list fails the run (exit 1; 2 = could not compare).
 # Nothing here can reach production: it reads this repository and the library, and writes nothing back.
+# Only a bump runs it (the owner, 2026-12-22: "much simpler, much faster"): no nightly, since a tag nobody bumps to needs no
+# verdict, and a measure change moves every range alike, so 10 recent ranges beside the curated fixtures judge what 200 did
+# (200 took ~55 of each run's ~65 minutes, four runs that day).
 on:
-    schedule:
-        - cron: '17 18 * * *'
-    repository_dispatch:
-        types: [scheduled-library-parity]
     workflow_dispatch:
         inputs:
             tag:
@@ -32,7 +31,7 @@ env:
 jobs:
     parity:
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
-        timeout-minutes: 120
+        timeout-minutes: 40
         steps:
             - uses: actions/checkout@v5
               with:
@@ -61,14 +60,14 @@ jobs:
                   scripts/library-parity rows after "$RUNNER_TEMP/rows-after"
                   vendor/ratchets/bin/parity rows --before "$RUNNER_TEMP/rows-before" --after "$RUNNER_TEMP/rows-after" \
                     --expected parity/expected-diff.tsv
-            # Every call measures the whole tree with four gates (~29 s a call on the laptop, 2026-12-20): ~410 calls one at a time
-            # ran past the 120-minute timeout (run 50659837557), so 16 run at once (`--jobs`, library v0.11.3; 8 took 76.5 min at 65% CPU on the 32-core movies-measure runner, run 50675916356).
+            # Every call measures the whole tree with four gates (~29 s a call on the laptop, 2026-12-20): the ~36 calls of 10 ranges
+            # and the fixtures run 16 at once (`--jobs`).
             - name: Verdicts
               # Runs after a red earlier comparison too (only a failed swap skips it): one run reports every stage, as a release that
               # changes the measure once took four rounds, each red stage hiding the next (v0.36.0-v0.37.3, 2026-12-22).
               if: ${{ !cancelled() && steps.swap.outcome == 'success' }}
               run: |
-                  vendor/ratchets/bin/parity verdicts --jobs 16 --branch origin/main --count 200 --fixtures parity/fixtures.tsv \
+                  vendor/ratchets/bin/parity verdicts --jobs 16 --branch origin/main --count 10 --fixtures parity/fixtures.tsv \
                     --expected parity/expected-diff.tsv \
                     --before "scripts/library-parity verdict before {range}" --after "scripts/library-parity verdict after {range}"
             - name: Baselines
@@ -86,34 +85,6 @@ jobs:
                   vendor/ratchets/bin/parity updates "${files[@]}" \
                     --before "scripts/library-parity update before" --after "scripts/library-parity update after" \
                     --expected parity/expected-diff.tsv
-            - uses: ./.github/actions/job-telemetry
-              if: ${{ !cancelled() }}
-              with:
-                  phase: finish
-                  token: ${{ github.token }}
-                  job-status: ${{ job.status }}
-
-    # A failed scheduled parity run becomes an issue assigned to the owner, closed on the next pass --
-    # see .github/actions/report-scheduled-run.
-    report:
-        name: report (scheduled run)
-        needs: [parity]
-        if: always() && !cancelled() && (github.event_name == 'schedule' || github.event_name == 'repository_dispatch')
-        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies' || 'ubuntu-26.04' }}
-        timeout-minutes: 5
-        permissions:
-            contents: read
-            issues: write
-        steps:
-            - uses: actions/checkout@v5
-            # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
-            - uses: ./.github/actions/job-telemetry
-              with:
-                  phase: start
-                  token: ${{ github.token }}
-            - uses: ./.github/actions/report-scheduled-run
-              with:
-                  failed: ${{ contains(needs.*.result, 'failure') }}
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

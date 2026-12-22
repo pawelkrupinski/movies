@@ -115,15 +115,6 @@
         "Thu *-*-* 05:00:00 UTC"
       ]
     },
-    "library-parity": {
-      "crons": [
-        "17 18 * * *"
-      ],
-      "file": "library-parity.yml",
-      "onCalendar": [
-        "*-*-* 18:17:00 UTC"
-      ]
-    },
     "live-sites": {
       "crons": [
         "12 21 * * *"
