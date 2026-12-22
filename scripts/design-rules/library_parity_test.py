@@ -137,14 +137,14 @@ class LibraryParityTest(unittest.TestCase):
 
 
 class WorkflowDeclaresDifferences(unittest.TestCase):
-    """A release that changes the measure moves both rows and verdicts: each comparison of the workflow reads movies' declared
-    differences, or a declared change can never pass its Verdicts step."""
+    """A release that changes the measure moves rows, verdicts and baselines: each comparison of the workflow reads movies'
+    declared differences, or a declared change can never pass its Verdicts or Baselines step."""
 
-    def test_rows_and_verdicts_both_read_the_expected_differences(self) -> None:
+    def test_rows_verdicts_and_baselines_all_read_the_expected_differences(self) -> None:
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         with open(os.path.join(root, ".github", "workflows", "library-parity.yml"), encoding="utf-8") as workflow:
             steps = workflow.read().split("- name: ")
-        for name in ("Rows", "Verdicts"):
+        for name in ("Rows", "Verdicts", "Baselines"):
             with self.subTest(step=name):
                 step = next(step for step in steps if step.startswith(name + "\n"))
                 self.assertIn("--expected parity/expected-diff.tsv", step)

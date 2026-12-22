@@ -74,7 +74,8 @@ jobs:
                   while read -r f; do files+=(--file "$f"); done < <(scripts/library-parity baselines)
                   [ "${#files[@]}" -gt 0 ] || { echo "scripts/library-parity baselines named no file" >&2; exit 2; }
                   vendor/ratchets/bin/parity updates "${files[@]}" \
-                    --before "scripts/library-parity update before" --after "scripts/library-parity update after"
+                    --before "scripts/library-parity update before" --after "scripts/library-parity update after" \
+                    --expected parity/expected-diff.tsv
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
