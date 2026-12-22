@@ -152,7 +152,7 @@ def referenced_by(root: str, path: str) -> set[str]:
     refs, out = named(text, path)
     plain, wild = split_wildcards(refs, path.endswith(".yml"))
     plain_names = plain_candidates(plain, path, text)
-    return set(filter(lambda c: is_file(root, c), plain_names)) | globbed(root, wild, out)
+    return {name for name in plain_names if is_file(root, name)} | globbed(root, wild, out)
 
 
 def globbed(root: str, wild: list[str], excluded_patterns: list[str]) -> set[str]:

@@ -137,7 +137,10 @@ class Evidence:
     def carried_from_earlier_head(self, written: float) -> bool:
         """Whether a run finished at `written` is of an earlier head (the reflog's) whose proof carries over the rebase."""
         lines = self.run("git", "reflog", "-n", "50", "--format=%H %ct").stdout.splitlines()
-        return any(self.carries(old, self.lane.base, self.lane.head) for old in earlier_heads(lines, written, self.lane.head))
+        for old in earlier_heads(lines, written, self.lane.head):
+            if self.carries(old, self.lane.base, self.lane.head):
+                return True
+        return False
 
 
 def non_tooling(paths: Sequence[str]) -> List[str]:

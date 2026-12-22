@@ -98,7 +98,10 @@ def build_steps(python: str, build: str, request: Request) -> List[Step]:
 
 def build_in(python: str, build: str, request: Request) -> bool:
     """The three steps, each appending to the build's log, the pip install bounded; True when all went."""
-    return all(machine.appended_to(step.argv, f"{build}/log", step.seconds) == 0 for step in build_steps(python, build, request))
+    for step in build_steps(python, build, request):
+        if machine.appended_to(step.argv, f"{build}/log", step.seconds) != 0:
+            return False
+    return True
 
 
 def tail_of(log: str) -> str:

@@ -29,18 +29,13 @@ object Genres {
 SPANS = f"{SOURCE}\t{SOURCE}:Genres.parse\t4\t5\n{SOURCE}\t{SOURCE}:Genres.label\t7\t7\n"
 # What a scratch copy of the tools holds (each file there, of either version): the tools, their libraries, the
 # overlay laid over the worktree, and the stub sbt
-def in_repository(relative: str) -> bool:
-    """Whether the repository has `relative` (a tool the scratch copy takes only where it exists)."""
-    return cli_harness.local().exists(os.path.join(ROOT, relative))
-
-
 def without_bytecode(_directory: str, names: List[str]) -> List[str]:
     """The names of a copied directory that are Python's bytecode caches: left out of the copy."""
     return [n for n in names if n == "__pycache__"]
 
 
 COPIED = ("scripts/coverage-touched", "scripts/mutation-check", "scripts/coverage_touched.py",
-          "scripts/mutation_check.py", "scripts/touched-tree.sh", "scripts/tool-conventions", "scripts/tool_conventions_cli.py",
+          "scripts/mutation_check.py", "scripts/tool-conventions", "scripts/tool_conventions_cli.py",
           "scripts/touched_methods.py", "scripts/touched-tree-stub.sh", "project/refactor-tools.sbt",
           "refactor-tools.sbt", "project/AnalysisUnits.scala", "project/TouchedSpecs.scala",
           "project/UsedNamesAccess.scala")
@@ -112,7 +107,7 @@ class TouchedTreeCase(cli_harness.ToolCase):
 
     def tools_copy(self) -> str:
         tools, files = self.path("tools"), cli_harness.local()
-        for relative in filter(in_repository, COPIED):
+        for relative in COPIED:
             files.copy_script(os.path.join(ROOT, relative), os.path.join(tools, relative))
         files.copy_tree(os.path.join(ROOT, "scripts/lib"), os.path.join(tools, "scripts/lib"),
                         without_bytecode)

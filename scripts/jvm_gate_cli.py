@@ -190,7 +190,10 @@ def say(message: Optional[str]) -> None:
 
 def wait_for(held: FileLock, request: LockRequest, files: tool_files.Files) -> bool:
     """Whether the lock is now held: tried at each of `wait_rounds`, waited for at most `request.wait` seconds."""
-    return any(try_once(held, request, files, waited) for waited in wait_rounds(request))
+    for waited in wait_rounds(request):
+        if try_once(held, request, files, waited):
+            return True
+    return False
 
 
 def try_once(held: FileLock, request: LockRequest, files: tool_files.Files, waited: float) -> bool:

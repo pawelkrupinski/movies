@@ -77,8 +77,10 @@ def wanted(top: str, script: str, listed: str) -> bool:
 
 def ran(top: str, script: str, arguments: Sequence[str], listed: str) -> bool:
     """The list written by its script from the checkout's top, then added to the commit; False when either step failed."""
-    commands = [["python3", "-B", script, *arguments], ["git", "add", listed]]
-    return all(machine.status(command, cwd=top, out=sys.stderr) == 0 for command in commands)
+    for command in (["python3", "-B", script, *arguments], ["git", "add", listed]):
+        if machine.status(command, cwd=top, out=sys.stderr) != 0:
+            return False
+    return True
 
 
 def regenerate(top: str, script: str, arguments: Sequence[str], listed: str) -> bool:

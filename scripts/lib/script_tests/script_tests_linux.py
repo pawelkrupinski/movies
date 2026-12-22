@@ -240,11 +240,11 @@ def docker_answers(docker: str) -> bool:
 
 def ready(c: Container, say: Say, sleep: Callable[[float], None], files: Files) -> Optional[Tuple[str, str, Slot]]:
     """(docker, image, the slot holding the tree) once Docker answers, the image is built and a slot is held."""
-    answering = next(filter(docker_answers, filter(None, [docker_binary(c.home)])), None)
-    if answering is None:
+    docker = docker_binary(c.home)
+    if not docker or not docker_answers(docker):
         say("run-script-tests: --linux needs a running Docker (docker info failed) -- start Docker / Rancher Desktop")
         return None
-    return ready_with(c, say, sleep, files, answering)
+    return ready_with(c, say, sleep, files, docker)
 
 
 def ready_with(c: Container, say: Say, sleep: Callable[[float], None], files: Files,
