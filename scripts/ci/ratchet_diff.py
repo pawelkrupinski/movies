@@ -28,7 +28,7 @@
 #   measured  a new quality row whose every source the range left unchanged: the code was already like this, and a
 #             change to the measure (2026-11-21: member vals and given aliases) or a limit is what froze it
 #   removed   gone from the baseline: within the limit now (or its code gone)
-#   kept as exception (<table>)  gone from the baseline into a dated row of an exception table 
+#   kept as exception (<table>)  gone from the baseline into a dated row of an exception table (ratchets.tsv's `table` rows)
 #   moved     re-keyed with the same value or lower (a renamed source: git -M; a moved class: the same simple name) --
 #             the ratchets' own move rules (baseline_ratchet.moved_key, coupling_ratchet.moved)
 # then, per metric, the rows and the summed value before -> after and how many rows are still over the limit at head.
@@ -117,25 +117,29 @@ KEPT = "kept as exception"  # the mark's start; the table's file name follows in
 MARKS = ("fell", "rose", "new", "measured", "removed (within the limit)", KEPT, "moved")
 
 
-# the exception tables a baseline row moves into (scripts/design-rules/exception_tables.py lists them all; scripts/ci may not import it)
-EXCEPTION_TABLES = tuple(f"test/resources/{name}.tsv" for name in (
-    "quality-exceptions", "scala-mixed-exceptions", "design-exemptions", "coupling-exemptions", "family-exceptions"))
+# the coupling exemptions name WHO is exempt (a class, a root, a registry, a package), not the baseline kind it exempts
+EXEMPTED_KIND = {"class": "fanout", "root": "fanout", "registry": "fanout", "config": "fanout", "foundation": "fanout", "package": "distance"}
 
 
-def table_texts(ref: Optional[str]) -> Dict[str, str]:
+def exception_tables() -> Tuple[Any, ...]:
+    """The exception tables, as the registry (ratchets.tsv's `table` rows) lists them: path and the kinds a row may hold."""
+    return tuple(trailers.checkout().registry.tables)
+
+
+def table_texts(ref: Optional[str], tables: Tuple[Any, ...]) -> Dict[str, str]:
     """{path: text} of every exception table at `ref` (HEAD when none)."""
-    return {path: trailers.text_at(ref or "HEAD", path) for path in EXCEPTION_TABLES}
+    return {table.path: trailers.text_at(ref or "HEAD", table.path) for table in tables}
 
 
-# the coupling exemptions name WHO is exempt (a class, a root, a registry, a package), not the measure; the baseline kind each exempts
-COUPLING_EXEMPTED = {"class": "fanout", "root": "fanout", "registry": "fanout", "foundation": "fanout", "package": "distance"}
-
-
-def held_rows(texts: Mapping[str, str]) -> Dict[Tuple[str, str], str]:
-    """{(baseline kind, key): the exception table's file name} of every dated row the tables hold."""
-    rows = [(line.split("\t"), path) for path, text in texts.items() for line in text.splitlines() if not line.startswith("#")]
-    return {(COUPLING_EXEMPTED.get(cols[0], cols[0]) if path.endswith("/coupling-exemptions.tsv") else cols[0], cols[1]): os.path.basename(path)
-            for cols, path in reversed(rows) if len(cols) > 1}
+def held_rows(tables: Tuple[Any, ...], texts: Mapping[str, str]) -> Dict[Tuple[str, str], str]:
+    """{(baseline kind, key): the exception table's file name} of every dated row of a kind its table holds."""
+    held: Dict[Tuple[str, str], str] = {}
+    for table in tables:
+        for line in texts[table.path].splitlines():
+            cols = line.split("\t")
+            if not line.startswith("#") and len(cols) > 1 and cols[0] in table.kinds:
+                held.setdefault((EXEMPTED_KIND.get(cols[0], cols[0]), cols[1]), os.path.basename(table.path))
+    return held
 
 
 def kept_marks(rows: List[Row], held: Mapping[Tuple[str, str], str]) -> List[Row]:
@@ -264,7 +268,8 @@ def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, st
     measured = _measured_rows(files)
     sides = [(metric, baseline, family, rows_at(base, baseline, family), head_rows(measured, family, head, baseline))
              for metric, baseline, family in METRICS]
-    return changes(sides, moves, untouched, held_rows(table_texts(head)))
+    tables = exception_tables()
+    return changes(sides, moves, untouched, held_rows(tables, table_texts(head, tables)))
 
 
 def show(v: Optional[float]) -> str:

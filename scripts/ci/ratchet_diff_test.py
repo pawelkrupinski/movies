@@ -29,6 +29,13 @@ SHELL = "test/resources/shell-baseline.tsv"
 DESIGN = "test/resources/design-baseline.tsv"
 EXCEPTIONS = "test/resources/quality-exceptions.tsv"
 COUPLING_EXEMPTIONS = "test/resources/coupling-exemptions.tsv"
+CONCURRENCY = "test/resources/concurrency-exceptions.tsv"
+SYNC = "test/resources/synchronized-baseline.tsv"
+REGISTRY = "ratchets.tsv"
+# the exception tables the diff reads are the registry's `table` rows, with the kinds each holds
+REGISTRY_TEXT = ("table\t" + EXCEPTIONS + "\ttrailers=Coupling:logic-fanout\n"
+                 "table\t" + COUPLING_EXEMPTIONS + "\ttrailers=Coupling:root,class,package\n"
+                 "table\t" + CONCURRENCY + "\ttrailers=Design:lock-use,thread-new\n")
 OLD_SRC = "web/src/main/scala/services/Old.scala"
 NEW_SRC = "web/src/main/scala/services/moved/Old.scala"
 UNTOUCHED_SRC = "web/src/main/scala/services/Untouched.scala"
@@ -49,6 +56,8 @@ BASE_FILES = {
     LENGTH: "limit\tmethod-lines\t50\nlimit\tfile-lines\t800\nmethod-lines\tweb/src/main/scala/A.scala:A.fall\t60\n",
     DUPLICATION: "limit\tcopies\t0\n",
     COUPLING: coupling("ce\tservices.tasktypes\t4", "logic-fanout\tservices.kept.Big\t12", "fanout\tservices.web.Hub\t20", "fanout\tservices.exempt.Root\t14", "fanout\tservices.web.Shrunk\t15", "distance\tservices.web\t30"),
+    REGISTRY: REGISTRY_TEXT,
+    SYNC: "lock-use\tweb/src/main/scala/L.scala\t1\nsync-use\tweb/src/main/scala/M.scala\t1\n",
     OLD_SRC: "package services\n\nobject Old {\n" + SOURCE + "}\n",
     UNTOUCHED_SRC: "package services\n\nobject Untouched {\n  val table: Seq[Int] = Seq(1)\n}\n",
     JS: JS_LIMITS + "cognitive\tweb/src/main/assets/js/a.js:render\t15\ncopies\tweb/src/main/assets/js/a.js\t2\n",
@@ -64,6 +73,8 @@ HEAD_FILES = {
                        "cycle-edge\tservices.a->services.b\t2"),
     EXCEPTIONS: "# the exception table\nlogic-fanout\tservices.kept.Big\t2026-12-17\tpipeline stage: sequences the stages it needs\t12\n",
     COUPLING_EXEMPTIONS: "# the coupling exemptions\nclass\tservices.exempt.Root\t2026-12-22\tcomposition root: wires what it sequences\texempt\n",
+    SYNC: "",
+    CONCURRENCY: "lock-use\tweb/src/main/scala/L.scala\t2026-12-22\tcache guard: no atomic structure holds this invariant\t1\nsync-use\tweb/src/main/scala/M.scala\t2026-12-22\tnot a kind this table holds at all\t1\n",
     OLD_SRC: None,
     NEW_SRC: "package services.moved\n\nobject Old {\n" + SOURCE + "}\n",
     JS: JS_LIMITS + "cognitive\tweb/src/main/assets/js/a.js:render\t12\ncopies\tweb/src/main/assets/js/a.js\t3\n",
@@ -117,6 +128,10 @@ class RatchetDiffTest(unittest.TestCase):
                          "a row that moved from the baseline into an exception table is kept, not within the limit")
         self.assertEqual(["14", "-", "kept as exception (coupling-exemptions.tsv)"], rows[("fanout", "services.exempt.Root")],
                          "a fan-out row that moved into a coupling exemption's `class` row is kept too")
+        self.assertEqual(["1", "-", "kept as exception (concurrency-exceptions.tsv)"], rows[("sync lock-use", "web/src/main/scala/L.scala")],
+                         "every registered exception table is read, not a list of five")
+        self.assertEqual(["1", "-", "removed (within the limit)"], rows[("sync sync-use", "web/src/main/scala/M.scala")],
+                         "a row of a kind its table does not hold keeps nothing")
         self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design suffix", "web/A.scala:AHandler")])
         self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design abbreviation", "web/A.scala:cfg")])
         self.assertEqual(["1", "-", "removed (within the limit)"], rows[("design import-io", "scripts/x.py")])
