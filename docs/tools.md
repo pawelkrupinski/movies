@@ -862,7 +862,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (198)
+## Dev (199)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -960,6 +960,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/pre_push_hook/pre_push_tree.py` | WHERE THE HOOK RUNS (scripts/hooks/pre-push's header; the hook's shell entry hands a push over to the PUSHING | `imported` | 1 tool | pre_push_tree_test.py | Python |
 | `scripts/lib/pre_push_hook/precheck_refusals.py` | WHAT A PRECHECK REFUSAL SAYS (scripts/land_precheck.py): pure functions from a step's log to the lines that name what | `imported` | 1 tool | precheck_refusals_test.py | Python |
 | `scripts/lib/pre_push_hook/precheck_scripttests.py` | WHICH SELF-TESTS A PRECHECK RUNS (scripts/land_precheck.py's `scripttests` step): a pure plan over the change's | `imported` | 1 tool | precheck_scripttests_test.py | Python |
+| `scripts/lib/processes/cpu_progress.py` | WHETHER A PROCESS TREE USED CPU between two polls (pure; scripts/lib, stdlib only): the judgement the stall watchdogs share. | `imported` | by hand | - | Python |
 | `scripts/lib/processes/machine.py` | THE MACHINE: the processes, clock and environment the laptop tools touch, in one adapter (the design rules table's | `imported` | wf alert-backtest, android, archive-recording +44; hook pre-commit, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 268 tools | - | Python |
 | `scripts/lib/processes/tool_bounded.py` | BOUNDED: a command ended once it outlasts <seconds> (exit 124), else its own status -- timeout(1)'s contract without | `imported` | wf main; 13 tools | tool_bounded_test.py | Python |
 | `scripts/lib/processes/tool_python.py` | HOW A TOOL LAUNCHES A PYTHON CHILD (scripts/lib; stdlib only): isolated and writing no bytecode. | `imported` | wf main; 33 tools | tool_python_test.py | Python |
