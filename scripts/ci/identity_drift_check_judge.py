@@ -55,16 +55,6 @@ def diff_lines(log: str) -> Tuple[str, str]:
     return "".join(line + "\n" for line in lines[:-1]), lines[-1]
 
 
-def differing(seed: str, code: int) -> List[str]:
-    """The seed, when its scenarios differ (status 1)."""
-    return [seed] if code == 1 else []
-
-
-def unreadable_code(code: int) -> bool:
-    """Whether a scenario comparison's status says the scenarios could not be read (not 0 same, not 1 different)."""
-    return code not in (0, 1)
-
-
 def scenario_lines(text: str) -> str:
     """The `scenario: ` lines of the comparer's report, as printed."""
     return "".join(line + "\n" for line in text.split("\n") if line.startswith("scenario: "))
@@ -139,8 +129,9 @@ class Judge:
     def unreadable_scenario(self, report: str, harness: List[str], seed: str) -> bool:
         """Compare one seed's scenarios (appending the seed to `harness` when they differ); whether they could not be read."""
         code = self.scenario_code(report, seed)
-        harness.extend(differing(seed, code))
-        return unreadable_code(code)
+        if code == 1:  # the scenarios differ
+            harness.append(seed)
+        return code not in (0, 1)
 
     def scenario_code(self, report: str, seed: str) -> int:
         """drift_scenario.py's status comparing the seed's head and base scenarios: 0 the same, 1 different, else unreadable."""

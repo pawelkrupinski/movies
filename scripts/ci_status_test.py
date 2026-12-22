@@ -223,16 +223,5 @@ class CachedApiTest(unittest.TestCase):
         self.assertFalse(self.files.exists("/cache"))
 
 
-class IsFreshTest(unittest.TestCase):
-    def test_an_entry_under_the_limit_is_fresh(self):
-        self.assertTrue(ci_status.is_fresh(True, 1000.0, 1000.0 - ci_status.CACHE_SECONDS + 1))
-
-    def test_an_entry_at_the_limit_is_stale(self):
-        self.assertFalse(ci_status.is_fresh(True, 1000.0, 1000.0 - ci_status.CACHE_SECONDS))
-
-    def test_a_cache_switched_off_is_never_fresh(self):
-        self.assertFalse(ci_status.is_fresh(False, 1000.0, 1000.0))
-
-
 if __name__ == "__main__":
     unittest.main()

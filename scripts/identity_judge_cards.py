@@ -99,10 +99,6 @@ def countries_of(o: Options) -> List[str]:
     return o.countries or list(tool_countries.CODES)
 
 
-def country_args(o: Options) -> List[str]:
-    return ["--country", ",".join(o.countries)] if o.countries else []
-
-
 def cards(o: Options, env: Mapping[str, str]) -> int:
     refs = identity_ref_trees.RefTrees(env, tool_process.SubprocessRunner(), TOOL)
     if lacks_key(o, env):
@@ -116,7 +112,7 @@ def cards(o: Options, env: Mapping[str, str]) -> int:
 def judged(refs: identity_ref_trees.RefTrees, o: Options, capture: str) -> int:
     """The cards over the capture, against the judgements its ref carries (none: an empty labels path)."""
     judgements = refs.function("identity_judgements", [capture]) or ""
-    return refs.run_java(REPO, ["scripts.IdentityJudgeCards", "--fixtures", capture, "--labels", judgements, *country_args(o),
+    return refs.run_java(REPO, ["scripts.IdentityJudgeCards", "--fixtures", capture, "--labels", judgements, *(["--country", ",".join(o.countries)] if o.countries else []),
                                 *o.passed])
 
 

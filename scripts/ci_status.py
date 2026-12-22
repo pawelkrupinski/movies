@@ -37,11 +37,6 @@ def cache_dir(env: Mapping[str, str]) -> str:
     return env.get("CI_STATUS_CACHE_DIR") or os.path.expanduser("~/.cache/ci-status")
 
 
-def is_fresh(use_cache: bool, now: float, written: float) -> bool:
-    """Whether a cache entry written at `written` serves a read at `now`: the cache is on and the entry under CACHE_SECONDS."""
-    return use_cache and now - written < CACHE_SECONDS
-
-
 class CachedApi:
     """gh api's answers for one repository, each kept CACHE_SECONDS in <cache>/<sha1 of the repository and path>, read
     and written through the injected files; `use_cache` off asks gh every time (and still refreshes the cache)."""
@@ -63,7 +58,7 @@ class CachedApi:
     def cached(self, kept: tool_state.JsonState) -> Any:
         """The kept answer when fresh; None when stale, unreadable or the cache is off."""
         try:
-            if is_fresh(self.use_cache, self.wall(), self.files.mtime(kept.path)):
+            if self.use_cache and self.wall() - self.files.mtime(kept.path) < CACHE_SECONDS:
                 return kept.load()
         except (OSError, ValueError):
             pass

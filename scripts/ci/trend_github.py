@@ -149,10 +149,6 @@ def attempt_of(run: Record) -> Any:
     return run.get("run_attempt") or 1
 
 
-def is_completed(run: Record) -> bool:
-    return run.get("status") == "completed"
-
-
 def jobs_cache_name(run: Record) -> str:
     """The cache file of a completed run's jobs."""
     return "jobs-%s-%s.json" % (run["id"], attempt_of(run))
@@ -235,8 +231,7 @@ class GitHub:
 
     def jobs(self, run: Record) -> List[Record]:
         fetch = partial(self._fetch_jobs, run)
-        done = is_completed(run)
-        if done:
+        if run.get("status") == "completed":
             return self.cached(jobs_cache_name(run), fetch)
         return fetch()
 

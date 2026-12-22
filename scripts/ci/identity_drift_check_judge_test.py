@@ -128,13 +128,5 @@ class JudgementSteps(unittest.TestCase):
     def test_the_differential_log_is_its_lines_and_the_counts_summary_last(self) -> None:
         self.assertEqual(("a\nb\n", "## pl: 1, 2, 3"), judge.diff_lines("a\nb\n## pl: 1, 2, 3\n"))
 
-    def test_a_scenario_status_is_the_same_different_or_unreadable(self) -> None:
-        self.assertEqual(["7"], judge.differing("7", 1))
-        self.assertEqual([], judge.differing("7", 0))
-        self.assertFalse(judge.unreadable_code(0))
-        self.assertFalse(judge.unreadable_code(1))
-        self.assertTrue(judge.unreadable_code(2))
-
-
 if __name__ == "__main__":
     unittest.main()

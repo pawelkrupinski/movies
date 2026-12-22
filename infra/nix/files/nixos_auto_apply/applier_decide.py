@@ -164,15 +164,11 @@ def record_deployment(metrics: Metrics) -> None:
                   help_text="When this host last actually switched to a new closure.")
 
 
-def verification_blocker(failure: str) -> tuple[str, str] | None:
-    """`(reason, detail)` blocking a switch that finished but left the host worse off, None when `failure` is empty."""
-    return ("verification_failed", failure) if failure else None
-
-
 def activation_blocker(args: argparse.Namespace, facts: PassFacts) -> tuple[str, str] | None:
     """Switches to the candidate: `(reason, detail)` of what blocked it, None when it took and held."""
     try:
-        return verification_blocker(activate(pathlib.Path(facts.candidate), args.rollback_on_failure))
+        failure = activate(pathlib.Path(facts.candidate), args.rollback_on_failure)
+        return ("verification_failed", failure) if failure else None  # it switched but left the host worse off
     except SwitchFailed as exc:
         return "switch_failed", str(exc)
 

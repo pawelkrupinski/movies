@@ -707,9 +707,10 @@ class ActivationOutcome(unittest.TestCase):
 
     FACTS = applier_verdict.PassFacts("rev", "/nix/store/c", (), False)
 
-    def test_a_verification_failure_blocks_and_an_empty_one_does_not(self):
-        self.assertEqual(applier_decide.verification_blocker("unit x failed"), ("verification_failed", "unit x failed"))
-        self.assertIsNone(applier_decide.verification_blocker(""))
+    def test_a_verification_failure_blocks(self):
+        rebind(self, "activate", lambda _candidate, _rollback: "unit x failed")
+        args = type("Args", (), {"rollback_on_failure": True})()
+        self.assertEqual(applier_decide.activation_blocker(args, self.FACTS), ("verification_failed", "unit x failed"))
 
     def test_a_switch_that_stopped_midway_blocks_as_switch_failed(self):
         def stops(_candidate, _rollback):

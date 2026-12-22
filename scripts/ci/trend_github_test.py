@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from typing import Any, Callable, List
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
@@ -56,8 +57,19 @@ class PagesTest(unittest.TestCase):
     def test_a_runs_jobs_cache_name_follows_its_attempt(self) -> None:
         self.assertEqual("jobs-7-1.json", tg.jobs_cache_name({"id": 7}))
         self.assertEqual("jobs-7-3.json", tg.jobs_cache_name({"id": 7, "run_attempt": 3}))
-        self.assertTrue(tg.is_completed({"status": "completed"}))
         self.assertEqual(["a", "b"], tg.job_items([{"jobs": ["a"]}, {"jobs": ["b"]}]))
+
+    def test_only_a_completed_runs_jobs_are_read_through_the_cache(self) -> None:
+        class Hub(tg.GitHub):
+            def cached(self, name: str, compute: Callable[[], Any]) -> Any:
+                return ["cached " + name]
+
+            def _fetch_jobs(self, run: tg.Record) -> List[tg.Record]:
+                return [{"fetched": run["id"]}]
+
+        hub = Hub("o/r", {}, cache_dir="/nonexistent", token="t")
+        self.assertEqual(["cached jobs-7-1.json"], hub.jobs({"id": 7, "status": "completed"}))
+        self.assertEqual([{"fetched": 7}], hub.jobs({"id": 7, "status": "in_progress"}))
 
     def test_metrics_lines_count_only_when_one_names_a_runner(self) -> None:
         self.assertIsNone(tg.named_runner([{"x": 1}]))

@@ -29,11 +29,6 @@ from identity_tooling import identity_what_if_transient as transient
 Context = ctx_module.Context
 
 
-def teed(tee: bool, stdout: str) -> bool:
-    """Whether a command's stdout goes to the verdict: asked for, and not empty."""
-    return bool(tee and stdout)
-
-
 def refreshes_marker(store: str, ref: str) -> bool:
     """Whether a takes diff refreshes the daily full row's marker: a store is named and the run is on main."""
     return bool(store) and ref == "refs/heads/main"
@@ -163,7 +158,7 @@ class Verdict:
 
     def show(self, tee: bool, stdout: str) -> None:
         """The command's stdout to the verdict, when asked for and there is any."""
-        if teed(tee, stdout):
+        if tee and stdout:
             self.ctx.tee(stdout.rstrip("\n"), self.part)
 
     def named(self) -> List[str]:
