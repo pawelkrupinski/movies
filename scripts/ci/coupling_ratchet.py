@@ -111,7 +111,8 @@
 # `--update` records it in the same push (no trailer) -- so an update writes only the rows its own change moved. The
 # baseline's `module-edge` rows hold their pair alone, at 1 (`update` writes no weight: the count is the report's).
 #
-# A row is `kind<TAB>key<TAB>value`; `#` lines are comments (the library's bytecode/Coupling.scala's BaselineHeader has the kinds).from __future__ import annotations
+# A row is `kind<TAB>key<TAB>value`; `#` lines are comments (the library's bytecode/CouplingBaseline.scala's BaselineHeader has the kinds).
+from __future__ import annotations
 
 import argparse
 import os
