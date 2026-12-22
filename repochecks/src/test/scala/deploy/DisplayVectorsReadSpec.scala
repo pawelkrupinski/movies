@@ -14,6 +14,8 @@ import java.nio.file.Path
  *  client reads alone without saying why, all fail -- so a new vector read by only some clients cannot land. */
 class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
 
+  import DisplayVectorsReadSpec.loads
+
   private val Clients = Seq("web", "ios", "android")
 
   /** Each client's test trees (declared as literals, SourceTrees' rule). The web's include `testkit`, which holds
@@ -47,10 +49,29 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
 
   /** Source files of a client's test trees that LOAD `vector`. */
   private def readersIn(client: String, vector: String): Seq[String] =
-    sources(client).collect { case (path, text) if DisplayVectorsReadSpec.loads(text, vector) => path.toString }
+    sources(client).collect { case (path, text) if loads(text, vector) => path.toString }
 
   private def vectorFiles: Seq[String] =
     RepoFile.filesUnder("test/resources").filter(f => f.endsWith(".json") && f.count(_ == '/') == 2).map(_.split('/').last).sorted
+
+  private val sample = "rating-score.json"
+
+  "a load of a vector" should "count the loader call and the resource path of each client" in {
+    loads(s"""let v = try SharedVectors.load("$sample", as: Vectors.self)""", sample) shouldBe true
+    loads(s"""it.resolve("test/resources/$sample")""", sample) shouldBe true
+    loads(s"""RepoFile.locate("test/resources/$sample")""", sample) shouldBe true
+  }
+
+  it should "not count a line comment, a doc comment or a block comment that names the vector" in {
+    loads(s"""// reads "$sample"\nval x = 1""", sample) shouldBe false
+    loads(s"""/// held to `test/resources/$sample`, "$sample"\nval x = 1""", sample) shouldBe false
+    loads(s"""/** the "$sample" vectors\n * "test/resources/$sample" */\nval x = 1""", sample) shouldBe false
+  }
+
+  it should "not count a test title or another file that merely contains the name" in {
+    loads(s""""the pill" should "read as $sample says" in {}""", sample) shouldBe false
+    loads("""SharedVectors.load("other-rating-score.json")""", sample) shouldBe false
+  }
 
   "every vector a client's tests read" should "have a row in display-vectors.tsv" in {
     val named = Clients.flatMap(client => vectorFiles.filter(v => readersIn(client, v).nonEmpty)).toSet
@@ -77,7 +98,7 @@ class DisplayVectorsReadSpec extends AnyFlatSpec with Matchers {
         for (file <- files) {
           withClue(s"$file of $client: ") {
             sources(client).find(entry => entry._1.toString == file || entry._1.toString.endsWith("/" + file)).map(_._2) match {
-              case Some(text) => DisplayVectorsReadSpec.loads(text, row.vector) shouldBe true
+              case Some(text) => loads(text, row.vector) shouldBe true
               case None       => fail(s"$file is no test source of $client")
             }
           }
