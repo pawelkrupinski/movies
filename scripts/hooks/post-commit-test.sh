@@ -8,6 +8,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 testroot="$(cd "$(mktemp -d)" && pwd -P)"; trap 'rm -rf "$testroot"' EXIT
 fails=0
+# A commit outside run-script-tests has no PYTHONDONTWRITEBYTECODE: the hook alone must keep bytecode out.
+unset PYTHONDONTWRITEBYTECODE
 check() { # <what> <expected> <actual>
   if [ "$2" = "$3" ]; then printf '  \033[32m✓\033[0m %s\n' "$1"
   else printf '  \033[31m✗\033[0m %s\n      expected: %s\n      actual:   %s\n' "$1" "$2" "$3"; fails=$((fails + 1)); fi
@@ -27,11 +29,17 @@ if "refuse" in subject:
 PY
 printf 'scripts/\n' >> "$repo/.git/info/exclude"
 scratch_git "$repo" config core.hooksPath scripts/hooks
+# The rules import a module beside them, as commit_rules.py does: running them leaves no __pycache__ in the checkout.
+printf 'import rules_helper  # noqa: F401\n' | cat - "$repo/scripts/ci/commit_rules.py" > "$testroot/rules" &&
+  mv "$testroot/rules" "$repo/scripts/ci/commit_rules.py"
+: > "$repo/scripts/ci/rules_helper.py"
 echo a > "$repo/a.txt"; scratch_git "$repo" add a.txt; scratch_git "$repo" commit -qm base 2> "$testroot/err"
 check "a root commit (no parent) is not judged" 0 "$(wc -l < "$testroot/err" | tr -d ' ')"
 
 echo b >> "$repo/a.txt"; scratch_git "$repo" commit -qam "passes" 2> "$testroot/err"
 check "a commit the rules pass: nothing said" 0 "$(wc -l < "$testroot/err" | tr -d ' ')"
+check "...and the rules they ran wrote no bytecode into the checkout" "no" \
+  "$([ -d "$repo/scripts/ci/__pycache__" ] && echo yes || echo no)"
 
 echo c >> "$repo/a.txt"; scratch_git "$repo" commit -qam "refuse me" 2> "$testroot/err"
 check "a refused commit is still made" "refuse me" "$(scratch_git "$repo" log -1 --format=%s)"

@@ -133,6 +133,17 @@ class GeneratedListsTest(PreCommitCase):
         self.assertIn("pre-commit: scripts/ci/gating_checks.py sync failed", done.stderr)
 
 
+class NoBytecodeTest(PreCommitCase):
+    def test_the_hook_and_the_lists_it_regenerates_leave_no_bytecode_in_the_checkout(self):
+        self.write("wt/.github/convergence-paths.txt", "# paths\nworker/src/main/**\n")
+        self.write("wt/.github/workflows/identity-model-convergence.yml", "jobs: {}\n")
+        self.git(self.wt, "add", "-f", ".github")
+        done = self.commit_in(self.wt, "lists regenerated", env={"PYTHONDONTWRITEBYTECODE": None})
+        self.assertEqual(0, done.code, done.output)
+        left = [d for d, _, _ in os.walk(os.path.join(self.wt, "scripts")) if os.path.basename(d) == "__pycache__"]
+        self.assertEqual([], left)
+
+
 class AmendGuardTest(PreCommitCase):
     def test_an_amend_of_a_commit_origin_holds_is_refused_unless_allowed(self):
         self.git(self.wt, "update-ref", "refs/remotes/origin/main", "HEAD")

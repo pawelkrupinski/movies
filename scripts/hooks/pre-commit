@@ -15,6 +15,7 @@ import sys
 from dataclasses import dataclass
 from typing import Callable, Mapping, Sequence
 
+sys.dont_write_bytecode = True  # a hook runs in an agent's checkout: its imports leave no __pycache__ there
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from processes import machine  # noqa: E402
 
@@ -76,7 +77,7 @@ def wanted(top: str, script: str, listed: str) -> bool:
 
 def ran(top: str, script: str, arguments: Sequence[str], listed: str) -> bool:
     """The list written by its script from the checkout's top, then added to the commit; False when either step failed."""
-    commands = [["python3", script, *arguments], ["git", "add", listed]]
+    commands = [["python3", "-B", script, *arguments], ["git", "add", listed]]
     return all(machine.status(command, cwd=top, out=sys.stderr) == 0 for command in commands)
 
 

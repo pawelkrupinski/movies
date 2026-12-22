@@ -15,7 +15,7 @@ rules="$top/scripts/ci/commit_rules.py"
 [ -f "$rules" ] && command -v python3 > /dev/null || exit 0
 git rev-parse -q --verify HEAD^ > /dev/null || exit 0
 for rule in allowlists driftguards; do
-  if ! out="$(cd "$top" && python3 "$rules" "$rule" --range HEAD^..HEAD 2>&1)"; then
+  if ! out="$(cd "$top" && python3 -B "$rules" "$rule" --range HEAD^..HEAD 2>&1)"; then
     {
       echo "post-commit: the commit just made breaks the '$rule' rule the landing precheck refuses on:"
       printf '%s\n' "$out" | sed 's/^/  /'
