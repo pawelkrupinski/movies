@@ -62,7 +62,7 @@ import pl.kinowo.ui.common.FullScreenPoster
 import pl.kinowo.ui.common.LocalCitySlug
 import pl.kinowo.ui.common.LocalShareOrigin
 import pl.kinowo.ui.common.LocalFilmDetailStyle
-import pl.kinowo.ui.common.LocalImpliedVersion
+import pl.kinowo.ui.common.LocalCountryCode
 import pl.kinowo.ui.common.MetaPills
 import pl.kinowo.ui.common.PosterImage
 import pl.kinowo.ui.common.RatingBadges
@@ -200,7 +200,7 @@ fun DetailScreen(film: Film?, details: FilmDetails?, onBack: () -> Unit) {
             if (film.showings.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.showings_header), fontSize = style.showingsHeaderFontSize, fontWeight = FontWeight.SemiBold, color = Color.White)
-                    val implied = LocalImpliedVersion.current
+                    val implied = FilmTagPills.IMPLIED_VERSIONS[LocalCountryCode.current]
                     TagPills(FilmTagPills.rowsOf(film.showings, implied), selectedTags) { token ->
                         selectedTags = if (token in selectedTags) selectedTags - token else selectedTags + token
                     }
