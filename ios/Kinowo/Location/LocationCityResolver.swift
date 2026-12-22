@@ -234,7 +234,8 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
         Task {
             let cached = await heldFix()
             guard isAwaitingOutcome else { return }
-            let held = cached.map { ($0, age(of: $0)) }
+            let now = clock.now()
+            let held = cached.map { ($0, Self.age(of: $0, at: now)) }
             switch HeldFixRoute.of(held, maxAge: maxCachedFixAge) {
             case .use(let fix, age: let age):
                 log.notice("gate: using the fix CoreLocation already held (\(Int(age), privacy: .public)s old)")
@@ -272,8 +273,8 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
         }
     }
 
-    private func age(of location: CLLocation) -> TimeInterval {
-        max(0, clock.now().timeIntervalSince(location.timestamp))
+    private static func age(of location: CLLocation, at now: Date) -> TimeInterval {
+        max(0, now.timeIntervalSince(location.timestamp))
     }
 
     private func deliver(_ location: CLLocation) {
@@ -349,7 +350,7 @@ final class LocationCityResolver: NSObject, ObservableObject, CLLocationManagerD
             let stale = await heldFix(within: staleFixReadTimeout)
             guard isAwaitingOutcome else { return }
             if let stale {
-                log.notice("gate: no fresh fix — falling back to a \(Int(self.age(of: stale)), privacy: .public)s-old one")
+                log.notice("gate: no fresh fix — falling back to a \(Int(Self.age(of: stale, at: self.clock.now())), privacy: .public)s-old one")
                 deliver(stale)
                 return
             }
