@@ -6767,7 +6767,7 @@ class PageJsBehaviourSpec extends AnyFlatSpec with Matchers with ServedPageSuite
   }
 
   it should "keep only the slots carrying a pressed tag of every kind pressed, and give them all back" in {
-    val all = tools.TaggedFormatsFilm.Formats ++ tools.TaggedFormatsFilm.Formats :+ tools.TaggedFormatsFilm.LoneFormat
+    val all = (tools.TaggedFormatsFilm.Formats ++ tools.TaggedFormatsFilm.Formats).toVector :+ tools.TaggedFormatsFilm.LoneFormat
     onPath("/movie-tags") { page =>
       pressTag(page, "3D")
       shownSlotFormats(page) shouldBe all.filter(_.startsWith("3D"))
