@@ -105,11 +105,6 @@ class Widening:
             self.give(self.held.pop())
 
 
-def pending(running: Sequence[Running], upcoming: Sequence[int]) -> bool:
-    """Whether any run is going or still to start."""
-    return bool(running or upcoming)
-
-
 @dataclass
 class Pool:
     """The run: its plan, the environment its tests get, and each finished run's result."""
@@ -203,7 +198,7 @@ class Pool:
         """Every planned run, at most `jobs` at once, each reported as it ends."""
         running: List[Running] = []
         upcoming = list(range(len(self.plan.paths)))
-        while pending(running, upcoming):
+        while running or upcoming:
             self.round(running, upcoming, report)
         self.release_widening()
 

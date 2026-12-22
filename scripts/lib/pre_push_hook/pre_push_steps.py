@@ -61,11 +61,6 @@ def verify_extras(readers_hold: bool, unit_plan: Optional[List[str]], checks: Se
     return VerifyExtras("1" if readers_hold else "", ["sbt", *chosen] if unit_plan and "sbt" not in chosen else chosen)
 
 
-def readers_wanted(checks: Sequence[str], paths: Sequence[str], runner_text: str) -> bool:
-    """Whether the readers question is asked: the script tests are not run anyway, a path changed, and the runner has --readers."""
-    return not ("scripttests" in checks or not paths or "--readers" not in runner_text)
-
-
 def blocked_notes(failed: Sequence[str], seconds: int, baseline_note: str) -> List[str]:
     """What to warn of a blocked push: the baseline's note when there is one, then the failed checks and how to bypass."""
     blocked = (f"blocked by:{''.join(' ' + c for c in failed)} ({seconds}s). Fix, or bypass "

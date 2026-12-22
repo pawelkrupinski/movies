@@ -8,7 +8,7 @@ import shutil
 import sys
 import tempfile
 import unittest
-from typing import List, Optional
+from typing import List, MutableMapping, Optional, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pre_push_hook import pre_push_checks as checks  # noqa: E402
@@ -22,9 +22,11 @@ class Starting:
 
     def __init__(self, code: int) -> None:
         self.code, self.started = code, []  # type: int, List[str]
+        self.outputs = []  # type: List[Optional[str]]
 
     def start(self, check: str, env: Optional[dict] = None, output: Optional[str] = None) -> int:
         self.started.append(check)
+        self.outputs.append(output)
         return self.code
 
 
@@ -35,8 +37,16 @@ class OutcomeTest(unittest.TestCase):
         self.assertEqual(checks.Outcome.FAILED, checks.outcome_of(1, ""))
 
     def test_the_variables_a_check_adds_go_over_the_runs_own(self) -> None:
-        self.assertEqual({"A": "2", "B": "3"}, checks.overridden({"A": "1"}, {"A": "2", "B": "3"}))
-        self.assertEqual({"A": "1"}, checks.overridden({"A": "1"}, None))
+        class Capturing(checks.Processes):
+            def started(self, argv: Sequence[str], env: MutableMapping[str, str]) -> int:
+                self.seen = dict(env)
+                return 0
+
+        run = Capturing("/h/hook", Files.in_memory(), {"A": "1"}, "/", "/state", names=["lint"])
+        run.start("lint", {"A": "2", "B": "3"})
+        self.assertEqual({"A": "2", "B": "3"}, run.seen)
+        run.start("lint")
+        self.assertEqual({"A": "1"}, run.seen)
 
 
 class SettleTest(unittest.TestCase):
@@ -48,6 +58,13 @@ class SettleTest(unittest.TestCase):
 
     def texts(self, loop: checks.Loop) -> List[str]:
         return [text for _, text, _ in loop.say.lines]  # type: ignore[attr-defined]
+
+    def test_a_check_output_is_captured_only_under_a_known_red_baseline(self) -> None:
+        plain, red = self.loop(), self.loop("baseline")
+        checks.run_one(plain, "lint")
+        checks.run_one(red, "lint")
+        self.assertEqual([None], plain.checks.outputs)  # type: ignore[attr-defined]
+        self.assertEqual([f"{self.tmp}/output.lint"], red.checks.outputs)  # type: ignore[attr-defined]
 
     def test_an_ok_check_is_said_and_marked(self) -> None:
         loop = self.loop()

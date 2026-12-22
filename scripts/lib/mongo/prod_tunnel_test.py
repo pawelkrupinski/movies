@@ -298,10 +298,18 @@ class TunnelDecisionsTest(unittest.TestCase):
         self.assertEqual(126, self.tunnel.exit_status_of(PermissionError(13, "denied")))
 
     def test_the_tunnels_lines_go_to_stderr_only_when_the_plan_keeps_stdout_for_the_command(self) -> None:
-        quiet = self.tunnel.Plan("t", {}, [], "", lines_to_stderr=True)
-        loud = self.tunnel.Plan("t", {}, [], "")
-        self.assertIs(sys.stderr, self.tunnel.tunnel_stream(quiet))
-        self.assertIs(sys.stdout, self.tunnel.tunnel_stream(loud))
+        class Speaking:
+            port = "28000"
+
+            def ensure(self) -> bool:
+                print("tunnel line")
+                return False
+
+        for quiet, stdout, stderr in ((True, "", "tunnel line\nhint\n"), (False, "tunnel line\n", "hint\n")):
+            plan = self.tunnel.Plan("t", {}, [], "hint", lines_to_stderr=quiet)
+            with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(1, self.tunnel.run_through(plan, Speaking(), {}, {}))  # type: ignore[arg-type]
+            self.assertEqual((stdout, stderr), (out.getvalue(), err.getvalue()))
 
 
 if __name__ == "__main__":

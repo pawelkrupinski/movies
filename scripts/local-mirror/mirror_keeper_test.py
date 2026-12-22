@@ -64,7 +64,9 @@ class DatabaseSelectionTest(unittest.TestCase):
 
     def test_the_supervise_role_is_told_whether_to_reseed(self) -> None:
         import mirror
-        self.assertEqual(["1", "0"], [mirror.reseed_flag(True), mirror.reseed_flag(False)])
+        for force, flag in ((True, "1"), (False, "0")):
+            parent = types.SimpleNamespace(force=force, spawn=lambda *argv: argv)
+            self.assertEqual([("--supervise", "kinowo", flag)], mirror.Parent.spawn_supervisors(parent, ["kinowo"]))  # pyright: ignore[reportArgumentType]
 
     def test_the_targets_file_goes_in_tmpdir_else_tmp(self) -> None:
         import mirror

@@ -22,7 +22,6 @@ import re
 import sys
 import tarfile
 from dataclasses import dataclass
-from itertools import repeat
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple, cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -113,7 +112,8 @@ def pinned_python(runner: tool_process.Runner, env: Mapping[str, str], files: to
     exports = os.path.join(ROOT, EXPORTS)
     target = os.path.join(exports, head_commit(runner, env))
     for destination, tree in pinned_trees(head_library(runner, env), exports, target):
-        list(map(export_file, repeat(files), repeat(destination), tree, tree.values()))
+        for path, data in tree.items():
+            export_file(files, destination, path, data)
     return target
 
 

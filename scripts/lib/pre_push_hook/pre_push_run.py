@@ -260,8 +260,8 @@ class Run:
         """Whether a changed path is one a REPO-WIDE self-test reads (run-script-tests --reads: their globs), when the
         script tests are not run anyway."""
         runner = "scripts/run-script-tests"
-        if not steps.readers_wanted(self.checks, self.paths, self.files.read_text_or(runner, "")):
-            return False
+        if "scripttests" in self.checks or not self.paths or "--readers" not in self.files.read_text_or(runner, ""):
+            return False  # run anyway, nothing changed, or an older runner without --readers
         return pushed.readers_selected(self.reader_globs(runner), self.paths)
 
     def reader_globs(self, runner: str) -> List[str]:

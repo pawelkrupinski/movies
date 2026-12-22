@@ -25,7 +25,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Sequence
+from typing import Callable, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
@@ -120,17 +120,10 @@ def any_line(files: tool_files.Files, path: str) -> Optional[str]:
     return lines[0] if lines else None
 
 
-def grep_argv(wait: Wait) -> List[str]:
-    return ["grep", "-m1", "-F" if wait.fixed else "-E", "--", wait.fixed or wait.pattern, wait.file]
-
-
-def first_of(code: int, out: str) -> Optional[str]:
-    return out.splitlines()[0] if code == 0 and out else None
-
-
 def grep_line(wait: Wait) -> Optional[str]:
     """The first line grep -F (--contains) or grep -E (the pattern) finds; None while there is none or no file."""
-    return first_of(*machine.output(grep_argv(wait)))
+    code, out = machine.output(["grep", "-m1", "-F" if wait.fixed else "-E", "--", wait.fixed or wait.pattern, wait.file])
+    return out.splitlines()[0] if code == 0 and out else None
 
 
 def first_match(wait: Wait, files: tool_files.Files) -> Optional[str]:

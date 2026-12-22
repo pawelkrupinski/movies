@@ -6,9 +6,12 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from typing import List
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pre_push_hook import pre_push_steps as steps  # noqa: E402
+from pre_push_hook.pre_push_run import Run  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 
 class PushSourceTest(unittest.TestCase):
@@ -47,10 +50,17 @@ class VerifyExtrasTest(unittest.TestCase):
         self.assertEqual(steps.VerifyExtras("", ["x"]), steps.verify_extras(False, [], ["x"]))
 
     def test_the_readers_are_asked_only_when_the_script_tests_are_not_run_anyway(self) -> None:
-        self.assertTrue(steps.readers_wanted(["sbt"], ["a"], "has --readers"))
-        self.assertFalse(steps.readers_wanted(["scripttests"], ["a"], "has --readers"))
-        self.assertFalse(steps.readers_wanted(["sbt"], [], "has --readers"))
-        self.assertFalse(steps.readers_wanted(["sbt"], ["a"], "an older runner"))
+        def holds(checks: List[str], paths: List[str], runner_text: str) -> bool:
+            run = Run.__new__(Run)  # only what readers_hold reads: the checks, the paths, the runner's text, its --reads globs
+            run.checks, run.paths, run.files = checks, paths, Files.in_memory()
+            run.files.write_text("scripts/run-script-tests", runner_text)
+            run.reader_globs = lambda runner: ["a"]  # type: ignore[method-assign]
+            return run.readers_hold()
+
+        self.assertTrue(holds(["sbt"], ["a"], "has --readers"))
+        self.assertFalse(holds(["scripttests"], ["a"], "has --readers"))
+        self.assertFalse(holds(["sbt"], [], "has --readers"))
+        self.assertFalse(holds(["sbt"], ["a"], "an older runner"))
 
     def test_the_banner_counts_one_path_for_none(self) -> None:
         self.assertEqual("a b — for 1 changed path(s)", steps.run_banner(["a", "b"], []))

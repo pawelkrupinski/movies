@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The pure steps of the script-test pool, run and Linux slots: what is pending, how many burners, which slot attempt held.
+"""The pure steps of the script-test pool, run and Linux slots: how many burners, which slot attempt held.
 
     python3 scripts/lib/script_tests/script_tests_steps_test.py
 """
@@ -10,14 +10,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from script_tests import script_tests_linux, script_tests_pool, script_tests_run  # noqa: E402
-
-
-class PoolStepsTest(unittest.TestCase):
-    def test_runs_are_pending_while_any_is_going_or_to_start(self) -> None:
-        self.assertTrue(script_tests_pool.pending([object()], []))  # type: ignore[list-item]
-        self.assertTrue(script_tests_pool.pending([], [1]))
-        self.assertFalse(script_tests_pool.pending([], []))
+from script_tests import script_tests_linux, script_tests_run  # noqa: E402
 
 
 class RunStepsTest(unittest.TestCase):

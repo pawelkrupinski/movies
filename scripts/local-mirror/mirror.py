@@ -73,11 +73,6 @@ def last_line_words(output: str) -> List[str]:
     return lines[-1].split() if lines else []
 
 
-def reseed_flag(force: bool) -> str:
-    """The supervise role's third argument: "1" to re-seed from scratch, "0" to resume."""
-    return "1" if force else "0"
-
-
 class Parent:
     def __init__(self, settings: Settings, force: bool, files: Files) -> None:
         self.files = files
@@ -158,7 +153,7 @@ class Parent:
 
     def spawn_supervisors(self, databases: List[str]) -> List["subprocess.Popen[bytes]"]:
         """One supervisor per database, each re-seeding from scratch when --reseed was given."""
-        flag = reseed_flag(self.force)
+        flag = "1" if self.force else "0"  # the supervise role's third argument: re-seed from scratch, or resume
         return [self.spawn("--supervise", db, flag) for db in databases]
 
     def background(self, work: Callable[..., None], *args: str) -> None:

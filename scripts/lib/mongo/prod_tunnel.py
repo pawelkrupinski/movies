@@ -357,14 +357,9 @@ def child_environment(plan: Plan, env: Mapping[str, str], exports: Mapping[str, 
     return {**plan.defaults, **inherited, **exports, "PROD_TUNNEL_PORT": port}
 
 
-def tunnel_stream(plan: Plan) -> Any:
-    """Where the tunnel's own lines go: stderr when the plan keeps stdout for the command's."""
-    return sys.stderr if plan.lines_to_stderr else sys.stdout
-
-
 def run_through(plan: Plan, tunnel: ProdTunnel, env: Mapping[str, str], exports: Mapping[str, str]) -> int:
     """The command run once prod answers through the tunnel; 1 (with the hint) when it does not."""
-    with redirect_stdout(tunnel_stream(plan)):
+    with redirect_stdout(sys.stderr if plan.lines_to_stderr else sys.stdout):  # stdout stays the command's when the plan says so
         answered = tunnel.ensure()
     if not answered:
         print(plan.hint, file=sys.stderr)

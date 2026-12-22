@@ -33,11 +33,6 @@ def no_names() -> List[str]:
     return []
 
 
-def overridden(base: Mapping[str, str], extra: Optional[Mapping[str, str]]) -> Dict[str, str]:
-    """`base` with `extra`'s variables over it (none: as it is)."""
-    return dict(base, **(extra or {}))
-
-
 class Starter(Protocol):
     """What the check loop calls: a check by name, its status."""
     state: Dict[str, Value]
@@ -62,7 +57,7 @@ class Processes:
         if check not in self.names:
             return UNKNOWN
         self.files.replace_text(self.state_file, json.dumps(self.state))
-        return self.started(self.argv(check, output), overridden(self.env, env))
+        return self.started(self.argv(check, output), dict(self.env, **(env or {})))  # the check's own variables over the run's
 
     def argv(self, check: str, output: Optional[str]) -> List[str]:
         script = f"{os.path.dirname(self.hook)}/../pre_push.py"
@@ -121,11 +116,6 @@ def step_mark(loop: Loop, check: str, edge: str, epoch: float, verdict: str = ""
     loop.say.log(f"STEP {check} {edge} {epoch:.1f}" + (f" {verdict}" if verdict else ""))
 
 
-def output_path(loop: Loop, check: str) -> Optional[str]:
-    """Where a check's output is captured: only under a known-red baseline, which reads it."""
-    return f"{loop.tmp}/output.{check}" if loop.baseline else None
-
-
 def replayed(loop: Loop, output: Optional[str]) -> None:
     """The captured output said as the check printed it."""
     if output:
@@ -177,7 +167,7 @@ def run_one(loop: Loop, check: str) -> None:
     stall, progress = f"{loop.tmp}/stalled.{check}", f"{loop.tmp}/progress.{check}"
     marks = {"KINOWO_PROGRESS_FILE": progress, "KINOWO_STALL_FILE": stall, "KINOWO_GOV_ADMIT_SECONDS": admit_bound(loop)}
     dog = watchdog(loop, check, stall, progress)
-    output = output_path(loop, check)
+    output = f"{loop.tmp}/output.{check}" if loop.baseline else None  # captured only under a known-red baseline, which reads it
     loop.say.flush()
     code = loop.checks.start(check, env=marks, output=output)
     replayed(loop, output)
