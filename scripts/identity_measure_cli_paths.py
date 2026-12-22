@@ -128,7 +128,7 @@ class TakePaths:
         if not self.c.files.is_file(self.c.measured(run, "downloaded")):
             return False
         directories = artifact_directories(self.c.files, artifacts)
-        named = list(map(lambda d: named_recording(self.c.files, os.path.join(artifacts, d, "recording.txt")), directories))
+        named = [named_recording(self.c.files, os.path.join(artifacts, d, "recording.txt")) for d in directories]
         return holds_countries(self.c.state.countries, set(directories), named)
 
     def unmoved(self, a: str, b: str, patterns: str) -> bool:

@@ -20,7 +20,6 @@ import os
 import io
 import re
 import sys
-from functools import partial
 from typing import Mapping, Optional, Sequence
 
 from vcs import tool_dispatch
@@ -79,10 +78,6 @@ def required_run(run: Optional[str], push: str, branch: str) -> str:
     return run
 
 
-def step_ok(git: tool_git.Git, step: Sequence[str]) -> bool:
-    return git.ok(*step, quiet=True)
-
-
 def commit_tree(git: tool_git.Git, tree: Optional[str], commit: str, message: str) -> Optional[str]:
     """The commit of `tree` over `commit` (stripped), None when there is no tree or git made none."""
     out = git.out("commit-tree", tree.strip(), "-p", commit, "-m", message, quiet=True) if tree else None
@@ -91,7 +86,7 @@ def commit_tree(git: tool_git.Git, tree: Optional[str], commit: str, message: st
 
 def laid_over_index(git: tool_git.Git, remote: str, commit: str, prefix: str) -> Optional[str]:
     """Main's CI tree laid over `commit` in git's index, committed; None when a step or the commit failed."""
-    laid = all(map(partial(step_ok, git), main_ci_steps(remote, commit)))
+    laid = all(git.ok(*step, quiet=True) for step in main_ci_steps(remote, commit))
     if not laid:
         return None
     return commit_tree(git, git.out("write-tree", quiet=True), commit, main_ci_message(prefix, remote, commit))

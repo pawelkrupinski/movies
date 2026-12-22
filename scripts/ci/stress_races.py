@@ -132,7 +132,7 @@ class SbtHost:
 
     def dump_jvms(self) -> str:
         pids = self.jvm_pids()
-        return dumps_text(pids, list(map(self.thread_dump, pids)))
+        return dumps_text(pids, [self.thread_dump(pid) for pid in pids])
 
     def thread_dump(self, pid: str) -> str:
         return ci_machine.run(["jcmd", pid, "Thread.print"], stdout=ci_machine.PIPE, stderr=ci_machine.STDOUT).stdout

@@ -250,7 +250,7 @@ class Bisect:
         if not undecided(left, newest_bad):
             self.finish_exact(newest_bad, f"after {replays} bisection replay(s)")
             return
-        self.verdict(*stop_lines(left, skips, list(map(self.describe, left)), replays, self.env.get("MAX_STEPS") or "3",
+        self.verdict(*stop_lines(left, skips, [self.describe(sha) for sha in left], replays, self.env.get("MAX_STEPS") or "3",
                                  self.env.get("BUDGET_MINUTES") or "90"))
 
     def describe(self, sha: str) -> str:

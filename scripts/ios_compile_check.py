@@ -121,7 +121,8 @@ def built(checkout: Checkout, what: str, ok: str, errors: str, argv: Sequence[st
     code = checkout.runner.run(checkout.command(argv, log=out, input=stdin))
     outcome = build_outcome(code, files.read_text(out, errors="replace"), errors, out)
     sys.stderr.write(outcome.shown)
-    list(map(warn, outcome.warnings))
+    for warning in outcome.warnings:
+        warn(warning)
     if outcome.passed:
         files.remove(out)
         log(ok)

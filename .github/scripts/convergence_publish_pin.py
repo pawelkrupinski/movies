@@ -143,8 +143,9 @@ class Pin:
 
     def no_finding(self, code: str) -> None:
         files = self.findings_files(code)
-        alerts, refusal = findings_verdict(code, self.run, self.directory, files, list(map(self.publish.files.read_text, files)))
-        list(map(self.publish.say, alerts))
+        alerts, refusal = findings_verdict(code, self.run, self.directory, files, [self.publish.files.read_text(path) for path in files])
+        for alert in alerts:
+            self.publish.say(alert)
         if refusal is not None:
             raise Refused(refusal)
 
