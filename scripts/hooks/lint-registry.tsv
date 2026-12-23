@@ -67,7 +67,7 @@ scrapers:clients.glitterfish.GlitterfishFilmPageSpec	test/resources/fixtures/gli
 scrapers:services.cinemas.uk.GlitterfishWireSpec	test/resources/fixtures/glitterfish/*
 scrapers:services.cinemas.uk.SchemaOrgWireSpec	test/resources/fixtures/cinesync/* test/resources/fixtures/tivoli-wimborne/* test/resources/fixtures/holyhead-cinema/*
 scrapers:services.cinemas.uk.MonadWireSpec	test/resources/fixtures/mareel-lerwick/tickets.shetlandarts.org/sales/Ajax/Ajax.svc/FolderGetChildrenPaged.d7b07d36.json test/resources/fixtures/cross-hands-hall/crosshandshallandcinema.co.uk/store/films.550cf10e.json
-scrapers:clients.kino_jok.KinoJOKClientSpec	test/resources/fixtures/kino-jok-runs/*
+scrapers:clients.kino_jok.KinoJOKClientSpec	test/resources/fixtures/kino-jok-runs/* test/resources/fixtures/kino-jok/*
 scrapers:clients.tools.ToolMainsSpec	scrapers/src/test/scala/*
 scrapers:clients.wtwcinemas.JacroFilmPageSpec	test/resources/fixtures/reel/reelcinemas.co.uk/burnley/film/* test/resources/fixtures/wtw-cinemas/wtwcinemas.co.uk/*
 scrapers:services.cinemas.FilmwebCinemaIdResolverSpec	-	a parser spec reading its captured fixtures by name, no lint: scrapers' unit tests run it
