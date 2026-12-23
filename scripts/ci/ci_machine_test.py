@@ -299,9 +299,6 @@ class MoreFiles(unittest.TestCase):
     def test_glob_characters_of_a_path_are_made_literal(self) -> None:
         self.assertEqual("/a/[[]x][*]", ci_machine.glob_escape("/a/[x]*"))
 
-    def test_glob_characters_of_a_path_are_made_literal(self) -> None:
-        self.assertEqual("/a/[[]x]*", ci_machine.glob_escape("/a/[x]*") .replace("[*]", "*"))
-
     def test_a_private_file_is_made_for_its_owner_alone(self) -> None:
         with ci_machine.scratch() as directory:
             path = os.path.join(directory, "k")
