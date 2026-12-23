@@ -276,6 +276,9 @@ object OgCardRenderer {
 
   private val BaseQuality = 0.95f
 
+  /** `img` as a JPEG at `quality`, default chroma sampling — the poster cache's encoding. */
+  def encodeAtQuality(img: BufferedImage, quality: Float): Array[Byte] = toJpeg(img, quality)
+
   /** Test seam: an encode at any quality and chroma sampling, for the measurement behind [[encodeBase]]. */
   private[tools] def encodeWith(img: BufferedImage, quality: Float, fullChroma: Boolean): Array[Byte] = toJpeg(img, quality, fullChroma)
 

@@ -3,14 +3,14 @@ package services.sharecards
 import models.CardId
 
 import java.awt.image.BufferedImage
-import java.io.{ByteArrayOutputStream, InputStream}
+import java.io.InputStream
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.file.{Files, Path}
 import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import javax.imageio.{IIOImage, ImageIO, ImageWriteParam}
+import javax.imageio.ImageIO
 
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.util.{Try, Using}
@@ -372,19 +372,7 @@ object PosterPipeline {
   }
 
   /** `slot` as the poster cache stores it. */
-  def encodePoster(slot: BufferedImage): Array[Byte] = {
-    val bytes  = new ByteArrayOutputStream()
-    val writer = ImageIO.getImageWritersByFormatName("jpg").next()
-    val stream = ImageIO.createImageOutputStream(bytes)
-    try {
-      writer.setOutput(stream)
-      val params = writer.getDefaultWriteParam
-      params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT)
-      params.setCompressionQuality(PosterQuality)
-      writer.write(null, new IIOImage(OgCardRenderer.opaque(slot), null, null), params)
-    } finally { writer.dispose(); stream.close() }
-    bytes.toByteArray
-  }
+  def encodePoster(slot: BufferedImage): Array[Byte] = OgCardRenderer.encodeAtQuality(slot, PosterQuality)
 }
 
 /**

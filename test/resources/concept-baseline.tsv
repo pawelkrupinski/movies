@@ -10,7 +10,7 @@
 limit	concepts-total	0
 concepts-total	js	4
 concepts-total	py	84
-concepts-total	scala	109
+concepts-total	scala	105
 # where the members are (never judged: re-recorded by every update the total allows)
 concepts	.github/scripts/convergence_release.py	1
 concepts	android/scripts/store_graphics.py	1
@@ -44,7 +44,6 @@ concepts	infra/nix/files/scheduled_dispatch_parts/dispatch_cron.py	2
 concepts	ios/scripts/store_screenshots.py	1
 concepts	scrapers/src/main/scala/services/cinemas/common/CineamoClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/common/FlicksClient.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/common/FlicksFilmPage.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/common/ScrapeDates.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/common/SlotsToMovies.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/common/SourceFallbackScraper.scala	2
@@ -158,11 +157,9 @@ concepts	web/src/main/assets/js/shared/filters.js	1
 concepts	web/src/main/scala/services/review/FilmIdentity.scala	1
 concepts	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala	2
 concepts	worker/src/main/scala/services/enrichment/MetacriticClient.scala	2
-concepts	worker/src/main/scala/services/enrichment/RottenTomatoesClient.scala	3
+concepts	worker/src/main/scala/services/enrichment/RottenTomatoesClient.scala	2
 concepts	worker/src/main/scala/services/enrichment/SiteRatings.scala	2
 concepts	worker/src/main/scala/services/freshness/FreshnessStore.scala	1
 concepts	worker/src/main/scala/services/lookupfill/LookupFill.scala	1
-concepts	worker/src/main/scala/services/sharecards/PosterPipeline.scala	1
 concepts	worker/src/main/scala/services/tmdb/FamilyAnswerBson.scala	2
 concepts	worker/src/main/scala/services/tmdb/TmdbStore.scala	3
-concepts	worker/src/main/scala/tools/OgCardRenderer.scala	1
