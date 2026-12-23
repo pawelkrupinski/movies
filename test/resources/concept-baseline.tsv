@@ -7,7 +7,7 @@
 # A pair right as it stands is a dated row of the concept exceptions table. Self-tests, fixtures and vendored code are not read.
 
 limit	concepts-total	0
-concepts-total	all	90
+concepts-total	all	88
 # where the members are (never judged: re-recorded by every update the total allows)
 concepts	.github/scripts/convergence_release.py	1
 concepts	android/scripts/store_graphics.py	1
@@ -64,7 +64,6 @@ concepts	scripts/identity_landing_check_sbt.py	1
 concepts	scripts/identity_landing_check_verdict.py	1
 concepts	scripts/identity_precision_sample.py	1
 concepts	scripts/identity_what_if.py	1
-concepts	scripts/land_precheck.py	1
 concepts	scripts/lib/code_tools/scalafix_tree.py	1
 concepts	scripts/lib/code_tools/touched_tree.py	1
 concepts	scripts/lib/governor/cpu_meter.py	1
@@ -73,7 +72,6 @@ concepts	scripts/lib/identity_tooling/cache/identity_captures.py	1
 concepts	scripts/lib/identity_tooling/identity_what_if_record.py	1
 concepts	scripts/lib/mobile/store_screenshots_fixture.py	1
 concepts	scripts/lib/pre_push_hook/checks/pre_push_heavy.py	2
-concepts	scripts/lib/pre_push_hook/checks/pre_push_sbt.py	1
 concepts	scripts/lib/processes/machine.py	1
 concepts	scripts/lib/ps_table.py	1
 concepts	scripts/lib/script_tests/select/script_tests_changed.py	2

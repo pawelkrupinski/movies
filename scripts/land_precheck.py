@@ -69,7 +69,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass, replace
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, Mapping, Optional, Sequence, Tuple
 
 # No bytecode of its own imports (scripts/lib): a precheck beside `run-script-tests` in one worktree left
 # scripts/lib/pre_push_hook/__pycache__, which that run's tree check named as a test's POLLUTE (as run-script-tests does itself).
@@ -83,6 +83,7 @@ from land_precheck_lines import final_line, marked, replayed_head, shown_detail,
 from pre_push_hook.precheck_refusals import (refusal_detail, script_test_detail, touches_specs_or_registry,
                                                   registry_verdict)  # noqa: E402
 from pre_push_hook.precheck_scripttests import Limits, Runs, durations_path, script_test_plan  # noqa: E402
+from pre_push_hook.checks.pre_push_sbt import lint_lines  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 TOOL = "land-precheck"
@@ -94,7 +95,6 @@ AFTER_LANDING = "driftguards actionlint"
 # the landing check's `check (rest)` jobs that failed on the change's own files and need no sbt run: the hook selects each
 # by the pushed paths, so a change touching none of their files costs nothing
 GATE_CHECKS = "pyquality jsquality mobilequality configquality nosync shellgate concepts catalogue dashboards metricalerts"
-MODULES = ("common", "scrapers", "repochecks", "worker", "web")
 BOUND_ENDED = (124, 137)
 BOUNDS = {"PRECHECK_RULES_SECONDS": "300", "PRECHECK_GATES_SECONDS": "240"}
 REAL_FAILURE = re.compile(r"\*\*\* FAILED|Failed tests:|\[error\].*\.scala:[0-9]+")
@@ -159,12 +159,7 @@ def parse(argv: Sequence[str]) -> Options:
 
 def lint_command(plan: str) -> str:
     """The one sbt-warm argument of a `module:spec` plan: a `testOnly` of each module's specs, `; ` between."""
-    parts: List[str] = []
-    for module in MODULES:
-        specs = [line[len(module) + 1:] for line in plan.splitlines() if line.startswith(f"{module}:")]
-        if specs:
-            parts.append(f"{module}/Test/testOnly {' '.join(specs)}")
-    return "; ".join(parts)
+    return "; ".join(lint_lines(plan.splitlines()))
 
 
 @dataclass(frozen=True)

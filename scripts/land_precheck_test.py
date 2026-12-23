@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 from harness import cli_harness  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from land_precheck import TreeState, tree_verdict  # noqa: E402
+from land_precheck import TreeState, lint_command, tree_verdict  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/land_precheck.py", "scripts/land-precheck")
 # The stub hook: its plan modes answer, its checks record what they were asked and fail on $HOOK_FAIL
@@ -589,6 +589,13 @@ class TreeVerdictTest(unittest.TestCase):
         self.assertEqual(["PASS", "FAIL", "FAIL", "UNCHECKED", "UNCHECKED"],
                          [tree_verdict(clean, clean), tree_verdict(clean, dirty), tree_verdict(dirty, TreeState(dirty.names, "60303")),
                           tree_verdict(None, clean), tree_verdict(clean, None)])
+
+
+class LintCommandTest(unittest.TestCase):
+    def test_every_module_the_hook_runs_lints_in_is_run_here_too(self) -> None:
+        plan = "http:tools.HttpLintSpec\ncommon:tools.BLintSpec\nworker:tools.ALintSpec\nworker:deploy.AGitopsSpec\n"
+        self.assertEqual("http/Test/testOnly tools.HttpLintSpec; common/Test/testOnly tools.BLintSpec; "
+                         "worker/Test/testOnly tools.ALintSpec deploy.AGitopsSpec", lint_command(plan))
 
 
 class WritesNoBytecodeTest(unittest.TestCase):
