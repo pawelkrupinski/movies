@@ -22,7 +22,7 @@ TEST = os.path.join(HERE, "coupling_exemptions_test.py")
 # name -> (file under scripts/, exact text in it, what replaces it)
 MUTANTS: Dict[str, Tuple[str, str, str]] = {
     "the exception model is not asked": ("design-rules/coupling_exemptions.py", "    return exemptions.refusals(TABLE, text, {}, ranges, judged=nothing_measured)", "    return []"),
-    "the table never fails": ("design-rules/coupling_exemptions.py", "    if found or admitted:", "    if False:"),
+    "the table never fails": ("design-rules/coupling_exemptions.py", "    if not holds(found, unadmitted):", "    if False:"),
     "a row needs no exempt trailer": ("ci/coupling_exemption_history.py", "    if reason is None:", "    if False:"),
     "the trailer reason is not linted": ("ci/coupling_exemption_history.py", 'return [f"{where}: its trailer\'s reason ({reason!r}): {p}" for p in reason_problems(pattern, reason)]', "return []"),
     "an unadmitted row never fails": ("ci/coupling_exemption_history.py", "    return bool(unadmitted)", "    return False"),
