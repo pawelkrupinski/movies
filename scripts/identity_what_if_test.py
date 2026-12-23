@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib
 import identity_what_if as w  # noqa: E402
 import identity_what_if_takes as takes  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
-from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
+from harness.cli_harness import commit_all, scratch_git, scratch_repo  # noqa: E402
 
 ACCEPTANCE = """package services.identity
 
@@ -77,9 +77,7 @@ class Repo:
             f.write(text)
 
     def commit(self, message):
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", message)
-        return self.git("rev-parse", "HEAD")
+        return commit_all(self.root, message)
 
     def edit(self, path, old, new):
         full = os.path.join(self.root, path)

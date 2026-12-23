@@ -13,7 +13,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.join(HERE, "pure_move_check.py")
 sys.path.insert(0, os.path.join(HERE, "lib"))
-from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
+from harness.cli_harness import commit_all, scratch_git, scratch_repo  # noqa: E402
 # the tool reads its repository with every GIT_* variable dropped: under the pre-push hook a GIT_DIR would point it at
 # the shared repository, not the scratch one
 CLEAN_ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -81,9 +81,7 @@ class Repo:
         self.git("mv", old, new)
 
     def commit(self, message: str = "c") -> str:
-        self.git("add", "-A")
-        self.git("commit", "-qm", message)
-        return self.git("rev-parse", "HEAD").strip()
+        return commit_all(self.root, message)
 
     def check(self, rng: str) -> tuple[int, str]:
         done = subprocess.run([sys.executable, "-I", "-B", TOOL, rng],
