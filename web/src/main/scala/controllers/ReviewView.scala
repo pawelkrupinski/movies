@@ -10,7 +10,7 @@ enum AnsweredCards {
 }
 
 object AnsweredCards {
-  /** The routes' `answered` query flag: `answered=true` shows them, absent or any other value hides them; unbinds as `answered=true` / `answered=false`. */
+  /** The routes' `answered` query flag: `answered=true` shows them, `answered=false` or none hides them, and a value that is no boolean is a bad request (as the Boolean flag was); unbinds as `answered=true` / `answered=false`. */
   given QueryStringBindable[AnsweredCards] = new QueryStringBindable[AnsweredCards] {
     private val booleans = QueryStringBindable.bindableBoolean
 
