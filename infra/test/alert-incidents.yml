@@ -1230,11 +1230,11 @@ incidents:
       night. A live-state bug, open: the same rows are in every check to 12-20 (12-18 00:27Z, 02:36Z, 12-19 00:40Z, 02:30Z,
       12-20 00:30Z), so it still fired at the 12-19 20:00Z snapshot's end. Still open to the 12-21 18:00Z snapshot's end:
       Storyhouse Chester's "Jekyll & Hyde + Live Score", Kinema in the Woods' "Virginia Woolf" and the two "An Eye for an Eye"
-      rows are in every check of 12-20 and 12-21 (00:30Z, 02:10Z, 01:34Z, 02:28Z), and to 12-22 bar the Eye rows; this end,
-      set it to the fix.
-    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T03:27Z..20:00Z (Alert backtest #110); live-drift-uk.tsv of runs 50192432406 (12-18 00:27Z, 9 rows), 50210761318 (12-18 02:36Z), 50419733564 (12-19 00:40Z) and 50432065466 (12-19 02:30Z), the same rows beside the Snowman ones; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T20:11Z..12-19T20:00Z (Alert backtest #122); live-drift-uk.tsv of runs 50559620838 (12-20 00:30Z), 50568874835 (12-20 02:10Z), 50708375285 (12-21 01:34Z), 50714529767 (12-21 02:28Z), 50951285267 (12-22 02:09Z) and 50968780871 (12-22 04:04Z), the same rows; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-19T20:11Z..12-21T18:00Z (Alert backtest #129)
+      rows are in every check of 12-20 and 12-21 (00:30Z, 02:10Z, 01:34Z, 02:28Z), and to 12-23 04:07Z bar the Eye rows. The
+      alert reads that last check for 26 h or until the next night's (~00:30Z), this end; set it to the fix.
+    source: live-drift-uk.tsv of Identity live drift runs 49716014249 (12-16 04:10Z, 6 rows), 49773124288 (12-16 10:17Z, the same), 49946119721 (12-17 00:57Z) and 49967736086 (12-17 03:27Z, 8 rows); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-15T20:11Z..12-16T20:00Z (Alert backtest #105); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T03:27Z..20:00Z (Alert backtest #110); live-drift-uk.tsv of runs 50192432406 (12-18 00:27Z, 9 rows), 50210761318 (12-18 02:36Z), 50419733564 (12-19 00:40Z) and 50432065466 (12-19 02:30Z), the same rows beside the Snowman ones; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-17T20:11Z..12-19T20:00Z (Alert backtest #122); live-drift-uk.tsv of runs 50559620838 (12-20 00:30Z), 50568874835 (12-20 02:10Z), 50708375285 (12-21 01:34Z), 50714529767 (12-21 02:28Z), 50951285267 (12-22 02:09Z) and 50968780871 (12-22 04:04Z), the same rows; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-19T20:11Z..12-21T18:00Z (Alert backtest #129); live-drift-uk.tsv of runs 51212689326 (12-23 00:52Z) and 51243939467 (12-23 04:07Z), Jekyll & Hyde and Virginia Woolf; ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-21T18:11Z..12-22T12:00Z (Alert backtest #134)
     start: 2026-12-15T20:00:00Z
-    end: 2026-12-21T18:00:00Z
+    end: 2026-12-24T00:30:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
 
@@ -1334,11 +1334,12 @@ incidents:
       From 12-19 00:40Z the uk live drift checks find 96 listings of "The Snowman & The Snowman and the
       Snowdog" (The Light's houses, Odeon's "THE SNOWMAN(TM) & ...", Hyde Park Picture House) that prod takes as tmdb 185025
       while a whole resolve vetoes the double bill to none. A live-state divergence, open at the 12-19 20:00Z snapshot's
-      end (the 12-20 00:30Z check still has the 96), and to the 12-21 18:00Z snapshot's end: 96 rows in both 12-20 checks, 92
-      in both 12-21 checks and in the 12-22 ones; this end, set it to the fix.
-    source: live-drift-uk.tsv of Identity live drift runs 50419733564 (12-19 00:40Z, 111 rows, 96 lost tmdb:185025 Vetoed), 50432065466 (12-19 02:30Z, the same) and 50559620838 (12-20 00:30Z, 107 rows, the same 96); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} to 12-19T20:00Z (Alert backtest #122); live-drift-uk.tsv of runs 50568874835 (12-20 02:10Z, 96), 50708375285 (12-21 01:34Z, 92), 50714529767 (12-21 02:28Z, 92), 50951285267 and 50968780871 (12-22); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-19T20:11Z..12-21T18:00Z (Alert backtest #129)
+      end (the 12-20 00:30Z check still has the 96): 96 rows in both 12-20 checks, 92 in both 12-21 checks and in the 12-22
+      ones, 98 in both 12-23 checks (00:52Z, 04:07Z). The alert reads the last check for 26 h or until the next night's
+      (~00:30Z), this end; set it to the fix.
+    source: live-drift-uk.tsv of Identity live drift runs 50419733564 (12-19 00:40Z, 111 rows, 96 lost tmdb:185025 Vetoed), 50432065466 (12-19 02:30Z, the same) and 50559620838 (12-20 00:30Z, 107 rows, the same 96); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} to 12-19T20:00Z (Alert backtest #122); live-drift-uk.tsv of runs 50568874835 (12-20 02:10Z, 96), 50708375285 (12-21 01:34Z, 92), 50714529767 (12-21 02:28Z, 92), 50951285267 and 50968780871 (12-22); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-19T20:11Z..12-21T18:00Z (Alert backtest #129); live-drift-uk.tsv of runs 51212689326 and 51243939467 (12-23, 98); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-21T18:11Z..12-22T12:00Z (Alert backtest #134)
     start: 2026-12-19T00:40:00Z
-    end: 2026-12-21T18:00:00Z
+    end: 2026-12-24T00:30:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
 
@@ -1407,10 +1408,26 @@ incidents:
       the sweep did not take for a pause, so every country's `tmdb-changes-sweep` tick failed with an ERROR once a minute
       (~60 an hour) from its own phase on 12-21 (de 01:42Z, us 02:19Z, pl 05:47Z, es 08:47Z, uk 08:50Z) and no later day was
       swept. Data-triggered across builds 59c528b, 035cec6 and 89338f9, not a deploy. Fixed in code by "TmdbChangesSweep: read a
-      change list to TMDB's last page, 1000" (the commit before this entry's); open at the 12-21 18:00Z snapshot's end, this end; set it to the
-      fix's deploy.
-    source: VictoriaLogs `_time:[2026-12-21T00:00:00Z,2026-12-21T18:00:00Z] tier:="worker" level:="ERROR" | stats by (country,logger) count()` ClaimedPeriodicTask de 975, us 938, pl 731, es 551, uk 548 (3743 lines, all "tmdb-changes-sweep tick failed" with HttpStatusException HTTP 400 for "/3/movie/changes?start_date=2026-12-20&end_date=2026-12-20&page=1001"), still logging 12-22 14:12Z; ALERTS{alertname="WorkerErrorLogRate"} de 12-21T02:32Z, us 03:10Z, pl 06:38Z, uk 09:36Z, es 09:38Z ..18:00Z (Alert backtest #129)
+      change list to TMDB's last page, 1000" (fedc7e3e34), rolled out at 12-22 15:09Z with 911c52c46d. This end is that and the
+      hour WorkerErrorLogRate looks back, not a reading of the alerts: the history then ended at 12-22 12:00Z. By 12-23
+      13:15Z the sweep had checked 70440 of 12-20's films in pl and us and 70442 in es. WorkerScheduledTickStale said the
+      same loop had completed no run, from half an hour after each country's first failure (a restart at 12-22 05:33Z
+      quieted it for 40 minutes).
+    source: VictoriaLogs `_time:[2026-12-21T00:00:00Z,2026-12-21T18:00:00Z] tier:="worker" level:="ERROR" | stats by (country,logger) count()` ClaimedPeriodicTask de 975, us 938, pl 731, es 551, uk 548 (3743 lines, all "tmdb-changes-sweep tick failed" with HttpStatusException HTTP 400 for "/3/movie/changes?start_date=2026-12-20&end_date=2026-12-20&page=1001"), still logging 12-22 14:12Z; ALERTS{alertname="WorkerErrorLogRate"} de 12-21T02:32Z, us 03:10Z, pl 06:38Z, uk 09:36Z, es 09:38Z ..18:00Z (Alert backtest #129), all five to 12-22T12:00Z, ALERTS{alertname="WorkerScheduledTickStale",tick="tmdb-changes-sweep"} de 12-21T02:17Z, us 02:54Z, pl 06:22Z, es 09:22Z, uk 09:25Z ..12-22T05:38Z and 06:15Z..12:00Z (Alert backtest #134); movies-gitops worker images main-20261222150812-911c52c at 12-22T15:09:16Z; tmdb_queries "meta|changes-sweep-cursor" (pl, us, es prod mirrors, 12-23)
     start: 2026-12-21T01:42:00Z
-    end: 2026-12-21T18:00:00Z
+    end: 2026-12-22T16:15:00Z
     grace: 10m
-    expect_firing: [WorkerErrorLogRate]
+    expect_firing: [WorkerErrorLogRate, WorkerScheduledTickStale]
+
+  - id: fleet-reboot-owed-after-weekly-nixpkgs-2026-12-21
+    description: >-
+      The weekly flake.lock update (c884fc7edb, nixpkgs among it, landed 12-21 12:18Z) staged a new kernel on every host, so
+      each applier refused to reboot on its own (`reboot_owed`) from ~14:27Z on monitoring-1, k3s-worker-1 and mongo-1, as on
+      12-01 and 12-10; after 24 h of it (12-22 ~14:28Z) AutoApplyBlocked and StagedClosureNotActivated say the same. mongo-1
+      was rebooted on 12-23 at 07:23Z and answered steadily again from 08:10Z, this end. When the other two were
+      rebooted is not read here (the history then ended at 12-22 12:00Z); set this end to the last of the three.
+    source: ALERTS{alertname="AutoApplyRefusingChange",reason="reboot_owed"} k3s-worker-1 and mongo-1 12-21T15:27Z..12-22T12:00Z, monitoring-1 from 15:28Z (Alert backtest #134); commit c884fc7edb; infra/bin/rolling-reboot --only mongo-1 and the local mirror's tunnel to mongo-1 refused at 12-23T07:23:45Z, down again 08:02Z..08:10Z (kinowo-local-mirror.log)
+    start: 2026-12-21T12:18:00Z
+    end: 2026-12-23T08:10:00Z
+    grace: 10m
+    expect_firing: [AutoApplyBlocked, AutoApplyRefusingChange, StagedClosureNotActivated]
