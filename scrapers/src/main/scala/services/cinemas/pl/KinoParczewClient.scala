@@ -11,7 +11,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Kino Parczew. `kinoparczew.pl` (WordPress/Elementor) lists its current
@@ -104,8 +104,8 @@ object KinoParczewClient {
   private def runsIn(entry: Element): Seq[(LocalDate, LocalDate, Seq[LocalTime])] =
     ScraperParse.linesOf(entry).flatMap(l => Run.findFirstMatchIn(l)).flatMap { m =>
       for {
-        from <- TimeValue.of(LocalDate.of(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt))
-        to   <- TimeValue.of(LocalDate.of(m.group(6).toInt, m.group(5).toInt, m.group(4).toInt))
+        from <- ScrapeDates.date(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)
+        to   <- ScrapeDates.date(m.group(6).toInt, m.group(5).toInt, m.group(4).toInt)
       } yield {
         val times = Seq(
           ScrapeClock.clockAt(m, 7),

@@ -12,7 +12,7 @@ import play.api.libs.json.Json
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * KinoPort — the art-house screen run by GCSW (Gdańskie Centrum Sztuki
@@ -239,7 +239,7 @@ object KinoPortClient {
           // BACKWARDS is a December→January wrap, so roll the year.
           if (previousMonth.exists(_ > month)) year += 1
           previousMonth = Some(month)
-          day = TimeValue.of(LocalDate.of(year, month, d.toInt))
+          day = ScrapeDates.date(year, month, d.toInt)
         case _ if element.tagName == "h3" || element.tagName == "h4" =>
           // A month header with an explicit year re-anchors the calendar; reset
           // the rollover tracker so "Styczeń 2027" after a December day isn't

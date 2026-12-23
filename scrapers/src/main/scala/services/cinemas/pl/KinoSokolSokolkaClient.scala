@@ -10,9 +10,9 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{AgeRating, ListingFacts, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies, SynopsisProse}
+import services.cinemas.common.{AgeRating, ListingFacts, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeDates, ScrapedSlot, SingleSiteScraper, SlotsToMovies, SynopsisProse}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Kino Sokół (Sokółka). Its repertoire at `kinosokolka.pl/repertuar/` is a
@@ -89,7 +89,7 @@ object KinoSokolSokolkaClient {
 
     val cells = document.select("dt.mec-calendar-day[data-mec-cell]").asScala.toSeq.flatMap { cell =>
       val date = CellDate.findFirstMatchIn(cell.attr("data-mec-cell"))
-        .flatMap(m => TimeValue.of(LocalDate.of(m.group(1).toInt, m.group(2).toInt, m.group(3).toInt)))
+        .flatMap(m => ScrapeDates.date(m.group(1).toInt, m.group(2).toInt, m.group(3).toInt))
       date.toSeq.flatMap { d =>
         cell.select("a.event-single-link-novel").asScala.toSeq.flatMap { a =>
           for {

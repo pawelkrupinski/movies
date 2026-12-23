@@ -1,6 +1,5 @@
 package services.cinemas.pl
 
-import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
 
@@ -8,7 +7,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{PageDetails, FilmDetail, ListingPageScraper, ScrapedSlot, SlotsToMovies, ScrapeClock, ScrapeDates, ScraperParse}
-import tools.{HttpFetch, TimeValue}
+import tools.HttpFetch
 
 /**
  * Kino Grajfka (Chorzowskie Centrum Kultury), Chorzów — a custom WordPress
@@ -104,7 +103,7 @@ object KinoGrajfkaClient {
       m    <- month
       y    <- year
       tm   <- time
-      date <- TimeValue.of(LocalDate.of(y, m, d))
+      date <- ScrapeDates.date(y, m, d)
     } yield ScrapedSlot(t, date.atTime(tm), filmUrl = filmUrl)
   }
 }

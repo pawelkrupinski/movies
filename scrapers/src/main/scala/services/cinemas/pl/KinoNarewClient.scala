@@ -1,6 +1,5 @@
 package services.cinemas.pl
 
-import java.time.LocalDate
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
@@ -12,7 +11,6 @@ import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeDates, ScraperPars
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
-import tools.TimeValue
 
 /**
  * Kino Narew, the cinema hall of MCKiS Pułtusk. Its `mckispultusk.pl/kino-narew/`
@@ -80,8 +78,8 @@ object KinoNarewClient {
         for {
           month <- ScrapeDates.polishMonth(m.group(3))
           year  <- m.group(4).toIntOption
-          from  <- TimeValue.of(LocalDate.of(year, month, m.group(1).toInt))
-          to     = Option(m.group(2)).flatMap(d => TimeValue.of(LocalDate.of(year, month, d.toInt))).getOrElse(from)
+          from  <- ScrapeDates.date(year, month, m.group(1).toInt)
+          to     = Option(m.group(2)).flatMap(d => ScrapeDates.date(year, month, d.toInt)).getOrElse(from)
         } yield (from, to)
       }
 

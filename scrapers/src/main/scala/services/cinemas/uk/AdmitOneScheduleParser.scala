@@ -10,7 +10,6 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeDates, ScrapeHorizon, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
-import tools.TimeValue
 
 /**
  * Pure parser for the Admit One venue sites that print a "full schedule" (Merlin Cinemas' `<town>.merlincinemas.co.uk`):
@@ -58,7 +57,7 @@ object AdmitOneScheduleParser {
         month   <- Month.values.find(named(_, monthWord))
         day     <- dayDigits.toIntOption
         date    <- yearDigits.fold(ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today, Period.ZERO)))(year =>
-                     TimeValue.of(LocalDate.of(year.toInt, month, day))) if date.getDayOfWeek == weekday
+                     ScrapeDates.date(year.toInt, month.getValue, day)) if date.getDayOfWeek == weekday
       } yield date
     }
 

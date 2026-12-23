@@ -10,9 +10,9 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ListingLedger, ScrapeClock, ScrapeDates, ScrapeHorizon, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Kino KADR (Tomaszowski Dom Kultury, Tomaszów Lubelski) — not to be confused
@@ -113,7 +113,7 @@ object KinoKadrTomaszowLubelskiClient {
   private def listedDays(script: String, today: LocalDate): Option[Seq[LocalDate]] =
     DayList.findFirstMatchIn(script).map { list =>
       ListedDay.findAllMatchIn(list.group(1)).toSeq
-        .flatMap(day => TimeValue.of(LocalDate.of(day.group(3).toInt, day.group(2).toInt, day.group(1).toInt)))
+        .flatMap(day => ScrapeDates.date(day.group(3).toInt, day.group(2).toInt, day.group(1).toInt))
         .filter(ScrapeHorizon.includes(today)).distinct.sortBy(_.toEpochDay)
     }
 

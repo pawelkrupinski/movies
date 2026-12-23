@@ -1,17 +1,16 @@
 package services.cinemas.pl
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeImages, ScrapeRuntime}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import tools.HttpFetch
-import tools.TimeValue
 
 /**
  * Kino Scena Kultura (Knurów). Its repertoire at
@@ -100,7 +99,7 @@ object KinoScenaKulturaClient {
   /** The local `LocalDateTime` from a `(yyyy, MM, dd, HH, mm)` match. */
   private def dateTimeOf(m: scala.util.matching.Regex.Match): Option[LocalDateTime] =
     for {
-      date <- TimeValue.of(LocalDate.of(m.group(1).toInt, m.group(2).toInt, m.group(3).toInt))
+      date <- ScrapeDates.date(m.group(1).toInt, m.group(2).toInt, m.group(3).toInt)
       time <- ScrapeClock.clockAt(m, 4)
     } yield LocalDateTime.of(date, time)
 

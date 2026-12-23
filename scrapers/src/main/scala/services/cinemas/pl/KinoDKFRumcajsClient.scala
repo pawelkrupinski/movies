@@ -7,9 +7,9 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingLedger, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeDates, SingleSiteScraper}
 import services.cinemas.common.ScraperParse
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * DKF Rumcajs (Częstochowa) — a Dyskusyjny Klub Filmowy (film discussion club)
@@ -132,7 +132,7 @@ object KinoDKFRumcajsClient {
     if (!emphasised) None
     else HeaderPat.findFirstMatchIn(p.text.trim).flatMap { m =>
       val rawTitle = RoomPat.replaceFirstIn(m.group(3).trim, "").trim
-      TimeValue.of(LocalDate.of(year, m.group(2).toInt, m.group(1).toInt))
+      ScrapeDates.date(year, m.group(2).toInt, m.group(1).toInt)
         .filter(_ => rawTitle.nonEmpty)
         .map(date => (rawTitle, date))
     }

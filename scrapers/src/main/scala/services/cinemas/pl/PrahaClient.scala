@@ -90,7 +90,7 @@ object PrahaClient {
       ScrapeDates.polishMonthAbbrev(m.group(2)).flatMap { month =>
         val day = m.group(1).toInt
         val date = Option(m.group(3)) match {
-          case Some(year) => TimeValue.of(LocalDate.of(year.toInt, month, day))
+          case Some(year) => ScrapeDates.date(year.toInt, month, day)
           case None       => TimeValue.of(MonthDay.of(month, day)).flatMap(ScrapeDates.upcomingDate(_, today))
         }
         date.flatMap(d => ScrapeClock.clockAt(m, 4).map(d.atTime))

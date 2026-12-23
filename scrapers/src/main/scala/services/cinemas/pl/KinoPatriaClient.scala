@@ -10,7 +10,7 @@ import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Kino Patria (Ruda Śląska) — a single-screen independent cinema hosted on a
@@ -133,7 +133,7 @@ object KinoPatriaClient {
         val dateStr  = a.attr("data-date")
         val movieIds = a.attr("data-movie").split(",").map(_.trim).filter(_.nonEmpty)
         val date = DailyDatePat.findFirstMatchIn(dateStr).flatMap { m =>
-          TimeValue.of(LocalDate.of(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt))
+          ScrapeDates.date(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)
         }
         date.foreach { d =>
           movieIds.foreach { id =>

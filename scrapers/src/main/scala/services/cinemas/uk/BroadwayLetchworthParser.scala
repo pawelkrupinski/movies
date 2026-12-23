@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{AgeRating, FilmDetail, ScrapeDates, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 import tools.TimeValue
 
@@ -35,7 +35,7 @@ object BroadwayLetchworthParser {
   def calendar(html: String): Seq[LocalDate] =
     Jsoup.parse(html).select("a[href^=/cinema/whats-on/20]").asScala.toSeq.flatMap { link =>
       link.attr("href") match {
-        case DayLink(year, month, day) => TimeValue.of(LocalDate.of(year.toInt, month.toInt, day.toInt))
+        case DayLink(year, month, day) => ScrapeDates.date(year.toInt, month.toInt, day.toInt)
         case _                         => None
       }
     }.distinct.sorted

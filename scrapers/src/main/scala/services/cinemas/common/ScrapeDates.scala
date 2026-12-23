@@ -98,7 +98,7 @@ private[cinemas] object ScrapeDates {
     NumericDate.findFirstMatchIn(s).flatMap { m =>
       val (year, month, day) =
         Option(m.group(1)).fold((m.group(6), m.group(5), m.group(4)))(isoYear => (isoYear, m.group(2), m.group(3)))
-      TimeValue.of(LocalDate.of(year.toInt, month.toInt, day.toInt))
+      date(year.toInt, month.toInt, day.toInt)
     }
 
   /** [[parseDate]] paired with [[ScrapeClock.parseHHmm]] on the same string — "06.09.2026
@@ -134,7 +134,7 @@ private[cinemas] object ScrapeDates {
   def parseDayMonthYear(s: String): Option[LocalDate] =
     DayMonthYearPat.findFirstMatchIn(s).flatMap { m =>
       polishMonth(m.group(2))
-        .flatMap(month => TimeValue.of(LocalDate.of(m.group(3).toInt, month, m.group(1).toInt)))
+        .flatMap(month => date(m.group(3).toInt, month, m.group(1).toInt))
     }
 
   /** The year a yearless page date belongs to: this year's, unless that lies
