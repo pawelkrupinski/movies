@@ -119,6 +119,16 @@ object HostPolicies {
       headers = Map("x-imdb-client-name" -> "imdb-web-next"),
     ),
 
+    // kinomalta.pl (Kino Malta Charlie Monroe) answers some requests, our Chrome/124 GET among them, with a 519-byte
+    // 200 page marked `efeb-uacheck`: a script that sets the cookie `efeb_js=1` and reloads. The same request with that
+    // cookie gets the listing, from the laptop and from k3s-worker-1 alike (2026-12-24): a request-shape rule, not an
+    // IP block. Most likely the "decoy page" of 2026-12-11 and 12-12 too; without the cookie the venue sat on the
+    // Filmweb fallback from 2026-12-21.
+    HostPolicy(
+      Set("kinomalta.pl"),
+      headers = Map("Cookie" -> "efeb_js=1"),
+    ),
+
     // Filmstarts (Webedia DE). Germany's 1,515 venues each fan out one listing
     // fetch plus one request per advertised day onto ONE origin, and with no
     // pacing the worker's fan-out delivers them in bursts the host answers with

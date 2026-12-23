@@ -10,6 +10,7 @@ object WielkopolskieVenues {
     val venues: Seq[PolishVenue] = Seq(
       multikino(MultikinoClient.PoznanStaryBrowarId, Multikino),
       // kinomalta.pl serves an address it distrusts a 200 decoy page: ours on 2026-12-11, the proxy's since 2026-12-12.
+      // Its JavaScript cookie check (`efeb-uacheck`, 2026-12-21) is passed on both routes by HostPolicies' kinomalta.pl row.
       ownDirectThenProxied(new CharlieMonroeClient(_)),
       own(kit => new KinoPalacoweClient(kit.http, titles = kit.titles)),
       helios(HeliosVenues.Poznan),

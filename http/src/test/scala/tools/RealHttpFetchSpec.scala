@@ -200,6 +200,15 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
     request.headers.allValues("x-imdb-client-name") should contain only "caller-wins"
   }
 
+  // kinomalta.pl (Kino Malta Charlie Monroe) answers our Chrome/124 GET with a 519-byte `efeb-uacheck` page whose
+  // script sets `efeb_js=1` and reloads; with that cookie the same request gets the 61-screening listing, from the
+  // laptop and from k3s-worker-1 alike (2026-12-24). On the Filmweb fallback since 2026-12-21 without it.
+  it should "send kinomalta.pl the cookie its JavaScript check sets, on the listing and the film pages" in {
+    Seq("https://kinomalta.pl/seanse", "https://www.kinomalta.pl/movies/roza/").foreach { url =>
+      new RealHttpFetch().buildRequest(url).headers.allValues("Cookie") should contain only "efeb_js=1"
+    }
+  }
+
   // ── getPage: where the redirects ended ─────────────────────────────────────
   // The roster audit tells a bilety24 organiser address we wire from the one
   // bilety24 now 301s it to; that needs the final URL, which `get` drops.
