@@ -225,10 +225,8 @@ class MongoScreeningsRepository(
 
   /** One `_id` range per venue, so only those venues' rows are read and decoded. */
   override def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]): tools.ReadOutcome[Map[String, Seq[Showtime]]] =
-    rowsCollection.fold[tools.ReadOutcome[Map[String, Seq[Showtime]]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
-      SlotKeyed.logged(tools.MongoRead(30.seconds)(c.find(SlotKeyed.atCinemasFilter(filmId, cinemas)).batchSize(rowsPerReply(Seq(filmId))).toFuture())
-        .map(_.map(d => d.slotKey -> d.listed.showtimes).toMap), s"ScreeningsRepository.findAtCinemas($filmId)", logger.warn(_))
-    }
+    rowsMatching(SlotKeyed.atCinemasFilter(filmId, cinemas), rowsPerReply(Seq(filmId)), s"findAtCinemas($filmId)")(
+      _.map(d => d.slotKey -> d.listed.showtimes).toMap)
 
   // Each film's rows' showtimes, on average, as this store last read or wrote them: what a read of the film asks for in
   // one reply ([[ScreeningsRepository.rowsPerReply]]). A presale's rows run to ~65 KB, an ordinary film's to ~2 KB: at
@@ -253,10 +251,8 @@ class MongoScreeningsRepository(
   // answered opposite things for the same state, and a caller that treats "unreadable" as
   // "defer" would have deferred forever against a Mongo-less stack.
   def findListedForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, ListedShowtimes]] =
-    rowsCollection.fold[tools.ReadOutcome[Map[String, ListedShowtimes]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
-      SlotKeyed.logged(tools.MongoRead(30.seconds)(c.find(Filters.eq("filmId", filmId.value)).batchSize(rowsPerReply(Seq(filmId))).toFuture())
-        .map { rows => learn(filmId, rows.map(_.listed.showtimes)); rows.map(d => d.slotKey -> d.listed).toMap },
-        s"ScreeningsRepository.findForFilm($filmId)", logger.warn(_))
+    rowsMatching(Filters.eq("filmId", filmId.value), rowsPerReply(Seq(filmId)), s"findForFilm($filmId)") { rows =>
+      learn(filmId, rows.map(_.listed.showtimes)); rows.map(d => d.slotKey -> d.listed).toMap
     }
 
   /** ONE `filmId $in [...]` query, served by the `filmId` index. */

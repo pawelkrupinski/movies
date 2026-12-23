@@ -302,25 +302,25 @@ class MongoSlotsRepository(
    *  the old silent `getOrElse(Seq.empty)` meant the one read whose failure can empty a
    *  live film left no trace at all. */
   def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, SourceData]] =
-    slotsMatching(SlotKeyed.filmFilter(filmId), s"findForFilm($filmId)")
+    rowsMatching(SlotKeyed.filmFilter(filmId), tools.MongoReplies.Default, s"findForFilm($filmId)")(bySlotKey)
 
   /** One `_id` range per venue, so only those venues' rows are read and decoded. */
   override def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
-    slotsMatching(SlotKeyed.atCinemasFilter(filmId, cinemas), s"findAtCinemas($filmId)")
+    rowsMatching(SlotKeyed.atCinemasFilter(filmId, cinemas), tools.MongoReplies.Default, s"findAtCinemas($filmId)")(bySlotKey)
 
-  /** One film's slots matching `filter`, by slot key — the read logged as `what` when it fails. */
-  private def slotsMatching(filter: org.bson.conversions.Bson, what: String): tools.ReadOutcome[Map[String, SourceData]] =
-    rowsCollection.fold[tools.ReadOutcome[Map[String, SourceData]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
-      SlotKeyed.logged(tools.MongoRead(30.seconds)(c.find(filter).batchSize(tools.MongoReplies.Default).toFuture())
-        .map(_.map(d => d.slotKey -> d.slot).toMap), s"SlotsRepository.$what", logger.warn(_))
-    }
+  /** Rows' slots by slot key. */
+  private def bySlotKey(rows: Seq[StoredSlotDto]): Map[String, SourceData] = rows.map(d => d.slotKey -> d.slot).toMap
+
+  /** Rows' slots by film, then by slot key. */
+  private def byFilm(rows: Seq[StoredSlotDto]): Map[FilmId, Map[String, SourceData]] =
+    rows.groupBy(_.filmId).view.mapValues(bySlotKey).toMap
 
   /** ONE `filmId $in [...]` query, served by the `filmId` index. */
   override def findForFilmsChecked(filmIds: Set[FilmId]): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]] =
     rowsCollection.fold[tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
       SlotKeyed.rowsForFilmsChecked(filmIds, "SlotsRepository", logger.warn(_))(ids =>
         c.find(Filters.in("filmId", ids*)).batchSize(tools.MongoReplies.Default).toFuture())
-        .map(_.groupBy(_.filmId).view.mapValues(_.map(d => d.slotKey -> d.slot).toMap).toMap)
+        .map(byFilm)
     }
 
   /** Every film's slots, keyset-paged by `_id` — see [[MongoScreeningsRepository.findAll]]
@@ -328,7 +328,7 @@ class MongoSlotsRepository(
    *  never "the film has no slots" for a caller to prune on. */
   def findAllChecked(): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]] = rowsCollection match {
     case Some(c) =>
-      allRowsChecked(c, tools.MongoReplies.Default).map(_.groupBy(_.filmId).view.mapValues(_.map(d => d.slotKey -> d.slot).toMap).toMap)
+      allRowsChecked(c, tools.MongoReplies.Default).map(byFilm)
     // No collection wired at all — not a failure, there is simply nothing to read.
     case None => tools.ReadOutcome.Answered(Map.empty)
   }

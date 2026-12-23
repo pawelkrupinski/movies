@@ -47,6 +47,14 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   protected def write(op: String, what: => String)(body: => WriteOutcome): WriteOutcome =
     RepositoryWrite.attempt(collectionName, op, what, writeMetrics, logger)(body)
 
+  /** The rows matching `filter`, `replies` a reply, as `keyed` makes them a map; a failed read logged as `what`. No
+   *  collection wired at all answers empty, not failed: there is simply nothing to read. */
+  protected def rowsMatching[K, V](filter: org.bson.conversions.Bson, replies: Int, what: String)(
+      keyed: Seq[Dto] => Map[K, V]): tools.ReadOutcome[Map[K, V]] =
+    rowsCollection.fold[tools.ReadOutcome[Map[K, V]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
+      SlotKeyed.logged(tools.MongoRead(30.seconds)(c.find(filter).batchSize(replies).toFuture()).map(keyed), s"$storeName.$what", logger.warn(_))
+    }
+
   def deleteSlot(filmId: FilmId, slotKey: String): WriteOutcome = onRows[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("deleteSlot", s"$storeName.deleteSlot($filmId,$slotKey)") {
       Await.result(c.deleteOne(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey).value)).toFuture(), 10.seconds)
