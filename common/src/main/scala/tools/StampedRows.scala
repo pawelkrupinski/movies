@@ -7,7 +7,7 @@ import scala.concurrent.Await
 import scala.concurrent.duration.*
 
 import org.mongodb.scala.bson.collection.immutable.Document
-import org.mongodb.scala.model.{BulkWriteOptions, DeleteOneModel, Filters, Sorts}
+import org.mongodb.scala.model.{BulkWriteOptions, DeleteOneModel, Filters}
 import org.mongodb.scala.{MongoCollection, ObservableFuture, SingleObservableFuture, documentToUntypedDocument}
 
 /**
@@ -66,10 +66,8 @@ object StampedRows {
     val found = Vector.newBuilder[(String, A)]
     val complete = tools.KeysetScan.scan[D](
       label = s"${collection.namespace.getCollectionName} retention scan", paging = MongoReplies.Paging(2000, 3, 500), keyOf = idOf,
-      fetchPage = (after, limit) => Await.result(collection
-        .find(after.fold(before)(a => Filters.and(before, Filters.gt("_id", a))))
-        .projection(org.mongodb.scala.model.Projections.include(field))
-        .sort(Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), ScanPageTimeout)
+      fetchPage = (after, limit) => Await.result(tools.KeysetScan.page(collection, before, after, limit, tools.MongoReplies.Default)
+        .projection(org.mongodb.scala.model.Projections.include(field)).toFuture(), ScanPageTimeout)
     )(_.foreach(d => stampOf(d).foreach(at => found += idOf(d) -> at)))
     tools.ScanOutcome.rowsOrThrow(complete)(found.result(), s"${collection.namespace.getCollectionName}: retention scan incomplete")
   }

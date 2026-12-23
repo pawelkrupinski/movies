@@ -3,7 +3,12 @@ package tools
 
 import scala.concurrent.duration.{Duration, DurationLong}
 import scala.concurrent.{Await, ExecutionContext, Future, blocking}
+import scala.reflect.ClassTag
 import scala.util.{Failure, Success, Try}
+
+import org.bson.conversions.Bson
+import org.mongodb.scala.{FindObservable, MongoCollection}
+import org.mongodb.scala.model.{Filters, Sorts}
 
 /**
  * Keyset-paged scan of a whole Mongo collection by a unique, immutable `_id`-like
@@ -45,6 +50,12 @@ object KeysetScan {
   /** The wait between a failed page's attempts: the process's one blocking sleep ([[Sleep]]). A scan is a Mongo
    *  adapter's own read, retried inside it, and the stores calling it take no sleep of their own. */
   private val pause: Long => Unit = Sleep.BlockingMillis
+
+  /** The Mongo page a [[scan]]'s `fetchPage` reads: `filter AND _id > afterId` (the first page: `filter` alone), `_id`
+   *  ascending, `limit` rows, `replies` a reply. */
+  def page[A: ClassTag](collection: MongoCollection[A], filter: Bson, afterId: Option[String], limit: Int, replies: Int): FindObservable[A] =
+    collection.find[A](afterId.fold(filter)(id => Filters.and(filter, Filters.gt("_id", id))))
+      .sort(Sorts.ascending("_id")).limit(limit).batchSize(replies)
 
   def scan[A](
     label:        String,

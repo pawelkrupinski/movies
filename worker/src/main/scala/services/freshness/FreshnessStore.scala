@@ -9,7 +9,7 @@ import scala.util.Try
 
 import com.mongodb.client.model.UpdateOptions
 import org.mongodb.scala.bson.conversions.Bson
-import org.mongodb.scala.model.{Filters, Indexes, Sorts}
+import org.mongodb.scala.model.{Filters, Indexes}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, ObservableFuture, documentToUntypedDocument}
 import play.api.Logging
 import tools.KeysetScan
@@ -233,10 +233,7 @@ class MongoFreshnessStore(
       label          = s"FreshnessStore $label hydrate",
       paging = tools.MongoReplies.Paging(hydrateBatchSize, 3, 500),
       keyOf          = _.getString("_id"),
-      fetchPage      = (afterId, limit) => {
-        val paged = afterId.fold(filter)(a => Filters.and(filter, Filters.gt("_id", a)))
-        Await.result(c.find(paged).sort(Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), timeout)
-      },
+      fetchPage      = (afterId, limit) => Await.result(KeysetScan.page(c, filter, afterId, limit, tools.MongoReplies.Default).toFuture(), timeout),
       onIncomplete   = exception => logger.warn(s"Freshness $label hydrate keyset scan failed: ${exception.getMessage}")
     )(batch => batch.foreach(document => MongoFreshnessStore.stampOf(document).foreach { case (key, at) => mirror.hydrate(key, at); count += 1 }))
     if (count > 0) logger.info(s"Hydrated $count $label freshness stamp(s) from Mongo.")

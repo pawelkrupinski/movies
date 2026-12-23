@@ -35,9 +35,7 @@ final class MoviesKeysetPages(val batchSize: Int, batchAttempts: Int, batchBacko
     collection match {
       case Some(c) =>
         scan[StoredMovieDto]("keyset", _._id, countIfUndecodable) { (afterId, limit) =>
-          val page = afterId.fold(filter)(id => Filters.and(filter, Filters.gt("_id", id)))
-          Await.result(
-            c.find(page).sort(Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Films).toFuture(), 60.seconds)
+          Await.result(KeysetScan.page(c, filter, afterId, limit, tools.MongoReplies.Films).toFuture(), 60.seconds)
         }(onBatch)
       case None => tools.ScanOutcome.Incomplete(new tools.IncompleteScanException("no movies collection"))
     }

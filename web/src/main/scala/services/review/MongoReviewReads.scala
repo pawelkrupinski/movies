@@ -5,7 +5,6 @@ import scala.concurrent.duration.*
 
 import org.bson.conversions.Bson
 import org.mongodb.scala.bson.collection.immutable.Document
-import org.mongodb.scala.model.{Filters, Sorts}
 import org.mongodb.scala.{MongoCollection, MongoDatabase, ObservableFuture}
 import tools.KeysetScan
 
@@ -21,9 +20,7 @@ trait MongoReviewReads {
   protected def scan(name: String, filter: Bson, projection: Bson, batch: Int)(onBatch: Seq[Document] => Unit): Unit = {
     val outcome = KeysetScan.scan[Document](s"review $name", tools.MongoReplies.Paging(batch, 3, 200),
       keyOf = _.get("_id").map(ReviewBson.idText).getOrElse(""),
-      fetchPage = (after, limit) => await(collection(name)
-        .find(after.fold(filter)(id => Filters.and(filter, Filters.gt("_id", id)))).projection(projection)
-        .sort(Sorts.ascending("_id")).limit(limit).batchSize(limit).toFuture()))(onBatch)
+      fetchPage = (after, limit) => await(KeysetScan.page(collection(name), filter, after, limit, limit).projection(projection).toFuture()))(onBatch)
     if (!outcome.isComplete) throw new IllegalStateException(s"review: $name read incomplete")
   }
 }
