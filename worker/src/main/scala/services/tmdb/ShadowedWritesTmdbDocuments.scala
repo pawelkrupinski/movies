@@ -19,13 +19,16 @@ abstract class ShadowedWritesTmdbDocuments extends TmdbDocuments {
   /** The documents of `ids` as an answer reads them, none of them written here. */
   protected def unwrittenAnswers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument]
 
-  final def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
+  final def get(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
+    writtenAndOther(kind, ids)(identity, unwritten(kind, _))
+  final override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] =
+    writtenAndOther(kind, ids)(TmdbDocuments.project(kind, _), unwrittenAnswers(kind, _))
+
+  /** The copies of `ids` written here, shaped by `shape`, beside `other`'s read of the rest. */
+  private def writtenAndOther(kind: TmdbKind, ids: Seq[String])(
+      shape: BsonDocument => BsonDocument, other: Seq[String] => Map[String, BsonDocument]): Map[String, BsonDocument] = {
     val (own, theirs) = ids.distinct.partition(written(kind).containsKey)
-    own.map(id => id -> written(kind).get(id).clone()).toMap ++ unwritten(kind, theirs)
-  }
-  final override def answers(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = {
-    val (own, theirs) = ids.distinct.partition(written(kind).containsKey)
-    own.map(id => id -> TmdbDocuments.project(kind, written(kind).get(id).clone())).toMap ++ unwrittenAnswers(kind, theirs)
+    own.map(id => id -> shape(written(kind).get(id).clone())).toMap ++ other(theirs)
   }
   final def put(kind: TmdbKind, docs: Seq[(String, BsonDocument)]): Unit = TmdbKind.fileInto(written, kind, docs)(_.clone())
 }
