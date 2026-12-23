@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,10 +23,18 @@ class SnapshotAndCopyTest(unittest.TestCase):
         snapshot = replay.Snapshot("/snap", self.files)
         self.assertEqual(("2.99.0", 9.0, set()), (snapshot.version, snapshot.latest(), snapshot.loaded_alerts()))
 
-    def test_a_plain_copy_is_taken_where_there_is_no_clone_and_leaves_the_source(self) -> None:
-        self.files.write_text("/src/blk/meta.json", "{}")
-        replay.private_copy("/src", "/dst", self.files, platform="linux")
-        self.assertEqual(("{}", ["blk"]), (self.files.read_text("/dst/blk/meta.json"), self.files.list("/src")))
+    def test_a_plain_copy_follows_the_links_so_the_replay_never_writes_into_the_cache(self) -> None:
+        # backtest-alerts-local links its cached blocks into the snapshot; the copy must hold the blocks, not the links
+        with tempfile.TemporaryDirectory() as scratch:
+            cache, source, target = (os.path.join(scratch, name) for name in ("cache", "src", "dst"))
+            os.makedirs(os.path.join(cache, "blk"))
+            with open(os.path.join(cache, "blk", "meta.json"), "w", encoding="utf-8") as handle:
+                handle.write("{}")
+            os.makedirs(source)
+            os.symlink(os.path.join(cache, "blk"), os.path.join(source, "blk"))
+            replay.private_copy(source, target, Files.here(), platform="linux")
+            copied = os.path.join(target, "blk")
+            self.assertEqual((False, True), (os.path.islink(copied), os.path.isfile(os.path.join(copied, "meta.json"))))
 
     def test_the_empty_config_is_written_and_a_log_is_read_by_its_last_two_thousand_characters(self) -> None:
         replay._write_empty_config("/w/prometheus.yml", self.files)

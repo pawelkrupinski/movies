@@ -119,7 +119,14 @@ def private_copy(source: str, target: str, files: Files, platform: str = sys.pla
     fails (another volume), a plain copy, as CI's run has always taken."""
     clone = _CLONERS.get(platform)
     if clone is None or not clone(source, target, files):
-        files.copy_tree(source, target)
+        _copy(source, target)
+
+
+def _copy(source: str, target: str) -> None:
+    """A plain copy, links followed (`cp -R -L`, as shutil.copytree's default did): Files.copy_tree keeps a link a link,
+    which would hand the replay the cache's own blocks."""
+    if machine.status(["cp", "-R", "-L", source, target]) != 0:
+        raise OSError("cp -R -L %s %s failed" % (source, target))
 
 
 def _write_empty_config(path: str, files: Files) -> None:
