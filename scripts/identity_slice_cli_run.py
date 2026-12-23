@@ -6,7 +6,7 @@ identity_kept_jvm_request): a slot is a lock its process holds, never this one's
 from __future__ import annotations
 
 import os
-from typing import Callable, List, Sequence
+from typing import List, Sequence
 
 from identity_tooling.ci.identity_kept_jvms import KeptJvmFiles, Listen, alive, is_socket, listen_state, read, remove  # (scripts/lib)
 from identity_slice_cli_context import LABEL, Context
@@ -21,11 +21,6 @@ WENT_AWAY = -1     # attempt(): the kept JVM went away mid-request (GONE, said)
 def went_away(status: int) -> bool:
     """The request's status says the kept JVM was not there to answer."""
     return status in GONE
-
-
-def needs_start(socket_up: bool, jvm_alive: Callable[[], bool]) -> bool:
-    """No kept JVM is listening: its socket is gone, or the process its pid file names is (asked only when the socket is up)."""
-    return not (socket_up and jvm_alive())
 
 
 def serves_kept(serve: str, mirror: str, faith: str) -> bool:
@@ -98,9 +93,9 @@ class Slicer:
 
     def ensured(self, tree: str, ref: str, key: str, sock: str) -> bool:
         """A kept JVM listens at `sock`, started when none did; False (said) when it could not."""
-        if needs_start(is_socket(self.ctx.files, sock), lambda: alive(read(self.ctx.files, self.kept.path(key, ".pid")) or "0")):
-            return self.start(tree, ref, key, sock)
-        return True
+        if is_socket(self.ctx.files, sock) and alive(read(self.ctx.files, self.kept.path(key, ".pid")) or "0"):
+            return True  # the pid is asked only when the socket is up
+        return self.start(tree, ref, key, sock)
 
     def gone(self, rc: int, sock: str) -> int:
         self.ctx.log(f"the kept JVM went away ({rc}): starting another")
