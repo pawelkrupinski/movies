@@ -50,8 +50,6 @@ object MuranowClient {
 
   private case class RawSlot(slug: String, title: String, dateTime: LocalDateTime, poster: Option[String], bookingUrl: Option[String])
 
-  private def onSite(href: String): String = if (href.startsWith("http")) href else BaseUrl + href
-
   /** The repertoire page's films, its month label's year placed against `today`'s. */
   def repertoire(document: Document, today: LocalDate, cinema: Cinema): Seq[CinemaMovie] = {
     val year = yearFromLabel(Option(document.selectFirst("p.calendar-seance-full__month-label")).map(_.text).getOrElse(""), today.getYear)
@@ -72,7 +70,7 @@ object MuranowClient {
               val slug    = thumb.map(_.attr("href")).flatMap(slugOf).getOrElse(title)
               val poster  = thumb.flatMap(t => Option(t.selectFirst("img[src]"))).flatMap(ScrapeImages.largestImageSource)
               val booking = expand.flatMap(e => Option(e.selectFirst("a[href][class*=c-button-tickets--buy-link]")))
-                              .map(_.attr("href")).filter(_.nonEmpty).map(onSite)
+                              .map(_.attr("href")).filter(_.nonEmpty).map(ScraperParse.onSite(BaseUrl))
               RawSlot(slug, title, dt, poster, booking)
             }
           }

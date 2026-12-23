@@ -96,20 +96,18 @@ object KinoMuzeumGdanskClient {
       title     = t,
       dateTime  = h.atDate(date),
       booking   = attribute(li, "a.item-tickets[href]", "href"),
-      poster    = attribute(li, "div.item-image-thumb img[src]", "src").map(onSite),
+      poster    = attribute(li, "div.item-image-thumb img[src]", "src").map(ScraperParse.onSite(BaseUrl)),
       countries = splitField(text(li, "span.movie-meta-country").map(stripLabel("Kraj"))),
       genres    = splitField(text(li, "span.movie-meta-categories")).map(tools.TextNormalization.titleCaseIfAllLower),
       director  = splitField(text(li, "span.movie-meta-director").map(stripDirectorLabel)),
       runtime   = text(li, "span.movie-meta-duration").flatMap(parseRuntime),
       year      = text(li, "span.movie-meta-year").flatMap(parseYear),
-      filmUrl   = attribute(li, "a.h-underline[href]", "href").map(onSite)
+      filmUrl   = attribute(li, "a.h-underline[href]", "href").map(ScraperParse.onSite(BaseUrl))
     )
 
   /** The non-empty `name` attribute of the first element under `li` that `selector` matches. */
   private def attribute(li: Element, selector: String, name: String): Option[String] =
     Option(li.selectFirst(selector)).map(_.attr(name)).filter(_.nonEmpty)
-
-  private def onSite(url: String): String = if (url.startsWith("http")) url else BaseUrl + url
 
   /** One `CinemaMovie` per film title; showtimes deduped by (dateTime, booking)
    *  and sorted. Shares the listing metadata captured off the first slot. */

@@ -82,7 +82,7 @@ class NoveKinoClient(protected val http: HttpFetch, slug: String, override val c
       (id, parsed) match {
         case (Some(filmId), Some((t, fmt))) =>
           val poster = Option(row.selectFirst("div.repertoire-movie-poster img[src]")).flatMap(ScrapeImages.largestImageSource)
-                         .map(u => if (u.startsWith("http")) u else BaseUrl + u)
+                         .map(ScraperParse.onSite(BaseUrl))
           val desc   = Option(row.selectFirst("div.repertoire-movie-description")).map(_.text).getOrElse("")
           val countries = NoveKinoClient.after(desc, "produkcja").toSeq.flatMap(ScraperParse.commaItems)
           val genres    = ScraperParse.genreNames(NoveKinoClient.after(desc, "gatunek").toSeq.flatMap(ScraperParse.commaItems))

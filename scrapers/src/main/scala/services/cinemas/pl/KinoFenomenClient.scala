@@ -211,7 +211,7 @@ object KinoFenomenClient {
                       !l.toLowerCase(Locale.ROOT).startsWith("reżyseria") && !l.toLowerCase(Locale.ROOT).startsWith("występują"))
       .mkString("\n").trim
     val poster    = Option(doc.selectFirst("a.artist-poster img[src]")).map(_.attr("src").trim)
-      .filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else BaseUrl + u)
+      .filter(_.nonEmpty).map(ScraperParse.onSite(BaseUrl))
     FilmDetail(
       synopsis       = Some(synopsis).filter(_.length > 20),
       cast           = after("występują"),

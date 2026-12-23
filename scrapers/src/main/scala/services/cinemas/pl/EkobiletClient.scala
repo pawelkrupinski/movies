@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{ChunkedCinemaScraper, DocumentDetails, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, DocumentDetails, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.Whitespace.collapsedSpaces
@@ -314,7 +314,7 @@ object EkobiletClient {
       releaseYear    = metadata.flatMap(m => m.group(YearGroup).toIntOption),
       countries      = names(metadata.map(_.group(CountriesGroup)).orElse(credits.get("kraj"))),
       posterUrl      = Option(document.selectFirst("img[src*=/event_template/picture/]")).map(_.attr("src")).filter(_.nonEmpty)
-        .map(src => if (src.startsWith("http")) src else s"$BaseUrl$src")
+        .map(ScraperParse.onSite(BaseUrl))
     )
   }
 

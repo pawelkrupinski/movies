@@ -98,11 +98,11 @@ object KinoParadoxClient {
       val titleAnchor = Option(row.selectFirst("a.item-title"))
       val title       = titleAnchor.map(_.ownText().trim).filter(_.nonEmpty)
       val filmHref    = titleAnchor.map(_.attr("href").trim).filter(_.nonEmpty)
-      val filmUrl     = filmHref.map(h => if (h.startsWith("http")) h else s"$BaseUrl$h")
+      val filmUrl     = filmHref.map(ScraperParse.onSite(BaseUrl))
 
       val bookingUrl = Option(row.selectFirst("a.btn[href]"))
         .map(_.attr("href").trim).filter(_.nonEmpty)
-        .map(h => if (h.startsWith("http")) h else s"$BaseUrl$h")
+        .map(ScraperParse.onSite(BaseUrl))
 
       val meta = Option(row.selectFirst("div.item-director"))
         .map(e => parseMeta(e.text.trim)).getOrElse(ListingFacts())

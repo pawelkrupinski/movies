@@ -4,7 +4,7 @@ import java.time.LocalDateTime
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
-import services.cinemas.common.{AgeRating, VueCinemasPlatformParser}
+import services.cinemas.common.{AgeRating, ScraperParse, VueCinemasPlatformParser}
 import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 
@@ -117,5 +117,5 @@ object MultikinoParser {
   ).flatten
 
   private def absoluteUrl(url: Option[String]): Option[String] =
-    url.filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else BaseUrl + u)
+    url.filter(_.nonEmpty).map(ScraperParse.onSite(BaseUrl))
 }

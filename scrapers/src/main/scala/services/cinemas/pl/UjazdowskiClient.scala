@@ -127,7 +127,7 @@ class UjazdowskiClient(
       for { s <- slug; t <- title; tm <- time } yield {
         val meta   = Option(a.selectFirst(".fs-20.max-w")).map(_.text.trim).filter(_.nonEmpty)
         val poster = Option(a.selectFirst("img[src]")).flatMap(ScrapeImages.largestImageSource)
-                       .map(u => if (u.startsWith("http")) u else BaseUrl + u)
+                       .map(ScraperParse.onSite(BaseUrl))
         RawSlot(s, t, date.atTime(tm), meta, poster)
       }
     }

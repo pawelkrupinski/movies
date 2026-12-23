@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{ListingLedger, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
@@ -84,7 +84,7 @@ object KinoKikaClient {
       // Booking link is the anchor in div.title itself (the one inside div.link
       // is a duplicate "kup bilet" button)
       val bookingHref = titleElement.map(_.attr("href").trim).filter(_.nonEmpty)
-      val bookingUrl  = bookingHref.map(h => if (h.startsWith("http")) h else s"$BaseUrl$h")
+      val bookingUrl  = bookingHref.map(ScraperParse.onSite(BaseUrl))
 
       val dateDiv = Option(row.selectFirst("div.date"))
       val timeText = dateDiv.flatMap(d => GodzPat.findFirstMatchIn(d.text)).map(_.group(1))

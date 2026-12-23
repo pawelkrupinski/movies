@@ -91,7 +91,7 @@ object KinoAmokClient {
 
     val booking = Option(post.selectFirst("a.more-link[href]"))
       .map(_.attr("href")).filter(_.contains("kup-bilet"))
-      .map(href => if (href.startsWith("http")) href else baseUrl + href)
+      .map(ScraperParse.onSite(baseUrl))
 
     for {
       t    <- title

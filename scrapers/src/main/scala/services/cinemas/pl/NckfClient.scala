@@ -76,11 +76,11 @@ object NckfClient {
     val title  = Option(item.selectFirst("h3")).map(_.text.trim).filter(_.nonEmpty)
     val poster = Option(item.selectFirst("div.events-archive__item-image img[src]"))
                    .flatMap(ScrapeImages.largestImageSource)
-                   .map(p => if (p.startsWith("http")) p else BaseUrl + p)
+                   .map(ScraperParse.onSite(BaseUrl))
     val genres  = Option(item.selectFirst("input.category-tags[data-tags]")).map(_.attr("data-tags")).toSeq.flatMap(ScraperParse.commaItems)
     val filmUrl = Option(item.selectFirst("a.events-archive__item-url[href]"))
                     .map(_.attr("href")).filter(_.nonEmpty)
-                    .map(h => if (h.startsWith("http")) h else BaseUrl + h)
+                    .map(ScraperParse.onSite(BaseUrl))
 
     title match {
       case None => Seq.empty

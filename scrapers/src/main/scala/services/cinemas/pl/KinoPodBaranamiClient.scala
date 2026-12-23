@@ -146,7 +146,7 @@ object KinoPodBaranamiClient {
     if (title.isEmpty) Seq.empty
     else li.select("span a[href^=\"/rezerwacja_start.php\"]").asScala.toSeq.flatMap { a =>
       val bookingUrl = Some(a.attr("href").trim).filter(_.nonEmpty)
-        .map(h => if (h.startsWith("http")) h else s"$BaseUrl$h")
+        .map(ScraperParse.onSite(BaseUrl))
       ScrapeClock.parseHHmm(a.text.trim).map(t => RawSlot(title, originalTitle, filmUrl, LocalDateTime.of(date, t), bookingUrl))
     }
   }

@@ -103,5 +103,5 @@ object KinoAgrafkaClient {
   }
 
   private def absolute(href: Option[String]): Option[String] =
-    href.filter(_.nonEmpty).map(h => if (h.startsWith("http")) h else s"$BaseUrl/$h")
+    href.filter(_.nonEmpty).map(ScraperParse.onSite(BaseUrl))
 }
