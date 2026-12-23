@@ -15,7 +15,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
+const ts = require('./pinned_typescript');
 const { argumentsOf } = require('./arguments');
 const { scriptsOf } = require('./clones');
 const { isLogic: isFamilyLogic } = require('./family_typescript');

@@ -21,7 +21,7 @@
 'use strict';
 
 const path = require('node:path');
-const ts = require('typescript');
+const ts = require('./pinned_typescript');
 const { scriptsOf } = require('./clones');
 
 const { SyntaxKind } = ts;
