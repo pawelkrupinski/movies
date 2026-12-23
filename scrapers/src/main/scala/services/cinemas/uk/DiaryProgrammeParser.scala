@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.plain
 
 /**
@@ -47,8 +47,8 @@ object DiaryProgrammeParser {
     val slots   = days.map(day => BookedSlot(day, booking.filter(_ => days.size == 1)))
     for {
       m     <- main
-      name  <- heading if slots.nonEmpty
-      found <- SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, m, doc, page, showtimes, cinema)).headOption
+      name  <- heading
+      found <- BookedSlot.oneFilm(slots, name)(movie(name, m, doc, page, _, cinema))
     } yield found
   }
 

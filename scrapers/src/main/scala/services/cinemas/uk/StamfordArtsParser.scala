@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeDates, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeDates, ScrapeHorizon, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -52,7 +52,7 @@ object StamfordArtsParser {
       time <- row.select("span.TimeSpan").asScala.flatMap(span => ScrapeClock.meridiemClockIn(span.text)).headOption.toSeq
     } yield BookedSlot(date.atTime(time), Some(row.select("div.bookBtn_RT a[href]").attr("abs:href")).filter(_.nonEmpty))
     val title = Option(doc.selectFirst("div.sliderTitle h2")).map(_.ownText.collapsedSpaces).filter(_.nonEmpty)
-    title.filter(_ => slots.nonEmpty).flatMap(name => SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, doc, url, showtimes, cinema)).headOption)
+    title.flatMap(name => BookedSlot.oneFilm(slots, name)(movie(name, doc, url, _, cinema)))
   }
 
   private def day(row: Element, today: LocalDate): Option[LocalDate] =

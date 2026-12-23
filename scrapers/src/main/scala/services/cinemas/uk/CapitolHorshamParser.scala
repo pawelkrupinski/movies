@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.libs.json.Json
 import services.cinemas.uk.CapitolHorshamWire.given
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedScreening, BookedSlot, ScrapeClock, ScrapeHorizon, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 import tools.TimeValue
 
@@ -52,7 +52,7 @@ object CapitolHorshamParser {
     val title   = heading.map(Certified.replaceFirstIn(_, ""))
     // The certificate is the title's rating icon or, on an event without one, the "(12A)" its title ends with.
     val rating  = Option(doc.selectFirst("h1 img.bbfc-rating")).map(_.attr("alt").stripPrefix("Age rating ")).orElse(heading.flatMap(Certified.findFirstMatchIn(_).map(_.group(1)))).flatMap(AgeRating.normalize)
-    title.filter(_ => slots.nonEmpty).flatMap(name => SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, rating, doc, page, showtimes, cinema)).headOption)
+    title.flatMap(name => BookedSlot.oneFilm(slots, name)(movie(name, rating, doc, page, _, cinema)))
   }
 
   private def movie(title: String, rating: Option[String], doc: Document, html: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {

@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -34,7 +34,7 @@ object FullartonParser {
     val booking = Option(card.selectFirst("a[href*=ticketsource]")).map(_.attr("abs:href"))
     val days    = card.select("ul > li").asScala.toSeq.flatMap(item => slotOf(item.text.plain, today)).map { case (day, time) => BookedSlot(day.atTime(time), booking) }
     val title   = Option(card.selectFirst("h3")).map(_.text.plain).filter(_.nonEmpty)
-    title.filter(_ => days.nonEmpty).flatMap(name => SlotsToMovies.fold(days, _ => name, _.showtime)((_, _, showtimes) => movie(name, card, origin, showtimes, cinema)).headOption)
+    title.flatMap(name => BookedSlot.oneFilm(days, name)(movie(name, card, origin, _, cinema)))
   }
 
   private def slotOf(item: String, today: LocalDate): Option[(LocalDate, java.time.LocalTime)] =
