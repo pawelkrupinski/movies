@@ -41,9 +41,5 @@ final class InMemoryScrapeGuardLedger extends ScrapeGuardLedger {
     Some(byCinema.get.getOrElse(cinema.displayName, Versioned(ScrapeGuardState.Fresh, 0L)))
 
   def putIf(cinema: Cinema, expected: Long, state: ScrapeGuardState): VersionedWrite =
-    byCinema.modify { rows =>
-      if (rows.get(cinema.displayName).fold(0L)(_.version) != expected) (rows, VersionedWrite.Moved)
-      else (rows.updated(cinema.displayName,
-        Versioned(tools.BsonRoundTrip.via(ScrapeGuardState.encode, ScrapeGuardState.decode)(state), expected + 1)), VersionedWrite.Landed)
-    }
+    byCinema.modify(Versioned.putIf(_, cinema.displayName, expected)(tools.BsonRoundTrip.via(ScrapeGuardState.encode, ScrapeGuardState.decode)(state)))
 }

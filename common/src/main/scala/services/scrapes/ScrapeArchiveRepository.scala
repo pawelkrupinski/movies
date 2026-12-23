@@ -170,10 +170,7 @@ class InMemoryScrapeArchiveRepository extends VersionedScrapeArchive {
     byCinema.update(filed(_, cinema.displayName, ArchivedScrape(cinema, city, Some(scrape), lastBarren = None)))
 
   def replaceListingIf(expected: Long, cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): VersionedWrite =
-    byCinema.modify { rows =>
-      if (rows.get(cinema.displayName).fold(0L)(_.version) != expected) (rows, VersionedWrite.Moved)
-      else (filed(rows, cinema.displayName, ArchivedScrape(cinema, city, Some(scrape), lastBarren = None)), VersionedWrite.Landed)
-    }
+    byCinema.modify(Versioned.putIf(_, cinema.displayName, expected)(stored(ArchivedScrape(cinema, city, Some(scrape), lastBarren = None))))
 
   protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit =
     byCinema.modify { rows =>
