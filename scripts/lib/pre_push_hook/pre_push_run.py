@@ -94,9 +94,12 @@ class Run:
 
     # ── what is pushed ──
     def read_push(self) -> pushed.Push:
-        reading = {steps.PushSource.GIT_STDIN: self.push_from_stdin, steps.PushSource.DRY_WITHOUT_RANGE: self.refuse_dry_run,
-                   steps.PushSource.DRY_RANGE: lambda: pushed.dry_run(self.args)}
-        return reading[steps.push_source(self.args)]()
+        source = steps.push_source(self.args)
+        if source is steps.PushSource.GIT_STDIN:
+            return self.push_from_stdin()
+        if source is steps.PushSource.DRY_WITHOUT_RANGE:
+            return self.refuse_dry_run()
+        return pushed.dry_run(self.args)
 
     def refuse_dry_run(self) -> pushed.Push:
         self.say.raw(f"{self.hook}: line 1: 2: {self.args[0]} A..B\n")
@@ -443,9 +446,12 @@ class Run:
         self.read_changed()
         self.read_baseline()
         self.select()
-        following = {steps.Next.LIST_CHECKS: self.list_checks, steps.Next.NOTHING_TO_RUN: lambda: 0,
-                     steps.Next.RUN_CHECKS: self.run_selected}
-        return following[steps.next_after_selection(self.env.get("PREPUSH_LIST"), self.checks, self.push.fast_only)]()
+        following = steps.next_after_selection(self.env.get("PREPUSH_LIST"), self.checks, self.push.fast_only)
+        if following is steps.Next.LIST_CHECKS:
+            return self.list_checks()
+        if following is steps.Next.NOTHING_TO_RUN:
+            return 0
+        return self.run_selected()
 
     def list_checks(self) -> int:
         self.say.raw("".join(c + "\n" for c in self.checks if c), False)

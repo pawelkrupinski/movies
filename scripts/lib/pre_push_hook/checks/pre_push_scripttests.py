@@ -65,9 +65,12 @@ def floor_bash(c: Check) -> "tuple[bool, str]":
     (PREPUSH_SKIP=floor, or a pushed runner from before --bash). No floor bash BLOCKS, as any missing tool does:
     ci-runner's Linux landing checks, whose missing bash 3 once passed in silence, let ed160b94b land a construct 3.2
     cannot parse (Order independence #72)."""
-    running = {FloorRun.NOT_ASKED: lambda: (True, ""), FloorRun.SKIPPED: lambda: floor_skipped(c),
-               FloorRun.ASKED: lambda: asked_floor(c)}
-    return running[floor_run_asked(supports(c, "--bash"), skipped(c, "floor"))]()
+    run = floor_run_asked(supports(c, "--bash"), skipped(c, "floor"))
+    if run is FloorRun.NOT_ASKED:
+        return True, ""
+    if run is FloorRun.SKIPPED:
+        return floor_skipped(c)
+    return asked_floor(c)
 
 
 def floor_skipped(c: Check) -> "tuple[bool, str]":
@@ -290,6 +293,10 @@ def docker_pass(c: Check) -> "machine.Process[bytes]":
 
 
 def linux_pass(c: Check, system_name: str) -> Optional["machine.Process[bytes]"]:
-    passing = {LinuxPass.IS_NATIVE: lambda: native_is_linux(c), LinuxPass.NONE: lambda: None,
-               LinuxPass.DOCKER: lambda: docker_pass(c)}
-    return passing[linux_pass_kind(system_name, skipped(c, "linux"), supports(c, "--linux"))]()
+    kind = linux_pass_kind(system_name, skipped(c, "linux"), supports(c, "--linux"))
+    if kind is LinuxPass.IS_NATIVE:
+        native_is_linux(c)
+        return None
+    if kind is LinuxPass.NONE:
+        return None
+    return docker_pass(c)

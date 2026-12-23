@@ -138,9 +138,13 @@ def outcome_of(code: int, stall_note: str) -> Outcome:
 def settle(loop: Loop, check: str, code: int, took: int, ended: float, stall: str, output: Optional[str]) -> None:
     """The check's end said and marked, a failure kept in the loop's lists."""
     note = loop.files.read_text_or(stall, "")
-    saying = {Outcome.OK: lambda: ok(loop, check, took, ended), Outcome.STALLED: lambda: stalled(loop, check, took, ended, note),
-              Outcome.FAILED: lambda: failed_end(loop, check, took, ended, output)}
-    saying[outcome_of(code, note)]()
+    outcome = outcome_of(code, note)
+    if outcome is Outcome.OK:
+        ok(loop, check, took, ended)
+    elif outcome is Outcome.STALLED:
+        stalled(loop, check, took, ended, note)
+    else:
+        failed_end(loop, check, took, ended, output)
 
 
 def ok(loop: Loop, check: str, took: int, ended: float) -> None:
