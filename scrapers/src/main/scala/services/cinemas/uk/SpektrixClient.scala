@@ -8,7 +8,7 @@ import scala.util.matching.Regex
 
 import models.*
 import play.api.libs.json.Reads
-import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies, VenueCategory}
+import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScrapeRuntime, ScraperParse, SlotsToMovies, VenueCategory}
 import services.cinemas.uk.SpektrixWire.{Attributes, Event, Instance}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
@@ -322,7 +322,7 @@ object SpektrixClient {
   def runtimeIn(text: String): Option[Int] = text match {
     case RunningTimeText(hours, minutes, bare, note) if !Option(note).exists(NotTheFilmAlone.findFirstIn(_).isDefined) =>
       Option(bare).map(_.toInt)
-        .orElse(Option(hours).map(h => h.toInt * 60 + Option(minutes).fold(0)(_.toInt)))
+        .orElse(Option(hours).map(ScrapeRuntime.minutesOf(_, minutes)))
         .filter(m => m > 0 && m <= 600)
     case _ => None
   }

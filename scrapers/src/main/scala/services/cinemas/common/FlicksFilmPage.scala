@@ -95,7 +95,7 @@ object FlicksFilmPage extends SlimmedPage {
 
   /** "T2H33M" → 153. */
   private def isoMinutes(duration: String): Option[Int] =
-    IsoDuration.findFirstMatchIn(duration).map(m => Option(m.group(1)).fold(0)(_.toInt) * 60 + Option(m.group(2)).fold(0)(_.toInt))
+    IsoDuration.findFirstMatchIn(duration).map(m => ScrapeRuntime.minutesOf(m.group(1), m.group(2)))
 
   private val YearPattern       = """\d{4}""".r
   private val MinutesPattern    = """^(\d+)\s*mins?$""".r

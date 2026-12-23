@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon, ScrapeClock}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon, ScrapeClock, ScrapeRuntime}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -74,7 +74,7 @@ object SjtScarboroughParser {
   }
 
   private def runtime(text: String): Option[Int] = text match {
-    case HoursMinutes(hours, minutes) => Some(hours.toInt * 60 + Option(minutes).fold(0)(_.toInt))
+    case HoursMinutes(hours, minutes) => Some(ScrapeRuntime.minutesOf(hours, minutes))
     case OnlyMinutes(minutes)         => Some(minutes.toInt).filter(_ > 0)
     case _                            => None
   }

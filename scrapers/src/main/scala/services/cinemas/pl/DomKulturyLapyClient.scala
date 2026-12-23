@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import tools.HttpFetch
 
@@ -88,9 +88,7 @@ object DomKulturyLapyClient {
       synopsis     <- paragraphs.lift(1).map(_.text.trim)
     } yield {
       val parts      = metaText.split(";").map(_.trim)
-      val runtime    = parts.headOption.flatMap(RuntimePat.findFirstMatchIn).map { m =>
-        m.group(1).toInt * 60 + Option(m.group(2)).map(_.toInt).getOrElse(0)
-      }
+      val runtime    = parts.headOption.flatMap(RuntimePat.findFirstMatchIn).map(m => ScrapeRuntime.minutesOf(m.group(1), m.group(2)))
       val (countries, year) = parts.lift(1).map(ScraperParse.productionMeta).getOrElse((Nil, None))
       val genres     = parts.lift(2).map(ScraperParse.commaItems).getOrElse(Seq.empty)
       val filmUrl    = Option(columns.closest("div.post")).flatMap(post => Option(post.selectFirst("h4 a[href]")))
