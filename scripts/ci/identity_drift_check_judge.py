@@ -8,7 +8,6 @@ import os
 import re
 import sys
 from dataclasses import dataclass, field
-from functools import partial
 from typing import List, Mapping, Optional, Tuple
 
 from cli import tool_actions
@@ -110,10 +109,10 @@ class Judge:
         report = self.path("scenario.txt")
         self.files.write_text(report, "")
         harness: List[str] = []
-        unreadable = next(filter(partial(self.unreadable_scenario, report, harness), seeds), None)
-        if unreadable is not None:
-            sys.stdout.write(self.files.read_text(report, errors="replace"))
-            return self.no_verdict(f"identity drift ({self.cc}): the scenarios of seed {unreadable} could not be read")
+        for seed in seeds:  # the first seed whose scenarios cannot be read ends the comparison
+            if self.unreadable_scenario(report, harness, seed):
+                sys.stdout.write(self.files.read_text(report, errors="replace"))
+                return self.no_verdict(f"identity drift ({self.cc}): the scenarios of seed {seed} could not be read")
         return self.scenario_verdict(report, harness)
 
     def unreadable_scenario(self, report: str, harness: List[str], seed: str) -> bool:
@@ -177,9 +176,9 @@ class Judge:
     def differential(self, seeds: List[str], seed_said: str) -> Tuple[int, Differential]:
         self.files.write_text(self.path("diff.txt"), "")
         result = Differential()
-        unreadable = any(map(partial(self.seed_diff, result=result), seeds))
-        if unreadable:
-            return 2, result
+        for seed in seeds:  # the first seed whose differential cannot be read ends it
+            if self.seed_diff(seed, result=result):
+                return 2, result
         sys.stdout.write(self.files.read_text(self.path("diff.txt"), errors="replace"))
         self.files.write_text(self.path("seed"), result.seed_lines())
         self.annotate_backlog(result.backlog_notice(seed_said))
