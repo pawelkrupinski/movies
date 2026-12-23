@@ -5,6 +5,7 @@ records, none is added, edited or missing, the recorded tag is a release tag, an
 from __future__ import annotations
 
 import os
+import re
 import sys
 import unittest
 
@@ -68,6 +69,43 @@ class VendoredLibraryTest(unittest.TestCase):
         """v0.9.0 deleted parity/ (each consumer owns its expected differences); `git archive` of a path a tag lacks exits 128."""
         self.assertNotIn("parity", ratchets_library.PATHS)
         self.assertEqual(len(set(ratchets_library.PATHS)), len(ratchets_library.PATHS))
+
+
+# What the library's web page reads as a ratchet table (ratchets web/src/measure.ts isCandidate, baselines.ts isRatchetTable):
+# a `.tsv` outside vendor/ and fixtures/, under quality/, baselines/ or resources/ (or named for a baseline or an exception),
+# whose first comment lines name a BASELINE, EXCEPTIONS or EXEMPTIONS table.
+PAGE_DIRECTORY = re.compile(r"(^|/)(quality|baselines?|resources)/")
+PAGE_NAME = re.compile(r"(baseline|exception|exemption)[^/]*\.tsv$")
+PAGE_EXCLUDED = re.compile(r"(^|/)(vendor|fixtures|node_modules)/")
+PAGE_TABLE_WORD = re.compile(r"BASELINE|EXCEPTIONS|EXEMPTIONS")
+
+
+# The directories that hold movies' ratchet tables: the page's candidates elsewhere hold none (2026-12-23).
+TABLE_DIRECTORIES = ("test/resources", "quality")
+
+
+def page_tables(files: tool_files.Files) -> list[str]:
+    root = files.path(".")
+    found = [os.path.relpath(p, root) for directory in TABLE_DIRECTORIES for p in files.under(directory)]
+    candidates = [p for p in found if p.endswith(".tsv") and not PAGE_EXCLUDED.search(p) and (PAGE_DIRECTORY.search(p) or PAGE_NAME.search(p))]
+    return [p for p in candidates if any(PAGE_TABLE_WORD.search(line) for line in comment_lines(files, p)[:8])]
+
+
+def comment_lines(files: tool_files.Files, path: str) -> list[str]:
+    return [line for line in files.read_text(path).splitlines() if line.startswith("#")]
+
+
+def declared_tables(files: tool_files.Files) -> set[str]:
+    rows = (line.split("\t") for line in files.read_text("ratchets.tsv").splitlines())
+    return {cells[1] for cells in rows if cells[0] == "table-language" and len(cells) > 2}
+
+
+class TableLanguagesTest(unittest.TestCase):
+    def test_every_table_the_web_page_reads_declares_its_language(self) -> None:
+        files = tool_files.Files(tool_files.LocalDisk(), ROOT)
+        tables = page_tables(files)
+        self.assertGreater(len(tables), 20)  # it read the tree
+        self.assertEqual([], sorted(set(tables) - declared_tables(files)), "add a `table-language` row to ratchets.tsv: the page shows its rows as unknown")
 
 if __name__ == "__main__":
     unittest.main()
