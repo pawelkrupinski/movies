@@ -21,4 +21,13 @@ object FilmwebPages {
 
   /** The film id a page URL ends in. */
   def idOf(url: String): Option[FilmwebId] = IdFromUrl.findFirstMatchIn(url).flatMap(_.group(1).toIntOption).map(FilmwebId(_))
+
+  private val YearFromUrl = "-(\\d{4})-\\d+/?$".r
+
+  /** The year a page URL names, when it carries one: `/film/Zaproszenie-2026-10109168` → 2026, `/film/Lalka-1174` → none.
+   *  Filmweb writes the film's own year into the path, so a stored or linked URL tells the year without a fetch. */
+  def yearOf(url: String): Option[Int] = YearFromUrl.findFirstMatchIn(url).flatMap(_.group(1).toIntOption)
+
+  /** Whether `url` is a link to a Filmweb film page (`filmweb.pl/film/…`), not a serial, a person or a search. */
+  def isFilmPage(url: String): Boolean = url.contains("filmweb.pl/film/")
 }

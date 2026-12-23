@@ -185,20 +185,16 @@ private[cinemas] object ScraperParse {
       releaseYear = terms("rok_produkcji_filmu").flatMap(yearIn).headOption)
   }
 
-  private val FilmwebSlugYear ="""filmweb\.pl/film/.+-((?:19|20)\d{2})-\d+/?$""".r
-
   /** The production year a Filmweb film link's slug carries —
    *  `filmweb.pl/film/Mistyczka-2026-10125135` → 2026. Venues that link a title
    *  to its Filmweb page publish no year of their own, so the slug is their
    *  only year signal; `None` for any other link. */
   def filmwebSlugYear(url: String): Option[Int] =
-    FilmwebSlugYear.findFirstMatchIn(url).map(_.group(1).toInt)
-
-  private val FilmwebSlugId = """filmweb\.pl/film/.+-(\d+)/?$""".r
+    Option.when(models.FilmwebPages.isFilmPage(url))(models.FilmwebPages.yearOf(url)).flatten
 
   /** The Filmweb film id a film link's slug ends in — `filmweb.pl/film/Mistyczka-2026-10125135` → 10125135. */
   def filmwebSlugId(url: String): Option[String] =
-    FilmwebSlugId.findFirstMatchIn(url).map(_.group(1))
+    Option.when(models.FilmwebPages.isFilmPage(url))(models.FilmwebPages.idOf(url)).flatten.map(_.toString)
 
   /** Canonical `https://www.youtube.com/watch?v=<id>` form for a YouTube
     * embed / watch / `youtu.be` URL; Vimeo URLs pass through unchanged for the

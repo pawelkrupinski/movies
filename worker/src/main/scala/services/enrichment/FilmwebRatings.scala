@@ -63,8 +63,8 @@ final class FilmwebRatings(
 
   /** Why the URL's own year says it is a DIFFERENT film's, when it does. */
   private def urlDenial(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): Option[String] =
-    Option.when(films.of(key, row).otherFilmsYear(FilmwebClient.yearInUrl(url), FilmwebPages.credit(row)))(
-      s"URL names ${FilmwebClient.yearInUrl(url).getOrElse("?")}")
+    val urlYear = models.FilmwebPages.yearOf(url)
+    Option.when(films.of(key, row).otherFilmsYear(urlYear, FilmwebPages.credit(row)))(s"URL names ${urlYear.getOrElse("?")}")
 
   private def readUndenied(key: CacheKey, row: MovieRecord, url: String)(using LatestTitleYear): PageRead[Double] =
     if (FilmwebPages.hasSlot(row)) walkRead(key, row, url)

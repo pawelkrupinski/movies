@@ -19,4 +19,16 @@ class FilmwebPagesSpec extends AnyFlatSpec with Matchers {
   it should "come back from the address made of it" in {
     FilmwebPages.idOf(FilmwebPages.url(FilmwebId(1118), "film", "Popiół i diament", Some(1958))) shouldBe Some(FilmwebId(1118))
   }
+
+  "a Filmweb page's year" should "be the year its address names before the id, and none when it names none" in {
+    FilmwebPages.yearOf("https://www.filmweb.pl/film/Zaproszenie-2026-10109168") shouldBe Some(2026)
+    FilmwebPages.yearOf("https://www.filmweb.pl/film/Wyjście+z+pociągu-1895-31650/") shouldBe Some(1895)
+    FilmwebPages.yearOf("https://www.filmweb.pl/film/Lalka-1174") shouldBe None
+  }
+
+  "a Filmweb film page" should "be a /film/ link, not a serial or a search" in {
+    FilmwebPages.isFilmPage("https://www.filmweb.pl/film/Lalka-1174") shouldBe true
+    FilmwebPages.isFilmPage("https://www.filmweb.pl/serial/Pucio-2026-10016294") shouldBe false
+    FilmwebPages.isFilmPage("https://www.filmweb.pl/search?query=Fargo") shouldBe false
+  }
 }

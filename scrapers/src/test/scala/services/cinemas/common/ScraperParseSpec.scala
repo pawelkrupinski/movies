@@ -67,6 +67,19 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     ScrapeRuntime.firstNumberIn("99999999999 min") shouldBe None
   }
 
+  "filmwebSlugYear" should "read a Filmweb film link's year, and nothing off another link" in {
+    ScraperParse.filmwebSlugYear("https://www.filmweb.pl/film/Mistyczka-2026-10125135") shouldBe Some(2026)
+    ScraperParse.filmwebSlugYear("https://www.filmweb.pl/film/Lalka-1174") shouldBe None
+    ScraperParse.filmwebSlugYear("https://www.filmweb.pl/serial/Pucio-2026-10016294") shouldBe None
+    ScraperParse.filmwebSlugYear("https://bilety.example.pl/Mistyczka-2026-10125135") shouldBe None
+  }
+
+  "filmwebSlugId" should "read a Filmweb film link's id, and nothing off another link" in {
+    ScraperParse.filmwebSlugId("https://www.filmweb.pl/film/Mistyczka-2026-10125135/") shouldBe Some("10125135")
+    ScraperParse.filmwebSlugId("https://www.filmweb.pl/serial/Pucio-2026-10016294") shouldBe None
+    ScraperParse.filmwebSlugId("https://www.filmweb.pl/film/SomeTitle") shouldBe None
+  }
+
   "parseHHmm" should "pull the first HH:mm out of surrounding text" in {
     ScrapeClock.parseHHmm("seans o 19:30 dziś") shouldBe Some(LocalTime.of(19, 30))
   }
