@@ -27,6 +27,18 @@ class PidTest(unittest.TestCase):
         self.assertFalse(jvms.alive("9" * 40))
 
 
+class ListenStateTest(unittest.TestCase):
+    def test_the_socket_up_is_listening_whatever_else_is_true(self) -> None:
+        self.assertIs(jvms.Listen.LISTENING, jvms.listen_state(True, False, 999, 10))
+
+    def test_a_gone_jvm_died_before_the_deadline_is_looked_at(self) -> None:
+        self.assertIs(jvms.Listen.DIED, jvms.listen_state(False, False, 999, 10))
+
+    def test_an_alive_silent_jvm_waits_until_the_deadline_then_times_out(self) -> None:
+        self.assertIs(jvms.Listen.WAITING, jvms.listen_state(False, True, 9, 10))
+        self.assertIs(jvms.Listen.TIMED_OUT, jvms.listen_state(False, True, 10, 10))
+
+
 class KeptFilesTest(unittest.TestCase):
     """The pid, tree and socket files of a kept JVM, on an in-memory disk; no process answers `ps` as a kept JVM."""
 

@@ -11,7 +11,7 @@ import os
 from typing import List, Optional, Sequence, Tuple
 
 from identity_what_if_cli_context import TOOL, TOOL_FILES, Context
-from identity_tooling.ci.identity_kept_jvms import KeptJvmFiles, alive, is_socket, read, remove, tail_to_stderr  # (scripts/lib)
+from identity_tooling.ci.identity_kept_jvms import KeptJvmFiles, Listen, alive, is_socket, listen_state, read, remove, tail_to_stderr  # (scripts/lib)
 
 WHAT_IF_RESOLVE = "services.identity.WhatIfResolve"
 KEPT_PATTERN = r"services\.identity\.WhatIfResolve"
@@ -22,6 +22,15 @@ def untracked_names(listing: str) -> List[str]:
     """The paths `git ls-files --others` listed, one a line: none for an empty listing (a checkout with no untracked
     source, whose one empty "name" was opened as the checkout itself)."""
     return [name for name in listing.split("\n") if name]
+
+
+def start_failure(state: Listen) -> str:
+    """What to say of a start that ended in `state`: nothing once it is listening."""
+    if state is Listen.DIED:
+        return "the kept JVM did not start"
+    if state is Listen.TIMED_OUT:
+        return f"the kept JVM did not listen in {START_LIMIT} s"
+    return ""
 
 
 class KeptJvms(KeptJvmFiles):
@@ -127,15 +136,28 @@ class Resolver:
         return self.listening(self.kept.start(self.ctx.shell, TOOL, tree, key, self.keeper, java), sock, log)
 
     def listening(self, pid: str, sock: str, log: str) -> int:
+        state = self.waited(pid, sock)
+        said = start_failure(state)
+        if not said:
+            return 0
+        return self.gave_up(state, pid, log, said)
+
+    def waited(self, pid: str, sock: str) -> Listen:
+        """The state the wait ended in: LISTENING, DIED or TIMED_OUT."""
         started = self.ctx.seconds()
-        while not is_socket(self.ctx.files, sock):
-            if not alive(pid):
-                tail_to_stderr(self.ctx.files, log, 20)
-                self.ctx.log("the kept JVM did not start")
-                return 3
-            if self.ctx.seconds() - started >= START_LIMIT:
-                self.kept.stop(pid)
-                self.ctx.log(f"the kept JVM did not listen in {START_LIMIT} s")
-                return 3
+        state = self.state(pid, sock, started)
+        while state is Listen.WAITING:
             self.ctx.sleep(1)
-        return 0
+            state = self.state(pid, sock, started)
+        return state
+
+    def state(self, pid: str, sock: str, started: float) -> Listen:
+        return listen_state(is_socket(self.ctx.files, sock), alive(pid), self.ctx.seconds() - started, START_LIMIT)
+
+    def gave_up(self, state: Listen, pid: str, log: str, said: str) -> int:
+        if state is Listen.TIMED_OUT:
+            self.kept.stop(pid)
+        else:
+            tail_to_stderr(self.ctx.files, log, 20)
+        self.ctx.log(said)
+        return 3

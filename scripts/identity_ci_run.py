@@ -132,6 +132,22 @@ def collect(files: Files, jobs: str, out: str) -> bool:
     return found
 
 
+def exit_code(conclusion: str) -> int:
+    """The tool's exit: the run's own, 0 for a success."""
+    return 0 if conclusion == "success" else 1
+
+
+def check_recording(recording: str) -> None:
+    """A recording is empty (none laid), or a run id."""
+    if recording and not re.fullmatch(r"[0-9]+", recording):
+        raise UsageError(f"--recording takes a run id or prod-latest, not {recording}")
+
+
+def laid_into(out: str, top: str, run: str) -> str:
+    """Where the artifacts land: `--out`, else <checkout>/target/identity-ci-run/<run>."""
+    return out or os.path.join(top, "target", TOOL, run)
+
+
 class CiRun:
     def __init__(self, o: Options, env: Mapping[str, str], runner: tool_process.Runner, files: Files,
                  clock: Clock) -> None:
@@ -149,27 +165,34 @@ class CiRun:
         if self.o.no_wait:
             print(run)
             return 0
+        conclusion = self.awaited(run)
+        say(f"run {run}: {conclusion}")
+        self.lay(run)
+        return exit_code(conclusion)
+
+    def awaited(self, run: str) -> str:
+        """The run's conclusion, waited for; the tool dies when it gave none in time."""
         minutes = int(self.env.get("IDENTITY_CI_RUN_TIMEOUT_MINUTES") or 660)
         conclusion = ci_wait.wait_for_run(
             run, minutes * 60, int(self.env.get("IDENTITY_CI_RUN_POLL") or 30),
             ci_wait.gh_runner(self.runner, self.env), self.clock, self.env)
         if conclusion is None:
             raise Die(f"run {run} gave no conclusion in time")
-        say(f"run {run}: {conclusion}")
-        self.lay(run)
-        return 0 if conclusion == "success" else 1
+        return conclusion
 
     def resolve_recording(self) -> None:
         """prod-latest: the freshest complete nightly recording, resolved once, by the first country's marker."""
         if self.o.recording == "prod-latest":
-            done = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "prod-latest-run",
-                                           [self.o.countries.split(",")[0]])
-            if done.code != 0:
-                raise Die("")
-            self.o.recording = done.stdout.strip()
+            self.o.recording = self.prod_latest()
             say(f"--recording prod-latest is run {self.o.recording}")
-        if self.o.recording and not re.fullmatch(r"[0-9]+", self.o.recording):
-            raise UsageError(f"--recording takes a run id or prod-latest, not {self.o.recording}")
+        check_recording(self.o.recording)
+
+    def prod_latest(self) -> str:
+        done = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "prod-latest-run",
+                                       [self.o.countries.split(",")[0]])
+        if done.code != 0:
+            raise Die("")
+        return done.stdout.strip()
 
     def commit(self) -> str:
         commit = (self.git.out("rev-parse", "--verify", "-q", f"{self.o.head}^{{commit}}", quiet=True) or "").strip()
@@ -227,13 +250,16 @@ class CiRun:
 
     def lay(self, run: str) -> None:
         top = (self.git.out("rev-parse", "--show-toplevel", quiet=True) or self.files.base).strip()
-        out = self.o.out or os.path.join(top, "target", TOOL, run)
+        out = laid_into(self.o.out, top, run)
         with self.files.scratch(f"{TOOL}.") as jobs:
-            if not tool_shell.download_run(self.runner, self.env, self.gh_timeout, run, "identity-run*", jobs):
-                raise Die(f"could not download run {run}'s identity-run artifacts")
+            self.downloaded(run, jobs)
             if not collect(self.files, jobs, out):
                 raise Die(f"run {run} left no identity-run artifact")
         say(f"output in {out}")
+
+    def downloaded(self, run: str, jobs: str) -> None:
+        if not tool_shell.download_run(self.runner, self.env, self.gh_timeout, run, "identity-run*", jobs):
+            raise Die(f"could not download run {run}'s identity-run artifacts")
 
 
 def main(argv: List[str], env: Dict[str, str], files: Files) -> int:

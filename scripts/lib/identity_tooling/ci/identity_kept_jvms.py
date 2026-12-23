@@ -11,6 +11,7 @@ import os
 import re
 import signal
 import sys
+from enum import Enum
 from typing import Callable, List, Mapping, Optional, Sequence
 
 import tool_process
@@ -64,6 +65,24 @@ def _signalable(number: int) -> bool:
         return machine.send(number, 0)
     except OverflowError:  # a number past what a pid can be
         return False
+
+
+class Listen(Enum):
+    """Where a kept JVM's start stands while its caller waits for it to listen."""
+    LISTENING = "listening"
+    WAITING = "waiting"
+    DIED = "died"
+    TIMED_OUT = "timed out"
+
+
+def listen_state(socket_up: bool, jvm_alive: bool, waited: float, limit: float) -> Listen:
+    """The socket up is listening; else a JVM gone is DIED (stuck loading is not: it is alive, never listening), else
+    one still silent at the deadline TIMED_OUT, else WAITING."""
+    if socket_up:
+        return Listen.LISTENING
+    if not jvm_alive:
+        return Listen.DIED
+    return Listen.TIMED_OUT if waited >= limit else Listen.WAITING
 
 
 def tail_to_stderr(files: Files, path: str, n: int) -> None:

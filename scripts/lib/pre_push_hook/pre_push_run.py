@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import signal
 from types import FrameType
-from typing import IO, List, MutableMapping, Optional, Sequence
+from typing import IO, Dict, List, MutableMapping, Optional, Sequence
 
 from processes import machine
 from pre_push_hook import pre_push_checks as running
@@ -39,6 +39,18 @@ class Ended(Exception):
 
 def ended_by(signum: int, _frame: Optional[FrameType]) -> None:
     raise Ended(128 + signum)
+
+
+def sbt_requested(checks: List[str], sbt_skipped: bool) -> bool:
+    """Whether the checks to run include one that builds with sbt."""
+    return any(c in ("sbt", "identity") for c in checks) and not sbt_skipped
+
+
+def placed_state(checks: List[str], why: str, client: bool) -> Dict[str, str]:
+    """The state the area tests and sbt read about where they run: whether the identity area is asked, and whether sbt goes
+    through a kept client (the isolation says so, or the identity area runs in the checkout itself)."""
+    area = "identity" in checks
+    return {"area_tests": "identity " if area else "", "sbt_client": "1" if client or (not why and area) else "0"}
 
 
 class Run:
@@ -330,17 +342,20 @@ class Run:
     # ── running them ──
     def place(self) -> str:
         """The tree the checks run in (THE PUSHED COMMITS ARE JUDGED)."""
-        sbt_asked = any(c in ("sbt", "identity") for c in self.checks) and not self.skipped("sbt")
+        sbt_asked = sbt_requested(self.checks, self.skipped("sbt"))
         why, client = where.isolation(self.repo, self.say, self.head, self.paths, sbt_asked)
-        area = "identity" in self.checks
-        self.state["area_tests"] = "identity " if area else ""
-        self.state["sbt_client"] = "1" if client or (not why and area) else "0"
+        self.state.update(placed_state(self.checks, why, client))
         if not why:
             return self.repo.cwd
-        self.tree = where.temporary_tree(self.repo, self.say, self.tmp, self.head, why)
-        if self.tree is None:
-            raise Ended(1)
+        self.tree = self.made(where.temporary_tree(self.repo, self.say, self.tmp, self.head, why))
         return self.tree
+
+    @staticmethod
+    def made(tree: Optional[str]) -> str:
+        """The temporary tree, or the run ended (where said why)."""
+        if tree is None:
+            raise Ended(1)
+        return tree
 
     def check_state(self) -> None:
         p = self.push

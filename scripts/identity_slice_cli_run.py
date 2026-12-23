@@ -8,13 +8,22 @@ from __future__ import annotations
 import os
 from typing import List, Sequence
 
-from identity_tooling.ci.identity_kept_jvms import KeptJvmFiles, alive, is_socket, read, remove  # (scripts/lib)
+from identity_tooling.ci.identity_kept_jvms import KeptJvmFiles, Listen, alive, is_socket, listen_state, read, remove  # (scripts/lib)
 from identity_slice_cli_context import LABEL, Context
 from identity_slice_cli_keys import Keys
 
 SLICE = "scripts.IdentitySlice"
 KEPT_PATTERN = r"scripts\.IdentitySlice"
 GONE = (111, 112)  # kept_jvm_call: nothing listens at the socket / the JVM went away mid-request
+
+
+def start_failure(state: Listen, limit: int) -> str:
+    """What to say of a start that ended in `state`: nothing once it is listening."""
+    if state is Listen.DIED:
+        return "the kept JVM did not start"
+    if state is Listen.TIMED_OUT:
+        return f"the kept JVM did not listen within {limit}s: stopped ($KINOWO_IDENTITY_SLICE_START_SECONDS)"
+    return ""
 
 
 class Slicer:
@@ -88,20 +97,31 @@ class Slicer:
         """Waits for the JVM to listen: one alive but never listening (stuck loading, a deadlock) is stopped at the
         deadline, not waited on forever."""
         limit = int(self.ctx.knob("KINOWO_IDENTITY_SLICE_START_SECONDS", "900"))
+        state = self.waited(pid, sock, limit)
+        said = start_failure(state, limit)
+        if not said:
+            return True
+        return self.gave_up(state, pid, log, said)
+
+    def waited(self, pid: str, sock: str, limit: int) -> Listen:
+        """The state the wait ended in: LISTENING, DIED or TIMED_OUT."""
         started = self.ctx.clock()
-        while not is_socket(self.ctx.files, sock):
-            if not alive(pid):
-                self.ctx.tail(20, log)
-                self.ctx.log("the kept JVM did not start")
-                return False
-            if int(self.ctx.clock()) - int(started) >= limit:
-                self.kept.stop(pid)
-                remove(self.ctx.files, self.kept.path(os.path.basename(log)[:-len(".log")], ".pid"))
-                self.ctx.tail(20, log)
-                self.ctx.log(f"the kept JVM did not listen within {limit}s: stopped ($KINOWO_IDENTITY_SLICE_START_SECONDS)")
-                return False
+        state = self.state(pid, sock, started, limit)
+        while state is Listen.WAITING:
             self.ctx.sleep(1)
-        return True
+            state = self.state(pid, sock, started, limit)
+        return state
+
+    def state(self, pid: str, sock: str, started: float, limit: int) -> Listen:
+        return listen_state(is_socket(self.ctx.files, sock), alive(pid), int(self.ctx.clock()) - int(started), limit)
+
+    def gave_up(self, state: Listen, pid: str, log: str, said: str) -> bool:
+        if state is Listen.TIMED_OUT:
+            self.kept.stop(pid)
+            remove(self.ctx.files, self.kept.path(os.path.basename(log)[:-len(".log")], ".pid"))
+        self.ctx.tail(20, log)
+        self.ctx.log(said)
+        return False
 
     def stop_all(self) -> None:
         self.kept.stop_all((".sock", ".tree", ".keeper.log"))

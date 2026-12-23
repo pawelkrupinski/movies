@@ -28,5 +28,22 @@ class CollectTest(unittest.TestCase):
         self.assertFalse(identity_ci_run.collect(files, "jobs", "out"))
 
 
+class DecisionsTest(unittest.TestCase):
+    def test_the_exit_is_the_runs_own(self) -> None:
+        self.assertEqual((0, 1, 1), (identity_ci_run.exit_code("success"), identity_ci_run.exit_code("failure"),
+                                     identity_ci_run.exit_code("cancelled")))
+
+    def test_a_recording_is_none_or_a_run_id(self) -> None:
+        identity_ci_run.check_recording("")
+        identity_ci_run.check_recording("42370669779")
+        for bad in ("prod-latest", "12a", "-3"):
+            with self.assertRaises(identity_ci_run.UsageError, msg=bad):
+                identity_ci_run.check_recording(bad)
+
+    def test_the_artifacts_land_in_out_else_under_the_checkouts_target(self) -> None:
+        self.assertEqual("mine", identity_ci_run.laid_into("mine", "/repo", "7"))
+        self.assertEqual("/repo/target/identity-ci-run/7", identity_ci_run.laid_into("", "/repo", "7"))
+
+
 if __name__ == "__main__":
     unittest.main()

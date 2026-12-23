@@ -111,15 +111,14 @@ class Fetch:
                              "--clobber")
 
     def fetch(self, prefix: str, tag: str) -> Union[str, int]:
-        """The downloaded asset's path, whichever compressor packed it; ABSENT when the release lacks it, UNREADABLE
-        when the release could not be read (gh_download tells the two apart, a timeout is a failed read)."""
-        for ext in ("tar.zst", "tar.gz"):
-            status = self.release_download(tag, f"{prefix}.{ext}")
-            if status == GOT:
-                return os.path.join(self.archive, f"{prefix}.{ext}")
-            if status != ABSENT:
-                return UNREADABLE
-        return ABSENT
+        """The downloaded asset's path, whichever compressor packed it (zstd first); ABSENT when the release lacks it,
+        UNREADABLE when the release could not be read (gh_download tells the two apart, a timeout is a failed read)."""
+        found = self.asset(prefix, tag, "tar.zst")
+        return self.asset(prefix, tag, "tar.gz") if lacking(found) else found
+
+    def asset(self, prefix: str, tag: str, extension: str) -> Union[str, int]:
+        name = f"{prefix}.{extension}"
+        return asset_answer(self.release_download(tag, name), os.path.join(self.archive, name))
 
     def unpack(self, archive: str, into: str) -> None:
         if self.runner.run(tool_process.Command(["bash", UNPACK, archive, into], self.env)) != 0:
@@ -167,13 +166,14 @@ class Fetch:
         if isinstance(found, str):
             print(f"{cc}: corpus from the archive release {self.archive_tag}", file=sys.stderr)
             return found
+        return self.run_scrapes(cc, scrape)
+
+    def run_scrapes(self, cc: str, scrape: str) -> str:
+        """The scrape corpus's archive out of the run's own artifact."""
         if self.download("run", "download", self.o.run, "-R", self.repo, "--name", f"scrape-fixtures-{cc}",
                          "--dir", scrape, to_stdout=True) != 0:
             raise Failed(f"{cc}: could not download run {self.o.run}'s scrape-fixtures-{cc} (gh failed or timed out)")
-        packed = [os.path.join(scrape, name) for name in self.files.list(scrape) if name.startswith(f"scrapes-{cc}.tar.")]
-        if not packed:
-            raise Failed(f"{cc}: run {self.o.run}'s scrape-fixtures-{cc} holds no scrapes-{cc}.tar.*")
-        return packed[0]
+        return scrape_archive(self.files.list(scrape), scrape, cc, self.o.run)
 
     def corpus(self, cc: str) -> None:
         """Unpacked beside the pair, then moved in: cinema-scrapes-<cc>.json.gz is renamed in last."""
@@ -218,6 +218,21 @@ class Fetch:
             print(failed, file=sys.stderr)
             return 1
         return 0
+
+
+def asset_answer(status: int, path: str) -> Union[str, int]:
+    """What gh_download's `status` makes of the asset at `path`: the path when got, ABSENT, else UNREADABLE."""
+    if status == GOT:
+        return path
+    return ABSENT if status == ABSENT else UNREADABLE
+
+
+def scrape_archive(names: Sequence[str], scrape: str, cc: str, run: str) -> str:
+    """The run artifact's scrapes-<cc>.tar.* among `names` (in `scrape`); Failed when it holds none."""
+    packed = [os.path.join(scrape, name) for name in names if name.startswith(f"scrapes-{cc}.tar.")]
+    if not packed:
+        raise Failed(f"{cc}: run {run}'s scrape-fixtures-{cc} holds no scrapes-{cc}.tar.*")
+    return packed[0]
 
 
 def lacking(found: Union[str, int]) -> bool:

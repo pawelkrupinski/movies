@@ -252,6 +252,15 @@ class SelectAndDiffTest(unittest.TestCase):
         self.assertEqual((keys, picked, families), (["A|Hen", "B|Hen"], 1, 4))
         self.assertEqual(w.select(self.BASE, ["refused:sole-work:*"])[0], ["D|Obcy"])
 
+    def test_selection_says_all_none_or_the_picked_families(self):
+        every = [r["key"] for r in self.BASE]
+        self.assertEqual(w.selection(self.BASE, None, "the agreement stage"),
+                         (every, "selected: ALL 4 families (the agreement stage)"))
+        self.assertEqual(w.selection(self.BASE, set(), None),
+                         ([], "selected: 0 of 4 families (no change reaches the model's take)"))
+        self.assertEqual(w.selection(self.BASE, {"accept:sole-work"}, None),
+                         (["A|Hen", "B|Hen"], "selected: 1 of 4 families, 2 listings (rules accept:sole-work)"))
+
     def judgements(self):
         files = Files.in_memory()
         files.write_text("j.tsv", "country\tvenue\trawTitle\tfilm\tverdict\tstate\tscope\tfilmTitle\treason\tjudged\tevidence\n"

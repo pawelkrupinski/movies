@@ -59,6 +59,7 @@ from __future__ import annotations
 
 import os
 import sys
+from typing import Iterable, List, NamedTuple, Set, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib"), os.path.join(HERE, "ci")]  # its own modules, tool_python, drift_guard_rules
 from identity_stamp_carry_context import Context  # noqa: E402
@@ -71,29 +72,61 @@ from identity_stamp_carry_verify import verify  # noqa: E402
 from pure_move_git import Undecidable  # noqa: E402
 
 
+PROOFS = ["pure-move", "what-if"]  # tried in this order, the first that carries wins
+
+
+class Proven(NamedTuple):
+    """The first proof that carries: its kind and stamps, or (none carried) every refusal said on the way."""
+    kind: str
+    carried: Set[str]
+    refusals: List[str]
+
+
+def first_proof(attempts: Iterable[Tuple[str, Set[str], List[str]]]) -> Proven:
+    """The first of the (kind, carried stamps, why not) attempts that carries. A lazy `attempts` stops being read there."""
+    refusals: List[str] = []
+    for kind, carried, why in attempts:
+        if carried:
+            return Proven(kind, carried, refusals)
+        refusals += [f"{kind}: {w}" for w in why]
+    return Proven("", set(), refusals)
+
+
+def refusal_lines(rng: str, refusals: List[str]) -> List[str]:
+    """What `propose` says, line by line, when no proof holds for `rng`."""
+    return ["REFUSED: no proof holds for " + rng + "; its stamps bump, as any unproven change's do",
+            *(f"  {w}" for w in refusals)]
+
+
 def propose(ctx: Context, rng: str, proof: str | None, table: str) -> int:
     base, head = (sha_of(ctx, r) for r in rng.split("..", 1))
-    kinds = [proof] if proof else ["pure-move", "what-if"]
-    carried, refusals, proven = set(), [], ""
-    for kind in kinds:
-        carried, why = covered(ctx, kind, base, head)
-        if carried:
-            proven = kind
-            break
-        refusals += [f"{kind}: {w}" for w in why]
-    if not carried:
-        print("REFUSED: no proof holds for " + rng + "; its stamps bump, as any unproven change's do", file=sys.stderr)
-        for w in refusals:
-            print(f"  {w}", file=sys.stderr)
+    kinds = [proof] if proof else PROOFS
+    attempts = ((kind, *covered(ctx, kind, base, head)) for kind in kinds)  # lazy: first_proof stops reading at a proof
+    proven = first_proof(attempts)
+    if not proven.carried:
+        print("\n".join(refusal_lines(rng, proven.refusals)), file=sys.stderr)
         return 1
     before, after = stamps_of(ctx, base), stamps_of(ctx, head)
-    new = carry_rows(ctx, proven, base, head, carried, before, after, table)
-    write_rows(ctx, table, new)
+    write_rows(ctx, table, carry_rows(ctx, proven.kind, base, head, proven.carried, before, after, table))
     return 0
 
 
-def options(rest: list[str]) -> tuple[str | None, str] | None:
-    """(--proof, --table) of propose's arguments, or None after naming an unknown one."""
+class Request(NamedTuple):
+    """One command line, read: its verb (`verify`, `auto`, `propose`, or `bad-option` for a propose with an argument
+    that is none of its own), its range, propose's `--proof` and `--table`, auto's `--no-commit` as `commit`."""
+    verb: str
+    range: str
+    proof: str | None = None
+    table: str = TABLE
+    commit: bool = True
+    bad_option: str = ""
+
+
+def request_of(argv: List[str]) -> Request:
+    """The request `argv` (verb, range, ...) makes; the first argument propose does not know is the bad option."""
+    verb, rng, rest = argv[0], argv[1], argv[2:]
+    if verb != "propose":
+        return Request(verb, rng, commit="--no-commit" not in rest)
     proof, table = None, TABLE
     while rest:
         if rest[0] == "--proof" and len(rest) > 1:
@@ -101,9 +134,8 @@ def options(rest: list[str]) -> tuple[str | None, str] | None:
         elif rest[0] == "--table" and len(rest) > 1:
             table, rest = rest[1], rest[2:]
         else:
-            print(f"unknown argument {rest[0]}", file=sys.stderr)
-            return None
-    return proof, table
+            return Request("bad-option", rng, bad_option=rest[0])
+    return Request(verb, rng, proof, table)
 
 
 def asset_command(ctx: Context, argv: list[str]) -> int:
@@ -116,12 +148,21 @@ def asset_command(ctx: Context, argv: list[str]) -> int:
 
 
 def command(ctx: Context, argv: list[str]) -> int:
-    if argv[0] == "verify":
-        return verify(ctx, argv[1])
-    if argv[0] == "auto":
-        return auto(ctx, argv[1], TABLE, commit="--no-commit" not in argv[2:])
-    parsed = options(argv[2:])
-    return 2 if parsed is None else propose(ctx, argv[1], *parsed)
+    request = request_of(argv)
+    match request.verb:
+        case "verify":
+            return verify(ctx, request.range)
+        case "auto":
+            return auto(ctx, request.range, TABLE, commit=request.commit)
+        case "bad-option":
+            return unknown_argument(request.bad_option)
+        case _:
+            return propose(ctx, request.range, request.proof, request.table)
+
+
+def unknown_argument(argument: str) -> int:
+    print(f"unknown argument {argument}", file=sys.stderr)
+    return 2
 
 
 def main(argv: list[str], ctx: Context) -> int:

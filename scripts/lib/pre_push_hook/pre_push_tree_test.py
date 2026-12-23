@@ -11,6 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from vcs.temp_trees import abandoned_trees  # noqa: E402
 from pre_push_hook.pre_push_steps import long_run_note, remote_and_url  # noqa: E402
+from pre_push_hook.pre_push_run import placed_state, sbt_requested  # noqa: E402
 from pre_push_hook.pre_push_tree import (cwd_of, first_working_in, hooks_path_moved, is_hook_tree, isolation_of,  # noqa: E402
                                          sbt_to_find, works_in)
 
@@ -99,6 +100,19 @@ class LongRunTest(unittest.TestCase):
         self.assertEqual("", long_run_note(["fork"], 299, 300))
         self.assertEqual("", long_run_note(["--range", "a..b"], 900, 300))
         self.assertEqual("", long_run_note(["--checks-only"], 900, 300))
+
+
+class PlacedStateTest(unittest.TestCase):
+    def test_sbt_is_requested_by_either_sbt_check_unless_skipped(self) -> None:
+        self.assertTrue(sbt_requested(["lint", "identity"], False))
+        self.assertFalse(sbt_requested(["lint", "identity"], True))
+        self.assertFalse(sbt_requested(["lint"], False))
+
+    def test_the_identity_area_runs_through_the_kept_client_in_place_or_when_isolation_says_so(self) -> None:
+        self.assertEqual({"area_tests": "identity ", "sbt_client": "1"}, placed_state(["identity"], "", False))
+        self.assertEqual({"area_tests": "identity ", "sbt_client": "0"}, placed_state(["identity"], "stale", False))
+        self.assertEqual({"area_tests": "", "sbt_client": "1"}, placed_state(["sbt"], "stale", True))
+        self.assertEqual({"area_tests": "", "sbt_client": "0"}, placed_state(["sbt"], "", False))
 
 
 if __name__ == "__main__":

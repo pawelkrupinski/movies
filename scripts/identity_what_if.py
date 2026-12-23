@@ -37,7 +37,7 @@ diff exits 0, or 1 when --verify finds a take the selection missed.
 import argparse
 import os
 import sys
-from typing import Optional, Sequence, Set, Tuple
+from typing import List, Mapping, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
@@ -65,17 +65,22 @@ def run_reaches(args: argparse.Namespace, files: Files) -> int:
     return 0
 
 
+def selection(rows: Sequence[Mapping[str, str]], patterns: Optional[Set[str]], why: Optional[str]) -> Tuple[List[str], str]:
+    """The listing keys to re-resolve and the `selected:` line: every family for no attribution (`why` says so), none
+    for an empty pattern set, else the families whose trace names a pattern."""
+    families = len({r["family"] for r in rows})
+    if patterns is None:
+        return [r["key"] for r in rows], f"selected: ALL {families} families ({why})"
+    if not patterns:
+        return [], f"selected: 0 of {families} families (no change reaches the model's take)"
+    keys, picked, _ = select(rows, patterns)
+    return keys, f"selected: {picked} of {families} families, {len(keys)} listings (rules {' '.join(sorted(patterns))})"
+
+
 def run_select(args: argparse.Namespace, files: Files) -> int:
     rows = read_takes(files, args.takes)
     patterns, why = reach(args, files)
-    families = len({r["family"] for r in rows})
-    if patterns is None:
-        keys, line = [r["key"] for r in rows], f"selected: ALL {families} families ({why})"
-    elif not patterns:
-        keys, line = [], f"selected: 0 of {families} families (no change reaches the model's take)"
-    else:
-        keys, picked, _ = select(rows, patterns)
-        line = f"selected: {picked} of {families} families, {len(keys)} listings (rules {' '.join(sorted(patterns))})"
+    keys, line = selection(rows, patterns, why)
     files.write_text(args.out, "".join(k + "\n" for k in keys))
     print(line)
     return 0

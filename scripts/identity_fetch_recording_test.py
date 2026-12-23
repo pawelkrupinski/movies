@@ -194,6 +194,16 @@ class ReleaseAnswersTest(unittest.TestCase):
         self.assertEqual(["fill-uk-1"], self.f.fills_of("uk", ["fill-uk-1", "fill-pl-2"]))
         self.assertEqual(["a", "c", "m"], self.f.last_after(["a", "m", "c"], "m"))
 
+    def test_gh_downloads_status_is_the_path_absent_or_unreadable(self) -> None:
+        self.assertEqual("/p", self.f.asset_answer(self.f.GOT, "/p"))
+        self.assertEqual(self.f.ABSENT, self.f.asset_answer(self.f.ABSENT, "/p"))
+        self.assertEqual(self.f.UNREADABLE, self.f.asset_answer(7, "/p"))
+
+    def test_the_run_artifacts_scrape_archive_is_found_or_failed(self) -> None:
+        self.assertEqual("/s/scrapes-uk.tar.zst", self.f.scrape_archive(["x", "scrapes-uk.tar.zst"], "/s", "uk", "9"))
+        with self.assertRaisesRegex(self.f.Failed, "uk: run 9's scrape-fixtures-uk holds no scrapes-uk.tar"):
+            self.f.scrape_archive(["scrapes-de.tar.zst"], "/s", "uk", "9")
+
 
 if __name__ == "__main__":
     shutil.which("zstd") or sys.exit("needs zstd")
