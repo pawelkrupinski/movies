@@ -1,7 +1,7 @@
 """THE LIGHT CHECKS (scripts/hooks/pre-push's header says what each guards): the checks that run a lint, a generator's
 drift check or a commit rule over what the push changed, each in seconds -- eslint, jsquality, pyquality, drift,
 snapshot, dashboards, metricalerts, actionlint, shellcheck, newchecks, schedules, docrefs, allowlists, driftguards, puremove,
-stampcarry, judgements, ios, configquality, nosync, estimates. What every check runs over is pre_push_check's; the
+stampcarry, judgements, ios, configquality, nosync, estimates, concepts. What every check runs over is pre_push_check's; the
 names that start them are pre_push_registry's."""
 from __future__ import annotations
 
@@ -302,14 +302,14 @@ def mobilequality(c: Check) -> int:
                   design_rules(c, "swift,kotlin")])  # the general design rules over mobile_facts.py's Swift and Kotlin
 
 
-def python_report(c: Check, name: str, script: str) -> int:
-    # a pure-python3 ratchet report (`<script> --check`): a missing python3 BLOCKS
+def python_report(c: Check, name: str, script: str, check: str = "--check") -> int:
+    # a pure-python3 ratchet report (`<script> --check`, or its `check` command): a missing python3 BLOCKS
     if not c.need(name, "python3", PYTHON_FIX):
         return 1
     if not c.holds("-f", script):
         c.say.warn(f"{name}: this tree has no {script}: nothing to gate")
         return 0
-    return int(c.run([script, "--check", *c.range_args()], out=STDERR) != 0)
+    return int(c.run([script, check, *c.range_args()], out=STDERR) != 0)
 
 
 def docrefs(c: Check) -> int:

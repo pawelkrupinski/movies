@@ -159,7 +159,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.precheck()
         gates = self.log_lines("hook")[1]
         self.assertRegex(gates, r"--checks-only [0-9a-f]+\.\.[0-9a-f]+ only=pyquality jsquality mobilequality configquality "
-                                r"nosync shellgate catalogue dashboards metricalerts asked= reuse=1 ratchets=")
+                                r"nosync shellgate concepts catalogue dashboards metricalerts asked= reuse=1 ratchets=")
         self.assertEqual(1, self.count(r"^precheck gates PASS"))
 
     def test_a_failing_gate_is_exit_1_with_its_own_line_and_the_other_steps_still_run(self) -> None:

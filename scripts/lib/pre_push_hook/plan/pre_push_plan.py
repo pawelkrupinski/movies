@@ -14,7 +14,7 @@ from pre_push_hook.plan import pre_push_paths as paths_of
 from pre_push_hook.plan.pre_push_paths import FirstLine, matches
 
 ORDER = ("judgements", "allowlists", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "pyquality",
-         "mobilequality", "configquality", "nosync", "shellgate", "estimates", "docrefs", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
+         "mobilequality", "configquality", "nosync", "shellgate", "estimates", "concepts", "docrefs", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
          "flipbacklog", "stampcarry", "identity", "ios")
 # BACK BEFORE LANDING (the owner, 2026-12-06): identity, itidentity, itrest and eslint were moved to Main on 2026-12-03 and
 # are selected again -- a week of `analyze --type check --verdict` caught 4.2 (identity), 1.3 (itidentity), 2.2 (itrest) and
@@ -116,6 +116,11 @@ BY_PATTERN = (
     ("newchecks", (".github/workflows/*", ".github/gating-checks.tsv", "scripts/ci/gating_checks*",
                    "scripts/hooks/pre-push")),
     ("stampcarry", ("test/resources/identity-stamp-carry.tsv",)),
+    # THE CONCEPT DUPLICATION GATE (scripts/concept-gate): the production JS/TS of ratchets.tsv's concept-js-roots, its
+    # baseline and table, the registry and the library measuring it; the Python it holds is a rule (RULES)
+    ("concepts", (*(f"{root}/*.{ext}" for root in ("web/src/main/assets/js", "infra/version-dashboard/src") for ext in ("js", "ts", "svelte")),
+                  "test/resources/concept-baseline.tsv", "test/resources/concept-exceptions.tsv", "ratchets.tsv",
+                  "scripts/concept-gate", "vendor/ratchets/*")),
     ("estimates", ("docs/design/*.md", "scripts/ci/estimate_lint*.py", "test/resources/estimate-baseline.tsv")),
     # a living doc names no missing path: a doc itself, or a path a living doc names renamed or deleted (RULES; scripts/ci/doc_refs.py)
     ("docrefs", ("CLAUDE.md", ".claude/skills/*.md", "docs/*.md", "test/resources/doc-refs-allow.tsv",
@@ -137,6 +142,7 @@ RULES: Sequence[Tuple[str, Rule]] = (
     ("allowlists", lambda p, t: p in t.allow_lists),
     ("docrefs", lambda p, t: any(p == n or p.startswith(n + "/") for n in t.doc_named)),
     ("shellcheck", lambda p, t: paths_of.is_shell_path(p, t.first_line)),
+    ("concepts", lambda p, t: paths_of.is_held_python(p, t.first_line)),
     # a shell tool, or an extension-less one that may have been (a migration drops its frozen rows: a fall to record)
     ("shellgate", lambda p, _t: p.endswith((".sh", ".bash")) or paths_of.is_tool_name(p)),
     ("identity", lambda p, _t: paths_of.is_identity_path(p) or paths_of.is_identity_reach_path(p)),

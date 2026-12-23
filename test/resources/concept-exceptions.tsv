@@ -1,0 +1,6 @@
+# THE CONCEPT DUPLICATES KEPT ON PURPOSE (ratchets.concept_gate, scripts/concept-gate; CLAUDE.md, "Design rules", the concept
+# duplication ratchet): a file whose concept-group members stay as they are, its members left out of `concepts-total` and held here.
+# concepts<TAB><file><TAB><added YYYY-MM-DD><TAB><role>: <why the pair stays written twice><TAB><limit: its members>
+# A rise past the limit is refused, a fall is refused until the limit is lowered to it, a file no longer measured strikes its row;
+# a row added or loosened needs `Duplication: <why>` in its commit's final trailer block. The weekly and monthly exception reports
+# list it (scripts/design-rules/exception_tables.py).

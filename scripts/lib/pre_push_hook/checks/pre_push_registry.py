@@ -41,6 +41,8 @@ CHECKS: Dict[str, Light] = {
     "shellgate": light.shellgate,
     # the owner, 2026-12-06: a new estimate with no probe is refused
     "estimates": lambda c: light.python_report(c, "estimates", "scripts/ci/estimate_lint.py"),
+    # the owner, 2026-12-23: one concept written twice is refused (scripts/concept-gate; no trailer admits a rise)
+    "concepts": lambda c: light.python_report(c, "concepts", "scripts/concept-gate", "check"),
     # the owner's living docs name no missing path: scripts/ci/doc_refs.py (the header's `docrefs`)
     "docrefs": light.docrefs,
     "scripttests": scripttests.scripttests,

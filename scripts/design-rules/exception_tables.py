@@ -28,9 +28,11 @@ DESIGN_EXEMPTIONS = exemptions.Table(exemptions.setting("design-exemptions"), tr
 SLEEP_EXCEPTIONS = sleep_rule.sleep_table(exemptions.setting("sleep-table"))
 CONCURRENCY_EXCEPTIONS = sleep_rule.concurrency_table(exemptions.setting("concurrency-table"))
 DESIGN_INTRODUCTIONS = exemptions.Table("test/resources/design-introductions.tsv", trailers={"Design": ("scope",)})
+CONCEPT_EXCEPTIONS = exemptions.Table(exemptions.setting("concept-exceptions"), trailers={"Duplication": ("concepts",)},
+                                      standing="Files whose concept duplicates are kept on purpose")  # scripts/concept-gate's table
 TABLES: Tuple[exemptions.Table, ...] = (
     coupling_exemptions.TABLE, DESIGN_EXEMPTIONS, DESIGN_INTRODUCTIONS, SLEEP_EXCEPTIONS, CONCURRENCY_EXCEPTIONS, shell_gate.KEEPS_TABLE, data_tables.TABLE,
-    fanout_lint.ALLOW_TABLE, mixed_exceptions.TABLE, family_exceptions.TABLE, data_tables.QUALITY_TABLE)
+    fanout_lint.ALLOW_TABLE, mixed_exceptions.TABLE, family_exceptions.TABLE, data_tables.QUALITY_TABLE, CONCEPT_EXCEPTIONS)
 # a commit carrying one is listed whether or not it adds a table row (the owner, 2026-12-07: every trailer that admits a rise)
 ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming")
 WATCHED: Dict[str, Tuple[str, ...]] = {

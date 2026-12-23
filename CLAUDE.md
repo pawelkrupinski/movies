@@ -587,6 +587,15 @@ rule for new code"; the `test-length` ratchet, same step and trees, `ratchets.qu
 falling; probe: `quality/runMain ratchets.quality.QualityReport`'s ms line, base: 2026-12-16 0030163dbb 26.4 / 31.3 s, after: 28.8 / 27.2 s --
 the test sources are parsed once for the families and the lengths); a new one is split, or kept as a dated `test-method-lines` row of
 `quality-exceptions.tsv` under `Length: <why>`; no trailer adds a baseline row.
+**The concept duplication ratchet** (the owner, 2026-12-23: "ratchet concept / code duplication"; pre-push `concepts`, `scripts/concept-gate`,
+the shared library's `ratchets.concept_gate`, a few seconds): the same concept written twice -- other names, other literals, a few tokens
+more or less, or one run of statements inside two different functions -- in the held Python and the production JS/TS (`ratchets.tsv`'s
+`concept-*` rows; self-tests, fixtures and vendored code are not read), which the 50-token clone groups cannot see. Scala is not read yet:
+its duplication is CPD's 50-token copies alone. THE ONE VERDICT is `concepts-total all` of `test/resources/concept-baseline.tsv`: it only
+holds or falls (`scripts/concept-gate update` records a fall), and NO trailer admits a rise -- extract the concept into one function both
+call; a refusal names the files whose `concepts <file>` rows rose (those rows say where the members are, re-recorded by every update, never
+judged). A pair right as it stands is a dated `concepts <file>` row of `test/resources/concept-exceptions.tsv` under `Duplication: <why>`.
+`scripts/concept-gate groups` lists every group ranked by tokens x members, both places and why they match: the work list.
 **The JS/TS quality ratchet** (the owner, 2026-11-21; pre-push `jsquality`, ~2-3 s) holds the production JS/TS
 (`web/src/main/assets/js/`, `infra/version-dashboard/src/`: `scripts/js-quality/ratchet-areas.tsv`) to
 `test/resources/js-quality-baseline.tsv` on the same limits -- cognitive / cyclomatic 10, inner defs 2, function 50 lines,

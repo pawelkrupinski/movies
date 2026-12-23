@@ -210,6 +210,9 @@ before them (2026-11-17, "B1"). The checks:
                 estimate lines ("expect", "~N MB", "saves", "N% faster") with no `probe:` within 3 lines, frozen in
                 test/resources/estimate-baseline.tsv: a new one is refused, a fall must be recorded -- CHECKABLE ESTIMATES
                 (the owner, 2026-12-03, refused 2026-12-06; CLAUDE.md, "Design rules": the probe command, its measured base)
+  `concepts`    scripts/concept-gate check (seconds), on a change to a held Python tool, the production JS/TS, its baseline or
+                table, ratchets.tsv or the library: one concept written twice under other names or literals; its one total
+                (test/resources/concept-baseline.tsv) only holds or falls, NO trailer admits a rise (a kept file: concept-exceptions.tsv)
   `docrefs`     scripts/ci/doc_refs.py (about 0.3 s), on a change to CLAUDE.md, a skill, docs/, or any path under scripts/, .github/,
                 test/resources/ or infra/ (a rename or deletion strands the docs naming it): every backticked path beginning
                 `scripts/`, `.github/`, `docs/`, `test/resources/` or `infra/` in CLAUDE.md, docs/*.md, docs/design/ and the
@@ -222,21 +225,19 @@ before them (2026-11-17, "B1"). The checks:
   `allowlists`  scripts/ci/commit_rules.py allowlists over the pushed commits, on a change to a registered allow-list
                 (.github/allow-lists.txt) or the ratchet itself: a row lands only with its check's birth (`New-Check:`,
                 the row TEMPORARY with an owner and when it goes); otherwise a list only shrinks
-  `ios`         scripts/ios-compile-check.sh (app target + XCUITests, Mac and Linux SwiftPM; fails on a concurrency
-                diagnostic) on ios/** — this one
-                is minutes, not seconds, and only runs for iOS pushes
+  `ios`         scripts/ios-compile-check.sh (app target + XCUITests, Mac and Linux SwiftPM; fails on a concurrency diagnostic) on
+                ios/** — this one is minutes, not seconds, and only runs for iOS pushes
   `driftguards` scripts/ci/commit_rules.py driftguards over the pushed commits, on a change to the identity paths, worker/src/main or
-                the drift harness (is_drift_path), or on any pushed commit carrying `Fixes-Red:` (CI judges every one): a commit fixing a drift or flip red (`Fixes-Red:` and a message
-                about drift/flips) lands with its drift slice (test/resources/fixtures/drift-slices/, cut by
-                scripts/identity-slice --emit-drift-slice) or `Drift-Slice: none -- <why>`; a red fix changing
-                resolver or agreement RULE code names the design
-                doc that measured it (`Identity-Design: <doc>`; red fixers fix incremental state, not rules -- the
-                owner, 2026-10-29); and a change to the drift harness
-                (IdentityDrift, IdentityLiveDrift, TakeFlips, identity-drift-check.sh) carries its self-test in the same
-                commit (IdentityDriftSpec, CorrectionFlipReplaySpec, TakeFlipsSpec, the check's test) or
-                `Drift-Harness-Refactor: <why>`; and a change to what the worker serves over time (the model's
-                input gate, holds, settle, asks) ships its gauges/alert in the same commit or names the earlier
-                push's commit that did (`Gauges-Shipped: <sha>`; else `Gauges: none -- <why>`). Seconds: git only
+                the drift harness (is_drift_path), or on any pushed commit carrying `Fixes-Red:` (CI judges every one): a commit
+                fixing a drift or flip red (`Fixes-Red:` and a message about drift/flips) lands with its drift slice
+                (test/resources/fixtures/drift-slices/, cut by scripts/identity-slice --emit-drift-slice) or `Drift-Slice: none --
+                <why>`; a red fix changing resolver or agreement RULE code names the design doc that measured it (`Identity-Design:
+                <doc>`; red fixers fix incremental state, not rules -- the owner, 2026-10-29); and a change to the drift harness
+                (IdentityDrift, IdentityLiveDrift, TakeFlips, identity-drift-check.sh) carries its self-test in the same commit
+                (IdentityDriftSpec, CorrectionFlipReplaySpec, TakeFlipsSpec, the check's test) or `Drift-Harness-Refactor: <why>`; and
+                a change to what the worker serves over time (the model's input gate, holds, settle, asks) ships its gauges/alert in
+                the same commit or names the earlier push's commit that did (`Gauges-Shipped: <sha>`; else `Gauges: none -- <why>`).
+                Seconds: git only
   `puremove`    scripts/pure-move-check <sha>^..<sha> over each pushed commit carrying `Pure-Move: verified`, whatever it
                 touches: a commit claiming to be a pure move (files, packages and classes renamed, nothing else, so no
                 take can move and scripts/identity-what-if has nothing to measure) is one. The trailer is optional --
@@ -259,12 +260,10 @@ before them (2026-11-17, "B1"). The checks:
                 scripts/sbt-warm, and judged on the known rows alone, as main's spec judges it (judge-walk): a flip no
                 row names refuses with the row to add, as do a cured row, a rule contract breach and a failed walk.
                 No slice brought (a seeds-only explorer filing): no sbt, a second. Else ~3 s a slice warm
-  `judgements`  scripts/ci/identity_judgements_lint.py on identity-judgements.tsv, the expected
-                matches and hard clusters: the judgements are well formed and the files leaning on
-                them agree. A judgements change is also read against the takes the newest Identity
-                model convergence legs served (their diagnostics artifacts, cached per run): a take
-                the push newly calls wrong that no known-wrong row tolerates fails here, not in the
-                leg after the push (911d8f486)
+  `judgements`  scripts/ci/identity_judgements_lint.py on identity-judgements.tsv, the expected matches and hard clusters: the
+                judgements are well formed and the files leaning on them agree. A judgements change is also read against the takes the
+                newest Identity model convergence legs served (their diagnostics artifacts, cached per run): a take the push newly
+                calls wrong that no known-wrong row tolerates fails here, not in the leg after the push (911d8f486)
 
 WHAT IS CHECKED is the pushed commit's tree: in place when the checkout is that tree, else in a
 temporary worktree of it (cold, so an sbt check there takes minutes, not seconds). The same

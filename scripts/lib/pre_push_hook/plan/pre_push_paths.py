@@ -158,10 +158,18 @@ def is_py_quality_path(path: str, first_line: FirstLine) -> bool:
     engine or pyrightconfig.json; a self-test is reported, never held."""
     if path.endswith("_test.py"):
         return False
-    if matches(path, PY_QUALITY):
-        return True
-    return (matches(path, PYTHON_TREES) and "." not in basename(path)
-            and bool(PYTHON_SHEBANG.search(first_line(path))))
+    return matches(path, PY_QUALITY) or is_extensionless_python(path, first_line)
+
+
+def is_held_python(path: str, first_line: FirstLine) -> bool:
+    """A Python tool the Python gates hold (a .py of a Python tree, or an extension-less one); a self-test is not held."""
+    return not path.endswith("_test.py") and (
+        matches(path, tuple(tree + ".py" for tree in PYTHON_TREES)) or is_extensionless_python(path, first_line))
+
+
+def is_extensionless_python(path: str, first_line: FirstLine) -> bool:
+    """An extension-less file of a Python tree whose first line names python (the registry's `python-extensionless`)."""
+    return matches(path, PYTHON_TREES) and "." not in basename(path) and bool(PYTHON_SHEBANG.search(first_line(path)))
 
 
 def py_quality_paths(paths: Iterable[str], first_line: FirstLine) -> List[str]:

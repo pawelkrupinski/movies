@@ -16,7 +16,7 @@ import nosync_report
 import quality_gates
 import quality_ratchet
 
-from ratchets import baseline_ratchet, nosync_measure  # noqa: E402  (on the path since nosync_report imported trailers)
+from ratchets import baseline_ratchet, concept_gate, nosync_measure  # noqa: E402  (on the path since nosync_report imported trailers)
 
 SHELL_BASELINE = "test/resources/shell-baseline.tsv"
 SHELL_KINDS = ("shell-lines", "shell-decisions", "shell-function-lines", "shell-nesting", "run-lines")
@@ -72,6 +72,9 @@ def build() -> List[Family]:
                zero_limit=quality_gates.types_kinds(), measured=False),
         Family("sync", nosync_report.SPEC.baseline, nosync_measure.KINDS, nosync_report.SPEC, zero_limit=nosync_measure.KINDS),
         Family("design", DESIGN_BASELINE, DESIGN_KINDS, zero_limit=tuple(k for k in DESIGN_KINDS if k not in DESIGN_LIMITED), measured=False),
+        Family("concepts", quality_gates.registry().setting("concept-baseline"), (concept_gate.TOTAL, concept_gate.FILES),
+               concept_gate.spec_for(quality_gates.registry()), path_keyed=False, zero_limit=(concept_gate.TOTAL, concept_gate.FILES),
+               measured=False),  # the one repo-wide total is the verdict; its file rows say where the members are, never judged
         Family("estimates", estimate_lint.BASELINE, (estimate_lint.KIND,), estimate_lint.SPEC, zero_limit=(estimate_lint.KIND,), measured=False),
         Family("shell", SHELL_BASELINE, SHELL_KINDS, prefixed=False, measured=False),
     ]

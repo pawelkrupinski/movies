@@ -18,7 +18,7 @@ check "the specs' shared harness stops Python writing bytecode, whatever environ
 plan_all() { printf '%s\n' "$@" | "$REPO_ROOT/scripts/hooks/pre-push" --plan | tr '\n' ' ' | sed 's/ $//'; }
 plan() { plan_all "$@" | tr ' ' '\n' | { grep -vx docrefs || true; } | tr '\n' ' ' | sed 's/ $//'; }
 
-check "production JS runs ESLint, the JS/TS quality ratchet and the sbt check (no page area: the page tests run on Main, 2026-11-17)" "eslint jsquality sbt" "$(plan web/src/main/assets/js/shared/city.js)"
+check "production JS runs ESLint, the JS/TS quality ratchet and the sbt check (no page area: the page tests run on Main, 2026-11-17)" "eslint jsquality concepts sbt" "$(plan web/src/main/assets/js/shared/city.js)"
 check "a page spec's JS runs ESLint and the sbt check" "eslint sbt" "$(plan web/src/page/resources/landing/hold-picker-panes.js)"
 check "the ESLint config runs ESLint" "eslint" "$(plan eslint.config.js)"
 # agentctl (~/bin lib/agentctl/queuesubmit.py land_refs_supported) reads land/ ref support off this file's text at main
@@ -28,7 +28,7 @@ check "the hook names refs/heads/land/, where agentctl reads that a land/ ref pu
 check "the capabilities file lists land-refs, one capability a line" "1" \
   "$(grep -cx 'land-refs' "$REPO_ROOT/scripts/hooks/pre-push-capabilities")"
 check "a repo-local ESLint rule runs ESLint" "eslint" "$(plan eslint-rules/storage-access-in-try.js)"
-check "a version-dashboard source runs the JS/TS quality ratchet" "jsquality" "$(plan infra/version-dashboard/src/server.ts)"
+check "a version-dashboard source runs the JS/TS quality ratchet and the concept gate" "jsquality concepts" "$(plan infra/version-dashboard/src/server.ts)"
 check "...and so do its baseline and the measure" "jsquality" "$(plan test/resources/js-quality-baseline.tsv)"
 check "a Python self-test selects no Python quality ratchet: it is reported, never held" "" "$(plan scripts/ci/x_test.py | tr ' ' '\n' | grep -x pyquality)"
 check "a Python tool runs the Python quality ratchet" "pyquality" "$(plan scripts/ci/order_compare.py | tr ' ' '\n' | grep -x pyquality)"
@@ -72,7 +72,7 @@ check "a shell script runs the shell gate, its self-tests, shellcheck, and the l
 # a tool with no extension is shellchecked by its shell shebang: 50 under scripts/ (sbt-warm, gitops-specs, ...) never
 # were, and sbt-warm's new SC2046 (d56231908, 2026-11-17) landed unseen
 check "a bash tool with no extension runs shellcheck too" "shellgate catalogue scripttests shellcheck sbt" "$(plan scripts/gov-run)"
-check "...but not a Python tool with no extension (the Python quality ratchet does; the shell gate sees a migration drop its rows)" "pyquality shellgate catalogue scripttests sbt" "$(plan scripts/identity-ratchet-report)"
+check "...but not a Python tool with no extension (the Python quality ratchet does; the shell gate sees a migration drop its rows)" "pyquality shellgate concepts catalogue scripttests sbt" "$(plan scripts/identity-ratchet-report)"
 check "the gating-checks registry runs its lint, and the lint specs" "newchecks sbt" "$(plan .github/gating-checks.tsv)"
 # THE HEAVY ROWS: Main's integration-test rows and e2e (corpus), in the landing check only (PREPUSH_HEAVY_ROWS=1); e2e (rest)
 # runs after landing, on Main (the owner, 2026-11-17, "B1")
@@ -93,7 +93,7 @@ check "...an HTTP fetcher left in common the identity row too, as any common sou
 check "...a base helper the identity row too: the resolver reads base's text folds" "itrest itidentity" "$(heavy base/src/main/scala/tools/TextNormalization.scala)"
 check "...a docs change none" "" "$(heavy docs/landing-process.md)"
 check "...a script no row runs none" "" "$(heavy scripts/ci/order-seed.sh)"
-check "the hook itself (Python now) runs the Python ratchet and the self-tests, its own among them" "newchecks pyquality shellgate catalogue scripttests sbt" "$(plan scripts/hooks/pre-push)"
+check "the hook itself (Python now) runs the Python ratchet and the self-tests, its own among them" "newchecks pyquality shellgate concepts catalogue scripttests sbt" "$(plan scripts/hooks/pre-push)"
 check "the hooks-path helper and install-hooks.sh, both exercised here, run the self-tests" "shellgate catalogue scripttests shellcheck sbt shellgate catalogue scripttests shellcheck sbt" \
   "$(plan scripts/hooks-path.sh) $(plan scripts/install-hooks.sh)"
 check "an iOS view runs the Swift ratchet and the iOS compile check" "mobilequality ios" "$(plan ios/Kinowo/Views/FilmCard.swift)"
@@ -112,7 +112,7 @@ check "the config ratchet's baselines and measure run it" "configquality|configq
 check "a design doc runs the checkable-estimates ratchet and the doc-refs guard" "estimates docrefs" "$(plan_all docs/design/x.md)"
 check "CLAUDE.md, a skill and a deleted tool run the doc-refs guard" "docrefs|docrefs|docrefs" "$(plan_all CLAUDE.md | tr ' ' '\n' | grep -x docrefs)|$(plan_all .claude/skills/a/SKILL.md | tr ' ' '\n' | grep -x docrefs)|$(plan_all test/resources/doc-refs-allow.tsv)"
 check "a top-level README runs nothing" "" "$(plan README.md)"
-check "checks come out once each, in run order" "newchecks schedules driftguards eslint jsquality nosync shellgate snapshot catalogue scripttests actionlint shellcheck sbt" \
+check "checks come out once each, in run order" "newchecks schedules driftguards eslint jsquality nosync shellgate concepts snapshot catalogue scripttests actionlint shellcheck sbt" \
   "$(plan web/src/main/assets/js/a.js build.sbt scripts/x.sh .github/workflows/a.yml worker/src/main/scala/A.scala test/resources/fixtures/08-06-2026/y)"
 
 check "the drift check's Python modules run the drift guards" "driftguards" \
@@ -143,12 +143,12 @@ check "a template runs the sbt check (web compiles it, PageSnapshotSpec reads it
 check "a stylesheet runs it" "sbt" "$(plan web/src/main/assets/css/main.css)"
 check "a Playwright spec runs ESLint alone" "eslint" "$(plan page-tests-playwright/tests/card-tap.spec.ts)"
 check "a page spec runs the sbt check" "nosync sbt" "$(plan web/src/page/scala/views/PageJsBehaviourSpec.scala)"
-check "an identity and a page change run the identity area alone" "driftguards eslint jsquality nosync sbt identity" \
+check "an identity and a page change run the identity area alone" "driftguards eslint jsquality nosync concepts sbt identity" \
   "$(plan identity/src/main/scala/services/identity/R.scala web/src/main/assets/js/a.js)"
 check "a web controller is neither area: the basic sbt check only" "nosync sbt" "$(plan web/src/main/scala/controllers/MovieController.scala)"
 check "a worker source outside identity is neither area (the drift guards: a drift fix may be worker code)" "driftguards nosync sbt" "$(plan worker/src/main/scala/services/movies/A.scala)"
 check "docs run only the doc-refs guard, no area" "docrefs" "$(plan_all docs/landing-process.md docs/design/x.txt)"
-check "the lint itself runs it, the judgements' reader and the take files'" "judgements pyquality catalogue scripttests sbt judgements pyquality catalogue scripttests sbt judgements pyquality catalogue scripttests sbt" \
+check "the lint itself runs it, the judgements' reader and the take files'" "judgements pyquality concepts catalogue scripttests sbt judgements pyquality concepts catalogue scripttests sbt judgements pyquality concepts catalogue scripttests sbt" \
   "$(plan scripts/ci/identity_judgements_lint.py) $(plan scripts/ci/identity_judgements.py) $(plan scripts/ci/identity_takes.py)"
 check "an unmatched-cluster capture runs the identity area's tests, not the lint" "driftguards sbt identity" "$(plan test/resources/fixtures/identity-unmatched/pl.json.gz)"
 # WHAT THE IDENTITY SPECS READ BESIDE THE RESOLVER (2026-11-19, identity-impact-check hook: NO AREA): the capture readers

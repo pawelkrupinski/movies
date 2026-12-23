@@ -16,8 +16,8 @@ Nine steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a F
           (PREPUSH_AFTER_LANDING): seconds a change;
           the stranded-trailer rule runs too. Not the red gate: a red main makes a change WAIT, not fail.
   gates   the hook's quality ratchets and generated-file checks that need no sbt, selected by the pushed paths by the hook's
-          own plan (GATE_CHECKS: pyquality, jsquality, mobilequality, configquality, nosync, shellgate, catalogue,
-          dashboards, metricalerts), alone (PREPUSH_ONLY): ~1 min with a Python change, seconds otherwise. 2026-12-04: of
+          own plan (GATE_CHECKS: pyquality, jsquality, mobilequality, configquality, nosync, shellgate, concepts,
+          catalogue, dashboards, metricalerts), alone (PREPUSH_ONLY): ~1 min with a Python change, seconds otherwise. 2026-12-04: of
           the 83 `check (rest)` runs that failed in three days and the 129 changes NOT LANDED in a week, a fifth were one of
           these (pyquality 22 changes, a stale docs/tools.md, nosync, dashboards, jsquality ...), each found only after the
           queue, 10-40 min later, though the precheck passed; `--gates-only` runs just this step (scripts/lane-handback-check)
@@ -93,7 +93,7 @@ RULE_CHECKS = "allowlists driftguards newchecks judgements shellcheck actionlint
 AFTER_LANDING = "driftguards actionlint"
 # the landing check's `check (rest)` jobs that failed on the change's own files and need no sbt run: the hook selects each
 # by the pushed paths, so a change touching none of their files costs nothing
-GATE_CHECKS = "pyquality jsquality mobilequality configquality nosync shellgate catalogue dashboards metricalerts"
+GATE_CHECKS = "pyquality jsquality mobilequality configquality nosync shellgate concepts catalogue dashboards metricalerts"
 MODULES = ("common", "scrapers", "repochecks", "worker", "web")
 BOUND_ENDED = (124, 137)
 BOUNDS = {"PRECHECK_RULES_SECONDS": "300", "PRECHECK_GATES_SECONDS": "240"}

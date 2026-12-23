@@ -39,7 +39,7 @@ class PlanTest(PlanCase):
         legacy = f"{self.checkout}/scripts/hooks/pre-push.sh-legacy"  # retired 2026-11-28 with KINOWO_PRE_PUSH_LEGACY
         if os.path.exists(legacy):
             os.remove(legacy)
-        self.assertPlans(["eslint", "jsquality", "sbt"], ["web/src/main/assets/js/a.js"], {"KINOWO_PRE_PUSH_LEGACY": "1"})
+        self.assertPlans(["eslint", "jsquality", "concepts", "sbt"], ["web/src/main/assets/js/a.js"], {"KINOWO_PRE_PUSH_LEGACY": "1"})
 
     def test_a_vendored_library_measure_selects_every_gate_it_measures(self):
         # 2026-12-23: the v0.38.0 bump changed vendor/ratchets/python/ratchets/py_functions.py (the Python cognitive
@@ -48,23 +48,32 @@ class PlanTest(PlanCase):
         self.assertIn("pyquality", plan)
         self.assertIn("configquality", plan)
 
+    def test_the_concept_gate_reads_the_held_python_and_the_production_js(self):
+        # the owner, 2026-12-23: concept duplication ratcheted (scripts/concept-gate); a self-test or a page test is not read
+        for path in ["scripts/x.py", "scripts/a-python-tool", "infra/bin/x.py", "web/src/main/assets/js/a.js",
+                     "infra/version-dashboard/src/a.ts", "test/resources/concept-baseline.tsv",
+                     "test/resources/concept-exceptions.tsv", "scripts/concept-gate", "vendor/ratchets/python/ratchets/concept_gate.py"]:
+            self.assertIn("concepts", self.plan("--plan", [path]), path)
+        for path in ["scripts/x_test.py", "scripts/a-tool", "page-tests-playwright/tests/a.ts", "docs/README.md"]:
+            self.assertNotIn("concepts", self.plan("--plan", [path]), path)
+
     def test_the_browser_assets(self):
-        self.assertPlans(["eslint", "jsquality", "sbt"], ["web/src/main/assets/js/a.js"])
+        self.assertPlans(["eslint", "jsquality", "concepts", "sbt"], ["web/src/main/assets/js/a.js"])
         self.assertPlans(["eslint"], ["page-tests-playwright/tests/a.ts"])
         self.assertPlans(["eslint"], ["package.json"])
-        self.assertPlans(["jsquality"], ["infra/version-dashboard/src/a.ts"])
+        self.assertPlans(["jsquality", "concepts"], ["infra/version-dashboard/src/a.ts"])
         self.assertPlans(["jsquality", "configquality", "sbt"], ["web/src/main/twirl/a.scala.html"])  # its script, its markup
 
     def test_the_shell_tools_by_shebang(self):
         # the shell gate reads every extension-less tool: a shell one, or one migrated from shell (its rows gone)
         self.assertPlans(["shellgate", "catalogue", "scripttests", "shellcheck", "sbt"], ["scripts/a-tool"])
-        self.assertPlans(["pyquality", "shellgate", "catalogue", "scripttests", "sbt"], ["scripts/a-python-tool"])
+        self.assertPlans(["pyquality", "shellgate", "concepts", "catalogue", "scripttests", "sbt"], ["scripts/a-python-tool"])
         self.assertPlans(["shellgate", "scripttests", "sbt"], ["scripts/a-data-file"])
-        self.assertPlans(["pyquality", "catalogue", "scripttests", "sbt"], ["scripts/x.py"])
+        self.assertPlans(["pyquality", "concepts", "catalogue", "scripttests", "sbt"], ["scripts/x.py"])
         self.assertPlans(["scripttests", "sbt"], ["scripts/x_test.py"])  # a self-test is reported, never held
 
     def test_python_tools_outside_scripts(self):
-        self.assertPlans(["pyquality", "catalogue", "scripttests"], ["infra/bin/x.py"])
+        self.assertPlans(["pyquality", "concepts", "catalogue", "scripttests"], ["infra/bin/x.py"])
         self.assertPlans(["pyquality"], ["pyrightconfig.json"])
 
     def test_the_workflows(self):
@@ -74,7 +83,7 @@ class PlanTest(PlanCase):
         self.assertPlans(["schedules"], ["infra/nix/files/scheduled-workflows.json"])
 
     def test_the_hook_itself(self):
-        self.assertPlans(["newchecks", "pyquality", "shellgate", "catalogue", "scripttests", "sbt"], ["scripts/hooks/pre-push"])
+        self.assertPlans(["newchecks", "pyquality", "shellgate", "concepts", "catalogue", "scripttests", "sbt"], ["scripts/hooks/pre-push"])
 
     def test_a_registry_file_alone_runs_the_sbt_check(self):
         self.assertPlans(["sbt"], ["Dockerfile"])
@@ -140,7 +149,7 @@ class PlanTest(PlanCase):
 
     def test_several_paths_select_each_check_once_in_run_order(self):
         self.assertPlans(["judgements", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "mobilequality",
-                          "shellgate", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt", "identity", "ios"],
+                          "shellgate", "concepts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt", "identity", "ios"],
                          ["ios/A.swift", "web/src/main/assets/js/a.js", "scripts/a-tool", ".github/workflows/x.yml",
                           "test/resources/fixtures/identity-judgements.tsv"])
 
@@ -171,7 +180,7 @@ class AfterLandingTest(PlanCase):
         self.assertIn("itrest", self.plan("--plan", ["worker/src/it/scala/A.scala"], heavy))
         self.assertIn("itrest", self.plan("--plan", ["worker/src/main/scala/services/movies/MovieService.scala"], heavy))
         # a web JS change plans eslint
-        self.assertEqual(["eslint", "jsquality", "sbt"], self.plan("--plan", ["web/src/main/assets/js/a.js"], self.DEFAULT))
+        self.assertEqual(["eslint", "jsquality", "concepts", "sbt"], self.plan("--plan", ["web/src/main/assets/js/a.js"], self.DEFAULT))
 
     def test_the_rest_stays_with_main(self):
         # drift tooling and the other after-landing checks are still left to Main
