@@ -193,12 +193,12 @@ def suite_tails(rows: List[Row], suite: str, costs: convergence_slots.Costs, ord
             for r in rows if _splits_order(r)}
 
 
-def main_plan(rows: List[Row], inputs: Inputs, order_phases: str = "both", harness_aa: bool = False) -> Dict[str, Shares]:
+def main_plan(rows: List[Row], inputs: Inputs, costs: convergence_slots.Costs, order_phases: str = "both",
+              harness_aa: bool = False) -> Dict[str, Shares]:
     """{suite: {code: share}}: both of main's suites in the account's 20 runners at once (convergence_slots.plan_suites).
     Convergence's preflight dispatches the takes run as it starts, so the two run side by side; each preflight plans both
     from the same rows and costs and keeps its own suite's part. The other suite is planned as main runs it (both order
     phases, no A/A row) whatever this run's own order phases or A/A decision: what it does not know it plans as main's."""
-    costs = convergence_slots.read_costs()
     twice = inputs.get("drift-twice") == "true"
     phases = {"convergence": {r["code"]: matrix_phases(r, order_phases, suite="convergence") for r in rows},
               "takes": {r["code"]: matrix_phases(r, harness_aa=harness_aa, suite="takes", inputs=inputs) for r in rows}}
@@ -207,8 +207,8 @@ def main_plan(rows: List[Row], inputs: Inputs, order_phases: str = "both", harne
     return convergence_slots.plan_suites(phases, costs, tails_by_suite=tails, drift_twice=twice)
 
 
-def leg_plan(rows: List[Row], inputs: Inputs, order_phases: str = "both", harness_aa: bool = False,
-             suite: str = "convergence") -> Shares:
+def leg_plan(rows: List[Row], inputs: Inputs, costs: convergence_slots.Costs, order_phases: str = "both",
+             harness_aa: bool = False, suite: str = "convergence") -> Shares:
     """Main's `suite` in its part of the 20 runners (main_plan): each country's rows longest first and its share. A
     drift-only takes run plans its takes-drift rows alike (every row a country has, or the pinned ones) in all 20 (no
     convergence run beside it); a takes-only run gets {} (two rows a country: the leg's own expression, no cap)."""
@@ -217,8 +217,8 @@ def leg_plan(rows: List[Row], inputs: Inputs, order_phases: str = "both", harnes
     if suite == "takes" and inputs.get("drift-only") == "true":
         pins = ",".join(inputs.get(k, "") for k in SEED_KEYS)
         return convergence_slots.plan({r["code"]: drift_phases(r["code"], pins) for r in rows},
-                                      convergence_slots.read_costs(), drift_twice=inputs.get("drift-twice") == "true")
-    return main_plan(rows, inputs, order_phases, harness_aa)[suite]
+                                      costs, drift_twice=inputs.get("drift-twice") == "true")
+    return main_plan(rows, inputs, costs, order_phases, harness_aa)[suite]
 
 
 def _planned_row(row: Row, shares: Shares, groups: Mapping[str, str]) -> Row:
@@ -230,13 +230,13 @@ def _planned_row(row: Row, shares: Shares, groups: Mapping[str, str]) -> Row:
                 **group)
 
 
-def planned_matrix(rows: List[Row], inputs: Inputs, order_phases: str = "both", harness_aa: bool = False,
-                   suite: str = "convergence") -> Matrix:
+def planned_matrix(rows: List[Row], inputs: Inputs, costs: convergence_slots.Costs, order_phases: str = "both",
+                   harness_aa: bool = False, suite: str = "convergence") -> Matrix:
     """leg_matrix with each row's `phases` (JSON, longest first; empty: the leg's own expression), `max-parallel` and
     `drift-group` (the seed group its takes-drift row replays: the inputs' `drift-groups`, the preflight's rotation or a
     dispatch's pin; empty -- every group)."""
     matrix = leg_matrix(rows, inputs, suite)
-    shares = leg_plan(matrix["include"], inputs, order_phases, harness_aa, suite) if matrix["include"] else {}
+    shares = leg_plan(matrix["include"], inputs, costs, order_phases, harness_aa, suite) if matrix["include"] else {}
     groups = drift_seeds.parse_groups(inputs.get("drift-groups", ""))
     matrix["include"] = [_planned_row(r, shares, groups) for r in matrix["include"]]
     return matrix
@@ -294,7 +294,7 @@ def plan_report(plans: Mapping[str, Any]) -> str:
 
 def cmd_plan(drift_twice: bool) -> int:
     rows = matrix_rows(ci_machine.read_text(os.path.join(ROOT, WORKFLOW)))
-    plans = main_plan(rows, {"drift-twice": "true" if drift_twice else "false"})
+    plans = main_plan(rows, {"drift-twice": "true" if drift_twice else "false"}, convergence_slots.read_costs())
     print(plan_report(plans))
     return 0
 

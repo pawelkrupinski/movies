@@ -26,6 +26,15 @@ SPLIT_RULE = ("  The rule (the union rule, 0545f3a27; the D tolerance, 2cfa0ee95
               "  scripts/coupling-report --check-split <X> <piece>...")
 
 
+def split_lines(rng: str, notes: List[str], refused: List[str]) -> List[str]:
+    """What the split claims of `rng` say: each credit note, then the refusal with its reasons and the rule."""
+    lines = [f"coupling: {note} -- each piece frozen at its own value" for note in notes]
+    if refused:
+        lines += [f"A `Coupling: split of <X>` CLAIM IS REFUSED in {rng}: the pieces must take over X's code, each below X's"
+                  " frozen value, and reference (with what X keeps) nothing X did not:", *(f"  - {r}" for r in refused), SPLIT_RULE]
+    return lines
+
+
 @dataclass
 class SplitExplanation:
     """What the judgement of one `split of <X>` claim read: X, its frozen row, the pieces and their fan-outs, the union

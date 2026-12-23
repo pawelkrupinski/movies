@@ -599,6 +599,11 @@ class SelectionPiecesTest(unittest.TestCase):
         import trend_source
         self.assertEqual([], trend_source.in_window([{"id": 2, "jobs": []}], 0, 1e12))
 
+    def test_combined_prefers_victorialogs_records_and_keeps_the_ids_order(self):
+        import trend_source
+        held, fetched = {2: {"id": 2, "from": "vl"}}, {1: {"id": 1, "from": "api"}, 2: {"id": 2, "from": "api"}}
+        self.assertEqual(["api", "vl"], [r["from"] for r in trend_source.combined([1, 2], held, fetched)])
+
     def test_the_progress_milestones_are_every_nth_and_the_last(self):
         import trend_export
         self.assertEqual([2, 4, 5], [i for i in range(1, 6) if trend_export.milestone(i, 5, 2)])

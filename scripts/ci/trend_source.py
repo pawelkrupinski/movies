@@ -9,7 +9,7 @@ import ci_machine
 import concurrent.futures
 import re
 import sys
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set
 
 from trend_events import records_from_events, vl_query
 from trend_github import GitHub, latest_attempts, record_of
@@ -59,6 +59,11 @@ def selected(records: Iterable[Any], workflow: Optional[str]) -> List[Record]:
 def in_window(records: Iterable[Record], since: float, until: float) -> List[Record]:
     """The records with jobs whose first job started in [since, until]."""
     return [r for r in records if r["jobs"] and since <= _started(r) <= until]
+
+
+def combined(ids: Sequence[Any], held: Mapping[Any, Record], fetched: Mapping[Any, Record]) -> List[Record]:
+    """One record per id, in the ids' order: VictoriaLogs' (`held`) where it has one, else the API's (`fetched`)."""
+    return [held.get(i) or fetched[i] for i in ids]
 
 
 def _started(record: Record) -> float:
@@ -115,7 +120,7 @@ class Source:
         missing = [i for i in ids if i not in held]
         with concurrent.futures.ThreadPoolExecutor(FETCH_THREADS) as pool:
             fetched = dict(zip(missing, self.fetch(list(pool.map(self.github.run, missing)))))
-        return [held.get(i) or fetched[i] for i in ids]
+        return combined(ids, held, fetched)
 
     def _by_commits(self, spec: str, workflow: Optional[str]) -> List[Record]:
         shas = self.commits(spec)
@@ -130,7 +135,7 @@ class Source:
         runs = self._kept_runs(workflow, branch=branch, limit=count * 3)[:count]
         held = {r["id"]: r for r in self.from_vl(None, None, workflow, [run["id"] for run in runs])}
         fetched = {r["id"]: r for r in self.fetch([run for run in runs if run["id"] not in held])}
-        return [held.get(run["id"]) or fetched[run["id"]] for run in runs]
+        return combined([run["id"] for run in runs], held, fetched)
 
     def select(self, spec: str, workflow: Optional[str]) -> List[Record]:
         """A selection (the header's forms) as records, oldest first."""

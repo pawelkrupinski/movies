@@ -131,7 +131,7 @@ from coupling_renames import RenameEvidence, rename_credit  # noqa: E402
 from coupling_rows import (QUALITY_EXCEPTIONS, BASELINE_PATH, DISTANCE_SPLIT_TOLERANCE, EXEMPTIONS_PATH, FROZEN, KEPT_KINDS, LAYERS_PATH,  # noqa: E402
                            REFS_PATH, kept_keys, Edges, Fanouts, Rows, ceilings, layer_units, of_kind, package_of, parse,
                            parse_layers, read_edges, read_fanouts, with_ceilings)
-from coupling_splits import (SPLIT_RULE, SplitExplanation, default_base, resolve, resolved_names, snapshot, split_claims,  # noqa: E402
+from coupling_splits import (SPLIT_RULE, SplitExplanation, split_lines, default_base, resolve, resolved_names, snapshot, split_claims,  # noqa: E402
                              split_credit)  # noqa: E402
 from coupling_verdicts import check_verdicts, risen_fanouts, update_all  # noqa: E402
 from coupling_violations import violations  # noqa: E402
@@ -257,14 +257,9 @@ def check_splits(rng: str, before: Rows, baseline: Rows, fanouts: Optional[Fanou
     """The split claims of `rng` (a rename's claim aside), said: whether any is refused, the pieces and packages credited."""
     claims = [(name, named) for name, named in split_claims(rng) if not is_rename(name, named, before, renamed)]
     split, split_packages, notes, refused = split_credit(rng, before, baseline, fanouts, claims)
-    for note in notes:
-        print(f"coupling: {note} -- each piece frozen at its own value")
-    if refused:
-        print(f"A `Coupling: split of <X>` CLAIM IS REFUSED in {rng}: the pieces must take over X's code, each below X's"
-              " frozen value, and reference (with what X keeps) nothing X did not:")
-        for r in refused:
-            print(f"  - {r}")
-        print(SPLIT_RULE)
+    lines = split_lines(rng, notes, refused)
+    if lines:
+        print("\n".join(lines))
     return bool(refused), split, split_packages
 
 

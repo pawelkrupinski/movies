@@ -394,7 +394,7 @@ class RotatingSeedsTest(unittest.TestCase):
 
     def test_each_leg_is_handed_its_countrys_seed_group(self):
         groups = dict(MAIN_INPUTS, **{"drift-groups": "de:2,pl:1"})
-        planned = reuse.planned_matrix(reuse.matrix_rows(WORKFLOW), groups, suite="takes")
+        planned = reuse.planned_matrix(reuse.matrix_rows(WORKFLOW), groups, reuse.convergence_slots.read_costs(), suite="takes")
         self.assertEqual({r["code"]: r["drift-group"] for r in planned["include"]},
                          {"pl": "1", "de": "2", "uk": "", "es": "", "us": ""})
         self.assertEqual(reuse.inputs_unlike_main(groups, "both"), [])  # any group is main's suite
@@ -577,7 +577,7 @@ class NoFalseGreen(unittest.TestCase):
         self.assertEqual(reuse.incomplete(missing, rows, inputs=skipping), ["`takes-drift (poland)` did not run"])
         self.assertTrue(any(r.startswith("drift-skip") for r in reuse.inputs_unlike_main(skipping, "both")))
         # and the plan hands the skipped countries no drift row
-        planned = reuse.planned_matrix(reuse.matrix_rows(WORKFLOW), skipping, suite="takes")
+        planned = reuse.planned_matrix(reuse.matrix_rows(WORKFLOW), skipping, reuse.convergence_slots.read_costs(), suite="takes")
         phases = {r["code"]: json.loads(r["phases"]) for r in planned["include"]}
         self.assertFalse([p for p in phases["de"] + phases["us"] if p.startswith("takes-drift")])
         self.assertIn("takes-drift", phases["pl"])

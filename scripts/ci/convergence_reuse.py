@@ -239,11 +239,12 @@ def _leg_matrix_of(rows: List[Row], suite: str, m: ci_machine.Machine) -> Matrix
     env = m.environment()
     inputs = read_json(m, env["LEG_INPUTS_FILE"])  # the file `inputs` wrote
     order_phases, harness_aa = leg_options(env)
-    matrix = planned_matrix(rows, inputs, order_phases, harness_aa, suite)
+    costs = convergence_slots.read_costs()  # read once: the matrix and its summary plan from the same costs
+    matrix = planned_matrix(rows, inputs, costs, order_phases, harness_aa, suite)
     if matrix["include"]:
         summary(m, [f"Rows longest first, each country's share of the runners ({suite}; scripts/ci/convergence_slots.py):", ""]
                    + [f"- {line}" for line in
-                      convergence_slots.describe(leg_plan(matrix["include"], inputs, order_phases, harness_aa, suite))])
+                      convergence_slots.describe(leg_plan(matrix["include"], inputs, costs, order_phases, harness_aa, suite))])
     return matrix
 
 

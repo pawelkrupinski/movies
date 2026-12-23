@@ -84,7 +84,7 @@ class MainsRunTest(unittest.TestCase):
     side by side on one account)."""
 
     def matrix(self, inputs, order_phases="both", suite="convergence", harness_aa=False):
-        return reuse.planned_matrix(reuse.matrix_rows(WORKFLOW), inputs, order_phases, harness_aa, suite)
+        return reuse.planned_matrix(reuse.matrix_rows(WORKFLOW), inputs, slots.read_costs(), order_phases, harness_aa, suite)
 
     def runners(self, *matrices):
         return sum(r["max-parallel"] for m in matrices for r in m["include"])
@@ -108,7 +108,7 @@ class MainsRunTest(unittest.TestCase):
         """A fixed 10 and 10 ends convergence at ~26 min; one pool of 20 legs no later, each slot to the leg that ends last."""
         costs = slots.read_costs()
         rows = reuse.matrix_rows(WORKFLOW)
-        plans = reuse.main_plan(rows, reuse.leg_inputs({}))
+        plans = reuse.main_plan(rows, reuse.leg_inputs({}), costs)
         joint = max(slots.ends_at(p) for p in plans.values())
         phases = {s: {r["code"]: reuse.matrix_phases(r, suite=s) for r in rows} for s in reuse.SUITES}
         for n in range(len(rows), slots.RUNNERS - len(rows) + 1):
@@ -146,8 +146,8 @@ class MainsRunTest(unittest.TestCase):
         self.assertEqual(slots.cost("xx", "takes-drift-aa-pass1", {("xx", "takes-drift"): 10.0}), 10.0)
 
     def test_the_a_a_comparison_after_the_rows_is_every_takes_legs_tail(self):
-        plan = reuse.leg_plan(reuse.matrix_rows(WORKFLOW), reuse.leg_inputs({}), harness_aa=True, suite="takes")
         costs = slots.read_costs()
+        plan = reuse.leg_plan(reuse.matrix_rows(WORKFLOW), reuse.leg_inputs({}), costs, harness_aa=True, suite="takes")
         es = [slots.cost("es", p, costs) for p in plan["es"]["phases"]]
         self.assertEqual(plan["es"]["minutes"],
                          round(slots.makespan(es, plan["es"]["max-parallel"]) + slots.AA_COMPARE_MINUTES, 1))
@@ -166,7 +166,7 @@ class MainsRunTest(unittest.TestCase):
     def test_no_drift_row_of_main_is_slower_than_the_other_rows_end(self):
         """Germany's seeds are spread over groups so its drift row (one group a run) ends no later than the rest of the run."""
         costs = slots.read_costs()
-        plans = reuse.main_plan(reuse.matrix_rows(WORKFLOW), reuse.leg_inputs({}))
+        plans = reuse.main_plan(reuse.matrix_rows(WORKFLOW), reuse.leg_inputs({}), costs)
         drift = max(slots.cost(c, p, costs) for c, s in plans["takes"].items() for p in s["phases"] if p.startswith("takes-drift"))
         others = max(slots.cost(c, p, costs) for plan in plans.values() for c, s in plan.items() for p in s["phases"]
                      if not p.startswith("takes-drift"))
