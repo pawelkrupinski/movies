@@ -49,7 +49,7 @@
     # fleet when somebody moves the tag here (`nix flake update fleetkit`) and reads what it changes.
     # A private repository, so CI fetches it with .github/scripts/fleetkit-access.sh's deploy key.
     fleetkit = {
-      url = "git+ssh://git@github.com/bitcashier/fleetkit.git?ref=refs/tags/v0.5.8";
+      url = "git+ssh://git@github.com/bitcashier/fleetkit.git?ref=refs/tags/v0.5.9";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
