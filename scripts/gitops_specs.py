@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
-from seams.tool_files import Files, LocalDisk  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 USAGE = "\n".join(__doc__.split("\n")[:4]) if __doc__ else ""
 FAILURE = re.compile(r"\*\*\* FAILED \*\*\*|^\[error\]")
@@ -142,7 +142,7 @@ def manifests_run(manifests: str, env: Mapping[str, str], files: Files) -> int:
 
 
 def main(argv: List[str], env: Dict[str, str]) -> int:
-    files = Files(LocalDisk(), os.sep)
+    files = Files.here()  # a relative --manifests or KINOWO_LINT_REGISTRY is the working directory's, as before the seam
     which: Optional[str] = argv[0] if argv else None
     if which == "--plan":
         # allow-fallback: this checkout's own registry; only the --manifests run (and the test) names another

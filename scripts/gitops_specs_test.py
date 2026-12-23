@@ -58,8 +58,9 @@ class GitopsSpecsTest(cli_harness.ToolCase):
         self.git(gitops, "add", "-A")
         self.git(gitops, "commit", "-qm", "base")
 
-    def run_manifests(self, manifests: str = "gitops", movies: str = "movies") -> int:
-        done = self.run_tool("--manifests", self.path(manifests),
+    def run_manifests(self, manifests: str = "gitops", movies: str = "movies", relative: bool = False) -> int:
+        """The tool over the `manifests` tree, named by its absolute path (or, `relative`, as the working directory sees it)."""
+        done = self.run_tool("--manifests", manifests if relative else self.path(manifests),
                              env={"KINOWO_MOVIES_REPO": self.path(movies),
                                   "KINOWO_GITOPS_CHECK_WORKTREE": self.path("check"), "TMPDIR": self.work})
         self.out, self.err = done.stdout, done.stderr
@@ -87,6 +88,11 @@ class GitopsSpecsTest(cli_harness.ToolCase):
         self.assertRegex(lines[1], r"^gitops-specs: 2 sbt line\(s\); log \S+$")
         self.assertEqual("gitops-specs: GREEN ([info] Tests: succeeded 3, failed 0 )", lines[2])
         self.assertEqual(["", ""], [lines[3], "\n".join(lines[4:])], "three lines")
+
+    def test_a_tree_named_relative_to_the_working_directory_is_found(self) -> None:
+        self.scratch_movies()
+        self.assertEqual(0, self.run_manifests("gitops", relative=True), self.out + self.err)
+        self.assertEqual("all.yaml\n", self.read("seen"), "the relative tree is the one laid as infra/kubernetes")
 
     def test_a_tree_that_fails_a_spec_is_red_and_the_next_run_shows_only_its_tree(self) -> None:
         self.scratch_movies()
