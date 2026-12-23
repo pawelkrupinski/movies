@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{AgeRating, ScrapeHorizon, ScrapeImages, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -62,7 +62,7 @@ object GulbenkianParser {
     CinemaMovie(
       movie      = Movie(title = listed.title, runtimeMinutes = listed.runtimeMinutes),
       cinema     = cinema,
-      posterUrl  = Option(page.selectFirst("meta[property=og:image]")).map(_.attr("content")).filter(_.nonEmpty),
+      posterUrl  = ScrapeImages.printedOgImage(page),
       filmUrl    = Some(listed.page),
       synopsis   = synopsis(page),
       director   = Option(page.selectFirst("div.sidebar-element-film-details div:matchesOwn(^Director:)")).toSeq

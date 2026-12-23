@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeHorizon}
+import services.cinemas.common.{AgeRating, ScrapeHorizon, ScrapeImages}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -60,7 +60,7 @@ object WhitbyPavilionParser {
     CinemaMovie(
       movie     = Movie(title = listed.title),
       cinema    = cinema,
-      posterUrl = Option(page.selectFirst("meta[property=og:image]")).map(_.attr("content")).filter(_.nonEmpty),
+      posterUrl = ScrapeImages.printedOgImage(page),
       filmUrl   = Some(listed.page),
       synopsis  = Some(page.select("p.wp-block-paragraph").asScala.map(_.text.collapsedSpaces).filter(_.nonEmpty).mkString("\n")).filter(_.nonEmpty),
       showtimes = listed.showtimes,

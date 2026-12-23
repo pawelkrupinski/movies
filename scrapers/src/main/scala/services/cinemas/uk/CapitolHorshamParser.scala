@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.libs.json.Json
 import services.cinemas.uk.CapitolHorshamWire.given
-import services.cinemas.common.{AgeRating, BookedScreening, BookedSlot, ScrapeClock, ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{AgeRating, BookedScreening, BookedSlot, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 import tools.TimeValue
 
@@ -61,7 +61,7 @@ object CapitolHorshamParser {
     CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = details.get("Duration").flatMap(ScraperParse.minutesIn)),
       cinema     = cinema,
-      posterUrl  = Option(doc.selectFirst("meta[property=og:image]")).map(_.attr("content")).filter(_.nonEmpty),
+      posterUrl  = ScrapeImages.printedOgImage(doc),
       filmUrl    = Some(doc.location),
       synopsis   = Some(synopsis(doc)).filter(_.nonEmpty),
       cast       = lines.find(_.startsWith("CAST ")).toSeq.flatMap(_.stripPrefix("CAST ").split(",").toSeq).map(_.trim).filter(_.nonEmpty),

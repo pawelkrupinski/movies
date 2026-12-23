@@ -53,4 +53,9 @@ private[cinemas] object ScrapeImages {
   def ogImage(document: Document): Option[String] =
     document.select("meta[property=og:image]").asScala.iterator.map(_.attr("content").trim)
       .find(url => url.nonEmpty && !tools.SiteDefaultImage(url))
+
+  /** The page's own `og:image` content as printed, `None` when absent or empty: the poster of a film page whose
+    * site carries no site-wide default ([[ogImage]] skips those). */
+  def printedOgImage(document: Document): Option[String] =
+    Option(document.selectFirst("meta[property=og:image]")).map(_.attr("content")).filter(_.nonEmpty)
 }

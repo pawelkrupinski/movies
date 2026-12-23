@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse}
 import UkText.*
 
 /**
@@ -65,7 +65,7 @@ object UltimatePicturePalaceParser {
         releaseYear    = credits.find(Year.matches).map(_.toInt),
         countries      = credits.drop(1).headOption.filterNot(segment => Year.matches(segment) || Starring.matches(segment)).toSeq.flatMap(ScraperParse.listItems)),
       cinema     = cinema,
-      posterUrl  = Option(page.selectFirst("meta[property=og:image]")).map(_.attr("content")).filter(_.nonEmpty),
+      posterUrl  = ScrapeImages.printedOgImage(page),
       filmUrl    = Some(listed.page),
       synopsis   = details.flatMap(synopsis),
       cast       = credits.collectFirst { case Starring(names) => ScraperParse.creditItems(names) }.getOrElse(Nil),

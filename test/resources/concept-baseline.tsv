@@ -77,7 +77,6 @@ concepts	scrapers/src/main/scala/services/cinemas/uk/CinesyncParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/DigiticketsCinemaParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/EventsCalendarCinemaParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/FullartonParser.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/uk/GulbenkianParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/ImcCinemasParser.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/uk/LewesDepotParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/PickaquoyKirkwallParser.scala	3
@@ -87,7 +86,7 @@ concepts	scrapers/src/main/scala/services/cinemas/uk/ReelJacroParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/RoyaltyBownessParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/SherborneCinemaParser.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/uk/SjtScarboroughParser.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/uk/WhitbyPavilionParser.scala	2
+concepts	scrapers/src/main/scala/services/cinemas/uk/WhitbyPavilionParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/WooCommerceCinemaParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/us/MitchellTheatresClient.scala	1
 concepts	scripts/adopt_ci_budgets.py	1

@@ -6,7 +6,7 @@ import java.util.Locale
 import scala.jdk.CollectionConverters.*
 
 import org.jsoup.Jsoup
-import services.cinemas.common.{AgeRating, ScrapeClock}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeImages}
 import services.cinemas.uk.UkText.plain
 
 /**
@@ -55,7 +55,7 @@ private[uk] object TicketTailorPages {
     val page = Jsoup.parse(html)
     val text = page.select(".event-page-description").asScala.headOption
       .map(_.select("p").asScala.map(_.wholeText.plain).filter(paragraph => paragraph.nonEmpty && !isNotice(paragraph)).mkString("\n\n")).filter(_.nonEmpty)
-    (text, Option(page.selectFirst("meta[property=og:image]")).map(_.attr("content")).filter(_.nonEmpty))
+    (text, ScrapeImages.printedOgImage(page))
   }
 
   private val Notice = """(?i)^(please note|n\.b\.|\*|flashing|this work contains|there will be an additional|due to this)""".r

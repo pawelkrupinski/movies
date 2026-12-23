@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScrapeImages}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -41,7 +41,7 @@ object DigiticketsCinemaParser {
     Option.when(showtimes.nonEmpty)(CinemaMovie(
       movie     = UkText.movieTitled(title).copy(runtimeMinutes = facts.flatMap(_._1), releaseYearUpperBound = opening.map(_.getYear)),
       cinema    = cinema,
-      posterUrl = Some(doc.select("meta[property=og:image]").attr("content")).filter(_.nonEmpty),
+      posterUrl = ScrapeImages.printedOgImage(doc),
       filmUrl   = Some(url),
       synopsis  = paragraphs.find(text => text.length >= MinSynopsis && !Note.matches(text) && !Facts.matches(text) && !Cast.matches(text) && !Day.matches(text)),
       cast      = paragraphs.collectFirst { case Cast(names) => names.split(",").map(_.plain).filter(_.nonEmpty).toSeq }.getOrElse(Nil),

@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{AgeRating, ScrapeHorizon, ScrapeImages, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -55,7 +55,7 @@ object NorthamptonFilmhouseParser {
         movie     = Movie(title = title, releaseYear = facts.flatMap(year), genres = page.select("div.film-meta-inner span.film-cats a").asScala.map(_.text.trim).filter(Genres.contains).toSeq,
                           runtimeMinutes = facts.flatMap(meta => Runtime.findFirstMatchIn(meta.text.replace('\u00a0', ' '))).map(_.group(1).toInt).filter(_ > 0)),
         cinema    = cinema,
-        posterUrl = Option(page.selectFirst("meta[property=og:image]")).map(_.attr("content")).filter(_.nonEmpty),
+        posterUrl = ScrapeImages.printedOgImage(page),
         filmUrl   = Some(url),
         synopsis  = synopsis(lines),
         cast      = credits.collect { case ("starring", names) => names }.flatten,
