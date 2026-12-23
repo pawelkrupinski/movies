@@ -837,6 +837,22 @@ class IncidentsEndWithTheHistory(unittest.TestCase):
         bt.check_incidents(Recording(), {"A": {"expr": "x", "for": "0s"}}, catalogue, 60, bt.History(), None, end)
         self.assertEqual(asked, [end - 60])
 
+    def test_an_incident_the_history_ends_inside_is_not_contradicted_by_an_alert_still_silent(self):
+        # Alert backtest #134: a reboot owed from 12-21 14:27Z to 12-23, its history ending 12-22 12:00Z, before the
+        # day-long hold of AutoApplyBlocked had passed. Once the history holds the whole incident, silence is judged.
+        class Silent(object):
+            def presence(self, expr, start, end, step, chunk=86400):
+                return {}
+        catalogue = [{"id": "i", "start": "2026-11-01T00:00:00Z", "end": "2026-11-03T00:00:00Z", "grace": "10m",
+                      "expect_firing": ["A"]}]
+
+        def problems(end):
+            return bt.check_incidents(Silent(), {"A": {"expr": "x", "for": "1d"}}, catalogue, 60, bt.History(), None,
+                                      bt.parse_time(end))[1]
+        self.assertEqual(problems("2026-11-01T12:00:00Z"), [])
+        self.assertEqual(problems("2026-11-04T00:00:00Z"), [
+            "incident i: A should have fired between 2026-11-01T00:00:00Z and 2026-11-03T00:10:00Z and did not"])
+
     def test_an_incident_before_the_retained_history_is_skipped_and_reported_not_failed(self):
         # Alert backtest #1 (run 44404703989): 29 September incidents of the catalogue start before the
         # snapshot's retention, and each failed the run, so the check could never stay green as incidents age.

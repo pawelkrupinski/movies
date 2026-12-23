@@ -174,20 +174,18 @@ def excused_windows(catalogue: Iterable[Mapping[str, Any]], step: float) -> Dict
 
 
 def _contradiction(ident: str, name: str, should_fire: bool, first: Optional[str], start: float, end: float,
-                   history: History) -> Problems:
-    """An alert that stayed silent contradicts its incident only when the history holds the whole of it."""
-    if should_fire and not first and not history.missing_in(start, end):
+                   held: bool) -> Problems:
+    """An alert that stayed silent contradicts its incident only when the history holds the whole of it (`held`)."""
+    if should_fire and not first and held:
         return ["incident %s: %s should have fired between %s and %s and did not" % (ident, name, iso(start), iso(end))]
     if first and not should_fire:
         return ["incident %s: %s should have stayed quiet and fired at %s" % (ident, name, first)]
     return []
 
 
-def _window_end(incident: Mapping[str, Any], should_fire: bool, step: float, now: float) -> float:
+def _whole_end(incident: Mapping[str, Any], should_fire: bool) -> float:
     end = parse_time(incident["end"])
-    grace = seconds(incident.get("grace", "1h"))
-    window_end = min(end + grace if should_fire else end, now)
-    return window_end - window_end % step
+    return end + seconds(incident.get("grace", "1h")) if should_fire else end
 
 
 def _check_expectation(prom: Prometheus, alerts: Mapping[str, Rule], incident: Mapping[str, Any], name: str,
@@ -197,12 +195,15 @@ def _check_expectation(prom: Prometheus, alerts: Mapping[str, Rule], incident: M
     ident = incident["id"]
     if name not in alerts:
         return None, ["incident %s names %s, which no rule defines" % (ident, name)]
-    window_end = _window_end(incident, should_fire, step, now)
+    whole_end = _whole_end(incident, should_fire)
+    window_end = min(whole_end, now)
+    window_end -= window_end % step
     stats = backtest(prom, alerts[name], start, window_end, step, history)
     if stats.get("error"):
         return None, ["incident %s: %s query failed: %s" % (ident, name, stats["error"])]
     first = iso(stats["runs"][0][0]) if stats["runs"] else None
-    return first or "never", _contradiction(ident, name, should_fire, first, start, window_end, history)
+    held = whole_end <= now and not history.missing_in(start, window_end)
+    return first or "never", _contradiction(ident, name, should_fire, first, start, window_end, held)
 
 
 def _expectations(incident: Mapping[str, Any]) -> List[Tuple[str, bool]]:
