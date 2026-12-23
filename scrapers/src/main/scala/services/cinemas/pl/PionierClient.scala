@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{DocumentDetails, FilmDetail, ScrapedSlot, SlotsToMovies}
 import tools.{HttpFetch, HttpRead, TimeValue}
 
@@ -75,7 +75,6 @@ object PionierClient {
   val PageUrl = s"$BaseUrl/repertuar/"
 
   private val DayIdPat = """dzien_(\d{4}-\d{2}-\d{2})""".r
-  private val YearTokenPat = """\b(?:19|20)\d{2}\b""".r
 
   /** Walk `.repertuar-list` children in document order: day headings set the
     * current date, event boxes inherit it. */
@@ -131,13 +130,13 @@ object PionierClient {
       runtimeMinutes = fields.get("czas trwania").flatMap(parseRuntime),
       releaseYear    = fields.get("rok").flatMap(yearOf).orElse(prod.flatMap(yearOf)),
       originalTitle  = fields.get("tytuł oryginalny"),
-      countries      = splitList(prod.map(p => YearTokenPat.replaceAllIn(p, ""))),
+      countries      = splitList(prod.map(p => ScraperParse.YearToken.replaceAllIn(p, ""))),
       genres         = splitList(fields.get("gatunek"))
     )
   }
 
   private def yearOf(s: String): Option[Int] =
-    YearTokenPat.findFirstMatchIn(s).map(_.matched.toInt)
+    ScraperParse.yearTokenIn(s)
 
   // The metadata fields we read, lower-cased. `tytuł oryginalny` is an extra
   // TMDB-resolution hint the retrospective pages expose.

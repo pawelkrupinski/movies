@@ -47,7 +47,6 @@ object KinoAgrafkaClient {
   val RepertoireUrl  = s"$BaseUrl/rep.php"
 
   // A production year inside the country/year block ("Kanada/Belgia/Francja 2024").
-  private val YearPat = """\b(?:19|20)\d{2}\b""".r
 
   /** Per-film metadata carried in the `td.title` cell after the `reż.` marker:
    *  `reż. <directors>, <countries> <year>, <runtime>’`. The country/year/runtime
@@ -69,7 +68,7 @@ object KinoAgrafkaClient {
       val segments  = cellText.substring(index + DirectoryMarker.length).split(",").iterator.map(_.trim).toSeq
       val credited  = segments.takeWhile(seg => !seg.exists(_.isDigit) && !seg.contains("/") && !CountryNames.isPolish(seg))
       val tail      = segments.drop(credited.size).mkString(",")
-      val year      = YearPat.findFirstMatchIn(tail)
+      val year      = ScraperParse.YearToken.findFirstMatchIn(tail)
       val countries = ScraperParse.listItems(year.fold(tail.takeWhile(!_.isDigit))(m => tail.take(m.start)))
       ListingFacts(
         directors = credited.flatMap(_.split(";")).map(_.trim).filter(_.nonEmpty),   // some films join co-directors with ';'

@@ -88,7 +88,6 @@ object KinoFenomenClient {
   private val ParenYearPat = """\((?:19|20)\d{2}\)""".r
   // Any in-range 4-digit year token (used inside the trailing metadata segment,
   // where it follows the production countries: "… Węgry 2025").
-  private val YearTokenPat = """\b(?:19|20)\d{2}\b""".r
 
   /** Director(s) its `| reżyseria: … |` metadata credits, read as every Polish title's credit is
    *  ([[services.titles.TitleFacts]]). Empty when the listing carries none. */
@@ -101,7 +100,7 @@ object KinoFenomenClient {
   def parseYear(rawTitle: String): Option[Int] = {
     val parts    = rawTitle.split('|')
     val metaYear = if (parts.length > 1)
-      YearTokenPat.findFirstMatchIn(parts.drop(1).mkString(" ")).map(_.matched.toInt)
+      ScraperParse.yearTokenIn(parts.drop(1).mkString(" "))
     else None
     metaYear.orElse(ParenYearPat.findFirstMatchIn(rawTitle).map(_.matched.filter(_.isDigit).toInt))
   }
@@ -202,11 +201,11 @@ object KinoFenomenClient {
         .flatMap(line => ScraperParse.commaItems(line.replaceFirst("(?i)^" + marker + ":?\\s*", "")))
     val metaParts = lines.find(_.startsWith("/")).toSeq
       .flatMap(_.stripPrefix("/").split("/").map(_.trim).filter(_.nonEmpty))
-    val year      = metaParts.flatMap(YearTokenPat.findFirstIn).headOption.map(_.toInt)
+    val year      = metaParts.flatMap(ScraperParse.yearTokenIn).headOption
     val runtime   = metaParts.flatMap(ScrapeRuntime.runtimeMinutesIn).headOption
     val countries = metaParts.headOption.toSeq.flatMap(ScraperParse.commaItems)
     val genres    = metaParts.drop(1)
-      .filterNot(p => YearTokenPat.findFirstIn(p).isDefined || ScrapeRuntime.runtimeMinutesIn(p).isDefined)
+      .filterNot(p => ScraperParse.YearToken.findFirstIn(p).isDefined || ScrapeRuntime.runtimeMinutesIn(p).isDefined)
     // Synopsis = the prose lines: long, and not one of the marker/meta/title lines.
     val synopsis  = lines.filter(l => l.length > 60 && !l.startsWith("/") &&
                       !l.toLowerCase(Locale.ROOT).startsWith("reżyseria") && !l.toLowerCase(Locale.ROOT).startsWith("występują"))

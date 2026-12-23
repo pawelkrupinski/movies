@@ -80,6 +80,12 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     ScraperParse.filmwebSlugId("https://www.filmweb.pl/film/SomeTitle") shouldBe None
   }
 
+  "yearTokenIn" should "read a 19xx/20xx year standing as a word, not one inside a longer number" in {
+    ScraperParse.yearTokenIn("Polska, Kanada 2024, 95 min") shouldBe Some(2024)
+    ScraperParse.yearTokenIn("premiera 2026-09-18") shouldBe Some(2026)
+    ScraperParse.yearTokenIn("nr 120245, 1850") shouldBe None
+  }
+
   "parseHHmm" should "pull the first HH:mm out of surrounding text" in {
     ScrapeClock.parseHHmm("seans o 19:30 dziś") shouldBe Some(LocalTime.of(19, 30))
   }

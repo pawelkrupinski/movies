@@ -121,7 +121,7 @@ object AmondoClient {
     val document  = Jsoup.parse(html)
     if (detailsDescribeAnotherFilm(document)) return FilmDetail()
     val prod = infoLi(document, "produkcja")
-    val year = prod.flatMap(s => """\b((?:19|20)\d{2})\b""".r.findFirstMatchIn(s).map(_.group(1).toInt))
+    val year = prod.flatMap(ScraperParse.yearTokenIn)
     val countries = prod.map(s => s.replaceAll("""\b(?:19|20)\d{2}\b.*$""", "").trim.stripSuffix(","))
                       .toSeq.flatMap(ScraperParse.commaItems)
     FilmDetail(

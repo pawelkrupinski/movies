@@ -146,7 +146,6 @@ object NoweHoryzontyClient {
 
   // "gatunek: dramat, komedia<br>kategoria wiekowa: 12+" in the credit heading
   private val AgeInHeading = """(?i)kategoria wiekowa:\s*(\d{1,2})\+""".r
-  private val YearPat    = """\b((?:19|20)\d{2})\b""".r
 
   // A bare foreign-language label (`FR:` / `EN:` …) inside the synopsis container
   // marks the start of a translated copy of the plot — text + everything after it
@@ -182,8 +181,8 @@ object NoweHoryzontyClient {
     val document = Jsoup.parse(html)
     val runtime = crrow(document, "czas").flatMap(ScrapeRuntime.firstNumberIn)
     val prod    = crrow(document, "produkcja")
-    val year    = prod.flatMap(s => YearPat.findFirstMatchIn(s).map(_.group(1).toInt))
-    val countries = prod.map(s => YearPat.replaceAllIn(s, "")).map(_.trim.stripSuffix(","))
+    val year    = prod.flatMap(ScraperParse.yearTokenIn)
+    val countries = prod.map(s => ScraperParse.YearToken.replaceAllIn(s, "")).map(_.trim.stripSuffix(","))
                       .toSeq.flatMap(ScraperParse.commaItems)
     val genreRaw = crrow(document, "gatunek")
       .orElse(Option(document.selectFirst("h4:contains(gatunek)")).map(_.text))

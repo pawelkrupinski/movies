@@ -143,7 +143,7 @@ object KinoMuzeumGdanskClient {
   // `span.movie-meta-year` folds in its `Rok produkcji` label, so `.text()`
   // reads "Rok produkcji 1976" — pull the 4-digit production year out of it.
   private[cinemas] def parseYear(s: String): Option[Int] =
-    """\b(?:19|20)\d{2}\b""".r.findFirstMatchIn(s).map(_.matched.toInt)
+    ScraperParse.yearTokenIn(s)
 
   // Director is rendered as "Reż.: Elaine May"; drop the label.
   private def stripDirectorLabel(s: String): String =

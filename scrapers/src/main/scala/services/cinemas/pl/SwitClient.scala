@@ -24,7 +24,6 @@ class SwitClient(http: HttpFetch) extends SingleSiteScraper {
 
   private val ListingUrl = "https://dkswit.com.pl/kino/"
   private val DateFmt    = DateTimeFormatter.ofPattern("yyyyMMdd")
-  private val YearPat    = """\b((?:19|20)\d{2})\b""".r
   private val DirectorPat = """(?i)reżyseria:\s*([^•|<]+)""".r
   private val DetailLinkPat = """window\.location='([^']+)'""".r
 
@@ -47,7 +46,7 @@ class SwitClient(http: HttpFetch) extends SingleSiteScraper {
       val cardText = card.text
       val runtime  = ScrapeRuntime.runtimeMinutesIn(cardText)
       val infoLine = Option(card.selectFirst("p.text-gray-600")).map(_.text).getOrElse("")
-      val year     = YearPat.findFirstMatchIn(infoLine).map(_.group(1).toInt)
+      val year     = ScraperParse.yearTokenIn(infoLine)
       val director = DirectorPat.findFirstMatchIn(infoLine).toSeq.flatMap(m => ScraperParse.commaItems(m.group(1)))
       // The genre badge is the purple-tinted pill on the card; the blue one is
       // the "Napisy PL" subtitle tag, so scope to the purple class.

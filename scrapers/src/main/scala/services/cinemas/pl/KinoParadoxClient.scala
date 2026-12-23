@@ -56,7 +56,6 @@ object KinoParadoxClient {
   val BaseUrl       = "https://kinoparadox.pl"
   val RepertoireUrl = s"$BaseUrl/repertuar/"
 
-  private val YearPat = """\b(?:19|20)\d{2}\b""".r
   // A bare year slash-part ("2026"); used to tell the year part apart from the
   // countries part when neither carries a marker.
   private val YearOnlyPat = """^(?:19|20)\d{2}$""".r
@@ -74,7 +73,7 @@ object KinoParadoxClient {
     val directors = parts.find(_.toLowerCase(Locale.ROOT).startsWith("reż"))
       .map(d => ScraperParse.commaItems(d.replaceFirst("(?i)^reż\\.?\\s*", "")))
       .getOrElse(Seq.empty)
-    val year    = parts.iterator.flatMap(p => YearPat.findFirstIn(p)).map(_.toInt).nextOption()
+    val year    = parts.iterator.flatMap(ScraperParse.yearTokenIn).nextOption()
     val runtime = parts.iterator.flatMap(p => RuntimePat.findFirstMatchIn(p)).map(_.group(1).toInt).nextOption()
     // Countries are the leftover part: not the director (reż) part, not the bare
     // year, not the runtime prime. Comma-split, verbatim — canonicalised later

@@ -143,7 +143,6 @@ object KinoSfinksClient {
   // The row's `onclick="location.href = ('/wydarzenie-…-szczegoly-….html')"`.
   private val DetailHrefPat = """location\.href\s*=\s*\(?\s*'([^']+szczegoly[^']+)'""".r
   // Any in-range 4-digit production year (trailing token of "USA 1999").
-  private val YearTokenPat  = """\b(?:19|20)\d{2}\b""".r
 
   private case class RawSlot(title: String, dateTime: LocalDateTime, booking: Option[String],
                              detailUrl: Option[String])
@@ -198,8 +197,8 @@ object KinoSfinksClient {
    *  year, the rest the production countries. */
   private[cinemas] def parseDetail(document: Document): FilmDetail = {
     val prod      = fieldValue(document, "produkcja_rok")
-    val year      = prod.flatMap(p => YearTokenPat.findFirstMatchIn(p).map(_.matched.toInt))
-    val countries = splitList(prod.map(p => YearTokenPat.replaceAllIn(p, "").trim))
+    val year      = prod.flatMap(ScraperParse.yearTokenIn)
+    val countries = splitList(prod.map(p => ScraperParse.YearToken.replaceAllIn(p, "").trim))
     val runtime   = fieldValue(document, "czas_trwania")
       .flatMap(ScrapeRuntime.firstNumberIn).filter(ScrapeRuntime.isFeatureLength)
     val poster    = ScrapeImages.ogImage(document)

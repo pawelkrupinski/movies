@@ -91,7 +91,6 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   // Capture the whole value up to the next tag, then take the last in-range
   // 4-digit run within it: the studio forms carry none, so they yield None.
   private val ProducentValuePat = """Producent:\s*</span>\s*([^<]+)""".r
-  private val YearTokenPat       = """\b(?:19|20)\d{2}\b""".r
   // Original/foreign title — `Oryginalny tytuł: THE MAGIC FARAWAY TREE<br />`,
   // modern-film layout only (Wajda-cycle pages omit it). A useful TMDB-search
   // hint when the Polish display title doesn't match TMDB's record.
@@ -184,7 +183,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
    *  no year. */
   def parseYear(html: String): Option[Int] =
     ProducentValuePat.findFirstMatchIn(html).flatMap { m =>
-      YearTokenPat.findAllMatchIn(m.group(1)).map(_.matched.toInt).toList.lastOption
+      ScraperParse.YearToken.findAllIn(m.group(1)).map(_.toInt).toList.lastOption
     }
 
   /** Genres from the `Uwagi: Gatunek: <list>` line, when present. Returns

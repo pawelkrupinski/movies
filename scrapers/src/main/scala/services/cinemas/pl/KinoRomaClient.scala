@@ -46,7 +46,6 @@ object KinoRomaClient {
   val RepertoireUrl = s"$BaseUrl/repertuar"
 
   private val SlugPat     = """/repertuar/([^/?]+)""".r
-  private val YearPat     = """\b(?:19|20)\d{2}\b""".r
 
   private[cinemas] def parseDocument(document: Document, today: LocalDate): Seq[FilmPageCard] =
     document.select("div.poster-box").asScala.toSeq.flatMap { box =>
@@ -59,7 +58,7 @@ object KinoRomaClient {
       // Each card carries the production year in its own `div.year` cell,
       // separate from the screening's `div.big-date` (which has no year).
       val year      = Option(box.selectFirst("div.year")).map(_.text.trim)
-                        .flatMap(t => YearPat.findFirstMatchIn(t).map(_.matched.toInt))
+                        .flatMap(ScraperParse.yearTokenIn)
 
       // "Dramat , Obyczajowy" / "gangsterski, dramat, komedia" in the poster box's category cell
       val genres = ScraperParse.genreNames(Option(box.selectFirst("div.category")).map(_.text).toSeq.flatMap(ScraperParse.commaItems))

@@ -113,7 +113,6 @@ object DcfClient {
     (if (i > 0) raw.substring(0, i) else raw).trim
   }
 
-  private val YearPat    = """\b((?:19|20)\d{2})\b""".r
 
   /** Parse the Bilety24 event page: a `p.movie-parameters` pipe line
    *  ("Dramat | Komedia | 120 min") and a description block whose first line is
@@ -136,8 +135,8 @@ object DcfClient {
         val parts    = infoLine.split("\\|").map(_.trim).filter(_.nonEmpty)
         val director = parts.find(_.toLowerCase(Locale.ROOT).startsWith("reż")).map(_.replaceFirst("(?i)^reż\\.?\\s*", "").trim)
                           .filter(_.nonEmpty).toSeq.flatMap(ScraperParse.commaItems)
-        val year     = YearPat.findFirstMatchIn(infoLine).map(_.group(1).toInt)
-        val country  = parts.find(p => !p.toLowerCase(Locale.ROOT).startsWith("reż") && YearPat.findFirstMatchIn(p).isEmpty)
+        val year     = ScraperParse.yearTokenIn(infoLine)
+        val country  = parts.find(p => !p.toLowerCase(Locale.ROOT).startsWith("reż") && ScraperParse.YearToken.findFirstIn(p).isEmpty)
                           .toSeq.flatMap(ScraperParse.commaItems)
         // The block sometimes ends with an organiser footer ("Więcej:
         // www.<film>.pl"); drop URL-only / "Więcej: <url>" lines and strip any

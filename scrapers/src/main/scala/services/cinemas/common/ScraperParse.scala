@@ -137,6 +137,12 @@ private[cinemas] object ScraperParse {
    *  ([[yearIn]] admits 19xx/20xx only). */
   def firstFourDigitsIn(s: String): Option[Int] = FourDigits.findFirstMatchIn(s).map(_.group(1).toInt)
 
+  /** A production year standing as a word of its own (19xx or 20xx): "Polska 2024" holds one, "12024" or "20245" none. */
+  val YearToken: scala.util.matching.Regex = """\b(?:19|20)\d{2}\b""".r
+
+  /** The first [[YearToken]] in `s`: a credits or production line's year ("USA, 2018, 95 min"). */
+  def yearTokenIn(s: String): Option[Int] = YearToken.findFirstIn(s).map(_.toInt)
+
   /** The first four-digit year in `s` — a premiere date's ("24 marca 1980"), a credits line's ("…, USA, 2018"). */
   def yearIn(s: String): Option[Int] = FourDigitYear.findFirstIn(s).map(_.toInt)
 

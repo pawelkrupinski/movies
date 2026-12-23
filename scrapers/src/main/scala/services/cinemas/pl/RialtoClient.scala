@@ -171,7 +171,6 @@ class RialtoClient(http: HttpFetch
 
 object RialtoClient {
 
-  private val YearPat    = """\b((?:19|20)\d{2})\b""".r
   // The metadata line on Rialto looks like "Ukraina 2026, 90 minut" or "Polska, Niemcy, 2026, 124 min" — everything
   // before the first 4-digit year is the production country (or comma-separated countries).
   private val CountriesPat = """(?s)^(.+?)\s*,?\s+(?:19|20)\d{2}\b""".r
@@ -224,13 +223,13 @@ object RialtoClient {
   /** The countries before the year on the first line naming a year that is not the director line; the optional
    *  trailing comma of the "..Niemcy, 2026" form dropped. */
   private def countriesOf(lines: Array[String]): Seq[String] =
-    lines.find(l => YearPat.findFirstMatchIn(l).isDefined && !l.toLowerCase(Locale.ROOT).startsWith("reż"))
+    lines.find(l => ScraperParse.YearToken.findFirstIn(l).isDefined && !l.toLowerCase(Locale.ROOT).startsWith("reż"))
       .flatMap(l => CountriesPat.findFirstMatchIn(l).map(_.group(1).trim.stripSuffix(",")))
       .toSeq.flatMap(ScraperParse.commaItems)
 
   private def runtimeIn(text: String): Option[Int] = ScrapeRuntime.runtimeMinutesIn(text)
 
-  private def yearIn(text: String): Option[Int] = YearPat.findFirstMatchIn(text).flatMap(m => m.group(1).toIntOption)
+  private def yearIn(text: String): Option[Int] = ScraperParse.yearTokenIn(text)
 
   /** Rialto-specific title cleanup: drop the cycle prefix and the event-
    *  decoration suffix. Casing is NOT done here — the shared, banner-aware

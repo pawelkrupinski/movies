@@ -118,7 +118,6 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
     }
 
   private val RuntimePat = """(\d+)’""".r
-  private val YearPat    = """\b((?:19|20)\d{2})\b""".r
 
   // The "| najlepsze z najgorszych" series-tag strip now lives in the editable
   // "kino-muza" rules (see TitleRules).
@@ -146,7 +145,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
       CinemaMovie(
         movie     = Movie(title,
           RuntimePat.findFirstMatchIn(infoText).flatMap(m => m.group(1).toIntOption),
-          YearPat.findAllMatchIn(infoText).flatMap(m => m.group(1).toIntOption).toSeq.headOption,
+          ScraperParse.yearTokenIn(infoText),
           countries = countries, rawTitle = rawTitle, originalTitle = originalTitleOf(preview, rawTitle)),
         cinema    = KinoMuza,
         // The listing page only carries a landscape-cropped thumbnail; the
