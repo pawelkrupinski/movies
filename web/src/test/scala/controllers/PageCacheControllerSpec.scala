@@ -5,9 +5,6 @@ import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 
-import java.io.ByteArrayInputStream
-import java.nio.charset.StandardCharsets
-import java.util.zip.GZIPInputStream
 
 /** The plain `/{city}/` page is served as a pre-rendered, pre-gzipped blob to
  *  anonymous, gzip-accepting visitors. These assert the controller wiring of
@@ -24,10 +21,7 @@ class PageCacheControllerSpec extends AnyFlatSpec with Matchers {
   private def gzipRequest(path: String) =
     FakeRequest("GET", path).withHeaders("Accept-Encoding" -> "gzip, deflate")
 
-  private def gunzip(bytes: org.apache.pekko.util.ByteString): String = {
-    val in = new GZIPInputStream(new ByteArrayInputStream(bytes.toArray))
-    new String(in.readAllBytes(), StandardCharsets.UTF_8)
-  }
+  private def gunzip(bytes: org.apache.pekko.util.ByteString): String = tools.GzipText.decompress(bytes.toArray)
 
   /** A controller and the ETag it gives Poznań's index to a client accepting gzip. */
   private def controllerAndGzipTag() = {

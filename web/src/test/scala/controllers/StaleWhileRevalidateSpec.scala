@@ -10,10 +10,7 @@ import play.api.mvc.Result
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 
-import java.io.ByteArrayInputStream
-import java.nio.charset.StandardCharsets
 import java.time.{Duration, Instant, ZoneId, ZonedDateTime}
-import java.util.zip.GZIPInputStream
 import scala.concurrent.Future
 
 /** Stale-while-revalidate on the cached, gzipped pages ([[ConditionalResponse]] over
@@ -65,8 +62,7 @@ class StaleWhileRevalidateSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   private def body(result: Future[Result]): String =
-    new String(new GZIPInputStream(new ByteArrayInputStream(contentAsBytes(result).toArray)).readAllBytes(),
-      StandardCharsets.UTF_8)
+    tools.GzipText.decompress(contentAsBytes(result).toArray)
 
   "a changed city" should "keep getting the previous body, under the previous body's validators, while ONE render runs in the background" in {
     val h = new Harness

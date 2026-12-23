@@ -5,9 +5,6 @@ import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 
-import java.io.ByteArrayInputStream
-import java.nio.charset.StandardCharsets
-import java.util.zip.GZIPInputStream
 import scala.concurrent.Future
 
 /**
@@ -22,8 +19,7 @@ class FixedBodySpec extends AnyFlatSpec with Matchers {
   private val body = FixedBody.json(text)
   private def serve(headers: (String, String)*) = Future.successful(body.serve(FakeRequest().withHeaders(headers*), "no-cache"))
 
-  private def gunzip(bytes: Array[Byte]): String =
-    new String(new GZIPInputStream(new ByteArrayInputStream(bytes)).readAllBytes(), StandardCharsets.UTF_8)
+  private def gunzip(bytes: Array[Byte]): String = tools.GzipText.decompress(bytes)
 
   // WEAK, because the gzipped and the plain body share one tag and no bytes — which a
   // strong validator may not do (see `CachePolicy`).

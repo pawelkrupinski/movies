@@ -10,10 +10,7 @@ import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import services.readmodel.WebReadModel
 
-import java.io.ByteArrayInputStream
-import java.nio.charset.StandardCharsets
 import java.time.LocalDateTime
-import java.util.zip.GZIPInputStream
 
 class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
 
@@ -177,8 +174,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   private def gzipRequest(path: String) =
     FakeRequest("GET", path).withHeaders("Accept-Encoding" -> "gzip, deflate")
 
-  private def gunzip(bytes: org.apache.pekko.util.ByteString): String =
-    new String(new GZIPInputStream(new ByteArrayInputStream(bytes.toArray)).readAllBytes(), StandardCharsets.UTF_8)
+  private def gunzip(bytes: org.apache.pekko.util.ByteString): String = tools.GzipText.decompress(bytes.toArray)
 
   "apiRepertoire" should "serve gzip-precompressed JSON to a gzip-accepting client, with Last-Modified" in {
     val (ctrl, _) = buildController()

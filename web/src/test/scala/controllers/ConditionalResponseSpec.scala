@@ -110,7 +110,7 @@ class ConditionalResponseSpec extends AnyFlatSpec with Matchers with OptionValue
       case play.api.http.HttpEntity.Strict(data, _) => data
       case other                                    => fail(s"expected a strict body, got $other")
     }
-    new String(new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(gzipped.toArray)).readAllBytes(), "UTF-8") shouldBe "<p>tomorrow</p>"
+    gunzip(gzipped.toArray) shouldBe "<p>tomorrow</p>"
     cache.heldEntries shouldBe 0
   }
 
@@ -198,6 +198,5 @@ class ConditionalResponseSpec extends AnyFlatSpec with Matchers with OptionValue
     status(serve.serve(both)("<p>")) shouldBe OK
   }
 
-  private def gunzip(bytes: Array[Byte]): String =
-    new String(new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(bytes)).readAllBytes(), "UTF-8")
+  private def gunzip(bytes: Array[Byte]): String = tools.GzipText.decompress(bytes)
 }

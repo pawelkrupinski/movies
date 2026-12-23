@@ -5,18 +5,12 @@ import TestResponseCache.given
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.io.ByteArrayInputStream
-import java.nio.charset.StandardCharsets
 import java.time.Instant
-import java.util.zip.GZIPInputStream
 
 class EncodedResponseCacheSpec extends AnyFlatSpec with Matchers {
 
 
-  private def gunzip(served: EncodedResponseCache.Served): String = {
-    val in = new GZIPInputStream(new ByteArrayInputStream(served.bytes.toArray))
-    new String(in.readAllBytes(), StandardCharsets.UTF_8)
-  }
+  private def gunzip(served: EncodedResponseCache.Served): String = tools.GzipText.decompress(served.bytes.toArray)
 
   private val v1 = Instant.parse("2026-06-05T10:00:00Z")
   private val v2 = Instant.parse("2026-06-05T10:05:00Z")

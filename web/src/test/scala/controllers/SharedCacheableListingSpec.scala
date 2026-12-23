@@ -149,9 +149,7 @@ class SharedCacheableListingSpec extends AnyFlatSpec with Matchers {
       // ⚠️ GUNZIP FIRST. The body is pre-compressed, so a substring assertion
       // against `contentAsString` matches nothing whatever the page says and
       // the case passes without testing anything.
-      val raw = contentAsBytes(result).toArray
-      val in  = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(raw))
-      try new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8) finally in.close()
+      tools.GzipText.decompress(contentAsBytes(result).toArray)
     }
 
     val first  = render("kinowo.net")
