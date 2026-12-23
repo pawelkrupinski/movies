@@ -70,5 +70,13 @@ class PriceCommandTest(unittest.TestCase):
             self.assertEqual(2, family_reach.main(["price", "--walks", "w", "--reach", "absent.txt"], Files.in_memory()))
 
 
+
+class ReachedTest(unittest.TestCase):
+    def test_what_the_attribution_said_is_the_reach(self):
+        self.assertEqual((["*"], "why"), family_reach._reached(None, "why"))
+        self.assertEqual(([], "no change reaches a rule"), family_reach._reached(set(), None))
+        self.assertEqual((["a:x", "b:y"], "rules a:x b:y"), family_reach._reached({"b:y", "a:x"}, None))
+
+
 if __name__ == "__main__":
     unittest.main()

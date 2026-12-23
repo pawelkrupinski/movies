@@ -22,7 +22,7 @@ import argparse
 import os
 import subprocess
 import sys
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -52,10 +52,20 @@ CHECK_TOOLS = (
 def reach(repo: str, base: str, head: str, files: Files) -> Tuple[List[str], Optional[str]]:
     """(patterns, why): `['*']` for ALL, `[]` for none."""
     changes = attribution.changes_between(files, repo, base, head)
-    tools = sorted({path for path, *_ in changes if path in CHECK_TOOLS})
+    tools = _tools_changed(changes)
     if tools:
         return ["*"], f"the family check's own tools changed ({' '.join(tools)})"
     patterns, why = attribution.attribute(changes, attribution.Sources(repo, base, head, files), attribution.read_roots(files, ROOTS))
+    return _reached(patterns, why)
+
+
+def _tools_changed(changes: Sequence[attribution.Change]) -> List[str]:
+    """The family check's own tools among the changed paths."""
+    return sorted({path for path, *_ in changes if path in CHECK_TOOLS})
+
+
+def _reached(patterns: Optional[Set[str]], why: Optional[str]) -> Tuple[List[str], Optional[str]]:
+    """What the attribution said, as `reach` answers it."""
     if patterns is None:
         return ["*"], why
     if not patterns:

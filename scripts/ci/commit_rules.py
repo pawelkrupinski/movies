@@ -135,9 +135,12 @@ def read_command(argv: list[str]) -> tuple[str, list[str], Opts] | str:
         return f"commit-rules: unknown argument {unknown!r}\n{USAGE}"
     if not ranges:
         return USAGE
-    if argv[0] == "allowlists" and not registered(opts["registry"]):
-        return f"commit-rules: no registry {opts['registry']}"
     return argv[0], ranges, opts
+
+
+def missing_registry(rule_set: str, registry: str, lists: list[str]) -> str | None:
+    """The message (for stderr) when the allow-lists rule set has no registry to read (none listed), else None."""
+    return f"commit-rules: no registry {registry}" if rule_set == "allowlists" and not lists else None
 
 
 def main(argv: list[str]) -> int:
@@ -146,7 +149,12 @@ def main(argv: list[str]) -> int:
         print(command, file=sys.stderr)
         return 2
     rule_set, ranges, read = command
-    opts = {**read, "lists": registered(read["registry"]), "evidence": git_evidence()}  # read once for the whole run
+    lists = registered(read["registry"])  # read once for the whole run
+    absent = missing_registry(rule_set, read["registry"], lists)
+    if absent:
+        print(absent, file=sys.stderr)
+        return 2
+    opts = {**read, "lists": lists, "evidence": git_evidence()}
     try:
         refused = check(rule_set, ranges, opts)
     except subprocess.CalledProcessError as e:

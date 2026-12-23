@@ -655,5 +655,16 @@ class CommandsOverAMachine(unittest.TestCase):
         self.assertIn("could not read the run's rows: no jobs", m.files["sum.md"])
 
 
+class LegOutputsTest(unittest.TestCase):
+    def test_options_default_to_both_phases_and_no_aa(self):
+        self.assertEqual(("both", False), reuse.leg_options({}))
+        self.assertEqual(("both", False), reuse.leg_options({"ORDER_PHASES": "", "HARNESS_AA": "false"}))
+        self.assertEqual(("one", True), reuse.leg_options({"ORDER_PHASES": "one", "HARNESS_AA": "true"}))
+
+    def test_outputs_say_whether_each_matrix_has_a_country(self):
+        self.assertEqual(['leg-matrix={"country":["de"]}', "any-leg=true", 'order-matrix={"country":[]}', "any-order=false"],
+                         reuse.leg_output_lines({"country": ["de"]}, {"country": []}))
+
+
 if __name__ == "__main__":
     unittest.main()

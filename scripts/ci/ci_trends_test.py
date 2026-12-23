@@ -582,5 +582,27 @@ class TrendEventsPureTest(unittest.TestCase):
         self.assertEqual(self.records.parsed_when("2026-11-01T00:00:00Z", 1.0), self.records.parsed_when("2026-11-01", 1.0))
 
 
+class SelectionPiecesTest(unittest.TestCase):
+    def test_a_spec_is_one_of_four_forms(self):
+        import trend_source
+        a, b = "a" * 7, "b" * 7
+        self.assertEqual(
+            ["runs", "commits", "window", "branch"],
+            [trend_source.selection_kind(s) for s in ("runs:1,2", f"{a}..{b}", "7d..now", "main:5")])
+
+    def test_the_query_narrows_by_workflow_and_run_ids(self):
+        import trend_source
+        self.assertEqual('source:ci repo:"o/r" kind:in(run,job,step,cache)', trend_source.vl_selection("o/r", None, None))
+        self.assertTrue(trend_source.vl_selection("o/r", "ci.yml", [1, 2]).endswith(' workflow_file:"ci.yml" run_id:in(1,2)'))
+
+    def test_a_window_drops_records_without_jobs(self):
+        import trend_source
+        self.assertEqual([], trend_source.in_window([{"id": 2, "jobs": []}], 0, 1e12))
+
+    def test_the_progress_milestones_are_every_nth_and_the_last(self):
+        import trend_export
+        self.assertEqual([2, 4, 5], [i for i in range(1, 6) if trend_export.milestone(i, 5, 2)])
+
+
 if __name__ == "__main__":
     unittest.main()

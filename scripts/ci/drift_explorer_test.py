@@ -141,5 +141,20 @@ class FilingTest(unittest.TestCase):
         self.assertEqual("v", explorer.opt({"x": "v"}, "x", "d"))
 
 
+
+class PureReadersTest(unittest.TestCase):
+    def test_pick_beyond_leaves_the_gate_and_follows_the_salt(self):
+        seeds = explorer.pick_beyond("de", 5, "s", {3, 4})
+        self.assertEqual(5, len(seeds))
+        self.assertFalse({3, 4} & set(seeds))
+        self.assertEqual(seeds, explorer.pick_beyond("de", 5, "s", {3, 4}))
+        self.assertEqual(2, len(explorer.pick_beyond("de", "auto", "s", set())))
+
+    def test_merge_rows_keeps_each_listings_lowest_seed_and_skips_the_known(self):
+        row = lambda seed, title: dict(zip(explorer.NEW_HEADER, ["Kino A", title, "de", seed, "d", "r", "t"]))
+        merged = explorer.merge_rows({("de", "Kino A", "Known")}, [[row("50", "X"), row("40", "X"), row("9", "Known")], [row("41", "X")]])
+        self.assertEqual([["Kino A", "X", "de", "40", "d", "r", "t"]], merged)
+
+
 if __name__ == "__main__":
     unittest.main()

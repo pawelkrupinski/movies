@@ -70,11 +70,17 @@ def drift_fix_carries_its_slice(c: Commit, opts: Opts) -> list[str]:
 REVERTS = re.compile(r"^This reverts commit ([0-9a-f]{40})\b", re.M)
 
 
+def reverted_commit(message: str) -> str | None:
+    """The sha a commit message says it reverts (`git revert`'s line), None when it reverts none."""
+    found = REVERTS.search(message)
+    return found.group(1) if found else None
+
+
 def restores_its_reverted_rules(c: Commit, rules: list[str]) -> bool:
     """A revert (`This reverts commit <sha>`, as `git revert` writes it) whose every rule file is byte for byte the
     reverted commit's parent's: it takes the red's change back out and adds no rule (agentctl's red reverts, Main #2409)."""
-    reverted = REVERTS.search(c.message)
-    return bool(reverted) and all(at(c.sha, p) == at(f"{reverted.group(1)}^", p) for p in rules)
+    reverted = reverted_commit(c.message)
+    return reverted is not None and all(at(c.sha, p) == at(f"{reverted}^", p) for p in rules)
 
 
 def red_fix_is_no_rule(c: Commit, _opts: Opts) -> list[str]:
@@ -84,11 +90,16 @@ def red_fix_is_no_rule(c: Commit, _opts: Opts) -> list[str]:
     docs = c.trailers.get("identity-design", [])
     if docs and all(at(c.sha, d.split()[0]) for d in docs):
         return []
+    return [red_fix_refusal(rules, docs) + c.misplaced("Identity-Design")]
+
+
+def red_fix_refusal(rules: list[str], docs: list[str]) -> str:
+    """The refusal of a red fix that changes identity rule files (`docs`: its Identity-Design trailers, none or unnamed)."""
     named = f" (Identity-Design: {', '.join(docs)} names no file of the commit)" if docs else ""
-    return [f"fixes a red by changing identity RULE code: {' '.join(rules)}{named}\n"
+    return (f"fixes a red by changing identity RULE code: {' '.join(rules)}{named}\n"
             "  Red fixers do not add resolver rules (the owner, 2026-10-29): fix the incremental state that diverges (a lag, a\n"
             "  budget, the queue's order, a cache, a restart key). A rule change is identity design, measured on the full corpus\n"
-            "  in every country: it lands outside red fixing, or with 'Identity-Design: <doc>' naming the design doc that measured it." + c.misplaced("Identity-Design")]
+            "  in every country: it lands outside red fixing, or with 'Identity-Design: <doc>' naming the design doc that measured it.")
 
 
 def harness_carries_self_test(c: Commit, _opts: Opts) -> list[str]:

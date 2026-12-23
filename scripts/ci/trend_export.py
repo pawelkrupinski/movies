@@ -62,6 +62,11 @@ def _log(message: str) -> None:
     print("ci-timings export: " + message, file=sys.stderr, flush=True)
 
 
+def milestone(index: int, total: int, every: int) -> bool:
+    """Whether a pass over `total` items reports at item `index` (1-based): each `every`th and the last."""
+    return index % every == 0 or index == total
+
+
 class _Collector:
     """One pass: every job's window first (for each run's slot saturation), then each run read, sent and recorded."""
 
@@ -83,7 +88,7 @@ class _Collector:
                 self.windows += job_windows(self.github, run)
             except Exception:  # noqa: BLE001 -- saturation is context; the run itself is read again below
                 pass
-            if index % 50 == 0 or index == len(completed):
+            if milestone(index, len(completed), 50):
                 _log("job windows: %d of %d runs, %d API calls" % (index, len(completed), self.github.calls))
 
     def export_run(self, run: Record) -> int:
@@ -120,7 +125,7 @@ class _Collector:
             sent += 1
             self.state["done"][_key(run)] = int(parse_when("now"))
             self.save()
-            if index % 10 == 0 or index == len(pending):
+            if milestone(index, len(pending), 10):
                 _log("sent %d of %d (%s %s, %d events), %d failed, %d API calls, %.0f s" % (
                     index, len(pending), run.get("name"), run["id"], count, failed, self.github.calls,
                     parse_when("now") - started))

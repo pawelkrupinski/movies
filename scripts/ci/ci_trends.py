@@ -198,6 +198,12 @@ def _trend_data(args: argparse.Namespace, results: Dict[str, Record]) -> Record:
     return _trend_csv(args, results) if args.format == "csv" else results
 
 
+def _trend_text(args: argparse.Namespace, results: Dict[str, Record]) -> str:
+    """The text format of a trend per group, each under its `--by` heading."""
+    return "\n\n".join(("── %s = %s ──\n" % (args.by, value) if value else "") + format_trend(result)
+                       for value, result in results.items())
+
+
 def command_trend(args: argparse.Namespace, source: Source, out: TextIO) -> None:
     until = parse_when(args.until or "now")
     since = parse_when(args.since or "14d")
@@ -207,9 +213,7 @@ def command_trend(args: argparse.Namespace, source: Source, out: TextIO) -> None
     previous = [] if args.no_previous else source.window(args.workflow, since - (until - since), since)
     results = {value: _trend_of(args, part, before, since, until)
                for value, (part, before) in _trend_parts(args, records, previous).items()}
-    texts = [("── %s = %s ──\n" % (args.by, value) if value else "") + format_trend(result)
-             for value, result in results.items()]
-    emit(_trend_data(args, results), args.format, "\n\n".join(texts), out)
+    emit(_trend_data(args, results), args.format, _trend_text(args, results), out)
 
 
 def command_compare(args: argparse.Namespace, source: Source, out: TextIO) -> None:

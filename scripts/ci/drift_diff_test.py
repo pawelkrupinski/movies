@@ -129,5 +129,17 @@ class RowsOfACountryTest(unittest.TestCase):
         self.assertEqual(len(drift_diff.rows_if_present(tsv([flip("v", "T")]))), 1)
 
 
+
+class FlipsOfTest(unittest.TestCase):
+    def test_the_first_row_of_a_listing_on_the_seed(self):
+        rows = [dict(venue="v", rawTitle="T", seed="8", n="1"), dict(venue="v", rawTitle="T", seed="8", n="2"),
+                dict(venue="w", rawTitle="T", seed="9")]
+        self.assertEqual({("v", "T"): rows[0]}, drift_diff.flips_of(rows, "f.tsv", "8"))
+
+    def test_rows_without_a_listing_are_refused(self):
+        with self.assertRaises(ValueError):
+            drift_diff.flips_of([dict(seed="8")], "f.tsv", "8")
+
+
 if __name__ == "__main__":
     unittest.main()

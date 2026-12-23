@@ -182,11 +182,10 @@ def drift_planned(code: str, inputs: Optional[Inputs] = None) -> List[str]:
     return [] if code in skipped else drift_phases(code)
 
 
-def suite_tails(rows: List[Row], suite: str, order_phases: str = "both", harness_aa: bool = False,
-                costs: Optional[convergence_slots.Costs] = None) -> Dict[str, float]:
+def suite_tails(rows: List[Row], suite: str, costs: convergence_slots.Costs, order_phases: str = "both",
+                harness_aa: bool = False) -> Dict[str, float]:
     """What follows a country's rows in `suite`'s comparison job: convergence's order comparisons (a split country),
     takes' A/A comparison (when the preflight decided the A/A rows)."""
-    costs = convergence_slots.read_costs() if costs is None else costs
     if suite == "takes":
         return {r["code"]: convergence_slots.AA_COMPARE_MINUTES for r in rows} if harness_aa else {}
     compares = convergence_slots.COMPARE_PHASES[:1] if order_phases == "one" else convergence_slots.COMPARE_PHASES
@@ -203,8 +202,8 @@ def main_plan(rows: List[Row], inputs: Inputs, order_phases: str = "both", harne
     twice = inputs.get("drift-twice") == "true"
     phases = {"convergence": {r["code"]: matrix_phases(r, order_phases, suite="convergence") for r in rows},
               "takes": {r["code"]: matrix_phases(r, harness_aa=harness_aa, suite="takes", inputs=inputs) for r in rows}}
-    tails = {"convergence": suite_tails(rows, "convergence", order_phases, costs=costs),
-             "takes": suite_tails(rows, "takes", harness_aa=harness_aa, costs=costs)}
+    tails = {"convergence": suite_tails(rows, "convergence", costs, order_phases),
+             "takes": suite_tails(rows, "takes", costs, harness_aa=harness_aa)}
     return convergence_slots.plan_suites(phases, costs, tails_by_suite=tails, drift_twice=twice)
 
 

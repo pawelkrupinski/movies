@@ -551,5 +551,14 @@ class RatchetTest(ScratchRepositoryCase):
             self.assertEqual(0, rc, f"removing the guard behind {case} let nothing through: the guard is untested")
 
 
+class MissingRegistryTest(unittest.TestCase):
+    def test_only_the_allowlists_rule_set_needs_a_listed_registry(self):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import commit_rules
+        self.assertEqual("commit-rules: no registry r.txt", commit_rules.missing_registry("allowlists", "r.txt", []))
+        self.assertIsNone(commit_rules.missing_registry("allowlists", "r.txt", ["a.tsv"]))
+        self.assertIsNone(commit_rules.missing_registry("drift", "r.txt", []))
+
+
 if __name__ == "__main__":
     unittest.main()

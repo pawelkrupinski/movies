@@ -42,8 +42,13 @@ Row = dict[str, str]
 
 def flips(path: str, seed: str) -> dict[tuple[str, str], Row]:
     """The flips of one seed, by listing (venue, raw title): the first row of each."""
+    return flips_of(header_tsv.read(path), path, seed)
+
+
+def flips_of(rows: list[Row], path: str, seed: str) -> dict[tuple[str, str], Row]:
+    """`flips` over rows already read (`path` names them in the error)."""
     out: dict[tuple[str, str], Row] = {}
-    for row in header_tsv.read(path):
+    for row in rows:
         if row.get("venue") is None or row.get("rawTitle") is None:
             raise ValueError(f"{path}: no venue/rawTitle columns")
         if row.get("seed", seed) != seed:

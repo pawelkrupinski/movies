@@ -54,5 +54,18 @@ class GaugeRuleTest(unittest.TestCase):
         self.assertFalse(rules.declares_none(["tbd"]))
 
 
+class RevertAndRefusalTest(unittest.TestCase):
+    def test_a_revert_names_its_commit_and_any_other_message_none(self):
+        sha = "a" * 40
+        self.assertEqual(sha, rules.reverted_commit(f"Revert x\n\nThis reverts commit {sha}.\n"))
+        self.assertIsNone(rules.reverted_commit("a plain fix"))
+
+    def test_the_refusal_names_the_rules_and_the_unmatched_design_docs(self):
+        plain = rules.red_fix_refusal(["a.scala", "b.scala"], [])
+        self.assertIn("RULE code: a.scala b.scala\n", plain)
+        self.assertNotIn("names no file", plain)
+        self.assertIn("(Identity-Design: d.md names no file of the commit)", rules.red_fix_refusal(["a.scala"], ["d.md"]))
+
+
 if __name__ == "__main__":
     unittest.main()

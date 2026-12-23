@@ -76,8 +76,12 @@ AUTO = {"de": 2, "uk": 2, "us": 3, "pl": 4, "es": 12}
 
 
 def pick(cc: str, count: int | str, salt: str, path: str | None = None) -> list[int]:
+    return pick_beyond(cc, count, salt, set(drift_seeds.fixed(cc, path=path)))
+
+
+def pick_beyond(cc: str, count: int | str, salt: str, gate: set[int]) -> list[int]:
+    """The seeds a country's explorer row walks: `count` (or `auto`'s) of those beyond the gate's, drawn by `salt`."""
     count = AUTO.get(cc, 2) if str(count) == "auto" else int(count)
-    gate = set(drift_seeds.fixed(cc, path=path))
     pool = [s for s in range(3, 1000) if s not in gate]
     return sorted(random.Random(f"{cc}:{salt}").sample(pool, min(count, len(pool))))
 
@@ -124,9 +128,14 @@ def _is_new_listing(r: dict[str, str], key: tuple[str, str, str], have: set[tupl
 
 def merge(backlog: str, paths: list[str]) -> list[list[str]]:
     """The rows (NEW_HEADER) of several explore-<cc>.tsv, one per listing (its lowest seed), none the backlog names now."""
-    have, out = known(backlog), {}
-    for path in paths:
-        for r in header_tsv.read(path, missing_ok=True):
+    return merge_rows(known(backlog), [header_tsv.read(path, missing_ok=True) for path in paths])
+
+
+def merge_rows(have: set[tuple[str, str, str]], files: list[list[dict[str, str]]]) -> list[list[str]]:
+    """`merge` over the explore files' rows already read."""
+    out: dict[tuple[str, str, str], list[str]] = {}
+    for rows in files:
+        for r in rows:
             key = _explore_key(r)
             if _is_new_listing(r, key, have) and (key not in out or int(r["seed"]) < int(out[key][3])):
                 out[key] = [r.get(c, "") for c in NEW_HEADER]

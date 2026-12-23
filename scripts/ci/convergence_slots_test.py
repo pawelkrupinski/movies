@@ -113,7 +113,7 @@ class MainsRunTest(unittest.TestCase):
         phases = {s: {r["code"]: reuse.matrix_phases(r, suite=s) for r in rows} for s in reuse.SUITES}
         for n in range(len(rows), slots.RUNNERS - len(rows) + 1):
             fixed = max(slots.ends_at(slots.plan(phases["convergence"], costs, total=n,
-                                                 tails=reuse.suite_tails(rows, "convergence", costs=costs))),
+                                                 tails=reuse.suite_tails(rows, "convergence", costs))),
                         slots.ends_at(slots.plan(phases["takes"], costs, total=slots.RUNNERS - n)))
             self.assertLessEqual(joint, fixed, f"a fixed split {n}/{slots.RUNNERS - n} ends sooner")
 

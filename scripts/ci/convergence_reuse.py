@@ -97,7 +97,7 @@ from convergence_rows import countries as countries, drift_phases as drift_phase
 from convergence_rows import leg_matrix as leg_matrix, leg_plan as leg_plan, leg_rows_text, main_plan as main_plan  # noqa: E402,F401
 from convergence_rows import matrix_phases as matrix_phases, matrix_rows as matrix_rows, order_matrix as order_matrix  # noqa: E402,F401
 from convergence_rows import parse_rows as parse_rows, planned_matrix as planned_matrix, recorded_matrix  # noqa: E402,F401
-from convergence_rows import suite_tails as suite_tails  # noqa: E402,F401
+from convergence_rows import Matrix, suite_tails as suite_tails  # noqa: E402,F401
 import ci_machine  # noqa: E402
 import cli_options  # noqa: E402
 import convergence_slots  # noqa: E402
@@ -223,12 +223,22 @@ def cmd_complete(opts: Opts, m: ci_machine.Machine) -> int:
     return 1
 
 
+def leg_options(env: Mapping[str, str]) -> Tuple[str, bool]:
+    """(order phases, A/A harness) a dispatch's environment asks for: both order phases and no A/A row unless said."""
+    return env.get("ORDER_PHASES") or "both", env.get("HARNESS_AA") == "true"
+
+
+def leg_output_lines(matrix: Matrix, order: Matrix) -> List[str]:
+    """The step outputs of the leg and order matrices: each with whether it has a country."""
+    return [f"leg-matrix={json.dumps(matrix, separators=(',', ':'))}", f"any-leg={'true' if matrix['country'] else 'false'}",
+            f"order-matrix={json.dumps(order, separators=(',', ':'))}", f"any-order={'true' if order['country'] else 'false'}"]
+
+
 def _leg_matrix_of(rows: List[Row], suite: str, m: ci_machine.Machine) -> Matrix:
     """The `leg` matrix of a normal dispatch (planned from the legs' inputs file), its plan on the step summary."""
     env = m.environment()
     inputs = read_json(m, env["LEG_INPUTS_FILE"])  # the file `inputs` wrote
-    order_phases = env.get("ORDER_PHASES") or "both"
-    harness_aa = env.get("HARNESS_AA") == "true"
+    order_phases, harness_aa = leg_options(env)
     matrix = planned_matrix(rows, inputs, order_phases, harness_aa, suite)
     if matrix["include"]:
         summary(m, [f"Rows longest first, each country's share of the runners ({suite}; scripts/ci/convergence_slots.py):", ""]
@@ -258,11 +268,7 @@ def cmd_legs(opts: Opts, m: ci_machine.Machine) -> int:
             return 1
     else:
         matrix = _leg_matrix_of(rows, suite, m)
-    print(f"leg-matrix={json.dumps(matrix, separators=(',', ':'))}")
-    print(f"any-leg={'true' if matrix['country'] else 'false'}")
-    order = order_matrix(matrix, suite)
-    print(f"order-matrix={json.dumps(order, separators=(',', ':'))}")
-    print(f"any-order={'true' if order['country'] else 'false'}")
+    print("\n".join(leg_output_lines(matrix, order_matrix(matrix, suite))))
     return 0
 
 
