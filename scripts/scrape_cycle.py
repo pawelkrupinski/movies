@@ -222,4 +222,6 @@ if __name__ == "__main__":
     import flip_timeline_outside as outside
     import tool_process
     from processes import machine
-    sys.exit(main(sys.argv[1:], outside.process_run(tool_process.SubprocessRunner(), machine.environment()), Files.here(), os.path.dirname(HERE), outside.mirror_url))
+    environment = machine.environment()
+    sys.exit(main(sys.argv[1:], outside.process_run(tool_process.SubprocessRunner(), environment), Files.here(), os.path.dirname(HERE),
+                  lambda cc: outside.mirror_url(cc, environment)))
