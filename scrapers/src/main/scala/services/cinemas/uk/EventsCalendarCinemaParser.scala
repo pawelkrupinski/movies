@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
 import play.api.libs.json.Json
 import EventsCalendarWire.given
-import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ScrapeHorizon, ScrapeRuntime, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.TimeValue
 
@@ -104,7 +104,7 @@ object EventsCalendarCinemaParser {
 
   /** The title "WILD HORSE NINE (15) 1h 57m MATINEE 4PM" read as a film; else a bare title whose description types a rating ("Rating: 12A"). None is no film: a gig or a jazz night. */
   private def titled(raw: String, labelled: Map[String, String]): Option[FilmTitle] =
-    TitleWithCertificate.findFirstMatchIn(raw).map(m => FilmTitle(m.group(1).collapsedSpaces, m.group(2), minutes(m.group(3), m.group(4)), m.group(5)))
+    TitleWithCertificate.findFirstMatchIn(raw).map(m => FilmTitle(m.group(1).collapsedSpaces, m.group(2), ScrapeRuntime.positiveMinutesOf(m.group(3), m.group(4)), m.group(5)))
       .orElse(labelled.get("rating").orElse(labelled.get("cert")).filter(Certificate.matches).map(FilmTitle(raw, _, None, raw)))
 
   /** The screenings a description lists: each `div.column-group` a printed day with its time ("Sunday 10th January 2027, 6:00pm") and its booking link. */
@@ -117,7 +117,7 @@ object EventsCalendarCinemaParser {
 
   /** "2hrs 54 mins" as 174; none when it is no time. */
   private def typedRuntime(text: String): Option[Int] = text match {
-    case TypedRuntime(hours, rest) => minutes(hours, rest)
+    case TypedRuntime(hours, rest) => ScrapeRuntime.positiveMinutesOf(hours, rest)
     case _                         => None
   }
 
@@ -134,9 +134,6 @@ object EventsCalendarCinemaParser {
     }.toList.reverse.toMap // the first value of a label wins
 
   /** "1h 46m" as 106; none when the title states no time. */
-  private def minutes(hours: String, rest: String): Option[Int] =
-    Some(Option(hours).fold(0)(_.toInt * 60) + Option(rest).fold(0)(_.toInt)).filter(_ > 0)
-
   /** The description's `Dir`, `Cast` and `Genre` lines, each a bold label then a colon. */
   private def facts(description: Element): Map[String, Seq[String]] =
     description.select("p").asScala.flatMap { p =>

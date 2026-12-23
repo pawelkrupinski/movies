@@ -9,7 +9,7 @@ import models.CountryNames
 import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{ListingLedger, ScraperParse, SynopsisProse}
+import services.cinemas.common.{ListingLedger, ScrapeRuntime, ScraperParse, SynopsisProse}
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
@@ -60,7 +60,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     ProseDurationPat.findFirstMatchIn(text).flatMap { m =>
       val hours = Option(m.group(1)).flatMap(s => s.toIntOption).getOrElse(0)
       val mins  = Option(m.group(2)).flatMap(s => s.toIntOption).getOrElse(0)
-      Some(hours * 60 + mins).filter(n => n >= 30 && n <= 300)
+      Some(hours * 60 + mins).filter(ScrapeRuntime.isFeatureLength)
     }
 
   // The film page's description (`div.photoAndText__text[data-text]`) runs: the film's prose, its credits line
@@ -133,7 +133,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
         director    = directorParts.filter(_.nonEmpty),
         countries   = countryParts,
         releaseYear = m.group(2).toIntOption,
-        runtime     = m.group(3).toIntOption.filter(n => n >= 30 && n <= 300),
+        runtime     = m.group(3).toIntOption.filter(ScrapeRuntime.isFeatureLength),
         genres      = genres,
         trailerUrl  = trailer
       )

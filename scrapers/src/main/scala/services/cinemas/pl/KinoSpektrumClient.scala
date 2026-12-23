@@ -10,6 +10,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies, ScrapeImages, SynopsisProse}
 import tools.HttpFetch
 import tools.TimeValue
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Kino Spektrum (Gdańsk — part of the Klub Filmowy Kot, Trójmiasto city scope).
@@ -73,7 +74,6 @@ object KinoSpektrumClient {
   private val DirectorPat = """(?iu)reżyseria\s*:?\s*([^<\n]+)""".r
   // The runtime sits in the `<i>NN''</i>` immediately after the `fa-history`
   // clock icon ("…fa-history\"></i> <i>124''</i>").
-  private val RuntimePat = """(\d+)""".r
 
   private case class RawSlot(
     title:    String,
@@ -91,7 +91,7 @@ object KinoSpektrumClient {
     Option(item.selectFirst("i.fa-history"))
       .flatMap(i => Option(i.nextElementSibling))
       .filter(_.tagName == "i")
-      .flatMap(e => RuntimePat.findFirstMatchIn(e.text)).map(_.group(1).toInt)
+      .flatMap(e => ScrapeRuntime.firstNumberIn(e.text))
 
   /** Director(s) from the `Reżyseria:` line of the event-item description,
    *  comma-split. Empty when the description carries no such line. */

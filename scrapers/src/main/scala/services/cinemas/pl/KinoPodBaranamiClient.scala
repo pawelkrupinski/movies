@@ -12,6 +12,7 @@ import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import tools.{HttpFetch, HttpRead}
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Kino Pod Baranami (Kraków) — historic arthouse cinema on Rynek Główny.
@@ -161,7 +162,7 @@ object KinoPodBaranamiClient {
     val fields = Option(doc.selectFirst("div.indent")).map(ScraperParse.strongLabeledFields).getOrElse(Map.empty)
     def people(label: String): Seq[String] =
       fields.get(label).toSeq.flatMap(ScraperParse.commaItems)
-    val runtime = fields.get("czas trwania").flatMap(v => """(\d+)""".r.findFirstIn(v)).map(_.toInt).filter(_ > 0)
+    val runtime = fields.get("czas trwania").flatMap(ScrapeRuntime.firstNumberIn).filter(_ > 0)
     val (countries, prodYear) = fields.get("produkcja").map(ScraperParse.productionMeta).getOrElse((Seq.empty, None))
     val premieraYear = fields.get("premiera").flatMap(ScraperParse.yearIn)
     val synopsis = Option(doc.selectFirst("div#column_wide div.bot > p"))

@@ -11,6 +11,9 @@ private[cinemas] object ScrapeRuntime {
   def minutesOf(hours: String, minutes: String): Int =
     Option(hours).map(_.toInt * 60).getOrElse(0) + Option(minutes).map(_.toInt).getOrElse(0)
 
+  /** [[minutesOf]] as a running time: none when both counts are absent or zero ("0h 0m", an empty match). */
+  def positiveMinutesOf(hours: String, minutes: String): Option[Int] = Some(minutesOf(hours, minutes)).filter(_ > 0)
+
   /** A runtime spelled in hours and minutes — "1 godz. 53 min", "3 godz 03 min",
    *  "95 min", "ok. 85 MIN", "1h 50m" — in minutes; `None` when neither part is present. */
   def hoursMinutesRuntime(s: String): Option[Int] = {
@@ -34,8 +37,12 @@ private[cinemas] object ScrapeRuntime {
    *  Case-sensitive, as every client reading it was: "MIN" is no match. */
   def runtimeMinutesIn(s: String): Option[Int] = MinutesCount.findFirstMatchIn(s).flatMap(_.group(1).toIntOption)
 
+  /** Whether `minutes` is a feature film's running time (30 to 300 minutes): a venue whose runtime field may hold a
+   *  stray number (a price, an age, a short's minutes) keeps only one in this range. */
+  def isFeatureLength(minutes: Int): Boolean = minutes >= 30 && minutes <= 300
+
   private val DigitRun = """(\d+)""".r
 
-  /** The first run of digits in `s` as a number: a runtime field's minutes ("120 min"). */
-  def firstNumberIn(s: String): Option[Int] = DigitRun.findFirstMatchIn(s).map(_.group(1).toInt)
+  /** The first run of digits in `s` as a number: a runtime field's minutes ("120 min"); none past `Int`'s range. */
+  def firstNumberIn(s: String): Option[Int] = DigitRun.findFirstMatchIn(s).flatMap(_.group(1).toIntOption)
 }

@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{AgeRating, FilmDetail, ScrapeClock, ScrapeHorizon, ScraperParse}
 import tools.Whitespace.collapsedSpaces
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Pure parser for a film's page on a Jacro-platform cinema site (Reel's `reelcinemas.co.uk/<town>/film/<id>/<slug>/`, WTW's
@@ -26,7 +27,6 @@ import tools.Whitespace.collapsedSpaces
 object JacroFilmPage {
 
   private val Formats  = Map("3D" -> "3D", "Subtitled" -> "Subtitled")
-  private val Digits   = """(\d+)""".r
   private val Released = """(\d{4})-\d{2}-\d{2}""".r
 
   def parse(html: String): FilmDetail = detail(Jsoup.parse(html))
@@ -84,7 +84,7 @@ object JacroFilmPage {
       director       = facts.get("Directed by").toSeq.flatMap(ScraperParse.creditItems),
       cast           = facts.get("Starring").toSeq.flatMap(ScraperParse.creditItems),
       genres         = facts.get("Genre").toSeq.flatMap(ScraperParse.creditItems).filterNot(_ == "None"),
-      runtimeMinutes = facts.get("Running time").flatMap(Digits.findFirstIn(_)).map(_.toInt).filter(_ > 0),
+      runtimeMinutes = facts.get("Running time").flatMap(ScrapeRuntime.firstNumberIn).filter(_ > 0),
       ageRating      = facts.get("Rating").flatMap(AgeRating.normalize).orElse(Option(page.selectFirst("span.certificate")).flatMap(badge => AgeRating.normalize(badge.text))),
       trailerUrl     = trailer(page))
   }

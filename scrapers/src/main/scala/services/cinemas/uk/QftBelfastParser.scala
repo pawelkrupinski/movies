@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeDates, ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeDates, ScrapeHorizon, ScrapeRuntime, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -83,7 +83,7 @@ object QftBelfastParser {
   }
 
   private def runtime(text: String): Option[Int] = text match {
-    case Runtime(hours, minutes) => Some(Option(hours).map(_.toInt * 60).getOrElse(0) + Option(minutes).map(_.toInt).getOrElse(0)).filter(_ > 0)
+    case Runtime(hours, minutes) => ScrapeRuntime.positiveMinutesOf(hours, minutes)
     case _                       => None
   }
 

@@ -13,6 +13,7 @@ import services.cinemas.common.{SluggedScreening, SlotsToMovies}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead, TimeValue}
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Kino Amondo (Warszawa). The `/repertuar/` page groups screenings into day
@@ -124,7 +125,7 @@ object AmondoClient {
     val countries = prod.map(s => s.replaceAll("""\b(?:19|20)\d{2}\b.*$""", "").trim.stripSuffix(","))
                       .toSeq.flatMap(ScraperParse.commaItems)
     FilmDetail(
-      runtimeMinutes = infoLi(document, "czas trwania").flatMap(s => """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
+      runtimeMinutes = infoLi(document, "czas trwania").flatMap(ScrapeRuntime.firstNumberIn),
       releaseYear    = year,
       ageRating      = Option(document.selectFirst("span.certificate")).map(_.text.trim).filter(_.nonEmpty),
       trailerUrl     = Option(document.selectFirst("a.venobox[href]")).map(_.attr("href"))

@@ -11,6 +11,7 @@ import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import tools.HttpRead
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Kino Forum — the film screen of the Białostocki Ośrodek Kultury (BOK). The
@@ -66,7 +67,6 @@ object KinoForumClient {
   val BaseUrl = "https://bok.bialystok.pl"
   val PageUrl = s"$BaseUrl/repertuar/"
 
-  private val RuntimeRe = """(\d+)""".r
 
   private case class RawSlot(
     title:          String,
@@ -86,7 +86,7 @@ object KinoForumClient {
       // Runtime presence is the film filter — exhibitions/meetings on the same
       // list have an empty `__time` cell.
       runtime <- Option(row.selectFirst(".repertoire-row__time")).map(_.text.trim)
-                   .flatMap(t => RuntimeRe.findFirstIn(t)).flatMap(s => s.toIntOption)
+                   .flatMap(ScrapeRuntime.firstNumberIn)
     } yield {
       val booking = Option(row.selectFirst("a.more")).map(_.attr("href")).filter(_.nonEmpty)
       val countries = Option(row.selectFirst(".repertoire-row__production")).map(_.text.trim).filter(_.nonEmpty)

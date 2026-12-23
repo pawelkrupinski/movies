@@ -14,7 +14,6 @@ import tools.PersonName
 object FlicksDayPage extends SlimmedPage {
 
   private[common] val SlugPat    = """/movie/([^/?#]+)""".r
-  private val DigitsPat  = """(\d+)""".r
   private val OptTimePat = raw"""${ScrapeClock.ClockParts}:\d{2}""".r
   private val AmPmPat    = raw"""(?i)${ScrapeClock.ClockParts}\s*(am|pm)""".r
   // Keys lifted from a session button's `data-eventjson` blob (jsoup returns it
@@ -79,7 +78,7 @@ object FlicksDayPage extends SlimmedPage {
       FilmCard(
         slug, title,
         runtimeMinutes = Option(article.selectFirst(".cinema__movie-duration"))
-          .map(_.text).flatMap(s => DigitsPat.findFirstIn(s)).map(_.toInt).filter(_ > 0),
+          .map(_.text).flatMap(ScrapeRuntime.firstNumberIn).filter(_ > 0),
         // Flicks shows a placeholder for a film it has no poster for, under a URL whose `?t=` changes
         // on every request: kept, every scrape rewrote the slot for nothing. It is no poster.
         posterUrl = Option(article.selectFirst(".cinema-times__image img")).map(_.attr("src"))

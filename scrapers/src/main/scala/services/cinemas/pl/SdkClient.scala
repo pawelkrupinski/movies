@@ -14,6 +14,7 @@ import services.cinemas.common.SynopsisProse
 import services.titles.FormatTags
 import services.cinemas.common.{SingleSiteScraper, ListingPages}
 import tools.{HttpFetch, HttpRead}
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Służewski Dom Kultury cinema (Warszawa). The Joomla "kino" category page is
@@ -50,7 +51,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
       val primary = group.first
       val d       = details.getOrElse(primary.detailUrl, None)
       CinemaMovie(
-        movie     = Movie(title = title, runtimeMinutes = d.flatMap(metaLi(_, "czas trwania").flatMap(intIn)),
+        movie     = Movie(title = title, runtimeMinutes = d.flatMap(metaLi(_, "czas trwania").flatMap(ScrapeRuntime.firstNumberIn)),
                           releaseYear = d.flatMap(metaLi(_, "rok produkcji").flatMap(yearIn)),
                           countries = d.toSeq.flatMap(metaLi(_, "kraj produkcji").toSeq.flatMap(ScraperParse.commaItems)),
                           genres = ScraperParse.genreNames(d.toSeq.flatMap(metaLi(_, "gatunek").toSeq.flatMap(ScraperParse.commaItems)))),
@@ -112,6 +113,5 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
     document.select("li").asScala.find(_.text.toLowerCase(Locale.ROOT).startsWith(label))
       .map(_.text.replaceFirst(s"(?i)^$label[:\\s]*", "").trim).filter(_.nonEmpty)
 
-  private def intIn(s: String): Option[Int]  = """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt)
   private def yearIn(s: String): Option[Int] = """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)
 }

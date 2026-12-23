@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.{SingleSiteScraper, OnlyMovieEventsFilter, SlotsToMovies, ListingPages}
 import tools.{HttpFetch, HttpRead}
 
@@ -138,7 +138,7 @@ object KinoMuzeumGdanskClient {
   // `screening-meta-duration` reads "106 min." — pull the leading integer,
   // bounded to a sane feature-length window.
   private def parseRuntime(s: String): Option[Int] =
-    """(\d+)""".r.findFirstMatchIn(s).flatMap(m => m.group(1).toIntOption).filter(n => n >= 30 && n <= 300)
+    ScrapeRuntime.firstNumberIn(s).filter(ScrapeRuntime.isFeatureLength)
 
   // `span.movie-meta-year` folds in its `Rok produkcji` label, so `.text()`
   // reads "Rok produkcji 1976" — pull the 4-digit production year out of it.

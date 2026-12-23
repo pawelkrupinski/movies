@@ -193,9 +193,9 @@ object PionierClient {
     val mins  = ScrapeRuntime.runtimeMinutesIn(s)
     val total = hours match {
       case Some(h) => Some(h * 60 + mins.getOrElse(0))
-      case None    => mins.orElse("""(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt))
+      case None    => mins.orElse(ScrapeRuntime.firstNumberIn(s))
     }
-    total.filter(n => n >= 30 && n <= 300)
+    total.filter(ScrapeRuntime.isFeatureLength)
   }
 
   private def denbsp(s: String): String = s.replace(' ', ' ')

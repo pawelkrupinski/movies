@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.ScrapeClock
+import services.cinemas.common.{ScrapeClock, ScrapeRuntime}
 import services.cinemas.common.{ListingLedger, ListingPages, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead, TimeValue}
 
@@ -157,7 +157,7 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
     val minutes = """(\d+)\s*m""".r.findFirstMatchIn(s).map(_.group(1).toInt).getOrElse(0)
     val total   = hours * 60 + minutes
     if (total > 0) Some(total)
-    else """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt)
+    else ScrapeRuntime.firstNumberIn(s)
   }
 
   /** "Francja, Wielka Brytania, USA 2026" → (countries, Some(year)).

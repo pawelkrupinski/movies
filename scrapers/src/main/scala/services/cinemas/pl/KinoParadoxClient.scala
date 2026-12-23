@@ -12,6 +12,7 @@ import services.cinemas.common.{CreditedScreening, ListingFacts, ListingPageScra
 import services.cinemas.common.{PageDetails, FilmDetail}
 import services.titles.FormatTags
 import tools.HttpFetch
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Kino Paradox (Kraków) — independent arthouse cinema. The venue publishes a
@@ -133,7 +134,7 @@ object KinoParadoxClient {
     def people(label: String): Seq[String] =
       fields.get(label).toSeq.flatMap(ScraperParse.commaItems)
     val (countries, year) = fields.get("produkcja").map(ScraperParse.productionMeta).getOrElse((Nil, None))
-    val runtime  = fields.get("czas trwania").flatMap(v => """(\d+)""".r.findFirstIn(v)).map(_.toInt).filter(_ > 0)
+    val runtime  = fields.get("czas trwania").flatMap(ScrapeRuntime.firstNumberIn).filter(_ > 0)
     val format   = fields.get("wersja językowa").map(FormatTags.formatTokensIn).getOrElse(Nil)
     val synopsis = Option(doc.selectFirst("div.single-os-hero__desc-col"))
       .map(el => SynopsisProse.cleanSynopsis(el)).filter(_.length > 20)

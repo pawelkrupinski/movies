@@ -49,6 +49,24 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     ScrapeRuntime.isoDurationMinutes("PT5H1M", atLeast = 30, atMost = 300) shouldBe None
   }
 
+  "isFeatureLength" should "admit 30 to 300 minutes, inclusive, and nothing outside" in {
+    Seq(29, 30, 300, 301).map(ScrapeRuntime.isFeatureLength) shouldBe Seq(false, true, true, false)
+  }
+
+  "positiveMinutesOf" should "add the hour and minute groups, either absent, and refuse a zero total" in {
+    ScrapeRuntime.positiveMinutesOf("1", "38") shouldBe Some(98)
+    ScrapeRuntime.positiveMinutesOf(null, "95") shouldBe Some(95)
+    ScrapeRuntime.positiveMinutesOf("2", null) shouldBe Some(120)
+    ScrapeRuntime.positiveMinutesOf(null, null) shouldBe None
+    ScrapeRuntime.positiveMinutesOf("0", "0") shouldBe None
+  }
+
+  "firstNumberIn" should "read the first run of digits, and none for one past Int's range" in {
+    ScrapeRuntime.firstNumberIn("Czas trwania: 120 min") shouldBe Some(120)
+    ScrapeRuntime.firstNumberIn("brak") shouldBe None
+    ScrapeRuntime.firstNumberIn("99999999999 min") shouldBe None
+  }
+
   "parseHHmm" should "pull the first HH:mm out of surrounding text" in {
     ScrapeClock.parseHHmm("seans o 19:30 dziś") shouldBe Some(LocalTime.of(19, 30))
   }

@@ -161,7 +161,7 @@ object CinemaPlusClient {
 
   /** "1h45m" off the poster's overlay; a film the platform has no running time for shows "0h0m", which is none. */
   private def runtimeOf(card: Element): Option[Int] =
-    Option(card.selectFirst("a div.flex-1")).map(_.text.trim).collect { case HoursMinutes(h, m) => ScrapeRuntime.minutesOf(h, m) }.filter(_ > 0)
+    Option(card.selectFirst("a div.flex-1")).map(_.text.trim).collect { case HoursMinutes(h, m) => ScrapeRuntime.positiveMinutesOf(h, m) }.flatten
 
   private val HoursMinutes = """(?i)(?:(\d+)h)?\s*(?:(\d+)m)?""".r
 

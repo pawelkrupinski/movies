@@ -127,7 +127,7 @@ object KinomuzeumClient {
   def parseDetail(html: String): FilmDetail = {
     val document = Jsoup.parse(html)
     FilmDetail(
-      runtimeMinutes = meta(document, "czas trwania").flatMap(s => """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
+      runtimeMinutes = meta(document, "czas trwania").flatMap(ScrapeRuntime.firstNumberIn),
       releaseYear    = meta(document, "rok produkcji").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
       countries      = meta(document, "kraj produkcji").toSeq.flatMap(ScraperParse.commaItems),
       director       = meta(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),

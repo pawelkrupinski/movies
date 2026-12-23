@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import services.titles.FormatTags
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{DocumentDetails, FilmDetail, SlotsToMovies, ListingPages}
 import tools.{HttpFetch, HttpRead}
 
@@ -201,7 +201,7 @@ object KinoSfinksClient {
     val year      = prod.flatMap(p => YearTokenPat.findFirstMatchIn(p).map(_.matched.toInt))
     val countries = splitList(prod.map(p => YearTokenPat.replaceAllIn(p, "").trim))
     val runtime   = fieldValue(document, "czas_trwania")
-      .flatMap(s => """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt)).filter(n => n >= 30 && n <= 300)
+      .flatMap(ScrapeRuntime.firstNumberIn).filter(ScrapeRuntime.isFeatureLength)
     val poster    = ScrapeImages.ogImage(document)
     FilmDetail(
       cast           = splitList(fieldValue(document, "obsada_wykonawcy")),

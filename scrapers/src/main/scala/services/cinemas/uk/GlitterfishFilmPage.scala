@@ -5,6 +5,7 @@ import scala.jdk.CollectionConverters.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.FilmDetail
+import services.cinemas.uk.UkText.hoursAndMinutes
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -18,8 +19,6 @@ import tools.Whitespace.collapsedSpaces
  */
 object GlitterfishFilmPage {
 
-  private val Hours   = """(\d+)\s*hours?""".r
-  private val Minutes = """(\d+)\s*min""".r
   private val VideoId = """videoId:\s*['"]([^'"]+)['"]""".r
 
   def parse(html: String): FilmDetail = {
@@ -31,7 +30,7 @@ object GlitterfishFilmPage {
       director       = facts.getOrElse("Director", Nil),
       cast           = facts.getOrElse("Cast", Nil),
       genres         = facts.getOrElse("Genre", Nil),
-      runtimeMinutes = facts.get("Duration").flatMap(_.headOption).flatMap(minutes),
+      runtimeMinutes = facts.get("Duration").flatMap(_.headOption).flatMap(_.hoursAndMinutes),
       trailerUrl     = VideoId.findFirstMatchIn(html).map(id => s"https://www.youtube.com/watch?v=${id.group(1)}"))
   }
 
@@ -47,11 +46,4 @@ object GlitterfishFilmPage {
   private def synopsis(details: Element): Option[String] =
     Option(details.previousElementSibling).map(_.select("p").asScala.map(_.text.collapsedSpaces).filter(_.nonEmpty).mkString("\n\n"))
       .filter(_.nonEmpty)
-
-  /** "2 hours 38 minutes", "1 hour 13 minutes", "45 minutes". */
-  private def minutes(duration: String): Option[Int] = {
-    val hours = Hours.findFirstMatchIn(duration).map(_.group(1).toInt).getOrElse(0)
-    val rest  = Minutes.findFirstMatchIn(duration).map(_.group(1).toInt).getOrElse(0)
-    Some(hours * 60 + rest).filter(_ > 0)
-  }
 }

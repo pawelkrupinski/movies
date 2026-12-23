@@ -13,6 +13,7 @@ import services.cinemas.common.{AgeRating, ListingLedger, ScrapeClock, ScraperPa
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ChunkedCinemaScraper, SingleSiteScraper, DayChunks, PageDetails, FilmDetail, ScrapeHorizon}
 import tools.{HttpFetch, HttpRead}
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Kino Nowe Horyzonty (Wrocław) — the largest arthouse cinema in Poland, with
@@ -145,7 +146,6 @@ object NoweHoryzontyClient {
 
   // "gatunek: dramat, komedia<br>kategoria wiekowa: 12+" in the credit heading
   private val AgeInHeading = """(?i)kategoria wiekowa:\s*(\d{1,2})\+""".r
-  private val RuntimePat = """(\d+)""".r
   private val YearPat    = """\b((?:19|20)\d{2})\b""".r
 
   // A bare foreign-language label (`FR:` / `EN:` …) inside the synopsis container
@@ -180,7 +180,7 @@ object NoweHoryzontyClient {
    *  `czas:` / `produkcja:` / `gatunek:` credit rows plus the synopsis block. */
   def parseDetail(html: String): FilmDetail = {
     val document = Jsoup.parse(html)
-    val runtime = crrow(document, "czas").flatMap(s => RuntimePat.findFirstMatchIn(s).map(_.group(1).toInt))
+    val runtime = crrow(document, "czas").flatMap(ScrapeRuntime.firstNumberIn)
     val prod    = crrow(document, "produkcja")
     val year    = prod.flatMap(s => YearPat.findFirstMatchIn(s).map(_.group(1).toInt))
     val countries = prod.map(s => YearPat.replaceAllIn(s, "")).map(_.trim.stripSuffix(","))

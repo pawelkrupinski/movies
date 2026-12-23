@@ -10,6 +10,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Cyfrowe Kino Roma HD (Rawa Mazowiecka), run by the town's MDK on a bespoke
@@ -78,7 +79,7 @@ object KinoRomaRawaClient {
         CinemaMovie(
           movie = Movie(
             title          = title,
-            runtimeMinutes = prop("duration").flatMap(Digits.findFirstIn).map(_.toInt).filter(_ > 0),
+            runtimeMinutes = prop("duration").flatMap(ScrapeRuntime.firstNumberIn).filter(_ > 0),
             releaseYear    = prop("dateCreated").flatMap(_.toIntOption),
             countries      = props("countryOfOrigin"),
             genres         = props("genre")

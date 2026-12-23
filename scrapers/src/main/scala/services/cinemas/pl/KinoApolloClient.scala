@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import models.CountryNames
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import services.titles.rules.TitleRuleKey
@@ -214,7 +214,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
 
   def parseRuntime(html: String): Option[Int] =
     RuntimePat.findFirstMatchIn(html).flatMap(m => m.group(1).toIntOption)
-      .filter(n => n >= 30 && n <= 300)
+      .filter(ScrapeRuntime.isFeatureLength)
 
   // Take the page's first text-editor widget body (where Apollo puts the
   // synopsis), pull its paragraphs in order, and drop any paragraph that

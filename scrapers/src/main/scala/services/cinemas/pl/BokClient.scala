@@ -17,6 +17,7 @@ import services.titles.FormatTags
 import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
+import services.cinemas.common.ScrapeRuntime
 
 /**
  * Cinemas run by Białołęcki Ośrodek Kultury — Kino na Boku and Kino Głębocka 66
@@ -131,7 +132,7 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
       val countries = detail.flatMap(d => metaRow(d, "produkcja")).toSeq.flatMap(splitCsv)
       val cast      = detail.flatMap(d => metaRow(d, "obsada")).toSeq.flatMap(splitCsv)
       val runtime   = detail.flatMap(d => metaRow(d, "czas trwania"))
-        .flatMap(s => """(\d+)""".r.findFirstMatchIn(s).map(_.group(1).toInt))
+        .flatMap(ScrapeRuntime.firstNumberIn)
       CinemaMovie(
         movie     = Movie(title = t, runtimeMinutes = runtime, releaseYear = None, countries = countries, rawTitle = rawTitle),
         cinema    = cinema,
