@@ -8,6 +8,7 @@ import models.{Cinema, CinemaMovie, Movie, Showtime}
 import org.jsoup.Jsoup
 import services.cinemas.us.AmcWire.given
 import services.cinemas.common.ScraperParse
+import services.cinemas.common.ScrapeClock
 import tools.{JsonText, TimeValue}
 
 /**
@@ -50,7 +51,7 @@ object AmcParser {
   def parseDates(html: String): Seq[LocalDate] =
     Jsoup.parse(html).select("select[name=date] option").asScala.toSeq
       .flatMap(option => Option(option.attr("value")))
-      .flatMap(value => TimeValue.of(LocalDate.parse(value)))
+      .flatMap(ScrapeClock.isoDate)
       .distinct.sorted
 
   /** Whether the page carries the day picker at all.

@@ -1,6 +1,6 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalDateTime, LocalTime}
+import java.time.{LocalDate, LocalDateTime}
 import java.time.format.DateTimeFormatter
 
 import scala.jdk.CollectionConverters.*
@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse, ScrapeClock}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 import tools.TimeValue
 
@@ -55,7 +55,7 @@ object AvenueBelfastParser {
   private def showingsOf(day: Element, today: LocalDate): Seq[Showtime] =
     TimeValue.of(LocalDate.parse(day.attr("data-date"), DataDate)).filter(ScrapeHorizon.includes(today)).toSeq.flatMap { date =>
       day.select("a.OMP_buttonSelection[href*=/booking/]").asScala.toSeq.flatMap { link =>
-        TimeValue.of(LocalTime.parse(link.selectFirst("span").text.plain)).map { time =>
+        ScrapeClock.isoTime(link.selectFirst("span").text.plain).map { time =>
           Showtime(LocalDateTime.of(date, time), Some(link.attr("abs:href")), None, formatsOf(link.attr("data-at")))
         }
       }

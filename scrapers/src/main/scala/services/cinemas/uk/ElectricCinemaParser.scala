@@ -1,10 +1,10 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalDateTime, LocalTime}
+import java.time.{LocalDate, LocalDateTime}
 
 import models.*
 import play.api.libs.json.*
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies, ScrapeClock}
 import services.cinemas.uk.ElectricCinemaWire.{Film, Screening}
 import tools.TimeValue
 
@@ -39,8 +39,8 @@ object ElectricCinemaParser {
       screening <- wire.screenings
       if screening.cinema.contains(cinemaId) && !closed(screening)
       film      <- screening.film.toSeq if catalogue.contains(film)
-      day       <- screening.day.flatMap(d => TimeValue.of(LocalDate.parse(d))).toSeq if ScrapeHorizon.includes(today)(day)
-      time      <- screening.time.flatMap(t => TimeValue.of(LocalTime.parse(t))).toSeq
+      day       <- screening.day.flatMap(ScrapeClock.isoDate).toSeq if ScrapeHorizon.includes(today)(day)
+      time      <- screening.time.flatMap(ScrapeClock.isoTime).toSeq
     } yield Slot(film, day.atTime(time), screening.link.map(base + _),
                  screening.specialCode.flatMap(types.get).flatMap(_.title).toList, screening.screen.map(screen => s"Screen $screen"))
     SlotsToMovies.fold(slots, _.film, _.showtime)((id, _, showtimes) => movie(catalogue(id), base, showtimes, cinema))

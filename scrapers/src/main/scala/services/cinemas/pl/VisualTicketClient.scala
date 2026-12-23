@@ -1,6 +1,6 @@
 package services.cinemas.pl
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDateTime
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingFacts, ListingLedger, OnlyMovieEventsFilter, ScraperParse, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Generic client for any cinema running on the visualTicket platform by
@@ -86,7 +86,7 @@ object VisualTicketClient {
     for {
       rawDate  <- Option(item.attr("data-date")).filter(_.nonEmpty)
       rawTime  <- Option(item.attr("data-time")).filter(_.nonEmpty)
-      date     <- TimeValue.of(LocalDate.parse(rawDate))
+      date     <- ScrapeClock.isoDate(rawDate)
       time     <- ScrapeClock.parseHHmm(rawTime)
       h3       <- Option(item.selectFirst("h3.event-title"))
       span     <- Option(h3.selectFirst("span[aria-hidden=true]"))

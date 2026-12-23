@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, SiteFilmId}
 import services.cinemas.common.{ScraperParse, SlotsToMovies}
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Kino Kultura (Warszawa, SFP). The page loads its schedule via AJAX: the main
@@ -76,7 +76,7 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
       val filmId = m.group(1)
       val date   = m.group(4)
       byId.get(filmId).filter(_._1.nonEmpty).flatMap { case (title, poster) =>
-        TimeValue.of(LocalDateTime.parse(s"${date}T${pad(m.group(2))}:${pad(m.group(3))}:00")).map { dt =>
+        ScraperParse.isoDateTime(s"${date}T${pad(m.group(2))}:${pad(m.group(3))}:00").map { dt =>
           val room = m.group(5) match { case "0" => Some("Kultura"); case "1" => Some("Rejs"); case _ => None }
           RawSlot(SiteFilmId(filmId), title, dt, room, BookingFmt(date), poster)
         }

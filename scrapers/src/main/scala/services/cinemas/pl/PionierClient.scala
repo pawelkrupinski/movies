@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeRuntime, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{DocumentDetails, FilmDetail, ScrapedSlot, SlotsToMovies}
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Kino Pionier 1907 (Szczecin) — the oldest continuously-operating cinema in
@@ -106,7 +106,7 @@ object PionierClient {
 
   private def headingDate(element: Element): Option[LocalDate] =
     DayIdPat.findFirstMatchIn(element.id)
-      .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
+      .flatMap(m => ScrapeClock.isoDate(m.group(1)))
 
   // ── Per-film detail page ────────────────────────────────────────────────────
 

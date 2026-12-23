@@ -8,9 +8,8 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
 import GwynHallWire.given
-import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse, SlotsToMovies, ScrapeClock}
 import tools.Whitespace.collapsedSpaces
-import tools.TimeValue
 
 /**
  * Pure parser for Gwyn Hall, Neath (`gwynhall.com`: WordPress with the Bigwave events plugin, ticketed by Tapos at
@@ -62,7 +61,7 @@ object GwynHallParser {
 
   private def showtime(source: GwynHallWire.Occurrence, when: GwynHallWire.Occurrence, permalink: Option[String], subtitled: Boolean, today: LocalDate): Option[Showtime] =
     for {
-      day   <- text(when.eventDate).orElse(text(when.date)).flatMap(date => TimeValue.of(LocalDate.parse(date))) if ScrapeHorizon.includes(today)(day)
+      day   <- text(when.eventDate).orElse(text(when.date)).flatMap(ScrapeClock.isoDate) if ScrapeHorizon.includes(today)(day)
       start <- text(when.startTime).flatMap(clock)
       if !source.cancelled
     } yield Showtime(
@@ -79,7 +78,7 @@ object GwynHallParser {
       minutes = Duration.between(start, end).toMinutes.toInt if minutes > 0
     } yield minutes
 
-  private def clock(value: String): Option[LocalTime] = TimeValue.of(LocalTime.parse(value))
+  private def clock(value: String): Option[LocalTime] = ScrapeClock.isoTime(value)
 
   private def text(raw: Option[String]): Option[String] = raw.map(_.trim).filter(_.nonEmpty)
 

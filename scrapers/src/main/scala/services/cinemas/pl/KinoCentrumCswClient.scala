@@ -1,12 +1,12 @@
 package services.cinemas.pl
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDateTime
 
 
 import models.*
 import play.api.libs.json.*
-import services.cinemas.common.{CinemaScraper, ListingLedger, SlotsToMovies}
-import tools.{HttpFetch, HttpRead, TimeValue}
+import services.cinemas.common.{CinemaScraper, ListingLedger, SlotsToMovies, ScrapeClock}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Kino Centrum CSW (Toruń) — the film screen of Centrum Sztuki Współczesnej
@@ -72,8 +72,8 @@ object KinoCentrumCswClient {
       for {
         title <- s.title
         href  <- s.href
-        date  <- s.date.flatMap(d => TimeValue.of(LocalDate.parse(d)))
-        time  <- s.time.flatMap(t => TimeValue.of(java.time.LocalTime.parse(t)))
+        date  <- s.date.flatMap(ScrapeClock.isoDate)
+        time  <- s.time.flatMap(ScrapeClock.isoTime)
       } yield RawSlot(title, href, s.ticketUrl, LocalDateTime.of(date, time))
     }
 }

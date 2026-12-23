@@ -1,6 +1,6 @@
 package services.cinemas.pl
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
 
@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.{AgeRating, ListingFacts, ScrapeClock, ScraperParse}
 import services.titles.FormatTags
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
-import tools.{HttpFetch, TimeValue}
+import tools.HttpFetch
 
 /**
  * Kino Spójnia (Aleksandrów Łódzki, the Młodzieżowy Dom Kultury cinema). Its
@@ -97,7 +97,7 @@ object KinoSpojniaClient {
         time    <- ScrapeClock.parseHHmm(timeStr)
         bookElement   = Option(t.selectFirst("a.kupbilet"))
         date    <- bookElement.flatMap(b => BookingDatePat.findFirstMatchIn(b.attr("href")))
-                     .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
+                     .flatMap(m => ScrapeClock.isoDate(m.group(1)))
         badges  = t.select("span.dopisek span.repertuarbox").asScala.toSeq.map(_.attr("title"))
       } yield RawSlot(
         title    = title,

@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
 import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
-import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
+import tools.{HttpFetch, HttpRead, ReadOutcome}
 
 /**
  * A house of Mitchell Theatres (mitchelltheatres.com), the Kansas / Oklahoma / Texas / New
@@ -91,7 +91,7 @@ object MitchellTheatresClient {
 
   private def showtimesOf(block: Element): Seq[Showtime] =
     block.select("tr.st[data-date]").asScala.toSeq.flatMap { row =>
-      TimeValue.of(LocalDate.parse(row.attr("data-date"))).toSeq.flatMap { day =>
+      ScrapeClock.isoDate(row.attr("data-date")).toSeq.flatMap { day =>
         row.select("td.times span.showtime a").asScala.toSeq.flatMap { link =>
           timeOf(link.text).map(time => Showtime(
             dateTime   = LocalDateTime.of(day, time),

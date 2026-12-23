@@ -10,7 +10,6 @@ import play.api.libs.json.Json
 import services.cinemas.uk.Stellar3Wire.given
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
-import tools.TimeValue
 
 /**
  * Pure reading of a Stellar3 box office's event search (Beau Sejour, Guernsey, captured 2026-12-07): `records`, a record a SCREENING of a
@@ -57,7 +56,7 @@ object Stellar3CinemaParser {
   }
 
   private def time(record: Stellar3Wire.Record): Option[LocalDateTime] =
-    present(record.datetime).flatMap(printed => TimeValue.of(LocalDateTime.parse(printed.replace(' ', 'T'))))
+    present(record.datetime).flatMap(printed => ScraperParse.isoDateTime(printed.replace(' ', 'T')))
 
   private def present(field: Option[String]): Option[String] = field.filter(_.nonEmpty)
 }

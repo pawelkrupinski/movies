@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, SingleSiteScraper, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Nova Cinema, Woking — a seven-screen independent Flicks lists with no times. It sells
@@ -80,7 +80,7 @@ object NovaCinemaClient {
       raw    = link.text.collapsedSpaces
       title  = Strand.replaceFirstIn(raw, "").trim if title.nonEmpty
       card  <- show.select(".screening-card[data-date]").asScala.toSeq
-      day   <- TimeValue.of(LocalDate.parse(card.attr("data-date"))).toSeq if !day.isBefore(today)
+      day   <- ScrapeClock.isoDate(card.attr("data-date")).toSeq if !day.isBefore(today)
       time  <- Option(card.selectFirst("h5")).flatMap(h => ScrapeClock.meridiemClockIn(h.text)).toSeq
     } yield Slot(show, raw, title, Showtime(
       dateTime   = day.atTime(time),

@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import play.api.Logging
 import services.titles.NonMovieEventClassifier
-import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
+import tools.{HttpFetch, HttpRead, ReadOutcome}
 
 /**
  * One German venue's programme from www.kinoprogramm.com — the FALLBACK behind
@@ -150,7 +150,7 @@ object KinoprogrammClient {
     Option(element).map(_.absUrl(attr)).filter(_.nonEmpty)
 
   private def parseDay(day: Element): Seq[Showtime] =
-    TimeValue.of(LocalDate.parse(day.attr("data-kino-week-day"))).toSeq.flatMap { date =>
+    ScrapeClock.isoDate(day.attr("data-kino-week-day")).toSeq.flatMap { date =>
       day.select("[data-kino-week-version]").asScala.toSeq.flatMap { version =>
         val format = VersionTokens.get(version.attr("data-kino-week-version")).toList
         version.select("span.kino-week-time").asScala.toSeq.flatMap(time => parseTime(time.text)).map(t =>

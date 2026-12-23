@@ -7,7 +7,7 @@ import java.util.Locale
 import models.*
 import play.api.libs.json.Json
 import services.cinemas.uk.VistaWire.given
-import services.cinemas.common.{AgeRating, SiteFilmId, SiteScreenId, SiteScreeningId}
+import services.cinemas.common.{AgeRating, SiteFilmId, SiteScreenId, SiteScreeningId, ScrapeClock}
 import tools.TimeValue
 
 /**
@@ -46,7 +46,7 @@ class VistaParser(val chain: VistaChain) {
     Json.parse(json).as[VistaWire.ScreeningDates].filmScreeningDates
       .filter(namesSite(_, siteId))
       .flatMap(_.businessDate)
-      .flatMap(s => TimeValue.of(LocalDate.parse(s)))
+      .flatMap(ScrapeClock.isoDate)
       .distinct.sorted
 
   private def namesSite(date: VistaWire.ScreeningDate, siteId: VistaSiteId): Boolean =

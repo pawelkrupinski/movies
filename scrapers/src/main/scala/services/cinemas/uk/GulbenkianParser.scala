@@ -1,6 +1,6 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
 
@@ -9,7 +9,6 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse}
 import tools.Whitespace.collapsedSpaces
-import tools.TimeValue
 
 /**
  * Pure reader of the Gulbenkian's own site (`thegulbenkian.co.uk`, Canterbury), captured 2026-12-06:
@@ -40,7 +39,7 @@ object GulbenkianParser {
 
   private def listing(item: Element, today: LocalDate): Option[Listed] = {
     val showtimes = item.select("ul.event-card-performance-list li").asScala.toSeq.flatMap { performance =>
-      Option(performance.selectFirst("time[datetime]")).flatMap(time => TimeValue.of(LocalDateTime.parse(time.attr("datetime").replace(' ', 'T'))))
+      Option(performance.selectFirst("time[datetime]")).flatMap(time => ScraperParse.isoDateTime(time.attr("datetime").replace(' ', 'T')))
         .filter(start => ScrapeHorizon.includes(today)(start.toLocalDate))
         .map(start => Showtime(dateTime = start, bookingUrl = Option(performance.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty)))
     }

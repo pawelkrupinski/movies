@@ -10,7 +10,7 @@
 limit	concepts-total	0
 concepts-total	js	4
 concepts-total	py	84
-concepts-total	scala	113
+concepts-total	scala	109
 # where the members are (never judged: re-recorded by every update the total allows)
 concepts	.github/scripts/convergence_release.py	1
 concepts	android/scripts/store_graphics.py	1
@@ -54,8 +54,6 @@ concepts	scrapers/src/main/scala/services/cinemas/pl/IksorisCalendarClient.scala
 concepts	scrapers/src/main/scala/services/cinemas/pl/IksorisRepertoireClient.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/pl/IluzjonClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/KinematografLodzClient.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/pl/KinoCentrumCswClient.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/pl/KinoGrunwaldClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/KinoIkmClient.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/pl/KinoKikaClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/KinoParadoxClient.scala	1
@@ -66,7 +64,6 @@ concepts	scrapers/src/main/scala/services/cinemas/pl/KinoTomiClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/KinoZaRogiemCafeClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/KinoZaciszeClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/KinoZakClient.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/pl/KinoZamekClient.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/pl/KinoZbyszekClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/MsiScraper.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/NoveKinoClient.scala	2

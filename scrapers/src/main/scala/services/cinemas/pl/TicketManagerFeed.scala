@@ -1,12 +1,11 @@
 package services.cinemas.pl
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDateTime
 
 
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
 import services.cinemas.common.{ScrapeClock, ScrapeImages}
-import tools.TimeValue
 
 /**
  * The "Ticket Manager" box office (ASP.NET MVC) that small Polish culture houses
@@ -39,7 +38,7 @@ object TicketManagerFeed {
     records.flatMap { record =>
       val fragment = Jsoup.parseBodyFragment(record.title.getOrElse(""), siteRoot)
       for {
-        day   <- record.date.flatMap(stamp => TimeValue.of(LocalDate.parse(stamp.take(10))))
+        day   <- record.date.flatMap(stamp => ScrapeClock.isoDate(stamp.take(10)))
         title <- Option(fragment.selectFirst("p.event-title")).map(_.text.trim).filter(_.nonEmpty)
         hour  <- Option(fragment.selectFirst("p.event-hour")).flatMap(p => ScreeningHour.findFirstMatchIn(p.text))
         time  <- ScrapeClock.parseHHmm(hour.group(1).replace('.', ':'))

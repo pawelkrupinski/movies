@@ -6,7 +6,8 @@ import java.time.LocalDate
 import play.api.libs.json.Json
 import services.identity.agreement.Showing
 import services.identity.vocabulary.ScreeningDays
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
+import services.cinemas.common.ScrapeClock
 
 /**
  * A Polish venue's programme as Filmweb lists it — every film it screens over Filmweb's window, by Filmweb's film id,
@@ -60,7 +61,7 @@ object FilmwebProgrammes {
   /** `{"filmDates":{"10085635":["2026-10-07"],…}, …}` as each film's days, sorted by film id. A body that is not JSON throws. */
   def parseProgramme(json: String): Seq[Showing] =
     Json.parse(json).as[FilmwebProgrammesWire.Programme].filmDates.toSeq.flatMap { case (film, days) =>
-      days.dates.map(ds => Showing(film, ScreeningDays.of(ds.flatMap(d => TimeValue.of(LocalDate.parse(d))))))
+      days.dates.map(ds => Showing(film, ScreeningDays.of(ds.flatMap(ScrapeClock.isoDate))))
     }.filterNot(_.days.isEmpty).sortBy(_.film)
 
   /** Several programmes as one: each film once, with every day any lists it on. */

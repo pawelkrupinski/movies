@@ -12,7 +12,7 @@ import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Kino Cytadela (Muzeum Historii Polski, Warszawa). The `/repertuar` page is a
@@ -45,7 +45,7 @@ class CytadelaClient(http: HttpFetch
 
     var date: Option[LocalDate] = None
     val slots = document.select("time.repertoire-list__title, div.repertoire-item").asScala.toSeq.flatMap { element =>
-      if (element.hasClass("repertoire-list__title")) { date = TimeValue.of(LocalDate.parse(element.attr("datetime"))); Seq.empty }
+      if (element.hasClass("repertoire-list__title")) { date = ScrapeClock.isoDate(element.attr("datetime")); Seq.empty }
       else date.toSeq.flatMap(d => rowSlot(element, d))
     }
 

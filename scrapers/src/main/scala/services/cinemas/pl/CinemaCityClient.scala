@@ -1,16 +1,16 @@
 package services.cinemas.pl
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDate
 
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{DetailFetchOutcome, FilmDetail, ScraperParse, SiteFilmId}
+import services.cinemas.common.{DetailFetchOutcome, FilmDetail, ScraperParse, SiteFilmId, ScrapeClock}
 import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, titles: TitleNormalizer) {
 
@@ -36,7 +36,7 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
   def dates(cinemaId: CinemaCityId): Seq[LocalDate] = {
     val datesUrl = s"$BaseApiUrl/dates/in-cinema/$cinemaId/until/$FarFuture?attr=&lang=pl_PL"
     Json.parse(HttpRead.page(http, datesUrl)).as[CinemaCityWire.DatesResponse].dates
-      .flatMap(d => TimeValue.of(LocalDate.parse(d)))
+      .flatMap(ScrapeClock.isoDate)
   }
 
   /** One day's film-events response → that day's films (bare, with that day's
@@ -127,7 +127,7 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
   private def slotOf(event: CinemaCityWire.Event): Option[(SiteFilmId, Showtime)] =
     for {
       filmId   <- event.filmId
-      dateTime <- TimeValue.of(LocalDateTime.parse(event.eventDateTime.getOrElse(throw new NoSuchElementException("event without eventDateTime"))))
+      dateTime <- ScraperParse.isoDateTime(event.eventDateTime.getOrElse(throw new NoSuchElementException("event without eventDateTime")))
     } yield filmId -> Showtime(
       dateTime,
       event.bookingLink.filter(_.nonEmpty),

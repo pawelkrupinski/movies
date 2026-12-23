@@ -6,7 +6,6 @@ import java.util.Locale
 
 import models.*
 import services.cinemas.common.WebediaShowtimesWire.{CastNode, Credit, Result, Screening}
-import tools.TimeValue
 
 /** One `/_/showtimes/theater-<id>/d-<date>/p-<n>/` JSON page of a Webedia site ([[WebediaShowtimesClient]]) read
  *  into its films, their showtimes and each showtime's format tokens. */
@@ -194,7 +193,7 @@ object WebediaShowtimesPage {
     }.getOrElse(market.versions.dubbed)
 
   private def parseLocalDateTime(s: String): Option[LocalDateTime] =
-    TimeValue.of(LocalDateTime.parse(s.trim))
+    ScraperParse.isoDateTime(s.trim)
 
   /** German "1 Std. 56 Min." → 116, Spanish "1h 56min" → 116, "56 Min." → 56.
    *  `None` when neither part is present.

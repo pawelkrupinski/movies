@@ -127,7 +127,7 @@ object CineamoClient {
         originalTitle  = content.name.filter(_ != title),
         catalogueId    = wire.movieKey.map(SiteFilmId(_)),
         runtimeMinutes = content.duration.filter(_ > 0),
-        premiere       = content.premiereDate.flatMap(d => TimeValue.of(LocalDate.parse(d.take(10)))),
+        premiere       = content.premiereDate.flatMap(d => ScrapeClock.isoDate(d.take(10))),
         trailerUrl     = content.trailerUrl,
         posterUrl      = content.posterImageUrl,
         ageRating      = content.ageRating.flatMap(age => AgeRating.normalize(s"FSK $age")),

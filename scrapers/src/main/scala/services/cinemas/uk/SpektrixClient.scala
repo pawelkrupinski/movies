@@ -1,6 +1,6 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDate
 import java.util.Locale
 import java.util.regex.Pattern
 
@@ -12,7 +12,7 @@ import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFil
 import services.cinemas.uk.SpektrixWire.{Attributes, Event, Instance}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
+import tools.{HttpFetch, HttpRead, ReadOutcome}
 
 /**
  * Spektrix — the box office most UK arts centres sell through (the ICA, Broadway
@@ -198,7 +198,7 @@ object SpektrixClient {
       event    <- instance.event.id.flatMap(byId.get).toSeq
       if venue.forall(isIn(_, instance, event, planVenues))
       title    <- event.name.map(titleOf(_, event)).filter(_.nonEmpty).toSeq
-      start    <- instance.start.flatMap(s => TimeValue.of(LocalDateTime.parse(s))).toSeq
+      start    <- instance.start.flatMap(ScraperParse.isoDateTime).toSeq
       if !start.toLocalDate.isBefore(today)
     } yield Slot(event, title, Showtime(dateTime = start, bookingUrl = webUrl(event), room = roomOf(instance, venue)))
 

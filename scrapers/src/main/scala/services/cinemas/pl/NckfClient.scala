@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
 import services.cinemas.common.{ListingFacts, ScrapeClock, ScrapeImages, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
-import tools.{HttpFetch, TimeValue}
+import tools.HttpFetch
 
 /**
  * Narodowe Centrum Kultury Filmowej (NCKF) — the cinematheque run by EC1 Łódź
@@ -124,7 +124,7 @@ object NckfClient {
     for {
       ds <- dateStr
       hs <- hourStr
-      d  <- TimeValue.of(LocalDate.parse(ds))
+      d  <- ScrapeClock.isoDate(ds)
       if d >= today
       lt <- ScrapeClock.parseHHmm(hs)
     } yield ScrapedSlot(title, LocalDateTime.of(d, lt), booking, filmUrl, poster, room, facts = facts)

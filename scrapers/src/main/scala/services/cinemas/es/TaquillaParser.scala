@@ -1,15 +1,15 @@
 package services.cinemas.es
 
-import java.time.{LocalDate, LocalDateTime, LocalTime}
+import java.time.{LocalDate, LocalDateTime}
 
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
+import services.cinemas.common.ScrapeClock
 import services.cinemas.es.SpanishFeedText.{certificate, fold}
 import services.cinemas.es.TaquillaWire.given
 import services.identity.vocabulary.CatalogueSources
-import tools.TimeValue
 
 /**
  * Pure JSON → `CinemaMovie` transformation for taquilla.com's venue endpoints
@@ -33,7 +33,7 @@ object TaquillaParser {
    *  nothing answers an empty `[]` or `{}`: an empty listing, not a failure. */
   def days(json: String): Option[Seq[LocalDate]] =
     Json.parse(json).as[TaquillaWire.Calendar].counts.map { counts =>
-      counts.collect { case (day, n) if n > 0 => TimeValue.of(LocalDate.parse(day)) }.flatten.toSeq.sorted
+      counts.collect { case (day, n) if n > 0 => ScrapeClock.isoDate(day) }.flatten.toSeq.sorted
     }
 
   /** One day's events → that day's rows, one per film. Throws on a body that is
@@ -52,7 +52,7 @@ object TaquillaParser {
       .getOrElse(throw new IllegalStateException(s"taquilla.com film ${id} has no name"))
     val title     = cleanTitle(rawTitle)
     val showtimes = events.flatMap { e =>
-      val date = e.datetime.flatMap(d => TimeValue.of(LocalDate.parse(d.take(10))))
+      val date = e.datetime.flatMap(d => ScrapeClock.isoDate(d.take(10)))
       e.sessions.flatMap(s => date.flatMap(session(_, s, title)))
     }.distinctBy(s => (s.dateTime, s.bookingUrl)).sortBy(_.dateTime)
 
@@ -91,7 +91,7 @@ object TaquillaParser {
    *  the ticketing link asks for — entradas.com's `language=VOSE` names a VOSE
    *  session its plain name ("Vengadores: Doomsday") does not. */
   private def session(date: LocalDate, s: TaquillaWire.Session, title: String): Option[Showtime] =
-    s.time.flatMap(t => TimeValue.of(LocalTime.parse(t))).map { time =>
+    s.time.flatMap(ScrapeClock.isoTime).map { time =>
       val sellLink = s.sellLink.map(_.replace("&amp;", "&"))
       val linked   = sellLink.flatMap(LinkLanguage.findFirstMatchIn(_)).map(m => s" (${m.group(1)})").getOrElse("")
       Showtime(LocalDateTime.of(date, time), sellLink.orElse(s.sminpriceUrl), None,

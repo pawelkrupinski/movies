@@ -1,6 +1,6 @@
 package services.cinemas.pl
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDateTime
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
@@ -11,7 +11,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Kino Gwiazda (Kętrzyn). The venue's own Statamic site replaced Filmweb as the
@@ -138,7 +138,7 @@ object KinoGwiazdaKetrzynClient {
   private def screening(row: Element, format: List[String]): Option[Showtime] = {
     val times = row.select("time[datetime]").asScala.toSeq.map(_.attr("datetime").trim)
     for {
-      date <- times.headOption.flatMap(d => TimeValue.of(LocalDate.parse(d)))
+      date <- times.headOption.flatMap(ScrapeClock.isoDate)
       time <- times.lift(1).flatMap(ScrapeClock.parseHHmm)
     } yield Showtime(
       dateTime   = LocalDateTime.of(date, time),

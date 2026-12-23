@@ -12,7 +12,7 @@ import services.cinemas.common.{ListingFacts, ListingPageScraper, ScraperParse, 
 import services.titles.FormatTags
 import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
-import tools.{HttpFetch, TimeValue}
+import tools.HttpFetch
 
 /**
  * Kino Bajka (Lublin) — the art-house cinema run by Centrum Kultury, at
@@ -88,7 +88,7 @@ object KinoBajkaClient {
   )
 
   private def dayDate(id: String): Option[LocalDate] =
-    TimeValue.of(LocalDate.parse(id))  // the `dni` keys are ISO `YYYY-MM-DD`
+    ScrapeClock.isoDate(id)  // the `dni` keys are ISO `YYYY-MM-DD`
 
   /** Parse one film object under a day into its screenings. */
   private def parseFilm(film: KinoBajkaWire.Film, date: LocalDate, booking: Option[String], titles: TitleNormalizer): Seq[RawSlot] = {

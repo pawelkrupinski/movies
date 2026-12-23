@@ -12,7 +12,7 @@ import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, Scrape
 import services.cinemas.common.{SluggedScreening, SlotsToMovies}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 import services.cinemas.common.ScrapeRuntime
 
 /**
@@ -83,7 +83,7 @@ object AmondoClient {
   private val TimePat = ScrapeClock.ClockParts.r
 
   def parseDateTime(date: String, time: String): Option[LocalDateTime] =
-    TimePat.findFirstMatchIn(time).flatMap(m => TimeValue.of(LocalDateTime.parse(s"${date}T${pad(m.group(1))}:${m.group(2)}:00")))
+    TimePat.findFirstMatchIn(time).flatMap(m => ScraperParse.isoDateTime(s"${date}T${pad(m.group(1))}:${m.group(2)}:00"))
 
   private def pad(s: String): String = if (s.length == 1) s"0$s" else s
 

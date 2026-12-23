@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{CinemaScraper, DayPickerProgramme, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, SlotsToMovies}
 import services.titles.FormatTags
-import tools.{HttpFetch, TimeValue}
+import tools.HttpFetch
 
 /**
  * The day-by-day repertoire of an iKsoris ticketing site (SoftCOM Wrocław's
@@ -74,7 +74,7 @@ object IksorisRepertoireClient {
   private[pl] def pickerDays(document: Document): Seq[LocalDate] =
     document.select("#dni-daty a[href]").asScala.toSeq
       .flatMap(a => DataParam.findFirstMatchIn(a.attr("href")))
-      .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
+      .flatMap(m => ScrapeClock.isoDate(m.group(1)))
       .distinct
 
   def parse(days: Seq[(LocalDate, Document)], cinema: Cinema): Seq[CinemaMovie] = {

@@ -1,14 +1,15 @@
 package services.cinemas.es
 
-import java.time.{LocalDate, LocalDateTime, LocalTime}
+import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import services.cinemas.common.ScraperParse
+import services.cinemas.common.ScrapeClock
 import services.cinemas.es.OcineWire.given
 import services.cinemas.es.SpanishFeedText.certificate
-import tools.{JsonText, TimeValue}
+import tools.JsonText
 
 /**
  * Pure JSON → `CinemaMovie` transformation for an Ocine venue's own ticketing
@@ -99,8 +100,8 @@ object OcineParser {
    *  session's `planificacio`) it was entered for. */
   private def session(s: OcineWire.Session, baseUrl: String, format: List[String]): Option[Showtime] =
     for {
-      date <- s.data.flatMap(d => TimeValue.of(LocalDate.parse(d)))
-      time <- s.hora.flatMap(h => TimeValue.of(LocalTime.parse(h)))
+      date <- s.data.flatMap(ScrapeClock.isoDate)
+      time <- s.hora.flatMap(ScrapeClock.isoTime)
     } yield Showtime(
       LocalDateTime.of(date, time),
       s.planificacio.map(plan => s"$baseUrl/?plan=$plan&extern=1&idioma=es"),

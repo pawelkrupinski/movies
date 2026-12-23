@@ -1,12 +1,12 @@
 package services.cinemas.pl
 
-import java.time.{DayOfWeek, LocalDate, LocalDateTime, LocalTime}
+import java.time.{DayOfWeek, LocalDate, LocalDateTime}
 import java.time.temporal.TemporalAdjusters
 
 
 import models.*
-import services.cinemas.common.{ListingLedger, SiteFilmId, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
+import services.cinemas.common.{ListingLedger, SiteFilmId, ScrapedSlot, SingleSiteScraper, SlotsToMovies, ScrapeClock}
+import tools.{HttpFetch, HttpRead, ReadOutcome}
 
 /**
  * Kino Grunwald (Olsztynek). Since 2026-11-28 its site (`kino.olsztynek.com.pl`) is a small
@@ -62,7 +62,7 @@ object KinoGrunwaldClient {
 
   def parse(feed: KinoGrunwaldWire.Feed, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val films = feed.movies.flatMap(movie => for (id <- movie.id; title <- movie.title) yield id -> filmOf(movie, title)).toMap
-    val draftWeeks = feed.draftWeeks.flatMap(day => TimeValue.of(LocalDate.parse(day))).toSet
+    val draftWeeks = feed.draftWeeks.flatMap(ScrapeClock.isoDate).toSet
     val slots = feed.screenings
       .filterNot(_.draft)
       .flatMap(screening => slotOf(screening, films))
@@ -81,8 +81,8 @@ object KinoGrunwaldClient {
   private def slotOf(screening: KinoGrunwaldWire.Screening, films: Map[SiteFilmId, Film]): Option[ScrapedSlot] =
     for {
       film <- screening.movieId.flatMap(films.get)
-      date <- screening.date.flatMap(day => TimeValue.of(LocalDate.parse(day)))
-      time <- screening.time.flatMap(clock => TimeValue.of(LocalTime.parse(clock)))
+      date <- screening.date.flatMap(ScrapeClock.isoDate)
+      time <- screening.time.flatMap(ScrapeClock.isoTime)
     } yield ScrapedSlot(film.title, LocalDateTime.of(date, time), posterUrl = film.poster, format = film.format)
 
   /** The Friday that opens the cinema week holding `day`: the venue plays Friday to Tuesday and

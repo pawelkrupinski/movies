@@ -1,6 +1,5 @@
 package services.cinemas.pl
 
-import java.time.LocalDateTime
 import java.util.Locale
 
 import scala.concurrent.duration.*
@@ -12,7 +11,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, VenueCredits}
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 class RialtoClient(http: HttpFetch
 ) extends CinemaScraper with DetailEnricher {
@@ -162,7 +161,7 @@ class RialtoClient(http: HttpFetch
       val title = a.attr("title")
       val url   = if (href.startsWith("http")) href else BaseUrl + href
       DateTimePat.findFirstMatchIn(title).flatMap { dt =>
-        TimeValue.of(LocalDateTime.parse(s"${dt.group(1)}T${dt.group(2)}"))
+        ScraperParse.isoDateTime(s"${dt.group(1)}T${dt.group(2)}")
           .map(dateTime => Showtime(dateTime, Some(url)))
       }
     }.toSeq.distinctBy(_.dateTime)

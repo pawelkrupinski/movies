@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.SchemaOrgWire.EventNode
-import tools.{JsonLdNodes, TimeValue}
+import tools.JsonLdNodes
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -48,8 +48,8 @@ object TivoliWimborneParser {
     for {
       name  <- node.name.map(raw => Jsoup.parse(raw).text.collapsedSpaces).filter(_.nonEmpty)
       page  <- node.url.filter(_.nonEmpty)
-      first <- node.startDate.filter(_.length >= 19).flatMap(start => TimeValue.of(LocalDateTime.parse(start.take(19))))
-      last  <- node.endDate.flatMap(end => TimeValue.of(LocalDate.parse(end.take(10)))).orElse(Some(first.toLocalDate))
+      first <- node.startDate.filter(_.length >= 19).flatMap(start => ScraperParse.isoDateTime(start.take(19)))
+      last  <- node.endDate.flatMap(end => ScrapeClock.isoDate(end.take(10))).orElse(Some(first.toLocalDate))
     } yield Event(name, page, node.image.filter(_.nonEmpty), first, last)
 
   /** The event as a film on the page: None when no screening is on sale within the horizon of `today`. */

@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
-import java.time.{LocalDate, LocalTime}
+import java.time.LocalTime
 import java.util.concurrent.TimeoutException
 
 import scala.concurrent.duration.*
@@ -12,7 +12,7 @@ import models.*
 import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, ListingFeed, ListingLedger, ListingPages, ScrapeClock, SourceUrlResolving}
-import tools.{HttpFetch, HttpRead, JsonText, ParallelDetailFetch, TimeValue}
+import tools.{HttpFetch, HttpRead, JsonText, ParallelDetailFetch}
 
 /**
  * Universal Filmweb showtimes scraper, driven by Filmweb's JSON API rather
@@ -146,7 +146,7 @@ class FilmwebShowtimesClient(
     Json.parse(json).asOpt[Seq[FilmwebShowtimesWire.Seance]](using FilmwebShowtimesWire.seancesReads).getOrElse(Nil).flatMap { seance =>
       for {
         filmId <- seance.film.map(FilmwebId(_))
-        date   <- seance.date.flatMap(d => TimeValue.of(LocalDate.parse(d)))
+        date   <- seance.date.flatMap(ScrapeClock.isoDate)
       } yield {
         val format        = formatTokens(seance)
         val orderLinks    = seance.orderLinks.getOrElse(Map.empty)

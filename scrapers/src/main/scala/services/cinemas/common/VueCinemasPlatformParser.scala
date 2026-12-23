@@ -7,7 +7,6 @@ import java.util.Locale
 import models.TrailerEmbed
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import services.cinemas.common.VueFilmWire.{VueAttribute, VueFilm, VueSession}
-import tools.TimeValue
 
 /**
  * Pure JSON → `Seq[CinemaMovie]` for the Vue Cinemas platform films endpoint
@@ -139,5 +138,5 @@ object VueCinemasPlatformParser {
     url.map(_.trim).filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else root + u)
 
   private def parseLocalDateTime(raw: String): Option[LocalDateTime] =
-    TimeValue.of(LocalDateTime.parse(raw.trim))
+    ScraperParse.isoDateTime(raw.trim)
 }

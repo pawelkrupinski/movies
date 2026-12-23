@@ -11,7 +11,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{AgeRating, PageDetails, FilmDetail, ListingPageScraper, ScrapedSlot, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
 import services.titles.FormatTags
-import tools.{HttpFetch, TimeValue}
+import tools.HttpFetch
 
 /**
  * Kino Tomi (Pabianice). Its own ticketing site renders the WHOLE programme —
@@ -60,7 +60,7 @@ object KinoTomiClient {
   private[pl] def parse(html: String, cinema: Cinema): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)
     val slots = document.select("div.seat-plan-row[data-date]").asScala.toSeq.flatMap { day =>
-      TimeValue.of(LocalDate.parse(day.attr("data-date").trim)).toSeq
+      ScrapeClock.isoDate(day.attr("data-date").trim).toSeq
         .flatMap(date => day.select("ul.seat-plan-wrapper > li").asScala.toSeq.flatMap(filmRow(_, date)))
     }
     SlotsToMovies.basic(slots, cinema)

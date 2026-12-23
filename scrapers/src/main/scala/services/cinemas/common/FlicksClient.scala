@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 
 import models.*
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Flicks — a nationwide cinema-listings aggregator (chains + independents) that
@@ -233,7 +233,7 @@ object FlicksClient {
    *  Pure + public so a spec feeds it a recorded page directly. */
   def parseProgrammeDates(html: String): Seq[LocalDate] =
     DataDate.findAllMatchIn(html).map(_.group(1)).toSeq
-      .flatMap(s => TimeValue.of(LocalDate.parse(s)))
+      .flatMap(ScrapeClock.isoDate)
       .distinct.sortBy(_.toString)
 
   /** Whether the page carries the venue day-tab container — i.e. it really is a

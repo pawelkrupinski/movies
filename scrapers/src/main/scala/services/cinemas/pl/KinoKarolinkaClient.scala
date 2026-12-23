@@ -1,6 +1,6 @@
 package services.cinemas.pl
 
-import java.time.{LocalDate, LocalDateTime}
+import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
 
@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
-import tools.{HttpFetch, TimeValue}
+import tools.HttpFetch
 
 /**
  * Kino Karolinka (CK Karolinka, Lubliniec) — a mixed cultural venue whose
@@ -56,7 +56,7 @@ object KinoKarolinkaClient {
       heading <- Option(card.selectFirst("h2[class*=--heading]")).map(_.text.trim)
       if heading.contains(FilmMarker)
       timeElement  <- Option(card.selectFirst("time[class*=--date]"))
-      date    <- TimeValue.of(LocalDate.parse(timeElement.attr("datetime")))
+      date    <- ScrapeClock.isoDate(timeElement.attr("datetime"))
       time    <- TimePat.findFirstMatchIn(timeElement.text).flatMap(m => ScrapeClock.parseHHmm(m.group(1)))
       // Headings are "<Film Title> | Kino Karolinka [| <series>]" — the film
       // title is the first pipe-segment; the rest are venue/series tags.

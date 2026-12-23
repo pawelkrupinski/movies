@@ -37,6 +37,9 @@ private[cinemas] object ScrapeClock {
   /** The ISO local date (`2026-08-30`) `text` is; `None` for text java.time refuses. */
   def isoDate(text: String): Option[LocalDate] = TimeValue.of(LocalDate.parse(text))
 
+  /** The ISO local time (`19:30`, `19:30:15`) `text` is; `None` for text java.time refuses. */
+  def isoTime(text: String): Option[LocalTime] = TimeValue.of(LocalTime.parse(text))
+
   /** An ISO `yyyy-MM-dd` day at the first clock time in `hour`; `None` when either is unreadable. */
   def isoDateAtClock(day: String, hour: String): Option[LocalDateTime] =
     isoDate(day).flatMap(date => parseHHmm(hour).map(date.atTime))

@@ -11,7 +11,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{AgeRating, BookedScreening, CinemaScraper, DayPickerProgramme, PageDetails, FilmDetail, ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
 import services.titles.FormatTags
-import tools.{HttpFetch, TimeValue}
+import tools.HttpFetch
 
 /**
  * CKF Stylowy (Zamość). A bespoke site whose repertoire is one page per day,
@@ -82,7 +82,7 @@ object KinoStylowyClient {
   private[pl] def programmedDays(page: Document): Seq[LocalDate] =
     page.select("a[href*='rep_date=']").asScala.toSeq
       .flatMap(a => RepDate.findFirstMatchIn(a.attr("href")))
-      .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
+      .flatMap(m => ScrapeClock.isoDate(m.group(1)))
       .distinct
 
   private[pl] def parse(pages: Seq[(LocalDate, Document)], cinema: Cinema): Seq[CinemaMovie] = {

@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import play.api.libs.json.Json
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead}
 
 /**
  * The iKsoris booking platform's "Moduł Internet STARTER" skin (SoftCOM
@@ -101,7 +101,7 @@ object IksorisCalendarClient {
     val html = Json.parse(calendarJson).as[IksorisWire.Calendar].html.getOrElse(
       throw new IllegalStateException(s"iKsoris calendar reply carries no kalendarzHtml: ${calendarJson.take(200)}"))
     Jsoup.parse(html).select("button.kalendarz-terminow-dzien.dzien-z-terminami[data-day]").asScala.toSeq
-      .flatMap(button => TimeValue.of(LocalDate.parse(button.attr("data-day")))).distinct
+      .flatMap(button => ScrapeClock.isoDate(button.attr("data-day"))).distinct
   }
 
   /** A day reply's showings; a reply without its `data` array throws — the

@@ -5,8 +5,7 @@ import java.time.{LocalDate, LocalDateTime}
 import models.*
 import play.api.libs.json.Json
 import PicturehouseWire.given
-import services.cinemas.common.{ScrapeHorizon, SiteFilmId, SiteScreeningId}
-import tools.TimeValue
+import services.cinemas.common.{ScrapeHorizon, SiteFilmId, SiteScreeningId, ScraperParse}
 
 /**
  * Pure parser for Picturehouse's one chain-wide schedule, `POST /api/scheduled-movies-ajax` (no parameters): every
@@ -71,7 +70,7 @@ object PicturehouseParser {
     for {
       cinemaId <- wire.cinemaId
       id       <- wire.sessionId
-      when     <- wire.showtime.flatMap(s => TimeValue.of(LocalDateTime.parse(s)))
+      when     <- wire.showtime.flatMap(ScraperParse.isoDateTime)
     } yield Session(cinemaId, id, when, wire.screenName, formatOf(wire.attributes))
 
   /** A session's attribute names (the site cuts them to ten characters: "Audio D", "Sub Cinema") as the format tags

@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{CinemaScraper, DayPickerProgramme, ListingLedger, OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies}
-import tools.{HttpFetch, TimeValue}
+import tools.HttpFetch
 
 /**
  * Sanocki Dom Kultury (Kino SDK, Sanok) — ticketed via the MSI / Bilety24
@@ -75,7 +75,7 @@ object KinoSDKSanokClient {
    *  the trailing "więcej dni / KALENDARZ" entry has an empty `datetime` we skip. */
   private def pickerDates(doc: Document): Seq[LocalDate] =
     doc.select("ul.options-list time[datetime]").asScala.toSeq
-      .flatMap(el => TimeValue.of(LocalDate.parse(el.attr("datetime"))))
+      .flatMap(el => ScrapeClock.isoDate(el.attr("datetime")))
 
   /** Parse one day's listing into raw slots, stamping `date` (the day the
    *  listing was scoped to) onto each screening time. Reads only the desktop
