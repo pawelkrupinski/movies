@@ -297,7 +297,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/hooks/lint-registry-missing` | The repo-reading specs the lint registry (scripts/hooks/lint-registry.tsv) has no row for, as `<module>:<package.Spec>`, one a line | `scripts/hooks/lint-registry-missing` | 4 tools | - | KEEP |
 | `scripts/hooks/post-commit` | Post-commit: the commit rules the landing checks judge, run over the commit just made | `scripts/hooks/post-commit` | 1 tool | post-commit-test.sh | KEEP |
 | `scripts/hooks/pre-commit` | Pre-commit: no commit is made in the root checkout (the clone's main worktree) | `scripts/hooks/pre-commit` | wf main, precommit-check; hook amend-guard; agentctl; skill CLAUDE.md, agent-ops; 6 tools | pre_commit_test.py | Python |
-| `scripts/hooks/pre-push` | Pre-push: the checks that fail CI in seconds, run here in seconds, for what this push changes | `scripts/hooks/pre-push` | wf ci, identity-findings-report, live-sites +5; hook lint-registry-missing, pre-push-capabilities; agentctl; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 122 tools | pre-push-test.sh | Python |
+| `scripts/hooks/pre-push` | Pre-push: the checks that fail CI in seconds, run here in seconds, for what this push changes | `scripts/hooks/pre-push` | wf ci, identity-findings-report, live-sites +5; hook lint-registry-missing, pre-push-capabilities; agentctl; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 123 tools | pre-push-test.sh | Python |
 | `scripts/install-hooks.sh` | Point this clone's git hooks at scripts/hooks (the pre-push checks — see scripts/hooks/pre-push) | `scripts/install-hooks.sh` | hook pre-push; skill CLAUDE.md, agent-ops; 2 tools | install-hooks-test.sh | KEEP |
 | `scripts/js-quality-report` | The JS/TS quality report: complexity, length, clones and coupling of the production JS/TS (a name for js_quality_report.py) | `scripts/js-quality-report` | hook pre-push; skill CLAUDE.md, test-layers; 10 tools | js_quality_report_test.py | KEEP |
 | `scripts/js_quality_report.py` | The JS/TS quality report: complexity, length, clones and coupling of the production JS/TS | `scripts/js_quality_report.py` | skill CLAUDE.md; 5 tools | js_quality_report_test.py | Python |
@@ -757,8 +757,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/bin/backtest_rules.py` | The alert backtest's RULES: the alerts and recordings the tree defines (the Prometheus rule files and the | `imported` | 3 tools | - | Python |
 | `infra/bin/backtest_run.py` | One alert backtest, start to finish (infra/bin/backtest-alerts): the window, the alerts asked for, each alert's | `imported` | 2 tools | - | Python |
 | `infra/bin/backtest_series.py` | The alert backtest's PURE arithmetic over time series (infra/bin/backtest-alerts; unit-tested in | `imported` | 4 tools | - | Python |
-| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +20; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 309 tools | check_test.py | MIGRATE |
-| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +20; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 309 tools | check_test.py | Python |
+| `infra/bin/check` | The gate for infra/: everything this tree can be verified for without touching a live machine | `infra/bin/check` | wf android, ci, convergence-daily +20; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 310 tools | check_test.py | MIGRATE |
+| `infra/bin/check.py` | The gate for infra/: everything this tree can be verified for without touching a live machine. | `infra/bin/check.py` | wf android, ci, convergence-daily +20; hook lint-registry-missing, pre-push, pre-push-capabilities; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 310 tools | check_test.py | Python |
 | `infra/bin/check_gate.py` | The running gate of infra/bin/check: how a step's commands run (from infra/, nix's bin first on their PATH), what a | `imported` | 3 tools | check_gate_test.py | Python |
 | `infra/bin/check_hosts.py` | infra/bin/check's steps that ask the flake about each host: its toplevel derivation, then three questions `nix eval` | `imported` | 1 tool | - | Python |
 | `infra/bin/check_steps.py` | infra/bin/check's offline steps: terraform, the dashboard's plists and its lint + tests, and the test/ scripts (what | `imported` | 1 tool | - | Python |
@@ -862,7 +862,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (199)
+## Dev (200)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -876,6 +876,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci_wait_runners.py` | THE EFFECT EDGE of ci-wait (ci_wait.py decides, this runs): gh and git through the injected Runner, each bounded -- | `imported` | 2 tools | - | Python |
 | `scripts/class-cycles` | The class cycles of one package (CLAUDE.md, Design rules; the library's ClassCyclesReport, `sbt couplingClassCycles`) (a name for class_cycles.py) | `scripts/class-cycles` | skill CLAUDE.md, identity-investigation; 2 tools | class_cycles_test.py | KEEP |
 | `scripts/class_cycles.py` | The class cycles of one package (CLAUDE.md, Design rules; the library's ClassCyclesReport, `sbt couplingClassCycles`) | `scripts/class_cycles.py` | 1 tool | class_cycles_test.py | Python |
+| `scripts/concept-gate` | The concept duplication gate: one concept written twice under other names or literals, Python and JS/TS (entry; the gate is the shared library's ratchets.concept_gate) | `scripts/concept-gate` | hook pre-push; skill CLAUDE.md; 3 tools | - | - |
 | `scripts/coverage-touched` | Coverage of the methods a change touches (scoverage; a report, never a gate; a name for coverage_touched.py) | `scripts/coverage-touched` | skill test-layers; 5 tools | coverage_touched_test.py | KEEP |
 | `scripts/coverage_touched.py` | Coverage of the methods a change touches (scoverage; a report, never a gate) | `scripts/coverage_touched.py` | 2 tools | coverage_touched_test.py | Python |
 | `scripts/dead-code` | The dead-code finder (CLAUDE.md, "Cleanup and displaced-code audit"): production classes, objects and methods nothing calls, ranked | `scripts/dead-code` | skill test-layers; 2 tools | dead-code-test.sh | KEEP |
