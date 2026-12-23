@@ -30,7 +30,6 @@ LEGS = "scala|android|android-instrumented|device|swift|ios"
 # up JAVA_TOOL_OPTIONS: ..." banner (and JDK_JAVA_OPTIONS' "NOTE: Picked up ..." likewise), never the version (Order
 # independence #111: "java is unreadable" on every self-hosted leg)
 JAVA_VERSION = re.compile(r'[^ ]+ version "([0-9]+)[."+]')
-STDERR_OF = {True: ci_machine.STDOUT, False: ci_machine.DEVNULL}  # `merged`: the stderr a captured command gets
 NETWORKED = ("scala", "android", "android-instrumented")
 
 
@@ -66,7 +65,7 @@ class RunnerProbe:
     def output(self, argv: Sequence[str], merged: bool = False) -> str:
         """`argv`'s stdout (with its stderr when `merged`, else stderr dropped), as `$( )` gives it; "" if it cannot run."""
         try:
-            done = ci_machine.run(argv, stdout=ci_machine.PIPE, stderr=STDERR_OF[merged])
+            done = ci_machine.run(argv, stdout=ci_machine.PIPE, stderr=ci_machine.STDOUT if merged else ci_machine.DEVNULL)
         except OSError:
             return ""
         return done.stdout.rstrip("\n")
