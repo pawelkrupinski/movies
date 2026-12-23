@@ -6,7 +6,7 @@ names that start them are pre_push_registry's."""
 from __future__ import annotations
 
 import re
-from typing import Callable, List
+from typing import Callable, List, Optional
 
 from processes import machine
 from pre_push_hook.checks.pre_push_check import (Check, NODE_FIX, PYTHON_FIX, STDERR, from_to_end, tail, with_following,
@@ -290,55 +290,56 @@ def judgements(c: Check) -> int:
     return c.run(argv)
 
 
+def missing_tool(c: Check, name: str, script: str, nothing: str, test: str = "-f") -> Optional[int]:
+    """The status that ends check `name` before it runs `script` -- 1 when python3 is missing (it BLOCKS), 0 with a
+    warning when this tree has no `script` (`test` is the `[` flag it must pass) -- or None when the check can run."""
+    if not c.need(name, "python3", PYTHON_FIX):
+        return 1
+    if not c.holds(test, script):
+        c.say.warn(f"{name}: this tree has no {script}: {nothing}")
+        return 0
+    return None
+
+
 def mobilequality(c: Check) -> int:
     # THE SWIFT AND KOTLIN QUALITY RATCHETS: lizard is scripts/python-venv's to build, once per lock and OUTSIDE the
     # checkout (~/.cache/kinowo-python-venvs); a venv that cannot be built fails the check with its fix (BLOCKS)
-    if not c.need("mobilequality", "python3", PYTHON_FIX):
-        return 1
-    if not c.holds("-x", "scripts/mobile-quality-report"):
-        c.say.warn("mobilequality: this tree has no scripts/mobile-quality-report: nothing to measure")
-        return 0
+    ended = missing_tool(c, "mobilequality", "scripts/mobile-quality-report", "nothing to measure", "-x")
+    if ended is not None:
+        return ended
     return worst([c.run(["scripts/mobile-quality-report", "--check", *c.range_args()], out=STDERR),
                   design_rules(c, "swift,kotlin")])  # the general design rules over mobile_facts.py's Swift and Kotlin
 
 
 def python_report(c: Check, name: str, script: str, check: str = "--check") -> int:
     # a pure-python3 ratchet report (`<script> --check`, or its `check` command): a missing python3 BLOCKS
-    if not c.need(name, "python3", PYTHON_FIX):
-        return 1
-    if not c.holds("-f", script):
-        c.say.warn(f"{name}: this tree has no {script}: nothing to gate")
-        return 0
+    ended = missing_tool(c, name, script, "nothing to gate")
+    if ended is not None:
+        return ended
     return int(c.run([script, check, *c.range_args()], out=STDERR) != 0)
 
 
 def docrefs(c: Check) -> int:
     # the living docs name no missing path (the header's `docrefs`)
-    if not c.need("docrefs", "python3", PYTHON_FIX):
-        return 1
-    if not c.holds("-f", "scripts/ci/doc_refs.py"):
-        c.say.warn("docrefs: this tree has no scripts/ci/doc_refs.py: nothing to check")
-        return 0
+    ended = missing_tool(c, "docrefs", "scripts/ci/doc_refs.py", "nothing to check")
+    if ended is not None:
+        return ended
     return c.run(["python3", "scripts/ci/doc_refs.py"])
 
 
 def catalogue(c: Check) -> int:
     # docs/tools.md is rendered from every tool, workflow, hook and skill (the header's `catalogue`)
-    if not c.need("catalogue", "python3", PYTHON_FIX):
-        return 1
-    if not c.holds("-f", "scripts/tool_catalogue.py"):
-        c.say.warn("catalogue: this tree has no scripts/tool_catalogue.py: nothing to check")
-        return 0
+    ended = missing_tool(c, "catalogue", "scripts/tool_catalogue.py", "nothing to check")
+    if ended is not None:
+        return ended
     return c.run(["python3", "scripts/tool_catalogue.py", "--check"])
 
 
 def shellgate(c: Check) -> int:
     # THE SHELL MIGRATION GATE: a shell tool past a limit is migrated to Python, never admitted
-    if not c.need("shellgate", "python3", PYTHON_FIX):
-        return 1
-    if not c.holds("-f", "scripts/design-rules/shell_gate.py"):
-        c.say.warn("shellgate: this tree has no scripts/design-rules/shell_gate.py: nothing to gate")
-        return 0
+    ended = missing_tool(c, "shellgate", "scripts/design-rules/shell_gate.py", "nothing to gate")
+    if ended is not None:
+        return ended
     return int(c.run(["python3", "scripts/design-rules/shell_gate.py", "check", *c.range_args()], out=STDERR) != 0)
 
 
