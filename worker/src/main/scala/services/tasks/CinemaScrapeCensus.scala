@@ -6,6 +6,7 @@ import scala.concurrent.duration.*
 
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
+import services.metrics.PlainGauge
 import models.{Cinema, Country}
 import services.cinemas.common.CinemaScraper
 import services.freshness.FreshnessStore
@@ -137,34 +138,18 @@ object CinemaScrapeCensus {
    *  each carrying the standard leading `country` label. Called once when the
    *  shared worker registry is built. */
   def gauges(registry: PrometheusRegistry): (Gauge, Gauge) = {
-    val oldestAge = Gauge.builder()
-      .name(OldestAgeName)
-      .help("Seconds since the LEAST recently scraped cinema last scraped successfully, per country — the roster's worst-case staleness. Rides just under the country's scrape window in a sawtooth when healthy; climbs in a straight diagonal when the reaper isn't draining the backlog or a cinema fails every attempt (a failure never marks freshness). Cinemas that have never scraped carry no age and are counted separately by kinowo_worker_cinema_scrape_never_scraped.")
-      .labelNames("country")
-      .register(registry)
-    val neverScraped = Gauge.builder()
-      .name(NeverScrapedName)
-      .help("Cinemas in this country's roster with no successful scrape at all, per country. Held apart from the oldest-age gauge because a never-scraped cinema has no age — folding it in would either read as 0s (hiding the worst case) or need a sentinel that flattens the chart. Non-zero right after a cinema is added and expected to fall to 0; a stuck non-zero is a cinema that has never once worked.")
-      .labelNames("country")
-      .register(registry)
+    val oldestAge = PlainGauge.register(registry, OldestAgeName, "Seconds since the LEAST recently scraped cinema last scraped successfully, per country — the roster's worst-case staleness. Rides just under the country's scrape window in a sawtooth when healthy; climbs in a straight diagonal when the reaper isn't draining the backlog or a cinema fails every attempt (a failure never marks freshness). Cinemas that have never scraped carry no age and are counted separately by kinowo_worker_cinema_scrape_never_scraped.", "country")
+    val neverScraped = PlainGauge.register(registry, NeverScrapedName, "Cinemas in this country's roster with no successful scrape at all, per country. Held apart from the oldest-age gauge because a never-scraped cinema has no age — folding it in would either read as 0s (hiding the worst case) or need a sentinel that flattens the chart. Non-zero right after a cinema is added and expected to fall to 0; a stuck non-zero is a cinema that has never once worked.", "country")
     (oldestAge, neverScraped)
   }
 
   /** The scraped cinemas' median and p90 age, beside the oldest — `country`, `quantile`. */
   def ageQuantileGauge(registry: PrometheusRegistry): Gauge =
-    Gauge.builder()
-      .name(AgeQuantileName)
-      .help("Quantiles (quantile=0.5, 0.9) of the seconds since each cinema in this country's roster last scraped successfully, per country. Read beside kinowo_worker_cinema_scrape_oldest_age_seconds: one broken venue moves the maximum and leaves these flat, while a whole group of venues that stops coming due moves the p90 first. Never-scraped cinemas carry no age and are left out; an empty or never-scraped roster reads 0.")
-      .labelNames("country", "quantile")
-      .register(registry)
+    PlainGauge.register(registry, AgeQuantileName, "Quantiles (quantile=0.5, 0.9) of the seconds since each cinema in this country's roster last scraped successfully, per country. Read beside kinowo_worker_cinema_scrape_oldest_age_seconds: one broken venue moves the maximum and leaves these flat, while a whole group of venues that stops coming due moves the p90 first. Never-scraped cinemas carry no age and are left out; an empty or never-scraped roster reads 0.", "country", "quantile")
 
   /** How many venues are due for a scrape right now — `country`, `mode` (direct | chunked). */
   def dueVenuesGauge(registry: PrometheusRegistry): Gauge =
-    Gauge.builder()
-      .name(DueVenuesName)
-      .help("Venues the scrape due schedule (the ScrapeReaper's DueWindow) calls due right now, per country and mode (direct = scraped in one task, chunked = fanned out over ScrapeChunk tasks). Never-scraped venues count as due; so does a chunked venue whose run is still in flight, which the reaper itself skips. Zero for hours means nothing came due — idle scrape tasks then are the schedule, not a stall.")
-      .labelNames("country", "mode")
-      .register(registry)
+    PlainGauge.register(registry, DueVenuesName, "Venues the scrape due schedule (the ScrapeReaper's DueWindow) calls due right now, per country and mode (direct = scraped in one task, chunked = fanned out over ScrapeChunk tasks). Never-scraped venues count as due; so does a chunked venue whose run is still in flight, which the reaper itself skips. Zero for hours means nothing came due — idle scrape tasks then are the schedule, not a stall.", "country", "mode")
 
   /** Once a minute — the same cadence the [[services.tasks.ScrapeReaper]] ticks
    *  at, so the sawtooth's resets land on the sample grid rather than being

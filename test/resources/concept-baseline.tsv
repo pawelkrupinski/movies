@@ -10,7 +10,7 @@
 limit	concepts-total	0
 concepts-total	js	4
 concepts-total	py	84
-concepts-total	scala	132
+concepts-total	scala	128
 # where the members are (never judged: re-recorded by every update the total allows)
 concepts	.github/scripts/convergence_release.py	1
 concepts	android/scripts/store_graphics.py	1
@@ -171,11 +171,7 @@ concepts	worker/src/main/scala/services/enrichment/RottenTomatoesClient.scala	3
 concepts	worker/src/main/scala/services/enrichment/SiteRatings.scala	2
 concepts	worker/src/main/scala/services/freshness/FreshnessStore.scala	1
 concepts	worker/src/main/scala/services/lookupfill/LookupFill.scala	1
-concepts	worker/src/main/scala/services/metrics/worker/RetiredVenueCensus.scala	1
 concepts	worker/src/main/scala/services/sharecards/PosterPipeline.scala	1
-concepts	worker/src/main/scala/services/tasks/CinemaContentCensus.scala	1
-concepts	worker/src/main/scala/services/tasks/CinemaScrapeCensus.scala	1
-concepts	worker/src/main/scala/services/tasks/RatingRunCensus.scala	1
 concepts	worker/src/main/scala/services/tmdb/FamilyAnswerBson.scala	2
 concepts	worker/src/main/scala/services/tmdb/ShadowedWritesTmdbDocuments.scala	2
 concepts	worker/src/main/scala/services/tmdb/TmdbStore.scala	3

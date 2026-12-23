@@ -7,6 +7,7 @@ import scala.jdk.CollectionConverters.*
 
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
+import services.metrics.PlainGauge
 import models.{BarrenAttempt, ContentStamp, Country, SuccessfulScrape}
 import services.cinemas.common.CinemaScraper
 import services.metrics.worker.SampledCensus
@@ -232,30 +233,14 @@ object CinemaContentCensus {
   }
 
   def gauges(registry: PrometheusRegistry): (Gauge, Gauge) = {
-    val oldestAge = Gauge.builder()
-      .name(OldestAgeName)
-      .help("Seconds since the longest-quiet cinema last produced ANY films, per country. Distinct from kinowo_worker_cinema_scrape_oldest_age_seconds, which only says whether a cinema is still being SCRAPED: a venue whose parser has stopped matching scrapes perfectly and returns nothing, so it stays fresh there while climbing here. A season-long closure climbs too, so this is a prompt to look, not an outage on its own.")
-      .labelNames("country")
-      .register(registry)
-    val neverContent = Gauge.builder()
-      .name(NeverContentName)
-      .help("Cinemas in this country's roster that have never once recorded a content-bearing scrape. Held apart from the oldest-age gauge because a cinema with no content has no age to report. Expected non-zero — dormant venues live here too — so watch it for STEPS: one more cinema falling silent while the rest of the roster keeps producing is what a drifted selector looks like.")
-      .labelNames("country")
-      .register(registry)
+    val oldestAge = PlainGauge.register(registry, OldestAgeName, "Seconds since the longest-quiet cinema last produced ANY films, per country. Distinct from kinowo_worker_cinema_scrape_oldest_age_seconds, which only says whether a cinema is still being SCRAPED: a venue whose parser has stopped matching scrapes perfectly and returns nothing, so it stays fresh there while climbing here. A season-long closure climbs too, so this is a prompt to look, not an outage on its own.", "country")
+    val neverContent = PlainGauge.register(registry, NeverContentName, "Cinemas in this country's roster that have never once recorded a content-bearing scrape. Held apart from the oldest-age gauge because a cinema with no content has no age to report. Expected non-zero — dormant venues live here too — so watch it for STEPS: one more cinema falling silent while the rest of the roster keeps producing is what a drifted selector looks like.", "country")
     (oldestAge, neverContent)
   }
 
-  def staleVenuesGauge(registry: PrometheusRegistry): Gauge = Gauge.builder()
-    .name(StaleVenuesName)
-    .help("Cinemas in this country's roster whose last content-bearing scrape is more than 7 days old (never-content venues excluded: kinowo_worker_cinema_never_content counts those; so are venues whose own page last said they have no schedule). Most sources cannot say a venue is closed, so a season's dormant venues still sit here: watch it GROW day over day, which is what a parser break across a client's venues looks like.")
-    .labelNames("country")
-    .register(registry)
+  def staleVenuesGauge(registry: PrometheusRegistry): Gauge = PlainGauge.register(registry, StaleVenuesName, "Cinemas in this country's roster whose last content-bearing scrape is more than 7 days old (never-content venues excluded: kinowo_worker_cinema_never_content counts those; so are venues whose own page last said they have no schedule). Most sources cannot say a venue is closed, so a season's dormant venues still sit here: watch it GROW day over day, which is what a parser break across a client's venues looks like.", "country")
 
-  def notReopenedGauge(registry: PrometheusRegistry): Gauge = Gauge.builder()
-    .name(NotReopenedName)
-    .help("Seasonal cinemas (open-air screens, drive-ins) in this country's roster that are in season but have listed nothing this season by its halfway point. A late opener lists by then, so each one is likely closed for good or a parser that broke over winter: check the venue's site and retire the closed ones. Held out of kinowo_worker_cinema_content_stale_venues, where they all turned stale on the same day a year.")
-    .labelNames("country")
-    .register(registry)
+  def notReopenedGauge(registry: PrometheusRegistry): Gauge = PlainGauge.register(registry, NotReopenedName, "Seasonal cinemas (open-air screens, drive-ins) in this country's roster that are in season but have listed nothing this season by its halfway point. A late opener lists by then, so each one is likely closed for good or a parser that broke over winter: check the venue's site and retire the closed ones. Held out of kinowo_worker_cinema_content_stale_venues, where they all turned stale on the same day a year.", "country")
 
   /** Every 30 minutes: the measured thing moves in days. A reading reads nothing but the stamps held here. */
   val DefaultSampleInterval: FiniteDuration = 30.minutes

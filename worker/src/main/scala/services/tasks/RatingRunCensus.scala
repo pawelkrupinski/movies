@@ -6,6 +6,7 @@ import scala.concurrent.duration.*
 
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
+import services.metrics.PlainGauge
 import models.FreshnessKind
 import models.{CacheKey, TmdbId}
 import models.{Country, MovieRecord}
@@ -109,16 +110,8 @@ object RatingRunCensus {
    *  (leading `country` label, then `site`) — the never-run backlog count and the
    *  oldest-waiting age. Called once when the shared worker registry is built. */
   def gauges(registry: PrometheusRegistry): (Gauge, Gauge) = {
-    val notRun = Gauge.builder()
-      .name(NotRunName)
-      .help("TMDB-resolved films eligible for this rating site whose first run hasn't happened yet (no freshness stamp), by country and site. A site that never runs keeps a non-zero backlog here.")
-      .labelNames("country", "site")
-      .register(registry)
-    val oldestAge = Gauge.builder()
-      .name(OldestAgeName)
-      .help("Seconds the OLDEST resolved-but-never-run film has waited, by country and rating site — the never-run latency the first-attempt histogram can't show (it only times runs that happened). Measured from the film's TMDB resolution, or from when this worker first saw the row stuck when it has no tmdbId to date that from (IMDb is eligible on an imdbId alone), so the line climbs for every backlog rather than only the tmdbId-keyed ones. The no-tmdbId fallback restarts at 0 after a worker restart.")
-      .labelNames("country", "site")
-      .register(registry)
+    val notRun = PlainGauge.register(registry, NotRunName, "TMDB-resolved films eligible for this rating site whose first run hasn't happened yet (no freshness stamp), by country and site. A site that never runs keeps a non-zero backlog here.", "country", "site")
+    val oldestAge = PlainGauge.register(registry, OldestAgeName, "Seconds the OLDEST resolved-but-never-run film has waited, by country and rating site — the never-run latency the first-attempt histogram can't show (it only times runs that happened). Measured from the film's TMDB resolution, or from when this worker first saw the row stuck when it has no tmdbId to date that from (IMDb is eligible on an imdbId alone), so the line climbs for every backlog rather than only the tmdbId-keyed ones. The no-tmdbId fallback restarts at 0 after a worker restart.", "country", "site")
     (notRun, oldestAge)
   }
 

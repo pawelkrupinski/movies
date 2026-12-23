@@ -2221,6 +2221,7 @@ services.lookupfill.VenueDetails	collaborator
 services.metrics.CacheGauge	collaborator
 services.metrics.JvmProcessMetrics	collaborator
 services.metrics.LogLevelMetrics	collaborator
+services.metrics.PlainGauge	collaborator
 services.metrics.PrometheusExposition	collaborator
 services.metrics.ScheduledTickMetrics	collaborator
 services.metrics.web.LastCalledGauge	collaborator

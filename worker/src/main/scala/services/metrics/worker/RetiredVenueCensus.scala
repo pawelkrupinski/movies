@@ -4,6 +4,7 @@ import scala.concurrent.duration.*
 
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
+import services.metrics.PlainGauge
 import models.Country
 import services.movies.{RetiredVenueRows, ScreeningsRepository, SideRowId, SlotsRepository}
 import tools.ThreadPools
@@ -79,16 +80,8 @@ object RetiredVenueCensus {
 
   /** The two shared gauges every country's census writes into, registered once. */
   def gauges(registry: PrometheusRegistry): (Gauge, Gauge) = {
-    val rows = Gauge.builder()
-      .name(RowsName)
-      .help("Side-collection rows (collection=screenings|movie_slots) filed under a venue this country's roster no longer lists, by country. Nothing serves them, and only the daily retired-venue sweep (RetiredVenueRows) deletes them: before it, Kino Etiuda OBK's rows stayed for days after it left the PL roster, invisible. Zero is healthy; above zero for over two days (the cleanup's 24h grace plus its daily tick) means a removed venue's rows outlived it. Read at boot, after each cleanup and daily, id-only; a failed read keeps the last value. Alerted by RetiredVenueRowsLingering.")
-      .labelNames("country", "collection")
-      .register(registry)
-    val future = Gauge.builder()
-      .name(FutureShowtimesName)
-      .help("Upcoming showtimes on screenings rows filed under a venue this country's roster no longer lists, by country — how much of kinowo_worker_retired_venue_side_rows every census reading the side collections raw still counts as live. Zero is healthy.")
-      .labelNames("country")
-      .register(registry)
+    val rows = PlainGauge.register(registry, RowsName, "Side-collection rows (collection=screenings|movie_slots) filed under a venue this country's roster no longer lists, by country. Nothing serves them, and only the daily retired-venue sweep (RetiredVenueRows) deletes them: before it, Kino Etiuda OBK's rows stayed for days after it left the PL roster, invisible. Zero is healthy; above zero for over two days (the cleanup's 24h grace plus its daily tick) means a removed venue's rows outlived it. Read at boot, after each cleanup and daily, id-only; a failed read keeps the last value. Alerted by RetiredVenueRowsLingering.", "country", "collection")
+    val future = PlainGauge.register(registry, FutureShowtimesName, "Upcoming showtimes on screenings rows filed under a venue this country's roster no longer lists, by country — how much of kinowo_worker_retired_venue_side_rows every census reading the side collections raw still counts as live. Zero is healthy.", "country")
     (rows, future)
   }
 }
