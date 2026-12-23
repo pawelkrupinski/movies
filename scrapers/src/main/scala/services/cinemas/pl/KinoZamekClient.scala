@@ -228,9 +228,13 @@ object KinoZamekClient {
     * Michael Curtiz") are bold on the season pages, so stopping at the next bold
     * paragraph would stop before reading any of them. */
   private def directorAfter(paragraphs: Seq[Paragraph], index: Int): Seq[String] =
+    namesAfter(paragraphs, index) { case Paragraph(DirectorLine(names), _) => names }
+
+  /** The comma-separated names of the first line `labelled` reads in the block of the screening at `index`. */
+  private def namesAfter(paragraphs: Seq[Paragraph], index: Int)(labelled: PartialFunction[Paragraph, String]): Seq[String] =
     paragraphs.drop(index + 1)
       .takeWhile(p => ScreeningLine.findFirstMatchIn(p.text).isEmpty)
-      .collectFirst { case Paragraph(DirectorLine(names), _) => names }
+      .collectFirst(labelled)
       .toSeq
       .flatMap(ScraperParse.commaItems)
 
@@ -238,11 +242,7 @@ object KinoZamekClient {
     * left unread on purpose: carried, a venue's year and running time joined the umbrella "Wenecja" film to another
     * 2022 / 90 min film of the same director (expected-schedules.txt). */
   private def castAfter(paragraphs: Seq[Paragraph], index: Int): Seq[String] =
-    paragraphs.drop(index + 1)
-      .takeWhile(p => ScreeningLine.findFirstMatchIn(p.text).isEmpty)
-      .collectFirst { case Paragraph(CastLine(names), _) => names }
-      .toSeq
-      .flatMap(ScraperParse.commaItems)
+    namesAfter(paragraphs, index) { case Paragraph(CastLine(names), _) => names }
 
   /** The dates in `p.event-details` (`12-06-2026, 13-06-2026, …`) — the only
     * place on the page that carries a year. */
