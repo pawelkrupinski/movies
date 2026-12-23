@@ -1,6 +1,5 @@
 package controllers
 
-import clients.tools.FixtureFile
 import models.{City, CitySlug, Helios, ImdbId, MovieRecord, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -53,7 +52,10 @@ class BrowseFilterParamsSpec extends AnyFlatSpec with Matchers {
   it should "only emit params the routes file actually binds" in {
     // Off the classpath, not the filesystem — the spec's working directory
     // differs between an sbt module run and a full-build run.
-    val line = FixtureFile.resource("routes").linesIterator.find(_.contains("/:city/movies"))
+    val stream = getClass.getResourceAsStream("/routes")
+    stream should not be null
+    val source = scala.io.Source.fromInputStream(stream)
+    val line = try source.getLines().find(_.contains("/:city/movies")) finally source.close()
     line.isDefined shouldBe true
 
     // `browse(city: String, country: Option[String] ?= None, …)` — take every

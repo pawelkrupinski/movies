@@ -1,6 +1,5 @@
 package controllers
 
-import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers._
@@ -90,7 +89,8 @@ class LegalControllerSpec extends AnyFlatSpec with Matchers {
   // route gone the path falls to the `/:city` catch-all, which 404s an unknown
   // slug (see CityTrailingSlashRedirectSpec).
   "the routes file" should "no longer serve the pre-i18n /polityka-prywatnosci path" in {
-    val paths = FixtureFile.resource("routes").linesIterator.filter(_.startsWith("GET ")).map(_.split("\\s+")(1)).toList
+    val source = scala.io.Source.fromInputStream(getClass.getResourceAsStream("/routes"))
+    val paths  = try source.getLines().filter(_.startsWith("GET ")).map(_.split("\\s+")(1)).toList finally source.close()
     paths should contain ("/privacy-policy")
     paths should not contain "/polityka-prywatnosci"
   }

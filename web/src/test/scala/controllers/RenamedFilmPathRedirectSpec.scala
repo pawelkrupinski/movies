@@ -1,6 +1,5 @@
 package controllers
 
-import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
@@ -80,7 +79,10 @@ class RenamedFilmPathRedirectSpec extends AnyFlatSpec with Matchers {
   // REACHABLE — without these lines the actions above are dead code that no
   // request can ever land on, and every link minted before the rename 404s.
   "the routes file" should "still bind both pre-rename addresses" in {
-    val lines = FixtureFile.resource("routes").linesIterator.toList
+    val stream = getClass.getResourceAsStream("/routes")
+    stream should not be null
+    val source = scala.io.Source.fromInputStream(stream)
+    val lines  = try source.getLines().toList finally source.close()
 
     lines.exists(_.startsWith("GET     /:city/film "))    shouldBe true
     lines.exists(_.contains("/:city/film/*rest"))         shouldBe true

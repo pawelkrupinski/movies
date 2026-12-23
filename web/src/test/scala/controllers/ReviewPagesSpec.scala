@@ -1,6 +1,5 @@
 package controllers
 
-import clients.tools.FixtureFile
 import models.{Country, ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -410,7 +409,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
   }
 
   "every review page" should "show 20 cards unless asked for more, the routes' default the one its links leave out" in {
-    val routes = FixtureFile.resource("routes").linesIterator.filter(_.contains("/debug/review")).toSeq
+    val routes = scala.io.Source.fromResource("routes").getLines().filter(_.contains("/debug/review")).toSeq
     val limits = routes.flatMap(line => """limit: Int \?= (\w+)""".r.findFirstMatchIn(line).map(_.group(1)))
     limits should have size 4                                       // the queue, the matchable, recent and Agent-judged pages
     limits.distinct shouldBe Seq(ReviewView.DefaultLimit.toString)

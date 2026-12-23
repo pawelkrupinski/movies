@@ -1,6 +1,5 @@
 package modules
 
-import clients.tools.FixtureFile
 import models.UserId
 
 import tools.SpecTimeouts
@@ -307,7 +306,7 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
     withClue("declared but not served: ") { (StateChangingGets.keySet -- served.filter(_._1 == "GET").toSet) shouldBe empty }
     // Read off the routes file itself: most GET handlers are not wired here, so the
     // router cannot be asked for their tags. A modifier binds to the NEXT route line.
-    val lines = FixtureFile.resource("routes").linesIterator.map(_.trim).filter(l => l.nonEmpty && !l.startsWith("#")).toSeq
+    val lines = scala.io.Source.fromResource("routes").getLines().map(_.trim).filter(l => l.nonEmpty && !l.startsWith("#")).toSeq
     val marked = lines.sliding(2).collect {
       case Seq(modifier, route) if modifier.startsWith("+") && modifier.split("\\s+").contains("siteonly") =>
         val Array(verb, path) = route.split("\\s+").take(2)
