@@ -41,6 +41,13 @@ class PlanTest(PlanCase):
             os.remove(legacy)
         self.assertPlans(["eslint", "jsquality", "sbt"], ["web/src/main/assets/js/a.js"], {"KINOWO_PRE_PUSH_LEGACY": "1"})
 
+    def test_a_vendored_library_measure_selects_every_gate_it_measures(self):
+        # 2026-12-23: the v0.38.0 bump changed vendor/ratchets/python/ratchets/py_functions.py (the Python cognitive
+        # measure) and the hook ran no pyquality; the vendored file_quality engine likewise selected no configquality
+        plan = self.plan("--plan", ["vendor/ratchets/python/ratchets/py_functions.py"])
+        self.assertIn("pyquality", plan)
+        self.assertIn("configquality", plan)
+
     def test_the_browser_assets(self):
         self.assertPlans(["eslint", "jsquality", "sbt"], ["web/src/main/assets/js/a.js"])
         self.assertPlans(["eslint"], ["page-tests-playwright/tests/a.ts"])

@@ -137,7 +137,8 @@ PY_QUALITY = tuple(tree + ".py" for tree in PYTHON_TREES) + (
     "test/resources/design-rules.tsv", "test/resources/design-baseline.tsv", "test/resources/design-exemptions.tsv",
     "test/resources/design-introductions.tsv",
     "test/resources/quality-exceptions.tsv",
-    "pyrightconfig.json")
+    "pyrightconfig.json",
+    "vendor/ratchets/*")  # the measures and engine every Python gate runs (2026-12-23: a bump of them ran none)
 
 
 def coupling_paths(paths: Iterable[str]) -> List[str]:

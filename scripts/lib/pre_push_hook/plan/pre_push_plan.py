@@ -61,7 +61,7 @@ BY_PATTERN = (
                        "test/resources/terraform-quality-baseline.tsv", "test/resources/twirl-quality-baseline.tsv",
                        "scripts/ci/file_quality_report.py", "ratchets.tsv", "scripts/config-quality-report",
                        "scripts/lib/code_tools/clone_groups.py", "scripts/lib/code_tools/quality_report.py",
-                       "test/resources/design-rules.tsv")),
+                       "test/resources/design-rules.tsv", "vendor/ratchets/*")),
     ("nosync", ("*.scala", "*.kt", "*.kts", "*.java", "test/resources/synchronized-baseline.tsv", "scripts/ci/nosync_*",
                 "scripts/nosync-report", "scripts/ci/ratchet_report_cli.py",
                 "test/resources/sleep-exceptions.tsv", "test/resources/concurrency-exceptions.tsv", "scripts/design-rules/sleep_rule.py",

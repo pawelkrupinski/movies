@@ -35,7 +35,7 @@ before them (2026-11-17, "B1"). The checks:
   `pyquality`   THE PYTHON QUALITY RATCHET (CLAUDE.md, "Code quality ratchets"), on a change to a Python tool under
                 scripts/, .github/scripts/, infra/bin/, infra/nix/bin/, infra/nix/files/, android/ or ios/scripts/ (a .py, or an
                 extension-less file with a python shebang), its baseline, the
-                measure or pyrightconfig.json (py_quality_paths): scripts/py-quality-report --check (scripts/py_quality_report.py) measures every one
+                measure, the vendored library or pyrightconfig.json (py_quality_paths): scripts/py-quality-report --check (scripts/py_quality_report.py) measures every one
                 (stdlib ast + tokenize: cognitive / cyclomatic 10, inner defs 2, function 50 lines, file 500, clones 50
                 tokens, fan-out 9, no import cycle; ~1 s) and strict pyright over the push's own .py files, and
                 the library's ratchets.py_quality holds them to test/resources/py-quality-baseline.tsv -- no new row
