@@ -48,10 +48,10 @@ class PlanTest(PlanCase):
         self.assertIn("pyquality", plan)
         self.assertIn("configquality", plan)
 
-    def test_the_concept_gate_reads_the_held_python_and_the_production_js(self):
+    def test_the_concept_gate_reads_the_held_python_and_the_production_js_and_scala(self):
         # the owner, 2026-12-23: concept duplication ratcheted (scripts/concept-gate); a self-test or a page test is not read
         for path in ["scripts/x.py", "scripts/a-python-tool", "infra/bin/x.py", "web/src/main/assets/js/a.js",
-                     "infra/version-dashboard/src/a.ts", "test/resources/concept-baseline.tsv",
+                     "infra/version-dashboard/src/a.ts", "test/resources/concept-baseline.tsv", "worker/src/main/scala/services/A.scala",
                      "test/resources/concept-exceptions.tsv", "scripts/concept-gate", "vendor/ratchets/python/ratchets/concept_gate.py"]:
             self.assertIn("concepts", self.plan("--plan", [path]), path)
         for path in ["scripts/x_test.py", "scripts/a-tool", "page-tests-playwright/tests/a.ts", "docs/README.md"]:
@@ -91,13 +91,13 @@ class PlanTest(PlanCase):
         self.assertPlans(["docrefs"], ["docs/a.md"])
 
     def test_the_identity_area(self):
-        self.assertPlans(["driftguards", "nosync", "sbt", "identity"], ["identity/src/main/scala/A.scala"])
+        self.assertPlans(["driftguards", "nosync", "concepts", "sbt", "identity"], ["identity/src/main/scala/A.scala"])
         self.assertPlans(["judgements", "driftguards", "sbt", "identity"],
                          ["test/resources/fixtures/identity-judgements.tsv"])
         # what the identity specs read by class alone: the area, no drift guards
-        self.assertPlans(["nosync", "sbt", "identity"], ["testkit/src/main/scala/A.scala"])
-        self.assertPlans(["nosync", "drift", "sbt", "identity"], ["common/src/main/scala/models/Film.scala"])
-        self.assertPlans(["driftguards", "nosync", "sbt"], ["worker/src/main/scala/A.scala"])
+        self.assertPlans(["nosync", "concepts", "sbt", "identity"], ["testkit/src/main/scala/A.scala"])
+        self.assertPlans(["nosync", "concepts", "drift", "sbt", "identity"], ["common/src/main/scala/models/Film.scala"])
+        self.assertPlans(["driftguards", "nosync", "concepts", "sbt"], ["worker/src/main/scala/A.scala"])
 
     def test_the_identity_fixtures(self):
         self.assertPlans(["driftguards", "sbt", "flipbacklog", "identity"], ["test/resources/fixtures/drift-slices/a/b.tsv"])
@@ -155,13 +155,13 @@ class PlanTest(PlanCase):
 
     def test_the_heavy_rows_only_in_the_landing_check(self):
         heavy = {"PREPUSH_HEAVY_ROWS": "1"}
-        self.assertPlans(["nosync", "sbt", "itrest"], ["web/src/main/scala/A.scala"], heavy)
+        self.assertPlans(["nosync", "concepts", "sbt", "itrest"], ["web/src/main/scala/A.scala"], heavy)
         # e2e (corpus) rides `basic` here: build.sbt's e2eCorpus specs are all on a basic line
-        self.assertPlans(["driftguards", "nosync", "sbt", "identity", "itrest", "itidentity"],
+        self.assertPlans(["driftguards", "nosync", "concepts", "sbt", "identity", "itrest", "itidentity"],
                          ["identity/src/main/scala/A.scala"], heavy)
-        self.assertPlans(["driftguards", "nosync", "sbt", "itrest", "itidentity"], ["worker/src/main/scala/A.scala"], heavy)
+        self.assertPlans(["driftguards", "nosync", "concepts", "sbt", "itrest", "itidentity"], ["worker/src/main/scala/A.scala"], heavy)
         self.assertPlans(["newchecks", "schedules", "shellgate", "catalogue", "actionlint", "sbt"], [".github/workflows/x.yml"], heavy)
-        self.assertPlans(["nosync", "sbt"], ["web/src/main/scala/A.scala"])
+        self.assertPlans(["nosync", "concepts", "sbt"], ["web/src/main/scala/A.scala"])
 
 
 class AfterLandingTest(PlanCase):
@@ -174,7 +174,7 @@ class AfterLandingTest(PlanCase):
     def test_the_four_checks_back_before_landing_are_planned_by_default(self):
         heavy = {**self.DEFAULT, "PREPUSH_HEAVY_ROWS": "1"}
         # an identity-path change plans the identity area and the identity integration row
-        self.assertEqual(["nosync", "sbt", "identity", "itrest", "itidentity"],
+        self.assertEqual(["nosync", "concepts", "sbt", "identity", "itrest", "itidentity"],
                          self.plan("--plan", ["identity/src/main/scala/A.scala"], heavy))
         # an `*/src/it/` change and a change across the MovieService / MovieRepository / MovieCache seam plan itrest
         self.assertIn("itrest", self.plan("--plan", ["worker/src/it/scala/A.scala"], heavy))
@@ -207,7 +207,7 @@ class CorpusOutsideBasicTest(PlanCase):
     EXTRA = {"scripts/hooks/local-tests.txt": "basic sbt Test/compile\nidentity sbt worker/testOnly services.identity.*\n"}
 
     def test_the_identity_row_brings_the_corpus_replay(self):
-        self.assertEqual(["driftguards", "nosync", "sbt", "identity", "itrest", "itidentity", "e2ecorpus"],
+        self.assertEqual(["driftguards", "nosync", "concepts", "sbt", "identity", "itrest", "itidentity", "e2ecorpus"],
                          self.plan("--plan", ["identity/src/main/scala/A.scala"], {"PREPUSH_HEAVY_ROWS": "1"}))
 
 
@@ -216,8 +216,8 @@ class NoIdentityTestsTest(PlanCase):
     EXTRA = {"scripts/hooks/local-tests.txt": "basic sbt Test/compile\n"}
 
     def test_no_identity_lines_no_identity_area(self):
-        self.assertEqual(["nosync", "sbt"], self.plan("--plan", ["testkit/src/main/scala/A.scala"]))
-        self.assertEqual(["driftguards", "nosync", "sbt"], self.plan("--plan", ["identity/src/main/scala/A.scala"]))
+        self.assertEqual(["nosync", "concepts", "sbt"], self.plan("--plan", ["testkit/src/main/scala/A.scala"]))
+        self.assertEqual(["driftguards", "nosync", "concepts", "sbt"], self.plan("--plan", ["identity/src/main/scala/A.scala"]))
 
 
 class CompilePlanTest(PlanCase):

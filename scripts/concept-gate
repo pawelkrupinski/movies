@@ -1,9 +1,20 @@
 #!/bin/sh
-# Purpose: The concept duplication gate: one concept written twice under other names or literals, Python and JS/TS (entry; the gate is the shared library's ratchets.concept_gate)
+# Purpose: The concept duplication gate: one concept written twice under other names or literals, Python, JS/TS and Scala (entry; the gate is the shared library's ratchets.concept_gate)
 # THE CONCEPT DUPLICATION GATE's entry (CLAUDE.md, "Design rules"; the pre-push `concepts` check):
 #   scripts/concept-gate check|update [--range A..B]   the ratchet over test/resources/concept-baseline.tsv (exit 0 holds, 1 refused, 2 could not measure)
 #   scripts/concept-gate groups                         every concept group ranked by tokens x members, both places and why: the work list
 #   scripts/concept-gate rows                           every row, nothing judged
 # vendor/ratchets/python/ratchets/concept_gate.py's header says what it measures; ratchets.tsv's concept-* rows configure it.
+# Scala is read through the units file ratchets.quality.ConceptUnits writes (ratchets.tsv's concept-scala-units): it is written here
+# through sbt-warm (~10 s warm) only when the tracked production sources changed since it was (a new, edited or gone one), so a
+# change with no Scala in it costs nothing. The gate refuses (exit 2) any units file that differs from the sources, whatever this does.
 root="$(cd "$(dirname "$0")/.." && pwd)"
+units="$root/target/self/concept-units.json"
+sources="$(cd "$root" && git ls-files '*/src/main/scala/*.scala')"
+listed="$units.sources"
+if [ ! -f "$units" ] || [ "$sources" != "$(cat "$listed" 2>/dev/null)" ] || [ -n "$(cd "$root" && printf '%s\n' "$sources" | xargs -I{} find {} -newer "$units" -print -quit)" ]; then
+    mkdir -p "$root/target/self"
+    "$root/scripts/sbt-warm" "quality/runMain ratchets.quality.ConceptUnits --root . --out target/self/concept-units.json" >&2 || exit 2
+    printf '%s' "$sources" > "$listed"
+fi
 PYTHONPATH="$root/vendor/ratchets/python${PYTHONPATH:+:$PYTHONPATH}" exec python3 -B -m ratchets.concept_gate --root "$root" "$@"

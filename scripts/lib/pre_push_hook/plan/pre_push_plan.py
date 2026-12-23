@@ -120,7 +120,7 @@ BY_PATTERN = (
     # baseline and table, the registry and the library measuring it; the Python it holds is a rule (RULES)
     ("concepts", (*(f"{root}/*.{ext}" for root in ("web/src/main/assets/js", "infra/version-dashboard/src") for ext in ("js", "ts", "svelte")),
                   "test/resources/concept-baseline.tsv", "test/resources/concept-exceptions.tsv", "ratchets.tsv",
-                  "scripts/concept-gate", "vendor/ratchets/*")),
+                  "*/src/main/scala/*.scala", "scripts/concept-gate", "vendor/ratchets/*")),
     ("estimates", ("docs/design/*.md", "scripts/ci/estimate_lint*.py", "test/resources/estimate-baseline.tsv")),
     # a living doc names no missing path: a doc itself, or a path a living doc names renamed or deleted (RULES; scripts/ci/doc_refs.py)
     ("docrefs", ("CLAUDE.md", ".claude/skills/*.md", "docs/*.md", "test/resources/doc-refs-allow.tsv",

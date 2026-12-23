@@ -118,13 +118,13 @@ quality-language	twirl	baseline=test/resources/twirl-quality-baseline.tsv;source
 # family of implementations, the Twirl templates' inline scripts) from scripts/js-quality-report --extra-rows.
 quality-language	js	baseline=test/resources/js-quality-baseline.tsv;areas=scripts/js-quality/ratchet-areas.tsv;extra-rows=scripts/js-quality-report --extra-rows
 # THE CONCEPT DUPLICATION GATE (ratchets.concept_gate; scripts/concept-gate is its entry): one concept written twice under other names or
-# literals, in the held Python and the production JS/TS (self-tests, fixtures and vendored code skipped by concept-skip's default).
+# literals, in the held Python, the production JS/TS and the production Scala (self-tests, fixtures and vendored code skipped by concept-skip's default).
 setting	concept-baseline	test/resources/concept-baseline.tsv
 setting	concept-exceptions	test/resources/concept-exceptions.tsv
-setting	concept-languages	py js
+setting	concept-languages	py js scala
 setting	concept-js-roots	web/src/main/assets/js infra/version-dashboard/src
 # the gate read 723 files when it was turned on (652 Python, 71 JS/TS, 2026-12-23): fewer than 600 is a measure looking in the wrong place
 floor	test/resources/concept-baseline.tsv:concept-files	600
 table	test/resources/concept-exceptions.tsv	trailers=Duplication:concepts;limited=yes;standing=Files whose concept duplicates are kept on purpose
-table-language	test/resources/concept-baseline.tsv	Python,JavaScript
-table-language	test/resources/concept-exceptions.tsv	Python,JavaScript
+table-language	test/resources/concept-baseline.tsv	Python,JavaScript,Scala
+table-language	test/resources/concept-exceptions.tsv	Python,JavaScript,Scala
