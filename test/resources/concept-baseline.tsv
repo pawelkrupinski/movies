@@ -10,7 +10,7 @@
 limit	concepts-total	0
 concepts-total	js	4
 concepts-total	py	84
-concepts-total	scala	128
+concepts-total	scala	121
 # where the members are (never judged: re-recorded by every update the total allows)
 concepts	.github/scripts/convergence_release.py	1
 concepts	android/scripts/store_graphics.py	1
@@ -53,7 +53,6 @@ concepts	scrapers/src/main/scala/services/cinemas/common/SlotsToMovies.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/common/SourceFallbackScraper.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/de/ArsenalBerlinClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/BokClient.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/pl/IksorisBookingClient.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/pl/IksorisCalendarClient.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/pl/IksorisRepertoireClient.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/pl/IluzjonClient.scala	1
@@ -79,12 +78,11 @@ concepts	scrapers/src/main/scala/services/cinemas/uk/AdmitOneAllFilmsParser.scal
 concepts	scrapers/src/main/scala/services/cinemas/uk/AdmitOneScheduleParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/AdmitOneTimesParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/AvenueBelfastParser.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/uk/CapitolHorshamParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/CinemaCloudFilmPage.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/CinesyncParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/DigiticketsCinemaParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/EventsCalendarCinemaParser.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/uk/FullartonParser.scala	3
+concepts	scrapers/src/main/scala/services/cinemas/uk/FullartonParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/GulbenkianParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/ImcCinemasParser.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/uk/LewesDepotParser.scala	1
@@ -95,7 +93,6 @@ concepts	scrapers/src/main/scala/services/cinemas/uk/ReelJacroParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/RoyaltyBownessParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/uk/SherborneCinemaParser.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/uk/SjtScarboroughParser.scala	1
-concepts	scrapers/src/main/scala/services/cinemas/uk/StamfordArtsParser.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/uk/WhitbyPavilionParser.scala	2
 concepts	scrapers/src/main/scala/services/cinemas/uk/WooCommerceCinemaParser.scala	1
 concepts	scrapers/src/main/scala/services/cinemas/us/MitchellTheatresClient.scala	1

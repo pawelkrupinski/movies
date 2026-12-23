@@ -129,9 +129,14 @@ object IksorisBookingClient {
   // ── Programme theme ────────────────────────────────────────────────────────
 
   private def programmeSlots(document: Document): Seq[RawSlot] =
-    document.select("li.program__item").asScala.toSeq.flatMap { item =>
-      Option(item.selectFirst("h2.program__item-header")).map(_.text).flatMap(ScrapeDates.parseDate).toSeq
-        .flatMap(date => item.select("li.program__show-item").asScala.toSeq.flatMap(programmeShow(_, date)))
+    daySlots(document, "li.program__item", "h2.program__item-header", "li.program__show-item")(programmeShow)
+
+  /** The shows under each day block of `daySelector`, dated by its header (a block with no readable date has none). */
+  private def daySlots(document: Document, daySelector: String, headerSelector: String, showSelector: String)(
+      showOf: (Element, LocalDate) => Option[RawSlot]): Seq[RawSlot] =
+    document.select(daySelector).asScala.toSeq.flatMap { day =>
+      Option(day.selectFirst(headerSelector)).map(_.text).flatMap(ScrapeDates.parseDate).toSeq
+        .flatMap(date => day.select(showSelector).asScala.toSeq.flatMap(showOf(_, date)))
     }
 
   private def programmeShow(show: Element, date: LocalDate): Option[RawSlot] =
@@ -180,10 +185,7 @@ object IksorisBookingClient {
   // ── Terms-list theme ───────────────────────────────────────────────────────
 
   private def termsListSlots(document: Document): Seq[RawSlot] =
-    document.select("div.terms-in-date").asScala.toSeq.flatMap { day =>
-      Option(day.selectFirst(".term-in-date-header")).map(_.text).flatMap(ScrapeDates.parseDate).toSeq
-        .flatMap(date => day.select(".term-in-date-term").asScala.toSeq.flatMap(termsListShow(_, date)))
-    }
+    daySlots(document, "div.terms-in-date", ".term-in-date-header", ".term-in-date-term")(termsListShow)
 
   private def termsListShow(show: Element, date: LocalDate): Option[RawSlot] =
     for {
