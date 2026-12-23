@@ -10,6 +10,7 @@ from typing import List
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
+import identity_takes_check as check_module  # noqa: E402
 import identity_takes_check_context as ctx_module  # noqa: E402
 import identity_takes_check_runs as runs  # noqa: E402
 import identity_takes_check_sides as sides  # noqa: E402
@@ -133,6 +134,26 @@ class ListingTest(unittest.TestCase):
         files.write_text("/d/a", "")
         self.assertEqual(["a", "b"], sides.listing(files, "/d"))
         self.assertEqual([], sides.listing(files, "/none"))
+
+
+class UnchangedTest(unittest.TestCase):
+    def test_nothing_moved_only_when_neither_takes_nor_shape_move_and_it_is_no_aa_self_test(self) -> None:
+        self.assertTrue(check_module.unchanged(False, False, False))
+        self.assertFalse(check_module.unchanged(False, True, False))
+        self.assertFalse(check_module.unchanged(False, False, True))
+        self.assertFalse(check_module.unchanged(True, False, False))
+
+
+class BaseRowDecisionsTest(unittest.TestCase):
+    def test_the_row_exits_zero_only_when_its_final_takes_and_shape_both_went_well(self) -> None:
+        self.assertEqual([0, 2, 2, 2], [sides.row_exit(0, 0), sides.row_exit(2, 0), sides.row_exit(0, 2), sides.row_exit(2, 2)])
+
+    def test_a_spec_without_the_findings_files_predates_them(self) -> None:
+        self.assertTrue(sides.predates_shape_findings("object CorpusShapeSpec"))
+        self.assertFalse(sides.predates_shape_findings('write("corpus-shape-pl.txt")'))
+
+    def test_only_the_txt_files_are_findings(self) -> None:
+        self.assertEqual(["a.txt", "c.txt"], sides.findings_files(["a.txt", "b.json", "c.txt"]))
 
 
 class StorePlansTest(unittest.TestCase):

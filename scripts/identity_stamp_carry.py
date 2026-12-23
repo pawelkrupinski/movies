@@ -59,7 +59,8 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Iterable, List, NamedTuple, Set, Tuple
+from dataclasses import dataclass
+from typing import Iterable, List, NamedTuple, Set, Tuple, Union
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "lib"), os.path.join(HERE, "ci")]  # its own modules, tool_python, drift_guard_rules
 from identity_stamp_carry_context import Context  # noqa: E402
@@ -111,22 +112,53 @@ def propose(ctx: Context, rng: str, proof: str | None, table: str) -> int:
     return 0
 
 
-class Request(NamedTuple):
-    """One command line, read: its verb (`verify`, `auto`, `propose`, or `bad-option` for a propose with an argument
-    that is none of its own), its range, propose's `--proof` and `--table`, auto's `--no-commit` as `commit`."""
-    verb: str
+@dataclass(frozen=True)
+class Verify:
+    range: str
+
+    def run(self, ctx: Context) -> int:
+        return verify(ctx, self.range)
+
+
+@dataclass(frozen=True)
+class Auto:
+    range: str
+    commit: bool = True  # False for `--no-commit`
+
+    def run(self, ctx: Context) -> int:
+        return auto(ctx, self.range, TABLE, commit=self.commit)
+
+
+@dataclass(frozen=True)
+class Propose:
     range: str
     proof: str | None = None
     table: str = TABLE
-    commit: bool = True
-    bad_option: str = ""
+
+    def run(self, ctx: Context) -> int:
+        return propose(ctx, self.range, self.proof, self.table)
+
+
+@dataclass(frozen=True)
+class BadOption:
+    """A propose with an argument that is none of its own."""
+    argument: str
+
+    def run(self, ctx: Context) -> int:
+        print(f"unknown argument {self.argument}", file=sys.stderr)
+        return 2
+
+
+Request = Union[Verify, Auto, Propose, BadOption]
 
 
 def request_of(argv: List[str]) -> Request:
     """The request `argv` (verb, range, ...) makes; the first argument propose does not know is the bad option."""
     verb, rng, rest = argv[0], argv[1], argv[2:]
-    if verb != "propose":
-        return Request(verb, rng, commit="--no-commit" not in rest)
+    if verb == "verify":
+        return Verify(rng)
+    if verb == "auto":
+        return Auto(rng, commit="--no-commit" not in rest)
     proof, table = None, TABLE
     while rest:
         if rest[0] == "--proof" and len(rest) > 1:
@@ -134,8 +166,12 @@ def request_of(argv: List[str]) -> Request:
         elif rest[0] == "--table" and len(rest) > 1:
             table, rest = rest[1], rest[2:]
         else:
-            return Request("bad-option", rng, bad_option=rest[0])
-    return Request(verb, rng, proof, table)
+            return BadOption(rest[0])
+    return Propose(rng, proof, table)
+
+
+def command(ctx: Context, argv: list[str]) -> int:
+    return request_of(argv).run(ctx)
 
 
 def asset_command(ctx: Context, argv: list[str]) -> int:
@@ -145,24 +181,6 @@ def asset_command(ctx: Context, argv: list[str]) -> int:
         return publish(ctx, head, base, *rest)
     print(asset_name(head, base, diff_id(ctx, base, head), *rest))
     return 0
-
-
-def command(ctx: Context, argv: list[str]) -> int:
-    request = request_of(argv)
-    match request.verb:
-        case "verify":
-            return verify(ctx, request.range)
-        case "auto":
-            return auto(ctx, request.range, TABLE, commit=request.commit)
-        case "bad-option":
-            return unknown_argument(request.bad_option)
-        case _:
-            return propose(ctx, request.range, request.proof, request.table)
-
-
-def unknown_argument(argument: str) -> int:
-    print(f"unknown argument {argument}", file=sys.stderr)
-    return 2
 
 
 def main(argv: list[str], ctx: Context) -> int:

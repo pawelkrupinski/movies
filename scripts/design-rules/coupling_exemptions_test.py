@@ -168,5 +168,14 @@ class CouplingExemptionsTest(ScratchRepositoryCase):
         self.assert_fails("no `Coupling: exempt metrics — <reason>` trailer", rng=f"{self.base}..{head}")
 
 
+class HoldsTest(unittest.TestCase):
+    def test_the_table_holds_only_with_no_problem_and_no_range_refused_for_an_unadmitted_row(self):
+        sys.path.insert(0, HERE)
+        import coupling_exemptions
+        self.assertTrue(coupling_exemptions.holds([], [[], []]))
+        self.assertFalse(coupling_exemptions.holds(["a row"], []))
+        self.assertFalse(coupling_exemptions.holds([], [[], ["a..b"]]))
+
+
 if __name__ == "__main__":
     unittest.main()

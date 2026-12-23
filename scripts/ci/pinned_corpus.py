@@ -55,6 +55,12 @@ def pinned_run(pins: Mapping[str, str], code: str) -> str:
     return run
 
 
+def pins_of(texts: Mapping[str, str]) -> Dict[str, str]:
+    """Each country's pinned run: the first word of its hermetic-<cc>.txt's first line; none for an empty one."""
+    firsts = {code: text.split("\n")[0].split() for code, text in texts.items()}
+    return {code: first[0] for code, first in firsts.items() if first}
+
+
 class Pinned:
     def __init__(self, runner: tool_process.Runner, env: Mapping[str, str], files: Files) -> None:
         self.runner, self.env, self.files = runner, dict(env), files
@@ -67,17 +73,18 @@ class Pinned:
     def pins(self) -> Dict[str, str]:
         """country code -> pinned recording run, from the release's hermetic-<cc>.txt assets."""
         with self.files.scratch("pins-") as directory:
-            done = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "gh-download",
-                                           ["300", "release", "download", self.release, "-R", self.repo, "--pattern",
-                                            "hermetic-*.txt", "--dir", directory, "--clobber"])
-            if done.code != 0:
-                raise Unreadable(f"could not read the pins of release {self.release} (gh_download status {done.code})")
-            found: Dict[str, str] = {}
-            for code in tool_countries.CODES:
-                first = self.files.read_text_or(os.path.join(directory, f"hermetic-{code}.txt"), "").split("\n")[0].split()
-                if first:
-                    found[code] = first[0]
-            return found
+            self.downloaded(directory)
+            texts = {code: self.files.read_text_or(os.path.join(directory, f"hermetic-{code}.txt"), "")
+                     for code in tool_countries.CODES}
+            return pins_of(texts)
+
+    def downloaded(self, directory: str) -> None:
+        """The release's hermetic-<cc>.txt assets into `directory`; Unreadable when gh could not."""
+        done = tool_shell.tool_capture(self.runner, self.env, tool_shell.CONVENTIONS, "gh-download",
+                                       ["300", "release", "download", self.release, "-R", self.repo, "--pattern",
+                                        "hermetic-*.txt", "--dir", directory, "--clobber"])
+        if done.code != 0:
+            raise Unreadable(f"could not read the pins of release {self.release} (gh_download status {done.code})")
 
     def fetch(self, codes: Sequence[str], pins: Optional[Dict[str, str]]) -> str:
         """The directory holding every country's pinned corpus: each laid in unless it already is."""

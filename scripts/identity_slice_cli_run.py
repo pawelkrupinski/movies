@@ -15,6 +15,28 @@ from identity_slice_cli_keys import Keys
 SLICE = "scripts.IdentitySlice"
 KEPT_PATTERN = r"scripts\.IdentitySlice"
 GONE = (111, 112)  # kept_jvm_call: nothing listens at the socket / the JVM went away mid-request
+WENT_AWAY = -1     # attempt(): the kept JVM went away mid-request (GONE, said)
+
+
+def went_away(status: int) -> bool:
+    """The request's status says the kept JVM was not there to answer."""
+    return status in GONE
+
+
+def needs_start(socket_up: bool, jvm_alive: bool) -> bool:
+    """No kept JVM is listening: its socket is gone, or the process its pid file names is."""
+    return not (socket_up and jvm_alive)
+
+
+def serves_kept(serve: str, mirror: str, faith: str) -> bool:
+    """The slice goes to the ref's kept JVM: asked for (`--serve` on), and no mirror or faith run, which a kept JVM
+    does not open (`mirror` and `faith` are empty when off)."""
+    return serve == "1" and not mirror and not faith
+
+
+def index_args(code: str, results: str, threads: str) -> List[str]:
+    """The index key, the filed answers and the thread count, as IdentitySlice's arguments."""
+    return ["--index-key", code, *(["--results", results] if results else []), *(["--threads", threads] if threads else [])]
 
 
 def start_failure(state: Listen, limit: int) -> str:
@@ -37,13 +59,8 @@ class Slicer:
         """That tree's IdentitySlice of the slice `args` select, its takes into `out` and what it prints into `stdout`."""
         o = self.ctx.o
         code = self.keys.code_key(self.keys.ref_of(ref))
-        more: List[str] = ["--index-key", code]
-        results = self.keys.results_of(code, o.run)
-        if results:
-            more += ["--results", results]
-        if o.threads:
-            more += ["--threads", o.threads]
-        if o.serve == "1" and not o.mirror and not o.faith:
+        more = index_args(code, self.keys.results_of(code, o.run), o.threads)
+        if serves_kept(o.serve, o.mirror, o.faith):
             return self.serve_at(tree, ref, out, [*more, *args], stdout)
         cp = self.ctx.classpath(tree)
         if cp is None:
@@ -59,22 +76,37 @@ class Slicer:
     def serve_at(self, tree: str, ref: str, out: str, args: Sequence[str], stdout: str) -> int:
         """The batch sent to the ref's kept JVM, started when none is: the recording opened and the index loaded once
         per (tree, ref, country, recording, filed answers), not once per call. A JVM that died is started again."""
-        o = self.ctx.o
-        key = Keys.serve_key(tree, ref, o.cc, self.ctx.recording, o.families)
+        key = Keys.serve_key(tree, ref, self.ctx.o.cc, self.ctx.recording, self.ctx.o.families)
         sock = self.kept.path(key, ".sock")
-        for _ in range(2):
-            if not is_socket(self.ctx.files, sock) or not alive(read(self.ctx.files, self.kept.path(key, ".pid")) or "0"):
-                if not self.start(tree, ref, key, sock):
-                    return 1
-            # this request's cores (the JVM gate): the keeper holds only the memory
-            argv = self.ctx.command("identity_kept_jvm_request", [LABEL, "slice", "-", sock, "--labels", o.labels,
-                                                                  "--out", out, *args]).argv
-            rc = self.ctx.run(argv, stdout)
-            if rc not in GONE:
-                return rc
-            self.ctx.log(f"the kept JVM went away ({rc}): starting another")
-            remove(self.ctx.files, sock)
-        return 1
+        rc = self.attempt(tree, ref, key, sock, out, args, stdout)
+        if rc == WENT_AWAY:
+            rc = self.attempt(tree, ref, key, sock, out, args, stdout)
+        return 1 if rc == WENT_AWAY else rc
+
+    def attempt(self, tree: str, ref: str, key: str, sock: str, out: str, args: Sequence[str], stdout: str) -> int:
+        """One request of the kept JVM, started when none is: its status, 1 when none could start, WENT_AWAY when the
+        JVM died mid-request (said, its socket removed, for the next attempt to start another)."""
+        if not self.ensured(tree, ref, key, sock):
+            return 1
+        # this request's cores (the JVM gate): the keeper holds only the memory
+        argv = self.ctx.command("identity_kept_jvm_request", [LABEL, "slice", "-", sock, "--labels", self.ctx.o.labels,
+                                                              "--out", out, *args]).argv
+        rc = self.ctx.run(argv, stdout)
+        if went_away(rc):
+            return self.gone(rc, sock)
+        return rc
+
+    def ensured(self, tree: str, ref: str, key: str, sock: str) -> bool:
+        """A kept JVM listens at `sock`, started when none did; False (said) when it could not."""
+        up = is_socket(self.ctx.files, sock)
+        if needs_start(up, alive(read(self.ctx.files, self.kept.path(key, ".pid")) or "0")):
+            return self.start(tree, ref, key, sock)
+        return True
+
+    def gone(self, rc: int, sock: str) -> int:
+        self.ctx.log(f"the kept JVM went away ({rc}): starting another")
+        remove(self.ctx.files, sock)
+        return WENT_AWAY
 
     def start(self, tree: str, ref: str, key: str, sock: str) -> bool:
         """A kept JVM of the tree started and listening at `sock`; False (said) when it did not."""

@@ -44,18 +44,32 @@ def problems(text: str, ranges: Sequence[str]) -> List[str]:
     return exemptions.refusals(TABLE, text, {}, ranges, judged=nothing_measured)
 
 
-def check(files: tool_files.Files, ranges: Sequence[str]) -> bool:
-    """The exemptions held; says each problem, or how many rows there are."""
-    text = files.read_text_or(EXEMPTIONS_PATH, "")
-    found = problems(text, ranges)
+def holds(found: Sequence[str], unadmitted: Sequence[object]) -> bool:
+    """The table holds: no problem found, and no range refused for an unadmitted row."""
+    return not found and not any(unadmitted)
+
+
+def say_problems(found: Sequence[str], ranges: Sequence[str]) -> None:
+    """Each problem, why a row needs its reason, and the ranges' misplaced `Coupling:` trailers."""
     if found:
         print(f"THE COUPLING EXEMPTIONS of {EXEMPTIONS_PATH} do not hold:")
         print("\n".join(f"  - {p}" for p in found))
         print(f"  The why: {coupling_exemption_history.REASON_SHAPE}; a row added or loosened lands in a commit with `Coupling: <why>`.")
-        for rng in ranges:
-            trailers.print_misplaced(rng, "Coupling", EXEMPTIONS_PATH)
-    admitted = [rng for rng in ranges if coupling_exemption_history.unadmitted_refused(rng, EXEMPTIONS_PATH)]
-    if found or admitted:
+        say_misplaced(ranges)
+
+
+def say_misplaced(ranges: Sequence[str]) -> None:
+    for rng in ranges:
+        trailers.print_misplaced(rng, "Coupling", EXEMPTIONS_PATH)
+
+
+def check(files: tool_files.Files, ranges: Sequence[str]) -> bool:
+    """The exemptions held; says each problem, or how many rows there are."""
+    text = files.read_text_or(EXEMPTIONS_PATH, "")
+    found = problems(text, ranges)
+    say_problems(found, ranges)
+    unadmitted = [coupling_exemption_history.unadmitted_refused(rng, EXEMPTIONS_PATH) for rng in ranges]
+    if not holds(found, unadmitted):
         return False
     print(f"coupling exemptions: {len(exemptions.parse(text))} rows, each with its date and a specific why")
     return True

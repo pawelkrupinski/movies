@@ -128,6 +128,10 @@ class PinsTest(unittest.TestCase):
         with self.assertRaises(self.pinned.Unreadable):
             self.pinned.pinned_run({"pl": ""}, "pl")
 
+    def test_a_pin_is_the_first_word_of_the_first_line_and_an_empty_file_pins_nothing(self) -> None:
+        self.assertEqual({"pl": "528", "de": "77"}, self.pinned.pins_of(
+            {"pl": "528 2026-12-01 tree\nignored", "de": "77", "uk": "", "us": "\n99"}))
+
 
 if __name__ == "__main__":
     unittest.main()

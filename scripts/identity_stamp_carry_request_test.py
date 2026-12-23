@@ -14,19 +14,18 @@ from identity_stamp_carry_proof import TABLE  # noqa: E402
 
 class RequestOfTest(unittest.TestCase):
     def test_verify_and_auto_take_their_range_and_auto_its_no_commit_flag(self) -> None:
-        self.assertEqual(tool.Request("verify", "a..b"), tool.request_of(["verify", "a..b"]))
-        self.assertEqual(tool.Request("auto", "a..b", commit=False), tool.request_of(["auto", "a..b", "--no-commit"]))
-        self.assertTrue(tool.request_of(["auto", "a..b"]).commit)
+        self.assertEqual(tool.Verify("a..b"), tool.request_of(["verify", "a..b"]))
+        self.assertEqual(tool.Auto("a..b", commit=False), tool.request_of(["auto", "a..b", "--no-commit"]))
+        self.assertEqual(tool.Auto("a..b"), tool.request_of(["auto", "a..b"]))
 
     def test_propose_reads_its_proof_and_table_in_any_order(self) -> None:
-        self.assertEqual(tool.Request("propose", "a..b", "what-if", "t.tsv"),
+        self.assertEqual(tool.Propose("a..b", "what-if", "t.tsv"),
                          tool.request_of(["propose", "a..b", "--table", "t.tsv", "--proof", "what-if"]))
-        self.assertEqual(tool.Request("propose", "a..b", None, TABLE), tool.request_of(["propose", "a..b"]))
+        self.assertEqual(tool.Propose("a..b", None, TABLE), tool.request_of(["propose", "a..b"]))
 
     def test_propose_names_the_first_argument_it_does_not_know(self) -> None:
-        self.assertEqual(tool.Request("bad-option", "a..b", bad_option="--force"),
-                         tool.request_of(["propose", "a..b", "--force", "--proof", "x"]))
-        self.assertEqual("--proof", tool.request_of(["propose", "a..b", "--proof"]).bad_option)
+        self.assertEqual(tool.BadOption("--force"), tool.request_of(["propose", "a..b", "--force", "--proof", "x"]))
+        self.assertEqual(tool.BadOption("--proof"), tool.request_of(["propose", "a..b", "--proof"]))
 
 
 class FirstProofTest(unittest.TestCase):

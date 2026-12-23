@@ -249,6 +249,12 @@ class FindingsReportTest(unittest.TestCase):
         self.assertEqual(400, len(r.first_seen_of(body)))
 
 
+class CountriesOfTest(unittest.TestCase):
+    def test_the_countries_are_the_comma_lists_non_empty_items(self) -> None:
+        self.assertEqual(["pl", "de"], r.countries_of("pl,,de,"))
+        self.assertEqual([], r.countries_of(""))
+
+
 class BoundedGhTest(unittest.TestCase):
     def test_a_gh_that_never_answers_is_a_country_gh_could_not_reach(self):
         with hung_gh(), self.assertRaises(r.subprocess.CalledProcessError):

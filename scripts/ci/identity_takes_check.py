@@ -90,33 +90,60 @@ def nothing_moved(ctx: Context, base: str) -> int:
     return 0
 
 
+def unchanged(aa: bool, takes: bool, shape: bool) -> bool:
+    """Nothing can have moved: neither the takes nor the corpus shape (an A/A self-test always runs)."""
+    return not aa and not takes and not shape
+
+
 def check(ctx: Context, aa: bool, side: str) -> int:
     base = start(ctx, aa)
     takes, shape = store_module.moves(ctx, base, aa)
-    if not aa and not takes and not shape:
+    if unchanged(aa, takes, shape):
         return nothing_moved(ctx, base)
     state = state_of(ctx, base, aa, side, takes, shape)
     base_side = sides.Base(ctx, state)
     if side == "base":
         return base_side.row()
+    return head_row(ctx, state, base_side)
+
+
+def head_row(ctx: Context, state: sides.State, base_side: sides.Base) -> int:
+    """THE HEAD'S ROW: the skip gate asked, the head's takes (when they move) and corpus shape, then judged."""
     gate = verdict_module.Gate(ctx, state)
     gate.ask()
     if state.takes_moves:
-        for name in ("head", "base"):
-            ctx.files.make_directories(ctx.path(name))
-        if side != "head":  # beside a base row, its final takes are that row's (awaited after the session)
-            base_side.final_reused_or_started()
+        head = with_takes(ctx, state, base_side)
+    else:
+        head = without_takes(ctx, state, gate, base_side)
+    shapes(ctx, state, head)
+    sides.remove_worktrees(ctx, state.tree, state.final_tree, head.final_tree)
+    return judged(ctx, state, gate)
+
+
+def session(ctx: Context, state: sides.State, base_side: sides.Base) -> head_module.Head:
+    """The head's own results fetched, its final takes started beside its session, and the session run."""
     head = head_module.Head(ctx, state, base_side)
     head.stored()
     head.final_start()
     head.run_session()
-    if state.takes_moves:
-        head.takes()
-    elif not gate.skipped:
-        ctx.verdict(f"{ctx.label}: no identity code changed since {base} -- no take can have moved")
-    shapes(ctx, state, head)
-    sides.remove_worktrees(ctx, state.tree, state.final_tree, head.final_tree)
-    return judged(ctx, state, gate)
+    return head
+
+
+def with_takes(ctx: Context, state: sides.State, base_side: sides.Base) -> head_module.Head:
+    for name in ("head", "base"):
+        ctx.files.make_directories(ctx.path(name))
+    if state.side != "head":  # beside a base row, its final takes are that row's (awaited after the session)
+        base_side.final_reused_or_started()
+    head = session(ctx, state, base_side)
+    head.takes()
+    return head
+
+
+def without_takes(ctx: Context, state: sides.State, gate: verdict_module.Gate, base_side: sides.Base) -> head_module.Head:
+    head = session(ctx, state, base_side)
+    if not gate.skipped:
+        ctx.verdict(f"{ctx.label}: no identity code changed since {state.base} -- no take can have moved")
+    return head
 
 
 def shapes(ctx: Context, state: sides.State, head: head_module.Head) -> None:

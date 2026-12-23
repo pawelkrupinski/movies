@@ -16,6 +16,17 @@ from identity_tooling.ci.identity_kept_jvms import KeptJvmFiles, Listen, alive, 
 WHAT_IF_RESOLVE = "services.identity.WhatIfResolve"
 KEPT_PATTERN = r"services\.identity\.WhatIfResolve"
 START_LIMIT = 300  # seconds a kept JVM has to listen
+NO_KEPT_JVM = 3    # served's answer when no kept JVM could start (or went away twice): the caller runs a JVM of its own
+
+
+def answered(code: int) -> bool:
+    """The kept JVM gave an answer (success or failure), so no JVM of the caller's own is run."""
+    return code != NO_KEPT_JVM
+
+
+def needs_start(socket_up: bool, jvm_kept: bool) -> bool:
+    """No kept JVM is listening: its socket is gone, or its pid is no kept JVM's."""
+    return not (socket_up and jvm_kept)
 
 
 def untracked_names(listing: str) -> List[str]:
@@ -75,13 +86,23 @@ class Resolver:
         """That tree's WhatIfResolve of `cc` into `out`: through its kept JVM, else (or with `serve` off) a JVM of its
         own. False: failed, said."""
         self.ctx.files.make_directories(out)
-        if serve:
-            code = self.served(tree, cc, out, args)
-            if code != 3:
-                return code == 0
+        code = self.kept_answer(tree, cc, out, args, serve)
+        if answered(code):
+            return code == 0
+        return self.alone(tree, cc, out, args)
+
+    def kept_answer(self, tree: str, cc: str, out: str, args: Sequence[str], serve: bool) -> int:
+        """`served`'s answer, NO_KEPT_JVM without asking when `serve` is off."""
+        return self.served(tree, cc, out, args) if serve else NO_KEPT_JVM
+
+    def alone(self, tree: str, cc: str, out: str, args: Sequence[str]) -> bool:
+        """A JVM of its own under a slot."""
         cp = self.classpath(tree)
         if cp is None:
             return False
+        return self.ran_alone(tree, cc, out, cp, args)
+
+    def ran_alone(self, tree: str, cc: str, out: str, cp: str, args: Sequence[str]) -> bool:
         log = os.path.join(out, "run.log")
         if self.ctx.shell("identity_java_slotted", [TOOL, tree, log, "-cp", cp, WHAT_IF_RESOLVE, cc, "--out", out,
                                                     *args]).code != 0:
@@ -98,15 +119,25 @@ class Resolver:
         key = hashlib.sha1(f"{tree}\n{self.code_stamp(tree)}\n".encode()).hexdigest()[:16]
         sock = self.kept.path(key, ".sock")
         self.ctx.files.make_directories(self.kept.dir)
-        for _ in range(2):
-            if not is_socket(self.ctx.files, sock) or not self.kept.is_kept(read(self.ctx.files, self.kept.path(key, ".pid"))):
-                code = self.start_kept(tree, key, sock)
-                if code:
-                    return code
-            code = self.request(tree, cc, out, sock, args)
-            if code != 3:
-                return code
-        return 3
+        code = self.attempt(tree, cc, out, key, sock, args)
+        if code is None:  # the JVM went away mid-request: one more try, with another
+            code = self.attempt(tree, cc, out, key, sock, args)
+        return NO_KEPT_JVM if code is None else code
+
+    def attempt(self, tree: str, cc: str, out: str, key: str, sock: str, args: Sequence[str]) -> Optional[int]:
+        """One go at the kept JVM, started when none is: 0, 2 failed, 3 when none could start, None when it went away."""
+        started = self.ensured(tree, key, sock)
+        if started:
+            return started
+        code = self.request(tree, cc, out, sock, args)
+        return None if code == NO_KEPT_JVM else code
+
+    def ensured(self, tree: str, key: str, sock: str) -> int:
+        """0 when a kept JVM listens at `sock`, started when none did; else start_kept's failure."""
+        up = is_socket(self.ctx.files, sock)
+        if needs_start(up, self.kept.is_kept(read(self.ctx.files, self.kept.path(key, ".pid")))):
+            return self.start_kept(tree, key, sock)
+        return 0
 
     def request(self, tree: str, cc: str, out: str, sock: str, args: Sequence[str]) -> int:
         """One request of the kept JVM at `sock` (its cores its own: identity_kept_jvm_request): 0, 2 failed, 3 when
@@ -120,7 +151,7 @@ class Resolver:
             return 2
         self.ctx.log(f"the kept JVM went away ({rc}): starting another")
         remove(self.ctx.files, sock)
-        return 3
+        return NO_KEPT_JVM
 
     def start_kept(self, tree: str, key: str, sock: str) -> int:
         """A kept JVM of the tree started and listening at `sock`: 0, 2 when the tree does not compile, 3 when it

@@ -8,7 +8,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from identity_what_if_cli_resolve import start_failure, untracked_names  # noqa: E402
+from identity_what_if_cli_resolve import answered, needs_start, start_failure, untracked_names  # noqa: E402
 from identity_tooling.ci.identity_kept_jvms import Listen  # noqa: E402
 
 
@@ -26,6 +26,16 @@ class StartFailureTest(unittest.TestCase):
         self.assertEqual("", start_failure(Listen.LISTENING))
         self.assertEqual("the kept JVM did not start", start_failure(Listen.DIED))
         self.assertEqual("the kept JVM did not listen in 300 s", start_failure(Listen.TIMED_OUT))
+
+
+class KeptAnswerTest(unittest.TestCase):
+    def test_every_answer_but_no_kept_jvm_settles_the_resolve(self) -> None:
+        self.assertEqual([True, True, False], [answered(0), answered(2), answered(3)])
+
+    def test_a_kept_jvm_needs_starting_unless_its_socket_is_up_and_its_pid_kept(self) -> None:
+        self.assertFalse(needs_start(True, True))
+        self.assertTrue(needs_start(False, True))
+        self.assertTrue(needs_start(True, False))
 
 
 if __name__ == "__main__":

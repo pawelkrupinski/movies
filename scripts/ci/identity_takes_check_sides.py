@@ -94,11 +94,15 @@ class Base:
         self.ctx.restart()
         asset = self.decisions_asset()
         if fetch(asset, self.ctx.path("base", f"decisions-{self.ctx.cc}.jsonl"), "the base resolve"):
-            if fetch == self.s.store.awaited:
-                self.ctx.say(f"{self.ctx.label}: base resolve {self.s.store.how} from {asset} in {self.ctx.elapsed()}s")
-            self.ctx.timing("base-resolve", self.s.store.how)
+            self.decisions_fetched(fetch == self.s.store.awaited, asset)
         else:
             self.resolve()
+
+    def decisions_fetched(self, awaited: bool, asset: str) -> None:
+        """Said when the head waited for the base row's decisions (a reuse is silent); timed either way."""
+        if awaited:
+            self.ctx.say(f"{self.ctx.label}: base resolve {self.s.store.how} from {asset} in {self.ctx.elapsed()}s")
+        self.ctx.timing("base-resolve", self.s.store.how)
 
     def shape_asset(self) -> str:
         return self.s.keys.asset("shape", self.s.keys.shape(self.s.base))
@@ -108,17 +112,24 @@ class Base:
         self.checkout(self.s.tree)
         spec = os.path.join(self.s.tree, "e2e/src/test/scala/services/movies/CorpusShapeSpec.scala")
         found = self.ctx.path("base", "shape")
-        if "corpus-shape-" not in self.ctx.files.read_text_or(spec, "", "replace"):
-            self.ctx.verdict(f"{self.ctx.label}: the base predates the corpus-shape findings files -- the head's are "
-                             "reported, not judged")
-            self.ctx.files.make_directories(found)
-            for name in listing(self.ctx.files, self.ctx.path("head", "shape")):
-                if name.endswith(".txt"):
-                    self.ctx.files.copy_file(self.ctx.path("head", "shape", name), os.path.join(found, name))
-            return
+        if predates_shape_findings(self.ctx.files.read_text_or(spec, "", "replace")):
+            return self.shape_copied_from_head(found)
+        self.shape_ran(found)
+
+    def shape_copied_from_head(self, found: str) -> None:
+        self.ctx.verdict(f"{self.ctx.label}: the base predates the corpus-shape findings files -- the head's are "
+                         "reported, not judged")
+        self.ctx.files.make_directories(found)
+        for name in findings_files(listing(self.ctx.files, self.ctx.path("head", "shape"))):
+            self.ctx.files.copy_file(self.ctx.path("head", "shape", name), os.path.join(found, name))
+
+    def shape_ran(self, found: str) -> None:
         if not runs.shape_run(self.ctx, self.s.tree, found):
             self.s.shape = 2
         self.ctx.timing("base-shape", "ran")
+        self.shape_kept(found)
+
+    def shape_kept(self, found: str) -> None:
         if self.s.shape == 0:
             pack(found, self.ctx.path("base", "shape.tar"))
             self.s.store.keep(self.ctx.path("base", "shape.tar"), self.shape_asset(), base=True)
@@ -136,20 +147,46 @@ class Base:
                          "resolves the base itself")
             return 0
         self.ctx.files.make_directories(self.ctx.path("base"))
+        self.takes_side()
+        self.shape_side()
+        remove_worktrees(self.ctx, self.s.tree, self.s.final_tree)
+        self.ctx.verdict(f"{self.ctx.label}: the base's side of {self.s.base[:9]} is stored for the takes row")
+        return row_exit(self.s.final, self.s.shape)
+
+    def takes_side(self) -> None:
+        """The base row's takes, when the takes move: its final takes, its resolve, its trace."""
         if self.s.takes_moves:
             self.final_reused_or_started()
             self.resolve_had(self.s.store.reused)
             self.final_finish()
             self.s.store.keep_trace(self.s.traces, "base", self.s.base, base=True)
+
+    def shape_side(self) -> None:
+        """The base row's corpus shape, when the shape moves."""
         if self.s.shape_moves:
-            self.ctx.restart()
-            if self.shape_stored(self.s.store.reused):
-                self.ctx.timing("base-shape", "reused")
-            else:
-                self.shape_made()
-        remove_worktrees(self.ctx, self.s.tree, self.s.final_tree)
-        self.ctx.verdict(f"{self.ctx.label}: the base's side of {self.s.base[:9]} is stored for the takes row")
-        return 0 if self.s.final == 0 and self.s.shape == 0 else 2
+            self.shape_reused_or_made()
+
+    def shape_reused_or_made(self) -> None:
+        self.ctx.restart()
+        if self.shape_stored(self.s.store.reused):
+            self.ctx.timing("base-shape", "reused")
+        else:
+            self.shape_made()
+
+
+def row_exit(final: int, shape: int) -> int:
+    """The base row's exit: 0 when its final takes and corpus shape both went well, else 2 (no verdict)."""
+    return 0 if final == 0 and shape == 0 else 2
+
+
+def predates_shape_findings(spec_text: str) -> bool:
+    """The base's CorpusShapeSpec writes no corpus-shape findings files yet."""
+    return "corpus-shape-" not in spec_text
+
+
+def findings_files(names: List[str]) -> List[str]:
+    """The findings files (.txt) among a shape directory's names."""
+    return [name for name in names if name.endswith(".txt")]
 
 
 def listing(files: tool_files.Files, directory: str) -> List[str]:

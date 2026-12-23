@@ -37,7 +37,7 @@ diff exits 0, or 1 when --verify finds a take the selection missed.
 import argparse
 import os
 import sys
-from typing import List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
@@ -65,7 +65,7 @@ def run_reaches(args: argparse.Namespace, files: Files) -> int:
     return 0
 
 
-def selection(rows: Sequence[Mapping[str, str]], patterns: Optional[Set[str]], why: Optional[str]) -> Tuple[List[str], str]:
+def selection(rows: Sequence[Dict[str, str]], patterns: Optional[Set[str]], why: Optional[str]) -> Tuple[List[str], str]:
     """The listing keys to re-resolve and the `selected:` line: every family for no attribution (`why` says so), none
     for an empty pattern set, else the families whose trace names a pattern."""
     families = len({r["family"] for r in rows})

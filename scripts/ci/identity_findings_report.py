@@ -392,13 +392,26 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
+def countries_of(text: str) -> List[str]:
+    """The country codes of a comma list, empty items dropped."""
+    return [c for c in text.split(",") if c]
+
+
+def _directory_of(a: argparse.Namespace, cc: str, run_gh: RunGh, files: Files) -> str:
+    """The country's diagnostics: under --diagnostics when given, else the run's artifact downloaded."""
+    return os.path.join(a.diagnostics, cc) if a.diagnostics else download(files, a.run, cc, a.work, run_gh)
+
+
+def _disagreeing(a: argparse.Namespace, files: Files) -> List[countries_disagree.Title]:
+    """The countries-disagree findings of --countries-disagree's export; none without it."""
+    return countries_disagree.read_found(files, a.countries_disagree, a.judgements) if a.countries_disagree else []
+
+
 def _report_run(a: argparse.Namespace, today: datetime.date, run_gh: RunGh, files: Files) -> Tuple[int, int, int]:
     """(overdue, countries read, issues unwritten) of reporting run `a.run`'s findings."""
-    def directory_of(cc: str) -> str:
-        return os.path.join(a.diagnostics, cc) if a.diagnostics else download(files, a.run, cc, a.work, run_gh)
-    disagreeing = countries_disagree.read_found(files, a.countries_disagree, a.judgements) if a.countries_disagree else []
-    return report(files, [c for c in a.countries.split(",") if c], a.run, directory_of, a.judgements, today,
-                  a.max_age_days, f"{a.server}/{a.repo}/actions/runs/{a.run}", run_gh, a.assignee, a.dry_run,
+    disagreeing = _disagreeing(a, files)
+    return report(files, countries_of(a.countries), a.run, lambda cc: _directory_of(a, cc, run_gh, files), a.judgements,
+                  today, a.max_age_days, f"{a.server}/{a.repo}/actions/runs/{a.run}", run_gh, a.assignee, a.dry_run,
                   lambda cc: countries_disagree.section(disagreeing, cc))
 
 
