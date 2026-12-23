@@ -89,7 +89,10 @@ class HermeticConvergenceWiringSpec extends AnyFlatSpec with Matchers {
     // The tree is fetched in the background (restore_enrichment_tree.py) and its verdict collected
     // where it is moved in: a missing pin exits 3 there, which only a RECORDING may pass; a release
     // that could not be read at all exits 4, which no leg may pass.
-    endsAfterErrors("the tree", RepoFile.read(".github/scripts/restore_enrichment_tree.py"), "return 3", "return 4")
+    // (`fetch_outcome` pairs each `::error::` with the status that ends the step: 4 for an unreadable release, 3 for a missing pin)
+    val tree = RepoFile.read(".github/scripts/restore_enrichment_tree.py")
+    tree.linesIterator.map(_.trim).filter(_.contains("::error::")).map(_.takeWhile(_ != ',')).toSet shouldBe
+      Set("return FetchOutcome(4", "return FetchOutcome(3")
     val unpackStep = RepoFile.step(setup, "Unpack whichever fixtures are present")
     unpackStep should not include "continue-on-error"
     unpackStep should include(".github/scripts/convergence-setup.sh unpack")
