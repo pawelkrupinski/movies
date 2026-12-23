@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeRuntime, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ScrapeClock, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -86,7 +86,10 @@ object OmniplexParser {
   private def runtimeOf(block: Element): Option[Int] =
     Option(block.selectFirst("div.whitespace-nowrap > p")).flatMap { p =>
       val m = Runtime.pattern.matcher(p.text.trim)
-      Option.when(m.matches)(ScrapeRuntime.positiveMinutesOf(m.group(1), m.group(2))).flatten
+      Option.when(m.matches) {
+        def part(group: Int) = Option(m.group(group)).map(_.toInt).getOrElse(0)
+        part(1) * 60 + part(2)
+      }.filter(_ > 0)
     }
 
   /** A screening box as the day's showtime: its time, booking link, room and the label of a subtitled screening. */

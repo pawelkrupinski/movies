@@ -133,7 +133,6 @@ object EventsCalendarCinemaParser {
       Option.when(value.nonEmpty)(name.stripSuffix(":").trim.toLowerCase(Locale.ROOT) -> value)
     }.toList.reverse.toMap // the first value of a label wins
 
-  /** "1h 46m" as 106; none when the title states no time. */
   /** The description's `Dir`, `Cast` and `Genre` lines, each a bold label then a colon. */
   private def facts(description: Element): Map[String, Seq[String]] =
     description.select("p").asScala.flatMap { p =>
