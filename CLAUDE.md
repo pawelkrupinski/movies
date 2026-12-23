@@ -591,7 +591,7 @@ the test sources are parsed once for the families and the lengths); a new one is
 the shared library's `ratchets.concept_gate`, a few seconds): the same concept written twice -- other names, other literals, a few tokens
 more or less, or one run of statements inside two different functions -- in the held Python and the production JS/TS (`ratchets.tsv`'s
 `concept-*` rows; self-tests, fixtures and vendored code are not read), which the 50-token clone groups cannot see. Scala is not read yet:
-its duplication is CPD's 50-token copies alone. THE ONE VERDICT is `concepts-total all` of `test/resources/concept-baseline.tsv`: it only
+its duplication is CPD's 50-token copies alone. THE ONE VERDICT is the per-language `concepts-total py` / `js` (`scala` once read) rows of `test/resources/concept-baseline.tsv`: it only
 holds or falls (`scripts/concept-gate update` records a fall), and NO trailer admits a rise -- extract the concept into one function both
 call; a refusal names the files whose `concepts <file>` rows rose (those rows say where the members are, re-recorded by every update, never
 judged). A pair right as it stands is a dated `concepts <file>` row of `test/resources/concept-exceptions.tsv` under `Duplication: <why>`.

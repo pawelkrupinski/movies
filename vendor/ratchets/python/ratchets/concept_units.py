@@ -14,7 +14,7 @@ of one concept written with other names and literals have the same shape:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Any, Tuple
 
 MODULE = "<module>"  # a source's own top-level statements, one unit: it holds no other unit, its lines spanning theirs or not
 
@@ -47,3 +47,13 @@ class Unit:
     @property
     def where(self) -> str:
         return f"{self.file}:{self.start}-{self.end} {self.name}"
+
+
+def unit_of(row: Any, reader: str) -> Unit:
+    """One unit of a reader's JSON row (the JS and the Scala readers write the same row); ValueError naming the field it lacks."""
+    try:
+        return Unit(file=str(row["file"]), name=str(row["name"]), start=int(row["start"]), end=int(row["end"]),
+                    shape=tuple(row["shape"]), lines=tuple(int(n) for n in row["lines"]), bound=tuple(row["bound"]),
+                    literals=tuple(str(t) for t in row["literals"]), statements=int(row["statements"]), logic=bool(row["logic"]))
+    except (KeyError, TypeError) as e:
+        raise ValueError(f"{reader}: a unit without {e}: not measured") from e

@@ -83,5 +83,7 @@ measureSelf := Def.taskDyn {
   val quality = run("ratchets.quality.QualityReport", words(Seq("--root" -> root, "--rows" -> (out / "quality-rows.tsv"),
     "--tasty-inputs" -> (out / "tasty-inputs.tsv"), "--effects" -> (out / "sites.tsv"), "--touches" -> (out / "touches.tsv"),
     "--report" -> (out / "quality-report.md"))))
-  Def.sequential(effects, coupling, quality, apiSurface)  // in order: the quality rows read the effect sites the first writes
+  // the Scala concept units (python3 -m ratchets.concept_gate reads them: the registry's concept-scala-units)
+  val concepts = run("ratchets.quality.ConceptUnits", words(Seq("--root" -> root, "--out" -> (out / "concept-units.json"))))
+  Def.sequential(effects, coupling, quality, concepts, apiSurface)  // in order: the quality rows read the effect sites the first writes
 }.value

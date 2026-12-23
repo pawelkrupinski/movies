@@ -7,9 +7,8 @@ The shell gate is a family too, but its `Spec` lives in scripts/design-rules (a 
 here by the baseline and kinds the gate imports back (`SHELL_BASELINE`, `SHELL_KINDS`)."""
 from __future__ import annotations
 
-import inspect
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import coupling_ratchet
 import estimate_lint
@@ -74,18 +73,11 @@ def build() -> List[Family]:
         Family("sync", nosync_report.SPEC.baseline, nosync_measure.KINDS, nosync_report.SPEC, zero_limit=nosync_measure.KINDS),
         Family("design", DESIGN_BASELINE, DESIGN_KINDS, zero_limit=tuple(k for k in DESIGN_KINDS if k not in DESIGN_LIMITED), measured=False),
         Family("concepts", quality_gates.registry().setting("concept-baseline"), (concept_gate.TOTAL, concept_gate.FILES),
-               _concept_spec(), path_keyed=False, zero_limit=(concept_gate.TOTAL, concept_gate.FILES),
+               concept_gate.spec_for(quality_gates.registry(), lambda: ()), path_keyed=False, zero_limit=(concept_gate.TOTAL, concept_gate.FILES),
                measured=False),  # the one repo-wide total is the verdict; its file rows say where the members are, never judged
         Family("estimates", estimate_lint.BASELINE, (estimate_lint.KIND,), estimate_lint.SPEC, zero_limit=(estimate_lint.KIND,), measured=False),
         Family("shell", SHELL_BASELINE, SHELL_KINDS, prefixed=False, measured=False),
     ]
-
-
-def _concept_spec() -> baseline_ratchet.Spec:
-    """The concept gate's spec under v0.39.0 (one argument) and v0.40.0 (which adds the languages an old `all` total covered; none read here)."""
-    spec_for: Callable[..., baseline_ratchet.Spec] = concept_gate.spec_for
-    extra = (lambda: (),) if "covered" in inspect.signature(spec_for).parameters else ()
-    return spec_for(quality_gates.registry(), *extra)
 
 
 FAMILIES: List[Family] = build()

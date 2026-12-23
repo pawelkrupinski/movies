@@ -1,13 +1,15 @@
 # THE CONCEPT DUPLICATION BASELINE (python3 -m ratchets.concept_gate update writes it; the gate holds every push to it).
-# Every concept group's member (concept_groups.py: one concept written twice, renamed), frozen as one total:
+# Every concept group's member (concept_groups.py: one concept written twice, renamed), frozen as one total a language:
 #   limit            the limit: 0
-#   concepts-total   all, every member outside the exception table: THE VERDICT, it may only fall (update records it, no
-#                    trailer); a commit raising it is refused whatever it says
+#   concepts-total   <language>, every member of that language outside the exception table: THE VERDICT, it may only fall
+#                    (update records it, no trailer); a commit raising it is refused whatever it says; a language joining
+#                    is frozen at what it measures
 #   concepts         <file>, the members in that file: where they are, re-recorded by every update, never judged
 # A pair right as it stands is a dated row of the concept exceptions table. Self-tests, fixtures and vendored code are not read.
 
 limit	concepts-total	0
-concepts-total	all	88
+concepts-total	js	4
+concepts-total	py	84
 # where the members are (never judged: re-recorded by every update the total allows)
 concepts	.github/scripts/convergence_release.py	1
 concepts	android/scripts/store_graphics.py	1
