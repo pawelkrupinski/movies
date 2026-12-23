@@ -46,6 +46,11 @@ class Contract:
             self.f.write_text("d/a.txt", "x")
             self.assertEqual(
                 (os.path.realpath(self.f.path("d")), "", ""), (self.f.physical("d"), self.f.physical("d/a.txt"), self.f.physical("gone")))
+
+        def test_physical_of_no_path_is_no_directory_not_the_base(self) -> None:
+            # os.path.isdir("") is False: a pid whose cwd is unknown, or an empty .root record, names no checkout
+            self.assertEqual("", self.f.physical(""))
+
         def test_a_replacement_names_the_mode_a_file_then_has(self) -> None:
             self.f.replace_text("run.sh", "#!/bin/sh\n", mode=0o750)
             self.assertEqual(0o750, self.f.mode("run.sh"))

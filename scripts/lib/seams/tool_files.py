@@ -395,8 +395,9 @@ class Files:
         return self.disk.kind(self.path(path)) == "directory"
 
     def physical(self, path: str) -> str:
-        """The directory's real path (links resolved); "" when `path` is no directory (gone, or never one)."""
-        return self.disk.real_path(self.path(path)) if self.is_dir(path) else ""
+        """The directory's real path (links resolved); "" when `path` is no directory (gone, never one, or "": no path
+        names no directory, as os.path.isdir("") said, never the base)."""
+        return self.disk.real_path(self.path(path)) if path and self.is_dir(path) else ""
 
     def list(self, directory: str, suffix: str = "") -> List[str]:
         return sorted(n for n in self.disk.names(self.path(directory)) if n.endswith(suffix))
