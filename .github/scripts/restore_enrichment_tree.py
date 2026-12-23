@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import List, Mapping, Optional, Tuple
+from typing import List, Mapping, NamedTuple, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "..", "scripts", "lib"))
@@ -95,22 +95,16 @@ class Restore:
     def fetched(self, tag: str) -> Optional[int]:
         """None with the tree in the archives, or none to fetch (a recording's); else the exit status to end with."""
         status, tag = self.located(tag)
-        if status == 0:
-            # Both spellings of the working tree only in the moment between a first zstd publish and its deleting the
-            # gzip it replaced: the zstd one is the newer.
-            if self.archived(".tar.zst"):
-                for gzip in self.archived(".tar.gz"):
-                    self.files.remove(os.path.join(self.archives, gzip))
-            print(f"enrichment tree {self.asset} from release {tag}", flush=True)
-            return None
-        if status != ABSENT:
-            print(f"::error::could not read release {tag} for {self.asset} (gh's error above)", flush=True)
-            return 4
-        if self.mode != "record":
-            print(f"::error::the pinned tree {self.asset} is not in release {tag} (it keeps the newest five) — a "
-                  "hermetic leg replays nothing else", flush=True)
-            return 3
-        return None
+        outcome = fetch_outcome(status, self.mode, self.asset, tag)
+        if outcome.staged:
+            self.drop_superseded_gzips()
+        if outcome.notice:
+            print(outcome.notice, flush=True)
+        return outcome.ended
+
+    def drop_superseded_gzips(self) -> None:
+        for gzip in superseded_gzips(self.archived()):
+            self.files.remove(os.path.join(self.archives, gzip))
 
     def unpacked(self, tree: str) -> int:
         self.commands.status(["ls", "-l", self.archives + "/"])
@@ -146,6 +140,33 @@ class Restore:
                   flush=True)
             return 0
         return self.unpacked(os.path.join(self.archives, trees[0]))
+
+
+def superseded_gzips(names: List[str]) -> List[str]:
+    """Both spellings of the working tree only in the moment between a first zstd publish and its deleting the gzip it
+    replaced: the zstd one is the newer, so the gzips go."""
+    if not any(name.endswith(".tar.zst") for name in names):
+        return []
+    return [name for name in names if name.endswith(".tar.gz")]
+
+
+class FetchOutcome(NamedTuple):
+    ended: Optional[int]  # the exit status to end with, or None to go on
+    notice: str           # what to print ("" for nothing)
+    staged: bool          # the tree is in the archives
+
+
+def fetch_outcome(status: int, mode: str, asset: str, tag: str) -> FetchOutcome:
+    """What gh_download's `status` fetching `asset` from release `tag` means. Only ABSENT is the release lacking the
+    tree: a recording fetches live then, a replay leg fails."""
+    if status == 0:
+        return FetchOutcome(None, f"enrichment tree {asset} from release {tag}", True)
+    if status != ABSENT:
+        return FetchOutcome(4, f"::error::could not read release {tag} for {asset} (gh's error above)", False)
+    if mode != "record":
+        return FetchOutcome(3, f"::error::the pinned tree {asset} is not in release {tag} (it keeps the newest five) — a "
+                               "hermetic leg replays nothing else", False)
+    return FetchOutcome(None, "", False)
 
 
 def visible(names: List[str]) -> List[str]:

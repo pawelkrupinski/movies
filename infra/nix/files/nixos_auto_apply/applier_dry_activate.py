@@ -37,6 +37,20 @@ def pid1_reexec_is_inert(candidate: pathlib.Path, pid1_exe: str = "/proc/1/exe",
         return False
 
 
+def dry_activate_failure(returncode: int, stderr: str, stdout: str) -> Undetermined | None:
+    """The error a failed dry-activate raises (None when it exited 0): LockContended for nix's own lock wait."""
+    if returncode == 0:
+        return None
+    output = (stderr or stdout).strip()
+    message = f"dry-activate exited {returncode}: {output[:400]}"
+    # Text match, not exit code alone: the code that accompanies "could not acquire lock" is
+    # nix's own and not guaranteed stable across versions, but that message is nix's fixed
+    # wording for exactly this contention and nothing else raises it here.
+    if "could not acquire lock" in output.lower():
+        return LockContended(message)
+    return Undetermined(message)
+
+
 def dry_activate(candidate: pathlib.Path, timeout: int, restartable: Patterns = (), never: Patterns = (),
                  leniency: Leniency = Leniency()) -> DryActivate:
     """Run the dry activation and classify EVERY line it prints.
@@ -50,13 +64,8 @@ def dry_activate(candidate: pathlib.Path, timeout: int, restartable: Patterns = 
     if not binary.exists():
         raise Undetermined(f"{binary} does not exist, so the candidate could not be dry-activated")
     completed = run([str(binary), "dry-activate"], check=False, timeout=timeout)
-    if completed.returncode != 0:
-        output = (completed.stderr or completed.stdout).strip()
-        # Text match, not exit code alone: the code that accompanies "could not acquire lock" is
-        # nix's own and not guaranteed stable across versions, but that message is nix's fixed
-        # wording for exactly this contention and nothing else raises it here.
-        if "could not acquire lock" in output.lower():
-            raise LockContended(f"dry-activate exited {completed.returncode}: {output[:400]}")
-        raise Undetermined(f"dry-activate exited {completed.returncode}: {output[:400]}")
+    failure = dry_activate_failure(completed.returncode, completed.stderr, completed.stdout)
+    if failure:
+        raise failure
     return classify_output(completed.stderr + "\n" + completed.stdout, restartable, never,
                            pid1_unchanged=pid1_reexec_is_inert(candidate), leniency=leniency)

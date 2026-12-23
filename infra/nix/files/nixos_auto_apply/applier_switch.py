@@ -179,12 +179,17 @@ def roll_back(previous: pathlib.Path, newly_failed: set[str]) -> str:
 
 def aftermath(newly_failed: set[str], previous: pathlib.Path, rollback_on_failure: bool) -> str:
     """The failure text for units the switch broke, rolled back when asked; empty when none."""
+    if newly_failed and rollback_on_failure:
+        return roll_back(previous, newly_failed)
+    return unrolled_failure(newly_failed)
+
+
+def unrolled_failure(newly_failed: set[str]) -> str:
+    """The failure text when no rollback is attempted; empty when no unit failed."""
     if not newly_failed:
         return ""
-    if not rollback_on_failure:
-        return ("units failed after the switch and no rollback was attempted: "
-                + ", ".join(sorted(newly_failed)))
-    return roll_back(previous, newly_failed)
+    return ("units failed after the switch and no rollback was attempted: "
+            + ", ".join(sorted(newly_failed)))
 
 
 def activate(candidate: pathlib.Path, rollback_on_failure: bool) -> str:

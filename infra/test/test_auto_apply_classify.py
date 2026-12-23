@@ -69,6 +69,44 @@ def rebind(case: unittest.TestCase, name: str, value) -> None:
             setattr(module, name, value)
 
 
+class PureReadings(unittest.TestCase):
+    """The decisions the host reads feed, as values: what systemd, nixos-version and dry-activate said."""
+
+    def test_inactive_among_forgives_nothing_on_any_doubt(self):
+        units = ["a.service", "b.service"]
+        self.assertEqual(applier_closure.inactive_among(units, 0, "inactive\nactive\n"), {"a.service"})
+        self.assertEqual(applier_closure.inactive_among(units, 1, "inactive\ninactive\n"), set())
+        self.assertEqual(applier_closure.inactive_among(units, 0, "inactive\n"), set())
+
+    def test_revision_from_is_unknown_unless_the_json_names_one(self):
+        self.assertEqual(applier_closure.revision_from(0, '{"configurationRevision": "abc"}'), "abc")
+        self.assertEqual(applier_closure.revision_from(0, '{"configurationRevision": null}'), "unknown")
+        self.assertEqual(applier_closure.revision_from(0, "not json"), "unknown")
+        self.assertEqual(applier_closure.revision_from(2, '{"configurationRevision": "abc"}'), "unknown")
+
+    def test_failed_unit_names_are_the_first_word_of_each_line(self):
+        self.assertEqual(applier_closure.failed_unit_names("a.service loaded failed\n\n b.mount x\n"),
+                         {"a.service", "b.mount"})
+
+    def test_dry_activate_failure_names_lock_contention_apart(self):
+        failure = applier_dry_activate.dry_activate_failure
+        self.assertIsNone(failure(0, "", ""))
+        contended = failure(1, "error: Could not acquire lock", "")
+        self.assertIsInstance(contended, applier_process.LockContended)
+        other = failure(1, "", "boom")
+        self.assertNotIsInstance(other, applier_process.LockContended)
+        self.assertEqual(str(other), "dry-activate exited 1: boom")
+
+    def test_unrolled_failure_names_the_units_or_is_empty(self):
+        self.assertEqual(applier_switch.unrolled_failure(set()), "")
+        self.assertEqual(applier_switch.unrolled_failure({"b", "a"}),
+                         "units failed after the switch and no rollback was attempted: a, b")
+
+    def test_forgiven_reloads_keep_the_units_the_host_permits(self):
+        self.assertEqual(applier_decide.forgiven_reloads(["a.service", "b.service"], ("a.service",), ()),
+                         {"a.service"})
+
+
 class BenignLines(unittest.TestCase):
     """Lines that mean "this switch changes files and disturbs no running process"."""
 

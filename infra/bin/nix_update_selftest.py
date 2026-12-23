@@ -14,10 +14,11 @@ import nix_update_mongodb
 from tool_process import Captured, RecordingRunner
 from seams.tool_files import Files
 from seams.tool_http import Http, Request, Response
-from nix_update_body import ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, changed, pull_request_body
+from nix_update_body import (ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, changed, moved_note, pinned_failure, pinned_found,
+                             pull_request_body, unbuilt_note, upgrade_status)
 from nix_update_inputs import updated_inputs
 from nix_update_mongodb import (MONGODB_FILE, MONGODB_TAG_FILES, MONGODB_VERSION_LINE, PINNED_IMAGES, REPO, ROOT,
-                                MongodbBump, Shell, bump_mongodb, choose, header_comment, mongodb_shape, rewrite_mongodb,
+                                MongodbBump, Refused, Shell, bump_mongodb, choose, header_comment, mongodb_shape, rewrite_mongodb,
                                 rewrite_pinned_digest, rewrite_tags, sha256_of)
 
 def expect(failures: List[str], what: str, got: object, want: object) -> None:
@@ -74,6 +75,25 @@ def check_body(failures: List[str]) -> None:
     upgrade = Upgrade(PinnedUpgrades(bumped=[bump]), {}, {}, [], [], [], ["mongo-1"], {}, {}, "")
     body = pull_request_body(upgrade)
     expect(failures, "body names the pinned package", "Why <code>mongodb</code> is pinned" in body and "> Pinned ahead." in body, True)
+
+
+def check_run_readings(failures: List[str]) -> None:
+    """What the pins' look and the host builds say, as values the run only dispatches on."""
+    bump = MongodbBump("mongodb", "infra/mongodb.nix", "8.3.11", "8.3.13", "9.0.4", "Pinned ahead.", ["note"], "checked")
+    found = pinned_found(bump)
+    expect(failures, "found: bumped, held and noted", (found.bumped, found.held, found.notes, found.failed),
+           ([bump], [bump], ["note"], False))
+    quiet = pinned_found(MongodbBump("mongodb", "infra/mongodb.nix", "8.3.11", None, None, "", [], "checked"))
+    expect(failures, "found: nothing to take", (quiet.bumped, quiet.held, quiet.failed), ([], [], False))
+    refused = pinned_failure(Refused("too far"))
+    expect(failures, "refusal is named", (refused.failures, refused.failed), (["**mongodb**: REFUSED -- too far"], True))
+    expect(failures, "anything else could not be checked", pinned_failure(OSError("down")).failures,
+           ["**mongodb**: could not check upstream -- down"])
+    expect(failures, "status of a failed look", (upgrade_status(refused, []), upgrade_status(found, ["x"]), upgrade_status(found, [])),
+           (1, 1, 0))
+    expect(failures, "moved note", (moved_note([]), moved_note(["a", "b"])), ([], ["flake inputs moved: a, b"]))
+    expect(failures, "unbuilt note", (unbuilt_note({}), unbuilt_note({"b": "x", "a": "y"})),
+           ([], ["2 host(s) do not build: a, b"]))
 
 
 RELEASES: Dict[str, Dict[str, Optional[str]]] = {
@@ -199,7 +219,7 @@ def check_effects_come_in(failures: List[str]) -> None:
 
 def failures_of(disk: Files) -> List[str]:
     failures: List[str] = []
-    for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_bump_wording, check_releases,
+    for check in (check_choice, check_mongodb_rewrites, check_pins_and_diffs, check_body, check_run_readings, check_bump_wording, check_releases,
                   check_updated_inputs, check_real_files, check_effects_come_in):
         check(failures)
     check_bump(failures, disk)

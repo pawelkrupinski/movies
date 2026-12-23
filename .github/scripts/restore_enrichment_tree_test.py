@@ -14,6 +14,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
                                 "scripts", "lib"))
 from harness import cli_harness  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import restore_enrichment_tree as restore  # noqa: E402
+
 TOOL = cli_harness.tool_path(".github/scripts/restore_enrichment_tree.py", ".github/scripts/restore-enrichment-tree.sh")
 SEARCH = "test/resources/fixtures/enrichment-uk/api.themoviedb.org/search"
 MOVIE = "test/resources/fixtures/enrichment-uk/www.flicks.co.uk/movie"
@@ -143,6 +146,27 @@ class RestoreEnrichmentTreeTest(cli_harness.ToolCase):
         done = self.run_tool("uk", "hermetic", self.path("stage-x"), env={"FIXTURE_RELEASE_TAG": ""})
         self.assertNotEqual(0, done.code)
         self.assertIn("FIXTURE_RELEASE_TAG", done.output)
+
+
+class FetchDecisions(unittest.TestCase):
+    """What gh_download's status ends the fetch with, and which archives a zstd publish supersedes: values, no tree."""
+
+    def test_a_fetched_tree_goes_on_and_says_where_it_came_from(self) -> None:
+        self.assertEqual((None, "enrichment tree t.tar.* from release r", True), restore.fetch_outcome(0, "replay", "t.tar.*", "r"))
+
+    def test_an_unreadable_release_ends_with_4_in_either_mode(self) -> None:
+        for mode in ("record", "replay"):
+            outcome = restore.fetch_outcome(1, mode, "t", "r")
+            self.assertEqual((4, False), (outcome.ended, outcome.staged))
+            self.assertIn("could not read release r for t", outcome.notice)
+
+    def test_a_missing_tree_fails_a_replay_and_lets_a_recording_fetch_live(self) -> None:
+        self.assertEqual(3, restore.fetch_outcome(restore.ABSENT, "replay", "t", "r").ended)
+        self.assertEqual((None, "", False), restore.fetch_outcome(restore.ABSENT, "record", "t", "r"))
+
+    def test_gzips_are_superseded_only_by_a_zstd_beside_them(self) -> None:
+        self.assertEqual(["a.tar.gz"], restore.superseded_gzips(["a.tar.gz", "a.tar.zst", "fill.tar.zst"]))
+        self.assertEqual([], restore.superseded_gzips(["a.tar.gz"]))
 
 
 if __name__ == "__main__":

@@ -23,12 +23,3 @@ limit	unplaced	0
 limit	dircycle	0
 limit	databag	9
 limit	datafanout	15
-mixed	.github/scripts/restore_enrichment_tree.py:Restore.fetched	6
-mixed	infra/bin/nix-update:pinned_upgrades	3
-mixed	infra/bin/nix-update:update	6
-mixed	infra/nix/files/nixos_auto_apply/applier_closure.py:configuration_revision	3
-mixed	infra/nix/files/nixos_auto_apply/applier_closure.py:failed_units	3
-mixed	infra/nix/files/nixos_auto_apply/applier_closure.py:inactive_units	4
-mixed	infra/nix/files/nixos_auto_apply/applier_decide.py:inspect_switch	3
-mixed	infra/nix/files/nixos_auto_apply/applier_dry_activate.py:dry_activate	3
-mixed	infra/nix/files/nixos_auto_apply/applier_switch.py:aftermath	3

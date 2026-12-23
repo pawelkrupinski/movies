@@ -51,9 +51,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import image_pins  # beside this script: the container image pins no other bumper owns
 import nix_path  # beside this script: where nix is when PATH lacks it
-from nix_update_body import ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, package_rows, pull_request_body  # beside this script: the pull request's body
+from nix_update_body import (ANSI, DIFF_LINE, PinnedUpgrades, Upgrade, moved_note, package_rows, pinned_failure, pinned_found,
+                             pull_request_body, unbuilt_note, upgrade_status)  # beside this script: the pull request's body
 from nix_update_inputs import updated_inputs  # beside this script: the flake inputs it moves
-from nix_update_mongodb import (MONGODB_FILE, REPO, ROOT, MongodbBump, Refused, Shell, bump_mongodb, is_release,  # beside this script: the pinned package
+from nix_update_mongodb import (MONGODB_FILE, REPO, ROOT, MongodbBump, Shell, bump_mongodb, is_release,  # beside this script: the pinned package
                                 mongodb_shape, version_key)
 import nix_update_selftest  # beside this script: `--self-test`
 
@@ -107,20 +108,11 @@ def build(shell: Shell, drvs: Dict[str, str]) -> Dict[str, Tuple[Optional[str], 
 
 def pinned_upgrades(http: Http) -> PinnedUpgrades:
     """The pinned package, within its major."""
-    result = PinnedUpgrades()
     try:
         found = bump_mongodb(http)
-    except Refused as e:
-        result.failures.append(f"**mongodb**: REFUSED -- {e}")
-        result.failed = True
     except Exception as e:  # network or format: "could not look", never "up to date"
-        result.failures.append(f"**mongodb**: could not check upstream -- {e}")
-        result.failed = True
-    else:
-        result.bumped = [found] if found.take else []
-        result.held = [found] if found.later else []
-        result.notes = list(found.notes)
-    return result
+        return pinned_failure(e)
+    return pinned_found(found)
 
 
 # (action, movies-gitops' row?, wording): this checkout's bumped pins, those behind, then movies-gitops' bumped ones
@@ -244,14 +236,13 @@ def update(old_tree: pathlib.Path, out: pathlib.Path, http: Http, shell: Shell) 
     image_rows, image_failures = image_pins.update(http, ROOT, image_pins.GITOPS, write={"repo"})
     pinned.failures += image_failures
     summary = pinned_summary(pinned) + image_summary(image_rows)
-    status = 1 if pinned.failed or image_failures else 0
+    status = upgrade_status(pinned, image_failures)
 
     inputs = refreshed_inputs(shell, old_tree)
     if inputs is None:
         return 2
     old_in, new_in, moved = inputs
-    if moved:
-        summary.append(f"flake inputs moved: {', '.join(moved)}")
+    summary += moved_note(moved)
     if not _anything_moved(pinned, moved, image_rows):
         nothing_to_upgrade(out, summary + pinned.failures)
         return status
@@ -262,8 +253,7 @@ def update(old_tree: pathlib.Path, out: pathlib.Path, http: Http, shell: Shell) 
     if names is None:
         return 2
     changes, failed = host_changes(shell, old_tree, names)
-    if failed:
-        summary.append(f"{len(failed)} host(s) do not build: {', '.join(sorted(failed))}")
+    summary += unbuilt_note(failed)
     upgrade = Upgrade(pinned, old_in, new_in, moved, image_rows, image_failures, names, changes, failed,
                       caught_up_note(shell, names, pinned.bumped))
     return write_proposal(shell, out, upgrade, summary) or status

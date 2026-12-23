@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 import pathlib
+import typing
 from applier_classify import DryActivate
 from applier_clock import now
 from applier_closure import (
@@ -95,6 +96,11 @@ def owed_switch_verdict(running: pathlib.Path, owed: list[str], revision: str,
         revision, str(candidate), False, False)
 
 
+def forgiven_reloads(reloads: typing.Iterable[str], reloadable: Patterns, never: Patterns) -> set[str]:
+    """The units dry-activate would reload that this host permits reloading."""
+    return {unit for unit in reloads if unit_forgiven(unit, reloadable, never)}
+
+
 def inspect_switch(args: argparse.Namespace, running: pathlib.Path, candidate: pathlib.Path):
     """`(units, dry, forgiven)`: what the unit tree and dry-activate each say about the candidate.
 
@@ -134,8 +140,7 @@ def inspect_switch(args: argparse.Namespace, running: pathlib.Path, candidate: p
                             tuple(sorted(args.routine)),
                             inactive_units(changed_units(running_tree, candidate_tree)))
     dry = dry_activate(candidate, args.dry_activate_timeout, args.restartable, args.never, leniency)
-    reload_forgiven = {unit for unit in dry.reloads
-                       if unit_forgiven(unit, args.reloadable, args.never)}
+    reload_forgiven = forgiven_reloads(dry.reloads, args.reloadable, args.never)
     changes = structural_changes(running, candidate, dry, args.restartable, reload_forgiven,
                                  args.never, leniency)
     return changes.blocked, dry, tuple(sorted(set(changes.forgiven) | set(dry.forgiven)))

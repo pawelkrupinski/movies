@@ -30,8 +30,13 @@ def inactive_units(units: typing.Iterable[str]) -> set[str]:
         return set()
     completed = run(["systemctl", "show", "--property=ActiveState", "--value", "--", *units],
                     check=False, timeout=120)
-    states = completed.stdout.split()
-    if completed.returncode != 0 or len(states) != len(units):
+    return inactive_among(units, completed.returncode, completed.stdout)
+
+
+def inactive_among(units: list[str], returncode: int, stdout: str) -> set[str]:
+    """The `inactive` ones of `units`, from `systemctl show --value`'s answer for exactly those units."""
+    states = stdout.split()
+    if returncode != 0 or len(states) != len(units):
         return set()
     return {unit for unit, state in zip(units, states) if state == "inactive"}
 
@@ -213,10 +218,15 @@ def configuration_revision(system: pathlib.Path) -> str:
     if not version.is_file():
         return "unknown"
     completed = run([str(version), "--json"], check=False, timeout=60)
-    if completed.returncode != 0:
+    return revision_from(completed.returncode, completed.stdout)
+
+
+def revision_from(returncode: int, stdout: str) -> str:
+    """The revision `nixos-version --json` printed, or `unknown` when it failed or printed something else."""
+    if returncode != 0:
         return "unknown"
     try:
-        return json.loads(completed.stdout).get("configurationRevision") or "unknown"
+        return json.loads(stdout).get("configurationRevision") or "unknown"
     except ValueError:
         return "unknown"
 
@@ -224,4 +234,9 @@ def configuration_revision(system: pathlib.Path) -> str:
 def failed_units() -> set[str]:
     completed = run(["systemctl", "list-units", "--state=failed", "--no-legend",
                      "--plain", "--no-pager"], check=False, timeout=120)
-    return {line.split()[0] for line in completed.stdout.splitlines() if line.split()}
+    return failed_unit_names(completed.stdout)
+
+
+def failed_unit_names(listing: str) -> set[str]:
+    """The first word of every non-blank line of `systemctl list-units --state=failed --plain`."""
+    return {line.split()[0] for line in listing.splitlines() if line.split()}

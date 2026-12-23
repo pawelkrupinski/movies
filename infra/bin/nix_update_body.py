@@ -3,9 +3,10 @@ that moved, the container image pins, the hosts that do not build, the package v
 import dataclasses
 import datetime
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 import image_pins  # beside this script: the container image pins no other bumper owns
+from nix_update_mongodb import MongodbBump, Refused  # beside this script: the pinned package
 
 # GitHub rejects a pull request body past 65,536 characters; a nixpkgs bump's diff-closures can be longer.
 BODY_LIMIT = 60000
@@ -19,6 +20,32 @@ class PinnedUpgrades:
     failures: List[str] = dataclasses.field(default_factory=list)
     notes: List[str] = dataclasses.field(default_factory=list)
     failed: bool = False
+
+
+def pinned_failure(error: Exception) -> PinnedUpgrades:
+    """What a failed look at the pinned package says: a refusal by name, anything else as "could not check"."""
+    what = "REFUSED" if isinstance(error, Refused) else "could not check upstream"
+    return PinnedUpgrades(failures=[f"**mongodb**: {what} -- {error}"], failed=True)
+
+
+def pinned_found(found: MongodbBump) -> PinnedUpgrades:
+    """The pinned package's bump taken, held back for a newer major, or neither."""
+    return PinnedUpgrades(bumped=[found] if found.take else [], held=[found] if found.later else [],
+                          notes=list(found.notes))
+
+
+def upgrade_status(pinned: PinnedUpgrades, image_failures: List[str]) -> int:
+    """1 when a look at the pins failed (the run still proposes what it found), else 0."""
+    return 1 if pinned.failed or image_failures else 0
+
+
+def moved_note(moved: List[str]) -> List[str]:
+    return [f"flake inputs moved: {', '.join(moved)}"] if moved else []
+
+
+def unbuilt_note(failed: Iterable[str]) -> List[str]:
+    failed = sorted(failed)
+    return [f"{len(failed)} host(s) do not build: {', '.join(failed)}"] if failed else []
 
 
 @dataclasses.dataclass
