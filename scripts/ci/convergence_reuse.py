@@ -100,6 +100,7 @@ from convergence_rows import parse_rows as parse_rows, planned_matrix as planned
 from convergence_rows import Matrix, suite_tails as suite_tails  # noqa: E402,F401
 import ci_machine  # noqa: E402
 import cli_options  # noqa: E402
+from report_fields import parse_instant  # noqa: E402
 import convergence_slots  # noqa: E402
 
 _under = under
@@ -387,7 +388,7 @@ def _is_source(run: Status, mine: str) -> bool:
 
 
 def _older_than_window(run: Status, now: datetime.datetime) -> bool:
-    created = datetime.datetime.fromisoformat(str(run.get("created_at", "")).replace("Z", "+00:00"))
+    created = parse_instant(str(run.get("created_at", "")))
     return (now - created).total_seconds() > FIND_HOURS * 3600
 
 

@@ -27,7 +27,6 @@ Run:  python3 scripts/ci/identity_live_drift.py DIR [--push]   (GRAFANA_URL, GRA
 Test: python3 scripts/ci/identity_live_drift_test.py
 """
 import argparse
-import datetime
 import json
 import os
 import sys
@@ -36,6 +35,7 @@ from typing import Any, Callable, Dict, Optional, Sequence
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
 import grafana_otlp  # noqa: E402
+from report_fields import parse_instant  # noqa: E402
 
 SERVICE_NAME = "kinowo-ci"
 KINDS = ("lost", "gained", "changed")
@@ -52,7 +52,7 @@ def reports(directory: str) -> Dict[str, Report]:
 
 
 def recorded_seconds(report: Report) -> float:
-    return datetime.datetime.fromisoformat(report["recordedAt"].replace("Z", "+00:00")).timestamp()
+    return parse_instant(report["recordedAt"]).timestamp()
 
 
 def otlp_payload(found: Dict[str, Report], now_nanos: int) -> Optional[Dict[str, Any]]:

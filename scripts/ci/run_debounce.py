@@ -22,7 +22,6 @@ import enum
 import os
 import sys
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,6 +31,7 @@ from vcs import tool_dispatch  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from report_fields import parse_instant  # noqa: E402
 
 WALK = 10  # the decided runs read, newest first, for the newest that ran the measured rows
 DECIDED = ("success", "failure", "timed_out")
@@ -74,7 +74,7 @@ def coverage(jobs: Jobs, measured: Callable[[str], bool]) -> Coverage:
 
 
 def minutes_between(earlier: str, now: float) -> float:
-    return (now - datetime.fromisoformat(earlier.replace("Z", "+00:00")).timestamp()) / 60
+    return (now - parse_instant(earlier).timestamp()) / 60
 
 
 def decided_before(runs: List[Run], run_id: int) -> List[Run]:

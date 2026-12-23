@@ -24,6 +24,7 @@ import identity_takes_check_context as ctx_module
 import identity_takes_check_runs as runs
 import identity_takes_check_sides as sides
 import tool_process
+from report_fields import parse_instant
 from identity_tooling import identity_what_if_transient as transient
 
 Context = ctx_module.Context
@@ -113,7 +114,7 @@ class Gate:
         first = (created or "").split("\n")[0].strip()
         if not first:
             return None
-        made = datetime.datetime.fromisoformat(first.replace("Z", "+00:00"))
+        made = parse_instant(first)
         return int(self.ctx.clock() - made.timestamp())
 
 

@@ -38,6 +38,7 @@ from typing import Callable, List, Optional, Sequence, Tuple, Union
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_machine  # noqa: E402
 import gh_bounded  # noqa: E402
+from report_fields import parse_instant  # noqa: E402
 
 MAX_AGE_HOURS = 48
 RunId = Union[int, str]  # a listed run's databaseId is a number, a named trigger's is the text it was typed as
@@ -49,12 +50,8 @@ def successful_runs(workflow: str, repo: str) -> Runs:
     creation order: identity_newest_recording in scripts/identity-tools)."""
     out = gh_bounded.gh(["run", "list", "-R", repo, "--workflow", workflow, "--status", "success", "--branch", "main",
                          "-L", "50", "--json", "databaseId,createdAt"])
-    runs = [(r["databaseId"], parsed(r["createdAt"])) for r in json.loads(out or "[]")]
+    runs = [(r["databaseId"], parse_instant(r["createdAt"])) for r in json.loads(out or "[]")]
     return sorted(runs, key=lambda r: r[1], reverse=True)
-
-
-def parsed(stamp: str) -> datetime.datetime:
-    return datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
 
 
 def taken_as_is(trigger: str, conclusion: str, branch: str) -> bool:

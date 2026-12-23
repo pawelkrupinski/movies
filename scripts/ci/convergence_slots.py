@@ -24,11 +24,11 @@ Used by convergence_rows.py `legs`; tested by convergence_slots_test.py.
 """
 from __future__ import annotations
 
-import datetime
 import os
 import statistics
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 import ci_machine  # noqa: E402
+from report_fields import parse_instant  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -159,10 +159,6 @@ def write_costs(path: str, costs: Mapping[Tuple[str, str], Tuple[float, int]], r
     ci_machine.write_text(path, "".join(lines), encoding="utf-8")
 
 
-def _at(text: str) -> datetime.datetime:
-    return datetime.datetime.fromisoformat(text.replace("Z", "+00:00"))
-
-
 def costs_of(runs: List[List[Dict[str, Any]]], codes: Mapping[str, str]) -> Dict[Tuple[str, str], Tuple[float, int]]:
     """{(code, phase): (median minutes, rows measured)} over the runs' jobs (each run a list of jobs-API job dicts); a row
     named `leg (<country>) / <phase> (<country>)` on github.com, `<phase> (<country>)` elsewhere. Skipped rows and rows
@@ -176,7 +172,7 @@ def costs_of(runs: List[List[Dict[str, Any]]], codes: Mapping[str, str]) -> Dict
             phase, country = name[:-1].split(" (", 1)
             if country not in codes:
                 continue
-            minutes = (_at(job["completed_at"]) - _at(job["started_at"])).total_seconds() / 60
+            minutes = (parse_instant(job["completed_at"]) - parse_instant(job["started_at"])).total_seconds() / 60
             seen.setdefault((codes[country], phase), []).append(minutes)
     return {k: (round(statistics.median(v), 1), len(v)) for k, v in seen.items()}
 
