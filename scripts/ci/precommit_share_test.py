@@ -76,11 +76,11 @@ class PrecommitShareTest(cli_harness.ToolCase):
     def test_an_identity_change_runs_the_area_and_the_integration_rows(self) -> None:
         # the owner, 2026-12-06: the identity area, itrest and itidentity run before landing again (the drift guards stay on Main)
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
-        self.assertEqual("nosync", self.checks("rest"))
+        self.assertEqual("nosync concepts", self.checks("rest"))
         self.assertEqual("sbt", self.checks("sbt"))
         # the owner, 2026-12-12: the area and the integration rows in a third job, beside the sbt check
         self.assertEqual("identity itrest itidentity", self.checks("area"))
-        self.assertEqual("nosync sbt identity", self.checks("plan"))
+        self.assertEqual("nosync concepts sbt identity", self.checks("plan"))
         self.assertEqual(f"PREPUSH_MODE=--checks-only PREPUSH_RANGE={self.merge_base()}..HEAD PREPUSH_HEAVY_ROWS=1 "
                          f"PREPUSH_ELSEWHERE={SBT_AND_AREA}", self.env_of("rest"))
         self.assertTrue(self.env_of("sbt").endswith("PREPUSH_HEAVY_ROWS=1 PREPUSH_ONLY=sbt"))

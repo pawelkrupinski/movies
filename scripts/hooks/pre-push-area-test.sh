@@ -236,7 +236,7 @@ code="$(area_push worker/src/main/scala/services/movies/B.scala PREPUSH_ONLY=ide
 check "...which a push selecting no identity check passes with nothing run" "0 0" "$code $(wc -l < "$AREA_CALLS" | tr -d ' ')"
 # THE LANDING CHECK'S PLAN: PREPUSH_LIST=1 prints the checks (the job's share of them), runs none
 code="$(area_push identity/src/main/scala/services/identity/Resolver.scala PREPUSH_LIST=1)"
-check "PREPUSH_LIST=1 prints the selected checks and runs none" "0 driftguards nosync sbt identity 0" \
+check "PREPUSH_LIST=1 prints the selected checks and runs none" "0 driftguards nosync concepts sbt identity 0" \
   "$code $(grep -vE 'pre-push' "$testroot/area-out" | tr '\n' ' ' | sed 's/ $//') $(wc -l < "$AREA_CALLS" | tr -d ' ')"
 # THE DRIFT GUARDS ON A RED FIX, WHATEVER ITS PATHS: CI's commit rules judge every pushed commit, and the slice rule reads
 # the message (`Fixes-Red:` and drift/flips), not the paths: a scripts-only "drift explorer" fix the hook never judged
