@@ -28,6 +28,9 @@ object FilmwebPinnedVenues {
    *     dependence on the boot-time town-listing GETs succeeding —
    *     a blip there would otherwise leave the venue with no fallback id and a
    *     red /uptime bar while its own site stays dead.
+   *   - Kino MOK Nowa Ruda ← Filmweb's bare "Kino MOK" (1493): the town in our
+   *     name scores it 1/3, under the threshold, so the fallback stayed UNCOVERED
+   *     while bilety.nowaruda.pl stopped answering (2026-12-23).
    */
   val overrides: Map[models.Cinema, Option[FilmwebCinemaId]] = Map(
     models.MultikinoReduta   -> Some(FilmwebCinemaId(2119)),
@@ -37,6 +40,7 @@ object FilmwebPinnedVenues {
     models.KinoMuzeumGdansk  -> Some(FilmwebCinemaId(2042)),
     models.MultikinoRumia    -> Some(FilmwebCinemaId(1464)),
     models.Kinoteka          -> Some(FilmwebCinemaId(55)),
+    models.KinoMOKNowaRuda   -> Some(FilmwebCinemaId(1493)),
     models.KinoApollo        -> None,
   )
 }

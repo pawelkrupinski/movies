@@ -86,6 +86,16 @@ class FilmwebCinemaIdResolverSpec extends AnyFlatSpec with Matchers with OptionV
       Resolution(MultikinoRumia, Some(FilmwebCinemaId(1464)), Override)
   }
 
+  it should "pin Kino MOK Nowa Ruda to 1493, which Filmweb lists as a bare 'Kino MOK' the town in our name keeps unmatched" in {
+    // Filmweb's Nowa Ruda listing names it "Kino MOK" (https://www.filmweb.pl/showtimes/Nowa+Ruda/Kino+MOK-1493):
+    // {mok} against our {mok, nowa, ruda} scores 1/3, under the 0.5 threshold, so its fallback stayed UNCOVERED while
+    // bilety.nowaruda.pl stopped answering (2026-12-23).
+    val nowaRudaListing = Seq(FilmwebCinema("Kino MOK", FilmwebCinemaId(1493)))
+    bestMatch("Kino MOK Nowa Ruda", nowaRudaListing) shouldBe None
+    resolver.resolveOne(KinoMOKNowaRuda, nowaRudaListing) shouldBe
+      Resolution(KinoMOKNowaRuda, Some(FilmwebCinemaId(1493)), Override)
+  }
+
   it should "pin Kinoteka to 55 even when the city listing is unavailable" in {
     // kinoteka.pl is down at the TCP layer, so the venue lives on the Filmweb
     // fallback. The override must resolve its id WITHOUT a successful
