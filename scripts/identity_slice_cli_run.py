@@ -23,11 +23,6 @@ def went_away(status: int) -> bool:
     return status in GONE
 
 
-def needs_start(socket_up: bool, jvm_alive: bool) -> bool:
-    """No kept JVM is listening: its socket is gone, or the process its pid file names is."""
-    return not (socket_up and jvm_alive)
-
-
 def serves_kept(serve: str, mirror: str, faith: str) -> bool:
     """The slice goes to the ref's kept JVM: asked for (`--serve` on), and no mirror or faith run, which a kept JVM
     does not open (`mirror` and `faith` are empty when off)."""
@@ -98,8 +93,8 @@ class Slicer:
 
     def ensured(self, tree: str, ref: str, key: str, sock: str) -> bool:
         """A kept JVM listens at `sock`, started when none did; False (said) when it could not."""
-        up = is_socket(self.ctx.files, sock)
-        if needs_start(up, alive(read(self.ctx.files, self.kept.path(key, ".pid")) or "0")):
+        # lazy: the pid file is read only when the socket is up
+        if not is_socket(self.ctx.files, sock) or not alive(read(self.ctx.files, self.kept.path(key, ".pid")) or "0"):
             return self.start(tree, ref, key, sock)
         return True
 

@@ -24,11 +24,6 @@ def answered(code: int) -> bool:
     return code != NO_KEPT_JVM
 
 
-def needs_start(socket_up: bool, jvm_kept: bool) -> bool:
-    """No kept JVM is listening: its socket is gone, or its pid is no kept JVM's."""
-    return not (socket_up and jvm_kept)
-
-
 def untracked_names(listing: str) -> List[str]:
     """The paths `git ls-files --others` listed, one a line: none for an empty listing (a checkout with no untracked
     source, whose one empty "name" was opened as the checkout itself)."""
@@ -134,8 +129,8 @@ class Resolver:
 
     def ensured(self, tree: str, key: str, sock: str) -> int:
         """0 when a kept JVM listens at `sock`, started when none did; else start_kept's failure."""
-        up = is_socket(self.ctx.files, sock)
-        if needs_start(up, self.kept.is_kept(read(self.ctx.files, self.kept.path(key, ".pid")))):
+        # lazy: the pid file and its `ps` are asked only when the socket is up
+        if not is_socket(self.ctx.files, sock) or not self.kept.is_kept(read(self.ctx.files, self.kept.path(key, ".pid"))):
             return self.start_kept(tree, key, sock)
         return 0
 

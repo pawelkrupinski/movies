@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import identity_slice_cli_context  # noqa: E402,F401  (puts scripts/lib on the path)
-from identity_slice_cli_run import index_args, needs_start, serves_kept, start_failure, went_away  # noqa: E402
+from identity_slice_cli_run import index_args, serves_kept, start_failure, went_away  # noqa: E402
 from identity_tooling.ci.identity_kept_jvms import Listen  # noqa: E402
 
 
@@ -31,11 +31,6 @@ class RequestDecisionsTest(unittest.TestCase):
         self.assertFalse(serves_kept("0", "", ""))
         self.assertFalse(serves_kept("1", "prod", ""))
         self.assertFalse(serves_kept("1", "", "x"))
-
-    def test_a_kept_jvm_needs_starting_unless_its_socket_is_up_and_its_process_alive(self) -> None:
-        self.assertFalse(needs_start(True, True))
-        self.assertTrue(needs_start(False, True))
-        self.assertTrue(needs_start(True, False))
 
     def test_nothing_listening_and_a_vanished_jvm_are_the_two_ways_it_went_away(self) -> None:
         self.assertEqual([True, True, False, False], [went_away(111), went_away(112), went_away(0), went_away(1)])
