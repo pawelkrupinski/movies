@@ -214,11 +214,16 @@ def compare_origins(a: Manifest, b: Manifest) -> List[Dict[str, Any]]:
     return sorted(out, key=lambda m: (m["verdict"] not in ("refusing", "gone"), m["origin"]))
 
 
+def _recorded(tree: str, since: Any) -> Manifest:
+    return recording_health.manifest(tree, recording_health.since(str(since)))
+
+
 def health(files: Files, tree: str, since: Any, cache: Optional[str] = None) -> Manifest:
     """The tree's per-origin manifest, kept in `cache` (a JSON path) once computed: a tree is never re-recorded."""
-    if cache and files.is_file(cache):
+    if not cache:
+        return _recorded(tree, since)
+    if files.is_file(cache):
         return json.loads(files.read_text(cache))
-    manifest = recording_health.manifest(tree, recording_health.since(str(since)))
-    if cache:
-        files.replace_text(cache, json.dumps(manifest))
+    manifest = _recorded(tree, since)
+    files.replace_text(cache, json.dumps(manifest))
     return manifest

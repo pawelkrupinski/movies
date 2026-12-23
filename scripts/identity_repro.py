@@ -256,6 +256,11 @@ def rows(answer: Any) -> List[Dict[str, Any]]:
     return [cast(Dict[str, Any], row) for row in cast(List[Any], answer) if isinstance(row, dict)]
 
 
+def run_number(run: Optional[str]) -> int:
+    """The latest recording's run id as a number: 0 when prod-latest could not say."""
+    return int(run or "0")
+
+
 class RecordingWait:
     """--wait: a recording newer than prod-latest's, in flight on main, waited for with agentctl wait's backoff, so a
     listing prod scraped today reproduces on tonight's recording, not yesterday's."""
@@ -339,8 +344,7 @@ class Repro:
     def waited(self) -> None:
         """With --wait: held until a recording newer than the latest one exists."""
         if self.o.wait:
-            latest = self.latest_run() or "0"
-            RecordingWait(self.github, self.env, self.clock, self.sleep).wait(int(latest))
+            RecordingWait(self.github, self.env, self.clock, self.sleep).wait(run_number(self.latest_run()))
 
     def main(self) -> Verdict:
         self.waited()
@@ -354,6 +358,9 @@ class Repro:
     def recording_run(self) -> str:
         if self.o.recording != "prod-latest":
             return self.o.recording
+        return self.latest_recording()
+
+    def latest_recording(self) -> str:
         run = self.latest_run()
         if run is None:
             raise Verdict("FAILED", f"no {self.o.recording} recording for {self.o.cc} (above)", 1)

@@ -257,7 +257,7 @@ class TitleSearchTest(unittest.TestCase):
             calls.append(" ".join(argv + [script]))
             return (0, "") if not argv[0].endswith("freshness") else (0, "uk fresh")
         with contextlib.redirect_stdout(io.StringIO()):
-            timeline.main(["uk", "--title", "(IMAX) Sinners", "--dump", os.devnull], run=run, now=DAY / 1000, files=Files.in_memory())
+            timeline.main(["uk", "--title", "(IMAX) Sinners", "--dump", os.devnull], run=run, now=DAY / 1000, files=Files.in_memory(), environment={})
         self.assertTrue(any('TITLE = "IMAX[^0-9A-Za-z]+Sinners"' in c for c in calls))
         self.assertTrue(any("IMAX[^0-9A-Za-z]+Sinners" in c and "logsql" in c for c in calls))
 
@@ -337,9 +337,9 @@ class EveryReversalTest(unittest.TestCase):
         files.write_text("/work/dump.json", json.dumps(fixture("all-de-geister")))
         with contextlib.redirect_stdout(io.StringIO()) as named:
             timeline.main(["de", "--all", "--summary", "--from", "/work/dump.json", "--tsv", "/work/out.tsv"],
-                          run=None, now=0.0, files=files)
+                          run=None, now=0.0, files=files, environment={})
         with contextlib.redirect_stdout(io.StringIO()) as bare:
-            timeline.main(["de", "--all", "--summary", "--from", "/work/dump.json", "--tsv"], run=None, now=0.0, files=files)
+            timeline.main(["de", "--all", "--summary", "--from", "/work/dump.json", "--tsv"], run=None, now=0.0, files=files, environment={})
         kept = files.read_text("/work/out.tsv")
         self.assertEqual(kept.splitlines()[0].split("\t"), list(timeline.TSV_COLUMNS))
         self.assertNotIn(kept, named.getvalue())
@@ -383,10 +383,10 @@ class EveryReversalTest(unittest.TestCase):
         files = Files.in_memory()
         dump = "/work/dump.json"
         with contextlib.redirect_stdout(io.StringIO()) as printed:
-            timeline.main(["de", "--all", "--summary", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+            timeline.main(["de", "--all", "--summary", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files, environment={})
         self.assertIn("2 reversal(s) among 453 take change(s)", printed.getvalue())
         with contextlib.redirect_stdout(io.StringIO()) as again:
-            timeline.main(["de", "--all", "--summary", "--from", dump], run=None, now=0.0, files=files)
+            timeline.main(["de", "--all", "--summary", "--from", dump], run=None, now=0.0, files=files, environment={})
         self.assertEqual(again.getvalue(), printed.getvalue())
         self.assertEqual(len(mirror.scripts("takes")), 2)
         self.assertEqual(len(mirror.scripts("all-asks")), 1)
@@ -411,10 +411,10 @@ class GatherTest(unittest.TestCase):
         files = Files.in_memory()
         dump = "/work/dump.json"
         with contextlib.redirect_stdout(io.StringIO()) as printed:
-            timeline.main(["de", "--venue", "Lichtblick", "--title", "Buddies", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+            timeline.main(["de", "--venue", "Lichtblick", "--title", "Buddies", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files, environment={})
         self.assertEqual(verdicts(printed.getvalue()), ["SIBLING/POPULATION", "SIBLING/POPULATION"])
         with contextlib.redirect_stdout(io.StringIO()) as again:
-            timeline.main(["de", "--title", "x", "--from", dump], run=None, now=0.0, files=files)
+            timeline.main(["de", "--title", "x", "--from", dump], run=None, now=0.0, files=files, environment={})
         self.assertEqual(again.getvalue(), printed.getvalue())
         self.assertTrue(calls[0][0].endswith("local-mirror/freshness") and "identity_history" in calls[0])
         self.assertIn("kinowo_de_prod_mirror", calls[1][2])
@@ -427,7 +427,7 @@ class GatherTest(unittest.TestCase):
         files = Files.in_memory()
         dump = "/work/dump.json"
         with contextlib.redirect_stdout(io.StringIO()):
-            timeline.main(["de", "--venue", "Cinema", "--title", "", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+            timeline.main(["de", "--venue", "Cinema", "--title", "", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files, environment={})
         text = files.read_text(dump)
         kept = json.loads(text)["history"]["takes"]
         self.assertEqual(len(kept), 950)
@@ -437,7 +437,7 @@ class GatherTest(unittest.TestCase):
     def test_takes_changed_in_one_millisecond_are_paged_by_their_id_not_skipped(self):
         mirror = FakeMirror([mirror_take(i, DAY) for i in range(1000)])
         with contextlib.redirect_stdout(io.StringIO()):
-            timeline.main(["de", "--title", "Film", "--dump", os.devnull], run=mirror, now=DAY / 1000 + 86400, files=Files.in_memory())
+            timeline.main(["de", "--title", "Film", "--dump", os.devnull], run=mirror, now=DAY / 1000 + 86400, files=Files.in_memory(), environment={})
         self.assertEqual(len({c for s in mirror.scripts("takes") for c in re.findall(r'AFTER_ID = "(\w*)"', s)}), 3)
 
     def test_a_family_of_300_members_still_reads_its_siblings(self):
@@ -449,7 +449,7 @@ class GatherTest(unittest.TestCase):
         files = Files.in_memory()
         dump = "/work/dump.json"
         with contextlib.redirect_stdout(io.StringIO()) as printed:
-            timeline.main(["de", "--title", "Film 1", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+            timeline.main(["de", "--title", "Film 1", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files, environment={})
         text = files.read_text(dump)
         history = json.loads(text)["history"]
         self.assertNotIn("over 120", printed.getvalue())
@@ -464,7 +464,7 @@ class GatherTest(unittest.TestCase):
         files = Files.in_memory()
         dump = "/work/dump.json"
         with contextlib.redirect_stdout(io.StringIO()):
-            timeline.main(["de", "--title", "Film 1", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files)
+            timeline.main(["de", "--title", "Film 1", "--dump", dump], run=mirror, now=DAY / 1000 + 86400, files=files, environment={})
         text = files.read_text(dump)
         self.assertEqual([s["at"] - DAY for s in json.loads(text)["history"]["siblings"]], [1000, 3000 + 1000])
 
@@ -472,7 +472,7 @@ class GatherTest(unittest.TestCase):
         def run(argv, **_):
             return (2, "no mirror\n") if argv[0].endswith("freshness") else (1, "ssh: no route")
         with contextlib.redirect_stdout(io.StringIO()) as printed:
-            timeline.main(["uk", "--title", "Hay Fever"], run=run, now=DAY / 1000, files=Files.in_memory())
+            timeline.main(["uk", "--title", "Hay Fever"], run=run, now=DAY / 1000, files=Files.in_memory(), environment={})
         out = printed.getvalue()
         self.assertIn("NOTE the mirror is not readable", out)
         self.assertIn("no take change of it kept", out)
@@ -496,10 +496,17 @@ class MirrorScriptTest(unittest.TestCase):
                 header = "const IDS = " + json.dumps([f"P\x00Cinema {i}\x00Film {i}\x00" for i in range(120000)]) + ";\n"
                 raw = {"notes": []}
                 run = outside.scripted(outside.process_run(tool_process.SubprocessRunner(), dict(os.environ)), files)
-                got = gather._mongo(run, raw, argparse.Namespace(cc="uk"), header, "// siblings\nprint(1);\n")
+                got = gather._mongo(run, raw, argparse.Namespace(cc="uk", mirror="mongodb://127.0.0.1:28017/kinowouk_prod_mirror"), header, "// siblings\nprint(1);\n")
             finally:
                 os.environ["PATH"] = path
         self.assertEqual((got, raw["notes"]), (len((header + "// siblings\nprint(1);\n").encode()), []))
+
+
+class MirrorUrlTest(unittest.TestCase):
+    def test_the_mirror_port_is_the_environment_main_handed_on(self):
+        import flip_timeline_outside as outside
+        self.assertIn(":29999/", outside.mirror_url("uk", {"LOCAL_MIRROR_PORT": "29999"}))
+        self.assertIn(":28017/", outside.mirror_url("uk", {}))
 
 
 class LauncherTest(unittest.TestCase):

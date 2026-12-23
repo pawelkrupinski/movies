@@ -105,16 +105,19 @@ class Capture:
         self.reads_prod = not o.dry and not o.fill and not env.get(FAMILY) and not env.get("KINOWO_IDENTITY_FAMILY_SEED")
         self.work = ""
 
+    def needed_secrets(self) -> List[str]:
+        """The vault specs this run needs: none for a dry run, the prod one only where the family export reads prod."""
+        if self.o.dry:
+            return []
+        return [TMDB_SPEC, *([PROD_SPEC] if self.reads_prod else [])]
+
     def secrets(self, argv: List[str]) -> bool:
         """The secrets, up front and together, so a missing one costs one Touch ID before the compile rather than a
         failure after it; this tool run again under `secrets run` when one is missing (it does not return then)."""
-        if self.o.dry:
-            return True
-        needed = [TMDB_SPEC, *([PROD_SPEC] if self.reads_prod else [])]
+        needed = self.needed_secrets()
         if vault_env.exec_under_vault(needed, [sys.executable, os.path.abspath(__file__), *argv]):
             return True
-        names = " ".join(spec.split("=", 1)[0] for spec in vault_env.missing_specs(needed))
-        print(f"[vault] {names} not set, and no `secrets` CLI on PATH to read it from the vault", file=sys.stderr)
+        print(f"[vault] {vault_env.not_set_message(vault_env.missing_specs(needed))}", file=sys.stderr)
         return False
 
     def newest(self) -> None:
@@ -122,7 +125,9 @@ class Capture:
         leaves it unset: the JVM keeps the downloads it has and fails a country with none."""
         if self.o.dry:
             return
-        done = tool_shell.identity_capture(self.runner, self.env, "identity-capture", "newest-recording", [])
+        self.record_newest(tool_shell.identity_capture(self.runner, self.env, "identity-capture", "newest-recording", []))
+
+    def record_newest(self, done: tool_process.Captured) -> None:
         if done.code == 0:
             self.env[NEWEST] = done.stdout.strip()
         else:

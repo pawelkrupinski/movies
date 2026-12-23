@@ -74,10 +74,13 @@ class Runs:
         """The baseline run's artifacts, downloaded once: their directory."""
         directory = self.baselines.path(f"base-{run}")
         if not self.baselines.is_dir(directory):
-            self.baselines.make_directories(directory)
-            if not self.download(run, directory):
-                say(f"could not download run {run}'s identity-drift artifacts")
+            self.fetch_base(run, directory)
         return directory
+
+    def fetch_base(self, run: str, directory: str) -> None:
+        self.baselines.make_directories(directory)
+        if not self.download(run, directory):
+            say(f"could not download run {run}'s identity-drift artifacts")
 
     def artifact_seed(self, run: str, code: str) -> str:
         """The seeds (`S1,S2`) the run's takes-drift row for `code` replayed: its artifact's `seed` file; empty when none."""

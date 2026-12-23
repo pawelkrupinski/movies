@@ -37,9 +37,9 @@ local_mongo_port = cast(Callable[[Mapping[str, str]], str], _history.mongo_local
 mirror_database = cast(Callable[[str], str], _history.mongo_local.mirror_database)
 
 
-def mirror_url(cc: str) -> str:
-    """The local mirror's connection string for country `cc`."""
-    return MIRROR.format(port=local_mongo_port(machine.environment()), db=mirror_database(cc))
+def mirror_url(cc: str, environment: Mapping[str, str]) -> str:
+    """The local mirror's connection string for country `cc`, its port from the environment main handed on."""
+    return MIRROR.format(port=local_mongo_port(environment), db=mirror_database(cc))
 
 
 def scripted(run: Callable[[list[str]], tuple[int, str]], files: Files) -> Run:

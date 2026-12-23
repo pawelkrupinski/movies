@@ -43,6 +43,7 @@ import io
 import json
 import os
 import sys
+from collections.abc import Mapping
 from typing import TextIO
 
 # The launcher runs `python3 -I`, which puts neither this directory nor scripts/lib on sys.path: this module does.
@@ -81,9 +82,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
-def _read_raw(args: argparse.Namespace, run: Run, now: float, files: Files) -> Json:
+def _read_raw(args: argparse.Namespace, run: Run, now: float, files: Files, environment: Mapping[str, str]) -> Json:
     if args.source:
         return json.loads(files.read_text(args.source))
+    args.mirror = outside.mirror_url(args.cc, environment)   # read once: every mirror script of this run opens it
     gatherer = gather_all if args.all else gather
     raw = gatherer(args, run, now)
     if args.dump:
@@ -102,9 +104,9 @@ def _print_all(raw: Json, args: argparse.Namespace, files: Files) -> None:
         files.write_text(args.tsv, tsv.getvalue())
 
 
-def main(argv: list[str], run: Run, now: float, files: Files) -> int:
+def main(argv: list[str], run: Run, now: float, files: Files, environment: Mapping[str, str]) -> int:
     args = parse_args(argv)
-    raw = _read_raw(args, run, now, files)
+    raw = _read_raw(args, run, now, files, environment)
     if raw.get("all"):
         _print_all(raw, args, files)
     else:
@@ -113,5 +115,6 @@ def main(argv: list[str], run: Run, now: float, files: Files) -> int:
 
 
 if __name__ == "__main__":
-    files = Files.here()
-    sys.exit(main(sys.argv[1:], outside.scripted(outside.process_run(tool_process.SubprocessRunner(), machine.environment()), files), outside.wall(), files))
+    files, environment = Files.here(), machine.environment()
+    sys.exit(main(sys.argv[1:], outside.scripted(outside.process_run(tool_process.SubprocessRunner(), environment), files), outside.wall(), files,
+                  environment))

@@ -49,7 +49,7 @@ def _header(args: argparse.Namespace, since: float, **extra: Any) -> str:
 
 def _mongo(run: Run, raw: Json, args: argparse.Namespace, header: str, query: str) -> Any:
     """One mirror script's JSON answer, or None (said in raw's notes) when it did not answer."""
-    _, text = run(["mongosh", "--quiet", outside.mirror_url(args.cc), "--file", outside.SCRIPT], script=header + query)
+    _, text = run(["mongosh", "--quiet", args.mirror, "--file", outside.SCRIPT], script=header + query)
     try:
         return json.loads(text.strip().splitlines()[-1])
     except (ValueError, IndexError):

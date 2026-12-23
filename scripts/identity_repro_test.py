@@ -179,6 +179,10 @@ class IdentityReproPureTest(unittest.TestCase):
         self.assertEqual(("FAILED", 1), (verdict.name, verdict.code))
         self.assertIn("identity-slice --key k exited 3", verdict.why)
 
+    def test_the_run_to_wait_past_is_the_latest_recording_or_zero_when_none_is_known(self) -> None:
+        import identity_repro  # noqa: E402
+        self.assertEqual((42, 0), (identity_repro.run_number("42"), identity_repro.run_number(None)))
+
 
 if __name__ == "__main__":
     unittest.main()
