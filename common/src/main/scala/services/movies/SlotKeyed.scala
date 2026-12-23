@@ -322,18 +322,26 @@ object SlotKeyed {
    *  failure is logged and counted through [[RepositoryWrite]] and reported as 0 rows. */
   def deleteRows[T](c: MongoCollection[T], ids: Set[SideRowId], collection: String,
                     metrics: RepositoryWriteMetrics, logger: play.api.Logger): Long =
-    if (ids.isEmpty) 0L
-    else RepositoryWrite.tried(collection, "deleteRows", s"$collection.deleteRows(${sample(ids, "row")})", metrics, logger)(
-      Await.result(c.deleteMany(Filters.in("_id", ids.toSeq.map(_.value)*)).toFuture(), 60.seconds).getDeletedCount).getOrElse(0L)
+    deleteIn(c, ByRowId, ids.map(_.value), collection, metrics, logger)
 
   /** [[SlotKeyedRows.deleteFilms]] for a Mongo side collection: one `filmId $in` delete.
    *  Best-effort like every other side-collection write — a failure is logged and counted
    *  through [[RepositoryWrite]] and reported as 0 rows. An empty set writes nothing. */
   def deleteFilms[T](c: MongoCollection[T], filmIds: Set[FilmId], collection: String,
                      metrics: RepositoryWriteMetrics, logger: play.api.Logger): Long =
-    if (filmIds.isEmpty) 0L
-    else RepositoryWrite.tried(collection, "deleteFilms", s"$collection.deleteFilms(${sample(filmIds, "film")})", metrics, logger)(
-      Await.result(c.deleteMany(Filters.in("filmId", filmIds.toSeq*)).toFuture(), 60.seconds).getDeletedCount).getOrElse(0L)
+    deleteIn(c, ByFilmId, filmIds.map(_.value), collection, metrics, logger)
+
+  /** The key a side-collection delete matches on: the stored `field`, and the `noun` its log line and counted operation name. */
+  private final case class DeleteKey(field: String, noun: String) { def operation: String = s"delete${noun.capitalize}s" }
+  private val ByRowId  = DeleteKey("_id", "row")
+  private val ByFilmId = DeleteKey("filmId", "film")
+
+  /** One `field $in values` delete, best-effort: nothing for an empty set, a failure logged, counted and read as 0 rows. */
+  private def deleteIn[T](c: MongoCollection[T], key: DeleteKey, values: Set[String], collection: String,
+                          metrics: RepositoryWriteMetrics, logger: play.api.Logger): Long =
+    if (values.isEmpty) 0L
+    else RepositoryWrite.tried(collection, key.operation, s"$collection.${key.operation}(${sample(values, key.noun)})", metrics, logger)(
+      Await.result(c.deleteMany(Filters.in(key.field, values.toSeq*)).toFuture(), 60.seconds).getDeletedCount).getOrElse(0L)
 }
 
 /** Whether a per-film read of a side collection's rows saw the film: what a write comparing against them may trust. */
