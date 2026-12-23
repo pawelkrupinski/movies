@@ -49,6 +49,10 @@ class ReadsTest(unittest.TestCase):
                           "data/rosters/": ["data/rosters/a.tsv", "data/rosters/c.json"],
                           "routes": ["worker/src/test/resources/routes"]}, got)
 
+    def test_a_resource_read_through_fixture_file_is_a_classpath_read_too(self) -> None:
+        source = 'FixtureFile.resource("routes").linesIterator'
+        self.assertEqual({"routes": ["worker/src/test/resources/routes"]}, lrr.reads(source, self.repo, nothing_ignored))
+
     def test_a_path_git_ignores_is_never_probed_and_only_untracked_paths_are_asked(self) -> None:
         asked: List[List[str]] = []
 

@@ -1,5 +1,6 @@
 package controllers
 
+import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
@@ -63,10 +64,7 @@ class CityTrailingSlashRedirectSpec extends AnyFlatSpec with Matchers {
    *  answering themselves rather than being read as city slugs. It holds only
    *  while the catch-all stays BELOW them. */
   "the routes file" should "bind /:city below every literal top-level route" in {
-    val stream = getClass.getResourceAsStream("/routes")
-    stream should not be null
-    val source = scala.io.Source.fromInputStream(stream)
-    val lines  = try source.getLines().toList finally source.close()
+    val lines = FixtureFile.resource("routes").linesIterator.toList
 
     val catchAll = lines.indexWhere(_.startsWith("GET     /:city "))
     catchAll should be >= 0

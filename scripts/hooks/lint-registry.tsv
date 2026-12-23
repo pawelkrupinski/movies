@@ -349,6 +349,8 @@ web:modules.HttpMetricsFilterSpec	infra/nix/modules/roles/synthetic-probes.nix
 web:modules.InstalledBuildContractSpec	web/src/test/resources/installed-build/cities-7fdc618ca.tsv web/src/main/resources/wellknown/apple-app-site-association
 web:modules.RouteProtectionMatrixSpec	web/src/main/resources/routes
 web:services.review.ReviewDigestSpec	test/resources/fixtures/identity-judgements.tsv test/resources/fixtures/identity-review-candidates.tsv
+web:services.review.ReviewAnswersSpec	web/src/test/resources/review/all-answers.json
+web:services.review.TmdbPosterLookupSpec	web/src/test/resources/review/tmdb-movie-4935.json
 web:tools.CatalogSeedSpec	android/app/src/main/assets/catalog-seed.json ios/Kinowo/catalog-seed.json build.sbt
 web:tools.ShareCardTextSpec	web/src/main/resources/messages*
 worker:clients.enrichment.FilmwebClientSpec	test/resources/fixtures/filmweb/*

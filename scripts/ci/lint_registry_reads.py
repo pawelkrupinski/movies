@@ -15,7 +15,7 @@ Prints `<spec>TAB<literal>` for each miss; nothing when every row covers what it
 WHAT A SPEC READS (`reads`), from its string literals:
   - a literal naming a path of the repository (`"infra/nix/files/host-memory.json"`, `"test/resources/fixtures/x"`);
   - a literal naming a tracked file at the root (`"Dockerfile"`, `"build.sbt"`): RepoFile.read("Dockerfile");
-  - a classpath resource a resource opener names (`getResourceAsStream("/routes")`, `Source.fromResource("x.tsv")`),
+  - a classpath resource a resource opener names (`getResourceAsStream("/routes")`, `Source.fromResource("x.tsv")`, `FixtureFile.resource("routes")`),
     found under any module's `src/<config>/resources/`.
 A spec opening a resource through a name no literal gives (`getResourceAsStream(ClassListResource)`, `s"/$file"`)
 reads something this cannot name: its row declares it by hand, and `--missing` still asks for that row.
@@ -42,7 +42,7 @@ from pre_push_hook.plan.pre_push_units import own_code_modules  # noqa: E402
 LITERAL = re.compile(r'"([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+/?)"')
 ROOT_LITERAL = re.compile(r'"([A-Za-z0-9_.-]+)"')
 # a classpath resource named where it is opened: the literal the opener's first argument is
-RESOURCE_CALL = re.compile(r'\b(?:getResourceAsStream|getResource|fromResource)\(\s*"/?([A-Za-z0-9_./-]+)"')
+RESOURCE_CALL = re.compile(r'\b(?:getResourceAsStream|getResource|fromResource|FixtureFile\.resource)\(\s*"/?([A-Za-z0-9_./-]+)"')
 # a spec that opens a checked-in file at all, by whatever name: it has a row, declared by hand where no literal says
 OPENER = re.compile(r'\b(?:getResourceAsStream|getResource|fromResource)\(|\bRepoFile\.')
 EXTENSION = re.compile(r"\.[A-Za-z]{1,6}")  # a file kind; a dated or numbered suffix is no kind
