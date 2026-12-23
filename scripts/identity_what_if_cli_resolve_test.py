@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from identity_what_if_cli_resolve import Resolver, answered, start_failure, untracked_names  # noqa: E402
+from identity_what_if_cli_resolve import Resolver, answered, needs_start, start_failure, untracked_names  # noqa: E402
 from identity_tooling.ci.identity_kept_jvms import Listen  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
@@ -33,6 +33,14 @@ class StartFailureTest(unittest.TestCase):
 class KeptAnswerTest(unittest.TestCase):
     def test_every_answer_but_no_kept_jvm_settles_the_resolve(self) -> None:
         self.assertEqual([True, True, False], [answered(0), answered(2), answered(3)])
+    def test_a_kept_jvm_needs_starting_unless_its_socket_is_up_and_its_pid_kept_and_the_pid_is_asked_only_then(self) -> None:
+        self.assertFalse(needs_start(True, lambda: True))
+        self.assertTrue(needs_start(True, lambda: False))
+
+        def not_asked() -> bool:
+            raise AssertionError("the pid asked although no socket is up")
+        self.assertTrue(needs_start(False, not_asked))
+
 
 class EnsuredTest(unittest.TestCase):
     def test_no_socket_starts_a_jvm_without_asking_ps_about_a_pid(self) -> None:

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-from typing import List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
 
 from identity_what_if_cli_context import TOOL, TOOL_FILES, Context
 from identity_tooling.ci.identity_kept_jvms import KeptJvmFiles, Listen, alive, is_socket, listen_state, read, remove, tail_to_stderr  # (scripts/lib)
@@ -22,6 +22,11 @@ NO_KEPT_JVM = 3    # served's answer when no kept JVM could start (or went away 
 def answered(code: int) -> bool:
     """The kept JVM gave an answer (success or failure), so no JVM of the caller's own is run."""
     return code != NO_KEPT_JVM
+
+
+def needs_start(socket_up: bool, jvm_kept: Callable[[], bool]) -> bool:
+    """No kept JVM is listening: its socket is gone, or its pid is no kept JVM's (asked only when the socket is up)."""
+    return not (socket_up and jvm_kept())
 
 
 def untracked_names(listing: str) -> List[str]:
@@ -129,8 +134,7 @@ class Resolver:
 
     def ensured(self, tree: str, key: str, sock: str) -> int:
         """0 when a kept JVM listens at `sock`, started when none did; else start_kept's failure."""
-        # lazy: the pid file and its `ps` are asked only when the socket is up
-        if not is_socket(self.ctx.files, sock) or not self.kept.is_kept(read(self.ctx.files, self.kept.path(key, ".pid"))):
+        if needs_start(is_socket(self.ctx.files, sock), lambda: self.kept.is_kept(read(self.ctx.files, self.kept.path(key, ".pid")))):
             return self.start_kept(tree, key, sock)
         return 0
 
