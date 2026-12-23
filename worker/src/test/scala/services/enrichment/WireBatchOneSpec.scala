@@ -1,5 +1,6 @@
 package services.enrichment
 
+import clients.tools.FixtureFile
 import models.ImdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -8,12 +9,12 @@ import services.enrichment.scraping.{RottenTomatoesScorecard, ScorecardWire}
 import services.facebook.{FacebookScrape, GraphErrorWire}
 import testsupport.SourceTrees
 
-import java.nio.file.{Files, Paths}
+import java.nio.file.Files
 
 /** The OMDb, Cinemeta, Graph-error and scorecard wire shapes decode a recorded body, and a missing, null or mistyped field decodes as unknown. */
 class WireBatchOneSpec extends AnyFlatSpec with Matchers {
 
-  private def fixture(dir: String, name: String): String = Files.readString(Paths.get("test", "resources", "fixtures", dir, name))
+  private def fixture(dir: String, name: String): String = FixtureFile.read(s"test/resources/fixtures/$dir/$name")
   private def json(text: String): JsValue = Json.parse(text)
 
   "OmdbWire.Record" should "decode a recorded movie record" in {

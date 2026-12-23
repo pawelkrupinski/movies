@@ -1,10 +1,10 @@
 package services.enrichment
 
+import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
 
-import java.nio.file.{Files, Paths}
 import tools.ThePoint.thePoint
 
 /** The IMDb, Filmweb and Wikidata wire shapes decode a recorded body, and a missing, null or mistyped field decodes as unknown. */
@@ -12,7 +12,7 @@ class WireBatchTwoSpec extends AnyFlatSpec with Matchers {
 
   private val client = new ImdbClient(clients.tools.FailingHttpFetch.Unexpected)
 
-  private def fixture(path: String): JsValue = Json.parse(Files.readString(Paths.get(path)))
+  private def fixture(path: String): JsValue = Json.parse(FixtureFile.read(path))
 
   "FilmwebWire" should "decode recorded search, info, preview and rating answers" in {
     fixture("test/resources/fixtures/filmweb/search_skarpetki_4_colon.json").as[FilmwebWire.Search].searchHits.getOrElse(Nil) should not be empty

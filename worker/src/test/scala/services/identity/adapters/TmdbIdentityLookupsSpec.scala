@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import clients.tools.FixtureFile
 import models.TmdbId
 import services.lookupfill.TmdbIdentityLookups
 import tools.SpecPool
@@ -84,7 +85,7 @@ class TmdbIdentityLookupsSpec extends AnyFlatSpec with Matchers {
       new services.enrichment.ImdbClient(this), Nil)
   }
   private object SuggestionReads {
-    private def fixture(path: String) = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)), java.nio.charset.StandardCharsets.UTF_8)
+    private def fixture(path: String) = FixtureFile.read(path)
     private val routes = tools.RoutingHttpFetch.getOnly(Seq(
       "suggestion/c/Caligula" -> fixture("test/resources/fixtures/imdb/suggestion_caligula_the_ultimate_cut.json"),
       "/find/tt29703523"      -> fixture("test/resources/fixtures/tmdb/find_tt29703523.json"),

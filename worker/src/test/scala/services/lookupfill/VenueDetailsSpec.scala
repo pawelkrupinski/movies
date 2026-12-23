@@ -1,6 +1,6 @@
 package services.lookupfill
 
-import java.nio.file.{Files, Path}
+import clients.tools.FixtureFile
 import java.time.LocalDate
 
 import clients.tools.ScriptedByUrlHttpFetch
@@ -22,7 +22,7 @@ class VenueDetailsSpec extends AnyFlatSpec with Matchers {
   private val FlicksPage = "https://www.flicks.us/movie/a-night-at-the-opera/"
   private val OwnPage    = "https://www.grosvenorpicturetheatre.co.uk/movie/rose"
   /** The recording: the Flicks page as captured, nothing else. */
-  private val recorded   = Files.readString(Path.of("test/resources/fixtures/flicks/www.flicks.us/movie/a-night-at-the-opera.html"))
+  private val recorded   = FixtureFile.read("test/resources/fixtures/flicks/www.flicks.us/movie/a-night-at-the-opera.html")
 
   private def listingAt(page: String) = Listing.of(Venue, CinemaMovie(Movie("A Night at the Opera"), Venue, posterUrl = None,
     filmUrl = Some(page), synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)

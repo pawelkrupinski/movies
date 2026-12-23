@@ -1,16 +1,16 @@
 package clients
 
+import clients.tools.FixtureFile
 import clients.TmdbWire.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
 
-import java.nio.file.{Files, Paths}
 
 /** TMDB's wire shapes decode a recorded body, and a missing, null or mistyped field decodes as unknown, never as a failure. */
 class TmdbWireSpec extends AnyFlatSpec with Matchers {
 
-  private def fixture(name: String): String = Files.readString(Paths.get("test", "resources", "fixtures", "tmdb", name))
+  private def fixture(name: String): String = FixtureFile.read(s"test/resources/fixtures/tmdb/$name")
 
   "Movie" should "decode a recorded details body" in {
     val movie = Json.parse(fixture("movie_311_pl.json")).as[Movie]

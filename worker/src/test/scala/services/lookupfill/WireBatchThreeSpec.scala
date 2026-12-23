@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.*
@@ -11,13 +12,12 @@ import services.lookupfill.TmdbMinimalWire.given
 import services.scrapes.{OwnSiteEvidence, OwnSiteWire}
 import services.scrapes.OwnSiteWire.given
 
-import java.nio.file.{Files, Paths}
 import tools.ThePoint.thePoint
 
 /** The TMDB cut-down body, the JSON-LD `Movie` node, the own-site lists and IMDb's `data` envelope decode a recorded body, and a missing, null or mistyped field decodes as unknown. */
 class WireBatchThreeSpec extends AnyFlatSpec with Matchers {
 
-  private def fixture(path: String): JsValue = Json.parse(Files.readString(Paths.get(path)))
+  private def fixture(path: String): JsValue = Json.parse(FixtureFile.read(path))
 
   "TmdbMinimalWire.Body" should "decode a recorded film record with its credits, genres and release dates" in {
     val body = fixture("test/resources/fixtures/tmdb/movie-627671-de.json").as[TmdbMinimalWire.Body]

@@ -1,5 +1,6 @@
 package clients.kino_jok
 
+import clients.tools.FixtureFile
 import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.KinoJOK
@@ -8,7 +9,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoJOKClient
 
-import java.nio.file.{Files, Paths}
 import java.time.{LocalDate, LocalDateTime}
 
 /** Replays the recorded `wp-json/tribe/events/v1/events?categories=kino`
@@ -57,7 +57,7 @@ class KinoJOKClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   // 12-13) were: the venue read nothing from 12-11 23:19 UTC on. Both answers below are the live endpoint's at 2026-12-12
   // 08:15 UTC: no events from 12-12, these three from 11-28 (`kino-jok-runs/events-from-2026-11-28.json`).
   it should "keep the rest of a run that began before today" in {
-    val runs  = new String(Files.readAllBytes(Paths.get("test/resources/fixtures/kino-jok-runs/events-from-2026-11-28.json")), "UTF-8")
+    val runs  = FixtureFile.read("test/resources/fixtures/kino-jok-runs/events-from-2026-11-28.json")
     val asked = scala.collection.mutable.ArrayBuffer.empty[String]
     val http  = new ScriptedByUrlHttpFetch(url => {
       asked += url
