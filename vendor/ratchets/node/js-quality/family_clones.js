@@ -10,6 +10,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { argumentsOf } = require('./arguments');
 const { findTextClones, scriptsOf } = require('./clones');
 
 const CloneTokens = 30;
@@ -32,7 +33,7 @@ function groupsOf(root, spans) {
 }
 
 function main(argv) {
-  const at = (flag) => argv[argv.indexOf(flag) + 1];
+  const { at } = argumentsOf(argv, []);
   const spans = JSON.parse(fs.readFileSync(at('--spans'), 'utf8'));
   fs.writeFileSync(at('--out'), JSON.stringify(groupsOf(at('--root'), spans)));
 }

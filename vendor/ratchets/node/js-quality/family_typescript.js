@@ -251,4 +251,4 @@ function resolved(types) {
   }));
 }
 
-module.exports = { typesOf, resolved, logicLines };
+module.exports = { typesOf, resolved, logicLines, isLogic };

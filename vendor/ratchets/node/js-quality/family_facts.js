@@ -13,6 +13,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { argumentsOf } = require('./arguments');
 
 const readers = {
   estree: (root, files) => {
@@ -39,11 +40,9 @@ const readers = {
 };
 
 function main(argv) {
-  const at = (flag) => argv[argv.indexOf(flag) + 1];
+  const { at, files } = argumentsOf(argv, ['--dialect', '--root', '--out']);
   const reader = readers[at('--dialect')];
   if (!reader) throw new Error(`--dialect: one of ${Object.keys(readers).join(', ')}`);
-  const flags = ['--dialect', '--root', '--out'];
-  const files = argv.filter((word, n) => !word.startsWith('--') && !flags.includes(argv[n - 1]));
   fs.writeFileSync(at('--out'), JSON.stringify(reader(at('--root'), files)));
 }
 
