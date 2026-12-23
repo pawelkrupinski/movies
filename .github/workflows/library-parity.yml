@@ -8,7 +8,7 @@ name: Library parity
 #   rows       every measured TSV, the pinned release's and the candidate's, equal as multisets of lines;
 #   verdicts   the judges over parity/fixtures.tsv's curated ranges and the 10 newest first-parent ranges of main: same exit code, same lines, unless
 #              parity/expected-diff.tsv's declared row differences explain the change (library v0.37.1)
-#              (8 calls at a time: a call measures the whole tree);
+#              (16 calls at a time: a call measures the whole tree);
 #   baselines  the baseline files `--update` writes, byte-identical.
 # A difference movies' own parity/expected-diff.tsv (beside parity/fixtures.tsv; the library keeps no list) does not list fails the run (exit 1; 2 = could not compare).
 # Nothing here can reach production: it reads this repository and the library, and writes nothing back.

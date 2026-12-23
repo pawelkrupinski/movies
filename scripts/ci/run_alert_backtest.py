@@ -78,10 +78,16 @@ def crash_is_tool_error(run: Callable[[], int]) -> int:
         return 2
 
 
+def say_now(line: str) -> None:
+    """One line of the job log, flushed: stdout is a pipe under Actions, which Python holds back in blocks, so a run the
+    timeout cancels would lose its last progress lines."""
+    print(line, flush=True)
+
+
 def main() -> int:
     """The composition root: the environment, the disk and the processes."""
     return crash_is_tool_error(
-        lambda: backtest(ci_machine.environment(), Files.here(), capture, ci_machine.stream_lines, print))
+        lambda: backtest(ci_machine.environment(), Files.here(), capture, ci_machine.stream_lines, say_now))
 
 
 if __name__ == "__main__":

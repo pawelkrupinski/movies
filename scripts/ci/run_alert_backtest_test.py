@@ -1,6 +1,8 @@
 """run_alert_backtest.py's cases, on an in-memory disk and scripted processes."""
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -103,6 +105,16 @@ class BacktestTest(unittest.TestCase):
             raise ModuleNotFoundError("No module named 'processes'")
         self.assertEqual(2, rab.crash_is_tool_error(crashes))
         self.assertEqual(0, rab.crash_is_tool_error(lambda: 0))
+
+    def test_a_line_is_flushed_as_it_is_said(self) -> None:
+        class Pipe(io.StringIO):
+            flushes = 0
+
+            def flush(self) -> None:
+                Pipe.flushes += 1
+        with contextlib.redirect_stdout(Pipe()) as out:
+            rab.say_now("progress")
+        self.assertEqual(("progress\n", 1), (out.getvalue(), Pipe.flushes))
 
     def test_a_log_with_no_headline_still_gets_a_summary(self) -> None:
         self.assertIn("```\n```\n### Against", rab.summary("nothing\n", ""))
