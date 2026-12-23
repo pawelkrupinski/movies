@@ -20,10 +20,10 @@ NAME = release_name(binary.platform.system(), binary.platform.machine(), VERSION
 CACHE = "/cache"
 
 
-def archive() -> bytes:
+def archive(top: str = NAME) -> bytes:
     out = io.BytesIO()
     with tarfile.open(fileobj=out, mode="w:gz") as tar:
-        for member, mode, body in ((NAME + "/prometheus", 0o755, b"#!bin"), (NAME + "/consoles/index.html", 0o644, b"<p>")):
+        for member, mode, body in ((top + "/prometheus", 0o755, b"#!bin"), (top + "/consoles/index.html", 0o644, b"<p>")):
             info = tarfile.TarInfo(member)
             info.size, info.mode = len(body), mode
             tar.addfile(info, io.BytesIO(body))
@@ -70,6 +70,14 @@ class ReleaseTest(unittest.TestCase):
     def test_a_missing_release_is_a_sync_error_naming_the_status(self) -> None:
         self.served = {}
         with self.assertRaisesRegex(binary.SyncError, "HTTP 404"):
+            binary.release_prometheus(VERSION, CACHE, self.files, self.http)
+
+    def test_an_archive_without_the_release_directory_is_a_sync_error_not_a_path_to_nothing(self) -> None:
+        # the rename into the cache failing must not hand back a binary path that does not exist
+        tarball = archive(top="elsewhere")
+        self.serve("https://github.com/prometheus/prometheus/releases/download/v%s/" % VERSION, tarball,
+                   hashlib.sha256(tarball).hexdigest())
+        with self.assertRaisesRegex(binary.SyncError, "not installed"):
             binary.release_prometheus(VERSION, CACHE, self.files, self.http)
 
 

@@ -103,10 +103,18 @@ def release_prometheus(version: str, cache_root: str, files: Files, http: Http) 
         verify(archive, checksums(fetched(http, base + "sha256sums.txt").decode()), name)
         unpacked(files, archive, scratch)
         files.make_directories(os.path.dirname(os.path.dirname(target)))
-        files.rename(os.path.join(scratch, name), os.path.dirname(target))
-        return target
+        files.rename(os.path.join(scratch, name), os.path.dirname(target))  # False when another installer's is there first
+        return installed(files, target)
     finally:
         files.remove_tree(scratch)
+
+
+def installed(files: Files, target: str) -> str:
+    """`target` once the rename into the cache has run; SyncError when no executable stands there (the archive held no
+    such directory, or the rename failed), never a path to nothing."""
+    if not executable(files, target):
+        raise SyncError("prometheus not installed at %s: the release archive's directory could not be moved there" % target)
+    return target
 
 
 def verify(archive: bytes, sums: Dict[str, str], name: str) -> None:
