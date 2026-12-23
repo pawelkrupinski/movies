@@ -59,6 +59,10 @@ class LayerTable(unittest.TestCase):
         problems = tables.layer_table_places(LAYERS, {**SOURCES, "d.scala": "package fresh\nclass D"})
         self.assertEqual(["package fresh has no layer row"], problems)
 
+    def test_an_unplaced_package_is_named_once_though_a_rank_row_sits_in_no_layer(self) -> None:
+        problems = tables.layer_table_places(LAYERS + "rank\t0\tother\tu\n", {**SOURCES, "d.scala": "package fresh\nclass D"})
+        self.assertEqual(["package fresh has no layer row"], problems)
+
     def test_a_package_of_an_ordered_layer_without_a_rank_is_named(self) -> None:
         problems = tables.layer_table_places(LAYERS, {**SOURCES, "d.scala": "package services.fresh\nclass D"})
         self.assertEqual(["package services.fresh sits in the ordered layer 3 and has no rank row"], problems)

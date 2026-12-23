@@ -24,7 +24,7 @@ import itertools
 import os
 import re
 import sys
-from typing import Dict, List, Sequence, Set, Tuple
+from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
@@ -138,10 +138,16 @@ def declared_packages(sources: Dict[str, str]) -> Set[str]:
 def _unplaced_problems(rows: Dict[str, int], ranks: Dict[str, int], units: Set[str], sources: Dict[str, str]) -> List[str]:
     ordered = {layer_of(rows, package) for package in ranks}
     measured = sorted({package_of(full + ".X", units) for full in declared_packages(sources)})
-    placed = {package: layer_of(rows, package) for package in measured}
-    return ([f"package {package} has no layer row" for package, layer in placed.items() if layer is None]
-            + [f"package {package} sits in the ordered layer {layer} and has no rank row"
-               for package, layer in placed.items() if layer in ordered and package not in ranks])
+    return [problem for package in measured for problem in _placement_problems(package, layer_of(rows, package), ordered, ranks)]
+
+
+def _placement_problems(package: str, layer: Optional[int], ordered: Set[Optional[int]], ranks: Dict[str, int]) -> List[str]:
+    """A package with no layer row is only that: `ordered` may hold None (a rank row in no layer), never a layer of it."""
+    if layer is None:
+        return [f"package {package} has no layer row"]
+    if layer in ordered and package not in ranks:
+        return [f"package {package} sits in the ordered layer {layer} and has no rank row"]
+    return []
 
 
 def _expected_layer_problems(rows: Dict[str, int], ranks: Dict[str, int]) -> List[str]:
