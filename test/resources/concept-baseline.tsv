@@ -10,7 +10,7 @@
 limit	concepts-total	0
 concepts-total	js	4
 concepts-total	py	84
-concepts-total	scala	121
+concepts-total	scala	119
 # where the members are (never judged: re-recorded by every update the total allows)
 concepts	.github/scripts/convergence_release.py	1
 concepts	android/scripts/store_graphics.py	1
@@ -18,7 +18,6 @@ concepts	android/scripts/store_screenshots.py	1
 concepts	common/src/main/scala/models/LeanRecords.scala	1
 concepts	common/src/main/scala/models/ShowtimePool.scala	1
 concepts	common/src/main/scala/models/ShowtimesDigest.scala	1
-concepts	common/src/main/scala/services/movies/DecodeFailureMetrics.scala	1
 concepts	common/src/main/scala/services/movies/MoviesKeysetPages.scala	1
 concepts	common/src/main/scala/services/movies/ScreeningsRepository.scala	2
 concepts	common/src/main/scala/services/movies/SlotKeyed.scala	2
@@ -173,4 +172,3 @@ concepts	worker/src/main/scala/services/tmdb/FamilyAnswerBson.scala	2
 concepts	worker/src/main/scala/services/tmdb/ShadowedWritesTmdbDocuments.scala	2
 concepts	worker/src/main/scala/services/tmdb/TmdbStore.scala	3
 concepts	worker/src/main/scala/tools/OgCardRenderer.scala	1
-concepts	worker/src/main/scala/tools/UnresolvedHost.scala	1

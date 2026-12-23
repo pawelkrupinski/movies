@@ -2918,6 +2918,7 @@ tools.BsonRoundTrip	collaborator
 tools.CacheOccupancy	data
 tools.CachingDetailFetch	collaborator
 tools.CallerCancelled	data
+tools.CauseChain	data
 tools.ChallengePage	data
 tools.ChangeStreamCallback	data
 tools.ChangeStreamLiveness	collaborator

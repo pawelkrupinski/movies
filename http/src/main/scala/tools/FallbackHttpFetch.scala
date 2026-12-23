@@ -239,7 +239,7 @@ object AllBackendsFailedException {
 
   /** The composite `error` is, or carries as its cause (a client re-raising it with context). */
   private def composite(error: Throwable): Option[AllBackendsFailedException] =
-    Iterator.iterate(Option(error))(_.flatMap(carrier => Option(carrier.getCause))).take(8).flatten
+    CauseChain.of(error, 8)
       .collectFirst { case all: AllBackendsFailedException => all }
 
   /** Did a [[FallbackHttpFetch]] somewhere in `error` — itself, its causes, or what they carry suppressed (a

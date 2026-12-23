@@ -12,7 +12,7 @@ package tools
  */
 object UnresolvedHost {
   def unapply(failure: Throwable): Boolean =
-    Iterator.iterate(Option(failure))(_.flatMap(cause => Option(cause.getCause))).takeWhile(_.isDefined).flatten.take(16).exists {
+    CauseChain.of(failure, 16).exists {
       case _: java.nio.channels.UnresolvedAddressException | _: java.net.UnknownHostException => true
       case _                                                                                  => false
     }

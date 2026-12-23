@@ -115,7 +115,7 @@ object MongoWriteErrors {
   }.flatten
 
   private def causes(exception: Throwable): Iterator[Throwable] =
-    Iterator.iterate(Option(exception))(_.flatMap(cause => Option(cause.getCause))).takeWhile(_.isDefined).flatten.take(10)
+    CauseChain.of(exception, 10)
 
   /** Mongo's error code for a command the user's roles do not allow. */
   val UnauthorizedCode = 13
