@@ -1,5 +1,6 @@
 package controllers
 
+import controllers.GzipExchange.{gunzip, gzipRequest}
 import models.{CardId, CitySlug, ImdbId, ScreeningId}
 
 import models.{Helios, MovieRecord, Source, SourceData, Tmdb}
@@ -170,11 +171,6 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   }
 
   // ── Gzip response cache ────────────────────────────────────────────────────
-
-  private def gzipRequest(path: String) =
-    FakeRequest("GET", path).withHeaders("Accept-Encoding" -> "gzip, deflate")
-
-  private def gunzip(bytes: org.apache.pekko.util.ByteString): String = tools.GzipText.decompress(bytes.toArray)
 
   "apiRepertoire" should "serve gzip-precompressed JSON to a gzip-accepting client, with Last-Modified" in {
     val (ctrl, _) = buildController()

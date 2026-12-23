@@ -1,5 +1,6 @@
 package controllers
 
+import controllers.GzipExchange.{gunzip, gzipRequest}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
@@ -17,11 +18,6 @@ class PageCacheControllerSpec extends AnyFlatSpec with Matchers {
 
   private def buildController(): TestCityControllers =
     TestCityControllers.build(Seq(cacheTestFilm))
-
-  private def gzipRequest(path: String) =
-    FakeRequest("GET", path).withHeaders("Accept-Encoding" -> "gzip, deflate")
-
-  private def gunzip(bytes: org.apache.pekko.util.ByteString): String = tools.GzipText.decompress(bytes.toArray)
 
   /** A controller and the ETag it gives Poznań's index to a client accepting gzip. */
   private def controllerAndGzipTag() = {
