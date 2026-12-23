@@ -58,3 +58,18 @@ class MongoTaskQueueUnreachableSpec extends AnyFlatSpec with Matchers with Befor
     an[Exception] should be thrownBy queue.reapExpiredLeases(t0)
   }
 }
+
+// The two task filters every dedup-keyed write goes through: a live task by its key, and the same while it waits.
+class MongoTaskQueueFiltersSpec extends AnyFlatSpec with Matchers {
+  private def bson(filter: org.bson.conversions.Bson): String =
+    filter.toBsonDocument(classOf[org.bson.BsonDocument], com.mongodb.MongoClientSettings.getDefaultCodecRegistry).toJson
+
+  "MongoTaskQueue.activeFilter" should "match the live task holding the key" in {
+    bson(MongoTaskQueue.activeFilter("scrape|kino-x")) shouldBe """{"$and": [{"dedupKey": "scrape|kino-x"}, {"active": true}]}"""
+  }
+
+  "MongoTaskQueue.waitingFilter" should "add the waiting state to the live task's filter" in {
+    bson(MongoTaskQueue.waitingFilter("scrape|kino-x")) should include(""""active": true""")
+    bson(MongoTaskQueue.waitingFilter("scrape|kino-x")) should include(s""""state": "${TaskState.Waiting}"""")
+  }
+}

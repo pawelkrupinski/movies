@@ -86,7 +86,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
   ): EnqueueResult = coll match {
     case None => EnqueueResult.Duplicate
     case Some(c) =>
-      val filter = Filters.and(Filters.eq("dedupKey", dedupKey), Filters.eq("active", true))
+      val filter = MongoTaskQueue.activeFilter(dedupKey)
       val onInsert = Updates.combine((Updates.setOnInsert("_id", UUID.randomUUID().toString) +:
         inserted(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead).toSeq.map { case (field, value) =>
           Updates.setOnInsert(field, value) })*)
@@ -108,7 +108,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
   override def raise(dedupKey: String, claimFrom: Instant): Boolean = coll match {
     case None => false
     case Some(c) =>
-      val filter = Filters.and(Filters.eq("dedupKey", dedupKey), Filters.eq("active", true), Filters.eq("state", TaskState.Waiting))
+      val filter = MongoTaskQueue.waitingFilter(dedupKey)
       val at     = org.mongodb.scala.bson.BsonDateTime(claimFrom.toEpochMilli)
       // $min: forward only -- a task already ahead of `claimFrom` keeps its place; an eligibility set later is brought
       // to `claimFrom`, none set (eligible already) stays none ($min would set a missing field)
@@ -129,8 +129,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
     case Some(c) =>
       // Conditional on `state` in the filter itself, so a claim racing this update either
       // sees the amended payload or leaves this matching nothing — never a half-read one.
-      val filter = Filters.and(Filters.eq("dedupKey", dedupKey), Filters.eq("active", true),
-        Filters.eq("state", TaskState.Waiting))
+      val filter = MongoTaskQueue.waitingFilter(dedupKey)
       val update = Updates.combine(fields.toSeq.map { case (k, v) => Updates.set(s"payload.$k", v) }*)
       try Await.result(c.updateOne(filter, update).toFuture(), 10.seconds).getMatchedCount > 0
       catch {
@@ -266,6 +265,15 @@ private[tasks] final class MongoTaskRows(c: MongoCollection[Document]) extends T
 }
 
 object MongoTaskQueue {
+  /** The task holding `dedupKey` that is still live: at most one, which is what a duplicate enqueue finds. */
+  private[tasks] def activeFilter(dedupKey: String): org.bson.conversions.Bson =
+    Filters.and(Filters.eq("dedupKey", dedupKey), Filters.eq("active", true))
+
+  /** [[activeFilter]]'s task while it still waits: the state is in the filter itself, so a claim racing an update
+   *  either sees it or leaves it matching nothing. */
+  private[tasks] def waitingFilter(dedupKey: String): org.bson.conversions.Bson =
+    Filters.and(activeFilter(dedupKey), Filters.eq("state", TaskState.Waiting))
+
   private[tasks] def toSummary(document: Document): TaskSummary = TaskSummary(
     id             = document.getString("_id"),
     taskType       = document.getString("taskType"),

@@ -10,7 +10,7 @@
 limit	concepts-total	0
 concepts-total	js	4
 concepts-total	py	84
-concepts-total	scala	115
+concepts-total	scala	113
 # where the members are (never judged: re-recorded by every update the total allows)
 concepts	.github/scripts/convergence_release.py	1
 concepts	android/scripts/store_graphics.py	1
@@ -23,7 +23,6 @@ concepts	common/src/main/scala/services/movies/ScreeningsRepository.scala	2
 concepts	common/src/main/scala/services/movies/SlotsRepository.scala	3
 concepts	common/src/main/scala/services/scrapes/ScrapeArchiveRepository.scala	1
 concepts	common/src/main/scala/services/scrapes/ScrapeGuardLedger.scala	1
-concepts	common/src/main/scala/services/tasks/MongoTaskQueue.scala	2
 concepts	common/src/main/scala/tools/InMemoryStoreDocuments.scala	2
 concepts	http/src/main/scala/tools/HostFailure.scala	1
 concepts	identity/src/main/scala/services/identity/FamilyIndex.scala	1
