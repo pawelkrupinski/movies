@@ -313,6 +313,41 @@ class PureMoveCheckTest(unittest.TestCase):
                          pure_move_check.literal_hits('val k = "services.old.Foo"', {"services.old.Foo"}))
 
 
+class MovesOfTest(unittest.TestCase):
+    def test_a_file_renamed_in_two_hops_is_one_move_and_the_direct_diff_pairs_a_delete_and_an_add(self):
+        import pure_move_blobs
+        import pure_move_git
+        import pure_move_moves
+        blobs = pure_move_git.Blobs(pure_move_blobs.InMemoryBlobs(
+            {f"{rev}:{path}": b"x" for rev, path in [("b", "a"), ("h", "c"), ("b", "gone"), ("h", "back")]}))
+        moves = pure_move_moves.moves_of(
+            "b", "h", blobs,
+            hop_rows=[[["R100", "a", "b2"]], [["R100", "b2", "c"], ["D", "gone"], ["A", "back"]]],
+            direct_rows=[["R90", "gone", "back"]], trees={"b": ["a", "gone"], "h": ["c", "back"]})
+        self.assertEqual(({"a": "c", "gone": "back"}, set(), set()), (moves.files, moves.added, moves.deleted))
+
+    def test_name_status_lines_are_tab_split_and_blank_lines_dropped(self):
+        import pure_move_moves
+        self.assertEqual([["R100", "a", "b"], ["M", "c"]], pure_move_moves.parse_name_status("R100\ta\tb\n\nM\tc\n"))
+
+
+class RisksOfTest(unittest.TestCase):
+    def test_risks_come_from_the_grep_outputs_it_is_handed_and_a_search_with_nothing_to_find_is_not_asked(self):
+        import pure_move_blobs
+        import pure_move_git
+        import pure_move_moves
+        import pure_move_risks
+        moves = pure_move_moves.Moves(base="b", head="h")
+        moves.classes = {"services.old.Foo": "services.new.Foo"}
+        blobs = pure_move_git.Blobs(pure_move_blobs.InMemoryBlobs({}))
+        self.assertEqual(["moved base", "moved head", "class-name"],
+                         list(pure_move_risks.grep_searches("b", "h", {"services.old.Foo"}, moves)))
+        self.assertEqual(["class-name"], list(pure_move_risks.grep_searches("b", "h", set(), moves)))
+        out = "h:web/src/main/resources/x.conf:3:class = services.old.Foo"
+        self.assertEqual(["head web/src/main/resources/x.conf:3: names services.old.Foo: class = services.old.Foo"],
+                         pure_move_risks.risks_of("b", "h", moves, blobs, {"moved head": out}))
+
+
 class UnmatchedPathsTest(unittest.TestCase):
     def moves(self, files, modified=(), added=(), deleted=()):
         moves = pure_move_check.Moves()

@@ -4,7 +4,7 @@ Stdlib only, beside pure_move_check.py."""
 from __future__ import annotations
 
 import re
-from typing import List, Set, Tuple
+from typing import Dict, List, Set, Tuple
 
 from pure_move_git import Blobs, git
 from pure_move_lexer import Unlexable, segments
@@ -76,12 +76,16 @@ def _hit_risks(side: str, rev: str, hit: str, names: Set[str], blobs: Blobs, sca
     return []
 
 
-def _moved_name_risks(side: str, rev: str, names: Set[str], blobs: Blobs, scanned: Scanned) -> List[str]:
-    args = ["grep", "-n", "-F"] + [x for nm in sorted(names) for x in ("-e", nm)] + [rev, "--"]
+def _moved_name_risks(side: str, rev: str, names: Set[str], blobs: Blobs, scanned: Scanned, grep_out: str) -> List[str]:
+    """The risks of the `git grep` output `grep_out` of every moved name at `rev`."""
     risks: List[str] = []
-    for hit in git(*args, ok=(0, 1)).splitlines():
+    for hit in grep_out.splitlines():
         risks += _hit_risks(side, rev, hit, names, blobs, scanned)
     return risks
+
+
+def _moved_names_grep_args(rev: str, names: Set[str]) -> List[str]:
+    return ["grep", "-n", "-F"] + [x for nm in sorted(names) for x in ("-e", nm)] + [rev, "--"]
 
 
 def _name_read_lines(src: str) -> List[Tuple[int, str]]:
@@ -101,27 +105,31 @@ def _class_name_reads(moves: Moves, blobs: Blobs) -> List[str]:
     return risks
 
 
-def _moved_class_name_reads(moves: Moves) -> List[str]:
-    """A moved class's name read anywhere in production."""
+def _moved_class_name_pattern(moves: Moves) -> str:
+    """The `git grep -E` pattern of a moved class's name read, empty when no class moved."""
     moved_simple = {c.rsplit(".", 1)[-1] for c in moves.classes}
     if not moved_simple:
-        return []
+        return ""
     alternation = "|".join(map(re.escape, sorted(moved_simple)))
-    pattern = r"(classOf\[(" + alternation + r")\][^\n]*\b(getName|getCanonicalName|getTypeName)" \
-              r"|\b(" + alternation + r")\.getClass\.(getName|getCanonicalName|getTypeName))"
+    return r"(classOf\[(" + alternation + r")\][^\n]*\b(getName|getCanonicalName|getTypeName)" \
+           r"|\b(" + alternation + r")\.getClass\.(getName|getCanonicalName|getTypeName))"
+
+
+def _moved_class_name_reads(moves: Moves, grep_out: str) -> List[str]:
+    """A moved class's name read anywhere in production, from the `git grep` output `grep_out`."""
     risks: List[str] = []
-    for hit in git("grep", "-n", "-E", "-e", pattern, moves.head, "--", "*.scala", ok=(0, 1)).splitlines():
+    for hit in grep_out.splitlines():
         path, line_no, text = _grep_hit(hit)
         if is_production(path) and path not in moves.files.values():
             risks.append(f"head {path}:{line_no}: reads a moved class's name: {text.strip()[:160]}")
     return risks
 
 
-def _renamed_class_literals(moves: Moves, base: str, blobs: Blobs, scanned: Scanned) -> List[str]:
-    """A renamed class's old simple name in a production literal."""
+def _renamed_class_literals(base: str, blobs: Blobs, scanned: Scanned, greps: Dict[str, str]) -> List[str]:
+    """A renamed class's old simple name in a production literal, from each old name's `git grep` output."""
     risks: List[str] = []
-    for old in moves.simple:
-        for hit in git("grep", "-new", "-w", "-F", "-e", old, base, "--", "*.scala", ok=(0, 1)).splitlines():
+    for old, grep_out in greps.items():
+        for hit in grep_out.splitlines():
             path = _grep_hit(hit)[0]
             if not is_production(path) or (base, path, old) in scanned:
                 continue
@@ -131,13 +139,30 @@ def _renamed_class_literals(moves: Moves, base: str, blobs: Blobs, scanned: Scan
     return risks
 
 
+def grep_searches(base: str, head: str, names: Set[str], moves: Moves) -> Dict[str, List[str]]:
+    """The `git grep` calls the range needs, by key: "moved <side>" (every moved name), "class-name" (reads
+    at head), "renamed <old>" (each renamed class) (pure: a search with nothing to look for is not asked)."""
+    searches: Dict[str, List[str]] = {f"moved {side}": _moved_names_grep_args(rev, names)
+                                      for rev, side in ((base, "base"), (head, "head")) if names}
+    pattern = _moved_class_name_pattern(moves)
+    if pattern:
+        searches["class-name"] = ["grep", "-n", "-E", "-e", pattern, head, "--", "*.scala"]
+    searches.update({f"renamed {old}": ["grep", "-new", "-w", "-F", "-e", old, base, "--", "*.scala"] for old in moves.simple})
+    return searches
+
+
 def name_risks(base: str, head: str, moves: Moves, blobs: Blobs) -> List[str]:
+    greps = {key: git(*args, ok=(0, 1)) for key, args in grep_searches(base, head, _literal_names(moves), moves).items()}
+    return risks_of(base, head, moves, blobs, greps)
+
+
+def risks_of(base: str, head: str, moves: Moves, blobs: Blobs, greps: Dict[str, str]) -> List[str]:
+    """The name risks of the range from the `git grep` outputs `greps` answered to `grep_searches`, by search key."""
     names = _literal_names(moves)
     risks: List[str] = []
     scanned: Scanned = set()
     for rev, side in ((base, "base"), (head, "head")):
-        if names:
-            risks += _moved_name_risks(side, rev, names, blobs, scanned)
-    risks += _class_name_reads(moves, blobs) + _moved_class_name_reads(moves)
-    risks += _renamed_class_literals(moves, base, blobs, scanned)
+        risks += _moved_name_risks(side, rev, names, blobs, scanned, greps.get(f"moved {side}", ""))
+    risks += _class_name_reads(moves, blobs) + _moved_class_name_reads(moves, greps.get("class-name", ""))
+    risks += _renamed_class_literals(base, blobs, scanned, {old: greps[f"renamed {old}"] for old in moves.simple})
     return sorted(set(risks))

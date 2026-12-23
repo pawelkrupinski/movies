@@ -15,7 +15,8 @@ def directly_under(paths: List[str], rel: str) -> List[str]:
 
 
 class Moves:
-    def __init__(self, base: str = "", head: str = "", blobs: Optional[Blobs] = None) -> None:
+    def __init__(self, base: str = "", head: str = "", blobs: Optional[Blobs] = None,
+                 trees: Optional[Dict[str, List[str]]] = None) -> None:
         self.files: Dict[str, str] = {}       # old path -> new path
         self.added: Set[str] = set()          # head paths no base path became
         self.deleted: Set[str] = set()        # base paths no head path is
@@ -27,7 +28,7 @@ class Moves:
         self.base = base
         self.head = head
         self.blobs = blobs
-        self.trees: Dict[str, List[str]] = {}
+        self.trees: Dict[str, List[str]] = trees or {}   # rev -> its file paths, read once by find_moves
         self.members: Dict[Tuple[str, str], Set[str]] = {}
 
     def path_pairs(self) -> List[Tuple[str, str]]:
@@ -54,8 +55,6 @@ class Moves:
         return {m for m in names if len(m) > 3}
 
     def tree(self, rev: str) -> List[str]:
-        if rev not in self.trees:
-            self.trees[rev] = git("ls-tree", "-r", "--name-only", rev).splitlines()
         return self.trees[rev]
 
     def _defined_names(self, rev: str, path: str, package_name: str) -> Set[str]:
@@ -75,8 +74,12 @@ class Moves:
         return self.members[key]
 
 
+def parse_name_status(text: str) -> List[List[str]]:
+    return [line.split("\t") for line in text.splitlines() if line]
+
+
 def name_status(before: str, after: str) -> List[List[str]]:
-    return [line.split("\t") for line in git("diff", "-M", "-C", "--name-status", "--no-color", before, after).splitlines() if line]
+    return parse_name_status(git("diff", "-M", "-C", "--name-status", "--no-color", before, after))
 
 
 class _Composed:
@@ -116,9 +119,9 @@ class _Composed:
             self.current[self.origin.pop(path, path)] = None
 
 
-def _pair_direct_renames(base: str, head: str, composed: _Composed, deleted: Set[str]) -> None:
-    """What the hops saw as a delete and an add, the direct diff may pair."""
-    for row in name_status(base, head):
+def _pair_direct_renames(direct_rows: List[List[str]], composed: _Composed, deleted: Set[str]) -> None:
+    """What the hops saw as a delete and an add, the direct base..head diff's rows may pair."""
+    for row in direct_rows:
         if row[0][0] == "R" and row[1] in deleted and row[2] in composed.added:
             composed.current[row[1]] = row[2]
             deleted.discard(row[1])
@@ -210,14 +213,23 @@ def _record_packages(moves: Moves, moved_from: Dict[str, Set[str]], base_files: 
 
 
 def find_moves(base: str, head: str, blobs: Blobs) -> Moves:
+    """Reads the range's hops, its direct diff and both trees once, then decides the moves from those values."""
     hops = [base] + git("rev-list", "--reverse", "--first-parent", f"{base}..{head}").split()
+    hop_rows = [name_status(before, after) for before, after in zip(hops, hops[1:])]
+    trees = {rev: git("ls-tree", "-r", "--name-only", rev).splitlines() for rev in (base, head)}
+    return moves_of(base, head, blobs, hop_rows, name_status(base, head), trees)
+
+
+def moves_of(base: str, head: str, blobs: Blobs, hop_rows: List[List[List[str]]], direct_rows: List[List[str]],
+             trees: Dict[str, List[str]]) -> Moves:
+    """The moves of base..head from the name statuses of each first-parent hop and of the direct diff (pure)."""
     composed = _Composed()
-    for before, after in zip(hops, hops[1:]):
-        for row in name_status(before, after):
+    for rows in hop_rows:
+        for row in rows:
             composed.apply(row)
-    moves = Moves(base=base, head=head, blobs=blobs)
+    moves = Moves(base=base, head=head, blobs=blobs, trees=trees)
     deleted = {p for p, now in composed.current.items() if now is None}
-    _pair_direct_renames(base, head, composed, deleted)
+    _pair_direct_renames(direct_rows, composed, deleted)
     _record_files(moves, composed.current, blobs)
     moves.added, moves.deleted = composed.added, deleted
     moved_from = _record_classes(moves, blobs)
