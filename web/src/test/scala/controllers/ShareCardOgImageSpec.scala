@@ -1,5 +1,6 @@
 package controllers
 
+import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
@@ -81,7 +82,7 @@ class ShareCardOgImageSpec extends AnyFlatSpec with Matchers {
   // The route that sends it there, read off the routes file: above the assets route (Play matches
   // top-down), taking every old city card and never a home card, which is still an asset.
   it should "be routed ahead of the assets, and never take a home card" in {
-    val lines   = scala.io.Source.fromResource("routes").getLines().map(_.trim).filterNot(l => l.isEmpty || l.startsWith("#")).toVector
+    val lines   = FixtureFile.resource("routes").linesIterator.map(_.trim).filterNot(l => l.isEmpty || l.startsWith("#")).toVector
     val legacy  = lines.indexWhere(_.contains("LegacyRedirectController.legacyCityCard"))
     val assets  = lines.indexWhere(_.contains("controllers.Assets.versioned"))
     legacy should (be >= 0 and be < assets)
