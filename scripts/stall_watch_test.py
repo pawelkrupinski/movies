@@ -329,13 +329,15 @@ class DecisionsTest(unittest.TestCase):
     def test_a_worker_that_ended_takes_no_cpu_progress_from_the_ones_still_working(self) -> None:
         # pid 1 ended with 300 centis; pid 2 used 110 more; pid 3 is new. The live sum fell 310 -> 125: no progress by the sum
         self.assertTrue(self.sw.progressed({1: 300, 2: 10}, {2: 120, 3: 5}, 100, False, False))
-        self.assertFalse(self.sw.progressed({1: 300, 2: 10}, {2: 50, 3: 500}, 100, False, False))
+        self.assertFalse(self.sw.progressed({1: 300, 2: 10}, {2: 30, 3: 500}, 100, False, False))
 
     def test_processes_born_or_ended_between_polls_are_progress_but_an_unchanged_tree_is_not(self) -> None:
         # a parent waiting on short children: its CPU grows under `need`, no process runnable, nothing written
-        self.assertTrue(self.sw.progressed({1: 10, 2: 5}, {1: 20, 3: 1}, 100, False, False))  # 2 ended, 3 born
-        self.assertTrue(self.sw.progressed({1: 10}, {1: 20, 3: 1}, 100, False, False))  # a birth alone
-        self.assertTrue(self.sw.progressed({1: 10, 2: 5}, {1: 20}, 100, False, False))  # an exit alone
+        self.assertTrue(self.sw.progressed({1: 10, 2: 5}, {1: 40, 3: 1}, 100, False, False))  # 2 ended, 3 born
+        self.assertTrue(self.sw.progressed({1: 10}, {1: 40, 3: 1}, 100, False, False))  # a birth alone
+        self.assertTrue(self.sw.progressed({1: 10, 2: 5}, {1: 40}, 100, False, False))  # an exit alone
+        # a `sleep 1` loop forks all day on almost no CPU: churn without a quarter of `need` is no progress
+        self.assertFalse(self.sw.progressed({1: 10, 2: 5}, {1: 12, 3: 0}, 100, False, False))
         # a tree that sleeps forever: the same processes, no CPU
         self.assertFalse(self.sw.progressed({1: 10, 2: 5}, {1: 10, 2: 5}, 100, False, False))
 
@@ -347,7 +349,7 @@ class DecisionsTest(unittest.TestCase):
                 quiet = self.sw.quiet_after(quiet, 30, moved)
                 last = now
             return quiet
-        churn = [{1: 10 * i, 100 + i: 1} for i in range(1, 21)]  # a child a poll, each gone by the next
+        churn = [{1: 30 * i, 100 + i: 1} for i in range(1, 21)]  # a child a poll, each gone by the next
         idle = [{1: 10, 2: 5}] * 20
         self.assertFalse(self.sw.stalled(False, quiet_after_polls(churn), 90))
         self.assertTrue(self.sw.stalled(False, quiet_after_polls(idle), 90))
