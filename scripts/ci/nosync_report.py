@@ -23,6 +23,7 @@ from typing import Dict, List, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # trailers.py beside it, under `python3 -I` too
 import trailers  # noqa: E402  (puts the shared library, vendor/ratchets, on the path)
+import movies_checkout  # noqa: E402
 from ratchets import baseline_ratchet  # noqa: E402
 from ratchets import nosync_measure as measure  # noqa: E402
 import ratchet_report_cli  # noqa: E402
@@ -73,6 +74,7 @@ def totals(rows: Sequence[measure.Row]) -> Dict[str, int]:
 def check(current: baseline_ratchet.Rows, ranges: List[str]) -> bool:
     """The engine's verdict: a use past its row, a file with no row, an unrecorded fall, a kind's rise without its trailer
     and a sync-use rise (no trailer admits one)."""
+    movies_checkout.record_measured(SPEC, current)
     return baseline_ratchet.check(SPEC, current, ranges, trailers.checkout())
 
 

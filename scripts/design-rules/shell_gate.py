@@ -38,6 +38,7 @@ sys.path[:0] = [HERE, os.path.join(ROOT, "scripts", "ci"), os.path.join(ROOT, "s
 import ratchets_path  # noqa: E402
 ratchets_path.enable()  # the shared library (vendor/ratchets)
 import trailers  # noqa: E402
+import movies_checkout  # noqa: E402
 from ratchets import baseline_ratchet  # noqa: E402
 import exemptions  # noqa: E402
 import ratchet_specs  # noqa: E402
@@ -202,6 +203,7 @@ def main(argv: List[str]) -> int:
         if args.command == "queue":
             print("\n".join(queue_lines(baseline, keeps_text)))
             return 0
+        movies_checkout.record_measured(SPEC, current)
         return 0 if check(current, baseline, keeps_text, args.range) else 1
     except (OSError, ValueError, KeyError, tool_git.Failed) as e:
         print(f"shell gate: {e}", file=sys.stderr)
