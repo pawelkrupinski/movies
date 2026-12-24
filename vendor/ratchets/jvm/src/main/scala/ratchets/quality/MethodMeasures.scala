@@ -59,7 +59,7 @@ object MethodMeasures {
     * catch's --, `guard`, `loop`, `&&`, `||`, `sql &&`, `sql ||`: one inside a Quill `quote`, a clause the database
     * runs (MixedDecisions.SqlPredicatePrefix), `destructuring case`: the one unguarded irrefutable case of a partial
     * function, `{ case (a, b) => ... }`, which takes a value apart and decides nothing, `sequencing for`: a `for ...
-    * yield` over an effect, `for over an option`, `type test case` and `second of two cases`: a two-arm match's else,
+    * yield` over an effect, `for over an option`, `type test case` and `second of two cases`: a two-arm match's or partial function's else,
     * MixedDecisions) -- what bin/ratchet-explain lists for a `mixed` row. A method's cyclomatic complexity is 1 plus
     * their count, a destructuring case left out (one path: it decides nothing, as a last `case _` adds none; v0.41.0),
     * the sql predicates and the last four included, so the complexity ratchet's rows are as before; the `mixed` measure
@@ -247,7 +247,7 @@ object MethodMeasures {
         cases(m.casesBlock.cases, nesting + 1, twoArms = MixedDecisions.twoArms(m.casesBlock.cases))
       case pf: Term.PartialFunction =>
         structural(nesting)
-        cases(pf.cases, nesting + 1, destructuring = isDestructuring(pf.cases), typeTest = typeTest(pf.cases))
+        partialFunction(pf.cases, nesting + 1)
       case tr: Term.Try =>
         walk(tr.expr, nesting)
         tr.catchClause.foreach { block =>
@@ -341,6 +341,15 @@ object MethodMeasures {
       case t: Pat.Typed                 => irrefutable(t.lhs)
       case _                            => false
     }
+
+    /** A partial-function literal's cases: a destructuring, a type test, or two arms as a match's (v0.41.1). */
+    private def partialFunction(all: Seq[Case], nesting: Int): Unit =
+      cases(
+        all,
+        nesting,
+        destructuring = isDestructuring(all),
+        twoArms = MixedDecisions.twoArms(all),
+        typeTest = typeTest(all))
 
     private def cases(
         all: Seq[Case],

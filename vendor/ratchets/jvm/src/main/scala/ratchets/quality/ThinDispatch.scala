@@ -48,6 +48,25 @@ object ThinDispatch {
   private val Library =
     Set("Some", "None", "Left", "Right", "Nil", "Success", "Failure", "true", "false", "Try", "Option", "Either")
 
+  /** Whether a pattern's name is the library's: one of `Library`, bare or qualified by the standard library's own path
+    * (`scala.util.Success`, `util.Failure`, `_root_.scala.Some`). The measure reads source text, with no symbols, so
+    * the qualifier is what tells them apart: the same name under the user's own object (an actor's `Status.Success`,
+    * `Status.Failure`) is the user's type (v0.41.1). A name imported from such an object and written bare still reads
+    * as the library's.
+    */
+  private def library(t: Term): Boolean = t match {
+    case n: Term.Name   => Library(n.value)
+    case s: Term.Select    => Library(s.name.value) && standardPath(s.qual)
+    case a: Term.ApplyType => library(a.fun)
+    case _                 => false
+  }
+
+  private def standardPath(t: Term): Boolean = t match {
+    case n: Term.Name   => n.value == "scala" || n.value == "_root_" || n.value == "util"
+    case s: Term.Select => standardPath(s.qual)
+    case _              => false
+  }
+
   /** The dispatch heads of a method's body, in source order: a `match` or `if` on a decided value, no guard, its
     * scrutinee and arms holding no decision; straight or not.
     */
@@ -280,19 +299,22 @@ object ThinDispatch {
 
   /** Whether a pattern names a type of the user's: an extractor or a stable id that is not the library's. */
   private def userType(p: Pat): Boolean = p match {
-    case e: Pat.Extract => if (wrapper(e)) e.argClause.values.exists(userType) else callee(e.fun).exists(!Library(_))
-    case n: Term.Name   => !Library(n.value)
-    case s: Term.Select => !Library(s.name.value)
+    case e: Pat.Extract => if (wrapper(e)) e.argClause.values.exists(userType) else named(e.fun)
+    case n: Term.Name   => !library(n)
+    case s: Term.Select => !library(s)
     case a: Pat.Alternative => userType(a.lhs) || userType(a.rhs)
     case b: Pat.Bind        => userType(b.rhs)
     case _                  => false
   }
 
+  /** An extractor naming a type of the user's: a plain path (`Changed`, `Status.Success`) that is not the library's. */
+  private def named(fun: Term): Boolean = callee(fun).isDefined && !library(fun)
+
   private def own(p: Pat): Boolean = p match {
-    case e: Pat.Extract => e.argClause.values.forall(own) && (wrapper(e) || callee(e.fun).exists(!Library(_)))
+    case e: Pat.Extract => e.argClause.values.forall(own) && (wrapper(e) || named(e.fun))
     case _: Pat.Wildcard | _: Pat.Var | _: Pat.Typed => true
-    case n: Term.Name                                => !Library(n.value)
-    case s: Term.Select                              => !Library(s.name.value)
+    case n: Term.Name                                => !library(n)
+    case s: Term.Select                              => !library(s)
     case a: Pat.Alternative                          => own(a.lhs) && own(a.rhs)
     case b: Pat.Bind                                 => own(b.rhs)
     case _                                           => false

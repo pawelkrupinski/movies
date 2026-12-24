@@ -15,7 +15,8 @@ import scala.meta.transversers.XtensionCollectionLikeUI
   *
   * TWO ARMS: a `match` of exactly two arms, neither a last unguarded `case _` (which counts none already), counts as
   * one decision, like the `if`/`else` it is (`Some`/`None`, `Left`/`Right`, `true`/`false`); its second arm is the
-  * else. Three arms or more count as before.
+  * else. So does a partial-function literal of the same two arms (`.flatMap { case true => a(); case false => b() }`,
+  * the match written as a lambda; v0.41.1). Three arms or more count as before, and a guard counts on its own.
   *
   * HOW A COLLECTION IS TOLD FROM AN EFFECT: the measure reads source text, with no types, so the first generator's
   * right-hand side is a collection only when its text proves one -- a collection's companion (`List(..)`, `Seq.empty`,
@@ -42,7 +43,7 @@ object MixedDecisions {
   /** A `for ... yield` sequencing an effect: no decision for `mixed`. */
   val SequencingFor: String = "sequencing for"
 
-  /** The second arm of a two-arm `match`: its else, no decision for `mixed`. */
+  /** The second arm of a two-arm `match` or partial function: its else, no decision for `mixed`. */
   val TwoArmCase: String = "second of two cases"
 
   /** A `for ... do` over an Option: its body runs at most once, no decision for `mixed`. */
@@ -63,7 +64,7 @@ object MixedDecisions {
 
   def isSqlPredicate(what: String): Boolean = what.startsWith(SqlPredicatePrefix)
 
-  /** Whether a match's cases are TWO ARMS: exactly two, the last no default (an unguarded `case _`). */
+  /** Whether a match's or partial function's cases are TWO ARMS: exactly two, the last no default (an unguarded `case _`). */
   def twoArms(cases: Seq[Case]): Boolean =
     cases match {
       case Seq(_, second) => !(second.pat.is[Pat.Wildcard] && second.cond.isEmpty)
