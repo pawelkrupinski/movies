@@ -68,7 +68,7 @@ jobs:
               env:
                   REPORTS: ${{ inputs.reports }}
                   MODULES: ${{ inputs.modules }}
-              run: python3 scripts/ci/code_reports_plan.py --reports "$REPORTS" --modules "$MODULES" >> "$GITHUB_OUTPUT"
+              run: python3 scripts/code_reports.py plan --reports "$REPORTS" --modules "$MODULES" >> "$GITHUB_OUTPUT"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

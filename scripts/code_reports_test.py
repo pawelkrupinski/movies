@@ -3,7 +3,8 @@
 Coverage: turned on in the asked modules only, generated sources left out, their specs run, each report and the
 aggregate written in ONE sbt call; the summary reads scoverage's default report paths. Mutation: Stryker over every
 source of the module under all its specs; a source the log says cannot be emitted once mutated is left out and the run
-tried again, a bounded number of times; the newest report.json is counted by status. Both: `session clear` after every
+tried again, a bounded number of times; the newest report.json is counted by status. The workflow's plan: both
+reports over every module unless narrowed. Both reports: `session clear` after every
 run (a failed one too), the shared build cache's publishing off, a failed run exits 1.
 Run: python3 scripts/code_reports_test.py"""
 from __future__ import annotations
@@ -131,6 +132,22 @@ class MutationReportTest(CodeReportsCase):
 
     def test_no_report_exits_1(self) -> None:
         self.assertEqual(self.run_tool(Scripted(self.files, []), "mutation", "base")[0], 1)
+
+
+class PlanTest(unittest.TestCase):
+    def test_a_scheduled_run_writes_both_reports_over_every_module(self) -> None:
+        every = list(code_reports.PRODUCTION_MODULES)
+        self.assertEqual(code_reports.plan("", []), ["coverage=true", "mutation=true", f"coverage-modules={','.join(every)}",
+                                                     f"mutation-modules={json.dumps(every)}"])
+
+    def test_a_dispatch_narrows_the_reports_and_the_modules_in_the_build_order(self) -> None:
+        self.assertEqual(code_reports.plan("mutation", ["web", "base"]),
+                         ["coverage=false", "mutation=true", "coverage-modules=base,web", 'mutation-modules=["base", "web"]'])
+
+    def test_an_unknown_report_or_module_exits_2(self) -> None:
+        for argv in (["plan", "--reports", "speed"], ["plan", "--modules", "testkit"]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(code_reports.main(argv, Files.in_memory(), RecordingRunner(), {}), 2, argv)
 
 
 if __name__ == "__main__":

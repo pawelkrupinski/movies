@@ -19,6 +19,10 @@ gates read it without setup:
       be emitted (a literal table past the JVM's method size: base's TextLanguage) is left out and the run tried again.
       Prints the report's path, the sources left out and its mutants by status. --concurrency: test runners (default 2).
 
+  scripts/code_reports.py plan [--reports coverage|mutation|both] [--modules a,b,...]
+      the workflow's plan job: `coverage=true|false`, `mutation=true|false`, `coverage-modules=<a,b>` and
+      `mutation-modules=<json list>` for $GITHUB_OUTPUT. Empty flags (a scheduled run's) are both reports, every module.
+
   --modules   every production module by default (PRODUCTION_MODULES)
   --sbt       the sbt to run (default: scripts/sbt-warm --local, this checkout's kept server, charged by the governor;
               CI passes `sbt`)
@@ -123,6 +127,36 @@ def mutation_counts(report: str) -> List[str]:
     return [f"{status}\t{counts[status]}" for status in sorted(counts)] + [f"total\t{sum(counts.values())}"]
 
 
+# ── the workflow's plan ──────────────────────────────────────────────────────────────────────────────────────────
+PLANNED = {"": ("coverage", "mutation"), "both": ("coverage", "mutation"), "coverage": ("coverage",),
+           "mutation": ("mutation",)}
+
+
+def plan(reports: str, modules: Sequence[str]) -> List[str]:
+    """The plan job's output lines; ValueError on an unknown report or module."""
+    unknown = [m for m in modules if m not in PRODUCTION_MODULES]
+    if reports not in PLANNED or unknown:
+        raise ValueError(f"unknown report {reports!r} or module(s) {' '.join(unknown)} "
+                         f"(reports: coverage mutation both; modules: {' '.join(PRODUCTION_MODULES)})")
+    chosen = [m for m in PRODUCTION_MODULES if not modules or m in modules]
+    return [f"coverage={str('coverage' in PLANNED[reports]).lower()}",
+            f"mutation={str('mutation' in PLANNED[reports]).lower()}",
+            f"coverage-modules={','.join(chosen)}", f"mutation-modules={json.dumps(chosen)}"]
+
+
+def planned(argv: List[str]) -> int:
+    parser = argparse.ArgumentParser(prog="code_reports.py plan")
+    parser.add_argument("--reports", default="")
+    parser.add_argument("--modules", default="")
+    args = parser.parse_args(argv)
+    try:
+        print("\n".join(plan(args.reports.strip(), [m for m in args.modules.replace(" ", ",").split(",") if m])))
+    except ValueError as e:
+        print(f"code_reports.py plan: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
 # ── running ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 def run_then_clear(runner: Runner, sbt: Sequence[str], env: Mapping[str, str], log: str, commands: Sequence[str]) -> int:
     """`commands` in one sbt call, its output to `log`; then `session clear` in a call of its own, whatever the first
@@ -161,6 +195,8 @@ def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[s
 
 
 def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
+    if argv[:1] == ["plan"]:
+        return planned(argv[1:])
     report, args = argv[0], parsed(argv[0], argv[1:])
     sbt = [args.sbt] if args.sbt else [os.path.join(TOOLS, "scripts", "sbt-warm"), "--local"]
     started = machine.monotonic()
