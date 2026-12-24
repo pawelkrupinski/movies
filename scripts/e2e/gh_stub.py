@@ -15,8 +15,10 @@ from __future__ import annotations
 
 import json
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from harness.json_stub_server import serve_json
 
 Step = Tuple[str, str]
 Json = Dict[str, Any]  # a run, a reply: what gh prints as JSON
@@ -139,21 +141,7 @@ ANSWERS: Sequence[Tuple[Tuple[str, ...], Callable[[GitHub, Sequence[str]], Json]
 
 def serve(gh: GitHub) -> Tuple[ThreadingHTTPServer, str]:
     """The stub on a free local port, answering on a daemon thread: (server, its URL). `server.shutdown()` ends it."""
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_POST(self) -> None:  # noqa: N802 (http.server's name)
-            body: Json = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-            argv: List[str] = [str(a) for a in body.get("argv", [])]
-            reply = json.dumps(gh.answer(argv)).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(reply)))
-            self.end_headers()
-            self.wfile.write(reply)
-
-        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 (http.server's name)
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server, f"http://127.0.0.1:{server.server_address[1]}"
+    def answer(_path: str, body: bytes) -> Tuple[int, object]:
+        request: Json = json.loads(body or b"{}")
+        return 200, gh.answer([str(a) for a in request.get("argv", [])])
+    return serve_json(answer)

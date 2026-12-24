@@ -8,16 +8,15 @@ The backend serves what both apps read: `/<cc>/api/catalog` (`{"cities": [{slug,
 or a 500 for a slug the test says is broken."""
 from __future__ import annotations
 
-import json
 import os
 import struct
-import threading
 import zlib
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from typing import Dict, List, Optional, Tuple
 
 from harness import cli_harness
+from harness.json_stub_server import serve_json
 from seams.tool_files import Files
 
 # What a driver takes with it into the scratch layout, whichever of them exist: the shell drivers and what they
@@ -58,25 +57,11 @@ class Backend:
         return city_answer(city, parts[3])
 
     def start(self) -> str:
-        backend = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self) -> None:  # noqa: N802 -- http.server's name
-                backend.requests.append(self.path)
-                code, body = backend.answer(self.path)
-                data = json.dumps(body).encode()
-                self.send_response(code)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-
-            def log_message(self, format: str, *args: object) -> None:  # noqa: A002 -- the base class's name
-                pass
-
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        return f"http://127.0.0.1:{self.server.server_address[1]}"
+        def answer(path: str, _body: bytes) -> Tuple[int, object]:
+            self.requests.append(path)
+            return self.answer(path)
+        self.server, url = serve_json(answer)
+        return url
 
     def stop(self) -> None:
         if self.server is not None:
