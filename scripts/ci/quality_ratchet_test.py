@@ -29,6 +29,7 @@ VALUE_CLASS = "test/resources/scala-value-class-baseline.tsv"
 POINTS = "test/resources/scala-point-markers-baseline.tsv"
 CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 PORTS = "test/resources/scala-ports-baseline.tsv"
+SOURCE_RULES = "test/resources/scala-source-rules-baseline.tsv"
 TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
 TEST_LENGTH = "test/resources/test-length-baseline.tsv"
 FAMILY = "test/resources/scala-family-baseline.tsv"
@@ -74,6 +75,15 @@ port-bare-impl\ta/src/test/scala/ASpec.scala\t3
 limit\tprivate-transport\t0
 private-transport\ta/src/main/scala/A.scala\t1
 limit\tport-subclass-client\t0
+limit\tcatch-all\t0
+catch-all\ta/src/main/scala/A.scala\t2
+limit\timpl-suffix\t0
+limit\tmagic-duration\t0
+limit\tprintln\t0
+limit\tawait-unsafe\t0
+limit\traw-sql\t0
+limit\tpool-creation\t0
+limit\tloop-query\t0
 limit\tconstruction-io\t0
 construction-io\ta/src/main/scala/A.scala:A$\t2
 limit\ttest-clone-lines\t0
@@ -103,7 +113,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, POINTS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, FAMILY: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, HAND_JSON: ROWS, VALUE_CLASS: ROWS, POINTS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS, TEST_LENGTH: ROWS, PORTS: ROWS, SOURCE_RULES: ROWS, FAMILY: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -529,6 +539,21 @@ class QualityRatchetTest(ScratchRepositoryCase):
         fell = rows("port-bare-impl\ta/src/test/scala/ASpec.scala\t1", drop=("port-bare-impl\ta/",))
         head = self.commit({PORTS: fell}, "the spec's stubs are ScriptedByUrlHttpFetch")
         self.assert_passes(fell, rng=f"{head}~1..{head}")
+
+    def test_a_source_rule_added_or_raised_is_refused_whatever_the_trailer_a_kept_one_is_the_tables(self):
+        """The source-rules baseline (ratchets.quality.SourceRules, frozen 2026-12-25 by its introduction) only falls: a new
+        source's catch-all, pool or loop query is refused and no trailer admits it; a fall is recorded; a pool whose shutdown is
+        verified is a dated row of scala-mixed-exceptions.tsv, which then holds it."""
+        for added in (rows("catch-all\ta/src/main/scala/B.scala\t1"), rows("pool-creation\ta/src/main/scala/B.scala\t1")):
+            head = self.commit({SOURCE_RULES: added}, "a new site\n\nDesign: no trailer admits it")
+            self.assert_fails(added, "B.scala", rng=f"{self.base}..{head}")
+        raised = rows("catch-all\ta/src/main/scala/A.scala\t3", drop=("catch-all\ta/",))
+        self.assert_fails(raised, "catch-all a/src/main/scala/A.scala: 3, past its baseline 2")
+        fell = rows("catch-all\ta/src/main/scala/A.scala\t1", drop=("catch-all\ta/",))
+        head = self.commit({SOURCE_RULES: fell}, "NonFatal in A")
+        self.assert_passes(fell, rng=f"{head}~1..{head}")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": "pool-creation\ta/src/main/scala/C.scala\t2026-12-25\twhy\t1\n"}, "a verified pool")
+        self.assert_passes(rows("catch-all\ta/src/main/scala/A.scala\t1", "pool-creation\ta/src/main/scala/C.scala\t1", drop=("catch-all\ta/",)))
 
     def test_hand_json_added_or_raised_is_refused_whatever_the_trailer_a_fall_is_recorded(self):
         """The hand-json baseline (the owner, 2026-12-13) only falls: a new source's limit is 0, a frozen source never rises,

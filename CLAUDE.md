@@ -354,6 +354,23 @@ that travel together into the value the domain already names. Good: `Try(text.to
 `def refresh(force: Boolean)`, a constructor of nine loose strings. `scripts/ratchet-explain <kind> <key>` lists each
 instance a row counts; a false positive gets its pair in the measures' negative fixtures first.
 
+**Sources say what they mean** (2026-12-25, the shared library's v0.44.0; production Scala, `ratchets.quality.SourceRules`). Eight
+per-source rules, each limit 0, counted by the pre-push `sbt` quality step into `test/resources/scala-source-rules-baseline.tsv`
+(frozen once by their introduction, 2026-12-25), which only falls -- no trailer adds or raises a row: (1) `catch-all`, a catch or
+`.recover` arm catching every error (`case _`, `case e`, `case _: Throwable`; `swallowed-error` asks whether it drops it, one arm can
+be both): `NonFatal` or the named error; (2) `impl-suffix`, a type named `...Impl` ("Never suffix a class with `Impl`" below);
+(3) `magic-duration`, a number-built duration (`30.seconds`, `Duration.ofMillis(250)`) anywhere but as the whole right-hand side of
+the `val` naming it; (4) `println`, `print` / `printf` / `System.out` / `System.err`: log it at its level; (5) `await-unsafe`,
+`Await.result` / `.ready`, `Unsafe`, `unsafeRun*`; (6) `raw-sql`, the `sql` / `infix` interpolators and a string-argument
+`executeQuery` / `prepareStatement`; (7) `pool-creation`, `Executors.new*`, `new ThreadPoolExecutor` /
+`ScheduledThreadPoolExecutor`, `new Thread`: reuse the existing pool; (8) `loop-query`, a call on a `...Repo` / `...Repository` /
+`...Dao` value inside a `foreach` / `traverse` / collection `map` lambda, an N+1 heuristic read from the text alone (it flags an
+Option's `foreach`, a lookalike name and a batch call in a loop; it misses `for` comprehensions): one batched read ("Batch reads").
+A site that must stay -- a pool whose shutdown path (stop taking work, `shutdown`, a bounded `awaitTermination`) is verified, a
+command-line main's println, a composition root's `Await`, a confirmed `loop-query` false positive -- is a dated, specific row of
+`scala-mixed-exceptions.tsv` under `Design: <why>`, keyed by its source, its limit its count. `scripts/ratchet-explain <kind> <path>`
+lists each instance a row counts.
+
 **Lists: `Nil`, and prepend** (the owner, 2026-12-13: "don't use List.empty, use Nil, it's idiomatic Scala, also don't append
 to List, prepend then reverse (if reversed is not okay), drop this to zero"; every Scala source -- production, tests, it,
 page, the kits, `project/`). An empty List is `Nil` (typed where inference needs it: `var seen: List[String] = Nil`,
