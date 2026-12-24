@@ -344,6 +344,7 @@ jobs:
                       scripts/lib/processes/tool_bounded.py
                       scripts/lib/processes/tool_python.py
                       scripts/lib/processes/tool_shell.py
+                      scripts/lib/ps_table.py
                       scripts/lib/seams/in_memory_disk.py
                       scripts/lib/seams/tool_clock.py
                       scripts/lib/seams/tool_files.py
