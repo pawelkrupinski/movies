@@ -14,6 +14,8 @@ with 128 + the signal, as a shell does.
   help_asked(argv, tool_file)    whether argv is -h / --help, the tool's header printed as the usage
   read_or_help(tool, doc, read, argv, refused)  the hand-written usage protocol: `read(argv)` is the options, None for
                                  --help (the doc's body printed, exit 0) or raises `refused` (`tool: error`, exit 2)
+  doc_or_exit(doc, read, argv)   (the options, None) to go on; (None, exit) for -h/--help (the doc printed, 0) or
+                                 a command line `read` refuses with None (the doc on stderr, 2)
   header_usage(path)             a tool's header comment as its usage, as tool-conventions.sh's usage_from_header
                                  prints a shell tool's: from line 2 to the first line that is no comment"""
 from __future__ import annotations
@@ -64,6 +66,20 @@ def read_or_help(
     if options is None:
         print((doc or "").split("\n\n", 1)[1])
         return None, 0
+    return options, None
+
+
+def doc_or_exit(doc: Optional[str], read: Callable[[List[str]], Optional[T]],
+                argv: List[str]) -> Tuple[Optional[T], Optional[int]]:
+    """(the options, None) to go on; (None, 0) for -h/--help, the whole docstring printed; (None, 2) for a command line
+    `read` gives None for, the docstring on stderr."""
+    if argv[:1] in (["-h"], ["--help"]):
+        print(doc)
+        return None, 0
+    options = read(argv)
+    if options is None:
+        print(doc, file=sys.stderr)
+        return None, 2
     return options, None
 
 

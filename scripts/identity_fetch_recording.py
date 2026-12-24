@@ -36,7 +36,7 @@ from typing import Dict, List, Optional, Sequence, Union
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
-from cli import tool_countries  # noqa: E402
+from cli import tool_cli, tool_countries  # noqa: E402
 import tool_process  # noqa: E402
 from processes import tool_shell  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
@@ -273,13 +273,9 @@ def move(files: Files, source: str, target: str) -> None:
 
 
 def main(argv: List[str]) -> int:
-    if argv[:1] in (["-h"], ["--help"]):
-        print(__doc__)
-        return 0
-    o = options(argv)
+    o, code = tool_cli.doc_or_exit(__doc__, options, argv)
     if o is None:
-        print(__doc__, file=sys.stderr)
-        return 2
+        return code or 0
     return Fetch(o, dict(machine.environment()), Files.here(), tool_process.SubprocessRunner()).main()
 
 

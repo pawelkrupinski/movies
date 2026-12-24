@@ -28,6 +28,7 @@ from typing import Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
+from cli import tool_cli  # noqa: E402
 import tool_process  # noqa: E402
 from identity_tooling.cache import recording_prune as rp  # noqa: E402
 from identity_tooling.cache.identity_recordings import LAST_USED  # noqa: E402
@@ -287,13 +288,9 @@ class Prune:
 
 
 def main(argv: List[str]) -> int:
-    if argv[:1] in (["-h"], ["--help"]):
-        print(__doc__)
-        return 0
-    o = options(argv)
+    o, code = tool_cli.doc_or_exit(__doc__, options, argv)
     if o is None:
-        print(__doc__, file=sys.stderr)
-        return 2
+        return code or 0
     env = dict(machine.environment())
     env["GH_REPO"] = env.get("KINOWO_GH_REPO") or "pawelkrupinski/movies"
     root = env.get("KINOWO_IDENTITY_CACHE") or os.path.join(os.path.expanduser("~"), ".cache", "kinowo-identity")

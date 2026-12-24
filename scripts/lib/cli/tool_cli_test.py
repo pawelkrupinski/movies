@@ -48,6 +48,20 @@ class ReadOrHelpTest(unittest.TestCase):
         self.assertEqual(((None, 2), "", "tool: no such option\n"), self.read(["bad"]))
 
 
+class DocOrExitTest(unittest.TestCase):
+    @staticmethod
+    def read(argv: list[str]) -> str | None:
+        return argv[0] if argv else None
+
+    def test_help_prints_the_doc_and_exits_0_a_refused_line_prints_it_on_stderr_and_exits_2(self) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual((None, 0), tool_cli.doc_or_exit("the doc", self.read, ["--help"]))
+            self.assertEqual((None, 2), tool_cli.doc_or_exit("the doc", self.read, []))
+            self.assertEqual(("go", None), tool_cli.doc_or_exit("the doc", self.read, ["go"]))
+        self.assertEqual(("the doc\n", "the doc\n"), (out.getvalue(), err.getvalue()))
+
+
 class HelpAskedTest(unittest.TestCase):
     def asked(self, argv):
         out = io.StringIO()
