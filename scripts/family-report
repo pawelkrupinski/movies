@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
+from cli import tool_cli  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 TOOL = "family-report"
@@ -107,14 +108,9 @@ def run(language: str, top: int, out: str, files: Files, runner: tool_process.Ru
 
 
 def main(argv: List[str]) -> int:
-    try:
-        chosen = options(argv)
-    except ValueError as e:
-        print(f"{TOOL}: {e}", file=sys.stderr)
-        return 2
+    chosen, code = tool_cli.read_or_help(TOOL, __doc__, options, argv, (ValueError,))
     if chosen is None:
-        print((__doc__ or "").split("\n\n", 1)[1])
-        return 0
+        return code or 0
     language, top, out = chosen
     return run(language, top, out, Files.here(), tool_process.SubprocessRunner())
 

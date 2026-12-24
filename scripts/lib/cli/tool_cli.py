@@ -12,6 +12,8 @@ with 128 + the signal, as a shell does.
                                  `refused(r, usage)` prints it and gives the exit, 2
   say_as(tool)                   the tool's `say(line)`: `tool: line` on stderr, flushed
   help_asked(argv, tool_file)    whether argv is -h / --help, the tool's header printed as the usage
+  read_or_help(tool, doc, read, argv, refused)  the hand-written usage protocol: `read(argv)` is the options, None for
+                                 --help (the doc's body printed, exit 0) or raises `refused` (`tool: error`, exit 2)
   header_usage(path)             a tool's header comment as its usage, as tool-conventions.sh's usage_from_header
                                  prints a shell tool's: from line 2 to the first line that is no comment"""
 from __future__ import annotations
@@ -46,6 +48,23 @@ def help_asked(argv: Sequence[str], tool_file: str, files: Files) -> bool:
     if asked:
         sys.stdout.write(header_usage(files, os.path.abspath(tool_file)))
     return asked
+
+
+def read_or_help(
+    tool: str, doc: Optional[str], read: Callable[[Sequence[str]], Optional[T]], argv: Sequence[str],
+    refused: Tuple[type, ...],
+) -> Tuple[Optional[T], Optional[int]]:
+    """(the options, None) to go on; (None, exit) when the command line was refused (2, its error on stderr) or asked for
+    --help (0, the docstring's body after its first paragraph printed)."""
+    try:
+        options = read(argv)
+    except refused as e:
+        print(f"{tool}: {e}", file=sys.stderr)
+        return None, 2
+    if options is None:
+        print((doc or "").split("\n\n", 1)[1])
+        return None, 0
+    return options, None
 
 
 def say_as(tool: str) -> Callable[[str], None]:

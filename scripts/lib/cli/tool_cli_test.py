@@ -23,6 +23,31 @@ class SayTest(unittest.TestCase):
         self.assertEqual(("", "ci-wait: run 7 queued\nci-wait: run 7 green\n"), (out.getvalue(), err.getvalue()))
 
 
+class ReadOrHelpTest(unittest.TestCase):
+    DOC = "Title line.\n\nthe body"
+
+    def read(self, argv):
+        def read(words):
+            if words == ["--help"]:
+                return None
+            if words == ["bad"]:
+                raise ValueError("no such option")
+            return list(words)
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            result = tool_cli.read_or_help("tool", self.DOC, read, argv, (ValueError,))
+        return result, out.getvalue(), err.getvalue()
+
+    def test_options_go_on_without_output(self) -> None:
+        self.assertEqual((((["a"]), None), "", ""), self.read(["a"]))
+
+    def test_help_prints_the_body_and_exits_0(self) -> None:
+        self.assertEqual(((None, 0), "the body\n", ""), self.read(["--help"]))
+
+    def test_a_refused_line_says_its_error_and_exits_2(self) -> None:
+        self.assertEqual(((None, 2), "", "tool: no such option\n"), self.read(["bad"]))
+
+
 class HelpAskedTest(unittest.TestCase):
     def asked(self, argv):
         out = io.StringIO()

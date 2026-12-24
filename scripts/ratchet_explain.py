@@ -57,6 +57,7 @@ import design_rules  # noqa: E402
 from ratchets import family_rows  # noqa: E402
 from processes import machine  # noqa: E402
 import tool_process  # noqa: E402
+from cli import tool_cli  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 TOOL = "ratchet-explain"
@@ -400,14 +401,9 @@ def run(r: Request, files: Files, runner: tool_process.Runner, env: Dict[str, st
 
 
 def main() -> int:
-    try:
-        r = request(sys.argv[1:])
-    except Usage as e:
-        print(f"{TOOL}: {e}", file=sys.stderr)
-        return 2
+    r, code = tool_cli.read_or_help(TOOL, __doc__, request, sys.argv[1:], (Usage,))
     if r is None:
-        print((__doc__ or "").split("\n\n", 1)[1])
-        return 0
+        return code or 0
     files = Files.here()
     if r.source:
         r = Request(r.kind, r.key, files.path(r.source))
