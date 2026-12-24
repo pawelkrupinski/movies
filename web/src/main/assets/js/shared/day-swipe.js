@@ -3,7 +3,7 @@
 
 /* global pageState */  // page-state.js
 /* global highlightDayPill, syncDayPills */  // dates.js
-/* global armTrack, commitDay, dayTrack, finishDue, neighborDay, pagerWidth, prefersReducedMotion, setTrack,
+/* global armTrack, commitDay, dayTrack, neighborDay, onceSlideEnds, pagerWidth, prefersReducedMotion, setTrack,
    slideArmedTo, slideInFlight, swipeAnimMs, unmountNeighbors, usesInstantDayChange */  // day-carousel.js
 /* global dismissSwipeHint, retireSwipeHint */  // swipe-hint.js
 
@@ -62,13 +62,7 @@ function snapBack() {
   const ms = swipeAnimMs();
   track.style.transition = 'transform ' + ms + 'ms ease';
   setTrack(0);
-  let done = false;
-  const clear = (event) => {
-    if (!finishDue(done, event, track)) return;   // a card's own, as in `slideArmedTo`
-    done = true;
-    track.removeEventListener('transitionend', clear);
-    unmountNeighbors();
-  };
+  const clear = onceSlideEnds(track, unmountNeighbors);
   track.addEventListener('transitionend', clear);
   setTimeout(clear, ms + 60);
 }

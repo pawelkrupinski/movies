@@ -2,7 +2,7 @@
 // cinema and area panels, the first-visit area picker, and the empty state they can cause.
 
 /* global readStoredFlag, readStoredJson, storeFlag, storeJson */  // local-store.js
-/* global makeFoldHeader, registerNarrowing, updateFormatButton */  // filters.js
+/* global makeFoldHeader, panelCheckboxRow, registerNarrowing, updateFormatButton */  // filters.js
 /* exported buildCinemaPanel, getDisabledCinemas, maybeShowAreaPicker, setDisabledCinemas, toggleAllCinemas,
    updateEmptyState */
 
@@ -84,15 +84,10 @@ function appendSeasonWindow(parent, season) {
 // `refreshCinemaCheckboxes` can re-derive its checked state in place). Shared
 // by the flat list and the per-area groups below.
 function buildCinemaRow(cinema, disabled) {
-  const label = document.createElement('label');
-  label.className = 'panel-label';
-  const checkbox = document.createElement('input');
-  checkbox.type = 'checkbox';
-  checkbox.autocomplete = 'off';
+  const { label, checkbox } = panelCheckboxRow();
   checkbox.dataset.cinema = cinema;
   checkbox.checked = !disabled.includes(cinema);
   checkbox.onchange = () => commitDisabledCinemas(withCinemaSwitched(getDisabledCinemas(), cinema, checkbox.checked));
-  label.appendChild(checkbox);
   const name = ' ' + (CINEMA_PILLS[cinema] || cinema);
   if (isOffSeason(cinema)) {
     // Out of season: the name, and under it a muted "back in season · May–Sept".

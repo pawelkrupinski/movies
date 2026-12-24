@@ -5,7 +5,7 @@
 /* global clampPanel, closeOtherPanels, setPanelOpen */  // overlays.js
 /* exported SUBMENU_KEYS, applyFiltersDebounced, badgeFormatMatch, compareCards, ensurePanel, getCastFilter,
    getCountryFilter, getDirectorFilter, getFormatFilter, getFromMinutes, getSortBy, getSubmenuFilter,
-   gridScope, isSubsequence, makeFoldHeader, onFormatChange, onSortChange, registerNarrowing,
+   gridScope, isSubsequence, makeFoldHeader, onFormatChange, panelCheckboxRow, onSortChange, registerNarrowing,
    resetFormatFilter, resetSubmenuPanels, toggleFormatPanel, toggleSubmenu, updateFormatButton, updateRoomCinemaCount,
    updateSubmenuCount */
 
@@ -305,18 +305,24 @@ function renderSubmenuCheckboxes(key, entries) {
   for (const entry of entries) list.appendChild(submenuEntryRow(entry.value, entry.label, entry.count, refresh));
 }
 
+// A panel row's label holding its (autocomplete-off) checkbox: the caller sets the checkbox's value, state and handler.
+function panelCheckboxRow() {
+  const label = document.createElement('label');
+  label.className = 'panel-label';
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.autocomplete = 'off';
+  label.appendChild(checkbox);
+  return { label, checkbox };
+}
+
 // One submenu entry, checked: its checkbox carrying `value`, its label and its
 // "(count)" of films (or, under Sale, showtimes).
 function submenuEntryRow(value, labelText, count, onchange) {
-  var label = document.createElement('label');
-  label.className = 'panel-label';
-  var checkbox = document.createElement('input');
-  checkbox.type = 'checkbox';
-  checkbox.autocomplete = 'off';
+  var { label, checkbox } = panelCheckboxRow();
   checkbox.value = value;
   checkbox.checked = true;
   checkbox.onchange = onchange;
-  label.appendChild(checkbox);
   label.appendChild(document.createTextNode(' ' + labelText));
   var countSpan = document.createElement('span');
   countSpan.className = 'submenu-film-count';

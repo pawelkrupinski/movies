@@ -6,7 +6,7 @@
 /* global undoTruncation */  // showings.js
 /* global highlightDayPill, syncDayPills */  // dates.js
 /* global retireSwipeHint */  // swipe-hint.js
-/* exported armTrack, commitDay, dayTrack, finishDue, neighborDay, onDateChange, onDateSelect, pagerWidth, pickDay,
+/* exported armTrack, commitDay, dayTrack, neighborDay, onDateChange, onDateSelect, onceSlideEnds, pagerWidth, pickDay,
    prefersReducedMotion, setTrack, slideArmedTo, slideInFlight, stepDateWrap, swipeAnimMs, unmountNeighbors,
    usesInstantDayChange */
 
@@ -324,15 +324,7 @@ function slideArmedTo(dir, targetValue, fromPx = 0) {
   track.style.transition = 'none';
   setTrack(fromPx);
   void track.offsetWidth;
-  let done = false;
-  // `transitionend` bubbles: a card's own transition inside the track (the
-  // hover lift, as the grid slides under a resting mouse) is not the slide's.
-  const finish = (event) => {
-    if (!finishDue(done, event, track)) return;
-    done = true;
-    track.removeEventListener('transitionend', finish);
-    commitDay(targetValue);
-  };
+  const finish = onceSlideEnds(track, () => commitDay(targetValue));
   // The frame that starts the slide also arms its commit. A throttled or
   // background tab, or a stalled renderer, can deliver this frame long after
   // `ms`: a fallback timer armed before it would commit first, and the late
@@ -355,6 +347,19 @@ function slideEndPx(dir, width) { return dir > 0 ? -2 * width : 0; }
 // A `transitionend` (or the fallback timer, no event) settles the slide once: not again, and not for a
 // transition of something inside the track.
 function finishDue(done, event, track) { return !done && !(event && event.target !== track); }
+
+// The handler that runs `then` once when the track's own slide ends (`transitionend` bubbles: a card's own
+// transition inside the track, as the grid slides under a resting mouse, is not the slide's); the caller arms it.
+function onceSlideEnds(track, then) {
+  let done = false;
+  const finish = (event) => {
+    if (!finishDue(done, event, track)) return;
+    done = true;
+    track.removeEventListener('transitionend', finish);
+    then();
+  };
+  return finish;
+}
 
 // Mount the target day's column on the slide-in side and animate the armed
 // track to it, committing the day when it settles. Reduced motion skips
