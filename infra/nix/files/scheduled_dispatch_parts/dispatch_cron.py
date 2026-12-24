@@ -98,24 +98,24 @@ def matches(cron: str, at: datetime.datetime) -> bool:
     return hit(minutes, at.minute) and hit(hours, at.hour) and hit(months, at.month) and day_ok
 
 
-def latest_slot(crons: List[str], now: datetime.datetime) -> datetime.datetime:
-    """The newest minute <= now that any of the crons fires at (looked for over the last 32 days)."""
-    at = now.replace(second=0, microsecond=0)
+def _scan(crons: List[str], at: datetime.datetime, step: datetime.timedelta, direction: str) -> datetime.datetime:
+    """The first minute from `at`, stepping by `step`, that any of the crons fires at (32 days at most)."""
     for _ in range(32 * 24 * 60):
         if any(matches(c, at) for c in crons):
             return at
-        at -= datetime.timedelta(minutes=1)
-    raise ValueError(f"no slot of {crons} in the last 32 days")
+        at += step
+    raise ValueError(f"no slot of {crons} in the {direction} 32 days")
+
+
+def latest_slot(crons: List[str], now: datetime.datetime) -> datetime.datetime:
+    """The newest minute <= now that any of the crons fires at (looked for over the last 32 days)."""
+    return _scan(crons, now.replace(second=0, microsecond=0), -datetime.timedelta(minutes=1), "last")
 
 
 def next_slot(crons: List[str], after: datetime.datetime) -> datetime.datetime:
     """The first minute > after that any of the crons fires at."""
-    at = after.replace(second=0, microsecond=0) + datetime.timedelta(minutes=1)
-    for _ in range(32 * 24 * 60):
-        if any(matches(c, at) for c in crons):
-            return at
-        at += datetime.timedelta(minutes=1)
-    raise ValueError(f"no slot of {crons} in the next 32 days")
+    step = datetime.timedelta(minutes=1)
+    return _scan(crons, after.replace(second=0, microsecond=0) + step, step, "next")
 
 
 def start_hours(cron: str) -> Set[Tuple[int, int]]:
