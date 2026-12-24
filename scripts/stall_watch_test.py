@@ -331,6 +331,27 @@ class DecisionsTest(unittest.TestCase):
         self.assertTrue(self.sw.progressed({1: 300, 2: 10}, {2: 120, 3: 5}, 100, False, False))
         self.assertFalse(self.sw.progressed({1: 300, 2: 10}, {2: 50, 3: 500}, 100, False, False))
 
+    def test_processes_born_or_ended_between_polls_are_progress_but_an_unchanged_tree_is_not(self) -> None:
+        # a parent waiting on short children: its CPU grows under `need`, no process runnable, nothing written
+        self.assertTrue(self.sw.progressed({1: 10, 2: 5}, {1: 20, 3: 1}, 100, False, False))  # 2 ended, 3 born
+        self.assertTrue(self.sw.progressed({1: 10}, {1: 20, 3: 1}, 100, False, False))  # a birth alone
+        self.assertTrue(self.sw.progressed({1: 10, 2: 5}, {1: 20}, 100, False, False))  # an exit alone
+        # a tree that sleeps forever: the same processes, no CPU
+        self.assertFalse(self.sw.progressed({1: 10, 2: 5}, {1: 10, 2: 5}, 100, False, False))
+
+    def test_a_poll_loop_on_a_fake_process_table_calls_a_churning_tree_alive_and_an_idle_one_stalled(self) -> None:
+        def quiet_after_polls(tables: list) -> int:
+            last, quiet = None, 0
+            for now in tables:
+                moved = self.sw.progressed(last, now, 100, False, False)
+                quiet = self.sw.quiet_after(quiet, 30, moved)
+                last = now
+            return quiet
+        churn = [{1: 10 * i, 100 + i: 1} for i in range(1, 21)]  # a child a poll, each gone by the next
+        idle = [{1: 10, 2: 5}] * 20
+        self.assertFalse(self.sw.stalled(False, quiet_after_polls(churn), 90))
+        self.assertTrue(self.sw.stalled(False, quiet_after_polls(idle), 90))
+
     def test_no_path_named_is_nothing_written(self) -> None:
         self.assertFalse(self.sw.written_since("", 0, lambda path, mark: True))
         self.assertTrue(self.sw.written_since("/p", 0, lambda path, mark: True))

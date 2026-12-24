@@ -7,11 +7,12 @@ budget fails a compile under a load of 100; this fails only a step that waits on
   scripts/stall-watch.sh watch <root pid> <seconds> <label> <stalled file> [<progress file>] [<dir>]
       the watchdog: polls every $KINOWO_STALL_POLL_SECONDS (30) and counts as progress (a) the CPU of <root pid>'s
       descendants (less the watchdog's own, with what their exited children used) growing by >= $KINOWO_STALL_CPU_CENTIS
-      (100: one second) in a poll, (b) one of them runnable at the poll (state R: running, or waiting for a CPU), (c)
+      (100: one second) in a poll, (b) one of them runnable at the poll (state R: running, or waiting for a CPU), (b') a process born or ended since the
+      last poll (children coming and going are work, even when each is gone before the poll), (c)
       <progress file> touched, (d) a file directly in <dir> written (its logs). (b) keeps a busy step alive on a loaded
       machine: under a load of 90 a shell loop forking `date` was granted 5 centiseconds a second, most of them in
       children gone before the poll (2026-10-27: pre-push-test's busy case judged STALLED). A step that waits on nothing
-      sleeps. (Processes new since the last poll are no progress: the hook's own helper loops start some every second.)
+      sleeps.
       <seconds> without any: it appends <label> to
       <stalled file>, prints `STALLED: <label> (no progress for <seconds>s)` on stderr, and ends the descendants (TERM,
       KILL 10 s later, or at once if the watchdog is ended first). It ends itself when <root pid> does; its caller kills it once the step is done.
@@ -157,8 +158,10 @@ def declare_stalled(w: Watch, quiet: int, pids: List[int]) -> None:
 
 def progressed(last: Optional[Dict[int, int]], now: Dict[int, int], need: int, runnable: bool, written: bool) -> bool:
     """Whether a step moved since the last poll: its first poll (no baseline yet), CPU of `need` centiseconds or more,
-    a runnable process, or a progress mark or log written."""
-    return last is None or cpu_moved(last, now, need) or runnable or written
+    a runnable process, a progress mark or log written, or processes born or ended (a parent waiting on short children
+    under load: its own CPU and theirs, gone before the poll, both fall under `need`; coupling-ratchet-mutation-test
+    passed alone in 670 s and was STALLED in a pre-push run, 2026-12-24)."""
+    return last is None or cpu_moved(last, now, need) or runnable or written or last.keys() != now.keys()
 
 
 def written_since(path: str, mark: float, written: Callable[[str, float], bool]) -> bool:
