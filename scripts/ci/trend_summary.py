@@ -92,20 +92,21 @@ def _category_stats(seconds_by_category: Sequence[Dict[str, float]]) -> Record:
     return found
 
 
-def _step_stats(rows: Sequence[Record]) -> Record:
-    steps: Dict[str, List[float]] = {}
+def _gather(rows: Sequence[Record], field: str) -> Dict[str, List[Any]]:
+    """Each key of the rows' `field` mapping with its values across the rows."""
+    gathered: Dict[str, List[Any]] = {}
     for row in rows:
-        for step, seconds in row["steps"].items():
-            steps.setdefault(step, []).append(seconds)
-    return {step: stats(values) for step, values in steps.items()}
+        for key, value in row[field].items():
+            gathered.setdefault(key, []).append(value)
+    return gathered
+
+
+def _step_stats(rows: Sequence[Record]) -> Record:
+    return {step: stats(values) for step, values in _gather(rows, "steps").items()}
 
 
 def _job_cache_rates(rows: Sequence[Record]) -> Record:
-    gathered: Dict[str, List[Any]] = {}
-    for row in rows:
-        for cache, status in row["cache"].items():
-            gathered.setdefault(cache, []).append(status)
-    return {cache: hit_rate(statuses) for cache, statuses in gathered.items()}
+    return {cache: hit_rate(statuses) for cache, statuses in _gather(rows, "cache").items()}
 
 
 def _medians(items: Sequence[Record], keys: Iterable[str]) -> Record:
