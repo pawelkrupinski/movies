@@ -22,7 +22,7 @@ import re
 import sys
 import tarfile
 from dataclasses import dataclass
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple, cast
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, cast
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, *(os.path.join(os.path.dirname(HERE), name) for name in ("lib", "ci", "ratchets_lib"))]
@@ -78,18 +78,22 @@ def vendored_tree(archive: bytes, subdirectory: str) -> Dict[str, bytes]:
     return out
 
 
-def head_commit(runner: tool_process.Runner, env: Mapping[str, str]) -> str:
-    done = runner.capture(tool_process.Command(["git", "rev-parse", "HEAD"], env, cwd=ROOT))
+def git_head(runner: tool_process.Runner, env: Mapping[str, str], argv: List[str], failure: str) -> tool_process.Captured:
+    """`git <argv>` in the checkout; CouldNotMeasure `<failure>: <stderr>` when it fails."""
+    done = runner.capture(tool_process.Command(["git", *argv], env, cwd=ROOT))
     if done.code != 0:
-        raise CouldNotMeasure(f"git rev-parse HEAD: {done.stderr.strip()}")
-    return done.stdout.strip()
+        raise CouldNotMeasure(f"{failure}: {done.stderr.strip()}")
+    return done
+
+
+def head_commit(runner: tool_process.Runner, env: Mapping[str, str]) -> str:
+    return git_head(runner, env, ["rev-parse", "HEAD"], "git rev-parse HEAD").stdout.strip()
 
 
 def head_library(runner: tool_process.Runner, env: Mapping[str, str]) -> bytes:
     """`git archive` of the LIBRARY_DIRECTORIES of vendor/ratchets that HEAD records (the pinned release)."""
-    done = runner.capture(tool_process.Command(["git", "archive", "--format=tar", "HEAD", *LIBRARY_PATHS], env, cwd=ROOT))
-    if done.code != 0:
-        raise CouldNotMeasure(f"HEAD holds no vendor/ratchets python/, defaults/ and node/: {done.stderr.strip()}")
+    done = git_head(runner, env, ["archive", "--format=tar", "HEAD", *LIBRARY_PATHS],
+                    "HEAD holds no vendor/ratchets python/, defaults/ and node/")
     return done.stdout_bytes
 
 
@@ -178,16 +182,19 @@ def update(side: str, runner: tool_process.Runner, env: Mapping[str, str], files
     return worst_code(done)
 
 
+def _row_lines(texts: Mapping[str, str], rows: Callable[[str, str], Iterable[Tuple[str, str, object]]]) -> List[str]:
+    """One `kind<TAB>key<TAB>value` line per measured row of every text, in path order."""
+    return [f"{kind}\t{key}\t{value}" for path, text in sorted(texts.items()) for kind, key, value in rows(path, text)]
+
+
 def shell_lines(git: tool_git.Git, files: tool_files.Files) -> List[str]:
     import shell_gate  # noqa: PLC0415 - after ratchets_path.enable(): shell_gate imports the library
-    return [f"{kind}\t{key}\t{value}" for path, text in sorted(shell_gate.shell_files(git, files).items())
-            for kind, key, value in shell_gate.shell_measure.rows(path, text)]
+    return _row_lines(shell_gate.shell_files(git, files), shell_gate.shell_measure.rows)
 
 
 def run_lines(git: tool_git.Git, files: tool_files.Files) -> List[str]:
     import shell_gate  # noqa: PLC0415
-    return [f"{kind}\t{key}\t{value}" for path, text in sorted(shell_gate.run_blocks(git, files).items())
-            for kind, key, value in shell_gate.run_rows(path, text)]
+    return _row_lines(shell_gate.run_blocks(git, files), shell_gate.run_rows)
 
 
 def monitor_lines(git: tool_git.Git, files: tool_files.Files) -> List[str]:
