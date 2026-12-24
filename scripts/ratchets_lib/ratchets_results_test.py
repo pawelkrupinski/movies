@@ -29,7 +29,7 @@ class Failing(tool_process.RecordingRunner):
 class RatchetsResultsTest(unittest.TestCase):
     def test_every_gate_records_into_the_directory_then_the_document_is_written(self) -> None:
         runner = Failing("none")
-        code = ratchets_results.run(runner, {"PATH": "/bin"}, "/d", "out.json")
+        code = ratchets_results.run(runner, {"PATH": "/bin"}, "/d", "out.json", None)
         gates = runner.commands[:-1]
         self.assertEqual(
             (code, len(gates), {c.env["RATCHETS_RESULTS_DIR"] for c in gates}, runner.commands[-1].argv[-4:]),
@@ -37,11 +37,11 @@ class RatchetsResultsTest(unittest.TestCase):
 
     def test_a_refusing_gate_does_not_stop_the_others_nor_the_document(self) -> None:
         runner = Failing("py-quality-report")
-        code = ratchets_results.run(runner, {}, "/d", "out.json")
+        code = ratchets_results.run(runner, {}, "/d", "out.json", None)
         self.assertEqual((code, len(runner.commands)), (0, len(ratchets_results.GATES) + 1))
 
     def test_the_writers_exit_is_the_tools(self) -> None:
-        self.assertEqual(ratchets_results.run(Failing("none", writer=2), {}, "/d", "out.json"), 2)
+        self.assertEqual(ratchets_results.run(Failing("none", writer=2), {}, "/d", "out.json", None), 2)
 
     def test_the_writer_reads_the_vendored_library(self) -> None:
         command = ratchets_results.results_command({}, "/d", "o")
@@ -56,6 +56,17 @@ class RatchetsResultsTest(unittest.TestCase):
             recorded = os.path.join(directory, "test", "resources", "shell-baseline.tsv")
             header = open(recorded).readline() if os.path.isfile(recorded) else ""
         self.assertTrue(header.startswith("# ratchets-rows\t1\tgate=shell gate\tbaseline=test/resources/shell-baseline.tsv"), header)
+
+    def test_a_scala_run_adds_the_concept_gate_and_hands_the_scala_gates_to_the_writer(self) -> None:
+        runner = Failing("none")
+        ratchets_results.run(runner, {}, "/d", "out.json", lambda: ["--gate", "g"])
+        self.assertEqual((len(runner.commands), "concept_gate" in runner.commands[-2].argv[-2], runner.commands[-1].argv[-2:]),
+                         (len(ratchets_results.GATES) + 2, True, ["--gate", "g"]))
+
+    def test_the_sbt_command_exports_the_rows_the_gates_name(self) -> None:
+        completed = subprocess.run([sys.executable, "-B", os.path.join(HERE, "ratchets_results.py"), "--sbt-command", "/d"], capture_output=True, text=True)
+        self.assertEqual(("couplingReport /d/coupling.rows" in completed.stdout, "--rows /d/quality.rows" in completed.stdout, "ConceptUnits" in completed.stdout),
+                         (True, True, True))
 
 
 if __name__ == "__main__":

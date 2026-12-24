@@ -1,0 +1,70 @@
+# Purpose: The ratchets results artifact for the ratchets web page: every ratchet kind measured on the pushed commit, uploaded as ratchets-results-<sha> (a measurement, never a gate)
+name: Ratchets results
+
+# THE RATCHETS RESULTS ARTIFACT (CLAUDE.md, "Shared ratchets library"): one JSON document per main commit, `ratchets-results-<sha>`, which
+# the ratchets web page reads for every kind movies holds. A MEASUREMENT, NEVER A GATE (the pre-push hook judges; a gate that refuses
+# is said in the log and recorded as it measured, not a red here). scripts/ratchets_lib/ratchets_results.py runs the python-engine
+# gates with RATCHETS_RESULTS_DIR set, and `--jvm` adds the Scala side: the quality and coupling rows and the concept gate's
+# units, all exported by ONE sbt run on a build restored from the landing check's cache family (restore only: Main's rows keep
+# their own). Its own workflow beside Main, not a job of it: Main's rows gate the deploy and the Scala export compiles every tree
+# (page, it, fixtures, e2e), which no Main row does; here it costs a runner on the optional measure lane and no minute of Main's
+# critical path. The whole history, blob-less: the migrated-tool base py quality reads is not in a shallow clone (Main's artifact of f208a06b1 had
+# every python kind but `py quality`, whose `python-strict-files` command could not run).
+on:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+concurrency:
+    group: ratchets-results
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+
+env:
+    # ci-runner's job image sets no locale where a hosted VM sets C.UTF-8 (SelfHostedRunnersSpec).
+    LANG: C.UTF-8
+
+jobs:
+    results:
+        runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
+        timeout-minutes: 45
+        steps:
+            - uses: actions/checkout@v5
+              with:
+                  fetch-depth: 0
+                  filter: blob:none
+            - uses: ./.github/actions/job-telemetry
+              with:
+                  phase: start
+                  token: ${{ github.token }}
+            # Restore only: the newest build the landing check's cache job saved (precheck-build-cache.yml), compiled again where this
+            # commit moved sources, and the trees only this row compiles (page, it, fixtures, e2e).
+            - uses: ./.github/actions/setup-sbt-build
+              with:
+                  target-cache-key: sbt-target-precheck-${{ runner.os }}-ratchets-results
+                  target-cache-restore-keys: |
+                      sbt-target-precheck-${{ runner.os }}-
+                  target-cache-restore-only: 'true'
+            - name: Export the Scala rows and the concept gate's units
+              run: |
+                  mkdir -p "$RUNNER_TEMP/jvm-rows" "$RUNNER_TEMP/ratchets-rows"
+                  sbt "$(scripts/ratchets_lib/ratchets_results.py --sbt-command "$RUNNER_TEMP/jvm-rows")"
+            - name: Ratchets results
+              if: always()
+              run: scripts/ratchets_lib/ratchets_results.py --out ratchets-results.json --dir "$RUNNER_TEMP/ratchets-rows" --jvm "$RUNNER_TEMP/jvm-rows"
+            - name: Upload the ratchets results
+              if: always()
+              uses: actions/upload-artifact@v6
+              with:
+                  name: ratchets-results-${{ github.sha }}
+                  path: ratchets-results.json
+                  retention-days: 30
+                  overwrite: true
+            - uses: ./.github/actions/job-telemetry
+              if: ${{ !cancelled() }}
+              with:
+                  phase: finish
+                  token: ${{ github.token }}
+                  job-status: ${{ job.status }}
