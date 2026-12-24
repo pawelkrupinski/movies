@@ -12,7 +12,7 @@ from __future__ import annotations
 import operator
 import os
 import re
-from typing import Dict, Iterable, List, Optional, Protocol, Sequence, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Protocol, Sequence, Set, Tuple
 
 from seams.tool_files import Files
 from script_tests.select.script_tests_found import Found, declared_reads, declared_siblings, glob_matches, header
@@ -91,15 +91,21 @@ def add(users: Dict[str, Set[str]], used: Iterable[str], user: str) -> None:
         users.setdefault(u, set()).add(user)
 
 
+def users_by(files: Files, root: str, index: Index, wanted: Callable[[str], bool],
+             resolve: Callable[[Index, str, str], List[str]]) -> Dict[str, Set[str]]:
+    """file -> the scripts one of whose lines (those `wanted`) names it, as `resolve(index, script, line)` reads the line."""
+    users: Dict[str, Set[str]] = {}
+    for script in sorted(index.paths):
+        for line in lines_of(files, os.path.join(root, script)):
+            if wanted(line):
+                add(users, resolve(index, script, line), script)
+    return users
+
+
 def source_users(files: Files, root: str, index: Index) -> Dict[str, Set[str]]:
     """file -> the scripts sourcing or importing it (bash `. f` / `source f` / `# shellcheck source=f`; Python
     `import m` / `from m import`)."""
-    users: Dict[str, Set[str]] = {}
-    for importer in sorted(index.paths):
-        for line in lines_of(files, os.path.join(root, importer)):
-            if USES.search(line):
-                add(users, used_by(index, importer, line), importer)
-    return users
+    return users_by(files, root, index, lambda line: bool(USES.search(line)), used_by)
 
 
 def imported_modules(imported: "re.Match[str]") -> List[str]:
@@ -139,12 +145,7 @@ def named_beside(index: Index, user: str, line: str) -> List[str]:
 
 def run_users(files: Files, root: str, index: Index) -> Dict[str, Set[str]]:
     """THE DERIVED READS: file -> the scripts naming it in a line of code (what runs or sources it)."""
-    users: Dict[str, Set[str]] = {}
-    for user in sorted(index.paths):
-        for line in lines_of(files, os.path.join(root, user)):
-            if not line.lstrip().startswith("#"):
-                add(users, named_in_code(index, user, line), user)
-    return users
+    return users_by(files, root, index, lambda line: not line.lstrip().startswith("#"), named_in_code)
 
 
 def reached(changed: Sequence[str], users: Dict[str, Set[str]]) -> List[str]:
