@@ -1431,3 +1431,27 @@ incidents:
     end: 2026-12-23T08:10:00Z
     grace: 10m
     expect_firing: [AutoApplyBlocked, AutoApplyRefusingChange, StagedClosureNotActivated]
+
+  - id: identity-suspect-takes-de-2026-12-19
+    description: >-
+      de's suspect takes rose past the rule's ten a day for an hour on 12-19: the "feed" signal stepped from 10 to 13 at
+      ~15:00Z, on top of "fragment" having grown 59 to 65 over the day before and "route" 10 to 11 at 01:00Z (total ~85 to ~98);
+      sequel fell 2 to 1. No worker restart near it (de restarted 12-18 11:14Z and 12-20 01:01Z). Which listings is not known:
+      the gauge names none.
+    source: max_over_time(kinowo_worker_identity_suspect_takes{country="de"}[1h]) by signal, 12-18T00:00Z..12-20T06:00Z; process_start_time_seconds{instance="kinowo-worker-de"} (the backtest's local copy of prod's Prometheus blocks, 12-24); ALERTS{alertname="IdentitySuspectTakesRising"} de 12-19T16:18Z..17:15Z (Alert backtest #137)
+    start: 2026-12-19T15:00:00Z
+    end: 2026-12-19T17:15:00Z
+    grace: 10m
+    expect_firing: [IdentitySuspectTakesRising]
+
+  - id: identity-suspect-takes-de-2026-12-22
+    description: >-
+      de's suspect takes stepped up again on 12-22: "fragment" from 66 to 71..73 at ~15:00Z (with the worker restart at
+      15:13Z), "feed" from 10 to 12 over 13:00Z..15:00Z and "route" 11 to 12 at 11:00Z, total ~91 to ~103, and did not fall
+      back; the rule's day-ago comparison caught it from 12-23 03:30Z to 10:39Z. fragment rose further to 76 at 12-23 16:00Z.
+      Which listings is not known: the gauge names none.
+    source: max_over_time(kinowo_worker_identity_suspect_takes{country="de"}[1h]) by signal, 12-22T00:00Z..12-23T20:00Z; process_start_time_seconds{instance="kinowo-worker-de"} restarts 12-22 05:38Z, 15:13Z, 19:42Z, 12-23 03:55Z, 16:56Z (the backtest's local copy of prod's Prometheus blocks, 12-24); ALERTS{alertname="IdentitySuspectTakesRising"} de 12-23T03:30Z..10:39Z (Alert backtest #137)
+    start: 2026-12-22T13:00:00Z
+    end: 2026-12-23T10:39:00Z
+    grace: 10m
+    expect_firing: [IdentitySuspectTakesRising]
