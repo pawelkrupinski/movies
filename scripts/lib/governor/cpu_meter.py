@@ -18,15 +18,6 @@ from typing import Callable, Dict, List, Optional
 from processes import machine
 
 
-def centis(clock: str) -> int:
-    """ps's `time` -- [[dd-]hh:]mm:ss[.cc] -- in centiseconds, truncated (the shell meter's awk)."""
-    days, _, rest = clock.rpartition("-")
-    seconds = 0.0
-    for part in rest.split(":"):
-        seconds = seconds * 60 + float(part)
-    return int((seconds + (int(days) * 86400 if days else 0)) * 100)
-
-
 def table() -> str:
     return machine.ps("-axo", "pid=,ppid=,time=")
 
@@ -40,7 +31,7 @@ def sample(roots: List[int], listing: Callable[[], str] = table) -> Dict[int, in
     for line in listing().splitlines():
         fields = line.split()
         if len(fields) == 3 and fields[0].isdigit() and fields[1].isdigit():
-            cpu[int(fields[0])] = centis(fields[2])
+            cpu[int(fields[0])] = machine.centis(fields[2])
             kids.setdefault(int(fields[1]), []).append(int(fields[0]))
     found: Dict[int, int] = {}
     queue = list(roots)

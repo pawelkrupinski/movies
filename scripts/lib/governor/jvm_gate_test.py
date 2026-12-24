@@ -14,7 +14,7 @@ from typing import Dict, List, Optional, Sequence
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from harness import cli_harness  # noqa: E402
-from governor.cpu_meter import CpuMeter, centis, own_tree_meter, sample  # noqa: E402
+from governor.cpu_meter import CpuMeter, own_tree_meter, sample  # noqa: E402
 from governor.jvm_gate import (SLOT_FD, FileLock, Governor, Host, JvmGate, admit_argv, gov_job, governed_width,  # noqa: E402
                                granted_cores, lock_busy, open_descriptors, slot_directory, stdio_for, whole)
 from governor.jvm_memory import (Clock, MachineReads, MemoryGate, SlotWait, free_gb_of, holder_label,  # noqa: E402
@@ -430,7 +430,8 @@ class HolderLabelTest(unittest.TestCase):
 
 class MeterTest(unittest.TestCase):
     def test_a_trees_cpu_is_its_samples_growth(self) -> None:
-        self.assertEqual([6012, 366012, 9006012], [centis("01:00.12"), centis("01:01:00.12"), centis("1-01:01:00.12")])
+        self.assertEqual({1: 6012, 2: 366012, 3: 9006012}, sample([1, 2, 3], lambda: " 1 0 01:00.12\n 2 0 01:01:00.12\n 3 0 1-01:01:00.12\n"))
+        self.assertEqual({4: 29, 5: 57}, sample([4, 5], lambda: " 4 0 0:00.29\n 5 0 0:00.57\n"))   # rounded: a float's 28.999... is 29
         listing = " 10  1 0:01.00\n 11 10 0:02.00\n 12 11 1:00.00\n 99  1 9:00.00\n"
         self.assertEqual({10: 100, 11: 200, 12: 6000}, sample([10], lambda: listing))
         samples = iter([{10: 100, 11: 200}, {10: 300, 11: 250, 12: 500}])
