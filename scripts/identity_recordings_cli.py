@@ -104,8 +104,9 @@ class Cache:
         return [n for n in names if self.files.is_dir(os.path.join(self.recordings, n))]
 
     def sweep(self) -> None:
-        """What a pass cut short left moved aside."""
+        """What a pass cut short left: directories moved aside, tarball links staged for an upload."""
         self.files.remove_tree(os.path.join(self.root, "recordings-pruning"))
+        self.files.remove_tree(os.path.join(self.root, "tmp-archive"))
 
     def held(self) -> List[rp.Held]:
         return [self.entry(key) for key in self.keys()]

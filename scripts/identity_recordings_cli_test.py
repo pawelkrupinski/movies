@@ -90,7 +90,16 @@ class PruneTest(unittest.TestCase):
         self.assertNotIn("enrichment-pl-502.tar.gz", self.gh.releases[cli.ARCHIVE])
         self.assertEqual((True, False, False), (self.laid("900"), self.laid("501"), self.laid("502")))
         self.assertRegex(out, r"^identity-recordings prune: freed \d+\.\d GB in 2 directories \(1 archived first\); kept 1")
-        self.assertFalse(os.listdir(os.path.join(self.root, "tmp-archive")))
+        self.assertFalse(os.listdir(os.path.join(self.root, "tmp-archive")))  # the staged links went
+
+    def test_a_pass_sweeps_what_one_cut_short_left_behind(self) -> None:
+        for leftover in ("recordings-pruning/499/pair", "tmp-archive"):
+            os.makedirs(os.path.join(self.root, leftover))
+        with open(os.path.join(self.root, "tmp-archive", "enrichment-pl-499.tar.gz"), "wb") as f:
+            f.write(b"staged")
+        self.assertEqual(0, self.prune()[0])
+        self.assertEqual([], os.listdir(os.path.join(self.root, "recordings-pruning")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "tmp-archive", "enrichment-pl-499.tar.gz")))
 
     def test_a_dry_run_changes_nothing(self) -> None:
         code, out, err = self.prune("--dry-run")
