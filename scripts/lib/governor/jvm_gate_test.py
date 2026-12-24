@@ -432,6 +432,7 @@ class MeterTest(unittest.TestCase):
     def test_a_trees_cpu_is_its_samples_growth(self) -> None:
         self.assertEqual({1: 6012, 2: 366012, 3: 9006012}, sample([1, 2, 3], lambda: " 1 0 01:00.12\n 2 0 01:01:00.12\n 3 0 1-01:01:00.12\n"))
         self.assertEqual({4: 29, 5: 57}, sample([4, 5], lambda: " 4 0 0:00.29\n 5 0 0:00.57\n"))   # rounded: a float's 28.999... is 29
+        self.assertEqual({6: 0}, sample([6], lambda: " 6 0 1:x\n"))   # a torn ps row reads 0, it does not stop the sampler
         listing = " 10  1 0:01.00\n 11 10 0:02.00\n 12 11 1:00.00\n 99  1 9:00.00\n"
         self.assertEqual({10: 100, 11: 200, 12: 6000}, sample([10], lambda: listing))
         samples = iter([{10: 100, 11: 200}, {10: 300, 11: 250, 12: 500}])

@@ -15,6 +15,7 @@ import resource
 import threading
 from typing import Callable, Dict, List, Optional
 
+import ps_table
 from processes import machine
 
 
@@ -31,7 +32,7 @@ def sample(roots: List[int], listing: Callable[[], str] = table) -> Dict[int, in
     for line in listing().splitlines():
         fields = line.split()
         if len(fields) == 3 and fields[0].isdigit() and fields[1].isdigit():
-            cpu[int(fields[0])] = machine.centis(fields[2])
+            cpu[int(fields[0])] = round(ps_table.clock_seconds(fields[2]) * 100)   # rounded: a float's 28.999... is 29
             kids.setdefault(int(fields[1]), []).append(int(fields[0]))
     found: Dict[int, int] = {}
     queue = list(roots)
