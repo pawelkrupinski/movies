@@ -1,0 +1,4 @@
+#!/bin/sh
+# Purpose: The shared cache's identity recordings pruned to what is still wanted, a cited one archived to its release first
+# The name a scheduler runs (`identity-recordings prune [--dry-run]`); scripts/identity_recordings_cli.py is the tool (`--help`).
+exec python3 -B "$(dirname "$0")/identity_recordings_cli.py" "$@"

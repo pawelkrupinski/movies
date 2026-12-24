@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import gzip
+import hashlib
 import json
 import os
 import stat
@@ -36,9 +37,13 @@ from vcs import tool_github
 with open({state!r}) as f:
     state = json.load(f)
 releases = {{t: {{n: base64.b64decode(d) for n, d in a.items()}} for t, a in state["releases"].items()}}
-reply = tool_github.InMemoryGh(state["api"], releases).answer(sys.argv[1:])
+gh = tool_github.InMemoryGh(state["api"], releases)
+reply = gh.answer(sys.argv[1:])
 if reply.written:
     atomic.write_bytes(*reply.written)  # gh writes the file: the process boundary's one effect
+state["releases"] = {{t: {{n: base64.b64encode(d).decode() for n, d in a.items()}} for t, a in gh.releases.items()}}
+with open({state!r}, "w") as f:
+    json.dump(state, f)  # what an upload added, held for the next call
 sys.stdout.write(reply.stdout)
 sys.stderr.write(reply.stderr)
 sys.exit(reply.code)
@@ -97,6 +102,16 @@ class Contract(unittest.TestCase):
         with open(path, "rb") as f:
             self.assertEqual(b"whole\n", f.read())
         self.assertFalse(self.gh.fetch_gzipped("store", "cut.gz", path, 30))
+
+    def test_upload_adds_a_new_asset_with_its_digest_never_over_one(self) -> None:
+        path = os.path.join(self.dir.name, "new.tar.gz")
+        with open(path, "wb") as f:
+            f.write(b"packed\n")
+        self.assertTrue(self.gh.upload("store", path, 30))
+        listed = {a.name: a for a in self.gh.assets("store", 30) or []}
+        self.assertEqual((7, "sha256:" + hashlib.sha256(b"packed\n").hexdigest()), (listed["new.tar.gz"].size, listed["new.tar.gz"].digest))
+        self.assertFalse(self.gh.upload("store", path, 30))
+        self.assertIsNone(self.gh.assets("no-such-release", 30, quiet=True))
 
 
 class InMemoryGhContractTest(Contract):

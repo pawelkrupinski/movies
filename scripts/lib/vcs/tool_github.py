@@ -9,15 +9,19 @@ fails told apart from one that answered -- `read` gives None for a failed call, 
   .download(release, asset, dest, timeout)  `gh release download` of one asset to `dest`: whether it is there now
   .asset_names(release, timeout)            the release's asset names, or None when they could not be listed
   .fetch_gzipped(release, asset, path, timeout)  a gzipped asset unpacked into `path` atomically: whether it is there, non-empty
+  .assets(release, timeout)                 the release's assets (name, size, GitHub's sha256 digest), or None when unlisted
+  .upload(release, path, timeout)           `gh release upload` of one file as its basename, never over an asset: whether it went
 
 THE FAKE (CLAUDE.md, "Side effects live at the leaves"): `GitHub(InMemoryGh(api=..., releases=...), {}, Files.in_memory())` -- every rule
 above is GitHub's own, shared; only the boundary differs. InMemoryGh is a runner answering `gh` as GitHub would from
 what it holds: `api <path> [--jq <path>]` (a JSON value per path; the jq paths the tools use: `.a.b`, `.[]`,
-`.a[].b`), `release view <tag> --json assets`, `release download <tag> -p <asset> -O <dest>`; anything else exits 1
+`.a[].b`), `release view <tag> --json assets`, `release download <tag> -p <asset> -O <dest>`, `release upload <tag>
+<path>` (refused when the release holds the name); anything else exits 1
 saying it is not held. tool_github_contract_test.py holds GitHub alike over it and over a real `gh` process."""
 from __future__ import annotations
 
 import gzip
+import hashlib
 import os
 import json
 import sys
@@ -109,6 +113,14 @@ class GitHub:
         listed = self.read(["release", "view", release, "--json", "assets", "--jq", ".assets[].name"], timeout, quiet)
         return None if listed is None else [name for name in listed.split("\n") if name]
 
+    def assets(self, release: str, timeout: float, quiet: bool = False) -> Optional[List["Asset"]]:
+        """Every asset of `release` with its size and digest; None when the listing failed -- never an empty release."""
+        return assets_of(self.json(["release", "view", release, "--json", "assets"], timeout, quiet))
+
+    def upload(self, release: str, path: str, timeout: float) -> bool:
+        """`path` uploaded to `release` under its basename; False when the release already holds that name, or it failed."""
+        return self.succeeds(["release", "upload", release, path], timeout, quiet=False)
+
     def fetch_gzipped(self, release: str, asset: str, path: str, timeout: float) -> bool:
         """The gzipped `asset` downloaded beside `path` (`path`.gz) and unpacked into it whole or not at all, quietly:
         False when absent, failed, empty or not a whole gzip (a truncated download is no result) -- `path` then as it
@@ -118,6 +130,21 @@ class GitHub:
             return self.download(release, asset, packed, timeout) and self.process.unpacked(packed, path)
         finally:
             self.process.discard(packed)
+
+
+@dataclass(frozen=True)
+class Asset:
+    name: str
+    size: int
+    digest: str   # "sha256:<hex>" as GitHub computed it; "" when it gave none
+
+
+def assets_of(listed: Any) -> Optional[List[Asset]]:
+    """The assets of a `release view --json assets` answer; None when it is no such answer."""
+    if not isinstance(listed, dict) or not isinstance(cast(Dict[str, Any], listed).get("assets"), list):
+        return None
+    rows = cast(List[Dict[str, Any]], cast(Dict[str, Any], listed)["assets"])
+    return [Asset(str(row.get("name", "")), int(row.get("size") or 0), str(row.get("digest") or "")) for row in rows]
 
 
 def parsed_json(code: int, stdout: str) -> Any:
@@ -197,11 +224,11 @@ class InMemoryGh:
         jq = args[args.index("--jq") + 1] if "--jq" in args else None
         if args[:1] == ["api"] and len(args) > 1:
             return self.api_answer(args[1], jq)
-        if args[:2] in (["release", "view"], ["release", "download"]) and len(args) > 2:
+        if args[:2] in (["release", "view"], ["release", "download"], ["release", "upload"]) and len(args) > 2:
             assets = self.releases.get(args[2])
             if assets is None:
                 return Reply(1, "", "release not found\n")
-            return self.view(assets, jq) if args[1] == "view" else self.download(assets, args)
+            return self.release_answer(assets, args, jq)
         return Reply(1, "", f"InMemoryGh: `gh {' '.join(args)}` is not held\n")
 
     def api_answer(self, path: str, jq: Optional[str]) -> "Reply":
@@ -210,9 +237,26 @@ class InMemoryGh:
         value = self.api[path]
         return Reply(0, jq_text(jq_path(value, jq)) if jq else json.dumps(value) + "\n", "")
 
+    def release_answer(self, assets: Dict[str, bytes], args: List[str], jq: Optional[str]) -> "Reply":
+        if args[1] == "view":
+            return self.view(assets, jq)
+        return self.download(assets, args) if args[1] == "download" else self.upload(assets, args[3:])
+
+    @staticmethod
+    def upload(assets: Dict[str, bytes], paths: List[str]) -> "Reply":
+        """Each file held under its basename, as gh does (the boundary reads it); an asset already there refuses all."""
+        names = [os.path.basename(path) for path in paths]
+        if not paths or any(name in assets for name in names):
+            return Reply(1, "", "asset under the same name already exists\n")
+        for name, path in zip(names, paths):
+            with open(path, "rb") as f:
+                assets[name] = f.read()
+        return Reply(0, "", "")
+
     @staticmethod
     def view(assets: Mapping[str, bytes], jq: Optional[str]) -> "Reply":
-        value = {"assets": [{"name": name, "size": len(data)} for name, data in sorted(assets.items())]}
+        value = {"assets": [{"name": name, "size": len(data), "digest": "sha256:" + hashlib.sha256(data).hexdigest()}
+                            for name, data in sorted(assets.items())]}
         return Reply(0, jq_text(jq_path(value, jq)) if jq else json.dumps(value) + "\n", "")
 
     @staticmethod

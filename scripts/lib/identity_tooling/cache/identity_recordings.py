@@ -11,7 +11,10 @@ answer differently.
                                newer one skipped said on stderr); fails when none of the newest 20 holds it -- or when a
                                run's artifacts could not be read: an unreadable run is never skipped for an older one
   .run_named(spec, cc)         the run id a --recording names; `prod-latest`: the freshest COMPLETE nightly recording of
-                               that country, as `prod-latest-<cc>.txt` on the convergence-fixtures release names it"""
+                               that country, as `prod-latest-<cc>.txt` on the convergence-fixtures release names it
+
+Each `recording` or `cached` answer touches <cache>/recordings/<key>/.last-used: what scripts/identity-recordings prune
+judges a recording's last use by (APFS keeps no read time it could read instead)."""
 from __future__ import annotations
 
 import os
@@ -25,6 +28,7 @@ from identity_tooling.base.identity_context import Context, Failed
 from identity_tooling.base.identity_lock import Locks
 
 NEWEST_WITH_COUNTRY = 20
+LAST_USED = ".last-used"
 LISTED = 100
 
 
@@ -80,8 +84,15 @@ class Recordings:
         code, out = machine.output(["cksum"], text_in=fills_text(fills))
         return fills_label(code, out)
 
+    def directory(self, run: str) -> str:
+        return os.path.join(self.ctx.cache, "recordings", self.key(run))
+
     def fixtures(self, run: str) -> str:
-        return os.path.join(self.ctx.cache, "recordings", self.key(run), "pair", "test", "resources", "fixtures")
+        return os.path.join(self.directory(run), "pair", "test", "resources", "fixtures")
+
+    def used(self, run: str) -> None:
+        """The recording's .last-used touched: it was read now."""
+        self.ctx.files.write_text(os.path.join(self.directory(run), LAST_USED), "")
 
     def recorded(self, fixtures: str, cc: str, what: str = "") -> bool:
         """Whether the recording is laid out: the corpus is laid out last."""
@@ -94,6 +105,7 @@ class Recordings:
         if not self.recorded(fixtures, cc, what):
             with self.locks.held(f"recording-{self.key(run)}-{cc}"):
                 self.download(run, cc, what)
+        self.used(run)
         return fixtures
 
     def cached(self, run: str, cc: str) -> str:
@@ -102,10 +114,11 @@ class Recordings:
             self.ctx.log(f"recording {run} holds no {cc} corpus and tree in {fixtures} "
                          "(fetch it: scripts/identity-fetch-recording.sh)")
             raise Failed(1)
+        self.used(run)
         return fixtures
 
     def download(self, run: str, cc: str, what: str) -> None:
-        directory = os.path.join(self.ctx.cache, "recordings", self.key(run))
+        directory = self.directory(run)
         if self.recorded(self.fixtures(run), cc, what):
             return
         say, argv = fetch_request(self.ctx.repo, self.ctx.fills, run, cc, what, directory)

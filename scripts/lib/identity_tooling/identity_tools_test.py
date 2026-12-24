@@ -183,6 +183,15 @@ class IdentityToolsTest(unittest.TestCase):
         files.write_text("/f/enrichment-pl/a", "x")
         self.assertTrue(recordings.recorded("/f", "pl"))
 
+    def test_a_cached_recording_read_touches_its_last_used_stamp(self) -> None:
+        files = Files.in_memory()
+        recordings = Recordings(Context({**self.env, "KINOWO_IDENTITY_CACHE": "/c"}, "/repo", files), Locks(self.context()))
+        files.write_text("/c/recordings/500/pair/test/resources/fixtures/corpus/cinema-scrapes-pl.json.gz", "x")
+        files.write_text("/c/recordings/500/pair/test/resources/fixtures/enrichment-pl/a", "x")
+        self.assertFalse(files.exists("/c/recordings/500/.last-used"))
+        recordings.cached("500", "pl")
+        self.assertTrue(files.exists("/c/recordings/500/.last-used"))
+
 
 class NearestTreeTest(unittest.TestCase):
     def test_the_closest_tree_wins_and_the_first_of_a_tie_keeps_it(self) -> None:
