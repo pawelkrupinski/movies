@@ -51,10 +51,10 @@ object KeysetScan {
    *  adapter's own read, retried inside it, and the stores calling it take no sleep of their own. */
   private val pause: Long => Unit = Sleep.BlockingMillis
 
-  /** The Mongo page a [[scan]]'s `fetchPage` reads: `filter AND _id > afterId` (the first page: `filter` alone), `_id`
+  /** The Mongo page a [[scan]]'s `fetchPage` reads: `filter AND _id > after` (the first page: `filter` alone), `_id`
    *  ascending, `limit` rows, `replies` a reply. */
-  def page[A: ClassTag](collection: MongoCollection[A], filter: Bson, afterId: Option[String], limit: Int, replies: Int): FindObservable[A] =
-    collection.find[A](afterId.fold(filter)(id => Filters.and(filter, Filters.gt("_id", id))))
+  def page[A: ClassTag](collection: MongoCollection[A], filter: Bson, after: Option[String], limit: Int, replies: Int): FindObservable[A] =
+    collection.find[A](after.fold(filter)(key => Filters.and(filter, Filters.gt("_id", key))))
       .sort(Sorts.ascending("_id")).limit(limit).batchSize(replies)
 
   def scan[A](
