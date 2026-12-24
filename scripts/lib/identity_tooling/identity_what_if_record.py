@@ -21,7 +21,6 @@ import os
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-from vcs import gh_download
 from identity_tooling.base.identity_context import Context, Failed
 from seams.tool_files import Files
 
@@ -63,9 +62,7 @@ class TakesDownloads:
             return
         files.make_directories(diag)
         with files.scratch(diag + ".dl.") as fetched:
-            got = gh_download.download(gh_download.Io(self.ctx.files), self.ctx.env, self.ctx.gh_download, [
-                "run", "download", run, "-R", self.ctx.repository, "--name", f"convergence-diagnostics-{cc}-convergence",
-                "--dir", fetched]) == 0
+            got = self.ctx.download_artifact(run, f"convergence-diagnostics-{cc}-convergence", fetched)
             if not (got and files.is_file(os.path.join(fetched, f"{cc}-takes", f"{cc}.json.gz"))):
                 self.ctx.log(f"could not download run {run}'s convergence-diagnostics-{cc}-convergence (gh failed or "
                              f"timed out, or it holds no {cc}-takes)")

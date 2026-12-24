@@ -16,7 +16,6 @@ import re
 import subprocess
 from typing import BinaryIO, Callable, Sequence
 
-from vcs import gh_download
 from processes import machine
 from identity_tooling.base.identity_context import FIXTURES, JUDGEMENTS, Context, Failed
 from identity_tooling.base.identity_lock import Locks
@@ -91,9 +90,7 @@ class Captures:
         self.ctx.log(f"downloading identity-capture-{cc} of run {run}")
         self.ctx.files.make_directories(directory)
         with self.ctx.files.scratch(f"{directory}/dl-{cc}.") as fetched:
-            if gh_download.download(gh_download.Io(self.ctx.files), self.ctx.env, self.ctx.gh_download, [
-                    "run", "download", run, "-R", self.ctx.repository, "--name", f"identity-capture-{cc}",
-                    "--dir", fetched]) != 0:
+            if not self.ctx.download_artifact(run, f"identity-capture-{cc}", fetched):
                 self.ctx.log(f"could not download identity-capture-{cc} of run {run} (gh failed or timed out)")
                 raise Failed(1)
             found = [p for p in self.ctx.files.walk(fetched) if os.path.basename(p) == f"{cc}.json.gz"]

@@ -79,6 +79,11 @@ class Context:
     def gh(self, seconds: int, *args: str) -> Tuple[int, str]:
         return gh_download.Io(self.files).captured(self.env, seconds, [self.gh_binary, *args], quiet=False)
 
+    def download_artifact(self, run: str, name: str, into: str) -> bool:
+        """`gh run download` of the run's artifact `name` into the directory `into`: whether gh finished (0), in the download timeout."""
+        return gh_download.download(gh_download.Io(self.files), self.env, self.gh_download, [
+            "run", "download", run, "-R", self.repository, "--name", name, "--dir", into]) == 0
+
     def git(self) -> tool_git.Git:
         return tool_git.Git(tool_git.shared_runner(), self.env, self.repo)
 
