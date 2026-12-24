@@ -103,11 +103,7 @@ object MeasureRules {
 
   def parse(lines: Seq[String]): MeasureRules = {
     val rows = TsvRows.numbered(lines)
-    rows.foreach { case (row, n) =>
-      if (!row.headOption.exists(Kinds)) throw new IllegalArgumentException(s"measure-rules.tsv line $n: unknown row kind `${row(0)}`")
-      if (row.size != 3 || row(1).trim.isEmpty || row(2).trim.length < 20)
-        throw new IllegalArgumentException(s"measure-rules.tsv line $n: expected `${row(0)}<TAB>value<TAB>why`, the why at least 20 characters")
-    }
+    rows.foreach { case (row, n) => checkShape(row, n) }
     def one(kind: String): Option[String] = rows.filter(_._1.headOption.contains(kind)).map(_._1(1)) match {
       case Seq()      => None
       case Seq(value) => Some(value)
@@ -133,29 +129,37 @@ object MeasureRules {
       many("wire-path-suffix"),
       many("not-entity-id").toSet,
       many("total-get-holder"),
-      one("abstractness")
-        .map(value =>
-          AbstractnessBases.getOrElse(
-            value,
-            throw new IllegalArgumentException(
-              s"measure-rules.tsv: `abstractness` is `types` or `collaborators`, not `$value`")))
-        .getOrElse(AbstractnessBase.Types),
+      one("abstractness").map(abstractnessOf).getOrElse(AbstractnessBase.Types),
       many("id-name").toSet,
       many("test-tree"),
-      one("test-method-lines").map(value =>
-        value.toIntOption.filter(_ >= 1).getOrElse(
-          throw new IllegalArgumentException(s"measure-rules.tsv: `test-method-lines` is a line limit, 1 or more, not `$value`"))),
-      one("parameters-rule")
-        .map(value =>
-          ParametersRules.getOrElse(
-            value,
-            throw new IllegalArgumentException(
-              s"measure-rules.tsv: `parameters-rule` is `dependencies` or `collaborators`, not `$value`")))
-        .getOrElse(ParametersRule.Dependencies))
+      one("test-method-lines").map(testMethodLinesOf),
+      one("parameters-rule").map(parametersRuleOf).getOrElse(ParametersRule.Dependencies))
     if (Seq(rules.controllerType, rules.routeInterpreter, rules.noAuthRouteInterpreter).count(_.nonEmpty) % 3 != 0)
       throw new IllegalArgumentException(
         "measure-rules.tsv: `controller-type`, `route-interpreter` and `no-auth-route-interpreter` come together")
     rules.knowledge // an unknown profile is refused here, at the read, not at the first measure
     rules
   }
+
+  /** One row's kind and width: a known kind, `kind<TAB>value<TAB>why` with the why at least 20 characters. */
+  private def checkShape(row: Seq[String], number: Int): Unit = {
+    if (!row.headOption.exists(Kinds)) throw new IllegalArgumentException(s"measure-rules.tsv line $number: unknown row kind `${row(0)}`")
+    if (row.size != 3 || row(1).trim.isEmpty || row(2).trim.length < 20)
+      throw new IllegalArgumentException(s"measure-rules.tsv line $number: expected `${row(0)}<TAB>value<TAB>why`, the why at least 20 characters")
+  }
+
+  private def abstractnessOf(value: String): AbstractnessBase =
+    AbstractnessBases.getOrElse(
+      value,
+      throw new IllegalArgumentException(s"measure-rules.tsv: `abstractness` is `types` or `collaborators`, not `$value`"))
+
+  private def parametersRuleOf(value: String): ParametersRule =
+    ParametersRules.getOrElse(
+      value,
+      throw new IllegalArgumentException(
+        s"measure-rules.tsv: `parameters-rule` is `dependencies` or `collaborators`, not `$value`"))
+
+  private def testMethodLinesOf(value: String): Int =
+    value.toIntOption.filter(_ >= 1).getOrElse(
+      throw new IllegalArgumentException(s"measure-rules.tsv: `test-method-lines` is a line limit, 1 or more, not `$value`"))
 }

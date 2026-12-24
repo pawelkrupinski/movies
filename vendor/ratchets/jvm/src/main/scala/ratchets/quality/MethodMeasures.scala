@@ -29,8 +29,8 @@ import scala.meta.tokens.Token
   * call graph is out of a parser's reach.
   *
   * Cyclomatic complexity: 1, plus one for each `if`, loop, `for`, `case` of a match, partial function or catch (a last
-  * unguarded `case _ =>` is the default branch and adds none, as Java's `default:`), `case` or `for` guard, and `&&` /
-  * `||`.
+  * unguarded `case _ =>` is the default branch and adds none, as Java's `default:`; nor does a partial function's ONE
+  * unguarded irrefutable case, `{ case (a, b) => ... }`, the only path), `case` or `for` guard, and `&&` / `||`.
   *
   * Adapted from the earlier standalone quality module (2026-11-20).
   */
@@ -61,8 +61,9 @@ object MethodMeasures {
     * function, `{ case (a, b) => ... }`, which takes a value apart and decides nothing, `sequencing for`: a `for ...
     * yield` over an effect, `for over an option`, `type test case` and `second of two cases`: a two-arm match's else,
     * MixedDecisions) -- what bin/ratchet-explain lists for a `mixed` row. A method's cyclomatic complexity is 1 plus
-    * their count (the sql predicates and the last five included, so the complexity ratchet's rows are as before; the
-    * `mixed` measure leaves them out, MixedMethods.counted).
+    * their count, a destructuring case left out (one path: it decides nothing, as a last `case _` adds none; v0.41.0),
+    * the sql predicates and the last four included, so the complexity ratchet's rows are as before; the `mixed` measure
+    * leaves those out too (MixedMethods.counted).
     */
   final case class Decision(line: Int, what: String)
 
@@ -102,15 +103,24 @@ object MethodMeasures {
       case v: Defn.Var        => found += measure(patternName(v.pats), v, v.body, owners, reading, fields)
       case g: Defn.GivenAlias => found += measure(givenName(g.name), g, g.body, owners, reading, fields)
       case c: Defn.Class      => c.children.foreach(visit(_, c.name.value :: owners, enumFields(c, enums)))
-      case c: Defn.Trait      => c.children.foreach(visit(_, c.name.value :: owners, Set.empty))
-      case c: Defn.Object     => c.children.foreach(visit(_, c.name.value :: owners, Set.empty))
-      case c: Defn.Enum       => c.children.foreach(visit(_, c.name.value :: owners, Set.empty))
-      case g: Defn.Given      => g.children.foreach(visit(_, givenName(g.name) :: owners, Set.empty))
-      case p: Pkg.Object      => p.children.foreach(visit(_, p.name.value :: owners, Set.empty))
-      case other              => other.children.foreach(visit(_, owners, fields))
+      case other =>
+        containerName(other) match {
+          case Some(name) => other.children.foreach(visit(_, name :: owners, Set.empty))
+          case None       => other.children.foreach(visit(_, owners, fields))
+        }
     }
     visit(tree, Nil, Set.empty)
     found.result()
+  }
+
+  /** The name a trait, object, enum, given or package object adds to its members' owner. */
+  private def containerName(t: Tree): Option[String] = t match {
+    case c: Defn.Trait  => Some(c.name.value)
+    case c: Defn.Object => Some(c.name.value)
+    case c: Defn.Enum   => Some(c.name.value)
+    case g: Defn.Given  => Some(givenName(g.name))
+    case p: Pkg.Object  => Some(p.name.value)
+    case _              => None
   }
 
   /** The source's DATA ENUMS, by name: each `enum` declaring no method, its cases plain values (`PeriodicLoop.Pacing`). */
@@ -168,7 +178,7 @@ object MethodMeasures {
       definition.pos.startLine + 1,
       definition.pos.endLine + 1,
       score.cognitive,
-      1 + score.decisions.size,
+      1 + score.decisions.count(_.what != DestructuringCase),
       score.innerDefs,
       Safety.swallowed(body),
       definition match {

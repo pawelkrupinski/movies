@@ -4,6 +4,6 @@
 #   method-lines  <path>:<Owner.method>, the lines from its `def` (or member `val`/`var`/given alias) to its body's end
 #   file-lines    <path>, the source's lines
 # A row may only fall (--update records it, no trailer); NO trailer adds or raises one, nor a limit (2026-12-16): a method or
-# source kept on purpose is a dated row of test/resources/quality-exceptions.tsv (a hand-written data table: quality-data-tables.tsv).
+# source kept on purpose is a dated row of test/resources/quality-exceptions.tsv (a hand-written data table: quality/baselines/quality-data-tables.tsv).
 limit	method-lines	50
 limit	file-lines	500

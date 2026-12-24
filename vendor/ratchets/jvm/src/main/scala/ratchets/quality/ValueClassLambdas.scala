@@ -121,29 +121,23 @@ object ValueClassLambdas {
         val parameters = function.paramClause.values
         val inner = scope ++ parameters.map(p => p.name.value -> false)
         shapeOf(function, parameters.map(_.name.value), function.body, inner) ++ visit(function.body, inner)
-      case d: Defn.Def =>
-        val inner = scope ++ d.paramClauses.flatMap(_.values).map(parameterEntry)
-        d.children.flatMap(visit(_, inner))
-      case c: Defn.Class =>
-        val inner = scope ++ c.ctor.paramClauses.flatMap(_.values).map(constructorEntry(c, _))
-        c.children.flatMap(visit(_, inner))
-      case block: Term.Block =>
-        val inner = scope ++ binders(block.stats, member = false)
-        block.stats.flatMap(visit(_, inner))
-      case template: Template =>
-        val inner = scope ++ binders(template.body.stats, member = true)
-        template.children.flatMap(visit(_, inner))
-      case c: Case =>
-        val inner = scope ++ c.pat.collect { case Pat.Var(name) => name.value -> false }
-        c.children.flatMap(visit(_, inner))
-      case f: Term.ForYield =>
-        forShape(f, f.enumsBlock.enums, f.body, scope) ++ f.children.flatMap(
-          visit(_, scopeOf(f.enumsBlock.enums, scope)))
-      case f: Term.For =>
-        forShape(f, f.enumsBlock.enums, f.body, scope) ++ f.children.flatMap(
-          visit(_, scopeOf(f.enumsBlock.enums, scope)))
-      case other => other.children.flatMap(visit(_, scope))
+      case f: Term.ForYield => forLoop(f, f.enumsBlock.enums, f.body, scope)
+      case f: Term.For      => forLoop(f, f.enumsBlock.enums, f.body, scope)
+      case other            => other.children.flatMap(visit(_, innerScope(other, scope)))
     }
+
+    /** The scope a node's children are read in: its own parameters or bindings added to the enclosing one. */
+    private def innerScope(tree: Tree, scope: Scope): Scope = tree match {
+      case d: Defn.Def       => scope ++ d.paramClauses.flatMap(_.values).map(parameterEntry)
+      case c: Defn.Class     => scope ++ c.ctor.paramClauses.flatMap(_.values).map(constructorEntry(c, _))
+      case block: Term.Block => scope ++ binders(block.stats, member = false)
+      case template: Template => scope ++ binders(template.body.stats, member = true)
+      case c: Case           => scope ++ c.pat.collect { case Pat.Var(name) => name.value -> false }
+      case _                 => scope
+    }
+
+    private def forLoop(loop: Tree, enums: List[Enumerator], body: Term, scope: Scope): Seq[Hit] =
+      forShape(loop, enums, body, scope) ++ loop.children.flatMap(visit(_, scopeOf(enums, scope)))
 
     private def scopeOf(enums: List[Enumerator], scope: Scope): Scope =
       scope ++ enums.flatMap {

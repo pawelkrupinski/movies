@@ -120,14 +120,15 @@ object Safety {
     case _          => None
   }
 
+  private def mentionsFailure(name: String): Boolean = FailureWords.exists(name.contains)
+
   /** Whether an arm's body makes the error seen: logs, counts, rethrows, uses the caught error, or names a failure. */
   private def seen(body: Tree, error: Option[String]): Boolean = {
     def visible(t: Tree): Boolean = t match {
       case _: Term.Throw                                                          => true
-      case Term.Name(name) if error.contains(name)                                => true
       case Term.Select(_, Term.Name(name)) if LogCalls(name) || MetricCalls(name) => true
-      case Term.Name(name) if FailureWords.exists(name.contains)                  => true
-      case Type.Name(name) if FailureWords.exists(name.contains)                  => true
+      case Term.Name(name)                                                        => error.contains(name) || mentionsFailure(name)
+      case Type.Name(name)                                                        => mentionsFailure(name)
       case other                                                                  => other.children.exists(visible)
     }
     visible(body)
@@ -147,6 +148,21 @@ object Safety {
     }
   }
 
+  /** The constructors of one class: its primary one (unless private) and its secondary `def this` ones. */
+  private def classConstructors(c: Defn.Class, owner: String, exempt: Seq[Term.Param] => Boolean): Seq[Constructor] = {
+    val primaryOne = if (isPrivate(c.ctor.mods)) Nil else List(Constructor(owner, line(c), primary(c, exempt)))
+    primaryOne ++ c.templ.body.stats.collect { case s: Ctor.Secondary => Constructor(owner, line(s), secondary(s, exempt)) }
+  }
+
+  /** The name an enclosing object, trait, enum or package object adds to its members' owner. */
+  private def containerName(t: Tree): Option[String] = t match {
+    case o: Defn.Object => Some(o.name.value)
+    case tr: Defn.Trait => Some(tr.name.value)
+    case e: Defn.Enum   => Some(e.name.value)
+    case p: Pkg.Object  => Some(p.name.value)
+    case _              => None
+  }
+
   /** Every constructor of a source: each class's primary one, and its secondary `def this` ones. `dataTypes`: the
     * `collaborators` parameters rule's data type names (besides [[TypeShapes.StandardValues]]), none for the default
     * `dependencies` rule: what exempts a constructor from the parameter count ([[MeasureRules.parametersRule]]).
@@ -160,18 +176,12 @@ object Safety {
     def visit(t: Tree, owners: List[String]): Unit = t match {
       case c: Defn.Class =>
         val owner = (c.name.value :: owners).reverse.mkString(".")
-        if (!isPrivate(c.ctor.mods)) found += Constructor(owner, line(c), primary(c, exempt))
-        c.templ.body.stats.foreach {
-          case s: Ctor.Secondary => found += Constructor(owner, line(s), secondary(s, exempt))
-          case _                 => ()
-        }
+        found ++= classConstructors(c, owner, exempt)
         c.templ.children.foreach(visit(_, c.name.value :: owners))
-      case o: Defn.Object                          => o.children.foreach(visit(_, o.name.value :: owners))
-      case tr: Defn.Trait                          => tr.children.foreach(visit(_, tr.name.value :: owners))
-      case e: Defn.Enum                            => e.children.foreach(visit(_, e.name.value :: owners))
-      case p: Pkg.Object                           => p.children.foreach(visit(_, p.name.value :: owners))
       case _: Defn.Def | _: Defn.Val | _: Defn.Var => ()
-      case other                                   => other.children.foreach(visit(_, owners))
+      case other =>
+        val container = containerName(other)
+        other.children.foreach(visit(_, container.fold(owners)(_ :: owners)))
     }
     visit(tree, Nil)
     found.result()

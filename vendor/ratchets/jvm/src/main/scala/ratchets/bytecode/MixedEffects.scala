@@ -207,29 +207,27 @@ object MixedEffects {
     def parse(lines: Seq[String]): Rules = {
       val rows = TsvRows.of(lines)
       def valuesOf(kinds: String*): Seq[String] = rows.collect { case r if r.headOption.exists(kinds.contains) => r(1) }
-      val bad = rows.filter(r =>
-        r.headOption.exists(Set("adapter", "repository", "root", "task-armer", "route-builder", "adapter-by-shape", "site-rule")) &&
-          (r.size < 3 || r(2).trim.length < 20))
+      val bad = rows.filter(isWithoutReason)
       if (bad.nonEmpty)
         throw new IllegalArgumentException(s"effect-rules.tsv: rows without a reason: ${bad.map(_.mkString(" "))}")
       val rules = Rules(
         valuesOf("adapter", "repository"),
         valuesOf("root"), valuesOf("task-armer").toSet,
         valuesOf("route-builder"),
-        adapterShapes = rows.collect { case r if r.headOption.contains("adapter-by-shape") =>
-          AdapterShape.values
-            .find(_.name == r(1))
-            .getOrElse(throw new IllegalArgumentException(s"effect-rules.tsv: no adapter shape `${r(1)}`"))
-        }.toSet,
-        siteRules = rows.collect { case r if r.headOption.contains("site-rule") =>
-          SiteRule.values
-            .find(_.name == r(1))
-            .getOrElse(throw new IllegalArgumentException(s"effect-rules.tsv: no site rule `${r(1)}`"))
-        }.toSet
+        adapterShapes = valuesOf("adapter-by-shape").map(named(AdapterShape.values, _, "adapter shape")(_.name)).toSet,
+        siteRules = valuesOf("site-rule").map(named(SiteRule.values, _, "site rule")(_.name)).toSet
       )
       if (rules.adapters.isEmpty) throw new IllegalArgumentException("effect-rules.tsv names no adapter")
       rules
     }
+
+    private val ReasonedKinds = Set("adapter", "repository", "root", "task-armer", "route-builder", "adapter-by-shape", "site-rule")
+
+    private def isWithoutReason(row: Seq[String]): Boolean =
+      row.headOption.exists(ReasonedKinds) && (row.size < 3 || row(2).trim.length < 20)
+
+    private def named[A](all: Iterable[A], key: String, what: String)(name: A => String): A =
+      all.find(name(_) == key).getOrElse(throw new IllegalArgumentException(s"effect-rules.tsv: no $what `$key`"))
   }
 
   private def isLambda(name: String): Boolean = name.contains("$anonfun$")

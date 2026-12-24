@@ -129,10 +129,8 @@ object PartialCalls {
       val found = Seq.newBuilder[Safety.Finding]
       def visit(t: Tree): Unit = {
         t match {
-          case s @ Term.Select(receiver, Term.Name("get")) if !applied(s) && !notOptionGet(s, receiver) =>
-            found += finding(s, ".get")
-          case s @ Term.Select(receiver, Term.Name(name))
-              if (Partial(name) || Reductions(name)) && !(name == "head" && quicklensPath(receiver)) =>
+          case s @ Term.Select(receiver, Term.Name("get")) if optionGet(s, receiver) => found += finding(s, ".get")
+          case s @ Term.Select(receiver, Term.Name(name)) if partialSelect(name, receiver) =>
             found += finding(s, s".$name")
           case n: Lit.Null if !allowedNull(n) => found += finding(n, "null")
           case _                              => ()
@@ -142,6 +140,11 @@ object PartialCalls {
       visit(tree)
       found.result().sortBy(_.line)
     }
+
+    private def optionGet(s: Term.Select, receiver: Term): Boolean = !applied(s) && !notOptionGet(s, receiver)
+
+    private def partialSelect(name: String, receiver: Term): Boolean =
+      (Partial(name) || Reductions(name)) && !(name == "head" && quicklensPath(receiver))
 
     private def finding(t: Tree, what: String) = Safety.Finding(t.pos.startLine + 1, what)
 

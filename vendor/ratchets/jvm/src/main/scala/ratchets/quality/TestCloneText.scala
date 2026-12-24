@@ -77,22 +77,26 @@ object TestCloneText {
   /** The ranges of `statement` that are an expectation: all of it, or all but the action after `thrownBy`, or none. */
   private def expectationOf(code: Code, statement: Statement): Seq[(Int, Int)] = {
     val words = code.wordsAtDepth(statement)
-    def isMatcher(w: Word) =
-      MatcherWords(w.text) && code.before(w.start) != '.' && !(code.before(w.start) == '"' && SpecVerbs(w.text)) &&
-        !code.nextCodeChar(w.end).exists(i => code.text(i) == '.') && !precededBySpecWord(words, w)
-    val verifies = words.exists(w => w.text == "verify" && code.before(w.start) == '.')
-    val neverCalled =
-      words.exists(_.text == "expects") && code.text.substring(statement.start, statement.end).trim.endsWith(".never()")
     val whole = Seq((statement.start, statement.end))
-    if (words.exists(isMatcher))
+    if (words.exists(isMatcher(code, words, _)))
       words.find(_.text == "thrownBy").fold(whole) { thrownBy =>
         // `the[T] thrownBy action should have message m`: the action stays, the expectation either side of it goes
-        val after = words.find(w => w.start > thrownBy.end && isMatcher(w)).map(w => (w.start, statement.end))
+        val after = words.find(w => w.start > thrownBy.end && isMatcher(code, words, w)).map(w => (w.start, statement.end))
         Seq((statement.start, thrownBy.end)) ++ after
       }
-    else if (verifies || neverCalled) whole
+    else if (verifiesCalls(code, words) || neverCalled(code, statement, words)) whole
     else Nil
   }
+
+  private def isMatcher(code: Code, words: Seq[Word], w: Word): Boolean =
+    MatcherWords(w.text) && code.before(w.start) != '.' && !(code.before(w.start) == '"' && SpecVerbs(w.text)) &&
+      !code.nextCodeChar(w.end).exists(i => code.text(i) == '.') && !precededBySpecWord(words, w)
+
+  private def verifiesCalls(code: Code, words: Seq[Word]): Boolean =
+    words.exists(w => w.text == "verify" && code.before(w.start) == '.')
+
+  private def neverCalled(code: Code, statement: Statement, words: Seq[Word]): Boolean =
+    words.exists(_.text == "expects") && code.text.substring(statement.start, statement.end).trim.endsWith(".never()")
 
   private def precededBySpecWord(words: Seq[Word], word: Word): Boolean =
     words.takeWhile(_.start < word.start).lastOption.exists(w => SpecWords(w.text))

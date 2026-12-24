@@ -28,23 +28,32 @@ object ExceptionTable {
 
   /** The rows of `lines` that hold their shape, and a sentence (`<file> line N: ...`) for each line that does not. */
   def read(file: String, lines: Seq[String], layout: Layout): (Seq[Row], Seq[String]) = {
-    val limited = layout == Layout.Limited
-    val columns = if (limited) 5 else 4
-    val shape = if (limited) "kind<TAB>key<TAB>added<TAB>why<TAB>limit" else "kind<TAB>key<TAB>added<TAB>why"
-    val read: Seq[Either[String, Row]] = lines.zipWithIndex.flatMap { case (line, index) =>
-      def bad(why: String): Either[String, Row] = Left(s"$file line ${index + 1}: $why")
-      if (line.trim.isEmpty || line.startsWith("#")) None
-      else {
-        val cols = line.split("\t", -1)
-        Some(
-          if (cols.length != columns) bad(s"not `$shape`")
-          else if (!isDate(cols(2))) bad(s"`${cols(2)}` is no date (YYYY-MM-DD)")
-          else if (cols(0).isEmpty || cols(1).isEmpty) bad("no kind or no key")
-          else if (cols(3).trim.isEmpty) bad(s"${cols(1)} has no why")
-          else Right(Row(cols(0), cols(1), cols(2), cols(3), if (limited) Some(cols(4)) else None, index + 1)))
-      }
+    val read: Seq[Either[String, Row]] = lines.zipWithIndex.collect {
+      case (line, index) if !isComment(line) => checked(file, index + 1, line, layout)
     }
     (read.collect { case Right(row) => row }, read.collect { case Left(problem) => problem })
+  }
+
+  private def isComment(line: String): Boolean = line.trim.isEmpty || line.startsWith("#")
+
+  private def checked(file: String, number: Int, line: String, layout: Layout): Either[String, Row] = {
+    val limited = layout == Layout.Limited
+    val cols = line.split("\t", -1)
+    shapeProblem(cols, limited) match {
+      case Some(why) => Left(s"$file line $number: $why")
+      case None      => Right(Row(cols(0), cols(1), cols(2), cols(3), if (limited) Some(cols(4)) else None, number))
+    }
+  }
+
+  /** What is wrong with one row's columns, if anything. */
+  private def shapeProblem(cols: Array[String], limited: Boolean): Option[String] = {
+    val columns = if (limited) 5 else 4
+    val shape = if (limited) "kind<TAB>key<TAB>added<TAB>why<TAB>limit" else "kind<TAB>key<TAB>added<TAB>why"
+    if (cols.length != columns) Some(s"not `$shape`")
+    else if (!isDate(cols(2))) Some(s"`${cols(2)}` is no date (YYYY-MM-DD)")
+    else if (cols(0).isEmpty || cols(1).isEmpty) Some("no kind or no key")
+    else if (cols(3).trim.isEmpty) Some(s"${cols(1)} has no why")
+    else None
   }
 
   /** The rows of `lines`; the first line that breaks the shape is an IllegalArgumentException naming it. */

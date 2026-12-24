@@ -115,7 +115,7 @@ object MixedMethods {
       .sortBy(_.key)
   }
 
-  /** A method's decisions the measure counts: its cyclomatic complexity less its destructuring cases, its `for`s
+  /** A method's decisions the measure counts: its cyclomatic complexity (a destructuring case already left out) less its `for`s
     * sequencing an effect, its `for ... do`s over an Option, its type-test partial functions, its two-arm matches' else
     * arms and the `&&`/`||` of its Quill quotes (MixedDecisions; Paweł, 2026-12-17 and 2026-12-19).
     */
@@ -126,7 +126,6 @@ object MixedMethods {
   /** The decisions MethodMeasures records that `mixed` does not count. */
   private val Uncounted =
     Set(
-      MethodMeasures.DestructuringCase,
       MixedDecisions.SequencingFor,
       MixedDecisions.OptionalFor,
       MixedDecisions.TypeTestCase,

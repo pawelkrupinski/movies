@@ -171,13 +171,7 @@ object Knowledge {
 
   def parse(name: String, lines: Seq[String]): Knowledge = {
     val rows = lines.zipWithIndex.filterNot { case (l, _) => l.trim.isEmpty || l.startsWith("#") }.map { case (l, i) =>
-      val row = l.split("\t", -1).toSeq
-      val kind = row.headOption.getOrElse("")
-      if (!Kinds(kind)) throw new IllegalArgumentException(s"profile $name line ${i + 1}: unknown row kind `$kind`")
-      val width = if (kind == "driver-run") 3 else 2
-      if (row.size != width || row.drop(1).exists(_.trim.isEmpty))
-        throw new IllegalArgumentException(s"profile $name line ${i + 1}: expected $width tab-separated fields in `${l.trim}`")
-      row
+      checkedRow(name, l, i + 1)
     }
     def values(kind: String): Seq[String] = rows.collect { case r if r.headOption.contains(kind) => r(1) }
     Knowledge(
@@ -203,11 +197,25 @@ object Knowledge {
         values("json-decode").toSet,
         values("json-decoder-type").toSet,
         values("json-decoder-method").toSet,
-        values("json-parse").map { call =>
-          val dot = call.lastIndexOf('.')
-          if (dot <= 0) throw new IllegalArgumentException(s"profile $name: a `json-parse` row is `<Object>.<method>`, not `$call`")
-          call.take(dot) -> call.drop(dot + 1)
-        }.toSet
+        values("json-parse").map(call => parseCall(name, call)).toSet
       ))
+  }
+
+  /** One profile row split into its fields; an unknown kind or a row of the wrong width is an error naming the line. */
+  private def checkedRow(name: String, line: String, number: Int): Seq[String] = {
+    val row = line.split("\t", -1).toSeq
+    val kind = row.headOption.getOrElse("")
+    if (!Kinds(kind)) throw new IllegalArgumentException(s"profile $name line $number: unknown row kind `$kind`")
+    val width = if (kind == "driver-run") 3 else 2
+    if (row.size != width || row.drop(1).exists(_.trim.isEmpty))
+      throw new IllegalArgumentException(s"profile $name line $number: expected $width tab-separated fields in `${line.trim}`")
+    row
+  }
+
+  /** A `json-parse` value `<Object>.<method>` as its two halves. */
+  private def parseCall(name: String, call: String): (String, String) = {
+    val dot = call.lastIndexOf('.')
+    if (dot <= 0) throw new IllegalArgumentException(s"profile $name: a `json-parse` row is `<Object>.<method>`, not `$call`")
+    call.take(dot) -> call.drop(dot + 1)
   }
 }

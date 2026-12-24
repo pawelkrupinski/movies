@@ -289,8 +289,7 @@ object ThinDispatch {
   }
 
   private def own(p: Pat): Boolean = p match {
-    case e: Pat.Extract if wrapper(e) => e.argClause.values.forall(own)
-    case e: Pat.Extract               => callee(e.fun).exists(!Library(_)) && e.argClause.values.forall(own)
+    case e: Pat.Extract => e.argClause.values.forall(own) && (wrapper(e) || callee(e.fun).exists(!Library(_)))
     case _: Pat.Wildcard | _: Pat.Var | _: Pat.Typed => true
     case n: Term.Name                                => !Library(n.value)
     case s: Term.Select                              => !Library(s.name.value)
