@@ -308,7 +308,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/land_precheck_lines.py` | The last line scripts/land_precheck.py prints, and the exit it ends with. | `imported` | 1 tool | - | Python |
 | `scripts/lib/code_tools/js_quality_tools.py` | WHETHER scripts/js-quality-report CAN RUN HERE (scripts/lib; stdlib only): node on PATH, and its pinned tools either | `imported` | by hand | js_quality_tools_test.py | Python |
 | `scripts/lib/code_tools/quality_report.py` | WHAT THE QUALITY REPORTS SHARE (the shared library's file-level gate): a function's key in | `imported` | 4 tools | - | Python |
-| `scripts/lib/governor/cpu_meter.py` | THE CPU METER (scripts/jvm-gate's cpu_meter_start / cpu_meter_stop, for the Python tools): the CPU time of the | `imported` | wf main; 5 tools | - | Python |
+| `scripts/lib/governor/cpu_meter.py` | THE CPU METER (scripts/jvm-gate's cpu_meter_start / cpu_meter_stop, for the Python tools): the CPU time of the | `imported` | wf main; 4 tools | - | Python |
 | `scripts/lib/governor/gov_queue.py` | WHERE A RUN STANDS IN THE GOVERNOR'S QUEUE, said while it waits (scripts/run-script-tests; jvm_gate.JvmGate's | `imported` | 1 tool | gov_queue_test.py | Python |
 | `scripts/lib/governor/governed_kill.py` | THE KILL OF A GOVERNED RUN, judged (scripts/claude-hooks/governed-kill-guard): `run-script-tests` and `sbt-warm` | `imported` | 1 tool | governed_kill_test.py | Python |
 | `scripts/lib/governor/jvm_gate.py` | THE JVM GATE for the Python tools: scripts/jvm-gate's slots, locks and governor tickets (its header says why and | `imported` | wf main; 9 tools | jvm_gate_test.py | Python |
