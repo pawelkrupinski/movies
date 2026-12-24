@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+# Purpose: Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules; reports, never gates
+"""Whole-module coverage (scoverage) and mutation (Stryker4s) reports of the production modules; reports, never gates
+THE WHOLE-MODULE CODE REPORTS, for the shared ratchets library's coverage gate (uncovered statements per file) and
+mutation gate (surviving mutants per file) to read; never a gate here. Each writes its tool's DEFAULT report, where the
+gates read it without setup:
+
+  scripts/coverage-report [--modules base,http,...] [--sbt PROGRAM] [--log FILE]
+      coverage turned on in the modules asked (`set <module>/coverageEnabled`, the Scala 3 compiler's own instrumentation;
+      generated sources -- Twirl views, routes, BuildInfo, all under target/ -- left out), their unit specs run, then
+      scoverage's reports: `<module>/target/scala-<version>/scoverage-report/scoverage.xml` and the aggregate's
+      `target/scala-<version>/scoverage-report/scoverage.xml`. Prints a line a module and one for the aggregate (`all`):
+      name, statements, invoked, uncovered, percent (tab-separated, under a header). A failing spec fails the run.
+
+  scripts/mutation-report <module> [--concurrency N] [--sbt PROGRAM] [--log FILE]
+      Stryker4s over every source of `<module>/src/main/scala` and all the module's unit specs (scripts/mutation-check's
+      settings, widened to the whole module: the base directory the repository root, -Werror dropped from the mutated
+      compile only), its report at `target/stryker4s-report/<timestamp>/report.json`. A source whose mutated form cannot
+      be emitted (a literal table past the JVM's method size: base's TextLanguage) is left out and the run tried again.
+      Prints the report's path, the sources left out and its mutants by status. --concurrency: test runners (default 2).
+
+  --modules   every production module by default (PRODUCTION_MODULES)
+  --sbt       the sbt to run (default: scripts/sbt-warm --local, this checkout's kept server, charged by the governor;
+              CI passes `sbt`)
+  --log       sbt's output (default: target/<report>-report.log)
+
+Instrumentation never reaches the normal build: the plugins (project/refactor-tools.sbt) instrument nothing until a `set`
+asks, `session clear` drops those settings after each run (a failed one too), and no run publishes its build to
+scripts/sbt-warm's shared build cache. Weekly on ci-runner: .github/workflows/code-reports.yml. Exit 1 when sbt failed
+or wrote no report; 2 a usage error.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import xml.etree.ElementTree as ElementTree
+from collections import Counter
+from typing import Callable, List, Mapping, Optional, Sequence, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from mutation_check import newest_report, settings  # noqa: E402
+from processes import machine  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
+from tool_process import Command, Runner, SubprocessRunner  # noqa: E402
+
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The modules holding production code with unit specs of their own (geodata has none; the kits, e2e, quality and
+# repochecks hold no production code).
+PRODUCTION_MODULES = ("base", "http", "common", "identity", "scrapers", "web", "worker")
+GENERATED = ".*/target/.*"
+CLEAR = "session clear"
+UNPUBLISHED = {"KINOWO_SBT_CACHE_PUBLISH": "0"}
+HEADER = "module\tstatements\tinvoked\tuncovered\tpercent"
+REPORTS = os.path.join("target", "stryker4s-report")
+UNEMITTABLE = re.compile(r"Error while emitting \S*/target/stryker4s-\d+/(\S+\.scala)")
+MOST_TRIES = 8
+
+
+# ── coverage ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+def coverage_commands(modules: Sequence[str]) -> List[str]:
+    """Coverage on in `modules` only, their unit specs run, each module's report and the aggregate written."""
+    sets = [c for m in modules for c in (f"set {m}/coverageEnabled := true",
+                                         f'set {m}/coverageExcludedFiles := "{GENERATED}"')]
+    tests = "all " + " ".join(f"{m}/Test/test" for m in modules)
+    return sets + [tests] + [f"{m}/coverageReport" for m in modules] + ["coverageAggregate"]
+
+
+def coverage_line(name: str, xml: str) -> str:
+    """A scoverage.xml's totals (its root's statement-count and statements-invoked) as a summary line."""
+    root = ElementTree.fromstring(xml)
+    statements, invoked = int(root.get("statement-count", "0")), int(root.get("statements-invoked", "0"))
+    percent = 100.0 * invoked / statements if statements else 100.0
+    return f"{name}\t{statements}\t{invoked}\t{statements - invoked}\t{percent:.2f}"
+
+
+def scoverage_xml(files: Files, target: str) -> Optional[str]:
+    """The scoverage.xml scoverage wrote under `target` (`scala-<version>/scoverage-report/`); None when it wrote none."""
+    versions = [n for n in files.list(target) if n.startswith("scala-")] if files.is_dir(target) else []
+    found = [os.path.join(target, v, "scoverage-report", "scoverage.xml") for v in versions]
+    return next((p for p in found if files.is_file(p)), None)
+
+
+def coverage_summary(files: Files, modules: Sequence[str]) -> List[str]:
+    places = [(m, os.path.join(m, "target")) for m in modules] + [("all", "target")]
+    found = [(name, scoverage_xml(files, target)) for name, target in places]
+    return [HEADER, *(coverage_line(name, files.read_text(path)) for name, path in found if path is not None)]
+
+
+# ── mutation ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+def mutation_commands(module: str, concurrency: str, excluded: Sequence[str]) -> List[str]:
+    """scripts/mutation-check's settings over every source of the module but `excluded`, every one of its specs."""
+    return settings(module, [f"{module}/src/main/scala/**/*.scala", *(f"!{path}" for path in excluded)], [], concurrency)
+
+
+def unemittable(log: str) -> List[str]:
+    """The sources (root-relative) a run's log says the compiler could not emit once mutated."""
+    return sorted(set(UNEMITTABLE.findall(log)))
+
+
+def excluded_next(status: int, log: str, excluded: Sequence[str], tries_left: int) -> Optional[List[str]]:
+    """The sources to leave out of the next run; None when there is none to make (the run passed, named no new source
+    it could not emit, or the tries are spent)."""
+    more = [p for p in unemittable(log) if p not in excluded]
+    return [*excluded, *more] if status != 0 and more and tries_left > 0 else None
+
+
+def mutated(run: Callable[[Sequence[str]], int], read_log: Callable[[], str], module: str, concurrency: str,
+            excluded: Sequence[str] = (), tries_left: int = MOST_TRIES - 1) -> Tuple[int, List[str]]:
+    """Stryker over the module (`run` the sbt commands, `read_log` what they said), tried again without each source it
+    could not emit: the last run's status and the sources left out."""
+    status = run(mutation_commands(module, concurrency, excluded))
+    retry = excluded_next(status, read_log(), excluded, tries_left)
+    return (status, list(excluded)) if retry is None else mutated(run, read_log, module, concurrency, retry, tries_left - 1)
+
+
+def mutation_counts(report: str) -> List[str]:
+    """A stryker4s report.json (the mutation-testing-elements schema): its mutants counted by status, then the total."""
+    files: Mapping[str, Mapping[str, List[Mapping[str, str]]]] = json.loads(report).get("files", {})
+    counts = Counter(m.get("status", "?") for f in files.values() for m in f.get("mutants", []))
+    return [f"{status}\t{counts[status]}" for status in sorted(counts)] + [f"total\t{sum(counts.values())}"]
+
+
+# ── running ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+def run_then_clear(runner: Runner, sbt: Sequence[str], env: Mapping[str, str], log: str, commands: Sequence[str]) -> int:
+    """`commands` in one sbt call, its output to `log`; then `session clear` in a call of its own, whatever the first
+    answered (in a kept server a failed command leaves the sets behind). Neither publishes to the shared build cache."""
+    unpublished = {**env, **UNPUBLISHED}
+    status = runner.run(Command([*sbt, *commands], unpublished, log=log))
+    runner.run(Command([*sbt, CLEAR], unpublished, log=log, append=True))
+    return status
+
+
+def parsed(report: str, argv: List[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog=f"{report}-report", description=(__doc__ or "").splitlines()[0])
+    if report == "coverage":
+        parser.add_argument("--modules", default=",".join(PRODUCTION_MODULES))
+    else:
+        parser.add_argument("module", choices=PRODUCTION_MODULES)
+        parser.add_argument("--concurrency", type=int, default=2)
+    parser.add_argument("--sbt", default="")
+    parser.add_argument("--log", default=os.path.join(TOOLS, "target", f"{report}-report.log"))
+    return parser.parse_args(argv)
+
+
+def report_text(report: str, args: argparse.Namespace, run: Callable[[Sequence[str]], int], files: Files
+                ) -> Tuple[int, List[str]]:
+    """(status, the lines to print) of one report."""
+    if report == "coverage":
+        modules = [m for m in args.modules.split(",") if m]
+        return (1, []) if run(coverage_commands(modules)) != 0 else (0, coverage_summary(files, modules))
+    status, excluded = mutated(run, lambda: files.read_text_or(args.log, "", errors="replace"), args.module,
+                               str(args.concurrency))
+    found = newest_report(files, REPORTS)
+    if status != 0 or found is None:
+        return 1, []
+    return 0, [f"report: {files.path(found)}", f"left out: {' '.join(excluded) or 'none'}",
+               *mutation_counts(files.read_text(found))]
+
+
+def main(argv: List[str], files: Files, runner: Runner, env: Mapping[str, str]) -> int:
+    report, args = argv[0], parsed(argv[0], argv[1:])
+    sbt = [args.sbt] if args.sbt else [os.path.join(TOOLS, "scripts", "sbt-warm"), "--local"]
+    started = machine.monotonic()
+    status, lines = report_text(report, args, lambda commands: run_then_clear(runner, sbt, env, args.log, commands), files)
+    if status != 0:
+        print(f"{report}-report: sbt failed or wrote no report (log: {args.log})", file=sys.stderr)
+        return status
+    print("\n".join([*lines, f"wall time: {machine.monotonic() - started:.0f} s"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], Files(LocalDisk(), TOOLS), SubprocessRunner(), dict(machine.environment())))

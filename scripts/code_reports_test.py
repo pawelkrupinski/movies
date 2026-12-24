@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""scripts/coverage-report and scripts/mutation-report (code_reports.py) over a recording runner and in-memory files.
+Coverage: turned on in the asked modules only, generated sources left out, their specs run, each report and the
+aggregate written in ONE sbt call; the summary reads scoverage's default report paths. Mutation: Stryker over every
+source of the module under all its specs; a source the log says cannot be emitted once mutated is left out and the run
+tried again, a bounded number of times; the newest report.json is counted by status. Both: `session clear` after every
+run (a failed one too), the shared build cache's publishing off, a failed run exits 1.
+Run: python3 scripts/code_reports_test.py"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import sys
+import unittest
+from typing import List, Sequence, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import code_reports  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from tool_process import Command, RecordingRunner  # noqa: E402
+
+TOO_LARGE = ("[error] Error while emitting /w/target/stryker4s-123/base/src/main/scala/tools/TextLanguage.scala\n"
+             "[error] Method too large: tools/TextLanguage$.<clinit> ()V\n")
+
+
+def xml(statements: int, invoked: int) -> str:
+    return f'<scoverage statement-count="{statements}" statements-invoked="{invoked}" statement-rate="0"></scoverage>'
+
+
+def report(*statuses: str) -> str:
+    return json.dumps({"files": {"a.scala": {"mutants": [{"status": s} for s in statuses]}}})
+
+
+class Scripted(RecordingRunner):
+    """sbt runs failing with `logs` in turn (each written to /log), then passing; `session clear` always passes."""
+
+    def __init__(self, files: Files, logs: Sequence[str]) -> None:
+        super().__init__()
+        self.files, self.logs = files, list(logs)
+
+    def ran(self, command: Command) -> int:
+        if code_reports.CLEAR in command.argv or not self.logs:
+            return 0
+        self.files.write_text("/log", self.logs.pop(0))
+        return 1
+
+    def report_runs(self) -> List[List[str]]:
+        return [list(c.argv) for c in self.commands if code_reports.CLEAR not in c.argv]
+
+
+class CodeReportsCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.files = Files.in_memory()
+
+    def run_tool(self, runner: RecordingRunner, *argv: str) -> Tuple[int, List[str]]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = code_reports.main([*argv, "--sbt", "sbt", "--log", "/log"], self.files, runner, {})
+        return code, out.getvalue().splitlines()
+
+    def assert_cleared_unpublished(self, runner: RecordingRunner) -> None:
+        self.assertEqual(list(runner.commands[-1].argv), ["sbt", "session clear"])
+        self.assertTrue(all(c.env.get("KINOWO_SBT_CACHE_PUBLISH") == "0" for c in runner.commands))
+
+
+class CoverageReportTest(CodeReportsCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.files.write_text("base/target/scala-3.10.1/scoverage-report/scoverage.xml", xml(10, 7))
+        self.files.write_text("http/target/scala-3.10.1/scoverage-report/scoverage.xml", xml(4, 4))
+        self.files.write_text("target/scala-3.10.1/scoverage-report/scoverage.xml", xml(14, 11))
+
+    def test_one_call_instruments_runs_and_reports_then_the_session_is_cleared(self) -> None:
+        runner = Scripted(self.files, [])
+        self.assertEqual(self.run_tool(runner, "coverage", "--modules", "base,http")[0], 0)
+        self.assertEqual(runner.report_runs(), [[
+            "sbt", "set base/coverageEnabled := true", 'set base/coverageExcludedFiles := ".*/target/.*"',
+            "set http/coverageEnabled := true", 'set http/coverageExcludedFiles := ".*/target/.*"',
+            "all base/Test/test http/Test/test", "base/coverageReport", "http/coverageReport", "coverageAggregate"]])
+        self.assert_cleared_unpublished(runner)
+
+    def test_the_summary_reads_each_module_and_the_aggregate_where_scoverage_wrote_them(self) -> None:
+        _, lines = self.run_tool(Scripted(self.files, []), "coverage", "--modules", "base,http")
+        self.assertEqual(lines[:4], [code_reports.HEADER, "base\t10\t7\t3\t70.00", "http\t4\t4\t0\t100.00",
+                                     "all\t14\t11\t3\t78.57"])
+
+    def test_a_failed_run_exits_1_and_still_clears_the_session(self) -> None:
+        runner = Scripted(self.files, ["[error] a spec failed\n"])
+        self.assertEqual(self.run_tool(runner, "coverage"), (1, []))
+        self.assert_cleared_unpublished(runner)
+
+
+class MutationReportTest(CodeReportsCase):
+    def test_the_whole_module_is_mutated_under_all_its_specs_then_the_session_is_cleared(self) -> None:
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        runner = Scripted(self.files, [])
+        self.assertEqual(self.run_tool(runner, "mutation", "base")[0], 0)
+        argv = runner.report_runs()[0]
+        self.assertIn('set base/strykerMutate := Seq("base/src/main/scala/**/*.scala")', argv)
+        self.assertIn("set base/strykerTestFilter := Seq()", argv)
+        self.assertIn("set base/strykerBaseDir := (LocalRootProject / baseDirectory).value", argv)
+        self.assertEqual(argv[-1], "base/stryker")
+        self.assert_cleared_unpublished(runner)
+
+    def test_the_newest_report_is_counted_by_status(self) -> None:
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        self.files.write_text("target/stryker4s-report/2026-12-08/report.json", report("Killed", "Survived", "Killed"))
+        code, lines = self.run_tool(Scripted(self.files, []), "mutation", "base")
+        self.assertEqual(code, 0)
+        self.assertEqual(lines[0], "report: /work/target/stryker4s-report/2026-12-08/report.json")
+        self.assertEqual(lines[2:5], ["Killed\t2", "Survived\t1", "total\t3"])
+
+    def test_a_source_that_cannot_be_emitted_is_left_out_and_the_run_tried_again(self) -> None:
+        self.files.write_text("target/stryker4s-report/2026-12-01/report.json", report("Killed"))
+        runner = Scripted(self.files, [TOO_LARGE])
+        code, lines = self.run_tool(runner, "mutation", "base")
+        self.assertEqual(code, 0)
+        self.assertIn('set base/strykerMutate := Seq("base/src/main/scala/**/*.scala", '
+                      '"!base/src/main/scala/tools/TextLanguage.scala")', runner.report_runs()[1])
+        self.assertIn("left out: base/src/main/scala/tools/TextLanguage.scala", lines)
+
+    def test_a_failure_naming_no_new_source_fails_at_once_and_retries_are_bounded(self) -> None:
+        runner = Scripted(self.files, ["[error] some other failure\n"])
+        self.assertEqual(self.run_tool(runner, "mutation", "base")[0], 1)
+        self.assertEqual(len(runner.report_runs()), 1)
+        self.assertIsNone(code_reports.excluded_next(1, TOO_LARGE, [], 0))
+        self.assertIsNone(code_reports.excluded_next(0, TOO_LARGE, [], 5))
+
+    def test_no_report_exits_1(self) -> None:
+        self.assertEqual(self.run_tool(Scripted(self.files, []), "mutation", "base")[0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

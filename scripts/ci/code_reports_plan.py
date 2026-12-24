@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Purpose: The code reports workflow's plan: which reports it writes (coverage, mutation) and over which modules
 """THE CODE REPORTS' PLAN (.github/workflows/code-reports.yml, its plan job): which reports a run writes and over which
-production modules (scripts/lib/code_tools/module_reports.py's PRODUCTION_MODULES).
+production modules (scripts/code_reports.py's PRODUCTION_MODULES).
 
   code_reports_plan.py [--reports coverage|mutation|both] [--modules a,b,...]
 
@@ -19,8 +19,8 @@ import os
 import sys
 from typing import Dict, List, Sequence
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
-from code_tools.module_reports import PRODUCTION_MODULES  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from code_reports import PRODUCTION_MODULES  # noqa: E402
 
 REPORTS = {"": ("coverage", "mutation"), "both": ("coverage", "mutation"), "coverage": ("coverage",),
            "mutation": ("mutation",)}

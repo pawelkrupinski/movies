@@ -36,8 +36,9 @@ from typing import Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
-from code_tools import module_reports, touched_tree  # noqa: E402
+from code_tools import touched_tree  # noqa: E402
 from processes import machine  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 from code_tools.touched_tree import CommandLine, Failed, TouchedTree, quoted  # noqa: E402
 
 TOOL = "mutation-check"
@@ -75,7 +76,7 @@ def mutated(tree: TouchedTree, line: CommandLine, module: str, notes: List[str])
     reports = os.path.join(tree.tree, "target", "stryker4s-report")
     tree.files.remove_tree(reports)
     rc = tree.governed(TOOL, 4, 6, log, settings(module, files, specs, line.flags["--concurrency"]))
-    report = module_reports.newest_report(tree.files, reports, "report.json")
+    report = newest_report(tree.files, reports)
     if rc != 0 or report is None:
         tree.fail_with_log(log, 30, f"{module}: Stryker failed (exit {rc}; log: {log})")
     kept = tree.at(f"report-{module}.json")
@@ -113,6 +114,12 @@ def settings(module: str, files: Sequence[str], specs: Sequence[str], concurrenc
             f"set {module}/strykerOpenReport := false",
             f'set {module}/scalacOptions ~= (_.filterNot(_ == "-Werror"))',
             f"{module}/stryker"]
+
+
+def newest_report(files: Files, reports: str) -> Optional[str]:
+    """The last (by path) `report.json` under `reports`, None when there is none or no directory."""
+    found = files.under(reports) if files.is_dir(reports) else []
+    return next((p for p in reversed(found) if os.path.basename(p) == "report.json"), None)
 
 
 def checked(line: CommandLine) -> CommandLine:
