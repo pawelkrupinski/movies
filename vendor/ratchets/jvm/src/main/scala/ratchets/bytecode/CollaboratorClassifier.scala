@@ -1,11 +1,11 @@
 package ratchets.bytecode
 
 import ratchets.bytecode.ClassReferences.Compiled
-import ratchets.bytecode.Coupling.Collaborators.{ImplementedBy, any, byName, infrastructureType, isAbstractType, isModule, ownReason, worldCalls, worldModules}
+import ratchets.bytecode.Collaborators.{ImplementedBy, any, byName, infrastructureType, isAbstractType, isModule, ownReason, worldCalls, worldModules}
 import ratchets.config.Knowledge
 import scala.collection.mutable
 
-/** THE VERDICT OF EVERY PRODUCTION TYPE (what [[Coupling.Collaborators.classify]] returns): its name -> why it is a
+/** THE VERDICT OF EVERY PRODUCTION TYPE (what [[Collaborators.classify]] returns): its name -> why it is a
   * collaborator. Three passes over the types, each reading what the one before left: the reasons a type has by itself
   * (a class file's own, an interface nothing implements), the types that reach the world through an object they read,
   * and then the fixpoint of the types that hold, read, extend or are implemented by a collaborator. A classifier is used

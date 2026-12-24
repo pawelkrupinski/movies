@@ -8,7 +8,7 @@ from typing import Dict, List, Tuple
 FAN_OUT_KINDS = ("root", "registry", "config", "class")  # the library's bytecode/Coupling.scala's Exemptions.FanOutKinds
 # The rows held to AN AGENT'S ROW ADDED: every fan-out kind, and `package` (one package's distance, by its role).
 ADMITTED_KINDS = FAN_OUT_KINDS + ("package",)
-ALL_KINDS = FAN_OUT_KINDS + ("foundation", "package")  # every kind the table may hold (Coupling.Exemptions.DistanceKinds too)
+ALL_KINDS = FAN_OUT_KINDS + ("foundation", "package")  # every kind the table may hold (Exemptions.DistanceKinds too)
 
 def exemption_columns(text: str) -> Dict[Tuple[str, str], List[str]]:
     """The exemption table's admitted rows (fan-out and package), (kind, pattern) -> all its columns (kind, pattern, added, why, limit)."""

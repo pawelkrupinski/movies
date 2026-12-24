@@ -5,7 +5,7 @@ import scala.meta.transversers.XtensionCollectionLikeUI
 
 /** WHERE THE POINT MARKER MAY STAND (Paweł, 2026-12-15). `thePoint { ... }`
   * (org.example.testkit.ThePoint) marks the assertions a test exists to make, and the family measure
-  * ([[Families.pointBlocks]]) skips them, so it is held to the shape that makes it mean that:
+  * ([[FamilyTypes.pointBlocks]]) skips them, so it is held to the shape that makes it mean that:
   *
   *   - ONE POINT A TEST: at most one marker per test case (a nested marker is a second one);
   *   - THE POINT CLOSES THE TEST: the marker is the test case's last statement, or the last statement of the wrapper
@@ -45,7 +45,7 @@ object PointMarkers {
   /** The findings of the test sources (path -> text) naming the marker, or the sources scalameta cannot read. */
   def of(sources: Seq[(String, String)]): Either[Seq[String], Seq[Finding]] = {
     val read =
-      sources.filter(_._2.contains(Families.PointMarker)).map((path, text) => path -> MethodMeasures.parse(path, text))
+      sources.filter(_._2.contains(FamilyTypes.PointMarker)).map((path, text) => path -> MethodMeasures.parse(path, text))
     val unread = read.collect { case (_, Left(error)) => error }
     if (unread.nonEmpty) Left(unread)
     else Right(read.collect { case (path, Right(tree)) => findingsIn(path, tree) }.flatten)
@@ -53,7 +53,7 @@ object PointMarkers {
 
   /** The markers of one parsed source breaking a rule, in line order. */
   def findingsIn(path: String, tree: Tree): Seq[Finding] = {
-    val markers = tree.collect { case call: Term.Apply if Families.isPointMarker(call) => call }
+    val markers = tree.collect { case call: Term.Apply if FamilyTypes.isPointMarker(call) => call }
     val bodies = tree.collect(Function.unlift(testBody))
     val owned = markers.map(marker =>
       marker -> bodies.filter(encloses(_, marker)).minByOption(body => body.pos.end - body.pos.start))

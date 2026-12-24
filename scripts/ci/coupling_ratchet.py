@@ -93,7 +93,7 @@
 #
 # THE DATA LIMITS (the owner, 2026-11-26: "protection against logic / complexity being hidden in data types"): a DATA type
 # counts in no fan-out and no abstractness, so three limits keep logic from moving into one. (1) A data type holding
-# more logic than a data type may (Coupling.Collaborators.withLogic: its non-trivial methods, its decisions) is a
+# more logic than a data type may (Collaborators.withLogic: its non-trivial methods, its decisions) is a
 # collaborator, measured, so no row. (2) `databag` <type>: the other types (any kind) a data type references past the
 # `limit databag`; (3) `datafanout` <class>: the DATA types a collaborator class uses past the `limit datafanout`. Both are
 # FROZEN kinds, like `fanout`: a row only falls, a new type or class past the limit fails, and -- unlike a fan-out --

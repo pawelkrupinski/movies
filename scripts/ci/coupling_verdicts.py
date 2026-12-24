@@ -60,12 +60,12 @@ def measured_verdicts(collaborators_text: str, types: List[str]) -> Verdicts:
     return {t: COLLABORATOR if known[t] else DATA for t in sorted(known)}
 
 
-LOGIC = "data type with logic"  # Coupling.Collaborators.logic's verdict text, `<LOGIC>: N methods, total cognitive C`
+LOGIC = "data type with logic"  # Collaborators.logic's verdict text, `<LOGIC>: N methods, total cognitive C`
 
 
 def logic_whys(collaborators_text: str, types: List[str]) -> Dict[str, str]:
     """Each top-level type that is a collaborator only because it is a DATA TYPE WITH LOGIC (too many methods or decisions
-    to count as data: Coupling.Collaborators.logic), with the measure's why (`data type with logic: 5 methods, ...`)."""
+    to count as data: Collaborators.logic), with the measure's why (`data type with logic: 5 methods, ...`)."""
     known = {t: False for t in types}
     out: Dict[str, str] = {}
     for cols in (line.split("\t") for line in collaborators_text.splitlines()):

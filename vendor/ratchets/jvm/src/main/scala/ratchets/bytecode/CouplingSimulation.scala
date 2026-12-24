@@ -23,7 +23,7 @@ import ratchets.config.TsvRows
   * Ported from the earlier standalone tool.
   */
 object CouplingSimulation {
-  import Coupling.{Graph, Layers}
+  import Coupling.{Graph}
 
   /** The moves file: each class's new full name (a move, or for a fold the class it folds into), and the layer rows
     * added.
@@ -59,7 +59,7 @@ object CouplingSimulation {
     val (pattern, to) = (cols(0).trim, cols(1).trim)
     val named = g.types
       .map(_.name)
-      .filter(c => c == pattern || (pattern.contains("*") && Coupling.Exemptions.matches(pattern, c)))
+      .filter(c => c == pattern || (pattern.contains("*") && Exemptions.matches(pattern, c)))
     if (named.isEmpty) throw new IllegalArgumentException(s"moves line $n: no production class is `$pattern`")
     if (to.startsWith("into ")) {
       val host = to.stripPrefix("into ").trim
@@ -122,8 +122,8 @@ object CouplingSimulation {
   }
 
   /** The exemptions with every moved class's rows renamed. */
-  def exempted(e: Coupling.Exemptions, moves: Moves): Coupling.Exemptions =
-    Coupling.Exemptions(
+  def exempted(e: Exemptions, moves: Moves): Exemptions =
+    Exemptions(
       e.rows.map(row => if (row.pattern.contains("*")) row else row.copy(pattern = renamed(moves)(row.pattern))))
 
   /** The simulation over `g` (its layer table `table`, its exemptions `e`): the graph, layers and exemptions before and
@@ -134,8 +134,8 @@ object CouplingSimulation {
       after: Graph,
       layersBefore: Layers,
       layersAfter: Layers,
-      exemptionsBefore: Coupling.Exemptions,
-      exemptionsAfter: Coupling.Exemptions) {
+      exemptionsBefore: Exemptions,
+      exemptionsAfter: Exemptions) {
 
     /** The ratchet's rows after the moves, in `couplingReport`'s shape: what bin/coupling_ratchet.py would compare. */
     def rowsAfter: Seq[String] = CouplingBaseline.baselineRows(after, layers = Some(layersAfter), exemptions = exemptionsAfter)
@@ -143,7 +143,7 @@ object CouplingSimulation {
       CouplingBaseline.baselineRows(before, layers = Some(layersBefore), exemptions = exemptionsBefore)
   }
 
-  def simulate(g: Graph, table: Seq[String], e: Coupling.Exemptions, moves: Moves): Simulated = {
+  def simulate(g: Graph, table: Seq[String], e: Exemptions, moves: Moves): Simulated = {
     val layersAfter = layered(table, moves.layerRows, g.rootPackage)
     Simulated(
       g.copy(units = Layers.parse(table, g.rootPackage).units),
@@ -155,7 +155,7 @@ object CouplingSimulation {
   }
 
   /** The markdown report of `moves` over `g` (its layer table `table`, its exemptions `e`). */
-  def report(g: Graph, table: Seq[String], e: Coupling.Exemptions, moves: Moves): String = {
+  def report(g: Graph, table: Seq[String], e: Exemptions, moves: Moves): String = {
     val sim = simulate(g, table, e, moves)
     (headerLines(moves) ++ packageLines(sim, e, moves) ++ rowChangeLines(sim) ++ cycleLines(sim.after) ++
       affectedLines(sim, e, moves)).mkString("\n") + "\n"
@@ -169,11 +169,11 @@ object CouplingSimulation {
         s"${moves.layerRows.size} layer-table rows added. Measured by the coupling report's own functions over its graph; no code changed."
     )
 
-  private def packagesOf(graph: Graph, e: Coupling.Exemptions): Map[String, Coupling.PackageStats] =
+  private def packagesOf(graph: Graph, e: Exemptions): Map[String, Coupling.PackageStats] =
     Coupling.packages(graph, e.isRoot, e.ceFoundations).map(p => p.name -> p).toMap
 
   /** The table of packages whose numbers move: one a class left or entered, or any whose Ca, Ce or types changed. */
-  private def packageLines(sim: Simulated, e: Coupling.Exemptions, moves: Moves): Seq[String] = {
+  private def packageLines(sim: Simulated, e: Exemptions, moves: Moves): Seq[String] = {
     val (pb, pa) = (packagesOf(sim.before, e), packagesOf(sim.after, sim.exemptionsAfter))
     val touched = (moves.renames.keys.map(sim.before.packageOf) ++
       moves.renames.keys.map(c => sim.after.packageOf(renamed(moves)(c))) ++
@@ -217,7 +217,7 @@ object CouplingSimulation {
       cyclesAfter.map(c => s"- ${c.packages.size} packages: ${c.packages.map(p => s"`$p`").mkString(", ")}")
   }
 
-  private def affectedLines(sim: Simulated, e: Coupling.Exemptions, moves: Moves): Seq[String] = {
+  private def affectedLines(sim: Simulated, e: Exemptions, moves: Moves): Seq[String] = {
     val eAfter = sim.exemptionsAfter
     val (fb, fa) = (Coupling.heldFanOut(sim.before, e), Coupling.heldFanOut(sim.after, eAfter))
     // the moved and folded classes, the classes they fold into, and any other class whose held fan-out moves

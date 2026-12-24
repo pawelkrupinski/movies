@@ -1,6 +1,7 @@
 package ratchets.quality
 
-import ratchets.quality.Families.{Family, Health, Limits, TypeDef}
+import ratchets.quality.Families.{Family, Health, Limits}
+import ratchets.quality.FamilyTypes.TypeDef
 
 /** The words behind a family's score ([[Families]]; ported from the earlier tool's `quality.FamilyReport`, 2026-12-15): the ranked
   * table the report prints and the lines `bin/ratchet-explain family <root>` will read. Every family names its DOMINANT

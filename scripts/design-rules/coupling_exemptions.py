@@ -8,7 +8,7 @@ docs/design/ratchet-unification.md):
 
 The shared engine lints every row (its `added` date, a specific why, a kind the table holds) and holds a row added or
 a limit raised (`exempt` is the highest) to a commit carrying `Coupling: <why>` in its final trailer block. A row
-needs no measure here: what a class's or package's limit means is the coupling report's (`Coupling.Exemptions`), and a
+needs no measure here: what a class's or package's limit means is the coupling report's (`Exemptions`), and a
 stale row is the weekly slack list's (`scripts/coupling-report --exemption-slack`). This tool adds the one rule only
 coupling has: an AGENT'S ROW ADDED (a fan-out or `package` row) carries the commit's own
 `Coupling: exempt <Class> — <reason>` trailer, its reason as specific as the row's.

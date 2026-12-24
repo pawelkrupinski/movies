@@ -20,7 +20,7 @@ package kinowo.build
 object ClassReferences {
 
   /** A class file's own class (binary name, dotted: `services.Foo$Bar`), the classes it uses (binary names too), and its
-   *  [[Shape]]: what Coupling.Collaborators reads to tell a data type from a collaborator. */
+   *  [[Shape]]: what Collaborators reads to tell a data type from a collaborator. */
   final case class Compiled(name: String, uses: Set[String], shape: Shape = Shape.empty)
 
   /** A field: its name, whether it is static and final, and the classes its type names (descriptor and generic
@@ -41,7 +41,7 @@ object ClassReferences {
    *  dotted) and the calls its body makes (`owner#name`, as [[Shape]]'s). A lambda's body is a method of its own
    *  (`run$$anonfun$1`). `flags`: its access flags (what project/DeadCode.scala reads a public, non-synthetic method by).
    *  `branches`: the decisions its body takes (every conditional jump, every switch once) and `size`: its code's bytes --
-   *  what Coupling.Collaborators.logic reads to tell a data type's logic from its accessors. `sites`: each call its body
+   *  what Collaborators.logic reads to tell a data type's logic from its accessors. `sites`: each call its body
    *  makes (`owner#name`) with the source line it is on (the LineNumberTable's; 0 without one) -- what
    *  vendor/ratchets/.../bytecode/MixedEffects.scala places in the source's methods. `tasks`: the lambda methods its body builds as a `java.lang.Runnable`
    *  or `java.util.concurrent.Callable` (what a scheduler or executor is handed), by name. `thunks`: the lambda methods its body builds as a

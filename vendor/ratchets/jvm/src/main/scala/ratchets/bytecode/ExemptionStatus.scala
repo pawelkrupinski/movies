@@ -1,6 +1,6 @@
 package ratchets.bytecode
 
-import ratchets.bytecode.Coupling.{Exemption, Exemptions, Graph, PackageStats}
+import ratchets.bytecode.Coupling.{Graph, PackageStats}
 import ratchets.bytecode.CouplingBaseline.Limits
 
 /** WHAT EVERY EXEMPTION ROW IS WORTH NOW (`CouplingReport --exempted`): for each row of the coupling exemption table the

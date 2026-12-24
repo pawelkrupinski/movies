@@ -17,7 +17,7 @@ object FamiliesRun {
     val root = Paths.get(options("--root"))
     val limits = Families.Limits.Default
     val rules = QualityReport.measureRules(root)
-    val (healths, unread) = Families.measure(Families.sources(root, rules), Families.readAll(_, rules.knowledge.sql))
+    val (healths, unread) = FamilyMeasure.measure(FamilyMeasure.sources(root, rules), FamilyMeasure.readAll(_, rules.knowledge.sql))
     options.get("--rows").foreach(QualityReport.write(_, Families.rows(healths, limits)))
     options.get("--explain").foreach(QualityReport.write(_, FamilyReport.explained(healths, limits)))
     val shown = options.get("--top").flatMap(_.toIntOption).getOrElse(10)

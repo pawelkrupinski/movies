@@ -106,13 +106,13 @@ def parse_layers(text: str) -> Layers:
 
 
 def layer_of(rows: Dict[str, int], pkg: str) -> Optional[int]:
-    """A package's layer: the longest prefix row naming it (Coupling.Layers.layerOf), None for none."""
+    """A package's layer: the longest prefix row naming it (Layers.layerOf), None for none."""
     named = [p for p in rows if pkg == p or pkg.startswith(p + ".")]
     return rows[max(named, key=len)] if named else None
 
 
 def layer_units(layers_text: str) -> Set[str]:
-    """The packages of three or more segments the layer table gives a row of their own (Coupling.Layers.units): each is
+    """The packages of three or more segments the layer table gives a row of their own (Layers.units): each is
     measured as a package of its own, not as part of its top two segments."""
     rows, _, ranks = parse_layers(layers_text)
     return {p for p in list(rows) + list(ranks) if p.count(".") >= 2}

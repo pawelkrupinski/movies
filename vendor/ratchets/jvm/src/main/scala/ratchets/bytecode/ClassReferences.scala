@@ -21,7 +21,7 @@ package ratchets.bytecode
 object ClassReferences {
 
   /** A class file's own class (binary name, dotted: `services.Foo$Bar`), the classes it uses (binary names too), and
-    * its [[Shape]]: what Coupling.Collaborators reads to tell a data type from a collaborator.
+    * its [[Shape]]: what Collaborators reads to tell a data type from a collaborator.
     */
   final case class Compiled(name: String, uses: Set[String], shape: Shape = Shape.empty) {
 

@@ -1,12 +1,12 @@
 package ratchets.quality
 
-import ratchets.quality.Families.{Helper, Openness, Origin, OverLimit, Shape, Source, TypeDef}
+import ratchets.quality.FamilyTypes.{Helper, Openness, Origin, OverLimit, Shape, Source, TypeDef}
 import scala.meta.*
 import scala.meta.classifiers.XtensionClassifiable
 import scala.meta.prettyprinters.XtensionSyntax
 import scala.meta.tokens.Token
 
-/** THE TYPE DEFINITIONS OF ONE PARSED SOURCE (what [[Families.typesOf]] returns): each class, trait, object, given and
+/** THE TYPE DEFINITIONS OF ONE PARSED SOURCE (what [[FamilyTypes.typesOf]] returns): each class, trait, object, given and
   * anonymous instance with its package, enclosing types, the imports seen before it, its members and its over-limit
   * methods. A reader is used once: it holds the definitions found so far.
   */
@@ -116,8 +116,8 @@ private[quality] object TypeReader {
       overLimit = overLimit(methods, name, start, end),
       imports = context.imports,
       defs = stats.count(_.is[Defn.Def]),
-      logic = Families.logicPlaces(templ),
-      pointBlocks = if (source.production) Nil else Families.pointBlocks(templ)
+      logic = FamilyTypes.logicPlaces(templ),
+      pointBlocks = if (source.production) Nil else FamilyTypes.pointBlocks(templ)
     )
   }
 

@@ -21,8 +21,8 @@ object CouplingAnalysis {
   final case class Inputs(
       graph: Coupling.Graph,
       layerLines: Seq[String],
-      layers: Coupling.Layers,
-      exemptions: Coupling.Exemptions,
+      layers: Layers,
+      exemptions: Exemptions,
       data: DataCoupling.Measured)
 
   /** A source of two or more top-level classes: its binary names -> top-level classes, its compiled classes, its text.
@@ -106,16 +106,16 @@ object CouplingAnalysis {
     val compiled = reads.flatMap(_.compiled)
     val (unitOfBinary, topOfUnit) = unitsOf(sourceNameOf, topOf)
     val unitOf: String => Option[String] = Coupling.foldBinary(_, unitOfBinary)
-    val reasons = Coupling.Collaborators.classify(compiled, unitOf, rules.knowledge, infrastructure)
+    val reasons = Collaborators.classify(compiled, unitOf, rules.knowledge, infrastructure)
     val classFileUses = classFileUsesOf(compiled, topOfBinary, unitOf)
     val graphEdges = edges ++ sources.flatMap(s => Coupling.sameFileEdges(s.compiled, s.tops))
     val topOfNamed: String => String = u => topOfUnit.getOrElse(u, u)
     def coupledBy(collaborator: String => Boolean): Set[(String, String)] =
-      Coupling.Collaborators.coupledEdges(graphEdges, classFileUses, zincUses, topOfNamed, collaborator)
+      Collaborators.coupledEdges(graphEdges, classFileUses, zincUses, topOfNamed, collaborator)
     val graph = Coupling.Graph(
       reads.flatMap(r => typesOf(r.source)).sortBy(_.name),
       graphEdges,
-      Coupling.Collaborators.data(topOfUnit.keys.toSeq, reasons),
+      Collaborators.data(topOfUnit.keys.toSeq, reasons),
       reasons,
       Some(coupledBy(reasons.contains)),
       Coupling.supertypeClosure(parentsOf(compiled, unitOfBinary, topOfUnit, topOfBinary)),
@@ -129,7 +129,7 @@ object CouplingAnalysis {
   private def unitsOf(
       sourceNameOf: Map[String, String],
       topOf: Map[String, String]): (Map[String, String], Map[String, String]) = {
-    val named = sourceNameOf.collect { case (binary, name) if topOf.contains(name) => (binary, name, Coupling.Collaborators.unitOf(binary, name)) }
+    val named = sourceNameOf.collect { case (binary, name) if topOf.contains(name) => (binary, name, Collaborators.unitOf(binary, name)) }
     (named.map { case (binary, _, unit) => binary -> unit }.toMap, named.map { case (_, name, unit) => unit -> topOf(name) }.toMap)
   }
 
@@ -201,7 +201,7 @@ object CouplingAnalysis {
       .flatMap(n =>
         source.unit.binariesOf
           .getOrElse(n, Nil)
-          .map(binary => binary -> Coupling.Collaborators.unitOf(binary, n)))
+          .map(binary => binary -> Collaborators.unitOf(binary, n)))
       .toMap
     val tops = source.tops.values.toSet
     DataCoupling.SourceShape(

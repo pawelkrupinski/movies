@@ -11,7 +11,7 @@
 #   layer<TAB><n><TAB><package prefix><TAB><why it sits there>   the longest prefix naming a package decides
 #   rank<TAB><n><TAB><package><TAB><why it sits there>          the package itself (never a prefix), inside its layer
 #   allow<TAB><from>-><to><TAB><why>                          an upward edge kept on purpose (keep this list short)
-#   infrastructure<TAB><package><TAB><why>                    a package of shared helpers the collaborator rules treat as the JDK's (Coupling.Collaborators.infrastructureType)
+#   infrastructure<TAB><package><TAB><why>                    a package of shared helpers the collaborator rules treat as the JDK's (Collaborators.infrastructureType)
 #
 # The ranks are the package graph's order, written down (2026-11-18: the last two cycles cut, 0 left): an edge that would
 # close a cycle is an upward edge first. To cut one: move the type to the package its users sit on, or one rank down,

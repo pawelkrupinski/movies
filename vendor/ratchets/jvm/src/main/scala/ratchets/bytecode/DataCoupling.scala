@@ -1,6 +1,6 @@
 package ratchets.bytecode
 
-import ratchets.bytecode.Coupling.{Exemptions, Graph}
+import ratchets.bytecode.Coupling.{Graph}
 
 /** THE DATA SIDE OF COUPLING, beside the rules of project/Coupling.scala and never instead of them: what those rules
   * leave uncounted because it is DATA. Ported from the earlier standalone coupling measure 5 (2026-12-10) over the
@@ -62,7 +62,7 @@ object DataCoupling {
   final case class Measured(graph: Graph, collaborators: Set[String], uses: Set[(String, String)])
 
   /** `graph` (the repository's own, unchanged) measured again: `coupledBy` gives the edges into a collaborator under a verdict
-    * ([[Coupling.Collaborators.coupledEdges]]), `topOf` a named type's top-level type.
+    * ([[Collaborators.coupledEdges]]), `topOf` a named type's top-level type.
     */
   def measure(
       graph: Graph,
@@ -91,7 +91,7 @@ object DataCoupling {
   private val WithLogic = "data type with logic"
 
   /** `reasons` with every data type of too much logic. The reason is the type's own and does not spread: a type holding
-    * such a type stays data. An infrastructure type ([[Coupling.Collaborators.infrastructureType]]) is judged by no rule.
+    * such a type stays data. An infrastructure type ([[Collaborators.infrastructureType]]) is judged by no rule.
     */
   def withLogic(
       reasons: Map[String, String],
@@ -99,7 +99,7 @@ object DataCoupling {
       infrastructure: Set[String] = Set.empty): Map[String, String] =
     reasons ++ logic.collect {
       case (unit, l)
-          if !reasons.contains(unit) && !Coupling.Collaborators.infrastructureType(infrastructure)(unit) &&
+          if !reasons.contains(unit) && !Collaborators.infrastructureType(infrastructure)(unit) &&
             (l.methods > MethodCut || l.decisions > DecisionCut) =>
         unit -> s"$WithLogic: ${l.methods} deciding methods, ${l.decisions} decisions"
     }

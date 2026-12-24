@@ -24,7 +24,7 @@ object ClassCycles {
     def groupOf(pkg: String, name: String): Option[String] =
       groups
         .find(
-          _._2.exists(p => Coupling.Exemptions.matches(p, name) || Coupling.Exemptions.matches(pkg + "." + p, name)))
+          _._2.exists(p => Exemptions.matches(p, name) || Exemptions.matches(pkg + "." + p, name)))
         .map(_._1)
     def rankOf(group: String): Int = groups.indexWhere(_._1 == group)
   }

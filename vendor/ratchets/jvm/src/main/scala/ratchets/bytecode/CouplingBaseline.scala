@@ -1,9 +1,6 @@
 package ratchets.bytecode
 
-import ratchets.bytecode.Coupling.{
-  PackageStats, Cycle,
-  DefaultDistanceLimit, DefaultDistanceMinTypes, DefaultFanOutLimit, DefaultNewPackageCeLimit, Exemptions, FanOutMeasure, Graph, Layers, PackageMeasure, cycles, fans, heldFanOut, hundredths, layerViolations, moduleEdges, packages, rankViolations, splitPackages
-}
+import ratchets.bytecode.Coupling.{PackageStats, Cycle, DefaultDistanceLimit, DefaultDistanceMinTypes, DefaultFanOutLimit, DefaultNewPackageCeLimit, FanOutMeasure, Graph, PackageMeasure, cycles, fans, heldFanOut, hundredths, layerViolations, moduleEdges, packages, rankViolations, splitPackages}
 
 /** THE COUPLING BASELINE AND REPORT ([[Coupling]]'s measures written out): the rows the ratchet holds, and the
   * markdown report of the graph.

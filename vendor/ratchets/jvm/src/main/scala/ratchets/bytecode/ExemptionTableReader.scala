@@ -1,9 +1,8 @@
 package ratchets.bytecode
 
-import ratchets.bytecode.Coupling.{Exemption, Exemptions}
 import ratchets.config.ExceptionTable
 
-/** THE READ OF ONE EXEMPTION TABLE (what [[Coupling.Exemptions.parse]] returns; the two row shapes are described there):
+/** THE READ OF ONE EXEMPTION TABLE (what [[Exemptions.parse]] returns; the two row shapes are described there):
   * each row refused with its line number when its columns, kind, pattern, value or why do not hold, then the contracts
   * checked against each other.
   */

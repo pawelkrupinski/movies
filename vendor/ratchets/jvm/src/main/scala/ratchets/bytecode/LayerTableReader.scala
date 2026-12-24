@@ -2,7 +2,7 @@ package ratchets.bytecode
 
 import scala.collection.mutable
 
-/** THE READ OF ONE LAYER TABLE (what [[Coupling.Layers.parse]] returns; the rows are described there): each line a
+/** THE READ OF ONE LAYER TABLE (what [[Layers.parse]] returns; the rows are described there): each line a
   * `layer`, `rank`, `allow` or `infrastructure` row, refused with its line number when it is of any other shape or its
   * columns do not hold. A reader is used once: it holds the rows found so far.
   */
@@ -12,9 +12,9 @@ private[bytecode] final class LayerTableReader(rootPackage: String) {
   private val infrastructure = Set.newBuilder[String]
   private val ranks = mutable.LinkedHashMap.empty[String, Int]
 
-  def read(lines: Seq[String]): Coupling.Layers = {
+  def read(lines: Seq[String]): Layers = {
     lines.zipWithIndex.foreach { case (line, index) => row(line, index + 1) }
-    val table = Coupling.Layers(layers.result(), allowed.result(), ranks.toMap, rootPackage, infrastructure.result())
+    val table = Layers(layers.result(), allowed.result(), ranks.toMap, rootPackage, infrastructure.result())
     ranks.keys
       .filter(p => table.layerOf(p).isEmpty)
       .foreach(p => throw new IllegalArgumentException(s"coupling-layers.tsv: $p is ranked but no `layer` row places it"))

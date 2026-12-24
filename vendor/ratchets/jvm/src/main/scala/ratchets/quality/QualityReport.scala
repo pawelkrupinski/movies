@@ -147,13 +147,13 @@ object QualityReport {
         val testStarted = System.nanoTime
         (TestClones.groups(testSources.map(s => s.path -> s.text)), (System.nanoTime - testStarted) / 1000000)
       }
-      val familyTests = cpd.submit(() => Families.testRead(testSources, rules.knowledge.sql))
+      val familyTests = cpd.submit(() => FamilyMeasure.testRead(testSources, rules.knowledge.sql))
       val all = measureAll(sources, rules, dataTypes)
       (
         all,
         clones.get(),
         testClones.get(),
-        Families.measureWith(Families.productionRead(sources, all.trees, rules.knowledge.sql) ++ familyTests.get()))
+        FamilyMeasure.measureWith(FamilyMeasure.productionRead(sources, all.trees, rules.knowledge.sql) ++ familyTests.get()))
     } finally cpd.shutdown()
   }
 

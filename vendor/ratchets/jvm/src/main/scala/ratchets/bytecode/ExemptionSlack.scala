@@ -164,9 +164,9 @@ object ExemptionSlack {
     * every frozen `fanout` row of the baseline (`baseline`: its lines) not already exempt. Patterns (`*`) name no one
     * class and are left out.
     */
-  def subjects(g: Coupling.Graph, e: Coupling.Exemptions, baseline: Seq[String]): Seq[(String, Source)] = {
+  def subjects(g: Coupling.Graph, e: Exemptions, baseline: Seq[String]): Seq[(String, Source)] = {
     val exempt = e.rows
-      .filter(r => Coupling.Exemptions.FanOutKinds(r.kind) && !r.pattern.contains("*") && g.byName.contains(r.pattern))
+      .filter(r => Exemptions.FanOutKinds(r.kind) && !r.pattern.contains("*") && g.byName.contains(r.pattern))
       .map(r => r.pattern -> (Exempted(r.kind): Source))
       .distinct
     val frozen = baseline
@@ -425,7 +425,7 @@ object ExemptionSlack {
       cls: String,
       targets: Set[String],
       g: Coupling.Graph,
-      e: Coupling.Exemptions,
+      e: Exemptions,
       topOf: String => Option[String])(binary: String): Option[String] =
     topOf(binary).filter(_ != cls).flatMap { top =>
       if (targets(top)) Some(top)
