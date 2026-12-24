@@ -1236,6 +1236,7 @@ services.cinemas.pl.IksorisBookingPage	data
 services.cinemas.pl.IksorisCalendarClient	collaborator
 services.cinemas.pl.IksorisOrigin$package	data
 services.cinemas.pl.IksorisRepertoireClient	collaborator
+services.cinemas.pl.IksorisSlots	data
 services.cinemas.pl.IksorisWire	data
 services.cinemas.pl.IluzjonClient	collaborator
 services.cinemas.pl.KdkKrapkowiceClient	collaborator
