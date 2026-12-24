@@ -10,27 +10,32 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import tempfile
-import time
 import unittest
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
+from harness import cli_harness  # noqa: E402
+
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "quality-ratchet-mutation-test.sh")
-SUITE = '''import os, sys, time, unittest
-marker = os.environ["PROGRESS_DIR"]
-class Slow(unittest.TestCase):
-    def test_a_mutant_fails_it_and_the_clean_tool_passes_it(self):
-        if os.environ.get("QUALITY_RATCHET_UNDER_TEST"):
+SUITE = '''import os, unittest
+scratch = os.environ["PROGRESS_DIR"]
+clean = not os.environ.get("QUALITY_RATCHET_UNDER_TEST")
+def hold(name):  # a FIFO: blocks until the test opens it for writing
+    open(scratch + "/" + name).read()
+class Quiet(unittest.TestCase):
+    def test_a_mutant_fails_it(self):
+        if not clean:
             self.fail("the mutant is caught")
-    def test_each_one_takes_a_second(self):
-        if not os.environ.get("QUALITY_RATCHET_UNDER_TEST"):
-            open(marker + "/started", "w").close()
-    def test_one(self): time.sleep(1.5)
-    def test_two(self): time.sleep(1.5)
-    def test_three(self): time.sleep(1.5)
-    def test_zz_last(self):
-        if not os.environ.get("QUALITY_RATCHET_UNDER_TEST"):
-            open(marker + "/done", "w").close()
-            time.sleep(2)  # the script prints nothing of its own until the suite ends: what grew by now grew meanwhile
+    def test_b_hold_for_the_sample(self):
+        if clean:
+            open(scratch + "/started", "w").close()
+            hold("go")
+    def test_c_one(self): pass
+    def test_d_two(self): pass
+    def test_e_held_until_released(self):
+        if clean:  # the script prints nothing of its own until the suite ends: what grew by now grew meanwhile
+            hold("release")
 unittest.main()
 '''
 
@@ -41,26 +46,26 @@ class MutationProgressTest(unittest.TestCase):
             suite, out = os.path.join(scratch, "suite.py"), os.path.join(scratch, "out")
             with open(suite, "w") as f:
                 f.write(SUITE)
+            for name in ("go", "release"):
+                os.mkfifo(os.path.join(scratch, name))
             env = dict(os.environ, QUALITY_RATCHET_SUITE=suite, PROGRESS_DIR=scratch, KINOWO_GOVERNOR="0")
             with open(out, "w") as sink:
                 proc = subprocess.Popen(["bash", SCRIPT], stdout=sink, stderr=subprocess.STDOUT, env=env)
+            grew = False
             try:
-                self.assertTrue(wait_for(lambda: os.path.exists(scratch + "/started")), "the clean run never started")
+                self.assertTrue(cli_harness.wait_until(lambda: os.path.exists(scratch + "/started")), "the clean run never started")
                 before = os.path.getsize(out)
-                self.assertTrue(wait_for(lambda: os.path.exists(scratch + "/done")), "the clean run never finished")
-                grown = os.path.getsize(out) - before
+                release(scratch, "go")
+                grew = cli_harness.wait_until(lambda: os.path.getsize(out) > before, 20)
             finally:
+                release(scratch, "release")  # lets the suite end, whatever the verdict
                 proc.wait(timeout=120)
-            self.assertGreater(grown, 0, "the clean run wrote nothing while it ran: a stall watchdog sees a hung test")
+            self.assertTrue(grew, "the clean run wrote nothing while it ran: a stall watchdog sees a hung test")
 
 
-def wait_for(condition, bound: float = 120.0) -> bool:  # type: ignore[no-untyped-def]
-    end = time.monotonic() + bound
-    while not condition():
-        if time.monotonic() > end:
-            return False
-        time.sleep(0.05)
-    return True
+def release(scratch: str, name: str) -> None:
+    with open(os.path.join(scratch, name), "w") as fifo:
+        fifo.write("go\n")
 
 
 if __name__ == "__main__":
