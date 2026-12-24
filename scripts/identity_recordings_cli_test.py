@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import gzip
 import os
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "lib"))
 sys.path.insert(0, HERE)
 import identity_recordings_cli as cli  # noqa: E402
+from harness import cli_harness  # noqa: E402
 import tool_process  # noqa: E402
 from identity_tooling.cache.recording_prune import COUNTRIES, DAY  # noqa: E402
 from seams.tool_clock import ManualClock  # noqa: E402
@@ -42,11 +42,10 @@ class PruneTest(unittest.TestCase):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         self.root, self.repo = os.path.join(work.name, "cache"), os.path.join(work.name, "repo")
-        os.makedirs(self.repo)
+        cli_harness.scratch_repo(self.repo)
         with open(os.path.join(self.repo, "notes.md"), "w") as f:
             f.write("the recording of run 501 showed it; 5011 is another\n")
-        subprocess.run(["git", "init", "-q", self.repo], check=True)
-        subprocess.run(["git", "-C", self.repo, "add", "notes.md"], check=True)
+        cli_harness.scratch_git(self.repo, "add", "notes.md")
         self.gh = tool_github.InMemoryGh(releases=releases())
         self.table = InMemoryLockTable()
         for run in ("900", "501", "502"):
@@ -71,7 +70,7 @@ class PruneTest(unittest.TestCase):
     def prune(self, *args: str) -> Tuple[int, str, str]:
         files = Files.here()
         cache = cli.Cache(files, Locks(self.table), self.root)
-        env = {**os.environ}
+        env = dict(cli_harness.isolated_env(os.environ))
         runner = tool_process.SubprocessRunner()
         prune = cli.Prune(cache, cli.Releases(tool_github.GitHub(self.gh, env, files), files),
                           cli.Shell(runner, env, self.repo), ManualClock(wall=NOW))
