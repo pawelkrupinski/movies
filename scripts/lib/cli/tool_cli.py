@@ -22,7 +22,7 @@ import os
 import signal
 import sys
 from types import FrameType
-from typing import Callable, List, Optional, Sequence, Tuple, TypeVar
+from typing import Callable, List, Optional, Sequence, Tuple, Type, TypeVar
 
 from seams.tool_files import Files
 
@@ -52,7 +52,7 @@ def help_asked(argv: Sequence[str], tool_file: str, files: Files) -> bool:
 
 def read_or_help(
     tool: str, doc: Optional[str], read: Callable[[Sequence[str]], Optional[T]], argv: Sequence[str],
-    refused: Tuple[type, ...],
+    refused: Tuple[Type[Exception], ...],
 ) -> Tuple[Optional[T], Optional[int]]:
     """(the options, None) to go on; (None, exit) when the command line was refused (2, its error on stderr) or asked for
     --help (0, the docstring's body after its first paragraph printed)."""
