@@ -12,7 +12,7 @@ from typing import Dict, List, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sbt_warm.sbt_warm_servers import (STOPS_CUT, STOPS_KEPT, Mark, Procs, Servers, kept_lines, reaped,  # noqa: E402
-                                       stale, stop_said, vanished_why)
+                                       shell_args, stale, stop_said, vanished_why)
 from seams.tool_files import Files  # noqa: E402
 
 PS = """\
@@ -101,6 +101,13 @@ class InMemoryServers:
 
 
 class RecordsTest(unittest.TestCase):
+    def test_the_stoppers_command_keeps_its_arguments_however_deep_its_checkout_is(self) -> None:
+        """2026-12-24: a checkout copied under /private/var/folders/.../tmp.X/tree/scripts left the stops log's 100 characters
+        spent on the script's path, and `sbt-warm compile` never reached the log."""
+        deep = "/private/var/folders/2c/y8g8mtk53g55ncr72z0vcwn80000gn/T/tmp.pL0oHMdEK7/tree/scripts/sbt-warm"
+        said = shell_args("/opt/homebrew/Cellar/python@3.15/bin/python3.15", [deep, "compile"])
+        self.assertEqual("python3.15 sbt-warm compile", said)
+
     def test_a_stop_is_logged_with_its_why_and_said(self) -> None:
         m = InMemoryServers({7: "/r"})
         m.files.make_directories("/r")

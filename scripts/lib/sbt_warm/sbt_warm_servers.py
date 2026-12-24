@@ -81,8 +81,14 @@ class Procs:
 
 def own_args() -> str:
     """This process's command line as a shell tool's reads ("python3 <script> <args>"): ps names a framework Python by
-    its long executable path, which the stops log's 100 characters would keep alone."""
-    return " ".join([os.path.basename(sys.executable), *sys.argv])
+    its long executable path, which the stops log's 100 characters would keep alone; the script's path is as long in a
+    checkout deep in a temp directory (2026-12-24: the cut ended it before its arguments), so both are named by their file."""
+    return shell_args(sys.executable, sys.argv)
+
+
+def shell_args(executable: str, argv: List[str]) -> str:
+    """"<interpreter> <script> <args>" with the interpreter and the script named by their file, not their path."""
+    return " ".join([os.path.basename(executable), *(os.path.basename(a) if i == 0 else a for i, a in enumerate(argv))])
 
 
 @dataclass(frozen=True)
