@@ -109,7 +109,7 @@ from seams.tool_clock import Clock, SystemClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from tool_process import Runner, SubprocessRunner  # noqa: E402
 from backtest_prometheus import Prometheus, QueryTimeout, chunk_ranges, fetch_range, is_query_timeout  # noqa: E402
-from backtest_replay import LiveSource, Replay, Snapshot, replay_arguments  # noqa: E402
+from backtest_replay import LiveSource, Replay, Snapshot, ended_by_signals, replay_arguments  # noqa: E402
 from backtest_rules import (ALLOWLIST, INCIDENTS, alerts_named_in_log, expand_recordings, grafana_as_prometheus,  # noqa: E402
                             load_recordings, load_rules, load_yaml, select_alerts, stale_recordings,
                             unknown_selection)
@@ -179,7 +179,8 @@ def _replayed(args: argparse.Namespace, files: Files, clock: Clock, now: float, 
               % (args.snapshot, err))
         return 2
     try:
-        with Replay(snapshot, args.prometheus_binary, args.jobs, files, clock, lambda url: connect(url, None)) as prom:
+        with ended_by_signals(), Replay(snapshot, args.prometheus_binary, args.jobs, files, clock,
+                                        lambda url: connect(url, None)) as prom:
             return run_backtest(args, prom, snapshot, files, clock, now)
     except (OSError, RuntimeError) as err:
         print("TOOL ERROR -- could not start the replay: %s" % err)

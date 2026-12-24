@@ -4,13 +4,15 @@ started over, queried and torn down."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import pathlib
+import signal
 import subprocess
 import sys
-from types import TracebackType
-from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Set, Type
+from types import FrameType, TracebackType
+from typing import Any, Callable, Dict, Iterator, List, Literal, Mapping, Optional, Set, Type
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from processes import machine  # noqa: E402
@@ -151,6 +153,20 @@ def _stop_if_running(process: Optional["subprocess.Popen[bytes]"]) -> None:
         _stop(process)
 
 
+@contextlib.contextmanager
+def ended_by_signals() -> Iterator[None]:
+    """SIGTERM and SIGHUP raise SystemExit while inside, so the `with` blocks unwind and a replay removes its private copy
+    (python's default for them ends the process with no cleanup: a run ended by a SIGTERM left 5 GB in $TMPDIR, 2026-12-19)."""
+    def ended(signum: int, _frame: Optional[FrameType]) -> None:
+        raise SystemExit(128 + signum)
+    previous = {number: signal.signal(number, ended) for number in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+
 class Replay(object):
     """A throwaway Prometheus over a PRIVATE copy of a snapshot, for one run: the copy is taken so the
     snapshot itself (read-only on ci-runner) is never touched, and is removed with the process."""
@@ -170,7 +186,7 @@ class Replay(object):
             prom = self._launch(self.work, log)
             self._await_ready(prom, log)
             self._check_version(prom)
-        except RuntimeError:
+        except BaseException:  # not only RuntimeError: a failed copy (OSError) or a signal also leaves the 5 GB copy behind
             self.__exit__(None, None, None)
             raise
         print("replay: Prometheus %s over %s, ready in %.0f s"

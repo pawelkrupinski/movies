@@ -107,12 +107,13 @@ exit "${FRESHNESS_EXIT:-0}"
 '''
 # xargs as GNU's, CI's: with no input it still runs its command once -- macOS's runs nothing (main 38707274817)
 XARGS = '''#!/usr/bin/env bash
-input=$(mktemp); cat > "$input"
+# an explicit template (macOS's bare mktemp ignores $TMPDIR) and a trap: `exec` left the input file behind on every run
+input=$(mktemp "${TMPDIR:-/tmp}/xargs-input.XXXXXX"); trap 'rm -f "$input"' EXIT; cat > "$input"
 if [ ! -s "$input" ]; then
   while [ "${1:-}" != "${1#-}" ]; do shift; done
   rm -f "$input"; exec "$@" < /dev/null
 fi
-exec "%s" "$@" < "$input"
+"%s" "$@" < "$input"
 '''
 
 

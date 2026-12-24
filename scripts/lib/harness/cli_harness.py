@@ -360,9 +360,10 @@ class ToolCase(unittest.TestCase):
         return local().read_text(self.path(relative))
 
     def env(self, extra: Optional[Mapping[str, Optional[str]]] = None) -> Dict[str, str]:
-        env = isolated_env(os.environ, extra)
+        # TMPDIR is the case's own unless `extra` says otherwise: setdefault left the run's inherited one, and every temp
+        # directory a tool made (and a blocked pre-push run keeps) outlived the case in the user's temp area (2026-12-24).
+        env = isolated_env(os.environ, {"TMPDIR": self.work, **(extra or {})})
         env["PATH"] = self.fakes.bin + os.pathsep + env.get("PATH", "")
-        env.setdefault("TMPDIR", self.work)
         return env
 
     def run_tool(self, *args: str, env: Optional[Mapping[str, Optional[str]]] = None, cwd: Optional[str] = None,

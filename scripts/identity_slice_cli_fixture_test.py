@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
+import tempfile
 import unittest
 
 import identity_slice_cli_fixture as fixture
@@ -48,6 +49,19 @@ class KillIfRunningTest(unittest.TestCase):
 
     def test_the_real_xargs_is_a_path(self) -> None:
         self.assertTrue(fixture.real_xargs().endswith("xargs"))
+
+
+class StandInXargsTest(unittest.TestCase):
+    def test_it_removes_the_input_file_it_makes(self) -> None:
+        with tempfile.TemporaryDirectory() as scratch:
+            for name, body in (("xargs", fixture.XARGS % "/usr/bin/xargs"),
+                               ("mktemp", '#!/bin/sh\nf="$TMPDIR/made.$$"; : > "$f"; echo "$f"\n')):  # GNU's: $TMPDIR honoured
+                with open(os.path.join(scratch, name), "w") as handle:
+                    handle.write(body)
+                os.chmod(os.path.join(scratch, name), 0o755)
+            done = subprocess.run([os.path.join(scratch, "xargs"), "true"], input="a\n", text=True,
+                                  env={**os.environ, "TMPDIR": scratch, "PATH": scratch + os.pathsep + os.environ["PATH"]})
+            self.assertEqual((0, ["mktemp", "xargs"]), (done.returncode, sorted(os.listdir(scratch))))
 
 
 class ZincStandInTest(unittest.TestCase):

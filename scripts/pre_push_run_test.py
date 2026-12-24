@@ -202,6 +202,14 @@ class RunTest(PushCase):
                                       r"/ --no-verify\.")
         self.assertNotIn("all clear", done.output)
 
+    def test_a_blocked_run_keeps_its_temp_directory_under_the_callers_tmpdir(self):
+        # macOS's `mktemp -d` ignores $TMPDIR (and the harness once kept the run's own), so a run that kept its directory (a
+        # block keeps it for its logs) left it in the user's temp area for good: 16k of them by 2026-12-24.
+        done = self.hook("--range", self.range_of(), env={"STUB_SNAPSHOT_EXIT": "1", "PREPUSH_SKIP": "redgate"})
+        self.assertEqual(1, done.code, done.output)
+        kept = [name for name in os.listdir(self.work) if name.startswith("tmp.")]
+        self.assertEqual(1, len(kept), kept)
+
     def test_every_check_skipped_by_name(self):
         files = {path: "#!/bin/sh\n" if path.endswith(".sh") else "x" for path in SELECTING.values()}
         head = self.change("everything\n\nPure-Move: verified", files)

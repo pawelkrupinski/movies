@@ -1,6 +1,7 @@
 """infra/bin/backtest_replay.py's file handling over the in-memory disk (the real Prometheus is infra/test's RealReplay)."""
 import json
 import os
+import signal
 import sys
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "scripts", "lib"))
 import backtest_replay as replay  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
+from seams.tool_clock import SystemClock  # noqa: E402
 
 
 class SnapshotAndCopyTest(unittest.TestCase):
@@ -46,6 +48,28 @@ class SnapshotAndCopyTest(unittest.TestCase):
         self.files.write_text("/dst/half", "x")
         self.assertFalse(replay._discard("/dst", self.files))
         self.assertFalse(self.files.exists("/dst"))
+
+
+class ReplayCleanupTest(unittest.TestCase):
+    def test_a_replay_that_cannot_copy_its_snapshot_removes_the_scratch_directory_it_made(self) -> None:
+        files = Files.in_memory()
+        for name, body in (("pull.json", {"min_time": 1, "max_time": 9, "blocks": []}), ("rules.json", {"data": {"groups": []}}),
+                           ("buildinfo.json", {"data": {"version": "2.99.0"}})):
+            files.write_text("/snap/" + name, json.dumps(body))
+        made = []
+        files.make_scratch = lambda prefix, make=files.make_scratch: made.append(make(prefix)) or made[-1]  # type: ignore
+        # no /snap/tsdb: `cp` fails with an OSError (not the RuntimeError of a Prometheus that never became ready)
+        with self.assertRaises(OSError):
+            with replay.Replay(replay.Snapshot("/snap", files), "prometheus", 1, files, SystemClock(), None):  # type: ignore
+                pass
+        self.assertEqual((1, False), (len(made), files.exists(made[0])))
+
+    def test_a_sigterm_unwinds_the_with_block_and_the_handlers_come_back(self) -> None:
+        before = signal.getsignal(signal.SIGTERM)
+        with self.assertRaises(SystemExit) as ended:
+            with replay.ended_by_signals():
+                os.kill(os.getpid(), signal.SIGTERM)
+        self.assertEqual((128 + signal.SIGTERM, before), (ended.exception.code, signal.getsignal(signal.SIGTERM)))
 
 
 if __name__ == "__main__":

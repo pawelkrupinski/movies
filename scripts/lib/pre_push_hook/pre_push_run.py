@@ -61,7 +61,9 @@ class Run:
         self.files = repo.files
         self.env = repo.env
         self.started = machine.monotonic()
-        self.tmp = machine.output(["mktemp", "-d"], env=self.env)[1].strip()
+        # an explicit template: macOS's bare `mktemp -d` ignores $TMPDIR and always uses the user's own temp area
+        self.tmp = machine.output(["mktemp", "-d", f"{self.env.get('TMPDIR', '/tmp').rstrip('/')}/tmp.XXXXXXXXXX"],
+                                  env=self.env)[1].strip()
         self.files.write_bytes(f"{self.tmp}/{where.OWNER_FILE}", str(os.getpid()).encode())
         self.starter = running.Processes(hook, self.files, self.env, repo.cwd, f"{self.tmp}/state.json")
         self.state = self.starter.state

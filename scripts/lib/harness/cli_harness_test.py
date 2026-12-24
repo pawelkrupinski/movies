@@ -47,6 +47,10 @@ class CliHarnessTest(cli_harness.ToolCase):
         self.assertIn("GIT_CONFIG_GLOBAL=" + os.devnull, done.stdout)
         self.assertIn("KINOWO_GOVERNOR=0", done.stdout)
 
+    def test_the_tool_makes_its_temp_files_in_the_cases_scratch_directory_whatever_tmpdir_the_run_has(self) -> None:
+        # the run's own TMPDIR used to win (setdefault), so every temp directory a tool kept outlived its case
+        self.assertIn("TMPDIR=" + self.work + "\n", self.run_tool().stdout)
+
     def test_a_hung_tool_is_ended_with_its_group_and_leaves_nothing_running(self) -> None:
         pids = self.path("hung.pids")
         hung = self.write("hung.sh", f"#!/bin/sh\n(echo $$ >> {pids}; exec sleep 86400) &\necho $! >> {pids}\nexec sleep 86400\n")
