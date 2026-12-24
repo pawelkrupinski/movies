@@ -14,6 +14,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 printf '\033[36m▸\033[0m quality_ratchet.py, mutated\n'
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# the suite every mutant and the clean run take (overridable: quality_ratchet_mutation_progress_test.py stands a slow one in)
+RATCHET_SUITE="${QUALITY_RATCHET_SUITE:-$REPO_ROOT/scripts/ci/quality_ratchet_test.py}"
 
 # <name> @@ <exact text in the tool> @@ <what replaces it>
 mutants=(
@@ -66,8 +68,9 @@ PY
 done
 # -f: unittest stops at a mutant's first failing test, all it takes to kill one (the clean run below stays whole)
 # shellcheck disable=SC2016 # expanded by the inner bash
-seq 1 "$i" | "$REPO_ROOT/scripts/gov-parallel" --job mutation-tests -P 4 -I{} bash -c 'RATCHETS_LIBRARY_PYTHON="$1/mutants/$2/library" QUALITY_RATCHET_UNDER_TEST="$1/mutants/$2/quality_ratchet.py" python3 "$3" -f > "$1/mutants/$2.out" 2>&1; echo $? > "$1/mutants/$2.rc"' \
-  _ "$work" {} "$REPO_ROOT/scripts/ci/quality_ratchet_test.py"
+seq 1 "$i" | "$REPO_ROOT/scripts/gov-parallel" --job mutation-tests -P 4 -I{} bash -c 'RATCHETS_LIBRARY_PYTHON="$1/mutants/$2/library" QUALITY_RATCHET_UNDER_TEST="$1/mutants/$2/quality_ratchet.py" python3 "$3" -f > "$1/mutants/$2.out" 2>&1; echo $? > "$1/mutants/$2.rc"; printf .' \
+  _ "$work" {} "$RATCHET_SUITE"
+echo
 for n in $(seq 1 "$i"); do
   check "quality_ratchet_test.py fails against the mutant: $(cat "$work/mutants/$n.name")" 1 \
     "$([ "$(cat "$work/mutants/$n.rc" 2> /dev/null)" != 0 ] && echo 1 || echo 0)"
@@ -77,6 +80,11 @@ done
 check "quality_ratchet_test.py stopped at the first failure against every mutant" 0 \
   "$(grep -LE '^FAILED \((failures|errors)=1\)$' "$work"/mutants/*.out | wc -l | tr -d ' ')"
 # ...and passes against the tool itself, so the failures above are the mutants'
-python3 "$REPO_ROOT/scripts/ci/quality_ratchet_test.py" > "$work/out" 2>&1
-check "quality_ratchet_test.py passes against the tool itself" 0 "$?"
+# A dot a test on this run's own output: the whole suite is one process waiting on short git children, a minute or more
+# with next to no CPU of its own under load, and run-script-tests' stall watchdog (CPU, a runnable process or a written log)
+# ended it STALLED (2026-12-24, laptop load 45). Written output is the progress it can see.
+python3 -u "$RATCHET_SUITE" -v 2>&1 | tee "$work/out" | awk '/ \.\.\. /{printf "."; fflush()}'
+suite_status=${PIPESTATUS[0]}
+echo
+check "quality_ratchet_test.py passes against the tool itself" 0 "$suite_status"
 spec_summary
