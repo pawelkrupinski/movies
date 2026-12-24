@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
-import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeHorizon, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -85,15 +85,6 @@ object IksorisCalendarClient {
   // film cycle's name glued on after a slash and an opening Polish quote.
   private val CycleSuffix = """\s*/\s*„.*$""".r
 
-  private case class RawSlot(
-    title:    String,
-    rawTitle: String,
-    dateTime: LocalDateTime,
-    booking:  Option[String],
-    format:   List[String],
-    synopsis: Option[String]
-  )
-
   /** The days a month's calendar marks as having screenings. A reply with no
    *  calendar at all (`{"status":"error"}`) throws: read as a month without
    *  screenings, this month's would turn a failed scrape into a white one. */
@@ -111,24 +102,16 @@ object IksorisCalendarClient {
       throw new IllegalStateException(s"iKsoris day reply carries no data: ${dayJson.take(200)}"))
 
   def parse(days: Seq[Seq[IksorisWire.Showing]], cinema: Cinema): Seq[CinemaMovie] = {
-    val slots = days.flatten.flatMap(showing)
-    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format)) { (title, group, showtimes) =>
-      CinemaMovie(
-        movie     = Movie(title, rawTitle = Some(group.first.rawTitle).filter(_ != title)),
-        cinema    = cinema,
-        synopsis  = group.flatMap(_.synopsis).headOption,
-        showtimes = showtimes
-      )
-    }
+    IksorisSlots.films(days.flatten.flatMap(showing), cinema)
   }
 
-  private def showing(js: IksorisWire.Showing): Option[RawSlot] =
+  private def showing(js: IksorisWire.Showing): Option[IksorisSlots.Slot] =
     for {
       rawTitle        <- js.title
       (title, format) <- Some(FormatTags.extractFormatTags(CycleSuffix.replaceFirstIn(rawTitle, ""))).filter(_._1.nonEmpty)
       dateTime        <- js.when.collect { case WhenPat(date, time) =>
                            ScrapeClock.parseHHmm(time).map(LocalDateTime.of(LocalDate.parse(date), _)) }.flatten
-    } yield RawSlot(
+    } yield IksorisSlots.Slot(
       title    = title,
       rawTitle = rawTitle,
       dateTime = dateTime,

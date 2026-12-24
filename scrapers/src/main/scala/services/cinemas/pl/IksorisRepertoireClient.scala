@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{CinemaScraper, DayPickerProgramme, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, DayPickerProgramme, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages}
 import services.titles.FormatTags
 import tools.HttpFetch
 
@@ -60,16 +60,6 @@ object IksorisRepertoireClient {
   private val DataParam = """[?&]data=(\d{4}-\d{2}-\d{2})""".r
   private val Runtime   = """(\d+)\s*'""".r
 
-  private case class RawSlot(
-    title:    String,
-    rawTitle: String,
-    dateTime: LocalDateTime,
-    runtime:  Option[Int],
-    poster:   Option[String],
-    booking:  Option[String],
-    format:   List[String]
-  )
-
   /** The days the picker links, in page order. */
   private[pl] def pickerDays(document: Document): Seq[LocalDate] =
     document.select("#dni-daty a[href]").asScala.toSeq
@@ -81,21 +71,10 @@ object IksorisRepertoireClient {
     val slots = days.flatMap { case (day, document) =>
       document.select(".terminy .termin, .terminy .termin-box").asScala.toSeq.flatMap(parseShowing(_, day))
     }
-    SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format)) { (title, group, showtimes) =>
-      CinemaMovie(
-        movie     = Movie(
-          title          = title,
-          runtimeMinutes = group.flatMap(_.runtime).headOption,
-          rawTitle       = Some(group.first.rawTitle).filter(_ != title)
-        ),
-        cinema    = cinema,
-        posterUrl = group.flatMap(_.poster).headOption,
-        showtimes = showtimes
-      )
-    }
+    IksorisSlots.films(slots, cinema)
   }
 
-  private def parseShowing(box: Element, day: LocalDate): Seq[RawSlot] =
+  private def parseShowing(box: Element, day: LocalDate): Seq[IksorisSlots.Slot] =
     Option(box.selectFirst(".nazwa, .kalendarium-nazwa-wydarzenia")).map(_.ownText.trim.stripSuffix("/").trim).filter(_.nonEmpty).toSeq.flatMap { rawTitle =>
       val (title, format) = FormatTags.extractFormatTags(rawTitle)
       val runtime = Runtime.findFirstMatchIn(box.text).flatMap(_.group(1).toIntOption)
@@ -107,7 +86,7 @@ object IksorisRepertoireClient {
       box.select(".termin-start, a[data-content]").asScala.toSeq.flatMap { timeNode =>
         ScrapeClock.parseHHmm(timeNode.text).map { time =>
           val booking = if (timeNode.tagName == "a") Some(timeNode.attr("abs:href")).filter(_.nonEmpty) else buyLink
-          RawSlot(title, rawTitle, LocalDateTime.of(day, time), runtime, poster, booking, format)
+          IksorisSlots.Slot(title, rawTitle, LocalDateTime.of(day, time), booking, format, runtime = runtime, poster = poster)
         }
       }
     }
