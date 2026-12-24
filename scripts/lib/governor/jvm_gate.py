@@ -342,10 +342,18 @@ class JvmGate:
         meter.start()
         self.metered = (meter, job, self.host.monotonic())
 
-    def cpu_take(self, label: str, job: str) -> None:
-        """A cores-only ticket for one call into a kept JVM (the JVM gate jvm_cpu_take)."""
+    def cores_governor(self) -> Optional[str]:
+        """The governor to take a cores ticket from; None when there is none, it has no cores class, a ticket is
+        ridden already or the CPU is held."""
         g = self.governor.bin()
         if g is None or not self.governor.has("cores") or self.riding() or self.env.get("KINOWO_GOV_CPU_HELD"):
+            return None
+        return g
+
+    def cpu_take(self, label: str, job: str) -> None:
+        """A cores-only ticket for one call into a kept JVM (the JVM gate jvm_cpu_take)."""
+        g = self.cores_governor()
+        if g is None:
             return
         if not self.slot and not self._ticket(label, job, "0"):
             self.host.say(f"[{label}] the governor ({g} gov admit) failed: running without a cores ticket")
@@ -447,8 +455,8 @@ class JvmGate:
 
     def route(self, job: str) -> str:
         """`ci` when the governor would hold `job` now and ci-runner's measure lane is free, else `local`."""
-        g = self.governor.bin()
-        if g is None or not self.governor.has("cores") or self.riding() or self.env.get("KINOWO_GOV_CPU_HELD"):
+        g = self.cores_governor()
+        if g is None:
             return "local"
         if self.gov_class(job) != "agent":
             return "local"
