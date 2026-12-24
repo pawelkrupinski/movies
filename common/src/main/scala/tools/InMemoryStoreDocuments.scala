@@ -21,6 +21,8 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
   private val held = new ConcurrentSkipListMap[BsonValue, RawBsonDocument](InMemoryStoreDocuments.IdOrder)
 
   private def read(bytes: RawBsonDocument): BsonDocument = tools.BsonRoundTrip.read(bytes)
+  /** The document `id` holds (`was`, null when none), or a new one with its `_id` alone: what an upsert updates. */
+  private def heldOr(id: BsonValue, was: RawBsonDocument): BsonDocument = Option(was).map(read).getOrElse(new BsonDocument("_id", id))
   private def idOf(document: BsonDocument): BsonValue =
     Option(document.get("_id")).getOrElse(throw new IllegalArgumentException("a stored document needs an _id"))
 
@@ -110,7 +112,7 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
     // The skip-list map may call the function again under contention: each call decides afresh.
     held.compute(id, (_, was) => {
       raised = None
-      val document = Option(was).map(read).getOrElse(new BsonDocument("_id", id))
+      val document = heldOr(id, was)
       val current  = Option(document.get(field)).filter(_.isNumber).fold(0L)(_.asNumber.longValue)
       if (below.exists(current >= _)) was
       else {
@@ -125,7 +127,7 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
   def raise(id: BsonValue, field: String, atLeast: Long): Unit = {
     swept()
     held.compute(id, (_, was) => {
-      val document = Option(was).map(read).getOrElse(new BsonDocument("_id", id))
+      val document = heldOr(id, was)
       if (Option(document.get(field)).filter(_.isNumber).exists(_.asNumber.longValue >= atLeast)) was
       else tools.BsonRoundTrip.bytes(document.append(field, new BsonInt64(atLeast)))
     })
@@ -135,7 +137,7 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
   def append(id: BsonValue, field: String, element: BsonValue, keep: Int): Unit = {
     swept()
     held.compute(id, (_, was) => {
-      val document = Option(was).map(read).getOrElse(new BsonDocument("_id", id))
+      val document = heldOr(id, was)
       val array    = Option(document.get(field)).filter(_.isArray).fold(Seq.empty[BsonValue])(_.asArray.getValues.asScala.toSeq)
       tools.BsonRoundTrip.bytes(document.append(field, new BsonArray((array :+ element).takeRight(keep).asJava)))
     })
