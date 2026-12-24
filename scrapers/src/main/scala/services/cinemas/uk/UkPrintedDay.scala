@@ -3,6 +3,8 @@ package services.cinemas.uk
 import java.time.{DayOfWeek, LocalDate, LocalDateTime, LocalTime}
 import java.util.Locale
 
+import models.Showtime
+import org.jsoup.nodes.Element
 import services.cinemas.common.{ScrapeClock, ScrapeDates}
 
 /**
@@ -32,6 +34,13 @@ private[uk] object UkPrintedDay {
   /** The first printed day of `text` and the first clock after it ("Sat 5th December 7:00pm"): a [[Pattern]] day with its time, none when either is unreadable. */
   def slot(text: String, today: LocalDate): Option[(LocalDate, LocalTime)] =
     Pattern.findFirstMatchIn(text).flatMap(printed => date(printed, today).zip(ScrapeClock.meridiemClockIn(text.substring(printed.end))).headOption)
+
+  /** The [[slot]] of `text` as a screening booked at `row`'s first link (none when it links nowhere): a programme row printing
+   *  its day with its time ("Sun 13 December 2026 - 2:00pm") beside its booking link. */
+  def bookedSlot(text: String, row: Element, today: LocalDate): Option[Showtime] =
+    slot(text, today).map { case (day, time) =>
+      Showtime(dateTime = day.atTime(time), bookingUrl = Option(row.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty))
+    }
 
   /** [[slot]] for a time said in words ([[UkPrintedTime]]): "Thursday 10th December  8.00 pm", "Friday 8th January, 8pm" (the minutes optional). */
   def spokenSlot(text: String, today: LocalDate): Option[LocalDateTime] =

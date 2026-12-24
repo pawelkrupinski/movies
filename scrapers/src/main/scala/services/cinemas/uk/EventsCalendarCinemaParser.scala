@@ -108,11 +108,7 @@ object EventsCalendarCinemaParser {
 
   /** The screenings a description lists: each `div.column-group` a printed day with its time ("Sunday 10th January 2027, 6:00pm") and its booking link. */
   private def printedShowtimes(description: Element, today: LocalDate): Seq[Showtime] =
-    description.select("div.column-group").asScala.toSeq.flatMap { group =>
-      UkPrintedDay.slot(group.text.collapsedSpaces, today).map { case (day, time) =>
-        Showtime(dateTime = day.atTime(time), bookingUrl = Option(group.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty))
-      }
-    }
+    description.select("div.column-group").asScala.toSeq.flatMap(group => UkPrintedDay.bookedSlot(group.text.collapsedSpaces, group, today))
 
   /** "2hrs 54 mins" as 174; none when it is no time. */
   private def typedRuntime(text: String): Option[Int] = text match {

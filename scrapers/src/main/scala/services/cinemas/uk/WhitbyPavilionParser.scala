@@ -39,10 +39,8 @@ object WhitbyPavilionParser {
 
   /** The screenings of a card's modal, one table row each, from `today` on within the horizon. */
   private def showtimes(card: Element, today: LocalDate): Seq[Showtime] =
-    card.select("div.modal tbody tr").asScala.toSeq.flatMap { row =>
-      UkPrintedDay.slot(row.selectFirst("p").text.collapsedSpaces, today).filter { case (day, _) => ScrapeHorizon.includes(today)(day) }
-        .map { case (day, time) => Showtime(dateTime = day.atTime(time), bookingUrl = Option(row.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty)) }
-    }
+    card.select("div.modal tbody tr").asScala.toSeq.flatMap(row => UkPrintedDay.bookedSlot(row.selectFirst("p").text.collapsedSpaces, row, today))
+      .filter(showtime => ScrapeHorizon.includes(today)(showtime.dateTime.toLocalDate))
 
   /** The card's film when it has a title and a screening on sale. */
   private def listing(card: Element, showtimes: Seq[Showtime]): Option[Listed] =
