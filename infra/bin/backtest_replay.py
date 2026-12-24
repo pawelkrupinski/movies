@@ -4,7 +4,6 @@ started over, queried and torn down."""
 
 from __future__ import annotations
 
-import contextlib
 import json
 import os
 import pathlib
@@ -12,7 +11,7 @@ import signal
 import subprocess
 import sys
 from types import FrameType, TracebackType
-from typing import Any, Callable, Dict, Iterator, List, Literal, Mapping, Optional, Set, Type
+from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Set, Type
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "scripts" / "lib"))
 from processes import machine  # noqa: E402
@@ -153,18 +152,23 @@ def _stop_if_running(process: Optional["subprocess.Popen[bytes]"]) -> None:
         _stop(process)
 
 
-@contextlib.contextmanager
-def ended_by_signals() -> Iterator[None]:
+class ended_by_signals(object):
     """SIGTERM and SIGHUP raise SystemExit while inside, so the `with` blocks unwind and a replay removes its private copy
     (python's default for them ends the process with no cleanup: a run ended by a SIGTERM left 5 GB in $TMPDIR, 2026-12-19)."""
-    def ended(signum: int, _frame: Optional[FrameType]) -> None:
-        raise SystemExit(128 + signum)
-    previous = {number: signal.signal(number, ended) for number in (signal.SIGTERM, signal.SIGHUP)}
-    try:
-        yield
-    finally:
-        for number, handler in previous.items():
+
+    def __init__(self) -> None:
+        self.previous: Dict[int, Any] = {}
+
+    def __enter__(self) -> None:
+        def ended(signum: int, _frame: Optional[FrameType]) -> None:
+            raise SystemExit(128 + signum)
+        self.previous = {number: signal.signal(number, ended) for number in (signal.SIGTERM, signal.SIGHUP)}
+
+    def __exit__(self, exc_type: Optional[Type[BaseException]], exc: Optional[BaseException],
+                 traceback: Optional[TracebackType]) -> Literal[False]:
+        for number, handler in self.previous.items():
             signal.signal(number, handler)
+        return False
 
 
 class Replay(object):
