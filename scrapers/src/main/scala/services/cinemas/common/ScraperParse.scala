@@ -105,6 +105,9 @@ private[cinemas] object ScraperParse {
    *  Luc Dardenne"). */
   def commaItems(s: String): Seq[String] = s.split(",").iterator.map(_.trim).filter(_.nonEmpty).toSeq
 
+  /** The [[commaItems]] of the fact a film page prints under `label` ("Starring", "Director", "Genre"), none when it prints no such fact. */
+  def labelledItems(facts: Map[String, String], label: String): Seq[String] = facts.get(label).toSeq.flatMap(commaItems)
+
   /** `genres` as a venue prints them, each title-cased when the page prints it all lowercase ("dramat" -> "Dramat"). */
   def genreNames(genres: Seq[String]): Seq[String] = genres.map(tools.TextNormalization.titleCaseIfAllLower)
 

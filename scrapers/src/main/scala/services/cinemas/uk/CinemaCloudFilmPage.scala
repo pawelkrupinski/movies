@@ -33,13 +33,13 @@ object CinemaCloudFilmPage {
     film.copy(
       movie      = film.movie.copy(
         runtimeMinutes        = facts.get("Duration").orElse(badges.find(Runtime.matches)).flatMap(_.hoursAndMinutes),
-        countries             = facts.get("Country").toSeq.flatMap(ScraperParse.commaItems),
-        genres                = facts.get("Genre").toSeq.flatMap(ScraperParse.commaItems),
+        countries             = ScraperParse.labelledItems(facts, "Country"),
+        genres                = ScraperParse.labelledItems(facts, "Genre"),
         releaseYearUpperBound = badges.collectFirst { case Year(text) => text.toInt }),
       posterUrl  = Option(page.selectFirst(".page-header picture source[media*=max-width]")).map(_.attr("srcset")).filter(_.nonEmpty).orElse(film.posterUrl),
       synopsis   = synopsisOf(page),
-      cast       = facts.get("Starring").toSeq.flatMap(ScraperParse.commaItems),
-      director   = facts.get("Director").toSeq.flatMap(ScraperParse.commaItems),
+      cast       = ScraperParse.labelledItems(facts, "Starring"),
+      director   = ScraperParse.labelledItems(facts, "Director"),
       trailerUrl = Option(page.selectFirst("[data-video]")).map(_.attr("data-video")).flatMap(ScraperParse.canonicalTrailer),
       ageRating  = film.ageRating.orElse(Option(page.selectFirst(".movie-badges img[alt^='BBFC Cert']")).map(_.attr("alt").plain).collect { case Certified(rating) => rating }.flatMap(AgeRating.normalize)))
   }

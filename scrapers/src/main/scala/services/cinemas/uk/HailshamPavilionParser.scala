@@ -83,8 +83,8 @@ object HailshamPavilionParser {
       movie      = film.movie.copy(runtimeMinutes = runtime, releaseYearUpperBound = year, genres = genresOf(page)),
       posterUrl  = Option(page.selectFirst(".et_pb_image_wrap img")).map(_.attr("src")).filter(_.nonEmpty),
       synopsis   = Some(page.select(".et_pb_post_content p").asScala.map(_.wholeText.plain).filter(text => text.nonEmpty && !text.toUpperCase(Locale.ROOT).startsWith("PLEASE NOTE")).mkString("\n\n")).filter(_.nonEmpty),
-      cast       = credits.get("Starring:").toSeq.flatMap(ScraperParse.commaItems),
-      director   = credits.get("Director(s):").toSeq.flatMap(ScraperParse.commaItems),
+      cast       = ScraperParse.labelledItems(credits, "Starring:"),
+      director   = ScraperParse.labelledItems(credits, "Director(s):"),
       trailerUrl = Option(page.selectFirst("a.trailer-link[media]")).map(_.attr("media")).flatMap(ScraperParse.canonicalTrailer),
       ageRating  = facts.flatMap(h3 => Option(h3.selectFirst("img[alt$=certificate]"))).map(_.attr("alt").stripSuffix(" certificate").plain).flatMap(AgeRating.normalize),
       filmUrl    = Some(card.url))

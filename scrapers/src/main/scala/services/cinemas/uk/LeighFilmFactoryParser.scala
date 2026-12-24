@@ -64,13 +64,13 @@ object LeighFilmFactoryParser {
     val fields   = right.map(labelled).getOrElse(Map.empty)
     val booked   = card.showtimes
     CinemaMovie(
-      movie      = Movie(title = card.title, runtimeMinutes = fields.get("duration").flatMap(_.hoursAndMinutes), releaseYear = year, genres = fields.get("genre").toSeq.flatMap(ScraperParse.commaItems)),
+      movie      = Movie(title = card.title, runtimeMinutes = fields.get("duration").flatMap(_.hoursAndMinutes), releaseYear = year, genres = ScraperParse.labelledItems(fields, "genre")),
       cinema     = cinema,
       posterUrl  = card.posterUrl,
       filmUrl    = card.detailUrl,
       synopsis   = right.flatMap(synopsis),
-      cast       = fields.get("cast").toSeq.flatMap(ScraperParse.commaItems),
-      director   = fields.get("director").toSeq.flatMap(ScraperParse.commaItems),
+      cast       = ScraperParse.labelledItems(fields, "cast"),
+      director   = ScraperParse.labelledItems(fields, "director"),
       showtimes  = booked,
       trailerUrl = detailPage.flatMap(Trailer.findFirstIn).orElse(card.trailer),
       ageRating  = right.flatMap(certificate).orElse(card.ageRating))

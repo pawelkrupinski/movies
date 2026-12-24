@@ -220,9 +220,9 @@ object BfiCinemasClient {
       for (label <- Option(item.selectFirst("h2")); value <- Option(item.selectFirst("span"))) yield label.text.trim.toLowerCase(java.util.Locale.ROOT) -> value.text.trim
     }.toMap
     FilmFacts(
-      director    = facts.get("director").toSeq.flatMap(ScraperParse.commaItems),
-      cast        = facts.get("cast").toSeq.flatMap(ScraperParse.commaItems),
-      countries   = facts.get("country").toSeq.flatMap(ScraperParse.commaItems),
+      director    = ScraperParse.labelledItems(facts, "director"),
+      cast        = ScraperParse.labelledItems(facts, "cast"),
+      countries   = ScraperParse.labelledItems(facts, "country"),
       year        = facts.get("year").flatMap(ScraperParse.yearIn),
       description = Some(page.select(".show-details .description .wysiwyg p").asScala.map(_.text.trim).filter(_.nonEmpty).mkString("\n\n")).filter(_.nonEmpty),
       trailerUrl  = Option(page.selectFirst("dialog iframe[data-src]")).flatMap(i => TrailerEmbed.youTubeId(i.attr("data-src"))).map(id => s"https://www.youtube.com/watch?v=$id"))

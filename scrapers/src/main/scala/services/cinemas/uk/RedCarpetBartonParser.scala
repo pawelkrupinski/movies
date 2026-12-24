@@ -42,7 +42,7 @@ object RedCarpetBartonParser {
       cinema     = cinema,
       filmUrl    = Some(pageUrl),
       synopsis   = Option(page.selectFirst("span[id$=lblDescriptionShort_0]")).map(descriptionOf).filter(_.nonEmpty),
-      cast       = facts.get("Cast").toSeq.flatMap(ScraperParse.commaItems),
+      cast       = ScraperParse.labelledItems(facts, "Cast"),
       director   = facts.get("Director").toSeq.flatMap(ScraperParse.creditItems),
       showtimes  = showtimes,
       trailerUrl = Option(page.selectFirst("div.video-container iframe[src*=youtube]")).map(_.attr("src")).flatMap(ScraperParse.canonicalTrailer),

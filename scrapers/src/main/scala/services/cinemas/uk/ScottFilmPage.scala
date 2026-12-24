@@ -23,8 +23,8 @@ object ScottFilmPage {
     val people = page.select("dl.film-people dt").asScala.toSeq.flatMap(dt => Option(dt.nextElementSibling).filter(_.tagName == "dd").map(dt.text.trim -> _.text.collapsedSpaces)).toMap
     FilmDetail(
       synopsis       = Option(page.selectFirst("p.film-overview")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
-      cast           = people.get("Starring").toSeq.flatMap(ScraperParse.commaItems),
-      director       = people.get("Director").toSeq.flatMap(ScraperParse.commaItems),
+      cast           = ScraperParse.labelledItems(people, "Starring"),
+      director       = ScraperParse.labelledItems(people, "Director"),
       runtimeMinutes = meta.collectFirst { case Minutes(minutes) => minutes.toIntOption }.flatten.filter(_ > 0),
       genres         = meta.filterNot(Minutes.matches).flatMap(ScraperParse.commaItems),
       trailerUrl     = Option(page.selectFirst("meta[property=og:video]")).map(_.attr("content").trim).filter(_.nonEmpty))

@@ -23,8 +23,8 @@ object PicturehouseFilmPage {
     val facts = page.select("div.directorDiv ul").asScala.flatMap(fact).toMap
     FilmDetail(
       synopsis  = Option(page.selectFirst("div.synopsisDiv")).map(_.text.collapsedSpaces).filter(_.nonEmpty),
-      director  = facts.get("Director").toSeq.flatMap(ScraperParse.commaItems),
-      cast      = facts.get("Starring").toSeq.flatMap(ScraperParse.commaItems),
+      director  = ScraperParse.labelledItems(facts, "Director"),
+      cast      = ScraperParse.labelledItems(facts, "Starring"),
       ageRating = facts.get("Certificate").flatMap(AgeRating.normalize))
   }
 

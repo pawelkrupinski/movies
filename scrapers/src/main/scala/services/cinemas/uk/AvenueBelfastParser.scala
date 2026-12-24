@@ -70,6 +70,6 @@ object AvenueBelfastParser {
     val facts = page.select("div.OMP_descriptionSection h6.eventSynopsis").asScala.flatMap(h => Option(h.nextElementSibling).map(h.text.plain -> _.text.plain)).toMap
     FilmDetail(
       director = facts.get("Director").toSeq.flatMap(ScraperParse.creditItems),
-      genres   = facts.get("Genres").toSeq.flatMap(ScraperParse.commaItems))
+      genres   = ScraperParse.labelledItems(facts, "Genres"))
   }
 }

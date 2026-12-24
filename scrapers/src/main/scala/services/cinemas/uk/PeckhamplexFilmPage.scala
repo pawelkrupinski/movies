@@ -22,7 +22,7 @@ object PeckhamplexFilmPage {
       cast           = page.select("[itemprop=actors] [itemprop=name]").asScala.map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq,
       director       = page.select("[itemprop=director] [itemprop=name]").asScala.map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq,
       runtimeMinutes = facts.get("Running Time").flatMap(_.hoursAndMinutes),
-      genres         = facts.get("Genre").toSeq.flatMap(ScraperParse.commaItems),
+      genres         = ScraperParse.labelledItems(facts, "Genre"),
       posterUrl      = Option(page.selectFirst("div.poster img[itemprop=image]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       trailerUrl     = Option(page.selectFirst("[data-rsVideo*=youtube]")).map(_.attr("data-rsVideo")).filter(_.nonEmpty),
       ageRating      = facts.get("Rate").flatMap(_.split("\\s+").headOption).flatMap(AgeRating.normalize))
