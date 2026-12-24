@@ -862,7 +862,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (200)
+## Dev (201)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -922,7 +922,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/cli/hook_event.py` | THE HOOK EVENT the claude-hooks read: the JSON Claude Code writes on a hook's stdin, read for a bounded time. | `imported` | 8 tools | hook_event_test.py | Python |
 | `scripts/lib/cli/shell_words.py` | THE SHELL READER the claude-hooks share: a Bash command as words and operators, the way the shell splits it. | `imported` | 5 tools | shell_words_test.py | Python |
 | `scripts/lib/cli/tool_actions.py` | GITHUB ACTIONS' WORKFLOW COMMANDS, the one way the Python tools speak to a step (scripts/lib): an annotation | `imported` | 7 tools | tool_actions_test.py | Python |
-| `scripts/lib/cli/tool_cli.py` | THE COMMAND LINE CONVENTIONS the Python tools share (scripts/lib; tool-conventions.sh's `die` and usage exits): a | `imported` | wf main; 36 tools | tool_cli_test.py | Python |
+| `scripts/lib/cli/tool_cli.py` | THE COMMAND LINE CONVENTIONS the Python tools share (scripts/lib; tool-conventions.sh's `die` and usage exits): a | `imported` | wf main; 38 tools | tool_cli_test.py | Python |
 | `scripts/lib/cli/tool_conventions.py` | WHAT EVERY BASH TOOL SHARED, THE DECISIONS (scripts/lib; scripts/tool-conventions is the command that runs them, the | `imported` | wf main; 2 tools | - | Python |
 | `scripts/lib/cli/tool_countries.py` | THE COUNTRIES every tool loops over, in one order, and the country flag (scripts/lib; tool-conventions.sh's | `imported` | wf main; 18 tools | - | Python |
 | `scripts/lib/code_tools/clone_groups.py` | THE CLONE GROUPS, over any language's tokens (what the quality measures share: the library's py_clones splits | `imported` | 1 tool | - | Python |
@@ -931,6 +931,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/code_tools/scalafix_tree.py` | THE SCALAFIX TREE: what scripts/scalafix-move and scripts/scalafix-organize share -- a worktree KEPT between runs | `imported` | skill test-layers; 2 tools | - | Python |
 | `scripts/lib/code_tools/touched_tree.py` | The touched-code tree: what scripts/mutation-check and scripts/coverage-touched share | `imported` | skill test-layers; 2 tools | touched_tree_test.py | Python |
 | `scripts/lib/harness/cli_harness.py` | THE BLACK-BOX TEST HARNESS for the repository's command-line tools, in Python: a tool is driven through its command | `imported` | wf android, security-headers; skill CLAUDE.md; 14 tools | cli_harness_test.py | Python |
+| `scripts/lib/harness/json_stub_server.py` | A STUB JSON SERVER on a free local port, the boilerplate the end-to-end gh stub and the store-screenshot backend share: | `imported` | by hand | json_stub_server_test.py | Python |
 | `scripts/lib/harness/mutant_verdict.py` | THE VERDICT ON ONE MUTANT of a `*_mutation_test.py`: the mutant's test run (`python3 <test> -f`) has exactly two | `imported` | by hand | mutant_verdict_test.py | Python |
 | `scripts/lib/harness/sandbox_closure.py` | THE SANDBOX CLOSURE (scripts/lib): a self-test that runs a tool from a scratch tree copies the tool AND everything it | `imported` | 5 tools | sandbox_closure_test.py | Python |
 | `scripts/lib/harness/tooling_closure.py` | THE TOOLING CLOSURE (scripts/lib; the same import graph as sandbox_closure.py): the files a tool's cache and verdict keys | `imported` | 2 tools | tooling_closure_test.py | Python |
@@ -987,7 +988,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/tool_catalogue_inputs.py` | WHAT THE TOOL CATALOGUE (docs/tools.md, scripts/tool_catalogue.py) READS: one definition of a tool, a test and a | `imported` | hook pre-push; 2 tools | - | Python |
 | `scripts/lib/tool_git.py` | GIT, the one way the Python tools run it (scripts/lib): in one repository (`git -C <root>`), each call through the | `imported` | wf main; skill CLAUDE.md; 90 tools | tool_git_test.py | Python |
 | `scripts/lib/tool_process.py` | RUNNING ANOTHER COMMAND, the one way the Python tools do it (scripts/lib; the shell tools' `bounded` and `"$@" 2>&1 \| | `imported` | wf main; 183 tools | tool_process_test.py | Python |
-| `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 16 tools | gh_download_test.py | Python |
+| `scripts/lib/vcs/gh_download.py` | A GITHUB DOWNLOAD, BOUNDED AND RETRIED, absent told from failed (scripts/lib; tool-conventions.sh's gh_download, | `imported` | wf ci, main; 14 tools | gh_download_test.py | Python |
 | `scripts/lib/vcs/temp_trees.py` | TEMPORARY WORKTREES a killed tool leaves behind, and the sweep that removes them at the next start (the pre-push hook's | `imported` | 2 tools | temp_trees_test.py | Python |
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 10 tools | tool_dispatch_test.py | Python |
 | `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | wf main; skill CLAUDE.md; 27 tools | tool_github_test.py | Python |
