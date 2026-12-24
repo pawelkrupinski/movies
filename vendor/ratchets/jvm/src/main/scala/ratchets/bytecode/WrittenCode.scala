@@ -107,28 +107,48 @@ object WrittenCode {
   def blanked(text: String): String = {
     val out = new StringBuilder(text.length)
     var i = 0
-    def blank(to: Int): Unit = while (i < to && i < text.length) {
-      out += (if (text.charAt(i) == '\n') '\n' else ' '); i += 1
+    while (i < text.length) {
+      val blank = blankedEnd(text, i).map(math.min(_, text.length))
+      val to = blank.getOrElse(i + 1)
+      out ++= (if (blank.isEmpty) text.substring(i, to) else text.substring(i, to).map(c => if (c == '\n') '\n' else ' '))
+      i = to
     }
-    def after(stop: String, from: Int): Int = {
-      val at = text.indexOf(stop, from); if (at < 0) text.length else at + stop.length
-    }
-    def string(): Int = {
-      var at = i + 1
-      while (at < text.length && text.charAt(at) != '"' && text.charAt(at) != '\n')
-        at += (if (text.charAt(at) == '\\') 2 else 1)
-      at + 1
-    }
-    while (i < text.length)
-      if (text.startsWith("//", i)) blank { val at = text.indexOf('\n', i); if (at < 0) text.length else at }
-      else if (text.startsWith("/*", i)) blank(SourceText.blockCommentEnd(text, i))
-      else if (text.startsWith("\"\"\"", i)) {
-        blank(after("\"\"\"", i + 3))
-        while (i < text.length && text.charAt(i) == '"') blank(i + 1)
-      } else if (text.charAt(i) == '"') blank(string())
-      else if (text.charAt(i) == '\'' && text.startsWith("\\", i + 1)) blank(after("'", i + 3))
-      else if (text.charAt(i) == '\'' && i + 2 < text.length && text.charAt(i + 2) == '\'') blank(i + 3)
-      else { out += text.charAt(i); i += 1 }
     out.toString
   }
+
+  /** Where the comment or literal starting at `at` ends (past the end of the text when it is not closed); none when
+    * `at` starts none.
+    */
+  private def blankedEnd(text: String, at: Int): Option[Int] =
+    if (text.startsWith("//", at)) Some(lineEnd(text, at))
+    else if (text.startsWith("/*", at)) Some(SourceText.blockCommentEnd(text, at))
+    else if (text.startsWith("\"\"\"", at)) Some(tripleQuotedEnd(text, at))
+    else if (text.charAt(at) == '"') Some(stringEnd(text, at))
+    else characterEnd(text, at)
+
+  private def lineEnd(text: String, at: Int): Int = { val end = text.indexOf('\n', at); if (end < 0) text.length else end }
+
+  private def after(text: String, stop: String, from: Int): Int = {
+    val at = text.indexOf(stop, from); if (at < 0) text.length else at + stop.length
+  }
+
+  /** A triple-quoted string's end, and any quotes right after it (`""""` closes on the last three). */
+  private def tripleQuotedEnd(text: String, at: Int): Int = {
+    var end = after(text, "\"\"\"", at + 3)
+    while (end < text.length && text.charAt(end) == '"') end += 1
+    end
+  }
+
+  private def stringEnd(text: String, at: Int): Int = {
+    var end = at + 1
+    while (end < text.length && text.charAt(end) != '"' && text.charAt(end) != '\n')
+      end += (if (text.charAt(end) == '\\') 2 else 1)
+    end + 1
+  }
+
+  /** A character literal's end: an escaped one (`'\n'`) to its closing quote, a plain one three characters. */
+  private def characterEnd(text: String, at: Int): Option[Int] =
+    if (text.charAt(at) != '\'') None
+    else if (text.startsWith("\\", at + 1)) Some(after(text, "'", at + 3))
+    else Option.when(at + 2 < text.length && text.charAt(at + 2) == '\'')(at + 3)
 }

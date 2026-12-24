@@ -250,26 +250,32 @@ object MixedDecisions {
     }
 
     private def option(t: Term, depth: Int): Boolean = depth <= MaxDepth && (t match {
-      case n: Term.Name =>
-        typed.get(n.value).exists(optionType) || bound.get(n.value).exists(option(_, depth + 1))
-      case s: Term.Select =>
-        OptionResults(s.name.value) || OptionPreserving(s.name.value) && option(s.qual, depth + 1)
-      case a: Term.Apply =>
-        a.fun match {
-          case n: Term.Name   => n.value == "Some" || n.value == "Option" || declared.optionDefs(n.value)
-          case s: Term.Select =>
-            declared.optionDefs(s.name.value) && ownReceiver(s.qual) || option(s, depth + 1)
-          case other => option(other, depth + 1)
-        }
+      case n: Term.Name      => optionName(n, depth)
+      case s: Term.Select    => optionSelect(s, depth)
+      case a: Term.Apply     => optionCall(a.fun, depth)
       case a: Term.ApplyType => option(a.fun, depth + 1)
       case a: Term.Ascribe   => optionType(a.tpe)
-      case b: Term.Block     =>
-        b.stats.lastOption.exists {
-          case last: Term => option(last, depth + 1)
-          case _          => false
-        }
-      case _ => false
+      case b: Term.Block     => lastTerm(b).exists(option(_, depth + 1))
+      case _                 => false
     })
+
+    private def optionName(n: Term.Name, depth: Int): Boolean =
+      typed.get(n.value).exists(optionType) || bound.get(n.value).exists(option(_, depth + 1))
+
+    private def optionSelect(s: Term.Select, depth: Int): Boolean =
+      OptionResults(s.name.value) || OptionPreserving(s.name.value) && option(s.qual, depth + 1)
+
+    /** Whether a call of `fun` is an Option: `Some(..)`, `Option(..)`, a def of this file declared one, or a `fun`
+      * that is one itself.
+      */
+    private def optionCall(fun: Term, depth: Int): Boolean = fun match {
+      case n: Term.Name   => n.value == "Some" || n.value == "Option" || declared.optionDefs(n.value)
+      case s: Term.Select => declared.optionDefs(s.name.value) && ownReceiver(s.qual) || option(s, depth + 1)
+      case other          => option(other, depth + 1)
+    }
+
+    /** The last statement of a block, when it is a term. */
+    private def lastTerm(b: Term.Block): Option[Term] = b.stats.lastOption.collect { case last: Term => last }
 
     /** A call's receiver that is this file's own class or object (or `this`). */
     private def ownReceiver(t: Term): Boolean = t match {
@@ -279,27 +285,31 @@ object MixedDecisions {
     }
 
     private def collection(t: Term, depth: Int): Boolean = depth <= MaxDepth && (t match {
-      case n: Term.Name =>
-        n.value == "Nil" || typed.get(n.value).exists(collectionType) || bound
-          .get(n.value)
-          .exists(collection(_, depth + 1))
-      case s: Term.Select =>
-        companion(s.qual) || CollectionResults(s.name.value) ||
-        CollectionPreserving(s.name.value) && collection(s.qual, depth + 1)
-      case a: Term.Apply       => companion(a.fun) || collection(a.fun, depth + 1)
-      case a: Term.ApplyType   => companion(a.fun) || collection(a.fun, depth + 1)
-      case op: Term.ApplyInfix =>
-        CollectionResults(op.op.value) ||
-        CollectionPreserving(op.op.value) && (collection(op.lhs, depth + 1) || op.argClause.values.exists(
-          collection(_, depth + 1)))
-      case a: Term.Ascribe => collectionType(a.tpe)
-      case b: Term.Block   =>
-        b.stats.lastOption.exists {
-          case last: Term => collection(last, depth + 1)
-          case _          => false
-        }
-      case _ => false
+      case n: Term.Name        => collectionName(n, depth)
+      case s: Term.Select      => collectionSelect(s, depth)
+      case a: Term.Apply       => collectionOf(a.fun, depth)
+      case a: Term.ApplyType   => collectionOf(a.fun, depth)
+      case op: Term.ApplyInfix => collectionInfix(op, depth)
+      case a: Term.Ascribe     => collectionType(a.tpe)
+      case b: Term.Block       => lastTerm(b).exists(collection(_, depth + 1))
+      case _                   => false
     })
+
+    private def collectionSelect(s: Term.Select, depth: Int): Boolean =
+      companion(s.qual) || CollectionResults(s.name.value) ||
+        CollectionPreserving(s.name.value) && collection(s.qual, depth + 1)
+
+    /** Whether applying `fun` (to arguments or types) builds a collection: it is a collection's companion, or one. */
+    private def collectionOf(fun: Term, depth: Int): Boolean = companion(fun) || collection(fun, depth + 1)
+
+    private def collectionName(n: Term.Name, depth: Int): Boolean =
+      n.value == "Nil" || typed.get(n.value).exists(collectionType) ||
+        bound.get(n.value).exists(collection(_, depth + 1))
+
+    private def collectionInfix(op: Term.ApplyInfix, depth: Int): Boolean =
+      CollectionResults(op.op.value) ||
+        CollectionPreserving(op.op.value) &&
+          (collection(op.lhs, depth + 1) || op.argClause.values.exists(collection(_, depth + 1)))
 
     /** A collection type's companion: `List`, `Seq`, `scala.collection.immutable.Vector`. */
     private def companion(t: Term): Boolean = t match {

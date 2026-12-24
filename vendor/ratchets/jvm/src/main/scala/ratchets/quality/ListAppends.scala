@@ -105,70 +105,99 @@ object ListAppends {
 
     def inspect(using quotes: Quotes)(tastys: List[Tasty[quotes.type]]): Unit = {
       import quotes.reflect.*
-
       val listClass = Symbol.requiredClass("scala.collection.immutable.List")
       val iterableOnceClass = Symbol.requiredClass("scala.collection.IterableOnce")
+      tastys.foreach(tasty => found ++= unitHits(root, tasty.ast, listClass, iterableOnceClass))
+    }
+  }
 
-      def isList(receiver: Term): Boolean = {
-        val receiverType = receiver.tpe.widen.dealias
-        !(receiverType =:= TypeRepr.of[Nothing]) && !(receiverType =:= TypeRepr.of[Null]) &&
-        receiverType.derivesFrom(listClass)
-      }
-
-      def elements(arguments: List[Term]): Option[Int] = arguments match {
-        case List(Typed(Repeated(values, _), _)) => Some(values.size)
-        case List(Repeated(values, _))           => Some(values.size)
-        case List(Typed(_, _))                   => None // `xs*`: a spread, its size unknown
-        case values                              => Some(values.size)
-      }
-
-      def isOneElement(argument: Term): Boolean = argument match {
-        case Inlined(_, Nil, expansion) => isOneElement(expansion)
-        case Apply(factory, arguments)  =>
-          factory.symbol.name == "apply" && argument.tpe.widen.derivesFrom(iterableOnceClass) &&
-          elements(arguments).contains(1)
-        case _ => false
-      }
-
-      def appendCall(function: Term, arguments: List[Term]): Option[String] = {
-        val selected = function match {
-          case TypeApply(selection, _) => selection
-          case selection               => selection
+  /** The appends at a position in the unit's own source: a library's inline expansion never counts, while a caller's
+    * own code inside one does.
+    */
+  private def unitHits(using quotes: Quotes)(
+      root: Path,
+      unit: quotes.reflect.Tree,
+      listClass: quotes.reflect.Symbol,
+      iterableOnceClass: quotes.reflect.Symbol): Vector[Hit] = {
+    import quotes.reflect.*
+    val unitSource = unit.pos.sourceFile.path
+    val found = Vector.newBuilder[Hit]
+    val traverser = new TreeTraverser {
+      override def traverseTree(tree: Tree)(owner: Symbol): Unit = {
+        tree match {
+          case Apply(function, arguments) =>
+            appendCall(function, arguments, listClass, iterableOnceClass)
+              .filter(_ => tree.pos.sourceFile.path == unitSource)
+              .foreach(call => found += Hit(relative(root, unitSource), tree.pos.startLine + 1, call))
+          case _ => ()
         }
-        selected match {
-          case Select(receiver, name) if AppendCalls.contains(name) && isList(receiver) => Some(name)
-          case Select(receiver, name)
-              if ConcatenateCalls.contains(name) && arguments.size == 1 && arguments.headOption.exists(isOneElement) &&
-                isList(receiver) =>
-            Some(s"$name of one element")
-          case _ => None
-        }
-      }
-
-      def relative(sourcePath: String): String = {
-        val path = Paths.get(sourcePath)
-        (if (path.isAbsolute) root.toAbsolutePath.normalize.relativize(path.normalize) else path).toString
-      }
-
-      tastys.foreach { tasty =>
-        val unit = tasty.ast
-        val unitSource = unit.pos.sourceFile.path
-        val traverser = new TreeTraverser {
-          override def traverseTree(tree: Tree)(owner: Symbol): Unit = {
-            tree match {
-              case Apply(function, arguments) =>
-                appendCall(function, arguments).foreach { call =>
-                  val position = tree.pos
-                  if (position.sourceFile.path == unitSource)
-                    found += Hit(relative(unitSource), position.startLine + 1, call)
-                }
-              case _ => ()
-            }
-            super.traverseTree(tree)(owner)
-          }
-        }
-        traverser.traverseTree(unit)(Symbol.spliceOwner)
+        super.traverseTree(tree)(owner)
       }
     }
+    traverser.traverseTree(unit)(Symbol.spliceOwner)
+    found.result()
+  }
+
+  private def isList(using quotes: Quotes)(receiver: quotes.reflect.Term, listClass: quotes.reflect.Symbol): Boolean = {
+    import quotes.reflect.*
+    val receiverType = receiver.tpe.widen.dealias
+    !(receiverType =:= TypeRepr.of[Nothing]) && !(receiverType =:= TypeRepr.of[Null]) &&
+    receiverType.derivesFrom(listClass)
+  }
+
+  private def elements(using quotes: Quotes)(arguments: List[quotes.reflect.Term]): Option[Int] = {
+    import quotes.reflect.*
+    arguments match {
+      case List(Typed(Repeated(values, _), _)) => Some(values.size)
+      case List(Repeated(values, _))           => Some(values.size)
+      case List(Typed(_, _))                   => None // `xs*`: a spread, its size unknown
+      case values                              => Some(values.size)
+    }
+  }
+
+  private def isOneElement(using quotes: Quotes)(
+      argument: quotes.reflect.Term,
+      iterableOnceClass: quotes.reflect.Symbol): Boolean = {
+    import quotes.reflect.*
+    argument match {
+      case Inlined(_, Nil, expansion) => isOneElement(expansion, iterableOnceClass)
+      case Apply(factory, arguments)  =>
+        factory.symbol.name == "apply" && argument.tpe.widen.derivesFrom(iterableOnceClass) &&
+        elements(arguments).contains(1)
+      case _ => false
+    }
+  }
+
+  private def appendCall(using quotes: Quotes)(
+      function: quotes.reflect.Term,
+      arguments: List[quotes.reflect.Term],
+      listClass: quotes.reflect.Symbol,
+      iterableOnceClass: quotes.reflect.Symbol): Option[String] = {
+    import quotes.reflect.*
+    val selected = function match {
+      case TypeApply(selection, _) => selection
+      case selection               => selection
+    }
+    selected match {
+      case Select(receiver, name) => appendName(name, arguments, iterableOnceClass).filter(_ => isList(receiver, listClass))
+      case _                      => None
+    }
+  }
+
+  /** The call's name when its name and arguments append (to a List receiver, which is judged last): an append, or a
+    * concatenation of one element.
+    */
+  private def appendName(using quotes: Quotes)(
+      name: String,
+      arguments: List[quotes.reflect.Term],
+      iterableOnceClass: quotes.reflect.Symbol): Option[String] =
+    if (AppendCalls.contains(name)) Some(name)
+    else if (ConcatenateCalls.contains(name) && arguments.size == 1 && arguments.headOption.exists(isOneElement(_, iterableOnceClass)))
+      Some(s"$name of one element")
+    else None
+
+  private def relative(root: Path, sourcePath: String): String = {
+    val path = Paths.get(sourcePath)
+    (if (path.isAbsolute) root.toAbsolutePath.normalize.relativize(path.normalize) else path).toString
   }
 }

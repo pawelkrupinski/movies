@@ -55,7 +55,7 @@ object CouplingAnalysis {
   /** The only reads of [[graph]]: a source's class files and its text. */
   private def readSource(repo: Path, source: ProductionSource): SourceRead = {
     val branching = read(source.unit, source.file)
-    val text = new String(Files.readAllBytes(pathOf(repo, source.file)), "UTF-8")
+    val text = new String(bytesOf(pathOf(repo, source.file)), "UTF-8")
     sourceRead(source, branching, text)
   }
 
@@ -277,7 +277,10 @@ object CouplingAnalysis {
   private def read(a: ExportedModule, src: String): Seq[ClassReferences.Compiled] =
     a.productsBySource
       .getOrElse(src, Nil)
-      .map(p => ClassReferences.read(Files.readAllBytes(Paths.get(p))))
+      .map(p => ClassReferences.read(bytesOf(Paths.get(p))))
+
+  /** The one file read of [[graph]]: a source's text or one of its class files. */
+  private def bytesOf(file: Path): Array[Byte] = Files.readAllBytes(file)
 
   /** A source path as the export records it: from the repository root, or absolute for a source outside it. */
   def pathOf(repo: Path, source: String): Path =

@@ -14,34 +14,43 @@ object DeadCodeAnalysis {
   final case class Analysed(module: String, side: DeadCode.SourceSide, analysis: ExportedModule)
 
   def model(repo: Path, units: Seq[Analysed]): DeadCode.Model = {
+    val sources = units.flatMap(u => u.analysis.classesBySource.map { case (path, names) => sourceOf(repo, u, path, names) })
+    DeadCode.Model(sources, dependenciesOf(units), usedNamesOf(units))
+  }
+
+  /** One source of `unit`: a production source carries its class files and text, a test-side Java source only its text. */
+  private def sourceOf(repo: Path, unit: Analysed, path: String, names: Seq[String]): DeadCode.Source = {
+    val analysis = unit.analysis
+    val source = DeadCode.Source(unit.module, path, unit.side, names)
+    if (!source.production) { if (path.endsWith(".java")) source.copy(text = textOf(repo, path)) else source }
+    else
+      source.copy(
+        binaries = names.flatMap(n => analysis.binariesOf.getOrElse(n, Nil).map(_ -> n)).toMap,
+        compiled = analysis.productsBySource
+          .getOrElse(path, Nil)
+          .map(p => ClassReferences.read(Files.readAllBytes(java.nio.file.Paths.get(p))).withoutBodies),
+        text = textOf(repo, path)
+      )
+  }
+
+  private def textOf(repo: Path, path: String): String =
+    new String(Files.readAllBytes(CouplingAnalysis.pathOf(repo, path)), "UTF-8")
+
+  /** Every source-to-source dependency, an external one mapped from its binary name to its source name. */
+  private def dependenciesOf(units: Seq[Analysed]): Seq[(String, String)] = {
     val sourceNameOf: Map[String, String] =
       units.flatMap(_.analysis.binaries.map { case (sourceName, binaryName) => binaryName -> sourceName }).toMap
-    def text(path: String): String = new String(Files.readAllBytes(CouplingAnalysis.pathOf(repo, path)), "UTF-8")
-    val sources = units.flatMap { u =>
-      val a = u.analysis
-      a.classesBySource.map { case (path, names) =>
-        val source = DeadCode.Source(u.module, path, u.side, names)
-        if (!source.production) { if (path.endsWith(".java")) source.copy(text = text(path)) else source }
-        else
-          source.copy(
-            binaries = names.flatMap(n => a.binariesOf.getOrElse(n, Nil).map(_ -> n)).toMap,
-            compiled = a.productsBySource
-              .getOrElse(path, Nil)
-              .map(p => ClassReferences.read(Files.readAllBytes(java.nio.file.Paths.get(p))).withoutBodies),
-            text = text(path)
-          )
-      }
-    }
-    val dependencies = units.flatMap { u =>
+    units.flatMap { u =>
       u.analysis.internalDependencies ++
         u.analysis.externalDependencies.map { case (from, to) => from -> sourceNameOf.getOrElse(to, to) }
     }
-    val usedNames = units
+  }
+
+  private def usedNamesOf(units: Seq[Analysed]): Map[String, Set[String]] =
+    units
       .flatMap(_.analysis.usedNames)
       .groupBy(_._1)
       .map { case (cls, uses) => cls -> uses.map(_._2).toSet }
-    DeadCode.Model(sources, dependencies, usedNames)
-  }
 
   /** The text of every file that may name a class to load by reflection or at boot: each module's resources but the
     * migrations (`*.conf`, logback, `META-INF/services`), `k8s/`, `docker/`, `bin/`, `tools/`, the workflows and

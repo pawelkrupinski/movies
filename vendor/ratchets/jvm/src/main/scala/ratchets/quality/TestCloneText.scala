@@ -151,7 +151,7 @@ object TestCloneText {
     /** Each bracket's matching bracket. */
     private val closes = mutable.Map.empty[Int, Int]
 
-    val statements: Seq[Statement] = scan()
+    val statements: Seq[Statement] = new Scan(masked, depths, closes, continues).statements()
 
     lazy val words: IndexedSeq[Word] = {
       val found = IndexedSeq.newBuilder[Word]
@@ -216,39 +216,6 @@ object TestCloneText {
           .map(equals => (start, equals + 1))
       }
 
-    private def scan(): Seq[Statement] = {
-      val found = Seq.newBuilder[Statement]
-      val opens = mutable.Stack.empty[Int] // the open brackets' positions
-      val starts = mutable.Stack[Int](-1) // a block's (or the file's) open statement, -1 for none
-      def inBlock = opens.isEmpty || masked(opens.top) == '{'
-      def close(end: Int): Unit =
-        if (starts.top >= 0) {
-          found += Statement(starts.top, end, opens.size)
-          starts(0) = -1
-        }
-      for (i <- masked.indices) {
-        val c = masked(i)
-        depths(i) = opens.size
-        if (inBlock && starts.top < 0 && !c.isWhitespace && c != '}' && c != ';') starts(0) = i
-        c match {
-          case '{' | '(' | '[' =>
-            opens.push(i)
-            if (c == '{') starts.push(-1)
-          case '}' | ')' | ']' if opens.nonEmpty =>
-            if (c == '}') {
-              close(i)
-              starts.pop()
-            }
-            closes(opens.pop()) = i
-          case ';' if inBlock                                      => close(i)
-          case '\n' if inBlock && starts.top >= 0 && !continues(i) => close(i)
-          case _                                                   =>
-        }
-      }
-      close(masked.length)
-      found.result()
-    }
-
     /** Whether the statement open at the line break `newline` goes on to the next line. */
     private def continues(newline: Int): Boolean = {
       val last = previousCodeChar(newline)
@@ -263,6 +230,64 @@ object TestCloneText {
 
     private def wordStartingAt(i: Int): String =
       text.substring(i, (i until masked.length).find(j => !Code.isWordChar(masked(j))).getOrElse(masked.length))
+  }
+
+  /** One pass over the masked text: each statement of a `{...}` block or of the file, ended at a `;`, a closing brace
+    * or a line break the statement does not continue past (`continues`), and each character's bracket depth and
+    * bracket's match recorded into `depths` and `closes`.
+    */
+  final private class Scan(
+      masked: Array[Char],
+      depths: Array[Int],
+      closes: mutable.Map[Int, Int],
+      continues: Int => Boolean) {
+    private val Opening = Set('{', '(', '[')
+    private val Closing = Set('}', ')', ']')
+    private val found = Seq.newBuilder[Statement]
+    private val opens = mutable.Stack.empty[Int] // the open brackets' positions
+    private val starts = mutable.Stack[Int](-1) // a block's (or the file's) open statement, -1 for none
+
+    def statements(): Seq[Statement] = {
+      masked.indices.foreach(step)
+      close(masked.length)
+      found.result()
+    }
+
+    private def inBlock = opens.isEmpty || masked(opens.top) == '{'
+
+    private def close(end: Int): Unit =
+      if (starts.top >= 0) {
+        found += Statement(starts.top, end, opens.size)
+        starts(0) = -1
+      }
+
+    private def step(i: Int): Unit = {
+      val c = masked(i)
+      depths(i) = opens.size
+      if (startsStatement(c)) starts(0) = i
+      if (Opening(c)) open(i, c)
+      else if (Closing(c) && opens.nonEmpty) closeBracket(i, c)
+      else if (endsStatement(i, c)) close(i)
+    }
+
+    private def endsStatement(i: Int, c: Char): Boolean =
+      inBlock && (c == ';' || (c == '\n' && starts.top >= 0 && !continues(i)))
+
+    private def startsStatement(c: Char): Boolean =
+      inBlock && starts.top < 0 && !c.isWhitespace && c != '}' && c != ';'
+
+    private def open(i: Int, c: Char): Unit = {
+      opens.push(i)
+      if (c == '{') starts.push(-1)
+    }
+
+    private def closeBracket(i: Int, c: Char): Unit = {
+      if (c == '}') {
+        close(i)
+        starts.pop()
+      }
+      closes(opens.pop()) = i
+    }
   }
 
   object Code {
@@ -281,38 +306,47 @@ object TestCloneText {
     /** `text` with comments and string contents blank (quotes kept), its line breaks kept but a string's. */
     private def mask(text: String): Array[Char] = {
       val masked = text.toCharArray
-      // a comment's line breaks are kept; a multi-line string's are not, as no statement ends inside one
-      def blank(start: Int, end: Int, quote: Boolean): Unit =
-        (start until end).foreach { i =>
-          val delimiter = quote && (i == start || i == end - 1)
-          if (!delimiter && (quote || masked(i) != '\n')) masked(i) = ' '
-        }
       var i = 0
       while (i < text.length) {
         val end = literalEnd(text, i)
         if (end > i) {
-          blank(i, end, quote = text(i) == '"' || (text(i) == '\'' && end - i > 1))
+          blank(masked, i, end, quote = text(i) == '"' || (text(i) == '\'' && end - i > 1))
           i = end
         } else i += 1
       }
       masked
     }
 
+    // a comment's line breaks are kept; a multi-line string's are not, as no statement ends inside one
+    private def blank(masked: Array[Char], start: Int, end: Int, quote: Boolean): Unit =
+      (start until end).foreach { i =>
+        val delimiter = quote && (i == start || i == end - 1)
+        if (!delimiter && (quote || masked(i) != '\n')) masked(i) = ' '
+      }
+
     /** The end of the comment, string or character literal starting at `i`, or `i` when none starts there. */
-    private def literalEnd(text: String, i: Int): Int = {
-      def at(s: String) = text.startsWith(s, i)
-      if (at("//")) { val nl = text.indexOf('\n', i); if (nl < 0) text.length else nl }
-      else if (at("/*")) SourceText.blockCommentEnd(text, i)
-      else if (at("\"\"\"")) {
-        val close = text.indexOf("\"\"\"", i + 3)
-        if (close < 0) text.length
-        else (close + 3 until text.length).find(j => text(j) != '"').getOrElse(text.length)
-      } else if (text(i) == '"') stringEnd(text, i + 1, interpolated = i > 0 && isWordChar(text(i - 1)))
-      else if (text(i) == '\'' && i + 2 < text.length && text(i + 1) == '\\')
-        text.indexOf('\'', i + 2) + 1 max (i + 1)
-      else if (text(i) == '\'' && i + 2 < text.length && text(i + 2) == '\'') i + 3
+    private def literalEnd(text: String, i: Int): Int =
+      if (text.startsWith("//", i)) lineEnd(text, i)
+      else if (text.startsWith("/*", i)) SourceText.blockCommentEnd(text, i)
+      else if (text.startsWith("\"\"\"", i)) tripleQuotedEnd(text, i)
+      else if (text(i) == '"') stringEnd(text, i + 1, interpolated = i > 0 && isWordChar(text(i - 1)))
+      else if (text(i) == '\'') characterEnd(text, i)
       else i
+
+    private def lineEnd(text: String, i: Int): Int = { val nl = text.indexOf('\n', i); if (nl < 0) text.length else nl }
+
+    /** A triple-quoted string's end, past any quotes right after its closing three. */
+    private def tripleQuotedEnd(text: String, i: Int): Int = {
+      val close = text.indexOf("\"\"\"", i + 3)
+      if (close < 0) text.length
+      else (close + 3 until text.length).find(j => text(j) != '"').getOrElse(text.length)
     }
+
+    /** A character literal's end, `'x'` or an escaped one to its closing quote; `i` when the quote starts none. */
+    private def characterEnd(text: String, i: Int): Int =
+      if (i + 2 < text.length && text(i + 1) == '\\') text.indexOf('\'', i + 2) + 1 max (i + 1)
+      else if (i + 2 < text.length && text(i + 2) == '\'') i + 3
+      else i
 
     /** The end of a one-line string whose content starts at `start`; `${...}` code in an interpolated one skipped. */
     private def stringEnd(text: String, start: Int, interpolated: Boolean): Int = {

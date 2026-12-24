@@ -101,7 +101,20 @@ package ratchets.build {
       // Zinc's own order, not sorted: a measure that keeps the first of several (a collaborator's example implementation)
       // then reads what it read from Zinc directly
       IO.writeLines(temporary, Format +: (Seq(s"module\t$module") ++ lines), IO.utf8)
-      IO.move(temporary, out)
+      replace(temporary, out)
+    }
+
+    /** Puts `temporary` in place of `out` in one rename(2), so a reader opening `out` meanwhile gets the old file or the
+      * new one, never none. `IO.move` and a plain `Files.move(REPLACE_EXISTING)` unlink the target first: a consumer's
+      * measure read in that gap and threw NoSuchFileException (2026-12-24). Both files sit in one directory, so the
+      * atomic rename is always supported. */
+    private def replace(temporary: File, out: File): Unit = {
+      java.nio.file.Files.move(
+        temporary.toPath,
+        out.toPath,
+        java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+      ()
     }
 
     private def isAbstract(cls: xsbti.api.ClassLike): Boolean =

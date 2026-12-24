@@ -6,8 +6,7 @@ package ratchets.bytecode
   * package cycles a split would make read the same edges) -- and, for a proposed order of groups of its classes (bottom
   * up), every class edge pointing UP that order: what the split must cut first.
   *
-  * Ported from the earlier standalone tool. Compiled twice, as Coupling.scala is: into the build and into
-  * common's tests (ClassCyclesSpec).
+  * Ported from the earlier standalone tool.
   */
 object ClassCycles {
 
@@ -83,39 +82,38 @@ object ClassCycles {
   def report(g: Coupling.Graph, pkg: String, order: Option[Order]): String = {
     val (nodes, edges) = within(g, pkg)
     if (nodes.isEmpty) throw new IllegalArgumentException(s"no production class is in `$pkg` or below it")
-    val s: String => String = short(pkg)
-    val sccs = Coupling.components(nodes, edges).sortBy(c => (-c.size, c.min))
-    val out = Seq.newBuilder[String]
-    out += s"# Class cycles in `$pkg`"
-    out += ""
-    out += s"${nodes.size} classes, ${edges.size} class->class edges between them (the coupling report's graph, every edge)."
-    out += ""
-    out += s"## Strongly connected components of 2+ classes (${sccs.size}${sccs.headOption.fold("")(c =>
-        s"; largest ${c.size}")})"
-    out += ""
-    if (sccs.isEmpty) out += "None: the classes can be ordered as they stand."
-    sccs.foreach(c => out += s"- ${c.size} classes: ${c.map(s).mkString(" ")}")
-    order.foreach { o =>
-      val members = o.groups.map { case (name, _) => name -> nodes.filter(c => o.groupOf(pkg, c).contains(name)) }
-      val empty = members.collect { case (name, Seq()) => name }
-      if (empty.nonEmpty)
-        throw new IllegalArgumentException(s"order group(s) matching no class of `$pkg`: ${empty.mkString(", ")}")
-      val up = upward(g, pkg, o)
-      val outside = nodes.filter(c => o.groupOf(pkg, c).isEmpty)
-      out += ""
-      out += s"## Upward edges under ${o.groups.map(_._1).mkString(" < ")} (${up.map(_._2.size).sum})"
-      out += ""
-      members.foreach { case (name, classes) =>
-        out += s"- group `$name` (${classes.size}): ${classes.map(s).mkString(" ")}"
+    val components = Coupling.components(nodes, edges).sortBy(c => (-c.size, c.min))
+    (componentLines(pkg, nodes.size, edges.size, components) ++ order.toSeq.flatMap(orderLines(g, pkg, nodes, _)))
+      .mkString("\n") + "\n"
+  }
+
+  private def componentLines(pkg: String, classes: Int, edges: Int, components: Seq[Seq[String]]): Seq[String] =
+    Seq(
+      s"# Class cycles in `$pkg`",
+      "",
+      s"$classes classes, $edges class->class edges between them (the coupling report's graph, every edge).",
+      "",
+      s"## Strongly connected components of 2+ classes (${components.size}${components.headOption.fold("")(c =>
+          s"; largest ${c.size}")})",
+      ""
+    ) ++ (if (components.isEmpty) Seq("None: the classes can be ordered as they stand.") else Nil) ++
+      components.map(c => s"- ${c.size} classes: ${c.map(short(pkg)).mkString(" ")}")
+
+  /** Each group's classes and the edges pointing up the order; refuses a group that matches no class of the package. */
+  private def orderLines(g: Coupling.Graph, pkg: String, nodes: Seq[String], order: Order): Seq[String] = {
+    val s = short(pkg)(_)
+    val members = order.groups.map { case (name, _) => name -> nodes.filter(c => order.groupOf(pkg, c).contains(name)) }
+    val empty = members.collect { case (name, Seq()) => name }
+    if (empty.nonEmpty)
+      throw new IllegalArgumentException(s"order group(s) matching no class of `$pkg`: ${empty.mkString(", ")}")
+    val up = upward(g, pkg, order)
+    val outside = nodes.filter(c => order.groupOf(pkg, c).isEmpty)
+    Seq("", s"## Upward edges under ${order.groups.map(_._1).mkString(" < ")} (${up.map(_._2.size).sum})", "") ++
+      members.map { case (name, classes) => s"- group `$name` (${classes.size}): ${classes.map(s).mkString(" ")}" } ++
+      Seq(s"- outside the order (${outside.size}): ${outside.map(s).mkString(" ")}", "") ++
+      (if (up.isEmpty) Seq("None: the order holds.") else Nil) ++
+      up.flatMap { case ((a, b), refs) =>
+        s"### `$a` -> `$b`: ${refs.size} references" +: refs.map { case (x, y) => s"- ${s(x)} -> ${s(y)}" }
       }
-      out += s"- outside the order (${outside.size}): ${outside.map(s).mkString(" ")}"
-      out += ""
-      if (up.isEmpty) out += "None: the order holds."
-      up.foreach { case ((a, b), refs) =>
-        out += s"### `$a` -> `$b`: ${refs.size} references"
-        refs.foreach { case (x, y) => out += s"- ${s(x)} -> ${s(y)}" }
-      }
-    }
-    out.result().mkString("\n") + "\n"
   }
 }

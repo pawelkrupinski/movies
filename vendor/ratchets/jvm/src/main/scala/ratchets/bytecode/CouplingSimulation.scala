@@ -20,8 +20,7 @@ import ratchets.config.TsvRows
   * A moved class keeps its module and its exemption rows (renamed with it). A move cannot express splitting a file or a
   * class: model a split as moves of the classes it leaves.
   *
-  * Ported from the earlier standalone tool. Compiled twice, as Coupling.scala is: into the build and into
-  * common's tests (CouplingSimulationSpec).
+  * Ported from the earlier standalone tool.
   */
 object CouplingSimulation {
   import Coupling.{Graph, Layers}
@@ -43,28 +42,31 @@ object CouplingSimulation {
     def parse(lines: Seq[String], g: Graph): Moves = {
       val rows = TsvRows.numbered(lines)
       val layerRows = rows.collect { case (cols, _) if isLayerRow(cols) => cols.mkString("\t") }
-      val moves = rows.filterNot { case (cols, _) => isLayerRow(cols) }.flatMap { case (cols, n) =>
-        if (cols.size != 2 || cols(0).trim.isEmpty || cols(1).trim.isEmpty)
-          throw new IllegalArgumentException(
-            s"moves line $n: not `<class><TAB><package>`, `<class><TAB>into <class>` or a layer-table row")
-        val (pattern, to) = (cols(0).trim, cols(1).trim)
-        val named = g.types
-          .map(_.name)
-          .filter(c => c == pattern || (pattern.contains("*") && Coupling.Exemptions.matches(pattern, c)))
-        if (named.isEmpty) throw new IllegalArgumentException(s"moves line $n: no production class is `$pattern`")
-        if (to.startsWith("into ")) {
-          val host = to.stripPrefix("into ").trim
-          if (!g.byName.contains(host))
-            throw new IllegalArgumentException(s"moves line $n: no production class is `$host` to fold into")
-          named.map(c => (c, host, true))
-        } else named.map(c => (c, to + "." + c.substring(c.lastIndexOf('.') + 1), false))
-      }
+      val moves = rows.filterNot { case (cols, _) => isLayerRow(cols) }.flatMap { case (cols, n) => moveRow(cols, n, g) }
       val clash = moves.groupBy(_._1).collect { case (c, ms) if ms.map(_._2).distinct.size > 1 => c }
       if (clash.nonEmpty) throw new IllegalArgumentException(s"moves: ${clash.toSeq.sorted.mkString(", ")} moved twice")
       if (moves.isEmpty && layerRows.isEmpty)
         throw new IllegalArgumentException("moves: the file moves no class and adds no layer row: nothing to measure")
       Moves(moves.map(m => m._1 -> m._2).toMap, moves.collect { case (c, _, true) => c }.toSet, layerRows)
     }
+  }
+
+  /** One moves-file row's moves: (class, its new full name or the class it folds into, whether it folds). */
+  private def moveRow(cols: Seq[String], n: Int, g: Graph): Seq[(String, String, Boolean)] = {
+    if (cols.size != 2 || cols(0).trim.isEmpty || cols(1).trim.isEmpty)
+      throw new IllegalArgumentException(
+        s"moves line $n: not `<class><TAB><package>`, `<class><TAB>into <class>` or a layer-table row")
+    val (pattern, to) = (cols(0).trim, cols(1).trim)
+    val named = g.types
+      .map(_.name)
+      .filter(c => c == pattern || (pattern.contains("*") && Coupling.Exemptions.matches(pattern, c)))
+    if (named.isEmpty) throw new IllegalArgumentException(s"moves line $n: no production class is `$pattern`")
+    if (to.startsWith("into ")) {
+      val host = to.stripPrefix("into ").trim
+      if (!g.byName.contains(host))
+        throw new IllegalArgumentException(s"moves line $n: no production class is `$host` to fold into")
+      named.map(c => (c, host, true))
+    } else named.map(c => (c, to + "." + c.substring(c.lastIndexOf('.') + 1), false))
   }
 
   /** `name` -- a top-level class, an object of one (`X$`) or a type nested in one (`X.Inner`) -- under its moved
@@ -155,19 +157,42 @@ object CouplingSimulation {
   /** The markdown report of `moves` over `g` (its layer table `table`, its exemptions `e`). */
   def report(g: Graph, table: Seq[String], e: Coupling.Exemptions, moves: Moves): String = {
     val sim = simulate(g, table, e, moves)
-    val (before, after, eAfter) = (sim.before, sim.after, sim.exemptionsAfter)
-    val pb = Coupling.packages(before, e.isRoot, e.ceFoundations).map(p => p.name -> p).toMap
-    val pa = Coupling.packages(after, eAfter.isRoot, eAfter.ceFoundations).map(p => p.name -> p).toMap
-    val touched = (moves.renames.keys.map(before.packageOf) ++
-      moves.renames.keys.map(c => after.packageOf(renamed(moves)(c))) ++
+    (headerLines(moves) ++ packageLines(sim, e, moves) ++ rowChangeLines(sim) ++ cycleLines(sim.after) ++
+      affectedLines(sim, e, moves)).mkString("\n") + "\n"
+  }
+
+  private def headerLines(moves: Moves): Seq[String] =
+    Seq(
+      "# Coupling simulation",
+      "",
+      s"${moves.renames.size - moves.folds.size} classes moved, ${moves.folds.size} folded into another, " +
+        s"${moves.layerRows.size} layer-table rows added. Measured by the coupling report's own functions over its graph; no code changed."
+    )
+
+  private def packagesOf(graph: Graph, e: Coupling.Exemptions): Map[String, Coupling.PackageStats] =
+    Coupling.packages(graph, e.isRoot, e.ceFoundations).map(p => p.name -> p).toMap
+
+  /** The table of packages whose numbers move: one a class left or entered, or any whose Ca, Ce or types changed. */
+  private def packageLines(sim: Simulated, e: Coupling.Exemptions, moves: Moves): Seq[String] = {
+    val (pb, pa) = (packagesOf(sim.before, e), packagesOf(sim.after, sim.exemptionsAfter))
+    val touched = (moves.renames.keys.map(sim.before.packageOf) ++
+      moves.renames.keys.map(c => sim.after.packageOf(renamed(moves)(c))) ++
       moves.layerRows.flatMap(_.split("\t", -1).lift(2))).toSet
-    // a package whose numbers move: one a class left or entered, or any whose Ca, Ce or types changed
     def shape(p: Option[Coupling.PackageStats]) = p.map(x => (x.types, x.ca, x.ce, x.abstracts))
     val changed = (pb.keySet ++ pa.keySet).toSeq.sorted.filter(p => touched(p) || shape(pb.get(p)) != shape(pa.get(p)))
-    def pair(p: String)(f: Coupling.PackageStats => String): String = {
-      val (b, a) = (pb.get(p).fold("-")(f), pa.get(p).fold("-")(f))
-      if (b == a) a else s"$b -> $a"
-    }
+    Seq("", "## Packages that change", "", "| package | types | abstract | Ca | Ce | Ce pkgs | I | A | D |", "|---|---|---|---|---|---|---|---|---|") ++
+      changed.map { p =>
+        def pair(f: Coupling.PackageStats => String): String = shown(pb.get(p).fold("-")(f), pa.get(p).fold("-")(f))
+        s"| `$p` | ${pair(_.types.toString)} | ${pair(_.abstracts.toString)} | ${pair(_.ca.toString)} | " +
+          s"${pair(_.ce.toString)} | ${pair(_.cePackages.toString)} | ${pair(x => CouplingBaseline.f2(x.instability))} | " +
+          s"${pair(x => CouplingBaseline.f2(x.abstractness))} | ${pair(x => CouplingBaseline.f2(x.distance))} |"
+      }
+  }
+
+  /** `before -> after`, or just the value when it did not change. */
+  private def shown(before: String, after: String): String = if (before == after) after else s"$before -> $after"
+
+  private def rowChangeLines(sim: Simulated): Seq[String] = {
     def keyed(rows: Seq[String]): Map[(String, String), String] =
       rows.filterNot(_.startsWith("limit\t")).map(_.split("\t", -1)).map(c => (c(0), c(1)) -> c(2)).toMap
     val (kb, ka) = (keyed(sim.rowsBefore), keyed(sim.rowsAfter))
@@ -175,54 +200,39 @@ object CouplingSimulation {
       case k if kb.get(k) != ka.get(k) =>
         s"- `${k._1}` `${k._2}`: ${kb.getOrElse(k, "(none)")} -> ${ka.getOrElse(k, "(none)")}"
     }
-    val (fb, fa) = (Coupling.heldFanOut(before, e), Coupling.heldFanOut(after, eAfter))
+    Seq(
+      "",
+      s"## Baseline rows that change (${rowChanges.size})",
+      "",
+      "The ratchet's rows (`kind key value`, limits aside) before -> after: a new `cycle-edge`, `layer-violation` or " +
+        "`rank-violation` row is refused outright; a `ce` rise needs its trailer; a `distance` past its frozen row and " +
+        "ceiling, or a new one, is refused.",
+      ""
+    ) ++ (if (rowChanges.isEmpty) Seq("None.") else Nil) ++ rowChanges
+  }
+
+  private def cycleLines(after: Graph): Seq[String] = {
+    val cyclesAfter = Coupling.cycles(after)
+    Seq("", s"## Package cycles after (${cyclesAfter.size})", "") ++ (if (cyclesAfter.isEmpty) Seq("None.") else Nil) ++
+      cyclesAfter.map(c => s"- ${c.packages.size} packages: ${c.packages.map(p => s"`$p`").mkString(", ")}")
+  }
+
+  private def affectedLines(sim: Simulated, e: Coupling.Exemptions, moves: Moves): Seq[String] = {
+    val eAfter = sim.exemptionsAfter
+    val (fb, fa) = (Coupling.heldFanOut(sim.before, e), Coupling.heldFanOut(sim.after, eAfter))
     // the moved and folded classes, the classes they fold into, and any other class whose held fan-out moves
     val affected = (moves.renames.keys.toSeq ++ moves.folds.map(moves.renames) ++
       fb.keys.filter(c => fa.get(topOf(moves)(c)) != fb.get(c))).distinct.sorted
-    val out = Seq.newBuilder[String]
-    out += "# Coupling simulation"
-    out += ""
-    out += s"${moves.renames.size - moves.folds.size} classes moved, ${moves.folds.size} folded into another, " +
-      s"${moves.layerRows.size} layer-table rows added. Measured by the coupling report's own functions over its graph; no code changed."
-    out += ""
-    out += "## Packages that change"
-    out += ""
-    out += "| package | types | abstract | Ca | Ce | Ce pkgs | I | A | D |"
-    out += "|---|---|---|---|---|---|---|---|---|"
-    changed.foreach { p =>
-      out += s"| `$p` | ${pair(p)(_.types.toString)} | ${pair(p)(_.abstracts.toString)} | ${pair(p)(_.ca.toString)} | " +
-        s"${pair(p)(_.ce.toString)} | ${pair(p)(_.cePackages.toString)} | ${pair(p)(x => CouplingBaseline.f2(x.instability))} | " +
-        s"${pair(p)(x => CouplingBaseline.f2(x.abstractness))} | ${pair(p)(x => CouplingBaseline.f2(x.distance))} |"
-    }
-    out += ""
-    out += s"## Baseline rows that change (${rowChanges.size})"
-    out += ""
-    out += "The ratchet's rows (`kind key value`, limits aside) before -> after: a new `cycle-edge`, `layer-violation` or " +
-      "`rank-violation` row is refused outright; a `ce` rise needs its trailer; a `distance` past its frozen row and " +
-      "ceiling, or a new one, is refused."
-    out += ""
-    if (rowChanges.isEmpty) out += "None."
-    out ++= rowChanges
-    out += ""
-    val cyclesAfter = Coupling.cycles(after)
-    out += s"## Package cycles after (${cyclesAfter.size})"
-    out += ""
-    if (cyclesAfter.isEmpty) out += "None."
-    cyclesAfter.foreach { c =>
-      out += s"- ${c.packages.size} packages: ${c.packages.map(p => s"`$p`").mkString(", ")}"
-    }
-    out += ""
-    out += "## Affected classes' fan-out (held: collaborators, a contract one, the union of a fold)"
-    out += ""
-    out += "| class | after | fan-out | limit |"
-    out += "|---|---|---|---|"
-    affected.foreach { b =>
+    Seq(
+      "",
+      "## Affected classes' fan-out (held: collaborators, a contract one, the union of a fold)",
+      "",
+      "| class | after | fan-out | limit |",
+      "|---|---|---|---|") ++ affected.map { b =>
       val a = topOf(moves)(b)
       val (x, y) = (fb.get(b).fold("-")(_.toString), fa.get(a).fold("-")(_.toString))
-      val shown = if (moves.folds(b)) s"(into `$a`)" else s"`$a`"
-      out += s"| `$b` | $shown | ${if (x == y) y else s"$x -> $y"} | " +
+      s"| `$b` | ${if (moves.folds(b)) s"(into `$a`)" else s"`$a`"} | ${shown(x, y)} | " +
         s"${eAfter.fanOutLimit(a, Coupling.DefaultFanOutLimit).fold("exempt")(_.toString)} |"
     }
-    out.result().mkString("\n") + "\n"
   }
 }

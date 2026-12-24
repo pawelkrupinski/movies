@@ -24,14 +24,19 @@ object TypeShapes {
     if (members.size > 1) members.exists(isCollaborator(_, data)) // a compound is data only when every member is
     else if (t.isEmpty || t.startsWith("(") && !hasTopLevel(t, "=>")) false // a bare refinement or a tuple
     else if (hasTopLevel(t, "=>")) true
+    else namedCollaborator(t, data)
+  }
+
+  /** Whether the one named type `t` (not a compound, a tuple or a function) is a collaborator: a container is one when
+    * all its arguments are, any other type unless it is data.
+    */
+  private def namedCollaborator(t: String, data: Set[String]): Boolean = {
+    val open = t.indexOf('[')
+    if (open < 0) !data(simpleName(t))
     else {
-      val open = t.indexOf('[')
-      if (open < 0) !data(simpleName(t))
-      else {
-        val base = simpleName(t.substring(0, open))
-        val args = splitTopLevel(t.substring(open + 1, t.lastIndexOf(']')), Seq(","))
-        if (Containers(base)) args.forall(isCollaborator(_, data)) else !data(base)
-      }
+      val base = simpleName(t.substring(0, open))
+      val args = splitTopLevel(t.substring(open + 1, t.lastIndexOf(']')), Seq(","))
+      if (Containers(base)) args.forall(isCollaborator(_, data)) else !data(base)
     }
   }
 

@@ -39,16 +39,36 @@ object HandJson {
 
   final private class Reader(names: JsonNames) {
 
-    def of(tree: Tree): Seq[Safety.Finding] = tree.collect {
-      case op: Term.ApplyInfix if names.lookups(op.op.value) && !rooted(op.lhs) => found(op, s"lookup ${op.op.value}")
-      case a: Term.Apply if lookupCall(a) => found(a, "lookup \\")
-      case p: Pat.Extract if names.nodeExtractors(simple(p.fun)) && !inDecoder(p) => found(p, s"node match ${simple(p.fun)}")
-      case p: Pat.Typed if names.nodeTypes(simple(p.rhs)) && !inDecoder(p) => found(p, s"node match ${simple(p.rhs)}")
-      case t: Term.ApplyType if rawDecode(t) && !inDecoder(t) => found(t, s"raw decode ${t.syntax.take(60)}")
-      case a: Term.Apply if parse(a) && !decodedAtOnce(a) => found(a, "parse kept as a node")
-    }.flatten.sortBy(_.line)
+    def of(tree: Tree): Seq[Safety.Finding] = tree.collect(Function.unlift(finding)).sortBy(_.line)
 
-    private def found(at: Tree, what: String): Seq[Safety.Finding] = Seq(Safety.Finding(at.pos.startLine + 1, what))
+    /** The finding a node is, one kind of hand-walked JSON per node kind. */
+    private def finding(node: Tree): Option[Safety.Finding] = node match {
+      case op: Term.ApplyInfix => infixLookup(op)
+      case a: Term.Apply       => lookupFinding(a).orElse(parseFinding(a))
+      case p: Pat.Extract      => nodeMatch(p, simple(p.fun), names.nodeExtractors)
+      case p: Pat.Typed        => nodeMatch(p, simple(p.rhs), names.nodeTypes)
+      case t: Term.ApplyType   => rawDecodeFinding(t)
+      case _                   => None
+    }
+
+    private def found(at: Tree, what: String): Option[Safety.Finding] =
+      Some(Safety.Finding(at.pos.startLine + 1, what))
+
+    private def infixLookup(op: Term.ApplyInfix): Option[Safety.Finding] =
+      if (names.lookups(op.op.value) && !rooted(op.lhs)) found(op, s"lookup ${op.op.value}") else None
+
+    private def lookupFinding(a: Term.Apply): Option[Safety.Finding] =
+      if (lookupCall(a)) found(a, "lookup \\") else None
+
+    private def parseFinding(a: Term.Apply): Option[Safety.Finding] =
+      if (parse(a) && !decodedAtOnce(a)) found(a, "parse kept as a node") else None
+
+    /** A pattern whose `name` is one of the node `known` names, outside a decoder. */
+    private def nodeMatch(pattern: Tree, name: String, known: String => Boolean): Option[Safety.Finding] =
+      if (known(name) && !inDecoder(pattern)) found(pattern, s"node match $name") else None
+
+    private def rawDecodeFinding(t: Term.ApplyType): Option[Safety.Finding] =
+      if (rawDecode(t) && !inDecoder(t)) found(t, s"raw decode ${t.syntax.take(60)}") else None
 
     /** Whether a lookup's left side is a path built from a path root (a decoder's path, never a value's field). */
     private def rooted(lhs: Term): Boolean = lhs match {

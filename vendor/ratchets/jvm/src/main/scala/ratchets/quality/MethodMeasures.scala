@@ -249,6 +249,7 @@ object MethodMeasures {
       finally inQuote = outer
     }
 
+    /** One node: the branching kinds first, every other kind handed down the chain of [[loops]], [[calls]], [[functions]]. */
     def walk(t: Tree, nesting: Int): Unit = t match {
       case i: Term.If    => ifChain(i, nesting, elseIf = false)
       case m: Term.Match =>
@@ -270,6 +271,10 @@ object MethodMeasures {
         structural(nesting)
         walk(tr.catchp, nesting + 1)
         tr.finallyp.foreach(walk(_, nesting))
+      case other => loops(other, nesting)
+    }
+
+    private def loops(t: Tree, nesting: Int): Unit = t match {
       case w: Term.While =>
         loop(w, nesting)
         walk(w.expr, nesting)
@@ -295,17 +300,25 @@ object MethodMeasures {
       case g: Enumerator.Guard =>
         decide(g, "guard")
         walk(g.cond, nesting)
+      case other => calls(other, nesting)
+    }
+
+    private def calls(t: Tree, nesting: Int): Unit = t match {
       case a: Term.Apply if isCall(a.fun, sql.quote) =>
         walk(a.fun, nesting)
         walkWithQuote(a.argClause.values, nesting, quoted = true)
       case a: Term.Apply if isLift(a.fun) =>
         walkWithQuote(a.argClause.values, nesting, quoted = false)
       case op: Term.ApplyInfix if LogicalOperators(op.op.value) => logical(op, nesting)
-      case f: Term.Function                                     => lambdaBody(f.body, nesting + 1)
-      case f: Term.ContextFunction                              => walk(f.body, nesting + 1)
-      case f: Term.PolyFunction                                 => walk(f.body, nesting + 1)
-      case f: Term.AnonymousFunction                            => lambdaBody(f.body, nesting + 1)
-      case d: Defn.Def                                          =>
+      case other                                                => functions(other, nesting)
+    }
+
+    private def functions(t: Tree, nesting: Int): Unit = t match {
+      case f: Term.Function          => lambdaBody(f.body, nesting + 1)
+      case f: Term.ContextFunction   => walk(f.body, nesting + 1)
+      case f: Term.PolyFunction      => walk(f.body, nesting + 1)
+      case f: Term.AnonymousFunction => lambdaBody(f.body, nesting + 1)
+      case d: Defn.Def               =>
         if (templateDepth == 0) innerDefs += 1
         walk(d.body, nesting + 1)
       case tpl: Template =>

@@ -25,8 +25,6 @@ package ratchets.bytecode
   * [[implicitNames]]), since Zinc records an implicit search's result no more reliably than a reflective load: a codec,
   * a PureConfig reader or a Quill encoding is live until a person proves it is not. A method of an unreferenced class
   * is reported with its class, not on its own.
-  *
-  * Compiled twice, as Coupling.scala is: into the build (sbt 2's Scala 3) and into common's tests (DeadCodeSpec).
   */
 object DeadCode {
 
@@ -114,56 +112,22 @@ object DeadCode {
 
   final private case class Owner(top: String, module: String, source: String, production: Boolean, testSide: Boolean)
 
+  /** What reading the sources gives: each class name's owner, the top-level classes a production source's classes use
+    * of each other, and every production class file with its owner and source.
+    */
+  final private case class Ownership(
+      owner: Map[String, Owner],
+      sameFile: Set[(String, String)],
+      classFiles: Seq[(ClassReferences.Compiled, Owner, Source)])
+
+  /** Who uses a key: (production or generated, test-side); a key nobody uses is (false, false). */
+  private type Users = Map[String, (Boolean, Boolean)]
+
   def find(model: Model, entryPoints: EntryPoints): Found = {
-    val owner = scala.collection.mutable.Map.empty[String, Owner]
-    val sameFile = Set.newBuilder[(String, String)]
-    val compiled = Seq.newBuilder[(ClassReferences.Compiled, Owner, Source)]
-    model.sources.foreach { source =>
-      val tops = Coupling.topLevel(source.names.toSet.map(Coupling.normalize))
-      source.names.foreach { n =>
-        owner(n) = Owner(tops(Coupling.normalize(n)), source.module, source.path, source.production, source.testSide)
-      }
-      if (source.production) {
-        val binaryTops = source.binaries.flatMap { case (binary, name) =>
-          tops.get(Coupling.normalize(name)).map(binary -> _)
-        }
-        // each class file to the top-level class it folds into (a nested, companion or anonymous class to its own)
-        compiled ++= source.compiled.flatMap { c =>
-          Coupling.foldBinary(c.name, binaryTops).map { top =>
-            (c, Owner(top, source.module, source.path, production = true, testSide = false), source)
-          }
-        }
-        if (tops.values.toSet.size > 1) {
-          sameFile ++= Coupling.sameFileEdges(source.compiled, binaryTops)
-          // an inline macro (a Quill quotation) may leave no trace of a type in the class files: a sibling's use of
-          // it in the text counts too
-          sameFile ++= tops.values.toSet.filter(t => referencedInText(source.text, t)).map(t => source.path -> t)
-        }
-      }
-    }
-    // who depends on each top-level class, and who uses each name: (production or generated, test-side)
-    val users = scala.collection.mutable.Map.empty[String, (Boolean, Boolean)].withDefaultValue((false, false))
-    def use(table: scala.collection.mutable.Map[String, (Boolean, Boolean)], key: String, testSide: Boolean): Unit = {
-      val (main, test) = table(key)
-      table(key) = if (testSide) (main, true) else (true, test)
-    }
-    sameFile.result().foreach { case (_, to) => use(users, to, testSide = false) }
-    model.dependencies.foreach { case (from, to) =>
-      (owner.get(from), owner.get(to)) match {
-        case (Some(f), Some(t)) if f.top != t.top => use(users, t.top, f.testSide)
-        case _                                    => ()
-      }
-    }
-    val nameUsers = scala.collection.mutable.Map.empty[String, (Boolean, Boolean)].withDefaultValue((false, false))
-    model.usedNames.foreach { case (cls, used) =>
-      val testSide = owner.get(cls).forall(_.testSide)
-      used.foreach(use(nameUsers, _, testSide))
-    }
-    // Zinc records no used names for a Java source: every identifier its text holds but a method's declaration counts
-    model.sources.filter(_.path.endsWith(".java")).foreach { s =>
-      javaUses(s.text).foreach(use(nameUsers, _, s.testSide))
-    }
-    val classFiles = compiled.result()
+    val ownership = ownershipOf(model)
+    val users = usersOf(ownership.sameFile.toSeq.map { case (_, to) => to -> false } ++ classUses(model, ownership.owner))
+    val nameUsers = usersOf(nameUses(model, ownership.owner))
+    val classFiles = ownership.classFiles
     val implicitOf: Map[String, Set[String]] =
       classFiles.map(_._3).distinct.map(s => s.path -> implicitNames(s.text)).toMap
     val tops = model.sources
@@ -175,7 +139,6 @@ object DeadCode {
     val hasMain = classFiles.collect {
       case (c, o, _) if c.shape.methods.exists(_.name == "main") || c.shape.interfaces.contains("scala.App") => o.top
     }.toSet
-    def simple(top: String): String = top.substring(top.lastIndexOf('.') + 1)
     // a top-level `$package` object holds a file's top-level definitions: read by its methods, never as a class; an
     // implicit or given object is live as every implicit is
     val entry: ((String, Source)) => Boolean = { case (top, s) =>
@@ -184,12 +147,146 @@ object DeadCode {
     }
     val entries = tops.filter(entry).map(_._1).toSet
     val classes = tops.filterNot(entry).flatMap { case (top, s) =>
-      verdict(users(top)).map(v => Candidate("class", v, top, s.module, s.path))
+      verdict(users.getOrElse(top, NoUsers)).map(v => Candidate("class", v, top, s.module, s.path))
     }
-    val dead = classes.map(_.name).toSet
-    val byBinary = classFiles.map { case (c, _, _) => c.name -> c }.toMap
+    val methods = methodsOf(classFiles, classes.map(_.name).toSet, nameUsers, implicitOf, entryPoints)
+    val found = (classes ++ methods.candidates).distinct.sortBy(c => (c.kind, c.verdict, c.name))
+    Found(
+      found,
+      Coverage(
+        modules = model.sources.filter(_.production).map(_.module).distinct.size,
+        sources = model.sources.count(_.production),
+        classes = tops.size,
+        methods = methods.scanned,
+        entryClasses = entries.size,
+        implicitMethods = methods.implicitKept
+      )
+    )
+  }
+
+  private val NoUsers = (false, false)
+
+  private def simple(top: String): String = top.substring(top.lastIndexOf('.') + 1)
+
+  private def usersOf(uses: Iterable[(String, Boolean)]): Users =
+    uses.groupMapReduce(_._1)(use => if (use._2) (false, true) else (true, false))((a, b) => (a._1 || b._1, a._2 || b._2))
+
+  /** Each source's names' owners, and each production source's class files and same-file uses. */
+  private def ownershipOf(model: Model): Ownership = {
+    val read = model.sources.map(readSource)
+    Ownership(read.flatMap(_.owner).toMap, read.flatMap(_.sameFile).toSet, read.flatMap(_.classFiles))
+  }
+
+  final private case class SourceRead(
+      owner: Seq[(String, Owner)],
+      sameFile: Set[(String, String)],
+      classFiles: Seq[(ClassReferences.Compiled, Owner, Source)])
+
+  private def readSource(source: Source): SourceRead = {
+    val tops = Coupling.topLevel(source.names.toSet.map(Coupling.normalize))
+    val owner =
+      source.names.map(n => n -> Owner(tops(Coupling.normalize(n)), source.module, source.path, source.production, source.testSide))
+    if (!source.production) SourceRead(owner, Set.empty, Nil)
+    else {
+      val binaryTops = source.binaries.flatMap { case (binary, name) =>
+        tops.get(Coupling.normalize(name)).map(binary -> _)
+      }
+      // each class file to the top-level class it folds into (a nested, companion or anonymous class to its own)
+      val classFiles = source.compiled.flatMap { c =>
+        Coupling.foldBinary(c.name, binaryTops).map { top =>
+          (c, Owner(top, source.module, source.path, production = true, testSide = false), source)
+        }
+      }
+      SourceRead(owner, sameFileUses(source, tops.values.toSet, binaryTops), classFiles)
+    }
+  }
+
+  /** The top-level classes (their `source.path -> top` pairs' second halves) a production source's classes use of each
+    * other: from its class files, and an inline macro (a Quill quotation) may leave no trace of a type in the class
+    * files, so a sibling's use of it in the text counts too.
+    */
+  private def sameFileUses(source: Source, tops: Set[String], binaryTops: Map[String, String]): Set[(String, String)] =
+    if (tops.size > 1)
+      Coupling.sameFileEdges(source.compiled, binaryTops) ++ tops.filter(t => referencedInText(source.text, t)).map(t => source.path -> t)
+    else Set.empty
+
+  /** Each top-level class a class of another top-level class depends on, with whether the dependent is test-side. */
+  private def classUses(model: Model, owner: Map[String, Owner]): Seq[(String, Boolean)] =
+    model.dependencies.flatMap { case (from, to) =>
+      (owner.get(from), owner.get(to)) match {
+        case (Some(f), Some(t)) if f.top != t.top => Some(t.top -> f.testSide)
+        case _                                    => None
+      }
+    }
+
+  /** Each used name with whether its user is test-side. Zinc records no used names for a Java source: every identifier
+    * its text holds but a method's declaration counts.
+    */
+  private def nameUses(model: Model, owner: Map[String, Owner]): Seq[(String, Boolean)] =
+    model.usedNames.toSeq.flatMap { case (cls, used) =>
+      val testSide = owner.get(cls).forall(_.testSide)
+      used.map(_ -> testSide)
+    } ++ model.sources.filter(_.path.endsWith(".java")).flatMap(s => javaUses(s.text).map(_ -> s.testSide))
+
+  final private case class MethodsRead(candidates: Seq[Candidate], scanned: Int, implicitKept: Int)
+
+  /** The public methods no class uses: of each production class file whose top-level class is live (`dead`: the
+    * unreferenced and test-only classes, reported with their classes, not on their own) but an anonymous class's.
+    */
+  private def methodsOf(
+      classFiles: Seq[(ClassReferences.Compiled, Owner, Source)],
+      dead: Set[String],
+      nameUsers: Users,
+      implicitOf: Map[String, Set[String]],
+      entryPoints: EntryPoints): MethodsRead = {
+    val supertypes = Supertypes(classFiles.map { case (c, _, _) => c.name -> c }.toMap, entryPoints)
+    val reads = classFiles.map { case (c, o, s) =>
+      if (dead(o.top) || c.name.contains("$anon")) MethodsRead(Nil, 0, 0)
+      else classMethods(c, o, s, supertypes, implicitOf.getOrElse(s.path, Set.empty), nameUsers)
+    }
+    MethodsRead(reads.flatMap(_.candidates), reads.map(_.scanned).sum, reads.map(_.implicitKept).sum)
+  }
+
+  private def classMethods(
+      c: ClassReferences.Compiled,
+      o: Owner,
+      s: Source,
+      supertypes: Supertypes,
+      implicits: Set[String],
+      nameUsers: Users): MethodsRead = {
+    val accessors = c.shape.fields.map(f => LazyField.replaceFirstIn(f.name, "")).toSet
+    lazy val inherited = supertypes.inheritedMethods(c.name)
+    // a `@targetName("x")` method is `x` in its class file and its source name to every caller
+    lazy val renamed = TargetName.findAllMatchIn(s.text).map(_.group(1)).toSet
+    // a companion class's static forwarders mirror its object's methods, which are read on the object itself
+    val forwarders = supertypes.isOwn(c.name + "$")
+    val declared = c.shape.methods.collect {
+      case m
+          if isDeclared(m.name, m.flags) && !(forwarders && (m.flags & Static) != 0) && !accessors(m.name) &&
+            !inherited(m.name) && !renamed(m.name) =>
+        m.name
+    }.distinct
+    val (kept, read) = declared.partition(m => implicits(m) || m.startsWith("given_"))
+    val candidates = read.flatMap(m =>
+      verdict(nameUsers.getOrElse(m, NoUsers)).map(v =>
+        Candidate("method", v, s"${Coupling.normalize(c.name)}.$m", o.module, o.source)))
+    MethodsRead(candidates, declared.size, kept.size)
+  }
+
+  /** The class files of our own classes by binary name, and what their supertypes declare. */
+  final private case class Supertypes(byBinary: Map[String, ClassReferences.Compiled], entryPoints: EntryPoints) {
+    def isOwn(binary: String): Boolean = byBinary.contains(binary)
+
+    /** The methods a library supertype of `name` declares (its override is the library's to call) and those our own
+      * supertypes declare: a trait's method is reported on the trait, not on each class that carries its mixin
+      * forwarder.
+      */
+    def inheritedMethods(name: String): Set[String] =
+      (librarySupers(name, Set.empty) - "java.lang.Object").flatMap(entryPoints.libraryMethods) ++
+        ownSuperMethods(name, Set.empty)
+
     // the library supertypes of a class: walked up through our own classes' superclasses and interfaces
-    def librarySupers(name: String, seen: Set[String]): Set[String] =
+    private def librarySupers(name: String, seen: Set[String]): Set[String] =
       if (seen(name)) Set.empty
       else
         byBinary.get(name) match {
@@ -200,9 +297,8 @@ object DeadCode {
               .toSet
               .flatMap((p: String) => librarySupers(p, seen + name))
         }
-    // the methods our own supertypes of a class declare: a trait's method is reported on the trait, not on each class
-    // that carries its mixin forwarder
-    def ownSuperMethods(name: String, seen: Set[String]): Set[String] = byBinary.get(name) match {
+
+    private def ownSuperMethods(name: String, seen: Set[String]): Set[String] = byBinary.get(name) match {
       case None    => Set.empty
       case Some(c) =>
         (c.shape.superName +: c.shape.interfaces)
@@ -210,46 +306,6 @@ object DeadCode {
           .toSet
           .flatMap((p: String) => byBinary(p).shape.methods.map(_.name).toSet ++ ownSuperMethods(p, seen + name))
     }
-    var scanned = 0
-    var implicitKept = 0
-    val methods = classFiles.flatMap { case (c, o, s) =>
-      if (dead(o.top) || c.name.contains("$anon")) Nil
-      else {
-        val accessors = c.shape.fields.map(f => LazyField.replaceFirstIn(f.name, "")).toSet
-        lazy val inherited =
-          (librarySupers(c.name, Set.empty) - "java.lang.Object").flatMap(entryPoints.libraryMethods) ++
-            ownSuperMethods(c.name, Set.empty)
-        // a `@targetName("x")` method is `x` in its class file and its source name to every caller
-        lazy val renamed = TargetName.findAllMatchIn(s.text).map(_.group(1)).toSet
-        val implicits = implicitOf.getOrElse(s.path, Set.empty)
-        // a companion class's static forwarders mirror its object's methods, which are read on the object itself
-        val forwarders = byBinary.contains(c.name + "$")
-        val declared = c.shape.methods.collect {
-          case m
-              if isDeclared(m.name, m.flags) && !(forwarders && (m.flags & Static) != 0) && !accessors(m.name) &&
-                !inherited(m.name) && !renamed(m.name) =>
-            m.name
-        }.distinct
-        scanned += declared.size
-        val (kept, read) = declared.partition(m => implicits(m) || m.startsWith("given_"))
-        implicitKept += kept.size
-        read.flatMap(m =>
-          verdict(nameUsers(m)).map(v =>
-            Candidate("method", v, s"${Coupling.normalize(c.name)}.$m", o.module, o.source)))
-      }
-    }
-    val found = (classes ++ methods).distinct.sortBy(c => (c.kind, c.verdict, c.name))
-    Found(
-      found,
-      Coverage(
-        modules = model.sources.filter(_.production).map(_.module).distinct.size,
-        sources = model.sources.count(_.production),
-        classes = tops.size,
-        methods = scanned,
-        entryClasses = entries.size,
-        implicitMethods = implicitKept
-      )
-    )
   }
 
   /** Whether `text` names the top-level class `top` other than where it is defined (`class X`, `object X`). */

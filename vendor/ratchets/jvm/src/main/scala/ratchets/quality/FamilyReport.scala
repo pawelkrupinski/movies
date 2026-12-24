@@ -117,55 +117,74 @@ object FamilyReport {
   def explained(healths: Seq[Health], limits: Limits): Seq[String] =
     Families.ranked(healths, limits).flatMap { h =>
       val key = h.family.root.id
-      def line(what: String, where: String, detail: String) = s"family\t$key\t$what\t$where\t$detail"
-      def kind(t: TypeDef) = if (t.production) "production" else if (t.scenario) "test, scenario data" else "test"
-      val forwarding = h.forwardingBases.map(_.name).mkString(" / ")
-      Seq(
-        line(
-          "score",
-          h.family.root.where,
-          s"${h.score}: smell ${h.smell} over ${h.judged} judged of ${h.members} members (${h.production} " +
-            s"production, ${h.scenario} scenario-data stubs), bypass ${h.bypassing.size} of ${h.wrapping.size} " +
-            s"wrappers; " + h.contributions.map((k, c) => f"${said(k)} $c%.0f").mkString(", ")
-        ),
-        line("dominant", h.family.root.where, s"${h.dominant.fold("none")(said)}: ${why(h)}")
-      ) ++
-        contributors(h)
-          .take(Contributors)
-          .map((m, p) => line("contributor", m.where, s"${label(m)} (${kind(m)}): $p points")) ++
-        breakdown(h, limits.minimum).map(b =>
-          line(
-            "branch",
-            b.family.root.where,
-            s"${b.family.root.name}: score ${b.score}, smell ${b.smell} over ${b.judged} judged of ${b.members} " +
-              s"members; ${b.dominant.fold("no smell")(d => s"${said(d)}: ${why(b)}")}"
-          )) ++
-        h.family.bases.map(b =>
-          line(if (h.forwardingBases.contains(b)) "forwarding-base" else "base", b.where, b.id)) ++
-        h.family.members.map(m => line("member", m.where, s"${label(m)} (${kind(m)})")) ++
-        h.clones.map(c =>
-          line(
-            "clone",
-            c.copies.map(copy => s"${copy.member.path}:${copy.startLine}-${copy.endLine}").mkString(" "),
-            s"${c.tokens} tokens over ${c.members.size} members"
-          )) ++
-        h.concepts.map(c =>
-          line(
-            "concept",
-            c.copies.map((t, helper) => s"${t.path}:${helper.line}").mkString(" "),
-            s"${c.name} in ${c.members.size} members")) ++
-        h.bypassing.map(b =>
-          line(
-            "bypass",
-            b.where,
-            s"${label(b)} wraps the family's type but extends ${b.parents.mkString(", ")}, not $forwarding")) ++
-        h.overLimit.map((t, o) => line("over-limit", s"${t.path}:${o.line}", s"${label(t)}.${o.name}: ${o.what}")) ++
-        h.drifting.map(d =>
-          line(
-            "drift",
-            d.fakes.map(_.where).mkString(" "),
-            s"${d.shape}: ${d.fakes.map(label).mkString(", ")} (test) copy ${d.production.map(label).mkString(", ")} " +
-              "(production)"
-          ))
+      scoreLines(h, key, limits) ++ structureLines(h, key) ++ findingLines(h, key)
     }
+
+  private def line(key: String, what: String, where: String, detail: String) = s"family\t$key\t$what\t$where\t$detail"
+
+  private def kind(t: TypeDef) = if (t.production) "production" else if (t.scenario) "test, scenario data" else "test"
+
+  /** The score, the dominant component, the top contributors and each branch's own score. */
+  private def scoreLines(h: Health, key: String, limits: Limits): Seq[String] =
+    Seq(
+      line(
+        key,
+        "score",
+        h.family.root.where,
+        s"${h.score}: smell ${h.smell} over ${h.judged} judged of ${h.members} members (${h.production} " +
+          s"production, ${h.scenario} scenario-data stubs), bypass ${h.bypassing.size} of ${h.wrapping.size} " +
+          s"wrappers; " + h.contributions.map((k, c) => f"${said(k)} $c%.0f").mkString(", ")
+      ),
+      line(key, "dominant", h.family.root.where, s"${h.dominant.fold("none")(said)}: ${why(h)}")
+    ) ++
+      contributors(h)
+        .take(Contributors)
+        .map((m, p) => line(key, "contributor", m.where, s"${label(m)} (${kind(m)}): $p points")) ++
+      breakdown(h, limits.minimum).map(b =>
+        line(
+          key,
+          "branch",
+          b.family.root.where,
+          s"${b.family.root.name}: score ${b.score}, smell ${b.smell} over ${b.judged} judged of ${b.members} " +
+            s"members; ${b.dominant.fold("no smell")(d => s"${said(d)}: ${why(b)}")}"
+        ))
+
+  /** The family's bases and members. */
+  private def structureLines(h: Health, key: String): Seq[String] =
+    h.family.bases.map(b =>
+      line(key, if (h.forwardingBases.contains(b)) "forwarding-base" else "base", b.where, b.id)) ++
+      h.family.members.map(m => line(key, "member", m.where, s"${label(m)} (${kind(m)})"))
+
+  /** The clones, concepts, bypassing wrappers, over-limit members and drifting fakes. */
+  private def findingLines(h: Health, key: String): Seq[String] = {
+    val forwarding = h.forwardingBases.map(_.name).mkString(" / ")
+    h.clones.map(c =>
+      line(
+        key,
+        "clone",
+        c.copies.map(copy => s"${copy.member.path}:${copy.startLine}-${copy.endLine}").mkString(" "),
+        s"${c.tokens} tokens over ${c.members.size} members"
+      )) ++
+      h.concepts.map(c =>
+        line(
+          key,
+          "concept",
+          c.copies.map((t, helper) => s"${t.path}:${helper.line}").mkString(" "),
+          s"${c.name} in ${c.members.size} members")) ++
+      h.bypassing.map(b =>
+        line(
+          key,
+          "bypass",
+          b.where,
+          s"${label(b)} wraps the family's type but extends ${b.parents.mkString(", ")}, not $forwarding")) ++
+      h.overLimit.map((t, o) => line(key, "over-limit", s"${t.path}:${o.line}", s"${label(t)}.${o.name}: ${o.what}")) ++
+      h.drifting.map(d =>
+        line(
+          key,
+          "drift",
+          d.fakes.map(_.where).mkString(" "),
+          s"${d.shape}: ${d.fakes.map(label).mkString(", ")} (test) copy ${d.production.map(label).mkString(", ")} " +
+            "(production)"
+        ))
+  }
 }

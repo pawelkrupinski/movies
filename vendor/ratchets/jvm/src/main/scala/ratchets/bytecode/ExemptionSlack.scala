@@ -41,10 +41,9 @@ package ratchets.bytecode
   * The estimate is the targets left after the suggested cuts (the union rule: what remains, each collaborator once); a
   * fold leaves none. An exemption within the limit after its cut may be stale; a frozen row a candidate cut.
   *
-  * Ported from the earlier standalone tool, where it read `class` rows only; core has none, so it reads every
-  * fan-out exemption naming one class and every frozen fan-out row. Compiled twice, as Coupling.scala is: into the
-  * build and into common's tests (ExemptionSlackSpec, which replays the captured real classes:
-  * [[ExemptionSlackCapture]]).
+  * Ported from the earlier standalone tool, where it read `class` rows only; a repository may have none, so it reads every
+  * fan-out exemption naming one class and every frozen fan-out row. Its spec (ExemptionSlackSpec) replays the
+  * captured real classes: [[ExemptionSlackCapture]].
   */
 object ExemptionSlack {
 
@@ -261,92 +260,22 @@ object ExemptionSlack {
     * slack cannot be read.
     */
   def of(s: Subject): Slack = {
-    val cls = s.cls
-    def own(c: ClassReferences.Compiled): Boolean = c.name == cls || c.name == cls + "$"
-    if (!s.compiled.exists(own)) throw new IllegalArgumentException(s"no class file of $cls was read")
-    val accessors = s.compiled.filter(own).flatMap(_.shape.fields).map(_.name).toSet
-    // (method of the source, compiled method): a nested or anonymous class is one method, named after it
-    val methods = s.compiled.flatMap { c =>
-      c.shape.methods
-        .filterNot(m => own(c) && m.descriptor.startsWith("()") && accessors(m.name))
-        .map(m => (if (own(c)) enclosing(cls, m.name) else c.name.stripPrefix(cls), m))
-    }
-    def targetsOf(names: Iterable[String]): Set[String] = names.flatMap(s.targetOf.get).toSet
-    val building = methods.filter { case (n, _) => BinaryNames.Initialisers(n) }.map(_._2)
-    val constructors = s.compiled.filter(_.name == cls).flatMap(_.shape.methods.filter(_.name == "<init>"))
-    val parameters =
-      targetsOf(constructors.flatMap(m => ClassReferences.Signatures.types(m.descriptor).map(_.replace('/', '.'))))
-    val held = targetsOf(s.compiled.filter(own).flatMap(_.shape.fields).flatMap(_.types))
-    val usedBy: Map[String, Set[String]] = methods
-      .filterNot { case (n, _) => BinaryNames.Initialisers(n) }
-      .flatMap { case (n, m) => targetsOf(m.uses).map(_ -> n) }
-      .groupBy(_._1)
-      .map { case (t, ns) => t -> ns.map(_._2).toSet }
-    val uses = s.targets.toSeq.sorted.map { t =>
-      Use(
-        t,
-        usedBy.getOrElse(t, Set.empty[String]),
-        Set(
-          Option.when(parameters(t))(Contact.Parameter),
-          Option.when(building.exists(m => targetsOf(m.calls.map(_.takeWhile(_ != '#')))(t)))(Contact.CalledWhileBuilt),
-          Option.when(building.exists(m => targetsOf(m.uses)(t)))(Contact.BuiltWith),
-          Option.when(held(t))(Contact.Held),
-          Option.when(
-            building.exists(m =>
-              targetsOf(m.calls.collect { case c if c.endsWith("#<init>") => c.stripSuffix("#<init>") })(t)))(
-            Contact.Constructed)
-        ).flatten,
-        s.required.get(t)
-      )
-    }
-    val ownMethods = methods.map(_._1).filterNot(BinaryNames.Initialisers).toSet
+    if (!s.compiled.exists(isOwn(s.cls, _))) throw new IllegalArgumentException(s"no class file of ${s.cls} was read")
+    val read = touches(s)
+    val uses = read.uses
     val used = uses.filter(_.methods.nonEmpty)
-    // a group used by one method only is that method's orchestration, no evidence of one concept: not co-used; a
-    // required seam or the class's own state is in no group (wrapping it into a helper only moves it)
-    val coUsed = used
-      .filter(_.cuttable)
-      .groupBy(_.methods)
-      .collect { case (ms, group) if ms.size >= MinimumCoUsingMethods && group.size > 1 => group.map(_.target).sorted }
-      .toSeq
-      .sortBy(_.min) // each group is sorted: its first is its minimum
-    val groupCuts = coUsed.map(g => g -> groupCut(s, g, usedBy.getOrElse(g.min, Set.empty)))
-    val grouped = groupCuts.filter(_._2.falls).flatMap(_._2.removed).toSet
+    val coUsed = coUsedGroups(used)
+    val groupCuts = coUsed.map(g => groupCut(s, g, read.usedBy.getOrElse(g.min, Set.empty)))
+    val grouped = groupCuts.filter(_.falls).flatMap(_.removed).toSet
     // each cuttable collaborator whose methods another's strictly cover: that one hands it out (reached through), or
     // does not
     val covered = coveredBy(s, used, grouped)
     val through = covered.collect { case (a, b, true) => (a, b) }
-    val products = uses.filter(_.builtHere).map(_.target).toSet
-    def build(holder: String): Int = (products -- s.fanOuts.getOrElse(holder, Set.empty[String])).size
-    val passThroughs = uses.filter(u => u.cuttable && u.passThrough).map(_.target)
     val cuts =
-      (if (passThroughs.isEmpty) Nil
-       else
-         Seq(
-           Cut(
-             s"take what ${quoted(passThroughs)} ${if (passThroughs.size == 1) "is" else "are"} forwarded into, not " +
-               (if (passThroughs.size == 1) "it" else "them"),
-             passThroughs.toSet,
-             s.holders.map(h => h -> build(h))
-           ))) ++
-        uses
-          .filter(u => u.cuttable && u.buildsAnother)
-          .map(u => Cut(s"take what `${BinaryNames.simple(u.target)}` builds, not `${BinaryNames.simple(u.target)}`", Set(u.target))) ++
-        groupCuts.map(_._2) ++
+      passThroughCut(s, uses) ++ buildsAnotherCuts(uses) ++ groupCuts ++
         through.map { case (a, b) => Cut(s"ask `${BinaryNames.simple(b)}` for what `${BinaryNames.simple(a)}` answers", Set(a)) }
-    // only forwards: every collaborator a pass-through or a product built here, and no method of its own
-    val forwardsOnly = uses.nonEmpty && uses.forall(u => u.passThrough || u.builtHere) && ownMethods.isEmpty
-    val fold = Option.when(forwardsOnly)(
-      Cut(
-        "fold the class away: it only forwards" +
-          (if (products.isEmpty) "" else s"; its holders build ${quoted(products.toSeq.sorted)} themselves"),
-        s.targets,
-        s.holders.map { h =>
-          val before = s.fanOuts.getOrElse(h, Set.empty[String])
-          h -> ((before - cls ++ products).size - before.size)
-        }
-      ))
     Slack(
-      cls,
+      s.cls,
       s.source,
       s.targets.size,
       uses,
@@ -354,7 +283,106 @@ object ExemptionSlack {
       through,
       covered.collect { case (a, b, false) => (a, b) },
       cuts,
-      fold)
+      foldAway(s, uses, read.ownMethods))
+  }
+
+  private def isOwn(cls: String, c: ClassReferences.Compiled): Boolean = c.name == cls || c.name == cls + "$"
+
+  private def targetsOf(s: Subject, names: Iterable[String]): Set[String] = names.flatMap(s.targetOf.get).toSet
+
+  /** What `s`'s class files show of how the class touches each collaborator. */
+  final private case class Touches(usedBy: Map[String, Set[String]], ownMethods: Set[String], uses: Seq[Use])
+
+  private def touches(s: Subject): Touches = {
+    val cls = s.cls
+    val accessors = s.compiled.filter(isOwn(cls, _)).flatMap(_.shape.fields).map(_.name).toSet
+    // (method of the source, compiled method): a nested or anonymous class is one method, named after it
+    val methods = s.compiled.flatMap { c =>
+      c.shape.methods
+        .filterNot(m => isOwn(cls, c) && m.descriptor.startsWith("()") && accessors(m.name))
+        .map(m => (if (isOwn(cls, c)) enclosing(cls, m.name) else c.name.stripPrefix(cls), m))
+    }
+    val building = methods.filter { case (n, _) => BinaryNames.Initialisers(n) }.map(_._2)
+    val constructors = s.compiled.filter(_.name == cls).flatMap(_.shape.methods.filter(_.name == "<init>"))
+    val parameters =
+      targetsOf(s, constructors.flatMap(m => ClassReferences.Signatures.types(m.descriptor).map(_.replace('/', '.'))))
+    val held = targetsOf(s, s.compiled.filter(isOwn(cls, _)).flatMap(_.shape.fields).flatMap(_.types))
+    val usedBy: Map[String, Set[String]] = methods
+      .filterNot { case (n, _) => BinaryNames.Initialisers(n) }
+      .flatMap { case (n, m) => targetsOf(s, m.uses).map(_ -> n) }
+      .groupBy(_._1)
+      .map { case (t, ns) => t -> ns.map(_._2).toSet }
+    val uses = s.targets.toSeq.sorted.map { t =>
+      Use(t, usedBy.getOrElse(t, Set.empty[String]), contactsOf(s, t, parameters, held, building), s.required.get(t))
+    }
+    Touches(usedBy, methods.map(_._1).filterNot(BinaryNames.Initialisers).toSet, uses)
+  }
+
+  /** How the class touches `target` besides calling it in a method: `building` the methods that run while it is built,
+    * `parameters` the targets its constructor takes, `held` the targets a field holds.
+    */
+  private def contactsOf(
+      s: Subject,
+      target: String,
+      parameters: Set[String],
+      held: Set[String],
+      building: Seq[ClassReferences.Method]): Set[Contact] =
+    Set(
+      Option.when(parameters(target))(Contact.Parameter),
+      Option.when(building.exists(m => targetsOf(s, m.calls.map(_.takeWhile(_ != '#')))(target)))(Contact.CalledWhileBuilt),
+      Option.when(building.exists(m => targetsOf(s, m.uses)(target)))(Contact.BuiltWith),
+      Option.when(held(target))(Contact.Held),
+      Option.when(
+        building.exists(m =>
+          targetsOf(s, m.calls.collect { case c if c.endsWith("#<init>") => c.stripSuffix("#<init>") })(target)))(
+        Contact.Constructed)
+    ).flatten
+
+  // a group used by one method only is that method's orchestration, no evidence of one concept: not co-used; a
+  // required seam or the class's own state is in no group (wrapping it into a helper only moves it)
+  private def coUsedGroups(used: Seq[Use]): Seq[Seq[String]] =
+    used
+      .filter(_.cuttable)
+      .groupBy(_.methods)
+      .collect { case (ms, group) if ms.size >= MinimumCoUsingMethods && group.size > 1 => group.map(_.target).sorted }
+      .toSeq
+      .sortBy(_.min) // each group is sorted: its first is its minimum
+
+  /** The cut that takes what the cuttable pass-throughs are forwarded into, not them; each holder builds what it takes. */
+  private def passThroughCut(s: Subject, uses: Seq[Use]): Seq[Cut] = {
+    val passThroughs = uses.filter(u => u.cuttable && u.passThrough).map(_.target)
+    val products = uses.filter(_.builtHere).map(_.target).toSet
+    def build(holder: String): Int = (products -- s.fanOuts.getOrElse(holder, Set.empty[String])).size
+    if (passThroughs.isEmpty) Nil
+    else
+      Seq(
+        Cut(
+          s"take what ${quoted(passThroughs)} ${if (passThroughs.size == 1) "is" else "are"} forwarded into, not " +
+            (if (passThroughs.size == 1) "it" else "them"),
+          passThroughs.toSet,
+          s.holders.map(h => h -> build(h))
+        ))
+  }
+
+  private def buildsAnotherCuts(uses: Seq[Use]): Seq[Cut] =
+    uses
+      .filter(u => u.cuttable && u.buildsAnother)
+      .map(u => Cut(s"take what `${BinaryNames.simple(u.target)}` builds, not `${BinaryNames.simple(u.target)}`", Set(u.target)))
+
+  /** The fold, when every collaborator is a pass-through or a product built here and the class has no method of its own. */
+  private def foldAway(s: Subject, uses: Seq[Use], ownMethods: Set[String]): Option[Cut] = {
+    val products = uses.filter(_.builtHere).map(_.target).toSet
+    val forwardsOnly = uses.nonEmpty && uses.forall(u => u.passThrough || u.builtHere) && ownMethods.isEmpty
+    Option.when(forwardsOnly)(
+      Cut(
+        "fold the class away: it only forwards" +
+          (if (products.isEmpty) "" else s"; its holders build ${quoted(products.toSeq.sorted)} themselves"),
+        s.targets,
+        s.holders.map { h =>
+          val before = s.fanOuts.getOrElse(h, Set.empty[String])
+          h -> ((before - s.cls ++ products).size - before.size)
+        }
+      ))
   }
 
   /** A co-used group's cut: when one member already holds the rest, the methods using them (`methods`) could move into
@@ -409,7 +437,7 @@ object ExemptionSlack {
           .orElse(targets.toSeq.sorted.find(t => g.supertypes.getOrElse(t, Set.empty[String])(top)))
     }
 
-  private def quoted(ts: Seq[String]): String = ts.map(t => s"`${BinaryNames.simple(t)}`").mkString(", ")
+  private[bytecode] def quoted(ts: Seq[String]): String = ts.map(t => s"`${BinaryNames.simple(t)}`").mkString(", ")
 
   /** The markdown report of every class's slack; `why`: each collaborator's verdict (collaborators.tsv's); `preface`:
     * lines after the summary (the required seams and how many controllers hold each). Refuses
@@ -419,67 +447,6 @@ object ExemptionSlack {
       slacks: Seq[Slack],
       why: String => String,
       limit: Int = Coupling.DefaultFanOutLimit,
-      preface: Seq[String] = Nil): String = {
-    if (slacks.isEmpty) throw new IllegalArgumentException("no exempt or frozen class was read: nothing measured")
-    val within = slacks.filter(_.after <= limit)
-    def estimate(s: Slack): String =
-      s"${s.fanOut} -> ${if (s.folds) "fold away" else s.after.toString}" +
-        (if (s.suggested.isEmpty) "" else s", sum ${if (s.sum > 0) "+" else ""}${s.sum}")
-    val out = Seq.newBuilder[String]
-    out += "# Exemption slack"
-    out += ""
-    out += s"Every fan-out exemption naming one class and every frozen `fanout` row: its collaborators, which of them " +
-      s"it could give up, and its estimated fan-out after that cut, with the summed fan-out's change (the class's " +
-      s"and every class the cut adds to; a cut whose sum does not fall is not suggested). ${slacks.size} classes " +
-      s"read (${slacks.count(_.source != Frozen)} exemptions, ${slacks.count(_.source == Frozen)} frozen rows); " +
-      s"${within.size} would come within the limit ($limit)" +
-      (if (within.isEmpty) "."
-       else ": " + within.map(s => s"`${BinaryNames.simple(s.cls)}` ${estimate(s)}").mkString(", ") + ".")
-    if (preface.nonEmpty) { out += ""; out ++= preface }
-    slacks.sortBy(s => (s.after - s.fanOut, s.cls)).foreach { s =>
-      val verdict =
-        if (s.after > limit) ""
-        else
-          s.source match {
-            case Exempted(_) => " (within the limit: the exemption may be stale)"
-            case Frozen      => " (within the limit: a candidate cut)"
-          }
-      out += ""
-      out += s"## `${s.cls}`, ${s.source.label}: ${estimate(s)}$verdict"
-      out += ""
-      s.uses.foreach { u =>
-        val flags = u.required
-          .map(r => s"**required** ($r): never cut")
-          .toSeq ++ (if (u.required.nonEmpty) Nil
-                     else if (u.ownState)
-                       Seq("own state: the class builds or keeps it itself -- no cut (wrapping it into a helper only moves it)")
-                     else
-                       Seq(
-                         if (u.passThrough) Some("**pass-through**: only forwarded into a constructor or factory")
-                         else None,
-                         if (u.buildsAnother) Some("**builds another**: used only while the class is built") else None,
-                         if (u.builtHere)
-                           Some(
-                             "built here: constructed while the class is built (inject it instead; it stays counted)")
-                         else None,
-                         s.coUsed
-                           .find(_.contains(u.target))
-                           .map(g => s"**co-used** with ${quoted(g.filter(_ != u.target))}"),
-                         s.through
-                           .find(_._1 == u.target)
-                           .map(b => s"**reached through** `${BinaryNames.simple(b._2)}`, which hands it out"),
-                         s.beside.find(_._1 == u.target).map(b => s"only beside `${BinaryNames.simple(b._2)}`")
-                       ).flatten)
-        val where = if (u.methods.isEmpty) "no method" else u.methods.toSeq.sorted.mkString(", ")
-        out += s"- `${u.target}` (${why(u.target)}): $where${if (flags.isEmpty) "" else " -- " + flags.mkString("; ")}"
-      }
-      def listed(cuts: Seq[Cut]): String = cuts.map(c => s"${c.description} (${c.effect})").mkString("; ")
-      out += ""
-      out += (if (s.suggested.isEmpty) "Suggested cut: none found -- no cut lowers the summed fan-out."
-              else s"Suggested cut (${estimate(s)}): ${listed(s.suggested)}.")
-      if (s.withheld.nonEmpty)
-        out += s"Not suggested (the summed fan-out does not fall): ${listed(s.withheld)}."
-    }
-    out.result().mkString("\n") + "\n"
-  }
+      preface: Seq[String] = Nil): String =
+    ExemptionSlackText.report(slacks, why, limit, preface)
 }

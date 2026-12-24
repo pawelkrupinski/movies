@@ -189,25 +189,27 @@ object PartialCalls {
     /** The names a source declares (a val, var or parameter) with a type or constructor of a [[TotalGetHolders]]
       * holder.
       */
-    private def totalGetHolders: Set[String] = {
-      def holder(t: Tree): Boolean = {
-        val head = t match {
-          case Term.New(init)                 => init.tpe.syntax
-          case Term.Apply.After_4_6_0(fun, _) => fun.syntax
-          case other                          => other.syntax
-        }
-        val simple = head.takeWhile(_ != '[').split('.').lastOption.getOrElse("")
-        (TotalGetHolders ++ rules.totalGetHolders).exists(simple.startsWith)
-      }
-      def names(pats: Seq[Pat]): Seq[String] = pats.collect { case v: Pat.Var => v.name.value }
+    private def totalGetHolders: Set[String] =
       tree
         .collect {
-          case v: Defn.Val if v.decltpe.exists(holder) || holder(v.rhs)  => names(v.pats)
-          case v: Defn.Var if v.decltpe.exists(holder) || holder(v.body) => names(v.pats)
-          case p: Term.Param if p.decltpe.exists(holder)                 => Seq(p.name.value)
+          case v: Defn.Val => if (v.decltpe.exists(holder) || holder(v.rhs)) names(v.pats) else Nil
+          case v: Defn.Var => if (v.decltpe.exists(holder) || holder(v.body)) names(v.pats) else Nil
+          case p: Term.Param if p.decltpe.exists(holder) => Seq(p.name.value)
         }
         .flatten
         .toSet
+
+    private def names(pats: Seq[Pat]): Seq[String] = pats.collect { case v: Pat.Var => v.name.value }
+
+    /** Whether a type, or the expression building a value, is one of a [[TotalGetHolders]] holder. */
+    private def holder(t: Tree): Boolean = {
+      val head = t match {
+        case Term.New(init)                 => init.tpe.syntax
+        case Term.Apply.After_4_6_0(fun, _) => fun.syntax
+        case other                          => other.syntax
+      }
+      val simple = head.takeWhile(_ != '[').split('.').lastOption.getOrElse("")
+      (TotalGetHolders ++ rules.totalGetHolders).exists(simple.startsWith)
     }
 
     /** The vals and defs of this source built from a Tapir endpoint (`val base = adminEndpoint.in("x")`), to a

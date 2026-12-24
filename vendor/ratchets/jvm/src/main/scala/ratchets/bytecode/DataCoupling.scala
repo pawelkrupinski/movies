@@ -19,8 +19,6 @@ import ratchets.bytecode.Coupling.{Exemptions, Graph}
   * type's logic is what its source gives it, and `datafanout` and `databag` count a type the class's source NAMES --
   * not one a schema derivation reaches or a type inference passes through. An id counts as the primitive it wraps
   * (`ClientId(value: UUID) extends AnyVal`, an opaque alias), so typing an id never makes a class look worse.
-  *
-  * Compiled twice, as Coupling.scala is.
   */
 object DataCoupling {
 

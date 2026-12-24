@@ -122,66 +122,90 @@ object QualityReport {
   def main(args: Array[String]): Unit = {
     val options = this.options(args, Seq("--root", "--rows", "--tasty-inputs", "--effects", "--touches"), Usage)
     val started = System.nanoTime
-    val root = Paths.get(options("--root"))
-    val rules = measureRules(root)
-    val dataTypes = parameterDataTypes(rules, options.get("--collaborators").map(Paths.get(_)))
-    val sources = productionSources(root, rules)
-    val testSources = TestClones.testSources(root, rules)
-    // CPD is one thread a run and the measure's longest part: the production and the test runs go beside the (parallel) parse
+    val run = new Run(options)
+    write(options("--rows"), run.rows)
+    options.get("--explain").foreach(write(_, run.explained))
+    options.get("--report").foreach(write(_, run.report))
+    options.get("--files").foreach(write(_, files(run.sources, run.measured)))
+    println(run.summary((System.nanoTime - started) / 1000000))
+    FamilyReport.pastLines(run.families, Families.Limits.Default).foreach(println)
+  }
+
+  /** CPD is one thread a run and the measure's longest part: the production and the test clone runs go beside the
+    * (parallel) parse, and the families' test sources are read beside it too, their production trees reused from it.
+    */
+  private def measureBesideCpd(
+      sources: Seq[SourceFile],
+      testSources: Seq[SourceFile],
+      rules: MeasureRules,
+      dataTypes: Option[Set[String]])
+      : (Measurement, Seq[Clones.Group], (Seq[Clones.Group], Long), (Seq[Families.Health], Seq[String])) = {
     val cpd = Executors.newFixedThreadPool(3)
-    val (measurement, groups, (testGroups, testCloneMillis), (families, familiesUnread)) =
-      try {
-        val clones = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
-        val testClones = cpd.submit { () =>
-          val testStarted = System.nanoTime
-          (TestClones.groups(testSources.map(s => s.path -> s.text)), (System.nanoTime - testStarted) / 1000000)
-        }
-        // the families' test sources are read beside the production parse, whose trees they then reuse
-        val familyTests = cpd.submit(() => Families.testRead(testSources, rules.knowledge.sql))
-        val all = measureAll(sources, rules, dataTypes)
-        (
-          all,
-          clones.get(),
-          testClones.get(),
-          Families.measureWith(Families.productionRead(sources, all.trees, rules.knowledge.sql) ++ familyTests.get()))
-      } finally cpd.shutdown()
+    try {
+      val clones = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
+      val testClones = cpd.submit { () =>
+        val testStarted = System.nanoTime
+        (TestClones.groups(testSources.map(s => s.path -> s.text)), (System.nanoTime - testStarted) / 1000000)
+      }
+      val familyTests = cpd.submit(() => Families.testRead(testSources, rules.knowledge.sql))
+      val all = measureAll(sources, rules, dataTypes)
+      (
+        all,
+        clones.get(),
+        testClones.get(),
+        Families.measureWith(Families.productionRead(sources, all.trees, rules.knowledge.sql) ++ familyTests.get()))
+    } finally cpd.shutdown()
+  }
+
+  /** One run's measurements, each read once, in the order the report depends on them (the quality rows read the effect
+    * sites `--effects` and `--touches` name), and the rows, explanation, report and summary written from them.
+    */
+  final private class Run(options: Map[String, String]) {
+    private val root = Paths.get(options("--root"))
+    private val rules = measureRules(root)
+    private val dataTypes = parameterDataTypes(rules, options.get("--collaborators").map(Paths.get(_)))
+    val sources: Seq[SourceFile] = productionSources(root, rules)
+    private val testSources = TestClones.testSources(root, rules)
+    private val (measurement, groups, (testGroups, testCloneMillis), (familyHealth, familiesUnread)) =
+      measureBesideCpd(sources, testSources, rules, dataTypes)
     if (familiesUnread.nonEmpty)
       throw new IllegalStateException(
         s"quality: families cannot read ${familiesUnread.size} source(s):\n${familiesUnread.mkString("\n")}")
-    val familyLimits = Families.Limits.Default
-    val pointMarkers = PointMarkers.of(testSources.map(s => s.path -> s.text)) match {
+    val families: Seq[Families.Health] = familyHealth
+    private val familyLimits = Families.Limits.Default
+    private val pointMarkers = PointMarkers.of(testSources.map(s => s.path -> s.text)) match {
       case Right(findings) => findings
       case Left(unread)    =>
         throw new IllegalStateException(
           s"quality: point markers cannot read ${unread.size} source(s):\n${unread.mkString("\n")}")
     }
-    val measured = measurement.methods
-    val effects =
+    val measured: Map[String, Seq[Measured]] = measurement.methods
+    private val effects =
       EffectMeasures.of(root, sources, measured, Paths.get(options("--effects")), Paths.get(options("--touches")))
-    val testMethods = rules.testMethodLines.map { limit =>
+    private val testMethods = rules.testMethodLines.map { limit =>
       limit -> TestClones.longMethods(
         inParallel(testSources)(s => s.path -> MethodMeasures.parse(s.path, s.text)),
         limit,
         rules)
     }
-    val everySource = allSources(root)
-    val valueClassLambdas = ValueClassLambdas.of(everySource.map(s => s.path -> s.text))
-    val listEmpties = ListEmpties.of(everySource.map(s => s.path -> s.text))
-    val optionalBooleans = OptionalBooleans.of(everySource.map(s => s.path -> s.text))
-    val ports = PortDecorators.declared(root)
-    val portLinks =
+    private val everySource = allSources(root)
+    private val valueClassLambdas = ValueClassLambdas.of(everySource.map(s => s.path -> s.text))
+    private val listEmpties = ListEmpties.of(everySource.map(s => s.path -> s.text))
+    private val optionalBooleans = OptionalBooleans.of(everySource.map(s => s.path -> s.text))
+    private val ports = PortDecorators.declared(root)
+    private val portLinks =
       if (ports.isEmpty) Map.empty[String, Map[String, Seq[Safety.Finding]]]
       else PortDecorators.measure(PortDecorators.sources(root, rules), ports)
-    val construction =
+    private val construction =
       options.get("--construction").map(sites => ConstructionIo.sites(Files.readAllLines(Paths.get(sites)).asScala.toSeq))
-    val listAppends = ListAppends.of(
+    private val listAppends = ListAppends.of(
       root,
       ListAppends.parseModules(Files.readAllLines(Paths.get(options("--tasty-inputs"))).asScala.toSeq),
       Set.empty)
-    write(
-      options("--rows"),
-      rows(sources, measured, dataTables(sources, DataTables.declared(root))) ++ cloneRows(groups) ++ valueClassRows(valueClassLambdas) ++ SafetyRows.rows(
-        measurement) ++
+
+    def rows: Seq[String] =
+      QualityReport.rows(sources, measured, dataTables(sources, DataTables.declared(root))) ++ cloneRows(groups) ++
+        valueClassRows(valueClassLambdas) ++ SafetyRows.rows(measurement) ++
         TestClones.rows(testSources.size, testGroups) ++ TypedIds.rows(measurement.stringIds) ++
         ListEmpties.rows(everySource.size, listEmpties) ++ ListAppends.rows(listAppends) ++
         JsonCursors.rows(measurement.jsonCursors) ++ Families.rows(families, familyLimits) ++
@@ -190,40 +214,29 @@ object QualityReport {
         (if (ports.isEmpty) Nil else PortDecorators.rows(portLinks)) ++
         construction.toSeq.flatMap(ConstructionIo.rows) ++
         testMethods.toSeq.flatMap(TestClones.lengthRows)
-    )
-    options
-      .get("--explain")
-      .foreach(
-        write(
-          _,
-          SafetyRows.explained(measurement) ++ TestClones.explained(testGroups) ++ TypedIds.explained(
-            measurement.stringIds) ++ ListEmpties.explained(listEmpties) ++ ListAppends.explained(listAppends) ++
-            JsonCursors.explained(measurement.jsonCursors) ++ FamilyReport.explained(families, familyLimits) ++
-            PointMarkers.explained(pointMarkers) ++ OptionalBooleans.explained(optionalBooleans) ++ effects.explained ++
-            HandJson.explained(measurement.handJson) ++ PortDecorators.explained(portLinks) ++
-            construction.toSeq.flatMap(ConstructionIo.explained)
-        ))
-    options
-      .get("--report")
-      .foreach(
-        write(
-          _,
-          report(sources, measured) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
-            FamilyReport.report(families, familyLimits, FamilyReport.Shown) ++ effects.report ++
-            construction.toSeq.flatMap(ConstructionIo.report) ++
-            testMethods.toSeq.flatMap(TestClones.longMethodReport)
-        ))
-    options.get("--files").foreach(write(_, files(sources, measured)))
-    val methodCount = measured.values.map(_.size).sum
-    val elapsed = (System.nanoTime - started) / 1000000
-    println(
-      s"quality: ${sources.size} sources, $methodCount methods, ${groups.size} clone groups, " +
+
+    /** One line for each safety finding, test clone copy, string id, empty List, List append and json cursor walk. */
+    def explained: Seq[String] =
+      SafetyRows.explained(measurement) ++ TestClones.explained(testGroups) ++
+        TypedIds.explained(measurement.stringIds) ++ ListEmpties.explained(listEmpties) ++
+        ListAppends.explained(listAppends) ++ JsonCursors.explained(measurement.jsonCursors) ++
+        FamilyReport.explained(families, familyLimits) ++ PointMarkers.explained(pointMarkers) ++
+        OptionalBooleans.explained(optionalBooleans) ++ effects.explained ++ HandJson.explained(measurement.handJson) ++
+        PortDecorators.explained(portLinks) ++ construction.toSeq.flatMap(ConstructionIo.explained)
+
+    def report: Seq[String] =
+      QualityReport.report(sources, measured) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
+        FamilyReport.report(families, familyLimits, FamilyReport.Shown) ++ effects.report ++
+        construction.toSeq.flatMap(ConstructionIo.report) ++
+        testMethods.toSeq.flatMap(TestClones.longMethodReport)
+
+    def summary(elapsedMillis: Long): String =
+      s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, " +
         s"${testSources.size} test sources, ${testGroups.size} test clone groups ($testCloneMillis ms), " +
         s"${valueClassLambdas.hits.size} value-class lambdas in ${valueClassLambdas.sources} sources, " +
         s"${listEmpties.size} empty Lists, ${listAppends.hits.size} List appends in ${listAppends.tastyFiles} TASTy files, " +
         s"${Families.ranked(families, familyLimits).size} families, ${Families.past(families, familyLimits).size} " +
-        s"past ${familyLimits.score}, $elapsed ms")
-    FamilyReport.pastLines(families, familyLimits).foreach(println)
+        s"past ${familyLimits.score}, $elapsedMillis ms"
   }
 
   /** Every production Scala source under `root`, sorted by path. */

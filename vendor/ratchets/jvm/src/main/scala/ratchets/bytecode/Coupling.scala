@@ -26,8 +26,8 @@ import ratchets.config.{AbstractnessBase, Knowledge}
   * use: that class keeps only the dependencies its class files confirm or no other class of the file accounts for
   * ([[withoutImportCharge]]) -- a helper class appended to a file inherits none of the file's imports.
   *
-  * Compiled twice: into the build (sbt 2's Scala 3) and into common's tests (CouplingSpec, under the project's Scala 3
-  * and tpolecat) -- so it is written to pass both.
+  * A consumer compiles it into a module of its own, so it is written to pass the strict flags of the build
+  * (jvm/build.sbt `consumerStrictness`).
   */
 object Coupling {
 
