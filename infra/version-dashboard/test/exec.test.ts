@@ -17,7 +17,10 @@ describe("a command that runs past its timeout", () => {
 describe("a command still running when the process shuts down", () => {
   it("is killed with everything it started, so no restart leaves it behind", async () => {
     const commands = createCommandRunner();
-    const run = commands.run(["sh", "-c", "sleep 30; echo never"], { timeoutMs: 60_000 });
+    let markStarted = () => {};
+    const started = new Promise<void>((resolve) => (markStarted = resolve));
+    const run = commands.run(["sh", "-c", "sleep 30 & echo started; wait; echo never"], { timeoutMs: 60_000, onLine: (line) => line === "started" && markStarted() });
+    await started; // the sleep is forked BEFORE the line: a group kill racing the shell's fork lets it survive
     expect(commands.killRunning()).toBe(1);
     const result = await Promise.race([run, new Promise<"hung">((resolve) => setTimeout(() => resolve("hung"), 5_000))]);
     expect(result).toMatchObject({ code: null, timedOut: false });
@@ -29,7 +32,10 @@ describe("two command runners", () => {
   it("each end only the commands they started: the running set is the runner's, not the module's", async () => {
     const mine = createCommandRunner();
     const other = createCommandRunner();
-    const run = other.run(["sh", "-c", "sleep 30; echo never"], { timeoutMs: 60_000 });
+    let markStarted = () => {};
+    const started = new Promise<void>((resolve) => (markStarted = resolve));
+    const run = other.run(["sh", "-c", "sleep 30 & echo started; wait; echo never"], { timeoutMs: 60_000, onLine: (line) => line === "started" && markStarted() });
+    await started; // the sleep is forked BEFORE the line: a group kill racing the shell's fork let the sleep survive and hold the pipe until the 15 s test timeout
     expect(mine.killRunning()).toBe(0);
     expect(other.killRunning()).toBe(1);
     expect(await run).toMatchObject({ timedOut: false, code: null });
