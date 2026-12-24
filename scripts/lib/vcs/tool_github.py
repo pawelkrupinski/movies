@@ -214,7 +214,13 @@ class InMemoryGh:
         answer = self.answer(list(command.argv)[1:])
         if answer.written:
             atomic.write_bytes(*answer.written)  # gh writes the file: the boundary's one effect
+        self.hold(answer.uploaded)
         return tool_process.Captured(answer.code, answer.stdout, answer.stderr)
+
+    def hold(self, uploaded: Sequence[Tuple[str, str, str]]) -> None:
+        """Each uploaded (tag, name, path) held as the release's asset: the boundary reads the file, as gh does."""
+        for tag, name, path in uploaded:
+            self.releases[tag][name] = Files.here().read_bytes(path)
 
     def run(self, command: tool_process.Command) -> int:
         return self.capture(command).code
@@ -237,21 +243,18 @@ class InMemoryGh:
         value = self.api[path]
         return Reply(0, jq_text(jq_path(value, jq)) if jq else json.dumps(value) + "\n", "")
 
-    def release_answer(self, assets: Dict[str, bytes], args: List[str], jq: Optional[str]) -> "Reply":
+    def release_answer(self, assets: Mapping[str, bytes], args: List[str], jq: Optional[str]) -> "Reply":
         if args[1] == "view":
             return self.view(assets, jq)
-        return self.download(assets, args) if args[1] == "download" else self.upload(assets, args[3:])
+        return self.download(assets, args) if args[1] == "download" else self.upload(assets, args[2], args[3:])
 
     @staticmethod
-    def upload(assets: Dict[str, bytes], paths: List[str]) -> "Reply":
-        """Each file held under its basename, as gh does (the boundary reads it); an asset already there refuses all."""
+    def upload(assets: Mapping[str, bytes], tag: str, paths: List[str]) -> "Reply":
+        """Each file to be held under its basename, as gh does; an asset already there refuses all."""
         names = [os.path.basename(path) for path in paths]
         if not paths or any(name in assets for name in names):
             return Reply(1, "", "asset under the same name already exists\n")
-        for name, path in zip(names, paths):
-            with open(path, "rb") as f:
-                assets[name] = f.read()
-        return Reply(0, "", "")
+        return Reply(0, "", "", uploaded=tuple((tag, name, path) for name, path in zip(names, paths)))
 
     @staticmethod
     def view(assets: Mapping[str, bytes], jq: Optional[str]) -> "Reply":
@@ -274,3 +277,4 @@ class Reply:
     stdout: str
     stderr: str
     written: Optional[Tuple[str, bytes]] = None
+    uploaded: Tuple[Tuple[str, str, str], ...] = ()   # (tag, asset name, path) an upload adds

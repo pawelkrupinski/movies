@@ -81,6 +81,12 @@ def summary(dry_run: bool, steps: Sequence[rp.Step], freed: Mapping[str, int], f
             f"failed {len(failed)}")
 
 
+def grep_argv(repo: str, runs: Sequence[str]) -> List[str]:
+    """git grep for the runs as whole words outside vendor/, each match printed alone."""
+    patterns = [arg for run in runs for arg in ("-e", run)]
+    return ["git", "-C", repo, "grep", "-h", "-o", "-w", "-F", *patterns, "--", ".", ":!vendor"]
+
+
 def plan_line(step: rp.Step, kilobytes: Optional[int]) -> str:
     size = gigabytes(kilobytes) if kilobytes is not None else "-"
     return f"{step.action.value}\t{step.key}\t{size}\t{step.why}"
@@ -184,11 +190,8 @@ class Shell:
 
     def cited(self, runs: Sequence[str]) -> Optional[FrozenSet[str]]:
         """The runs the repository names as a whole word outside vendor/; None when git grep failed."""
-        if not runs:
-            return frozenset()
-        patterns = [arg for run in runs for arg in ("-e", run)]
-        done = self.captured(["git", "-C", self.repo, "grep", "-h", "-o", "-w", "-F", *patterns, "--", ".", ":!vendor"], 300)
-        return frozenset(done.stdout.split()) & frozenset(runs) if done.code in (0, 1) else None  # 1: no match
+        done = self.captured(grep_argv(self.repo, runs), 300) if runs else tool_process.Captured(1, "", "")
+        return rp.cited_of(runs, done.code, done.stdout)
 
 
 class Releases:
@@ -238,16 +241,20 @@ class Prune:
         held = self.cache.held()
         world = self.world(held)
         steps = rp.plan(held, world, now)
-        sizes = {s.key: self.shell.kilobytes(os.path.join(self.cache.recordings, s.key)) for s in steps if s.removes}
-        for s in steps:
-            print(plan_line(s, sizes.get(s.key)), file=sys.stderr)
-        removing = [s for s in steps if s.removes]
-        if not o.dry_run:
-            self.cache.sweep()
-        failed = [] if o.dry_run else [s.key for s in removing if not self.applied(s, deadline)]
-        freed = {key: size for key, size in sizes.items() if key not in failed}
-        print(summary(o.dry_run, steps, freed, failed))
-        return 1 if world is None or failed else 0
+        sizes = self.sizes(steps)
+        print("\n".join(plan_line(s, sizes.get(s.key)) for s in steps), file=sys.stderr)
+        failed = [] if o.dry_run else self.applied_all(steps, deadline)
+        print(summary(o.dry_run, steps, rp.freed(sizes, failed), failed))
+        return rp.exit_status(world, failed)
+
+    def sizes(self, steps: Sequence[rp.Step]) -> Dict[str, int]:
+        """Each directory the plan removes, its kilobytes."""
+        return {s.key: self.shell.kilobytes(os.path.join(self.cache.recordings, s.key)) for s in rp.removing(steps)}
+
+    def applied_all(self, steps: Sequence[rp.Step], deadline: float) -> List[str]:
+        """Every removing step applied, what a pass cut short left swept first: the keys that failed."""
+        self.cache.sweep()
+        return [s.key for s in rp.removing(steps) if not self.applied(s, deadline)]
 
     def applied(self, step: rp.Step, deadline: float) -> bool:
         """The step done: its uploads verified first; False when past the budget, an upload failed or a download holds it."""

@@ -98,6 +98,25 @@ def unverified(expected: Sequence[Tuple[str, int, str]], listed: Sequence[Tuple[
     return [name for name, size, sha in expected if held.get(name) != (size, f"sha256:{sha}")]
 
 
+def cited_of(runs: Sequence[str], code: int, stdout: str) -> Optional[FrozenSet[str]]:
+    """The runs among git grep's matched words; None when it failed (1 is no match, as no runs asked)."""
+    return frozenset(stdout.split()) & frozenset(runs) if code in (0, 1) else None
+
+
+def removing(steps: Sequence[Step]) -> List[Step]:
+    return [s for s in steps if s.removes]
+
+
+def freed(sizes: Mapping[str, int], failed: Sequence[str]) -> Dict[str, int]:
+    """The sizes of the directories that went."""
+    return {key: size for key, size in sizes.items() if key not in failed}
+
+
+def exit_status(world: Optional[World], failed: Sequence[str]) -> int:
+    """1 when the inputs were unread (nothing removed) or a step failed, else 0."""
+    return 1 if world is None or failed else 0
+
+
 def first_word(text: str) -> str:
     words = text.split()
     return words[0] if words else ""
@@ -144,17 +163,27 @@ def wanted(h: Held) -> List[str]:
     return sorted([f"enrichment-{cc}-{h.run}.tar." for cc in h.trees] + [f"scrapes-{cc}-{h.run}.tar." for cc in h.corpora])
 
 
+def lacking(h: Held, archived: FrozenSet[str]) -> List[str]:
+    """The asset prefixes of the pieces the archive does not hold."""
+    return [prefix for prefix in wanted(h) if not any(name.startswith(prefix) for name in archived)]
+
+
+def kept_tarballs(h: Held, prefixes: Sequence[str]) -> List[Tuple[str, str]]:
+    """(asset name, path) of each tarball the download kept of those pieces."""
+    return [(name, path) for prefix in prefixes for name, path in sorted(h.tarballs.items()) if name.startswith(prefix)]
+
+
 def archive_step(h: Held, archived: FrozenSet[str]) -> Step:
     """A cited recording: removed when the archive holds every piece, archived first when the download kept a tarball
     of each it lacks, else kept."""
-    lacking = [prefix for prefix in wanted(h) if not any(name.startswith(prefix) for name in archived)]
-    if not lacking:
-        return Step(h.key, Action.REMOVE, "cited, archived")
-    uploads = [(name, path) for prefix in lacking for name, path in sorted(h.tarballs.items()) if name.startswith(prefix)]
-    unpacked = [prefix for prefix in lacking if not any(name.startswith(prefix) for name, _ in uploads)]
+    missing = lacking(h, archived)
+    uploads = kept_tarballs(h, missing)
+    unpacked = [prefix for prefix in missing if not any(name.startswith(prefix) for name, _ in uploads)]
     if unpacked:
         return Step(h.key, Action.KEEP, f"cited, not archived, no tarball kept of {' '.join(unpacked)}")
-    return Step(h.key, Action.ARCHIVE, "cited, archived first", tuple(uploads))
+    if uploads:
+        return Step(h.key, Action.ARCHIVE, "cited, archived first", tuple(uploads))
+    return Step(h.key, Action.REMOVE, "cited, archived")
 
 
 def recording_step(h: Held, world: World, newest: FrozenSet[str], now: float) -> Step:

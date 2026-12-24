@@ -8,7 +8,7 @@ from typing import Mapping, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from identity_tooling.cache.recording_prune import (  # noqa: E402
-    COUNTRIES, DAY, Action, Held, Step, World, plan, tarballs, unverified, world_of)
+    COUNTRIES, DAY, Action, Held, Step, World, cited_of, exit_status, plan, tarballs, unverified, world_of)
 
 NOW = 1_000 * DAY
 ALL = frozenset(COUNTRIES)
@@ -111,6 +111,16 @@ class TarballsTest(unittest.TestCase):
     def test_an_upload_is_verified_only_at_its_size_and_digest(self) -> None:
         listed = [("a", 3, "sha256:aa"), ("b", 4, "sha256:bb"), ("c", 5, "sha256:xx")]
         self.assertEqual(["c", "d"], unverified([("a", 3, "aa"), ("b", 4, "bb"), ("c", 5, "cc"), ("d", 1, "dd")], listed))
+
+
+class CitedTest(unittest.TestCase):
+    def test_the_cited_runs_are_those_git_grep_matched_and_a_failed_grep_is_none(self) -> None:
+        self.assertEqual(frozenset({"501"}), cited_of(["501", "502"], 0, "501\n501\n"))
+        self.assertEqual(frozenset(), cited_of(["501"], 1, ""))
+        self.assertIsNone(cited_of(["501"], 128, ""))
+
+    def test_the_exit_is_1_when_inputs_were_unread_or_a_step_failed(self) -> None:
+        self.assertEqual((1, 1, 0), (exit_status(None, []), exit_status(world(), ["500"]), exit_status(world(), [])))
 
 
 if __name__ == "__main__":

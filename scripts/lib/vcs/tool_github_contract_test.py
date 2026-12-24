@@ -39,6 +39,7 @@ with open({state!r}) as f:
 releases = {{t: {{n: base64.b64decode(d) for n, d in a.items()}} for t, a in state["releases"].items()}}
 gh = tool_github.InMemoryGh(state["api"], releases)
 reply = gh.answer(sys.argv[1:])
+gh.hold(reply.uploaded)
 if reply.written:
     atomic.write_bytes(*reply.written)  # gh writes the file: the process boundary's one effect
 state["releases"] = {{t: {{n: base64.b64encode(d).decode() for n, d in a.items()}} for t, a in gh.releases.items()}}
