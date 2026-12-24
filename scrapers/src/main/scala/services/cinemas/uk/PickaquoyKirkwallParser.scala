@@ -41,8 +41,12 @@ object PickaquoyKirkwallParser {
       posterUrl = Option(block.selectFirst("div.movie-thumb")).flatMap(thumb => Poster.findFirstMatchIn(thumb.attr("style"))).map(found => base + found.group(1)),
       filmUrl   = Option(block.selectFirst("div.booknow-button-info a")).map(_.attr("abs:href")).filter(_.nonEmpty),
       showtimes = showtimes,
-      ageRating = Option(block.selectFirst("div.certificate")).flatMap(cert => Certificate.findFirstMatchIn(cert.className)).map(_.group(1)).flatMap(AgeRating.normalize)))
+      ageRating = certificateOf(block)))
   }
+
+  /** The certificate a listing block or a film page states as its `div.certificate`'s class ("c-12a"). */
+  private def certificateOf(element: Element): Option[String] =
+    Option(element.selectFirst("div.certificate")).flatMap(cert => Certificate.findFirstMatchIn(cert.className)).map(_.group(1)).flatMap(AgeRating.normalize)
 
   private def showingsOf(block: Element, today: LocalDate, booking: Option[String]): Seq[Showtime] = {
     val text = Option(block.selectFirst("div.movie-times")).map(_.text.plain).getOrElse("")
@@ -70,6 +74,6 @@ object PickaquoyKirkwallParser {
       synopsis       = Some(page.select("div.cinema-list-desc p").asScala.map(_.text.plain).filter(_.nonEmpty).mkString("\n\n")).filter(_.nonEmpty),
       runtimeMinutes = Option(page.selectFirst("span.run-time-duration")).flatMap(_.text.hoursAndMinutes),
       trailerUrl     = Option(page.selectFirst("div.cinema-list-trailer iframe[src*=youtube]")).map(_.attr("src")).flatMap(ScraperParse.canonicalTrailer),
-      ageRating      = Option(page.selectFirst("div.certificate")).flatMap(cert => Certificate.findFirstMatchIn(cert.className)).map(_.group(1)).flatMap(AgeRating.normalize))
+      ageRating      = certificateOf(page))
   }
 }
