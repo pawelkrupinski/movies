@@ -79,6 +79,11 @@ class AllowListHistory(unittest.TestCase):
         self.assertEqual({("pl", "Kino", "FILM"), ("de", "V", "T"), ("de", "W", "U")}, known)
         self.assertEqual({("pl", "Kino", "FILM")}, rules.known(head, self.evidence(documents), slices_too=False))
 
+    def test_a_slice_seed_names_its_venue_and_title_or_nothing_when_it_is_short(self) -> None:
+        doc = {"country": "de"}
+        self.assertEqual([("de", "V", "T"), ("de", "W", "U"), ("de", "X", ""), ("de", "", "")],
+                         [rules.slice_listing(doc, seed) for seed in ("N\x00V\x00x\x00T", "P\x00W\x00U\x00", "N\x00X", "")])
+
     def test_a_slice_document_that_cannot_be_read_is_skipped(self) -> None:
         head = self.repo.commit({"x": "y"}, "head")
         documents: Dict[str, Dict[str, Dict[str, Any]]] = {head: {rules.SLICES + "a/slice.json.gz": {"country": "de", "seeds": []}}}

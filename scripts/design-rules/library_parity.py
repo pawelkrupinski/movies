@@ -78,8 +78,8 @@ def vendored_tree(archive: bytes, subdirectory: str) -> Dict[str, bytes]:
     return out
 
 
-def git_head(runner: tool_process.Runner, env: Mapping[str, str], argv: List[str], failure: str) -> tool_process.Captured:
-    """`git <argv>` in the checkout; CouldNotMeasure `<failure>: <stderr>` when it fails."""
+def git_or_fail(runner: tool_process.Runner, env: Mapping[str, str], argv: List[str], failure: str) -> tool_process.Captured:
+    """`git <argv>` in the checkout, its captured result; CouldNotMeasure `<failure>: <stderr>` when it fails."""
     done = runner.capture(tool_process.Command(["git", *argv], env, cwd=ROOT))
     if done.code != 0:
         raise CouldNotMeasure(f"{failure}: {done.stderr.strip()}")
@@ -87,12 +87,12 @@ def git_head(runner: tool_process.Runner, env: Mapping[str, str], argv: List[str
 
 
 def head_commit(runner: tool_process.Runner, env: Mapping[str, str]) -> str:
-    return git_head(runner, env, ["rev-parse", "HEAD"], "git rev-parse HEAD").stdout.strip()
+    return git_or_fail(runner, env, ["rev-parse", "HEAD"], "git rev-parse HEAD").stdout.strip()
 
 
 def head_library(runner: tool_process.Runner, env: Mapping[str, str]) -> bytes:
     """`git archive` of the LIBRARY_DIRECTORIES of vendor/ratchets that HEAD records (the pinned release)."""
-    done = git_head(runner, env, ["archive", "--format=tar", "HEAD", *LIBRARY_PATHS],
+    done = git_or_fail(runner, env, ["archive", "--format=tar", "HEAD", *LIBRARY_PATHS],
                     "HEAD holds no vendor/ratchets python/, defaults/ and node/")
     return done.stdout_bytes
 

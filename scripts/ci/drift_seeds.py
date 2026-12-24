@@ -260,7 +260,7 @@ def _core_of(path: str) -> list[object]:
         return []
 
 
-def _core_listing(entry: object) -> tuple[str | None, str]:
+def core_listing(entry: object) -> tuple[str | None, str]:
     """(venue, title) of a core listing: "N\0venue\0url\0title" (a listing) or "P\0venue\0title\0" (a page's)."""
     parts = str(entry).split("\0")
     title = parts[3] if parts[0] == "N" and len(parts) > 3 else parts[2] if len(parts) > 2 else ""
@@ -273,7 +273,7 @@ def _slice_names(root: str) -> list[str]:
 
 def matching_slices(root: str, named: set[tuple[str, str]], cores: dict[str, list[object]]) -> list[str]:
     """The slice directories under `root` (in `cores`' order) with a core listing that `named` holds."""
-    return [os.path.join(root, name) for name, core in cores.items() if any(_core_listing(entry) in named for entry in core)]
+    return [os.path.join(root, name) for name, core in cores.items() if any(core_listing(entry) in named for entry in core)]
 
 
 def slice_cores(root: str) -> dict[str, list[object]]:

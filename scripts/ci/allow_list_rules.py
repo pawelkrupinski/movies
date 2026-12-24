@@ -15,6 +15,7 @@ from typing import Any, Optional, Protocol
 
 import ci_machine
 import tool_git
+from drift_seeds import core_listing
 from commit_facts import SLICES, Commit, Opts
 from ratchets.tool_git import GitRepo  # the library's: trailers' readings take it, the seams' own GitRepo is another type
 import trailers
@@ -143,9 +144,8 @@ def listed_rows(rev: str, ev: Evidence) -> set[Listing]:
 
 def slice_listing(doc: dict[str, Any], seed: str) -> Listing:
     """The listing (country, venue, raw title) one seed of a drift slice's document holds."""
-    parts = seed.split("\x00")
-    raw = parts[3] if parts[0] == "N" and len(parts) > 3 else (parts[2] if len(parts) > 2 else "")
-    return doc.get("country", ""), parts[1] if len(parts) > 1 else "", raw
+    venue, title = core_listing(seed)
+    return doc.get("country", ""), venue or "", title
 
 
 def slice_listings(rev: str, ev: Evidence) -> set[Listing]:

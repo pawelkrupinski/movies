@@ -63,9 +63,21 @@ class MutationProgressTest(unittest.TestCase):
             self.assertTrue(grew, "the clean run wrote nothing while it ran: a stall watchdog sees a hung test")
 
 
-def release(scratch: str, name: str) -> None:
-    with open(os.path.join(scratch, name), "w") as fifo:
-        fifo.write("go\n")
+def release(scratch: str, name: str, bound: float = 20) -> None:
+    """Writes into the FIFO once its reader has it open (a write-open without a reader fails at once, ENXIO), so the cleanup
+    of a run whose suite never got that far gives up after `bound` seconds instead of hanging."""
+    opened: list[int] = []
+
+    def open_for_writing() -> bool:
+        try:
+            opened.append(os.open(os.path.join(scratch, name), os.O_WRONLY | os.O_NONBLOCK))
+        except OSError:
+            return False
+        return True
+
+    if cli_harness.wait_until(open_for_writing, bound):
+        with os.fdopen(opened[0], "w") as fifo:
+            fifo.write("go\n")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@
 /* global clampPanel, closeOtherPanels, setPanelOpen */  // overlays.js
 /* exported SUBMENU_KEYS, applyFiltersDebounced, badgeFormatMatch, compareCards, ensurePanel, getCastFilter,
    getCountryFilter, getDirectorFilter, getFormatFilter, getFromMinutes, getSortBy, getSubmenuFilter,
-   gridScope, isSubsequence, makeFoldHeader, onFormatChange, panelCheckboxRow, onSortChange, registerNarrowing,
+   gridScope, isSubsequence, makeFoldHeader, onFormatChange, onSortChange, panelCheckboxRow, registerNarrowing,
    resetFormatFilter, resetSubmenuPanels, toggleFormatPanel, toggleSubmenu, updateFormatButton, updateRoomCinemaCount,
    updateSubmenuCount */
 
