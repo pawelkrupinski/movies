@@ -16,6 +16,15 @@
         "*-*-* 12:41:00 UTC"
       ]
     },
+    "code-reports": {
+      "crons": [
+        "23 18 * * 6"
+      ],
+      "file": "code-reports.yml",
+      "onCalendar": [
+        "Sat *-*-* 18:23:00 UTC"
+      ]
+    },
     "convergence-daily": {
       "crons": [
         "23 3 * * *"

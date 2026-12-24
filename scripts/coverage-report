@@ -1,0 +1,3 @@
+#!/bin/sh
+# Purpose: Statement coverage of every production module under its unit specs (scoverage; a report, never a gate) (a name for coverage_report.py)
+exec python3 -B "$(dirname "$0")/coverage_report.py" "$@"
