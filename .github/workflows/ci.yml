@@ -346,6 +346,7 @@ jobs:
                   name: ratchets-results-${{ github.sha }}
                   path: ratchets-results.json
                   retention-days: 30
+                  overwrite: true
 
             # The JDK, sbt and the build cache (.github/actions/setup-sbt-build). Warm zinc state
             # across pushes so an unchanged push is near-instant. The exact key is scoped to the sources
