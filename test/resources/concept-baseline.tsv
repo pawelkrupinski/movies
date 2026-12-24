@@ -8,44 +8,7 @@
 # A pair right as it stands is a dated row of the concept exceptions table. Self-tests, fixtures and vendored code are not read.
 
 limit	concepts-total	0
-concepts-total	js	4
-concepts-total	py	45
+concepts-total	js	0
+concepts-total	py	0
 concepts-total	scala	0
 # where the members are (never judged: re-recorded by every update the total allows)
-concepts	android/scripts/store_screenshots.py	1
-concepts	infra/bin/backtest-alerts-local	1
-concepts	infra/bin/backtest-alerts-replay	1
-concepts	infra/nix/files/identity-regressions.py	2
-concepts	infra/nix/files/log-rates.py	2
-concepts	infra/nix/files/scheduled_dispatch_parts/dispatch_cron.py	2
-concepts	ios/scripts/store_screenshots.py	1
-concepts	scripts/ci/allow_list_rules.py	1
-concepts	scripts/ci/drift_seeds.py	1
-concepts	scripts/ci/population_walk_diff.py	2
-concepts	scripts/ci/run_convergence_bisect.py	1
-concepts	scripts/ci/run_drift_row.py	1
-concepts	scripts/ci/trend_summary.py	2
-concepts	scripts/deploy_watch.py	1
-concepts	scripts/design-rules/library_parity.py	4
-concepts	scripts/e2e/gh_stub.py	1
-concepts	scripts/family-report	1
-concepts	scripts/identity_ci_run.py	1
-concepts	scripts/identity_drift_ci.py	1
-concepts	scripts/identity_impact_check_modes.py	2
-concepts	scripts/identity_landing_check_sbt.py	1
-concepts	scripts/identity_landing_check_verdict.py	1
-concepts	scripts/lib/governor/cpu_meter.py	1
-concepts	scripts/lib/governor/jvm_gate.py	2
-concepts	scripts/lib/identity_tooling/cache/identity_captures.py	1
-concepts	scripts/lib/identity_tooling/identity_what_if_record.py	1
-concepts	scripts/lib/mobile/store_screenshots_fixture.py	1
-concepts	scripts/lib/pre_push_hook/checks/pre_push_heavy.py	2
-concepts	scripts/lib/processes/machine.py	1
-concepts	scripts/lib/ps_table.py	1
-concepts	scripts/lib/script_tests/select/script_tests_changed.py	2
-concepts	scripts/listing_history.py	1
-concepts	scripts/ratchet_explain.py	1
-concepts	web/src/main/assets/js/shared/cinemas.js	1
-concepts	web/src/main/assets/js/shared/day-carousel.js	1
-concepts	web/src/main/assets/js/shared/day-swipe.js	1
-concepts	web/src/main/assets/js/shared/filters.js	1
