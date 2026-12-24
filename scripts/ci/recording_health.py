@@ -206,8 +206,13 @@ def manifest(tree: str, since: float) -> Manifest:
     origins: dict[str, OriginCounts] = {}
     _count_responses(tree, since, origins)
     entries = entry_paths(ci_machine.walk_files(os.path.join(tree, CACHE_DIRECTORY)))
-    add_failures(origins, list(filter(None, (_read_failure(path, since) for path in entries))))
+    add_failures(origins, present([_read_failure(path, since) for path in entries]))
     return {"since": since, "origins": origins}
+
+
+def present(failures: list[tuple[str, str, str] | None]) -> list[tuple[str, str, str]]:
+    """The failures that were read (an entry with none is None)."""
+    return [f for f in failures if f]
 
 
 def file_paths(walked: list[tuple[str, list[str]]]) -> list[str]:

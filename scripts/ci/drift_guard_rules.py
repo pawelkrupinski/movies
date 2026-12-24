@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import subprocess
 from functools import partial
-from typing import Iterable
+from typing import Callable, Iterable
 
 import tool_git
 from commit_facts import SLICES, Commit, Opts, at
@@ -155,12 +155,17 @@ def unmet_reasons(gauges: list[str], problems: Iterable[str | None]) -> list[str
 
 
 def gauges_before_behaviour(c: Commit, opts: Opts) -> list[str]:
-    behaviour = sorted(filter(partial(serves, c), c.changed))
+    behaviour = serving(c.changed, partial(serves, c))
     ungauged = needs_gauges(behaviour, c.changed)
     if not ungauged:
         return []
     why = unmet_gauge_claims(c, opts["in_push"])
     return missing_gauges(behaviour, why)
+
+
+def serving(changed: Iterable[str], serves_path: Callable[[str], bool]) -> list[str]:
+    """The changed paths that change what the worker serves, sorted: `serves_path` is asked of each one."""
+    return sorted(filter(serves_path, changed))
 
 
 def serves(c: Commit, path: str) -> bool:

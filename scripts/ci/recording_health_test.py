@@ -334,5 +334,10 @@ class BeneathTest(unittest.TestCase):
         self.assertEqual(["/t/a", "/t/b"], health.beneath("/t", ["a", "b"]))
 
 
+class PresentTest(unittest.TestCase):
+    def test_unread_failures_are_dropped_and_the_rest_kept_in_order(self) -> None:
+        self.assertEqual([("a", "1", "m"), ("b", "2", "n")], health.present([("a", "1", "m"), None, ("b", "2", "n")]))
+
+
 if __name__ == "__main__":
     unittest.main()

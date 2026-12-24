@@ -112,5 +112,10 @@ class PythonFloorLintTest(unittest.TestCase):
         self.assertEqual(0, lint.main([REPO]))
 
 
+class ListedPathsTest(unittest.TestCase):
+    def test_a_nul_separated_listing_is_sorted_and_drops_the_empty_tail(self):
+        self.assertEqual(["a.py", "b/c.py"], lint.listed_paths("b/c.py\0a.py\0"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,7 @@ from script_tests.script_tests_linux import (Container, alternate_object_dirs, a
                                              from_hub, git_mounts, metadata_entries, metadata_tar,
                                              mirror_lost, passwd_mount, Slot)
 from seams.tool_files import Files  # noqa: E402
+from script_tests.script_tests_linux import first_held, first_runnable  # noqa: E402
 from script_tests.tree_slots import chosen_base, idle_slots, retired_bases  # noqa: E402
 
 
@@ -116,6 +117,24 @@ class BuildTest(unittest.TestCase):
     def test_the_hub_recipe_swaps_only_the_first_mirror_base(self) -> None:
         recipe = "FROM mirror.gcr.io/library/ubuntu:24.04\nRUN echo FROM mirror.gcr.io/library/x\n"
         self.assertEqual("FROM docker.io/library/ubuntu:24.04\nRUN echo FROM mirror.gcr.io/library/x\n", from_hub(recipe))
+
+
+class FirstChoicesTest(unittest.TestCase):
+    def test_the_first_held_attempt_is_taken_and_none_is_made_past_it(self) -> None:
+        made: list[int] = []
+
+        def attempts():
+            for n, tree in enumerate([None, "", "/t"]):
+                made.append(n)
+                yield tree
+
+        self.assertEqual("", first_held(attempts()))
+        self.assertEqual([0, 1], made)
+        self.assertIsNone(first_held(iter([None])))
+
+    def test_the_first_runnable_path_is_named_and_none_when_there_is_none(self) -> None:
+        self.assertEqual("/b", first_runnable(["/a", "/b", "/c"], [False, True, True]))
+        self.assertIsNone(first_runnable(["/a"], [False]))
 
 
 if __name__ == "__main__":

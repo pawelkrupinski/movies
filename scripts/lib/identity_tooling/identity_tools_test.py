@@ -21,7 +21,7 @@ from identity_tooling.cache.identity_classpath import classpath_line  # noqa: E4
 from identity_tooling.base.identity_context import Context, Failed  # noqa: E402
 from identity_tooling.base.identity_lock import Locks  # noqa: E402
 from identity_tooling.base.identity_tree_seeds import Seeds, closest  # noqa: E402
-from identity_tooling.cache.identity_recordings import Recordings, fetch_request  # noqa: E402
+from identity_tooling.cache.identity_recordings import Recordings, fetch_request, first_holding  # noqa: E402
 from governor.jvm_gate import FileLock  # noqa: E402
 import tool_process  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
@@ -282,6 +282,32 @@ class DispatchAndJvmDecisionsTest(unittest.TestCase):
         self.assertEqual("said", jvms.stop_note(True, "said"))
         self.assertEqual("", jvms.stop_note(False, "said"))
         self.assertEqual(["/d/a.sock", "/d/a.tree"], jvms.forgotten("/d/a.pid", [".sock", ".tree"]))
+
+
+class LazyReadsDecisionsTest(unittest.TestCase):
+    def test_the_first_run_holding_the_corpus_is_named_and_reads_stop_there(self) -> None:
+        read: list[int] = []
+
+        def holdings():
+            for n, holds in enumerate([False, True, True]):
+                read.append(n)
+                yield holds
+
+        self.assertEqual("b", first_holding(["a", "b", "c"], holdings()))
+        self.assertEqual([0, 1], read)
+        self.assertEqual("", first_holding(["a"], [False]))
+
+    def test_steps_stop_at_the_first_failure(self) -> None:
+        ran: list[int] = []
+
+        def steps():
+            for n, ok in enumerate([True, False, True]):
+                ran.append(n)
+                yield ok
+
+        self.assertFalse(identity_measure_refs.all_succeeded(steps()))
+        self.assertEqual([0, 1], ran)
+        self.assertTrue(identity_measure_refs.all_succeeded(iter([True])))
 
 
 if __name__ == "__main__":

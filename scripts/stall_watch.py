@@ -122,7 +122,12 @@ def send_all(pids: Sequence[int], signum: int) -> None:
 
 
 def still_there(pids: Sequence[int]) -> List[int]:
-    return list(filter(alive, pids))
+    return alive_of(pids, [alive(pid) for pid in pids])
+
+
+def alive_of(pids: Sequence[int], flags: Sequence[bool]) -> List[int]:
+    """The pids whose flag says they are still there."""
+    return [pid for pid, up in zip(pids, flags) if up]
 
 
 def end_all(pids: Sequence[int], clock: Clock) -> None:

@@ -77,7 +77,12 @@ def _is_python_file(path: str, first_line_of: Callable[[str], bytes]) -> bool:
 
 def tracked_paths(root: str) -> List[str]:
     """Every path git tracks under `root`, sorted."""
-    return sorted(filter(None, tool_git.Git.here(root).text("ls-files", "-z").split("\0")))
+    return listed_paths(tool_git.Git.here(root).text("ls-files", "-z"))
+
+
+def listed_paths(listing: str) -> List[str]:
+    """The paths of a `git ls-files -z` listing, sorted."""
+    return sorted(filter(None, listing.split("\0")))
 
 
 def python_paths(paths: Iterable[str], first_line_of: Callable[[str], bytes]) -> List[str]:

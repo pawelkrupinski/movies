@@ -56,5 +56,11 @@ class PathValuesTest(unittest.TestCase):
         self.assertFalse(v.names_recording(["pinned"]))
 
 
+class TakingTest(unittest.TestCase):
+    def test_the_items_whose_flag_is_set_are_kept_in_order(self) -> None:
+        import identity_measure_cli_paths
+        self.assertEqual(["a", "c"], identity_measure_cli_paths.taking(["a", "b", "c"], [True, False, True]))
+
+
 if __name__ == "__main__":
     unittest.main()

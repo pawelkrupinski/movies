@@ -379,5 +379,11 @@ class DecisionsTest(unittest.TestCase):
         self.assertEqual(([], []), self.sw.other_groups(1, []))
 
 
+class AliveOfTest(unittest.TestCase):
+    def test_the_pids_flagged_alive_are_kept_in_order(self) -> None:
+        import stall_watch
+        self.assertEqual([1, 3], stall_watch.alive_of([1, 2, 3], [True, False, True]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -19,7 +19,7 @@ import os
 import re
 import secrets
 from functools import partial
-from typing import MutableMapping, Optional, Sequence, Tuple
+from typing import Iterable, MutableMapping, Optional, Sequence, Tuple
 
 from processes import machine
 from seams.tool_files import Files
@@ -41,8 +41,13 @@ def main_ci_over(files: Files, env: MutableMapping[str, str], remote: str, commi
 
 
 def laid_over(env: MutableMapping[str, str], remote: str, commit: str, prefix: str) -> Optional[str]:
-    laid = all(map(partial(step_succeeded, env), main_ci_steps(remote, commit)))
+    laid = all_succeeded(map(partial(step_succeeded, env), main_ci_steps(remote, commit)))
     return tree_committed(env, commit, main_ci_message(prefix, remote, commit)) if laid else None
+
+
+def all_succeeded(outcomes: Iterable[bool]) -> bool:
+    """Whether every step succeeded; the steps run lazily, so none runs past the first failure."""
+    return all(outcomes)
 
 
 def step_succeeded(env: MutableMapping[str, str], step: Sequence[str]) -> bool:

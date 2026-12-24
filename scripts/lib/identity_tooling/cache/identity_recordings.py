@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 import re
 from functools import partial
-from typing import List, Tuple
+from typing import Iterable, List, Tuple
 
 from processes import machine
 from processes import tool_python
@@ -60,6 +60,11 @@ def held_line(holds: bool, run: str, cc: str) -> str:
     if holds:
         return f"recording {run}: the newest holding a {cc} corpus"
     return f"recording {run} skipped: it holds no {cc} corpus (no live scrape-fixtures-{cc} artifact)"
+
+
+def first_holding(ids: List[str], holdings: Iterable[bool]) -> str:
+    """The first run whose holding is true, "" when none; `holdings` is consumed lazily, so none is read past it."""
+    return next((run for run, holds in zip(ids, holdings) if holds), "")
 
 
 class Recordings:
@@ -129,7 +134,7 @@ class Recordings:
 
     def pick(self, ids: List[str], cc: str) -> str:
         """The newest run (holding a `cc` corpus when one is asked for); "" when there is none."""
-        return next(filter(partial(self.holding, cc), ids), "") if cc else next(iter(ids), "")
+        return first_holding(ids, map(partial(self.holding, cc), ids)) if cc else next(iter(ids), "")
 
     def holding(self, cc: str, run: str) -> bool:
         """Whether the run holds a `cc` corpus, saying so either way."""

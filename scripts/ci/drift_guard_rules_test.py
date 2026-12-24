@@ -67,5 +67,17 @@ class RevertAndRefusalTest(unittest.TestCase):
         self.assertIn("(Identity-Design: d.md names no file of the commit)", rules.red_fix_refusal(["a.scala"], ["d.md"]))
 
 
+class ServingTest(unittest.TestCase):
+    def test_serving_paths_are_the_changed_ones_the_probe_says_serve_sorted(self) -> None:
+        asked: list[str] = []
+
+        def serves_path(path: str) -> bool:
+            asked.append(path)
+            return path != "b"
+
+        self.assertEqual(["a", "c"], rules.serving(["c", "b", "a"], serves_path))
+        self.assertEqual(["c", "b", "a"], asked)
+
+
 if __name__ == "__main__":
     unittest.main()

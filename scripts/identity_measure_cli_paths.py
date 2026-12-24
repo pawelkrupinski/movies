@@ -52,7 +52,8 @@ class TakePaths:
 
     def moving(self, a: str, b: str, patterns: str) -> List[str]:
         """The files a..b changed that can move a take."""
-        return list(filter(partial(self.moves, patterns), self.changed(a, b) or []))
+        paths = self.changed(a, b) or []
+        return taking(paths, [self.moves(patterns, path) for path in paths])
 
     def moves(self, patterns: str, path: str) -> bool:
         """Whether `path` can move a take."""
@@ -176,3 +177,8 @@ def named_recording(files: tool_files.Files, path: str) -> bool:
         return names_recording(files.read_text(path).splitlines())
     except OSError:
         return False
+
+
+def taking(items: List[str], flags: List[bool]) -> List[str]:
+    """The items whose flag is set."""
+    return [item for item, flag in zip(items, flags) if flag]

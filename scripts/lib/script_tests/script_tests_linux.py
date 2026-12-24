@@ -15,7 +15,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, Iterable, List, Optional, Sequence, Tuple
 
 from processes import machine
 from processes import tool_python
@@ -52,9 +52,15 @@ def runnable(path: str) -> bool:
     return os.access(path, os.X_OK)
 
 
+def first_runnable(paths: List[str], runnables: List[bool]) -> Optional[str]:
+    """The first path whose probe says it is runnable; None when none is."""
+    return next((path for path, ok in zip(paths, runnables) if ok), None)
+
+
 def docker_binary(home: str) -> Optional[str]:
     """docker on the PATH, else Rancher Desktop's; None when neither is there."""
-    return next(filter(runnable, [machine.on_path("docker", None) or "", os.path.join(home, ".rd/bin/docker")]), None)
+    candidates = [machine.on_path("docker", None) or "", os.path.join(home, ".rd/bin/docker")]
+    return first_runnable(candidates, [runnable(path) for path in candidates])
 
 
 def alternate_targets(alternates: str, objects: str) -> List[str]:
@@ -100,6 +106,11 @@ def image_present(docker: str, image: str) -> bool:
 def held_tree(tree: str, synced: bool) -> str:
     """The slot's tree once synced; "" (still held) when the sync failed."""
     return tree if synced else ""
+
+
+def first_held(attempts: Iterable[Optional[str]]) -> Optional[str]:
+    """The first slot attempt that got a slot; attempts are made lazily, so none is made past it."""
+    return next(filter(held, attempts), None)
 
 
 def held(tree: Optional[str]) -> bool:
@@ -180,7 +191,7 @@ class Slot:
             self.sleep(2)
 
     def first_free(self, base: str, slots: int) -> Optional[str]:
-        return next(filter(held, map(partial(self.try_slot, base), range(slots))), None)
+        return first_held(map(partial(self.try_slot, base), range(slots)))
 
     def try_slot(self, base: str, n: int) -> Optional[str]:
         """The slot's tree once it is held and synced ("" when the sync failed), None when another run holds it."""
