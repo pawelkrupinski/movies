@@ -7,7 +7,6 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeHorizon}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -53,9 +52,8 @@ object AdmitOneAdvanceParser {
     val cells = row.select("> p").asScala.map(_.text.trim).toSeq
     for {
       Seq(label, time) <- Some(cells.take(2)) if cells.size == 2
-      day              <- AdmitOneScheduleParser.dayOf(label, today) if ScrapeHorizon.includes(today)(day)
-      start            <- ScrapeClock.atClock(day, time)
       link             <- Option(row.selectFirst("a[href*=/booking/]"))
-    } yield Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")))
+      showtime         <- AdmitOneScheduleParser.printedShowtime(label, time, link, today)
+    } yield showtime
   }
 }

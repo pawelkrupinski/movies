@@ -49,6 +49,13 @@ object AdmitOneScheduleParser {
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.first.card, showtimes, cinema))
   }
 
+  /** A row printing its day ("Fri 04 Dec") and its time ("14:35") beside its booking `link`, as a screening within the horizon of `today`. */
+  def printedShowtime(label: String, time: String, link: Element, today: LocalDate): Option[Showtime] =
+    for {
+      day   <- dayOf(label, today) if ScrapeHorizon.includes(today)(day)
+      start <- ScrapeClock.atClock(day, time)
+    } yield Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")))
+
   /** A row's day from its heading, or `None` for one that is no date (or whose weekday and day disagree). */
   def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
     words(heading).flatMap { (weekdayWord, dayDigits, monthWord, yearDigits) =>

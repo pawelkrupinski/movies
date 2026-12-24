@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.TimeValue
 
@@ -109,11 +109,10 @@ object ReelJacroParser {
   private def listed(column: Element, today: LocalDate): Option[Showtime] = {
     val cells = column.select("p").asScala.map(_.text.trim).toSeq
     for {
-      label <- cells.headOption
-      time  <- cells.lift(1)
-      day   <- AdmitOneScheduleParser.dayOf(label, today) if ScrapeHorizon.includes(today)(day)
-      start <- ScrapeClock.atClock(day, time)
-      link  <- Option(column.selectFirst("a[href]"))
-    } yield Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")))
+      label    <- cells.headOption
+      time     <- cells.lift(1)
+      link     <- Option(column.selectFirst("a[href]"))
+      showtime <- AdmitOneScheduleParser.printedShowtime(label, time, link, today)
+    } yield showtime
   }
 }
